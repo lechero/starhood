@@ -1,0 +1,190 @@
+import { CanvasTexture, LinearFilter, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
+
+import type { Body } from '../lib/astro/types';
+
+/**
+ * Procedural surfaces. These are stand-ins that make rotation and banding
+ * readable without shipping any image assets; they are not maps of the real
+ * bodies. Each is generated the first time its body is large enough on screen.
+ */
+
+type Rgb = [number, number, number];
+
+export function hexToRgb(hex: string): Rgb {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function seedFrom(text: string): number {
+  let h = 2166136261;
+  for (let k = 0; k < text.length; k++) h = Math.imul(h ^ text.charCodeAt(k), 16777619);
+  return h >>> 0;
+}
+
+function lattice(x: number, y: number, seed: number): number {
+  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ seed;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+/** Value noise that wraps in x with the given period, so the texture has no seam. */
+function noise(x: number, y: number, period: number, seed: number): number {
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const fx = smooth(x - x0);
+  const fy = smooth(y - y0);
+  const xa = ((x0 % period) + period) % period;
+  const xb = (xa + 1) % period;
+  const a = lattice(xa, y0, seed);
+  const b = lattice(xb, y0, seed);
+  const c = lattice(xa, y0 + 1, seed);
+  const d = lattice(xb, y0 + 1, seed);
+  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+}
+
+/** Fractal noise in [0, 1]; `u` wraps. */
+function fbm(u: number, v: number, fx: number, fy: number, seed: number, octaves = 5): number {
+  let sum = 0;
+  let amp = 0.5;
+  let norm = 0;
+  for (let o = 0; o < octaves; o++) {
+    const scale = 1 << o;
+    sum += amp * noise(u * fx * scale, v * fy * scale, fx * scale, seed + o * 1013);
+    norm += amp;
+    amp *= 0.5;
+  }
+  return sum / norm;
+}
+
+const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
+const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const darken = (c: Rgb, f: number): Rgb => [c[0] * f, c[1] * f, c[2] * f];
+
+const WIDTH = 512;
+const HEIGHT = 256;
+
+export function makeSurfaceTexture(body: Body): Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
+  const ctx = canvas.getContext('2d')!;
+  const image = ctx.createImageData(WIDTH, HEIGHT);
+  const data = image.data;
+
+  const seed = seedFrom(body.id);
+  const base = hexToRgb(body.color);
+  const second = body.color2 ? hexToRgb(body.color2) : darken(base, 0.62);
+  const white: Rgb = [245, 247, 250];
+
+  for (let py = 0; py < HEIGHT; py++) {
+    const v = py / HEIGHT;
+    const lat = Math.abs(v - 0.5) * 2; // 0 at the equator, 1 at a pole
+    for (let px = 0; px < WIDTH; px++) {
+      const u = px / WIDTH;
+      let c: Rgb;
+      switch (body.look) {
+        case 'banded': {
+          const wobble = fbm(u, v, 6, 5, seed, 4) - 0.5;
+          const band = 0.5 + 0.5 * Math.sin(v * 34 + wobble * 3.2 + (seed % 7));
+          const fine = fbm(u, v, 24, 40, seed + 77, 3) - 0.5;
+          c = mix(base, second, clamp01(band * band * 0.85 + fine * 0.35));
+          break;
+        }
+        case 'cloudy': {
+          const swirl = fbm(u + fbm(u, v, 3, 3, seed + 5, 3) * 0.12, v, 4, 9, seed, 5);
+          c = mix(second, base, clamp01(swirl * 1.5 - 0.2));
+          break;
+        }
+        case 'icy': {
+          const cracks = fbm(u, v, 10, 22, seed, 5);
+          const patch = fbm(u, v, 3, 3, seed + 31, 3);
+          c = mix(base, second, clamp01((cracks - 0.5) * 1.4 + (patch - 0.5) * 0.9 + 0.2));
+          break;
+        }
+        case 'terra': {
+          const land = fbm(u, v, 5, 4, seed, 6);
+          const height = clamp01((land - 0.52) * 9);
+          const dry = fbm(u, v, 8, 7, seed + 11, 3);
+          const ground = mix(second, [156, 132, 92], clamp01(dry * 1.6 - 0.5 + (1 - lat) * 0.2));
+          c = mix(base, ground, height);
+          const ice = clamp01((lat - 0.8 + (fbm(u, v, 9, 6, seed + 3, 3) - 0.5) * 0.15) * 14);
+          c = mix(c, white, ice);
+          const cloud = fbm(u + 0.37, v, 7, 9, seed + 99, 5);
+          c = mix(c, white, clamp01((cloud - 0.56) * 5) * 0.75);
+          break;
+        }
+        default: {
+          // 'rocky': mottled highlands and maria with a scatter of craters.
+          const terrain = fbm(u, v, 7, 5, seed, 6);
+          const pits = fbm(u, v, 40, 26, seed + 53, 2);
+          c = mix(second, base, clamp01(terrain * 1.7 - 0.35));
+          c = darken(c, 0.82 + 0.3 * pits);
+        }
+      }
+      const o = (py * WIDTH + px) * 4;
+      data[o] = c[0];
+      data[o + 1] = c[1];
+      data[o + 2] = c[2];
+      data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = RepeatWrapping;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+/** Radial brightness and opacity of a ring system, inner edge at u = 0. */
+export function makeRingTexture(color: string): Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 1;
+  const ctx = canvas.getContext('2d')!;
+  const image = ctx.createImageData(512, 1);
+  const [r, g, b] = hexToRgb(color);
+  for (let px = 0; px < 512; px++) {
+    const u = px / 511;
+    // Loosely Saturn: a faint inner ring, a dense bright middle, a gap, an outer ring.
+    let density = u < 0.28 ? 0.22 : u < 0.69 ? 0.92 : u < 0.76 ? 0.04 : 0.62;
+    density *= 0.78 + 0.22 * Math.sin(u * 190) * Math.sin(u * 53 + 1.3);
+    density *= clamp01(u * 40) * clamp01((1 - u) * 40);
+    const o = px * 4;
+    const shade = 0.72 + 0.28 * density;
+    image.data[o] = r * shade;
+    image.data[o + 1] = g * shade;
+    image.data[o + 2] = b * shade;
+    image.data[o + 3] = 255 * clamp01(density);
+  }
+  ctx.putImageData(image, 0, 0);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.minFilter = LinearFilter;
+  return texture;
+}
+
+/** Soft round dot, used for particles and star glow. `core` is the fully opaque fraction of the radius. */
+export function makeGlowTexture(core = 0.1): Texture {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(core, 'rgba(255,255,255,0.95)');
+  g.addColorStop(Math.min(0.99, core + 0.25), 'rgba(255,255,255,0.28)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}

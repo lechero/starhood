@@ -1,0 +1,890 @@
+/**
+ * The 3D engine. Framework-free: it is handed DOM elements and a StarSystem,
+ * runs its own frame loop, and reports back through two callbacks.
+ *
+ * Loaded with a dynamic import (see components/SystemViewer.tsx), so three.js
+ * is never part of the initial bundle and never evaluated on the server.
+ *
+ * Rendering strategy, since the scene spans eleven orders of magnitude:
+ * - Everything lives in "display space" (see lib/astro/scale.ts), computed in
+ *   float64 by SystemLayout.
+ * - The whole scene is re-centred on the camera target and scaled so the
+ *   camera always sits one unit from it. Matrices are composed in float64 on
+ *   the CPU, so what reaches the GPU as float32 is small near the camera.
+ * - A logarithmic depth buffer covers what is left.
+ */
+import {
+  AdditiveBlending,
+  AmbientLight,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DoubleSide,
+  Group,
+  Line,
+  LineBasicMaterial,
+  LineLoop,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  PointLight,
+  Points,
+  PointsMaterial,
+  Quaternion,
+  RingGeometry,
+  Scene,
+  SphereGeometry,
+  Sprite,
+  SpriteMaterial,
+  type Texture,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
+
+import {
+  AU_KM,
+  DAYS_PER_YEAR,
+  DEG,
+  J2000,
+  LY_AU,
+  SECONDS_PER_DAY,
+  SUN_MASS_KG,
+  TAU,
+} from '../lib/astro/constants';
+import { formatDistance, formatNumber } from '../lib/astro/format';
+import { SystemLayout } from '../lib/astro/layout';
+import { displayDistance, localScale, niceBelow, trueDistance } from '../lib/astro/scale';
+import type { StarSystem } from '../lib/astro/types';
+import { OrbitInput } from './camera';
+import { LabelLayer, type LabelSpec } from './labels';
+import { regionParticles } from './regions';
+import { makeGlowTexture, makeRingTexture, makeSurfaceTexture } from './textures';
+
+export type DistanceMode = 'linear' | 'log';
+export type SizeMode = 'true' | 'enlarged';
+
+export interface Layers {
+  orbits: boolean;
+  labels: boolean;
+  regions: boolean;
+  grid: boolean;
+}
+
+export interface EngineSnapshot {
+  jd: number;
+  /** On-screen scale near the focus, or null when no single scale applies (a wide logarithmic view). */
+  scaleBar: { px: number; au: number } | null;
+  /** True distance from the camera target to the edge of the view, AU, as near as the scale allows. */
+  viewAu: number;
+}
+
+export interface EngineOptions {
+  /** Receives pointer and keyboard input; contains the canvas and the label host. */
+  viewport: HTMLElement;
+  canvas: HTMLCanvasElement;
+  labels: HTMLElement;
+  system: StarSystem;
+  jd: number;
+  playing: boolean;
+  /** Simulated seconds per real second. */
+  rate: number;
+  distance: DistanceMode;
+  size: SizeMode;
+  layers: Layers;
+  focusId?: string;
+  /** True radius the first view should take in, AU. Defaults to the planets. */
+  frameAu?: number;
+  onSnapshot(snapshot: EngineSnapshot): void;
+  /** The user picked a body in the scene. */
+  onPick(id: string): void;
+}
+
+export interface Engine {
+  setPlaying(playing: boolean): void;
+  setRate(rate: number): void;
+  setJd(jd: number): void;
+  setFocus(id: string): void;
+  setScale(distance: DistanceMode, size: SizeMode): void;
+  setLayers(layers: Layers): void;
+  /** Centre on the primary and zoom so a true radius of `au` fills the view. */
+  frameExtent(au: number): void;
+  dispose(): void;
+}
+
+const FOV = 45;
+const HALF_FOV_TAN = Math.tan((FOV / 2) * DEG);
+const ORBIT_SEGMENTS = 256;
+const ECCENTRIC_SEGMENTS = 512;
+const MOON_SEGMENTS = 128;
+const BLEND_SECONDS = 0.9;
+const FLY_SECONDS = 1.5;
+
+const ease = (t: number) => t * t * (3 - 2 * t);
+
+const KIND_PRIORITY: Record<string, number> = {
+  star: 1,
+  planet: 2,
+  'dwarf-planet': 3,
+  moon: 4,
+  comet: 5,
+  region: 6,
+};
+
+interface BodyVisual {
+  mesh: Mesh;
+  /** Rotates the sphere's pole onto the spin axis. */
+  tilt: Quaternion;
+  spin: number;
+  spinRate: number;
+  textured: boolean;
+  orbit: Line | null;
+  orbitSegments: number;
+  orbitBaseOpacity: number;
+  /** Layout version the orbit polyline was last built for. */
+  orbitVersion: number;
+  /** On-screen radius in CSS pixels, from the last frame. */
+  px: number;
+}
+
+interface RegionVisual {
+  index: number;
+  points: Points | null;
+  /** True positions, AU. */
+  source: Float32Array | null;
+  /** Degrees per day of slow collective rotation, for belts. */
+  drift: number;
+  rings: { line: LineLoop; au: number }[];
+  labelAu: number;
+}
+
+export function createEngine(options: EngineOptions): Engine {
+  const { viewport, canvas, system } = options;
+  const disposables: { dispose(): void }[] = [];
+  const track = <T extends { dispose(): void }>(x: T): T => {
+    disposables.push(x);
+    return x;
+  };
+
+  // ── Renderer, camera, scene graph ───────────────────────────────────────
+  const renderer = new WebGLRenderer({
+    canvas,
+    antialias: true,
+    logarithmicDepthBuffer: true,
+    powerPreference: 'high-performance',
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x000000, 1);
+
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(FOV, 1, 0.01, 1000);
+  /** Scaled and re-centred every frame: camera target at the origin, camera one unit away. */
+  const space = new Group();
+  /** System frame (z north) to three's y-up. */
+  const frame = new Group();
+  frame.rotation.x = -Math.PI / 2;
+  space.add(frame);
+  scene.add(space);
+  scene.add(new AmbientLight(0xffffff, 0.32));
+
+  // ── State ───────────────────────────────────────────────────────────────
+  const layout = new SystemLayout(system);
+  const blend = { distance: options.distance === 'log' ? 1 : 0, size: options.size === 'enlarged' ? 1 : 0 };
+  const blendRaw = { ...blend };
+  const blendTarget = { ...blend };
+  let jd = options.jd;
+  let playing = options.playing;
+  let rate = options.rate;
+  let layers = { ...options.layers };
+  let focus = Math.max(0, layout.indexOf(options.focusId ?? ''));
+  layout.update(jd, blend);
+
+  let width = 1;
+  let height = 1;
+  let awake = true;
+  let layoutDirty = true;
+  let layoutVersion = 0;
+  let remapDirty = true;
+  const wake = () => {
+    awake = true;
+  };
+  const input = new OrbitInput(viewport, wake);
+
+  /** Offset from the focus body to the camera target while flying between bodies. */
+  const fly = { t: 1, offset: [0, 0, 0], logFrom: 0, logTo: 0, bump: 0, zoomGeneration: 0 };
+  /** What the camera holds on to while the scale animates. */
+  let keepDistance: { kind: 'reach' | 'local'; value: number } | null = null;
+  let keepSize: { kind: 'radius' | 'moons'; value: number } | null = null;
+  let keepGeneration = 0;
+
+  // ── Bodies ──────────────────────────────────────────────────────────────
+  const sphere = track(new SphereGeometry(1, 64, 32));
+  const glowTexture = track(makeGlowTexture(0.08));
+  const dotTexture = track(makeGlowTexture(0.35));
+  const up = new Vector3(0, 1, 0);
+  const primaryColor = new Color(layout.nodes[0]?.body.color ?? '#ffffff');
+
+  const light = new PointLight(primaryColor.clone().lerp(new Color(0xffffff), 0.6), 4.2, 0, 0);
+  frame.add(light);
+
+  const glow = new Sprite(
+    track(
+      new SpriteMaterial({
+        map: glowTexture,
+        color: primaryColor,
+        blending: AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+      }),
+    ),
+  );
+  frame.add(glow);
+
+  const visuals: BodyVisual[] = layout.nodes.map((node) => {
+    const { body } = node;
+    const isStar = body.kind === 'star';
+    const material = track(
+      isStar
+        ? new MeshBasicMaterial({ color: body.color })
+        : new MeshStandardMaterial({ color: body.color, roughness: 1, metalness: 0 }),
+    );
+    const mesh = new Mesh(sphere, material);
+    frame.add(mesh);
+
+    if (body.rings) {
+      const inner = body.rings.innerKm / body.radiusKm;
+      const outer = body.rings.outerKm / body.radiusKm;
+      const geometry = track(new RingGeometry(inner, outer, 128, 1));
+      // Map u across the ring's width, and lay it in the equatorial plane.
+      const p = geometry.getAttribute('position');
+      const uv = geometry.getAttribute('uv');
+      for (let k = 0; k < p.count; k++) {
+        uv.setXY(k, (Math.hypot(p.getX(k), p.getY(k)) - inner) / (outer - inner), 0.5);
+      }
+      geometry.rotateX(-Math.PI / 2);
+      const ring = new Mesh(
+        geometry,
+        track(
+          new MeshBasicMaterial({
+            map: track(makeRingTexture(body.color2 ?? body.color)),
+            transparent: true,
+            side: DoubleSide,
+            depthWrite: false,
+          }),
+        ),
+      );
+      mesh.add(ring);
+    }
+
+    let orbit: Line | null = null;
+    let orbitSegments = 0;
+    let orbitBaseOpacity = 0;
+    if (body.orbit && node.parent >= 0) {
+      orbitSegments = node.depth >= 2 ? MOON_SEGMENTS : body.orbit.e > 0.3 ? ECCENTRIC_SEGMENTS : ORBIT_SEGMENTS;
+      const geometry = track(new BufferGeometry());
+      geometry.setAttribute('position', new BufferAttribute(new Float32Array((orbitSegments + 1) * 3), 3));
+      // Brightest just behind the body, fading ahead of it: a trail that shows direction.
+      const tint = new Color(body.color).lerp(new Color(0xffffff), 0.25);
+      const colors = new Float32Array((orbitSegments + 1) * 3);
+      for (let k = 0; k <= orbitSegments; k++) {
+        const t = k / orbitSegments;
+        const f = 0.16 + 0.84 * t * t;
+        colors[k * 3] = tint.r * f;
+        colors[k * 3 + 1] = tint.g * f;
+        colors[k * 3 + 2] = tint.b * f;
+      }
+      geometry.setAttribute('color', new BufferAttribute(colors, 3));
+      orbitBaseOpacity = body.kind === 'planet' ? 0.7 : body.kind === 'moon' ? 0.55 : 0.42;
+      orbit = new Line(
+        geometry,
+        track(
+          new LineBasicMaterial({
+            vertexColors: true,
+            transparent: true,
+            opacity: orbitBaseOpacity,
+            blending: AdditiveBlending,
+            depthWrite: false,
+          }),
+        ),
+      );
+      orbit.frustumCulled = false;
+      frame.add(orbit);
+    }
+
+    const hours = body.rotationHours;
+    return {
+      mesh,
+      tilt: new Quaternion().setFromUnitVectors(up, new Vector3(...node.axis)),
+      spin: 0,
+      // The axis is already the angular-momentum axis, so spin is always positive around it.
+      spinRate: hours ? TAU / (Math.abs(hours) / 24) : 0,
+      textured: isStar,
+      orbit,
+      orbitSegments,
+      orbitBaseOpacity,
+      orbitVersion: -1,
+      px: 0,
+    };
+  });
+
+  // ── Regions: belts, clouds, boundaries ──────────────────────────────────
+  const circle = track(new BufferGeometry());
+  {
+    const n = 256;
+    const pts = new Float32Array(n * 3);
+    for (let k = 0; k < n; k++) {
+      pts[k * 3] = Math.cos((k / n) * TAU);
+      pts[k * 3 + 1] = Math.sin((k / n) * TAU);
+    }
+    circle.setAttribute('position', new BufferAttribute(pts, 3));
+  }
+  const regionGroup = new Group();
+  frame.add(regionGroup);
+  const starMass = (layout.nodes[0]?.body.massKg ?? SUN_MASS_KG) / SUN_MASS_KG;
+
+  const makeRing = (au: number, color: string, opacity: number, plane: 0 | 1 | 2, parent: Group) => {
+    const line = new LineLoop(
+      circle,
+      track(
+        new LineBasicMaterial({
+          color,
+          transparent: true,
+          opacity,
+          blending: AdditiveBlending,
+          depthWrite: false,
+        }),
+      ),
+    );
+    if (plane === 1) line.rotation.x = Math.PI / 2;
+    if (plane === 2) line.rotation.y = Math.PI / 2;
+    line.frustumCulled = false;
+    parent.add(line);
+    return { line, au };
+  };
+
+  const regionVisuals: RegionVisual[] = system.regions.map((region, index) => {
+    let points: Points | null = null;
+    let source: Float32Array | null = null;
+    if (region.particles > 0) {
+      source = regionParticles(region, 0x5eed + index * 7919);
+      const geometry = track(new BufferGeometry());
+      geometry.setAttribute('position', new BufferAttribute(new Float32Array(source.length), 3));
+      points = new Points(
+        geometry,
+        track(
+          new PointsMaterial({
+            color: region.color,
+            size: region.kind === 'shell' ? 2.2 : 1.8,
+            sizeAttenuation: false,
+            map: dotTexture,
+            transparent: true,
+            opacity: region.kind === 'shell' ? 0.5 : 0.7,
+            blending: AdditiveBlending,
+            depthWrite: false,
+          }),
+        ),
+      );
+      points.frustumCulled = false;
+      regionGroup.add(points);
+    }
+    const rings: RegionVisual['rings'] = [];
+    const edges = region.kind === 'boundary' ? [region.outerAu] : [region.innerAu, region.outerAu];
+    for (const au of edges) {
+      rings.push(makeRing(au, region.color, region.kind === 'belt' ? 0.3 : 0.42, 0, regionGroup));
+      if (region.kind !== 'belt') {
+        rings.push(makeRing(au, region.color, 0.16, 1, regionGroup));
+        rings.push(makeRing(au, region.color, 0.16, 2, regionGroup));
+      }
+    }
+    const mid = (region.innerAu + region.outerAu) / 2;
+    return {
+      index,
+      points,
+      source,
+      // Belts turn slowly at the Keplerian rate of their middle; clouds do not.
+      drift: region.kind === 'belt' ? (0.9856076686 * Math.sqrt(starMass)) / Math.pow(mid, 1.5) : 0,
+      rings,
+      labelAu: region.outerAu,
+    };
+  });
+
+  // ── Decade grid: 0.1, 1, 10 … AU rings that make the scale legible ───────
+  const gridGroup = new Group();
+  frame.add(gridGroup);
+  const gridRings: { line: LineLoop; au: number }[] = [];
+  {
+    const first = Math.floor(Math.log10(Math.max(layout.d0 * 4, 1e-4)));
+    const last = Math.ceil(Math.log10(layout.extentAu));
+    for (let p = first; p <= last; p++) {
+      gridRings.push(makeRing(Math.pow(10, p), '#9aa4b2', 0.2, 0, gridGroup));
+    }
+  }
+
+  // ── Backdrop: decorative stars, not a catalogue ─────────────────────────
+  const sky = (() => {
+    const n = 2200;
+    const pts = new Float32Array(n * 3);
+    const cols = new Float32Array(n * 3);
+    let s = 1234567;
+    const rand = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+    for (let k = 0; k < n; k++) {
+      const z = 2 * rand() - 1;
+      const r = Math.sqrt(1 - z * z);
+      const a = TAU * rand();
+      pts[k * 3] = 40 * r * Math.cos(a);
+      pts[k * 3 + 1] = 40 * z;
+      pts[k * 3 + 2] = 40 * r * Math.sin(a);
+      const b = 0.12 + 0.6 * Math.pow(rand(), 3.2);
+      const warm = rand();
+      cols[k * 3] = b * (0.86 + 0.14 * warm);
+      cols[k * 3 + 1] = b * 0.9;
+      cols[k * 3 + 2] = b * (1 - 0.16 * warm);
+    }
+    const geometry = track(new BufferGeometry());
+    geometry.setAttribute('position', new BufferAttribute(pts, 3));
+    geometry.setAttribute('color', new BufferAttribute(cols, 3));
+    const points = new Points(
+      geometry,
+      track(new PointsMaterial({ size: 1.5, sizeAttenuation: false, vertexColors: true, depthTest: false, depthWrite: false })),
+    );
+    points.frustumCulled = false;
+    points.renderOrder = -10;
+    scene.add(points);
+    return points;
+  })();
+
+  // ── Labels ──────────────────────────────────────────────────────────────
+  const specs: LabelSpec[] = [
+    ...layout.nodes.map((node) => ({
+      id: node.body.id,
+      text: node.body.name,
+      kind: node.body.kind,
+      priority: KIND_PRIORITY[node.body.kind] ?? 5,
+      interactive: true,
+    })),
+    ...system.regions.map((region) => ({
+      id: region.id,
+      text:
+        region.kind === 'boundary'
+          ? `${region.name} · ${formatNumber(region.outerAu)} AU`
+          : `${region.name} · ${formatNumber(region.innerAu)}–${formatNumber(region.outerAu)} AU`,
+      kind: 'region',
+      priority: KIND_PRIORITY.region,
+      interactive: false,
+    })),
+    ...gridRings.map((ring) => ({
+      id: `grid-${ring.au}`,
+      text: formatDistance(ring.au),
+      kind: 'region',
+      priority: KIND_PRIORITY.region + 1,
+      interactive: false,
+    })),
+  ];
+  const regionLabelBase = layout.count;
+  const gridLabelBase = regionLabelBase + system.regions.length;
+  const labelLayer = new LabelLayer(options.labels, specs, (id) => {
+    api.setFocus(id);
+    options.onPick(id);
+  });
+  labelLayer.setFocus(focus);
+
+  // ── Helpers ─────────────────────────────────────────────────────────────
+  /** True distance from the primary that sets the local scale around a body. */
+  const anchorDistance = (index: number): number => {
+    let node = layout.nodes[index];
+    while (node.depth > 1) node = layout.nodes[node.parent];
+    return node.depth === 0 ? 0 : layout.trueDistanceOf(node.index);
+  };
+
+  const focusDistance = (index: number): number => {
+    const node = layout.nodes[index];
+    if (node.depth === 0) return 2.4 * layout.display(layout.planetExtentAu);
+    const moons = layout.moonSystemRadius(index);
+    return Math.max(moons * 2.8, layout.radius[index] * 4.5);
+  };
+
+  const remapRegions = () => {
+    const d0 = layout.d0;
+    for (const visual of regionVisuals) {
+      if (visual.points && visual.source) {
+        const attr = visual.points.geometry.getAttribute('position') as BufferAttribute;
+        const out = attr.array as Float32Array;
+        const src = visual.source;
+        for (let k = 0; k < src.length; k += 3) {
+          const d = Math.hypot(src[k], src[k + 1], src[k + 2]);
+          const f = displayDistance(d, d0, blend.distance) / d;
+          out[k] = src[k] * f;
+          out[k + 1] = src[k + 1] * f;
+          out[k + 2] = src[k + 2] * f;
+        }
+        attr.needsUpdate = true;
+      }
+      for (const ring of visual.rings) ring.line.scale.setScalar(layout.display(ring.au));
+    }
+    for (const ring of gridRings) ring.line.scale.setScalar(layout.display(ring.au));
+  };
+
+  const resize = () => {
+    const w = Math.max(1, viewport.clientWidth);
+    const h = Math.max(1, viewport.clientHeight);
+    if (w === width && h === height) return;
+    width = w;
+    height = h;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    wake();
+  };
+  const observer = new ResizeObserver(resize);
+  observer.observe(viewport);
+  resize();
+
+  /**
+   * Camera distance that takes in everything out to a true radius, with room
+   * for the drawn size of whatever orbits near that edge (an enlarged hot
+   * Jupiter is a fair fraction of its own orbit).
+   */
+  const frameDistance = (au: number): number => {
+    let pad = 0;
+    for (const node of layout.nodes) {
+      const orbit = node.body.orbit;
+      if (node.depth !== 1 || !orbit || orbit.a * (1 + orbit.e) > au) continue;
+      pad = Math.max(pad, layout.radius[node.index]);
+    }
+    return 2.4 * (layout.display(au) + pad);
+  };
+
+  input.setDistance(options.frameAu ? frameDistance(options.frameAu) : focusDistance(focus));
+
+  // ── Frame loop ──────────────────────────────────────────────────────────
+  const target = [0, 0, 0];
+  const cameraSys = [0, 0, 0];
+  const v = new Vector3();
+  const q = new Quaternion();
+  let last = performance.now();
+  let lastSnapshot = 0;
+  let raf = 0;
+
+  const stepBlend = (key: 'distance' | 'size', dt: number): boolean => {
+    if (blendRaw[key] === blendTarget[key]) return false;
+    const dir = Math.sign(blendTarget[key] - blendRaw[key]);
+    blendRaw[key] = Math.min(1, Math.max(0, blendRaw[key] + (dir * dt) / BLEND_SECONDS));
+    blend[key] = ease(blendRaw[key]);
+    return true;
+  };
+
+  const tick = (now: number) => {
+    raf = requestAnimationFrame(tick);
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+
+    if (playing && rate !== 0) {
+      jd += (dt * rate) / SECONDS_PER_DAY;
+      layoutDirty = true;
+    }
+    const blendingDistance = stepBlend('distance', dt);
+    const blendingSize = stepBlend('size', dt);
+    if (blendingDistance || blendingSize) layoutDirty = true;
+    if (blendingDistance) remapDirty = true;
+    if (fly.t < 1) {
+      fly.t = Math.min(1, fly.t + dt / FLY_SECONDS);
+      awake = true;
+    }
+    const moving = input.update(dt);
+    if (!(awake || layoutDirty || moving)) return;
+    awake = false;
+
+    // 1. Where everything is.
+    if (layoutDirty) {
+      layout.update(jd, blend);
+      layoutVersion++;
+    }
+    if (remapDirty) {
+      remapRegions();
+      remapDirty = false;
+    }
+
+    // 2. Camera distance: hold the framing steady while scale animates or the camera flies.
+    const userZoomed = input.zoomGeneration !== keepGeneration;
+    if ((blendingDistance || blendingSize) && !userZoomed) {
+      if (blendingDistance && keepDistance) {
+        const df = anchorDistance(focus);
+        input.setDistance(
+          keepDistance.kind === 'reach'
+            ? (layout.display(df + keepDistance.value) - layout.display(df)) / HALF_FOV_TAN
+            : keepDistance.value * localScale(df, layout.d0, blend.distance),
+        );
+      }
+      if (blendingSize && keepSize) {
+        const unit = keepSize.kind === 'moons' ? layout.moonSystemRadius(focus) : layout.radius[focus];
+        input.setDistance(keepSize.value * unit);
+      }
+    }
+    if (fly.t < 1 && input.zoomGeneration === fly.zoomGeneration) {
+      const e = ease(fly.t);
+      input.setDistance(Math.exp(fly.logFrom + (fly.logTo - fly.logFrom) * e + fly.bump * Math.sin(Math.PI * e)));
+    }
+    input.minDistance = layout.radius[focus] * 1.25;
+    input.maxDistance = layout.display(layout.extentAu) * 4;
+    input.update(0);
+    const D = input.distance;
+    const k = 1 / D;
+
+    // 3. Re-centre and scale the scene around the camera target.
+    const f3 = focus * 3;
+    const settle = 1 - ease(fly.t);
+    target[0] = layout.pos[f3] + fly.offset[0] * settle;
+    target[1] = layout.pos[f3 + 1] + fly.offset[1] * settle;
+    target[2] = layout.pos[f3 + 2] + fly.offset[2] * settle;
+    space.scale.setScalar(k);
+    space.position.set(-k * target[0], -k * target[2], k * target[1]);
+
+    const sinP = Math.sin(input.polar);
+    camera.position.set(sinP * Math.cos(input.azimuth), Math.cos(input.polar), sinP * Math.sin(input.azimuth));
+    camera.lookAt(0, 0, 0);
+    camera.far = Math.max(200, layout.display(layout.extentAu) * k * 4);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    sky.position.copy(camera.position);
+    // Camera position in the system frame, display units.
+    cameraSys[0] = target[0] + D * camera.position.x;
+    cameraSys[1] = target[1] - D * camera.position.z;
+    cameraSys[2] = target[2] + D * camera.position.y;
+    const pxPerUnitAtOne = height / 2 / HALF_FOV_TAN;
+
+    // 4. Bodies, labels, orbits.
+    const { pos, radius, nodes } = layout;
+    const cx = -1e9;
+    let primaryX = cx;
+    let primaryY = cx;
+    let textureBudget = 1;
+    for (const node of nodes) {
+      const i = node.index;
+      const o = i * 3;
+      const visual = visuals[i];
+      visual.mesh.position.set(pos[o], pos[o + 1], pos[o + 2]);
+      visual.mesh.scale.setScalar(radius[i]);
+
+      if (visual.spinRate && layoutDirty) {
+        // True rotation when it can be seen; at high time rates, cap it rather than strobe.
+        const want = (jd - J2000) * visual.spinRate;
+        const step = want - visual.spin;
+        const cap = 2.5 * dt;
+        visual.spin = Math.abs(step) > cap && playing ? visual.spin + Math.sign(step) * cap : want;
+      }
+      visual.mesh.quaternion.copy(visual.tilt).multiply(q.setFromAxisAngle(up, visual.spin % TAU));
+
+      // Project.
+      const dist = Math.hypot(pos[o] - cameraSys[0], pos[o + 1] - cameraSys[1], pos[o + 2] - cameraSys[2]);
+      v.set((pos[o] - target[0]) * k, (pos[o + 2] - target[2]) * k, -(pos[o + 1] - target[1]) * k).project(camera);
+      const sx = (v.x * 0.5 + 0.5) * width;
+      const sy = (-v.y * 0.5 + 0.5) * height;
+      const px = (radius[i] / Math.max(dist, 1e-30)) * pxPerUnitAtOne;
+      visual.px = px;
+      if (i === 0) {
+        primaryX = sx;
+        primaryY = sy;
+      }
+
+      const onScreen = v.z < 1 && sx > -40 && sx < width + 40 && sy > -20 && sy < height + 20;
+      let wanted = onScreen;
+      let moonsVisible = true;
+      if (node.depth >= 2) {
+        // Moons appear once their system has opened up on screen.
+        const parent = visuals[node.parent];
+        const reachPx = (layout.moonSystemRadius(node.parent) / Math.max(dist, 1e-30)) * pxPerUnitAtOne;
+        moonsVisible = reachPx > 26 || i === focus;
+        wanted &&= moonsVisible && (px > 1.5 || reachPx > 60 || i === focus) && parent.px < Math.max(width, height);
+      } else if (node.depth === 1 && i !== focus) {
+        wanted &&= Math.hypot(sx - primaryX, sy - primaryY) > 9;
+      }
+      labelLayer.place(i, sx, sy, px, wanted);
+
+      if (visual.orbit) {
+        const show = layers.orbits && (node.depth < 2 || moonsVisible);
+        visual.orbit.visible = show;
+        if (show) {
+          visual.orbit.position.set(pos[o], pos[o + 1], pos[o + 2]);
+          if (visual.orbitVersion !== layoutVersion) {
+            visual.orbitVersion = layoutVersion;
+            const attr = visual.orbit.geometry.getAttribute('position') as BufferAttribute;
+            layout.orbitPolyline(i, visual.orbitSegments, attr.array as Float32Array);
+            attr.needsUpdate = true;
+          }
+          const material = visual.orbit.material as LineBasicMaterial;
+          material.opacity = i === focus ? 1 : visual.orbitBaseOpacity;
+        }
+      }
+
+      if (!visual.textured && px > 5 && textureBudget > 0) {
+        // Generate a surface only once the body is big enough to show one, one per frame.
+        textureBudget--;
+        visual.textured = true;
+        const material = visual.mesh.material as MeshStandardMaterial;
+        material.map = track(makeSurfaceTexture(node.body)) as Texture;
+        material.color.set(0xffffff);
+        material.needsUpdate = true;
+        awake = true;
+      }
+    }
+
+    // Star glow: never smaller than a few pixels, so the primary can always be found.
+    {
+      const dist = Math.hypot(cameraSys[0], cameraSys[1], cameraSys[2]);
+      const minUnits = (22 / pxPerUnitAtOne) * dist;
+      glow.scale.setScalar(Math.max(radius[0] * 7, minUnits));
+    }
+
+    // 5. Regions and grid.
+    regionGroup.visible = layers.regions;
+    gridGroup.visible = layers.grid;
+    const placeRingLabel = (slot: number, au: number, azimuthDeg: number, enabled: boolean) => {
+      const r = layout.display(au);
+      const a = azimuthDeg * DEG;
+      const x = r * Math.cos(a);
+      const y = r * Math.sin(a);
+      v.set((x - target[0]) * k, -target[2] * k, -(y - target[1]) * k).project(camera);
+      const sx = (v.x * 0.5 + 0.5) * width;
+      const sy = (-v.y * 0.5 + 0.5) * height;
+      const dist = Math.hypot(x - cameraSys[0], y - cameraSys[1], cameraSys[2]);
+      const ringPx = (r / Math.max(dist, 1e-30)) * pxPerUnitAtOne;
+      const ok = enabled && v.z < 1 && ringPx > 34 && sx > 0 && sx < width - 40 && sy > 12 && sy < height - 12;
+      labelLayer.place(slot, sx + 6, sy, 0, ok);
+    };
+    for (const visual of regionVisuals) {
+      if (visual.points && visual.drift) visual.points.rotation.z = ((jd - J2000) * visual.drift * DEG) % TAU;
+      placeRingLabel(regionLabelBase + visual.index, visual.labelAu, 305 - visual.index * 9, layers.regions);
+    }
+    gridRings.forEach((ring, n) => placeRingLabel(gridLabelBase + n, ring.au, 22, layers.grid));
+
+    labelLayer.enabled = layers.labels;
+    labelLayer.commit();
+    layoutDirty = false;
+
+    renderer.render(scene, camera);
+
+    // 6. Report back, a few times a second.
+    if (now - lastSnapshot > 120) {
+      lastSnapshot = now;
+      options.onSnapshot({ jd, ...measureScale(D) });
+    }
+  };
+
+  /** Work out the scale bar: a round true length and how many pixels it spans near the focus. */
+  const measureScale = (D: number): Pick<EngineSnapshot, 'scaleBar' | 'viewAu'> => {
+    const unitsPerPx = (2 * D * HALF_FOV_TAN) / height;
+    const df = anchorDistance(focus);
+    const yf = layout.display(df);
+    // The shorter screen dimension: under a log scale the longer one reaches absurdly far.
+    const halfView = D * HALF_FOV_TAN * Math.min(1, width / height);
+    const viewAu =
+      blend.distance === 0 ? halfView : Math.max(0, trueDistance(yf + halfView, layout.d0, blend.distance) - df);
+    // In log mode one scale only holds locally: near the star, or within a body's neighbourhood.
+    const uniform = blend.distance === 0 || (df === 0 ? halfView < layout.d0 * 0.6 : halfView < yf * 0.35);
+    if (!uniform) return { scaleBar: null, viewAu };
+    const local = localScale(df, layout.d0, blend.distance);
+    // A round number in whichever unit the length will be shown in.
+    const raw = (120 * unitsPerPx) / local;
+    const au =
+      raw < 0.01 ? niceBelow(raw * AU_KM) / AU_KM : raw >= 20_000 ? niceBelow(raw / LY_AU) * LY_AU : niceBelow(raw);
+    return { scaleBar: { px: (au * local) / unitsPerPx, au }, viewAu };
+  };
+
+  // ── Public API ──────────────────────────────────────────────────────────
+  const api: Engine = {
+    setPlaying(next) {
+      playing = next;
+      wake();
+    },
+    setRate(next) {
+      rate = next;
+      wake();
+    },
+    setJd(next) {
+      jd = next;
+      // Jumping in time should not send every body into a capped spin.
+      for (const visual of visuals) visual.spin = (next - J2000) * visual.spinRate;
+      layoutDirty = true;
+    },
+    setFocus(id) {
+      const next = layout.indexOf(id);
+      if (next < 0 || next === focus) return;
+      const from = focus * 3;
+      const to = next * 3;
+      const settle = 1 - ease(fly.t);
+      // Start the flight from wherever the target currently is, mid-flight or not.
+      const start = [
+        layout.pos[from] + fly.offset[0] * settle,
+        layout.pos[from + 1] + fly.offset[1] * settle,
+        layout.pos[from + 2] + fly.offset[2] * settle,
+      ];
+      fly.offset = [start[0] - layout.pos[to], start[1] - layout.pos[to + 1], start[2] - layout.pos[to + 2]];
+      const travel = Math.hypot(fly.offset[0], fly.offset[1], fly.offset[2]);
+      const here = input.distance;
+      const there = focusDistance(next);
+      fly.logFrom = Math.log(here);
+      fly.logTo = Math.log(there);
+      // Pull back mid-flight far enough to see both ends, then come in.
+      fly.bump = Math.max(0, Math.log((travel * 0.9) / Math.max(here, there)));
+      fly.t = 0;
+      fly.zoomGeneration = input.zoomGeneration;
+      focus = next;
+      labelLayer.setFocus(next);
+      wake();
+    },
+    setScale(distance, size) {
+      const d = distance === 'log' ? 1 : 0;
+      const s = size === 'enlarged' ? 1 : 0;
+      const D = input.distance;
+      if (d !== blendTarget.distance) {
+        blendTarget.distance = d;
+        const df = anchorDistance(focus);
+        const yf = layout.display(df);
+        keepDistance =
+          focus === 0 || D > yf
+            ? { kind: 'reach', value: trueDistance(yf + D * HALF_FOV_TAN, layout.d0, blend.distance) - df }
+            : { kind: 'local', value: D / localScale(df, layout.d0, blend.distance) };
+        keepGeneration = input.zoomGeneration;
+      }
+      if (s !== blendTarget.size) {
+        blendTarget.size = s;
+        const moons = layout.moonSystemRadius(focus);
+        const perRadius = D / layout.radius[focus];
+        // Close-ups keep the body, or its moon system, the same size on screen.
+        if (focus !== 0 && moons > 0 && D > moons * 1.1 && D < moons * 30) keepSize = { kind: 'moons', value: D / moons };
+        else if (perRadius < (focus === 0 ? 20 : 400)) keepSize = { kind: 'radius', value: perRadius };
+        else keepSize = null;
+        keepGeneration = input.zoomGeneration;
+      }
+      wake();
+    },
+    setLayers(next) {
+      layers = { ...next };
+      wake();
+    },
+    frameExtent(au) {
+      if (focus !== 0) api.setFocus(layout.nodes[0].body.id);
+      const to = frameDistance(au);
+      if (fly.t < 1) {
+        fly.logTo = Math.log(to);
+        fly.bump = 0;
+      } else {
+        input.zoomTo(to);
+      }
+      wake();
+    },
+    dispose() {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      input.dispose();
+      labelLayer.dispose();
+      for (const d of disposables) d.dispose();
+      renderer.dispose();
+    },
+  };
+
+  raf = requestAnimationFrame(tick);
+  return api;
+}
+
+export const YEAR_SECONDS = DAYS_PER_YEAR * SECONDS_PER_DAY;

@@ -1,0 +1,165 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist/index.css';
+@import '@fontsource-variable/geist-mono/index.css';
+
+/*
+ * Design tokens: Vercel's Geist look (dark only; this is a space app).
+ * Everything visual is derived from these, so swapping the kit means
+ * swapping this block.
+ */
+@theme {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', monospace;
+
+  --color-bg: #000000;
+  --color-surface: #0a0a0a;
+  --color-raised: #141414;
+  --color-hover: #1f1f1f;
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-line-strong: rgb(255 255 255 / 0.2);
+  --color-fg: #ededed;
+  --color-muted: #a1a1a1;
+  --color-subtle: #6f6f6f;
+  --color-accent: #52a8ff;
+  --color-warn: #f5a524;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    min-height: 100dvh;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  button,
+  a,
+  input,
+  select {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Translucent HUD surface floating over the 3D canvas. */
+@utility panel {
+  background: rgb(10 10 10 / 0.78);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+
+@utility tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Body labels are positioned every frame by the engine (see engine/labels.ts). */
+.sh-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px 2px 0;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--color-muted);
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  will-change: transform;
+  user-select: none;
+  background: none;
+  border: 0;
+}
+
+.sh-label:hover,
+.sh-label[data-focus] {
+  color: var(--color-fg);
+}
+
+.sh-label i {
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.sh-label[data-kind='moon'] {
+  font-size: 10px;
+  color: var(--color-subtle);
+}
+
+.sh-label[data-kind='region'] {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-subtle);
+  pointer-events: none;
+  cursor: default;
+}
+
+.sh-label[data-kind='region'] i {
+  display: none;
+}
+
+.sh-label[data-nodot] i {
+  visibility: hidden;
+}
+
+/* Native range input, restyled to the token set. */
+.sh-range {
+  appearance: none;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sh-range::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--color-line-strong);
+  border-radius: 1px;
+}
+
+.sh-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--color-fg);
+}
+
+.sh-range::-moz-range-track {
+  height: 2px;
+  background: var(--color-line-strong);
+  border-radius: 1px;
+}
+
+.sh-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-fg);
+}
