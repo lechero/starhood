@@ -1,0 +1,77 @@
+import { AU_KM, LY_AU, PC_LY } from './constants';
+import { unixMsFromJd } from './time';
+
+const int = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+
+/** Compact number with about three significant figures and thousands separators. */
+export function formatNumber(x: number, sig = 3): string {
+  if (!Number.isFinite(x)) return '—';
+  if (x === 0) return '0';
+  const abs = Math.abs(x);
+  if (abs >= 1000) return int.format(Number(x.toPrecision(Math.max(sig, Math.ceil(Math.log10(abs))))));
+  if (abs < 0.001) return x.toExponential(sig - 1);
+  return String(Number(x.toPrecision(sig)));
+}
+
+/** A distance given in AU, in whichever unit reads best. */
+export function formatDistance(au: number): string {
+  const abs = Math.abs(au);
+  if (abs < 0.01) return `${formatNumber(au * AU_KM)} km`;
+  if (abs < 20_000) return `${formatNumber(au)} AU`;
+  return `${formatNumber(au / LY_AU)} ly`;
+}
+
+export function formatParsecs(pc: number): string {
+  return `${formatNumber(pc * PC_LY)} ly`;
+}
+
+export function formatPeriod(days: number): string {
+  const abs = Math.abs(days);
+  if (abs < 2) return `${formatNumber(abs * 24)} h`;
+  if (abs < 730) return `${formatNumber(abs)} d`;
+  return `${formatNumber(abs / 365.25)} yr`;
+}
+
+const SUPERSCRIPT = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+
+export function formatMass(kg: number): string {
+  const [m, e] = kg.toExponential(2).split('e');
+  const exponent = String(Number(e)).replace(/\d/g, (d) => SUPERSCRIPT[Number(d)]).replace('-', '⁻');
+  return `${m}×10${exponent} kg`;
+}
+
+/** An angle in degrees; anything below a thousandth of a degree is shown as zero. */
+export function formatAngle(deg: number): string {
+  return `${Math.abs(deg) < 1e-3 ? '0' : formatNumber(deg)}°`;
+}
+
+/** Simulation date as `2026-12-17 22:40 UTC`; years outside what Date can hold fall back to a decimal year. */
+export function formatJd(jd: number): string {
+  const ms = unixMsFromJd(jd);
+  if (Math.abs(ms) > 8.6e15) {
+    const year = 2000 + (jd - 2_451_545) / 365.25;
+    return `year ${int.format(year)}`;
+  }
+  const iso = new Date(ms).toISOString();
+  return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+}
+
+/** Time-rate label for a multiplier of real time, e.g. `1 day/s`. */
+export function formatRate(secondsPerSecond: number): string {
+  const s = Math.abs(secondsPerSecond);
+  const sign = secondsPerSecond < 0 ? '−' : '';
+  if (s === 1) return `${sign}real time`;
+  const units: [number, string][] = [
+    [31_557_600, 'yr'],
+    [2_629_800, 'mo'],
+    [604_800, 'wk'],
+    [86_400, 'day'],
+    [3_600, 'h'],
+    [60, 'min'],
+    [1, 's'],
+  ];
+  for (const [size, name] of units) {
+    if (s >= size) return `${sign}${formatNumber(s / size)} ${name}/s`;
+  }
+  return `${sign}${s}×`;
+}

@@ -1,0 +1,50 @@
+{
+  "name": "starhood",
+  "version": "0.1.0",
+  "description": "A 3D map of the known universe, starting from Sol.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node --env-file-if-exists=.env dist/server/node.js",
+    "serve": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint src",
+    "db:generate": "drizzle-kit generate",
+    "ingest": "node --import tsx --env-file-if-exists=.env scripts/ingest.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@libsql/client": "^0.18.0",
+    "@solidjs/meta": "^2.0.0",
+    "@solidjs/router": "^2.0.0",
+    "@solidjs/web": "^2.0.0",
+    "drizzle-orm": "^0.45.4",
+    "solid-js": "^2.0.0",
+    "three": "^0.187.0",
+    "valibot": "^1.4.2"
+  },
+  "devDependencies": {
+    "@solidjs/diagnostics": "^2.0.0",
+    "@solidjs/vite-plugin": "^3.0.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.6",
+    "@types/three": "^0.187.0",
+    "drizzle-kit": "^0.31.11",
+    "eslint-plugin-solid": "~0.20.0",
+    "filesystem-routing": "0.5.0",
+    "oxlint": "~1.92.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.20.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
+  }
+}

@@ -1,0 +1,38 @@
+import { Show } from 'solid-js';
+
+import type { EngineSnapshot } from '~/engine';
+import { formatDistance } from '~/lib/astro/format';
+
+/** The on-screen scale: a measured bar where one applies, a plain statement where it cannot. */
+export function ScaleBar(props: { snapshot: EngineSnapshot | null; logarithmic: boolean }) {
+  return (
+    <div class="tabular pointer-events-none flex flex-col items-start gap-1 text-[11px] text-muted">
+      <Show
+        when={props.snapshot?.scaleBar}
+        fallback={
+          <Show when={props.snapshot}>
+            <span>Logarithmic scale: no single ruler applies</span>
+          </Show>
+        }
+      >
+        {(bar) => (
+          <>
+            <span>{formatDistance(bar().au)}</span>
+            <span
+              class="block h-1.5 border-x border-b border-fg/70"
+              style={{ width: `${bar().px.toFixed(1)}px` }}
+            />
+          </>
+        )}
+      </Show>
+      <Show when={props.snapshot}>
+        {(s) => (
+          <span class="text-subtle">
+            view reaches {formatDistance(s().viewAu)}
+            {props.logarithmic ? ' · log distances' : ''}
+          </span>
+        )}
+      </Show>
+    </div>
+  );
+}

@@ -1,0 +1,179 @@
+/**
+ * Pointer, wheel, touch and keyboard input for an orbiting camera.
+ *
+ * Distance is kept as a logarithm: the view spans from a moon's surface to
+ * the Oort cloud, so zoom has to be multiplicative. The engine reads
+ * `azimuth`, `polar` and `distance` each frame; it owns the camera itself.
+ */
+export class OrbitInput {
+  azimuth = -0.9;
+  /** Angle from straight overhead, radians. */
+  polar = 1.05;
+  private logDistance = 0;
+  private targetAzimuth = this.azimuth;
+  private targetPolar = this.polar;
+  private targetLog = 0;
+
+  minDistance = 1e-12;
+  maxDistance = 1e12;
+  /** Bumped whenever the user zooms, so automatic framing knows to let go. */
+  zoomGeneration = 0;
+
+  private readonly pointers = new Map<number, { x: number; y: number }>();
+  private dragging = false;
+  private pinch = 0;
+  private readonly abort = new AbortController();
+
+  constructor(
+    private readonly el: HTMLElement,
+    private readonly wake: () => void,
+  ) {
+    const opts = { signal: this.abort.signal };
+    el.addEventListener('pointerdown', this.onDown, opts);
+    el.addEventListener('pointermove', this.onMove, opts);
+    el.addEventListener('pointerup', this.onUp, opts);
+    el.addEventListener('pointercancel', this.onUp, opts);
+    el.addEventListener('wheel', this.onWheel, { ...opts, passive: false });
+    el.addEventListener('keydown', this.onKey, opts);
+    // A drag that ends over a label must not count as a click on it.
+    el.addEventListener('click', this.onClickCapture, { ...opts, capture: true });
+  }
+
+  get distance(): number {
+    return Math.exp(this.logDistance);
+  }
+
+  /** Jump straight to a distance, with no easing. */
+  setDistance(d: number): void {
+    this.logDistance = this.targetLog = Math.log(d);
+  }
+
+  /** Ease toward a distance. */
+  zoomTo(d: number): void {
+    this.targetLog = Math.log(d);
+    this.wake();
+  }
+
+  /** Advance the easing. Returns true while the camera is still moving. */
+  update(dt: number): boolean {
+    const lo = Math.log(this.minDistance);
+    const hi = Math.log(this.maxDistance);
+    this.targetLog = Math.min(hi, Math.max(lo, this.targetLog));
+    this.logDistance = Math.min(hi, Math.max(lo, this.logDistance));
+
+    const f = 1 - Math.exp(-dt * 11);
+    const dAz = this.targetAzimuth - this.azimuth;
+    const dPol = this.targetPolar - this.polar;
+    const dLog = this.targetLog - this.logDistance;
+    const moving = Math.abs(dAz) > 1e-5 || Math.abs(dPol) > 1e-5 || Math.abs(dLog) > 1e-5;
+    if (moving) {
+      this.azimuth += dAz * f;
+      this.polar += dPol * f;
+      this.logDistance += dLog * f;
+    } else {
+      this.azimuth = this.targetAzimuth;
+      this.polar = this.targetPolar;
+      this.logDistance = this.targetLog;
+    }
+    return moving;
+  }
+
+  dispose(): void {
+    this.abort.abort();
+  }
+
+  private rotate(dx: number, dy: number): void {
+    this.targetAzimuth += dx * 0.0055;
+    this.targetPolar = Math.min(Math.PI - 0.04, Math.max(0.04, this.targetPolar - dy * 0.0055));
+    this.wake();
+  }
+
+  private zoom(deltaLog: number): void {
+    this.targetLog += deltaLog;
+    this.zoomGeneration++;
+    this.wake();
+  }
+
+  private onDown = (e: PointerEvent) => {
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.pointers.size === 1) this.dragging = false;
+    if (this.pointers.size === 2) this.pinch = this.pinchDistance();
+  };
+
+  private onMove = (e: PointerEvent) => {
+    const p = this.pointers.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    if (this.pointers.size === 1) {
+      if (!this.dragging) {
+        if (Math.hypot(dx, dy) < 4) return;
+        this.dragging = true;
+        this.el.setPointerCapture(e.pointerId);
+      }
+      this.rotate(dx, dy);
+    }
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (this.pointers.size === 2) {
+      const d = this.pinchDistance();
+      if (this.pinch > 0 && d > 0) this.zoom(Math.log(this.pinch / d));
+      this.pinch = d;
+    }
+  };
+
+  private onUp = (e: PointerEvent) => {
+    this.pointers.delete(e.pointerId);
+    if (this.el.hasPointerCapture(e.pointerId)) this.el.releasePointerCapture(e.pointerId);
+    this.pinch = 0;
+  };
+
+  private onClickCapture = (e: MouseEvent) => {
+    if (this.dragging) {
+      e.stopPropagation();
+      e.preventDefault();
+      this.dragging = false;
+    }
+  };
+
+  private onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+    // ctrlKey is how browsers report a trackpad pinch.
+    this.zoom(e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0016));
+  };
+
+  private onKey = (e: KeyboardEvent) => {
+    const step = e.shiftKey ? 60 : 20;
+    switch (e.key) {
+      case 'ArrowLeft':
+        this.rotate(step, 0);
+        break;
+      case 'ArrowRight':
+        this.rotate(-step, 0);
+        break;
+      case 'ArrowUp':
+        this.rotate(0, step);
+        break;
+      case 'ArrowDown':
+        this.rotate(0, -step);
+        break;
+      case '+':
+      case '=':
+        this.zoom(-0.35);
+        break;
+      case '-':
+      case '_':
+        this.zoom(0.35);
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  };
+
+  private pinchDistance(): number {
+    const [a, b] = [...this.pointers.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  }
+}

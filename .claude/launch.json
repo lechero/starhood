@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "starhood",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["dev"],
+      "port": 3000
+    },
+    {
+      "name": "starhood-prod",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "PORT=3100 node --env-file-if-exists=.env dist/server/node.js"],
+      "port": 3100
+    }
+  ]
+}
