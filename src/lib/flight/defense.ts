@@ -47,6 +47,7 @@ export function threats(id: number, position: Vec3, flights: Missile[], manual: 
 
 export class Defense {
   pd = true;
+  cover = true;
   bursts = PD_BURSTS;
   packs = EVADE_PACKS;
   ready = 0;
@@ -132,6 +133,7 @@ export class Defense {
     const turn = this.active(now);
     return {
       pd: this.pd,
+      cover: this.cover,
       evade: this.evade,
       bursts: this.bursts,
       packs: this.packs,

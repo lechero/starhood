@@ -1,6 +1,7 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import type { StarSystem } from '../lib/astro/types';
 import { launchable } from '../lib/flight/controls';
+import { slots } from '../lib/flight/formation';
 import { stationRadius } from '../lib/flight/navigation';
 import { Patrol } from '../lib/flight/patrol';
 import { Propagator } from '../lib/flight/propagator';
@@ -15,7 +16,7 @@ const DECISION_STEP = 1800;
 export class Opposition {
   private readonly gravity: Propagator;
   private readonly earth: number;
-  private readonly patrols: Patrol[];
+  private readonly patrols: { orbit: Patrol; members: { id: number; offset: Vec3 }[] }[];
   private readonly plot = new ContactPlot();
   readonly combat: Combat;
   private signals: Signal[] = [];
@@ -33,27 +34,30 @@ export class Opposition {
     this.earth = 3 * this.gravity.layout.indexOf('earth');
     this.patrols = this.gravity.layout.nodes
       .filter(({ body }) => launchable(body))
-      .flatMap(({ body, index }, i) => {
+      .map(({ body, index }, i) => {
         const inner = stationRadius(body) * 1.3;
         const outer = body.id === 'moon' ? 45000 : Math.max(125000, inner * 2);
         const phase = 1.8 + i * 2.4;
-        return [0, -0.36, 0.36].map(
-          (offset, wing) =>
-            new Patrol(
-              -3 * i - wing - 1,
-              index,
-              this.gravity.mu[index],
-              inner,
-              outer,
-              phase + offset,
-              body.id === site,
-            ),
-        );
+        const id = -3 * i - 1;
+        const orbit = new Patrol(id, index, this.gravity.mu[index], inner, outer, phase, body.id === site);
+        const members = slots(3, 'Wedge', phase + Math.PI / 2).map((offset, wing) => ({ id: id - wing, offset }));
+        return { orbit, members };
       });
   }
 
   get tracks() {
     return this.plot.tracks;
+  }
+
+  get observedGroups() {
+    return this.patrols
+      .map(({ members }) =>
+        members.flatMap(({ id }) => {
+          const track = this.plot.trackFor(id);
+          return track?.live ? [track.number] : [];
+        }),
+      )
+      .filter((numbers) => numbers.length > 1);
   }
 
   /** Include hostiles as potential receivers without exposing them as friendly ships. */
@@ -63,25 +67,33 @@ export class Opposition {
 
   observe(t: number, friends: Signal[], decide = false) {
     this.gravity.seek(t);
-    this.signals = this.patrols.map((ship) => {
-      const base = ship.signal(t, this.gravity.position(3 * ship.body));
-      const self = this.combat.unit(ship.id).defense.signal(base, t);
-      if (decide) ship.decide(t, self, friends);
-      return self;
-    });
+    this.signals = [];
+    for (const { orbit, members } of this.patrols) {
+      if (!members.length) continue;
+      const base = orbit.signal(t, this.gravity.position(3 * orbit.body));
+      for (const { id, offset } of members) {
+        const position: Vec3 = [...base.position];
+        for (let i = 0; i < 3; i++) position[i] += offset[i];
+        const lead = id === members[0].id;
+        const self = { id, position, fleet: orbit.id, burn: base.burn, pulse: lead ? base.pulse : null };
+        if (lead && decide) {
+          orbit.decide(t, self, friends);
+          base.burn = self.burn;
+        }
+        this.signals.push(this.combat.unit(id).defense.signal(self, t));
+      }
+    }
     const earth = this.gravity.position(this.earth);
     this.plot.observe(t, earth, friends, this.signals);
     if (t === this.combat.next) {
       this.combat.step(t, this.gravity, earth, friends, this.signals, (id) => {
         if (id > 0) return this.friendlyVelocity(id, t, this.gravity);
-        const ship = this.patrols.find((p) => p.id === id)!;
+        const ship = this.patrols.find((p) => p.members.some((m) => m.id === id))!.orbit;
         return ship.velocity(t, this.gravity.velocity(3 * ship.body, t));
       });
-      for (let i = this.patrols.length - 1; i >= 0; i--) {
-        if (!this.combat.unit(this.patrols[i].id).hull) {
-          this.patrols.splice(i, 1);
-          this.signals.splice(i, 1);
-        }
+      if (this.signals.some((s) => !this.combat.unit(s.id).hull)) {
+        this.signals = this.signals.filter((s) => this.combat.unit(s.id).hull);
+        for (const patrol of this.patrols) patrol.members = patrol.members.filter((m) => this.combat.unit(m.id).hull);
       }
     }
   }
@@ -93,7 +105,7 @@ export class Opposition {
     let i = 0;
     for (;;) {
       let next = Math.min(this.nextDecision, burns[i] ?? Infinity, this.combat.next);
-      for (const ship of this.patrols) next = Math.min(next, ship.arrival);
+      for (const { orbit, members } of this.patrols) if (members.length) next = Math.min(next, orbit.arrival);
       if (next > now) break;
       const decision = next === this.nextDecision || next === burns[i];
       if (next === this.nextDecision) this.nextDecision += DECISION_STEP;

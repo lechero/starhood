@@ -1,7 +1,9 @@
 import { For, Show, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { TANK_CAPACITY } from '~/lib/flight/fuel';
-import type { FlightSnapshot } from '~/engine/flight';
+import type { FlightControls, FlightSnapshot } from '~/engine/flight';
+import { FormationEditor, Shapes } from './FormationEditor';
+import './formation.css';
 
 type Ship = FlightSnapshot['ships'][number];
 
@@ -12,9 +14,15 @@ export function FleetPanel(props: {
   onSelect: (id: number) => void;
   onRestart: (id: number) => void;
   onAdd: (site: string) => void;
+  onForm: FlightControls['form'];
+  onReshape: FlightControls['reshape'];
+  onSplit: FlightControls['split'];
+  onCover: () => void;
   duration: (t: number) => string;
 }) {
   const [site, setSite] = createSignal('');
+  const [editing, setEditing] = createSignal(false);
+  const current = () => props.status.ships.find((s) => s.id === props.status.selected)!;
   const body = (id: string) => props.status.bodies.find((item) => item.body.id === id)!.body.name;
   const launch = () => site() || props.status.reference;
   const label = (ship: Ship) => {
@@ -33,65 +41,169 @@ export function FleetPanel(props: {
         type="button"
         aria-label="Fleet"
         aria-expanded={props.open ? 'true' : 'false'}
-        onClick={() => props.onToggle()}
+        onClick={() => {
+          setEditing(false);
+          props.onToggle();
+        }}
       >
         <Glyph name="rocket" size={16} /> Fleet <b>{props.status.ships.length}</b>
         <Glyph name={props.open ? 'up' : 'down'} size={14} />
       </button>
       <Show when={props.open}>
-        <div class="fleet-list">
-          <For each={props.status.ships} keyed={false}>
-            {(ship) => (
+        <Show when={editing()}>
+          <FormationEditor status={props.status} onClose={() => setEditing(false)} onForm={props.onForm} />
+        </Show>
+        <Show when={!editing()}>
+          <Show when={props.status.formation}>
+            {(formation) => (
+              <section class="formation-card">
+                <strong>
+                  {formation().name} · {formation().count}
+                </strong>
+                <small>
+                  {props.status.assembling
+                    ? 'Rendezvous · ' + props.duration(props.status.assembling)
+                    : formation().shape + ' · ' + props.status.cover.length + ' covering ' + current().name}
+                </small>
+                <Shapes
+                  current={formation().shape}
+                  onChoose={props.onReshape}
+                  disabled={!!props.status.assembling || props.status.planning || props.status.combat.active}
+                />
+                <button
+                  type="button"
+                  class="formation-cover"
+                  aria-label="Protect fleetmates"
+                  aria-pressed={current().pd.cover ? 'true' : 'false'}
+                  disabled={!!props.status.preview || props.status.appending}
+                  onClick={props.onCover}
+                >
+                  <Glyph name="shield" size={14} />
+                  {current().pd.cover ? 'Protect fleetmates' : 'Self defense only'}
+                </button>
+              </section>
+            )}
+          </Show>
+          <div class="fleet-list">
+            <For each={props.status.ships} keyed={false}>
+              {(ship) => (
+                <button
+                  type="button"
+                  class="fleet-item"
+                  aria-label={(ship().hull ? 'Command ' : 'Restore ') + ship().name}
+                  aria-pressed={props.status.selected === ship().id ? 'true' : 'false'}
+                  onClick={() => (ship().hull ? props.onSelect(ship().id) : props.onRestart(ship().id))}
+                  style={{ '--ship': ship().colour }}
+                >
+                  <span class="fleet-symbol" />
+                  <span>
+                    <strong>
+                      {ship().name}{' '}
+                      <Show when={ship().fleetName}>
+                        <span class="fleet-badge">
+                          {ship().lead ? '★ ' : ''}
+                          {ship().fleetName}
+                        </span>
+                      </Show>
+                      <Show when={ship().hull < 100}>
+                        <em>{ship().hull}% hull</em>
+                      </Show>
+                    </strong>
+                    <small>
+                      {label(ship())}
+                      {ship().route.length > 1 ? ' · ' + (ship().legIndex + 1) + '/' + ship().route.length : ''}
+                    </small>
+                    <Show when={ship().fleet}>
+                      <small class="fleet-battery">
+                        PD ·{' '}
+                        {!ship().pd.pd
+                          ? 'Hold'
+                          : !ship().pd.bursts
+                            ? 'Empty'
+                            : ship().pd.cooldown
+                              ? props.duration(ship().pd.cooldown)
+                              : ship().pd.cover
+                                ? 'Cover'
+                                : 'Self'}
+                        {' · '}
+                        {ship().pd.bursts} left
+                      </small>
+                    </Show>
+                  </span>
+                  <b class="fleet-reserve" title="Remaining fuel">
+                    {Math.round((100 * ship().fuel) / TANK_CAPACITY)}%
+                  </b>
+                </button>
+              )}
+            </For>
+          </div>
+          <Show
+            when={props.status.formation}
+            fallback={
               <button
                 type="button"
-                class="fleet-item"
-                aria-label={(ship().hull ? 'Command ' : 'Restore ') + ship().name}
-                aria-pressed={props.status.selected === ship().id ? 'true' : 'false'}
-                onClick={() => (ship().hull ? props.onSelect(ship().id) : props.onRestart(ship().id))}
-                style={{ '--ship': ship().colour }}
+                class="formation-new"
+                disabled={!!current().joinBlock}
+                aria-label="Form fleet"
+                onClick={() => setEditing(true)}
               >
-                <span class="fleet-symbol" />
-                <span>
-                  <strong>
-                    {ship().name}{' '}
-                    <Show when={ship().hull < 100}>
-                      <em>{ship().hull}% hull</em>
-                    </Show>
-                  </strong>
-                  <small>
-                    {label(ship())}
-                    {ship().route.length > 1 ? ' · ' + (ship().legIndex + 1) + '/' + ship().route.length : ''}
-                  </small>
-                </span>
-                <b class="fleet-reserve" title="Remaining fuel">
-                  {Math.round((100 * ship().fuel) / TANK_CAPACITY)}%
-                </b>
+                <Glyph name="dots" size={15} /> Form fleet{current().joinBlock ? ' · ' + current().joinBlock : ''}
               </button>
-            )}
-          </For>
-        </div>
-        <div class="fleet-add">
-          <label class="sh-select">
-            {body(launch())}
-            <Glyph name="down" size={13} />
-            <select
-              aria-label="New ship launch site"
-              value={launch()}
-              onChange={(event) => setSite(event.currentTarget.value)}
-            >
-              <For each={props.status.bodies} keyed={false}>
-                {(item) => <option value={item().body.id}>{item().body.name}</option>}
-              </For>
-            </select>
-          </label>
-          <button
-            type="button"
-            title={'Add a ship in ' + body(launch()) + ' orbit'}
-            onClick={() => props.onAdd(launch())}
+            }
           >
-            <Glyph name="plus" size={14} /> Add ship
-          </button>
-        </div>
+            <Show
+              when={
+                !current().joinBlock &&
+                !props.status.assembling &&
+                props.status.ships.some((s) => !s.fleet && !s.joinBlock)
+              }
+            >
+              <button type="button" class="formation-new" onClick={() => setEditing(true)}>
+                <Glyph name="plus" size={14} /> Add escorts
+              </button>
+            </Show>
+            <div class="formation-actions">
+              <Show when={(props.status.formation?.count ?? 0) > 2}>
+                <button
+                  type="button"
+                  disabled={!!props.status.assembling || !!props.status.preview || props.status.appending}
+                  onClick={() => props.onSplit(false)}
+                >
+                  Leave fleet
+                </button>
+              </Show>
+              <button
+                type="button"
+                disabled={!!props.status.assembling || !!props.status.preview || props.status.appending}
+                onClick={() => props.onSplit(true)}
+              >
+                Disband
+              </button>
+            </div>
+          </Show>
+          <div class="fleet-add">
+            <label class="sh-select">
+              {body(launch())}
+              <Glyph name="down" size={13} />
+              <select
+                aria-label="New ship launch site"
+                value={launch()}
+                onChange={(event) => setSite(event.currentTarget.value)}
+              >
+                <For each={props.status.bodies} keyed={false}>
+                  {(item) => <option value={item().body.id}>{item().body.name}</option>}
+                </For>
+              </select>
+            </label>
+            <button
+              type="button"
+              title={'Add a ship in ' + body(launch()) + ' orbit'}
+              onClick={() => props.onAdd(launch())}
+            >
+              <Glyph name="plus" size={14} /> Add ship
+            </button>
+          </div>
+        </Show>
       </Show>
     </aside>
   );

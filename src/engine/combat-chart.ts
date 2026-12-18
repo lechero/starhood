@@ -9,27 +9,44 @@ import type { FlightSnapshot } from './flight';
 
 type Point = [number, number];
 
-export function combatFrame(s: FlightSnapshot, w: number, h: number, zoom: number, pan: Point) {
+export function combatFrame(s: FlightSnapshot, w: number, h: number, zoom: number, pan: Point, formation = false) {
   const earth = s.bodies.find((b) => b.body.id === 'earth')!.position;
   const local = Math.hypot(...subtract(s.state.position, earth)) < 2_000_000;
   const base: Vec3 = local ? earth : [0, 0, 0];
   const ship = subtract(s.state.position, base);
-  const target = s.hostiles.find((t) => t.number === s.combat.target);
+  const target = formation ? undefined : s.hostiles.find((t) => t.number === s.combat.target);
   const threat = s.combat.missiles.find((m) => m.incoming && m.ship === s.selected);
-  const other = target ? chartPosition(target, local) : threat ? subtract(threat.position, base) : ship;
+  const other = target ? chartPosition(target, local) : threat && !formation ? subtract(threat.position, base) : ship;
   const [dx, dy] = subtract(other, ship);
   const low = h <= 510 && w >= 540;
   const left = low ? 74 : w >= 1080 && h >= 680 ? 310 : 54;
   const right = w - (low ? 275 : w >= 1080 ? 180 : 76);
   const top = low ? 130 : w >= 1080 ? 195 : 210;
-  const bottom = h - (low ? 84 : w <= 580 ? 272 : 260) - (s.salvo && h > 620 ? 42 : 0);
+  const bottom = h - (low ? 84 : formation ? 200 : w <= 580 ? 272 : 260) - (s.salvo && !formation && h > 620 ? 42 : 0);
   const width = Math.max(110, right - left),
     height = Math.max(65, bottom - top);
-  if (s.salvo) {
+  if (formation && s.formation) {
+    const points = s.ships.filter((v) => v.fleet === s.formation!.id).map((v) => subtract(v.position, base));
+    const bounds = (i: number) => {
+      const values = points.map((point) => point[i]);
+      const min = Math.min(...values),
+        max = Math.max(...values);
+      return { centre: (min + max) / 2, size: max - min + (s.assembling ? 6000 : 2950) };
+    };
+    const x = bounds(0),
+      y = bounds(1);
+    const scale = zoom * Math.min(width / x.size, height / y.size);
+    const project = (p: Vec3): Point => [
+      (left + right) / 2 + pan[0] + (p[0] - x.centre) * scale,
+      (top + bottom) / 2 + pan[1] - (p[1] - y.centre) * scale,
+    ];
+    return { local, base, ship, other, target, angle: 0, project, scale };
+  }
+  if (s.salvo || s.formation) {
     // Keep nearby ships available to tap even before they join the group.
     // Use observed contacts only. Distant out-of-range ships stay in the picker.
     const points = [ship, other];
-    for (const member of s.salvo.members) {
+    for (const member of s.salvo?.members ?? []) {
       const vessel = s.ships.find((v) => v.id === member.id)!;
       const p = subtract(vessel.position, base);
       if (
@@ -37,6 +54,9 @@ export function combatFrame(s: FlightSnapshot, w: number, h: number, zoom: numbe
         (member.included && target && member.distance <= MISSILE_RANGE)
       )
         points.push(p);
+    }
+    if (s.formation) {
+      for (const v of s.ships) if (v.fleet === s.formation.id) points.push(subtract(v.position, base));
     }
     for (const t of s.hostiles) {
       const p = chartPosition(t, local);

@@ -1,5 +1,5 @@
 import type { Vec3 } from '../astro/kepler';
-import { Defense, threats } from './defense';
+import { Defense, PD_RANGE, threats } from './defense';
 import { Missile, MISSILE_RANGE, type FlightPoint } from './missile';
 import { type Propagator, type State, subtract } from './propagator';
 import { COMBAT_STEP, MAX_WAVES, RELOAD, Salvos, timing } from './salvo';
@@ -270,14 +270,39 @@ export class Combat {
     return true;
   }
 
-  private intercept(now: number, m: Missile, target: Signal, earth: Vec3, crossedHull: boolean) {
-    const distance = crossedHull ? 0 : range(m.state.position, target.position);
-    if (!this.unit(target.id).defense.intercept(now, distance)) return false;
+  escorts(now: number, target: Signal, side: Signal[]) {
+    if (target.fleet === undefined) return [];
+    return side.filter((other) => {
+      if (other.id === target.id || other.fleet !== target.fleet || range(other.position, target.position) > PD_RANGE)
+        return false;
+      const { hull, defense } = this.unit(other.id);
+      return hull > 0 && defense.cover && defense.armed(now);
+    });
+  }
+
+  private intercept(now: number, m: Missile, target: Signal, earth: Vec3, crossedHull: boolean, side: Signal[]) {
+    const own = this.unit(target.id).defense;
+    // Reserve ready batteries for their own ship first. An escort can
+    // cover a gap only if the projectile is inside its actual firing ring.
+    const gun = own.armed(now)
+      ? target
+      : this.escorts(now, target, side).sort(
+          (a, b) => range(a.position, m.state.position) - range(b.position, m.state.position),
+        )[0];
+    if (!gun) return false;
+    const distance = crossedHull && gun === target ? 0 : range(m.state.position, gun.position);
+    if (!this.unit(gun.id).defense.intercept(now, distance)) return false;
     const label = this.observedName(target.id);
-    if (label) {
-      this.log(now, label + ' PD intercepted M' + m.number, target.id < 0, { position: [...m.state.position], earth }, [
-        ...target.position,
-      ]);
+    const source = this.observedName(gun.id);
+    if (label && source) {
+      const saved = target === gun ? '' : ' for ' + label;
+      this.log(
+        now,
+        source + ' PD intercepted M' + m.number + saved,
+        target.id < 0,
+        { position: [...m.state.position], earth },
+        [...gun.position],
+      );
     } else this.log(now, 'M' + m.number + ' lost');
     return true;
   }
@@ -308,7 +333,7 @@ export class Combat {
       // Resolve close passes before damage, even when a step crossed the
       // hull. Save the battery when a decoy is already taking this shot.
       const reachable = (!decoy && !result) || result === 'hit';
-      if (reachable && this.intercept(now, m, target, earth, result === 'hit')) continue;
+      if (reachable && this.intercept(now, m, target, earth, result === 'hit', incoming ? allies : enemies)) continue;
       if (result === 'evaded') {
         const label = this.observedName(target.id);
         this.log(now, label ? label + ' evaded M' + m.number : 'M' + m.number + ' lost', !incoming);

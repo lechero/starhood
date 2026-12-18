@@ -12,6 +12,7 @@ export const passiveRange = (burn: number) => Math.hypot(QUIET_RANGE, 1_000_000 
 
 export interface Signal {
   id: number;
+  fleet?: number;
   position: Vec3;
   burn: number;
   pulse: Pulse | null;

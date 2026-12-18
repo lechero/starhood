@@ -493,63 +493,55 @@ describe('fleet combat', () => {
     expect(combat.events.filter((e) => e.beam && e.danger)).toHaveLength(1);
   });
 
-  it.each([50, 43200000])(
-    'resolves interception, evasion and saturation at %d× and keeps missiles after the patrol is gone',
-    (rate) => {
-      const fleet = fleetAtEarth();
-      fleet.toggleDefense('evade');
-      fleet.targetHostile(1);
-      fleet.launchMissile();
-      fleet.togglePause();
-      fleet.clock.rate = 50;
-      for (let shot = 0; shot < 3; shot++) {
-        for (let i = 0; i < 16; i++) fleet.clock.advance(0.1);
-        expect(fleet.launchMissile()).toBe(true);
-      }
-      expect(fleet.snapshot().combat.targetEvading).toBe(true);
-      fleet.clock.rate = rate;
-      let incomingAfterKill = false;
-      for (let i = 0; i < 250 && !fleet.clock.paused; i++) {
-        fleet.clock.advance(0.1);
-        const { hostiles, combat } = fleet.snapshot();
-        if (!hostiles.some((t) => t.number === 1) && combat.missiles.some((m) => m.incoming)) incomingAfterKill = true;
-      }
-      expect(incomingAfterKill).toBe(true);
-      expect(fleet.clock.paused).toBe(true);
-      const { combat } = fleet.snapshot();
-      expect(combat).toMatchObject({
-        target: null,
-        rounds: 2,
-        hull: 100,
-        missiles: [],
-        defense: { packs: 1, bursts: 0, remaining: 0 },
-      });
-      expect(combat.events.map((e) => e.message)).toEqual(
-        expect.arrayContaining([
-          'H1 PD intercepted M1',
-          'Aster PD intercepted M2',
-          'H1 evaded M3',
-          'Aster evaded M6',
-          'H1 destroyed',
-        ]),
-      );
-      expect(fleet.targetHostile(1)).toBe(false);
-      fleet.pulse();
-      expect(fleet.snapshot().hostiles.map((t) => t.number)).toEqual([2, 3, 4, 5, 6]);
-      fleet.selected.guidance.plan('moon', 1);
-      finish();
-      fleet.execute(false);
-      fleet.clock.rate = 43200000;
+  it.each([50, 43200000])('lets patrol escorts protect the flagship against a lone launcher at %d×', (rate) => {
+    const fleet = fleetAtEarth();
+    fleet.toggleDefense('evade');
+    fleet.targetHostile(1);
+    fleet.launchMissile();
+    fleet.togglePause();
+    fleet.clock.rate = 50;
+    for (let shot = 0; shot < 3; shot++) {
+      for (let i = 0; i < 16; i++) fleet.clock.advance(0.1);
+      expect(fleet.launchMissile()).toBe(true);
+    }
+    expect(fleet.snapshot().combat.targetEvading).toBe(true);
+    fleet.clock.rate = rate;
+    for (let i = 0; i < 250 && !fleet.clock.paused; i++) {
       fleet.clock.advance(0.1);
-      expect(fleet.selected.simulation.phase).toBe('arrived');
-      expect(fleet.service()).toBe(true);
-      expect(fleet.snapshot().combat).toMatchObject({
-        hull: 100,
-        rounds: 6,
-        defense: { evade: true, bursts: 2, packs: 2, ready: true },
-      });
-    },
-  );
+    }
+    expect(fleet.clock.paused).toBe(true);
+    const { combat } = fleet.snapshot();
+    expect(combat).toMatchObject({
+      target: 1,
+      targetHull: 100,
+      rounds: 2,
+      hull: 100,
+      missiles: [],
+      defense: { packs: 1, bursts: 0, remaining: 0 },
+    });
+    expect(combat.events.map((e) => e.message)).toEqual(
+      expect.arrayContaining([
+        'H1 PD intercepted M1',
+        'Aster PD intercepted M2',
+        'H1 evaded M3',
+        'Aster evaded M6',
+        'H2 PD intercepted M4 for H1',
+        'H3 PD intercepted M5 for H1',
+      ]),
+    );
+    fleet.selected.guidance.plan('moon', 1);
+    finish();
+    fleet.execute(false);
+    fleet.clock.rate = 43200000;
+    fleet.clock.advance(0.1);
+    expect(fleet.selected.simulation.phase).toBe('arrived');
+    expect(fleet.service()).toBe(true);
+    expect(fleet.snapshot().combat).toMatchObject({
+      hull: 100,
+      rounds: 6,
+      defense: { evade: true, bursts: 2, packs: 2, ready: true },
+    });
+  });
 });
 
 describe('coordinated fleet fire', () => {
@@ -672,15 +664,18 @@ describe('coordinated fleet fire', () => {
 
   it.each([50, 43200000])('coordinates both sides and saturates a real patrol at %d×', (rate) => {
     const fleet = groupAtEarth();
+    fleet.editSalvo('waves', 3);
     expect(fleet.launchSalvo()).toBe(true);
     fleet.togglePause();
     fleet.clock.rate = rate;
     const actors = new Set<number>();
     let intercepted = false;
     let returned = false;
+    let incomingAfterKill = false;
     for (let i = 0; i < 240 && !fleet.clock.paused; i++) {
       fleet.clock.advance(0.1);
       const { combat } = fleet.snapshot();
+      if (combat.target === null && combat.missiles.some((m) => m.incoming)) incomingAfterKill = true;
       expect(combat.orders.every((order) => order.number > 0)).toBe(true);
       for (const m of combat.missiles) {
         if (m.incoming && m.salvo) {
@@ -692,16 +687,195 @@ describe('coordinated fleet fire', () => {
       if (combat.events.some((e) => e.message.includes('H1 PD intercepted'))) intercepted = true;
     }
     expect(returned).toBe(true);
+    expect(incomingAfterKill).toBe(true);
     expect([...actors]).toEqual([1]);
     expect(intercepted).toBe(true);
     expect(fleet.clock.paused).toBe(true);
     const { combat, hostiles } = fleet.snapshot();
     expect(combat.orders).toHaveLength(0);
-    expect(combat.events.filter((e) => e.message.includes('Wave'))).toHaveLength(4);
+    expect(combat.events.filter((e) => e.message.includes('Wave'))).toHaveLength(6);
     expect(combat.events.some((e) => e.message === 'H1 destroyed')).toBe(true);
     expect(hostiles.map((t) => t.number)).toEqual([2, 3]);
-    expect(combat.rounds).toBe(4);
+    expect(fleet.targetHostile(1)).toBe(false);
+    fleet.pulse();
+    expect(fleet.snapshot().hostiles.map((t) => t.number)).toEqual([2, 3, 4, 5, 6]);
+    expect(combat.rounds).toBe(3);
     fleet.select(2);
-    expect(fleet.snapshot().combat.rounds).toBe(4);
+    expect(fleet.snapshot().combat.rounds).toBe(3);
+  });
+});
+
+describe('persistent formations', () => {
+  function assembled() {
+    const fleet = fleetAtEarth();
+    fleet.add('earth');
+    fleet.select(1);
+    expect(fleet.form([1, 2, 3], 'Wedge', 'Pioneer')).toBe(true);
+    fleet.clock.rate = 43200000;
+    fleet.togglePause();
+    fleet.clock.advance(0.1);
+    expect(fleet.clock.paused).toBe(true);
+    expect(fleet.snapshot().assembling).toBe(0);
+    return fleet;
+  }
+
+  it('phases around Earth without teleporting and freezes the rendezvous on pause', () => {
+    const fleet = fleetAtEarth();
+    const before = fleet.snapshot().ships.map((v) => v.position);
+    expect(fleet.form([2], 'Line')).toBe(true);
+    const start = fleet.snapshot();
+    expect(start.assembling).toBeGreaterThan(0);
+    for (const [i, v] of start.ships.entries()) {
+      v.position.forEach((value, j) => expect(value).toBeCloseTo(before[i][j], 4));
+    }
+    expect(start.cover).toEqual([]);
+    fleet.clock.rate = 5 * start.assembling;
+    fleet.togglePause();
+    fleet.clock.advance(0.1);
+    fleet.togglePause();
+    const mid = fleet.snapshot();
+    expect(mid.assembling).toBeCloseTo(start.assembling / 2);
+    expect(mid.ships[1].burn).toBeGreaterThan(0);
+    fleet.clock.advance(0.1);
+    expect(fleet.snapshot().ships).toEqual(mid.ships);
+    fleet.togglePause();
+    fleet.clock.advance(0.1);
+    expect(fleet.snapshot().cover).toEqual([2]);
+    expect(fleet.clock.paused).toBe(true);
+  });
+
+  it('keeps multiple fleets independent and rejects distant, busy or already assigned members', () => {
+    const fleet = fleetAtEarth();
+    fleet.add('mars');
+    fleet.add('mars');
+    expect(fleet.form([1], 'Line')).toBe(false);
+    expect(fleet.form([3], 'Line', 'Red')).toBe(true);
+    fleet.select(1);
+    expect(fleet.form([3], 'Line')).toBe(false);
+    expect(fleet.form([2], 'Wedge', 'Blue')).toBe(true);
+    fleet.clock.rate = 43200000;
+    fleet.togglePause();
+    fleet.clock.advance(0.1);
+    expect(fleet.snapshot().cover).toEqual([2]);
+    fleet.select(3);
+    expect(fleet.snapshot().formation?.name).toBe('Red');
+    expect(fleet.snapshot().cover).toEqual([4]);
+    expect(fleet.split(true)).toBe(true);
+    expect(fleet.snapshot().cover).toEqual([]);
+    fleet.select(1);
+    expect(fleet.snapshot().formation?.name).toBe('Blue');
+    const queued = fleetAtEarth();
+    finish();
+    queued.execute(true);
+    expect(queued.form([2], 'Wedge')).toBe(false);
+    expect(queued.underway).toBe(1);
+  });
+
+  it('flies the whole route from a wing ship with distinct positions and consistent fuel in preview and playback', () => {
+    const fleet = assembled();
+    fleet.select(2);
+    fleet.selected.guidance.plan('moon', 1);
+    finish();
+    fleet.selected.guidance.scrub(0.5);
+    const preview = fleet.snapshot();
+    expect(preview.preview).toBeTruthy();
+    expect(preview.ships[1].position).toEqual(preview.state.position);
+    expect(preview.ships[1].position).not.toEqual(preview.ships[0].position);
+    fleet.selected.guidance.scrub(0);
+    fleet.execute(false);
+    expect(fleet.underway).toBe(3);
+    fleet.clock.rate = 10 * (preview.state.elapsed - fleet.clock.elapsed);
+    fleet.clock.advance(0.1);
+    const mid = fleet.snapshot();
+    for (const [i, v] of mid.ships.entries()) {
+      v.position.forEach((value, j) => expect(value).toBeCloseTo(preview.ships[i].position[j], 3));
+      expect(v.fuel).toBeCloseTo(preview.fuel, 5);
+    }
+    expect(fleet.split()).toBe(true);
+    expect(fleet.snapshot().formation).toBeNull();
+    expect(fleet.snapshot().state.position).toEqual(mid.state.position);
+    expect(fleet.clock.ships.size).toBe(2);
+    fleet.togglePause();
+    fleet.clock.rate = 43200000;
+    fleet.clock.advance(0.1);
+    expect(fleet.snapshot().ships.every((v) => v.phase === 'arrived' && v.reference === 'moon')).toBe(true);
+    fleet.selected.guidance.refuel();
+    const after = fleet.snapshot();
+    expect(after.ships[1].fuel).toBeGreaterThan(after.ships[0].fuel);
+    expect(after.ships[0].fuel).toBe(after.ships[2].fuel);
+  });
+
+  it('applies escort orders per battery and preserves fleet membership across formation changes', () => {
+    const fleet = assembled();
+    expect(fleet.snapshot().cover).toEqual([2, 3]);
+    fleet.select(2);
+    fleet.toggleDefense('cover');
+    expect(fleet.snapshot().combat.defense.ready).toBe(true);
+    fleet.select(1);
+    expect(fleet.snapshot().cover).toEqual([3]);
+    const before = fleet.snapshot().ships;
+    expect(fleet.reshape('Column')).toBe(true);
+    fleet.togglePause();
+    fleet.clock.advance(0.1);
+    expect(fleet.snapshot().formation).toMatchObject({ shape: 'Column', name: 'Pioneer', count: 3 });
+    expect(fleet.snapshot().ships[1].position).not.toEqual(before[1].position);
+    expect(fleet.split(true)).toBe(true);
+    expect(fleet.clock.ships.size).toBe(3);
+    expect(fleet.snapshot().ships.every((v) => !v.fleet)).toBe(true);
+    expect(fleet.snapshot().cover).toEqual([]);
+  });
+
+  it('can recruit a new escort while commanding a wing ship without changing the flagship', () => {
+    const fleet = assembled();
+    fleet.add('earth');
+    fleet.select(2);
+    expect(fleet.form([4], 'Wedge')).toBe(true);
+    expect(fleet.snapshot().formation).toMatchObject({ id: 1, name: 'Pioneer', count: 4, leader: 1 });
+    expect(fleet.clock.ships.size).toBe(1);
+    fleet.togglePause();
+    fleet.clock.advance(0.1);
+    expect(fleet.snapshot().cover).toEqual([1, 3, 4]);
+    expect(fleet.form([4], 'Line')).toBe(false);
+  });
+
+  it('preselects the formation for a salvo and records which ships cover each other', () => {
+    const fleet = assembled();
+    fleet.targetHostile(1);
+    fleet.editSalvo('toggle');
+    expect(fleet.snapshot().salvo?.count).toBe(3);
+    expect(fleet.launchSalvo()).toBe(true);
+    fleet.togglePause();
+    for (let i = 0; i < 20 && !fleet.clock.paused; i++) fleet.clock.advance(0.1);
+    const { combat, ships } = fleet.snapshot();
+    expect(combat.events.some((e) => e.message.includes(' for H1'))).toBe(true);
+    expect(combat.events.some((e) => e.message.includes(' for Vega'))).toBe(true);
+    expect(ships.map((s) => s.pd.bursts)).toEqual([1, 1, 1]);
+  });
+
+  it('promotes a surviving escort and restores the disabled flagship independently', () => {
+    const fleet = assembled();
+    for (const id of [3, 2, 1]) {
+      fleet.select(id);
+      fleet.toggleDefense('pd');
+    }
+    fleet.selected.guidance.plan('moon', 1);
+    finish();
+    fleet.execute(true);
+    fleet.targetHostile(1);
+    fleet.launchMissile();
+    fleet.togglePause();
+    for (let i = 0; i < 20 && !fleet.clock.paused; i++) fleet.clock.advance(0.1);
+    expect(fleet.snapshot().formation).toMatchObject({ name: 'Pioneer', leader: 2, count: 2 });
+    expect(fleet.snapshot().ships[0].hull).toBe(0);
+    expect(
+      fleet
+        .snapshot()
+        .ships.slice(1)
+        .every((s) => s.phase === 'arrived' && s.reference === 'moon'),
+    ).toBe(true);
+    fleet.restart(1);
+    expect(fleet.snapshot().formation).toBeNull();
+    fleet.select(2);
+    expect(fleet.snapshot().formation?.count).toBe(2);
   });
 });

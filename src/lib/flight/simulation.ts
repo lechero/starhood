@@ -40,6 +40,7 @@ export class FlightClock {
   constructor(
     private readonly onAdvance?: (from: number, to: number) => void,
     private readonly fighting: () => boolean = () => false,
+    private readonly rendezvous: () => { end: number; duration: number } | undefined = () => undefined,
   ) {}
 
   advance(realSeconds: number) {
@@ -68,12 +69,18 @@ export class FlightClock {
     // Parked ships can fight without a navigation order. Keep automatic
     // playback slow enough to see the exchange and honor fixed warp rates.
     const battle = this.fighting();
+    const rally = this.rendezvous();
+    if (rally) {
+      lastArrival = Math.max(lastArrival, rally.end);
+      next = Math.min(next, rally.end, start + dt * (this.rate || rally.duration / 6));
+    }
     if (battle) next = Math.min(next, start + Math.min(90, dt * (this.rate || 45)));
     this.elapsed = battle && lastArrival <= start ? next : Math.min(lastArrival, next);
     for (const ship of this.ships) ship.sync();
     this.onAdvance?.(start, this.elapsed);
     this.paused =
       !this.fighting() &&
+      !this.rendezvous() &&
       !Array.from(this.ships).some((ship) => (ship.route.at(-1)?.course.arrival ?? 0) > this.elapsed);
   }
 }
@@ -181,6 +188,22 @@ export class FlightSimulation {
 
   get fuel() {
     return this.remainingFuel;
+  }
+
+  /** After splitting, keep the same reference trajectory and remaining
+   * propellant. Subsequent route edits affect only the detached ship. */
+  fork() {
+    const copy = new FlightSimulation(
+      this.gravity.layout.system,
+      this.launchSite,
+      this.epoch,
+      this.clock,
+      this.initialHeading,
+    );
+    copy.route = this.route.slice();
+    copy.remainingFuel = this.remainingFuel;
+    copy.sync();
+    return copy;
   }
 
   refuel() {
