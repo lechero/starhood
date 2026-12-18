@@ -580,3 +580,71 @@ body:has(.sh-flight) .sh-header { display: none; }
   .nav-fuel:has(.nav-refuel[aria-pressed]) button { padding: 4px; font-size: 9px; }
 }
 .mission-tools .emitting svg { color: #ffba78; filter: drop-shadow(0 0 4px #f5936270); }
+
+/* Only observed hostile positions are plotted. Hollow diamonds are historical. */
+.sh-flight .hostile-marker {
+  --contact: #ff737c;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--contact);
+}
+.hostile-marker i, .hostile-marker i::after {
+  position: absolute;
+  inset: 9px;
+  transform: rotate(45deg);
+  border: 1.5px solid currentColor;
+  background: #210f1bee;
+  box-shadow: 0 0 10px #ff575746;
+}
+.hostile-marker i::after {
+  content: '';
+  inset: 5px;
+  transform: none;
+  border: 0;
+  background: currentColor;
+}
+.hostile-marker[data-burn] i { box-shadow: 0 0 12px #ff575799, inset 0 0 9px #ff57578c; }
+.hostile-marker:not([data-state=live]) i { border-style: dashed; box-shadow: none; background: #191715ce; }
+.hostile-marker:not([data-state=live]) i::after { background: transparent; border: 1px solid; box-shadow: none; }
+.hostile-marker span {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 4px;
+  padding: 2px 4px;
+  background: #100e17ef;
+  white-space: nowrap;
+  font: 500 10px var(--font-mono);
+}
+.mission-tools .alert-live { color: #ff858d; }
+.mission-tools .alert-fix { color: #ffc17c; }
+.hostile-report {
+  --ink: #ffc17c;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  border-radius: 6px;
+  padding: 8px;
+  text-align: left;
+  font-size: 12px;
+}
+.hostile-report.live { --ink: #ff858d; }
+.hostile-report.inspected { background: #ffffff0a; box-shadow: inset 2px 0 var(--ink); }
+.hostile-report strong { font: 600 12px var(--font-mono); color: var(--ink); }
+.hostile-report span { color: var(--ink); }
+.hostile-report small { display: block; margin-top: 3px; color: #b7c8dc; font: 10px var(--font-mono); }
+.hostile-report svg { margin-left: auto; color: var(--color-muted); }
+.hostile-marker[data-offscreen]::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  transform: rotate(var(--direction));
+  background: currentColor;
+  clip-path: polygon(85% 35%,100% 50%,85% 65%,90% 50%);
+}

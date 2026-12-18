@@ -1,4 +1,5 @@
 import type { FlightSnapshot } from './flight';
+import type { Track } from '../lib/flight/tracks';
 
 type Point = [number, number];
 type Ship = FlightSnapshot['ships'][number];
@@ -57,10 +58,12 @@ export function placeMarker(
 export class ShipMarkers {
   private readonly panels: HTMLElement[];
   private readonly buttons = new Map<number, HTMLButtonElement>();
+  private readonly contacts = new Map<number, HTMLButtonElement>();
 
   constructor(
     private readonly host: HTMLElement,
     private readonly select: (id: number) => void,
+    private readonly inspect: (number: number) => void,
   ) {
     this.panels = Array.from(
       host.parentElement!.querySelectorAll<HTMLElement>(
@@ -83,6 +86,72 @@ export class ShipMarkers {
     this.host.append(button);
     this.buttons.set(id, button);
     return button;
+  }
+
+  private contactButton(number: number) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'hostile-marker';
+    button.append(document.createElement('i'), document.createElement('span'));
+    button.addEventListener('click', () => this.inspect(number));
+    this.host.append(button);
+    this.contacts.set(number, button);
+    return button;
+  }
+
+  drawContacts(
+    tracks: readonly Track[],
+    now: number,
+    width: number,
+    height: number,
+    obstacles: Obstacle[],
+    panels: Panel[],
+    position: (track: Track) => Point,
+    leader: (a: Point, b: Point, colour: string) => void,
+  ) {
+    for (const [number, button] of this.contacts) {
+      if (!tracks.some((track) => track.number === number)) {
+        button.remove();
+        this.contacts.delete(number);
+      }
+    }
+    for (const track of tracks) {
+      const actual = position(track);
+      const button = this.contacts.get(track.number) ?? this.contactButton(track.number);
+      const [x, y] = actual;
+      const offscreen = x < 0 || y < 0 || x > width || y > height;
+      const anchor: Point = [Math.max(42, Math.min(width - 42, x)), Math.max(34, Math.min(height - 46, y))];
+      const shown = placeMarker(anchor, obstacles, width, height, panels, track.number + 2);
+      const [px, py] = shown;
+      obstacles.push({ x: px, y: py, radius: 22 }, { x: px, y: py + 26, radius: 25 });
+      const age = Math.max(0, now - track.time);
+      const state = track.live ? 'live' : age === 0 ? 'fix' : 'lost';
+      const elapsed =
+        age < 60
+          ? Math.floor(age) + 's'
+          : age < 3600
+            ? Math.floor(age / 60) + 'm'
+            : age < 86400
+              ? Math.floor(age / 3600) + 'h'
+              : Math.floor(age / 86400) + 'd';
+      const label = track.live ? 'Live' : age === 0 ? 'Fix' : elapsed;
+      const colour = track.live ? '#ff737c' : '#ffc17c';
+      button.toggleAttribute('data-offscreen', offscreen);
+      if (offscreen) button.style.setProperty('--direction', Math.atan2(y - py, x - px) + 'rad');
+      else leader(actual, shown, colour);
+      button.style.setProperty('--contact', colour);
+      button.style.transform = 'translate(' + px + 'px,' + py + 'px) translate(-50%,-50%)';
+      button.dataset.state = state;
+      button.toggleAttribute('data-burn', track.live && track.source === 'Engine');
+      const name = 'H' + track.number;
+      const tag = name + ' · ' + label;
+      if (button.lastElementChild!.textContent !== tag) {
+        button.lastElementChild!.textContent = tag;
+        const reason = track.live ? 'live contact' : age === 0 ? 'position fix' : 'last seen ' + elapsed + ' ago';
+        button.setAttribute('aria-label', 'Inspect hostile ' + name + ', ' + reason);
+        button.title = name + ' · ' + reason;
+      }
+    }
   }
 
   panelBounds(width: number, height: number) {

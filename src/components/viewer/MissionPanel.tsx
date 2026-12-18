@@ -15,6 +15,8 @@ export function MissionPanel(props: {
   mode: 'route' | 'sensors';
   duration: (seconds: number) => string;
   onClose: () => void;
+  inspected: number | null;
+  onLocate: (number: number) => void;
   onAppend: () => void;
   onOverview: () => void;
 }) {
@@ -134,11 +136,38 @@ export function MissionPanel(props: {
             {sensors().burn ? sensors().burn.toFixed(2) + ' G' : 'Quiet'} · {km(sensors().signature)}
           </b>
         </div>
-        <p>Burning makes a ship easier to detect. Fleet markers stay visible through the command link.</p>
-        <h3>Contacts · {sensors().contacts.length}</h3>
-        <Show when={!sensors().contacts.length}>
-          <p>No signals in range</p>
+        <h3>Hostile contacts · Fleet</h3>
+        <Show when={!s().hostiles.length}>
+          <p>No contacts reported. Pulse to search beyond passive range.</p>
         </Show>
+        <For each={s().hostiles} keyed={false}>
+          {(track) => {
+            const age = () => s().fleetTime - track().time;
+            const state = () =>
+              track().live ? 'Live' : age() === 0 ? 'Position fix' : 'Last seen ' + props.duration(age()) + ' ago';
+            return (
+              <button
+                type="button"
+                class={['hostile-report', { live: track().live, inspected: props.inspected === track().number }]}
+                aria-label={'Locate hostile H' + track().number}
+                title="Center the reported position on the chart"
+                disabled={preview() || s().camera !== 'map'}
+                onClick={() => props.onLocate(track().number)}
+              >
+                <strong>H{track().number}</strong>
+                <span>
+                  {state()}
+                  <small>
+                    {track().source} · {ship(track().observer).name} · {km(track().range)}
+                  </small>
+                </span>
+                <Glyph name="focus" size={15} />
+              </button>
+            );
+          }}
+        </For>
+        <p>Ranges are measured at detection. Amber marks the last known position. Tap a report to center it.</p>
+        <h3>Friendly signals · {sensors().contacts.length}</h3>
         <For each={sensors().contacts} keyed={false}>
           {(contact) => (
             <div class="mission-data contact">
@@ -153,8 +182,8 @@ export function MissionPanel(props: {
         </For>
         <h3>Active scan</h3>
         <p>
-          Scan once out to {km(PULSE_RANGE)}. Ships within {km(BROADCAST_RANGE)} can see your fix for 1h. Echoes last
-          6h.
+          Scan out to {km(PULSE_RANGE)}. Enemy patrols within {km(BROADCAST_RANGE)} can pick up your pulse. Recharge
+          takes 6h.
         </p>
         <Show when={sensors().cooldown > 0}>
           <div class="mission-data" role="status">
@@ -165,7 +194,7 @@ export function MissionPanel(props: {
           </div>
         </Show>
         <Show when={preview()}>
-          <p>Live readings only. Return to the live ship to pulse.</p>
+          <p>Preview hides enemy markers. Return to the live ship to locate contacts or pulse.</p>
         </Show>
         <button
           class="nav-primary"

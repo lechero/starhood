@@ -4,6 +4,7 @@ import { Propagator } from '../lib/flight/propagator';
 import { FlightClock, FlightSimulation, driveAt, orient } from '../lib/flight/simulation';
 import { Attitude } from '../lib/flight/attitude';
 import { Navigation } from './guidance';
+import { Opposition } from './opposition';
 import { type Pulse, readSensors, recharge, transmit } from '../lib/flight/sensors';
 
 const names = ['Aster', 'Vega', 'Lyra', 'Orion', 'Nova', 'Atlas', 'Echo', 'Cygnus'];
@@ -21,7 +22,8 @@ interface Vessel {
 /** One live clock, independent confirmed orders and a single active planning
  * worker. Inactive drafts stay valid only while time is frozen. */
 export class Fleet {
-  readonly clock = new FlightClock();
+  private readonly opposition: Opposition;
+  readonly clock = new FlightClock((from, to) => this.advanceOpposition(from, to));
   readonly ships: Vessel[] = [];
   selected: Vessel;
   private readonly previewGravity: Propagator;
@@ -36,6 +38,8 @@ export class Fleet {
     this.previewGravity = new Propagator(system, epoch);
     this.selected = this.create(site, 1);
     this.ships.push(this.selected, this.create(site, 2));
+    this.opposition = new Opposition(system, epoch, site);
+    this.opposition.observe(0, this.signals());
     this.selected.guidance.plan(this.selected.guidance.target, 1);
   }
 
@@ -70,6 +74,7 @@ export class Fleet {
     const ship = this.create(site, this.ships.length + 1);
     this.ships.push(ship);
     this.select(ship.id);
+    this.opposition.observe(this.clock.elapsed, this.signals());
   }
 
   restart() {
@@ -84,6 +89,7 @@ export class Fleet {
     this.ships[id - 1] = ship;
     this.selected = ship;
     ship.guidance.plan(ship.guidance.target, 1);
+    this.opposition.observe(this.clock.elapsed, this.signals());
   }
 
   get underway() {
@@ -107,20 +113,34 @@ export class Fleet {
     if (this.selected.guidance.execute(true) && !hold) this.run();
   }
 
-  private signals() {
-    return this.ships.map(({ id, simulation, pulse }) => ({
-      id,
-      position: simulation.state.position,
-      burn: simulation.burn,
-      pulse,
-    }));
+  private signals(t = this.clock.elapsed, gravity?: Propagator) {
+    return this.ships.map(({ id, simulation, pulse }) => {
+      if (!gravity || t === this.clock.elapsed)
+        return { id, position: simulation.state.position, burn: simulation.burn, pulse };
+      const course = simulation.courseAt(t);
+      return { id, position: simulation.positionAt(t, gravity), burn: course ? driveAt(course, t) : 0, pulse };
+    });
+  }
+
+  private advanceOpposition(from: number, to: number) {
+    const burns: number[] = [];
+    for (const { simulation } of this.ships) {
+      for (const { course: c } of simulation.route) {
+        if (c.arrival <= from || c.samples[0].elapsed > to) continue;
+        for (const t of [(c.departure + c.cutoff) / 2, (c.brake + c.arrival) / 2]) {
+          if (t > from && t <= to) burns.push(t);
+        }
+      }
+    }
+    this.opposition.advance(to, burns, (t, g) => this.signals(t, g));
   }
 
   pulse() {
     const { elapsed } = this.clock;
     if (this.selected.guidance.forecasting || recharge(this.selected.pulse, elapsed)) return false;
     const signals = this.signals();
-    this.selected.pulse = transmit(signals[this.selected.id - 1], signals, elapsed);
+    this.selected.pulse = transmit(signals[this.selected.id - 1], this.opposition.receivers(signals), elapsed);
+    this.opposition.observe(elapsed, this.signals());
     return true;
   }
 
@@ -180,7 +200,14 @@ export class Fleet {
     });
     const signals = this.signals();
     const sensors = readSensors(signals[this.selected.id - 1], signals, this.clock.elapsed);
-    return { ...status, ships, selected: this.selected.id, underway: this.underway, sensors };
+    return {
+      ...status,
+      ships,
+      selected: this.selected.id,
+      underway: this.underway,
+      sensors,
+      hostiles: this.opposition.tracks,
+    };
   }
 
   dispose() {
