@@ -1,0 +1,33 @@
+# Only what `pnpm install` and `vite build` read goes into the build context.
+# Anything listed here can never leak into an image layer.
+
+# Build output and dependencies: the image makes its own, for its own platform.
+node_modules
+dist
+.output
+.task
+.pnpm-store
+
+# The local database. The image starts empty and fills itself on first use.
+data
+
+# Secrets and local settings.
+.env
+.env*
+
+# Repo, editor and agent files nothing in the build reads.
+.git
+.gitignore
+.claude
+.idea
+.vscode
+.DS_Store
+*.log
+
+# Deploy config and docs: changing them must not invalidate the build cache.
+Dockerfile
+.dockerignore
+k8s
+Taskfile.yml
+docs
+*.md

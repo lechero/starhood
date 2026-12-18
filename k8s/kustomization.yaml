@@ -1,0 +1,23 @@
+# Applied by `task deploy` over SSH on a cluster node, with the node's own
+# k3s kubectl: `k3s kubectl apply -k <copy of this directory>`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: starhood
+
+resources:
+  - namespace.yaml
+  - app.yaml
+  - ingress.yaml
+
+# `task deploy` rewrites newTag to the commit it just built and pushed
+# (in a temporary copy on the node; this file stays as committed).
+images:
+  - name: fuentastic/starhood
+    newTag: latest
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: starhood
+      app.kubernetes.io/part-of: starhood

@@ -1,0 +1,8 @@
+# Its own namespace on the shared hardlysimple k3s cluster, so nothing here can
+# touch staging, the console or the preview slot, and so
+# `kubectl delete namespace starhood` removes exactly this app, its catalog
+# volume included. That is safe: the catalog re-syncs itself (see app.yaml).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: starhood

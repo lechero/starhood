@@ -2,15 +2,42 @@
 #
 #   task setup   first-time setup: install dependencies, fill the star catalog
 #   task dev     run the app at http://localhost:3000
+#   task deploy  ship this commit to https://starhood.hardlysimple.com
 #   task         list everything else
 version: '3'
 
-# Optional local settings (DATABASE_URL, DATABASE_AUTH_TOKEN, STARHOOD_AUTO_SYNC, PORT).
-# The file does not have to exist; without it the app uses data/starhood.db.
+# Optional local settings (DATABASE_URL, DATABASE_AUTH_TOKEN, STARHOOD_AUTO_SYNC, PORT,
+# CLUSTER_IP). The file does not have to exist; without it the app uses data/starhood.db.
 dotenv: ['.env']
 
 vars:
   DB_FILE: data/starhood.db
+
+  # ── Deploy: the hardlysimple k3s cluster on Hetzner ─────────────────────────
+  # Images go to Docker Hub; the cluster pulls them. The manifests are applied
+  # over SSH on a node with its own k3s kubectl, so no local kubeconfig is
+  # needed: only Docker (logged in to Docker Hub) and root SSH to a node.
+  IMAGE: fuentastic/starhood
+  HOST: starhood.hardlysimple.com
+  APP_URL: https://{{.HOST}}
+  # The cluster's nodes are x86 machines. This is the platform the image is
+  # built FOR; the build itself runs natively (see the Dockerfile).
+  PLATFORM: linux/amd64
+  # Any node will do: every node runs Traefik and the k3s kubectl. Set
+  # CLUSTER_IP in the environment or .env to use another.
+  DEFAULT_CLUSTER_IP: 46.225.170.143
+  GIT_SHA:
+    sh: git rev-parse HEAD
+  # Empty for a clean tree. Uncommitted changes (untracked files included) make
+  # every build unique, so a dirty deploy is never mistaken for the commit.
+  DIRTY:
+    sh: '[ -z "$(git status --porcelain)" ] || echo "-dirty-$(date +%s)"'
+  # Stamped into the image and read back from /api/version by deploy:verify.
+  GIT_COMMIT: '{{.GIT_SHA}}{{.DIRTY}}'
+  # One immutable tag per build: the Deployment's pod template changes with
+  # every deploy, so Kubernetes really rolls the pod, and an old tag can never
+  # be overwritten underneath a running one.
+  TAG: '{{trunc 12 .GIT_SHA}}{{.DIRTY}}'
 
 tasks:
   default:
@@ -112,3 +139,133 @@ tasks:
     desc: Remove build output and caches (keeps dependencies and the database)
     cmds:
       - rm -rf dist node_modules/.vite .task
+
+  # ── Container image ─────────────────────────────────────────────────────────
+
+  image:
+    desc: Build the production image for the cluster (linux/amd64), stamped with the commit, and push it
+    preconditions:
+      - sh: docker info >/dev/null 2>&1
+        msg: Docker is not running.
+    cmds:
+      - |
+        set -eu
+        TAGS="--tag {{.IMAGE}}:{{.TAG}}"
+        if [ -n "{{.DIRTY}}" ]; then
+          echo "  uncommitted changes: pushing {{.IMAGE}}:{{.TAG}} only, :latest is left alone"
+        else
+          TAGS="$TAGS --tag {{.IMAGE}}:latest"
+        fi
+        docker buildx build --platform {{.PLATFORM}} \
+          --build-arg GIT_COMMIT={{.GIT_COMMIT}} \
+          --build-arg BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+          $TAGS --push .
+        echo "  pushed {{.IMAGE}}:{{.TAG}} ({{.PLATFORM}})"
+
+  image:run:
+    desc: Build the production image for this machine and run it at http://localhost:3100
+    interactive: true
+    preconditions:
+      - sh: docker info >/dev/null 2>&1
+        msg: Docker is not running.
+    cmds:
+      - docker build --build-arg GIT_COMMIT={{.GIT_COMMIT}} --tag starhood:local .
+      # The same constraints as in the cluster: read-only root, no capabilities,
+      # the catalog on a volume (kept between runs; `docker volume rm starhood-local-data`).
+      - >-
+        docker run --rm -it --name starhood-local
+        --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges
+        --volume starhood-local-data:/data --publish 3100:3000 starhood:local
+
+  # ── Deploy (https://starhood.hardlysimple.com) ──────────────────────────────
+  # First time and every time: `task deploy`. The namespace, volume, certificate
+  # and DNS need no separate setup: the cluster's cert-manager issues the
+  # certificate on first apply, and *.hardlysimple.com already points at the
+  # cluster (deploy:status says whether the host has a record of its own).
+
+  deploy:
+    desc: Check, build, push and roll out this commit to https://starhood.hardlysimple.com, then prove it is live
+    cmds:
+      - task: check
+      - task: image
+      - task: deploy:apply
+      - task: deploy:verify
+
+  deploy:apply:
+    desc: 'Apply k8s/ on the cluster at an image already pushed (default: this commit; TAG=<tag> for another)'
+    silent: true
+    cmds:
+      - |
+        set -eu
+        IP="${CLUSTER_IP:-{{.DEFAULT_CLUSTER_IP}}}"
+        # A tag that was never pushed would leave the pod in ImagePullBackOff
+        # after the old one is already gone (the strategy is Recreate). Run on
+        # its own with uncommitted changes, this task names a fresh dirty tag,
+        # so pass TAG= for the one `task image` printed.
+        docker buildx imagetools inspect {{.IMAGE}}:{{.TAG}} >/dev/null 2>&1 || {
+          echo "  {{.IMAGE}}:{{.TAG}} is not on Docker Hub. Run 'task image' first, or pass TAG=<a pushed tag>." >&2
+          exit 1
+        }
+        echo "  applying k8s/ with {{.IMAGE}}:{{.TAG}} via $IP"
+        # A fresh directory on the node, removed by a trap whether the apply
+        # passes or fails. The copy lands at $DIR/k8s, which does not exist yet:
+        # scp -r into an existing directory nests instead of replacing.
+        DIR="$(ssh root@"$IP" 'mktemp -d /tmp/starhood.XXXXXXXXXX')"
+        case "$DIR" in /tmp/starhood.??????????) ;; *) echo "  expected a temp directory from the node, got '$DIR'" >&2; exit 1 ;; esac
+        scp -q -r k8s root@"$IP":"$DIR/k8s"
+        ssh root@"$IP" "set -eu; trap 'rm -rf $DIR' EXIT
+          sed -i 's|^\( *newTag:\).*|\1 \"{{.TAG}}\"|' $DIR/k8s/kustomization.yaml
+          k3s kubectl apply -k $DIR/k8s
+          k3s kubectl -n starhood rollout status deploy/starhood --timeout=300s"
+
+  deploy:verify:
+    desc: Ask the live site which build it runs, and fail unless it is this one (WANT=<commit> for another)
+    silent: true
+    vars:
+      WANT: '{{.WANT | default .GIT_COMMIT}}'
+    cmds:
+      - |
+        set -u
+        # The pod being Ready proves the cluster is happy; only the public URL
+        # answering with the stamped commit proves DNS, TLS, the ingress and the
+        # new image all line up.
+        for i in $(seq 1 30); do
+          GOT="$(curl -fsS --max-time 10 {{.APP_URL}}/api/version 2>/dev/null \
+                 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commit??""))}catch{}})' || true)"
+          [ "$GOT" = "{{.WANT}}" ] && { echo "  {{.APP_URL}} is running $GOT"; exit 0; }
+          sleep 4
+        done
+        echo "  {{.APP_URL}} reports '${GOT:-nothing}', expected '{{.WANT}}'." >&2
+        echo "  task deploy:status shows the pods, the certificate and DNS." >&2
+        exit 1
+
+  deploy:status:
+    desc: The pods, volume, certificate and DNS on the cluster, and which commit the live site runs
+    silent: true
+    cmds:
+      - |
+        set -u
+        IP="${CLUSTER_IP:-{{.DEFAULT_CLUSTER_IP}}}"
+        ssh root@"$IP" 'k3s kubectl -n starhood get deploy,pods,pvc,ingress,certificate -o wide' 2>&1 | sed 's/^/  /'
+        echo
+        # *.hardlysimple.com answers for every name, so "it resolves" proves
+        # nothing. Asked one label deeper, a host with a record of its own gives
+        # NXDOMAIN; a host that is only the wildcard gives an answer.
+        NS="$(dig +short NS hardlysimple.com | head -1)"
+        GOT="$(dig +short @"$NS" {{.HOST}} A | tail -1)"
+        DEEPER="$(dig @"$NS" "probe-$$.{{.HOST}}" A +noall +comments | sed -n 's/.*status: \([A-Z]*\).*/\1/p')"
+        if [ "$DEEPER" = NXDOMAIN ]; then
+          echo "  dns:  {{.HOST}} -> $GOT (its own record)"
+        else
+          echo "  dns:  {{.HOST}} -> $GOT through the *.hardlysimple.com wildcard; it follows the"
+          echo "        wildcard if that ever moves. Pin it with:  starhood  A  $IP"
+        fi
+        printf '  live: '
+        curl -fsS --max-time 10 {{.APP_URL}}/api/version || printf 'not answering'
+        echo
+
+  deploy:logs:
+    desc: Tail the app's logs on the cluster
+    interactive: true
+    cmds:
+      - ssh root@"${CLUSTER_IP:-{{.DEFAULT_CLUSTER_IP}}}" 'k3s kubectl -n starhood logs deploy/starhood --tail=200 -f'

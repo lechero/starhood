@@ -1,0 +1,40 @@
+# The front door for starhood.hardlysimple.com.
+#
+# Traefik is the cluster's ingress controller, a DaemonSet on host ports 80 and
+# 443 on every node, and it already redirects plain HTTP to HTTPS for every
+# ingress on the cluster, so nothing here needs to.
+#
+# DNS: `*.hardlysimple.com` points at the cluster (46.225.170.143), so this
+# host resolves without a record of its own. That is also its weak spot: if
+# the wildcard ever moves, this host moves with it, and the certificate's
+# HTTP-01 challenge is then answered by whatever machine the wildcard points
+# at. An explicit A record (`starhood  A  46.225.170.143`) pins it.
+# `task deploy:status` says which of the two you have.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: starhood
+  namespace: starhood
+  annotations:
+    # The cluster-wide issuers are installed by hardlysimple's
+    # `task staging:tls`. `letsencrypt` is the real, trusted CA; use
+    # `letsencrypt-staging` while iterating on this file, because the real one
+    # allows only 5 duplicate certificates per week for the same name.
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - starhood.hardlysimple.com
+      secretName: starhood-tls
+  rules:
+    - host: starhood.hardlysimple.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: starhood
+                port:
+                  name: http

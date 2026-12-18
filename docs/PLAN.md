@@ -11,7 +11,7 @@ The brief is in `INITIAL.md`; this file is how we get there and what is done so 
 | App shell  | `@solidjs/vite-plugin` 3 + `@solidjs/router` 2 + `filesystem-routing`, Vite 8 | The official Solid 2 full-stack setup: streaming SSR, server functions, API routes, file routes.           |
 | Styling    | Tailwind 4 with Geist fonts and Vercel-style tokens (`src/App.css`)           | "Vercel UI" has no Solid port, so the look is reproduced with tokens and a handful of small components.    |
 | 3D         | three.js, used directly                                                       | No stable Solid 2 binding exists, and the render loop must stay outside the reactive graph anyway.         |
-| Database   | SQLite through libSQL + Drizzle                                               | A local file in dev, the same code against Turso when deployed (Vercel has no persistent disk).            |
+| Database   | SQLite through libSQL + Drizzle                                               | A local file in dev and in production (a volume on the cluster); the same code runs against Turso if ever needed. |
 | Tests      | Vitest                                                                        | Orbit maths and scaling are pure functions and are covered by unit tests.                                  |
 
 SolidStart is deliberately not used: its current release still targets Solid 1.9.
@@ -145,7 +145,18 @@ Environment (all optional; every task loads `.env` if present, as do `pnpm start
 `DATABASE_AUTH_TOKEN`, `STARHOOD_AUTO_SYNC=0` to turn off background refresh and rely on `pnpm ingest`.
 
 JSON API: `GET /api/systems?q=&sort=distance|planets|recent|name&planets=all|hosts|multi&offset=&limit=`,
-`GET /api/systems/:id` and `GET /api/systems/:id/neighbours?limit=` (the star field around a system).
+`GET /api/systems/:id` and `GET /api/systems/:id/neighbours?limit=` (the star field around a system),
+`GET /api/health` (no database; the cluster's probes) and `GET /api/version` (the commit the image was built from).
+
+## Deploying
+
+Production is https://starhood.hardlysimple.com, on the hardlysimple k3s cluster (Hetzner), namespace `starhood`.
+`task deploy` runs `task check`, builds the linux/amd64 image from the working tree (`Dockerfile`), pushes it to
+Docker Hub as `fuentastic/starhood:<commit>`, applies `k8s/` over SSH on a node, and fails unless `/api/version`
+on the live site names the commit it built. Needs Docker logged in to Docker Hub and root SSH to a node
+(`CLUSTER_IP`, default 46.225.170.143). One replica, by design: the catalog is a SQLite file on a
+ReadWriteOnce Hetzner volume, and it re-syncs itself if lost. `task deploy:status` and `task deploy:logs`
+show what is running; `task image:run` runs the production image locally on port 3100.
 
 ## Phases
 
@@ -158,7 +169,7 @@ JSON API: `GET /api/systems?q=&sort=distance|planets|recent|name&planets=all|hos
 | 5   | Neighbourhood: nearby stars (CNS5) as a navigable star field beyond the Oort cloud, travel between systems | done |
 | 6   | Fidelity: surface textures loaded on focus, moon ephemerides (Horizons), small bodies (SBDB)       | later  |
 | 7   | N-body mode for perturbations and close encounters; binary and multi-star systems                  | later  |
-| 8   | Deployment (Nitro or Vercel adapter, Turso), scheduled ingest                                      | later  |
+| 8   | Deployment: Docker image on the hardlysimple k3s cluster (`task deploy`); scheduled ingest         | deploy done, scheduled ingest later |
 
 ## Known gaps
 
@@ -182,7 +193,7 @@ JSON API: `GET /api/systems?q=&sort=distance|planets|recent|name&planets=all|hos
 
 ## Open decisions
 
-- **Hosting.** Local SQLite works now; deploying to Vercel needs a hosted libSQL database.
+- **Hosting.** One pod with a SQLite file on a volume: a deploy has a few seconds of downtime (Recreate), and it cannot scale out without moving to a hosted libSQL database.
 - **"Vercel UI".** Implemented as Geist look-and-feel. If a specific kit was meant, the tokens are the only thing to swap.
 - **Interactions.** Bodies follow fixed Kepler orbits, which shows orbital motion and hierarchy; gravitational
   interaction between bodies is phase 7.

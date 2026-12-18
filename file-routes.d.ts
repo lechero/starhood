@@ -41,6 +41,13 @@ declare module "virtual:file-routes" {
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/[...404]"), Extract<"route", keyof typeof import("./src/routes/[...404]")>>>;
     },
     {
+      path: "/api/health";
+      page: false;
+      $GET: FileRouteLazyRef<Pick<typeof import("./src/routes/api/health"), Extract<"GET", keyof typeof import("./src/routes/api/health")>>>;
+      $HEAD: FileRouteLazyRef<Pick<typeof import("./src/routes/api/health"), Extract<"GET", keyof typeof import("./src/routes/api/health")>>>;
+      $$route?: undefined;
+    },
+    {
       path: "/api/systems";
       page: false;
       $GET: FileRouteLazyRef<Pick<typeof import("./src/routes/api/systems"), Extract<"GET", keyof typeof import("./src/routes/api/systems")>>>;
@@ -59,6 +66,13 @@ declare module "virtual:file-routes" {
       page: false;
       $GET: FileRouteLazyRef<Pick<typeof import("./src/routes/api/systems/[id]/neighbours"), Extract<"GET", keyof typeof import("./src/routes/api/systems/[id]/neighbours")>>>;
       $HEAD: FileRouteLazyRef<Pick<typeof import("./src/routes/api/systems/[id]/neighbours"), Extract<"GET", keyof typeof import("./src/routes/api/systems/[id]/neighbours")>>>;
+      $$route?: undefined;
+    },
+    {
+      path: "/api/version";
+      page: false;
+      $GET: FileRouteLazyRef<Pick<typeof import("./src/routes/api/version"), Extract<"GET", keyof typeof import("./src/routes/api/version")>>>;
+      $HEAD: FileRouteLazyRef<Pick<typeof import("./src/routes/api/version"), Extract<"GET", keyof typeof import("./src/routes/api/version")>>>;
       $$route?: undefined;
     },
     {

@@ -1,0 +1,143 @@
+# Starhood: one Node server and the SQLite file it owns.
+#
+# ONE replica, and that is a property of the database, not a sizing choice.
+# The catalog is a SQLite file on a ReadWriteOnce volume: a single writer, on a
+# single node. A second replica would either fail to attach the volume or, if
+# it landed on the same node, become a second writer of one file.
+#
+# The catalog is re-derivable. Lose the volume and the next page view starts a
+# fresh sync from NASA's Exoplanet Archive and CNS5 (about a minute), so this
+# volume is a cache worth keeping, not data worth backing up.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: starhood-data
+  namespace: starhood
+spec:
+  accessModes: ["ReadWriteOnce"]
+  # A Hetzner volume rather than the node's own disk, so the catalog follows
+  # the pod when it is rescheduled onto another node. 10Gi is Hetzner's
+  # minimum: asking for less still bills for 10. The catalog is ~20 MB.
+  storageClassName: hcloud-volumes
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: starhood
+  namespace: starhood
+spec:
+  selector:
+    app: starhood
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: starhood
+  namespace: starhood
+spec:
+  replicas: 1
+  # Recreate, not RollingUpdate: a rolling update starts the new pod before the
+  # old one stops, and the new pod cannot mount a ReadWriteOnce volume the old
+  # pod still holds — if it is scheduled onto another node it waits for the
+  # attach forever and the rollout never finishes. A deploy therefore has a few
+  # seconds of downtime, which is the honest cost of a single SQLite writer.
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: starhood
+  template:
+    metadata:
+      labels:
+        app: starhood
+    spec:
+      # The volume is created root-owned; fsGroup makes it writable by the
+      # app's uid without running anything as root.
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: starhood
+          # The tag is set per deploy: `task deploy` rewrites `newTag` in
+          # kustomization.yaml to the commit it built, so every deploy is an
+          # immutable image and a changed pod template, and a rollout really
+          # happens. A bare `kubectl apply -k k8s` uses `:latest`.
+          image: fuentastic/starhood
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: PORT
+              value: "3000"
+            - name: DATABASE_URL
+              value: file:/data/starhood.db
+            # Stale-while-revalidate syncs from the upstream catalogues stay on
+            # (src/server/ingest/sync.ts). "0" turns them off.
+            - name: STARHOOD_AUTO_SYNC
+              value: "1"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            # The root filesystem is read-only; this is the only other place
+            # anything may write.
+            - name: tmp
+              mountPath: /tmp
+          # /api/health touches neither the database nor an upstream, so a long
+          # ingest holding the SQLite writer cannot fail a probe and restart a
+          # healthy pod halfway through a sync.
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          # Measured locally: ~110 MiB idle, ~270 MiB during a full sync of
+          # both catalogues. The limit leaves room for the catalogue to grow.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 768Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: starhood-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

@@ -27,6 +27,7 @@
     "@solidjs/router": "^2.0.0",
     "@solidjs/web": "^2.0.0",
     "drizzle-orm": "^0.45.4",
+    "filesystem-routing": "0.5.0",
     "solid-js": "^2.0.0",
     "three": "^0.187.0",
     "valibot": "^1.4.2"
@@ -39,7 +40,6 @@
     "@types/three": "^0.187.0",
     "drizzle-kit": "^0.31.11",
     "eslint-plugin-solid": "~0.20.0",
-    "filesystem-routing": "0.5.0",
     "oxlint": "~1.92.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.20.0",
