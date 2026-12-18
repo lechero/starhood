@@ -108,3 +108,27 @@ export interface StarSystem {
   source: SystemSource;
   note?: string;
 }
+
+/**
+ * The star systems around one system, nearest first, as columns to stay small
+ * on the wire. Positions are measured from that system, in parsecs, along the
+ * axes of Sol's frame (the J2000 ecliptic): every system is drawn with the
+ * same orientation, so the map does not turn when you travel between them.
+ */
+export interface StarField {
+  /** The system these are measured from. */
+  focus: string;
+  ids: string[];
+  names: string[];
+  /** x, y, z per star. */
+  positions: number[];
+  colors: string[];
+  /** Absolute magnitude of each system's brightest star, where known. Lower is brighter. */
+  absMags: (number | null)[];
+  /** Known planets per system. */
+  planets: number[];
+  /** Stars per system. */
+  stars: number[];
+  /** Systems with a known position in the whole catalog. */
+  catalogued: number;
+}

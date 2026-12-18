@@ -7,6 +7,12 @@ export interface LabelSpec {
   priority: number;
   /** Whether clicking it selects something. */
   interactive: boolean;
+  /** Tooltip for an interactive label. Defaults to "Focus <text>". */
+  title?: string;
+  /** A small figure after the text, e.g. a planet count. */
+  badge?: string;
+  /** Labels that share a group can be capped together (see `LabelLayer.cap`). */
+  group?: string;
 }
 
 interface Slot {
@@ -20,6 +26,8 @@ interface Slot {
   shown: boolean;
   transform: string;
   dotHidden: boolean;
+  /** Drawn to the left of its marker, because the right was taken. */
+  flipped: boolean;
 }
 
 /**
@@ -28,32 +36,45 @@ interface Slot {
  * DOM only where something changed.
  */
 export class LabelLayer {
-  private readonly slots: Slot[];
-  private order: number[];
+  private readonly slots: Slot[] = [];
+  private order: number[] = [];
   private focus = -1;
+  private readonly caps = new Map<string, number>();
   enabled = true;
 
   constructor(
     private readonly host: HTMLElement,
     specs: LabelSpec[],
-    onPick: (id: string) => void,
+    private readonly onPick: (id: string) => void,
   ) {
-    this.slots = specs.map((spec) => {
+    this.add(specs);
+  }
+
+  /** Append labels; returns the index of the first one. */
+  add(specs: LabelSpec[]): number {
+    const base = this.slots.length;
+    const fragment = document.createDocumentFragment();
+    for (const spec of specs) {
       const el = document.createElement(spec.interactive ? 'button' : 'div');
       el.className = 'sh-label';
       el.dataset.kind = spec.kind;
       el.style.display = 'none';
       if (spec.interactive) {
         (el as HTMLButtonElement).type = 'button';
-        el.title = `Focus ${spec.text}`;
-        el.addEventListener('click', () => onPick(spec.id));
+        el.title = spec.title ?? `Focus ${spec.text}`;
+        el.addEventListener('click', () => this.onPick(spec.id));
       }
       el.append(document.createElement('i'), spec.text);
-      host.append(el);
-      return {
+      if (spec.badge) {
+        const badge = document.createElement('b');
+        badge.textContent = spec.badge;
+        el.append(badge);
+      }
+      fragment.append(el);
+      this.slots.push({
         el,
         spec,
-        width: spec.text.length * 6.4 + 16,
+        width: spec.text.length * 6.4 + 16 + (spec.badge ? spec.badge.length * 6 + 8 : 0),
         x: 0,
         y: 0,
         r: 0,
@@ -61,9 +82,17 @@ export class LabelLayer {
         shown: false,
         transform: '',
         dotHidden: false,
-      };
-    });
+        flipped: false,
+      });
+    }
+    this.host.append(fragment);
     this.order = this.sortOrder();
+    return base;
+  }
+
+  /** Show at most `max` labels of a group at once: the ones that win space first. */
+  cap(group: string, max: number): void {
+    this.caps.set(group, max);
   }
 
   setFocus(index: number): void {
@@ -87,22 +116,33 @@ export class LabelLayer {
 
   commit(): void {
     const taken: number[] = []; // flat [left, top, right, bottom]
+    const free = (left: number, right: number, top: number, bottom: number) => {
+      for (let k = 0; k < taken.length; k += 4) {
+        if (left < taken[k + 2] && right > taken[k] && top < taken[k + 3] && bottom > taken[k + 1]) return false;
+      }
+      return true;
+    };
+    const shownIn = new Map<string, number>();
     for (const index of this.order) {
       const s = this.slots[index];
       let show = this.enabled && s.wanted;
+      const group = s.spec.group;
+      if (show && group && (shownIn.get(group) ?? 0) >= (this.caps.get(group) ?? Infinity)) show = false;
       const offset = s.r > 4 ? s.r + 4 : 0;
+      let flipped = false;
       if (show) {
-        const left = s.x + offset - 4;
-        const right = left + s.width;
         const top = s.y - 8;
         const bottom = s.y + 8;
-        for (let k = 0; k < taken.length; k += 4) {
-          if (left < taken[k + 2] && right > taken[k] && top < taken[k + 3] && bottom > taken[k + 1]) {
-            show = index === this.focus;
-            break;
-          }
-        }
-        if (show) taken.push(left, top, right, bottom);
+        const right = s.x + offset - 4;
+        const left = s.x - offset + 4 - s.width;
+        // A label with no dot of its own can sit on either side of what it names. It stays on
+        // the side it had last frame if that is still free, so labels do not flutter.
+        const sides = offset === 0 ? [false] : s.flipped ? [true, false] : [false, true];
+        const side = sides.find((flip) => (flip ? free(left, left + s.width, top, bottom) : free(right, right + s.width, top, bottom)));
+        if (side === undefined) show = index === this.focus;
+        else flipped = side;
+        if (show) taken.push(flipped ? left : right, top, (flipped ? left : right) + s.width, bottom);
+        if (show && group) shownIn.set(group, (shownIn.get(group) ?? 0) + 1);
       }
 
       if (show !== s.shown) {
@@ -110,7 +150,10 @@ export class LabelLayer {
         s.shown = show;
       }
       if (!show) continue;
-      const transform = `translate(${(s.x + offset).toFixed(1)}px,${s.y.toFixed(1)}px) translateY(-50%)`;
+      s.flipped = flipped;
+      const transform = flipped
+        ? `translate(${(s.x - offset).toFixed(1)}px,${s.y.toFixed(1)}px) translate(-100%,-50%)`
+        : `translate(${(s.x + offset).toFixed(1)}px,${s.y.toFixed(1)}px) translateY(-50%)`;
       if (transform !== s.transform) {
         s.el.style.transform = transform;
         s.transform = transform;

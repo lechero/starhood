@@ -6,12 +6,24 @@ export type SystemSort = (typeof SYSTEM_SORTS)[number];
 export const isSystemSort = (value: unknown): value is SystemSort =>
   typeof value === 'string' && (SYSTEM_SORTS as readonly string[]).includes(value);
 
+/** Which systems to list: every star, only those with known planets, or only those with several. */
+export const PLANET_FILTERS = ['all', 'hosts', 'multi'] as const;
+export type PlanetFilter = (typeof PLANET_FILTERS)[number];
+
+export const isPlanetFilter = (value: unknown): value is PlanetFilter =>
+  typeof value === 'string' && (PLANET_FILTERS as readonly string[]).includes(value);
+
 export const PAGE_SIZE = 60;
+
+/** How many neighbours a star field carries: about 60 light years' worth around Sol. */
+export const STAR_FIELD_SIZE = 2500;
 
 /** One row of the catalog: enough to list a system without loading its bodies. */
 export interface SystemSummary {
   id: string;
   name: string;
+  /** A better-known name for the same star, where there is one. */
+  alias: string | null;
   distancePc: number | null;
   starCount: number;
   planetCount: number;

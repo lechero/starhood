@@ -12,6 +12,8 @@ export const systems = sqliteTable(
     /** URL slug, e.g. `trappist-1`. */
     id: text('id').primaryKey(),
     name: text('name').notNull(),
+    /** A better-known name for the same star from another catalogue, e.g. `Tau Ceti` for `tau Cet`. */
+    alias: text('alias'),
     /** Adapter that owns this row (see server/ingest). */
     source: text('source').notNull(),
     sourceInfo: text('source_info', { mode: 'json' }).$type<SystemSource>().notNull(),
@@ -24,6 +26,8 @@ export const systems = sqliteTable(
     spectralType: text('spectral_type'),
     starTempK: real('star_temp_k'),
     starColor: text('star_color').notNull().default('#ffffff'),
+    /** Absolute G magnitude of the primary star: how bright it is intrinsically. Lower is brighter. */
+    absMag: real('abs_mag'),
     /** Year the first planet was found. */
     discoveryYear: integer('discovery_year'),
     regions: text('regions', { mode: 'json' }).$type<Region[]>().notNull(),

@@ -1,4 +1,4 @@
-// GET /api/systems?q=&sort=distance|planets|recent|name&multi=1&offset=&limit=
+// GET /api/systems?q=&sort=distance|planets|recent|name&planets=all|hosts|multi&offset=&limit=
 // The same catalog page the UI lists, as JSON.
 import type { APIHandler } from 'filesystem-routing/api';
 
@@ -11,7 +11,8 @@ export const GET: APIHandler = async ({ request }) => {
   const page = await listSystems({
     q: params.get('q') ?? undefined,
     sort: params.get('sort') ?? undefined,
-    multi: params.get('multi') === '1',
+    // `multi=1` is the older spelling of `planets=multi`.
+    planets: params.get('planets') ?? (params.get('multi') === '1' ? 'multi' : undefined),
     offset: numberParam(params.get('offset')),
     limit: numberParam(params.get('limit')),
   });
