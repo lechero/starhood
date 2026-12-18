@@ -8,6 +8,7 @@ export class Attitude {
   private readonly axis = new Vector3();
   private readonly delta = new Quaternion();
   private readonly nose = new Vector3();
+  private readonly rotation = new Quaternion();
 
   constructor(heading: number) {
     this.orientation.setFromAxisAngle(this.axis.set(0, 0, 1), heading);
@@ -27,7 +28,7 @@ export class Attitude {
   turn(from: Vec3, to: Vec3, progress: number) {
     this.orientation.setFromUnitVectors(this.axis.set(1, 0, 0), this.nose.fromArray(from).normalize());
     this.delta.setFromUnitVectors(this.nose, this.axis.fromArray(to).normalize());
-    this.orientation.premultiply(new Quaternion().slerp(this.delta, progress));
+    this.orientation.premultiply(this.rotation.identity().slerp(this.delta, progress));
   }
 
   /** The shortest rotation onto the velocity preserves bank through the poles. */

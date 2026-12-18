@@ -8,16 +8,20 @@ import { SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { DRIVE_SETTINGS, FLIGHT_RATES, G } from '~/lib/flight/controls';
 import { TANK_CAPACITY, availableDeltaV, DRY_MASS } from '~/lib/flight/fuel';
 import { norm, type Course } from '~/lib/flight/navigation';
+import { elapsedAt, playback, playhead } from '~/lib/flight/playback';
 import { Shipyard } from './Shipyard';
-import { FightView } from './FightView';
+import { autoRange, zoomRange, ranges } from '~/engine/scope';
+import { RadarContacts, sensorMode } from './Radar';
 import { CombatDeck } from './CombatDeck';
 import { FleetPanel } from './FleetPanel';
 import { MissionPanel } from './MissionPanel';
 import './flight.css';
+import './radar.css';
 
 const views = [
   ['course', 'route', 'Course'],
   ['route', 'dots', 'Route'],
+  ['radar', 'radar', 'Radar'],
   ['system', 'orbit', 'System'],
   ['orbit', 'focus', '3D'],
   ['chase', 'camera', 'Chase'],
@@ -47,7 +51,6 @@ function duration(seconds: number) {
 
 const fractionAt = (p: Course, elapsed: number) =>
   (elapsed - p.samples[0].elapsed) / (p.arrival - p.samples[0].elapsed);
-const turnAt = (p: Course) => fractionAt(p, (p.flip + p.brake) / 2);
 
 export function FlightDeck(props: {
   status: FlightSnapshot;
@@ -58,15 +61,10 @@ export function FlightDeck(props: {
 }) {
   const s = () => props.status;
   const [yard, setYard] = createSignal(false);
-  const [scope, setScope] = createSignal(false);
   const refit = () => {
     if (!s().paused) props.controls.pause();
+    if (s().previewPlaying) props.controls.togglePreview();
     setYard(true);
-  };
-  const leaveScope = (chart = false) => {
-    props.controls.watch(false);
-    setScope(false);
-    setTactical(chart);
   };
   const [roster, setRoster] = createSignal(false);
   const [desktop, setDesktop] = createSignal(false);
@@ -80,12 +78,26 @@ export function FlightDeck(props: {
   const [panel, setPanel] = createSignal<'route' | 'sensors' | null>(null);
   const [inspected, setInspected] = createSignal<number | null>(null);
   const detected = () => s().hostiles.filter((track) => track.live).length;
-  const [tactical, setTactical] = createSignal(false);
+  type Tactical = 'radar' | 'combat' | null;
+  const [tactical, changeTactical] = createSignal<Tactical>(null);
+  const [manualRange, setRange] = createSignal<number | null>(null);
+  const setTactical = (mode: Tactical) => {
+    if (tactical() === 'radar' && mode !== 'radar') props.controls.endWatch();
+    if (mode === 'radar') setRange(null);
+    changeTactical(mode);
+  };
   const [closeFormation, setCloseFormation] = createSignal(false);
   const preview = () => !!s().preview || s().appending;
-  const fighting = () => tactical() && s().camera === 'map' && !preview();
+  const fighting = () => !!tactical() && s().camera === 'map' && !preview();
+  const radar = () => fighting() && tactical() === 'radar';
+  const radius = () => manualRange() ?? autoRange(s().combat.range);
+  const zoomRadar = (factor: number) => {
+    const fit = autoRange(s().combat.range);
+    setRange((previous) => zoomRange(previous ?? fit, factor));
+  };
   const canRun = () =>
-    s().combat.hull > 0 && ((s().combat.active && !preview()) || ((s().underway > 0 || s().rallying) && !s().planning));
+    s().combat.hull > 0 &&
+    (radar() || (s().combat.active && !preview()) || ((s().underway > 0 || s().rallying) && !s().planning));
   const [single, setSingle] = createSignal(false);
   const multi = () => s().appending || (!s().planning && s().route.length > 1);
   const [wide, setWide] = createSignal(false);
@@ -95,7 +107,7 @@ export function FlightDeck(props: {
     focused()
       ? 'formation'
       : fighting()
-        ? 'combat'
+        ? tactical()
         : s().camera === 'map'
           ? wide()
             ? 'system'
@@ -113,16 +125,24 @@ export function FlightDeck(props: {
       .filter((id) => id !== s().reference),
   );
   const course = () => s().course;
-  const canScrub = () => s().planning && s().camera === 'map';
+  const canScrub = () => s().planning && s().camera === 'map' && !fighting();
   const inspect = (start: number, end: number) => {
     const p = course();
     if (p && canScrub()) props.controls.scrub(fractionAt(p, (start + end) / 2));
   };
   const remaining = () => (course()?.arrival ?? 0) - s().state.elapsed;
-  const progress = () => {
-    const p = course();
-    return p ? Math.min(1, fractionAt(p, s().state.elapsed)) : 0;
-  };
+  let cursor: HTMLElement | undefined;
+  const progress = (status: FlightSnapshot) => (status.course ? playhead(status.course, status.state.elapsed) : 0);
+  // Keep the chart and scrubber on the same display frame. The rest of the
+  // HUD only needs the slower telemetry snapshots.
+  createEffect(
+    () => (s().camera === 'map' ? props.controls : null),
+    (controls) =>
+      controls?.onMapFrame((status) => {
+        chart?.frame(status);
+        if (cursor) cursor.style.width = progress(status) * 100 + '%';
+      }),
+  );
   const dismiss = () => {
     setInspected(null);
     setPanel(null);
@@ -134,12 +154,13 @@ export function FlightDeck(props: {
     if (s().assembling) return;
     dismiss();
     setCloseFormation(false);
+    setTactical(null);
     setWide(false);
     props.controls.plan(id, drive, longCoast);
   };
   const append = () => {
     dismiss();
-    setTactical(false);
+    setTactical(null);
     setWide(false);
     setSingle(false);
     props.controls.append();
@@ -152,14 +173,19 @@ export function FlightDeck(props: {
   };
   const next = () => plan(s().reference === 'earth' ? 'moon' : 'earth');
   const selectView = (mode: (typeof views)[number][0]) => {
+    if (mode === 'radar') return enterCombat(undefined, 'radar');
     dismiss();
     setCloseFormation(false);
-    setTactical(false);
+    setTactical(null);
     setWide(mode === 'system');
     setSingle(mode === 'course');
     props.controls.camera(mode === 'orbit' || mode === 'chase' ? mode : 'map');
   };
   const toggleClock = () => {
+    if (radar()) {
+      props.controls.watch(s().paused);
+      return;
+    }
     if (
       !fighting() &&
       s().camera === 'map' &&
@@ -182,6 +208,7 @@ export function FlightDeck(props: {
   };
   const selectShip = (id: number) => {
     dismiss();
+    setRange(null);
     if (s().selected === id && wide()) setWide(false);
     setSingle(false);
     props.controls.selectShip(id);
@@ -189,30 +216,33 @@ export function FlightDeck(props: {
   const addShip = (site: string) => {
     dismiss();
     setWide(false);
-    setTactical(false);
+    setTactical(null);
     props.controls.addShip(site);
   };
   const selectOnChart = (id: string) => plan(id);
   const browseSystems = () => props.onSystems();
   const widen = () => {
     setCloseFormation(false);
-    setTactical(false);
+    setTactical(null);
     setWide(true);
   };
   let canvas!: HTMLCanvasElement;
+  let sky!: HTMLCanvasElement;
   let markers!: HTMLDivElement;
   let chart: NavigationChart | undefined;
-  const enterCombat = (number?: number) => {
+  const enterCombat = (number?: number, mode: 'combat' | 'radar' = 'combat') => {
     if (preview()) return;
     dismiss();
     setWide(false);
     if (s().camera !== 'map') props.controls.camera('map');
     const chosen = number ?? s().combat.target ?? s().hostiles.find((t) => t.live || t.time === s().fleetTime)?.number;
     if (chosen !== undefined) props.controls.targetHostile(chosen);
-    setTactical(true);
+    setCloseFormation(false);
+    setTactical(mode);
   };
   const inspectContact = (number: number) => {
     dismiss();
+    setRange(null);
     props.controls.targetHostile(number);
     if (!fighting()) {
       setPanel('sensors');
@@ -226,12 +256,14 @@ export function FlightDeck(props: {
     } else selectShip(id);
   };
   const locateContact = (number: number) => {
+    if (radar()) return inspectContact(number);
     dismiss();
     // Closing a desktop side panel changes the chart projection.
     requestAnimationFrame(() => chart?.locate(number));
   };
   const zoom = (factor: number) => {
-    if (s().camera === 'map') chart?.zoomBy(factor);
+    if (radar()) zoomRadar(factor > 1 ? 2 : 0.5);
+    else if (s().camera === 'map') chart?.zoomBy(factor);
     else props.onZoom(1 / factor);
   };
   createEffect(
@@ -244,14 +276,23 @@ export function FlightDeck(props: {
         panel(),
         fighting(),
         focused(),
-        scope(),
+        radar() ? radius() : null,
         roster(),
         detail(),
       ] as const,
-    ([status, system, sun, overview, tab, battle, formation, inScope]) => {
-      if (inScope) return;
-      chart ??= new NavigationChart(canvas, markers, selectOnChart, selectMarker, inspectContact, widen, browseSystems);
-      chart.update(status, system, sun, overview, tab, battle, formation);
+    ([status, system, sun, overview, tab, battle, formation, range]) => {
+      chart ??= new NavigationChart(
+        canvas,
+        sky,
+        markers,
+        selectOnChart,
+        selectMarker,
+        inspectContact,
+        zoomRadar,
+        widen,
+        browseSystems,
+      );
+      chart.update(status, system, sun, overview, tab, battle, formation, range);
     },
   );
   onCleanup(() => chart?.dispose());
@@ -265,25 +306,16 @@ export function FlightDeck(props: {
     layout.addEventListener('change', resize);
     const keydown = (event: KeyboardEvent) => {
       if (yard()) return;
-      if (scope()) {
-        if (
-          event.code === 'Space' &&
-          !event.repeat &&
-          !(event.target instanceof HTMLButtonElement || event.target instanceof HTMLSelectElement)
-        ) {
-          event.preventDefault();
-          props.controls.watch(s().paused);
-        }
-        return;
-      }
       if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.target instanceof HTMLSelectElement)
         return;
       if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
         event.preventDefault();
-        toggleClock();
+        if (canScrub() && course() && (s().preview || !canRun())) props.controls.togglePreview();
+        else toggleClock();
       } else if (event.code === 'Escape') {
         if (panel() || detail() || picker() || (roster() && !desktop())) dismiss();
-        else if (fighting()) setTactical(false);
+        else if (s().preview) props.controls.scrub(0);
+        else if (fighting()) setTactical(null);
         else if (s().planning && canCancel()) props.controls.discard();
         else props.onExit();
       }
@@ -319,7 +351,8 @@ export function FlightDeck(props: {
     </Show>
   );
   return (
-    <div class="sh-hud sh-flight">
+    <div class={['sh-hud sh-flight', { 'is-radar': radar() }]}>
+      <canvas ref={(el) => (sky = el)} class="nav-stars" aria-hidden="true" hidden={s().camera !== 'map'} />
       <canvas
         ref={(el) => (canvas = el)}
         class="nav-chart"
@@ -331,20 +364,21 @@ export function FlightDeck(props: {
       <FleetPanel
         status={props.status}
         open={roster() && !detail()}
+        radar={radar()}
         duration={duration}
         onSelect={selectShip}
         onAdd={addShip}
         onForm={(ids, shape, name) => {
           dismiss();
           setWide(false);
-          setTactical(false);
+          setTactical(null);
           setCloseFormation(true);
           props.controls.form(ids, shape, name);
         }}
         onReshape={(shape) => {
           dismiss();
           setWide(false);
-          setTactical(false);
+          setTactical(null);
           setCloseFormation(true);
           props.controls.camera('map');
           props.controls.reshape(shape);
@@ -358,6 +392,7 @@ export function FlightDeck(props: {
         onRefit={refit}
         onCommand={() => {
           if (!s().paused) props.controls.pause();
+          if (s().previewPlaying) props.controls.togglePreview();
         }}
         onRestart={(id) => {
           dismiss();
@@ -380,6 +415,14 @@ export function FlightDeck(props: {
               <Show when={mode !== 'route' || multi()}>
                 <button
                   type="button"
+                  disabled={mode === 'radar' && preview()}
+                  title={
+                    mode === 'radar'
+                      ? preview()
+                        ? 'Reset the preview to use live radar'
+                        : 'Center radar on the command ship'
+                      : name
+                  }
                   aria-pressed={view() === mode ? 'true' : 'false'}
                   onClick={() => selectView(mode)}
                 >
@@ -402,21 +445,25 @@ export function FlightDeck(props: {
 
       <section class="nav-summary" aria-label="Mission">
         <div class="nav-kicker" style={{ color: selected().colour }}>
-          <i class={{ live: !s().paused }} />
+          <i class={{ live: !s().paused || s().previewPlaying }} />
           {selected().name} ·{' '}
-          {fighting()
-            ? 'Combat'
-            : s().assembling
-              ? 'Rendezvous'
-              : s().appending
-                ? 'Plan leg ' + (s().legIndex + 1)
-                : s().planning
-                  ? 'Planning'
-                  : selected().queued
-                    ? 'Queued'
-                    : arrived()
-                      ? 'Arrived'
-                      : phases[s().phase]}
+          {s().preview
+            ? phases[s().preview!]
+            : fighting()
+              ? radar()
+                ? sensorMode(s())
+                : 'Combat'
+              : s().assembling
+                ? 'Rendezvous'
+                : s().appending
+                  ? 'Plan leg ' + (s().legIndex + 1)
+                  : s().planning
+                    ? 'Planning'
+                    : selected().queued
+                      ? 'Queued'
+                      : arrived()
+                        ? 'Arrived'
+                        : phases[s().phase]}
         </div>
         <h2>
           <Show
@@ -430,7 +477,7 @@ export function FlightDeck(props: {
               </Show>
             }
           >
-            {s().combat.target ? 'Target H' + s().combat.target : 'Tactical view'}
+            {radar() ? 'Fire control' : s().combat.target ? 'Target H' + s().combat.target : 'Tactical view'}
           </Show>
         </h2>
         <div class="nav-readout">
@@ -457,6 +504,18 @@ export function FlightDeck(props: {
                     : km(s().range)}{' '}
             <Glyph name={detail() ? 'minus' : 'plus'} size={15} />
           </button>
+          <Show when={radar()}>
+            <button
+              type="button"
+              class="nav-frame radar-range"
+              aria-label="Automatic radar range"
+              aria-pressed={manualRange() === null ? 'true' : 'false'}
+              onClick={() => setRange(null)}
+              title="Fit the locked contact"
+            >
+              {km(radius())} · {manualRange() === null ? 'Auto' : 'Fit'}
+            </button>
+          </Show>
           <Show when={view() === 'course' && moonPair(origin().id, s().target)}>
             <button
               type="button"
@@ -473,33 +532,50 @@ export function FlightDeck(props: {
       </section>
 
       <div class="fleet-clock">
-        <button
-          type="button"
-          class="fleet-pause panel"
-          disabled={!canRun()}
-          aria-label={s().paused ? 'Run fleet' : 'Pause fleet'}
-          title={s().planning && !canRun() ? 'Queue or execute the plan first' : 'Fleet clock · Space'}
-          onClick={toggleClock}
+        <Show
+          when={s().preview}
+          fallback={
+            <>
+              <button
+                type="button"
+                class="fleet-pause panel"
+                disabled={!canRun()}
+                aria-label={s().paused ? 'Run fleet' : 'Pause fleet'}
+                title={s().planning && !canRun() ? 'Queue or execute the plan first' : 'Fleet clock · Space'}
+                onClick={toggleClock}
+              >
+                {s().paused ? <PlayIcon /> : <PauseIcon />}
+                <span>{s().paused ? 'Paused' : 'Running'}</span>
+              </button>
+              <label class="sh-select nav-warp panel">
+                <Glyph name="forward" size={15} />
+                {s().rate ? rateText(s().rate) : 'Auto'}
+                <Glyph name="down" size={14} />
+                <select
+                  aria-label="Flight speed"
+                  value={s().rate}
+                  onChange={(event) => {
+                    props.controls.setRate(Number(event.currentTarget.value));
+                    event.currentTarget.blur();
+                  }}
+                >
+                  <option value="0">Auto · cinematic</option>
+                  <For each={FLIGHT_RATES}>{(rate) => <option value={rate}>{rateText(rate)}</option>}</For>
+                </select>
+              </label>
+            </>
+          }
         >
-          {s().paused ? <PlayIcon /> : <PauseIcon />}
-          <span>{s().paused ? 'Paused' : 'Running'}</span>
-        </button>
-        <label class="sh-select nav-warp panel">
-          <Glyph name="forward" size={15} />
-          {s().rate ? rateText(s().rate) : 'Auto'}
-          <Glyph name="down" size={14} />
-          <select
-            aria-label="Flight speed"
-            value={s().rate}
-            onChange={(event) => {
-              props.controls.setRate(Number(event.currentTarget.value));
-              event.currentTarget.blur();
-            }}
+          <button
+            type="button"
+            class="nav-preview panel"
+            aria-label="Reset preview"
+            title="Reset preview"
+            onClick={() => props.controls.scrub(0)}
           >
-            <option value="0">Auto · cinematic</option>
-            <For each={FLIGHT_RATES}>{(rate) => <option value={rate}>{rateText(rate)}</option>}</For>
-          </select>
-        </label>
+            Preview +{duration(s().state.elapsed - s().now)} <Glyph name="close" size={14} />
+          </button>
+        </Show>
       </div>
 
       <div class="mission-tools panel">
@@ -541,28 +617,15 @@ export function FlightDeck(props: {
           aria-label="Combat"
           class={['battle-toggle', { incoming: s().combat.missiles.some((m) => m.incoming) }]}
           disabled={preview()}
-          aria-pressed={fighting() ? 'true' : 'false'}
-          onClick={() => (fighting() ? setTactical(false) : enterCombat())}
+          aria-pressed={view() === 'combat' ? 'true' : 'false'}
+          onClick={() => (view() === 'combat' ? setTactical(null) : enterCombat())}
         >
           <Glyph name="focus" size={16} />
           Combat map
         </button>
-        <button
-          type="button"
-          class="fight-entry"
-          aria-label="Fight"
-          disabled={preview()}
-          onClick={() => {
-            enterCombat();
-            if (!s().paused) props.controls.pause();
-            setScope(true);
-          }}
-        >
-          <Glyph name="radar" size={15} /> Fight
-        </button>
       </div>
-      <Show when={scope()}>
-        <FightView status={s()} controls={props.controls} duration={duration} onExit={leaveScope} onRefit={refit} />
+      <Show when={radar() && desktop() && !panel()}>
+        <RadarContacts status={s()} duration={duration} onLock={inspectContact} />
       </Show>
       <Show when={yard()}>
         <Shipyard status={s()} controls={props.controls} close={() => setYard(false)} />
@@ -577,9 +640,10 @@ export function FlightDeck(props: {
             onClose={dismiss}
             inspected={inspected()}
             onLocate={locateContact}
-            onTarget={enterCombat}
+            onTarget={(n) => enterCombat(n, radar() ? 'radar' : 'combat')}
+            onRadar={() => enterCombat(undefined, 'radar')}
             onLaunch={() => {
-              enterCombat(s().combat.target ?? undefined);
+              enterCombat(s().combat.target ?? undefined, radar() ? 'radar' : 'combat');
               props.controls.launchMissile();
             }}
             onAppend={append}
@@ -589,10 +653,24 @@ export function FlightDeck(props: {
       </Show>
 
       <div class="nav-zoom panel">
-        <button type="button" class="sh-icon" title="Zoom in" aria-label="Zoom in" onClick={() => zoom(1.6)}>
+        <button
+          type="button"
+          class="sh-icon"
+          title="Zoom in"
+          aria-label="Zoom in"
+          disabled={radar() && radius() <= ranges[0]}
+          onClick={() => zoom(1.6)}
+        >
           <Glyph name="plus" />
         </button>
-        <button type="button" class="sh-icon" title="Zoom out" aria-label="Zoom out" onClick={() => zoom(1 / 1.6)}>
+        <button
+          type="button"
+          class="sh-icon"
+          title="Zoom out"
+          aria-label="Zoom out"
+          disabled={radar() && radius() >= ranges.at(-1)!}
+          onClick={() => zoom(1 / 1.6)}
+        >
           <Glyph name="minus" />
         </button>
         <button
@@ -600,7 +678,9 @@ export function FlightDeck(props: {
           class="sh-icon"
           title="Fit view"
           aria-label="Fit view"
-          onClick={() => (s().camera === 'map' ? chart?.fit() : props.controls.camera(s().camera))}
+          onClick={() =>
+            radar() ? setRange(null) : s().camera === 'map' ? chart?.fit(true) : props.controls.camera(s().camera)
+          }
         >
           <Glyph name="expand" />
         </button>
@@ -731,9 +811,11 @@ export function FlightDeck(props: {
             status={props.status}
             controls={props.controls}
             duration={duration}
-            onClose={() => setTactical(false)}
+            onClose={() => setTactical(null)}
             onRun={toggleClock}
             canRun={canRun()}
+            radar={radar()}
+            onLock={inspectContact}
           />
         </Show>
         <Show when={picker() && !fighting()}>
@@ -798,6 +880,11 @@ export function FlightDeck(props: {
                 <b style={{ width: percent(s().fuel) }} />
               </i>
             </div>
+            <Show when={course() && !arrived() && !s().appending}>
+              <span class="nav-relative" title="Speed relative to the destination">
+                {target().name} relative <strong>{s().relativeSpeed.toFixed(2)} km/s</strong>
+              </span>
+            </Show>
             <Show when={course() && !arrived()}>
               <span class="nav-cost" title="Course delta-v and fuel left at arrival">
                 <span>{course()!.deltaV.toFixed(1)} km/s Δv · </span>
@@ -840,18 +927,6 @@ export function FlightDeck(props: {
           <Show when={s().planning && !s().appending && s().route.length > 1 && s().phase !== 'arrived'}>
             <p>Confirming replaces {s().formation ? 'the fleet’s' : 'this ship’s'} remaining route.</p>
           </Show>
-          <Show when={s().preview}>
-            {(phase) => (
-              <button
-                type="button"
-                class="nav-preview panel"
-                aria-label="Reset preview"
-                onClick={() => props.controls.scrub(0)}
-              >
-                Preview +{duration(s().state.elapsed - s().now)} · {phases[phase()]} <Glyph name="close" size={14} />
-              </button>
-            )}
-          </Show>
           <Show
             when={course()}
             fallback={
@@ -861,7 +936,19 @@ export function FlightDeck(props: {
             }
           >
             {(p) => (
-              <div class="nav-timeline">
+              <div class="nav-timeline" data-stage={s().preview || (s().planning ? 'planned' : s().phase)}>
+                <Show when={canScrub()}>
+                  <button
+                    type="button"
+                    class="nav-play"
+                    aria-label={s().previewPlaying ? 'Pause preview' : 'Play preview'}
+                    title={s().previewPlaying ? 'Pause preview' : 'Play preview'}
+                    onClick={() => props.controls.togglePreview()}
+                  >
+                    {s().previewPlaying ? <PauseIcon /> : <PlayIcon />}
+                    <span>{s().previewPlaying ? 'Pause' : 'Preview'}</span>
+                  </button>
+                </Show>
                 <div class="nav-phases">
                   <Show when={p().departure > p().samples[0].elapsed}>
                     <span>
@@ -904,26 +991,27 @@ export function FlightDeck(props: {
                 <div
                   class="nav-track"
                   style={{
-                    '--wait': fractionAt(p(), p().departure) * 100 + '%',
-                    '--turn': turnAt(p()) * 100 + '%',
-                    '--cutoff': fractionAt(p(), p().cutoff) * 100 + '%',
+                    '--wait': playhead(p(), p().departure) * 100 + '%',
+                    '--cutoff': playhead(p(), p().cutoff) * 100 + '%',
+                    '--turn': playhead(p(), p().flip) * 100 + '%',
+                    '--brake': playhead(p(), p().brake) * 100 + '%',
                   }}
                 >
-                  <i style={{ width: progress() * 100 + '%' }} />
+                  <i ref={(el) => (cursor = el)} style={{ width: progress(s()) * 100 + '%' }} />
                   <Show when={canScrub()}>
                     <input
                       type="range"
                       min="0"
                       max="1000000"
-                      value={Math.round(1000000 * progress())}
+                      value={Math.round(1000000 * progress(s()))}
                       title="Drag to preview the trip"
                       aria-label="Preview course"
                       aria-valuetext={duration(s().state.elapsed - s().now)}
                       onInput={(e) => {
                         setPicker(false);
                         const value = e.currentTarget.valueAsNumber / 1000000;
-                        const turn = turnAt(p());
-                        props.controls.scrub(value < 1 && Math.abs(value - turn) < 0.000051 ? turn : value);
+                        const elapsed = elapsedAt(p(), value * playback(p()).total);
+                        props.controls.scrub(fractionAt(p(), elapsed));
                       }}
                     />
                   </Show>
@@ -983,8 +1071,8 @@ export function FlightDeck(props: {
             </Show>
             <Show when={!arrived() && !idle()}>
               <div class="nav-metric">
-                <small>{s().planning ? 'Trip time' : 'Remaining'}</small>
-                {course() ? duration(course()!.arrival - s().now) : '—'}
+                <small>{s().planning && !s().preview ? 'Trip time' : 'Remaining'}</small>
+                {course() ? duration(remaining()) : '—'}
               </div>
             </Show>
             <Show

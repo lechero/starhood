@@ -1,9 +1,11 @@
 import { For, Show, createSignal } from 'solid-js';
 import { paths } from '~/router';
 import { Glyph } from '~/components/ui/icons';
+import { outline } from '~/lib/flight/hulls';
 import { TANK_CAPACITY } from '~/lib/flight/fuel';
 import type { FlightControls, FlightSnapshot } from '~/engine/flight';
 import { FormationEditor, Shapes } from './FormationEditor';
+import { RadarShip } from './Radar';
 import './formation.css';
 
 type Ship = FlightSnapshot['ships'][number];
@@ -11,6 +13,7 @@ type Ship = FlightSnapshot['ships'][number];
 export function FleetPanel(props: {
   status: FlightSnapshot;
   open: boolean;
+  radar: boolean;
   onToggle: () => void;
   onSelect: (id: number) => void;
   onRestart: (id: number) => void;
@@ -87,24 +90,9 @@ export function FleetPanel(props: {
               </section>
             )}
           </Show>
-          <button
-            type="button"
-            class="formation-new fleet-shipyard"
-            aria-label="Shipyard"
-            onClick={() => props.onRefit()}
-          >
-            <Glyph name="layers" size={15} /> Shipyard <span>· {current().shipClass}</span>
-          </button>
-          <a
-            class="formation-new fleet-shipyard"
-            href={paths.command()}
-            target="_blank"
-            rel="noopener"
-            title="Pause this flight and open Nightwatch in a new tab"
-            onClick={() => props.onCommand()}
-          >
-            <Glyph name="shield" size={15} /> Fleet command ↗
-          </a>
+          <Show when={props.radar}>
+            <RadarShip status={props.status} />
+          </Show>
           <div class="fleet-list">
             <For each={props.status.ships} keyed={false}>
               {(ship) => (
@@ -116,7 +104,9 @@ export function FleetPanel(props: {
                   onClick={() => (ship().hull ? props.onSelect(ship().id) : props.onRestart(ship().id))}
                   style={{ '--ship': ship().colour }}
                 >
-                  <span class="fleet-symbol" />
+                  <svg class="fleet-hull" aria-hidden="true" viewBox="0 -64 240 128">
+                    <polygon points={outline(ship().shipClass)} />
+                  </svg>
                   <span>
                     <strong>
                       {ship().name}{' '}
@@ -152,11 +142,32 @@ export function FleetPanel(props: {
                     </Show>
                   </span>
                   <b class="fleet-reserve" title="Remaining fuel">
+                    <i style={{ width: Math.round((100 * ship().fuel) / TANK_CAPACITY) + '%' }} />
                     {Math.round((100 * ship().fuel) / TANK_CAPACITY)}%
                   </b>
                 </button>
               )}
             </For>
+          </div>
+          <div class="fleet-tools">
+            <button
+              type="button"
+              class="formation-new fleet-shipyard"
+              aria-label="Shipyard"
+              onClick={() => props.onRefit()}
+            >
+              <Glyph name="layers" size={15} /> Shipyard
+            </button>
+            <a
+              class="formation-new fleet-shipyard"
+              href={paths.command()}
+              target="_blank"
+              rel="noopener"
+              title="Pause this flight and open Nightwatch in a new tab"
+              onClick={() => props.onCommand()}
+            >
+              <Glyph name="shield" size={15} /> Fleet command
+            </a>
           </div>
           <Show
             when={props.status.formation}

@@ -5,6 +5,8 @@ import { EVADE_DURATION, PD_RANGE, PD_RECOVERY } from '~/lib/flight/defense';
 import { ENGINES, MISSILE_FUEL, MISSILE_G, MISSILE_RANGE, ordnance } from '~/lib/flight/missile';
 import { formatNumber } from '~/lib/astro/format';
 import { SalvoCountdown, SalvoPanel } from './SalvoPanel';
+import { FireSolution } from './Radar';
+import { bearing } from '~/engine/scope';
 import './combat.css';
 
 export function CombatDeck(props: {
@@ -14,6 +16,8 @@ export function CombatDeck(props: {
   onClose: () => void;
   onRun: () => void;
   canRun: boolean;
+  radar: boolean;
+  onLock: (number: number) => void;
 }) {
   const s = () => props.status;
   const combat = () => s().combat;
@@ -30,10 +34,31 @@ export function CombatDeck(props: {
   const maneuver = () => (defense().remaining > EVADE_DURATION / 2 ? 'Evading' : 'Returning');
   const [expanded, setExpanded] = createSignal(false);
   const target = () => s().hostiles.find((t) => t.number === combat().target);
+  const reload = (reason: string, seconds: number) =>
+    reason === 'Reloading'
+      ? 'Reload ' + props.duration(seconds)
+      : reason.startsWith('Contact lost')
+        ? 'Lost contact'
+        : reason;
+  const gun = () => combat().fit.gun;
+  const trackSummary = () => {
+    const track = target();
+    if (!track) return 'Select a contact on the chart or in Sensors.';
+    const state = track.live ? combat().targetClass : track.time === s().fleetTime ? 'Position fix' : 'Last known';
+    const obstacle = s().solution?.obstacle;
+    return [
+      'H' + track.number,
+      bearing(s().state.position, track.position),
+      state,
+      obstacle ? obstacle + ' in path' : undefined,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  };
   const danger = () => combat().missiles.filter((m) => m.incoming).length;
   const status = () => {
     const plan = s().salvo;
-    if (!plan) return combat().blocked === 'Reloading' ? 'Reload ' + props.duration(combat().reload) : combat().blocked;
+    if (!plan) return reload(combat().blocked, combat().reload);
     if (plan.blocked) return plan.blocked;
     const times = plan.launches.map((m) => m.eta);
     return 'ETA ≈ ' + props.duration(Math.max(...times));
@@ -53,6 +78,16 @@ export function CombatDeck(props: {
       props.duration(spread)
     );
   };
+  const telemetry = () => {
+    if (s().salvo && !combat().active) return salvoHint();
+    if (props.radar) return s().hostiles.length ? trackSummary() : 'Listening · Pulse to search beyond passive range';
+    if (combat().active) return 'Tracking · waiting for a signal';
+    if (combat().target) return `Missile drive · ${MISSILE_G} G · ${MISSILE_FUEL} kg propellant`;
+    return s().hostiles.length
+      ? 'Select a hostile on the chart or in Sensors.'
+      : 'Pulse in Sensors to search for contacts.';
+  };
+  const courseTarget = () => s().bodies.find((item) => item.body.id === s().target)?.body.name;
   const ship = (id: number) => s().ships.find((v) => v.id === id)!.name;
   return (
     <section class="battle-dock panel" aria-label="Combat controls">
@@ -64,6 +99,11 @@ export function CombatDeck(props: {
               <Glyph name="close" />
             </button>
           </header>
+          <FireSolution status={s()} duration={props.duration} />
+          <p>
+            {gun().name} · {gun().count} × {gun().damage} damage · {formatNumber(gun().range)} km. {gun().text}
+          </p>
+          <p>Silent running holds weapons and active scans. A drive burn still reveals you.</p>
           <For each={combat().orders} keyed={false}>
             {(order) => <SalvoCountdown order={order()} controls={props.controls} duration={props.duration} />}
           </For>
@@ -103,13 +143,12 @@ export function CombatDeck(props: {
             service restores both reserves.
           </p>
           <p>
-            Green missiles are friendly. Red missiles are incoming. Dotted lines project two minutes of flight with
+            Cyan missiles are friendly. Red missiles are incoming. Dotted lines project two minutes of flight with
             engines off.
           </p>
           <p>
             Launch on live contacts or a fresh scan within {formatNumber(MISSILE_RANGE)} km. A patrol can return fire. A
-            standard hit deals 50 damage. Enemy missiles deal 35 damage before armor. Open Fight for your second weapon
-            and silent running.
+            standard hit deals 50 damage. Enemy missiles deal 35 damage before armor.
           </p>
         </div>
       </Show>
@@ -154,6 +193,14 @@ export function CombatDeck(props: {
             Service
           </button>
         </Show>
+        <Show when={props.radar}>
+          <span class="radar-time">T + {props.duration(s().fleetTime)}</span>
+          <Show when={s().course && (s().planning || s().phase !== 'arrived')}>
+            <span class="radar-course">
+              {s().planning ? 'Plan' : 'Course'} → {courseTarget()}
+            </span>
+          </Show>
+        </Show>
         <button
           type="button"
           class="battle-feed"
@@ -187,6 +234,32 @@ export function CombatDeck(props: {
       <div class="battle-defense" hidden={!!s().salvo}>
         <button
           type="button"
+          aria-label="Silent running"
+          aria-pressed={combat().silent ? 'true' : 'false'}
+          title="Silent running reduces signature and holds weapons and active scans"
+          onClick={() => props.controls.silent()}
+        >
+          <span>
+            <Glyph name="moon" size={15} /> Silent
+          </span>
+          <small>{combat().silent ? 'On' : combat().exposure ? 'Exposed' : 'Off'}</small>
+        </button>
+        <button
+          type="button"
+          aria-label="Pulse"
+          disabled={!!s().sensors.cooldown || combat().silent}
+          title="Active scans reveal your position"
+          onClick={() => props.controls.pulse()}
+        >
+          <span>
+            <Glyph name="radar" size={15} /> Pulse
+          </span>
+          <small>
+            {combat().silent ? 'Hold' : s().sensors.cooldown ? props.duration(s().sensors.cooldown) : 'Ready'}
+          </small>
+        </button>
+        <button
+          type="button"
           aria-label="Point defense"
           title="Toggle automatic interception"
           aria-pressed={defense().pd ? 'true' : 'false'}
@@ -197,7 +270,12 @@ export function CombatDeck(props: {
             <span class="pd-short">PD</span>
           </span>
           <small>
-            {battery()} · {defense().bursts}/{defense().maxBursts}
+            <span class="pd-full">{battery()}</span>
+            <span class="pd-short">
+              {defense().pd && defense().bursts && defense().cooldown ? Math.ceil(defense().cooldown) + 's' : battery()}
+            </span>{' '}
+            · {defense().bursts}
+            <span class="reserve-limit">/{defense().maxBursts}</span>
           </small>
         </button>
         <button
@@ -208,10 +286,12 @@ export function CombatDeck(props: {
           onClick={() => props.controls.toggleDefense('evade')}
         >
           <span>
-            <Glyph name="evade" size={15} /> Auto evade
+            <Glyph name="evade" size={15} /> <span class="pd-full">Auto evade</span>
+            <span class="pd-short">Evade</span>
           </span>
           <small>
-            {!defense().packs ? 'Empty' : defense().evade ? 'Armed' : 'Off'} · {defense().packs}/{defense().maxPacks}
+            {!defense().packs ? 'Empty' : defense().evade ? 'Armed' : 'Off'} · {defense().packs}
+            <span class="reserve-limit">/{defense().maxPacks}</span>
           </small>
         </button>
         <button
@@ -221,35 +301,34 @@ export function CombatDeck(props: {
           disabled={!nearest() || !defense().packs || !!defense().remaining}
           onClick={() => props.controls.evade()}
         >
-          <span>{defense().remaining ? maneuver() : 'Evade now'}</span>
+          <span>
+            {defense().remaining ? (
+              maneuver()
+            ) : (
+              <>
+                <span class="pd-full">Evade now</span>
+                <span class="pd-short">Dodge</span>
+              </>
+            )}
+          </span>
           <small>
-            {defense().remaining
-              ? Math.round(defense().offset) + ' km · ' + props.duration(defense().remaining)
-              : !defense().packs
-                ? 'No packs'
-                : nearest()
-                  ? 'M' + nearest()!.number + ' · ' + formatNumber(Math.round(nearest()!.distance)) + ' km'
-                  : 'No threat'}
+            <Show
+              when={defense().remaining}
+              fallback={
+                <Show when={defense().packs && nearest()} fallback={defense().packs ? 'No threat' : 'No packs'}>
+                  <span class="pd-full">M{nearest()!.number} · </span>
+                  {formatNumber(Math.round(nearest()!.distance))} km
+                </Show>
+              }
+            >
+              <span class="pd-full">{Math.round(defense().offset)} km · </span>
+              {props.duration(defense().remaining)}
+            </Show>
           </small>
         </button>
       </div>
       <div class={['battle-telemetry', { dense: combat().missiles.length > 4 }]}>
-        <Show
-          when={combat().missiles.length > 0}
-          fallback={
-            <span>
-              {s().salvo && !combat().active
-                ? salvoHint()
-                : combat().active
-                  ? 'Tracking · waiting for a signal'
-                  : combat().target
-                    ? `Missile drive · ${MISSILE_G} G · ${MISSILE_FUEL} kg propellant`
-                    : s().hostiles.length
-                      ? 'Select a hostile on the chart or in Sensors.'
-                      : 'Pulse in Sensors to search for contacts.'}
-            </span>
-          }
-        >
+        <Show when={combat().missiles.length > 0} fallback={<span>{telemetry()}</span>}>
           <For each={combat().missiles} keyed={false}>
             {(m) => (
               <span
@@ -271,7 +350,7 @@ export function CombatDeck(props: {
           </For>
         </Show>
       </div>
-      <div class="battle-actions">
+      <div class={['battle-actions', { 'dual-fire': !s().salvo }]}>
         <label class="sh-select battle-lock">
           {target() ? 'H' + combat().target : 'Target'}
           <Glyph name="down" size={14} />
@@ -279,7 +358,7 @@ export function CombatDeck(props: {
             aria-label="Missile target"
             value={combat().target ?? 0}
             onChange={(e) => {
-              props.controls.targetHostile(Number(e.currentTarget.value));
+              props.onLock(Number(e.currentTarget.value));
               e.currentTarget.blur();
             }}
           >
@@ -289,7 +368,8 @@ export function CombatDeck(props: {
             <For each={s().hostiles} keyed={false}>
               {(t) => (
                 <option value={t().number}>
-                  H{t().number} · {t().live ? 'Live' : t().time === s().fleetTime ? 'Fix' : 'Lost'}
+                  H{t().number} · {bearing(s().state.position, t().position)} ·{' '}
+                  {t().live ? 'Live' : t().time === s().fleetTime ? 'Fix' : 'Lost'}
                 </option>
               )}
             </For>
@@ -315,8 +395,25 @@ export function CombatDeck(props: {
           onClick={() => (s().salvo ? props.controls.launchSalvo() : props.controls.launchMissile())}
         >
           <Glyph name="rocket" size={16} />
-          {s().salvo ? 'Launch salvo · ' + s().salvo!.count * s().salvo!.waves : 'Launch missile'}
+          {s().salvo ? 'Launch salvo · ' + s().salvo!.count * s().salvo!.waves : 'Missile · ' + combat().rounds}
         </button>
+        <Show when={!s().salvo}>
+          <button
+            type="button"
+            class="battle-launch battle-battery"
+            aria-label={gun().action}
+            title={combat().batteryBlock || gun().text}
+            disabled={!!combat().batteryBlock}
+            onClick={() => props.controls.fireBattery()}
+          >
+            <span>
+              {gun().name} · {combat().stock}
+            </span>
+            <Show when={combat().batteryBlock}>
+              <small>{reload(combat().batteryBlock, combat().batteryReload)}</small>
+            </Show>
+          </button>
+        </Show>
         <button
           type="button"
           class="nav-action"

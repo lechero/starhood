@@ -1,3 +1,4 @@
+import { advanceCourse } from '../lib/flight/playback';
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { Vec3 } from '../lib/astro/kepler';
 import { fuelAt } from '../lib/flight/fuel';
@@ -31,7 +32,7 @@ export class Navigation {
     return this.stop !== null;
   }
   get forecasting() {
-    return this.appending || this.progress > 0;
+    return this.appending || this.previewPlaying || this.progress > 0;
   }
   private worker: Worker | null = null;
   private routes: Record<string, Result> = {};
@@ -39,6 +40,7 @@ export class Navigation {
   private readonly previewGravity: Propagator;
   private readonly previewAttitude = new Attitude(0);
   private progress = 0;
+  previewPlaying = false;
 
   constructor(
     private readonly sim: FlightSimulation,
@@ -77,7 +79,7 @@ export class Navigation {
     const origin = stop?.course.target ?? this.sim.reference.id;
     if (target === origin || !this.sites.some(({ body }) => body.id === target)) return;
     if (!this.planning || drive !== this.drive || longCoast !== this.longCoast) this.resetResults();
-    this.progress = 0;
+    this.scrub(0);
     this.sim.clock.paused = true;
     this.planning = true;
     this.draft = { target, drive, longCoast };
@@ -124,12 +126,29 @@ export class Navigation {
     this.worker = null;
   }
 
+  togglePreview() {
+    if (!this.course || !this.planning || !this.sim.clock.paused) return;
+    if (this.progress >= 1) this.progress = 0;
+    this.previewPlaying = !this.previewPlaying;
+  }
+
+  advancePreview(dt: number) {
+    const course = this.course;
+    if (!this.previewPlaying || !course) return;
+    const start = course.samples[0].elapsed;
+    const span = course.arrival - start;
+    const elapsed = advanceCourse(course, start + this.progress * span, dt);
+    this.progress = (elapsed - start) / span;
+    if (elapsed >= course.arrival) this.previewPlaying = false;
+  }
+
   scrub(value: number) {
+    this.previewPlaying = false;
     this.progress = this.planning && this.course ? Math.min(1, Math.max(0, value)) : 0;
   }
 
   private resetResults() {
-    this.progress = 0;
+    this.scrub(0);
     this.stopWorker();
     this.routes = {};
   }
@@ -200,6 +219,7 @@ export class Navigation {
       jd,
       phase,
       preview,
+      previewPlaying: this.previewPlaying,
       now,
       fleetTime: this.sim.state.elapsed,
       appending: this.appending,

@@ -1,3 +1,4 @@
+import { createGlobe } from './globe';
 import { TAU } from '../lib/astro/constants';
 import { PD_RANGE } from '../lib/flight/defense';
 import { type Point, type Theater, INNER, OUTER, RELAY } from '../lib/flight/theater';
@@ -8,41 +9,6 @@ const gold = '#ffc775',
 const font = (n: number) => '500 ' + n + 'px "Geist Mono Variable",monospace';
 type Pick = { p: Point; type: 'group' | 'contact' | 'relay'; id: number };
 const length = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-
-/** Project the bundled equirectangular Blue Marble onto a sunlit sphere.
- * Bake it once per chart, independently of tactical pan and zoom. */
-function globe(texture: HTMLImageElement) {
-  const sphere = document.createElement('canvas'),
-    source = document.createElement('canvas');
-  const size = 640;
-  sphere.width = sphere.height = size;
-  source.width = texture.naturalWidth;
-  source.height = texture.naturalHeight;
-  const src = source.getContext('2d')!,
-    ctx = sphere.getContext('2d')!;
-  src.drawImage(texture, 0, 0);
-  const pixels = src.getImageData(0, 0, source.width, source.height).data;
-  const image = ctx.createImageData(size, size);
-  for (let i = 0; i < size * size; i++) {
-    const x = (2 * ((i % size) + 0.5)) / size - 1,
-      y = 1 - (2 * (Math.floor(i / size) + 0.5)) / size;
-    const z = Math.sqrt(1 - x * x - y * y);
-    if (!Number.isFinite(z)) continue;
-    const u = (0.535 + Math.atan2(x, z) / TAU) % 1,
-      v = 0.5 - Math.asin(y) / Math.PI;
-    const index = 4 * (Math.floor(u * source.width) + Math.floor(v * source.height) * source.width);
-    const sun = Math.max(0, -0.8 * x + 0.5 * y + 0.26 * z);
-    const rim = Math.pow(1 - z, 3) * (0.5 + sun);
-    const light = 0.075 + 1.1 * Math.sqrt(sun);
-    const d = image.data;
-    d[i * 4] = pixels[index] * light * 0.86 + rim * 70 + 2;
-    d[i * 4 + 1] = pixels[index + 1] * light + rim * 167 + 7;
-    d[i * 4 + 2] = pixels[index + 2] * light + rim * 245 + 20;
-    d[i * 4 + 3] = 255;
-  }
-  ctx.putImageData(image, 0, 0);
-  return sphere;
-}
 
 export class TheaterChart {
   private readonly c: CanvasRenderingContext2D;
@@ -67,7 +33,7 @@ export class TheaterChart {
   ) {
     this.c = canvas.getContext('2d')!;
     this.texture.onload = () => {
-      this.planet = globe(this.texture);
+      this.planet = createGlobe(this.texture,640)();
       this.draw();
     };
     this.texture.src = '/bluemarble-2048.png';
