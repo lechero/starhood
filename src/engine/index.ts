@@ -852,17 +852,27 @@ export function createEngine(options: EngineOptions): Engine {
 
     // Once even the lunar system has shrunk to a few pixels, continue
     // outward on the map. The suspended flight retains its own clock.
-    if (flight && input.distance > 0.075 && stars) options.onSystems();
+    if (flight && flight.camera !== 'map' && input.distance > 0.075 && stars) options.onSystems();
     if (flight) {
       const sim = flight.simulation;
-      if (!sim.paused && !sim.state.impact) {
-        const before = sim.transfer?.phase;
+      if (!sim.paused) {
         sim.advance(dt);
-        if (sim.transfer?.phase === 'arrived' && before !== 'arrived') {
-          if (flight.camera === 'route') flight.setCamera('flyby');
+        if (sim.phase === 'arrived') {
+          focus = layout.indexOf(sim.reference.id);
+          flight.setCamera(flight.camera);
           lastSnapshot = -Infinity;
+          awake = true;
         }
         layoutDirty = true;
+      }
+      if (flight.camera === 'map') {
+        // The 2D chart covers the canvas. Avoid rendering a second scene underneath.
+        if (reportFlight && (awake || !sim.paused) && now - lastSnapshot >= 32) {
+          lastSnapshot = now;
+          reportFlight(flight.snapshot());
+          awake = false;
+        }
+        return;
       }
     } else if (playing && rate !== 0) {
       jd += (dt * rate) / SECONDS_PER_DAY;
@@ -946,7 +956,7 @@ export function createEngine(options: EngineOptions): Engine {
     );
     if (flight) input.maxDistance = 150;
     input.update(0);
-    const routeFit = Math.min(1, screenFit(width, height) * (flight?.camera === 'route' ? 1.3 : 1));
+    const routeFit = Math.min(1, screenFit(width, height));
     const D = flight ? flight.frameDistance(routeFit) : input.distance;
     const k = 1 / D;
 
@@ -1001,18 +1011,6 @@ export function createEngine(options: EngineOptions): Engine {
       camera.position.set(sinP * Math.cos(input.azimuth), Math.cos(input.polar), sinP * Math.sin(input.azimuth));
     }
     camera.lookAt(0, 0, 0);
-    // Keep the transfer arc above the planner, or left of it on a landscape phone.
-    if (flight?.camera === 'route' && flight.guidance.planning) {
-      const landscape = height <= 545 && width >= 560;
-      camera.setViewOffset(
-        width,
-        height,
-        landscape ? Math.min(140, width * 0.19) : 0,
-        landscape ? 0 : width > 759 ? 67 : 38,
-        width,
-        height,
-      );
-    } else if (camera.view?.enabled) camera.clearViewOffset();
     camera.far = Math.max(
       200,
       (flight ? 150 : displayReach(Math.max(layout.extentAu, stars?.extentAu ?? 0))) * starLift * k * 4,
@@ -1279,7 +1277,7 @@ export function createEngine(options: EngineOptions): Engine {
     renderer.render(scene, camera);
 
     // 7. Report back, a few times a second.
-    if (flight && reportFlight && (now - lastSnapshot > 90 || flight.simulation.state.impact)) {
+    if (flight && reportFlight && now - lastSnapshot > 90) {
       lastSnapshot = now;
       reportFlight(flight.snapshot());
     } else if (!flight && now - lastSnapshot > 120) {
@@ -1342,42 +1340,18 @@ export function createEngine(options: EngineOptions): Engine {
         wake();
       };
       return {
-        hold: (key, down) =>
-          change(({ simulation: sim }) => {
-            if (down && !sim.paused && !sim.state.impact) sim.controls.add(key);
-            else sim.controls.delete(key);
-          }),
-        release: () => change(({ simulation }) => simulation.controls.clear()),
-        pause: () =>
-          change(({ simulation: sim, guidance }) => {
-            if (guidance.planning || sim.state.impact) return;
-            sim.controls.clear();
-            sim.paused = !sim.paused;
-          }),
-        togglePrograde: () =>
-          change(({ simulation: sim }) => {
-            sim.prograde = !sim.prograde;
-          }),
-        setThrottle: (value) =>
-          change(({ simulation: sim }) => {
-            sim.throttle = value;
-          }),
-        setRate: (value) =>
-          change(({ simulation: sim }) => {
-            sim.rate = value;
-          }),
+        pause: () => change(({ simulation: sim, guidance }) => {
+          if (!guidance.planning && sim.course && sim.phase !== 'arrived') sim.paused = !sim.paused;
+        }),
+        setRate: (rate) => change(({ simulation }) => { simulation.rate = rate; }),
         camera: (mode) => change((layer) => layer.setCamera(mode)),
-        planMoon: (days) =>
-          change((layer) => {
-            layer.guidance.planFlyby(days);
-            layer.setCamera('route');
-          }),
+        plan: (target, drive) => change((layer) => {
+          layer.guidance.plan(target, drive);
+          if (layer.camera !== 'map') layer.setCamera('map');
+        }),
+        scrub: (value) => change((layer) => layer.guidance.scrub(value)),
         execute: () => change((layer) => layer.guidance.execute()),
-        cancelPlan: (keepTarget) =>
-          change((layer) => {
-            layer.guidance.cancel(keepTarget);
-            if (!keepTarget && (layer.camera === 'route' || layer.camera === 'flyby')) layer.setCamera('orbit');
-          }),
+        discard: () => change((layer) => layer.guidance.discard()),
         restart,
         suspend() {
           if (!flight) return;

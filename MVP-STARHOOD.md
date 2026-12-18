@@ -1,92 +1,50 @@
 # Starhood MVP
 
-## Goal
+Explore Sol and its neighbours, pick a destination, compare trajectories and order a ship to rendezvous with a rotating station. The 2D chart and 3D views share one flight. Planning freezes time.
 
-Explore Sol and its neighbours, then put a ship in orbit and see how a burn changes its path. A first flight should take one click from the map. A player should be able to raise an orbit, fall back to the surface, restart and return to the same map without reloading.
-
-## Starting point
-
-The existing Solid 2 viewer dynamically loads Three.js. SystemLayout already evaluates the hierarchy of Kepler orbits, then maps it to display coordinates. The map can exaggerate sizes and compress distances. Its clock can jump and run backwards. None of those display choices should affect a live flight. The neighbouring star field and catalog routes should remain available.
-
-## Build order
-
-1. **Establish a baseline.** Install locked dependencies, run existing checks and inspect the map in a browser. Keep the existing catalog and routes.
-2. **Improve exploration.** Give the system more of the screen, distinguish planets and the Sun at overview scale, improve the sky and orbit contrast, and make navigation, layers, zoom, time and focus usable on narrow screens. Keep true scale and access to nearby stars.
-3. **Build the flight model and test it.** Separate the true-position pass from display mapping. Use kilometres and seconds, a massless ship, moving attractors with catalogued masses, bounded velocity Verlet steps and swept surface contact. Start with the launch body's velocity plus circular orbital velocity. Test stable coasting, steering, acceleration, multiple gravity sources, impacts and the forecast against actual flight.
-4. **Render flight.** Use a true-scale local view with the launch body as reference, a visible ship and engine plume, recent trail and a contrasting prediction of where the ship will coast if thrust stops now. Draw both paths relative to the moving reference body. Let the player orbit the camera, zoom and follow the ship.
-5. **Make it playable.** Launch at Earth by default or from a selected planet or the Moon. Offer steering, forward and reverse thrust, throttle, pause, time acceleration, restart and exit with keyboard and touch controls. Show relative speed, altitude, engine state and impact warnings. Clear held controls on blur and keep map state separate.
-6. **Verify and document.** Run type checking, lint, tests and a production build. Exercise the map, launch, burn, coast, change time, crash, reset and exit in the browser. Inspect desktop and phone layouts. Record controls, results and any limitations below.
-
-## Scope and acceptance
-
-- Sol flights use the existing approximate ephemerides. Bodies follow their prescribed paths and do not react to the ship. Bodies without a mass can still have a surface. Nearby star systems remain explorable on the map.
-- The ship can pitch, yaw and roll in three dimensions. Gravity acts along all three axes. This sandbox has unlimited propellant, no atmosphere, no landing gear and no interstellar travel mechanic.
-- Simulation work and trail memory must stay bounded at the fastest rate. A collision stops the clock and offers a fresh orbit. Prediction must use the same force model and stop at first contact.
-- The viewer must still work with an empty local catalog. Opening the catalog should not load Three.js. The flight loop stays outside Solid's reactive graph.
-
-## Implemented
-
-All six steps are complete. Run `pnpm install --frozen-lockfile` and `pnpm dev`, then open the URL Vite prints. The bundled Sol system works before the first catalog sync. Use the star button or zoom out to reach the surrounding systems. The first 80 systems around Sol ship with the viewer. The live catalog adds more stars and enables visits.
+Run `pnpm install --frozen-lockfile` and `pnpm dev`, then open the URL Vite prints. The bundled Sol system works before the first catalog sync. Use the star button or zoom out to reach the surrounding systems. The first 80 systems around Sol ship with the viewer. The live catalog adds more stars and enables visits.
 
 The explorer opens with logarithmic distances and enlarged bodies. Beyond the system, the distance scale becomes linear to preserve the spacing between stars. At overview scale the lit spheres act as map symbols. **Layers** offers linear distance, true radii, minor bodies, region presets, orbit lines and labels. Select a body to focus it, drag to orbit and scroll or pinch to zoom. On a phone, use the top-left object list and the info button to open details.
 
-### First flight
+## Plan a trip
 
-1. Choose **Ship simulator** to enter Earth orbit. Select a planet or the Moon first to launch there instead. The location menu in flight also starts a fresh orbit.
-2. Keep **Prograde** on and hold **W** for about a second at the default 120× rate. Release and watch the dashed cyan prediction. The highest point of the orbit, or apoapsis, should rise.
-3. Try a reverse burn with **S**. When the prediction turns red, the ship is on course to hit a surface. Release thrust and increase time acceleration to see the outcome, or burn forward to try to recover.
-4. Use **Relaunch** after a collision. **Exit flight** restores the map clock, camera and display settings.
+1. Choose **Ship simulator**. The first course starts in Earth orbit and targets the Moon. To launch elsewhere, select a planet or the Moon in the explorer before opening the simulator.
+2. Open **System** to see available routes. Tap a body or use the destination menu in the toolbar to compare travel times. The planner calculates the selected course first, then fills in the alternatives. **Course** frames the selected route. Drag to pan, pinch or scroll to zoom, and use **Fit view** to recenter.
+3. Pick a sustained thrust limit from **1 G** to **3 G**. The default is 1 G. Cyan marks acceleration and amber marks braking. The diamond marks the turn. Grey indicates a wait for a clear departure. The gold target marks the predicted meeting point.
+4. Drag the timeline in either 2D view to preview the ship and planets. Tap the preview time to return to the start. Tap the range or **+** for the ship’s speed, thrust for each burn, arrival altitude, station speed, longitude and UTC arrival time.
+5. Choose **Execute course** to start from the frozen departure state, even if the preview shows a later instant. **Auto** compresses the burns to about 24 real seconds, allows up to three more seconds for a departure wait and slows the turn to about 1.5 seconds. Use the speed menu for a fixed time multiplier. At high multipliers the turn can occur within one frame.
+6. **Pause** and **Resume** control the clock. Space also works when a button or menu does not have focus. **Replan** freezes the current position and velocity. **Cancel** restores the previous order, still paused. A blocked course leaves that order intact.
+7. At rendezvous the ship matches the station velocity and the clock stops. Choose **Plan next trip** to leave from there. Use **Restart from launch** in the details panel to return to the original orbit.
 
-| Input | Effect |
-| --- | --- |
-| W / S | Hold for forward or reverse thrust. The slider sets the engine power, up to 5 m/s². |
-| A / D | Yaw left or right. |
-| I / K | Pitch up or down. |
-| Q / E | Roll left or right. |
-| C | Toggle the chase camera. Drag to reposition the camera. |
-| M | From Earth orbit, target the Moon and open the planner. Press again to clear the target. |
-| P | Toggle automatic alignment with velocity relative to the launch body. |
-| Space | Pause or resume when the flight view has focus. |
-| R / Escape | Restart the orbit or dismiss an open panel and then exit to the explorer. |
-| Time menu | Choose 1×, 30×, 120×, 600×, 3,000× or 18,000×. |
-| Star button | Suspend the current flight and explore nearby systems. **Resume flight** returns to the saved ship. |
+**3D** shows the ship relative to the reference body. **Chase** follows its orientation, including the engines-off flip. Drag either view to reposition the camera. The earlier direct steering, reverse thrust and impulsive lunar flyby controls have been retired.
 
-Use the bottom toolbar for simultaneous touch controls. Tap the top-left readings or **+** to expand the instruments. The side buttons switch cameras and adjust zoom. Pitch and yaw release prograde lock. Rolling preserves it and rotates the axes used by the next turn.
-
-The orange line records the recent path. The cyan line predicts **one original orbital period** with no further thrust, ending early at a predicted impact. Paths use the moving launch body as their origin until the flyby camera switches to Moon-relative paths. Speed and altitude also use that body as their reference, even after escape. Apoapsis and periapsis are instantaneous two-body estimates. The forecast includes all modeled masses and can differ from those estimates.
-
-### Implementation and limits
-
-- `src/lib/astro/layout.ts` exposes the position calculation independently of display scaling. `src/lib/flight/simulation.ts` advances the ship using the same gravity and collision code in `propagator.ts` as the planner. Live steps cover at most 10 simulated seconds each. One frame advances at most 0.1 real seconds, so a slow or suspended tab falls behind wall time.
-- `src/engine/flight.ts` draws a fixed-size ship marker, reversible exhaust, up to 240 stored trail samples and 360 forecast steps. The engine reuses the map renderer. `src/components/viewer/FlightDeck.tsx` handles keyboard and pointer input.
-- The model uses spherical bodies and approximate orbital elements. It omits drag, fuel use, ring collisions and gravity from bodies without a catalogued mass. The small craft does not perturb the planets. A long coast or close encounter can diverge from the preview.
-- Earth close-ups load [NASA's Blue Marble mosaic](https://science.nasa.gov/svs/blue-marble-a-seamless-image-mosaic-of-the-earth-wms/) from `public/bluemarble-2048.png`. Blue Marble data courtesy of Reto Stöckli, NASA/GSFC. The cloud overlay, other surfaces and faint background sky are illustrative. Selectable stellar neighbours come from the catalog.
-
-## Second milestone · 3D flight and lunar transfers
-
-These four steps are complete.
-
-1. Replace the planar steering angle with a normalized orientation. Apply pitch, yaw and roll in ship coordinates. Use the same orientation for thrust, the model and the camera.
-2. Keep the orbit view for navigation and add a ship-relative chase view. Carry roll through the camera and provide touch controls for all axes.
-3. Target the moving Moon from Earth orbit. Pause while comparing departure windows and flight durations. Show the planned path, the Moon's motion, required velocity change, predicted altitude and time to closest approach.
-4. Execute the selected maneuver in the live simulation, allow manual override and stop near the flyby. Verify arrival against the preview at different epochs. Check keyboard, touch and camera changes in Chromium.
-
-### Plan a lunar pass
-
-1. Launch from Earth. Choose **Target Moon**. The simulation pauses while the planner calculates a departure window from the current orbit.
-2. Compare two-, three- and four-day transfers. The purple line shows the ship after departure. The dashed white arc shows lunar motion. Check the wait before departure, the required change in velocity (Δv), estimated height above the Moon and total time to the pass.
-3. Choose **Track only** to keep the lunar marker and fly manually. Choose **Fly route** to coast to the window, apply a single instantaneous velocity change and coast at 18,000×. Using thrust takes control back. Canceling before departure prevents the burn. Ending guidance later leaves the new velocity intact.
-4. Flight pauses at the predicted closest approach. The route overview changes to a close-up with Moon-relative paths. The upper right shows lunar altitude in this view. The upper left still reports Earth-relative altitude and speed. This is a flyby with no automatic capture or landing.
-
-The planner runs in a worker. It searches up to one parking orbit, solves for an initial transfer velocity, then corrects all three velocity components using the moving-body simulation. It aims off the Moon's center and checks the resulting path in ten-second steps. Transfers require a bound Earth orbit with a semi-major axis under 60,000 km. Some orbits have no feasible solution for the chosen duration. The planned impulse is idealized and independent of the manual throttle.
-
-### Systems map
+### Nearby stars
 
 Wheel, pinch or use the zoom buttons to move beyond the Oort cloud. Zooming far out during flight suspends the simulation in memory. Visits from that map open in a separate tab. Reloading the viewer or leaving the page discards the flight. The bundled snapshot in `src/data/nearby.json` comes from the local CNS5 and NASA catalog via `/api/systems/sol/neighbours?limit=80` on 18 December 2026.
 
-### Verification
+The star button also suspends the flight. Zooming out on the 2D course first switches to the system chart. Zoom out further to reach the neighbouring stars. Exiting flight restores the explorer clock and view.
 
-- `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build` passed. The 52 tests include three-axis flight, orbital stability, impacts, time warp, scale inversion and three lunar transfers. The simulated altitude at the planned time agreed with the prediction to within 50 km in all three test cases.
-- Chromium checks covered wheel and pinch zoom, pausing a transfer to browse nearby systems, resuming through the flyby, the chase camera, scale changes, an Oort cloud jump, travel to Proxima Centauri, the systems catalog, Earth and Saturn launches, switching to Mars, manual and prograde flight, pause, impact, relaunch and return to the explorer.
-- The production build was checked with an isolated, Sol-only database and catalog sync disabled. Phone-sized Chromium sessions verified simultaneous touch thrust and pitch, the expandable HUD, portrait and landscape planning, and the bundled systems map. The catalog opened without downloading the Three.js engine.
-- Vite reports a chunk-size warning for the lazy 3D engine, about 612 kB minified and 159 kB gzipped.
+## Command navigation plan
+
+The first two milestones established system exploration, numerical ship gravity, a 3D chase camera, a compact phone HUD and lunar planning. The third milestone replaces manual piloting with these steps.
+
+1. **Solve powered transfers.** Work in the existing 3D ephemeris and gravity model. Start from the exact ship state, try a clear departure, then integrate acceleration, a finite unpowered flip and braking. Limit both burns to the selected drive setting (1 G by default, 3 G maximum). Aim for a safe point above a moving, rotating destination and match its velocity. Reject collisions and infeasible plans.
+2. **Make orders deterministic.** Run the solver in a worker while paused. The preview and execution share one trajectory. Support pause, resume, time compression, changing the plan from the current state and continuing from arrival. Keep the current order until its replacement is confirmed. Discard stale calculations.
+3. **Build the chart.** Open a full-screen 2D navigation map with selectable destinations, projected paths, body motion, flip marker and live ship. Provide route fitting, a wider system view, zoom, touch panning and access to 3D and nearby stars.
+4. **Replace the cockpit.** Put destination, thrust, ETA and execution in a compact mobile toolbar. Show progress and the active burn, with expandable details for rendezvous, timing and speed. Remove direct steering and thrust bindings.
+5. **Verify.** Check lunar, planetary, retrograde and onward transfers, time controls, drive ceilings, collision rejection, terminal position and velocity. Exercise desktop and touch layouts, map gestures, 3D views, pause and replanning. Run type checking, lint, tests and a production build.
+
+## Flight model and limits
+
+- All eight planets and the Moon are launch sites and destinations. The ship is massless. Sol bodies follow approximate Kepler paths. Their positions, velocities, poles and rotation periods come from the bundled system. Changing the explorer’s visual scale does not change the physics.
+- The worker in `src/lib/flight/navigation.worker.ts` searches for a course from the current state. Its solver integrates forward from departure and backward from the moving destination to the middle of a 60-second unpowered turn. It adjusts both constant engine vectors to close position and velocity gaps, lengthens the trip when necessary and rejects surface intersections and burns above the selected limit. Standard gravity is 9.80665 m/s². The selected value is a ceiling. Actual thrust may differ between the two burns.
+- The solver uses velocity Verlet integration under gravity from bodies with known masses and checks swept spherical surfaces. Replanning in transit adjusts the split between acceleration and braking for the current closing speed. The search is bounded. An infeasible result means the planner could not find a clear two-burn course with those settings.
+- A rendezvous is at one of eight illustrative equatorial stations rotating with the body. The arrival velocity includes both the body’s orbital motion and the station’s motion around its spin axis. This accounts for retrograde rotation. Stations sit at 2.15 body radii or beyond the outer rings, whichever is farther. They are idealized powered platforms with an arbitrary zero longitude. Waiting at a station follows its rotation. The model omits landing, fuel, atmosphere, ring collisions and gravity from bodies without a catalogued mass.
+- The chart projects the 3D solution onto the ecliptic. Course view rotates the projection to fit the screen. Earth–Moon routes use Earth-relative coordinates. Interplanetary routes and System view use Sun-relative coordinates. The symbols are enlarged. The preview and execution interpolate the same position and velocity samples, so changing time compression does not change arrival.
+- Earth close-ups load [NASA's Blue Marble mosaic](https://science.nasa.gov/svs/blue-marble-a-seamless-image-mosaic-of-the-earth-wms/) from `public/bluemarble-2048.png`. Blue Marble data courtesy of Reto Stöckli, NASA/GSFC. The cloud overlay, other surfaces and faint background sky are illustrative. Selectable stellar neighbours come from the catalog.
+
+## Verification
+
+- Run `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build`. The 60 tests cover orbit stability, moving gravity sources, surface checks, the drive ceiling, departure waits, retrograde rotation, late replanning, stale worker responses, preview isolation and onward trips. Five cases independently propagate the entire solution forward and check terminal position and velocity.
+- Browser checks cover chart selection, repeated taps, timeline preview, pausing and replacing orders, the automatic lunar turn, Mars arrival, onward travel, 3D and chase views, the nearby systems map and return to the explorer. Phone checks use emulated viewports.
+- The production build still reports a chunk-size warning for the lazy Three.js engine, about 600 kB minified and 155 kB gzipped.

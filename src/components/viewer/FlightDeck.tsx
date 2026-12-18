@@ -1,524 +1,492 @@
-import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from 'solid-js';
 
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
+import { NavigationChart } from '~/engine/chart';
 import type { FlightControls, FlightSnapshot } from '~/engine/flight';
-import { formatNumber } from '~/lib/astro/format';
-import type { StarSystem } from '~/lib/astro/types';
-import { type Control, FLIGHT_RATES, MAX_THRUST, launchable } from '~/lib/flight/controls';
+import { formatJd, formatNumber } from '~/lib/astro/format';
+import { SECONDS_PER_DAY } from '~/lib/astro/constants';
+import { DRIVE_SETTINGS, FLIGHT_RATES, G } from '~/lib/flight/controls';
+import { norm, type Course } from '~/lib/flight/navigation';
 import './flight.css';
 
-const inputs = [
-  ['left', 'Yaw left', 'A', 'left'],
-  ['right', 'Yaw right', 'D', 'right'],
-  ['pitchUp', 'Pitch up', 'I', 'up'],
-  ['pitchDown', 'Pitch down', 'K', 'reverse'],
-  ['rollLeft', 'Roll left', 'Q', 'reset'],
-  ['rollRight', 'Roll right', 'E', 'clockwise'],
-  ['reverse', 'Reverse', 'S', 'reverse'],
-  ['thrust', 'Thrust', 'W', 'up'],
+const views = [
+  ['course', 'route', 'Course'],
+  ['system', 'orbit', 'System'],
+  ['orbit', 'focus', '3D'],
+  ['chase', 'camera', 'Chase'],
 ] as const;
-const keys = new Map<string, Control>(inputs.map(([control, , key]) => ['Key' + key, control]));
+const phases = {
+  parked: 'Parked',
+  waiting: 'Departure wait',
+  accelerating: 'Accelerating',
+  flipping: 'Flipping',
+  braking: 'Braking',
+  arrived: 'Velocity matched',
+};
 const km = (distance: number) => formatNumber(Math.round(distance)) + ' km';
+const speed = (n: number) => formatNumber(n, 4) + ' km/s';
 function duration(seconds: number) {
-  const pad = (n: number) => String(Math.floor(n) % 60).padStart(2, '0');
-  return [Math.floor(seconds / 3600), pad(seconds / 60), pad(seconds)].join(':');
+  const total = Math.max(0, Math.round(seconds));
+  const minutes = Math.floor(total / 60);
+  const hours = Math.floor(minutes / 60);
+  if (hours >= 24) return Math.floor(hours / 24) + 'd ' + (hours % 24) + 'h';
+  if (hours) return hours + 'h ' + (minutes % 60) + 'm';
+  return minutes ? minutes + 'm ' + (total % 60) + 's' : total + 's';
 }
 
+const fractionAt = (p: Course, elapsed: number) =>
+  (elapsed - p.samples[0].elapsed) / (p.arrival - p.samples[0].elapsed);
+const turnAt = (p: Course) => fractionAt(p, (p.flip + p.brake) / 2);
+
 export function FlightDeck(props: {
-  system: StarSystem;
   status: FlightSnapshot;
   controls: FlightControls;
   onZoom: (factor: number) => void;
   onExit: () => void;
   onSystems: () => void;
 }) {
-  const sites = createMemo(() => props.system.bodies.filter(launchable));
-  const reference = createMemo(() => sites().find((b) => b.id === props.status.reference));
-  const active = () => !props.status.paused && !props.status.impact;
-  const engine = () =>
-    props.status.impact
-      ? 'Impact'
-      : props.status.paused
-        ? 'Paused'
-        : props.status.burn > 0
-          ? 'Thrust'
-          : props.status.burn < 0
-            ? 'Reverse'
-            : 'Coasting';
+  const s = () => props.status;
   const [detail, setDetail] = createSignal(false);
-  const moon = () => props.status.moon;
-  const planning = () => moon()?.planning;
-  const toggleCamera = () => props.controls.camera(props.status.camera === 'chase' ? 'orbit' : 'chase');
-  const targetMoon = () => {
-    if (props.status.reference !== 'earth' || props.status.impact) return;
-    if (moon()) props.controls.cancelPlan(false);
-    else {
-      setDetail(false);
-      props.controls.planMoon(3);
-    }
+  const [picker, setPicker] = createSignal(false);
+  const [wide, setWide] = createSignal(false);
+  const view = () => (s().camera === 'map' ? (wide() ? 'system' : 'course') : s().camera);
+  const arrived = () => !s().planning && s().phase === 'arrived';
+  const site = (id: string) => s().bodies.find((item) => item.body.id === id)!.body;
+  const target = () => site(s().target);
+  const origin = () => site(s().course?.origin ?? s().reference);
+  const candidates = createMemo(() =>
+    s()
+      .bodies.map((item) => item.body.id)
+      .filter((id) => id !== s().reference),
+  );
+  const course = () => s().course;
+  const remaining = () => (course()?.arrival ?? 0) - s().state.elapsed;
+  const progress = () => {
+    const p = course();
+    return p ? fractionAt(p, s().state.elapsed) : 0;
   };
-
+  const dismiss = () => {
+    setPicker(false);
+    setDetail(false);
+  };
+  const plan = (id: string, drive = s().drive) => {
+    dismiss();
+    setWide(false);
+    props.controls.plan(id, drive);
+  };
+  const next = () => plan(s().reference === 'earth' ? 'moon' : 'earth');
+  const selectView = (mode: (typeof views)[number][0]) => {
+    dismiss();
+    setWide(mode === 'system');
+    props.controls.camera(mode === 'system' || mode === 'course' ? 'map' : mode);
+  };
+  const changeDestination = () => {
+    if (!s().planning) {
+      if (arrived()) next();
+      else plan(s().target);
+    }
+    setDetail(false);
+    setPicker(!picker());
+  };
+  const selectOnChart = (id: string) => plan(id);
+  const browseSystems = () => props.onSystems();
+  const widen = () => setWide(true);
+  let canvas!: HTMLCanvasElement;
+  let chart: NavigationChart | undefined;
+  const zoom = (factor: number) => {
+    if (s().camera === 'map') chart?.zoomBy(factor);
+    else props.onZoom(1 / factor);
+  };
+  createEffect(
+    () => [props.status, wide()] as const,
+    ([status, system]) => {
+      chart ??= new NavigationChart(canvas, selectOnChart, widen, browseSystems);
+      chart.update(status, system);
+    },
+  );
+  onCleanup(() => chart?.dispose());
   onSettled(() => {
-    const listeners = new AbortController();
-    const opts = { signal: listeners.signal };
-    const release = () => props.controls.release();
-    window.addEventListener('blur', release, opts);
-    document.addEventListener('visibilitychange', release, opts);
-    window.addEventListener(
-      'keydown',
-      (event) => {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLSelectElement) return;
-        const key = keys.get(event.code);
-        if (key) {
-          event.preventDefault();
-          if (!event.repeat) props.controls.hold(key, true);
-        } else if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
-          event.preventDefault();
-          if (!event.repeat) props.controls.pause();
-        } else if (!event.repeat) {
-          if (event.code === 'KeyP') props.controls.togglePrograde();
-          if (event.code === 'KeyR') props.controls.restart();
-          if (event.code === 'KeyC') toggleCamera();
-          if (event.code === 'KeyM') targetMoon();
-          if (event.code === 'Escape') {
-            if (planning()) props.controls.cancelPlan(false);
-            else if (detail()) setDetail(false);
-            else props.onExit();
-          }
-        }
-      },
-      opts,
-    );
-    window.addEventListener(
-      'keyup',
-      (event) => {
-        const key = keys.get(event.code);
-        if (key) props.controls.hold(key, false);
-      },
-      opts,
-    );
-    return () => listeners.abort();
+    const keydown = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.target instanceof HTMLSelectElement)
+        return;
+      if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
+        event.preventDefault();
+        props.controls.pause();
+      } else if (event.code === 'Escape') {
+        if (detail() || picker()) dismiss();
+        else if (s().planning && s().phase !== 'parked') props.controls.discard();
+        else props.onExit();
+      }
+    };
+    window.addEventListener('keydown', keydown);
+    return () => window.removeEventListener('keydown', keydown);
   });
 
   return (
     <div class="sh-hud sh-flight">
-      <button type="button" class="sh-mode sh-exit" aria-label="Exit flight" onClick={() => props.onExit()}>
-        <Glyph name="left" /> <span>Exit flight</span>
-      </button>
-      <section class="panel sh-telemetry" aria-label="Flight telemetry">
-        <div class="sh-site">
-          <label class="sh-select">
-            <span class="sh-sphere" data-id={reference()?.id} style={{ '--planet': reference()?.color }} />
-            <span>
-              {reference()?.name} {moon()?.plan ? '→ Moon' : props.status.apoapsis === null ? 'escape' : 'orbit'}
-            </span>
-            <Glyph name="down" size={14} />
-            <select
-              aria-label="Launch in a new orbit"
-              value={props.status.reference}
-              onChange={(e) => {
-                props.controls.restart(e.currentTarget.value);
-                e.currentTarget.blur();
-              }}
-            >
-              <For each={sites()}>{(b) => <option value={b.id}>Launch at {b.name}</option>}</For>
-            </select>
-          </label>
-          <button
-            type="button"
-            aria-label="Flight details"
-            aria-expanded={detail() ? 'true' : 'false'}
-            onClick={() => setDetail(!detail())}
-          >
-            <Glyph name={detail() ? 'minus' : 'plus'} size={16} />
-          </button>
-        </div>
-        <button type="button" class="sh-readout" onClick={() => setDetail(!detail())}>
-          <span title="Altitude">{km(props.status.altitude)}</span>
-          <span title="Relative speed">{props.status.speed.toFixed(2)} km/s</span>
+      <canvas
+        ref={(el) => (canvas = el)}
+        class="nav-chart"
+        hidden={s().camera !== 'map'}
+        aria-label="Navigation map. Cyan shows acceleration, amber shows braking. Choose a destination from the map or the toolbar."
+        onPointerDown={dismiss}
+      />
+      <header class="nav-top">
+        <button type="button" class="nav-exit panel" aria-label="Exit flight" onClick={() => props.onExit()}>
+          <Glyph name="left" /> <span>Explorer</span>
         </button>
-        <div class="sh-flight-state">
-          <span>{engine()}</span>
-          <span class="tabular">T+{duration(props.status.elapsed)}</span>
-        </div>
-        <Show when={detail()}>
-          <dl>
-            <div>
-              <dt>Yaw</dt>
-              <dd>{Math.round(props.status.heading) % 360}°</dd>
-            </div>
-            <div>
-              <dt>Pitch</dt>
-              <dd>{Math.round(props.status.pitch)}°</dd>
-            </div>
-            <div>
-              <dt>Roll</dt>
-              <dd>{Math.round(props.status.roll)}°</dd>
-            </div>
-            <div title="Estimated highest altitude">
-              <dt>Apoapsis</dt>
-              <dd>{props.status.apoapsis === null ? 'Escape' : km(props.status.apoapsis)}</dd>
-            </div>
-            <div title="Estimated lowest altitude">
-              <dt>Periapsis</dt>
-              <dd>{km(props.status.periapsis)}</dd>
-            </div>
-          </dl>
-          <div class="sh-legend">
-            <span>
-              <i />
-              Flown path
-            </span>
-            <span style={{ color: props.status.forecast.impact ? '#ff8971' : 'var(--color-accent)' }}>
-              <i />
-              Coast · {duration(props.status.forecast.seconds)}
-            </span>
-          </div>
-        </Show>
-      </section>
-
-      <div class="panel sh-flight-time">
+        <nav class="panel nav-views" aria-label="Navigation views">
+          <For each={views}>
+            {([mode, icon, name]) => (
+              <button type="button" aria-pressed={view() === mode ? 'true' : 'false'} onClick={() => selectView(mode)}>
+                <Glyph name={icon} size={16} /> {name}
+              </button>
+            )}
+          </For>
+        </nav>
         <button
           type="button"
-          class="sh-play"
-          disabled={!!props.status.impact || planning()}
-          onClick={() => props.controls.pause()}
-          title="Pause or resume (Space)"
-          aria-label={props.status.paused ? 'Resume flight' : 'Pause flight'}
+          class="sh-icon panel"
+          aria-label="Explore nearby systems"
+          title="Explore nearby systems"
+          onClick={() => props.onSystems()}
         >
-          <Show when={props.status.paused} fallback={<PauseIcon />}>
-            <PlayIcon />
-          </Show>
+          <Glyph name="stars" />
         </button>
-        <label class="sh-select">
-          <span>{props.status.rate}×</span>
-          <Glyph name="down" size={14} />
-          <select
-            aria-label="Flight speed"
-            disabled={planning()}
-            value={props.status.rate}
-            onChange={(e) => {
-              props.controls.setRate(Number(e.currentTarget.value));
-              e.currentTarget.blur();
-            }}
-          >
-            <For each={FLIGHT_RATES}>{(rate) => <option value={rate}>{rate}×</option>}</For>
-          </select>
-        </label>
+      </header>
+
+      <section class="nav-summary" aria-label="Mission">
+        <div class="nav-kicker">
+          <i class={{ live: !s().paused }} />
+          {s().planning
+            ? 'Planning · Paused'
+            : arrived()
+              ? 'Arrived · Paused'
+              : (s().paused ? 'Paused · ' : '') + phases[s().phase]}
+        </div>
+        <h2>
+          {s().planning && s().phase !== 'parked' && s().phase !== 'arrived' ? 'Ship' : origin().name}{' '}
+          <Glyph name="right" size={20} /> {target().name}
+        </h2>
+        <button
+          type="button"
+          class="nav-more"
+          onClick={() => {
+            setDetail(!detail());
+            setPicker(false);
+          }}
+          aria-expanded={detail() ? 'true' : 'false'}
+          aria-label="Flight details"
+        >
+          {arrived() ? 'Velocity matched' : km(s().range)} <Glyph name={detail() ? 'minus' : 'plus'} size={15} />
+        </button>
+      </section>
+
+      <label class="sh-select nav-warp panel">
+        <Glyph name="forward" size={15} />
+        {s().rate ? formatNumber(s().rate) + '×' : 'Auto'}
+        <Glyph name="down" size={14} />
+        <select
+          aria-label="Flight speed"
+          value={s().rate}
+          onChange={(event) => {
+            props.controls.setRate(Number(event.currentTarget.value));
+            event.currentTarget.blur();
+          }}
+        >
+          <option value="0">Auto · cinematic</option>
+          <For each={FLIGHT_RATES}>{(rate) => <option value={rate}>{formatNumber(rate)}×</option>}</For>
+        </select>
+      </label>
+
+      <div class="nav-zoom panel">
+        <button type="button" class="sh-icon" title="Zoom in" aria-label="Zoom in" onClick={() => zoom(1.6)}>
+          <Glyph name="plus" />
+        </button>
+        <button type="button" class="sh-icon" title="Zoom out" aria-label="Zoom out" onClick={() => zoom(1 / 1.6)}>
+          <Glyph name="minus" />
+        </button>
         <button
           type="button"
           class="sh-icon"
-          title="Restart orbit (R)"
-          aria-label="Restart orbit"
-          onClick={() => props.controls.restart()}
+          title="Fit view"
+          aria-label="Fit view"
+          onClick={() => (s().camera === 'map' ? chart?.fit() : props.controls.camera(s().camera))}
         >
-          <Glyph name="reset" />
+          <Glyph name="expand" />
         </button>
       </div>
-      <Show when={props.status.reference === 'earth' && !props.status.impact}>
-        <section class="panel sh-lunar" aria-label="Lunar navigation">
-          <button type="button" class="sh-target" title="Toggle lunar targeting (M)" onClick={targetMoon}>
-            <Glyph name="moon" size={18} />
-            {moon() ? 'Moon' : 'Target Moon'}
-            <Glyph name={moon() ? 'close' : 'focus'} size={15} />
-          </button>
-          <Show when={moon()}>
-            {(m) => (
-              <>
-                <div class="sh-range-moon tabular">
-                  {props.status.camera === 'flyby' ? km(m().altitude) + ' alt' : km(m().distance)}
-                </div>
-                <div class="sh-range-rate">
-                  {m().closing >= 0 ? 'Closing' : 'Receding'} · {Math.abs(m().closing).toFixed(2)} km/s
-                </div>
-                <Show when={!m().planning && m().phase === 'tracking'}>
-                  <button type="button" class="sh-text-action" onClick={() => props.controls.planMoon(m().days)}>
-                    Plan flyby
-                  </button>
-                </Show>
-              </>
-            )}
-          </Show>
-        </section>
-      </Show>
-      <div class="sh-flight-tools">
-        <div class="panel">
-          <button
-            type="button"
-            class="sh-icon"
-            title="Orbit view"
-            aria-label="Orbit view"
-            aria-pressed={props.status.camera === 'orbit' ? 'true' : 'false'}
-            onClick={() => props.controls.camera('orbit')}
-          >
-            <Glyph name="orbit" />
-          </button>
-          <button
-            type="button"
-            class="sh-icon"
-            title="Chase camera (C)"
-            aria-label="Chase camera"
-            aria-pressed={props.status.camera === 'chase' ? 'true' : 'false'}
-            onClick={toggleCamera}
-          >
-            <Glyph name="camera" />
-          </button>
-          <Show when={moon()}>
-            <button
-              type="button"
-              class="sh-icon"
-              title="Earth–Moon view"
-              aria-label="Earth–Moon view"
-              aria-pressed={props.status.camera === 'route' ? 'true' : 'false'}
-              onClick={() => props.controls.camera('route')}
-            >
-              <Glyph name="route" />
-            </button>
-          </Show>
-          <Show when={(moon()?.distance ?? Infinity) < 70000 || props.status.camera === 'flyby'}>
-            <button
-              type="button"
-              class="sh-icon"
-              title="Flyby view"
-              aria-label="Flyby view"
-              aria-pressed={props.status.camera === 'flyby' ? 'true' : 'false'}
-              onClick={() => props.controls.camera('flyby')}
-            >
-              <Glyph name="moon" />
-            </button>
-          </Show>
-          <button
-            type="button"
-            class="sh-icon"
-            title="Explore nearby systems"
-            aria-label="Explore nearby systems"
-            onClick={() => props.onSystems()}
-          >
-            <Glyph name="stars" />
-          </button>
-        </div>
-        <div class="panel">
-          <button type="button" class="sh-icon" title="Zoom in" aria-label="Zoom in" onClick={() => props.onZoom(0.65)}>
-            <Glyph name="plus" />
-          </button>
-          <button
-            type="button"
-            class="sh-icon"
-            title="Zoom out"
-            aria-label="Zoom out"
-            onClick={() => props.onZoom(1 / 0.65)}
-          >
-            <Glyph name="minus" />
-          </button>
-        </div>
-      </div>
-      <Show
-        when={props.status.impact}
-        fallback={
-          <Show when={!planning() && props.status.forecast.impact}>
-            <div class="sh-warning panel" role="status">
-              Impact with {props.status.forecast.impact} in {duration(props.status.forecast.seconds)}
-            </div>
-          </Show>
-        }
-      >
-        <div class="sh-crash panel" role="status">
-          <h2>Impact with {props.status.impact}</h2>
-          <p>Flight time {duration(props.status.elapsed)}</p>
-          <button type="button" onClick={() => props.controls.restart()}>
-            <Glyph name="reset" /> Relaunch
-          </button>
-        </div>
-      </Show>
 
-      <div class="sh-pilot">
-        <Show
-          when={planning()}
-          fallback={
-            <>
-              <Show
-                when={moon()?.plan}
-                fallback={
-                  <p class="sh-tip">
-                    {props.status.camera === 'chase'
-                      ? 'Chase camera'
-                      : props.status.camera === 'route'
-                        ? 'Earth–Moon view'
-                        : props.status.camera === 'flyby'
-                          ? 'Flyby view'
-                          : 'Orbit view'}{' '}
-                    · {props.status.prograde ? 'Prograde lock' : 'Manual'} · Pitch {Math.round(props.status.pitch)}° ·
-                    Roll {Math.round(props.status.roll)}°
-                  </p>
-                }
-              >
-                {(plan) => (
-                  <div class="panel sh-transfer-state">
-                    <strong>
-                      {moon()?.phase === 'waiting'
-                        ? 'Burn in ' + duration(plan().wait)
-                        : moon()?.phase === 'arrived'
-                          ? 'Flyby reached'
-                          : 'Flyby in ' + duration(plan().eta)}
-                    </strong>
-                    <button type="button" onClick={() => props.controls.cancelPlan(true)}>
-                      {moon()?.phase === 'arrived'
-                        ? 'Dismiss'
-                        : moon()?.phase === 'waiting'
-                          ? 'Cancel burn'
-                          : 'End guidance'}
-                    </button>
-                  </div>
-                )}
-              </Show>
-              <div class="sh-controls panel">
-                <div class="sh-steering">
-                  <For each={inputs}>
-                    {(input) => (
-                      <HoldButton
-                        action={input[0]}
-                        label={input[1]}
-                        shortcut={input[2]}
-                        icon={input[3]}
-                        enabled={active()}
-                        controls={props.controls}
-                      />
-                    )}
-                  </For>
-                </div>
-                <div class="sh-throttle">
-                  <label>
-                    <span>
-                      Throttle <b class="tabular">{Math.round(props.status.throttle * 100)}%</b>
-                    </span>
-                    <input
-                      aria-label="Throttle"
-                      type="range"
-                      min="0"
-                      max="100"
-                      step="5"
-                      value={props.status.throttle * 100}
-                      title={`${(props.status.throttle * MAX_THRUST * 1000).toFixed(2)} m/s²`}
-                      onInput={(e) => props.controls.setThrottle(Number(e.currentTarget.value))}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    title="Point along the direction of travel (P)"
-                    aria-pressed={props.status.prograde ? 'true' : 'false'}
-                    onClick={() => props.controls.togglePrograde()}
-                  >
-                    <Glyph name="focus" size={15} />
-                    Prograde
-                  </button>
-                </div>
-              </div>
-            </>
-          }
-        >
-          <section class="sh-planner panel" aria-label="Moon flyby planner">
-            <header>
-              <span>
-                <Glyph name="route" /> Lunar flyby
-              </span>
-              <small>Preview · Paused</small>
-            </header>
-            <div class="sh-days">
-              <For each={[2, 3, 4]}>
-                {(days) => (
-                  <button
-                    type="button"
-                    aria-pressed={moon()?.days === days ? 'true' : 'false'}
-                    onClick={() => props.controls.planMoon(days)}
-                  >
-                    {days} days
-                  </button>
-                )}
-              </For>
+      <Show when={detail()}>
+        <section class="nav-detail panel" aria-label="Flight telemetry">
+          <header>
+            Flight details
+            <button type="button" class="sh-icon" aria-label="Close details" onClick={dismiss}>
+              <Glyph name="close" />
+            </button>
+          </header>
+          <dl>
+            <div>
+              <dt>Ship speed · Sun</dt>
+              <dd>{speed(s().speed)}</dd>
             </div>
-            <Show when={moon()?.plan} fallback={<p role="status">{moon()?.error || 'Finding a departure window…'}</p>}>
-              {(plan) => (
-                <dl>
+            <div>
+              <dt>Relative to {target().name}</dt>
+              <dd>{speed(s().relativeSpeed)}</dd>
+            </div>
+            <div>
+              <dt>Target altitude</dt>
+              <dd>{km(s().altitude)}</dd>
+            </div>
+            <div>
+              <dt>Pitch / yaw / roll</dt>
+              <dd>
+                {[s().angles.pitch, s().angles.heading, s().angles.roll].map((a) => Math.round(a) + '°').join(' / ')}
+              </dd>
+            </div>
+            <div>
+              <dt>Drive now</dt>
+              <dd>{s().burn ? s().burn.toFixed(2) + ' G' : 'Off'}</dd>
+            </div>
+            <Show when={course()}>
+              {(p) => (
+                <>
                   <div>
-                    <dt>Burn in</dt>
-                    <dd>{duration(plan().wait)}</dd>
+                    <dt>Accelerate</dt>
+                    <dd>{(norm(p().outbound) / G).toFixed(2)} G</dd>
                   </div>
                   <div>
-                    <dt>Δv</dt>
-                    <dd>{plan().deltaV.toFixed(2)} km/s</dd>
+                    <dt>Brake</dt>
+                    <dd>{(norm(p().inbound) / G).toFixed(2)} G</dd>
                   </div>
                   <div>
-                    <dt>Flyby altitude</dt>
-                    <dd>{km(plan().altitude)}</dd>
+                    <dt>Peak speed · Sun</dt>
+                    <dd>{speed(p().peakSpeed)}</dd>
                   </div>
                   <div>
-                    <dt>Time to pass</dt>
-                    <dd>{duration(plan().eta)}</dd>
+                    <dt>Arrival altitude</dt>
+                    <dd>{km(p().altitude)}</dd>
                   </div>
-                </dl>
+                  <div>
+                    <dt>Station speed</dt>
+                    <dd>{speed(p().spinSpeed)}</dd>
+                  </div>
+                  <div>
+                    <dt>Station longitude</dt>
+                    <dd>{p().longitude}°</dd>
+                  </div>
+                  <div>
+                    <dt>Body rotation</dt>
+                    <dd>{formatNumber(target().rotationHours!)} h</dd>
+                  </div>
+                  <div>
+                    <dt>Arrival</dt>
+                    <dd>{formatJd(s().jd + remaining() / SECONDS_PER_DAY)}</dd>
+                  </div>
+                </>
               )}
             </Show>
-            <p>
-              <span class="sh-route-key">Ship</span> · <span class="sh-moon-key">Moon</span> · Instant burn, then
-              18,000× coast. Auto-pause at flyby.
-            </p>
-            <footer>
-              <button type="button" onClick={() => props.controls.cancelPlan(true)}>
-                Track only
+          </dl>
+          <p>
+            Match a high station rotating with {target().name}. Both burns use the main engine, with a 60-second
+            unpowered turn between them.
+          </p>
+          <button
+            type="button"
+            class="nav-action"
+            onClick={() => {
+              dismiss();
+              props.controls.restart();
+            }}
+          >
+            <Glyph name="reset" size={15} /> Restart from launch
+          </button>
+        </section>
+      </Show>
+
+      <div class="nav-dock">
+        <Show when={picker()}>
+          <section class="nav-picker panel" aria-label="Destinations">
+            <header>
+              Choose destination
+              <button type="button" class="sh-icon" aria-label="Close destinations" onClick={dismiss}>
+                <Glyph name="close" />
               </button>
-              <button type="button" disabled={!moon()?.plan} onClick={() => props.controls.execute()}>
-                <Glyph name="rocket" size={16} /> Fly route
-              </button>
-            </footer>
+            </header>
+            <For each={candidates()}>
+              {(id) => {
+                const result = () => s().options[id];
+                const eta = () => {
+                  const r = result();
+                  return !r ? '…' : 'course' in r ? duration(r.course.arrival - s().now) : 'Blocked';
+                };
+                return (
+                  <button
+                    type="button"
+                    class="nav-option"
+                    aria-pressed={s().target === id ? 'true' : 'false'}
+                    aria-label={'Target ' + site(id).name}
+                    onClick={() => plan(id)}
+                  >
+                    <span class="sh-sphere" data-id={id} style={{ '--planet': site(id).color }} />
+                    {site(id).name} <small>{eta()}</small>
+                  </button>
+                );
+              }}
+            </For>
           </section>
         </Show>
+        <section class="nav-order panel" aria-label="Course orders">
+          <Show when={s().preview}>
+            {(phase) => (
+              <button
+                type="button"
+                class="nav-preview panel"
+                aria-label="Reset preview"
+                onClick={() => props.controls.scrub(0)}
+              >
+                Preview +{duration(s().state.elapsed - s().now)} · {phases[phase()]} <Glyph name="close" size={14} />
+              </button>
+            )}
+          </Show>
+          <Show when={course()} fallback={<p role="status">{s().error || 'Calculating course…'}</p>}>
+            {(p) => (
+              <div class="nav-timeline">
+                <div class="nav-phases">
+                  <Show when={p().departure > p().samples[0].elapsed}>
+                    <span>Wait {duration(p().departure - p().samples[0].elapsed)}</span>
+                  </Show>
+                  <span>
+                    Accelerate <b>{duration(p().flip - p().departure)}</b>
+                  </span>
+                  <span>
+                    Flip <b>1m</b>
+                  </span>
+                  <span>
+                    Brake <b>{duration(p().arrival - p().brake)}</b>
+                  </span>
+                </div>
+                <div
+                  class="nav-track"
+                  style={{ '--wait': fractionAt(p(), p().departure) * 100 + '%', '--turn': turnAt(p()) * 100 + '%' }}
+                >
+                  <i style={{ width: progress() * 100 + '%' }} />
+                  <Show when={s().planning && s().camera === 'map'}>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1000"
+                      value={Math.round(1000 * progress())}
+                      title="Drag to preview the trip"
+                      aria-label="Preview course"
+                      aria-valuetext={duration(s().state.elapsed - s().now)}
+                      onInput={(e) => {
+                        setPicker(false);
+                        const value = e.currentTarget.valueAsNumber / 1000;
+                        const turn = turnAt(p());
+                        props.controls.scrub(Math.abs(value - turn) < 0.00051 ? turn : value);
+                      }}
+                    />
+                  </Show>
+                </div>
+              </div>
+            )}
+          </Show>
+          <div class="nav-row">
+            <Show
+              when={s().planning}
+              fallback={
+                <>
+                  <div class="nav-metric">
+                    <small>{arrived() ? 'Altitude' : 'Speed · Sun'}</small>
+                    {arrived() ? km(s().altitude) : speed(s().speed)}
+                  </div>
+                  <div class="nav-metric">
+                    <small>{arrived() ? 'Station speed' : 'Drive'}</small>
+                    {arrived() ? speed(s().relativeSpeed) : s().burn.toFixed(2) + ' G'}
+                  </div>
+                </>
+              }
+            >
+              <button
+                type="button"
+                class="nav-destination"
+                aria-expanded={picker() ? 'true' : 'false'}
+                aria-label="Choose destination"
+                onClick={changeDestination}
+              >
+                <span class="sh-sphere" data-id={target().id} style={{ '--planet': target().color }} />
+                {target().name} <Glyph name="down" size={15} />
+              </button>
+              <div class="nav-drive" role="group" aria-label="Drive limit" title="Maximum sustained thrust">
+                <small>Drive</small>
+                <For each={DRIVE_SETTINGS}>
+                  {(g) => (
+                    <button
+                      type="button"
+                      aria-pressed={g === s().drive ? 'true' : 'false'}
+                      onClick={() => plan(s().target, g)}
+                    >
+                      {g} G
+                    </button>
+                  )}
+                </For>
+              </div>
+            </Show>
+            <Show when={!arrived()}>
+              <div class="nav-metric">
+                <small>{s().planning ? 'Trip time' : 'Remaining'}</small>
+                {course() ? duration(course()!.arrival - s().now) : '—'}
+              </div>
+            </Show>
+            <Show
+              when={s().planning}
+              fallback={
+                <Show
+                  when={!arrived()}
+                  fallback={
+                    <button type="button" class="nav-primary" onClick={changeDestination}>
+                      Plan next trip <Glyph name="right" size={16} />
+                    </button>
+                  }
+                >
+                  <button type="button" class="nav-action" onClick={() => plan(s().target)}>
+                    <Glyph name="route" size={16} /> Replan
+                  </button>
+                  <button type="button" class="nav-primary" onClick={() => props.controls.pause()}>
+                    {s().paused ? <PlayIcon /> : <PauseIcon />}
+                    {s().paused ? 'Resume' : 'Pause'}
+                  </button>
+                </Show>
+              }
+            >
+              <Show when={s().phase !== 'parked'}>
+                <button
+                  type="button"
+                  class="nav-action"
+                  onClick={() => {
+                    dismiss();
+                    props.controls.discard();
+                  }}
+                >
+                  Cancel
+                </button>
+              </Show>
+              <button
+                type="button"
+                class="nav-primary"
+                disabled={!course()}
+                onClick={() => {
+                  dismiss();
+                  props.controls.execute();
+                }}
+              >
+                Execute course <Glyph name="right" size={16} />
+              </button>
+            </Show>
+          </div>
+        </section>
       </div>
     </div>
-  );
-}
-
-function HoldButton(props: {
-  action: Control;
-  label: string;
-  shortcut: string;
-  icon: (typeof inputs)[number][3];
-  enabled: boolean;
-  controls: FlightControls;
-}) {
-  const release = () => props.controls.hold(props.action, false);
-  return (
-    <button
-      type="button"
-      disabled={!props.enabled}
-      data-control={props.action}
-      aria-label={props.label}
-      aria-keyshortcuts={props.shortcut}
-      onPointerDown={(e) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
-        e.currentTarget.setPointerCapture(e.pointerId);
-        props.controls.hold(props.action, true);
-      }}
-      onPointerUp={release}
-      onPointerCancel={release}
-      onLostPointerCapture={release}
-      onBlur={release}
-      onKeyDown={(e) => {
-        if (e.key === ' ' || e.key === 'Enter') {
-          e.preventDefault();
-          props.controls.hold(props.action, true);
-        }
-      }}
-      onKeyUp={(e) => {
-        if (e.key === ' ' || e.key === 'Enter') release();
-      }}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      <span>
-        <Glyph name={props.icon} size={16} />
-        <kbd>{props.shortcut}</kbd>
-      </span>
-      {props.label}
-    </button>
   );
 }

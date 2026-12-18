@@ -83,8 +83,8 @@ Zooming out of a system does not end at its edge: the same view carries on to th
 
 ## Motion
 
-The [Starhood MVP](../MVP-STARHOOD.md) documents the explorer, three-axis ship controls and lunar flyby planner.
-In flight the ship responds to gravity from bodies with known masses. The planets and moons keep their prescribed paths.
+The [Starhood MVP](../MVP-STARHOOD.md) documents the explorer, 2D navigation chart and powered rendezvous planner.
+Plan a trip while paused, then execute two sustained burns with an unpowered flip between them. The planner integrates ship motion under gravity from bodies with known masses and matches the orbital and rotational velocity of a station at the destination.
 
 Positions are analytic Kepler orbits evaluated at a simulation clock (Julian date), so time can run at any rate,
 backwards, or jump, with no accumulated error. Planet elements are JPL's approximate elements with secular rates;

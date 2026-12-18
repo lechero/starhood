@@ -1,116 +1,157 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { Vec3 } from '../lib/astro/kepler';
-import type { LunarPlan, TransferRequest, TransferResult } from '../lib/flight/lunar';
-import { subtract } from '../lib/flight/propagator';
-import type { FlightSimulation } from '../lib/flight/simulation';
+import { launchable } from '../lib/flight/controls';
+import { type Order, type Result, norm, sampleCourse } from '../lib/flight/navigation';
+import { Propagator, subtract } from '../lib/flight/propagator';
+import { type FlightSimulation, driveAt, orient, phaseAt } from '../lib/flight/simulation';
+import { Attitude } from '../lib/flight/attitude';
 
-export type FlightCamera = 'orbit' | 'chase' | 'route' | 'flyby';
+export type FlightCamera = 'map' | 'orbit' | 'chase';
 
-/** Move lunar calculations off the render thread. A preview is valid only
- * while the ship is frozen at the exact state the worker received. */
-export class LunarGuidance {
-  targeted = false;
-  days = 3;
-  private preview: LunarPlan | null = null;
-  private error = '';
+/** One worker per frozen departure and drive setting. Prioritize the selected
+ * target and fill in the other routes for comparison while the clock is held. */
+export class Navigation {
+  planning = false;
+  target = '';
+  drive = 1;
   private worker: Worker | null = null;
-  private readonly moonOffset: number;
-  private wasPaused = false;
+  private routes: Record<string, Result> = {};
+  private readonly sites;
+  private readonly previewGravity: Propagator;
+  private readonly previewAttitude = new Attitude(0);
+  private progress = 0;
 
   constructor(
     private readonly sim: FlightSimulation,
     private readonly wake: () => void,
   ) {
-    this.moonOffset = sim.gravity.layout.indexOf('moon') * 3;
+    this.previewGravity = new Propagator(sim.gravity.layout.system, sim.epoch);
+    this.sites = sim.gravity.layout.nodes.filter(({ body }) => launchable(body));
+    this.plan(sim.reference.id === 'earth' ? 'moon' : 'earth', 1);
   }
 
-  get planning() {
-    return !!(this.worker || this.preview || this.error);
+  get course() {
+    if (!this.planning) return this.sim.course;
+    const result = this.routes[this.target];
+    return result && 'course' in result ? result.course : null;
   }
 
-  get plan() {
-    return this.preview ?? this.sim.transfer?.plan ?? null;
-  }
-
-  get position() {
-    const gravity = this.sim.gravity;
-    return subtract(gravity.position(this.moonOffset), gravity.position(gravity.layout.indexOf('earth') * 3));
-  }
-
-  planFlyby(days: number) {
-    if (this.sim.reference.id !== 'earth' || this.sim.state.impact || this.sim.transfer) return;
-    if (!this.planning) this.wasPaused = this.sim.paused;
-    this.sim.controls.clear();
+  plan(target: string, drive: number) {
+    if (target === this.sim.reference.id || !this.sites.some(({ body }) => body.id === target)) return;
+    if (!this.planning || drive !== this.drive) this.clear();
+    this.progress = 0;
     this.sim.paused = true;
-    this.targeted = true;
-    this.days = days;
-    this.clearPreview();
-    const complete = (result: TransferResult) => {
-      this.clearPreview();
-      if ('error' in result) this.error = result.error;
-      else this.preview = result.plan;
-      this.wake();
-    };
+    this.planning = true;
+    this.target = target;
+    this.drive = drive;
+    if (this.worker || this.routes[target]) return;
     try {
-      const worker = new Worker(new URL('../lib/flight/lunar.worker.ts', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('../lib/flight/navigation.worker.ts', import.meta.url), { type: 'module' });
       this.worker = worker;
-      worker.onmessage = ({ data }: MessageEvent<TransferResult>) => {
-        if (this.worker === worker) complete(data);
+      const send = (id: string) => worker.postMessage(this.sim.order(id, drive) satisfies Order);
+      let pending = target;
+      worker.onmessage = ({ data }: MessageEvent<Result>) => {
+        if (worker !== this.worker) return;
+        this.routes = { ...this.routes, [pending]: data };
+        this.wake();
+        const next = this.routes[this.target]
+          ? this.sites.find(({ body }) => body.id !== this.sim.reference.id && !this.routes[body.id])?.body.id
+          : this.target;
+        if (next) {
+          pending = next;
+          send(pending);
+        } else this.stopWorker();
       };
       worker.onerror = () => {
-        if (this.worker === worker) complete({ error: 'The planner could not load. Try again.' });
+        if (worker !== this.worker) return;
+        this.stopWorker();
+        this.routes = { ...this.routes, [this.target]: { error: 'Planner unavailable. Try another destination.' } };
+        this.wake();
       };
-      worker.postMessage({ epoch: this.sim.epoch, state: this.sim.state, days } satisfies TransferRequest);
+      send(pending);
     } catch {
-      complete({ error: 'This browser could not start the planner.' });
+      this.stopWorker();
+      this.routes = { [target]: { error: 'This browser could not start the planner.' } };
     }
   }
 
-  execute() {
-    if (!this.preview) return;
-    this.sim.execute(this.preview);
-    this.clearPreview();
-  }
-
-  private clearPreview() {
+  private stopWorker() {
     this.worker?.terminate();
     this.worker = null;
-    this.error = '';
-    this.preview = null;
   }
 
-  cancel(keepTarget: boolean) {
-    if (this.planning) this.sim.paused = this.wasPaused;
-    this.clearPreview();
-    this.sim.cancelTransfer();
-    this.targeted = keepTarget;
+  scrub(value: number) {
+    this.progress = this.planning && this.course ? Math.min(1, Math.max(0, value)) : 0;
+  }
+
+  clear() {
+    this.progress = 0;
+    this.stopWorker();
+    this.planning = false;
+    this.routes = {};
+  }
+
+  execute() {
+    const course = this.course;
+    if (!this.planning || !course) return;
+    this.sim.execute(course);
+    this.clear();
+  }
+
+  discard() {
+    if (!this.sim.course) return;
+    this.clear();
+    this.target = this.sim.course.target;
+    this.drive = this.sim.course.drive;
   }
 
   snapshot() {
-    if (!this.targeted) return null;
-    const { state, gravity } = this.sim;
-    const moon = gravity.position(this.moonOffset);
-    const delta = subtract(moon, state.position);
-    const distance = Math.hypot(...delta);
-    const velocity = subtract(state.velocity, gravity.velocity(this.moonOffset, state.elapsed));
-    const closing = (delta[0] * velocity[0] + delta[1] * velocity[1] + delta[2] * velocity[2]) / distance;
-    const plan = this.plan;
+    const { reference, phase, paused, rate } = this.sim;
+    let { state, gravity, attitude, burn } = this.sim;
+    const course = this.course;
+    let preview = null;
+    // Inspect a future instant without advancing the live clock or its ephemeris.
+    if (this.planning && course && this.progress > 0) {
+      const elapsed = state.elapsed + this.progress * (course.arrival - state.elapsed);
+      state = sampleCourse(course, elapsed);
+      gravity = this.previewGravity;
+      gravity.seek(state.elapsed);
+      attitude = this.previewAttitude;
+      orient(attitude, course, state.elapsed);
+      burn = driveAt(course, state.elapsed);
+      preview = phaseAt(course, state.elapsed);
+    } else if (this.planning) burn = 0;
+    const jd = gravity.layout.jd;
+    const target = gravity.layout.indexOf(this.target);
+    const delta = subtract(gravity.position(target * 3), state.position);
+    const velocity = subtract(state.velocity, gravity.velocity(target * 3, state.elapsed));
+    const selected = this.routes[this.target];
     return {
-      distance,
-      closing,
-      altitude: distance - gravity.layout.nodes[this.moonOffset / 3].body.radiusKm,
-      days: this.days,
+      jd,
+      phase,
+      preview,
+      now: this.sim.state.elapsed,
+      paused,
+      rate,
+      burn,
+      reference: reference.id,
+      state,
+      heading: attitude.heading,
+      angles: attitude.angles(),
       planning: this.planning,
-      error: this.error,
-      phase: this.sim.transfer?.phase ?? (this.preview ? 'ready' : this.worker ? 'computing' : 'tracking'),
-      plan: plan
-        ? {
-            deltaV: Math.hypot(...plan.deltaV),
-            altitude: plan.altitude,
-            wait: Math.max(0, plan.departure - state.elapsed),
-            eta: Math.max(0, plan.encounter - state.elapsed),
-          }
-        : null,
+      target: this.target,
+      drive: this.drive,
+      course,
+      options: this.routes,
+      error: selected && 'error' in selected ? selected.error : '',
+      range: norm(delta),
+      relativeSpeed: norm(velocity),
+      speed: norm(state.velocity),
+      altitude: norm(delta) - gravity.layout.nodes[target].body.radiusKm,
+      bodies: this.sites.map(({ body, index }) => ({
+        body,
+        position: gravity.position(index * 3),
+      })),
     };
   }
 }
@@ -120,10 +161,11 @@ export class FlightMarker {
   readonly el = document.createElement('div');
   private readonly vector = new Vector3();
 
-  constructor(host: HTMLElement, label: string, kind: string) {
+  readonly label = document.createTextNode('');
+
+  constructor(host: HTMLElement) {
     this.el.className = 'sh-flight-marker';
-    this.el.dataset.marker = kind;
-    this.el.append(document.createElement('i'), label);
+    this.el.append(document.createElement('i'), this.label);
     this.el.hidden = true;
     host.append(this.el);
   }
