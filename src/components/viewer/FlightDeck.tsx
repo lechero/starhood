@@ -1,12 +1,14 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from 'solid-js';
 
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
-import { NavigationChart } from '~/engine/chart';
+import { NavigationChart, moonPair } from '~/engine/chart';
 import type { FlightControls, FlightSnapshot } from '~/engine/flight';
 import { formatJd, formatNumber } from '~/lib/astro/format';
 import { SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { DRIVE_SETTINGS, FLIGHT_RATES, G } from '~/lib/flight/controls';
+import { TANK_CAPACITY, availableDeltaV, DRY_MASS } from '~/lib/flight/fuel';
 import { norm, type Course } from '~/lib/flight/navigation';
+import { FleetPanel } from './FleetPanel';
 import './flight.css';
 
 const views = [
@@ -18,12 +20,16 @@ const views = [
 const phases = {
   parked: 'Parked',
   waiting: 'Departure wait',
-  accelerating: 'Accelerating',
+  accelerating: 'Departure burn',
+  coasting: 'Coasting',
   flipping: 'Flipping',
-  braking: 'Braking',
+  braking: 'Capture burn',
   arrived: 'Velocity matched',
 };
 const km = (distance: number) => formatNumber(Math.round(distance)) + ' km';
+const percent = (fuel: number) => Math.round((100 * fuel) / TANK_CAPACITY) + '%';
+const mass = (fuel: number) => formatNumber(Math.round(fuel)) + ' kg';
+const rateText = (rate: number) => (rate >= 86400 ? rate / 86400 + 'd/s' : formatNumber(rate) + '×');
 const speed = (n: number) => formatNumber(n, 4) + ' km/s';
 function duration(seconds: number) {
   const total = Math.max(0, Math.round(seconds));
@@ -46,9 +52,17 @@ export function FlightDeck(props: {
   onSystems: () => void;
 }) {
   const s = () => props.status;
+  const [roster, setRoster] = createSignal(false);
+  const [desktop, setDesktop] = createSignal(false);
+  const selected = () => s().ships.find((ship) => ship.id === s().selected)!;
+  const launchingFleet = () => s().underway > 0 && !selected().remaining;
+  const canCancel = () => s().phase !== 'parked' || s().underway > 0;
+  const canRefuel = () => s().phase === 'arrived' && s().liveFuel < TANK_CAPACITY;
+  const idle = () => !s().planning && s().phase === 'parked';
   const [detail, setDetail] = createSignal(false);
   const [picker, setPicker] = createSignal(false);
   const [wide, setWide] = createSignal(false);
+  const [sunFrame, setSunFrame] = createSignal(false);
   const view = () => (s().camera === 'map' ? (wide() ? 'system' : 'course') : s().camera);
   const arrived = () => !s().planning && s().phase === 'arrived';
   const site = (id: string) => s().bodies.find((item) => item.body.id === id)!.body;
@@ -60,19 +74,25 @@ export function FlightDeck(props: {
       .filter((id) => id !== s().reference),
   );
   const course = () => s().course;
+  const canScrub = () => s().planning && s().camera === 'map';
+  const inspect = (start: number, end: number) => {
+    const p = course();
+    if (p && canScrub()) props.controls.scrub(fractionAt(p, (start + end) / 2));
+  };
   const remaining = () => (course()?.arrival ?? 0) - s().state.elapsed;
   const progress = () => {
     const p = course();
-    return p ? fractionAt(p, s().state.elapsed) : 0;
+    return p ? Math.min(1, fractionAt(p, s().state.elapsed)) : 0;
   };
   const dismiss = () => {
     setPicker(false);
     setDetail(false);
+    if (!desktop()) setRoster(false);
   };
-  const plan = (id: string, drive = s().drive) => {
+  const plan = (id: string, drive = s().drive, longCoast = s().longCoast) => {
     dismiss();
     setWide(false);
-    props.controls.plan(id, drive);
+    props.controls.plan(id, drive, longCoast);
   };
   const next = () => plan(s().reference === 'earth' ? 'moon' : 'earth');
   const selectView = (mode: (typeof views)[number][0]) => {
@@ -80,46 +100,72 @@ export function FlightDeck(props: {
     setWide(mode === 'system');
     props.controls.camera(mode === 'system' || mode === 'course' ? 'map' : mode);
   };
+  const toggleClock = () => {
+    if (s().camera === 'map' && selected().queued && s().underway > 1 && !s().planning) setWide(true);
+    props.controls.pause();
+  };
   const changeDestination = () => {
     if (!s().planning) {
       if (arrived()) next();
       else plan(s().target);
     }
     setDetail(false);
+    if (!desktop()) setRoster(false);
     setPicker(!picker());
+  };
+  const selectShip = (id: number) => {
+    dismiss();
+    if (s().selected === id && wide()) setWide(false);
+    props.controls.selectShip(id);
+  };
+  const addShip = (site: string) => {
+    dismiss();
+    setWide(false);
+    props.controls.addShip(site);
   };
   const selectOnChart = (id: string) => plan(id);
   const browseSystems = () => props.onSystems();
   const widen = () => setWide(true);
   let canvas!: HTMLCanvasElement;
+  let markers!: HTMLDivElement;
   let chart: NavigationChart | undefined;
   const zoom = (factor: number) => {
     if (s().camera === 'map') chart?.zoomBy(factor);
     else props.onZoom(1 / factor);
   };
   createEffect(
-    () => [props.status, wide()] as const,
-    ([status, system]) => {
-      chart ??= new NavigationChart(canvas, selectOnChart, widen, browseSystems);
-      chart.update(status, system);
+    () => [props.status, wide(), sunFrame(), roster(), detail()] as const,
+    ([status, system, sun]) => {
+      chart ??= new NavigationChart(canvas, markers, selectOnChart, selectShip, widen, browseSystems);
+      chart.update(status, system, sun);
     },
   );
   onCleanup(() => chart?.dispose());
   onSettled(() => {
+    const layout = window.matchMedia('(min-width: 1080px) and (min-height: 680px)');
+    const resize = () => {
+      setDesktop(layout.matches);
+      setRoster(layout.matches);
+    };
+    resize();
+    layout.addEventListener('change', resize);
     const keydown = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.target instanceof HTMLSelectElement)
         return;
       if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
         event.preventDefault();
-        props.controls.pause();
+        toggleClock();
       } else if (event.code === 'Escape') {
-        if (detail() || picker()) dismiss();
-        else if (s().planning && s().phase !== 'parked') props.controls.discard();
+        if (detail() || picker() || (roster() && !desktop())) dismiss();
+        else if (s().planning && canCancel()) props.controls.discard();
         else props.onExit();
       }
     };
     window.addEventListener('keydown', keydown);
-    return () => window.removeEventListener('keydown', keydown);
+    return () => {
+      layout.removeEventListener('change', resize);
+      window.removeEventListener('keydown', keydown);
+    };
   });
 
   return (
@@ -128,8 +174,21 @@ export function FlightDeck(props: {
         ref={(el) => (canvas = el)}
         class="nav-chart"
         hidden={s().camera !== 'map'}
-        aria-label="Navigation map. Cyan shows acceleration, amber shows braking. Choose a destination from the map or the toolbar."
+        aria-label="Navigation map. Tap a ship to select it. Cyan shows departure, lavender shows coasting and amber shows capture. Choose a destination from the map or the toolbar."
         onPointerDown={dismiss}
+      />
+      <div class="nav-markers" ref={(el) => (markers = el)} hidden={s().camera !== 'map'} />
+      <FleetPanel
+        status={props.status}
+        open={roster() && !detail()}
+        duration={duration}
+        onSelect={selectShip}
+        onAdd={addShip}
+        onToggle={() => {
+          setRoster(!roster() || detail());
+          setPicker(false);
+          setDetail(false);
+        }}
       />
       <header class="nav-top">
         <button type="button" class="nav-exit panel" aria-label="Exit flight" onClick={() => props.onExit()}>
@@ -156,48 +215,76 @@ export function FlightDeck(props: {
       </header>
 
       <section class="nav-summary" aria-label="Mission">
-        <div class="nav-kicker">
+        <div class="nav-kicker" style={{ color: selected().colour }}>
           <i class={{ live: !s().paused }} />
-          {s().planning
-            ? 'Planning · Paused'
-            : arrived()
-              ? 'Arrived · Paused'
-              : (s().paused ? 'Paused · ' : '') + phases[s().phase]}
+          {selected().name} ·{' '}
+          {s().planning ? 'Planning' : selected().queued ? 'Queued' : arrived() ? 'Arrived' : phases[s().phase]}
         </div>
         <h2>
-          {s().planning && s().phase !== 'parked' && s().phase !== 'arrived' ? 'Ship' : origin().name}{' '}
-          <Glyph name="right" size={20} /> {target().name}
+          <Show when={!idle()} fallback={origin().name + ' orbit'}>
+            {s().planning && s().phase !== 'parked' && s().phase !== 'arrived' ? 'In transit' : origin().name}{' '}
+            <Glyph name="right" size={20} /> {target().name}
+          </Show>
         </h2>
-        <button
-          type="button"
-          class="nav-more"
-          onClick={() => {
-            setDetail(!detail());
-            setPicker(false);
-          }}
-          aria-expanded={detail() ? 'true' : 'false'}
-          aria-label="Flight details"
-        >
-          {arrived() ? 'Velocity matched' : km(s().range)} <Glyph name={detail() ? 'minus' : 'plus'} size={15} />
-        </button>
+        <div class="nav-readout">
+          <button
+            type="button"
+            class="nav-more"
+            onClick={() => {
+              if (!desktop()) setRoster(false);
+              setDetail(!detail());
+              setPicker(false);
+            }}
+            aria-expanded={detail() ? 'true' : 'false'}
+            aria-label="Flight details"
+          >
+            {idle() ? 'Awaiting orders' : arrived() ? 'Velocity matched' : km(s().range)}{' '}
+            <Glyph name={detail() ? 'minus' : 'plus'} size={15} />
+          </button>
+          <Show when={view() === 'course' && moonPair(origin().id, s().target)}>
+            <button
+              type="button"
+              class="nav-frame"
+              aria-label="Sun frame"
+              aria-pressed={sunFrame() ? 'true' : 'false'}
+              title="Switch between Earth and Sun reference frames"
+              onClick={() => setSunFrame(!sunFrame())}
+            >
+              {sunFrame() ? 'Sun' : 'Earth'} frame <Glyph name="clockwise" size={12} />
+            </button>
+          </Show>
+        </div>
       </section>
 
-      <label class="sh-select nav-warp panel">
-        <Glyph name="forward" size={15} />
-        {s().rate ? formatNumber(s().rate) + '×' : 'Auto'}
-        <Glyph name="down" size={14} />
-        <select
-          aria-label="Flight speed"
-          value={s().rate}
-          onChange={(event) => {
-            props.controls.setRate(Number(event.currentTarget.value));
-            event.currentTarget.blur();
-          }}
+      <div class="fleet-clock">
+        <button
+          type="button"
+          class="fleet-pause panel"
+          disabled={s().planning || !s().underway}
+          aria-label={s().paused ? 'Run fleet' : 'Pause fleet'}
+          title={s().planning ? 'Queue or execute the plan first' : 'Fleet clock · Space'}
+          onClick={toggleClock}
         >
-          <option value="0">Auto · cinematic</option>
-          <For each={FLIGHT_RATES}>{(rate) => <option value={rate}>{formatNumber(rate)}×</option>}</For>
-        </select>
-      </label>
+          {s().paused ? <PlayIcon /> : <PauseIcon />}
+          <span>{s().paused ? 'Paused' : 'Running'}</span>
+        </button>
+        <label class="sh-select nav-warp panel">
+          <Glyph name="forward" size={15} />
+          {s().rate ? rateText(s().rate) : 'Auto'}
+          <Glyph name="down" size={14} />
+          <select
+            aria-label="Flight speed"
+            value={s().rate}
+            onChange={(event) => {
+              props.controls.setRate(Number(event.currentTarget.value));
+              event.currentTarget.blur();
+            }}
+          >
+            <option value="0">Auto · cinematic</option>
+            <For each={FLIGHT_RATES}>{(rate) => <option value={rate}>{rateText(rate)}</option>}</For>
+          </select>
+        </label>
+      </div>
 
       <div class="nav-zoom panel">
         <button type="button" class="sh-icon" title="Zoom in" aria-label="Zoom in" onClick={() => zoom(1.6)}>
@@ -220,12 +307,24 @@ export function FlightDeck(props: {
       <Show when={detail()}>
         <section class="nav-detail panel" aria-label="Flight telemetry">
           <header>
-            Flight details
+            {selected().name} · Flight details
             <button type="button" class="sh-icon" aria-label="Close details" onClick={dismiss}>
               <Glyph name="close" />
             </button>
           </header>
           <dl>
+            <div>
+              <dt>Propellant</dt>
+              <dd>{mass(s().fuel)}</dd>
+            </div>
+            <div>
+              <dt>Wet mass</dt>
+              <dd>{mass(DRY_MASS + s().fuel)}</dd>
+            </div>
+            <div>
+              <dt>Available Δv</dt>
+              <dd>{speed(availableDeltaV(s().fuel))}</dd>
+            </div>
             <div>
               <dt>Ship speed · Sun</dt>
               <dd>{speed(s().speed)}</dd>
@@ -252,11 +351,23 @@ export function FlightDeck(props: {
               {(p) => (
                 <>
                   <div>
-                    <dt>Accelerate</dt>
+                    <dt>Trip fuel</dt>
+                    <dd>{mass(p().fuelUsed)}</dd>
+                  </div>
+                  <div>
+                    <dt>Trip Δv</dt>
+                    <dd>{speed(p().deltaV)}</dd>
+                  </div>
+                  <div>
+                    <dt>Arrival reserve</dt>
+                    <dd>{mass(p().startFuel - p().fuelUsed)}</dd>
+                  </div>
+                  <div>
+                    <dt>Departure burn</dt>
                     <dd>{(norm(p().outbound) / G).toFixed(2)} G</dd>
                   </div>
                   <div>
-                    <dt>Brake</dt>
+                    <dt>Capture burn</dt>
                     <dd>{(norm(p().inbound) / G).toFixed(2)} G</dd>
                   </div>
                   <div>
@@ -269,11 +380,11 @@ export function FlightDeck(props: {
                   </div>
                   <div>
                     <dt>Station speed</dt>
-                    <dd>{speed(p().spinSpeed)}</dd>
+                    <dd>{speed(p().orbitSpeed)}</dd>
                   </div>
                   <div>
-                    <dt>Station longitude</dt>
-                    <dd>{p().longitude}°</dd>
+                    <dt>Arrival longitude</dt>
+                    <dd>{p().longitude.toFixed(1)}°</dd>
                   </div>
                   <div>
                     <dt>Body rotation</dt>
@@ -288,8 +399,8 @@ export function FlightDeck(props: {
             </Show>
           </dl>
           <p>
-            Match a high station rotating with {target().name}. Both burns use the main engine, with a 60-second
-            unpowered turn between them.
+            Coast under gravity, turn for 60 seconds with the drive off, then burn to match the station’s orbit. Dashed
+            lines trace the origin and destination during the trip.
           </p>
           <button
             type="button"
@@ -299,7 +410,7 @@ export function FlightDeck(props: {
               props.controls.restart();
             }}
           >
-            <Glyph name="reset" size={15} /> Restart from launch
+            <Glyph name="reset" size={15} /> Restart {selected().name}
           </button>
         </section>
       </Show>
@@ -308,7 +419,7 @@ export function FlightDeck(props: {
         <Show when={picker()}>
           <section class="nav-picker panel" aria-label="Destinations">
             <header>
-              Choose destination
+              Destination · time & fuel
               <button type="button" class="sh-icon" aria-label="Close destinations" onClick={dismiss}>
                 <Glyph name="close" />
               </button>
@@ -318,7 +429,13 @@ export function FlightDeck(props: {
                 const result = () => s().options[id];
                 const eta = () => {
                   const r = result();
-                  return !r ? '…' : 'course' in r ? duration(r.course.arrival - s().now) : 'Blocked';
+                  return !r
+                    ? '…'
+                    : 'course' in r
+                      ? duration(r.course.arrival - s().now) + ' · ' + percent(r.course.fuelUsed)
+                      : r.error.startsWith('Insufficient')
+                        ? 'Low fuel'
+                        : 'Blocked';
                 };
                 return (
                   <button
@@ -337,6 +454,38 @@ export function FlightDeck(props: {
           </section>
         </Show>
         <section class="nav-order panel" aria-label="Course orders">
+          <div class="nav-fuel">
+            <div class="nav-gauge" title={mass(s().fuel) + ' propellant remaining'}>
+              <span>
+                {s().preview ? 'Preview' : 'Fuel'} <b>{percent(s().fuel)}</b>
+              </span>
+              <i>
+                <b style={{ width: percent(s().fuel) }} />
+              </i>
+            </div>
+            <Show when={course() && !arrived()}>
+              <span class="nav-cost" title="Course delta-v and fuel left at arrival">
+                <span>{course()!.deltaV.toFixed(1)} km/s Δv · </span>
+                <b>{percent(course()!.startFuel - course()!.fuelUsed)} left</b>
+              </span>
+            </Show>
+            <Show when={s().planning}>
+              <button
+                type="button"
+                class="nav-economy"
+                aria-pressed={s().longCoast ? 'true' : 'false'}
+                title="Compare a longer coast and its fuel cost"
+                onClick={() => plan(s().target, s().drive, !s().longCoast)}
+              >
+                Long coast
+              </button>
+            </Show>
+            <Show when={canRefuel()}>
+              <button type="button" class="nav-refuel" onClick={() => props.controls.refuel()}>
+                Refuel
+              </button>
+            </Show>
+          </div>
           <Show when={s().preview}>
             {(phase) => (
               <button
@@ -349,42 +498,78 @@ export function FlightDeck(props: {
               </button>
             )}
           </Show>
-          <Show when={course()} fallback={<p role="status">{s().error || 'Calculating course…'}</p>}>
+          <Show
+            when={course()}
+            fallback={
+              <Show when={!idle()}>
+                <p role="status">{s().error || 'Calculating course…'}</p>
+              </Show>
+            }
+          >
             {(p) => (
               <div class="nav-timeline">
                 <div class="nav-phases">
                   <Show when={p().departure > p().samples[0].elapsed}>
-                    <span>Wait {duration(p().departure - p().samples[0].elapsed)}</span>
+                    <span>
+                      Wait <b>{duration(p().departure - p().samples[0].elapsed)}</b>
+                    </span>
                   </Show>
-                  <span>
-                    Accelerate <b>{duration(p().flip - p().departure)}</b>
-                  </span>
-                  <span>
-                    Flip <b>1m</b>
-                  </span>
-                  <span>
+                  <button
+                    type="button"
+                    disabled={!canScrub()}
+                    aria-label="Preview departure burn"
+                    onClick={() => inspect(p().departure, p().cutoff)}
+                  >
+                    Burn <b>{duration(p().cutoff - p().departure)}</b>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canScrub()}
+                    aria-label="Preview coast"
+                    onClick={() => inspect(p().cutoff, p().flip)}
+                  >
+                    Coast <b>{duration(p().flip - p().cutoff)}</b>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canScrub()}
+                    aria-label="Preview flip"
+                    onClick={() => inspect(p().flip, p().brake)}
+                  >
+                    Flip <b>{duration(p().brake - p().flip)}</b>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canScrub()}
+                    aria-label="Preview capture burn"
+                    onClick={() => inspect(p().brake, p().arrival)}
+                  >
                     Brake <b>{duration(p().arrival - p().brake)}</b>
-                  </span>
+                  </button>
                 </div>
                 <div
                   class="nav-track"
-                  style={{ '--wait': fractionAt(p(), p().departure) * 100 + '%', '--turn': turnAt(p()) * 100 + '%' }}
+                  style={{
+                    '--wait': fractionAt(p(), p().departure) * 100 + '%',
+                    '--turn': turnAt(p()) * 100 + '%',
+                    '--cutoff': fractionAt(p(), p().cutoff) * 100 + '%',
+                  }}
                 >
                   <i style={{ width: progress() * 100 + '%' }} />
-                  <Show when={s().planning && s().camera === 'map'}>
+                  <Show when={canScrub()}>
                     <input
                       type="range"
                       min="0"
-                      max="1000"
-                      value={Math.round(1000 * progress())}
+                      max="1000000"
+                      value={Math.round(1000000 * progress())}
                       title="Drag to preview the trip"
                       aria-label="Preview course"
                       aria-valuetext={duration(s().state.elapsed - s().now)}
                       onInput={(e) => {
                         setPicker(false);
-                        const value = e.currentTarget.valueAsNumber / 1000;
+                        const value = e.currentTarget.valueAsNumber / 1000000;
                         const turn = turnAt(p());
-                        props.controls.scrub(Math.abs(value - turn) < 0.00051 ? turn : value);
+                        props.controls.scrub(value < 1 && Math.abs(value - turn) < 0.000051 ? turn : value);
                       }}
                     />
                   </Show>
@@ -402,8 +587,12 @@ export function FlightDeck(props: {
                     {arrived() ? km(s().altitude) : speed(s().speed)}
                   </div>
                   <div class="nav-metric">
-                    <small>{arrived() ? 'Station speed' : 'Drive'}</small>
-                    {arrived() ? speed(s().relativeSpeed) : s().burn.toFixed(2) + ' G'}
+                    <small>{arrived() ? 'Station speed' : selected().queued ? 'Limit' : 'Drive'}</small>
+                    {arrived()
+                      ? speed(s().relativeSpeed)
+                      : selected().queued
+                        ? s().drive + ' G'
+                        : s().burn.toFixed(2) + ' G'}
                   </div>
                 </>
               }
@@ -418,7 +607,7 @@ export function FlightDeck(props: {
                 <span class="sh-sphere" data-id={target().id} style={{ '--planet': target().color }} />
                 {target().name} <Glyph name="down" size={15} />
               </button>
-              <div class="nav-drive" role="group" aria-label="Drive limit" title="Maximum sustained thrust">
+              <div class="nav-drive" role="group" aria-label="Drive limit" title="Maximum acceleration during each burn">
                 <small>Drive</small>
                 <For each={DRIVE_SETTINGS}>
                   {(g) => (
@@ -433,7 +622,7 @@ export function FlightDeck(props: {
                 </For>
               </div>
             </Show>
-            <Show when={!arrived()}>
+            <Show when={!arrived() && !idle()}>
               <div class="nav-metric">
                 <small>{s().planning ? 'Trip time' : 'Remaining'}</small>
                 {course() ? duration(course()!.arrival - s().now) : '—'}
@@ -443,24 +632,24 @@ export function FlightDeck(props: {
               when={s().planning}
               fallback={
                 <Show
-                  when={!arrived()}
+                  when={!arrived() && !idle()}
                   fallback={
                     <button type="button" class="nav-primary" onClick={changeDestination}>
-                      Plan next trip <Glyph name="right" size={16} />
+                      {idle() ? 'Plan trip' : 'Plan next trip'} <Glyph name="right" size={16} />
                     </button>
                   }
                 >
                   <button type="button" class="nav-action" onClick={() => plan(s().target)}>
                     <Glyph name="route" size={16} /> Replan
                   </button>
-                  <button type="button" class="nav-primary" onClick={() => props.controls.pause()}>
+                  <button type="button" class="nav-primary" onClick={toggleClock}>
                     {s().paused ? <PlayIcon /> : <PauseIcon />}
-                    {s().paused ? 'Resume' : 'Pause'}
+                    {s().paused ? (selected().queued ? 'Start fleet' : 'Resume') : 'Pause'}
                   </button>
                 </Show>
               }
             >
-              <Show when={s().phase !== 'parked'}>
+              <Show when={canCancel()}>
                 <button
                   type="button"
                   class="nav-action"
@@ -474,14 +663,27 @@ export function FlightDeck(props: {
               </Show>
               <button
                 type="button"
+                class="nav-action nav-queue"
+                disabled={!course()}
+                title="Confirm this order and keep the fleet paused"
+                onClick={() => {
+                  dismiss();
+                  props.controls.execute(true);
+                }}
+              >
+                Queue
+              </button>
+              <button
+                type="button"
                 class="nav-primary"
                 disabled={!course()}
                 onClick={() => {
                   dismiss();
+                  if (launchingFleet() && s().camera === 'map') setWide(true);
                   props.controls.execute();
                 }}
               >
-                Execute course <Glyph name="right" size={16} />
+                {launchingFleet() ? 'Launch fleet' : 'Execute course'} <Glyph name="right" size={16} />
               </button>
             </Show>
           </div>

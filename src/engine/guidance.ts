@@ -1,5 +1,6 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { Vec3 } from '../lib/astro/kepler';
+import { fuelAt } from '../lib/flight/fuel';
 import { launchable } from '../lib/flight/controls';
 import { type Order, type Result, norm, sampleCourse } from '../lib/flight/navigation';
 import { Propagator, subtract } from '../lib/flight/propagator';
@@ -14,6 +15,7 @@ export class Navigation {
   planning = false;
   target = '';
   drive = 1;
+  longCoast = false;
   private worker: Worker | null = null;
   private routes: Record<string, Result> = {};
   private readonly sites;
@@ -24,10 +26,12 @@ export class Navigation {
   constructor(
     private readonly sim: FlightSimulation,
     private readonly wake: () => void,
+    autoPlan = true,
   ) {
     this.previewGravity = new Propagator(sim.gravity.layout.system, sim.epoch);
     this.sites = sim.gravity.layout.nodes.filter(({ body }) => launchable(body));
-    this.plan(sim.reference.id === 'earth' ? 'moon' : 'earth', 1);
+    this.target = sim.reference.id === 'earth' ? 'moon' : 'earth';
+    if (autoPlan) this.plan(this.target, 1);
   }
 
   get course() {
@@ -36,27 +40,32 @@ export class Navigation {
     return result && 'course' in result ? result.course : null;
   }
 
-  plan(target: string, drive: number) {
+  plan(target: string, drive: number, longCoast = this.longCoast) {
     if (target === this.sim.reference.id || !this.sites.some(({ body }) => body.id === target)) return;
-    if (!this.planning || drive !== this.drive) this.clear();
+    if (!this.planning || drive !== this.drive || longCoast !== this.longCoast) this.clear();
     this.progress = 0;
-    this.sim.paused = true;
+    this.sim.clock.paused = true;
     this.planning = true;
     this.target = target;
     this.drive = drive;
-    if (this.worker || this.routes[target]) return;
+    this.longCoast = longCoast;
+    if (this.worker) return;
+    const nextTarget = () =>
+      this.routes[this.target]
+        ? this.sites.find(({ body }) => body.id !== this.sim.reference.id && !this.routes[body.id])?.body.id
+        : this.target;
+    const first = nextTarget();
+    if (!first) return;
     try {
       const worker = new Worker(new URL('../lib/flight/navigation.worker.ts', import.meta.url), { type: 'module' });
       this.worker = worker;
-      const send = (id: string) => worker.postMessage(this.sim.order(id, drive) satisfies Order);
-      let pending = target;
+      const send = (id: string) => worker.postMessage(this.sim.order(id, drive, longCoast) satisfies Order);
+      let pending = first;
       worker.onmessage = ({ data }: MessageEvent<Result>) => {
         if (worker !== this.worker) return;
         this.routes = { ...this.routes, [pending]: data };
         this.wake();
-        const next = this.routes[this.target]
-          ? this.sites.find(({ body }) => body.id !== this.sim.reference.id && !this.routes[body.id])?.body.id
-          : this.target;
+        const next = nextTarget();
         if (next) {
           pending = next;
           send(pending);
@@ -75,7 +84,7 @@ export class Navigation {
     }
   }
 
-  private stopWorker() {
+  stopWorker() {
     this.worker?.terminate();
     this.worker = null;
   }
@@ -91,22 +100,33 @@ export class Navigation {
     this.routes = {};
   }
 
-  execute() {
+  execute(hold = false) {
     const course = this.course;
-    if (!this.planning || !course) return;
-    this.sim.execute(course);
+    if (!this.planning || !course || !this.sim.execute(course, hold)) return false;
     this.clear();
+    return true;
+  }
+
+  refuel() {
+    if (!this.sim.refuel() || !this.planning) return;
+    this.clear();
+    this.plan(this.target, this.drive);
   }
 
   discard() {
-    if (!this.sim.course) return;
     this.clear();
+    if (!this.sim.course) return;
     this.target = this.sim.course.target;
     this.drive = this.sim.course.drive;
+    this.longCoast = this.sim.course.longCoast;
   }
 
   snapshot() {
-    const { reference, phase, paused, rate } = this.sim;
+    const {
+      reference,
+      phase,
+      clock: { paused, rate },
+    } = this.sim;
     let { state, gravity, attitude, burn } = this.sim;
     const course = this.course;
     let preview = null;
@@ -136,11 +156,14 @@ export class Navigation {
       burn,
       reference: reference.id,
       state,
+      fuel: preview && course ? fuelAt(course, state.elapsed) : this.sim.fuel,
+      liveFuel: this.sim.fuel,
       heading: attitude.heading,
       angles: attitude.angles(),
       planning: this.planning,
       target: this.target,
       drive: this.drive,
+      longCoast: this.longCoast,
       course,
       options: this.routes,
       error: selected && 'error' in selected ? selected.error : '',

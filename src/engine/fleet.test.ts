@@ -1,0 +1,191 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sol } from '../data/sol';
+import { J2000 } from '../lib/astro/constants';
+import { type Order, type Result, norm, planCourse, sampleCourse, stationAt } from '../lib/flight/navigation';
+import { Fleet } from './fleet';
+import { placeMarker, type Obstacle } from './ship-markers';
+
+class WorkerStub {
+  static instances: WorkerStub[] = [];
+  onmessage!: (event: { data: Result }) => void;
+  order!: Order;
+  terminate = vi.fn();
+  constructor() {
+    WorkerStub.instances.push(this);
+  }
+  postMessage(order: Order) {
+    this.order = structuredClone(order);
+  }
+  finish() {
+    this.onmessage({ data: { course: planCourse(sol, this.order) } });
+  }
+}
+
+beforeEach(() => vi.stubGlobal('Worker', WorkerStub));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  WorkerStub.instances.length = 0;
+});
+
+function fleetAtEarth() {
+  return new Fleet(sol, 'earth', J2000, () => {});
+}
+function finish() {
+  WorkerStub.instances.at(-1)!.finish();
+}
+function launchPair() {
+  const fleet = fleetAtEarth();
+  finish();
+  fleet.execute(true);
+  fleet.select(2);
+  fleet.selected.guidance.plan('mars', 3);
+  finish();
+  fleet.execute(false);
+  return fleet;
+}
+
+describe('fleet orders', () => {
+  it('can queue two independent departures at the same time and run them on one clock', () => {
+    const fleet = fleetAtEarth();
+    const [a, b] = fleet.ships;
+    expect(a.simulation.state.position).not.toEqual(b.simulation.state.position);
+    finish();
+    expect(b.simulation.execute(a.guidance.course!)).toBe(false);
+    fleet.execute(true);
+    fleet.clock.advance(0.1);
+    expect(fleet.clock.elapsed).toBe(0);
+    expect(fleet.snapshot().ships[0]).toMatchObject({ queued: true, target: 'moon', drive: 1 });
+    fleet.select(2);
+    b.guidance.plan('mars', 2);
+    finish();
+    fleet.execute(true);
+    expect(fleet.underway).toBe(2);
+    fleet.togglePause();
+    fleet.clock.rate = 3000;
+    fleet.clock.advance(0.1);
+    for (const { simulation: sim } of fleet.ships) {
+      expect(sim.state).toEqual(sampleCourse(sim.course!, 300));
+      expect(sim.jd).toBeCloseTo(J2000 + 300 / 86400, 8);
+    }
+    fleet.select(1);
+    expect(fleet.clock.paused).toBe(false);
+    expect(fleet.snapshot()).toMatchObject({ selected: 1, target: 'moon', drive: 1 });
+    fleet.select(2);
+    expect(fleet.snapshot()).toMatchObject({ selected: 2, target: 'mars', drive: 2 });
+  });
+
+  it('keeps forecasts and stale worker responses scoped to the issuing ship', () => {
+    const fleet = fleetAtEarth();
+    const [a, b] = fleet.ships;
+    const pending = WorkerStub.instances[0];
+    fleet.select(2);
+    expect(pending.terminate).toHaveBeenCalledOnce();
+    pending.finish();
+    expect(a.guidance.course).toBeNull();
+    expect(b.guidance.course).toBeNull();
+    b.guidance.plan('venus', 2.5);
+    finish();
+    fleet.select(1);
+    finish();
+    expect(fleet.snapshot()).toMatchObject({ target: 'moon', drive: 1 });
+    fleet.select(2);
+    expect(fleet.snapshot()).toMatchObject({ target: 'venus', drive: 2.5, course: { target: 'venus' } });
+    fleet.execute(false);
+    expect(a.guidance.course).toBeNull();
+    expect(a.guidance.planning).toBe(false);
+    fleet.clock.advance(0.1);
+    fleet.select(1);
+    expect(fleet.clock.paused).toBe(false);
+    expect(a.simulation.phase).toBe('parked');
+    expect(norm(a.simulation.relativePosition())).toBeCloseTo(a.simulation.launchRadius, 4);
+  });
+
+  it('previews peers at the same future instant and cancels without changing live states', () => {
+    const fleet = launchPair();
+    fleet.clock.advance(0.1);
+    const [a, b] = fleet.ships;
+    const before = fleet.ships.map((ship) => structuredClone(ship.simulation.state));
+    const previous = b.simulation.course;
+    b.guidance.plan('venus', 2);
+    finish();
+    expect(fleet.clock.paused).toBe(true);
+    b.guidance.scrub(0.02);
+    const snapshot = fleet.snapshot();
+    expect(snapshot.ships[0].position).toEqual(sampleCourse(a.simulation.course!, snapshot.state.elapsed).position);
+    expect(snapshot.ships[0].position).not.toEqual(before[0].position);
+    fleet.clock.advance(0.1);
+    b.guidance.discard();
+    expect(b.simulation.course).toBe(previous);
+    expect(fleet.ships.map((ship) => ship.simulation.state)).toEqual(before);
+  });
+
+  it('keeps a docked ship moving with its station and pauses only after the last arrival', () => {
+    const fleet = launchPair();
+    const [a, b] = fleet.ships;
+    const moon = a.simulation.course!;
+    const mars = b.simulation.course!;
+    fleet.select(1);
+    fleet.clock.rate = 4320000;
+    fleet.clock.advance(0.1);
+    expect(fleet.underway).toBe(1);
+    expect(fleet.clock.paused).toBe(false);
+    expect(a.simulation.reference.id).toBe('moon');
+    const station = stationAt(a.simulation.gravity, 'moon', fleet.clock.elapsed, [0, 0, 0], moon.slot);
+    expect(a.simulation.state.position).toEqual(station.state.position);
+    expect(a.simulation.state.velocity).toEqual(station.state.velocity);
+    expect(a.simulation.state.position).not.toEqual(moon.samples.at(-1)!.position);
+    expect(b.simulation.state.elapsed).toBe(a.simulation.state.elapsed);
+    for (let i = 0; i < 50 && !fleet.clock.paused; i++) fleet.clock.advance(0.1);
+    expect(fleet.clock.paused).toBe(true);
+    expect(fleet.clock.elapsed).toBe(mars.arrival);
+    expect(b.simulation.reference.id).toBe('mars');
+    a.guidance.plan('earth', 1);
+    finish();
+    expect(a.guidance.course!.samples[0].position).toEqual(a.simulation.state.position);
+  });
+
+  it('adds and restarts only the selected ship at the current epoch', () => {
+    const fleet = launchPair();
+    fleet.clock.advance(0.1);
+    const original = fleet.ships.map((ship) => ship.simulation.course);
+    fleet.add('sun');
+    expect(fleet.ships).toHaveLength(2);
+    fleet.add('mars');
+    expect(fleet.clock.paused).toBe(true);
+    expect(fleet.selected.simulation.reference.id).toBe('mars');
+    expect(fleet.selected.simulation.state.elapsed).toBe(fleet.clock.elapsed);
+    finish();
+    fleet.execute(false);
+    fleet.clock.advance(0.1);
+    fleet.restart();
+    expect(fleet.selected.simulation.state.elapsed).toBe(fleet.clock.elapsed);
+    expect(fleet.selected.simulation.course).toBeNull();
+    expect(fleet.clock.ships.size).toBe(3);
+    expect(fleet.ships.slice(0, 2).map((ship) => ship.simulation.course)).toEqual(original);
+    fleet.dispose();
+    expect(fleet.clock.ships.size).toBe(0);
+    expect(WorkerStub.instances.at(-1)!.terminate).toHaveBeenCalled();
+  });
+
+  it('plays the same automatic trajectory independent of selection', () => {
+    const fleet = launchPair();
+    const [a, b] = fleet.ships;
+    for (let i = 0; i < 800 && !fleet.clock.paused; i++) {
+      fleet.select((i % 2) + 1);
+      fleet.clock.advance(0.1);
+      expect(a.simulation.state.elapsed).toBe(b.simulation.state.elapsed);
+    }
+    expect(fleet.underway).toBe(0);
+    expect(fleet.clock.paused).toBe(true);
+  });
+});
+
+it('separates co-located ship hit targets on a phone', () => {
+  const occupied: Obstacle[] = [{ x: 160, y: 260, radius: 20 }];
+  for (let i = 0; i < 8; i++) {
+    const [x, y] = placeMarker([160, 260], occupied, 320, 568);
+    for (const other of occupied)
+      expect(Math.hypot(x - other.x, y - other.y)).toBeGreaterThanOrEqual(22 + other.radius);
+    occupied.push({ x, y, radius: 25 });
+  }
+});

@@ -5,13 +5,15 @@ import type { Body } from '../lib/astro/types';
 import type { Course } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import type { FlightSnapshot } from './flight';
+import { ShipMarkers, type Obstacle } from './ship-markers';
 
 type Point = [number, number];
 const zero: Vec3 = [0, 0, 0];
 const cyan = '#6ce7ff';
+const lilac = '#b9acff';
 const gold = '#ffb463';
 const grey = '#a4b9d1';
-const moonPair = (a: string, b: string) => [a, b].every((id) => id === 'earth' || id === 'moon');
+export const moonPair = (a: string, b: string) => [a, b].every((id) => id === 'earth' || id === 'moon');
 
 function orbit(body: Body, jd: number) {
   const elements = elementsAt(body.orbit!, jd);
@@ -29,6 +31,7 @@ function orbit(body: Body, jd: number) {
 /** Orthographic ecliptic projection. Keep the local Earth–Moon chart in a
  * translating Earth frame so the Sun's motion doesn't dominate the plot. */
 export class NavigationChart {
+  private readonly markers: ShipMarkers;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly earth = new Image();
   private readonly sky = document.createElement('canvas');
@@ -40,6 +43,7 @@ export class NavigationChart {
   private moved = false;
   private status?: FlightSnapshot;
   private wide = false;
+  private sunFrame = false;
   private width = 0;
   private height = 0;
   private zoom = 1;
@@ -47,10 +51,13 @@ export class NavigationChart {
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
+    markers: HTMLDivElement,
     private readonly select: (id: string) => void,
+    selectShip: (id: number) => void,
     private readonly widen: () => void,
     private readonly systems: () => void,
   ) {
+    this.markers = new ShipMarkers(markers, selectShip);
     this.ctx = canvas.getContext('2d')!;
     this.earth.onload = () => this.draw();
     this.earth.src = '/bluemarble-2048.png';
@@ -113,10 +120,14 @@ export class NavigationChart {
     );
   }
 
-  update(status: FlightSnapshot, wide: boolean) {
-    const reset = wide !== this.wide || (status.target !== this.status?.target && !wide);
+  update(status: FlightSnapshot, wide: boolean, sunFrame: boolean) {
+    const reset =
+      sunFrame !== this.sunFrame ||
+      wide !== this.wide ||
+      (!wide && (status.target !== this.status?.target || status.selected !== this.status?.selected));
     this.status = status;
     this.wide = wide;
+    this.sunFrame = sunFrame;
     if (reset) this.fit();
     else this.draw();
   }
@@ -271,34 +282,74 @@ export class NavigationChart {
     const s = this.status;
     const { width: w, height: h, ctx: c, wide } = this;
     if (!s || !w || !h || s.camera !== 'map') return;
-    const course = s.course;
+    const docked = s.phase === 'arrived' && !s.planning;
+    // Once the ship is docked the station continues to move. Frame today's
+    // positions, rather than the historical end of its last flight.
+    const course = docked ? null : s.course;
     const body = (id: string) => s.bodies.find((site) => site.body.id === id)!;
-    const origin = course?.origin ?? s.reference;
-    const local = !wide && moonPair(origin, s.target);
+    const origin = s.course?.origin ?? s.reference;
+    const local = !wide && !this.sunFrame && moonPair(origin, s.target);
     const earth = body('earth').position;
     const base = local ? earth : zero;
     const start = course
       ? subtract(course.samples[0].position, local ? course.earthPath[0] : zero)
-      : subtract(s.state.position, base);
+      : subtract(docked ? body(origin).position : s.state.position, base);
     const end = course
       ? subtract(course.samples.at(-1)!.position, local ? course.earthPath.at(-1)! : zero)
       : subtract(body(s.target).position, base);
     const [dx, dy] = subtract(end, start);
     const narrow = w < 760;
     const low = h < 510;
-    const centreX = w / 2 - (low ? 100 : narrow ? 12 : 0);
+    const centreX = w / 2 - (low ? 114 : narrow ? 12 : 0) + (!wide && !local && w >= 1080 ? 70 : 0);
     const compact = w <= 580 && !low;
-    const centreY = h / 2 + (low ? 12 : compact ? -42 : -8);
+    const centreY = h / 2 + (low ? 12 : compact ? -61 : -23);
     const spanX = Math.max(100, (w - (low ? 262 : 0)) * (narrow && !low ? 0.47 : 0.63));
-    const spanY = compact ? Math.max(55, (h - 475) * 0.82) : Math.max(75, (h - (low ? 120 : 278)) * 0.4);
+    const spanY = compact ? Math.max(55, (h - 500) * 0.78) : Math.max(75, (h - (low ? 120 : 278)) * 0.4);
     const angle = wide ? 0 : Math.atan2(spanY, spanX) - Math.atan2(dy, dx);
-    const extent = Math.max(1.75 * AU_KM, Math.hypot(...start) * 1.12, Math.hypot(...end) * 1.12);
-    const fit = wide
+    let extent = Math.max(1.75 * AU_KM, Math.hypot(...start) * 1.12, Math.hypot(...end) * 1.12);
+    if (wide)
+      for (const ship of s.ships) {
+        extent = Math.max(extent, Math.hypot(...ship.position) * 1.12);
+        if (ship.course && ship.phase !== 'arrived')
+          extent = Math.max(extent, Math.hypot(...ship.course.samples.at(-1)!.position) * 1.12);
+      }
+    let fit = wide
       ? Math.min(w - (low ? 285 : 76), h - (low ? 98 : compact ? 365 : 256)) / (2 * extent)
       : Math.hypot(spanX, spanY) / Math.max(1, Math.hypot(dx, dy));
+    let midX = wide ? 0 : (start[0] + end[0]) / 2;
+    let midY = wide ? 0 : (start[1] + end[1]) / 2;
+    if (course && !wide) {
+      // A planet can sweep far outside the chord between launch and capture.
+      // Fit all three paths in the rotated plane, once per chart projection.
+      const c = Math.cos(angle),
+        d = Math.sin(angle);
+      let left = Infinity,
+        right = -Infinity,
+        bottom = Infinity,
+        top = -Infinity;
+      const include = (p: Vec3, i: number) => {
+        const [x, y] = subtract(p, local ? course.earthPath[i] : zero);
+        const u = x * c - y * d,
+          v = x * d + y * c;
+        left = Math.min(left, u);
+        right = Math.max(right, u);
+        bottom = Math.min(bottom, v);
+        top = Math.max(top, v);
+      };
+      course.samples.forEach((point, i) => {
+        include(point.position, i);
+        include(course.originPath[i], i);
+        include(course.targetPath[i], i);
+      });
+      const u = (left + right) / 2,
+        v = (bottom + top) / 2;
+      midX = u * c + v * d;
+      midY = v * c - u * d;
+      const usableWidth = w - (low ? 390 : compact ? 137 : w >= 1080 ? 435 : 175);
+      const usableHeight = h - (low ? 194 : compact ? 505 : 390);
+      fit = Math.min(fit, Math.max(115, usableWidth) / (right - left), Math.max(55, usableHeight) / (top - bottom));
+    }
     const scale = fit * this.zoom;
-    const midX = wide ? 0 : (start[0] + end[0]) / 2;
-    const midY = wide ? 0 : (start[1] + end[1]) / 2;
     const cos = Math.cos(angle) * scale;
     const sin = Math.sin(angle) * scale;
     const project = ([x, y]: Vec3): Point => [
@@ -332,8 +383,10 @@ export class NavigationChart {
       if (!this.orbits.has(b.id)) this.orbits.set(b.id, orbit(b, s.jd));
       this.line(this.orbits.get(b.id)!.map(project), '#87acce3d', 1);
     }
+    const obstacles: Obstacle[] = [];
     if (!local) {
       const sun = project(zero);
+      obstacles.push({ x: sun[0], y: sun[1], radius: 13 });
       this.circle(sun, 17, '#ffb33918');
       this.circle(sun, 10, '#ffc35d88');
       this.circle(sun, 7, '#fff1b2');
@@ -346,19 +399,37 @@ export class NavigationChart {
         if ('course' in result && result.course !== course) this.line(path(result.course), '#77d7ed75', 1.25, [4, 6]);
       }
     }
-    let turn: Point | undefined;
+    // Committed orders of other ships use their hull colours. Dashed cyan
+    // paths above are only suggestions for the selected ship.
+    for (const ship of s.ships) {
+      if (ship.id === s.selected || !ship.course || ship.phase === 'arrived') continue;
+      const points = path(ship.course);
+      this.line(points, ship.colour + '24', 5);
+      this.line(points, ship.colour + 'bb', 1.5);
+    }
+    let futureOrigin: Point | undefined;
+    let launch: Point | undefined;
     let intercept: Point | undefined;
     if (course) {
       const points = path(course);
-      const flip = course.samples.findIndex((sample) => sample.elapsed >= course.flip);
+      const cutoff = course.samples.findIndex((sample) => sample.elapsed >= course.cutoff - 1e-6);
+      const brake = course.samples.findIndex((sample) => sample.elapsed >= course.brake - 1e-6);
       const depart = course.samples.findIndex((sample) => sample.elapsed >= course.departure);
-      turn = points[flip];
-      const track = course.targetPath.map((p, i) => project(subtract(p, local ? course.earthPath[i] : zero)));
-      this.line(track, '#d3ddffb0', 2, [3, 4]);
+      const track = (trajectory: Vec3[]) =>
+        trajectory.map((p, i) => project(subtract(p, local ? course.earthPath[i] : zero)));
+      const sourceTrack = track(course.originPath);
+      const targetTrack = track(course.targetPath);
+      this.line(sourceTrack, cyan + 'bd', 1.7, [5, 5]);
+      this.line(targetTrack, gold + 'd0', 1.7, [5, 5]);
+      futureOrigin = sourceTrack.at(-1);
+      if (!wide && futureOrigin) obstacles.push({ x: futureOrigin[0], y: futureOrigin[1], radius: 12 });
+      launch = points[depart];
+      this.circle(targetTrack[0], 4, '#080e19', gold);
       this.line(points.slice(0, depart + 1), grey, 1.5, [3, 4]);
       for (const [segment, colour] of [
-        [points.slice(depart, flip + 1), cyan],
-        [points.slice(flip), gold],
+        [points.slice(depart, cutoff + 1), cyan],
+        [points.slice(cutoff, brake + 1), lilac],
+        [points.slice(brake), gold],
       ] as const) {
         this.line(segment, colour + '19', 9);
         this.line(segment, colour + '38', 4.5);
@@ -386,7 +457,7 @@ export class NavigationChart {
               [2, 0],
               [-4, 4],
             ],
-            fraction < 0.5 ? cyan : gold,
+            lilac,
             2,
           );
           c.restore();
@@ -394,26 +465,36 @@ export class NavigationChart {
       }
     }
     const mainRadius = low ? 17 : narrow ? 21 : Math.min(44, w * 0.033);
+    const lunarFrame = !wide && this.sunFrame && moonPair(origin, s.target);
+    const moon = body('moon').position;
+    const pairDistance = Math.hypot(moon[0] - earth[0], moon[1] - earth[1]) * scale;
     const hiddenSatellite = !wide && (s.target === 'moon' || origin === 'moon') ? 'earth' : 'moon';
     for (const { body: b, position } of s.bodies) {
-      if ((local && !['moon', 'earth'].includes(b.id)) || (!local && b.id === hiddenSatellite && scale * 385000 < 27))
+      if (
+        (local && !['moon', 'earth'].includes(b.id)) ||
+        (!local && !lunarFrame && b.id === hiddenSatellite && scale * 385000 < 27)
+      )
         continue;
       const centre = project(subtract(position, base));
       const [x, y] = centre;
       if (x < -100 || x > w + 100 || y < -100 || y > h + 100) continue;
       if (!wide && b.id !== s.target && b.id !== origin && (x < 32 || x > w - 32 || y < 62 || (x < 240 && y < 155)))
         continue;
-      const selected = b.id === s.target;
+      const selected = b.id === s.target && (s.planning || s.phase !== 'parked');
       const source = b.id === origin;
       const important = !wide && (selected || source);
-      const radius = important ? mainRadius * (b.id === 'moon' ? 0.69 : 1) : selected || source ? 11 : 7;
+      const paired = lunarFrame && important;
+      const symbol = paired ? Math.min(mainRadius, Math.max(7, pairDistance * 0.36)) : mainRadius;
+      const radius = important ? symbol * (b.id === 'moon' ? 0.69 : 1) : selected || source ? 11 : 7;
       if (selected || (source && !wide)) {
         c.setLineDash([2, 4]);
         this.circle(centre, radius + 10, 'transparent', selected ? gold : cyan);
         c.setLineDash([]);
       }
+      obstacles.push({ x, y, radius: radius + 5 });
       this.globe(b, centre, radius, s.jd);
-      const above = selected && !wide;
+      const above = paired ? y < project(b.id === 'moon' ? earth : moon)[1] : selected && !wide;
+      obstacles.push({ x, y: y + (above ? -radius - 24 : radius + 23), radius: 14 });
       this.text(b.name, [x, y + (above ? -radius - 19 : radius + 28)], selected ? '#ffcc95' : '#def1ff', important);
       if (b.id !== s.reference) this.hits.push({ centre, id: b.id, radius: Math.max(22, radius + 12) });
     }
@@ -422,6 +503,11 @@ export class NavigationChart {
       // The enlarged planet symbols often hide the projected arrival point.
       this.circle(intercept, 7, '#05091288', gold);
       this.circle(intercept, 2.5, gold);
+      if (narrow && !low && h > 620) {
+        const target = project(subtract(body(s.target).position, base));
+        if (Math.hypot(x - target[0], y - target[1]) > 60)
+          this.text(body(s.target).body.name + ' at ETA', [x, y + (target[1] > y ? -16 : 24)], gold);
+      }
       if (!narrow && !low) {
         this.line(
           [
@@ -434,49 +520,35 @@ export class NavigationChart {
         this.text('RENDEZVOUS', [x + 50, y + 79], gold);
       }
     }
-    if (turn) {
-      const [x, y] = turn;
-      this.circle(turn, 7, '#0e1929', gold);
-      this.circle(turn, 2.5, gold);
-      if (!wide) {
-        this.line(
-          [
-            [x, y - 9],
-            [x, y - 32],
-            [x - 8, y - 40],
-          ],
-          '#ffba6b90',
-        );
-        this.text('FLIP', [x - 25, y - 44], gold);
+    if (launch && futureOrigin && course) {
+      const now = project(subtract(body(origin).position, base));
+      if (Math.hypot(now[0] - launch[0], now[1] - launch[1]) > mainRadius + 12) this.circle(launch, 5, '#081321', cyan);
+      if (Math.hypot(now[0] - futureOrigin[0], now[1] - futureOrigin[1]) > mainRadius + 14) {
+        this.circle(futureOrigin, 8, '#0c1826', cyan);
+        this.circle(futureOrigin, 3, cyan);
+        if (!wide && !low && h > 620) {
+          const y = futureOrigin[1] + (now[1] > futureOrigin[1] ? -16 : 24);
+          this.text(body(origin).body.name + ' at ETA', [futureOrigin[0], y], cyan);
+          obstacles.push({ x: futureOrigin[0], y: y - 5, radius: 20 });
+        }
       }
     }
-    const ship = project(subtract(s.state.position, base));
-    const heading = s.planning && !s.preview && course ? Math.atan2(course.outbound[1], course.outbound[0]) : s.heading;
-    c.save();
-    c.translate(...ship);
-    c.rotate(-heading - angle);
-    c.shadowColor = '#30ccff';
-    c.shadowBlur = 10;
-    if (s.burn) {
-      this.line(
-        [
-          [-6, 0],
-          [-14 - 4 * s.burn, 0],
-        ],
-        (s.preview ?? s.phase) === 'braking' ? gold : cyan,
-        3,
-      );
-    }
-    const arrow = new Path2D('M 13 0 L -9 -7 L -5 0 L -9 7 Z');
-    c.strokeStyle = '#081624';
-    c.lineWidth = 3;
-    c.stroke(arrow);
-    c.fillStyle = '#f2fcff';
-    c.fill(arrow);
-    c.restore();
+    this.markers.draw(
+      s,
+      angle,
+      w,
+      h,
+      obstacles,
+      (ship) => project(subtract(ship.position, base)),
+      (actual, display, colour) => {
+        this.line([actual, display], colour + 'a6', 1);
+        this.circle(actual, 2.5, colour);
+      },
+    );
+    if ((compact && h < 640) || (low && h <= 360)) return;
     const bar = compact && pitch > 90 ? pitch / 2 : pitch;
     const scaleX = low ? 75 : compact ? w - Math.max(bar, 65) - (h < 680 ? 65 : 20) : 25;
-    const scaleY = h - (low ? 22 : compact ? 232 : w < 1050 ? 185 : 36);
+    const scaleY = h - (low ? 22 : compact ? 267 : w < 1050 ? 215 : 36);
     this.line(
       [
         [scaleX, scaleY - 4],

@@ -3,7 +3,8 @@ import { equatorBasis } from '../astro/frames';
 import type { Vec3 } from '../astro/kepler';
 import type { Body, StarSystem } from '../astro/types';
 import { G, MAX_THRUST, launchable } from './controls';
-import { Propagator, type State, subtract } from './propagator';
+import { TANK_CAPACITY, availableDeltaV, propellant } from './fuel';
+import { Propagator, type StepCache, type State, subtract } from './propagator';
 
 export interface Order {
   epoch: number;
@@ -11,10 +12,12 @@ export interface Order {
   origin: string;
   target: string;
   drive: number;
+  longCoast: boolean;
+  fuel: number;
   /** A delay is safe only while still in the starting orbit. */
   parkingPeriod?: number;
-  /** Fixed longitude of the ship when already matched to a rotating station. */
-  stationLongitude?: number;
+  /** Station index when starting from a completed rendezvous. */
+  stationSlot?: number;
 }
 
 export type Waypoint = Pick<State, 'elapsed' | 'position' | 'velocity'>;
@@ -23,7 +26,12 @@ export interface Course {
   origin: string;
   target: string;
   drive: number;
+  longCoast: boolean;
+  startFuel: number;
+  fuelUsed: number;
+  deltaV: number;
   departure: number;
+  cutoff: number;
   flip: number;
   brake: number;
   arrival: number;
@@ -31,10 +39,12 @@ export interface Course {
   inbound: Vec3;
   samples: Waypoint[];
   /** Body paths at each sample, in the same inertial coordinates as the ship. */
+  originPath: Vec3[];
   targetPath: Vec3[];
   earthPath: Vec3[];
   altitude: number;
-  spinSpeed: number;
+  orbitSpeed: number;
+  slot: number;
   longitude: number;
   peakSpeed: number;
 }
@@ -45,161 +55,230 @@ export const norm = (v: Vec3) => Math.hypot(...v);
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const scale = (v: Vec3, k: number): Vec3 => [v[0] * k, v[1] * k, v[2] * k];
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const copy = (s: State): State => ({ ...s, position: [...s.position], velocity: [...s.velocity] });
+const copy = (s: Waypoint): State => ({ ...s, position: [...s.position], velocity: [...s.velocity], impact: null });
 export const stationRadius = (body: Body) => Math.max(2.15 * body.radiusKm, (body.rings?.outerKm ?? 0) * 1.2);
 
-/** Choose the nearest of eight co-rotating high stations. The pole already
- * includes the sign of retrograde spin. The prime meridian is illustrative. */
-export function stationAt(gravity: Propagator, id: string, elapsed: number, from: Vec3, fixedLongitude?: number) {
+/** Eight circular equatorial ports. The pole already encodes retrograde
+ * rotation. Longitude is measured relative to the spinning surface. */
+export function stationAt(gravity: Propagator, id: string, elapsed: number, from: Vec3, fixedSlot?: number) {
   const index = gravity.layout.indexOf(id);
   const { body, axis } = gravity.layout.nodes[index];
   const [x, y] = equatorBasis(axis);
-  const speed = body.rotationHours ? TAU / (3600 * Math.abs(body.rotationHours)) : 0;
   const radius = stationRadius(body);
-  const phase = ((gravity.epoch - J2000) * SECONDS_PER_DAY + elapsed) * speed;
+  const speed = Math.sqrt(gravity.mu[index] / radius);
+  const t = (gravity.epoch - J2000) * SECONDS_PER_DAY + elapsed;
+  const phase = ((t * speed) / radius) % TAU;
+  const spin = body.rotationHours ? (t * TAU) / (3600 * Math.abs(body.rotationHours)) : 0;
   gravity.seek(elapsed);
   const centre = gravity.position(3 * index);
   const approach = subtract(from, centre);
   const step = TAU / 8;
-  const longitude =
-    fixedLongitude === undefined
-      ? Math.round((Math.atan2(dot(approach, y), dot(approach, x)) - phase) / step) * step
-      : (fixedLongitude / 45) * step;
-  const angle = phase + longitude;
-  const c = radius * Math.cos(angle);
-  const s = radius * Math.sin(angle);
-  const position = add(centre, add(scale(x, c), scale(y, s)));
+  const closest = Math.round((Math.atan2(dot(approach, y), dot(approach, x)) - phase) / step);
+  const slot = fixedSlot ?? ((closest % 8) + 8) % 8;
+  const angle = phase + slot * step;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const position = add(centre, add(scale(x, c * radius), scale(y, s * radius)));
   const velocity = add(gravity.velocity(3 * index, elapsed), add(scale(x, -s * speed), scale(y, c * speed)));
   return {
     state: { elapsed, position, velocity, impact: null } satisfies State,
     altitude: radius - body.radiusKm,
-    spinSpeed: radius * speed,
-    longitude: (((Math.round(longitude / step) % 8) + 8) % 8) * 45,
+    orbitSpeed: speed,
+    slot,
+    longitude: (((((angle - spin) * 360) / TAU) % 360) + 360) % 360,
   };
 }
 
-/** Integrate from either end to the middle of the unpowered turn. Short steps
- * near the endpoints resolve steep gravity gradients. The same schedule on
- * each iteration makes the shooting residual smooth. */
-function halfArc(gravity: Propagator, start: State, middle: number, thrust: Vec3, samples?: State[]) {
+interface Schedule {
+  cache: StepCache;
+  cutoff: number;
+  middle: number;
+  brake: number;
+}
+
+/** Integrate one powered arc and the adjoining free coast. Use smaller
+ * steps close to each gravity well and split exactly at every drive event. */
+function halfArc(gravity: Propagator, start: State, times: Schedule, thrust: Vec3, samples?: State[]) {
   const state = copy(start);
   gravity.seek(start.elapsed);
-  const direction = Math.sign(middle - start.elapsed);
-  const cutoff = middle - (direction * FLIP_SECONDS) / 2;
-  const maxStep = Math.abs(cutoff - start.elapsed) / 160;
-  let step = 6;
-  while ((cutoff - state.elapsed) * direction > 1e-7) {
-    const dt = Math.min(step, maxStep, Math.abs(cutoff - state.elapsed));
-    gravity.step(state, direction * dt, ...thrust);
-    if (state.impact) return null;
-    samples?.push(copy(state));
-    step *= 1.07;
+  const direction = Math.sign(times.middle - start.elapsed);
+  const cutoff = direction === 1 ? times.cutoff : times.brake;
+  let step = 4;
+  for (const end of [cutoff, times.middle]) {
+    const powered = end === cutoff;
+    const max = Math.abs(end - state.elapsed) / (powered ? 40 : 175);
+    while ((end - state.elapsed) * direction > 1e-7) {
+      const dt = direction * Math.min(step, max, Math.abs(end - state.elapsed));
+      if (powered) gravity.step(state, dt, ...thrust, times.cache);
+      else gravity.step(state, dt, 0, 0, 0, times.cache);
+      if (state.impact) return null;
+      samples?.push(copy(state));
+      step = Math.abs(dt) * 1.1 + 1;
+    }
   }
-  gravity.step(state, middle - state.elapsed);
-  if (state.impact) return null;
-  samples?.push(copy(state));
   return state;
 }
 
-/** Solve for two sustained engine vectors. In free space these corrections
- * close the position and velocity gaps in one iteration. Shooting from both
- * ends keeps the target's gravity well on the correct side of the solution. */
-function solve(gravity: Propagator, start: State, end: State, split: number) {
-  const powered = end.elapsed - start.elapsed - FLIP_SECONDS;
-  const first = powered * split;
-  const last = powered - first;
-  const middle = start.elapsed + first + FLIP_SECONDS / 2;
-  const leftArm = (first + FLIP_SECONDS) / 2;
-  const rightArm = (last + FLIP_SECONDS) / 2;
-  let outbound: Vec3 = [0, 0, 0];
-  let inbound: Vec3 = [0, 0, 0];
-  let left: Waypoint = { ...start, position: add(start.position, scale(start.velocity, middle - start.elapsed)) };
-  let right: Waypoint = { ...end, position: add(end.position, scale(end.velocity, middle - end.elapsed)) };
-  for (let i = 0; i < 16; i++) {
+/** Match position and velocity in the middle of the ballistic coast.
+ * Solve for integrated engine delta-v, with both burn durations fixed.
+ * Applying the free-space inverse to the residual gives a well-scaled
+ * correction for both halves, including on very long journeys. */
+function solve(
+  gravity: Propagator,
+  start: State,
+  end: State,
+  first: number,
+  last: number,
+  escape: Vec3,
+  capture: Vec3,
+) {
+  const cutoff = start.elapsed + first;
+  const brake = end.elapsed - last;
+  const middle = (cutoff + brake) / 2;
+  const times: Schedule = { cutoff, middle, brake, cache: new Map() };
+  const leftArm = middle - start.elapsed - first / 2;
+  const rightArm = end.elapsed - middle - last / 2;
+  const correction = (left: Waypoint, right: Waypoint) => {
     const dv = subtract(right.velocity, left.velocity);
     const dp = subtract(right.position, left.position);
-    // Each burn changes velocity by a*t. Its contribution to midpoint
-    // displacement is that change times the arm from burn centre to flip.
-    outbound = add(outbound, scale(add(dp, scale(dv, rightArm)), 1 / (first * (leftArm + rightArm))));
-    inbound = add(inbound, scale(subtract(scale(dv, leftArm), dp), 1 / (last * (leftArm + rightArm))));
-    const a = halfArc(gravity, start, middle, outbound);
-    const b = halfArc(gravity, end, middle, inbound);
+    return [
+      ...scale(add(dp, scale(dv, rightArm)), 1 / (leftArm + rightArm)),
+      ...scale(subtract(scale(dv, leftArm), dp), 1 / (leftArm + rightArm)),
+    ];
+  };
+  let impulse = correction(
+    { ...start, position: add(start.position, scale(start.velocity, middle - start.elapsed)) },
+    { ...end, position: add(end.position, scale(end.velocity, middle - end.elapsed)) },
+  );
+  for (let i = 0; i < 3; i++) {
+    impulse[i] += escape[i];
+    impulse[i + 3] -= capture[i];
+  }
+  // Inverse Broyden updates learn the gravity correction without six extra
+  // full trajectory integrations at each iteration.
+  const matrix = impulse.map((_, i) => impulse.map((_, j) => Number(i === j)));
+  const apply = (v: number[]) => matrix.map((row) => row.reduce((sum, k, j) => sum + k * v[j], 0));
+  let previous: number[] | undefined;
+  let change: number[] = [];
+  for (let i = 0; i < 18; i++) {
+    const outbound = scale([impulse[0], impulse[1], impulse[2]], 1 / first);
+    const inbound = scale([impulse[3], impulse[4], impulse[5]], 1 / last);
+    const a = halfArc(gravity, start, times, outbound);
+    const b = halfArc(gravity, end, times, inbound);
     if (!a || !b) return null;
-    if (norm(subtract(a.position, b.position)) < 0.001 && norm(subtract(a.velocity, b.velocity)) < 1e-8)
-      return { outbound, inbound, middle };
-    left = a;
-    right = b;
+    if (norm(subtract(a.position, b.position)) < 0.0005 && norm(subtract(a.velocity, b.velocity)) < 1e-8)
+      return { outbound, inbound, times };
+    const residual = correction(a, b);
+    if (previous) {
+      const diff = previous.map((x, j) => x - residual[j]);
+      const predicted = apply(diff);
+      const denom = diff.reduce((sum, x) => sum + x * x, 0);
+      if (denom < 1e-30) return null;
+      matrix.forEach((row, j) => {
+        const error = (change[j] - predicted[j]) / denom;
+        for (let k = 0; k < 6; k++) row[k] += error * diff[k];
+      });
+    }
+    previous = residual;
+    change = apply(residual);
+    impulse = impulse.map((x, j) => x + change[j]);
+    if (!impulse.every(Number.isFinite)) return null;
   }
   return null;
 }
 
-function attempt(gravity: Propagator, order: Order, start: State, coast: State[]): Course | null {
+function attempt(gravity: Propagator, order: Order, start: State, wait: State[]): Course | null {
   const { origin, target, drive } = order;
   const limit = drive * G;
   const offset = gravity.layout.indexOf(target) * 3;
+  const earth = gravity.layout.indexOf('earth') * 3;
+  const source = gravity.layout.indexOf(origin) * 3;
   gravity.seek(start.elapsed);
   const delta = subtract(gravity.position(offset), start.position);
-  const relative = subtract(start.velocity, gravity.velocity(offset, start.elapsed));
   const range = norm(delta);
-  let split = 0.5;
-  let duration = 2 * Math.sqrt(range / limit) + norm(relative) / limit + FLIP_SECONDS;
-  if (!order.parkingPeriod && order.stationLongitude === undefined) {
-    // When replanning in transit, the ship may already have most of the
-    // speed it needs. Estimate unequal burn times along the line of sight.
-    const closing = dot(relative, delta) / range;
-    const turn = (limit * FLIP_SECONDS) / 2;
-    const peak = Math.sqrt(range * limit + closing ** 2 / 2 + turn ** 2) - turn;
-    if (peak <= closing) return null;
-    duration = (2 * peak - closing) / limit + FLIP_SECONDS;
-    split = (peak - closing) / (2 * peak - closing);
-  }
+  const local = range < 1_000_000;
+  // Choose a flight time, then solve for the actual burns, including all
+  // three components of the inherited departure and orbital arrival speeds.
+  const cruise = local ? 4 + 2 * (drive - 1) : 64 + 20 * (drive - 1);
+  const duration =
+    Math.max(range / cruise + cruise / limit, 6 * Math.sqrt(range / limit), 600) *
+    (order.longCoast ? (local ? 1.5 : 2) : 1);
+  const arrival = start.elapsed + duration;
+  const targetVelocity = gravity.velocity(offset, arrival);
+  const approach = add(start.position, scale(targetVelocity, duration));
+  const near = stationAt(gravity, target, arrival, approach);
+  const port = local ? stationAt(gravity, target, arrival, approach, (near.slot + 1) % 8) : near;
+  const end = port.state;
+  const mean = scale(subtract(end.position, start.position), 1 / duration);
+  const departureVelocity = gravity.velocity(source, start.elapsed);
+  const localVelocity = subtract(mean, departureVelocity);
+  const escapeSquared = (2 * gravity.mu[source / 3]) / norm(subtract(start.position, gravity.position(source)));
+  const escape = scale(
+    localVelocity,
+    Math.sqrt(1 + escapeSquared / Math.max(1e-8, dot(localVelocity, localVelocity))) - 1,
+  );
+  let first = Math.max(15, (norm(subtract(add(mean, escape), start.velocity)) + 1) / limit);
+  const arrivalVelocity = subtract(mean, targetVelocity);
+  const captureSquared = (2 * gravity.mu[offset / 3]) / stationRadius(gravity.layout.nodes[offset / 3].body);
+  const capture = scale(
+    arrivalVelocity,
+    Math.sqrt(1 + captureSquared / Math.max(1e-8, dot(arrivalVelocity, arrivalVelocity))) - 1,
+  );
+  let last = Math.max(15, (norm(subtract(add(mean, capture), end.velocity)) + 1) / limit);
   for (let pass = 0; pass < 6; pass++) {
-    const arrival = start.elapsed + duration;
-    const { state: end, altitude, spinSpeed, longitude } = stationAt(gravity, target, arrival, start.position);
-    const solution = solve(gravity, start, end, split);
-    if (!solution) return null;
-    const { outbound, inbound, middle } = solution;
-    const ratio = Math.max(norm(outbound), norm(inbound)) / limit;
-    if (ratio > 1 || (pass === 0 && ratio < 0.94)) {
-      duration *= Math.sqrt(ratio / 0.985);
+    if (first + last > duration * 0.35 || duration - first - last < FLIP_SECONDS) return null;
+    const result = solve(gravity, start, end, first, last, escape, capture);
+    if (!result) return null;
+    const { outbound, inbound, times } = result;
+    const a = norm(outbound) / limit;
+    const b = norm(inbound) / limit;
+    if (Math.max(a, b) > 1 || (pass === 0 && Math.min(a, b) < 0.8)) {
+      first = Math.max(1, first * a * 1.04);
+      last = Math.max(1, last * b * 1.04);
       continue;
     }
-    // A turn must switch to an opposing burn. Do not silently substitute
-    // two braking burns or fly through the destination and double back.
-    if (dot(outbound, inbound) >= 0 || dot(inbound, delta) >= 0) return null;
-    const samples = [...coast];
+    const samples = [...wait];
     const reverse = [end];
-    if (!halfArc(gravity, start, middle, outbound, samples) || !halfArc(gravity, end, middle, inbound, reverse))
+    if (!halfArc(gravity, start, times, outbound, samples) || !halfArc(gravity, end, times, inbound, reverse))
       return null;
-    reverse.pop(); // both arcs share the same midpoint
+    reverse.pop();
     samples.push(...reverse.reverse());
+    const originPath: Vec3[] = [];
     const targetPath: Vec3[] = [];
     const earthPath: Vec3[] = [];
-    const earth = gravity.layout.indexOf('earth') * 3;
     let peakSpeed = 0;
     for (const point of samples) {
       gravity.seek(point.elapsed);
+      originPath.push(gravity.position(source));
       targetPath.push(gravity.position(offset));
       earthPath.push(gravity.position(earth));
       peakSpeed = Math.max(peakSpeed, norm(point.velocity));
     }
+    const deltaV = norm(outbound) * (times.cutoff - start.elapsed) + norm(inbound) * (arrival - times.brake);
     return {
       origin,
       target,
       drive,
+      longCoast: order.longCoast,
       departure: start.elapsed,
-      flip: middle - FLIP_SECONDS / 2,
-      brake: middle + FLIP_SECONDS / 2,
+      cutoff: times.cutoff,
+      flip: times.brake - FLIP_SECONDS,
+      brake: times.brake,
       arrival,
       outbound,
       inbound,
       samples,
+      originPath,
       targetPath,
       earthPath,
-      altitude,
-      spinSpeed,
-      longitude,
+      altitude: port.altitude,
+      orbitSpeed: port.orbitSpeed,
+      slot: port.slot,
+      longitude: port.longitude,
       peakSpeed,
+      startFuel: order.fuel,
+      deltaV,
+      fuelUsed: propellant(order.fuel, deltaV),
     };
   }
   return null;
@@ -211,36 +290,42 @@ export function planCourse(system: StarSystem, order: Order): Course {
   if (!destination || !launchable(destination) || origin === target || state.impact)
     throw new Error('Choose a different planet or the Moon.');
   if (!(drive >= 1 && drive * G <= MAX_THRUST)) throw new Error('Choose a drive setting from 1 to 3 G.');
+  if (!(order.fuel >= 0 && order.fuel <= TANK_CAPACITY)) throw new Error('Invalid fuel load.');
+  const budget = availableDeltaV(order.fuel);
   const gravity = new Propagator(system, epoch);
   const start = copy(state);
-  const coast = [copy(start)];
-  // A planet can block the departure. Sample other windows along the initial orbit.
-  for (let window = 0; window < 8; window++) {
-    const course = attempt(gravity, order, start, coast);
-    if (course) return course;
-    if (order.stationLongitude !== undefined) {
-      // Hold the previous station until the planet rotates clear of the course.
-      const body = gravity.layout.nodes[gravity.layout.indexOf(origin)].body;
-      if (!body.rotationHours) break;
-      for (let i = 0; i < 32; i++) {
-        const t = start.elapsed + (Math.abs(body.rotationHours) * 3600) / 256;
-        const next = stationAt(gravity, origin, t, start.position, order.stationLongitude);
-        Object.assign(start, next.state);
-        coast.push(copy(start));
-      }
-      continue;
+  const wait = [copy(start)];
+  let needed = Infinity;
+  const windows = parkingPeriod || order.stationSlot !== undefined ? 8 : 1;
+  for (let window = 0; window < windows; window++) {
+    const course = attempt(gravity, order, start, wait);
+    if (course) {
+      if (course.deltaV <= budget) return course;
+      needed = Math.min(needed, course.deltaV);
     }
-    if (!parkingPeriod) break;
+    if (window + 1 === windows) break;
     gravity.seek(start.elapsed);
-    const until = start.elapsed + parkingPeriod / 8;
+    const i = gravity.layout.indexOf(origin);
+    const period = parkingPeriod ?? TAU * Math.sqrt(stationRadius(gravity.layout.nodes[i].body) ** 3 / gravity.mu[i]);
+    const until = start.elapsed + period / windows;
     while (start.elapsed < until) {
-      gravity.step(start, Math.min(20, until - start.elapsed));
+      if (order.stationSlot !== undefined) {
+        const next = stationAt(
+          gravity,
+          origin,
+          Math.min(until, start.elapsed + period / 192),
+          start.position,
+          order.stationSlot,
+        );
+        Object.assign(start, next.state);
+      } else gravity.step(start, Math.min(20, until - start.elapsed));
       if (start.impact) break;
-      if (start.elapsed === until || start.elapsed - coast.at(-1)!.elapsed >= parkingPeriod / 180)
-        coast.push(copy(start));
+      if (start.elapsed === until || start.elapsed - wait.at(-1)!.elapsed >= period / 200) wait.push(copy(start));
     }
     if (start.impact) break;
   }
+  if (Number.isFinite(needed))
+    throw new Error('Insufficient fuel. Need ' + needed.toFixed(1) + ' km/s Δv, have ' + budget.toFixed(1) + '.');
   throw new Error('No clear course at this thrust. Try another setting or destination.');
 }
 
@@ -255,8 +340,8 @@ export function sampleCourse(course: Course, elapsed: number): State {
     if (samples[m].elapsed <= elapsed) lo = m;
     else hi = m;
   }
-  if (elapsed <= samples[0].elapsed) return { ...samples[0], impact: null };
-  if (elapsed >= course.arrival) return { ...samples.at(-1)!, impact: null };
+  if (elapsed <= samples[0].elapsed) return copy(samples[0]);
+  if (elapsed >= course.arrival) return copy(samples.at(-1)!);
   const a = samples[lo];
   const b = samples[hi];
   const dt = b.elapsed - a.elapsed;
