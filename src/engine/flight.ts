@@ -16,6 +16,7 @@ import { Fleet } from './fleet';
 import { AU_KM } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import type { StarSystem } from '../lib/astro/types';
+import type { Course } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 
 export interface FlightSnapshot extends ReturnType<Fleet['snapshot']> {
@@ -25,10 +26,13 @@ export interface FlightSnapshot extends ReturnType<Fleet['snapshot']> {
 export interface FlightControls {
   pause(): void;
   watch(run: boolean): void;
+  endWatch(): void;
   setRate(rate: number): void;
   camera(view: FlightCamera): void;
   plan(target: string, drive: number, longCoast?: boolean): void;
   scrub(progress: number): void;
+  togglePreview(): void;
+  onMapFrame(render: (status: FlightSnapshot) => void): () => void;
   execute(hold?: boolean): void;
   selectShip(id: number): void;
   addShip(site: string): void;
@@ -84,6 +88,12 @@ export class FlightLayer {
   }
 
   camera: FlightCamera = 'map';
+  mapFrame?: (status: FlightSnapshot) => void;
+  private readonly centre = new Vector3();
+  private readonly boom = new Vector3();
+  private readonly up = new Vector3();
+  private drawnCourse?: Course;
+  private firstPoint = 0;
   private readonly origin: Vec3 = [0, 0, 0];
   private readonly craft = new Map<number, ReturnType<typeof makeShip>>();
   private readonly target: FlightMarker;
@@ -125,8 +135,8 @@ export class FlightLayer {
       const formation = this.fleet.selected.formation;
       if (formation && !this.fleet.assembling) {
         const members = this.fleet.ships.filter((s) => s.formation === formation);
-        const centre = new Vector3();
-        for (const member of members) centre.add(new Vector3(...this.fleet.relativePosition(member)));
+        const centre = this.centre.set(0, 0, 0);
+        for (const member of members) centre.add(this.boom.fromArray(this.fleet.relativePosition(member)));
         centre.divideScalar(members.length);
         centre.toArray(this.origin);
         return this.input.distance;
@@ -148,12 +158,10 @@ export class FlightLayer {
   chase(camera: PerspectiveCamera) {
     const { polar, azimuth } = this.input;
     const q = this.simulation.attitude.orientation;
-    const offset = new Vector3(
-      -Math.sin(polar) * Math.cos(azimuth),
-      Math.sin(polar) * Math.sin(azimuth),
-      Math.cos(polar),
-    ).applyQuaternion(q);
-    const up = new Vector3(0, 0, 1).applyQuaternion(q);
+    const offset = this.boom
+      .set(-Math.sin(polar) * Math.cos(azimuth), Math.sin(polar) * Math.sin(azimuth), Math.cos(polar))
+      .applyQuaternion(q);
+    const up = this.up.set(0, 0, 1).applyQuaternion(q);
     camera.position.set(offset.x, offset.z, -offset.y);
     camera.up.set(up.x, up.z, -up.y);
   }
@@ -193,7 +201,8 @@ export class FlightLayer {
     // The 3D camera stays at the live ship while planning a future leg.
     const target = gravity.layout.indexOf(this.guidance.appending ? sim.course!.target : this.guidance.target);
     const origin = gravity.position(3 * gravity.layout.indexOf(sim.reference.id));
-    this.target.label.data = gravity.layout.nodes[target].body.name;
+    const name = gravity.layout.nodes[target].body.name;
+    if (this.target.label.data !== name) this.target.label.data = name;
     this.target.place(subtract(gravity.position(target * 3), origin), this.origin, distance, camera, width, height);
 
     const course = this.guidance.appending ? sim.course : this.guidance.course;
@@ -201,23 +210,33 @@ export class FlightLayer {
     if (course && this.route.visible) {
       const geometry = this.route.geometry;
       let points = geometry.getAttribute('position');
-      if (!points || points.count < course.samples.length + 1) {
+      if (!(points instanceof BufferAttribute) || points.count < course.samples.length + 1) {
         geometry.dispose();
         points = new BufferAttribute(new Float32Array((course.samples.length + 1) * 3), 3);
         geometry.setAttribute('position', points);
       }
+      // Keep the solved path in a fixed frame. Translate it as a whole
+      // and upload just the vertex joining the ship to its remaining path.
       const local = [course.origin, course.target].every((id) => id === 'earth' || id === 'moon');
-      const earth = gravity.position(gravity.layout.indexOf('earth') * 3);
-      points.setXYZ(0, ...pos);
-      let count = 1;
-      course.samples.forEach((point, i) => {
-        if (point.elapsed <= sim.state.elapsed) return;
-        const p = subtract(point.position, origin);
-        if (local) for (let j = 0; j < 3; j++) p[j] += earth[j] - course.earthPath[i][j];
-        points.setXYZ(count++, ...p);
-      });
+      const earth = local ? gravity.position(gravity.layout.indexOf('earth') * 3) : null;
+      const anchor = course.samples[0].position;
+      if (course !== this.drawnCourse) {
+        this.drawnCourse = course;
+        this.firstPoint = 0;
+        course.samples.forEach((point, i) => {
+          const p = subtract(point.position, local ? course.earthPath[i] : anchor);
+          points.setXYZ(i + 1, ...p);
+        });
+        points.clearUpdateRanges();
+        points.addUpdateRange(0, 3 * (course.samples.length + 1));
+      }
+      const offset = this.route.position.fromArray(earth ?? anchor).sub(this.boom.fromArray(origin));
+      while (this.firstPoint < course.samples.length && course.samples[this.firstPoint].elapsed <= sim.state.elapsed)
+        this.firstPoint++;
+      points.setXYZ(this.firstPoint, pos[0] - offset.x, pos[1] - offset.y, pos[2] - offset.z);
+      points.addUpdateRange(3 * this.firstPoint, 3);
       points.needsUpdate = true;
-      geometry.setDrawRange(0, count);
+      geometry.setDrawRange(this.firstPoint, course.samples.length + 1 - this.firstPoint);
     }
   }
 

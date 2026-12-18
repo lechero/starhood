@@ -3,6 +3,8 @@ import { sol } from '../data/sol';
 import { J2000 } from '../lib/astro/constants';
 import { type Order, type Result, norm, planCourse, sampleCourse, stationAt } from '../lib/flight/navigation';
 import { blueprint } from '../lib/flight/shipyard';
+import { combatFrame } from './combat-chart';
+import { bearing, autoRange, radarDial, zoomRange } from './scope';
 import { Fleet } from './fleet';
 import { placeMarker, type Obstacle } from './ship-markers';
 
@@ -44,6 +46,72 @@ function launchPair() {
   fleet.execute(false);
   return fleet;
 }
+
+describe('radar on the navigation chart', () => {
+  it('keeps the command ship fixed and preserves bearings at different ranges', () => {
+    const fleet = fleetAtEarth();
+    fleet.targetHostile(1);
+    const s = { ...fleet.snapshot(), camera: 'map' as const };
+    const dial = radarDial(1440, 900, 676);
+    expect(autoRange(null)).toBe(40000);
+    expect(autoRange(13000)).toBe(20000);
+    expect(zoomRange(20000, 2)).toBe(10000);
+    expect(zoomRange(2500, 2)).toBe(2500);
+    expect(zoomRange(6000000, 0.5)).toBe(6000000);
+    const first = combatFrame(s, 1440, 900, 1, [0, 0], false, { ...dial, range: 20000 });
+    const second = combatFrame(s, 1440, 900, 1, [0, 0], false, { ...dial, range: 10000 });
+    expect(first.project(first.ship)).toEqual([dial.x, dial.y]);
+    expect(second.project(second.ship)).toEqual([dial.x, dial.y]);
+    expect(first.angle).toBe(0);
+    expect(second.scale).toBe(first.scale * 2);
+    expect(first.target?.number).toBe(1);
+    const [x, y] = first.project(first.other);
+    expect(bearing(first.ship, first.other)).toBe(bearing([0, 0, 0], [x - dial.x, dial.y - y, 0]));
+  });
+
+  it('returns to a paused orbit after a listening watch and keeps the selected contact', () => {
+    const fleet = fleetAtEarth();
+    fleet.targetHostile(2);
+    fleet.watch(true);
+    fleet.clock.advance(0.1);
+    fleet.endWatch();
+    expect(fleet.snapshot()).toMatchObject({ paused: true, fleetTime: 4.5, combat: { target: 2 } });
+    fleet.clock.advance(0.1);
+    expect(fleet.clock.elapsed).toBe(4.5);
+  });
+
+  it('resuming a course on radar preserves the flight clock and orders when leaving', () => {
+    const radar = fleetAtEarth();
+    finish();
+    radar.execute(true);
+    const normal = fleetAtEarth();
+    finish();
+    normal.execute(false);
+    radar.watch(true);
+    for (let i = 0; i < 50; i++) {
+      if (i === 40) radar.endWatch();
+      radar.clock.advance(0.1);
+      normal.clock.advance(0.1);
+    }
+    expect(radar.clock.paused).toBe(false);
+    expect(radar.clock.elapsed).toBe(normal.clock.elapsed);
+    expect(radar.snapshot().phase).toBe('coasting');
+  });
+
+  it('disallows live watch and weapons while previewing a draft', () => {
+    const fleet = fleetAtEarth();
+    finish();
+    fleet.targetHostile(1);
+    fleet.selected.guidance.togglePreview();
+    fleet.watch(true);
+    expect(fleet.clock.paused).toBe(true);
+    expect(fleet.launchMissile()).toBe(false);
+    expect(fleet.fireBattery()).toBe(false);
+    fleet.selected.guidance.advancePreview(3);
+    expect(fleet.pulse()).toBe(false);
+    expect(fleet.snapshot().fleetTime).toBe(0);
+  });
+});
 
 describe('fleet orders', () => {
   it('can queue two independent departures at the same time and run them on one clock', () => {

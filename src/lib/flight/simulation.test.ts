@@ -60,7 +60,11 @@ describe('command flight', () => {
   it('can change course without teleporting and continue after arrival', () => {
     const sim = earthFlight();
     sim.execute(planCourse(sol, sim.order('moon', 1)));
-    for (let n = 0; n < 40; n++) sim.clock.advance(0.1);
+    // Keep the departure geometry fixed independently of Auto playback easing.
+    sim.clock.rate = 67000;
+    sim.clock.advance(0.1);
+    sim.clock.rate = 0;
+    expect(sim.state.elapsed).toBe(6700);
     sim.clock.paused = true;
     const start = structuredClone(sim.state);
     const p = planCourse(sol, sim.order('mars', 2));

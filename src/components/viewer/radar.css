@@ -1,0 +1,140 @@
+/* Radar shares the chart, zoom rail and weapons dock with navigation. */
+.is-radar .nav-chart { cursor: default; }
+.radar-time, .radar-course { white-space: nowrap; }
+.radar-course { color: #c4b8ff; }
+@media (max-width:950px),(max-height:510px) {
+  .radar-time, .radar-course { display: none; }
+}
+.sh-flight .nav-frame.radar-range {
+  font: 11px var(--font-mono);
+  color: #a4eaff;
+  border: 1px solid #6bdfff36;
+  background: #102437;
+}
+.sh-flight .nav-views button:disabled { opacity: .46; }
+.sh-flight .radar-contacts, .sh-flight .battle-dock {
+  background: linear-gradient(125deg,#102134f5,#0a1424fa 70%);
+  border-color: #83b9e343;
+}
+.radar-contacts {
+  position: absolute;
+  top: calc(var(--top) + 171px);
+  right: var(--right);
+  width: 258px;
+  padding: 14px;
+  font: 12px var(--font-sans);
+  pointer-events: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.radar-contacts header, .radar-ship > span, .radar-ship strong, .radar-solution strong, .radar-solution > span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.radar-contacts header { font-size: 13px; font-weight: 550; margin-bottom: 10px; }
+.radar-contacts header b, .radar-ship b, .radar-solution b { font: 11px var(--font-mono); color: #d3ebff; }
+.radar-contacts header b { color: #ff9a94; }
+.radar-tracks { display: grid; gap: 4px; }
+.radar-tracks button {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.65fr;
+  text-align: left;
+  min-height: 40px;
+  padding: 7px 10px;
+  align-items: center;
+  background: #152539;
+  color: #c1d0e6;
+  font: 11px var(--font-mono);
+  border-radius: 6px;
+}
+.radar-tracks button span:last-child { text-align: right; }
+.radar-tracks button b { color: #ff8c90; font-size: 12px; }
+.radar-tracks button.stale b { color: #ffc17c; }
+.sh-flight .radar-tracks [aria-pressed=true] {
+  background: #49263194;
+  color: #ffd2cd;
+  box-shadow: inset 0 0 0 1px #ff8c90a6;
+}
+.radar-solution, .radar-ship { color: #b7c8dc; font-size: 12px; display: grid; gap: 7px; }
+.radar-solution { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--color-line); }
+.radar-solution strong, .radar-ship strong { color: var(--color-fg); font-weight: 550; }
+.radar-solution strong span, .radar-ship strong span { color: var(--color-accent); font: 11px var(--font-mono); }
+.radar-solution .danger { color: #ff968e; }
+.radar-ship { padding: 2px 10px 12px; font-size: 11px; }
+.radar-ship > div {
+  padding: 7px;
+  border-radius: 6px;
+  background: linear-gradient(#79cfff0a 1px,transparent 1px) 0 0 / 18px 18px,
+    linear-gradient(90deg,#79cfff0a 1px,transparent 1px) 0 0 / 18px 18px,#081426;
+  color: #74deff;
+}
+.radar-ship .ship-profile { max-height: clamp(54px,9vh,95px); margin: auto; }
+.radar-ship strong span { text-align: right; }
+.sensor-radar { width: 100%; margin-top: 8px; }
+.sh-flight .hostile-marker[data-locked] i { box-shadow: 0 0 14px #ff747788; outline: 1px solid currentColor; outline-offset: 4px; }
+.hostile-marker[data-locked] span { color: #16090b; background: var(--contact); text-shadow: none; }
+.is-radar .battle-feed { overflow:hidden; }
+.is-radar .nav-kicker i.live { color: var(--color-accent); }
+.is-radar .hostile-marker { height: 36px; }
+.is-radar .hostile-marker i, .is-radar .scan-wave { display: none; }
+.is-radar .hostile-marker span {
+  top: 50%; transform: translate(-50%,-50%); border: 1px solid currentColor;
+  font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 5px;
+}
+.is-radar .hostile-marker[data-locked] span { border-color: var(--contact); box-shadow: 0 0 14px #ff737c40; }
+.is-radar .hostile-marker:not([data-state=live]) span { border-style: dashed; }
+.is-radar .hostile-marker:hover span { box-shadow: 0 0 0 2px var(--contact); }
+.is-radar .nav-fleet.is-open { scrollbar-width: thin; }
+
+@media (min-width:1080px) and (max-width:1279px) and (max-height:870px) {
+  .radar-ship { padding-bottom: 5px; gap:4px; }
+  .radar-ship .ship-profile { max-height:48px; }
+  .radar-tracks button { min-height: 31px; }
+  .radar-solution { gap: 4px; }
+}
+@media (max-width:580px) and (min-height:511px) and (max-height:669px) {
+  .is-radar .nav-summary h2 { display:none; }
+  .is-radar .nav-kicker { line-height: 18px; }
+  .is-radar .mission-tools { top:calc(var(--top) + 99px); }
+  .is-radar .mission-tools button { font-size: 10px; padding-inline: 5px; }
+  .is-radar .mission-tools button svg { display: none; }
+  .is-radar .nav-fleet:not(.is-open) { top:calc(var(--top) + 99px); }
+  .is-radar .battle-telemetry:not(:has(.battle-missile)) { display:none; }
+  .is-radar .nav-zoom { top:45%; }
+  .is-radar .nav-zoom button { height:32px; }
+}
+@media (max-height:510px) and (min-width:540px) {
+  .is-radar .nav-summary h2, .is-radar .nav-more { display:none; }
+  .is-radar .nav-kicker { display:none; }
+  .is-radar .nav-frame.radar-range { padding:5px 3px; font-size:9px; }
+}
+@media (min-width:1080px) and (min-height:680px) {
+  .is-radar .nav-zoom { display:flex; right:calc(var(--right) + 214px); top:calc(var(--top) + 90px); }
+  .is-radar .nav-zoom button { height:32px; }
+  .is-radar .nav-zoom button:last-child { border-top:0; border-left:1px solid var(--color-line); }
+  .is-radar .nav-zoom button:first-child { order:1; }
+  .is-radar .nav-zoom button:last-child { order:2; }
+  .radar-contacts, .sh-flight.is-radar .nav-fleet.is-open { max-height:calc(100dvh - var(--top) - var(--bottom) - 187px); }
+}
+@media (min-width:1080px) and (max-width:1279px) and (min-height:680px) {
+  .is-radar .battle-dock { width:min(702px,100vw - 508px); }
+  .is-radar .battle-launch { padding-inline: 9px; font-size: 12px; }
+  .is-radar .battle-battery { min-width: 126px; }
+  .is-radar .battle-actions .nav-action { min-width: 72px; }
+  .is-radar .nav-fleet.is-open, .radar-contacts { width: 218px; }
+  .radar-tracks button { padding-inline: 5px; font-size: 10px; }
+  .is-radar .fleet-tools .fleet-shipyard { font-size:10px; }
+}
+@media (max-width:580px), (max-height:510px) {
+  .sh-flight .nav-frame.radar-range { font-size: 10px; padding: 4px; }
+  .is-radar .nav-readout { gap: 5px; }
+  .nav-views:has(:nth-child(6)) button { font-size:10px; padding-inline:4px; }
+}
+@media (max-width:365px) {
+  .nav-views:has(:nth-child(6)) button { padding-inline:2px; }
+  .sh-flight .nav-frame.radar-range { font-size:9px; }
+  .is-radar .nav-more { font-size:10px; }
+  .is-radar .nav-more svg { width:11px; }
+}

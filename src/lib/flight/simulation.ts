@@ -1,5 +1,6 @@
 import { SECONDS_PER_DAY, TAU } from '../astro/constants';
 import type { Body, StarSystem } from '../astro/types';
+import { advanceCourse } from './playback';
 import { Attitude } from './attitude';
 import { afterStop, changeRefuel, legIndexAt, matchesDeparture, onwardOrder, type Leg } from './route';
 import { TANK_CAPACITY, fuelAt } from './fuel';
@@ -19,7 +20,8 @@ export function phaseAt(c: Course, t: number): Phase {
 }
 
 export function orient(attitude: Attitude, c: Course, t: number) {
-  attitude.turn(c.outbound, c.inbound, Math.min(1, Math.max(0, (t - c.flip) / (c.brake - c.flip))));
+  const turn = Math.min(1, Math.max(0, (t - c.flip) / (c.brake - c.flip)));
+  attitude.turn(c.outbound, c.inbound, turn * turn * (3 - 2 * turn));
 }
 
 export function driveAt(course: Course, elapsed: number) {
@@ -57,14 +59,7 @@ export class FlightClock {
         next = Math.min(next, start + dt * this.rate);
         continue;
       }
-      // Auto preserves the short powered phases at interplanetary scales.
-      const stage = (from: number, to: number, screenSeconds: number) =>
-        Math.min(to, start + (dt * (to - from)) / screenSeconds);
-      if (start < c.departure) next = Math.min(next, stage(c.samples[0].elapsed, c.departure, 2));
-      else if (start < c.cutoff) next = Math.min(next, stage(c.departure, c.cutoff, 3));
-      else if (start < c.flip) next = Math.min(next, stage(c.cutoff, c.flip, 17));
-      else if (start < c.brake) next = Math.min(next, stage(c.flip, c.brake, 1.5));
-      else next = Math.min(next, stage(c.brake, c.arrival, 3));
+      next = Math.min(next, advanceCourse(c, start, dt));
     }
     // Parked ships can fight without a navigation order. Keep automatic
     // playback slow enough to see the exchange and honor fixed warp rates.

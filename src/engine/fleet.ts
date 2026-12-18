@@ -86,6 +86,7 @@ export class Fleet {
     const next = this.ships.find((ship) => ship.id === id);
     if (!next || !this.alive(id) || next === this.selected) return;
     this.group = null;
+    this.selected.guidance.previewPlaying = false;
     if (next.simulation === this.selected.simulation) {
       this.selected = next;
       return;
@@ -266,12 +267,22 @@ export class Fleet {
 
   /** Listening watch can advance parked orbits without a flight order. */
   watch(run: boolean) {
-    this.watching = run && this.alive(this.selected.id) && !this.selected.guidance.forecasting;
-    if (this.watching) this.run();
+    const ready = run && this.alive(this.selected.id) && !this.selected.guidance.forecasting;
+    // A watch provides a clock for parked ships. Never cap an existing
+    // transfer at the combat rate just because it was resumed on radar.
+    this.watching = ready && !this.underway && !this.rally();
+    if (ready) this.run();
     else this.clock.paused = true;
   }
 
+  endWatch() {
+    if (!this.watching) return;
+    this.watching = false;
+    if (!this.underway && !this.opposition.combat.active && !this.rally()) this.clock.paused = true;
+  }
+
   togglePause() {
+    this.watching = false;
     if (!this.clock.paused) this.clock.paused = true;
     else if (!this.selected.guidance.planning || (this.opposition.combat.active && !this.selected.guidance.forecasting))
       this.run();

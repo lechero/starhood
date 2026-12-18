@@ -862,7 +862,9 @@ export function createEngine(options: EngineOptions): Engine {
         const focusChanged = previous !== sim.reference.id || sim !== flight.simulation;
         if (focusChanged) {
           focus = layout.indexOf(flight.simulation.reference.id);
-          flight.setCamera(flight.camera);
+          // In chase view only the coordinate origin changes on capture.
+          // Keep the pilot's zoom and orientation through the handoff.
+          if (flight.camera !== 'chase' || sim !== flight.simulation) flight.setCamera(flight.camera);
         }
         if (clock.paused || focusChanged) {
           lastSnapshot = -Infinity;
@@ -871,10 +873,16 @@ export function createEngine(options: EngineOptions): Engine {
         layoutDirty = true;
       }
       if (flight.camera === 'map') {
-        // The 2D chart covers the canvas. Avoid rendering a second scene underneath.
-        if (reportFlight && (awake || !clock.paused) && now - lastSnapshot >= 32) {
-          lastSnapshot = now;
-          reportFlight(flight.snapshot());
+        // Paint motion on the display clock. Reactive HUD updates are slower,
+        // except when a command, pause, or leg boundary needs an immediate report.
+        const preview = flight.guidance.previewPlaying;
+        if (preview) flight.guidance.advancePreview(dt);
+        if (reportFlight && (awake || !clock.paused || preview)) {
+          const status = flight.snapshot();
+          if (!flight.mapFrame || awake || now - lastSnapshot >= 80 || (preview && !status.previewPlaying)) {
+            lastSnapshot = now;
+            reportFlight(status);
+          } else flight.mapFrame(status);
           awake = false;
         }
         return;
@@ -1350,6 +1358,7 @@ export function createEngine(options: EngineOptions): Engine {
       return {
         pause: () => change(({ fleet }) => fleet.togglePause()),
         watch: (run) => change(({ fleet }) => fleet.watch(run)),
+        endWatch: () => change(({ fleet }) => fleet.endWatch()),
         setRate: (rate) => change(({ fleet }) => { fleet.clock.rate = rate; }),
         selectShip: (shipId) => change(({ fleet }) => fleet.select(shipId)),
         form: (...args) => change((layer) => {
@@ -1368,6 +1377,14 @@ export function createEngine(options: EngineOptions): Engine {
           if (layer.camera !== 'map') layer.setCamera('map');
         }),
         scrub: (value) => change((layer) => layer.guidance.scrub(value)),
+        togglePreview: () => change((layer) => layer.guidance.togglePreview()),
+        onMapFrame: (render) => {
+          const layer = flight;
+          if (layer) layer.mapFrame = render;
+          return () => {
+            if (layer?.mapFrame === render) layer.mapFrame = undefined;
+          };
+        },
         execute: (hold = false) => change((layer) => layer.fleet.execute(hold)),
         discard: () => change((layer) => layer.guidance.discard()),
         refuel: () => change((layer) => layer.guidance.refuel()),
@@ -1400,6 +1417,8 @@ export function createEngine(options: EngineOptions): Engine {
         }),
         suspend() {
           if (!flight) return;
+          flight.guidance.previewPlaying = false;
+          flight.fleet.endWatch();
           parked = flight;
           parked.suspend();
           flight = null;

@@ -1,0 +1,86 @@
+import type { Course } from './navigation';
+
+// Time on the scrubber follows the automatic playback clock. Even a short
+// flip has a usable target on a months-long interplanetary flight.
+const ramp = 0.6;
+const cache = new WeakMap<Course, ReturnType<typeof schedule>>();
+
+function schedule(course: Course) {
+  const { departure, cutoff, flip, brake, arrival } = course;
+  const times = [course.samples[0].elapsed, departure, cutoff, flip, brake, arrival];
+  const lengths = [2, 3, 17, 1.5, 3];
+  const rates = lengths.map((duration, i) => (times[i + 1] - times[i]) / duration);
+  let total = 0;
+  const stages = lengths
+    .map((seconds, i) => {
+      const start = times[i],
+        end = times[i + 1],
+        offset = total;
+      const duration = start === end ? 0 : seconds;
+      total += duration;
+      if (!duration) return null;
+      // Match the slower speed at each joint. Leave the middle of every
+      // phase on the original timeline, preserving its planned duration.
+      const entry = Math.min(1, (rates[i - 1] || 0) / rates[i]);
+      const exit = Math.min(1, (rates[i + 1] || 0) / rates[i]);
+      return { start, end, offset, duration, entry, exit };
+    })
+    .filter((stage) => stage !== null);
+  return { stages, total };
+}
+
+export function playback(course: Course) {
+  let track = cache.get(course);
+  if (!track) {
+    track = schedule(course);
+    cache.set(course, track);
+  }
+  return track;
+}
+
+// Hermite blend from the shared boundary speed to the normal stage speed.
+function blend(t: number, speed: number) {
+  return t - (1 - speed) * t * (1 - t / ramp) ** 2;
+}
+
+function invert(value: number, speed: number) {
+  if (value <= 0 || speed === 1) return value;
+  let lo = 0,
+    hi = ramp;
+  for (let i = 0; i < 36; i++) {
+    const t = (lo + hi) / 2;
+    if (blend(t, speed) < value) lo = t;
+    else hi = t;
+  }
+  return (lo + hi) / 2;
+}
+
+export function elapsedAt(course: Course, seconds: number) {
+  const { stages, total } = playback(course);
+  if (seconds <= 0) return course.samples[0].elapsed;
+  if (seconds >= total) return course.arrival;
+  const { start, end, offset, duration, entry, exit } = stages.find((s) => seconds < s.offset + s.duration)!;
+  const x = seconds - offset;
+  const t = x < ramp ? blend(x, entry) : x > duration - ramp ? duration - blend(duration - x, exit) : x;
+  return start + (end - start) * (t / duration);
+}
+
+export function secondsAt(course: Course, elapsed: number) {
+  const { stages, total } = playback(course);
+  if (elapsed <= course.samples[0].elapsed) return 0;
+  if (elapsed >= course.arrival) return total;
+  const { start, end, offset, duration, entry, exit } = stages.find((s) => elapsed < s.end)!;
+  const y = (duration * (elapsed - start)) / (end - start);
+  return offset + (y < ramp ? invert(y, entry) : y > duration - ramp ? duration - invert(duration - y, exit) : y);
+}
+
+export function playhead(course: Course, elapsed: number) {
+  return secondsAt(course, elapsed) / playback(course).total;
+}
+
+export function advanceCourse(course: Course, elapsed: number, dt: number) {
+  if (dt <= 0) return elapsed;
+  const seconds = secondsAt(course, elapsed) + dt;
+  // Avoid a one-frame stall when floating point roundoff leaves a tiny remainder.
+  return seconds >= playback(course).total - 1e-7 ? course.arrival : elapsedAt(course, seconds);
+}

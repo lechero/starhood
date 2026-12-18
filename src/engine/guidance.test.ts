@@ -70,6 +70,36 @@ describe('navigation orders', () => {
     expect(nav.snapshot().preview).toBeNull();
   });
 
+  it('pauses, resumes and replays previews independently of the fleet', () => {
+    const { nav, sim } = launch();
+    Planner.instances[0].finish();
+    const before = structuredClone(sim.state);
+    const fuel = sim.fuel;
+    nav.togglePreview();
+    nav.advancePreview(4);
+    const stopped = nav.snapshot().state.elapsed;
+    expect(nav.snapshot()).toMatchObject({ preview: 'coasting', previewPlaying: true, paused: true });
+    nav.togglePreview();
+    nav.advancePreview(2);
+    expect(nav.snapshot().state.elapsed).toBe(stopped);
+    nav.togglePreview();
+    nav.advancePreview(1);
+    expect(nav.snapshot().state.elapsed).toBeGreaterThan(stopped);
+    nav.advancePreview(30);
+    expect(nav.snapshot()).toMatchObject({ preview: 'arrived', previewPlaying: false });
+    nav.togglePreview();
+    nav.advancePreview(1);
+    expect(nav.snapshot().preview).toBe('accelerating');
+    nav.scrub(0.5);
+    expect(nav.previewPlaying).toBe(false);
+    nav.togglePreview();
+    nav.plan('venus', 2);
+    expect(nav.snapshot()).toMatchObject({ preview: null, previewPlaying: false });
+    expect(sim.clock.elapsed).toBe(0);
+    expect(sim.state).toEqual(before);
+    expect(sim.fuel).toBe(fuel);
+  });
+
   it('preserves a paused order through a failed replan and cancellation', () => {
     const { nav, sim } = launch();
     Planner.instances[0].finish();

@@ -27,7 +27,7 @@
   font: 11px var(--font-mono);
   color: #b6cadf;
 }
-.battle-readings strong { color: #8ff0cd; font-weight: 500; white-space: nowrap; }
+.battle-readings strong { color: #9ee3ff; font-weight: 500; white-space: nowrap; }
 .battle-ammo { gap: 3px; }
 .battle-ammo i { width: 7px; height: 14px; clip-path: polygon(0 100%,0 30%,50% 0,100% 30%,100% 100%); background: #2b3b51; }
 .battle-ammo i.loaded { background: #ffad95; }
@@ -36,17 +36,18 @@
 .battle-readings .sh-icon { flex-shrink: 0; width: 30px; height: 32px; }
 .battle-defense {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.15fr;
+  grid-template-columns: .9fr .9fr 1fr 1fr 1.15fr;
   gap: 6px;
   margin: 3px 0 7px;
 }
 .battle-defense button {
   display: flex;
+  flex-direction:column;
   justify-content: center;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
   min-width: 0;
-  min-height: 40px;
+  min-height: 44px;
   padding: 3px;
   border: 1px solid #879bb440;
   border-radius: 8px;
@@ -72,7 +73,7 @@
   scrollbar-width: thin;
   white-space: nowrap;
 }
-.battle-missile { gap: 6px; color: #78ebd8; }
+.battle-missile { gap: 6px; color: #80e3ff; }
 .battle-missile i { width: 35px; height: 5px; background: #263445; border-radius: 2px; }
 .battle-missile i i { display: block; background: currentColor; }
 .battle-actions .battle-lock {
@@ -99,6 +100,15 @@
   white-space: nowrap;
 }
 .battle-actions .nav-action { min-width: 98px; }
+.battle-battery { flex-direction: column; gap: 0; background: #ffd397; min-width: 152px; }
+.battle-battery small { max-width: 115px; overflow: hidden; text-overflow: ellipsis; font: 10px var(--font-mono); }
+.battle-solution { min-width: 0; }
+.battle-solution span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width:581px) and (max-width:950px) {
+  .battle-launch { padding-inline: 8px; font-size: 12px; }
+  .battle-battery { min-width: 122px; }
+  .battle-actions .nav-action { min-width: 72px; }
+}
 .sh-flight button.battle-launch:enabled:hover { background: #ffc4ac; }
 .mission-panel .battle-launch { width: 100%; margin-top: 6px; }
 .nav-dock:has(.battle-log) { z-index: 3; }
@@ -121,7 +131,6 @@
 .battle-event b { font-weight: 450; }
 @media (max-width: 950px) {
   .battle-dock { width: 100%; }
-  .battle-defense button { flex-direction: column; gap: 2px; }
 }
 @media (max-width: 580px), (max-height: 510px) {
   .battle-dock { padding: 5px 10px 10px; }
@@ -130,6 +139,7 @@
   .battle-defense .pd-full { display: none; }
   .battle-defense .pd-short { display: inline; }
   .battle-defense small { font-size: 9px; }
+  .battle-defense .reserve-limit { display:none; }
   .battle-readings, .battle-actions { gap: 6px; }
   .battle-readings, .battle-telemetry { font-size: 10px; }
   .battle-telemetry { margin: 0 0 8px; }
@@ -137,6 +147,12 @@
   .battle-actions .battle-lock { padding: 0 8px; height: 35px; }
   .battle-actions .nav-action { min-width: 78px; grid-area: 1/3; height: 35px; }
   .battle-launch { grid-column: 1/-1; height: 37px; }
+  .battle-actions.dual-fire { grid-template-columns: auto 1fr 1fr auto; }
+  .dual-fire .battle-solution { grid-column: 2/4; }
+  .battle-actions.dual-fire .nav-action { grid-area: 1/4; }
+  .dual-fire .battle-launch { grid-column: span 2; min-width: 0; font-size: 12px; padding-inline: 4px; }
+  .battle-defense button > span svg { display: none; }
+  .battle-defense small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .battle-solution strong { font-size: 11px; }
   .battle-solution span { font-size: 10px; }
   .battle-feed { flex: 1; justify-content: flex-end; }
@@ -169,7 +185,11 @@
   .battle-defense small { font-size: 8px; }
 }
 @media (max-height: 510px) and (min-width: 540px) {
+  .dual-fire .battle-launch { font-size: 10px; }
+  .dual-fire .battle-launch svg { display: none; }
   .battle-defense button { font-size: 10px; min-height: 36px; flex-direction: column; gap: 1px; }
   .battle-defense small { letter-spacing: -0.5px; }
+  .battle-defense button { padding-inline:1px; }
+  .battle-dock .battle-feed span { font-size:9px; }
   .battle-dock .battle-telemetry { max-height: 34px; overflow-y: auto; }
 }

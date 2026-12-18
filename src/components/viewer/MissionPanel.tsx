@@ -19,6 +19,7 @@ export function MissionPanel(props: {
   onLocate: (number: number) => void;
   onTarget: (number: number) => void;
   onLaunch: () => void;
+  onRadar: () => void;
   onAppend: () => void;
   onOverview: () => void;
 }) {
@@ -179,6 +180,9 @@ export function MissionPanel(props: {
             );
           }}
         </For>
+        <button class="nav-action sensor-radar" type="button" disabled={preview()} onClick={() => props.onRadar()}>
+          <Glyph name="radar" size={16} /> Open radar
+        </button>
         <Show when={s().combat.target && !preview()}>
           <button
             type="button"

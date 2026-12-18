@@ -5,11 +5,20 @@ import { MISSILE_RANGE } from '../lib/flight/missile';
 import { QUIET_RANGE } from '../lib/flight/sensors';
 import { subtract } from '../lib/flight/propagator';
 import { chartPosition } from '../lib/flight/tracks';
+import type { radarDial } from './scope';
 import type { FlightSnapshot } from './flight';
 
 type Point = [number, number];
 
-export function combatFrame(s: FlightSnapshot, w: number, h: number, zoom: number, pan: Point, formation = false) {
+export function combatFrame(
+  s: FlightSnapshot,
+  w: number,
+  h: number,
+  zoom: number,
+  pan: Point,
+  formation = false,
+  radar?: ReturnType<typeof radarDial> & { range: number },
+) {
   const earth = s.bodies.find((b) => b.body.id === 'earth')!.position;
   const local = Math.hypot(...subtract(s.state.position, earth)) < 2_000_000;
   const base: Vec3 = local ? earth : [0, 0, 0];
@@ -17,6 +26,11 @@ export function combatFrame(s: FlightSnapshot, w: number, h: number, zoom: numbe
   const target = formation ? undefined : s.hostiles.find((t) => t.number === s.combat.target);
   const threat = s.combat.missiles.find((m) => m.incoming && m.ship === s.selected);
   const other = target ? chartPosition(target, local) : threat && !formation ? subtract(threat.position, base) : ship;
+  if (radar) {
+    const scale = radar.radius / radar.range;
+    const project = ([x, y]: Vec3): Point => [radar.x + (x - ship[0]) * scale, radar.y - (y - ship[1]) * scale];
+    return { local, base, ship, other, target, angle: 0, project, scale };
+  }
   const [dx, dy] = subtract(other, ship);
   const low = h <= 510 && w >= 540;
   const left = low ? 74 : w >= 1080 && h >= 680 ? 310 : 54;
@@ -225,7 +239,7 @@ export function drawMissiles(
     const points = missile.trail.map((p) => project(local ? subtract(p.position, p.earth) : p.position));
     const [x, y] = points.at(-1)!;
     const prev = points.at(-2) ?? [x - 1, y];
-    const colour = missile.incoming ? '#ff6469' : '#64f8db';
+    const colour = missile.incoming ? '#ff6469' : '#80e3ff';
     c.save();
     c.beginPath();
     for (const point of points) c.lineTo(...point);
