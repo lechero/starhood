@@ -319,6 +319,19 @@ export class Combat {
     );
   }
 
+  /** Scenario attackers still need a sensor return, a free launcher and ammunition.
+   * Dispatch checks the target again when each launch is actually due. */
+  raid(now: number, enemies: Signal[], target: Signal) {
+    if (target.id <= 0 || !this.unit(target.id).hull) return false;
+    const group = enemies
+      .filter((ship) => ship.id < 0 && !this.salvos.has(ship.id) && this.canReturnFire(ship, target, now))
+      .map((ship) => ({ id: ship.id, distance: range(ship.position, target.position) }));
+    if (!group.length) return false;
+    this.salvos.schedule(now, target.id, group, 1, true);
+    this.next = Math.min(this.next, now + COMBAT_STEP);
+    return true;
+  }
+
   /** Respond to observed missiles, never to the player's selection or queued orders. */
   private rally(now: number, leader: Signal, target: Signal, enemies: Signal[]) {
     if (range(leader.position, target.position) > signatureRange(target)) return false;
@@ -533,7 +546,15 @@ export class Combat {
     return Number.isFinite(this.next);
   }
 
-  snapshot(id: number, number: number | null, now: number, position: Vec3, preview: boolean, gravity: Propagator) {
+  snapshot(
+    id: number,
+    number: number | null,
+    now: number,
+    position: Vec3,
+    preview: boolean,
+    gravity: Propagator,
+    forecast = true,
+  ) {
     const unit = this.unit(id);
     const target = number === null ? undefined : this.plot.find(number);
     const defense = unit.defense.snapshot(now);
@@ -583,7 +604,7 @@ export class Combat {
               thrust: m.thrust,
               fuel: m.fuel,
               trail: m.trail.slice(),
-              forecast: m.owner > 0 ? m.forecast(gravity) : [],
+              forecast: forecast && m.owner > 0 ? m.forecast(gravity) : [],
             })),
     };
   }

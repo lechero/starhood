@@ -81,6 +81,10 @@ Zooming out of a system does not end at its edge: the same view carries on to th
   destination before a trip sets off. A snapshot of the nearest 80 systems around Sol provides an
   immediate map before catalog sync. The live field replaces it as soon as data is available.
 
+## Fleet command
+
+**Nightwatch** is a standalone Earth-orbit defense level at `/command`. Three task groups defend Beacon for 40 simulated minutes against two raiding waves. Groups can screen the relay, move to a chosen waypoint, sustain fire on independent targets and combine launchers for synchronized missile salvos. A shared sensor plot preserves fog of war. The mission uses its own clock and fleet, with simplified station keeping and the existing projectile simulation. The [command guide](../MVP-STARHOOD.md#play-nightwatch) describes the controls and objectives.
+
 ## Motion
 
 The [Starhood MVP](../MVP-STARHOOD.md) documents the explorer, 2D navigation chart and powered rendezvous planner.

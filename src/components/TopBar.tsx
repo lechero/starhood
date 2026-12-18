@@ -25,11 +25,23 @@ export function TopBar() {
         Starhood
       </a>
       <nav aria-label="Main">
-        <a href={paths()} class="sh-link" aria-current={location.pathname !== '/systems' ? 'page' : undefined}>
+        <a
+          href={paths()}
+          class="sh-link"
+          aria-current={location.pathname !== '/systems' && location.pathname !== '/command' ? 'page' : undefined}
+        >
           <Glyph name="orbit" /> Explorer
         </a>
         <a href={paths.systems()} class="sh-link" aria-current={location.pathname === '/systems' ? 'page' : undefined}>
           <Glyph name="stars" /> <span>Star systems</span>
+        </a>
+        <a
+          href={paths.command()}
+          class="sh-link sh-command-link"
+          aria-label="Fleet command"
+          aria-current={location.pathname === '/command' ? 'page' : undefined}
+        >
+          <Glyph name="shield" /> <span>Fleet command</span>
         </a>
       </nav>
     </header>
