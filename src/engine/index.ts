@@ -1349,6 +1349,7 @@ export function createEngine(options: EngineOptions): Engine {
       };
       return {
         pause: () => change(({ fleet }) => fleet.togglePause()),
+        watch: (run) => change(({ fleet }) => fleet.watch(run)),
         setRate: (rate) => change(({ fleet }) => { fleet.clock.rate = rate; }),
         selectShip: (shipId) => change(({ fleet }) => fleet.select(shipId)),
         form: (...args) => change((layer) => {
@@ -1384,6 +1385,9 @@ export function createEngine(options: EngineOptions): Engine {
         pulse: () => change(({ fleet }) => fleet.pulse()),
         targetHostile: (number) => change(({ fleet }) => fleet.targetHostile(number)),
         launchMissile: () => change(({ fleet }) => fleet.launchMissile()),
+        fireBattery: () => change(({ fleet }) => fleet.fireBattery()),
+        refit: (design) => change(({ fleet }) => fleet.refit(design)),
+        silent: () => change(({ fleet }) => fleet.silent()),
         editSalvo: (...args) => change(({ fleet }) => fleet.editSalvo(...args)),
         launchSalvo: () => change(({ fleet }) => fleet.launchSalvo()),
         cancelSalvo: (number) => change(({ fleet }) => fleet.cancelSalvo(number)),

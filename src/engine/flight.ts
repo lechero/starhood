@@ -1,20 +1,17 @@
 import {
-  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
-  ConeGeometry,
-  DoubleSide,
   Group,
   Line,
   LineBasicMaterial,
   Mesh,
-  MeshBasicMaterial,
   Vector3,
   type PerspectiveCamera,
 } from 'three';
 
 import type { OrbitInput } from './camera';
 import { FlightMarker, type FlightCamera } from './guidance';
+import { makeShip } from './hull';
 import { Fleet } from './fleet';
 import { AU_KM } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
@@ -27,6 +24,7 @@ export interface FlightSnapshot extends ReturnType<Fleet['snapshot']> {
 
 export interface FlightControls {
   pause(): void;
+  watch(run: boolean): void;
   setRate(rate: number): void;
   camera(view: FlightCamera): void;
   plan(target: string, drive: number, longCoast?: boolean): void;
@@ -41,6 +39,9 @@ export interface FlightControls {
   restart(id?: number): void;
   targetHostile(number: number): void;
   launchMissile(): void;
+  fireBattery(): void;
+  refit(...args: Parameters<Fleet['refit']>): void;
+  silent(): void;
   editSalvo(...args: Parameters<Fleet['editSalvo']>): void;
   launchSalvo(): void;
   cancelSalvo(number: number): void;
@@ -58,46 +59,15 @@ export interface FlightControls {
   exit(): void;
 }
 
-/** Faceted shuttle with a dorsal canopy, swept wings, twin nacelles and aft plumes. */
-function makeShip() {
-  const ship = new Group();
-  const plumes = new Group();
-  plumes.name = 'plumes';
-  const material = (color: number) => new MeshBasicMaterial({ color, side: DoubleSide });
-  const hull = material(0xf1f6fc);
-  const shaded = material(0x9caec9);
-  const trim = material(0x25354b);
-  const glass = material(0x32d4ff);
-  const flame = material(0x68ecff);
-  const box = new BoxGeometry();
-  const cone = new ConeGeometry(1, 1, 10);
-  const facet = (m: MeshBasicMaterial, ...corners: Vec3[]) => {
-    const geom = new BufferGeometry();
-    geom.setAttribute('position', new BufferAttribute(new Float32Array(corners.flat()), 3));
-    ship.add(new Mesh(geom, m));
-  };
-  const nose: Vec3 = [1.22, 0, 0];
-  const spine: Vec3 = [-0.78, 0, 0.32];
-  const keel: Vec3 = [-0.78, 0, -0.15];
-  for (const sign of [-1, 1]) {
-    const side: Vec3 = [-0.78, 0.35 * sign, 0];
-    const wing: Vec3 = [-0.98, 0.86 * sign, -0.03];
-    facet(sign > 0 ? hull : shaded, nose, spine, side);
-    facet(shaded, nose, side, keel);
-    facet(trim, side, spine, keel);
-    facet(hull, [0.61, 0, 0], wing, [-0.61, 0, -0.06]);
-    facet(trim, [-0.12, 0.4 * sign, 0.05], wing, [-0.76, 0.46 * sign, 0.04]);
-    facet(glass, [0.7, 0, 0.1], [-0.1, 0, 0.32], [-0.24, 0.17 * sign, 0.15]);
-    const pod = new Mesh(box, shaded);
-    pod.scale.set(0.82, 0.135, 0.19);
-    pod.position.set(-0.51, 0.4 * sign, 0.05);
-    ship.add(pod);
-    const jet = new Mesh(cone, flame);
-    jet.position.y = sign * 0.4;
-    plumes.add(jet);
-  }
-  ship.add(plumes);
-  return { ship, plumes };
+function freeResources(group: Group) {
+  const resources = new Set<{ dispose(): void }>();
+  group.traverse((obj) => {
+    if (obj instanceof Mesh || obj instanceof Line) {
+      resources.add(obj.geometry);
+      resources.add(obj.material);
+    }
+  });
+  for (const res of resources) res.dispose();
 }
 
 /** Local kilometre frame anchored to the reference body. The command chart
@@ -115,8 +85,7 @@ export class FlightLayer {
 
   camera: FlightCamera = 'map';
   private readonly origin: Vec3 = [0, 0, 0];
-  private readonly craft = makeShip();
-  private readonly escorts: { ship: Group; plumes: Group }[] = [];
+  private readonly craft = new Map<number, ReturnType<typeof makeShip>>();
   private readonly target: FlightMarker;
   private readonly route = new Line(new BufferGeometry(), new LineBasicMaterial({ color: 0x7adffc }));
 
@@ -132,7 +101,7 @@ export class FlightLayer {
     this.target = new FlightMarker(labels);
     this.group.scale.setScalar(1 / AU_KM);
     this.route.frustumCulled = false;
-    this.group.add(this.route, this.craft.ship);
+    this.group.add(this.route);
     this.setCamera('map');
   }
 
@@ -192,43 +161,34 @@ export class FlightLayer {
   update(now: number, kmPerPixel: number, camera: PerspectiveCamera, width: number, height: number, distance: number) {
     const sim = this.simulation;
     const pos = this.fleet.relativePosition();
-    const { ship, plumes } = this.craft;
-    ship.position.set(...pos);
-    ship.quaternion.copy(sim.attitude.orientation);
     const scale = (this.camera === 'chase' ? Math.min(93, width * 0.135) : 18) * kmPerPixel;
     const selected = this.fleet.selected;
-    ship.scale.setScalar(selected.formation ? Math.min(200, scale) : scale);
-    plumes.visible = sim.burn > 0;
-    for (const jet of plumes.children) {
-      const len = (0.32 + 0.69 * sim.burn) * (1 + 0.1 * Math.sin(now / 34));
-      jet.scale.set(0.1, len, 0.1);
-      jet.rotation.z = Math.PI / 2;
-      jet.position.x = -0.92 - len / 2;
-    }
-    // Clones share the original geometry and materials. The first craft is
-    // always the selected ship, including when command changes in flight.
-    let active = 0;
-    if (selected.formation) {
-      for (const member of this.fleet.ships) {
-        if (member === selected || member.formation !== selected.formation) continue;
-        if (!this.escorts[active]) {
-          const escort = ship.clone();
-          this.escorts.push({ ship: escort, plumes: escort.getObjectByName('plumes') as Group });
-          this.group.add(escort);
+    for (const craft of this.craft.values()) craft.ship.visible = false;
+    for (const member of this.fleet.ships) {
+      if (member !== selected && (!selected.formation || member.formation !== selected.formation)) continue;
+      const design = this.fleet.design(member.id);
+      let craft = this.craft.get(member.id);
+      if (!craft || craft.hull !== design.hull || craft.battery !== design.battery) {
+        if (craft) {
+          craft.ship.removeFromParent();
+          freeResources(craft.ship);
         }
-        const { ship: escort, plumes: jets } = this.escorts[active++];
-        escort.visible = true;
-        escort.position.set(...this.fleet.relativePosition(member));
-        escort.quaternion.copy(ship.quaternion);
-        escort.scale.copy(ship.scale);
-        jets.visible = plumes.visible;
-        for (const [i, jet] of jets.children.entries()) {
-          jet.position.copy(plumes.children[i].position);
-          jet.scale.copy(plumes.children[i].scale);
-        }
+        craft = makeShip(design);
+        this.craft.set(member.id, craft);
+        this.group.add(craft.ship);
+      }
+      const { ship, plumes } = craft;
+      ship.visible = true;
+      ship.position.set(...(member === selected ? pos : this.fleet.relativePosition(member)));
+      ship.quaternion.copy(sim.attitude.orientation);
+      ship.scale.setScalar((selected.formation ? Math.min(200, scale) : scale) / 100);
+      plumes.visible = sim.burn > 0;
+      for (const jet of plumes.children) {
+        const len = (32 + 69 * sim.burn) * (1 + 0.1 * Math.sin(now / 34));
+        jet.scale.set(7, len, 7);
+        jet.position.x = -117 - len / 2;
       }
     }
-    for (let i = active; i < this.escorts.length; i++) this.escorts[i].ship.visible = false;
     const { gravity } = sim;
     // The 3D camera stays at the live ship while planning a future leg.
     const target = gravity.layout.indexOf(this.guidance.appending ? sim.course!.target : this.guidance.target);
@@ -274,13 +234,6 @@ export class FlightLayer {
     this.fleet.dispose();
     this.target.el.remove();
     this.group.removeFromParent();
-    const resources = new Set<{ dispose(): void }>();
-    this.group.traverse((obj) => {
-      if (obj instanceof Mesh || obj instanceof Line) {
-        resources.add(obj.geometry);
-        resources.add(obj.material);
-      }
-    });
-    for (const res of resources) res.dispose();
+    freeResources(this.group);
   }
 }

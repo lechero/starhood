@@ -1,13 +1,14 @@
 import type { Vec3 } from '../astro/kepler';
 import { Defense, PD_RANGE, threats } from './defense';
-import { Missile, MISSILE_RANGE, type FlightPoint } from './missile';
+import { Missile, MISSILE_RANGE, ordnance, type FlightPoint } from './missile';
 import { type Propagator, type State, subtract } from './propagator';
 import { COMBAT_STEP, MAX_WAVES, RELOAD, Salvos, timing } from './salvo';
-import { type Signal, passiveRange, QUIET_RANGE } from './sensors';
+import { type Signal, passiveRange, signatureRange, QUIET_RANGE } from './sensors';
 import type { ContactPlot, Track } from './tracks';
+import { type Design, equipment, initialDesign, validDesign } from './shipyard';
 
-export const MAGAZINE = 6;
 const RESPONSE_DELAY = 20;
+const LAUNCH_EXPOSURE = 45;
 const ENEMY_RELOAD = 240;
 
 interface Combatant {
@@ -15,6 +16,11 @@ interface Combatant {
   rounds: number;
   ready: number;
   defense: Defense;
+  fit: ReturnType<typeof equipment>;
+  stock: number;
+  charged: number;
+  silent: boolean;
+  exposedUntil: number;
 }
 
 interface Engagement {
@@ -22,6 +28,7 @@ interface Engagement {
   respond: number;
   until: number;
   rallied: boolean;
+  counterBattery: boolean;
 }
 
 interface Event {
@@ -34,13 +41,30 @@ interface Event {
 
 const range = (a: Vec3, b: Vec3) => Math.hypot(...subtract(a, b));
 
-export function launchBlock(track: Track | undefined, shooter: Vec3, now: number, armament: Combatant) {
+function outfit(id: number, design: Design): Combatant {
+  const fit = equipment(design);
+  return {
+    fit,
+    hull: 100,
+    rounds: id > 0 ? fit.magazine : 3,
+    ready: 0,
+    defense: new Defense(id < 0, fit.bursts, fit.packs),
+    silent: false,
+    exposedUntil: 0,
+    charged: 0,
+    stock: fit.gun.rounds,
+  };
+}
+
+function launchBlock(track: Track | undefined, shooter: Vec3, now: number, armament: Combatant, battery = false) {
   if (!armament.hull) return 'Ship disabled';
+  if (armament.silent) return 'Silent running';
   if (!track) return 'Select a contact';
   if (!track.live && track.time !== now) return 'Contact lost · pulse to reacquire';
-  if (range(track.position, shooter) > MISSILE_RANGE) return 'Out of range';
-  if (!armament.rounds) return 'Magazine empty';
-  if (now < armament.ready) return 'Reloading';
+  if (battery && armament.fit.design.battery === 'mac' && !track.live) return 'Live track required';
+  if (range(track.position, shooter) > (battery ? armament.fit.gun.range : MISSILE_RANGE)) return 'Out of range';
+  if (!(battery ? armament.stock : armament.rounds)) return 'Magazine empty';
+  if (now < (battery ? armament.charged : armament.ready)) return 'Reloading';
   return '';
 }
 
@@ -63,25 +87,46 @@ export class Combat {
   unit(id: number) {
     let unit = this.units.get(id);
     if (!unit) {
-      unit = { hull: 100, rounds: id > 0 ? MAGAZINE : 3, ready: 0, defense: new Defense(id < 0) };
+      unit = outfit(id, initialDesign(id));
       this.units.set(id, unit);
     }
     return unit;
   }
 
+  refit(id: number, design: Design) {
+    if (id <= 0 || !validDesign(design) || this.active || !this.unit(id).hull) return false;
+    const old = this.unit(id);
+    const unit = outfit(id, design);
+    unit.hull = old.hull;
+    unit.silent = old.silent;
+    const { pd, evade, cover } = old.defense;
+    Object.assign(unit.defense, { pd, evade, cover });
+    this.units.set(id, unit);
+    return true;
+  }
+
   service(id: number) {
     const unit = this.unit(id);
-    if (!unit.hull || this.active || (unit.hull === 100 && unit.rounds === MAGAZINE && !unit.defense.depleted))
+    if (
+      !unit.hull ||
+      this.active ||
+      (unit.hull === 100 &&
+        unit.rounds === unit.fit.magazine &&
+        unit.stock === unit.fit.gun.rounds &&
+        !unit.defense.depleted)
+    )
       return false;
     unit.hull = 100;
-    unit.rounds = MAGAZINE;
+    unit.rounds = unit.fit.magazine;
+    unit.stock = unit.fit.gun.rounds;
+    unit.ready = unit.charged = 0;
     unit.defense.service();
     return true;
   }
 
   resetShip(id: number) {
     this.salvos.removeShip(id);
-    this.units.delete(id);
+    this.units.set(id, outfit(id, this.unit(id).fit.design));
     this.flights = this.flights.filter((m) => m.target !== id);
     for (const [patrol, engagement] of this.defenders) if (engagement.attacker === id) this.defenders.delete(patrol);
   }
@@ -101,17 +146,53 @@ export class Combat {
     const unit = this.unit(owner);
     unit.rounds--;
     unit.ready = start.elapsed + (owner > 0 ? RELOAD : ENEMY_RELOAD);
-    this.flights.push(new Missile(++this.serial, owner, target, start, aim, earth, salvo));
-    this.next = Math.min(this.next, start.elapsed + COMBAT_STEP);
+    this.flights.push(new Missile(++this.serial, owner, target, start, aim, earth, { kind: 'missile', salvo }));
+    this.alert(owner, target, start.elapsed, false);
+  }
+
+  private alert(owner: number, target: number, time: number, battery: boolean) {
+    this.next = Math.min(this.next, time + COMBAT_STEP);
+    this.unit(owner).exposedUntil = time + LAUNCH_EXPOSURE;
     if (owner > 0) {
       const prior = this.defenders.get(target);
       this.defenders.set(target, {
         attacker: owner,
-        respond: prior?.respond ?? start.elapsed + RESPONSE_DELAY,
-        until: start.elapsed + 900,
+        respond: prior?.respond ?? time + RESPONSE_DELAY,
+        until: time + 900,
+        counterBattery: battery || !!prior?.counterBattery,
         rallied: prior?.rallied ?? false,
       });
     }
+  }
+
+  private battery(owner: number, target: number, start: State, aim: Vec3, earth: Vec3, velocity: () => Vec3) {
+    const unit = this.unit(owner);
+    const { design, gun } = unit.fit;
+    const kind = design.battery;
+    unit.stock--;
+    unit.charged = start.elapsed + gun.reload;
+    for (let i = 0; i < gun.count; i++) {
+      const spread = 8 * (i - (gun.count - 1) / 2);
+      const payload =
+        kind === 'mac'
+          ? { kind, damage: gun.damage, targetVelocity: velocity() }
+          : { kind, damage: gun.damage, spread };
+      this.flights.push(new Missile(++this.serial, owner, target, start, aim, earth, payload));
+    }
+    this.alert(owner, target, start.elapsed, true);
+    const label =
+      owner > 0
+        ? gun.name + ' · H' + this.plot.trackFor(target)?.number
+        : 'Incoming ' + ordnance[design.battery] + ' · ' + this.shipName(target);
+    this.log(start.elapsed, label, owner < 0);
+  }
+
+  fireBattery(id: number, number: number, start: State, earth: Vec3, velocity: (target: number) => Vec3) {
+    const target = this.plot.find(number);
+    if (id <= 0 || !target || launchBlock(target.track, start.position, start.elapsed, this.unit(id), true))
+      return false;
+    this.battery(id, target.id, start, target.track.position, earth, () => velocity(target.id));
+    return true;
   }
 
   fire(id: number, number: number, start: State, earth: Vec3) {
@@ -234,13 +315,13 @@ export class Combat {
       unit.hull > 0 &&
       unit.rounds > 0 &&
       now >= unit.ready &&
-      range(ship.position, target.position) <= Math.min(MISSILE_RANGE, passiveRange(target.burn))
+      range(ship.position, target.position) <= Math.min(MISSILE_RANGE, signatureRange(target))
     );
   }
 
   /** Respond to observed missiles, never to the player's selection or queued orders. */
   private rally(now: number, leader: Signal, target: Signal, enemies: Signal[]) {
-    if (range(leader.position, target.position) > passiveRange(target.burn)) return false;
+    if (range(leader.position, target.position) > signatureRange(target)) return false;
     const attackers = new Set(
       this.flights
         .filter((m) => m.target === leader.id && range(leader.position, m.state.position) <= passiveRange(m.thrust))
@@ -323,7 +404,7 @@ export class Combat {
       const victim = this.unit(m.target);
       if (!target || !victim.hull) continue;
       const observers = incoming ? enemies : allies;
-      const limit = passiveRange(target.burn);
+      const limit = signatureRange(target);
       const lock =
         range(m.state.position, target.position) <= limit ||
         observers.some((o) => this.unit(o.id).hull && range(o.position, target.position) <= limit);
@@ -332,7 +413,7 @@ export class Combat {
       const result = m.step(gravity, now, target.position, lock, earth, decoy);
       // Resolve close passes before damage, even when a step crossed the
       // hull. Save the battery when a decoy is already taking this shot.
-      const reachable = (!decoy && !result) || result === 'hit';
+      const reachable = m.kind !== 'mac' && ((!decoy && !result) || result === 'hit');
       if (reachable && this.intercept(now, m, target, earth, result === 'hit', incoming ? allies : enemies)) continue;
       if (result === 'evaded') {
         const label = this.observedName(target.id);
@@ -348,7 +429,7 @@ export class Combat {
         continue;
       }
       if (result === 'hit') {
-        victim.hull = Math.max(0, victim.hull - (incoming ? 35 : 50));
+        victim.hull = Math.max(0, victim.hull - Math.round((m.damage * (100 - victim.fit.armor)) / 100));
         const label = incoming ? this.shipName(target.id) : 'H' + this.plot.trackFor(target.id)?.number;
         const outcome = victim.hull ? 'hit · ' + victim.hull + '% hull' : incoming ? 'disabled' : 'destroyed';
         this.log(now, label + ' ' + outcome, incoming, { position: [...m.state.position], earth });
@@ -360,7 +441,7 @@ export class Combat {
       } else {
         this.log(
           now,
-          (incoming ? 'Incoming' : 'Missile ' + m.number) +
+          (incoming ? 'Incoming ' + ordnance[m.kind] : ordnance[m.kind] + ' ' + m.number) +
             (result === 'surface' ? ' struck ' + m.state.impact : ' expired'),
         );
       }
@@ -381,11 +462,43 @@ export class Combat {
       const enemy = enemies.find((e) => e.id === id);
       const unit = this.unit(id);
       const target = allies.find((a) => a.id === engagement.attacker);
-      if (!enemy || !unit.hull || !unit.rounds || !target || !this.unit(target.id).hull || now > engagement.until) {
+      if (
+        !enemy ||
+        !unit.hull ||
+        (!unit.rounds && !(engagement.counterBattery && unit.stock)) ||
+        !target ||
+        !this.unit(target.id).hull ||
+        now > engagement.until
+      ) {
         this.defenders.delete(id);
         continue;
       }
       if (now < engagement.respond) continue;
+      // Answer a heavy-weapon attack with the ship's own fitted battery,
+      // but never use a player's firing order as a substitute for detection.
+      if (
+        engagement.counterBattery &&
+        unit.stock &&
+        now >= unit.charged &&
+        range(enemy.position, target.position) <= Math.min(unit.fit.gun.range, signatureRange(target))
+      ) {
+        this.battery(
+          id,
+          target.id,
+          {
+            elapsed: now,
+            position: enemy.position,
+            velocity: unit.defense.velocity(velocity(id), now),
+            impact: null,
+          },
+          target.position,
+          earth,
+          () => this.unit(target.id).defense.velocity(velocity(target.id), now),
+        );
+        engagement.counterBattery = false;
+        engagement.respond = now + RELOAD;
+        continue;
+      }
       if (!engagement.rallied && this.rally(now, enemy, target, enemies)) {
         engagement.rallied = true;
         continue;
@@ -407,7 +520,8 @@ export class Combat {
     }
     this.dispatch(now, earth, allies, enemies, velocity);
     const reloading = Array.from(this.units).some(
-      ([id, unit]) => id > 0 && unit.hull > 0 && unit.rounds > 0 && unit.ready > now,
+      ([id, unit]) =>
+        id > 0 && unit.hull > 0 && ((unit.rounds > 0 && unit.ready > now) || (unit.stock > 0 && unit.charged > now)),
     );
     this.next =
       this.flights.length || this.defenders.size || this.salvos.pending || reloading || maneuvering
@@ -426,6 +540,13 @@ export class Combat {
     const enemy = target?.track.live ? this.unit(target.id) : undefined;
     return {
       hull: unit.hull,
+      fit: unit.fit,
+      silent: unit.silent,
+      exposure: Math.max(0, unit.exposedUntil - now),
+      stock: unit.stock,
+      batteryReload: Math.max(0, unit.charged - now),
+      batteryBlock: preview ? 'Return to live time' : launchBlock(target?.track, position, now, unit, true),
+      targetClass: enemy?.fit.design.hull,
       rounds: unit.rounds,
       defense,
       nearest: preview ? undefined : threats(id, position, this.flights, true)[0],
@@ -454,6 +575,7 @@ export class Combat {
             .filter((m) => m.trail.length > 0)
             .map((m) => ({
               number: m.number,
+              kind: m.kind,
               incoming: m.owner < 0,
               salvo: m.salvo === undefined ? null : m.owner > 0 ? m.salvo : true,
               ship: m.owner > 0 ? m.owner : m.target,

@@ -13,10 +13,14 @@ export const passiveRange = (burn: number) => Math.hypot(QUIET_RANGE, 1_000_000 
 export interface Signal {
   id: number;
   fleet?: number;
+  quiet?: number;
   position: Vec3;
   burn: number;
   pulse: Pulse | null;
 }
+
+/** Engine burns overwhelm the signature reduction from silent running. */
+export const signatureRange = (ship: Signal) => (ship.burn > 0 ? passiveRange(ship.burn) : (ship.quiet ?? QUIET_RANGE));
 
 interface Fix {
   position: Vec3;
@@ -63,7 +67,7 @@ export function readSensors(observer: Signal, ships: Signal[], now: number) {
     const echo = observer.pulse?.echoes.get(id);
     if (pulse && intercept && now - pulse.time < BROADCAST_MEMORY) {
       contacts.push({ id, ...intercept, source: 'Pulse', age: now - pulse.time });
-    } else if (distance <= passiveRange(other.burn)) {
+    } else if (distance <= signatureRange(other)) {
       contacts.push({ id, position: other.position, distance, source: other.burn > 0 ? 'Engine' : 'Passive', age: 0 });
     } else if (echo && observer.pulse && cooldown) {
       contacts.push({ id, ...echo, source: 'Echo', age: now - observer.pulse.time });
@@ -73,7 +77,7 @@ export function readSensors(observer: Signal, ships: Signal[], now: number) {
     contacts,
     cooldown,
     burn: observer.burn,
-    signature: passiveRange(observer.burn),
+    signature: signatureRange(observer),
     broadcasting: !!observer.pulse && now - observer.pulse.time < BROADCAST_MEMORY,
     lastPulse: observer.pulse?.time ?? null,
     echoCount: cooldown ? observer.pulse!.echoes.size : 0,

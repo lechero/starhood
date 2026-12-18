@@ -1,4 +1,5 @@
 import type { Vec3 } from '../astro/kepler';
+import type { Battery } from './shipyard';
 import { G } from './controls';
 import { Propagator, type State, subtract, surfaceCrossing } from './propagator';
 
@@ -12,6 +13,16 @@ export const MISSILE_SPEED = 78;
 const DRY_MASS = 100;
 const EXHAUST = 110;
 const HIT_RADIUS = 180;
+export const MAC_SPEED = 420;
+export const ENGINES = {
+  missile: { g: MISSILE_G, speed: MISSILE_SPEED, life: MISSILE_LIFE, fuel: MISSILE_FUEL },
+  mac: { g: 0, speed: MAC_SPEED, life: 130, fuel: 0 },
+  torpedo: { g: 15, speed: 54, life: 4600, fuel: 160 },
+  drone: { g: 46, speed: 92, life: 1800, fuel: 240 },
+};
+
+export type Weapon = 'missile' | Battery;
+export const ordnance = { missile: 'Missile', mac: 'MAC', drone: 'Drone', torpedo: 'Torpedo' };
 
 export interface FlightPoint {
   position: Vec3;
@@ -20,11 +31,19 @@ export interface FlightPoint {
 
 export type Outcome = 'hit' | 'surface' | 'expired' | 'evaded';
 
+type Payload =
+  | { kind: 'missile'; salvo?: number }
+  | { kind: 'mac'; damage: number; targetVelocity: Vec3 }
+  | { kind: 'torpedo' | 'drone'; damage: number; spread: number };
+
 export class Missile {
+  readonly kind: Weapon;
+  readonly damage: number;
+  readonly salvo?: number;
   readonly state: State;
   readonly trail: FlightPoint[] = [];
   readonly expires: number;
-  fuel = MISSILE_FUEL;
+  fuel: number;
   thrust = 0;
   private aim: Vec3;
   private drift: Vec3;
@@ -40,14 +59,38 @@ export class Missile {
     start: State,
     aim: Vec3,
     earth: Vec3,
-    readonly salvo?: number,
+    payload: Payload = { kind: 'missile' },
   ) {
+    const { kind } = payload;
+    this.kind = kind;
+    this.damage = kind === 'missile' ? (owner < 0 ? 35 : 50) : payload.damage;
+    if (kind === 'missile') this.salvo = payload.salvo;
     this.state = { ...start, position: [...start.position], velocity: [...start.velocity] };
     this.aim = [...aim];
     this.drift = [...start.velocity];
     this.previous = [...aim];
     this.observed = start.elapsed;
-    this.expires = start.elapsed + MISSILE_LIFE;
+    const engine = ENGINES[kind];
+    this.fuel = engine.fuel;
+    this.expires = start.elapsed + engine.life;
+    if (kind === 'mac') {
+      // Freeze a linear lead at release. The round subsequently falls under
+      // gravity alone and can miss a turning ship or strike an intervening body.
+      const offset = subtract(aim, start.position);
+      const drift = subtract(payload.targetVelocity, start.velocity);
+      let seconds = Math.hypot(...offset) / MAC_SPEED;
+      for (let j = 0; j < 3; j++) {
+        const lead = offset.map((x, i) => x + seconds * drift[i]);
+        seconds = Math.max(1e-8, Math.hypot(...lead) / MAC_SPEED);
+        for (let i = 0; i < 3; i++) this.state.velocity[i] = start.velocity[i] + lead[i] / seconds;
+      }
+    }
+    if (kind === 'drone' && payload.spread) {
+      const [x, y] = subtract(aim, start.position);
+      const scale = payload.spread / Math.max(1, Math.hypot(x, y));
+      this.state.velocity[0] -= y * scale;
+      this.state.velocity[1] += x * scale;
+    }
     this.trail.push({ position: [...start.position], earth });
   }
 
@@ -75,21 +118,22 @@ export class Missile {
     const dt = now - state.elapsed;
     if (dt <= 0) return null;
     this.projection = undefined;
-    if (tracked || decoy) {
+    if (this.kind !== 'mac' && (tracked || decoy)) {
       const fix = decoy ?? target;
       for (let i = 0; i < 3; i++) this.drift[i] = (fix[i] - this.aim[i]) / (now - this.observed);
       this.aim = [...fix];
       this.observed = now;
     }
+    const engine = ENGINES[this.kind];
     const offset = subtract(this.aim, state.position);
     for (let i = 0; i < 3; i++) offset[i] += this.drift[i] * (state.elapsed - this.observed);
     const distance = Math.max(1, Math.hypot(...offset));
     const drive = subtract(this.drift, state.velocity);
-    for (let i = 0; i < 3; i++) drive[i] += (offset[i] * MISSILE_SPEED) / distance;
+    for (let i = 0; i < 3; i++) drive[i] += (offset[i] * engine.speed) / distance;
     const wanted = Math.hypot(...drive);
     // Coast after the initial boost, retaining fuel for a close approach.
     const coast = distance > 50_000 && wanted < 12;
-    const dv = coast ? 0 : Math.min(wanted, MISSILE_G * G * dt, EXHAUST * Math.log1p(this.fuel / DRY_MASS));
+    const dv = coast ? 0 : Math.min(wanted, engine.g * G * dt, EXHAUST * Math.log1p(this.fuel / DRY_MASS));
     const scale = dv / (dt * Math.max(1e-10, wanted));
     this.thrust = dv / dt / G;
     this.fuel = Math.max(0, this.fuel + (DRY_MASS + this.fuel) * Math.expm1(-dv / EXHAUST));

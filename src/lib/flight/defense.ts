@@ -36,7 +36,7 @@ function shift(point: Vec3, direction: Vec3, amount: number): Vec3 {
  * The automatic response radius is well inside passive detection range. */
 export function threats(id: number, position: Vec3, flights: Missile[], manual: boolean) {
   return flights
-    .filter((m) => m.target === id && (!manual || m.trail.length > 0))
+    .filter((m) => m.kind !== 'mac' && m.target === id && (!manual || m.trail.length > 0))
     .map((m) => {
       const offset = subtract(m.state.position, position);
       return { number: m.number, offset, distance: Math.hypot(...offset) };
@@ -48,20 +48,27 @@ export function threats(id: number, position: Vec3, flights: Missile[], manual: 
 export class Defense {
   pd = true;
   cover = true;
-  bursts = PD_BURSTS;
-  packs = EVADE_PACKS;
+  bursts: number;
+  packs: number;
   ready = 0;
   private maneuver?: Maneuver;
 
-  constructor(public evade: boolean) {}
+  constructor(
+    public evade: boolean,
+    readonly maxBursts = PD_BURSTS,
+    readonly maxPacks = EVADE_PACKS,
+  ) {
+    this.bursts = maxBursts;
+    this.packs = maxPacks;
+  }
 
   get depleted() {
-    return this.bursts < PD_BURSTS || this.packs < EVADE_PACKS;
+    return this.bursts < this.maxBursts || this.packs < this.maxPacks;
   }
 
   service() {
-    this.bursts = PD_BURSTS;
-    this.packs = EVADE_PACKS;
+    this.bursts = this.maxBursts;
+    this.packs = this.maxPacks;
     this.ready = 0;
   }
 
@@ -135,6 +142,8 @@ export class Defense {
       pd: this.pd,
       cover: this.cover,
       evade: this.evade,
+      maxBursts: this.maxBursts,
+      maxPacks: this.maxPacks,
       bursts: this.bursts,
       packs: this.packs,
       cooldown: Math.max(0, this.ready - now),

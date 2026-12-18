@@ -224,11 +224,15 @@ export function MissionPanel(props: {
           class="nav-primary"
           type="button"
           aria-label="Emit active pulse"
-          disabled={preview() || sensors().cooldown > 0}
+          disabled={preview() || s().combat.silent || sensors().cooldown > 0}
           onClick={() => props.controls.pulse()}
         >
           <Glyph name="radar" size={17} />
-          {sensors().cooldown ? 'Ready in ' + props.duration(sensors().cooldown) : 'Emit active pulse'}
+          {s().combat.silent
+            ? 'Silent running'
+            : sensors().cooldown
+              ? 'Ready in ' + props.duration(sensors().cooldown)
+              : 'Emit active pulse'}
         </button>
       </Show>
     </section>

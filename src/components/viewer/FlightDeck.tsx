@@ -8,6 +8,8 @@ import { SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { DRIVE_SETTINGS, FLIGHT_RATES, G } from '~/lib/flight/controls';
 import { TANK_CAPACITY, availableDeltaV, DRY_MASS } from '~/lib/flight/fuel';
 import { norm, type Course } from '~/lib/flight/navigation';
+import { Shipyard } from './Shipyard';
+import { FightView } from './FightView';
 import { CombatDeck } from './CombatDeck';
 import { FleetPanel } from './FleetPanel';
 import { MissionPanel } from './MissionPanel';
@@ -55,6 +57,17 @@ export function FlightDeck(props: {
   onSystems: () => void;
 }) {
   const s = () => props.status;
+  const [yard, setYard] = createSignal(false);
+  const [scope, setScope] = createSignal(false);
+  const refit = () => {
+    if (!s().paused) props.controls.pause();
+    setYard(true);
+  };
+  const leaveScope = (chart = false) => {
+    props.controls.watch(false);
+    setScope(false);
+    setTactical(chart);
+  };
   const [roster, setRoster] = createSignal(false);
   const [desktop, setDesktop] = createSignal(false);
   const selected = () => s().ships.find((ship) => ship.id === s().selected)!;
@@ -231,10 +244,12 @@ export function FlightDeck(props: {
         panel(),
         fighting(),
         focused(),
+        scope(),
         roster(),
         detail(),
       ] as const,
-    ([status, system, sun, overview, tab, battle, formation]) => {
+    ([status, system, sun, overview, tab, battle, formation, inScope]) => {
+      if (inScope) return;
       chart ??= new NavigationChart(canvas, markers, selectOnChart, selectMarker, inspectContact, widen, browseSystems);
       chart.update(status, system, sun, overview, tab, battle, formation);
     },
@@ -249,6 +264,18 @@ export function FlightDeck(props: {
     resize();
     layout.addEventListener('change', resize);
     const keydown = (event: KeyboardEvent) => {
+      if (yard()) return;
+      if (scope()) {
+        if (
+          event.code === 'Space' &&
+          !event.repeat &&
+          !(event.target instanceof HTMLButtonElement || event.target instanceof HTMLSelectElement)
+        ) {
+          event.preventDefault();
+          props.controls.watch(s().paused);
+        }
+        return;
+      }
       if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.target instanceof HTMLSelectElement)
         return;
       if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
@@ -328,6 +355,7 @@ export function FlightDeck(props: {
           props.controls.split(disband);
         }}
         onCover={() => props.controls.toggleDefense('cover')}
+        onRefit={refit}
         onRestart={(id) => {
           dismiss();
           props.controls.restart(id);
@@ -514,9 +542,28 @@ export function FlightDeck(props: {
           onClick={() => (fighting() ? setTactical(false) : enterCombat())}
         >
           <Glyph name="focus" size={16} />
-          Combat
+          Combat map
+        </button>
+        <button
+          type="button"
+          class="fight-entry"
+          aria-label="Fight"
+          disabled={preview()}
+          onClick={() => {
+            enterCombat();
+            if (!s().paused) props.controls.pause();
+            setScope(true);
+          }}
+        >
+          <Glyph name="radar" size={15} /> Fight
         </button>
       </div>
+      <Show when={scope()}>
+        <FightView status={s()} controls={props.controls} duration={duration} onExit={leaveScope} onRefit={refit} />
+      </Show>
+      <Show when={yard()}>
+        <Shipyard status={s()} controls={props.controls} close={() => setYard(false)} />
+      </Show>
       <Show when={panel()}>
         {(mode) => (
           <MissionPanel
