@@ -62,7 +62,7 @@ export class ShipMarkers {
 
   constructor(
     private readonly host: HTMLElement,
-    private readonly select: (id: number) => void,
+    private readonly select: (id: number, extend: boolean) => void,
     private readonly inspect: (number: number) => void,
   ) {
     this.panels = Array.from(
@@ -82,7 +82,7 @@ export class ShipMarkers {
     name.textContent = ship.name;
     button.append(document.createElement('i'), name);
     const id = ship.id;
-    button.addEventListener('click', () => this.select(id));
+    button.addEventListener('click', (e) => this.select(id, e.shiftKey || e.ctrlKey || e.metaKey));
     this.host.append(button);
     this.buttons.set(id, button);
     return button;
@@ -144,7 +144,7 @@ export class ShipMarkers {
       button.dataset.state = state;
       button.toggleAttribute('data-burn', track.live && track.source === 'Engine');
       const name = 'H' + track.number;
-      const tag = name + ' · ' + label;
+      const tag = track.live && (width <= 365 || height <= 510) ? name : name + ' · ' + label;
       if (button.lastElementChild!.textContent !== tag) {
         button.lastElementChild!.textContent = tag;
         const reason = track.live ? 'live contact' : age === 0 ? 'position fix' : 'last seen ' + elapsed + ' ago';
@@ -165,6 +165,7 @@ export class ShipMarkers {
 
   draw(
     s: FlightSnapshot,
+    grouping: boolean,
     angle: number,
     width: number,
     height: number,
@@ -189,7 +190,9 @@ export class ShipMarkers {
           ? Math.atan2(s.course.outbound[1], s.course.outbound[0])
           : ship.heading;
       const burning = ship.burn > 0;
-      button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      const active = grouping ? s.salvo?.members.some((m) => m.id === ship.id && m.included) : selected;
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+      button.toggleAttribute('data-group', grouping);
       button.toggleAttribute('data-burning', burning);
       const time = ship.lastPulse;
       if (time !== null && button.dataset.pulse !== String(time)) {

@@ -191,6 +191,12 @@ export function FlightDeck(props: {
       setInspected(number);
     }
   };
+  const selectMarker = (id: number, extend: boolean) => {
+    if (!preview() && (extend || (fighting() && s().salvo))) {
+      if (!fighting()) enterCombat();
+      props.controls.editSalvo('member', id);
+    } else selectShip(id);
+  };
   const locateContact = (number: number) => {
     dismiss();
     // Closing a desktop side panel changes the chart projection.
@@ -203,7 +209,7 @@ export function FlightDeck(props: {
   createEffect(
     () => [props.status, wide(), sunFrame(), view() === 'route', panel(), fighting(), roster(), detail()] as const,
     ([status, system, sun, overview, tab, battle]) => {
-      chart ??= new NavigationChart(canvas, markers, selectOnChart, selectShip, inspectContact, widen, browseSystems);
+      chart ??= new NavigationChart(canvas, markers, selectOnChart, selectMarker, inspectContact, widen, browseSystems);
       chart.update(status, system, sun, overview, tab, battle);
     },
   );

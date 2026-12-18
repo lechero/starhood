@@ -8,6 +8,7 @@ export const MISSILE_G = 32;
 export const MISSILE_FUEL = 200;
 export const MISSILE_LIFE = 7200;
 export const MISSILE_RANGE = 450_000;
+export const MISSILE_SPEED = 78;
 const DRY_MASS = 100;
 const EXHAUST = 110;
 const HIT_RADIUS = 180;
@@ -39,6 +40,7 @@ export class Missile {
     start: State,
     aim: Vec3,
     earth: Vec3,
+    readonly salvo?: number,
   ) {
     this.state = { ...start, position: [...start.position], velocity: [...start.velocity] };
     this.aim = [...aim];
@@ -83,7 +85,7 @@ export class Missile {
     for (let i = 0; i < 3; i++) offset[i] += this.drift[i] * (state.elapsed - this.observed);
     const distance = Math.max(1, Math.hypot(...offset));
     const drive = subtract(this.drift, state.velocity);
-    for (let i = 0; i < 3; i++) drive[i] += (offset[i] * 78) / distance;
+    for (let i = 0; i < 3; i++) drive[i] += (offset[i] * MISSILE_SPEED) / distance;
     const wanted = Math.hypot(...drive);
     // Coast after the initial boost, retaining fuel for a close approach.
     const coast = distance > 50_000 && wanted < 12;

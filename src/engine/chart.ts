@@ -4,6 +4,7 @@ import { elementsAt, perifocalBasis, pointAtE, type Vec3 } from '../lib/astro/ke
 import type { Body } from '../lib/astro/types';
 import type { Course } from '../lib/flight/navigation';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
+import { MISSILE_RANGE } from '../lib/flight/missile';
 import { subtract } from '../lib/flight/propagator';
 import { combatFrame, drawDefense, drawMissiles, drawRangeRings } from './combat-chart';
 import { chartPosition } from '../lib/flight/tracks';
@@ -60,7 +61,7 @@ export class NavigationChart {
     private readonly canvas: HTMLCanvasElement,
     markers: HTMLDivElement,
     private readonly select: (id: string) => void,
-    selectShip: (id: number) => void,
+    selectShip: (id: number, extend: boolean) => void,
     inspect: (number: number) => void,
     private readonly widen: () => void,
     private readonly systems: () => void,
@@ -138,7 +139,7 @@ export class NavigationChart {
   ) {
     const reset =
       tactical !== this.tactical ||
-      (tactical && status.combat.target !== this.status?.combat.target) ||
+      (tactical && (status.combat.target !== this.status?.combat.target || !!status.salvo !== !!this.status?.salvo)) ||
       overview !== this.overview ||
       (overview && status.route.length !== this.status?.route.length) ||
       sunFrame !== this.sunFrame ||
@@ -333,7 +334,7 @@ export class NavigationChart {
     c.clearRect(0, 0, w, h);
     c.drawImage(this.sky, 0, 0, w, h);
     this.hits.length = 0;
-    drawRangeRings(c, project(ship), scale, w, h);
+    drawRangeRings(c, project(ship), scale, w, h, !s.salvo);
     for (const { body, position } of s.bodies) {
       const center = project(subtract(position, base));
       const [x, y] = center;
@@ -345,7 +346,13 @@ export class NavigationChart {
     }
     if (target) {
       const point = project(other);
-      this.line([project(ship), point], '#f59d8999', 1, [7, 6]);
+      if (s.salvo) {
+        for (const member of s.salvo.members) {
+          if (!member.included || member.distance > MISSILE_RANGE) continue;
+          const vessel = s.ships.find((v) => v.id === member.id)!;
+          this.line([project(subtract(vessel.position, base)), point], vessel.colour + 'cc', 1.4, [6, 6]);
+        }
+      } else this.line([project(ship), point], '#f59d8999', 1, [7, 6]);
       this.circle(point, 29, 'transparent', '#ff7b6555');
       for (const sign of [-1, 1]) {
         this.line(
@@ -365,7 +372,7 @@ export class NavigationChart {
       }
     }
     drawDefense(c, s, frame);
-    drawMissiles(c, s, local, project, true);
+    drawMissiles(c, s, local, project, frame);
     this.drawMarkers(s, angle, base, local, project, obstacles, this.markers.panelBounds(w, h));
   }
 
@@ -702,7 +709,7 @@ export class NavigationChart {
         obstacles.push({ x, y, radius: 14 }, { x, y: y + 22, radius: 23 });
       }
     }
-    drawMissiles(c, s, local, project, false);
+    drawMissiles(c, s, local, project);
     this.drawMarkers(s, angle, base, local, project, obstacles, panels);
     if ((compact && h < 640) || (low && h <= 360)) return;
     const bar = compact && pitch > 90 ? pitch / 2 : pitch;
@@ -732,6 +739,7 @@ export class NavigationChart {
     const { width: w, height: h } = this;
     this.markers.draw(
       s,
+      this.tactical && !!s.salvo,
       angle,
       w,
       h,

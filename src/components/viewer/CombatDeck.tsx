@@ -5,6 +5,7 @@ import { MAGAZINE } from '~/lib/flight/combat';
 import { EVADE_PACKS, EVADE_DURATION, PD_BURSTS, PD_RANGE, PD_RECOVERY } from '~/lib/flight/defense';
 import { MISSILE_FUEL, MISSILE_G, MISSILE_RANGE } from '~/lib/flight/missile';
 import { formatNumber } from '~/lib/astro/format';
+import { SalvoCountdown, SalvoPanel } from './SalvoPanel';
 import './combat.css';
 
 export function CombatDeck(props: {
@@ -31,8 +32,28 @@ export function CombatDeck(props: {
   const [expanded, setExpanded] = createSignal(false);
   const target = () => s().hostiles.find((t) => t.number === combat().target);
   const danger = () => combat().missiles.filter((m) => m.incoming).length;
-  const status = () =>
-    combat().blocked === 'Reloading' ? 'Reload ' + props.duration(combat().reload) : combat().blocked;
+  const status = () => {
+    const plan = s().salvo;
+    if (!plan) return combat().blocked === 'Reloading' ? 'Reload ' + props.duration(combat().reload) : combat().blocked;
+    if (plan.blocked) return plan.blocked;
+    const times = plan.launches.map((m) => m.eta);
+    return 'ETA ≈ ' + props.duration(Math.max(...times));
+  };
+  const incomingSalvo = () => combat().missiles.some((m) => m.incoming && m.salvo);
+  const salvoHint = () => {
+    const plan = s().salvo;
+    if (!plan || plan.blocked) return 'Tap ships to group them. Each wave fires once per ship.';
+    const times = plan.launches.map((m) => m.eta);
+    const spread = Math.ceil(Math.max(...times) - Math.min(...times));
+    return (
+      plan.count +
+      ' ships × ' +
+      plan.waves +
+      (plan.waves === 1 ? ' wave' : ' waves') +
+      ' · Est. arrival spread ' +
+      props.duration(spread)
+    );
+  };
   const ship = (id: number) => s().ships.find((v) => v.id === id)!.name;
   return (
     <section class="battle-dock panel" aria-label="Combat controls">
@@ -44,11 +65,15 @@ export function CombatDeck(props: {
               <Glyph name="close" />
             </button>
           </header>
+          <For each={combat().orders} keyed={false}>
+            {(order) => <SalvoCountdown order={order()} controls={props.controls} duration={props.duration} />}
+          </For>
           <For each={combat().missiles} keyed={false}>
             {(m) => (
               <div class={['battle-event', { danger: m().incoming }]}>
                 <span>
-                  {m().incoming ? 'Inbound' : 'Outbound'} M{m().number} · {ship(m().ship)}
+                  {m().incoming ? (m().salvo ? 'Enemy salvo' : 'Inbound') : m().salvo ? 'S' + m().salvo : 'Outbound'} M
+                  {m().number} · {ship(m().ship)}
                 </span>
                 <b>
                   {m().thrust.toFixed(1)} G · {Math.ceil(m().fuel)} kg
@@ -64,6 +89,10 @@ export function CombatDeck(props: {
               </div>
             )}
           </For>
+          <p>
+            Salvo lets you pick ships on the map or in the strip. Each wave spends one missile per ship. Sync arrivals
+            delays closer launches. Flight times are estimates. Cancel stops only unfired rounds.
+          </p>
           <p>
             Point defense (PD) shoots down one incoming missile inside {formatNumber(PD_RANGE)} km, then needs{' '}
             {props.duration(PD_RECOVERY)} to recharge. Hold fire to save bursts.
@@ -93,6 +122,18 @@ export function CombatDeck(props: {
         <span>
           {combat().rounds}/{MAGAZINE}
         </span>
+        <button
+          type="button"
+          class="salvo-toggle"
+          aria-label="Salvo"
+          aria-pressed={s().salvo ? 'true' : 'false'}
+          onClick={() => {
+            setExpanded(false);
+            props.controls.editSalvo('toggle');
+          }}
+        >
+          Salvo{s().salvo ? ' · ' + s().salvo!.count : combat().orders.length ? ' •' : ''}
+        </button>
         <Show
           when={
             s().phase === 'arrived' &&
@@ -117,7 +158,11 @@ export function CombatDeck(props: {
           onClick={() => setExpanded(!expanded())}
         >
           <span class={{ danger: !!danger() }}>
-            {danger() ? danger() + ' incoming' : (combat().events[0]?.message ?? 'Combat log')}
+            {incomingSalvo()
+              ? 'Enemy salvo · ' + danger()
+              : danger()
+                ? danger() + ' incoming'
+                : (combat().events[0]?.message ?? 'Combat log')}
           </span>
           <Glyph name={expanded() ? 'down' : 'up'} size={14} />
         </button>
@@ -125,7 +170,10 @@ export function CombatDeck(props: {
           <Glyph name="close" size={16} />
         </button>
       </div>
-      <div class="battle-defense">
+      <Show when={s().salvo}>
+        {(plan) => <SalvoPanel plan={plan()} status={s()} controls={props.controls} duration={props.duration} />}
+      </Show>
+      <div class="battle-defense" hidden={!!s().salvo}>
         <button
           type="button"
           aria-label="Point defense"
@@ -174,31 +222,39 @@ export function CombatDeck(props: {
           </small>
         </button>
       </div>
-      <div class="battle-telemetry">
+      <div class={['battle-telemetry', { dense: combat().missiles.length > 4 }]}>
         <Show
           when={combat().missiles.length > 0}
           fallback={
             <span>
-              {combat().active
-                ? 'Tracking · waiting for a signal'
-                : combat().target
-                  ? `Missile drive · ${MISSILE_G} G · ${MISSILE_FUEL} kg propellant`
-                  : s().hostiles.length
-                    ? 'Select a hostile on the chart or in Sensors.'
-                    : 'Pulse in Sensors to search for contacts.'}
+              {s().salvo && !combat().active
+                ? salvoHint()
+                : combat().active
+                  ? 'Tracking · waiting for a signal'
+                  : combat().target
+                    ? `Missile drive · ${MISSILE_G} G · ${MISSILE_FUEL} kg propellant`
+                    : s().hostiles.length
+                      ? 'Select a hostile on the chart or in Sensors.'
+                      : 'Pulse in Sensors to search for contacts.'}
             </span>
           }
         >
           <For each={combat().missiles} keyed={false}>
             {(m) => (
-              <span class={['battle-missile', { danger: m().incoming }]}>
+              <span
+                class={['battle-missile', { danger: m().incoming }]}
+                title={ship(m().ship) + ' · ' + Math.ceil(m().fuel) + ' kg · ' + m().thrust.toFixed(1) + ' G'}
+              >
                 <b>
                   {m().incoming ? '↓' : '↑'} M{m().number}
                 </b>
                 <i>
                   <i style={{ width: (100 * m().fuel) / MISSILE_FUEL + '%' }} />
                 </i>
-                {Math.ceil(m().fuel)} kg · {m().thrust > 0 ? Math.round(m().thrust) + ' G' : 'Coast'}
+                <span>
+                  {Math.ceil(m().fuel)} kg ·{' '}
+                  {m().thrust >= 0.5 ? Math.round(m().thrust) + ' G' : m().thrust > 0 ? 'Trim' : 'Coast'}
+                </span>
               </span>
             )}
           </For>
@@ -243,12 +299,12 @@ export function CombatDeck(props: {
           type="button"
           title="Firing alerts the patrol"
           class="battle-launch"
-          aria-label="Launch missile"
-          disabled={!!combat().blocked}
-          onClick={() => props.controls.launchMissile()}
+          aria-label={s().salvo ? 'Launch salvo' : 'Launch missile'}
+          disabled={!!(s().salvo?.blocked ?? combat().blocked)}
+          onClick={() => (s().salvo ? props.controls.launchSalvo() : props.controls.launchMissile())}
         >
           <Glyph name="rocket" size={16} />
-          Launch missile
+          {s().salvo ? 'Launch salvo · ' + s().salvo!.count * s().salvo!.waves : 'Launch missile'}
         </button>
         <button
           type="button"

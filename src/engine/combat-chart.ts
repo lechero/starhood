@@ -1,6 +1,8 @@
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { PD_RANGE, PD_RECOVERY } from '../lib/flight/defense';
+import { MISSILE_RANGE } from '../lib/flight/missile';
+import { QUIET_RANGE } from '../lib/flight/sensors';
 import { subtract } from '../lib/flight/propagator';
 import { chartPosition } from '../lib/flight/tracks';
 import type { FlightSnapshot } from './flight';
@@ -20,9 +22,57 @@ export function combatFrame(s: FlightSnapshot, w: number, h: number, zoom: numbe
   const left = low ? 74 : w >= 1080 && h >= 680 ? 310 : 54;
   const right = w - (low ? 275 : w >= 1080 ? 180 : 76);
   const top = low ? 130 : w >= 1080 ? 195 : 210;
-  const bottom = h - (low ? 84 : w <= 580 ? 272 : 260);
+  const bottom = h - (low ? 84 : w <= 580 ? 272 : 260) - (s.salvo && h > 620 ? 42 : 0);
   const width = Math.max(110, right - left),
     height = Math.max(65, bottom - top);
+  if (s.salvo) {
+    // Keep nearby ships available to tap even before they join the group.
+    // Use observed contacts only. Distant out-of-range ships stay in the picker.
+    const points = [ship, other];
+    for (const member of s.salvo.members) {
+      const vessel = s.ships.find((v) => v.id === member.id)!;
+      const p = subtract(vessel.position, base);
+      if (
+        Math.hypot(...subtract(p, ship)) <= QUIET_RANGE ||
+        (member.included && target && member.distance <= MISSILE_RANGE)
+      )
+        points.push(p);
+    }
+    for (const t of s.hostiles) {
+      const p = chartPosition(t, local);
+      if (t.live && Math.hypot(...subtract(p, other)) < 30000) points.push(p);
+    }
+    let axis = 0,
+      span = 0;
+    for (const p of points) {
+      const [x, y] = subtract(p, other);
+      const length = Math.hypot(x, y);
+      if (length > span) {
+        span = length;
+        axis = Math.atan2(-y, -x);
+      }
+    }
+    const angle = (width > height ? 0 : Math.PI / 2) - axis;
+    const rotate = (p: Vec3): Point => {
+      const [x, y] = subtract(p, ship);
+      return [x * Math.cos(angle) - y * Math.sin(angle), -x * Math.sin(angle) - y * Math.cos(angle)];
+    };
+    const rotated = points.map(rotate);
+    const bounds = (i: number) => {
+      const values = rotated.map((p) => p[i]);
+      const a = Math.min(...values),
+        b = Math.max(...values);
+      return { mid: (a + b) / 2, size: Math.max(6000, b - a) };
+    };
+    const x = bounds(0),
+      y = bounds(1);
+    const scale = zoom * Math.min(width / x.size, height / y.size) * 0.94;
+    const project = (p: Vec3): Point => {
+      const [u, v] = rotate(p);
+      return [(left + right) / 2 + pan[0] + (u - x.mid) * scale, (top + bottom) / 2 + pan[1] + (v - y.mid) * scale];
+    };
+    return { local, base, ship, other, target, angle, project, scale };
+  }
   const angle = target || threat ? Math.atan2(height, width) - Math.atan2(dy, dx) : 0;
   const span = Math.max(9000, Math.hypot(dx, dy));
   const scale =
@@ -97,7 +147,14 @@ export function drawDefense(c: CanvasRenderingContext2D, s: FlightSnapshot, fram
   if (targetEvading) mark(project(other), -1, 'EVADE');
 }
 
-export function drawRangeRings(c: CanvasRenderingContext2D, centre: Point, scale: number, w: number, h: number) {
+export function drawRangeRings(
+  c: CanvasRenderingContext2D,
+  centre: Point,
+  scale: number,
+  w: number,
+  h: number,
+  labels: boolean,
+) {
   const spacing = 10 ** Math.floor(Math.log10(130 / scale));
   const step = spacing * scale < 40 ? spacing * 5 : spacing;
   c.save();
@@ -118,7 +175,7 @@ export function drawRangeRings(c: CanvasRenderingContext2D, centre: Point, scale
         c.fillRect(radius - 2, 0, j % 3 ? 4 : 8, 1);
       }
     }
-    if (i % 2 === 1 && centre[1] - radius > (w <= 1080 ? 195 : 135)) {
+    if (labels && i % 2 === 1 && centre[1] - radius > (w <= 1080 ? 195 : 135)) {
       c.fillStyle = '#92aeca';
       c.fillText((i * step).toLocaleString('en-US') + ' km', 0, -radius - 6);
     }
@@ -133,9 +190,17 @@ export function drawMissiles(
   s: FlightSnapshot,
   local: boolean,
   project: (p: Vec3) => Point,
-  tactical: boolean,
+  battle?: ReturnType<typeof combatFrame>,
 ) {
   if (s.preview || s.appending) return;
+  const tactical = !!battle;
+  const markers =
+    battle && s.salvo
+      ? [
+          ...s.ships.filter((v) => v.hull).map((v) => project(subtract(v.position, battle.base))),
+          ...s.hostiles.map((track) => project(chartPosition(track, local))),
+        ]
+      : [];
   for (const missile of s.combat.missiles) {
     const points = missile.trail.map((p) => project(local ? subtract(p.position, p.earth) : p.position));
     const [x, y] = points.at(-1)!;
@@ -164,7 +229,7 @@ export function drawMissiles(
       c.restore();
     }
     c.translate(x, y);
-    if (tactical) {
+    if (tactical && !markers.some(([px, py]) => Math.abs(x - px) < 34 && y - py > -6 && y - py < 58)) {
       c.fillStyle = colour;
       c.font = 'bold 11px "Geist Mono Variable", monospace';
       c.textAlign = 'center';

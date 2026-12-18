@@ -5,7 +5,8 @@ import { FlightClock, FlightSimulation, driveAt, orient } from '../lib/flight/si
 import { Attitude } from '../lib/flight/attitude';
 import { Navigation } from './guidance';
 import { Opposition } from './opposition';
-import { type Pulse, readSensors, recharge, transmit } from '../lib/flight/sensors';
+import { type Pulse, type Signal, readSensors, recharge, transmit } from '../lib/flight/sensors';
+import { MAX_WAVES } from '../lib/flight/salvo';
 
 const names = ['Aster', 'Vega', 'Lyra', 'Orion', 'Nova', 'Atlas', 'Echo', 'Cygnus'];
 const colours = ['#7fe7ff', '#c4a4ff', '#7bf4bd', '#ff96af', '#ffd182', '#9aafff', '#fd98ec', '#b9ed75'];
@@ -30,6 +31,9 @@ export class Fleet {
   );
   readonly ships: Vessel[] = [];
   selected: Vessel;
+  private group: Set<number> | null = null;
+  private waves = 2;
+  private sync = true;
   private readonly previewGravity: Propagator;
   private readonly previewAttitude = new Attitude(0);
 
@@ -42,7 +46,13 @@ export class Fleet {
     this.previewGravity = new Propagator(system, epoch);
     this.selected = this.create(site, 1);
     this.ships.push(this.selected, this.create(site, 2));
-    this.opposition = new Opposition(system, epoch, site, (id) => this.ships[id - 1].name);
+    this.opposition = new Opposition(
+      system,
+      epoch,
+      site,
+      (id) => this.ships[id - 1].name,
+      (id, t, g) => this.ships[id - 1].simulation.stateAt(t, g).velocity,
+    );
     this.opposition.observe(0, this.signals());
     this.selected.guidance.plan(this.selected.guidance.target, 1);
   }
@@ -66,6 +76,7 @@ export class Fleet {
   select(id: number) {
     const next = this.ships.find((ship) => ship.id === id);
     if (!next || !this.alive(id) || next === this.selected) return;
+    this.group = null;
     this.selected.guidance.stopWorker();
     this.selected = next;
     const { guidance, simulation } = next;
@@ -88,6 +99,7 @@ export class Fleet {
     this.selected.guidance.stopWorker();
     const { id, simulation, guidance } = prior;
     this.opposition.combat.resetShip(id);
+    this.group = null;
     guidance.clear();
     this.clock.ships.delete(simulation);
     for (const ship of this.ships) {
@@ -181,6 +193,64 @@ export class Fleet {
     return this.opposition.combat.fire(id, lock, this.liveState, g.position(g.layout.indexOf('earth') * 3));
   }
 
+  /** Group orders use the command ship's contact without replacing any
+   * other ship's lock, navigation draft, or confirmed itinerary. */
+  editSalvo(action: 'toggle' | 'all' | 'sync' | 'waves' | 'member', value?: number) {
+    if (this.selected.guidance.forecasting || !this.alive(this.selected.id)) return;
+    if (action === 'toggle') {
+      this.group = this.group ? null : new Set([this.selected.id]);
+      return;
+    }
+    if (
+      action === 'member' &&
+      value !== undefined &&
+      this.ships.some((ship) => ship.id === value && this.alive(value))
+    ) {
+      this.group ??= new Set([this.selected.id]);
+      if (!this.group.delete(value)) this.group.add(value);
+      return;
+    }
+    if (!this.group) return;
+    if (action === 'sync') this.sync = !this.sync;
+    if (action === 'waves' && value && Number.isInteger(value) && value >= 1 && value <= MAX_WAVES) this.waves = value;
+    if (action === 'all') {
+      const { clear, members } = this.salvoPlan(this.signals())!;
+      this.group = new Set(clear ? [] : members.filter((m) => !m.blocked).map((m) => m.id));
+    }
+  }
+
+  private salvoPlan(signals: Signal[]) {
+    if (!this.group || this.selected.guidance.forecasting) return null;
+    return this.opposition.combat.plan(
+      this.group,
+      this.selected.lock,
+      this.clock.elapsed,
+      signals,
+      this.waves,
+      this.sync,
+    );
+  }
+
+  launchSalvo() {
+    const { lock, simulation, guidance } = this.selected;
+    if (!this.group || lock === null || guidance.forecasting) return false;
+    const g = simulation.gravity;
+    return this.opposition.combat.order(
+      this.group,
+      lock,
+      this.clock.elapsed,
+      this.signals(),
+      this.waves,
+      this.sync,
+      g.position(g.layout.indexOf('earth') * 3),
+      (id) => this.ships[id - 1].simulation.state.velocity,
+    );
+  }
+
+  cancelSalvo(number: number) {
+    return !this.selected.guidance.forecasting && this.opposition.combat.cancelSalvo(number, this.clock.elapsed);
+  }
+
   private signals(t = this.clock.elapsed, gravity?: Propagator) {
     return this.ships
       .filter((ship) => this.alive(ship.id))
@@ -207,12 +277,16 @@ export class Fleet {
     this.opposition.advance(to, burns, (t, g) => this.signals(t, g));
     for (const ship of this.ships) {
       if (!this.alive(ship.id) && this.clock.ships.delete(ship.simulation)) {
+        this.group?.delete(ship.id);
         ship.guidance.clear();
         ship.simulation.route = [];
         ship.lock = null;
       }
     }
-    if (!this.alive(this.selected.id)) this.selected = this.ships.find((ship) => this.alive(ship.id)) ?? this.selected;
+    if (!this.alive(this.selected.id)) {
+      this.group = null;
+      this.selected = this.ships.find((ship) => this.alive(ship.id)) ?? this.selected;
+    }
   }
 
   pulse() {
@@ -314,6 +388,7 @@ export class Fleet {
       underway: this.underway,
       sensors,
       hostiles: this.opposition.tracks,
+      salvo: this.salvoPlan(signals),
       combat,
     };
   }
