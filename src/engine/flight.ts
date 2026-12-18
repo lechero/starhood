@@ -14,14 +14,14 @@ import {
 } from 'three';
 
 import type { OrbitInput } from './camera';
-import { FlightMarker, type FlightCamera, Navigation } from './guidance';
+import { FlightMarker, type FlightCamera } from './guidance';
+import { Fleet } from './fleet';
 import { AU_KM } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import type { StarSystem } from '../lib/astro/types';
-import { FlightSimulation } from '../lib/flight/simulation';
 import { subtract } from '../lib/flight/propagator';
 
-export interface FlightSnapshot extends ReturnType<Navigation['snapshot']> {
+export interface FlightSnapshot extends ReturnType<Fleet['snapshot']> {
   camera: FlightCamera;
 }
 
@@ -29,11 +29,14 @@ export interface FlightControls {
   pause(): void;
   setRate(rate: number): void;
   camera(view: FlightCamera): void;
-  plan(target: string, drive: number): void;
+  plan(target: string, drive: number, longCoast?: boolean): void;
   scrub(progress: number): void;
-  execute(): void;
+  execute(hold?: boolean): void;
+  selectShip(id: number): void;
+  addShip(site: string): void;
   discard(): void;
   restart(): void;
+  refuel(): void;
   suspend(): void;
   resume(): void;
   exit(): void;
@@ -84,8 +87,15 @@ function makeShip() {
  * uses the same state but renders independently of the perspective camera. */
 export class FlightLayer {
   readonly group = new Group();
-  readonly simulation: FlightSimulation;
-  readonly guidance: Navigation;
+  readonly fleet: Fleet;
+
+  get simulation() {
+    return this.fleet.selected.simulation;
+  }
+  get guidance() {
+    return this.fleet.selected.guidance;
+  }
+
   camera: FlightCamera = 'map';
   private readonly origin: Vec3 = [0, 0, 0];
   private readonly craft = makeShip();
@@ -100,8 +110,7 @@ export class FlightLayer {
     labels: HTMLElement,
     wake: () => void,
   ) {
-    this.simulation = new FlightSimulation(system, id, jd);
-    this.guidance = new Navigation(this.simulation, wake);
+    this.fleet = new Fleet(system, id, jd, wake);
     this.target = new FlightMarker(labels);
     this.group.scale.setScalar(1 / AU_KM);
     this.route.frustumCulled = false;
@@ -197,7 +206,7 @@ export class FlightLayer {
   }
 
   snapshot(): FlightSnapshot {
-    return { ...this.guidance.snapshot(), camera: this.camera };
+    return { ...this.fleet.snapshot(), camera: this.camera };
   }
 
   suspend() {
@@ -206,7 +215,7 @@ export class FlightLayer {
   }
 
   dispose() {
-    this.guidance.clear();
+    this.fleet.dispose();
     this.target.el.remove();
     this.group.removeFromParent();
     const resources = new Set<{ dispose(): void }>();

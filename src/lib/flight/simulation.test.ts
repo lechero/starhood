@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sol } from '../../data/sol';
+import { Vector3 } from 'three';
 import { J2000 } from '../astro/constants';
 import { norm, planCourse, sampleCourse } from './navigation';
 import { surfaceCrossing, subtract } from './propagator';
@@ -8,9 +9,9 @@ import { FlightSimulation } from './simulation';
 const earthFlight = () => new FlightSimulation(sol, 'earth', J2000);
 
 function arrive(sim: FlightSimulation) {
-  for (let n = 0; n < 2000 && !sim.paused; n++) sim.advance(0.05);
+  for (let n = 0; n < 2000 && !sim.clock.paused; n++) sim.clock.advance(0.05);
   expect(sim.phase).toBe('arrived');
-  expect(sim.paused).toBe(true);
+  expect(sim.clock.paused).toBe(true);
   expect(sim.burn).toBe(0);
 }
 
@@ -19,38 +20,39 @@ describe('command flight', () => {
     const f = earthFlight();
     const before = structuredClone(f.state);
     const plan = planCourse(sol, f.order('moon', 1));
-    f.advance(0.1);
+    f.clock.advance(0.1);
     expect(f.state).toEqual(before);
     f.execute(plan);
-    f.advance(0.1);
+    f.clock.advance(0.1);
     expect(f.state.elapsed).toBeGreaterThan(0);
-    f.paused = true;
+    f.clock.paused = true;
     const stopped = structuredClone(f.state);
-    f.advance(0.1);
+    f.clock.advance(0.1);
     expect(f.state).toEqual(stopped);
     f.execute(plan);
-    expect(f.paused).toBe(true);
+    expect(f.clock.paused).toBe(true);
   });
 
-  it('cuts the drive while flipping and slows to the rotating station speed', () => {
+  it('turns with the drive off, then burns along the solved orbital capture vector', () => {
     const f = earthFlight();
     const p = planCourse(sol, f.order('moon', 1));
     f.execute(p);
     expect(f.burn).toBeGreaterThan(0);
-    for (let i = 0; i < 200 && f.phase !== 'flipping'; i++) f.advance(0.1);
+    for (let i = 0; i < 300 && f.phase !== 'flipping'; i++) f.clock.advance(0.1);
     expect(f.phase).toBe('flipping');
     expect(f.burn).toBe(0);
     const direction = f.attitude.forward.clone();
     const speed = () =>
       norm(subtract(f.state.velocity, f.gravity.velocity(f.gravity.layout.indexOf('moon') * 3, f.state.elapsed)));
     const peak = speed();
-    for (let i = 0; i < 20; i++) f.advance(0.1);
+    for (let i = 0; i < 20; i++) f.clock.advance(0.1);
     expect(f.phase).toBe('braking');
     expect(f.burn).toBeGreaterThan(0);
-    expect(f.attitude.forward.dot(direction)).toBeLessThan(-0.9);
+    expect(f.attitude.forward.dot(direction)).toBeLessThan(0);
+    expect(f.attitude.forward.dot(new Vector3(...p.inbound).normalize())).toBeCloseTo(1, 10);
     expect(speed()).toBeLessThan(peak);
     arrive(f);
-    expect(speed()).toBeCloseTo(p.spinSpeed, 6);
+    expect(speed()).toBeCloseTo(p.orbitSpeed, 6);
     expect(f.reference.id).toBe('moon');
     expect(f.state.elapsed).toBe(p.arrival);
   });
@@ -58,14 +60,15 @@ describe('command flight', () => {
   it('can change course without teleporting and continue after arrival', () => {
     const sim = earthFlight();
     sim.execute(planCourse(sol, sim.order('moon', 1)));
-    for (let n = 0; n < 40; n++) sim.advance(0.1);
-    sim.paused = true;
+    for (let n = 0; n < 40; n++) sim.clock.advance(0.1);
+    sim.clock.paused = true;
     const start = structuredClone(sim.state);
     const p = planCourse(sol, sim.order('mars', 2));
     expect(p.samples[0]).toEqual(start);
     sim.execute(p);
     expect(sim.state).toEqual(start);
     arrive(sim);
+    expect(sim.refuel()).toBe(true);
     const q = planCourse(sol, sim.order('earth', 1));
     expect(q.samples[0]).toEqual(sim.state);
     sim.execute(q);
@@ -73,7 +76,7 @@ describe('command flight', () => {
     expect(sim.reference.id).toBe('earth');
   });
 
-  it('waits at the rotating station for an unobstructed onward trip', () => {
+  it('waits at the orbital station for an unobstructed onward trip', () => {
     const sim = new FlightSimulation(sol, 'earth', 2461401);
     sim.execute(planCourse(sol, sim.order('moon', 1)));
     arrive(sim);
@@ -89,11 +92,11 @@ describe('command flight', () => {
     const b = earthFlight();
     const plan = planCourse(sol, a.order('mars', 3));
     for (const f of [a, b]) {
-      f.rate = 432000;
+      f.clock.rate = 432000;
       f.execute(plan);
     }
-    a.advance(0.1);
-    for (let n = 0; n < 10; n++) b.advance(0.01);
+    a.clock.advance(0.1);
+    for (let n = 0; n < 10; n++) b.clock.advance(0.01);
     expect(a.state).toEqual(b.state);
     expect(a.state).toEqual(sampleCourse(plan, 43200));
     arrive(a);

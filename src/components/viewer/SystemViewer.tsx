@@ -426,7 +426,7 @@ export function SystemViewer(props: {
         role="application"
         aria-label={
           flight()
-            ? 'Ship navigation. Choose a destination and drive setting, then execute. Space pauses or resumes the course.'
+            ? 'Fleet navigation. Select a ship and choose a destination. Queue orders or execute them. Space pauses or resumes the fleet.'
             : `3D view of the ${props.system.name} system. Drag to rotate, scroll to zoom, space to pause. Zoom out to reach the neighbouring stars.`
         }
         class="absolute inset-0 cursor-grab touch-none outline-none active:cursor-grabbing"

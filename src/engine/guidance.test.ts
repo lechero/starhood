@@ -57,13 +57,16 @@ describe('navigation orders', () => {
     const before = structuredClone(sim.state);
     const jd = sim.gravity.layout.jd;
     nav.scrub(0.5);
-    expect(nav.snapshot()).toMatchObject({ preview: 'flipping', burn: 0, paused: true });
+    expect(nav.snapshot()).toMatchObject({ preview: 'coasting', burn: 0, paused: true });
+    const course = nav.course!;
+    nav.scrub((course.flip + course.brake) / 2 / course.arrival);
+    expect(nav.snapshot()).toMatchObject({ preview: 'flipping', burn: 0 });
     nav.scrub(1);
     expect(nav.snapshot().altitude).toBeCloseTo(nav.course!.altitude, 3);
     expect(sim.gravity.layout.jd).toBe(jd);
     nav.execute();
     expect(sim.state).toEqual(before);
-    expect(sim.paused).toBe(false);
+    expect(sim.clock.paused).toBe(false);
     expect(nav.snapshot().preview).toBeNull();
   });
 
@@ -71,14 +74,14 @@ describe('navigation orders', () => {
     const { nav, sim } = launch();
     Planner.instances[0].finish();
     nav.execute();
-    sim.advance(0.1);
+    sim.clock.advance(0.1);
     const prior = sim.course;
     nav.plan('mars', 1);
-    expect(sim.paused).toBe(true);
+    expect(sim.clock.paused).toBe(true);
     Planner.instances[1].onmessage({ data: { error: 'No clear route' } });
     expect(nav.snapshot().error).toBe('No clear route');
     nav.execute();
-    expect(sim.paused).toBe(true);
+    expect(sim.clock.paused).toBe(true);
     nav.discard();
     expect(nav.course).toBe(prior);
     expect(nav.target).toBe('moon');

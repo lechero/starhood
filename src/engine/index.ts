@@ -855,11 +855,15 @@ export function createEngine(options: EngineOptions): Engine {
     if (flight && flight.camera !== 'map' && input.distance > 0.075 && stars) options.onSystems();
     if (flight) {
       const sim = flight.simulation;
-      if (!sim.paused) {
-        sim.advance(dt);
-        if (sim.phase === 'arrived') {
+      const clock = flight.fleet.clock;
+      if (!clock.paused) {
+        const previous = sim.reference.id;
+        clock.advance(dt);
+        if (previous !== sim.reference.id) {
           focus = layout.indexOf(sim.reference.id);
           flight.setCamera(flight.camera);
+        }
+        if (clock.paused || previous !== sim.reference.id) {
           lastSnapshot = -Infinity;
           awake = true;
         }
@@ -867,7 +871,7 @@ export function createEngine(options: EngineOptions): Engine {
       }
       if (flight.camera === 'map') {
         // The 2D chart covers the canvas. Avoid rendering a second scene underneath.
-        if (reportFlight && (awake || !sim.paused) && now - lastSnapshot >= 32) {
+        if (reportFlight && (awake || !clock.paused) && now - lastSnapshot >= 32) {
           lastSnapshot = now;
           reportFlight(flight.snapshot());
           awake = false;
@@ -1318,41 +1322,51 @@ export function createEngine(options: EngineOptions): Engine {
       dolly.aim = null;
       reportFlight = report;
 
-      const restart = (site = id) => {
-        id = site;
-        flight?.dispose();
-        flight = new FlightLayer(system, site, jd, input, options.labels, () => {
-          lastSnapshot = -Infinity;
-          wake();
-        });
-        frame.add(flight.group);
-        focus = layout.indexOf(site);
-        layoutDirty = true;
+      flight?.dispose();
+      flight = new FlightLayer(system, id, jd, input, options.labels, () => {
         lastSnapshot = -Infinity;
-        report(flight.snapshot());
         wake();
-      };
-      restart();
+      });
+      frame.add(flight.group);
+      focus = layout.indexOf(id);
+      layoutDirty = true;
+      lastSnapshot = -Infinity;
+      report(flight.snapshot());
+      wake();
+
       const change = (apply: (layer: FlightLayer) => void) => {
         if (!flight) return;
+        const previous = flight.simulation;
         apply(flight);
+        if (flight.simulation !== previous) {
+          focus = layout.indexOf(flight.simulation.reference.id);
+          layoutDirty = true;
+          flight.setCamera(flight.camera);
+        }
         lastSnapshot = -Infinity;
         wake();
       };
       return {
-        pause: () => change(({ simulation: sim, guidance }) => {
-          if (!guidance.planning && sim.course && sim.phase !== 'arrived') sim.paused = !sim.paused;
+        pause: () => change(({ fleet }) => fleet.togglePause()),
+        setRate: (rate) => change(({ fleet }) => { fleet.clock.rate = rate; }),
+        selectShip: (shipId) => change(({ fleet }) => fleet.select(shipId)),
+        addShip: (site) => change((layer) => {
+          layer.fleet.add(site);
+          layer.setCamera('map');
         }),
-        setRate: (rate) => change(({ simulation }) => { simulation.rate = rate; }),
         camera: (mode) => change((layer) => layer.setCamera(mode)),
-        plan: (target, drive) => change((layer) => {
-          layer.guidance.plan(target, drive);
+        plan: (target, drive, longCoast) => change((layer) => {
+          layer.guidance.plan(target, drive, longCoast);
           if (layer.camera !== 'map') layer.setCamera('map');
         }),
         scrub: (value) => change((layer) => layer.guidance.scrub(value)),
-        execute: () => change((layer) => layer.guidance.execute()),
+        execute: (hold = false) => change((layer) => layer.fleet.execute(hold)),
         discard: () => change((layer) => layer.guidance.discard()),
-        restart,
+        refuel: () => change((layer) => layer.guidance.refuel()),
+        restart: () => change((layer) => {
+          layer.fleet.restart();
+          layer.setCamera('map');
+        }),
         suspend() {
           if (!flight) return;
           parked = flight;
