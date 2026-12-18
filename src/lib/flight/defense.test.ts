@@ -59,7 +59,7 @@ describe('ship defenses', () => {
     for (let t = 10; t <= 25; t += 5) combat.step(t, g, earth, [ship], enemies, () => [0, 0, 0]);
     expect(combat.unit(-1).defense.bursts).toBe(2);
     expect(combat.unit(-2).defense.bursts).toBe(1);
-    expect(combat.unit(-3).defense.bursts).toBe(2);
+    expect(combat.unit(-3).defense.bursts).toBe(3); // Carrier kept its full screen.
     const event = combat.snapshot(1, 1, 25, ship.position, false, g).events.find((e) => e.beam && e.danger);
     expect(event?.beam).toEqual(near.position);
     expect(event?.message).toContain('H2 PD intercepted M1 for H1');

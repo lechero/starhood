@@ -1,0 +1,82 @@
+.shipyard {
+  --ink: #8af0dc;
+  margin: auto;
+  width: min(840px, 100vw - var(--left) - var(--right));
+  max-width: none;
+  max-height: calc(100dvh - var(--top) - var(--bottom));
+  color: #e4f3fc;
+  background: #0a1622;
+  pointer-events: auto;
+  border: 1px solid #426073;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 32px 95px #000b;
+}
+.shipyard[open] { display: flex; flex-direction: column; }
+.shipyard::backdrop { background: #010610c9; backdrop-filter: blur(7px); }
+.yard-heading,.yard-footer,.yard-choices,.yard-choices button,.yard-footer button,.yard-guide {
+  display:flex; align-items:center; gap:8px;
+}
+.yard-heading { padding: 10px 18px; border-bottom: 1px solid #93bdd329; font-weight: 550; font-size: 15px; }
+.yard-heading span,.yard-heading > svg { color:var(--ink); }
+.yard-heading button { margin-left:auto; width:36px; height:36px; display:grid;place-items:center; border-radius:7px; }
+.yard-body { display:grid; grid-template-columns: 1fr 1.15fr; overflow:auto; overscroll-behavior:contain; }
+.yard-preview,.yard-fitting { padding: 22px; min-width:0; }
+.yard-preview { background: #07111c; }
+.yard-grid {
+  background: linear-gradient(90deg, #7dceee0c 1px, transparent 1px) center / 20px 20px,
+    linear-gradient(#7dceee0c 1px, transparent 1px) center / 20px 20px,
+    radial-gradient(#123046, #091a28);
+  box-shadow: inset 0 0 0 1px #8fbdcf30;
+  padding: 16px;
+  border-radius: 8px;
+  color: var(--ink);
+}
+.yard-preview small,.yard-fitting h3,.yard-stats,.yard-guide {
+  font: 11px var(--font-mono);
+  letter-spacing: .06em; text-transform: uppercase;
+}
+.yard-grid h2 { font-size: 26px; font-weight: 550; color: white; letter-spacing:-.03em; }
+.ship-profile { display: block; width:100%; overflow:visible; }
+.yard-grid .ship-profile { margin: 20px auto; filter: drop-shadow(0 6px 6px #0009); }
+.yard-guide { color:#7da7bb; font-size:9px; }
+.yard-guide i { height:1px; background:#5a82934a; flex:1; }
+.yard-preview dl { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; margin:17px 0 7px; }
+.yard-preview dl div { border-left:1px solid #294058; padding-left:9px; }
+.yard-preview dt { font-size:11px; color:#98b2ca; }
+.yard-preview dd { font:18px var(--font-mono); }
+.yard-body p,.yard-footer span { font-size:12px; color:#9cb7ca; line-height:1.55; }
+.yard-body b { color:#d5eeff; font-weight:500; }
+.yard-fitting h3 { margin:20px 0 9px; color:#a3bdd0; }
+.yard-fitting h3:first-child { margin-top:0; }
+.yard-choices { gap:6px; margin-bottom:9px; }
+.yard-choices button { font-size:12px; flex:1; min-height:40px; flex-direction:column; justify-content:center; padding: 9px 2px; border: 1px solid #284253; background:#132432; border-radius:7px; }
+.yard-choices svg { width:42px; }
+.yard-modules { flex-wrap:wrap; }
+.yard-modules button { min-width:64px; }
+.sh-flight .yard-choices button[aria-pressed=true] { border-color:#6fdfce9e; background:#11363b; color:var(--ink); }
+.yard-stats { letter-spacing:0; color:var(--ink); margin:10px 0 6px; }
+.yard-footer { border-top: 1px solid #93bdd329; justify-content:space-between; padding:14px 22px; }
+.sh-flight .yard-footer button,.sh-flight .yard-footer button:enabled:hover {
+  border-radius:8px; background:var(--ink); color:#041515; font-weight:650; padding:0 18px; min-height:42px; white-space:nowrap;
+}
+@media (max-width:740px) {
+  .yard-body { display:block; }
+  .yard-heading { padding:5px 12px; font-size:14px; }
+  .yard-fitting,.yard-preview,.yard-footer { padding:12px; }
+  .yard-preview dl { margin:9px 0 4px; }
+  .yard-preview dd { font-size:15px; }
+  .yard-preview .yard-grid { padding:9px 12px; }
+  .yard-grid h2 { font-size:19px; }
+  .yard-grid .ship-profile { max-height:100px; margin:0 auto; }
+  .yard-guide { display:none; }
+  .yard-fitting h3 { margin:14px 0 7px; }
+  .yard-body p,.yard-choices button { font-size:11px; }
+  .yard-footer span { font-size:10px; }
+  .sh-flight .yard-footer button { padding:0 12px; }
+}
+@media (max-height:440px) {
+  .yard-footer,.yard-heading { padding-block:4px; }
+}
+.fleet-shipyard { margin-bottom:5px; }
+.fleet-shipyard span { color:#bcd3de; }

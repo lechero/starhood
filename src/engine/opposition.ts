@@ -4,7 +4,7 @@ import { launchable } from '../lib/flight/controls';
 import { slots } from '../lib/flight/formation';
 import { stationRadius } from '../lib/flight/navigation';
 import { Patrol } from '../lib/flight/patrol';
-import { Propagator } from '../lib/flight/propagator';
+import { Propagator, type State, subtract, surfaceCrossing } from '../lib/flight/propagator';
 import { type Signal } from '../lib/flight/sensors';
 import { Combat } from '../lib/flight/combat';
 import { ContactPlot } from '../lib/flight/tracks';
@@ -65,6 +65,32 @@ export class Opposition {
     return friends.concat(this.signals);
   }
 
+  velocity(id: number, t: number) {
+    if (id > 0) return this.friendlyVelocity(id, t, this.gravity);
+    const ship = this.patrols.find((p) => p.members.some((m) => m.id === id))!.orbit;
+    return ship.velocity(t, this.gravity.velocity(3 * ship.body, t));
+  }
+
+  trackedVelocity(id: number, time: number) {
+    return this.combat.unit(id).defense.velocity(this.velocity(id, time), time);
+  }
+
+  /** Estimate range rate and flag direct sight lines through bodies.
+   * This is a warning only. Actual impacts use the integrated flight. */
+  solution(number: number | null, state: State) {
+    const report = number === null ? undefined : this.plot.find(number);
+    if (!report?.track.live) return null;
+    const relative = subtract(report.track.position, state.position);
+    const drift = subtract(this.trackedVelocity(report.id, state.elapsed), state.velocity);
+    const distance = Math.max(1, Math.hypot(...relative));
+    const closing = -relative.reduce((value, x, i) => value + x * drift[i], 0) / distance;
+    const obstacle = this.gravity.layout.nodes.find(({ body, index }) => {
+      const from = subtract(state.position, this.gravity.position(3 * index));
+      return surfaceCrossing(...from, ...relative, body.radiusKm) <= 1;
+    });
+    return { closing, obstacle: obstacle?.body.name };
+  }
+
   observe(t: number, friends: Signal[], decide = false) {
     this.gravity.seek(t);
     this.signals = [];
@@ -86,11 +112,7 @@ export class Opposition {
     const earth = this.gravity.position(this.earth);
     this.plot.observe(t, earth, friends, this.signals);
     if (t === this.combat.next) {
-      this.combat.step(t, this.gravity, earth, friends, this.signals, (id) => {
-        if (id > 0) return this.friendlyVelocity(id, t, this.gravity);
-        const ship = this.patrols.find((p) => p.members.some((m) => m.id === id))!.orbit;
-        return ship.velocity(t, this.gravity.velocity(3 * ship.body, t));
-      });
+      this.combat.step(t, this.gravity, earth, friends, this.signals, (id) => this.velocity(id, t));
       if (this.signals.some((s) => !this.combat.unit(s.id).hull)) {
         this.signals = this.signals.filter((s) => this.combat.unit(s.id).hull);
         for (const patrol of this.patrols) patrol.members = patrol.members.filter((m) => this.combat.unit(m.id).hull);

@@ -1,6 +1,6 @@
 import type { Vec3 } from '../astro/kepler';
 import { subtract } from './propagator';
-import { passiveRange, type Signal, type Contact } from './sensors';
+import { signatureRange, type Signal, type Contact } from './sensors';
 
 /** Everything the player is allowed to know about a hostile. The number
  * is assigned on discovery, independently of the patrol's internal ID. */
@@ -44,7 +44,7 @@ export class ContactPlot {
       const previous = this.known.get(target.id);
       for (const ship of receivers) {
         const distance = Math.hypot(...subtract(ship.position, target.position));
-        const live = distance <= passiveRange(target.burn);
+        const live = distance <= signatureRange(target);
         const echo = ship.pulse?.time === now && ship.pulse.echoes.get(target.id);
         const intercept = target.pulse?.time === now && target.pulse.heardBy.get(ship.id);
         if (!live && !echo && !intercept) continue;

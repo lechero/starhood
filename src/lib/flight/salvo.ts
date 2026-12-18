@@ -1,5 +1,5 @@
 import { G } from './controls';
-import { MISSILE_G, MISSILE_SPEED } from './missile';
+import { ENGINES, type Weapon } from './missile';
 
 export const COMBAT_STEP = 5;
 export const RELOAD = 75;
@@ -7,12 +7,12 @@ export const MAX_WAVES = 3;
 
 /** Approximate flight times for the game's boost and cruise phases.
  * The actual shots still fly under gravity and may miss or hit a body. */
-export function flightTime(distance: number) {
-  const boost = MISSILE_SPEED / (MISSILE_G * G);
-  const boosted = (boost * MISSILE_SPEED) / 2;
-  return distance < boosted
-    ? Math.sqrt((2 * distance) / (MISSILE_G * G))
-    : boost + (distance - boosted) / MISSILE_SPEED;
+export function flightTime(distance: number, kind: Weapon = 'missile') {
+  const { g, speed } = ENGINES[kind];
+  if (!g) return distance / speed;
+  const boost = speed / (g * G);
+  const boosted = (boost * speed) / 2;
+  return distance < boosted ? Math.sqrt((2 * distance) / (g * G)) : boost + (distance - boosted) / speed;
 }
 
 export interface Launcher {

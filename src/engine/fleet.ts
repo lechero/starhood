@@ -7,6 +7,7 @@ import { Attitude } from '../lib/flight/attitude';
 import { Navigation } from './guidance';
 import { Opposition } from './opposition';
 import { type Pulse, type Signal, readSensors, recharge, transmit } from '../lib/flight/sensors';
+import type { Design } from '../lib/flight/shipyard';
 import { MAX_WAVES } from '../lib/flight/salvo';
 
 const names = ['Aster', 'Vega', 'Lyra', 'Orion', 'Nova', 'Atlas', 'Echo', 'Cygnus'];
@@ -31,12 +32,13 @@ export class Fleet {
   private readonly opposition: Opposition;
   readonly clock: FlightClock = new FlightClock(
     (from, to) => this.advanceOpposition(from, to),
-    () => this.opposition.combat.active && this.clock.ships.size > 0,
+    () => (this.watching || this.opposition.combat.active) && this.clock.ships.size > 0,
     () => this.rally(),
   );
   readonly ships: Vessel[] = [];
   selected: Vessel;
   private nextFormation = 1;
+  private watching = false;
   private group: Set<number> | null = null;
   private waves = 2;
   private sync = true;
@@ -251,11 +253,22 @@ export class Fleet {
   }
 
   private run() {
-    if ((!this.underway && !this.opposition.combat.active && !this.rally()) || !this.alive(this.selected.id)) return;
+    if (
+      (!this.watching && !this.underway && !this.opposition.combat.active && !this.rally()) ||
+      !this.alive(this.selected.id)
+    )
+      return;
     // A computed course starts at an exact position and time. Only committed
     // courses may survive a clock advance, never stale worker responses.
     for (const { guidance } of this.ships) if (guidance.planning) guidance.discard();
     this.clock.paused = false;
+  }
+
+  /** Listening watch can advance parked orbits without a flight order. */
+  watch(run: boolean) {
+    this.watching = run && this.alive(this.selected.id) && !this.selected.guidance.forecasting;
+    if (this.watching) this.run();
+    else this.clock.paused = true;
   }
 
   togglePause() {
@@ -280,6 +293,35 @@ export class Fleet {
     )
       return false;
     this.selected.lock = number;
+    return true;
+  }
+
+  private get refitBlock() {
+    const { id, simulation, guidance } = this.selected;
+    if (!this.alive(id)) return 'Ship disabled';
+    if (guidance.forecasting) return 'Reset preview';
+    if (this.opposition.combat.active) return 'In combat';
+    if (this.assembling || !['arrived', 'parked'].includes(simulation.phase)) return 'Dock to refit';
+    return '';
+  }
+
+  refit(design: Design) {
+    if (this.refitBlock || !this.opposition.combat.refit(this.selected.id, design)) return false;
+    this.clock.paused = true;
+    this.opposition.observe(this.clock.elapsed, this.signals());
+    return true;
+  }
+
+  design(id: number) {
+    return this.opposition.combat.unit(id).fit.design;
+  }
+
+  silent() {
+    const { id, guidance } = this.selected;
+    if (!this.alive(id) || guidance.forecasting) return false;
+    const unit = this.opposition.combat.unit(id);
+    unit.silent = !unit.silent;
+    this.opposition.observe(this.clock.elapsed, this.signals());
     return true;
   }
 
@@ -325,6 +367,19 @@ export class Fleet {
       .unit(ship.id)
       .defense.position(this.stationState(ship).position, this.clock.elapsed);
     return subtract(actual, g.position(3 * g.layout.indexOf(simulation.reference.id)));
+  }
+
+  fireBattery() {
+    const { id, lock, guidance, simulation } = this.selected;
+    if (lock === null || guidance.forecasting) return false;
+    const g = simulation.gravity;
+    return this.opposition.combat.fireBattery(
+      id,
+      lock,
+      this.liveState,
+      g.position(g.layout.indexOf('earth') * 3),
+      (target) => this.opposition.trackedVelocity(target, this.clock.elapsed),
+    );
   }
 
   launchMissile() {
@@ -396,7 +451,7 @@ export class Fleet {
     return this.ships
       .filter((ship) => this.alive(ship.id))
       .map(({ id, simulation, pulse, station, formation }) => {
-        const { defense } = this.opposition.combat.unit(id);
+        const { defense, silent, fit, exposedUntil } = this.opposition.combat.unit(id);
         const live = !gravity || t === this.clock.elapsed;
         const g = live ? simulation.gravity : gravity;
         const base = live ? simulation.state.position : simulation.positionAt(t, g);
@@ -410,7 +465,17 @@ export class Fleet {
               : course
                 ? driveAt(course, t)
                 : 0;
-        return defense.signal({ id, position, burn, pulse, fleet: formation?.id }, t);
+        return defense.signal(
+          {
+            id,
+            position,
+            burn,
+            pulse,
+            quiet: silent && t >= exposedUntil ? fit.quiet : undefined,
+            fleet: formation?.id,
+          },
+          t,
+        );
       });
   }
 
@@ -444,7 +509,12 @@ export class Fleet {
 
   pulse() {
     const { elapsed } = this.clock;
-    if (!this.alive(this.selected.id) || this.selected.guidance.forecasting || recharge(this.selected.pulse, elapsed))
+    if (
+      !this.alive(this.selected.id) ||
+      this.opposition.combat.unit(this.selected.id).silent ||
+      this.selected.guidance.forecasting ||
+      recharge(this.selected.pulse, elapsed)
+    )
       return false;
     const signals = this.signals();
     this.selected.pulse = transmit(
@@ -511,6 +581,7 @@ export class Fleet {
         fleetName: ship.formation?.name,
         lead: ship.formation?.leader === id,
         joinBlock: this.joinBlock(ship),
+        shipClass: this.design(id).hull,
         pd: this.opposition.combat.unit(id).defense.snapshot(this.clock.elapsed),
         hull: this.opposition.combat.unit(id).hull,
         colour,
@@ -552,11 +623,13 @@ export class Fleet {
       formation: formation ? { ...formation, count: members.length } : null,
       assembling,
       rallying: !!this.rally(),
+      refitBlock: this.refitBlock,
       cover: this.opposition.combat.escorts(this.clock.elapsed, observer, signals).map((ship) => ship.id),
       selected: this.selected.id,
       underway: this.underway,
       sensors,
       hostiles: this.opposition.tracks,
+      solution: this.selected.guidance.forecasting ? null : this.opposition.solution(combat.target, status.state),
       patrols: this.opposition.observedGroups,
       salvo: this.salvoPlan(signals),
       combat,

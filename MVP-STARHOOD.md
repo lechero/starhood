@@ -6,6 +6,14 @@ Run `pnpm install --frozen-lockfile` and `pnpm dev`, then open the URL Vite prin
 
 The explorer opens with logarithmic distances and enlarged bodies. Beyond the system, the distance scale becomes linear to preserve the spacing between stars. At overview scale the lit spheres act as map symbols. **Layers** offers linear distance, true radii, minor bodies, region presets, orbit lines and labels. Select a body to focus it, drag to orbit and scroll or pinch to zoom. On a phone, use the top-left object list and the info button to open details.
 
+## Naval combat plan
+
+1. Make each vessel own its hull, fitted weapons, defensive reserves and emission orders. Validate refits at the shipyard and preserve the design when a ship is restored.
+2. Keep the existing guided missile and fleet salvo system. Add a ballistic MAC cannon, a heavy torpedo and carrier strike drones. Resolve flight, misses, point defense, damage and patrol counterfire on the shared simulation clock.
+3. Give hulls distinct silhouettes and a configurator that previews capacity, range and defensive tradeoffs.
+4. Build a full-screen Fight view around the selected ship. Use a bearing scope, contact reports, silent running, active pulses and individual weapon controls. Keep the navigation chart and salvo controls available.
+5. Test the model and play through refitting, detection, combat and camera changes on desktop and phone layouts.
+
 ## Send two ships at once
 
 1. Choose **Ship simulator**. Aster and Vega start at different points in orbit around the selected body, Earth by default.
@@ -22,7 +30,7 @@ Selection during playback leaves all flights running. **Plan trip** and **Replan
 2. Choose **Create fleet**. Members must be free of confirmed trips and parked or docked at the same body outside combat. Finish previews first. Assembly clears their drafts and refuels docked ships. Press **Start formation** to rendezvous on the shared clock. Other confirmed trips continue. Pause or change speed as usual.
 3. Tap the fleet name in the bottom toolbar to inspect the formation. A star marks the flagship. Dashed connectors show membership and the overlapping circles mark ready batteries. **Chase** follows the group. Select any member to plan a trip for the entire formation. Each member keeps its own target, sensors, hull, weapons and defensive orders.
 4. **Protect fleetmates** starts on. If a ship’s own PD cannot fire, the nearest ready escort in its fleet can intercept. Both the protected ship and the missile must be within 3,500 km of that escort. The escort spends its own burst and enters recharge. **PD +2** means two nearby escorts are ready to help. Tap **Protect fleetmates** on a ship to reserve its battery for self-defense.
-5. Under **Combat**, open **Salvo** to preselect your fleet. Edit the temporary firing group without changing the formation. Enemy patrols also fly in wedges and defend one another. The combat log names the firing escort and the ship it protected when both are visible.
+5. Under **Combat map**, open **Salvo** to preselect your fleet. Edit the temporary firing group without changing the formation. Enemy patrols also fly in wedges and defend one another. The combat log names the firing escort and the ship it protected when both are visible.
 6. Reopen **Fleet** to change shape or choose **Add escorts** when other ships are available in orbit. **Leave fleet** detaches the selected member from groups of three or more. **Disband** separates the whole group. Each ship keeps the confirmed itinerary and its remaining fuel. If the flagship is disabled, a surviving member takes command. A lone survivor flies independently.
 
 ## Queue a route with refueling stops
@@ -40,37 +48,66 @@ Selection during playback leaves all flights running. **Plan trip** and **Replan
 3. Launch Aster to the Moon and leave Vega at Earth. Watch how engine burns, coasting and enemy transmissions affect the shared contact list. Open **Sensors** to see which ship made the observation, the source and the range at that instant. Tap a report to center it on the 2D chart.
 4. Switch ships to see the same shared picture. Friendly ships always remain selectable through the fleet command link. Enemy markers never expose orders, destinations or fuel. A contact keeps its number when reacquired. Course previews hide hostile markers and keep live sensor data frozen.
 
-A quiet ship is detectable within 80,000 km. A ship burning at 1 G is visible out to about one million km. The actual acceleration determines detection range. Passive listening is silent. An amber radar icon indicates your own burn or recent transmission.
+A coasting ship on normal power is detectable within 80,000 km. A ship burning at 1 G is visible out to about one million km. The actual acceleration determines detection range. Passive listening is silent. An amber radar icon indicates your own burn or recent transmission.
 
 A pulse measures ships within three million km and reveals the sender to listeners within six million km. The scanner recharges in six simulated hours. The receiver can use a pulse interception for one simulated hour. The fleet keeps the last reported enemy position for the rest of the session or until a new sighting replaces it. In the Earth frame that position is relative to Earth at observation time. In the Sun frame it is the observed heliocentric position.
 
+## Configure a warship
+
+Open **Fleet → Shipyard** or **Fight → Shipyard**. Select a class, a special weapon and one support module. Every hull carries standard missiles. Compare the projected reserves and silent detection range before choosing **Apply refit**. The shipyard works while parked or docked outside combat, after rendezvous and outside trajectory previews. Refitting reloads weapons and defense stores, preserves hull damage and leaves the route and defense orders intact. A restored ship keeps its design. Designs last for this simulator session.
+
+| Hull | Missiles | PD bursts | Decoys | Armor | Role |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Frigate | 6 | 2 | 2 | 0% | Quietest hull, detectable at 4,500 km with baffles |
+| Destroyer | 6 | 2 | 3 | 0% | Heavy MAC mount deals 56 damage |
+| Cruiser | 8 | 3 | 1 | 20% | Armored escort with a large magazine |
+| Carrier | 4 | 3 | 1 | 10% | Launches a wing of three expendable strike drones |
+
+Baffles halve the silent detection range. Other modules add three missiles, two PD bursts, two decoy packs or ten percentage points of armor. Armor reduces incoming damage before rounding. Hulls share the same transfer drive, dry mass and navigation tank. Their combat stores are separate.
+
+## Fight from the bearing scope
+
+1. Open **Fight** at Earth. Time pauses on entry. Tap a contact on the scope or in the contact list. The scope projects relative positions onto the ecliptic with positive Y at 000°. Range, weapon checks and impacts use three dimensions. The scope follows your command ship. Select the ship name to change command. Use **+**, **−** or the range readout to adjust or restore automatic scale.
+2. **Run** starts a listening watch even with no orders. Use **Pause** to issue orders. This advances every ship and discards unconfirmed flight drafts. Leaving the scope pauses the simulation. A live track shows class and hull. A lost contact keeps its last measured position. The desktop panel shows closing speed, estimated flight times and any body across the direct sight line. On a phone, open **Log** for more detail.
+3. **Silent** holds offensive fire and active pulses. It reduces detection range while coasting, after a 45-second exposure from your last launch. Drive burns and evasive thrust still reveal you. Point defense stays available. Switch off silent running and use **Pulse** for a wider search at the risk of exposing your position.
+4. Choose **Missile** or the special weapon. They have independent reloads and reserves. **Plan salvo** opens the combat map for a coordinated missile attack. Tap **Evade now** to spend a pack against a detected guided threat. **Evade** toggles automatic maneuvers.
+5. Try firing Vega’s MAC at H2. The magnetic accelerator fires an unguided round at 420 km/s relative to the launcher. A live track provides the initial lead. The round bypasses PD, but it can miss a turning target or hit a planet. The direct sight line is an estimate. Moving bodies and gravity determine the actual result.
+6. Enemy destroyers, frigates and carriers can answer a special attack with their own fitted battery if they can detect the attacker. The log shows incoming fire and impacts. Silent running can break a subsequent firing solution.
+
+| Weapon | Maximum range | Damage per hit before armor | Reload | Behavior |
+| --- | ---: | ---: | ---: | --- |
+| Standard missile | 450,000 km | 50 | 75 s | Guided, salvo capable |
+| MAC cannon | 48,000 km | 42 or 56 on destroyers | 100 s | Four shots, ballistic |
+| Heavy torpedo | 190,000 km | 85 | 160 s | Three shots, slower 15 G seeker |
+| Strike wing | 120,000 km | 24 per drone | 210 s | Three wings, each drone flies independently at up to 46 G |
+
 ## Fight a patrol
 
-1. Start at Earth and tap the red **H1** diamond, then **Target H1**. You can also open **Combat** directly. Each ship remembers its own target. Select another contact on the chart or in the target menu.
+1. Start at Earth and tap the red **H1** diamond, then **Target H1**. You can also open **Combat map** directly. Each ship remembers its own target. Select another contact on the chart or in the target menu.
 2. Press **Launch missile**. A launch needs a live detection or a fix from the current instant within 450,000 km. A stale report needs a new sighting or pulse. Future course previews disable firing.
-3. Press **Run** to advance the fleet, even if everyone is parked. Queue trips you want to keep before running. **Pause** freezes the whole engagement. Each ship carries six rounds and needs 75 simulated seconds to reload.
+3. Press **Run** to advance the fleet, even if everyone is parked. Queue trips you want to keep before running. **Pause** freezes the whole engagement. A standard launcher needs 75 simulated seconds to reload.
 4. Watch the green outbound trails and red incoming threats. Dotted lines project two minutes of friendly flight under gravity with the drive off. Tap the incoming count or latest event for missile thrust, remaining propellant and the combat log.
-5. Watch the patrol defend itself. Two hits destroy it, but a patrol can intercept or evade several missiles. Try coordinating fire from Aster and Vega. Once attacked, a patrol that can hear the shooter may fire back after 20 seconds, then every four minutes for up to three shots. Its missiles keep flying after it is destroyed. Each hit costs a friendly ship 35% hull.
-6. Dock at a station and choose **Combat → Service** outside combat to repair and rearm. Losing a ship cancels its orders and transfers command to a surviving ship. Choose **Restore** in **Fleet** to return a disabled ship to its starting orbit.
+5. Watch the patrol defend itself. Two standard hits destroy an unarmored target, but a patrol can intercept or evade several missiles. Try coordinating fire from Aster and Vega. Once attacked, a patrol that can hear the shooter may fire back after 20 seconds, then every four minutes for up to three shots. Its missiles keep flying after it is destroyed. Each standard patrol missile deals 35 damage before armor.
+6. Dock at a station and choose **Combat map → Service** outside combat to repair and rearm. Losing a ship cancels its orders and transfers command to a surviving ship. Choose **Restore** in **Fleet** to return a disabled ship to its starting orbit.
 
 ## Coordinate a salvo
 
-1. Open **Combat** at Earth, target **H1** and tap **Salvo**. Tap Vega on the chart to add it alongside Aster. Check marks show the firing group. On desktop, Shift-clicking a friendly marker also opens the group. The command ship still controls navigation.
+1. Open **Combat map** at Earth, target **H1** and tap **Salvo**. Tap Vega on the chart to add it alongside Aster. Check marks show the firing group. On desktop, Shift-clicking a friendly marker also opens the group. The command ship still controls navigation.
 2. Tap ship names in the horizontal strip to include or remove them, even offscreen. Each shows ammunition and either its launch delay or a reason it cannot fire. **All ready** selects eligible ships. Each ship keeps its own route, defense settings and individual target lock.
 3. Choose one to three **Waves**. Each ship spends one round per wave and reloads for 75 simulated seconds. **Sync arrivals** delays closer launchers to bring the estimated first arrivals together. Tap it to switch to **Fire together** for simultaneous launches instead. The ETA and spread are estimates. Gravity, target movement, evasive maneuvers and bodies along the flight path can change the outcome.
 4. Choose **Launch salvo**. With the default two ships and two waves, the order schedules four missiles. The first launch happens immediately, even while paused. Choose **Run** to advance the countdown and watch the exchange. Tap **Salvo** again to return to individual weapons and defense controls.
-5. The order stays on its original target if you change command or select a different hostile. **Cancel** next to the countdown or in the combat log stops the remaining shots. Missiles in flight continue. Ships with pending shots cannot accept another launch order. If a ship loses its firing solution at release, its remaining shots stop and it keeps the unused ammunition.
+5. The order stays on its original target if you change command or select a different hostile. **Cancel** next to the countdown or in the combat log stops the remaining shots. Missiles in flight continue. Pending shots reserve the standard launcher. The special weapon stays available. If a ship loses its firing solution at release, its remaining shots stop and it keeps the unused ammunition.
 
 Each planet and the Moon have a formation of three patrol ships. When an attacked patrol detects missiles from different ships and can hear the shooter, it can coordinate a return salvo with nearby allies. Up to three available launchers concentrate on the same detected ship. Each checks its own range, sensors, reload and ammunition. The HUD shows incoming missiles and keeps future enemy orders hidden.
 
 ## Defend a ship
 
-1. Open **Combat** and select the ship you want to protect. Orders stay with that ship when you switch command. They work while parked and while traveling.
-2. **Point defense** (**PD** on phones) starts on. The cyan ring marks its 3,500 km range. It fires automatically to defend this ship and can also protect nearby members of its fleet. Tap to hold fire or rearm the battery. Two bursts are available, with five simulated minutes between them. The progress arc shows the recharge.
+1. Open **Combat map** and select the ship you want to protect. Orders stay with that ship when you switch command. They work while parked and while traveling.
+2. **Point defense** (**PD** on phones) starts on. The cyan ring marks its 3,500 km range. It fires automatically to defend this ship and can also protect nearby members of its fleet. Tap to hold fire or rearm the battery. The shipyard shows the burst capacity. Recharging takes five simulated minutes. The progress arc shows the recharge.
 3. Enable **Auto evade** before pressing **Run** to cover gaps in PD. Inside 12,000 km, the ship reserves a ready battery for the nearest threat and uses a maneuver pack against one additional missile. If the battery is unavailable it dodges the closest threat. Patrols start with both defenses enabled and the same reserves as your ships.
-4. For manual control, pause when an incoming missile appears and choose **Evade now**. The button shows the nearest detected missile aimed at this ship and its distance. This commits one of two packs immediately, even with PD armed. **Run** resumes motion. You can still be hit if you dodge too early or too late.
+4. For manual control, pause when an incoming missile appears and choose **Evade now**. The button shows the nearest detected missile aimed at this ship and its distance. This commits one pack immediately, even with PD armed. **Run** resumes motion. You can still be hit if you dodge too early or too late.
 5. The decoy draws one missile toward the original course. Watch the purple chevrons, displacement and return timer. Other missiles can still track the ship. Tap the incoming count or latest event to inspect interceptions, successful dodges and damage.
-6. Dock and use **Combat → Service** when the engagement ends. This replenishes both bursts and both maneuver packs along with missiles and hull. It preserves your automatic defense settings.
+6. Dock and use **Combat map → Service** when the engagement ends. This restores all defensive reserves, both magazines and hull. It preserves your automatic defense settings.
 
 ## Plan a trip
 
@@ -179,6 +216,6 @@ The first two milestones established system exploration, numerical ship gravity,
 
 ## Verification
 
-- Run `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build`. The 136 tests cover launch sites, orbital stability, moving gravity sources, collision checks, drive limits, fuel and refills, retrograde stations, replanning, stale worker responses, previews, simultaneous departures, staggered arrivals, overlapping markers, restarts, leg continuity, scheduled refills, multi-stop time jumps, passive detection, pulse memory, patrol decisions, shared reports, loss and reacquisition. Combat tests cover launch restrictions, missile fuel, projected paths, missed shots, impacts, retaliation, time warp, defensive range and recharge, decoys, maneuver timing and recovery. Salvo tests check group selection, delayed releases from moving ships, stale contacts, cancellations, ammunition and coordinated counterfire. Formation tests cover rendezvous, multiple fleets, recruiting, previews, splitting in flight, shared batteries, flagship loss and promotion. Seven routes replay the solution forward to check final position and velocity, then repeat the transfer at half the step size to check convergence.
-- Browser checks cover chart selection, repeated taps, timeline preview, both lunar reference frames, fuel during coast, blocked orders, refueling, 3D and chase views, the nearby systems map and return to the explorer. Production Chromium and WebKit checks include concurrent lunar and interplanetary trips, an Earth–Moon–Mars–Earth route, refueling changes, blocked returns, active pulses, enemy markers, stored positions, preview isolation and reacquisition at the Moon. Combat checks exercise targeting, pause, launches, incoming fire, point defense on both sides, automatic and manual dodges, destruction, station service, restoring a disabled ship, group selection, salvo cancellation and AI counterfire. Formation checks include assembling a wedge, inspecting it in 3D and chase view, covering an ally, flying together to the Moon, changing to a line, adding escorts and disbanding. The HUD is checked at eight viewport sizes from 320 × 568 to 1440 × 900. Touch and screen sizes are emulated.
-- The production build still reports a chunk-size warning for the lazy Three.js engine, about 625 kB minified and 162 kB gzipped.
+- Run `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build`. The 149 tests cover launch sites, orbital stability, moving gravity sources, collision checks, drive limits, fuel and refills, retrograde stations, replanning, stale worker responses, previews, simultaneous departures, staggered arrivals, overlapping markers, restarts, leg continuity, scheduled refills, multi-stop time jumps, passive detection, pulse memory, patrol decisions, shared reports, loss and reacquisition. Combat tests cover launch restrictions, missile fuel, projected paths, missed shots, impacts, retaliation, time warp, defensive range and recharge, decoys, maneuver timing and recovery. Salvo tests check group selection, delayed releases from moving ships, stale contacts, cancellations, ammunition and coordinated counterfire. Formation tests cover rendezvous, multiple fleets, recruiting, previews, splitting in flight, shared batteries, flagship loss and promotion. Shipyard tests cover fitting restrictions, independent weapons, detection after firing, MAC trajectories, armor, torpedo interception and carrier counterfire. Seven routes replay the solution forward to check final position and velocity, then repeat the transfer at half the step size to check convergence.
+- Browser checks cover chart selection, repeated taps, timeline preview, both lunar reference frames, fuel during coast, blocked orders, refueling, 3D and chase views, the nearby systems map and return to the explorer. Production Chromium and WebKit checks include concurrent lunar and interplanetary trips, an Earth–Moon–Mars–Earth route, refueling changes, blocked returns, active pulses, enemy markers, stored positions, preview isolation and reacquisition at the Moon. Combat checks exercise targeting, pause, launches, incoming fire, point defense on both sides, automatic and manual dodges, destruction, station service, restoring a disabled ship, group selection, salvo cancellation and AI counterfire. Formation checks include assembling a wedge, inspecting it in 3D and chase view, covering an ally, flying together to the Moon, changing to a line, adding escorts and disbanding. Fight checks include refits, listening watch, silent running, weapon and contact selection, ship changes, patrol counterfire and returning to the chart. The HUD is checked at eight viewport sizes from 320 × 568 to 1440 × 900. Touch and screen sizes are emulated.
+- The production build still reports a chunk-size warning for the lazy Three.js engine, about 638 kB minified and 167 kB gzipped.

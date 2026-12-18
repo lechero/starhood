@@ -1,9 +1,8 @@
 import { For, Show, createSignal } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { FlightControls, FlightSnapshot } from '~/engine/flight';
-import { MAGAZINE } from '~/lib/flight/combat';
-import { EVADE_PACKS, EVADE_DURATION, PD_BURSTS, PD_RANGE, PD_RECOVERY } from '~/lib/flight/defense';
-import { MISSILE_FUEL, MISSILE_G, MISSILE_RANGE } from '~/lib/flight/missile';
+import { EVADE_DURATION, PD_RANGE, PD_RECOVERY } from '~/lib/flight/defense';
+import { ENGINES, MISSILE_FUEL, MISSILE_G, MISSILE_RANGE, ordnance } from '~/lib/flight/missile';
 import { formatNumber } from '~/lib/astro/format';
 import { SalvoCountdown, SalvoPanel } from './SalvoPanel';
 import './combat.css';
@@ -73,10 +72,10 @@ export function CombatDeck(props: {
               <div class={['battle-event', { danger: m().incoming }]}>
                 <span>
                   {m().incoming ? (m().salvo ? 'Enemy salvo' : 'Inbound') : m().salvo ? 'S' + m().salvo : 'Outbound'} M
-                  {m().number} · {ship(m().ship)}
+                  {m().number} · {ordnance[m().kind]} · {ship(m().ship)}
                 </span>
                 <b>
-                  {m().thrust.toFixed(1)} G · {Math.ceil(m().fuel)} kg
+                  {m().kind === 'mac' ? 'Ballistic' : m().thrust.toFixed(1) + ' G · ' + Math.ceil(m().fuel) + ' kg'}
                 </b>
               </div>
             )}
@@ -109,19 +108,20 @@ export function CombatDeck(props: {
           </p>
           <p>
             Launch on live contacts or a fresh scan within {formatNumber(MISSILE_RANGE)} km. A patrol can return fire. A
-            hit removes 50% of its hull. Enemy missiles deal 35% damage.
+            standard hit deals 50 damage. Enemy missiles deal 35 damage before armor. Open Fight for your second weapon
+            and silent running.
           </p>
         </div>
       </Show>
       <div class="battle-readings">
         <strong class={{ danger: combat().hull <= 35 }}>Hull {combat().hull}%</strong>
         <div class="battle-ammo" aria-label={combat().rounds + ' missiles remaining'}>
-          <For each={Array.from({ length: MAGAZINE }, (_, i) => i)}>
+          <For each={Array.from({ length: combat().fit.magazine }, (_, i) => i)}>
             {(i) => <i class={{ loaded: combat().rounds > i }} />}
           </For>
         </div>
         <span>
-          {combat().rounds}/{MAGAZINE}
+          {combat().rounds}/{combat().fit.magazine}
         </span>
         <button
           type="button"
@@ -139,7 +139,10 @@ export function CombatDeck(props: {
           when={
             s().phase === 'arrived' &&
             !combat().active &&
-            (combat().rounds < MAGAZINE || combat().hull < 100 || defense().depleted)
+            (combat().rounds < combat().fit.magazine ||
+              combat().stock < combat().fit.gun.rounds ||
+              combat().hull < 100 ||
+              defense().depleted)
           }
         >
           <button
@@ -194,7 +197,7 @@ export function CombatDeck(props: {
             <span class="pd-short">PD</span>
           </span>
           <small>
-            {battery()} · {defense().bursts}/{PD_BURSTS}
+            {battery()} · {defense().bursts}/{defense().maxBursts}
           </small>
         </button>
         <button
@@ -208,7 +211,7 @@ export function CombatDeck(props: {
             <Glyph name="evade" size={15} /> Auto evade
           </span>
           <small>
-            {!defense().packs ? 'Empty' : defense().evade ? 'Armed' : 'Off'} · {defense().packs}/{EVADE_PACKS}
+            {!defense().packs ? 'Empty' : defense().evade ? 'Armed' : 'Off'} · {defense().packs}/{defense().maxPacks}
           </small>
         </button>
         <button
@@ -257,10 +260,10 @@ export function CombatDeck(props: {
                   {m().incoming ? '↓' : '↑'} M{m().number}
                 </b>
                 <i>
-                  <i style={{ width: (100 * m().fuel) / MISSILE_FUEL + '%' }} />
+                  <i style={{ width: (100 * m().fuel) / Math.max(1, ENGINES[m().kind].fuel) + '%' }} />
                 </i>
                 <span>
-                  {Math.ceil(m().fuel)} kg ·{' '}
+                  {m().kind === 'missile' ? Math.ceil(m().fuel) + ' kg' : ordnance[m().kind]} ·{' '}
                   {m().thrust >= 0.5 ? Math.round(m().thrust) + ' G' : m().thrust > 0 ? 'Trim' : 'Coast'}
                 </span>
               </span>

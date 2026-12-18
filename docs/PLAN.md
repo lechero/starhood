@@ -92,7 +92,11 @@ Use **Fleet → Form fleet** for a persistent group of ships at one body. They r
 
 Enemy patrols fly in formation, share point defense and change orbit in response to sensor contacts. All friendly receivers share a single contact list on the 2D chart. A red diamond follows a live detection. Once contact drops, an amber diamond keeps the last measured position and its age. Tapping the sensor report centers the chart on that observation. Patrols and their future paths stay outside the player’s fleet data.
 
-**Combat** lets each ship target a current fleet contact and launch a missile. The fleet clock advances missile motion, patrol retaliation and damage in short steps even at high warp. Both sides use the same gravity model and finite missile propellant. The chart shows friendly trajectories and detected threats. Disabled ships lose their orders, and surviving ships can repair and rearm at a station.
+**Shipyard** equips frigates, destroyers, cruisers and carriers with a standard missile magazine, a class-compatible special weapon and a support module. Hull design affects armor, silent running, defensive stores, weapon capacity and the 3D model. All four use the same navigation drive.
+
+**Fight** centers a bearing scope on the command ship. A listening watch can advance time between engagements. Passive sensing, emission controls, weapon cooldowns and evasive orders remain independent per ship. Patrols can return fire with MAC rounds, torpedoes and strike wings. The [flight guide](../MVP-STARHOOD.md#fight-from-the-bearing-scope) covers weapon behavior and limits.
+
+**Combat map** lets each ship target a current fleet contact and launch a missile. The fleet clock advances missile motion, patrol retaliation and damage in short steps even at high warp. Both sides use the same gravity model and finite missile propellant. The chart shows friendly trajectories and detected threats. Disabled ships lose their orders, and surviving ships can repair and rearm at a station.
 
 The **Salvo** controls select multiple launchers without replacing individual flight orders. Fire simultaneous waves or stagger launches to narrow the estimated arrival window. Both player and patrol salvos use the fleet clock and resolve from each ship’s live position and velocity. Sensors, range and ammunition are checked again at release. The player can cancel outstanding shots in the combat log.
 

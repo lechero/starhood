@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sol } from '../data/sol';
 import { J2000 } from '../lib/astro/constants';
 import { type Order, type Result, norm, planCourse, sampleCourse, stationAt } from '../lib/flight/navigation';
+import { blueprint } from '../lib/flight/shipyard';
 import { Fleet } from './fleet';
 import { placeMarker, type Obstacle } from './ship-markers';
 
@@ -321,6 +322,116 @@ describe('opposing fleet', () => {
   });
 });
 
+describe('naval combat', () => {
+  it('refits one ship, preserves defense orders, and restores the fitted design', () => {
+    const fleet = fleetAtEarth();
+    expect(fleet.snapshot().ships.map((v) => v.shipClass)).toEqual(['Frigate', 'Destroyer']);
+    fleet.toggleDefense('evade');
+    expect(fleet.refit({ ...blueprint('Frigate'), battery: 'drone' })).toBe(false);
+    expect(fleet.refit({ ...blueprint('Carrier'), module: 'Screen' })).toBe(true);
+    expect(fleet.snapshot().combat).toMatchObject({
+      rounds: 4,
+      stock: 3,
+      defense: { bursts: 5, packs: 1, evade: true },
+    });
+    fleet.select(2);
+    expect(fleet.snapshot().combat).toMatchObject({
+      rounds: 6,
+      stock: 4,
+      defense: { bursts: 2, packs: 3, evade: false },
+    });
+    fleet.select(1);
+    fleet.restart();
+    expect(fleet.snapshot().combat.fit.design).toEqual({ ...blueprint('Carrier'), module: 'Screen' });
+  });
+
+  it('keeps reconfiguration and fire out of trajectory previews, transit and active combat', () => {
+    const fleet = fleetAtEarth();
+    finish();
+    fleet.targetHostile(1);
+    fleet.selected.guidance.scrub(0.1);
+    expect(fleet.fireBattery()).toBe(false);
+    expect(fleet.silent()).toBe(false);
+    expect(fleet.refit(blueprint('Cruiser'))).toBe(false);
+    fleet.selected.guidance.scrub(0);
+    fleet.execute(false);
+    expect(fleet.refit(blueprint('Cruiser'))).toBe(false);
+    expect(fleet.fireBattery()).toBe(true);
+    fleet.select(2);
+    expect(fleet.refit(blueprint('Cruiser'))).toBe(false);
+  });
+
+  it('listens in orbit, holds fire and active transmissions, and reduces exposure until a burn', () => {
+    const fleet = fleetAtEarth();
+    fleet.targetHostile(1);
+    fleet.silent();
+    expect(fleet.snapshot().sensors.signature).toBe(4500);
+    expect(fleet.pulse()).toBe(false);
+    expect(fleet.fireBattery()).toBe(false);
+    expect(fleet.launchMissile()).toBe(false);
+    fleet.editSalvo('toggle');
+    expect(fleet.launchSalvo()).toBe(false);
+    fleet.watch(true);
+    fleet.clock.advance(0.1);
+    expect(fleet.clock.elapsed).toBe(4.5);
+    fleet.watch(false);
+    fleet.clock.advance(0.1);
+    expect(fleet.clock.elapsed).toBe(4.5);
+    expect(fleet.snapshot().phase).toBe('parked');
+    fleet.silent();
+    expect(fleet.snapshot().sensors.signature).toBe(80000);
+    expect(fleet.pulse()).toBe(true);
+    fleet.targetHostile(4);
+    expect(fleet.snapshot().solution).toBeNull();
+    expect(fleet.snapshot().combat.targetClass).toBeUndefined();
+    expect(fleet.snapshot().combat.batteryBlock).toBe('Live track required');
+    expect(fleet.fireBattery()).toBe(false);
+  });
+
+  it('tracks a launch flash through silent running and loses the shooter when it fades', () => {
+    const fleet = fleetAtEarth();
+    fleet.targetHostile(1);
+    expect(fleet.fireBattery()).toBe(true);
+    expect(fleet.fireBattery()).toBe(false);
+    expect(fleet.snapshot().combat).toMatchObject({
+      stock: 3,
+      rounds: 6,
+      batteryReload: 100,
+      blocked: '',
+      batteryBlock: 'Reloading',
+    });
+    fleet.silent();
+    expect(fleet.snapshot().sensors.signature).toBe(80000);
+    fleet.clock.rate = 50;
+    fleet.watch(true);
+    for (let i = 0; i < 5; i++) fleet.clock.advance(0.1);
+    expect(fleet.snapshot().combat.missiles.some((m) => m.incoming && m.kind === 'mac')).toBe(true);
+    for (let i = 0; i < 5; i++) fleet.clock.advance(0.1);
+    expect(fleet.snapshot().sensors.signature).toBe(4500);
+    for (let i = 0; i < 12; i++) fleet.clock.advance(0.1);
+    expect(fleet.snapshot().combat.events.some((e) => e.message.includes('Incoming missile'))).toBe(false);
+  });
+
+  it.each([
+    [1, 'mac', 1],
+    [2, 'torpedo', 1],
+    [3, 'drone', 3],
+  ] as const)('lets patrol H%i return fire with its own battery', (number, kind, count) => {
+    const fleet = fleetAtEarth();
+    fleet.refit(blueprint('Carrier'));
+    fleet.targetHostile(number);
+    expect(fleet.fireBattery()).toBe(true);
+    expect(fleet.snapshot().combat.missiles.map((m) => m.kind)).toEqual(['drone', 'drone', 'drone']);
+    fleet.clock.rate = 50;
+    fleet.watch(true);
+    for (let i = 0; i < 4; i++) fleet.clock.advance(0.1);
+    const { missiles } = fleet.snapshot().combat;
+    expect(missiles.filter((m) => m.incoming).map((m) => m.kind)).toEqual(Array(count).fill(kind));
+    expect(missiles[0].position).not.toEqual(missiles[1].position);
+    expect(missiles[0].fuel).toBeLessThan(240);
+  });
+});
+
 describe('fleet combat', () => {
   it('keeps both ships on their courses while launching and switching command in flight', () => {
     const fleet = launchPair();
@@ -459,7 +570,7 @@ describe('fleet combat', () => {
     fleet.togglePause();
     fleet.select(2);
     expect(fleet.evade()).toBe(false);
-    expect(fleet.snapshot().combat.defense).toMatchObject({ pd: true, packs: 2 });
+    expect(fleet.snapshot().combat.defense).toMatchObject({ pd: true, packs: 3 });
     fleet.select(1);
     expect(fleet.evade()).toBe(true);
     expect(fleet.evade()).toBe(false);
@@ -849,7 +960,7 @@ describe('persistent formations', () => {
     const { combat, ships } = fleet.snapshot();
     expect(combat.events.some((e) => e.message.includes(' for H1'))).toBe(true);
     expect(combat.events.some((e) => e.message.includes(' for Vega'))).toBe(true);
-    expect(ships.map((s) => s.pd.bursts)).toEqual([1, 1, 1]);
+    expect(ships.map((s) => s.pd.maxBursts - s.pd.bursts)).toEqual([1, 1, 1]);
   });
 
   it('promotes a surviving escort and restores the disabled flagship independently', () => {

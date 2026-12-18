@@ -18,6 +18,7 @@ export function FleetPanel(props: {
   onReshape: FlightControls['reshape'];
   onSplit: FlightControls['split'];
   onCover: () => void;
+  onRefit: () => void;
   duration: (t: number) => string;
 }) {
   const [site, setSite] = createSignal('');
@@ -84,6 +85,14 @@ export function FleetPanel(props: {
               </section>
             )}
           </Show>
+          <button
+            type="button"
+            class="formation-new fleet-shipyard"
+            aria-label="Shipyard"
+            onClick={() => props.onRefit()}
+          >
+            <Glyph name="layers" size={15} /> Shipyard <span>· {current().shipClass}</span>
+          </button>
           <div class="fleet-list">
             <For each={props.status.ships} keyed={false}>
               {(ship) => (
@@ -110,7 +119,7 @@ export function FleetPanel(props: {
                       </Show>
                     </strong>
                     <small>
-                      {label(ship())}
+                      {ship().shipClass} · {label(ship())}
                       {ship().route.length > 1 ? ' · ' + (ship().legIndex + 1) + '/' + ship().route.length : ''}
                     </small>
                     <Show when={ship().fleet}>
