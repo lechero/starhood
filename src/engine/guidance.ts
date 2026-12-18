@@ -62,7 +62,7 @@ export class Navigation {
 
   append() {
     const stop = this.sim.route.at(-1);
-    if (!stop || this.sim.phase === 'arrived' || this.planning) return;
+    if (!stop || stop.course.intercept || this.sim.phase === 'arrived' || this.planning) return;
     this.stop = stop;
     this.plan(stop.course.target === 'earth' ? 'moon' : 'earth', stop.course.drive, stop.course.longCoast);
   }
@@ -224,9 +224,12 @@ export class Navigation {
       fleetTime: this.sim.state.elapsed,
       appending: this.appending,
       plannedRefuel: this.stop?.refuel ?? false,
-      route: this.stop
-        ? [...this.sim.route.slice(0, -1), this.stop, ...(course ? [{ course, refuel: false }] : [])]
-        : this.sim.route,
+      route:
+        this.sim.route.at(-1)?.course.intercept && !this.sim.course
+          ? []
+          : this.stop
+            ? [...this.sim.route.slice(0, -1), this.stop, ...(course ? [{ course, refuel: false }] : [])]
+            : this.sim.route,
       legIndex: this.stop ? this.sim.route.length : this.sim.legIndex,
       paused,
       rate,

@@ -1,4 +1,9 @@
 import { solveKepler, type Vec3 } from '../astro/kepler';
+import { type Course, sampleCourse } from './navigation';
+import { planIntercept, holdAt } from './intercept';
+import type { Prediction } from './prediction';
+import type { Propagator } from './propagator';
+import { driveAt } from './simulation';
 import { G } from './controls';
 import { availableDeltaV, propellant, TANK_CAPACITY } from './fuel';
 import { type Pulse, type Signal, QUIET_RANGE, readSensors, recharge, transmit } from './sensors';
@@ -10,6 +15,7 @@ const speed = (mu: number, r: number, a = r) => Math.sqrt(mu * (2 / r - 1 / a));
  * Hohmann transfers. The exhaust is visible for the equivalent 1 G burn time.
  * Analytic arcs let distant patrols run even at interplanetary time warp. */
 export class Patrol {
+  private approach?: Course;
   private start = 0;
   private burnUntil = 0;
   private radius: number;
@@ -35,6 +41,30 @@ export class Patrol {
     this.nextSweep = (6 + (Math.abs(id) % 7)) * HOUR;
   }
 
+  /** A patrol commits to a measured lead point. Sensor updates never steer
+   * an existing course. New observations are required for another sortie. */
+  intercept(gravity: Propagator, number: number, track: Prediction, position: Vec3, slots: Vec3[]) {
+    const now = track.time;
+    if (this.arrival !== Infinity || this.leaveAfter > now || this.fuel <= 0) return false;
+    const velocity = this.velocity(now, gravity.velocity(this.body * 3, now));
+    const result = planIntercept(gravity, {
+      number,
+      body: this.body,
+      track,
+      start: { elapsed: now, position, velocity, impact: null },
+      slots,
+      drive: 2,
+      separation: 3000,
+      fuel: this.fuel,
+    });
+    if (!('course' in result)) return false;
+    this.approach = result.course;
+    this.arrival = result.course.arrival;
+    this.fuel -= result.course.fuelUsed;
+    this.leaveAfter = this.arrival + 2 * HOUR;
+    return true;
+  }
+
   private phase(t: number) {
     return this.angle + (t - this.start) * Math.sqrt(this.mu / this.radius ** 3);
   }
@@ -53,6 +83,10 @@ export class Patrol {
   }
 
   velocity(t: number, centreVelocity: Vec3): Vec3 {
+    if (this.approach) {
+      if (t <= this.approach.arrival) return sampleCourse(this.approach, t).velocity;
+      return holdAt(this.approach, t, [0, 0, 0], centreVelocity).velocity;
+    }
     const a = (this.radius + this.destination) / 2;
     const e = 1 - this.radius / a;
     const n = Math.sqrt(this.mu / a ** 3);
@@ -66,6 +100,12 @@ export class Patrol {
   }
 
   signal(t: number, centre: Vec3): Signal {
+    if (this.approach) {
+      const course = this.approach;
+      if (t >= course.arrival) this.arrival = Infinity;
+      const state = t < course.arrival ? sampleCourse(course, t) : holdAt(course, t, centre, [0, 0, 0]);
+      return { id: this.id, position: state.position, burn: driveAt(course, t), pulse: this.pulse };
+    }
     const a = (this.radius + this.destination) / 2;
     if (t >= this.arrival) {
       this.start = this.arrival;
@@ -112,7 +152,7 @@ export class Patrol {
       self.pulse = this.pulse = transmit(self, traffic, now);
       this.nextSweep = now + 18 * HOUR;
     }
-    if (this.arrival !== Infinity || now < this.leaveAfter) return;
+    if (this.approach || this.arrival !== Infinity || now < this.leaveAfter) return;
     if (this.radius === this.inner && (close || now - this.lastContact > 6 * HOUR)) {
       this.changeOrbit(now, this.outer);
     } else if (this.radius === this.outer && found && !close) {

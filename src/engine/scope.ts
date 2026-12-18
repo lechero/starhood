@@ -1,6 +1,7 @@
 import type { FlightSnapshot } from './flight';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
+import { predict } from '../lib/flight/prediction';
 import { subtract } from '../lib/flight/propagator';
 
 export const ranges = [2500, 5000, 10000, 20000, 40000, 80000, 160000, 500000, 3000000, 6000000];
@@ -9,6 +10,24 @@ export const defaultRange = 40000;
 export function autoRange(distance: number | null) {
   if (distance === null) return defaultRange;
   return ranges.find((range) => range >= distance * 1.3) ?? ranges.at(-1)!;
+}
+
+// Keep the remaining approach and the latest lead point in the scope.
+// Changing the tactical lock must still allow inspection of other contacts.
+export function interceptRange(s: FlightSnapshot) {
+  const route = s.interceptDraft?.course ?? s.course;
+  const pass = route?.intercept;
+  if (!route || !pass || pass.number !== s.combat.target) return autoRange(s.combat.range);
+  const centre = s.bodies.find((b) => b.body.id === route.origin)!.position;
+  const ship = subtract(s.state.position, centre);
+  const target = s.prediction ? predict(s.prediction, route.arrival - s.fleetTime) : pass.predicted;
+  let span = Math.max(s.combat.range ?? 0, Math.hypot(...subtract(target, ship)));
+  for (const [i, p] of route.samples.entries()) {
+    if (p.elapsed <= s.fleetTime) continue;
+    const relative = subtract(p.position, route.originPath[i]);
+    span = Math.max(span, Math.hypot(...subtract(relative, ship)));
+  }
+  return Math.max(2500, Math.ceil((span * 1.22) / 1000) * 1000);
 }
 
 export function zoomRange(range: number, factor: number) {

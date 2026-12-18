@@ -1,6 +1,7 @@
 import { SECONDS_PER_DAY, TAU } from '../astro/constants';
 import type { Body, StarSystem } from '../astro/types';
 import { advanceCourse } from './playback';
+import { holdAt } from './intercept';
 import { Attitude } from './attitude';
 import { afterStop, changeRefuel, legIndexAt, matchesDeparture, onwardOrder, type Leg } from './route';
 import { TANK_CAPACITY, fuelAt } from './fuel';
@@ -55,6 +56,8 @@ export class FlightClock {
       const c = ship.course;
       if (!c || c.arrival <= start) continue;
       lastArrival = Math.max(lastArrival, ship.route.at(-1)!.course.arrival);
+      // Take a sensor fix at the exact pass even with another, longer route running.
+      if (c.intercept) next = Math.min(next, c.arrival);
       if (this.rate) {
         next = Math.min(next, start + dt * this.rate);
         continue;
@@ -94,7 +97,8 @@ export class FlightSimulation {
   }
 
   get course() {
-    return this.route[this.legIndex]?.course ?? null;
+    const leg = this.route[this.legIndex]?.course;
+    return leg?.intercept && this.state.elapsed >= leg.arrival ? null : (leg ?? null);
   }
 
   courseAt(elapsed: number) {
@@ -129,6 +133,10 @@ export class FlightSimulation {
     const c = this.courseAt(elapsed);
     if (c) {
       if (elapsed <= c.arrival) return sampleCourse(c, elapsed).position;
+      if (c.intercept) {
+        gravity.seek(elapsed);
+        return holdAt(c, elapsed, gravity.position(gravity.layout.indexOf(c.target) * 3), [0, 0, 0]).position;
+      }
       return stationOrbitAt(gravity, c.target, elapsed, c.samples.at(-1)!.position, c.slot).position;
     }
     gravity.seek(elapsed);
@@ -144,6 +152,11 @@ export class FlightSimulation {
     const c = this.courseAt(elapsed);
     if (c) {
       if (elapsed <= c.arrival) return sampleCourse(c, elapsed);
+      if (c.intercept) {
+        const index = gravity.layout.indexOf(c.target) * 3;
+        const velocity = gravity.velocity(index, elapsed);
+        return holdAt(c, elapsed, gravity.position(index), velocity);
+      }
       return stationAt(gravity, c.target, elapsed, c.samples.at(-1)!.position, c.slot).state;
     }
     // A maintained circular parking orbit follows the parent even at high warp.
@@ -167,6 +180,11 @@ export class FlightSimulation {
     }
     this.state = this.stateAt(elapsed, this.gravity);
     if (!this.course) {
+      if (last?.course.intercept) {
+        const velocity = this.gravity.velocity(3 * this.gravity.layout.indexOf(last.course.target), elapsed);
+        this.attitude.align(subtract(this.state.velocity, velocity));
+        return;
+      }
       const heading = this.orbitHeading(elapsed);
       this.attitude.align([Math.cos(heading), Math.sin(heading), 0]);
       return;
@@ -234,7 +252,7 @@ export class FlightSimulation {
       drive,
       longCoast,
       fuel: this.fuel,
-      parkingPeriod: this.course ? undefined : this.period,
+      parkingPeriod: this.route.length ? undefined : this.period,
       stationSlot: this.phase === 'arrived' ? this.course?.slot : undefined,
     };
   }
@@ -249,7 +267,7 @@ export class FlightSimulation {
 
   append(course: Course, refuel: boolean, hold = false) {
     const last = this.route.at(-1);
-    if (!last || !this.clock.paused || this.phase === 'arrived') return false;
+    if (!last || last.course.intercept || !this.clock.paused || this.phase === 'arrived') return false;
     const stop = { ...last, refuel };
     const order = onwardOrder(this.epoch, stop, course.target, course.drive, course.longCoast);
     if (!matchesDeparture(course, order)) return false;
@@ -259,7 +277,12 @@ export class FlightSimulation {
   }
 
   setRefuel(index: number, enabled: boolean) {
-    if (!this.clock.paused || !this.route[index] || this.route[index].course.arrival <= this.clock.elapsed)
+    if (
+      !this.clock.paused ||
+      !this.route[index] ||
+      this.route[index].course.intercept ||
+      this.route[index].course.arrival <= this.clock.elapsed
+    )
       return false;
     const route = changeRefuel(this.route, index, enabled);
     if (!route) return false;

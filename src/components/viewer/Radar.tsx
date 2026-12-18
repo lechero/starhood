@@ -1,5 +1,6 @@
 import { For, Show } from 'solid-js';
 import type { FlightSnapshot } from '~/engine/flight';
+import { predict } from '~/lib/flight/prediction';
 import { bearing } from '~/engine/scope';
 import { formatNumber } from '~/lib/astro/format';
 import { subtract } from '~/lib/flight/propagator';
@@ -81,6 +82,16 @@ export function FireSolution(props: RadarProps) {
                   {solution().closing < 0 ? 'Opening' : 'Closing'}
                   <b>{Math.abs(solution().closing).toFixed(2)} km/s</b>
                 </span>
+                <Show when={s().prediction}>
+                  {(motion) => (
+                    <span>
+                      Est. heading
+                      <b>
+                        {bearing(motion().position, predict(motion(), 1))} · {motion().speed.toFixed(1)} km/s
+                      </b>
+                    </span>
+                  )}
+                </Show>
                 <span>
                   Missile flight<b>{estimate(false)}</b>
                 </span>

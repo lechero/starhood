@@ -1,0 +1,84 @@
+.intercept-panel {
+  display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 18px;
+  color:#e8f3ff;font-size:13px;width:100%;pointer-events:auto;
+}
+.intercept-panel .intercept-heading,.intercept-settings,.intercept-settings>div,.intercept-panel button,.intercept-message .estimate {
+  display:flex;align-items:center;gap:6px;
+}
+.intercept-panel .intercept-heading {color:#81e7ff;gap:10px;}
+.intercept-heading strong {white-space:nowrap;}
+.intercept-heading span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.intercept-heading span,.intercept-message,.intercept-settings small {font:11px var(--font-mono);color:#afc4db;}
+.intercept-settings small {margin-inline:4px;white-space:nowrap;}
+.intercept-panel button {justify-content:center;min-height:32px;height:32px;min-width:36px;border-radius:6px;background:#17283f;
+  border:1px solid transparent;color:#bdd1e8;font:11px var(--font-mono);padding-inline:6px;white-space:nowrap;}
+.intercept-panel button[aria-pressed=true] {border-color:#65cdeb66;color:#85e9ff;background:#18384f;}
+.intercept-panel .dismiss-intercept {order:-1;background:#ffffff09;min-width:30px;}
+.intercept-message {display:flex;flex-wrap:wrap;gap:6px 12px;line-height:1.35;}
+.intercept-message strong {color:#ecf8ff;}
+.intercept-message .estimate,.intercept-error {color:#ffcb83;}
+.intercept-message i {width:17px;border-top:2px dashed;}
+.intercept-panel .intercept-commit {text-align:right;}
+.intercept-panel .intercept-commit button {margin-left:auto;background:#88e6ff;color:#031320;font:600 13px var(--font-sans);height:40px;padding-inline:16px;}
+.sh-flight .intercept-panel .intercept-commit button:enabled:hover {background:#bbf3ff;}
+.sh-flight .intercept-dock {width:min(700px,100%);padding:12px 16px;}
+.sh-flight .intercept-trigger {color:#ffce86;border-color:#ffc77e66;}
+.battle-readings .radar-course {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.fleet-command .cmd-footer:has(.intercept-panel){display:block;}
+.cmd-footer .intercept-panel {max-width:900px;margin:auto;}
+.cmd-footer .intercept-panel .intercept-message {align-items:center;}
+.cmd-footer .intercept-panel .intercept-settings {justify-self:end;}
+.cmd-footer .intercept-panel .intercept-settings button {min-width:46px;}
+@media (min-width:761px) and (min-height:521px){
+  .intercept-panel {grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);}
+  .sh-flight .intercept-panel {grid-template-columns:minmax(0,1fr) 200px 186px;}
+  .intercept-panel .intercept-settings {grid-column:2/4;justify-self:end;}
+  .intercept-panel .intercept-settings small {margin-inline:2px;}
+  .intercept-panel .intercept-message {grid-column:1/3;}
+}
+@media (max-width:1150px){
+  .cmd-footer .cmd-orders button {min-width:0;padding-inline:7px;}
+  .cmd-footer .cmd-orders button svg {display:none;}
+}
+@media (max-width:760px),(max-height:520px) {
+  .intercept-panel {display:flex;flex-direction:column;align-items:stretch;gap:7px;}
+  .intercept-settings {justify-content:space-between;flex-wrap:wrap;gap:4px;}
+  .intercept-settings small {font-size:10px;margin:0;}
+  .intercept-settings>div {gap:3px;}
+  .intercept-panel button {min-width:29px;padding-inline:4px;}
+  .intercept-panel .intercept-heading {gap:7px;}
+  .intercept-panel .dismiss-intercept {margin-left:auto;order:1;}
+  .intercept-panel .intercept-message {font-size:10px;gap:3px 8px;}
+  .intercept-panel .intercept-commit button {width:100%;height:34px;}
+  .sh-flight .intercept-dock {padding:8px 10px;}
+  .cmd-footer .intercept-panel {display:grid;grid-template-columns:1fr auto;gap:4px;}
+  .cmd-footer .intercept-panel .intercept-heading {grid-column:1/-1;}
+  .cmd-footer .intercept-panel .intercept-settings button {min-width:30px;}
+  .cmd-footer .intercept-panel .intercept-settings {justify-self:start;}
+  .cmd-footer .intercept-panel .intercept-message {grid-row:3;grid-column:1/-1;}
+  .cmd-footer .intercept-commit button {font-size:11px;padding-inline:6px;}
+  .cmd-footer .cmd-orders button {padding-inline:4px;font-size:10px;}
+}
+@media (max-width:390px),(max-height:520px) {
+  .battle-readings .battle-ammo,.battle-readings .ammo-count {display:none;}
+  .cmd-footer .cmd-orders {gap:3px;}
+  .cmd-footer .cmd-orders button {padding-inline:3px;font-size:9px;}
+  .intercept-settings small {display:none;}
+}
+@media(max-height:520px) and (min-width:540px){
+  .intercept-panel button {min-height:27px;height:27px;}
+  .intercept-panel .intercept-heading {font-size:11px;}
+  .sh-flight .intercept-panel .estimate {font-size:9px;white-space:nowrap;}
+  .cmd-footer .intercept-panel .intercept-commit button {height:28px;min-height:28px;}
+  .cmd-footer .cmd-focus {display:none;}
+  .cmd-footer .cmd-orders {grid-column:1/-1;justify-content:space-between;}
+  .cmd-footer .cmd-orders button {flex:1;}
+  .cmd-footer .cmd-orders button svg{display:none;}
+  .sh-flight .intercept-panel .intercept-settings {flex-wrap:nowrap;}
+  .sh-flight .intercept-panel .intercept-settings button {font-size:10px;min-width:28px;}
+  .sh-flight .intercept-panel .intercept-commit button {min-height:30px;}
+}
+@media(max-width:375px) and (min-height:521px){
+  .cmd-footer .cmd-focus span {display:none;}
+  .cmd-footer .cmd-focus strong {max-width:62px;overflow:hidden;text-overflow:ellipsis;}
+}

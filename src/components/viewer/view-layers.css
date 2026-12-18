@@ -45,6 +45,7 @@
 .view-layers div button.layer-row {width:100%;height:37px;font-size:13px;font-weight:450;}
 .view-layers div button.layer-row[aria-pressed=true] {color:#e4f2ff;background:transparent;}
 .layer-row i {width:22px;height:2px;background:linear-gradient(to right,transparent,#75deff);}
+.layer-predictions i {height:0;border-top:2px dashed #ffcd76;background:none;}
 .layer-contacts i {background:linear-gradient(to right,transparent,#ff8088);}
 .layer-courses i {background:#b49aff;}
 .layer-orbits i {background:#738eac;}

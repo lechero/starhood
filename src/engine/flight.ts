@@ -48,6 +48,10 @@ export interface FlightControls {
   discard(): void;
   restart(id?: number): void;
   targetHostile(number: number): void;
+  prepareIntercept(drive?: number, separation?: number): void;
+  cancelIntercept(): void;
+  observeIntercept(): void;
+  commitIntercept(): void;
   launchMissile(): void;
   fireBattery(): void;
   refit(...args: Parameters<Fleet['refit']>): void;
@@ -238,6 +242,10 @@ export class FlightLayer {
       if (this.layers.contacts) this.history.add(trail, time, this.layers, project, hull ? '#ff737c' : '#ffc17c');
       this.history.marker(p, kmPerPixel * (hull ? 22 : 9), hull ? '#ff737c' : '#ffc17c');
       tag(-number, 'H' + number + (hull ? '' : ' · Fix'), hull ? '#ff808c' : '#ffc17c', selected.lock === number, p);
+      if (this.layers.predictions && contact.prediction && selected.lock === number) {
+        const pass = sim.course?.intercept?.number === number ? sim.course : null;
+        this.history.forecast(contact.prediction, pass ? pass.arrival - time : 600, sim.reference.radiusKm, kmPerPixel);
+      }
       const previous = priorFix(trail);
       if (!hull || !previous) continue;
       const [x, y] = subtract(p, project(previous));
@@ -268,19 +276,20 @@ export class FlightLayer {
       // Keep the solved path in a fixed frame. Translate it as a whole
       // and upload just the vertex joining the ship to its remaining path.
       const local = [course.origin, course.target].every((id) => id === 'earth' || id === 'moon');
-      const earth = local ? gravity.position(gravity.layout.indexOf('earth') * 3) : null;
+      const path = course.intercept ? course.originPath : local ? course.earthPath : null;
+      const frame = course.intercept ? origin : local ? earth : null;
       const anchor = course.samples[0].position;
       if (course !== this.drawnCourse) {
         this.drawnCourse = course;
         this.firstPoint = 0;
         course.samples.forEach((point, i) => {
-          const p = subtract(point.position, local ? course.earthPath[i] : anchor);
+          const p = subtract(point.position, path?.[i] ?? anchor);
           points.setXYZ(i + 1, ...p);
         });
         points.clearUpdateRanges();
         points.addUpdateRange(0, 3 * (course.samples.length + 1));
       }
-      const offset = this.route.position.fromArray(earth ?? anchor).sub(this.boom.fromArray(origin));
+      const offset = this.route.position.fromArray(frame ?? anchor).sub(this.boom.fromArray(origin));
       while (this.firstPoint < course.samples.length && course.samples[this.firstPoint].elapsed <= sim.state.elapsed)
         this.firstPoint++;
       points.setXYZ(this.firstPoint, pos[0] - offset.x, pos[1] - offset.y, pos[2] - offset.z);

@@ -1,5 +1,6 @@
 import { defaultLayers, type ViewLayers } from './view-layers';
 import { paintHull } from './hull-view';
+import { approachPath, leadPath } from './lead';
 import { drawTrail, TrailProbe } from './trails';
 import type { Fix } from '../lib/flight/history';
 import { createGlobe } from './globe';
@@ -11,7 +12,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 
 import { theaterFrame } from './theater-motion';
 import { PD_RANGE } from '../lib/flight/defense';
-import { type Point, type Theater, INNER, OUTER, RELAY } from '../lib/flight/theater';
+import { type Point, type Theater, LIMIT, INNER, OUTER, RELAY } from '../lib/flight/theater';
 
 export const theaterFit = 21050;
 export const theaterRadar = 14000;
@@ -436,6 +437,26 @@ export class TheaterChart {
           'H' + track.number,
         );
       }
+    const planned = s.interceptDraft?.plan;
+    if (s.prediction && (this.layers.predictions || planned)) {
+      const active = s.groups.find((group) => group.intercept === s.target?.number && group.selected && group.eta);
+      const lead = planned ? planned.arrival - s.now : active?.intercept ? active.eta : Math.min(600, LIMIT - s.now);
+      leadPath(
+        c,
+        s.prediction,
+        ([x, y]) => at([x, y]),
+        lead,
+        true,
+        'H' + s.target!.number + '  +' + Math.round(lead / 60) + 'm',
+        INNER,
+      );
+    }
+    for (const { index, route } of planned?.routes ?? []) {
+      const points = Array.from({ length: 48 }, (_, j) =>
+        at(route.at(route.start + ((route.end - route.start) * j) / 47)),
+      );
+      approachPath(c, points, s.groups[index].color);
+    }
     this.probe.show();
     const drift = s.targets.map((t) => at(t.position));
     occupied.push(fullRelay, ...drift);
@@ -463,7 +484,7 @@ export class TheaterChart {
         line(lock.live ? '#fdaa76ad' : '#fcaa6955', p, at(lock.position));
         c.setLineDash([]);
       }
-      if (this.layers.courses && g.path.length) {
+      if (this.layers.courses && g.path.length && !(planned && g.selected)) {
         c.lineWidth = 2;
         c.setLineDash([5, 4]);
         line(g.color, ...g.path.map(at));

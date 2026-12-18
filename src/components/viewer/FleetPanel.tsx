@@ -39,6 +39,8 @@ export function FleetPanel(props: {
   const launch = () => site() || props.status.reference;
   const label = (ship: Ship) => {
     if (!ship.hull) return 'Disabled · Restore';
+    if (ship.course?.intercept)
+      return 'Intercept H' + ship.course.intercept.number + ' · ' + props.duration(ship.remaining);
     if (ship.draft) return 'Planning · ' + body(ship.target);
     if (ship.queued) return 'Queued · ' + body(ship.target);
     if (ship.phase === 'parked') return body(ship.reference) + ' orbit';

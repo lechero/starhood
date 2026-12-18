@@ -72,9 +72,10 @@ export function LayerControl(props: {
           <p>
             {props.forecast
               ? 'History returns when you exit the preview.'
-              : 'Trails build as time runs. Tap one to see when a ship passed. Amber marks a lost contact or a single fix.'}
+              : 'Tap a trail to see when a vessel passed. Dashed amber shows estimated motion. A lost contact stays at its last fix.'}
           </p>
           <h3>Overlays</h3>
+          {toggle('predictions', 'Contact predictions')}
           {toggle('courses', 'Planned courses')}
           <Show when={props.perspective}>{toggle('labels', 'Vessel labels')}</Show>
           <Show when={!props.perspective}>

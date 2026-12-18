@@ -23,6 +23,8 @@ export function chartPosition(track: Track, local: boolean) {
 /** One shared plot for friendly receivers. Never extrapolate, refresh a
  * timed fix from a cached echo, or publish a reference to a moving ship. */
 export class ContactPlot {
+  constructor(private readonly recordFriendly = true) {}
+
   private readonly known = new Map<number, Track>();
 
   private nextNumber = 1;
@@ -54,11 +56,12 @@ export class ContactPlot {
   }
 
   observe(now: number, earth: Vec3, receivers: Signal[], hostiles: Signal[]) {
-    for (const ship of receivers) {
-      const log = this.friendly.get(ship.id) ?? new PositionLog();
-      log.record(now, ship.position, earth, true);
-      this.friendly.set(ship.id, log);
-    }
+    if (this.recordFriendly)
+      for (const ship of receivers) {
+        const log = this.friendly.get(ship.id) ?? new PositionLog();
+        log.record(now, ship.position, earth, true);
+        this.friendly.set(ship.id, log);
+      }
     // An absent return is also a break. Destroyed ships are removed by
     // combat, while surviving vessels retain the last reported position.
     for (const [id, track] of this.known) {

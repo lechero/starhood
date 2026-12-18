@@ -47,6 +47,15 @@ export interface Course {
   slot: number;
   longitude: number;
   peakSpeed: number;
+  intercept?: {
+    number: number;
+    separation: number;
+    predicted: Vec3;
+    // A circular holding orbit replaces docking at a station.
+    radial: Vec3;
+    tangent: Vec3;
+    rate: number;
+  };
 }
 
 export type Result = { course: Course } | { error: string };
@@ -96,6 +105,7 @@ export function stationAt(gravity: Propagator, id: string, elapsed: number, from
 }
 
 interface Schedule {
+  local?: boolean;
   cache: StepCache;
   cutoff: number;
   middle: number;
@@ -112,7 +122,7 @@ function halfArc(gravity: Propagator, start: State, times: Schedule, thrust: Vec
   let step = 4;
   for (const end of [cutoff, times.middle]) {
     const powered = end === cutoff;
-    const max = Math.abs(end - state.elapsed) / (powered ? 40 : 175);
+    const max = Math.abs(end - state.elapsed) / (times.local ? (powered ? 16 : 30) : powered ? 40 : 175);
     while ((end - state.elapsed) * direction > 1e-7) {
       const dt = direction * Math.min(step, max, Math.abs(end - state.elapsed));
       if (powered) gravity.step(state, dt, ...thrust, times.cache);
@@ -137,11 +147,12 @@ function solve(
   last: number,
   escape: Vec3,
   capture: Vec3,
+  local = false,
 ) {
   const cutoff = start.elapsed + first;
   const brake = end.elapsed - last;
   const middle = (cutoff + brake) / 2;
-  const times: Schedule = { cutoff, middle, brake, cache: new Map() };
+  const times: Schedule = { cutoff, middle, brake, cache: new Map(), local };
   const leftArm = middle - start.elapsed - first / 2;
   const rightArm = end.elapsed - middle - last / 2;
   const correction = (left: Waypoint, right: Waypoint) => {
@@ -191,6 +202,33 @@ function solve(
     if (!impulse.every(Number.isFinite)) return null;
   }
   return null;
+}
+
+/** Reuse the same two powered arcs, flip interval, gravity integration
+ * and swept surface tests as a station transfer, with a moving endpoint. */
+export function interceptArcs(gravity: Propagator, start: State, end: State, drive: number) {
+  const limit = drive * G;
+  const duration = end.elapsed - start.elapsed;
+  const burn = (duration - Math.max(FLIP_SECONDS, duration * 0.18)) * 0.5;
+  if (burn <= 0) return null;
+  const result = solve(gravity, start, end, burn, burn, [0, 0, 0], [0, 0, 0], true);
+  if (!result || Math.max(norm(result.outbound), norm(result.inbound)) > limit) return null;
+  const { outbound, inbound, times } = result;
+  const samples = [copy(start)],
+    reverse = [copy(end)];
+  if (!halfArc(gravity, start, times, outbound, samples) || !halfArc(gravity, end, times, inbound, reverse))
+    return null;
+  reverse.pop();
+  samples.push(...reverse.reverse());
+  return {
+    samples,
+    outbound,
+    inbound,
+    cutoff: times.cutoff,
+    brake: times.brake,
+    flip: times.brake - FLIP_SECONDS,
+    deltaV: (norm(outbound) + norm(inbound)) * burn,
+  };
 }
 
 function attempt(gravity: Propagator, order: Order, start: State, wait: State[]): Course | null {

@@ -6,6 +6,23 @@ Run `pnpm install --frozen-lockfile` and `pnpm dev`, then open the URL Vite prin
 
 The explorer opens with logarithmic distances and enlarged bodies. Beyond the system, the distance scale becomes linear to preserve the spacing between stars. At overview scale the lit spheres act as map symbols. **Layers** offers linear distance, true radii, minor bodies, region presets, orbit lines and labels. Select a body to focus it, drag to orbit and scroll or pinch to zoom. On a phone, use the top-left object list and the info button to open details.
 
+## Fleet intercept plan
+
+1. Estimate motion from successive sensor fixes in a common frame. Show a dashed prediction and keep historical returns separate. Break the estimate on contact loss.
+2. Pause to compare fleet approaches, choose separation and thrust, show timing and propellant, then commit a fixed course. Keep a maneuvering target free to slip away.
+3. Give patrols and Nightwatch raiders their own sensor histories. Let both sides plan from observations and use the same movement rules in each mode.
+4. Test false or stale contacts, orbit clearance, fuel, formation travel, accelerated time, orders, and the touch HUD.
+
+### Plot an intercept
+
+Open **Radar** or **Fleets**, select a ship or an assembled formation and lock a live hostile. Choose **Intercept** to pause. **Observe 10s** advances the entire simulation and clears unconfirmed navigation drafts. The estimator needs fixes spanning at least five seconds since the last contact loss. A single pulse cannot provide a heading.
+
+**Layers → Contact predictions** shows a dashed amber forecast. It extends ten minutes ahead by default and to the estimated pass during an intercept. The 3D and chase views show the locked contact. Heading and speed come from recent changes in orbital angle, radius and height relative to the reference body. Nightwatch uses the rotating relay frame. A lost contact stays at its last fix.
+
+In the simulator, pick a lead separation of 1,000, 3,000 or 6,000 km and a drive limit of 1, 2 or 3 G. The cyan preview shows the formation's approach. Check the ETA, Δv and fuel per ship before **Execute intercept**. The planner searches local passes up to 90 minutes ahead, checks wing clearance and budgets both burns. The fleet finishes in a holding orbit without a station refill. Radar reports the actual separation at the planned time if the target is still visible. Replot in flight to respond to a turn. Weapons remain separate orders.
+
+In **Fleet Command**, combine groups with **Multi-select** and select **Intercept**. The groups follow separate arcs to adjacent stations at the same time within the mission clock. Check the combat log for each pass. The patrols use their own sensor returns to plan approaches. One raider per Nightwatch wave can divert toward a moving screen while the others continue toward Beacon.
+
 ## Vessel tracks and models plan
 
 1. Record time-stamped positions at the fleet sensor boundary. Keep the two sides separate, retain the reference frame at each fix and break a trail whenever detection stops.

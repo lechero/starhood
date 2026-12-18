@@ -1,6 +1,7 @@
 import type { HistoryWindow } from '../lib/flight/history';
 
 export interface ViewLayers {
+  predictions: boolean;
   friendly: boolean;
   contacts: boolean;
   duration: HistoryWindow;
@@ -11,6 +12,7 @@ export interface ViewLayers {
   labels: boolean;
 }
 export const defaultLayers: ViewLayers = {
+  predictions: true,
   friendly: true,
   contacts: true,
   duration: 3600,
