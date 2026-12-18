@@ -1,0 +1,114 @@
+# Starhood tasks. Needs go-task (https://taskfile.dev): `brew install go-task`.
+#
+#   task setup   first-time setup: install dependencies, fill the star catalog
+#   task dev     run the app at http://localhost:3000
+#   task         list everything else
+version: '3'
+
+# Optional local settings (DATABASE_URL, DATABASE_AUTH_TOKEN, STARHOOD_AUTO_SYNC, PORT).
+# The file does not have to exist; without it the app uses data/starhood.db.
+dotenv: ['.env']
+
+vars:
+  DB_FILE: data/starhood.db
+
+tasks:
+  default:
+    desc: List the available tasks
+    silent: true
+    cmds:
+      - task --list
+
+  setup:
+    desc: 'First-time setup: install dependencies and fill the star catalog'
+    cmds:
+      - task: install
+      - task: ingest
+      - cmd: echo "Ready. Start the app with 'task dev'."
+        silent: true
+
+  install:
+    desc: Install dependencies (skipped when nothing changed)
+    preconditions:
+      - sh: command -v node
+        msg: 'Node.js is not installed. Starhood needs Node 24 or newer: https://nodejs.org'
+      - sh: '[ "$(node -p "parseInt(process.versions.node)")" -ge 24 ]'
+        msg: 'Starhood needs Node 24 or newer (see "engines" in package.json).'
+      - sh: command -v pnpm
+        msg: 'pnpm is not installed. Run "corepack enable pnpm" or see https://pnpm.io/installation'
+    sources:
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+    generates:
+      - node_modules/.modules.yaml
+    cmds:
+      - pnpm install
+
+  dev:
+    desc: Run the app in development at http://localhost:3000
+    deps: [install]
+    interactive: true
+    cmds:
+      - pnpm dev
+
+  ingest:
+    desc: 'Pull the star catalog from its sources now (one source: task ingest -- <source id>)'
+    deps: [install]
+    cmds:
+      - pnpm ingest {{.CLI_ARGS}}
+
+  test:
+    desc: Run the unit tests
+    deps: [install]
+    cmds:
+      - pnpm test {{.CLI_ARGS}}
+
+  typecheck:
+    desc: Type-check the project
+    deps: [install]
+    cmds:
+      - pnpm typecheck
+
+  lint:
+    desc: Lint the source
+    deps: [install]
+    cmds:
+      - pnpm lint
+
+  check:
+    desc: Type-check, lint and test, as before a commit
+    cmds:
+      - task: typecheck
+      - task: lint
+      - task: test
+
+  build:
+    desc: Build for production into dist/
+    deps: [install]
+    cmds:
+      - pnpm build
+
+  start:
+    desc: Build, then run the production server (PORT, default 3000)
+    interactive: true
+    cmds:
+      - task: build
+      - pnpm start
+
+  db:generate:
+    desc: Regenerate SQL migrations after editing src/server/db/schema.ts
+    deps: [install]
+    cmds:
+      - pnpm db:generate
+
+  db:reset:
+    desc: Delete the local database; the app recreates and refills it on next use
+    prompt: 'Delete {{.DB_FILE}}?'
+    cmds:
+      - rm -f {{.DB_FILE}} {{.DB_FILE}}-shm {{.DB_FILE}}-wal
+
+  clean:
+    desc: Remove build output and caches (keeps dependencies and the database)
+    cmds:
+      - rm -rf dist node_modules/.vite .task

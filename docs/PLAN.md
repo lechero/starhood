@@ -86,6 +86,17 @@ The same holds for exoplanets: the catalogue gives orbit size, period and shape,
 
 ## Running it
 
+With [go-task](https://taskfile.dev) installed (`brew install go-task`), two commands cover a fresh clone:
+
+```bash
+task setup   # install dependencies and fill the star catalog (needs Node 24+ and pnpm)
+task dev     # run the app at http://localhost:3000
+```
+
+`task` on its own lists the rest: `check` (type-check, lint, test), `ingest`, `build`, `start`, `db:generate`,
+`db:reset` and `clean`. Any task that needs dependencies installs them first, and re-installs only when
+`package.json` or the lockfile changed. The tasks wrap these pnpm scripts, which also work directly:
+
 | Command          | What it does                                                                  |
 | ---------------- | ----------------------------------------------------------------------------- |
 | `pnpm dev`       | Dev server on http://localhost:3000. Creates `data/starhood.db` on first use. |
@@ -96,7 +107,7 @@ The same holds for exoplanets: the catalogue gives orbit size, period and shape,
 | `pnpm build`, `pnpm start` | Production build, then the Node server (`PORT`, default 3000).      |
 | `pnpm db:generate` | Regenerate SQL migrations after editing `src/server/db/schema.ts`.          |
 
-Environment (all optional): `DATABASE_URL` (default `file:./data/starhood.db`; a `libsql://` URL for Turso),
+Environment (all optional; every task loads `.env` if present, as do `pnpm start` and `pnpm ingest`): `DATABASE_URL` (default `file:./data/starhood.db`; a `libsql://` URL for Turso),
 `DATABASE_AUTH_TOKEN`, `STARHOOD_AUTO_SYNC=0` to turn off background refresh and rely on `pnpm ingest`.
 
 JSON API: `GET /api/systems?q=&sort=distance|planets|recent|name&multi=1&offset=&limit=` and
