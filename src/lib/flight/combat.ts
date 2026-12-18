@@ -2,12 +2,11 @@ import type { Vec3 } from '../astro/kepler';
 import { Defense, threats } from './defense';
 import { Missile, MISSILE_RANGE, type FlightPoint } from './missile';
 import { type Propagator, type State, subtract } from './propagator';
-import { type Signal, passiveRange } from './sensors';
+import { COMBAT_STEP, MAX_WAVES, RELOAD, Salvos, timing } from './salvo';
+import { type Signal, passiveRange, QUIET_RANGE } from './sensors';
 import type { ContactPlot, Track } from './tracks';
 
 export const MAGAZINE = 6;
-const STEP = 5;
-const RELOAD = 75;
 const RESPONSE_DELAY = 20;
 const ENEMY_RELOAD = 240;
 
@@ -22,6 +21,7 @@ interface Engagement {
   attacker: number;
   respond: number;
   until: number;
+  rallied: boolean;
 }
 
 interface Event {
@@ -47,6 +47,7 @@ export function launchBlock(track: Track | undefined, shooter: Vec3, now: number
 /** The two sides use the same missiles and collision checks. Positive IDs
  * belong to player ships. Only contact numbers reach the chart. */
 export class Combat {
+  private readonly salvos = new Salvos();
   private readonly units = new Map<number, Combatant>();
   private readonly defenders = new Map<number, Engagement>();
   private flights: Missile[] = [];
@@ -79,6 +80,7 @@ export class Combat {
   }
 
   resetShip(id: number) {
+    this.salvos.removeShip(id);
     this.units.delete(id);
     this.flights = this.flights.filter((m) => m.target !== id);
     for (const [patrol, engagement] of this.defenders) if (engagement.attacker === id) this.defenders.delete(patrol);
@@ -86,7 +88,7 @@ export class Combat {
 
   private log(time: number, message: string, danger = false, impact?: FlightPoint, beam?: Vec3) {
     this.events.unshift({ time, message, danger, impact, beam });
-    this.events.length = Math.min(16, this.events.length);
+    this.events.length = Math.min(32, this.events.length);
   }
 
   private observedName(id: number) {
@@ -95,27 +97,168 @@ export class Combat {
     return track?.live ? 'H' + track.number : undefined;
   }
 
-  private launch(owner: number, target: number, start: State, aim: Vec3, earth: Vec3) {
+  private launch(owner: number, target: number, start: State, aim: Vec3, earth: Vec3, salvo?: number) {
     const unit = this.unit(owner);
     unit.rounds--;
     unit.ready = start.elapsed + (owner > 0 ? RELOAD : ENEMY_RELOAD);
-    this.flights.push(new Missile(++this.serial, owner, target, start, aim, earth));
-    this.next = Math.min(this.next, start.elapsed + STEP);
+    this.flights.push(new Missile(++this.serial, owner, target, start, aim, earth, salvo));
+    this.next = Math.min(this.next, start.elapsed + COMBAT_STEP);
+    if (owner > 0) {
+      const prior = this.defenders.get(target);
+      this.defenders.set(target, {
+        attacker: owner,
+        respond: prior?.respond ?? start.elapsed + RESPONSE_DELAY,
+        until: start.elapsed + 900,
+        rallied: prior?.rallied ?? false,
+      });
+    }
   }
 
   fire(id: number, number: number, start: State, earth: Vec3) {
     const target = this.plot.find(number);
-    if (id <= 0 || !target || launchBlock(target.track, start.position, start.elapsed, this.unit(id))) return false;
+    if (
+      id <= 0 ||
+      !target ||
+      this.salvos.has(id) ||
+      launchBlock(target.track, start.position, start.elapsed, this.unit(id))
+    )
+      return false;
     this.launch(id, target.id, start, target.track.position, earth);
-    const prior = this.defenders.get(target.id);
-    // Patrols defend themselves once attacked. A fresh shot cannot restart
-    // an existing reaction timer or bypass a weapon's reload.
-    this.defenders.set(target.id, {
-      attacker: id,
-      respond: prior?.respond ?? start.elapsed + RESPONSE_DELAY,
-      until: start.elapsed + 900,
-    });
     this.log(start.elapsed, 'Missile away · H' + number);
+    return true;
+  }
+
+  plan(group: ReadonlySet<number>, number: number | null, now: number, allies: Signal[], waves: number, sync: boolean) {
+    const track = number === null ? undefined : this.plot.find(number)?.track;
+    const members = allies.map(({ id, position }) => {
+      const unit = this.unit(id);
+      const blocked = this.salvos.has(id)
+        ? 'In salvo'
+        : launchBlock(track, position, now, unit) || (unit.rounds < waves ? 'Low ammo' : '');
+      return {
+        id,
+        included: group.has(id),
+        rounds: unit.rounds,
+        blocked,
+        reload: Math.max(0, unit.ready - now),
+        distance: track ? range(position, track.position) : 0,
+      };
+    });
+    const selected = members.filter((ship) => ship.included);
+    const unavailable = selected.find((ship) => ship.blocked);
+    const blocked = !track
+      ? 'Select a contact'
+      : selected.length < 2 || selected.length !== group.size
+        ? 'Pick 2+ ships'
+        : (unavailable?.blocked ?? '');
+    const launches = timing(selected, sync);
+    const clear =
+      selected.length > 0 && (members.every((m) => m.blocked) || members.every((m) => m.included === !m.blocked));
+    return { members, launches, blocked, waves, sync, clear, count: selected.length };
+  }
+
+  order(
+    group: ReadonlySet<number>,
+    number: number,
+    now: number,
+    allies: Signal[],
+    waves: number,
+    sync: boolean,
+    earth: Vec3,
+    velocity: (id: number) => Vec3,
+  ) {
+    if (!Number.isInteger(waves) || waves < 1 || waves > MAX_WAVES) return false;
+    const target = this.plot.find(number);
+    const plan = this.plan(group, number, now, allies, waves, sync);
+    if (!target || plan.blocked) return false;
+    const members = plan.members.filter((ship) => ship.included);
+    const order = this.salvos.schedule(now, target.id, members, waves, sync);
+    this.log(now, 'Salvo S' + order + ' · ' + members.length + ' ships × ' + waves + ' → H' + number);
+    this.dispatch(now, earth, allies, [], velocity, order);
+    return true;
+  }
+
+  cancelSalvo(number: number, now: number) {
+    if (!this.salvos.cancel(number)) return false;
+    this.log(now, 'Salvo S' + number + ' canceled');
+    return true;
+  }
+
+  private dispatch(
+    now: number,
+    earth: Vec3,
+    allies: Signal[],
+    enemies: Signal[],
+    velocity: (id: number) => Vec3,
+    only?: number,
+  ) {
+    this.salvos.dispatch(
+      now,
+      (order, { owner, wave }) => {
+        const friendly = owner > 0;
+        const ship = (friendly ? allies : enemies).find((s) => s.id === owner);
+        const unit = this.unit(owner);
+        if (!ship || !unit.hull || !this.unit(order.target).hull) return false;
+        let aim: Vec3;
+        if (friendly) {
+          const track = this.plot.trackFor(order.target);
+          const blocked = launchBlock(track, ship.position, now, unit);
+          if (!track || blocked) {
+            this.log(now, 'S' + order.number + ' · ' + this.shipName(owner) + ' stopped · ' + blocked);
+            return false;
+          }
+          aim = track.position;
+          this.log(now, 'S' + order.number + ' · Wave ' + wave + ' · ' + this.shipName(owner) + ' → H' + track.number);
+        } else {
+          const target = allies.find((s) => s.id === order.target);
+          if (!target || !this.canReturnFire(ship, target, now)) return false;
+          aim = target.position;
+          this.log(now, 'Incoming salvo · ' + this.shipName(target.id), true);
+        }
+        const start = {
+          elapsed: now,
+          position: ship.position,
+          velocity: unit.defense.velocity(velocity(owner), now),
+          impact: null,
+        };
+        this.launch(owner, order.target, start, aim, earth, order.number);
+        return true;
+      },
+      only,
+    );
+  }
+
+  private canReturnFire(ship: Signal, target: Signal, now: number) {
+    const unit = this.unit(ship.id);
+    return (
+      unit.hull > 0 &&
+      unit.rounds > 0 &&
+      now >= unit.ready &&
+      range(ship.position, target.position) <= Math.min(MISSILE_RANGE, passiveRange(target.burn))
+    );
+  }
+
+  /** Respond to observed missiles, never to the player's selection or queued orders. */
+  private rally(now: number, leader: Signal, target: Signal, enemies: Signal[]) {
+    if (range(leader.position, target.position) > passiveRange(target.burn)) return false;
+    const attackers = new Set(
+      this.flights
+        .filter((m) => m.target === leader.id && range(leader.position, m.state.position) <= passiveRange(m.thrust))
+        .map((m) => m.owner),
+    );
+    if (attackers.size < 2) return false;
+    const group = enemies
+      .filter(
+        (e) =>
+          range(e.position, leader.position) <= QUIET_RANGE &&
+          !this.salvos.has(e.id) &&
+          this.canReturnFire(e, target, now),
+      )
+      .map((e) => ({ id: e.id, distance: range(e.position, target.position) }))
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, 3);
+    if (group.length < 2) return false;
+    this.salvos.schedule(now, target.id, group, 1, true);
     return true;
   }
 
@@ -146,7 +289,7 @@ export class Combat {
     earth: Vec3,
     allies: Signal[],
     enemies: Signal[],
-    enemyVelocity: (id: number) => Vec3,
+    velocity: (id: number) => Vec3,
   ) {
     const active: Missile[] = [];
     for (const m of this.flights) {
@@ -186,6 +329,7 @@ export class Combat {
         this.log(now, label + ' ' + outcome, incoming, { position: [...m.state.position], earth });
         if (!victim.hull) {
           this.defenders.delete(target.id);
+          this.salvos.removeShip(target.id);
           this.plot.remove(target.id);
         }
       } else {
@@ -216,16 +360,19 @@ export class Combat {
         this.defenders.delete(id);
         continue;
       }
-      if (now < engagement.respond || now < unit.ready) continue;
-      const distance = range(enemy.position, target.position);
-      if (distance > MISSILE_RANGE || distance > passiveRange(target.burn)) continue;
+      if (now < engagement.respond) continue;
+      if (!engagement.rallied && this.rally(now, enemy, target, enemies)) {
+        engagement.rallied = true;
+        continue;
+      }
+      if (this.salvos.has(id) || !this.canReturnFire(enemy, target, now)) continue;
       this.launch(
         id,
         target.id,
         {
           elapsed: now,
           position: enemy.position,
-          velocity: unit.defense.velocity(enemyVelocity(id), now),
+          velocity: unit.defense.velocity(velocity(id), now),
           impact: null,
         },
         target.position,
@@ -233,10 +380,14 @@ export class Combat {
       );
       this.log(now, 'Incoming missile · ' + this.shipName(target.id), true);
     }
+    this.dispatch(now, earth, allies, enemies, velocity);
     const reloading = Array.from(this.units).some(
       ([id, unit]) => id > 0 && unit.hull > 0 && unit.rounds > 0 && unit.ready > now,
     );
-    this.next = this.flights.length || this.defenders.size || reloading || maneuvering ? now + STEP : Infinity;
+    this.next =
+      this.flights.length || this.defenders.size || this.salvos.pending || reloading || maneuvering
+        ? now + COMBAT_STEP
+        : Infinity;
   }
 
   get active() {
@@ -258,7 +409,18 @@ export class Combat {
       target: target?.track.number ?? null,
       targetHull: enemy?.hull ?? null,
       range: target ? range(position, target.track.position) : null,
-      blocked: preview ? 'Return to live time' : launchBlock(target?.track, position, now, unit),
+      blocked: preview
+        ? 'Return to live time'
+        : this.salvos.has(id)
+          ? 'In salvo'
+          : launchBlock(target?.track, position, now, unit),
+      orders: this.salvos.friendly().map((order) => ({
+        number: order.number,
+        target: this.plot.trackFor(order.target)?.number,
+        remaining: order.shots.length,
+        next: Math.max(0, order.shots[0].at - now),
+        owners: [...new Set(order.shots.map((shot) => shot.owner))],
+      })),
       reload: Math.max(0, unit.ready - now),
       events: this.events.slice(),
       missiles: preview
@@ -268,6 +430,7 @@ export class Combat {
             .map((m) => ({
               number: m.number,
               incoming: m.owner < 0,
+              salvo: m.salvo === undefined ? null : m.owner > 0 ? m.salvo : true,
               ship: m.owner > 0 ? m.owner : m.target,
               position: m.state.position.slice() as Vec3,
               thrust: m.thrust,

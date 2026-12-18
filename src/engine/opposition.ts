@@ -1,3 +1,4 @@
+import type { Vec3 } from '../lib/astro/kepler';
 import type { StarSystem } from '../lib/astro/types';
 import { launchable } from '../lib/flight/controls';
 import { stationRadius } from '../lib/flight/navigation';
@@ -20,16 +21,34 @@ export class Opposition {
   private signals: Signal[] = [];
   private nextDecision = DECISION_STEP;
 
-  constructor(system: StarSystem, epoch: number, site: string, shipName: (id: number) => string) {
+  constructor(
+    system: StarSystem,
+    epoch: number,
+    site: string,
+    shipName: (id: number) => string,
+    private readonly friendlyVelocity: (id: number, time: number, gravity: Propagator) => Vec3,
+  ) {
     this.combat = new Combat(this.plot, shipName);
     this.gravity = new Propagator(system, epoch);
     this.earth = 3 * this.gravity.layout.indexOf('earth');
     this.patrols = this.gravity.layout.nodes
       .filter(({ body }) => launchable(body))
-      .map(({ body, index }, i) => {
+      .flatMap(({ body, index }, i) => {
         const inner = stationRadius(body) * 1.3;
         const outer = body.id === 'moon' ? 45000 : Math.max(125000, inner * 2);
-        return new Patrol(-i - 1, index, this.gravity.mu[index], inner, outer, 1.8 + i * 2.4, body.id === site);
+        const phase = 1.8 + i * 2.4;
+        return [0, -0.36, 0.36].map(
+          (offset, wing) =>
+            new Patrol(
+              -3 * i - wing - 1,
+              index,
+              this.gravity.mu[index],
+              inner,
+              outer,
+              phase + offset,
+              body.id === site,
+            ),
+        );
       });
   }
 
@@ -54,6 +73,7 @@ export class Opposition {
     this.plot.observe(t, earth, friends, this.signals);
     if (t === this.combat.next) {
       this.combat.step(t, this.gravity, earth, friends, this.signals, (id) => {
+        if (id > 0) return this.friendlyVelocity(id, t, this.gravity);
         const ship = this.patrols.find((p) => p.id === id)!;
         return ship.velocity(t, this.gravity.velocity(3 * ship.body, t));
       });

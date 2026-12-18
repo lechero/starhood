@@ -38,6 +38,9 @@ export interface FlightControls {
   restart(id?: number): void;
   targetHostile(number: number): void;
   launchMissile(): void;
+  editSalvo(...args: Parameters<Fleet['editSalvo']>): void;
+  launchSalvo(): void;
+  cancelSalvo(number: number): void;
   toggleDefense(mode: 'pd' | 'evade'): void;
   evade(): void;
   service(): void;

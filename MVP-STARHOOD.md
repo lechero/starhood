@@ -27,7 +27,7 @@ Selection during playback leaves all flights running. **Plan trip** and **Replan
 ## Find and track enemy patrols
 
 1. Open **Ship simulator** at Earth. A solid red diamond marks a hostile that at least one friendly ship can hear now. Tap it to inspect the report in **Sensors**. A short leader connects an offset marker to the measured position.
-2. Press **Emit active pulse** to search farther. Look near the Moon for a second contact. A hollow amber diamond marks a single position fix or a lost contact. The label shows how long ago the fleet observed it. An arrow points toward a report outside the viewport.
+2. Press **Emit active pulse** to search farther. Look near the Moon for another patrol. A hollow amber diamond marks a single position fix or a lost contact. The label shows how long ago the fleet observed it. An arrow points toward a report outside the viewport.
 3. Launch Aster to the Moon and leave Vega at Earth. Watch how engine burns, coasting and enemy transmissions affect the shared contact list. Open **Sensors** to see which ship made the observation, the source and the range at that instant. Tap a report to center it on the 2D chart.
 4. Switch ships to see the same shared picture. Friendly ships always remain selectable through the fleet command link. Enemy markers never expose orders, destinations or fuel. A contact keeps its number when reacquired. Course previews hide hostile markers and keep live sensor data frozen.
 
@@ -43,6 +43,16 @@ A pulse measures ships within three million km and reveals the sender to listene
 4. Watch the green outbound trails and red incoming threats. Dotted lines project two minutes of friendly flight under gravity with the drive off. Tap the incoming count or latest event for missile thrust, remaining propellant and the combat log.
 5. Watch the patrol defend itself. Two hits destroy it, but a patrol can intercept or evade several missiles. Try coordinating fire from Aster and Vega. Once attacked, a patrol that can hear the shooter may fire back after 20 seconds, then every four minutes for up to three shots. Its missiles keep flying after it is destroyed. Each hit costs a friendly ship 35% hull.
 6. Dock at a station and choose **Combat → Service** outside combat to repair and rearm. Losing a ship cancels its orders and transfers command to a surviving ship. Choose **Restore** in **Fleet** to return a disabled ship to its starting orbit.
+
+## Coordinate a salvo
+
+1. Open **Combat** at Earth, target **H1** and tap **Salvo**. Tap Vega on the chart to add it alongside Aster. Check marks show the firing group. On desktop, Shift-clicking a friendly marker also opens the group. The command ship still controls navigation.
+2. Tap ship names in the horizontal strip to include or remove them, even offscreen. Each shows ammunition and either its launch delay or a reason it cannot fire. **All ready** selects eligible ships. Each ship keeps its own route, defense settings and individual target lock.
+3. Choose one to three **Waves**. Each ship spends one round per wave and reloads for 75 simulated seconds. **Sync arrivals** delays closer launchers to bring the estimated first arrivals together. Tap it to switch to **Fire together** for simultaneous launches instead. The ETA and spread are estimates. Gravity, target movement, evasive maneuvers and bodies along the flight path can change the outcome.
+4. Choose **Launch salvo**. With the default two ships and two waves, the order schedules four missiles. The first launch happens immediately, even while paused. Choose **Run** to advance the countdown and watch the exchange. Tap **Salvo** again to return to individual weapons and defense controls.
+5. The order stays on its original target if you change command or select a different hostile. **Cancel** next to the countdown or in the combat log stops the remaining shots. Missiles in flight continue. Ships with pending shots cannot accept another launch order. If a ship loses its firing solution at release, its remaining shots stop and it keeps the unused ammunition.
+
+Each planet and the Moon have three independent patrol ships. When an attacked patrol detects missiles from different ships and can hear the shooter, it can coordinate a return salvo with nearby allies. Up to three available launchers concentrate on the same detected ship. Each checks its own range, sensors, reload and ammunition. The HUD shows incoming missiles and keeps future enemy orders hidden.
 
 ## Defend a ship
 
@@ -127,6 +137,14 @@ The first two milestones established system exploration, numerical ship gravity,
 4. Draw the protected range, interceptions and evasive movement on the chart. Show per-ship orders, reserves and outcomes in the mobile combat HUD without exposing hidden patrols. Replenish defenses during station service.
 5. Test saturation, resource limits, misses, counterfire, detection and movement during trips. Play through both sides defending on desktop and phone layouts.
 
+## Coordinated salvos plan
+
+1. Keep one ship in command for navigation. Add a separate firing group with tap selection on the chart, Shift-click on desktop and a compact ship picker for offscreen ships.
+2. Share a detected target across the group. Show ammunition, readiness and a choice of one to three waves. Support immediate volleys or stagger launches to bring estimated arrival times closer together.
+3. Use the combat clock to dispatch the order. Recheck each launcher and the contact at release, keep individual routes and locks intact, and allow cancellation of remaining shots.
+4. Fly patrols in groups and let nearby ships coordinate a response to a detected multi-ship attack. Keep enemy orders hidden and apply the existing missile, point defense and evasion rules.
+5. Test selection, launch timing, loss of contact, cancellation, ammunition, AI coordination and time warp. Verify the chart, touch controls and combat log on phone and desktop layouts.
+
 ## Flight model and limits
 
 - All eight planets and the Moon are launch sites and destinations. Sol bodies follow approximate Kepler paths. Their positions, masses, poles and rotation periods come from the bundled system. Player ships in transit feel the gravity of every body with a known mass. Ships do not affect the bodies or each other. Visual scaling has no effect on the simulation.
@@ -143,6 +161,6 @@ The first two milestones established system exploration, numerical ship gravity,
 
 ## Verification
 
-- Run `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build`. The 116 tests cover launch sites, orbital stability, moving gravity sources, collision checks, drive limits, fuel and refills, retrograde stations, replanning, stale worker responses, previews, simultaneous departures, staggered arrivals, overlapping markers, restarts, leg continuity, scheduled refills, multi-stop time jumps, passive detection, pulse memory, patrol decisions, shared reports, loss and reacquisition. Combat tests cover launch restrictions, missile fuel, projected paths, missed shots, impacts, retaliation, time warp, defensive range and recharge, decoys, maneuver timing and recovery. Seven routes replay the solution forward to check final position and velocity, then repeat the transfer at half the step size to check convergence.
-- Browser checks cover chart selection, repeated taps, timeline preview, both lunar reference frames, fuel during coast, blocked orders, refueling, 3D and chase views, the nearby systems map and return to the explorer. Production Chromium and WebKit checks include concurrent lunar and interplanetary trips, an Earth–Moon–Mars–Earth route, refueling changes, blocked returns, active pulses, enemy markers, stored positions, preview isolation and reacquisition at the Moon. Combat checks exercise targeting, pause, launches, incoming fire, point defense on both sides, automatic and manual dodges, destruction, station service and restoring a disabled ship. The combat HUD is checked at eight viewport sizes from 320 × 568 to 1440 × 900. Touch and screen sizes are emulated.
-- The production build still reports a chunk-size warning for the lazy Three.js engine, about 616 kB minified and 159 kB gzipped.
+- Run `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build`. The 127 tests cover launch sites, orbital stability, moving gravity sources, collision checks, drive limits, fuel and refills, retrograde stations, replanning, stale worker responses, previews, simultaneous departures, staggered arrivals, overlapping markers, restarts, leg continuity, scheduled refills, multi-stop time jumps, passive detection, pulse memory, patrol decisions, shared reports, loss and reacquisition. Combat tests cover launch restrictions, missile fuel, projected paths, missed shots, impacts, retaliation, time warp, defensive range and recharge, decoys, maneuver timing and recovery. Salvo tests check group selection, delayed releases from moving ships, stale contacts, cancellations, ammunition and coordinated counterfire. Seven routes replay the solution forward to check final position and velocity, then repeat the transfer at half the step size to check convergence.
+- Browser checks cover chart selection, repeated taps, timeline preview, both lunar reference frames, fuel during coast, blocked orders, refueling, 3D and chase views, the nearby systems map and return to the explorer. Production Chromium and WebKit checks include concurrent lunar and interplanetary trips, an Earth–Moon–Mars–Earth route, refueling changes, blocked returns, active pulses, enemy markers, stored positions, preview isolation and reacquisition at the Moon. Combat checks exercise targeting, pause, launches, incoming fire, point defense on both sides, automatic and manual dodges, destruction, station service, restoring a disabled ship, group selection, salvo cancellation and AI counterfire. The combat HUD is checked at eight viewport sizes from 320 × 568 to 1440 × 900. Touch and screen sizes are emulated.
+- The production build still reports a chunk-size warning for the lazy Three.js engine, about 617 kB minified and 160 kB gzipped.

@@ -1,0 +1,96 @@
+.battle-defense[hidden] { display: none; }
+.sh-flight .battle-launch:disabled {
+  color: #b8c5d5;
+  background: #1c2a3c;
+  box-shadow: inset 0 0 0 1px #91afce40;
+  opacity: 0.8;
+}
+.salvo-toggle, .salvo-plan button, .salvo-countdown button {
+  border: 1px solid #91afce40;
+  background: #162538;
+  color: #b6cbe2;
+  border-radius: 7px;
+  min-height: 32px;
+  padding: 3px 9px;
+  font: 550 12px var(--font-sans);
+  white-space: nowrap;
+}
+.salvo-toggle { color: #8de2f6; flex-shrink: 0; }
+.sh-flight .salvo-toggle[aria-pressed=true],
+.sh-flight .salvo-plan button[aria-pressed=true] {
+  background: #103649;
+  color: #9cecff;
+  border-color: #69ddf499;
+}
+.salvo-plan { margin-block: 4px 8px; }
+.salvo-picker, .salvo-ships, .salvo-options, .salvo-countdown {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.salvo-picker { justify-content: space-between; }
+.salvo-ships {
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 1px;
+}
+.salvo-ships button { min-width: 102px; text-align: left; }
+.salvo-ships strong { display: block; color: var(--ship); font-weight: 550; }
+.salvo-ships small { display: block; font: 10px var(--font-mono); }
+.salvo-ships small.warn { color: #ffca95; }
+.sh-flight .salvo-ships button[aria-pressed=true] { border-color: var(--ship); }
+.salvo-ships button[aria-pressed=true] strong::before { content: '✓ '; }
+.salvo-picker .salvo-all { flex-shrink: 0; min-height: 37px; }
+.salvo-options, .salvo-countdown {
+  margin-top: 5px;
+  font-size: 12px;
+  color: #c1d5e9;
+}
+.salvo-options button { min-width: 34px; }
+.salvo-sync { margin-left: auto; }
+.salvo-countdown { justify-content: space-between; color: #96e5ff; font: 11px var(--font-mono); }
+.salvo-countdown button { color: #ffb18e; }
+.battle-telemetry.dense {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px 8px;
+  max-height: 48px;
+  overflow: auto;
+  padding-block: 4px;
+}
+.battle-telemetry.dense .battle-missile { gap: 4px; }
+.battle-telemetry.dense .battle-missile > i { display: block; width: auto; flex: 1; }
+.battle-telemetry.dense .battle-missile i i { display: block; }
+.battle-telemetry.dense .battle-missile > span { display: none; }
+.sh-flight .nav-ship[data-group][aria-pressed=true] span::before { content: '✓ '; }
+.sh-flight .nav-ship[data-group][aria-pressed=true]::after {
+  border-style: solid;
+  mask-image: none;
+  box-shadow: 0 0 10px #8cd8ff42;
+}
+@media (max-width: 580px), (max-height: 510px) {
+  .battle-telemetry.dense { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 7px; }
+  .salvo-plan button, .salvo-toggle { padding-inline: 6px; font-size: 11px; }
+  .salvo-ships button { min-width: 86px; }
+  .salvo-picker, .salvo-options { gap: 4px; }
+  .salvo-options, .salvo-countdown { font-size: 10px; }
+  .salvo-plan { margin-block: 3px 6px; }
+  .salvo-toggle { min-height: 30px; }
+  .battle-dock:has(.salvo-plan) .battle-log { max-height: calc(100dvh - var(--top) - var(--bottom) - 280px); }
+}
+@media (max-width: 365px), (max-height: 510px) {
+  .battle-readings .battle-ammo { display: none; }
+  .salvo-options button { min-width: 30px; }
+}
+@media (max-height: 620px) {
+  .salvo-plan + .battle-defense + .battle-telemetry { display: none; }
+}
+@media (max-height: 510px) and (min-width: 540px) {
+  .battle-dock:has(.salvo-plan) .battle-log { max-height: calc(100dvh - var(--top) - var(--bottom) - 60px); }
+  .salvo-options button { min-width: 28px; padding-inline: 4px; }
+  .salvo-ships button { min-width: 72px; }
+  .salvo-ships small { font-size: 9px; }
+  .salvo-countdown { font-size: 9px; }
+}
