@@ -3,9 +3,10 @@ import { formatDistance } from '../lib/astro/format';
 import { elementsAt, perifocalBasis, pointAtE, type Vec3 } from '../lib/astro/kepler';
 import type { Body } from '../lib/astro/types';
 import type { Course } from '../lib/flight/navigation';
+import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import { subtract } from '../lib/flight/propagator';
 import type { FlightSnapshot } from './flight';
-import { ShipMarkers, type Obstacle } from './ship-markers';
+import { placeMarker, ShipMarkers, type Obstacle } from './ship-markers';
 
 type Point = [number, number];
 const zero: Vec3 = [0, 0, 0];
@@ -43,6 +44,8 @@ export class NavigationChart {
   private moved = false;
   private status?: FlightSnapshot;
   private wide = false;
+  private overview = false;
+  private panel: 'route' | 'sensors' | null = null;
   private sunFrame = false;
   private width = 0;
   private height = 0;
@@ -120,11 +123,15 @@ export class NavigationChart {
     );
   }
 
-  update(status: FlightSnapshot, wide: boolean, sunFrame: boolean) {
+  update(status: FlightSnapshot, wide: boolean, sunFrame: boolean, overview: boolean, panel: typeof this.panel) {
     const reset =
+      overview !== this.overview ||
+      (overview && status.route.length !== this.status?.route.length) ||
       sunFrame !== this.sunFrame ||
       wide !== this.wide ||
-      (!wide && (status.target !== this.status?.target || status.selected !== this.status?.selected));
+      (!wide && ((!overview && status.target !== this.status?.target) || status.selected !== this.status?.selected));
+    this.overview = overview;
+    this.panel = panel;
     this.status = status;
     this.wide = wide;
     this.sunFrame = sunFrame;
@@ -197,6 +204,23 @@ export class NavigationChart {
     c.setLineDash(dash);
     c.stroke();
     c.setLineDash([]);
+  }
+
+  private arrow(previous: Point, [x, y]: Point, colour: string) {
+    const c = this.ctx;
+    c.save();
+    c.translate(x, y);
+    c.rotate(Math.atan2(y - previous[1], x - previous[0]));
+    this.line(
+      [
+        [-4, -4],
+        [2, 0],
+        [-4, 4],
+      ],
+      colour,
+      2,
+    );
+    c.restore();
   }
 
   private circle([x, y]: Point, radius: number, fill: string | CanvasGradient, stroke = '') {
@@ -285,10 +309,12 @@ export class NavigationChart {
     const docked = s.phase === 'arrived' && !s.planning;
     // Once the ship is docked the station continues to move. Frame today's
     // positions, rather than the historical end of its last flight.
-    const course = docked ? null : s.course;
+    const overview = this.overview && s.route.length > 0;
+    const multi = overview || (wide && s.route.length > 1 && (!s.planning || s.appending));
+    const course = docked || multi ? null : s.course;
     const body = (id: string) => s.bodies.find((site) => site.body.id === id)!;
     const origin = s.course?.origin ?? s.reference;
-    const local = !wide && !this.sunFrame && moonPair(origin, s.target);
+    const local = !wide && !overview && !this.sunFrame && moonPair(origin, s.target);
     const earth = body('earth').position;
     const base = local ? earth : zero;
     const start = course
@@ -297,10 +323,23 @@ export class NavigationChart {
     const end = course
       ? subtract(course.samples.at(-1)!.position, local ? course.earthPath.at(-1)! : zero)
       : subtract(body(s.target).position, base);
-    const [dx, dy] = subtract(end, start);
+    // Every stop shares one inertial projection. Use the longest leg to
+    // orient closed routes whose first and last stops can be very close.
+    let [dx, dy] = subtract(end, start);
+    if (overview) {
+      dx = dy = 0;
+      for (const { course: leg } of s.route) {
+        const [x, y] = subtract(leg.samples.at(-1)!.position, leg.samples[0].position);
+        if (Math.hypot(x, y) > Math.hypot(dx, dy)) {
+          dx = x;
+          dy = y;
+        }
+      }
+    }
     const narrow = w < 760;
     const low = h < 510;
-    const centreX = w / 2 - (low ? 114 : narrow ? 12 : 0) + (!wide && !local && w >= 1080 ? 70 : 0);
+    const sidePanel = !!this.panel && !wide && w >= 1080 && h >= 680;
+    const centreX = w / 2 - (low ? 114 : narrow ? 12 : 0) + (sidePanel ? -53 : !wide && !local && w >= 1080 ? 70 : 0);
     const compact = w <= 580 && !low;
     const centreY = h / 2 + (low ? 12 : compact ? -61 : -23);
     const spanX = Math.max(100, (w - (low ? 262 : 0)) * (narrow && !low ? 0.47 : 0.63));
@@ -310,15 +349,16 @@ export class NavigationChart {
     if (wide)
       for (const ship of s.ships) {
         extent = Math.max(extent, Math.hypot(...ship.position) * 1.12);
-        if (ship.course && ship.phase !== 'arrived')
-          extent = Math.max(extent, Math.hypot(...ship.course.samples.at(-1)!.position) * 1.12);
+        const route = ship.id === s.selected && multi ? s.route : ship.route;
+        for (const { course: leg } of route)
+          extent = Math.max(extent, Math.hypot(...leg.samples.at(-1)!.position) * 1.12);
       }
     let fit = wide
       ? Math.min(w - (low ? 285 : 76), h - (low ? 98 : compact ? 365 : 256)) / (2 * extent)
       : Math.hypot(spanX, spanY) / Math.max(1, Math.hypot(dx, dy));
     let midX = wide ? 0 : (start[0] + end[0]) / 2;
     let midY = wide ? 0 : (start[1] + end[1]) / 2;
-    if (course && !wide) {
+    if ((course || overview) && !wide) {
       // A planet can sweep far outside the chord between launch and capture.
       // Fit all three paths in the rotated plane, once per chart projection.
       const c = Math.cos(angle),
@@ -328,7 +368,7 @@ export class NavigationChart {
         bottom = Infinity,
         top = -Infinity;
       const include = (p: Vec3, i: number) => {
-        const [x, y] = subtract(p, local ? course.earthPath[i] : zero);
+        const [x, y] = subtract(p, local && course ? course.earthPath[i] : zero);
         const u = x * c - y * d,
           v = x * d + y * c;
         left = Math.min(left, u);
@@ -336,16 +376,21 @@ export class NavigationChart {
         bottom = Math.min(bottom, v);
         top = Math.max(top, v);
       };
-      course.samples.forEach((point, i) => {
-        include(point.position, i);
-        include(course.originPath[i], i);
-        include(course.targetPath[i], i);
-      });
+      const includeLeg = (leg: Course) =>
+        leg.samples.forEach((point, i) => {
+          include(point.position, i);
+          include(leg.originPath[i], i);
+          include(leg.targetPath[i], i);
+        });
+      if (overview) {
+        for (const leg of s.route) includeLeg(leg.course);
+        include(s.state.position, 0);
+      } else if (course) includeLeg(course);
       const u = (left + right) / 2,
         v = (bottom + top) / 2;
       midX = u * c + v * d;
       midY = v * c - u * d;
-      const usableWidth = w - (low ? 390 : compact ? 137 : w >= 1080 ? 435 : 175);
+      const usableWidth = w - (sidePanel ? 742 : low ? 390 : compact ? 137 : w >= 1080 ? 435 : 175);
       const usableHeight = h - (low ? 194 : compact ? 505 : 390);
       fit = Math.min(fit, Math.max(115, usableWidth) / (right - left), Math.max(55, usableHeight) / (top - bottom));
     }
@@ -361,7 +406,7 @@ export class NavigationChart {
     this.hits.length = 0;
     const grid = Math.pow(10, Math.floor(Math.log10(95 / scale)));
     const pitch = grid * scale * (grid * scale < 35 ? 5 : 1);
-    const anchor = project(start);
+    const anchor = project(overview ? s.route[0].course.samples[0].position : start);
     for (let x = anchor[0] % pitch; x < w; x += pitch)
       this.line(
         [
@@ -403,9 +448,43 @@ export class NavigationChart {
     // paths above are only suggestions for the selected ship.
     for (const ship of s.ships) {
       if (ship.id === s.selected || !ship.course || ship.phase === 'arrived') continue;
-      const points = path(ship.course);
-      this.line(points, ship.colour + '24', 5);
-      this.line(points, ship.colour + 'bb', 1.5);
+      for (const { course: leg } of ship.route.slice(ship.legIndex)) {
+        const points = path(leg);
+        this.line(points, ship.colour + '24', 5);
+        this.line(points, ship.colour + 'bb', 1.5);
+      }
+    }
+    if (this.panel === 'sensors' && !s.preview && !s.appending) {
+      const centre = project(subtract(s.state.position, base));
+      c.setLineDash([5, 6]);
+      for (const [range, colour] of [
+        [QUIET_RANGE, cyan],
+        [PULSE_RANGE, lilac],
+      ] as const) {
+        const radius = range * scale;
+        if (radius > 4 && radius < 3 * Math.max(w, h)) this.circle(centre, radius, colour + '07', colour + '85');
+      }
+      c.setLineDash([]);
+      for (const contact of s.sensors.contacts) {
+        const fix = project(subtract(contact.position, base));
+        const colour = contact.source === 'Pulse' ? gold : contact.source === 'Echo' ? lilac : '#79e6bc';
+        this.circle(fix, 13, 'transparent', colour);
+        this.circle(fix, 3, colour);
+      }
+    }
+    if (multi) {
+      for (const [index, { course: leg }] of s.route.entries()) {
+        const points = path(leg);
+        const colour = leg.arrival <= s.fleetTime ? grey : index === s.legIndex ? lilac : cyan;
+        if (!wide) {
+          this.line(leg.originPath.map(project), cyan + '55', 1, [4, 5]);
+          this.line(leg.targetPath.map(project), gold + '77', 1, [4, 5]);
+        }
+        this.line(points, colour + '23', 8);
+        this.line(points, colour, 2, s.appending && index === s.legIndex ? [7, 5] : []);
+        const i = leg.samples.findIndex((sample) => sample.elapsed >= (leg.departure + leg.arrival) / 2);
+        this.arrow(points[i - 1], points[i], colour);
+      }
     }
     let futureOrigin: Point | undefined;
     let launch: Point | undefined;
@@ -416,7 +495,7 @@ export class NavigationChart {
       const brake = course.samples.findIndex((sample) => sample.elapsed >= course.brake - 1e-6);
       const depart = course.samples.findIndex((sample) => sample.elapsed >= course.departure);
       const track = (trajectory: Vec3[]) =>
-        trajectory.map((p, i) => project(subtract(p, local ? course.earthPath[i] : zero)));
+        trajectory.map((p, i) => project(subtract(p, local && course ? course.earthPath[i] : zero)));
       const sourceTrack = track(course.originPath);
       const targetTrack = track(course.targetPath);
       this.line(sourceTrack, cyan + 'bd', 1.7, [5, 5]);
@@ -446,29 +525,15 @@ export class NavigationChart {
           const i = course.samples.findIndex(
             (p) => p.elapsed >= course.departure + fraction * (course.arrival - course.departure),
           );
-          const [x, y] = points[i];
-          const prev = points[i - 1];
-          c.save();
-          c.translate(x, y);
-          c.rotate(Math.atan2(y - prev[1], x - prev[0]));
-          this.line(
-            [
-              [-4, -4],
-              [2, 0],
-              [-4, 4],
-            ],
-            lilac,
-            2,
-          );
-          c.restore();
+          this.arrow(points[i - 1], points[i], lilac);
         }
       }
     }
     const mainRadius = low ? 17 : narrow ? 21 : Math.min(44, w * 0.033);
-    const lunarFrame = !wide && this.sunFrame && moonPair(origin, s.target);
+    const lunarFrame = !wide && !overview && this.sunFrame && moonPair(origin, s.target);
     const moon = body('moon').position;
     const pairDistance = Math.hypot(moon[0] - earth[0], moon[1] - earth[1]) * scale;
-    const hiddenSatellite = !wide && (s.target === 'moon' || origin === 'moon') ? 'earth' : 'moon';
+    const hiddenSatellite = !overview && !wide && (s.target === 'moon' || origin === 'moon') ? 'earth' : 'moon';
     for (const { body: b, position } of s.bodies) {
       if (
         (local && !['moon', 'earth'].includes(b.id)) ||
@@ -476,13 +541,19 @@ export class NavigationChart {
       )
         continue;
       const centre = project(subtract(position, base));
+      if (
+        overview &&
+        (w < 370 || low) &&
+        !s.route.some(({ course }) => course.target === b.id || course.origin === b.id)
+      )
+        continue;
       const [x, y] = centre;
       if (x < -100 || x > w + 100 || y < -100 || y > h + 100) continue;
       if (!wide && b.id !== s.target && b.id !== origin && (x < 32 || x > w - 32 || y < 62 || (x < 240 && y < 155)))
         continue;
       const selected = b.id === s.target && (s.planning || s.phase !== 'parked');
       const source = b.id === origin;
-      const important = !wide && (selected || source);
+      const important = !wide && !overview && (selected || source);
       const paired = lunarFrame && important;
       const symbol = paired ? Math.min(mainRadius, Math.max(7, pairDistance * 0.36)) : mainRadius;
       const radius = important ? symbol * (b.id === 'moon' ? 0.69 : 1) : selected || source ? 11 : 7;
@@ -495,7 +566,14 @@ export class NavigationChart {
       this.globe(b, centre, radius, s.jd);
       const above = paired ? y < project(b.id === 'moon' ? earth : moon)[1] : selected && !wide;
       obstacles.push({ x, y: y + (above ? -radius - 24 : radius + 23), radius: 14 });
-      this.text(b.name, [x, y + (above ? -radius - 19 : radius + 28)], selected ? '#ffcc95' : '#def1ff', important);
+      const name =
+        overview &&
+        b.id === 'earth' &&
+        scale * 385000 < 27 &&
+        s.route.some(({ course }) => course.target === 'moon' || course.origin === 'moon')
+          ? 'Earth / Moon'
+          : b.name;
+      this.text(name, [x, y + (above ? -radius - 19 : radius + 28)], selected ? '#ffcc95' : '#def1ff', important);
       if (b.id !== s.reference) this.hits.push({ centre, id: b.id, radius: Math.max(22, radius + 12) });
     }
     if (intercept && !wide && (s.planning || s.phase !== 'arrived')) {
@@ -533,12 +611,32 @@ export class NavigationChart {
         }
       }
     }
+    const panels = this.markers.panelBounds(w, h);
+    if (multi) {
+      // Keep short lunar legs and repeat visits identifiable at solar-system scale.
+
+      for (const [i, { course: leg, refuel }] of s.route.entries()) {
+        const stop = project(leg.samples.at(-1)!.position);
+        if (stop[0] < 0 || stop[0] > w || stop[1] < 0 || stop[1] > h) continue;
+        const colour = refuel ? '#82f0bd' : i === s.legIndex ? lilac : cyan;
+        const tag = placeMarker(stop, obstacles, w, h, panels, i + 1);
+        const [x, y] = tag;
+        this.line([stop, tag], colour + '99', 1);
+        this.circle(stop, 3, colour);
+        this.circle(tag, 11, '#081322', colour);
+        this.text(String(i + 1), [x, y + 4], colour);
+        const label = body(leg.target).body.name + (refuel ? ' +' : '');
+        this.text(label, [x, y + 26], colour);
+        obstacles.push({ x, y, radius: 14 }, { x, y: y + 22, radius: 23 });
+      }
+    }
     this.markers.draw(
       s,
       angle,
       w,
       h,
       obstacles,
+      panels,
       (ship) => project(subtract(ship.position, base)),
       (actual, display, colour) => {
         this.line([actual, display], colour + 'a6', 1);

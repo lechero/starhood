@@ -51,7 +51,10 @@ export function FleetPanel(props: {
                 <span class="fleet-symbol" />
                 <span>
                   <strong>{ship().name}</strong>
-                  <small>{label(ship())}</small>
+                  <small>
+                    {label(ship())}
+                    {ship().route.length > 1 ? ' · ' + (ship().legIndex + 1) + '/' + ship().route.length : ''}
+                  </small>
                 </span>
                 <b class="fleet-reserve" title="Remaining fuel">
                   {Math.round((100 * ship().fuel) / TANK_CAPACITY)}%

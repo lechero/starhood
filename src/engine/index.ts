@@ -1363,6 +1363,18 @@ export function createEngine(options: EngineOptions): Engine {
         execute: (hold = false) => change((layer) => layer.fleet.execute(hold)),
         discard: () => change((layer) => layer.guidance.discard()),
         refuel: () => change((layer) => layer.guidance.refuel()),
+        append: () => change((layer) => {
+          layer.guidance.append();
+          layer.setCamera('map');
+        }),
+        toggleRefuel: () => change((layer) => layer.guidance.toggleRefuel()),
+        setRefuel: (index, enabled) => {
+          let accepted = false;
+          change(({ fleet }) => { accepted = fleet.setRefuel(index, enabled); });
+          return accepted;
+        },
+        removeLast: () => change(({ fleet }) => fleet.removeLast()),
+        pulse: () => change(({ fleet }) => fleet.pulse()),
         restart: () => change((layer) => {
           layer.fleet.restart();
           layer.setCamera('map');

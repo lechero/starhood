@@ -53,6 +53,7 @@ export const ArrowRightIcon = () => (
 );
 
 const paths = {
+  radar: 'M12 12 21 3M21.5 9A10 10 0 1 1 15 2.5M17.8 11A6 6 0 1 1 13 6.2M12 11a1 1 0 1 0 .1 0',
   moon: 'M20.5 14.5a8.8 8.8 0 0 1-11-11 9 9 0 1 0 11 11Z',
   close: 'M6 6l12 12M18 6 6 18',
   clockwise: 'M21 11a9 9 0 1 0-2 7M21 5v6h-6',

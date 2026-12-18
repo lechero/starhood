@@ -16,6 +16,22 @@ The explorer opens with logarithmic distances and enlarged bodies. Beyond the sy
 
 Selection during playback leaves all flights running. **Plan trip** and **Replan** pause the whole fleet. Switch ships to compare drafts while paused. Queue any orders you want to keep before restarting time. As the clock moves, unconfirmed calculations expire and previous confirmed orders continue. Previewing a future time moves the other markers to their predicted positions without advancing the clock.
 
+## Queue a route with refueling stops
+
+1. Select Aster and **Queue** the Moon transfer. Time stays paused. Choose **+ Add leg**, pick Mars and choose **3 G**. The map advances to the predicted lunar arrival for planning. **Start** shows the fuel available for this new leg. Press **Queue** again.
+2. Choose **+ Add leg** and target Earth. If the tank cannot cover the trip, enable **Refuel · Mars** to schedule a full tank at Mars and recalculate. **Queue** saves the new leg and its refueling choice. **Cancel** discards both. **Run route** saves the leg and starts all confirmed orders.
+3. Open **Leg 1/3** to review arrival times from now, reserves and the final tank. Toggle **Refuel** at any unvisited stop. The planner updates later reserves and rejects changes that would leave a leg short of fuel. **Remove last** trims one future leg at a time. Editing stops pauses the fleet.
+4. **Route** fits the complete path in the Sun’s frame. Each number marks a predicted stop. Green markers with a plus indicate refueling. Lavender marks the current leg, cyan marks upcoming legs, grey shows completed legs and a dashed path marks a draft. **Course** zooms into the current or proposed leg.
+5. Give Vega a separate route and start the fleet. Each ship continues automatically through its scheduled stops, even at high warp. Refueling takes no time and costs nothing. The clock stops at the last ship’s final arrival. **Replan** replaces the selected ship’s remaining route only when confirmed.
+
+## Try ship detection
+
+Open **Sensors** on Aster while both ships are near Earth. **Passive** listens continuously. A quiet ship is detectable within 80,000 km. A ship burning at 1 G is visible out to about one million km. The target’s actual acceleration determines its range, so coasting and flipping reduce its signature. An amber sensor icon indicates a drive burn or a recent transmission.
+
+Press **Emit active pulse**, then select Vega and open **Sensors** to see who transmitted. A pulse records the positions of ships within three million km. Receivers within six million km remember the sender’s position for one simulated hour. The scanner stores its own echoes for six simulated hours while it recharges. These are snapshots taken at transmission. A later passive contact supplies a live position. Pausing freezes all timers. Sensors read the live fleet and cannot pulse from a projected future position.
+
+This first sensor model in `src/lib/flight/sensors.ts` uses 3D range and an inverse-square signal model. All ships are friendly and stay selectable via the fleet command link. The simulation currently omits opposing factions, fog of war, obstruction, noise and light travel time.
+
 ## Plan a trip
 
 1. Choose **Ship simulator**. The default course starts in Earth orbit and targets the Moon. To launch elsewhere, select a planet or the Moon in the explorer before opening the simulator.
@@ -25,7 +41,7 @@ Selection during playback leaves all flights running. **Plan trip** and **Replan
 5. Drag the timeline or tap **Burn**, **Coast**, **Flip** or **Brake** to preview that phase. Watch the projected fuel level fall during each burn. Tap the preview time to return to the start. Tap the range or **+** for mass, Δv, burn accelerations, station speed, arrival longitude and UTC arrival time.
 6. Choose **Execute course** to start from the frozen departure state, even if the preview shows a later instant. **Auto** gives each burn about three real seconds, the coast 17 seconds and the flip 1.5 seconds, plus two seconds if waiting to depart. With multiple ships it takes the smallest requested time step. A fixed speed can skip short phases in one frame.
 7. **Pause** and **Resume** control the clock. Space also works when a button or menu does not have focus. **Replan** freezes the current position, velocity and fuel. **Cancel** restores the previous order, still paused. A blocked course leaves that order intact.
-8. At rendezvous the ship matches the station velocity and stays docked as other ships continue. The clock stops after the last arrival. Choose **Plan next trip** to leave with the fuel you saved or **Refuel** to fill the tank at the station. Restarting a ship from the details panel returns only that ship to its original orbit with a full tank at the current fleet time.
+8. At the final rendezvous the ship matches the station velocity and stays docked as other ships continue. The clock stops after the last arrival. Choose **Plan next trip** to leave with the fuel you saved or **Refuel** to fill the tank at the station. Restarting a ship from the details panel returns only that ship to its original orbit with a full tank at the current fleet time.
 
 **3D** shows the ship relative to the reference body. **Chase** follows its orientation, including the engines-off flip. Drag either view to reposition the camera. The earlier direct steering, reverse thrust and impulsive lunar flyby controls have been retired.
 
@@ -59,6 +75,14 @@ The first two milestones established system exploration, numerical ship gravity,
 3. Give each ship a finite tank. Use the rocket equation for both burns and carry residual propellant across pauses, replans and arrivals. Offer explicit refueling at a station.
 4. Display projected body tracks, burn and coast timing, live fuel, predicted reserves and blocked routes on desktop and phones. Verify independent forward propagation, fleet timing, fuel accounting and touch controls.
 
+## Multi-stop routes and detection plan
+
+1. Chain confirmed transfers per ship. Use the previous arrival time, station, position, velocity and remaining fuel to solve each onward leg. Apply optional refills at arrival and check the whole fuel budget before accepting edits.
+2. Keep the fleet clock running through intermediate stops, including at high warp. Make previews read the correct leg for every ship. Preserve confirmed routes when a draft fails or is cancelled.
+3. Add a compact route list, planned refueling, leg removal and a 2D overview that shows all legs and numbered stops in a shared frame. Keep the detailed view for individual transfers.
+4. Model passive contacts from distance and engine activity. Let a ship pulse to collect a snapshot of more distant contacts while exposing its own position. Keep friendly command markers available independently of sensor returns.
+5. Test route continuity, fuel changes, clock jumps, concurrent ships, previews and detection. Exercise the HUD on desktop and phone layouts.
+
 ## Flight model and limits
 
 - All eight planets and the Moon are launch sites and destinations. Sol bodies follow approximate Kepler paths. Their positions, masses, poles and rotation periods come from the bundled system. Ships feel the gravity of every body with a known mass. Ships do not affect the bodies or each other. Visual scaling has no effect on the simulation.
@@ -71,6 +95,6 @@ The first two milestones established system exploration, numerical ship gravity,
 
 ## Verification
 
-- Run `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build`. The 82 tests cover launch sites, orbital stability, moving gravity sources, collision checks, drive limits, fuel and refills, retrograde stations, replanning, stale worker responses, previews, simultaneous departures, staggered arrivals, overlapping markers and restarts. Seven routes replay the solution forward to check final position and velocity, then repeat the transfer at half the step size to check convergence.
-- Browser checks cover chart selection, repeated taps, timeline preview, both lunar reference frames, fuel during coast, blocked orders, refueling, 3D and chase views, the nearby systems map and return to the explorer. Production Chromium and WebKit checks include concurrent lunar and interplanetary trips. Touch and screen sizes are emulated.
-- The production build still reports a chunk-size warning for the lazy Three.js engine, about 605 kB minified and 156 kB gzipped.
+- Run `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build`. The 89 tests cover launch sites, orbital stability, moving gravity sources, collision checks, drive limits, fuel and refills, retrograde stations, replanning, stale worker responses, previews, simultaneous departures, staggered arrivals, overlapping markers, restarts, leg continuity, scheduled refills, multi-stop time jumps, passive detection and pulse memory. Seven routes replay the solution forward to check final position and velocity, then repeat the transfer at half the step size to check convergence.
+- Browser checks cover chart selection, repeated taps, timeline preview, both lunar reference frames, fuel during coast, blocked orders, refueling, 3D and chase views, the nearby systems map and return to the explorer. Production Chromium and WebKit checks include concurrent lunar and interplanetary trips, an Earth–Moon–Mars–Earth route, refueling changes, blocked returns, active pulses and incoming signals. Touch and screen sizes are emulated.
+- The production build still reports a chunk-size warning for the lazy Three.js engine, about 608 kB minified and 157 kB gzipped.
