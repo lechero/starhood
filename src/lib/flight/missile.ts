@@ -17,7 +17,7 @@ export interface FlightPoint {
   earth: Vec3;
 }
 
-export type Outcome = 'hit' | 'surface' | 'expired';
+export type Outcome = 'hit' | 'surface' | 'expired' | 'evaded';
 
 export class Missile {
   readonly state: State;
@@ -28,6 +28,7 @@ export class Missile {
   private aim: Vec3;
   private drift: Vec3;
   private previous: Vec3;
+  private previousDecoy?: Vec3;
   private observed: number;
   private projection: FlightPoint[] | undefined;
 
@@ -67,14 +68,15 @@ export class Missile {
 
   /** Arcade steering follows reported motion. In the dark the last fix
    * drifts at its measured velocity. The true position is used for impacts. */
-  step(gravity: Propagator, now: number, target: Vec3, tracked: boolean, earth: Vec3): Outcome | null {
+  step(gravity: Propagator, now: number, target: Vec3, tracked: boolean, earth: Vec3, decoy?: Vec3): Outcome | null {
     const { state } = this;
     const dt = now - state.elapsed;
     if (dt <= 0) return null;
     this.projection = undefined;
-    if (tracked) {
-      for (let i = 0; i < 3; i++) this.drift[i] = (target[i] - this.aim[i]) / (now - this.observed);
-      this.aim = [...target];
+    if (tracked || decoy) {
+      const fix = decoy ?? target;
+      for (let i = 0; i < 3; i++) this.drift[i] = (fix[i] - this.aim[i]) / (now - this.observed);
+      this.aim = [...fix];
       this.observed = now;
     }
     const offset = subtract(this.aim, state.position);
@@ -90,16 +92,26 @@ export class Missile {
     this.thrust = dv / dt / G;
     this.fuel = Math.max(0, this.fuel + (DRY_MASS + this.fuel) * Math.expm1(-dv / EXHAUST));
     if (this.fuel < 1e-8) this.fuel = 0;
-    const before = subtract(state.position, this.previous);
+    const start: Vec3 = [...state.position];
     gravity.seek(state.elapsed);
     gravity.step(state, dt, drive[0] * scale, drive[1] * scale, drive[2] * scale);
     const fraction = (state.elapsed - now + dt) / dt;
-    const delta = subtract(state.position, target);
-    for (let i = 0; i < 3; i++) delta[i] += (1 - fraction) * (target[i] - this.previous[i]) - before[i];
+    const crosses = (from: Vec3, to: Vec3) => {
+      const before = subtract(start, from);
+      const delta = subtract(state.position, to);
+      for (let i = 0; i < 3; i++) delta[i] += (1 - fraction) * (to[i] - from[i]) - before[i];
+      return surfaceCrossing(...before, ...delta, HIT_RADIUS) <= 1;
+    };
+    // A pack draws one seeker onto the original track. A late sidestep
+    // still takes damage if the sweep overlaps the real hull.
+    const hit = crosses(this.previous, target);
+    const diverted = decoy && crosses(this.previousDecoy ?? this.previous, decoy);
+    this.previousDecoy = decoy;
     this.previous = [...target];
     this.trail.push({ position: [...state.position], earth });
     if (this.trail.length > 120) this.trail.shift();
-    if (surfaceCrossing(...before, ...delta, HIT_RADIUS) <= 1) return 'hit';
+    if (hit) return 'hit';
+    if (diverted) return 'evaded';
     if (state.impact) return 'surface';
     if (now >= this.expires) return 'expired';
     return null;

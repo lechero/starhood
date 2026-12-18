@@ -346,6 +346,18 @@ describe('fleet combat', () => {
       expect(m.trail[0].position).toEqual(sampleCourse(courses[m.ship - 1], 5).position);
       expect(m.position).not.toEqual(fleet.ships[m.ship - 1].simulation.state.position);
     }
+    expect(fleet.evade()).toBe(true);
+    for (let i = 0; i < 30; i++) fleet.clock.advance(0.1);
+    const during = fleet.snapshot();
+    expect(during.state.position).not.toEqual(fleet.selected.simulation.state.position);
+    expect(during.state.position).toEqual(during.ships[0].position);
+    expect(during.state.velocity).not.toEqual(fleet.selected.simulation.state.velocity);
+    expect(during.sensors.burn).toBeCloseTo(3);
+    expect(fleet.launchMissile()).toBe(true);
+    expect(fleet.snapshot().combat.missiles.at(-1)!.position).toEqual(during.state.position);
+    for (let i = 0; i < 50; i++) fleet.clock.advance(0.1);
+    expect(fleet.snapshot().state).toEqual(sampleCourse(courses[0], 435));
+    expect(fleet.underway).toBe(2);
   });
 
   it('gates launches by contact, preview, range and reload, with separate magazines', () => {
@@ -356,6 +368,9 @@ describe('fleet combat', () => {
     finish();
     fleet.selected.guidance.scrub(0.5);
     expect(fleet.launchMissile()).toBe(false);
+    expect(fleet.toggleDefense('pd')).toBe(false);
+    expect(fleet.toggleDefense('evade')).toBe(false);
+    expect(fleet.evade()).toBe(false);
     expect(fleet.snapshot().combat.missiles).toEqual([]);
     fleet.selected.guidance.scrub(0);
     const before = fleet.selected.simulation.fuel;
@@ -400,6 +415,7 @@ describe('fleet combat', () => {
 
   it('allows a parked engagement, pauses together and retires a disabled ship', () => {
     const fleet = fleetAtEarth();
+    fleet.toggleDefense('pd');
     fleet.targetHostile(1);
     fleet.launchMissile();
     fleet.togglePause();
@@ -423,19 +439,74 @@ describe('fleet combat', () => {
     expect(fleet.selected.id).toBe(2);
     fleet.restart(1);
     expect(fleet.clock.ships.size).toBe(2);
-    expect(fleet.snapshot().combat).toMatchObject({ rounds: 6, hull: 100, target: null });
+    expect(fleet.snapshot().combat).toMatchObject({
+      rounds: 6,
+      hull: 100,
+      target: null,
+      defense: { pd: true, bursts: 2, packs: 2 },
+    });
+  });
+
+  it('lets an exposed ship dodge manually while paused and rejoin its original orbit', () => {
+    const fleet = fleetAtEarth();
+    expect(fleet.evade()).toBe(false);
+    fleet.toggleDefense('pd');
+    fleet.targetHostile(1);
+    fleet.launchMissile();
+    fleet.clock.rate = 50;
+    fleet.togglePause();
+    for (let i = 0; i < 20; i++) fleet.clock.advance(0.1);
+    fleet.togglePause();
+    fleet.select(2);
+    expect(fleet.evade()).toBe(false);
+    expect(fleet.snapshot().combat.defense).toMatchObject({ pd: true, packs: 2 });
+    fleet.select(1);
+    expect(fleet.evade()).toBe(true);
+    expect(fleet.evade()).toBe(false);
+    const start = fleet.snapshot().combat.defense;
+    expect(start).toMatchObject({ pd: false, packs: 1, remaining: 400, missile: 2 });
+    fleet.clock.advance(0.1);
+    expect(fleet.snapshot().combat.defense).toEqual(start);
+    fleet.togglePause();
+    for (let i = 0; i < 40; i++) fleet.clock.advance(0.1);
+    const peak = fleet.snapshot();
+    expect(peak.combat.defense.offset).toBeCloseTo(294.2, 1);
+    expect(peak.state.position).not.toEqual(fleet.selected.simulation.state.position);
+    for (let i = 0; i < 40; i++) fleet.clock.advance(0.1);
+    const back = fleet.snapshot();
+    expect(back.combat.events.some((e) => e.message === 'Aster evaded M2')).toBe(true);
+    expect(back.state).toEqual(fleet.selected.simulation.state);
+    expect(back.sensors.burn).toBe(0);
+    expect(back.combat.defense).toMatchObject({ bursts: 2, packs: 1, remaining: 0 });
+  });
+
+  it('intercepts two shots but lets a missile through during recovery when evasion is off', () => {
+    const fleet = fleetAtEarth();
+    fleet.targetHostile(1);
+    fleet.launchMissile();
+    fleet.togglePause();
+    fleet.clock.rate = 43200000;
+    for (let i = 0; i < 20 && !fleet.clock.paused; i++) fleet.clock.advance(0.1);
+    const { combat } = fleet.snapshot();
+    expect(combat).toMatchObject({ hull: 65, targetHull: 100, defense: { bursts: 0, packs: 2 } });
+    expect(combat.events.filter((e) => e.beam && !e.danger)).toHaveLength(2);
+    expect(combat.events.filter((e) => e.beam && e.danger)).toHaveLength(1);
   });
 
   it.each([50, 43200000])(
-    'resolves both salvos at %d× and keeps incoming missiles after the patrol is gone',
+    'resolves interception, evasion and saturation at %d× and keeps missiles after the patrol is gone',
     (rate) => {
       const fleet = fleetAtEarth();
+      fleet.toggleDefense('evade');
       fleet.targetHostile(1);
       fleet.launchMissile();
       fleet.togglePause();
       fleet.clock.rate = 50;
-      for (let i = 0; i < 16; i++) fleet.clock.advance(0.1);
-      expect(fleet.launchMissile()).toBe(true);
+      for (let shot = 0; shot < 3; shot++) {
+        for (let i = 0; i < 16; i++) fleet.clock.advance(0.1);
+        expect(fleet.launchMissile()).toBe(true);
+      }
+      expect(fleet.snapshot().combat.targetEvading).toBe(true);
       fleet.clock.rate = rate;
       let incomingAfterKill = false;
       for (let i = 0; i < 250 && !fleet.clock.paused; i++) {
@@ -445,7 +516,23 @@ describe('fleet combat', () => {
       }
       expect(incomingAfterKill).toBe(true);
       expect(fleet.clock.paused).toBe(true);
-      expect(fleet.snapshot().combat).toMatchObject({ target: null, rounds: 4, hull: 30, missiles: [] });
+      const { combat } = fleet.snapshot();
+      expect(combat).toMatchObject({
+        target: null,
+        rounds: 2,
+        hull: 100,
+        missiles: [],
+        defense: { packs: 1, bursts: 0, remaining: 0 },
+      });
+      expect(combat.events.map((e) => e.message)).toEqual(
+        expect.arrayContaining([
+          'H1 PD intercepted M1',
+          'Aster PD intercepted M2',
+          'H1 evaded M3',
+          'Aster evaded M6',
+          'H1 destroyed',
+        ]),
+      );
       expect(fleet.targetHostile(1)).toBe(false);
       fleet.pulse();
       expect(fleet.snapshot().hostiles.map((t) => t.number)).toEqual([2]);
@@ -456,7 +543,11 @@ describe('fleet combat', () => {
       fleet.clock.advance(0.1);
       expect(fleet.selected.simulation.phase).toBe('arrived');
       expect(fleet.service()).toBe(true);
-      expect(fleet.snapshot().combat).toMatchObject({ hull: 100, rounds: 6 });
+      expect(fleet.snapshot().combat).toMatchObject({
+        hull: 100,
+        rounds: 6,
+        defense: { evade: true, bursts: 2, packs: 2, ready: true },
+      });
     },
   );
 });

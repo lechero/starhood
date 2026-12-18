@@ -139,24 +139,58 @@ export class Fleet {
   }
 
   service() {
-    return this.selected.simulation.phase === 'arrived' && this.opposition.combat.service(this.selected.id);
+    return (
+      !this.selected.guidance.forecasting &&
+      this.selected.simulation.phase === 'arrived' &&
+      this.opposition.combat.service(this.selected.id)
+    );
+  }
+
+  toggleDefense(mode: 'pd' | 'evade') {
+    const { id, guidance } = this.selected;
+    if (!this.alive(id) || guidance.forecasting) return false;
+    const { defense } = this.opposition.combat.unit(id);
+    defense[mode] = !defense[mode];
+    return true;
+  }
+
+  evade() {
+    const { id, guidance } = this.selected;
+    if (guidance.forecasting) return false;
+    const signals = this.signals();
+    const ship = signals.find((s) => s.id === id);
+    if (!ship || !this.opposition.combat.evade(this.clock.elapsed, ship)) return false;
+    this.opposition.observe(this.clock.elapsed, this.signals());
+    return true;
+  }
+
+  get liveState() {
+    const { id, simulation } = this.selected;
+    return this.opposition.combat.unit(id).defense.state(simulation.state);
+  }
+
+  relativePosition() {
+    const { id, simulation } = this.selected;
+    return this.opposition.combat.unit(id).defense.position(simulation.relativePosition(), this.clock.elapsed);
   }
 
   launchMissile() {
     const { id, lock, guidance, simulation } = this.selected;
     if (lock === null || guidance.forecasting) return false;
     const g = simulation.gravity;
-    return this.opposition.combat.fire(id, lock, simulation.state, g.position(g.layout.indexOf('earth') * 3));
+    return this.opposition.combat.fire(id, lock, this.liveState, g.position(g.layout.indexOf('earth') * 3));
   }
 
   private signals(t = this.clock.elapsed, gravity?: Propagator) {
     return this.ships
       .filter((ship) => this.alive(ship.id))
       .map(({ id, simulation, pulse }) => {
+        const { defense } = this.opposition.combat.unit(id);
         if (!gravity || t === this.clock.elapsed)
-          return { id, position: simulation.state.position, burn: simulation.burn, pulse };
+          return defense.signal({ id, position: simulation.state.position, burn: simulation.burn, pulse }, t);
         const course = simulation.courseAt(t);
-        return { id, position: simulation.positionAt(t, gravity), burn: course ? driveAt(course, t) : 0, pulse };
+        const position = simulation.positionAt(t, gravity);
+        return defense.signal({ id, position, burn: course ? driveAt(course, t) : 0, pulse }, t);
       });
   }
 
@@ -208,12 +242,20 @@ export class Fleet {
   }
 
   snapshot() {
-    const status = this.selected.guidance.snapshot();
+    const status = this.selected.guidance.snapshot(this.liveState);
+    const signals = this.signals();
+    const live = new Map(signals.map((ship) => [ship.id, ship]));
+    if (
+      !status.preview &&
+      !status.appending &&
+      this.opposition.combat.unit(this.selected.id).defense.active(this.clock.elapsed)
+    )
+      status.burn = live.get(this.selected.id)?.burn ?? 0;
     const ships = this.ships.map(({ id, name, colour, simulation: sim, guidance, pulse }) => {
       const course = sim.course;
-      let position = sim.state.position;
+      let position = live.get(id)?.position ?? sim.state.position;
       let heading = sim.attitude.heading;
-      let burn = sim.burn;
+      let burn = live.get(id)?.burn ?? 0;
       if (id === this.selected.id) {
         position = status.state.position;
         heading = status.heading;
@@ -250,8 +292,7 @@ export class Fleet {
         remaining: course ? Math.max(0, course.arrival - this.clock.elapsed) : 0,
       };
     });
-    const signals = this.signals();
-    const observer = signals.find((s) => s.id === this.selected.id) ?? {
+    const observer = live.get(this.selected.id) ?? {
       id: this.selected.id,
       position: status.state.position,
       burn: 0,
