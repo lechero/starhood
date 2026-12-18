@@ -6,6 +6,9 @@ import { FlightClock, FlightSimulation, driveAt, orient } from '../lib/flight/si
 import { Attitude } from '../lib/flight/attitude';
 import { Navigation } from './guidance';
 import { Opposition } from './opposition';
+import { planIntercept, localLimit } from '../lib/flight/intercept';
+import { orbitalEstimate } from '../lib/flight/prediction';
+import type { Course } from '../lib/flight/navigation';
 import { type Pulse, type Signal, readSensors, recharge, transmit } from '../lib/flight/sensors';
 import type { Design } from '../lib/flight/shipyard';
 import { MAX_WAVES } from '../lib/flight/salvo';
@@ -37,6 +40,16 @@ export class Fleet {
   );
   readonly ships: Vessel[] = [];
   selected: Vessel;
+  private interceptDraft: {
+    number: number;
+    ship: number;
+    drive: number;
+    separation: number;
+    error: string;
+    canObserve: boolean;
+    course?: Course;
+  } | null = null;
+  private readonly passes = new WeakMap<Course, { number: number; range: number | null; planned: number }>();
   private nextFormation = 1;
   private watching = false;
   private group: Set<number> | null = null;
@@ -86,6 +99,7 @@ export class Fleet {
     const next = this.ships.find((ship) => ship.id === id);
     if (!next || !this.alive(id) || next === this.selected) return;
     this.group = null;
+    this.interceptDraft = null;
     this.selected.guidance.previewPlaying = false;
     if (next.simulation === this.selected.simulation) {
       this.selected = next;
@@ -143,6 +157,7 @@ export class Fleet {
       return false;
     this.clock.paused = true;
     this.group = null;
+    this.cancelIntercept();
     const id = previous?.id ?? this.nextFormation++;
     const formation = { id, name: name.trim().slice(0, 18) || previous?.name || 'Fleet ' + id, leader: lead.id, shape };
     const sim = lead.simulation;
@@ -183,6 +198,7 @@ export class Fleet {
     )
       return false;
     this.clock.paused = true;
+    this.cancelIntercept();
     const ships = this.members().sort((a, b) => Number(b.id === formation.leader) - Number(a.id === formation.leader));
     const sim = this.selected.simulation;
     const offsets = slots(ships.length, shape, sim.attitude.heading);
@@ -212,6 +228,7 @@ export class Fleet {
     if (!this.selected.formation || this.selected.guidance.forecasting || this.assembling) return false;
     this.clock.paused = true;
     this.group = null;
+    this.cancelIntercept();
     if (!disband) this.selected.guidance.stopWorker();
     const ships = disband ? this.members().filter((s) => s !== this.selected) : [this.selected];
     for (const ship of ships) this.detach(ship);
@@ -234,6 +251,7 @@ export class Fleet {
     this.selected.guidance.stopWorker();
     this.detach(prior);
     const { id, simulation, guidance } = prior;
+    this.interceptDraft = null;
     this.opposition.combat.resetShip(id);
     this.opposition.resetFriendly(id);
     this.group = null;
@@ -255,6 +273,7 @@ export class Fleet {
   }
 
   private run() {
+    this.interceptDraft = null;
     if (
       (!this.watching && !this.underway && !this.opposition.combat.active && !this.rally()) ||
       !this.alive(this.selected.id)
@@ -304,7 +323,83 @@ export class Fleet {
       !this.opposition.tracks.some((t) => t.number === number)
     )
       return false;
+    this.interceptDraft = null;
     this.selected.lock = number;
+    return true;
+  }
+
+  private prediction() {
+    return this.observations.find((report) => report.number === this.selected.lock)?.prediction ?? null;
+  }
+
+  private interceptBlock() {
+    const { simulation: sim, lock, guidance } = this.selected;
+    if (lock === null) return 'Lock a live contact first.';
+    const report = this.opposition.tracks.find((t) => t.number === lock && t.live);
+    if (!report) return 'Contact lost. A live track is required.';
+    if (!this.alive(this.selected.id) || guidance.forecasting) return 'Return to a live ship.';
+    if (this.assembling) return 'Finish assembling the formation first.';
+    if (sim.course && !sim.course.intercept && sim.phase !== 'arrived') return 'Finish the existing route first.';
+    const centre = sim.gravity.position(3 * sim.gravity.layout.indexOf(sim.reference.id));
+    if (Math.hypot(...subtract(report.position, centre)) > localLimit(sim.reference.radiusKm))
+      return 'Outside the local intercept area.';
+    return '';
+  }
+
+  prepareIntercept(drive = 2, separation = 1000) {
+    this.clock.paused = true;
+    const { id, lock, simulation: sim } = this.selected;
+    const track = this.prediction();
+    const blocked = this.interceptBlock();
+    const error = blocked || (!track ? 'Collect at least 5 seconds of continuous fixes.' : '');
+    const order = { number: lock ?? 0, ship: id, drive, separation, canObserve: !blocked && !track };
+    if (error || !track) {
+      this.interceptDraft = { ...order, error };
+      return;
+    }
+    const result = planIntercept(this.previewGravity, {
+      ...order,
+      track,
+      body: this.previewGravity.layout.indexOf(sim.reference.id),
+      start: sim.state,
+      fuel: sim.fuel,
+      slots: this.members().map((ship) => offsetOf(ship.station)),
+    });
+    this.interceptDraft = { ...order, error: '', ...result };
+  }
+
+  observeIntercept() {
+    const draft = this.interceptDraft;
+    if (!draft || !this.clock.paused || this.interceptBlock() || this.prediction()) return;
+    const rate = this.clock.rate;
+    this.clock.rate = 50;
+    this.watch(true);
+    for (let i = 0; i < 2; i++) this.clock.advance(0.1);
+    this.clock.rate = rate;
+    this.watch(false);
+    this.prepareIntercept(draft.drive, draft.separation);
+  }
+
+  cancelIntercept() {
+    this.interceptDraft = null;
+  }
+
+  commitIntercept() {
+    const draft = this.interceptDraft;
+    const { id, lock, simulation } = this.selected;
+    if (
+      !draft?.course ||
+      id !== draft.ship ||
+      lock !== draft.number ||
+      !this.clock.paused ||
+      this.interceptBlock() ||
+      !this.prediction()
+    )
+      return false;
+    if (!simulation.execute(draft.course, true)) return false;
+    this.interceptDraft = null;
+    this.watching = false;
+    this.run();
     return true;
   }
 
@@ -369,7 +464,18 @@ export class Fleet {
   }
 
   get observations() {
-    return this.opposition.observations;
+    const { simulation, guidance } = this.selected;
+    const frame = this.previewGravity.layout.indexOf(simulation.reference.id);
+    return this.opposition.observations.map((o) => ({
+      ...o,
+      prediction:
+        !guidance.forecasting &&
+        o.hull &&
+        o.trail.latest.time === this.clock.elapsed &&
+        Math.hypot(...subtract(o.trail.latest.position, simulation.state.position)) < 500000
+          ? orbitalEstimate(o.trail, true, this.previewGravity, frame)
+          : null,
+    }));
   }
   friendlyTrail(id: number) {
     return this.opposition.friendlyTrail(id);
@@ -509,6 +615,15 @@ export class Fleet {
       }
     }
     this.opposition.advance(to, burns, (t, g) => this.signals(t, g));
+    // Record the formation centre's separation using a live fix only.
+    for (const sim of this.clock.ships) {
+      const course = sim.route.at(-1)?.course;
+      if (!course?.intercept || course.arrival !== to) continue;
+      const { number, separation } = course.intercept;
+      const track = this.opposition.tracks.find((t) => t.number === number && t.live && t.time === to);
+      const range = track ? Math.hypot(...subtract(track.position, sim.state.position)) : null;
+      this.passes.set(course, { number, range, planned: separation });
+    }
     for (const ship of this.ships) {
       if (!this.alive(ship.id) && this.clock.ships.has(ship.simulation)) {
         this.detach(ship);
@@ -638,8 +753,13 @@ export class Fleet {
       this.selected.guidance.forecasting,
       this.previewGravity,
     );
+    const last = this.selected.simulation.route.at(-1)?.course;
+    const observations = this.observations;
     return {
       ...status,
+      prediction: observations.find((o) => o.number === this.selected.lock)?.prediction ?? null,
+      interceptDraft: this.interceptDraft,
+      pass: last ? (this.passes.get(last) ?? null) : null,
       watching: this.watching,
       ships,
       formation: formation ? { ...formation, count: members.length } : null,
@@ -651,7 +771,7 @@ export class Fleet {
       underway: this.underway,
       sensors,
       hostiles: this.opposition.tracks,
-      observations: this.opposition.observations,
+      observations,
       solution: this.selected.guidance.forecasting ? null : this.opposition.solution(combat.target, status.state),
       patrols: this.opposition.observedGroups,
       salvo: this.salvoPlan(signals),

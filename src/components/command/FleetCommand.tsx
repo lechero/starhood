@@ -6,6 +6,7 @@ import { BATTERIES } from '~/lib/flight/shipyard';
 import { HullIcon } from '../viewer/HullView';
 import { defaultLayers } from '~/engine/view-layers';
 import { LayerControl } from '../viewer/ViewLayers';
+import { InterceptPanel } from '../viewer/InterceptPanel';
 import { MapScale } from '../viewer/MapScale';
 import { FLEET_EDGE, MIN_RANGE, MAX_RANGE } from '~/engine/map-scale';
 import { TheaterChart, theaterFit, theaterRadar } from '~/engine/theater-chart';
@@ -47,13 +48,15 @@ function GroupCards(props: { status: Theater; pick: (i: number, multi: boolean) 
               <small>
                 {!group().alive
                   ? 'Lost'
-                  : group().focus
-                    ? '→ H' + group().focus
-                    : group().eta
-                      ? stamp(group().eta)
-                      : group().covering
-                        ? 'Covering'
-                        : 'On station'}
+                  : group().intercept
+                    ? 'H' + group().intercept + ' · ' + stamp(group().eta)
+                    : group().focus
+                      ? '→ H' + group().focus
+                      : group().eta
+                        ? stamp(group().eta)
+                        : group().covering
+                          ? 'Covering'
+                          : 'On station'}
               </small>
             </span>
             <For each={group().members} keyed={false}>
@@ -182,6 +185,7 @@ export function FleetCommand(props: { open?: boolean; onExit?: () => void }) {
     refresh();
   };
   const hint = () => {
+    if (primary()?.intercept) return 'Intercept H' + primary()!.intercept + ' · ' + stamp(primary()!.eta);
     if (plotting()) return 'Tap between the gold rings to move';
     if (s().result) return won() ? 'Relay secured' : 'Mission failed';
     if (!s().target) return 'Select a hostile on the map';
@@ -265,11 +269,17 @@ export function FleetCommand(props: { open?: boolean; onExit?: () => void }) {
         return;
       }
       if (e.code === 'Escape') {
+        if (s().interceptDraft) {
+          match.cancelIntercept();
+          refresh();
+          return;
+        }
         setPlotting(false);
         setMulti(false);
         return;
       }
       if (e.code === 'Space') {
+        if (s().interceptDraft) return;
         e.preventDefault();
         toggle();
       }
@@ -346,6 +356,7 @@ export function FleetCommand(props: { open?: boolean; onExit?: () => void }) {
           </label>
           <button
             class="cmd-start"
+            disabled={!!s().interceptDraft}
             type="button"
             aria-label={
               s().result
@@ -522,116 +533,170 @@ export function FleetCommand(props: { open?: boolean; onExit?: () => void }) {
         </button>
       </nav>
       <footer class="cmd-footer">
-        <div class="cmd-focus">
-          <small>Commanding</small>
-          <strong style={{ color: primary()?.color }}>{s().selected}</strong>
-          <span>{hint()}</span>
-        </div>
-        <div class="cmd-orders">
-          <button
-            type="button"
-            aria-pressed={plotting() ? 'true' : 'false'}
-            disabled={!!s().result}
-            onClick={() => {
-              pause();
-              if (!plotting() && (range() > 80000 || range() <= theaterRadar)) chart?.fit();
-              setPlotting(!plotting());
-            }}
-          >
-            <Glyph name="route" />
-            Move
-          </button>
-          <button
-            type="button"
-            aria-label="Screen relay"
-            title="Move selected groups into defense range of Beacon"
-            disabled={!!s().result}
-            onClick={() => {
-              match.move();
-              setPlotting(false);
-              refresh();
-            }}
-          >
-            <Glyph name="shield" />
-            Screen
-          </button>
-          <button
-            type="button"
-            aria-label="Engage target"
-            title="Keep firing special weapons at the assigned contact"
-            aria-pressed={s().disengage ? 'true' : 'false'}
-            disabled={!!s().result || (!s().target?.live && !s().disengage)}
-            onClick={() => {
-              match.engage();
-              refresh();
-            }}
-          >
-            <Glyph name="focus" />
-            {s().disengage ? 'Cease' : 'Engage'}
-          </button>
-          <button
-            type="button"
-            aria-label="Sensor pulse"
-            title="Use a selected ship's active scan"
-            disabled={!s().scans || !!s().result}
-            onClick={() => {
-              match.pulse();
-              refresh();
-            }}
-          >
-            <Glyph name="radar" />
-            Pulse
-          </button>
-        </div>
-        <div class="cmd-fire">
-          <div class="cmd-waves">
-            <small>Waves</small>
-            <div>
-              <For each={[1, 2, 3]}>
-                {(n) => (
-                  <button
-                    type="button"
-                    aria-label={n + (n === 1 ? ' wave' : ' waves')}
-                    aria-pressed={s().waves === n ? 'true' : 'false'}
-                    onClick={() => {
-                      match.setWaves(n);
-                      refresh();
-                    }}
-                  >
-                    {n}
-                  </button>
-                )}
-              </For>
-            </div>
-          </div>
-          <button
-            type="button"
-            class="cmd-special"
-            aria-label="Fire batteries"
-            disabled={!s().battery || !!s().result}
-            title="Fire available MACs, torpedoes and strike wings with a clear line of sight"
-            onClick={() => {
-              match.batteries();
-              refresh();
-            }}
-          >
-            <Glyph name="forward" />
-            Batteries <b>{s().battery}</b>
-          </button>
-          <button
-            type="button"
-            class="cmd-salvo"
-            aria-label="Fire salvo"
-            disabled={!s().shots || !!s().result}
-            onClick={() => {
-              match.salvo();
-              refresh();
-            }}
-          >
-            <Glyph name="rocket" />
-            Salvo <b>×{s().shots}</b>
-          </button>
-        </div>
+        <Show
+          when={s().interceptDraft}
+          fallback={
+            <>
+              <div class="cmd-focus">
+                <small>Commanding</small>
+                <strong style={{ color: primary()?.color }}>{s().selected}</strong>
+                <span>{hint()}</span>
+              </div>
+              <div class="cmd-orders">
+                <button
+                  type="button"
+                  aria-label="Plan intercept"
+                  class="intercept-trigger"
+                  disabled={!!s().result}
+                  onClick={() => {
+                    setPlotting(false);
+                    chart?.fit();
+                    match.prepareIntercept();
+                    refresh();
+                  }}
+                >
+                  <Glyph name="orbit" /> Intercept
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={plotting() ? 'true' : 'false'}
+                  disabled={!!s().result}
+                  onClick={() => {
+                    pause();
+                    if (!plotting() && (range() > 80000 || range() <= theaterRadar)) chart?.fit();
+                    setPlotting(!plotting());
+                  }}
+                >
+                  <Glyph name="route" />
+                  Move
+                </button>
+                <button
+                  type="button"
+                  aria-label="Screen relay"
+                  title="Move selected groups into defense range of Beacon"
+                  disabled={!!s().result}
+                  onClick={() => {
+                    match.move();
+                    setPlotting(false);
+                    refresh();
+                  }}
+                >
+                  <Glyph name="shield" />
+                  Screen
+                </button>
+                <button
+                  type="button"
+                  aria-label="Engage target"
+                  title="Keep firing special weapons at the assigned contact"
+                  aria-pressed={s().disengage ? 'true' : 'false'}
+                  disabled={!!s().result || (!s().target?.live && !s().disengage)}
+                  onClick={() => {
+                    match.engage();
+                    refresh();
+                  }}
+                >
+                  <Glyph name="focus" />
+                  {s().disengage ? 'Cease' : 'Engage'}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Sensor pulse"
+                  title="Use a selected ship's active scan"
+                  disabled={!s().scans || !!s().result}
+                  onClick={() => {
+                    match.pulse();
+                    refresh();
+                  }}
+                >
+                  <Glyph name="radar" />
+                  Pulse
+                </button>
+              </div>
+              <div class="cmd-fire">
+                <div class="cmd-waves">
+                  <small>Waves</small>
+                  <div>
+                    <For each={[1, 2, 3]}>
+                      {(n) => (
+                        <button
+                          type="button"
+                          aria-label={n + (n === 1 ? ' wave' : ' waves')}
+                          aria-pressed={s().waves === n ? 'true' : 'false'}
+                          onClick={() => {
+                            match.setWaves(n);
+                            refresh();
+                          }}
+                        >
+                          {n}
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="cmd-special"
+                  aria-label="Fire batteries"
+                  disabled={!s().battery || !!s().result}
+                  title="Fire available MACs, torpedoes and strike wings with a clear line of sight"
+                  onClick={() => {
+                    match.batteries();
+                    refresh();
+                  }}
+                >
+                  <Glyph name="forward" />
+                  Batteries <b>{s().battery}</b>
+                </button>
+                <button
+                  type="button"
+                  class="cmd-salvo"
+                  aria-label="Fire salvo"
+                  disabled={!s().shots || !!s().result}
+                  onClick={() => {
+                    match.salvo();
+                    refresh();
+                  }}
+                >
+                  <Glyph name="rocket" />
+                  Salvo <b>×{s().shots}</b>
+                </button>
+              </div>
+            </>
+          }
+        >
+          {(draft) => (
+            <InterceptPanel
+              number={draft().number}
+              separation={draft().separation}
+              force={s().selected}
+              motion={s().prediction}
+              clock={stamp}
+              error={draft().error}
+              eta={(draft().plan?.arrival ?? s().now) - s().now}
+              canObserve={draft().canObserve}
+              onObserve={() => {
+                const km = draft().separation;
+                match.toggle();
+                match.advance(10);
+                match.pause();
+                match.prepareIntercept(km);
+                refresh();
+              }}
+              onPlan={(km) => {
+                match.prepareIntercept(km);
+                refresh();
+              }}
+              onCancel={() => {
+                match.cancelIntercept();
+                refresh();
+              }}
+              onCommit={() => {
+                if (match.commitIntercept()) match.toggle();
+                refresh();
+              }}
+            />
+          )}
+        </Show>
       </footer>
       <button class="cmd-mobile-log" type="button" aria-label="Expand combat log" onClick={() => open('log')}>
         <Glyph name="panel" size={14} /> <span>{s().events[0]?.message}</span>
@@ -686,6 +751,12 @@ export function FleetCommand(props: { open?: boolean; onExit?: () => void }) {
                   Choose groups on the chart or roster. Use Multi-select or Shift to combine them. Screen sends escorts
                   to the relay. Move sets a waypoint in the orbital band. Defense rings show ready batteries within
                   3,500 km.
+                </p>
+                <h3>Intercept a raider</h3>
+                <p>
+                  Lock a live track and choose Intercept. Dashed amber shows the estimated path. Choose how close your
+                  lead group should pass. All selected groups must reach their stations before the deadline. Replot if
+                  the raider turns. Keep a screen near Beacon while you give chase.
                 </p>
                 <h3>Break the attack</h3>
                 <p>

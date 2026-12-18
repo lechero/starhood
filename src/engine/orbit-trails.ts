@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, LineBasicMaterial, LineSegments } from 'three';
 import type { Vec3 } from '../lib/astro/kepler';
 import { runs, type Fix, type Trail } from '../lib/flight/history';
+import { forecastPath, type Prediction } from '../lib/flight/prediction';
 import { subtract } from '../lib/flight/propagator';
 import type { ViewLayers } from './view-layers';
 
@@ -33,6 +34,18 @@ export class OrbitTrails {
         prev = point;
       }
     }
+  }
+  forecast(motion: Prediction, seconds: number, radius: number, pixel: number) {
+    const points = forecastPath(motion, seconds, 48);
+    const tint = '#ffcd76';
+    const c = this.colour.set(tint);
+    for (let i = 1; i < points.length; i++) {
+      if (Math.hypot(...points[i]) <= radius) return;
+      if (i % 2 === 0) continue;
+      this.xyz.push(...points[i - 1], ...points[i]);
+      this.rgb.push(c.r, c.g, c.b, c.r, c.g, c.b);
+    }
+    this.marker(points.at(-1)!, 6 * pixel, tint);
   }
   marker(p: Vec3, r: number, tint: string) {
     const c = this.colour.set(tint);

@@ -3,6 +3,7 @@ import type { StarSystem } from '../lib/astro/types';
 import { launchable } from '../lib/flight/controls';
 import { slots } from '../lib/flight/formation';
 import { stationRadius } from '../lib/flight/navigation';
+import { orbitalEstimate } from '../lib/flight/prediction';
 import { Patrol } from '../lib/flight/patrol';
 import { Propagator, type State, subtract, surfaceCrossing } from '../lib/flight/propagator';
 import { type Signal } from '../lib/flight/sensors';
@@ -18,6 +19,10 @@ export class Opposition {
   private readonly earth: number;
   private readonly patrols: { orbit: Patrol; members: { id: number; offset: Vec3 }[] }[];
   private readonly plot = new ContactPlot();
+  private readonly enemyPlot = new ContactPlot(false);
+  private readonly planner: Propagator;
+  private nextHunt = 600;
+  private sampleHunt = true;
   readonly combat: Combat;
   private signals: Signal[] = [];
   private nextDecision = DECISION_STEP;
@@ -30,6 +35,7 @@ export class Opposition {
     private readonly friendlyVelocity: (id: number, time: number, gravity: Propagator) => Vec3,
   ) {
     this.combat = new Combat(this.plot, shipName);
+    this.planner = new Propagator(system, epoch);
     this.gravity = new Propagator(system, epoch);
     this.earth = 3 * this.gravity.layout.indexOf('earth');
     this.patrols = this.gravity.layout.nodes
@@ -54,6 +60,7 @@ export class Opposition {
   }
   resetFriendly(id: number) {
     this.plot.resetFriendly(id);
+    this.enemyPlot.remove(id);
   }
   get observations() {
     return this.tracks.map((track) => ({
@@ -106,6 +113,40 @@ export class Opposition {
     return { closing, obstacle: obstacle?.body.name };
   }
 
+  private hunt(now: number) {
+    for (const { orbit, members } of this.patrols) {
+      const leader = members[0];
+      if (!leader || Number.isFinite(orbit.arrival)) continue;
+      const centre = this.gravity.position(3 * orbit.body);
+      const base = orbit.signal(now, centre).position;
+      let closest = 75000;
+      let target;
+      for (const report of this.enemyPlot.tracks) {
+        if (!report.live) continue;
+        const range = Math.hypot(...subtract(report.position, base));
+        if (range < closest && range > 4000) {
+          closest = range;
+          target = report;
+        }
+      }
+      if (!target) continue;
+      const motion = orbitalEstimate(this.enemyPlot.detectedTrail(target.number)!, true, this.planner, orbit.body);
+      if (!motion || motion.speed > 35) continue;
+      if (
+        orbit.intercept(
+          this.planner,
+          target.number,
+          motion,
+          base,
+          members.map((m) => m.offset),
+        )
+      ) {
+        const burn = orbit.signal(now, centre).burn;
+        for (const signal of this.signals) if (signal.fleet === orbit.id) signal.burn = burn;
+      }
+    }
+  }
+
   observe(t: number, friends: Signal[], decide = false) {
     this.gravity.seek(t);
     this.signals = [];
@@ -125,6 +166,13 @@ export class Opposition {
       }
     }
     const earth = this.gravity.position(this.earth);
+    // Each side only sees reports acquired by its own receivers.
+    this.enemyPlot.observe(t, earth, this.signals, friends);
+    if (t === this.nextHunt) {
+      this.hunt(t);
+      this.nextHunt += DECISION_STEP;
+      this.sampleHunt = true;
+    }
     this.plot.observe(t, earth, friends, this.signals);
     if (t === this.combat.next) {
       this.combat.step(t, this.gravity, earth, friends, this.signals, (id) => this.velocity(id, t));
@@ -141,9 +189,12 @@ export class Opposition {
     burns.sort((a, b) => a - b);
     let i = 0;
     for (;;) {
-      let next = Math.min(this.nextDecision, burns[i] ?? Infinity, this.combat.next);
+      // The extra sweep gives AI the same measurement baseline at high warp.
+      const sweep = this.nextHunt - (this.sampleHunt ? 45 : 0);
+      let next = Math.min(sweep, this.nextDecision, burns[i] ?? Infinity, this.combat.next);
       for (const { orbit, members } of this.patrols) if (members.length) next = Math.min(next, orbit.arrival);
       if (next > now) break;
+      if (next === sweep) this.sampleHunt = false;
       const decision = next === this.nextDecision || next === burns[i];
       if (next === this.nextDecision) this.nextDecision += DECISION_STEP;
       while (burns[i] === next) i++;

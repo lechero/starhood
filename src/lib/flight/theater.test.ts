@@ -3,6 +3,47 @@ import { INNER, LIMIT, Nightwatch, OUTER, Passage, REINFORCEMENTS, RELAY } from 
 import { PD_RANGE } from './defense';
 
 describe('Nightwatch command', () => {
+  it('synchronizes multiple groups on a measured lead and invalidates outdated orders', () => {
+    const battle = new Nightwatch();
+    battle.select(1, true);
+    battle.prepareIntercept();
+    expect(battle.commitIntercept()).toBe(false);
+    battle.toggle();
+    battle.advance(60);
+    battle.prepareIntercept(3000);
+    const draft = battle.snapshot().interceptDraft!.plan!;
+    expect(draft.routes.map((r) => r.route.end)).toEqual([draft.arrival, draft.arrival]);
+    expect(draft.routes[0].route.to).not.toEqual(draft.routes[1].route.to);
+    expect(battle.snapshot().groups.every((g) => !g.eta)).toBe(true);
+    battle.lock(2);
+    expect(battle.commitIntercept()).toBe(false);
+    battle.lock(1);
+    battle.prepareIntercept(3000);
+    expect(battle.commitIntercept()).toBe(true);
+    const groups = battle.snapshot().groups;
+    expect(groups.map((g) => g.intercept)).toEqual([1, 1, undefined]);
+    expect(groups[0].eta).toBe(groups[1].eta);
+    expect(battle.move()).toBe(true);
+    expect(battle.snapshot().groups.every((g) => !g.intercept)).toBe(true);
+  });
+
+  it('dispatches a single raider to intercept a moving screen while others keep attacking the relay', () => {
+    const moving = new Nightwatch(),
+      parked = new Nightwatch();
+    moving.move();
+    const positions = (mission: Nightwatch) => mission.snapshot().targets.map((t) => t.position);
+    for (const n of [moving, parked]) {
+      n.toggle();
+      n.advance(120);
+    }
+    expect(positions(moving)).toEqual(positions(parked));
+    for (const n of [moving, parked]) n.advance(180);
+    const a = positions(moving),
+      b = positions(parked);
+    expect(a[0]).not.toEqual(b[0]);
+    expect(a.slice(1)).toEqual(b.slice(1));
+  });
+
   it('starts in planning mode with a fixed fleet and independent reserve stores', () => {
     const battle = new Nightwatch();
     const before = battle.snapshot();

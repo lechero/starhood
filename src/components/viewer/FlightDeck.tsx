@@ -10,12 +10,13 @@ import { TANK_CAPACITY, availableDeltaV, DRY_MASS } from '~/lib/flight/fuel';
 import { norm, type Course } from '~/lib/flight/navigation';
 import { elapsedAt, playback, playhead } from '~/lib/flight/playback';
 import { Shipyard } from './Shipyard';
-import { autoRange } from '~/engine/scope';
+import { interceptRange } from '~/engine/scope';
 import { clampRange, FLEET_EDGE, FLEET_RANGE, MAX_RANGE, MIN_RANGE, levelAt, SYSTEM_RANGE } from '~/engine/map-scale';
 import { defaultLayers } from '~/engine/view-layers';
 import { LayerControl } from './ViewLayers';
 import { MapScale } from './MapScale';
 import { RadarContacts, sensorMode } from './Radar';
+import { InterceptPanel } from './InterceptPanel';
 import { CombatDeck } from './CombatDeck';
 import { FleetPanel } from './FleetPanel';
 import { MissionPanel } from './MissionPanel';
@@ -93,7 +94,7 @@ export function FlightDeck(props: {
   const [manualRange, setRange] = createSignal<number | null>(null);
   const [closeFormation, setCloseFormation] = createSignal(false);
   const preview = () => !!s().preview || s().appending;
-  const autoRadius = () => (tactical() === 'system' ? SYSTEM_RANGE : autoRange(s().combat.range));
+  const autoRadius = createMemo(() => (tactical() === 'system' ? SYSTEM_RANGE : interceptRange(s())));
   const radius = () => manualRange() ?? autoRadius();
   const continuous = () => s().camera === 'map' && (tactical() === 'system' || tactical() === 'radar') && !preview();
   // A locked target can be much farther away than the manual radar band.
@@ -105,6 +106,7 @@ export function FlightDeck(props: {
   const fleetView = () => continuous() && level() === 'fleet';
   const fighting = () => radar() || (tactical() === 'combat' && s().camera === 'map' && !preview());
   const setTactical = (mode: Tactical, keepWatch = false) => {
+    if (s().interceptDraft) props.controls.cancelIntercept();
     if (!keepWatch && s().watching && (mode === null || mode === 'combat')) props.controls.endWatch();
     setRange(null);
     changeTactical(mode);
@@ -115,6 +117,7 @@ export function FlightDeck(props: {
       setCloseFormation(false);
       changeTactical('system');
     }
+    if (s().interceptDraft && levelAt(range) === 'system') props.controls.cancelIntercept();
     setRange(clampRange(range));
   };
   const zoomMap = (factor: number) => {
@@ -123,6 +126,7 @@ export function FlightDeck(props: {
       return;
     }
     const fit = autoRadius();
+    if (s().interceptDraft && levelAt(radius() / factor) === 'system') props.controls.cancelIntercept();
     setRange((previous) => clampRange((previous ?? fit) / factor));
   };
   const fitMap = () => {
@@ -231,6 +235,7 @@ export function FlightDeck(props: {
     props.controls.camera(mode === 'orbit' || mode === 'chase' ? mode : 'map');
   };
   const toggleClock = () => {
+    if (s().interceptDraft) return;
     if (radar() || s().watching || orbitalWatch()) {
       props.controls.watch(s().paused);
       return;
@@ -382,7 +387,8 @@ export function FlightDeck(props: {
         if (canScrub() && course() && (s().preview || !canRun())) props.controls.togglePreview();
         else toggleClock();
       } else if (event.code === 'Escape') {
-        if (panel() || detail() || picker() || (roster() && !desktop())) dismiss();
+        if (s().interceptDraft) props.controls.cancelIntercept();
+        else if (panel() || detail() || picker() || (roster() && !desktop())) dismiss();
         else if (s().preview) props.controls.scrub(0);
         else if (fighting()) setTactical(null);
         else if (s().planning && canCancel()) props.controls.discard();
@@ -553,17 +559,22 @@ export function FlightDeck(props: {
                 {!s().appending && s().planning && s().phase !== 'parked' && s().phase !== 'arrived'
                   ? 'In transit'
                   : origin().name}{' '}
-                <Glyph name="right" size={20} /> {target().name}
+                <Glyph name="right" size={20} />{' '}
+                {s().course?.intercept ? 'H' + s().course!.intercept!.number : target().name}
               </Show>
             }
           >
-            {fleetView()
-              ? 'Fleet command'
-              : radar()
-                ? 'Fire control'
-                : s().combat.target
-                  ? 'Target H' + s().combat.target
-                  : 'Tactical view'}
+            {s().interceptDraft
+              ? 'Plot intercept'
+              : s().course?.intercept
+                ? 'Intercept H' + s().course!.intercept!.number
+                : fleetView()
+                  ? 'Fleet command'
+                  : radar()
+                    ? 'Fire control'
+                    : s().combat.target
+                      ? 'Target H' + s().combat.target
+                      : 'Tactical view'}
           </Show>
         </h2>
         <div class="nav-readout">
@@ -587,7 +598,9 @@ export function FlightDeck(props: {
                   ? 'Awaiting orders'
                   : arrived()
                     ? 'Velocity matched'
-                    : km(s().range)}{' '}
+                    : course()?.intercept
+                      ? km(course()!.intercept!.separation) + ' planned pass'
+                      : km(s().range)}{' '}
             <Glyph name={detail() ? 'minus' : 'plus'} size={15} />
           </button>
           <Show when={radar()}>
@@ -626,7 +639,7 @@ export function FlightDeck(props: {
               <button
                 type="button"
                 class="fleet-pause panel"
-                disabled={!canRun()}
+                disabled={!canRun() || !!s().interceptDraft}
                 aria-label={s().paused ? 'Run fleet' : 'Pause fleet'}
                 title={s().planning && !canRun() ? 'Queue or execute the plan first' : 'Fleet clock · Space'}
                 onClick={toggleClock}
@@ -666,7 +679,7 @@ export function FlightDeck(props: {
       </div>
 
       <div class="mission-tools panel">
-        <Show when={s().route.length > 0}>
+        <Show when={s().route.length > 0 && !s().route[0].course.intercept}>
           <button
             type="button"
             aria-label="Itinerary"
@@ -844,12 +857,12 @@ export function FlightDeck(props: {
                     <dd>{km(p().altitude)}</dd>
                   </div>
                   <div>
-                    <dt>Station speed</dt>
+                    <dt>{p().intercept ? 'Holding speed' : 'Station speed'}</dt>
                     <dd>{speed(p().orbitSpeed)}</dd>
                   </div>
                   <div>
-                    <dt>Arrival longitude</dt>
-                    <dd>{p().longitude.toFixed(1)}°</dd>
+                    <dt>{p().intercept ? 'Planned pass' : 'Arrival longitude'}</dt>
+                    <dd>{p().intercept ? km(p().intercept!.separation) : p().longitude.toFixed(1) + '°'}</dd>
                   </div>
                   <div>
                     <dt>Body rotation</dt>
@@ -864,8 +877,9 @@ export function FlightDeck(props: {
             </Show>
           </dl>
           <p>
-            Coast under gravity, turn for 60 seconds with the drive off, then burn to match the station’s orbit. Dashed
-            lines trace the origin and destination during the trip.
+            {course()?.intercept
+              ? 'Approach the projected track, then settle into a holding orbit. Replan if the contact changes course.'
+              : 'Coast under gravity, turn for 60 seconds with the drive off, then burn to match the station’s orbit. Dashed lines trace the origin and destination during the trip.'}
           </p>
           <button
             type="button"
@@ -889,11 +903,37 @@ export function FlightDeck(props: {
             </button>
           </section>
         </Show>
-        <Show when={fighting() && s().combat.hull > 0}>
+        <Show when={fighting() && s().interceptDraft}>
+          {(draft) => (
+            <div class="intercept-dock panel">
+              <InterceptPanel
+                number={draft().number}
+                drive={draft().drive}
+                separation={draft().separation}
+                force={s().formation ? s().formation!.name + ' · ' + s().formation!.count + ' ships' : selected().name}
+                motion={s().prediction}
+                course={draft().course}
+                clock={duration}
+                error={draft().error}
+                eta={(draft().course?.arrival ?? s().fleetTime) - s().fleetTime}
+                canObserve={draft().canObserve}
+                onObserve={() => props.controls.observeIntercept()}
+                onPlan={(km, drive) => props.controls.prepareIntercept(drive, km)}
+                onCancel={() => props.controls.cancelIntercept()}
+                onCommit={() => props.controls.commitIntercept()}
+              />
+            </div>
+          )}
+        </Show>
+        <Show when={fighting() && !s().interceptDraft && s().combat.hull > 0}>
           <CombatDeck
             status={props.status}
             controls={props.controls}
             duration={duration}
+            onIntercept={() => {
+              enterCombat(undefined, 'radar');
+              props.controls.prepareIntercept();
+            }}
             onClose={() => setTactical(null)}
             onRun={toggleClock}
             canRun={canRun()}
@@ -996,7 +1036,7 @@ export function FlightDeck(props: {
                 {s().plannedRefuel ? '✓ ' : ''}Refuel · {origin().name}
               </button>
             </Show>
-            <Show when={!s().planning && !arrived() && !idle()}>
+            <Show when={!s().planning && !arrived() && !idle() && !course()?.intercept}>
               <button type="button" class="nav-economy add-leg" onClick={append}>
                 + Add leg
               </button>
@@ -1169,7 +1209,17 @@ export function FlightDeck(props: {
                     </button>
                   }
                 >
-                  <button type="button" class="nav-action" onClick={() => plan(s().target)}>
+                  <button
+                    type="button"
+                    class="nav-action"
+                    onClick={() => {
+                      const order = course();
+                      if (order?.intercept) {
+                        enterCombat(order.intercept.number, 'radar');
+                        props.controls.prepareIntercept(order.drive, order.intercept.separation);
+                      } else plan(s().target);
+                    }}
+                  >
                     <Glyph name="route" size={16} /> Replan
                   </button>
                   <button type="button" class="nav-primary" onClick={toggleClock}>

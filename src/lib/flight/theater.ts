@@ -7,6 +7,7 @@ import { PD_RANGE } from './defense';
 import { Propagator, type State, subtract, surfaceCrossing } from './propagator';
 import { COMBAT_STEP } from './salvo';
 import { type Pulse, type Signal, transmit } from './sensors';
+import { estimate, meetingPoint, type Prediction } from './prediction';
 import { ContactPlot } from './tracks';
 
 export type Point = [number, number];
@@ -47,12 +48,15 @@ export class Passage {
     readonly from: Point,
     readonly to: Point,
     readonly start: number,
+    arrive = 0,
   ) {
     const delta = angle(to) - angle(from);
     this.turn = Math.atan2(Math.sin(delta), Math.cos(delta));
     const r = Math.max(Math.hypot(...from), Math.hypot(...to));
     const span = Math.hypot(Math.hypot(...from) - Math.hypot(...to), r * this.turn);
-    this.end = start + Math.max(COMBAT_STEP, Math.ceil(Math.sqrt((6 * span) / MAX_THRUST) / COMBAT_STEP) * COMBAT_STEP);
+    this.end =
+      start +
+      Math.max(arrive - start, COMBAT_STEP, Math.ceil(Math.sqrt((6 * span) / MAX_THRUST) / COMBAT_STEP) * COMBAT_STEP);
   }
   at(time: number): Point {
     if (time >= this.end) return this.to;
@@ -64,12 +68,53 @@ export class Passage {
   }
 }
 
+export interface GroupApproach {
+  index: number;
+  route: Passage;
+}
+
+// Search a shared arrival tick. Each selected wing has a distinct station
+// near the projected contact, even if some can reach it sooner.
+export function vectorGroups(starts: { index: number; from: Point }[], motion: Prediction, separation: number) {
+  const now = motion.time;
+  if (!starts.length || !(separation > 0 && Number.isFinite(separation))) return null;
+  for (let dt = 60; dt <= LIMIT - now; dt += 15) {
+    for (const side of [1, -1]) {
+      const predicted = meetingPoint(motion, dt, separation * side);
+      if (!predicted) continue;
+      const point: Point = [predicted[0], predicted[1]];
+      const r = Math.hypot(...point);
+      if (r < INNER || r > OUTER) continue;
+      const routes: GroupApproach[] = [];
+      for (let j = 0; j < starts.length; j++) {
+        const { index, from } = starts[j];
+        const to = rotate(point, (side * (Math.sign(motion.angular) || 1) * j * 1300) / r);
+        const route = new Passage(from, to, now, now + dt);
+        if (route.end > now + dt) break;
+        routes.push({ index, route });
+      }
+      if (routes.length === starts.length) return { routes, arrival: now + dt };
+    }
+  }
+  return null;
+}
+
 export type Outcome = 'held' | 'breached' | 'lost';
 export class Nightwatch {
   private readonly gravity = new Propagator(sol, J2000);
   private readonly earthIndex = 3 * this.gravity.layout.indexOf('earth');
   private readonly spin = Math.sqrt(this.gravity.mu[this.earthIndex / 3] / Math.hypot(...RELAY) ** 3);
   private readonly plot = new ContactPlot();
+  private readonly raiderPlot = new ContactPlot(false);
+  private readonly diverted = new Set<number>();
+  private readonly intercepts = new Map<number, number>();
+  private preview: {
+    number: number;
+    separation: number;
+    error: string;
+    canObserve: boolean;
+    plan: ReturnType<typeof vectorGroups>;
+  } | null = null;
   private readonly combat = new Combat(this.plot, (id) => names[id]);
   private readonly routes = new Map<number, Passage>();
   private readonly inbound = raids.map(({ from, to }, i) => new Passage(from, to, i < 3 ? 0 : REINFORCEMENTS));
@@ -166,9 +211,87 @@ export class Nightwatch {
     for (let id = 1; id <= RELAY_ID; id++) if (this.live(id)) this.friends.push(this.signal(id));
     for (let id = -1; id >= -this.count; id--) if (this.live(id)) this.hostiles.push(this.signal(id));
     this.plot.observe(this.elapsed, this.earth, this.friends, this.hostiles);
+    this.raiderPlot.observe(this.elapsed, this.earth, this.hostiles, this.friends);
+  }
+
+  private prediction(plot: ContactPlot, number: number | null) {
+    if (number === null) return null;
+    const track = plot.find(number)?.track;
+    return estimate(plot.detectedTrail(number), !!track?.live, (fix) => {
+      const [x, y] = this.position(fix.position, fix.earthAtFix, fix.time);
+      return [x, y, 0];
+    });
+  }
+
+  prepareIntercept(separation = 1000) {
+    this.pause();
+    const motion = this.prediction(this.plot, this.target);
+    const starts = Array.from(this.selected, (index) => ({ index, from: this.centre(index, this.elapsed) }));
+    const plan = motion && !this.result ? vectorGroups(starts, motion, separation) : null;
+    const live = this.target !== null && this.plot.find(this.target)?.track.live === true;
+    const error = this.result
+      ? 'Mission complete.'
+      : !live
+        ? 'Lock a live contact first.'
+        : !motion
+          ? 'Collect at least 5 seconds of continuous fixes.'
+          : !plan
+            ? 'No common approach before the deadline. Try a closer group or change separation.'
+            : '';
+    this.preview = { number: this.target ?? 0, separation, error, plan, canObserve: !this.result && live && !motion };
+  }
+  cancelIntercept() {
+    this.preview = null;
+  }
+  commitIntercept() {
+    const draft = this.preview;
+    if (
+      !draft?.plan ||
+      this.running ||
+      this.result ||
+      this.target !== draft.number ||
+      !this.prediction(this.plot, this.target)
+    )
+      return false;
+    for (const { index, route } of draft.plan.routes) {
+      this.routes.set(index, route);
+      this.intercepts.set(index, draft.number);
+    }
+    this.note(this.groupLabel() + ' · intercept H' + draft.number);
+    this.preview = null;
+    this.observe();
+    return true;
+  }
+
+  private counterMove() {
+    // Detach one ship per wave to cut off a moving defender. Leave the
+    // other ships on the relay objective. Never read a player's waypoint.
+    const wave = this.count / 3;
+    if (this.diverted.has(wave)) return;
+    for (const contact of this.raiderPlot.tracks) {
+      if (!contact.live) continue;
+      const motion = this.prediction(this.raiderPlot, contact.number);
+      if (!motion || motion.speed < 0.15) continue;
+      const candidates = this.hostiles
+        .filter((s) => -s.id > this.count - 3)
+        .map((s) => {
+          const index = -s.id - 1;
+          const from = this.local(s.id, this.elapsed);
+          return vectorGroups([{ index, from }], motion, 3000);
+        })
+        .filter((plan) => plan !== null)
+        .sort((a, b) => a.arrival - b.arrival);
+      if (!candidates.length) continue;
+      const { index, route } = candidates[0].routes[0];
+      this.inbound[index] = route;
+      this.diverted.add(wave);
+      this.observe();
+      return;
+    }
   }
 
   toggle() {
+    this.preview = null;
     if (!this.result) this.running = !this.running;
   }
   pause() {
@@ -189,6 +312,19 @@ export class Nightwatch {
       this.observe();
       if (this.elapsed === REINFORCEMENTS) this.note('Second wave · pulse to locate quiet ships', true);
       const phase = this.elapsed % REINFORCEMENTS;
+      if (phase >= 120 && phase % 120 === 0) this.counterMove();
+      for (const [index, number] of this.intercepts) {
+        if (this.routes.get(index)!.end > this.elapsed) continue;
+        const fix = this.plot.find(number)?.track;
+        const range = fix?.live ? distance(this.centre(index, this.elapsed), this.position(fix.position)) : null;
+        this.note(
+          wings[index].name +
+            ' · H' +
+            number +
+            (range === null ? ' out of contact' : ' pass · ' + Math.round(range).toLocaleString('en-US') + ' km'),
+        );
+        this.intercepts.delete(index);
+      }
       if ([150, 470, 790].includes(phase)) {
         const relay = this.friends.find((s) => s.id === RELAY_ID)!;
         const attackers = this.hostiles;
@@ -207,6 +343,9 @@ export class Nightwatch {
         const index = wings.findIndex((w) => w.ids.some((id) => this.live(id)));
         if (index !== -1) this.selected.add(index);
       }
+      for (const index of this.intercepts.keys()) {
+        if (!wings[index].ids.some((id) => this.live(id))) this.intercepts.delete(index);
+      }
       for (const [index, number] of this.focus) {
         if (!this.plot.find(number) || !wings[index].ids.some((id) => this.live(id))) this.focus.delete(index);
       }
@@ -220,18 +359,21 @@ export class Nightwatch {
   }
 
   select(index: number, extend = false) {
+    this.preview = null;
     if (this.result || !wings[index]?.ids.some((id) => this.live(id))) return;
     if (!extend) this.selected.clear();
     if (extend && this.selected.has(index) && this.selected.size > 1) this.selected.delete(index);
     else this.selected.add(index);
   }
   all() {
+    this.preview = null;
     if (this.result) return;
     wings.forEach((wing, i) => {
       if (wing.ids.some((id) => this.live(id))) this.selected.add(i);
     });
   }
   lock(number: number) {
+    this.preview = null;
     if (!this.result && this.plot.find(number)) this.target = number;
   }
   setWaves(n: number) {
@@ -239,6 +381,7 @@ export class Nightwatch {
   }
 
   move(destination?: Point) {
+    this.preview = null;
     if (this.result) return false;
     if (destination) {
       const r = Math.hypot(...destination);
@@ -251,6 +394,7 @@ export class Nightwatch {
       // Spread the wings around a common waypoint, preserving PD overlap.
       const offset = this.selected.size === 1 ? 0 : (i - 1) * 0.095;
       const to = destination ? rotate(destination, offset) : wings[i].guard;
+      this.intercepts.delete(i);
       this.routes.set(i, new Passage(this.centre(i, this.elapsed), to, this.elapsed));
     }
     this.note(this.groupLabel() + (destination ? ' · moving to waypoint' : ' · screening Beacon'));
@@ -401,6 +545,7 @@ export class Nightwatch {
         position,
         selected: this.selected.has(i),
         focus: this.focus.get(i),
+        intercept: this.intercepts.get(i),
         members,
         alive: members.filter((m) => m.hull).length,
         path: moving ? Array.from({ length: 25 }, (_, j) => route.at(now + ((route.end - now) * j) / 24)) : [],
@@ -437,6 +582,8 @@ export class Nightwatch {
       groups,
       targets,
       target,
+      prediction: this.prediction(this.plot, this.target),
+      interceptDraft: this.preview,
       selected: this.groupLabel(),
       waves: this.waves,
       shots: canSalvo ? ready * this.waves : 0,

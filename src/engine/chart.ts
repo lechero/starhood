@@ -1,4 +1,5 @@
 import { defaultLayers, type ViewLayers } from './view-layers';
+import { drawForecast } from './lead';
 import { drawTrail, TrailProbe } from './trails';
 import type { Fix } from '../lib/flight/history';
 import { AU_KM, J2000, TAU } from '../lib/astro/constants';
@@ -560,7 +561,7 @@ export class NavigationChart {
         c.restore();
       }
       const course = s.course;
-      if (this.layers.courses && course && (s.planning || s.phase !== 'arrived')) {
+      if (!s.interceptDraft && this.layers.courses && course && (s.planning || s.phase !== 'arrived')) {
         // Keep the command ship's planned departure or remaining flight
         // visible in its local frame beneath the reports and ordnance.
         c.save();
@@ -569,9 +570,13 @@ export class NavigationChart {
         c.clip();
         c.beginPath();
         c.moveTo(...project(ship));
+        const [x, y, z] = subtract(s.bodies.find((b) => b.body.id === course.origin)!.position, base);
         for (const [i, sample] of course.samples.entries()) {
           if (sample.elapsed <= s.state.elapsed) continue;
-          c.lineTo(...project(local ? subtract(sample.position, course.earthPath[i]) : sample.position));
+          if (course.intercept) {
+            const offset = subtract(sample.position, course.originPath[i]);
+            c.lineTo(...project([offset[0] + x, offset[1] + y, offset[2] + z]));
+          } else c.lineTo(...project(local ? subtract(sample.position, course.earthPath[i]) : sample.position));
         }
         c.strokeStyle = lilac + 'b0';
         c.lineWidth = 2;
@@ -981,7 +986,7 @@ export class NavigationChart {
       // The enlarged planet symbols often hide the projected arrival point.
       this.circle(intercept, 7, '#05091288', gold);
       this.circle(intercept, 2.5, gold);
-      if (narrow && !low && h > 620) {
+      if (!course?.intercept && narrow && !low && h > 620) {
         const target = project(subtract(body(s.target).position, base));
         if (Math.hypot(x - target[0], y - target[1]) > 60)
           this.text(body(s.target).body.name + ' at ETA', [x, y + (target[1] > y ? -16 : 24)], gold);
@@ -999,7 +1004,7 @@ export class NavigationChart {
           ],
           gold + '8c',
         );
-        this.text('RENDEZVOUS', [edge, labelY + 4], gold);
+        this.text(course?.intercept ? 'PASS H' + course.intercept.number : 'RENDEZVOUS', [edge, labelY + 4], gold);
         obstacles.push({ x: edge, y: labelY, radius: 36 });
       }
     }
@@ -1096,6 +1101,7 @@ export class NavigationChart {
           );
         }
     }
+    drawForecast(this.ctx, s, base, project, this.layers.predictions);
     this.probe.show();
     const clusters =
       this.mapRange && !this.localMap

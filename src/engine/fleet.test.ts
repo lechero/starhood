@@ -5,6 +5,9 @@ import { type Order, type Result, norm, planCourse, sampleCourse, stationAt } fr
 import { blueprint } from '../lib/flight/shipyard';
 import { combatFrame } from './combat-chart';
 import { bearing, autoRange, radarDial, zoomRange } from './scope';
+import { Opposition } from './opposition';
+import { FlightSimulation } from '../lib/flight/simulation';
+import type { Propagator } from '../lib/flight/propagator';
 import { Fleet } from './fleet';
 import { placeMarker, type Obstacle } from './ship-markers';
 
@@ -46,6 +49,101 @@ function launchPair() {
   fleet.execute(false);
   return fleet;
 }
+
+describe('intercept orders', () => {
+  it('waits for fixes, pauses to edit, and expires a solution when the selection changes', () => {
+    const fleet = fleetAtEarth();
+    fleet.targetHostile(1);
+    fleet.prepareIntercept();
+    expect(fleet.snapshot().interceptDraft?.error).toContain('Collect');
+    expect(fleet.commitIntercept()).toBe(false);
+    const fuel = fleet.selected.simulation.fuel;
+    fleet.observeIntercept();
+    const first = fleet.snapshot().interceptDraft?.course;
+    expect(first?.departure).toBe(10);
+    expect(fleet.clock.paused).toBe(true);
+    fleet.prepareIntercept(3, 3000);
+    expect(fleet.snapshot().interceptDraft?.course?.intercept?.separation).toBe(3000);
+    fleet.cancelIntercept();
+    expect(fleet.selected.simulation.fuel).toBe(fuel);
+    expect(fleet.selected.simulation.route).toHaveLength(0);
+    fleet.prepareIntercept();
+    fleet.select(2);
+    expect(fleet.commitIntercept()).toBe(false);
+  });
+  it('lets a patrol evade a fixed pass and measures the miss from a fresh report', () => {
+    const fleet = fleetAtEarth();
+    fleet.targetHostile(1);
+    fleet.prepareIntercept(3);
+    fleet.observeIntercept();
+    const c = fleet.snapshot().interceptDraft!.course!;
+    expect(fleet.commitIntercept()).toBe(true);
+    expect(fleet.selected.simulation.setRefuel(0, true)).toBe(false);
+    fleet.clock.rate = 43200000;
+    fleet.clock.advance(0.1);
+    const s = fleet.snapshot();
+    expect(s.fleetTime).toBe(c.arrival);
+    expect(s.pass?.range).toBeCloseTo(s.combat.range!);
+    expect(s.pass!.range!).toBeGreaterThan(s.pass!.planned + 500);
+    expect(s.liveFuel).toBeCloseTo(c.startFuel - c.fuelUsed);
+    expect(s.phase).toBe('parked');
+    expect(s.route).toHaveLength(0);
+    expect(fleet.selected.simulation.refuel()).toBe(false);
+  });
+  it('replots mid-burn from current velocity and fuel without charging for the original capture', () => {
+    const fleet = fleetAtEarth();
+    fleet.targetHostile(1);
+    fleet.prepareIntercept();
+    fleet.observeIntercept();
+    expect(fleet.commitIntercept()).toBe(true);
+    fleet.clock.rate = 300;
+    for (let i = 0; i < 20; i++) fleet.clock.advance(0.1);
+    const sim = fleet.selected.simulation;
+    const before = sim.course;
+    fleet.prepareIntercept(3, 3000);
+    const next = fleet.snapshot().interceptDraft!.course!;
+    expect(sim.course).toBe(before);
+    expect(next.samples[0]).toMatchObject({ position: sim.state.position, velocity: sim.state.velocity });
+    expect(next.startFuel).toBe(sim.fuel);
+    expect(fleet.commitIntercept()).toBe(true);
+    expect(sim.course).toBe(next);
+  });
+
+  it('keeps existing planetary orders intact', () => {
+    const fleet = fleetAtEarth();
+    finish();
+    fleet.execute(true);
+    const before = fleet.selected.simulation.course;
+    fleet.targetHostile(1);
+    fleet.prepareIntercept();
+    expect(fleet.snapshot().interceptDraft?.error).toContain('route');
+    expect(fleet.commitIntercept()).toBe(false);
+    expect(fleet.selected.simulation.course).toBe(before);
+  });
+
+  it('requires independently observed movement before a patrol lights its drives, even at high warp', () => {
+    const sources = (hidden: (t: number) => boolean) => {
+      const sim = new FlightSimulation(sol, 'earth', J2000);
+      const patrol = new Opposition(
+        sol,
+        J2000,
+        'earth',
+        () => '',
+        (_, t, g) => sim.stateAt(t, g).velocity,
+      );
+      const at = (t: number, g: Propagator) => [
+        { id: 1, position: sim.positionAt(t, g), burn: 0, pulse: null, quiet: hidden(t) ? 1 : undefined },
+      ];
+      patrol.observe(0, at(0, sim.gravity));
+      patrol.advance(575, [], at);
+      patrol.advance(600, [], at);
+      return patrol.tracks.map((t) => t.source);
+    };
+    expect(sources(() => false)).toEqual(['Engine', 'Engine', 'Engine']);
+    for (const hidden of [() => true, (t: number) => t < 600, (t: number) => t === 575])
+      expect(sources(hidden)).toEqual(['Passive', 'Passive', 'Passive']);
+  });
+});
 
 describe('radar on the navigation chart', () => {
   it('keeps the command ship fixed and preserves bearings at different ranges', () => {
@@ -906,6 +1004,22 @@ describe('persistent formations', () => {
     return fleet;
   }
 
+  it('flies the whole formation to the estimated pass without merging its stations', () => {
+    const fleet = assembled();
+    fleet.targetHostile(1);
+    fleet.prepareIntercept();
+    fleet.observeIntercept();
+    const draft = fleet.snapshot().interceptDraft!;
+    expect(fleet.commitIntercept()).toBe(true);
+    expect(fleet.snapshot().ships.every((s) => s.course === draft.course)).toBe(true);
+    fleet.clock.advance(0.1);
+    const s = fleet.snapshot();
+    expect(s.pass!.range).toBeCloseTo(1000);
+    expect(s.formation?.count).toBe(3);
+    expect(new Set(s.ships.map((ship) => ship.position[0])).size).toBe(3);
+    expect(s.ships.every((v) => v.phase === 'parked')).toBe(true);
+  });
+
   it('phases around Earth without teleporting and freezes the rendezvous on pause', () => {
     const fleet = fleetAtEarth();
     const before = fleet.snapshot().ships.map((v) => v.position);
@@ -1035,7 +1149,8 @@ describe('persistent formations', () => {
     for (let i = 0; i < 20 && !fleet.clock.paused; i++) fleet.clock.advance(0.1);
     const { combat, ships } = fleet.snapshot();
     expect(combat.events.some((e) => e.message.includes(' for H1'))).toBe(true);
-    expect(combat.events.some((e) => e.message.includes(' for Vega'))).toBe(true);
+    // Which ship is exposed first depends on the patrol's approach.
+    expect(combat.events.some((e) => /^Vega PD intercepted M\d+ for Aster$/.test(e.message))).toBe(true);
     expect(ships.map((s) => s.pd.maxBursts - s.pd.bursts)).toEqual([1, 1, 1]);
   });
 

@@ -14,6 +14,7 @@ export function CombatDeck(props: {
   controls: FlightControls;
   duration: (t: number) => string;
   onClose: () => void;
+  onIntercept: () => void;
   onRun: () => void;
   canRun: boolean;
   radar: boolean;
@@ -80,6 +81,16 @@ export function CombatDeck(props: {
   };
   const telemetry = () => {
     if (s().salvo && !combat().active) return salvoHint();
+    const pass = s().pass;
+    if (pass)
+      return (
+        'H' +
+        pass.number +
+        ' pass · ' +
+        (pass.range === null
+          ? 'contact lost'
+          : formatNumber(Math.round(pass.range)) + ' km · planned ' + formatNumber(pass.planned) + ' km')
+      );
     if (props.radar) return s().hostiles.length ? trackSummary() : 'Listening · Pulse to search beyond passive range';
     if (combat().active) return 'Tracking · waiting for a signal';
     if (combat().target) return `Missile drive · ${MISSILE_G} G · ${MISSILE_FUEL} kg propellant`;
@@ -159,7 +170,7 @@ export function CombatDeck(props: {
             {(i) => <i class={{ loaded: combat().rounds > i }} />}
           </For>
         </div>
-        <span>
+        <span class="ammo-count">
           {combat().rounds}/{combat().fit.magazine}
         </span>
         <button
@@ -173,6 +184,15 @@ export function CombatDeck(props: {
           }}
         >
           Salvo{s().salvo ? ' · ' + s().salvo!.count : combat().orders.length ? ' •' : ''}
+        </button>
+        <button
+          type="button"
+          class="salvo-toggle intercept-trigger"
+          aria-label="Plan intercept"
+          title="Plot a course to the projected contact"
+          onClick={() => props.onIntercept()}
+        >
+          Intercept
         </button>
         <Show
           when={
@@ -197,7 +217,9 @@ export function CombatDeck(props: {
           <span class="radar-time">T + {props.duration(s().fleetTime)}</span>
           <Show when={s().course && (s().planning || s().phase !== 'arrived')}>
             <span class="radar-course">
-              {s().planning ? 'Plan' : 'Course'} → {courseTarget()}
+              {s().course?.intercept
+                ? 'H' + s().course!.intercept!.number + ' · ' + props.duration(s().course!.arrival - s().fleetTime)
+                : (s().planning ? 'Plan' : 'Course') + ' → ' + courseTarget()}
             </span>
           </Show>
         </Show>
