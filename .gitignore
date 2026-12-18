@@ -30,3 +30,6 @@ Thumbs.db
 # Local database and package store
 /data
 .pnpm-store
+
+# go-task checksums
+.task
