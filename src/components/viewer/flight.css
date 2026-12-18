@@ -1,9 +1,10 @@
-/* Flight instruments */
-.sh-mode, .sh-crash button {
+/* The flight deck floats above the full viewport. Keep touch gestures on the scene
+   everywhere except controls and the instrument panels themselves. */
+.sh-mode, .sh-crash button, .sh-planner footer button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: 8px;
   background: var(--color-accent);
   color: #051520;
   padding: 0 16px;
@@ -15,103 +16,183 @@
 }
 .sh-mode { position: fixed; top: 14px; right: 24px; }
 .sh-mode:hover, .sh-crash button:hover { background: #c2f2ff; }
-.sh-exit { color: var(--color-fg); border: 1px solid var(--color-line-strong); background: var(--color-raised); }
+.sh-exit, .sh-planner footer button:first-child { color: var(--color-fg); border: 1px solid var(--color-line-strong); background: var(--color-raised); }
 .sh-exit:hover { background: var(--color-hover); }
-.sh-telemetry { position: absolute; width: 232px; padding: 12px 16px 16px; }
-.sh-telemetry .sh-select { font-size: 16px; font-weight: 600; gap: 10px; }
-.sh-flight-state, .sh-telemetry dl div, .sh-throttle label span {
+.sh-flight { font-size: 13px; }
+.sh-flight .panel { background: rgb(9 15 26 / 88%); }
+.sh-telemetry { position: absolute; width: 224px; padding: 6px 13px 10px; z-index: 3; }
+.sh-site, .sh-readout, .sh-flight-state, .sh-telemetry dl div, .sh-throttle label span, .sh-planner header, .sh-transfer-state {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.sh-flight-state { font-size: 12px; color: var(--color-accent); padding: 7px 0 13px; }
+.sh-telemetry .sh-select { font-size: 15px; font-weight: 600; gap: 9px; }
+.sh-site button { width: 32px; height: 34px; display: grid; place-items: center; margin-right: -6px; color: var(--color-muted); }
+.sh-readout { width: 100%; padding: 6px 0; font: 13px var(--font-mono); }
+.sh-flight-state { color: var(--color-accent); font-size: 12px; }
 .sh-flight-state .tabular { color: var(--color-muted); font-size: 11px; }
-.sh-telemetry dl { padding: 10px 0; border-block: 1px solid var(--color-line); }
-.sh-telemetry dl div { padding: 5px 0; font-size: 13px; }
+.sh-telemetry dl { padding: 9px 0; margin-top: 9px; border-block: 1px solid var(--color-line); }
+.sh-telemetry dl div { padding: 3px 0; }
 .sh-telemetry dt { color: var(--color-muted); }
 .sh-telemetry dd { font-family: var(--font-mono); }
-.sh-legend { padding-top: 12px; font-size: 12px; display: grid; gap: 8px; }
+.sh-legend { padding-top: 10px; font-size: 12px; display: grid; gap: 6px; }
 .sh-legend span { display: flex; align-items: center; gap: 9px; color: #ffc473; }
 .sh-legend i { width: 23px; border-top: 2px solid currentColor; }
 .sh-legend span + span i { border-top-style: dashed; }
-.sh-flight-time { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 6px; }
-.sh-flight-time .sh-select { min-width: 62px; font: 13px var(--font-mono); }
-.sh-flight-time .sh-divider { margin: 0; }
+.sh-flight-time { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 9px; padding: 6px; }
+.sh-flight-time .sh-select { min-width: 74px; font: 13px var(--font-mono); }
 .sh-flight-time .sh-play { width: 32px; height: 32px; }
+.sh-lunar { position: absolute; top: 60px; right: 0; min-width: 162px; font-size: 12px; text-align: right; }
+.sh-target { display: flex; align-items: center; gap: 8px; width: 100%; height: 40px; padding: 0 12px; color: var(--color-accent); font-weight: 550; }
+.sh-target svg:last-child { margin-left: auto; }
+.sh-range-moon { margin-inline: 12px; font-size: 14px; }
+.sh-range-rate { margin: 3px 12px 10px; color: var(--color-muted); }
+.sh-text-action { padding: 8px; border-top: 1px solid var(--color-line); width: 100%; color: var(--color-accent); }
+.sh-flight-tools { position: absolute; right: 0; bottom: 0; display: grid; gap: 8px; }
+.sh-flight-tools .panel { padding: 3px; }
+.sh-flight-tools button[aria-pressed=true] { background: #82dbff20; }
 .sh-pilot { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); }
-.sh-tip { font-size: 13px; margin: 0 0 12px; text-align: center; text-shadow: 0 1px 5px black; }
-.sh-controls, .sh-steering, .sh-throttle { display: flex; align-items: center; gap: 14px; }
-.sh-controls { padding: 12px; }
-.sh-steering { gap: 6px; }
-.sh-steering button, .sh-throttle button {
-  font-size: 12px;
+.sh-tip { font-size: 12px; margin: 0 0 10px; text-align: center; text-shadow: 0 1px 5px black; color: #cad7e7; }
+.sh-controls, .sh-steering, .sh-throttle, .sh-days, .sh-planner footer, .sh-planner header span { display: flex; align-items: center; gap: 12px; }
+.sh-controls { padding: 9px; }
+.sh-steering { gap: 5px; }
+.sh-steering button, .sh-throttle button, .sh-days button {
+  font-size: 11px;
   font-weight: 500;
   border: 1px solid var(--color-line-strong);
   border-radius: 7px;
-  padding: 7px;
+  padding: 6px 5px;
   color: var(--color-muted);
   background: var(--color-raised);
-  min-width: 70px;
+  min-width: 65px;
+  white-space: nowrap;
   touch-action: none;
   user-select: none;
+  -webkit-touch-callout: none;
 }
 .sh-steering button span, .sh-throttle button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 22px; color: white; }
-.sh-steering button[data-control=thrust], .sh-throttle button[aria-pressed=true] {
+.sh-steering button[data-control=thrust], .sh-throttle button[aria-pressed=true], .sh-days button[aria-pressed=true] {
   border-color: #8be4ff69;
   background: #8be4ff22;
   color: var(--color-accent);
 }
 .sh-steering button:active, .sh-throttle button:active { background: #367693; }
-.sh-throttle { padding-inline: 5px; gap: 18px; }
-.sh-throttle label { display: grid; gap: 6px; font-size: 12px; }
+.sh-throttle { padding-inline: 4px; gap: 14px; }
+.sh-throttle label { display: grid; gap: 5px; font-size: 12px; }
 .sh-throttle b { font-weight: 500; color: var(--color-accent); }
-.sh-throttle input { width: 136px; accent-color: var(--color-accent); cursor: pointer; }
-.sh-throttle button { height: 38px; padding-inline: 12px; }
+.sh-throttle input { width: 124px; accent-color: var(--color-accent); cursor: pointer; }
+.sh-throttle button { height: 37px; padding-inline: 10px; font-size: 12px; }
 .sh-warning, .sh-crash { position: absolute; left: 50%; transform: translateX(-50%); text-align: center; z-index: 2; }
 .sh-warning { color: #ffb39e; padding: 10px 14px; font-size: 13px; white-space: nowrap; }
 .sh-crash { top: 46%; transform: translate(-50%,-50%); padding: 24px 32px; min-width: 260px; }
 .sh-crash h2 { font-size: 18px; font-weight: 600; }
 .sh-crash p { color: var(--color-muted); margin: 5px 0 18px; }
 .sh-crash button { margin: auto; }
-@media (max-width: 900px) {
-  .sh-warning { top: 74px; }
-  .sh-telemetry { width: 195px; padding: 9px; }
-  .sh-telemetry dl div { font-size: 12px; }
-  .sh-controls { gap: 6px; padding: 8px; }
-  .sh-throttle { gap: 9px; }
-  .sh-steering button { min-width: 62px; }
+.sh-planner { width: min(460px, 100%); margin: auto; padding: 13px 16px; }
+.sh-pilot:has(.sh-planner) { width: min(460px, 100%); }
+.sh-planner header { margin-bottom: 10px; }
+.sh-planner header span { font-size: 15px; font-weight: 600; gap: 7px; }
+.sh-planner header svg, .sh-planner small, .sh-transfer-state strong { color: #d3baff; }
+.sh-days { gap: 6px; }
+.sh-days button { flex: 1; height: 34px; font-size: 13px; }
+.sh-planner dl { display: flex; justify-content: space-between; gap: 4px; margin: 10px 0 8px; }
+.sh-planner dt, .sh-planner p { color: var(--color-muted); font-size: 11px; }
+.sh-planner dd { font: 12px var(--font-mono); margin-top: 3px; }
+.sh-planner p[role=status] { padding-block: 15px; color: var(--color-accent); }
+.sh-route-key { color: #d3baff; }
+.sh-route-key::before, .sh-moon-key::before { content: ''; display: inline-block; vertical-align: middle; width: 14px; margin-right: 4px; border-top: 2px solid currentColor; }
+.sh-moon-key::before { border-top-style: dashed; }
+.sh-planner footer { gap: 8px; margin-top: 10px; }
+.sh-planner footer button { flex: 1; }
+.sh-transfer-state { padding: 7px 12px; margin: 0 auto 8px; max-width: 320px; }
+.sh-transfer-state strong { font-weight: 550; }
+.sh-transfer-state button { color: var(--color-muted); padding: 4px; }
+.sh-flight-marker {
+  --marker: #b0f3ff;
+  position: absolute; inset: 0 auto auto 0;
+  white-space: nowrap; pointer-events: none; font-size: 12px; color: var(--marker);
+  font-weight: 550; text-shadow: 0 1px 4px #000; padding-top: 17px;
+  text-indent: -50%; width: max-content;
 }
-@media (max-width: 759px) {
+.sh-flight-marker[data-marker=flyby] { --marker: #dfc7ff; }
+.sh-flight-marker[data-marker=earth] { --marker: #e3e9f4; }
+.sh-flight-marker i { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid currentColor; box-shadow: 0 0 10px #88dbff40; }
+.sh-flight-marker[data-edge] i { width: 11px; height: 11px; top: -5px; left: -5px; border-radius: 1px; border-width: 2px 2px 0 0; transform: rotate(calc(var(--bearing) + 45deg)); }
+.sh-flight-marker[data-marker=flyby] i { border-style: dashed; }
+
+@media (max-width: 980px) {
+  .sh-controls { flex-direction: column-reverse; gap: 6px; }
+  .sh-throttle { width: 100%; justify-content: space-between; }
+  .sh-throttle label { display: flex; align-items: center; gap: 12px; flex: 1; }
+  .sh-throttle input { width: 50%; flex: 1; }
+  .sh-throttle span { gap: 8px; }
+  .sh-warning { top: 106px; }
+}
+@media (max-width: 759px), (max-height: 545px) {
+  body:has(.sh-flight) .sh-header { display: none; }
+  .sh-hud.sh-flight { inset: max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)); }
   .sh-mode { right: 12px; top: 11px; height: 34px; padding-inline: 10px; font-size: 12px; gap: 6px; }
-  .sh-flight-time { gap: 5px; padding: 3px; }
-  .sh-flight-time .sh-select { min-width: 54px; font-size: 12px; }
-  .sh-telemetry { width: 164px; }
-  .sh-telemetry .sh-select { font-size: 13px; min-height: 22px; height: 22px; }
-  .sh-flight-state { padding: 5px 0; font-size: 11px; }
-  .sh-flight-state .tabular { font-size: 10px; }
-  .sh-telemetry dl { border-bottom: none; padding: 3px 0 0; }
-  .sh-telemetry dl div { padding: 2px 0; font-size: 11px; }
-  .sh-legend, .sh-tip, .sh-telemetry dl div:nth-child(n+4) { display: none; }
-  .sh-flight .sh-camera { bottom: 142px; }
-  .sh-flight .sh-camera button:last-child { display: grid; }
-  .sh-warning { top: 135px; }
-  .sh-controls { flex-direction: column-reverse; gap: 9px; }
-  .sh-throttle, .sh-steering { width: 100%; justify-content: space-between; }
-  .sh-steering button { min-width: 0; flex: 1; }
-  .sh-pilot { width: min(390px, 100%); }
+  .sh-exit { position: absolute; top: 0; right: 0; width: 38px; height: 38px; }
+  .sh-exit span { display: none; }
+  .sh-flight-time { right: 44px; gap: 5px; padding: 2px 4px; }
+  .sh-flight-time .sh-icon { width: 28px; height: 32px; }
+  .sh-flight-time .sh-select { min-width: 57px; font-size: 11px; height: 30px; gap: 2px; }
+  .sh-telemetry { width: min(180px, 46%); padding: 1px 9px 6px; font-size: 11px; }
+  .sh-telemetry .sh-select { font-size: 12px; gap: 6px; height: 30px; }
+  .sh-site .sh-sphere { width: 12px; height: 12px; }
+  .sh-site button { height: 30px; width: 25px; }
+  .sh-readout { font-size: 10px; padding: 1px 0 4px; }
+  .sh-flight-state, .sh-flight-state .tabular, .sh-legend { font-size: 10px; }
+  .sh-lunar { top: 46px; font-size: 11px; min-width: 137px; }
+  .sh-target { height: 34px; padding: 0 9px; }
+  .sh-range-moon { font-size: 12px; }
+  .sh-range-rate { margin: 2px 9px 7px; font-size: 10px; }
+  .sh-tip { display: none; }
+  .sh-pilot { width: min(calc(100% - 88px), 540px); }
+  .sh-controls { padding: 6px; gap: 5px; }
+  .sh-steering { width: 100%; gap: 4px; }
+  .sh-steering button { min-width: 0; flex: 1; font-size: 10px; padding: 4px 1px; }
+  .sh-steering kbd { display: none; }
+  .sh-throttle { gap: 8px; }
+  .sh-throttle button { height: 31px; font-size: 11px; padding-inline: 6px; }
+  .sh-throttle label { font-size: 11px; }
+  .sh-flight-tools { gap: 7px; }
+  .sh-flight-tools .panel { padding: 2px; }
+  .sh-flight-tools button { width: 34px; height: 36px; }
+  .sh-warning { top: 88px; }
+  .sh-transfer-state { font-size: 12px; padding: 3px 8px; }
 }
-@media (max-width: 355px) {
-  .sh-flight-time { flex-direction: column; }
-  .sh-flight-time .sh-divider { display: none; }
-  .sh-throttle input { width: 110px; }
+@media (max-width: 620px) {
+  .sh-pilot { width: min(440px,100%); }
+  .sh-steering { display: grid; grid-template-columns: repeat(4,1fr); }
+  .sh-steering button { font-size: 11px; }
+  .sh-flight-tools { bottom: 154px; }
+  .sh-flight:has(.sh-transfer-state) .sh-flight-tools { bottom: 193px; }
+  .sh-flight-tools .panel:last-child { position: absolute; bottom: 0; right: calc(100vw - 60px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+  .sh-flight:has(.sh-planner) .sh-flight-tools { bottom: 214px; }
+  .sh-planner { padding: 10px 11px; }
+  .sh-planner dt { font-size: 10px; }
+  .sh-planner dd { font-size: 11px; }
+  .sh-planner p { font-size: 10px; }
+  .sh-planner footer button { font-size: 12px; }
+  .sh-flight-marker { font-size: 11px; }
+}
+@media (max-width: 365px) {
+  .sh-flight-time .sh-icon { display: none; }
+  .sh-site .sh-sphere { display: none; }
+  .sh-telemetry { width: 47%; }
+  .sh-planner dl { display: grid; grid-template-columns: 1fr 1fr; }
+  .sh-flight:has(.sh-planner) .sh-flight-tools { bottom: 265px; }
 }
 @media (max-height: 545px) and (min-width: 560px) {
-  .sh-telemetry dl div:nth-child(n+3), .sh-legend, .sh-tip { display: none; }
-  .sh-controls { flex-direction: row; }
-  .sh-pilot { width: auto; }
-  .sh-throttle { gap: 5px; }
-  .sh-throttle input { width: 90px; }
-  .sh-steering button { min-width: 54px; font-size: 11px; }
-  .sh-flight .sh-camera { bottom: 10px; }
-  .sh-warning { top: 48px; }
+  .sh-pilot { width: min(550px,calc(100% - 98px)); }
+  .sh-flight-tools { bottom: 0; }
+  .sh-flight-tools .panel:last-child { position: absolute; bottom: 0; right: calc(100vw - 60px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+  .sh-planner { max-width: 305px; padding: 9px; }
+  .sh-pilot:has(.sh-planner) { right: 52px; left: auto; transform: none; width: 290px; }
+  .sh-planner dl { display: grid; grid-template-columns: 1fr 1fr; }
+  .sh-planner p:not([role=status]) { display: none; }
+  .sh-planner header { margin-bottom: 5px; }
+  .sh-planner dd { font-size: 11px; }
+  .sh-planner footer { margin-top: 4px; }
 }

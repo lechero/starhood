@@ -11,15 +11,22 @@ export function logDistance(d: number, d0: number): number {
 }
 
 /** Display distance for a true distance `d` (AU) from the primary. `blend` 0 = linear, 1 = log. */
-export function displayDistance(d: number, d0: number, blend: number): number {
+export function displayDistance(d: number, d0: number, blend: number, edgeAu = Infinity): number {
   if (blend <= 0) return d;
+  // Continue the system's radial map linearly from this boundary. This keeps
+  // stellar distance ratios intact even on a logarithmic planetary map.
+  if (d > edgeAu) return displayDistance(edgeAu, d0, blend) * (d / edgeAu);
   const log = logDistance(d, d0);
   return blend >= 1 ? log : d + blend * (log - d);
 }
 
 /** True distance that is drawn at display distance `y`. Inverse of {@link displayDistance}. */
-export function trueDistance(y: number, d0: number, blend: number): number {
+export function trueDistance(y: number, d0: number, blend: number, edgeAu = Infinity): number {
   if (blend <= 0 || y <= 0) return Math.max(0, y);
+  if (Number.isFinite(edgeAu)) {
+    const edge = displayDistance(edgeAu, d0, blend);
+    if (y > edge) return edgeAu * (y / edge);
+  }
   if (blend >= 1) return d0 * Math.expm1(y / d0);
   // Monotonic in d, so bisect. The blend lies between its linear part alone
   // and the identity, which brackets the answer tightly: (1 − blend)·d ≤ y ≤ d.

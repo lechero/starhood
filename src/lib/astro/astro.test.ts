@@ -118,6 +118,18 @@ describe('scale model', () => {
     }
   });
 
+  it('preserves stellar distance ratios and reverses zoom across the system edge', () => {
+    const edge = 115_000;
+    for (const blend of [0, 0.25, 0.8, 1]) {
+      const project = (au: number) => displayDistance(au, 0.08, blend, edge);
+      expect(project(560_000) / project(280_000)).toBeCloseTo(2, 10);
+      expect(project(edge)).toBe(displayDistance(edge, 0.08, blend));
+      for (const d of [14, 100_000, edge - 1, edge, edge + 1, 270_000, 10_000_000]) {
+        expect(trueDistance(project(d), 0.08, blend, edge) / d).toBeCloseTo(1, 9);
+      }
+    }
+  });
+
   it('is true scale near the star and compresses outward in log mode', () => {
     expect(displayDistance(1e-4, 0.1, 1)).toBeCloseTo(1e-4, 6);
     expect(displayDistance(100_000, 0.1, 1)).toBeLessThan(2);

@@ -9,6 +9,7 @@ import {
   MeshBasicMaterial,
   Points,
   PointsMaterial,
+  RepeatWrapping,
   SphereGeometry,
   SRGBColorSpace,
   type Texture,
@@ -36,11 +37,16 @@ export function createSky(dot: Texture, pixelRatio: number) {
     const y = band + (random() + random() + random() - 1.5) * 114;
     const r = 3 + random() ** 3 * 130;
     const color = i % 3 ? (Math.sin(t * 5) > 0 ? '45,81,144' : '90,63,148') : '0,1,7';
-    const halo = ctx.createRadialGradient(x, y, 0, x, y, r);
-    halo.addColorStop(0, 'rgba(' + color + ',0.055)');
-    halo.addColorStop(1, 'rgba(' + color + ',0)');
-    ctx.fillStyle = halo;
-    ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+    const paint = (centre: number) => {
+      const halo = ctx.createRadialGradient(centre, y, 0, centre, y, r);
+      halo.addColorStop(0, 'rgba(' + color + ',0.055)');
+      halo.addColorStop(1, 'rgba(' + color + ',0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(centre - r, y - r, 2 * r, 2 * r);
+    };
+    paint(x);
+    if (x < r) paint(x + canvas.width);
+    if (x + r > canvas.width) paint(x - canvas.width);
   }
   const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
   for (let i = 0; i < image.data.length; i += 4) {
@@ -52,6 +58,7 @@ export function createSky(dot: Texture, pixelRatio: number) {
   ctx.putImageData(image, 0, 0);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = RepeatWrapping;
   const dome = new Mesh(
     new SphereGeometry(80, 48, 32),
     new MeshBasicMaterial({ map: texture, side: BackSide, depthWrite: false, depthTest: false }),

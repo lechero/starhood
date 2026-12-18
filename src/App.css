@@ -399,3 +399,13 @@ button:disabled { opacity: 0.5; }
   .sh-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; }
   .sh-link svg { width: 21px; height: 21px; }
 }
+
+/* Let the sky extend under the phone navigation. */
+@media (max-width: 759px) {
+  body:has(.sh-viewer) .sh-header { background: linear-gradient(#030712aa, transparent); backdrop-filter: none; border: 0; pointer-events: none; }
+  .sh-header a { pointer-events: auto; }
+  .sh-viewer .sh-hud:not(.sh-flight) { top: max(60px, calc(env(safe-area-inset-top) + 50px)); }
+  .sh-viewer .sh-tool { height: 36px; padding: 0 10px; }
+  .sh-viewer .sh-time { bottom: 0; padding: 6px 10px; }
+  .sh-viewer .sh-camera { bottom: 94px; }
+}

@@ -90,6 +90,12 @@ export class LabelLayer {
     return base;
   }
 
+  /** The star field is always appended last and can be upgraded from the bundled sky. */
+  truncate(from: number) {
+    for (const slot of this.slots.splice(from)) slot.el.remove();
+    this.order = this.sortOrder();
+  }
+
   /** Show at most `max` labels of a group at once: the ones that win space first. */
   cap(group: string, max: number): void {
     this.caps.set(group, max);
