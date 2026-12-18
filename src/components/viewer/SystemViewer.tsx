@@ -426,7 +426,7 @@ export function SystemViewer(props: {
         role="application"
         aria-label={
           flight()
-            ? 'Ship simulator. W and S thrust, A and D yaw, I and K pitch, Q and E roll, C changes camera, M targets the Moon.'
+            ? 'Ship navigation. Choose a destination and drive setting, then execute. Space pauses or resumes the course.'
             : `3D view of the ${props.system.name} system. Drag to rotate, scroll to zoom, space to pause. Zoom out to reach the neighbouring stars.`
         }
         class="absolute inset-0 cursor-grab touch-none outline-none active:cursor-grabbing"
@@ -617,7 +617,6 @@ export function SystemViewer(props: {
       >
         {(status) => (
           <FlightDeck
-            system={props.system}
             status={status()}
             controls={controls!}
             onExit={exitFlight}

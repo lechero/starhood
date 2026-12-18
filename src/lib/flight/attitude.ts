@@ -22,12 +22,12 @@ export class Attitude {
     return Math.atan2(nose.y, nose.x);
   }
 
-  /** Post-multiply for local rotation. A bank changes the next pitch and yaw axes. */
-  rotate(pitch: number, yaw: number, roll: number) {
-    const angle = Math.hypot(pitch, yaw, roll);
-    if (!angle) return;
-    this.axis.set(roll, -pitch, yaw).normalize();
-    this.orientation.multiply(this.delta.setFromAxisAngle(this.axis, angle)).normalize();
+  /** Turn the nose through the shortest arc with the drive off. Derive
+   * orientation from progress so the same time always gives the same pose. */
+  turn(from: Vec3, to: Vec3, progress: number) {
+    this.orientation.setFromUnitVectors(this.axis.set(1, 0, 0), this.nose.fromArray(from).normalize());
+    this.delta.setFromUnitVectors(this.nose, this.axis.fromArray(to).normalize());
+    this.orientation.premultiply(new Quaternion().slerp(this.delta, progress));
   }
 
   /** The shortest rotation onto the velocity preserves bank through the poles. */
