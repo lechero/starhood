@@ -46,6 +46,8 @@ uniform float uOpacity;
 uniform float uPixelRatio;
 uniform vec3 uTarget;
 uniform float uReach;
+uniform float uRangeAu;
+attribute float aDistanceAu;
 uniform float uShrink;
 uniform float uCompress;
 attribute float aSky;
@@ -74,6 +76,8 @@ void main() {
   float inFront = smoothstep(-1.0, -0.78, mvPosition.z);
   vAlpha *= mix(1.0, 0.16, inFront * uCompress * uMix) * (1.0 - 0.3 * uCompress * uMix);
   // The sprite is wider than the star's disc, to leave room for a soft halo.
+  float beyond = smoothstep(1.0, 1.8, aDistanceAu / uRangeAu);
+  vAlpha *= 1.0 - 0.94 * beyond * uMix * uCompress;
   gl_PointSize = drawn * 2.6 * uPixelRatio;
   vColor = aColor;
   #include <logdepthbuf_vertex>
@@ -185,6 +189,7 @@ export class StarFieldLayer {
     // ── Points ────────────────────────────────────────────────────────────
     const geometry = this.track(new BufferGeometry());
     geometry.setAttribute('position', new BufferAttribute(this.pos, 3));
+    geometry.setAttribute('aDistanceAu', new BufferAttribute(new Float32Array(this.distAu), 1));
     geometry.setAttribute('aSky', new BufferAttribute(sky, 1));
     geometry.setAttribute('aMap', new BufferAttribute(this.mapPx, 1));
     geometry.setAttribute('aColor', new BufferAttribute(colors, 3));
@@ -198,6 +203,7 @@ export class StarFieldLayer {
           uPixelRatio: { value: 1 },
           uTarget: { value: new Vector3() },
           uReach: { value: 1 },
+          uRangeAu: { value: 1 },
           uShrink: { value: 1 },
           uCompress: { value: 0 },
         },
@@ -332,6 +338,7 @@ export class StarFieldLayer {
     target: ArrayLike<number>,
     reach: number,
     compress: number,
+    rangeAu: number,
   ): void {
     const u = this.material.uniforms;
     u.uMix.value = map;
@@ -339,6 +346,7 @@ export class StarFieldLayer {
     u.uPixelRatio.value = pixelRatio;
     (u.uTarget.value as Vector3).set(target[0], target[1], target[2]);
     u.uReach.value = reach;
+    u.uRangeAu.value = rangeAu;
     // How much of the view the close neighbourhood fills. Pulled far back, thousands of
     // stars share the screen: each is drawn smaller, and the stalks, which only read
     // when they are spread out, bow out.

@@ -1,12 +1,16 @@
 import { useNavigate } from '@solidjs/router';
 import { Show, createEffect, createMemo, createSignal, createStore } from 'solid-js';
 
+import { Glyph } from '~/components/ui/icons';
 import type { DistanceMode, Engine, EngineSnapshot, Layers, SizeMode } from '~/engine';
+import type { FlightControls, FlightSnapshot } from '~/engine/flight';
 import { PC_AU } from '~/lib/astro/constants';
 import { jdFromUnixMs } from '~/lib/astro/time';
 import type { StarField, StarSystem } from '~/lib/astro/types';
+import { launchable } from '~/lib/flight/simulation';
 import { getSystem } from '~/lib/catalog';
 import { BodyList } from './BodyList';
+import { FlightDeck } from './FlightDeck';
 import { InfoPanel } from './InfoPanel';
 import { NeighbourList } from './NeighbourList';
 import {
@@ -29,15 +33,16 @@ import { DEFAULT_RATE_INDEX, RATES, TimeBar } from './TimeBar';
 const DEFAULTS = {
   playing: true,
   reverse: false,
-  distance: 'linear' as DistanceMode,
+  distance: 'log' as DistanceMode,
   size: 'enlarged' as SizeMode,
-  layers: { orbits: true, labels: true, regions: true, grid: false, stars: true } as Layers,
+  layers: { orbits: true, labels: true, regions: true, grid: false, minor: false, stars: true } as Layers,
 };
 
 /** How long one system's last frame stays up while the next system's view fades in over it. */
 const HANDOVER_MS = 700;
 
-const primaryId = (system: StarSystem) => (system.bodies.find((b) => b.parentId === null) ?? system.bodies[0])?.id ?? '';
+const primaryId = (system: StarSystem) =>
+  (system.bodies.find((b) => b.parentId === null) ?? system.bodies[0])?.id ?? '';
 
 /** Apoapsis of the outermost planet, AU. Zero when the system has none. */
 function planetReach(system: StarSystem): number {
@@ -143,6 +148,25 @@ export function SystemViewer(props: {
   /** Whether the view is inside the system or out among its neighbours. */
   const [scope, setScope] = createSignal<'system' | 'stars'>('system');
   const [travelling, setTravelling] = createSignal(false);
+  const [flight, setFlight] = createSignal<FlightSnapshot | null>(null);
+  let controls: FlightControls | undefined;
+  const [listOpen, setListOpen] = createSignal<boolean | null>(null);
+  const [panel, setPanel] = createSignal<'layers' | 'info' | null>(null);
+
+  const closePanels = () => {
+    setPanel(null);
+    setStarId(null);
+    if (window.innerWidth < 760) setListOpen(null);
+  };
+  const pickBody = (id: string) => {
+    closePanels();
+    setFocusId(id);
+    if (window.innerWidth >= 760) setPanel('info');
+  };
+  const pickStar = (id: string | null) => {
+    closePanels();
+    setStarId(id);
+  };
 
   const [rateIndex, setRateIndex] = createSignal(() => suggestedRateIndex(props.system));
 
@@ -192,7 +216,7 @@ export function SystemViewer(props: {
             setSettings((s) => {
               s.distance = arrival.settings.distance;
               s.size = arrival.settings.size;
-              s.layers = { ...arrival.settings.layers };
+              Object.assign(s.layers, arrival.settings.layers);
             });
           }
           const known = peekStarField(system.id);
@@ -211,8 +235,8 @@ export function SystemViewer(props: {
             stars: known,
             arrive: arrival?.view,
             onSnapshot,
-            onPick: setFocusId,
-            onPickStar: setStarId,
+            onPick: pickBody,
+            onPickStar: pickStar,
           });
           instance = created;
           setEngine(created);
@@ -242,6 +266,8 @@ export function SystemViewer(props: {
       return () => {
         disposed = true;
         instance?.dispose();
+        controls = undefined;
+        setFlight(null);
         retire(canvas, hasArrival());
         setEngine(null);
         setSnapshot(null);
@@ -279,10 +305,11 @@ export function SystemViewer(props: {
         settings.layers.labels,
         settings.layers.regions,
         settings.layers.grid,
+        settings.layers.minor,
         settings.layers.stars,
       ] as const,
-    ([e, orbits, labelsOn, regions, grid, stars]) => {
-      e?.setLayers({ orbits, labels: labelsOn, regions, grid, stars });
+    ([e, orbits, labelsOn, regions, grid, minor, stars]) => {
+      e?.setLayers({ orbits, labels: labelsOn, regions, grid, minor, stars });
     },
   );
   createEffect(
@@ -305,7 +332,9 @@ export function SystemViewer(props: {
     if (!e || !star || travelling()) return;
     setTravelling(true);
     // Fetch the destination while the camera is on its way, so the hand-over takes one frame.
-    const ready = Promise.all([star.id === 'sol' ? null : getSystem(star.id), loadStarField(star.id)]).catch(() => null);
+    const ready = Promise.all([star.id === 'sol' ? null : getSystem(star.id), loadStarField(star.id)]).catch(
+      () => null,
+    );
     const view = await e.travelTo(star.id);
     if (!view) return setTravelling(false);
     await ready;
@@ -314,31 +343,67 @@ export function SystemViewer(props: {
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === ' ') {
+    if (controls) return;
+    if (event.key === ' ' && event.target === viewport) {
       event.preventDefault();
       setSettings((s) => {
         s.playing = !s.playing;
       });
     } else if (event.key === 'Escape') {
-      setStarId(null);
+      closePanels();
     }
   };
 
+  const launch = () => {
+    const e = engine();
+    if (!e || controls || travelling()) return;
+    const site = props.system.bodies.find((b) => b.id === focusId() && launchable(b));
+    closePanels();
+    controls = e.launch(site?.id ?? 'earth', setFlight);
+    viewport.focus();
+  };
+  const exitFlight = () => {
+    controls?.exit();
+    controls = undefined;
+    setFlight(null);
+    viewport.focus();
+  };
+
   const goHome = () => {
-    setStarId(null);
+    closePanels();
     setFocusId(primaryId(props.system));
-    engine()?.frameExtent(presets()[0]?.au ?? 1);
+    engine()?.resetView();
+  };
+
+  const showPreset = (preset: ViewPreset) => {
+    closePanels();
+    if (preset.stars && !live.layers.stars) {
+      live.layers.stars = true;
+      setSettings((s) => void (s.layers.stars = true));
+    }
+    setFocusId(primaryId(props.system));
+    engine()?.frameExtent(preset.au);
+  };
+  const nearby = createMemo(() => presets().find((p) => p.stars));
+  const togglePanel = (next: 'layers' | 'info') => {
+    const open = panel() !== next;
+    closePanels();
+    if (open) setPanel(next);
   };
 
   return (
-    <main class="fixed inset-0 overflow-hidden">
+    <main class="sh-viewer absolute inset-0 overflow-hidden" onKeyDown={onKeyDown}>
       <div
         ref={(el) => (viewport = el)}
         tabindex="0"
         role="application"
-        aria-label={`3D view of the ${props.system.name} system. Drag to rotate, scroll to zoom, space to pause. Zoom out to reach the neighbouring stars.`}
+        aria-label={
+          flight()
+            ? 'Ship simulator. Use W and S for thrust, A and D to turn, space to pause.'
+            : `3D view of the ${props.system.name} system. Drag to rotate, scroll to zoom, space to pause. Zoom out to reach the neighbouring stars.`
+        }
         class="absolute inset-0 cursor-grab touch-none outline-none active:cursor-grabbing"
-        onKeyDown={onKeyDown}
+        onPointerDown={closePanels}
       >
         <div ref={(el) => (labels = el)} class="pointer-events-none absolute inset-0 overflow-hidden" />
       </div>
@@ -351,93 +416,173 @@ export function SystemViewer(props: {
         </div>
       </Show>
 
-      {/* Heads-up display. The wrapper ignores the pointer so the scene stays draggable between panels. */}
-      <div class="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-3 p-3 pt-16">
-        <div class="flex min-h-0 flex-1 items-start justify-between gap-3">
-          <div class="hidden max-h-full min-h-0 md:flex">
-            <Show
-              when={scope() === 'stars' && settings.layers.stars && field()}
-              fallback={<BodyList system={props.system} focusId={focusId()} onFocus={setFocusId} />}
-            >
-              {(stars) => (
-                <NeighbourList
-                  systemName={props.system.name}
-                  stars={neighbours()}
-                  shown={stars().ids.length}
-                  catalogued={stars().catalogued}
-                  selectedId={starId()}
-                  onSelect={setStarId}
-                  onHome={goHome}
-                />
-              )}
+      <Show
+        when={flight()}
+        fallback={
+          <div class="sh-hud">
+            <Show when={props.system.id === 'sol'}>
+              <button type="button" class="sh-mode" disabled={!engine() || travelling()} onClick={launch}>
+                <Glyph name="rocket" size={19} /> Ship simulator
+              </button>
             </Show>
-          </div>
-          <div class="ml-auto flex max-h-full flex-col gap-3 overflow-y-auto">
-            {/* First in the column: it is what was just picked, and its button must not be below the fold. */}
-            <Show when={selected()}>
-              {(star) => (
-                <StarCard
-                  star={star()}
-                  systemName={props.system.name}
-                  travelling={travelling()}
-                  onTravel={() => void travel()}
-                  onClose={() => setStarId(null)}
-                />
-              )}
-            </Show>
-            <ScalePanel
-              distance={settings.distance}
-              size={settings.size}
-              layers={settings.layers}
-              presets={presets()}
-              onDistance={(mode) => {
-                live.distance = mode;
-                setSettings((s) => void (s.distance = mode));
-              }}
-              onSize={(mode) => {
-                live.size = mode;
-                setSettings((s) => void (s.size = mode));
-              }}
-              onLayer={(key, on) => {
-                live.layers[key] = on;
-                setSettings((s) => void (s.layers[key] = on));
-                // A star that is no longer drawn cannot stay picked.
-                if (key === 'stars' && !on) setStarId(null);
-              }}
-              onPreset={(preset) => {
-                if (preset.stars && !live.layers.stars) {
-                  live.layers.stars = true;
-                  setSettings((s) => void (s.layers.stars = true));
+            <aside class={['sh-list', { 'is-open': listOpen() === true, 'is-closed': listOpen() === false }]}>
+              <Show
+                when={scope() === 'stars' && settings.layers.stars && field()}
+                fallback={
+                  <BodyList
+                    system={props.system}
+                    focusId={focusId()}
+                    onFocus={pickBody}
+                    onCollapse={() => setListOpen(false)}
+                    onStars={nearby() ? () => showPreset(nearby()!) : undefined}
+                  />
                 }
-                setFocusId(primaryId(props.system));
-                engine()?.frameExtent(preset.au);
+              >
+                {(stars) => (
+                  <NeighbourList
+                    systemName={props.system.name}
+                    stars={neighbours()}
+                    shown={stars().ids.length}
+                    catalogued={stars().catalogued}
+                    selectedId={starId()}
+                    onSelect={pickStar}
+                    onHome={goHome}
+                  />
+                )}
+              </Show>
+            </aside>
+            <button
+              type="button"
+              class="sh-list-open sh-tool panel"
+              aria-label="Show system objects"
+              onClick={() => {
+                closePanels();
+                setListOpen(true);
               }}
-            />
-            <Show when={!selected()}>
-              <div class="hidden sm:block">
+            >
+              <Glyph name="panel" /> <span class="hidden sm:inline">Objects</span>
+            </button>
+            <div class="sh-tools">
+              <button
+                type="button"
+                class="sh-tool panel"
+                aria-pressed={panel() === 'layers' ? 'true' : 'false'}
+                onClick={() => togglePanel('layers')}
+              >
+                <Glyph name="layers" /> Layers <Glyph name="down" size={14} />
+              </button>
+              <button
+                type="button"
+                class="sh-tool panel"
+                title="Body details"
+                aria-label="Body details"
+                aria-pressed={panel() === 'info' ? 'true' : 'false'}
+                onClick={() => togglePanel('info')}
+              >
+                <Glyph name="info" />
+              </button>
+            </div>
+            <div class="sh-detail">
+              <Show when={selected()}>
+                {(star) => (
+                  <StarCard
+                    star={star()}
+                    systemName={props.system.name}
+                    travelling={travelling()}
+                    onTravel={() => void travel()}
+                    onClose={closePanels}
+                  />
+                )}
+              </Show>
+              <Show when={panel() === 'layers'}>
+                <ScalePanel
+                  distance={settings.distance}
+                  size={settings.size}
+                  layers={settings.layers}
+                  presets={presets()}
+                  onDistance={(mode) => {
+                    live.distance = mode;
+                    setSettings((s) => void (s.distance = mode));
+                  }}
+                  onSize={(mode) => {
+                    live.size = mode;
+                    setSettings((s) => void (s.size = mode));
+                  }}
+                  onLayer={(key, on) => {
+                    live.layers[key] = on;
+                    setSettings((s) => void (s.layers[key] = on));
+                    // A star that is no longer drawn cannot stay picked.
+                    if (key === 'stars' && !on) setStarId(null);
+                  }}
+                  onPreset={showPreset}
+                />
+              </Show>
+              <Show when={panel() === 'info'}>
                 <InfoPanel system={props.system} focusId={focusId()} />
-              </div>
-            </Show>
+              </Show>
+            </div>
+            <div class="sh-camera panel">
+              <button
+                class="sh-icon"
+                type="button"
+                title="Zoom in"
+                aria-label="Zoom in"
+                onClick={() => engine()?.zoom(0.65)}
+              >
+                <Glyph name="plus" />
+              </button>
+              <button
+                class="sh-icon"
+                type="button"
+                title="Zoom out"
+                aria-label="Zoom out"
+                onClick={() => engine()?.zoom(1 / 0.65)}
+              >
+                <Glyph name="minus" />
+              </button>
+              <button class="sh-icon" type="button" title="Reset view" aria-label="Reset view" onClick={goHome}>
+                <Glyph name="focus" />
+              </button>
+              <button
+                class="sh-icon"
+                type="button"
+                title="Toggle fullscreen"
+                aria-label="Toggle fullscreen"
+                onClick={() =>
+                  void (document.fullscreenElement
+                    ? document.exitFullscreen()
+                    : document.documentElement.requestFullscreen?.())
+                }
+              >
+                <Glyph name="expand" />
+              </button>
+            </div>
+            <div class="sh-scale">
+              <ScaleBar snapshot={snapshot()} logarithmic={settings.distance === 'log'} />
+            </div>
+            <TimeBar
+              jd={snapshot()?.jd ?? null}
+              playing={settings.playing}
+              reverse={settings.reverse}
+              rateIndex={rateIndex()}
+              onPlaying={(playing) => setSettings((s) => void (s.playing = playing))}
+              onReverse={(reverse) => setSettings((s) => void (s.reverse = reverse))}
+              onRateIndex={setRateIndex}
+              onNow={() => engine()?.setJd(jdFromUnixMs(Date.now()))}
+            />
           </div>
-        </div>
-
-        <div class="flex items-end justify-between gap-3">
-          <div class="hidden w-56 sm:block">
-            <ScaleBar snapshot={snapshot()} logarithmic={settings.distance === 'log'} />
-          </div>
-          <TimeBar
-            jd={snapshot()?.jd ?? null}
-            playing={settings.playing}
-            reverse={settings.reverse}
-            rateIndex={rateIndex()}
-            onPlaying={(playing) => setSettings((s) => void (s.playing = playing))}
-            onReverse={(reverse) => setSettings((s) => void (s.reverse = reverse))}
-            onRateIndex={setRateIndex}
-            onNow={() => engine()?.setJd(jdFromUnixMs(Date.now()))}
+        }
+      >
+        {(status) => (
+          <FlightDeck
+            system={props.system}
+            status={status()}
+            controls={controls!}
+            onExit={exitFlight}
+            onZoom={(factor) => engine()?.zoom(factor)}
           />
-          <div class="hidden w-56 lg:block" />
-        </div>
-      </div>
+        )}
+      </Show>
     </main>
   );
 }

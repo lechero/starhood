@@ -26,6 +26,7 @@ const LAYERS: { key: keyof Layers; label: string }[] = [
   { key: 'orbits', label: 'Orbits' },
   { key: 'labels', label: 'Labels' },
   { key: 'regions', label: 'Belts and clouds' },
+  { key: 'minor', label: 'Dwarfs and comets' },
   { key: 'grid', label: 'Distance rings' },
   { key: 'stars', label: 'Neighbouring stars' },
 ];
@@ -55,7 +56,7 @@ export function ScalePanel(props: {
         <Segmented label="Size scale" value={props.size} options={SIZE} onChange={props.onSize} />
         <Hint>
           {props.size === 'enlarged'
-            ? 'Bodies and moon orbits are enlarged to be visible, and are not to scale with distances.'
+            ? 'Bodies and moon orbits are enlarged. At wide zoom, planets act as map symbols.'
             : 'Real radii. At this scale bodies are specks, so each is marked with a dot.'}
         </Hint>
       </Field>

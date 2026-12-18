@@ -148,12 +148,10 @@ export class SystemLayout {
     return Math.hypot(this.abs[o], this.abs[o + 1], this.abs[o + 2]);
   }
 
-  update(jd: number, blend: ScaleBlend): void {
+  /** Evaluate only the ephemeris for physics substeps, without any visual scaling. */
+  updatePositions(jd: number): void {
     this.jd = jd;
-    this.blend = blend;
-    const { nodes, rel, abs, pos, radius, orbitScale, ecc } = this;
-
-    // 1. True positions from the orbital elements.
+    const { nodes, rel, abs, ecc } = this;
     for (const node of nodes) {
       const o = node.index * 3;
       const orbit = node.body.orbit;
@@ -172,8 +170,13 @@ export class SystemLayout {
       abs[o + 1] = (node.parent >= 0 ? abs[p + 1] : 0) + rel[o + 1];
       abs[o + 2] = (node.parent >= 0 ? abs[p + 2] : 0) + rel[o + 2];
     }
+  }
 
-    // 2. Display positions and radii.
+  update(jd: number, blend: ScaleBlend): void {
+    this.updatePositions(jd);
+    this.blend = blend;
+    const { nodes, rel, abs, pos, radius, orbitScale } = this;
+
     const s = (this.enlargement = this.fitEnlargement(blend.distance));
     // Distance from the primary of the depth-1 ancestor: sets the local scale for a whole moon system.
     const anchor = new Float64Array(nodes.length);

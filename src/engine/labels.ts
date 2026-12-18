@@ -114,9 +114,10 @@ export class LabelLayer {
     s.wanted = wanted;
   }
 
-  commit(): void {
+  commit(viewportWidth: number): void {
     const taken: number[] = []; // flat [left, top, right, bottom]
     const free = (left: number, right: number, top: number, bottom: number) => {
+      if (left < 0 || right > viewportWidth) return false;
       for (let k = 0; k < taken.length; k += 4) {
         if (left < taken[k + 2] && right > taken[k] && top < taken[k + 3] && bottom > taken[k + 1]) return false;
       }

@@ -89,11 +89,17 @@ export function makeSurfaceTexture(body: Body): Texture {
       const u = px / WIDTH;
       let c: Rgb;
       switch (body.look) {
+        case 'star': {
+          const heat = fbm(u, v, 18, 9, seed, 6);
+          const granules = fbm(u, v, 152, 74, seed + 3, 3);
+          c = mix([255, 110, 10], [255, 255, 205], clamp01(heat * 1.1 + granules - 0.42));
+          break;
+        }
         case 'banded': {
           const wobble = fbm(u, v, 6, 5, seed, 4) - 0.5;
-          const band = 0.5 + 0.5 * Math.sin(v * 34 + wobble * 3.2 + (seed % 7));
+          const band = 0.5 + 0.5 * Math.sin(v * 48 + wobble * 2.1 + (seed % 7));
           const fine = fbm(u, v, 24, 40, seed + 77, 3) - 0.5;
-          c = mix(base, second, clamp01(band * band * 0.85 + fine * 0.35));
+          c = mix(base, second, clamp01(band * band * 0.95 + fine * 0.65));
           break;
         }
         case 'cloudy': {
@@ -187,4 +193,54 @@ export function makeGlowTexture(core = 0.1): Texture {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   return texture;
+}
+
+/** Limb darkening and a ragged corona, painted in the plane facing the observer. */
+export function makeCorona(): Texture {
+  const size = 768;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const image = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = x - size / 2;
+      const dy = y - size / 2;
+      const r = Math.hypot(dx, dy) * 12 / size;
+      const u = Math.atan2(dy, dx) / (Math.PI * 2);
+      const ray = fbm(u, r, 96, 7, 17, 4);
+      const t = Math.max(0, r - 1);
+      const strength = 1.6 * Math.exp(-t * 13) * ray + 0.37 * Math.exp(-t * 2.6) + 0.16 * Math.exp(-t * 0.84);
+      const i = (y * size + x) * 4;
+      image.data[i] = 255;
+      image.data[i + 1] = 95 + 108 * Math.exp(-t * 6);
+      image.data[i + 2] = 24 + 55 * Math.exp(-t * 20);
+      image.data[i + 3] = 255 * strength * clamp01(6 - r);
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  return new CanvasTexture(canvas);
+}
+
+/** A translucent illustrative cloud deck above the static Blue Marble surface. */
+export function makeCloudTexture(): Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
+  const ctx = canvas.getContext('2d')!;
+  const image = ctx.createImageData(WIDTH, HEIGHT);
+  for (let y = 0; y < HEIGHT; y++) {
+    for (let x = 0; x < WIDTH; x++) {
+      const u = x / WIDTH;
+      const v = y / HEIGHT;
+      const wind = fbm(u, v, 12, 6, 82, 4) - 0.5;
+      const clouds = fbm(u + wind * 0.1, v + wind * 0.17, 18, 19, 203, 5);
+      const alpha = clamp01((clouds - 0.49) * 3.8) * clamp01(Math.sin(Math.PI * v) * 2);
+      const i = (y * WIDTH + x) * 4;
+      image.data[i] = image.data[i + 1] = image.data[i + 2] = 255;
+      image.data[i + 3] = 180 * alpha;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  return new CanvasTexture(canvas);
 }

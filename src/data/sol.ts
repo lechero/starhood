@@ -558,7 +558,7 @@ export const sol: StarSystem = {
 
 /** How Sol is first framed, and the jumps offered from there (true radius, AU). */
 export const solView = {
-  frameAu: 5.8,
+  frameAu: 14,
   presets: [
     { label: 'Inner planets', au: 1.8 },
     { label: 'Planets', au: 32 },

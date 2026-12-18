@@ -82,6 +82,9 @@ Zooming out of a system does not end at its edge: the same view carries on to th
 
 ## Motion
 
+The [Starhood MVP](../MVP-STARHOOD.md) documents the explorer controls and the playable ship simulator.
+In flight the ship responds to gravity from bodies with known masses. The planets and moons keep their prescribed paths.
+
 Positions are analytic Kepler orbits evaluated at a simulation clock (Julian date), so time can run at any rate,
 backwards, or jump, with no accumulated error. Planet elements are JPL's approximate elements with secular rates;
 the Moon uses mean elements with precessing node and perigee. Other moons have real size, shape, period and orbital
@@ -167,7 +170,7 @@ show what is running; `task image:run` runs the production image locally on port
 | 3   | Sol in 3D: bodies, moons, orbits, asteroid and Kuiper belts, Oort cloud, time and scale controls   | done   |
 | 4   | Database, NASA ingest, catalog page, any system in the viewer                                      | done   |
 | 5   | Neighbourhood: nearby stars (CNS5) as a navigable star field beyond the Oort cloud, travel between systems | done |
-| 6   | Fidelity: surface textures loaded on focus, moon ephemerides (Horizons), small bodies (SBDB)       | later  |
+| 6   | Fidelity: Earth close-up texture, moon ephemerides (Horizons), small bodies (SBDB)               | Earth done, others later  |
 | 7   | N-body mode for perturbations and close encounters; binary and multi-star systems                  | later  |
 | 8   | Deployment: Docker image on the hardlysimple k3s cluster (`task deploy`); scheduled ingest         | deploy done, scheduled ingest later |
 
@@ -180,8 +183,6 @@ show what is running; `task image:run` runs the production image locally on port
   would need the archive's name-resolution table.
 - Background refresh assumes a long-lived server process. On serverless hosting, run `pnpm ingest` on a schedule
   instead (phase 8).
-- The HUD is laid out for desktop and tablet; on phones the body list, neighbour list and info panel are
-  hidden, and the scale panel covers much of the map.
 - The star catalogue is complete only to 25 parsecs (about 80 light years) from Sol. Around a distant system the
   map shows other planet hosts and nothing else, which says where surveys looked, not where stars are.
 - Stars sit at their catalogue positions; proper motion is not applied, so the map does not change with the clock.
