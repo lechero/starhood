@@ -189,3 +189,77 @@ it('separates co-located ship hit targets on a phone', () => {
     occupied.push({ x, y, radius: 25 });
   }
 });
+
+describe('fleet routes and sensors', () => {
+  it('preserves future plans while switching ships and discards stale refill forecasts', () => {
+    const fleet = fleetAtEarth();
+    const nav = fleet.selected.guidance;
+    finish();
+    fleet.execute(true);
+    const sim = fleet.selected.simulation;
+    const departure = structuredClone(sim.state);
+    const moon = sim.course!;
+    nav.append();
+    const stale = WorkerStub.instances.at(-1)!;
+    expect(stale.order.state).toEqual(moon.samples.at(-1));
+    expect(stale.order.origin).toBe('moon');
+    expect(stale.order.stationSlot).toBe(moon.slot);
+    expect(stale.order.fuel).toBeLessThan(sim.fuel);
+    nav.toggleRefuel();
+    expect(WorkerStub.instances.at(-1)!.order.fuel).toBe(sim.fuel);
+    stale.finish();
+    expect(nav.course).toBeNull();
+    nav.discard();
+    expect(sim.route[0].refuel).toBe(false);
+    nav.append();
+    nav.plan('mars', 3);
+    finish();
+    nav.scrub(0.5);
+    expect(fleet.snapshot().state.elapsed).toBeGreaterThan(moon.arrival);
+    expect(sim.state).toEqual(departure);
+    expect(fleet.pulse()).toBe(false);
+    fleet.select(2);
+    fleet.select(1);
+    expect(nav.appending).toBe(true);
+    fleet.execute(true);
+    const mars = sim.route[1].course;
+    expect(nav.target).toBe('moon');
+    fleet.select(2);
+    fleet.selected.guidance.plan('jupiter', 1.5);
+    finish();
+    const t = (mars.brake + mars.arrival) / 2;
+    fleet.selected.guidance.scrub(t / fleet.selected.guidance.course!.arrival);
+    const preview = fleet.snapshot();
+    expect(preview.ships[0].position).toEqual(sampleCourse(mars, preview.state.elapsed).position);
+    expect(preview.ships[0].burn).toBeGreaterThan(0);
+    fleet.execute(false);
+    fleet.clock.rate = t * 10;
+    fleet.clock.advance(0.1);
+    fleet.select(1);
+    expect(fleet.snapshot()).toMatchObject({ target: 'mars', legIndex: 1, reference: 'moon', drive: 3 });
+    nav.plan('venus', 2);
+    nav.discard();
+    expect(sim.route).toHaveLength(2);
+    expect(nav.target).toBe('mars');
+  });
+
+  it('keeps pulse cooldown per ship on the live clock, including while paused', () => {
+    const fleet = fleetAtEarth();
+    finish();
+    fleet.execute(true);
+    expect(fleet.pulse()).toBe(true);
+    const first = fleet.snapshot().sensors;
+    expect(first.echoCount).toBe(1);
+    fleet.clock.advance(0.1);
+    expect(fleet.pulse()).toBe(false);
+    expect(fleet.snapshot().sensors.cooldown).toBe(first.cooldown);
+    fleet.select(2);
+    expect(fleet.snapshot().sensors.contacts[0].source).toBe('Pulse');
+    expect(fleet.pulse()).toBe(true);
+    fleet.select(1);
+    fleet.togglePause();
+    fleet.clock.rate = 300000;
+    fleet.clock.advance(0.1);
+    expect(fleet.pulse()).toBe(true);
+  });
+});

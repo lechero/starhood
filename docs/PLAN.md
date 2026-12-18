@@ -86,7 +86,9 @@ Zooming out of a system does not end at its edge: the same view carries on to th
 The [Starhood MVP](../MVP-STARHOOD.md) documents the explorer, 2D navigation chart and powered rendezvous planner.
 Select a ship on the 2D chart, queue its trip while paused and run multiple orders on the shared fleet clock. Each ship budgets propellant for a departure burn and a capture burn separated by a long coast under gravity. The chart traces the moving origin and destination. The planner matches the future position and velocity of an orbiting station, where ships can refuel. Select **Long coast** to compare travel time and arrival reserves.
 
-Positions are analytic Kepler orbits evaluated at a simulation clock (Julian date), so time can run at any rate,
+Use **+ Add leg** to build an itinerary from each predicted docking state. **Route** shows all stops in a shared Sun-relative frame, including planned refills. The fleet clock processes arrivals and fuel changes across time jumps. Passive sensors detect drive burns farther away than quiet ships. An active pulse records nearby positions and reveals the sender to listeners over a wider area. The friendly fleet remains selectable regardless of detection.
+
+Body positions are analytic Kepler orbits evaluated at a simulation clock (Julian date), so time can run at any rate,
 backwards, or jump, with no accumulated error. Planet elements are JPL's approximate elements with secular rates;
 the Moon uses mean elements with precessing node and perigee. Other moons have real size, shape, period and orbital
 plane, but their phase along the orbit is illustrative until an ephemeris source is wired in (phase 6).

@@ -4,6 +4,7 @@ import { Propagator } from '../lib/flight/propagator';
 import { FlightClock, FlightSimulation, driveAt, orient } from '../lib/flight/simulation';
 import { Attitude } from '../lib/flight/attitude';
 import { Navigation } from './guidance';
+import { type Pulse, readSensors, recharge, transmit } from '../lib/flight/sensors';
 
 const names = ['Aster', 'Vega', 'Lyra', 'Orion', 'Nova', 'Atlas', 'Echo', 'Cygnus'];
 const colours = ['#7fe7ff', '#c4a4ff', '#7bf4bd', '#ff96af', '#ffd182', '#9aafff', '#fd98ec', '#b9ed75'];
@@ -14,6 +15,7 @@ interface Vessel {
   colour: string;
   simulation: FlightSimulation;
   guidance: Navigation;
+  pulse: Pulse | null;
 }
 
 /** One live clock, independent confirmed orders and a single active planning
@@ -41,12 +43,12 @@ export class Fleet {
     // Separate ships around the parking orbit, even with a common launch site.
     const heading = Math.PI / 3 + (id - 1) * Math.PI * (3 - Math.sqrt(5));
     const simulation = new FlightSimulation(this.system, site, this.epoch, this.clock, heading);
-    const guidance = new Navigation(simulation, this.wake, false);
-    if (id > 1 && site === 'earth') guidance.target = 'mars';
+    const guidance = new Navigation(simulation, this.wake, false, id > 1 && site === 'earth' ? 'mars' : undefined);
     return {
       id,
       simulation,
       guidance,
+      pulse: null,
       name: names[id - 1] ?? 'Ship ' + id,
       colour: colours[(id - 1) % colours.length],
     };
@@ -74,6 +76,10 @@ export class Fleet {
     const { id, simulation, guidance } = this.selected;
     guidance.clear();
     this.clock.ships.delete(simulation);
+    for (const ship of this.ships) {
+      ship.pulse?.echoes.delete(id);
+      ship.pulse?.heardBy.delete(id);
+    }
     const ship = this.create(simulation.launchSite, id);
     this.ships[id - 1] = ship;
     this.selected = ship;
@@ -101,9 +107,38 @@ export class Fleet {
     if (this.selected.guidance.execute(true) && !hold) this.run();
   }
 
+  private signals() {
+    return this.ships.map(({ id, simulation, pulse }) => ({
+      id,
+      position: simulation.state.position,
+      burn: simulation.burn,
+      pulse,
+    }));
+  }
+
+  pulse() {
+    const { elapsed } = this.clock;
+    if (this.selected.guidance.forecasting || recharge(this.selected.pulse, elapsed)) return false;
+    const signals = this.signals();
+    this.selected.pulse = transmit(signals[this.selected.id - 1], signals, elapsed);
+    return true;
+  }
+
+  setRefuel(index: number, enabled: boolean) {
+    if (this.selected.guidance.planning) return false;
+    this.clock.paused = true;
+    return this.selected.simulation.setRefuel(index, enabled);
+  }
+
+  removeLast() {
+    if (this.selected.guidance.planning) return;
+    this.clock.paused = true;
+    this.selected.simulation.removeLast();
+  }
+
   snapshot() {
     const status = this.selected.guidance.snapshot();
-    const ships = this.ships.map(({ id, name, colour, simulation: sim, guidance }) => {
+    const ships = this.ships.map(({ id, name, colour, simulation: sim, guidance, pulse }) => {
       const course = sim.course;
       let position = sim.state.position;
       let heading = sim.attitude.heading;
@@ -112,13 +147,14 @@ export class Fleet {
         position = status.state.position;
         heading = status.heading;
         burn = status.burn;
-      } else if (status.preview) {
+      } else if (status.preview || status.appending) {
         const t = status.state.elapsed;
         position = sim.stateAt(t, this.previewGravity).position;
-        if (course) {
-          orient(this.previewAttitude, course, t);
+        const leg = sim.courseAt(t);
+        if (leg) {
+          orient(this.previewAttitude, leg, t);
           heading = this.previewAttitude.heading;
-          burn = driveAt(course, t);
+          burn = driveAt(leg, t);
         } else heading += ((t - this.clock.elapsed) * 2 * Math.PI) / sim.period;
       }
       return {
@@ -129,17 +165,22 @@ export class Fleet {
         heading,
         burn,
         course,
+        route: sim.route,
+        legIndex: sim.legIndex,
         fuel: sim.fuel,
+        lastPulse: pulse?.time ?? null,
         reference: sim.reference.id,
         phase: sim.phase,
         draft: guidance.planning,
         target: guidance.target,
         drive: guidance.drive,
-        queued: !!course && course.samples[0].elapsed === this.clock.elapsed && this.clock.paused,
+        queued: !!course && sim.route[0].course.samples[0].elapsed === this.clock.elapsed && this.clock.paused,
         remaining: course ? Math.max(0, course.arrival - this.clock.elapsed) : 0,
       };
     });
-    return { ...status, ships, selected: this.selected.id, underway: this.underway };
+    const signals = this.signals();
+    const sensors = readSensors(signals[this.selected.id - 1], signals, this.clock.elapsed);
+    return { ...status, ships, selected: this.selected.id, underway: this.underway, sensors };
   }
 
   dispose() {

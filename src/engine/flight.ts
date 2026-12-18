@@ -37,6 +37,11 @@ export interface FlightControls {
   discard(): void;
   restart(): void;
   refuel(): void;
+  append(): void;
+  toggleRefuel(): void;
+  setRefuel(index: number, enabled: boolean): boolean;
+  removeLast(): void;
+  pulse(): void;
   suspend(): void;
   resume(): void;
   exit(): void;
@@ -175,12 +180,13 @@ export class FlightLayer {
       jet.position.x = -0.92 - len / 2;
     }
     const { gravity } = sim;
-    const target = gravity.layout.indexOf(this.guidance.target);
+    // The 3D camera stays at the live ship while planning a future leg.
+    const target = gravity.layout.indexOf(this.guidance.appending ? sim.course!.target : this.guidance.target);
     const origin = gravity.position(3 * gravity.layout.indexOf(sim.reference.id));
     this.target.label.data = gravity.layout.nodes[target].body.name;
     this.target.place(subtract(gravity.position(target * 3), origin), this.origin, distance, camera, width, height);
 
-    const course = this.guidance.course;
+    const course = this.guidance.appending ? sim.course : this.guidance.course;
     this.route.visible = !!course && (this.guidance.planning || sim.phase !== 'arrived');
     if (course && this.route.visible) {
       const geometry = this.route.geometry;

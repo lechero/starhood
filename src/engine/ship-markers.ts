@@ -41,7 +41,13 @@ export function placeMarker(
       if (px < 30 || px > width - 30 || py < 26 || py > height - 36) continue;
       if (panels.some((box) => px + 26 > box.left && px - 26 < box.right && py + 40 > box.top && py - 23 < box.bottom))
         continue;
-      if (obstacles.every((o) => Math.hypot(px - o.x, py - o.y) >= o.radius + 22)) return [px, py];
+      if (
+        obstacles.every(
+          (o) =>
+            Math.hypot(px - o.x, py - o.y) >= o.radius + 22 && Math.hypot(px - o.x, py + 28 - o.y) >= o.radius + 17,
+        )
+      )
+        return [px, py];
     }
   }
   return point;
@@ -58,7 +64,7 @@ export class ShipMarkers {
   ) {
     this.panels = Array.from(
       host.parentElement!.querySelectorAll<HTMLElement>(
-        '.nav-top,.nav-summary,.nav-zoom,.nav-dock,.fleet-clock,.nav-fleet',
+        '.nav-top,.nav-summary,.nav-zoom,.nav-dock,.fleet-clock,.nav-fleet,.mission-tools',
       ),
     );
   }
@@ -79,19 +85,25 @@ export class ShipMarkers {
     return button;
   }
 
+  panelBounds(width: number, height: number) {
+    const inspector =
+      width >= 1080 && height >= 680 && this.host.parentElement?.querySelector<HTMLElement>('.mission-panel');
+    const panels = inspector ? [...this.panels, inspector] : this.panels;
+    return panels
+      .filter((el) => !el.matches('.nav-fleet.is-open') || (width >= 1080 && height >= 680))
+      .map((el) => el.getBoundingClientRect());
+  }
+
   draw(
     s: FlightSnapshot,
     angle: number,
     width: number,
     height: number,
     obstacles: Obstacle[],
+    panels: Panel[],
     position: (ship: Ship) => Point,
     leader: (a: Point, b: Point, colour: string) => void,
   ) {
-    // Read geometry together, before writing marker styles. Ignore transient menus.
-    const panels = this.panels
-      .filter((el) => !el.matches('.nav-fleet.is-open') || (width >= 1080 && height >= 680))
-      .map((el) => el.getBoundingClientRect());
     for (const ship of s.ships) {
       const button = this.buttons.get(ship.id) ?? this.button(ship);
       const actual = position(ship);
@@ -110,6 +122,17 @@ export class ShipMarkers {
       const burning = ship.burn > 0;
       button.setAttribute('aria-pressed', selected ? 'true' : 'false');
       button.toggleAttribute('data-burning', burning);
+      const time = ship.lastPulse;
+      if (time !== null && button.dataset.pulse !== String(time)) {
+        button.dataset.pulse = String(time);
+        if (s.fleetTime - time < 6 * 3600 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const ring = document.createElement('b');
+          ring.className = 'scan-wave';
+          button.append(ring);
+          ring.addEventListener('animationend', () => ring.remove(), { once: true });
+        }
+      }
+      if (time === null) delete button.dataset.pulse;
       button.style.setProperty('--bearing', -bearing - angle + 'rad');
       button.style.transform = 'translate(' + px + 'px,' + py + 'px) translate(-50%,-50%)';
     }

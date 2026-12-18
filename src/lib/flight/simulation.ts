@@ -1,7 +1,8 @@
 import { SECONDS_PER_DAY, TAU } from '../astro/constants';
 import type { Body, StarSystem } from '../astro/types';
 import { Attitude } from './attitude';
-import { TANK_CAPACITY, fuelAt, availableDeltaV } from './fuel';
+import { afterStop, changeRefuel, legIndexAt, matchesDeparture, onwardOrder, type Leg } from './route';
+import { TANK_CAPACITY, fuelAt } from './fuel';
 import { G, launchable } from './controls';
 import { type Course, type Order, norm, sampleCourse, stationAt, stationRadius } from './navigation';
 import { Propagator, type State, subtract } from './propagator';
@@ -42,9 +43,10 @@ export class FlightClock {
     const start = this.elapsed;
     let next = Infinity;
     let lastArrival = start;
-    for (const { course: c } of this.ships) {
+    for (const ship of this.ships) {
+      const c = ship.course;
       if (!c || c.arrival <= start) continue;
-      lastArrival = Math.max(lastArrival, c.arrival);
+      lastArrival = Math.max(lastArrival, ship.route.at(-1)!.course.arrival);
       if (this.rate) {
         next = Math.min(next, start + dt * this.rate);
         continue;
@@ -72,7 +74,18 @@ export class FlightSimulation {
   readonly period: number;
   readonly attitude: Attitude;
   readonly gravity: Propagator;
-  course: Course | null = null;
+  route: readonly Leg[] = [];
+  get legIndex() {
+    return legIndexAt(this.route, this.state.elapsed);
+  }
+
+  get course() {
+    return this.route[this.legIndex]?.course ?? null;
+  }
+
+  courseAt(elapsed: number) {
+    return this.route[legIndexAt(this.route, elapsed)]?.course ?? null;
+  }
   private remainingFuel = TANK_CAPACITY;
 
   constructor(
@@ -98,7 +111,7 @@ export class FlightSimulation {
 
   /** Also used with a separate ephemeris for non-mutating fleet previews. */
   stateAt(elapsed: number, gravity: Propagator): State {
-    const c = this.course;
+    const c = this.courseAt(elapsed);
     if (c) {
       if (elapsed <= c.arrival) return sampleCourse(c, elapsed);
       return stationAt(gravity, c.target, elapsed, c.samples.at(-1)!.position, c.slot).state;
@@ -119,8 +132,11 @@ export class FlightSimulation {
 
   sync() {
     const { elapsed } = this.clock;
-    if (this.course && this.state.elapsed < this.course.arrival) {
-      this.remainingFuel = fuelAt(this.course, elapsed);
+    const last = this.route.at(-1);
+    // Warp can cross several stops in a single frame. Each departure already
+    // includes the exact remaining fuel and any scheduled refill.
+    if (last && this.state.elapsed < last.course.arrival) {
+      this.remainingFuel = elapsed >= last.course.arrival ? afterStop(last) : fuelAt(this.courseAt(elapsed)!, elapsed);
     }
     this.state = this.stateAt(elapsed, this.gravity);
     if (!this.course) {
@@ -130,9 +146,8 @@ export class FlightSimulation {
     }
     this.gravity.seek(elapsed);
     orient(this.attitude, this.course, elapsed);
-    if (elapsed >= this.course.arrival) {
-      this.reference = this.gravity.layout.nodes[this.gravity.layout.indexOf(this.course.target)].body;
-    }
+    const body = elapsed >= this.course.arrival ? this.course.target : this.course.origin;
+    this.reference = this.gravity.layout.nodes[this.gravity.layout.indexOf(body)].body;
   }
 
   get launchRadius() {
@@ -182,22 +197,36 @@ export class FlightSimulation {
   }
 
   execute(course: Course, hold = false) {
-    const start = course.samples[0];
-    // Multiple ships can leave the same body at the same instant.
-    if (
-      !this.clock.paused ||
-      course.startFuel !== this.fuel ||
-      !(course.deltaV <= availableDeltaV(this.fuel)) ||
-      this.state.elapsed !== start.elapsed ||
-      this.reference.id !== course.origin ||
-      start.position.some(
-        (value, i) => value !== this.state.position[i] || start.velocity[i] !== this.state.velocity[i],
-      )
-    )
-      return false;
-    this.course = course;
+    if (!this.clock.paused || !matchesDeparture(course, this.order(course.target, course.drive))) return false;
+    this.route = [{ course, refuel: false }];
     this.clock.paused = hold;
     orient(this.attitude, course, this.state.elapsed);
+    return true;
+  }
+
+  append(course: Course, refuel: boolean, hold = false) {
+    const last = this.route.at(-1);
+    if (!last || !this.clock.paused || this.phase === 'arrived') return false;
+    const stop = { ...last, refuel };
+    const order = onwardOrder(this.epoch, stop, course.target, course.drive, course.longCoast);
+    if (!matchesDeparture(course, order)) return false;
+    this.route = [...this.route.slice(0, -1), stop, { course, refuel: false }];
+    this.clock.paused = hold;
+    return true;
+  }
+
+  setRefuel(index: number, enabled: boolean) {
+    if (!this.clock.paused || !this.route[index] || this.route[index].course.arrival <= this.clock.elapsed)
+      return false;
+    const route = changeRefuel(this.route, index, enabled);
+    if (!route) return false;
+    this.route = route;
+    return true;
+  }
+
+  removeLast() {
+    if (!this.clock.paused || this.legIndex >= this.route.length - 1) return false;
+    this.route = this.route.slice(0, -1);
     return true;
   }
 }

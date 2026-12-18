@@ -453,3 +453,130 @@ body:has(.sh-flight) .sh-header { display: none; }
 @media (max-width: 580px) and (min-height: 511px) and (max-height: 650px) {
   .nav-zoom { top: 42%; }
 }
+
+/* The selected ship's orders and live sensor contacts use one expandable panel. */
+.mission-tools {
+  display: flex;
+  position: absolute;
+  top: calc(var(--top) + 118px);
+  right: var(--right);
+  align-items: center;
+  padding: 2px;
+}
+.mission-tools button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding-inline: 10px;
+  font-weight: 500;
+  border-radius: 7px;
+}
+.mission-tools svg, .mission-tools b, .nav-economy.add-leg { color: var(--color-accent); }
+.mission-tools b { font: 12px var(--font-mono); }
+.mission-tools button[aria-expanded=true] { background: #22435b; }
+.mission-panel {
+  position: absolute;
+  right: var(--right);
+  top: calc(var(--top) + 166px);
+  width: min(329px,100% - var(--left) - var(--right));
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 181px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 4;
+  padding: 8px 13px 13px;
+}
+.sh-flight .mission-panel { background: #0c1523fa; }
+.sh-flight .mission-panel header { padding-left: 1px; }
+.mission-panel h3 {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font: 11px var(--font-mono);
+  color: var(--color-accent);
+  margin: 18px 0 6px;
+}
+.mission-panel p { color: var(--color-muted); font-size: 12px; line-height: 1.55; margin: 8px 0; }
+.mission-panel p[role=status] { color: #ffce90; }
+.mission-panel button:disabled { opacity: 0.65; }
+.mission-data {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--color-line);
+  color: #bdcfe1;
+  font-size: 12px;
+}
+.mission-data b { color: #92edc3; font: 11px var(--font-mono); }
+.contact b { color: #d3deef; }
+.mission-panel .nav-primary { width: 100%; margin-top: 9px; }
+.route-legs { padding: 5px 0; }
+.route-legs li { display: flex; align-items: center; gap: 9px; padding: 8px 0; }
+.route-legs li > b {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid;
+  color: var(--color-accent);
+  font: 12px var(--font-mono);
+}
+.route-legs .current > b { color: #c3b9ff; background: #a98dff20; }
+.route-legs .refill > b { color: #82f0bd; background: #82f0bd13; }
+.route-legs li.done { opacity: .67; }
+.route-legs small, .route-legs span { color: var(--color-muted); font: 11px var(--font-mono); }
+.route-legs span { display: block; margin-top: 3px; }
+.route-legs li button, .mission-actions button {
+  font-size: 11px;
+  font-weight: 550;
+  padding: 0 8px;
+  min-height: 34px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 6px;
+  margin-left: auto;
+}
+.mission-panel .route-legs button[aria-pressed=true], .sh-flight .nav-refuel[aria-pressed=true] {
+  background: #82f0bd19;
+  color: #82f0bd;
+  border-color: #82f0bd66;
+}
+.sh-flight .nav-refuel[aria-pressed=false] { color: var(--color-muted); background: transparent; }
+.mission-actions { display: flex; gap: 5px; }
+.mission-actions button { flex: 1; padding-inline: 4px; }
+.mission-accent { color: var(--color-accent); background: #81d8ff16; }
+.nav-ship .scan-wave {
+  position: absolute;
+  inset: 3px;
+  border: 1px solid #aeb8ff;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: scan 1.6s ease-out forwards;
+}
+@keyframes scan {
+  from { transform: scale(1); opacity: .9; }
+  to { transform: scale(7); opacity: 0; }
+}
+@media (max-width: 1079px), (max-height: 679px) {
+  .mission-tools { left: var(--left); right: auto; top: calc(var(--top) + 167px); }
+  .mission-panel { left: var(--left); right: auto; top: calc(var(--top) + 52px); max-height: calc(100dvh - var(--top) - var(--bottom) - 64px); }
+}
+@media (max-width: 580px), (max-height: 510px) {
+  .mission-tools { top: calc(var(--top) + 133px); }
+  .mission-tools button { font-size: 11px; height: 30px; gap: 4px; padding-inline: 7px; }
+  .nav-views:has(:nth-child(5)) button { padding-inline: clamp(4px,1.5vw,9px); font-size: 11px; }
+  .nav-fuel:has(.nav-refuel[aria-pressed]) { gap: 4px; }
+  .nav-fuel:has(.nav-refuel[aria-pressed]) button { font-size: 10px; padding-inline: 5px; }
+}
+@media (max-width: 365px) {
+  .nav-views:has(:nth-child(5)) button { padding-inline: 3px; font-size: 10px; }
+  .nav-fuel:has(.nav-refuel[aria-pressed]) .nav-cost { display: none; }
+}
+@media (max-height: 510px) and (min-width: 540px) {
+  .mission-tools { left: calc(var(--left) + 50px); top: auto; bottom: var(--bottom); }
+  .nav-fuel:has(.nav-refuel[aria-pressed]) .nav-cost { display: none; }
+  .nav-fuel:has(.nav-refuel[aria-pressed]) { font-size: 9px; }
+  .nav-fuel:has(.nav-refuel[aria-pressed]) button { padding: 4px; font-size: 9px; }
+}
+.mission-tools .emitting svg { color: #ffba78; filter: drop-shadow(0 0 4px #f5936270); }
