@@ -88,6 +88,8 @@ Select a ship on the 2D chart, queue its trip while paused and run multiple orde
 
 Use **+ Add leg** to build an itinerary from each predicted docking state. **Route** shows all stops in a shared Sun-relative frame, including planned refills. The fleet clock processes arrivals and fuel changes across time jumps. Passive sensors detect drive burns farther away than quiet ships. An active pulse records nearby positions and reveals the sender to listeners over a wider area. The friendly fleet remains selectable regardless of detection.
 
+Enemy patrols change orbit in response to sensor contacts. All friendly receivers share a single contact list on the 2D chart. A red diamond follows a live detection. Once contact drops, an amber diamond keeps the last measured position and its age. Tapping the sensor report centers the chart on that observation. Patrols and their future paths stay outside the player’s fleet data.
+
 Body positions are analytic Kepler orbits evaluated at a simulation clock (Julian date), so time can run at any rate,
 backwards, or jump, with no accumulated error. Planet elements are JPL's approximate elements with secular rates;
 the Moon uses mean elements with precessing node and perigee. Other moons have real size, shape, period and orbital

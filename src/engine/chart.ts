@@ -5,6 +5,7 @@ import type { Body } from '../lib/astro/types';
 import type { Course } from '../lib/flight/navigation';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import { subtract } from '../lib/flight/propagator';
+import { chartPosition } from '../lib/flight/tracks';
 import type { FlightSnapshot } from './flight';
 import { placeMarker, ShipMarkers, type Obstacle } from './ship-markers';
 
@@ -42,6 +43,7 @@ export class NavigationChart {
   private readonly orbits = new Map<string, Vec3[]>();
   private readonly hits: { centre: Point; id: string; radius: number }[] = [];
   private moved = false;
+  private readonly contactPoints = new Map<number, Point>();
   private status?: FlightSnapshot;
   private wide = false;
   private overview = false;
@@ -57,10 +59,11 @@ export class NavigationChart {
     markers: HTMLDivElement,
     private readonly select: (id: string) => void,
     selectShip: (id: number) => void,
+    inspect: (number: number) => void,
     private readonly widen: () => void,
     private readonly systems: () => void,
   ) {
-    this.markers = new ShipMarkers(markers, selectShip);
+    this.markers = new ShipMarkers(markers, selectShip, inspect);
     this.ctx = canvas.getContext('2d')!;
     this.earth.onload = () => this.draw();
     this.earth.src = '/bluemarble-2048.png';
@@ -170,6 +173,14 @@ export class NavigationChart {
       sky.fill();
     }
     this.fit();
+  }
+
+  locate(number: number) {
+    const point = this.contactPoints.get(number);
+    if (!point) return;
+    this.pan[0] += this.width / 2 - (this.height < 510 ? 114 : 0) - point[0];
+    this.pan[1] += this.height / 2 - (this.width <= 580 ? 48 : 0) - point[1];
+    this.draw();
   }
 
   fit() {
@@ -641,6 +652,27 @@ export class NavigationChart {
       (actual, display, colour) => {
         this.line([actual, display], colour + 'a6', 1);
         this.circle(actual, 2.5, colour);
+      },
+    );
+    // No hostile ephemeris is available to this chart. Forecasts must
+    // never imply that we know where a patrol will be in the future.
+    this.contactPoints.clear();
+    const contacts = s.preview || s.appending ? [] : s.hostiles;
+    this.markers.drawContacts(
+      contacts,
+      s.fleetTime,
+      w,
+      h,
+      obstacles,
+      panels,
+      (track) => {
+        const point = project(chartPosition(track, local));
+        this.contactPoints.set(track.number, point);
+        return point;
+      },
+      (actual, display, colour) => {
+        this.line([actual, display], colour + 'aa', 1, [3, 3]);
+        this.circle(actual, 3, colour, '#051224');
       },
     );
     if ((compact && h < 640) || (low && h <= 360)) return;

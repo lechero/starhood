@@ -60,7 +60,7 @@ export const stationRadius = (body: Body) => Math.max(2.15 * body.radiusKm, (bod
 
 /** Eight circular equatorial ports. The pole already encodes retrograde
  * rotation. Longitude is measured relative to the spinning surface. */
-export function stationAt(gravity: Propagator, id: string, elapsed: number, from: Vec3, fixedSlot?: number) {
+export function stationOrbitAt(gravity: Propagator, id: string, elapsed: number, from: Vec3, fixedSlot?: number) {
   const index = gravity.layout.indexOf(id);
   const { body, axis } = gravity.layout.nodes[index];
   const [x, y] = equatorBasis(axis);
@@ -79,14 +79,20 @@ export function stationAt(gravity: Propagator, id: string, elapsed: number, from
   const c = Math.cos(angle);
   const s = Math.sin(angle);
   const position = add(centre, add(scale(x, c * radius), scale(y, s * radius)));
-  const velocity = add(gravity.velocity(3 * index, elapsed), add(scale(x, -s * speed), scale(y, c * speed)));
   return {
-    state: { elapsed, position, velocity, impact: null } satisfies State,
+    position,
+    orbitalVelocity: add(scale(x, -s * speed), scale(y, c * speed)),
     altitude: radius - body.radiusKm,
     orbitSpeed: speed,
     slot,
     longitude: (((((angle - spin) * 360) / TAU) % 360) + 360) % 360,
   };
+}
+
+export function stationAt(gravity: Propagator, id: string, elapsed: number, from: Vec3, fixedSlot?: number) {
+  const { position, orbitalVelocity, ...station } = stationOrbitAt(gravity, id, elapsed, from, fixedSlot);
+  const velocity = add(gravity.velocity(3 * gravity.layout.indexOf(id), elapsed), orbitalVelocity);
+  return { ...station, state: { elapsed, position, velocity, impact: null } satisfies State };
 }
 
 interface Schedule {

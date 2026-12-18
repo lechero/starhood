@@ -249,7 +249,7 @@ describe('fleet routes and sensors', () => {
     fleet.execute(true);
     expect(fleet.pulse()).toBe(true);
     const first = fleet.snapshot().sensors;
-    expect(first.echoCount).toBe(1);
+    expect(first.echoCount).toBe(3); // Vega and the two patrols in range.
     fleet.clock.advance(0.1);
     expect(fleet.pulse()).toBe(false);
     expect(fleet.snapshot().sensors.cooldown).toBe(first.cooldown);
@@ -261,5 +261,62 @@ describe('fleet routes and sensors', () => {
     fleet.clock.rate = 300000;
     fleet.clock.advance(0.1);
     expect(fleet.pulse()).toBe(true);
+  });
+});
+
+describe('opposing fleet', () => {
+  it('shares confirmed sightings without adding enemies to commands, routes or forecasts', () => {
+    const fleet = fleetAtEarth();
+    const before = fleet.snapshot();
+    expect(before.ships.map((s) => s.id)).toEqual([1, 2]);
+    expect(before.hostiles).toHaveLength(1);
+    expect(before.hostiles[0]).toMatchObject({ number: 1, live: true, source: 'Passive' });
+    expect(fleet.pulse()).toBe(true);
+    const reported = fleet.snapshot().hostiles;
+    expect(reported).toHaveLength(2);
+    expect(reported[1]).toMatchObject({ number: 2, source: 'Echo', time: 0, live: false });
+    expect(fleet.snapshot().sensors.contacts.map((c) => c.id)).toEqual([2]);
+    expect(fleet.clock.ships.size).toBe(2);
+    fleet.select(-1);
+    expect(fleet.selected.id).toBe(1);
+    finish();
+    fleet.selected.guidance.scrub(1);
+    expect(fleet.pulse()).toBe(false);
+    expect(fleet.snapshot().hostiles).toEqual(reported);
+    fleet.select(2);
+    expect(fleet.snapshot().hostiles).toEqual(reported);
+    fleet.clock.advance(0.1);
+    expect(fleet.clock.elapsed).toBe(0);
+    expect(fleet.snapshot().hostiles).toEqual(reported);
+    expect(fleet.underway).toBe(0);
+  });
+
+  it('loses and reacquires a lunar patrol even across large clock jumps without prolonging the trip', () => {
+    const fleet = new Fleet(sol, 'earth', 2461393, () => {});
+    finish();
+    const { arrival, departure, cutoff } = fleet.selected.guidance.course!;
+    fleet.pulse();
+    fleet.execute(false);
+    const jump = (t: number) => {
+      fleet.clock.rate = (t - fleet.clock.elapsed) * 10;
+      fleet.clock.advance(0.1);
+      return fleet.snapshot().hostiles;
+    };
+    const firing = (departure + cutoff) / 2;
+    const burning = jump(firing + 1);
+    expect(burning[1]).toMatchObject({ live: true, source: 'Engine' });
+    const quiet = jump(firing + 60);
+    expect(quiet[1]).toEqual({ ...burning[1], live: false });
+    const lost = jump(12 * 3600);
+    expect(lost.map((t) => t.live)).toEqual([false, false]);
+    expect(lost[1].time).toBeLessThan(fleet.clock.elapsed);
+    expect(lost[1].position).not.toEqual(burning[1].position);
+    expect(jump(12 * 3600 + 600)).toEqual(lost);
+    const reacquired = jump(arrival + 3600);
+    expect(reacquired[1]).toMatchObject({ live: true, source: 'Passive', time: arrival, number: 2 });
+    expect(reacquired[1].position).not.toEqual(lost[1].position);
+    expect(fleet.clock.elapsed).toBe(arrival);
+    expect(fleet.clock.paused).toBe(true);
+    expect(fleet.underway).toBe(0);
   });
 });

@@ -4,7 +4,7 @@ import { Attitude } from './attitude';
 import { afterStop, changeRefuel, legIndexAt, matchesDeparture, onwardOrder, type Leg } from './route';
 import { TANK_CAPACITY, fuelAt } from './fuel';
 import { G, launchable } from './controls';
-import { type Course, type Order, norm, sampleCourse, stationAt, stationRadius } from './navigation';
+import { type Course, type Order, norm, sampleCourse, stationAt, stationOrbitAt, stationRadius } from './navigation';
 import { Propagator, type State, subtract } from './propagator';
 
 export type Phase = 'parked' | 'waiting' | 'accelerating' | 'coasting' | 'flipping' | 'braking' | 'arrived';
@@ -37,6 +37,8 @@ export class FlightClock {
   elapsed = 0;
   readonly ships = new Set<FlightSimulation>();
 
+  constructor(private readonly onAdvance?: (from: number, to: number) => void) {}
+
   advance(realSeconds: number) {
     if (this.paused || realSeconds <= 0) return;
     const dt = Math.min(realSeconds, 0.1);
@@ -63,6 +65,7 @@ export class FlightClock {
     this.elapsed = Math.min(lastArrival, next);
     for (const ship of this.ships) ship.sync();
     this.paused = this.elapsed >= lastArrival;
+    this.onAdvance?.(start, this.elapsed);
   }
 }
 
@@ -109,6 +112,22 @@ export class FlightSimulation {
     return this.initialHeading + (TAU * (elapsed % this.period)) / this.period;
   }
 
+  /** Sensor sweeps at high warp only need positions. Avoid three extra
+   * ephemeris evaluations per parked ship to derive its velocity. */
+  positionAt(elapsed: number, gravity: Propagator) {
+    const c = this.courseAt(elapsed);
+    if (c) {
+      if (elapsed <= c.arrival) return sampleCourse(c, elapsed).position;
+      return stationOrbitAt(gravity, c.target, elapsed, c.samples.at(-1)!.position, c.slot).position;
+    }
+    gravity.seek(elapsed);
+    const position = gravity.position(gravity.layout.indexOf(this.launchSite) * 3);
+    const heading = this.orbitHeading(elapsed);
+    position[0] += this.launchRadius * Math.sin(heading);
+    position[1] -= this.launchRadius * Math.cos(heading);
+    return position;
+  }
+
   /** Also used with a separate ephemeris for non-mutating fleet previews. */
   stateAt(elapsed: number, gravity: Propagator): State {
     const c = this.courseAt(elapsed);
@@ -118,13 +137,10 @@ export class FlightSimulation {
     }
     // A maintained circular parking orbit follows the parent even at high warp.
     const index = gravity.layout.indexOf(this.launchSite);
-    gravity.seek(elapsed);
-    const position = gravity.position(index * 3);
+    const position = this.positionAt(elapsed, gravity);
     const velocity = gravity.velocity(index * 3, elapsed);
     const speed = (TAU * this.launchRadius) / this.period;
     const heading = this.orbitHeading(elapsed);
-    position[0] += this.launchRadius * Math.sin(heading);
-    position[1] -= this.launchRadius * Math.cos(heading);
     velocity[0] += speed * Math.cos(heading);
     velocity[1] += speed * Math.sin(heading);
     return { position, velocity, elapsed, impact: null };

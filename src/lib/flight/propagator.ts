@@ -66,7 +66,8 @@ export class Propagator {
   }
 
   seek(elapsed: number) {
-    this.layout.updatePositions(this.epoch + elapsed / SECONDS_PER_DAY);
+    const jd = this.epoch + elapsed / SECONDS_PER_DAY;
+    if (this.layout.jd !== jd) this.layout.updatePositions(jd);
   }
 
   position(offset: number) {

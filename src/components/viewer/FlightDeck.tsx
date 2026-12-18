@@ -64,6 +64,8 @@ export function FlightDeck(props: {
   const [detail, setDetail] = createSignal(false);
   const [picker, setPicker] = createSignal(false);
   const [panel, setPanel] = createSignal<'route' | 'sensors' | null>(null);
+  const [inspected, setInspected] = createSignal<number | null>(null);
+  const detected = () => s().hostiles.filter((track) => track.live).length;
   const [single, setSingle] = createSignal(false);
   const multi = () => s().appending || (!s().planning && s().route.length > 1);
   const [wide, setWide] = createSignal(false);
@@ -91,6 +93,7 @@ export function FlightDeck(props: {
     return p ? Math.min(1, fractionAt(p, s().state.elapsed)) : 0;
   };
   const dismiss = () => {
+    setInspected(null);
     setPanel(null);
     setPicker(false);
     setDetail(false);
@@ -151,6 +154,16 @@ export function FlightDeck(props: {
   let canvas!: HTMLCanvasElement;
   let markers!: HTMLDivElement;
   let chart: NavigationChart | undefined;
+  const inspectContact = (number: number) => {
+    dismiss();
+    setPanel('sensors');
+    setInspected(number);
+  };
+  const locateContact = (number: number) => {
+    dismiss();
+    // Closing a desktop side panel changes the chart projection.
+    requestAnimationFrame(() => chart?.locate(number));
+  };
   const zoom = (factor: number) => {
     if (s().camera === 'map') chart?.zoomBy(factor);
     else props.onZoom(1 / factor);
@@ -158,7 +171,7 @@ export function FlightDeck(props: {
   createEffect(
     () => [props.status, wide(), sunFrame(), view() === 'route', panel(), roster(), detail()] as const,
     ([status, system, sun, overview, tab]) => {
-      chart ??= new NavigationChart(canvas, markers, selectOnChart, selectShip, widen, browseSystems);
+      chart ??= new NavigationChart(canvas, markers, selectOnChart, selectShip, inspectContact, widen, browseSystems);
       chart.update(status, system, sun, overview, tab);
     },
   );
@@ -196,7 +209,7 @@ export function FlightDeck(props: {
         ref={(el) => (canvas = el)}
         class="nav-chart"
         hidden={s().camera !== 'map'}
-        aria-label="Navigation map. Tap a ship to select it. Cyan shows departure, lavender shows coasting and amber shows capture. Choose a destination from the map or the toolbar."
+        aria-label="Navigation map. Tap a friendly ship to select it. Red diamonds mark live hostiles and amber diamonds mark their last known positions. Cyan shows departure, lavender shows coasting and amber shows capture. Choose a destination from the map or the toolbar."
         onPointerDown={dismiss}
       />
       <div class="nav-markers" ref={(el) => (markers = el)} hidden={s().camera !== 'map'} />
@@ -348,7 +361,17 @@ export function FlightDeck(props: {
           aria-expanded={panel() === 'sensors' ? 'true' : 'false'}
           onClick={() => showPanel('sensors')}
         >
-          <Glyph name="radar" size={16} /> Sensors <b>{s().sensors.contacts.length}</b>
+          <Glyph name="radar" size={16} /> Sensors
+          <Show when={detected()}>
+            <b class="alert-live" title="Live hostiles">
+              ◆ {detected()}
+            </b>
+          </Show>
+          <Show when={s().hostiles.length > detected()}>
+            <b class="alert-fix" title="Last known positions">
+              ◇ {s().hostiles.length - detected()}
+            </b>
+          </Show>
         </button>
       </div>
       <Show when={panel()}>
@@ -359,6 +382,8 @@ export function FlightDeck(props: {
             duration={duration}
             mode={mode()}
             onClose={dismiss}
+            inspected={inspected()}
+            onLocate={locateContact}
             onAppend={append}
             onOverview={() => selectView('route')}
           />
