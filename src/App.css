@@ -54,6 +54,15 @@
   select {
     -webkit-tap-highlight-color: transparent;
   }
+
+  /* Keep rapid taps on the HUD from zooming the page. Allow scrolling and
+     pinch zoom, including inside the scrollable object and planner panels. */
+  .sh-header,
+  .sh-header *,
+  .sh-hud,
+  .sh-hud * {
+    touch-action: manipulation;
+  }
 }
 
 /* Translucent HUD surface floating over the 3D canvas. */
