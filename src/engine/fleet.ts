@@ -17,13 +17,17 @@ interface Vessel {
   simulation: FlightSimulation;
   guidance: Navigation;
   pulse: Pulse | null;
+  lock: number | null;
 }
 
 /** One live clock, independent confirmed orders and a single active planning
  * worker. Inactive drafts stay valid only while time is frozen. */
 export class Fleet {
   private readonly opposition: Opposition;
-  readonly clock = new FlightClock((from, to) => this.advanceOpposition(from, to));
+  readonly clock: FlightClock = new FlightClock(
+    (from, to) => this.advanceOpposition(from, to),
+    () => this.opposition.combat.active && this.clock.ships.size > 0,
+  );
   readonly ships: Vessel[] = [];
   selected: Vessel;
   private readonly previewGravity: Propagator;
@@ -38,7 +42,7 @@ export class Fleet {
     this.previewGravity = new Propagator(system, epoch);
     this.selected = this.create(site, 1);
     this.ships.push(this.selected, this.create(site, 2));
-    this.opposition = new Opposition(system, epoch, site);
+    this.opposition = new Opposition(system, epoch, site, (id) => this.ships[id - 1].name);
     this.opposition.observe(0, this.signals());
     this.selected.guidance.plan(this.selected.guidance.target, 1);
   }
@@ -53,6 +57,7 @@ export class Fleet {
       simulation,
       guidance,
       pulse: null,
+      lock: null,
       name: names[id - 1] ?? 'Ship ' + id,
       colour: colours[(id - 1) % colours.length],
     };
@@ -60,7 +65,7 @@ export class Fleet {
 
   select(id: number) {
     const next = this.ships.find((ship) => ship.id === id);
-    if (!next || next === this.selected) return;
+    if (!next || !this.alive(id) || next === this.selected) return;
     this.selected.guidance.stopWorker();
     this.selected = next;
     const { guidance, simulation } = next;
@@ -77,8 +82,12 @@ export class Fleet {
     this.opposition.observe(this.clock.elapsed, this.signals());
   }
 
-  restart() {
-    const { id, simulation, guidance } = this.selected;
+  restart(restore = this.selected.id) {
+    const prior = this.ships.find((ship) => ship.id === restore);
+    if (!prior || (prior !== this.selected && this.alive(restore))) return;
+    this.selected.guidance.stopWorker();
+    const { id, simulation, guidance } = prior;
+    this.opposition.combat.resetShip(id);
     guidance.clear();
     this.clock.ships.delete(simulation);
     for (const ship of this.ships) {
@@ -97,7 +106,7 @@ export class Fleet {
   }
 
   private run() {
-    if (!this.underway) return;
+    if ((!this.underway && !this.opposition.combat.active) || !this.alive(this.selected.id)) return;
     // A computed course starts at an exact position and time. Only committed
     // courses may survive a clock advance, never stale worker responses.
     for (const { guidance } of this.ships) if (guidance.planning) guidance.discard();
@@ -106,20 +115,49 @@ export class Fleet {
 
   togglePause() {
     if (!this.clock.paused) this.clock.paused = true;
-    else if (!this.selected.guidance.planning) this.run();
+    else if (!this.selected.guidance.planning || (this.opposition.combat.active && !this.selected.guidance.forecasting))
+      this.run();
   }
 
   execute(hold: boolean) {
-    if (this.selected.guidance.execute(true) && !hold) this.run();
+    if (this.alive(this.selected.id) && this.selected.guidance.execute(true) && !hold) this.run();
+  }
+
+  private alive(id: number) {
+    return this.opposition.combat.unit(id).hull > 0;
+  }
+
+  targetHostile(number: number) {
+    if (
+      !this.alive(this.selected.id) ||
+      this.selected.guidance.forecasting ||
+      !this.opposition.tracks.some((t) => t.number === number)
+    )
+      return false;
+    this.selected.lock = number;
+    return true;
+  }
+
+  service() {
+    return this.selected.simulation.phase === 'arrived' && this.opposition.combat.service(this.selected.id);
+  }
+
+  launchMissile() {
+    const { id, lock, guidance, simulation } = this.selected;
+    if (lock === null || guidance.forecasting) return false;
+    const g = simulation.gravity;
+    return this.opposition.combat.fire(id, lock, simulation.state, g.position(g.layout.indexOf('earth') * 3));
   }
 
   private signals(t = this.clock.elapsed, gravity?: Propagator) {
-    return this.ships.map(({ id, simulation, pulse }) => {
-      if (!gravity || t === this.clock.elapsed)
-        return { id, position: simulation.state.position, burn: simulation.burn, pulse };
-      const course = simulation.courseAt(t);
-      return { id, position: simulation.positionAt(t, gravity), burn: course ? driveAt(course, t) : 0, pulse };
-    });
+    return this.ships
+      .filter((ship) => this.alive(ship.id))
+      .map(({ id, simulation, pulse }) => {
+        if (!gravity || t === this.clock.elapsed)
+          return { id, position: simulation.state.position, burn: simulation.burn, pulse };
+        const course = simulation.courseAt(t);
+        return { id, position: simulation.positionAt(t, gravity), burn: course ? driveAt(course, t) : 0, pulse };
+      });
   }
 
   private advanceOpposition(from: number, to: number) {
@@ -133,13 +171,26 @@ export class Fleet {
       }
     }
     this.opposition.advance(to, burns, (t, g) => this.signals(t, g));
+    for (const ship of this.ships) {
+      if (!this.alive(ship.id) && this.clock.ships.delete(ship.simulation)) {
+        ship.guidance.clear();
+        ship.simulation.route = [];
+        ship.lock = null;
+      }
+    }
+    if (!this.alive(this.selected.id)) this.selected = this.ships.find((ship) => this.alive(ship.id)) ?? this.selected;
   }
 
   pulse() {
     const { elapsed } = this.clock;
-    if (this.selected.guidance.forecasting || recharge(this.selected.pulse, elapsed)) return false;
+    if (!this.alive(this.selected.id) || this.selected.guidance.forecasting || recharge(this.selected.pulse, elapsed))
+      return false;
     const signals = this.signals();
-    this.selected.pulse = transmit(signals[this.selected.id - 1], this.opposition.receivers(signals), elapsed);
+    this.selected.pulse = transmit(
+      signals.find((s) => s.id === this.selected.id)!,
+      this.opposition.receivers(signals),
+      elapsed,
+    );
     this.opposition.observe(elapsed, this.signals());
     return true;
   }
@@ -180,6 +231,7 @@ export class Fleet {
       return {
         id,
         name,
+        hull: this.opposition.combat.unit(id).hull,
         colour,
         position,
         heading,
@@ -199,7 +251,21 @@ export class Fleet {
       };
     });
     const signals = this.signals();
-    const sensors = readSensors(signals[this.selected.id - 1], signals, this.clock.elapsed);
+    const observer = signals.find((s) => s.id === this.selected.id) ?? {
+      id: this.selected.id,
+      position: status.state.position,
+      burn: 0,
+      pulse: null,
+    };
+    const sensors = readSensors(observer, signals, this.clock.elapsed);
+    const combat = this.opposition.combat.snapshot(
+      this.selected.id,
+      this.selected.lock,
+      this.clock.elapsed,
+      observer.position,
+      this.selected.guidance.forecasting,
+      this.previewGravity,
+    );
     return {
       ...status,
       ships,
@@ -207,6 +273,7 @@ export class Fleet {
       underway: this.underway,
       sensors,
       hostiles: this.opposition.tracks,
+      combat,
     };
   }
 

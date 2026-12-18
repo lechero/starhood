@@ -320,3 +320,143 @@ describe('opposing fleet', () => {
     expect(fleet.underway).toBe(0);
   });
 });
+
+describe('fleet combat', () => {
+  it('keeps both ships on their courses while launching and switching command in flight', () => {
+    const fleet = launchPair();
+    fleet.clock.rate = 50;
+    fleet.clock.advance(0.1);
+    const courses = fleet.ships.map((ship) => ship.simulation.course!);
+    expect(fleet.targetHostile(1)).toBe(true);
+    expect(fleet.launchMissile()).toBe(true);
+    fleet.select(1);
+    expect(fleet.snapshot().combat.target).toBeNull();
+    expect(fleet.targetHostile(1)).toBe(true);
+    expect(fleet.launchMissile()).toBe(true);
+    for (let i = 0; i < 6; i++) fleet.clock.advance(0.1);
+    expect(fleet.clock.elapsed).toBe(35);
+    expect(fleet.underway).toBe(2);
+    for (const [i, ship] of fleet.ships.entries()) {
+      expect(ship.simulation.course).toBe(courses[i]);
+      expect(ship.simulation.state).toEqual(sampleCourse(courses[i], fleet.clock.elapsed));
+    }
+    const shots = fleet.snapshot().combat.missiles.filter((m) => !m.incoming);
+    expect(shots.map((m) => m.ship)).toEqual([2, 1]);
+    for (const m of shots) {
+      expect(m.trail[0].position).toEqual(sampleCourse(courses[m.ship - 1], 5).position);
+      expect(m.position).not.toEqual(fleet.ships[m.ship - 1].simulation.state.position);
+    }
+  });
+
+  it('gates launches by contact, preview, range and reload, with separate magazines', () => {
+    const fleet = fleetAtEarth();
+    expect(fleet.launchMissile()).toBe(false);
+    expect(fleet.targetHostile(99)).toBe(false);
+    expect(fleet.targetHostile(1)).toBe(true);
+    finish();
+    fleet.selected.guidance.scrub(0.5);
+    expect(fleet.launchMissile()).toBe(false);
+    expect(fleet.snapshot().combat.missiles).toEqual([]);
+    fleet.selected.guidance.scrub(0);
+    const before = fleet.selected.simulation.fuel;
+    expect(fleet.launchMissile()).toBe(true);
+    expect(fleet.launchMissile()).toBe(false);
+    expect(fleet.selected.simulation.fuel).toBe(before);
+    const held = fleet.snapshot().combat;
+    expect(held.rounds).toBe(5);
+    fleet.clock.advance(0.1);
+    expect(fleet.snapshot().combat).toEqual(held);
+    fleet.add('mars');
+    expect(fleet.targetHostile(1)).toBe(true);
+    expect(fleet.snapshot().combat.blocked).toBe('Out of range');
+    expect(fleet.launchMissile()).toBe(false);
+    fleet.select(2);
+    expect(fleet.snapshot().combat).toMatchObject({ target: null, rounds: 6 });
+    fleet.targetHostile(1);
+    expect(fleet.launchMissile()).toBe(true);
+    expect(fleet.snapshot().combat.missiles).toHaveLength(2);
+  });
+
+  it('accepts a current echo but rejects a stale fix and keeps hidden hull data private', () => {
+    const fleet = fleetAtEarth();
+    fleet.pulse();
+    expect(fleet.targetHostile(2)).toBe(true);
+    expect(fleet.snapshot().combat).toMatchObject({ blocked: '', targetHull: null });
+    expect(fleet.launchMissile()).toBe(true);
+    fleet.togglePause();
+    fleet.clock.rate = 50;
+    fleet.clock.advance(0.1);
+    fleet.togglePause();
+    fleet.select(2);
+    fleet.targetHostile(2);
+    expect(fleet.snapshot().combat.blocked).toContain('Contact lost');
+    expect(fleet.launchMissile()).toBe(false);
+    // The distant patrol cannot return fire on a quiet launcher outside its passive range.
+    fleet.togglePause();
+    for (let i = 0; i < 10; i++) fleet.clock.advance(0.1);
+    expect(fleet.clock.elapsed).toBe(55);
+    expect(fleet.snapshot().combat.missiles.some((m) => m.incoming)).toBe(false);
+  });
+
+  it('allows a parked engagement, pauses together and retires a disabled ship', () => {
+    const fleet = fleetAtEarth();
+    fleet.targetHostile(1);
+    fleet.launchMissile();
+    fleet.togglePause();
+    fleet.clock.rate = 50;
+    for (let i = 0; i < 6; i++) fleet.clock.advance(0.1);
+    fleet.togglePause();
+    const pause = fleet.snapshot().combat;
+    expect(pause.missiles.map((m) => m.incoming)).toEqual([false, true]);
+    expect(pause.missiles[0].fuel).toBeLessThan(pause.missiles[1].fuel);
+    expect(pause.missiles[0].trail.length).toBeGreaterThan(1);
+    expect(fleet.service()).toBe(false);
+    fleet.clock.advance(0.1);
+    expect(fleet.snapshot().combat).toEqual(pause);
+    fleet.togglePause();
+    for (let i = 0; i < 350 && !fleet.clock.paused; i++) fleet.clock.advance(0.1);
+    expect(fleet.clock.paused).toBe(true);
+    expect(fleet.selected.id).toBe(2);
+    expect(fleet.snapshot().ships.map((s) => s.hull)).toEqual([0, 100]);
+    expect(fleet.clock.ships.size).toBe(1);
+    fleet.select(1);
+    expect(fleet.selected.id).toBe(2);
+    fleet.restart(1);
+    expect(fleet.clock.ships.size).toBe(2);
+    expect(fleet.snapshot().combat).toMatchObject({ rounds: 6, hull: 100, target: null });
+  });
+
+  it.each([50, 43200000])(
+    'resolves both salvos at %d× and keeps incoming missiles after the patrol is gone',
+    (rate) => {
+      const fleet = fleetAtEarth();
+      fleet.targetHostile(1);
+      fleet.launchMissile();
+      fleet.togglePause();
+      fleet.clock.rate = 50;
+      for (let i = 0; i < 16; i++) fleet.clock.advance(0.1);
+      expect(fleet.launchMissile()).toBe(true);
+      fleet.clock.rate = rate;
+      let incomingAfterKill = false;
+      for (let i = 0; i < 250 && !fleet.clock.paused; i++) {
+        fleet.clock.advance(0.1);
+        const { hostiles, combat } = fleet.snapshot();
+        if (!hostiles.length && combat.missiles.some((m) => m.incoming)) incomingAfterKill = true;
+      }
+      expect(incomingAfterKill).toBe(true);
+      expect(fleet.clock.paused).toBe(true);
+      expect(fleet.snapshot().combat).toMatchObject({ target: null, rounds: 4, hull: 30, missiles: [] });
+      expect(fleet.targetHostile(1)).toBe(false);
+      fleet.pulse();
+      expect(fleet.snapshot().hostiles.map((t) => t.number)).toEqual([2]);
+      fleet.selected.guidance.plan('moon', 1);
+      finish();
+      fleet.execute(false);
+      fleet.clock.rate = 43200000;
+      fleet.clock.advance(0.1);
+      expect(fleet.selected.simulation.phase).toBe('arrived');
+      expect(fleet.service()).toBe(true);
+      expect(fleet.snapshot().combat).toMatchObject({ hull: 100, rounds: 6 });
+    },
+  );
+});

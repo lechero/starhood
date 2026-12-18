@@ -8,6 +8,7 @@ import { SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { DRIVE_SETTINGS, FLIGHT_RATES, G } from '~/lib/flight/controls';
 import { TANK_CAPACITY, availableDeltaV, DRY_MASS } from '~/lib/flight/fuel';
 import { norm, type Course } from '~/lib/flight/navigation';
+import { CombatDeck } from './CombatDeck';
 import { FleetPanel } from './FleetPanel';
 import { MissionPanel } from './MissionPanel';
 import './flight.css';
@@ -66,12 +67,25 @@ export function FlightDeck(props: {
   const [panel, setPanel] = createSignal<'route' | 'sensors' | null>(null);
   const [inspected, setInspected] = createSignal<number | null>(null);
   const detected = () => s().hostiles.filter((track) => track.live).length;
+  const [tactical, setTactical] = createSignal(false);
+  const preview = () => !!s().preview || s().appending;
+  const fighting = () => tactical() && s().camera === 'map' && !preview();
+  const canRun = () =>
+    s().combat.hull > 0 && ((s().combat.active && !preview()) || (s().underway > 0 && !s().planning));
   const [single, setSingle] = createSignal(false);
   const multi = () => s().appending || (!s().planning && s().route.length > 1);
   const [wide, setWide] = createSignal(false);
   const [sunFrame, setSunFrame] = createSignal(false);
   const view = () =>
-    s().camera === 'map' ? (wide() ? 'system' : multi() && !single() ? 'route' : 'course') : s().camera;
+    fighting()
+      ? 'combat'
+      : s().camera === 'map'
+        ? wide()
+          ? 'system'
+          : multi() && !single()
+            ? 'route'
+            : 'course'
+        : s().camera;
   const arrived = () => !s().planning && s().phase === 'arrived';
   const site = (id: string) => s().bodies.find((item) => item.body.id === id)!.body;
   const target = () => site(s().target);
@@ -106,6 +120,7 @@ export function FlightDeck(props: {
   };
   const append = () => {
     dismiss();
+    setTactical(false);
     setWide(false);
     setSingle(false);
     props.controls.append();
@@ -119,12 +134,13 @@ export function FlightDeck(props: {
   const next = () => plan(s().reference === 'earth' ? 'moon' : 'earth');
   const selectView = (mode: (typeof views)[number][0]) => {
     dismiss();
+    setTactical(false);
     setWide(mode === 'system');
     setSingle(mode === 'course');
     props.controls.camera(mode === 'orbit' || mode === 'chase' ? mode : 'map');
   };
   const toggleClock = () => {
-    if (s().camera === 'map' && selected().queued && s().underway > 1 && !s().planning) setWide(true);
+    if (!fighting() && s().camera === 'map' && selected().queued && s().underway > 1 && !s().planning) setWide(true);
     props.controls.pause();
   };
   const changeDestination = () => {
@@ -146,18 +162,34 @@ export function FlightDeck(props: {
   const addShip = (site: string) => {
     dismiss();
     setWide(false);
+    setTactical(false);
     props.controls.addShip(site);
   };
   const selectOnChart = (id: string) => plan(id);
   const browseSystems = () => props.onSystems();
-  const widen = () => setWide(true);
+  const widen = () => {
+    setTactical(false);
+    setWide(true);
+  };
   let canvas!: HTMLCanvasElement;
   let markers!: HTMLDivElement;
   let chart: NavigationChart | undefined;
+  const enterCombat = (number?: number) => {
+    if (preview()) return;
+    dismiss();
+    setWide(false);
+    if (s().camera !== 'map') props.controls.camera('map');
+    const chosen = number ?? s().combat.target ?? s().hostiles.find((t) => t.live || t.time === s().fleetTime)?.number;
+    if (chosen !== undefined) props.controls.targetHostile(chosen);
+    setTactical(true);
+  };
   const inspectContact = (number: number) => {
     dismiss();
-    setPanel('sensors');
-    setInspected(number);
+    props.controls.targetHostile(number);
+    if (!fighting()) {
+      setPanel('sensors');
+      setInspected(number);
+    }
   };
   const locateContact = (number: number) => {
     dismiss();
@@ -169,10 +201,10 @@ export function FlightDeck(props: {
     else props.onZoom(1 / factor);
   };
   createEffect(
-    () => [props.status, wide(), sunFrame(), view() === 'route', panel(), roster(), detail()] as const,
-    ([status, system, sun, overview, tab]) => {
+    () => [props.status, wide(), sunFrame(), view() === 'route', panel(), fighting(), roster(), detail()] as const,
+    ([status, system, sun, overview, tab, battle]) => {
       chart ??= new NavigationChart(canvas, markers, selectOnChart, selectShip, inspectContact, widen, browseSystems);
-      chart.update(status, system, sun, overview, tab);
+      chart.update(status, system, sun, overview, tab, battle);
     },
   );
   onCleanup(() => chart?.dispose());
@@ -192,6 +224,7 @@ export function FlightDeck(props: {
         toggleClock();
       } else if (event.code === 'Escape') {
         if (panel() || detail() || picker() || (roster() && !desktop())) dismiss();
+        else if (fighting()) setTactical(false);
         else if (s().planning && canCancel()) props.controls.discard();
         else props.onExit();
       }
@@ -219,6 +252,10 @@ export function FlightDeck(props: {
         duration={duration}
         onSelect={selectShip}
         onAdd={addShip}
+        onRestart={(id) => {
+          dismiss();
+          props.controls.restart(id);
+        }}
         onToggle={() => {
           setPanel(null);
           setRoster(!roster() || detail());
@@ -260,22 +297,31 @@ export function FlightDeck(props: {
         <div class="nav-kicker" style={{ color: selected().colour }}>
           <i class={{ live: !s().paused }} />
           {selected().name} ·{' '}
-          {s().appending
-            ? 'Plan leg ' + (s().legIndex + 1)
-            : s().planning
-              ? 'Planning'
-              : selected().queued
-                ? 'Queued'
-                : arrived()
-                  ? 'Arrived'
-                  : phases[s().phase]}
+          {fighting()
+            ? 'Combat'
+            : s().appending
+              ? 'Plan leg ' + (s().legIndex + 1)
+              : s().planning
+                ? 'Planning'
+                : selected().queued
+                  ? 'Queued'
+                  : arrived()
+                    ? 'Arrived'
+                    : phases[s().phase]}
         </div>
         <h2>
-          <Show when={!idle()} fallback={origin().name + ' orbit'}>
-            {!s().appending && s().planning && s().phase !== 'parked' && s().phase !== 'arrived'
-              ? 'In transit'
-              : origin().name}{' '}
-            <Glyph name="right" size={20} /> {target().name}
+          <Show
+            when={fighting()}
+            fallback={
+              <Show when={!idle()} fallback={origin().name + ' orbit'}>
+                {!s().appending && s().planning && s().phase !== 'parked' && s().phase !== 'arrived'
+                  ? 'In transit'
+                  : origin().name}{' '}
+                <Glyph name="right" size={20} /> {target().name}
+              </Show>
+            }
+          >
+            {s().combat.target ? 'Target H' + s().combat.target : 'Tactical view'}
           </Show>
         </h2>
         <div class="nav-readout">
@@ -291,7 +337,13 @@ export function FlightDeck(props: {
             aria-expanded={detail() ? 'true' : 'false'}
             aria-label="Flight details"
           >
-            {idle() ? 'Awaiting orders' : arrived() ? 'Velocity matched' : km(s().range)}{' '}
+            {fighting()
+              ? 'Hull ' + s().combat.hull + '%'
+              : idle()
+                ? 'Awaiting orders'
+                : arrived()
+                  ? 'Velocity matched'
+                  : km(s().range)}{' '}
             <Glyph name={detail() ? 'minus' : 'plus'} size={15} />
           </button>
           <Show when={view() === 'course' && moonPair(origin().id, s().target)}>
@@ -313,9 +365,9 @@ export function FlightDeck(props: {
         <button
           type="button"
           class="fleet-pause panel"
-          disabled={s().planning || !s().underway}
+          disabled={!canRun()}
           aria-label={s().paused ? 'Run fleet' : 'Pause fleet'}
-          title={s().planning ? 'Queue or execute the plan first' : 'Fleet clock · Space'}
+          title={s().planning && !canRun() ? 'Queue or execute the plan first' : 'Fleet clock · Space'}
           onClick={toggleClock}
         >
           {s().paused ? <PlayIcon /> : <PauseIcon />}
@@ -373,6 +425,17 @@ export function FlightDeck(props: {
             </b>
           </Show>
         </button>
+        <button
+          type="button"
+          aria-label="Combat"
+          class={['battle-toggle', { incoming: s().combat.missiles.some((m) => m.incoming) }]}
+          disabled={preview()}
+          aria-pressed={fighting() ? 'true' : 'false'}
+          onClick={() => (fighting() ? setTactical(false) : enterCombat())}
+        >
+          <Glyph name="focus" size={16} />
+          Combat
+        </button>
       </div>
       <Show when={panel()}>
         {(mode) => (
@@ -384,6 +447,11 @@ export function FlightDeck(props: {
             onClose={dismiss}
             inspected={inspected()}
             onLocate={locateContact}
+            onTarget={enterCombat}
+            onLaunch={() => {
+              enterCombat(s().combat.target ?? undefined);
+              props.controls.launchMissile();
+            }}
             onAppend={append}
             onOverview={() => selectView('route')}
           />
@@ -520,7 +588,25 @@ export function FlightDeck(props: {
       </Show>
 
       <div class="nav-dock">
-        <Show when={picker()}>
+        <Show when={!s().combat.hull}>
+          <section class="battle-dock panel">
+            Fleet disabled{' '}
+            <button type="button" class="nav-primary" onClick={() => props.controls.restart()}>
+              Restore {selected().name}
+            </button>
+          </section>
+        </Show>
+        <Show when={fighting() && s().combat.hull > 0}>
+          <CombatDeck
+            status={props.status}
+            controls={props.controls}
+            duration={duration}
+            onClose={() => setTactical(false)}
+            onRun={toggleClock}
+            canRun={canRun()}
+          />
+        </Show>
+        <Show when={picker() && !fighting()}>
           <section class="nav-picker panel" aria-label="Destinations">
             <header>
               Destination · time & fuel
@@ -557,7 +643,7 @@ export function FlightDeck(props: {
             </For>
           </section>
         </Show>
-        <section class="nav-order panel" aria-label="Course orders">
+        <section hidden={fighting() || !s().combat.hull} class="nav-order panel" aria-label="Course orders">
           <div class="nav-fuel">
             <div class="nav-gauge" title={mass(s().fuel) + ' propellant remaining'}>
               <span>

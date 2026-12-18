@@ -1,0 +1,158 @@
+import { TAU } from '../lib/astro/constants';
+import type { Vec3 } from '../lib/astro/kepler';
+import { subtract } from '../lib/flight/propagator';
+import { chartPosition } from '../lib/flight/tracks';
+import type { FlightSnapshot } from './flight';
+
+type Point = [number, number];
+
+export function combatFrame(s: FlightSnapshot, w: number, h: number, zoom: number, pan: Point) {
+  const earth = s.bodies.find((b) => b.body.id === 'earth')!.position;
+  const local = Math.hypot(...subtract(s.state.position, earth)) < 2_000_000;
+  const base: Vec3 = local ? earth : [0, 0, 0];
+  const ship = subtract(s.state.position, base);
+  const target = s.hostiles.find((t) => t.number === s.combat.target);
+  const threat = s.combat.missiles.find((m) => m.incoming && m.ship === s.selected);
+  const other = target ? chartPosition(target, local) : threat ? subtract(threat.position, base) : ship;
+  const [dx, dy] = subtract(other, ship);
+  const low = h <= 510 && w >= 540;
+  const left = low ? 74 : w >= 1080 && h >= 680 ? 310 : 54;
+  const right = w - (low ? 275 : w >= 1080 ? 180 : 76);
+  const top = low ? 130 : w >= 1080 ? 195 : 210;
+  const bottom = h - (low ? 84 : w <= 580 ? 235 : 218);
+  const width = Math.max(110, right - left),
+    height = Math.max(65, bottom - top);
+  const angle = target || threat ? Math.atan2(height, width) - Math.atan2(dy, dx) : 0;
+  const span = Math.max(9000, Math.hypot(dx, dy));
+  const scale =
+    (zoom * (target?.live || target?.time === s.fleetTime ? 0.86 : 0.72) * Math.hypot(width, height)) / span;
+  const c = Math.cos(angle) * scale,
+    d = Math.sin(angle) * scale;
+  const center: Point = [(left + right) / 2, (top + bottom) / 2];
+  const project = ([x, y]: Vec3): Point => {
+    x -= ship[0] + dx / 2;
+    y -= ship[1] + dy / 2;
+    return [center[0] + pan[0] + x * c - y * d, center[1] + pan[1] - x * d - y * c];
+  };
+  return { local, base, ship, other, target, angle, project, scale };
+}
+
+export function drawRangeRings(c: CanvasRenderingContext2D, centre: Point, scale: number, w: number, h: number) {
+  const spacing = 10 ** Math.floor(Math.log10(130 / scale));
+  const step = spacing * scale < 40 ? spacing * 5 : spacing;
+  c.save();
+  c.translate(...centre);
+  c.font = '10px "Geist Mono Variable",monospace';
+  c.textAlign = 'center';
+  for (let i = 1; i <= Math.ceil(Math.hypot(w, h) / (step * scale)); i++) {
+    const radius = i * step * scale;
+    c.beginPath();
+    c.arc(0, 0, radius, 0, TAU);
+    c.strokeStyle = i % 2 ? '#8fd4ff27' : '#8fd4ff18';
+    c.lineWidth = 1;
+    c.stroke();
+    if (i <= 5) {
+      for (let j = 0; j < 36; j++) {
+        c.rotate(TAU / 36);
+        c.fillStyle = j % 3 ? '#8fd4ff35' : '#8fd4ff75';
+        c.fillRect(radius - 2, 0, j % 3 ? 4 : 8, 1);
+      }
+    }
+    if (i % 2 === 1 && centre[1] - radius > (w <= 1080 ? 195 : 135)) {
+      c.fillStyle = '#92aeca';
+      c.fillText((i * step).toLocaleString('en-US') + ' km', 0, -radius - 6);
+    }
+  }
+  c.restore();
+}
+
+/** Render the exact integrated path. In the Earth frame every sample uses
+ * Earth's position at that sample, including after the engine cuts off. */
+export function drawMissiles(
+  c: CanvasRenderingContext2D,
+  s: FlightSnapshot,
+  local: boolean,
+  project: (p: Vec3) => Point,
+  tactical: boolean,
+) {
+  if (s.preview || s.appending) return;
+  for (const missile of s.combat.missiles) {
+    const points = missile.trail.map((p) => project(local ? subtract(p.position, p.earth) : p.position));
+    const [x, y] = points.at(-1)!;
+    const prev = points.at(-2) ?? [x - 1, y];
+    const colour = missile.incoming ? '#ff6469' : '#64f8db';
+    c.save();
+    c.beginPath();
+    for (const point of points) c.lineTo(...point);
+    c.lineJoin = 'round';
+    c.strokeStyle = colour + '32';
+    c.lineWidth = tactical ? 7 : 4;
+    c.stroke();
+    c.strokeStyle = colour;
+    c.lineWidth = tactical ? 2 : 1.5;
+    c.stroke();
+    if (tactical && missile.forecast.length) {
+      c.save();
+      c.beginPath();
+      c.moveTo(x, y);
+      for (const point of missile.forecast)
+        c.lineTo(...project(local ? subtract(point.position, point.earth) : point.position));
+      c.setLineDash([3, 5]);
+      c.lineWidth = 1.5;
+      c.strokeStyle = colour + 'a6';
+      c.stroke();
+      c.restore();
+    }
+    c.translate(x, y);
+    if (tactical) {
+      c.fillStyle = colour;
+      c.font = 'bold 11px "Geist Mono Variable", monospace';
+      c.textAlign = 'center';
+      c.fillText('M' + missile.number, 0, missile.incoming ? -15 : -14);
+    }
+    c.rotate(Math.atan2(y - prev[1], x - prev[0]));
+    if (!tactical) c.scale(0.72, 0.72);
+    c.shadowColor = colour;
+    c.shadowBlur = 10;
+    if (missile.thrust > 0) {
+      const plume = c.createLinearGradient(-24, 0, -3, 0);
+      plume.addColorStop(0, colour + '00');
+      plume.addColorStop(1, colour);
+      c.fillStyle = plume;
+      c.fillRect(-24, -2, 20, 4);
+    }
+    c.beginPath();
+    c.moveTo(10, 0);
+    c.lineTo(-7, 5);
+    c.lineTo(-4, 0);
+    c.lineTo(-7, -5);
+    c.closePath();
+    c.fillStyle = '#f8feff';
+    c.strokeStyle = colour;
+    c.fill();
+    c.stroke();
+    c.restore();
+  }
+  for (const event of s.combat.events) {
+    const point = event.impact;
+    const age = s.fleetTime - event.time;
+    if (!point || age > 80) continue;
+    const [x, y] = project(local ? subtract(point.position, point.earth) : point.position);
+    c.save();
+    c.translate(x, y);
+    c.globalAlpha = 1 - age / 80;
+    const radius = 18 + age * 0.8;
+    const glow = c.createRadialGradient(0, 0, 0, 0, 0, radius);
+    glow.addColorStop(0, '#fffada');
+    glow.addColorStop(0.3, '#ffb248bb');
+    glow.addColorStop(1, '#ff562000');
+    c.fillStyle = glow;
+    c.fillRect(-radius, -radius, 2 * radius, 2 * radius);
+    c.strokeStyle = '#ffcb84';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.arc(0, 0, radius, 0, TAU);
+    c.stroke();
+    c.restore();
+  }
+}

@@ -4,21 +4,24 @@ import { stationRadius } from '../lib/flight/navigation';
 import { Patrol } from '../lib/flight/patrol';
 import { Propagator } from '../lib/flight/propagator';
 import { type Signal } from '../lib/flight/sensors';
+import { Combat } from '../lib/flight/combat';
 import { ContactPlot } from '../lib/flight/tracks';
 
 const DECISION_STEP = 1800;
 
-/** The opposition lives outside FlightClock.ships. Only player orders set
- * the warp rate and final pause. No patrol or future orbit enters the HUD. */
+/** Patrols live outside FlightClock.ships. Only friendly orders and active
+ * engagements can advance time. Hidden orbits never enter the HUD. */
 export class Opposition {
   private readonly gravity: Propagator;
   private readonly earth: number;
   private readonly patrols: Patrol[];
   private readonly plot = new ContactPlot();
+  readonly combat: Combat;
   private signals: Signal[] = [];
   private nextDecision = DECISION_STEP;
 
-  constructor(system: StarSystem, epoch: number, site: string) {
+  constructor(system: StarSystem, epoch: number, site: string, shipName: (id: number) => string) {
+    this.combat = new Combat(this.plot, shipName);
     this.gravity = new Propagator(system, epoch);
     this.earth = 3 * this.gravity.layout.indexOf('earth');
     this.patrols = this.gravity.layout.nodes
@@ -46,7 +49,20 @@ export class Opposition {
       if (decide) ship.decide(t, self, friends);
       return self;
     });
-    this.plot.observe(t, this.gravity.position(this.earth), friends, this.signals);
+    const earth = this.gravity.position(this.earth);
+    this.plot.observe(t, earth, friends, this.signals);
+    if (t === this.combat.next) {
+      this.combat.step(t, this.gravity, earth, friends, this.signals, (id) => {
+        const ship = this.patrols.find((p) => p.id === id)!;
+        return ship.velocity(t, this.gravity.velocity(3 * ship.body, t));
+      });
+      for (let i = this.patrols.length - 1; i >= 0; i--) {
+        if (!this.combat.unit(this.patrols[i].id).hull) {
+          this.patrols.splice(i, 1);
+          this.signals.splice(i, 1);
+        }
+      }
+    }
   }
 
   /** Resolve decisions and maneuver events even when a frame spans days.
@@ -55,7 +71,7 @@ export class Opposition {
     burns.sort((a, b) => a - b);
     let i = 0;
     for (;;) {
-      let next = Math.min(this.nextDecision, burns[i] ?? Infinity);
+      let next = Math.min(this.nextDecision, burns[i] ?? Infinity, this.combat.next);
       for (const ship of this.patrols) next = Math.min(next, ship.arrival);
       if (next > now) break;
       const decision = next === this.nextDecision || next === burns[i];

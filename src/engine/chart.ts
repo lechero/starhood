@@ -5,6 +5,7 @@ import type { Body } from '../lib/astro/types';
 import type { Course } from '../lib/flight/navigation';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import { subtract } from '../lib/flight/propagator';
+import { combatFrame, drawMissiles, drawRangeRings } from './combat-chart';
 import { chartPosition } from '../lib/flight/tracks';
 import type { FlightSnapshot } from './flight';
 import { placeMarker, ShipMarkers, type Obstacle } from './ship-markers';
@@ -46,6 +47,7 @@ export class NavigationChart {
   private readonly contactPoints = new Map<number, Point>();
   private status?: FlightSnapshot;
   private wide = false;
+  private tactical = false;
   private overview = false;
   private panel: 'route' | 'sensors' | null = null;
   private sunFrame = false;
@@ -126,13 +128,23 @@ export class NavigationChart {
     );
   }
 
-  update(status: FlightSnapshot, wide: boolean, sunFrame: boolean, overview: boolean, panel: typeof this.panel) {
+  update(
+    status: FlightSnapshot,
+    wide: boolean,
+    sunFrame: boolean,
+    overview: boolean,
+    panel: typeof this.panel,
+    tactical: boolean,
+  ) {
     const reset =
+      tactical !== this.tactical ||
+      (tactical && status.combat.target !== this.status?.combat.target) ||
       overview !== this.overview ||
       (overview && status.route.length !== this.status?.route.length) ||
       sunFrame !== this.sunFrame ||
       wide !== this.wide ||
       (!wide && ((!overview && status.target !== this.status?.target) || status.selected !== this.status?.selected));
+    this.tactical = tactical;
     this.overview = overview;
     this.panel = panel;
     this.status = status;
@@ -313,10 +325,56 @@ export class NavigationChart {
     }
   }
 
+  private drawBattle(s: FlightSnapshot) {
+    const { ctx: c, width: w, height: h } = this;
+    const { base, project, ship, other, angle, local, scale, target } = combatFrame(s, w, h, this.zoom, this.pan);
+    const obstacles: Obstacle[] = [];
+    c.clearRect(0, 0, w, h);
+    c.drawImage(this.sky, 0, 0, w, h);
+    this.hits.length = 0;
+    drawRangeRings(c, project(ship), scale, w, h);
+    for (const { body, position } of s.bodies) {
+      const center = project(subtract(position, base));
+      const [x, y] = center;
+      const r = body.radiusKm * scale;
+      if (r < 3 || x < -r || x > w + r || y < -r || y > h + r || r > 4 * Math.max(w, h)) continue;
+      this.globe(body, center, r, s.jd);
+      if (x > 40 && x < w - 40 && y + r > 160) this.text(body.name, [x, y + r + 18]);
+      obstacles.push({ x, y, radius: Math.min(r, 100) });
+    }
+    if (target) {
+      const point = project(other);
+      this.line([project(ship), point], '#f59d8999', 1, [7, 6]);
+      this.circle(point, 29, 'transparent', '#ff7b6555');
+      for (const sign of [-1, 1]) {
+        this.line(
+          [
+            [point[0] + sign * 24, point[1]],
+            [point[0] + sign * 36, point[1]],
+          ],
+          '#ff8b79',
+        );
+        this.line(
+          [
+            [point[0], point[1] + sign * 24],
+            [point[0], point[1] + sign * 36],
+          ],
+          '#ff8b79',
+        );
+      }
+    }
+    drawMissiles(c, s, local, project, true);
+    this.drawMarkers(s, angle, base, local, project, obstacles, this.markers.panelBounds(w, h));
+  }
+
   private draw() {
     const s = this.status;
     const { width: w, height: h, ctx: c, wide } = this;
     if (!s || !w || !h || s.camera !== 'map') return;
+    if (this.tactical) {
+      this.drawBattle(s);
+      return;
+    }
     const docked = s.phase === 'arrived' && !s.planning;
     // Once the ship is docked the station continues to move. Frame today's
     // positions, rather than the historical end of its last flight.
@@ -359,6 +417,7 @@ export class NavigationChart {
     let extent = Math.max(1.75 * AU_KM, Math.hypot(...start) * 1.12, Math.hypot(...end) * 1.12);
     if (wide)
       for (const ship of s.ships) {
+        if (!ship.hull) continue;
         extent = Math.max(extent, Math.hypot(...ship.position) * 1.12);
         const route = ship.id === s.selected && multi ? s.route : ship.route;
         for (const { course: leg } of route)
@@ -641,6 +700,34 @@ export class NavigationChart {
         obstacles.push({ x, y, radius: 14 }, { x, y: y + 22, radius: 23 });
       }
     }
+    drawMissiles(c, s, local, project, false);
+    this.drawMarkers(s, angle, base, local, project, obstacles, panels);
+    if ((compact && h < 640) || (low && h <= 360)) return;
+    const bar = compact && pitch > 90 ? pitch / 2 : pitch;
+    const scaleX = low ? 75 : compact ? w - Math.max(bar, 65) - (h < 680 ? 65 : 20) : 25;
+    const scaleY = h - (low ? 22 : compact ? 267 : w < 1050 ? 215 : 36);
+    this.line(
+      [
+        [scaleX, scaleY - 4],
+        [scaleX, scaleY],
+        [scaleX + bar, scaleY],
+        [scaleX + bar, scaleY - 4],
+      ],
+      grey,
+    );
+    this.text(formatDistance(bar / scale / AU_KM), [scaleX + Math.max(30, bar / 2), scaleY - 10]);
+  }
+
+  private drawMarkers(
+    s: FlightSnapshot,
+    angle: number,
+    base: Vec3,
+    local: boolean,
+    project: (p: Vec3) => Point,
+    obstacles: Obstacle[],
+    panels: DOMRect[],
+  ) {
+    const { width: w, height: h } = this;
     this.markers.draw(
       s,
       angle,
@@ -675,19 +762,5 @@ export class NavigationChart {
         this.circle(actual, 3, colour, '#051224');
       },
     );
-    if ((compact && h < 640) || (low && h <= 360)) return;
-    const bar = compact && pitch > 90 ? pitch / 2 : pitch;
-    const scaleX = low ? 75 : compact ? w - Math.max(bar, 65) - (h < 680 ? 65 : 20) : 25;
-    const scaleY = h - (low ? 22 : compact ? 267 : w < 1050 ? 215 : 36);
-    this.line(
-      [
-        [scaleX, scaleY - 4],
-        [scaleX, scaleY],
-        [scaleX + bar, scaleY],
-        [scaleX + bar, scaleY - 4],
-      ],
-      grey,
-    );
-    this.text(formatDistance(bar / scale / AU_KM), [scaleX + Math.max(30, bar / 2), scaleY - 10]);
   }
 }

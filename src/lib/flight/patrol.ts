@@ -52,6 +52,19 @@ export class Patrol {
     this.burnUntil = t + departure / G;
   }
 
+  velocity(t: number, centreVelocity: Vec3): Vec3 {
+    const a = (this.radius + this.destination) / 2;
+    const e = 1 - this.radius / a;
+    const n = Math.sqrt(this.mu / a ** 3);
+    const E = solveKepler(n * (t - this.start), e);
+    const rate = n / (1 - e * Math.cos(E));
+    const u = -a * Math.sin(E) * rate;
+    const v = a * Math.sqrt(1 - e * e) * Math.cos(E) * rate;
+    const c = Math.cos(this.angle),
+      s = Math.sin(this.angle);
+    return [centreVelocity[0] + u * c - v * s, centreVelocity[1] + u * s + v * c, centreVelocity[2]];
+  }
+
   signal(t: number, centre: Vec3): Signal {
     const a = (this.radius + this.destination) / 2;
     if (t >= this.arrival) {

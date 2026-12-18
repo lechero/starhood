@@ -17,6 +17,8 @@ export function MissionPanel(props: {
   onClose: () => void;
   inspected: number | null;
   onLocate: (number: number) => void;
+  onTarget: (number: number) => void;
+  onLaunch: () => void;
   onAppend: () => void;
   onOverview: () => void;
 }) {
@@ -146,26 +148,48 @@ export function MissionPanel(props: {
             const state = () =>
               track().live ? 'Live' : age() === 0 ? 'Position fix' : 'Last seen ' + props.duration(age()) + ' ago';
             return (
-              <button
-                type="button"
-                class={['hostile-report', { live: track().live, inspected: props.inspected === track().number }]}
-                aria-label={'Locate hostile H' + track().number}
-                title="Center the reported position on the chart"
-                disabled={preview() || s().camera !== 'map'}
-                onClick={() => props.onLocate(track().number)}
-              >
-                <strong>H{track().number}</strong>
-                <span>
-                  {state()}
-                  <small>
-                    {track().source} · {ship(track().observer).name} · {km(track().range)}
-                  </small>
-                </span>
-                <Glyph name="focus" size={15} />
-              </button>
+              <div class="battle-contact">
+                <button
+                  type="button"
+                  class={['hostile-report', { live: track().live, inspected: props.inspected === track().number }]}
+                  aria-label={'Locate hostile H' + track().number}
+                  title="Center the reported position on the chart"
+                  disabled={preview() || s().camera !== 'map'}
+                  onClick={() => props.onLocate(track().number)}
+                >
+                  <strong>H{track().number}</strong>
+                  <span>
+                    {state()}
+                    <small>
+                      {track().source} · {ship(track().observer).name} · {km(track().range)}
+                    </small>
+                  </span>
+                  <Glyph name="focus" size={15} />
+                </button>
+                <button
+                  type="button"
+                  class="battle-target"
+                  disabled={preview() || (!track().live && age() !== 0)}
+                  aria-label={'Target H' + track().number}
+                  onClick={() => props.onTarget(track().number)}
+                >
+                  Target
+                </button>
+              </div>
             );
           }}
         </For>
+        <Show when={s().combat.target && !preview()}>
+          <button
+            type="button"
+            class="battle-launch"
+            aria-label={'Fire at H' + s().combat.target}
+            disabled={!!s().combat.blocked}
+            onClick={() => props.onLaunch()}
+          >
+            {s().combat.blocked || 'Launch missile · H' + s().combat.target}
+          </button>
+        </Show>
         <p>Ranges are measured at detection. Amber marks the last known position. Tap a report to center it.</p>
         <h3>Friendly signals · {sensors().contacts.length}</h3>
         <For each={sensors().contacts} keyed={false}>
