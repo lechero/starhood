@@ -38,6 +38,8 @@ export interface FlightControls {
   restart(id?: number): void;
   targetHostile(number: number): void;
   launchMissile(): void;
+  toggleDefense(mode: 'pd' | 'evade'): void;
+  evade(): void;
   service(): void;
   refuel(): void;
   append(): void;
@@ -138,7 +140,7 @@ export class FlightLayer {
   }
 
   frameDistance(screenFit: number) {
-    const pos = this.simulation.relativePosition();
+    const pos = this.fleet.relativePosition();
     if (this.camera === 'chase') {
       const ahead = this.simulation.attitude.forward;
       for (let i = 0; i < 3; i++)
@@ -170,7 +172,7 @@ export class FlightLayer {
 
   update(now: number, kmPerPixel: number, camera: PerspectiveCamera, width: number, height: number, distance: number) {
     const sim = this.simulation;
-    const pos = sim.relativePosition();
+    const pos = this.fleet.relativePosition();
     const { ship, plumes } = this.craft;
     ship.position.set(...pos);
     ship.quaternion.copy(sim.attitude.orientation);

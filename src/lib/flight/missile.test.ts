@@ -77,6 +77,16 @@ describe('independent missile flights', () => {
     const m = new Missile(1, 1, -1, { ...start, velocity: [180, 0, 0] }, p, earth);
     expect(m.step(gravity(), 5, [p[0], 15, 0], true, earth)).toBe('hit');
   });
+  it('can strike a decoy but still hits a ship that moves too late to clear the blast', () => {
+    const aim: Vec3 = [1e8 + 450, 0, 0];
+    const pass = (distance: number) => {
+      const target: Vec3 = [aim[0], distance, 0];
+      const m = new Missile(1, 1, -1, { ...start, velocity: [180, 0, 0] }, target, earth);
+      return m.step(gravity(), 5, target, true, earth, aim);
+    };
+    expect(pass(290)).toBe('evaded');
+    expect(pass(50)).toBe('hit');
+  });
   it('ends a flight on a planet before reaching a contact on the far side', () => {
     const ship = new FlightSimulation(sol, 'earth', J2000);
     const g = ship.gravity;

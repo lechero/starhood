@@ -45,7 +45,8 @@ export class Opposition {
   observe(t: number, friends: Signal[], decide = false) {
     this.gravity.seek(t);
     this.signals = this.patrols.map((ship) => {
-      const self = ship.signal(t, this.gravity.position(3 * ship.body));
+      const base = ship.signal(t, this.gravity.position(3 * ship.body));
+      const self = this.combat.unit(ship.id).defense.signal(base, t);
       if (decide) ship.decide(t, self, friends);
       return self;
     });

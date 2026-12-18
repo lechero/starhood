@@ -1,5 +1,6 @@
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
+import { PD_RANGE, PD_RECOVERY } from '../lib/flight/defense';
 import { subtract } from '../lib/flight/propagator';
 import { chartPosition } from '../lib/flight/tracks';
 import type { FlightSnapshot } from './flight';
@@ -19,7 +20,7 @@ export function combatFrame(s: FlightSnapshot, w: number, h: number, zoom: numbe
   const left = low ? 74 : w >= 1080 && h >= 680 ? 310 : 54;
   const right = w - (low ? 275 : w >= 1080 ? 180 : 76);
   const top = low ? 130 : w >= 1080 ? 195 : 210;
-  const bottom = h - (low ? 84 : w <= 580 ? 235 : 218);
+  const bottom = h - (low ? 84 : w <= 580 ? 272 : 260);
   const width = Math.max(110, right - left),
     height = Math.max(65, bottom - top);
   const angle = target || threat ? Math.atan2(height, width) - Math.atan2(dy, dx) : 0;
@@ -35,6 +36,65 @@ export function combatFrame(s: FlightSnapshot, w: number, h: number, zoom: numbe
     return [center[0] + pan[0] + x * c - y * d, center[1] + pan[1] - x * d - y * c];
   };
   return { local, base, ship, other, target, angle, project, scale };
+}
+
+export function drawDefense(c: CanvasRenderingContext2D, s: FlightSnapshot, frame: ReturnType<typeof combatFrame>) {
+  const { project, ship, other, scale } = frame;
+  const { defense, targetEvading } = s.combat;
+  const center = project(ship);
+  const r = PD_RANGE * scale;
+  if (defense.pd && defense.bursts && r > 20) {
+    c.save();
+    c.translate(...center);
+    c.beginPath();
+    c.arc(0, 0, r, 0, TAU);
+    if (defense.ready) {
+      const shade = c.createRadialGradient(0, 0, 0.62 * r, 0, 0, r);
+      shade.addColorStop(0, '#4fdcff02');
+      shade.addColorStop(1, '#4fdcff1c');
+      c.fillStyle = shade;
+      c.fill();
+    }
+    c.lineWidth = 1.3;
+    c.setLineDash([6, 5]);
+    c.strokeStyle = defense.ready ? '#62d8efad' : '#9eb9e044';
+    c.stroke();
+    if (!defense.ready) {
+      c.beginPath();
+      c.setLineDash([]);
+      c.arc(0, 0, r, -TAU / 4, TAU * (0.75 - defense.cooldown / PD_RECOVERY));
+      c.strokeStyle = '#71ddffcc';
+      c.stroke();
+    }
+    if (r > 55 && (!defense.remaining || r > 140)) {
+      c.fillStyle = '#071428';
+      c.fillRect(r - 13, -8, 26, 16);
+      c.textAlign = 'center';
+      c.fillStyle = defense.ready ? '#86ebff' : '#96abbe';
+      c.font = '10px "Geist Mono Variable",monospace';
+      c.fillText('PD', r, 3);
+    }
+    c.restore();
+  }
+  const mark = (p: Point, side: number, label: string) => {
+    c.save();
+    c.translate(...p);
+    c.font = 'bold 10px "Geist Mono Variable",monospace';
+    c.textAlign = side > 0 ? 'left' : 'right';
+    c.fillStyle = c.strokeStyle = '#d8b5ff';
+    c.lineWidth = 2;
+    for (const distance of [30, 36]) {
+      c.beginPath();
+      c.moveTo(distance * side, -6);
+      c.lineTo((distance + 4) * side, 0);
+      c.lineTo(distance * side, 6);
+      c.stroke();
+    }
+    c.fillText(label, side * 46, 3);
+    c.restore();
+  };
+  if (defense.remaining) mark(center, 1, 'Δ ' + Math.round(defense.offset) + ' km');
+  if (targetEvading) mark(project(other), -1, 'EVADE');
 }
 
 export function drawRangeRings(c: CanvasRenderingContext2D, centre: Point, scale: number, w: number, h: number) {
@@ -139,6 +199,23 @@ export function drawMissiles(
     if (!point || age > 80) continue;
     const [x, y] = project(local ? subtract(point.position, point.earth) : point.position);
     c.save();
+    if (event.beam) {
+      const from = project(local ? subtract(event.beam, point.earth) : event.beam);
+      const colour = event.danger ? '#ff898e' : '#74ebff';
+      c.globalAlpha = 1 - age / 80;
+      c.beginPath();
+      c.moveTo(...from);
+      c.lineTo(x, y);
+      c.shadowColor = colour;
+      c.shadowBlur = 12;
+      c.strokeStyle = colour;
+      c.lineWidth = 3;
+      c.stroke();
+      c.lineWidth = 1;
+      c.strokeStyle = '#faffff';
+      c.stroke();
+      c.shadowBlur = 0;
+    }
     c.translate(x, y);
     c.globalAlpha = 1 - age / 80;
     const radius = 18 + age * 0.8;

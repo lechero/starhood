@@ -158,13 +158,13 @@ export class Navigation {
     this.clear();
   }
 
-  snapshot() {
+  snapshot(state = this.sim.state) {
     const {
       reference,
       phase,
       clock: { paused, rate },
     } = this.sim;
-    let { state, gravity, attitude, burn } = this.sim;
+    let { gravity, attitude, burn } = this.sim;
     const course = this.course;
     const now = this.stop?.course.arrival ?? state.elapsed;
     const fuel = this.stop ? afterStop(this.stop) : this.sim.fuel;

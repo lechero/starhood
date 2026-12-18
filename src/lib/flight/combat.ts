@@ -1,4 +1,5 @@
 import type { Vec3 } from '../astro/kepler';
+import { Defense, threats } from './defense';
 import { Missile, MISSILE_RANGE, type FlightPoint } from './missile';
 import { type Propagator, type State, subtract } from './propagator';
 import { type Signal, passiveRange } from './sensors';
@@ -14,6 +15,7 @@ interface Combatant {
   hull: number;
   rounds: number;
   ready: number;
+  defense: Defense;
 }
 
 interface Engagement {
@@ -27,6 +29,7 @@ interface Event {
   message: string;
   danger: boolean;
   impact?: FlightPoint;
+  beam?: Vec3;
 }
 
 const range = (a: Vec3, b: Vec3) => Math.hypot(...subtract(a, b));
@@ -59,7 +62,7 @@ export class Combat {
   unit(id: number) {
     let unit = this.units.get(id);
     if (!unit) {
-      unit = { hull: 100, rounds: id > 0 ? MAGAZINE : 3, ready: 0 };
+      unit = { hull: 100, rounds: id > 0 ? MAGAZINE : 3, ready: 0, defense: new Defense(id < 0) };
       this.units.set(id, unit);
     }
     return unit;
@@ -67,9 +70,11 @@ export class Combat {
 
   service(id: number) {
     const unit = this.unit(id);
-    if (!unit.hull || this.active || (unit.hull === 100 && unit.rounds === MAGAZINE)) return false;
+    if (!unit.hull || this.active || (unit.hull === 100 && unit.rounds === MAGAZINE && !unit.defense.depleted))
+      return false;
     unit.hull = 100;
     unit.rounds = MAGAZINE;
+    unit.defense.service();
     return true;
   }
 
@@ -79,9 +84,15 @@ export class Combat {
     for (const [patrol, engagement] of this.defenders) if (engagement.attacker === id) this.defenders.delete(patrol);
   }
 
-  private log(time: number, message: string, danger = false, impact?: FlightPoint) {
-    this.events.unshift({ time, message, danger, impact });
-    this.events.length = Math.min(6, this.events.length);
+  private log(time: number, message: string, danger = false, impact?: FlightPoint, beam?: Vec3) {
+    this.events.unshift({ time, message, danger, impact, beam });
+    this.events.length = Math.min(16, this.events.length);
+  }
+
+  private observedName(id: number) {
+    if (id > 0) return this.shipName(id);
+    const track = this.plot.trackFor(id);
+    return track?.live ? 'H' + track.number : undefined;
   }
 
   private launch(owner: number, target: number, start: State, aim: Vec3, earth: Vec3) {
@@ -108,6 +119,26 @@ export class Combat {
     return true;
   }
 
+  evade(now: number, ship: Signal) {
+    if (ship.id <= 0 || !this.unit(ship.id).hull) return false;
+    const missile = this.unit(ship.id).defense.respond(now, ship, this.flights, true);
+    if (!missile) return false;
+    this.log(now, this.shipName(ship.id) + ' evading M' + missile);
+    return true;
+  }
+
+  private intercept(now: number, m: Missile, target: Signal, earth: Vec3, crossedHull: boolean) {
+    const distance = crossedHull ? 0 : range(m.state.position, target.position);
+    if (!this.unit(target.id).defense.intercept(now, distance)) return false;
+    const label = this.observedName(target.id);
+    if (label) {
+      this.log(now, label + ' PD intercepted M' + m.number, target.id < 0, { position: [...m.state.position], earth }, [
+        ...target.position,
+      ]);
+    } else this.log(now, 'M' + m.number + ' lost');
+    return true;
+  }
+
   /** Called on a fixed simulation cadence, including between render frames. */
   step(
     now: number,
@@ -128,7 +159,18 @@ export class Combat {
       const lock =
         range(m.state.position, target.position) <= limit ||
         observers.some((o) => this.unit(o.id).hull && range(o.position, target.position) <= limit);
-      const result = m.step(gravity, now, target.position, lock, earth);
+      const { defense } = victim;
+      const decoy = defense.decoy(target.position, now, m.number);
+      const result = m.step(gravity, now, target.position, lock, earth, decoy);
+      // Resolve close passes before damage, even when a step crossed the
+      // hull. Save the battery when a decoy is already taking this shot.
+      const reachable = (!decoy && !result) || result === 'hit';
+      if (reachable && this.intercept(now, m, target, earth, result === 'hit')) continue;
+      if (result === 'evaded') {
+        const label = this.observedName(target.id);
+        this.log(now, label ? label + ' evaded M' + m.number : 'M' + m.number + ' lost', !incoming);
+        continue;
+      }
       if (!result) {
         // A coasting threat may go dark. Never replay the hidden part of
         // its flight path when a receiver picks it up again.
@@ -139,7 +181,7 @@ export class Combat {
       }
       if (result === 'hit') {
         victim.hull = Math.max(0, victim.hull - (incoming ? 35 : 50));
-        const label = incoming ? this.shipName(target.id) : 'H' + this.plot.numberOf(target.id);
+        const label = incoming ? this.shipName(target.id) : 'H' + this.plot.trackFor(target.id)?.number;
         const outcome = victim.hull ? 'hit · ' + victim.hull + '% hull' : incoming ? 'disabled' : 'destroyed';
         this.log(now, label + ' ' + outcome, incoming, { position: [...m.state.position], earth });
         if (!victim.hull) {
@@ -155,6 +197,17 @@ export class Combat {
       }
     }
     this.flights = active;
+    let maneuvering = false;
+    for (const ship of [...allies, ...enemies]) {
+      const { hull, defense } = this.unit(ship.id);
+      if (!hull) continue;
+      const missile = defense.respond(now, ship, active);
+      if (missile) {
+        const label = this.observedName(ship.id);
+        if (label) this.log(now, label + ' evading M' + missile, ship.id < 0);
+      }
+      if (defense.active(now)) maneuvering = true;
+    }
     for (const [id, engagement] of this.defenders) {
       const enemy = enemies.find((e) => e.id === id);
       const unit = this.unit(id);
@@ -169,7 +222,12 @@ export class Combat {
       this.launch(
         id,
         target.id,
-        { elapsed: now, position: enemy.position, velocity: enemyVelocity(id), impact: null },
+        {
+          elapsed: now,
+          position: enemy.position,
+          velocity: unit.defense.velocity(enemyVelocity(id), now),
+          impact: null,
+        },
         target.position,
         earth,
       );
@@ -178,7 +236,7 @@ export class Combat {
     const reloading = Array.from(this.units).some(
       ([id, unit]) => id > 0 && unit.hull > 0 && unit.rounds > 0 && unit.ready > now,
     );
-    this.next = this.flights.length || this.defenders.size || reloading ? now + STEP : Infinity;
+    this.next = this.flights.length || this.defenders.size || reloading || maneuvering ? now + STEP : Infinity;
   }
 
   get active() {
@@ -188,11 +246,17 @@ export class Combat {
   snapshot(id: number, number: number | null, now: number, position: Vec3, preview: boolean, gravity: Propagator) {
     const unit = this.unit(id);
     const target = number === null ? undefined : this.plot.find(number);
+    const defense = unit.defense.snapshot(now);
+    const enemy = target?.track.live ? this.unit(target.id) : undefined;
     return {
-      ...unit,
+      hull: unit.hull,
+      rounds: unit.rounds,
+      defense,
+      nearest: preview ? undefined : threats(id, position, this.flights, true)[0],
+      targetEvading: !!enemy?.defense.active(now),
       active: this.active,
       target: target?.track.number ?? null,
-      targetHull: target && target.track.live ? this.unit(target.id).hull : null,
+      targetHull: enemy?.hull ?? null,
       range: target ? range(position, target.track.position) : null,
       blocked: preview ? 'Return to live time' : launchBlock(target?.track, position, now, unit),
       reload: Math.max(0, unit.ready - now),

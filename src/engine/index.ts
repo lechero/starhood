@@ -1378,6 +1378,8 @@ export function createEngine(options: EngineOptions): Engine {
         pulse: () => change(({ fleet }) => fleet.pulse()),
         targetHostile: (number) => change(({ fleet }) => fleet.targetHostile(number)),
         launchMissile: () => change(({ fleet }) => fleet.launchMissile()),
+        toggleDefense: (mode) => change(({ fleet }) => fleet.toggleDefense(mode)),
+        evade: () => change(({ fleet }) => fleet.evade()),
         service: () => change(({ fleet }) => fleet.service()),
         restart: (id) => change((layer) => {
           layer.fleet.restart(id);

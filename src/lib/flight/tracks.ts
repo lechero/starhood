@@ -30,8 +30,8 @@ export class ContactPlot {
     for (const [id, track] of this.known) if (track.number === number) return { id, track };
   }
 
-  numberOf(id: number) {
-    return this.known.get(id)?.number;
+  trackFor(id: number) {
+    return this.known.get(id);
   }
 
   remove(id: number) {

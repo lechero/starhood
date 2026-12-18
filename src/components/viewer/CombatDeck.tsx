@@ -2,6 +2,7 @@ import { For, Show, createSignal } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { FlightControls, FlightSnapshot } from '~/engine/flight';
 import { MAGAZINE } from '~/lib/flight/combat';
+import { EVADE_PACKS, EVADE_DURATION, PD_BURSTS, PD_RANGE, PD_RECOVERY } from '~/lib/flight/defense';
 import { MISSILE_FUEL, MISSILE_G, MISSILE_RANGE } from '~/lib/flight/missile';
 import { formatNumber } from '~/lib/astro/format';
 import './combat.css';
@@ -16,6 +17,17 @@ export function CombatDeck(props: {
 }) {
   const s = () => props.status;
   const combat = () => s().combat;
+  const defense = () => combat().defense;
+  const nearest = () => combat().nearest;
+  const battery = () =>
+    !defense().bursts
+      ? 'Empty'
+      : !defense().pd
+        ? 'Hold'
+        : defense().ready
+          ? 'Auto'
+          : props.duration(defense().cooldown);
+  const maneuver = () => (defense().remaining > EVADE_DURATION / 2 ? 'Evading' : 'Returning');
   const [expanded, setExpanded] = createSignal(false);
   const target = () => s().hostiles.find((t) => t.number === combat().target);
   const danger = () => combat().missiles.filter((m) => m.incoming).length;
@@ -53,12 +65,21 @@ export function CombatDeck(props: {
             )}
           </For>
           <p>
+            Point defense (PD) shoots down one incoming missile inside {formatNumber(PD_RANGE)} km, then needs{' '}
+            {props.duration(PD_RECOVERY)} to recharge. Hold fire to save bursts.
+          </p>
+          <p>
+            Auto evade spends a pack when PD cannot cover a threat. Evade now diverts the nearest incoming missile with
+            a decoy while your ship sidesteps and returns to course. An early or late turn can still take a hit. Station
+            service restores both reserves.
+          </p>
+          <p>
             Green missiles are friendly. Red missiles are incoming. Dotted lines project two minutes of flight with
             engines off.
           </p>
           <p>
-            Launch on live contacts or a fresh scan within {formatNumber(MISSILE_RANGE)} km. A patrol can return fire. A hit removes 50% of
-            its hull. Enemy missiles deal 35% damage.
+            Launch on live contacts or a fresh scan within {formatNumber(MISSILE_RANGE)} km. A patrol can return fire. A
+            hit removes 50% of its hull. Enemy missiles deal 35% damage.
           </p>
         </div>
       </Show>
@@ -72,7 +93,13 @@ export function CombatDeck(props: {
         <span>
           {combat().rounds}/{MAGAZINE}
         </span>
-        <Show when={s().phase === 'arrived' && !combat().active && (combat().rounds < MAGAZINE || combat().hull < 100)}>
+        <Show
+          when={
+            s().phase === 'arrived' &&
+            !combat().active &&
+            (combat().rounds < MAGAZINE || combat().hull < 100 || defense().depleted)
+          }
+        >
           <button
             type="button"
             class="battle-target"
@@ -96,6 +123,55 @@ export function CombatDeck(props: {
         </button>
         <button class="sh-icon" type="button" aria-label="Return to navigation" onClick={() => props.onClose()}>
           <Glyph name="close" size={16} />
+        </button>
+      </div>
+      <div class="battle-defense">
+        <button
+          type="button"
+          aria-label="Point defense"
+          title="Toggle automatic interception"
+          aria-pressed={defense().pd ? 'true' : 'false'}
+          onClick={() => props.controls.toggleDefense('pd')}
+        >
+          <span>
+            <Glyph name="shield" size={15} /> <span class="pd-full">Point defense</span>
+            <span class="pd-short">PD</span>
+          </span>
+          <small>
+            {battery()} · {defense().bursts}/{PD_BURSTS}
+          </small>
+        </button>
+        <button
+          type="button"
+          aria-label="Auto evade"
+          title="Dodge missiles that point defense cannot cover"
+          aria-pressed={defense().evade ? 'true' : 'false'}
+          onClick={() => props.controls.toggleDefense('evade')}
+        >
+          <span>
+            <Glyph name="evade" size={15} /> Auto evade
+          </span>
+          <small>
+            {!defense().packs ? 'Empty' : defense().evade ? 'Armed' : 'Off'} · {defense().packs}/{EVADE_PACKS}
+          </small>
+        </button>
+        <button
+          type="button"
+          aria-label="Evade now"
+          class={['battle-dodge', { moving: !!defense().remaining }]}
+          disabled={!nearest() || !defense().packs || !!defense().remaining}
+          onClick={() => props.controls.evade()}
+        >
+          <span>{defense().remaining ? maneuver() : 'Evade now'}</span>
+          <small>
+            {defense().remaining
+              ? Math.round(defense().offset) + ' km · ' + props.duration(defense().remaining)
+              : !defense().packs
+                ? 'No packs'
+                : nearest()
+                  ? 'M' + nearest()!.number + ' · ' + formatNumber(Math.round(nearest()!.distance)) + ' km'
+                  : 'No threat'}
+          </small>
         </button>
       </div>
       <div class="battle-telemetry">
@@ -154,7 +230,14 @@ export function CombatDeck(props: {
         </label>
         <div class="battle-solution">
           <strong>{combat().range !== null ? formatNumber(Math.round(combat().range!)) + ' km' : 'No target'}</strong>
-          <span>{status() || (combat().targetHull !== null ? 'Hull ' + combat().targetHull + '%' : 'Scan fix')}</span>
+          <span>
+            {status() ||
+              (combat().targetEvading
+                ? 'Evading'
+                : combat().targetHull !== null
+                  ? 'Hull ' + combat().targetHull + '%'
+                  : 'Scan fix')}
+          </span>
         </div>
         <button
           type="button"

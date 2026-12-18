@@ -27,6 +27,9 @@
 
 .sh-mode:hover, .nav-primary:hover { background: #c2f2ff; }
 body:has(.sh-flight) .sh-header { display: none; }
+/* WebKit can scroll an overflow-hidden viewer to focus a changing HUD
+   button. Only the individual panels should be scroll containers. */
+.sh-viewer:has(.sh-flight) { overflow: clip; }
 .sh-hud.sh-flight {
   --edge: 24px;
   --left: max(var(--edge), env(safe-area-inset-left));

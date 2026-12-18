@@ -5,7 +5,7 @@ import type { Body } from '../lib/astro/types';
 import type { Course } from '../lib/flight/navigation';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import { subtract } from '../lib/flight/propagator';
-import { combatFrame, drawMissiles, drawRangeRings } from './combat-chart';
+import { combatFrame, drawDefense, drawMissiles, drawRangeRings } from './combat-chart';
 import { chartPosition } from '../lib/flight/tracks';
 import type { FlightSnapshot } from './flight';
 import { placeMarker, ShipMarkers, type Obstacle } from './ship-markers';
@@ -327,7 +327,8 @@ export class NavigationChart {
 
   private drawBattle(s: FlightSnapshot) {
     const { ctx: c, width: w, height: h } = this;
-    const { base, project, ship, other, angle, local, scale, target } = combatFrame(s, w, h, this.zoom, this.pan);
+    const frame = combatFrame(s, w, h, this.zoom, this.pan);
+    const { base, project, ship, other, angle, local, scale, target } = frame;
     const obstacles: Obstacle[] = [];
     c.clearRect(0, 0, w, h);
     c.drawImage(this.sky, 0, 0, w, h);
@@ -363,6 +364,7 @@ export class NavigationChart {
         );
       }
     }
+    drawDefense(c, s, frame);
     drawMissiles(c, s, local, project, true);
     this.drawMarkers(s, angle, base, local, project, obstacles, this.markers.panelBounds(w, h));
   }

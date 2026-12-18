@@ -92,6 +92,8 @@ Enemy patrols change orbit in response to sensor contacts. All friendly receiver
 
 **Combat** lets each ship target a current fleet contact and launch a missile. The fleet clock advances missile motion, patrol retaliation and damage in short steps even at high warp. Both sides use the same gravity model and finite missile propellant. The chart shows friendly trajectories and detected threats. Disabled ships lose their orders, and surviving ships can repair and rearm at a station.
 
+Point defense and evasion are independent orders on each ship. A limited battery intercepts threats at close range. A maneuver pack draws one missile toward a decoy and shifts the ship away from its planned path before rejoining it. The offset affects sensors, launches and collision checks while leaving the confirmed itinerary intact. Patrols use the same defense rules automatically.
+
 Body positions are analytic Kepler orbits evaluated at a simulation clock (Julian date), so time can run at any rate,
 backwards, or jump, with no accumulated error. Planet elements are JPL's approximate elements with secular rates;
 the Moon uses mean elements with precessing node and perigee. Other moons have real size, shape, period and orbital
