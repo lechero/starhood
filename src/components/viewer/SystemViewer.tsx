@@ -1,13 +1,15 @@
 import { useNavigate } from '@solidjs/router';
 import { Show, createEffect, createMemo, createSignal, createStore } from 'solid-js';
 
+// A small snapshot of the local CNS5/NASA catalog keeps zoom-out available on first load.
+import nearbySol from '~/data/nearby.json';
 import { Glyph } from '~/components/ui/icons';
 import type { DistanceMode, Engine, EngineSnapshot, Layers, SizeMode } from '~/engine';
 import type { FlightControls, FlightSnapshot } from '~/engine/flight';
 import { PC_AU } from '~/lib/astro/constants';
 import { jdFromUnixMs } from '~/lib/astro/time';
 import type { StarField, StarSystem } from '~/lib/astro/types';
-import { launchable } from '~/lib/flight/simulation';
+import { launchable } from '~/lib/flight/controls';
 import { getSystem } from '~/lib/catalog';
 import { BodyList } from './BodyList';
 import { FlightDeck } from './FlightDeck';
@@ -149,6 +151,8 @@ export function SystemViewer(props: {
   const [scope, setScope] = createSignal<'system' | 'stars'>('system');
   const [travelling, setTravelling] = createSignal(false);
   const [flight, setFlight] = createSignal<FlightSnapshot | null>(null);
+  const [suspended, setSuspended] = createSignal(false);
+  const [bundled, setBundled] = createSignal(false);
   let controls: FlightControls | undefined;
   const [listOpen, setListOpen] = createSignal<boolean | null>(null);
   const [panel, setPanel] = createSignal<'layers' | 'info' | null>(null);
@@ -220,6 +224,7 @@ export function SystemViewer(props: {
             });
           }
           const known = peekStarField(system.id);
+          const initial = known ?? (system.id === 'sol' ? nearbySol : null);
           const created = createEngine({
             viewport,
             canvas,
@@ -232,22 +237,25 @@ export function SystemViewer(props: {
             distance: live.distance,
             size: live.size,
             layers: { ...live.layers },
-            stars: known,
+            stars: initial,
             arrive: arrival?.view,
             onSnapshot,
+            onSystems: openSystems,
             onPick: pickBody,
             onPickStar: pickStar,
           });
           instance = created;
           setEngine(created);
-          setField(known);
+          setField(initial);
+          setBundled(!!initial && !known);
           if (!known) {
             // On a first run the catalog is still being fetched: ask again until it has stars to give.
             const adopt = (found: Awaited<typeof stars>, triesLeft: number) => {
-              if (disposed || !found) return;
-              if (found.ids.length > 0) {
+              if (disposed) return;
+              if (found && found.ids.length > 0) {
                 created.setStarField(found);
                 setField(found);
+                setBundled(false);
               } else if (triesLeft > 0) {
                 setTimeout(() => {
                   if (!disposed) void loadStarField(system.id).then((next) => adopt(next, triesLeft - 1));
@@ -267,6 +275,8 @@ export function SystemViewer(props: {
         disposed = true;
         instance?.dispose();
         controls = undefined;
+        setSuspended(false);
+        setBundled(false);
         setFlight(null);
         retire(canvas, hasArrival());
         setEngine(null);
@@ -343,7 +353,7 @@ export function SystemViewer(props: {
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (controls) return;
+    if (controls && !suspended()) return;
     if (event.key === ' ' && event.target === viewport) {
       event.preventDefault();
       setSettings((s) => {
@@ -356,7 +366,14 @@ export function SystemViewer(props: {
 
   const launch = () => {
     const e = engine();
-    if (!e || controls || travelling()) return;
+    if (!e || travelling()) return;
+    if (controls) {
+      closePanels();
+      controls.resume();
+      setSuspended(false);
+      viewport.focus();
+      return;
+    }
     const site = props.system.bodies.find((b) => b.id === focusId() && launchable(b));
     closePanels();
     controls = e.launch(site?.id ?? 'earth', setFlight);
@@ -385,6 +402,16 @@ export function SystemViewer(props: {
     engine()?.frameExtent(preset.au);
   };
   const nearby = createMemo(() => presets().find((p) => p.stars));
+  const openSystems = () => {
+    const preset = nearby();
+    if (!preset) return;
+    if (controls && !suspended()) {
+      controls.suspend();
+      setSuspended(true);
+      setFlight(null);
+    }
+    showPreset(preset);
+  };
   const togglePanel = (next: 'layers' | 'info') => {
     const open = panel() !== next;
     closePanels();
@@ -399,7 +426,7 @@ export function SystemViewer(props: {
         role="application"
         aria-label={
           flight()
-            ? 'Ship simulator. Use W and S for thrust, A and D to turn, space to pause.'
+            ? 'Ship simulator. W and S thrust, A and D yaw, I and K pitch, Q and E roll, C changes camera, M targets the Moon.'
             : `3D view of the ${props.system.name} system. Drag to rotate, scroll to zoom, space to pause. Zoom out to reach the neighbouring stars.`
         }
         class="absolute inset-0 cursor-grab touch-none outline-none active:cursor-grabbing"
@@ -422,7 +449,7 @@ export function SystemViewer(props: {
           <div class="sh-hud">
             <Show when={props.system.id === 'sol'}>
               <button type="button" class="sh-mode" disabled={!engine() || travelling()} onClick={launch}>
-                <Glyph name="rocket" size={19} /> Ship simulator
+                <Glyph name="rocket" size={19} /> {suspended() ? 'Resume flight' : 'Ship simulator'}
               </button>
             </Show>
             <aside class={['sh-list', { 'is-open': listOpen() === true, 'is-closed': listOpen() === false }]}>
@@ -444,6 +471,7 @@ export function SystemViewer(props: {
                     stars={neighbours()}
                     shown={stars().ids.length}
                     catalogued={stars().catalogued}
+                    bundled={bundled()}
                     selectedId={starId()}
                     onSelect={pickStar}
                     onHome={goHome}
@@ -489,6 +517,8 @@ export function SystemViewer(props: {
                     star={star()}
                     systemName={props.system.name}
                     travelling={travelling()}
+                    bundled={bundled()}
+                    separate={suspended()}
                     onTravel={() => void travel()}
                     onClose={closePanels}
                   />
@@ -522,6 +552,18 @@ export function SystemViewer(props: {
               </Show>
             </div>
             <div class="sh-camera panel">
+              <Show when={nearby()}>
+                <button
+                  class="sh-icon"
+                  type="button"
+                  aria-label="View nearby systems"
+                  title="View nearby systems"
+                  aria-pressed={scope() === 'stars' ? 'true' : 'false'}
+                  onClick={openSystems}
+                >
+                  <Glyph name="stars" />
+                </button>
+              </Show>
               <button
                 class="sh-icon"
                 type="button"
@@ -579,6 +621,7 @@ export function SystemViewer(props: {
             status={status()}
             controls={controls!}
             onExit={exitFlight}
+            onSystems={openSystems}
             onZoom={(factor) => engine()?.zoom(factor)}
           />
         )}

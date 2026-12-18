@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { sol } from '../../data/sol';
 import { J2000 } from '../astro/constants';
-import { FlightSimulation, launchable, surfaceCrossing } from './simulation';
+import { FlightSimulation } from './simulation';
+import { launchable } from './controls';
+import { surfaceCrossing } from './propagator';
 
 const earthFlight = () => new FlightSimulation(sol, 'earth', J2000);
 

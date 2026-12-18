@@ -38,7 +38,9 @@ const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x
 
 /** A name people use, as opposed to a catalogue number. */
 const isProperName = (name: string) =>
-  !/^(GJ|Gl|HD|HIP|HR|LHS|LP|LTT|NLTT|L|G|TOI|TIC|KOI|KIC|EPIC|2MASS|WISE|Gaia|TYC|BD|CD|SCR|UPM|PM)[\s+-]?\d/i.test(name);
+  !/^(GJ|Gl|HD|HIP|HR|LHS|LP|LTT|NLTT|L|G|TOI|TIC|KOI|KIC|EPIC|2MASS|WISE|Gaia|TYC|BD|CD|SCR|UPM|PM)[\s+-]?\d/i.test(
+    name,
+  );
 
 const VERTEX = /* glsl */ `
 uniform float uMix;
@@ -46,10 +48,7 @@ uniform float uOpacity;
 uniform float uPixelRatio;
 uniform vec3 uTarget;
 uniform float uReach;
-uniform float uRangeAu;
-attribute float aDistanceAu;
 uniform float uShrink;
-uniform float uCompress;
 attribute float aSky;
 attribute float aMap;
 attribute vec3 aColor;
@@ -70,14 +69,6 @@ void main() {
   float faint = 0.42 + 0.58 * clamp((aMap - 1.8) / 4.2, 0.0, 1.0);
   float outside = smoothstep(1.0, 2.3, distance(position, uTarget) / uReach);
   vAlpha *= mix(1.0, faint * mix(1.0, 0.14, outside), uMix);
-  // A logarithmic scale folds every neighbour into one shell wrapped around the
-  // system. The half of it on the camera's side would hide what it encloses,
-  // so that half is drawn faintly. (The camera target is one unit away.)
-  float inFront = smoothstep(-1.0, -0.78, mvPosition.z);
-  vAlpha *= mix(1.0, 0.16, inFront * uCompress * uMix) * (1.0 - 0.3 * uCompress * uMix);
-  // The sprite is wider than the star's disc, to leave room for a soft halo.
-  float beyond = smoothstep(1.0, 1.8, aDistanceAu / uRangeAu);
-  vAlpha *= 1.0 - 0.94 * beyond * uMix * uCompress;
   gl_PointSize = drawn * 2.6 * uPixelRatio;
   vColor = aColor;
   #include <logdepthbuf_vertex>
@@ -189,7 +180,6 @@ export class StarFieldLayer {
     // ── Points ────────────────────────────────────────────────────────────
     const geometry = this.track(new BufferGeometry());
     geometry.setAttribute('position', new BufferAttribute(this.pos, 3));
-    geometry.setAttribute('aDistanceAu', new BufferAttribute(new Float32Array(this.distAu), 1));
     geometry.setAttribute('aSky', new BufferAttribute(sky, 1));
     geometry.setAttribute('aMap', new BufferAttribute(this.mapPx, 1));
     geometry.setAttribute('aColor', new BufferAttribute(colors, 3));
@@ -203,9 +193,7 @@ export class StarFieldLayer {
           uPixelRatio: { value: 1 },
           uTarget: { value: new Vector3() },
           uReach: { value: 1 },
-          uRangeAu: { value: 1 },
           uShrink: { value: 1 },
-          uCompress: { value: 0 },
         },
         blending: AdditiveBlending,
         transparent: true,
@@ -329,33 +317,20 @@ export class StarFieldLayer {
    * @param opacity overall fade, for arriving after the first frame.
    * @param target what the camera is looking at, display position in the system frame.
    * @param reach how far from the target the view extends, display units.
-   * @param compress 0 with distances to scale, 1 with them logarithmic.
    */
-  setView(
-    map: number,
-    opacity: number,
-    pixelRatio: number,
-    target: ArrayLike<number>,
-    reach: number,
-    compress: number,
-    rangeAu: number,
-  ): void {
+  setView(map: number, opacity: number, pixelRatio: number, target: ArrayLike<number>, reach: number): void {
     const u = this.material.uniforms;
     u.uMix.value = map;
     u.uOpacity.value = opacity;
     u.uPixelRatio.value = pixelRatio;
     (u.uTarget.value as Vector3).set(target[0], target[1], target[2]);
     u.uReach.value = reach;
-    u.uRangeAu.value = rangeAu;
     // How much of the view the close neighbourhood fills. Pulled far back, thousands of
     // stars share the screen: each is drawn smaller, and the stalks, which only read
     // when they are spread out, bow out.
     const close = this.closeReach / reach;
-    // Compressed, the whole catalogue is on screen at once, so it gets the same treatment.
-    u.uShrink.value = Math.min(1, Math.max(0.6, Math.pow(close, 0.3))) * (1 - 0.32 * compress);
-    u.uCompress.value = compress;
-    // A stalk measures height above the plane, which a compressed scale no longer shows.
-    const spread = Math.min(1, Math.max(0, (close - 0.3) / 0.4)) * (1 - compress);
+    u.uShrink.value = Math.min(1, Math.max(0.6, Math.pow(close, 0.3)));
+    const spread = Math.min(1, Math.max(0, (close - 0.3) / 0.4));
     const aid = map * opacity;
     this.stalks.visible = aid * spread > 0.01;
     (this.stalks.material as LineBasicMaterial).opacity = aid * 0.55 * spread * spread * (3 - 2 * spread);

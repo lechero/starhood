@@ -71,18 +71,19 @@ Zooming out of a system does not end at its edge: the same view carries on to th
   between the two, so there is no switch of scene and nothing pops.
 - **Legibility.** Only the stretch of space in view is bright and named; what lies in front of or behind it is
   dimmed, and the number of names is capped by screen area. The wheel speeds up across the empty gap between a
-  compact system and its first neighbour. In logarithmic mode the neighbours fold into a shell just outside the
-  Oort cloud; they are held back as sky until the view reaches them.
+  compact system and its first neighbour. The logarithmic map switches to linear spacing beyond the
+  system edge so that nearby stars keep their relative distances.
 - **Going there.** A star can be picked on the map, by its label or from the "Nearest systems" list. "Go to"
   glides the camera to it, hands the camera pose to that system's viewer, and that view fades in over the last
   frame of the old one and zooms in. The route changes underneath, so each system keeps its own URL.
 - **Loading.** A system's field is the 2,500 nearest catalogued systems: about 165 kB of JSON, requested by the
   viewer while the 3D engine loads rather than with the page, cached for the session, and fetched for the
-  destination before a trip sets off.
+  destination before a trip sets off. A snapshot of the nearest 80 systems around Sol provides an
+  immediate map before catalog sync. The live field replaces it as soon as data is available.
 
 ## Motion
 
-The [Starhood MVP](../MVP-STARHOOD.md) documents the explorer controls and the playable ship simulator.
+The [Starhood MVP](../MVP-STARHOOD.md) documents the explorer, three-axis ship controls and lunar flyby planner.
 In flight the ship responds to gravity from bodies with known masses. The planets and moons keep their prescribed paths.
 
 Positions are analytic Kepler orbits evaluated at a simulation clock (Julian date), so time can run at any rate,

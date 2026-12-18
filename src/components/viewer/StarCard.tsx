@@ -9,6 +9,8 @@ export function StarCard(props: {
   /** The system the distances are measured from. */
   systemName: string;
   travelling: boolean;
+  bundled: boolean;
+  separate: boolean;
   onTravel: () => void;
   onClose: () => void;
 }) {
@@ -48,28 +50,37 @@ export function StarCard(props: {
         <dd class="tabular text-right text-fg">{props.star.planets || 'None'}</dd>
       </dl>
 
-      <a
-        href={systemHref(props.star.id)}
-        aria-disabled={props.travelling ? 'true' : undefined}
-        class={[
-          'mt-3 flex items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors',
-          {
-            'border-line text-subtle': props.travelling,
-            'border-line-strong bg-fg text-bg hover:bg-fg/90': !props.travelling,
-          },
-        ]}
-        onClick={(event) => {
-          // A plain click flies there; a modified one opens the link as usual.
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-          event.preventDefault();
-          if (!props.travelling) props.onTravel();
-        }}
+      <Show
+        when={!props.bundled}
+        fallback={
+          <p class="mt-3 text-xs text-muted">Nearby map preview. System visits unlock when the catalog loads.</p>
+        }
       >
-        {props.travelling ? 'On the way…' : `Go to ${props.star.name}`}
-        <Show when={!props.travelling}>
-          <span aria-hidden="true">→</span>
-        </Show>
-      </a>
+        <a
+          target={props.separate ? '_blank' : undefined}
+          rel={props.separate ? 'noopener' : undefined}
+          href={systemHref(props.star.id)}
+          aria-disabled={props.travelling ? 'true' : undefined}
+          class={[
+            'mt-3 flex items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors',
+            {
+              'border-line text-subtle': props.travelling,
+              'border-line-strong bg-fg text-bg hover:bg-fg/90': !props.travelling,
+            },
+          ]}
+          onClick={(event) => {
+            // A plain click flies there; a modified one opens the link as usual.
+            if (props.separate || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+            event.preventDefault();
+            if (!props.travelling) props.onTravel();
+          }}
+        >
+          {props.separate ? 'Open in new tab' : props.travelling ? 'On the way…' : `Go to ${props.star.name}`}
+          <Show when={!props.travelling}>
+            <span aria-hidden="true">→</span>
+          </Show>
+        </a>
+      </Show>
     </section>
   );
 }

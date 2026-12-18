@@ -10,13 +10,17 @@ export function NeighbourList(props: {
   /** How many systems are drawn, and how many the catalog can place in all. */
   shown: number;
   catalogued: number;
+  bundled: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
   /** Go back in to the system itself. */
   onHome: () => void;
 }) {
   return (
-    <nav class="panel sh-appear pointer-events-auto flex max-h-full w-56 flex-col overflow-hidden" aria-label="Nearest star systems">
+    <nav
+      class="panel sh-appear pointer-events-auto flex max-h-full w-56 flex-col overflow-hidden"
+      aria-label="Nearest star systems"
+    >
       <div class="border-b border-line px-3 py-2">
         <h2 class="text-[11px] font-medium tracking-wide text-subtle uppercase">Nearest systems</h2>
         <button
@@ -59,8 +63,10 @@ export function NeighbourList(props: {
         </For>
       </div>
       <p class="border-t border-line px-3 py-2 text-[10px] leading-snug text-subtle">
-        The {formatNumber(props.shown)} nearest of {formatNumber(props.catalogued)} catalogued systems are drawn. Every
-        known star is included out to about 80 light years from Sol; farther out, only stars with known planets.
+        <Show when={!props.bundled} fallback={`Showing ${props.shown} nearby systems from the bundled sky map.`}>
+          The {formatNumber(props.shown)} nearest of {formatNumber(props.catalogued)} catalogued systems are drawn.
+          Every known star is included out to about 80 light years from Sol; farther out, only stars with known planets.
+        </Show>
       </p>
     </nav>
   );

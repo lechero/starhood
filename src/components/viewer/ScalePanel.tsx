@@ -47,7 +47,7 @@ export function ScalePanel(props: {
         <Segmented label="Distance scale" value={props.distance} options={DISTANCE} onChange={props.onDistance} />
         <Hint>
           {props.distance === 'log'
-            ? 'True near the star, compressed outward: each ring is ten times farther than the last.'
+            ? 'Distances compress within a system. Nearby stars keep their relative spacing.'
             : 'To scale. The outer system is vast, so zoom out to find it.'}
         </Hint>
       </Field>
