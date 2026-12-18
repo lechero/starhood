@@ -2,12 +2,15 @@
 // reach the database.
 import 'server-only';
 
-import { and, asc, count, desc, eq, gt, inArray, sql, sum, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, max, or, sql, sum, type SQL } from 'drizzle-orm';
 
 import { EARTH_RADIUS_KM } from '../lib/astro/constants';
-import type { StarSystem } from '../lib/astro/types';
+import { absMagFromTemp, starPositionPc } from '../lib/astro/stars';
+import type { StarField, StarSystem } from '../lib/astro/types';
 import {
   PAGE_SIZE,
+  STAR_FIELD_SIZE,
+  isPlanetFilter,
   isSystemSort,
   type CatalogStatus,
   type SystemPage,
@@ -36,7 +39,7 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
 export interface ListInput {
   q?: unknown;
   sort?: unknown;
-  multi?: unknown;
+  planets?: unknown;
   offset?: unknown;
   limit?: unknown;
 }
@@ -53,11 +56,16 @@ export async function listSystems(input: ListInput): Promise<SystemPage> {
   const order = [...ORDER[sort]];
   if (q) {
     const escaped = q.replace(/[\\%_]/g, (c) => `\\${c}`);
-    conditions.push(sql`${systems.name} like ${`%${escaped}%`} escape '\\'`);
+    const contains = (column: typeof systems.name | typeof systems.alias) =>
+      sql`${column} like ${`%${escaped}%`} escape '\\'`;
+    const startsWith = (column: typeof systems.name | typeof systems.alias) =>
+      sql`coalesce(${column} like ${`${escaped}%`} escape '\\', 0)`;
+    conditions.push(or(contains(systems.name), contains(systems.alias))!);
     // Names that start with the search come before names that merely contain it.
-    order.unshift(sql`${systems.name} like ${`${escaped}%`} escape '\\' desc`);
+    order.unshift(sql`max(${startsWith(systems.name)}, ${startsWith(systems.alias)}) desc`);
   }
-  if (input.multi === true) conditions.push(gt(systems.planetCount, 1));
+  const filter = isPlanetFilter(input.planets) ? input.planets : 'all';
+  if (filter !== 'all') conditions.push(gt(systems.planetCount, filter === 'multi' ? 1 : 0));
   const where = conditions.length ? and(...conditions) : undefined;
 
   const [rows, totals] = await Promise.all([
@@ -65,6 +73,7 @@ export async function listSystems(input: ListInput): Promise<SystemPage> {
       .select({
         id: systems.id,
         name: systems.name,
+        alias: systems.alias,
         distancePc: systems.distancePc,
         starCount: systems.starCount,
         planetCount: systems.planetCount,
@@ -128,7 +137,8 @@ export async function loadSystem(id: unknown): Promise<StarSystem | null> {
     .orderBy(asc(bodies.position));
   return {
     id: row.id,
-    name: row.name,
+    // The name people know it by, where another catalogue supplied one; its bodies keep their own.
+    name: row.alias ?? row.name,
     bodies: rows.map((r) => r.data),
     regions: row.regions,
     raDeg: row.raDeg ?? undefined,
@@ -137,6 +147,117 @@ export async function loadSystem(id: unknown): Promise<StarSystem | null> {
     starCount: row.starCount,
     source: row.sourceInfo,
     note: row.note ?? undefined,
+  };
+}
+
+/** Every system that can be placed on a map, positioned relative to Sol. */
+interface SkyTable {
+  key: string;
+  ids: string[];
+  names: string[];
+  /** x, y, z in parsecs, J2000 ecliptic axes. */
+  xyz: Float64Array;
+  colors: string[];
+  absMags: (number | null)[];
+  planets: number[];
+  stars: number[];
+  index: Map<string, number>;
+}
+
+let skyTable: SkyTable | undefined;
+
+/** The whole catalog as points, rebuilt only when the catalog has changed. */
+async function loadSkyTable(): Promise<SkyTable> {
+  const db = await getDb();
+  const [version] = await db
+    .select({ rows: count(), aliases: count(systems.alias), changed: max(systems.updatedAt) })
+    .from(systems);
+  const key = `${version?.rows}:${version?.aliases}:${version?.changed?.getTime()}`;
+  if (skyTable?.key === key) return skyTable;
+
+  const rows = await db
+    .select({
+      id: systems.id,
+      name: systems.name,
+      alias: systems.alias,
+      raDeg: systems.raDeg,
+      decDeg: systems.decDeg,
+      distancePc: systems.distancePc,
+      starColor: systems.starColor,
+      starTempK: systems.starTempK,
+      absMag: systems.absMag,
+      planetCount: systems.planetCount,
+      starCount: systems.starCount,
+    })
+    .from(systems);
+  const placed = rows.filter(
+    (r) => r.id === 'sol' || (r.raDeg != null && r.decDeg != null && r.distancePc != null && r.distancePc > 0),
+  );
+  const xyz = new Float64Array(placed.length * 3);
+  placed.forEach((r, k) => {
+    if (r.id === 'sol') return;
+    xyz.set(starPositionPc(r.raDeg!, r.decDeg!, r.distancePc!), k * 3);
+  });
+  skyTable = {
+    key,
+    ids: placed.map((r) => r.id),
+    names: placed.map((r) => r.alias ?? r.name),
+    xyz,
+    colors: placed.map((r) => r.starColor),
+    // Measured where the star's size is known; otherwise what a dwarf of its temperature would be.
+    absMags: placed.map(
+      (r) => r.absMag ?? (r.starTempK ? Math.round(absMagFromTemp(r.starTempK) * 100) / 100 : null),
+    ),
+    planets: placed.map((r) => r.planetCount),
+    stars: placed.map((r) => r.starCount),
+    index: new Map(placed.map((r, k) => [r.id, k])),
+  };
+  return skyTable;
+}
+
+/**
+ * The nearest systems to one system, with where each lies from it. Sol is
+ * always among them, however far away, so every map can show the way home.
+ * Null when the system is unknown or has no measured position.
+ */
+export async function loadStarField(id: unknown, limit: unknown = STAR_FIELD_SIZE): Promise<StarField | null> {
+  if (typeof id !== 'string' || !/^[a-z0-9-]{1,96}$/.test(id)) return null;
+  // The viewer may be the first thing to ask anything of the catalog; this returns at once.
+  await refreshStaleSources(await getDb());
+  const table = await loadSkyTable();
+  const focus = table.index.get(id);
+  if (focus === undefined) return null;
+  const size = clampInt(limit, 1, 4000, STAR_FIELD_SIZE);
+
+  const { xyz } = table;
+  const fx = xyz[focus * 3];
+  const fy = xyz[focus * 3 + 1];
+  const fz = xyz[focus * 3 + 2];
+  const total = table.ids.length;
+  const d2 = new Float64Array(total);
+  for (let k = 0; k < total; k++) {
+    d2[k] = (xyz[k * 3] - fx) ** 2 + (xyz[k * 3 + 1] - fy) ** 2 + (xyz[k * 3 + 2] - fz) ** 2;
+  }
+  const order = Array.from({ length: total }, (_, k) => k)
+    .filter((k) => k !== focus)
+    .sort((a, b) => d2[a] - d2[b]);
+  const picked = order.slice(0, size);
+  const sol = table.index.get('sol');
+  if (sol !== undefined && sol !== focus && !picked.includes(sol)) picked.push(sol);
+
+  const round = (v: number) => Math.round(v * 1e5) / 1e5;
+  const positions: number[] = [];
+  for (const k of picked) positions.push(round(xyz[k * 3] - fx), round(xyz[k * 3 + 1] - fy), round(xyz[k * 3 + 2] - fz));
+  return {
+    focus: id,
+    ids: picked.map((k) => table.ids[k]),
+    names: picked.map((k) => table.names[k]),
+    positions,
+    colors: picked.map((k) => table.colors[k]),
+    absMags: picked.map((k) => table.absMags[k]),
+    planets: picked.map((k) => table.planets[k]),
+    stars: picked.map((k) => table.stars[k]),
+    catalogued: total,
   };
 }
 

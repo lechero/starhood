@@ -20,10 +20,11 @@ SolidStart is deliberately not used: its current release still targets Solid 1.9
 
 ```
 src/
-  lib/astro/      pure maths, no DOM: time, Kepler solver, reference frames, scale model
+  lib/astro/      pure maths, no DOM: time, Kepler solver, reference frames, scale model, star positions
   data/sol.ts     curated Sol system (JPL elements), bundled so the home view needs no request
   engine/         three.js scene; loaded with a dynamic import, never on the server
-  components/     viewer UI (HUD, time bar, scale controls, body list, info panel) + ui/ primitives
+  engine/starfield.ts  the neighbouring stars: one point set that is both the sky and the map
+  components/     viewer UI (HUD, time bar, scale controls, body and neighbour lists, info panel) + ui/ primitives
   routes/         /  (Sol)   /systems  (catalog)   /systems/[id]  (any system in 3D)   /api/*
   server/db/      Drizzle schema, client (migrates and seeds Sol on first open), upsert store
   server/ingest/  source adapters + sync runner
@@ -55,6 +56,30 @@ so scale is an explicit, switchable model rather than a fixed fudge factor.
 - Rendering uses a focus-relative, camera-normalised scene with a logarithmic depth buffer, which keeps precision
   from a moon's surface out to the Oort cloud.
 
+## Neighbourhood (`src/engine/starfield.ts`, `src/lib/astro/stars.ts`)
+
+Zooming out of a system does not end at its edge: the same view carries on to the stars around it.
+
+- **One frame for everything.** Every system is drawn in axes parallel to Sol's J2000 ecliptic frame. A star's
+  place relative to Sol comes from its right ascension, declination and parallax distance; the neighbours of any
+  other system are those positions minus its own. So Sol is where it should be on every system's map, marked
+  and joined to the system by a line.
+- **One set of points, two readings.** Inside a system the points are its real sky: each star in its true
+  direction, sized by how bright it looks from there. As the view pulls back they become a map: sized by true
+  luminosity, with light-year range rings, stalks dropping to the reference plane for the nearest stars, and
+  names. A single factor, driven by how far the view reaches compared with the nearest neighbour, blends
+  between the two, so there is no switch of scene and nothing pops.
+- **Legibility.** Only the stretch of space in view is bright and named; what lies in front of or behind it is
+  dimmed, and the number of names is capped by screen area. The wheel speeds up across the empty gap between a
+  compact system and its first neighbour. In logarithmic mode the neighbours fold into a shell just outside the
+  Oort cloud; they are held back as sky until the view reaches them.
+- **Going there.** A star can be picked on the map, by its label or from the "Nearest systems" list. "Go to"
+  glides the camera to it, hands the camera pose to that system's viewer, and that view fades in over the last
+  frame of the old one and zooms in. The route changes underneath, so each system keeps its own URL.
+- **Loading.** A system's field is the 2,500 nearest catalogued systems: about 165 kB of JSON, requested by the
+  viewer while the 3D engine loads rather than with the page, cached for the session, and fetched for the
+  destination before a trip sets off.
+
 ## Motion
 
 Positions are analytic Kepler orbits evaluated at a simulation clock (Julian date), so time can run at any rate,
@@ -73,7 +98,16 @@ The same holds for exoplanets: the catalogue gives orbit size, period and shape,
   - Built in: Sol, seeded from `src/data/sol.ts`.
   - NASA Exoplanet Archive (TAP, `pscomppars`, controversial planets excluded): 6,429 planets in 4,843
     systems as of 2026-12-18. Refreshes weekly.
-  - Planned: ESA Gaia DR3 (nearby stars), JPL SBDB (small bodies), JPL Horizons (ephemerides).
+  - Fifth Catalogue of Nearby Stars (CNS5, Golovin et al. 2023; built on ESA Gaia EDR3 and Hipparcos, served
+    over TAP by the GAVO data centre): every known star and brown dwarf within 25 parsecs, 5,908 objects
+    grouped into 5,270 systems. It supplies the neighbours the exoplanet archive leaves out, which is most of
+    them. Refreshes monthly.
+  - Planned: JPL SBDB (small bodies), JPL Horizons (ephemerides).
+- **One star, one row.** The two catalogues overlap. A star-only entry that lies within 5 arcminutes of a planet
+  host and within 12 % of its distance is the same star: the host is kept, and a well-known name from the other
+  entry is stored as its `alias` (shown first, and searchable). Wide companions such as Proxima are kept as
+  their own points. A source's rows that it no longer lists are removed, unless that would drop more than a
+  tenth of them at once.
 - **Freshness:** a sync records its run; the server serves what it has and refreshes a stale source in the
   background (stale-while-revalidate), so an empty database fills itself on the first visit to `/systems`.
   Unchanged systems are skipped by content hash: a repeat sync reads the feed and writes nothing.
@@ -101,7 +135,7 @@ task dev     # run the app at http://localhost:3000
 | ---------------- | ----------------------------------------------------------------------------- |
 | `pnpm dev`       | Dev server on http://localhost:3000. Creates `data/starhood.db` on first use. |
 | `pnpm ingest`    | Pull every source now (optional; the server also does it when a source is stale). |
-| `pnpm test`      | Unit tests for the orbit and scale maths.                                     |
+| `pnpm test`      | Unit tests for the orbit, scale and star-position maths.                      |
 | `pnpm typecheck` | `tsc --noEmit`.                                                               |
 | `pnpm lint`      | oxlint with the Solid 2 rules.                                                |
 | `pnpm build`, `pnpm start` | Production build, then the Node server (`PORT`, default 3000).      |
@@ -110,8 +144,8 @@ task dev     # run the app at http://localhost:3000
 Environment (all optional; every task loads `.env` if present, as do `pnpm start` and `pnpm ingest`): `DATABASE_URL` (default `file:./data/starhood.db`; a `libsql://` URL for Turso),
 `DATABASE_AUTH_TOKEN`, `STARHOOD_AUTO_SYNC=0` to turn off background refresh and rely on `pnpm ingest`.
 
-JSON API: `GET /api/systems?q=&sort=distance|planets|recent|name&multi=1&offset=&limit=` and
-`GET /api/systems/:id`.
+JSON API: `GET /api/systems?q=&sort=distance|planets|recent|name&planets=all|hosts|multi&offset=&limit=`,
+`GET /api/systems/:id` and `GET /api/systems/:id/neighbours?limit=` (the star field around a system).
 
 ## Phases
 
@@ -121,7 +155,7 @@ JSON API: `GET /api/systems?q=&sort=distance|planets|recent|name&multi=1&offset=
 | 2   | Astro core: time, Kepler, frames, scale model, Sol dataset, unit tests                             | done   |
 | 3   | Sol in 3D: bodies, moons, orbits, asteroid and Kuiper belts, Oort cloud, time and scale controls   | done   |
 | 4   | Database, NASA ingest, catalog page, any system in the viewer                                      | done   |
-| 5   | Neighbourhood: Gaia nearby stars as a navigable star field beyond the Oort cloud                   | later  |
+| 5   | Neighbourhood: nearby stars (CNS5) as a navigable star field beyond the Oort cloud, travel between systems | done |
 | 6   | Fidelity: surface textures loaded on focus, moon ephemerides (Horizons), small bodies (SBDB)       | later  |
 | 7   | N-body mode for perturbations and close encounters; binary and multi-star systems                  | later  |
 | 8   | Deployment (Nitro or Vercel adapter, Turso), scheduled ingest                                      | later  |
@@ -135,7 +169,16 @@ JSON API: `GET /api/systems?q=&sort=distance|planets|recent|name&multi=1&offset=
   would need the archive's name-resolution table.
 - Background refresh assumes a long-lived server process. On serverless hosting, run `pnpm ingest` on a schedule
   instead (phase 8).
-- The HUD is laid out for desktop and tablet; on phones the body list and info panel are hidden.
+- The HUD is laid out for desktop and tablet; on phones the body list, neighbour list and info panel are
+  hidden, and the scale panel covers much of the map.
+- The star catalogue is complete only to 25 parsecs (about 80 light years) from Sol. Around a distant system the
+  map shows other planet hosts and nothing else, which says where surveys looked, not where stars are.
+- Stars sit at their catalogue positions; proper motion is not applied, so the map does not change with the clock.
+- A multiple star is one point, its brightest member. Star sizes and temperatures from CNS5 are estimated from
+  Gaia colour and brightness and flagged as such. A star with no measured size is drawn as a dwarf of its
+  temperature.
+- Proper names come from a hand-kept table of 55 well-known neighbours, each checked against the catalogue's
+  distance. Everything else is listed by its Gliese–Jahreiss number.
 
 ## Open decisions
 

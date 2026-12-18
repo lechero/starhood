@@ -8,6 +8,7 @@ import {
   SUN_MASS_KG,
   SUN_RADIUS_KM,
 } from '../../lib/astro/constants';
+import { slugify } from '../../lib/astro/stars';
 import type { Body, StarSystem } from '../../lib/astro/types';
 import type { SourceAdapter } from './source';
 
@@ -74,12 +75,7 @@ const Row = v.object({
 });
 type Row = v.InferOutput<typeof Row>;
 
-const slug = (text: string) =>
-  text
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+const slug = slugify;
 
 /** A repeatable angle in degrees from a name, for orbital phases nobody has measured. */
 function angleFor(text: string): number {

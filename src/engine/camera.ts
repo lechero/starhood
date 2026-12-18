@@ -18,6 +18,8 @@ export class OrbitInput {
   maxDistance = 1e12;
   /** Bumped whenever the user zooms, so automatic framing knows to let go. */
   zoomGeneration = 0;
+  /** Multiplies wheel and pinch zoom. The engine raises it across empty stretches of space. */
+  zoomSpeed = 1;
 
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private dragging = false;
@@ -46,6 +48,17 @@ export class OrbitInput {
   /** Jump straight to a distance, with no easing. */
   setDistance(d: number): void {
     this.logDistance = this.targetLog = Math.log(d);
+  }
+
+  /** Jump straight to a viewing direction, with no easing. */
+  setAngles(azimuth: number, polar: number): void {
+    this.azimuth = this.targetAzimuth = azimuth;
+    this.polar = this.targetPolar = Math.min(Math.PI - 0.04, Math.max(0.04, polar));
+  }
+
+  /** True while a pointer is held down on the view. */
+  get pressed(): boolean {
+    return this.pointers.size > 0;
   }
 
   /** Ease toward a distance. */
@@ -89,7 +102,7 @@ export class OrbitInput {
   }
 
   private zoom(deltaLog: number): void {
-    this.targetLog += deltaLog;
+    this.targetLog += deltaLog * this.zoomSpeed;
     this.zoomGeneration++;
     this.wake();
   }

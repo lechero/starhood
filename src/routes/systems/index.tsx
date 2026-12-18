@@ -6,13 +6,20 @@ import { SearchIcon } from '~/components/ui/icons';
 import { Segmented } from '~/components/ui/Segmented';
 import { formatNumber, formatParsecs } from '~/lib/astro/format';
 import { getCatalogStatus, getSystems } from '~/lib/catalog';
-import { isSystemSort, type CatalogSource, type SystemSort, type SystemSummary } from '~/lib/catalog-types';
+import {
+  isPlanetFilter,
+  isSystemSort,
+  type CatalogSource,
+  type PlanetFilter,
+  type SystemSort,
+  type SystemSummary,
+} from '~/lib/catalog-types';
 import { paths } from '~/router';
 
 export const route = {
   preload: () => {
     void getCatalogStatus();
-    void getSystems('', 'distance', false, 0);
+    void getSystems('', 'distance', 'all', 0);
   },
 } satisfies RouteDefinition;
 
@@ -21,6 +28,12 @@ const SORTS: readonly { value: SystemSort; label: string }[] = [
   { value: 'planets', label: 'Most planets' },
   { value: 'recent', label: 'Newest' },
   { value: 'name', label: 'A–Z' },
+];
+
+const PLANETS: readonly { value: PlanetFilter; label: string }[] = [
+  { value: 'all', label: 'All stars' },
+  { value: 'hosts', label: 'With planets' },
+  { value: 'multi', label: '2+ planets' },
 ];
 
 // One grid for the header and every row, so the columns line up.
@@ -37,23 +50,28 @@ export default function Systems() {
   // Parsed from the query string in one memo. (The router's per-key proxy
   // makes its memos lazily on first read, which Solid's diagnostics flag.)
   const location = useLocation();
-  const [, setSearch] = useSearchParams<{ q?: string; sort?: string; multi?: string }>();
+  const [, setSearch] = useSearchParams<{ q?: string; sort?: string; planets?: string; multi?: string }>();
   const params = createMemo(() => new URLSearchParams(location.search));
   const q = createMemo(() => params().get('q') ?? '');
   const sort = createMemo((): SystemSort => {
     const value = params().get('sort');
     return isSystemSort(value) ? value : 'distance';
   });
-  const multi = createMemo(() => params().get('multi') === '1');
+  const planets = createMemo((): PlanetFilter => {
+    const value = params().get('planets');
+    if (isPlanetFilter(value)) return value;
+    // Links from before the filter had three settings.
+    return params().get('multi') === '1' ? 'multi' : 'all';
+  });
 
   // How many pages are on screen. Starts over whenever the question changes.
   const [pages, setPages] = createSignal(() => {
     q();
     sort();
-    multi();
+    planets();
     return 1;
   });
-  const first = createMemo(() => getSystems(q(), sort(), multi(), 0));
+  const first = createMemo(() => getSystems(q(), sort(), planets(), 0));
 
   let input!: HTMLInputElement;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -116,21 +134,16 @@ export default function Systems() {
             onChange={(value) => setSearch({ sort: value === 'distance' ? undefined : value }, { replace: true })}
           />
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={multi() ? 'true' : 'false'}
-          class={[
-            'h-8 rounded-md border px-2.5 text-xs transition-colors',
-            {
-              'border-line-strong bg-hover text-fg': multi(),
-              'border-line text-muted hover:text-fg': !multi(),
-            },
-          ]}
-          onClick={() => setSearch({ multi: multi() ? undefined : '1' }, { replace: true })}
-        >
-          2+ planets
-        </button>
+        <div class="w-full sm:w-auto">
+          <Segmented
+            label="Show"
+            value={planets()}
+            options={PLANETS}
+            onChange={(value) =>
+              setSearch({ planets: value === 'all' ? undefined : value, multi: undefined }, { replace: true })
+            }
+          />
+        </div>
       </div>
 
       <Loading fallback={<ListSkeleton />}>
@@ -158,7 +171,7 @@ export default function Systems() {
               <PageRows
                 q={q()}
                 sort={sort()}
-                multi={multi()}
+                planets={planets()}
                 page={page}
                 last={page === pages() - 1}
                 onMore={() => setPages((n) => n + 1)}
@@ -169,7 +182,7 @@ export default function Systems() {
 
         <Show when={first().total === 0}>
           <p class="py-16 text-center text-muted">
-            No system by that name. The catalog lists host stars, so try a star or survey name.
+            No system by that name. Try a star, a catalogue number such as GJ 876, or a survey name.
           </p>
         </Show>
       </Loading>
@@ -183,12 +196,12 @@ const formatCount = (n: number, noun: string) => `${n.toLocaleString('en-US')} $
 function PageRows(props: {
   q: string;
   sort: SystemSort;
-  multi: boolean;
+  planets: PlanetFilter;
   page: number;
   last: boolean;
   onMore: () => void;
 }) {
-  const page = createMemo(() => getSystems(props.q, props.sort, props.multi, props.page));
+  const page = createMemo(() => getSystems(props.q, props.sort, props.planets, props.page));
   return (
     <Loading fallback={<RowsSkeleton />}>
       <For each={page().items}>{(system) => <SystemRow system={system} />}</For>
@@ -240,7 +253,7 @@ function SystemRow(props: { system: SystemSummary }) {
           aria-hidden="true"
         />
         <span class="min-w-0">
-          <span class="block truncate font-medium text-fg">{props.system.name}</span>
+          <span class="block truncate font-medium text-fg">{props.system.alias ?? props.system.name}</span>
           <span class="block truncate text-[11px] text-subtle">{describeStar(props.system)}</span>
         </span>
         <OrbitStrip planets={props.system.planets} />
@@ -258,6 +271,8 @@ function SystemRow(props: { system: SystemSummary }) {
 
 function describeStar(system: SystemSummary): string {
   const parts: string[] = [];
+  // Listed under its well-known name; this is what its own catalogue calls it.
+  if (system.alias) parts.push(system.name);
   if (system.spectralType) parts.push(system.spectralType);
   else if (system.starTempK) parts.push(`${formatNumber(system.starTempK)} K`);
   if (system.starCount > 1) parts.push(`${system.starCount} stars`);

@@ -55,6 +55,13 @@ declare module "virtual:file-routes" {
       $$route?: undefined;
     },
     {
+      path: "/api/systems/:id/neighbours";
+      page: false;
+      $GET: FileRouteLazyRef<Pick<typeof import("./src/routes/api/systems/[id]/neighbours"), Extract<"GET", keyof typeof import("./src/routes/api/systems/[id]/neighbours")>>>;
+      $HEAD: FileRouteLazyRef<Pick<typeof import("./src/routes/api/systems/[id]/neighbours"), Extract<"GET", keyof typeof import("./src/routes/api/systems/[id]/neighbours")>>>;
+      $$route?: undefined;
+    },
+    {
       path: "/";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/index"), Extract<"default", keyof typeof import("./src/routes/index")>>>;

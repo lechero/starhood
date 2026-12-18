@@ -8,6 +8,8 @@ export interface ViewPreset {
   label: string;
   /** True radius the view should take in, AU. */
   au: number;
+  /** A view of the neighbouring stars, which choosing it should make sure are shown. */
+  stars?: boolean;
 }
 
 const DISTANCE = [
@@ -25,6 +27,7 @@ const LAYERS: { key: keyof Layers; label: string }[] = [
   { key: 'labels', label: 'Labels' },
   { key: 'regions', label: 'Belts and clouds' },
   { key: 'grid', label: 'Distance rings' },
+  { key: 'stars', label: 'Neighbouring stars' },
 ];
 
 export function ScalePanel(props: {
