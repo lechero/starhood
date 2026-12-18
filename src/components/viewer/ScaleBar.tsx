@@ -11,7 +11,7 @@ export function ScaleBar(props: { snapshot: EngineSnapshot | null; logarithmic: 
         when={props.snapshot?.scaleBar}
         fallback={
           <Show when={props.snapshot}>
-            <span>Logarithmic scale: no single ruler applies</span>
+            <span>Logarithmic scale</span>
           </Show>
         }
       >
@@ -28,8 +28,8 @@ export function ScaleBar(props: { snapshot: EngineSnapshot | null; logarithmic: 
       <Show when={props.snapshot}>
         {(s) => (
           <span class="text-subtle">
-            view reaches {formatDistance(s().viewAu)}
-            {props.logarithmic ? ' · log distances' : ''}
+            View radius · {formatDistance(s().viewAu)}
+            {props.logarithmic && s().scaleBar ? ' · log' : ''}
           </span>
         )}
       </Show>

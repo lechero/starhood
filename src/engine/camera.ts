@@ -61,6 +61,12 @@ export class OrbitInput {
     return this.pointers.size > 0;
   }
 
+  zoomBy(factor: number): void {
+    this.targetLog += Math.log(factor);
+    this.zoomGeneration++;
+    this.wake();
+  }
+
   /** Ease toward a distance. */
   zoomTo(d: number): void {
     this.targetLog = Math.log(d);

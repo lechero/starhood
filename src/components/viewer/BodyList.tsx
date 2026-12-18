@@ -1,95 +1,103 @@
-import { For, Show, createMemo } from 'solid-js';
+import { For, Show, createMemo, createSignal } from 'solid-js';
 
+import { ChevronIcon, Glyph } from '~/components/ui/icons';
 import type { Body, StarSystem } from '~/lib/astro/types';
 
 const byDistance = (a: Body, b: Body) => (a.orbit?.a ?? 0) - (b.orbit?.a ?? 0);
 
-const TAG: Partial<Record<Body['kind'], string>> = {
-  'dwarf-planet': 'dwarf',
-  comet: 'comet',
-};
-
-/** Every body in the system, nearest first. A body's moons open when it, or one of them, is in focus. */
-export function BodyList(props: { system: StarSystem; focusId: string; onFocus: (id: string) => void }) {
-  const tree = createMemo(() => {
-    const bodies = props.system.bodies;
-    const primary = bodies.find((b) => b.parentId === null) ?? bodies[0];
-    const childrenOf = (id: string) => bodies.filter((b) => b.parentId === id).sort(byDistance);
-    return {
-      primary,
-      orbiting: primary ? childrenOf(primary.id).map((body) => ({ body, moons: childrenOf(body.id) })) : [],
-    };
-  });
-
-  /** The top-level body whose moons are listed. */
-  const openId = createMemo(() => {
-    const focused = props.system.bodies.find((b) => b.id === props.focusId);
-    if (!focused) return '';
-    return focused.parentId && focused.parentId !== tree().primary?.id ? focused.parentId : focused.id;
-  });
+export function BodyList(props: {
+  system: StarSystem;
+  focusId: string;
+  onFocus: (id: string) => void;
+  onCollapse: () => void;
+  onStars?: () => void;
+}) {
+  const [more, setMore] = createSignal(false);
+  const primary = createMemo(() => props.system.bodies.find((b) => b.parentId === null));
+  const minor = (b: Body) => b.kind === 'dwarf-planet' || b.kind === 'comet';
+  const bodies = createMemo(() =>
+    props.system.bodies.filter((b) => b.parentId === null || b.parentId === primary()?.id).sort(byDistance),
+  );
+  const parent = createMemo(() => props.system.bodies.find((b) => b.id === props.focusId)?.parentId);
+  const hasMinor = createMemo(() => bodies().some(minor));
+  const rows = createMemo(() =>
+    bodies().filter((b) => !minor(b) || more() || b.id === props.focusId || b.id === parent()),
+  );
 
   return (
-    <nav class="panel pointer-events-auto flex max-h-full w-48 flex-col overflow-hidden" aria-label="Bodies">
-      <h2 class="border-b border-line px-3 py-2 text-[11px] font-medium tracking-wide text-subtle uppercase">
-        {props.system.name}
-      </h2>
-      <div class="overflow-y-auto p-1">
-        <Show when={tree().primary}>
-          {(primary) => (
-            <Row body={primary()} active={props.focusId === primary().id} onFocus={props.onFocus} />
-          )}
-        </Show>
-        <For each={tree().orbiting}>
-          {(entry) => (
-            <>
-              <Row
-                body={entry.body}
-                active={props.focusId === entry.body.id}
-                count={entry.moons.length}
-                onFocus={props.onFocus}
-              />
-              <Show when={openId() === entry.body.id && entry.moons.length > 0}>
-                <For each={entry.moons}>
-                  {(moon) => <Row body={moon} active={props.focusId === moon.id} nested onFocus={props.onFocus} />}
-                </For>
-              </Show>
-            </>
-          )}
+    <nav class="sh-bodies panel" aria-label="Bodies">
+      <button type="button" class="sh-bodies-title" title="Collapse body list" onClick={() => props.onCollapse()}>
+        <span class="truncate">{props.system.id === 'sol' ? 'Solar System' : props.system.name}</span>
+        <Glyph name="panel" size={17} />
+      </button>
+      <div class="sh-body-scroll">
+        <For each={rows()}>
+          {(body) => {
+            const moons = createMemo(() =>
+              props.system.bodies.filter((b) => b.parentId === body.id && b.kind === 'moon').sort(byDistance),
+            );
+            const open = () => props.focusId === body.id || parent() === body.id;
+            return (
+              <>
+                <Row body={body} active={props.focusId === body.id} moons={moons().length} onFocus={props.onFocus} />
+                <Show when={open()}>
+                  <For each={moons()}>
+                    {(moon) => <Row body={moon} active={props.focusId === moon.id} nested onFocus={props.onFocus} />}
+                  </For>
+                </Show>
+              </>
+            );
+          }}
         </For>
+        <Show when={hasMinor()}>
+          <button
+            type="button"
+            class="sh-body-row text-muted"
+            aria-expanded={more() ? 'true' : 'false'}
+            onClick={() => setMore(!more())}
+          >
+            <Glyph name="dots" size={17} />
+            <span class="flex-1">Minor bodies</span>
+            <span class={{ 'rotate-90': more() }}>
+              <ChevronIcon />
+            </span>
+          </button>
+        </Show>
       </div>
+      <Show when={props.onStars}>
+        <button type="button" class="sh-nearby" onClick={() => props.onStars?.()}>
+          <Glyph name="stars" size={17} /> Nearby stars{' '}
+          <span class="ml-auto">
+            <ChevronIcon />
+          </span>
+        </button>
+      </Show>
     </nav>
   );
 }
 
-function Row(props: {
-  body: Body;
-  active: boolean;
-  nested?: boolean;
-  count?: number;
-  onFocus: (id: string) => void;
-}) {
+function Row(props: { body: Body; active: boolean; nested?: boolean; moons?: number; onFocus: (id: string) => void }) {
   return (
     <button
       type="button"
       aria-current={props.active ? 'true' : undefined}
-      class={[
-        'flex w-full items-center gap-2 rounded-sm py-1 pr-2 text-left text-[13px] transition-colors',
-        props.nested ? 'pl-6 text-xs' : 'pl-2',
-        { 'bg-hover text-fg': props.active, 'text-muted hover:bg-raised hover:text-fg': !props.active },
-      ]}
+      class={['sh-body-row', { 'sh-moon': props.nested }]}
       onClick={() => props.onFocus(props.body.id)}
     >
-      <span class="h-2 w-2 flex-none rounded-full" style={{ background: props.body.color }} aria-hidden="true" />
+      <span class="sh-sphere" data-id={props.body.id} style={{ '--planet': props.body.color }} aria-hidden="true" />
       <span class="flex-1 truncate">{props.body.name}</span>
-      <Show when={TAG[props.body.kind]}>
-        {(tag) => <span class="text-[10px] text-subtle">{tag()}</span>}
-      </Show>
-      <Show when={props.count}>
-        {(count) => (
-          <span class="tabular text-[10px] text-subtle" title={`${count()} moons listed`}>
-            {count()}
-          </span>
-        )}
+      <Show
+        when={props.active}
+        fallback={
+          <Show when={props.moons}>
+            <span class="sh-moon-count" title={`${props.moons} moons listed`}>
+              <i />
+              {props.moons}
+            </span>
+          </Show>
+        }
+      >
+        <Glyph name="focus" size={15} />
       </Show>
     </button>
   );

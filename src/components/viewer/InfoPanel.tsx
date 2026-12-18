@@ -86,7 +86,11 @@ export function InfoPanel(props: { system: StarSystem; focusId: string }) {
           <Show when={caveat()}>
             <p class="mt-2.5 border-l-2 border-warn/60 pl-2 text-[11px] leading-snug text-muted">{caveat()}</p>
           </Show>
-          <p class="mt-2.5 text-[10px] text-subtle">Source: {props.system.source.name}</p>
+          <p class="mt-2.5 text-[10px] text-subtle">{props.system.source.name}</p>
+          <Show when={props.system.id === 'sol' && b().id === 'earth'}>
+            <a class="text-[11px] text-accent" href="https://science.nasa.gov/svs/blue-marble-a-seamless-image-mosaic-of-the-earth-wms/"
+              target="_blank" rel="noreferrer">Blue Marble · Reto Stöckli, NASA/GSFC</a>
+          </Show>
         </section>
       )}
     </Show>

@@ -32,20 +32,6 @@ export const PauseIcon = () => (
   </Icon>
 );
 
-export const ReverseIcon = () => (
-  <Icon>
-    <path d="M3 12a9 9 0 1 0 3-6.7" />
-    <polyline points="3 4 3 9 8 9" />
-  </Icon>
-);
-
-export const ClockIcon = () => (
-  <Icon>
-    <circle cx="12" cy="12" r="9" />
-    <polyline points="12 7 12 12 15.5 14" />
-  </Icon>
-);
-
 export const ChevronIcon = () => (
   <Icon>
     <polyline points="9 6 15 12 9 18" />
@@ -65,3 +51,45 @@ export const ArrowRightIcon = () => (
     <polyline points="13 6 19 12 13 18" />
   </Icon>
 );
+
+const paths = {
+  rocket:
+    'M8 15C10 9 14 4 21 3c0 7-5 12-11 14L8 15ZM8 14l-5-1 4-4 5 0M11 17l1 5 4-4v-5M6 17l-3 4 4-2M16 8a1 1 0 1 0 .1 0',
+  orbit: 'M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM2 17c-2-4 15-16 19-12 4 5-16 17-19 12Z',
+  layers: 'm2 7 10-5 10 5-10 5L2 7ZM2 12l10 5 10-5M2 17l10 5 10-5',
+  stars: 'M10 3c0 6 2 9 8 9-6 0-8 3-8 9 0-6-2-9-8-9 6 0 8-3 8-9ZM19 2v5M16.5 4.5h5M19 17v4M17 19h4',
+  focus: 'M12 2v4m0 12v4M2 12h4m12 0h4M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0Z',
+  plus: 'M5 12h14M12 5v14',
+  minus: 'M5 12h14',
+  expand: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  down: 'm6 9 6 6 6-6',
+  dots: 'M7 6a2 2 0 1 0-4 0 2 2 0 1 0 4 0ZM21 9a4 4 0 1 0-8 0 4 4 0 1 0 8 0ZM12 17a3 3 0 1 0-6 0 3 3 0 1 0 6 0Z',
+  back: 'm11 7-6 5 6 5V7Zm9 0-6 5 6 5V7Z',
+  forward: 'm4 7 6 5-6 5V7Zm9 0 6 5-6 5V7Z',
+  calendar: 'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16',
+  info: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 11v5m0-9v.4',
+  reset: 'M3 11a9 9 0 1 1 2 7M3 5v6h6',
+  left: 'M20 12H4m7-7-7 7 7 7',
+  right: 'M4 12h16m-7-7 7 7-7 7',
+  up: 'M12 20V4m-7 7 7-7 7 7',
+  reverse: 'M12 4v16m-7-7 7 7 7-7',
+  panel: 'M3 5h18v14H3zM9 5v14',
+};
+
+export function Glyph(props: { name: keyof typeof paths; size?: number }) {
+  return (
+    <svg
+      width={props.size ?? 18}
+      height={props.size ?? 18}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.7"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d={paths[props.name]} />
+    </svg>
+  );
+}
