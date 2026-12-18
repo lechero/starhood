@@ -409,7 +409,9 @@ button:disabled { opacity: 0.5; }
   .sh-link svg { width: 21px; height: 21px; }
 }
 
-body:has(.fleet-command) .sh-header { display: none; }
+body:has(.fleet-command):not(:has(.embedded-command[hidden])) .sh-header { display: none; }
+.embedded-command:not([hidden]) { position:fixed; inset:0; z-index:20; }
+.embedded-command[hidden] { display:none; }
 .sh-command-link { color: #ffce89; }
 .sh-tools .sh-command-mobile { display:none; }
 @media (min-width:760px) and (max-width:825px) {

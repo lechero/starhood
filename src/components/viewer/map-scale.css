@@ -1,0 +1,93 @@
+.is-command .nav-chart { cursor:grab; }
+.is-command .nav-chart:active { cursor:grabbing; }
+.is-command .command-readiness { padding-top:6px; }
+.command-readiness .formation-new { margin:2px 0 0; width:100%; }
+.nav-ship span[data-contacts]::after {
+  content:'◆ ' attr(data-contacts);
+  margin-left:5px;
+  padding:1px 4px;
+  background:#330f1ce6;
+  color:#ff959c;
+  border-radius:3px;
+}
+.sh-fleet-map { color:var(--color-accent); }
+@media (max-width:950px) {
+  .sh-fleet-map span { display:none; }
+}
+@media (max-width:390px) {
+  .sh-hud .sh-tools { gap:4px; }
+  .sh-tools .sh-command-mobile svg { display:none; }
+  .sh-viewer .sh-tools .sh-tool { padding-inline:7px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .sh-flight.from-explorer { animation: enter-map .32s ease-out; }
+  .embedded-command:not([hidden]) { animation: enter-map .24s ease-out; }
+}
+@keyframes enter-map { from { opacity:0; } to { opacity:1; } }
+/* One logarithmic control follows the view from orbital distances into radar. */
+.map-scale {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  position:absolute;
+  top:calc(var(--top, 0px) + 52px);
+  left:50%;
+  transform:translateX(-50%);
+  color:var(--color-accent);
+  pointer-events:auto;
+  font:500 11px var(--font-mono);
+  background:#0b1729ee;
+  border:1px solid #8fcfff36;
+  border-radius:9px;
+  padding:0 12px;
+  white-space:nowrap;
+}
+.map-scale span { min-width:6ch; text-transform:uppercase; letter-spacing:.06em; }
+.map-scale output { min-width:11ch; text-align:right; color:#d5ecff; }
+.map-scale input {
+  width:168px; height:32px; cursor:ew-resize; appearance:none; touch-action:none;
+  background:linear-gradient(to right,#73dfff var(--level),#354d69 var(--level)) center / 100% 3px no-repeat;
+  accent-color:#87dfff;
+}
+.map-scale input::-webkit-slider-thumb {
+  appearance:none; width:12px; height:12px; border-radius:100%;
+  border:2px solid #91e9ff; background:#deffff; box-shadow:0 0 10px #78e2ff88;
+}
+.map-scale input::-moz-range-thumb { border-radius:50%; border:2px solid #91e9ff; background:#deffff; }
+.cmd-plot .map-scale { top:3px; z-index:2; font-size:10px; gap:7px; }
+.cmd-plot .map-scale input { width:clamp(70px,13vw,162px); height:26px; }
+.cmd-plot { container-type:inline-size; }
+@container (max-width:620px) {
+  .cmd-plot .map-scale { top:auto;bottom:3px;left:8px;transform:none;padding:0 6px; gap:5px; font-size:9px; }
+  .cmd-plot .map-scale input { width:clamp(54px,19cqw,100px); }
+  .cmd-plot .map-scale output { display:none; }
+}
+@media(min-width:760px) and (max-width:1080px){
+  .nav-views button { padding-inline:9px; }
+}
+@media(max-width:839px),(max-height:620px) {
+  .sh-flight .map-scale { left:auto;right:var(--right);top:calc(50% + 71px);transform:none;padding:0 6px;gap:6px; }
+  .sh-flight .map-scale span, .sh-flight .map-scale output { display:none; }
+  .sh-flight .map-scale input { height:80px; width:24px; cursor:ns-resize; writing-mode:vertical-lr; direction:rtl;
+    background:linear-gradient(to top,#73dfff var(--level),#354d69 var(--level)) center / 3px 100% no-repeat; }
+}
+@media(max-width:580px),(max-height:510px) {
+  .sh-flight .nav-views:has(:nth-child(6)) button { padding-inline:clamp(3px,1.15vw,8px); font-size:11px; }
+  .sh-flight .nav-views:has(:nth-child(7)) button { padding-inline:3px; font-size:10px; }
+}
+@media(max-width:365px) {
+  .sh-flight .nav-views:has(:nth-child(6)) button { padding-inline:3px; font-size:10px; }
+  .sh-flight .nav-views:has(:nth-child(7)) button { padding-inline:1px; font-size:9px; }
+}
+@media(max-height:669px) and (max-width:580px){
+  .map-continuous .nav-zoom { top:42%; }
+  .sh-flight .map-scale { top:calc(42% + 66px); }
+  .sh-flight .map-scale input { height:clamp(38px,calc(55vh - 275px),80px); }
+}
+@media(max-height:510px) and (min-width:540px){
+  .sh-flight .map-scale { top:auto;left:var(--left);right:auto;bottom:calc(var(--bottom) + 154px); }
+  .sh-flight .nav-views svg { display:none; }
+}
+@media (max-height:379px) and (min-width:540px) {
+  .sh-flight .map-scale { display:none; }
+}

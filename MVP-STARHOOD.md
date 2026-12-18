@@ -6,6 +6,37 @@ Run `pnpm install --frozen-lockfile` and `pnpm dev`, then open the URL Vite prin
 
 The explorer opens with logarithmic distances and enlarged bodies. Beyond the system, the distance scale becomes linear to preserve the spacing between stars. At overview scale the lit spheres act as map symbols. **Layers** offers linear distance, true radii, minor bodies, region presets, orbit lines and labels. Select a body to focus it, drag to orbit and scroll or pinch to zoom. On a phone, use the top-left object list and the info button to open details.
 
+## Vessel tracks and models plan
+
+1. Record time-stamped positions at the fleet sensor boundary. Keep the two sides separate, retain the reference frame at each fix and break a trail whenever detection stops.
+2. Share time filters and layer controls across navigation, radar and Nightwatch. Distinguish recorded positions from orders and preserve the last measured fix.
+3. Build the four classes from common hull geometry and visible loadouts. Carry the designs through the shipyard, rosters, tactical charts, orbit and chase cameras.
+4. Verify contact loss, stale echoes, reacquisition, time warp, refits, model rendering and touch interactions.
+
+### Reading the plot
+
+- Open **Layers** in the simulator or Nightwatch. Filter friendly and contact trails independently over the last 10 minutes, 1 hour or 24 hours of simulation time. You can hide planned paths separately. These switches affect the display only.
+- History starts when you enter the simulation. Run the fleet to collect positions. The newest end of a trail is brighter. On the chart, hover over a trail or tap it to see the vessel and age of a recorded fix. Older samples are spaced farther apart to keep a full day of travel manageable.
+- A red trail uses measured positions from live sensors. Amber marks the last known position or a one-time return. After a gap, a new observation starts a fresh segment. Forecasting a future leg hides the live trails. Plans and camera changes never write to history.
+- In **3D** or **Chase**, tap a friendly vessel label to take command or an H number to lock that report. A single fix has no measured direction. The 3D contact model appears once live observations establish motion. Switch off **Vessel labels** for a clear camera view.
+- Open **Shipyard**. Drag the model, use arrow keys or choose the top or side view. Changing a battery or module updates the preview. Apply the refit to see the same ship in the roster, on the map and in flight. The **Ship models** layer switches chart markers between fitted ships and simple symbols.
+
+## Continuous command map plan
+
+1. Give the solar system, local fleets and radar a shared zoom scale in kilometers. Ease scale changes logarithmically and follow the selected force as the map closes in.
+2. Keep the chart, orders and clock active while the HUD responds to range. Support the mouse wheel, pinch, zoom buttons and an accessible range slider in both directions.
+3. Bring Nightwatch into the current window. Preserve the sandbox fleet and mission independently, retain the direct mission URL and make the same zoom controls work on its orbital theater.
+4. Verify the zoom projections, handoffs, targeting, mission orders and touch controls at desktop and phone sizes.
+
+### Flying the map
+
+From Sol, open **Fleet map** beside Layers. You can also keep zooming in after the explorer reaches its closest view of the Sun, a planet or the Moon. The simulator opens around your selected ship. On a new flight the focused planet or Moon is the launch site, with Earth as the default. **Ship simulator** still opens the course planner.
+
+- Scroll, pinch, drag the range slider or use **+** and **−**. **System**, **Fleets** and **Radar** are shortcuts along the same scale. The chart follows the selected ship as you close in. Zooming out past 36 AU suspends flight and returns to the nearby stars.
+- At system scale, overlapping ships share a marker. Its red count includes nearby live contacts. Tap the marker to focus the group. At 720,000 km and closer, the fleet controls show readiness, escort coverage and orders. Choose **Select ships for salvo** to toggle ships on the map or in the roster. Firing still requires a separate order.
+- At 30,000 km and closer, the radar dial appears. Selecting **Radar** directly fits the locked contact, including more distant contacts. Manual zoom preserves the lock, clock, fuel and orders. On short landscape screens, pinch or use the buttons in place of the slider.
+- Nightwatch has the same zoom controls. At 14,000 km and closer its scope follows the selected task group. Use **Fit theater** to return to Beacon. Select a group from system scale to return to the battle. Choosing **Move** also reframes the theater when necessary.
+
 ## Fleet command plan
 
 1. Add a standalone Earth-orbit theater called Nightwatch. Give the player three task groups, a relay to defend, two hostile waves and a fixed deadline.
@@ -15,7 +46,7 @@ The explorer opens with logarithmic distances and enlarged bodies. Beyond the sy
 
 ## Play Nightwatch
 
-Open **Fleet command** in the explorer header, **Command** on phones or `/command` directly. From the flight simulator, **Fleet → Fleet command** pauses flight and opens a separate tab. The mission uses a fixed force and epoch so you can replay it without modifying your sandbox fleet.
+Open **Fleet command** in the explorer header, **Command** on phones or `/command` directly. On Sol, **Fleet → Fleet command** (labeled **Nightwatch** at fleet scale) pauses flight and opens the mission in place. Use the back arrow to pause Nightwatch and return to the same chart. Reopening the mission restores its orders until you restart it, reload the page or leave Sol. The mission uses a fixed force and epoch so you can replay it without modifying your sandbox fleet.
 
 **Keep Beacon online for 40 simulated minutes.** The relay falls after four standard missile hits. The second wave reaches the theater at 20:00. Protect the relay and keep at least one ship operational through the deadline. The report shows the surviving force, remaining relay integrity and total confirmed kills.
 
@@ -25,7 +56,7 @@ Open **Fleet command** in the explorer header, **Command** on phones or `/comman
 | 02 · Bastion | Lyra and Orion | Heavy torpedo and MAC cannon |
 | 03 · Kestrel | Atlas and Echo | Strike wing and MAC cannon |
 
-1. Select a group on the map or in the roster. Combine groups with **Multi-select**, Shift-click or **Select all**. On a phone, the layers button opens the full roster with hull, magazines and reload timers. Keyboard shortcuts are 1–3 for groups, A for all and Space to run or pause.
+1. Select a group on the map or in the roster. Combine groups with **Multi-select**, Shift-click or **Select all**. On a phone, the rocket button opens the full roster with hull, magazines and reload timers. Keyboard shortcuts are 1–3 for groups, A for all and Space to run or pause.
 2. **Screen** sends selected groups to different positions within defense range of Beacon. **Move** pauses time for a custom waypoint between the gold rings. Tap it again to cancel placement. A new move replaces the previous destination from the current position. Drag to pan, pinch or scroll to zoom, and fit to recenter.
 3. Select an enemy diamond or track. **Engage** sets a standing special weapon order for each selected group. They fire as weapons recharge while they have a live track and clear line of sight. Pick a different group and assign another target. **Cease** clears the selected assignment. **Batteries** fires one volley immediately.
 4. **Salvo** coordinates one to three missile waves from eligible launchers. The number on the button is the total planned shot count. Choose one wave to fire a lone launcher. Open the combat log to cancel pending releases. Fire already in flight continues.
@@ -96,8 +127,8 @@ Baffles halve the silent detection range. Other modules add three missiles, two 
 ## Use radar and fire control
 
 1. Choose **Radar** in the top navigation bar or **Sensors → Open radar**. The map follows your command ship with positive Y at 000°. The lavender line shows its planned or remaining course. Select a different ship in **Fleet**. Going straight back to **Course** restores your previous pan and zoom for the same ship and destination.
-2. Tap a contact label, a diamond or a row in **Contacts** to lock a report. The outer ring shows the selected range. **Auto** fits the lock. Use **+**, **−**, the wheel or pinch to zoom between 2,500 and 6,000,000 km. Tap the range or **Fit view** to return to automatic scale. The chart projects onto the ecliptic. Weapon checks, impacts and the range readout use three dimensions.
-3. **Run** starts a listening watch when parked. The fleet clock advances for every ship and clears unconfirmed plans. Queue trips you want to keep first. Leaving radar ends an idle watch. Flights and active engagements continue until you pause. A live track shows class and hull. A lost contact keeps its last measured position. Open the **Combat log** to see closing speed, estimated flight times and any obstruction on a phone.
+2. Tap a contact label, a diamond or a row in **Contacts** to lock a report. The outer ring shows the selected range. **Auto** fits the lock. Zoom in to 2,500 km or zoom out through fleet and system scales. On radar, tap the range or **Fit view** to return to automatic scale. The chart projects onto the ecliptic. Weapon checks, impacts and the range readout use three dimensions.
+3. **Run** starts a listening watch when parked. The fleet clock advances for every ship and clears unconfirmed plans. Queue trips you want to keep first. Zooming preserves the watch. An idle watch continues in 3D or Chase and ends when you return to Course. Flights and active engagements continue until you pause. A live track shows class and hull. A lost contact keeps its last measured position. Open the **Combat log** to see closing speed, estimated flight times and any obstruction on a phone.
 4. **Silent** holds offensive fire and active pulses. It reduces detection range while coasting, after a 45-second exposure from your last launch. Drive burns and evasive thrust still reveal you. Point defense stays available. Switch off silent running and use **Pulse** for a wider search at the risk of exposing your position.
 5. Choose **Missile** or your fitted weapon. They have independent reloads and reserves. Tap **Salvo** to coordinate a missile attack. **Combat map** gives you a wider view of the firing group. Tap **Evade now** to spend a pack against a detected guided threat. **Evade** toggles automatic maneuvers.
 6. Try firing Vega’s MAC at H2. The magnetic accelerator fires an unguided round at 420 km/s relative to the launcher. A live track provides the initial lead. The round bypasses PD, but it can miss a turning target or hit a planet. The direct sight line is an estimate. Moving bodies and gravity determine the actual result.

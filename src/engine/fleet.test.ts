@@ -343,6 +343,9 @@ describe('opposing fleet', () => {
     expect(fleet.pulse()).toBe(true);
     const reported = fleet.snapshot().hostiles;
     expect(reported).toHaveLength(6);
+    const observed = fleet.snapshot().observations;
+    expect(observed.map((o) => o.number)).toEqual(reported.map((t) => t.number));
+    expect(observed.slice(3).every((o) => !o.hull && o.trail.samples.length === 0)).toBe(true);
     expect(reported[3]).toMatchObject({ number: 4, source: 'Echo', time: 0, live: false });
     expect(fleet.snapshot().sensors.contacts.map((c) => c.id)).toEqual([2]);
     expect(fleet.clock.ships.size).toBe(2);
@@ -378,12 +381,17 @@ describe('opposing fleet', () => {
     expect(quiet[3]).toEqual({ ...burning[3], live: false });
     const lost = jump(12 * 3600);
     expect(lost.map((t) => t.live)).toEqual(Array(6).fill(false));
+    const frozen = fleet.snapshot().observations[3];
+    expect(frozen.hull).toBeUndefined();
+    expect(frozen.trail.latest.time).toBe(lost[3].time);
     expect(lost[3].time).toBeLessThan(fleet.clock.elapsed);
     expect(lost[3].position).not.toEqual(burning[3].position);
     expect(jump(12 * 3600 + 600)).toEqual(lost);
+    expect(fleet.snapshot().observations[3]).toEqual(frozen);
     const reacquired = jump(arrival + 3600);
     expect(reacquired[3]).toMatchObject({ live: true, source: 'Passive', time: arrival, number: 4 });
     expect(reacquired[3].position).not.toEqual(lost[3].position);
+    expect(fleet.snapshot().observations[3].trail.latest.section).toBeGreaterThan(frozen.trail.latest.section);
     expect(fleet.clock.elapsed).toBe(arrival);
     expect(fleet.clock.paused).toBe(true);
     expect(fleet.underway).toBe(0);

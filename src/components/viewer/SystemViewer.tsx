@@ -1,6 +1,7 @@
 import { paths } from '~/router';
 import { useNavigate } from '@solidjs/router';
-import { Show, createEffect, createMemo, createSignal, createStore } from 'solid-js';
+import { FleetCommand } from '~/components/command/FleetCommand';
+import { Show, createEffect, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 
 // A small snapshot of the local CNS5/NASA catalog keeps zoom-out available on first load.
 import nearbySol from '~/data/nearby.json';
@@ -13,6 +14,7 @@ import type { StarField, StarSystem } from '~/lib/astro/types';
 import { launchable } from '~/lib/flight/controls';
 import { getSystem } from '~/lib/catalog';
 import { BodyList } from './BodyList';
+import { FLEET_RANGE, SYSTEM_RANGE } from '~/engine/map-scale';
 import { FlightDeck } from './FlightDeck';
 import { InfoPanel } from './InfoPanel';
 import { NeighbourList } from './NeighbourList';
@@ -152,7 +154,27 @@ export function SystemViewer(props: {
   const [scope, setScope] = createSignal<'system' | 'stars'>('system');
   const [travelling, setTravelling] = createSignal(false);
   const [flight, setFlight] = createSignal<FlightSnapshot | null>(null);
+  const [initialRange, setInitialRange] = createSignal<number | null>(null);
   const [suspended, setSuspended] = createSignal(false);
+  // Mount the mission on first use and keep it paused between visits. Its
+  // fixed epoch and task groups never replace the sandbox's fleet.
+  const [command, setCommand] = createSignal<boolean | null>(null);
+  const openCommand = () => {
+    const current = flight();
+    if (current?.previewPlaying) controls?.togglePreview();
+    if (current && !current.paused) controls?.pause();
+    closePanels();
+    setCommand(true);
+  };
+  onSettled(() => {
+    const enter = (e: Event) => {
+      if (props.system.id !== 'sol') return;
+      e.preventDefault();
+      openCommand();
+    };
+    window.addEventListener('starhood:command', enter);
+    return () => window.removeEventListener('starhood:command', enter);
+  });
   const [bundled, setBundled] = createSignal(false);
   let controls: FlightControls | undefined;
   const [listOpen, setListOpen] = createSignal<boolean | null>(null);
@@ -242,6 +264,14 @@ export function SystemViewer(props: {
             arrive: arrival?.view,
             onSnapshot,
             onSystems: openSystems,
+            onCloseZoom(id) {
+              if (
+                system.id === 'sol' &&
+                !command() &&
+                (id === 'sun' || system.bodies.some((b) => b.id === id && launchable(b)))
+              )
+                launch(FLEET_RANGE);
+            },
             onPick: pickBody,
             onPickStar: pickStar,
           });
@@ -279,6 +309,7 @@ export function SystemViewer(props: {
         setSuspended(false);
         setBundled(false);
         setFlight(null);
+        setCommand(null);
         retire(canvas, hasArrival());
         setEngine(null);
         setSnapshot(null);
@@ -291,7 +322,7 @@ export function SystemViewer(props: {
   );
 
   createEffect(
-    () => [engine(), settings.playing] as const,
+    () => [engine(), settings.playing && !command()] as const,
     ([e, playing]) => {
       e?.setPlaying(playing);
     },
@@ -365,9 +396,10 @@ export function SystemViewer(props: {
     }
   };
 
-  const launch = () => {
+  const launch = (range: number | null = null) => {
     const e = engine();
-    if (!e || travelling()) return;
+    if (!e || travelling() || flight()) return;
+    setInitialRange(range);
     if (controls) {
       closePanels();
       controls.resume();
@@ -419,8 +451,13 @@ export function SystemViewer(props: {
     if (open) setPanel(next);
   };
 
-  return (
-    <main class="sh-viewer absolute inset-0 overflow-hidden" onKeyDown={onKeyDown}>
+  const viewer = (
+    <main
+      aria-hidden={command() ? 'true' : undefined}
+      inert={!!command()}
+      class="sh-viewer absolute inset-0 overflow-hidden"
+      onKeyDown={onKeyDown}
+    >
       <div
         ref={(el) => (viewport = el)}
         tabindex="0"
@@ -449,7 +486,7 @@ export function SystemViewer(props: {
         fallback={
           <div class="sh-hud">
             <Show when={props.system.id === 'sol'}>
-              <button type="button" class="sh-mode" disabled={!engine() || travelling()} onClick={launch}>
+              <button type="button" class="sh-mode" disabled={!engine() || travelling()} onClick={() => launch()}>
                 <Glyph name="rocket" size={19} /> {suspended() ? 'Resume flight' : 'Ship simulator'}
               </button>
             </Show>
@@ -492,7 +529,30 @@ export function SystemViewer(props: {
               <Glyph name="panel" /> <span class="hidden sm:inline">Objects</span>
             </button>
             <div class="sh-tools">
-              <a class="sh-command-mobile sh-tool panel" aria-label="Fleet command" href={paths.command()}>
+              <Show when={props.system.id === 'sol'}>
+                <button
+                  class="sh-tool panel sh-fleet-map"
+                  aria-label="Fleet map"
+                  title="Zoom from the solar system to your fleet"
+                  type="button"
+                  disabled={!engine() || travelling()}
+                  onClick={() => launch(SYSTEM_RANGE)}
+                >
+                  <Glyph name="orbit" size={17} />
+                  <span>Fleet map</span>
+                </button>
+              </Show>
+              <a
+                class="sh-command-mobile sh-tool panel"
+                aria-label="Fleet command"
+                href={paths.command()}
+                onClick={(e) => {
+                  if (props.system.id === 'sol' && !e.metaKey && !e.ctrlKey) {
+                    e.preventDefault();
+                    openCommand();
+                  }
+                }}
+              >
                 <Glyph name="shield" size={16} /> Command
               </a>
               <button
@@ -623,6 +683,9 @@ export function SystemViewer(props: {
           <FlightDeck
             status={status()}
             controls={controls!}
+            initialRange={initialRange()}
+            onCommand={openCommand}
+            covered={!!command()}
             onExit={exitFlight}
             onSystems={openSystems}
             onZoom={(factor) => engine()?.zoom(factor)}
@@ -630,5 +693,21 @@ export function SystemViewer(props: {
         )}
       </Show>
     </main>
+  );
+  return (
+    <>
+      {viewer}
+      <Show when={command() !== null}>
+        <div hidden={!command()} class="embedded-command">
+          <FleetCommand
+            open={!!command()}
+            onExit={() => {
+              setCommand(false);
+              requestAnimationFrame(() => viewport.focus());
+            }}
+          />
+        </div>
+      </Show>
+    </>
   );
 }

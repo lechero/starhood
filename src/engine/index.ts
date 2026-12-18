@@ -111,6 +111,7 @@ export interface EngineOptions {
   arrive?: CameraView;
   onSnapshot(snapshot: EngineSnapshot): void;
   onSystems(): void;
+  onCloseZoom?(bodyId: string): void;
   /** The user picked a body in the scene. */
   onPick(id: string): void;
   /** The user picked a neighbouring star, or clicked away from one. */
@@ -247,7 +248,9 @@ export function createEngine(options: EngineOptions): Engine {
   const wake = () => {
     awake = true;
   };
-  const input = new OrbitInput(viewport, wake);
+  const input = new OrbitInput(viewport, wake, () => {
+    if (!flight) options.onCloseZoom?.(layout.nodes[focus].body.id);
+  });
   let flight: FlightLayer | null = null;
   let parked: FlightLayer | null = null;
   let reportFlight: ((snapshot: FlightSnapshot) => void) | null = null;
@@ -1335,7 +1338,10 @@ export function createEngine(options: EngineOptions): Engine {
       flight = new FlightLayer(system, id, jd, input, options.labels, () => {
         lastSnapshot = -Infinity;
         wake();
-      });
+      }, (key) => change(({ fleet }) => {
+        if (key > 0) fleet.select(key);
+        else fleet.targetHostile(-key);
+      }));
       frame.add(flight.group);
       focus = layout.indexOf(id);
       layoutDirty = true;
@@ -1357,6 +1363,7 @@ export function createEngine(options: EngineOptions): Engine {
       };
       return {
         pause: () => change(({ fleet }) => fleet.togglePause()),
+        setLayers: (options) => change((layer) => { layer.layers = options; }),
         watch: (run) => change(({ fleet }) => fleet.watch(run)),
         endWatch: () => change(({ fleet }) => fleet.endWatch()),
         setRate: (rate) => change(({ fleet }) => { fleet.clock.rate = rate; }),

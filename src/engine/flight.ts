@@ -11,6 +11,11 @@ import {
 
 import type { OrbitInput } from './camera';
 import { FlightMarker, type FlightCamera } from './guidance';
+import { defaultLayers, type ViewLayers } from './view-layers';
+import { hullKey, type VisibleDesign } from '../lib/flight/ship-model';
+import { OrbitLabels } from './orbit-labels';
+import { priorFix } from '../lib/flight/history';
+import { OrbitTrails, orbitProjection } from './orbit-trails';
 import { makeShip } from './hull';
 import { Fleet } from './fleet';
 import { AU_KM } from '../lib/astro/constants';
@@ -26,6 +31,7 @@ export interface FlightSnapshot extends ReturnType<Fleet['snapshot']> {
 export interface FlightControls {
   pause(): void;
   watch(run: boolean): void;
+  setLayers(layers: ViewLayers): void;
   endWatch(): void;
   setRate(rate: number): void;
   camera(view: FlightCamera): void;
@@ -79,6 +85,7 @@ function freeResources(group: Group) {
 export class FlightLayer {
   readonly group = new Group();
   readonly fleet: Fleet;
+  layers = defaultLayers;
 
   get simulation() {
     return this.fleet.selected.simulation;
@@ -97,6 +104,8 @@ export class FlightLayer {
   private readonly origin: Vec3 = [0, 0, 0];
   private readonly craft = new Map<number, ReturnType<typeof makeShip>>();
   private readonly target: FlightMarker;
+  private readonly history = new OrbitTrails();
+  private readonly tags: OrbitLabels;
   private readonly route = new Line(new BufferGeometry(), new LineBasicMaterial({ color: 0x7adffc }));
 
   constructor(
@@ -106,17 +115,20 @@ export class FlightLayer {
     private readonly input: OrbitInput,
     labels: HTMLElement,
     wake: () => void,
+    pick: (id: number) => void,
   ) {
+    this.tags = new OrbitLabels(labels, pick);
     this.fleet = new Fleet(system, id, jd, wake);
     this.target = new FlightMarker(labels);
     this.group.scale.setScalar(1 / AU_KM);
     this.route.frustumCulled = false;
-    this.group.add(this.route);
+    this.group.add(this.route, this.history.lines);
     this.setCamera('map');
   }
 
   setCamera(mode: FlightCamera) {
     this.camera = mode;
+    this.tags.clear();
     if (mode !== 'map') this.guidance.scrub(0);
     this.target.el.hidden = true;
     this.input.minDistance = 1e-12;
@@ -166,47 +178,85 @@ export class FlightLayer {
     camera.up.set(up.x, up.z, -up.y);
   }
 
+  private vessel(id: number, design: VisibleDesign, tint: string) {
+    let craft = this.craft.get(id);
+    if (!craft || craft.key !== hullKey(design, tint)) {
+      if (craft) {
+        craft.ship.removeFromParent();
+        freeResources(craft.ship);
+      }
+      craft = makeShip(design, tint);
+      this.craft.set(id, craft);
+      this.group.add(craft.ship);
+    }
+    craft.ship.visible = true;
+    return craft;
+  }
+
   update(now: number, kmPerPixel: number, camera: PerspectiveCamera, width: number, height: number, distance: number) {
     const sim = this.simulation;
     const pos = this.fleet.relativePosition();
-    const scale = (this.camera === 'chase' ? Math.min(93, width * 0.135) : 18) * kmPerPixel;
     const selected = this.fleet.selected;
+    const { gravity } = sim;
+    const origin = gravity.position(3 * gravity.layout.indexOf(sim.reference.id));
+    const earth = gravity.position(3 * gravity.layout.indexOf('earth'));
+    const project = orbitProjection(origin, earth, Math.hypot(...subtract(sim.state.position, earth)) < 2000000);
+    const time = this.fleet.clock.elapsed;
+    this.history.start();
+    this.tags.begin();
+    const tag = (id: number, name: string, tint: string, locked: boolean, p: Vec3) => {
+      if (this.layers.labels) this.tags.place(id, name, tint, locked, p, this.origin, distance, camera, width, height);
+    };
     for (const craft of this.craft.values()) craft.ship.visible = false;
     for (const member of this.fleet.ships) {
-      if (member !== selected && (!selected.formation || member.formation !== selected.formation)) continue;
-      const design = this.fleet.design(member.id);
-      let craft = this.craft.get(member.id);
-      if (!craft || craft.hull !== design.hull || craft.battery !== design.battery) {
-        if (craft) {
-          craft.ship.removeFromParent();
-          freeResources(craft.ship);
-        }
-        craft = makeShip(design);
-        this.craft.set(member.id, craft);
-        this.group.add(craft.ship);
-      }
-      const { ship, plumes } = craft;
-      ship.visible = true;
-      ship.position.set(...(member === selected ? pos : this.fleet.relativePosition(member)));
-      ship.quaternion.copy(sim.attitude.orientation);
-      ship.scale.setScalar((selected.formation ? Math.min(200, scale) : scale) / 100);
-      plumes.visible = sim.burn > 0;
+      const trail = this.fleet.friendlyTrail(member.id);
+      if (!trail || !this.fleet.alive(member.id)) continue;
+      const point = member === selected ? pos : subtract(trail.latest.position, origin);
+      const nearby = Math.hypot(...subtract(point, this.origin)) < distance * 3;
+      if (member !== selected && !nearby) continue;
+      if (this.layers.friendly) this.history.add(trail, time, this.layers, project, member.colour);
+      if (member !== selected) tag(member.id, member.name, member.colour, false, point);
+      const { ship, plumes } = this.vessel(member.id, this.fleet.design(member.id), member.colour);
+      ship.position.set(...point);
+      ship.quaternion.copy(member.simulation.attitude.orientation);
+      const sameGroup = selected.formation && member.formation === selected.formation;
+      const pixels =
+        member === selected ? (this.camera === 'chase' ? Math.min(149, width * 0.205) : 35) : sameGroup ? 52 : 17;
+      const scale = pixels * kmPerPixel;
+      ship.scale.setScalar((sameGroup ? Math.min(200, scale) : scale) / 100);
+      plumes.visible = member.simulation.burn > 0;
       for (const jet of plumes.children) {
-        const len = (32 + 69 * sim.burn) * (1 + 0.1 * Math.sin(now / 34));
+        const len = (32 + 69 * member.simulation.burn) * (1 + 0.055 * Math.sin(now / 65));
         jet.scale.set(7, len, 7);
         jet.position.x = -117 - len / 2;
       }
     }
-    const { gravity } = sim;
+    for (const contact of this.fleet.observations) {
+      const { trail, hull, number } = contact;
+      const p = project(trail.latest);
+      if (Math.hypot(...subtract(p, this.origin)) > distance * 3) continue;
+      if (this.layers.contacts) this.history.add(trail, time, this.layers, project, hull ? '#ff737c' : '#ffc17c');
+      this.history.marker(p, kmPerPixel * (hull ? 22 : 9), hull ? '#ff737c' : '#ffc17c');
+      tag(-number, 'H' + number + (hull ? '' : ' · Fix'), hull ? '#ff808c' : '#ffc17c', selected.lock === number, p);
+      const previous = priorFix(trail);
+      if (!hull || !previous) continue;
+      const [x, y] = subtract(p, project(previous));
+      const { ship, plumes } = this.vessel(-number, { hull }, '#ff737c');
+      ship.rotation.set(0, 0, Math.atan2(y, x));
+      ship.position.set(...p);
+      ship.scale.setScalar(kmPerPixel * 0.125);
+      plumes.visible = false;
+    }
+    this.tags.finish();
+    this.history.finish();
     // The 3D camera stays at the live ship while planning a future leg.
     const target = gravity.layout.indexOf(this.guidance.appending ? sim.course!.target : this.guidance.target);
-    const origin = gravity.position(3 * gravity.layout.indexOf(sim.reference.id));
     const name = gravity.layout.nodes[target].body.name;
     if (this.target.label.data !== name) this.target.label.data = name;
     this.target.place(subtract(gravity.position(target * 3), origin), this.origin, distance, camera, width, height);
 
     const course = this.guidance.appending ? sim.course : this.guidance.course;
-    this.route.visible = !!course && (this.guidance.planning || sim.phase !== 'arrived');
+    this.route.visible = this.layers.courses && !!course && (this.guidance.planning || sim.phase !== 'arrived');
     if (course && this.route.visible) {
       const geometry = this.route.geometry;
       let points = geometry.getAttribute('position');
@@ -245,11 +295,13 @@ export class FlightLayer {
   }
 
   suspend() {
+    this.tags.clear();
     this.group.removeFromParent();
     this.target.el.hidden = true;
   }
 
   dispose() {
+    this.tags.clear();
     this.fleet.dispose();
     this.target.el.remove();
     this.group.removeFromParent();

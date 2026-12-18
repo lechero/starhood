@@ -1,4 +1,5 @@
 import { For, Show, createSignal } from 'solid-js';
+import { HullIcon } from './HullView';
 import { Glyph } from '~/components/ui/icons';
 import type { FlightControls, FlightSnapshot } from '~/engine/flight';
 import { formatNumber } from '~/lib/astro/format';
@@ -158,7 +159,12 @@ export function MissionPanel(props: {
                   disabled={preview() || s().camera !== 'map'}
                   onClick={() => props.onLocate(track().number)}
                 >
-                  <strong>H{track().number}</strong>
+                  <strong>
+                    <Show when={s().observations.find((o) => o.number === track().number)?.hull}>
+                      {(hull) => <HullIcon design={{ hull: hull() }} accent="#ff737c" />}
+                    </Show>
+                    H{track().number}
+                  </strong>
                   <span>
                     {state()}
                     <small>

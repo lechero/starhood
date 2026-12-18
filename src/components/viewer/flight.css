@@ -309,6 +309,12 @@ body:has(.sh-flight) .sh-header { display: none; }
 .nav-ship i { position: absolute; inset: 9px; transform: rotate(var(--bearing)); display: grid; align-items: center; }
 .nav-ship svg { width: 100%; fill: currentColor; stroke: currentColor; stroke-width: 6; }
 .nav-ship[aria-pressed=true] svg { color: white; }
+.nav-ship[data-model] svg, .nav-ship:not([data-model]) canvas { display:none; }
+.nav-ship[data-model] i { inset:4px; }
+.nav-ship[data-model] canvas { width:100%; pointer-events:none;filter:drop-shadow(0 0 3px var(--ship)); }
+.nav-ship[data-model][aria-pressed=true] i { inset:1px; }
+.nav-ship[data-model][aria-pressed=true]::before { inset:2px; }
+.nav-ship[data-model][aria-pressed=true]::after { inset:-3px; }
 .nav-ship[data-burning] i::after {
   content: '';
   position: absolute;
@@ -363,7 +369,7 @@ body:has(.sh-flight) .sh-header { display: none; }
 .fleet-toggle b { color: var(--color-accent); font: 12px var(--font-mono); }
 .fleet-list { max-height: min(40dvh,100dvh - 460px); min-height: 75px; overflow-y: auto; overscroll-behavior: contain; }
 .fleet-item { width: 100%; padding: 8px; text-align: left; border-radius: 7px; gap: 10px; }
-.fleet-item .fleet-hull { width: 28px; flex: none; fill: var(--ship); transform: rotate(-32deg); }
+.fleet-item .fleet-hull { width: 34px; flex: none; fill: var(--ship); transform: rotate(-32deg); }
 .fleet-item .fleet-reserve { position: relative; padding-bottom: 5px; min-width: 28px; text-align: right; }
 .fleet-reserve i { position: absolute; bottom: 0; right: 0; background: currentColor; height: 2px; border-radius: 2px; }
 .fleet-tools { display: grid; grid-template-columns: 0.88fr 1.12fr; gap: 4px; }
@@ -658,6 +664,10 @@ body:has(.sh-flight) .sh-header { display: none; }
   border: 0;
   background: currentColor;
 }
+.hostile-marker i canvas {display:none;}
+.hostile-marker[data-model] i {inset:6px; align-content:center;}
+.hostile-marker[data-model] i::after {display:none;}
+.hostile-marker[data-model] i canvas {display:block;width:100%;pointer-events:none;filter:drop-shadow(0 0 3px #ff737c99);}
 .hostile-marker[data-burn] i { box-shadow: 0 0 12px #ff575799, inset 0 0 9px #ff57578c; }
 .hostile-marker:not([data-state=live]) i { border-style: dashed; box-shadow: none; background: #191715ce; }
 .hostile-marker:not([data-state=live]) i::after { background: transparent; border: 1px solid; box-shadow: none; }
@@ -674,6 +684,7 @@ body:has(.sh-flight) .sh-header { display: none; }
 }
 .mission-tools .alert-live { color: #ff858d; }
 .mission-tools .alert-fix { color: #ffc17c; }
+.hostile-report .hull-icon { display:block;width:25px; }
 .hostile-report {
   --ink: #ffc17c;
   display: flex;

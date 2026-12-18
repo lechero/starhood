@@ -37,6 +37,10 @@ export function TopBar() {
         </a>
         <a
           href={paths.command()}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            if (!window.dispatchEvent(new Event('starhood:command', { cancelable: true }))) e.preventDefault();
+          }}
           class="sh-link sh-command-link"
           aria-label="Fleet command"
           aria-current={location.pathname === '/command' ? 'page' : undefined}
