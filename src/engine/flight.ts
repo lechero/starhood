@@ -34,6 +34,9 @@ export interface FlightControls {
   execute(hold?: boolean): void;
   selectShip(id: number): void;
   addShip(site: string): void;
+  form(...args: Parameters<Fleet['form']>): void;
+  reshape(...args: Parameters<Fleet['reshape']>): void;
+  split(disband: boolean): void;
   discard(): void;
   restart(id?: number): void;
   targetHostile(number: number): void;
@@ -41,7 +44,7 @@ export interface FlightControls {
   editSalvo(...args: Parameters<Fleet['editSalvo']>): void;
   launchSalvo(): void;
   cancelSalvo(number: number): void;
-  toggleDefense(mode: 'pd' | 'evade'): void;
+  toggleDefense(mode: 'pd' | 'evade' | 'cover'): void;
   evade(): void;
   service(): void;
   refuel(): void;
@@ -59,6 +62,7 @@ export interface FlightControls {
 function makeShip() {
   const ship = new Group();
   const plumes = new Group();
+  plumes.name = 'plumes';
   const material = (color: number) => new MeshBasicMaterial({ color, side: DoubleSide });
   const hull = material(0xf1f6fc);
   const shaded = material(0x9caec9);
@@ -112,6 +116,7 @@ export class FlightLayer {
   camera: FlightCamera = 'map';
   private readonly origin: Vec3 = [0, 0, 0];
   private readonly craft = makeShip();
+  private readonly escorts: { ship: Group; plumes: Group }[] = [];
   private readonly target: FlightMarker;
   private readonly route = new Line(new BufferGeometry(), new LineBasicMaterial({ color: 0x7adffc }));
 
@@ -138,14 +143,25 @@ export class FlightLayer {
     this.input.minDistance = 1e-12;
     this.input.maxDistance = 150;
     this.input.zoomSpeed = 1;
-    this.input.setAngles(mode === 'chase' ? -0.54 : Math.PI / 2, mode === 'chase' ? 1.14 : 0.48);
-    this.input.setDistance(((mode === 'chase' ? 0.78 : 3.75) * this.simulation.launchRadius) / AU_KM);
+    const grouped = !!this.fleet.selected.formation;
+    this.input.setAngles(mode === 'chase' ? -0.54 : Math.PI / 2, mode === 'chase' ? (grouped ? 0.72 : 1.14) : 0.48);
+    const chase = grouped ? 4900 : 0.78 * this.simulation.launchRadius;
+    this.input.setDistance((mode === 'chase' ? chase : 3.75 * this.simulation.launchRadius) / AU_KM);
   }
 
   frameDistance(screenFit: number) {
     const pos = this.fleet.relativePosition();
     if (this.camera === 'chase') {
       const ahead = this.simulation.attitude.forward;
+      const formation = this.fleet.selected.formation;
+      if (formation && !this.fleet.assembling) {
+        const members = this.fleet.ships.filter((s) => s.formation === formation);
+        const centre = new Vector3();
+        for (const member of members) centre.add(new Vector3(...this.fleet.relativePosition(member)));
+        centre.divideScalar(members.length);
+        centre.toArray(this.origin);
+        return this.input.distance;
+      }
       for (let i = 0; i < 3; i++)
         this.origin[i] = pos[i] + ahead.getComponent(i) * this.input.distance * AU_KM * 0.1 * screenFit;
       return this.input.distance;
@@ -179,7 +195,9 @@ export class FlightLayer {
     const { ship, plumes } = this.craft;
     ship.position.set(...pos);
     ship.quaternion.copy(sim.attitude.orientation);
-    ship.scale.setScalar((this.camera === 'chase' ? Math.min(93, width * 0.135) : 18) * kmPerPixel);
+    const scale = (this.camera === 'chase' ? Math.min(93, width * 0.135) : 18) * kmPerPixel;
+    const selected = this.fleet.selected;
+    ship.scale.setScalar(selected.formation ? Math.min(200, scale) : scale);
     plumes.visible = sim.burn > 0;
     for (const jet of plumes.children) {
       const len = (0.32 + 0.69 * sim.burn) * (1 + 0.1 * Math.sin(now / 34));
@@ -187,6 +205,30 @@ export class FlightLayer {
       jet.rotation.z = Math.PI / 2;
       jet.position.x = -0.92 - len / 2;
     }
+    // Clones share the original geometry and materials. The first craft is
+    // always the selected ship, including when command changes in flight.
+    let active = 0;
+    if (selected.formation) {
+      for (const member of this.fleet.ships) {
+        if (member === selected || member.formation !== selected.formation) continue;
+        if (!this.escorts[active]) {
+          const escort = ship.clone();
+          this.escorts.push({ ship: escort, plumes: escort.getObjectByName('plumes') as Group });
+          this.group.add(escort);
+        }
+        const { ship: escort, plumes: jets } = this.escorts[active++];
+        escort.visible = true;
+        escort.position.set(...this.fleet.relativePosition(member));
+        escort.quaternion.copy(ship.quaternion);
+        escort.scale.copy(ship.scale);
+        jets.visible = plumes.visible;
+        for (const [i, jet] of jets.children.entries()) {
+          jet.position.copy(plumes.children[i].position);
+          jet.scale.copy(plumes.children[i].scale);
+        }
+      }
+    }
+    for (let i = active; i < this.escorts.length; i++) this.escorts[i].ship.visible = false;
     const { gravity } = sim;
     // The 3D camera stays at the live ship while planning a future leg.
     const target = gravity.layout.indexOf(this.guidance.appending ? sim.course!.target : this.guidance.target);

@@ -1351,12 +1351,18 @@ export function createEngine(options: EngineOptions): Engine {
         pause: () => change(({ fleet }) => fleet.togglePause()),
         setRate: (rate) => change(({ fleet }) => { fleet.clock.rate = rate; }),
         selectShip: (shipId) => change(({ fleet }) => fleet.select(shipId)),
+        form: (...args) => change((layer) => {
+          if (layer.fleet.form(...args)) layer.setCamera('map');
+        }),
+        reshape: (shape) => change(({ fleet }) => fleet.reshape(shape)),
+        split: (disband) => change(({ fleet }) => fleet.split(disband)),
         addShip: (site) => change((layer) => {
           layer.fleet.add(site);
           layer.setCamera('map');
         }),
         camera: (mode) => change((layer) => layer.setCamera(mode)),
         plan: (target, drive, longCoast) => change((layer) => {
+          if (layer.fleet.assembling) return;
           layer.guidance.plan(target, drive, longCoast);
           if (layer.camera !== 'map') layer.setCamera('map');
         }),

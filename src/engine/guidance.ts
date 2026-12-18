@@ -1,6 +1,7 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { Vec3 } from '../lib/astro/kepler';
 import { fuelAt } from '../lib/flight/fuel';
+import type { Station } from '../lib/flight/formation';
 import { launchable } from '../lib/flight/controls';
 import { afterStop, onwardOrder, type Leg } from '../lib/flight/route';
 import { type Result, norm, sampleCourse } from '../lib/flight/navigation';
@@ -158,7 +159,7 @@ export class Navigation {
     this.clear();
   }
 
-  snapshot(state = this.sim.state) {
+  snapshot(state = this.sim.state, station?: Station) {
     const {
       reference,
       phase,
@@ -189,6 +190,7 @@ export class Navigation {
         orient(attitude, this.stop.course, now);
       }
     }
+    if (station && (preview || this.appending)) state = station.state(state, gravity);
     const jd = gravity.layout.jd;
     const target = gravity.layout.indexOf(this.target);
     const delta = subtract(gravity.position(target * 3), state.position);

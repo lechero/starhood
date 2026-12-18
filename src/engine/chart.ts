@@ -5,6 +5,7 @@ import type { Body } from '../lib/astro/types';
 import type { Course } from '../lib/flight/navigation';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import { MISSILE_RANGE } from '../lib/flight/missile';
+import { PD_RANGE } from '../lib/flight/defense';
 import { subtract } from '../lib/flight/propagator';
 import { combatFrame, drawDefense, drawMissiles, drawRangeRings } from './combat-chart';
 import { chartPosition } from '../lib/flight/tracks';
@@ -49,6 +50,7 @@ export class NavigationChart {
   private status?: FlightSnapshot;
   private wide = false;
   private tactical = false;
+  private formation = false;
   private overview = false;
   private panel: 'route' | 'sensors' | null = null;
   private sunFrame = false;
@@ -136,9 +138,11 @@ export class NavigationChart {
     overview: boolean,
     panel: typeof this.panel,
     tactical: boolean,
+    formation: boolean,
   ) {
     const reset =
       tactical !== this.tactical ||
+      formation !== this.formation ||
       (tactical && (status.combat.target !== this.status?.combat.target || !!status.salvo !== !!this.status?.salvo)) ||
       overview !== this.overview ||
       (overview && status.route.length !== this.status?.route.length) ||
@@ -146,6 +150,7 @@ export class NavigationChart {
       wide !== this.wide ||
       (!wide && ((!overview && status.target !== this.status?.target) || status.selected !== this.status?.selected));
     this.tactical = tactical;
+    this.formation = formation;
     this.overview = overview;
     this.panel = panel;
     this.status = status;
@@ -328,13 +333,13 @@ export class NavigationChart {
 
   private drawBattle(s: FlightSnapshot) {
     const { ctx: c, width: w, height: h } = this;
-    const frame = combatFrame(s, w, h, this.zoom, this.pan);
+    const frame = combatFrame(s, w, h, this.zoom, this.pan, this.formation);
     const { base, project, ship, other, angle, local, scale, target } = frame;
     const obstacles: Obstacle[] = [];
     c.clearRect(0, 0, w, h);
     c.drawImage(this.sky, 0, 0, w, h);
     this.hits.length = 0;
-    drawRangeRings(c, project(ship), scale, w, h, !s.salvo);
+    drawRangeRings(c, project(ship), scale, w, h, !s.salvo && !this.formation);
     for (const { body, position } of s.bodies) {
       const center = project(subtract(position, base));
       const [x, y] = center;
@@ -343,6 +348,30 @@ export class NavigationChart {
       this.globe(body, center, r, s.jd);
       if (x > 40 && x < w - 40 && y + r > 160) this.text(body.name, [x, y + r + 18]);
       obstacles.push({ x, y, radius: Math.min(r, 100) });
+    }
+    if (s.formation) {
+      const members = s.ships.filter((v) => v.fleet === s.formation!.id);
+      const lead = project(subtract(members.find((v) => v.lead)!.position, base));
+      for (const v of members) {
+        const point = project(subtract(v.position, base));
+        if (v.id !== s.selected && v.pd.ready && v.pd.cover && PD_RANGE * scale < 3 * Math.max(w, h)) {
+          c.setLineDash([5, 6]);
+          this.circle(point, PD_RANGE * scale, v.colour + '0a', v.colour + 'a0');
+          c.setLineDash([]);
+        }
+        if (!v.lead) this.line([lead, point], v.colour + 'b8', 1.5, [4, 4]);
+      }
+    }
+    for (const patrol of s.patrols) {
+      const points = patrol.map((n) =>
+        project(
+          chartPosition(
+            s.hostiles.find((t) => t.number === n)!,
+            local,
+          ),
+        ),
+      );
+      for (const point of points.slice(1)) this.line([points[0], point], '#ff757b8c', 1, [3, 4]);
     }
     if (target) {
       const point = project(other);
@@ -380,7 +409,7 @@ export class NavigationChart {
     const s = this.status;
     const { width: w, height: h, ctx: c, wide } = this;
     if (!s || !w || !h || s.camera !== 'map') return;
-    if (this.tactical) {
+    if (this.tactical || this.formation) {
       this.drawBattle(s);
       return;
     }
@@ -527,6 +556,7 @@ export class NavigationChart {
     // paths above are only suggestions for the selected ship.
     for (const ship of s.ships) {
       if (ship.id === s.selected || !ship.course || ship.phase === 'arrived') continue;
+      if (ship.fleet && (!ship.lead || ship.fleet === s.formation?.id)) continue;
       for (const { course: leg } of ship.route.slice(ship.legIndex)) {
         const points = path(leg);
         this.line(points, ship.colour + '24', 5);
@@ -754,7 +784,15 @@ export class NavigationChart {
     // No hostile ephemeris is available to this chart. Forecasts must
     // never imply that we know where a patrol will be in the future.
     this.contactPoints.clear();
-    const contacts = s.preview || s.appending ? [] : s.hostiles;
+    const contacts =
+      s.preview || s.appending
+        ? []
+        : this.formation
+          ? s.hostiles.filter((track) => {
+              const [x, y] = project(chartPosition(track, local));
+              return x >= 0 && x <= w && y >= 0 && y <= h;
+            })
+          : s.hostiles;
     this.markers.drawContacts(
       contacts,
       s.fleetTime,

@@ -193,6 +193,8 @@ export class ShipMarkers {
       const active = grouping ? s.salvo?.members.some((m) => m.id === ship.id && m.included) : selected;
       button.setAttribute('aria-pressed', active ? 'true' : 'false');
       button.toggleAttribute('data-group', grouping);
+      button.toggleAttribute('data-fleet', !!ship.fleet);
+      button.toggleAttribute('data-flagship', ship.lead);
       button.toggleAttribute('data-burning', burning);
       const time = ship.lastPulse;
       if (time !== null && button.dataset.pulse !== String(time)) {

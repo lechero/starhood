@@ -19,6 +19,51 @@ function incoming(number: number, distance: number, target = ship.id) {
 }
 
 describe('ship defenses', () => {
+  it('only shares batteries with nearby living fleetmates who have authorized cover', () => {
+    const combat = new Combat(new ContactPlot(), String);
+    const target = { ...ship, fleet: 1 };
+    const teammate = { ...ship, id: 2, fleet: 1 };
+    const outsider = { ...ship, id: 3, fleet: 2 };
+    const distant = { ...ship, id: 4, fleet: 1, position: [1e8 + PD_RANGE + 1, 0, 0] as Vec3 };
+    const side = [target, teammate, outsider, distant];
+    expect(combat.escorts(0, target, side)).toEqual([teammate]);
+    expect(combat.escorts(0, ship, side)).toEqual([]);
+    const escort = combat.unit(2);
+    escort.defense.cover = false;
+    expect(combat.escorts(0, target, side)).toEqual([]);
+    escort.defense.cover = true;
+    escort.defense.pd = false;
+    expect(combat.escorts(0, target, side)).toEqual([]);
+    escort.defense.pd = true;
+    escort.defense.intercept(0, 10);
+    expect(combat.escorts(1, target, side)).toEqual([]);
+    expect(combat.escorts(PD_RECOVERY, target, side)).toEqual([teammate]);
+    escort.hull = 0;
+    expect(combat.escorts(PD_RECOVERY, target, side)).toEqual([]);
+  });
+
+  it('requires actual missile range and spends just the closest escort’s burst', () => {
+    const g = new Propagator(sol, J2000);
+    const plot = new ContactPlot();
+    const combat = new Combat(plot, String);
+    const target = { ...ship, id: -1, fleet: -1, position: [1e8 + 3000, 0, 0] as Vec3 };
+    const near = { ...target, id: -2, position: [1e8 + 3550, 0, 0] as Vec3 };
+    const far = { ...target, id: -3, position: [1e8 + 3800, 0, 0] as Vec3 };
+    const enemies = [target, near, far];
+    combat.unit(-1).defense.pd = false;
+    combat.unit(-1).defense.evade = false;
+    plot.observe(0, earth, [ship], enemies);
+    expect(combat.fire(1, 1, { ...state, velocity: [0, 0, 0] }, earth)).toBe(true);
+    combat.step(5, g, earth, [ship], enemies, () => [0, 0, 0]);
+    expect(combat.unit(-2).defense.bursts).toBe(2);
+    for (let t = 10; t <= 25; t += 5) combat.step(t, g, earth, [ship], enemies, () => [0, 0, 0]);
+    expect(combat.unit(-1).defense.bursts).toBe(2);
+    expect(combat.unit(-2).defense.bursts).toBe(1);
+    expect(combat.unit(-3).defense.bursts).toBe(2);
+    const event = combat.snapshot(1, 1, 25, ship.position, false, g).events.find((e) => e.beam && e.danger);
+    expect(event?.beam).toEqual(near.position);
+    expect(event?.message).toContain('H2 PD intercepted M1 for H1');
+  });
   it('respects hold fire, the ring boundary, recharge and a finite magazine', () => {
     const d = new Defense(false);
     d.pd = false;

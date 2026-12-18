@@ -95,7 +95,8 @@ export function CombatDeck(props: {
           </p>
           <p>
             Point defense (PD) shoots down one incoming missile inside {formatNumber(PD_RANGE)} km, then needs{' '}
-            {props.duration(PD_RECOVERY)} to recharge. Hold fire to save bursts.
+            {props.duration(PD_RECOVERY)} to recharge. A nearby fleetmate can cover a depleted or offline battery.
+            Choose Protect fleetmates in Fleet to share your own battery.
           </p>
           <p>
             Auto evade spends a pack when PD cannot cover a threat. Evade now diverts the nearest incoming missile with
@@ -170,6 +171,13 @@ export function CombatDeck(props: {
           <Glyph name="close" size={16} />
         </button>
       </div>
+      <Show when={s().formation && !s().salvo}>
+        <div class="formation-screen">
+          <Glyph name="shield" size={14} />
+          <strong>{s().formation!.name}</strong>
+          <span>{s().cover.length ? 'Covered by ' + s().cover.map(ship).join(', ') : 'No escort in range'}</span>
+        </div>
+      </Show>
       <Show when={s().salvo}>
         {(plan) => <SalvoPanel plan={plan()} status={s()} controls={props.controls} duration={props.duration} />}
       </Show>
