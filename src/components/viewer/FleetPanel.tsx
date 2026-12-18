@@ -1,4 +1,5 @@
 import { For, Show, createSignal } from 'solid-js';
+import { paths } from '~/router';
 import { Glyph } from '~/components/ui/icons';
 import { TANK_CAPACITY } from '~/lib/flight/fuel';
 import type { FlightControls, FlightSnapshot } from '~/engine/flight';
@@ -19,6 +20,7 @@ export function FleetPanel(props: {
   onSplit: FlightControls['split'];
   onCover: () => void;
   onRefit: () => void;
+  onCommand: () => void;
   duration: (t: number) => string;
 }) {
   const [site, setSite] = createSignal('');
@@ -93,6 +95,16 @@ export function FleetPanel(props: {
           >
             <Glyph name="layers" size={15} /> Shipyard <span>· {current().shipClass}</span>
           </button>
+          <a
+            class="formation-new fleet-shipyard"
+            href={paths.command()}
+            target="_blank"
+            rel="noopener"
+            title="Pause this flight and open Nightwatch in a new tab"
+            onClick={() => props.onCommand()}
+          >
+            <Glyph name="shield" size={15} /> Fleet command ↗
+          </a>
           <div class="fleet-list">
             <For each={props.status.ships} keyed={false}>
               {(ship) => (

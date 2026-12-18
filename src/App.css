@@ -409,6 +409,20 @@ button:disabled { opacity: 0.5; }
   .sh-link svg { width: 21px; height: 21px; }
 }
 
+body:has(.fleet-command) .sh-header { display: none; }
+.sh-command-link { color: #ffce89; }
+.sh-tools .sh-command-mobile { display:none; }
+@media (min-width:760px) and (max-width:825px) {
+  .sh-header nav { gap:16px; margin-left:26px; }
+}
+@media (max-width: 759px) {
+  .sh-header .sh-command-link { display:none; }
+  .sh-tools .sh-command-mobile { display:flex; color:#ffce89; }
+}
+@media (max-width: 355px) {
+  .sh-tools .sh-command-mobile svg { display:none; }
+}
+
 /* Let the sky extend under the phone navigation. */
 @media (max-width: 759px) {
   body:has(.sh-viewer) .sh-header { background: linear-gradient(#030712aa, transparent); backdrop-filter: none; border: 0; pointer-events: none; }

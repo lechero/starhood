@@ -1,3 +1,4 @@
+import { paths } from '~/router';
 import { useNavigate } from '@solidjs/router';
 import { Show, createEffect, createMemo, createSignal, createStore } from 'solid-js';
 
@@ -491,6 +492,9 @@ export function SystemViewer(props: {
               <Glyph name="panel" /> <span class="hidden sm:inline">Objects</span>
             </button>
             <div class="sh-tools">
+              <a class="sh-command-mobile sh-tool panel" aria-label="Fleet command" href={paths.command()}>
+                <Glyph name="shield" size={16} /> Command
+              </a>
               <button
                 type="button"
                 class="sh-tool panel"

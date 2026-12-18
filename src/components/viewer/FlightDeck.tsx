@@ -356,6 +356,9 @@ export function FlightDeck(props: {
         }}
         onCover={() => props.controls.toggleDefense('cover')}
         onRefit={refit}
+        onCommand={() => {
+          if (!s().paused) props.controls.pause();
+        }}
         onRestart={(id) => {
           dismiss();
           props.controls.restart(id);
