@@ -1,5 +1,5 @@
 .shipyard {
-  --ink: #8af0dc;
+  --ink: #7fe4ff;
   margin: auto;
   width: min(840px, 100vw - var(--left) - var(--right));
   max-width: none;
@@ -38,7 +38,7 @@
 }
 .yard-grid h2 { font-size: 26px; font-weight: 550; color: white; letter-spacing:-.03em; }
 .ship-profile { display: block; width:100%; overflow:visible; }
-.yard-grid .ship-profile { margin: 20px auto; filter: drop-shadow(0 6px 6px #0009); }
+.yard-grid .ship-profile {filter: drop-shadow(0 6px 6px #0009); }
 .yard-guide { color:#7da7bb; font-size:9px; }
 .yard-guide i { height:1px; background:#5a82934a; flex:1; }
 .yard-preview dl { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; margin:17px 0 7px; }
@@ -51,10 +51,16 @@
 .yard-fitting h3:first-child { margin-top:0; }
 .yard-choices { gap:6px; margin-bottom:9px; }
 .yard-choices button { font-size:12px; flex:1; min-height:40px; flex-direction:column; justify-content:center; padding: 9px 2px; border: 1px solid #284253; background:#132432; border-radius:7px; }
-.yard-choices svg { width:42px; }
+.yard-choices .hull-icon {width:48px;flex-shrink:0;}
+.yard-grid .ship-profile { margin: 3px auto 10px; object-fit:contain;touch-action:none;cursor:grab; }
+.yard-grid .ship-profile:active { cursor:grabbing; }
+.model-angles {display:flex;gap:4px;padding-block:4px 10px;}
+.model-angles button {flex:auto;height:30px;font-size:11px;color:#c4e3f7;border:1px solid #6c93b855;border-radius:6px;background:#102239;}
+.model-angles button:hover {background:#21435b;}
+.radar-ship .ship-profile {object-fit:contain;filter:drop-shadow(0 5px 5px #020712cc);}
 .yard-modules { flex-wrap:wrap; }
 .yard-modules button { min-width:64px; }
-.sh-flight .yard-choices button[aria-pressed=true] { border-color:#6fdfce9e; background:#11363b; color:var(--ink); }
+.sh-flight .yard-choices button[aria-pressed=true] { border-color:#73dfff9e; background:#153950; color:var(--ink); }
 .yard-stats { letter-spacing:0; color:var(--ink); margin:10px 0 6px; }
 .yard-footer { border-top: 1px solid #93bdd329; justify-content:space-between; padding:14px 22px; }
 .sh-flight .yard-footer button,.sh-flight .yard-footer button:enabled:hover {
@@ -68,7 +74,7 @@
   .yard-preview dd { font-size:15px; }
   .yard-preview .yard-grid { padding:9px 12px; }
   .yard-grid h2 { font-size:19px; }
-  .yard-grid .ship-profile { max-height:100px; margin:0 auto; }
+  .yard-grid .ship-profile { max-height:124px; margin:0 auto; }
   .yard-guide { display:none; }
   .yard-fitting h3 { margin:14px 0 7px; }
   .yard-body p,.yard-choices button { font-size:11px; }

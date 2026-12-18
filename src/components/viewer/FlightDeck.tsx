@@ -10,7 +10,11 @@ import { TANK_CAPACITY, availableDeltaV, DRY_MASS } from '~/lib/flight/fuel';
 import { norm, type Course } from '~/lib/flight/navigation';
 import { elapsedAt, playback, playhead } from '~/lib/flight/playback';
 import { Shipyard } from './Shipyard';
-import { autoRange, zoomRange, ranges } from '~/engine/scope';
+import { autoRange } from '~/engine/scope';
+import { clampRange, FLEET_EDGE, FLEET_RANGE, MAX_RANGE, MIN_RANGE, levelAt, SYSTEM_RANGE } from '~/engine/map-scale';
+import { defaultLayers } from '~/engine/view-layers';
+import { LayerControl } from './ViewLayers';
+import { MapScale } from './MapScale';
 import { RadarContacts, sensorMode } from './Radar';
 import { CombatDeck } from './CombatDeck';
 import { FleetPanel } from './FleetPanel';
@@ -21,8 +25,9 @@ import './radar.css';
 const views = [
   ['course', 'route', 'Course'],
   ['route', 'dots', 'Route'],
-  ['radar', 'radar', 'Radar'],
   ['system', 'orbit', 'System'],
+  ['fleet', 'layers', 'Fleets'],
+  ['radar', 'radar', 'Radar'],
   ['orbit', 'focus', '3D'],
   ['chase', 'camera', 'Chase'],
 ] as const;
@@ -58,10 +63,15 @@ export function FlightDeck(props: {
   onZoom: (factor: number) => void;
   onExit: () => void;
   onSystems: () => void;
+  onCommand: () => void;
+  covered: boolean;
+  initialRange: number | null;
 }) {
   const s = () => props.status;
+  const [layers, setLayers] = createSignal(defaultLayers);
   const [yard, setYard] = createSignal(false);
   const refit = () => {
+    dismiss();
     if (!s().paused) props.controls.pause();
     if (s().previewPlaying) props.controls.togglePreview();
     setYard(true);
@@ -78,36 +88,70 @@ export function FlightDeck(props: {
   const [panel, setPanel] = createSignal<'route' | 'sensors' | null>(null);
   const [inspected, setInspected] = createSignal<number | null>(null);
   const detected = () => s().hostiles.filter((track) => track.live).length;
-  type Tactical = 'radar' | 'combat' | null;
+  type Tactical = 'system' | 'radar' | 'combat' | null;
   const [tactical, changeTactical] = createSignal<Tactical>(null);
   const [manualRange, setRange] = createSignal<number | null>(null);
-  const setTactical = (mode: Tactical) => {
-    if (tactical() === 'radar' && mode !== 'radar') props.controls.endWatch();
-    if (mode === 'radar') setRange(null);
-    changeTactical(mode);
-  };
   const [closeFormation, setCloseFormation] = createSignal(false);
   const preview = () => !!s().preview || s().appending;
-  const fighting = () => !!tactical() && s().camera === 'map' && !preview();
-  const radar = () => fighting() && tactical() === 'radar';
-  const radius = () => manualRange() ?? autoRange(s().combat.range);
-  const zoomRadar = (factor: number) => {
-    const fit = autoRange(s().combat.range);
-    setRange((previous) => zoomRange(previous ?? fit, factor));
+  const autoRadius = () => (tactical() === 'system' ? SYSTEM_RANGE : autoRange(s().combat.range));
+  const radius = () => manualRange() ?? autoRadius();
+  const continuous = () => s().camera === 'map' && (tactical() === 'system' || tactical() === 'radar') && !preview();
+  // A locked target can be much farther away than the manual radar band.
+  // Auto-fit keeps the scope visible at the measured contact distance.
+  const autoRadar = () => tactical() === 'radar' && manualRange() === null;
+  const level = () => (autoRadar() ? 'radar' : levelAt(radius()));
+  const wide = () => (continuous() ? level() === 'system' : tactical() === 'system');
+  const radar = () => continuous() && !wide();
+  const fleetView = () => continuous() && level() === 'fleet';
+  const fighting = () => radar() || (tactical() === 'combat' && s().camera === 'map' && !preview());
+  const setTactical = (mode: Tactical, keepWatch = false) => {
+    if (!keepWatch && s().watching && (mode === null || mode === 'combat')) props.controls.endWatch();
+    setRange(null);
+    changeTactical(mode);
   };
+  const rangeTo = (range: number) => {
+    if (preview()) return;
+    if (!continuous()) {
+      setCloseFormation(false);
+      changeTactical('system');
+    }
+    setRange(clampRange(range));
+  };
+  const zoomMap = (factor: number) => {
+    if (radius() >= MAX_RANGE && factor < 1) {
+      props.onSystems();
+      return;
+    }
+    const fit = autoRadius();
+    setRange((previous) => clampRange((previous ?? fit) / factor));
+  };
+  const fitMap = () => {
+    if (wide()) setTactical('system');
+    else if (fleetView()) rangeTo(FLEET_RANGE);
+    else setTactical('radar');
+    chart?.center();
+  };
+  const orbitalWatch = () => s().camera !== 'map' && !s().planning && !s().underway && !s().assembling;
   const canRun = () =>
     s().combat.hull > 0 &&
-    (radar() || (s().combat.active && !preview()) || ((s().underway > 0 || s().rallying) && !s().planning));
+    (radar() ||
+      orbitalWatch() ||
+      s().watching ||
+      (s().combat.active && !preview()) ||
+      ((s().underway > 0 || s().rallying) && !s().planning));
   const [single, setSingle] = createSignal(false);
   const multi = () => s().appending || (!s().planning && s().route.length > 1);
-  const [wide, setWide] = createSignal(false);
   const [sunFrame, setSunFrame] = createSignal(false);
   const focused = () => closeFormation() && !!s().formation && !s().planning && !fighting() && s().camera === 'map';
   const view = () =>
     focused()
       ? 'formation'
       : fighting()
-        ? tactical()
+        ? fleetView()
+          ? 'fleet'
+          : radar()
+            ? 'radar'
+            : 'combat'
         : s().camera === 'map'
           ? wide()
             ? 'system'
@@ -155,13 +199,11 @@ export function FlightDeck(props: {
     dismiss();
     setCloseFormation(false);
     setTactical(null);
-    setWide(false);
     props.controls.plan(id, drive, longCoast);
   };
   const append = () => {
     dismiss();
     setTactical(null);
-    setWide(false);
     setSingle(false);
     props.controls.append();
     setPicker(true);
@@ -173,16 +215,23 @@ export function FlightDeck(props: {
   };
   const next = () => plan(s().reference === 'earth' ? 'moon' : 'earth');
   const selectView = (mode: (typeof views)[number][0]) => {
+    if (mode === 'fleet') {
+      if (preview()) return;
+      dismiss();
+      setCloseFormation(false);
+      if (s().camera !== 'map') props.controls.camera('map');
+      rangeTo(FLEET_RANGE);
+      return;
+    }
     if (mode === 'radar') return enterCombat(undefined, 'radar');
     dismiss();
     setCloseFormation(false);
-    setTactical(null);
-    setWide(mode === 'system');
+    setTactical(mode === 'system' ? 'system' : null, mode === 'orbit' || mode === 'chase');
     setSingle(mode === 'course');
     props.controls.camera(mode === 'orbit' || mode === 'chase' ? mode : 'map');
   };
   const toggleClock = () => {
-    if (radar()) {
+    if (radar() || s().watching || orbitalWatch()) {
       props.controls.watch(s().paused);
       return;
     }
@@ -193,7 +242,7 @@ export function FlightDeck(props: {
       s().underway > (s().formation?.count ?? 1) &&
       !s().planning
     )
-      setWide(true);
+      setTactical('system');
     props.controls.pause();
   };
   const changeDestination = () => {
@@ -208,14 +257,12 @@ export function FlightDeck(props: {
   };
   const selectShip = (id: number) => {
     dismiss();
-    setRange(null);
-    if (s().selected === id && wide()) setWide(false);
+    if (wide() && !preview()) rangeTo(FLEET_RANGE);
     setSingle(false);
     props.controls.selectShip(id);
   };
   const addShip = (site: string) => {
     dismiss();
-    setWide(false);
     setTactical(null);
     props.controls.addShip(site);
   };
@@ -223,8 +270,7 @@ export function FlightDeck(props: {
   const browseSystems = () => props.onSystems();
   const widen = () => {
     setCloseFormation(false);
-    setTactical(null);
-    setWide(true);
+    setTactical('system');
   };
   let canvas!: HTMLCanvasElement;
   let sky!: HTMLCanvasElement;
@@ -233,7 +279,6 @@ export function FlightDeck(props: {
   const enterCombat = (number?: number, mode: 'combat' | 'radar' = 'combat') => {
     if (preview()) return;
     dismiss();
-    setWide(false);
     if (s().camera !== 'map') props.controls.camera('map');
     const chosen = number ?? s().combat.target ?? s().hostiles.find((t) => t.live || t.time === s().fleetTime)?.number;
     if (chosen !== undefined) props.controls.targetHostile(chosen);
@@ -242,7 +287,7 @@ export function FlightDeck(props: {
   };
   const inspectContact = (number: number) => {
     dismiss();
-    setRange(null);
+    if (radar() && !fleetView()) setTactical('radar');
     props.controls.targetHostile(number);
     if (!fighting()) {
       setPanel('sensors');
@@ -257,13 +302,16 @@ export function FlightDeck(props: {
   };
   const locateContact = (number: number) => {
     if (radar()) return inspectContact(number);
+    if (wide() && continuous()) return enterCombat(number, 'radar');
     dismiss();
     // Closing a desktop side panel changes the chart projection.
     requestAnimationFrame(() => chart?.locate(number));
   };
   const zoom = (factor: number) => {
-    if (radar()) zoomRadar(factor > 1 ? 2 : 0.5);
-    else if (s().camera === 'map') chart?.zoomBy(factor);
+    if (continuous()) {
+      const step = radius() > FLEET_EDGE ? 3.5 : 2;
+      zoomMap(factor > 1 ? step : 1 / step);
+    } else if (s().camera === 'map') chart?.zoomBy(factor);
     else props.onZoom(1 / factor);
   };
   createEffect(
@@ -276,11 +324,13 @@ export function FlightDeck(props: {
         panel(),
         fighting(),
         focused(),
-        radar() ? radius() : null,
+        continuous() ? radius() : null,
+        autoRadar(),
+        layers(),
         roster(),
         detail(),
       ] as const,
-    ([status, system, sun, overview, tab, battle, formation, range]) => {
+    ([status, system, sun, overview, tab, battle, formation, range, autoRadar, overlays]) => {
       chart ??= new NavigationChart(
         canvas,
         sky,
@@ -288,12 +338,17 @@ export function FlightDeck(props: {
         selectOnChart,
         selectMarker,
         inspectContact,
-        zoomRadar,
+        zoomMap,
+        rangeTo,
         widen,
         browseSystems,
       );
-      chart.update(status, system, sun, overview, tab, battle, formation, range);
+      chart.update(status, system, sun, overview, tab, battle, formation, range, autoRadar, overlays);
     },
+  );
+  createEffect(
+    () => [props.controls, layers()] as const,
+    ([controls, options]) => controls.setLayers(options),
   );
   onCleanup(() => chart?.dispose());
   onSettled(() => {
@@ -303,12 +358,26 @@ export function FlightDeck(props: {
       setRoster(layout.matches);
     };
     resize();
+    if (props.initialRange && !preview()) {
+      if (s().camera !== 'map') props.controls.camera('map');
+      rangeTo(props.initialRange);
+    }
     layout.addEventListener('change', resize);
     const keydown = (event: KeyboardEvent) => {
-      if (yard()) return;
-      if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.target instanceof HTMLSelectElement)
+      if (yard() || props.covered) return;
+      if (
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.repeat ||
+        event.target instanceof HTMLSelectElement ||
+        event.target instanceof HTMLInputElement
+      )
         return;
-      if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
+      if (s().camera === 'map' && (event.key === '+' || event.key === '=' || event.key === '-')) {
+        event.preventDefault();
+        zoom(event.key === '-' ? 1 / 1.6 : 1.6);
+      } else if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
         event.preventDefault();
         if (canScrub() && course() && (s().preview || !canRun())) props.controls.togglePreview();
         else toggleClock();
@@ -337,7 +406,7 @@ export function FlightDeck(props: {
           aria-label="Formation view"
           disabled={s().planning}
           onClick={() => {
-            setWide(false);
+            setTactical(null);
             setCloseFormation(!focused());
             if (s().camera !== 'map') props.controls.camera('map');
           }}
@@ -351,7 +420,17 @@ export function FlightDeck(props: {
     </Show>
   );
   return (
-    <div class={['sh-hud sh-flight', { 'is-radar': radar() }]}>
+    <div
+      class={[
+        'sh-hud sh-flight',
+        {
+          'from-explorer': !!props.initialRange,
+          'is-radar': radar(),
+          'is-command': fleetView(),
+          'map-continuous': continuous(),
+        },
+      ]}
+    >
       <canvas ref={(el) => (sky = el)} class="nav-stars" aria-hidden="true" hidden={s().camera !== 'map'} />
       <canvas
         ref={(el) => (canvas = el)}
@@ -364,20 +443,23 @@ export function FlightDeck(props: {
       <FleetPanel
         status={props.status}
         open={roster() && !detail()}
-        radar={radar()}
+        radar={radar() && !fleetView()}
+        command={fleetView()}
+        onMulti={() => props.controls.editSalvo('toggle')}
         duration={duration}
-        onSelect={selectShip}
+        onSelect={(id) => {
+          if (fleetView() && s().salvo) props.controls.editSalvo('member', id);
+          else selectShip(id);
+        }}
         onAdd={addShip}
         onForm={(ids, shape, name) => {
           dismiss();
-          setWide(false);
           setTactical(null);
           setCloseFormation(true);
           props.controls.form(ids, shape, name);
         }}
         onReshape={(shape) => {
           dismiss();
-          setWide(false);
           setTactical(null);
           setCloseFormation(true);
           props.controls.camera('map');
@@ -390,10 +472,7 @@ export function FlightDeck(props: {
         }}
         onCover={() => props.controls.toggleDefense('cover')}
         onRefit={refit}
-        onCommand={() => {
-          if (!s().paused) props.controls.pause();
-          if (s().previewPlaying) props.controls.togglePreview();
-        }}
+        onCommand={props.onCommand}
         onRestart={(id) => {
           dismiss();
           props.controls.restart(id);
@@ -415,7 +494,7 @@ export function FlightDeck(props: {
               <Show when={mode !== 'route' || multi()}>
                 <button
                   type="button"
-                  disabled={mode === 'radar' && preview()}
+                  disabled={(mode === 'radar' || mode === 'fleet') && preview()}
                   title={
                     mode === 'radar'
                       ? preview()
@@ -423,6 +502,7 @@ export function FlightDeck(props: {
                         : 'Center radar on the command ship'
                       : name
                   }
+                  class={'view-' + mode}
                   aria-pressed={view() === mode ? 'true' : 'false'}
                   onClick={() => selectView(mode)}
                 >
@@ -477,7 +557,13 @@ export function FlightDeck(props: {
               </Show>
             }
           >
-            {radar() ? 'Fire control' : s().combat.target ? 'Target H' + s().combat.target : 'Tactical view'}
+            {fleetView()
+              ? 'Fleet command'
+              : radar()
+                ? 'Fire control'
+                : s().combat.target
+                  ? 'Target H' + s().combat.target
+                  : 'Tactical view'}
           </Show>
         </h2>
         <div class="nav-readout">
@@ -508,10 +594,10 @@ export function FlightDeck(props: {
             <button
               type="button"
               class="nav-frame radar-range"
-              aria-label="Automatic radar range"
+              aria-label={fleetView() ? 'Fit fleet' : 'Automatic radar range'}
               aria-pressed={manualRange() === null ? 'true' : 'false'}
-              onClick={() => setRange(null)}
-              title="Fit the locked contact"
+              onClick={fitMap}
+              title={fleetView() ? 'Center the fleet' : 'Fit the locked contact'}
             >
               {km(radius())} · {manualRange() === null ? 'Auto' : 'Fit'}
             </button>
@@ -531,6 +617,7 @@ export function FlightDeck(props: {
         </div>
       </section>
 
+      <LayerControl value={layers()} onChange={setLayers} perspective={s().camera !== 'map'} forecast={preview()} />
       <div class="fleet-clock">
         <Show
           when={s().preview}
@@ -652,25 +739,21 @@ export function FlightDeck(props: {
         )}
       </Show>
 
+      <Show when={continuous()}>
+        <MapScale range={radius()} name={autoRadar() ? 'Radar' : undefined} onChange={rangeTo} />
+      </Show>
       <div class="nav-zoom panel">
         <button
           type="button"
           class="sh-icon"
           title="Zoom in"
           aria-label="Zoom in"
-          disabled={radar() && radius() <= ranges[0]}
+          disabled={continuous() && radius() <= MIN_RANGE}
           onClick={() => zoom(1.6)}
         >
           <Glyph name="plus" />
         </button>
-        <button
-          type="button"
-          class="sh-icon"
-          title="Zoom out"
-          aria-label="Zoom out"
-          disabled={radar() && radius() >= ranges.at(-1)!}
-          onClick={() => zoom(1 / 1.6)}
-        >
+        <button type="button" class="sh-icon" title="Zoom out" aria-label="Zoom out" onClick={() => zoom(1 / 1.6)}>
           <Glyph name="minus" />
         </button>
         <button
@@ -679,7 +762,7 @@ export function FlightDeck(props: {
           title="Fit view"
           aria-label="Fit view"
           onClick={() =>
-            radar() ? setRange(null) : s().camera === 'map' ? chart?.fit(true) : props.controls.camera(s().camera)
+            continuous() ? fitMap() : s().camera === 'map' ? chart?.fit(true) : props.controls.camera(s().camera)
           }
         >
           <Glyph name="expand" />
@@ -1127,7 +1210,7 @@ export function FlightDeck(props: {
                 disabled={!course()}
                 onClick={() => {
                   dismiss();
-                  if (launchingFleet() && s().camera === 'map') setWide(true);
+                  if (launchingFleet() && s().camera === 'map') setTactical('system');
                   if (s().appending) setSingle(false);
                   props.controls.execute();
                 }}

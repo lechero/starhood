@@ -235,6 +235,7 @@ export class Fleet {
     this.detach(prior);
     const { id, simulation, guidance } = prior;
     this.opposition.combat.resetShip(id);
+    this.opposition.resetFriendly(id);
     this.group = null;
     guidance.clear();
     this.clock.ships.delete(simulation);
@@ -292,7 +293,7 @@ export class Fleet {
     if (!this.assembling && this.alive(this.selected.id) && this.selected.guidance.execute(true) && !hold) this.run();
   }
 
-  private alive(id: number) {
+  alive(id: number) {
     return this.opposition.combat.unit(id).hull > 0;
   }
 
@@ -365,6 +366,13 @@ export class Fleet {
   private stationState(ship: Vessel, time?: number, gravity = ship.simulation.gravity) {
     const base = time === undefined ? ship.simulation.state : ship.simulation.stateAt(time, gravity);
     return ship.station?.state(base, gravity) ?? base;
+  }
+
+  get observations() {
+    return this.opposition.observations;
+  }
+  friendlyTrail(id: number) {
+    return this.opposition.friendlyTrail(id);
   }
 
   get liveState() {
@@ -593,6 +601,8 @@ export class Fleet {
         lead: ship.formation?.leader === id,
         joinBlock: this.joinBlock(ship),
         shipClass: this.design(id).hull,
+        design: this.design(id),
+        trail: this.opposition.friendlyTrail(id),
         pd: this.opposition.combat.unit(id).defense.snapshot(this.clock.elapsed),
         hull: this.opposition.combat.unit(id).hull,
         colour,
@@ -630,6 +640,7 @@ export class Fleet {
     );
     return {
       ...status,
+      watching: this.watching,
       ships,
       formation: formation ? { ...formation, count: members.length } : null,
       assembling,
@@ -640,6 +651,7 @@ export class Fleet {
       underway: this.underway,
       sensors,
       hostiles: this.opposition.tracks,
+      observations: this.opposition.observations,
       solution: this.selected.guidance.forecasting ? null : this.opposition.solution(combat.target, status.state),
       patrols: this.opposition.observedGroups,
       salvo: this.salvoPlan(signals),

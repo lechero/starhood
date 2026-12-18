@@ -3,8 +3,12 @@ import { paths } from '~/router';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { Nightwatch, LIMIT, REINFORCEMENTS, type Theater } from '~/lib/flight/theater';
 import { BATTERIES } from '~/lib/flight/shipyard';
-import { outline } from '~/lib/flight/hulls';
-import { TheaterChart } from '~/engine/theater-chart';
+import { HullIcon } from '../viewer/HullView';
+import { defaultLayers } from '~/engine/view-layers';
+import { LayerControl } from '../viewer/ViewLayers';
+import { MapScale } from '../viewer/MapScale';
+import { FLEET_EDGE, MIN_RANGE, MAX_RANGE } from '~/engine/map-scale';
+import { TheaterChart, theaterFit, theaterRadar } from '~/engine/theater-chart';
 import './command.css';
 
 const stamp = (t: number) => [Math.floor(t / 60), Math.floor(t % 60)].map((n) => String(n).padStart(2, '0')).join(':');
@@ -55,9 +59,7 @@ function GroupCards(props: { status: Theater; pick: (i: number, multi: boolean) 
             <For each={group().members} keyed={false}>
               {(m) => (
                 <span class={['cmd-vessel', { down: !m().hull }]}>
-                  <svg viewBox="-4 -57 248 114" aria-hidden="true">
-                    <polygon points={outline(m().design.hull)} fill="currentColor" />
-                  </svg>
+                  <HullIcon design={m().design} accent={group().color} />
                   <span>
                     {m().name} <em>{m().design.hull}</em>
                     <small>
@@ -115,14 +117,15 @@ function Feed(props: { status: Theater; cancel: (order: number) => void }) {
   );
 }
 
-export function FleetCommand() {
+export function FleetCommand(props: { open?: boolean; onExit?: () => void }) {
+  const [range, setRange] = createSignal(theaterFit);
   let match = new Nightwatch();
   const [s, setStatus] = createSignal(match.snapshot());
   const [panel, setPanel] = createSignal<Panel | null>(null);
   const [speed, setSpeed] = createSignal(45);
   const [plotting, setPlotting] = createSignal(false);
   const [multi, setMulti] = createSignal(false);
-  const [rings, setRings] = createSignal(true);
+  const [layers, setLayers] = createSignal(defaultLayers);
   const primary = () => s().groups.find((g) => g.selected);
   const inbound = () => s().flights.filter((m) => m.incoming).length;
   const won = () => s().result === 'held';
@@ -136,6 +139,7 @@ export function FleetCommand() {
   };
   const pick = (i: number, extend: boolean) => {
     match.select(i, extend || multi());
+    if (range() > 95000) chart?.fit();
     setPlotting(false);
     refresh();
   };
@@ -174,7 +178,6 @@ export function FleetCommand() {
     setMulti(false);
     setPlotting(false);
     setSpeed(45);
-    setRings(true);
     chart?.fit();
     refresh();
   };
@@ -198,13 +201,18 @@ export function FleetCommand() {
     else open('brief');
   };
   createEffect(
-    () => [s(), plotting(), rings()] as const,
-    ([status, placing, pd]) => {
-      chart ??= new TheaterChart(canvas, mapPick, (point) => {
-        if (match.move(point)) setPlotting(false);
-        refresh();
-      });
-      chart.update(status, placing, pd);
+    () => [s(), plotting(), layers()] as const,
+    ([status, placing, overlays]) => {
+      chart ??= new TheaterChart(
+        canvas,
+        mapPick,
+        (point) => {
+          if (match.move(point)) setPlotting(false);
+          refresh();
+        },
+        setRange,
+      );
+      chart.update(status, placing, overlays);
     },
   );
   createEffect(
@@ -214,22 +222,48 @@ export function FleetCommand() {
       else dialog.close();
     },
   );
-  onSettled(() => {
-    let last = performance.now(),
-      frame = 0;
-    const run = (time: number) => {
-      if (s().running && !document.hidden) {
-        if (match.advance(Math.min(0.15, (time - last) / 1000) * speed())) refresh();
-      }
-      last = time;
+  // A paused or hidden mission holds its orders without keeping a second animation loop alive.
+  createEffect(
+    () => props.open !== false && s().running,
+    (running) => {
+      if (!running) return;
+      let last = performance.now(),
+        frame = 0;
+      const run = (time: number) => {
+        if (!document.hidden) {
+          const advanced = match.advance(Math.min(0.15, (time - last) / 1000) * speed());
+          chart?.interpolate(match.stepFraction, advanced);
+          if (advanced) refresh();
+        }
+        last = time;
+        frame = requestAnimationFrame(run);
+      };
       frame = requestAnimationFrame(run);
-    };
-    frame = requestAnimationFrame(run);
+      return () => cancelAnimationFrame(frame);
+    },
+  );
+  onSettled(() => {
     const hidden = () => {
       if (document.hidden && s().running) pause();
     };
     const keys = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || panel() || e.target instanceof HTMLSelectElement) return;
+      if (
+        props.open === false ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.repeat ||
+        panel() ||
+        e.target instanceof HTMLSelectElement ||
+        e.target instanceof HTMLInputElement
+      )
+        return;
+      if (e.key === '+' || e.key === '=' || e.key === '-') {
+        e.preventDefault();
+        const step = range() > FLEET_EDGE ? 3.5 : 1.75;
+        chart?.zoomBy(e.key === '-' ? 1 / step : step);
+        return;
+      }
       if (e.code === 'Escape') {
         setPlotting(false);
         setMulti(false);
@@ -245,7 +279,6 @@ export function FleetCommand() {
     window.addEventListener('keydown', keys);
     document.addEventListener('visibilitychange', hidden);
     return () => {
-      cancelAnimationFrame(frame);
       chart?.dispose();
       window.removeEventListener('keydown', keys);
       document.removeEventListener('visibilitychange', hidden);
@@ -255,7 +288,18 @@ export function FleetCommand() {
   return (
     <main class="fleet-command">
       <header class="cmd-header">
-        <a href={paths()} aria-label="Exit fleet command" title="Return to explorer">
+        <a
+          href={paths()}
+          aria-label="Exit fleet command"
+          title="Return to the map"
+          onClick={(e) => {
+            if (!props.onExit) return;
+            e.preventDefault();
+            pause();
+            setPlotting(false);
+            props.onExit();
+          }}
+        >
           <Glyph name="left" />
         </a>
         <div class="cmd-title">
@@ -351,6 +395,11 @@ export function FleetCommand() {
         </aside>
 
         <div class="cmd-plot">
+          <MapScale
+            range={range()}
+            name={range() <= theaterRadar ? 'Radar' : range() <= FLEET_EDGE ? 'Fleet' : 'System'}
+            onChange={(r) => chart?.setRange(r)}
+          />
           <div class="cmd-map-status">
             <span class={{ active: s().running }}>
               <i /> {s().running ? 'Live' : s().result ? 'End' : 'Paused'}
@@ -377,20 +426,31 @@ export function FleetCommand() {
               Choose a waypoint <Glyph name="close" size={14} />
             </button>
           </Show>
+          <LayerControl value={layers()} onChange={setLayers} />
           <div class="cmd-tools">
             <button
               type="button"
               aria-label="Defense ranges"
               title="Point defense ranges"
-              aria-pressed={rings() ? 'true' : 'false'}
-              onClick={() => setRings(!rings())}
+              aria-pressed={layers().defense ? 'true' : 'false'}
+              onClick={() => setLayers((value) => ({ ...value, defense: !value.defense }))}
             >
               <Glyph name="shield" size={16} />
             </button>
-            <button type="button" aria-label="Zoom in" onClick={() => chart?.zoomBy(1.5)}>
+            <button
+              type="button"
+              aria-label="Zoom in"
+              disabled={range() <= MIN_RANGE}
+              onClick={() => chart?.zoomBy(range() > FLEET_EDGE ? 3.5 : 1.75)}
+            >
               <Glyph name="plus" size={16} />
             </button>
-            <button type="button" aria-label="Zoom out" onClick={() => chart?.zoomBy(1 / 1.5)}>
+            <button
+              type="button"
+              aria-label="Zoom out"
+              disabled={range() >= MAX_RANGE}
+              onClick={() => chart?.zoomBy(range() > FLEET_EDGE ? 1 / 3.5 : 1 / 1.75)}
+            >
               <Glyph name="minus" size={16} />
             </button>
             <button type="button" aria-label="Fit theater" onClick={() => chart?.fit()}>
@@ -416,7 +476,10 @@ export function FleetCommand() {
                   onClick={() => lock(t().number)}
                 >
                   <b>
-                    {t().live ? '◆' : '◇'} H{t().number}
+                    <Show when={t().type} fallback="◇">
+                      {(hull) => <HullIcon design={{ hull: hull() }} accent="#ff737c" />}
+                    </Show>{' '}
+                    H{t().number}
                   </b>
                   <span>{t().type ?? 'Last fix'}</span>
                   <small>{t().live ? pct(t().hull!) : stamp(t().age)}</small>
@@ -435,7 +498,7 @@ export function FleetCommand() {
       </div>
       <nav class="cmd-mobile" aria-label="Fleet selection">
         <button type="button" aria-label="View task groups" onClick={() => open('fleet')}>
-          <Glyph name="layers" size={15} />
+          <Glyph name="rocket" size={15} />
         </button>
         <For each={s().groups} keyed={false}>
           {(g, i) => (
@@ -471,6 +534,7 @@ export function FleetCommand() {
             disabled={!!s().result}
             onClick={() => {
               pause();
+              if (!plotting() && (range() > 80000 || range() <= theaterRadar)) chart?.fit();
               setPlotting(!plotting());
             }}
           >

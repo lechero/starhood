@@ -17,7 +17,7 @@ export function combatFrame(
   zoom: number,
   pan: Point,
   formation = false,
-  radar?: ReturnType<typeof radarDial> & { range: number },
+  radar?: ReturnType<typeof radarDial> & { range: number; angle?: number },
 ) {
   const earth = s.bodies.find((b) => b.body.id === 'earth')!.position;
   const local = Math.hypot(...subtract(s.state.position, earth)) < 2_000_000;
@@ -28,8 +28,14 @@ export function combatFrame(
   const other = target ? chartPosition(target, local) : threat && !formation ? subtract(threat.position, base) : ship;
   if (radar) {
     const scale = radar.radius / radar.range;
-    const project = ([x, y]: Vec3): Point => [radar.x + (x - ship[0]) * scale, radar.y - (y - ship[1]) * scale];
-    return { local, base, ship, other, target, angle: 0, project, scale };
+    const angle = radar.angle ?? 0;
+    const cos = Math.cos(angle) * scale,
+      sin = Math.sin(angle) * scale;
+    const project = ([x, y]: Vec3): Point => [
+      radar.x + pan[0] + (x - ship[0]) * cos - (y - ship[1]) * sin,
+      radar.y + pan[1] - (x - ship[0]) * sin - (y - ship[1]) * cos,
+    ];
+    return { local, base, ship, other, target, angle, project, scale };
   }
   const [dx, dy] = subtract(other, ship);
   const low = h <= 510 && w >= 540;
@@ -122,12 +128,17 @@ export function combatFrame(
   return { local, base, ship, other, target, angle, project, scale };
 }
 
-export function drawDefense(c: CanvasRenderingContext2D, s: FlightSnapshot, frame: ReturnType<typeof combatFrame>) {
+export function drawDefense(
+  c: CanvasRenderingContext2D,
+  s: FlightSnapshot,
+  frame: ReturnType<typeof combatFrame>,
+  ranges = true,
+) {
   const { project, ship, other, scale } = frame;
   const { defense, targetEvading } = s.combat;
   const center = project(ship);
   const r = PD_RANGE * scale;
-  if (defense.pd && defense.bursts && r > 20) {
+  if (ranges && defense.pd && defense.bursts && r > 20) {
     c.save();
     c.translate(...center);
     c.beginPath();

@@ -2,7 +2,7 @@ import type { Vec3 } from '../astro/kepler';
 import { J2000 } from '../astro/constants';
 import { sol } from '../../data/sol';
 import { Combat } from './combat';
-import { MAX_THRUST } from './controls';
+import { MAX_THRUST, launchable } from './controls';
 import { PD_RANGE } from './defense';
 import { Propagator, type State, subtract, surfaceCrossing } from './propagator';
 import { COMBAT_STEP } from './salvo';
@@ -173,6 +173,10 @@ export class Nightwatch {
   }
   pause() {
     this.running = false;
+  }
+
+  get stepFraction() {
+    return this.remainder / COMBAT_STEP;
   }
 
   advance(seconds: number) {
@@ -360,6 +364,7 @@ export class Nightwatch {
       const unit = t.live ? this.combat.unit(this.plot.find(t.number)!.id) : null;
       return {
         number: t.number,
+        trail: this.plot.detectedTrail(t.number)!,
         position: this.position(t.position, t.earthAtFix, t.time),
         live: t.live,
         age: now - t.time,
@@ -378,6 +383,7 @@ export class Nightwatch {
         return {
           id,
           name: names[id],
+          trail: this.plot.friendlyTrail(id),
           hull: u.hull,
           design: u.fit.design,
           rounds: u.rounds,
@@ -419,6 +425,12 @@ export class Nightwatch {
     }));
     return {
       now,
+      system: this.gravity.layout.nodes.flatMap(({ body, index }) =>
+        launchable(body) ? [{ body, position: this.gravity.position(index * 3) }] : [],
+      ),
+      rotation: -now * this.spin,
+      spin: this.spin,
+      lastPulse: this.scans.size ? Math.max(...Array.from(this.scans.values(), (pulse) => pulse.time)) : null,
       running: this.running,
       result: this.result,
       relay: relay.hull,

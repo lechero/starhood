@@ -49,6 +49,21 @@ export class Opposition {
     return this.plot.tracks;
   }
 
+  friendlyTrail(id: number) {
+    return this.plot.friendlyTrail(id);
+  }
+  resetFriendly(id: number) {
+    this.plot.resetFriendly(id);
+  }
+  get observations() {
+    return this.tracks.map((track) => ({
+      number: track.number,
+      trail: this.plot.detectedTrail(track.number)!,
+      // Never resolve a stale report or a one-off pulse to a vessel design.
+      hull: track.live ? this.combat.unit(this.plot.find(track.number)!.id).fit.design.hull : undefined,
+    }));
+  }
+
   get observedGroups() {
     return this.patrols
       .map(({ members }) =>

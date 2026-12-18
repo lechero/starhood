@@ -50,6 +50,7 @@
   border-radius: 6px;
 }
 .radar-tracks button span:last-child { text-align: right; }
+.radar-tracks .hull-icon { display:inline-block;vertical-align:middle; width:27px;filter:drop-shadow(0 0 3px #ff737caa); }
 .radar-tracks button b { color: #ff8c90; font-size: 12px; }
 .radar-tracks button.stale b { color: #ffc17c; }
 .sh-flight .radar-tracks [aria-pressed=true] {
@@ -102,8 +103,8 @@
   .is-radar .mission-tools button svg { display: none; }
   .is-radar .nav-fleet:not(.is-open) { top:calc(var(--top) + 99px); }
   .is-radar .battle-telemetry:not(:has(.battle-missile)) { display:none; }
-  .is-radar .nav-zoom { top:45%; }
-  .is-radar .nav-zoom button { height:32px; }
+  .map-continuous .nav-zoom { top:45%; }
+  .map-continuous .nav-zoom button { height:32px; }
 }
 @media (max-height:510px) and (min-width:540px) {
   .is-radar .nav-summary h2, .is-radar .nav-more { display:none; }
@@ -111,11 +112,11 @@
   .is-radar .nav-frame.radar-range { padding:5px 3px; font-size:9px; }
 }
 @media (min-width:1080px) and (min-height:680px) {
-  .is-radar .nav-zoom { display:flex; right:calc(var(--right) + 214px); top:calc(var(--top) + 90px); }
-  .is-radar .nav-zoom button { height:32px; }
-  .is-radar .nav-zoom button:last-child { border-top:0; border-left:1px solid var(--color-line); }
-  .is-radar .nav-zoom button:first-child { order:1; }
-  .is-radar .nav-zoom button:last-child { order:2; }
+  .map-continuous .nav-zoom { display:flex; right:calc(var(--right) + 214px); top:calc(var(--top) + 90px); }
+  .map-continuous .nav-zoom button { height:32px; }
+  .map-continuous .nav-zoom button:last-child { border-top:0; border-left:1px solid var(--color-line); }
+  .map-continuous .nav-zoom button:first-child { order:1; }
+  .map-continuous .nav-zoom button:last-child { order:2; }
   .radar-contacts, .sh-flight.is-radar .nav-fleet.is-open { max-height:calc(100dvh - var(--top) - var(--bottom) - 187px); }
 }
 @media (min-width:1080px) and (max-width:1279px) and (min-height:680px) {

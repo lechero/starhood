@@ -1,7 +1,25 @@
+import { defaultLayers, type ViewLayers } from './view-layers';
+import { paintHull } from './hull-view';
+import { drawTrail, TrailProbe } from './trails';
+import type { Fix } from '../lib/flight/history';
 import { createGlobe } from './globe';
-import { TAU } from '../lib/astro/constants';
+import { AU_KM, J2000, TAU } from '../lib/astro/constants';
+import { clampRange, mixScale, scaleBlend, solarWeight, zoomDuration, ZoomTransition, zoomFactor } from './map-scale';
+import { drawRadar } from './scope';
+import { orbit } from './orbit-path';
+import type { Vec3 } from '../lib/astro/kepler';
+
+import { theaterFrame } from './theater-motion';
 import { PD_RANGE } from '../lib/flight/defense';
 import { type Point, type Theater, INNER, OUTER, RELAY } from '../lib/flight/theater';
+
+export const theaterFit = 21050;
+export const theaterRadar = 14000;
+
+const anchorOf = (s: Theater) => {
+  const primary = s.groups.find((g) => g.selected && g.alive) ?? s.groups.find((g) => g.alive);
+  return primary?.members.find((m) => m.position)?.position ?? primary?.position ?? RELAY;
+};
 
 const gold = '#ffc775',
   red = '#ff786e',
@@ -19,9 +37,16 @@ export class TheaterChart {
   private readonly events = new AbortController();
   private picks: Pick[] = [];
   private model?: Theater;
+  private before?: Theater;
+  private fraction = 1;
   private plotting = false;
-  private showPD = true;
-  private zoom = 1;
+  private layers = defaultLayers;
+  private probe: TrailProbe;
+  private range = theaterFit;
+  private desired = theaterFit;
+  private readonly motion = new ZoomTransition();
+  private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly orbits = new Map<string, Vec3[]>();
   private pan: Point = [0, 0];
   private scale = 1;
   private origin: Point = [0, 0];
@@ -30,14 +55,16 @@ export class TheaterChart {
     private canvas: HTMLCanvasElement,
     select: (type: Pick['type'], id: number, extend: boolean) => void,
     place: (to: Point) => void,
+    private readonly reportRange: (range: number) => void,
   ) {
+    this.probe = new TrailProbe(canvas, this.events.signal);
     this.c = canvas.getContext('2d')!;
     this.texture.onload = () => {
-      this.planet = createGlobe(this.texture,640)();
+      this.planet = createGlobe(this.texture, 640)();
       this.draw();
     };
     this.texture.src = '/bluemarble-2048.png';
-    this.resize = new ResizeObserver(() => this.fit());
+    this.resize = new ResizeObserver(() => this.draw());
     this.resize.observe(canvas);
     const opts = { signal: this.events.signal };
     const pointers = new Map<number, Point>();
@@ -67,11 +94,12 @@ export class TheaterChart {
         if (!drag && length(p, start) < 6) return;
         drag = true;
         if (pointers.size === 1) {
+          if (this.range <= theaterRadar || this.motion.active) return;
           this.pan = [this.pan[0] + p[0] - old[0], this.pan[1] + p[1] - old[1]];
           this.draw();
         } else {
           const other = [...pointers.values()].find((v) => v !== old)!;
-          this.zoomBy(length(p, other) / Math.max(1, length(old, other)), other);
+          this.zoomBy(length(p, other) / Math.max(1, length(old, other)), true);
         }
         pointers.set(e.pointerId, p);
       },
@@ -100,33 +128,63 @@ export class TheaterChart {
       'wheel',
       (e) => {
         e.preventDefault();
-        this.zoomBy(Math.exp(-e.deltaY * 0.002), local(e));
+        this.zoomBy(
+          zoomFactor(
+            e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.canvas.clientHeight : 1),
+            e.ctrlKey,
+            this.desired,
+          ),
+        );
       },
       { ...opts, passive: false },
     );
   }
   dispose() {
+    this.motion.stop();
     this.events.abort();
     this.resize.disconnect();
     this.texture.onload = null;
   }
   fit() {
-    this.zoom = 1;
-    this.pan = [0, 0];
-    this.draw();
+    this.setRange(theaterFit);
   }
-  zoomBy(factor: number, anchor?: Point) {
-    const next = Math.max(0.65, Math.min(5, this.zoom * factor));
-    const [x, y] = anchor ?? [this.canvas.clientWidth / 2, this.canvas.clientHeight / 2];
-    this.pan[0] += (this.origin[0] - x) * (next / this.zoom - 1);
-    this.pan[1] += (this.origin[1] - y) * (next / this.zoom - 1);
-    this.zoom = next;
-    this.draw();
+  zoomBy(factor: number, pinch = false) {
+    this.setRange(this.desired / factor, pinch);
   }
-  update(model: Theater, plotting: boolean, pd: boolean) {
+  setRange(range: number, immediate = false) {
+    this.desired = clampRange(range);
+    this.reportRange(this.desired);
+    const from = this.range,
+      pan = this.pan;
+    const duration = zoomDuration(from, this.desired);
+    const render = (k: number) => {
+      this.range = mixScale(from, this.desired, k);
+      this.pan = [pan[0] * (1 - k), pan[1] * (1 - k)];
+      this.draw();
+    };
+    if (immediate || this.reduced.matches) {
+      this.motion.stop();
+      render(1);
+    } else this.motion.start(duration, render);
+  }
+  interpolate(fraction: number, advanced: boolean) {
+    this.fraction = fraction;
+    if (!advanced && this.before && !this.motion.active) this.draw();
+  }
+  update(model: Theater, plotting: boolean, layers: ViewLayers) {
+    const previous = this.model;
+    if (!model.running || this.reduced.matches) this.before = undefined;
+    else if (previous && previous.now !== model.now) this.before = previous;
     this.model = model;
+    if (previous && previous.selected !== model.selected && this.range < theaterFit && model.now === previous.now) {
+      const a = anchorOf(previous),
+        b = anchorOf(model);
+      const shift = (1 - scaleBlend(this.range, 9800, theaterFit)) * this.scale;
+      this.pan = [this.pan[0] + (b[0] - a[0]) * shift, this.pan[1] + (a[1] - b[1]) * shift];
+      this.setRange(this.desired);
+    }
     this.plotting = plotting;
-    this.showPD = pd;
+    this.layers = layers;
     this.draw();
   }
   private sky(w: number, h: number) {
@@ -147,7 +205,7 @@ export class TheaterChart {
   }
 
   private draw() {
-    const s = this.model,
+    const s = this.before && this.model ? theaterFrame(this.before, this.model, this.fraction) : this.model,
       c = this.c;
     const w = this.canvas.clientWidth,
       h = this.canvas.clientHeight;
@@ -162,9 +220,23 @@ export class TheaterChart {
     c.clearRect(0, 0, w, h);
     c.drawImage(this.stars, 0, 0);
     const compact = w < 550 || h < 400;
-    const k = (this.scale = this.zoom * Math.min(w / 50100, h / 42100));
+    const anchor = anchorOf(s);
+    const follow = 1 - scaleBlend(this.range, 9800, theaterFit);
+    const radarRadius = Math.max(40, Math.min(w / 2 - 32, h / 2 - 45));
+    const pixelRadius = theaterFit * Math.min(w / 50100, h / 42100);
+    const k = (this.scale = (pixelRadius + (radarRadius - pixelRadius) * follow) / this.range);
+    const earth = s.system.find((b) => b.body.id === 'earth')!.position;
+    const rotate = ([x, y]: Vec3): Point => [
+      x * Math.cos(s.rotation) - y * Math.sin(s.rotation),
+      x * Math.sin(s.rotation) + y * Math.cos(s.rotation),
+    ];
+    const [ex, ey] = rotate(earth);
+    const solar = solarWeight(this.range, Math.hypot(ex, ey));
     this.pan = [Math.max(-w * 0.8, Math.min(this.pan[0], w * 0.8)), Math.max(-h * 0.8, Math.min(this.pan[1], h * 0.8))];
-    const center = (this.origin = [w / 2 + this.pan[0], h / 2 + k * 3900 + this.pan[1]] as Point);
+    const center = (this.origin = [
+      w / 2 + this.pan[0] + k * (solar * ex - follow * anchor[0]),
+      h / 2 + this.pan[1] + k * ((1 - follow) * 3900 + follow * anchor[1] - solar * ey),
+    ] as Point);
     const at = ([x, y]: Point): Point => [center[0] + x * k, center[1] - y * k];
     const circle = (p: Point, r: number, stroke: string, fill?: string | CanvasGradient) => {
       c.beginPath();
@@ -203,9 +275,37 @@ export class TheaterChart {
       c.fillRect(p[0] - r, p[1] - r, r * 2, r * 2);
     };
     c.lineWidth = 1;
-    const step = k * (k < 0.006 ? 10000 : 5000);
+    const spacing = 10 ** Math.floor(Math.log10(135 / k));
+    const step = k * spacing * (k * spacing < 35 ? 5 : 1);
     for (let x = center[0] % step; x < w; x += step) line('#8ebbf511', [x, 0], [x, h]);
     for (let y = center[1] % step; y < h; y += step) line('#8ebbf511', [0, y], [w, y]);
+    if (this.range > 85000) {
+      const sun = at([-ex, -ey]);
+      if (this.range > AU_KM * 0.1) {
+        glow(sun, 28, '#ffb25f');
+        circle(sun, 7, gold, '#fff0c1');
+        text([sun[0], sun[1] + 20], 'Sun', gold, 12);
+      }
+      for (const { body, position } of s.system) {
+        if (body.id === 'moon' && k * 385000 < 40) continue;
+        const xy = (v: Vec3): Point => {
+          const [x, y] = rotate(v);
+          return at([x - ex, y - ey]);
+        };
+        if (this.layers.orbits && body.orbit && body.orbit.a * AU_KM * k < 12 * w) {
+          if (!this.orbits.has(body.id)) this.orbits.set(body.id, orbit(body, J2000));
+          line('#87acce40', ...this.orbits.get(body.id)!.map((p) => (body.id === 'moon' ? at(rotate(p)) : xy(p))));
+        }
+        if (body.id === 'earth') continue;
+        const p = xy(position);
+        if (p[0] < -50 || p[0] > w + 50 || p[1] < -50 || p[1] > h + 50) continue;
+        glow(p, 15, body.color);
+        circle(p, 5, body.color, body.color);
+        text([p[0], p[1] + 18], body.name, ice);
+      }
+    }
+    const detail = 1 - scaleBlend(this.range, 95000, 340000);
+    c.globalAlpha = this.layers.orbits || this.plotting ? detail : 0;
     for (const radius of [INNER, 12400, 18000, 23000, OUTER]) {
       const boundary = radius === INNER || radius === OUTER;
       c.setLineDash(boundary ? [5, 6] : []);
@@ -219,7 +319,8 @@ export class TheaterChart {
       line(i % 5 ? '#86b4e540' : '#86b4e589', ray(r - 1), ray(r + (i % 5 ? 2 : 6)));
       if (i % 30 === 0) line('#658ec02b', ray(INNER * k), ray(OUTER * k));
     }
-    const r = k * 6371;
+    c.globalAlpha = 1;
+    const r = Math.max(10, k * 6371);
     const fullRelay = at(RELAY);
     glow(center, r * 1.85, '#2c88ed');
     c.save();
@@ -228,7 +329,19 @@ export class TheaterChart {
     circle(center, r, '#659fee', '#0c2036');
     c.restore();
     if (this.planet) c.drawImage(this.planet, center[0] - r, center[1] - r, 2 * r, 2 * r);
-    text([center[0], center[1] + r * 0.52], 'E A R T H', '#d2ecff', compact ? 8 : 11);
+    if (r > 27) text([center[0], center[1] + r * 0.52], 'E A R T H', '#d2ecff', compact ? 8 : 11);
+    if (follow > 0) {
+      const [x, y] = at(anchor);
+      c.save();
+      c.globalAlpha = follow;
+      drawRadar(
+        c,
+        { fleetTime: s.now, sensors: { lastPulse: s.lastPulse } },
+        { x, y, radius: radarRadius },
+        !this.reduced.matches,
+      );
+      c.restore();
+    }
 
     this.picks = [];
     const occupied: Point[] = [];
@@ -264,6 +377,66 @@ export class TheaterChart {
         return;
       }
     };
+    if (detail < 1) {
+      c.globalAlpha = 1 - detail;
+      circle(center, 20, '#76e4ff');
+      glow(center, 24, '#7bdcff');
+      label(
+        center,
+        'NIGHTWATCH · ' + s.surviving,
+        ice,
+        'group',
+        Math.max(
+          0,
+          s.groups.findIndex((g) => g.selected),
+        ),
+      );
+      text([center[0], center[1] - 30], 'Earth', ice);
+      c.globalAlpha = 1;
+    }
+    this.probe.begin();
+    if (!detail) {
+      this.probe.show();
+      return;
+    }
+    c.globalAlpha = detail;
+    const fix = (sample: Fix): Point => {
+      const x = sample.position[0] - sample.earthAtFix[0],
+        y = sample.position[1] - sample.earthAtFix[1];
+      const a = -sample.time * s.spin;
+      return at([x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]);
+    };
+    if (this.layers.friendly)
+      for (const group of s.groups)
+        for (const member of group.members) {
+          if (member.position)
+            drawTrail(
+              c,
+              member.trail,
+              s.now,
+              this.layers.duration,
+              fix,
+              group.color,
+              group.selected,
+              this.probe,
+              member.name,
+            );
+        }
+    if (this.layers.contacts)
+      for (const track of s.targets) {
+        drawTrail(
+          c,
+          track.trail,
+          s.now,
+          this.layers.duration,
+          fix,
+          track.live ? red : gold,
+          track.selected,
+          this.probe,
+          'H' + track.number,
+        );
+      }
+    this.probe.show();
     const drift = s.targets.map((t) => at(t.position));
     occupied.push(fullRelay, ...drift);
     // Offset crowded symbols only. Rings and paths stay on the actual ships.
@@ -290,7 +463,7 @@ export class TheaterChart {
         line(lock.live ? '#fdaa76ad' : '#fcaa6955', p, at(lock.position));
         c.setLineDash([]);
       }
-      if (g.path.length) {
+      if (this.layers.courses && g.path.length) {
         c.lineWidth = 2;
         c.setLineDash([5, 4]);
         line(g.color, ...g.path.map(at));
@@ -298,7 +471,7 @@ export class TheaterChart {
         c.lineWidth = 1;
         circle(at(g.path.at(-1)!), 6, g.color, g.color + '42');
       }
-      if (this.showPD) {
+      if (this.layers.defense) {
         for (const m of g.members)
           if (m.position && m.pd.ready) {
             c.setLineDash([3, 5]);
@@ -317,10 +490,10 @@ export class TheaterChart {
       circle(p, 2, color, '#fff6de');
     }
     for (const f of s.flashes) {
-      c.globalAlpha = 1 - f.age / 55;
+      c.globalAlpha = detail * (1 - f.age / 55);
       if (f.beam) line(ice, at(f.beam), at(f.position));
       glow(at(f.position), 15 + f.age * 0.5, '#ffb352');
-      c.globalAlpha = 1;
+      c.globalAlpha = detail;
     }
     glow(fullRelay, 33, gold);
     circle(fullRelay, 13, gold, '#261e15');
@@ -336,6 +509,21 @@ export class TheaterChart {
     label(fullRelay, 'BEACON', gold, 'relay', 0);
     s.groups.forEach((g, i) => {
       if (!g.alive) return;
+      const aim = g.path[1] ?? (g.selected && lock ? lock.position : RELAY);
+      const heading = Math.atan2(g.position[1] - aim[1], aim[0] - g.position[0]);
+      if (follow > 0.5) {
+        for (const m of g.members) {
+          if (!m.position) continue;
+          const p = at(m.position);
+          const radius = this.layers.models ? Math.max(10, Math.min(24, k * 410)) : 9;
+          circle(p, radius, g.color, '#0a1a2c');
+          if (this.layers.models) paintHull(c, m.design, g.color, ...p, heading, 2 * radius);
+          else circle(p, 4, g.color, g.color);
+          if (g.selected) circle(p, radius + 4, g.color + 'aa');
+          label(p, m.name, g.color, 'group', i);
+        }
+        return;
+      }
       const p = icons[i],
         color = g.color;
       const actual = at(g.position);
@@ -353,10 +541,14 @@ export class TheaterChart {
       }
       c.save();
       c.translate(...p);
-      const aim = g.path[1] ?? (g.selected && lock ? lock.position : RELAY);
-      c.rotate(Math.atan2(g.position[1] - aim[1], aim[0] - g.position[0]));
+      c.rotate(heading);
       for (const member of g.members) {
         if (!member.position) continue;
+        if (this.layers.models) {
+          const first = member === g.members[0];
+          paintHull(c, member.design, color, first ? 3 : -4, first ? -6 : 7, 0, compact ? 23 : 29);
+          continue;
+        }
         c.save();
         c.translate(member === g.members[0] ? 2 : -4, member === g.members[0] ? -5 : 6);
         c.beginPath();
@@ -381,17 +573,21 @@ export class TheaterChart {
       c.save();
       c.translate(...p);
       c.rotate(Math.PI / 4);
-      c.fillStyle = t.live ? color : '#1e170b';
+      c.fillStyle = t.live && !this.layers.models ? color : '#1e170b';
       c.strokeStyle = color;
       c.lineWidth = 2;
-      c.fillRect(-6, -6, 12, 12);
-      c.strokeRect(-6, -6, 12, 12);
-      if (t.selected) c.strokeRect(-11, -11, 22, 22);
+      const size = this.layers.models && t.type ? (compact ? 9 : 12) : 6;
+      c.fillRect(-size, -size, 2 * size, 2 * size);
+      c.strokeRect(-size, -size, 2 * size, 2 * size);
+      if (t.type && this.layers.models) paintHull(c, { hull: t.type }, color, 0, 0, 0, 2 * size);
+      if (t.selected) c.strokeRect(-size - 4, -size - 4, 2 * size + 8, 2 * size + 8);
       c.restore();
       label(p, 'H' + t.number + (compact ? '' : t.live ? ' · ' + t.hull + '%' : ' · FIX'), color, 'contact', t.number);
     });
-    const km = k < 0.01 ? 5000 : k < 0.03 ? 2500 : 1000;
+    c.globalAlpha = 1;
+    if (w <= 620) return;
+    const km = step / k;
     line('#87a6c2', [14, h - 19], [14, h - 14], [14 + km * k, h - 14], [14 + km * k, h - 19]);
-    text([14 + (km * k) / 2, h - 27], km.toLocaleString('en-US') + ' km', '#94b6d2', 9);
+    text([14 + (km * k) / 2, h - 27], Math.round(km).toLocaleString('en-US') + ' km', '#94b6d2', 9);
   }
 }

@@ -6,7 +6,7 @@ import { subtract } from '~/lib/flight/propagator';
 import { MISSILE_RANGE } from '~/lib/flight/missile';
 import { flightTime } from '~/lib/flight/salvo';
 import { HULLS } from '~/lib/flight/shipyard';
-import { HullDrawing } from './Shipyard';
+import { HullDrawing, HullIcon } from './HullView';
 
 const km = (distance: number) => formatNumber(Math.round(distance)) + ' km';
 
@@ -25,7 +25,10 @@ export function RadarShip(props: { status: FlightSnapshot }) {
   return (
     <section class="radar-ship" aria-label="Command ship systems">
       <div>
-        <HullDrawing design={fit().design} />
+        <HullDrawing
+          design={fit().design}
+          accent={props.status.ships.find((s) => s.id === props.status.selected)?.colour}
+        />
       </div>
       <strong>
         {HULLS[fit().design.hull].role}
@@ -118,7 +121,10 @@ export function RadarContacts(props: RadarProps & { onLock: (number: number) => 
               onClick={() => props.onLock(t().number)}
             >
               <b>
-                {t().live ? '◆' : '◇'} H{t().number}
+                <Show when={s().observations.find((report) => report.number === t().number)?.hull} fallback="◇">
+                  {(hull) => <HullIcon design={{ hull: hull() }} accent="#ff737c" />}
+                </Show>{' '}
+                H{t().number}
               </b>
               <span>{bearing(s().state.position, t().position)}</span>
               <span>

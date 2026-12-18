@@ -29,6 +29,7 @@ export class OrbitInput {
   constructor(
     private readonly el: HTMLElement,
     private readonly wake: () => void,
+    private readonly onCloseZoom?: () => void,
   ) {
     const opts = { signal: this.abort.signal };
     el.addEventListener('pointerdown', this.onDown, opts);
@@ -62,9 +63,7 @@ export class OrbitInput {
   }
 
   zoomBy(factor: number): void {
-    this.targetLog += Math.log(factor);
-    this.zoomGeneration++;
-    this.wake();
+    this.zoom(Math.log(factor), 1);
   }
 
   /** Ease toward a distance. */
@@ -107,8 +106,11 @@ export class OrbitInput {
     this.wake();
   }
 
-  private zoom(deltaLog: number): void {
-    this.targetLog += deltaLog * this.zoomSpeed;
+  private zoom(deltaLog: number, speed = this.zoomSpeed): void {
+    // Only another inward gesture at the close limit can enter the local map.
+    // Flying to a focus, a resize or an automatic dolly must never trigger it.
+    if (deltaLog < 0 && this.distance <= this.minDistance * 1.02) this.onCloseZoom?.();
+    this.targetLog += deltaLog * speed;
     this.zoomGeneration++;
     this.wake();
   }

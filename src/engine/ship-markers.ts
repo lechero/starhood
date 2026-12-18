@@ -1,3 +1,5 @@
+import { hullSprite } from './hull-view';
+import { hullKey } from '../lib/flight/ship-model';
 import { outline } from '../lib/flight/hulls';
 import type { FlightSnapshot } from './flight';
 import type { Track } from '../lib/flight/tracks';
@@ -11,6 +13,35 @@ export interface Obstacle {
   radius: number;
 }
 
+type Cluster = { point: Point; count: number; live: number };
+
+/** At interplanetary scales several local orbits can occupy a single
+ * pixel. Keep the command ship as the first selectable representative.
+ * Lost contacts always retain their own last known fix. */
+export function fleetClusters(
+  ships: { id: number; point: Point }[],
+  selected: number,
+  tracks: { number: number; point: Point }[],
+) {
+  const groups = new Map<number, Cluster>();
+  const merged = new Set<number>();
+  const nearby = ([x, y]: Point) =>
+    Array.from(groups.values()).find((g) => Math.hypot(x - g.point[0], y - g.point[1]) < 24);
+  for (const ship of [...ships].sort((a, b) => Number(b.id === selected) - Number(a.id === selected))) {
+    const group = nearby(ship.point);
+    if (group) group.count++;
+    else groups.set(ship.id, { point: ship.point, count: 1, live: 0 });
+  }
+  for (const track of tracks) {
+    const group = nearby(track.point);
+    if (group) {
+      group.live++;
+      merged.add(track.number);
+    }
+  }
+  return { groups, merged };
+}
+
 /** Separate spacecraft that project to the same pixel without changing any
  * world coordinates. The chart draws a leader to each actual location. */
 export function placeMarker(
@@ -21,6 +52,7 @@ export function placeMarker(
   panels: Panel[] = [],
   id = 1,
   compact = false,
+  labelRadius = 17,
 ): Point {
   const [x, y] = point;
   let bearing = -Math.PI / 2;
@@ -44,7 +76,8 @@ export function placeMarker(
       const angle = bearing + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI * 2) / n;
       const px = x + 24 * ring * Math.cos(angle);
       const py = y + 24 * ring * Math.sin(angle);
-      if (px < 30 || px > width - 30 || py < 26 || py > height - 36) continue;
+      if (px < Math.max(30, labelRadius) || px > width - Math.max(30, labelRadius) || py < 26 || py > height - 36)
+        continue;
       if (
         panels.some(
           (box) =>
@@ -56,7 +89,7 @@ export function placeMarker(
         obstacles.every(
           (o) =>
             Math.hypot(px - o.x, py - o.y) >= o.radius + 22 &&
-            (compact || Math.hypot(px - o.x, py + 28 - o.y) >= o.radius + 17),
+            (compact || Math.hypot(px - o.x, py + 28 - o.y) >= o.radius + labelRadius),
         )
       )
         return [px, py];
@@ -97,7 +130,7 @@ export class ShipMarkers {
   ) {
     this.panels = Array.from(
       host.parentElement!.querySelectorAll<HTMLElement>(
-        '.nav-top,.nav-summary,.nav-zoom,.nav-dock,.fleet-clock,.nav-fleet,.mission-tools',
+        '.nav-top,.nav-summary,.nav-zoom,.nav-dock,.fleet-clock,.nav-fleet,.mission-tools,.layer-trigger',
       ),
     );
   }
@@ -115,7 +148,11 @@ export class ShipMarkers {
     svg.setAttribute('viewBox', '0 -64 240 128');
     svg.setAttribute('aria-hidden', 'true');
     svg.append(document.createElementNS(svg.namespaceURI, 'polygon'));
-    icon.append(svg);
+    const render = document.createElement('canvas');
+    render.width = 240;
+    render.height = 120;
+    render.setAttribute('aria-hidden', 'true');
+    icon.append(svg, render);
     button.append(icon, name);
     const id = ship.id;
     button.addEventListener('click', (e) => this.select(id, e.shiftKey || e.ctrlKey || e.metaKey));
@@ -128,7 +165,13 @@ export class ShipMarkers {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'hostile-marker';
-    button.append(document.createElement('i'), document.createElement('span'));
+    const marker = document.createElement('i');
+    const glyph = document.createElement('canvas');
+    glyph.width = 240;
+    glyph.height = 120;
+    glyph.setAttribute('aria-hidden', 'true');
+    marker.append(glyph);
+    button.append(marker, document.createElement('span'));
     button.addEventListener('click', () => this.inspect(number));
     this.host.append(button);
     this.contacts.set(number, button);
@@ -137,6 +180,8 @@ export class ShipMarkers {
 
   drawContacts(
     tracks: readonly Track[],
+    observations: FlightSnapshot['observations'],
+    models: boolean,
     target: number | null,
     radar: boolean,
     now: number,
@@ -160,6 +205,15 @@ export class ShipMarkers {
     for (const [index, track] of tracks.entries()) {
       const actual = fixes[index];
       const button = this.contacts.get(track.number) ?? this.contactButton(track.number);
+      const hull =
+        track.live && models && !radar ? observations.find((o) => o.number === track.number)?.hull : undefined;
+      button.toggleAttribute('data-model', !!hull);
+      if (hull && button.dataset.hull !== hull) {
+        const c = button.querySelector('canvas')!.getContext('2d')!;
+        c.clearRect(0, 0, 240, 120);
+        c.drawImage(hullSprite({ hull }, '#ff737c'), 0, 0);
+        button.dataset.hull = hull;
+      }
       button.toggleAttribute('data-locked', track.number === target);
       const [x, y] = actual;
       const offscreen = x < 0 || y < 0 || x > width || y > height;
@@ -211,7 +265,10 @@ export class ShipMarkers {
       width >= 1080 &&
       height >= 680 &&
       this.host.parentElement?.querySelector<HTMLElement>('.mission-panel,.radar-contacts');
-    const panels = inspector ? [...this.panels, inspector] : this.panels;
+    const scale = this.host.parentElement?.querySelector<HTMLElement>('.map-scale');
+    const panels = [...this.panels];
+    if (inspector) panels.push(inspector);
+    if (scale) panels.push(scale);
     return panels
       .filter((el) => !el.matches('.nav-fleet.is-open') || (width >= 1080 && height >= 680))
       .map((el) => el.getBoundingClientRect());
@@ -228,11 +285,15 @@ export class ShipMarkers {
     panels: Panel[],
     position: (ship: Ship) => Point,
     leader: (a: Point, b: Point, colour: string) => void,
+    moving = false,
+    groups?: Map<number, Cluster>,
+    models = true,
   ) {
     const now = performance.now();
     const dt = now - this.lastFrame;
     this.lastFrame = now;
-    this.retain = (!s.paused || s.previewPlaying) && !this.reduced.matches && dt < 125 ? Math.exp(-dt / 90) : 0;
+    this.retain =
+      (moving || !s.paused || s.previewPlaying) && !this.reduced.matches && dt < 125 ? Math.exp(-dt / 90) : 0;
     // Reserve the dial's center for the command ship before placing escorts.
     const ships = radar
       ? [...s.ships].sort((a, b) => Number(b.id === s.selected) - Number(a.id === s.selected))
@@ -241,17 +302,43 @@ export class ShipMarkers {
       const button = this.buttons.get(ship.id) ?? this.button(ship);
       const actual = position(ship);
       const [x, y] = actual;
-      const hidden = !ship.hull || x < 0 || y < 0 || x > width || y > height;
+      const group = groups?.get(ship.id);
+      const hidden = !!(groups && !group) || !ship.hull || x < 0 || y < 0 || x > width || y > height;
       if (button.hidden !== hidden) button.hidden = hidden;
       if (hidden) {
         this.offsets.delete(button);
         continue;
       }
+      const label = group && group.count > 1 ? 'Fleet · ' + group.count : ship.name;
+      const name = button.querySelector('span')!;
+      if (name.textContent !== label) name.textContent = label;
+      const contacts = group?.live ?? 0;
+      const action =
+        group && (group.count > 1 || contacts)
+          ? 'Zoom to ' + label + (contacts ? ', ' + contacts + ' live contacts' : '')
+          : 'Select ' + ship.name;
+      if (button.getAttribute('aria-label') !== action) button.setAttribute('aria-label', action);
+      if (contacts) {
+        if (name.dataset.contacts !== String(contacts)) name.dataset.contacts = String(contacts);
+      } else if (name.dataset.contacts) delete name.dataset.contacts;
       const centred = radar && ship.id === s.selected;
       if (centred) this.offsets.delete(button);
       const shown = centred
         ? actual
-        : this.place(button, actual, placeMarker(actual, obstacles, width, height, panels, ship.id));
+        : this.place(
+            button,
+            actual,
+            placeMarker(
+              actual,
+              obstacles,
+              width,
+              height,
+              panels,
+              ship.id,
+              false,
+              contacts ? 48 : group && group.count > 1 ? 31 : 17,
+            ),
+          );
       const [px, py] = shown;
       obstacles.push({ x: px, y: py, radius: 25 }, { x: px, y: py + 30, radius: 18 });
       if (px !== x || py !== y) leader(actual, shown, ship.colour);
@@ -263,6 +350,16 @@ export class ShipMarkers {
       if (button.dataset.hull !== ship.shipClass) {
         button.dataset.hull = ship.shipClass;
         button.querySelector('polygon')!.setAttribute('points', outline(ship.shipClass));
+      }
+      button.toggleAttribute('data-model', models);
+      if (models) {
+        const key = hullKey(ship.design, ship.colour);
+        if (button.dataset.modelKey !== key) {
+          button.dataset.modelKey = key;
+          const c = button.querySelector('canvas')!.getContext('2d')!;
+          c.clearRect(0, 0, 240, 120);
+          c.drawImage(hullSprite(ship.design, ship.colour), 0, 0);
+        }
       }
       const burning = ship.burn > 0;
       if (burning) button.style.setProperty('--jet', Math.min(32, 12 + ship.burn * 7) + 'px');

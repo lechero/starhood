@@ -86,7 +86,7 @@
 .cmd-unit-heading strong {font-size:14px;font-weight:600;}
 .cmd-unit-heading small {margin-left:auto;font-size:10px;}
 .cmd-vessel {gap:8px;color:#e5f2ff;line-height:1.35;padding:7px 0 3px;font-size:12px;}
-.cmd-vessel svg {width:32px;color:var(--unit);}
+.cmd-vessel .hull-icon {width:32px;color:var(--unit);}
 .cmd-vessel em {font-style:normal;font-weight:400;color:#aec4d9;font-size:10px;}
 .cmd-vessel.down {opacity:.45;}
 .cmd-vessel small {display:block;font:10px var(--font-mono);color:var(--quiet);margin-top:3px;}
@@ -100,6 +100,7 @@
 .cmd-targets {display:grid;gap:6px;max-height:clamp(150px,34dvh,350px);min-height:54px;overflow:auto;scrollbar-width:thin;}
 .cmd-targets button {gap:10px;justify-content:flex-start;font-size:12px;min-height:45px;padding:0 10px;}
 .cmd-targets button[aria-pressed=true] {background:#361e28;border-color:#ed8579ba;color:#ffe1d9;}
+.cmd-targets .hull-icon { width:26px;display:inline-block;vertical-align:middle;filter:drop-shadow(0 0 3px #ff737cbb); }
 .cmd-targets b {font:600 12px var(--font-mono);color:var(--hot);}
 .cmd-targets small {margin-left:auto;font:var(--mono);}
 .cmd-targets p {font:var(--mono);color:var(--quiet);padding-block:10px;}
@@ -174,7 +175,7 @@
   .cmd-waves button {min-width:26px;padding:0;}
   .cmd-orders,.cmd-fire {gap:5px;}
   .cmd-unit-heading small {font-size:9px;}
-  .cmd-vessel svg {width:26px;}
+  .cmd-vessel .hull-icon {width:26px;}
 }
 @media (max-width:960px),(max-height:675px) {
   .fleet-command {--mono:10px var(--font-mono);padding-block:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom));grid-template-rows:auto auto minmax(0,1fr) auto auto auto;gap:6px;}
@@ -197,6 +198,7 @@
   .cmd-targets button {font-size:11px;gap:5px;min-height:36px;flex:1;justify-content:center;padding:0 6px;}
   .cmd-targets b,.cmd-targets small {font:10px var(--font-mono);}
   .cmd-targets small {margin-left:0;}
+  .cmd-targets .hull-icon {width:18px;}
   .cmd-tools {right:3px;bottom:3px;}
   .fleet-command .cmd-tools button {width:33px;min-height:33px;}
   .cmd-map-status {left:4px;right:4px;top:0;}

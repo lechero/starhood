@@ -1,7 +1,6 @@
 import { For, Show, createSignal } from 'solid-js';
-import { paths } from '~/router';
 import { Glyph } from '~/components/ui/icons';
-import { outline } from '~/lib/flight/hulls';
+import { HullIcon } from './HullView';
 import { TANK_CAPACITY } from '~/lib/flight/fuel';
 import type { FlightControls, FlightSnapshot } from '~/engine/flight';
 import { FormationEditor, Shapes } from './FormationEditor';
@@ -14,6 +13,8 @@ export function FleetPanel(props: {
   status: FlightSnapshot;
   open: boolean;
   radar: boolean;
+  command: boolean;
+  onMulti: () => void;
   onToggle: () => void;
   onSelect: (id: number) => void;
   onRestart: (id: number) => void;
@@ -28,6 +29,11 @@ export function FleetPanel(props: {
 }) {
   const [site, setSite] = createSignal('');
   const [editing, setEditing] = createSignal(false);
+  const choosing = () => props.command && !!props.status.salvo;
+  const included = (id: number) =>
+    choosing()
+      ? !!props.status.salvo?.members.some((ship) => ship.id === id && ship.included)
+      : props.status.selected === id;
   const current = () => props.status.ships.find((s) => s.id === props.status.selected)!;
   const body = (id: string) => props.status.bodies.find((item) => item.body.id === id)!.body.name;
   const launch = () => site() || props.status.reference;
@@ -90,6 +96,31 @@ export function FleetPanel(props: {
               </section>
             )}
           </Show>
+          <Show when={props.command}>
+            <section class="radar-ship command-readiness" aria-label="Fleet readiness">
+              <strong>
+                Operational
+                <span>
+                  {props.status.ships.filter((s) => s.hull).length} / {props.status.ships.length}
+                </span>
+              </strong>
+              <span>
+                Point defense ready<b>{props.status.ships.filter((s) => s.hull && s.pd.ready).length}</b>
+              </span>
+              <span>
+                Under way<b>{props.status.underway}</b>
+              </span>
+              <button
+                type="button"
+                class="formation-new"
+                aria-pressed={choosing() ? 'true' : 'false'}
+                onClick={() => props.onMulti()}
+              >
+                <Glyph name="dots" size={15} />
+                {choosing() ? 'Salvo group · ' + props.status.salvo!.count : 'Select ships for salvo'}
+              </button>
+            </section>
+          </Show>
           <Show when={props.radar}>
             <RadarShip status={props.status} />
           </Show>
@@ -99,14 +130,12 @@ export function FleetPanel(props: {
                 <button
                   type="button"
                   class="fleet-item"
-                  aria-label={(ship().hull ? 'Command ' : 'Restore ') + ship().name}
-                  aria-pressed={props.status.selected === ship().id ? 'true' : 'false'}
+                  aria-label={(ship().hull ? (choosing() ? 'Toggle ' : 'Command ') : 'Restore ') + ship().name}
+                  aria-pressed={included(ship().id) ? 'true' : 'false'}
                   onClick={() => (ship().hull ? props.onSelect(ship().id) : props.onRestart(ship().id))}
                   style={{ '--ship': ship().colour }}
                 >
-                  <svg class="fleet-hull" aria-hidden="true" viewBox="0 -64 240 128">
-                    <polygon points={outline(ship().shipClass)} />
-                  </svg>
+                  <HullIcon class="fleet-hull" design={ship().design} accent={ship().colour} />
                   <span>
                     <strong>
                       {ship().name}{' '}
@@ -158,16 +187,15 @@ export function FleetPanel(props: {
             >
               <Glyph name="layers" size={15} /> Shipyard
             </button>
-            <a
+            <button
+              type="button"
               class="formation-new fleet-shipyard"
-              href={paths.command()}
-              target="_blank"
-              rel="noopener"
-              title="Pause this flight and open Nightwatch in a new tab"
+              title="Command the Nightwatch task groups"
+              aria-label="Fleet command"
               onClick={() => props.onCommand()}
             >
-              <Glyph name="shield" size={15} /> Fleet command
-            </a>
+              <Glyph name="shield" size={15} /> {props.command ? 'Nightwatch' : 'Fleet command'}
+            </button>
           </div>
           <Show
             when={props.status.formation}

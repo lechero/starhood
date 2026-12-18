@@ -36,7 +36,7 @@ export function radarDial(w: number, h: number, bottom: number) {
 
 export function drawRadar(
   c: CanvasRenderingContext2D,
-  s: FlightSnapshot,
+  s: Pick<FlightSnapshot, 'fleetTime'> & { sensors: Pick<FlightSnapshot['sensors'], 'lastPulse'> },
   dial: ReturnType<typeof radarDial>,
   motion: boolean,
 ) {
@@ -94,7 +94,8 @@ export function drawRadar(
     arc(r, '#8bdcff22', sweep);
     ray(a, 18, r, '#79daff94');
     const pulse = s.sensors.lastPulse;
-    if (pulse !== null && s.fleetTime - pulse < 90) arc(r * (0.08 + (0.92 * (s.fleetTime - pulse)) / 90), '#d0edff');
+    if (pulse !== null && pulse <= s.fleetTime && s.fleetTime - pulse < 90)
+      arc(r * (0.08 + (0.92 * (s.fleetTime - pulse)) / 90), '#d0edff');
   }
   c.restore();
 }
