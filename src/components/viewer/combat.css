@@ -1,0 +1,127 @@
+.sh-flight .battle-toggle { color: #ffaca5; }
+.sh-flight .battle-toggle[aria-pressed=true] { background: #482732; color: #ffc0b7; }
+.mission-tools .battle-toggle svg, .fleet-item em { color: #ff968e; }
+.fleet-item em { font: 10px var(--font-mono); }
+.battle-toggle.incoming { box-shadow: inset 0 0 0 1px #ff737c99; }
+.battle-contact { display: flex; align-items: center; gap: 5px; }
+.battle-contact .hostile-report { flex: 1; min-width: 0; gap: 7px; }
+.battle-contact small { line-height: 1.35; }
+.battle-target {
+  font-size: 11px;
+  padding: 8px;
+  border-radius: 6px;
+  color: #ffb6a4;
+  border: 1px solid #fb95865e;
+}
+.battle-dock {
+  width: min(702px,100vw - var(--left) - var(--right));
+  padding: 10px 16px 14px;
+}
+.battle-dock .danger, .battle-missile.danger { color: #ff8985; }
+.battle-readings,.battle-actions,.battle-launch,.battle-feed,.battle-ammo,.battle-event,.battle-missile,.battle-telemetry {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.battle-readings,.battle-telemetry,.battle-event {
+  font: 11px var(--font-mono);
+  color: #b6cadf;
+}
+.battle-readings strong { color: #8ff0cd; font-weight: 500; white-space: nowrap; }
+.battle-ammo { gap: 3px; }
+.battle-ammo i { width: 7px; height: 14px; clip-path: polygon(0 100%,0 30%,50% 0,100% 30%,100% 100%); background: #2b3b51; }
+.battle-ammo i.loaded { background: #ffad95; }
+.battle-feed { margin-left: auto; max-width: 56%; gap: 5px; min-width: 0; height: 34px; }
+.battle-feed span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.battle-readings .sh-icon { flex-shrink: 0; width: 30px; height: 32px; }
+.battle-telemetry {
+  min-height: 35px;
+  border-block: 1px solid var(--color-line);
+  margin: 3px 0 11px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  white-space: nowrap;
+}
+.battle-missile { gap: 6px; color: #78ebd8; }
+.battle-missile i { width: 35px; height: 5px; background: #263445; border-radius: 2px; }
+.battle-missile i i { display: block; background: currentColor; }
+.battle-actions .battle-lock {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: #ffafa8;
+  border: 1px solid #fe938958;
+  font-weight: 550;
+}
+.battle-lock select { font-size: 16px; }
+.battle-solution { display: grid; flex: 1; gap: 2px; }
+.battle-solution strong { font: 13px var(--font-mono); }
+.battle-solution span { font-size: 11px; color: #bccce0; }
+.battle-launch {
+  height: 40px;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2b1017;
+  background: #ff9a87;
+  border-radius: 8px;
+  padding: 0 16px;
+  white-space: nowrap;
+}
+.battle-actions .nav-action { min-width: 98px; }
+.sh-flight button.battle-launch:enabled:hover { background: #ffc4ac; }
+.mission-panel .battle-launch { width: 100%; margin-top: 6px; }
+.battle-log {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  width: min(370px,100%);
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 228px);
+  padding: 8px 14px 14px;
+  overflow-y: auto;
+  z-index: 4;
+}
+.battle-log p { line-height: 1.45; color: #bccce0; font-size: 12px; margin-top: 10px; white-space: normal; }
+.battle-event { justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--color-line); }
+.battle-event b { font-weight: 450; }
+@media (max-width: 950px) {
+  .battle-dock { width: 100%; }
+}
+@media (max-width: 580px), (max-height: 510px) {
+  .battle-dock { padding: 5px 10px 10px; }
+  .battle-readings, .battle-actions { gap: 6px; }
+  .battle-readings, .battle-telemetry { font-size: 10px; }
+  .battle-telemetry { margin: 0 0 8px; }
+  .battle-actions { display: grid; grid-template-columns: auto 1fr auto; }
+  .battle-actions .battle-lock { padding: 0 8px; height: 35px; }
+  .battle-actions .nav-action { min-width: 78px; grid-area: 1/3; height: 35px; }
+  .battle-launch { grid-column: 1/-1; height: 37px; }
+  .battle-solution strong { font-size: 11px; }
+  .battle-solution span { font-size: 10px; }
+  .battle-feed { flex: 1; justify-content: flex-end; }
+  .battle-ammo i { width: 5px; height: 11px; }
+  .battle-missile i { width: 21px; }
+  .mission-tools .battle-toggle { padding-inline: 5px; }
+  .mission-tools:has(:nth-child(3)) .battle-toggle svg { display: none; }
+}
+@media (max-height: 510px) and (min-width: 540px) {
+  .battle-dock { padding: 5px 7px 8px; }
+  .battle-ammo { display: none; }
+  .battle-readings { gap: 4px; }
+  .battle-actions .nav-action { min-width: 53px; padding-inline: 4px; }
+  .battle-actions .nav-action svg { display: none; }
+  .battle-log { right: calc(100% + 5px); left: auto; bottom: 0; max-height: calc(100dvh - var(--top) - var(--bottom) - 60px); }
+  .mission-tools button { padding-inline: 4px; font-size: 10px; }
+}
+.battle-dock .battle-target { flex-shrink: 0; padding: 5px 7px; }
+.fleet-item strong:has(em) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; }
+@media (max-width: 580px), (max-height: 510px) {
+  .battle-telemetry { display: grid; grid-template-columns: repeat(2,1fr); gap: 3px 4px; padding-block: 4px; }
+  .battle-telemetry > span:only-child { grid-column: 1/-1; white-space: normal; }
+  .battle-missile { gap: 4px; }
+  .battle-telemetry:has(:nth-child(5)) { max-height: 51px; overflow-y: auto; }
+}
+@media (max-width: 365px), (max-height: 510px) and (min-width: 540px) {
+  .battle-missile i { display: none; }
+  .battle-missile { font-size: 9px; gap: 2px; }
+}

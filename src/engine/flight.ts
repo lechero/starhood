@@ -35,7 +35,10 @@ export interface FlightControls {
   selectShip(id: number): void;
   addShip(site: string): void;
   discard(): void;
-  restart(): void;
+  restart(id?: number): void;
+  targetHostile(number: number): void;
+  launchMissile(): void;
+  service(): void;
   refuel(): void;
   append(): void;
   toggleRefuel(): void;

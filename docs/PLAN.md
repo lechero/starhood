@@ -90,6 +90,8 @@ Use **+ Add leg** to build an itinerary from each predicted docking state. **Rou
 
 Enemy patrols change orbit in response to sensor contacts. All friendly receivers share a single contact list on the 2D chart. A red diamond follows a live detection. Once contact drops, an amber diamond keeps the last measured position and its age. Tapping the sensor report centers the chart on that observation. Patrols and their future paths stay outside the player’s fleet data.
 
+**Combat** lets each ship target a current fleet contact and launch a missile. The fleet clock advances missile motion, patrol retaliation and damage in short steps even at high warp. Both sides use the same gravity model and finite missile propellant. The chart shows friendly trajectories and detected threats. Disabled ships lose their orders, and surviving ships can repair and rearm at a station.
+
 Body positions are analytic Kepler orbits evaluated at a simulation clock (Julian date), so time can run at any rate,
 backwards, or jump, with no accumulated error. Planet elements are JPL's approximate elements with secular rates;
 the Moon uses mean elements with precessing node and perigee. Other moons have real size, shape, period and orbital

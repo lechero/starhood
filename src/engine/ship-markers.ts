@@ -177,7 +177,7 @@ export class ShipMarkers {
       const button = this.buttons.get(ship.id) ?? this.button(ship);
       const actual = position(ship);
       const [x, y] = actual;
-      button.hidden = x < 0 || y < 0 || x > width || y > height;
+      button.hidden = !ship.hull || x < 0 || y < 0 || x > width || y > height;
       if (button.hidden) continue;
       const shown = placeMarker(actual, obstacles, width, height, panels, ship.id);
       const [px, py] = shown;

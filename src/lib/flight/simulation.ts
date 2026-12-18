@@ -37,7 +37,10 @@ export class FlightClock {
   elapsed = 0;
   readonly ships = new Set<FlightSimulation>();
 
-  constructor(private readonly onAdvance?: (from: number, to: number) => void) {}
+  constructor(
+    private readonly onAdvance?: (from: number, to: number) => void,
+    private readonly fighting: () => boolean = () => false,
+  ) {}
 
   advance(realSeconds: number) {
     if (this.paused || realSeconds <= 0) return;
@@ -62,10 +65,16 @@ export class FlightClock {
       else if (start < c.brake) next = Math.min(next, stage(c.flip, c.brake, 1.5));
       else next = Math.min(next, stage(c.brake, c.arrival, 3));
     }
-    this.elapsed = Math.min(lastArrival, next);
+    // Parked ships can fight without a navigation order. Keep automatic
+    // playback slow enough to see the exchange and honor fixed warp rates.
+    const battle = this.fighting();
+    if (battle) next = Math.min(next, start + Math.min(90, dt * (this.rate || 45)));
+    this.elapsed = battle && lastArrival <= start ? next : Math.min(lastArrival, next);
     for (const ship of this.ships) ship.sync();
-    this.paused = this.elapsed >= lastArrival;
     this.onAdvance?.(start, this.elapsed);
+    this.paused =
+      !this.fighting() &&
+      !Array.from(this.ships).some((ship) => (ship.route.at(-1)?.course.arrival ?? 0) > this.elapsed);
   }
 }
 

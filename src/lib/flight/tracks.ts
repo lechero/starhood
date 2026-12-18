@@ -24,6 +24,20 @@ export function chartPosition(track: Track, local: boolean) {
 export class ContactPlot {
   private readonly known = new Map<number, Track>();
 
+  private nextNumber = 1;
+
+  find(number: number) {
+    for (const [id, track] of this.known) if (track.number === number) return { id, track };
+  }
+
+  numberOf(id: number) {
+    return this.known.get(id)?.number;
+  }
+
+  remove(id: number) {
+    this.known.delete(id);
+  }
+
   observe(now: number, earth: Vec3, receivers: Signal[], hostiles: Signal[]) {
     for (const target of hostiles) {
       let best: Track | undefined;
@@ -38,7 +52,7 @@ export class ContactPlot {
         if (best && (best.live === live ? best.range <= distance : best.live)) continue;
         const fix = echo || intercept;
         best = {
-          number: previous?.number ?? this.known.size + 1,
+          number: previous?.number ?? best?.number ?? this.nextNumber++,
           position: [...(!live && fix ? fix.position : target.position)],
           earthAtFix: [...earth],
           time: now,

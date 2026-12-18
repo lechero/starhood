@@ -10,6 +10,7 @@ export function FleetPanel(props: {
   open: boolean;
   onToggle: () => void;
   onSelect: (id: number) => void;
+  onRestart: (id: number) => void;
   onAdd: (site: string) => void;
   duration: (t: number) => string;
 }) {
@@ -17,6 +18,7 @@ export function FleetPanel(props: {
   const body = (id: string) => props.status.bodies.find((item) => item.body.id === id)!.body.name;
   const launch = () => site() || props.status.reference;
   const label = (ship: Ship) => {
+    if (!ship.hull) return 'Disabled · Restore';
     if (ship.draft) return 'Planning · ' + body(ship.target);
     if (ship.queued) return 'Queued · ' + body(ship.target);
     if (ship.phase === 'parked') return body(ship.reference) + ' orbit';
@@ -43,14 +45,19 @@ export function FleetPanel(props: {
               <button
                 type="button"
                 class="fleet-item"
-                aria-label={'Command ' + ship().name}
+                aria-label={(ship().hull ? 'Command ' : 'Restore ') + ship().name}
                 aria-pressed={props.status.selected === ship().id ? 'true' : 'false'}
-                onClick={() => props.onSelect(ship().id)}
+                onClick={() => (ship().hull ? props.onSelect(ship().id) : props.onRestart(ship().id))}
                 style={{ '--ship': ship().colour }}
               >
                 <span class="fleet-symbol" />
                 <span>
-                  <strong>{ship().name}</strong>
+                  <strong>
+                    {ship().name}{' '}
+                    <Show when={ship().hull < 100}>
+                      <em>{ship().hull}% hull</em>
+                    </Show>
+                  </strong>
                   <small>
                     {label(ship())}
                     {ship().route.length > 1 ? ' · ' + (ship().legIndex + 1) + '/' + ship().route.length : ''}

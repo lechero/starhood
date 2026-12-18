@@ -859,11 +859,12 @@ export function createEngine(options: EngineOptions): Engine {
       if (!clock.paused) {
         const previous = sim.reference.id;
         clock.advance(dt);
-        if (previous !== sim.reference.id) {
-          focus = layout.indexOf(sim.reference.id);
+        const focusChanged = previous !== sim.reference.id || sim !== flight.simulation;
+        if (focusChanged) {
+          focus = layout.indexOf(flight.simulation.reference.id);
           flight.setCamera(flight.camera);
         }
-        if (clock.paused || previous !== sim.reference.id) {
+        if (clock.paused || focusChanged) {
           lastSnapshot = -Infinity;
           awake = true;
         }
@@ -1375,8 +1376,11 @@ export function createEngine(options: EngineOptions): Engine {
         },
         removeLast: () => change(({ fleet }) => fleet.removeLast()),
         pulse: () => change(({ fleet }) => fleet.pulse()),
-        restart: () => change((layer) => {
-          layer.fleet.restart();
+        targetHostile: (number) => change(({ fleet }) => fleet.targetHostile(number)),
+        launchMissile: () => change(({ fleet }) => fleet.launchMissile()),
+        service: () => change(({ fleet }) => fleet.service()),
+        restart: (id) => change((layer) => {
+          layer.fleet.restart(id);
           layer.setCamera('map');
         }),
         suspend() {
