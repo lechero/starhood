@@ -10,6 +10,8 @@ The explorer opens with logarithmic distances and enlarged bodies. Beyond the sy
 
 Open **Ship** at `/ship` to take Vega from Earth orbit to a lunar station. Drag around the hull, scroll or pinch to zoom, and tap the destination marker or **Course** to see where the ship will meet the moving Moon. **Ship** returns to the hull.
 
+Choose **Tactical** to pull back overhead. Vega stays at the center as you drag to rotate or zoom to change the outer radius. The rings mark point defense, the MAC cannon, passive detection of a quiet contact, missiles and the active sensor pulse. **Log** shows all five on a compressed scale. **Linear** opens at 80,000 km with equal spacing per kilometer. Choose a system under **Ranges** to fit its ring to the dial. The dashed line shows your plan and turns solid when you execute it.
+
 1. **In Reach** lists solved transfers by travel time. The percentage is the share of a full tank required for departure and braking together. Select another planet, change the drive limit or try **Long coast**. Expand **Out of reach** to see why a destination is unavailable.
 2. Choose **Preview** to rehearse the flight and scrub through the flip. **Execute course** starts at the real departure state, even from the end of a preview. **Auto** slows down for the burns. Pause or use the speed menu during flight.
 3. **Replan** holds the ship at its current position and velocity. Cancel to keep the original course paused. After docking, **Plot next course** uses the fuel left on board. **Refuel** fills the tank at the station.
