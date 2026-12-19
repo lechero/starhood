@@ -2,7 +2,9 @@ import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-j
 
 import { TradeChart } from '~/engine/trade-chart';
 import { freightOverlay } from '~/engine/freight-overlay';
-import { type Course } from '~/lib/flight/navigation';
+import { type Course, sampleCourse } from '~/lib/flight/navigation';
+import { SECONDS_PER_DAY as DAY } from '~/lib/astro/constants';
+import type { Vec3 } from '~/lib/astro/kepler';
 import { fuelAt } from '~/lib/flight/fuel';
 import { type Command } from '~/lib/world/trading';
 import { terminals } from '~/lib/economy/traffic';
@@ -34,7 +36,9 @@ import {
   signOut,
   writeGuest,
 } from './career-sync';
+import { LivingForces } from './living-forces';
 import { CaptainCard, PortCard, PortList, PowersCard, SolClock } from './panels';
+import { PortForces, TrafficCard } from './TrafficCard';
 import './living.css';
 
 /** Wide enough for the belt: Pallas reaches 3.4 AU from the Sun. */
@@ -89,11 +93,14 @@ export function LivingSol() {
   const [failure, setFailure] = createSignal('');
   const [security, setSecurity] = createSignal<PortSecurity[]>([]);
   const [port, setPort] = createSignal<PortId | null>(null);
-  const [panel, setPanel] = createSignal<'captain' | 'powers' | 'port' | 'trade' | null>(
+  const [panel, setPanel] = createSignal<'captain' | 'powers' | 'port' | 'trade' | 'traffic' | null>(
     typeof window !== 'undefined' && window.innerWidth < 760 ? null : 'trade',
   );
   const [listOpen, setListOpen] = createSignal<boolean | null>(null);
   const [notice, setNotice] = createSignal('');
+  const [squadron, setSquadron] = createSignal<string | null>(null);
+  /** The date the panels last looked at the powers' ships: once a second. */
+  const [watchJd, setWatchJd] = createSignal(0);
 
   // Plain values the save path reads: signals lag their writes until the next microtask.
   let current: Career | null = null;
@@ -101,7 +108,17 @@ export function LivingSol() {
   let simulation: MarketSession | undefined;
   let hiddenAt: number | null = null;
   let active: Course | null = null;
-  const securityMap = new SecurityMap(livingSol);
+  /** The player's ship at a date near now: its port when docked, its course in flight. */
+  const shipKm = (jd: number): Vec3 | null => {
+    const docked = current?.ships[0].dockedAt;
+    if (docked) return forces.watch.bodyKm(PORTS[docked].bodyId, jd);
+    if (!active || !simulation) return null;
+    const t = simulation.time + (jd - simulation.jd) * DAY;
+    return sampleCourse(active, Math.min(active.arrival, Math.max(active.departure, t))).position;
+  };
+  // The powers' ships, as the player's own ship sees them.
+  const forces = new LivingForces(shipKm);
+  const securityMap = new SecurityMap(livingSol, forces.schedule);
 
   const update = (next: Career) => {
     current = next;
@@ -173,7 +190,11 @@ export function LivingSol() {
     simulation.order(command);
   };
   const refreshSecurity = () => {
-    if (current) setSecurity(securityMap.at(nowJd(), current.relations));
+    if (!current) return;
+    const jd = nowJd();
+    setSecurity(securityMap.at(jd, current.relations));
+    forces.promote(jd);
+    setWatchJd(jd);
   };
   const byPort = createMemo(() => new Map(security().map((s) => [s.port, s])));
 
@@ -254,6 +275,7 @@ export function LivingSol() {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
       void store?.save(true);
+      forces.dispose();
     };
   });
 
@@ -267,6 +289,11 @@ export function LivingSol() {
       const canvas = document.createElement('canvas');
       canvas.className = 'sh-canvas';
       viewport.insertBefore(canvas, labels);
+      const forcesCanvas = document.createElement('canvas');
+      forcesCanvas.className = 'lv-forces';
+      forcesCanvas.setAttribute('aria-hidden', 'true');
+      viewport.insertBefore(forcesCanvas, labels);
+      let removeOverlay: (() => void) | undefined;
       import('~/engine')
         .then(({ createEngine }) => {
           if (disposed) return;
@@ -289,6 +316,7 @@ export function LivingSol() {
             onPick: pickBody,
             onPickStar() {},
           });
+          removeOverlay = instance.addOverlay(forces.overlay(forcesCanvas, selectSquadron));
           setEngine(instance);
           requestAnimationFrame(() => requestAnimationFrame(() => (canvas.dataset.live = '')));
         })
@@ -298,8 +326,10 @@ export function LivingSol() {
         });
       return () => {
         disposed = true;
+        removeOverlay?.();
         instance?.dispose();
         canvas.remove();
+        forcesCanvas.remove();
         setEngine(null);
       };
     },
@@ -359,7 +389,16 @@ export function LivingSol() {
     setPort(null);
     engine()?.setFocus(id);
   }
-  const togglePanel = (next: 'captain' | 'powers' | 'trade') => {
+  function selectSquadron(id: string | null) {
+    forces.selected = id;
+    setSquadron(id);
+    if (id) {
+      closePanels();
+      setPanel('traffic');
+      forces.promote(nowJd());
+    }
+  }
+  const togglePanel = (next: 'captain' | 'powers' | 'trade' | 'traffic') => {
     const open = panel() !== next;
     closePanels();
     setPanel(open ? next : null);
@@ -497,6 +536,14 @@ export function LivingSol() {
               >
                 <Glyph name="shield" size={16} /> Powers
               </button>
+              <button
+                type="button"
+                class="sh-tool panel"
+                aria-pressed={panel() === 'traffic' ? 'true' : 'false'}
+                onClick={() => togglePanel('traffic')}
+              >
+                <Glyph name="radar" size={16} /> Traffic
+              </button>
             </div>
 
             <div class="sh-detail" ref={(el) => (detail = el)}>
@@ -545,20 +592,43 @@ export function LivingSol() {
               </Show>
               <Show when={panel() === 'port' && port()}>
                 {(id) => (
-                  <PortCard
-                    port={id()}
-                    security={byPort().get(id())}
-                    standing={PORTS[id()].owner ? c().standing[PORTS[id()].owner!] : 0}
-                    bodyName={bodyName(PORTS[id()].bodyId)}
-                    trade={c().trade}
-                    docked={c().ships[0].dockedAt}
-                    onTrade={() => {
-                      setDestination(id());
-                      setPanel('trade');
-                    }}
-                    onClose={() => setPanel(null)}
-                  />
+                  <div class="lv-stack">
+                    <PortCard
+                      port={id()}
+                      security={byPort().get(id())}
+                      standing={PORTS[id()].owner ? c().standing[PORTS[id()].owner!] : 0}
+                      bodyName={bodyName(PORTS[id()].bodyId)}
+                      trade={c().trade}
+                      docked={c().ships[0].dockedAt}
+                      onTrade={() => {
+                        setDestination(id());
+                        setPanel('trade');
+                      }}
+                      onClose={() => setPanel(null)}
+                    />
+                    <PortForces
+                      forces={forces}
+                      jd={watchJd()}
+                      port={id()}
+                      present={byPort().get(id())?.present ?? []}
+                      onSelect={selectSquadron}
+                    />
+                  </div>
                 )}
+              </Show>
+              <Show when={panel() === 'traffic'}>
+                <TrafficCard
+                  forces={forces}
+                  jd={watchJd()}
+                  selected={squadron()}
+                  playerPort={c().ships[0].dockedAt}
+                  onSelect={selectSquadron}
+                  onFocusPort={selectPort}
+                  onClose={() => {
+                    selectSquadron(null);
+                    setPanel(null);
+                  }}
+                />
               </Show>
             </div>
 

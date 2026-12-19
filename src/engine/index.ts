@@ -125,8 +125,20 @@ export interface TrafficLayer {
   draw(width: number, height: number, project: (km: number[]) => [number, number] | null, visible: boolean): void;
 }
 
+/** A drawing over the system map that leaves the clock alone. Any number can
+ * share the view, beside one traffic layer; each is told the date it draws. */
+export interface MapOverlay {
+  /** Claims a click at viewport coordinates. */
+  pick?(x: number, y: number): boolean;
+  /** `project` maps heliocentric km to the viewport, or null off screen. Called every
+   * frame drawn, with `visible` false when the map is not showing (in flight, or among the stars). */
+  draw(width: number, height: number, project: (km: number[]) => [number, number] | null, visible: boolean, jd: number): void;
+}
+
 export interface Engine {
   setTraffic(layer: TrafficLayer | null): void;
+  /** Adds an overlay; the function returned removes it. */
+  addOverlay(overlay: MapOverlay): () => void;
   launch(id: string, report: (snapshot: FlightSnapshot) => void): FlightControls;
   setPlaying(playing: boolean): void;
   setRate(rate: number): void;
@@ -241,6 +253,7 @@ export function createEngine(options: EngineOptions): Engine {
   const blendTarget = { ...blend };
   let jd = options.jd;
   let traffic: TrafficLayer | null = null;
+  const overlays: MapOverlay[] = [];
   let playing = options.playing;
   let rate = options.rate;
   let layers = { ...options.layers };
@@ -652,7 +665,8 @@ export function createEngine(options: EngineOptions): Engine {
     (e) => {
       if (flight || e.target !== canvas) return;
       const rect = viewport.getBoundingClientRect();
-      if (traffic?.pick(e.clientX - rect.left, e.clientY - rect.top)) {
+      const [px, py] = [e.clientX - rect.left, e.clientY - rect.top];
+      if (overlays.some((overlay) => overlay.pick?.(px, py)) || traffic?.pick(px, py)) {
         wake();
         return;
       }
@@ -1382,14 +1396,16 @@ export function createEngine(options: EngineOptions): Engine {
     layoutDirty = false;
 
     renderer.render(scene, camera);
-    if (!flight && traffic) {
-      traffic.draw(width, height, ([x, y, z]) => {
+    if (traffic || overlays.length) {
+      const project = ([x, y, z]: number[]): [number, number] | null => {
         const r = Math.hypot(x, y, z);
         const scale = r ? layout.display(r / AU_KM) / r : 0;
         v.set((x * scale - target[0]) * k, (z * scale - target[2]) * k, -(y * scale - target[1]) * k).project(camera);
         if (v.z < -1 || v.z > 1) return null;
         return [(v.x + 1) * width / 2, (1 - v.y) * height / 2];
-      }, neighbourhood < 0.45);
+      };
+      if (!flight) traffic?.draw(width, height, project, neighbourhood < 0.45);
+      for (const overlay of overlays) overlay.draw(width, height, project, !flight && neighbourhood < 0.45, jd);
     }
 
     // 7. Report back, a few times a second.
@@ -1595,6 +1611,15 @@ export function createEngine(options: EngineOptions): Engine {
     setTraffic(layer) {
       traffic = layer;
       wake();
+    },
+    addOverlay(overlay) {
+      overlays.push(overlay);
+      wake();
+      return () => {
+        const at = overlays.indexOf(overlay);
+        if (at >= 0) overlays.splice(at, 1);
+        wake();
+      };
     },
     setPlaying(next) {
       playing = next;
