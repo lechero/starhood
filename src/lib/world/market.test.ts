@@ -72,6 +72,54 @@ describe('the persistent Sol market', () => {
     expect(back.advance(0, sale).career.credits).toBe(r.career.credits);
   });
 
+  it('restarts a dry lunar refinery only after a crew actually delivers its water', () => {
+    const c = structuredClone(opening);
+    c.ships[0].dockedAt = 'highport';
+    c.trade!.stocks[1][1] = 0;
+    c.trade!.stocks[1][0] = 80;
+    const m = new LivingMarket(roundTrip(c));
+    const r = m.advance(0, {
+      kind: 'assign',
+      shipId: 'ship-1',
+      schedule: {
+        stops: [
+          { port: 'highport', load: 'Water' },
+          { port: 'shackleton', load: 'empty' },
+        ],
+        limit: 4,
+        drive: 1,
+        reserve: 0,
+      },
+    });
+    const save = r.career.trade!;
+    const arrival = save.fleet[0].trip!.arrival;
+    const nextShift = ((Math.floor(arrival / (DAY / 4)) + 1) * DAY) / 4;
+    const [fuel, water] = m.markets[1];
+    const forecast = expectedStock(save, 'shackleton', fuel, nextShift);
+    m.advance(arrival - 1);
+    expect(water.stock).toBe(0);
+    expect(fuel.stock).toBe(80);
+    m.advance(arrival);
+    expect(water.stock).toBe(4);
+    m.advance(nextShift);
+    expect(water.stock).toBe(2.5);
+    expect(fuel.stock).toBe(81.5);
+    expect(forecast).toBe(fuel.stock);
+  }, 15000);
+
+  it('projects a stopped line through the same shifts as the exchange', () => {
+    const m = new LivingMarket(roundTrip(opening));
+    const moon = m.markets[1];
+    moon[0].stock = 140;
+    moon[1].stock = 1;
+    const save = m.advance(0).career.trade!;
+    const quote = expectedStock(save, 'shackleton', moon[0], DAY / 4);
+    m.advance(DAY / 4);
+    expect(quote).toBe(moon[0].stock);
+    expect(quote).toBe(140);
+    expect(moon[1].stock).toBe(1);
+  });
+
   it('discounts an expected sale when another vessel reaches that buyer first', () => {
     const save = structuredClone(opening.trade!);
     const route = save.routes[0];

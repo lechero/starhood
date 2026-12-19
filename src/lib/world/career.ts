@@ -3,6 +3,8 @@
 // running while nobody plays, so coming back finds Sol further along.
 import * as v from 'valibot';
 
+import { openYards } from './shipbuilding';
+import { createMarkets, terminals } from '../economy/traffic';
 import { jdFromUnixMs } from '../astro/time';
 import { FLEET_LIMIT, HULLS } from './fleet';
 import {
@@ -17,7 +19,7 @@ import {
 import { emptyFreight, TradeSchema, validTrade, tankKg, type TradeSave } from './trading';
 import { PORT_IDS, type PortId } from './ports';
 
-export const CAREER_VERSION = 2;
+export const CAREER_VERSION = 3;
 /** The page a career is played on, and where sign-in comes back to. */
 export const CAREER_PAGE = '/living';
 
@@ -203,11 +205,31 @@ export function parseCareer(value: unknown): { ok: true; career: Career } | { ok
     const old = legacy.trade;
     value = {
       ...legacy,
-      version: CAREER_VERSION,
+      version: 2,
       trade:
         old !== undefined
           ? { ...old, fleet: [{ ...emptyFreight(legacy.ships?.[0]?.id ?? ''), cargo: old?.cargo, trip: old?.trip }] }
           : undefined,
+    };
+  }
+  // V2 stored rows in terminal order. Only append bins newly imported
+  // by a yard, retaining stocks, inbound freight and active orders.
+  if (value && typeof value === 'object' && 'version' in value && value.version === 2) {
+    const legacy = value as { trade?: { stocks?: unknown } };
+    const trade = legacy.trade;
+    const defaults = createMarkets();
+    const stocks = Array.isArray(trade?.stocks)
+      ? trade.stocks.map((row, i) => {
+          const extra = terminals[i]?.yardImports?.length;
+          return extra && Array.isArray(row) && row.length === defaults[i].length - extra
+            ? [...row, ...defaults[i].slice(-extra).map((b) => b.stock)]
+            : row;
+        })
+      : undefined;
+    value = {
+      ...legacy,
+      version: CAREER_VERSION,
+      trade: trade === undefined ? undefined : { ...trade, stocks, yards: openYards() },
     };
   }
   const result = v.safeParse(CareerSchema, value);

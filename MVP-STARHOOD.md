@@ -23,8 +23,16 @@ Open **Fleet → Shipyard** with a ship docked at Shackleton Port, Highport or P
 
 - In **Fleet → Ships**, select a ship to see its hold, deliveries and trading profit. **Pilot ship** opens manual trading. Each of up to 50 ships has its own flight and cargo. All spend from the same wallet and compete for the same stock as NPCs.
 - On an empty, docked ship choose **Set up trade route**. The first stop is its current berth. Build a repeating loop of two to six stops. Each stop specifies what to load for the next one, including the return leg. Pick a commodity, fly empty or let the crew choose the best current margin. Set the maximum tonnes, minimum cash to leave in the wallet and drive from 1 to 3 G.
-- **Start route** sends the crew to work. A simple first run takes propellant to Highport and water back to Shackleton. Crews check demand after incoming shipments, fit the load to the fuel budget and use long coasts between planets. They sell at the actual docking price. Turnaround takes six hours. Crews retry every six hours if cash, margins or the launch window prevent departure.
+- **Start route** sends the crew to work. For a first run, try propellant to Highport and water back to Shackleton. With automatic selection the return cargo can change as the lunar shipyard buys parts. Crews check demand after incoming shipments, fit the load to the fuel budget and use long coasts between planets. They sell at the actual docking price. Turnaround takes six hours. Crews retry every six hours if cash, margins or the launch window prevent departure.
 - **Pause route** finishes any current delivery and waits at the berth. Choose **Edit stops** or **Resume route** there. Ending automation mid-flight keeps the course and cargo for you to sell manually. Your routes continue on the career clock while away. Existing single-ship saves carry their current cargo and voyage into the fleet.
+
+### Industrial Sol
+
+In **Living Sol**, toggle **Economy** beside **3D** and **Chart**. Pick a commodity to see its producers, buyers and cargo in transit. Cyan shows the current production rate in tonnes per day. Amber shows whole tonnes short of target after committed deliveries. The arrows connect current ports and their thickness reflects cargo volume. Select a shipment to follow the actual orbital flight. On a phone, use **Details** to expand the report and **Map** to collapse it.
+
+Inspect a station to see its six-hour recipes, inventory and incoming cargo. A line runs a complete batch only when it has all its inputs and storage for the output. Local ice and ore extraction use imported supplies. The foundry turns ore into metals, Highport assembles machinery, and Shackleton converts water into propellant. Shipping water to a dry refinery restarts it on the next shift. A shipment in flight can cover demand, but the factory has to wait for delivery. Prices and voyage estimates use this same market.
+
+Each shipyard has one ready ship per class and one slipway. Buying a hull queues its replacement. On the next shift with enough metals, machinery and propellant, the yard takes the full bill of materials from the local market. The class returns to sale when construction finishes. A Courier needs 4 t of metals, 2 t of machinery, 14 t of propellant and 24 hours of assembly. Existing flight refills remain included in station service. The career saves stock and shipyard work, including elapsed shifts while away. Earlier saves keep their cargo, routes and balances.
 
 ## Ship registry and Sol economy
 

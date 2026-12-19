@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
+import { YardReadout } from './IndustryDesk';
 import { Glyph } from '../ui/icons';
 import { HullDrawing, HullIcon } from '../viewer/HullView';
 import { registry } from '~/lib/flight/registry';
@@ -7,6 +8,7 @@ import {
   FLEET_LIMIT,
   defaultRoute,
   hasYard,
+  terminalIndex,
   hullPrice,
   optionsFor,
   routeIssue,
@@ -47,12 +49,15 @@ function Shipyard(props: FleetProps) {
   const port = () =>
     chosen() ?? props.yard ?? props.career.ships.find((s) => s.dockedAt && hasYard(s.dockedAt))?.dockedAt ?? yards[0];
   const spec = () => registry[hull()];
+  const availability = () => props.career.trade!.yards.find((y) => y.port === port())!;
+  const supplies = createMemo(() => marketsFor(props.career.trade!)[terminalIndex(port())]);
   const price = () => hullPrice(hull());
   const balance = () => props.career.credits - price();
   const proposed = () => hull() + ' ' + String(props.career.ships.length + 1).padStart(2, '0');
   const callsign = () => name().trim() || proposed();
   const issue = () => {
     if (!props.career.ships.some((s) => s.dockedAt === port())) return 'Dock one of your ships here to buy.';
+    if (availability().queue.includes(hull())) return 'No ready ' + hull() + ' at this yard.';
     if (props.career.ships.length >= FLEET_LIMIT) return 'Fleet capacity reached.';
     if (props.career.ships.some((s) => s.name.toLowerCase() === callsign().toLowerCase()))
       return 'Name already in use.';
@@ -85,11 +90,18 @@ function Shipyard(props: FleetProps) {
             <button type="button" aria-pressed={hull() === h ? 'true' : 'false'} onClick={() => select(h)}>
               <HullIcon design={{ hull: h }} accent={registry[h].paint} />
               <span>{h}</span>
-              <b>{credits(hullPrice(h))}</b>
+              <b>{availability().queue.includes(h) ? 'Sold out' : credits(hullPrice(h))}</b>
             </button>
           )}
         </For>
       </div>
+      <YardReadout
+        yard={availability()}
+        bins={supplies()}
+        hull={hull()}
+        tick={props.career.trade!.production}
+        time={props.time}
+      />
       <label class="yard-name">
         Ship name
         <input maxlength={32} placeholder={proposed()} value={name()} onInput={(e) => rename(e.currentTarget.value)} />

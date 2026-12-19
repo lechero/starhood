@@ -5,7 +5,8 @@ import { type Class, registry, isMerchant } from '../flight/registry';
 import { ports } from './delivery';
 
 // A public transponder carries a class and manifest, never a weapons fit.
-// Each signed rate is local production (+) or consumption (-) in tonnes/day.
+// Each signed rate is potential local production (+) or input use (-)
+// in tonnes/day. A line with missing materials or full storage idles.
 const base = { Water: 200, Ore: 50, Food: 400, Metals: 450, Propellant: 100, Machinery: 1600 };
 export type Good = keyof typeof base;
 export const GOODS = Object.keys(base) as Good[];
@@ -15,23 +16,50 @@ interface Terminal {
   slot: number;
   flag: string;
   rates: Partial<Record<Good, number>>;
+  /** Additional imports consumed only by the slipway. Append after legacy bins. */
+  yardImports?: Good[];
 }
 export const terminals: Terminal[] = [
-  { ...ports.earth, body: 'earth', flag: 'Earth Navy', rates: { Machinery: 4, Water: 3, Metals: -2, Propellant: -2 } },
-  { ...ports.moon, body: 'moon', flag: 'Selene Combine', rates: { Propellant: 6, Water: -2, Ore: -1 } },
-  { name: 'Phobos Yard', body: 'mars', slot: 2, flag: 'Mars Navy', rates: { Food: 3, Water: -2, Metals: -1 } },
-  { name: 'Ishtar', body: 'venus', slot: 4, flag: 'Orbital Guard', rates: { Food: 3, Propellant: -1, Machinery: -1 } },
-  { name: 'Terminator', body: 'mercury', slot: 5, flag: 'Earth Navy', rates: { Metals: 4, Food: -2, Ore: -1 } },
+  { ...ports.earth, body: 'earth', flag: 'Earth Navy', rates: { Machinery: 4, Water: 3, Metals: -4, Propellant: -1 } },
+  {
+    ...ports.moon,
+    body: 'moon',
+    flag: 'Selene Combine',
+    rates: { Propellant: 6, Water: -6, Ore: -1 },
+    yardImports: ['Metals', 'Machinery'],
+  },
+  {
+    name: 'Phobos Yard',
+    body: 'mars',
+    slot: 2,
+    flag: 'Mars Navy',
+    rates: { Food: 3, Water: -2, Metals: -1 },
+    yardImports: ['Machinery', 'Propellant'],
+  },
+  {
+    name: 'Ishtar',
+    body: 'venus',
+    slot: 4,
+    flag: 'Orbital Guard',
+    rates: { Food: 3, Propellant: -1, Machinery: -0.5 },
+  },
+  { name: 'Terminator', body: 'mercury', slot: 5, flag: 'Earth Navy', rates: { Metals: 4, Food: -1, Ore: -4 } },
   {
     name: 'Occator',
     body: 'ceres',
     slot: 0,
     flag: 'Occator Water Company',
-    rates: { Water: 5, Machinery: -2, Food: -1 },
+    rates: { Water: 5, Machinery: -0.5, Food: -1 },
   },
-  { name: 'Rheasilvia', body: 'vesta', slot: 6, flag: 'Halden Ore', rates: { Ore: 4, Propellant: -2, Food: -1 } },
-  { name: 'Psyche Deep', body: 'psyche', slot: 7, flag: 'Halden Ore', rates: { Metals: 3, Machinery: -1, Water: -1 } },
-  { name: 'Pallas Freehold', body: 'pallas', slot: 2, flag: 'Freehold', rates: { Ore: 2, Food: -1, Propellant: -1 } },
+  { name: 'Rheasilvia', body: 'vesta', slot: 6, flag: 'Halden Ore', rates: { Ore: 4, Propellant: -1, Food: -0.5 } },
+  {
+    name: 'Psyche Deep',
+    body: 'psyche',
+    slot: 7,
+    flag: 'Halden Ore',
+    rates: { Metals: 3, Machinery: -0.5, Water: -1 },
+  },
+  { name: 'Pallas Freehold', body: 'pallas', slot: 2, flag: 'Freehold', rates: { Ore: 2, Food: -0.5, Propellant: -1 } },
 ];
 
 export interface Bin {
@@ -44,13 +72,13 @@ export interface Bin {
 export const shortage = (bin: Bin) => Math.max(0, Math.floor(bin.target - bin.stock - bin.inbound));
 export const price = (bin: Bin) => Math.round(base[bin.good] * (1 + 0.7 * (1 - bin.stock / bin.target)));
 export const createMarkets = () =>
-  terminals.map(({ rates }, i) =>
-    (Object.keys(rates) as Good[]).map((good, j): Bin => {
-      const rate = rates[good]!;
+  terminals.map(({ rates, yardImports = [] }, i) =>
+    [...(Object.keys(rates) as Good[]), ...yardImports].map((good, j): Bin => {
+      const rate = rates[good] ?? -1;
       return {
         good,
         rate,
-        stock: rate > 0 ? 175 : 40 + ((i * 41 + j * 13) % 82),
+        stock: yardImports.includes(good) ? 180 : rate > 0 ? 175 : 40 + ((i * 41 + j * 13) % 82),
         target: rate > 0 ? 100 : 180,
         inbound: 0,
       };

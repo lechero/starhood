@@ -1,3 +1,4 @@
+import type { IndustryLayer } from './industry-layer';
 import type { TrafficLayer } from './index';
 import type { TrafficView } from './trade-chart';
 import { berth } from '../lib/economy/traffic';
@@ -13,6 +14,7 @@ export function freightOverlay(
   session: TrafficView,
   select: (id: number) => void,
   playerId?: number,
+  industry?: IndustryLayer,
 ): Pick<TrafficLayer, 'draw' | 'pick'> {
   const c = canvas.getContext('2d')!;
   const gravity = new Propagator(livingSol, session.epoch);
@@ -20,6 +22,7 @@ export function freightOverlay(
 
   return {
     pick(x, y) {
+      if (industry?.view) return industry.pick(x, y);
       let distance = 18,
         id = 0;
       for (const hit of hits) {
@@ -47,6 +50,10 @@ export function freightOverlay(
       const ships = session.ships.filter((s) => s.course);
       const atDock = new Map<number, number>();
       gravity.seek(session.time);
+      if (industry?.view) {
+        industry.draw(c, w, h, (index) => project(gravity.position(3 * gravity.layout.indexOf(terminals[index].body))));
+        return;
+      }
       // Outer docks can be on bodies absent from the explorer catalog.
       if (!playerId)
         for (const p of terminals.slice(5)) {

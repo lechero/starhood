@@ -13,6 +13,7 @@ import {
 } from '../flight/navigation';
 import { Propagator } from '../flight/propagator';
 import { registry } from '../flight/registry';
+import { buildShips, openYards, type Yard } from './shipbuilding';
 import { bestHaul } from './haul';
 import { FLEET_LIMIT, HULLS, hasYard, hullPrice, routeIssue, type FleetCommand } from './fleet';
 import { addLog, type Career, type OwnedShip } from './career';
@@ -75,6 +76,15 @@ export class LivingMarket extends Exchange {
   private readonly fleet: Freighter[] = [];
   private readonly changes = new Set<Broadcast>();
   private initial = true;
+  private readonly yards: Yard[];
+
+  protected override runShift() {
+    super.runShift();
+    for (const yard of this.yards) {
+      const built = buildShips(yard, this.markets[terminalIndex(yard.port)]);
+      if (built) this.log(PORTS[yard.port].name + ' finished a ' + built + '. Ready to buy.');
+    }
+  }
 
   constructor(career: Career) {
     const save = career.trade,
@@ -82,6 +92,13 @@ export class LivingMarket extends Exchange {
     super(epoch, save?.time ?? -15 * DAY);
     this.cursor = new Propagator(livingSol, epoch);
     this.career = career;
+    this.yards = save ? structuredClone(save.yards) : openYards();
+    // The opening fortnight starts with working factories and a buffer
+    // of water at the lunar refinery. Older saves keep their actual stocks.
+    if (!save) {
+      for (const bins of this.markets) for (const b of bins) if (b.rate > 0) b.stock = 130;
+      this.markets[terminalIndex('shackleton')].find((b) => b.good === 'Water')!.stock = 150;
+    }
     if (save) {
       this.nextDispatch = save.auction;
       this.nextTick = save.production;
@@ -179,6 +196,7 @@ export class LivingMarket extends Exchange {
       production: this.nextTick,
       auction: this.nextDispatch,
       retry,
+      yards: structuredClone(this.yards),
       stocks: this.markets.map((bins) => bins.map((b) => b.stock)),
       delivered: this.delivered,
       docks,
@@ -255,6 +273,9 @@ export class LivingMarket extends Exchange {
     const name = order.name.trim();
     if (!name || name.length > 32 || this.fleet.some(({ owner }) => owner.name.toLowerCase() === name.toLowerCase()))
       return 'Choose a unique ship name up to 32 characters.';
+    const yard = this.yards.find((y) => y.port === port)!;
+    if (yard.queue.includes(hull)) return 'No ready ' + hull + ' here. Check the shipyard for progress.';
+    yard.queue.push(hull);
     let n = this.fleet.length + 1;
     while (this.fleet.some((s) => s.owner.id === 'ship-' + n)) n++;
     const id = 'ship-' + n;
@@ -488,6 +509,15 @@ export class LivingMarket extends Exchange {
         if (!ship.vessel.course && route && !route.paused && route.next <= until) this.dispatchOwned(ship);
       }
     }
+    // Commit construction boundaries immediately, even when no player
+    // order or vessel arrival triggered this worker report.
+    if (
+      this.yards.some((yard, i) => {
+        const before = this.career.trade?.yards[i];
+        return !before || yard.queue.length !== before.queue.length || (!before.remaining && !!yard.remaining);
+      })
+    )
+      save = true;
     const ships = this.fleet.map(({ owner, vessel: s }) => ({
       ...owner,
       dockedAt: s.course ? null : portId(s.from),
