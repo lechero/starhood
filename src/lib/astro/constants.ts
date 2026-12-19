@@ -1,5 +1,7 @@
 /** Kilometres in one astronomical unit (IAU 2012, exact). */
 export const AU_KM = 149_597_870.7;
+/** Distance light travels in vacuum in one SI second, in AU. */
+export const LIGHT_SECOND_AU = 299_792.458 / AU_KM;
 /** Astronomical units in one light-year. */
 export const LY_AU = 63_241.077;
 /** Astronomical units in one parsec. */

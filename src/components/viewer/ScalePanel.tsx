@@ -4,7 +4,7 @@ import { Segmented } from '~/components/ui/Segmented';
 import { Toggle } from '~/components/ui/Toggle';
 import type { DistanceMode, Layers, SizeMode } from '~/engine';
 import { SOLAR_WIND_KM_S } from '~/lib/astro/constants';
-import { formatJd } from '~/lib/astro/format';
+import { formatJd, formatLightTime } from '~/lib/astro/format';
 import { firstSolarJd, lastSolarJd, solarConditions } from '~/lib/astro/solar-history';
 import { jdFromIso } from '~/lib/astro/time';
 import type { StarField, StarSystem } from '~/lib/astro/types';
@@ -17,7 +17,7 @@ export interface ViewPreset {
   /** A view of the neighbouring stars, which choosing it should make sure are shown. */
   stars?: boolean;
   /** The shell layer to reveal, including when a close pair shares the view. */
-  shell?: 'regions' | 'mapClouds';
+  shell?: 'regions' | 'mapClouds' | 'currentSheet';
 }
 
 const DISTANCE = [
@@ -58,8 +58,11 @@ export function ScalePanel(props: {
     <section class="panel pointer-events-auto w-60 p-3" aria-label="Scale and layers">
       <Field label="Distances">
         <Segmented label="Distance scale" value={props.distance} options={DISTANCE} onChange={props.onDistance} />
+        <Toggle label="Light travel time" checked={props.layers.lightTime} onChange={(on) => props.onLayer('lightTime', on)} />
         <Hint>
-          {props.distance === 'log'
+          {props.layers.lightTime
+            ? 'One-way light time adapts to zoom. 1 AU = ' + formatLightTime(1) + '.'
+            : props.distance === 'log'
             ? 'Distances compress within a system. Nearby stars keep their relative spacing.'
             : 'To scale. The outer system is vast, so zoom out to find it.'}
         </Hint>
@@ -117,7 +120,7 @@ export function ScalePanel(props: {
       <Show when={props.system.id !== 'sol' && props.layers.regions && props.field}>
         {(field) => (
           <ShellDetails id={props.system.id} name={props.system.name} stars={props.system.starCount ?? 1}
-            mass={field().focusMass} clouds wind />
+            mass={field().focusMass} lightTime={props.layers.lightTime} clouds wind />
         )}
       </Show>
     </section>
@@ -143,7 +146,9 @@ function SheetControls(props: {
   const jump = (date: string) => props.onSeek(jdFromIso(date + 'T12:00:00Z'));
   return (
     <div class="mt-1 mb-2 border-l-2 border-pink-400/60 pl-2.5">
-      <p class="mb-2 text-[11px] text-pink-200">The two spirals trace the northern and southern folds of one sheet.</p>
+      <p class="mb-2 text-[11px] text-pink-200">
+        Two spirals trace one sheet. Beyond the termination shock, the model slows the wind to 40% of its speed.
+      </p>
       <Segmented
         label="Current sheet model"
         value={props.history ? 'history' : 'manual'}
@@ -210,8 +215,7 @@ function SheetTilt(props: { value: number; onChange: (degrees: number) => void }
         <span class="tabular w-7 text-right text-pink-200">{props.value}°</span>
       </label>
       <Hint>
-        Magnetic polarity reverses across this sheet. In this model, a {SOLAR_WIND_KM_S} km/s solar wind carries it
-        outward as the Sun rotates.
+        Magnetic polarity reverses across this sheet. The model starts the wind at {SOLAR_WIND_KM_S} km/s.
       </Hint>
     </div>
   );

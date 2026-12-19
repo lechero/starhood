@@ -14,7 +14,9 @@ import type { DistanceMode, Engine, EngineSnapshot, Layers } from '~/engine';
 import { DEFAULT_LAYERS } from '~/engine/layers';
 import type { FlightControls, FlightSnapshot } from '~/engine/flight';
 import { PC_AU } from '~/lib/astro/constants';
-import { stellarShells, WIND_ENLARGEMENT } from '~/lib/astro/stellar-shells';
+import { formatDistance } from '~/lib/astro/format';
+import { TERMINATION_SHOCK_AU } from '~/lib/astro/solar-history';
+import { HELIOPAUSE_AU, stellarShells, WIND_ENLARGEMENT } from '~/lib/astro/stellar-shells';
 import { jdFromUnixMs } from '~/lib/astro/time';
 import type { StarField, StarSystem } from '~/lib/astro/types';
 import { launchable } from '~/lib/flight/controls';
@@ -524,6 +526,7 @@ export function SystemViewer(props: {
                 fallback={
                   <BodyList
                     system={props.system}
+                    parentAu={snapshot()?.parentAu}
                     focusId={focusId()}
                     onFocus={pickBody}
                     onCollapse={() => setListOpen(false)}
@@ -534,6 +537,7 @@ export function SystemViewer(props: {
                 {(stars) => (
                   <NeighbourList
                     systemName={props.system.name}
+                    lightTime={settings.layers.lightTime}
                     stars={neighbours()}
                     shown={stars().ids.length}
                     catalogued={stars().catalogued}
@@ -669,7 +673,8 @@ export function SystemViewer(props: {
                 />
               </Show>
               <Show when={panel() === 'info'}>
-                <InfoPanel system={props.system} focusId={focusId()} />
+                <InfoPanel system={props.system} focusId={focusId()} lightTime={settings.layers.lightTime}
+                  parentAu={snapshot()?.parentAu?.[focusId()]} />
               </Show>
             </div>
             <div class="sh-camera panel">
@@ -720,9 +725,19 @@ export function SystemViewer(props: {
                 <Glyph name="expand" />
               </button>
             </div>
-            <div class="sh-scale">
-              <ScaleBar snapshot={snapshot()} logarithmic={distance() === 'log'} />
+            <div class={['sh-scale', { 'is-light': settings.layers.lightTime }]}>
+              <ScaleBar snapshot={snapshot()} logarithmic={distance() === 'log'} lightTime={settings.layers.lightTime} />
             </div>
+            <Show when={props.system.id === 'sol' && settings.layers.currentSheet && !mapActive() &&
+              (snapshot()?.viewAu ?? 0) >= 70 && (snapshot()?.viewAu ?? 0) < 2000}>
+              <div class="sh-shell-key sh-wind-key" aria-label="Modelled solar wind">
+                <span class="text-fuchsia-200">Shock ≈ {formatDistance(TERMINATION_SHOCK_AU, settings.layers.lightTime)}</span>
+                <span class="text-cyan-200">Heliopause ≈ {formatDistance(HELIOPAUSE_AU, settings.layers.lightTime)}</span>
+                <Show when={snapshot()?.windDays} fallback={<span>Wind history incomplete</span>}>
+                  {(days) => <span>Model wind ≈ {Math.round(days())} days</span>}
+                </Show>
+              </div>
+            </Show>
             <Show when={mapActive() && (settings.layers.mapClouds || settings.layers.mapWind)}>
               <div class="sh-shell-key" aria-label="Stellar shell key">
                 <Show when={settings.layers.mapClouds}><span class="text-sky-300">Oort clouds</span></Show>

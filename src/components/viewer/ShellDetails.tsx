@@ -1,7 +1,7 @@
 import { Show, createMemo } from 'solid-js';
 
 import { LY_AU } from '~/lib/astro/constants';
-import { formatNumber } from '~/lib/astro/format';
+import { formatLightRange, formatLightTime, formatNumber } from '~/lib/astro/format';
 import { stellarShells } from '~/lib/astro/stellar-shells';
 import type { StarMass } from '~/lib/astro/types';
 
@@ -16,6 +16,7 @@ export function ShellDetails(props: {
   mass: StarMass | null;
   clouds: boolean;
   wind: boolean;
+  lightTime: boolean;
 }) {
   const shells = createMemo(() => stellarShells(props.id, props.mass));
   const windNote = () => {
@@ -43,13 +44,17 @@ export function ShellDetails(props: {
             <span>Oort cloud</span>
             <span class="tabular">{au(shells().innerAu)}–{au(shells().outerAu)} AU</span>
           </div>
-          <div class="tabular text-right text-muted">{ly(shells().innerAu)}–{ly(shells().outerAu)} ly</div>
+          <div class="tabular text-right text-muted">
+            {props.lightTime ? formatLightRange(shells().innerAu, shells().outerAu, 2)
+              : ly(shells().innerAu) + '–' + ly(shells().outerAu) + ' ly'}
+          </div>
           <p class="mt-0.5 text-subtle">{cloudNote()}</p>
         </Show>
         <Show when={props.wind}>
           <div class="mt-2 flex justify-between gap-2 text-amber-300">
             <span>{props.id === 'sol' ? 'Heliosphere' : 'Astrosphere'}</span>
-            <span class="tabular">{shells().windAu} AU · {ly(shells().windAu)} ly</span>
+            <span class="tabular">{shells().windAu} AU · {props.lightTime
+              ? formatLightTime(shells().windAu) : ly(shells().windAu) + ' ly'}</span>
           </div>
           <p class="mt-0.5 text-subtle">{windNote()}</p>
         </Show>

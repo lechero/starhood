@@ -9,6 +9,7 @@ import type { MapLayers } from './layers';
 import { StarFieldLayer } from './starfield';
 
 const layers: MapLayers = {
+  lightTime: false,
   mapNames: true, mapStalks: true, mapSolLine: true, mapRings: true,
   mapClouds: true, mapWind: true, mapWindEnlarged: true,
 };

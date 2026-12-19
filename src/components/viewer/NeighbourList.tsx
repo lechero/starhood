@@ -1,11 +1,13 @@
 import { For, Show } from 'solid-js';
 
-import { formatNumber } from '~/lib/astro/format';
+import { LY_AU } from '~/lib/astro/constants';
+import { formatLightTime, formatNumber } from '~/lib/astro/format';
 import type { Neighbour } from './neighbours';
 
 /** The star systems nearest the one being viewed. Shown in place of the body list once the view is out among them. */
 export function NeighbourList(props: {
   systemName: string;
+  lightTime: boolean;
   stars: Neighbour[];
   /** How many systems are drawn, and how many the catalog can place in all. */
   shown: number;
@@ -55,8 +57,8 @@ export function NeighbourList(props: {
                   {star.planets}
                 </span>
               </Show>
-              <span class="tabular w-12 flex-none text-right text-[10px] text-subtle">
-                {formatNumber(star.distanceLy)} ly
+              <span class="tabular min-w-12 flex-none text-right text-[10px] text-subtle">
+                {props.lightTime ? formatLightTime(star.distanceLy * LY_AU) : formatNumber(star.distanceLy) + ' ly'}
               </span>
             </button>
           )}

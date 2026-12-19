@@ -1,6 +1,7 @@
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Match, Show, Switch, createMemo, createSignal } from 'solid-js';
 
 import { ChevronIcon, Glyph } from '~/components/ui/icons';
+import { formatLightDuration } from '~/lib/astro/format';
 import type { Body, StarSystem } from '~/lib/astro/types';
 
 const byDistance = (a: Body, b: Body) => (a.orbit?.a ?? 0) - (b.orbit?.a ?? 0);
@@ -8,6 +9,7 @@ const byDistance = (a: Body, b: Body) => (a.orbit?.a ?? 0) - (b.orbit?.a ?? 0);
 export function BodyList(props: {
   system: StarSystem;
   focusId: string;
+  parentAu?: Record<string, number>;
   onFocus: (id: string) => void;
   onCollapse: () => void;
   onStars?: () => void;
@@ -30,6 +32,11 @@ export function BodyList(props: {
         <span class="truncate">{props.system.id === 'sol' ? 'Solar System' : props.system.name}</span>
         <Glyph name="panel" size={17} />
       </button>
+      <Show when={props.parentAu}>
+        <p class="px-4 pt-2 text-[11px] text-subtle">
+          Light time from the star<span class="block">For moons, from their planet</span>
+        </p>
+      </Show>
       <div class="sh-body-scroll">
         <For each={rows()}>
           {(body) => {
@@ -39,10 +46,12 @@ export function BodyList(props: {
             const open = () => props.focusId === body.id || parent() === body.id;
             return (
               <>
-                <Row body={body} active={props.focusId === body.id} moons={moons().length} onFocus={props.onFocus} />
+                <Row body={body} active={props.focusId === body.id} moons={moons().length}
+                  parentAu={props.parentAu?.[body.id]} onFocus={props.onFocus} />
                 <Show when={open()}>
                   <For each={moons()}>
-                    {(moon) => <Row body={moon} active={props.focusId === moon.id} nested onFocus={props.onFocus} />}
+                    {(moon) => <Row body={moon} active={props.focusId === moon.id} nested
+                      parentAu={props.parentAu?.[moon.id]} onFocus={props.onFocus} />}
                   </For>
                 </Show>
               </>
@@ -76,7 +85,14 @@ export function BodyList(props: {
   );
 }
 
-function Row(props: { body: Body; active: boolean; nested?: boolean; moons?: number; onFocus: (id: string) => void }) {
+function Row(props: {
+  body: Body;
+  active: boolean;
+  nested?: boolean;
+  moons?: number;
+  parentAu?: number;
+  onFocus: (id: string) => void;
+}) {
   return (
     <button
       type="button"
@@ -86,19 +102,18 @@ function Row(props: { body: Body; active: boolean; nested?: boolean; moons?: num
     >
       <span class="sh-sphere" data-id={props.body.id} style={{ '--planet': props.body.color }} aria-hidden="true" />
       <span class="flex-1 truncate">{props.body.name}</span>
-      <Show
-        when={props.active}
-        fallback={
-          <Show when={props.moons}>
-            <span class="sh-moon-count" title={`${props.moons} moons listed`}>
-              <i />
-              {props.moons}
-            </span>
-          </Show>
-        }
-      >
-        <Glyph name="focus" size={15} />
-      </Show>
+      <Switch>
+        <Match when={props.parentAu}>
+          {(au) => <span class="tabular shrink-0 text-[11px] text-accent">{formatLightDuration(au())}</span>}
+        </Match>
+        <Match when={props.active}><Glyph name="focus" size={15} /></Match>
+        <Match when={props.moons}>
+          <span class="sh-moon-count" title={`${props.moons} moons listed`}>
+            <i />
+            {props.moons}
+          </span>
+        </Match>
+      </Switch>
     </button>
   );
 }

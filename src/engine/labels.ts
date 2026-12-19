@@ -1,6 +1,8 @@
 export interface LabelSpec {
   id: string;
   text: string;
+  /** Alternate distance text. Leave names and other interactive labels alone. */
+  lightText?: string;
   /** Styling hook: a body kind, or `region`. */
   kind: string;
   /** Lower wins when labels collide. */
@@ -40,6 +42,7 @@ export class LabelLayer {
   private order: number[] = [];
   private focus = -1;
   private readonly caps = new Map<string, number>();
+  private lightTime = false;
   enabled = true;
 
   constructor(
@@ -64,7 +67,8 @@ export class LabelLayer {
         el.title = spec.title ?? `Focus ${spec.text}`;
         el.addEventListener('click', () => this.onPick(spec.id));
       }
-      el.append(document.createElement('i'), spec.text);
+      const text = this.lightTime ? spec.lightText ?? spec.text : spec.text;
+      el.append(document.createElement('i'), text);
       if (spec.badge) {
         const badge = document.createElement('b');
         badge.textContent = spec.badge;
@@ -74,7 +78,7 @@ export class LabelLayer {
       this.slots.push({
         el,
         spec,
-        width: spec.text.length * 6.4 + 16 + (spec.badge ? spec.badge.length * 6 + 8 : 0),
+        width: text.length * 6.4 + 16 + (spec.badge ? spec.badge.length * 6 + 8 : 0),
         x: 0,
         y: 0,
         r: 0,
@@ -88,6 +92,17 @@ export class LabelLayer {
     this.host.append(fragment);
     this.order = this.sortOrder();
     return base;
+  }
+
+  setLightTime(enabled: boolean) {
+    if (enabled === this.lightTime) return;
+    this.lightTime = enabled;
+    for (const slot of this.slots) {
+      if (!slot.spec.lightText) continue;
+      const text = enabled ? slot.spec.lightText : slot.spec.text;
+      slot.el.childNodes[1].nodeValue = text;
+      slot.width = text.length * 6.4 + 16;
+    }
   }
 
   /** The star field is always appended last and can be upgraded from the bundled sky. */

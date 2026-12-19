@@ -46,7 +46,8 @@ import {
 } from 'three';
 
 import { AU_KM, DAYS_PER_YEAR, DEG, J2000, LY_AU, SECONDS_PER_DAY, SUN_MASS_KG, TAU } from '../lib/astro/constants';
-import { formatDistance, formatNumber } from '../lib/astro/format';
+import { formatDistance, formatLightRange, formatLightTime, formatNumber } from '../lib/astro/format';
+import { lightRings, lightScaleStep } from '../lib/astro/light-time';
 import { SystemLayout } from '../lib/astro/layout';
 import { displayDistance, localScale, niceBelow, trueDistance } from '../lib/astro/scale';
 import type { StarField, StarSystem } from '../lib/astro/types';
@@ -82,6 +83,9 @@ export interface EngineSnapshot {
   /** 0 while the view is inside the system, rising to 1 once it is out among the neighbouring stars. */
   neighbourhood: number;
   mapActive: boolean;
+  /** Model wind age at the heliopause. Null when older wind data are missing. */
+  windDays: number | null;
+  parentAu?: Record<string, number>;
 }
 
 export interface EngineOptions {
@@ -518,15 +522,20 @@ export function createEngine(options: EngineOptions): Engine {
     };
   });
 
-  // ── Decade grid: 0.1, 1, 10 … AU rings that make the scale legible ───────
+  // ── The grid follows round intervals in the active distance units. ──────
   const gridGroup = new Group();
   frame.add(gridGroup);
-  const gridRings: { line: LineLoop; au: number }[] = [];
+  const gridRings: { line: LineLoop; au: number; light: boolean }[] = [];
   {
     const first = Math.floor(Math.log10(Math.max(layout.d0 * 4, 1e-4)));
     const last = Math.ceil(Math.log10(layout.extentAu));
     for (let p = first; p <= last; p++) {
-      gridRings.push(makeRing(Math.pow(10, p), '#9aa4b2', 0.2, 0, gridGroup));
+      gridRings.push({ ...makeRing(Math.pow(10, p), '#9aa4b2', 0.2, 0, gridGroup), light: false });
+    }
+    // Include the cloud views of systems whose catalogued orbits are very compact.
+    for (const au of lightRings(Math.max(layout.extentAu, LY_AU))) {
+      if (au < layout.nodes[0].body.radiusKm / AU_KM) continue;
+      gridRings.push({ ...makeRing(au, '#7ce0ff', 0.28, 0, gridGroup), light: true });
     }
   }
 
@@ -545,14 +554,16 @@ export function createEngine(options: EngineOptions): Engine {
         region.kind === 'boundary'
           ? `${region.name} · ${formatNumber(region.outerAu)} AU`
           : `${region.name} · ${formatNumber(region.innerAu)}–${formatNumber(region.outerAu)} AU`,
+      lightText: region.name + ' · ' + (region.kind === 'boundary'
+        ? formatLightTime(region.outerAu) : formatLightRange(region.innerAu, region.outerAu)),
       kind: 'region',
       priority: KIND_PRIORITY.region,
       interactive: false,
     })),
     ...gridRings.map((ring) => ({
       id: `grid-${ring.au}`,
-      text: formatDistance(ring.au),
-      kind: 'region',
+      text: formatDistance(ring.au, ring.light),
+      kind: ring.light ? 'light-ring' : 'region',
       priority: KIND_PRIORITY.region + 1,
       interactive: false,
     })),
@@ -566,6 +577,7 @@ export function createEngine(options: EngineOptions): Engine {
     options.onPick(id);
   });
   labelLayer.setFocus(focus);
+  labelLayer.setLightTime(layers.lightTime);
 
   /** A ring and a name that follow one star: the selected one, and the one under the pointer. */
   const makeTag = (kind: string) => {
@@ -587,7 +599,7 @@ export function createEngine(options: EngineOptions): Engine {
     }
     if (el.dataset.star !== stars.ids[star]) {
       el.dataset.star = stars.ids[star];
-      el.lastElementChild!.textContent = `${stars.names[star]} · ${formatDistance(stars.distAu[star])}`;
+      el.lastElementChild!.textContent = `${stars.names[star]} · ${formatDistance(stars.distAu[star], layers.lightTime)}`;
     }
     el.style.display = '';
     el.style.transform = `translate(${x.toFixed(1)}px,${starScreen[star * 2 + 1].toFixed(1)}px)`;
@@ -831,11 +843,13 @@ export function createEngine(options: EngineOptions): Engine {
     );
     if (!isSol) {
       const { cloudReference, outerAu, windReference, windAu } = layer.shells.focus;
-      const edge = (au: number, reference: boolean) =>
-        (reference ? 'Solar reference' : 'Estimate') + ' · ' + formatNumber(Number(au.toPrecision(2))) + ' AU';
+      const edge = (name: string, au: number, reference: boolean) => {
+        const prefix = name + (reference ? ' · Solar reference · ' : ' · Estimate · ');
+        return { text: prefix + formatNumber(Number(au.toPrecision(2))) + ' AU', lightText: prefix + formatLightTime(au, 2) };
+      };
       shellLabelBase = labelLayer.add([
-        { id: 'wind', text: 'Astrosphere · ' + edge(windAu, windReference), kind: 'wind', priority: 6, interactive: false },
-        { id: 'cloud', text: 'Oort cloud · ' + edge(outerAu, cloudReference), kind: 'cloud', priority: 6, interactive: false },
+        { id: 'wind', ...edge('Astrosphere', windAu, windReference), kind: 'wind', priority: 6, interactive: false },
+        { id: 'cloud', ...edge('Oort cloud', outerAu, cloudReference), kind: 'cloud', priority: 6, interactive: false },
       ]);
     }
     starOpacity = immediate ? 1 : 0;
@@ -1227,7 +1241,9 @@ export function createEngine(options: EngineOptions): Engine {
       const opacity = showSheet ? smoothstep(0.03, 0.25, D / layout.display(1)) * (1 - neighbourhood) : 0;
       sheet.mesh.visible = opacity > 0;
       // Share the Sun's phase, including its anti-strobe cap at high time rates.
-      if (sheet.mesh.visible) sheet.update(visuals[0].spin, layers.sheetTiltDeg, D, opacity, layers.sheetHistory);
+      if (sheet.mesh.visible) {
+        sheet.update(visuals[0].spin, layers.sheetTiltDeg, D, opacity, layers.sheetHistory, reachAu);
+      }
     }
     regionGroup.visible = !flight && !mapActive && layers.regions;
     gridGroup.visible = !flight && !mapActive && layers.grid;
@@ -1257,7 +1273,13 @@ export function createEngine(options: EngineOptions): Engine {
         regionGroup.visible && (layers.grid || reachAu > system.regions[visual.index].outerAu * 0.65),
       );
     }
-    gridRings.forEach((ring, n) => placeRingLabel(gridLabelBase + n, ring.line.scale.x, 22, gridGroup.visible));
+    const lightExtent = Math.min(systemEdge(), Math.max(layout.extentAu, stars?.shells.focus.outerAu ?? 0));
+    gridRings.forEach((ring, n) => {
+      ring.line.visible = ring.light === layers.lightTime && (!ring.light || ring.au <= lightExtent);
+      // Start on the left on phones so a spelled-out light unit fits beside the ring.
+      const azimuth = ring.light && width < 600 ? 202 : 22;
+      placeRingLabel(gridLabelBase + n, ring.line.scale.x, azimuth, gridGroup.visible && ring.line.visible);
+    });
 
     // 6. Neighbouring stars: where each is on screen, and which are named.
     if (stars && flight) {
@@ -1378,7 +1400,12 @@ export function createEngine(options: EngineOptions): Engine {
       reportFlight(flight.snapshot());
     } else if (!flight && (now - lastSnapshot > 120 || scaleSettled)) {
       lastSnapshot = now;
-      options.onSnapshot({ jd, mapActive, neighbourhood: Math.round(neighbourhood * 100) / 100, ...measureScale(D) });
+      options.onSnapshot({
+        jd, mapActive, neighbourhood: Math.round(neighbourhood * 100) / 100,
+        windDays: sheet?.mesh.visible ? sheet.travelDays : null,
+        parentAu: layers.lightTime && !mapActive ? layout.parentDistancesAu() : undefined,
+        ...measureScale(D),
+      });
     }
   };
 
@@ -1398,8 +1425,8 @@ export function createEngine(options: EngineOptions): Engine {
       neighbourhood >= 1 ? layout.display(systemEdge()) / systemEdge() : localScale(df, layout.d0, blend.distance);
     // A round number in whichever unit the length will be shown in.
     const raw = (120 * unitsPerPx) / local;
-    const au =
-      raw < 0.01 ? niceBelow(raw * AU_KM) / AU_KM : raw >= 20_000 ? niceBelow(raw / LY_AU) * LY_AU : niceBelow(raw);
+    const au = layers.lightTime ? lightScaleStep(raw)
+      : raw < 0.01 ? niceBelow(raw * AU_KM) / AU_KM : raw >= 20_000 ? niceBelow(raw / LY_AU) * LY_AU : niceBelow(raw);
     return { scaleBar: { px: (au * local) / unitsPerPx, au }, viewAu };
   };
 
@@ -1642,6 +1669,13 @@ export function createEngine(options: EngineOptions): Engine {
       wake();
     },
     setLayers(next) {
+      if (next.lightTime !== layers.lightTime) {
+        labelLayer.setLightTime(next.lightTime);
+        delete selectedTag.dataset.star;
+        delete hoverTag.dataset.star;
+      }
+      // A paused view may draw just once after a unit or wind model change.
+      lastSnapshot = -Infinity;
       layers = { ...next };
       wake();
     },

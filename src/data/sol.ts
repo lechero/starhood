@@ -564,7 +564,7 @@ export const solView = {
     { label: 'Inner planets', au: 1.8 },
     { label: 'Planets', au: 32 },
     { label: 'Kuiper belt', au: 55 },
-    { label: 'Heliopause', au: 140 },
+    { label: 'Heliopause', au: HELIOPAUSE_AU, shell: 'currentSheet' as const },
     { label: 'Oort cloud', au: 110_000 },
   ],
 };

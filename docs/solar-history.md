@@ -1,6 +1,18 @@
 # Solar history in the Sol explorer
 
-In **Layers → Heliospheric current sheet**, choose **Solar history**. The slider and the two comparison buttons set the whole simulation date and pause playback. Resume in either direction with the time bar. **Manual** keeps the chosen tilt and a steady 400 km/s wind.
+In **Layers → Heliospheric current sheet**, choose **Solar history**. The slider and the two comparison buttons set the whole simulation date and pause playback. Resume in either direction with the time bar. **Manual** keeps the chosen tilt and starts the wind at 400 km/s.
+
+## Follow the wind to the heliopause
+
+Choose **Layers → Heliopause** to turn on the sheet and frame its outer edge. **Linear** shows the change in fold spacing most clearly. **Logarithmic** keeps the inner planets visible. The pink folds turn violet and then blue through the heliosheath. The cyan rim marks the 120 AU reference surface.
+
+[NASA reports the Voyager termination shock crossings](https://science.nasa.gov/mission/voyager/interstellar-mission/) at 94 and 84 AU. We use a spherical shock at 90 AU. Beyond it we model the radial wind at 40% of its upstream speed, an illustrative simplification of the [slowing and compression in the heliosheath](https://science.nasa.gov/learn/heat/resource/components-of-the-heliosphere/). The real flow can turn, and the boundaries move. The wind time on the map is an estimate based on that model. When the archive runs out partway through the calculation, the folds stop there and the viewer reports incomplete history.
+
+## Compare with light
+
+**Layers → Light travel time** changes the ruler, distance rings and readouts in both the system and neighbourhood views. Light crosses 120 AU in about 16.6 hours, compared with about 714 days for the manual wind model. The ruler uses the [SI vacuum speed of light](https://www.nist.gov/pml/special-publication-330/sp-330-section-2) and the true separation at the simulation date. The object list shows one-way times from the star to each planet and from a planet to its moons. Enlarging bodies or displaying a logarithmic map leaves those times unchanged.
+
+## Comparing solar activity
 
 The two dates sample [NASA's comparison of solar minimum and maximum](https://science.nasa.gov/svs/nasa-noaa-announce-that-the-sun-has-reached-the-solar-maximum-period/). They illustrate those periods. Neither date identifies the exact instant of an extremum.
 

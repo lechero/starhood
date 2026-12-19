@@ -43,6 +43,7 @@ export function NeighbourhoodPanel(props: {
         </For>
       </div>
       <div class="mt-3 border-y border-line py-2">
+        <Toggle label="Light travel time" checked={props.layers.lightTime} onChange={(on) => props.onLayer('lightTime', on)} />
         <Toggle label="Star names" checked={props.layers.mapNames} onChange={(on) => props.onLayer('mapNames', on)} />
         <Toggle label="Distance rings" checked={props.layers.mapRings} onChange={(on) => props.onLayer('mapRings', on)} />
         <Toggle label="Height lines" checked={props.layers.mapStalks} onChange={(on) => props.onLayer('mapStalks', on)} />
@@ -75,7 +76,7 @@ export function NeighbourhoodPanel(props: {
         </Show>
       </div>
       <ShellDetails id={props.id} name={props.name} stars={props.stars}
-        mass={props.mass} clouds={props.layers.mapClouds} wind={props.layers.mapWind} />
+        mass={props.mass} clouds={props.layers.mapClouds} wind={props.layers.mapWind} lightTime={props.layers.lightTime} />
     </section>
   );
 }

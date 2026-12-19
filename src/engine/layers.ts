@@ -1,4 +1,6 @@
 export interface MapLayers {
+  /** Shared with the system view, independent of linear/logarithmic projection. */
+  lightTime: boolean;
   mapNames: boolean;
   mapRings: boolean;
   mapStalks: boolean;
@@ -24,6 +26,7 @@ export interface Layers extends MapLayers {
 
 /** Explorer defaults. Other views override only the layers they use. */
 export const DEFAULT_LAYERS: Layers = {
+  lightTime: false,
   orbits: true,
   labels: true,
   regions: true,
