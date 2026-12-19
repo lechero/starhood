@@ -140,3 +140,35 @@
   .lv-away { top: 46px; white-space: normal; width: min(340px, 92vw); }
   .lv-clock-note, .lv-clock .sh-divider { display: none; }
 }
+
+/* The powers' ships (TrafficCard.tsx, living-forces.ts). */
+.lv-forces { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lv-stack { display: flex; flex-direction: column; gap: 8px; }
+.lv-rows { display: flex; flex-direction: column; margin: 0 -8px; }
+.lv-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 7px;
+  text-align: left;
+}
+.lv-row:hover { background: rgb(255 255 255 / 0.05); }
+.lv-row > svg { flex: none; color: #ffb454; }
+.lv-row-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.lv-row-name { font-size: 12px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-row-sub { font-size: 11px; color: var(--color-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-row-end { font-size: 11px; color: var(--color-muted); white-space: nowrap; }
+.lv-flag { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.06); }
+.lv-security-box .lv-rows { margin: -4px -6px; }
+.lv-plot { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--color-muted); }
+.lv-plot svg { flex: none; color: var(--color-subtle); }
+.lv-plot[data-plot='plotted'] svg { color: #7deaff; }
+.lv-ships { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.lv-ships li { display: flex; justify-content: space-between; gap: 10px; }
+.lv-ships li span:last-child { color: var(--color-subtle); }
+/* Stacked cards stop above the camera controls, which sit at the bottom right. */
+@media (min-width: 760px) {
+  .lv-viewer .sh-detail { max-height: calc(100% - 196px); }
+}

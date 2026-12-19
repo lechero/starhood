@@ -8,7 +8,9 @@ import { PORTS, PORT_IDS, type PortId } from '~/lib/world/ports';
 import { type PortSecurity, SecurityMap } from '~/lib/world/security';
 import { livingSol } from '~/lib/world/system';
 import { CareerStore, type SaveState, type SessionInfo, fetchSession, signInAsTestCaptain, signOut, writeGuest } from './career-sync';
+import { LivingForces } from './living-forces';
 import { CaptainCard, PortCard, PortList, PowersCard, SolClock } from './panels';
+import { PortForces, TrafficCard } from './TrafficCard';
 import './living.css';
 
 /** Wide enough for the belt: Pallas reaches 3.4 AU from the Sun. */
@@ -58,18 +60,23 @@ export function LivingSol() {
   const [failure, setFailure] = createSignal('');
   const [security, setSecurity] = createSignal<PortSecurity[]>([]);
   const [port, setPort] = createSignal<PortId | null>(null);
-  const [panel, setPanel] = createSignal<'captain' | 'powers' | 'port' | null>(
+  const [panel, setPanel] = createSignal<'captain' | 'powers' | 'port' | 'traffic' | null>(
     typeof window !== 'undefined' && window.innerWidth < 760 ? null : 'captain',
   );
   const [listOpen, setListOpen] = createSignal<boolean | null>(null);
   const [notice, setNotice] = createSignal('');
+  const [squadron, setSquadron] = createSignal<string | null>(null);
+  /** The date the panels last looked at the powers' ships: once a second. */
+  const [watchJd, setWatchJd] = createSignal(0);
 
   // Plain values the save path reads: signals lag their writes until the next microtask.
   let current: Career | null = null;
   let store: CareerStore | null = null;
   let lastJd = 0;
   let lastAt = 0;
-  const securityMap = new SecurityMap(livingSol);
+  // The powers' ships, watched from wherever the player's ship is docked.
+  const forces = new LivingForces(() => current?.ships[0].dockedAt ?? null);
+  const securityMap = new SecurityMap(livingSol, forces.schedule);
 
   const update = (next: Career) => {
     current = next;
@@ -88,7 +95,11 @@ export function LivingSol() {
     engine()?.setJd(jd);
   };
   const refreshSecurity = () => {
-    if (current) setSecurity(securityMap.at(nowJd(), current.relations));
+    if (!current) return;
+    const jd = nowJd();
+    setSecurity(securityMap.at(jd, current.relations));
+    forces.promote(jd);
+    setWatchJd(jd);
   };
   const byPort = createMemo(() => new Map(security().map((s) => [s.port, s])));
 
@@ -154,6 +165,7 @@ export function LivingSol() {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
       void store?.save(true);
+      forces.dispose();
     };
   });
 
@@ -167,6 +179,11 @@ export function LivingSol() {
       const canvas = document.createElement('canvas');
       canvas.className = 'sh-canvas';
       viewport.insertBefore(canvas, labels);
+      const overlay = document.createElement('canvas');
+      overlay.className = 'lv-forces';
+      overlay.setAttribute('aria-hidden', 'true');
+      viewport.insertBefore(overlay, labels);
+      let removeOverlay: (() => void) | undefined;
       import('~/engine')
         .then(({ createEngine }) => {
           if (disposed) return;
@@ -191,6 +208,7 @@ export function LivingSol() {
             onPick: pickBody,
             onPickStar() {},
           });
+          removeOverlay = instance.addOverlay(forces.overlay(overlay, selectSquadron));
           setEngine(instance);
           requestAnimationFrame(() => requestAnimationFrame(() => (canvas.dataset.live = '')));
         })
@@ -200,8 +218,10 @@ export function LivingSol() {
         });
       return () => {
         disposed = true;
+        removeOverlay?.();
         instance?.dispose();
         canvas.remove();
+        overlay.remove();
         setEngine(null);
       };
     },
@@ -225,7 +245,16 @@ export function LivingSol() {
     setPort(null);
     engine()?.setFocus(id);
   }
-  const togglePanel = (next: 'captain' | 'powers') => {
+  function selectSquadron(id: string | null) {
+    forces.selected = id;
+    setSquadron(id);
+    if (id) {
+      closePanels();
+      setPanel('traffic');
+      forces.promote(nowJd());
+    }
+  }
+  const togglePanel = (next: 'captain' | 'powers' | 'traffic') => {
     const open = panel() !== next;
     closePanels();
     setPanel(open ? next : null);
@@ -348,6 +377,14 @@ export function LivingSol() {
               >
                 <Glyph name="shield" size={16} /> Powers
               </button>
+              <button
+                type="button"
+                class="sh-tool panel"
+                aria-pressed={panel() === 'traffic' ? 'true' : 'false'}
+                onClick={() => togglePanel('traffic')}
+              >
+                <Glyph name="radar" size={16} /> Traffic
+              </button>
             </div>
 
             <div class="sh-detail">
@@ -369,14 +406,37 @@ export function LivingSol() {
               </Show>
               <Show when={panel() === 'port' && port()}>
                 {(id) => (
-                  <PortCard
-                    port={id()}
-                    security={byPort().get(id())}
-                    standing={PORTS[id()].owner ? c().standing[PORTS[id()].owner!] : 0}
-                    bodyName={bodyName(PORTS[id()].bodyId)}
-                    onClose={() => setPanel(null)}
-                  />
+                  <div class="lv-stack">
+                    <PortCard
+                      port={id()}
+                      security={byPort().get(id())}
+                      standing={PORTS[id()].owner ? c().standing[PORTS[id()].owner!] : 0}
+                      bodyName={bodyName(PORTS[id()].bodyId)}
+                      onClose={() => setPanel(null)}
+                    />
+                    <PortForces
+                      forces={forces}
+                      jd={watchJd()}
+                      port={id()}
+                      present={byPort().get(id())?.present ?? []}
+                      onSelect={selectSquadron}
+                    />
+                  </div>
                 )}
+              </Show>
+              <Show when={panel() === 'traffic'}>
+                <TrafficCard
+                  forces={forces}
+                  jd={watchJd()}
+                  selected={squadron()}
+                  playerPort={c().ships[0].dockedAt}
+                  onSelect={selectSquadron}
+                  onFocusPort={selectPort}
+                  onClose={() => {
+                    selectSquadron(null);
+                    setPanel(null);
+                  }}
+                />
               </Show>
             </div>
 

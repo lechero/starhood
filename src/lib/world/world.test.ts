@@ -8,7 +8,6 @@ import { planCourse } from '../flight/navigation';
 import { FlightSimulation } from '../flight/simulation';
 import { AWAY_RATE, STARTER_PORT, newCareer, parseCareer, resumeCareer, worldJd } from './career';
 import {
-  FACTIONS,
   FACTION_IDS,
   canFlare,
   disposition,
@@ -17,8 +16,9 @@ import {
   relation,
   standingTier,
 } from './factions';
+import { SQUADRONS } from './forces';
 import { PORTS, PORT_IDS } from './ports';
-import { SecurityMap, flightSeconds, guardsAt, levelFor } from './security';
+import { SecurityMap, flightSeconds, levelFor } from './security';
 import { livingSol } from './system';
 
 const DEC_2026 = jdFromIso('2026-12-18T00:00:00Z');
@@ -28,9 +28,10 @@ describe('the living Sol', () => {
     for (const id of PORT_IDS) expect(livingSol.bodies.some((b) => b.id === PORTS[id].bodyId)).toBe(true);
   });
 
-  it('gives every force a real port and every port a known owner', () => {
-    for (const id of FACTION_IDS) {
-      for (const force of FACTIONS[id].forces) expect(PORT_IDS).toContain(force.base);
+  it('gives every squadron a real port and power, and every port a known owner', () => {
+    for (const s of SQUADRONS) {
+      expect(PORT_IDS).toContain(s.base);
+      expect(FACTION_IDS).toContain(s.faction);
     }
     for (const id of PORT_IDS) {
       const owner = PORTS[id].owner;
@@ -105,8 +106,9 @@ describe('security is travel time', () => {
     expect(levelFor(60, 0)).toBe('low');
     expect(levelFor(60, 8)).toBe('medium');
     expect(levelFor(null, 8)).toBe('none');
-    expect(guardsAt('occator')).toBeGreaterThanOrEqual(3);
-    expect(guardsAt('psyche-deep')).toBe(0);
+    const security = Object.fromEntries(new SecurityMap().at(DEC_2026, initialRelations()).map((s) => [s.port, s]));
+    expect(security.occator.guards).toBeGreaterThanOrEqual(3);
+    expect(security['pallas-freehold'].guards).toBe(0);
   });
 });
 
