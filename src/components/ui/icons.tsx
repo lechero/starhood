@@ -83,6 +83,7 @@ const paths = {
   up: 'M12 20V4m-7 7 7-7 7 7',
   reverse: 'M12 4v16m-7-7 7 7 7-7',
   panel: 'M3 5h18v14H3zM9 5v14',
+  jobs: 'M9 4h6v3H9zM9 5.5H5V21h14V5.5h-4M8.5 12h7M8.5 16h4.5',
 };
 
 export function Glyph(props: { name: keyof typeof paths; size?: number }) {

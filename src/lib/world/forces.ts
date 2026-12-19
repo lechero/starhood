@@ -72,6 +72,8 @@ export interface Squadron {
   ships: Ship[];
   /** A navy's main formation, which answers calls for help. Pickets do not. */
   taskGroup?: boolean;
+  /** A task group that never leaves its home orbit, not even to answer a call. */
+  homeGuard?: boolean;
   /** Raiders run dark: no transponder, silent engines when coasting. */
   dark?: boolean;
   /** What it is doing, in a few words. */
@@ -99,6 +101,7 @@ export const SQUADRONS: Squadron[] = [
     role: 'navy',
     base: 'highport',
     taskGroup: true,
+    homeGuard: true,
     duty: 'Holds Earth orbit.',
     ships: [...ships('Carrier', 'EAS Concord'), ...ships('Cruiser', 'EAS Tenacity'), ...ships('Destroyer', 'EAS Larkspur')],
   },
@@ -132,7 +135,7 @@ export const SQUADRONS: Squadron[] = [
     role: 'navy',
     base: 'highport',
     taskGroup: true,
-    duty: 'Holds Earth orbit in reserve.',
+    duty: 'Holds Earth orbit in reserve, ready to answer a call.',
     ships: [...ships('Cruiser', 'EAS Ardent'), ...ships('Destroyer', 'EAS Harrier'), ...ships('Frigate', 'EAS Petrel')],
   },
   {
@@ -163,6 +166,7 @@ export const SQUADRONS: Squadron[] = [
     role: 'navy',
     base: 'phobos-yard',
     taskGroup: true,
+    homeGuard: true,
     duty: 'Holds Mars orbit.',
     ships: [...ships('Cruiser', 'MCS Tharsis'), ...ships('Destroyer', 'MCS Arsia', 'MCS Pavonis')],
   },
@@ -319,7 +323,7 @@ export const SQUADRONS: Squadron[] = [
     ships: ships('Frigate', 'Magpie', 'Jackdaw', 'Rook'),
     itinerary: {
       period: 300,
-      offset: 20,
+      offset: 280,
       drive: 2,
       legs: [
         { from: 'pallas-freehold', to: 'psyche-deep', day: 0 },
@@ -339,7 +343,7 @@ export const SQUADRONS: Squadron[] = [
     ships: ships('Frigate', 'Lurcher', 'Whippet', 'Saluki'),
     itinerary: {
       period: 300,
-      offset: 120,
+      offset: 20,
       drive: 2,
       legs: [
         { from: 'pallas-freehold', to: 'occator', day: 0 },
@@ -359,7 +363,7 @@ export const SQUADRONS: Squadron[] = [
     ships: [...ships('Destroyer', 'Brass Tack'), ...ships('Frigate', 'Ten Penny', 'Rivet', 'Nail Gun')],
     itinerary: {
       period: 300,
-      offset: 220,
+      offset: 15,
       drive: 2,
       legs: [
         { from: 'pallas-freehold', to: 'rheasilvia', day: 0 },
@@ -436,6 +440,30 @@ export interface LegRun {
   end: Vec3;
   /** Seconds of burn at each end. */
   burn: number;
+  /** Set on a leg flown off the timetable: the sortie it belongs to. */
+  sortie?: string;
+}
+
+/**
+ * Legs flown off the timetable, in answer to an event: a navy task group
+ * answering a raid, or raiders leaving before it gets there. From the first
+ * leg's departure until `release`, the sortie decides where the squadron is;
+ * after that its timetable does again, and must find it where it left it.
+ */
+export interface Sortie {
+  id: string;
+  squadron: Squadron;
+  /** Why it flies, in a few words: shown instead of the squadron's usual duty. */
+  purpose: string;
+  legs: LegRun[];
+  release: number;
+}
+
+export interface SortiePlan {
+  from: PortId;
+  to: PortId;
+  depart: number;
+  drive: number;
 }
 
 export type Status =
@@ -467,6 +495,17 @@ export class ForceSchedule {
     return [centre[0] + STANDOFF_KM * Math.cos(angle), centre[1] + STANDOFF_KM * Math.sin(angle), centre[2]];
   }
 
+  /** A leg leaving `from` at `depart`, with the planner's flight time for the range at departure. */
+  private makeLeg(s: Squadron, key: string, from: PortId, to: PortId, depart: number, drive: number) {
+    this.layout.updatePositions(depart);
+    const start = this.holdKm(s, from);
+    const target = this.holdKm(s, to);
+    const rangeKm = Math.hypot(target[0] - start[0], target[1] - start[1], target[2] - start[2]);
+    const arrive = depart + flightSeconds(rangeKm, drive) / DAY;
+    this.layout.updatePositions(arrive);
+    return { key, from, to, drive, depart, arrive, start, end: this.holdKm(s, to), burn: burnSeconds(rangeKm, drive) };
+  }
+
   run(s: Squadron, cycle: number, index: number): LegRun {
     const it = s.itinerary!;
     const count = it.legs.length;
@@ -477,33 +516,14 @@ export class ForceSchedule {
     if (cached) return cached;
     const leg = it.legs[index];
     const depart = CYCLE_ANCHOR_JD + it.offset + cycle * it.period + leg.day;
-    this.layout.updatePositions(depart);
-    const start = this.holdKm(s, leg.from);
-    const target = this.holdKm(s, leg.to);
-    const rangeKm = Math.hypot(target[0] - start[0], target[1] - start[1], target[2] - start[2]);
-    const arrive = depart + flightSeconds(rangeKm, it.drive) / DAY;
-    this.layout.updatePositions(arrive);
-    const run: LegRun = {
-      key,
-      squadron: s,
-      cycle,
-      index,
-      from: leg.from,
-      to: leg.to,
-      drive: it.drive,
-      depart,
-      arrive,
-      start,
-      end: this.holdKm(s, leg.to),
-      burn: burnSeconds(rangeKm, it.drive),
-    };
+    const run: LegRun = { squadron: s, cycle, index, ...this.makeLeg(s, key, leg.from, leg.to, depart, it.drive) };
     if (this.legs.size >= LEG_CACHE_LIMIT) this.legs.clear();
     this.legs.set(key, run);
     return run;
   }
 
-  /** The leg a squadron is flying at `jd`, or the last one it flew. */
-  legAt(s: Squadron, jd: number): LegRun | null {
+  /** The timetable's leg at `jd`, or the last one flown, whatever sorties say. */
+  private baseLegAt(s: Squadron, jd: number): LegRun | null {
     const it = s.itinerary;
     if (!it) return null;
     const t = jd - CYCLE_ANCHOR_JD - it.offset;
@@ -514,11 +534,108 @@ export class ForceSchedule {
     return this.run(s, cycle, index);
   }
 
+  /** The timetable's first leg leaving at or after `jd`. */
+  private baseFrom(s: Squadron, jd: number): LegRun | null {
+    const leg = this.baseLegAt(s, jd);
+    if (!leg) return null;
+    return leg.depart >= jd ? leg : this.run(s, leg.cycle, leg.index + 1);
+  }
+
+  // ── Sorties ─────────────────────────────────────────────────────────────
+
+  private readonly sorties = new Map<string, Sortie[]>();
+
+  /** Fly a squadron off its timetable. Legs follow one another; each leaves after the last arrives. */
+  addSortie(s: Squadron, id: string, purpose: string, plan: SortiePlan[], release: (legs: LegRun[]) => number) {
+    const legs = plan.map((p, i) => ({
+      squadron: s,
+      cycle: -1,
+      index: i,
+      sortie: id,
+      ...this.makeLeg(s, `sortie:${id}:${i}`, p.from, p.to, p.depart, p.drive),
+    }));
+    const sortie: Sortie = { id, squadron: s, purpose, legs, release: Math.max(legs.at(-1)!.arrive, release(legs)) };
+    const list = this.sorties.get(s.id) ?? [];
+    list.push(sortie);
+    list.sort((a, b) => a.legs[0].depart - b.legs[0].depart);
+    this.sorties.set(s.id, list);
+    return sortie;
+  }
+
+  /** Forget a sortie that has not flown yet, when a sooner one replaces it. */
+  dropSortie(s: Squadron, id: string) {
+    const list = this.sorties.get(s.id);
+    if (list) this.sorties.set(s.id, list.filter((x) => x.id !== id));
+  }
+
+  clearSorties() {
+    this.sorties.clear();
+  }
+
+  /** The sortie in charge of a squadron at `jd`, if any. */
+  sortieAt(s: Squadron, jd: number): Sortie | null {
+    for (const x of this.sorties.get(s.id) ?? []) if (x.legs[0].depart <= jd && jd < x.release) return x;
+    return null;
+  }
+
+  sortieOf(leg: LegRun): Sortie | null {
+    if (!leg.sortie) return null;
+    return this.sorties.get(leg.squadron.id)?.find((x) => x.id === leg.sortie) ?? null;
+  }
+
+  /** Sorties of every squadron that have begun by `jd` or begin before `until`. */
+  sortiesBetween(jd: number, until: number) {
+    const found: Sortie[] = [];
+    for (const list of this.sorties.values())
+      for (const x of list) if (x.release > jd && x.legs[0].depart <= until) found.push(x);
+    return found;
+  }
+
+  /**
+   * Whether a squadron could fly a sortie from `start` until `release` without
+   * missing its timetable: in port all that time, with nothing else ordered.
+   */
+  free(s: Squadron, start: number, release: number) {
+    for (const x of this.sorties.get(s.id) ?? []) if (x.legs[0].depart < release && start < x.release) return false;
+    const leg = this.baseLegAt(s, start);
+    if (leg && start < leg.arrive) return false;
+    const next = this.baseFrom(s, start);
+    return !next || next.depart >= release;
+  }
+
+  /** The leg a squadron is flying at `jd`, or the last one it flew. */
+  legAt(s: Squadron, jd: number): LegRun | null {
+    const sortie = this.sortieAt(s, jd);
+    if (sortie) return sortie.legs.findLast((l) => l.depart <= jd)!;
+    return this.baseLegAt(s, jd);
+  }
+
+  /** The leg a squadron flies after this one, sorties included. */
+  after(leg: LegRun): LegRun | null {
+    const s = leg.squadron;
+    const sortie = this.sortieOf(leg);
+    if (sortie && leg.index + 1 < sortie.legs.length) return sortie.legs[leg.index + 1];
+    const from = sortie ? sortie.release : leg.arrive;
+    let next = s.itinerary ? this.baseFrom(s, from) : null;
+    // A timetabled leg that would leave inside a sortie gives way to it.
+    for (const x of this.sorties.get(s.id) ?? [])
+      if (x !== sortie && x.legs[0].depart >= from && (!next || x.legs[0].depart <= next.depart)) {
+        next = x.legs[0];
+        break;
+      }
+    return next;
+  }
+
+  /** The leg flying or last flown at `jd`; for a squadron that has never left its base, the first it will fly. */
+  legOrNext(s: Squadron, jd: number): LegRun | null {
+    return this.legAt(s, jd) ?? this.sortiesBetween(jd, Infinity).find((x) => x.squadron === s)?.legs[0] ?? null;
+  }
+
   status(s: Squadron, jd: number): Status {
     const leg = this.legAt(s, jd);
-    if (!leg) return { kind: 'port', port: s.base, since: null, next: null, last: null };
+    if (!leg) return { kind: 'port', port: s.base, since: null, next: this.legOrNext(s, jd), last: null };
     if (jd < leg.arrive) return { kind: 'transit', leg };
-    return { kind: 'port', port: leg.to, since: leg.arrive, next: this.run(s, leg.cycle, leg.index + 1), last: leg };
+    return { kind: 'port', port: leg.to, since: leg.arrive, next: this.after(leg), last: leg };
   }
 
   /** Squadrons in port at `jd`, by port. Squadrons under way are in none. */
@@ -535,11 +652,8 @@ export class ForceSchedule {
   due(port: PortId, jd: number, days: number) {
     const events: { leg: LegRun; kind: 'arrives' | 'leaves'; at: number }[] = [];
     for (const s of SQUADRONS) {
-      if (!s.itinerary) continue;
-      const first = this.legAt(s, jd)!;
-      for (let k = 0; k < 2 * s.itinerary.legs.length + 1; k++) {
-        const leg = this.run(s, first.cycle, first.index + k);
-        if (leg.depart > jd + days) break;
+      let leg = this.legOrNext(s, jd);
+      for (let k = 0; leg && k < 8 && leg.depart <= jd + days; k++, leg = this.after(leg)) {
         if (leg.from === port && leg.depart > jd) events.push({ leg, kind: 'leaves', at: leg.depart });
         if (leg.to === port && leg.arrive > jd && leg.arrive <= jd + days) events.push({ leg, kind: 'arrives', at: leg.arrive });
       }
@@ -560,6 +674,11 @@ export class ForceSchedule {
     return t >= 0 && t <= total && (t < leg.burn || t > total - leg.burn) ? leg.drive : 0;
   }
 }
+
+/** A name as it reads inside a sentence: "the Tacks", "the Earth Navy Reserve". */
+export const inSentence = (name: string) => (name.startsWith('The ') ? 'the ' + name.slice(4) : 'the ' + name);
+/** A name as it opens a sentence: "The Tacks", "The Earth Navy Reserve". */
+export const opening = (name: string) => (name.startsWith('The ') ? name : 'The ' + name);
 
 /** The lawful owner's name for a faction, short enough for a chip. */
 export const factionShort = (id: FactionId) => FACTIONS[id].short;

@@ -9,6 +9,7 @@ import { FACTION_COLOR, type ForceRole, type LegRun, type Squadron } from '~/lib
 import { PORTS, type PortId } from '~/lib/world/ports';
 import { NEAR_KM, type Seen, type Track } from '~/lib/world/watch';
 import type { LivingForces, Plot } from './living-forces';
+import { answerLine, raidLine } from './news';
 
 const dateOf = (jd: number) => formatJd(jd).slice(0, 10);
 const inDays = (from: number, to: number) => formatDays(Math.max(0, to - from));
@@ -154,6 +155,7 @@ export function TrafficCard(props: {
             seen={picture().seen.get(t().squadron.id)!}
             distance={distanceTo(t())}
             plot={t().status.kind === 'transit' ? props.forces.plotter.state((t().status as { leg: LegRun }).leg) : 'estimated'}
+            duty={dutyOf(props.forces, t(), props.jd)}
             onBack={() => props.onSelect(null)}
             onFocusPort={props.onFocusPort}
           />
@@ -164,8 +166,21 @@ export function TrafficCard(props: {
 }
 
 const arrival = (t: Track) => (t.status.kind === 'transit' ? t.status.leg.arrive : Infinity);
-const legText = (t: Track) =>
-  t.status.kind === 'transit' ? `${portName(t.status.leg.from)} → ${portName(t.status.leg.to)}` : portName(t.status.port);
+const legText = (t: Track) => {
+  if (t.status.kind !== 'transit') return portName(t.status.port);
+  const leg = t.status.leg;
+  const why = leg.sortie ? (leg.index === 0 ? ' · answering a raid' : ' · back from a raid') : '';
+  return `${portName(leg.from)} → ${portName(leg.to)}${why}`;
+};
+
+/** What a squadron is doing now: its usual duty, or the sortie it is flying. */
+function dutyOf(forces: LivingForces, t: Track, jd: number) {
+  const sortie = forces.schedule.sortieAt(t.squadron, jd);
+  if (!sortie || t.squadron.dark) return t.squadron.duty;
+  const raided = portName(sortie.legs[0].to);
+  if (t.status.kind === 'transit') return t.status.leg.index === 0 ? sortie.purpose : `Coming home from ${raided}.`;
+  return `Standing by at ${raided} after the raid.`;
+}
 
 function SquadronDetail(props: {
   track: Track;
@@ -173,6 +188,7 @@ function SquadronDetail(props: {
   seen: Seen;
   distance: number | null;
   plot: Plot;
+  duty: string;
   onBack: () => void;
   onFocusPort: (id: PortId) => void;
 }) {
@@ -221,7 +237,7 @@ function SquadronDetail(props: {
           <Glyph name="close" size={16} />
         </button>
       </header>
-      <p class="lv-role">{s().duty}</p>
+      <p class="lv-role">{props.duty}</p>
       <dl class="lv-facts">
         <Show
           when={status().kind === 'transit' && (status() as { leg: LegRun }).leg}
@@ -315,6 +331,7 @@ export function PortForces(props: {
       .slice(0, 4),
   );
   const ships = () => props.present.reduce((n, s) => n + s.ships.length, 0);
+  const raids = createMemo(() => props.forces.raids.recent(props.jd, 60, props.port).slice(0, 3));
   return (
     <section class="panel lv-card" aria-label={`Ships at ${portName(props.port)}`}>
       <h3>In port now</h3>
@@ -358,6 +375,21 @@ export function PortForces(props: {
                   </span>
                   <span class="lv-row-end tabular">{inDays(props.jd, d.at)}</span>
                 </button>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+      <Show when={raids().length}>
+        <h3>Raids here, last 60 days</h3>
+        <ul class="lv-news">
+          <For each={raids()}>
+            {(r) => (
+              <li>
+                <span class="lv-news-date tabular">{dateOf(r.jd)}</span>
+                <span>
+                  {raidLine(r)} {answerLine(r, props.jd)}
+                </span>
               </li>
             )}
           </For>

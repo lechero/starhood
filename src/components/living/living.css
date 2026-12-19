@@ -346,3 +346,34 @@
 @media (min-width: 760px) and (max-width: 1050px) {
   .lv-viewer .sh-detail:not(:has(.lv-desk)) { max-height: calc(100% - 196px); }
 }
+
+/* Jobs: the captain's contracts, the board where they are docked, and raid news. */
+.lv-jobs .lv-card-head { align-items: center; }
+.lv-jobs .lv-card-head > div { flex: 1; }
+.lv-jobs-list { display: flex; flex-direction: column; gap: 8px; }
+.lv-job { display: flex; flex-direction: column; gap: 5px; padding: 9px 10px; border-radius: 8px; background: rgb(255 255 255 / 0.04); }
+.lv-job-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.lv-job-head strong { font-size: 12.5px; font-weight: 600; line-height: 1.3; }
+.lv-job-head span { flex: none; font-size: 12px; color: var(--color-fg); }
+.lv-client { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--color-muted); }
+.lv-job-terms { font-size: 12px; line-height: 1.45; color: var(--color-muted); }
+.lv-job-risk { display: flex; gap: 6px; font-size: 11.5px; line-height: 1.4; color: var(--color-muted); }
+.lv-job-risk svg { flex: none; margin-top: 1px; color: #ff9f6b; }
+.lv-job-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 2px; }
+.lv-job-actions .lv-button { height: 30px; padding: 0 11px; font-size: 12px; }
+.lv-job-actions .lv-button:disabled { opacity: 0.45; cursor: default; }
+.lv-job-quit { margin-left: auto; color: var(--color-subtle); }
+.lv-job-quit:disabled { opacity: 0.45; }
+.lv-job-message { padding: 7px 10px; border-radius: 7px; background: #79daff14; font-size: 12px; line-height: 1.4; color: var(--color-fg); }
+.lv-news { display: flex; flex-direction: column; gap: 8px; font-size: 12px; line-height: 1.45; color: var(--color-muted); }
+.lv-news li { display: grid; grid-template-columns: 74px 1fr; gap: 8px; }
+.lv-news-date { align-self: start; font-size: 11px; color: var(--color-subtle); text-align: left; }
+.lv-result { display: flex; align-items: center; gap: 9px; padding: 5px 8px; }
+/* Six tools beside the ports list: tighter buttons on tablets, and words alone where the icons would push them under it. */
+@media (min-width: 760px) and (max-width: 1050px) {
+  .lv-viewer .sh-tools { gap: 4px; }
+  .lv-viewer .sh-tools .sh-tool { gap: 5px; padding-inline: 8px; }
+}
+@media (min-width: 760px) and (max-width: 900px) {
+  .lv-viewer .sh-tools .sh-tool svg { display: none; }
+}
