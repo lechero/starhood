@@ -29,9 +29,7 @@ export function TopBar() {
           href={paths()}
           class="sh-link"
           aria-current={
-            location.pathname !== '/systems' && location.pathname !== '/command' && location.pathname !== '/economy'
-              ? 'page'
-              : undefined
+            !['/systems', '/command', '/economy', '/living'].includes(location.pathname) ? 'page' : undefined
           }
         >
           <Glyph name="orbit" /> Explorer
@@ -58,6 +56,14 @@ export function TopBar() {
           aria-current={location.pathname === '/economy' ? 'page' : undefined}
         >
           <Glyph name="layers" /> <span>Economy</span>
+        </a>
+        <a
+          href={paths.living()}
+          class="sh-link sh-living-link"
+          aria-label="Living Sol"
+          aria-current={location.pathname === '/living' ? 'page' : undefined}
+        >
+          <Glyph name="rocket" /> <span>Living Sol</span>
         </a>
       </nav>
     </header>
