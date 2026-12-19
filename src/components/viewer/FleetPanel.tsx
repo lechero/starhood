@@ -24,6 +24,7 @@ export function FleetPanel(props: {
   onSplit: FlightControls['split'];
   onCover: () => void;
   onRefit: () => void;
+  onCard: () => void;
   onCommand: () => void;
   duration: (t: number) => string;
 }) {
@@ -181,6 +182,15 @@ export function FleetPanel(props: {
             </For>
           </div>
           <div class="fleet-tools">
+            <button
+              type="button"
+              class="formation-new fleet-shipyard"
+              aria-label="Ship card"
+              title="Inspect selected ship"
+              onClick={() => props.onCard()}
+            >
+              <Glyph name="info" size={15} />
+            </button>
             <button
               type="button"
               class="formation-new fleet-shipyard"

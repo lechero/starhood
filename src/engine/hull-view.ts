@@ -70,8 +70,8 @@ export function hullSprite(design: Design, accent = '#74e8ff') {
     canvas = document.createElement('canvas');
     canvas.width = 240;
     canvas.height = 120;
-    renderHull(canvas, shipModel(design, accent), 0, Math.PI / 2);
-    if (sprites.size >= 48) sprites.clear();
+    renderHull(canvas, shipModel(design, accent, 'symbol'), 0, Math.PI / 2);
+    if (sprites.size >= 64) sprites.delete(sprites.keys().next().value!);
     sprites.set(key, canvas);
   }
   return canvas;

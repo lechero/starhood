@@ -413,6 +413,14 @@ body:has(.fleet-command):not(:has(.embedded-command[hidden])) .sh-header { displ
 .embedded-command:not([hidden]) { position:fixed; inset:0; z-index:20; }
 .embedded-command[hidden] { display:none; }
 .sh-command-link { color: #ffce89; }
+@media (min-width:760px) and (max-width:970px) {
+  .sh-header nav { gap:14px; margin-left:20px; }
+  .sh-header .sh-link {font-size:12px;gap:4px;}
+}
+@media (max-width:640px) {
+  .sh-header .sh-economy-link span {position:absolute;width:1px;height:1px;overflow:hidden;}
+  .sh-header .sh-economy-link {min-width:32px;justify-content:center;}
+}
 .sh-tools .sh-command-mobile { display:none; }
 @media (min-width:760px) and (max-width:825px) {
   .sh-header nav { gap:16px; margin-left:26px; }

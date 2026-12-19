@@ -182,14 +182,14 @@ export class FlightLayer {
     camera.up.set(up.x, up.z, -up.y);
   }
 
-  private vessel(id: number, design: VisibleDesign, tint: string) {
+  private vessel(id: number, design: VisibleDesign, tint: string, detail: 'symbol' | 'flight' | 'display' = 'symbol') {
     let craft = this.craft.get(id);
-    if (!craft || craft.key !== hullKey(design, tint)) {
+    if (!craft || craft.key !== hullKey(design, tint, detail)) {
       if (craft) {
         craft.ship.removeFromParent();
         freeResources(craft.ship);
       }
-      craft = makeShip(design, tint);
+      craft = makeShip(design, tint, detail);
       this.craft.set(id, craft);
       this.group.add(craft.ship);
     }
@@ -220,7 +220,12 @@ export class FlightLayer {
       if (member !== selected && !nearby) continue;
       if (this.layers.friendly) this.history.add(trail, time, this.layers, project, member.colour);
       if (member !== selected) tag(member.id, member.name, member.colour, false, point);
-      const { ship, plumes } = this.vessel(member.id, this.fleet.design(member.id), member.colour);
+      const { ship, plumes } = this.vessel(
+        member.id,
+        this.fleet.design(member.id),
+        member.colour,
+        member === selected ? (this.camera === 'chase' ? 'display' : 'flight') : 'symbol',
+      );
       ship.position.set(...point);
       ship.quaternion.copy(member.simulation.attitude.orientation);
       const sameGroup = selected.formation && member.formation === selected.formation;

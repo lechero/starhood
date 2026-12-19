@@ -8,7 +8,7 @@ export interface Leg {
 }
 
 export const reserve = (course: Course) => Math.max(0, course.startFuel - course.fuelUsed);
-export const afterStop = (leg: Leg) => (leg.refuel ? TANK_CAPACITY : reserve(leg.course));
+export const afterStop = (leg: Leg) => (leg.refuel ? (leg.course.mass?.tankKg ?? TANK_CAPACITY) : reserve(leg.course));
 
 /** A stop is instantaneous. At a shared boundary the next leg owns the state. */
 export function legIndexAt(route: readonly Leg[], elapsed: number) {
@@ -22,6 +22,7 @@ export function onwardOrder(epoch: number, leg: Leg, target: string, drive: numb
     epoch,
     origin: course.target,
     stationSlot: course.slot,
+    mass: course.mass,
     state: { ...course.samples.at(-1)!, impact: null },
     fuel: afterStop(leg),
     target,
@@ -35,7 +36,11 @@ export function matchesDeparture(course: Course, order: Order) {
   const start = course.samples[0];
   return (
     course.startFuel === order.fuel &&
-    course.deltaV <= availableDeltaV(order.fuel) &&
+    course.mass?.dryKg === order.mass?.dryKg &&
+    course.mass?.tankKg === order.mass?.tankKg &&
+    course.mass?.cargoKg === order.mass?.cargoKg &&
+    (order.destinationSlot === undefined || course.slot === order.destinationSlot) &&
+    course.deltaV <= availableDeltaV(order.fuel, order.mass) &&
     start.elapsed === order.state.elapsed &&
     course.origin === order.origin &&
     start.position.every(
@@ -53,8 +58,11 @@ export function changeRefuel(route: readonly Leg[], index: number, refuel: boole
     const startFuel = afterStop(next[i - 1]);
     const { course } = next[i];
     if (course.startFuel === startFuel) break;
-    if (course.deltaV > availableDeltaV(startFuel)) return null;
-    next[i] = { ...next[i], course: { ...course, startFuel, fuelUsed: propellant(startFuel, course.deltaV) } };
+    if (course.deltaV > availableDeltaV(startFuel, course.mass)) return null;
+    next[i] = {
+      ...next[i],
+      course: { ...course, startFuel, fuelUsed: propellant(startFuel, course.deltaV, course.mass) },
+    };
   }
   return next;
 }

@@ -9,6 +9,8 @@ import { DRIVE_SETTINGS, FLIGHT_RATES, G } from '~/lib/flight/controls';
 import { TANK_CAPACITY, availableDeltaV, DRY_MASS } from '~/lib/flight/fuel';
 import { norm, type Course } from '~/lib/flight/navigation';
 import { elapsedAt, playback, playhead } from '~/lib/flight/playback';
+import { ShipCard } from './ShipCard';
+import type { Design } from '~/lib/flight/shipyard';
 import { Shipyard } from './Shipyard';
 import { interceptRange } from '~/engine/scope';
 import { clampRange, FLEET_EDGE, FLEET_RANGE, MAX_RANGE, MIN_RANGE, levelAt, SYSTEM_RANGE } from '~/engine/map-scale';
@@ -71,6 +73,7 @@ export function FlightDeck(props: {
   const s = () => props.status;
   const [layers, setLayers] = createSignal(defaultLayers);
   const [yard, setYard] = createSignal(false);
+  const [inspectShip, setInspectShip] = createSignal<Design | null>(null);
   const refit = () => {
     dismiss();
     if (!s().paused) props.controls.pause();
@@ -369,7 +372,7 @@ export function FlightDeck(props: {
     }
     layout.addEventListener('change', resize);
     const keydown = (event: KeyboardEvent) => {
-      if (yard() || props.covered) return;
+      if (yard() || inspectShip() || props.covered) return;
       if (
         event.altKey ||
         event.ctrlKey ||
@@ -477,6 +480,11 @@ export function FlightDeck(props: {
           props.controls.split(disband);
         }}
         onCover={() => props.controls.toggleDefense('cover')}
+        onCard={() => {
+          if (!s().paused) props.controls.pause();
+          if (s().previewPlaying) props.controls.togglePreview();
+          setInspectShip(s().combat.fit.design);
+        }}
         onRefit={refit}
         onCommand={props.onCommand}
         onRestart={(id) => {
@@ -727,8 +735,24 @@ export function FlightDeck(props: {
       <Show when={radar() && desktop() && !panel()}>
         <RadarContacts status={s()} duration={duration} onLock={inspectContact} />
       </Show>
+      <Show when={inspectShip()}>
+        {(design) => (
+          <ShipCard
+            name={selected().name}
+            design={design()}
+            fuel={s().liveFuel}
+            colour={selected().colour}
+            close={() => setInspectShip(null)}
+          />
+        )}
+      </Show>
       <Show when={yard()}>
-        <Shipyard status={s()} controls={props.controls} close={() => setYard(false)} />
+        <Shipyard
+          status={s()}
+          controls={props.controls}
+          onCard={(design) => setInspectShip(design)}
+          close={() => setYard(false)}
+        />
       </Show>
       <Show when={panel()}>
         {(mode) => (

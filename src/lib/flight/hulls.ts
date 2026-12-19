@@ -1,8 +1,70 @@
-import type { Hull } from './shipyard';
+import type { Class } from './registry';
 
 // Keel stations from stern to bow. The shipyard and chase camera share
 // these half-beams so the silhouette identifies the ship in both views.
-export const lines: Record<Hull, [number, number][]> = {
+export const lines: Record<Class, [number, number][]> = {
+  Hauler: [
+    [10, 24],
+    [28, 34],
+    [49, 34],
+    [59, 13],
+    [176, 13],
+    [186, 21],
+    [218, 21],
+    [231, 12],
+  ],
+  Courier: [
+    [10, 19],
+    [38, 24],
+    [79, 17],
+    [117, 11],
+    [183, 16],
+    [228, 5],
+  ],
+  Tanker: [
+    [8, 24],
+    [40, 31],
+    [56, 10],
+    [173, 10],
+    [192, 23],
+    [215, 20],
+    [232, 8],
+  ],
+  Prospector: [
+    [9, 19],
+    [27, 38],
+    [76, 38],
+    [111, 26],
+    [135, 26],
+    [162, 15],
+  ],
+  'Bulk freighter': [
+    [8, 39],
+    [35, 43],
+    [45, 16],
+    [183, 16],
+    [195, 29],
+    [226, 28],
+    [235, 15],
+  ],
+  Liner: [
+    [7, 29],
+    [28, 34],
+    [88, 34],
+    [164, 25],
+    [204, 21],
+    [230, 10],
+    [236, 2],
+  ],
+  Cutter: [
+    [17, 34],
+    [39, 42],
+    [84, 29],
+    [119, 25],
+    [169, 32],
+    [209, 17],
+    [228, 6],
+  ],
   Frigate: [
     [12, 23],
     [30, 25],
@@ -42,7 +104,7 @@ export const lines: Record<Hull, [number, number][]> = {
     [236, 14],
   ],
 };
-export function outline(hull: Hull) {
+export function outline(hull: Class) {
   const edge = lines[hull];
   return [
     ...edge,
