@@ -418,8 +418,8 @@ body:has(.fleet-command):not(:has(.embedded-command[hidden])) .sh-header { displ
   .sh-header .sh-link {font-size:12px;gap:4px;}
 }
 @media (max-width:640px) {
-  .sh-header .sh-economy-link span {position:absolute;width:1px;height:1px;overflow:hidden;}
-  .sh-header .sh-economy-link {min-width:32px;justify-content:center;}
+  .sh-header :is(.sh-economy-link, .sh-living-link) span {position:absolute;width:1px;height:1px;overflow:hidden;}
+  .sh-header :is(.sh-economy-link, .sh-living-link) {min-width:32px;justify-content:center;}
 }
 .sh-tools .sh-command-mobile { display:none; }
 @media (min-width:760px) and (max-width:825px) {

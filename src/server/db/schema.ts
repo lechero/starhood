@@ -1,4 +1,4 @@
-import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 import type { Body, BodyKind, Region, SystemSource } from '../../lib/astro/types';
 
@@ -85,3 +85,48 @@ export const syncRuns = sqliteTable(
   },
   (t) => [index('sync_runs_source_idx').on(t.source, t.startedAt)],
 );
+
+// ── Accounts and careers (the living Sol at /living) ──────────────────────
+
+/** A player, known by their Google account. */
+export const users = sqliteTable(
+  'users',
+  {
+    id: text('id').primaryKey(),
+    /** The provider and its stable subject id, e.g. `google:1098…`. */
+    subject: text('subject').notNull(),
+    email: text('email'),
+    name: text('name'),
+    picture: text('picture'),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    lastSeenAt: integer('last_seen_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [uniqueIndex('users_subject_idx').on(t.subject)],
+);
+
+/** A signed-in browser. The cookie carries a random token; only its SHA-256 is stored. */
+export const sessions = sqliteTable(
+  'sessions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('sessions_user_idx').on(t.userId)],
+);
+
+/** One career per player: the whole save as JSON, with a revision so two tabs cannot overwrite each other. */
+export const careers = sqliteTable('careers', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(),
+  revision: integer('revision').notNull(),
+  data: text('data', { mode: 'json' }).notNull(),
+  /** Sol's date in the save, for a glance without parsing it. */
+  worldJd: real('world_jd').notNull(),
+  savedAt: integer('saved_at', { mode: 'timestamp_ms' }).notNull(),
+});
