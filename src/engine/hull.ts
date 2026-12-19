@@ -1,30 +1,13 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  Color,
-  ConeGeometry,
-  DoubleSide,
-  Group,
-  Mesh,
-  MeshBasicMaterial,
-} from 'three';
-import { shipModel, hullKey } from '../lib/flight/ship-model';
+import { ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial } from 'three';
+import { hullGeometry, hullMaterial } from './hull-material';
+import { shipModel, hullKey, type Detail } from '../lib/flight/ship-model';
 import type { VisibleDesign as Design } from '../lib/flight/ship-model';
 
-export function makeShip(design: Design, accent?: string) {
-  const model = shipModel(design, accent);
+export function makeShip(design: Design, accent?: string, detail: Detail = 'flight') {
+  const model = shipModel(design, accent, detail);
   const ship = new Group();
-  const geometry = new BufferGeometry();
-  // Batch all opaque panels and hardpoints into a single draw call per ship.
-  geometry.setAttribute('position', new BufferAttribute(model.vertices, 3));
-  const colors = new Float32Array(model.vertices.length),
-    color = new Color();
-  model.colors.forEach((value, i) => {
-    color.setHex(value);
-    for (let j = 0; j < 3; j++) color.toArray(colors, 9 * i + 3 * j);
-  });
-  geometry.setAttribute('color', new BufferAttribute(colors, 3));
-  ship.add(new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })));
+  const skin = detail === 'display' ? hullMaterial() : new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
+  ship.add(new Mesh(hullGeometry(model), skin));
   const plumes = new Group();
   const cone = new ConeGeometry(1, 1, 12);
   const core = new MeshBasicMaterial({ color: 0xb6f8ff });
@@ -44,5 +27,5 @@ export function makeShip(design: Design, accent?: string) {
     plumes.add(engine);
   }
   ship.add(plumes);
-  return { ship, plumes, key: hullKey(design, accent ?? '#74e8ff') };
+  return { ship, plumes, key: hullKey(design, accent ?? '#74e8ff', detail) };
 }

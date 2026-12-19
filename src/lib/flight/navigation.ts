@@ -3,10 +3,12 @@ import { equatorBasis } from '../astro/frames';
 import type { Vec3 } from '../astro/kepler';
 import type { Body, StarSystem } from '../astro/types';
 import { G, MAX_THRUST, launchable } from './controls';
-import { TANK_CAPACITY, availableDeltaV, propellant } from './fuel';
+import { type MassProfile, TANK_CAPACITY, availableDeltaV, propellant } from './fuel';
 import { Propagator, type StepCache, type State, subtract } from './propagator';
 
 export interface Order {
+  mass?: MassProfile;
+  destinationSlot?: number;
   epoch: number;
   state: State;
   origin: string;
@@ -23,6 +25,7 @@ export interface Order {
 export type Waypoint = Pick<State, 'elapsed' | 'position' | 'velocity'>;
 
 export interface Course {
+  mass?: MassProfile;
   origin: string;
   target: string;
   drive: number;
@@ -251,7 +254,12 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
   const targetVelocity = gravity.velocity(offset, arrival);
   const approach = add(start.position, scale(targetVelocity, duration));
   const near = stationAt(gravity, target, arrival, approach);
-  const port = local ? stationAt(gravity, target, arrival, approach, (near.slot + 1) % 8) : near;
+  const port =
+    order.destinationSlot !== undefined
+      ? stationAt(gravity, target, arrival, approach, order.destinationSlot)
+      : local
+        ? stationAt(gravity, target, arrival, approach, (near.slot + 1) % 8)
+        : near;
   const end = port.state;
   const mean = scale(subtract(end.position, start.position), 1 / duration);
   const departureVelocity = gravity.velocity(source, start.elapsed);
@@ -322,7 +330,8 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
       peakSpeed,
       startFuel: order.fuel,
       deltaV,
-      fuelUsed: propellant(order.fuel, deltaV),
+      fuelUsed: propellant(order.fuel, deltaV, order.mass),
+      ...(order.mass ? { mass: { ...order.mass } } : {}),
     };
   }
   return null;
@@ -334,8 +343,22 @@ export function planCourse(system: StarSystem, order: Order): Course {
   if (!destination || !launchable(destination) || origin === target || state.impact)
     throw new Error('Choose a different planet or the Moon.');
   if (!(drive >= 1 && drive * G <= MAX_THRUST)) throw new Error('Choose a drive setting from 1 to 3 G.');
-  if (!(order.fuel >= 0 && order.fuel <= TANK_CAPACITY)) throw new Error('Invalid fuel load.');
-  const budget = availableDeltaV(order.fuel);
+  const mass = order.mass;
+  if (
+    mass &&
+    (![mass.dryKg, mass.tankKg, mass.cargoKg].every(Number.isFinite) ||
+      mass.dryKg <= 0 ||
+      mass.tankKg <= 0 ||
+      mass.cargoKg < 0)
+  )
+    throw new Error('Invalid launch mass.');
+  if (
+    order.destinationSlot !== undefined &&
+    (!Number.isInteger(order.destinationSlot) || order.destinationSlot < 0 || order.destinationSlot >= 8)
+  )
+    throw new Error('Invalid destination berth.');
+  if (!(order.fuel >= 0 && order.fuel <= (mass?.tankKg ?? TANK_CAPACITY))) throw new Error('Invalid fuel load.');
+  const budget = availableDeltaV(order.fuel, mass);
   const gravity = new Propagator(system, epoch);
   const start = copy(state);
   const wait = [copy(start)];

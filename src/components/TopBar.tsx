@@ -28,7 +28,11 @@ export function TopBar() {
         <a
           href={paths()}
           class="sh-link"
-          aria-current={location.pathname !== '/systems' && location.pathname !== '/command' ? 'page' : undefined}
+          aria-current={
+            location.pathname !== '/systems' && location.pathname !== '/command' && location.pathname !== '/economy'
+              ? 'page'
+              : undefined
+          }
         >
           <Glyph name="orbit" /> Explorer
         </a>
@@ -46,6 +50,14 @@ export function TopBar() {
           aria-current={location.pathname === '/command' ? 'page' : undefined}
         >
           <Glyph name="shield" /> <span>Fleet command</span>
+        </a>
+        <a
+          href={paths.economy()}
+          class="sh-link sh-economy-link"
+          aria-label="Economy"
+          aria-current={location.pathname === '/economy' ? 'page' : undefined}
+        >
+          <Glyph name="layers" /> <span>Economy</span>
         </a>
       </nav>
     </header>

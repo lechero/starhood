@@ -6,12 +6,19 @@ export const DRY_MASS = 10_000;
 export const TANK_CAPACITY = 20_000;
 export const EXHAUST_SPEED = 250;
 
-export function availableDeltaV(fuel: number) {
-  return EXHAUST_SPEED * Math.log1p(fuel / DRY_MASS);
+export interface MassProfile {
+  dryKg: number;
+  tankKg: number;
+  cargoKg: number;
+}
+export const inertMass = (mass?: MassProfile) => (mass ? mass.dryKg + mass.cargoKg : DRY_MASS);
+
+export function availableDeltaV(fuel: number, mass?: MassProfile) {
+  return EXHAUST_SPEED * Math.log1p(fuel / inertMass(mass));
 }
 
-export function propellant(fuel: number, deltaV: number) {
-  return -(DRY_MASS + fuel) * Math.expm1(-deltaV / EXHAUST_SPEED);
+export function propellant(fuel: number, deltaV: number, mass?: MassProfile) {
+  return -(inertMass(mass) + fuel) * Math.expm1(-deltaV / EXHAUST_SPEED);
 }
 
 /** Evaluate from the confirmed departure mass, never from the previous
@@ -21,5 +28,5 @@ export function fuelAt(course: Course, elapsed: number) {
   const deltaV =
     Math.hypot(...course.outbound) * burned(course.departure, course.cutoff) +
     Math.hypot(...course.inbound) * burned(course.brake, course.arrival);
-  return Math.max(0, course.startFuel - propellant(course.startFuel, deltaV));
+  return Math.max(0, course.startFuel - propellant(course.startFuel, deltaV, course.mass));
 }
