@@ -1,12 +1,13 @@
-import { useLocation } from '@solidjs/router';
+import { useIsRouting, useLocation } from '@solidjs/router';
 
 import { paths } from '../router';
 import { Glyph } from './ui/icons';
 
 export function TopBar() {
   const location = useLocation();
+  const routing = useIsRouting();
   return (
-    <header class="sh-header">
+    <header class="sh-header" aria-busy={routing() ? 'true' : 'false'}>
       <a href={paths()} class="sh-brand">
         <svg width="35" height="35" viewBox="0 0 40 40" fill="none" aria-hidden="true">
           <circle cx="20" cy="20" r="11.5" fill="currentColor" />
@@ -29,13 +30,21 @@ export function TopBar() {
           href={paths()}
           class="sh-link"
           aria-current={
-            !['/systems', '/command', '/economy', '/living'].includes(location.pathname) ? 'page' : undefined
+            !['/systems', '/ship', '/command', '/economy', '/living'].includes(location.pathname) ? 'page' : undefined
           }
         >
           <Glyph name="orbit" /> Explorer
         </a>
         <a href={paths.systems()} class="sh-link" aria-current={location.pathname === '/systems' ? 'page' : undefined}>
           <Glyph name="stars" /> <span>Star systems</span>
+        </a>
+        <a
+          href={paths.ship()}
+          class="sh-link sh-ship-link"
+          aria-label="Ship"
+          aria-current={location.pathname === '/ship' ? 'page' : undefined}
+        >
+          <Glyph name="ship" /> <span>Ship</span>
         </a>
         <a
           href={paths.command()}

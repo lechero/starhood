@@ -90,6 +90,16 @@ export class Navigation {
         : this.target;
     const first = nextTarget();
     if (!first) return;
+    // A worker can fail while solving a background alternative. Preserve
+    // completed flights and settle every remaining row in the comparison.
+    const unavailable = () => {
+      this.stopWorker();
+      const routes = { ...this.routes };
+      for (const { body } of this.sites) {
+        if (body.id !== origin) routes[body.id] ??= { error: 'Planner unavailable. Try changing the drive setting.' };
+      }
+      this.routes = routes;
+    };
     try {
       const worker = new Worker(new URL('../lib/flight/navigation.worker.ts', import.meta.url), { type: 'module' });
       this.worker = worker;
@@ -110,14 +120,12 @@ export class Navigation {
       };
       worker.onerror = () => {
         if (worker !== this.worker) return;
-        this.stopWorker();
-        this.routes = { ...this.routes, [this.target]: { error: 'Planner unavailable. Try another destination.' } };
+        unavailable();
         this.wake();
       };
       send(pending);
     } catch {
-      this.stopWorker();
-      this.routes = { [target]: { error: 'This browser could not start the planner.' } };
+      unavailable();
     }
   }
 

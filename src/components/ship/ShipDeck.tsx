@@ -1,0 +1,532 @@
+import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
+import { ShipSession, type ShipStatus } from '~/engine/ship-session';
+import type { shipView } from '~/engine/ship-view';
+import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
+import { formatDistance, formatJd } from '~/lib/astro/format';
+import { DRIVE_SETTINGS } from '~/lib/flight/controls';
+import { TANK_CAPACITY } from '~/lib/flight/fuel';
+import type { Course } from '~/lib/flight/navigation';
+import { playhead } from '~/lib/flight/playback';
+import { destinations } from '~/lib/flight/reach';
+import { reserve } from '~/lib/flight/route';
+import { phaseAt, type Phase } from '~/lib/flight/simulation';
+import { CoursePlot } from './CoursePlot';
+import './ship.css';
+
+const phases = {
+  parked: 'In orbit',
+  waiting: 'Waiting',
+  accelerating: 'Departure burn',
+  coasting: 'Coasting',
+  flipping: 'Flipping',
+  braking: 'Braking',
+  arrived: 'Docked',
+};
+const fuel = (kg: number) => (kg / 1000).toFixed(2) + ' t';
+const percent = (kg: number) => ((100 * kg) / TANK_CAPACITY).toFixed(1).replace(/\.0$/, '') + '%';
+function duration(seconds: number) {
+  const t = Math.max(0, Math.round(seconds));
+  const m = Math.floor(t / 60),
+    h = Math.floor(m / 60);
+  if (h >= 48) return Math.floor(h / 24) + 'd ' + (h % 24) + 'h';
+  if (h) return h + 'h ' + (m % 60) + 'm';
+  return m ? m + 'm ' + (t % 60) + 's' : t + 's';
+}
+
+function nextEvent(course: Course, phase: Phase, now: number) {
+  if (phase === 'arrived') return 'Velocity matched';
+  const event = {
+    parked: ['Departure', course.departure],
+    waiting: ['Departure', course.departure],
+    accelerating: ['Coast', course.cutoff],
+    coasting: ['Flip', course.flip],
+    flipping: ['Brake', course.brake],
+    braking: ['Dock', course.arrival],
+  } as const;
+  const [name, time] = event[phase];
+  return name + ' in ' + duration(time - now);
+}
+
+function Planet(props: { id: string }) {
+  return <i class="sd-planet" data-id={props.id} aria-hidden="true" />;
+}
+
+export function ShipDeck() {
+  let canvas!: HTMLCanvasElement;
+  let frame!: HTMLDivElement;
+  let beacon!: HTMLButtonElement;
+  let session!: ShipSession;
+  let view: ReturnType<typeof shipView> | undefined;
+  const [snapshot, setSnapshot] = createSignal<ShipStatus>();
+  const [map, setMap] = createSignal(false);
+  const [open, setOpen] = createSignal(false);
+  const [fallback, setFallback] = createSignal(false);
+  const s = () => snapshot()!;
+  const [preview, setPreview] = createSignal(false);
+  const planning = () => s().planning && !preview();
+  const docked = () => !s().planning && s().phase === 'arrived';
+  const courseView = () => (map() || fallback()) && !!s().course;
+  const name = (id: string) => s().bodies.find((item) => item.body.id === id)?.body.name;
+  const list = createMemo(() => {
+    const status = snapshot();
+    return status?.planning && !preview() ? destinations(status.bodies, status.reference, status.options) : undefined;
+  });
+  const targets = () => list()!.reachable;
+  const station = () => {
+    const { course, range, drive } = s();
+    if (!course || (courseView() && !docked())) return formatDistance(range / AU_KM) + ' away';
+    return 'Station ' + (course.slot + 1) + ' · ' + (docked() ? 'Velocity matched' : drive + ' G');
+  };
+  const phase = () => (preview() && s().course ? phaseAt(s().course!, s().state.elapsed) : s().phase);
+  const canRefuel = () => s().phase === 'arrived' && s().liveFuel < TANK_CAPACITY;
+
+  let request = 0,
+    last = 0,
+    dead = false;
+  let current: ShipStatus;
+  let updated = false;
+  function publish() {
+    current = session.nav.snapshot();
+    setSnapshot(current);
+    updated = false;
+  }
+  function wake() {
+    if (!request && !dead) request = requestAnimationFrame(tick);
+  }
+  function tick(time: number) {
+    request = 0;
+    const dt = last ? Math.min((time - last) / 1000, 0.1) : 1 / 60;
+    last = time;
+    // A camera drag needs a new frame but no new ephemeris or HUD snapshot.
+    if (updated || current.previewPlaying || !current.paused) {
+      session.advance(dt);
+      publish();
+    }
+    const moving = !courseView() && view?.render(current, dt);
+    if (moving || current.previewPlaying || !current.paused) wake();
+    else last = 0;
+  }
+  function refresh() {
+    publish();
+    wake();
+  }
+  function plan(target: string, drive = s().drive, coast = s().longCoast) {
+    session.nav.plan(target, drive, coast);
+    refresh();
+  }
+  function select(id: string) {
+    if (!planning() || !targets().some((row) => row.body.id === id)) return;
+    plan(id);
+    setOpen(false);
+  }
+  function execute() {
+    // Do not commit a different solution if a worker finished between paints.
+    if (!s().course || s().course !== session.nav.course || !session.nav.execute()) return;
+    setOpen(false);
+    setMap(false);
+    setPreview(false);
+    refresh();
+  }
+  function pause() {
+    if (s().planning) {
+      setOpen(false);
+      setPreview(true);
+      session.nav.togglePreview();
+    } else session.ship.clock.paused = !session.ship.clock.paused;
+    refresh();
+  }
+  function cancel() {
+    if (preview()) {
+      setPreview(false);
+      session.nav.scrub(0);
+    } else session.nav.discard();
+    setOpen(false);
+    refresh();
+  }
+  function plot() {
+    session.plot();
+    setOpen(window.matchMedia('(max-width: 950px), (max-height: 600px)').matches);
+    refresh();
+  }
+  function refuel() {
+    session.nav.refuel();
+    refresh();
+  }
+
+  onSettled(() => {
+    session = new ShipSession(() => {
+      updated = true;
+      wake();
+    });
+    refresh();
+    import('~/engine/ship-view')
+      .then(({ shipView }) => {
+        if (dead) return;
+        view = shipView(canvas, frame, beacon, wake);
+        wake();
+      })
+      .catch(() => {
+        if (!dead) setFallback(true);
+      });
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (open()) setOpen(false);
+        else if (preview() || (planning() && s().phase !== 'parked')) cancel();
+        else {
+          setMap(false);
+          wake();
+        }
+      }
+      if (
+        event.code === 'Space' &&
+        !event.repeat &&
+        !planning() &&
+        !docked() &&
+        !(event.target instanceof HTMLElement && event.target.closest('button, input, select, a'))
+      ) {
+        event.preventDefault();
+        pause();
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => {
+      dead = true;
+      window.removeEventListener('keydown', key);
+      cancelAnimationFrame(request);
+      session.nav.stopWorker();
+      view?.dispose();
+    };
+  });
+
+  return (
+    <main
+      class="sd"
+      aria-label="Ship flight deck"
+      data-plan={!!snapshot() && planning()}
+      data-map={!!snapshot() && courseView()}
+    >
+      <canvas
+        ref={(el) => (canvas = el)}
+        class="sd-space"
+        tabindex="0"
+        aria-label="Vega in Sol. Drag to orbit, scroll to zoom, or use arrows and plus or minus."
+      />
+      <div class="sd-window" ref={(el) => (frame = el)}>
+        <button
+          ref={(el) => (beacon = el)}
+          class="sd-beacon"
+          hidden={!snapshot() || courseView() || !s().course || (!planning() && phase() === 'arrived')}
+          aria-label="Show destination on course"
+          onClick={() => setMap(true)}
+        >
+          <Show when={snapshot()}>
+            <span class="sd-reticle">
+              <Planet id={s().target} />
+            </span>
+            <strong>{name(s().target)}</strong>
+            <span>{formatDistance(s().range / AU_KM)}</span>
+          </Show>
+        </button>
+        <Show when={snapshot() && courseView() && s().course}>
+          {(course) => <CoursePlot status={s()} course={course()} select={select} />}
+        </Show>
+      </div>
+      <Show when={snapshot()} fallback={<span class="sd-loading">Acquiring Earth orbit…</span>}>
+        <header class="sd-id">
+          <div class="sd-kicker">
+            <span class="sd-mark" /> FF-01 <b>/</b> Frigate
+          </div>
+          <div class="sd-name">
+            <h1>Vega</h1>
+            <span class="sd-status" data-preview={preview()}>
+              {preview() ? 'Preview' : phase() === 'parked' ? name(s().reference) + ' orbit' : phases[phase()]}
+            </span>
+          </div>
+          <div class="sd-data">
+            <div title="Speed relative to the Sun">
+              <small>Speed</small>
+              {s().speed.toFixed(2)} <em>km/s</em>
+            </div>
+            <div title={fuel(s().fuel) + ' of ' + fuel(TANK_CAPACITY)}>
+              <small>Fuel</small>
+              <span class="sd-tank">
+                <i style={{ width: percent(s().fuel) }} />
+              </span>{' '}
+              {percent(s().fuel)}
+            </div>
+          </div>
+        </header>
+        <Show
+          when={!fallback()}
+          fallback={
+            <span role="status" class="sd-modes">
+              3D unavailable · Course view
+            </span>
+          }
+        >
+          <div class="sd-modes" role="group" aria-label="Camera">
+            <button
+              aria-pressed={!courseView() ? 'true' : 'false'}
+              onClick={() => {
+                setMap(false);
+                view?.reset();
+              }}
+            >
+              <Glyph name="ship" size={16} /> Ship
+            </button>
+            <button aria-pressed={courseView() ? 'true' : 'false'} disabled={!s().course} onClick={() => setMap(true)}>
+              <Glyph name="route" size={16} /> Course
+            </button>
+          </div>
+          <Show when={!courseView()}>
+            <div class="sd-zoom">
+              <button aria-label="Zoom in" title="Zoom in" onClick={() => view?.zoom(0.8)}>
+                <Glyph name="plus" />
+              </button>
+              <button aria-label="Zoom out" title="Zoom out" onClick={() => view?.zoom(1.25)}>
+                <Glyph name="minus" />
+              </button>
+              <button aria-label="Recenter ship" title="Recenter ship" onClick={() => view?.reset()}>
+                <Glyph name="focus" />
+              </button>
+            </div>
+          </Show>
+        </Show>
+
+        <Show when={planning()}>
+          <button class="sd-open" aria-expanded={open() ? 'true' : 'false'} onClick={() => setOpen(!open())}>
+            <Glyph name="radar" /> In Reach <span>{targets().length}</span>
+          </button>
+          <Show when={open()}>
+            <button class="sd-shade" aria-label="Dismiss navigation" onClick={() => setOpen(false)} />
+          </Show>
+          <aside class="sd-nav" data-open={open()} aria-label="In Reach navigation">
+            <div class="sd-nav-head">
+              <Glyph name="radar" size={23} />
+              <h2>In Reach</h2>
+              <span>{targets().length}</span>
+              <button aria-label="Close navigation" onClick={() => setOpen(false)}>
+                <Glyph name="close" />
+              </button>
+            </div>
+            <div class="sd-columns">
+              <small>Destination</small>
+              <small>Travel time</small>
+              <small>Fuel</small>
+            </div>
+            <div class="sd-sites">
+              <For each={targets()} keyed={(row) => row.body.id}>
+                {(row) => (
+                  <button
+                    class="sd-site"
+                    aria-pressed={row().body.id === s().target ? 'true' : 'false'}
+                    onClick={() => select(row().body.id)}
+                  >
+                    <strong>
+                      <Planet id={row().body.id} />
+                      {row().body.name}
+                    </strong>
+                    <span>{duration(row().course.arrival - s().now)}</span>
+                    <span>{percent(row().course.fuelUsed)}</span>
+                  </button>
+                )}
+              </For>
+              <Show when={list()!.pending.length}>
+                <p class="sd-pending" role="status">
+                  Checking {list()!.pending.length} more…
+                </p>
+              </Show>
+              <Show when={!targets().length && !list()!.pending.length}>
+                <p class="sd-pending">No transfers in reach. Try a different drive setting or a long coast.</p>
+              </Show>
+              <Show when={list()!.blocked.length}>
+                <details class="sd-blocked">
+                  <summary>Out of reach ({list()!.blocked.length})</summary>
+                  <For each={list()!.blocked} keyed={(row) => row.body.id}>
+                    {(row) => (
+                      <p>
+                        <b>{row().body.name}</b> {row().reason}
+                      </p>
+                    )}
+                  </For>
+                </details>
+              </Show>
+            </div>
+            <div class="sd-settings">
+              <div>
+                <label for="sd-drive">Drive limit</label>
+                <select
+                  id="sd-drive"
+                  value={s().drive}
+                  onChange={(e) => plan(s().target, Number(e.currentTarget.value))}
+                >
+                  <For each={DRIVE_SETTINGS}>{(g) => <option value={g}>{g} G</option>}</For>
+                </select>
+              </div>
+              <label>
+                Long coast
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={s().longCoast}
+                  onChange={(e) => plan(s().target, s().drive, e.currentTarget.checked)}
+                />
+              </label>
+              <Show when={canRefuel()}>
+                <button class="sd-secondary" onClick={refuel}>
+                  Refuel at {name(s().reference)}
+                </button>
+              </Show>
+            </div>
+          </aside>
+        </Show>
+
+        <section class="sd-console" aria-label="Course controls">
+          <div class="sd-route">
+            <Planet id={s().target} />
+            <div>
+              <small>
+                {planning() ? 'Planned course' : docked() ? 'Docked at' : preview() ? 'Preview' : 'In flight'}
+              </small>
+              <h2>
+                <Show when={!docked()}>
+                  {name(s().course?.origin ?? s().reference)} <Glyph name="right" />
+                </Show>
+                {name(s().target)}
+              </h2>
+              <span>{station()}</span>
+            </div>
+          </div>
+          <Show
+            when={s().course}
+            fallback={
+              <p role="status" class="sd-error">
+                {s().error || 'Calculating transfer…'}
+              </p>
+            }
+          >
+            {(course) => (
+              <Show
+                when={planning() || docked()}
+                fallback={
+                  <div class="sd-progress">
+                    <div>
+                      <strong>{phases[phase()]}</strong> {nextEvent(course(), phase(), s().state.elapsed)}
+                      <b>{duration(course().arrival - s().state.elapsed)} left</b>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step=".001"
+                      aria-label="Flight progress"
+                      disabled={!preview()}
+                      value={playhead(course(), s().state.elapsed)}
+                      style={{ '--percent': playhead(course(), s().state.elapsed) * 100 + '%' }}
+                      onInput={(e) => {
+                        session.seek(e.currentTarget.valueAsNumber);
+                        refresh();
+                      }}
+                    />
+                  </div>
+                }
+              >
+                <div class="sd-numbers">
+                  <div>
+                    <small>Travel time</small>
+                    {duration(course().arrival - course().samples[0].elapsed)}
+                    <Show when={course().departure > course().samples[0].elapsed}>
+                      <em>Incl. {duration(course().departure - course().samples[0].elapsed)} wait</em>
+                    </Show>
+                  </div>
+                  <div>
+                    <small>{docked() ? 'Arrived' : 'Arrival'} · UTC</small>
+                    {formatJd(session.ship.epoch + course().arrival / SECONDS_PER_DAY).slice(2, 16)}
+                  </div>
+                  <div>
+                    <small>Δv</small>
+                    {course().deltaV.toFixed(1)} km/s
+                  </div>
+                  <div>
+                    <small>{docked() ? 'Fuel used' : 'Fuel left'}</small>
+                    {fuel(docked() ? course().fuelUsed : reserve(course()))}
+                  </div>
+                </div>
+              </Show>
+            )}
+          </Show>
+          <div class="sd-actions">
+            <Show when={planning()}>
+              <Show when={s().phase !== 'parked'}>
+                <button class="sd-secondary sd-cancel" onClick={cancel}>
+                  Cancel
+                </button>
+              </Show>
+              <button class="sd-secondary" disabled={!s().course} onClick={pause}>
+                <PlayIcon /> Preview
+              </button>
+              <button class="sd-primary" disabled={!s().course} onClick={execute}>
+                Execute course <Glyph name="right" />
+              </button>
+            </Show>
+            <Show when={preview()}>
+              <button class="sd-secondary" onClick={cancel}>
+                Exit preview
+              </button>
+              <button
+                class="sd-secondary"
+                aria-label={s().previewPlaying ? 'Pause preview' : 'Play preview'}
+                onClick={pause}
+              >
+                {s().previewPlaying ? <PauseIcon /> : <PlayIcon />}
+              </button>
+              <button class="sd-primary" onClick={execute}>
+                Execute course <Glyph name="right" />
+              </button>
+            </Show>
+            <Show when={!s().planning && !docked()}>
+              <select
+                aria-label="Time acceleration"
+                value={s().rate}
+                onChange={(e) => {
+                  session.ship.clock.rate = Number(e.currentTarget.value);
+                  refresh();
+                }}
+              >
+                <option value="0">Auto</option>
+                <option value="1">1×</option>
+                <option value="600">600×</option>
+                <option value="18000">5 h/s</option>
+                <option value="86400">1 d/s</option>
+                <option value="4320000">50 d/s</option>
+              </select>
+              <button class="sd-secondary" onClick={pause}>
+                {s().paused ? (
+                  <>
+                    <PlayIcon /> Resume
+                  </>
+                ) : (
+                  <>
+                    <PauseIcon /> Pause
+                  </>
+                )}
+              </button>
+              <button class="sd-primary" onClick={plot}>
+                <Glyph name="radar" /> Replan
+              </button>
+            </Show>
+            <Show when={docked()}>
+              <button class="sd-secondary" disabled={!canRefuel()} onClick={refuel}>
+                {canRefuel() ? 'Refuel' : 'Tank full'}
+              </button>
+              <button class="sd-primary" onClick={plot}>
+                Plot next course <Glyph name="right" />
+              </button>
+            </Show>
+          </div>
+        </section>
+      </Show>
+    </main>
+  );
+}
