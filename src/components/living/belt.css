@@ -1,0 +1,300 @@
+.lv-viewer .belt-toggle {
+  color: #ffd096;
+}
+.lv-viewer .belt-toggle[aria-pressed='true'] {
+  background: #443129;
+  color: #ffca88;
+}
+.belt-active .lv-scene > div,
+.belt-active .lv-ports,
+.belt-active .sh-list-open,
+.belt-active .sh-scale {
+  display: none;
+}
+.lv-viewer .sh-detail .belt-desk {
+  overflow: visible;
+}
+.belt-desk .lv-kicker,
+.belt-desk .lv-net b {
+  color: #ffc47a;
+}
+.belt-hero {
+  width: 100%;
+  border-radius: 8px;
+  outline: 1px solid #d5eaff22;
+}
+.belt-desk .lv-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 39px;
+  gap: 6px;
+  white-space: normal;
+  height: auto;
+}
+.belt-desk .lv-primary {
+  color: #1a1109;
+  background: #ffc580;
+  font-weight: 650;
+}
+.belt-desk .lv-primary:hover {
+  background: #ffdaa9;
+}
+.belt-lead {
+  color: #dce7f3;
+}
+.belt-risk {
+  border-left: 2px solid #efb16b;
+  padding: 5px 10px;
+  background: #ffb5600b;
+  color: #edc89b;
+  font-size: 12px;
+}
+.belt-steps,
+.belt-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+}
+.belt-steps {
+  font: 500 11px var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #95e3ff;
+  padding-block: 6px;
+}
+.belt-actions .belt-warp {
+  flex: 1;
+}
+.belt-goal {
+  display: grid;
+  gap: 7px;
+  font: 12px var(--font-mono);
+}
+.belt-goal input,
+.belt-desk progress {
+  width: 100%;
+  accent-color: #ffc47a;
+}
+.belt-goal input {
+  height: 28px;
+  touch-action: pan-y;
+}
+.belt-desk progress {
+  height: 10px;
+}
+.belt-rights,
+.belt-receipt {
+  background: #6cdfff10;
+  border: 1px solid #77daff3d;
+  color: #94eaff;
+  border-radius: 8px;
+  padding: 10px;
+  font: 12px var(--font-mono);
+}
+.belt-receipt {
+  display: grid;
+  gap: 5px;
+}
+.belt-receipt strong {
+  font-size: 20px;
+}
+.belt-claims,
+.belt-buyers {
+  display: grid;
+  gap: 5px;
+}
+.belt-claims {
+  grid-template-columns: 1fr 1fr;
+}
+.belt-claims button,
+.belt-buyers button {
+  border-radius: 8px;
+  border: 1px solid #93b4cd33;
+  background: #122137;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  padding: 9px;
+  font-size: 12px;
+  text-align: left;
+}
+.belt-claims b,
+.belt-buyers b {
+  font: 550 12px var(--font-mono);
+}
+.belt-claims span,
+.belt-claims small {
+  color: #bbcadc;
+  font: 11px var(--font-mono);
+}
+.belt-claims small {
+  width: 100%;
+}
+.belt-desk button[aria-pressed='true'] {
+  border-color: #ffbe72aa;
+  color: #ffc581;
+  background: #ffa95214;
+}
+@media (min-width: 1051px) {
+  .lv-viewer.belt-active:has(.lv-desk) :is(.lv-chart, .lv-scene, .lv-freight) {
+    left: 0;
+    width: calc(100% - 360px);
+  }
+  .belt-active .lv-nav {
+    left: calc(50% - 180px);
+  }
+}
+@media (min-width: 1051px) and (max-width: 1510px) {
+  .lv-viewer .lv-nav {
+    left: calc(50% - 90px);
+  }
+  .lv-viewer .lv-nav button {
+    padding-inline: 7px;
+  }
+  .lv-viewer .sh-tools .sh-tool svg {
+    display: none;
+  }
+}
+@media (min-width: 760px) and (max-width: 1050px) {
+  .belt-active :is(.lv-scene, .lv-freight) {
+    width: calc(100% - 365px);
+  }
+  .lv-viewer:has(.lv-desk) .lv-nav {
+    left: calc(50% - 180px);
+  }
+  .lv-viewer .lv-nav button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 759px) {
+  .lv-viewer .lv-nav button {
+    padding-inline: 7px;
+  }
+  .lv-viewer .lv-nav svg {
+    display: none;
+  }
+  .lv-viewer.belt-active .sh-detail:has(.belt-desk) {
+    max-height: 46%;
+    width: 100%;
+    bottom: 105px;
+  }
+  .lv-viewer.belt-active :is(.lv-scene, .lv-chart, .lv-freight) {
+    top: 96px;
+    height: calc(54% - 146px);
+  }
+  .belt-active .belt-hero {
+    max-height: 85px;
+    object-fit: cover;
+  }
+  .belt-desk .belt-claims {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .belt-desk .belt-claims button {
+    padding: 6px;
+    gap: 2px;
+  }
+  .belt-desk .belt-claims span {
+    display: none;
+  }
+  .belt-desk .belt-risk {
+    font-size: 11px;
+  }
+  .belt-desk .lv-result {
+    font-size: 11px;
+  }
+  .lv-viewer.belt-active .sh-detail .belt-desk {
+    gap: 7px;
+  }
+  .belt-desk .lv-route-select {
+    font-size: 16px;
+  }
+}
+@media (max-width: 365px) {
+  .lv-viewer .lv-nav button {
+    padding-inline: 5px;
+    font-size: 11px;
+  }
+}
+@media (max-height: 520px) {
+  .lv-viewer.belt-active .sh-detail:has(.lv-desk) {
+    top: 44px;
+    bottom: 0;
+    max-height: calc(100% - 44px);
+    width: 45%;
+  }
+  .lv-viewer.belt-active :is(.lv-scene, .lv-chart, .lv-freight) {
+    top: 55px;
+    width: 55%;
+    height: calc(100% - 165px);
+  }
+  .lv-viewer.belt-active .lv-nav {
+    left: 0;
+    transform: none;
+    bottom: 55px;
+  }
+}
+.belt-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  background: #111e30;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #bed3e6;
+}
+.belt-plan b {
+  font: 500 11px var(--font-mono);
+  color: #89e6ff;
+}
+@media (max-width: 759px) {
+  .belt-desk:not(.belt-active-rig) > .lv-primary {
+    position: sticky;
+    bottom: 0;
+    box-shadow: 0 6px 6px #09111e;
+  }
+  .belt-desk .belt-steps {
+    display: none;
+  }
+}
+.belt-receipt {
+  text-align: left;
+}
+.belt-away::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: #ffc580;
+  box-shadow: 0 0 6px #ffae5366;
+  border-radius: 50%;
+}
+@media (max-width: 759px) {
+  .belt-loaded:not(.belt-active-rig) .lv-result {
+    padding: 2px 6px;
+  }
+  .belt-loaded:not(.belt-active-rig) h3 {
+    display: none;
+  }
+  .belt-loaded .belt-buyers button {
+    padding: 8px;
+  }
+  .belt-loaded:not(.belt-active-rig) .belt-buyers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .belt-loaded:not(.belt-active-rig) .belt-buyers span {
+    width: 100%;
+  }
+  .belt-loaded:not(.belt-active-rig) .belt-rights {
+    padding: 6px;
+  }
+  .belt-loaded .belt-plan {
+    padding: 3px 6px;
+  }
+  .belt-desk .lv-net {
+    font-size: 11px;
+  }
+}

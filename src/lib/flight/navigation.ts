@@ -16,6 +16,10 @@ export interface Order {
   drive: number;
   longCoast: boolean;
   fuel: number;
+  /** A massless mining target uses a fixed offset, with no circular orbital speed. */
+  alongside?: boolean;
+  /** A lower design cruise speed leaves more braking margin on a heavy haul. */
+  cruiseKmS?: number;
   /** A delay is safe only while still in the starting orbit. */
   parkingPeriod?: number;
   /** Station index when starting from a completed rendezvous. */
@@ -83,6 +87,18 @@ export function stationOrbitAt(gravity: Propagator, id: string, elapsed: number,
   const spin = body.rotationHours ? (t * TAU) / (3600 * Math.abs(body.rotationHours)) : 0;
   gravity.seek(elapsed);
   const centre = gravity.position(3 * index);
+  // A tiny survey target has negligible gravity. Hold above its orbital
+  // plane to leave both approach and departure clear of the surface.
+  if (!gravity.mu[index] && body.kind === 'dwarf-planet' && fixedSlot === 0) {
+    return {
+      position: add(centre, [0, 0, radius]),
+      orbitalVelocity: [0, 0, 0] as Vec3,
+      altitude: radius - body.radiusKm,
+      orbitSpeed: 0,
+      slot: 0,
+      longitude: 0,
+    };
+  }
   const approach = subtract(from, centre);
   const step = TAU / 8;
   const closest = Math.round((Math.atan2(dot(approach, y), dot(approach, x)) - phase) / step);
@@ -245,7 +261,7 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
   const local = range < 1_000_000;
   // Choose a flight time, then solve for the actual burns, including all
   // three components of the inherited departure and orbital arrival speeds.
-  const cruise = local ? 4 + 2 * (drive - 1) : 64 + 20 * (drive - 1);
+  const cruise = order.cruiseKmS ?? (local ? 4 + 2 * (drive - 1) : 64 + 20 * (drive - 1));
   const duration =
     Math.max(range / cruise + cruise / limit, 6 * Math.sqrt(range / limit), 600) *
     (order.longCoast ? (local ? 1.5 : 2) : 1);
@@ -404,9 +420,13 @@ export function planCourse(system: StarSystem, order: Order): Course {
   const destination = system.bodies.find((body) => body.id === target);
   // Belt ports have fixed berths. Keep free-flight targeting limited to the sandbox menu.
   const beltPort = destination?.kind === 'dwarf-planet' && destination.massKg && order.destinationSlot !== undefined;
-  if (!destination || (!launchable(destination) && !beltPort) || origin === target || state.impact)
+  const claim =
+    order.alongside && destination?.kind === 'dwarf-planet' && !destination.massKg && order.destinationSlot === 0;
+  if (!destination || (!launchable(destination) && !beltPort && !claim) || origin === target || state.impact)
     throw new Error('Choose a different planet or the Moon.');
   if (!(drive >= 1 && drive * G <= MAX_THRUST)) throw new Error('Choose a drive setting from 1 to 3 G.');
+  if (order.cruiseKmS !== undefined && !(order.cruiseKmS >= 4 && order.cruiseKmS <= 104))
+    throw new Error('Invalid cruise speed.');
   const mass = order.mass;
   if (
     mass &&
@@ -438,6 +458,7 @@ export function planCourse(system: StarSystem, order: Order): Course {
     gravity.seek(start.elapsed);
     const i = gravity.layout.indexOf(origin);
     const period = parkingPeriod ?? TAU * Math.sqrt(stationRadius(gravity.layout.nodes[i].body) ** 3 / gravity.mu[i]);
+    if (!Number.isFinite(period) || period <= 0) break;
     const until = start.elapsed + period / windows;
     while (start.elapsed < until) {
       if (order.stationSlot !== undefined) {

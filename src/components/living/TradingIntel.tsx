@@ -658,7 +658,9 @@ function Performance(props: Props) {
                   <small>
                     {state(s().index).trip
                       ? '→ ' + PORTS[state(s().index).trip!.to].name
-                      : PORTS[ship(s().index).dockedAt!].name}
+                      : ship(s().index).dockedAt
+                        ? PORTS[ship(s().index).dockedAt!].name
+                        : 'Belt run'}
                     {state(s().index).service?.paused ? ' · Paused' : state(s().index).service ? ' · Auto' : ''}
                   </small>
                 </span>

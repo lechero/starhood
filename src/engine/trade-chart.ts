@@ -5,6 +5,7 @@ import { berth, locationAt, terminals, type Broadcast } from '../lib/economy/tra
 import { Propagator } from '../lib/flight/propagator';
 import { registry } from '../lib/flight/registry';
 import { livingSol } from '../lib/world/system';
+import type { BeltLayer } from './belt-layer';
 import type { IndustryLayer } from './industry-layer';
 import { paintHull } from './hull-view';
 import { orbit } from './orbit-path';
@@ -17,6 +18,7 @@ export interface TrafficView {
   revision: number;
   selected: number;
   ships: Broadcast[];
+  miningShip?: number;
 }
 
 type Point = [number, number];
@@ -51,6 +53,7 @@ export class TradeChart {
     private session: TrafficView,
     choose: (id: number) => void,
     private industry?: IndustryLayer,
+    private belt?: BeltLayer,
   ) {
     this.gravity = new Propagator(livingSol, session.epoch);
     const signal = this.abort.signal;
@@ -111,6 +114,10 @@ export class TradeChart {
           this.industry.pick(e.clientX - rect.left, e.clientY - rect.top);
           return;
         }
+        if (this.belt?.view) {
+          this.belt.pick(e.clientX - rect.left, e.clientY - rect.top);
+          return;
+        }
         let nearest = 22,
           id = 0;
         for (const hit of this.hits) {
@@ -139,6 +146,10 @@ export class TradeChart {
     this.goal = overview;
     this.center();
   }
+  survey() {
+    this.goal = 3400000;
+    this.center();
+  }
   focus() {
     const ship = this.session.ships[this.session.selected - 1];
     this.goal = ship?.course ? (ship.from < 2 && ship.to < 2 ? 550000 : 0.28 * AU_KM) : 42000;
@@ -152,7 +163,12 @@ export class TradeChart {
     if (!w || !h) return;
     const dpi = Math.min(devicePixelRatio, 2);
     const view = [w, h, dpi, time, session.selected, session.revision, this.goal, ...this.pan].join('/');
-    if (!this.industry?.view && this.lastPaint === view && Math.abs(this.range - this.goal) < this.range * 1e-5) {
+    if (
+      !this.belt?.view &&
+      !this.industry?.view &&
+      this.lastPaint === view &&
+      Math.abs(this.range - this.goal) < this.range * 1e-5
+    ) {
       this.previous = now;
       return;
     }
@@ -170,7 +186,11 @@ export class TradeChart {
     const unit = (this.scale = Math.min(w, h) / (2 * this.range));
     gravity.seek(time);
     const selected = session.ships[session.selected - 1];
-    const focus = selected ? locationAt(gravity, selected, time).position : [0, 0, 0];
+    const focus = this.belt?.view
+      ? this.belt.focus(time)
+      : selected
+        ? locationAt(gravity, selected, time).position
+        : [0, 0, 0];
     const follow = 1 - solarWeight(this.range, Math.min(1.95 * AU_KM, Math.max(0.65 * AU_KM, Math.hypot(...focus))));
     const cx = focus[0] * follow + this.pan[0],
       cy = focus[1] * follow + this.pan[1];
@@ -219,8 +239,9 @@ export class TradeChart {
     });
     this.hits = [];
     const flying = session.ships.filter((s) => s.course && s !== selected);
+    const survey = this.belt?.view;
     const traffic = selected ? [...flying, selected] : flying;
-    if (!this.industry?.view)
+    if (!this.industry?.view && !survey)
       for (const ship of traffic) {
         const course = ship.course;
         if (!course) continue;
@@ -303,6 +324,7 @@ export class TradeChart {
     }
     const atDock = new Map<number, number>();
     const drawShip = (s: Broadcast) => {
+      if (s.id === session.miningShip) return;
       const active = s === selected;
       const { position, velocity } = locationAt(gravity, s, time);
       const p = project(position);
@@ -350,7 +372,9 @@ export class TradeChart {
         active ? 36 : 20,
       );
     };
-    if (this.industry?.view) {
+    if (survey) {
+      this.belt!.draw(c, time, project, unit);
+    } else if (this.industry?.view) {
       this.industry.draw(c, w, h, (index) =>
         project(gravity.position(3 * gravity.layout.indexOf(terminals[index].body))),
       );

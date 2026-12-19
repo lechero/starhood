@@ -15,6 +15,8 @@ import { Propagator } from '../flight/propagator';
 import { registry } from '../flight/registry';
 import { buildShips, openYards, type Yard } from './shipbuilding';
 import { recordClose, recordSale, type TradeRecords } from './trade-records';
+import { BASE, type BeltCommand } from './belt';
+import { Mining } from './mining';
 import { bestHaul } from './haul';
 import { FLEET_LIMIT, HULLS, hasYard, hullPrice, routeIssue, type FleetCommand } from './fleet';
 import { addLog, type Career, type OwnedShip } from './career';
@@ -60,6 +62,8 @@ interface Freighter {
 export interface Report {
   handled?: Command['kind'];
   purchased?: string;
+  beltCourse?: Course | null;
+  beltNotice?: string;
   // Only a manually piloted arrival should interrupt fast forward.
   arrivals: string[];
   career: Career;
@@ -77,6 +81,7 @@ export class LivingMarket extends Exchange {
   private readonly fleet: Freighter[] = [];
   private readonly changes = new Set<Broadcast>();
   private initial = true;
+  private readonly mining: Mining;
   private readonly records: TradeRecords;
   private readonly yards: Yard[];
 
@@ -94,6 +99,7 @@ export class LivingMarket extends Exchange {
     super(epoch, save?.time ?? -15 * DAY);
     this.cursor = new Propagator(livingSol, epoch);
     this.career = career;
+    this.mining = new Mining(career.id, epoch, save?.belt);
     this.records = structuredClone(save?.records ?? { since: save?.time ?? 0, quotes: [], sales: [] });
     this.yards = save ? structuredClone(save.yards) : openYards();
     // The opening fortnight starts with working factories and a buffer
@@ -130,7 +136,7 @@ export class LivingMarket extends Exchange {
   }
 
   private enlist(owner: OwnedShip, state: Freight) {
-    const from = terminalIndex(state.trip?.from ?? owner.dockedAt!);
+    const from = terminalIndex(state.trip?.from ?? owner.dockedAt ?? BASE);
     const vessel: Broadcast = {
       id: this.ships.length + 1 + this.fleet.length,
       owned: true,
@@ -200,6 +206,7 @@ export class LivingMarket extends Exchange {
       production: this.nextTick,
       auction: this.nextDispatch,
       retry,
+      ...(this.mining.state ? { belt: structuredClone(this.mining.state) } : {}),
       yards: structuredClone(this.yards),
       records: structuredClone(this.records),
       stocks: this.markets.map((bins) => bins.map((b) => b.stock)),
@@ -271,7 +278,13 @@ export class LivingMarket extends Exchange {
 
   private purchase(order: Extract<FleetCommand, { kind: 'purchase' }>) {
     const { hull, port } = order;
-    if (!PORTS[port] || !hasYard(port) || !this.fleet.some(({ vessel: s }) => !s.course && portId(s.from) === port))
+    if (
+      !PORTS[port] ||
+      !hasYard(port) ||
+      !this.fleet.some(
+        ({ vessel: s, owner }) => !s.course && owner.id !== this.mining.state?.run?.shipId && portId(s.from) === port,
+      )
+    )
       return 'Dock a ship at a working shipyard first.';
     if (!HULLS.includes(hull) || order.price !== hullPrice(hull)) return 'Check the shipyard quote.';
     if (this.fleet.length >= FLEET_LIMIT) return 'Fleet capacity reached.';
@@ -301,10 +314,66 @@ export class LivingMarket extends Exchange {
     return this.log('Bought ' + name + ' · ' + hull + ' at ' + PORTS[port].name + ' for ' + order.price + ' cr.');
   }
 
+  private beltCommand(order: BeltCommand) {
+    const b = this.mining.state;
+    const run = b?.run;
+    if (order.action === 'sell') {
+      if (!b || !run || run.phase !== 'sale' || !run.port || run.port === BASE) return 'Dock at an ore buyer first.';
+      const bin = this.markets[terminalIndex(run.port)].find((item) => item.good === 'Ore')!;
+      const tonnes = run.tonnes;
+      const revenue = totalPrice(bin, 'sell', tonnes);
+      if (order.tonnes !== tonnes || order.total !== revenue || tonnes + bin.stock + bin.inbound > 2 * bin.target)
+        return 'Buyer stock changed. Check the latest quote and storage.';
+      bin.stock += tonnes;
+      this.career = { ...this.career, credits: this.career.credits + revenue };
+      if (run.shipId) {
+        const index = this.fleet.findIndex((s) => s.owner.id === run.shipId);
+        const ship = this.fleet[index];
+        ship.state.profit += revenue;
+        ship.state.delivered += tonnes;
+        recordSale(this.records, this.time, index, tonnes, revenue, 0);
+        this.releaseProspector(run.shipId, terminalIndex(run.port));
+      }
+      b.receipt = { port: run.port, tonnes, revenue, at: this.time };
+      b.run = null;
+      return this.log(
+        'Sold ' +
+          tonnes +
+          ' t of mined ore to ' +
+          PORTS[run.port].name +
+          ' · +' +
+          revenue +
+          ' cr. ' +
+          (run.shipId ? 'Prospector released to fleet.' : 'Loan ship returned to Halden.'),
+      );
+    }
+    if (order.action === 'approach' && order.shipId !== null) {
+      const ship = this.fleet.find((s) => s.owner.id === order.shipId);
+      if (
+        !ship ||
+        ship.owner.class !== 'Prospector' ||
+        ship.vessel.course ||
+        ship.state.service ||
+        ship.vessel.tonnes ||
+        portId(ship.vessel.from) !== BASE
+      )
+        return 'Dock an idle, empty Prospector at Rheasilvia Works.';
+    }
+    return this.log(this.mining.command(order, this.time, this.cursor, this.ships));
+  }
+
+  private releaseProspector(id: string, dock: number) {
+    const { vessel } = this.fleet.find((s) => s.owner.id === id)!;
+    vessel.from = vessel.to = dock;
+    this.changes.add(vessel);
+  }
+
   private command(order: Command) {
+    if (order.kind === 'belt') return this.beltCommand(order);
     if (order.kind === 'purchase') return this.purchase(order);
     const ship = order.shipId === undefined ? this.fleet[0] : this.fleet.find((s) => s.owner.id === order.shipId);
     if (!ship) return 'Unknown ship.';
+    if (ship.owner.id === this.mining.state?.run?.shipId) return 'This Prospector is on a Belt run.';
     const { owner, state, vessel: s } = ship,
       from = portId(s.from);
     const route = state.service;
@@ -470,12 +539,14 @@ export class LivingMarket extends Exchange {
     if (!Number.isFinite(until) || until < this.time) throw new Error('Invalid career time.');
     const arrivals: string[] = [];
     const size = this.fleet.length;
+    const oldCourse = this.mining.course;
+    let beltNotice = '';
     let message = '',
       save = this.initial || !!command;
     // Process every boundary, even during offline catch-up. At a tie, settle
     // market events then all owned arrivals before spending shared credits.
     while (true) {
-      const event = Math.min(this.nextEvent, this.fleetEvent());
+      const event = Math.min(this.nextEvent, this.fleetEvent(), this.mining.next);
       if (event > until) break;
       const close = event === this.nextTick;
       if (event === this.nextEvent) {
@@ -495,6 +566,16 @@ export class LivingMarket extends Exchange {
         }
       }
       this.time = event;
+      if (event === this.mining.next) {
+        const note = this.mining.step(event);
+        const b = this.mining.state!;
+        if (b.run?.phase === 'sale' && b.run.port === BASE) {
+          if (b.run.shipId) this.releaseProspector(b.run.shipId, terminalIndex(BASE));
+          b.run = null;
+        }
+        if (note) beltNotice = this.log(note);
+        save = true;
+      }
       for (const ship of this.fleet)
         if (ship.vessel.course?.arrival === event) {
           const note = this.dock(ship);
@@ -531,11 +612,20 @@ export class LivingMarket extends Exchange {
       })
     )
       save = true;
-    const ships = this.fleet.map(({ owner, vessel: s }) => ({
-      ...owner,
-      dockedAt: s.course ? null : portId(s.from),
-      fuelKg: s.course ? fuelAt(s.course, until) : registry[owner.class].tank * 1000,
-    }));
+    const run = this.mining.state?.run;
+    const ships = this.fleet.map(({ owner, vessel: s }) =>
+      run?.shipId === owner.id
+        ? {
+            ...owner,
+            dockedAt: null,
+            fuelKg: this.mining.course ? fuelAt(this.mining.course, until) : run.fuel,
+          }
+        : {
+            ...owner,
+            dockedAt: s.course ? null : portId(s.from),
+            fuelKg: s.course ? fuelAt(s.course, until) : registry[owner.class].tank * 1000,
+          },
+    );
     this.career = {
       ...this.career,
       ships,
@@ -544,14 +634,17 @@ export class LivingMarket extends Exchange {
     };
     const changes = Array.from(this.changes, (s) => ({ ...s }));
     this.changes.clear();
+    const sendCourse = this.initial || oldCourse !== this.mining.course;
     this.initial = false;
     return {
       career: this.career,
       changes,
-      next: Math.min(this.nextEvent, this.fleetEvent()),
+      next: Math.min(this.nextEvent, this.fleetEvent(), this.mining.next),
       message,
       save,
       arrivals,
+      ...(sendCourse ? { beltCourse: this.mining.course } : {}),
+      beltNotice,
       handled: command?.kind,
       purchased: this.fleet.length > size ? ships.at(-1)!.id : undefined,
     };

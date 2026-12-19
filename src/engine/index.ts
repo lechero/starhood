@@ -145,7 +145,7 @@ export interface Engine {
   setJd(jd: number): void;
   zoom(factor: number): void;
   resetView(): void;
-  setFocus(id: string): void;
+  setFocus(id: string, reachAu?: number): void;
   setScale(distance: DistanceMode, size: SizeMode): void;
   setLayers(layers: Layers): void;
   /** Centre on the primary and zoom so a true radius of `au` fills the view. */
@@ -1636,9 +1636,13 @@ export function createEngine(options: EngineOptions): Engine {
       for (const visual of visuals) visual.spin = (next - J2000) * visual.spinRate;
       layoutDirty = true;
     },
-    setFocus(id) {
+    setFocus(id, reachAu) {
       const next = layout.indexOf(id);
-      if (next < 0 || next === focus) return;
+      if (next < 0) return;
+      if (next === focus) {
+        if (reachAu) dollyTo(() => distanceForReach(reachAu));
+        return;
+      }
       dolly.t = 1;
       dolly.aim = null;
       cancelTravel();
@@ -1654,9 +1658,10 @@ export function createEngine(options: EngineOptions): Engine {
       fly.offset = [start[0] - layout.pos[to], start[1] - layout.pos[to + 1], start[2] - layout.pos[to + 2]];
       const travel = Math.hypot(fly.offset[0], fly.offset[1], fly.offset[2]);
       const here = input.distance;
-      const there = focusDistance(next);
+      const aim = () => reachAu ? distanceForReach(reachAu) : focusDistance(next);
+      const there = aim();
       fly.logFrom = Math.log(here);
-      fly.aim = () => focusDistance(next);
+      fly.aim = aim;
       fly.logTo = Math.log(there);
       // Pull back mid-flight far enough to see both ends, then come in.
       fly.bump = Math.max(0, Math.log((travel * 0.9) / Math.max(here, there)));
