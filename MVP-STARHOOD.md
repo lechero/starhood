@@ -6,6 +6,18 @@ Run `pnpm install --frozen-lockfile` and `pnpm dev`, then open the URL Vite prin
 
 The explorer opens with logarithmic distances and enlarged bodies. Beyond the system, the distance scale becomes linear to preserve the spacing between stars. At overview scale the lit spheres act as map symbols. **Layers** offers linear distance, true radii, minor bodies, region presets, orbit lines and labels. Select a body to focus it, drag to orbit and scroll or pinch to zoom. On a phone, use the top-left object list and the info button to open details.
 
+## Fly one ship
+
+Open **Ship** at `/ship` to take Vega from Earth orbit to a lunar station. Drag around the hull, scroll or pinch to zoom, and tap the destination marker or **Course** to see where the ship will meet the moving Moon. **Ship** returns to the hull.
+
+1. **In Reach** lists solved transfers by travel time. The percentage is the share of a full tank required for departure and braking together. Select another planet, change the drive limit or try **Long coast**. Expand **Out of reach** to see why a destination is unavailable.
+2. Choose **Preview** to rehearse the flight and scrub through the flip. **Execute course** starts at the real departure state, even from the end of a preview. **Auto** slows down for the burns. Pause or use the speed menu during flight.
+3. **Replan** holds the ship at its current position and velocity. Cancel to keep the original course paused. After docking, **Plot next course** uses the fuel left on board. **Refuel** fills the tank at the station.
+
+Vega saves automatically in this browser, separately from the fleet simulator and Living Sol. Return to `/ship` to resume at the same playback speed. At **1×**, an hour away advances the flight by an hour. **Auto** keeps its cinematic timing, so a lunar transfer usually finishes in about 25 real seconds. Once Vega docks, the clock stops at the berth and the remaining fuel stays in the tank.
+
+Paused flights stay paused. Leaving during a preview or replan preserves the actual ship and its last confirmed order. Clearing this site's browser data removes the save.
+
 ## Living Sol trading
 
 Open **Living Sol** at `/living` and choose **Trade**. Each career has one persistent economy shared by its captain and the NPC traders. The clock keeps real time while you are away. Guests save in this browser. Signed-in captains save to their account.

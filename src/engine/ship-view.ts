@@ -1,0 +1,318 @@
+import {
+  AdditiveBlending,
+  BackSide,
+  CanvasTexture,
+  DoubleSide,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  Quaternion,
+  RepeatWrapping,
+  RingGeometry,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  Sprite,
+  SpriteMaterial,
+  SRGBColorSpace,
+  TextureLoader,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
+import { J2000, TAU } from '../lib/astro/constants';
+import { spinAxis } from '../lib/astro/frames';
+import type { Body } from '../lib/astro/types';
+import { Attitude } from '../lib/flight/attitude';
+import { orient } from '../lib/flight/simulation';
+import { initialDesign } from '../lib/flight/shipyard';
+import { OrbitInput } from './camera';
+import { lunarSurface } from './globe';
+import { makeShip } from './hull';
+import { createSky } from './sky';
+import { makeCloudTexture, makeGlowTexture, makeRingTexture, makeSurfaceTexture } from './textures';
+import type { ShipStatus } from './ship-session';
+
+const vertexShader = `
+  varying vec2 tex;
+  varying vec3 n, eye;
+  void main() {
+    vec4 p = modelViewMatrix * vec4(position, 1.);
+    n = normalMatrix * normal;
+    eye = -p.xyz;
+    tex = uv;
+    gl_Position = projectionMatrix * p;
+  }`;
+
+function planet(body: Body, wake: () => void) {
+  const earth = body.id === 'earth';
+  const surface = earth
+    ? new TextureLoader().load('/bluemarble-2048.png', wake)
+    : body.id === 'moon'
+      ? new CanvasTexture(lunarSurface())
+      : makeSurfaceTexture(body);
+  surface.colorSpace = SRGBColorSpace;
+  const clouds = earth ? makeCloudTexture() : null;
+  if (clouds) clouds.wrapS = clouds.wrapT = RepeatWrapping;
+  const geometry = new SphereGeometry(1, 128, 80);
+  const material = new ShaderMaterial({
+    uniforms: { surface: { value: surface }, clouds: { value: clouds }, earth: { value: earth } },
+    vertexShader,
+    fragmentShader: `
+      varying vec2 tex;
+      varying vec3 n, eye;
+      uniform sampler2D surface, clouds;
+      uniform bool earth;
+      void main() {
+        vec3 N = normalize(n);
+        float edge = 1. - max(0., dot(N, normalize(eye)));
+        float light = smoothstep(-.24, .82, dot(N, normalize(vec3(.8, .72, .24))));
+        vec3 c = texture2D(surface, tex).rgb;
+        if (earth) {
+          float cloud = texture2D(clouds, tex*vec2(2.,3.)).a;
+          cloud *= .48 + texture2D(clouds, tex*vec2(9.,13.)).a;
+          cloud += .22 * texture2D(clouds, tex*vec2(24.,31.)).a;
+          c = mix(c*vec3(.85,1.1,1.4) + vec3(.003,.023,.08), vec3(.9,.95,1.), cloud);
+          c += vec3(.018,.19,.72)*pow(edge, 2.) + vec3(.65,.94,1.)*pow(edge, 8.);
+        }
+        gl_FragColor = vec4(c*(.04+1.12*light)+vec3(.001,.003,.008),1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const sphere = new Mesh(geometry, material);
+  const pole = new Group();
+  pole.quaternion.setFromUnitVectors(
+    new Vector3(0, 1, 0),
+    new Vector3(...spinAxis(body.poleRaDec, body.rotationHours)),
+  );
+  pole.add(sphere);
+  const air = earth
+    ? new ShaderMaterial({
+        vertexShader,
+        transparent: true,
+        depthWrite: false,
+        side: BackSide,
+        blending: AdditiveBlending,
+        fragmentShader: `
+      varying vec3 n, eye;
+      void main() {
+        float a = clamp(-dot(normalize(n), normalize(eye)) * 2.7, 0., 1.);
+        gl_FragColor = vec4(.21,.6,1., .94*pow(a, 7.));
+      }`,
+      })
+    : null;
+  if (air) {
+    const atmosphere = new Mesh(geometry, air);
+    atmosphere.scale.setScalar(1.075);
+    pole.add(atmosphere);
+  }
+  const rings =
+    body.rings &&
+    new Mesh(
+      new RingGeometry(body.rings.innerKm / body.radiusKm, body.rings.outerKm / body.radiusKm, 160),
+      new MeshBasicMaterial({
+        map: makeRingTexture(body.color),
+        transparent: true,
+        side: DoubleSide,
+        depthWrite: false,
+      }),
+    );
+  if (rings) {
+    const { uv } = rings.geometry.attributes;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, i < uv.count / 2 ? 0 : 1);
+    rings.rotation.x = Math.PI / 2;
+    pole.add(rings);
+  }
+  return {
+    pole,
+    rotate(jd: number) {
+      sphere.rotation.y = TAU * ((((jd - J2000) * 24) / (body.rotationHours ?? 24)) % 1);
+    },
+    dispose() {
+      surface.dispose();
+      clouds?.dispose();
+      material.dispose();
+      geometry.dispose();
+      air?.dispose();
+      rings?.geometry.dispose();
+      rings?.material.map?.dispose();
+      rings?.material.dispose();
+    },
+  };
+}
+
+/** Keep the camera near the mesh. Project each body along its actual bearing
+ * from the ship with radius/distance preserved, even at interplanetary range. */
+export function shipView(canvas: HTMLCanvasElement, frame: HTMLElement, beacon: HTMLElement, wake: () => void) {
+  const renderer = new WebGLRenderer({ canvas, antialias: true });
+  const pixelRatio = Math.min(2, window.devicePixelRatio);
+  renderer.setPixelRatio(pixelRatio);
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(48, 1, 0.02, 100);
+  const input = new OrbitInput(canvas, wake);
+  input.minDistance = 0.65;
+  input.maxDistance = 3.5;
+  function reset() {
+    input.setAngles(0.68, 1.1);
+    input.setDistance(1);
+    wake();
+  }
+  reset();
+  const dot = makeGlowTexture(0.05);
+  const sky = createSky(dot, pixelRatio);
+  sky.setOpacity(1);
+  scene.add(sky.group);
+  const { ship, plumes } = makeShip(initialDesign(1), '#ffac50', 'display');
+  ship.scale.setScalar(1 / 360);
+  scene.add(ship);
+  const light = new SpriteMaterial({
+    map: dot,
+    color: 0x54dfff,
+    transparent: true,
+    blending: AdditiveBlending,
+    depthWrite: false,
+  });
+  const lamps = plumes.children.map((jet) => {
+    const lamp = new Sprite(light);
+    lamp.position.set(-120, jet.position.y, 0);
+    ship.add(lamp);
+    return lamp;
+  });
+  const bodies = new Map<string, ReturnType<typeof planet>>();
+  const attitude = new Attitude(0);
+  const basis = new Quaternion();
+  const desired = new Quaternion();
+  const navPoint = new Vector3();
+  const north = new Vector3(0, 0, 1);
+  const side = new Vector3(0, 1, 0);
+  const delta = new Vector3();
+  const origin = new Vector3();
+  const forward = new Vector3(1, 0, 0);
+  const bank = new Quaternion().setFromAxisAngle(forward, 0.95);
+  const horizon = new Quaternion();
+  const observer = new ResizeObserver(wake);
+  observer.observe(canvas);
+  observer.observe(frame);
+  let first = true;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  return {
+    reset,
+    zoom: (factor: number) => input.zoomBy(factor),
+    render(s: ShipStatus, dt: number) {
+      const w = canvas.clientWidth,
+        h = canvas.clientHeight;
+      if (!w || !h) return false;
+      if (canvas.width !== Math.floor(w * pixelRatio) || canvas.height !== Math.floor(h * pixelRatio))
+        renderer.setSize(w, h, false);
+      const moving = input.update(dt);
+      const { polar, distance } = input;
+      const flight = s.planning && !s.preview ? s.route[s.legIndex]?.course : s.course;
+      // Sweep around the stern during the coast, then hold through the flip.
+      const coast = flight
+        ? Math.min(1, Math.max(0, (s.state.elapsed - flight.cutoff) / (flight.flip - flight.cutoff)))
+        : 0;
+      const azimuth = input.azimuth + (reduced.matches ? 0 : 0.72 * Math.sin(Math.PI * coast));
+      const r = distance * Math.max(1.1, (1.04 * h) / frame.clientWidth);
+      // A preview gets its own attitude. A draft at t=0 leaves the live ship in place.
+      if (flight) orient(attitude, flight, s.state.elapsed);
+      else attitude.orientation.setFromAxisAngle(north, s.heading).multiply(bank);
+      const ease = first || reduced.matches ? 1 : 1 - Math.exp(-dt * 7);
+      ship.quaternion.slerp(attitude.orientation, ease);
+      // Hold the camera through the flip. Near a world, bring its limb into view.
+      if (flight) {
+        desired.setFromUnitVectors(forward, delta.fromArray(flight.outbound).normalize());
+      } else desired.copy(attitude.orientation);
+      origin.fromArray(s.state.position);
+      let nearest = 0;
+      for (const { body, position } of s.bodies) {
+        delta.fromArray(position).sub(origin);
+        const radius = body.radiusKm / delta.length();
+        if (radius > nearest && radius > 0.06) {
+          nearest = radius;
+          desired.slerp(
+            horizon.setFromUnitVectors(side, delta.normalize()).multiply(bank),
+            Math.min(1, (radius - 0.06) * 5),
+          );
+        }
+      }
+      basis.slerp(desired, ease);
+      first = false;
+      camera.position
+        .set(-Math.sin(azimuth) * Math.sin(polar), -Math.cos(azimuth) * Math.sin(polar), Math.cos(polar))
+        .applyQuaternion(basis)
+        .multiplyScalar(r);
+      camera.up.copy(north).applyQuaternion(basis);
+      camera.lookAt(0, 0, 0);
+      camera.setViewOffset(
+        w,
+        h,
+        w / 2 - frame.offsetLeft - frame.clientWidth / 2,
+        h / 2 - frame.offsetTop - frame.clientHeight / 2,
+        w,
+        h,
+      );
+      sky.group.position.copy(camera.position);
+      camera.updateMatrixWorld();
+      // Project the bearing, including targets behind us. Keep the off-screen
+      // pointer inside the unobstructed part of the window as the camera turns.
+      const target = s.bodies.find(({ body }) => body.id === s.target)!;
+      const v = navPoint.fromArray(target.position).sub(origin).transformDirection(camera.matrixWorldInverse);
+      const focal = (h * camera.projectionMatrix.elements[5]) / 2;
+      const dx = (v.x * focal) / Math.max(1e-6, -v.z),
+        dy = (-v.y * focal) / Math.max(1e-6, -v.z);
+      const fw = frame.clientWidth,
+        fh = frame.clientHeight;
+      const edge = Math.max(Math.abs(dx) / (fw * 0.38), Math.abs(dy) / (fh * 0.32), 1);
+      const px = fw / 2 + dx / edge,
+        py = fh / 2 + dy / edge;
+      beacon.style.left = Math.max(58, Math.min(fw - 58, px)) + 'px';
+      beacon.style.top = Math.max(px < 270 ? 135 : 52, Math.min(fh - 92, py)) + 'px';
+      beacon.style.setProperty('--bearing', Math.atan2(dy, dx) + 'rad');
+      beacon.toggleAttribute('data-edge', edge > 1);
+      for (const { body, position } of s.bodies) {
+        delta.fromArray(position).sub(origin);
+        const radius = body.radiusKm / delta.length();
+        let world = bodies.get(body.id);
+        if (radius < 0.0006) {
+          if (world) world.pole.visible = false;
+          continue;
+        }
+        if (!world) {
+          world = planet(body, wake);
+          bodies.set(body.id, world);
+          scene.add(world.pole);
+        }
+        world.pole.visible = true;
+        world.pole.position.copy(camera.position).add(delta.setLength(28));
+        world.pole.scale.setScalar(28 * radius);
+        world.rotate(s.jd);
+      }
+      plumes.visible = s.burn > 0;
+      for (const jet of plumes.children) {
+        const length = (36 + 32 * s.burn) * (1 + 0.045 * Math.sin(s.state.elapsed));
+        jet.scale.set(length, 7, 7);
+        jet.position.x = -117 - length / 2;
+      }
+      for (const lamp of lamps) lamp.scale.setScalar(plumes.visible ? 76 : 45);
+      renderer.render(scene, camera);
+      return moving || basis.angleTo(desired) > 0.001 || ship.quaternion.angleTo(attitude.orientation) > 0.001;
+    },
+    dispose() {
+      observer.disconnect();
+      input.dispose();
+      sky.dispose();
+      dot.dispose();
+      light.dispose();
+      for (const lamp of lamps) lamp.removeFromParent();
+      ship.traverse((part) => {
+        if (part instanceof Mesh) {
+          part.geometry.dispose();
+          part.material.dispose();
+        }
+      });
+      for (const world of bodies.values()) world.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+    },
+  };
+}

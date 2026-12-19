@@ -289,6 +289,14 @@ button:disabled { opacity: 0.5; }
 }
 .sh-link[aria-current=page] { color: var(--color-accent); border-color: currentColor; }
 .sh-link:hover { color: white; }
+.sh-header[aria-busy=true]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--color-accent);
+  box-shadow: 0 0 10px var(--color-accent);
+}
 .sh-hud {
   position: absolute;
   inset: 88px 24px 24px;
@@ -462,17 +470,22 @@ body:has(.fleet-command):not(:has(.embedded-command[hidden])) .sh-header { displ
 .embedded-command:not([hidden]) { position:fixed; inset:0; z-index:20; }
 .embedded-command[hidden] { display:none; }
 .sh-command-link { color: #ffce89; }
-@media (min-width:760px) and (max-width:970px) {
+@media (min-width:760px) and (max-width:1130px) {
   .sh-header nav { gap:14px; margin-left:20px; }
   .sh-header .sh-link {font-size:12px;gap:4px;}
 }
-@media (max-width:640px) {
+@media (max-width:710px) {
   .sh-header :is(.sh-economy-link, .sh-living-link) span {position:absolute;width:1px;height:1px;overflow:hidden;}
   .sh-header :is(.sh-economy-link, .sh-living-link) {min-width:32px;justify-content:center;}
 }
 .sh-tools .sh-command-mobile { display:none; }
-@media (min-width:760px) and (max-width:825px) {
-  .sh-header nav { gap:16px; margin-left:26px; }
+@media (min-width:760px) and (max-width:840px) {
+  .sh-header nav { gap:10px; margin-left:16px; }
+}
+@media (max-width:490px) {
+  .sh-header .sh-link span { position:absolute; width:1px; height:1px; overflow:hidden; }
+  .sh-header nav { margin-left:auto; gap:8px; }
+  .sh-header .sh-link { min-width:32px; justify-content:center; }
 }
 @media (max-width: 759px) {
   .sh-header .sh-command-link { display:none; }
@@ -492,20 +505,34 @@ body:has(.fleet-command):not(:has(.embedded-command[hidden])) .sh-header { displ
   .sh-viewer .sh-camera { bottom: 94px; }
 }
 
-/* The Layers, Details and star panels. On a phone held upright they become a
-   bottom sheet with a handle and a close button; on a phone held sideways, a
-   drawer down the right edge. Larger screens keep the dropdown. */
-.sh-sheet-head { display: none; }
+/* Sol's simulator launch button shares the top row with the route links. */
+@media (max-width: 950px) {
+  body:has(.sh-mode) .sh-header .sh-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+  body:has(.sh-mode) .sh-header nav { margin-left: 12px; gap: 6px; }
+  body:has(.sh-mode) .sh-header .sh-link { min-width: 32px; justify-content: center; }
+}
+@media (max-width: 490px) {
+  body:has(.sh-mode) .sh-brand { font-size: 0; gap: 0; }
+}
+@media (max-width: 360px) {
+  body:has(.sh-mode) .sh-header nav { gap: 2px; margin-left: 6px; }
+  body:has(.sh-mode) .sh-header .sh-link { min-width: 26px; }
+}
 .sh-mode-short { display: none; }
 @media (max-width: 860px) {
   .sh-mode-long { display: none; }
   .sh-mode-short { display: inline; }
 }
-/* Tablets: the explorer's simulator button needs the room on the right. */
-@media (min-width: 760px) and (max-width: 1079px) {
+/* Wider tablets only need to collapse the last two links. */
+@media (950px < width <= 1079px) {
   body:has(.sh-mode) .sh-header :is(.sh-economy-link, .sh-living-link) span { position: absolute; width: 1px; height: 1px; overflow: hidden; }
   body:has(.sh-mode) .sh-header :is(.sh-economy-link, .sh-living-link) { min-width: 32px; justify-content: center; }
 }
+
+/* The Layers, Details and star panels. On a phone held upright they become a
+   bottom sheet with a handle and a close button; on a phone held sideways, a
+   drawer down the right edge. Larger screens keep the dropdown. */
+.sh-sheet-head { display: none; }
 @media (max-width: 759px) and (min-height: 511px), (max-height: 510px) and (min-width: 540px) {
   .sh-detail[data-sheet]:has(> .panel) {
     position: fixed;
