@@ -2,9 +2,23 @@ import { describe, expect, it } from 'vitest';
 
 import { SECONDS_PER_DAY as DAY } from '../astro/constants';
 import { type Career, newCareer, parseCareer } from './career';
-import { BOARD_DAYS, ESCORT_WAIT_DAYS, MAX_JOBS, REPAIRS, board, cannotTake, emptyBook, type Offer } from './contracts';
+import {
+  BOARD_DAYS,
+  ESCORT_WAIT_DAYS,
+  MAX_JOBS,
+  PARTNER_RATE,
+  REPAIRS,
+  TRUSTED,
+  TURNAROUND_DAYS,
+  board,
+  cannotTake,
+  emptyBook,
+  inFormation,
+  type Offer,
+} from './contracts';
 import { ContractDesk } from './desk';
-import { FACTION_IDS, relation } from './factions';
+import { FACTION_IDS, type FactionId, relation } from './factions';
+import { REFITS, cannotFit, captainStrength, repairsFor } from './refits';
 import { SQUADRON_BY_ID } from './forces';
 import type { PortId } from './ports';
 import type { TradeSave } from './trading';
@@ -60,7 +74,7 @@ describe('contract boards', () => {
   it('exist only where a port has a contracts office', () => {
     expect(desk.board('psyche-deep', jd)).toEqual([]);
     expect(desk.board('pallas-freehold', jd)).toEqual([]);
-    expect(desk.board('rheasilvia', jd).map((o) => o.kind)).toEqual(['courier', 'courier', 'escort', 'patrol', 'bounty']);
+    expect(desk.board('rheasilvia', jd).map((o) => o.kind)).toEqual(['courier', 'courier', 'escort', 'patrol', 'charter', 'bounty']);
   });
 
   it('carry the same bounty everywhere for a crew that is striking, with danger money near it', () => {
@@ -165,7 +179,7 @@ describe('a patrol', () => {
   it('starts at once when signed at the station, and pays after its days', () => {
     const { desk, offer, career, jd } = signed('occator', 'patrol');
     expect(career.contracts!.jobs[0].started).toBe(jd);
-    expect(career.contracts!.duties).toEqual([{ port: 'occator', from: jd, until: jd + offer.days }]);
+    expect(career.contracts!.duties).toEqual([{ port: 'occator', from: jd, until: jd + offer.days, strength: 1 }]);
     const midway = desk.settle(docked(career, 'occator', jd + 1)).career;
     expect(midway.contracts!.jobs).toHaveLength(1);
     const { career: done, notes } = desk.settle(docked(midway, 'occator', jd + offer.days + 0.01));
@@ -244,5 +258,207 @@ describe('a quiet Sol', () => {
     const jd = fresh().clock.jd;
     const offers = board('rheasilvia', jd, { reported: new Map() });
     expect(offers.every((o) => o.kind !== 'bounty')).toBe(true);
+  });
+});
+
+/** A career that stands at `value` with `client`. */
+const standing = (client: FactionId, value: number) => (c: Career) => ({ ...c, standing: { ...c.standing, [client]: value } });
+
+describe('standing', () => {
+  it('decides who will deal with you: nothing when Hostile, parcels only when Wary', () => {
+    const jd = fresh().clock.jd;
+    const desk = new ContractDesk(fresh());
+    // Standing tiers alone: leave out what a well-paid job would also want.
+    const escort = { ...desk.board('highport', jd).find((o) => o.kind === 'escort')!, needs: 0 };
+    const parcel = { ...escort, kind: 'courier' as const };
+    const at = (value: number) => ({ ...fresh().standing, [escort.client]: value });
+    expect(cannotTake(escort, emptyBook(), at(-60), 'highport', jd)).toMatch(/will not deal with you/);
+    expect(cannotTake(parcel, emptyBook(), at(-60), 'highport', jd)).toMatch(/will not deal with you/);
+    expect(cannotTake(escort, emptyBook(), at(-30), 'highport', jd)).toMatch(/only trusts you with parcels/);
+    expect(cannotTake(parcel, emptyBook(), at(-30), 'highport', jd)).toBe('');
+    expect(cannotTake(escort, emptyBook(), at(0), 'highport', jd)).toBe('');
+  });
+});
+
+describe('a charter', () => {
+  const jd = fresh().clock.jd;
+  const desk = new ContractDesk(fresh());
+
+  it('is posted where a company that runs convoys has its home, along its own lanes', () => {
+    for (const [port, client] of [
+      ['highport', 'meridian'],
+      ['shackleton', 'selene'],
+      ['rheasilvia', 'halden'],
+      ['occator', 'occator'],
+    ] as const) {
+      const charter = desk.board(port, jd).find((o) => o.kind === 'charter')!;
+      expect(charter.client).toBe(client);
+      expect(charter.needs).toBe(TRUSTED);
+      const legs = charter.legs!;
+      expect(legs.length).toBeGreaterThanOrEqual(2);
+      expect(legs[0].from).toBe(port);
+      for (let k = 1; k < legs.length; k++) expect(legs[k].from).toBe(legs[k - 1].to);
+      expect(charter.to).toBe(legs.at(-1)!.to);
+      expect(charter.pay).toBe(legs.reduce((sum, l) => sum + l.pay, 0));
+    }
+    expect(desk.board('phobos-yard', jd).some((o) => o.kind === 'charter')).toBe(false);
+  });
+
+  it('wants Trusted standing', () => {
+    const charter = desk.board('shackleton', jd).find((o) => o.kind === 'charter')!;
+    expect(cannotTake(charter, emptyBook(), fresh().standing, 'shackleton', jd)).toMatch(/wants Trusted standing/);
+  });
+
+  it('flies leg after leg, paid as each convoy docks, with a bonus at the end', () => {
+    const { desk, offer, career, jd } = signed('shackleton', 'charter', standing('selene', 30));
+    const legs = offer.legs!;
+    let c = career;
+    let t = jd;
+    let paid = 0;
+    for (const [k, leg] of legs.entries()) {
+      const left = t + 0.1;
+      c = desk.settle(flying(c, leg.from, leg.to, offer.drive, left, left + 10, left)).career;
+      const job = c.contracts!.jobs[0];
+      expect(job.started).toBeCloseTo(left, 9);
+      expect(inFormation(c.contracts)?.name).toBe(leg.lead);
+      const strike = desk.convoyStrike(job, left + 10, captainStrength(c));
+      const before = c.credits;
+      const { career: after, notes } = desk.settle(docked(c, leg.to, left + 10.01));
+      if (strike.outcome === 'taken') {
+        expect(notes[0]).toMatch(/charter is over/);
+        expect(after.credits).toBe(before - REPAIRS);
+        expect(after.contracts!.results.at(-1)!.credits).toBe(paid - REPAIRS);
+        return;
+      }
+      const legPay = leg.pay + (strike.outcome === 'repelled' ? Math.round(leg.pay / 2) : 0);
+      paid += legPay;
+      if (k < legs.length - 1) {
+        expect(after.credits).toBe(before + legPay);
+        const next = after.contracts!.jobs[0];
+        expect(next.leg).toBe(k + 1);
+        expect(next.started).toBeNull();
+        expect(next.due).toBeCloseTo(left + 10 + TURNAROUND_DAYS, 9);
+        expect(next.earned).toBe(paid);
+        expect(inFormation(after.contracts)).toBeNull();
+      } else {
+        expect(after.credits).toBe(before + legPay + offer.bonus);
+        expect(after.contracts!.jobs).toEqual([]);
+        const result = after.contracts!.results.at(-1)!;
+        expect(result.outcome).toBe('completed');
+        expect(result.credits).toBe(paid + offer.bonus);
+        expect(after.standing.selene).toBe(30 + 8);
+      }
+      c = after;
+      t = left + 10.01;
+    }
+  });
+
+  it('is over when the captain misses a convoy, and keeps what the legs paid', () => {
+    const { desk, offer, career, jd } = signed('shackleton', 'charter', standing('selene', 30));
+    const [first, second] = offer.legs!;
+    let c = desk.settle(flying(career, first.from, first.to, offer.drive, jd + 0.1, jd + 10, jd + 0.1)).career;
+    c = desk.settle(docked(c, first.to, jd + 10.01)).career;
+    const job = c.contracts!.jobs[0];
+    if (!job) return; // raiders took the first convoy: covered above
+    const late = job.due! + 0.5;
+    const { career: after, notes } = desk.settle(flying(c, second.from, second.to, offer.drive, late, late + 10, late));
+    expect(notes[0]).toMatch(/sailed without you/);
+    const result = after.contracts!.results.at(-1)!;
+    expect(result.outcome).toBe('failed');
+    expect(result.credits).toBe(job.earned);
+    expect(after.standing.selene).toBe(30 - 3);
+  });
+
+  it('meets the raiders where they work: a strike beaten off pays half again, a lost one ends it', () => {
+    const { desk, career, jd } = signed('rheasilvia', 'charter', standing('halden', 30));
+    const job = career.contracts!.jobs[0];
+    const [first] = job.offer.legs!;
+    expect(first.to).toBe('psyche-deep');
+    // The Corvids work Psyche from late January 2027.
+    const arrive = Date.parse('2027-02-01T00:00:00Z') / 86_400_000 + 2_440_587.5;
+    const away = desk.settle(flying(career, 'rheasilvia', 'psyche-deep', 1, jd + 0.1, arrive, jd + 0.1)).career;
+    const strike = desk.convoyStrike(away.contracts!.jobs[0], arrive, captainStrength(away));
+    expect(strike.crew?.id).toBe('raiders-corvids');
+    // Try other charters until one convoy is lost and one is beaten off, so both ends are covered.
+    const outcomes = new Map<string, Career>();
+    for (let n = 0; n < 60 && outcomes.size < 2; n++) {
+      const offer = { ...job.offer, id: `charter:test:${n}` };
+      const trial: Career = { ...away, contracts: { ...away.contracts!, jobs: [{ ...away.contracts!.jobs[0], offer }] } };
+      const fresh = new ContractDesk(trial);
+      fresh.settle(trial);
+      const outcome = fresh.convoyStrike(trial.contracts!.jobs[0], arrive, captainStrength(trial)).outcome;
+      if (outcome === 'clear' || outcome === 'deterred' || outcomes.has(outcome)) continue;
+      const { career: after, notes } = fresh.settle(docked(trial, 'psyche-deep', arrive + 0.01));
+      outcomes.set(outcome, after);
+      if (outcome === 'taken') {
+        expect(notes[0]).toMatch(/took her cargo\. The charter is over/);
+        expect(after.credits).toBe(trial.credits - REPAIRS);
+        expect(after.contracts!.jobs).toEqual([]);
+      } else {
+        expect(after.credits).toBe(trial.credits + first.pay + Math.round(first.pay / 2));
+        expect(after.contracts!.jobs[0].leg).toBe(1);
+      }
+    }
+    expect([...outcomes.keys()].sort()).toEqual(['repelled', 'taken']);
+  });
+
+  it('pays a Partner a fifth more', () => {
+    const offer = desk.board('shackleton', jd).find((o) => o.kind === 'charter')!;
+    const { career } = signed('shackleton', 'charter', standing('selene', 70));
+    const terms = career.contracts!.jobs[0].offer;
+    expect(terms.legs!.map((l) => l.pay)).toEqual(offer.legs!.map((l) => Math.round(l.pay * PARTNER_RATE)));
+    expect(terms.bonus).toBe(Math.round(offer.bonus * PARTNER_RATE));
+  });
+});
+
+describe('refits', () => {
+  const jd = fresh().clock.jd;
+  const at = (port: PortId, tweak: (c: Career) => Career = (c) => c) => tweak(docked(fresh(), port, jd));
+
+  it('are sold at the yards, to captains the yard deals with', () => {
+    expect(cannotFit(at('occator'), REFITS['point-defence'])).toMatch(/does not fit these/);
+    expect(cannotFit(at('shackleton'), REFITS['point-defence'])).toBe('');
+    expect(cannotFit(at('shackleton'), REFITS.sensors)).toMatch(/wants Trusted standing/);
+    expect(cannotFit(at('shackleton', standing('selene', 30)), REFITS.sensors)).toBe('');
+    expect(cannotFit(at('shackleton', standing('selene', -30)), REFITS['point-defence'])).toMatch(/will not work on your ship/);
+    expect(cannotFit(at('shackleton', standing('selene', 30)), REFITS.missiles)).toMatch(/does not fit these/);
+    expect(cannotFit(at('highport', (c) => ({ ...c, credits: 100 })), REFITS.armour)).toMatch(/Not enough credits/);
+  });
+
+  it('cost credits once and add to what the ship brings to a fight', () => {
+    const career = at('shackleton');
+    const desk = new ContractDesk(career);
+    expect(captainStrength(career)).toBe(1);
+    const { career: fitted, message } = desk.command(career, { kind: 'contract', action: 'refit', id: 'point-defence' });
+    expect(message).toMatch(/Point-defence turrets fitted to/);
+    expect(fitted.credits).toBe(career.credits - REFITS['point-defence'].price);
+    expect(captainStrength(fitted)).toBe(1.5);
+    expect(desk.command(fitted, { kind: 'contract', action: 'refit', id: 'point-defence' }).message).toBe('Fitted.');
+    expect(desk.command(fitted, { kind: 'contract', action: 'refit', id: 'warp-drive' }).message).toBe('No such refit.');
+  });
+
+  it('go to sea with the captain: a patrol counts the ship as fitted, armour halves repairs', () => {
+    const ship = fresh().ships[0].id;
+    const armed = (c: Career): Career => ({ ...c, fitted: { [ship]: ['point-defence', 'armour'] } });
+    const { career } = signed('occator', 'patrol', armed);
+    expect(career.contracts!.duties[0].strength).toBe(2);
+    expect(repairsFor(career, REPAIRS)).toBe(REPAIRS / 2);
+    expect(repairsFor(fresh(), REPAIRS)).toBe(REPAIRS);
+  });
+
+  it('and charters survive a save; a refit fitted twice does not', () => {
+    const { career } = signed('shackleton', 'charter', standing('selene', 30));
+    const ship = career.ships[0].id;
+    const saved = { ...career, trade: undefined, fitted: { [ship]: ['sensors'] } };
+    const parsed = parseCareer(JSON.parse(JSON.stringify(saved)));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.career.contracts).toEqual(career.contracts);
+      expect(parsed.career.fitted).toEqual({ [ship]: ['sensors'] });
+    }
+    expect(parseCareer(JSON.parse(JSON.stringify({ ...saved, fitted: { [ship]: ['sensors', 'sensors'] } }))).ok).toBe(false);
+    const lost = JSON.parse(JSON.stringify(saved));
+    lost.contracts.jobs[0].leg = 5;
+    expect(parseCareer(lost).ok).toBe(false);
   });
 });

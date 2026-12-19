@@ -11,7 +11,7 @@ import { SECONDS_PER_DAY as DAY } from '~/lib/astro/constants';
 import type { Vec3 } from '~/lib/astro/kepler';
 import { fuelAt } from '~/lib/flight/fuel';
 import { type Command } from '~/lib/world/trading';
-import { raidEffects } from '~/lib/world/contracts';
+import { inFormation, raidEffects } from '~/lib/world/contracts';
 import type { ContractCommand } from '~/lib/world/desk';
 import { terminals } from '~/lib/economy/traffic';
 import { MarketSession } from './market-session';
@@ -184,10 +184,7 @@ export function LivingSol() {
     setCareer(next);
     // The raids follow what the captain did; the escorted ship flies beside theirs.
     forces.sync(raidEffects(next.contracts, next.relations));
-    const escort = next.contracts?.jobs.find((j) => j.offer.kind === 'escort' && j.started !== null);
-    forces.escorted = escort
-      ? { name: escort.offer.lead, hull: escort.offer.leadHull ?? 'Hauler', faction: escort.offer.client }
-      : null;
+    forces.escorted = inFormation(next.contracts);
   };
   const nowJd = () => simulation?.jd ?? current?.clock.jd ?? 0;
   const latest = () => {

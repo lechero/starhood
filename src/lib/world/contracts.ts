@@ -1,7 +1,8 @@
 // Contracts: paid work for a free captain. Escort a freighter into a port
 // raiders are working, patrol a port's approaches, hunt a crew for its
-// bounty, or carry a parcel against the clock. Trade is one way to earn;
-// this is the other.
+// bounty, or carry a parcel against the clock; and, once a company trusts
+// you, a charter: its convoys, leg after leg, for one bigger purse. Trade is
+// one way to earn; this is the other.
 //
 // A port's board is a function of the port, a three-day posting window and
 // what is known about the raiders then, so every captain in that Sol sees
@@ -11,14 +12,14 @@ import * as v from 'valibot';
 import { AU_KM, SECONDS_PER_DAY as DAY } from '../astro/constants';
 import { SystemLayout } from '../astro/layout';
 import type { Class } from '../flight/registry';
-import { FACTIONS, FACTION_IDS, type FactionId, type Relations } from './factions';
+import { FACTIONS, FACTION_IDS, type FactionId, type Relations, standingTier } from './factions';
 import { SQUADRON_BY_ID, flightSeconds, inSentence } from './forces';
 import { PORTS, PORT_IDS, type PortId } from './ports';
 import { pick, random } from './random';
 import { MERCHANT_NAMES, RAID_START_JD, type Raid, squadronStrength } from './raids';
 import { livingSol } from './system';
 
-export const CONTRACT_KINDS = ['courier', 'escort', 'patrol', 'bounty'] as const;
+export const CONTRACT_KINDS = ['courier', 'escort', 'patrol', 'bounty', 'charter'] as const;
 export type ContractKind = (typeof CONTRACT_KINDS)[number];
 
 /** A board is posted every three days and stays up until the next one. */
@@ -35,9 +36,25 @@ export const REPAIRS = 600;
 export const PATROL_REACH_DAYS = 20;
 /** Once you sign, an escorted ship holds her departure this long for you. */
 export const ESCORT_WAIT_DAYS = 0.5;
+/** A charter's next convoy leaves this long after the last one docks. */
+export const TURNAROUND_DAYS = 2;
+/** A charter leg pays this much more than the same escort on its own. */
+const CHARTER_RATE = 1.25;
+/** A Partner's charters pay this much more. */
+export const PARTNER_RATE = 1.2;
 
-/** Escorts and patrols tie up the ship: one of them at a time. */
-export const bindsShip = (kind: ContractKind) => kind === 'escort' || kind === 'patrol';
+/** Escorts, patrols and charters tie up the ship: one of them at a time. */
+export const bindsShip = (kind: ContractKind) => kind === 'escort' || kind === 'patrol' || kind === 'charter';
+
+/** One leg of a charter: a convoy to fly with, between two of the client's ports. */
+export interface CharterLeg {
+  from: PortId;
+  to: PortId;
+  lead: string;
+  leadHull: Class;
+  /** Paid when the convoy docks. */
+  pay: number;
+}
 
 export interface Offer {
   id: string;
@@ -69,15 +86,40 @@ export interface Offer {
   needs: number;
   /** Whether raiders were reported where it ends when it was posted: why it pays danger money. */
   danger: boolean;
+  /** Charter: the legs, in order. `pay` is their sum; `bonus` is paid when the last one docks. */
+  legs?: CharterLeg[];
 }
 
 export interface Job {
   offer: Offer;
   accepted: number;
-  /** Escort: left with the convoy. Patrol: went on station. */
+  /** Escort or charter leg: left with the convoy. Patrol: went on station. */
   started: number | null;
   /** Patrol: raids beaten off on your watch. */
   repelled: number;
+  /** Charter: the leg under way or next. */
+  leg?: number;
+  /** Charter: leave with the next leg's convoy by this date (the first leg's is the offer's deadline). */
+  due?: number;
+  /** Charter: paid so far, leg by leg. */
+  earned?: number;
+}
+
+/** A charter's current leg. */
+export const legOf = (job: Job) => job.offer.legs![job.leg ?? 0];
+
+/** The ship the captain is flying in formation with now, if any. */
+export function inFormation(book: ContractBook | undefined) {
+  for (const job of book?.jobs ?? []) {
+    if (job.started === null) continue;
+    if (job.offer.kind === 'escort')
+      return { name: job.offer.lead, hull: job.offer.leadHull ?? ('Hauler' as Class), faction: job.offer.client };
+    if (job.offer.kind === 'charter') {
+      const leg = legOf(job);
+      return { name: leg.lead, hull: leg.leadHull, faction: job.offer.client };
+    }
+  }
+  return null;
 }
 
 export type JobOutcome = 'completed' | 'failed' | 'abandoned' | 'withdrawn';
@@ -99,8 +141,8 @@ export interface ContractBook {
   results: JobResult[];
   /** Offers taken or finished, so boards do not show them again. */
   seen: string[];
-  /** When the captain was on patrol where. */
-  duties: { port: PortId; from: number; until: number }[];
+  /** When the captain was on patrol where, and what their ship brought to a fight. */
+  duties: { port: PortId; from: number; until: number; strength?: number }[];
   /** Crews the captain's hunts drove off. */
   scattered: { crew: string; at: number }[];
 }
@@ -301,6 +343,29 @@ export function board(port: PortId, jd: number, intel: Intel): Offer[] {
     });
   }
 
+  // A charter, where a company that runs convoys has its home: its lanes, leg after leg.
+  const charterer = posters.find((id) => FACTIONS[id].home === port && CONVOYS.some((c) => c.client === id));
+  if (charterer) {
+    const legs = charterLegs(charterer, port, posted, roll);
+    const pay = legs.reduce((sum, l) => sum + l.pay, 0);
+    offers.push({
+      ...base,
+      id: `charter:${port}:${w}`,
+      kind: 'charter',
+      client: charterer,
+      to: legs.at(-1)!.to,
+      expires: posted + 2,
+      deadline: posted + 2,
+      drive: 1,
+      lead: legs[0].lead,
+      leadHull: legs[0].leadHull,
+      pay,
+      bonus: round(pay / 2),
+      needs: TRUSTED,
+      legs,
+    });
+  }
+
   // Bounties on every crew that struck lately, on every lawful board.
   if (PORTS[port].owner)
     for (const raid of intel.reported.values()) {
@@ -323,6 +388,30 @@ export function board(port: PortId, jd: number, intel: Intel): Offer[] {
   return offers;
 }
 
+/** Two or three legs along a company's own lanes, starting from `port`. */
+function charterLegs(client: FactionId, port: PortId, jd: number, roll: () => number): CharterLeg[] {
+  const lanes = CONVOYS.filter((c) => c.client === client).flatMap((c) =>
+    c.lanes.map(([from, to]) => ({ from, to, hull: c.hull })),
+  );
+  const legs: CharterLeg[] = [];
+  let at = port;
+  for (let k = 0; k < 3; k++) {
+    const out = lanes.filter((l) => l.from === at);
+    if (!out.length) break;
+    const lane = pick(roll, out);
+    legs.push(leg(lane.from, lane.to, lane.hull, jd, roll));
+    at = lane.to;
+  }
+  // Nowhere further to go on the company's lanes: the last convoy comes home.
+  if (legs.length < 2) legs.push(leg(at, port, legs[0].leadHull, jd, roll));
+  return legs;
+}
+
+function leg(from: PortId, to: PortId, hull: Class, jd: number, roll: () => number): CharterLeg {
+  const km = rangeKm(from, to, jd);
+  return { from, to, lead: pick(roll, MERCHANT_NAMES), leadHull: hull, pay: round((500 + (700 * km) / AU_KM) * CHARTER_RATE) };
+}
+
 // ── Taking work ──────────────────────────────────────────────────────────
 
 /** Why a captain cannot take an offer now, or '' when they can. */
@@ -337,10 +426,14 @@ export function cannotTake(
   if (jd > offer.expires) return 'This offer has lapsed.';
   if (!docked) return 'Dock to sign a contract.';
   if (offer.kind !== 'bounty' && docked !== offer.port) return `Sign at ${PORTS[offer.port].name}.`;
-  if (standing[offer.client] < offer.needs) return `${FACTIONS[offer.client].name} wants Trusted standing first.`;
+  const client = FACTIONS[offer.client].name;
+  const tier = standingTier(standing[offer.client]);
+  if (tier === 'Hostile') return `${client} will not deal with you.`;
+  if (tier === 'Wary' && offer.kind !== 'courier') return `${client} only trusts you with parcels.`;
+  if (offer.needs > 0 && standing[offer.client] < offer.needs) return `${client} wants Trusted standing first.`;
   if (book.jobs.length >= MAX_JOBS) return `You can hold ${MAX_JOBS} jobs at once.`;
   if (bindsShip(offer.kind) && book.jobs.some((j) => bindsShip(j.offer.kind)))
-    return 'An escort or a patrol already ties up your ship.';
+    return 'An escort, patrol or charter already ties up your ship.';
   return '';
 }
 
@@ -355,6 +448,8 @@ export function title(offer: Offer) {
       return `Patrol the approaches to ${to}`;
     case 'bounty':
       return `Bounty on ${inSentence(SQUADRON_BY_ID.get(offer.crew)?.name ?? 'raider crew')}`;
+    case 'charter':
+      return `${FACTIONS[offer.client].name} charter: ${offer.legs?.length ?? 0} convoys to ${to}`;
   }
 }
 
@@ -366,6 +461,9 @@ const text = (max: number) => v.pipe(v.string(), v.maxLength(max));
 const credits = v.pipe(finite, v.minValue(-1e7), v.maxValue(1e7));
 const port = v.picklist(PORT_IDS);
 const faction = v.picklist(FACTION_IDS);
+
+const HULL = v.picklist(['Hauler', 'Courier', 'Tanker', 'Prospector', 'Bulk freighter', 'Liner'] as const);
+const money = v.pipe(finite, v.minValue(0), v.maxValue(1e6));
 
 const OfferSchema = v.object({
   id: text(80),
@@ -379,23 +477,36 @@ const OfferSchema = v.object({
   days: v.pipe(finite, v.minValue(0), v.maxValue(60)),
   drive: v.pipe(finite, v.minValue(0), v.maxValue(3)),
   lead: text(40),
-  leadHull: v.nullable(v.picklist(['Hauler', 'Courier', 'Tanker', 'Prospector', 'Bulk freighter', 'Liner'] as const)),
+  leadHull: v.nullable(HULL),
   crew: text(40),
-  pay: v.pipe(finite, v.minValue(0), v.maxValue(1e6)),
-  bonus: v.pipe(finite, v.minValue(0), v.maxValue(1e6)),
+  pay: money,
+  bonus: money,
   needs: v.pipe(finite, v.minValue(-100), v.maxValue(100)),
   danger: v.boolean(),
+  legs: v.optional(
+    v.pipe(
+      v.array(v.object({ from: port, to: port, lead: text(40), leadHull: HULL, pay: money })),
+      v.minLength(1),
+      v.maxLength(3),
+    ),
+  ),
 });
 
 export const ContractBookSchema = v.object({
   jobs: v.pipe(
     v.array(
-      v.object({
-        offer: OfferSchema,
-        accepted: date,
-        started: v.nullable(date),
-        repelled: v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(1000)),
-      }),
+      v.pipe(
+        v.object({
+          offer: OfferSchema,
+          accepted: date,
+          started: v.nullable(date),
+          repelled: v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(1000)),
+          leg: v.optional(v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(2))),
+          due: v.optional(date),
+          earned: v.optional(v.pipe(finite, v.minValue(-1e7), v.maxValue(1e7))),
+        }),
+        v.check((job) => (job.leg ?? 0) < (job.offer.legs?.length ?? 1), 'leg out of range'),
+      ),
     ),
     v.maxLength(MAX_JOBS),
   ),
@@ -415,7 +526,10 @@ export const ContractBookSchema = v.object({
     v.maxLength(RESULT_LIMIT),
   ),
   seen: v.pipe(v.array(text(80)), v.maxLength(SEEN_LIMIT)),
-  duties: v.pipe(v.array(v.object({ port, from: date, until: date })), v.maxLength(DUTY_LIMIT)),
+  duties: v.pipe(
+    v.array(v.object({ port, from: date, until: date, strength: v.optional(v.pipe(finite, v.minValue(0), v.maxValue(20))) })),
+    v.maxLength(DUTY_LIMIT),
+  ),
   scattered: v.pipe(v.array(v.object({ crew: text(40), at: date })), v.maxLength(SCATTER_LIMIT)),
 });
 

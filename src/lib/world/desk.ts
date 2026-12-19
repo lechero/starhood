@@ -4,21 +4,26 @@
 // pays, fails or extends each job from those facts and from the raids.
 import { SECONDS_PER_DAY as DAY } from '../astro/constants';
 import { type Career, addLog, adjustStanding } from './career';
+import type { Class } from '../flight/registry';
 import {
   type Intel,
   ESCORT_WAIT_DAYS,
   INTEL_DAYS,
   type Job,
   type JobOutcome,
+  type Offer,
+  PARTNER_RATE,
   REPAIRS,
+  TURNAROUND_DAYS,
   board,
   cannotTake,
   emptyBook,
+  legOf,
   raidEffects,
   title,
   trimBook,
 } from './contracts';
-import { FACTION_IDS, type FactionId, relation } from './factions';
+import { FACTIONS, FACTION_IDS, type FactionId, relation, standingTier } from './factions';
 import { ForceSchedule, SQUADRON_BY_ID, type Squadron, inSentence } from './forces';
 import { PORTS, type PortId } from './ports';
 import { random } from './random';
@@ -31,11 +36,13 @@ import {
   strengthOf,
   strikeOdds,
 } from './raids';
+import { REFITS, REFIT_IDS, type RefitId, cannotFit, captainStrength, fittedTo, repairsFor } from './refits';
 
-export type ContractCommand = { kind: 'contract'; action: 'accept' | 'abandon' | 'hunt'; id: string };
+/** Contract work, and the yard work that fits a ship for it: `id` is the offer, the job or the refit. */
+export type ContractCommand = { kind: 'contract'; action: 'accept' | 'abandon' | 'hunt' | 'refit'; id: string };
 
 /** Standing a finished job earns with its client. */
-const GAIN = { courier: 2, escort: 4, patrol: 4, bounty: 6 } as const;
+const GAIN = { courier: 2, escort: 4, patrol: 4, bounty: 6, charter: 8 } as const;
 /** Standing lost for letting a client down, and for walking away. */
 const LETDOWN = 3;
 const WALKOUT = 4;
@@ -100,19 +107,28 @@ export class ContractDesk {
     if (!this.raids.sameEffects(effects)) this.raids.reset(effects);
   }
 
-  /** Whether raiders strike a convoy braking into `port` at `jd`, and how it goes. */
-  convoyStrike(job: Job, jd: number): ConvoyStrike {
+  /**
+   * Whether raiders strike a convoy the captain brings into port at `jd`, and
+   * how it goes: an escort's convoy, or a charter's current leg. `own` is what
+   * the captain's ship brings to the fight.
+   */
+  convoyStrike(job: Job, jd: number, own = strengthOf('Courier')): ConvoyStrike {
     const { offer } = job;
-    const crews = this.raids.lurkers(offer.to, jd);
+    if (offer.kind === 'charter') {
+      const leg = legOf(job);
+      return this.strike(leg.to, leg.leadHull, `convoy:${offer.id}:${job.leg ?? 0}`, jd, own);
+    }
+    return this.strike(offer.to, offer.leadHull ?? 'Hauler', `convoy:${offer.id}`, jd, own);
+  }
+
+  private strike(port: PortId, hull: Class, seed: string, jd: number, own: number): ConvoyStrike {
+    const crews = this.raids.lurkers(port, jd);
     if (!crews.length) return { outcome: 'clear', crew: null };
     const crew = crews.reduce((a, b) => (squadronStrength(b) > squadronStrength(a) ? b : a));
     const attack = squadronStrength(crew);
-    const defence =
-      guardStrength(this.raids.guardsAt(offer.to, jd)) * PATROL_EYES +
-      strengthOf('Courier') +
-      strengthOf(offer.leadHull ?? 'Hauler');
+    const defence = guardStrength(this.raids.guardsAt(port, jd)) * PATROL_EYES + own + strengthOf(hull);
     if (attack < defence) return { outcome: 'deterred', crew };
-    const roll = random(`convoy:${offer.id}`)();
+    const roll = random(seed)();
     return { outcome: roll < strikeOdds(attack, defence) ? 'taken' : 'repelled', crew };
   }
 
@@ -169,11 +185,11 @@ export class ContractDesk {
             } else if (jd > offer.deadline) done('failed', 0, `The ${offer.lead} sailed without you.`, offer.deadline);
             else keep.push(job);
           } else if (arrived?.port === offer.to) {
-            const strike = this.convoyStrike(job, arrived.jd);
+            const strike = this.convoyStrike(job, arrived.jd, captainStrength(next));
             const crew = strike.crew?.name;
             const into = PORTS[offer.to].name;
             if (strike.outcome === 'taken')
-              done('failed', -REPAIRS, `${crew} struck as the ${offer.lead} braked into ${into} and took her cargo.`, arrived.jd);
+              done('failed', -repairsFor(next, REPAIRS), `${crew} struck as the ${offer.lead} braked into ${into} and took her cargo.`, arrived.jd);
             else if (strike.outcome === 'repelled')
               done('completed', offer.pay + offer.bonus, `${crew} struck the ${offer.lead} off ${into}. You beat them off.`, arrived.jd);
             else
@@ -215,6 +231,46 @@ export class ContractDesk {
               );
             } else keep.push(job);
           }
+          break;
+        }
+        case 'charter': {
+          const k = job.leg ?? 0;
+          const leg = legOf(job);
+          const due = k === 0 ? offer.deadline : job.due!;
+          const of = `${k + 1} of ${offer.legs!.length}`;
+          if (job.started === null) {
+            if (departed && departed.left > due) done('failed', 0, `The ${leg.lead} sailed without you. The charter is over.`, due);
+            else if (departed) {
+              const together = departed.from === leg.from && departed.to === leg.to && departed.drive === offer.drive;
+              if (together) {
+                keep.push({ ...job, started: departed.left });
+                next = addLog(next, departed.left, `Charter leg ${of}: left ${PORTS[leg.from].name} in formation with the ${leg.lead}.`);
+              } else done('failed', 0, `You left ${PORTS[leg.from].name} without the ${leg.lead}. The charter is over.`, departed.left);
+            } else if (jd > due) done('failed', 0, `The ${leg.lead} sailed without you. The charter is over.`, due);
+            else keep.push(job);
+          } else if (arrived?.port === leg.to) {
+            const strike = this.convoyStrike(job, arrived.jd, captainStrength(next));
+            const crew = strike.crew?.name;
+            const into = PORTS[leg.to].name;
+            if (strike.outcome === 'taken') {
+              done('failed', -repairsFor(next, REPAIRS), `${crew} struck as the ${leg.lead} braked into ${into} and took her cargo. The charter is over.`, arrived.jd);
+              break;
+            }
+            const beaten = strike.outcome === 'repelled';
+            const legPay = leg.pay + (beaten ? Math.round(leg.pay / 2) : 0);
+            const how = beaten ? `${crew} struck the ${leg.lead} off ${into}. You beat them off.` : `Brought the ${leg.lead} into ${into}.`;
+            if (k + 1 === offer.legs!.length) {
+              done('completed', legPay + offer.bonus, `${how} The ${FACTIONS[offer.client].name} charter is done.`, arrived.jd);
+            } else {
+              const nextLeg = offer.legs![k + 1];
+              const by = arrived.jd + TURNAROUND_DAYS;
+              next = { ...next, credits: next.credits + legPay };
+              const line = `Charter leg ${of}: ${how} +${legPay.toLocaleString('en-US')} cr. The ${nextLeg.lead} leaves for ${PORTS[nextLeg.to].name} within ${TURNAROUND_DAYS} days.`;
+              next = addLog(next, arrived.jd, line);
+              notes.push(line);
+              keep.push({ ...job, leg: k + 1, started: null, due: by, earned: (job.earned ?? 0) + legPay });
+            }
+          } else keep.push(job);
           break;
         }
         case 'bounty': {
@@ -259,7 +315,8 @@ export class ContractDesk {
 
   private onDuty(career: Career, port: PortId, from: number, until: number): Career {
     const book = career.contracts ?? emptyBook();
-    return { ...career, contracts: { ...book, duties: [...book.duties, { port, from, until }] } };
+    const strength = captainStrength(career);
+    return { ...career, contracts: { ...book, duties: [...book.duties, { port, from, until, strength }] } };
   }
 
   private offDuty(career: Career, port: PortId, from: number, until: number): Career {
@@ -268,10 +325,14 @@ export class ContractDesk {
     return { ...career, contracts: { ...book, duties } };
   }
 
-  /** Pay, standing, the log and the record for a job that is over. */
+  /**
+   * Pay, standing, the log and the record for a job that is over. `credits`
+   * is paid now; the record also counts what a charter paid leg by leg.
+   */
   private close(career: Career, job: Job, outcome: JobOutcome, credits: number, note: string, at: number): Career {
     const { offer } = job;
     let next: Career = { ...career, credits: career.credits + credits };
+    const total = credits + (job.earned ?? 0);
     const client = offer.client;
     if (outcome === 'completed') {
       next = adjustStanding(next, client, GAIN[offer.kind]);
@@ -284,7 +345,7 @@ export class ContractDesk {
     const paid = credits > 0 ? ` +${credits.toLocaleString('en-US')} cr.` : credits < 0 ? ` Repairs: ${(-credits).toLocaleString('en-US')} cr.` : '';
     next = addLog(next, at, note + paid);
     const book = next.contracts ?? emptyBook();
-    const result = { id: offer.id, kind: offer.kind, client, title: title(offer), jd: at, outcome, credits, note };
+    const result = { id: offer.id, kind: offer.kind, client, title: title(offer), jd: at, outcome, credits: total, note };
     return { ...next, contracts: trimBook({ ...book, results: [...book.results, result] }) };
   }
 
@@ -294,14 +355,13 @@ export class ContractDesk {
     const jd = career.clock.jd;
     const book = career.contracts ?? emptyBook();
     const docked = career.ships[0].dockedAt;
+    if (command.action === 'refit') return this.refit(career, command.id);
     if (command.action === 'accept') {
       const offer = docked ? this.board(docked, jd).find((o) => o.id === command.id) : undefined;
       if (!offer) return { career, message: 'That offer is no longer posted here.' };
       const why = cannotTake(offer, book, career.standing, docked, jd);
       if (why) return { career, message: why };
-      // The lead holds her departure a little while for the escort she has just signed.
-      const held = offer.kind === 'escort' ? { ...offer, deadline: Math.max(offer.deadline, jd + ESCORT_WAIT_DAYS) } : offer;
-      let job: Job = { offer: held, accepted: jd, started: null, repelled: 0 };
+      let job: Job = { offer: terms(offer, career, jd), accepted: jd, started: null, repelled: 0 };
       let next: Career = { ...career, contracts: trimBook({ ...book, jobs: [...book.jobs, job], seen: [...book.seen, offer.id] }) };
       if (offer.kind === 'patrol' && docked === offer.to) {
         job = { ...job, started: jd };
@@ -328,7 +388,7 @@ export class ContractDesk {
     if (!docked) return { career, message: 'Dock first: a hunt starts from a port.' };
     if (!this.raids.lurkers(docked, jd).includes(crew))
       return { career, message: `No sign of ${inSentence(crew.name)} off ${PORTS[docked].name}. They work ${PORTS[job.offer.to].name}.` };
-    const hunters = strengthOf('Courier') + guardStrength(this.raids.guardsAt(docked, jd)) * PATROL_EYES;
+    const hunters = captainStrength(career) + guardStrength(this.raids.guardsAt(docked, jd)) * PATROL_EYES;
     const strength = squadronStrength(crew);
     const roll = random(`hunt:${job.offer.id}:${Math.floor(jd * 4)}`)();
     const fled = hunters > strength;
@@ -348,11 +408,41 @@ export class ContractDesk {
           : `Fought ${inSentence(crew.name)} off ${at} and drove them away.`,
         jd,
       );
-    } else next = this.close(next, job, 'failed', -REPAIRS, `${crew.name} beat off the hunt off ${at}.`, jd);
+    } else next = this.close(next, job, 'failed', -repairsFor(next, REPAIRS), `${crew.name} beat off the hunt off ${at}.`, jd);
     next = { ...next, contracts: { ...next.contracts!, jobs: next.contracts!.jobs.filter((j) => j.offer.id !== job.offer.id) } };
     this.sync(next);
     return { career: next, message: next.log.at(-1)!.text };
   }
+
+  /** Have a refit fitted to the captain's ship at the yard it is docked at. */
+  private refit(career: Career, id: string): { career: Career; message: string } {
+    if (!(REFIT_IDS as readonly string[]).includes(id)) return { career, message: 'No such refit.' };
+    const refit = REFITS[id as RefitId];
+    const why = cannotFit(career, refit);
+    if (why) return { career, message: why };
+    const ship = career.ships[0];
+    const fitted = { ...career.fitted, [ship.id]: [...fittedTo(career), refit.id] };
+    const at = PORTS[ship.dockedAt!].name;
+    const line = `${refit.name} fitted to ${ship.name} at ${at}. −${refit.price.toLocaleString('en-US')} cr.`;
+    const next = addLog({ ...career, credits: career.credits - refit.price, fitted }, career.clock.jd, line);
+    return { career: next, message: line };
+  }
+}
+
+/**
+ * The terms a captain signs: the offer as posted, except that an escort's
+ * lead holds her departure a little while for them, and a company pays its
+ * Partners more for a charter.
+ */
+function terms(offer: Offer, career: Career, jd: number): Offer {
+  let held = offer;
+  if (offer.kind === 'escort' || offer.kind === 'charter')
+    held = { ...held, deadline: Math.max(offer.deadline, jd + ESCORT_WAIT_DAYS) };
+  if (offer.kind === 'charter' && standingTier(career.standing[offer.client]) === 'Partner') {
+    const legs = offer.legs!.map((l) => ({ ...l, pay: Math.round(l.pay * PARTNER_RATE) }));
+    held = { ...held, legs, pay: legs.reduce((s, l) => s + l.pay, 0), bonus: Math.round(offer.bonus * PARTNER_RATE) };
+  }
+  return held;
 }
 
 /** A client's name as it reads in a sentence. */

@@ -18,6 +18,7 @@ import {
 } from './factions';
 import { emptyFreight, TradeSchema, validTrade, tankKg, type TradeSave } from './trading';
 import { ContractBookSchema, type ContractBook } from './contracts';
+import { FittedSchema, type Fitted } from './refits';
 import { PORT_IDS, type PortId } from './ports';
 
 export const CAREER_VERSION = 3;
@@ -80,6 +81,8 @@ export interface Career {
   trade?: TradeSave;
   /** Jobs taken and done. Absent until the captain signs the first one. */
   contracts?: ContractBook;
+  /** Refits bought at the yards, by ship id. Absent until the first one. */
+  fitted?: Fitted;
 }
 
 export const LOG_LIMIT = 200;
@@ -196,6 +199,7 @@ export const CareerSchema = v.object({
   ),
   trade: v.optional(TradeSchema),
   contracts: v.optional(ContractBookSchema),
+  fitted: v.optional(FittedSchema),
   log: v.pipe(v.array(v.object({ jd: finite, text: text(240) })), v.maxLength(LOG_LIMIT)),
 });
 
