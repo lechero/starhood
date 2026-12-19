@@ -1,5 +1,6 @@
 import { For, Show } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
+import { swipeToClose } from '~/components/ui/sheet';
 import { defaultLayers, type ViewLayers } from '~/engine/view-layers';
 import { historyWindows } from '~/lib/flight/history';
 import './view-layers.css';
@@ -38,6 +39,7 @@ export function LayerControl(props: {
       </button>
       <dialog
         class="view-layers"
+        data-sheet
         ref={(el) => (dialog = el)}
         aria-label="Map layers"
         onClick={(e) => {
@@ -46,7 +48,7 @@ export function LayerControl(props: {
         onKeyDown={(e) => e.stopPropagation()}
       >
         <div>
-          <header>
+          <header ref={swipeToClose(() => dialog.close())}>
             <Glyph name="layers" size={16} />
             Map layers
             <button type="button" aria-label="Close map layers" onClick={() => dialog.close()}>

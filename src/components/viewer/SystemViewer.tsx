@@ -10,6 +10,7 @@ import { Show, createEffect, createMemo, createSignal, createStore, onSettled } 
 // A small snapshot of the local CNS5/NASA catalog keeps zoom-out available on first load.
 import nearbySol from '~/data/nearby.json';
 import { Glyph } from '~/components/ui/icons';
+import { swipeToClose } from '~/components/ui/sheet';
 import type { DistanceMode, Engine, EngineSnapshot, Layers } from '~/engine';
 import { DEFAULT_LAYERS } from '~/engine/layers';
 import type { FlightControls, FlightSnapshot } from '~/engine/flight';
@@ -516,8 +517,18 @@ export function SystemViewer(props: {
         fallback={
           <div class="sh-hud">
             <Show when={props.system.id === 'sol'}>
-              <button type="button" class="sh-mode" disabled={!engine() || travelling()} onClick={() => launch()}>
-                <Glyph name="rocket" size={19} /> {suspended() ? 'Resume flight' : 'Ship simulator'}
+              <button
+                type="button"
+                class="sh-mode"
+                aria-label={suspended() ? 'Resume flight' : 'Ship simulator'}
+                title={suspended() ? 'Resume flight' : 'Ship simulator'}
+                disabled={!engine() || travelling()}
+                onClick={() => launch()}
+              >
+                <Glyph name="rocket" size={19} />
+                <span class="sh-mode-long">{suspended() ? 'Resume flight' : 'Ship simulator'}</span>
+                {/* Narrow screens have room for one word beside the navigation. */}
+                <span class="sh-mode-short">{suspended() ? 'Resume' : 'Fly'}</span>
               </button>
             </Show>
             <aside class={['sh-list', { 'is-open': listOpen() === true, 'is-closed': listOpen() === false }]}>
@@ -617,7 +628,15 @@ export function SystemViewer(props: {
                 <Glyph name="info" />
               </button>
             </div>
-            <div class="sh-detail">
+            <div class="sh-detail" data-sheet>
+              <Show when={panel() || selected()}>
+                <div class="sh-sheet-head" ref={swipeToClose(closePanels)}>
+                  <h2>{selected() ? 'Star system' : panel() === 'info' ? 'Details' : 'Layers'}</h2>
+                  <button type="button" class="sh-icon" aria-label="Close panel" onClick={closePanels}>
+                    <Glyph name="close" />
+                  </button>
+                </div>
+              </Show>
               <Show when={selected()}>
                 {(star) => (
                   <StarCard

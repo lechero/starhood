@@ -28,14 +28,14 @@ export function NeighbourhoodPanel(props: {
     <section class="panel pointer-events-auto" aria-label="Neighbourhood layers">
       <header class="flex items-center justify-between gap-2">
         <h2 class="text-sm font-semibold">Stellar neighbourhood</h2>
-        <button type="button" class="truncate text-xs text-accent hover:underline" onClick={() => props.onHome()}>
+        <button type="button" class="truncate text-xs text-accent hover:underline pointer-coarse:py-2 pointer-coarse:text-[13px]" onClick={() => props.onHome()}>
           ← {props.name}
         </button>
       </header>
       <div class="mt-3 flex gap-1.5">
         <For each={props.presets.filter((p) => p.stars)}>
           {(preset) => (
-            <button type="button" class="flex-1 rounded-md border border-line bg-raised py-1.5 text-xs text-muted hover:bg-hover hover:text-fg"
+            <button type="button" class="flex-1 rounded-md border border-line bg-raised py-1.5 text-xs text-muted hover:bg-hover hover:text-fg pointer-coarse:py-2.5 pointer-coarse:text-[13px]"
               onClick={() => props.onPreset(preset)}>
               {preset.label}
             </button>
