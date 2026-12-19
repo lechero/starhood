@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { SECONDS_PER_DAY as DAY } from '../astro/constants';
 import { GOODS, createMarkets, price, terminals, transponders, type Good, type Bin } from '../economy/traffic';
+import { beltSchema, validBelt, type BeltCommand } from './belt';
 import { recordsSchema, validRecords } from './trade-records';
 import { produce } from '../economy/production';
 import { buildShips, yardSchema } from './shipbuilding';
@@ -66,6 +67,7 @@ export const TradeSchema = v.object({
   auction: number,
   retry: v.pipe(v.array(v.tuple([port, port, number])), v.maxLength(81)),
   yards: yardSchema,
+  belt: v.optional(beltSchema),
   records: v.optional(recordsSchema),
   stocks: v.pipe(v.array(v.pipe(v.array(number), v.maxLength(GOODS.length))), v.length(terminals.length)),
   docks: v.pipe(v.array(v.tuple([vessel, port, number])), v.maxLength(roster.length)),
@@ -105,6 +107,7 @@ export function validTrade(c: Career) {
     save.fleet.length !== c.ships.length
   )
     return false;
+  if (save.belt && !validBelt(c, save.belt)) return false;
   const bins = createMarkets();
   for (const [index, state] of save.fleet.entries()) {
     const ship = c.ships[index],
@@ -115,7 +118,7 @@ export function validTrade(c: Career) {
       loadTonnes(cargo) > spec.hold ||
       new Set(cargo.map((c) => c.good)).size !== cargo.length ||
       ship.fuelKg > spec.tank * 1000 ||
-      !!trip === !!ship.dockedAt ||
+      (!!trip || save.belt?.run?.shipId === ship.id) === !!ship.dockedAt ||
       (trip && (trip.at > time || trip.arrival <= time || trip.drive > ship.drive))
     )
       return false;
@@ -182,7 +185,7 @@ export function validTrade(c: Career) {
 
 export type TradeOrder = { kind: 'buy' | 'sell'; port: PortId; good: Good; tonnes: number; total: number };
 export type LaunchOrder = { kind: 'fly'; from: PortId; to: PortId; drive: number; longCoast: boolean };
-export type Command = ((TradeOrder | LaunchOrder) & { shipId?: string }) | FleetCommand;
+export type Command = ((TradeOrder | LaunchOrder) & { shipId?: string }) | FleetCommand | BeltCommand;
 
 export function inboundFreight(save: TradeSave, exclude?: string) {
   return save.fleet.flatMap((s) =>

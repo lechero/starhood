@@ -42,6 +42,16 @@ Open **Trading intelligence** from **Trade** or **Economy**, or **Fleet performa
 - **Routes** compares profitable outbound loads from the selected ship’s dock or across Sol. Choose a cargo, drive and cash reserve, then rank by profit per day or per trip. Quotes use the cost of each tonne, hold size, uncovered demand and projected selling prices at the estimated arrival. They exclude positioning, turnaround and the return leg. **Review route** on an empty, unassigned ship at the origin opens an editable two-stop loop. Only **Start route** authorizes spending. The crew checks the launch window, fuel budget and market again at departure.
 - **Performance** shows realized trading profit, revenue, cost of goods sold and cargo sold by ship. Select a daily bar for the breakdown or a ship to manage it. The seven- and thirty-day windows include the current partial day counted from the career epoch. Unsold cargo is shown at cost. Contract payouts and ship purchases affect the wallet separately.
 
+### Belt frontier
+
+Open **Living Sol → Belt**. Rheasilvia Works on Vesta offers one remote loan of a 30 t Halden Prospector. Your Courier and other ships can keep working while you mine.
+
+1. **Scan for asteroids** reveals nearby members of Vesta’s orbital family. A pulse reaches 3 million km, broadcasts to ships within 6 million km and takes six hours to recharge. Hearing a pulse brings competing miners in after three days instead of six. Scans within the same 30-day survey window retain previous cuts.
+2. Select a return on the chart, in 3D or in the list. Compare the approach time and sample delivery forecast, then intercept. The chart plots the approach relative to Vesta. At rendezvous the ship matches velocity and holds clear of the surface. The asteroid offers no refuelling.
+3. **Survey & stake claim** narrows reserve uncertainty from ±30% to ±5% and reserves the rock for 48 hours. Each eight-hour cut transfers one tonne. Use the slider to change the load goal. Stopping or departing discards the unfinished cut. After protection expires, competing crews can remove one tonne per day.
+4. Choose **Terminator Foundry** at Mercury or **Shackleton Port** at the Moon. The flight solver includes ore mass, remaining fuel and moving endpoints. A heavy load may require a slower coast or another launch window. Use **Fast forward** to advance the whole economy. Confirm the price on arrival to sell the load, then open the receipt to inspect station production.
+5. The loan ends on sale or empty return. For further trips, take an empty Prospector of your own to Rheasilvia Works and remove any automated route. One Prospector can work the field at a time. Owned-ship sales count toward fleet performance. The loan pays the captain directly.
+
 ## Ship registry and Sol economy
 
 Open **Economy** at `/economy` for eleven interactive ship cards. Choose a hull, drag the model or use the arrow keys, and try the top, side and aft cameras. A civilian ship's payload slider previews its wet mass, propellant budget and cargo fittings. The shipyard and fleet roster in the original simulator also open ship cards. A shipyard card previews the proposed fit without applying it.

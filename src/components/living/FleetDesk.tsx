@@ -300,6 +300,7 @@ export function FleetDesk(props: FleetProps) {
   const ship = () => props.career.ships[props.index];
   const state = () => fleet()[props.index];
   const trip = () => state().trip;
+  const mining = () => props.career.trade!.belt?.run?.shipId === ship().id;
   const service = () => state().service;
   const send = (kind: 'pause' | 'resume' | 'cancel') => props.submit({ kind, shipId: ship().id });
   return (
@@ -377,7 +378,12 @@ export function FleetDesk(props: FleetProps) {
                 <span>
                   <strong>{s().name}</strong>
                   <small>
-                    {s().class} · {s().dockedAt ? PORTS[s().dockedAt!].name : '→ ' + PORTS[fleet()[i()].trip!.to].name}
+                    {s().class} ·{' '}
+                    {s().dockedAt
+                      ? PORTS[s().dockedAt!].name
+                      : fleet()[i()].trip
+                        ? '→ ' + PORTS[fleet()[i()].trip!.to].name
+                        : 'Belt run'}
                   </small>
                 </span>
                 <b>
@@ -402,7 +408,8 @@ export function FleetDesk(props: FleetProps) {
         <dl class="lv-facts">
           <dt>Hold</dt>
           <dd>
-            {loadTonnes(state().cargo)} / {registry[ship().class].hold} t
+            {mining() ? props.career.trade!.belt!.run!.tonnes : loadTonnes(state().cargo)} /{' '}
+            {registry[ship().class].hold} t
           </dd>
           <dt>Delivered</dt>
           <dd>{state().delivered} t</dd>
@@ -425,14 +432,16 @@ export function FleetDesk(props: FleetProps) {
             <button
               type="button"
               class="lv-button lv-primary"
-              disabled={!!trip() || !!state().cargo.length || !!props.busy}
+              disabled={!ship().dockedAt || !!state().cargo.length || !!props.busy}
               onClick={() => props.navigate('route')}
             >
-              {trip()
-                ? 'Dock to assign a route'
-                : state().cargo.length
-                  ? 'Sell cargo to assign a route'
-                  : 'Set up trade route'}
+              {mining()
+                ? 'Finish Belt run first'
+                : trip()
+                  ? 'Dock to assign a route'
+                  : state().cargo.length
+                    ? 'Sell cargo to assign a route'
+                    : 'Set up trade route'}
             </button>
           }
         >
