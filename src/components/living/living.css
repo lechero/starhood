@@ -1,0 +1,142 @@
+/* The living Sol at /economy. Built on the explorer's HUD (sh-*); lv-* is this page's own. */
+
+.lv-ports { width: 250px; }
+.lv-port-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  text-align: left;
+  color: #cdd7e6;
+}
+.lv-port-row:hover { background: var(--color-hover); color: white; }
+.lv-port-row[aria-current=true] { background: #79daff20; color: var(--color-accent); }
+.lv-port-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.lv-port-name { display: flex; align-items: center; gap: 6px; font-weight: 550; }
+.lv-port-sub { font-size: 11px; color: var(--color-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-here { color: var(--color-accent); display: inline-flex; }
+.lv-list-note { padding: 11px 16px 13px; border-top: 1px solid var(--color-line); font-size: 11px; line-height: 1.45; color: var(--color-subtle); }
+
+/* Security: bars and a word. The hue only repeats what the bars say. */
+.lv-security {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--lv-level, var(--color-muted));
+}
+.lv-security[data-level=high] { --lv-level: #7fe0a8; }
+.lv-security[data-level=medium] { --lv-level: #f5c86a; }
+.lv-security[data-level=low] { --lv-level: #ff9f6b; }
+.lv-security[data-level=none] { --lv-level: #ff7d8a; }
+.lv-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+.lv-bars i { width: 3px; border-radius: 1px; background: rgb(255 255 255 / 0.16); }
+.lv-bars i:nth-child(1) { height: 5px; }
+.lv-bars i:nth-child(2) { height: 8px; }
+.lv-bars i:nth-child(3) { height: 11px; }
+.lv-bars i.on { background: currentColor; }
+
+/* Cards on the right. */
+.lv-card { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.sh-detail .lv-card { width: min(310px, 88vw); }
+.lv-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.lv-card-head h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.2px; }
+.lv-card-head .sh-icon { width: 30px; height: 30px; margin: -6px -8px 0 0; }
+.lv-card h3 { margin-top: 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-subtle); }
+.lv-kicker { font-size: 11px; color: var(--color-subtle); }
+.lv-role { color: var(--color-muted); }
+.lv-note { font-size: 11px; color: var(--color-subtle); }
+.lv-credits { font: 600 15px var(--font-mono); color: var(--color-fg); white-space: nowrap; }
+.lv-facts { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; font-size: 12px; }
+.lv-facts dt { color: var(--color-subtle); }
+.lv-facts dd { text-align: right; color: var(--color-fg); }
+.lv-security-box { display: flex; flex-direction: column; gap: 6px; padding: 10px 11px; border-radius: 8px; background: rgb(255 255 255 / 0.04); }
+.lv-security-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; }
+.lv-security-line .lv-security { font-size: 12px; }
+.lv-security-box p { font-size: 11px; color: var(--color-subtle); }
+
+.lv-ship {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 10px 11px;
+  border-radius: 8px;
+  text-align: left;
+  background: #79daff12;
+  border: 1px solid #79daff2a;
+}
+.lv-ship:not(:disabled):hover { background: #79daff22; }
+.lv-ship svg { margin-top: 2px; color: var(--color-accent); flex: none; }
+.lv-ship span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lv-ship strong { font-weight: 600; }
+.lv-ship small { font-size: 11px; color: var(--color-muted); }
+
+.lv-save { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--color-muted); }
+.lv-save[data-status=saved] svg { color: #7fe0a8; }
+.lv-save[data-status=error], .lv-save[data-status=conflict] { color: var(--color-warn); }
+.lv-signin { display: flex; flex-direction: column; gap: 7px; }
+.lv-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 550;
+  background: var(--color-raised);
+  border: 1px solid var(--color-line-strong);
+}
+.lv-button:hover { background: var(--color-hover); }
+.lv-primary { background: var(--color-accent); color: #071626; border-color: transparent; }
+.lv-primary:hover { background: white; }
+.lv-account { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--color-muted); }
+.lv-link { color: var(--color-accent); font-size: 12px; }
+.lv-link:hover { text-decoration: underline; }
+.lv-start-over { align-self: flex-start; color: var(--color-subtle); }
+
+.lv-log { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--color-muted); line-height: 1.4; }
+.lv-log time { margin-right: 4px; font-size: 11px; color: var(--color-subtle); }
+
+.lv-tensions, .lv-standing { display: flex; flex-direction: column; gap: 7px; font-size: 12px; }
+.lv-tensions li { display: grid; grid-template-columns: 1fr 90px 24px; align-items: center; gap: 10px; }
+.lv-tensions li > span:last-child { text-align: right; color: var(--color-muted); }
+.lv-meter { position: relative; height: 6px; border-radius: 3px; background: rgb(255 255 255 / 0.1); }
+.lv-meter i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--color-muted); }
+.lv-meter i[data-flare] { background: var(--color-warn); }
+.lv-meter b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--color-fg); border-radius: 1px; }
+.lv-standing li { display: flex; justify-content: space-between; gap: 10px; }
+.lv-standing li span:first-child { color: var(--color-muted); }
+
+/* Sol's clock: forward only, no pause. */
+.lv-clock-note { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-muted); }
+.lv-clock-note svg { color: var(--color-accent); }
+
+.lv-away {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 14px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.lv-away svg { color: var(--color-accent); }
+.lv-away .sh-icon { width: 28px; height: 28px; }
+
+@media (max-width: 1100px) {
+  .lv-away { top: 50px; }
+}
+@media (max-width: 759px) {
+  .lv-ports { width: min(290px, 92vw); }
+  .lv-away { top: 46px; white-space: normal; width: min(340px, 92vw); }
+  .lv-clock-note, .lv-clock .sh-divider { display: none; }
+}
