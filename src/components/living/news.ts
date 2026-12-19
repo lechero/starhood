@@ -1,7 +1,10 @@
-// How raids and the answers to them read, in the Jobs panel and on a port's card.
+// How raids, the answers to them, and the powers' incidents read, in the
+// Jobs and Powers panels and on a port's card.
 import { formatJd } from '~/lib/astro/format';
 import { formatDays } from '~/lib/world/career';
+import { FACTIONS } from '~/lib/world/factions';
 import { opening } from '~/lib/world/forces';
+import type { Incident } from '~/lib/world/incidents';
 import { PORTS } from '~/lib/world/ports';
 import { MAX_RESPONSE_DAYS, type Raid } from '~/lib/world/raids';
 
@@ -13,7 +16,11 @@ export const momentOf = (jd: number) => formatJd(jd).slice(0, 16);
 export function raidLine(raid: Raid) {
   const port = PORTS[raid.port].name;
   const ship = `the ${raid.victim.hull.toLowerCase()} ${raid.victim.name}`;
+  if (raid.outcome === 'taken' && raid.withRider)
+    return `${raid.crew.name} took ${ship} and her ${raid.victim.cargo} off ${port}, with your ship riding along.`;
   if (raid.outcome === 'taken') return `${raid.crew.name} took ${ship} and her ${raid.victim.cargo} off ${port}.`;
+  if (raid.withRider)
+    return `${raid.crew.name} struck ${ship} off ${port}, with your ship riding along. The guards drove you all off.`;
   if (raid.withPlayer) return `${raid.crew.name} struck ${ship} off ${port}. With you on watch, the guards drove them off.`;
   return `${raid.crew.name} struck ${ship} off ${port}. The guards drove them off.`;
 }
@@ -42,3 +49,31 @@ export function answerLine(raid: Raid, jd: number) {
       return '';
   }
 }
+
+/** An incident between the powers, in one sentence. */
+export function incidentLine(x: Incident) {
+  const port = PORTS[x.port].name;
+  const by = opening(x.squadron?.name ?? `${FACTIONS[x.by].short} ships`);
+  const ship = x.victim ? `the ${FACTIONS[x.victim.faction].short} ${x.victim.hull.toLowerCase()} ${x.victim.name}` : 'a ship';
+  switch (x.kind) {
+    case 'boarding':
+      return `${by} boarded ${ship} off ${port} and searched her ${x.victim?.cargo ?? 'hold'}.`;
+    case 'blockade':
+      return `${by} closed ${port} to ${FACTIONS[x.against].short} shipping and turned back ${ship}. It holds until about ${dateOf(x.until!)}.`;
+    case 'shots':
+      return `${by} fired a shot across the bow of ${ship} off ${port}.`;
+    case 'talks':
+      return `Envoys of ${FACTIONS[x.by].short} and ${FACTIONS[x.against].short} met at ${port}, and tempers cooled.`;
+    case 'lifted':
+      return `${by} lifted the blockade of ${port}.`;
+  }
+}
+
+/** A one-word heading for an incident, for the map and the news. */
+export const INCIDENT_WORD: Record<Incident['kind'], string> = {
+  boarding: 'Boarding',
+  blockade: 'Blockade',
+  shots: 'Shots fired',
+  talks: 'Talks',
+  lifted: 'Blockade lifted',
+};

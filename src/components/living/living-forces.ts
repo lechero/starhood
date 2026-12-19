@@ -6,8 +6,9 @@ import type { Vec3 } from '~/lib/astro/kepler';
 import type { Course } from '~/lib/flight/navigation';
 import { type Class, displayDesign } from '~/lib/flight/registry';
 import type { Signal } from '~/lib/flight/sensors';
-import type { FactionId } from '~/lib/world/factions';
+import { FACTIONS, type FactionId } from '~/lib/world/factions';
 import { FACTION_COLOR, ForceSchedule, SQUADRON_BY_ID, type LegRun, type Squadron } from '~/lib/world/forces';
+import { IncidentLog } from '~/lib/world/incidents';
 import { PORTS } from '~/lib/world/ports';
 import { RaidLog, type RaidEffects } from '~/lib/world/raids';
 import { PLAYER_SIGNAL, type Seen, type Track, Watch, legOrder, plottable } from '~/lib/world/watch';
@@ -19,8 +20,10 @@ const UNKNOWN = '#ffb454';
 const SELECTED = '#7deaff';
 const TEXT = '#c9d6e3';
 const RAID = '#ff5577';
-/** A raid stays marked on the map this many days. */
+const FACTION_SHORT = Object.fromEntries(Object.entries(FACTIONS).map(([id, f]) => [id, f.short])) as Record<FactionId, string>;
+/** A raid stays marked on the map this many days, and so does a boarding or a shot. */
 const RAID_MARK_DAYS = 3;
+const INCIDENT_MARK_DAYS = 3;
 
 /** The ship the captain is escorting, drawn in formation beside their own. */
 export interface Escorted {
@@ -111,6 +114,8 @@ export class LivingForces {
   readonly watch = new Watch(this.schedule);
   /** Raids, and the sorties they send flying: kept on the same schedule, so the map shows the answers. */
   readonly raids = new RaidLog(this.schedule);
+  /** The powers' incidents: they read the timetables only, so the same for every captain. */
+  readonly incidents = new IncidentLog();
   readonly plotter = new Plotter();
   selected: string | null = null;
   escorted: Escorted | null = null;
@@ -186,6 +191,7 @@ export class LivingForces {
         hits.length = 0;
         if (!visible) return;
         const { tracks, seen, observer } = this.picture(jd);
+        this.drawIncidents(c, jd, w, project);
         this.drawRaids(c, jd, w, project);
         if (observer && this.escorted) this.drawEscorted(c, this.escorted, observer, project);
         // Courses first, so markers sit on top of every line.
@@ -262,6 +268,54 @@ export class LivingForces {
       const left = p[0] + 28 + c.measureText(label).width > w - 6;
       c.textAlign = left ? 'right' : 'left';
       c.fillText(label, p[0] + (left ? -28 : 28), p[1] - 18);
+      c.restore();
+    }
+  }
+
+  /**
+   * A blockade, as a square drawn round the port in the blockading side's
+   * colour for as long as it holds; a boarding or a shot, as a short-lived
+   * square that fades. Every mark is labelled, never colour alone.
+   */
+  private drawIncidents(
+    c: CanvasRenderingContext2D,
+    jd: number,
+    w: number,
+    project: (km: number[]) => [number, number] | null,
+  ) {
+    const marks = new Map<string, { label: string; color: string; alpha: number; solid: boolean }>();
+    for (const b of this.incidents.blockades(jd))
+      marks.set(b.port, {
+        label: `Blockade · ${FACTION_SHORT[b.by]}`,
+        color: FACTION_COLOR[b.by],
+        alpha: 1,
+        solid: true,
+      });
+    for (const x of this.incidents.recent(jd, INCIDENT_MARK_DAYS)) {
+      if (marks.has(x.port) || (x.kind !== 'boarding' && x.kind !== 'shots')) continue;
+      marks.set(x.port, {
+        label: `${x.kind === 'shots' ? 'Shots fired' : 'Boarding'} · ${FACTION_SHORT[x.by]}`,
+        color: FACTION_COLOR[x.by],
+        alpha: 1 - (0.6 * (jd - x.jd)) / INCIDENT_MARK_DAYS,
+        solid: false,
+      });
+    }
+    for (const [port, m] of marks) {
+      const p = project(this.watch.bodyKm(PORTS[port as keyof typeof PORTS].bodyId, jd));
+      if (!p) continue;
+      c.save();
+      c.globalAlpha = m.alpha;
+      c.strokeStyle = m.color;
+      c.lineWidth = m.solid ? 1.6 : 1.2;
+      if (!m.solid) c.setLineDash([4, 3]);
+      c.strokeRect(p[0] - 27, p[1] - 27, 54, 54);
+      c.setLineDash([]);
+      c.font = '500 11px "Geist Variable",sans-serif';
+      c.fillStyle = TEXT;
+      c.textBaseline = 'middle';
+      const left = p[0] + 32 + c.measureText(m.label).width > w - 6;
+      c.textAlign = left ? 'right' : 'left';
+      c.fillText(m.label, p[0] + (left ? -32 : 32), p[1] + 20);
       c.restore();
     }
   }

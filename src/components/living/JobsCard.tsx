@@ -9,19 +9,24 @@ import {
   type JobResult,
   type Offer,
   PARTNER_RATE,
+  RIDE_SHARE,
   board,
   cannotTake,
   emptyBook,
   hasBoard,
+  isStrike,
   legOf,
   title,
 } from '~/lib/world/contracts';
-import type { ContractCommand } from '~/lib/world/desk';
+import { BRIBE_SHARE, FINE_SHARE, type ContractCommand, INSPECT_ODDS, STOP_ODDS } from '~/lib/world/desk';
+import { escapeOdds, fightOdds } from '~/lib/world/encounters';
 import { FACTIONS, standingTier } from '~/lib/world/factions';
-import { FACTION_COLOR, SQUADRON_BY_ID, inSentence } from '~/lib/world/forces';
+import { FACTION_COLOR, SQUADRON_BY_ID, inSentence, opening } from '~/lib/world/forces';
 import { PORTS, type PortId } from '~/lib/world/ports';
 import { guardStrength, squadronStrength, strengthOf, strikeOdds } from '~/lib/world/raids';
 import { REFITS, cannotFit, captainStrength, fittedTo, refitsAt, yardOwner } from '~/lib/world/refits';
+import type { SecurityLevel } from '~/lib/world/security';
+import { NAVY, RANK_RATE, isNavy, rankOf } from '~/lib/world/service';
 import type { LaunchOrder } from '~/lib/world/trading';
 import type { LivingForces } from './living-forces';
 import { answerLine, dateOf, momentOf, raidLine } from './news';
@@ -32,7 +37,14 @@ const crewName = (id: string) => SQUADRON_BY_ID.get(id)?.name ?? 'The crew';
 const NEWS_DAYS = 45;
 const strength = (n: number) => String(Math.round(n * 10) / 10);
 /** What a job pays, as its card heads it: a charter counts its completion bonus, which is certain if it is done. */
-const headline = (offer: Offer) => money(offer.kind === 'charter' ? offer.pay + offer.bonus : offer.pay);
+const headline = (offer: Offer, career: Career) => {
+  if (offer.kind === 'charter') return money(offer.pay + offer.bonus);
+  if (offer.kind === 'ride') return `${money(offer.pay)} + shares`;
+  if (offer.kind === 'orders' && !isStrike(offer) && career.commission)
+    return money(Math.round((offer.pay * (1 + RANK_RATE * rankOf(career.commission))) / 50) * 50);
+  return money(offer.pay);
+};
+const percent = (p: number) => `${Math.round(100 * p)}%`;
 
 const OUTCOME: Record<JobResult['outcome'], string> = {
   completed: 'Done',
@@ -41,11 +53,17 @@ const OUTCOME: Record<JobResult['outcome'], string> = {
   withdrawn: 'Withdrawn',
 };
 
-function Client(props: { id: Offer['client'] }) {
+function Client(props: { id: Offer['client']; kind?: Offer['kind'] }) {
+  const name = () =>
+    props.kind === 'orders' && isNavy(props.id)
+      ? NAVY[props.id].force
+      : props.id === 'raiders'
+        ? 'A Pallas fixer'
+        : FACTIONS[props.id].name;
   return (
     <span class="lv-client">
       <i class="lv-flag" style={{ background: FACTION_COLOR[props.id] }} aria-hidden="true" />
-      {FACTIONS[props.id].name}
+      {name()}
     </span>
   );
 }
@@ -55,6 +73,8 @@ export function JobsCard(props: {
   career: Career;
   jd: number;
   forces: LivingForces;
+  /** Port security now, for what customs will do. */
+  security: (port: PortId) => SecurityLevel | undefined;
   busy: string;
   message: string;
   onCommand: (command: ContractCommand) => void;
@@ -65,7 +85,11 @@ export function JobsCard(props: {
 }) {
   const book = () => props.career.contracts ?? emptyBook();
   const docked = () => props.career.ships[0].dockedAt;
-  const intel = createMemo(() => ({ reported: props.forces.raids.reported(props.jd, INTEL_DAYS) }));
+  const intel = createMemo(() => ({
+    reported: props.forces.raids.reported(props.jd, INTEL_DAYS),
+    incidents: props.forces.incidents.recent(props.jd, INTEL_DAYS),
+    blockades: props.forces.incidents.blockades(props.jd),
+  }));
   const offers = createMemo(() => {
     const port = docked();
     return port ? board(port, props.jd, intel()).filter((o) => !book().seen.includes(o.id)) : [];
@@ -96,6 +120,47 @@ export function JobsCard(props: {
     return `With the guards at ${portName(port)} now, about ${Math.round((100 * ours) / (ours + theirs))}% to win.`;
   };
   const reportedAt = (port: PortId) => [...intel().reported.values()].find((r) => r.port === port);
+  const choice = () => props.career.choice ?? 'fight';
+  /** What waits for the new kinds of work, as far as is known now. */
+  const risk = (offer: Offer) => {
+    switch (offer.kind) {
+      case 'runner': {
+        const b = props.forces.incidents.holding(offer.incident, props.jd);
+        if (!b) return 'The blockade has lifted. An easy run, if it stays that way.';
+        const them = b.squadron ? squadronStrength(b.squadron) : strengthOf('Frigate');
+        const hailed =
+          choice() === 'fight'
+            ? `If it hails you and you fight, about ${percent(fightOdds(own(), them))} you get through.`
+            : choice() === 'run'
+              ? `If it hails you and you run, about ${percent(escapeOdds(ship().drive, them))} you get in.`
+              : 'If it hails you, you give way, as you chose, and the job is lost.';
+        return `${opening(b.squadron?.name ?? 'The picket')} stops about ${percent(STOP_ODDS)} of runners. ${hailed}`;
+      }
+      case 'smuggle': {
+        const level = props.security(offer.to) ?? 'medium';
+        const look = INSPECT_ODDS[level];
+        const fine = money(Math.round((offer.pay * FINE_SHARE) / 50) * 50);
+        if (!look) return `Nobody checks holds at ${portName(offer.to)} now.`;
+        return (
+          `Customs at ${portName(offer.to)} looks in about ${percent(look)} of holds now. Caught: a ${fine} fine, ` +
+          (level === 'high'
+            ? 'and security is too tight to bribe.'
+            : `or ${money(Math.round((offer.pay * BRIBE_SHARE) / 50) * 50)} if you choose to pay.`)
+        );
+      }
+      case 'ride':
+        return `${opening(crewName(offer.crew))} strikes what brakes in weakly guarded. Every ship taken earns ${money(RIDE_SHARE)}, and enemies.`;
+      case 'orders':
+        if (isStrike(offer)) {
+          const home = props.forces.schedule.presence(props.jd).get('pallas-freehold') ?? [];
+          const crews = home.filter((s) => s.dark).length;
+          return `${crews ? `${crews} crew${crews > 1 ? 's are' : ' is'} at their moorings now.` : 'The crews are out.'} The Freehold's guns are always there.`;
+        }
+        return offer.incident ? 'After an incident here. The navy wants officers on hand.' : '';
+      default:
+        return '';
+    }
+  };
 
   const ask = (command: ContractCommand, question?: string) => {
     if (question && !confirm(question)) return;
@@ -128,9 +193,9 @@ export function JobsCard(props: {
               <li class="lv-job">
                 <div class="lv-job-head">
                   <strong>{title(job.offer)}</strong>
-                  <span class="tabular">{headline(job.offer)}</span>
+                  <span class="tabular">{headline(job.offer, props.career)}</span>
                 </div>
-                <Client id={job.offer.client} />
+                <Client id={job.offer.client} kind={job.offer.kind} />
                 <p class="lv-job-terms">{progress(job, props.jd, docked())}</p>
                 <Show when={job.offer.legs}>{(legs) => <Legs legs={legs()} at={job.leg ?? 0} />}</Show>
                 <div class="lv-job-actions">
@@ -151,7 +216,7 @@ export function JobsCard(props: {
                         { kind: 'contract', action: 'abandon', id: job.offer.id },
                         job.offer.kind === 'bounty'
                           ? 'Give up this bounty?'
-                          : `Give up this job? ${FACTIONS[job.offer.client].name} will think less of you.`,
+                          : `Give up this job? ${job.offer.client === 'raiders' ? 'Pallas' : FACTIONS[job.offer.client].name} will think less of you.`,
                       )
                     }
                   >
@@ -178,15 +243,28 @@ export function JobsCard(props: {
         <ul class="lv-jobs-list">
           <For each={offers()}>
             {(offer) => {
-              const why = () => cannotTake(offer, book(), props.career.standing, docked(), props.jd);
+              const why = () =>
+                cannotTake(offer, book(), props.career.standing, docked(), props.jd, props.career.commission);
               return (
                 <li class="lv-job">
                   <div class="lv-job-head">
                     <strong>{title(offer)}</strong>
-                    <span class="tabular">{headline(offer)}</span>
+                    <span class="tabular">{headline(offer, props.career)}</span>
                   </div>
-                  <Client id={offer.client} />
+                  <Client id={offer.client} kind={offer.kind} />
                   <p class="lv-job-terms">{terms(offer)}</p>
+                  <Show when={risk(offer)}>
+                    <p class="lv-job-risk">
+                      <Glyph name="radar" size={14} />
+                      <span>{risk(offer)}</span>
+                    </p>
+                  </Show>
+                  <Show when={offer.incident && (offer.kind === 'escort' || offer.kind === 'patrol')}>
+                    <p class="lv-job-risk">
+                      <Glyph name="shield" size={14} />
+                      <span>Danger money: an incident at {portName(offer.to)} against the client's side.</span>
+                    </p>
+                  </Show>
                   <Show when={offer.legs}>{(legs) => <Legs legs={legs()} at={-1} />}</Show>
                   <Show when={offer.kind === 'charter' && standingTier(props.career.standing[offer.client]) === 'Partner'}>
                     <p class="lv-job-risk">
@@ -360,6 +438,20 @@ function terms(offer: Offer) {
         `Fly ${FACTIONS[offer.client].short}'s convoys at ${offer.drive} g, leaving ${portName(offer.port)} by ${momentOf(offer.deadline)}. ` +
         `Each leg is paid as its convoy docks, half again if you beat raiders off, and ${money(offer.bonus)} more when the last one docks.`
       );
+    case 'runner':
+      return `${FACTIONS[offer.client].short} cargo for ${to}, past the picket, by ${momentOf(offer.deadline)}. Paid on delivery; a parcel's pay if the blockade lifts first.`;
+    case 'orders':
+      if (isStrike(offer))
+        return `Fly to Pallas Freehold by ${momentOf(offer.deadline)} and join the line against the crews at home. For Commanders.`;
+      return (
+        `${offer.days} days on station` +
+        (offer.to === offer.port ? ', starting when you sign' : ` at ${to}, from your arrival by ${momentOf(offer.deadline)}`) +
+        `. Pay rises with your rank, and counts toward the next.`
+      );
+    case 'smuggle':
+      return `Unmarked crates for a buyer at ${to}, by ${momentOf(offer.deadline)}. Paid on delivery, if customs does not look.`;
+    case 'ride':
+      return `Meet ${inSentence(crewName(offer.crew))} off ${to} by ${momentOf(offer.deadline)} and ride with them ${offer.days} days. ${money(offer.pay)}, and ${money(offer.bonus)} for every ship taken.`;
   }
 }
 
@@ -395,6 +487,16 @@ function progress(job: Job, jd: number, docked: PortId | null) {
       return job.started === null
         ? `Leave ${portName(offer.port)} with the ${offer.lead} by ${momentOf(offer.deadline)}, at ${offer.drive} g: ${left(offer.deadline)}.`
         : `In formation with the ${offer.lead}, bound for ${to}.`;
+    case 'runner':
+    case 'smuggle':
+      return `Deliver to ${to} by ${momentOf(offer.deadline)}: ${left(offer.deadline)}.`;
+    case 'ride':
+      if (job.started === null) return `Meet ${inSentence(crewName(offer.crew))} off ${to} by ${momentOf(offer.deadline)}: ${left(offer.deadline)}.`;
+      return `Riding with ${inSentence(crewName(offer.crew))} off ${to}: day ${Math.min(offer.days, Math.floor(jd - job.started) + 1)} of ${offer.days}.`;
+    case 'orders':
+      if (isStrike(offer)) return `Join the strike at Pallas Freehold by ${momentOf(offer.deadline)}: ${left(offer.deadline)}.`;
+    // Picket orders read as a patrol.
+    // falls through
     case 'patrol': {
       if (job.started === null) return `Be on station at ${to} by ${momentOf(offer.deadline)}: ${left(offer.deadline)}.`;
       const day = Math.min(offer.days, Math.floor(jd - job.started) + 1);
@@ -466,7 +568,7 @@ function JobAction(props: {
           goal() &&
           props.docked &&
           props.docked !== goal() &&
-          !(offer().kind === 'patrol' && props.job.started !== null)
+          !((offer().kind === 'patrol' || offer().kind === 'orders' || offer().kind === 'ride') && props.job.started !== null)
         }
       >
         <button type="button" class="lv-button" disabled={props.busy} onClick={() => props.onPlot(goal()!)}>

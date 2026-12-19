@@ -10,6 +10,7 @@ import { FACTIONS, type FactionId, standingTier } from './factions';
 import { hasYard } from './fleet';
 import { PORTS, type PortId } from './ports';
 import { strengthOf } from './raids';
+import { commissionStrength } from './service';
 
 export const REFIT_IDS = ['point-defence', 'armour', 'sensors', 'missiles'] as const;
 export type RefitId = (typeof REFIT_IDS)[number];
@@ -70,9 +71,13 @@ export type Fitted = Record<string, RefitId[]>;
 /** Refits on the captain's own ship: the first of the fleet. */
 export const fittedTo = (career: Career, ship = career.ships[0].id): RefitId[] => career.fitted?.[ship] ?? [];
 
-/** What the captain's ship brings to a fight: its hull and its refits. */
+/** What the captain's ship brings to a fight: its hull and its refits, and a Commander's frigate. */
 export function captainStrength(career: Career) {
-  return strengthOf(career.ships[0].class) + fittedTo(career).reduce((sum, id) => sum + REFITS[id].strength, 0);
+  return (
+    strengthOf(career.ships[0].class) +
+    fittedTo(career).reduce((sum, id) => sum + REFITS[id].strength, 0) +
+    commissionStrength(career)
+  );
 }
 
 /** Repairs after a lost fight: an armour belt halves them. */

@@ -71,9 +71,11 @@ describe('contract boards', () => {
     expect(desk.board('highport', jd + BOARD_DAYS).map((o) => o.id)).not.toEqual(a);
   });
 
-  it('exist only where a port has a contracts office', () => {
+  it('exist only where a port has a contracts office, or a black market', () => {
     expect(desk.board('psyche-deep', jd)).toEqual([]);
-    expect(desk.board('pallas-freehold', jd)).toEqual([]);
+    const pallas = desk.board('pallas-freehold', jd);
+    expect(pallas.length).toBeGreaterThan(0);
+    expect(pallas.every((o) => o.client === 'raiders' && (o.kind === 'smuggle' || o.kind === 'ride'))).toBe(true);
     expect(desk.board('rheasilvia', jd).map((o) => o.kind)).toEqual(['courier', 'courier', 'escort', 'patrol', 'charter', 'bounty']);
   });
 
@@ -169,7 +171,9 @@ describe('an escort job', () => {
     const strike = desk.convoyStrike(job, jd + 2);
     expect(strike.crew).toBe(SQUADRON_BY_ID.get('raiders-tacks'));
     const { career: done } = desk.settle(docked(away, 'rheasilvia', jd + 2.01));
-    const expected = { taken: -REPAIRS, repelled: offer.pay + offer.bonus, deterred: offer.pay, clear: offer.pay }[strike.outcome];
+    const expected = { taken: -REPAIRS, repelled: offer.pay + offer.bonus, deterred: offer.pay, clear: offer.pay, paid: NaN }[
+      strike.outcome
+    ];
     expect(done.credits).toBe(career.credits + expected);
     expect(done.contracts!.results.at(-1)!.outcome).toBe(strike.outcome === 'taken' ? 'failed' : 'completed');
   });

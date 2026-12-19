@@ -13,13 +13,26 @@ import { AU_KM, SECONDS_PER_DAY as DAY } from '../astro/constants';
 import { SystemLayout } from '../astro/layout';
 import type { Class } from '../flight/registry';
 import { FACTIONS, FACTION_IDS, type FactionId, type Relations, standingTier } from './factions';
-import { SQUADRON_BY_ID, flightSeconds, inSentence } from './forces';
+import { ForceSchedule, SQUADRONS, SQUADRON_BY_ID, flightSeconds, inSentence } from './forces';
+import { type Incident, sideOf } from './incidents';
+import { COMMANDER, type Commission, NAVIES, NAVY, OUTLAW_LINE, isNavy, rankOf } from './service';
 import { PORTS, PORT_IDS, type PortId } from './ports';
 import { pick, random } from './random';
 import { MERCHANT_NAMES, RAID_START_JD, type Raid, squadronStrength } from './raids';
 import { livingSol } from './system';
 
-export const CONTRACT_KINDS = ['courier', 'escort', 'patrol', 'bounty', 'charter'] as const;
+export const CONTRACT_KINDS = [
+  'courier',
+  'escort',
+  'patrol',
+  'bounty',
+  'charter',
+  // Phase 5: the powers in motion and the two paths.
+  'runner',
+  'orders',
+  'smuggle',
+  'ride',
+] as const;
 export type ContractKind = (typeof CONTRACT_KINDS)[number];
 
 /** A board is posted every three days and stays up until the next one. */
@@ -42,9 +55,26 @@ export const TURNAROUND_DAYS = 2;
 const CHARTER_RATE = 1.25;
 /** A Partner's charters pay this much more. */
 export const PARTNER_RATE = 1.2;
+/** A blockade run pays this many times a parcel to the same port. */
+export const RUNNER_RATE = 2.5;
+/** Escorts and patrols into a port where the client's side was just pushed around pay this much more. */
+export const INCIDENT_RATE = 1.5;
+/** A day of a navy's picket duty, before the officer's rank. */
+export const ORDERS_DAY = 320;
+/** What a navy pays a Commander who joins its strike on Pallas. */
+export const STRIKE_PAY = 4_000;
+/** Riding with a crew: paid when the ride is over, plus a share of every ship it takes while you ride. */
+export const RIDE_PAY = 400;
+export const RIDE_SHARE = 700;
+/** Where Pallas sends hot cargo: lawful ports with a market. */
+const SMUGGLE_PORTS: PortId[] = ['highport', 'shackleton', 'phobos-yard', 'ishtar', 'terminator', 'occator', 'rheasilvia'];
 
-/** Escorts, patrols and charters tie up the ship: one of them at a time. */
-export const bindsShip = (kind: ContractKind) => kind === 'escort' || kind === 'patrol' || kind === 'charter';
+/** Escorts, patrols, charters, orders and rides tie up the ship: one of them at a time. */
+export const bindsShip = (kind: ContractKind) =>
+  kind === 'escort' || kind === 'patrol' || kind === 'charter' || kind === 'orders' || kind === 'ride';
+
+/** Orders that send an officer to join the strike on Pallas, rather than to picket a port. */
+export const isStrike = (offer: Offer) => offer.kind === 'orders' && offer.to === 'pallas-freehold';
 
 /** One leg of a charter: a convoy to fly with, between two of the client's ports. */
 export interface CharterLeg {
@@ -88,6 +118,10 @@ export interface Offer {
   danger: boolean;
   /** Charter: the legs, in order. `pay` is their sum; `bonus` is paid when the last one docks. */
   legs?: CharterLeg[];
+  /** The incident behind the job: the blockade to run, or the boarding that made a port dangerous. */
+  incident?: string;
+  /** Orders: the rank they are for. */
+  rank?: number;
 }
 
 export interface Job {
@@ -145,6 +179,8 @@ export interface ContractBook {
   duties: { port: PortId; from: number; until: number; strength?: number }[];
   /** Crews the captain's hunts drove off. */
   scattered: { crew: string; at: number }[];
+  /** When the captain rode with a crew, where, and what their ship brought. Absent on older saves. */
+  rides?: { crew: string; port: PortId; from: number; until: number; strength?: number }[];
 }
 
 export const RESULT_LIMIT = 30;
@@ -152,13 +188,14 @@ const SEEN_LIMIT = 80;
 const DUTY_LIMIT = 40;
 const SCATTER_LIMIT = 20;
 
-export const emptyBook = (): ContractBook => ({ jobs: [], results: [], seen: [], duties: [], scattered: [] });
+export const emptyBook = (): ContractBook => ({ jobs: [], results: [], seen: [], duties: [], scattered: [], rides: [] });
 
 /** The effects of a captain's work on the raids. */
 export const raidEffects = (book: ContractBook | undefined, relations: Relations) => ({
   relations,
   duties: book?.duties ?? [],
   scattered: book?.scattered ?? [],
+  rides: book?.rides ?? [],
 });
 
 // ── Who posts work where ─────────────────────────────────────────────────
@@ -227,7 +264,9 @@ const bountyClient = (raid: Raid): FactionId => {
   return owner && FACTIONS[owner].kind !== 'outlaws' ? owner : raid.victim.faction;
 };
 
-export const hasBoard = (port: PortId) => PORTS[port].services.includes('contracts');
+/** A port posts work if it has a contracts office, or a black market. */
+export const hasBoard = (port: PortId) =>
+  PORTS[port].services.includes('contracts') || PORTS[port].services.includes('black market');
 
 // ── Boards ───────────────────────────────────────────────────────────────
 
@@ -238,6 +277,10 @@ const windowOf = (jd: number) => Math.floor((jd - RAID_START_JD) / BOARD_DAYS);
 export interface Intel {
   /** Crews that struck lately, by crew id, with their latest raid. */
   reported: Map<string, Raid>;
+  /** Incidents between the powers lately, newest first. */
+  incidents?: Incident[];
+  /** Blockades in force. */
+  blockades?: Incident[];
 }
 
 let layout: SystemLayout | undefined;
@@ -250,10 +293,18 @@ function rangeKm(a: PortId, b: PortId, jd: number) {
   return Math.hypot(abs[i] - abs[j], abs[i + 1] - abs[j + 1], abs[i + 2] - abs[j + 2]) * AU_KM;
 }
 const dangerAt = (intel: Intel, port: PortId) => [...intel.reported.values()].some((r) => r.port === port);
+/** The latest incident at a port against the side a client stands with: why work there pays more. */
+const incidentAgainst = (intel: Intel, port: PortId, client: FactionId) =>
+  (intel.incidents ?? []).find(
+    (x) => x.port === port && x.kind !== 'talks' && x.kind !== 'lifted' && sideOf(x.against, x.by).includes(client),
+  );
+
+let crewSchedule: ForceSchedule | undefined;
 
 /** The board at a port at `jd`. Bounties are the same on every board that has them. */
 export function board(port: PortId, jd: number, intel: Intel): Offer[] {
   if (!hasBoard(port)) return [];
+  if (port === 'pallas-freehold') return pallasBoard(jd);
   const w = windowOf(jd);
   const posted = RAID_START_JD + w * BOARD_DAYS;
   const expires = posted + BOARD_DAYS;
@@ -300,7 +351,8 @@ export function board(port: PortId, jd: number, intel: Intel): Offer[] {
     const c = pick(roll, convoys);
     const km = rangeKm(port, c.to, posted);
     const danger = dangerAt(intel, c.to);
-    const pay = round((500 + (700 * km) / AU_KM) * (danger ? 2 : 1));
+    const hot = incidentAgainst(intel, c.to, c.client);
+    const pay = round((500 + (700 * km) / AU_KM) * (danger ? 2 : 1) * (hot ? INCIDENT_RATE : 1));
     offers.push({
       ...base,
       id: `escort:${port}:${w}`,
@@ -317,6 +369,7 @@ export function board(port: PortId, jd: number, intel: Intel): Offer[] {
       bonus: round(pay / 2),
       needs: pay >= 2500 ? TRUSTED : 0,
       danger,
+      ...(hot ? { incident: hot.id } : {}),
     });
   }
 
@@ -328,6 +381,7 @@ export function board(port: PortId, jd: number, intel: Intel): Offer[] {
     const p = pick(roll, patrols);
     const { transit } = p;
     const danger = dangerAt(intel, p.site);
+    const hot = incidentAgainst(intel, p.site, p.client);
     const days = 4 + Math.floor(roll() * 5);
     offers.push({
       ...base,
@@ -337,9 +391,10 @@ export function board(port: PortId, jd: number, intel: Intel): Offer[] {
       to: p.site,
       deadline: expires + 1.5 * transit,
       days,
-      pay: round(days * (danger ? 450 : 250)),
+      pay: round(days * (danger ? 450 : 250) * (hot ? INCIDENT_RATE : 1)),
       bonus: 900,
       danger,
+      ...(hot ? { incident: hot.id } : {}),
     });
   }
 
@@ -385,6 +440,165 @@ export function board(port: PortId, jd: number, intel: Intel): Offer[] {
         danger: true,
       });
     }
+  offers.push(...blockadeRuns(port, posted, expires, w, intel, posters), ...navyOrders(port, posted, expires, w, intel));
+  return offers;
+}
+
+/** The fields every offer has, at a board posted at `posted`. */
+const blank = (port: PortId, posted: number, expires: number) => ({
+  port,
+  posted,
+  expires,
+  days: 0,
+  drive: 0,
+  lead: '',
+  leadHull: null,
+  crew: '',
+  bonus: 0,
+  needs: 0,
+  danger: false,
+});
+
+/** Parcels for the blockaded side, to a port a rival is holding: three times the pay, and a picket to get past. */
+function blockadeRuns(port: PortId, posted: number, expires: number, w: number, intel: Intel, posters: FactionId[]) {
+  const offers: Offer[] = [];
+  for (const b of intel.blockades ?? []) {
+    if (b.port === port) continue;
+    const side = sideOf(b.against, b.by);
+    const client = posters.find((id) => side.includes(id));
+    if (!client) continue;
+    const km = rangeKm(port, b.port, posted);
+    const transit = flightSeconds(km, 2) / DAY;
+    // Only where a fast ship leaving now gets there while the picket is still on station.
+    if (posted + flightSeconds(km, 3) / DAY > b.until!) continue;
+    offers.push({
+      ...blank(port, posted, expires),
+      id: `runner:${port}:${w}:${b.id}`,
+      kind: 'runner',
+      client,
+      to: b.port,
+      deadline: expires + 1.3 * transit + 1,
+      lead: b.squadron?.name ?? '',
+      pay: round((300 + (900 * km) / AU_KM) * RUNNER_RATE),
+      danger: true,
+      incident: b.id,
+    });
+  }
+  return offers;
+}
+
+/** A navy's orders, on the boards of its offices: picket duty, standing by after an incident, the strike on Pallas. */
+function navyOrders(port: PortId, posted: number, expires: number, w: number, intel: Intel) {
+  const offers: Offer[] = [];
+  for (const navy of NAVIES) {
+    const info = NAVY[navy];
+    if (!info.offices.includes(port)) continue;
+    const roll = random(`orders:${navy}:${port}:${w}`);
+    const reach = (site: PortId) => (site === port ? 0 : flightSeconds(rangeKm(port, site, posted), 3) / DAY);
+    const stations = info.stations.map((site) => ({ site, transit: reach(site) })).filter((s) => s.transit <= PATROL_REACH_DAYS);
+    if (stations.length) {
+      const s = pick(roll, stations);
+      const days = 5 + Math.floor(roll() * 4);
+      offers.push({
+        ...blank(port, posted, expires),
+        id: `orders:${navy}:${port}:${w}`,
+        kind: 'orders',
+        client: navy,
+        to: s.site,
+        deadline: expires + 1.5 * s.transit,
+        days,
+        pay: round(days * ORDERS_DAY),
+      });
+    }
+    // After an incident the navy was part of, it wants officers on hand there.
+    const hot = (intel.incidents ?? []).find(
+      (x) => (x.by === navy || x.against === navy) && x.kind !== 'talks' && x.kind !== 'lifted' && info.stations.includes(x.port),
+    );
+    if (hot && info.stations.includes(hot.port) && reach(hot.port) <= PATROL_REACH_DAYS) {
+      const days = 4;
+      offers.push({
+        ...blank(port, posted, expires),
+        id: `orders:${navy}:${hot.id}`,
+        kind: 'orders',
+        client: navy,
+        to: hot.port,
+        deadline: expires + 1.5 * reach(hot.port),
+        days,
+        pay: round(days * ORDERS_DAY * INCIDENT_RATE),
+        incident: hot.id,
+      });
+    }
+    // While crews are out raiding, the navy hits their home. Commanders only.
+    if (port === info.port && intel.reported.size) {
+      const km = rangeKm(port, 'pallas-freehold', posted);
+      offers.push({
+        ...blank(port, posted, expires),
+        id: `strike:${navy}:${w}`,
+        kind: 'orders',
+        client: navy,
+        to: 'pallas-freehold',
+        deadline: expires + 1.3 * (flightSeconds(km, 3) / DAY) + 1,
+        pay: STRIKE_PAY,
+        danger: true,
+        rank: COMMANDER,
+      });
+    }
+  }
+  return offers;
+}
+
+/**
+ * The Freehold's board: hot cargo to run past customs, and a crew to ride
+ * with. Nobody signs a raider's contract; you shake on it in a bar.
+ */
+function pallasBoard(jd: number): Offer[] {
+  const port: PortId = 'pallas-freehold';
+  const w = windowOf(jd);
+  const posted = RAID_START_JD + w * BOARD_DAYS;
+  const expires = posted + BOARD_DAYS;
+  const roll = random(`board:${port}:${w}`);
+  const offers: Offer[] = [];
+  const targets = [...SMUGGLE_PORTS];
+  for (let k = 0; k < 2; k++) {
+    const to = targets.splice(Math.floor(roll() * targets.length), 1)[0];
+    const km = rangeKm(port, to, posted);
+    const transit = flightSeconds(km, 2) / DAY;
+    offers.push({
+      ...blank(port, posted, expires),
+      id: `smuggle:${w}:${k}`,
+      kind: 'smuggle',
+      client: 'raiders',
+      to,
+      deadline: expires + 1.3 * transit + 1,
+      pay: round(500 + (1200 * km) / AU_KM),
+      danger: true,
+    });
+  }
+  // A crew out on the hunt, or about to be, will take a gun along.
+  crewSchedule ??= new ForceSchedule();
+  const out = SQUADRONS.filter((s) => s.dark && s.itinerary).flatMap((crew) => {
+    const status = crewSchedule!.status(crew, posted);
+    if (status.kind === 'transit' && status.leg.to !== crew.base) return [{ crew, to: status.leg.to, there: status.leg.arrive }];
+    if (status.kind === 'port' && status.port !== crew.base && (status.next?.depart ?? Infinity) - posted > 10)
+      return [{ crew, to: status.port, there: posted }];
+    return [];
+  });
+  if (out.length) {
+    const o = pick(roll, out);
+    offers.push({
+      ...blank(port, posted, expires),
+      id: `ride:${o.crew.id}:${w}`,
+      kind: 'ride',
+      client: 'raiders',
+      to: o.to,
+      deadline: Math.max(expires, o.there) + 3,
+      days: 6 + Math.floor(roll() * 4),
+      crew: o.crew.id,
+      pay: RIDE_PAY,
+      bonus: RIDE_SHARE,
+      danger: true,
+    });
+  }
   return offers;
 }
 
@@ -421,16 +635,31 @@ export function cannotTake(
   standing: Record<FactionId, number>,
   docked: PortId | null,
   jd: number,
+  commission?: Commission,
 ) {
   if (book.seen.includes(offer.id) || book.jobs.some((j) => j.offer.id === offer.id)) return 'Already taken.';
   if (jd > offer.expires) return 'This offer has lapsed.';
   if (!docked) return 'Dock to sign a contract.';
   if (offer.kind !== 'bounty' && docked !== offer.port) return `Sign at ${PORTS[offer.port].name}.`;
   const client = FACTIONS[offer.client].name;
-  const tier = standingTier(standing[offer.client]);
-  if (tier === 'Hostile') return `${client} will not deal with you.`;
-  if (tier === 'Wary' && offer.kind !== 'courier') return `${client} only trusts you with parcels.`;
-  if (offer.needs > 0 && standing[offer.client] < offer.needs) return `${client} wants Trusted standing first.`;
+  if (offer.client === 'raiders') {
+    // Pallas deals with anyone who is not a navy officer; a crew only takes along a captain it trusts.
+    if (commission) return 'The Freehold does not deal with navy officers.';
+    if (offer.kind === 'ride' && standing.raiders < OUTLAW_LINE)
+      return 'No crew will take you along yet. Run cargo for Pallas first.';
+  } else {
+    const tier = standingTier(standing[offer.client]);
+    if (tier === 'Hostile') return `${client} will not deal with you.`;
+    if (tier === 'Wary' && offer.kind !== 'courier' && offer.kind !== 'runner') return `${client} only trusts you with parcels.`;
+    if (offer.needs > 0 && standing[offer.client] < offer.needs) return `${client} wants Trusted standing first.`;
+  }
+  if (offer.kind === 'orders') {
+    const force = isNavy(offer.client) ? NAVY[offer.client].force : client;
+    if (!commission || commission.navy !== offer.client) return `Orders for officers of the ${force}.`;
+    if ((offer.rank ?? 0) > rankOf(commission)) return 'Orders for a Commander.';
+  }
+  if (commission && offer.client === NAVY[commission.navy].rival)
+    return `${client} will not hire an officer of the ${NAVY[commission.navy].force}.`;
   if (book.jobs.length >= MAX_JOBS) return `You can hold ${MAX_JOBS} jobs at once.`;
   if (bindsShip(offer.kind) && book.jobs.some((j) => bindsShip(j.offer.kind)))
     return 'An escort, patrol or charter already ties up your ship.';
@@ -450,6 +679,14 @@ export function title(offer: Offer) {
       return `Bounty on ${inSentence(SQUADRON_BY_ID.get(offer.crew)?.name ?? 'raider crew')}`;
     case 'charter':
       return `${FACTIONS[offer.client].name} charter: ${offer.legs?.length ?? 0} convoys to ${to}`;
+    case 'runner':
+      return `Run the blockade of ${to}`;
+    case 'orders':
+      return isStrike(offer) ? 'Join the strike on Pallas Freehold' : offer.incident ? `Stand by at ${to}` : `Picket duty at ${to}`;
+    case 'smuggle':
+      return `Run hot cargo to ${to}`;
+    case 'ride':
+      return `Ride with ${inSentence(SQUADRON_BY_ID.get(offer.crew)?.name ?? 'a crew')} off ${to}`;
   }
 }
 
@@ -490,6 +727,8 @@ const OfferSchema = v.object({
       v.maxLength(3),
     ),
   ),
+  incident: v.optional(text(80)),
+  rank: v.optional(v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(2))),
 });
 
 export const ContractBookSchema = v.object({
@@ -531,6 +770,20 @@ export const ContractBookSchema = v.object({
     v.maxLength(DUTY_LIMIT),
   ),
   scattered: v.pipe(v.array(v.object({ crew: text(40), at: date })), v.maxLength(SCATTER_LIMIT)),
+  rides: v.optional(
+    v.pipe(
+      v.array(
+        v.object({
+          crew: text(40),
+          port,
+          from: date,
+          until: date,
+          strength: v.optional(v.pipe(finite, v.minValue(0), v.maxValue(20))),
+        }),
+      ),
+      v.maxLength(DUTY_LIMIT),
+    ),
+  ),
 });
 
 /** Keep the book's histories within what a save may hold. */
@@ -541,5 +794,6 @@ export function trimBook(book: ContractBook): ContractBook {
     seen: book.seen.slice(-SEEN_LIMIT),
     duties: book.duties.slice(-DUTY_LIMIT),
     scattered: book.scattered.slice(-SCATTER_LIMIT),
+    rides: (book.rides ?? []).slice(-DUTY_LIMIT),
   };
 }

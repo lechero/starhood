@@ -14,7 +14,22 @@ import {
   relation,
   standingTier,
 } from '~/lib/world/factions';
+import type { ContractCommand } from '~/lib/world/desk';
+import { CHOICES, CHOICE_HINT, CHOICE_LABEL } from '~/lib/world/encounters';
+import type { Incident, IncidentLog } from '~/lib/world/incidents';
 import { PORTS, PORT_IDS, type PortId } from '~/lib/world/ports';
+import {
+  NAVIES,
+  NAVY,
+  OUTLAW_STEPS,
+  RANKS,
+  RETAINER_DAYS,
+  cannotEnlist,
+  cannotResign,
+  outlawStep,
+  rankOf,
+} from '~/lib/world/service';
+import { INCIDENT_WORD, dateOf, incidentLine } from './news';
 import { type PortSecurity, type SecurityLevel, HIGH_DAYS, MEDIUM_DAYS } from '~/lib/world/security';
 import { marketsFor, terminalIndex, type TradeSave } from '~/lib/world/trading';
 import { price } from '~/lib/economy/traffic';
@@ -28,6 +43,7 @@ const LEVEL: Record<SecurityLevel, { label: string; bars: number }> = {
 };
 
 const ownerName = (owner: FactionId | null) => (owner ? FACTIONS[owner].name : 'Nobody');
+const NEWS_DAYS = 45;
 
 /** Security level as bars and a word, never colour alone. */
 export function SecurityChip(props: { level: SecurityLevel }) {
@@ -107,6 +123,8 @@ export function PortCard(props: {
   security: PortSecurity | undefined;
   standing: number;
   bodyName: string;
+  /** A blockade of this port in force now. */
+  blockade?: Incident | null;
   onClose: () => void;
 }) {
   const port = () => PORTS[props.port];
@@ -152,6 +170,17 @@ export function PortCard(props: {
         <button type="button" class="lv-button" onClick={() => props.onYard()}>
           <Glyph name="rocket" size={16} /> Shipyard
         </button>
+      </Show>
+      <Show when={props.blockade}>
+        {(b) => (
+          <p class="lv-job-risk lv-blockade" role="status">
+            <Glyph name="shield" size={14} />
+            <span>
+              Blockaded by {b().squadron ? b().squadron!.name : FACTIONS[b().by].name} since {dateOf(b().jd)}, until about{' '}
+              {dateOf(b().until!)}. {FACTIONS[b().against].short} ships and their friends are turned back.
+            </span>
+          </p>
+        )}
       </Show>
       <p class="lv-role">{port().role}</p>
       <dl class="lv-facts">
@@ -232,6 +261,10 @@ export function CaptainCard(props: {
   /** Whether the captain's guide is put away, and how to bring it back. */
   guideClosed: boolean;
   onGuide: () => void;
+  /** The captain's service and their choice when trouble comes go to the desk. */
+  onCommand: (command: ContractCommand) => void;
+  message: string;
+  busy: string;
 }) {
   const ship = () => props.career.ships[props.shipIndex];
   const recent = createMemo(() => props.career.log.slice(-4).reverse());
@@ -308,6 +341,8 @@ export function CaptainCard(props: {
         )}
       </Show>
 
+      <ServiceSection career={props.career} onCommand={props.onCommand} message={props.message} busy={props.busy} />
+
       <h3>Log</h3>
       <ol class="lv-log">
         <For each={recent()} keyed={false}>
@@ -332,20 +367,163 @@ export function CaptainCard(props: {
   );
 }
 
-export function PowersCard(props: { standing: Record<FactionId, number>; relations: Relations }) {
+/** The two paths away from free trading, and what the captain does when trouble comes. */
+function ServiceSection(props: {
+  career: Career;
+  onCommand: (command: ContractCommand) => void;
+  message: string;
+  busy: string;
+}) {
+  const commission = () => props.career.commission;
+  const raiders = () => props.career.standing.raiders;
+  const step = () => outlawStep(raiders());
+  const choice = () => props.career.choice ?? 'fight';
+  return (
+    <>
+      <h3>Service</h3>
+      <Show when={props.message}>
+        <p class="lv-job-message" role="status">
+          {props.message}
+        </p>
+      </Show>
+      <Show
+        when={commission()}
+        fallback={
+          <>
+            <p class="lv-note">
+              A navy commissions captains it trusts. It pays a retainer, posts orders, and promotes those who carry them out.
+              Each closes doors with the other side.
+            </p>
+            <ul class="lv-service">
+              <For each={NAVIES}>
+                {(navy) => {
+                  const why = () => cannotEnlist(props.career, navy);
+                  return (
+                    <li>
+                      <button
+                        type="button"
+                        class="lv-button"
+                        disabled={!!why() || !!props.busy}
+                        onClick={() => {
+                          if (
+                            confirm(
+                              `Take a reserve commission in the ${NAVY[navy].force}? ${FACTIONS[NAVY[navy].rival].name} and Pallas will think less of you.`,
+                            )
+                          )
+                            props.onCommand({ kind: 'contract', action: 'enlist', id: navy });
+                        }}
+                      >
+                        Enlist in the {NAVY[navy].force}
+                      </button>
+                      <span class="lv-note">{why() || `At ${PORTS[NAVY[navy].port].name}, now.`}</span>
+                    </li>
+                  );
+                }}
+              </For>
+            </ul>
+          </>
+        }
+      >
+        {(c) => {
+          const rank = () => rankOf(c());
+          const next = () => RANKS[rank() + 1];
+          const why = () => cannotResign(props.career);
+          return (
+            <div class="lv-commission">
+              <p class="lv-fit-ship">
+                <strong>{RANKS[rank()].name}</strong>
+                <span>{NAVY[c().navy].force}</span>
+              </p>
+              <p class="lv-note">
+                Retainer {RANKS[rank()].pay.toLocaleString('en-US')} cr every {RETAINER_DAYS} days.{' '}
+                {next()
+                  ? `${next().points - c().points} more orders carried out to ${next().name}.`
+                  : `The frigate ${NAVY[c().navy].frigate} sails with you.`}
+              </p>
+              <button
+                type="button"
+                class="lv-link"
+                disabled={!!why() || !!props.busy}
+                title={why() || undefined}
+                onClick={() => {
+                  if (confirm(`Resign your commission in the ${NAVY[c().navy].force}?`))
+                    props.onCommand({ kind: 'contract', action: 'resign', id: '' });
+                }}
+              >
+                Resign
+              </button>
+              <Show when={why()}>
+                <span class="lv-note"> {why()}</span>
+              </Show>
+            </div>
+          );
+        }}
+      </Show>
+      <Show when={!commission()}>
+        <ol class="lv-outlaw" aria-label="The outlaw path">
+          <For each={OUTLAW_STEPS}>
+            {(label, i) => (
+              <li data-state={i() < step() ? 'done' : i() === step() ? 'now' : undefined}>
+                {label}
+                <Show when={i() === 2}>
+                  <span class="lv-note"> (later)</span>
+                </Show>
+              </li>
+            )}
+          </For>
+        </ol>
+        <p class="lv-note">
+          {step() === 0
+            ? 'Pallas Freehold posts hot cargo for anyone who is not a navy officer. Run it, and a crew will take you along.'
+            : 'The crews trust you. Ride with one from the Pallas board; the navies will not commission you now.'}
+        </p>
+      </Show>
+
+      <h3>If trouble comes</h3>
+      <div class="lv-choice" role="radiogroup" aria-label="If trouble comes">
+        <For each={CHOICES}>
+          {(id) => (
+            <button
+              type="button"
+              role="radio"
+              aria-checked={choice() === id ? 'true' : 'false'}
+              disabled={!!props.busy}
+              onClick={() => props.onCommand({ kind: 'contract', action: 'choose', id })}
+            >
+              {CHOICE_LABEL[id]}
+            </button>
+          )}
+        </For>
+      </div>
+      <p class="lv-note">{CHOICE_HINT[choice()]}</p>
+    </>
+  );
+}
+
+export function PowersCard(props: {
+  standing: Record<FactionId, number>;
+  relations: Relations;
+  jd: number;
+  incidents: IncidentLog;
+  onFocusPort: (id: PortId) => void;
+}) {
+  /** The rivalries as they stand now: tension moves with the incidents. */
+  const live = createMemo(() => props.incidents.relationsAt(props.relations, props.jd));
+  const news = createMemo(() => props.incidents.recent(props.jd, NEWS_DAYS));
   const tensions = createMemo(() =>
     FACTION_IDS.flatMap((a, i) =>
       FACTION_IDS.slice(i + 1)
         .filter((b) => {
-          const r = relation(props.relations, a, b);
+          const r = relation(live(), a, b);
           return r.stance === 'rival';
         })
         .map((b) => ({
           key: pairKey(a, b),
           a,
           b,
-          ...relation(props.relations, a, b),
-          flare: canFlare(props.relations, a, b),
+          ...relation(live(), a, b),
+          flare: canFlare(live(), a, b),
+          latest: news().find((x) => x.pair === pairKey(a, b)),
         })),
     ).sort((x, y) => y.tension - x.tension),
   );
@@ -377,13 +555,36 @@ export function PowersCard(props: { standing: Record<FactionId, number>; relatio
                 <b style={{ left: `${INCIDENT_TENSION}%` }} />
               </span>
               <span class="tabular">{t.tension}</span>
+              <Show when={t.latest}>
+                {(x) => (
+                  <span class="lv-tension-latest">
+                    {INCIDENT_WORD[x().kind]} at {PORTS[x().port].name}, {dateOf(x().jd)}
+                  </span>
+                )}
+              </Show>
             </li>
           )}
         </For>
       </ul>
       <p class="lv-note">
-        Past the mark, rivals can flare into incidents: a boarding, a blockade, a shot across the bow.
+        Past the mark, rivals flare into incidents: a boarding, a blockade, a shot across the bow. A shot brings
+        envoys to the table. Work follows: runs past a blockade, escorts and patrols with danger money.
       </p>
+      <h3>In the news, last {NEWS_DAYS} days</h3>
+      <Show when={news().length} fallback={<p class="lv-note">Quiet between the powers.</p>}>
+        <ul class="lv-news">
+          <For each={news()}>
+            {(x) => (
+              <li>
+                <button type="button" class="lv-news-date tabular lv-link" onClick={() => props.onFocusPort(x.port)}>
+                  {dateOf(x.jd)}
+                </button>
+                <span>{incidentLine(x)}</span>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
       <h3>Your standing</h3>
       <ul class="lv-standing">
         <For each={FACTION_IDS.filter((id) => id !== 'independents')}>

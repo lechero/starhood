@@ -20,6 +20,8 @@ import { emptyFreight, TradeSchema, validTrade, tankKg, type TradeSave } from '.
 import { ContractBookSchema, type ContractBook } from './contracts';
 import { FittedSchema, type Fitted } from './refits';
 import { GuideSchema, newGuide, type Guide } from './guide';
+import { ChoiceSchema, type Choice } from './encounters';
+import { CommissionSchema, type Commission } from './service';
 import { PORT_IDS, type PortId } from './ports';
 
 export const CAREER_VERSION = 3;
@@ -86,6 +88,10 @@ export interface Career {
   fitted?: Fitted;
   /** The captain's guide through a first career. Absent on careers from before it. */
   guide?: Guide;
+  /** A navy commission, while the captain holds one. */
+  commission?: Commission;
+  /** What the captain does when raiders strike, customs stops them or a picket hails them. Fight when absent. */
+  choice?: Choice;
 }
 
 export const LOG_LIMIT = 200;
@@ -205,6 +211,8 @@ export const CareerSchema = v.object({
   contracts: v.optional(ContractBookSchema),
   fitted: v.optional(FittedSchema),
   guide: v.optional(GuideSchema),
+  commission: v.optional(CommissionSchema),
+  choice: v.optional(ChoiceSchema),
   log: v.pipe(v.array(v.object({ jd: finite, text: text(240) })), v.maxLength(LOG_LIMIT)),
 });
 
