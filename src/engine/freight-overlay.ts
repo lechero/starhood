@@ -2,7 +2,7 @@ import type { BeltLayer } from './belt-layer';
 import type { IndustryLayer } from './industry-layer';
 import type { TrafficLayer } from './index';
 import type { TrafficView } from './trade-chart';
-import { berth } from '../lib/economy/traffic';
+import { locationAt } from '../lib/economy/traffic';
 import { paintHull } from './hull-view';
 import { terminals } from '../lib/economy/traffic';
 import { sampleCourse } from '../lib/flight/navigation';
@@ -26,6 +26,7 @@ export function freightOverlay(
     pick(x, y) {
       if (industry?.view) return industry.pick(x, y);
       if (belt?.view) return belt.pick(x, y);
+      if (belt?.pickSite(x, y)) return true;
       let distance = 18,
         id = 0;
       for (const hit of hits) {
@@ -75,7 +76,7 @@ export function freightOverlay(
         }
       for (const s of session.ships) {
         if (!s.owned || s.course || s.id === session.miningShip) continue;
-        const point = project(berth(gravity, s.from, session.time).position);
+        const point = project(locationAt(gravity, s, session.time).position);
         if (!point) continue;
         const index = atDock.get(s.from) ?? 0;
         atDock.set(s.from, index + 1);
@@ -142,6 +143,7 @@ export function freightOverlay(
           active ? 30 : 19,
         );
       }
+      belt?.drawSites(c, gravity.layout.jd, project);
     },
   };
 }

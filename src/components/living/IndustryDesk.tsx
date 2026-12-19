@@ -358,7 +358,8 @@ export function IndustryDesk(props: Props) {
               <button type="button" class="ind-row" title="Track shipment" onClick={() => props.onTrack(f().ship)}>
                 <Commodity good={f().good} />
                 <span>
-                  {PORTS[f().plan.from].name.split(' ')[0]} → {PORTS[f().plan.to].name.split(' ')[0]}
+                  {f().outpost ? 'Outpost ' + f().outpost : PORTS[f().plan.from].name.split(' ')[0]} →{' '}
+                  {PORTS[f().plan.to].name.split(' ')[0]}
                   <small>
                     {f().owner ? 'Your fleet · ' : ''}
                     {tonnes(f().tonnes)} {f().good}

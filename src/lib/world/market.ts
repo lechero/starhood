@@ -15,7 +15,20 @@ import { Propagator } from '../flight/propagator';
 import { registry } from '../flight/registry';
 import { buildShips, openYards, type Yard } from './shipbuilding';
 import { recordClose, recordSale, type TradeRecords } from './trade-records';
-import { BASE, type BeltCommand } from './belt';
+import { BASE, BUILD_PRICE, BUYERS, keyOf, type Outpost, type OutpostCommand, type BeltCommand } from './belt';
+import {
+  buildIssue,
+  install,
+  haulIssue,
+  loadLimit,
+  planShuttle,
+  positionShuttle,
+  releaseShuttle,
+  shuttleCourse,
+  siteFor,
+  turnaround,
+  type Freighter,
+} from './outposts';
 import { Mining } from './mining';
 import { bestHaul } from './haul';
 import { FLEET_LIMIT, HULLS, hasYard, hullPrice, routeIssue, type FleetCommand } from './fleet';
@@ -23,6 +36,7 @@ import { addLog, type Career, type OwnedShip } from './career';
 import { PORTS, type PortId } from './ports';
 import { livingSol } from './system';
 import {
+  availableOre,
   loadTonnes,
   maximum,
   portId,
@@ -51,12 +65,6 @@ function pack(course: Course, from: number, to: number): Trip {
     outbound,
     inbound,
   };
-}
-
-interface Freighter {
-  owner: OwnedShip;
-  state: Freight;
-  vessel: Broadcast;
 }
 
 export interface Report {
@@ -155,7 +163,14 @@ export class LivingMarket extends Exchange {
       this.restore(vessel, state.trip);
       if (state.service) this.reserve(vessel, state, 1);
     }
-    this.fleet.push({ owner, state, vessel });
+    const ship = { owner, state, vessel };
+    if (state.shuttle) {
+      const site = siteFor(this.mining.state!, state.shuttle);
+      positionShuttle(this.career.id, this.cursor.epoch, site, ship);
+      if (state.shuttle.flight) vessel.course = shuttleCourse(this.career.id, this.cursor.epoch, site, ship, this.time);
+      if (state.shuttle.phase === 'delivery') this.reserve(vessel, state, 1);
+    }
+    this.fleet.push(ship);
     this.changes.add(vessel);
   }
 
@@ -215,7 +230,7 @@ export class LivingMarket extends Exchange {
       routes,
       fleet: this.fleet.map(({ state, vessel: s }) => ({
         ...structuredClone(state),
-        trip: s.course ? pack(s.course, s.from, s.to) : null,
+        trip: s.course && !state.shuttle ? pack(s.course, s.from, s.to) : null,
       })),
     };
   }
@@ -282,7 +297,8 @@ export class LivingMarket extends Exchange {
       !PORTS[port] ||
       !hasYard(port) ||
       !this.fleet.some(
-        ({ vessel: s, owner }) => !s.course && owner.id !== this.mining.state?.run?.shipId && portId(s.from) === port,
+        ({ vessel: s, owner }) =>
+          !s.course && !s.anchorage && owner.id !== this.mining.state?.run?.shipId && portId(s.from) === port,
       )
     )
       return 'Dock a ship at a working shipyard first.';
@@ -368,11 +384,125 @@ export class LivingMarket extends Exchange {
     this.changes.add(vessel);
   }
 
+  private freeOre(site: Outpost) {
+    return availableOre(
+      site,
+      this.fleet.map((f) => f.state),
+    );
+  }
+
+  private outpostCommand(order: OutpostCommand) {
+    const b = this.mining.state;
+    if (!b) return 'Survey and stake an asteroid first.';
+    if (order.action === 'build') {
+      if (order.batch !== b.batch || b.run?.index !== order.index) return 'Select the current claim.';
+      const issue = buildIssue(b, this.time, this.career.credits);
+      if (issue) return issue;
+      const site = install(b, this.time);
+      this.career = { ...this.career, credits: this.career.credits - BUILD_PRICE };
+      return this.log('Outpost ' + keyOf(site) + ' · Construction started. −' + BUILD_PRICE + ' cr.');
+    }
+    if (order.action === 'retire') {
+      const site = b.outposts?.find((o) => keyOf(o) === order.site);
+      if (!site || site.remaining || site.stock || this.fleet.some((f) => f.state.shuttle?.site === order.site))
+        return 'Complete all extraction and deliveries first.';
+      b.outposts = b.outposts!.filter((o) => o !== site);
+      return this.log('Retired outpost ' + order.site + ' after ' + site.sold + ' t delivered.');
+    }
+    const index = this.fleet.findIndex((f) => f.owner.id === order.shipId);
+    if (index < 0) return 'Unknown ship.';
+    const ship = this.fleet[index],
+      { owner, state, vessel } = ship;
+    if (order.action === 'assign') {
+      const site = b.outposts?.find((o) => keyOf(o) === order.site);
+      if (!site || !this.freeOre(site)) return 'No unassigned ore at this outpost.';
+      if (
+        !BUYERS.includes(order.buyer) ||
+        !Number.isInteger(order.limit) ||
+        order.limit < 1 ||
+        order.limit > loadLimit(owner)
+      )
+        return 'Check the ore buyer and load limit.';
+      const issue = haulIssue(this.career, index, state);
+      if (issue) return issue;
+      state.shuttle = {
+        site: order.site,
+        from: portId(vessel.from),
+        buyer: order.buyer,
+        limit: order.limit,
+        lot: 0,
+        phase: 'berth',
+        next: this.time,
+        stop: false,
+        reason: '',
+        flight: null,
+      };
+      this.dispatchShuttle(ship);
+      return this.log(owner.name + ' · Assigned to outpost ' + order.site + ' for ' + PORTS[order.buyer].name + '.');
+    }
+    if (!state.shuttle) return 'No ore route assigned.';
+    if (order.action === 'release' && state.shuttle.phase === 'berth') {
+      releaseShuttle(ship);
+      this.changes.add(vessel);
+      return this.log(owner.name + ' · Released from ore duty.');
+    }
+    state.shuttle.stop = order.action === 'release';
+    return this.log(
+      owner.name + (state.shuttle.stop ? ' · Releasing after this delivery.' : ' · Repeating ore deliveries.'),
+    );
+  }
+
+  private dispatchShuttle(ship: Freighter) {
+    const { state, vessel } = ship;
+    const route = state.shuttle!;
+    const site = siteFor(this.mining.state!, route);
+    const bin = this.markets[terminalIndex(route.buyer)].find((b) => b.good === 'Ore')!;
+    planShuttle(
+      this.career.id,
+      this.cursor.epoch,
+      site,
+      ship,
+      this.time,
+      this.freeOre(site),
+      Math.floor(2 * bin.target - bin.stock - bin.inbound),
+    );
+    if (route.phase === 'delivery') this.reserve(vessel, state, 1);
+    this.changes.add(vessel);
+  }
+
+  private dockShuttle(ship: Freighter) {
+    const { state, vessel } = ship;
+    const r = state.shuttle!;
+    const site = siteFor(this.mining.state!, r);
+    vessel.course = null;
+    r.flight = null;
+    this.changes.add(vessel);
+    if (r.phase === 'pickup') {
+      r.phase = 'loading';
+      r.next = Math.max(this.time, site.ready);
+      positionShuttle(this.career.id, this.cursor.epoch, site, ship);
+      return;
+    }
+    // Remove this shipment's reservation first, then use the same sale
+    // and performance ledger as every other automated trade.
+    vessel.from = vessel.to;
+    this.reserve(vessel, state, -1);
+    const bin = this.markets[vessel.to].find((b) => b.good === 'Ore')!;
+    const total = totalPrice(bin, 'sell', r.lot);
+    this.trade(ship, { kind: 'sell', good: 'Ore', tonnes: r.lot, port: r.buyer, total });
+    site.sold += r.lot;
+    site.revenue += total;
+    if (r.stop || !this.freeOre(site)) releaseShuttle(ship);
+    else turnaround(r, this.time);
+  }
+
   private command(order: Command) {
+    if (order.kind === 'outpost') return this.outpostCommand(order);
     if (order.kind === 'belt') return this.beltCommand(order);
     if (order.kind === 'purchase') return this.purchase(order);
     const ship = order.shipId === undefined ? this.fleet[0] : this.fleet.find((s) => s.owner.id === order.shipId);
     if (!ship) return 'Unknown ship.';
+    if (ship.state.shuttle) return 'Release this ship from its outpost route first.';
     if (ship.owner.id === this.mining.state?.run?.shipId) return 'This Prospector is on a Belt run.';
     const { owner, state, vessel: s } = ship,
       from = portId(s.from);
@@ -524,7 +654,8 @@ export class LivingMarket extends Exchange {
     let next = Infinity;
     for (const { vessel, state } of this.fleet) {
       const route = state.service;
-      if (vessel.course) next = Math.min(next, vessel.course.arrival);
+      if (state.shuttle) next = Math.min(next, state.shuttle.next);
+      else if (vessel.course) next = Math.min(next, vessel.course.arrival);
       else if (route && !route.paused) next = Math.min(next, route.next);
     }
     return next;
@@ -578,6 +709,11 @@ export class LivingMarket extends Exchange {
       }
       for (const ship of this.fleet)
         if (ship.vessel.course?.arrival === event) {
+          if (ship.state.shuttle) {
+            this.dockShuttle(ship);
+            save = true;
+            continue;
+          }
           const note = this.dock(ship);
           if (note) {
             message = note;
@@ -586,6 +722,10 @@ export class LivingMarket extends Exchange {
           save = true;
         }
       for (const ship of this.fleet) {
+        if (ship.state.shuttle && ship.state.shuttle.next <= event) {
+          this.dispatchShuttle(ship);
+          save = true;
+        }
         const route = ship.state.service;
         if (!ship.vessel.course && route && !route.paused && route.next <= event) {
           this.dispatchOwned(ship);
@@ -622,7 +762,7 @@ export class LivingMarket extends Exchange {
           }
         : {
             ...owner,
-            dockedAt: s.course ? null : portId(s.from),
+            dockedAt: s.course || s.anchorage ? null : portId(s.from),
             fuelKg: s.course ? fuelAt(s.course, until) : registry[owner.class].tank * 1000,
           },
     );

@@ -1,0 +1,160 @@
+.belt-desk .site-link {
+  border: 1px solid #f7bb7061;
+  background: #382d222f;
+  border-radius: 9px;
+  color: #ffd69d;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  padding: 10px;
+  font-size: 13px;
+  width: 100%;
+}
+.belt-desk .site-link strong {
+  flex: 1;
+}
+.belt-desk .site-link:hover {
+  background: #553a2455;
+}
+.belt-build {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  background: linear-gradient(100deg, #25232a, #1a2131);
+  border: 1px solid #ffc37a52;
+  border-radius: 9px;
+}
+.belt-build strong {
+  color: #ffd093;
+}
+.belt-build small {
+  color: #c3d1db;
+  line-height: 1.55;
+}
+.belt-desk.outpost-desk .lv-card-head {
+  align-items: center;
+}
+.outpost-desk .lv-card-head > div {
+  flex: 1;
+}
+.outpost-desk .lv-route-select {
+  width: 100%;
+  min-height: 38px;
+  border: 1px solid #89cfea40;
+  border-radius: 8px;
+  color: #cde4f2;
+  background: #121f32;
+  padding: 6px;
+}
+.outpost-rig,
+.outpost-hauler {
+  display: grid;
+  gap: 10px;
+  border: 1px solid #83caff33;
+  border-radius: 10px;
+  padding: 12px;
+  background: linear-gradient(120deg, #112a3c, #101a2d);
+}
+.outpost-rig .lv-net {
+  color: #b4cfdf;
+}
+.outpost-rig strong,
+.outpost-meter b {
+  color: #95ebff;
+}
+.outpost-meter {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.outpost-meter span,
+.outpost-hauler small {
+  color: #afc5d7;
+  font-size: 11px;
+}
+.outpost-meter b {
+  display: block;
+  padding-top: 4px;
+  font: 550 15px var(--font-mono);
+}
+.outpost-meter span + span {
+  padding-left: 9px;
+  border-left: 1px solid #a2dcff2a;
+}
+.outpost-hauler {
+  background: #111e30;
+  gap: 8px;
+  padding: 10px;
+}
+.outpost-track {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 8px;
+}
+.outpost-track span {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+.outpost-track b {
+  font: 12px var(--font-mono);
+  color: #ffc580;
+}
+.outpost-track :is(canvas, svg, img) {
+  width: 44px;
+  height: 26px;
+}
+.outpost-desk .lv-link {
+  font: 500 12px var(--font-sans);
+  min-height: 29px;
+}
+.outpost-desk .lv-net h3 {
+  margin: 0;
+}
+.outpost-hauler .lv-link:last-child {
+  color: #ffcb98;
+}
+@media (max-width: 759px) {
+  .outpost-desk .belt-buyers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .outpost-desk .belt-buyers span {
+    width: 100%;
+  }
+  .outpost-desk .lv-link {
+    min-height: 34px;
+  }
+  .outpost-desk .lv-card-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #0b1525;
+    box-shadow: 0 -12px #0b1525;
+  }
+  .outpost-rig {
+    gap: 6px;
+    padding: 9px;
+  }
+  .outpost-desk .outpost-meter b {
+    font-size: 14px;
+  }
+}
+.outpost-rig progress {
+  appearance: none;
+  border: 0;
+  background: #263d56;
+  border-radius: 6px;
+  overflow: hidden;
+  height: 6px;
+}
+.outpost-rig progress::-webkit-progress-bar {
+  background: #263d56;
+}
+.outpost-rig progress::-webkit-progress-value {
+  background: #82e2ff;
+}
+.outpost-rig progress::-moz-progress-bar {
+  background: #82e2ff;
+}

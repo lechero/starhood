@@ -1,6 +1,8 @@
 import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 
 import { BeltLayer } from '~/engine/belt-layer';
+import { keyOf } from '~/lib/world/belt';
+import { OutpostDesk } from './OutpostDesk';
 import { BeltDesk } from './BeltDesk';
 import { IndustryLayer } from '~/engine/industry-layer';
 import { industryReport, type IndustryFilter } from '~/lib/world/industry';
@@ -144,8 +146,14 @@ export function LivingSol() {
   const [expanded, expand] = createSignal(false);
   const [rock, selectRock] = createSignal(2);
   const [beltMessage, setBeltMessage] = createSignal('');
-  const prospecting = () => panel() === 'belt' || (panel() === 'trade' && miner());
-  const survey = new BeltLayer(selectRock);
+  const [siteKey, setSiteKey] = createSignal<string | null>(null);
+  const hauling = () => career()?.trade?.fleet[index()]?.shuttle;
+  const site = createMemo(() => {
+    const key = panel() === 'trade' ? hauling()?.site : siteKey();
+    return career()?.trade?.belt?.outposts?.find((s) => keyOf(s) === key);
+  });
+  const prospecting = () => panel() === 'belt' || (panel() === 'trade' && (miner() || !!hauling()));
+  const survey = new BeltLayer(selectRock, manageSite);
   const miner = () =>
     !!career()?.trade?.belt?.run?.shipId && career()?.trade?.belt?.run?.shipId === career()?.ships[index()].id;
   createEffect(
@@ -153,15 +161,24 @@ export function LivingSol() {
       const c = career(),
         world = market();
       if (!prospecting() || !c?.trade || !world) return null;
-      return { id: c.id, epoch: c.trade.epoch, belt: c.trade.belt, course: world.beltCourse, choice: rock() };
+      return {
+        id: c.id,
+        epoch: c.trade.epoch,
+        belt: c.trade.belt,
+        course: world.beltCourse,
+        choice: rock(),
+        site: site(),
+      };
     },
     (view) => {
+      const firstSite = view?.site && !survey.view?.site;
       survey.view = view;
+      if (firstSite) requestAnimationFrame(() => frameBelt(!map.hidden));
     },
   );
   function frameBelt(flat: boolean) {
     const run = current?.trade?.belt?.run;
-    if (run?.phase === 'haul' || run?.phase === 'sale') {
+    if (!survey.view?.site && (run?.phase === 'haul' || run?.phase === 'sale')) {
       if (flat) chart?.reset();
       else engine()?.resetView();
     } else if (flat) chart?.survey();
@@ -172,7 +189,24 @@ export function LivingSol() {
     if (chartOpen()) chart?.reset();
     else engine()?.resetView();
   }
+  function manageSite(key: string | null) {
+    setListOpen(null);
+    inspect(0);
+    setSiteKey(key);
+    setPanel('belt');
+    setBeltMessage('');
+    detail?.scrollTo(0, 0);
+    requestAnimationFrame(() => frameBelt(!map.hidden));
+  }
+  function followShuttle(i: number) {
+    if (!simulation) return;
+    chooseShip(i);
+    setPanel(null);
+    setChartOpen(true);
+    requestAnimationFrame(() => chart?.reset());
+  }
   function openBelt() {
+    setSiteKey(current?.trade?.fleet[selection]?.shuttle?.site ?? null);
     setListOpen(null);
     inspect(0);
     setPanel('belt');
@@ -250,6 +284,12 @@ export function LivingSol() {
     // The save shows some steps of the guide done: cargo aboard, a ship away, a job signed.
     const guide = observe(guideOf(next), next);
     if (guide !== next.guide) next = { ...next, guide };
+    if (
+      next.id !== current?.id ||
+      next.trade?.belt?.outposts?.map(keyOf).join() !== current?.trade?.belt?.outposts?.map(keyOf).join()
+    ) {
+      survey.updateSites(next.id, next.trade?.epoch ?? next.clock.jd, next.trade?.belt?.outposts ?? []);
+    }
     current = next;
     setCareer(next);
     // The raids follow what the captain did; the escorted ship flies beside theirs.
@@ -271,6 +311,8 @@ export function LivingSol() {
   const begin = (next: Career) => {
     simulation?.dispose();
     setMarket(null);
+    if (next.trade?.fleet[0]?.shuttle && window.innerWidth >= 760) setChartOpen(true);
+    setSiteKey(null);
     setBeltMessage('');
     selectRock(2);
     setElapsed(0);
@@ -291,6 +333,7 @@ export function LivingSol() {
         if (world !== simulation || !current) return;
         const i = selection;
         const inBelt = !!survey.view;
+        const priorSites = current.trade?.belt?.outposts?.length ?? 0;
         const lastPulse = current.trade?.belt?.pulse;
         const previous = current.trade?.fleet[i];
         const state = result.career.trade!.fleet[i];
@@ -318,6 +361,12 @@ export function LivingSol() {
           requestAnimationFrame(() => frameTrip(world));
           detail?.scrollTo(0, 0);
         }
+        if (result.handled === 'outpost') {
+          if (inBelt) detail?.scrollTo(0, 0);
+          const sites = result.career.trade?.belt?.outposts ?? [];
+          if (sites.length !== priorSites) manageSite(sites.length ? keyOf(sites.at(-1)!) : null);
+          setBeltMessage(result.message);
+        }
         if (result.beltNotice || result.handled === 'belt') {
           const note = result.handled === 'belt' ? result.message : result.beltNotice!;
           setBeltMessage(result.career.trade?.belt?.pulse !== lastPulse ? '' : note);
@@ -328,7 +377,8 @@ export function LivingSol() {
           }
         }
         if (result.handled === 'contract') setJobMessage(result.message);
-        else if ((result.handled && result.handled !== 'belt') || arrived) setMessage(result.message);
+        else if ((result.handled && result.handled !== 'belt' && result.handled !== 'outpost') || arrived)
+          setMessage(result.message);
         if (result.handled) setBusy('');
         if (result.notes.length) showToast(result.notes[result.notes.length - 1]);
         if ((launched || arrived) && !inBelt) {
@@ -356,6 +406,7 @@ export function LivingSol() {
     setJobMessage('');
     setBusy(
       command.kind === 'fly' ||
+        (command.kind === 'outpost' && command.action === 'assign') ||
         command.kind === 'assign' ||
         (command.kind === 'belt' && (command.action === 'approach' || command.action === 'haul'))
         ? 'Solving orbital transfer…'
@@ -550,6 +601,7 @@ export function LivingSol() {
     simulation.selected = id;
     if (id >= simulation.player) {
       chooseShip(id - simulation.player);
+      if (current?.trade?.fleet[selection].shuttle) return openBelt();
       setPanel('trade');
     } else {
       inspect(id);
@@ -563,7 +615,8 @@ export function LivingSol() {
       if (!world) return;
       const instance = new TradeChart(map, world, track, economy, survey);
       chart = instance;
-      if (world.ships[world.player - 1].course) frameTrip(world);
+      if (survey.view?.site) instance.survey();
+      else if (world.ships[world.player - 1].course) frameTrip(world);
       return () => {
         instance.dispose();
         chart = undefined;
@@ -925,6 +978,8 @@ export function LivingSol() {
                     onYard={(id) => showFleet('yard', id)}
                     onTrack={(id) => {
                       setPanel(null);
+                      if (simulation && current?.trade?.fleet[id - simulation.player]?.shuttle)
+                        return followShuttle(id - simulation.player);
                       track(id);
                       setChartOpen(true);
                       chart?.focus();
@@ -937,27 +992,60 @@ export function LivingSol() {
                   when={market() && c().trade}
                   fallback={<section class="panel lv-card">Opening survey array…</section>}
                 >
-                  <BeltDesk
-                    career={c()}
-                    course={c().trade?.belt?.run?.flight ? market()!.beltCourse : null}
-                    selected={rock()}
-                    choose={selectRock}
-                    time={elapsed()}
-                    rate={setRate}
-                    busy={
-                      save().status === 'conflict' ? 'Newer save found. Reload before mining.' : loadError() || busy()
+                  <Show
+                    when={site()}
+                    fallback={
+                      <BeltDesk
+                        manage={manageSite}
+                        career={c()}
+                        course={c().trade?.belt?.run?.flight ? market()!.beltCourse : null}
+                        selected={rock()}
+                        choose={selectRock}
+                        time={elapsed()}
+                        rate={setRate}
+                        busy={
+                          save().status === 'conflict'
+                            ? 'Newer save found. Reload before mining.'
+                            : loadError() || busy()
+                        }
+                        message={beltMessage()}
+                        submit={submit}
+                        close={closeBelt}
+                        shipyard={() => showFleet('yard')}
+                        intel={(id) => openIntel({ tab: 'Markets', port: id, good: 'Ore' })}
+                        inspect={(id) => {
+                          toggleIndustry();
+                          filter('Ore');
+                          inspectStation(id);
+                        }}
+                      />
                     }
-                    message={beltMessage()}
-                    submit={submit}
-                    close={closeBelt}
-                    shipyard={() => showFleet('yard')}
-                    intel={(id) => openIntel({ tab: 'Markets', port: id, good: 'Ore' })}
-                    inspect={(id) => {
-                      toggleIndustry();
-                      filter('Ore');
-                      inspectStation(id);
-                    }}
-                  />
+                  >
+                    {(mine) => (
+                      <OutpostDesk
+                        site={mine()}
+                        career={c()}
+                        time={elapsed()}
+                        rate={setRate}
+                        busy={
+                          save().status === 'conflict'
+                            ? 'Newer save found. Reload before mining.'
+                            : loadError() || busy()
+                        }
+                        message={beltMessage()}
+                        submit={submit}
+                        close={closeBelt}
+                        track={followShuttle}
+                        select={manageSite}
+                        shipyard={() => showFleet('yard')}
+                        inspect={(id) => {
+                          toggleIndustry();
+                          filter('Ore');
+                          inspectStation(id);
+                        }}
+                      />
+                    )}
+                  </Show>
                 </Show>
               </Show>
               <Show when={panel() === 'fleet'}>
@@ -977,12 +1065,13 @@ export function LivingSol() {
                     choose={chooseShip}
                     navigate={(v) => showFleet(v)}
                     pilot={() => {
-                      if (miner()) return openBelt();
+                      if (miner() || hauling()) return openBelt();
                       setDestination(null);
                       setMessage('');
                       setPanel('trade');
                     }}
                     track={() => {
+                      if (hauling()) return followShuttle(index());
                       if (miner()) return openBelt();
                       if (!simulation) return;
                       chooseShip(index());
@@ -995,7 +1084,7 @@ export function LivingSol() {
                   />
                 </Show>
               </Show>
-              <Show when={panel() === 'trade' && !miner()}>
+              <Show when={panel() === 'trade' && !miner() && !hauling()}>
                 <Show
                   when={market() && c().trade}
                   fallback={<section class="panel lv-card">Opening station markets…</section>}
@@ -1154,7 +1243,10 @@ export function LivingSol() {
               </button>
               <button
                 type="button"
-                class={['belt-toggle', { 'belt-away': !!c().trade?.belt?.run && !prospecting() }]}
+                class={[
+                  'belt-toggle',
+                  { 'belt-away': (!!c().trade?.belt?.run || !!c().trade?.belt?.outposts?.length) && !prospecting() },
+                ]}
                 aria-pressed={prospecting() ? 'true' : 'false'}
                 onClick={() => (prospecting() ? closeBelt() : openBelt())}
               >
