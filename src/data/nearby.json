@@ -1,5 +1,9 @@
 {
   "focus": "sol",
+  "focusMass": {
+    "solar": 1,
+    "derived": false
+  },
   "ids": [
     "proxima-cen",
     "alpha-centauri",
@@ -733,6 +737,229 @@
     1,
     2,
     1
+  ],
+  "masses": [
+    null,
+    null,
+    {
+      "solar": 0.162,
+      "derived": false
+    },
+    null,
+    null,
+    {
+      "solar": 0.11,
+      "derived": true
+    },
+    {
+      "solar": 0.42,
+      "derived": true
+    },
+    null,
+    null,
+    {
+      "solar": 0.2,
+      "derived": true
+    },
+    {
+      "solar": 0.15,
+      "derived": true
+    },
+    {
+      "solar": 0.82,
+      "derived": false
+    },
+    {
+      "solar": 0.495,
+      "derived": false
+    },
+    {
+      "solar": 0.168,
+      "derived": false
+    },
+    null,
+    null,
+    {
+      "solar": 1.6,
+      "derived": true
+    },
+    null,
+    null,
+    {
+      "solar": 0.099,
+      "derived": true
+    },
+    null,
+    {
+      "solar": 0.89,
+      "derived": true
+    },
+    {
+      "solar": 0.12,
+      "derived": false
+    },
+    {
+      "solar": 0.142,
+      "derived": false
+    },
+    {
+      "solar": 0.29,
+      "derived": true
+    },
+    {
+      "solar": 0.097,
+      "derived": false
+    },
+    {
+      "solar": 0.37,
+      "derived": true
+    },
+    {
+      "solar": 0.59,
+      "derived": true
+    },
+    null,
+    {
+      "solar": 0.08,
+      "derived": true
+    },
+    {
+      "solar": 0.08,
+      "derived": true
+    },
+    null,
+    {
+      "solar": 0.22,
+      "derived": true
+    },
+    {
+      "solar": 0.294,
+      "derived": false
+    },
+    null,
+    null,
+    {
+      "solar": 0.42,
+      "derived": true
+    },
+    {
+      "solar": 0.15,
+      "derived": false
+    },
+    {
+      "solar": 0.35,
+      "derived": false
+    },
+    {
+      "solar": 0.4,
+      "derived": false
+    },
+    null,
+    {
+      "solar": 0.097,
+      "derived": true
+    },
+    null,
+    {
+      "solar": 0.12,
+      "derived": true
+    },
+    null,
+    {
+      "solar": 0.32,
+      "derived": false
+    },
+    {
+      "solar": 0.13,
+      "derived": true
+    },
+    {
+      "solar": 0.12,
+      "derived": false
+    },
+    null,
+    {
+      "solar": 0.63,
+      "derived": true
+    },
+    null,
+    {
+      "solar": 0.4,
+      "derived": true
+    },
+    {
+      "solar": 0.45,
+      "derived": false
+    },
+    {
+      "solar": 0.21,
+      "derived": true
+    },
+    {
+      "solar": 0.27,
+      "derived": false
+    },
+    null,
+    {
+      "solar": 0.32,
+      "derived": true
+    },
+    null,
+    null,
+    null,
+    null,
+    {
+      "solar": 0.22,
+      "derived": true
+    },
+    null,
+    {
+      "solar": 0.26,
+      "derived": true
+    },
+    {
+      "solar": 0.11,
+      "derived": true
+    },
+    null,
+    {
+      "solar": 0.164,
+      "derived": false
+    },
+    {
+      "solar": 0.48,
+      "derived": true
+    },
+    null,
+    null,
+    {
+      "solar": 0.35,
+      "derived": false
+    },
+    {
+      "solar": 0.22,
+      "derived": true
+    },
+    null,
+    {
+      "solar": 0.3899,
+      "derived": false
+    },
+    {
+      "solar": 0.08,
+      "derived": true
+    },
+    {
+      "solar": 0.55,
+      "derived": true
+    },
+    null,
+    null,
+    null,
+    {
+      "solar": 0.87,
+      "derived": true
+    }
   ],
   "catalogued": 9846
 }

@@ -10,9 +10,13 @@ import { Show, createEffect, createMemo, createSignal, createStore, onSettled } 
 // A small snapshot of the local CNS5/NASA catalog keeps zoom-out available on first load.
 import nearbySol from '~/data/nearby.json';
 import { Glyph } from '~/components/ui/icons';
-import type { DistanceMode, Engine, EngineSnapshot, Layers, SizeMode } from '~/engine';
+import type { DistanceMode, Engine, EngineSnapshot, Layers } from '~/engine';
+import { DEFAULT_LAYERS } from '~/engine/layers';
 import type { FlightControls, FlightSnapshot } from '~/engine/flight';
 import { PC_AU } from '~/lib/astro/constants';
+import { formatDistance } from '~/lib/astro/format';
+import { TERMINATION_SHOCK_AU } from '~/lib/astro/solar-history';
+import { HELIOPAUSE_AU, stellarShells, WIND_ENLARGEMENT } from '~/lib/astro/stellar-shells';
 import { jdFromUnixMs } from '~/lib/astro/time';
 import type { StarField, StarSystem } from '~/lib/astro/types';
 import { launchable } from '~/lib/flight/controls';
@@ -22,6 +26,7 @@ import { FLEET_RANGE, SYSTEM_RANGE } from '~/engine/map-scale';
 import { FlightDeck } from './FlightDeck';
 import { InfoPanel } from './InfoPanel';
 import { NeighbourList } from './NeighbourList';
+import { NeighbourhoodPanel } from './NeighbourhoodPanel';
 import {
   type ViewSettings,
   hasArrival,
@@ -39,22 +44,12 @@ import { StarCard } from './StarCard';
 import { DEFAULT_RATE_INDEX, RATES, TimeBar } from './TimeBar';
 
 // What the engine starts with. The settings store starts from the same values.
-const DEFAULTS = {
+const DEFAULTS: ViewSettings & { playing: boolean; reverse: boolean } = {
   playing: true,
   reverse: false,
-  distance: 'log' as DistanceMode,
-  size: 'enlarged' as SizeMode,
-  layers: {
-    orbits: true,
-    labels: true,
-    regions: true,
-    grid: false,
-    minor: false,
-    stars: true,
-    currentSheet: false,
-    sheetHistory: true,
-    sheetTiltDeg: 20,
-  } as Layers,
+  distance: 'log',
+  size: 'enlarged',
+  layers: DEFAULT_LAYERS,
 };
 
 /** How long one system's last frame stays up while the next system's view fades in over it. */
@@ -99,7 +94,7 @@ function defaultPresets(system: StarSystem): ViewPreset[] {
   ];
 }
 
-/** Views out among the neighbouring stars: the closest handful, and the wider neighbourhood. */
+/** The outer system and the map beyond it. */
 function starPresets(field: StarField): ViewPreset[] {
   const count = field.ids.length;
   if (count === 0) return [];
@@ -109,7 +104,23 @@ function starPresets(field: StarField): ViewPreset[] {
   };
   const near = distanceAu(9) * 1.2;
   const wide = distanceAu(399) * 1.05;
+  const views: ViewPreset[] = [];
+  if (field.focus !== 'sol') {
+    const shells = stellarShells(field.focus, field.focusMass);
+    // If a cloud reaches more than halfway to another star, show both on
+    // the linear neighbourhood map, including the neighbour in the frame.
+    const shared = shells.outerAu * 2 >= distanceAu(0);
+    views.push(
+      { label: 'Astrosphere', au: shells.windAu, shell: 'regions' },
+      {
+        label: 'Oort cloud',
+        au: shared ? Math.max(shells.outerAu, distanceAu(0)) : shells.outerAu,
+        shell: shared ? 'mapClouds' : 'regions',
+      },
+    );
+  }
   return [
+    ...views,
     { label: 'Nearest stars', au: near, stars: true },
     ...(wide > near * 1.5 ? [{ label: 'Neighbourhood', au: wide, stars: true }] : []),
   ];
@@ -165,7 +176,7 @@ export function SystemViewer(props: {
   /** The neighbouring star picked on the map. */
   const [starId, setStarId] = createSignal<string | null>(null);
   /** Whether the view is inside the system or out among its neighbours. */
-  const [scope, setScope] = createSignal<'system' | 'stars'>('system');
+  const mapActive = createMemo(() => snapshot()?.mapActive ?? false);
   const [travelling, setTravelling] = createSignal(false);
   const [flight, setFlight] = createSignal<FlightSnapshot | null>(null);
   const [initialRange, setInitialRange] = createSignal<number | null>(null);
@@ -246,12 +257,6 @@ export function SystemViewer(props: {
     return stars && index >= 0 ? neighbourAt(stars, index) : null;
   });
 
-  const onSnapshot = (next: EngineSnapshot) => {
-    setSnapshot(next);
-    // Two thresholds, so the panels do not flicker while the view hovers at the edge.
-    setScope((now) => (next.neighbourhood > 0.6 ? 'stars' : next.neighbourhood < 0.35 ? 'system' : now));
-  };
-
   // The engine and three.js arrive as their own chunk, only in the browser,
   // and only once a viewer is actually on screen. Each engine draws to a
   // canvas of its own, so one system's view can fade in over the last.
@@ -294,7 +299,7 @@ export function SystemViewer(props: {
             layers: { ...live.layers },
             stars: initial,
             arrive: arrival?.view,
-            onSnapshot,
+            onSnapshot: setSnapshot,
             onSystems: openSystems,
             onCloseZoom(id) {
               if (
@@ -348,7 +353,6 @@ export function SystemViewer(props: {
         setSnapshot(null);
         setField(null);
         setStarId(null);
-        setScope('system');
         setTravelling(false);
       };
     },
@@ -450,14 +454,15 @@ export function SystemViewer(props: {
     engine()?.resetView();
   };
 
+  const setLayer = <K extends keyof Layers,>(key: K, value: Layers[K]) => {
+    live.layers[key] = value;
+    setSettings((s) => void (s.layers[key] = value));
+  };
   const showPreset = (preset: ViewPreset) => {
     closePanels();
-    if (preset.stars && !live.layers.stars) {
-      live.layers.stars = true;
-      setSettings((s) => void (s.layers.stars = true));
-    }
+    if (preset.shell) setLayer(preset.shell, true);
     setFocusId(primaryId(props.system));
-    engine()?.frameExtent(preset.au);
+    engine()?.frameExtent(preset.au, preset.shell ? 1.28 : 1);
   };
   const nearby = createMemo(() => presets().find((p) => p.stars));
   const openSystems = () => {
@@ -517,10 +522,11 @@ export function SystemViewer(props: {
             </Show>
             <aside class={['sh-list', { 'is-open': listOpen() === true, 'is-closed': listOpen() === false }]}>
               <Show
-                when={scope() === 'stars' && settings.layers.stars && field()}
+                when={mapActive() && field()}
                 fallback={
                   <BodyList
                     system={props.system}
+                    parentAu={snapshot()?.parentAu}
                     focusId={focusId()}
                     onFocus={pickBody}
                     onCollapse={() => setListOpen(false)}
@@ -531,6 +537,7 @@ export function SystemViewer(props: {
                 {(stars) => (
                   <NeighbourList
                     systemName={props.system.name}
+                    lightTime={settings.layers.lightTime}
                     stars={neighbours()}
                     shown={stars().ids.length}
                     catalogued={stars().catalogued}
@@ -615,6 +622,7 @@ export function SystemViewer(props: {
                 {(star) => (
                   <StarCard
                     star={star()}
+                    layers={settings.layers}
                     systemName={props.system.name}
                     travelling={travelling()}
                     bundled={bundled()}
@@ -624,9 +632,23 @@ export function SystemViewer(props: {
                   />
                 )}
               </Show>
-              <Show when={panel() === 'layers'}>
+              <Show when={panel() === 'layers' && mapActive()}>
+                <NeighbourhoodPanel
+                  id={props.system.id}
+                  name={props.system.name}
+                  stars={props.system.starCount ?? 1}
+                  mass={field()?.focusMass ?? null}
+                  layers={settings.layers}
+                  presets={presets()}
+                  onLayer={setLayer}
+                  onPreset={showPreset}
+                  onHome={goHome}
+                />
+              </Show>
+              <Show when={panel() === 'layers' && !mapActive()}>
                 <ScalePanel
-                  isSol={props.system.id === 'sol'}
+                  system={props.system}
+                  field={field()}
                   jd={snapshot()?.jd ?? null}
                   onSeek={(jd) => {
                     stopTrade();
@@ -646,17 +668,13 @@ export function SystemViewer(props: {
                     live.size = mode;
                     setSettings((s) => void (s.size = mode));
                   }}
-                  onLayer={(key, value) => {
-                    live.layers[key] = value;
-                    setSettings((s) => void (s.layers[key] = value));
-                    // A star that is no longer drawn cannot stay picked.
-                    if (key === 'stars' && !value) setStarId(null);
-                  }}
+                  onLayer={setLayer}
                   onPreset={showPreset}
                 />
               </Show>
               <Show when={panel() === 'info'}>
-                <InfoPanel system={props.system} focusId={focusId()} />
+                <InfoPanel system={props.system} focusId={focusId()} lightTime={settings.layers.lightTime}
+                  parentAu={snapshot()?.parentAu?.[focusId()]} />
               </Show>
             </div>
             <div class="sh-camera panel">
@@ -666,7 +684,7 @@ export function SystemViewer(props: {
                   type="button"
                   aria-label="View nearby systems"
                   title="View nearby systems"
-                  aria-pressed={scope() === 'stars' ? 'true' : 'false'}
+                  aria-pressed={mapActive() ? 'true' : 'false'}
                   onClick={openSystems}
                 >
                   <Glyph name="stars" />
@@ -707,9 +725,28 @@ export function SystemViewer(props: {
                 <Glyph name="expand" />
               </button>
             </div>
-            <div class="sh-scale">
-              <ScaleBar snapshot={snapshot()} logarithmic={distance() === 'log'} />
+            <div class={['sh-scale', { 'is-light': settings.layers.lightTime }]}>
+              <ScaleBar snapshot={snapshot()} logarithmic={distance() === 'log'} lightTime={settings.layers.lightTime} />
             </div>
+            <Show when={props.system.id === 'sol' && settings.layers.currentSheet && !mapActive() &&
+              (snapshot()?.viewAu ?? 0) >= 70 && (snapshot()?.viewAu ?? 0) < 2000}>
+              <div class="sh-shell-key sh-wind-key" aria-label="Modelled solar wind">
+                <span class="text-fuchsia-200">Shock ≈ {formatDistance(TERMINATION_SHOCK_AU, settings.layers.lightTime)}</span>
+                <span class="text-cyan-200">Heliopause ≈ {formatDistance(HELIOPAUSE_AU, settings.layers.lightTime)}</span>
+                <Show when={snapshot()?.windDays} fallback={<span>Wind history incomplete</span>}>
+                  {(days) => <span>Model wind ≈ {Math.round(days())} days</span>}
+                </Show>
+              </div>
+            </Show>
+            <Show when={mapActive() && (settings.layers.mapClouds || settings.layers.mapWind)}>
+              <div class="sh-shell-key" aria-label="Stellar shell key">
+                <Show when={settings.layers.mapClouds}><span class="text-sky-300">Oort clouds</span></Show>
+                <Show when={settings.layers.mapWind}>
+                  <span class="text-amber-300">Wind {settings.layers.mapWindEnlarged ? '×' + WIND_ENLARGEMENT : '×1'}</span>
+                </Show>
+                <span class="flex items-center gap-1"><i class="w-4 border-t border-dashed" /> Solar reference</span>
+              </div>
+            </Show>
             <Show when={trade()} fallback={
               <TimeBar
                 jd={snapshot()?.jd ?? null}
