@@ -33,12 +33,13 @@ const darken = (c: Rgb, f: number): Rgb => [c[0] * f, c[1] * f, c[2] * f];
 const WIDTH = 512;
 const HEIGHT = 256;
 
-export function makeSurfaceTexture(body: Body): Texture {
+export function makeSurfaceTexture(body: Body, width = WIDTH): Texture {
+  const height = width / 2;
   const canvas = document.createElement('canvas');
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d')!;
-  const image = ctx.createImageData(WIDTH, HEIGHT);
+  const image = ctx.createImageData(width, height);
   const data = image.data;
 
   const seed = seedFrom(body.id);
@@ -46,11 +47,11 @@ export function makeSurfaceTexture(body: Body): Texture {
   const second = body.color2 ? hexToRgb(body.color2) : darken(base, 0.62);
   const white: Rgb = [245, 247, 250];
 
-  for (let py = 0; py < HEIGHT; py++) {
-    const v = py / HEIGHT;
+  for (let py = 0; py < height; py++) {
+    const v = py / height;
     const lat = Math.abs(v - 0.5) * 2; // 0 at the equator, 1 at a pole
-    for (let px = 0; px < WIDTH; px++) {
-      const u = px / WIDTH;
+    for (let px = 0; px < width; px++) {
+      const u = px / width;
       let c: Rgb;
       switch (body.look) {
         case 'star': {
@@ -97,7 +98,7 @@ export function makeSurfaceTexture(body: Body): Texture {
           c = darken(c, 0.82 + 0.3 * pits);
         }
       }
-      const o = (py * WIDTH + px) * 4;
+      const o = (py * width + px) * 4;
       data[o] = c[0];
       data[o + 1] = c[1];
       data[o + 2] = c[2];
@@ -160,8 +161,7 @@ export function makeGlowTexture(core = 0.1): Texture {
 }
 
 /** Limb darkening and a ragged corona, painted in the plane facing the observer. */
-export function makeCorona(): Texture {
-  const size = 768;
+export function makeCorona(size = 768): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d')!;

@@ -46,6 +46,11 @@ export class OrbitInput {
     return Math.exp(this.logDistance);
   }
 
+  /** Includes wheel, pinch and keyboard input before update clamps the zoom. */
+  get requestedDistance(): number {
+    return Math.exp(this.targetLog);
+  }
+
   /** Jump straight to a distance, with no easing. */
   setDistance(d: number): void {
     this.logDistance = this.targetLog = Math.log(d);
