@@ -51,6 +51,7 @@ import { SystemLayout } from '../lib/astro/layout';
 import { displayDistance, localScale, niceBelow, trueDistance } from '../lib/astro/scale';
 import type { StarField, StarSystem } from '../lib/astro/types';
 import { OrbitInput } from './camera';
+import { createCurrentSheet } from './current-sheet';
 import { FlightLayer, type FlightControls, type FlightSnapshot } from './flight';
 import { LabelLayer, type LabelSpec } from './labels';
 import { regionParticles } from './regions';
@@ -65,6 +66,9 @@ export interface Layers {
   orbits: boolean;
   labels: boolean;
   regions: boolean;
+  /** Sol's modelled heliospheric current sheet and magnetic tilt. */
+  currentSheet: boolean;
+  sheetTiltDeg: number;
   grid: boolean;
   minor: boolean;
   /** Neighbouring star systems, with their names and range rings. */
@@ -441,6 +445,7 @@ export function createEngine(options: EngineOptions): Engine {
   }
   const regionGroup = new Group();
   frame.add(regionGroup);
+  let sheet: ReturnType<typeof createCurrentSheet> | undefined;
   const starMass = (layout.nodes[0]?.body.massKg ?? SUN_MASS_KG) / SUN_MASS_KG;
 
   const makeRing = (au: number, color: string, opacity: number, plane: 0 | 1 | 2, parent: Group) => {
@@ -1062,11 +1067,13 @@ export function createEngine(options: EngineOptions): Engine {
       visual.mesh.position.set(pos[o], pos[o + 1], pos[o + 2]);
 
       if (visual.spinRate && layoutDirty) {
-        // True rotation when it can be seen; at high time rates, cap it rather than strobe.
-        const want = (layout.jd - J2000) * visual.spinRate;
-        const step = want - visual.spin;
-        const cap = 2.5 * dt;
-        visual.spin = Math.abs(step) > cap && playing && !flight ? visual.spin + Math.sign(step) * cap : want;
+        // Cap fast spins to avoid strobing. Use the signed clock rate for the
+        // cap so reversing time takes effect immediately, even after a jump.
+        const speed = (rate * visual.spinRate) / SECONDS_PER_DAY;
+        visual.spin =
+          playing && !flight && Math.abs(speed) > 2.5
+            ? visual.spin + Math.sign(speed) * 2.5 * dt
+            : (layout.jd - J2000) * visual.spinRate;
       }
       visual.mesh.quaternion.copy(visual.tilt).multiply(q.setFromAxisAngle(up, visual.spin % TAU));
 
@@ -1183,6 +1190,17 @@ export function createEngine(options: EngineOptions): Engine {
     }
 
     // 5. Regions and grid.
+    const showSheet = isSol && !flight && !stellarMap && layers.currentSheet;
+    if (showSheet && !sheet) {
+      sheet = track(createCurrentSheet(layout, visuals[0].spinRate));
+      frame.add(sheet.mesh);
+    }
+    if (sheet) {
+      const opacity = showSheet ? smoothstep(0.03, 0.25, D / layout.display(1)) * (1 - neighbourhood) : 0;
+      sheet.mesh.visible = opacity > 0;
+      // Share the Sun's phase, including its anti-strobe cap at high time rates.
+      if (sheet.mesh.visible) sheet.update(visuals[0].spin, layers.sheetTiltDeg, D, opacity);
+    }
     regionGroup.visible = !flight && !stellarMap && layers.regions;
     gridGroup.visible = !flight && !stellarMap && layers.grid;
     const placeRingLabel = (slot: number, au: number, azimuthDeg: number, enabled: boolean) => {
@@ -1293,10 +1311,12 @@ export function createEngine(options: EngineOptions): Engine {
     renderer.render(scene, camera);
 
     // 7. Report back, a few times a second.
+    // When paused, the last frame of a scale change may be the last one drawn.
+    const scaleSettled = blendingDistance && blend.distance === blendTarget.distance;
     if (flight && reportFlight && now - lastSnapshot > 90) {
       lastSnapshot = now;
       reportFlight(flight.snapshot());
-    } else if (!flight && now - lastSnapshot > 120) {
+    } else if (!flight && (now - lastSnapshot > 120 || scaleSettled)) {
       lastSnapshot = now;
       options.onSnapshot({ jd, neighbourhood: Math.round(neighbourhood * 100) / 100, ...measureScale(D) });
     }

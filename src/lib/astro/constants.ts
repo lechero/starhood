@@ -24,6 +24,8 @@ export const GAUSS_DEG_PER_DAY = 0.985_607_668_6;
 
 export const SUN_RADIUS_KM = 695_700;
 export const SUN_MASS_KG = 1.988_47e30;
+/** Representative radial speed for the idealised current sheet. */
+export const SOLAR_WIND_KM_S = 400;
 /** Nominal equatorial radii, as used by exoplanet catalogues. */
 export const EARTH_RADIUS_KM = 6_378.1;
 export const EARTH_MASS_KG = 5.972_37e24;
