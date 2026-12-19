@@ -1,0 +1,287 @@
+import { AU_KM, TAU } from '../lib/astro/constants';
+import type { Vec3 } from '../lib/astro/kepler';
+import type { Body } from '../lib/astro/types';
+import { PULSE_RANGE } from '../lib/flight/sensors';
+import { orbit } from './orbit-path';
+import type { ShipStatus } from './ship-session';
+
+export type ShipCamera = 'ship' | 'tactical' | 'solar';
+export const SOLAR_FIT = 1.85 * AU_KM;
+export const SOLAR_MIN = 1.15 * AU_KM;
+export const SOLAR_MAX = 2.8 * AU_KM;
+
+// One zoom-out click from the sensor overview crosses into Inner Solar.
+// The gap in physical scales is intentional. Solar opens with all four orbits in view.
+export function zoomCamera(mode: ShipCamera, requested: number): ShipCamera {
+  if (mode === 'tactical' && requested > 1.9 * PULSE_RANGE) return 'solar';
+  if (mode === 'solar' && requested < SOLAR_MIN - 1) return 'tactical';
+  return mode;
+}
+
+const colors: Record<string, string> = {
+  mercury: '#c4b8ea',
+  venus: '#ffc080',
+  earth: '#73baff',
+  mars: '#ff866a',
+};
+
+type Point = { x: number; y: number };
+export type SolarHit = Point & { id: string; w: number; h: number };
+
+export function solarProjection(radius: number, reach: number, angle: number) {
+  // Orthographic ecliptic projection in the same orientation as the scope.
+  const cos = (Math.cos(angle) * radius) / reach,
+    sin = (Math.sin(angle) * radius) / reach;
+  return ([x, y]: Vec3) => ({ x: x * cos + y * sin, y: x * sin - y * cos });
+}
+
+function edge(p: Point, radius: number) {
+  const scale = radius / Math.max(radius, Math.hypot(p.x, p.y));
+  return { x: p.x * scale, y: p.y * scale };
+}
+
+export function solarFrame(s: ShipStatus, radius: number, reach: number, angle: number) {
+  const project = solarProjection(radius, reach, angle);
+  const planets = s.bodies
+    .filter(({ body }) => colors[body.id])
+    .map(({ body, position }) => {
+      const point = project(position);
+      return {
+        body,
+        ...point,
+        color: colors[body.id],
+        au: Math.hypot(...position) / AU_KM,
+        size: Math.max(3, Math.min(14, radius * 0.048)) * (0.48 + (0.52 * body.radiusKm) / 6371),
+        visible: Math.hypot(point.x, point.y) <= radius,
+      };
+    });
+  const fix = project(s.state.position);
+  const outside = Math.hypot(fix.x, fix.y) > radius;
+  const ship = edge(fix, radius);
+  const size = Math.min(42, Math.max(16, radius * 0.16));
+  // An orbiting frigate and its host can be less than a pixel apart.
+  // Offset only the hull icon, keeping the route and leader on the true fix.
+  for (const p of planets) {
+    if (!p.visible || outside) continue;
+    const dx = ship.x - p.x,
+      dy = ship.y - p.y;
+    const gap = size * 0.62 + p.size + 5;
+    const distance = Math.hypot(dx, dy);
+    if (distance >= gap) continue;
+    const tangent = (gap - distance) / Math.max(1, Math.hypot(p.x, p.y));
+    ship.x -= p.y * tangent;
+    ship.y += p.x * tangent;
+    break;
+  }
+  const sunSize = Math.max(6, Math.min(21, radius * 0.068));
+  return { radius, reach, project, planets, fix, ship, size, sunSize, outside };
+}
+type SolarFrame = ReturnType<typeof solarFrame>;
+
+// Secular changes over a day are subpixel. Keep a single orbit per body.
+const paths = new WeakMap<Body, { day: number; points: Vec3[] }>();
+function orbitPath(body: Body, jd: number) {
+  const day = Math.floor(jd);
+  let path = paths.get(body);
+  if (path?.day !== day) {
+    path = { day, points: orbit(body, jd) };
+    paths.set(body, path);
+  }
+  return path.points;
+}
+
+function track(ctx: CanvasRenderingContext2D, points: Vec3[], frame: SolarFrame) {
+  ctx.beginPath();
+  for (const v of points) {
+    const p = frame.project(v);
+    ctx.lineTo(p.x, p.y);
+  }
+  ctx.stroke();
+}
+
+function circle(ctx: CanvasRenderingContext2D, p: Point, r: number, color: string) {
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, r, 0, TAU);
+  ctx.strokeStyle = color;
+  ctx.stroke();
+}
+
+function route(ctx: CanvasRenderingContext2D, frame: SolarFrame, s: ShipStatus) {
+  const c = s.course;
+  if (!c || s.state.elapsed >= c.arrival) return;
+  // Draw the executed arc faintly, then the live position through arrival.
+  const i = c.samples.findIndex((sample) => sample.elapsed > s.state.elapsed);
+  if (i < 0) return;
+  ctx.save();
+  const end = c.samples.at(-1)!.position;
+  ctx.strokeStyle = '#89ccf26b';
+  track(ctx, [...c.samples.slice(0, i).map((p) => p.position), s.state.position], frame);
+  ctx.setLineDash([2, 4]);
+  ctx.strokeStyle = '#ffd38ca8';
+  track(ctx, c.targetPath.slice(i), frame);
+  ctx.lineWidth = 1.8;
+  ctx.setLineDash(s.planning ? [6, 4] : []);
+  ctx.strokeStyle = '#99f3ff';
+  ctx.shadowColor = '#36d1ff';
+  ctx.shadowBlur = 6;
+  track(ctx, [s.state.position, ...c.samples.slice(i).map((p) => p.position)], frame);
+  ctx.restore();
+  return frame.project(end);
+}
+
+export function drawSolar(
+  ctx: CanvasRenderingContext2D,
+  frame: SolarFrame,
+  s: ShipStatus,
+  orbits: boolean,
+  labels: boolean,
+) {
+  const { radius: r, planets, ship, fix, size } = frame;
+  const small = r < 175;
+  const hits: SolarHit[] = [];
+  const origin = { x: 0, y: 0 };
+  ctx.save();
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, TAU);
+  ctx.clip();
+  if (orbits) {
+    for (const p of planets) {
+      const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 0.9);
+      glow.addColorStop(0, p.color + 'db');
+      glow.addColorStop(0.45, p.color + '85');
+      glow.addColorStop(1, p.color + '72');
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = glow;
+      track(ctx, orbitPath(p.body, s.jd), frame);
+    }
+  }
+  const berth = route(ctx, frame, s);
+  ctx.restore();
+  const blocked = [
+    { ...origin, w: r * 0.16, h: r * 0.16 },
+    { ...ship, w: size, h: size },
+  ];
+  const target = s.target === 'moon' ? 'earth' : s.target;
+  const worlds = planets.filter((p) => p.visible);
+  // The paths sit behind the Three.js meshes, even where an orbit crosses a planet.
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'destination-out';
+  for (const p of [...worlds, { ...origin, size: frame.sunSize }]) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size + 1, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+  for (const p of worlds) {
+    const d = p.size + 5;
+    blocked.push({ x: p.x, y: p.y, w: 2 * d, h: 2 * d });
+    hits.push({ x: p.x, y: p.y, id: p.body.id, w: Math.max(32, d * 2), h: Math.max(32, d * 2) });
+    if (p.body.id === target) circle(ctx, p, d, '#9deeff');
+  }
+
+  const halfW = ctx.canvas.clientWidth / 2,
+    halfH = ctx.canvas.clientHeight / 2;
+  const label = (p: Point, offset: number, name: string, color: string, detail = '', id = '') => {
+    const font = (small ? 10 : 12) + 'px "Geist Mono Variable",monospace';
+    ctx.font = font;
+    const w = Math.max(ctx.measureText(name).width, ctx.measureText(detail).width) + 10;
+    const h = detail ? 33 : 18;
+    const side = p.x < 0 ? -1 : 1;
+    for (const [dx, dy] of [
+      [side, -1],
+      [side, 1],
+      [-side, -1],
+      [-side, 1],
+      [0, 1],
+      [0, -1],
+      [side, 0],
+      [-side, 0],
+    ]) {
+      const x = p.x + dx * (offset + w / 2 + 5),
+        y = p.y + dy * (offset + h / 2);
+      if (Math.abs(x) + w / 2 > halfW - 2 || Math.abs(y) + h / 2 > halfH - 2) continue;
+      if (blocked.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 + 2 && Math.abs(b.y - y) < (b.h + h) / 2 + 2)) continue;
+      const rect = { x, y, w, h };
+      blocked.push(rect);
+      if (id) hits.push({ ...rect, id });
+      const a = Math.atan2(y - p.y, x - p.x);
+      ctx.beginPath();
+      ctx.moveTo(p.x + offset * Math.cos(a), p.y + offset * Math.sin(a));
+      ctx.lineTo(x - (dx * w) / 2, y);
+      ctx.strokeStyle = color + 'aa';
+      ctx.stroke();
+      ctx.fillStyle = '#060e19dc';
+      ctx.beginPath();
+      ctx.roundRect(x - w / 2, y - h / 2, w, h, 4);
+      ctx.fill();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = color;
+      ctx.fillText(name, x, y - (detail ? 7 : 0));
+      if (detail) {
+        ctx.fillStyle = '#aec1d6';
+        ctx.font = '10px "Geist Mono Variable",monospace';
+        ctx.fillText(detail, x, y + 8);
+      }
+      return true;
+    }
+    return false;
+  };
+  if ((ship.x !== fix.x || ship.y !== fix.y) && !frame.outside) {
+    ctx.beginPath();
+    const a = Math.atan2(ship.y - fix.y, ship.x - fix.x);
+    ctx.moveTo(fix.x + size * 0.32 * Math.cos(a), fix.y + size * 0.32 * Math.sin(a));
+    ctx.lineTo(ship.x - size * 0.5 * Math.cos(a), ship.y - size * 0.5 * Math.sin(a));
+    ctx.strokeStyle = '#95ebffa0';
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#8de9ff';
+  const d = size * 0.56;
+  for (const x of [-1, 1])
+    for (const y of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(ship.x + x * d, ship.y + y * d * 0.62);
+      ctx.lineTo(ship.x + x * d, ship.y + y * d);
+      ctx.lineTo(ship.x + x * d * 0.62, ship.y + y * d);
+      ctx.stroke();
+    }
+  if (labels || frame.outside)
+    label(
+      ship,
+      d,
+      'VEGA',
+      '#8beaff',
+      frame.outside ? (Math.hypot(...s.state.position) / AU_KM).toFixed(2) + ' AU' : '',
+    );
+  if (berth && Math.hypot(berth.x, berth.y) > r) {
+    const p = edge(berth, r);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(Math.atan2(p.y, p.x));
+    ctx.beginPath();
+    ctx.moveTo(6, 0);
+    ctx.lineTo(-5, 5);
+    ctx.lineTo(-5, -5);
+    ctx.closePath();
+    ctx.fillStyle = '#8beaff';
+    ctx.fill();
+    ctx.restore();
+    if (labels) label(p, 6, s.bodies.find((b) => b.body.id === s.target)!.body.name, '#8beaff');
+  } else if (berth && !worlds.some((p) => Math.hypot(berth.x - p.x, berth.y - p.y) < p.size + 8)) {
+    circle(ctx, berth, 5, '#a2f6ff');
+    if (labels && !small) label(berth, 6, 'Arrival', '#a2f6ff');
+  }
+  if (labels) {
+    for (const p of worlds.sort((a, b) => Number(b.body.id === target) - Number(a.body.id === target))) {
+      const name =
+        p.body.id === 'earth' && (s.target === 'moon' || s.reference === 'moon') ? 'Earth · Moon' : p.body.name;
+      const detail = small ? '' : p.au.toFixed(2) + ' AU';
+      if (!label(p, p.size + 5, name, p.color, detail, p.body.id))
+        label(p, p.size + 2, p.body.name, p.color, '', p.body.id);
+    }
+    if (!small) label(origin, r * 0.07, 'Sun', '#ffd38d');
+  }
+  return hits;
+}

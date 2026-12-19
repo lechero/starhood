@@ -164,7 +164,7 @@ function drawDial(ctx: CanvasRenderingContext2D, dial: Projection, status: ShipS
   return heading;
 }
 
-export function drawTactical(canvas: HTMLCanvasElement, ratio: number, dial: Projection, s: ShipStatus) {
+export function scopeContext(canvas: HTMLCanvasElement, ratio: number) {
   const w = canvas.clientWidth,
     h = canvas.clientHeight;
   if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
@@ -174,6 +174,12 @@ export function drawTactical(canvas: HTMLCanvasElement, ratio: number, dial: Pro
   const ctx = canvas.getContext('2d')!;
   ctx.setTransform(ratio, 0, 0, ratio, (w * ratio) / 2, (h * ratio) / 2);
   ctx.clearRect(-w / 2, -h / 2, w, h);
+  return ctx;
+}
+
+export function drawTactical(ctx: CanvasRenderingContext2D, dial: Projection, s: ShipStatus) {
+  const w = ctx.canvas.clientWidth,
+    h = ctx.canvas.clientHeight;
   const heading = drawDial(ctx, dial, s);
   const r = dial.radius;
   const small = r < 200;

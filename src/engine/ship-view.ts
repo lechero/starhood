@@ -20,20 +20,40 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { J2000, TAU } from '../lib/astro/constants';
+import { sol } from '../data/sol';
+import { AU_KM, J2000, TAU } from '../lib/astro/constants';
 import { spinAxis } from '../lib/astro/frames';
 import type { Body } from '../lib/astro/types';
 import { Attitude } from '../lib/flight/attitude';
 import { orient } from '../lib/flight/simulation';
 import { PD_RANGE } from '../lib/flight/defense';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
-import { dialRadius, drawTactical, markerSize, smooth, tacticalProjection, toward, vega } from './ship-tactical';
+import {
+  dialRadius,
+  drawTactical,
+  markerSize,
+  scopeContext,
+  smooth,
+  tacticalProjection,
+  toward,
+  vega,
+} from './ship-tactical';
+import {
+  drawSolar,
+  solarFrame,
+  SOLAR_FIT,
+  SOLAR_MAX,
+  SOLAR_MIN,
+  zoomCamera,
+  type SolarHit,
+  type ShipCamera,
+} from './ship-solar';
 import { mixScale } from './map-scale';
 import { OrbitInput } from './camera';
 import { lunarSurface } from './globe';
 import { makeShip } from './hull';
 import { createSky } from './sky';
-import { makeCloudTexture, makeGlowTexture, makeRingTexture, makeSurfaceTexture } from './textures';
+import { makeCloudTexture, makeCorona, makeGlowTexture, makeRingTexture, makeSurfaceTexture } from './textures';
 import type { ShipStatus } from './ship-session';
 
 const vertexShader = `
@@ -47,13 +67,14 @@ const vertexShader = `
     gl_Position = projectionMatrix * p;
   }`;
 
-function planet(body: Body, wake: () => void) {
+function planet(body: Body, wake: () => void, distant: boolean) {
   const earth = body.id === 'earth';
-  const surface = earth
+  let chartOnly = distant && !earth && body.id !== 'moon';
+  let surface = earth
     ? new TextureLoader().load('/bluemarble-2048.png', wake)
     : body.id === 'moon'
       ? new CanvasTexture(lunarSurface())
-      : makeSurfaceTexture(body);
+      : makeSurfaceTexture(body, chartOnly ? 128 : undefined);
   surface.colorSpace = SRGBColorSpace;
   const clouds = earth ? makeCloudTexture() : null;
   if (clouds) clouds.wrapS = clouds.wrapT = RepeatWrapping;
@@ -128,7 +149,14 @@ function planet(body: Body, wake: () => void) {
   }
   return {
     pole,
-    rotate(jd: number) {
+    rotate(jd: number, closeUp: boolean) {
+      // Build full surface detail only when a chart marker becomes a nearby world.
+      if (chartOnly && closeUp) {
+        surface.dispose();
+        surface = makeSurfaceTexture(body);
+        material.uniforms.surface.value = surface;
+        chartOnly = false;
+      }
       sphere.rotation.y = TAU * ((((jd - J2000) * 24) / (body.rotationHours ?? 24)) % 1);
     },
     dispose() {
@@ -144,6 +172,36 @@ function planet(body: Body, wake: () => void) {
   };
 }
 
+// Use the explorer's emissive globe and corona at chart resolution.
+function makeSun() {
+  const surface = makeSurfaceTexture(
+    sol.bodies.find((body) => body.id === 'sun')!,
+    128,
+  );
+  surface.colorSpace = SRGBColorSpace;
+  const sun = new Mesh(new SphereGeometry(1, 48, 32), new MeshBasicMaterial({ map: surface }));
+  const glow = new Sprite(
+    new SpriteMaterial({
+      map: makeCorona(256),
+      blending: AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  glow.scale.setScalar(12);
+  sun.add(glow);
+  return {
+    sun,
+    dispose() {
+      surface.dispose();
+      sun.material.dispose();
+      sun.geometry.dispose();
+      glow.material.map?.dispose();
+      glow.material.dispose();
+    },
+  };
+}
+
 /** Keep the camera near the mesh. Project each body along its actual bearing
  * from the ship with radius/distance preserved, even at interplanetary range. */
 export function shipView(
@@ -153,6 +211,8 @@ export function shipView(
   scope: HTMLCanvasElement,
   readout: HTMLElement,
   wake: () => void,
+  changeCamera: (mode: ShipCamera) => void,
+  select: (id: string) => void,
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   const pixelRatio = Math.min(2, window.devicePixelRatio);
@@ -162,32 +222,37 @@ export function shipView(
   const input = new OrbitInput(canvas, wake);
   // Save each view's controls before handing the input to the other view.
   // Tactical uses kilometres to the outer dial and looks down from +Z.
-  let overhead = false;
+  let mode: ShipCamera = 'ship';
   let transition = 0;
+  let solarTransition = 0;
   let linearMix = 0;
   let linearScale = false;
   const close = { azimuth: 0.68, polar: 1.1, distance: 1 };
   const wide = { azimuth: 0, polar: 1, distance: PULSE_RANGE };
-  function switchCamera(next: boolean) {
-    if (overhead === next) return;
-    overhead = next;
-    const pose = next ? wide : close;
-    const previous = next ? close : wide;
+  let solarDistance = SOLAR_FIT;
+  function switchCamera(next: ShipCamera) {
+    if (mode === next) return;
+    const pose = next === 'ship' ? close : wide;
+    const previous = mode === 'ship' ? close : wide;
     previous.azimuth = input.azimuth;
     previous.polar = input.polar;
-    previous.distance = input.distance;
-    input.minDistance = next ? PD_RANGE : 0.65;
-    input.maxDistance = next ? PULSE_RANGE * 2 : 3.5;
-    input.zoomSpeed = next ? 2 : 1;
+    if (mode === 'solar') solarDistance = input.distance;
+    else previous.distance = input.distance;
+    // Refit on entry without changing the outgoing chart during a reversal.
+    if (next === 'solar' && solarTransition === 0) solarDistance = SOLAR_FIT;
+    mode = next;
+    input.minDistance = next === 'solar' ? SOLAR_MIN : next === 'tactical' ? PD_RANGE : 0.65;
+    input.maxDistance = next === 'solar' ? SOLAR_MAX : next === 'tactical' ? PULSE_RANGE * 2 : 3.5;
+    input.zoomSpeed = next === 'tactical' ? 2 : 1;
     input.setAngles(pose.azimuth, pose.polar);
-    input.setDistance(pose.distance);
+    input.setDistance(next === 'solar' ? solarDistance : pose.distance);
   }
   input.minDistance = 0.65;
   input.maxDistance = 3.5;
   function reset() {
-    if (overhead) {
+    if (mode !== 'ship') {
       input.setAngles(0, 1);
-      input.zoomTo(linearScale ? QUIET_RANGE : PULSE_RANGE);
+      input.zoomTo(mode === 'solar' ? SOLAR_FIT : linearScale ? QUIET_RANGE : PULSE_RANGE);
     } else {
       input.setAngles(0.68, 1.1);
       input.setDistance(1);
@@ -216,6 +281,7 @@ export function shipView(
     return lamp;
   });
   const bodies = new Map<string, ReturnType<typeof planet>>();
+  let star: ReturnType<typeof makeSun> | undefined;
   const attitude = new Attitude(0);
   const basis = new Quaternion();
   const desired = new Quaternion();
@@ -234,42 +300,71 @@ export function shipView(
   const observer = new ResizeObserver(wake);
   observer.observe(canvas);
   observer.observe(frame);
+  let hits: SolarHit[] = [];
+  function hitAt(event: MouseEvent) {
+    if (!hits.length) return;
+    const box = scope.getBoundingClientRect();
+    const x = event.clientX - box.left - box.width / 2,
+      y = event.clientY - box.top - box.height / 2;
+    return hits.find((p) => Math.abs(p.x - x) <= p.w / 2 && Math.abs(p.y - y) <= p.h / 2);
+  }
+  function pick(event: MouseEvent) {
+    const hit = hitAt(event);
+    if (hit) select(hit.id);
+  }
+  function hover(event: PointerEvent) {
+    canvas.style.cursor = !event.buttons && hitAt(event) ? 'pointer' : '';
+  }
+  canvas.addEventListener('click', pick);
+  canvas.addEventListener('pointermove', hover);
   let first = true;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   return {
     reset,
-    zoom: (factor: number) => input.zoomBy(overhead ? factor ** 3 : factor),
+    zoom: (factor: number) => input.zoomBy(factor ** (mode === 'tactical' ? 3 : mode === 'solar' ? 2 : 1)),
     fitRange(km: number) {
-      if (overhead) input.zoomTo(km);
+      if (mode === 'tactical') input.zoomTo(km);
     },
-    render(s: ShipStatus, dt: number, tactical: boolean, linear: boolean) {
+    render(s: ShipStatus, dt: number, cameraMode: ShipCamera, linear: boolean, orbits: boolean, labels: boolean) {
       const w = canvas.clientWidth,
         h = canvas.clientHeight;
       if (!w || !h) return false;
       if (canvas.width !== Math.floor(w * pixelRatio) || canvas.height !== Math.floor(h * pixelRatio))
         renderer.setSize(w, h, false);
-      switchCamera(tactical);
+      switchCamera(cameraMode);
+      const next = zoomCamera(cameraMode, input.requestedDistance);
+      if (next !== cameraMode) {
+        switchCamera(next);
+        changeCamera(next);
+      }
+      const overhead = next !== 'ship';
       if (linearScale !== linear) {
         linearScale = linear;
-        if (tactical) input.zoomTo(linear ? QUIET_RANGE : PULSE_RANGE);
+        if (next === 'tactical') input.zoomTo(linear ? QUIET_RANGE : PULSE_RANGE);
       }
       const moving = input.update(reduced.matches ? 10 : dt);
       const fw = frame.clientWidth,
         fh = frame.clientHeight;
       if (!fw || !fh) return false;
-      const goal = tactical ? 1 : 0;
+      const goal = overhead ? 1 : 0;
+      const solarGoal = next === 'solar' ? 1 : 0;
       const scaleGoal = linear ? 1 : 0;
       transition = toward(transition, goal, reduced.matches ? 1 : dt / 0.95);
+      if (!solarGoal || transition > 0.4)
+        solarTransition = toward(solarTransition, solarGoal, reduced.matches ? 1 : dt / 1.1);
       linearMix = toward(linearMix, scaleGoal, reduced.matches ? 1 : dt / 0.4);
       const blend = smooth(transition);
-      const orbit = tactical ? close : input;
-      const top = tactical ? input : wide;
+      const solarMix = smooth(solarTransition);
+      const orbit = overhead ? close : input;
       const dial = tacticalProjection(
         dialRadius(scope.clientWidth, scope.clientHeight),
-        top.distance,
-        top.azimuth,
+        next === 'tactical' ? input.distance : wide.distance,
+        overhead ? input.azimuth : wide.azimuth,
         smooth(linearMix),
       );
+      const reach = next === 'solar' ? input.distance : solarDistance;
+      const solarRadius = Math.max(40, Math.min(scope.clientWidth, scope.clientHeight) / 2 - 10);
+      const solar = solarMix > 0 ? solarFrame(s, solarRadius, reach, dial.angle) : null;
       const { polar, distance } = orbit;
       const flight = s.planning && !s.preview ? s.route[s.legIndex]?.course : s.course;
       // Sweep around the stern during the coast, then hold through the flip.
@@ -311,18 +406,21 @@ export function shipView(
       camera.setViewOffset(
         w,
         h,
-        w / 2 - frame.offsetLeft - frame.clientWidth / 2,
-        h / 2 - frame.offsetTop - fh / 2 - blend * (scope.offsetTop + (scope.clientHeight - fh) / 2),
+        w / 2 - frame.offsetLeft - frame.clientWidth / 2 - blend * solarMix * (solar?.ship.x ?? 0),
+        h / 2 -
+          frame.offsetTop -
+          fh / 2 -
+          blend * (scope.offsetTop + (scope.clientHeight - fh) / 2 + solarMix * (solar?.ship.y ?? 0)),
         w,
         h,
       );
       const focal = (h * camera.projectionMatrix.elements[5]) / 2;
       if (blend > 0) {
-        // Rotate along the shortest arc, dolly out logarithmically and keep
-        // Vega on the same screen point throughout, even on a reversal.
+        // Rotate along the shortest arc and dolly out logarithmically.
         zenith.setFromAxisAngle(north, dial.angle);
         camera.quaternion.slerp(zenith, blend);
-        const height = (focal * (236 / 360)) / Math.max(24, dial.radius * (0.32 - 0.12 * smooth(linearMix)));
+        const shipSize = Math.max(24, dial.radius * (0.32 - 0.12 * smooth(linearMix)));
+        const height = (focal * (236 / 360)) / (solar ? mixScale(shipSize, solar.size, solarMix) : shipSize);
         camera.position.set(0, 0, mixScale(r, height, blend)).applyQuaternion(camera.quaternion);
       }
       sky.group.position.copy(camera.position);
@@ -331,9 +429,30 @@ export function shipView(
       const fade = smooth(Math.max(0, (transition - 0.68) / 0.32));
       scope.style.opacity = String(fade);
       beacon.style.opacity = String(1 - smooth(Math.min(1, transition * 2)));
-      if (fade > 0) drawTactical(scope, pixelRatio, dial, s);
-      if (tactical) {
-        const scale = Math.round(dial.reach).toLocaleString('en-US') + ' km';
+      hits = [];
+      if (fade > 0) {
+        const ctx = scopeContext(scope, pixelRatio);
+        ctx.save();
+        if (solarMix < 0.4) {
+          ctx.globalAlpha = 1 - solarMix / 0.4;
+          drawTactical(ctx, dial, s);
+        }
+        if (solar && solarMix > 0.75) {
+          ctx.globalAlpha = 4 * solarMix - 3;
+          const markers = drawSolar(ctx, solar, s, orbits, labels);
+          if (solarMix === 1 && s.planning && !s.preview)
+            hits = markers.filter(({ id }) => {
+              const option = s.options[id];
+              return id !== s.reference && option && 'course' in option;
+            });
+        }
+        ctx.restore();
+      }
+      if (overhead) {
+        const scale =
+          next === 'solar'
+            ? (reach / AU_KM).toFixed(2) + ' AU'
+            : Math.round(dial.reach).toLocaleString('en-US') + ' km';
         if (readout.textContent !== scale) readout.textContent = scale;
       }
 
@@ -350,16 +469,38 @@ export function shipView(
       beacon.style.top = Math.max(px < 270 ? 135 : 52, Math.min(fh - 92, py)) + 'px';
       beacon.style.setProperty('--bearing', Math.atan2(dy, dx) + 'rad');
       beacon.toggleAttribute('data-edge', edge > 1);
+      // Spread the first generation of distant textures across the early
+      // frames of the pullback, while the markers are still subpixel.
+      let prepared = false;
+      if (solar && blend > 0) {
+        if (!star) {
+          star = makeSun();
+          scene.add(star.sun);
+          prepared = true;
+        }
+        const { sun } = star;
+        sun.visible = true;
+        sun.position
+          .set(-solar.ship.x / focal, solar.ship.y / focal, -1)
+          .applyQuaternion(camera.quaternion)
+          .multiplyScalar(28)
+          .add(camera.position);
+        sun.scale.setScalar((28 * solar.sunSize * solarMix * blend) / focal);
+      } else if (star) star.sun.visible = false;
       for (const { body, position } of s.bodies) {
         delta.fromArray(position).sub(origin);
         const radius = body.radiusKm / delta.length();
         let world = bodies.get(body.id);
-        if (radius < 0.0006 && (blend === 0 || delta.length() > dial.reach * 1.1)) {
+        const marker = solar?.planets.find((p) => p.body.id === body.id);
+        const distant = radius < 0.0006;
+        if (!marker && distant && (blend === 0 || delta.length() > dial.reach * 1.1)) {
           if (world) world.pole.visible = false;
           continue;
         }
         if (!world) {
-          world = planet(body, wake);
+          if (prepared && marker && distant && solarMix < 0.12) continue;
+          world = planet(body, wake, distant);
+          prepared = true;
           bodies.set(body.id, world);
           scene.add(world.pole);
         }
@@ -371,7 +512,12 @@ export function shipView(
           // Place the original sphere behind Vega at its projected bearing.
           // Keep the entire planet clear of the camera as the view rotates.
           const depth = 28;
-          to.set(p.x / focal, -p.y / focal, -1).applyQuaternion(camera.quaternion);
+          // A single camera projects both charts. Solar coordinates are
+          // relative to the ship because the view offset already moves it.
+          const cap = Math.min(1, (dial.radius * 1.25) / Math.max(1, p.r));
+          const x = p.x * cap * (1 - solarMix) + (marker && solar ? marker.x - solar.ship.x : 0) * solarMix;
+          const y = p.y * cap * (1 - solarMix) + (marker && solar ? marker.y - solar.ship.y : 0) * solarMix;
+          to.set(x / focal, -y / focal, -1).applyQuaternion(camera.quaternion);
           const length = to.length();
           const scale = (markerSize(body.radiusKm, p, dial.radius) * depth) / focal;
           // Avoid stacking a full-size planet marker on Vega at broad linear scales.
@@ -379,7 +525,8 @@ export function shipView(
             p.r < dial.inner
               ? smooth(p.r / dial.inner)
               : 1 - smooth(Math.max(0, Math.min(1, (p.r / dial.radius - 1) * 10)));
-          size += (scale * visible - size) * blend;
+          const solarSize = marker?.visible ? (marker.size * depth) / focal : 0;
+          size += (scale * visible * (1 - solarMix) + solarSize * solarMix - size) * blend;
           turn.setFromUnitVectors(from, to.normalize());
           from.applyQuaternion(horizon.identity().slerp(turn, blend));
           from.multiplyScalar(1 + (Math.min(length, 1.55) - 1) * blend);
@@ -387,7 +534,7 @@ export function shipView(
         world.pole.position.copy(camera.position).addScaledVector(from, 28);
         world.pole.scale.setScalar(size);
         world.pole.visible = size > 1e-5;
-        world.rotate(s.jd);
+        world.rotate(s.jd, !distant && blend < 1);
       }
       plumes.visible = s.burn > 0;
       for (const jet of plumes.children) {
@@ -400,13 +547,17 @@ export function shipView(
       return (
         moving ||
         transition !== goal ||
+        solarTransition !== solarGoal ||
         linearMix !== scaleGoal ||
         basis.angleTo(desired) > 0.001 ||
         ship.quaternion.angleTo(attitude.orientation) > 0.001
       );
     },
     dispose() {
+      canvas.removeEventListener('click', pick);
+      canvas.removeEventListener('pointermove', hover);
       observer.disconnect();
+      star?.dispose();
       input.dispose();
       sky.dispose();
       dot.dispose();

@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { ShipSession, ShipStatus } from '~/engine/ship-session';
+import type { ShipCamera } from '~/engine/ship-solar';
 import { rings } from '~/engine/ship-tactical';
 import type { shipView } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
@@ -65,8 +66,10 @@ export function ShipDeck() {
   const [snapshot, setSnapshot] = createSignal<ShipStatus>();
   const [saveError, setSaveError] = createSignal('');
   const store = new ShipStore(setSaveError);
-  const [mode, setMode] = createSignal<'ship' | 'tactical' | 'course'>('ship');
+  const [mode, setMode] = createSignal<ShipCamera | 'course'>('ship');
   const [linear, setLinear] = createSignal(false);
+  const [orbits, setOrbits] = createSignal(true);
+  const [labels, setLabels] = createSignal(true);
   const [rangesOpen, setRangesOpen] = createSignal(false);
   const [open, setOpen] = createSignal(false);
   const [fallback, setFallback] = createSignal(false);
@@ -75,6 +78,8 @@ export function ShipDeck() {
   const planning = () => s().planning && !preview();
   const docked = () => !s().planning && s().phase === 'arrived';
   const tactical = () => mode() === 'tactical' && !fallback();
+  const solar = () => mode() === 'solar' && !fallback();
+  const overhead = () => tactical() || solar();
   const courseView = () => (mode() === 'course' || fallback()) && !!s().course;
   const name = (id: string) => s().bodies.find((item) => item.body.id === id)?.body.name;
   const list = createMemo(() => {
@@ -104,7 +109,7 @@ export function ShipDeck() {
   function wake() {
     if (!request && !dead) request = requestAnimationFrame(tick);
   }
-  function camera(next: 'ship' | 'tactical' | 'course') {
+  function camera(next: ShipCamera | 'course') {
     if (mode() === next && next !== 'course') view?.reset();
     setMode(next);
     setRangesOpen(false);
@@ -126,7 +131,9 @@ export function ShipDeck() {
       publish();
       if (running && current.paused) store.write(session, atMs);
     }
-    const moving = !courseView() && view?.render(current, dt, tactical(), linear());
+    const active = mode();
+    const moving =
+      !courseView() && view?.render(current, dt, active === 'course' ? 'ship' : active, linear(), orbits(), labels());
     if (moving || current.previewPlaying || !current.paused) wake();
     else last = 0;
   }
@@ -149,7 +156,7 @@ export function ShipDeck() {
     // Do not commit a different solution if a worker finished between paints.
     if (!s().course || s().course !== session.nav.course || !session.nav.execute()) return;
     setOpen(false);
-    if (!tactical()) setMode('ship');
+    if (!overhead()) setMode('ship');
     setPreview(false);
     refresh();
   }
@@ -196,7 +203,7 @@ export function ShipDeck() {
     import('~/engine/ship-view')
       .then(({ shipView }) => {
         if (dead) return;
-        view = shipView(canvas, frame, beacon, scope, readout, wake);
+        view = shipView(canvas, frame, beacon, scope, readout, wake, camera, select);
         wake();
       })
       .catch(() => {
@@ -207,7 +214,7 @@ export function ShipDeck() {
         if (open()) setOpen(false);
         else if (rangesOpen()) setRangesOpen(false);
         else if (preview() || (planning() && s().phase !== 'parked')) cancel();
-        else camera('ship');
+        else camera(solar() ? 'tactical' : 'ship');
       }
       if (
         event.code === 'Space' &&
@@ -246,7 +253,8 @@ export function ShipDeck() {
       }}
       data-plan={!!snapshot() && planning()}
       data-map={!!snapshot() && courseView()}
-      data-tactical={tactical()}
+      data-overhead={overhead()}
+      data-solar={solar()}
     >
       <Show when={saveError()}>
         <p role="alert" class="sd-save-error">
@@ -258,17 +266,19 @@ export function ShipDeck() {
         class="sd-space"
         tabindex="0"
         aria-label={
-          tactical()
-            ? 'Tactical view of Vega. Drag to turn, scroll or pinch to zoom.'
-            : 'Vega in Sol. Drag to orbit, scroll to zoom, or use arrows and plus or minus.'
+          solar()
+            ? 'Inner Solar view. Drag to rotate, zoom in for Tactical, or select a reachable planet.'
+            : tactical()
+              ? 'Tactical view of Vega. Drag to turn, scroll or pinch to zoom.'
+              : 'Vega in Sol. Drag to orbit, scroll to zoom, or use arrows and plus or minus.'
         }
       />
       <div class="sd-window" ref={(el) => (frame = el)}>
         <canvas class="sd-scope" ref={(el) => (scope = el)} aria-hidden="true" />
         <button
           ref={(el) => (beacon = el)}
-          tabindex={tactical() ? -1 : 0}
-          aria-hidden={tactical() ? 'true' : undefined}
+          tabindex={overhead() ? -1 : 0}
+          aria-hidden={overhead() ? 'true' : undefined}
           class="sd-beacon"
           hidden={!snapshot() || courseView() || !s().course || (!planning() && phase() === 'arrived')}
           aria-label="Show destination on course"
@@ -286,7 +296,7 @@ export function ShipDeck() {
           {(course) => <CoursePlot status={s()} course={course()} select={select} />}
         </Show>
       </div>
-      <div class="sd-radii" hidden={!tactical()}>
+      <div class="sd-radii" hidden={!overhead()}>
         <small>Radius</small>
         <span ref={(el) => (readout = el)} />
       </div>
@@ -324,11 +334,17 @@ export function ShipDeck() {
           }
         >
           <div class="sd-modes" role="group" aria-label="Camera">
-            <button aria-pressed={!courseView() && !tactical() ? 'true' : 'false'} onClick={() => camera('ship')}>
+            <button aria-pressed={!courseView() && !overhead() ? 'true' : 'false'} onClick={() => camera('ship')}>
               <Glyph name="ship" size={16} /> Ship
             </button>
             <button aria-pressed={tactical() ? 'true' : 'false'} onClick={() => camera('tactical')}>
               <Glyph name="radar" size={16} /> Tactical
+            </button>
+            <button aria-label="Inner Solar" aria-pressed={solar() ? 'true' : 'false'} onClick={() => camera('solar')}>
+              <Glyph name="orbit" size={16} />
+              <span>
+                <span class="sd-inner">Inner </span>Solar
+              </span>
             </button>
             <button
               aria-pressed={courseView() ? 'true' : 'false'}
@@ -346,9 +362,35 @@ export function ShipDeck() {
               <button aria-label="Zoom out" title="Zoom out" onClick={() => view?.zoom(1.25)}>
                 <Glyph name="minus" />
               </button>
-              <button aria-label="Recenter ship" title="Recenter ship" onClick={() => view?.reset()}>
+              <button
+                aria-label={solar() ? 'Fit inner planets' : 'Recenter ship'}
+                title={solar() ? 'Fit inner planets' : 'Recenter ship'}
+                onClick={() => view?.reset()}
+              >
                 <Glyph name="focus" />
               </button>
+              <Show when={solar()}>
+                <div class="sd-projection" role="group" aria-label="Solar overlays">
+                  <button
+                    aria-pressed={orbits() ? 'true' : 'false'}
+                    onClick={() => {
+                      setOrbits(!orbits());
+                      wake();
+                    }}
+                  >
+                    Orbits
+                  </button>
+                  <button
+                    aria-pressed={labels() ? 'true' : 'false'}
+                    onClick={() => {
+                      setLabels(!labels());
+                      wake();
+                    }}
+                  >
+                    Labels
+                  </button>
+                </div>
+              </Show>
               <Show when={tactical()}>
                 <div class="sd-projection" role="group" aria-label="Range scale">
                   <button

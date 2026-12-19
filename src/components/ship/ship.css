@@ -417,7 +417,7 @@
 /* The scope uses the same optical centre as the Three.js camera. */
 .sd-scope { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
 .sd[data-map] .sd-scope { display: none; }
-.sd[data-tactical] .sd-beacon { pointer-events: none; }
+.sd[data-overhead] .sd-beacon { pointer-events: none; }
 .sd-projection { display: flex; padding-inline: 5px; border-inline: 1px solid var(--line); }
 .sd-projection button[aria-pressed=true] { color: var(--cyan); background: #193449; }
 .sd-zoom .sd-projection button, .sd-zoom .sd-range-button { width: auto; padding: 0 11px; }
@@ -436,19 +436,17 @@
 .sd-ranges button { width: 100%; justify-content: flex-start; padding: 0 10px; min-height: 42px; }
 .sd-ranges i { width: 9px; height: 9px; border: 2px solid; border-radius: 50%; }
 .sd-ranges span { margin-left: auto; font: 12px var(--font-mono); color: var(--color-muted); }
-@media (min-width:951px) and (max-width:1090px) {
-  .sd-modes button { padding: 0 10px; }
-}
+.sd[data-solar] .sd-projection { gap: 4px; }
 @media (max-width:680px) {
   .sd-modes button { padding-inline: 8px; }
-  .sd[data-tactical] .sd-zoom { display:flex; bottom: calc(var(--bottom) + 22px); gap: 1px; }
+  .sd[data-overhead] .sd-zoom { display:flex; gap: 1px; }
   .sd-zoom .sd-projection button, .sd-zoom .sd-range-button { font-size:12px; padding: 0 7px; }
 }
 @media (max-width: 375px) {
   .sd-modes button { padding-inline: 6px; font-size: 11px; }
 }
 @media (max-height:600px) and (min-width:500px) {
-  .sd[data-tactical] .sd-zoom { display: flex; flex-wrap: wrap; width: 128px; bottom: 92px; gap: 0; }
+  .sd[data-overhead] .sd-zoom { display: flex; flex-wrap: wrap; width: 128px; bottom: 92px; gap: 0; }
   .sd-zoom .sd-projection { border:0; padding:0; }
   .sd-zoom .sd-range-button { width:100%; min-height:29px; }
   .sd-ranges { left: 100%; bottom:0; max-height: calc(100dvh - 163px); overflow-y:auto; }
@@ -477,8 +475,35 @@
 }
 @media (max-width:499px) and (max-height:600px) {
   .sd-radii { top: 120px; font-size: 10px; }
-  .sd[data-tactical] .sd-zoom { display:flex; flex-direction:column; left:auto; right:var(--pad); bottom:calc(var(--bottom) + 25px); }
-  .sd[data-tactical] .sd-zoom > button:not(.sd-range-button) { display:none; }
+  .sd[data-overhead] .sd-zoom { display:flex; flex-direction:column; left:auto; right:var(--pad); bottom:calc(var(--bottom) + 25px); }
+  .sd[data-overhead] .sd-zoom > button:not(.sd-range-button) { display:none; }
   .sd-zoom .sd-projection { flex-direction:column; padding: 0; border: 0; }
   .sd-ranges { left: auto; right:0; bottom:0; max-height:58dvh; overflow-y:auto; }
+}
+
+/* Keep all four camera controls clear of the flight and planning panels. */
+@media (min-width:951px) and (max-width:1220px) {
+  .sd-modes button { padding-inline: 8px; }
+  .sd-modes { left: 47%; }
+}
+@media (min-width:951px) and (max-width:1060px) {
+  .sd-modes svg { display: none; }
+}
+@media (max-width: 470px), (max-height: 600px) {
+  .sd-inner { display: none; }
+  .sd-modes button { padding-inline: 6px; }
+}
+@media (max-width: 440px) {
+  .sd-id { top: 10px; }
+  .sd-kicker { display: none; }
+  .sd-name { width: fit-content; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0 0 11px; }
+}
+@media (max-width: 370px) {
+  .sd-numbers { gap: 5px; padding-inline: 0; }
+  .sd-numbers:has(em) { padding-bottom: 14px; }
+  .sd-numbers em { position: absolute; }
+  .sd-modes button { padding-inline: 4px; }
+}
+@media (max-width: 680px) and (min-height: 601px) {
+  .sd:has(.sd-numbers em) { --bottom: 208px; }
 }
