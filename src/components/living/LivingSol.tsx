@@ -1,5 +1,7 @@
 import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 
+import { BeltLayer } from '~/engine/belt-layer';
+import { BeltDesk } from './BeltDesk';
 import { IndustryLayer } from '~/engine/industry-layer';
 import { industryReport, type IndustryFilter } from '~/lib/world/industry';
 import { IndustryDesk, IndustryKey } from './IndustryDesk';
@@ -7,7 +9,7 @@ import { TradeChart } from '~/engine/trade-chart';
 import { freightOverlay } from '~/engine/freight-overlay';
 import { FleetDesk, type FleetView } from './FleetDesk';
 import { sampleCourse } from '~/lib/flight/navigation';
-import { SECONDS_PER_DAY as DAY } from '~/lib/astro/constants';
+import { AU_KM, SECONDS_PER_DAY as DAY } from '~/lib/astro/constants';
 import type { Vec3 } from '~/lib/astro/kepler';
 import { fuelAt } from '~/lib/flight/fuel';
 import { marketsFor, terminalIndex, type Command } from '~/lib/world/trading';
@@ -91,7 +93,8 @@ export function LivingSol() {
   function openIntel(options: IntelStart) {
     if (!current?.trade) return;
     const bins = marketsFor(current.trade);
-    const dock = options.port ?? current.ships[selection].dockedAt ?? current.trade.fleet[selection].trip!.to;
+    const dock =
+      options.port ?? current.ships[selection].dockedAt ?? current.trade.fleet[selection].trip?.to ?? 'rheasilvia';
     const id =
       options.good && !bins[terminalIndex(dock)].some((b) => b.good === options.good)
         ? (PORT_IDS.find((p) => bins[terminalIndex(p)].some((b) => b.good === options.good)) ?? dock)
@@ -121,12 +124,50 @@ export function LivingSol() {
   const [security, setSecurity] = createSignal<PortSecurity[]>([]);
   const [port, setPort] = createSignal<PortId | null>(null);
   const [panel, setPanel] = createSignal<
-    'captain' | 'powers' | 'port' | 'trade' | 'fleet' | 'traffic' | 'industry' | 'jobs' | null
+    'captain' | 'powers' | 'port' | 'trade' | 'fleet' | 'traffic' | 'industry' | 'jobs' | 'belt' | null
   >(typeof window !== 'undefined' && window.innerWidth < 760 ? null : 'trade');
   const [listOpen, setListOpen] = createSignal<boolean | null>(null);
   const [commodity, filter] = createSignal<IndustryFilter>('All');
   const [facility, highlight] = createSignal<PortId | null>(null);
   const [expanded, expand] = createSignal(false);
+  const [rock, selectRock] = createSignal(2);
+  const [beltMessage, setBeltMessage] = createSignal('');
+  const prospecting = () => panel() === 'belt' || (panel() === 'trade' && miner());
+  const survey = new BeltLayer(selectRock);
+  const miner = () =>
+    !!career()?.trade?.belt?.run?.shipId && career()?.trade?.belt?.run?.shipId === career()?.ships[index()].id;
+  createEffect(
+    () => {
+      const c = career(),
+        world = market();
+      if (!prospecting() || !c?.trade || !world) return null;
+      return { id: c.id, epoch: c.trade.epoch, belt: c.trade.belt, course: world.beltCourse, choice: rock() };
+    },
+    (view) => {
+      survey.view = view;
+    },
+  );
+  function frameBelt(flat: boolean) {
+    const run = current?.trade?.belt?.run;
+    if (run?.phase === 'haul' || run?.phase === 'sale') {
+      if (flat) chart?.reset();
+      else engine()?.resetView();
+    } else if (flat) chart?.survey();
+    else engine()?.setFocus('vesta', 3600000 / AU_KM);
+  }
+  function closeBelt() {
+    setPanel(null);
+    if (chartOpen()) chart?.reset();
+    else engine()?.resetView();
+  }
+  function openBelt() {
+    setListOpen(null);
+    inspect(0);
+    setPanel('belt');
+    setChartOpen(true);
+    detail?.scrollTo(0, 0);
+    requestAnimationFrame(() => frameBelt(true));
+  }
   const industrial = () => panel() === 'industry';
   const network = createMemo(() => {
     const save = industrial() ? career()?.trade : null;
@@ -215,6 +256,8 @@ export function LivingSol() {
   const begin = (next: Career) => {
     simulation?.dispose();
     setMarket(null);
+    setBeltMessage('');
+    selectRock(2);
     setElapsed(0);
     setBusy('');
     setMessage('');
@@ -232,6 +275,8 @@ export function LivingSol() {
       (result) => {
         if (world !== simulation || !current) return;
         const i = selection;
+        const inBelt = !!survey.view;
+        const lastPulse = current.trade?.belt?.pulse;
         const previous = current.trade?.fleet[i];
         const state = result.career.trade!.fleet[i];
         const launched = !previous?.trip && !!state.trip && !state.service;
@@ -241,7 +286,7 @@ export function LivingSol() {
         const clock = {
           ...result.career.clock,
           atMs: Date.now(),
-          rateIndex: arrived ? DEFAULT_CAREER_RATE : current.clock.rateIndex,
+          rateIndex: arrived || (result.beltNotice && inBelt) ? DEFAULT_CAREER_RATE : current.clock.rateIndex,
         };
         update({ ...result.career, clock });
         if (result.purchased) {
@@ -257,11 +302,20 @@ export function LivingSol() {
           requestAnimationFrame(() => frameTrip(world));
           detail?.scrollTo(0, 0);
         }
+        if (result.beltNotice || result.handled === 'belt') {
+          const note = result.handled === 'belt' ? result.message : result.beltNotice!;
+          setBeltMessage(result.career.trade?.belt?.pulse !== lastPulse ? '' : note);
+          if (!inBelt && result.beltNotice) showToast(note);
+          if (inBelt && (result.beltNotice || result.beltCourse !== undefined || !result.career.trade?.belt?.run)) {
+            detail?.scrollTo(0, 0);
+            requestAnimationFrame(() => frameBelt(!map.hidden));
+          }
+        }
         if (result.handled === 'contract') setJobMessage(result.message);
-        else if (result.handled || arrived) setMessage(result.message);
+        else if ((result.handled && result.handled !== 'belt') || arrived) setMessage(result.message);
         if (result.handled) setBusy('');
         if (result.notes.length) showToast(result.notes[result.notes.length - 1]);
-        if (launched || arrived) {
+        if ((launched || arrived) && !inBelt) {
           detail?.scrollTo(0, 0);
           world.selected = world.player + i;
           inspect(0);
@@ -285,7 +339,9 @@ export function LivingSol() {
     setMessage('');
     setJobMessage('');
     setBusy(
-      command.kind === 'fly' || command.kind === 'assign'
+      command.kind === 'fly' ||
+        command.kind === 'assign' ||
+        (command.kind === 'belt' && (command.action === 'approach' || command.action === 'haul'))
         ? 'Solving orbital transfer…'
         : command.kind === 'contract'
           ? command.action === 'hunt'
@@ -425,8 +481,9 @@ export function LivingSol() {
           });
           const patrols = forces.overlay(forcesCanvas, selectSquadron);
           removeOverlay = instance.addOverlay({
-            pick: (x, y) => !economy.view && !!patrols.pick?.(x, y),
-            draw: (w, h, project, visible, jd) => patrols.draw(w, h, project, visible && !economy.view, jd),
+            pick: (x, y) => !survey.view && !economy.view && !!patrols.pick?.(x, y),
+            draw: (w, h, project, visible, jd) =>
+              patrols.draw(w, h, project, visible && !survey.view && !economy.view, jd),
           });
           setEngine(instance);
           requestAnimationFrame(() => requestAnimationFrame(() => (canvas.dataset.live = '')));
@@ -488,7 +545,7 @@ export function LivingSol() {
     () => market(),
     (world) => {
       if (!world) return;
-      const instance = new TradeChart(map, world, track, economy);
+      const instance = new TradeChart(map, world, track, economy, survey);
       chart = instance;
       if (world.ships[world.player - 1].course) frameTrip(world);
       return () => {
@@ -501,7 +558,10 @@ export function LivingSol() {
     () => [engine(), market(), chartOpen()] as const,
     ([view, world, flat]) => {
       if (!view || !world || flat) return;
-      view.setTraffic({ ...freightOverlay(overlay, world, track, world.player, economy), advance: () => world.jd });
+      view.setTraffic({
+        ...freightOverlay(overlay, world, track, world.player, economy, survey),
+        advance: () => world.jd,
+      });
       return () => view.setTraffic(null);
     },
   );
@@ -520,6 +580,7 @@ export function LivingSol() {
   };
   function pickBody(id: string) {
     const at = portAtBody(id);
+    if (prospecting()) return;
     if (industrial()) {
       if (at) inspectStation(at);
       return;
@@ -538,6 +599,7 @@ export function LivingSol() {
     }
   }
   const togglePanel = (next: 'captain' | 'powers' | 'trade' | 'traffic' | 'jobs') => {
+    if (next === 'trade' && miner()) return openBelt();
     const open = panel() !== next;
     closePanels();
     setPanel(open ? next : null);
@@ -577,7 +639,12 @@ export function LivingSol() {
   };
 
   return (
-    <main class={['sh-viewer lv-viewer absolute inset-0 overflow-hidden', { 'ind-active': industrial() }]}>
+    <main
+      class={[
+        'sh-viewer lv-viewer absolute inset-0 overflow-hidden',
+        { 'ind-active': industrial(), 'belt-active': prospecting() },
+      ]}
+    >
       <div
         ref={(el) => (viewport = el)}
         tabindex="0"
@@ -585,7 +652,7 @@ export function LivingSol() {
         aria-label="3D view of the living Sol and its ports. Drag to rotate, scroll to zoom."
         class="lv-scene absolute inset-0 cursor-grab touch-none outline-none active:cursor-grabbing"
         onPointerDown={() => {
-          if (!industrial()) closePanels();
+          if (!industrial() && !prospecting()) closePanels();
         }}
       >
         <div ref={(el) => (labels = el)} class="pointer-events-none absolute inset-0 overflow-hidden" />
@@ -766,6 +833,34 @@ export function LivingSol() {
                   />
                 )}
               </Show>
+              <Show when={prospecting()}>
+                <Show
+                  when={market() && c().trade}
+                  fallback={<section class="panel lv-card">Opening survey array…</section>}
+                >
+                  <BeltDesk
+                    career={c()}
+                    course={c().trade?.belt?.run?.flight ? market()!.beltCourse : null}
+                    selected={rock()}
+                    choose={selectRock}
+                    time={elapsed()}
+                    rate={setRate}
+                    busy={
+                      save().status === 'conflict' ? 'Newer save found. Reload before mining.' : loadError() || busy()
+                    }
+                    message={beltMessage()}
+                    submit={submit}
+                    close={closeBelt}
+                    shipyard={() => showFleet('yard')}
+                    intel={(id) => openIntel({ tab: 'Markets', port: id, good: 'Ore' })}
+                    inspect={(id) => {
+                      toggleIndustry();
+                      filter('Ore');
+                      inspectStation(id);
+                    }}
+                  />
+                </Show>
+              </Show>
               <Show when={panel() === 'fleet'}>
                 <Show when={market() && c().trade} fallback={<section class="panel lv-card">Opening fleet…</section>}>
                   <FleetDesk
@@ -783,11 +878,13 @@ export function LivingSol() {
                     choose={chooseShip}
                     navigate={(v) => showFleet(v)}
                     pilot={() => {
+                      if (miner()) return openBelt();
                       setDestination(null);
                       setMessage('');
                       setPanel('trade');
                     }}
                     track={() => {
+                      if (miner()) return openBelt();
                       if (!simulation) return;
                       chooseShip(index());
                       setChartOpen(true);
@@ -799,7 +896,7 @@ export function LivingSol() {
                   />
                 </Show>
               </Show>
-              <Show when={panel() === 'trade'}>
+              <Show when={panel() === 'trade' && !miner()}>
                 <Show
                   when={market() && c().trade}
                   fallback={<section class="panel lv-card">Opening station markets…</section>}
@@ -931,6 +1028,7 @@ export function LivingSol() {
                 aria-pressed={!chartOpen() ? 'true' : 'false'}
                 onClick={() => {
                   setChartOpen(false);
+                  if (prospecting()) frameBelt(false);
                   if (industrial()) {
                     engine()?.resetView();
                     expand(false);
@@ -944,6 +1042,7 @@ export function LivingSol() {
                 aria-pressed={chartOpen() ? 'true' : 'false'}
                 onClick={() => {
                   setChartOpen(true);
+                  if (prospecting()) frameBelt(true);
                   if (industrial()) {
                     chart?.reset();
                     expand(false);
@@ -951,6 +1050,14 @@ export function LivingSol() {
                 }}
               >
                 Chart
+              </button>
+              <button
+                type="button"
+                class={['belt-toggle', { 'belt-away': !!c().trade?.belt?.run && !prospecting() }]}
+                aria-pressed={prospecting() ? 'true' : 'false'}
+                onClick={() => (prospecting() ? closeBelt() : openBelt())}
+              >
+                <Glyph name="radar" size={16} /> Belt
               </button>
               <button
                 type="button"
@@ -964,6 +1071,7 @@ export function LivingSol() {
                 type="button"
                 onClick={() => {
                   if (!simulation) return;
+                  if (miner()) return openBelt();
                   track(simulation.player + index());
                   setChartOpen(true);
                   chart?.focus();
@@ -1015,6 +1123,7 @@ export function LivingSol() {
                 aria-label="Reset view"
                 onClick={() => {
                   setPort(null);
+                  if (prospecting()) return frameBelt(chartOpen());
                   if (chartOpen()) chart?.reset();
                   else engine()?.resetView();
                 }}

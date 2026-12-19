@@ -1,3 +1,4 @@
+import type { BeltLayer } from './belt-layer';
 import type { IndustryLayer } from './industry-layer';
 import type { TrafficLayer } from './index';
 import type { TrafficView } from './trade-chart';
@@ -15,6 +16,7 @@ export function freightOverlay(
   select: (id: number) => void,
   playerId?: number,
   industry?: IndustryLayer,
+  belt?: BeltLayer,
 ): Pick<TrafficLayer, 'draw' | 'pick'> {
   const c = canvas.getContext('2d')!;
   const gravity = new Propagator(livingSol, session.epoch);
@@ -23,6 +25,7 @@ export function freightOverlay(
   return {
     pick(x, y) {
       if (industry?.view) return industry.pick(x, y);
+      if (belt?.view) return belt.pick(x, y);
       let distance = 18,
         id = 0;
       for (const hit of hits) {
@@ -50,6 +53,10 @@ export function freightOverlay(
       const ships = session.ships.filter((s) => s.course);
       const atDock = new Map<number, number>();
       gravity.seek(session.time);
+      if (belt?.view) {
+        belt.draw(c, session.time, project);
+        return;
+      }
       if (industry?.view) {
         industry.draw(c, w, h, (index) => project(gravity.position(3 * gravity.layout.indexOf(terminals[index].body))));
         return;
@@ -67,7 +74,7 @@ export function freightOverlay(
           c.fillText(p.name, point[0] + 7, point[1] + 4);
         }
       for (const s of session.ships) {
-        if (!s.owned || s.course) continue;
+        if (!s.owned || s.course || s.id === session.miningShip) continue;
         const point = project(berth(gravity, s.from, session.time).position);
         if (!point) continue;
         const index = atDock.get(s.from) ?? 0;

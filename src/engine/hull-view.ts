@@ -63,14 +63,15 @@ export function renderHull(canvas: HTMLCanvasElement, model: HullMesh, yaw: numb
 }
 
 const sprites = new Map<string, HTMLCanvasElement>();
-export function hullSprite(design: Design, accent = '#74e8ff') {
-  const key = hullKey(design, accent);
+export function hullSprite(design: Design, accent = '#74e8ff', closeUp = false) {
+  const detail = closeUp ? 'display' : 'symbol';
+  const key = hullKey(design, accent, detail);
   let canvas = sprites.get(key);
   if (!canvas) {
     canvas = document.createElement('canvas');
-    canvas.width = 240;
-    canvas.height = 120;
-    renderHull(canvas, shipModel(design, accent, 'symbol'), 0, Math.PI / 2);
+    canvas.width = closeUp ? 512 : 240;
+    canvas.height = canvas.width / 2;
+    renderHull(canvas, shipModel(design, accent, detail), 0, Math.PI / 2);
     if (sprites.size >= 64) sprites.delete(sprites.keys().next().value!);
     sprites.set(key, canvas);
   }
@@ -85,10 +86,11 @@ export function paintHull(
   y: number,
   angle: number,
   size: number,
+  closeUp = false,
 ) {
   c.save();
   c.translate(x, y);
   c.rotate(angle);
-  c.drawImage(hullSprite(design, accent), -size / 2, -size / 4, size, size / 2);
+  c.drawImage(hullSprite(design, accent, closeUp), -size / 2, -size / 4, size, size / 2);
   c.restore();
 }
