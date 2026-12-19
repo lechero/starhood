@@ -413,3 +413,72 @@
   text-align: center;
   pointer-events: none;
 }
+
+/* The scope uses the same optical centre as the Three.js camera. */
+.sd-scope { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+.sd[data-map] .sd-scope { display: none; }
+.sd[data-tactical] .sd-beacon { pointer-events: none; }
+.sd-projection { display: flex; padding-inline: 5px; border-inline: 1px solid var(--line); }
+.sd-projection button[aria-pressed=true] { color: var(--cyan); background: #193449; }
+.sd-zoom .sd-projection button, .sd-zoom .sd-range-button { width: auto; padding: 0 11px; }
+.sd-ranges {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  left: 0;
+  width: min(295px,100vw - 32px);
+  padding: 7px;
+  border-radius: 12px;
+  background: #07101ef7;
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 24px #0006;
+}
+.sd-ranges small { padding: 6px 10px 10px; }
+.sd-ranges button { width: 100%; justify-content: flex-start; padding: 0 10px; min-height: 42px; }
+.sd-ranges i { width: 9px; height: 9px; border: 2px solid; border-radius: 50%; }
+.sd-ranges span { margin-left: auto; font: 12px var(--font-mono); color: var(--color-muted); }
+@media (min-width:951px) and (max-width:1090px) {
+  .sd-modes button { padding: 0 10px; }
+}
+@media (max-width:680px) {
+  .sd-modes button { padding-inline: 8px; }
+  .sd[data-tactical] .sd-zoom { display:flex; bottom: calc(var(--bottom) + 22px); gap: 1px; }
+  .sd-zoom .sd-projection button, .sd-zoom .sd-range-button { font-size:12px; padding: 0 7px; }
+}
+@media (max-width: 375px) {
+  .sd-modes button { padding-inline: 6px; font-size: 11px; }
+}
+@media (max-height:600px) and (min-width:500px) {
+  .sd[data-tactical] .sd-zoom { display: flex; flex-wrap: wrap; width: 128px; bottom: 92px; gap: 0; }
+  .sd-zoom .sd-projection { border:0; padding:0; }
+  .sd-zoom .sd-range-button { width:100%; min-height:29px; }
+  .sd-ranges { left: 100%; bottom:0; max-height: calc(100dvh - 163px); overflow-y:auto; }
+}
+.sd-radii {
+  left: var(--pad);
+  top: calc(var(--pad) + clamp(40px, 3.8vw, 62px) + 108px);
+  color: #b7cde4;
+  font: 12px var(--font-mono);
+  pointer-events: none;
+}
+.sd-radii:not([hidden]) { display: flex; align-items: center; gap: 9px; }
+@container (max-width: 930px) and (min-width: 501px) and (min-height:320px) {
+  .sd-scope { top: 72px; height: calc(100% - 135px); }
+}
+@container (max-width: 500px) and (min-height:310px) {
+  .sd-scope { height: calc(100% - 54px); }
+}
+@media (min-height:601px) and (max-width:680px) {
+  .sd-radii { top: 124px; font-size: 10px; }
+  .sd-scope { top: 15px; height: calc(100% - 69px); }
+}
+@media (max-height:600px) and (min-width:500px) {
+  .sd-radii { top: 81px; font-size: 10px; }
+  .sd-radii small { display:none; }
+}
+@media (max-width:499px) and (max-height:600px) {
+  .sd-radii { top: 120px; font-size: 10px; }
+  .sd[data-tactical] .sd-zoom { display:flex; flex-direction:column; left:auto; right:var(--pad); bottom:calc(var(--bottom) + 25px); }
+  .sd[data-tactical] .sd-zoom > button:not(.sd-range-button) { display:none; }
+  .sd-zoom .sd-projection { flex-direction:column; padding: 0; border: 0; }
+  .sd-ranges { left: auto; right:0; bottom:0; max-height:58dvh; overflow-y:auto; }
+}

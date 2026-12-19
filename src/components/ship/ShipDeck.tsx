@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { ShipSession, ShipStatus } from '~/engine/ship-session';
+import { rings } from '~/engine/ship-tactical';
 import type { shipView } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { formatDistance, formatJd } from '~/lib/astro/format';
@@ -55,6 +56,8 @@ function Planet(props: { id: string }) {
 
 export function ShipDeck() {
   let canvas!: HTMLCanvasElement;
+  let scope!: HTMLCanvasElement;
+  let readout!: HTMLSpanElement;
   let frame!: HTMLDivElement;
   let beacon!: HTMLButtonElement;
   let session!: ShipSession;
@@ -62,14 +65,17 @@ export function ShipDeck() {
   const [snapshot, setSnapshot] = createSignal<ShipStatus>();
   const [saveError, setSaveError] = createSignal('');
   const store = new ShipStore(setSaveError);
-  const [map, setMap] = createSignal(false);
+  const [mode, setMode] = createSignal<'ship' | 'tactical' | 'course'>('ship');
+  const [linear, setLinear] = createSignal(false);
+  const [rangesOpen, setRangesOpen] = createSignal(false);
   const [open, setOpen] = createSignal(false);
   const [fallback, setFallback] = createSignal(false);
   const s = () => snapshot()!;
   const [preview, setPreview] = createSignal(false);
   const planning = () => s().planning && !preview();
   const docked = () => !s().planning && s().phase === 'arrived';
-  const courseView = () => (map() || fallback()) && !!s().course;
+  const tactical = () => mode() === 'tactical' && !fallback();
+  const courseView = () => (mode() === 'course' || fallback()) && !!s().course;
   const name = (id: string) => s().bodies.find((item) => item.body.id === id)?.body.name;
   const list = createMemo(() => {
     const status = snapshot();
@@ -98,6 +104,12 @@ export function ShipDeck() {
   function wake() {
     if (!request && !dead) request = requestAnimationFrame(tick);
   }
+  function camera(next: 'ship' | 'tactical' | 'course') {
+    if (mode() === next && next !== 'course') view?.reset();
+    setMode(next);
+    setRangesOpen(false);
+    wake();
+  }
   function tick(time: number) {
     request = 0;
     if (document.hidden) return;
@@ -114,7 +126,7 @@ export function ShipDeck() {
       publish();
       if (running && current.paused) store.write(session, atMs);
     }
-    const moving = !courseView() && view?.render(current, dt);
+    const moving = !courseView() && view?.render(current, dt, tactical(), linear());
     if (moving || current.previewPlaying || !current.paused) wake();
     else last = 0;
   }
@@ -137,7 +149,7 @@ export function ShipDeck() {
     // Do not commit a different solution if a worker finished between paints.
     if (!s().course || s().course !== session.nav.course || !session.nav.execute()) return;
     setOpen(false);
-    setMap(false);
+    if (!tactical()) setMode('ship');
     setPreview(false);
     refresh();
   }
@@ -184,7 +196,7 @@ export function ShipDeck() {
     import('~/engine/ship-view')
       .then(({ shipView }) => {
         if (dead) return;
-        view = shipView(canvas, frame, beacon, wake);
+        view = shipView(canvas, frame, beacon, scope, readout, wake);
         wake();
       })
       .catch(() => {
@@ -193,11 +205,9 @@ export function ShipDeck() {
     const key = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         if (open()) setOpen(false);
+        else if (rangesOpen()) setRangesOpen(false);
         else if (preview() || (planning() && s().phase !== 'parked')) cancel();
-        else {
-          setMap(false);
-          wake();
-        }
+        else camera('ship');
       }
       if (
         event.code === 'Space' &&
@@ -231,8 +241,12 @@ export function ShipDeck() {
     <main
       class="sd"
       aria-label="Ship flight deck"
+      onPointerDown={(event) => {
+        if (rangesOpen() && !event.target.closest('.sd-ranges, .sd-range-button')) setRangesOpen(false);
+      }}
       data-plan={!!snapshot() && planning()}
       data-map={!!snapshot() && courseView()}
+      data-tactical={tactical()}
     >
       <Show when={saveError()}>
         <p role="alert" class="sd-save-error">
@@ -243,15 +257,22 @@ export function ShipDeck() {
         ref={(el) => (canvas = el)}
         class="sd-space"
         tabindex="0"
-        aria-label="Vega in Sol. Drag to orbit, scroll to zoom, or use arrows and plus or minus."
+        aria-label={
+          tactical()
+            ? 'Tactical view of Vega. Drag to turn, scroll or pinch to zoom.'
+            : 'Vega in Sol. Drag to orbit, scroll to zoom, or use arrows and plus or minus.'
+        }
       />
       <div class="sd-window" ref={(el) => (frame = el)}>
+        <canvas class="sd-scope" ref={(el) => (scope = el)} aria-hidden="true" />
         <button
           ref={(el) => (beacon = el)}
+          tabindex={tactical() ? -1 : 0}
+          aria-hidden={tactical() ? 'true' : undefined}
           class="sd-beacon"
           hidden={!snapshot() || courseView() || !s().course || (!planning() && phase() === 'arrived')}
           aria-label="Show destination on course"
-          onClick={() => setMap(true)}
+          onClick={() => camera('course')}
         >
           <Show when={snapshot()}>
             <span class="sd-reticle">
@@ -264,6 +285,10 @@ export function ShipDeck() {
         <Show when={snapshot() && courseView() && s().course}>
           {(course) => <CoursePlot status={s()} course={course()} select={select} />}
         </Show>
+      </div>
+      <div class="sd-radii" hidden={!tactical()}>
+        <small>Radius</small>
+        <span ref={(el) => (readout = el)} />
       </div>
       <Show when={snapshot()} fallback={<span class="sd-loading">Acquiring Earth orbit…</span>}>
         <header class="sd-id">
@@ -299,16 +324,17 @@ export function ShipDeck() {
           }
         >
           <div class="sd-modes" role="group" aria-label="Camera">
-            <button
-              aria-pressed={!courseView() ? 'true' : 'false'}
-              onClick={() => {
-                setMap(false);
-                view?.reset();
-              }}
-            >
+            <button aria-pressed={!courseView() && !tactical() ? 'true' : 'false'} onClick={() => camera('ship')}>
               <Glyph name="ship" size={16} /> Ship
             </button>
-            <button aria-pressed={courseView() ? 'true' : 'false'} disabled={!s().course} onClick={() => setMap(true)}>
+            <button aria-pressed={tactical() ? 'true' : 'false'} onClick={() => camera('tactical')}>
+              <Glyph name="radar" size={16} /> Tactical
+            </button>
+            <button
+              aria-pressed={courseView() ? 'true' : 'false'}
+              disabled={!s().course}
+              onClick={() => camera('course')}
+            >
               <Glyph name="route" size={16} /> Course
             </button>
           </div>
@@ -323,12 +349,69 @@ export function ShipDeck() {
               <button aria-label="Recenter ship" title="Recenter ship" onClick={() => view?.reset()}>
                 <Glyph name="focus" />
               </button>
+              <Show when={tactical()}>
+                <div class="sd-projection" role="group" aria-label="Range scale">
+                  <button
+                    aria-pressed={!linear() ? 'true' : 'false'}
+                    title="Logarithmic range scale"
+                    onClick={() => {
+                      setLinear(false);
+                      wake();
+                    }}
+                  >
+                    Log
+                  </button>
+                  <button
+                    aria-pressed={linear() ? 'true' : 'false'}
+                    title="Linear range scale"
+                    onClick={() => {
+                      setLinear(true);
+                      wake();
+                    }}
+                  >
+                    Linear
+                  </button>
+                </div>
+                <button
+                  class="sd-range-button"
+                  aria-expanded={rangesOpen() ? 'true' : 'false'}
+                  onClick={() => setRangesOpen(!rangesOpen())}
+                >
+                  Ranges <Glyph name={rangesOpen() ? 'down' : 'up'} size={14} />
+                </button>
+                <Show when={rangesOpen()}>
+                  <div class="sd-ranges" role="group" aria-label="Fit range to view">
+                    <small>Fit range to view</small>
+                    <For each={rings}>
+                      {(ring) => (
+                        <button
+                          onClick={() => {
+                            view?.fitRange(ring.km);
+                            setRangesOpen(false);
+                          }}
+                        >
+                          <i style={{ color: ring.color }} />
+                          {ring.label}
+                          <span>{ring.km.toLocaleString('en-US')} km</span>
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </Show>
+              </Show>
             </div>
           </Show>
         </Show>
 
         <Show when={planning()}>
-          <button class="sd-open" aria-expanded={open() ? 'true' : 'false'} onClick={() => setOpen(!open())}>
+          <button
+            class="sd-open"
+            aria-expanded={open() ? 'true' : 'false'}
+            onClick={() => {
+              setRangesOpen(false);
+              setOpen(!open());
+            }}
+          >
             <Glyph name="radar" /> In Reach <span>{targets().length}</span>
           </button>
           <Show when={open()}>

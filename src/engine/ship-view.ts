@@ -25,7 +25,10 @@ import { spinAxis } from '../lib/astro/frames';
 import type { Body } from '../lib/astro/types';
 import { Attitude } from '../lib/flight/attitude';
 import { orient } from '../lib/flight/simulation';
-import { initialDesign } from '../lib/flight/shipyard';
+import { PD_RANGE } from '../lib/flight/defense';
+import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
+import { dialRadius, drawTactical, markerSize, smooth, tacticalProjection, toward, vega } from './ship-tactical';
+import { mixScale } from './map-scale';
 import { OrbitInput } from './camera';
 import { lunarSurface } from './globe';
 import { makeShip } from './hull';
@@ -143,18 +146,52 @@ function planet(body: Body, wake: () => void) {
 
 /** Keep the camera near the mesh. Project each body along its actual bearing
  * from the ship with radius/distance preserved, even at interplanetary range. */
-export function shipView(canvas: HTMLCanvasElement, frame: HTMLElement, beacon: HTMLElement, wake: () => void) {
+export function shipView(
+  canvas: HTMLCanvasElement,
+  frame: HTMLElement,
+  beacon: HTMLElement,
+  scope: HTMLCanvasElement,
+  readout: HTMLElement,
+  wake: () => void,
+) {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   const pixelRatio = Math.min(2, window.devicePixelRatio);
   renderer.setPixelRatio(pixelRatio);
   const scene = new Scene();
   const camera = new PerspectiveCamera(48, 1, 0.02, 100);
   const input = new OrbitInput(canvas, wake);
+  // Save each view's controls before handing the input to the other view.
+  // Tactical uses kilometres to the outer dial and looks down from +Z.
+  let overhead = false;
+  let transition = 0;
+  let linearMix = 0;
+  let linearScale = false;
+  const close = { azimuth: 0.68, polar: 1.1, distance: 1 };
+  const wide = { azimuth: 0, polar: 1, distance: PULSE_RANGE };
+  function switchCamera(next: boolean) {
+    if (overhead === next) return;
+    overhead = next;
+    const pose = next ? wide : close;
+    const previous = next ? close : wide;
+    previous.azimuth = input.azimuth;
+    previous.polar = input.polar;
+    previous.distance = input.distance;
+    input.minDistance = next ? PD_RANGE : 0.65;
+    input.maxDistance = next ? PULSE_RANGE * 2 : 3.5;
+    input.zoomSpeed = next ? 2 : 1;
+    input.setAngles(pose.azimuth, pose.polar);
+    input.setDistance(pose.distance);
+  }
   input.minDistance = 0.65;
   input.maxDistance = 3.5;
   function reset() {
-    input.setAngles(0.68, 1.1);
-    input.setDistance(1);
+    if (overhead) {
+      input.setAngles(0, 1);
+      input.zoomTo(linearScale ? QUIET_RANGE : PULSE_RANGE);
+    } else {
+      input.setAngles(0.68, 1.1);
+      input.setDistance(1);
+    }
     wake();
   }
   reset();
@@ -162,7 +199,7 @@ export function shipView(canvas: HTMLCanvasElement, frame: HTMLElement, beacon: 
   const sky = createSky(dot, pixelRatio);
   sky.setOpacity(1);
   scene.add(sky.group);
-  const { ship, plumes } = makeShip(initialDesign(1), '#ffac50', 'display');
+  const { ship, plumes } = makeShip(vega, '#ffac50', 'display');
   ship.scale.setScalar(1 / 360);
   scene.add(ship);
   const light = new SpriteMaterial({
@@ -190,6 +227,10 @@ export function shipView(canvas: HTMLCanvasElement, frame: HTMLElement, beacon: 
   const forward = new Vector3(1, 0, 0);
   const bank = new Quaternion().setFromAxisAngle(forward, 0.95);
   const horizon = new Quaternion();
+  const zenith = new Quaternion();
+  const turn = new Quaternion();
+  const to = new Vector3();
+  const from = new Vector3();
   const observer = new ResizeObserver(wake);
   observer.observe(canvas);
   observer.observe(frame);
@@ -197,25 +238,49 @@ export function shipView(canvas: HTMLCanvasElement, frame: HTMLElement, beacon: 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   return {
     reset,
-    zoom: (factor: number) => input.zoomBy(factor),
-    render(s: ShipStatus, dt: number) {
+    zoom: (factor: number) => input.zoomBy(overhead ? factor ** 3 : factor),
+    fitRange(km: number) {
+      if (overhead) input.zoomTo(km);
+    },
+    render(s: ShipStatus, dt: number, tactical: boolean, linear: boolean) {
       const w = canvas.clientWidth,
         h = canvas.clientHeight;
       if (!w || !h) return false;
       if (canvas.width !== Math.floor(w * pixelRatio) || canvas.height !== Math.floor(h * pixelRatio))
         renderer.setSize(w, h, false);
-      const moving = input.update(dt);
-      const { polar, distance } = input;
+      switchCamera(tactical);
+      if (linearScale !== linear) {
+        linearScale = linear;
+        if (tactical) input.zoomTo(linear ? QUIET_RANGE : PULSE_RANGE);
+      }
+      const moving = input.update(reduced.matches ? 10 : dt);
+      const fw = frame.clientWidth,
+        fh = frame.clientHeight;
+      if (!fw || !fh) return false;
+      const goal = tactical ? 1 : 0;
+      const scaleGoal = linear ? 1 : 0;
+      transition = toward(transition, goal, reduced.matches ? 1 : dt / 0.95);
+      linearMix = toward(linearMix, scaleGoal, reduced.matches ? 1 : dt / 0.4);
+      const blend = smooth(transition);
+      const orbit = tactical ? close : input;
+      const top = tactical ? input : wide;
+      const dial = tacticalProjection(
+        dialRadius(scope.clientWidth, scope.clientHeight),
+        top.distance,
+        top.azimuth,
+        smooth(linearMix),
+      );
+      const { polar, distance } = orbit;
       const flight = s.planning && !s.preview ? s.route[s.legIndex]?.course : s.course;
       // Sweep around the stern during the coast, then hold through the flip.
       const coast = flight
         ? Math.min(1, Math.max(0, (s.state.elapsed - flight.cutoff) / (flight.flip - flight.cutoff)))
         : 0;
-      const azimuth = input.azimuth + (reduced.matches ? 0 : 0.72 * Math.sin(Math.PI * coast));
+      const azimuth = orbit.azimuth + (reduced.matches ? 0 : 0.72 * Math.sin(Math.PI * coast));
       const r = distance * Math.max(1.1, (1.04 * h) / frame.clientWidth);
       // A preview gets its own attitude. A draft at t=0 leaves the live ship in place.
       if (flight) orient(attitude, flight, s.state.elapsed);
-      else attitude.orientation.setFromAxisAngle(north, s.heading).multiply(bank);
+      else attitude.orientation.setFromAxisAngle(north, s.heading).multiply(turn.identity().slerp(bank, 1 - blend));
       const ease = first || reduced.matches ? 1 : 1 - Math.exp(-dt * 7);
       ship.quaternion.slerp(attitude.orientation, ease);
       // Hold the camera through the flip. Near a world, bring its limb into view.
@@ -247,21 +312,37 @@ export function shipView(canvas: HTMLCanvasElement, frame: HTMLElement, beacon: 
         w,
         h,
         w / 2 - frame.offsetLeft - frame.clientWidth / 2,
-        h / 2 - frame.offsetTop - frame.clientHeight / 2,
+        h / 2 - frame.offsetTop - fh / 2 - blend * (scope.offsetTop + (scope.clientHeight - fh) / 2),
         w,
         h,
       );
+      const focal = (h * camera.projectionMatrix.elements[5]) / 2;
+      if (blend > 0) {
+        // Rotate along the shortest arc, dolly out logarithmically and keep
+        // Vega on the same screen point throughout, even on a reversal.
+        zenith.setFromAxisAngle(north, dial.angle);
+        camera.quaternion.slerp(zenith, blend);
+        const height = (focal * (236 / 360)) / Math.max(24, dial.radius * (0.32 - 0.12 * smooth(linearMix)));
+        camera.position.set(0, 0, mixScale(r, height, blend)).applyQuaternion(camera.quaternion);
+      }
       sky.group.position.copy(camera.position);
+      sky.setOpacity(1 - 0.48 * blend);
       camera.updateMatrixWorld();
+      const fade = smooth(Math.max(0, (transition - 0.68) / 0.32));
+      scope.style.opacity = String(fade);
+      beacon.style.opacity = String(1 - smooth(Math.min(1, transition * 2)));
+      if (fade > 0) drawTactical(scope, pixelRatio, dial, s);
+      if (tactical) {
+        const scale = Math.round(dial.reach).toLocaleString('en-US') + ' km';
+        if (readout.textContent !== scale) readout.textContent = scale;
+      }
+
       // Project the bearing, including targets behind us. Keep the off-screen
       // pointer inside the unobstructed part of the window as the camera turns.
       const target = s.bodies.find(({ body }) => body.id === s.target)!;
       const v = navPoint.fromArray(target.position).sub(origin).transformDirection(camera.matrixWorldInverse);
-      const focal = (h * camera.projectionMatrix.elements[5]) / 2;
       const dx = (v.x * focal) / Math.max(1e-6, -v.z),
         dy = (-v.y * focal) / Math.max(1e-6, -v.z);
-      const fw = frame.clientWidth,
-        fh = frame.clientHeight;
       const edge = Math.max(Math.abs(dx) / (fw * 0.38), Math.abs(dy) / (fh * 0.32), 1);
       const px = fw / 2 + dx / edge,
         py = fh / 2 + dy / edge;
@@ -273,7 +354,7 @@ export function shipView(canvas: HTMLCanvasElement, frame: HTMLElement, beacon: 
         delta.fromArray(position).sub(origin);
         const radius = body.radiusKm / delta.length();
         let world = bodies.get(body.id);
-        if (radius < 0.0006) {
+        if (radius < 0.0006 && (blend === 0 || delta.length() > dial.reach * 1.1)) {
           if (world) world.pole.visible = false;
           continue;
         }
@@ -283,8 +364,29 @@ export function shipView(canvas: HTMLCanvasElement, frame: HTMLElement, beacon: 
           scene.add(world.pole);
         }
         world.pole.visible = true;
-        world.pole.position.copy(camera.position).add(delta.setLength(28));
-        world.pole.scale.setScalar(28 * radius);
+        let size = 28 * radius;
+        from.copy(delta).normalize();
+        if (blend > 0) {
+          const p = dial.project(delta.toArray());
+          // Place the original sphere behind Vega at its projected bearing.
+          // Keep the entire planet clear of the camera as the view rotates.
+          const depth = 28;
+          to.set(p.x / focal, -p.y / focal, -1).applyQuaternion(camera.quaternion);
+          const length = to.length();
+          const scale = (markerSize(body.radiusKm, p, dial.radius) * depth) / focal;
+          // Avoid stacking a full-size planet marker on Vega at broad linear scales.
+          const visible =
+            p.r < dial.inner
+              ? smooth(p.r / dial.inner)
+              : 1 - smooth(Math.max(0, Math.min(1, (p.r / dial.radius - 1) * 10)));
+          size += (scale * visible - size) * blend;
+          turn.setFromUnitVectors(from, to.normalize());
+          from.applyQuaternion(horizon.identity().slerp(turn, blend));
+          from.multiplyScalar(1 + (Math.min(length, 1.55) - 1) * blend);
+        }
+        world.pole.position.copy(camera.position).addScaledVector(from, 28);
+        world.pole.scale.setScalar(size);
+        world.pole.visible = size > 1e-5;
         world.rotate(s.jd);
       }
       plumes.visible = s.burn > 0;
@@ -295,7 +397,13 @@ export function shipView(canvas: HTMLCanvasElement, frame: HTMLElement, beacon: 
       }
       for (const lamp of lamps) lamp.scale.setScalar(plumes.visible ? 76 : 45);
       renderer.render(scene, camera);
-      return moving || basis.angleTo(desired) > 0.001 || ship.quaternion.angleTo(attitude.orientation) > 0.001;
+      return (
+        moving ||
+        transition !== goal ||
+        linearMix !== scaleGoal ||
+        basis.angleTo(desired) > 0.001 ||
+        ship.quaternion.angleTo(attitude.orientation) > 0.001
+      );
     },
     dispose() {
       observer.disconnect();
