@@ -1,4 +1,4 @@
-import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 
 import { BeltLayer } from '~/engine/belt-layer';
 import { keyOf } from '~/lib/world/belt';
@@ -53,6 +53,8 @@ import { LivingForces } from './living-forces';
 import { CaptainCard, PortCard, PortList, PowersCard, SolClock } from './panels';
 import { PortForces, TrafficCard } from './TrafficCard';
 import { JobsCard } from './JobsCard';
+import { contactAhead } from './contact';
+import { CHOICES, CHOICE_HINT, CHOICE_LABEL } from '~/lib/world/encounters';
 import { FirstRunGuide } from './FirstRunGuide';
 import { GUIDE, type GuideStep, guideOf, markStep, nextStep, observe } from '~/lib/world/guide';
 import './living.css';
@@ -61,6 +63,8 @@ import './guide.css';
 /** Wide enough for the belt: Pallas reaches 3.4 AU from the Sun. */
 const FRAME_AU = 3.8;
 const AUTOSAVE_MS = 30_000;
+/** A sensor contact drops the clock to an hour a second, so the choice can be made in time. */
+const CONTACT_RATE = 2;
 const LAYERS: Layers = { ...DEFAULT_LAYERS, minor: true, stars: false };
 
 const SIGN_IN_FAILED: Record<string, string> = {
@@ -687,6 +691,19 @@ export function LivingSol() {
     void store?.save();
   };
 
+  // ── Trouble on the way in: choose before the odds roll ──────────────
+  const trouble = createMemo(() => {
+    const c = career();
+    return c ? contactAhead(c, watchJd(), forces, (id) => byPort().get(id)?.level) : null;
+  });
+  /** The trip whose contact already slowed the clock: once a trip, so the captain can hurry it on again. */
+  let slowedFor: number | null = null;
+  createEffect(trouble, (x) => {
+    if (!x || slowedFor === x.trip || !current) return;
+    slowedFor = x.trip;
+    if (current.clock.rateIndex > CONTACT_RATE) setRate(CONTACT_RATE);
+  });
+
   // ── The captain's guide ──────────────────────────────────────────────
   const [guideMin, setGuideMin] = createSignal(false);
   const guide = () => (career() ? guideOf(career()!) : null);
@@ -810,7 +827,33 @@ export function LivingSol() {
                 </button>
               </div>
             </Show>
-            <Show when={!notice() && toast()}>
+            <Show when={!notice() && trouble()}>
+              {(x) => (
+                <div class="lv-contact panel" role="alert">
+                  <p class="lv-kicker">
+                    <Glyph name="radar" size={14} /> Sensor contact
+                  </p>
+                  <p>{x().text}</p>
+                  <div class="lv-choice" role="radiogroup" aria-label="If trouble comes">
+                    <For each={CHOICES}>
+                      {(id) => (
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={(career()?.choice ?? 'fight') === id ? 'true' : 'false'}
+                          disabled={!!busy()}
+                          onClick={() => submit({ kind: 'contract', action: 'choose', id })}
+                        >
+                          {CHOICE_LABEL[id]}
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                  <p class="lv-note">{CHOICE_HINT[career()?.choice ?? 'fight']}</p>
+                </div>
+              )}
+            </Show>
+            <Show when={!notice() && !trouble() && toast()}>
               <div class="lv-away panel" role="status">
                 <Glyph name="jobs" size={16} />
                 <span>{toast()}</span>
@@ -819,7 +862,7 @@ export function LivingSol() {
                 </button>
               </div>
             </Show>
-            <Show when={!notice() && !toast() && awayDays() >= 1 / 24}>
+            <Show when={!notice() && !trouble() && !toast() && awayDays() >= 1 / 24}>
               <div class="lv-away panel" role="status">
                 <Glyph name="calendar" size={16} />
                 <span>
@@ -1118,6 +1161,7 @@ export function LivingSol() {
                   career={c()}
                   jd={watchJd()}
                   forces={forces}
+                  security={(id) => byPort().get(id)?.level}
                   busy={
                     save().status === 'conflict' ? 'Newer save found. Reload before signing.' : loadError() || busy()
                   }
@@ -1147,10 +1191,19 @@ export function LivingSol() {
                   onStartOver={startOver}
                   guideClosed={!!guide()?.closed}
                   onGuide={() => showGuide(false)}
+                  onCommand={submit}
+                  message={jobMessage()}
+                  busy={save().status === 'conflict' ? 'Newer save found. Reload first.' : loadError() || busy()}
                 />
               </Show>
               <Show when={panel() === 'powers'}>
-                <PowersCard standing={c().standing} relations={c().relations} />
+                <PowersCard
+                  standing={c().standing}
+                  relations={c().relations}
+                  jd={watchJd()}
+                  incidents={forces.incidents}
+                  onFocusPort={selectPort}
+                />
               </Show>
               <Show when={panel() === 'port' && port()}>
                 {(id) => (
@@ -1160,6 +1213,7 @@ export function LivingSol() {
                       security={byPort().get(id())}
                       standing={PORTS[id()].owner ? c().standing[PORTS[id()].owner!] : 0}
                       bodyName={bodyName(PORTS[id()].bodyId)}
+                      blockade={forces.incidents.blockadeAt(id(), watchJd())}
                       trade={c().trade}
                       docked={c().ships[index()].dockedAt}
                       onYard={() => showFleet('yard', id())}

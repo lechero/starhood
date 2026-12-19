@@ -146,6 +146,8 @@ export interface Raid {
   guards: Squadron[];
   /** Whether the captain was on patrol there. */
   withPlayer: boolean;
+  /** Whether the captain rode with the crew. */
+  withRider: boolean;
   outcome: RaidOutcome;
   response: Dispatch | null;
   /** Why no task group came, after a raid that succeeded. */
@@ -162,9 +164,11 @@ export interface RaidEffects {
   duties: { port: PortId; from: number; until: number; strength?: number }[];
   /** Crews the captain's hunts drove off, and when. */
   scattered: { crew: string; at: number }[];
+  /** When the captain rode with a crew off a port, and what their ship brought to its strikes. */
+  rides?: { crew: string; port: PortId; from: number; until: number; strength?: number }[];
 }
 
-export const NO_EFFECTS: RaidEffects = { relations: initialRelations(), duties: [], scattered: [] };
+export const NO_EFFECTS: RaidEffects = { relations: initialRelations(), duties: [], scattered: [], rides: [] };
 
 /** A crew's stay off a port, from settling in to its timetabled departure. */
 export interface Lurk {
@@ -333,7 +337,8 @@ export class RaidLog {
     const guards = portGuards(this.schedule.presence(jd).get(port)!);
     const duty = this.onDuty(port, jd);
     const withPlayer = !!duty;
-    const attack = squadronStrength(crew);
+    const ride = this.effects.rides?.find((r) => r.crew === crew.id && r.port === port && r.from <= jd && jd < r.until);
+    const attack = squadronStrength(crew) + (ride ? (ride.strength ?? strengthOf('Courier')) : 0);
     const defence =
       guardStrength(guards) * (withPlayer ? PATROL_EYES : GUARD_EYES) +
       (duty ? (duty.strength ?? strengthOf('Courier')) : 0) +
@@ -351,6 +356,7 @@ export class RaidLog {
       defence,
       guards,
       withPlayer,
+      withRider: !!ride,
       outcome,
       response: null,
       unanswered: null,
