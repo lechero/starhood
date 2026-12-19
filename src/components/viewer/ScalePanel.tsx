@@ -7,6 +7,8 @@ import { SOLAR_WIND_KM_S } from '~/lib/astro/constants';
 import { formatJd } from '~/lib/astro/format';
 import { firstSolarJd, lastSolarJd, solarConditions } from '~/lib/astro/solar-history';
 import { jdFromIso } from '~/lib/astro/time';
+import type { StarField, StarSystem } from '~/lib/astro/types';
+import { ShellDetails } from './ShellDetails';
 
 export interface ViewPreset {
   label: string;
@@ -14,6 +16,8 @@ export interface ViewPreset {
   au: number;
   /** A view of the neighbouring stars, which choosing it should make sure are shown. */
   stars?: boolean;
+  /** The shell layer to reveal, including when a close pair shares the view. */
+  shell?: 'regions' | 'mapClouds';
 }
 
 const DISTANCE = [
@@ -37,7 +41,8 @@ const LAYERS: { key: Exclude<keyof Layers, 'sheetTiltDeg'>; label: string }[] = 
 ];
 
 export function ScalePanel(props: {
-  isSol: boolean;
+  system: StarSystem;
+  field: StarField | null;
   jd: number | null;
   onSeek: (jd: number) => void;
   distance: DistanceMode;
@@ -88,9 +93,10 @@ export function ScalePanel(props: {
       <div class="mt-3 border-t border-line pt-2">
         <For each={LAYERS}>
           {(layer) => (
-            <Show when={layer.key !== 'currentSheet' || props.isSol}>
+            <Show when={props.system.id === 'sol' || (layer.key !== 'currentSheet' && layer.key !== 'minor')}>
               <Toggle
-                label={layer.label}
+                label={layer.key === 'regions' && props.system.id !== 'sol' && props.field
+                  ? 'Astrosphere and Oort cloud' : layer.label}
                 checked={props.layers[layer.key]}
                 onChange={(on) => props.onLayer(layer.key, on)}
               />
@@ -108,6 +114,12 @@ export function ScalePanel(props: {
           )}
         </For>
       </div>
+      <Show when={props.system.id !== 'sol' && props.layers.regions && props.field}>
+        {(field) => (
+          <ShellDetails id={props.system.id} name={props.system.name} stars={props.system.starCount ?? 1}
+            mass={field().focusMass} clouds wind />
+        )}
+      </Show>
     </section>
   );
 }
@@ -131,6 +143,7 @@ function SheetControls(props: {
   const jump = (date: string) => props.onSeek(jdFromIso(date + 'T12:00:00Z'));
   return (
     <div class="mt-1 mb-2 border-l-2 border-pink-400/60 pl-2.5">
+      <p class="mb-2 text-[11px] text-pink-200">The two spirals trace the northern and southern folds of one sheet.</p>
       <Segmented
         label="Current sheet model"
         value={props.history ? 'history' : 'manual'}

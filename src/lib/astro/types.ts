@@ -109,6 +109,12 @@ export interface StarSystem {
   note?: string;
 }
 
+/** A single star's mass in solar units, from the catalog or estimated from photometry. */
+export interface StarMass {
+  solar: number;
+  derived: boolean;
+}
+
 /**
  * The star systems around one system, nearest first, as columns to stay small
  * on the wire. Positions are measured from that system, in parsecs, along the
@@ -118,6 +124,7 @@ export interface StarSystem {
 export interface StarField {
   /** The system these are measured from. */
   focus: string;
+  focusMass: StarMass | null;
   ids: string[];
   names: string[];
   /** x, y, z per star. */
@@ -129,6 +136,8 @@ export interface StarField {
   planets: number[];
   /** Stars per system. */
   stars: number[];
+  /** Null for unresolved multiples and stars without a usable mass. */
+  masses: (StarMass | null)[];
   /** Systems with a known position in the whole catalog. */
   catalogued: number;
 }

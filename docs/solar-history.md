@@ -17,6 +17,8 @@ The two dates sample [NASA's comparison of solar minimum and maximum](https://sc
 
 The rendering approximates the [tilted Parker model](https://angeo.copernicus.org/articles/37/299/2019/). Each radial step adds its travel time using the wind speed at the previous step's estimated launch date. The accumulated age sets the spiral lag and selects an earlier tilt. The outer sheet stops at a data gap. At fast playback the viewer caps the Sun's apparent rotation to prevent strobing.
 
+The bright spirals trace the northern and southern latitude extrema of a single wavy sheet. At each radius those extrema are half a turn apart. Their contrast fades as the tilt approaches zero. [NASA Wind’s illustrations](https://wind.nasa.gov/mfi/hcs/hcs_shape.html) show why this two-sector approximation can miss more complex patterns, including four sectors in a rotation.
+
 The sheet's absolute longitude and detailed geometry are illustrative. A near-Earth wind speed acts as a proxy in all directions. The model omits transient events, stream interactions and complex magnetic topology. It cannot predict crossings or provide live space weather.
 
 ## Refreshing the offline snapshot

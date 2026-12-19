@@ -1,11 +1,14 @@
 import { Show } from 'solid-js';
 
 import { formatNumber } from '~/lib/astro/format';
+import type { MapLayers } from '~/engine/starfield';
+import { ShellDetails } from './ShellDetails';
 import { systemHref, type Neighbour } from './neighbours';
 
 /** A neighbouring star system that has been picked on the map, and the way to go there. */
 export function StarCard(props: {
   star: Neighbour;
+  layers: MapLayers;
   /** The system the distances are measured from. */
   systemName: string;
   travelling: boolean;
@@ -49,6 +52,9 @@ export function StarCard(props: {
         <dt class="text-subtle">Known planets</dt>
         <dd class="tabular text-right text-fg">{props.star.planets || 'None'}</dd>
       </dl>
+
+      <ShellDetails id={props.star.id} name={props.star.name} stars={props.star.stars}
+        mass={props.star.mass} clouds={props.layers.mapClouds} wind={props.layers.mapWind} />
 
       <Show
         when={!props.bundled}

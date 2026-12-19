@@ -89,16 +89,18 @@ export function createCurrentSheet(layout: SystemLayout, omega: number) {
       void main() {
         if (vFade <= 0.0) discard;
         #include <logdepthbuf_fragment>
-        // Highlight the crests and leave the troughs translucent.
+        // One sheet, two extrema per turn. Keep the signed wave for
+        // latitude and colour, and light both folds without a seam at zero.
         float wave = vWave * smoothstep(0.0, 0.18, vSlope);
-        float light = 0.5 + 0.5 * wave;
-        float crest = exp(38.0 * (wave - 1.0));
-        float glow = exp(6.0 * (wave - 1.0));
-        vec3 tint = mix(vec3(0.065, 0.002, 0.105), vec3(0.79, 0.03, 0.28), light);
-        tint += vec3(0.21, 0.10, 0.15) * glow + vec3(0.0, 0.65, 0.45) * crest;
+        float fold = wave * wave;
+        float crest = exp(21.0 * (fold - 1.0));
+        float glow = exp(4.5 * (fold - 1.0));
+        vec3 rose = mix(vec3(0.57, 0.035, 0.54), vec3(0.8, 0.027, 0.24), 0.5 + 0.5 * wave);
+        vec3 tint = mix(vec3(0.12, 0.003, 0.115), rose, fold);
+        tint += vec3(0.19, 0.09, 0.16) * glow + vec3(0.08, 0.67, 0.5) * crest;
         // More folds overlap at solar maximum. Keep the crests visible.
         float shade = 1.0 - 0.45 * smoothstep(0.7, 2.5, vSlope);
-        float alpha = shade * (0.15 + 0.26 * light) + 0.16 * glow + 0.32 * crest;
+        float alpha = shade * (0.18 + 0.17 * fold) + 0.15 * glow + 0.36 * crest;
         gl_FragColor = vec4(tint, uOpacity * vFade * alpha);
         #include <colorspace_fragment>
       }

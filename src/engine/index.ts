@@ -55,14 +55,14 @@ import { createCurrentSheet } from './current-sheet';
 import { FlightLayer, type FlightControls, type FlightSnapshot } from './flight';
 import { LabelLayer, type LabelSpec } from './labels';
 import { regionParticles } from './regions';
-import { StarFieldLayer } from './starfield';
+import { StarFieldLayer, type MapLayers } from './starfield';
 import { createSky } from './sky';
 import { makeCloudTexture, makeCorona, makeGlowTexture, makeRingTexture, makeSurfaceTexture } from './textures';
 
 export type DistanceMode = 'linear' | 'log';
 export type SizeMode = 'true' | 'enlarged';
 
-export interface Layers {
+export interface Layers extends MapLayers {
   orbits: boolean;
   labels: boolean;
   regions: boolean;
@@ -72,7 +72,7 @@ export interface Layers {
   sheetTiltDeg: number;
   grid: boolean;
   minor: boolean;
-  /** Neighbouring star systems, with their names and range rings. */
+  /** Neighbouring stars in the planetary sky. */
   stars: boolean;
 }
 
@@ -92,6 +92,7 @@ export interface EngineSnapshot {
   viewAu: number;
   /** 0 while the view is inside the system, rising to 1 once it is out among the neighbouring stars. */
   neighbourhood: number;
+  mapActive: boolean;
 }
 
 export interface EngineOptions {
@@ -143,7 +144,7 @@ export interface Engine {
   setScale(distance: DistanceMode, size: SizeMode): void;
   setLayers(layers: Layers): void;
   /** Centre on the primary and zoom so a true radius of `au` fills the view. */
-  frameExtent(au: number): void;
+  frameExtent(au: number, padding?: number): void;
   /** Upgrade the bundled nearby stars when the catalog arrives. */
   setStarField(field: StarField): void;
   /** Mark a neighbouring star as selected, or none. */
@@ -274,6 +275,7 @@ export function createEngine(options: EngineOptions): Engine {
   let stars: StarFieldLayer | null = null;
   let starLabelBase = 0;
   let ringLabelBase = 0;
+  let shellLabelBase = 0;
   /** Fades the field in when it arrives after the first frame. */
   let starOpacity = 0;
   /** The stars need re-placing: the distance scale moved, or they have only just arrived. */
@@ -282,6 +284,7 @@ export function createEngine(options: EngineOptions): Engine {
   let starLift = 1;
   /** 0 inside the system, 1 out among its neighbours. */
   let neighbourhood = 0;
+  let mapActive = false;
   let selectedStar = -1;
   let hoverStar = -1;
   /** Where each star was on screen in the last frame: x, y in CSS pixels, NaN when behind the camera. */
@@ -589,7 +592,7 @@ export function createEngine(options: EngineOptions): Engine {
   const hoverTag = makeTag('hover');
   const placeTag = (el: HTMLElement, star: number) => {
     const x = star >= 0 ? starScreen[star * 2] : Number.NaN;
-    if (!stars || !layers.stars || Number.isNaN(x)) {
+    if (!stars || !mapActive || Number.isNaN(x)) {
       if (el.style.display !== 'none') el.style.display = 'none';
       return;
     }
@@ -609,7 +612,7 @@ export function createEngine(options: EngineOptions): Engine {
 
   /** The star drawn nearest a point on screen, within `radius` pixels, or -1. */
   const starAt = (clientX: number, clientY: number, radius: number): number => {
-    if (flight || !stars || !layers.stars || neighbourhood < 0.3) return -1;
+    if (flight || !stars || !mapActive) return -1;
     const rect = viewport.getBoundingClientRect();
     const px = clientX - rect.left;
     const py = clientY - rect.top;
@@ -753,8 +756,11 @@ export function createEngine(options: EngineOptions): Engine {
   // Compress the enormous empty stretches within the system. Outside its
   // last region, extend the radial map linearly so nearby stars retain their
   // relative distances instead of collapsing onto one thin shell.
-  const systemEdge = () =>
-    stars ? Math.min(stars.nearestAu * 0.55, Math.max(layout.extentAu * 1.15, stars.nearestAu * 0.03)) : Infinity;
+  const systemEdge = () => {
+    if (!stars) return Infinity;
+    const extent = Math.max(layout.extentAu, stars.shells.focus.outerAu);
+    return Math.min(stars.nearestAu * 0.55, Math.max(extent * 1.15, stars.nearestAu * 0.03));
+  };
   const displayReach = (au: number) => displayDistance(au, layout.d0, layout.blend.distance, systemEdge());
   const viewReach = (D: number): number => {
     const halfView = D * HALF_FOV_TAN * screenFit(width, height);
@@ -803,6 +809,7 @@ export function createEngine(options: EngineOptions): Engine {
     if (stars) {
       labelLayer.truncate(starLabelBase);
       stars.group.removeFromParent();
+      stars.shells.mesh.removeFromParent();
       disposables.splice(disposables.indexOf(stars), 1);
       stars.dispose();
       setHover(-1);
@@ -810,7 +817,7 @@ export function createEngine(options: EngineOptions): Engine {
     }
     const layer = track(new StarFieldLayer(field, circle));
     stars = layer;
-    frame.add(layer.group);
+    frame.add(layer.group, layer.shells.mesh);
     starScreen = new Float32Array(layer.count * 2).fill(Number.NaN);
     starLabelBase = labelLayer.add(
       layer.labels.map((label) => ({
@@ -833,6 +840,15 @@ export function createEngine(options: EngineOptions): Engine {
         interactive: false,
       })),
     );
+    if (!isSol) {
+      const { cloudReference, outerAu, windReference, windAu } = layer.shells.focus;
+      const edge = (au: number, reference: boolean) =>
+        (reference ? 'Solar reference' : 'Estimate') + ' · ' + formatNumber(Number(au.toPrecision(2))) + ' AU';
+      shellLabelBase = labelLayer.add([
+        { id: 'wind', text: 'Astrosphere · ' + edge(windAu, windReference), kind: 'wind', priority: 6, interactive: false },
+        { id: 'cloud', text: 'Oort cloud · ' + edge(outerAu, cloudReference), kind: 'cloud', priority: 6, interactive: false },
+      ]);
+    }
     starOpacity = immediate ? 1 : 0;
     starsDirty = true;
     wake();
@@ -1019,13 +1035,16 @@ export function createEngine(options: EngineOptions): Engine {
         to > from ? 1 + 1.8 * smoothstep(from, from + 1.2, reachLog) * (1 - smoothstep(to - 1.2, to, reachLog)) : 1;
 
       // At close range keep neighbouring stars far enough away to read as sky.
-      const lift = 1 + 8 * blend.distance * (1 - neighbourhood) ** 2;
+      const lift = 1 + 8 * blend.distance * (1 - smoothstep(0, 0.6, neighbourhood)) ** 2;
       if (starsDirty || Math.abs(lift - starLift) > 1e-4) {
         starLift = lift;
         starsDirty = false;
         stars.remap((au) => displayReach(au) * lift);
       }
     }
+
+    // Keep the map and its controls in sync without flickering around one zoom threshold.
+    mapActive = neighbourhood > 0.6 || (mapActive && neighbourhood >= 0.35);
 
     // 3. Re-centre and scale the scene around the camera target.
     const f3 = focus * 3;
@@ -1071,7 +1090,6 @@ export function createEngine(options: EngineOptions): Engine {
 
     // 4. Bodies, labels, orbits.
     const { pos, radius, nodes } = layout;
-    const stellarMap = layers.stars && neighbourhood > 0.8;
     const mapBoost =
       layout.blend.size *
       (1 - neighbourhood) *
@@ -1118,7 +1136,7 @@ export function createEngine(options: EngineOptions): Engine {
       const host = node.depth > 1 ? nodes[node.parent] : node;
       const minor = host.body.kind === 'comet' || host.body.kind === 'dwarf-planet';
       const hidden =
-        (stellarMap && i !== 0) ||
+        (mapActive && i !== 0) ||
         (!flight && minor && !layers.minor && host.index !== focus && !host.children.includes(focus));
       visual.mesh.visible = !hidden && v.z < 1;
       if (i === 0) {
@@ -1127,7 +1145,7 @@ export function createEngine(options: EngineOptions): Engine {
       }
 
       const onScreen = v.z < 1 && sx > -40 && sx < width + 40 && sy > -20 && sy < height + 20;
-      let wanted = onScreen && !hidden;
+      let wanted = onScreen && !hidden && (!mapActive || layers.mapNames);
       let moonsVisible = true;
       if (node.depth >= 2) {
         // Moons appear once their system has opened up on screen.
@@ -1211,7 +1229,7 @@ export function createEngine(options: EngineOptions): Engine {
     }
 
     // 5. Regions and grid.
-    const showSheet = isSol && !flight && !stellarMap && layers.currentSheet;
+    const showSheet = isSol && !flight && !mapActive && layers.currentSheet;
     if (showSheet && !sheet) {
       sheet = track(createCurrentSheet(layout, visuals[0].spinRate));
       frame.add(sheet.mesh);
@@ -1222,10 +1240,9 @@ export function createEngine(options: EngineOptions): Engine {
       // Share the Sun's phase, including its anti-strobe cap at high time rates.
       if (sheet.mesh.visible) sheet.update(visuals[0].spin, layers.sheetTiltDeg, D, opacity, layers.sheetHistory);
     }
-    regionGroup.visible = !flight && !stellarMap && layers.regions;
-    gridGroup.visible = !flight && !stellarMap && layers.grid;
-    const placeRingLabel = (slot: number, au: number, azimuthDeg: number, enabled: boolean) => {
-      const r = displayReach(au);
+    regionGroup.visible = !flight && !mapActive && layers.regions;
+    gridGroup.visible = !flight && !mapActive && layers.grid;
+    const placeRingLabel = (slot: number, r: number, azimuthDeg: number, enabled: boolean) => {
       const a = azimuthDeg * DEG;
       const x = r * Math.cos(a);
       const y = r * Math.sin(a);
@@ -1246,27 +1263,49 @@ export function createEngine(options: EngineOptions): Engine {
       }
       placeRingLabel(
         regionLabelBase + visual.index,
-        visual.labelAu,
+        layout.display(visual.labelAu),
         305 - visual.index * 9,
         regionGroup.visible && (layers.grid || reachAu > system.regions[visual.index].outerAu * 0.65),
       );
     }
-    gridRings.forEach((ring, n) => placeRingLabel(gridLabelBase + n, ring.au, 22, gridGroup.visible));
+    gridRings.forEach((ring, n) => placeRingLabel(gridLabelBase + n, ring.line.scale.x, 22, gridGroup.visible));
 
     // 6. Neighbouring stars: where each is on screen, and which are named.
     if (stars && flight) {
       stars.group.visible = false;
+      stars.shells.mesh.visible = false;
       selectedTag.style.display = hoverTag.style.display = 'none';
     } else if (stars) {
       const field = stars;
-      const shown = layers.stars && starOpacity > 0;
+      const shown = (mapActive || layers.stars) && starOpacity > 0;
       field.group.visible = shown;
       // The stretch of space in view: as far from the target as the screen's longer side shows.
       // The stretch of space the view is about: out to the screen's sides when it is wide. A tall
       // screen sees much farther up and down than across, and counting all of that would crowd it.
       const aspect = width / height;
       const span = D * HALF_FOV_TAN * (aspect >= 1 ? aspect : Math.sqrt(aspect));
-      field.setView(neighbourhood, starOpacity, renderer.getPixelRatio(), target, span);
+      field.setView({
+        map: neighbourhood, mapActive, opacity: starOpacity, pixelRatio: renderer.getPixelRatio(),
+        target, reach: span, layers, selected: selectedStar >= 0 ? selectedStar : hoverStar,
+        pixelsPerUnit: k * pxPerUnitAtOne,
+      });
+      if (!mapActive) {
+        // Sol already has its own particle cloud and heliopause in the regions layer.
+        if (isSol || !layers.regions) field.shells.mesh.visible = false;
+        else field.shells.showLocal(displayReach, D, starOpacity * (1 - neighbourhood));
+      }
+      if (!isSol) {
+        // Label the projected limb once the camera is centred on the system.
+        const labelEdge = (slot: number, au: number, side: number) => {
+          const ratio = displayReach(au) / D;
+          const px = ratio < 0.75 ? pxPerUnitAtOne * ratio / Math.sqrt(1 - ratio * ratio) : 0;
+          const y = primaryY + side * (px - 16);
+          const ok = regionGroup.visible && focus === 0 && fly.t >= 1 && px > 85 && y > 85 && y < height - 90;
+          labelLayer.place(slot, primaryX - 100, y, 0, ok);
+        };
+        labelEdge(shellLabelBase, field.shells.focus.windAu, 1);
+        labelEdge(shellLabelBase + 1, field.shells.focus.outerAu, -1);
+      }
 
       viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       const m = viewProjection.elements;
@@ -1286,7 +1325,7 @@ export function createEngine(options: EngineOptions): Engine {
         starScreen[i * 2 + 1] = ((-(m[1] * x + m[5] * y + m[9] * z + m[13]) / w) * 0.5 + 0.5) * height;
       }
 
-      const named = shown && neighbourhood > 0.2;
+      const named = shown && mapActive && layers.mapNames;
       // Enough names to read the map by, few enough to still see it. The rest are a hover away.
       labelLayer.cap('stars', Math.round(Math.min(64, Math.max(16, (width * height) / 20_000))));
       for (let n = 0; n < field.labels.length; n++) {
@@ -1307,7 +1346,9 @@ export function createEngine(options: EngineOptions): Engine {
           star !== hoverStar;
         labelLayer.place(starLabelBase + n, sx, sy, field.mapPx[star] / 2 + 3, wanted);
       }
-      field.rings.forEach((ring, n) => placeRingLabel(ringLabelBase + n, ring.au, 200, shown && neighbourhood > 0.8));
+      field.rings.forEach((ring, n) =>
+        placeRingLabel(ringLabelBase + n, ring.line.scale.x, 200, shown && ring.line.visible),
+      );
 
       // Names arrive with the map rather than popping in one by one.
       const fadeNow = Math.min(1, Math.max(0, (neighbourhood - 0.2) / 0.5) * starOpacity).toFixed(2);
@@ -1325,7 +1366,7 @@ export function createEngine(options: EngineOptions): Engine {
       }
     }
 
-    labelLayer.enabled = !flight && layers.labels;
+    labelLayer.enabled = !flight && (mapActive || layers.labels);
     labelLayer.commit(width);
     layoutDirty = false;
 
@@ -1348,7 +1389,7 @@ export function createEngine(options: EngineOptions): Engine {
       reportFlight(flight.snapshot());
     } else if (!flight && (now - lastSnapshot > 120 || scaleSettled)) {
       lastSnapshot = now;
-      options.onSnapshot({ jd, neighbourhood: Math.round(neighbourhood * 100) / 100, ...measureScale(D) });
+      options.onSnapshot({ jd, mapActive, neighbourhood: Math.round(neighbourhood * 100) / 100, ...measureScale(D) });
     }
   };
 
@@ -1615,11 +1656,13 @@ export function createEngine(options: EngineOptions): Engine {
       layers = { ...next };
       wake();
     },
-    frameExtent(au) {
+    frameExtent(au, padding = 1) {
       cancelTravel();
       if (focus !== 0) api.setFocus(layout.nodes[0].body.id);
       // Inside the system, leave room for what is drawn large near the edge; out among the stars, fit the reach itself.
-      const to = () => (au > layout.extentAu * 1.5 ? distanceForReach(au) : frameDistance(au));
+      const to = () => padding !== 1 || au > layout.extentAu * 1.5
+        ? distanceForReach(au) * padding
+        : frameDistance(au);
       if (fly.t < 1) {
         fly.aim = to;
         fly.logTo = Math.log(to());
