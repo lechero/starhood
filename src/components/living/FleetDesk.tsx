@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
+import { haulStatus } from '~/lib/world/outposts';
 import { YardReadout } from './IndustryDesk';
 import { Glyph } from '../ui/icons';
 import { HullDrawing, HullIcon } from '../viewer/HullView';
@@ -379,21 +380,25 @@ export function FleetDesk(props: FleetProps) {
                   <strong>{s().name}</strong>
                   <small>
                     {s().class} ·{' '}
-                    {s().dockedAt
-                      ? PORTS[s().dockedAt!].name
-                      : fleet()[i()].trip
-                        ? '→ ' + PORTS[fleet()[i()].trip!.to].name
-                        : 'Belt run'}
+                    {fleet()[i()].shuttle
+                      ? haulStatus(fleet()[i()].shuttle!)
+                      : s().dockedAt
+                        ? PORTS[s().dockedAt!].name
+                        : fleet()[i()].trip
+                          ? '→ ' + PORTS[fleet()[i()].trip!.to].name
+                          : 'Belt run'}
                   </small>
                 </span>
                 <b>
-                  {fleet()[i()].service
-                    ? fleet()[i()].service!.paused
-                      ? 'Paused'
-                      : 'Auto'
-                    : s().dockedAt
-                      ? 'Docked'
-                      : 'Flight'}
+                  {fleet()[i()].shuttle
+                    ? 'Outpost'
+                    : fleet()[i()].service
+                      ? fleet()[i()].service!.paused
+                        ? 'Paused'
+                        : 'Auto'
+                      : s().dockedAt
+                        ? 'Docked'
+                        : 'Flight'}
                 </b>
               </button>
             )}
@@ -427,79 +432,89 @@ export function FleetDesk(props: FleetProps) {
           </Show>
         </dl>
         <Show
-          when={service()}
+          when={!state().shuttle}
           fallback={
-            <button
-              type="button"
-              class="lv-button lv-primary"
-              disabled={!ship().dockedAt || !!state().cargo.length || !!props.busy}
-              onClick={() => props.navigate('route')}
-            >
-              {mining()
-                ? 'Finish Belt run first'
-                : trip()
-                  ? 'Dock to assign a route'
-                  : state().cargo.length
-                    ? 'Sell cargo to assign a route'
-                    : 'Set up trade route'}
-            </button>
+            <p class="lv-note">
+              Automatic ore deliveries · {PORTS[state().shuttle!.buyer].name}. Release the ship at its outpost before
+              trading.
+            </p>
           }
         >
-          {(r) => (
-            <>
-              <div class="fleet-schedule">
-                <For each={r().stops} keyed={false}>
-                  {(stop, i) => (
-                    <div class={{ current: r().index === i }}>
-                      <span>{PORTS[stop().port].name}</span>
-                      <b>
-                        {stop().load === 'auto'
-                          ? optionsFor(stop().port, r().stops[(i + 1) % r().stops.length].port).join(' / ')
-                          : stop().load}
-                      </b>
-                    </div>
-                  )}
-                </For>
-                <p>
-                  {r().paused
-                    ? trip()
-                      ? 'Pausing after this delivery'
-                      : 'Route paused'
-                    : trip()
-                      ? 'In transit · ' + (state().cargo[0]?.good ?? 'Empty')
-                      : r().reason + ' · ' + duration(r().next - props.time)}
-                </p>
-              </div>
-              <div class="fleet-actions">
-                <button
-                  type="button"
-                  class="lv-button"
-                  disabled={!!props.busy}
-                  onClick={() => send(r().paused ? 'resume' : 'pause')}
-                >
-                  {r().paused ? 'Resume route' : 'Pause route'}
-                </button>
-                <button
-                  type="button"
-                  class="lv-button"
-                  disabled={!!trip() || !!props.busy || !r().paused}
-                  title="Pause at a dock to change stops"
-                  onClick={() => props.navigate('route')}
-                >
-                  Edit stops
-                </button>
-              </div>
-              <Show when={!r().paused || trip()}>
-                <p class="lv-note">Edit stops while paused at a dock.</p>
-              </Show>
-              <button type="button" class="lv-link" disabled={!!props.busy} onClick={() => send('cancel')}>
-                {trip() ? 'End route · sell manually' : 'Remove route'}
+          <Show
+            when={service()}
+            fallback={
+              <button
+                type="button"
+                class="lv-button lv-primary"
+                disabled={!ship().dockedAt || !!state().cargo.length || !!props.busy}
+                onClick={() => props.navigate('route')}
+              >
+                {mining()
+                  ? 'Finish Belt run first'
+                  : trip()
+                    ? 'Dock to assign a route'
+                    : state().cargo.length
+                      ? 'Sell cargo to assign a route'
+                      : 'Set up trade route'}
               </button>
-            </>
-          )}
+            }
+          >
+            {(r) => (
+              <>
+                <div class="fleet-schedule">
+                  <For each={r().stops} keyed={false}>
+                    {(stop, i) => (
+                      <div class={{ current: r().index === i }}>
+                        <span>{PORTS[stop().port].name}</span>
+                        <b>
+                          {stop().load === 'auto'
+                            ? optionsFor(stop().port, r().stops[(i + 1) % r().stops.length].port).join(' / ')
+                            : stop().load}
+                        </b>
+                      </div>
+                    )}
+                  </For>
+                  <p>
+                    {r().paused
+                      ? trip()
+                        ? 'Pausing after this delivery'
+                        : 'Route paused'
+                      : trip()
+                        ? 'In transit · ' + (state().cargo[0]?.good ?? 'Empty')
+                        : r().reason + ' · ' + duration(r().next - props.time)}
+                  </p>
+                </div>
+                <div class="fleet-actions">
+                  <button
+                    type="button"
+                    class="lv-button"
+                    disabled={!!props.busy}
+                    onClick={() => send(r().paused ? 'resume' : 'pause')}
+                  >
+                    {r().paused ? 'Resume route' : 'Pause route'}
+                  </button>
+                  <button
+                    type="button"
+                    class="lv-button"
+                    disabled={!!trip() || !!props.busy || !r().paused}
+                    title="Pause at a dock to change stops"
+                    onClick={() => props.navigate('route')}
+                  >
+                    Edit stops
+                  </button>
+                </div>
+                <Show when={!r().paused || trip()}>
+                  <p class="lv-note">Edit stops while paused at a dock.</p>
+                </Show>
+                <button type="button" class="lv-link" disabled={!!props.busy} onClick={() => send('cancel')}>
+                  {trip() ? 'End route · sell manually' : 'Remove route'}
+                </button>
+              </>
+            )}
+          </Show>
         </Show>
         <button type="button" class="lv-button" onClick={() => props.pilot()}>
-          {service() ? 'View ship' : 'Pilot ship'} <Glyph name="right" size={16} />
+          {state().shuttle ? 'Manage outpost' : service() ? 'View ship' : 'Pilot ship'} <Glyph name="right" size={16} />
         </button>
       </Show>
     </section>

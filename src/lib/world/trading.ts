@@ -1,7 +1,18 @@
 import * as v from 'valibot';
 import { SECONDS_PER_DAY as DAY } from '../astro/constants';
 import { GOODS, createMarkets, price, terminals, transponders, type Good, type Bin } from '../economy/traffic';
-import { beltSchema, validBelt, type BeltCommand } from './belt';
+import {
+  BASE,
+  beltSchema,
+  canHaul,
+  keyOf,
+  shuttleSchema,
+  validBelt,
+  validFlight,
+  type BeltCommand,
+  type Outpost,
+  type OutpostCommand,
+} from './belt';
 import { recordsSchema, validRecords } from './trade-records';
 import { produce } from '../economy/production';
 import { buildShips, yardSchema } from './shipbuilding';
@@ -57,6 +68,7 @@ const vesselState = v.object({
   cargo: cargoSchema,
   trip: v.nullable(plan),
   service: v.nullable(serviceSchema),
+  shuttle: v.optional(shuttleSchema),
   profit: v.pipe(number, v.integer()),
   delivered: integer,
 });
@@ -112,16 +124,43 @@ export function validTrade(c: Career) {
   for (const [index, state] of save.fleet.entries()) {
     const ship = c.ships[index],
       spec = registry[ship.class];
-    const { cargo, trip, service } = state;
+    const { cargo, trip, service, shuttle } = state;
     if (
       state.id !== ship.id ||
       loadTonnes(cargo) > spec.hold ||
       new Set(cargo.map((c) => c.good)).size !== cargo.length ||
       ship.fuelKg > spec.tank * 1000 ||
-      (!!trip || save.belt?.run?.shipId === ship.id) === !!ship.dockedAt ||
+      (!!trip || (!!shuttle && shuttle.phase !== 'berth') || save.belt?.run?.shipId === ship.id) === !!ship.dockedAt ||
       (trip && (trip.at > time || trip.arrival <= time || trip.drive > ship.drive))
     )
       return false;
+    if (shuttle) {
+      const { phase, site, flight, from, limit, next, lot } = shuttle;
+      const outpost = save.belt?.outposts?.find((s) => keyOf(s) === site);
+      if (
+        !outpost ||
+        !canHaul(ship.class) ||
+        trip ||
+        service ||
+        limit > spec.hold ||
+        lot > limit ||
+        next <= time ||
+        !!flight !== (phase === 'pickup' || phase === 'delivery') ||
+        (flight &&
+          (flight.arrival !== next ||
+            flight.drive > ship.drive ||
+            flight.startFuel !== spec.tank * 1000 ||
+            !validFlight(flight, time))) ||
+        (!flight && next > time + 3 * DAY) ||
+        (phase === 'berth' ? ship.dockedAt !== from || lot !== 0 : !lot)
+      )
+        return false;
+      if (phase === 'delivery') {
+        if (cargo.length !== 1 || cargo[0].good !== 'Ore' || cargo[0].tonnes !== lot || cargo[0].cost !== 0)
+          return false;
+        bins[terminalIndex(shuttle.buyer)].find((b) => b.good === 'Ore')!.inbound += lot;
+      } else if (cargo.length) return false;
+    }
     if (!service) continue;
     if (routeIssue(service, ship.class, ship.drive) || service.index >= service.stops.length) return false;
     const here = service.stops[service.index],
@@ -147,6 +186,14 @@ export function validTrade(c: Career) {
         buyer.inbound += item.tonnes;
       }
     }
+  }
+  for (const site of save.belt?.outposts ?? []) {
+    if (availableOre(site, save.fleet) < 0) return false;
+    const flying = save.fleet.reduce(
+      (t, s) => t + (s.shuttle?.site === keyOf(site) && s.shuttle.phase === 'delivery' ? s.shuttle.lot : 0),
+      0,
+    );
+    if (site.remaining + site.stock + site.sold + flying !== site.initial) return false;
   }
   const ids = new Set<number>();
   for (const [id, , ready] of save.docks) {
@@ -185,12 +232,31 @@ export function validTrade(c: Career) {
 
 export type TradeOrder = { kind: 'buy' | 'sell'; port: PortId; good: Good; tonnes: number; total: number };
 export type LaunchOrder = { kind: 'fly'; from: PortId; to: PortId; drive: number; longCoast: boolean };
-export type Command = ((TradeOrder | LaunchOrder) & { shipId?: string }) | FleetCommand | BeltCommand;
+export type Command = ((TradeOrder | LaunchOrder) & { shipId?: string }) | FleetCommand | BeltCommand | OutpostCommand;
+
+// A pickup reserves ore at the site. Only a loaded departure reserves
+// capacity at the buyer. Simultaneous launches cannot sell the same lot.
+export function availableOre(site: Outpost, fleet: Freight[]) {
+  return fleet.reduce(
+    (n, s) =>
+      n -
+      (s.shuttle?.site === keyOf(site) && (s.shuttle.phase === 'pickup' || s.shuttle.phase === 'loading')
+        ? s.shuttle.lot
+        : 0),
+    site.stock + site.remaining,
+  );
+}
+
+export function cargoPlan(s: Freight): Pick<Trip, 'from' | 'to' | 'arrival'> | null {
+  if (s.shuttle?.phase === 'delivery') return { from: BASE, to: s.shuttle.buyer, arrival: s.shuttle.next };
+  return s.trip;
+}
 
 export function inboundFreight(save: TradeSave, exclude?: string) {
-  return save.fleet.flatMap((s) =>
-    s.id !== exclude && s.service && s.trip ? s.cargo.map((item) => ({ ...item, plan: s.trip! })) : [],
-  );
+  return save.fleet.flatMap((s) => {
+    const plan = cargoPlan(s);
+    return s.id !== exclude && (s.service || s.shuttle) && plan ? s.cargo.map((item) => ({ ...item, plan })) : [];
+  });
 }
 
 export function marketsFor(save: TradeSave) {
