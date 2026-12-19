@@ -158,7 +158,8 @@ export interface Raid {
 export interface RaidEffects {
   relations: Relations;
   /** The captain on patrol at a port, from when until when. */
-  duties: { port: PortId; from: number; until: number }[];
+  /** When the captain was on watch where, and what their ship brought to a fight. */
+  duties: { port: PortId; from: number; until: number; strength?: number }[];
   /** Crews the captain's hunts drove off, and when. */
   scattered: { crew: string; at: number }[];
 }
@@ -319,7 +320,7 @@ export class RaidLog {
   }
 
   private onDuty(port: PortId, jd: number) {
-    return this.effects.duties.some((d) => d.port === port && d.from <= jd && jd < d.until);
+    return this.effects.duties.find((d) => d.port === port && d.from <= jd && jd < d.until);
   }
 
   private strike(lurk: Lurk, k: number, jd: number) {
@@ -330,11 +331,12 @@ export class RaidLog {
     const kind = pick(roll, TRAFFIC[port] ?? FALLBACK);
     const victim = { ...kind, name: pick(roll, MERCHANT_NAMES) };
     const guards = portGuards(this.schedule.presence(jd).get(port)!);
-    const withPlayer = this.onDuty(port, jd);
+    const duty = this.onDuty(port, jd);
+    const withPlayer = !!duty;
     const attack = squadronStrength(crew);
     const defence =
       guardStrength(guards) * (withPlayer ? PATROL_EYES : GUARD_EYES) +
-      (withPlayer ? strengthOf('Courier') : 0) +
+      (duty ? (duty.strength ?? strengthOf('Courier')) : 0) +
       strengthOf(victim.hull);
     const odds = roll();
     const outcome: RaidOutcome =

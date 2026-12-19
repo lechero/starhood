@@ -377,3 +377,16 @@
 @media (min-width: 760px) and (max-width: 900px) {
   .lv-viewer .sh-tools .sh-tool svg { display: none; }
 }
+
+/* Charters: the legs in order, the one under way marked. Your ship: strength and refits. */
+.lv-legs { display: flex; flex-direction: column; gap: 3px; margin: 2px 0 0; padding: 0; list-style: none; counter-reset: leg; }
+.lv-legs li { display: grid; grid-template-columns: 18px 1fr; column-gap: 6px; font-size: 12px; color: var(--color-muted); counter-increment: leg; }
+.lv-legs li::before { content: counter(leg); grid-row: span 2; align-self: start; width: 16px; height: 16px; margin-top: 1px; border-radius: 50%; font: 600 10px/16px var(--font-mono); text-align: center; color: var(--color-subtle); background: rgb(255 255 255 / 0.06); }
+.lv-legs li[data-state=now] { color: var(--color-fg); }
+.lv-legs li[data-state=now]::before { color: #071626; background: var(--color-accent); }
+.lv-legs li[data-state=done]::before { content: '✓'; color: #7fe0a8; }
+.lv-legs .lv-note { font-size: 11px; }
+.lv-fit { display: flex; flex-direction: column; gap: 7px; }
+.lv-fit-ship { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+.lv-fit-ship > span { font-size: 12px; color: var(--color-muted); }
+.lv-job[data-fitted] { opacity: 0.7; }
