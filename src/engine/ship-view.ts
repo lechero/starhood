@@ -42,6 +42,7 @@ import {
 } from './ship-tactical';
 import {
   drawSolar,
+  SHIP_MAX,
   solarFrame,
   SOLAR_FIT,
   SOLAR_MAX,
@@ -53,7 +54,7 @@ import {
 import { mixScale } from './map-scale';
 import { OrbitInput } from './camera';
 import { eclipticGrid, flipJets } from './ship-effects';
-import { overheadPose, TransitCamera } from './ship-transit';
+import { overheadPose, shipOrbit, TransitCamera } from './ship-transit';
 import { lunarSurface } from './globe';
 import { makeShip } from './hull';
 import { createSky } from './sky';
@@ -224,6 +225,7 @@ export function shipView(
   const scene = new Scene();
   const camera = new PerspectiveCamera(48, 1, 0.02, 100);
   const input = new OrbitInput(canvas, wake);
+  input.minPolar = 0;
   // Save each view's controls before handing the input to the other view.
   // Tactical uses kilometres to the outer dial and looks down from +Z.
   let mode: ShipCamera = 'ship';
@@ -232,18 +234,20 @@ export function shipView(
   let solarTransition = 0;
   let linearMix = 0;
   let linearScale = false;
-  const close = { azimuth: 0.68, polar: 1.1, distance: 1 };
-  const cinema = { azimuth: 0, polar: Math.PI / 2, distance: 1 };
-  const wide = { azimuth: 0, polar: 1, distance: PULSE_RANGE };
+  let heading = 0;
+  const defaultCinema = { azimuth: 0, polar: Math.PI / 2, distance: 1 };
+  const defaultDial = { azimuth: 0, polar: 1, distance: PULSE_RANGE };
+  const close = { azimuth: 0, polar: 0, distance: 1 };
+  const cinema = { ...defaultCinema };
+  const wide = { ...defaultDial };
   // Remember the last dial setting for both a shortcut and a continuous zoom.
   let returnRange = PULSE_RANGE;
-  const hullFocused = () => mode === 'tactical' && Math.round(input.requestedDistance) < PD_RANGE;
-  function toggleHull() {
-    if (mode === 'tactical') input.zoomTo(hullFocused() ? returnRange : HULL_RANGE);
+  function zoomToShip() {
+    if (mode === 'tactical') input.zoomTo(HULL_RANGE);
   }
   const poses = { ship: close, cinematic: cinema, tactical: wide, solar: wide };
   let solarDistance = SOLAR_FIT;
-  function switchCamera(next: ShipCamera) {
+  function switchCamera(next: ShipCamera, zoom = false) {
     if (mode === next) return;
     const pose = poses[next];
     const previous = poses[mode];
@@ -251,17 +255,34 @@ export function shipView(
     previous.polar = input.polar;
     if (mode === 'solar') solarDistance = input.distance;
     else previous.distance = input.distance;
+    // A zoom crosses scale boundaries in the current ecliptic frame. A tab
+    // selection or a Cinematic toggle can still restore a saved manual orbit.
+    if (zoom && mode === 'tactical' && next === 'ship') {
+      close.azimuth = wide.azimuth;
+      close.polar = 0;
+      close.distance = 1;
+    }
+    if (next === 'tactical' && mode !== 'solar') {
+      if (zoom) wide.azimuth = input.azimuth;
+      wide.distance = returnRange;
+    }
     // Refit on entry without changing the outgoing chart during a reversal.
     if (next === 'solar' && solarTransition === 0) solarDistance = SOLAR_FIT;
     mode = next;
     input.minDistance = next === 'solar' ? SOLAR_MIN : next === 'tactical' ? HULL_RANGE : 0.65;
-    input.maxDistance = next === 'solar' ? SOLAR_MAX : next === 'tactical' ? PULSE_RANGE * 2 : 3.5;
+    input.maxDistance = next === 'solar' ? SOLAR_MAX : next === 'tactical' ? PULSE_RANGE * 2 : SHIP_MAX;
     input.zoomSpeed = next === 'tactical' ? 2 : 1;
     input.setAngles(pose.azimuth, pose.polar);
     input.setDistance(next === 'solar' ? solarDistance : pose.distance);
   }
   input.minDistance = 0.65;
-  input.maxDistance = 3.5;
+  input.maxDistance = SHIP_MAX;
+  function recenterShip() {
+    // Choose a three-quarter view once. Subsequent heading changes leave
+    // the camera fixed in the ecliptic until the pilot moves it.
+    input.setAngles(heading - 0.38, 0.92);
+    input.setDistance(1);
+  }
   function reset() {
     if (mode === 'cinematic') {
       input.setAngles(0, Math.PI / 2);
@@ -269,13 +290,9 @@ export function shipView(
     } else if (mode !== 'ship') {
       input.setAngles(0, 1);
       input.zoomTo(mode === 'solar' ? SOLAR_FIT : linearScale ? QUIET_RANGE : PULSE_RANGE);
-    } else {
-      input.setAngles(0.68, 1.1);
-      input.setDistance(1);
-    }
+    } else recenterShip();
     wake();
   }
-  reset();
   const dot = makeGlowTexture(0.05);
   const sky = createSky(dot, pixelRatio);
   sky.setOpacity(1);
@@ -302,21 +319,14 @@ export function shipView(
   const bodies = new Map<string, ReturnType<typeof planet>>();
   let star: ReturnType<typeof makeSun> | undefined;
   const attitude = new Attitude(0);
-  const physical = new Quaternion();
-  const level = new Quaternion();
   const director = new TransitCamera();
   const shotStart = new Quaternion();
   let tracking: Course | undefined;
   let cue = 1;
-  const basis = new Quaternion();
-  const desired = new Quaternion();
   const navPoint = new Vector3();
   const north = new Vector3(0, 0, 1);
-  const side = new Vector3(0, 1, 0);
   const delta = new Vector3();
   const origin = new Vector3();
-  const forward = new Vector3(1, 0, 0);
-  const bank = new Quaternion().setFromAxisAngle(forward, 0.95);
   const horizon = new Quaternion();
   const zenith = new Quaternion();
   const turn = new Quaternion();
@@ -337,7 +347,7 @@ export function shipView(
     if (mode === 'tactical') {
       const box = scope.getBoundingClientRect();
       const distance = Math.hypot(event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2);
-      if (distance <= Math.max(22, box.width * 0.015)) toggleHull();
+      if (distance <= Math.max(22, box.width * 0.015)) zoomToShip();
       return;
     }
     const hit = hitAt(event);
@@ -352,8 +362,17 @@ export function shipView(
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   return {
     reset,
-    hullFocused,
-    toggleHull,
+    resetFlight() {
+      switchCamera('ship');
+      first = true;
+      transition = cinemaTransition = solarTransition = linearMix = 0;
+      linearScale = false;
+      returnRange = PULSE_RANGE;
+      Object.assign(wide, defaultDial);
+      Object.assign(cinema, defaultCinema);
+      wake();
+    },
+    zoomToShip,
     zoom: (factor: number) => input.zoomBy(factor ** (mode === 'tactical' ? 3 : mode === 'solar' ? 2 : 1)),
     fitRange(km: number) {
       if (mode === 'tactical') input.zoomTo(km);
@@ -370,10 +389,12 @@ export function shipView(
       if (!w || !h) return false;
       if (canvas.width !== Math.floor(w * pixelRatio) || canvas.height !== Math.floor(h * pixelRatio))
         renderer.setSize(w, h, false);
+      heading = s.heading;
+      if (first) recenterShip();
       switchCamera(cameraMode);
       const next = zoomCamera(cameraMode, input.requestedDistance);
       if (next !== cameraMode) {
-        switchCamera(next);
+        switchCamera(next, true);
         changeCamera(next);
       }
       const overhead = next === 'tactical' || next === 'solar';
@@ -382,7 +403,7 @@ export function shipView(
         if (next === 'tactical') input.zoomTo(linear ? QUIET_RANGE : PULSE_RANGE);
       }
       const moving = input.update(reduced.matches ? 10 : dt);
-      if (next === 'tactical' && !hullFocused()) returnRange = input.requestedDistance;
+      if (next === 'tactical' && Math.round(input.requestedDistance) >= PD_RANGE) returnRange = input.requestedDistance;
       const fw = frame.clientWidth,
         fh = frame.clientHeight;
       if (!fw || !fh) return false;
@@ -422,63 +443,28 @@ export function shipView(
       }
       cue = toward(cue, 1, reduced.matches || film < 1 ? 1 : dt / 0.7);
       const handoff = smooth(cue);
-      // Sweep around the stern during the coast, then hold through the flip.
-      const coast = flight
-        ? Math.min(1, Math.max(0, (s.state.elapsed - flight.cutoff) / (flight.flip - flight.cutoff)))
-        : 0;
-      const sweep = reduced.matches ? 0 : Math.sin(Math.PI * smooth(coast));
-      const azimuth = orbit.azimuth + 0.72 * sweep;
-      const fit = Math.max(1.1, (1.04 * h) / fw);
-      let r = distance * fit * (1 + 0.08 * sweep);
-      // A preview gets its own attitude. A draft at t=0 leaves the live ship in place.
-      if (flight) orient(attitude, flight, s.state.elapsed);
-      else attitude.orientation.setFromAxisAngle(north, s.heading).multiply(bank);
-      const ease = first || reduced.matches ? 1 : 1 - Math.exp(-dt * 7);
-      physical.slerp(attitude.orientation, ease);
-      // The scope and hull use the same bearing with no pitch, bank or lag.
-      overheadPose(s.heading, level);
-      if (blend === 1) ship.quaternion.copy(level);
-      else
-        ship.quaternion
-          .copy(physical)
-          .slerp(attitude.orientation, film * handoff)
-          .slerp(level, blend);
-      maneuverJets(flight, s.state.elapsed, 1 - blend);
-      // Hold the camera through the flip. Near a world, bring its limb into view.
-      if (flight) {
-        desired.setFromUnitVectors(forward, delta.fromArray(flight.outbound).normalize());
-      } else desired.copy(attitude.orientation);
-      origin.fromArray(s.state.position);
-      let nearest = 0;
-      for (const { body, position } of s.bodies) {
-        delta.fromArray(position).sub(origin);
-        const radius = body.radiusKm / delta.length();
-        if (radius > nearest && radius > 0.06) {
-          nearest = radius;
-          desired.slerp(
-            horizon.setFromUnitVectors(side, delta.normalize()).multiply(bank),
-            Math.min(1, (radius - 0.06) * 5),
-          );
-        }
+      const fit = Math.max(1.1, (1.04 * h) / fw, (0.95 * h) / fh);
+      let r = distance * fit;
+      // The ordinary Ship camera stays where the pilot put it. Only Cinematic
+      // follows the physical bank and pitch through a burn or flip.
+      overheadPose(heading, ship.quaternion);
+      if (film > 0 && flight) {
+        orient(attitude, flight, s.state.elapsed);
+        ship.quaternion.slerp(attitude.orientation, film * (1 - blend));
       }
-      basis.slerp(desired, ease);
+      maneuverJets(flight, s.state.elapsed, 1 - blend);
+      origin.fromArray(s.state.position);
       first = false;
-      camera.position
-        .set(-Math.sin(azimuth) * Math.sin(polar), -Math.cos(azimuth) * Math.sin(polar), Math.cos(polar))
-        .applyQuaternion(basis)
-        .multiplyScalar(r);
-      camera.up.copy(north).applyQuaternion(basis);
-      camera.lookAt(0, 0, 0);
+      shipOrbit(orbit.azimuth, polar, camera.quaternion);
       if (film > 0) {
         let framing = 1.1;
         if (flight) framing = director.frame(flight, s.state.elapsed, camera.quaternion, reduced.matches);
-        else director.orientation.copy(camera.quaternion);
+        else shipOrbit(heading - 1.12, 1.12, director.orientation);
         director.adjust(rig.azimuth, rig.polar);
         if (cue < 1) director.orientation.slerp(shotStart, 1 - handoff);
         camera.quaternion.slerp(director.orientation, film);
         const shotFit = Math.max(0.96, (1.08 * h) / fw, (0.85 * h) / fh);
         r = mixScale(r, framing * shotFit * rig.distance, film);
-        camera.position.set(0, 0, r).applyQuaternion(camera.quaternion);
       }
       camera.setViewOffset(
         w,
@@ -499,8 +485,9 @@ export function shipView(
         else camera.quaternion.slerp(zenith, blend);
         const shipSize = dial.shipSize;
         const height = (focal * (236 / 360)) / (solar ? mixScale(shipSize, solar.size, solarMix) : shipSize);
-        camera.position.set(0, 0, mixScale(r, height, blend)).applyQuaternion(camera.quaternion);
+        r = mixScale(r, height, blend);
       }
+      camera.position.set(0, 0, r).applyQuaternion(camera.quaternion);
       sky.group.position.copy(camera.position);
       sky.setOpacity(layers.stars ? 1 - 0.48 * blend : blend * 0.52);
       grid.visible = layers.grid && blend < 1;
@@ -630,9 +617,7 @@ export function shipView(
         cinemaTransition !== cinemaGoal ||
         cue !== 1 ||
         solarTransition !== solarGoal ||
-        linearMix !== scaleGoal ||
-        basis.angleTo(desired) > 0.001 ||
-        physical.angleTo(attitude.orientation) > 0.001
+        linearMix !== scaleGoal
       );
     },
     dispose() {

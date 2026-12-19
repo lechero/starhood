@@ -12,9 +12,9 @@ Open **Ship** at `/ship` to take Vega from Earth orbit to a lunar station. Drag 
 
 On a phone, the orbit icon opens Starhood navigation and the radar icon opens **In Reach**. Tap the route at the bottom to expand the flight details or scrub a preview. Tap it again to return to the compact controls.
 
-Choose **Cinematic** (the camera icon on a phone) to follow departure, coast, the flip and braking. While planning, **Watch flip** starts a preview just before the turn. The camera holds steady as Vega rotates through the angle needed for this course. The preview stretches the turn to six seconds. An executed course keeps its selected speed.
+In **Ship**, toggle **Cinematic** beside **Layers** to track departure, coast, the flip and braking. Turn it off to return to your manual orbit. While planning, **Watch flip** starts a preview just before the turn. The camera holds steady as Vega rotates through the angle needed for this course. The preview stretches the turn to six seconds. An executed course keeps its selected speed.
 
-Open **Layers** in Ship or Cinematic to toggle the ecliptic grid, destination marker and star field. The grid is a local reference plane parallel to the ecliptic. Each camera keeps its own layer choices while the flight deck is open. In both overhead views the hull stays level and points along Vega's projected heading.
+Open **Layers** to toggle the ecliptic grid, destination marker and star field. The grid is a local reference plane parallel to the ecliptic. Each camera keeps its own layer choices while the flight deck is open. Manual Ship, Tactical and Inner Solar show Vega level on its projected heading. Cinematic follows the full pitch and bank.
 
 Select **Speed** or tap Vega’s speed readout to compare motion relative to the Sun, Moon and planets. The readout follows your departure body until docking unless you choose a reference. Pick a body to use that frame across the flight deck. **Closing** and **Moving away** measure how fast the distance changes. **Sideways** motion also contributes to speed, so a ship in a circular orbit can move quickly at constant range.
 
@@ -22,7 +22,7 @@ The colored curves show speed in km/s. The orange strip shows engine acceleratio
 
 Choose **Tactical** to pull back overhead. Vega stays at the center as you drag to rotate or zoom to change the outer radius. The rings mark point defense, the MAC cannon, passive detection of a quiet contact, missiles and the active sensor pulse. **Log** shows all five on a compressed scale. **Linear** opens at 80,000 km with equal spacing per kilometer. Choose a system under **Ranges** to fit its ring to the dial. The dashed line shows your plan and turns solid when you execute it.
 
-Zoom inside the point-defense ring or tap **Hull** to inspect Vega from above without changing the compass bearing. The hull is enlarged for visibility. **Dial** restores the last tactical range. Tapping the center of the dial also switches between the two scales.
+Zoom all the way in on Tactical, tap **Hull** or tap the dial center to enter **Ship** directly overhead at the same compass bearing. Drag to tilt the camera, or use **Recenter ship** for the standard angle. Zoom all the way out of manual Ship to return to Tactical.
 
 Zoom out past Tactical or choose **Inner Solar** (**Solar** on small screens) to center the view on the Sun. Follow Mercury through Mars along their orbits. Distances are measured from the Sun in astronomical units (AU). Tap a reachable planet or its label to plan a transfer. The cyan circle marks the target now and **Arrival** marks the rendezvous. Earth and the Moon share a marker at this scale. Toggle **Orbits** and **Labels** independently, or zoom back in to see Vega's local ranges.
 
@@ -32,7 +32,9 @@ Zoom out past Tactical or choose **Inner Solar** (**Solar** on small screens) to
 
 Vega saves automatically in this browser, separately from the fleet simulator and Living Sol. Return to `/ship` to resume at the same playback speed. At **1×**, an hour away advances the flight by an hour. **Auto** keeps its cinematic timing, so a lunar transfer usually finishes in about 25 real seconds. Once Vega docks, the clock stops at the berth and the remaining fuel stays in the tank.
 
-Paused flights stay paused. Leaving during a preview or replan preserves the actual ship and its last confirmed order. Clearing this site's browser data removes the save.
+Paused flights stay paused. Leaving during a preview or replan preserves the actual ship and its last confirmed order.
+
+To start over, choose **Reset flight** beside the frigate name or expand the bottom route on mobile. Confirm to replace this browser’s saved flight with a full tank in Earth orbit and the Moon selected. The fleet simulator and Living Sol saves stay intact.
 
 ## Living Sol trading
 

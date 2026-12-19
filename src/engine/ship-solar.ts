@@ -4,8 +4,10 @@ import type { Body } from '../lib/astro/types';
 import { PULSE_RANGE } from '../lib/flight/sensors';
 import { orbit } from './orbit-path';
 import type { ShipStatus } from './ship-session';
+import { HULL_RANGE } from './ship-tactical';
 
 export type ShipCamera = 'ship' | 'cinematic' | 'tactical' | 'solar';
+export const SHIP_MAX = 3.5;
 export const SOLAR_FIT = 1.85 * AU_KM;
 export const SOLAR_MIN = 1.15 * AU_KM;
 export const SOLAR_MAX = 2.8 * AU_KM;
@@ -13,6 +15,9 @@ export const SOLAR_MAX = 2.8 * AU_KM;
 // One zoom-out click from the sensor overview crosses into Inner Solar.
 // The gap in physical scales is intentional. Solar opens with all four orbits in view.
 export function zoomCamera(mode: ShipCamera, requested: number): ShipCamera {
+  // Compare before OrbitInput clamps the request. Allow for the log round trip.
+  if (mode === 'tactical' && requested <= HULL_RANGE + 1e-6) return 'ship';
+  if (mode === 'ship' && requested > SHIP_MAX + 1e-6) return 'tactical';
   if (mode === 'tactical' && requested > 1.9 * PULSE_RANGE) return 'solar';
   if (mode === 'solar' && requested < SOLAR_MIN - 1) return 'tactical';
   return mode;

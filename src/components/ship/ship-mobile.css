@@ -1,7 +1,5 @@
 .sd-menu, .sd-menu-shade, .sd-details { display: none; }
 .sd-open-label { font-weight: inherit; }
-.sd-zoom .sd-hull { width: auto; gap: 5px; padding-inline: 9px; color: var(--cyan); }
-.sd-hull[aria-pressed=true] { background: #193449; }
 
 @media (max-width:950px), (max-height:600px) {
   /* Leave the whole viewport to the flight deck. The orbital icon reveals
@@ -40,13 +38,16 @@
     gap: 1px; padding: 2px; align-items:center;
   }
   .sd-zoom button { min-height: 34px; }
-  .sd-zoom .sd-hull { font-size:12px; }
+  .sd-zoom .sd-hull, .sd-zoom .sd-cinema { font-size:12px; }
   .sd-console {
     inset: auto var(--right) var(--hud-bottom) var(--left);
     min-height:var(--bottom); max-height:calc(100% - var(--hud-bottom) - var(--hud-top));
     border-radius:12px; overflow:auto;
   }
   .sd .sd-console[data-expanded] { z-index:3; background: #071321fa; }
+  .sd-console[data-expanded] .sd-reset {
+    display:flex; grid-column:1 / -1; min-height:36px; border-top:1px solid var(--line); border-radius:0;
+  }
   .sd:has(.sd-console[data-expanded]) .sd-zoom { visibility:hidden; }
   .sd-route { position:relative; padding-right:21px; min-width:0; cursor:pointer; }
   .sd-details {
@@ -142,10 +143,14 @@
   .sd-console:not([data-expanded]):not([data-docked]) .sd-route > i { display:none; }
   .sd-console:not([data-expanded]) .sd-actions .sd-preview svg { display:none; }
 }
+@media (max-width:430px) {
+  .sd-zoom .sd-watch svg { display:none; }
+}
 @media (max-width:380px) {
   .sd { --pad:6px; }
   .sd .sd-zoom button { width:32px; }
-  .sd .sd-zoom .sd-hull, .sd .sd-zoom .sd-projection button, .sd .sd-zoom .sd-range-button, .sd .sd-zoom .sd-watch { width:auto; padding-inline:5px; }
+  .sd-zoom:has(.sd-watch) :is(.sd-cinema,.sd-range-button) svg { display:none; }
+  .sd .sd-zoom .sd-hull, .sd .sd-zoom .sd-projection button, .sd .sd-zoom .sd-range-button, .sd .sd-zoom .sd-watch, .sd .sd-zoom .sd-cinema { width:auto; padding-inline:5px; }
   .sd .sd-zoom .sd-ranges button { width:100%; }
   .sd .sd-id, .sd .sd-data { gap:8px; }
   .sd-data > div + div { padding-left:8px; }
@@ -169,7 +174,7 @@
   .sd .sd-window, .sd[data-plan] .sd-window, .sd[data-map] .sd-window { inset:calc(var(--hud-top) + 40px) calc(var(--right) + 125px) var(--tools) calc(var(--left) + 125px); }
   .sd[data-speed] .sd-window { inset:calc(var(--hud-top) + 50px) var(--right) var(--tools) calc(var(--left) + 145px); }
   .sd .sd-zoom { flex-wrap:wrap; width:120px; }
-  .sd .sd-zoom .sd-hull { width:100%; min-height:26px; }
+  .sd .sd-zoom .sd-hull, .sd .sd-zoom .sd-cinema { width:100%; min-height:26px; }
   .sd .sd-zoom .sd-hull svg { display:none; }
   .sd .sd-zoom .sd-projection { width:100%; }
   .sd .sd-zoom .sd-projection button { flex:1; min-height:27px; padding-inline:4px; }

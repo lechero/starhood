@@ -25,7 +25,7 @@ export class ShipStore {
       this.unreadable = this.last !== null;
       this.report(
         this.unreadable
-          ? 'Could not restore this flight. Launch a new course to replace the save.'
+          ? 'Could not restore this flight. Reset flight or launch a new course to replace the save.'
           : 'Storage unavailable. This flight will not be saved.',
       );
     }
@@ -33,21 +33,36 @@ export class ShipStore {
   }
 
   write(session: ShipSession, atMs: number) {
-    if (this.stopped || (this.unreadable && !session.ship.course)) return;
+    if (this.unreadable && !session.ship.course) return;
+    this.commit(session, atMs);
+  }
+
+  // Replace only this flight, in one write. Keep the current session alive
+  // until the fresh Earth departure is safely stored.
+  reset(wake: () => void, atMs: number) {
+    const fresh = new ShipSession(wake, jdFromUnixMs(atMs));
+    if (this.commit(fresh, atMs)) return fresh;
+    fresh.nav.stopWorker();
+  }
+
+  private commit(session: ShipSession, atMs: number) {
+    if (this.stopped) return false;
     try {
       const storage = this.storage();
       if (storage.getItem(key) !== this.last) {
         this.stopped = true;
         this.report('Flight changed in another tab. Reload to continue from its save.');
-        return;
+        return false;
       }
       const raw = saveShip(session.ship, session.nav, atMs);
       storage.setItem(key, raw);
       this.last = raw;
       this.unreadable = false;
       this.report('');
+      return true;
     } catch {
       this.report('Could not save this flight in this browser.');
+      return false;
     }
   }
 }
