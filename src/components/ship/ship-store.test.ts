@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { sol } from '../../data/sol';
+import { TANK_CAPACITY } from '../../lib/flight/fuel';
 import { planCourse, type Order, type Result } from '../../lib/flight/navigation';
 import { ShipStore } from './ship-store';
 
@@ -60,6 +61,62 @@ it('protects the newer order from a stale tab', () => {
   b.write(stale, 2000);
   expect(storage.getItem()).toBe(original);
   expect(report).toHaveBeenLastCalledWith(expect.stringContaining('another tab'));
+});
+
+it('replaces the saved flight with a full tank and a new Earth departure, even after reload', () => {
+  const { store, storage, report } = setup();
+  const current = store();
+  const session = current.open(() => {}, 1000);
+  session.nav.execute();
+  session.advance(3);
+  current.write(session, 4000);
+  const other = store();
+  const stale = other.open(() => {}, 4000);
+  const fresh = current.reset(() => {}, 5000)!;
+  expect(fresh.ship.epoch).toBeGreaterThan(session.ship.epoch);
+  const clean = storage.getItem();
+  other.write(stale, 6000);
+  expect(storage.getItem()).toEqual(clean);
+  expect(report).toHaveBeenLastCalledWith(expect.stringContaining('another tab'));
+  const restored = store().open(() => {}, 90000);
+  expect(restored.ship.reference.id).toBe('earth');
+  expect(restored.ship.phase).toBe('parked');
+  expect(restored.ship.clock.elapsed).toBe(0);
+  expect(restored.ship.fuel).toBe(TANK_CAPACITY);
+  expect(restored.nav.target).toBe('moon');
+  expect(restored.nav.drive).toBe(1);
+  expect(restored.nav.longCoast).toBe(false);
+  expect(restored.nav.planning).toBe(true);
+});
+
+it('does not let a stale tab reset a newer save', () => {
+  const { store, storage, report } = setup();
+  const stale = store();
+  stale.open(() => {}, 1000);
+  const active = store();
+  const session = active.open(() => {}, 2000);
+  session.nav.execute();
+  active.write(session, 2000);
+  const raw = storage.getItem();
+  expect(stale.reset(() => {}, 3000)).toBeUndefined();
+  expect(storage.getItem()).toBe(raw);
+  expect(report).toHaveBeenLastCalledWith(expect.stringContaining('another tab'));
+});
+
+it('can explicitly replace an unreadable save and keeps it intact if writing fails', () => {
+  const { store, storage, report } = setup('invalid');
+  const log = store();
+  log.open(() => {}, 1000);
+  const setItem = vi.spyOn(storage, 'setItem').mockImplementationOnce(() => {
+    throw new Error('full');
+  });
+  expect(log.reset(() => {}, 2000)).toBeUndefined();
+  expect(storage.getItem()).toBe('invalid');
+  expect(report).toHaveBeenLastCalledWith(expect.stringContaining('Could not save'));
+  expect(log.reset(() => {}, 3000)).toBeDefined();
+  expect(setItem).toHaveBeenLastCalledWith('starhood:ship', expect.any(String));
+  expect(report).toHaveBeenLastCalledWith('');
+  expect(store().open(() => {}, 4000).ship.phase).toBe('parked');
 });
 
 it('keeps an unreadable save until a new flight is explicitly launched', () => {

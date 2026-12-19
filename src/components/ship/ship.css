@@ -29,6 +29,25 @@
 }
 .sd > :not(.sd-space) { position: absolute; z-index: 2; }
 .sd-loading { top: 50%; left: 50%; transform: translate(-50%,-50%); }
+.sd-reset {
+  display: inline-flex; gap: 5px; align-items: center; justify-content: center;
+  pointer-events: auto; color: #b7cde4; border-radius: 6px;
+  font: 500 12px var(--font-sans); letter-spacing: 0; text-transform: none;
+}
+.sd-kicker .sd-reset { margin-block: -6px; min-height: 28px; padding-inline: 5px; }
+.sd-console .sd-reset { display: none; }
+.sd > dialog.sd-reset-dialog {
+  position: fixed; inset: 0; margin: auto;
+  background: #0a1626; color: inherit; border: 1px solid var(--line); border-radius: 16px;
+  width: min(390px, 100vw - 32px); padding: 22px; box-shadow: 0 16px 70px #0009;
+}
+.sd-reset-dialog::backdrop { background: #01060dbd; backdrop-filter: blur(5px); }
+.sd-reset-dialog h2 { font-size: 21px; font-weight: 580; letter-spacing: -.03em; }
+.sd-reset-dialog p { margin: 12px 0 20px; color: #bfcee0; font-size: 14px; line-height: 1.55; }
+.sd-reset-dialog > div { display: flex; gap: 9px; }
+.sd-reset-dialog button { flex: 1; padding-inline: 8px; }
+.sd-reset-dialog .sd-confirm { border-color: #ff958c80; color: #ffb6a9; background: #4a222b; }
+.sd-reset-dialog .sd-confirm:not(:disabled):hover { background: #76323a; }
 .sd-window {
   inset: 76px 0 calc(var(--bottom) + var(--pad)) 0;
   pointer-events: none;
@@ -444,7 +463,9 @@
 }
 
 /* The director's framing and the level reference share the flight deck. */
-.sd-zoom .sd-watch { width: auto; padding: 0 12px; color: var(--cyan); background: #193449; }
+.sd-zoom .sd-cinema, .sd-zoom .sd-watch, .sd-zoom .sd-hull { width:auto; padding:0 10px; gap:5px; }
+.sd-zoom .sd-hull, .sd-zoom .sd-cinema svg { color:var(--cyan); }
+.sd-zoom .sd-cinema[aria-pressed=true], .sd-zoom .sd-watch { color:var(--cyan); background:#193449; }
 .sd-layers { width: min(240px, 100vw - 32px); }
 .sd-switch {
   width: 32px; height: 18px; border: 1px solid #53677d; border-radius: 12px;
@@ -480,11 +501,6 @@
   .sd-zoom .sd-watch { font-size:12px; padding: 0 8px; gap: 4px; }
   .sd-shot { top: 16px; font-size: 10px; padding: 7px 10px; gap: 8px; }
   .sd-shot small { display:none; }
-}
-@media (max-width: 535px), (max-width: 650px) and (max-height:600px) {
-  .sd-cinema-label { display:none; }
-  .sd-modes button[aria-label=Cinematic] svg { display: block; }
-  .sd-modes button[aria-label=Cinematic] { min-width: 32px; }
 }
 @media (max-width: 370px) {
   .sd-zoom .sd-watch svg { display:none; }

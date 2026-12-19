@@ -131,7 +131,7 @@
 @media (max-width:680px) {
   .sd-speed small svg {display:none;}
 }
-@media (max-width: 535px), (max-height:600px) {
+@media (max-width: 380px), (max-height:600px) {
   .sd-modes button[aria-label=Speed] span { display:none; }
   .sd .sd-modes button[aria-label=Speed] svg {display:block;}
   .sd .sd-modes button[aria-label=Speed] {min-width:30px;}
@@ -223,5 +223,5 @@
   .sp-frames button {flex-direction:column;gap:0;}
 }
 @media (max-width:370px) {
-  .sd .sd-modes button[aria-label=Speed],.sd .sd-modes button[aria-label=Cinematic] { min-width:24px; padding-inline:3px; }
+  .sd .sd-modes button[aria-label=Speed] { min-width:24px; padding-inline:3px; }
 }

@@ -36,6 +36,10 @@ const layerNames = [
   ['destination', 'Destination marker'],
   ['stars', 'Star field'],
 ] as const;
+const initialLayers = () => ({
+  ship: { grid: false, destination: true, stars: true },
+  cinematic: { grid: false, destination: false, stars: true },
+});
 const fuel = (kg: number) => (kg / 1000).toFixed(2) + ' t';
 const percent = (kg: number) => ((100 * kg) / TANK_CAPACITY).toFixed(1).replace(/\.0$/, '') + '%';
 function duration(seconds: number) {
@@ -71,6 +75,7 @@ export function ShipDeck() {
   let readout!: HTMLSpanElement;
   let frame!: HTMLDivElement;
   let beacon!: HTMLButtonElement;
+  let resetDialog!: HTMLDialogElement;
   let session!: ShipSession;
   let view: ReturnType<typeof shipView> | undefined;
   const [snapshot, setSnapshot] = createSignal<ShipStatus>();
@@ -84,11 +89,7 @@ export function ShipDeck() {
   const [panelOpen, setPanelOpen] = createSignal(false);
   const [detailsOpen, setDetailsOpen] = createSignal(false);
   const [menuOpen, setMenuOpen] = createSignal(false);
-  const [hullZoom, setHullZoom] = createSignal(false);
-  const [layers, setLayers] = createStore({
-    ship: { grid: false, destination: true, stars: true },
-    cinematic: { grid: false, destination: false, stars: true },
-  });
+  const [layers, setLayers] = createStore(initialLayers());
   const cinematic = () => mode() === 'cinematic' && !fallback();
   const closeMode = () => (cinematic() ? 'cinematic' : 'ship');
   const [open, setOpen] = createSignal(false);
@@ -170,7 +171,6 @@ export function ShipDeck() {
         grid: layers[closeMode()].grid,
         stars: layers[closeMode()].stars,
       });
-    if (active === 'tactical' && view) setHullZoom(view.hullFocused());
     if (moving || current.previewPlaying || !current.paused) wake();
     else last = 0;
   }
@@ -239,13 +239,43 @@ export function ShipDeck() {
     session.nav.refuel();
     refresh();
   }
+  function resetFlight() {
+    resetDialog.close();
+    const now = Date.now();
+    const fresh = store.reset(navigationUpdated, now);
+    if (!fresh) return;
+    session.nav.stopWorker();
+    session = fresh;
+    atMs = now;
+    last = 0;
+    setReference(undefined);
+    setLinear(false);
+    setOrbits(true);
+    setLabels(true);
+    setLayers((draft) => {
+      const defaults = initialLayers();
+      Object.assign(draft.ship, defaults.ship);
+      Object.assign(draft.cinematic, defaults.cinematic);
+    });
+    setOpen(false);
+    setPreview(false);
+    camera('ship');
+    view?.resetFlight();
+    publish();
+  }
+  function navigationUpdated() {
+    updated = true;
+    wake();
+  }
+  const resetButton = () => (
+    <button class="sd-reset" aria-haspopup="dialog" onClick={() => resetDialog.showModal()}>
+      <Glyph name="reset" size={14} /> Reset flight
+    </button>
+  );
 
   onSettled(() => {
     atMs = Date.now();
-    session = store.open(() => {
-      updated = true;
-      wake();
-    }, atMs);
+    session = store.open(navigationUpdated, atMs);
     publish();
     wake();
     const checkpoint = () => store.write(session, atMs);
@@ -264,12 +294,13 @@ export function ShipDeck() {
         if (!dead) setFallback(true);
       });
     const key = (event: KeyboardEvent) => {
+      if (resetDialog?.open) return;
       if (event.key === 'Escape') {
         if (menuOpen()) setMenuOpen(false);
         else if (open()) setOpen(false);
         else if (panelOpen()) setPanelOpen(false);
         else if (detailsOpen()) setDetailsOpen(false);
-        else if (tactical() && hullZoom()) view?.toggleHull();
+        else if (cinematic()) camera('ship');
         else if (preview() || (planning() && s().phase !== 'parked')) cancel();
         else camera(solar() ? 'tactical' : 'ship');
       }
@@ -307,7 +338,7 @@ export function ShipDeck() {
       aria-label="Ship flight deck"
       onPointerDown={(event) => {
         if (panelOpen() && !event.target.closest('.sd-ranges, .sd-range-button')) setPanelOpen(false);
-        if (detailsOpen() && !event.target.closest('.sd-console')) setDetailsOpen(false);
+        if (detailsOpen() && !event.target.closest('.sd-console, .sd-reset-dialog')) setDetailsOpen(false);
       }}
       data-menu={menuOpen()}
       data-plan={!!snapshot() && planning()}
@@ -341,8 +372,8 @@ export function ShipDeck() {
           solar()
             ? 'Inner Solar view. Drag to rotate, zoom in for Tactical, or select a reachable planet.'
             : tactical()
-              ? 'Tactical view of Vega. Drag to turn, scroll or pinch to zoom. Tap the center to switch between the hull and the dial.'
-              : 'Vega in Sol. Drag to orbit, scroll to zoom, or use arrows and plus or minus.'
+              ? 'Tactical view of Vega. Drag to turn. Zoom in or tap the center to enter Ship from above.'
+              : 'Vega in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out of Ship for Tactical.'
         }
       />
       <div class="sd-window" ref={(el) => (frame = el)}>
@@ -428,6 +459,7 @@ export function ShipDeck() {
         <header class="sd-id">
           <div class="sd-kicker">
             <span class="sd-mark" /> FF-01 <b>/</b> Frigate
+            {resetButton()}
           </div>
           <div class="sd-name">
             <h1>Vega</h1>
@@ -475,20 +507,8 @@ export function ShipDeck() {
           }
         >
           <div class="sd-modes" role="group" aria-label="Camera">
-            <button
-              aria-pressed={!courseView() && !overhead() && !cinematic() && !speedView() ? 'true' : 'false'}
-              onClick={() => camera('ship')}
-            >
+            <button aria-pressed={mode() === 'ship' || cinematic() ? 'true' : 'false'} onClick={() => camera('ship')}>
               <Glyph name="ship" size={16} /> Ship
-            </button>
-            <button
-              aria-label="Cinematic"
-              title="Cinematic"
-              aria-pressed={cinematic() ? 'true' : 'false'}
-              onClick={() => camera('cinematic')}
-            >
-              <Glyph name="camera" size={16} />
-              <span class="sd-cinema-label">Cinematic</span>
             </button>
             <button aria-pressed={tactical() ? 'true' : 'false'} onClick={() => camera('tactical')}>
               <Glyph name="radar" size={16} /> Tactical
@@ -554,6 +574,15 @@ export function ShipDeck() {
               </Show>
               <Show when={!overhead()}>
                 <button
+                  class="sd-cinema"
+                  aria-label="Cinematic"
+                  title={cinematic() ? 'Return to manual orbit' : 'Enable cinematic tracking'}
+                  aria-pressed={cinematic() ? 'true' : 'false'}
+                  onClick={() => camera(cinematic() ? 'ship' : 'cinematic')}
+                >
+                  <Glyph name="camera" size={16} /> <span>Cinematic</span>
+                </button>
+                <button
                   class="sd-range-button"
                   aria-expanded={panelOpen() ? 'true' : 'false'}
                   onClick={() => setPanelOpen(!panelOpen())}
@@ -584,20 +613,14 @@ export function ShipDeck() {
                   </div>
                 </Show>
                 <Show when={cinematic() && s().planning && s().course}>
-                  <button class="sd-watch" onClick={watchFlip}>
-                    <Glyph name="reverse" size={14} /> Watch flip
+                  <button class="sd-watch" aria-label="Watch flip" onClick={watchFlip}>
+                    <Glyph name="reverse" size={14} /> <span>Watch flip</span>
                   </button>
                 </Show>
               </Show>
               <Show when={tactical()}>
-                <button
-                  class="sd-hull"
-                  aria-pressed={hullZoom() ? 'true' : 'false'}
-                  title={hullZoom() ? 'Return to tactical range' : 'Zoom to the hull from above'}
-                  onClick={() => view?.toggleHull()}
-                >
-                  <Glyph name="ship" size={15} />
-                  {hullZoom() ? 'Dial' : 'Hull'}
+                <button class="sd-hull" title="Enter Ship from above" onClick={() => view?.zoomToShip()}>
+                  <Glyph name="ship" size={15} /> Hull
                 </button>
                 <div class="sd-projection" role="group" aria-label="Range scale">
                   <button
@@ -900,7 +923,28 @@ export function ShipDeck() {
               </button>
             </Show>
           </div>
+          {resetButton()}
         </section>
+        <dialog
+          ref={(el) => (resetDialog = el)}
+          class="sd-reset-dialog"
+          aria-labelledby="sd-reset-title"
+          aria-describedby="sd-reset-description"
+        >
+          <h2 id="sd-reset-title">Reset Vega’s flight?</h2>
+          <p id="sd-reset-description">
+            This replaces your saved course, position and fuel in this browser. Vega will start in Earth orbit with a
+            full tank and a new course plotted to the Moon. This can’t be undone.
+          </p>
+          <div>
+            <button class="sd-secondary" onClick={() => resetDialog.close()}>
+              Keep flight
+            </button>
+            <button class="sd-secondary sd-confirm" onClick={resetFlight}>
+              Reset flight
+            </button>
+          </div>
+        </dialog>
       </Show>
     </main>
   );

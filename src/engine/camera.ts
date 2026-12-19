@@ -16,6 +16,8 @@ export class OrbitInput {
 
   minDistance = 1e-12;
   maxDistance = 1e12;
+  /** Cameras with an explicit rotation can orbit all the way to the pole. */
+  minPolar = 0.04;
   /** Bumped whenever the user zooms, so automatic framing knows to let go. */
   zoomGeneration = 0;
   /** Multiplies wheel and pinch zoom. The engine raises it across empty stretches of space. */
@@ -59,7 +61,7 @@ export class OrbitInput {
   /** Jump straight to a viewing direction, with no easing. */
   setAngles(azimuth: number, polar: number): void {
     this.azimuth = this.targetAzimuth = azimuth;
-    this.polar = this.targetPolar = Math.min(Math.PI - 0.04, Math.max(0.04, polar));
+    this.polar = this.targetPolar = Math.min(Math.PI - 0.04, Math.max(this.minPolar, polar));
   }
 
   /** True while a pointer is held down on the view. */
@@ -107,7 +109,7 @@ export class OrbitInput {
 
   private rotate(dx: number, dy: number): void {
     this.targetAzimuth += dx * 0.0055;
-    this.targetPolar = Math.min(Math.PI - 0.04, Math.max(0.04, this.targetPolar - dy * 0.0055));
+    this.targetPolar = Math.min(Math.PI - 0.04, Math.max(this.minPolar, this.targetPolar - dy * 0.0055));
     this.wake();
   }
 

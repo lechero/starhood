@@ -65,10 +65,17 @@ export function cinematicStep(c: Course, elapsed: number, dt: number) {
   return dt - slow + slow * rate;
 }
 
-// An overhead hull is a level heading indicator. Pitch and bank belong to
-// the two close cameras. Never feed an interpolated view pose back into flight.
+// The manual views share a level heading. Only the director follows the full
+// flight attitude. Never feed a display pose back into flight.
 export function overheadPose(heading: number, out: Quaternion) {
   return out.setFromAxisAngle(up, heading);
+}
+
+// Rotate about ecliptic north, then tilt around the screen's horizontal axis.
+// Unlike lookAt, this is well-defined at the pole and matches the dial exactly.
+const tilt = new Quaternion();
+export function shipOrbit(azimuth: number, polar: number, out: Quaternion) {
+  return out.setFromAxisAngle(up, azimuth).multiply(tilt.setFromAxisAngle(forward, polar));
 }
 
 export class TransitCamera {
