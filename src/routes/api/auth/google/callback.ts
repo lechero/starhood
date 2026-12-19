@@ -13,6 +13,7 @@ import {
 } from '../../../../server/auth/google';
 import { clearCookie, cookie, isSecure, publicOrigin, readCookie, redirect } from '../../../../server/auth/http';
 import { getDb } from '../../../../server/db/client';
+import { CAREER_PAGE } from '../../../../lib/world/career';
 
 export const GET: APIHandler = async ({ request }) => {
   const secure = isSecure(request);
@@ -20,7 +21,7 @@ export const GET: APIHandler = async ({ request }) => {
   const params = new URL(request.url).searchParams;
   const clearFlow = clearCookie(FLOW_COOKIE, { path: FLOW_PATH, secure });
   const fail = (reason: string) => {
-    const back = new URL(flow?.returnTo ?? '/economy', 'http://local');
+    const back = new URL(flow?.returnTo ?? CAREER_PAGE, 'http://local');
     back.searchParams.set('signin', reason);
     return redirect(back.pathname + back.search, [clearFlow]);
   };

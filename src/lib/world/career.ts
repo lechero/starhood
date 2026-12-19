@@ -17,6 +17,8 @@ import {
 import { PORT_IDS, type PortId } from './ports';
 
 export const CAREER_VERSION = 1;
+/** The page a career is played on, and where sign-in comes back to. */
+export const CAREER_PAGE = '/living';
 
 /**
  * Simulated seconds per real second while you watch. Sol's clock never stops

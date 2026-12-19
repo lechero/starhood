@@ -3,7 +3,7 @@ import { Show, createSignal, onSettled } from 'solid-js';
 
 import { LivingSol } from '~/components/living/LivingSol';
 
-export default function Economy() {
+export default function Living() {
   // The career, its saves and the canvas belong to the browser: mount them once there.
   const [ready, setReady] = createSignal(false);
   onSettled(() => {

@@ -69,7 +69,7 @@ describe('the Google ID token', () => {
 
 describe('the sign-in flow', () => {
   it('round-trips through its cookie and refuses a tampered one', () => {
-    const flow = startFlow('/economy');
+    const flow = startFlow('/living');
     expect(decodeFlow(encodeFlow(flow))).toEqual(flow);
     expect(decodeFlow('garbage')).toBeNull();
     expect(decodeFlow(b64({ state: 1 }))).toBeNull();
@@ -77,7 +77,7 @@ describe('the sign-in flow', () => {
   });
 
   it('asks Google for a PKCE code bound to state and nonce', () => {
-    const flow = startFlow('/economy');
+    const flow = startFlow('/living');
     const url = new URL(authorizeUrl({ clientId: 'client-1', clientSecret: 's' }, flow, 'https://x.test/cb'));
     expect(url.origin + url.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
     expect(Object.fromEntries(url.searchParams)).toMatchObject({
@@ -98,9 +98,9 @@ describe('HTTP helpers', () => {
   const request = (headers: Record<string, string>) => new Request('http://10.0.0.5:3000/api/career', { headers });
 
   it('only returns to paths on this site', () => {
-    expect(safeReturnTo('/economy?x=1')).toBe('/economy?x=1');
-    for (const bad of ['https://evil.example', '//evil.example', '/\\evil.example', 'economy', '', null]) {
-      expect(safeReturnTo(bad)).toBe('/economy');
+    expect(safeReturnTo('/living?x=1')).toBe('/living?x=1');
+    for (const bad of ['https://evil.example', '//evil.example', '/\\evil.example', 'living', '', null]) {
+      expect(safeReturnTo(bad)).toBe('/living');
     }
   });
 

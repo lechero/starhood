@@ -1,4 +1,4 @@
-// GET /api/auth/google?returnTo=/economy — leave for Google's sign-in page.
+// GET /api/auth/google?returnTo=/living — leave for Google's sign-in page.
 import type { APIHandler } from 'filesystem-routing/api';
 
 import {

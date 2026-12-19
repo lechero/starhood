@@ -1,7 +1,7 @@
 // Where a career is kept, from the browser's side. Signed out, it lives in
 // this browser. Signed in, it lives in the player's account; the first time
 // they sign in, the career they were playing as a guest moves there.
-import { type Career, newCareer, parseCareer } from '~/lib/world/career';
+import { CAREER_PAGE, type Career, newCareer, parseCareer } from '~/lib/world/career';
 
 export interface SessionInfo {
   user: { name: string | null; email: string | null; picture: string | null } | null;
@@ -49,7 +49,7 @@ export function writeGuest(career: Career) {
   }
 }
 
-export const signInHref = (returnTo = '/economy') => `/api/auth/google?returnTo=${encodeURIComponent(returnTo)}`;
+export const signInHref = (returnTo = CAREER_PAGE) => `/api/auth/google?returnTo=${encodeURIComponent(returnTo)}`;
 
 export async function signInAsTestCaptain() {
   const response = await fetch('/api/auth/dev', { method: 'POST' });

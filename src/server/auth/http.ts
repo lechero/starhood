@@ -1,5 +1,6 @@
 // Small HTTP helpers for the account routes: cookies, the public origin
 // behind the cluster's proxy, and a same-origin check for writes.
+import { CAREER_PAGE } from '../../lib/world/career';
 
 export function readCookie(request: Request, name: string): string | null {
   const header = request.headers.get('cookie');
@@ -61,7 +62,7 @@ export function sameOrigin(request: Request, env?: Record<string, string | undef
 }
 
 /** Only a path on this site: no scheme, no other host, no `//host`. */
-export function safeReturnTo(value: string | null | undefined, fallback = '/economy') {
+export function safeReturnTo(value: string | null | undefined, fallback = CAREER_PAGE) {
   if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return fallback;
   return value;
 }

@@ -86,7 +86,7 @@ export const syncRuns = sqliteTable(
   (t) => [index('sync_runs_source_idx').on(t.source, t.startedAt)],
 );
 
-// ── Accounts and careers (the living Sol at /economy) ─────────────────────
+// ── Accounts and careers (the living Sol at /living) ──────────────────────
 
 /** A player, known by their Google account. */
 export const users = sqliteTable(
