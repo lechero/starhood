@@ -10,6 +10,10 @@ The explorer opens with logarithmic distances and enlarged bodies. Beyond the sy
 
 Open **Ship** at `/ship` to take Vega from Earth orbit to a lunar station. Drag around the hull, scroll or pinch to zoom, and tap the destination marker or **Course** to see where the ship will meet the moving Moon. **Ship** returns to the hull.
 
+Choose **Cinematic** (the camera icon on a phone) to follow departure, coast, the flip and braking. While planning, **Watch flip** starts a preview just before the turn. The camera holds steady as Vega rotates through the angle needed for this course. The preview stretches the turn to six seconds. An executed course keeps its selected speed.
+
+Open **Layers** in Ship or Cinematic to toggle the ecliptic grid, destination marker and star field. The grid is a local reference plane parallel to the ecliptic. Each camera keeps its own layer choices while the flight deck is open. In both overhead views the hull stays level and points along Vega's projected heading.
+
 Choose **Tactical** to pull back overhead. Vega stays at the center as you drag to rotate or zoom to change the outer radius. The rings mark point defense, the MAC cannon, passive detection of a quiet contact, missiles and the active sensor pulse. **Log** shows all five on a compressed scale. **Linear** opens at 80,000 km with equal spacing per kilometer. Choose a system under **Ranges** to fit its ring to the dial. The dashed line shows your plan and turns solid when you execute it.
 
 Zoom out past Tactical or choose **Inner Solar** (**Solar** on small screens) to center the view on the Sun. Follow Mercury through Mars along their orbits. Distances are measured from the Sun in astronomical units (AU). Tap a reachable planet or its label to plan a transfer. The cyan circle marks the target now and **Arrival** marks the rendezvous. Earth and the Moon share a marker at this scale. Toggle **Orbits** and **Labels** independently, or zoom back in to see Vega's local ranges.

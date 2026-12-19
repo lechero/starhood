@@ -1,8 +1,9 @@
-import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { ShipSession, ShipStatus } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
-import { rings } from '~/engine/ship-tactical';
+import { rings, smooth } from '~/engine/ship-tactical';
+import { cinematicStep, flipCue, flipProgress, flipShot } from '~/engine/ship-transit';
 import type { shipView } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { formatDistance, formatJd } from '~/lib/astro/format';
@@ -26,6 +27,11 @@ const phases = {
   braking: 'Braking',
   arrived: 'Docked',
 };
+const layerNames = [
+  ['grid', 'Ecliptic grid'],
+  ['destination', 'Destination marker'],
+  ['stars', 'Star field'],
+] as const;
 const fuel = (kg: number) => (kg / 1000).toFixed(2) + ' t';
 const percent = (kg: number) => ((100 * kg) / TANK_CAPACITY).toFixed(1).replace(/\.0$/, '') + '%';
 function duration(seconds: number) {
@@ -70,7 +76,13 @@ export function ShipDeck() {
   const [linear, setLinear] = createSignal(false);
   const [orbits, setOrbits] = createSignal(true);
   const [labels, setLabels] = createSignal(true);
-  const [rangesOpen, setRangesOpen] = createSignal(false);
+  const [panelOpen, setPanelOpen] = createSignal(false);
+  const [layers, setLayers] = createStore({
+    ship: { grid: false, destination: true, stars: true },
+    cinematic: { grid: false, destination: false, stars: true },
+  });
+  const cinematic = () => mode() === 'cinematic' && !fallback();
+  const closeMode = () => (cinematic() ? 'cinematic' : 'ship');
   const [open, setOpen] = createSignal(false);
   const [fallback, setFallback] = createSignal(false);
   const s = () => snapshot()!;
@@ -112,7 +124,7 @@ export function ShipDeck() {
   function camera(next: ShipCamera | 'course') {
     if (mode() === next && next !== 'course') view?.reset();
     setMode(next);
-    setRangesOpen(false);
+    setPanelOpen(false);
     wake();
   }
   function tick(time: number) {
@@ -126,14 +138,25 @@ export function ShipDeck() {
       // and a reopened page must cover the same distance at the same rate.
       const now = Math.max(atMs, Date.now());
       const running = !current.paused;
-      session.advance(running ? (now - atMs) / 1000 : dt);
+      const step =
+        cinematic() && current.previewPlaying && current.course
+          ? cinematicStep(current.course, current.state.elapsed, dt)
+          : dt;
+      session.advance(running ? (now - atMs) / 1000 : step);
       atMs = now;
       publish();
       if (running && current.paused) store.write(session, atMs);
     }
     const active = mode();
     const moving =
-      !courseView() && view?.render(current, dt, active === 'course' ? 'ship' : active, linear(), orbits(), labels());
+      !courseView() &&
+      view?.render(current, dt, active === 'course' ? 'ship' : active, {
+        linear: linear(),
+        orbits: orbits(),
+        labels: labels(),
+        grid: layers[closeMode()].grid,
+        stars: layers[closeMode()].stars,
+      });
     if (moving || current.previewPlaying || !current.paused) wake();
     else last = 0;
   }
@@ -156,7 +179,7 @@ export function ShipDeck() {
     // Do not commit a different solution if a worker finished between paints.
     if (!s().course || s().course !== session.nav.course || !session.nav.execute()) return;
     setOpen(false);
-    if (!overhead()) setMode('ship');
+    if (mode() === 'course') setMode('ship');
     setPreview(false);
     refresh();
   }
@@ -167,6 +190,16 @@ export function ShipDeck() {
       session.nav.togglePreview();
     } else session.ship.clock.paused = !session.ship.clock.paused;
     refresh(!s().planning);
+  }
+  function watchFlip() {
+    const c = session.nav.course;
+    if (!session.nav.planning || !c) return;
+    view?.reset();
+    setOpen(false);
+    setPreview(true);
+    session.seek(flipCue(c));
+    session.nav.togglePreview();
+    refresh(false);
   }
   function cancel() {
     if (preview()) {
@@ -212,7 +245,7 @@ export function ShipDeck() {
     const key = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         if (open()) setOpen(false);
-        else if (rangesOpen()) setRangesOpen(false);
+        else if (panelOpen()) setPanelOpen(false);
         else if (preview() || (planning() && s().phase !== 'parked')) cancel();
         else camera(solar() ? 'tactical' : 'ship');
       }
@@ -249,12 +282,13 @@ export function ShipDeck() {
       class="sd"
       aria-label="Ship flight deck"
       onPointerDown={(event) => {
-        if (rangesOpen() && !event.target.closest('.sd-ranges, .sd-range-button')) setRangesOpen(false);
+        if (panelOpen() && !event.target.closest('.sd-ranges, .sd-range-button')) setPanelOpen(false);
       }}
       data-plan={!!snapshot() && planning()}
       data-map={!!snapshot() && courseView()}
       data-overhead={overhead()}
       data-solar={solar()}
+      data-cinematic={cinematic()}
     >
       <Show when={saveError()}>
         <p role="alert" class="sd-save-error">
@@ -280,7 +314,13 @@ export function ShipDeck() {
           tabindex={overhead() ? -1 : 0}
           aria-hidden={overhead() ? 'true' : undefined}
           class="sd-beacon"
-          hidden={!snapshot() || courseView() || !s().course || (!planning() && phase() === 'arrived')}
+          hidden={
+            !snapshot() ||
+            courseView() ||
+            !layers[closeMode()].destination ||
+            !s().course ||
+            (!planning() && phase() === 'arrived')
+          }
           aria-label="Show destination on course"
           onClick={() => camera('course')}
         >
@@ -294,6 +334,42 @@ export function ShipDeck() {
         </button>
         <Show when={snapshot() && courseView() && s().course}>
           {(course) => <CoursePlot status={s()} course={course()} select={select} />}
+        </Show>
+        <Show when={snapshot() && cinematic() && !planning() && s().course}>
+          {(course) => {
+            const progress = () => smooth(flipProgress(course(), s().state.elapsed));
+            const degrees = () => flipShot(course()).angle;
+            return (
+              <div class="sd-shot" data-turn={phase() === 'flipping'}>
+                <span class="sd-film">
+                  <Glyph name="camera" size={14} />
+                  {phases[phase()]}
+                </span>
+                <Show
+                  when={phase() === 'flipping'}
+                  fallback={
+                    <span>
+                      {s().burn > 0
+                        ? s().burn.toFixed(2) + ' G'
+                        : docked()
+                          ? 'Velocity matched'
+                          : nextEvent(course(), phase(), s().state.elapsed)}
+                    </span>
+                  }
+                >
+                  <i>
+                    <b style={{ width: 100 * progress() + '%' }} />
+                  </i>
+                  <span>
+                    {Math.round(degrees() * progress())}° / {Math.round(degrees())}°
+                  </span>
+                  <Show when={preview()}>
+                    <small>¼× preview</small>
+                  </Show>
+                </Show>
+              </div>
+            );
+          }}
         </Show>
       </div>
       <div class="sd-radii" hidden={!overhead()}>
@@ -334,8 +410,20 @@ export function ShipDeck() {
           }
         >
           <div class="sd-modes" role="group" aria-label="Camera">
-            <button aria-pressed={!courseView() && !overhead() ? 'true' : 'false'} onClick={() => camera('ship')}>
+            <button
+              aria-pressed={!courseView() && !overhead() && !cinematic() ? 'true' : 'false'}
+              onClick={() => camera('ship')}
+            >
               <Glyph name="ship" size={16} /> Ship
+            </button>
+            <button
+              aria-label="Cinematic"
+              title="Cinematic"
+              aria-pressed={cinematic() ? 'true' : 'false'}
+              onClick={() => camera('cinematic')}
+            >
+              <Glyph name="camera" size={16} />
+              <span class="sd-cinema-label">Cinematic</span>
             </button>
             <button aria-pressed={tactical() ? 'true' : 'false'} onClick={() => camera('tactical')}>
               <Glyph name="radar" size={16} /> Tactical
@@ -391,6 +479,43 @@ export function ShipDeck() {
                   </button>
                 </div>
               </Show>
+              <Show when={!overhead()}>
+                <button
+                  class="sd-range-button"
+                  aria-expanded={panelOpen() ? 'true' : 'false'}
+                  onClick={() => setPanelOpen(!panelOpen())}
+                >
+                  <Glyph name="layers" size={16} /> Layers
+                </button>
+                <Show when={panelOpen()}>
+                  <div class="sd-ranges sd-layers" role="group" aria-label="View layers">
+                    <small>{cinematic() ? 'Cinematic' : 'Ship'} layers</small>
+                    <For each={layerNames}>
+                      {(entry) => (
+                        <button
+                          role="switch"
+                          aria-checked={layers[closeMode()][entry[0]] ? 'true' : 'false'}
+                          onClick={() => {
+                            const key = closeMode();
+                            setLayers((draft) => {
+                              draft[key][entry[0]] = !draft[key][entry[0]];
+                            });
+                            wake();
+                          }}
+                        >
+                          {entry[1]}
+                          <span class="sd-switch" />
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </Show>
+                <Show when={cinematic() && s().planning && s().course}>
+                  <button class="sd-watch" onClick={watchFlip}>
+                    <Glyph name="reverse" size={14} /> Watch flip
+                  </button>
+                </Show>
+              </Show>
               <Show when={tactical()}>
                 <div class="sd-projection" role="group" aria-label="Range scale">
                   <button
@@ -416,12 +541,12 @@ export function ShipDeck() {
                 </div>
                 <button
                   class="sd-range-button"
-                  aria-expanded={rangesOpen() ? 'true' : 'false'}
-                  onClick={() => setRangesOpen(!rangesOpen())}
+                  aria-expanded={panelOpen() ? 'true' : 'false'}
+                  onClick={() => setPanelOpen(!panelOpen())}
                 >
-                  Ranges <Glyph name={rangesOpen() ? 'down' : 'up'} size={14} />
+                  Ranges <Glyph name={panelOpen() ? 'down' : 'up'} size={14} />
                 </button>
-                <Show when={rangesOpen()}>
+                <Show when={panelOpen()}>
                   <div class="sd-ranges" role="group" aria-label="Fit range to view">
                     <small>Fit range to view</small>
                     <For each={rings}>
@@ -429,7 +554,7 @@ export function ShipDeck() {
                         <button
                           onClick={() => {
                             view?.fitRange(ring.km);
-                            setRangesOpen(false);
+                            setPanelOpen(false);
                           }}
                         >
                           <i style={{ color: ring.color }} />
@@ -450,7 +575,7 @@ export function ShipDeck() {
             class="sd-open"
             aria-expanded={open() ? 'true' : 'false'}
             onClick={() => {
-              setRangesOpen(false);
+              setPanelOpen(false);
               setOpen(!open());
             }}
           >

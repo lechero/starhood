@@ -5,7 +5,7 @@ import { PULSE_RANGE } from '../lib/flight/sensors';
 import { orbit } from './orbit-path';
 import type { ShipStatus } from './ship-session';
 
-export type ShipCamera = 'ship' | 'tactical' | 'solar';
+export type ShipCamera = 'ship' | 'cinematic' | 'tactical' | 'solar';
 export const SOLAR_FIT = 1.85 * AU_KM;
 export const SOLAR_MIN = 1.15 * AU_KM;
 export const SOLAR_MAX = 2.8 * AU_KM;
