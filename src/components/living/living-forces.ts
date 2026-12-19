@@ -9,6 +9,7 @@ import type { Signal } from '~/lib/flight/sensors';
 import { FACTIONS, type FactionId } from '~/lib/world/factions';
 import { FACTION_COLOR, ForceSchedule, SQUADRON_BY_ID, type LegRun, type Squadron } from '~/lib/world/forces';
 import { IncidentLog } from '~/lib/world/incidents';
+import { type Deed, FRONTS, FRONT_IDS, WarLog, campaignAt } from '~/lib/world/claims-war';
 import { PORTS } from '~/lib/world/ports';
 import { RaidLog, type RaidEffects } from '~/lib/world/raids';
 import { PLAYER_SIGNAL, type Seen, type Track, Watch, legOrder, plottable } from '~/lib/world/watch';
@@ -116,6 +117,8 @@ export class LivingForces {
   readonly raids = new RaidLog(this.schedule);
   /** The powers' incidents: they read the timetables only, so the same for every captain. */
   readonly incidents = new IncidentLog();
+  /** Halden against Occator: the fronts move with what the captain did in the war. */
+  readonly war = new WarLog([], this.schedule);
   readonly plotter = new Plotter();
   selected: string | null = null;
   escorted: Escorted | null = null;
@@ -129,6 +132,13 @@ export class LivingForces {
       this.last = null;
       onChange();
     };
+  }
+
+  /** Bring the war in line with the captain's part in it. */
+  syncWar(deeds: Deed[] | undefined) {
+    if (this.war.sameDeeds(deeds)) return;
+    this.war.reset(deeds);
+    this.last = null;
   }
 
   /** Bring the raids in line with what the captain has done. Returns whether anything changed. */
@@ -299,6 +309,27 @@ export class LivingForces {
         alpha: 1 - (0.6 * (jd - x.jd)) / INCIDENT_MARK_DAYS,
         solid: false,
       });
+    }
+    // While a campaign is on, each front's port carries a bar: Halden's share of it, then Occator's.
+    if (campaignAt(jd)) {
+      const holds = this.war.holdsAt(jd);
+      for (const id of FRONT_IDS) {
+        const p = project(this.watch.bodyKm(PORTS[FRONTS[id].port].bodyId, jd));
+        if (!p) continue;
+        const hold = holds[id] / 100;
+        const [x, y] = [p[0] - 27, p[1] + 34];
+        c.save();
+        c.fillStyle = FACTION_COLOR.halden;
+        c.fillRect(x, y, 54 * hold - 1, 4);
+        c.fillStyle = FACTION_COLOR.occator;
+        c.fillRect(x + 54 * hold + 1, y, 54 * (1 - hold) - 1, 4);
+        c.font = '500 10px "Geist Variable",sans-serif';
+        c.fillStyle = TEXT;
+        c.textBaseline = 'middle';
+        c.textAlign = 'left';
+        c.fillText(`Front · H ${Math.round(holds[id])} · O ${100 - Math.round(holds[id])}`, x, y + 13);
+        c.restore();
+      }
     }
     for (const [port, m] of marks) {
       const p = project(this.watch.bodyKm(PORTS[port as keyof typeof PORTS].bodyId, jd));

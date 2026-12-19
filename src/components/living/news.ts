@@ -4,6 +4,7 @@ import { formatJd } from '~/lib/astro/format';
 import { formatDays } from '~/lib/world/career';
 import { FACTIONS } from '~/lib/world/factions';
 import { opening } from '~/lib/world/forces';
+import { FRONTS, type WarEvent, campaign } from '~/lib/world/claims-war';
 import type { Incident } from '~/lib/world/incidents';
 import { PORTS } from '~/lib/world/ports';
 import { MAX_RESPONSE_DAYS, type Raid } from '~/lib/world/raids';
@@ -77,3 +78,25 @@ export const INCIDENT_WORD: Record<Incident['kind'], string> = {
   talks: 'Talks',
   lifted: 'Blockade lifted',
 };
+
+/** The claims war, in a line: a campaign opening or closing, an offensive, a front taken, the captain's part. */
+export function warLine(e: WarEvent) {
+  const c = campaign(e.campaign);
+  const stands = `It stands Halden ${Math.round(e.hold)}, Occator ${100 - Math.round(e.hold)}.`;
+  const where = e.front ? FRONTS[e.front].name : '';
+  switch (e.kind) {
+    case 'opened':
+      return `The ${c.name} claims campaign opened. Halden and Occator fight for the belt's richest fields until ${dateOf(c.close)}.`;
+    case 'offensive':
+      return `${e.side === 'halden' ? 'A Halden' : 'An Occator'} offensive in ${where}. ${stands}`;
+    case 'taken':
+      return `${FACTIONS[e.side!].name} took ${where}.`;
+    case 'deed':
+      return `Your work for ${FACTIONS[e.side!].short} pushed ${where} its way. ${stands}`;
+    case 'closed':
+      return (
+        (e.side ? `${FACTIONS[e.side].short} won the ${c.name} claims campaign.` : `The ${c.name} claims campaign ended with nobody ahead.`) +
+        ` A truce holds until ${dateOf(campaign(e.campaign + 1).open)}.`
+      );
+  }
+}

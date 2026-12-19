@@ -76,7 +76,18 @@ describe('contract boards', () => {
     const pallas = desk.board('pallas-freehold', jd);
     expect(pallas.length).toBeGreaterThan(0);
     expect(pallas.every((o) => o.client === 'raiders' && (o.kind === 'smuggle' || o.kind === 'ride'))).toBe(true);
-    expect(desk.board('rheasilvia', jd).map((o) => o.kind)).toEqual(['courier', 'courier', 'escort', 'patrol', 'charter', 'bounty']);
+    // Halden's war work follows its ordinary board while the claims campaign is on.
+    expect(desk.board('rheasilvia', jd).map((o) => o.kind)).toEqual([
+      'courier',
+      'courier',
+      'escort',
+      'patrol',
+      'charter',
+      'bounty',
+      'front',
+      'supply',
+      'assault',
+    ]);
   });
 
   it('carry the same bounty everywhere for a crew that is striking, with danger money near it', () => {

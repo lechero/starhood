@@ -13,6 +13,7 @@ import type { Class } from '../flight/registry';
 import type { PortId } from './ports';
 import { pick, random } from './random';
 import { MERCHANT_NAMES } from './raids';
+import { campaignAt } from './claims-war';
 
 /** Tension is counted from the timetables' first day, a step every three days. */
 export const INCIDENT_START_JD = CYCLE_ANCHOR_JD;
@@ -33,6 +34,9 @@ const TALKS_AFTER = [4, 9] as const;
 const BLOCKADE_DAYS = [20, 40] as const;
 /** After a blockade is lifted, this long before the same rivalry closes a port again. */
 const BLOCKADE_REST_DAYS = 9;
+/** While the claims war is on, Halden and Occator run this much hotter. */
+const WAR_TENSION = 10;
+const CLAIMS_PAIR = pairKey('halden', 'occator');
 /** The neutral ground where envoys meet. */
 export const TALKS_PORT: PortId = 'ishtar';
 
@@ -266,7 +270,8 @@ export class IncidentLog {
   private advance(r: (typeof RIVALRIES)[number], state: PairState, jd: number) {
     const roll = random(`tension:${r.key}:${this.step}`);
     const phase = random(`season:${r.key}`)() * 2 * Math.PI;
-    const usual = r.base + SEASON * Math.sin(phase + (2 * Math.PI * (jd - INCIDENT_START_JD)) / 230);
+    const war = r.key === CLAIMS_PAIR && campaignAt(jd) ? WAR_TENSION : 0;
+    const usual = r.base + war + SEASON * Math.sin(phase + (2 * Math.PI * (jd - INCIDENT_START_JD)) / 230);
     let t = state.tension + (usual - state.tension) * REVERT + (roll() * 2 - 1) * NOISE;
 
     if (state.blockade && jd >= state.blockade.until!) {
