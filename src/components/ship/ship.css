@@ -398,3 +398,18 @@
   .sd .sd-beacon { display:none; }
   .sd-zoom { display:none; }
 }
+
+.sd .sd-save-error {
+  z-index: 5;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(90%, 400px);
+  padding: 10px 16px;
+  border: 1px solid #ffcc8960;
+  border-radius: 8px;
+  background: #171615ef;
+  color: #ffdaab;
+  text-align: center;
+  pointer-events: none;
+}

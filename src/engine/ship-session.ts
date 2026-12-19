@@ -2,6 +2,7 @@ import { sol } from '../data/sol';
 import { jdFromUnixMs } from '../lib/astro/time';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { elapsedAt, playback } from '../lib/flight/playback';
+import { catchUpShip, restoreShip, type ShipSave } from '../lib/flight/ship-save';
 import { Navigation } from './guidance';
 
 export type ShipStatus = ReturnType<Navigation['snapshot']>;
@@ -12,9 +13,13 @@ export class ShipSession {
   readonly ship: FlightSimulation;
   readonly nav: Navigation;
 
-  constructor(wake: () => void, epoch = jdFromUnixMs(Date.now())) {
-    this.ship = new FlightSimulation(sol, 'earth', epoch);
-    this.nav = new Navigation(this.ship, wake);
+  constructor(wake: () => void, start: number | ShipSave = jdFromUnixMs(Date.now()), nowMs = Date.now()) {
+    this.ship = typeof start === 'number' ? new FlightSimulation(sol, 'earth', start) : restoreShip(start, nowMs);
+    this.nav = new Navigation(this.ship, wake, false);
+    if (!this.ship.course) {
+      const draft = typeof start === 'number' ? null : start.draft;
+      this.nav.plan(draft?.target ?? 'moon', draft?.drive ?? 1, draft?.longCoast);
+    }
   }
 
   plot() {
@@ -33,6 +38,6 @@ export class ShipSession {
 
   advance(seconds: number) {
     if (this.nav.previewPlaying) this.nav.advancePreview(seconds);
-    else this.ship.clock.advance(seconds);
+    else catchUpShip(this.ship, seconds);
   }
 }

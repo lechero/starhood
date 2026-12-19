@@ -14,7 +14,9 @@ Open **Ship** at `/ship` to take Vega from Earth orbit to a lunar station. Drag 
 2. Choose **Preview** to rehearse the flight and scrub through the flip. **Execute course** starts at the real departure state, even from the end of a preview. **Auto** slows down for the burns. Pause or use the speed menu during flight.
 3. **Replan** holds the ship at its current position and velocity. Cancel to keep the original course paused. After docking, **Plot next course** uses the fuel left on board. **Refuel** fills the tank at the station.
 
-This is a standalone flight session. Leaving the page or reloading starts a fresh flight from Earth. The fleet simulator and Living Sol career are separate.
+Vega saves automatically in this browser, separately from the fleet simulator and Living Sol. Return to `/ship` to resume at the same playback speed. At **1×**, an hour away advances the flight by an hour. **Auto** keeps its cinematic timing, so a lunar transfer usually finishes in about 25 real seconds. Once Vega docks, the clock stops at the berth and the remaining fuel stays in the tank.
+
+Paused flights stay paused. Leaving during a preview or replan preserves the actual ship and its last confirmed order. Clearing this site's browser data removes the save.
 
 ## Living Sol trading
 

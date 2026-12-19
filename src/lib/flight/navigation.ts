@@ -314,10 +314,9 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
 export type StationBurns = Pick<Course, 'departure' | 'arrival' | 'cutoff' | 'brake' | 'outbound' | 'inbound'>;
 
 export function resumeStationCourse(gravity: Propagator, order: Order, burns: StationBurns) {
-  const { departure, arrival, cutoff, brake, outbound, inbound } = burns;
+  const { departure } = burns;
   if (order.stationSlot === undefined || order.destinationSlot === undefined) throw new Error('Missing station.');
   const start = stationAt(gravity, order.origin, departure, [0, 0, 0], order.stationSlot).state;
-  const port = stationAt(gravity, order.target, arrival, [0, 0, 0], order.destinationSlot);
   const wait: State[] = [];
   if (order.state.elapsed < departure) {
     for (let i = 0; i < 192; i++)
@@ -332,6 +331,16 @@ export function resumeStationCourse(gravity: Propagator, order: Order, burns: St
       );
   }
   wait.push(start);
+  return resumeTransfer(gravity, order, burns, wait);
+}
+
+/** Free flight may begin in a parking orbit or at a mid-flight replan.
+ * Preserve its actual path up to ignition, then integrate the two saved burns. */
+export function resumeTransfer(gravity: Propagator, order: Order, burns: StationBurns, wait: State[]) {
+  const { departure, arrival, cutoff, brake, outbound, inbound } = burns;
+  const start = wait.at(-1);
+  if (!start || start.elapsed !== departure || order.destinationSlot === undefined) throw new Error('Invalid departure.');
+  const port = stationAt(gravity, order.target, arrival, [0, 0, 0], order.destinationSlot);
   const course = integrateCourse(
     gravity,
     order,

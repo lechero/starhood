@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
-import { ShipSession, type ShipStatus } from '~/engine/ship-session';
+import type { ShipSession, ShipStatus } from '~/engine/ship-session';
 import type { shipView } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { formatDistance, formatJd } from '~/lib/astro/format';
@@ -12,6 +12,7 @@ import { destinations } from '~/lib/flight/reach';
 import { reserve } from '~/lib/flight/route';
 import { phaseAt, type Phase } from '~/lib/flight/simulation';
 import { CoursePlot } from './CoursePlot';
+import { ShipStore } from './ship-store';
 import './ship.css';
 
 const phases = {
@@ -59,6 +60,8 @@ export function ShipDeck() {
   let session!: ShipSession;
   let view: ReturnType<typeof shipView> | undefined;
   const [snapshot, setSnapshot] = createSignal<ShipStatus>();
+  const [saveError, setSaveError] = createSignal('');
+  const store = new ShipStore(setSaveError);
   const [map, setMap] = createSignal(false);
   const [open, setOpen] = createSignal(false);
   const [fallback, setFallback] = createSignal(false);
@@ -85,6 +88,7 @@ export function ShipDeck() {
     last = 0,
     dead = false;
   let current: ShipStatus;
+  let atMs = 0;
   let updated = false;
   function publish() {
     current = session.nav.snapshot();
@@ -96,19 +100,28 @@ export function ShipDeck() {
   }
   function tick(time: number) {
     request = 0;
+    if (document.hidden) return;
     const dt = last ? Math.min((time - last) / 1000, 0.1) : 1 / 60;
     last = time;
     // A camera drag needs a new frame but no new ephemeris or HUD snapshot.
     if (updated || current.previewPlaying || !current.paused) {
-      session.advance(dt);
+      // Only camera easing and previews use frame time. A suspended tab
+      // and a reopened page must cover the same distance at the same rate.
+      const now = Math.max(atMs, Date.now());
+      const running = !current.paused;
+      session.advance(running ? (now - atMs) / 1000 : dt);
+      atMs = now;
       publish();
+      if (running && current.paused) store.write(session, atMs);
     }
     const moving = !courseView() && view?.render(current, dt);
     if (moving || current.previewPlaying || !current.paused) wake();
     else last = 0;
   }
-  function refresh() {
+  function refresh(persist = true) {
+    atMs = Date.now();
     publish();
+    if (persist) store.write(session, atMs);
     wake();
   }
   function plan(target: string, drive = s().drive, coast = s().longCoast) {
@@ -134,7 +147,7 @@ export function ShipDeck() {
       setPreview(true);
       session.nav.togglePreview();
     } else session.ship.clock.paused = !session.ship.clock.paused;
-    refresh();
+    refresh(!s().planning);
   }
   function cancel() {
     if (preview()) {
@@ -155,11 +168,19 @@ export function ShipDeck() {
   }
 
   onSettled(() => {
-    session = new ShipSession(() => {
+    atMs = Date.now();
+    session = store.open(() => {
       updated = true;
       wake();
-    });
-    refresh();
+    }, atMs);
+    publish();
+    wake();
+    const checkpoint = () => store.write(session, atMs);
+    const visibility = () => {
+      last = 0;
+      if (document.hidden) checkpoint();
+      else wake();
+    };
     import('~/engine/ship-view')
       .then(({ shipView }) => {
         if (dead) return;
@@ -190,8 +211,15 @@ export function ShipDeck() {
       }
     };
     window.addEventListener('keydown', key);
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('pagehide', checkpoint);
+    window.addEventListener('pageshow', wake);
     return () => {
       dead = true;
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pagehide', checkpoint);
+      window.removeEventListener('pageshow', wake);
+      checkpoint();
       window.removeEventListener('keydown', key);
       cancelAnimationFrame(request);
       session.nav.stopWorker();
@@ -206,6 +234,11 @@ export function ShipDeck() {
       data-plan={!!snapshot() && planning()}
       data-map={!!snapshot() && courseView()}
     >
+      <Show when={saveError()}>
+        <p role="alert" class="sd-save-error">
+          {saveError()}
+        </p>
+      </Show>
       <canvas
         ref={(el) => (canvas = el)}
         class="sd-space"
@@ -426,7 +459,7 @@ export function ShipDeck() {
                       style={{ '--percent': playhead(course(), s().state.elapsed) * 100 + '%' }}
                       onInput={(e) => {
                         session.seek(e.currentTarget.valueAsNumber);
-                        refresh();
+                        refresh(false);
                       }}
                     />
                   </div>
