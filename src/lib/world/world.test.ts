@@ -136,7 +136,7 @@ describe('a career', () => {
 
   it('refuses saves that do not hold together', () => {
     const career = newCareer(now, 'test');
-    expect(parseCareer({ ...career, version: 2 }).ok).toBe(false);
+    expect(parseCareer({ ...career, version: 3 }).ok).toBe(false);
     expect(parseCareer({ ...career, ships: [] }).ok).toBe(false);
     expect(parseCareer({ ...career, credits: Number.NaN }).ok).toBe(false);
     expect(parseCareer({ ...career, ships: [{ ...career.ships[0], dockedAt: 'atlantis' }] }).ok).toBe(false);

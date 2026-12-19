@@ -2,7 +2,7 @@ import { SECONDS_PER_DAY as DAY } from '../astro/constants';
 import { Exchange } from '../economy/dispatch';
 import { profile } from '../economy/delivery';
 import { terminals, type Broadcast } from '../economy/traffic';
-import { fuelAt } from '../flight/fuel';
+import { availableDeltaV, propellant, fuelAt } from '../flight/fuel';
 import {
   NoCourseError,
   planCourse,
@@ -12,18 +12,21 @@ import {
   type Order,
 } from '../flight/navigation';
 import { Propagator } from '../flight/propagator';
-import { addLog, type Career } from './career';
+import { registry } from '../flight/registry';
+import { bestHaul } from './haul';
+import { FLEET_LIMIT, HULLS, hasYard, hullPrice, routeIssue, type FleetCommand } from './fleet';
+import { addLog, type Career, type OwnedShip } from './career';
 import { PORTS, type PortId } from './ports';
 import { livingSol } from './system';
 import {
   loadTonnes,
   maximum,
   portId,
-  tankKg,
+  emptyFreight,
   terminalIndex,
   totalPrice,
   type Command,
-  type Manifest,
+  type Freight,
   type TradeOrder,
   type TradeSave,
   type Trip,
@@ -46,7 +49,17 @@ function pack(course: Course, from: number, to: number): Trip {
   };
 }
 
+interface Freighter {
+  owner: OwnedShip;
+  state: Freight;
+  vessel: Broadcast;
+}
+
 export interface Report {
+  handled?: Command['kind'];
+  purchased?: string;
+  // Only a manually piloted arrival should interrupt fast forward.
+  arrivals: string[];
   career: Career;
   changes: Broadcast[];
   next: number;
@@ -59,8 +72,7 @@ export interface Report {
 export class LivingMarket extends Exchange {
   private cursor: Propagator;
   private career: Career;
-  private cargo: Manifest;
-  private player: Broadcast;
+  private readonly fleet: Freighter[] = [];
   private readonly changes = new Set<Broadcast>();
   private initial = true;
 
@@ -70,23 +82,6 @@ export class LivingMarket extends Exchange {
     super(epoch, save?.time ?? -15 * DAY);
     this.cursor = new Propagator(livingSol, epoch);
     this.career = career;
-    this.cargo = save?.cargo.map((item) => ({ ...item })) ?? [];
-    const owner = career.ships[0];
-    const from = terminalIndex(save?.trip?.from ?? owner.dockedAt!);
-    this.player = {
-      id: this.ships.length + 1,
-      name: owner.name,
-      hull: owner.class,
-      operator: career.captain.name,
-      from,
-      to: from,
-      course: null,
-      cargo: null,
-      tonnes: loadTonnes(this.cargo),
-      patrol: false,
-      ready: 0,
-    };
-
     if (save) {
       this.nextDispatch = save.auction;
       this.nextTick = save.production;
@@ -106,9 +101,39 @@ export class LivingMarket extends Exchange {
         this.restore(s, route.plan);
         this.markets[s.to].find((b) => b.good === s.cargo)!.inbound += s.tonnes;
       }
-      if (save.trip) this.restore(this.player, save.trip);
     }
     for (const s of this.ships) this.changes.add(s);
+    for (const [i, owner] of career.ships.entries()) {
+      this.enlist(owner, structuredClone(save?.fleet[i] ?? emptyFreight(owner.id)));
+    }
+  }
+
+  private enlist(owner: OwnedShip, state: Freight) {
+    const from = terminalIndex(state.trip?.from ?? owner.dockedAt!);
+    const vessel: Broadcast = {
+      id: this.ships.length + 1 + this.fleet.length,
+      owned: true,
+      name: owner.name,
+      hull: owner.class,
+      operator: this.career.captain.name,
+      from,
+      to: from,
+      course: null,
+      cargo: state.cargo[0]?.good ?? null,
+      tonnes: loadTonnes(state.cargo),
+      patrol: false,
+      ready: 0,
+    };
+    if (state.trip) {
+      this.restore(vessel, state.trip);
+      if (state.service) this.reserve(vessel, state, 1);
+    }
+    this.fleet.push({ owner, state, vessel });
+    this.changes.add(vessel);
+  }
+
+  private reserve(s: Broadcast, state: Freight, sign: 1 | -1) {
+    for (const item of state.cargo) this.markets[s.to].find((b) => b.good === item.good)!.inbound += sign * item.tonnes;
   }
 
   private order(s: Broadcast, to: PortId, time: number, drive: number, longCoast: boolean): Order {
@@ -148,7 +173,6 @@ export class LivingMarket extends Exchange {
         const [a, b] = pair.split('-').map(Number);
         retry.push([portId(a), portId(b), until]);
       }
-    const p = this.player;
     return {
       epoch: this.cursor.epoch,
       time: this.time,
@@ -159,8 +183,10 @@ export class LivingMarket extends Exchange {
       delivered: this.delivered,
       docks,
       routes,
-      cargo: this.cargo.map((item) => ({ ...item })),
-      trip: p.course ? pack(p.course, p.from, p.to) : null,
+      fleet: this.fleet.map(({ state, vessel: s }) => ({
+        ...structuredClone(state),
+        trip: s.course ? pack(s.course, s.from, s.to) : null,
+      })),
     };
   }
 
@@ -169,32 +195,44 @@ export class LivingMarket extends Exchange {
     return text;
   }
 
-  private trade(order: TradeOrder) {
+  private trade(ship: Freighter, order: TradeOrder) {
+    const { state, vessel, owner } = ship;
     const { kind, good, tonnes, total } = order;
-    const bin = this.markets[this.player.from].find((b) => b.good === good);
-    if (!bin || !Number.isInteger(tonnes) || tonnes < 1 || tonnes > maximum(bin, kind, this.cargo, this.career.credits))
+    const bin = this.markets[vessel.from].find((b) => b.good === good);
+    if (
+      !bin ||
+      !Number.isInteger(tonnes) ||
+      tonnes < 1 ||
+      tonnes > maximum(bin, kind, state.cargo, this.career.credits, registry[owner.class].hold)
+    )
       return 'Order unavailable. Check stock, hold space and credits.';
     if (total !== totalPrice(bin, kind, tonnes)) return 'The price changed. Review the new total.';
-    const item = this.cargo.find((c) => c.good === good);
+    const item = state.cargo.find((c) => c.good === good);
     let result = '';
     if (kind === 'buy') {
       bin.stock -= tonnes;
       if (item) {
         item.tonnes += tonnes;
         item.cost += total;
-      } else this.cargo.push({ good, tonnes, cost: total });
+      } else state.cargo.push({ good, tonnes, cost: total });
     } else {
       const cost = Math.round((item!.cost * tonnes) / item!.tonnes);
       bin.stock += tonnes;
       item!.tonnes -= tonnes;
       item!.cost -= cost;
-      this.cargo = this.cargo.filter((c) => c.tonnes > 0);
+      state.cargo = state.cargo.filter((c) => c.tonnes > 0);
+      state.profit += total - cost;
+      state.delivered += tonnes;
       result = ' · ' + (total >= cost ? '+' : '') + (total - cost) + ' cr net';
     }
     this.career = { ...this.career, credits: this.career.credits + (kind === 'buy' ? -total : total) };
-    this.player.tonnes = loadTonnes(this.cargo);
+    vessel.tonnes = loadTonnes(state.cargo);
+    vessel.cargo = state.cargo[0]?.good ?? null;
+    this.changes.add(vessel);
     return this.log(
-      (kind === 'buy' ? 'Bought ' : 'Sold ') +
+      owner.name +
+        ' · ' +
+        (kind === 'buy' ? 'Bought ' : 'Sold ') +
         tonnes +
         ' t ' +
         good +
@@ -207,44 +245,209 @@ export class LivingMarket extends Exchange {
     );
   }
 
-  private execute(order: Command) {
-    const p = this.player,
-      from = portId(p.from);
-    if (p.course || from !== (order.kind === 'fly' ? order.from : order.port)) return 'Dock at that station first.';
-    if (order.kind !== 'fly') return this.trade(order);
+  private purchase(order: Extract<FleetCommand, { kind: 'purchase' }>) {
+    const { hull, port } = order;
+    if (!PORTS[port] || !hasYard(port) || !this.fleet.some(({ vessel: s }) => !s.course && portId(s.from) === port))
+      return 'Dock a ship at a working shipyard first.';
+    if (!HULLS.includes(hull) || order.price !== hullPrice(hull)) return 'Check the shipyard quote.';
+    if (this.fleet.length >= FLEET_LIMIT) return 'Fleet capacity reached.';
+    if (this.career.credits < order.price) return 'Insufficient credits.';
+    const name = order.name.trim();
+    if (!name || name.length > 32 || this.fleet.some(({ owner }) => owner.name.toLowerCase() === name.toLowerCase()))
+      return 'Choose a unique ship name up to 32 characters.';
+    let n = this.fleet.length + 1;
+    while (this.fleet.some((s) => s.owner.id === 'ship-' + n)) n++;
+    const id = 'ship-' + n;
+    this.career = { ...this.career, credits: this.career.credits - order.price };
+    this.enlist(
+      {
+        id,
+        name,
+        class: hull,
+        fuelKg: registry[hull].tank * 1000,
+        drive: 3,
+        dockedAt: port,
+        allegiance: { faction: 'independents', transponder: true },
+      },
+      emptyFreight(id),
+    );
+    return this.log('Bought ' + name + ' · ' + hull + ' at ' + PORTS[port].name + ' for ' + order.price + ' cr.');
+  }
+
+  private command(order: Command) {
+    if (order.kind === 'purchase') return this.purchase(order);
+    const ship = order.shipId === undefined ? this.fleet[0] : this.fleet.find((s) => s.owner.id === order.shipId);
+    if (!ship) return 'Unknown ship.';
+    const { owner, state, vessel: s } = ship,
+      from = portId(s.from);
+    const route = state.service;
+    if (order.kind === 'pause' || order.kind === 'resume' || order.kind === 'cancel') {
+      if (!route) return 'This ship has no route.';
+      if (order.kind === 'cancel') {
+        if (s.course) this.reserve(s, state, -1);
+        state.service = null;
+        return this.log(
+          owner.name +
+            ' · Route removed. ' +
+            (s.course ? 'Finish the current flight and sell manually.' : 'Ready for manual trade.'),
+        );
+      }
+      route.paused = order.kind === 'pause';
+      if (!route.paused && !s.course) route.next = Math.max(this.time, route.next);
+      return this.log(
+        owner.name +
+          (route.paused ? (s.course ? ' · Pausing after delivery.' : ' · Route paused.') : ' · Route resumed.'),
+      );
+    }
+    if (s.course) return 'Ship is in flight.';
+    if (order.kind === 'assign') {
+      if (s.tonnes) return 'Sell the remaining cargo before assigning a route.';
+      const issue = routeIssue(order.schedule, owner.class, owner.drive);
+      if (issue) return issue;
+      if (order.schedule.stops[0].port !== from) return 'Start the route at the current dock.';
+      state.service = { ...structuredClone(order.schedule), index: 0, paused: false, next: this.time, reason: '' };
+      return this.log(owner.name + ' · Started a repeating route from ' + PORTS[from].name + '.');
+    }
+    if (route) return 'Remove the route before taking manual control.';
+    if (order.kind === 'buy' || order.kind === 'sell') {
+      if (from !== order.port) return 'Dock at that station first.';
+      return this.trade(ship, order);
+    }
     if (
+      order.kind !== 'fly' ||
+      from !== order.from ||
       order.to === from ||
       !PORTS[order.to] ||
       ![1, 2, 3].includes(order.drive) ||
-      order.drive > this.career.ships[0].drive
+      order.drive > owner.drive
     )
       return 'Choose another station and a valid drive setting.';
-    const request = this.order(p, order.to, this.time, order.drive, order.longCoast);
     try {
-      p.course = planCourse(livingSol, request);
+      s.course = planCourse(livingSol, this.order(s, order.to, this.time, order.drive, order.longCoast));
     } catch (error) {
       if (error instanceof NoCourseError)
         return 'No safe course. Try a longer coast, another thrust setting or a later launch.';
       throw error;
     }
-    p.to = terminalIndex(order.to);
+    s.to = terminalIndex(order.to);
+    this.changes.add(s);
     return this.log(
-      'Departing ' + PORTS[from].name + ' for ' + PORTS[order.to].name + ' with ' + p.tonnes + ' t aboard.',
+      owner.name +
+        ' · Departing ' +
+        PORTS[from].name +
+        ' for ' +
+        PORTS[order.to].name +
+        ' with ' +
+        s.tonnes +
+        ' t aboard.',
     );
+  }
+
+  private dispatchOwned(ship: Freighter) {
+    const { owner, state, vessel: s } = ship,
+      route = state.service!;
+    const stop = route.stops[route.index],
+      to = route.stops[(route.index + 1) % route.stops.length].port;
+    const dest = terminalIndex(to);
+    const retry = (reason: string) => {
+      route.reason = reason;
+      route.next = this.time + DAY / 4;
+    };
+    const load = bestHaul(this.markets, route, route.index, owner.class, this.career.credits);
+    if (stop.load !== 'empty' && !load) {
+      retry(this.career.credits <= route.reserve ? 'Waiting for credits' : 'Waiting for profitable cargo');
+      return;
+    }
+    // A torch holds constant acceleration as mass changes. Solve the empty
+    // trajectory once, then fit a load inside its exact fuel budget.
+    let course: Course;
+    try {
+      course = planCourse(livingSol, this.order(s, to, this.time, route.drive, !(s.from < 2 && dest < 2)));
+    } catch (error) {
+      if (!(error instanceof NoCourseError)) throw error;
+      retry('Waiting for a safe launch window');
+      return;
+    }
+    if (load) {
+      let tonnes = load.tonnes;
+      while (tonnes > 0 && availableDeltaV(course.startFuel, profile(s.hull, tonnes)) < course.deltaV) tonnes--;
+      if (!tonnes) {
+        retry('Waiting for a lower fuel cost');
+        return;
+      }
+      course.mass = profile(s.hull, tonnes);
+      course.fuelUsed = propellant(course.startFuel, course.deltaV, course.mass);
+      const bin = this.markets[s.from].find((b) => b.good === load.good)!;
+      this.trade(ship, {
+        kind: 'buy',
+        port: stop.port,
+        good: load.good,
+        tonnes,
+        total: totalPrice(bin, 'buy', tonnes),
+      });
+    }
+    s.to = dest;
+    s.course = course;
+    this.reserve(s, state, 1);
+    route.reason = '';
+    route.next = course.arrival;
+    this.changes.add(s);
+  }
+
+  private dock(ship: Freighter) {
+    const { state, vessel: s } = ship,
+      route = state.service;
+    s.course = null;
+    s.from = s.to;
+    this.changes.add(s);
+    if (!route)
+      return this.log(
+        s.name +
+          ' · Docked at ' +
+          PORTS[portId(s.to)].name +
+          '. Tanks refilled.' +
+          (s.tonnes ? ' Cargo ready to sell.' : ''),
+      );
+    this.reserve(s, state, -1);
+    for (const item of state.cargo) {
+      const bin = this.markets[s.to].find((b) => b.good === item.good)!;
+      this.trade(ship, {
+        kind: 'sell',
+        port: portId(s.to),
+        good: item.good,
+        tonnes: item.tonnes,
+        total: totalPrice(bin, 'sell', item.tonnes),
+      });
+    }
+    route.index = (route.index + 1) % route.stops.length;
+    route.next = this.time + DAY / 4;
+    route.reason = 'Loading after turnaround';
+  }
+
+  private fleetEvent() {
+    let next = Infinity;
+    for (const { vessel, state } of this.fleet) {
+      const route = state.service;
+      if (vessel.course) next = Math.min(next, vessel.course.arrival);
+      else if (route && !route.paused) next = Math.min(next, route.next);
+    }
+    return next;
   }
 
   advance(until: number, command?: Command): Report {
     if (!Number.isFinite(until) || until < this.time) throw new Error('Invalid career time.');
-    const player = this.player;
+    const arrivals: string[] = [];
+    const size = this.fleet.length;
     let message = '',
       save = this.initial || !!command;
-    // At a shared timestamp, settle freight before accepting the next spot order.
-    const settleFreight = (through: number) => {
-      while (this.nextEvent <= through) {
-        const event = this.step();
-        for (const s of event.changes) {
-          const ship = this.ships[s.id - 1];
-          this.changes.add(ship);
+    // Process every boundary, even during offline catch-up. At a tie, settle
+    // market events then all owned arrivals before spending shared credits.
+    while (true) {
+      const event = Math.min(this.nextEvent, this.fleetEvent());
+      if (event > until) break;
+      if (event === this.nextEvent) {
+        for (const s of this.step().changes) {
+          this.changes.add(this.ships[s.id - 1]);
           if (!s.course && this.last?.ship === s.id && this.time >= 0)
             this.log(
               s.name +
@@ -258,33 +461,41 @@ export class LivingMarket extends Exchange {
             );
         }
       }
-    };
-    if (player.course && player.course.arrival <= until) {
-      const at = player.course.arrival;
-      settleFreight(at);
-      player.course = null;
-      player.from = player.to;
-      message = this.log(
-        'Docked at ' +
-          PORTS[portId(player.to)].name +
-          '. Tanks refilled.' +
-          (player.tonnes ? ' Cargo ready to sell.' : ''),
-        at,
-      );
-      save = true;
+      this.time = event;
+      for (const ship of this.fleet)
+        if (ship.vessel.course?.arrival === event) {
+          const note = this.dock(ship);
+          if (note) {
+            message = note;
+            arrivals.push(ship.owner.id);
+          }
+          save = true;
+        }
+      for (const ship of this.fleet) {
+        const route = ship.state.service;
+        if (!ship.vessel.course && route && !route.paused && route.next <= event) {
+          this.dispatchOwned(ship);
+          save = true;
+        }
+      }
     }
-    settleFreight(until);
     this.time = until;
-    if (command) message = this.execute(command);
-    if (save) this.changes.add(player);
-    const ship = {
-      ...this.career.ships[0],
-      dockedAt: player.course ? null : portId(player.from),
-      fuelKg: player.course ? fuelAt(player.course, until) : tankKg,
-    };
+    if (command) {
+      message = this.command(command);
+      // A new route can depart immediately, but never before its purchase.
+      for (const ship of this.fleet) {
+        const route = ship.state.service;
+        if (!ship.vessel.course && route && !route.paused && route.next <= until) this.dispatchOwned(ship);
+      }
+    }
+    const ships = this.fleet.map(({ owner, vessel: s }) => ({
+      ...owner,
+      dockedAt: s.course ? null : portId(s.from),
+      fuelKg: s.course ? fuelAt(s.course, until) : registry[owner.class].tank * 1000,
+    }));
     this.career = {
       ...this.career,
-      ships: [ship, ...this.career.ships.slice(1)],
+      ships,
       trade: this.snapshot(),
       clock: { ...this.career.clock, jd: this.cursor.epoch + until / DAY },
     };
@@ -294,9 +505,12 @@ export class LivingMarket extends Exchange {
     return {
       career: this.career,
       changes,
-      next: Math.min(this.nextEvent, player.course?.arrival ?? Infinity),
+      next: Math.min(this.nextEvent, this.fleetEvent()),
       message,
       save,
+      arrivals,
+      handled: command?.kind,
+      purchased: this.fleet.length > size ? ships.at(-1)!.id : undefined,
     };
   }
 }

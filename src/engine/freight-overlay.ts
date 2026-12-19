@@ -45,7 +45,7 @@ export function freightOverlay(
       hits.length = 0;
       if (!visible) return;
       const ships = session.ships.filter((s) => s.course);
-      const captain = playerId ? session.ships[playerId - 1] : null;
+      const atDock = new Map<number, number>();
       gravity.seek(session.time);
       // Outer docks can be on bodies absent from the explorer catalog.
       if (!playerId)
@@ -59,18 +59,29 @@ export function freightOverlay(
           c.font = '11px "Geist Variable",sans-serif';
           c.fillText(p.name, point[0] + 7, point[1] + 4);
         }
-      if (captain && !captain.course) {
-        const point = project(berth(gravity, captain.from, session.time).position);
-        if (point) {
-          const [x, y] = point;
-          c.beginPath();
-          c.moveTo(x, y);
-          c.lineTo(x - 25, y - 24);
-          c.strokeStyle = '#89e3ff';
-          c.stroke();
-          paintHull(c, { hull: captain.hull, load: captain.tonnes }, '#89e3ff', x - 25, y - 24, -0.6, 32);
-          hits.push({ x: x - 25, y: y - 24, id: captain.id });
-        }
+      for (const s of session.ships) {
+        if (!s.owned || s.course) continue;
+        const point = project(berth(gravity, s.from, session.time).position);
+        if (!point) continue;
+        const index = atDock.get(s.from) ?? 0;
+        atDock.set(s.from, index + 1);
+        const angle = -2.35 + index * 2.4,
+          radius = 40 + Math.sqrt(index) * 10;
+        const x = point[0] + radius * Math.cos(angle),
+          y = point[1] + radius * Math.sin(angle);
+        c.beginPath();
+        c.moveTo(...point);
+        c.lineTo(x, y);
+        c.strokeStyle = '#89e3ff';
+        c.stroke();
+        const active = s.id === session.selected;
+        c.fillStyle = '#061322ec';
+        c.beginPath();
+        c.arc(x, y, active ? 18 : 13, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        paintHull(c, { hull: s.hull, load: s.tonnes }, registry[s.hull].paint, x, y, -0.6, active ? 32 : 22);
+        hits.push({ x, y, id: s.id });
       }
       for (const s of ships) {
         const course = s.course!;
@@ -87,7 +98,7 @@ export function freightOverlay(
           else c.moveTo(...p);
           pen = true;
         }
-        c.strokeStyle = selected ? '#7deaff' : '#80caff73';
+        c.strokeStyle = selected ? '#7deaff' : s.owned ? '#52c9ebbc' : '#80caff73';
         c.lineWidth = selected ? 1.7 : 1;
         c.stroke();
       }
@@ -98,8 +109,8 @@ export function freightOverlay(
         if (!p || !ahead) continue;
         const [x, y] = p;
         hits.push({ x, y, id: s.id });
-        const active = s.id === session.selected || s.id === playerId;
-        const color = s.id === playerId ? '#89e3ff' : registry[s.hull].paint;
+        const active = s.id === session.selected;
+        const color = s.owned ? '#89e3ff' : registry[s.hull].paint;
         c.fillStyle = '#061322ec';
         c.strokeStyle = active ? '#87eaff' : color;
         c.lineWidth = 1;

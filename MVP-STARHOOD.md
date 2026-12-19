@@ -15,7 +15,16 @@ Open **Living Sol** at `/living` and choose **Trade**. Each career has one persi
 3. Choose 1–3 G, optionally enable **Long coast** to conserve fuel, and launch. The planner uses actual cargo mass, station orbits and the courier’s 14 t fuel tank. **Fast forward to arrival** advances the entire economy. Docking restores normal speed and includes a full tank.
 4. Choose **Sell cargo** to accept the current price. Cargo stays in the hold until sold. Try bringing water back to the Moon. The captain’s log records purchases, sales, net earnings and deliveries.
 
-The 3D view and the 2D chart use the same positions and clock. **My ship** follows the courier. On a phone, **Details** expands the flight panel. The career save includes station stocks, the cargo cost basis, NPC assignments and both player and NPC burns. Reloading rebuilds the flight paths and processes events that occurred while away.
+The 3D view and the 2D chart use the same positions and clock. **My ship** follows your selected ship. On a phone, **Details** expands the flight panel. The career save includes station stocks, the cargo cost basis, NPC assignments and both player and NPC burns. Reloading rebuilds the flight paths and processes events that occurred while away.
+
+### Building a trading fleet
+
+Open **Fleet → Shipyard** with a ship docked at Shackleton Port, Highport or Phobos Yard. Compare the Courier, Hauler, Tanker, Prospector and Bulk freighter, name your ship and buy it at that station. Living Sol yard prices are 2% of the registry’s study prices. A second Courier costs 3,600 cr, leaving a new captain 1,400 cr to buy freight.
+
+- In **Fleet → Ships**, select a ship to see its hold, deliveries and trading profit. **Pilot ship** opens manual trading. Each of up to 50 ships has its own flight and cargo. All spend from the same wallet and compete for the same stock as NPCs.
+- On an empty, docked ship choose **Set up trade route**. The first stop is its current berth. Build a repeating loop of two to six stops. Each stop specifies what to load for the next one, including the return leg. Pick a commodity, fly empty or let the crew choose the best current margin. Set the maximum tonnes, minimum cash to leave in the wallet and drive from 1 to 3 G.
+- **Start route** sends the crew to work. A simple first run takes propellant to Highport and water back to Shackleton. Crews check demand after incoming shipments, fit the load to the fuel budget and use long coasts between planets. They sell at the actual docking price. Turnaround takes six hours. Crews retry every six hours if cash, margins or the launch window prevent departure.
+- **Pause route** finishes any current delivery and waits at the berth. Choose **Edit stops** or **Resume route** there. Ending automation mid-flight keeps the course and cargo for you to sell manually. Your routes continue on the career clock while away. Existing single-ship saves carry their current cargo and voyage into the fleet.
 
 ## Ship registry and Sol economy
 

@@ -1,5 +1,6 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '../ui/icons';
+import { registry } from '~/lib/flight/registry';
 import { HullDrawing } from '../viewer/HullView';
 import { SECONDS_PER_DAY as DAY } from '~/lib/astro/constants';
 import { formatJd } from '~/lib/astro/format';
@@ -13,8 +14,8 @@ import type { Career } from '~/lib/world/career';
 import { flightSeconds } from '~/lib/world/security';
 import { PORTS, PORT_IDS, type PortId } from '~/lib/world/ports';
 import {
-  courier,
   expectedStock,
+  inboundFreight,
   loadTonnes,
   marketsFor,
   maximum,
@@ -36,6 +37,8 @@ const timeLeft = (seconds: number) => {
 const nextPort = (p: PortId): PortId => (p === 'highport' ? 'shackleton' : 'highport');
 
 interface DeskProps {
+  shipIndex: number;
+  fleet: () => void;
   career: Career;
   time: number;
   route: PortId | null;
@@ -83,19 +86,25 @@ function Competition(props: {
 
 export function TradeDesk(props: DeskProps) {
   const trade = () => props.career.trade!;
-  const ship = () => props.career.ships[0];
-  const trip = () => trade().trip;
-  const cargo = () => trade().cargo;
+  const ship = () => props.career.ships[props.shipIndex];
+  const state = () => trade().fleet[props.shipIndex];
+  const hold = () => registry[ship().class].hold;
+  const trip = () => state().trip;
+  const cargo = () => state().cargo;
   const bins = createMemo(() => marketsFor(trade()));
   const dock = () => ship().dockedAt ?? trip()!.from;
-  const to = () => trip()?.to ?? (props.route && props.route !== dock() ? props.route : nextPort(dock()));
+  const routed = () => {
+    const r = state().service;
+    return r?.stops[(r.index + 1) % r.stops.length].port;
+  };
+  const to = () => trip()?.to ?? routed() ?? (props.route && props.route !== dock() ? props.route : nextPort(dock()));
   const market = () => bins()[terminalIndex(dock())];
   const destination = () => bins()[terminalIndex(to())];
   const [expanded, expand] = createSignal(false);
   const [drive, setDrive] = createSignal(1);
   const [coast, setCoast] = createSignal(false);
   const [selected, select] = createSignal<Good | null>(null);
-  const [amount, quantity] = createSignal(courier.hold);
+  const [amount, quantity] = createSignal(160);
   const [side, mode] = createSignal<'buy' | 'sell' | null>(null);
   const held = (good: Good) => cargo().find((item) => item.good === good);
   const kind = () => side() ?? (market().some((b) => b.rate < 0 && held(b.good)) ? 'sell' : 'buy');
@@ -107,21 +116,21 @@ export function TradeDesk(props: DeskProps) {
         (b) =>
           kind() === 'buy' &&
           destination().some((item) => item.good === b.good && item.rate < 0) &&
-          maximum(b, 'buy', cargo(), props.career.credits) > 0,
+          maximum(b, 'buy', cargo(), props.career.credits, hold()) > 0,
       ) ??
       offers()[0],
   );
-  const max = () => (bin() ? maximum(bin(), kind(), cargo(), props.career.credits) : 0);
+  const max = () => (bin() ? maximum(bin(), kind(), cargo(), props.career.credits, hold()) : 0);
   const tonnes = () => Math.min(amount(), max());
   const total = () => (bin() ? totalPrice(bin(), kind(), tonnes()) : 0);
   const deal = () => {
     if (!bin() || !tonnes()) return;
-    props.order({ kind: kind(), good: bin().good, tonnes: tonnes(), total: total(), port: dock() });
+    props.order({ shipId: ship().id, kind: kind(), good: bin().good, tonnes: tonnes(), total: total(), port: dock() });
   };
   const manifest = createMemo(() =>
     cargo().length
       ? cargo()
-      : bin() && kind() === 'buy' && tonnes()
+      : !state().service && bin() && kind() === 'buy' && tonnes()
         ? [{ good: bin().good, tonnes: tonnes(), cost: total() }]
         : [],
   );
@@ -130,7 +139,7 @@ export function TradeDesk(props: DeskProps) {
     for (const item of manifest()) {
       const buyer = destination().find((b) => b.good === item.good);
       if (!buyer) return null;
-      const stock = arrival === undefined ? buyer.stock : expectedStock(trade(), to(), buyer, arrival);
+      const stock = arrival === undefined ? buyer.stock : expectedStock(trade(), to(), buyer, arrival, ship().id);
       net += totalPrice({ ...buyer, stock }, 'sell', item.tonnes) - item.cost;
     }
     return net;
@@ -148,10 +157,8 @@ export function TradeDesk(props: DeskProps) {
   const arrival = createMemo(() => trip()?.arrival ?? props.time + eta());
   const forecast = createMemo(() => profit(arrival()));
   const race = createMemo(() =>
-    trade()
-      .routes.filter(
-        (r) => r.plan.to === to() && manifest().some((m) => m.good === r.good) && r.plan.arrival <= arrival(),
-      )
+    [...trade().routes, ...inboundFreight(trade(), ship().id)]
+      .filter((r) => r.plan.to === to() && manifest().some((m) => m.good === r.good) && r.plan.arrival <= arrival())
       .reduce((n, r) => n + r.tonnes, 0),
   );
   const blocked = () => !!props.busy || !!trip();
@@ -168,6 +175,9 @@ export function TradeDesk(props: DeskProps) {
           </p>
           <h2>{PORTS[trip() ? to() : dock()].name}</h2>
         </div>
+        <button type="button" class="lv-link lv-manage" onClick={() => props.fleet()}>
+          Fleet ↗
+        </button>
         <Show when={trip()}>
           <button type="button" class="lv-link lv-expand" onClick={() => expand(!expanded())}>
             {expanded() ? 'Compact' : 'Details'}
@@ -180,10 +190,12 @@ export function TradeDesk(props: DeskProps) {
       <div class="lv-wallet">
         <strong>{money(props.career.credits)}</strong>
         <span>
-          {loadTonnes(cargo())} / {courier.hold} t hold
+          {loadTonnes(cargo())} / {hold()} t hold
         </span>
         <div class="lv-hold" aria-hidden="true">
-          <For each={[1, 2, 3, 4, 5, 6, 7, 8]}>{(n) => <i class={{ filled: n <= loadTonnes(cargo()) }} />}</For>
+          <For each={[1, 2, 3, 4, 5, 6, 7, 8]}>
+            {(n) => <i class={{ filled: n <= Math.ceil((8 * loadTonnes(cargo())) / hold()) }} />}
+          </For>
         </div>
       </div>
       <Show when={props.message || props.busy}>
@@ -191,12 +203,22 @@ export function TradeDesk(props: DeskProps) {
           {props.busy || props.message}
         </p>
       </Show>
+      <Show when={state().service}>
+        {(route) => (
+          <button type="button" class="lv-button" onClick={() => props.fleet()}>
+            {route().paused ? 'Route paused' : 'Auto trade'} · Manage route ↗
+          </button>
+        )}
+      </Show>
       <Show
-        when={!trip()}
+        when={!trip() && !state().service}
         fallback={
           <Show when={props.course}>
             <div class="lv-voyage">
-              <HullDrawing design={{ hull: 'Courier', load: loadTonnes(cargo()) }} accent="#87eaff" />
+              <HullDrawing
+                design={{ hull: ship().class, load: loadTonnes(cargo()) }}
+                accent={registry[ship().class].paint}
+              />
               <span>
                 {phaseAt(leg(), props.time)} · {leg().drive} G
               </span>
@@ -223,7 +245,11 @@ export function TradeDesk(props: DeskProps) {
                 onClick={() => props.fast()}
               >
                 <Glyph name="forward" size={16} />{' '}
-                {props.career.clock.rateIndex === 5 ? 'Cruising at 7 days/s' : 'Fast forward to arrival'}
+                {props.career.clock.rateIndex === 5
+                  ? 'Cruising at 7 days/s'
+                  : state().service
+                    ? 'Speed up fleet · 7 days/s'
+                    : 'Fast forward to arrival'}
               </button>
             </div>
           </Show>
@@ -238,7 +264,7 @@ export function TradeDesk(props: DeskProps) {
                 onClick={() => {
                   mode(k);
                   select(null);
-                  quantity(courier.hold);
+                  quantity(hold());
                 }}
               >
                 {k === 'buy' ? 'Buy cargo' : 'Sell cargo'}
@@ -262,7 +288,7 @@ export function TradeDesk(props: DeskProps) {
                 aria-pressed={bin()?.good === b().good ? 'true' : 'false'}
                 onClick={() => {
                   select(b().good);
-                  quantity(courier.hold);
+                  quantity(hold());
                 }}
               >
                 <span>
@@ -299,7 +325,7 @@ export function TradeDesk(props: DeskProps) {
             >
               <Glyph name="plus" />
             </button>
-            <button type="button" class="lv-link" disabled={!max()} onClick={() => quantity(courier.hold)}>
+            <button type="button" class="lv-link" disabled={!max()} onClick={() => quantity(hold())}>
               Max
             </button>
             <button type="button" class="lv-button lv-primary" disabled={!tonnes() || blocked()} onClick={deal}>
@@ -307,7 +333,7 @@ export function TradeDesk(props: DeskProps) {
                 ? (kind() === 'buy' ? 'Buy ' : 'Sell ') + money(total())
                 : kind() === 'sell'
                   ? 'No space'
-                  : loadTonnes(cargo()) === courier.hold
+                  : loadTonnes(cargo()) === hold()
                     ? 'Hold full'
                     : bin().stock - bin().target < 1
                       ? 'Sold out'
@@ -327,7 +353,7 @@ export function TradeDesk(props: DeskProps) {
           </For>
         </div>
       </Show>
-      <Show when={!trip()}>
+      <Show when={!trip() && !state().service}>
         <h3>Destination</h3>
         <select
           aria-label="Destination"
@@ -377,7 +403,7 @@ export function TradeDesk(props: DeskProps) {
           </div>
         </Show>
       </Show>
-      <Show when={!trip()}>
+      <Show when={!trip() && !state().service}>
         <div class="lv-drive">
           <For each={[1, 2, 3]}>
             {(n) => (
@@ -399,9 +425,9 @@ export function TradeDesk(props: DeskProps) {
           onClick={() => {
             mode(null);
             select(null);
-            quantity(courier.hold);
+            quantity(hold());
             expand(false);
-            props.order({ kind: 'fly', from: dock(), to: to(), drive: drive(), longCoast: coast() });
+            props.order({ shipId: ship().id, kind: 'fly', from: dock(), to: to(), drive: drive(), longCoast: coast() });
           }}
           disabled={blocked()}
         >
@@ -416,7 +442,10 @@ export function TradeDesk(props: DeskProps) {
         time={props.time}
         track={props.track}
       />
-      <p class="lv-note">Prices move with stock. Sell after docking. Refueling is included.</p>
+      <p class="lv-note">
+        Prices move with stock. {state().service ? 'Crew sells on arrival.' : 'Sell after docking.'} Refueling is
+        included.
+      </p>
     </section>
   );
 }

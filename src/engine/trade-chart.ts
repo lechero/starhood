@@ -240,7 +240,7 @@ export class TradeChart {
         c.stroke();
       }
       c.lineWidth = active ? 1.8 : 1.15;
-      c.strokeStyle = active ? cyan : '#8ebffa66';
+      c.strokeStyle = active ? cyan : ship.owned ? '#52c9ebbc' : '#8ebffa66';
       c.stroke();
       if (active) {
         plot(true);
@@ -293,6 +293,7 @@ export class TradeChart {
         }
       }
     }
+    const atDock = new Map<number, number>();
     const drawShip = (s: Broadcast) => {
       const active = s === selected;
       const { position, velocity } = locationAt(gravity, s, time);
@@ -301,8 +302,15 @@ export class TradeChart {
       // Offset only unresolved docked icons. Displacing a flying icon
       // whenever it passes a label makes the ship jump off its trajectory.
       const offset = !s.course && bounds.some((o) => Math.hypot(o.x - p[0], o.y - p[1]) < o.radius + 15);
-      const x = p[0],
-        y = p[1] + (offset ? (p[1] > 60 ? -42 : 42) : 0);
+      let [x, y] = p;
+      if (s.owned && !s.course) {
+        const index = atDock.get(s.from) ?? 0;
+        atDock.set(s.from, index + 1);
+        const angle = ((p[1] > 65 ? -1 : 1) * Math.PI) / 2 + index * 2.4;
+        const radius = 46 + Math.sqrt(index) * 10;
+        x += radius * Math.cos(angle);
+        y += radius * Math.sin(angle);
+      } else if (offset) y += p[1] > 60 ? -42 : 42;
       if (x !== p[0] || y !== p[1]) {
         c.beginPath();
         c.moveTo(...p);
@@ -319,6 +327,10 @@ export class TradeChart {
         dot([x, y], 21, '#081a2e', cyan);
         const above = y > h - 77 || bounds.some((o) => o.y > y + 8 && o.y < y + 44 && Math.abs(o.x - x) < 40);
         label([Math.min(w - 34, Math.max(34, x)), y + (above ? -27 : 35)], s.name, cyan);
+      } else if (s.owned) {
+        dot([x, y], 14, '#072339', cyan);
+        if (w > 480 && y > 31 && !bounds.some((o) => o.y < y - 5 && o.y > y - 35 && Math.abs(o.x - x) < 40))
+          label([x, y - 18], s.name, cyan, 10);
       } else dot([x, y], 11, '#081a2ecc', accent + '77');
       paintHull(
         c,
@@ -331,6 +343,7 @@ export class TradeChart {
       );
     };
     for (const s of flying) drawShip(s);
+    for (const s of session.ships) if (s.owned && !s.course && s !== selected) drawShip(s);
     if (this.range < 120000) for (const ship of session.ships) if (ship.patrol && ship !== selected) drawShip(ship);
     if (selected) drawShip(selected);
     const length = niceBelow(Math.min(w * 0.23, 112) / unit),

@@ -4,7 +4,7 @@
 import * as v from 'valibot';
 
 import { jdFromUnixMs } from '../astro/time';
-import { TANK_CAPACITY } from '../flight/fuel';
+import { FLEET_LIMIT, HULLS } from './fleet';
 import {
   FACTION_IDS,
   type Allegiance,
@@ -14,10 +14,10 @@ import {
   clampStanding,
   initialRelations,
 } from './factions';
-import { TradeSchema, validTrade, tankKg, type TradeSave } from './trading';
+import { emptyFreight, TradeSchema, validTrade, tankKg, type TradeSave } from './trading';
 import { PORT_IDS, type PortId } from './ports';
 
-export const CAREER_VERSION = 1;
+export const CAREER_VERSION = 2;
 /** The page a career is played on, and where sign-in comes back to. */
 export const CAREER_PAGE = '/living';
 
@@ -33,7 +33,7 @@ export const AWAY_RATE = 1;
 
 export const STARTER_PORT: PortId = 'shackleton';
 export const STARTER_CREDITS = 5_000;
-export const SHIP_CLASSES = ['Courier'] as const;
+export const SHIP_CLASSES = HULLS;
 export type ShipClass = (typeof SHIP_CLASSES)[number];
 
 export interface CareerClock {
@@ -162,9 +162,7 @@ const ShipSchema = v.object({
   name: text(60),
   class: v.picklist(SHIP_CLASSES),
   drive: v.pipe(finite, v.minValue(1), v.maxValue(3)),
-  // Legacy saves used the generic 20 t tank. The exchange fills the
-  // courier's own tank when opening one of those docked careers.
-  fuelKg: v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY)),
+  fuelKg: v.pipe(finite, v.minValue(0)),
   dockedAt: v.nullable(portId),
   allegiance: v.object({ faction: factionId, transponder: v.boolean() }),
 });
@@ -180,7 +178,7 @@ export const CareerSchema = v.object({
     rateIndex: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(CAREER_RATES.length - 1)),
   }),
   credits: v.pipe(finite, v.minValue(-1e9), v.maxValue(1e12)),
-  ships: v.pipe(v.array(ShipSchema), v.minLength(1), v.maxLength(50)),
+  ships: v.pipe(v.array(ShipSchema), v.minLength(1), v.maxLength(FLEET_LIMIT)),
   standing: v.object(
     Object.fromEntries(FACTION_IDS.map((id) => [id, standingValue])) as Record<FactionId, typeof standingValue>,
   ),
@@ -198,6 +196,20 @@ export const CareerSchema = v.object({
 export type ParsedCareer = v.InferOutput<typeof CareerSchema>;
 
 export function parseCareer(value: unknown): { ok: true; career: Career } | { ok: false; error: string } {
+  // V1 stored the courier's single hold and voyage on the market. Move
+  // both intact, then validate the entire upgraded save before using it.
+  if (value && typeof value === 'object' && 'version' in value && value.version === 1) {
+    const legacy = value as { ships?: { id: string }[]; trade?: { cargo?: unknown; trip?: unknown } };
+    const old = legacy.trade;
+    value = {
+      ...legacy,
+      version: CAREER_VERSION,
+      trade:
+        old !== undefined
+          ? { ...old, fleet: [{ ...emptyFreight(legacy.ships?.[0]?.id ?? ''), cargo: old?.cargo, trip: old?.trip }] }
+          : undefined,
+    };
+  }
   const result = v.safeParse(CareerSchema, value);
   if (!result.success) {
     const issue = result.issues[0];

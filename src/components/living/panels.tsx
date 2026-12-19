@@ -100,6 +100,7 @@ export function PortCard(props: {
   trade?: TradeSave;
   docked: PortId | null;
   onTrade: () => void;
+  onYard: () => void;
   port: PortId;
   security: PortSecurity | undefined;
   standing: number;
@@ -144,6 +145,11 @@ export function PortCard(props: {
             </button>
           </>
         )}
+      </Show>
+      <Show when={port().services.includes('shipyard')}>
+        <button type="button" class="lv-button" onClick={() => props.onYard()}>
+          <Glyph name="rocket" size={16} /> Shipyard
+        </button>
       </Show>
       <p class="lv-role">{port().role}</p>
       <dl class="lv-facts">
@@ -217,11 +223,12 @@ export function CaptainCard(props: {
   bodyName: (portId: PortId) => string;
   fuel: number;
   onFocusShip: () => void;
+  shipIndex: number;
   onTestSignIn: () => void;
   onSignOut: () => void;
   onStartOver: () => void;
 }) {
-  const ship = () => props.career.ships[0];
+  const ship = () => props.career.ships[props.shipIndex];
   const recent = createMemo(() => props.career.log.slice(-4).reverse());
   return (
     <section class="panel lv-card" aria-label="Your career">
@@ -251,7 +258,7 @@ export function CaptainCard(props: {
           </small>
         </span>
       </button>
-      <p class="lv-note">Select your courier to trade cargo and plan a voyage.</p>
+      <p class="lv-note">Select your ship to trade cargo and plan a voyage.</p>
 
       <div class="lv-save" data-status={props.save.status}>
         <Glyph name={props.where === 'account' ? 'shield' : 'info'} size={15} />

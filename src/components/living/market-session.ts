@@ -38,7 +38,7 @@ export class MarketSession implements TrafficView {
       this.time = data.career.trade!.time;
       for (const s of data.changes) this.ships[s.id - 1] = s;
       if (data.changes.length) this.revision++;
-      if (this.sending && data.message) this.sending = false;
+      if (data.handled) this.sending = false;
       commit(data);
       if (this.queued || this.away) this.send();
     };

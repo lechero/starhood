@@ -93,7 +93,7 @@ describe('the persistent Sol market', () => {
     ]) {
       const r = m.advance(0, { ...buy(m, 1), ...change });
       expect(r.career.credits).toBe(opening.credits);
-      expect(r.career.trade!.cargo).toEqual([]);
+      expect(r.career.trade!.fleet[0].cargo).toEqual([]);
       expect(r.career.trade!.stocks).toEqual(opening.trade!.stocks);
     }
     const poor = new LivingMarket({ ...opening, credits: 10 });
@@ -101,8 +101,8 @@ describe('the persistent Sol market', () => {
     const order = buy(m, 4);
     m.advance(0, order);
     const r = m.advance(0, order);
-    expect(loadTonnes(r.career.trade!.cargo)).toBe(4);
-    expect(maximum(m.markets[1][0], 'buy', r.career.trade!.cargo, r.career.credits)).toBe(4);
+    expect(loadTonnes(r.career.trade!.fleet[0].cargo)).toBe(4);
+    expect(maximum(m.markets[1][0], 'buy', r.career.trade!.fleet[0].cargo, r.career.credits)).toBe(4);
     const refund = m.advance(0, { ...order, kind: 'sell' });
     expect(refund.career.credits).toBe(opening.credits);
     expect(refund.career.trade!.stocks).toEqual(opening.trade!.stocks);
@@ -131,8 +131,8 @@ describe('the persistent Sol market', () => {
     const time = (away.career.clock.jd - opening.trade!.epoch) * DAY;
     const arrived = world.advance(time);
     expect(arrived.career.ships[0]).toMatchObject({ dockedAt: 'highport', fuelKg: tankKg });
-    expect(arrived.career.trade!.trip).toBeNull();
-    expect(arrived.career.trade!.cargo[0].tonnes).toBe(7);
+    expect(arrived.career.trade!.fleet[0].trip).toBeNull();
+    expect(arrived.career.trade!.fleet[0].cargo[0].tonnes).toBe(7);
     const bin = world.markets[0][3],
       before = shortage(bin);
     const sale: TradeOrder = {
@@ -145,7 +145,7 @@ describe('the persistent Sol market', () => {
     const sold = world.advance(time, sale);
     expect(sold.career.credits).toBe(5000 - purchase.total + sale.total);
     expect(shortage(bin)).toBe(Math.max(0, before - 7));
-    expect(sold.career.trade!.cargo).toEqual([]);
+    expect(sold.career.trade!.fleet[0].cargo).toEqual([]);
     const again = new LivingMarket(roundTrip(sold.career));
     expect(again.advance(time, sale).career.credits).toBe(sold.career.credits);
     expect(marketsFor(sold.career.trade!)).toEqual(world.markets);
@@ -156,11 +156,13 @@ describe('the persistent Sol market', () => {
   it('rejects inconsistent saves before the browser or account uses them', () => {
     const bad = (change: Partial<NonNullable<Career['trade']>>) =>
       parseCareer({ ...opening, trade: { ...opening.trade, ...change } }).ok;
-    expect(bad({ cargo: [{ good: 'Water', tonnes: 9, cost: 10 }] })).toBe(false);
+    expect(bad({ fleet: [{ ...opening.trade!.fleet[0], cargo: [{ good: 'Water', tonnes: 9, cost: 10 }] }] })).toBe(
+      false,
+    );
     expect(bad({ production: 0 })).toBe(false);
     expect(bad({ stocks: [] })).toBe(false);
     expect(bad({ routes: [opening.trade!.routes[0], opening.trade!.routes[0]] })).toBe(false);
-    expect(bad({ trip: opening.trade!.routes[0].plan })).toBe(false);
+    expect(bad({ fleet: [{ ...opening.trade!.fleet[0], trip: opening.trade!.routes[0].plan }] })).toBe(false);
     expect(
       bad({
         docks: [
