@@ -19,6 +19,7 @@ import {
 import { emptyFreight, TradeSchema, validTrade, tankKg, type TradeSave } from './trading';
 import { ContractBookSchema, type ContractBook } from './contracts';
 import { FittedSchema, type Fitted } from './refits';
+import { GuideSchema, newGuide, type Guide } from './guide';
 import { PORT_IDS, type PortId } from './ports';
 
 export const CAREER_VERSION = 3;
@@ -83,6 +84,8 @@ export interface Career {
   contracts?: ContractBook;
   /** Refits bought at the yards, by ship id. Absent until the first one. */
   fitted?: Fitted;
+  /** The captain's guide through a first career. Absent on careers from before it. */
+  guide?: Guide;
 }
 
 export const LOG_LIMIT = 200;
@@ -115,6 +118,7 @@ export function newCareer(nowMs: number, id: string = crypto.randomUUID()): Care
     standing: startingStanding(),
     relations: initialRelations(),
     log: [{ jd, text: 'Took delivery of the courier Long Odds at Shackleton Port, paid off and fuelled.' }],
+    guide: newGuide(),
   };
 }
 
@@ -200,6 +204,7 @@ export const CareerSchema = v.object({
   trade: v.optional(TradeSchema),
   contracts: v.optional(ContractBookSchema),
   fitted: v.optional(FittedSchema),
+  guide: v.optional(GuideSchema),
   log: v.pipe(v.array(v.object({ jd: finite, text: text(240) })), v.maxLength(LOG_LIMIT)),
 });
 
