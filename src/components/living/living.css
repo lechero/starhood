@@ -435,3 +435,7 @@
 .lv-front-bar i { display: block; height: 100%; border-radius: 3px; min-width: 2px; }
 .lv-front-held { color: var(--color-muted); text-align: right; }
 .lv-front-split { grid-column: 1 / -1; font-size: 11px; color: var(--color-muted); }
+
+/* Phase 7: work for the fleet's ships, nested under each ship. */
+.lv-fleet-offers { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding-left: 10px; border-left: 2px solid rgb(255 255 255 / 0.08); }
+.lv-fleet-offers .lv-job-head span:first-child { font-size: 12px; }

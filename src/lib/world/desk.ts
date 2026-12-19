@@ -19,8 +19,11 @@ import {
   type ContractBook,
   TURNAROUND_DAYS,
   board,
+  cannotSend,
   cannotTake,
   emptyBook,
+  type FleetShip,
+  fleetBoard,
   legOf,
   raidEffects,
   title,
@@ -68,6 +71,8 @@ export type ContractCommand = {
   kind: 'contract';
   action: 'accept' | 'abandon' | 'hunt' | 'refit' | 'enlist' | 'resign' | 'choose';
   id: string;
+  /** Accept for one of the fleet's ships rather than the captain's. */
+  ship?: string;
 };
 
 /** Standing a finished job earns with its client. */
@@ -84,6 +89,8 @@ const GAIN = {
   front: 5,
   supply: 3,
   assault: 7,
+  consign: 1,
+  hire: 3,
 } as const;
 /**
  * How far the captain's war work pushes a front: a day holding it, a supply
@@ -125,12 +132,12 @@ export interface Where {
   trip: { from: PortId; to: PortId; drive: number; left: number; arrival: number } | null;
 }
 
-export function whereIs(career: Career): Where {
+export function whereIs(career: Career, index = 0): Where {
   const trade = career.trade;
   // The captain flies the first ship of the fleet; the others run their own routes.
-  const trip = trade?.fleet[0]?.trip;
+  const trip = trade?.fleet[index]?.trip;
   return {
-    docked: career.ships[0].dockedAt,
+    docked: career.ships[index].dockedAt,
     trip: trip
       ? {
           from: trip.from,
@@ -142,6 +149,33 @@ export function whereIs(career: Career): Where {
       : null,
   };
 }
+
+/** The fleet's ships after the captain's, as the jobs desk sees them. */
+export function fleetShips(career: Career): FleetShip[] {
+  const trade = career.trade;
+  return career.ships.slice(1).map((ship, k) => {
+    const service = trade?.fleet[k + 1]?.service;
+    return {
+      id: ship.id,
+      name: ship.name,
+      hull: ship.class,
+      dockedAt: ship.dockedAt,
+      route: service
+        ? {
+            stops: service.stops.map((stop) => stop.port),
+            index: service.index,
+            drive: service.drive,
+            paused: service.paused,
+            leaves: trade!.epoch + service.next / DAY,
+          }
+        : null,
+    };
+  });
+}
+
+/** Where each of the fleet's ships is bound, by id. */
+const fleetTrips = (career: Career) =>
+  new Map(career.ships.slice(1).map((ship, k) => [ship.id, whereIs(career, k + 1).trip] as const));
 
 export interface ConvoyStrike {
   /** `paid`: the crew took a toll and let the convoy pass. */
@@ -167,6 +201,7 @@ export class ContractDesk {
   private readonly security: SecurityMap;
   private last: Where;
   private lastJd: number;
+  private fleetLast: Map<string, Where['trip']>;
 
   constructor(career: Career, schedule = new ForceSchedule()) {
     this.raids = new RaidLog(schedule, raidEffects(career.contracts, career.relations));
@@ -174,6 +209,7 @@ export class ContractDesk {
     this.security = new SecurityMap(undefined, schedule);
     this.last = whereIs(career);
     this.lastJd = career.clock.jd;
+    this.fleetLast = fleetTrips(career);
   }
 
   intel(jd: number): Intel {
@@ -264,6 +300,15 @@ export class ContractDesk {
         ? { port: before.trip.to, jd: before.trip.arrival }
         : null;
     const departed = now.trip && (!before.trip || before.trip.left !== now.trip.left) ? now.trip : null;
+    // The fleet's ships, likewise: where each one arrived since the last look.
+    const fleetBefore = this.fleetLast;
+    const fleetNow = fleetTrips(career);
+    this.fleetLast = fleetNow;
+    const landed = (id: string) => {
+      const b = fleetBefore.get(id);
+      const n = fleetNow.get(id);
+      return b && (!n || n.left !== b.left) && b.arrival <= jd + 1e-9 ? { port: b.to, jd: b.arrival } : null;
+    };
     const notes: string[] = [];
     let next = this.warPay(this.retainer(career, notes), notes);
     const book = career.contracts;
@@ -283,6 +328,29 @@ export class ContractDesk {
         next = this.close(next, job, outcome, credits, note, at);
         notes.push(note);
       };
+      if (job.ship) {
+        // The fleet's work: the ship flies it on its own.
+        const ship = career.ships.find((s, i) => i > 0 && s.id === job.ship);
+        const at = PORTS[offer.kind === 'hire' ? offer.port : offer.to].name;
+        if (!ship) done('abandoned', 0, `${title(offer)}: the ship is no longer in your fleet.`);
+        else if (offer.kind === 'consign') {
+          const a = landed(ship.id);
+          const there = a?.port === offer.to ? a.jd : ship.dockedAt === offer.to ? jd : null;
+          if (there !== null && there <= offer.deadline) done('completed', offer.pay, `${ship.name} delivered a consignment to ${at}.`, there);
+          else if (there !== null) done('failed', 0, `${ship.name} reached ${at} too late with the consignment.`, there);
+          else if (jd > offer.deadline) done('failed', 0, `${ship.name} never brought the consignment to ${at} in time.`, offer.deadline);
+          else keep.push(job);
+        } else {
+          const end = job.started! + offer.days;
+          if (ship.dockedAt !== offer.port) {
+            const left = fleetNow.get(ship.id)?.left ?? jd;
+            done('abandoned', 0, `${ship.name} left ${at} before the charter for ${clientName(offer.client)} was up.`, Math.min(left, jd));
+          } else if (jd >= end)
+            done('completed', offer.pay, `${ship.name} finished ${offer.days} days on charter to ${clientName(offer.client)} at ${at}.`, end);
+          else keep.push(job);
+        }
+        continue;
+      }
       switch (offer.kind) {
         case 'courier': {
           if (arrived?.port === offer.to) {
@@ -885,6 +953,7 @@ export class ContractDesk {
       const message = { fight: 'If trouble comes, you fight.', run: 'If trouble comes, you run.', pay: 'If trouble comes, you pay.' }[choice];
       return { career: { ...career, choice }, message };
     }
+    if (command.action === 'accept' && command.ship) return this.send(career, command.id, command.ship);
     if (command.action === 'accept') {
       const offer = docked ? this.board(docked, jd).find((o) => o.id === command.id) : undefined;
       if (!offer) return { career, message: 'That offer is no longer posted here.' };
@@ -942,6 +1011,24 @@ export class ContractDesk {
     next = { ...next, contracts: { ...next.contracts!, jobs: next.contracts!.jobs.filter((j) => j.offer.id !== job.offer.id) } };
     this.sync(next);
     return { career: next, message: next.log.at(-1)!.text };
+  }
+
+  /** Sign work for one of the fleet's ships, from the board where it is docked. */
+  private send(career: Career, id: string, shipId: string): { career: Career; message: string } {
+    const jd = career.clock.jd;
+    const book = career.contracts ?? emptyBook();
+    const ship = fleetShips(career).find((s) => s.id === shipId);
+    if (!ship) return { career, message: 'That ship is not in your fleet.' };
+    if (!ship.dockedAt) return { career, message: `${ship.name} is under way. Sign at her next port.` };
+    const offer = fleetBoard(ship.dockedAt, jd).find((o) => o.id === id);
+    if (!offer) return { career, message: `That offer is no longer posted at ${PORTS[ship.dockedAt].name}.` };
+    const why = cannotSend(offer, book, career.standing, ship, jd);
+    if (why) return { career, message: why };
+    const job: Job = { offer, ship: ship.id, accepted: jd, started: offer.kind === 'hire' ? jd : null, repelled: 0 };
+    let next: Career = { ...career, contracts: trimBook({ ...book, jobs: [...book.jobs, job], seen: [...book.seen, offer.id] }) };
+    next = addLog(next, jd, `${ship.name} signed with ${clientName(offer.client)}: ${title(offer)}.`);
+    this.sync(next);
+    return { career: next, message: `${ship.name} signed: ${title(offer)}.` };
   }
 
   /** Take a reserve commission in a navy. */
