@@ -50,12 +50,12 @@
   .ind-active :is(.lv-scene,.lv-chart,.lv-freight) { left:260px; width:calc(100% - 596px); }
   .ind-active .lv-nav { left:calc(50% - 38px); }
 }
-@media(min-width:1051px) and (max-width:1340px){
+@media(min-width:1051px) and (max-width:1520px){
   .lv-viewer .lv-nav button { padding-inline:8px; }
   .lv-viewer .sh-tools { gap:4px; }
   .lv-viewer .sh-tools .sh-tool { gap:4px; padding-inline:8px; font-size:12px; }
 }
-@media(min-width:1051px) and (max-width:1180px){
+@media(min-width:1051px) and (max-width:1260px){
   .lv-viewer .sh-tools .sh-tool svg { display:none; }
 }
 @media(max-width:1100px){

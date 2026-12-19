@@ -4,9 +4,12 @@ import type { MapOverlay } from '~/engine';
 import { paintHull } from '~/engine/hull-view';
 import type { Vec3 } from '~/lib/astro/kepler';
 import type { Course } from '~/lib/flight/navigation';
-import { displayDesign } from '~/lib/flight/registry';
+import { type Class, displayDesign } from '~/lib/flight/registry';
 import type { Signal } from '~/lib/flight/sensors';
+import type { FactionId } from '~/lib/world/factions';
 import { FACTION_COLOR, ForceSchedule, SQUADRON_BY_ID, type LegRun, type Squadron } from '~/lib/world/forces';
+import { PORTS } from '~/lib/world/ports';
+import { RaidLog, type RaidEffects } from '~/lib/world/raids';
 import { PLAYER_SIGNAL, type Seen, type Track, Watch, legOrder, plottable } from '~/lib/world/watch';
 
 export type Plot = 'plotted' | 'plotting' | 'failed' | 'estimated';
@@ -15,6 +18,16 @@ const COURSE_LIMIT = 40;
 const UNKNOWN = '#ffb454';
 const SELECTED = '#7deaff';
 const TEXT = '#c9d6e3';
+const RAID = '#ff5577';
+/** A raid stays marked on the map this many days. */
+const RAID_MARK_DAYS = 3;
+
+/** The ship the captain is escorting, drawn in formation beside their own. */
+export interface Escorted {
+  name: string;
+  hull: Class;
+  faction: FactionId;
+}
 
 /** Solves legs with the planner in a worker, one at a time, in the order asked. */
 export class Plotter {
@@ -96,8 +109,11 @@ export interface Picture {
 export class LivingForces {
   readonly schedule = new ForceSchedule();
   readonly watch = new Watch(this.schedule);
+  /** Raids, and the sorties they send flying: kept on the same schedule, so the map shows the answers. */
+  readonly raids = new RaidLog(this.schedule);
   readonly plotter = new Plotter();
   selected: string | null = null;
+  escorted: Escorted | null = null;
   private last: Picture | null = null;
 
   constructor(
@@ -110,9 +126,19 @@ export class LivingForces {
     };
   }
 
+  /** Bring the raids in line with what the captain has done. Returns whether anything changed. */
+  sync(effects: RaidEffects) {
+    if (this.raids.sameEffects(effects)) return false;
+    this.raids.reset(effects);
+    this.last = null;
+    return true;
+  }
+
   /** Everyone at `jd`, and what the player sees. Repeated calls at one date cost nothing. */
   picture(jd: number): Picture {
     if (this.last?.jd === jd) return this.last;
+    // Raids first: an answer to one changes where a task group is.
+    this.raids.through(jd);
     const tracks = this.watch.tracks(jd, (leg) => this.plotter.course(leg));
     const observer = this.observer(jd);
     const observers: Signal[] = observer ? [{ id: PLAYER_SIGNAL, position: observer, burn: 0, pulse: null }] : [];
@@ -159,7 +185,9 @@ export class LivingForces {
         c.clearRect(0, 0, w, h);
         hits.length = 0;
         if (!visible) return;
-        const { tracks, seen } = this.picture(jd);
+        const { tracks, seen, observer } = this.picture(jd);
+        this.drawRaids(c, jd, w, project);
+        if (observer && this.escorted) this.drawEscorted(c, this.escorted, observer, project);
         // Courses first, so markers sit on top of every line.
         for (const t of tracks) {
           if (t.status.kind !== 'transit' || t.squadron.id !== this.selected || !seen.has(t.squadron.id)) continue;
@@ -207,6 +235,63 @@ export class LivingForces {
         }
       },
     };
+  }
+
+  /** A ring and the crew's name at a port raided in the last few days, fading as it ages. */
+  private drawRaids(c: CanvasRenderingContext2D, jd: number, w: number, project: (km: number[]) => [number, number] | null) {
+    const marked = new Set<string>();
+    for (const raid of this.raids.recent(jd, RAID_MARK_DAYS)) {
+      if (marked.has(raid.port)) continue;
+      marked.add(raid.port);
+      const p = project(this.watch.bodyKm(PORTS[raid.port].bodyId, jd));
+      if (!p) continue;
+      const age = (jd - raid.jd) / RAID_MARK_DAYS;
+      c.save();
+      c.globalAlpha = 1 - 0.6 * age;
+      c.strokeStyle = RAID;
+      c.lineWidth = 1.4;
+      c.setLineDash([3, 4]);
+      c.beginPath();
+      c.arc(p[0], p[1], 22, 0, 2 * Math.PI);
+      c.stroke();
+      c.setLineDash([]);
+      c.font = '500 11px "Geist Variable",sans-serif';
+      c.fillStyle = TEXT;
+      c.textBaseline = 'middle';
+      const label = `Raid · ${raid.crew.name}`;
+      const left = p[0] + 28 + c.measureText(label).width > w - 6;
+      c.textAlign = left ? 'right' : 'left';
+      c.fillText(label, p[0] + (left ? -28 : 28), p[1] - 18);
+      c.restore();
+    }
+  }
+
+  /** The escorted ship, a little behind the captain's own. */
+  private drawEscorted(
+    c: CanvasRenderingContext2D,
+    ship: Escorted,
+    observer: Vec3,
+    project: (km: number[]) => [number, number] | null,
+  ) {
+    const p = project(observer);
+    if (!p) return;
+    const x = p[0] - 18;
+    const y = p[1] + 16;
+    const color = FACTION_COLOR[ship.faction];
+    c.fillStyle = '#061322e6';
+    c.strokeStyle = color;
+    c.lineWidth = 1;
+    c.beginPath();
+    c.arc(x, y, 10, 0, 2 * Math.PI);
+    c.fill();
+    c.stroke();
+    paintHull(c, displayDesign(ship.hull), color, x, y, 0, 17);
+    c.font = '500 11px "Geist Variable",sans-serif';
+    c.fillStyle = TEXT;
+    c.textBaseline = 'middle';
+    c.textAlign = 'right';
+    c.fillText(`${ship.name} · escorted`, x - 15, y);
+    c.textAlign = 'left';
   }
 
   private drawCourse(c: CanvasRenderingContext2D, leg: LegRun, project: (km: number[]) => [number, number] | null) {
