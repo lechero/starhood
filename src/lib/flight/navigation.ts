@@ -238,7 +238,6 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
   const { origin, target, drive } = order;
   const limit = drive * G;
   const offset = gravity.layout.indexOf(target) * 3;
-  const earth = gravity.layout.indexOf('earth') * 3;
   const source = gravity.layout.indexOf(origin) * 3;
   gravity.seek(start.elapsed);
   const delta = subtract(gravity.position(offset), start.position);
@@ -289,52 +288,113 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
       last = Math.max(1, last * b * 1.04);
       continue;
     }
-    const samples = [...wait];
-    const reverse = [end];
-    if (!halfArc(gravity, start, times, outbound, samples) || !halfArc(gravity, end, times, inbound, reverse))
-      return null;
-    reverse.pop();
-    samples.push(...reverse.reverse());
-    const originPath: Vec3[] = [];
-    const targetPath: Vec3[] = [];
-    const earthPath: Vec3[] = [];
-    let peakSpeed = 0;
-    for (const point of samples) {
-      gravity.seek(point.elapsed);
-      originPath.push(gravity.position(source));
-      targetPath.push(gravity.position(offset));
-      earthPath.push(gravity.position(earth));
-      peakSpeed = Math.max(peakSpeed, norm(point.velocity));
-    }
-    const deltaV = norm(outbound) * (times.cutoff - start.elapsed) + norm(inbound) * (arrival - times.brake);
-    return {
-      origin,
-      target,
-      drive,
-      longCoast: order.longCoast,
-      departure: start.elapsed,
-      cutoff: times.cutoff,
-      flip: times.brake - FLIP_SECONDS,
-      brake: times.brake,
-      arrival,
-      outbound,
-      inbound,
-      samples,
-      originPath,
-      targetPath,
-      earthPath,
-      altitude: port.altitude,
-      orbitSpeed: port.orbitSpeed,
-      slot: port.slot,
-      longitude: port.longitude,
-      peakSpeed,
-      startFuel: order.fuel,
-      deltaV,
-      fuelUsed: propellant(order.fuel, deltaV, order.mass),
-      ...(order.mass ? { mass: { ...order.mass } } : {}),
-    };
+    return integrateCourse(gravity, order, start, wait, port, times, outbound, inbound);
   }
   return null;
+}
+
+// A saved station flight needs just the two burns. Rebuild the playback
+// samples with the same integrator without repeating the trajectory search.
+export type StationBurns = Pick<Course, 'departure' | 'arrival' | 'cutoff' | 'brake' | 'outbound' | 'inbound'>;
+
+export function resumeStationCourse(gravity: Propagator, order: Order, burns: StationBurns) {
+  const { departure, arrival, cutoff, brake, outbound, inbound } = burns;
+  if (order.stationSlot === undefined || order.destinationSlot === undefined) throw new Error('Missing station.');
+  const start = stationAt(gravity, order.origin, departure, [0, 0, 0], order.stationSlot).state;
+  const port = stationAt(gravity, order.target, arrival, [0, 0, 0], order.destinationSlot);
+  const wait: State[] = [];
+  if (order.state.elapsed < departure) {
+    for (let i = 0; i < 192; i++)
+      wait.push(
+        stationAt(
+          gravity,
+          order.origin,
+          order.state.elapsed + ((departure - order.state.elapsed) * i) / 192,
+          [0, 0, 0],
+          order.stationSlot,
+        ).state,
+      );
+  }
+  wait.push(start);
+  const course = integrateCourse(
+    gravity,
+    order,
+    start,
+    wait,
+    port,
+    { cutoff, brake, middle: (cutoff + brake) / 2, cache: new Map() },
+    outbound,
+    inbound,
+  );
+  if (!course || course.fuelUsed > order.fuel + 1e-5) throw new Error('Invalid saved flight.');
+  return course;
+}
+
+function integrateCourse(
+  gravity: Propagator,
+  order: Order,
+  start: State,
+  wait: State[],
+  port: ReturnType<typeof stationAt>,
+  times: Schedule,
+  outbound: Vec3,
+  inbound: Vec3,
+): Course | null {
+  const { origin, target, drive } = order;
+  const end = port.state,
+    arrival = end.elapsed;
+  const offset = gravity.layout.indexOf(target) * 3;
+  const earth = gravity.layout.indexOf('earth') * 3;
+  const source = gravity.layout.indexOf(origin) * 3;
+  const samples = [...wait];
+  const reverse = [end];
+  if (!halfArc(gravity, start, times, outbound, samples) || !halfArc(gravity, end, times, inbound, reverse))
+    return null;
+  // Saved burns must still join the same ballistic arc at the midpoint.
+  const left = samples.at(-1)!,
+    right = reverse.at(-1)!;
+  if (norm(subtract(left.position, right.position)) > 0.001 || norm(subtract(left.velocity, right.velocity)) > 1e-7)
+    return null;
+  reverse.pop();
+  samples.push(...reverse.reverse());
+  const originPath: Vec3[] = [];
+  const targetPath: Vec3[] = [];
+  const earthPath: Vec3[] = [];
+  let peakSpeed = 0;
+  for (const point of samples) {
+    gravity.seek(point.elapsed);
+    originPath.push(gravity.position(source));
+    targetPath.push(gravity.position(offset));
+    earthPath.push(gravity.position(earth));
+    peakSpeed = Math.max(peakSpeed, norm(point.velocity));
+  }
+  const deltaV = norm(outbound) * (times.cutoff - start.elapsed) + norm(inbound) * (arrival - times.brake);
+  return {
+    origin,
+    target,
+    drive,
+    longCoast: order.longCoast,
+    departure: start.elapsed,
+    cutoff: times.cutoff,
+    flip: times.brake - FLIP_SECONDS,
+    brake: times.brake,
+    arrival,
+    outbound,
+    inbound,
+    samples,
+    originPath,
+    targetPath,
+    earthPath,
+    altitude: port.altitude,
+    orbitSpeed: port.orbitSpeed,
+    slot: port.slot,
+    longitude: port.longitude,
+    peakSpeed,
+    startFuel: order.fuel,
+    deltaV,
+    fuelUsed: propellant(order.fuel, deltaV, order.mass),
+    ...(order.mass ? { mass: { ...order.mass } } : {}),
+  };
 }
 
 export class NoCourseError extends Error {}
@@ -396,7 +456,9 @@ export function planCourse(system: StarSystem, order: Order): Course {
     if (start.impact) break;
   }
   if (Number.isFinite(needed))
-    throw new NoCourseError('Insufficient fuel. Need ' + needed.toFixed(1) + ' km/s Δv, have ' + budget.toFixed(1) + '.');
+    throw new NoCourseError(
+      'Insufficient fuel. Need ' + needed.toFixed(1) + ' km/s Δv, have ' + budget.toFixed(1) + '.',
+    );
   throw new NoCourseError('No clear course at this thrust. Try another setting or destination.');
 }
 
