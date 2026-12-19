@@ -2,7 +2,7 @@ import { For, Show } from 'solid-js';
 
 import { Segmented } from '~/components/ui/Segmented';
 import { Toggle } from '~/components/ui/Toggle';
-import type { MapLayers } from '~/engine/starfield';
+import type { MapLayers } from '~/engine/layers';
 import { WIND_ENLARGEMENT } from '~/lib/astro/stellar-shells';
 import type { StarMass } from '~/lib/astro/types';
 import { ShellDetails } from './ShellDetails';

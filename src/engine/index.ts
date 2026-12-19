@@ -54,27 +54,16 @@ import { OrbitInput } from './camera';
 import { createCurrentSheet } from './current-sheet';
 import { FlightLayer, type FlightControls, type FlightSnapshot } from './flight';
 import { LabelLayer, type LabelSpec } from './labels';
+import type { Layers } from './layers';
 import { regionParticles } from './regions';
-import { StarFieldLayer, type MapLayers } from './starfield';
+import { StarFieldLayer } from './starfield';
 import { createSky } from './sky';
 import { makeCloudTexture, makeCorona, makeGlowTexture, makeRingTexture, makeSurfaceTexture } from './textures';
 
 export type DistanceMode = 'linear' | 'log';
 export type SizeMode = 'true' | 'enlarged';
 
-export interface Layers extends MapLayers {
-  orbits: boolean;
-  labels: boolean;
-  regions: boolean;
-  /** Sol's modelled heliospheric current sheet and magnetic tilt. */
-  currentSheet: boolean;
-  sheetHistory: boolean;
-  sheetTiltDeg: number;
-  grid: boolean;
-  minor: boolean;
-  /** Neighbouring stars in the planetary sky. */
-  stars: boolean;
-}
+export type { Layers } from './layers';
 
 /** A camera pose that one system's view can hand to the next. */
 export interface CameraView {

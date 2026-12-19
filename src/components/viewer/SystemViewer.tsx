@@ -11,6 +11,7 @@ import { Show, createEffect, createMemo, createSignal, createStore, onSettled } 
 import nearbySol from '~/data/nearby.json';
 import { Glyph } from '~/components/ui/icons';
 import type { DistanceMode, Engine, EngineSnapshot, Layers } from '~/engine';
+import { DEFAULT_LAYERS } from '~/engine/layers';
 import type { FlightControls, FlightSnapshot } from '~/engine/flight';
 import { PC_AU } from '~/lib/astro/constants';
 import { stellarShells, WIND_ENLARGEMENT } from '~/lib/astro/stellar-shells';
@@ -46,24 +47,7 @@ const DEFAULTS: ViewSettings & { playing: boolean; reverse: boolean } = {
   reverse: false,
   distance: 'log',
   size: 'enlarged',
-  layers: {
-    orbits: true,
-    labels: true,
-    regions: true,
-    grid: false,
-    minor: false,
-    stars: true,
-    currentSheet: false,
-    sheetHistory: true,
-    sheetTiltDeg: 20,
-    mapNames: true,
-    mapRings: true,
-    mapStalks: true,
-    mapSolLine: true,
-    mapClouds: true,
-    mapWind: true,
-    mapWindEnlarged: true,
-  },
+  layers: DEFAULT_LAYERS,
 };
 
 /** How long one system's last frame stays up while the next system's view fades in over it. */

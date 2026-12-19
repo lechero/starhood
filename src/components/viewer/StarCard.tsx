@@ -1,7 +1,7 @@
 import { Show } from 'solid-js';
 
 import { formatNumber } from '~/lib/astro/format';
-import type { MapLayers } from '~/engine/starfield';
+import type { MapLayers } from '~/engine/layers';
 import { ShellDetails } from './ShellDetails';
 import { systemHref, type Neighbour } from './neighbours';
 

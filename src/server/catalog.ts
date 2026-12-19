@@ -18,9 +18,9 @@ import {
   type SystemSummary,
 } from '../lib/catalog-types';
 import { getDb } from './db/client';
-import { mapMass } from './stellar-mass';
 import { bodies, systems } from './db/schema';
 import { SOURCES, refreshStaleSources, sourceStatus } from './ingest/sync';
+import { mapMass } from './stellar-mass';
 
 const nullsLast = (column: SQL | typeof systems.distancePc | typeof systems.discoveryYear) => sql`${column} is null`;
 const byName = sql`${systems.name} collate nocase`;

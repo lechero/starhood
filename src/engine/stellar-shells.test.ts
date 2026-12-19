@@ -5,7 +5,8 @@ import nearby from '../data/nearby.json';
 import { LY_AU } from '../lib/astro/constants';
 import { displayDistance } from '../lib/astro/scale';
 import { stellarShells } from '../lib/astro/stellar-shells';
-import { StarFieldLayer, type MapLayers } from './starfield';
+import type { MapLayers } from './layers';
+import { StarFieldLayer } from './starfield';
 
 const layers: MapLayers = {
   mapNames: true, mapStalks: true, mapSolLine: true, mapRings: true,

@@ -403,6 +403,7 @@ button:disabled { opacity: 0.5; }
   .sh-tools { top: 0; }
   .sh-list.is-open ~ .sh-tools { display: none; }
   .sh-detail { max-height: calc(100% - 112px); }
+  .sh-detail .panel { background-color: rgb(10 16 26 / 96%); }
   .sh-detail .panel, .sh-bodies { width: min(290px, 92vw); }
   .sh-time { padding: 7px 10px; gap: 2px; }
   .sh-camera { bottom: 66px; }

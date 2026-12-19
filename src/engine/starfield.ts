@@ -26,17 +26,8 @@ import {
 import { LY_AU, PC_AU } from '../lib/astro/constants';
 import { apparentMag } from '../lib/astro/stars';
 import type { StarField } from '../lib/astro/types';
+import type { MapLayers } from './layers';
 import { StellarShellLayer } from './stellar-shells';
-
-export interface MapLayers {
-  mapNames: boolean;
-  mapRings: boolean;
-  mapStalks: boolean;
-  mapClouds: boolean;
-  mapWind: boolean;
-  mapWindEnlarged: boolean;
-  mapSolLine: boolean;
-}
 
 export interface StarView {
   /** Blend from the planetary sky (0) to the neighbourhood map (1). */
