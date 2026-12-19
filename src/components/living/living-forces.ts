@@ -7,7 +7,6 @@ import type { Course } from '~/lib/flight/navigation';
 import { displayDesign } from '~/lib/flight/registry';
 import type { Signal } from '~/lib/flight/sensors';
 import { FACTION_COLOR, ForceSchedule, SQUADRON_BY_ID, type LegRun, type Squadron } from '~/lib/world/forces';
-import { PORTS, type PortId } from '~/lib/world/ports';
 import { PLAYER_SIGNAL, type Seen, type Track, Watch, legOrder, plottable } from '~/lib/world/watch';
 
 export type Plot = 'plotted' | 'plotting' | 'failed' | 'estimated';
@@ -91,8 +90,8 @@ export interface Picture {
 }
 
 /**
- * One per page. `observerPort` says where the player's ship is docked; in
- * flight there is none yet (phase 2), and dark ships stay unseen.
+ * One per page. `observer` places the player's ship, docked or in flight, in
+ * heliocentric km at any date near now, or gives null when there is none.
  */
 export class LivingForces {
   readonly schedule = new ForceSchedule();
@@ -102,7 +101,7 @@ export class LivingForces {
   private last: Picture | null = null;
 
   constructor(
-    private readonly observerPort: () => PortId | null,
+    private readonly observer: (jd: number) => Vec3 | null,
     onChange: () => void = () => {},
   ) {
     this.plotter.onChange = () => {
@@ -111,16 +110,11 @@ export class LivingForces {
     };
   }
 
-  private observerKm(jd: number) {
-    const port = this.observerPort();
-    return port ? this.watch.bodyKm(PORTS[port].bodyId, jd) : null;
-  }
-
   /** Everyone at `jd`, and what the player sees. Repeated calls at one date cost nothing. */
   picture(jd: number): Picture {
     if (this.last?.jd === jd) return this.last;
     const tracks = this.watch.tracks(jd, (leg) => this.plotter.course(leg));
-    const observer = this.observerKm(jd);
+    const observer = this.observer(jd);
     const observers: Signal[] = observer ? [{ id: PLAYER_SIGNAL, position: observer, burn: 0, pulse: null }] : [];
     this.last = { jd, tracks, seen: this.watch.sightings(tracks, observers, jd), observer };
     return this.last;
@@ -132,7 +126,7 @@ export class LivingForces {
     const picked = this.selected ? SQUADRON_BY_ID.get(this.selected) : undefined;
     const status = picked && this.schedule.status(picked, jd);
     if (status?.kind === 'transit') legs.push(status.leg);
-    if (this.observerPort()) legs.push(...this.watch.nearLegs(jd, (t) => this.observerKm(t)!));
+    if (this.observer(jd)) legs.push(...this.watch.nearLegs(jd, (t) => this.observer(t)!));
     this.plotter.want(legs);
   }
 

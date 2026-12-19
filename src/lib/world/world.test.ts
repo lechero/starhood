@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AU_KM } from '../astro/constants';
 import { SystemLayout } from '../astro/layout';
 import { jdFromIso } from '../astro/time';
-import { TANK_CAPACITY } from '../flight/fuel';
+import { registry } from '../flight/registry';
 import { planCourse } from '../flight/navigation';
 import { FlightSimulation } from '../flight/simulation';
 import { AWAY_RATE, STARTER_PORT, newCareer, parseCareer, resumeCareer, worldJd } from './career';
@@ -119,7 +119,7 @@ describe('a career', () => {
     const career = newCareer(now, 'test');
     expect(career.credits).toBeGreaterThan(0);
     expect(career.ships).toHaveLength(1);
-    expect(career.ships[0]).toMatchObject({ dockedAt: STARTER_PORT, fuelKg: TANK_CAPACITY });
+    expect(career.ships[0]).toMatchObject({ dockedAt: STARTER_PORT, fuelKg: registry.Courier.tank * 1000 });
     expect(standingTier(career.standing.raiders)).toBe('Hostile');
     for (const id of FACTION_IDS) if (id !== 'raiders') expect(career.standing[id]).toBe(0);
     expect(parseCareer(JSON.parse(JSON.stringify(career)))).toEqual({ ok: true, career });

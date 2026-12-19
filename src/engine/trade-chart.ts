@@ -2,7 +2,6 @@ import { AU_KM, TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { niceBelow } from '../lib/astro/scale';
 import { berth, locationAt, terminals, type Broadcast } from '../lib/economy/traffic';
-import type { TradeSession } from '../lib/economy/session';
 import { Propagator } from '../lib/flight/propagator';
 import { registry } from '../lib/flight/registry';
 import { livingSol } from '../lib/world/system';
@@ -10,6 +9,14 @@ import { paintHull } from './hull-view';
 import { orbit } from './orbit-path';
 import type { Obstacle } from './ship-markers';
 import { clampRange, describeRange, solarWeight, zoomFactor } from './map-scale';
+
+export interface TrafficView {
+  epoch: number;
+  time: number;
+  revision: number;
+  selected: number;
+  ships: Broadcast[];
+}
 
 type Point = [number, number];
 const overview = 3.65 * AU_KM;
@@ -40,7 +47,7 @@ export class TradeChart {
 
   constructor(
     private canvas: HTMLCanvasElement,
-    private session: TradeSession,
+    private session: TrafficView,
     choose: (id: number) => void,
   ) {
     this.gravity = new Propagator(livingSol, session.epoch);

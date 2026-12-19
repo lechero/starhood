@@ -1,13 +1,40 @@
 import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 
+import { TradeChart } from '~/engine/trade-chart';
+import { freightOverlay } from '~/engine/freight-overlay';
+import { type Course, sampleCourse } from '~/lib/flight/navigation';
+import { SECONDS_PER_DAY as DAY } from '~/lib/astro/constants';
+import type { Vec3 } from '~/lib/astro/kepler';
+import { fuelAt } from '~/lib/flight/fuel';
+import { type Command } from '~/lib/world/trading';
+import { terminals } from '~/lib/economy/traffic';
+import { MarketSession } from './market-session';
+import { TradeDesk } from './TradeDesk';
 import { Glyph } from '~/components/ui/icons';
 import type { Engine, EngineSnapshot, Layers } from '~/engine';
 import { ScaleBar } from '~/components/viewer/ScaleBar';
-import { CAREER_RATES, type Career, addLog, formatDays, newCareer, resumeCareer, worldJd } from '~/lib/world/career';
+import {
+  AWAY_RATE,
+  CAREER_RATES,
+  DEFAULT_CAREER_RATE,
+  type Career,
+  addLog,
+  formatDays,
+  newCareer,
+  resumeCareer,
+} from '~/lib/world/career';
 import { PORTS, PORT_IDS, type PortId } from '~/lib/world/ports';
 import { type PortSecurity, SecurityMap } from '~/lib/world/security';
 import { livingSol } from '~/lib/world/system';
-import { CareerStore, type SaveState, type SessionInfo, fetchSession, signInAsTestCaptain, signOut, writeGuest } from './career-sync';
+import {
+  CareerStore,
+  type SaveState,
+  type SessionInfo,
+  fetchSession,
+  signInAsTestCaptain,
+  signOut,
+  writeGuest,
+} from './career-sync';
 import { LivingForces } from './living-forces';
 import { CaptainCard, PortCard, PortList, PowersCard, SolClock } from './panels';
 import { PortForces, TrafficCard } from './TrafficCard';
@@ -47,9 +74,25 @@ const portAtBody = (bodyId: string) => PORT_IDS.find((id) => PORTS[id].bodyId ==
 export function LivingSol() {
   let viewport!: HTMLDivElement;
   let labels!: HTMLDivElement;
+  let overlay!: HTMLCanvasElement;
+  let map!: HTMLCanvasElement;
+  let detail: HTMLDivElement | undefined;
+  let chart: TradeChart | undefined;
+  const [career, setCareer] = createSignal<Career | null>(null);
+  const [chartOpen, setChartOpen] = createSignal(false);
+  const [market, setMarket] = createSignal<MarketSession | null>(null);
+  const [busy, setBusy] = createSignal('');
+  const [message, setMessage] = createSignal('');
+  const [elapsed, setElapsed] = createSignal(0);
+  const [destination, setDestination] = createSignal<PortId | null>(null);
+  const [course, setCourse] = createSignal<Course | null>(null);
+  const [contact, inspect] = createSignal(0);
+  const tracked = createMemo(() => {
+    career();
+    return market()?.ships[contact() - 1];
+  });
 
   const [session, setSession] = createSignal<SessionInfo | null>(null);
-  const [career, setCareer] = createSignal<Career | null>(null);
   const [where, setWhere] = createSignal<'account' | 'browser'>('browser');
   const [save, setSave] = createSignal<SaveState>({ status: 'idle' });
   const [awayDays, setAwayDays] = createSignal(0);
@@ -60,8 +103,8 @@ export function LivingSol() {
   const [failure, setFailure] = createSignal('');
   const [security, setSecurity] = createSignal<PortSecurity[]>([]);
   const [port, setPort] = createSignal<PortId | null>(null);
-  const [panel, setPanel] = createSignal<'captain' | 'powers' | 'port' | 'traffic' | null>(
-    typeof window !== 'undefined' && window.innerWidth < 760 ? null : 'captain',
+  const [panel, setPanel] = createSignal<'captain' | 'powers' | 'port' | 'trade' | 'traffic' | null>(
+    typeof window !== 'undefined' && window.innerWidth < 760 ? null : 'trade',
   );
   const [listOpen, setListOpen] = createSignal<boolean | null>(null);
   const [notice, setNotice] = createSignal('');
@@ -72,27 +115,89 @@ export function LivingSol() {
   // Plain values the save path reads: signals lag their writes until the next microtask.
   let current: Career | null = null;
   let store: CareerStore | null = null;
-  let lastJd = 0;
-  let lastAt = 0;
-  // The powers' ships, watched from wherever the player's ship is docked.
-  const forces = new LivingForces(() => current?.ships[0].dockedAt ?? null);
+  let simulation: MarketSession | undefined;
+  let hiddenAt: number | null = null;
+  let active: Course | null = null;
+  /** The player's ship at a date near now: its port when docked, its course in flight. */
+  const shipKm = (jd: number): Vec3 | null => {
+    const docked = current?.ships[0].dockedAt;
+    if (docked) return forces.watch.bodyKm(PORTS[docked].bodyId, jd);
+    if (!active || !simulation) return null;
+    const t = simulation.time + (jd - simulation.jd) * DAY;
+    return sampleCourse(active, Math.min(active.arrival, Math.max(active.departure, t))).position;
+  };
+  // The powers' ships, as the player's own ship sees them.
+  const forces = new LivingForces(shipKm);
   const securityMap = new SecurityMap(livingSol, forces.schedule);
 
   const update = (next: Career) => {
     current = next;
     setCareer(next);
   };
-  /** Sol's date now: the engine's last report, carried forward at the rate it runs. */
-  const nowJd = () => {
-    if (!current) return lastJd;
-    return lastJd + ((Date.now() - lastAt) / 1000) * (CAREER_RATES[current.clock.rateIndex] / 86_400);
+  const nowJd = () => simulation?.jd ?? current?.clock.jd ?? 0;
+  const latest = () => {
+    if (!current) return null;
+    const c = { ...current, clock: { ...current.clock, jd: nowJd(), atMs: hiddenAt ?? Date.now() } };
+    if (active && simulation)
+      c.ships = [{ ...c.ships[0], fuelKg: fuelAt(active, simulation.time) }, ...c.ships.slice(1)];
+    return c;
   };
-  /** The career as it stands this moment, clock included: what a save writes. */
-  const latest = () => current && { ...current, clock: { ...current.clock, jd: nowJd(), atMs: Date.now() } };
-  const setDate = (jd: number) => {
-    lastJd = jd;
-    lastAt = Date.now();
-    engine()?.setJd(jd);
+  const begin = (next: Career) => {
+    simulation?.dispose();
+    setMarket(null);
+    setElapsed(0);
+    setBusy('');
+    setMessage('');
+    setDestination(null);
+    inspect(0);
+    active = null;
+    setCourse(null);
+    update(next);
+    const world = new MarketSession(
+      next,
+      (result) => {
+        if (world !== simulation || !current) return;
+        const player = world.ships[world.player - 1];
+        const launched = !active && !!player.course;
+        const arrived = !!current.trade?.trip && !player.course;
+        active = player.course;
+        setMarket(world);
+        setCourse(active);
+        setElapsed(world.time);
+        const clock = {
+          ...result.career.clock,
+          atMs: Date.now(),
+          rateIndex: arrived ? DEFAULT_CAREER_RATE : current.clock.rateIndex,
+        };
+        update({ ...result.career, clock });
+        if (result.message) {
+          setMessage(result.message);
+          setBusy('');
+        }
+        if (launched || arrived) {
+          detail?.scrollTo(0, 0);
+          world.selected = world.player;
+          inspect(0);
+          setDestination(null);
+          setChartOpen(true);
+          if (launched) requestAnimationFrame(() => frameTrip(world));
+          if (arrived || window.innerWidth < 760) setPanel('trade');
+        }
+        if (result.save) void store?.save();
+      },
+      (error) => {
+        setBusy('');
+        setLoadError(error);
+        setNotice(error);
+      },
+    );
+    simulation = world;
+  };
+  const submit = (command: Command) => {
+    if (!simulation || store?.isStopped || loadError() || busy()) return;
+    setMessage('');
+    setBusy(command.kind === 'fly' ? 'Solving orbital transfer…' : 'Checking order…');
+    simulation.order(command);
   };
   const refreshSecurity = () => {
     if (!current) return;
@@ -126,9 +231,7 @@ export function LivingSol() {
         const next = opened.adopted
           ? addLog(resumed.career, resumed.career.clock.jd, 'Signed in: this career now lives in your account.')
           : resumed.career;
-        update(next);
-        lastJd = next.clock.jd;
-        lastAt = Date.now();
+        begin(next);
         setAwayDays(resumed.awayDays);
         refreshSecurity();
         setStartJd(next.clock.jd);
@@ -139,27 +242,44 @@ export function LivingSol() {
     })();
 
     // A hidden tab stops drawing, and Sol must not stop with it.
-    let hiddenAt: { jd: number; atMs: number } | null = null;
+
     const onVisibility = () => {
       if (!current) return;
       if (document.visibilityState === 'hidden') {
-        hiddenAt = { jd: nowJd(), atMs: Date.now() };
+        hiddenAt = Date.now();
         void store?.save(true);
       } else if (hiddenAt) {
-        const resumed = resumeCareer({ ...current, clock: { ...current.clock, ...hiddenAt } }, Date.now());
+        const seconds = (Math.max(0, Date.now() - hiddenAt) / 1000) * AWAY_RATE;
         hiddenAt = null;
-        update(resumed.career);
-        setDate(worldJd(resumed.career.clock, Date.now()));
-        if (resumed.awayDays >= 1) setAwayDays(resumed.awayDays);
+        simulation?.catchUp(seconds);
+        if (seconds >= 86400) setAwayDays(seconds / 86400);
       }
     };
     const onPageHide = () => void store?.save(true);
     const autosave = setInterval(() => void store?.save(), AUTOSAVE_MS);
     const tick = setInterval(refreshSecurity, 1000);
+    let frame = 0,
+      previous = performance.now(),
+      report = 0;
+    const animate = (now: number) => {
+      if (current && simulation && hiddenAt === null && !store?.isStopped && !loadError()) {
+        simulation.advance(Math.min(0.15, (now - previous) / 1000) * CAREER_RATES[current.clock.rateIndex]);
+        if (now - report > 90) {
+          setElapsed(simulation.time);
+          report = now;
+        }
+        if (chartOpen()) chart?.draw(now);
+      }
+      previous = now;
+      frame = requestAnimationFrame(animate);
+    };
+    frame = requestAnimationFrame(animate);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onPageHide);
     return () => {
       disposed = true;
+      cancelAnimationFrame(frame);
+      simulation?.dispose();
       clearInterval(autosave);
       clearInterval(tick);
       document.removeEventListener('visibilitychange', onVisibility);
@@ -179,10 +299,10 @@ export function LivingSol() {
       const canvas = document.createElement('canvas');
       canvas.className = 'sh-canvas';
       viewport.insertBefore(canvas, labels);
-      const overlay = document.createElement('canvas');
-      overlay.className = 'lv-forces';
-      overlay.setAttribute('aria-hidden', 'true');
-      viewport.insertBefore(overlay, labels);
+      const forcesCanvas = document.createElement('canvas');
+      forcesCanvas.className = 'lv-forces';
+      forcesCanvas.setAttribute('aria-hidden', 'true');
+      viewport.insertBefore(forcesCanvas, labels);
       let removeOverlay: (() => void) | undefined;
       import('~/engine')
         .then(({ createEngine }) => {
@@ -194,21 +314,19 @@ export function LivingSol() {
             system: livingSol,
             frameAu: FRAME_AU,
             jd,
-            playing: true,
+            playing: false,
             rate: CAREER_RATES[current?.clock.rateIndex ?? 0],
-            distance: 'log',
+            distance: 'linear',
             size: 'enlarged',
             layers: { ...LAYERS },
             onSnapshot(next) {
-              lastJd = next.jd;
-              lastAt = Date.now();
               setSnapshot(next);
             },
             onSystems() {},
             onPick: pickBody,
             onPickStar() {},
           });
-          removeOverlay = instance.addOverlay(forces.overlay(overlay, selectSquadron));
+          removeOverlay = instance.addOverlay(forces.overlay(forcesCanvas, selectSquadron));
           setEngine(instance);
           requestAnimationFrame(() => requestAnimationFrame(() => (canvas.dataset.live = '')));
         })
@@ -221,12 +339,47 @@ export function LivingSol() {
         removeOverlay?.();
         instance?.dispose();
         canvas.remove();
-        overlay.remove();
+        forcesCanvas.remove();
         setEngine(null);
       };
     },
   );
 
+  function frameTrip(world: MarketSession) {
+    const ship = world.ships[world.selected - 1];
+    if (ship?.course && (ship.from >= 2 || ship.to >= 2)) chart?.reset();
+    else chart?.focus();
+  }
+
+  function track(id: number) {
+    if (!simulation) return;
+    simulation.selected = id;
+    inspect(id === simulation.player ? 0 : id);
+    chart?.center();
+    if (id === simulation.player) setPanel('trade');
+    else if (window.innerWidth < 760) setPanel(null);
+  }
+  createEffect(
+    () => market(),
+    (world) => {
+      if (!world) return;
+      const instance = new TradeChart(map, world, track);
+      chart = instance;
+      if (world.ships[world.player - 1].course) frameTrip(world);
+      return () => {
+        instance.dispose();
+        chart = undefined;
+      };
+    },
+  );
+  createEffect(
+    () => [engine(), market(), chartOpen()] as const,
+    ([view, world, flat]) => {
+      if (!view || !world || flat) return;
+      view.setTraffic({ ...freightOverlay(overlay, world, track, world.player), advance: () => world.jd });
+      return () => view.setTraffic(null);
+    },
+  );
   const closePanels = () => {
     if (window.innerWidth < 760) {
       setPanel(null);
@@ -236,6 +389,7 @@ export function LivingSol() {
   const selectPort = (id: PortId) => {
     closePanels();
     setPort(id);
+    setChartOpen(false);
     setPanel('port');
     engine()?.setFocus(PORTS[id].bodyId);
   };
@@ -254,26 +408,25 @@ export function LivingSol() {
       forces.promote(nowJd());
     }
   }
-  const togglePanel = (next: 'captain' | 'powers' | 'traffic') => {
+  const togglePanel = (next: 'captain' | 'powers' | 'trade' | 'traffic') => {
     const open = panel() !== next;
     closePanels();
     setPanel(open ? next : null);
   };
   const setRate = (index: number) => {
     if (!current) return;
-    // Bank the time run so far at the old rate before the new one applies.
-    lastJd = nowJd();
-    lastAt = Date.now();
+
     update({ ...current, clock: { ...current.clock, rateIndex: index } });
-    engine()?.setRate(CAREER_RATES[index]);
     void store?.save();
   };
   const startOver = () => {
     if (!confirm('Start a new career? This one is replaced, wherever it is saved.')) return;
     const fresh = newCareer(Date.now());
-    update(fresh);
-    setDate(fresh.clock.jd);
-    engine()?.setRate(CAREER_RATES[fresh.clock.rateIndex]);
+    setLoadError('');
+    begin(fresh);
+    setPanel('trade');
+    setChartOpen(false);
+    engine()?.setJd(fresh.clock.jd);
     setAwayDays(0);
     refreshSecurity();
     void store?.save();
@@ -307,7 +460,14 @@ export function LivingSol() {
         <div ref={(el) => (labels = el)} class="pointer-events-none absolute inset-0 overflow-hidden" />
       </div>
 
-      <Show when={!engine()}>
+      <canvas class="lv-freight" hidden={chartOpen()} ref={(el) => (overlay = el)} aria-hidden="true" />
+      <canvas
+        class="lv-chart"
+        hidden={!chartOpen()}
+        ref={(el) => (map = el)}
+        aria-label="Orbital freight chart. Select a vessel, drag to pan, scroll or pinch to zoom."
+      />
+      <Show when={!engine() && !chartOpen()}>
         <div class="pointer-events-none absolute inset-0 grid place-items-center">
           <p class="tabular text-xs tracking-widest text-subtle uppercase">
             {failure() || loadError() || (career() ? 'Loading Sol…' : 'Finding your career…')}
@@ -354,6 +514,7 @@ export function LivingSol() {
               aria-label="Show ports"
               onClick={() => {
                 closePanels();
+                if (window.innerWidth <= 1050) setPanel(null);
                 setListOpen(true);
               }}
             >
@@ -361,6 +522,14 @@ export function LivingSol() {
             </button>
 
             <div class="sh-tools">
+              <button
+                type="button"
+                class="sh-tool panel"
+                aria-pressed={panel() === 'trade' ? 'true' : 'false'}
+                onClick={() => togglePanel('trade')}
+              >
+                <Glyph name="route" size={16} /> Trade
+              </button>
               <button
                 type="button"
                 class="sh-tool panel"
@@ -387,7 +556,33 @@ export function LivingSol() {
               </button>
             </div>
 
-            <div class="sh-detail">
+            <div class="sh-detail" ref={(el) => (detail = el)}>
+              <Show when={panel() === 'trade'}>
+                <Show
+                  when={market() && c().trade}
+                  fallback={<section class="panel lv-card">Opening station markets…</section>}
+                >
+                  <TradeDesk
+                    career={c()}
+                    course={course()}
+                    time={elapsed()}
+                    route={destination()}
+                    setRoute={setDestination}
+                    busy={
+                      save().status === 'conflict' ? 'Newer save found. Reload before trading.' : loadError() || busy()
+                    }
+                    message={message()}
+                    order={submit}
+                    close={() => setPanel(null)}
+                    track={(id) => {
+                      track(id);
+                      setChartOpen(true);
+                      if (simulation) frameTrip(simulation);
+                    }}
+                    fast={() => setRate(CAREER_RATES.length - 1)}
+                  />
+                </Show>
+              </Show>
               <Show when={panel() === 'captain'}>
                 <CaptainCard
                   career={c()}
@@ -395,7 +590,8 @@ export function LivingSol() {
                   where={where()}
                   save={save()}
                   bodyName={(id) => bodyName(PORTS[id].bodyId)}
-                  onFocusShip={selectPort}
+                  fuel={course() ? fuelAt(course()!, elapsed()) : c().ships[0].fuelKg}
+                  onFocusShip={() => setPanel('trade')}
                   onTestSignIn={() => void testSignIn()}
                   onSignOut={() => void leaveAccount()}
                   onStartOver={startOver}
@@ -412,6 +608,12 @@ export function LivingSol() {
                       security={byPort().get(id())}
                       standing={PORTS[id()].owner ? c().standing[PORTS[id()].owner!] : 0}
                       bodyName={bodyName(PORTS[id()].bodyId)}
+                      trade={c().trade}
+                      docked={c().ships[0].dockedAt}
+                      onTrade={() => {
+                        setDestination(id());
+                        setPanel('trade');
+                      }}
                       onClose={() => setPanel(null)}
                     />
                     <PortForces
@@ -440,8 +642,50 @@ export function LivingSol() {
               </Show>
             </div>
 
+            <div class="lv-nav panel">
+              <button type="button" aria-pressed={!chartOpen() ? 'true' : 'false'} onClick={() => setChartOpen(false)}>
+                3D
+              </button>
+              <button type="button" aria-pressed={chartOpen() ? 'true' : 'false'} onClick={() => setChartOpen(true)}>
+                Chart
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!simulation) return;
+                  track(simulation.player);
+                  setChartOpen(true);
+                  chart?.focus();
+                }}
+              >
+                <Glyph name="focus" size={15} /> My ship
+              </button>
+            </div>
+            <Show when={tracked()}>
+              {(s) => (
+                <button
+                  type="button"
+                  class="lv-contact panel"
+                  onClick={() => {
+                    setChartOpen(true);
+                    chart?.focus();
+                  }}
+                >
+                  {s().name} ·{' '}
+                  {s().course
+                    ? s().tonnes + ' t ' + s().cargo + ' → ' + terminals[s().to].name
+                    : 'Docked at ' + terminals[s().from].name}
+                </button>
+              )}
+            </Show>
             <div class="sh-camera panel">
-              <button class="sh-icon" type="button" title="Zoom in" aria-label="Zoom in" onClick={() => engine()?.zoom(0.65)}>
+              <button
+                class="sh-icon"
+                type="button"
+                title="Zoom in"
+                aria-label="Zoom in"
+                onClick={() => (chartOpen() ? chart?.zoom(0.5) : engine()?.zoom(0.65))}
+              >
                 <Glyph name="plus" />
               </button>
               <button
@@ -449,7 +693,7 @@ export function LivingSol() {
                 type="button"
                 title="Zoom out"
                 aria-label="Zoom out"
-                onClick={() => engine()?.zoom(1 / 0.65)}
+                onClick={() => (chartOpen() ? chart?.zoom(2) : engine()?.zoom(1 / 0.65))}
               >
                 <Glyph name="minus" />
               </button>
@@ -460,16 +704,21 @@ export function LivingSol() {
                 aria-label="Reset view"
                 onClick={() => {
                   setPort(null);
-                  engine()?.resetView();
+                  if (chartOpen()) chart?.reset();
+                  else engine()?.resetView();
                 }}
               >
                 <Glyph name="focus" />
               </button>
             </div>
-            <div class="sh-scale">
-              <ScaleBar snapshot={snapshot()} logarithmic />
+            <div class="sh-scale" hidden={chartOpen()}>
+              <ScaleBar snapshot={snapshot()} logarithmic={false} />
             </div>
-            <SolClock jd={snapshot()?.jd ?? null} rateIndex={c().clock.rateIndex} onRateIndex={setRate} />
+            <SolClock
+              jd={market() ? market()!.epoch + elapsed() / 86400 : c().clock.jd}
+              rateIndex={c().clock.rateIndex}
+              onRateIndex={setRate}
+            />
           </div>
         )}
       </Show>
