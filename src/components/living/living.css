@@ -97,7 +97,8 @@
 .lv-account { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--color-muted); }
 .lv-link { color: var(--color-accent); font-size: 12px; }
 .lv-link:hover { text-decoration: underline; }
-.lv-start-over { align-self: flex-start; color: var(--color-subtle); }
+.lv-start-over { color: var(--color-subtle); }
+.lv-career-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 
 .lv-log { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--color-muted); line-height: 1.4; }
 .lv-log time { margin-right: 4px; font-size: 11px; color: var(--color-subtle); }
@@ -116,9 +117,10 @@
 .lv-clock-note { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-muted); }
 .lv-clock-note svg { color: var(--color-accent); }
 
+/* Below the map's buttons, which share the top centre on a wide screen. */
 .lv-away {
   position: absolute;
-  top: 0;
+  top: 50px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 4;
@@ -132,9 +134,6 @@
 .lv-away svg { color: var(--color-accent); }
 .lv-away .sh-icon { width: 28px; height: 28px; }
 
-@media (max-width: 1100px) {
-  .lv-away { top: 50px; }
-}
 @media (max-width: 759px) {
   .lv-ports { width: min(290px, 92vw); }
   .lv-away { top: 46px; white-space: normal; width: min(340px, 92vw); }
@@ -209,7 +208,8 @@
 @media(min-width:760px) and (max-width:1050px){
   .lv-nav{top:auto;bottom:67px;}
   .lv-viewer:has(.lv-desk) .lv-ports{display:none;}
-  .lv-viewer:has(.lv-desk) .sh-list-open{display:flex;}
+  /* Beats the explorer's rule that hides the opener while the list is up, whichever sheet loads last. */
+  .lv-viewer:has(.lv-desk) .sh-list:not(.is-closed) + .sh-list-open{display:flex;}
   .lv-viewer:has(.lv-desk) .lv-chart{width:calc(100% - 365px);box-shadow:0 0 0 400px #07111f;}
   .lv-viewer:has(.lv-desk) .lv-nav,.lv-viewer:has(.lv-desk) .lv-contact{left:24%;}
   .lv-viewer:has(.lv-desk) .sh-camera{display:none;}
@@ -248,6 +248,8 @@
 @media(max-width:370px){.lv-viewer .sh-tools svg{display:none;}.lv-viewer .sh-list-open{padding:0 10px;}}
 @media(max-height:500px){
   .lv-viewer .sh-detail:has(.lv-desk){top:44px;bottom:0;max-height:calc(100% - 45px);}
+  .lv-viewer .sh-list{max-height:calc(100% - 114px);}
+  .lv-viewer .lv-list-note{display:none;}
   .lv-viewer .lv-nav{left:0;transform:none;bottom:58px;}
   .lv-viewer .lv-clock{width:auto;left:0;transform:none;}
 }

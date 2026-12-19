@@ -78,12 +78,12 @@ export function ScalePanel(props: {
       </Field>
 
       <Field label="Go to">
-        <div class="flex flex-wrap gap-1">
+        <div class="flex flex-wrap gap-1 pointer-coarse:gap-2">
           <For each={props.presets}>
             {(preset) => (
               <button
                 type="button"
-                class="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted transition-colors hover:border-line-strong hover:text-fg"
+                class="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted transition-colors hover:border-line-strong hover:text-fg pointer-coarse:px-3 pointer-coarse:py-2 pointer-coarse:text-[13px]"
                 onClick={() => props.onPreset(preset)}
               >
                 {preset.label}
@@ -166,7 +166,7 @@ function SheetControls(props: {
         </div>
         <input
           type="range"
-          class="block h-6 w-full accent-pink-300"
+          class="block h-6 w-full accent-pink-300 pointer-coarse:h-10"
           aria-label="Solar history date"
           aria-valuetext={formatJd(cursor())}
           min={firstSolarJd}
@@ -176,8 +176,8 @@ function SheetControls(props: {
           onInput={(event) => props.onSeek(event.currentTarget.valueAsNumber)}
         />
         <div class="flex justify-between text-[11px] text-accent">
-          <button type="button" class="py-1 hover:underline" onClick={() => jump('2019-12-15')}>Min · Dec 2019</button>
-          <button type="button" class="py-1 hover:underline" onClick={() => jump('2024-05-15')}>Max · May 2024</button>
+          <button type="button" class="py-1 hover:underline pointer-coarse:py-2.5" onClick={() => jump('2019-12-15')}>Min · Dec 2019</button>
+          <button type="button" class="py-1 hover:underline pointer-coarse:py-2.5" onClick={() => jump('2024-05-15')}>Max · May 2024</button>
         </div>
         <Hint>
           <Show
@@ -203,7 +203,7 @@ function SheetTilt(props: { value: number; onChange: (degrees: number) => void }
       <label class="flex items-center justify-between text-xs text-muted">
         Magnetic tilt
         <input
-          class="h-5 w-28 accent-pink-300"
+          class="h-5 w-28 accent-pink-300 pointer-coarse:h-10"
           type="range"
           min="0"
           max="60"

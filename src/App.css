@@ -236,6 +236,19 @@
   }
 }
 
+/* Bottom sheets on phones rise from the bottom edge. */
+@keyframes sh-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sh-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sh-appear {
     animation: none;
@@ -504,4 +517,106 @@ body:has(.fleet-command):not(:has(.embedded-command[hidden])) .sh-header { displ
 @media (max-width: 360px) {
   body:has(.sh-mode) .sh-header nav { gap: 2px; margin-left: 6px; }
   body:has(.sh-mode) .sh-header .sh-link { min-width: 26px; }
+}
+.sh-mode-short { display: none; }
+@media (max-width: 860px) {
+  .sh-mode-long { display: none; }
+  .sh-mode-short { display: inline; }
+}
+/* Wider tablets only need to collapse the last two links. */
+@media (950px < width <= 1079px) {
+  body:has(.sh-mode) .sh-header :is(.sh-economy-link, .sh-living-link) span { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+  body:has(.sh-mode) .sh-header :is(.sh-economy-link, .sh-living-link) { min-width: 32px; justify-content: center; }
+}
+
+/* The Layers, Details and star panels. On a phone held upright they become a
+   bottom sheet with a handle and a close button; on a phone held sideways, a
+   drawer down the right edge. Larger screens keep the dropdown. */
+.sh-sheet-head { display: none; }
+@media (max-width: 759px) and (min-height: 511px), (max-height: 510px) and (min-width: 540px) {
+  .sh-detail[data-sheet]:has(> .panel) {
+    position: fixed;
+    z-index: 30;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    pointer-events: auto;
+    background: rgb(10 16 26);
+    border: 1px solid rgb(180 204 243 / 20%);
+    box-shadow: 0 -12px 48px #000a;
+  }
+  .sh-detail[data-sheet]:has(> .panel) > * { flex: none; }
+  .sh-detail[data-sheet]:has(> .panel) .panel {
+    width: 100%;
+    padding: 4px 18px 12px;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    animation: none;
+  }
+  .sh-sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 8px 2px 18px;
+    background: inherit;
+  }
+  .sh-sheet-head h2 { font-size: 16px; font-weight: 600; letter-spacing: -0.2px; }
+  .sh-sheet-head .sh-icon { width: 40px; height: 40px; }
+  /* The sheet has its own close button. */
+  .sh-detail[data-sheet] [aria-label='Clear selection'] { display: none; }
+}
+@media (max-width: 759px) and (min-height: 511px) {
+  .sh-detail[data-sheet]:has(> .panel) {
+    --sheet: bottom;
+    inset: auto 0 0;
+    max-height: min(60dvh, 100dvh - 140px);
+    border-width: 1px 0 0;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .sh-sheet-head { padding-top: 18px; touch-action: none; }
+  .sh-sheet-head::before {
+    content: '';
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 38px;
+    height: 5px;
+    margin-left: -19px;
+    border-radius: 3px;
+    background: #a9c8e44d;
+  }
+}
+@media (max-width: 759px) and (min-height: 511px) and (prefers-reduced-motion: no-preference) {
+  .sh-detail[data-sheet]:has(> .panel) { animation: sh-sheet-in 300ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+}
+@media (max-height: 510px) and (min-width: 540px) {
+  .sh-detail[data-sheet]:has(> .panel) {
+    --sheet: side;
+    inset: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) auto auto;
+    width: min(330px, 48vw);
+    max-height: calc(100dvh - 16px);
+    border-radius: 14px;
+  }
+}
+
+/* Phones held sideways: in the explorer, a slimmer header leaves more of the sky. */
+@media (max-height: 510px) and (min-width: 760px) {
+  body:has(.sh-viewer:not(.lv-viewer)) .sh-header { height: 52px; }
+  .sh-viewer:not(.lv-viewer) .sh-hud:not(.sh-flight) { inset: 62px 16px max(12px, env(safe-area-inset-bottom)); }
+  .sh-mode { top: 9px; height: 34px; }
+}
+
+/* iOS zooms into any focused field set under 16px and leaves the page zoomed. */
+@media (pointer: coarse) {
+  :where(input:not([type='range'], [type='checkbox'], [type='radio'], [type='button']), select, textarea) {
+    font-size: max(16px, 1em);
+  }
 }

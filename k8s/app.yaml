@@ -89,6 +89,16 @@ spec:
             # (src/server/ingest/sync.ts). "0" turns them off.
             - name: STARHOOD_AUTO_SYNC
               value: "1"
+            # Sign in with Google comes back here (src/server/auth/http.ts).
+            - name: PUBLIC_URL
+              value: https://starhood.hardlysimple.com
+          # GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, put on the cluster by
+          # `task deploy:signin`. Optional: until the secret exists, sign-in
+          # is off and every captain plays as a guest in their own browser.
+          envFrom:
+            - secretRef:
+                name: starhood-google
+                optional: true
           volumeMounts:
             - name: data
               mountPath: /data

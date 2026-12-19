@@ -229,6 +229,9 @@ export function CaptainCard(props: {
   onTestSignIn: () => void;
   onSignOut: () => void;
   onStartOver: () => void;
+  /** Whether the captain's guide is put away, and how to bring it back. */
+  guideClosed: boolean;
+  onGuide: () => void;
 }) {
   const ship = () => props.career.ships[props.shipIndex];
   const recent = createMemo(() => props.career.log.slice(-4).reverse());
@@ -315,9 +318,16 @@ export function CaptainCard(props: {
           )}
         </For>
       </ol>
-      <button type="button" class="lv-link lv-start-over" onClick={() => props.onStartOver()}>
-        Start a new career
-      </button>
+      <div class="lv-career-links">
+        <Show when={props.guideClosed}>
+          <button type="button" class="lv-link" onClick={() => props.onGuide()}>
+            Show the captain’s guide
+          </button>
+        </Show>
+        <button type="button" class="lv-link lv-start-over" onClick={() => props.onStartOver()}>
+          Start a new career
+        </button>
+      </div>
     </section>
   );
 }

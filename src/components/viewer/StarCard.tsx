@@ -70,7 +70,7 @@ export function StarCard(props: {
           href={systemHref(props.star.id)}
           aria-disabled={props.travelling ? 'true' : undefined}
           class={[
-            'mt-3 flex items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors',
+            'mt-3 flex items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors pointer-coarse:py-3 pointer-coarse:text-sm',
             {
               'border-line text-subtle': props.travelling,
               'border-line-strong bg-fg text-bg hover:bg-fg/90': !props.travelling,

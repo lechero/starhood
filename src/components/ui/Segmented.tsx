@@ -16,7 +16,7 @@ export function Segmented<T extends string>(props: {
             role="radio"
             aria-checked={props.value === option.value ? 'true' : 'false'}
             class={[
-              'flex-1 rounded-sm px-2.5 py-1 text-xs whitespace-nowrap transition-colors',
+              'flex-1 rounded-sm px-2.5 py-1 text-xs whitespace-nowrap transition-colors pointer-coarse:min-h-10 pointer-coarse:text-[13px]',
               {
                 'bg-hover text-fg shadow-[inset_0_0_0_1px_var(--color-line-strong)]': props.value === option.value,
                 'text-muted hover:text-fg': props.value !== option.value,

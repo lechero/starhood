@@ -33,6 +33,7 @@ import {
   type Career,
   addLog,
   formatDays,
+  STARTER_PORT,
   newCareer,
   resumeCareer,
 } from '~/lib/world/career';
@@ -52,7 +53,10 @@ import { LivingForces } from './living-forces';
 import { CaptainCard, PortCard, PortList, PowersCard, SolClock } from './panels';
 import { PortForces, TrafficCard } from './TrafficCard';
 import { JobsCard } from './JobsCard';
+import { FirstRunGuide } from './FirstRunGuide';
+import { GUIDE, type GuideStep, guideOf, markStep, nextStep, observe } from '~/lib/world/guide';
 import './living.css';
+import './guide.css';
 
 /** Wide enough for the belt: Pallas reaches 3.4 AU from the Sun. */
 const FRAME_AU = 3.8;
@@ -64,6 +68,14 @@ const SIGN_IN_FAILED: Record<string, string> = {
   expired: 'That sign-in took too long or was opened twice. Try again.',
   unavailable: 'Sign-in with Google is not set up on this server.',
   failed: 'Sign-in with Google did not go through. Try again in a moment.',
+};
+
+/** The control in an open panel that a step of the guide asks for. */
+const IN_PANEL: Partial<Record<GuideStep, string>> = {
+  buy: '.lv-quantity .lv-primary',
+  fly: '.lv-castoff',
+  sell: '.lv-tabs button:last-child[aria-pressed=false], .lv-quantity .lv-primary',
+  jobs: '.lv-job-actions .lv-primary:not(:disabled)',
 };
 
 const bodyName = (id: string) => livingSol.bodies.find((b) => b.id === id)?.name ?? id;
@@ -269,6 +281,9 @@ export function LivingSol() {
   const securityMap = new SecurityMap(livingSol, forces.schedule);
 
   const update = (next: Career) => {
+    // The save shows some steps of the guide done: cargo aboard, a ship away, a job signed.
+    const guide = observe(guideOf(next), next);
+    if (guide !== next.guide) next = { ...next, guide };
     if (
       next.id !== current?.id ||
       next.trade?.belt?.outposts?.map(keyOf).join() !== current?.trade?.belt?.outposts?.map(keyOf).join()
@@ -331,7 +346,8 @@ export function LivingSol() {
           atMs: Date.now(),
           rateIndex: arrived || (result.beltNotice && inBelt) ? DEFAULT_CAREER_RATE : current.clock.rateIndex,
         };
-        update({ ...result.career, clock });
+        // The page owns the guide, as it owns the clock's rate: the exchange's copy is the one it opened with.
+        update({ ...result.career, clock, guide: current.guide });
         if (result.purchased) {
           chooseShip(result.career.ships.length - 1);
           setFleetView('fleet');
@@ -626,6 +642,7 @@ export function LivingSol() {
   };
   const selectPort = (id: PortId) => {
     closePanels();
+    markGuide('ports');
     setPort(id);
     setChartOpen(false);
     setPanel('port');
@@ -656,17 +673,70 @@ export function LivingSol() {
     const open = panel() !== next;
     closePanels();
     setPanel(open ? next : null);
+    if (open && next === 'powers') markGuide('powers');
+  };
+  const openPanel = (next: 'powers' | 'trade' | 'jobs') => {
+    if (panel() !== next) togglePanel(next);
+    detail?.scrollTo(0, 0);
   };
   const setRate = (index: number) => {
     if (!current) return;
-
+    const changed = index !== current.clock.rateIndex;
     update({ ...current, clock: { ...current.clock, rateIndex: index } });
+    if (changed) markGuide('clock');
     void store?.save();
+  };
+
+  // ── The captain's guide ──────────────────────────────────────────────
+  const [guideMin, setGuideMin] = createSignal(false);
+  const guide = () => (career() ? guideOf(career()!) : null);
+  /** The guide on screen: not put away, and not over the economy or the belt, which bring their own keys. */
+  const guideShown = () => !!guide() && !guide()!.closed && !industrial() && !prospecting() && !intel();
+  const guideStep = () => (guideShown() ? (nextStep(guide()!) ?? undefined) : undefined);
+  const guideAt = () => {
+    const step = guideStep();
+    return step ? (GUIDE[step].target ?? undefined) : undefined;
+  };
+  const setGuide = (next: Career['guide']) => {
+    if (!current || !next || next === current.guide) return;
+    update({ ...current, guide: next });
+    void store?.save();
+  };
+  function markGuide(step: GuideStep) {
+    if (current) setGuide(markStep(guideOf(current), step));
+  }
+  const guideAction = (step: GuideStep) => {
+    switch (step) {
+      case 'welcome':
+        return markGuide('welcome');
+      case 'ports':
+        return selectPort(current?.ships[selection].dockedAt ?? STARTER_PORT);
+      case 'clock':
+        return setRate(CAREER_RATES.indexOf(86_400));
+      case 'powers':
+        return openPanel(step);
+      default: {
+        openPanel(step === 'jobs' ? 'jobs' : 'trade');
+        // The panel is open: bring the control the step needs into view.
+        const control = IN_PANEL[step];
+        if (control)
+          requestAnimationFrame(() =>
+            detail?.querySelector(control)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+          );
+      }
+    }
+  };
+  const showGuide = (closed: boolean) => {
+    if (!current) return;
+    setGuide({ ...guideOf(current), closed });
+    setGuideMin(false);
+    if (!closed && window.innerWidth < 760) setPanel(null);
   };
   const startOver = () => {
     if (!confirm('Start a new career? This one is replaced, wherever it is saved.')) return;
     const fresh = newCareer(Date.now());
     setLoadError('');
+    setGuideMin(false);
     begin(fresh);
     setPanel('trade');
     setChartOpen(false);
@@ -697,6 +767,8 @@ export function LivingSol() {
         'sh-viewer lv-viewer absolute inset-0 overflow-hidden',
         { 'ind-active': industrial(), 'belt-active': prospecting() },
       ]}
+      data-guide-at={guideAt()}
+      data-guide-step={guideStep()}
     >
       <div
         ref={(el) => (viewport = el)}
@@ -759,6 +831,30 @@ export function LivingSol() {
               </div>
             </Show>
 
+            <Show when={guideShown()}>
+              <FirstRunGuide
+                guide={guide()!}
+                minimized={guideMin()}
+                saveNote={
+                  where() === 'account'
+                    ? 'It is saved to your account.'
+                    : session()?.google
+                      ? 'It is saved in this browser; sign in from the Captain card to keep it on every device.'
+                      : 'It is saved in this browser.'
+                }
+                onMinimize={(min) => {
+                  // On a phone an open panel folds the guide; asking for it back closes the panel.
+                  if (window.innerWidth < 760 && panel()) {
+                    setPanel(null);
+                    setGuideMin(false);
+                  } else setGuideMin(min);
+                }}
+                targetOpen={!!guideAt() && panel() === guideAt()}
+                onAction={guideAction}
+                onClose={() => showGuide(true)}
+              />
+            </Show>
+
             <Show when={layer()}>
               {(v) => (
                 <IndustryKey
@@ -806,6 +902,7 @@ export function LivingSol() {
                 type="button"
                 class="sh-tool panel"
                 aria-pressed={panel() === 'trade' ? 'true' : 'false'}
+                data-guide-mark="trade"
                 onClick={() => togglePanel('trade')}
               >
                 <Glyph name="route" size={16} /> Trade
@@ -814,6 +911,7 @@ export function LivingSol() {
                 type="button"
                 class="sh-tool panel"
                 aria-pressed={panel() === 'jobs' ? 'true' : 'false'}
+                data-guide-mark="jobs"
                 onClick={() => togglePanel('jobs')}
               >
                 <Glyph name="jobs" size={16} /> Jobs
@@ -830,6 +928,7 @@ export function LivingSol() {
                 type="button"
                 class="sh-tool panel"
                 aria-pressed={panel() === 'powers' ? 'true' : 'false'}
+                data-guide-mark="powers"
                 onClick={() => togglePanel('powers')}
               >
                 <Glyph name="shield" size={16} /> Powers
@@ -1046,6 +1145,8 @@ export function LivingSol() {
                   onTestSignIn={() => void testSignIn()}
                   onSignOut={() => void leaveAccount()}
                   onStartOver={startOver}
+                  guideClosed={!!guide()?.closed}
+                  onGuide={() => showGuide(false)}
                 />
               </Show>
               <Show when={panel() === 'powers'}>
