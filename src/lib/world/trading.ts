@@ -4,11 +4,11 @@ import { GOODS, createMarkets, price, terminals, transponders, type Good, type B
 import { G } from '../flight/controls';
 import { registry } from '../flight/registry';
 import type { Career } from './career';
-import { PORT_IDS, PORTS, type PortId } from './ports';
+import { PORT_IDS, type PortId } from './ports';
 
-// Port IDs, rather than display names, are stable across the career and the chart.
-export const terminalIndex = (id: PortId) => terminals.findIndex((t) => t.body === PORTS[id].bodyId);
-export const portId = (index: number) => PORT_IDS.find((id) => PORTS[id].bodyId === terminals[index].body)!;
+import { FLEET_LIMIT, routeIssue, serviceSchema, terminalIndex } from './fleet';
+import type { FleetCommand } from './fleet';
+export { terminalIndex, portId } from './fleet';
 export const courier = registry.Courier;
 export const tankKg = courier.tank * 1000;
 
@@ -47,6 +47,15 @@ const plan = v.pipe(
   ),
 );
 
+const cargoSchema = v.pipe(v.array(v.object({ good, tonnes, cost: integer })), v.maxLength(GOODS.length));
+const vesselState = v.object({
+  id: v.pipe(v.string(), v.minLength(1), v.maxLength(40)),
+  cargo: cargoSchema,
+  trip: v.nullable(plan),
+  service: v.nullable(serviceSchema),
+  profit: v.pipe(number, v.integer()),
+  delivered: integer,
+});
 export const TradeSchema = v.object({
   epoch: v.pipe(number, v.minValue(2400000), v.maxValue(2600000)),
   time: v.pipe(number, v.minValue(0)),
@@ -57,32 +66,79 @@ export const TradeSchema = v.object({
   docks: v.pipe(v.array(v.tuple([vessel, port, number])), v.maxLength(roster.length)),
   routes: v.pipe(v.array(v.object({ id: vessel, good, tonnes, plan })), v.maxLength(roster.length)),
   delivered: integer,
-  cargo: v.pipe(v.array(v.object({ good, tonnes, cost: integer })), v.maxLength(GOODS.length)),
-  trip: v.nullable(plan),
+  fleet: v.pipe(v.array(vesselState), v.minLength(1), v.maxLength(FLEET_LIMIT)),
 });
 export type TradeSave = v.InferOutput<typeof TradeSchema>;
-export type Trip = NonNullable<TradeSave['trip']>;
-export type Manifest = TradeSave['cargo'];
+export type Freight = v.InferOutput<typeof vesselState>;
+export type Trip = NonNullable<Freight['trip']>;
+export type Manifest = Freight['cargo'];
+export const emptyFreight = (id: string): Freight => ({
+  id,
+  cargo: [],
+  trip: null,
+  service: null,
+  profit: 0,
+  delivered: 0,
+});
 export const loadTonnes = (cargo: Manifest) => cargo.reduce((sum, c) => sum + c.tonnes, 0);
 
 export function validTrade(c: Career) {
   const save = c.trade;
-  if (!save) return !!c.ships[0].dockedAt;
-  const { time, cargo, trip } = save;
+  if (new Set(c.ships.map((s) => s.id)).size !== c.ships.length) return false;
+  if (!save)
+    return (
+      c.ships.length === 1 && c.ships[0].class === 'Courier' && !!c.ships[0].dockedAt && c.ships[0].fuelKg <= 20000
+    );
+  const { time } = save;
   if (
     save.epoch + time / DAY > c.clock.jd + 1e-7 ||
     save.production <= time ||
     save.production > time + DAY / 4 ||
     save.auction <= time ||
     save.auction > time + 3 * DAY ||
-    loadTonnes(cargo) > courier.hold ||
-    new Set(cargo.map((c) => c.good)).size !== cargo.length ||
-    c.ships[0].fuelKg > tankKg ||
-    !!trip === !!c.ships[0].dockedAt ||
-    (trip && (trip.at > time || trip.arrival <= time || trip.drive > c.ships[0].drive))
+    save.fleet.length !== c.ships.length
   )
     return false;
   const bins = createMarkets();
+  for (const [index, state] of save.fleet.entries()) {
+    const ship = c.ships[index],
+      spec = registry[ship.class];
+    const { cargo, trip, service } = state;
+    if (
+      state.id !== ship.id ||
+      loadTonnes(cargo) > spec.hold ||
+      new Set(cargo.map((c) => c.good)).size !== cargo.length ||
+      ship.fuelKg > spec.tank * 1000 ||
+      !!trip === !!ship.dockedAt ||
+      (trip && (trip.at > time || trip.arrival <= time || trip.drive > ship.drive))
+    )
+      return false;
+    if (!service) continue;
+    if (routeIssue(service, ship.class, ship.drive) || service.index >= service.stops.length) return false;
+    const here = service.stops[service.index],
+      next = service.stops[(service.index + 1) % service.stops.length];
+    if (here.port !== (trip?.from ?? ship.dockedAt)) return false;
+    if (!trip) {
+      if (cargo.length || (!service.paused && service.next <= time)) return false;
+    } else {
+      if (trip.to !== next.port || trip.drive !== service.drive || cargo.length !== (here.load === 'empty' ? 0 : 1))
+        return false;
+      for (const item of cargo) {
+        const source = bins[terminalIndex(here.port)].find((b) => b.good === item.good);
+        const buyer = bins[terminalIndex(next.port)].find((b) => b.good === item.good);
+        if (
+          !source ||
+          source.rate <= 0 ||
+          !buyer ||
+          buyer.rate >= 0 ||
+          item.tonnes > service.limit ||
+          (here.load !== 'auto' && here.load !== item.good)
+        )
+          return false;
+        buyer.inbound += item.tonnes;
+      }
+    }
+  }
   const ids = new Set<number>();
   for (const [id, , ready] of save.docks) {
     if (ids.has(id) || roster[id - 1].patrol || ready > time + DAY / 4) return false;
@@ -120,12 +176,19 @@ export function validTrade(c: Career) {
 
 export type TradeOrder = { kind: 'buy' | 'sell'; port: PortId; good: Good; tonnes: number; total: number };
 export type LaunchOrder = { kind: 'fly'; from: PortId; to: PortId; drive: number; longCoast: boolean };
-export type Command = TradeOrder | LaunchOrder;
+export type Command = ((TradeOrder | LaunchOrder) & { shipId?: string }) | FleetCommand;
+
+export function inboundFreight(save: TradeSave, exclude?: string) {
+  return save.fleet.flatMap((s) =>
+    s.id !== exclude && s.service && s.trip ? s.cargo.map((item) => ({ ...item, plan: s.trip! })) : [],
+  );
+}
 
 export function marketsFor(save: TradeSave) {
   const bins = createMarkets();
   for (const [i, market] of bins.entries()) for (const [j, bin] of market.entries()) bin.stock = save.stocks[i][j];
-  for (const r of save.routes) bins[terminalIndex(r.plan.to)].find((b) => b.good === r.good)!.inbound += r.tonnes;
+  for (const r of [...save.routes, ...inboundFreight(save)])
+    bins[terminalIndex(r.plan.to)].find((b) => b.good === r.good)!.inbound += r.tonnes;
   return bins;
 }
 
@@ -139,7 +202,7 @@ export function totalPrice(bin: Bin, kind: TradeOrder['kind'], amount: number) {
 
 /** Project known arrivals and scheduled local consumption only. Traders can
  * still launch after this quote, so settlement always uses the actual bin. */
-export function expectedStock(save: TradeSave, destination: PortId, bin: Bin, arrival: number) {
+export function expectedStock(save: TradeSave, destination: PortId, bin: Bin, arrival: number, exclude?: string) {
   let stock = bin.stock,
     tick = save.production;
   const consume = (until: number, inclusive: boolean) => {
@@ -149,7 +212,8 @@ export function expectedStock(save: TradeSave, destination: PortId, bin: Bin, ar
     stock = Math.min(2 * bin.target, Math.max(0, stock + (steps * bin.rate) / 4));
     tick += (steps * DAY) / 4;
   };
-  const deliveries = save.routes
+  // Quote the selected ship before its own crew unloads.
+  const deliveries = [...save.routes, ...inboundFreight(save, exclude)]
     .filter((r) => r.plan.to === destination && r.good === bin.good && r.plan.arrival <= arrival)
     .sort((a, b) => a.plan.arrival - b.plan.arrival);
   for (const delivery of deliveries) {
@@ -160,14 +224,14 @@ export function expectedStock(save: TradeSave, destination: PortId, bin: Bin, ar
   return stock;
 }
 
-export function maximum(bin: Bin, kind: TradeOrder['kind'], cargo: Manifest, credits: number) {
+export function maximum(bin: Bin, kind: TradeOrder['kind'], cargo: Manifest, credits: number, hold = courier.hold) {
   if (kind === 'sell')
     return Math.min(
       cargo.find((c) => c.good === bin.good)?.tonnes ?? 0,
       Math.floor(2 * bin.target - bin.stock - bin.inbound),
     );
   if (bin.rate < 0) return 0;
-  let n = Math.max(0, Math.min(courier.hold - loadTonnes(cargo), Math.floor(bin.stock - bin.target)));
+  let n = Math.max(0, Math.min(hold - loadTonnes(cargo), Math.floor(bin.stock - bin.target)));
   while (n && totalPrice(bin, 'buy', n) > credits) n--;
   return n;
 }

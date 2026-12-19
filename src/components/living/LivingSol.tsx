@@ -2,7 +2,8 @@ import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-j
 
 import { TradeChart } from '~/engine/trade-chart';
 import { freightOverlay } from '~/engine/freight-overlay';
-import { type Course, sampleCourse } from '~/lib/flight/navigation';
+import { FleetDesk, type FleetView } from './FleetDesk';
+import { sampleCourse } from '~/lib/flight/navigation';
 import { SECONDS_PER_DAY as DAY } from '~/lib/astro/constants';
 import type { Vec3 } from '~/lib/astro/kepler';
 import { fuelAt } from '~/lib/flight/fuel';
@@ -75,7 +76,13 @@ export function LivingSol() {
   const [message, setMessage] = createSignal('');
   const [elapsed, setElapsed] = createSignal(0);
   const [destination, setDestination] = createSignal<PortId | null>(null);
-  const [course, setCourse] = createSignal<Course | null>(null);
+  const [index, setIndex] = createSignal(0);
+  const [fleetView, setFleetView] = createSignal<FleetView>('fleet');
+  const [yard, setYard] = createSignal<PortId | null>(null);
+  const course = createMemo(() => {
+    const world = market();
+    return world && career()?.trade?.fleet[index()]?.trip ? world.ships[world.player - 1 + index()]?.course : null;
+  });
   const [contact, inspect] = createSignal(0);
   const tracked = createMemo(() => {
     career();
@@ -93,7 +100,7 @@ export function LivingSol() {
   const [failure, setFailure] = createSignal('');
   const [security, setSecurity] = createSignal<PortSecurity[]>([]);
   const [port, setPort] = createSignal<PortId | null>(null);
-  const [panel, setPanel] = createSignal<'captain' | 'powers' | 'port' | 'trade' | 'traffic' | null>(
+  const [panel, setPanel] = createSignal<'captain' | 'powers' | 'port' | 'trade' | 'fleet' | 'traffic' | null>(
     typeof window !== 'undefined' && window.innerWidth < 760 ? null : 'trade',
   );
   const [listOpen, setListOpen] = createSignal<boolean | null>(null);
@@ -107,11 +114,12 @@ export function LivingSol() {
   let store: CareerStore | null = null;
   let simulation: MarketSession | undefined;
   let hiddenAt: number | null = null;
-  let active: Course | null = null;
+  let selection = 0;
   /** The player's ship at a date near now: its port when docked, its course in flight. */
   const shipKm = (jd: number): Vec3 | null => {
-    const docked = current?.ships[0].dockedAt;
+    const docked = current?.ships[selection].dockedAt;
     if (docked) return forces.watch.bodyKm(PORTS[docked].bodyId, jd);
+    const active = simulation?.ships[simulation.player - 1 + selection]?.course;
     if (!active || !simulation) return null;
     const t = simulation.time + (jd - simulation.jd) * DAY;
     return sampleCourse(active, Math.min(active.arrival, Math.max(active.departure, t))).position;
@@ -128,8 +136,12 @@ export function LivingSol() {
   const latest = () => {
     if (!current) return null;
     const c = { ...current, clock: { ...current.clock, jd: nowJd(), atMs: hiddenAt ?? Date.now() } };
-    if (active && simulation)
-      c.ships = [{ ...c.ships[0], fuelKg: fuelAt(active, simulation.time) }, ...c.ships.slice(1)];
+    const world = simulation;
+    if (world)
+      c.ships = c.ships.map((ship, i) => {
+        const flight = world.ships[world.player - 1 + i]?.course;
+        return flight ? { ...ship, fuelKg: fuelAt(flight, world.time) } : ship;
+      });
     return c;
   };
   const begin = (next: Career) => {
@@ -140,19 +152,21 @@ export function LivingSol() {
     setMessage('');
     setDestination(null);
     inspect(0);
-    active = null;
-    setCourse(null);
+    selection = 0;
+    setIndex(0);
+    setFleetView('fleet');
+    setYard(null);
     update(next);
     const world = new MarketSession(
       next,
       (result) => {
         if (world !== simulation || !current) return;
-        const player = world.ships[world.player - 1];
-        const launched = !active && !!player.course;
-        const arrived = !!current.trade?.trip && !player.course;
-        active = player.course;
+        const i = selection;
+        const previous = current.trade?.fleet[i];
+        const state = result.career.trade!.fleet[i];
+        const launched = !previous?.trip && !!state.trip && !state.service;
+        const arrived = result.arrivals.includes(state.id);
         setMarket(world);
-        setCourse(active);
         setElapsed(world.time);
         const clock = {
           ...result.career.clock,
@@ -160,13 +174,24 @@ export function LivingSol() {
           rateIndex: arrived ? DEFAULT_CAREER_RATE : current.clock.rateIndex,
         };
         update({ ...result.career, clock });
-        if (result.message) {
-          setMessage(result.message);
-          setBusy('');
+        if (result.purchased) {
+          chooseShip(result.career.ships.length - 1);
+          setFleetView('fleet');
+          setPanel('fleet');
+          detail?.scrollTo(0, 0);
         }
+        if (result.handled === 'assign' && state.service) {
+          setFleetView('fleet');
+          world.selected = world.player + i;
+          setChartOpen(true);
+          requestAnimationFrame(() => frameTrip(world));
+          detail?.scrollTo(0, 0);
+        }
+        if (result.handled || arrived) setMessage(result.message);
+        if (result.handled) setBusy('');
         if (launched || arrived) {
           detail?.scrollTo(0, 0);
-          world.selected = world.player;
+          world.selected = world.player + i;
           inspect(0);
           setDestination(null);
           setChartOpen(true);
@@ -186,7 +211,7 @@ export function LivingSol() {
   const submit = (command: Command) => {
     if (!simulation || store?.isStopped || loadError() || busy()) return;
     setMessage('');
-    setBusy(command.kind === 'fly' ? 'Solving orbital transfer…' : 'Checking order…');
+    setBusy(command.kind === 'fly' || command.kind === 'assign' ? 'Solving orbital transfer…' : 'Checking order…');
     simulation.order(command);
   };
   const refreshSecurity = () => {
@@ -341,13 +366,36 @@ export function LivingSol() {
     else chart?.focus();
   }
 
+  function chooseShip(i: number) {
+    if (!simulation) return;
+    simulation.selected = simulation.player + i;
+    selection = i;
+    setIndex(i);
+    setDestination(null);
+    setMessage('');
+    setYard(null);
+    inspect(0);
+    chart?.center();
+  }
+  function showFleet(view: FleetView = 'fleet', at: PortId | null = null) {
+    closePanels();
+    setPanel('fleet');
+    setYard(at);
+    setFleetView(view);
+    setMessage('');
+    detail?.scrollTo(0, 0);
+  }
   function track(id: number) {
     if (!simulation) return;
     simulation.selected = id;
-    inspect(id === simulation.player ? 0 : id);
-    chart?.center();
-    if (id === simulation.player) setPanel('trade');
-    else if (window.innerWidth < 760) setPanel(null);
+    if (id >= simulation.player) {
+      chooseShip(id - simulation.player);
+      setPanel('trade');
+    } else {
+      inspect(id);
+      chart?.center();
+      if (window.innerWidth < 760) setPanel(null);
+    }
   }
   createEffect(
     () => market(),
@@ -493,7 +541,7 @@ export function LivingSol() {
               <PortList
                 security={security()}
                 selected={port()}
-                docked={c().ships[0].dockedAt}
+                docked={c().ships[index()].dockedAt}
                 onSelect={selectPort}
                 onCollapse={() => setListOpen(false)}
               />
@@ -512,6 +560,14 @@ export function LivingSol() {
             </button>
 
             <div class="sh-tools">
+              <button
+                type="button"
+                class="sh-tool panel"
+                aria-pressed={panel() === 'fleet' ? 'true' : 'false'}
+                onClick={() => (panel() === 'fleet' ? setPanel(null) : showFleet())}
+              >
+                <Glyph name="layers" size={16} /> Fleet
+              </button>
               <button
                 type="button"
                 class="sh-tool panel"
@@ -547,12 +603,45 @@ export function LivingSol() {
             </div>
 
             <div class="sh-detail" ref={(el) => (detail = el)}>
+              <Show when={panel() === 'fleet'}>
+                <Show when={market() && c().trade} fallback={<section class="panel lv-card">Opening fleet…</section>}>
+                  <FleetDesk
+                    career={c()}
+                    index={index()}
+                    view={fleetView()}
+                    yard={yard()}
+                    time={elapsed()}
+                    busy={
+                      save().status === 'conflict' ? 'Newer save found. Reload before trading.' : loadError() || busy()
+                    }
+                    message={message()}
+                    choose={chooseShip}
+                    navigate={(v) => showFleet(v)}
+                    pilot={() => {
+                      setDestination(null);
+                      setMessage('');
+                      setPanel('trade');
+                    }}
+                    track={() => {
+                      if (!simulation) return;
+                      chooseShip(index());
+                      setChartOpen(true);
+                      chart?.focus();
+                      if (window.innerWidth < 760) setPanel(null);
+                    }}
+                    close={() => setPanel(null)}
+                    submit={submit}
+                  />
+                </Show>
+              </Show>
               <Show when={panel() === 'trade'}>
                 <Show
                   when={market() && c().trade}
                   fallback={<section class="panel lv-card">Opening station markets…</section>}
                 >
                   <TradeDesk
+                    shipIndex={index()}
+                    fleet={() => showFleet()}
                     career={c()}
                     course={course()}
                     time={elapsed()}
@@ -575,12 +664,13 @@ export function LivingSol() {
               </Show>
               <Show when={panel() === 'captain'}>
                 <CaptainCard
+                  shipIndex={index()}
                   career={c()}
                   session={session()}
                   where={where()}
                   save={save()}
                   bodyName={(id) => bodyName(PORTS[id].bodyId)}
-                  fuel={course() ? fuelAt(course()!, elapsed()) : c().ships[0].fuelKg}
+                  fuel={course() ? fuelAt(course()!, elapsed()) : c().ships[index()].fuelKg}
                   onFocusShip={() => setPanel('trade')}
                   onTestSignIn={() => void testSignIn()}
                   onSignOut={() => void leaveAccount()}
@@ -599,7 +689,8 @@ export function LivingSol() {
                       standing={PORTS[id()].owner ? c().standing[PORTS[id()].owner!] : 0}
                       bodyName={bodyName(PORTS[id()].bodyId)}
                       trade={c().trade}
-                      docked={c().ships[0].dockedAt}
+                      docked={c().ships[index()].dockedAt}
+                      onYard={() => showFleet('yard', id())}
                       onTrade={() => {
                         setDestination(id());
                         setPanel('trade');
@@ -621,7 +712,7 @@ export function LivingSol() {
                   forces={forces}
                   jd={watchJd()}
                   selected={squadron()}
-                  playerPort={c().ships[0].dockedAt}
+                  playerPort={c().ships[index()].dockedAt}
                   onSelect={selectSquadron}
                   onFocusPort={selectPort}
                   onClose={() => {
@@ -643,7 +734,7 @@ export function LivingSol() {
                 type="button"
                 onClick={() => {
                   if (!simulation) return;
-                  track(simulation.player);
+                  track(simulation.player + index());
                   setChartOpen(true);
                   chart?.focus();
                 }}

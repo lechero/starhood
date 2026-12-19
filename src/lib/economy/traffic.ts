@@ -72,6 +72,8 @@ const fleet: [Class, number][] = [
 ];
 
 export interface Broadcast {
+  /** Player ships can share a berth but remain individually selectable. */
+  owned?: boolean;
   id: number;
   name: string;
   hull: Class;
