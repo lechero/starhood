@@ -68,6 +68,7 @@ export interface Layers {
   regions: boolean;
   /** Sol's modelled heliospheric current sheet and magnetic tilt. */
   currentSheet: boolean;
+  sheetHistory: boolean;
   sheetTiltDeg: number;
   grid: boolean;
   minor: boolean;
@@ -1199,7 +1200,7 @@ export function createEngine(options: EngineOptions): Engine {
       const opacity = showSheet ? smoothstep(0.03, 0.25, D / layout.display(1)) * (1 - neighbourhood) : 0;
       sheet.mesh.visible = opacity > 0;
       // Share the Sun's phase, including its anti-strobe cap at high time rates.
-      if (sheet.mesh.visible) sheet.update(visuals[0].spin, layers.sheetTiltDeg, D, opacity);
+      if (sheet.mesh.visible) sheet.update(visuals[0].spin, layers.sheetTiltDeg, D, opacity, layers.sheetHistory);
     }
     regionGroup.visible = !flight && !stellarMap && layers.regions;
     gridGroup.visible = !flight && !stellarMap && layers.grid;
@@ -1515,6 +1516,7 @@ export function createEngine(options: EngineOptions): Engine {
     },
     setJd(next) {
       jd = next;
+      lastSnapshot = -Infinity;
       // Jumping in time should not send every body into a capped spin.
       for (const visual of visuals) visual.spin = (next - J2000) * visual.spinRate;
       layoutDirty = true;

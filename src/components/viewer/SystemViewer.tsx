@@ -48,6 +48,7 @@ const DEFAULTS = {
     minor: false,
     stars: true,
     currentSheet: false,
+    sheetHistory: true,
     sheetTiltDeg: 20,
   } as Layers,
 };
@@ -591,6 +592,11 @@ export function SystemViewer(props: {
               <Show when={panel() === 'layers'}>
                 <ScalePanel
                   isSol={props.system.id === 'sol'}
+                  jd={snapshot()?.jd ?? null}
+                  onSeek={(jd) => {
+                    setSettings((s) => void (s.playing = false));
+                    engine()?.setJd(jd);
+                  }}
                   distance={settings.distance}
                   size={settings.size}
                   layers={settings.layers}
