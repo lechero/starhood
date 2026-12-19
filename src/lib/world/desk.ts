@@ -30,6 +30,7 @@ import { type Choice, CHOICES, escapeOdds, fightOdds, tollFor } from './encounte
 import { FACTIONS, FACTION_IDS, type FactionId, relation, standingTier } from './factions';
 import { ForceSchedule, SQUADRON_BY_ID, type Squadron, inSentence, opening } from './forces';
 import { IncidentLog } from './incidents';
+import { type Deed, FRONTS, type FrontId, type Side, WarLog, campaign, campaignAt, enemyOf } from './claims-war';
 import { type SecurityLevel, SecurityMap } from './security';
 import {
   ENLIST_RAIDERS,
@@ -70,7 +71,36 @@ export type ContractCommand = {
 };
 
 /** Standing a finished job earns with its client. */
-const GAIN = { courier: 2, escort: 4, patrol: 4, bounty: 6, charter: 8, runner: 4, orders: 5, smuggle: 6, ride: 4 } as const;
+const GAIN = {
+  courier: 2,
+  escort: 4,
+  patrol: 4,
+  bounty: 6,
+  charter: 8,
+  runner: 4,
+  orders: 5,
+  smuggle: 6,
+  ride: 4,
+  front: 5,
+  supply: 3,
+  assault: 7,
+} as const;
+/**
+ * How far the captain's war work pushes a front: a day holding it, a supply
+ * run, a won strike. A stronger ship pushes harder; a courier at a front is
+ * worth about one of the companies' own offensives over a stint.
+ */
+export const FRONT_PUSH = 0.8;
+export const SUPPLY_PUSH = 4;
+export const ASSAULT_PUSH = 10;
+export const pushFor = (strength: number) => 1 + strength / 4;
+/** A claim station's own guns, on top of the ships at the port. */
+export const STATION_GUNS = 2;
+/** An enemy picket at the port stops a supply run this often. */
+export const INTERCEPT_ODDS = 0.5;
+/** What a side pays its captains when it wins a campaign, and the standing it gives. */
+export const VICTORY_PAY = 2_500;
+export const VICTORY_STANDING = 6;
 /** A picket stops a blockade runner this often. */
 export const STOP_ODDS = 0.6;
 /** How often customs looks in a hold, by the port's security. */
@@ -133,12 +163,14 @@ export interface Settled {
 export class ContractDesk {
   readonly raids: RaidLog;
   readonly incidents = new IncidentLog();
+  readonly war: WarLog;
   private readonly security: SecurityMap;
   private last: Where;
   private lastJd: number;
 
   constructor(career: Career, schedule = new ForceSchedule()) {
     this.raids = new RaidLog(schedule, raidEffects(career.contracts, career.relations));
+    this.war = new WarLog(career.contracts?.war?.deeds, schedule);
     this.security = new SecurityMap(undefined, schedule);
     this.last = whereIs(career);
     this.lastJd = career.clock.jd;
@@ -160,6 +192,8 @@ export class ContractDesk {
   sync(career: Career) {
     const effects = raidEffects(career.contracts, career.relations);
     if (!this.raids.sameEffects(effects)) this.raids.reset(effects);
+    const deeds = career.contracts?.war?.deeds;
+    if (!this.war.sameDeeds(deeds)) this.war.reset(deeds);
   }
 
   /**
@@ -231,7 +265,7 @@ export class ContractDesk {
         : null;
     const departed = now.trip && (!before.trip || before.trip.left !== now.trip.left) ? now.trip : null;
     const notes: string[] = [];
-    let next = this.retainer(career, notes);
+    let next = this.warPay(this.retainer(career, notes), notes);
     const book = career.contracts;
     if (!book?.jobs.length) return { career: next, notes };
 
@@ -461,6 +495,64 @@ export class ContractDesk {
           }
           break;
         }
+        case 'front': {
+          const front = offer.front!;
+          const into = PORTS[offer.to].name;
+          const close = campaign(offer.campaign!).close;
+          if (job.started === null) {
+            const there = arrived?.port === offer.to ? arrived.jd : null;
+            if (there !== null && there >= close) done('withdrawn', 0, `The campaign was over before you reached ${into}.`, close);
+            else if (there !== null && there <= offer.deadline) {
+              keep.push({ ...job, started: there });
+              next = this.onDuty(next, offer.to, there, Math.min(close, there + offer.days));
+              next = addLog(next, there, `Holding ${FRONTS[front].name} off ${into} for ${clientName(offer.client)}.`);
+            } else if (jd > offer.deadline || there !== null)
+              done('failed', 0, `Never reached ${FRONTS[front].name} in time.`, Math.min(jd, offer.deadline));
+            else keep.push(job);
+          } else {
+            const end = Math.min(close, job.started + offer.days);
+            if (departed && departed.left < end) {
+              next = this.offDuty(next, offer.to, job.started, departed.left);
+              done('abandoned', 0, `Left ${FRONTS[front].name} before your stint was up.`, departed.left);
+            } else if (jd >= end) {
+              const days = end - job.started;
+              next = this.deed(next, offer.client as Side, front, end, days * FRONT_PUSH * pushFor(captainStrength(next)));
+              const pay = Math.round((offer.pay * days) / offer.days / 50) * 50;
+              const short = end < job.started + offer.days ? ' The campaign ended before your stint did.' : '';
+              done('completed', pay, `Held ${FRONTS[front].name} for ${clientName(offer.client)}, ${Math.round(days)} days.${short}`, end);
+            } else keep.push(job);
+          }
+          break;
+        }
+        case 'supply': {
+          if (arrived?.port === offer.to) {
+            const into = PORTS[offer.to].name;
+            if (!campaignAt(arrived.jd) || campaignAt(arrived.jd)!.index !== offer.campaign)
+              done('withdrawn', 0, `The campaign was over before the supplies reached ${into}.`, arrived.jd);
+            else if (arrived.jd > offer.deadline) done('failed', 0, `The supplies reached ${into} too late.`, arrived.jd);
+            else {
+              const r = this.runSupplies(next, offer, arrived.jd, choice);
+              next = r.career;
+              done(r.outcome, r.credits, r.note, arrived.jd);
+            }
+          } else if (jd > offer.deadline) done('failed', 0, `The supplies for ${PORTS[offer.to].name} missed their deadline.`, offer.deadline);
+          else keep.push(job);
+          break;
+        }
+        case 'assault': {
+          if (arrived?.port === offer.to) {
+            if (!campaignAt(arrived.jd) || campaignAt(arrived.jd)!.index !== offer.campaign)
+              done('withdrawn', 0, `The campaign was over before you reached ${PORTS[offer.to].name}.`, arrived.jd);
+            else if (arrived.jd > offer.deadline) done('failed', 0, `Missed the strike in ${FRONTS[offer.front!].name}.`, arrived.jd);
+            else {
+              const r = this.assault(next, offer, arrived.jd);
+              next = r.career;
+              done(r.won ? 'completed' : 'failed', r.won ? offer.pay : -repairsFor(next, REPAIRS), r.note, arrived.jd);
+            }
+          } else if (jd > offer.deadline) done('failed', 0, `Missed the strike in ${FRONTS[offer.front!].name}.`, offer.deadline);
+          else keep.push(job);
+          break;
+        }
         case 'bounty': {
           const crew = SQUADRON_BY_ID.get(offer.crew)!;
           if (jd > offer.deadline)
@@ -487,7 +579,7 @@ export class ContractDesk {
         }
         continue;
       }
-      if ((job.offer.kind !== 'patrol' && job.offer.kind !== 'orders') || job.started === null) continue;
+      if ((job.offer.kind !== 'patrol' && job.offer.kind !== 'orders' && job.offer.kind !== 'front') || job.started === null) continue;
       const watched = this.watched(job.offer.to, job.started, jd);
       for (const r of watched) {
         if (r.jd <= since) continue;
@@ -633,6 +725,101 @@ export class ContractDesk {
     };
   }
 
+  // ── The claims war ──────────────────────────────────────────────────────
+
+  /** Ships of a side at a port by their timetables. */
+  private sideAt(side: Side, port: PortId, jd: number) {
+    return (this.raids.schedule.presence(jd).get(port) ?? []).filter((s) => s.faction === side && !s.dark);
+  }
+
+  /** Put a push on the record, and the enemy's opinion of it. */
+  private deed(career: Career, side: Side, front: FrontId, jd: number, push: number): Career {
+    const c = campaignAt(jd - 1e-6);
+    if (!c) return career;
+    const book = career.contracts ?? emptyBook();
+    const war = book.war ?? { deeds: [], paid: [] };
+    const deed: Deed = { campaign: c.index, side, front, jd, push: Math.round(push * 10) / 10 };
+    const next = adjustStanding(career, enemyOf(side), push >= ASSAULT_PUSH ? -5 : -2);
+    return { ...next, contracts: { ...book, war: { ...war, deeds: [...war.deeds, deed] } } };
+  }
+
+  /** Supplies into the Psyche field: an enemy picket there may try to stop them. */
+  private runSupplies(career: Career, offer: Offer, jd: number, choice: Choice) {
+    type R = { career: Career; outcome: JobOutcome; credits: number; note: string };
+    const side = offer.client as Side;
+    const into = PORTS[offer.to].name;
+    const push = SUPPLY_PUSH * pushFor(captainStrength(career));
+    const landed = (next: Career, note: string): R => ({
+      career: this.deed(next, side, offer.front!, jd, push),
+      outcome: 'completed',
+      credits: offer.pay,
+      note,
+    });
+    const pickets = this.sideAt(enemyOf(side), offer.to, jd);
+    const roll = random(`supply:${offer.id}`);
+    if (!pickets.length || roll() >= INTERCEPT_ODDS) return landed(career, `Landed the supplies at ${into}.`);
+    const picket = pickets[0];
+    const them = pickets.reduce((sum, s) => sum + squadronStrength(s), 0);
+    const hailed = `${opening(picket.name)} came out to stop you off ${into}.`;
+    if (choice === 'fight') {
+      if (roll() < fightOdds(captainStrength(career), them)) return landed(career, `${hailed} You fought your way in.`);
+      return { career, outcome: 'failed', credits: -repairsFor(career, REPAIRS), note: `${hailed} You fought, and they turned you back damaged.` } as R;
+    }
+    if (choice === 'run') {
+      if (roll() < escapeOdds(career.ships[0].drive, them)) return landed(career, `${hailed} You ran their line at full drive and landed the supplies.`);
+      return { career, outcome: 'failed', credits: 0, note: `${hailed} You ran, and they headed you off.` } as R;
+    }
+    return { career, outcome: 'failed', credits: 0, note: `${hailed} You gave way, and the supplies never landed.` } as R;
+  }
+
+  /** A strike on the enemy's claim stations, with the side's ships at the port in the line. */
+  private assault(career: Career, offer: Offer, jd: number) {
+    const side = offer.client as Side;
+    const enemy = enemyOf(side);
+    const friends = this.sideAt(side, offer.to, jd);
+    const foes = this.sideAt(enemy, offer.to, jd);
+    const us = captainStrength(career) + friends.reduce((sum, s) => sum + squadronStrength(s), 0);
+    const them = STATION_GUNS + foes.reduce((sum, s) => sum + squadronStrength(s), 0);
+    const won = random(`assault:${offer.id}`)() < fightOdds(us, them);
+    const where = FRONTS[offer.front!].name;
+    const owner = FACTIONS[enemy].short;
+    const guards = foes.length ? ` and ${inSentence(foes[0].name)}` : '';
+    if (!won) return { career: adjustStanding(career, enemy, -3), won, note: `${owner}'s stations in ${where}${guards} beat off your strike.` };
+    const next = this.deed(career, side, offer.front!, jd, ASSAULT_PUSH * pushFor(captainStrength(career)));
+    const with_ = friends.length ? ` with ${inSentence(friends[0].name)}` : '';
+    return { career: next, won, note: `Struck ${owner}'s claim stations in ${where}${with_}, and knocked them out.` };
+  }
+
+  /** At the end of a campaign the captain fought in, the winning side pays its captains. */
+  private warPay(career: Career, notes: string[]): Career {
+    const war = career.contracts?.war;
+    if (!war?.deeds.length) return career;
+    const jd = career.clock.jd;
+    let next = career;
+    const paid = [...war.paid];
+    for (const index of new Set(war.deeds.map((d) => d.campaign))) {
+      const c = campaign(index);
+      if (paid.includes(index) || jd < c.close) continue;
+      paid.push(index);
+      const side = war.deeds.find((d) => d.campaign === index)!.side;
+      const result = this.war.result(index);
+      const winner = result?.side ?? null;
+      const company = clientName(side);
+      let line: string;
+      if (winner === side) {
+        next = adjustStanding({ ...next, credits: next.credits + VICTORY_PAY }, side, VICTORY_STANDING);
+        line = `${FACTIONS[side].short} won the ${c.name} claims campaign. ${company} pays its captains: +${VICTORY_PAY.toLocaleString('en-US')} cr.`;
+      } else if (winner) {
+        next = adjustStanding(next, side, 1);
+        line = `${FACTIONS[winner].short} won the ${c.name} claims campaign. ${company} remembers who stood with it.`;
+      } else line = `The ${c.name} claims campaign ended with nobody ahead. ${company} thanks you for your part.`;
+      next = addLog(next, c.close, line);
+      notes.push(line);
+    }
+    const book = next.contracts!;
+    return { ...next, contracts: { ...book, war: { ...book.war!, paid } } };
+  }
+
   private onDuty(career: Career, port: PortId, from: number, until: number): Career {
     const book = career.contracts ?? emptyBook();
     const strength = captainStrength(career);
@@ -705,7 +892,7 @@ export class ContractDesk {
       if (why) return { career, message: why };
       let job: Job = { offer: terms(offer, career, jd), accepted: jd, started: null, repelled: 0 };
       let next: Career = { ...career, contracts: trimBook({ ...book, jobs: [...book.jobs, job], seen: [...book.seen, offer.id] }) };
-      if ((offer.kind === 'patrol' || (offer.kind === 'orders' && !isStrike(offer))) && docked === offer.to) {
+      if ((offer.kind === 'patrol' || offer.kind === 'front' || (offer.kind === 'orders' && !isStrike(offer))) && docked === offer.to) {
         job = { ...job, started: jd };
         next = { ...next, contracts: { ...next.contracts!, jobs: [...book.jobs, job] } };
         next = this.onDuty(next, offer.to, jd, jd + offer.days);
@@ -718,7 +905,8 @@ export class ContractDesk {
     if (!job) return { career, message: 'That job is not on your books.' };
     if (command.action === 'abandon') {
       let next = career;
-      if (job.offer.kind === 'patrol' && job.started !== null) next = this.offDuty(next, job.offer.to, job.started, jd);
+      if ((job.offer.kind === 'patrol' || job.offer.kind === 'front') && job.started !== null)
+        next = this.offDuty(next, job.offer.to, job.started, jd);
       next = this.close(next, job, 'abandoned', 0, `Gave up the job: ${title(job.offer)}.`, jd);
       next = { ...next, contracts: { ...next.contracts!, jobs: book.jobs.filter((j) => j !== job) } };
       this.sync(next);

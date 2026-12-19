@@ -15,6 +15,19 @@ import type { Class } from '../flight/registry';
 import { FACTIONS, FACTION_IDS, type FactionId, type Relations, standingTier } from './factions';
 import { ForceSchedule, SQUADRONS, SQUADRON_BY_ID, flightSeconds, inSentence } from './forces';
 import { type Incident, sideOf } from './incidents';
+import {
+  DEED_LIMIT,
+  type Deed,
+  DeedSchema,
+  FRONTS,
+  FRONT_IDS,
+  type FrontId,
+  type Side,
+  campaignAt,
+  enemyOf,
+  isSide,
+  sideIn,
+} from './claims-war';
 import { COMMANDER, type Commission, NAVIES, NAVY, OUTLAW_LINE, isNavy, rankOf } from './service';
 import { PORTS, PORT_IDS, type PortId } from './ports';
 import { pick, random } from './random';
@@ -32,6 +45,10 @@ export const CONTRACT_KINDS = [
   'orders',
   'smuggle',
   'ride',
+  // Phase 6: the claims war.
+  'front',
+  'supply',
+  'assault',
 ] as const;
 export type ContractKind = (typeof CONTRACT_KINDS)[number];
 
@@ -69,9 +86,24 @@ export const RIDE_SHARE = 700;
 /** Where Pallas sends hot cargo: lawful ports with a market. */
 const SMUGGLE_PORTS: PortId[] = ['highport', 'shackleton', 'phobos-yard', 'ishtar', 'terminator', 'occator', 'rheasilvia'];
 
-/** Escorts, patrols, charters, orders and rides tie up the ship: one of them at a time. */
+/** War work in the claims war: hold a front, run it supplies, strike the enemy's claim stations. */
+export const WAR_KINDS: readonly ContractKind[] = ['front', 'supply', 'assault'];
+export const isWarJob = (offer: Offer) => WAR_KINDS.includes(offer.kind);
+/** A day holding a front, and what a strike on claim stations pays. */
+export const FRONT_DAY = 380;
+export const ASSAULT_PAY = 3_000;
+/** Where each side posts its war work. */
+export const WAR_BOARD: Partial<Record<PortId, Side>> = { rheasilvia: 'halden', occator: 'occator' };
+
+/** Escorts, patrols, charters, orders, rides and war work at a front tie up the ship: one of them at a time. */
 export const bindsShip = (kind: ContractKind) =>
-  kind === 'escort' || kind === 'patrol' || kind === 'charter' || kind === 'orders' || kind === 'ride';
+  kind === 'escort' ||
+  kind === 'patrol' ||
+  kind === 'charter' ||
+  kind === 'orders' ||
+  kind === 'ride' ||
+  kind === 'front' ||
+  kind === 'assault';
 
 /** Orders that send an officer to join the strike on Pallas, rather than to picket a port. */
 export const isStrike = (offer: Offer) => offer.kind === 'orders' && offer.to === 'pallas-freehold';
@@ -122,6 +154,9 @@ export interface Offer {
   incident?: string;
   /** Orders: the rank they are for. */
   rank?: number;
+  /** War work: the front, and the campaign it is for. */
+  front?: FrontId;
+  campaign?: number;
 }
 
 export interface Job {
@@ -181,6 +216,8 @@ export interface ContractBook {
   scattered: { crew: string; at: number }[];
   /** When the captain rode with a crew, where, and what their ship brought. Absent on older saves. */
   rides?: { crew: string; port: PortId; from: number; until: number; strength?: number }[];
+  /** What the captain did in the claims war, and the campaigns whose end has been paid out. */
+  war?: { deeds: Deed[]; paid: number[] };
 }
 
 export const RESULT_LIMIT = 30;
@@ -440,7 +477,80 @@ export function board(port: PortId, jd: number, intel: Intel): Offer[] {
         danger: true,
       });
     }
-  offers.push(...blockadeRuns(port, posted, expires, w, intel, posters), ...navyOrders(port, posted, expires, w, intel));
+  offers.push(
+    ...blockadeRuns(port, posted, expires, w, intel, posters),
+    ...navyOrders(port, posted, expires, w, intel),
+    ...warJobs(port, posted, expires, w),
+  );
+  return offers;
+}
+
+/**
+ * Each side's war work, on its own board while a campaign is on: hold a
+ * front, run supplies to the Psyche field, strike the other side's claim
+ * stations. Only where a fast ship gets there, and through a stint at a
+ * front, before the campaign closes: the belt is wide, and some years
+ * Psyche is months away. None of it depends on how the fronts stand, so
+ * the page and the desk always post the same offers.
+ */
+function warJobs(port: PortId, posted: number, expires: number, w: number): Offer[] {
+  const side = WAR_BOARD[port];
+  const c = campaignAt(posted);
+  if (!side || !c) return [];
+  const roll = random(`war:${port}:${w}`);
+  /** Days out for a fast ship leaving now, and whether it is there, with `stay` days to spare, before the campaign closes. */
+  const fast = (to: PortId) => (to === port ? 0 : flightSeconds(rangeKm(port, to, posted), 3) / DAY);
+  const inTime = (to: PortId, stay = 0) => posted + fast(to) + stay <= c.close;
+  const by = (to: PortId, stay = 0) => Math.min(c.close - stay, expires + 1.3 * fast(to) + 1);
+  const enemyHome: FrontId = side === 'halden' ? 'ceres' : 'vesta';
+  const ownHome: FrontId = side === 'halden' ? 'vesta' : 'ceres';
+  const war = { client: side as FactionId, campaign: c.index };
+  const offers: Offer[] = [];
+
+  const days = 5 + Math.floor(roll() * 4);
+  const fronts = (['psyche', 'psyche', ownHome] as FrontId[]).filter((f) => inTime(FRONTS[f].port, days));
+  if (fronts.length) {
+    const hold = pick(roll, fronts);
+    offers.push({
+      ...blank(port, posted, expires),
+      ...war,
+      id: `front:${port}:${w}`,
+      kind: 'front',
+      to: FRONTS[hold].port,
+      front: hold,
+      deadline: by(FRONTS[hold].port, days),
+      days,
+      pay: round(days * FRONT_DAY),
+    });
+  }
+  if (inTime(FRONTS.psyche.port)) {
+    const km = rangeKm(port, FRONTS.psyche.port, posted);
+    offers.push({
+      ...blank(port, posted, expires),
+      ...war,
+      id: `supply:${port}:${w}`,
+      kind: 'supply',
+      to: FRONTS.psyche.port,
+      front: 'psyche',
+      deadline: by(FRONTS.psyche.port),
+      pay: round(500 + (1200 * km) / AU_KM),
+    });
+  }
+  const targets = ([enemyHome, 'psyche'] as FrontId[]).filter((f) => inTime(FRONTS[f].port));
+  if (targets.length) {
+    const strike = pick(roll, targets);
+    offers.push({
+      ...blank(port, posted, expires),
+      ...war,
+      id: `assault:${port}:${w}`,
+      kind: 'assault',
+      to: FRONTS[strike].port,
+      front: strike,
+      deadline: by(FRONTS[strike].port),
+      pay: ASSAULT_PAY,
+      danger: true,
+    });
+  }
   return offers;
 }
 
@@ -660,6 +770,13 @@ export function cannotTake(
   }
   if (commission && offer.client === NAVY[commission.navy].rival)
     return `${client} will not hire an officer of the ${NAVY[commission.navy].force}.`;
+  if (isWarJob(offer) && isSide(offer.client)) {
+    const c = campaignAt(jd);
+    if (!c || c.index !== offer.campaign) return 'This campaign is over.';
+    const enemy = enemyOf(offer.client);
+    const fought = sideIn(book.war?.deeds, c.index) ?? book.jobs.find((j) => isWarJob(j.offer) && j.offer.campaign === c.index)?.offer.client;
+    if (fought === enemy) return `${client} knows you fight for ${FACTIONS[enemy].name} in this campaign.`;
+  }
   if (book.jobs.length >= MAX_JOBS) return `You can hold ${MAX_JOBS} jobs at once.`;
   if (bindsShip(offer.kind) && book.jobs.some((j) => bindsShip(j.offer.kind)))
     return 'An escort, patrol or charter already ties up your ship.';
@@ -687,6 +804,12 @@ export function title(offer: Offer) {
       return `Run hot cargo to ${to}`;
     case 'ride':
       return `Ride with ${inSentence(SQUADRON_BY_ID.get(offer.crew)?.name ?? 'a crew')} off ${to}`;
+    case 'front':
+      return `Hold ${FRONTS[offer.front!].name} for ${FACTIONS[offer.client].short}`;
+    case 'supply':
+      return `Supplies for ${FACTIONS[offer.client].short} in ${FRONTS[offer.front!].name}`;
+    case 'assault':
+      return `Strike ${FACTIONS[enemyOf(offer.client as Side)].short}'s claim stations in ${FRONTS[offer.front!].name}`;
   }
 }
 
@@ -729,6 +852,8 @@ const OfferSchema = v.object({
   ),
   incident: v.optional(text(80)),
   rank: v.optional(v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(2))),
+  front: v.optional(v.picklist(FRONT_IDS)),
+  campaign: v.optional(v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(1000))),
 });
 
 export const ContractBookSchema = v.object({
@@ -784,6 +909,12 @@ export const ContractBookSchema = v.object({
       v.maxLength(DUTY_LIMIT),
     ),
   ),
+  war: v.optional(
+    v.object({
+      deeds: v.pipe(v.array(DeedSchema), v.maxLength(DEED_LIMIT)),
+      paid: v.pipe(v.array(v.pipe(finite, v.integer(), v.minValue(0))), v.maxLength(20)),
+    }),
+  ),
 });
 
 /** Keep the book's histories within what a save may hold. */
@@ -795,5 +926,6 @@ export function trimBook(book: ContractBook): ContractBook {
     duties: book.duties.slice(-DUTY_LIMIT),
     scattered: book.scattered.slice(-SCATTER_LIMIT),
     rides: (book.rides ?? []).slice(-DUTY_LIMIT),
+    ...(book.war ? { war: { deeds: book.war.deeds.slice(-DEED_LIMIT), paid: book.war.paid.slice(-20) } } : {}),
   };
 }

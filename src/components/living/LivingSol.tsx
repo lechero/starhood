@@ -295,6 +295,8 @@ export function LivingSol() {
       survey.updateSites(next.id, next.trade?.epoch ?? next.clock.jd, next.trade?.belt?.outposts ?? []);
     }
     current = next;
+    // The war's fronts follow what the captain did in it: line them up before anything reads them.
+    forces.syncWar(next.contracts?.war?.deeds);
     setCareer(next);
     // The raids follow what the captain did; the escorted ship flies beside theirs.
     forces.sync(raidEffects(next.contracts, next.relations));
@@ -1202,6 +1204,8 @@ export function LivingSol() {
                   relations={c().relations}
                   jd={watchJd()}
                   incidents={forces.incidents}
+                  war={forces.war}
+                  deeds={c().contracts?.war?.deeds}
                   onFocusPort={selectPort}
                 />
               </Show>
