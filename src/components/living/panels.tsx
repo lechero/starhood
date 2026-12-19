@@ -16,6 +16,8 @@ import {
 } from '~/lib/world/factions';
 import { PORTS, PORT_IDS, type PortId } from '~/lib/world/ports';
 import { type PortSecurity, type SecurityLevel, HIGH_DAYS, MEDIUM_DAYS } from '~/lib/world/security';
+import { marketsFor, terminalIndex, type TradeSave } from '~/lib/world/trading';
+import { price } from '~/lib/economy/traffic';
 import { type SaveState, type SessionInfo, signInHref } from './career-sync';
 
 const LEVEL: Record<SecurityLevel, { label: string; bars: number }> = {
@@ -95,6 +97,9 @@ export function PortList(props: {
 }
 
 export function PortCard(props: {
+  trade?: TradeSave;
+  docked: PortId | null;
+  onTrade: () => void;
   port: PortId;
   security: PortSecurity | undefined;
   standing: number;
@@ -113,6 +118,33 @@ export function PortCard(props: {
           <Glyph name="close" size={16} />
         </button>
       </header>
+      <Show when={props.trade}>
+        {(save) => (
+          <>
+            <div class="lv-prices">
+              <div>
+                <strong>Market</strong>
+                <span>Stock</span>
+                <span>Inbound</span>
+                <span>cr/t</span>
+              </div>
+              <For each={marketsFor(save())[terminalIndex(props.port)]} keyed={(b) => b.good}>
+                {(b) => (
+                  <div>
+                    <span>{b().good}</span>
+                    <span>{Math.floor(b().stock)} t</span>
+                    <span>{b().inbound || '–'}</span>
+                    <span>{price(b())}</span>
+                  </div>
+                )}
+              </For>
+            </div>
+            <button type="button" class="lv-button lv-primary" onClick={() => props.onTrade()}>
+              {!props.docked ? 'View flight' : props.docked === props.port ? 'Trade here' : 'Set destination'}
+            </button>
+          </>
+        )}
+      </Show>
       <p class="lv-role">{port().role}</p>
       <dl class="lv-facts">
         <dt>Run by</dt>
@@ -183,7 +215,8 @@ export function CaptainCard(props: {
   where: 'account' | 'browser';
   save: SaveState;
   bodyName: (portId: PortId) => string;
-  onFocusShip: (portId: PortId) => void;
+  fuel: number;
+  onFocusShip: () => void;
   onTestSignIn: () => void;
   onSignOut: () => void;
   onStartOver: () => void;
@@ -202,26 +235,23 @@ export function CaptainCard(props: {
         </span>
       </header>
 
-      <button
-        type="button"
-        class="lv-ship"
-        disabled={!ship().dockedAt}
-        onClick={() => ship().dockedAt && props.onFocusShip(ship().dockedAt!)}
-      >
+      <button type="button" class="lv-ship" onClick={() => props.onFocusShip()}>
         <Glyph name="rocket" size={18} />
         <span>
           <strong>{ship().name}</strong>
           <small>
-            {ship().class} · {ship().drive} g torch · {formatNumber(ship().fuelKg / 1000)} t fuel
+            {ship().class} · {ship().drive} g torch · {formatNumber(props.fuel / 1000)} t fuel
           </small>
           <small>
-            {ship().dockedAt ? `Docked at ${PORTS[ship().dockedAt!].name}, ${props.bodyName(ship().dockedAt!)}` : 'In flight'}
+            {ship().dockedAt
+              ? `Docked at ${PORTS[ship().dockedAt!].name}, ${props.bodyName(ship().dockedAt!)}`
+              : 'In flight'}
             {' · '}
             {ship().allegiance.transponder ? 'transponder on' : 'running dark'}
           </small>
         </span>
       </button>
-      <p class="lv-note">Paid off, owing nothing. Contracts and trade open in the next phase.</p>
+      <p class="lv-note">Select your courier to trade cargo and plan a voyage.</p>
 
       <div class="lv-save" data-status={props.save.status}>
         <Glyph name={props.where === 'account' ? 'shield' : 'info'} size={15} />
@@ -238,7 +268,11 @@ export function CaptainCard(props: {
           <div class="lv-signin">
             <Show
               when={props.session?.google}
-              fallback={<p class="lv-note">Sign-in with Google is not set up on this server yet, so this career stays in this browser.</p>}
+              fallback={
+                <p class="lv-note">
+                  Sign-in with Google is not set up on this server yet, so this career stays in this browser.
+                </p>
+              }
             >
               <a class="lv-button lv-primary" href={signInHref()}>
                 Sign in with Google to keep it
@@ -264,10 +298,10 @@ export function CaptainCard(props: {
 
       <h3>Log</h3>
       <ol class="lv-log">
-        <For each={recent()}>
+        <For each={recent()} keyed={false}>
           {(entry) => (
             <li>
-              <time class="tabular">{formatJd(entry.jd).slice(0, 10)}</time> {entry.text}
+              <time class="tabular">{formatJd(entry().jd).slice(0, 10)}</time> {entry().text}
             </li>
           )}
         </For>
@@ -287,7 +321,13 @@ export function PowersCard(props: { standing: Record<FactionId, number>; relatio
           const r = relation(props.relations, a, b);
           return r.stance === 'rival';
         })
-        .map((b) => ({ key: pairKey(a, b), a, b, ...relation(props.relations, a, b), flare: canFlare(props.relations, a, b) })),
+        .map((b) => ({
+          key: pairKey(a, b),
+          a,
+          b,
+          ...relation(props.relations, a, b),
+          flare: canFlare(props.relations, a, b),
+        })),
     ).sort((x, y) => y.tension - x.tension),
   );
   return (
@@ -306,7 +346,14 @@ export function PowersCard(props: { standing: Record<FactionId, number>; relatio
               <span>
                 {FACTIONS[t.a].short} – {FACTIONS[t.b].short}
               </span>
-              <span class="lv-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={t.tension} aria-label="Tension">
+              <span
+                class="lv-meter"
+                role="meter"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={t.tension}
+                aria-label="Tension"
+              >
                 <i style={{ width: `${t.tension}%` }} data-flare={t.flare ? '' : undefined} />
                 <b style={{ left: `${INCIDENT_TENSION}%` }} />
               </span>
@@ -315,7 +362,9 @@ export function PowersCard(props: { standing: Record<FactionId, number>; relatio
           )}
         </For>
       </ul>
-      <p class="lv-note">Past the mark, rivals can flare into incidents: a boarding, a blockade, a shot across the bow.</p>
+      <p class="lv-note">
+        Past the mark, rivals can flare into incidents: a boarding, a blockade, a shot across the bow.
+      </p>
       <h3>Your standing</h3>
       <ul class="lv-standing">
         <For each={FACTION_IDS.filter((id) => id !== 'independents')}>

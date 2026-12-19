@@ -38,15 +38,21 @@ export class Exchange {
   readonly ships = transponders();
   readonly markets = createMarkets();
   private gravity: Propagator;
-  private nextDispatch = -45 * DAY;
-  private nextTick = this.nextDispatch + DAY / 4;
-  private retry = new Map<string, number>();
-  private delivered = 0;
-  private last?: Receipt;
-  time = this.nextDispatch;
+  protected nextDispatch: number;
+  protected nextTick: number;
+  protected retry = new Map<string, number>();
+  protected delivered = 0;
+  protected last?: Receipt;
+  time: number;
 
-  constructor(epoch: number) {
+  constructor(epoch: number, start = -45 * DAY) {
+    this.time = this.nextDispatch = start;
+    this.nextTick = start + DAY / 4;
     this.gravity = new Propagator(livingSol, epoch);
+  }
+
+  get nextEvent() {
+    return Math.min(this.nextTick, this.nextDispatch, ...this.ships.map((s) => s.course?.arrival ?? Infinity));
   }
 
   bestOffer(): Offer | undefined {
@@ -124,7 +130,7 @@ export class Exchange {
   // This world runs ahead of playback in the worker. Step to the next event,
   // processing simultaneous arrivals before production and the next auction.
   step(): Frame {
-    this.time = Math.min(this.nextTick, this.nextDispatch, ...this.ships.map((s) => s.course?.arrival ?? Infinity));
+    this.time = this.nextEvent;
     const changes: Broadcast[] = [];
     for (const s of this.ships) {
       if (!s.course || s.course.arrival > this.time) continue;

@@ -68,6 +68,7 @@ export class CareerStore {
   private revision: number | null = null;
   private inFlight: Promise<void> | null = null;
   private again = false;
+  private leaving = false;
   private stopped = false;
 
   constructor(
@@ -114,13 +115,17 @@ export class CareerStore {
     if (this.stopped) return Promise.resolve();
     if (this.inFlight) {
       this.again = true;
+      this.leaving ||= leaving;
       return this.inFlight;
     }
     this.inFlight = this.write(leaving).finally(() => {
       this.inFlight = null;
       if (this.again && !this.stopped) {
         this.again = false;
-        void this.save();
+        const out = this.leaving;
+        this.leaving = false;
+        // A caller waiting to sign out must also wait for the newest order.
+        return this.save(out);
       }
     });
     return this.inFlight;
@@ -130,7 +135,11 @@ export class CareerStore {
     const career = this.latest();
     if (!career) return;
     if (this.where === 'browser') {
-      this.report(writeGuest(career) ? { status: 'saved', at: Date.now() } : { status: 'error', message: 'This browser would not store the save.' });
+      this.report(
+        writeGuest(career)
+          ? { status: 'saved', at: Date.now() }
+          : { status: 'error', message: 'This browser would not store the save.' },
+      );
       return;
     }
     if (!leaving) this.report({ status: 'saving' });
@@ -152,7 +161,10 @@ export class CareerStore {
         this.report({ status: 'saved', at: body.savedAt ?? Date.now() });
       }
     } catch {
-      this.report({ status: 'error', message: 'Could not reach the server. Your career is kept on this page until it can.' });
+      this.report({
+        status: 'error',
+        message: 'Could not reach the server. Your career is kept on this page until it can.',
+      });
     }
   }
 }

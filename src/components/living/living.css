@@ -140,3 +140,114 @@
   .lv-away { top: 46px; white-space: normal; width: min(340px, 92vw); }
   .lv-clock-note, .lv-clock .sh-divider { display: none; }
 }
+
+/* The ship, stations and time controls share the explorer viewport. */
+.lv-viewer .sh-tools{top:0;}
+.lv-chart,.lv-freight{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+.lv-chart{background:radial-gradient(ellipse at 42% 52%,#102139,#040b16 76%);touch-action:none;cursor:grab;pointer-events:auto;}
+.lv-chart:active{cursor:grabbing;}
+.lv-nav,.lv-contact{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;display:flex;align-items:center;}
+.lv-nav{top:0;padding:3px;gap:3px;}
+.lv-nav button,.lv-tabs button,.lv-drive button{display:flex;align-items:center;justify-content:center;gap:5px;border-radius:6px;color:#b5c8dc;font-size:12px;min-height:32px;font-weight:550;padding:0 12px;}
+.lv-viewer :is(.lv-nav,.lv-tabs,.lv-drive) button[aria-pressed=true]{color:var(--color-accent);background:#193952;}
+.lv-contact{bottom:68px;padding:8px 13px;color:var(--color-accent);font-size:12px;max-width:90vw;overflow:hidden;}
+.lv-viewer .sh-detail{scrollbar-width:thin;overscroll-behavior:contain;}
+.lv-viewer .sh-detail .lv-desk{width:min(344px,94vw);padding:16px;gap:10px;overflow:auto;scrollbar-width:thin;}
+.lv-desk .lv-kicker{color:var(--color-accent);font:500 10px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;}
+.lv-desk .lv-card-head h2{margin-top:4px;font-size:22px;letter-spacing:-.7px;}
+.lv-wallet,.lv-net,.lv-quantity,.lv-drive,.lv-tabs,.lv-competition button,.lv-manifest,.lv-offers button{display:flex;align-items:center;gap:6px;justify-content:space-between;}
+.lv-wallet,.lv-net{font:12px var(--font-mono);}
+.lv-wallet{color:#bbcedf;}
+.lv-wallet strong{font:550 16px var(--font-mono);color:#ffd088;margin-right:auto;}
+.lv-hold{display:flex;gap:2px;}
+.lv-hold i{display:block;width:6px;height:13px;border-radius:1px;background:#23384d;}
+.lv-hold i.filled{background:#83e5ff;}
+.lv-result{font-size:12px;color:#c3e8fa;border-left:2px solid #6dccee;padding:5px 8px;background:#11263b;border-radius:2px;}
+.lv-tabs,.lv-drive{background:#050d19;border:1px solid var(--color-line);border-radius:8px;padding:3px;}
+.lv-tabs button,.lv-drive button{flex:1;padding:0 7px;white-space:nowrap;}
+.lv-drive button:last-child{flex:1.75;}
+.lv-viewer button:disabled{opacity:.55;}
+.lv-offers{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:5px;}
+.lv-offers button{padding:9px 10px;border:1px solid var(--color-line);border-radius:8px;font-size:13px;text-align:left;background:#101d2d;flex-wrap:wrap;}
+.lv-offers button[aria-pressed=true]{background:linear-gradient(110deg,#163d57,#102438);border-color:#75deff88;color:var(--color-accent);}
+.lv-offers small{display:block;color:#a6bfd3;margin-top:3px;font-size:11px;}
+.lv-offers b{font:500 12px var(--font-mono);}
+.lv-quantity strong{min-width:30px;text-align:center;white-space:nowrap;}
+.lv-quantity .sh-icon{background:var(--color-raised);height:34px;width:32px;flex-shrink:0;}
+.lv-quantity .lv-primary{margin-left:auto;min-width:112px;padding-inline:9px;}
+.lv-manifest{justify-content:flex-start;flex-wrap:wrap;color:#a8dbef;font-size:11px;}
+.lv-route-select{background:#112339;color:#eef8ff;border:1px solid #44617a;border-radius:7px;padding:8px;width:100%;font-size:13px;text-transform:capitalize;}
+.lv-prices>div{display:grid;align-items:center;grid-template-columns:1.3fr .8fr .9fr .7fr;text-align:right;font:11px var(--font-mono);border-bottom:1px solid #afc9df18;min-height:27px;}
+.lv-prices>div>:first-child{text-align:left;font:12px var(--font-sans);}
+.lv-prices>div:first-child{color:#92a9c1;font:11px var(--font-sans);}
+.lv-prices>div:first-child strong{font-size:11px;}
+.lv-prices .highlight,.lv-net b,.lv-competition button span:first-child{color:var(--color-accent);}
+.lv-net .loss{color:#ffac91;}
+.lv-net span{color:#b4c7db;font:12px var(--font-sans);}
+.lv-castoff,.lv-voyage .lv-primary{gap:7px;min-height:40px;width:100%;}
+.lv-competition{display:flex;flex-direction:column;gap:5px;font-size:12px;}
+.lv-competition strong{display:flex;justify-content:space-between;align-items:center;font-weight:500;}
+.lv-competition small,.lv-competition button{color:#93adc6;font-size:11px;}
+.lv-competition button{min-height:28px;background:#132337;padding:0 6px;border-radius:6px;}
+.lv-competition button:hover{background:#1b344c;}
+.lv-voyage{display:flex;flex-direction:column;gap:10px;}
+.lv-voyage .ship-profile{width:70%;height:110px;margin:0 auto;object-fit:contain;filter:drop-shadow(0 10px 18px #3ec4fe38);}
+.lv-warning{color:#ffd088;font-size:12px;}
+.lv-expand{display:none;}
+.lv-voyage span{text-transform:capitalize;color:var(--color-accent);}
+.lv-voyage strong{font:550 20px var(--font-mono);}
+.lv-voyage progress{width:100%;height:6px;appearance:none;border:0;border-radius:3px;overflow:hidden;background:#1f354d;}
+.lv-voyage progress::-webkit-progress-bar{background:#1f354d;}
+.lv-voyage progress::-webkit-progress-value{background:var(--color-accent);}
+.lv-voyage progress::-moz-progress-bar{background:var(--color-accent);}
+@media(min-width:1051px){
+  .lv-viewer:has(.lv-card) .sh-camera{right:356px;bottom:72px;}
+  .lv-viewer:has(.lv-desk) .sh-detail{max-height:calc(100% - 58px);}
+  .lv-viewer:has(.lv-desk) .lv-chart{left:242px;width:calc(100% - 575px);}
+  .lv-viewer:has(.lv-desk) .lv-chart:not([hidden]){box-shadow:0 0 0 500px #07111f;}
+}
+@media(min-width:760px) and (max-width:1050px){
+  .lv-nav{top:auto;bottom:67px;}
+  .lv-viewer:has(.lv-desk) .lv-ports{display:none;}
+  .lv-viewer:has(.lv-desk) .sh-list-open{display:flex;}
+  .lv-viewer:has(.lv-desk) .lv-chart{width:calc(100% - 365px);box-shadow:0 0 0 400px #07111f;}
+  .lv-viewer:has(.lv-desk) .lv-nav,.lv-viewer:has(.lv-desk) .lv-contact{left:24%;}
+  .lv-viewer:has(.lv-desk) .sh-camera{display:none;}
+  .lv-contact{bottom:116px;}
+  .lv-ports{width:204px;}
+  .lv-port-name{font-size:11px;}
+}
+@media(max-width:759px){
+  .lv-viewer .sh-tools{gap:4px;}
+  .lv-viewer .sh-tools .sh-tool{padding:0 9px;gap:4px;font-size:12px;}
+  .lv-nav{top:auto;bottom:60px;}
+  .lv-contact{bottom:109px;}
+  .lv-viewer .sh-detail:has(.lv-desk){top:auto;bottom:108px;right:0;max-height:calc(100% - 164px);width:min(100%,360px);}
+  .lv-viewer .sh-detail .lv-desk{width:100%;padding:12px;gap:6px;}
+  .lv-desk .lv-prices>div{min-height:23px;}
+  .lv-desk h3{margin:0;}
+  .lv-desk .lv-card-head h2{font-size:19px;}
+  .lv-desk .lv-offers button{padding:7px;}
+  .lv-desk .lv-castoff{position:sticky;bottom:0;box-shadow:0 6px 6px #09111e;}
+  .lv-viewer .lv-route-select{font-size:16px;}
+  .lv-viewer:has(.lv-desk) .lv-contact{top:48px;bottom:auto;z-index:3;}
+  .lv-viewer:has(.lv-desk) .sh-camera{display:none;}
+  .lv-viewer .lv-clock{width:100%;gap:8px;justify-content:space-between;}
+  .lv-viewer .lv-clock .sh-date{gap:5px;}
+  .lv-viewer .lv-nav button{min-height:34px;}
+  .lv-viewer .lv-away{top:46px;}
+  .lv-expand{display:block;margin-left:auto;}
+  .lv-desk.lv-compact>:not(.lv-card-head,.lv-voyage),.lv-compact .lv-voyage :is(.lv-facts,.ship-profile){display:none;}
+  .lv-compact .lv-voyage{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px;}
+  .lv-compact .lv-voyage strong{font-size:14px;}
+  .lv-compact .lv-voyage :is(progress,button){grid-column:span 2;}
+  .lv-compact .lv-card-head h2{font-size:17px;}
+  .lv-viewer:has(.lv-compact) .lv-chart{height:calc(100% - 135px);box-shadow:0 138px #07111f;}
+  .lv-viewer:has(.lv-compact) .sh-detail{top:auto;}
+}
+@media(max-width:370px){.lv-viewer .sh-tools svg{display:none;}.lv-viewer .sh-list-open{padding:0 10px;}}
+@media(max-height:500px){
+  .lv-viewer .sh-detail:has(.lv-desk){top:44px;bottom:0;max-height:calc(100% - 45px);}
+  .lv-viewer .lv-nav{left:0;transform:none;bottom:58px;}
+  .lv-viewer .lv-clock{width:auto;left:0;transform:none;}
+}
