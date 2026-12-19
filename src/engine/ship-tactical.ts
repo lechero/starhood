@@ -9,6 +9,7 @@ import { equipment, initialDesign } from '../lib/flight/shipyard';
 import type { ShipStatus } from './ship-session';
 
 export const vega = initialDesign(1);
+export const HULL_RANGE = 400;
 const gun = equipment(vega).gun;
 export const rings = [
   { label: 'Sensor pulse', short: 'Pulse', km: PULSE_RANGE, color: '#b8a6ff', dash: [6, 4] },
@@ -26,6 +27,15 @@ export function toward(value: number, goal: number, step: number) {
 // A bearing-preserving radial chart. Height above the ecliptic contributes to
 // true slant range so the rings agree with sensors and weapons in 3D.
 export function tacticalProjection(radius: number, reach: number, angle: number, linear: number) {
+  // Keep the compass and ecliptic bearing fixed. Below the point-defense
+  // ring, the same camera closes in until the hull fills most of the dial.
+  const detail = smooth(Math.min(1, Math.max(0, Math.log(PD_RANGE / reach) / Math.log(PD_RANGE / HULL_RANGE))));
+  const overview = PULSE_RANGE ** (1 - linear) * QUIET_RANGE ** linear;
+  const proximity = Math.max(0, Math.min(1, Math.log(overview / reach) / Math.log(overview / PD_RANGE)));
+  const marker = 0.32 - 0.12 * linear + (0.2 + 0.12 * linear) * proximity;
+  const shipSize = Math.max(24, radius * (marker + (1.55 - marker) * detail));
+  const inner = shipSize / 2 + radius * 0.012;
+  const arrow = Math.min(radius * 0.93, inner + radius * 0.14);
   const scale = Math.log1p(reach / 500);
   const toPixels = (km: number) => radius * (((1 - linear) * Math.log1p(km / 500)) / scale + (linear * km) / reach);
   const project = ([x, y, z]: Vec3) => {
@@ -34,15 +44,16 @@ export function tacticalProjection(radius: number, reach: number, angle: number,
     const bearing = Math.atan2(x, y) + angle;
     return { x: r * Math.sin(bearing), y: -r * Math.cos(bearing), km, r };
   };
-  return { radius, reach, angle, toPixels, project, inner: radius * (0.17 - 0.065 * linear) };
+  return { radius, reach, angle, toPixels, project, inner, arrow, shipSize };
 }
 
 type Projection = ReturnType<typeof tacticalProjection>;
 type Point = ReturnType<Projection['project']>;
 
 export function dialRadius(width: number, height: number) {
-  const half = Math.min(width, height) / 2;
-  return Math.max(40, half - (half < 200 ? 30 : 40));
+  // Bearings take more space along the horizontal edges than the vertical ones.
+  const compact = Math.min(199, width / 2 - 33, height / 2 - 25);
+  return Math.max(40, compact, Math.min(width / 2 - 46, height / 2 - 36));
 }
 
 export function markerSize(bodyRadius: number, p: Point, radius: number) {
@@ -128,7 +139,7 @@ function drawDial(ctx: CanvasRenderingContext2D, dial: Projection, status: ShipS
     line(a, dial.inner, r, '#88bfe434');
     if (r > 95 && (!small || i % 30 === 0)) {
       ctx.fillStyle = '#bad0e6';
-      const d = r + (small ? 20 : 29);
+      const d = r + (small ? 18 : 28);
       const b = String(i * 3).padStart(3, '0') + '°';
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#06101d';
@@ -149,10 +160,10 @@ function drawDial(ctx: CanvasRenderingContext2D, dial: Projection, status: ShipS
   }
   courseTrack(ctx, status, dial);
   const heading = angle + Math.PI / 2 - status.heading;
-  line(heading, r * 0.19, r * 0.31, '#def7ffb0');
+  line(heading, dial.inner + r * 0.02, dial.arrow, '#def7ffb0');
   ctx.save();
   ctx.rotate(heading);
-  ctx.translate(0, -r * 0.31);
+  ctx.translate(0, -dial.arrow);
   ctx.beginPath();
   ctx.moveTo(-4, 3);
   ctx.lineTo(0, -4);
@@ -186,7 +197,7 @@ export function drawTactical(ctx: CanvasRenderingContext2D, dial: Projection, s:
   const height = small ? 16 : 20;
   const obstacles = [
     { x: 0, y: 0, w: 2 * dial.inner, h: 2 * dial.inner },
-    { x: Math.sin(heading) * r * 0.31, y: -Math.cos(heading) * r * 0.31, w: 10, h: 10 },
+    { x: Math.sin(heading) * dial.arrow, y: -Math.cos(heading) * dial.arrow, w: 10, h: 10 },
   ];
   const badge = (text: string, x: number, y: number, color: string) => {
     const width = ctx.measureText(text).width + 12;

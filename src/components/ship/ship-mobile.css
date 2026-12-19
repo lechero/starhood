@@ -1,0 +1,176 @@
+.sd-menu, .sd-menu-shade, .sd-details { display: none; }
+.sd-open-label { font-weight: inherit; }
+.sd-zoom .sd-hull { width: auto; gap: 5px; padding-inline: 9px; color: var(--cyan); }
+.sd-hull[aria-pressed=true] { background: #193449; }
+
+@media (max-width:950px), (max-height:600px) {
+  /* Leave the whole viewport to the flight deck. The orbital icon reveals
+     the normal site navigation without taking up a permanent row. */
+  body:has(.sd:not([data-menu])) .sh-header { display: none; }
+  body:has(.sd[data-menu]) .sh-header {
+    top: env(safe-area-inset-top);
+    padding-left: max(12px,env(safe-area-inset-left));
+    padding-right: max(12px,env(safe-area-inset-right));
+  }
+  .sd {
+    --pad: 10px;
+    --hud-top: max(8px,env(safe-area-inset-top));
+    --hud-bottom: max(9px,env(safe-area-inset-bottom));
+    --left: max(var(--pad), env(safe-area-inset-left));
+    --right: max(var(--pad), env(safe-area-inset-right));
+    --bottom: 54px;
+    --tools: calc(var(--hud-bottom) + var(--bottom) + 8px);
+    inset: 0;
+  }
+  .sd .sd-scope { top:0; height:100%; }
+  .sd-menu {
+    left: var(--left); top: var(--hud-top); height: 38px; width: 36px;
+    display: grid; place-items:center; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--deck); color: var(--cyan);
+  }
+  .sd .sd-menu-shade, .sd .sd-menu-shade:hover:not(:disabled) {
+    display:block; inset:0; z-index:5; background: #010712a8;
+  }
+  .sd .sd-nav {
+    top: var(--hud-top); right:var(--right);
+    max-height:calc(100% - var(--hud-top) - var(--hud-bottom));
+  }
+  .sd .sd-zoom {
+    bottom: var(--tools); left: var(--left);
+    gap: 1px; padding: 2px; align-items:center;
+  }
+  .sd-zoom button { min-height: 34px; }
+  .sd-zoom .sd-hull { font-size:12px; }
+  .sd-console {
+    inset: auto var(--right) var(--hud-bottom) var(--left);
+    min-height:var(--bottom); max-height:calc(100% - var(--hud-bottom) - var(--hud-top));
+    border-radius:12px; overflow:auto;
+  }
+  .sd .sd-console[data-expanded] { z-index:3; background: #071321fa; }
+  .sd:has(.sd-console[data-expanded]) .sd-zoom { visibility:hidden; }
+  .sd-route { position:relative; padding-right:21px; min-width:0; cursor:pointer; }
+  .sd-details {
+    display:flex; position:absolute; inset:0;
+    align-items:center; justify-content:flex-end; color:var(--cyan);
+  }
+  .sd .sd-details:not(:disabled):hover { background:transparent; }
+  .sd-details svg { width:16px; }
+  .sd .sd-console:not([data-expanded]) {
+    display:flex; align-items:center; gap:5px;
+    padding:6px; justify-content:space-between; overflow:hidden;
+  }
+  .sd-console:not([data-expanded]) .sd-route {
+    flex:1; padding-left:4px; gap:6px; align-self:stretch;
+  }
+  .sd-console:not([data-expanded]) .sd-route > div { min-width:0; flex:1; container:route / inline-size; }
+  @container route (max-width:128px) {
+    .sd-origin, .sd-origin + svg { display:none; }
+  }
+  .sd-console:not([data-expanded]) .sd-route h2 {
+    display:flex; gap:4px; margin:0; font-size:14px; white-space:nowrap; line-height:1.35;
+    overflow:hidden; text-overflow:ellipsis;
+  }
+  .sd-console:not([data-expanded]) .sd-route h2 svg { width:14px; flex-shrink:0; }
+  .sd-console:not([data-expanded]) .sd-route small { display:flex; font-size:9px; letter-spacing:.06em; }
+  .sd-console:not([data-expanded]) .sd-route > i { display:block; width:25px; font-size:14px; }
+  .sd-console:not([data-expanded]) .sd-station, .sd-console:not([data-expanded]) .sd-numbers,
+  .sd-console:not([data-expanded]) .sd-progress > * { display:none; }
+  .sd-console:not([data-expanded]) .sd-actions { display:flex; gap:5px; align-items:center; }
+  .sd .sd-console:not([data-expanded]) .sd-actions > :is(button,select) {
+    font-size:12px; width:auto; flex:none; padding:0 10px; min-height:38px; gap:5px;
+  }
+  .sd-console:not([data-expanded]) .sd-progress {
+    position:absolute; left:10px; right:10px; bottom:0; padding:0; max-width:none; height:3px;
+    background:linear-gradient(90deg,var(--cyan) var(--percent),#31435a var(--percent));
+  }
+  .sd-console:not([data-expanded]) .sd-error { font-size:10px; }
+}
+
+@media (max-width:950px) and (min-height:601px), (max-width:499px) {
+  .sd { --strip: calc(var(--hud-top) + 92px); }
+  .sd .sd-window, .sd[data-map] .sd-window, .sd[data-plan] .sd-window {
+    inset: var(--strip) 0 calc(var(--tools) + 46px);
+  }
+  .sd[data-speed] .sd-window { inset:var(--strip) var(--right) var(--tools) var(--left); }
+  .sd .sd-modes {
+    top:var(--hud-top); left:calc(var(--left) + 42px); right:var(--right);
+    height:38px; padding:2px; gap:0; transform:none; justify-content:space-evenly;
+  }
+  .sd[data-plan] .sd-modes { right:calc(var(--right) + 65px); }
+  .sd .sd-modes button { flex:1; min-height:32px; padding:0 4px; gap:4px; font-size:12px; }
+  .sd .sd-open {
+    top:var(--hud-top); right:var(--right); min-height:38px; width:59px;
+    justify-content:center; padding:0; gap:5px;
+  }
+  .sd-open-label { display:none; }
+  .sd .sd-id {
+    left:calc(var(--left) + 3px); top:calc(var(--hud-top) + 46px); right:var(--right);
+    display:flex; align-items:center; gap:clamp(16px,6vw,48px);
+  }
+  .sd-kicker { display:none; }
+  .sd .sd-name { flex-direction:column; align-items:flex-start; margin:0; gap:2px; }
+  .sd h1 { font-size:18px; letter-spacing:-.03em; }
+  .sd .sd-status { font-size:10px; gap:5px; white-space:nowrap; }
+  .sd .sd-data { font-size:12px; gap:clamp(10px,4vw,36px); white-space:nowrap; }
+  .sd .sd-data small, .sd .sd-radii small { font-size:9px; letter-spacing:.04em; margin-bottom:3px; }
+  .sd-data > div + div { padding-left:clamp(10px,4vw,36px); }
+  .sd-data em { font-size:10px; }
+  .sd .sd-radii {
+    top:calc(var(--hud-top) + 48px); right:calc(var(--right) + 2px); left:auto;
+    flex-direction:column; align-items:flex-end; gap:0; font-size:11px;
+  }
+  .sd .sd-radii small { display:block; }
+  .sd .sd-zoom {
+    left:50%; translate:-50% 0; right:auto; flex-direction:row;
+    bottom:var(--tools); max-width:calc(100% - var(--left) - var(--right));
+  }
+  .sd .sd-ranges { left:50%; translate:-50% 0; bottom:calc(100% + 6px); right:auto; max-height:calc(100dvh - 190px); overflow:auto; }
+  .sd .sd-shot { top:6px; font-size:10px; padding:6px 10px; }
+  .sd .sd-console[data-expanded] { padding:12px; gap:12px; }
+  .sd-console[data-expanded] .sd-route { min-height:40px; }
+}
+@media (min-width:536px) and (max-width:950px) and (min-height:601px) {
+  .sd .sd-open {width:112px; font-size:12px;}
+  .sd .sd-open-label {display:inline;}
+  .sd[data-plan] .sd-modes { right:calc(var(--right) + 118px); }
+}
+@media (max-width:535px) {
+  .sd-tank,.sd-hull svg { display:none; }
+  .sd .sd-zoom .sd-hull { padding-inline:7px; }
+  .sd .sd-console:not([data-expanded]) .sd-actions > :is(button,select) { padding-inline:8px; }
+  .sd-console:not([data-expanded]) .sd-actions button:not([aria-label]) svg { display:none; }
+  .sd-console:not([data-expanded]):not([data-docked]) .sd-route > i { display:none; }
+  .sd-console:not([data-expanded]) .sd-actions .sd-preview svg { display:none; }
+}
+@media (max-width:380px) {
+  .sd { --pad:6px; }
+  .sd .sd-zoom button { width:32px; }
+  .sd .sd-zoom .sd-hull, .sd .sd-zoom .sd-projection button, .sd .sd-zoom .sd-range-button, .sd .sd-zoom .sd-watch { width:auto; padding-inline:5px; }
+  .sd .sd-zoom .sd-ranges button { width:100%; }
+  .sd .sd-id, .sd .sd-data { gap:8px; }
+  .sd-data > div + div { padding-left:8px; }
+  .sd .sd-data, .sd .sd-radii { font-size:10px; }
+  .sd .sd-data small, .sd .sd-radii small { font-size:8px; }
+  .sd .sd-modes button { font-size:11px; padding-inline:2px; }
+  .sd .sd-console:not([data-expanded]) .sd-actions > :is(button,select) { font-size:11px; padding-inline:6px; }
+  .sd-console:not([data-expanded]) .sd-route h2 { font-size:12px; }
+  .sd-console:not([data-expanded]) .sd-actions .sd-preview span { display:none; }
+  .sd-console:not([data-expanded]) .sd-actions .sd-preview svg { display:block; }
+  .sd-console:not([data-expanded]) .sd-exit span { display:none; }
+}
+@media (max-height:600px) and (min-width:500px) {
+  .sd .sd-id { left:var(--left); top:var(--hud-top); }
+  .sd .sd-data { width:fit-content; }
+  .sd .sd-name { margin-left:43px; margin-bottom:13px; }
+  .sd .sd-modes { top:var(--hud-top); right:var(--right); left:auto; }
+  .sd .sd-radii { top:calc(var(--hud-top) + 72px); left:var(--left); }
+  .sd .sd-open { right:var(--right); top:calc(var(--hud-top) + 52px); }
+  .sd[data-speed] .sd-open { top:calc(var(--hud-top) + 84px); left:var(--left); right:auto; font-size:11px; padding:4px 8px; gap:6px; }
+  .sd .sd-window, .sd[data-plan] .sd-window, .sd[data-map] .sd-window { inset:calc(var(--hud-top) + 40px) calc(var(--right) + 125px) var(--tools) calc(var(--left) + 125px); }
+  .sd[data-speed] .sd-window { inset:calc(var(--hud-top) + 50px) var(--right) var(--tools) calc(var(--left) + 145px); }
+  .sd .sd-zoom { flex-wrap:wrap; width:120px; }
+  .sd .sd-zoom .sd-hull { width:100%; min-height:26px; }
+  .sd .sd-zoom .sd-hull svg { display:none; }
+  .sd .sd-zoom .sd-projection { width:100%; }
+  .sd .sd-zoom .sd-projection button { flex:1; min-height:27px; padding-inline:4px; }
+}

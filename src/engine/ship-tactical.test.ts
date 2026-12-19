@@ -1,9 +1,12 @@
+import { Quaternion, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { PD_RANGE } from '../lib/flight/defense';
 import { MISSILE_RANGE } from '../lib/flight/missile';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import { equipment } from '../lib/flight/shipyard';
-import { rings, smooth, tacticalProjection, toward, vega } from './ship-tactical';
+import { zoomCamera } from './ship-solar';
+import { dialRadius, HULL_RANGE, rings, smooth, tacticalProjection, toward, vega } from './ship-tactical';
+import { overheadPose } from './ship-transit';
 
 it('fits all five systems around Vega at the default logarithmic scale', () => {
   const dial = tacticalProjection(250, PULSE_RANGE, 0, 0);
@@ -39,6 +42,39 @@ it('keeps linear distances proportional and bearings aligned with the overhead c
   expect(dial.project([0, QUIET_RANGE / 2, 0]).y).toBeCloseTo(-100);
   expect(dial.project([-QUIET_RANGE / 4, 0, 0]).x).toBeCloseTo(-50);
   expect(dial.project([MISSILE_RANGE, 0, 0]).r).toBeGreaterThan(dial.radius);
+});
+
+it.each([0, 1])('enlarges the hull inside point defense without losing the heading arrow (linear=%i)', (linear) => {
+  const radius = dialRadius(393, 635);
+  let length = 0;
+  for (const range of [linear ? QUIET_RANGE : PULSE_RANGE, 16000, PD_RANGE, 1800, 800, HULL_RANGE]) {
+    const dial = tacticalProjection(radius, range, 0.77, linear);
+    expect(zoomCamera('tactical', range)).toBe('tactical');
+    expect(dial.shipSize).toBeGreaterThan(length);
+    expect(dial.inner).toBeGreaterThan(dial.shipSize / 2);
+    expect(dial.arrow).toBeGreaterThan(dial.inner);
+    expect(dial.arrow + 4).toBeLessThan(radius);
+    expect(dial.toPixels(range)).toBeCloseTo(radius);
+    length = dial.shipSize;
+  }
+  expect(length).toBeGreaterThan(1.5 * radius);
+});
+
+it('shows the dorsal face with the nose on the same bearing at dial and hull scale', () => {
+  const up = new Vector3(0, 0, 1);
+  const heading = -2.13;
+  for (const rotation of [0, 0.77, Math.PI, -8]) {
+    const camera = new Quaternion().setFromAxisAngle(up, rotation);
+    const screen = camera.invert().multiply(overheadPose(heading, new Quaternion()));
+    const nose = new Vector3(1, 0, 0).applyQuaternion(screen);
+    expect(up.clone().applyQuaternion(screen).z).toBeCloseTo(1);
+    for (const range of [PULSE_RANGE, PD_RANGE, HULL_RANGE]) {
+      const dial = tacticalProjection(180, range, rotation, 0);
+      const point = dial.project([Math.cos(heading) * range, Math.sin(heading) * range, 0]);
+      expect(point.x).toBeCloseTo(nose.x * dial.radius);
+      expect(point.y).toBeCloseTo(-nose.y * dial.radius);
+    }
+  }
 });
 
 it('reverses the camera from its current progress and settles exactly at either end', () => {

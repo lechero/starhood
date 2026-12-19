@@ -76,15 +76,23 @@ export class Propagator {
 
   /** Estimate the velocity of the body from its own ephemeris, including parent motion. */
   velocity(offset: number, elapsed: number): Vec3 {
+    return this.velocities([offset], elapsed)[0];
+  }
+
+  /** Sample any number of bodies at the same instant with one pair of ephemerides. */
+  velocities(offsets: readonly number[], elapsed: number): Vec3[] {
     const jd = this.epoch + elapsed / SECONDS_PER_DAY;
     const dt = 10 / SECONDS_PER_DAY;
     this.layout.updatePositions(jd - dt);
-    const before = positionAt(this.layout.abs, offset);
+    const before = offsets.map((offset) => positionAt(this.layout.abs, offset));
     this.layout.updatePositions(jd + dt);
-    const delta = subtract(positionAt(this.layout.abs, offset), before);
-    this.layout.updatePositions(jd);
     const seconds = (jd + dt - (jd - dt)) * SECONDS_PER_DAY;
-    return [delta[0] / seconds, delta[1] / seconds, delta[2] / seconds];
+    const velocities = offsets.map((offset, i): Vec3 => {
+      const delta = subtract(positionAt(this.layout.abs, offset), before[i]);
+      return [delta[0] / seconds, delta[1] / seconds, delta[2] / seconds];
+    });
+    this.layout.updatePositions(jd);
+    return velocities;
   }
 
   private gravity(p: Vec3, bodies: Float64Array, acceleration: Vec3) {

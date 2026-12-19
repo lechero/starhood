@@ -37,6 +37,7 @@ export class Navigation {
   private worker: Worker | null = null;
   private routes: Record<string, Result> = {};
   private readonly sites;
+  private readonly siteOffsets;
   private readonly previewGravity: Propagator;
   private readonly previewAttitude = new Attitude(0);
   private progress = 0;
@@ -50,6 +51,7 @@ export class Navigation {
   ) {
     this.previewGravity = new Propagator(sim.gravity.layout.system, sim.epoch);
     this.sites = sim.gravity.layout.nodes.filter(({ body }) => launchable(body));
+    this.siteOffsets = this.sites.map(({ index }) => index * 3);
     this.draft.target = destination;
     if (autoPlan) this.plan(this.target, 1);
   }
@@ -221,7 +223,10 @@ export class Navigation {
     const jd = gravity.layout.jd;
     const target = gravity.layout.indexOf(this.target);
     const delta = subtract(gravity.position(target * 3), state.position);
-    const velocity = subtract(state.velocity, gravity.velocity(target * 3, state.elapsed));
+    const velocities = gravity.velocities(this.siteOffsets, state.elapsed);
+    const targetVelocity =
+      velocities[this.siteOffsets.indexOf(target * 3)] ?? gravity.velocity(target * 3, state.elapsed);
+    const velocity = subtract(state.velocity, targetVelocity);
     const selected = this.routes[this.target];
     return {
       jd,
@@ -259,9 +264,10 @@ export class Navigation {
       relativeSpeed: norm(velocity),
       speed: norm(state.velocity),
       altitude: norm(delta) - gravity.layout.nodes[target].body.radiusKm,
-      bodies: this.sites.map(({ body, index }) => ({
+      bodies: this.sites.map(({ body, index }, i) => ({
         body,
         position: gravity.position(index * 3),
+        velocity: velocities[i],
       })),
     };
   }
