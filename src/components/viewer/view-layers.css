@@ -81,3 +81,33 @@
   .view-layers div button.layer-row {height:31px;}
 }
 @media(max-width:480px) { .view-layers { margin:auto; } }
+/* Phones held upright: a bottom sheet within thumb reach. Swipe it down, tap
+   outside or press Done to close. Rows and switches grow to finger size. */
+@media (max-width:759px) and (min-height:511px) {
+  .view-layers {
+    --sheet:bottom;
+    width:100%; max-width:100%; margin:auto 0 0; max-height:min(88dvh, 100dvh - 40px);
+    border-width:1px 0 0; border-radius:20px 20px 0 0; box-shadow:0 -14px 48px #000a;
+  }
+  .view-layers::backdrop {background:#01081080;}
+  .view-layers>div {padding:6px 18px max(14px, env(safe-area-inset-bottom));}
+  .view-layers header {position:relative; padding-top:16px; font-size:16px; touch-action:none;}
+  .view-layers header::before {
+    content:''; position:absolute; top:2px; left:50%; width:38px; height:5px; margin-left:-19px;
+    border-radius:3px; background:#a9c8e44d;
+  }
+  .view-layers header button {width:40px; height:40px; margin-right:-8px;}
+  .view-layers h3 {margin:16px 0 6px;}
+  .view-layers p {font-size:12px; margin-bottom:10px;}
+  .view-layers .history-window button {height:42px; font-size:13px;}
+  .view-layers div button.layer-row {height:48px; font-size:15px; gap:12px; padding-inline:2px;}
+  .view-layers .layer-row span {width:40px; height:24px; border-radius:12px; padding:3px;}
+  .view-layers .layer-row span::after {width:18px; height:18px;}
+  .view-layers footer {margin-top:10px; padding-top:12px;}
+  .view-layers footer button {height:46px; font-size:14px;}
+  .view-layers footer button:last-child {padding-inline:32px;}
+}
+@media (max-width:759px) and (min-height:511px) and (prefers-reduced-motion:no-preference) {
+  .view-layers[open] {animation:sh-sheet-in .3s cubic-bezier(.2,.8,.2,1);}
+  .view-layers[open]::backdrop {animation:sh-fade-in .3s ease-out;}
+}

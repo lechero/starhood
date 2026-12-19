@@ -248,6 +248,8 @@
 @media(max-width:370px){.lv-viewer .sh-tools svg{display:none;}.lv-viewer .sh-list-open{padding:0 10px;}}
 @media(max-height:500px){
   .lv-viewer .sh-detail:has(.lv-desk){top:44px;bottom:0;max-height:calc(100% - 45px);}
+  .lv-viewer .sh-list{max-height:calc(100% - 114px);}
+  .lv-viewer .lv-list-note{display:none;}
   .lv-viewer .lv-nav{left:0;transform:none;bottom:58px;}
   .lv-viewer .lv-clock{width:auto;left:0;transform:none;}
 }
