@@ -1,8 +1,9 @@
-import { For } from 'solid-js';
+import { For, Show } from 'solid-js';
 
 import { Segmented } from '~/components/ui/Segmented';
 import { Toggle } from '~/components/ui/Toggle';
 import type { DistanceMode, Layers, SizeMode } from '~/engine';
+import { SOLAR_WIND_KM_S } from '~/lib/astro/constants';
 
 export interface ViewPreset {
   label: string;
@@ -22,23 +23,25 @@ const SIZE = [
   { value: 'enlarged', label: 'Enlarged' },
 ] as const;
 
-const LAYERS: { key: keyof Layers; label: string }[] = [
+const LAYERS: { key: Exclude<keyof Layers, 'sheetTiltDeg'>; label: string }[] = [
   { key: 'orbits', label: 'Orbits' },
   { key: 'labels', label: 'Labels' },
   { key: 'regions', label: 'Belts and clouds' },
+  { key: 'currentSheet', label: 'Heliospheric current sheet' },
   { key: 'minor', label: 'Dwarfs and comets' },
   { key: 'grid', label: 'Distance rings' },
   { key: 'stars', label: 'Neighbouring stars' },
 ];
 
 export function ScalePanel(props: {
+  isSol: boolean;
   distance: DistanceMode;
   size: SizeMode;
   layers: Layers;
   presets: ViewPreset[];
   onDistance: (mode: DistanceMode) => void;
   onSize: (mode: SizeMode) => void;
-  onLayer: (key: keyof Layers, on: boolean) => void;
+  onLayer: <K extends keyof Layers>(key: K, value: Layers[K]) => void;
   onPreset: (preset: ViewPreset) => void;
 }) {
   return (
@@ -80,15 +83,45 @@ export function ScalePanel(props: {
       <div class="mt-3 border-t border-line pt-2">
         <For each={LAYERS}>
           {(layer) => (
-            <Toggle
-              label={layer.label}
-              checked={props.layers[layer.key]}
-              onChange={(on) => props.onLayer(layer.key, on)}
-            />
+            <Show when={layer.key !== 'currentSheet' || props.isSol}>
+              <Toggle
+                label={layer.label}
+                checked={props.layers[layer.key]}
+                onChange={(on) => props.onLayer(layer.key, on)}
+              />
+              <Show when={layer.key === 'currentSheet' && props.layers.currentSheet}>
+                <SheetTilt value={props.layers.sheetTiltDeg} onChange={(deg) => props.onLayer('sheetTiltDeg', deg)} />
+              </Show>
+            </Show>
           )}
         </For>
       </div>
     </section>
+  );
+}
+
+function SheetTilt(props: { value: number; onChange: (degrees: number) => void }) {
+  return (
+    <div class="mt-1 mb-2 border-l-2 border-pink-400/60 pl-2.5">
+      <label class="flex items-center justify-between text-xs text-muted">
+        Magnetic tilt
+        <input
+          class="h-5 w-28 accent-pink-300"
+          type="range"
+          min="0"
+          max="60"
+          value={props.value}
+          aria-label="Magnetic tilt"
+          aria-valuetext={props.value + ' degrees'}
+          onInput={(event) => props.onChange(event.currentTarget.valueAsNumber)}
+        />
+        <span class="tabular w-7 text-right text-pink-200">{props.value}°</span>
+      </label>
+      <Hint>
+        Magnetic polarity reverses across this sheet. In this model, a {SOLAR_WIND_KM_S} km/s solar wind carries it
+        outward as the Sun rotates.
+      </Hint>
+    </div>
   );
 }
 
