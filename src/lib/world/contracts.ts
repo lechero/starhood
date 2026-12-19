@@ -32,6 +32,7 @@ import { COMMANDER, type Commission, NAVIES, NAVY, OUTLAW_LINE, isNavy, rankOf }
 import { PORTS, PORT_IDS, type PortId } from './ports';
 import { pick, random } from './random';
 import { MERCHANT_NAMES, RAID_START_JD, type Raid, squadronStrength } from './raids';
+import { type Hull, hullPrice } from './fleet';
 import { livingSol } from './system';
 
 export const CONTRACT_KINDS = [
@@ -49,6 +50,9 @@ export const CONTRACT_KINDS = [
   'front',
   'supply',
   'assault',
+  // Phase 7: work the fleet's ships fly on their own.
+  'consign',
+  'hire',
 ] as const;
 export type ContractKind = (typeof CONTRACT_KINDS)[number];
 
@@ -56,6 +60,8 @@ export type ContractKind = (typeof CONTRACT_KINDS)[number];
 export const BOARD_DAYS = 3;
 /** Jobs a captain can hold at once. */
 export const MAX_JOBS = 3;
+/** Work the fleet's ships hold at once, one job a ship. */
+export const FLEET_JOBS = 12;
 /** Raids this recent count as known: they bring bounties and danger money. */
 export const INTEL_DAYS = 20;
 /** Standing a job needs when it pays well. */
@@ -161,6 +167,8 @@ export interface Offer {
 
 export interface Job {
   offer: Offer;
+  /** Work for one of the fleet's ships: its id. The captain's own jobs have none. */
+  ship?: string;
   accepted: number;
   /** Escort or charter leg: left with the convoy. Patrol: went on station. */
   started: number | null;
@@ -749,6 +757,7 @@ export function cannotTake(
 ) {
   if (book.seen.includes(offer.id) || book.jobs.some((j) => j.offer.id === offer.id)) return 'Already taken.';
   if (jd > offer.expires) return 'This offer has lapsed.';
+  if (isFleetWork(offer)) return 'Work for the ships of your fleet.';
   if (!docked) return 'Dock to sign a contract.';
   if (offer.kind !== 'bounty' && docked !== offer.port) return `Sign at ${PORTS[offer.port].name}.`;
   const client = FACTIONS[offer.client].name;
@@ -777,8 +786,9 @@ export function cannotTake(
     const fought = sideIn(book.war?.deeds, c.index) ?? book.jobs.find((j) => isWarJob(j.offer) && j.offer.campaign === c.index)?.offer.client;
     if (fought === enemy) return `${client} knows you fight for ${FACTIONS[enemy].name} in this campaign.`;
   }
-  if (book.jobs.length >= MAX_JOBS) return `You can hold ${MAX_JOBS} jobs at once.`;
-  if (bindsShip(offer.kind) && book.jobs.some((j) => bindsShip(j.offer.kind)))
+  const mine = captainJobs(book);
+  if (mine.length >= MAX_JOBS) return `You can hold ${MAX_JOBS} jobs at once.`;
+  if (bindsShip(offer.kind) && mine.some((j) => bindsShip(j.offer.kind)))
     return 'An escort, patrol or charter already ties up your ship.';
   return '';
 }
@@ -810,6 +820,10 @@ export function title(offer: Offer) {
       return `Supplies for ${FACTIONS[offer.client].short} in ${FRONTS[offer.front!].name}`;
     case 'assault':
       return `Strike ${FACTIONS[enemyOf(offer.client as Side)].short}'s claim stations in ${FRONTS[offer.front!].name}`;
+    case 'consign':
+      return `Consignment for ${to}`;
+    case 'hire':
+      return `${FACTIONS[offer.client].short} charters a ${offer.leadHull!.toLowerCase()} at ${PORTS[offer.port].name}`;
   }
 }
 
@@ -862,6 +876,7 @@ export const ContractBookSchema = v.object({
       v.pipe(
         v.object({
           offer: OfferSchema,
+          ship: v.optional(text(40)),
           accepted: date,
           started: v.nullable(date),
           repelled: v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(1000)),
@@ -872,7 +887,7 @@ export const ContractBookSchema = v.object({
         v.check((job) => (job.leg ?? 0) < (job.offer.legs?.length ?? 1), 'leg out of range'),
       ),
     ),
-    v.maxLength(MAX_JOBS),
+    v.maxLength(MAX_JOBS + FLEET_JOBS),
   ),
   results: v.pipe(
     v.array(
@@ -928,4 +943,119 @@ export function trimBook(book: ContractBook): ContractBook {
     rides: (book.rides ?? []).slice(-DUTY_LIMIT),
     ...(book.war ? { war: { deeds: book.war.deeds.slice(-DEED_LIMIT), paid: book.war.paid.slice(-20) } } : {}),
   };
+}
+
+// ── The fleet's own work ──────────────────────────────────────────────────
+
+/**
+ * The ships of the captain's fleet fly safe work on their own: consignments
+ * carried along their trade routes, and harbour charters, where a company
+ * hires an idle ship by the day. The captain flies the risky work.
+ */
+export const isFleetWork = (offer: Offer) => offer.kind === 'consign' || offer.kind === 'hire';
+/** A day at each stop along a route, on top of the flights. */
+const STOP_DAYS = 1;
+/** A harbour charter's day rate, as a share of what the hull costs. */
+export const HIRE_RATE = 0.015;
+const HIRE_HULLS: Hull[] = ['Hauler', 'Tanker', 'Bulk freighter'];
+const BELT_PORTS: PortId[] = ['rheasilvia', 'psyche-deep', 'occator'];
+
+export const captainJobs = (book: ContractBook | undefined) => (book?.jobs ?? []).filter((j) => !j.ship);
+export const fleetJobs = (book: ContractBook | undefined) => (book?.jobs ?? []).filter((j) => !!j.ship);
+
+/** One of the fleet's ships, as the jobs desk sees it. */
+export interface FleetShip {
+  id: string;
+  name: string;
+  hull: Class;
+  dockedAt: PortId | null;
+  /** Its trade route, if it has one: the stops in order, the one it is at or leaving, and when it leaves. */
+  route: { stops: PortId[]; index: number; drive: number; paused: boolean; leaves: number } | null;
+}
+
+/**
+ * When a ship on its route would reach `to`, flying the stops in order from
+ * where it is docked, or null if the route never calls there.
+ */
+export function etaAlong(ship: FleetShip, to: PortId, jd: number): number | null {
+  const r = ship.route;
+  if (!r || r.paused || !ship.dockedAt) return null;
+  let at = Math.max(jd, r.leaves);
+  let here = ship.dockedAt;
+  for (let k = 1; k <= r.stops.length; k++) {
+    const next = r.stops[(r.index + k) % r.stops.length];
+    if (next !== here) at += flightSeconds(rangeKm(here, next, at), r.drive) / DAY;
+    if (next === to) return at;
+    at += STOP_DAYS;
+    here = next;
+  }
+  return null;
+}
+
+/**
+ * The fleet's board at a port: a consignment for every other port with a
+ * berth, slower and cheaper than a parcel, and a harbour charter for one
+ * kind of hull.
+ */
+export function fleetBoard(port: PortId, jd: number): Offer[] {
+  if (!hasBoard(port) || port === 'pallas-freehold') return [];
+  const posters = POSTERS[port] ?? [];
+  if (!posters.length) return [];
+  const w = windowOf(jd);
+  const posted = RAID_START_JD + w * BOARD_DAYS;
+  const expires = posted + BOARD_DAYS;
+  const roll = random(`fleet:${port}:${w}`);
+  const offers: Offer[] = [];
+  for (const to of PORT_IDS) {
+    if (to === port || to === 'pallas-freehold') continue;
+    const km = rangeKm(port, to, posted);
+    offers.push({
+      ...blank(port, posted, expires),
+      id: `consign:${port}:${w}:${to}`,
+      kind: 'consign',
+      client: pick(roll, posters),
+      to,
+      deadline: expires + 2 * (flightSeconds(km, 1) / DAY) + 5,
+      pay: round(150 + (500 * km) / AU_KM),
+    });
+  }
+  const hulls: Hull[] = BELT_PORTS.includes(port) ? [...HIRE_HULLS, 'Prospector'] : HIRE_HULLS;
+  const hull = pick(roll, hulls);
+  const days = 10 + Math.floor(roll() * 16);
+  offers.push({
+    ...blank(port, posted, expires),
+    id: `hire:${port}:${w}`,
+    kind: 'hire',
+    client: pick(roll, posters),
+    to: port,
+    deadline: expires,
+    days,
+    leadHull: hull,
+    pay: round(days * hullPrice(hull) * HIRE_RATE),
+  });
+  return offers;
+}
+
+/** Why a ship of the fleet cannot take an offer, or '' if it can. */
+export function cannotSend(offer: Offer, book: ContractBook, standing: Record<FactionId, number>, ship: FleetShip, jd: number) {
+  if (book.seen.includes(offer.id) || book.jobs.some((j) => j.offer.id === offer.id)) return 'Already taken.';
+  if (jd > offer.expires) return 'This offer has lapsed.';
+  if (!isFleetWork(offer)) return 'Fly that one yourself.';
+  if (ship.dockedAt !== offer.port) return `${ship.name} is not at ${PORTS[offer.port].name}.`;
+  if (book.jobs.some((j) => j.ship === ship.id)) return `${ship.name} already has work.`;
+  if (fleetJobs(book).length >= FLEET_JOBS) return `Your fleet can hold ${FLEET_JOBS} jobs at once.`;
+  const client = FACTIONS[offer.client].name;
+  const tier = standingTier(standing[offer.client]);
+  if (tier === 'Hostile') return `${client} will not deal with you.`;
+  if (offer.kind === 'hire') {
+    if (tier === 'Wary') return `${client} only trusts you with parcels.`;
+    if (ship.hull !== offer.leadHull) return `${client} wants a ${offer.leadHull!.toLowerCase()}.`;
+    if (ship.route && !ship.route.paused) return `${ship.name} is running a route. Pause it first.`;
+    return '';
+  }
+  if (!ship.route || ship.route.paused) return `${ship.name} has no route running.`;
+  const eta = etaAlong(ship, offer.to, jd);
+  if (eta === null) return `${ship.name}'s route does not call at ${PORTS[offer.to].name}.`;
+  if (eta > offer.deadline) return `${ship.name} would reach ${PORTS[offer.to].name} too late.`;
+  return '';
 }

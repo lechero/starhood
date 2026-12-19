@@ -37,6 +37,7 @@ import { REFITS, cannotFit, captainStrength, fittedTo, refitsAt, yardOwner } fro
 import type { SecurityLevel } from '~/lib/world/security';
 import { NAVY, RANK_RATE, isNavy, rankOf } from '~/lib/world/service';
 import type { LaunchOrder } from '~/lib/world/trading';
+import { FleetWork, fleetProgress } from './FleetWork';
 import type { LivingForces } from './living-forces';
 import { answerLine, dateOf, momentOf, raidLine } from './news';
 
@@ -233,17 +234,21 @@ export function JobsCard(props: {
                   <span class="tabular">{headline(job.offer, props.career)}</span>
                 </div>
                 <Client id={job.offer.client} kind={job.offer.kind} />
-                <p class="lv-job-terms">{progress(job, props.jd, docked())}</p>
+                <p class="lv-job-terms">
+                  {job.ship ? fleetProgress(job, props.career, props.jd) : progress(job, props.jd, docked())}
+                </p>
                 <Show when={job.offer.legs}>{(legs) => <Legs legs={legs()} at={job.leg ?? 0} />}</Show>
                 <div class="lv-job-actions">
-                  <JobAction
-                    job={job}
-                    docked={docked()}
-                    busy={!!props.busy}
-                    onFly={props.onFly}
-                    onPlot={props.onPlot}
-                    onHunt={() => ask({ kind: 'contract', action: 'hunt', id: job.offer.id })}
-                  />
+                  <Show when={!job.ship}>
+                    <JobAction
+                      job={job}
+                      docked={docked()}
+                      busy={!!props.busy}
+                      onFly={props.onFly}
+                      onPlot={props.onPlot}
+                      onHunt={() => ask({ kind: 'contract', action: 'hunt', id: job.offer.id })}
+                    />
+                  </Show>
                   <button
                     type="button"
                     class="lv-link lv-job-quit"
@@ -342,6 +347,14 @@ export function JobsCard(props: {
           </For>
         </ul>
       </Show>
+
+      <FleetWork
+        career={props.career}
+        jd={props.jd}
+        busy={!!props.busy}
+        onCommand={props.onCommand}
+        onFocusPort={props.onFocusPort}
+      />
 
       <h3>Your ship</h3>
       <div class="lv-fit">
