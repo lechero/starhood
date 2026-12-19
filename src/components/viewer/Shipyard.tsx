@@ -15,7 +15,12 @@ import {
 } from '~/lib/flight/shipyard';
 import './shipyard.css';
 
-export function Shipyard(props: { status: FlightSnapshot; controls: FlightControls; close: () => void }) {
+export function Shipyard(props: {
+  status: FlightSnapshot;
+  controls: FlightControls;
+  onCard: (fit: Design) => void;
+  close: () => void;
+}) {
   const [draft, setDraft] = createSignal<Design | null>(null);
   const design = () => draft() ?? props.status.combat.fit.design;
   const fit = createMemo(() => equipment(design()));
@@ -37,6 +42,10 @@ export function Shipyard(props: { status: FlightSnapshot; controls: FlightContro
     >
       <div class="yard-heading">
         <Glyph name="layers" size={18} /> Shipyard <span>/</span> {ship().name}
+        <button class="view-fit" aria-label="Preview ship card" type="button" onClick={() => props.onCard(design())}>
+          <Glyph name="info" size={14} />
+          Ship card
+        </button>
         <button type="button" aria-label="Close shipyard" onClick={() => props.close()}>
           <Glyph name="close" />
         </button>

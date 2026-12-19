@@ -1,7 +1,6 @@
 import { createMemo, createEffect, createSignal, onCleanup } from 'solid-js';
 import { renderHull, hullSprite } from '~/engine/hull-view';
 import { hullKey, shipModel, type VisibleDesign } from '~/lib/flight/ship-model';
-import type { Design } from '~/lib/flight/shipyard';
 
 export function HullIcon(props: { design: VisibleDesign; accent?: string; class?: string }) {
   let canvas!: HTMLCanvasElement;
@@ -29,12 +28,12 @@ export function HullIcon(props: { design: VisibleDesign; accent?: string; class?
   );
 }
 
-export function HullDrawing(props: { design: Design; accent?: string; interactive?: boolean }) {
+export function HullDrawing(props: { design: VisibleDesign; accent?: string; interactive?: boolean }) {
   let canvas!: HTMLCanvasElement;
   const [pose, setPose] = createSignal([0.47, 0.62]);
   let start: { x: number; y: number; yaw: number; tilt: number } | undefined;
   let frame = 0;
-  const geometry = createMemo(() => shipModel(props.design, props.accent));
+  const geometry = createMemo(() => shipModel(props.design, props.accent, props.interactive ? 'display' : 'flight'));
   createEffect(
     () => [geometry(), pose()] as const,
     ([mesh, [yaw, tilt]]) => {
@@ -51,7 +50,7 @@ export function HullDrawing(props: { design: Design; accent?: string; interactiv
         width={760}
         height={414}
         ref={(el) => (canvas = el)}
-        aria-label={props.design.hull + ' · ' + props.design.module + ' · ' + props.design.battery}
+        aria-label={[props.design.hull, props.design.module, props.design.battery].filter(Boolean).join(' · ')}
         tabindex={props.interactive ? 0 : undefined}
         onPointerDown={(e) => {
           if (!props.interactive) return;

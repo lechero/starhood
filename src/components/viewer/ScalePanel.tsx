@@ -1,8 +1,12 @@
-import { For } from 'solid-js';
+import { For, Show, createMemo } from 'solid-js';
 
 import { Segmented } from '~/components/ui/Segmented';
 import { Toggle } from '~/components/ui/Toggle';
 import type { DistanceMode, Layers, SizeMode } from '~/engine';
+import { SOLAR_WIND_KM_S } from '~/lib/astro/constants';
+import { formatJd } from '~/lib/astro/format';
+import { firstSolarJd, lastSolarJd, solarConditions } from '~/lib/astro/solar-history';
+import { jdFromIso } from '~/lib/astro/time';
 
 export interface ViewPreset {
   label: string;
@@ -22,23 +26,27 @@ const SIZE = [
   { value: 'enlarged', label: 'Enlarged' },
 ] as const;
 
-const LAYERS: { key: keyof Layers; label: string }[] = [
+const LAYERS: { key: Exclude<keyof Layers, 'sheetTiltDeg'>; label: string }[] = [
   { key: 'orbits', label: 'Orbits' },
   { key: 'labels', label: 'Labels' },
   { key: 'regions', label: 'Belts and clouds' },
+  { key: 'currentSheet', label: 'Heliospheric current sheet' },
   { key: 'minor', label: 'Dwarfs and comets' },
   { key: 'grid', label: 'Distance rings' },
   { key: 'stars', label: 'Neighbouring stars' },
 ];
 
 export function ScalePanel(props: {
+  isSol: boolean;
+  jd: number | null;
+  onSeek: (jd: number) => void;
   distance: DistanceMode;
   size: SizeMode;
   layers: Layers;
   presets: ViewPreset[];
   onDistance: (mode: DistanceMode) => void;
   onSize: (mode: SizeMode) => void;
-  onLayer: (key: keyof Layers, on: boolean) => void;
+  onLayer: <K extends keyof Layers>(key: K, value: Layers[K]) => void;
   onPreset: (preset: ViewPreset) => void;
 }) {
   return (
@@ -80,15 +88,119 @@ export function ScalePanel(props: {
       <div class="mt-3 border-t border-line pt-2">
         <For each={LAYERS}>
           {(layer) => (
-            <Toggle
-              label={layer.label}
-              checked={props.layers[layer.key]}
-              onChange={(on) => props.onLayer(layer.key, on)}
-            />
+            <Show when={layer.key !== 'currentSheet' || props.isSol}>
+              <Toggle
+                label={layer.label}
+                checked={props.layers[layer.key]}
+                onChange={(on) => props.onLayer(layer.key, on)}
+              />
+              <Show when={layer.key === 'currentSheet' && props.layers.currentSheet}>
+                <SheetControls
+                  jd={props.jd}
+                  history={props.layers.sheetHistory}
+                  tilt={props.layers.sheetTiltDeg}
+                  onHistory={(enabled) => props.onLayer('sheetHistory', enabled)}
+                  onTilt={(deg) => props.onLayer('sheetTiltDeg', deg)}
+                  onSeek={props.onSeek}
+                />
+              </Show>
+            </Show>
           )}
         </For>
       </div>
     </section>
+  );
+}
+
+const MODES = [
+  { value: 'history', label: 'Solar history' },
+  { value: 'manual', label: 'Manual' },
+] as const;
+
+function SheetControls(props: {
+  jd: number | null;
+  history: boolean;
+  tilt: number;
+  onHistory: (enabled: boolean) => void;
+  onTilt: (degrees: number) => void;
+  onSeek: (jd: number) => void;
+}) {
+  const conditions = createMemo(() => (props.jd === null ? null : solarConditions(props.jd)));
+  const cursor = () => Math.max(firstSolarJd, Math.min(lastSolarJd, props.jd ?? lastSolarJd));
+  const covered = () => props.jd !== null && props.jd >= firstSolarJd && props.jd <= lastSolarJd;
+  const jump = (date: string) => props.onSeek(jdFromIso(date + 'T12:00:00Z'));
+  return (
+    <div class="mt-1 mb-2 border-l-2 border-pink-400/60 pl-2.5">
+      <Segmented
+        label="Current sheet model"
+        value={props.history ? 'history' : 'manual'}
+        options={MODES}
+        onChange={(mode) => props.onHistory(mode === 'history')}
+      />
+      <Show when={props.history} fallback={<SheetTilt value={props.tilt} onChange={props.onTilt} />}>
+        <div class="tabular mt-2 flex justify-between text-[11px] text-pink-200">
+          <span>{props.jd === null ? '—' : formatJd(props.jd).slice(0, 10)}</span>
+          <Show when={conditions()} fallback={<span>Manual model</span>}>
+            {(sample) => (
+              <span>{sample().limited ? '≥70' : sample().tilt.toFixed(1)}° · {Math.round(sample().wind)} km/s</span>
+            )}
+          </Show>
+        </div>
+        <input
+          type="range"
+          class="block h-6 w-full accent-pink-300"
+          aria-label="Solar history date"
+          aria-valuetext={formatJd(cursor())}
+          min={firstSolarJd}
+          max={lastSolarJd}
+          step="any"
+          value={cursor()}
+          onInput={(event) => props.onSeek(event.currentTarget.valueAsNumber)}
+        />
+        <div class="flex justify-between text-[11px] text-accent">
+          <button type="button" class="py-1 hover:underline" onClick={() => jump('2019-12-15')}>Min · Dec 2019</button>
+          <button type="button" class="py-1 hover:underline" onClick={() => jump('2024-05-15')}>Max · May 2024</button>
+        </div>
+        <Hint>
+          <Show
+            when={conditions()}
+            fallback={
+              <>
+                {covered() ? 'Wind data gap.' : 'Outside the 1976–2025 archive.'} Using {props.tilt}° and{' '}
+                {SOLAR_WIND_KM_S} km/s. Pick a date to explore the cycle.
+              </>
+            }
+          >
+            WSO tilt estimates and NASA OMNI wind speeds, interpolated between rotations. Outer folds show earlier conditions.
+          </Show>
+        </Hint>
+      </Show>
+    </div>
+  );
+}
+
+function SheetTilt(props: { value: number; onChange: (degrees: number) => void }) {
+  return (
+    <div class="mt-1">
+      <label class="flex items-center justify-between text-xs text-muted">
+        Magnetic tilt
+        <input
+          class="h-5 w-28 accent-pink-300"
+          type="range"
+          min="0"
+          max="60"
+          value={props.value}
+          aria-label="Magnetic tilt"
+          aria-valuetext={props.value + ' degrees'}
+          onInput={(event) => props.onChange(event.currentTarget.valueAsNumber)}
+        />
+        <span class="tabular w-7 text-right text-pink-200">{props.value}°</span>
+      </label>
+      <Hint>
+        Magnetic polarity reverses across this sheet. In this model, a {SOLAR_WIND_KM_S} km/s solar wind carries it
+        outward as the Sun rotates.
+      </Hint>
+    </div>
   );
 }
 

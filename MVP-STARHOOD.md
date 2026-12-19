@@ -6,6 +6,18 @@ Run `pnpm install --frozen-lockfile` and `pnpm dev`, then open the URL Vite prin
 
 The explorer opens with logarithmic distances and enlarged bodies. Beyond the system, the distance scale becomes linear to preserve the spacing between stars. At overview scale the lit spheres act as map symbols. **Layers** offers linear distance, true radii, minor bodies, region presets, orbit lines and labels. Select a body to focus it, drag to orbit and scroll or pinch to zoom. On a phone, use the top-left object list and the info button to open details.
 
+## Ship registry and Sol economy
+
+Open **Economy** at `/economy` for eleven interactive ship cards. Choose a hull, drag the model or use the arrow keys, and try the top, side and aft cameras. A civilian ship's payload slider previews its wet mass, propellant budget and cargo fittings. The shipyard and fleet roster in the original simulator also open ship cards. A shipyard card previews the proposed fit without applying it.
+
+- **Plan delivery** borrows the selected civilian ship at Highport. Choose the water shipment and drive setting. Loading reserves the cargo and locks the sale. Cancel before departure for a refund. Launch follows the same gravity solver, coast and flip as the flight deck. Hand over the cargo at Shackleton Port for a receipt. A tonne costs 200 credits and sells for 300. The return job takes propellant to Earth. The introductory contract includes fuel. Balances, port stock and the ledger last for this visit to Economy.
+- **Traffic** shows a separate schematic of eight ports and 163 public transponders. Select a vessel on the diagram or search the roster for its class, operator and manifest. Each simulation tick updates production, consumption, inbound cargo and local prices. Freight dispatch checks shortages before committing cargo. The diagram uses illustrative lane times and patrol circuits. It omits dark ships and runs while open. Its prices and clock are independent of the practice contract.
+- The [ship artwork brief](https://hardlysimple.com/taskboards/tb_qWe58vxHEam4/tasks/tsk_eGj9gqtjnctZ) and [living Sol plan and decisions](https://hardlysimple.com/taskboards/tb_qWe58vxHEam4/tasks/tsk_sVxnfTkhN6T7) inform the classes and separate prototype. The liner and cutter figures and the return contract prices are provisional. The full campaign, accounts, shared simulation and interstellar freight remain future work.
+
+### Ship artwork
+
+[Model sources, export instructions and comparison](docs/SHIP-ART.md) covers the shared ship meshes, materials, level of detail and GLB export.
+
 ## Fleet intercept plan
 
 1. Estimate motion from successive sensor fixes in a common frame. Show a dashed prediction and keep historical returns separate. Break the estimate on contact loss.

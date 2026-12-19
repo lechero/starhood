@@ -86,3 +86,24 @@
 }
 .fleet-shipyard { margin-bottom:5px; }
 .fleet-shipyard span { color:#bcd3de; }
+.yard-heading .view-fit {display:flex;gap:6px;align-items:center;color:var(--ink);width:auto;font-size:12px;}
+.yard-heading .view-fit + button {margin-left:0;}
+@media(max-width:390px){.yard-heading .view-fit svg{display:none;}.yard-heading{font-size:12px;gap:6px;}}
+.ship-card-dialog {
+  --line:#9cb7e329;--dim:#9caec6;--aqua:#89e3ff;
+  position:fixed;inset:0;margin:auto;pointer-events:auto;
+  width:min(1100px,96vw);max-width:96vw;height:min(630px,94dvh);max-height:94dvh;
+  color:#e4f3fc;background:#0a1321;border:1px solid #426073;border-radius:14px;overflow:auto;
+}
+.ship-card-dialog[open]{display:grid;grid-template-columns:minmax(0,1fr) clamp(274px,30%,345px);}
+.ship-card-dialog::backdrop{background:#010610d4;backdrop-filter:blur(8px);}
+.ship-card-dialog .card-dismiss{position:absolute;top:8px;right:9px;display:grid;place-items:center;background:#142639;border:1px solid var(--line);border-radius:8px;height:34px;width:34px;pointer-events:auto;}
+.ship-card-dialog .vessel-feature,.ship-card-dialog .ship-data {border-radius:0;}
+.sh-flight .ship-card-dialog .vessel-stage header{display:block;top:22px;left:22px;padding:0;}
+.ship-card-dialog .vessel-stage h1{font-size:clamp(30px,3vw,50px);}
+.ship-card-dialog .ship-data{overflow:auto;}
+@media(max-width:730px),(max-height:510px) {
+  .ship-card-dialog[open]{display:block;}
+  .ship-card-dialog .vessel-stage{min-height:300px;}
+  .sh-flight .ship-card-dialog .vessel-stage header{top:18px;left:15px;}
+}

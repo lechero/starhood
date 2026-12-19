@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { shipModel } from '../lib/flight/ship-model';
+import { classes, displayDesign, registry } from '../lib/flight/registry';
+import { shipModel, hullKey } from '../lib/flight/ship-model';
 import { blueprint } from '../lib/flight/shipyard';
 import { makeShip } from './hull';
 import { orbitProjection, OrbitTrails } from './orbit-trails';
@@ -8,6 +9,28 @@ import { defaultLayers } from './view-layers';
 import { Mesh } from 'three';
 
 describe('vessel models', () => {
+  it('keeps every display asset and map symbol aligned, including loaded racks', () => {
+    const signatures = new Set<string>();
+    for (const hull of classes) {
+      const spec = registry[hull],
+        d = displayDesign(hull, spec.hold);
+      const full = shipModel(d, spec.paint, 'display');
+      const map = shipModel(d, spec.paint, 'symbol');
+      expect(full.engines).toEqual(map.engines);
+      expect(full.lights).toEqual(map.lights);
+      expect(full.vertices.every(Number.isFinite)).toBe(true);
+      expect(full.vertices.length).toBeGreaterThan(map.vertices.length);
+      expect(full.colors.length * 9).toBe(full.vertices.length);
+      expect(full.colors.length).toBeLessThan(7000);
+      expect(map.colors.length).toBeLessThan(3000);
+      signatures.add(full.vertices.slice(0, 54).join('-') + full.colors.length);
+    }
+    expect(signatures.size).toBe(classes.length);
+    const bare = displayDesign('Hauler'),
+      loaded = displayDesign('Hauler', 40);
+    expect(hullKey(bare, '#ff9944')).not.toBe(hullKey(loaded, '#ff9944'));
+    expect(shipModel(loaded).vertices.length).toBeGreaterThan(shipModel(bare).vertices.length);
+  });
   it('uses the same mesh and engine positions for each class in orbit and the shipyard', () => {
     for (const [hull, engines] of [
       ['Frigate', 2],

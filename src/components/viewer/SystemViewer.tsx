@@ -40,7 +40,17 @@ const DEFAULTS = {
   reverse: false,
   distance: 'log' as DistanceMode,
   size: 'enlarged' as SizeMode,
-  layers: { orbits: true, labels: true, regions: true, grid: false, minor: false, stars: true } as Layers,
+  layers: {
+    orbits: true,
+    labels: true,
+    regions: true,
+    grid: false,
+    minor: false,
+    stars: true,
+    currentSheet: false,
+    sheetHistory: true,
+    sheetTiltDeg: 20,
+  } as Layers,
 };
 
 /** How long one system's last frame stays up while the next system's view fades in over it. */
@@ -340,18 +350,9 @@ export function SystemViewer(props: {
     },
   );
   createEffect(
-    () =>
-      [
-        engine(),
-        settings.layers.orbits,
-        settings.layers.labels,
-        settings.layers.regions,
-        settings.layers.grid,
-        settings.layers.minor,
-        settings.layers.stars,
-      ] as const,
-    ([e, orbits, labelsOn, regions, grid, minor, stars]) => {
-      e?.setLayers({ orbits, labels: labelsOn, regions, grid, minor, stars });
+    () => [engine(), { ...settings.layers }] as const,
+    ([e, layers]) => {
+      e?.setLayers(layers);
     },
   );
   createEffect(
@@ -590,6 +591,12 @@ export function SystemViewer(props: {
               </Show>
               <Show when={panel() === 'layers'}>
                 <ScalePanel
+                  isSol={props.system.id === 'sol'}
+                  jd={snapshot()?.jd ?? null}
+                  onSeek={(jd) => {
+                    setSettings((s) => void (s.playing = false));
+                    engine()?.setJd(jd);
+                  }}
                   distance={settings.distance}
                   size={settings.size}
                   layers={settings.layers}
@@ -602,11 +609,11 @@ export function SystemViewer(props: {
                     live.size = mode;
                     setSettings((s) => void (s.size = mode));
                   }}
-                  onLayer={(key, on) => {
-                    live.layers[key] = on;
-                    setSettings((s) => void (s.layers[key] = on));
+                  onLayer={(key, value) => {
+                    live.layers[key] = value;
+                    setSettings((s) => void (s.layers[key] = value));
                     // A star that is no longer drawn cannot stay picked.
-                    if (key === 'stars' && !on) setStarId(null);
+                    if (key === 'stars' && !value) setStarId(null);
                   }}
                   onPreset={showPreset}
                 />
