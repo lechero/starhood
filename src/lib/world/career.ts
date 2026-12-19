@@ -14,6 +14,7 @@ import {
   clampStanding,
   initialRelations,
 } from './factions';
+import { TradeSchema, validTrade, tankKg, type TradeSave } from './trading';
 import { PORT_IDS, type PortId } from './ports';
 
 export const CAREER_VERSION = 1;
@@ -72,6 +73,8 @@ export interface Career {
   standing: Record<FactionId, number>;
   relations: Relations;
   log: LogEntry[];
+  /** Absent on the original docked careers until the exchange opens. */
+  trade?: TradeSave;
 }
 
 export const LOG_LIMIT = 200;
@@ -96,7 +99,7 @@ export function newCareer(nowMs: number, id: string = crypto.randomUUID()): Care
         name: 'Long Odds',
         class: 'Courier',
         drive: 3,
-        fuelKg: TANK_CAPACITY,
+        fuelKg: tankKg,
         dockedAt: STARTER_PORT,
         allegiance: { faction: 'independents', transponder: true },
       },
@@ -159,6 +162,8 @@ const ShipSchema = v.object({
   name: text(60),
   class: v.picklist(SHIP_CLASSES),
   drive: v.pipe(finite, v.minValue(1), v.maxValue(3)),
+  // Legacy saves used the generic 20 t tank. The exchange fills the
+  // courier's own tank when opening one of those docked careers.
   fuelKg: v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY)),
   dockedAt: v.nullable(portId),
   allegiance: v.object({ faction: factionId, transponder: v.boolean() }),
@@ -186,6 +191,7 @@ export const CareerSchema = v.object({
     ),
     v.check((table) => Object.keys(table).length <= 100, 'too many relations'),
   ),
+  trade: v.optional(TradeSchema),
   log: v.pipe(v.array(v.object({ jd: finite, text: text(240) })), v.maxLength(LOG_LIMIT)),
 });
 
@@ -198,5 +204,7 @@ export function parseCareer(value: unknown): { ok: true; career: Career } | { ok
     const path = issue.path?.map((p) => String(p.key)).join('.') ?? '';
     return { ok: false, error: `${path ? `${path}: ` : ''}${issue.message}` };
   }
-  return { ok: true, career: result.output as Career };
+  const career = result.output as Career;
+  if (!validTrade(career)) return { ok: false, error: 'Inconsistent market, cargo or voyage.' };
+  return { ok: true, career };
 }

@@ -8,6 +8,7 @@ import { ports } from './delivery';
 // Each signed rate is local production (+) or consumption (-) in tonnes/day.
 const base = { Water: 200, Ore: 50, Food: 400, Metals: 450, Propellant: 100, Machinery: 1600 };
 export type Good = keyof typeof base;
+export const GOODS = Object.keys(base) as Good[];
 interface Terminal {
   name: string;
   body: string;
@@ -30,6 +31,7 @@ export const terminals: Terminal[] = [
   },
   { name: 'Rheasilvia', body: 'vesta', slot: 6, flag: 'Halden Ore', rates: { Ore: 4, Propellant: -2, Food: -1 } },
   { name: 'Psyche Deep', body: 'psyche', slot: 7, flag: 'Halden Ore', rates: { Metals: 3, Machinery: -1, Water: -1 } },
+  { name: 'Pallas Freehold', body: 'pallas', slot: 2, flag: 'Freehold', rates: { Ore: 2, Food: -1, Propellant: -1 } },
 ];
 
 export interface Bin {
@@ -118,7 +120,9 @@ export function transponders() {
                 ? j % 4
                 : patrol && hull !== 'Cutter'
                   ? (j % 2) * 2
-                  : (id * 3) % terminals.length;
+                  : hull === 'Courier' && j % 4 === 0
+                    ? 8
+                    : (id * 3) % 8;
       const operator = patrol && hull !== 'Frigate' ? terminals[from].flag : registry[hull].operator;
 
       ships.push({
