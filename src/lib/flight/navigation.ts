@@ -337,10 +337,14 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
   return null;
 }
 
+export class NoCourseError extends Error {}
+
 export function planCourse(system: StarSystem, order: Order): Course {
   const { epoch, state, target, drive, origin, parkingPeriod } = order;
   const destination = system.bodies.find((body) => body.id === target);
-  if (!destination || !launchable(destination) || origin === target || state.impact)
+  // Belt ports have fixed berths. Keep free-flight targeting limited to the sandbox menu.
+  const beltPort = destination?.kind === 'dwarf-planet' && destination.massKg && order.destinationSlot !== undefined;
+  if (!destination || (!launchable(destination) && !beltPort) || origin === target || state.impact)
     throw new Error('Choose a different planet or the Moon.');
   if (!(drive >= 1 && drive * G <= MAX_THRUST)) throw new Error('Choose a drive setting from 1 to 3 G.');
   const mass = order.mass;
@@ -392,8 +396,8 @@ export function planCourse(system: StarSystem, order: Order): Course {
     if (start.impact) break;
   }
   if (Number.isFinite(needed))
-    throw new Error('Insufficient fuel. Need ' + needed.toFixed(1) + ' km/s Δv, have ' + budget.toFixed(1) + '.');
-  throw new Error('No clear course at this thrust. Try another setting or destination.');
+    throw new NoCourseError('Insufficient fuel. Need ' + needed.toFixed(1) + ' km/s Δv, have ' + budget.toFixed(1) + '.');
+  throw new NoCourseError('No clear course at this thrust. Try another setting or destination.');
 }
 
 /** Interpolate position and its derivative between integrated states. Playback

@@ -218,3 +218,70 @@
  .sol-economy:has(.transfer-strip) .ship-data{padding:12px;}
  .sol-economy:has(.transfer-strip) .shipment .ship-choices{margin-top:6px;}
 }
+
+.traffic-grid .lane-stage{padding:0;background:#08121f;}
+.traffic-grid .lane-stage header{padding:12px 14px;border-bottom:1px solid var(--line);font:12px var(--font-mono);color:#b4c7dd;}
+.lane-stage header b{color:var(--aqua);font-weight:550;margin-right:10px;}
+.trade-sky{position:relative;min-height:0;flex:1;background:radial-gradient(ellipse at 42% 52%,#102139,#040b16 76%);}
+.trade-sky canvas{position:absolute;inset:0;height:100%;touch-action:none;cursor:grab;}
+.trade-sky canvas:active{cursor:grabbing;}
+.trade-tools,.trade-status{display:flex;position:absolute;right:12px;bottom:10px;gap:4px;}
+.trade-tools button{background:#0b192bea;font-size:12px;gap:5px;padding:0 9px;}
+.trade-status{top:12px;bottom:auto;left:12px;right:auto;color:var(--aqua);background:#102235e6;border-radius:6px;padding:7px 10px;font:11px var(--font-mono);pointer-events:none;}
+.lane-stage footer,.lane-stage footer button{font-size:12px;display:flex;align-items:center;justify-content:center;min-height:43px;gap:8px;color:#c5d6e8;}
+.lane-stage footer{border-top:1px solid var(--line);}
+.lane-stage footer button{background:none;border:none;width:100%;}
+.lane-stage footer svg,.trade-route svg{color:var(--aqua);flex:none;}
+.traffic-info h2 small{color:var(--dim);font:12px var(--font-sans);margin-left:4px;letter-spacing:0;}
+.traffic-info .ship-profile{max-height:134px;touch-action:pan-y;cursor:grab;}
+.trade-route,.berth-info{display:flex;justify-content:space-between;margin-top:12px;align-items:center;font-size:13px;color:var(--aqua);}
+.trade-route strong{font-weight:500;}
+.trade-route strong:last-child{color:#ffc078;text-align:right;}
+:is(.traffic-info,.ship-card-dialog .cargo-gauge) progress{display:block;width:100%;height:6px;margin-top:7px;accent-color:var(--aqua);}
+.traffic-info .ship-facts>div{padding-block:5px;}
+.trade-phase{text-transform:capitalize;}
+.traffic-info select{font-size:13px;border:1px solid var(--line);border-radius:7px;width:100%;padding:8px 10px;background:#101f31;}
+.traffic-info h3{margin:18px 0 9px;}
+.goods{width:100%;text-align:right;font:11px var(--font-mono);margin:7px 0 15px;}
+.goods :is(td,th){padding:7px 0;border-bottom:1px solid var(--line);}
+.goods :is(td,th):first-child{text-align:left;font:12px var(--font-sans);}
+.goods th,.goods small{font:11px var(--font-sans);color:var(--dim);}
+.goods small{display:block;font-size:10px;}
+.goods .manifest{color:var(--aqua);}
+@media(max-width:710px){
+  .traffic-grid .lane-stage{min-height:clamp(430px,60dvh,600px);}
+  .traffic-grid .lane-stage header{padding:6px 9px;gap:6px;}
+  .lane-stage header b{display:block;margin:0 0 3px;}
+  .trade-tools{right:7px;}
+  .trade-tools button{padding-inline:7px;}
+  .lane-stage footer button{font-size:11px;}
+  .traffic-info select{font-size:16px;}
+}
+.trade-overlay{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1;}
+.trade-count{color:var(--aqua,#89e3ff);font-size:12px;}
+.explorer-markets{position:fixed;z-index:25;inset:0;overflow:auto;padding-top:max(12px,env(safe-area-inset-top));}
+.explorer-markets .economy-bar>button{justify-self:start;background:#102239;}
+.explorer-markets .economy-bar strong{white-space:nowrap;display:block;}
+.traffic-info .model-angles{display:flex;justify-content:center;gap:4px;padding-block:4px;}
+.traffic-info .model-angles button{flex:auto;height:32px;font-size:11px;color:#c4e3f7;border:1px solid var(--line);border-radius:6px;background:#102239;}
+:is(.traffic-info,.ship-card-dialog .cargo-gauge) progress{appearance:none;border:0;border-radius:4px;overflow:hidden;background:#1a3148;}
+:is(.traffic-info,.ship-card-dialog .cargo-gauge) progress::-webkit-progress-bar{background:#1a3148;}
+:is(.traffic-info,.ship-card-dialog .cargo-gauge) progress::-webkit-progress-value{background:var(--aqua);}
+:is(.traffic-info,.ship-card-dialog .cargo-gauge) progress::-moz-progress-bar{background:var(--aqua);}
+@media(max-width:950px){.sh-traffic span{display:none;}}
+@media(max-width:510px){
+ .sh-viewer .sh-tools{gap:4px;}
+ .sh-viewer .sh-tools .sh-tool{padding-inline:7px;gap:4px;}
+ .sh-tools .sh-command-mobile svg{display:none;}
+ .trade-time .trade-count{display:none;}
+}
+@media(max-width:350px){.sh-tools .sh-command-mobile{font-size:11px;}}
+.trade-manifest{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;max-width:95vw;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:#99eaff;padding:7px 12px;border:1px solid #6abcfa38;background:#0a1525ed;border-radius:8px;}
+@media(max-width:365px){
+  .sh-viewer .sh-tools .sh-tool{padding-inline:6px;gap:3px;}
+  .sh-viewer .sh-tools .sh-tool[aria-pressed]:has(svg+svg) svg:last-child{display:none;}
+  .trade-time .trade-manifest{max-width:76vw;}
+  .sh-viewer .sh-list-open{padding-inline:9px;}
+  body:has(.sh-viewer) .sh-header .sh-brand{font-size:0;gap:0;}
+}
+.goods .incoming{padding:5px;color:var(--aqua);background:#10263b;border-radius:4px;}

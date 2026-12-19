@@ -123,7 +123,16 @@ export interface EngineOptions {
   onPickStar(id: string | null): void;
 }
 
+/** Optional Sol traffic overlay. Its forward-only clock stops at the last
+ * solved event, keeping ships, orbital positions and HUD on the same date. */
+export interface TrafficLayer {
+  advance(seconds: number): number | null;
+  pick(x: number, y: number): boolean;
+  draw(width: number, height: number, project: (km: number[]) => [number, number] | null, visible: boolean): void;
+}
+
 export interface Engine {
+  setTraffic(layer: TrafficLayer | null): void;
   launch(id: string, report: (snapshot: FlightSnapshot) => void): FlightControls;
   setPlaying(playing: boolean): void;
   setRate(rate: number): void;
@@ -237,6 +246,7 @@ export function createEngine(options: EngineOptions): Engine {
   const blendRaw = { ...blend };
   const blendTarget = { ...blend };
   let jd = options.jd;
+  let traffic: TrafficLayer | null = null;
   let playing = options.playing;
   let rate = options.rate;
   let layers = { ...options.layers };
@@ -638,6 +648,10 @@ export function createEngine(options: EngineOptions): Engine {
     (e) => {
       if (flight || e.target !== canvas) return;
       const rect = viewport.getBoundingClientRect();
+      if (traffic?.pick(e.clientX - rect.left, e.clientY - rect.top)) {
+        wake();
+        return;
+      }
       let nearest = Infinity;
       let index = -1;
       for (let i = 0; i < visuals.length; i++) {
@@ -895,6 +909,12 @@ export function createEngine(options: EngineOptions): Engine {
           awake = false;
         }
         return;
+      }
+    } else if (traffic) {
+      const next = traffic.advance(dt);
+      if (next !== null) {
+        jd = next;
+        layoutDirty = true;
       }
     } else if (playing && rate !== 0) {
       jd += (dt * rate) / SECONDS_PER_DAY;
@@ -1310,6 +1330,15 @@ export function createEngine(options: EngineOptions): Engine {
     layoutDirty = false;
 
     renderer.render(scene, camera);
+    if (!flight && traffic) {
+      traffic.draw(width, height, ([x, y, z]) => {
+        const r = Math.hypot(x, y, z);
+        const scale = r ? layout.display(r / AU_KM) / r : 0;
+        v.set((x * scale - target[0]) * k, (z * scale - target[2]) * k, -(y * scale - target[1]) * k).project(camera);
+        if (v.z < -1 || v.z > 1) return null;
+        return [(v.x + 1) * width / 2, (1 - v.y) * height / 2];
+      }, neighbourhood < 0.45);
+    }
 
     // 7. Report back, a few times a second.
     // When paused, the last frame of a scale change may be the last one drawn.
@@ -1505,6 +1534,10 @@ export function createEngine(options: EngineOptions): Engine {
     resetView() {
       resetAngles();
       api.frameExtent(options.frameAu ?? layout.planetExtentAu);
+    },
+    setTraffic(layer) {
+      traffic = layer;
+      wake();
     },
     setPlaying(next) {
       playing = next;
