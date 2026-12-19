@@ -426,3 +426,12 @@
 @media (max-width: 759px) {
   .lv-contact { top: 46px; }
 }
+
+/* Phase 6: the claims war's fronts, Halden's share then Occator's, labelled in numbers. */
+.lv-fronts { display: flex; flex-direction: column; gap: 9px; font-size: 12px; margin-bottom: 8px; }
+.lv-fronts li { display: grid; grid-template-columns: 1fr 90px auto; align-items: center; column-gap: 10px; row-gap: 2px; }
+.lv-fronts .lv-link { justify-self: start; text-transform: capitalize; }
+.lv-front-bar { display: flex; gap: 2px; height: 6px; }
+.lv-front-bar i { display: block; height: 100%; border-radius: 3px; min-width: 2px; }
+.lv-front-held { color: var(--color-muted); text-align: right; }
+.lv-front-split { grid-column: 1 / -1; font-size: 11px; color: var(--color-muted); }

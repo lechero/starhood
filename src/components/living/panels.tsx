@@ -17,6 +17,8 @@ import {
 import type { ContractCommand } from '~/lib/world/desk';
 import { CHOICES, CHOICE_HINT, CHOICE_LABEL } from '~/lib/world/encounters';
 import type { Incident, IncidentLog } from '~/lib/world/incidents';
+import type { Deed, WarLog } from '~/lib/world/claims-war';
+import { WarSection } from './WarSection';
 import { PORTS, PORT_IDS, type PortId } from '~/lib/world/ports';
 import {
   NAVIES,
@@ -505,6 +507,8 @@ export function PowersCard(props: {
   relations: Relations;
   jd: number;
   incidents: IncidentLog;
+  war: WarLog;
+  deeds: Deed[] | undefined;
   onFocusPort: (id: PortId) => void;
 }) {
   /** The rivalries as they stand now: tension moves with the incidents. */
@@ -585,6 +589,7 @@ export function PowersCard(props: {
           </For>
         </ul>
       </Show>
+      <WarSection war={props.war} deeds={props.deeds} jd={props.jd} onFocusPort={props.onFocusPort} />
       <h3>Your standing</h3>
       <ul class="lv-standing">
         <For each={FACTION_IDS.filter((id) => id !== 'independents')}>

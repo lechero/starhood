@@ -165,7 +165,13 @@ describe('fight, run or pay', () => {
 
 describe('incidents on the boards', () => {
   const log = new IncidentLog();
-  const blockade = log.through(JD + 730).incidents.find((x) => x.kind === 'blockade' && x.jd > JD)!;
+  // Not every blockade brings runs: a port too far out for a fast ship to reach before it lifts gets none.
+  const runsFor = (b: { id: string; jd: number }) =>
+    PORT_IDS.flatMap((p) => new ContractDesk(fresh()).board(p, b.jd + 1)).filter((o) => o.kind === 'runner' && o.incident === b.id);
+  const blockade = log
+    .through(JD + 730)
+    .incidents.filter((x) => x.kind === 'blockade' && x.jd > JD)
+    .find((b) => runsFor(b).length > 0)!;
 
   it('posts blockade runs for the blockaded side while a blockade holds', () => {
     expect(blockade).toBeDefined();
