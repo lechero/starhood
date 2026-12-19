@@ -14,6 +14,7 @@ import {
 import { Propagator } from '../flight/propagator';
 import { registry } from '../flight/registry';
 import { buildShips, openYards, type Yard } from './shipbuilding';
+import { recordClose, recordSale, type TradeRecords } from './trade-records';
 import { bestHaul } from './haul';
 import { FLEET_LIMIT, HULLS, hasYard, hullPrice, routeIssue, type FleetCommand } from './fleet';
 import { addLog, type Career, type OwnedShip } from './career';
@@ -76,6 +77,7 @@ export class LivingMarket extends Exchange {
   private readonly fleet: Freighter[] = [];
   private readonly changes = new Set<Broadcast>();
   private initial = true;
+  private readonly records: TradeRecords;
   private readonly yards: Yard[];
 
   protected override runShift() {
@@ -92,6 +94,7 @@ export class LivingMarket extends Exchange {
     super(epoch, save?.time ?? -15 * DAY);
     this.cursor = new Propagator(livingSol, epoch);
     this.career = career;
+    this.records = structuredClone(save?.records ?? { since: save?.time ?? 0, quotes: [], sales: [] });
     this.yards = save ? structuredClone(save.yards) : openYards();
     // The opening fortnight starts with working factories and a buffer
     // of water at the lunar refinery. Older saves keep their actual stocks.
@@ -106,6 +109,7 @@ export class LivingMarket extends Exchange {
       for (const [from, to, until] of save.retry) this.retry.set(terminalIndex(from) + '-' + terminalIndex(to), until);
       for (const [i, bins] of this.markets.entries())
         for (const [j, bin] of bins.entries()) bin.stock = save.stocks[i][j];
+      if (!save.records) recordClose(this.records, save.time, this.markets);
       for (const [id, dock, ready] of save.docks) {
         const s = this.ships[id - 1];
         s.from = s.to = terminalIndex(dock);
@@ -197,6 +201,7 @@ export class LivingMarket extends Exchange {
       auction: this.nextDispatch,
       retry,
       yards: structuredClone(this.yards),
+      records: structuredClone(this.records),
       stocks: this.markets.map((bins) => bins.map((b) => b.stock)),
       delivered: this.delivered,
       docks,
@@ -241,6 +246,7 @@ export class LivingMarket extends Exchange {
       state.cargo = state.cargo.filter((c) => c.tonnes > 0);
       state.profit += total - cost;
       state.delivered += tonnes;
+      recordSale(this.records, this.time, this.fleet.indexOf(ship), tonnes, total, cost);
       result = ' · ' + (total >= cost ? '+' : '') + (total - cost) + ' cr net';
     }
     this.career = { ...this.career, credits: this.career.credits + (kind === 'buy' ? -total : total) };
@@ -471,6 +477,7 @@ export class LivingMarket extends Exchange {
     while (true) {
       const event = Math.min(this.nextEvent, this.fleetEvent());
       if (event > until) break;
+      const close = event === this.nextTick;
       if (event === this.nextEvent) {
         for (const s of this.step().changes) {
           this.changes.add(this.ships[s.id - 1]);
@@ -504,6 +511,7 @@ export class LivingMarket extends Exchange {
           save = true;
         }
       }
+      if (close) recordClose(this.records, event, this.markets);
     }
     this.time = until;
     if (command) {

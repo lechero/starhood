@@ -30,6 +30,8 @@ interface FleetProps {
   career: Career;
   index: number;
   view: FleetView;
+  suggestion?: Schedule;
+  performance: () => void;
   yard: PortId | null;
   time: number;
   busy: string;
@@ -137,7 +139,7 @@ function RouteEditor(props: FleetProps) {
     const edited = changes();
     if (edited) return edited;
     const r = state().service;
-    if (!r) return defaultRoute(ship().dockedAt!, ship().class);
+    if (!r) return props.suggestion ?? defaultRoute(ship().dockedAt!, ship().class);
     return {
       drive: r.drive,
       limit: r.limit,
@@ -355,6 +357,11 @@ export function FleetDesk(props: FleetProps) {
         </Show>
       </Show>
       <Show when={props.view === 'fleet'}>
+        <button type="button" class="ti-launch" onClick={() => props.performance()}>
+          <Glyph name="trends" />
+          Fleet performance
+          <Glyph name="right" />
+        </button>
         <div class="fleet-roster">
           <For each={props.career.ships} keyed={(s) => s.id}>
             {(s, i) => (

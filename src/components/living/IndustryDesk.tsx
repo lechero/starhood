@@ -17,7 +17,7 @@ const symbols: Record<Good, string> = {
   Machinery: 'm12 2 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5m-9 5v10M8 5l9 5v4',
   Ore: 'm3 16 4-10 8-3 6 8-3 9-10 1Zm4-10 6 6 8-1m-8 1-5 9',
 };
-function Commodity(props: { good: Good }) {
+export function Commodity(props: { good: Good }) {
   return (
     <svg
       class="ind-icon"
@@ -156,6 +156,7 @@ export function YardReadout(props: { yard: Yard; bins: Bin[]; time: number; tick
 }
 
 interface Props extends ViewProps {
+  intel: () => void;
   select: (port: PortId | null) => void;
   onClose: () => void;
   onTrack: (ship: number) => void;
@@ -226,6 +227,11 @@ export function IndustryDesk(props: Props) {
         </select>
       </div>
       <div class="ind-body">
+        <button type="button" class="ti-launch" onClick={() => props.intel()}>
+          <Glyph name="trends" />
+          Trading intelligence
+          <Glyph name="right" />
+        </button>
         <Show
           when={station()}
           fallback={

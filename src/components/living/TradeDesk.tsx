@@ -39,6 +39,7 @@ const nextPort = (p: PortId): PortId => (p === 'highport' ? 'shackleton' : 'high
 interface DeskProps {
   shipIndex: number;
   fleet: () => void;
+  intel: (port: PortId, good?: Good) => void;
   career: Career;
   time: number;
   route: PortId | null;
@@ -198,6 +199,13 @@ export function TradeDesk(props: DeskProps) {
           </For>
         </div>
       </div>
+      <button
+        type="button"
+        class="ti-launch"
+        onClick={() => props.intel(trip() ? to() : dock(), manifest()[0]?.good ?? bin()?.good)}
+      >
+        <Glyph name="trends" /> Trading intelligence <Glyph name="right" />
+      </button>
       <Show when={props.message || props.busy}>
         <p class="lv-result" role="status">
           {props.busy || props.message}

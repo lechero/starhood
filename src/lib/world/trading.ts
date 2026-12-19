@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { SECONDS_PER_DAY as DAY } from '../astro/constants';
 import { GOODS, createMarkets, price, terminals, transponders, type Good, type Bin } from '../economy/traffic';
+import { recordsSchema, validRecords } from './trade-records';
 import { produce } from '../economy/production';
 import { buildShips, yardSchema } from './shipbuilding';
 import { G } from '../flight/controls';
@@ -65,6 +66,7 @@ export const TradeSchema = v.object({
   auction: number,
   retry: v.pipe(v.array(v.tuple([port, port, number])), v.maxLength(81)),
   yards: yardSchema,
+  records: v.optional(recordsSchema),
   stocks: v.pipe(v.array(v.pipe(v.array(number), v.maxLength(GOODS.length))), v.length(terminals.length)),
   docks: v.pipe(v.array(v.tuple([vessel, port, number])), v.maxLength(roster.length)),
   routes: v.pipe(v.array(v.object({ id: vessel, good, tonnes, plan })), v.maxLength(roster.length)),
@@ -93,6 +95,7 @@ export function validTrade(c: Career) {
       c.ships.length === 1 && c.ships[0].class === 'Courier' && !!c.ships[0].dockedAt && c.ships[0].fuelKg <= 20000
     );
   const { time } = save;
+  if (save.records && !validRecords(save.records, time, save.fleet.length)) return false;
   if (
     save.epoch + time / DAY > c.clock.jd + 1e-7 ||
     save.production <= time ||
@@ -206,6 +209,12 @@ export function totalPrice(bin: Bin, kind: TradeOrder['kind'], amount: number) {
 /** Project known arrivals and scheduled local consumption only. Traders can
  * still launch after this quote, so settlement always uses the actual bin. */
 export function expectedStock(save: TradeSave, destination: PortId, bin: Bin, arrival: number, exclude?: string) {
+  return projectStock(save, destination, bin, [arrival], exclude)[0];
+}
+
+// Replay the station once for an ordered set of future samples. This is
+// the same projection used for the ship's arrival quote and the price plot.
+export function projectStock(save: TradeSave, destination: PortId, bin: Bin, times: number[], exclude?: string) {
   const index = terminalIndex(destination);
   const bins = marketsFor(save)[index];
   const projected = bins.find((b) => b.good === bin.good)!;
@@ -222,16 +231,21 @@ export function expectedStock(save: TradeSave, destination: PortId, bin: Bin, ar
   // Replay *all* goods, since a water delivery can resume fuel production.
   // NPCs unload before the shift, then crews unload, as in LivingMarket.
   const deliveries = [...save.routes, ...inboundFreight(save, exclude)]
-    .filter((r) => r.plan.to === destination && r.plan.arrival <= arrival)
+    .filter((r) => r.plan.to === destination)
     .sort((a, b) => a.plan.arrival - b.plan.arrival);
-  for (const delivery of deliveries) {
-    through(delivery.plan.arrival, !('id' in delivery));
-    const b = bins.find((b) => b.good === delivery.good)!;
-    b.inbound -= delivery.tonnes;
-    b.stock += delivery.tonnes;
-  }
-  through(arrival, true);
-  return projected.stock;
+  let next = 0;
+  return times.map((at, i) => {
+    if (!Number.isFinite(at) || at < (i ? times[i - 1] : save.time)) throw Error('Invalid forecast time.');
+    while (next < deliveries.length && deliveries[next].plan.arrival <= at) {
+      const delivery = deliveries[next++];
+      through(delivery.plan.arrival, !('id' in delivery));
+      const b = bins.find((b) => b.good === delivery.good)!;
+      b.inbound -= delivery.tonnes;
+      b.stock += delivery.tonnes;
+    }
+    through(at, true);
+    return projected.stock;
+  });
 }
 
 export function maximum(bin: Bin, kind: TradeOrder['kind'], cargo: Manifest, credits: number, hold = courier.hold) {
