@@ -1,19 +1,40 @@
 import { SECONDS_PER_DAY as DAY } from '../astro/constants';
 import type { Career } from './career';
+import { ContractDesk, type ContractCommand } from './desk';
 import { LivingMarket, type Report } from './market';
 import type { Command } from './trading';
 
-export type Request = { open: Career } | { until: number; command?: Command };
-export type Response = Report | { error: string };
+export type Request = { open: Career } | { until: number; command?: Command | ContractCommand };
+/** The exchange's report, plus `notes` on what happened to the captain's jobs in this step. */
+export type Settled = Omit<Report, 'handled'> & { handled?: (Command | ContractCommand)['kind']; notes: string[] };
+export type Response = Settled | { error: string };
 let market: LivingMarket;
+let desk: ContractDesk;
+
+// The exchange moves the ships and the money; the desk then settles the
+// captain's jobs against where the ship went, and the exchange carries on
+// from the career the desk hands back.
+function settle(report: Report): Settled {
+  const { career, notes } = desk.settle(report.career);
+  if (career === report.career) return { ...report, notes };
+  market.adopt(career);
+  return { ...report, career, notes, save: true };
+}
+
 self.onmessage = ({ data }: MessageEvent<Request>) => {
   try {
     if ('open' in data) {
       const { trade, clock } = data.open;
       market = new LivingMarket(data.open);
+      desk = new ContractDesk(data.open);
       const until = trade ? Math.max(trade.time, (clock.jd - trade.epoch) * DAY) : 0;
-      self.postMessage(market.advance(until));
-    } else self.postMessage(market.advance(data.until, data.command));
+      self.postMessage(settle(market.advance(until)));
+    } else if (data.command?.kind === 'contract') {
+      const report = settle(market.advance(data.until));
+      const { career, message } = desk.command(report.career, data.command);
+      market.adopt(career);
+      self.postMessage({ ...report, career, message, save: true, handled: 'contract' } satisfies Settled);
+    } else self.postMessage(settle(market.advance(data.until, data.command)));
   } catch (error) {
     self.postMessage({ error: error instanceof Error ? error.message : 'Could not open the market.' });
   }

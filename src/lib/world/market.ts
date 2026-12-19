@@ -434,6 +434,11 @@ export class LivingMarket extends Exchange {
     return next;
   }
 
+  /** Contracts settle beside the exchange (desk.ts): carry on from the career they settled. */
+  adopt(career: Career) {
+    this.career = career;
+  }
+
   advance(until: number, command?: Command): Report {
     if (!Number.isFinite(until) || until < this.time) throw new Error('Invalid career time.');
     const arrivals: string[] = [];

@@ -2,9 +2,9 @@ import type { TrafficView } from '~/engine/trade-chart';
 import { SECONDS_PER_DAY as DAY } from '~/lib/astro/constants';
 import { transponders } from '~/lib/economy/traffic';
 import type { Career } from '~/lib/world/career';
-import type { Report } from '~/lib/world/market';
-import type { Request, Response } from '~/lib/world/market.worker';
+import type { Request, Response, Settled } from '~/lib/world/market.worker';
 import type { Command } from '~/lib/world/trading';
+import type { ContractCommand } from '~/lib/world/desk';
 
 // Paint between authoritative events on the UI thread. Only the worker settles
 // arrivals and orders. A command at a busy tick is checked against the new price.
@@ -17,14 +17,18 @@ export class MarketSession implements TrafficView {
   time: number;
   private next = Infinity;
   private busy = true;
-  private queued?: Command;
+  private queued?: Command | ContractCommand;
   private sending = false;
   private away = 0;
   private readonly worker = new Worker(new URL('../../lib/world/market.worker.ts', import.meta.url), {
     type: 'module',
   });
 
-  constructor(career: Career, commit: (result: Report) => void, failed: (message: string) => void) {
+  constructor(
+    career: Career,
+    commit: (result: Settled) => void,
+    failed: (message: string) => void,
+  ) {
     this.epoch = career.trade?.epoch ?? career.clock.jd;
     this.time = Math.max(career.trade?.time ?? 0, (career.clock.jd - this.epoch) * DAY);
     this.worker.onerror = () => failed('Trading is unavailable. Reload to restore your last save.');
@@ -58,7 +62,7 @@ export class MarketSession implements TrafficView {
     this.post({ until: this.time, command: this.queued });
     this.queued = undefined;
   }
-  order(command: Command) {
+  order(command: Command | ContractCommand) {
     if (this.queued || this.sending) return;
     this.sending = true;
     this.queued = command;

@@ -8,6 +8,8 @@ import { SECONDS_PER_DAY as DAY } from '~/lib/astro/constants';
 import type { Vec3 } from '~/lib/astro/kepler';
 import { fuelAt } from '~/lib/flight/fuel';
 import { type Command } from '~/lib/world/trading';
+import { raidEffects } from '~/lib/world/contracts';
+import type { ContractCommand } from '~/lib/world/desk';
 import { terminals } from '~/lib/economy/traffic';
 import { MarketSession } from './market-session';
 import { TradeDesk } from './TradeDesk';
@@ -40,6 +42,7 @@ import {
 import { LivingForces } from './living-forces';
 import { CaptainCard, PortCard, PortList, PowersCard, SolClock } from './panels';
 import { PortForces, TrafficCard } from './TrafficCard';
+import { JobsCard } from './JobsCard';
 import './living.css';
 
 /** Wide enough for the belt: Pallas reaches 3.4 AU from the Sun. */
@@ -100,12 +103,21 @@ export function LivingSol() {
   const [failure, setFailure] = createSignal('');
   const [security, setSecurity] = createSignal<PortSecurity[]>([]);
   const [port, setPort] = createSignal<PortId | null>(null);
-  const [panel, setPanel] = createSignal<'captain' | 'powers' | 'port' | 'trade' | 'fleet' | 'traffic' | null>(
+  const [panel, setPanel] = createSignal<'captain' | 'powers' | 'port' | 'trade' | 'fleet' | 'traffic' | 'jobs' | null>(
     typeof window !== 'undefined' && window.innerWidth < 760 ? null : 'trade',
   );
   const [listOpen, setListOpen] = createSignal<boolean | null>(null);
   const [notice, setNotice] = createSignal('');
   const [squadron, setSquadron] = createSignal<string | null>(null);
+  /** The last word from the contract desk, and what just happened to a job. */
+  const [jobMessage, setJobMessage] = createSignal('');
+  const [toast, setToast] = createSignal('');
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  const showToast = (text: string) => {
+    clearTimeout(toastTimer);
+    setToast(text);
+    toastTimer = setTimeout(() => setToast(''), 9000);
+  };
   /** The date the panels last looked at the powers' ships: once a second. */
   const [watchJd, setWatchJd] = createSignal(0);
 
@@ -131,6 +143,12 @@ export function LivingSol() {
   const update = (next: Career) => {
     current = next;
     setCareer(next);
+    // The raids follow what the captain did; the escorted ship flies beside theirs.
+    forces.sync(raidEffects(next.contracts, next.relations));
+    const escort = next.contracts?.jobs.find((j) => j.offer.kind === 'escort' && j.started !== null);
+    forces.escorted = escort
+      ? { name: escort.offer.lead, hull: escort.offer.leadHull ?? 'Hauler', faction: escort.offer.client }
+      : null;
   };
   const nowJd = () => simulation?.jd ?? current?.clock.jd ?? 0;
   const latest = () => {
@@ -187,8 +205,10 @@ export function LivingSol() {
           requestAnimationFrame(() => frameTrip(world));
           detail?.scrollTo(0, 0);
         }
-        if (result.handled || arrived) setMessage(result.message);
+        if (result.handled === 'contract') setJobMessage(result.message);
+        else if (result.handled || arrived) setMessage(result.message);
         if (result.handled) setBusy('');
+        if (result.notes.length) showToast(result.notes[result.notes.length - 1]);
         if (launched || arrived) {
           detail?.scrollTo(0, 0);
           world.selected = world.player + i;
@@ -208,10 +228,19 @@ export function LivingSol() {
     );
     simulation = world;
   };
-  const submit = (command: Command) => {
+  const submit = (command: Command | ContractCommand) => {
     if (!simulation || store?.isStopped || loadError() || busy()) return;
     setMessage('');
-    setBusy(command.kind === 'fly' || command.kind === 'assign' ? 'Solving orbital transfer…' : 'Checking order…');
+    setJobMessage('');
+    setBusy(
+      command.kind === 'fly' || command.kind === 'assign'
+        ? 'Solving orbital transfer…'
+        : command.kind === 'contract'
+          ? command.action === 'hunt'
+            ? 'Hunting…'
+            : 'At the contracts office…'
+          : 'Checking order…',
+    );
     simulation.order(command);
   };
   const refreshSecurity = () => {
@@ -297,6 +326,7 @@ export function LivingSol() {
       simulation?.dispose();
       clearInterval(autosave);
       clearInterval(tick);
+      clearTimeout(toastTimer);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
       void store?.save(true);
@@ -446,7 +476,7 @@ export function LivingSol() {
       forces.promote(nowJd());
     }
   }
-  const togglePanel = (next: 'captain' | 'powers' | 'trade' | 'traffic') => {
+  const togglePanel = (next: 'captain' | 'powers' | 'trade' | 'traffic' | 'jobs') => {
     const open = panel() !== next;
     closePanels();
     setPanel(open ? next : null);
@@ -525,7 +555,16 @@ export function LivingSol() {
                 </button>
               </div>
             </Show>
-            <Show when={!notice() && awayDays() >= 1 / 24}>
+            <Show when={!notice() && toast()}>
+              <div class="lv-away panel" role="status">
+                <Glyph name="jobs" size={16} />
+                <span>{toast()}</span>
+                <button type="button" class="sh-icon" aria-label="Dismiss" onClick={() => setToast('')}>
+                  <Glyph name="close" size={15} />
+                </button>
+              </div>
+            </Show>
+            <Show when={!notice() && !toast() && awayDays() >= 1 / 24}>
               <div class="lv-away panel" role="status">
                 <Glyph name="calendar" size={16} />
                 <span>
@@ -575,6 +614,14 @@ export function LivingSol() {
                 onClick={() => togglePanel('trade')}
               >
                 <Glyph name="route" size={16} /> Trade
+              </button>
+              <button
+                type="button"
+                class="sh-tool panel"
+                aria-pressed={panel() === 'jobs' ? 'true' : 'false'}
+                onClick={() => togglePanel('jobs')}
+              >
+                <Glyph name="jobs" size={16} /> Jobs
               </button>
               <button
                 type="button"
@@ -661,6 +708,25 @@ export function LivingSol() {
                     fast={() => setRate(CAREER_RATES.length - 1)}
                   />
                 </Show>
+              </Show>
+              <Show when={panel() === 'jobs'}>
+                <JobsCard
+                  career={c()}
+                  jd={watchJd()}
+                  forces={forces}
+                  busy={
+                    save().status === 'conflict' ? 'Newer save found. Reload before signing.' : loadError() || busy()
+                  }
+                  message={jobMessage()}
+                  onCommand={submit}
+                  onFly={(order) => submit({ ...order, shipId: c().ships[0].id })}
+                  onPlot={(id) => {
+                    setDestination(id);
+                    setPanel('trade');
+                  }}
+                  onFocusPort={selectPort}
+                  onClose={() => setPanel(null)}
+                />
               </Show>
               <Show when={panel() === 'captain'}>
                 <CaptainCard

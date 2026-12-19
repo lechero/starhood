@@ -15,6 +15,7 @@ import {
   initialRelations,
 } from './factions';
 import { emptyFreight, TradeSchema, validTrade, tankKg, type TradeSave } from './trading';
+import { ContractBookSchema, type ContractBook } from './contracts';
 import { PORT_IDS, type PortId } from './ports';
 
 export const CAREER_VERSION = 2;
@@ -75,6 +76,8 @@ export interface Career {
   log: LogEntry[];
   /** Absent on the original docked careers until the exchange opens. */
   trade?: TradeSave;
+  /** Jobs taken and done. Absent until the captain signs the first one. */
+  contracts?: ContractBook;
 }
 
 export const LOG_LIMIT = 200;
@@ -190,6 +193,7 @@ export const CareerSchema = v.object({
     v.check((table) => Object.keys(table).length <= 100, 'too many relations'),
   ),
   trade: v.optional(TradeSchema),
+  contracts: v.optional(ContractBookSchema),
   log: v.pipe(v.array(v.object({ jd: finite, text: text(240) })), v.maxLength(LOG_LIMIT)),
 });
 

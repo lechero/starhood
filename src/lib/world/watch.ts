@@ -62,7 +62,7 @@ export function legOrder(leg: LegRun): Order {
   };
 }
 
-/** Raiders lie off a port rather than at a berth, so the planner has no course for them yet (phase 2). */
+/** Raiders lie off a port rather than at a berth, so the planner has no course for them: they keep the estimate. */
 export const plottable = (leg: LegRun) => !leg.squadron.dark;
 
 /** Where a solved leg puts the squadron, or null outside the course's own times. */
@@ -138,9 +138,10 @@ export class Watch {
     const until = jd + LOOKAHEAD_DAYS;
     const legs: LegRun[] = [];
     for (const s of SQUADRONS) {
-      if (!s.itinerary) continue;
-      const now = this.schedule.legAt(s, jd)!;
-      for (const leg of [now, this.schedule.run(s, now.cycle, now.index + 1)]) {
+      const now = this.schedule.legOrNext(s, jd);
+      if (!now) continue;
+      const next = this.schedule.after(now);
+      for (const leg of next ? [now, next] : [now]) {
         if (!plottable(leg) || leg.arrive <= jd || leg.depart > until) continue;
         const from = Math.max(jd, leg.depart);
         const to = Math.min(until, leg.arrive);
