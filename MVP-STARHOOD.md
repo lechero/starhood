@@ -34,6 +34,14 @@ Inspect a station to see its six-hour recipes, inventory and incoming cargo. A l
 
 Each shipyard has one ready ship per class and one slipway. Buying a hull queues its replacement. On the next shift with enough metals, machinery and propellant, the yard takes the full bill of materials from the local market. The class returns to sale when construction finishes. A Courier needs 4 t of metals, 2 t of machinery, 14 t of propellant and 24 hours of assembly. Existing flight refills remain included in station service. The career saves stock and shipyard work, including elapsed shifts while away. Earlier saves keep their cargo, routes and balances.
 
+### Trading intelligence
+
+Open **Trading intelligence** from **Trade** or **Economy**, or **Fleet performance** from **Fleet**. The simulation keeps running. Change the clock speed in the window to watch markets settle.
+
+- **Markets** plots six-hour closing prices over seven or thirty days. New games include the actual opening simulation. Older saves start recording at their last market state. Point at the chart or drag across it to inspect a quote. Pick another station in the comparison to see the same commodity there. The dashed forecast models production, known incoming freight and shipyard work for the next seven days. It cannot anticipate new orders.
+- **Routes** compares profitable outbound loads from the selected ship’s dock or across Sol. Choose a cargo, drive and cash reserve, then rank by profit per day or per trip. Quotes use the cost of each tonne, hold size, uncovered demand and projected selling prices at the estimated arrival. They exclude positioning, turnaround and the return leg. **Review route** on an empty, unassigned ship at the origin opens an editable two-stop loop. Only **Start route** authorizes spending. The crew checks the launch window, fuel budget and market again at departure.
+- **Performance** shows realized trading profit, revenue, cost of goods sold and cargo sold by ship. Select a daily bar for the breakdown or a ship to manage it. The seven- and thirty-day windows include the current partial day counted from the career epoch. Unsold cargo is shown at cost. Contract payouts and ship purchases affect the wallet separately.
+
 ## Ship registry and Sol economy
 
 Open **Economy** at `/economy` for eleven interactive ship cards. Choose a hull, drag the model or use the arrow keys, and try the top, side and aft cameras. A civilian ship's payload slider previews its wet mass, propellant budget and cargo fittings. The shipyard and fleet roster in the original simulator also open ship cards. A shipyard card previews the proposed fit without applying it.

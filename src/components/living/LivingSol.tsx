@@ -10,10 +10,12 @@ import { sampleCourse } from '~/lib/flight/navigation';
 import { SECONDS_PER_DAY as DAY } from '~/lib/astro/constants';
 import type { Vec3 } from '~/lib/astro/kepler';
 import { fuelAt } from '~/lib/flight/fuel';
-import { type Command } from '~/lib/world/trading';
+import { marketsFor, terminalIndex, type Command } from '~/lib/world/trading';
 import { inFormation, raidEffects } from '~/lib/world/contracts';
 import type { ContractCommand } from '~/lib/world/desk';
-import { terminals } from '~/lib/economy/traffic';
+import { TradingIntel, type IntelStart } from './TradingIntel';
+import type { Schedule } from '~/lib/world/fleet';
+import { terminals, type Good } from '~/lib/economy/traffic';
 import { MarketSession } from './market-session';
 import { TradeDesk } from './TradeDesk';
 import { Glyph } from '~/components/ui/icons';
@@ -84,6 +86,18 @@ export function LivingSol() {
   const [destination, setDestination] = createSignal<PortId | null>(null);
   const [index, setIndex] = createSignal(0);
   const [fleetView, setFleetView] = createSignal<FleetView>('fleet');
+  const [suggestion, suggest] = createSignal<Schedule>();
+  const [intel, setIntel] = createSignal<Required<IntelStart>>();
+  function openIntel(options: IntelStart) {
+    if (!current?.trade) return;
+    const bins = marketsFor(current.trade);
+    const dock = options.port ?? current.ships[selection].dockedAt ?? current.trade.fleet[selection].trip!.to;
+    const id =
+      options.good && !bins[terminalIndex(dock)].some((b) => b.good === options.good)
+        ? (PORT_IDS.find((p) => bins[terminalIndex(p)].some((b) => b.good === options.good)) ?? dock)
+        : dock;
+    setIntel({ ...options, port: id, good: options.good ?? bins[terminalIndex(id)][0].good });
+  }
   const [yard, setYard] = createSignal<PortId | null>(null);
   const course = createMemo(() => {
     const world = market();
@@ -207,6 +221,8 @@ export function LivingSol() {
     setDestination(null);
     inspect(0);
     selection = 0;
+    setIntel(undefined);
+    suggest(undefined);
     setIndex(0);
     setFleetView('fleet');
     setYard(null);
@@ -447,7 +463,8 @@ export function LivingSol() {
     inspect(0);
     chart?.center();
   }
-  function showFleet(view: FleetView = 'fleet', at: PortId | null = null) {
+  function showFleet(view: FleetView = 'fleet', at: PortId | null = null, proposal?: Schedule) {
+    suggest(proposal);
     closePanels();
     setPanel('fleet');
     setYard(at);
@@ -711,6 +728,13 @@ export function LivingSol() {
               <Show when={layer()}>
                 {(v) => (
                   <IndustryDesk
+                    intel={() =>
+                      openIntel({
+                        tab: 'Markets',
+                        port: v().port ?? undefined,
+                        good: v().good === 'All' ? undefined : (v().good as Good),
+                      })
+                    }
                     view={v()}
                     tick={c().trade!.production}
                     time={elapsed()}
@@ -745,6 +769,8 @@ export function LivingSol() {
               <Show when={panel() === 'fleet'}>
                 <Show when={market() && c().trade} fallback={<section class="panel lv-card">Opening fleet…</section>}>
                   <FleetDesk
+                    suggestion={suggestion()}
+                    performance={() => openIntel({ tab: 'Performance' })}
                     career={c()}
                     index={index()}
                     view={fleetView()}
@@ -779,6 +805,7 @@ export function LivingSol() {
                   fallback={<section class="panel lv-card">Opening station markets…</section>}
                 >
                   <TradeDesk
+                    intel={(p, g) => openIntel({ tab: 'Markets', port: p, good: g })}
                     shipIndex={index()}
                     fleet={() => showFleet()}
                     career={c()}
@@ -881,6 +908,23 @@ export function LivingSol() {
               </Show>
             </div>
 
+            <Show when={intel()}>
+              {(start) => (
+                <TradingIntel
+                  career={c()}
+                  start={start()}
+                  time={elapsed()}
+                  index={index()}
+                  speed={setRate}
+                  close={() => setIntel(undefined)}
+                  review={(i, schedule) => {
+                    setIntel(undefined);
+                    chooseShip(i);
+                    showFleet(schedule ? 'route' : 'fleet', null, schedule);
+                  }}
+                />
+              )}
+            </Show>
             <div class="lv-nav panel">
               <button
                 type="button"
