@@ -20,6 +20,8 @@ vars:
   IMAGE: fuentastic/starhood
   HOST: starhood.hardlysimple.com
   APP_URL: https://{{.HOST}}
+  # Where a career is played, and where Sign in with Google comes back to.
+  CAREER_PAGE: /living
   # The cluster's nodes are x86 machines. This is the platform the image is
   # built FOR; the build itself runs natively (see the Dockerfile).
   PLATFORM: linux/amd64
@@ -263,6 +265,42 @@ tasks:
         printf '  live: '
         curl -fsS --max-time 10 {{.APP_URL}}/api/version || printf 'not answering'
         echo
+
+  deploy:signin:
+    desc: 'Switch on Sign in with Google: store the OAuth client on the cluster and restart the app (docs/sign-in.md)'
+    silent: true
+    cmds:
+      - |
+        set -eu
+        IP="${CLUSTER_IP:-{{.DEFAULT_CLUSTER_IP}}}"
+        : "${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the environment or in .env (docs/sign-in.md).}"
+        : "${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET in the environment or in .env (docs/sign-in.md).}"
+        # The secret travels on SSH's stdin, never on a command line, so no
+        # process list on either machine ever shows it.
+        b64() { printf %s "$1" | base64 | tr -d '\n'; }
+        printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: starhood-google\n  namespace: starhood\ntype: Opaque\ndata:\n  GOOGLE_CLIENT_ID: %s\n  GOOGLE_CLIENT_SECRET: %s\n' \
+          "$(b64 "$GOOGLE_CLIENT_ID")" "$(b64 "$GOOGLE_CLIENT_SECRET")" \
+          | ssh root@"$IP" 'k3s kubectl apply -f -' | sed 's/^/  /'
+        # The pod reads the secret when it starts.
+        ssh root@"$IP" 'k3s kubectl -n starhood rollout restart deploy/starhood && k3s kubectl -n starhood rollout status deploy/starhood --timeout=300s' | sed 's/^/  /'
+        for i in $(seq 1 30); do
+          if curl -fsS --max-time 10 {{.APP_URL}}/api/auth/session 2>/dev/null | grep -q '"google":true'; then
+            echo "  Sign in with Google is on at {{.APP_URL}}{{.CAREER_PAGE}}"
+            exit 0
+          fi
+          sleep 4
+        done
+        echo "  {{.APP_URL}}/api/auth/session does not report Google sign-in. task deploy:logs shows why." >&2
+        exit 1
+
+  deploy:signin:off:
+    desc: Switch Google sign-in off again (signed-in captains keep their saves on the server)
+    silent: true
+    cmds:
+      - |
+        set -eu
+        IP="${CLUSTER_IP:-{{.DEFAULT_CLUSTER_IP}}}"
+        ssh root@"$IP" 'k3s kubectl -n starhood delete secret starhood-google --ignore-not-found && k3s kubectl -n starhood rollout restart deploy/starhood && k3s kubectl -n starhood rollout status deploy/starhood --timeout=300s' | sed 's/^/  /'
 
   deploy:logs:
     desc: Tail the app's logs on the cluster
