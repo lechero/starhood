@@ -118,6 +118,7 @@ export class TradeChart {
           this.belt.pick(e.clientX - rect.left, e.clientY - rect.top);
           return;
         }
+        if (this.belt?.pickSite(e.clientX - rect.left, e.clientY - rect.top)) return;
         let nearest = 22,
           id = 0;
         for (const hit of this.hits) {
@@ -383,6 +384,7 @@ export class TradeChart {
       for (const s of session.ships) if (s.owned && !s.course && s !== selected) drawShip(s);
       if (this.range < 120000) for (const ship of session.ships) if (ship.patrol && ship !== selected) drawShip(ship);
       if (selected) drawShip(selected);
+      this.belt?.drawSites(c, gravity.layout.jd, project);
     }
     const length = niceBelow(Math.min(w * 0.23, 112) / unit),
       px = length * unit;

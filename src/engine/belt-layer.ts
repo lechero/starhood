@@ -2,8 +2,9 @@ import { SECONDS_PER_DAY as DAY, TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { sampleCourse, type Course } from '../lib/flight/navigation';
 import { PULSE_RANGE } from '../lib/flight/sensors';
-import { deposit, positionKm, protectedAt, type Belt } from '../lib/world/belt';
+import { deposit, positionKm, protectedAt, keyOf, type Belt, type Outpost } from '../lib/world/belt';
 import { BELT_BODIES } from '../lib/world/system';
+import { paintOutpost } from './outpost-model';
 import { fbm } from './noise';
 import { paintHull } from './hull-view';
 
@@ -12,6 +13,7 @@ interface View {
   epoch: number;
   belt?: Belt;
   choice: number;
+  site?: Outpost;
   course: Course | null;
 }
 
@@ -63,10 +65,67 @@ export class BeltLayer {
   private pulse?: number;
   private start = 0;
   private reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  constructor(private choose: (index: number) => void) {}
+  private installations: { key: string; body: ReturnType<typeof deposit>['body'] }[] = [];
+  private stationHits: { key: string; x: number; y: number }[] = [];
+  constructor(
+    private choose: (index: number) => void,
+    private open: (key: string) => void,
+  ) {}
+
+  updateSites(id: string, epoch: number, sites: Outpost[]) {
+    this.installations = sites.map((site) => ({
+      key: keyOf(site),
+      body: deposit(id, epoch, site.batch, site.index).body,
+    }));
+    this.stationHits.length = 0;
+  }
+
+  // Offset labels at system scale. Anchor lines always end at the actual
+  // asteroid position, even after a later survey has replaced the field.
+  drawSites(c: CanvasRenderingContext2D, jd: number, project: Project) {
+    this.stationHits.length = 0;
+    if (!this.installations.length) return;
+    const w = c.canvas.clientWidth,
+      h = c.canvas.clientHeight;
+    c.save();
+    c.font = '500 11px "Geist Mono Variable",monospace';
+    c.textAlign = 'center';
+    for (const { key, body } of this.installations) {
+      const p = project(positionKm(body, jd));
+      if (!p || p[0] < 0 || p[0] > w || p[1] < 0 || p[1] > h) continue;
+      const x = Math.max(42, Math.min(w - 42, p[0] + (p[0] > w / 2 ? -58 : 58)));
+      let y = p[1] + (p[1] < 95 ? 45 : -40);
+      while (this.stationHits.some((h) => Math.abs(h.x - x) < 82 && Math.abs(h.y - y) < 25)) y += 26;
+      if (y > h - 15) continue;
+      c.beginPath();
+      c.moveTo(...p);
+      c.lineTo(x, y);
+      c.lineWidth = 1;
+      c.strokeStyle = '#ffbe7199';
+      c.stroke();
+      c.fillStyle = gold;
+      c.fillRect(p[0] - 2, p[1] - 2, 4, 4);
+      c.fillStyle = '#241f22ed';
+      c.beginPath();
+      c.roundRect(x - 37, y - 11, 74, 22, 5);
+      c.fill();
+      c.stroke();
+      c.fillStyle = gold;
+      c.fillText('▣ ' + body.name, x, y + 4);
+      this.stationHits.push({ x, y, key });
+    }
+    c.restore();
+  }
+
+  pickSite(x: number, y: number) {
+    const site = this.stationHits.find((t) => Math.abs(t.x - x) < 40 && Math.abs(t.y - y) < 16);
+    if (!site) return false;
+    this.open(site.key);
+    return true;
+  }
 
   pick(x: number, y: number) {
-    if (!this.view || this.view.belt?.run) return false;
+    if (!this.view || this.view.site || this.view.belt?.run) return false;
     let dist = 24,
       index = -1;
     for (const hit of this.hits) {
@@ -85,6 +144,7 @@ export class BeltLayer {
     const v = this.view!;
     const b = v.belt;
     const jd = v.epoch + time / DAY;
+    if (v.site) return positionKm(deposit(v.id, v.epoch, v.site.batch, v.site.index).body, jd);
     if (b?.run?.phase === 'alongside') return positionKm(deposit(v.id, v.epoch, b.batch, b.run.index).body, jd);
     if (v.course && b?.run?.phase === 'haul') return sampleCourse(v.course, time).position;
     return positionKm(vesta, jd);
@@ -97,6 +157,31 @@ export class BeltLayer {
     const b = v.belt,
       run = b?.run;
     const jd = v.epoch + time / DAY;
+    if (v.site) {
+      const { body } = deposit(v.id, v.epoch, v.site.batch, v.site.index);
+      const point = project(positionKm(body, jd));
+      if (!point) return;
+      if (this.sprite?.name !== body.name)
+        this.sprite = { name: body.name, image: oreSprite(Number(body.name.slice(2))) };
+      // Delay the close-up until the camera has reached the local field.
+      const scale = Math.min(
+        1.6,
+        c.canvas.clientWidth / 404,
+        c.canvas.clientHeight / 410,
+        unit ? Math.max(0.08, unit * 16_000) : Infinity,
+      );
+      paintOutpost(
+        c,
+        this.sprite.image,
+        v.site,
+        point[0],
+        point[1] - 20 * scale,
+        scale,
+        time,
+        this.reduced ? 0 : performance.now(),
+      );
+      return;
+    }
     const host = positionKm(vesta, jd);
     const base = project(host);
     const real = performance.now();
@@ -189,7 +274,16 @@ export class BeltLayer {
         const width = c.canvas.clientWidth,
           height = c.canvas.clientHeight;
         const radius = here ? Math.min(115, width * 0.13, height * 0.24) : selected ? 11 : 8;
-        const color = !rock.left ? '#909fb2' : protectedAt(rock, time) ? cyan : selected ? gold : '#c8d6e5';
+        const installed = b.outposts?.some((s) => s.batch === b.batch && s.index === rock.index);
+        const color = installed
+          ? cyan
+          : !rock.left
+            ? '#909fb2'
+            : protectedAt(rock, time)
+              ? cyan
+              : selected
+                ? gold
+                : '#c8d6e5';
         this.hits.push({ index: rock.index, x, y });
         c.save();
         c.translate(x, y);
@@ -252,7 +346,12 @@ export class BeltLayer {
           c.setLineDash([]);
         }
         const offset = here ? radius + 21 : radius + 17;
-        label(0, base && !here && y < base[1] ? -offset + 6 : offset, body.name, color);
+        label(
+          0,
+          base && !here && y < base[1] ? -offset + 6 : offset,
+          body.name + (installed ? ' · Outpost' : ''),
+          color,
+        );
         c.restore();
       }
     }

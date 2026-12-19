@@ -340,6 +340,7 @@ function Routes(props: Props & { filter?: Good; market: (port: PortId, good: Goo
   const pick = () => rows().find((r) => key(r) === selected()) ?? rows()[0];
   const issue = () => {
     if (state().service) return 'Remove the current route to assign a new one.';
+    if (state().shuttle) return 'Release this ship from its outpost first.';
     if (!ship().dockedAt) return 'Dock before assigning a route.';
     if (ship().dockedAt !== pick()?.from) return 'Move this ship to ' + PORTS[pick().from].name + ' to start here.';
     if (state().cargo.length) return 'Sell remaining cargo before assigning a route.';
@@ -631,10 +632,10 @@ function Performance(props: Props) {
             <dd>{money(total().heldCost)}</dd>
             <dt>In flight</dt>
             <dd>
-              {trade().fleet.filter((s) => s.trip).length} / {trade().fleet.length}
+              {trade().fleet.filter((s) => s.trip || s.shuttle?.flight).length} / {trade().fleet.length}
             </dd>
             <dt>Active routes</dt>
-            <dd>{trade().fleet.filter((s) => s.service && !s.service.paused).length}</dd>
+            <dd>{trade().fleet.filter((s) => s.shuttle || (s.service && !s.service.paused)).length}</dd>
           </dl>
         </div>
       </div>
@@ -656,11 +657,13 @@ function Performance(props: Props) {
                 <span>
                   {ship(s().index).name}
                   <small>
-                    {state(s().index).trip
-                      ? '→ ' + PORTS[state(s().index).trip!.to].name
-                      : ship(s().index).dockedAt
-                        ? PORTS[ship(s().index).dockedAt!].name
-                        : 'Belt run'}
+                    {state(s().index).shuttle
+                      ? 'Outpost ' + state(s().index).shuttle!.site
+                      : state(s().index).trip
+                        ? '→ ' + PORTS[state(s().index).trip!.to].name
+                        : ship(s().index).dockedAt
+                          ? PORTS[ship(s().index).dockedAt!].name
+                          : 'Belt run'}
                     {state(s().index).service?.paused ? ' · Paused' : state(s().index).service ? ' · Auto' : ''}
                   </small>
                 </span>

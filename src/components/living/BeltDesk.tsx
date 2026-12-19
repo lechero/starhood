@@ -5,6 +5,10 @@ import { SECONDS_PER_DAY as DAY } from '~/lib/astro/constants';
 import {
   BASE,
   BUYERS,
+  BUILD_PRICE,
+  keyOf,
+  siteId,
+  type OutpostCommand,
   HOLD,
   PER_TONNE,
   STAKE,
@@ -17,6 +21,7 @@ import {
   type BeltCommand,
   type Buyer,
 } from '~/lib/world/belt';
+import { buildIssue, findSite } from '~/lib/world/outposts';
 import { CAREER_RATES, type Career } from '~/lib/world/career';
 import { PORTS } from '~/lib/world/ports';
 import { marketsFor, terminalIndex, totalPrice, expectedStock } from '~/lib/world/trading';
@@ -41,7 +46,8 @@ export function BeltDesk(props: {
   choose: (index: number) => void;
   busy: string;
   message: string;
-  submit: (command: BeltCommand) => void;
+  submit: (command: BeltCommand | OutpostCommand) => void;
+  manage: (id: string) => void;
   close: () => void;
   rate: (index: number) => void;
   shipyard: () => void;
@@ -51,6 +57,9 @@ export function BeltDesk(props: {
   const trade = () => props.career.trade!;
   const belt = () => trade().belt;
   const run = () => belt()?.run;
+  const sites = () => belt()?.outposts ?? [];
+  const installed = () => belt() && findSite(belt()!);
+  const issue = () => buildIssue(belt()!, props.time, props.career.credits);
   const [more, expand] = createSignal(false);
   const [pilot, select] = createSignal('');
   const [goal, target] = createSignal(6);
@@ -228,6 +237,13 @@ export function BeltDesk(props: {
           {props.busy || props.message}
         </p>
       </Show>
+      <Show when={sites().length}>
+        <button type="button" class="site-link" onClick={() => props.manage(keyOf(installed() ?? sites().at(-1)!))}>
+          <Glyph name="industry" size={18} />
+          <strong>Outposts · {sites().length}</strong>
+          <span>{sites().reduce((n, s) => n + s.stock, 0)} t stored ↗</span>
+        </button>
+      </Show>
       <Show when={!run()}>
         <Show when={belt()?.receipt}>
           {(sale) => (
@@ -265,7 +281,13 @@ export function BeltDesk(props: {
                     >
                       <b>{c().name}</b>
                       <span>{(c().distance / 1e6).toFixed(2)} M km</span>
-                      <small>{c().rock.left ? c().reserve : 'Depleted'}</small>
+                      <small>
+                        {sites().some((s) => keyOf(s) === siteId(b().batch, c().rock.index))
+                          ? 'Outpost'
+                          : c().rock.left
+                            ? c().reserve
+                            : 'Depleted'}
+                      </small>
                     </button>
                   )}
                 </For>
@@ -367,7 +389,7 @@ export function BeltDesk(props: {
                   <>
                     <div class="lv-net">
                       <span>Ore reserve</span>
-                      <b>{c().reserve}</b>
+                      <b>{installed() ? 'Transferred to outpost' : c().reserve}</b>
                     </div>
                     <Show
                       when={c().rock.staked !== null}
@@ -382,10 +404,34 @@ export function BeltDesk(props: {
                       }
                     >
                       <div class="belt-rights">
-                        {protectedAt(c().rock, props.time)
-                          ? 'Exclusive · ' + span(c().rock.staked! + STAKE - props.time) + ' left'
-                          : 'Open claim · rivals can mine'}
+                        {installed()
+                          ? 'Outpost secured · permanent claim'
+                          : protectedAt(c().rock, props.time)
+                            ? 'Exclusive · ' + span(c().rock.staked! + STAKE - props.time) + ' left'
+                            : 'Open claim · rivals can mine'}
                       </div>
+                      <Show when={!installed() && left() && !working() && protectedAt(c().rock, props.time)}>
+                        <div class="belt-build">
+                          <strong>Automate this claim</strong>
+                          <small>
+                            Build in 12 h. Secure the remaining ore, drill 2 t/day into 12 t of storage and assign
+                            haulers. This replaces manual mining here.
+                          </small>
+                          <button
+                            type="button"
+                            class="lv-button"
+                            disabled={!!props.busy || !!issue()}
+                            onClick={() =>
+                              props.submit({ kind: 'outpost', action: 'build', index: r().index, batch: belt()!.batch })
+                            }
+                          >
+                            Build outpost · {money(BUILD_PRICE)}
+                          </button>
+                          <Show when={issue()}>
+                            <small>{issue()}</small>
+                          </Show>
+                        </div>
+                      </Show>
                       <Show
                         when={working()}
                         fallback={
@@ -444,7 +490,12 @@ export function BeltDesk(props: {
                         </div>
                       </Show>
                     </Show>
-                    <Show when={!left()}>
+                    <Show when={installed()}>
+                      <p class="lv-note">
+                        The outpost runs independently. Return this Prospector or deliver any ore already on board.
+                      </p>
+                    </Show>
+                    <Show when={!left() && !installed()}>
                       <p class="lv-note">Deposit exhausted.</p>
                     </Show>
                     <Show

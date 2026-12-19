@@ -1,7 +1,7 @@
 import { productionLines } from '../economy/production';
 import { GOODS, shortage, transponders, type Good } from '../economy/traffic';
 import { portId } from './fleet';
-import { marketsFor, type TradeSave, type Trip } from './trading';
+import { cargoPlan, marketsFor, type TradeSave, type Trip } from './trading';
 
 const roster = transponders();
 
@@ -10,18 +10,27 @@ export interface FreightFlow {
   owner?: string;
   good: Good;
   tonnes: number;
-  plan: Trip;
+  plan: Pick<Trip, 'from' | 'to' | 'arrival'>;
+  outpost?: string;
 }
 
 // Only cargo actually underway belongs on the map. A manually flown
 // load is visible but does not close demand until its captain sells it.
 export function industryReport(save: TradeSave) {
   const flows: FreightFlow[] = save.routes.map((r) => ({ ship: r.id, good: r.good, tonnes: r.tonnes, plan: r.plan }));
-  for (const [i, s] of save.fleet.entries())
-    if (s.trip) {
+  for (const [i, s] of save.fleet.entries()) {
+    const plan = cargoPlan(s);
+    if (plan)
       for (const load of s.cargo)
-        flows.push({ ship: roster.length + 1 + i, owner: s.id, good: load.good, tonnes: load.tonnes, plan: s.trip });
-    }
+        flows.push({
+          ship: roster.length + 1 + i,
+          owner: s.id,
+          good: load.good,
+          tonnes: load.tonnes,
+          plan,
+          outpost: s.shuttle?.site,
+        });
+  }
   flows.sort((a, b) => a.plan.arrival - b.plan.arrival);
   const stations = marketsFor(save).map((bins, index) => {
     const id = portId(index);

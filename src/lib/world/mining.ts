@@ -14,6 +14,9 @@ import { Propagator } from '../flight/propagator';
 import { PULSE_COOLDOWN, transmit } from '../flight/sensors';
 import {
   BASE,
+  DRILL_TIME,
+  STORAGE,
+  type OreShip,
   BUYERS,
   HOLD,
   PER_TONNE,
@@ -35,17 +38,20 @@ const base = terminals[terminalIndex(BASE)];
 
 // Only workers solve flights. Persist two burn vectors and
 // their boundaries, never a second copy of the position samples.
-function transfer(
+export function transfer(
   id: string,
   epoch: number,
   batch: number,
   run: Pick<Run, 'index' | 'port' | 'flight' | 'fuel' | 'tonnes'>,
   time: number,
+  hull: OreShip | 'Prospector' = 'Prospector',
+  startPort: number = terminalIndex(BASE),
+  maxDrive = 3,
 ) {
   const { body } = deposit(id, epoch, batch, run.index);
   const system = { ...livingSol, bodies: [...livingSol.bodies, body] };
   const cursor = new Propagator(system, epoch);
-  const from = run.port ? { body: body.id, slot: 0 } : base;
+  const from = run.port ? { body: body.id, slot: 0 } : terminals[startPort];
   const to = run.port ? terminals[terminalIndex(run.port)] : { body: body.id, slot: 0 };
   const at = run.flight?.at ?? time;
   const order: Order = {
@@ -58,7 +64,7 @@ function transfer(
     drive: run.flight?.drive ?? 1,
     longCoast: true,
     fuel: run.flight?.startFuel ?? run.fuel,
-    mass: profile('Prospector', run.tonnes),
+    mass: profile(hull, run.tonnes),
     // A weightless target has no parking orbit. Try departures six hours
     // apart while holding a fixed offset from the moving rock.
     parkingPeriod: run.port ? 2 * DAY : undefined,
@@ -67,11 +73,11 @@ function transfer(
   if (run.flight) return resumeStationCourse(cursor, order, run.flight);
   // Heavy outbound loads may need a slower coast. Varying the flight
   // duration also changes where Mercury will be at rendezvous.
-  const options =
-    run.port && run.port !== BASE
-      ? [{ drive: 2 }, { drive: 3 }, { drive: 1 }, { drive: 2, cruiseKmS: 46 }, { drive: 2, cruiseKmS: 34 }]
-      : [{ drive: 1 }, { drive: 2 }, { drive: 3 }];
+  const options = (run.port ? run.port !== BASE : startPort !== terminalIndex(BASE))
+    ? [{ drive: 2 }, { drive: 3 }, { drive: 1 }, { drive: 2, cruiseKmS: 46 }, { drive: 2, cruiseKmS: 34 }]
+    : [{ drive: 1 }, { drive: 2 }, { drive: 3 }];
   for (const option of options) {
+    if (option.drive > maxDrive) continue;
     try {
       return planCourse(system, { ...order, ...option });
     } catch (e) {
@@ -113,7 +119,7 @@ export function previewRun(p: MiningPreview) {
   return haul ? { seconds: haul.arrival - at, fuel: haul.startFuel - haul.fuelUsed } : null;
 }
 
-function pack(course: Course) {
+export function packBurns(course: Course) {
   const { departure, cutoff, brake, arrival, outbound, inbound, startFuel } = course;
   return {
     at: course.samples[0].elapsed,
@@ -175,6 +181,7 @@ export class Mining {
       pulse: now,
       claims,
       listeners,
+      outposts: old?.outposts,
       loanUsed: old?.loanUsed ?? false,
       receipt: old?.receipt ?? null,
       run: null,
@@ -206,7 +213,7 @@ export class Mining {
       const course = transfer(this.id, this.epoch, b.batch, next, now);
       if (!course) return 'No safe approach. Select another rock or try a later launch.';
       this.course = course;
-      next.flight = pack(course);
+      next.flight = packBurns(course);
       b.run = next;
       if (!order.shipId) b.loanUsed = true;
       return 'Prospector departing Vesta. Matching the asteroid’s speed at arrival.';
@@ -238,7 +245,7 @@ export class Mining {
       const course = transfer(this.id, this.epoch, b.batch, { ...run, port: order.port }, now);
       if (!course) return 'No safe transfer with this load. Try another buyer or a later window.';
       this.course = course;
-      Object.assign(run, { phase: 'haul', flight: pack(course), port: order.port, cutAt: null });
+      Object.assign(run, { phase: 'haul', flight: packBurns(course), port: order.port, cutAt: null });
       return 'Rig secured. Departing for ' + PORTS[order.port].name + ' with ' + run.tonnes + ' t of ore.';
     }
     return 'Check the claim, remaining reserve and hold space.';
@@ -250,6 +257,7 @@ export class Mining {
     return Math.min(
       this.course?.arrival ?? Infinity,
       b.run?.cutAt ?? Infinity,
+      ...(b.outposts ?? []).map((site) => site.next ?? Infinity),
       ...b.claims.map((r) => (r.left ? r.rivalAt : Infinity)),
     );
   }
@@ -267,6 +275,12 @@ export class Mining {
       run.phase = run.port ? 'sale' : 'alongside';
       message = run.port ? 'Docked at ' + PORTS[run.port].name + '.' : 'Velocity matched. Ready for a close survey.';
     }
+    for (const site of b.outposts ?? []) {
+      if (site.next !== now) continue;
+      site.remaining--;
+      site.stock++;
+      site.next = site.remaining && site.stock < STORAGE ? now + DRILL_TIME : null;
+    }
     for (const rock of b.claims) {
       const here = run?.index === rock.index ? run : null;
       if (here?.cutAt === now) {
@@ -279,7 +293,12 @@ export class Mining {
         if (!protectedAt(rock, now)) rock.left--;
         rock.rivalAt += DAY;
       }
-      if (!rock.left && here?.phase === 'alongside' && (here.cutAt !== null || message)) {
+      if (
+        !rock.left &&
+        !b.outposts?.some((s) => s.batch === b.batch && s.index === rock.index) &&
+        here?.phase === 'alongside' &&
+        (here.cutAt !== null || message)
+      ) {
         here.cutAt = null;
         message = 'Deposit exhausted · ' + here.tonnes + ' t aboard.';
       }

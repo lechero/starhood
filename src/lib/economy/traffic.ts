@@ -1,4 +1,6 @@
-import { SECONDS_PER_DAY as DAY } from '../astro/constants';
+import { orbitPosition, type Vec3 } from '../astro/kepler';
+import type { Orbit } from '../astro/types';
+import { AU_KM, SECONDS_PER_DAY as DAY } from '../astro/constants';
 import { type Course, stationOrbitAt, sampleCourse } from '../flight/navigation';
 import { type Propagator } from '../flight/propagator';
 import { type Class, registry, isMerchant } from '../flight/registry';
@@ -102,6 +104,8 @@ const fleet: [Class, number][] = [
 export interface Broadcast {
   /** Player ships can share a berth but remain individually selectable. */
   owned?: boolean;
+  /** A loading berth at a moving Belt outpost. */
+  anchorage?: Orbit;
   id: number;
   name: string;
   hull: Class;
@@ -182,6 +186,10 @@ export function berth(gravity: Propagator, port: number, time: number, patrol?: 
 
 export function locationAt(gravity: Propagator, ship: Broadcast, time: number) {
   if (ship.course) return sampleCourse(ship.course, time);
+  if (ship.anchorage) {
+    const p = orbitPosition(ship.anchorage, gravity.epoch + time / DAY);
+    return { position: p.map((x) => x * AU_KM) as Vec3, velocity: [0, 0, 0] as Vec3 };
+  }
   const dock = berth(gravity, ship.from, time, ship.patrol ? ship.id : undefined);
   return { position: dock.position, velocity: dock.orbitalVelocity };
 }
