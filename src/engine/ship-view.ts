@@ -32,6 +32,7 @@ import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import {
   dialRadius,
   drawTactical,
+  HULL_RANGE,
   markerSize,
   scopeContext,
   smooth,
@@ -234,6 +235,12 @@ export function shipView(
   const close = { azimuth: 0.68, polar: 1.1, distance: 1 };
   const cinema = { azimuth: 0, polar: Math.PI / 2, distance: 1 };
   const wide = { azimuth: 0, polar: 1, distance: PULSE_RANGE };
+  // Remember the last dial setting for both a shortcut and a continuous zoom.
+  let returnRange = PULSE_RANGE;
+  const hullFocused = () => mode === 'tactical' && Math.round(input.requestedDistance) < PD_RANGE;
+  function toggleHull() {
+    if (mode === 'tactical') input.zoomTo(hullFocused() ? returnRange : HULL_RANGE);
+  }
   const poses = { ship: close, cinematic: cinema, tactical: wide, solar: wide };
   let solarDistance = SOLAR_FIT;
   function switchCamera(next: ShipCamera) {
@@ -247,7 +254,7 @@ export function shipView(
     // Refit on entry without changing the outgoing chart during a reversal.
     if (next === 'solar' && solarTransition === 0) solarDistance = SOLAR_FIT;
     mode = next;
-    input.minDistance = next === 'solar' ? SOLAR_MIN : next === 'tactical' ? PD_RANGE : 0.65;
+    input.minDistance = next === 'solar' ? SOLAR_MIN : next === 'tactical' ? HULL_RANGE : 0.65;
     input.maxDistance = next === 'solar' ? SOLAR_MAX : next === 'tactical' ? PULSE_RANGE * 2 : 3.5;
     input.zoomSpeed = next === 'tactical' ? 2 : 1;
     input.setAngles(pose.azimuth, pose.polar);
@@ -327,6 +334,12 @@ export function shipView(
     return hits.find((p) => Math.abs(p.x - x) <= p.w / 2 && Math.abs(p.y - y) <= p.h / 2);
   }
   function pick(event: MouseEvent) {
+    if (mode === 'tactical') {
+      const box = scope.getBoundingClientRect();
+      const distance = Math.hypot(event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2);
+      if (distance <= Math.max(22, box.width * 0.015)) toggleHull();
+      return;
+    }
     const hit = hitAt(event);
     if (hit) select(hit.id);
   }
@@ -339,6 +352,8 @@ export function shipView(
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   return {
     reset,
+    hullFocused,
+    toggleHull,
     zoom: (factor: number) => input.zoomBy(factor ** (mode === 'tactical' ? 3 : mode === 'solar' ? 2 : 1)),
     fitRange(km: number) {
       if (mode === 'tactical') input.zoomTo(km);
@@ -367,6 +382,7 @@ export function shipView(
         if (next === 'tactical') input.zoomTo(linear ? QUIET_RANGE : PULSE_RANGE);
       }
       const moving = input.update(reduced.matches ? 10 : dt);
+      if (next === 'tactical' && !hullFocused()) returnRange = input.requestedDistance;
       const fw = frame.clientWidth,
         fh = frame.clientHeight;
       if (!fw || !fh) return false;
@@ -420,10 +436,13 @@ export function shipView(
       const ease = first || reduced.matches ? 1 : 1 - Math.exp(-dt * 7);
       physical.slerp(attitude.orientation, ease);
       // The scope and hull use the same bearing with no pitch, bank or lag.
-      ship.quaternion
-        .copy(physical)
-        .slerp(attitude.orientation, film * handoff)
-        .slerp(overheadPose(s.heading, level), blend);
+      overheadPose(s.heading, level);
+      if (blend === 1) ship.quaternion.copy(level);
+      else
+        ship.quaternion
+          .copy(physical)
+          .slerp(attitude.orientation, film * handoff)
+          .slerp(level, blend);
       maneuverJets(flight, s.state.elapsed, 1 - blend);
       // Hold the camera through the flip. Near a world, bring its limb into view.
       if (flight) {
@@ -476,8 +495,9 @@ export function shipView(
       if (blend > 0) {
         // Rotate along the shortest arc and dolly out logarithmically.
         zenith.setFromAxisAngle(north, dial.angle);
-        camera.quaternion.slerp(zenith, blend);
-        const shipSize = Math.max(24, dial.radius * (0.32 - 0.12 * smooth(linearMix)));
+        if (blend === 1) camera.quaternion.copy(zenith);
+        else camera.quaternion.slerp(zenith, blend);
+        const shipSize = dial.shipSize;
         const height = (focal * (236 / 360)) / (solar ? mixScale(shipSize, solar.size, solarMix) : shipSize);
         camera.position.set(0, 0, mixScale(r, height, blend)).applyQuaternion(camera.quaternion);
       }

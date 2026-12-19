@@ -128,12 +128,7 @@
   .sd .sd-modes button { font-size:12px; padding-inline:5px; }
   .sd-inner { display:none; }
 }
-@media (max-width:950px) {
-  .sd[data-speed] .sd-open { top:72px; }
-}
 @media (max-width:680px) {
-  .sd[data-speed] .sd-window { top:134px; bottom:calc(var(--bottom) + var(--pad) + 20px); }
-  .sd[data-speed] .sd-open { top:68px; }
   .sd-speed small svg {display:none;}
 }
 @media (max-width: 535px), (max-height:600px) {
@@ -144,8 +139,6 @@
 @media (max-height:600px) and (min-width:500px) {
   .sd .sd-speed small { font-size:8px; letter-spacing:0; }
   .sd-speed small svg { display:none; }
-  .sd[data-speed] .sd-window { inset:55px var(--pad) calc(var(--bottom) + 12px) 154px; }
-  .sd[data-speed] .sd-open {top:92px; left:8px; right:auto; font-size:11px; padding:4px 8px; gap:6px;}
 }
 
 .sp-summary {
@@ -230,6 +223,5 @@
   .sp-frames button {flex-direction:column;gap:0;}
 }
 @media (max-width:370px) {
-  .sd[data-speed] .sd-window { top:120px; }
   .sd .sd-modes button[aria-label=Speed],.sd .sd-modes button[aria-label=Cinematic] { min-width:24px; padding-inline:3px; }
 }

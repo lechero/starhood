@@ -20,6 +20,7 @@ import { SpeedView } from './SpeedView';
 import { ShipStore } from './ship-store';
 import './ship.css';
 import './speed.css';
+import './ship-mobile.css';
 
 const phases = {
   parked: 'In orbit',
@@ -81,6 +82,9 @@ export function ShipDeck() {
   const [orbits, setOrbits] = createSignal(true);
   const [labels, setLabels] = createSignal(true);
   const [panelOpen, setPanelOpen] = createSignal(false);
+  const [detailsOpen, setDetailsOpen] = createSignal(false);
+  const [menuOpen, setMenuOpen] = createSignal(false);
+  const [hullZoom, setHullZoom] = createSignal(false);
   const [layers, setLayers] = createStore({
     ship: { grid: false, destination: true, stars: true },
     cinematic: { grid: false, destination: false, stars: true },
@@ -132,6 +136,7 @@ export function ShipDeck() {
     if (mode() === next && next !== 'course' && next !== 'speed') view?.reset();
     setMode(next);
     setPanelOpen(false);
+    setDetailsOpen(false);
     wake();
   }
   function tick(time: number) {
@@ -165,6 +170,7 @@ export function ShipDeck() {
         grid: layers[closeMode()].grid,
         stars: layers[closeMode()].stars,
       });
+    if (active === 'tactical' && view) setHullZoom(view.hullFocused());
     if (moving || current.previewPlaying || !current.paused) wake();
     else last = 0;
   }
@@ -259,8 +265,11 @@ export function ShipDeck() {
       });
     const key = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (open()) setOpen(false);
+        if (menuOpen()) setMenuOpen(false);
+        else if (open()) setOpen(false);
         else if (panelOpen()) setPanelOpen(false);
+        else if (detailsOpen()) setDetailsOpen(false);
+        else if (tactical() && hullZoom()) view?.toggleHull();
         else if (preview() || (planning() && s().phase !== 'parked')) cancel();
         else camera(solar() ? 'tactical' : 'ship');
       }
@@ -298,7 +307,9 @@ export function ShipDeck() {
       aria-label="Ship flight deck"
       onPointerDown={(event) => {
         if (panelOpen() && !event.target.closest('.sd-ranges, .sd-range-button')) setPanelOpen(false);
+        if (detailsOpen() && !event.target.closest('.sd-console')) setDetailsOpen(false);
       }}
+      data-menu={menuOpen()}
       data-plan={!!snapshot() && planning()}
       data-map={!!snapshot() && (courseView() || speedView())}
       data-speed={speedView()}
@@ -311,6 +322,17 @@ export function ShipDeck() {
           {saveError()}
         </p>
       </Show>
+      <button
+        class="sd-menu"
+        aria-label="Starhood navigation"
+        aria-expanded={menuOpen() ? 'true' : 'false'}
+        onClick={() => setMenuOpen(!menuOpen())}
+      >
+        <Glyph name="orbit" size={23} />
+      </button>
+      <Show when={menuOpen()}>
+        <button class="sd-menu-shade" aria-label="Close Starhood navigation" onClick={() => setMenuOpen(false)} />
+      </Show>
       <canvas
         ref={(el) => (canvas = el)}
         class="sd-space"
@@ -319,7 +341,7 @@ export function ShipDeck() {
           solar()
             ? 'Inner Solar view. Drag to rotate, zoom in for Tactical, or select a reachable planet.'
             : tactical()
-              ? 'Tactical view of Vega. Drag to turn, scroll or pinch to zoom.'
+              ? 'Tactical view of Vega. Drag to turn, scroll or pinch to zoom. Tap the center to switch between the hull and the dial.'
               : 'Vega in Sol. Drag to orbit, scroll to zoom, or use arrows and plus or minus.'
         }
       />
@@ -568,6 +590,15 @@ export function ShipDeck() {
                 </Show>
               </Show>
               <Show when={tactical()}>
+                <button
+                  class="sd-hull"
+                  aria-pressed={hullZoom() ? 'true' : 'false'}
+                  title={hullZoom() ? 'Return to tactical range' : 'Zoom to the hull from above'}
+                  onClick={() => view?.toggleHull()}
+                >
+                  <Glyph name="ship" size={15} />
+                  {hullZoom() ? 'Dial' : 'Hull'}
+                </button>
                 <div class="sd-projection" role="group" aria-label="Range scale">
                   <button
                     aria-pressed={!linear() ? 'true' : 'false'}
@@ -624,13 +655,15 @@ export function ShipDeck() {
         <Show when={planning()}>
           <button
             class="sd-open"
+            title="In Reach"
+            aria-label={'In Reach · ' + targets().length + ' destinations'}
             aria-expanded={open() ? 'true' : 'false'}
             onClick={() => {
               setPanelOpen(false);
               setOpen(!open());
             }}
           >
-            <Glyph name="radar" /> In Reach <span>{targets().length}</span>
+            <Glyph name="radar" /> <b class="sd-open-label">In Reach</b> <span>{targets().length}</span>
           </button>
           <Show when={open()}>
             <button class="sd-shade" aria-label="Dismiss navigation" onClick={() => setOpen(false)} />
@@ -716,7 +749,7 @@ export function ShipDeck() {
           </aside>
         </Show>
 
-        <section class="sd-console" aria-label="Course controls">
+        <section class="sd-console" aria-label="Course controls" data-expanded={detailsOpen()} data-docked={docked()}>
           <div class="sd-route">
             <Planet id={s().target} />
             <div>
@@ -725,12 +758,21 @@ export function ShipDeck() {
               </small>
               <h2>
                 <Show when={!docked()}>
-                  {name(s().course?.origin ?? s().reference)} <Glyph name="right" />
+                  <span class="sd-origin">{name(s().course?.origin ?? s().reference)}</span>
+                  <Glyph name="right" />
                 </Show>
                 {name(s().target)}
               </h2>
-              <span>{station()}</span>
+              <span class="sd-station">{station()}</span>
             </div>
+            <button
+              class="sd-details"
+              aria-label={detailsOpen() ? 'Collapse course details' : 'Expand course details'}
+              aria-expanded={detailsOpen() ? 'true' : 'false'}
+              onClick={() => setDetailsOpen(!detailsOpen())}
+            >
+              <Glyph name={detailsOpen() ? 'down' : 'up'} size={16} />
+            </button>
           </div>
           <Show
             when={s().course}
@@ -744,7 +786,7 @@ export function ShipDeck() {
               <Show
                 when={planning() || docked()}
                 fallback={
-                  <div class="sd-progress">
+                  <div class="sd-progress" style={{ '--percent': playhead(course(), s().state.elapsed) * 100 + '%' }}>
                     <div>
                       <strong>{phases[phase()]}</strong> {nextEvent(course(), phase(), s().state.elapsed)}
                       <b>{duration(course().arrival - s().state.elapsed)} left</b>
@@ -757,7 +799,6 @@ export function ShipDeck() {
                       aria-label="Flight progress"
                       disabled={!preview()}
                       value={playhead(course(), s().state.elapsed)}
-                      style={{ '--percent': playhead(course(), s().state.elapsed) * 100 + '%' }}
                       onInput={(e) => {
                         session.seek(e.currentTarget.valueAsNumber);
                         refresh(false);
@@ -797,16 +838,16 @@ export function ShipDeck() {
                   Cancel
                 </button>
               </Show>
-              <button class="sd-secondary" disabled={!s().course} onClick={pause}>
-                <PlayIcon /> Preview
+              <button class="sd-secondary sd-preview" aria-label="Preview" disabled={!s().course} onClick={pause}>
+                <PlayIcon /> <span>Preview</span>
               </button>
               <button class="sd-primary" disabled={!s().course} onClick={execute}>
                 Execute course <Glyph name="right" />
               </button>
             </Show>
             <Show when={preview()}>
-              <button class="sd-secondary" onClick={cancel}>
-                Exit preview
+              <button class="sd-secondary sd-exit" aria-label="Exit preview" onClick={cancel}>
+                Exit <span>preview</span>
               </button>
               <button
                 class="sd-secondary"
