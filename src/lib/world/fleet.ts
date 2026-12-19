@@ -36,8 +36,8 @@ export type Stop = Schedule['stops'][number];
 
 export function optionsFor(from: PortId, to: PortId) {
   const source = terminals[terminalIndex(from)].rates;
-  const buyer = terminals[terminalIndex(to)].rates;
-  return GOODS.filter((g) => (source[g] ?? 0) > 0 && (buyer[g] ?? 0) < 0);
+  const buyer = terminals[terminalIndex(to)];
+  return GOODS.filter((g) => (source[g] ?? 0) > 0 && ((buyer.rates[g] ?? 0) < 0 || buyer.yardImports?.includes(g)));
 }
 export function routeIssue(config: Schedule, hull: Hull, drive: number) {
   if (!v.is(scheduleSchema, config) || config.limit > registry[hull].hold || config.drive > drive)

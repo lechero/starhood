@@ -1,5 +1,8 @@
 import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 
+import { IndustryLayer } from '~/engine/industry-layer';
+import { industryReport, type IndustryFilter } from '~/lib/world/industry';
+import { IndustryDesk, IndustryKey } from './IndustryDesk';
 import { TradeChart } from '~/engine/trade-chart';
 import { freightOverlay } from '~/engine/freight-overlay';
 import { FleetDesk, type FleetView } from './FleetDesk';
@@ -103,10 +106,46 @@ export function LivingSol() {
   const [failure, setFailure] = createSignal('');
   const [security, setSecurity] = createSignal<PortSecurity[]>([]);
   const [port, setPort] = createSignal<PortId | null>(null);
-  const [panel, setPanel] = createSignal<'captain' | 'powers' | 'port' | 'trade' | 'fleet' | 'traffic' | 'jobs' | null>(
-    typeof window !== 'undefined' && window.innerWidth < 760 ? null : 'trade',
-  );
+  const [panel, setPanel] = createSignal<
+    'captain' | 'powers' | 'port' | 'trade' | 'fleet' | 'traffic' | 'industry' | 'jobs' | null
+  >(typeof window !== 'undefined' && window.innerWidth < 760 ? null : 'trade');
   const [listOpen, setListOpen] = createSignal<boolean | null>(null);
+  const [commodity, filter] = createSignal<IndustryFilter>('All');
+  const [facility, highlight] = createSignal<PortId | null>(null);
+  const [expanded, expand] = createSignal(false);
+  const industrial = () => panel() === 'industry';
+  const network = createMemo(() => {
+    const save = industrial() ? career()?.trade : null;
+    return save ? industryReport(save) : null;
+  });
+  const layer = createMemo(() => {
+    const report = network();
+    return report ? { report, good: commodity(), port: facility() } : null;
+  });
+  const inspectStation = (id: PortId | null) => {
+    highlight(id);
+    expand(true);
+    detail?.scrollTo(0, 0);
+  };
+  const economy = new IndustryLayer(inspectStation);
+  createEffect(layer, (v) => {
+    economy.view = v;
+  });
+  function toggleIndustry() {
+    if (industrial()) {
+      setPanel(null);
+      return;
+    }
+    setListOpen(null);
+    setPanel('industry');
+    highlight(null);
+    filter('All');
+    expand(false);
+    inspect(0);
+    detail?.scrollTo(0, 0);
+    if (chartOpen()) chart?.reset();
+    else engine()?.resetView();
+  }
   const [notice, setNotice] = createSignal('');
   const [squadron, setSquadron] = createSignal<string | null>(null);
   /** The last word from the contract desk, and what just happened to a job. */
@@ -371,7 +410,11 @@ export function LivingSol() {
             onPick: pickBody,
             onPickStar() {},
           });
-          removeOverlay = instance.addOverlay(forces.overlay(forcesCanvas, selectSquadron));
+          const patrols = forces.overlay(forcesCanvas, selectSquadron);
+          removeOverlay = instance.addOverlay({
+            pick: (x, y) => !economy.view && !!patrols.pick?.(x, y),
+            draw: (w, h, project, visible, jd) => patrols.draw(w, h, project, visible && !economy.view, jd),
+          });
           setEngine(instance);
           requestAnimationFrame(() => requestAnimationFrame(() => (canvas.dataset.live = '')));
         })
@@ -431,7 +474,7 @@ export function LivingSol() {
     () => market(),
     (world) => {
       if (!world) return;
-      const instance = new TradeChart(map, world, track);
+      const instance = new TradeChart(map, world, track, economy);
       chart = instance;
       if (world.ships[world.player - 1].course) frameTrip(world);
       return () => {
@@ -444,7 +487,7 @@ export function LivingSol() {
     () => [engine(), market(), chartOpen()] as const,
     ([view, world, flat]) => {
       if (!view || !world || flat) return;
-      view.setTraffic({ ...freightOverlay(overlay, world, track, world.player), advance: () => world.jd });
+      view.setTraffic({ ...freightOverlay(overlay, world, track, world.player, economy), advance: () => world.jd });
       return () => view.setTraffic(null);
     },
   );
@@ -463,6 +506,10 @@ export function LivingSol() {
   };
   function pickBody(id: string) {
     const at = portAtBody(id);
+    if (industrial()) {
+      if (at) inspectStation(at);
+      return;
+    }
     if (at) return selectPort(at);
     setPort(null);
     engine()?.setFocus(id);
@@ -516,14 +563,16 @@ export function LivingSol() {
   };
 
   return (
-    <main class="sh-viewer lv-viewer absolute inset-0 overflow-hidden">
+    <main class={['sh-viewer lv-viewer absolute inset-0 overflow-hidden', { 'ind-active': industrial() }]}>
       <div
         ref={(el) => (viewport = el)}
         tabindex="0"
         role="application"
         aria-label="3D view of the living Sol and its ports. Drag to rotate, scroll to zoom."
-        class="absolute inset-0 cursor-grab touch-none outline-none active:cursor-grabbing"
-        onPointerDown={closePanels}
+        class="lv-scene absolute inset-0 cursor-grab touch-none outline-none active:cursor-grabbing"
+        onPointerDown={() => {
+          if (!industrial()) closePanels();
+        }}
       >
         <div ref={(el) => (labels = el)} class="pointer-events-none absolute inset-0 overflow-hidden" />
       </div>
@@ -576,6 +625,18 @@ export function LivingSol() {
               </div>
             </Show>
 
+            <Show when={layer()}>
+              {(v) => (
+                <IndustryKey
+                  view={v()}
+                  filter={(g) => {
+                    filter(g);
+                    highlight(null);
+                    detail?.scrollTo(0, 0);
+                  }}
+                />
+              )}
+            </Show>
             <aside class={['sh-list', { 'is-open': listOpen() === true, 'is-closed': listOpen() === false }]}>
               <PortList
                 security={security()}
@@ -650,6 +711,40 @@ export function LivingSol() {
             </div>
 
             <div class="sh-detail" ref={(el) => (detail = el)}>
+              <Show when={layer()}>
+                {(v) => (
+                  <IndustryDesk
+                    view={v()}
+                    tick={c().trade!.production}
+                    time={elapsed()}
+                    docked={c().ships[index()].dockedAt}
+                    filter={(g) => {
+                      filter(g);
+                      highlight(null);
+                      expand(false);
+                      detail?.scrollTo(0, 0);
+                    }}
+                    select={inspectStation}
+                    expanded={expanded()}
+                    expand={() => {
+                      expand(!expanded());
+                      detail?.scrollTo(0, 0);
+                    }}
+                    onClose={() => setPanel(null)}
+                    onTrade={(id) => {
+                      setDestination(id);
+                      setPanel('trade');
+                    }}
+                    onYard={(id) => showFleet('yard', id)}
+                    onTrack={(id) => {
+                      setPanel(null);
+                      track(id);
+                      setChartOpen(true);
+                      chart?.focus();
+                    }}
+                  />
+                )}
+              </Show>
               <Show when={panel() === 'fleet'}>
                 <Show when={market() && c().trade} fallback={<section class="panel lv-card">Opening fleet…</section>}>
                   <FleetDesk
@@ -790,11 +885,39 @@ export function LivingSol() {
             </div>
 
             <div class="lv-nav panel">
-              <button type="button" aria-pressed={!chartOpen() ? 'true' : 'false'} onClick={() => setChartOpen(false)}>
+              <button
+                type="button"
+                aria-pressed={!chartOpen() ? 'true' : 'false'}
+                onClick={() => {
+                  setChartOpen(false);
+                  if (industrial()) {
+                    engine()?.resetView();
+                    expand(false);
+                  }
+                }}
+              >
                 3D
               </button>
-              <button type="button" aria-pressed={chartOpen() ? 'true' : 'false'} onClick={() => setChartOpen(true)}>
+              <button
+                type="button"
+                aria-pressed={chartOpen() ? 'true' : 'false'}
+                onClick={() => {
+                  setChartOpen(true);
+                  if (industrial()) {
+                    chart?.reset();
+                    expand(false);
+                  }
+                }}
+              >
                 Chart
+              </button>
+              <button
+                type="button"
+                class="ind-toggle"
+                aria-pressed={industrial() ? 'true' : 'false'}
+                onClick={toggleIndustry}
+              >
+                <Glyph name="industry" size={16} /> Economy
               </button>
               <button
                 type="button"

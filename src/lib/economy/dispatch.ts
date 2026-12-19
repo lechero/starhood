@@ -4,6 +4,7 @@ import { NoCourseError, planCourse, stationAt, type Order } from '../flight/navi
 import { Propagator, subtract } from '../flight/propagator';
 import { registry } from '../flight/registry';
 import { livingSol } from '../world/system';
+import { produce } from './production';
 import { profile } from './delivery';
 import {
   createMarkets,
@@ -127,6 +128,10 @@ export class Exchange {
     return ship;
   }
 
+  protected runShift() {
+    this.markets.forEach((bins, i) => produce(i, bins));
+  }
+
   // This world runs ahead of playback in the worker. Step to the next event,
   // processing simultaneous arrivals before production and the next auction.
   step(): Frame {
@@ -148,8 +153,7 @@ export class Exchange {
     }
     if (this.time === this.nextTick) {
       this.nextTick += DAY / 4;
-      for (const bins of this.markets)
-        for (const b of bins) b.stock = Math.min(2 * b.target, Math.max(0, b.stock + b.rate / 4));
+      this.runShift();
     }
     if (this.time === this.nextDispatch) {
       // Seed a few genuine flights before the opening date, then open a

@@ -3,6 +3,7 @@ import { SECONDS_PER_DAY as DAY } from '../astro/constants';
 import { registry } from '../flight/registry';
 import { sampleCourse } from '../flight/navigation';
 import { newCareer, parseCareer, type Career } from './career';
+import { industryReport } from './industry';
 import { LivingMarket } from './market';
 import { defaultRoute, hullPrice, routeIssue, type Hull } from './fleet';
 import { expectedStock, marketsFor, totalPrice } from './trading';
@@ -55,6 +56,31 @@ describe('the captain’s shipyard', () => {
     expect(m.advance(0, buy()).career.ships).toHaveLength(2);
   });
 
+  it('uses one ready hull, builds its replacement from local supplies and carries work across reloads', () => {
+    const m = restore({ ...opening, credits: 60000 });
+    const sale = m.advance(0, buy()).career;
+    const second = buy('Courier', 'Firefly II');
+    expect(m.advance(0, second).career.ships).toHaveLength(2);
+    const dock = m.markets[1];
+    const metals = dock.find((b) => b.good === 'Metals')!;
+    metals.stock = 0;
+    const blocked = m.advance(DAY / 4).career;
+    expect(blocked.trade!.yards.find((y) => y.port === 'shackleton')?.remaining).toBe(0);
+    metals.stock = 10;
+    const start = m.advance(DAY / 2);
+    expect(start.save).toBe(true);
+    const working = start.career;
+    expect(metals.stock).toBe(6);
+    expect(working.trade!.yards.find((y) => y.port === 'shackleton')?.remaining).toBe(4);
+    const reload = restore(working);
+    expect(reload.advance(DAY, second).career.credits).toBe(sale.credits);
+    const finished = reload.advance(DAY * 1.5);
+    expect(finished.save).toBe(true);
+    const complete = reload.advance(DAY * 1.5, second);
+    expect(complete.career.ships).toHaveLength(3);
+    expect(complete.career.credits).toBe(sale.credits - second.price);
+  }, 20000);
+
   it('supports independent manual orders on larger holds and rejects inconsistent saves', () => {
     const m = restore({ ...opening, credits: 60000 });
     const r = m.advance(0, buy('Hauler'));
@@ -76,6 +102,20 @@ describe('the captain’s shipyard', () => {
     expect(parseCareer(wrong).ok).toBe(false);
     wrong.trade!.fleet.reverse();
     expect(parseCareer(wrong).ok).toBe(false);
+  });
+
+  it('expands old career inventories without replacing existing stock and rejects impossible builds', () => {
+    const { yards, ...trade } = structuredClone(opening.trade!);
+    trade.stocks[1].length = 3;
+    trade.stocks[2].length = 3;
+    const migrated = parseCareer({ ...opening, version: 2, trade });
+    expect(migrated.ok).toBe(true);
+    if (!migrated.ok) throw Error(migrated.error);
+    expect(migrated.career.trade?.yards).toEqual(yards);
+    expect(migrated.career.trade?.stocks[1].slice(0, 3)).toEqual(trade.stocks[1]);
+    expect(migrated.career.trade?.stocks[2]).toHaveLength(5);
+    yards[0].remaining = 30;
+    expect(parseCareer({ ...opening, trade: { ...opening.trade, yards } }).ok).toBe(false);
   });
 
   it('upgrades a version 1 flight without changing the course or losing its hold', () => {
@@ -108,7 +148,7 @@ describe('repeating routes', () => {
       routeIssue({ ...schedule, stops: [...schedule.stops, { port: 'shackleton', load: 'auto' }] }, 'Courier', 3),
     ).toBeTruthy();
     const invalid = structuredClone(schedule);
-    invalid.stops[1].load = 'Machinery';
+    invalid.stops[1].load = 'Food';
     expect(m.advance(0, assign('ship-2', invalid)).career.trade!.fleet[1].service).toBeNull();
     const waiting = m.advance(0, assign('ship-2', { ...schedule, reserve: initial.credits }));
     expect(waiting.career.credits).toBe(initial.credits);
@@ -129,6 +169,13 @@ describe('repeating routes', () => {
     expect(fleet.every((s) => s.trip && s.cargo[0]?.tonnes === 5)).toBe(true);
     expect(both.career.credits).toBe(12000 - hullPrice('Courier') - fleet.reduce((n, s) => n + s.cargo[0].cost, 0));
     expect(marketsFor(both.career.trade!)).toEqual(m.markets);
+    const layer = industryReport(both.career.trade!);
+    expect(layer.flows.filter((f) => f.owner !== undefined).map((f) => f.tonnes)).toEqual([5, 5]);
+    expect(layer.flows.length).toBe(both.career.trade!.routes.length + 2);
+    const water = layer.stations.find((s) => s.id === 'shackleton')!;
+    expect(water.lines[0].bin.good).toBe('Propellant');
+    const fuel = layer.stations[0].deficits.find((d) => d.good === 'Propellant')!;
+    expect(fuel.needed).toBe(Math.floor(fuel.target - fuel.stock - fuel.inbound));
     expect(m.markets[1][0].stock).toBe(opening.trade!.stocks[1][0] - 10);
     const back = restore(both.career),
       t = 30000;
@@ -149,7 +196,9 @@ describe('repeating routes', () => {
     expect(back.advance(arrival).career.credits).toBe(dock.career.credits);
     expect(back.advance(arrival + DAY / 4).career.trade!.fleet[1].trip).toBeNull();
     const resumed = back.advance(arrival + DAY / 4, { kind: 'resume', shipId: 'ship-2' });
-    expect(resumed.career.trade!.fleet[1].cargo[0].good).toBe('Water');
+    // The replacement courier consumed two tonnes of parts, creating
+    // a more profitable return load than water at this price.
+    expect(resumed.career.trade!.fleet[1].cargo[0]).toMatchObject({ good: 'Machinery', tonnes: 2 });
     const end = restore(resumed.career).advance(4 * DAY);
     expect(end.career.trade!.fleet.every((s) => s.delivered >= 10)).toBe(true);
     expect(parseCareer(end.career).ok).toBe(true);

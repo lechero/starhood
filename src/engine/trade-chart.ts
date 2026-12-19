@@ -5,6 +5,7 @@ import { berth, locationAt, terminals, type Broadcast } from '../lib/economy/tra
 import { Propagator } from '../lib/flight/propagator';
 import { registry } from '../lib/flight/registry';
 import { livingSol } from '../lib/world/system';
+import type { IndustryLayer } from './industry-layer';
 import { paintHull } from './hull-view';
 import { orbit } from './orbit-path';
 import type { Obstacle } from './ship-markers';
@@ -49,6 +50,7 @@ export class TradeChart {
     private canvas: HTMLCanvasElement,
     private session: TrafficView,
     choose: (id: number) => void,
+    private industry?: IndustryLayer,
   ) {
     this.gravity = new Propagator(livingSol, session.epoch);
     const signal = this.abort.signal;
@@ -105,6 +107,10 @@ export class TradeChart {
         this.pointers.delete(e.pointerId);
         if (!this.start) return;
         const rect = canvas.getBoundingClientRect();
+        if (this.industry?.view) {
+          this.industry.pick(e.clientX - rect.left, e.clientY - rect.top);
+          return;
+        }
         let nearest = 22,
           id = 0;
         for (const hit of this.hits) {
@@ -146,7 +152,7 @@ export class TradeChart {
     if (!w || !h) return;
     const dpi = Math.min(devicePixelRatio, 2);
     const view = [w, h, dpi, time, session.selected, session.revision, this.goal, ...this.pan].join('/');
-    if (this.lastPaint === view && Math.abs(this.range - this.goal) < this.range * 1e-5) {
+    if (!this.industry?.view && this.lastPaint === view && Math.abs(this.range - this.goal) < this.range * 1e-5) {
       this.previous = now;
       return;
     }
@@ -214,50 +220,51 @@ export class TradeChart {
     this.hits = [];
     const flying = session.ships.filter((s) => s.course && s !== selected);
     const traffic = selected ? [...flying, selected] : flying;
-    for (const ship of traffic) {
-      const course = ship.course;
-      if (!course) continue;
-      const active = ship === selected;
-      const relative = local && ship.from < 2 && ship.to < 2;
-      const at = (v: Vec3, i: number): Point =>
-        relative
-          ? project([v[0] - course.earthPath[i][0] + earth[0], v[1] - course.earthPath[i][1] + earth[1], 0])
-          : project(v);
-      const plot = (target: boolean) => {
-        c.beginPath();
-        const stride = active ? 2 : 10;
-        const path = target ? course.targetPath : course.samples;
-        for (let i = 0; i < path.length; i += stride) {
-          if (target && course.samples[i].elapsed < time) continue;
-          c.lineTo(...at(target ? course.targetPath[i] : course.samples[i].position, i));
+    if (!this.industry?.view)
+      for (const ship of traffic) {
+        const course = ship.course;
+        if (!course) continue;
+        const active = ship === selected;
+        const relative = local && ship.from < 2 && ship.to < 2;
+        const at = (v: Vec3, i: number): Point =>
+          relative
+            ? project([v[0] - course.earthPath[i][0] + earth[0], v[1] - course.earthPath[i][1] + earth[1], 0])
+            : project(v);
+        const plot = (target: boolean) => {
+          c.beginPath();
+          const stride = active ? 2 : 10;
+          const path = target ? course.targetPath : course.samples;
+          for (let i = 0; i < path.length; i += stride) {
+            if (target && course.samples[i].elapsed < time) continue;
+            c.lineTo(...at(target ? course.targetPath[i] : course.samples[i].position, i));
+          }
+          c.lineTo(...at(target ? course.targetPath.at(-1)! : course.samples.at(-1)!.position, path.length - 1));
+        };
+        plot(false);
+        if (active) {
+          c.lineWidth = 7;
+          c.strokeStyle = '#6adeff24';
+          c.stroke();
         }
-        c.lineTo(...at(target ? course.targetPath.at(-1)! : course.samples.at(-1)!.position, path.length - 1));
-      };
-      plot(false);
-      if (active) {
-        c.lineWidth = 7;
-        c.strokeStyle = '#6adeff24';
+        c.lineWidth = active ? 1.8 : 1.15;
+        c.strokeStyle = active ? cyan : ship.owned ? '#52c9ebbc' : '#8ebffa66';
         c.stroke();
-      }
-      c.lineWidth = active ? 1.8 : 1.15;
-      c.strokeStyle = active ? cyan : ship.owned ? '#52c9ebbc' : '#8ebffa66';
-      c.stroke();
-      if (active) {
-        plot(true);
-        c.setLineDash([4, 5]);
-        c.strokeStyle = amber + 'af';
-        c.lineWidth = 1.5;
-        c.stroke();
-        c.setLineDash([]);
-        const p = at(course.samples.at(-1)!.position, course.samples.length - 1);
-        if (visible(p)) {
-          dot(p, 6, '#101722', amber);
-          dot(p, 2.4, amber);
-          bounds.push({ x: p[0], y: p[1], radius: 8 });
-          label([p[0], p[1] - 12], 'Arrival', amber, 10);
+        if (active) {
+          plot(true);
+          c.setLineDash([4, 5]);
+          c.strokeStyle = amber + 'af';
+          c.lineWidth = 1.5;
+          c.stroke();
+          c.setLineDash([]);
+          const p = at(course.samples.at(-1)!.position, course.samples.length - 1);
+          if (visible(p)) {
+            dot(p, 6, '#101722', amber);
+            dot(p, 2.4, amber);
+            bounds.push({ x: p[0], y: p[1], radius: 8 });
+            label([p[0], p[1] - 12], 'Arrival', amber, 10);
+          }
         }
       }
-    }
     for (const { point, body } of bodies) {
       const { id } = body;
       if (id === 'moon' && unit * 380000 < 32) continue;
@@ -278,6 +285,7 @@ export class TradeChart {
       bounds.push({ x, y, radius: r + 5 });
       const index = terminals.findIndex((t) => t.body === id);
       const highlight = index === selected?.to;
+      if (this.industry?.view) continue;
       if (index >= 0 && local) {
         const dock = project(berth(gravity, index, time).position);
         dot(dock, 4, cyan, '#031327');
@@ -342,10 +350,16 @@ export class TradeChart {
         active ? 36 : 20,
       );
     };
-    for (const s of flying) drawShip(s);
-    for (const s of session.ships) if (s.owned && !s.course && s !== selected) drawShip(s);
-    if (this.range < 120000) for (const ship of session.ships) if (ship.patrol && ship !== selected) drawShip(ship);
-    if (selected) drawShip(selected);
+    if (this.industry?.view) {
+      this.industry.draw(c, w, h, (index) =>
+        project(gravity.position(3 * gravity.layout.indexOf(terminals[index].body))),
+      );
+    } else {
+      for (const s of flying) drawShip(s);
+      for (const s of session.ships) if (s.owned && !s.course && s !== selected) drawShip(s);
+      if (this.range < 120000) for (const ship of session.ships) if (ship.patrol && ship !== selected) drawShip(ship);
+      if (selected) drawShip(selected);
+    }
     const length = niceBelow(Math.min(w * 0.23, 112) / unit),
       px = length * unit;
     c.fillStyle = '#94adc8';

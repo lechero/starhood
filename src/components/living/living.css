@@ -298,14 +298,14 @@
 .route-stop select:disabled{opacity:.9;border-color:transparent;background:none;}
 @media(min-width:1051px) and (max-width:1250px){.lv-viewer .sh-tools{gap:4px;}.lv-viewer .sh-tool{gap:5px;padding-inline:8px;}}
 @media(max-width:759px){
-  .lv-viewer .sh-tools .sh-tool{padding:0 clamp(4px,calc(10vw - 32px),10px);}
+  .lv-viewer .sh-tools .sh-tool{padding:0 clamp(4px,calc(8vw - 25px),10px);}
   .lv-viewer .sh-tools .sh-tool svg{display:none;}
   .lv-fleet input,.route-stop select{font-size:16px;}
   .lv-viewer .sh-detail .lv-fleet{gap:8px;}
   .yard-model .ship-profile{height:114px;}
   .lv-fleet>.lv-primary{position:sticky;bottom:0;box-shadow:0 6px 6px #09111e;}
 }
-@media(max-width:345px){.lv-viewer .sh-tools .sh-tool{font-size:11px;padding-inline:3px;}}
+@media(max-width:360px){.lv-viewer .sh-tools{gap:2px;}.lv-viewer .sh-tools .sh-tool{font-size:11px;padding-inline:3px;}}
 .lv-viewer .sh-detail .lv-fleet{overflow:visible;}
 .lv-fleet>.lv-primary{position:sticky;bottom:0;box-shadow:0 6px 6px #09111e;}
 @media(min-width:760px) and (max-height:980px){

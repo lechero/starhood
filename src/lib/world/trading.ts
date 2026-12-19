@@ -1,6 +1,8 @@
 import * as v from 'valibot';
 import { SECONDS_PER_DAY as DAY } from '../astro/constants';
 import { GOODS, createMarkets, price, terminals, transponders, type Good, type Bin } from '../economy/traffic';
+import { produce } from '../economy/production';
+import { buildShips, yardSchema } from './shipbuilding';
 import { G } from '../flight/controls';
 import { registry } from '../flight/registry';
 import type { Career } from './career';
@@ -62,6 +64,7 @@ export const TradeSchema = v.object({
   production: number,
   auction: number,
   retry: v.pipe(v.array(v.tuple([port, port, number])), v.maxLength(81)),
+  yards: yardSchema,
   stocks: v.pipe(v.array(v.pipe(v.array(number), v.maxLength(GOODS.length))), v.length(terminals.length)),
   docks: v.pipe(v.array(v.tuple([vessel, port, number])), v.maxLength(roster.length)),
   routes: v.pipe(v.array(v.object({ id: vessel, good, tonnes, plan })), v.maxLength(roster.length)),
@@ -203,25 +206,32 @@ export function totalPrice(bin: Bin, kind: TradeOrder['kind'], amount: number) {
 /** Project known arrivals and scheduled local consumption only. Traders can
  * still launch after this quote, so settlement always uses the actual bin. */
 export function expectedStock(save: TradeSave, destination: PortId, bin: Bin, arrival: number, exclude?: string) {
-  let stock = bin.stock,
-    tick = save.production;
-  const consume = (until: number, inclusive: boolean) => {
-    if (until < tick) return;
-    const count = Math.floor((until - tick) / (DAY / 4)) + 1;
-    const steps = !inclusive && tick + ((count - 1) * DAY) / 4 === until ? count - 1 : count;
-    stock = Math.min(2 * bin.target, Math.max(0, stock + (steps * bin.rate) / 4));
-    tick += (steps * DAY) / 4;
+  const index = terminalIndex(destination);
+  const bins = marketsFor(save)[index];
+  const projected = bins.find((b) => b.good === bin.good)!;
+  projected.stock = bin.stock;
+  const yard = structuredClone(save.yards.find((y) => y.port === destination));
+  let tick = save.production;
+  const through = (until: number, inclusive: boolean) => {
+    while (tick < until || (inclusive && tick === until)) {
+      produce(index, bins);
+      if (yard) buildShips(yard, bins);
+      tick += DAY / 4;
+    }
   };
-  // Quote the selected ship before its own crew unloads.
+  // Replay *all* goods, since a water delivery can resume fuel production.
+  // NPCs unload before the shift, then crews unload, as in LivingMarket.
   const deliveries = [...save.routes, ...inboundFreight(save, exclude)]
-    .filter((r) => r.plan.to === destination && r.good === bin.good && r.plan.arrival <= arrival)
+    .filter((r) => r.plan.to === destination && r.plan.arrival <= arrival)
     .sort((a, b) => a.plan.arrival - b.plan.arrival);
   for (const delivery of deliveries) {
-    consume(delivery.plan.arrival, false);
-    stock += delivery.tonnes;
+    through(delivery.plan.arrival, !('id' in delivery));
+    const b = bins.find((b) => b.good === delivery.good)!;
+    b.inbound -= delivery.tonnes;
+    b.stock += delivery.tonnes;
   }
-  consume(arrival, true);
-  return stock;
+  through(arrival, true);
+  return projected.stock;
 }
 
 export function maximum(bin: Bin, kind: TradeOrder['kind'], cargo: Manifest, credits: number, hold = courier.hold) {
