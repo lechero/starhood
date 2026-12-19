@@ -1,13 +1,18 @@
-// Security is travel time. A port is as safe as the nearest navy willing to
-// defend it is close, plus whatever guards it keeps itself. Nothing here is
-// set by hand: it moves with the planets, so security drifts over the year.
-import { AU_KM } from '../astro/constants';
+// Security is travel time. A port is as safe as the nearest navy task group
+// willing to defend it is close, plus whatever guards are there. Nothing here
+// is set by hand: it moves with the planets and with the ships themselves, so
+// a port is safer while a task group calls and thinner while its picket is
+// relieved.
+import { AU_KM, SECONDS_PER_DAY as DAY } from '../astro/constants';
 import { SystemLayout } from '../astro/layout';
 import type { StarSystem } from '../astro/types';
-import { DRIVE_SETTINGS, G } from '../flight/controls';
-import { FACTIONS, FACTION_IDS, type FactionId, type Relations, relation } from './factions';
+import { DRIVE_SETTINGS } from '../flight/controls';
+import { FACTIONS, type FactionId, type Relations, relation } from './factions';
+import { ForceSchedule, SQUADRONS, type Squadron, flightSeconds } from './forces';
 import { PORTS, PORT_IDS, type PortId } from './ports';
 import { livingSol } from './system';
+
+export { flightSeconds } from './forces';
 
 export type SecurityLevel = 'high' | 'medium' | 'low' | 'none';
 
@@ -19,21 +24,11 @@ export const GUARDS_HOLD = 3;
 /** Navies answer a call at full drive. */
 export const RESPONSE_DRIVE = DRIVE_SETTINGS[DRIVE_SETTINGS.length - 1];
 
-/**
- * The flight time the planner chooses for a straight-line range, before it
- * solves the burns (navigation.ts, `attempt`). Every ship gets the same answer,
- * so a navy's response time is known without solving its course.
- */
-export function flightSeconds(rangeKm: number, drive: number) {
-  const limit = drive * G;
-  const local = rangeKm < 1_000_000;
-  const cruise = local ? 4 + 2 * (drive - 1) : 64 + 20 * (drive - 1);
-  return Math.max(rangeKm / cruise + cruise / limit, 6 * Math.sqrt(rangeKm / limit), 600);
-}
-
 export interface Responder {
   faction: FactionId;
+  /** The force it belongs to, and the task group itself. */
   force: string;
+  squadron: string;
   from: PortId;
   days: number;
 }
@@ -41,21 +36,12 @@ export interface Responder {
 export interface PortSecurity {
   port: PortId;
   level: SecurityLevel;
-  /** The navy that would come first, or null when none will come. */
+  /** The navy task group that would come first, or null when none will come. */
   responder: Responder | null;
-  /** Ships of local police, company security, escorts and pickets based at the port. */
+  /** Ships of police, company security, escorts and navies away from home that are at the port now. */
   guards: number;
-}
-
-/** A government's main fleet: a navy force based at its home port. */
-function homeNavies() {
-  const navies: { faction: FactionId; force: string; base: PortId }[] = [];
-  for (const id of FACTION_IDS) {
-    const f = FACTIONS[id];
-    const navy = f.home && f.forces.find((force) => force.role === 'navy' && force.base === f.home);
-    if (navy) navies.push({ faction: id, force: navy.name, base: navy.base });
-  }
-  return navies;
+  /** Lawful squadrons in port now. Raiders never show here: they run dark. */
+  present: Squadron[];
 }
 
 /** Whether a navy would defend a port: lawful owner, and not a rival or enemy of the navy's government. */
@@ -66,16 +52,16 @@ export function defends(relations: Relations, navy: FactionId, port: PortId) {
   return stance !== 'rival' && stance !== 'hostile';
 }
 
-export function guardsAt(port: PortId) {
+/**
+ * The ships at a port that guard it. A navy at its own government's home port
+ * is that port's responder, not a guard; anywhere else it guards.
+ */
+export function guardsAt(port: PortId, present: readonly Squadron[]) {
   let ships = 0;
-  for (const id of FACTION_IDS) {
-    const f = FACTIONS[id];
-    if (f.kind === 'outlaws') continue;
-    for (const force of f.forces) {
-      if (force.base !== port) continue;
-      const picket = force.role === 'navy' && force.base !== f.home;
-      if (picket || force.role === 'police' || force.role === 'security' || force.role === 'escort') ships += force.ships;
-    }
+  for (const s of present) {
+    if (FACTIONS[s.faction].kind === 'outlaws') continue;
+    const away = s.role === 'navy' && FACTIONS[s.faction].home !== port;
+    if (away || s.role === 'police' || s.role === 'security' || s.role === 'escort') ships += s.ships.length;
   }
   return ships;
 }
@@ -87,12 +73,16 @@ export function levelFor(days: number | null, guards: number): SecurityLevel {
   return guards >= GUARDS_HOLD ? 'medium' : 'low';
 }
 
-/** Port security at any moment. Keep one: it reuses its ephemeris between calls. */
+const TASK_GROUPS = SQUADRONS.filter((s) => s.taskGroup && FACTIONS[s.faction].kind === 'government');
+
+/** Port security at any moment. Keep one: it reuses its ephemeris and timetable between calls. */
 export class SecurityMap {
   private readonly layout: SystemLayout;
-  private readonly navies = homeNavies();
 
-  constructor(system: StarSystem = livingSol) {
+  constructor(
+    system: StarSystem = livingSol,
+    readonly schedule = new ForceSchedule(system),
+  ) {
     this.layout = new SystemLayout(system);
   }
 
@@ -104,19 +94,31 @@ export class SecurityMap {
   }
 
   at(jd: number, relations: Relations): PortSecurity[] {
+    const presence = this.schedule.presence(jd);
     this.layout.updatePositions(jd);
+    // Task groups under way are committed; only those in port can answer.
+    const groups = TASK_GROUPS.flatMap((s) => {
+      const status = this.schedule.status(s, jd);
+      return status.kind === 'port' ? [{ squadron: s, at: status.port }] : [];
+    });
     return PORT_IDS.map((port) => {
       let responder: Responder | null = null;
-      for (const navy of this.navies) {
-        if (!defends(relations, navy.faction, port)) continue;
+      for (const { squadron, at } of groups) {
+        if (!defends(relations, squadron.faction, port)) continue;
         const days =
-          navy.base === port
-            ? 0
-            : flightSeconds(this.rangeKm(PORTS[navy.base].bodyId, PORTS[port].bodyId), RESPONSE_DRIVE) / 86_400;
-        if (!responder || days < responder.days) responder = { faction: navy.faction, force: navy.force, from: navy.base, days };
+          at === port ? 0 : flightSeconds(this.rangeKm(PORTS[at].bodyId, PORTS[port].bodyId), RESPONSE_DRIVE) / DAY;
+        if (!responder || days < responder.days)
+          responder = { faction: squadron.faction, force: squadron.force, squadron: squadron.name, from: at, days };
       }
-      const guards = guardsAt(port);
-      return { port, level: levelFor(responder?.days ?? null, guards), responder, guards };
+      const here = presence.get(port)!;
+      const guards = guardsAt(port, here);
+      return {
+        port,
+        level: levelFor(responder?.days ?? null, guards),
+        responder,
+        guards,
+        present: here.filter((s) => !s.dark),
+      };
     });
   }
 }

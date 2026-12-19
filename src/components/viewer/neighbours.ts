@@ -2,7 +2,7 @@
 // and the camera pose carried from one system's view into the next.
 import type { CameraView, DistanceMode, Layers, SizeMode } from '~/engine';
 import { PC_LY } from '~/lib/astro/constants';
-import type { StarField } from '~/lib/astro/types';
+import type { StarField, StarMass } from '~/lib/astro/types';
 import { getStarField } from '~/lib/catalog';
 
 const KEEP = 12;
@@ -44,6 +44,7 @@ export interface Neighbour {
   fromSolLy: number;
   planets: number;
   stars: number;
+  mass: StarMass | null;
 }
 
 /** One star of a field, with the distances a person wants to read. */
@@ -64,6 +65,7 @@ export function neighbourAt(field: StarField, index: number): Neighbour {
     fromSolLy: fromSol * PC_LY,
     planets: field.planets[index],
     stars: field.stars[index],
+    mass: field.masses[index],
   };
 }
 

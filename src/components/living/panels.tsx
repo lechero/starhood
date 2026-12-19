@@ -45,7 +45,9 @@ const helpText = (s: PortSecurity) =>
   !s.responder
     ? 'No navy will come'
     : s.responder.days === 0
-      ? `${s.responder.force} home port`
+      ? FACTIONS[s.responder.faction].home === s.port
+        ? `${s.responder.force} home port`
+        : `${s.responder.force} in port`
       : `${s.responder.force} in ${formatDays(s.responder.days)}`;
 
 export function PortList(props: {
@@ -190,7 +192,7 @@ export function PortCard(props: {
                 fallback={'No government defends a port the raider crews hold. Expect trouble on the way in.'}
               >
                 High when a navy is less than {HIGH_DAYS} day out; medium within {MEDIUM_DAYS} days.
-                <Show when={s().guards > 0}> {s().guards} local guard ships are based here.</Show>
+                <Show when={s().guards > 0}> {s().guards} guard ships are here now.</Show>
               </Show>
             </p>
           </div>

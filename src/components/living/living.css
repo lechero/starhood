@@ -298,14 +298,14 @@
 .route-stop select:disabled{opacity:.9;border-color:transparent;background:none;}
 @media(min-width:1051px) and (max-width:1250px){.lv-viewer .sh-tools{gap:4px;}.lv-viewer .sh-tool{gap:5px;padding-inline:8px;}}
 @media(max-width:759px){
-  .lv-viewer .sh-tools .sh-tool{padding:0 10px;}
+  .lv-viewer .sh-tools .sh-tool{padding:0 clamp(4px,calc(10vw - 32px),10px);}
   .lv-viewer .sh-tools .sh-tool svg{display:none;}
   .lv-fleet input,.route-stop select{font-size:16px;}
   .lv-viewer .sh-detail .lv-fleet{gap:8px;}
   .yard-model .ship-profile{height:114px;}
   .lv-fleet>.lv-primary{position:sticky;bottom:0;box-shadow:0 6px 6px #09111e;}
 }
-@media(max-width:365px){.lv-viewer .sh-tools .sh-tool{padding-inline:7px;}}
+@media(max-width:345px){.lv-viewer .sh-tools .sh-tool{font-size:11px;padding-inline:3px;}}
 .lv-viewer .sh-detail .lv-fleet{overflow:visible;}
 .lv-fleet>.lv-primary{position:sticky;bottom:0;box-shadow:0 6px 6px #09111e;}
 @media(min-width:760px) and (max-height:980px){
@@ -313,4 +313,36 @@
   .yard-model .ship-profile{height:116px;}
   .yard-catalog button{min-height:33px;padding-block:2px;}
   .lv-fleet .lv-route-select,.lv-fleet input{padding:7px;}
+}
+
+/* The powers' ships (TrafficCard.tsx, living-forces.ts). */
+.lv-forces { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lv-stack { display: flex; flex-direction: column; gap: 8px; }
+.lv-rows { display: flex; flex-direction: column; margin: 0 -8px; }
+.lv-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 7px;
+  text-align: left;
+}
+.lv-row:hover { background: rgb(255 255 255 / 0.05); }
+.lv-row > svg { flex: none; color: #ffb454; }
+.lv-row-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.lv-row-name { font-size: 12px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-row-sub { font-size: 11px; color: var(--color-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-row-end { font-size: 11px; color: var(--color-muted); white-space: nowrap; }
+.lv-flag { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.06); }
+.lv-security-box .lv-rows { margin: -4px -6px; }
+.lv-plot { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--color-muted); }
+.lv-plot svg { flex: none; color: var(--color-subtle); }
+.lv-plot[data-plot='plotted'] svg { color: #7deaff; }
+.lv-ships { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.lv-ships li { display: flex; justify-content: space-between; gap: 10px; }
+.lv-ships li span:last-child { color: var(--color-subtle); }
+/* Between these widths the camera controls stay at the bottom right, so stacked cards stop above them. */
+@media (min-width: 760px) and (max-width: 1050px) {
+  .lv-viewer .sh-detail:not(:has(.lv-desk)) { max-height: calc(100% - 196px); }
 }

@@ -1,6 +1,7 @@
 import { For, Show, createMemo } from 'solid-js';
 
-import { formatAngle, formatDistance, formatMass, formatNumber, formatParsecs, formatPeriod } from '~/lib/astro/format';
+import { AU_KM, PC_AU } from '~/lib/astro/constants';
+import { formatAngle, formatDistance, formatLightTime, formatMass, formatNumber, formatParsecs, formatPeriod } from '~/lib/astro/format';
 import type { Body, StarSystem } from '~/lib/astro/types';
 
 const KIND: Record<Body['kind'], string> = {
@@ -12,7 +13,7 @@ const KIND: Record<Body['kind'], string> = {
 };
 
 /** Facts about the body in focus, with a plain statement of what is measured and what is not. */
-export function InfoPanel(props: { system: StarSystem; focusId: string }) {
+export function InfoPanel(props: { system: StarSystem; focusId: string; lightTime: boolean; parentAu?: number }) {
   const body = createMemo(() => props.system.bodies.find((b) => b.id === props.focusId));
   const parent = createMemo(() => props.system.bodies.find((b) => b.id === body()?.parentId));
 
@@ -20,13 +21,13 @@ export function InfoPanel(props: { system: StarSystem; focusId: string }) {
     const b = body();
     if (!b) return [];
     const out: [string, string][] = [];
-    out.push(['Radius', `${formatNumber(b.radiusKm)} km`]);
+    out.push(['Radius', props.lightTime ? formatLightTime(b.radiusKm / AU_KM) : `${formatNumber(b.radiusKm)} km`]);
     if (b.massKg) out.push(['Mass', formatMass(b.massKg)]);
     if (b.spectralType) out.push(['Spectral type', b.spectralType]);
     if (b.tempK) out.push([b.kind === 'star' ? 'Temperature' : 'Mean temperature', `${formatNumber(b.tempK)} K`]);
     const o = b.orbit;
     if (o) {
-      out.push(['Orbit radius', formatDistance(o.a)]);
+      out.push(['Semi-major axis', formatDistance(o.a, props.lightTime)]);
       out.push(['Period', formatPeriod(360 / o.n)]);
       out.push(['Eccentricity', formatNumber(o.e)]);
       out.push([
@@ -38,7 +39,8 @@ export function InfoPanel(props: { system: StarSystem; focusId: string }) {
       out.push(['Rotation', `${formatPeriod(Math.abs(b.rotationHours) / 24)}${b.rotationHours < 0 ? ' retrograde' : ''}`]);
     }
     if (b.parentId === null && props.system.distancePc) {
-      out.push(['From Sol', formatParsecs(props.system.distancePc)]);
+      const pc = props.system.distancePc;
+      out.push(['From Sol', props.lightTime ? formatLightTime(pc * PC_AU) : formatParsecs(pc)]);
     }
     if (b.discovery?.year) {
       out.push(['Discovered', [b.discovery.year, b.discovery.method].filter(Boolean).join(' · ')]);
@@ -67,6 +69,14 @@ export function InfoPanel(props: { system: StarSystem; focusId: string }) {
           <Show when={parent()}>{(p) => <p class="text-[11px] text-subtle">Orbits {p().name}</p>}</Show>
 
           <dl class="mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+            <Show when={props.lightTime && props.parentAu}>
+              {(au) => (
+                <>
+                  <dt class="text-accent">From {parent()?.name}</dt>
+                  <dd class="tabular text-right text-accent">{formatLightTime(au())}</dd>
+                </>
+              )}
+            </Show>
             <For each={rows()}>
               {(row) => (
                 <>

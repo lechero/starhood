@@ -15,15 +15,6 @@ export const FACTION_IDS = [
 ] as const;
 export type FactionId = (typeof FACTION_IDS)[number];
 export type FactionKind = 'government' | 'company' | 'outlaws' | 'independents';
-export type ForceRole = 'navy' | 'police' | 'security' | 'escort' | 'raiders';
-
-export interface Force {
-  name: string;
-  role: ForceRole;
-  base: PortId;
-  ships: number;
-}
-
 export interface Faction {
   id: FactionId;
   name: string;
@@ -32,7 +23,6 @@ export interface Faction {
   kind: FactionKind;
   home: PortId | null;
   wants: string;
-  forces: Force[];
 }
 
 const faction = (f: Faction) => f;
@@ -45,10 +35,6 @@ export const FACTIONS: Record<FactionId, Faction> = {
     kind: 'government',
     home: 'highport',
     wants: 'Safe core lanes, cheap belt metals, and a belt Mars does not own.',
-    forces: [
-      { name: 'Earth Navy', role: 'navy', base: 'highport', ships: 9 },
-      { name: 'Orbital Guard', role: 'police', base: 'highport', ships: 6 },
-    ],
   }),
   'mars-commonwealth': faction({
     id: 'mars-commonwealth',
@@ -57,11 +43,6 @@ export const FACTIONS: Record<FactionId, Faction> = {
     kind: 'government',
     home: 'phobos-yard',
     wants: 'Water and nitrogen for the domes, and a say in the belt.',
-    forces: [
-      { name: 'Mars Navy', role: 'navy', base: 'phobos-yard', ships: 6 },
-      { name: 'Mars Navy picket', role: 'navy', base: 'occator', ships: 2 },
-      { name: 'Phobos Watch', role: 'police', base: 'phobos-yard', ships: 4 },
-    ],
   }),
   meridian: faction({
     id: 'meridian',
@@ -70,7 +51,6 @@ export const FACTIONS: Record<FactionId, Faction> = {
     kind: 'company',
     home: 'highport',
     wants: 'Liners and freight on time between Earth, the Moon, Mars and Venus.',
-    forces: [],
   }),
   selene: faction({
     id: 'selene',
@@ -79,7 +59,6 @@ export const FACTIONS: Record<FactionId, Faction> = {
     kind: 'company',
     home: 'shackleton',
     wants: 'Traffic through the Moon: it sells the propellant and builds the ships.',
-    forces: [{ name: 'Combine Security', role: 'security', base: 'shackleton', ships: 3 }],
   }),
   halden: faction({
     id: 'halden',
@@ -88,7 +67,6 @@ export const FACTIONS: Record<FactionId, Faction> = {
     kind: 'company',
     home: 'rheasilvia',
     wants: 'Ore from Vesta and precious metals from Psyche, and its claims left alone.',
-    forces: [{ name: 'Halden Security', role: 'security', base: 'rheasilvia', ships: 4 }],
   }),
   occator: faction({
     id: 'occator',
@@ -97,7 +75,6 @@ export const FACTIONS: Record<FactionId, Faction> = {
     kind: 'company',
     home: 'occator',
     wants: 'To sell water and fuel to everyone, and to stay out of everyone’s war.',
-    forces: [{ name: 'Port guard', role: 'security', base: 'occator', ships: 2 }],
   }),
   ironvale: faction({
     id: 'ironvale',
@@ -106,10 +83,6 @@ export const FACTIONS: Record<FactionId, Faction> = {
     kind: 'company',
     home: 'highport',
     wants: 'Clients who pay for protection, and raiders that keep them paying.',
-    forces: [
-      { name: 'Ironvale escort wing', role: 'escort', base: 'highport', ships: 4 },
-      { name: 'Ironvale escort wing', role: 'escort', base: 'occator', ships: 4 },
-    ],
   }),
   raiders: faction({
     id: 'raiders',
@@ -118,7 +91,6 @@ export const FACTIONS: Record<FactionId, Faction> = {
     kind: 'outlaws',
     home: 'pallas-freehold',
     wants: 'Cargo, without a fair fight.',
-    forces: [{ name: 'Raider crews', role: 'raiders', base: 'pallas-freehold', ships: 12 }],
   }),
   independents: faction({
     id: 'independents',
@@ -127,7 +99,6 @@ export const FACTIONS: Record<FactionId, Faction> = {
     kind: 'independents',
     home: null,
     wants: 'Work, and to be left alone: free captains, and co-ops like Ishtar.',
-    forces: [],
   }),
 };
 
