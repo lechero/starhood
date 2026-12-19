@@ -14,6 +14,10 @@ Choose **Cinematic** (the camera icon on a phone) to follow departure, coast, th
 
 Open **Layers** in Ship or Cinematic to toggle the ecliptic grid, destination marker and star field. The grid is a local reference plane parallel to the ecliptic. Each camera keeps its own layer choices while the flight deck is open. In both overhead views the hull stays level and points along Vega's projected heading.
 
+Select **Speed** or tap Vega’s speed readout to compare motion relative to the Sun, Moon and planets. The readout follows your departure body until docking unless you choose a reference. Pick a body to use that frame across the flight deck. **Closing** and **Moving away** measure how fast the distance changes. **Sideways** motion also contributes to speed, so a ship in a circular orbit can move quickly at constant range.
+
+The colored curves show speed in km/s. The orange strip shows engine acceleration in G. The time axis follows the preview slider, stretching short burns and compressing long coasts. Drag the graph while planning to preview that moment. **Focus curve** rescales the graph to one reference. During a live flight the graph follows Vega automatically.
+
 Choose **Tactical** to pull back overhead. Vega stays at the center as you drag to rotate or zoom to change the outer radius. The rings mark point defense, the MAC cannon, passive detection of a quiet contact, missiles and the active sensor pulse. **Log** shows all five on a compressed scale. **Linear** opens at 80,000 km with equal spacing per kilometer. Choose a system under **Ranges** to fit its ring to the dial. The dashed line shows your plan and turns solid when you execute it.
 
 Zoom out past Tactical or choose **Inner Solar** (**Solar** on small screens) to center the view on the Sun. Follow Mercury through Mars along their orbits. Distances are measured from the Sun in astronomical units (AU). Tap a reachable planet or its label to plan a transfer. The cyan circle marks the target now and **Arrival** marks the rendezvous. Earth and the Moon share a marker at this scale. Toggle **Orbits** and **Labels** independently, or zoom back in to see Vega's local ranges.
