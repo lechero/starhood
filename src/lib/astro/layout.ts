@@ -148,6 +148,17 @@ export class SystemLayout {
     return Math.hypot(this.abs[o], this.abs[o + 1], this.abs[o + 2]);
   }
 
+  /** Instantaneous centre-to-centre distances from each body's own parent. */
+  parentDistancesAu(): Record<string, number> {
+    const distances: Record<string, number> = Object.create(null);
+    for (const { body, index } of this.nodes) {
+      if (!body.orbit) continue;
+      const offset = index * 3;
+      distances[body.id] = Math.hypot(this.rel[offset], this.rel[offset + 1], this.rel[offset + 2]);
+    }
+    return distances;
+  }
+
   /** Evaluate only the ephemeris for physics substeps, without any visual scaling. */
   updatePositions(jd: number): void {
     this.jd = jd;

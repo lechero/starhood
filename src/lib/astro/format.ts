@@ -1,4 +1,5 @@
 import { AU_KM, LY_AU, PC_LY } from './constants';
+import { lightUnit } from './light-time';
 import { unixMsFromJd } from './time';
 
 const int = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
@@ -13,8 +14,29 @@ export function formatNumber(x: number, sig = 3): string {
   return String(Number(x.toPrecision(sig)));
 }
 
+/** One-way light travel at the true separation, independent of display scale. */
+export function formatLightTime(au: number, sig = 3): string {
+  const unit = lightUnit(au);
+  const amount = formatNumber(au / unit.au, sig);
+  const plural = unit.name !== 'ly' && unit.name !== 'light-ms' && amount !== '1';
+  return amount + ' ' + unit.name + (plural ? 's' : '');
+}
+
+/** Short form for a column already labelled "Light time". */
+export function formatLightDuration(au: number): string {
+  const unit = lightUnit(au);
+  return formatNumber(au / unit.au) + ' ' + unit.duration;
+}
+
+export function formatLightRange(inner: number, outer: number, sig = 3): string {
+  const unit = lightUnit(inner);
+  const start = unit === lightUnit(outer) ? formatNumber(inner / unit.au, sig) : formatLightTime(inner, sig);
+  return start + '–' + formatLightTime(outer, sig);
+}
+
 /** A distance given in AU, in whichever unit reads best. */
-export function formatDistance(au: number): string {
+export function formatDistance(au: number, lightTime = false): string {
+  if (lightTime) return formatLightTime(au);
   const abs = Math.abs(au);
   if (abs < 0.01) return `${formatNumber(au * AU_KM)} km`;
   if (abs < 20_000) return `${formatNumber(au)} AU`;

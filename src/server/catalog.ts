@@ -20,6 +20,7 @@ import {
 import { getDb } from './db/client';
 import { bodies, systems } from './db/schema';
 import { SOURCES, refreshStaleSources, sourceStatus } from './ingest/sync';
+import { mapMass } from './stellar-mass';
 
 const nullsLast = (column: SQL | typeof systems.distancePc | typeof systems.discoveryYear) => sql`${column} is null`;
 const byName = sql`${systems.name} collate nocase`;
@@ -161,6 +162,7 @@ interface SkyTable {
   absMags: (number | null)[];
   planets: number[];
   stars: number[];
+  masses: StarField['masses'];
   index: Map<string, number>;
 }
 
@@ -186,10 +188,13 @@ async function loadSkyTable(): Promise<SkyTable> {
       starColor: systems.starColor,
       starTempK: systems.starTempK,
       absMag: systems.absMag,
+      source: systems.source,
+      primary: bodies.data,
       planetCount: systems.planetCount,
       starCount: systems.starCount,
     })
-    .from(systems);
+    .from(systems)
+    .leftJoin(bodies, and(eq(bodies.systemId, systems.id), eq(bodies.position, 0)));
   const placed = rows.filter(
     (r) => r.id === 'sol' || (r.raDeg != null && r.decDeg != null && r.distancePc != null && r.distancePc > 0),
   );
@@ -210,6 +215,7 @@ async function loadSkyTable(): Promise<SkyTable> {
     ),
     planets: placed.map((r) => r.planetCount),
     stars: placed.map((r) => r.starCount),
+    masses: placed.map(mapMass),
     index: new Map(placed.map((r, k) => [r.id, k])),
   };
   return skyTable;
@@ -250,6 +256,7 @@ export async function loadStarField(id: unknown, limit: unknown = STAR_FIELD_SIZ
   for (const k of picked) positions.push(round(xyz[k * 3] - fx), round(xyz[k * 3 + 1] - fy), round(xyz[k * 3 + 2] - fz));
   return {
     focus: id,
+    focusMass: table.masses[focus],
     ids: picked.map((k) => table.ids[k]),
     names: picked.map((k) => table.names[k]),
     positions,
@@ -257,6 +264,7 @@ export async function loadStarField(id: unknown, limit: unknown = STAR_FIELD_SIZ
     absMags: picked.map((k) => table.absMags[k]),
     planets: picked.map((k) => table.planets[k]),
     stars: picked.map((k) => table.stars[k]),
+    masses: picked.map((k) => table.masses[k]),
     catalogued: total,
   };
 }

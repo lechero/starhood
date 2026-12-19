@@ -17,6 +17,7 @@ import {
   LineBasicMaterial,
   LineLoop,
   LineSegments,
+  MathUtils,
   Points,
   ShaderMaterial,
   Vector3,
@@ -25,6 +26,22 @@ import {
 import { LY_AU, PC_AU } from '../lib/astro/constants';
 import { apparentMag } from '../lib/astro/stars';
 import type { StarField } from '../lib/astro/types';
+import type { MapLayers } from './layers';
+import { StellarShellLayer } from './stellar-shells';
+
+export interface StarView {
+  /** Blend from the planetary sky (0) to the neighbourhood map (1). */
+  map: number;
+  mapActive: boolean;
+  opacity: number;
+  pixelRatio: number;
+  /** Camera target and reach in display units in the system frame. */
+  target: ArrayLike<number>;
+  reach: number;
+  pixelsPerUnit: number;
+  layers: MapLayers;
+  selected: number;
+}
 
 /** Stars that can carry a label. The rest are named on hover. */
 const MAX_LABELS = 420;
@@ -127,6 +144,8 @@ export class StarFieldLayer {
   private readonly dir: Float32Array;
   private readonly material: ShaderMaterial;
   private readonly points: Points;
+  readonly shells: StellarShellLayer;
+  private unitsPerAu = 1;
   private readonly stalks: LineSegments;
   private readonly stalkCount: number;
   /** Display distance of the farthest star that has a stalk: the size of the close neighbourhood. */
@@ -203,6 +222,7 @@ export class StarFieldLayer {
     this.points = new Points(geometry, this.material);
     this.points.frustumCulled = false;
     this.group.add(this.points);
+    this.shells = this.track(new StellarShellLayer(field));
 
     // ── Stalks: where each nearby star stands above or below the plane ────
     this.stalkCount = Math.min(n, MAX_STALKS);
@@ -281,6 +301,8 @@ export class StarFieldLayer {
    */
   remap(display: (au: number) => number): void {
     const { pos, dir, distAu } = this;
+    // Measure the linear scale between the stars, outside the compressed planetary layout.
+    this.unitsPerAu = display(this.nearestAu) / this.nearestAu;
     for (let i = 0; i < this.count; i++) {
       const r = display(distAu[i]);
       pos[i * 3] = dir[i * 3] * r;
@@ -302,7 +324,7 @@ export class StarFieldLayer {
     }
     stalk.needsUpdate = true;
 
-    for (const ring of this.rings) ring.line.scale.setScalar(display(ring.au));
+    for (const ring of this.rings) ring.line.scale.setScalar(ring.au * this.unitsPerAu);
 
     if (this.solLine) {
       const attr = this.solLine.geometry.getAttribute('position') as BufferAttribute;
@@ -312,13 +334,8 @@ export class StarFieldLayer {
     }
   }
 
-  /**
-   * @param map 0 inside the system (the neighbours are its sky) to 1 out among them (a map).
-   * @param opacity overall fade, for arriving after the first frame.
-   * @param target what the camera is looking at, display position in the system frame.
-   * @param reach how far from the target the view extends, display units.
-   */
-  setView(map: number, opacity: number, pixelRatio: number, target: ArrayLike<number>, reach: number): void {
+  setView(view: StarView): void {
+    const { map, mapActive, opacity, pixelRatio, target, reach, layers } = view;
     const u = this.material.uniforms;
     u.uMix.value = map;
     u.uOpacity.value = opacity;
@@ -331,8 +348,14 @@ export class StarFieldLayer {
     const close = this.closeReach / reach;
     u.uShrink.value = Math.min(1, Math.max(0.6, Math.pow(close, 0.3)));
     const spread = Math.min(1, Math.max(0, (close - 0.3) / 0.4));
-    const aid = map * opacity;
-    this.stalks.visible = aid * spread > 0.01;
+    const aid = mapActive ? MathUtils.smoothstep(map, 0.35, 1) * opacity : 0;
+    // At wide zoom, keep shells in the same neighbourhood as the height lines.
+    // Picking a more distant star always brings its outline back.
+    if (mapActive) {
+      const shellReach = Math.min(reach, this.closeReach * 1.1);
+      this.shells.showMap(this.pos, this.unitsPerAu, view, shellReach, aid);
+    }
+    this.stalks.visible = layers.mapStalks && aid * spread > 0.01;
     (this.stalks.material as LineBasicMaterial).opacity = aid * 0.55 * spread * spread * (3 - 2 * spread);
     if (this.stalks.visible) {
       // Stalks only for the stars in the stretch of space being looked at.
@@ -348,11 +371,11 @@ export class StarFieldLayer {
       attr.needsUpdate = true;
     }
     for (const ring of this.rings) {
-      ring.line.visible = aid > 0.01;
+      ring.line.visible = layers.mapRings && aid > 0.01;
       (ring.line.material as LineBasicMaterial).opacity = aid * 0.26;
     }
     if (this.solLine) {
-      this.solLine.visible = aid > 0.01;
+      this.solLine.visible = layers.mapSolLine && aid > 0.01;
       (this.solLine.material as LineBasicMaterial).opacity = aid * 0.4;
     }
   }

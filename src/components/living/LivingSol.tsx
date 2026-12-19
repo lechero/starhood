@@ -10,6 +10,7 @@ import { MarketSession } from './market-session';
 import { TradeDesk } from './TradeDesk';
 import { Glyph } from '~/components/ui/icons';
 import type { Engine, EngineSnapshot, Layers } from '~/engine';
+import { DEFAULT_LAYERS } from '~/engine/layers';
 import { ScaleBar } from '~/components/viewer/ScaleBar';
 import {
   AWAY_RATE,
@@ -39,18 +40,7 @@ import './living.css';
 /** Wide enough for the belt: Pallas reaches 3.4 AU from the Sun. */
 const FRAME_AU = 3.8;
 const AUTOSAVE_MS = 30_000;
-const LAYERS: Layers = {
-  orbits: true,
-  labels: true,
-  regions: true,
-  // The explorer's space-weather layer stays off here; its defaults otherwise.
-  currentSheet: false,
-  sheetHistory: true,
-  sheetTiltDeg: 20,
-  grid: false,
-  minor: true,
-  stars: false,
-};
+const LAYERS: Layers = { ...DEFAULT_LAYERS, minor: true, stars: false };
 
 const SIGN_IN_FAILED: Record<string, string> = {
   cancelled: 'Sign-in was cancelled. Your career is still here, in this browser.',

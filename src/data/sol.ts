@@ -17,6 +17,7 @@
  */
 import { AU_KM, DAYS_PER_CENTURY, J2000 } from '../lib/astro/constants';
 import { meanMotion } from '../lib/astro/kepler';
+import { HELIOPAUSE_AU, SOL_OORT_INNER_AU, SOL_OORT_OUTER_AU } from '../lib/astro/stellar-shells';
 import type { Body, BodyLook, Orbit, Region, StarSystem } from '../lib/astro/types';
 
 /** JPL table row: elements at J2000, then their rates per Julian century. */
@@ -522,8 +523,8 @@ const regions: Region[] = [
     id: 'heliopause',
     name: 'Heliopause',
     kind: 'boundary',
-    innerAu: 120,
-    outerAu: 120,
+    innerAu: HELIOPAUSE_AU,
+    outerAu: HELIOPAUSE_AU,
     particles: 0,
     color: '#6f7bd9',
     note: 'Where the solar wind gives way to interstellar space. Voyager 1 crossed it at 121 AU.',
@@ -532,8 +533,8 @@ const regions: Region[] = [
     id: 'oort-cloud',
     name: 'Oort cloud',
     kind: 'shell',
-    innerAu: 2_000,
-    outerAu: 100_000,
+    innerAu: SOL_OORT_INNER_AU,
+    outerAu: SOL_OORT_OUTER_AU,
     particles: 14_000,
     color: '#8fa6bf',
     note: 'Inferred from long-period comets, never observed directly. Edges are estimates: roughly 2,000 to 100,000 AU.',
@@ -563,7 +564,7 @@ export const solView = {
     { label: 'Inner planets', au: 1.8 },
     { label: 'Planets', au: 32 },
     { label: 'Kuiper belt', au: 55 },
-    { label: 'Heliopause', au: 140 },
+    { label: 'Heliopause', au: HELIOPAUSE_AU, shell: 'currentSheet' as const },
     { label: 'Oort cloud', au: 110_000 },
   ],
 };

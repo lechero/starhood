@@ -40,7 +40,18 @@ describe('Rotation-averaged solar history', () => {
     expect(days).toBeCloseTo(4.22, 2);
     expect(Math.atan(profile[5]) / DEG).toBeCloseTo(solarConditions(maximum - days)!.tilt);
     expect(profile[8]).toBeGreaterThan(profile[4]);
-    fillSheetProfile(profile, radii, omega, firstSolarJd + 1, 20);
+    expect(fillSheetProfile(profile, radii, omega, firstSolarJd + 1, 20)).toBeNull();
     expect([profile[2], profile[6], profile[10]]).toEqual([1, 0, 0]);
+  });
+
+  it('compresses turns beyond the termination shock without changing the inner wind', () => {
+    const profile = new Float32Array(16);
+    const days = fillSheetProfile(profile, new Float64Array([0, 89, 91, 120]), omega, null, 20);
+    const dayPerAu = profile[4] / omega / 89;
+    expect(dayPerAu).toBeCloseTo(4.33, 2);
+    // The step straddling the shock spends 1 AU upstream and 1 AU at 40% speed.
+    expect((profile[8] - profile[4]) / omega).toBeCloseTo(3.5 * dayPerAu, 3);
+    expect(days).toBeCloseTo((90 + 30 / 0.4) * dayPerAu, 3);
+    expect(profile[12] / omega).toBeCloseTo(days!, 3);
   });
 });
