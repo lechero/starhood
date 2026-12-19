@@ -1,5 +1,9 @@
 import { paths } from '~/router';
 import { useNavigate } from '@solidjs/router';
+import { TradeSession } from '~/lib/economy/session';
+import { ExplorerTraffic } from '~/components/economy/ExplorerTraffic';
+import { Traffic } from '~/components/economy/Traffic';
+import '~/components/economy/economy.css';
 import { FleetCommand } from '~/components/command/FleetCommand';
 import { Show, createEffect, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 
@@ -165,6 +169,23 @@ export function SystemViewer(props: {
   const [travelling, setTravelling] = createSignal(false);
   const [flight, setFlight] = createSignal<FlightSnapshot | null>(null);
   const [initialRange, setInitialRange] = createSignal<number | null>(null);
+  const [trade, setTrade] = createSignal<TradeSession | null>(null);
+  const [markets, setMarkets] = createSignal(false);
+  const [tradeScale, setTradeScale] = createSignal<DistanceMode>('linear');
+  const distance = () => trade() ? tradeScale() : settings.distance;
+  const stopTrade = () => {
+    trade()?.dispose();
+    setTrade(null);
+    setMarkets(false);
+  };
+  const toggleTrade = () => {
+    if (trade()) return stopTrade();
+    const session = new TradeSession(snapshot()?.jd);
+    session.start();
+    setTradeScale('linear');
+    setTrade(session);
+    showPreset({ label: 'Trade', au: 3.1 });
+  };
   const [suspended, setSuspended] = createSignal(false);
   // Mount the mission on first use and keep it paused between visits. Its
   // fixed epoch and task groups never replace the sandbox's fleet.
@@ -174,6 +195,7 @@ export function SystemViewer(props: {
     if (current?.previewPlaying) controls?.togglePreview();
     if (current && !current.paused) controls?.pause();
     closePanels();
+    setMarkets(false);
     setCommand(true);
   };
   onSettled(() => {
@@ -277,7 +299,7 @@ export function SystemViewer(props: {
             onCloseZoom(id) {
               if (
                 system.id === 'sol' &&
-                !command() &&
+                !command() && !trade() &&
                 (id === 'sun' || system.bodies.some((b) => b.id === id && launchable(b)))
               )
                 launch(FLEET_RANGE);
@@ -314,6 +336,7 @@ export function SystemViewer(props: {
         });
       return () => {
         disposed = true;
+        stopTrade();
         instance?.dispose();
         controls = undefined;
         setSuspended(false);
@@ -332,7 +355,7 @@ export function SystemViewer(props: {
   );
 
   createEffect(
-    () => [engine(), settings.playing && !command()] as const,
+    () => [engine(), settings.playing && !command() && !trade()] as const,
     ([e, playing]) => {
       e?.setPlaying(playing);
     },
@@ -344,7 +367,7 @@ export function SystemViewer(props: {
     },
   );
   createEffect(
-    () => [engine(), settings.distance, settings.size] as const,
+    () => [engine(), distance(), settings.size] as const,
     ([e, distance, size]) => {
       e?.setScale(distance, size);
     },
@@ -387,7 +410,7 @@ export function SystemViewer(props: {
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (controls && !suspended()) return;
-    if (event.key === ' ' && event.target === viewport) {
+    if (event.key === ' ' && event.target === viewport && !trade()) {
       event.preventDefault();
       setSettings((s) => {
         s.playing = !s.playing;
@@ -400,6 +423,7 @@ export function SystemViewer(props: {
   const launch = (range: number | null = null) => {
     const e = engine();
     if (!e || travelling() || flight()) return;
+    stopTrade();
     setInitialRange(range);
     if (controls) {
       closePanels();
@@ -454,8 +478,8 @@ export function SystemViewer(props: {
 
   const viewer = (
     <main
-      aria-hidden={command() ? 'true' : undefined}
-      inert={!!command()}
+      aria-hidden={command() || markets() ? 'true' : undefined}
+      inert={!!command() || markets()}
       class="sh-viewer absolute inset-0 overflow-hidden"
       onKeyDown={onKeyDown}
     >
@@ -532,6 +556,17 @@ export function SystemViewer(props: {
             <div class="sh-tools">
               <Show when={props.system.id === 'sol'}>
                 <button
+                  class="sh-tool panel sh-traffic"
+                  aria-label="Trade traffic"
+                  aria-pressed={trade() ? 'true' : 'false'}
+                  title="Show live freight on Sol"
+                  type="button"
+                  disabled={!engine() || travelling()}
+                  onClick={toggleTrade}
+                >
+                  <Glyph name="route" size={17} /> <span>Traffic</span>
+                </button>
+                <button
                   class="sh-tool panel sh-fleet-map"
                   aria-label="Fleet map"
                   title="Zoom from the solar system to your fleet"
@@ -594,14 +629,16 @@ export function SystemViewer(props: {
                   isSol={props.system.id === 'sol'}
                   jd={snapshot()?.jd ?? null}
                   onSeek={(jd) => {
+                    stopTrade();
                     setSettings((s) => void (s.playing = false));
                     engine()?.setJd(jd);
                   }}
-                  distance={settings.distance}
+                  distance={distance()}
                   size={settings.size}
                   layers={settings.layers}
                   presets={presets()}
                   onDistance={(mode) => {
+                    if (trade()) return void setTradeScale(mode);
                     live.distance = mode;
                     setSettings((s) => void (s.distance = mode));
                   }}
@@ -671,18 +708,26 @@ export function SystemViewer(props: {
               </button>
             </div>
             <div class="sh-scale">
-              <ScaleBar snapshot={snapshot()} logarithmic={settings.distance === 'log'} />
+              <ScaleBar snapshot={snapshot()} logarithmic={distance() === 'log'} />
             </div>
-            <TimeBar
-              jd={snapshot()?.jd ?? null}
-              playing={settings.playing}
-              reverse={settings.reverse}
-              rateIndex={rateIndex()}
-              onPlaying={(playing) => setSettings((s) => void (s.playing = playing))}
-              onReverse={(reverse) => setSettings((s) => void (s.reverse = reverse))}
-              onRateIndex={setRateIndex}
-              onNow={() => engine()?.setJd(jdFromUnixMs(Date.now()))}
-            />
+            <Show when={trade()} fallback={
+              <TimeBar
+                jd={snapshot()?.jd ?? null}
+                playing={settings.playing}
+                reverse={settings.reverse}
+                rateIndex={rateIndex()}
+                onPlaying={(playing) => setSettings((s) => void (s.playing = playing))}
+                onReverse={(reverse) => setSettings((s) => void (s.reverse = reverse))}
+                onRateIndex={setRateIndex}
+                onNow={() => engine()?.setJd(jdFromUnixMs(Date.now()))}
+              />
+            }>
+              {(session) => (
+                <Show when={!markets() && !command()}>
+                  <ExplorerTraffic engine={engine()!} session={session()} inspect={() => setMarkets(true)} exit={stopTrade} />
+                </Show>
+              )}
+            </Show>
           </div>
         }
       >
@@ -704,6 +749,17 @@ export function SystemViewer(props: {
   return (
     <>
       {viewer}
+      <Show when={markets() && trade()}>
+        {(session) => (
+          <section class="sol-economy explorer-markets" aria-label="Sol trade traffic">
+            <div class="economy-bar">
+              <button type="button" onClick={() => setMarkets(false)}><Glyph name="left" /> Back to Sol</button>
+              <strong>Live traffic</strong>
+            </div>
+            <Traffic lanes={session()} />
+          </section>
+        )}
+      </Show>
       <Show when={command() !== null}>
         <div hidden={!command()} class="embedded-command">
           <FleetCommand

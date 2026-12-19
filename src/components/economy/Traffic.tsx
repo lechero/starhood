@@ -1,136 +1,101 @@
 import { createSignal, createMemo, For, onSettled, Show } from 'solid-js';
+import { SECONDS_PER_DAY as DAY } from '~/lib/astro/constants';
+import { formatJd } from '~/lib/astro/format';
 import { type Class, registry } from '~/lib/flight/registry';
-import { type Lanes, terminals, locationAt } from '~/lib/economy/traffic';
-import { paintHull } from '~/engine/hull-view';
+import { fuelAt } from '~/lib/flight/fuel';
+import { phaseAt } from '~/lib/flight/simulation';
+import { sampleCourse } from '~/lib/flight/navigation';
+import { terminals, price, shortage, flights } from '~/lib/economy/traffic';
+import type { TradeSession } from '~/lib/economy/session';
+import { TradeChart } from '~/engine/trade-chart';
+import { ShipCard } from '../viewer/ShipCard';
 import { HullDrawing } from '../viewer/HullView';
 import { Glyph, PlayIcon, PauseIcon } from '../ui/icons';
 import { num } from './ShipSpecs';
 
-export function Traffic(props: { lanes: Lanes; onClass: (name: Class, payload: number) => void }) {
-  const lanes = createMemo(() => props.lanes);
+const duration = (t: number) =>
+  t >= DAY
+    ? Math.floor(t / DAY) + 'd ' + Math.floor((t % DAY) / 3600) + 'h'
+    : Math.floor(t / 3600) + 'h ' + Math.floor((t % 3600) / 60) + 'm';
+
+export function Traffic(props: { lanes: TradeSession; onClass?: (name: Class, payload: number) => void }) {
+  const lanes = () => props.lanes;
   let canvas!: HTMLCanvasElement;
-  const [clock, setClock] = createSignal(() => lanes().time);
-  const [rate, setRate] = createSignal(1);
-  const [paused, setPaused] = createSignal(false);
-  const [selected, pick] = createSignal(8);
+  let chart: TradeChart | undefined;
+  const [card, showCard] = createSignal(false);
+  const [selected, pick] = createSignal(() => lanes().selected);
+  const [rate, setRate] = createSignal(() => lanes().rate);
+  const [paused, setPaused] = createSignal(() => lanes().paused);
   const [query, search] = createSignal('');
-  const ship = () => lanes().ships[selected()];
+  const [port, inspect] = createSignal<number | null>(null);
+  const [clock, update] = createSignal(() => lanes().time);
+  const [markets, syncMarkets] = createSignal(() => lanes().markets);
+  const [last, record] = createSignal(() => lanes().last);
+  const [status, notify] = createSignal('Plotting departures…');
+  const [directory, refresh] = createSignal(() => lanes().ships.slice());
+  const ship = createMemo(() => directory()[(selected() || 1) - 1]);
+  const flying = createMemo(() => flights(directory()));
   const matches = createMemo(() =>
-    lanes().ships.filter((s) =>
-      (s.name + ' ' + s.hull + ' ' + s.operator).toLowerCase().includes(query().toLowerCase()),
+    [...flying(), ...directory().filter((s) => !s.course)].filter((s) =>
+      [s.name, s.hull, s.operator, s.cargo, terminals[s.to].name]
+        .join(' ')
+        .toLowerCase()
+        .includes(query().toLowerCase()),
     ),
   );
-  const listing = createMemo(() => {
-    clock();
-    const s = ship();
-    return { ...s, port: terminals[s.to], market: { ...lanes().markets[s.to] } };
-  });
-  const render = () => {
-    const w = canvas.clientWidth,
-      h = canvas.clientHeight,
-      unit = Math.min(w, h) / 100;
-    if (!w || !h) return;
-    const dpi = Math.min(devicePixelRatio, 2);
-    if (canvas.width !== Math.round(w * dpi) || canvas.height !== Math.round(h * dpi)) {
-      canvas.width = Math.round(w * dpi);
-      canvas.height = Math.round(h * dpi);
-    }
-    const c = canvas.getContext('2d')!;
-    c.setTransform(dpi, 0, 0, dpi, 0, 0);
-    c.clearRect(0, 0, w, h);
-    const p = (x: number, y: number): [number, number] => [
-      w * 0.5 + (x - 50) * unit * 1.1,
-      h * 0.5 + (y - 50) * unit * 1.1,
-    ];
-    const drawPath = (s: ReturnType<typeof ship>, focus: boolean) => {
-      c.strokeStyle = focus ? '#95eeff' : '#8fc5ff14';
-      c.lineWidth = focus ? 1.6 : 1;
-      c.beginPath();
-      for (let i = 0; i <= 24; i++) {
-        const a = locationAt(s, s.start + ((s.end - s.start) * i) / 24);
-        c.lineTo(...p(a.x, a.y));
-      }
-      c.stroke();
-    };
-    for (const s of lanes().ships) drawPath(s, false);
-    drawPath(ship(), true);
-    for (const s of [...lanes().ships, ship()]) {
-      const active = s === ship(),
-        color = registry[s.hull].paint;
-      const a = locationAt(s, lanes().time),
-        [x, y] = p(a.x, a.y);
-      if (active || unit >= 7) {
-        if (active) {
-          c.beginPath();
-          c.arc(x, y, 21, 0, Math.PI * 2);
-          c.strokeStyle = '#89e9ff';
-          c.lineWidth = 1.5;
-          c.stroke();
-          c.fillStyle = '#061322ee';
-          c.fill();
-        }
-        paintHull(c, { hull: s.hull, load: s.tonnes }, color, x, y, a.heading, active ? 37 : 16);
-      } else {
-        c.fillStyle = color;
-        c.beginPath();
-        c.arc(x, y, unit < 5 ? 1.7 : 2.5, 0, Math.PI * 2);
-        c.fill();
-      }
-    }
-    for (const port of terminals) {
-      const [x, y] = p(port.x, port.y);
-      c.beginPath();
-      c.arc(x, y, unit < 5 ? 4.5 : 7, 0, Math.PI * 2);
-      c.fillStyle = '#102842';
-      c.strokeStyle = '#91b3da';
-      c.lineWidth = 1.3;
-      c.fill();
-      c.stroke();
-      c.textAlign = 'center';
-      c.font = '550 ' + (unit < 5 ? 10 : 12) + 'px "Geist Variable",sans-serif';
-      c.lineWidth = 4;
-      c.strokeStyle = '#020b17';
-      c.fillStyle = '#edf5ff';
-      c.strokeText(port.body, x, y - 12);
-      c.fillText(port.body, x, y - 12);
-    }
+  const market = () => port() ?? ship().to;
+  const bins = createMemo(() => markets()[market()]);
+  const inbound = (good: string) => flying().find((s) => s.to === market() && s.cargo === good);
+  const select = (id: number) => {
+    lanes().selected = id;
+    pick(id);
+    inspect(null);
+    chart?.center();
   };
   onSettled(() => {
-    const resize = new ResizeObserver(render);
-    resize.observe(canvas);
-    let t = performance.now(),
-      frame = 0;
+    const session = lanes();
+    session.start();
+    chart = new TradeChart(canvas, session, select);
+    let frame = 0,
+      previous = performance.now(),
+      report = -Infinity,
+      known = session.markets,
+      revision = session.revision;
     const step = (now: number) => {
-      if (now - t > 40) {
-        if (!paused()) lanes().advance(Math.min(0.2, (now - t) / 1000) * rate());
-        setClock(lanes().time);
-        render();
-        t = now;
+      if (!card()) session.tick(Math.min(0.15, (now - previous) / 1000));
+      previous = now;
+      if (!card()) chart!.draw(now);
+      if (now - report > 100 || known !== session.markets) {
+        if (known !== session.markets) {
+          known = session.markets;
+          syncMarkets(known);
+          record(session.last);
+          if (revision !== session.revision) {
+            revision = session.revision;
+            refresh(session.ships.slice());
+          }
+          pick(session.selected);
+        }
+        update(session.time);
+        notify(
+          session.failed
+            ? 'Flight planner unavailable. Reload to retry.'
+            : session.horizon < 0
+              ? 'Plotting departures · ' + session.preparing + ' in transit'
+              : session.horizon === session.time && !session.paused
+                ? 'Solving next departure…'
+                : '',
+        );
+        report = now;
       }
       frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
     return () => {
       cancelAnimationFrame(frame);
-      resize.disconnect();
+      chart?.dispose();
     };
   });
-  const choose = (e: PointerEvent) => {
-    const box = canvas.getBoundingClientRect(),
-      unit = Math.min(box.width, box.height) * 0.011;
-    let closest = 22;
-    for (const s of lanes().ships) {
-      const pos = locationAt(s, lanes().time);
-      const d = Math.hypot(
-        box.left + box.width / 2 + (pos.x - 50) * unit - e.clientX,
-        box.top + box.height / 2 + (pos.y - 50) * unit - e.clientY,
-      );
-      if (d < closest) {
-        closest = d;
-        pick(s.id - 1);
-      }
-    }
-  };
   return (
     <div class="economy-grid traffic-grid">
       <aside class="ship-list">
@@ -141,18 +106,24 @@ export function Traffic(props: { lanes: Lanes; onClass: (name: Class, payload: n
         <input
           type="search"
           aria-label="Find transponder"
-          placeholder="Ship, class or operator"
+          placeholder="Search"
           value={query()}
           onInput={(e) => search(e.currentTarget.value)}
         />
         <div class="vessel-list" aria-label="Public transponders">
-          <For each={matches()} fallback={<p>No matches</p>}>
+          <For each={matches()} keyed={(s) => s.id} fallback={<p>No matches</p>}>
             {(s) => (
-              <button type="button" aria-pressed={ship().id === s.id ? 'true' : 'false'} onClick={() => pick(s.id - 1)}>
-                <i style={{ background: registry[s.hull].paint }} />
+              <button
+                type="button"
+                aria-pressed={selected() === s().id ? 'true' : 'false'}
+                onClick={() => select(s().id)}
+              >
+                <i style={{ background: s().course ? registry[s().hull].paint : '#475976' }} />
                 <span>
-                  {s.name}
-                  <small>{s.hull}</small>
+                  {s().name}
+                  <small>
+                    {s().hull} · {s().course ? '→ ' + terminals[s().to].name : s().patrol ? 'Patrol' : 'Docked'}
+                  </small>
                 </span>
               </button>
             )}
@@ -161,80 +132,187 @@ export function Traffic(props: { lanes: Lanes; onClass: (name: Class, payload: n
       </aside>
       <div class="lane-stage">
         <header>
-          <span>Sol lanes · Day {Math.floor(clock()) + 1}</span>
+          <span>
+            <b>{flying().length} in transit</b> {formatJd(lanes().epoch + clock() / DAY).slice(0, 16)}
+          </span>
           <button
             type="button"
             aria-label={paused() ? 'Resume traffic' : 'Pause traffic'}
-            onClick={() => setPaused(!paused())}
+            onClick={() => setPaused((lanes().paused = !paused()))}
           >
             {paused() ? <PlayIcon /> : <PauseIcon />}
           </button>
-          <select aria-label="Days per second" value={rate()} onChange={(e) => setRate(Number(e.currentTarget.value))}>
-            <For each={[0.25, 1, 4]}>{(v) => <option value={v}>{v} d/s</option>}</For>
+          <select
+            aria-label="Days per second"
+            value={rate()}
+            onChange={(e) => setRate((lanes().rate = Number(e.currentTarget.value)))}
+          >
+            <For each={[0.05, 0.25, 1, 4]}>{(v) => <option value={v}>{v} d/s</option>}</For>
           </select>
         </header>
-        <canvas
-          ref={(el) => (canvas = el)}
-          aria-label="Schematic trade lanes(). Choose a vessel here or from public transponders."
-          onPointerUp={choose}
-        />
-        <p>Lane diagram · Public signals only · Select a ship to inspect</p>
+        <div class="trade-sky">
+          <canvas
+            ref={(el) => (canvas = el)}
+            aria-label="Sol orbital traffic. Drag to pan, pinch or scroll to zoom, select a vessel to inspect its manifest."
+          />
+          <Show when={status()}>
+            <div class="trade-status" role="status">
+              {status()}
+            </div>
+          </Show>
+          <div class="trade-tools">
+            <button type="button" onClick={() => chart?.reset()}>
+              <Glyph name="orbit" size={16} /> Sol
+            </button>
+            <button type="button" onClick={() => chart?.focus()}>
+              <Glyph name="focus" size={16} /> Follow
+            </button>
+            <button type="button" aria-label="Zoom out" onClick={() => chart?.zoom(2)}>
+              <Glyph name="minus" />
+            </button>
+            <button type="button" aria-label="Zoom in" onClick={() => chart?.zoom(0.5)}>
+              <Glyph name="plus" />
+            </button>
+          </div>
+        </div>
+        <footer>
+          <Show when={last()} fallback="Public signals · Select a ship to inspect">
+            {(r) => (
+              <button type="button" onClick={() => select(r().ship)}>
+                <Glyph name="route" size={16} />
+                {directory()[r().ship - 1].name} delivered {r().tonnes} t {r().cargo} to {terminals[r().to].name}
+              </button>
+            )}
+          </Show>
+        </footer>
       </div>
       <article class="ship-data">
         <div class="traffic-info">
           <span class="economy-overline">{ship().operator}</span>
-          <h2>{ship().name}</h2>
-          <HullDrawing design={{ hull: ship().hull, load: listing().tonnes }} accent={registry[ship().hull].paint} />
-          <dl class="ship-facts">
-            <div>
-              <dt>Class</dt>
-              <dd>{ship().hull}</dd>
-            </div>
-            <div>
-              <dt>{ship().patrol ? 'Patrol' : 'From'}</dt>
-              <dd>{terminals[listing().from].name}</dd>
-            </div>
-            <Show when={!ship().patrol}>
-              <div>
-                <dt>Bound for</dt>
-                <dd>{listing().port.name}</dd>
-              </div>
-              <div>
-                <dt>Arrival in</dt>
-                <dd>{num(Math.max(0, listing().end - clock()))} d</dd>
-              </div>
-              <div>
-                <dt>Manifest</dt>
-                <dd>
-                  {listing().cargo
-                    ? listing().tonnes + ' t · ' + listing().cargo
-                    : ship().hull === 'Liner'
-                      ? 'Passengers'
-                      : 'Empty'}
-                </dd>
-              </div>
-            </Show>
-          </dl>
-          <h3>{listing().port.name} market</h3>
-          <dl class="ship-facts">
-            <div>
-              <dt>{listing().port.need}</dt>
-              <dd>{num(listing().market.price)} cr/t</dd>
-            </div>
-            <div>
-              <dt>Reserve</dt>
-              <dd>{num(listing().market.reserve)} t</dd>
-            </div>
-            <div>
-              <dt>Inbound</dt>
-              <dd>{num(listing().market.inbound)} t</dd>
-            </div>
-          </dl>
-          <button type="button" class="ship-action" onClick={() => props.onClass(ship().hull, listing().tonnes)}>
+          <h2>
+            {ship().name} <small>{ship().hull}</small>
+          </h2>
+          <HullDrawing
+            design={{ hull: ship().hull, load: ship().tonnes }}
+            accent={registry[ship().hull].paint}
+            interactive
+          />
+          <Show
+            when={ship().course}
+            fallback={
+              <p class="berth-info">
+                {ship().patrol ? 'On patrol' : 'Docked'} · {terminals[ship().from].name}
+              </p>
+            }
+          >
+            {(course) => (
+              <>
+                <div class="trade-route">
+                  <strong>{terminals[ship().from].name}</strong>
+                  <Glyph name="right" size={16} />
+                  <strong>{terminals[ship().to].name}</strong>
+                </div>
+                <progress
+                  aria-label="Trip progress"
+                  value={clock() - course().departure}
+                  max={course().arrival - course().departure}
+                />
+                <dl class="ship-facts">
+                  <div>
+                    <dt>Manifest</dt>
+                    <dd>
+                      {ship().tonnes} t · {ship().cargo}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Arrival in</dt>
+                    <dd>{duration(course().arrival - clock())}</dd>
+                  </div>
+                  <div>
+                    <dt class="trade-phase">{phaseAt(course(), clock())}</dt>
+                    <dd>{num(Math.hypot(...sampleCourse(course(), clock()).velocity))} km/s</dd>
+                  </div>
+                  <div>
+                    <dt>Drive fuel</dt>
+                    <dd>{num((100 * fuelAt(course(), clock())) / course().startFuel)}%</dd>
+                  </div>
+                </dl>
+              </>
+            )}
+          </Show>
+          <h3>Station market</h3>
+          <select aria-label="Station market" value={market()} onChange={(e) => inspect(Number(e.currentTarget.value))}>
+            <For each={terminals}>
+              {(p, i) => (
+                <option value={i()}>
+                  {p.name} · {p.body[0].toUpperCase() + p.body.slice(1)}
+                </option>
+              )}
+            </For>
+          </select>
+          <table class="goods">
+            <thead>
+              <tr>
+                <th>Goods</th>
+                <th>Stock</th>
+                <th>Inbound</th>
+                <th>cr/t</th>
+              </tr>
+            </thead>
+            <tbody>
+              <For each={bins()} keyed={(b) => b.good}>
+                {(bin) => (
+                  <tr class={{ manifest: bin().good === ship().cargo }}>
+                    <td>
+                      {bin().good}
+                      <small>
+                        {bin().rate > 0
+                          ? 'Supply ' + Math.max(0, Math.floor(bin().stock - bin().target))
+                          : 'Need ' + shortage(bin())}{' '}
+                        t
+                      </small>
+                    </td>
+                    <td>{num(bin().stock)}</td>
+                    <td>
+                      <Show when={inbound(bin().good)} fallback="–">
+                        {(s) => (
+                          <button
+                            type="button"
+                            class="incoming"
+                            title={'Track ' + s().name}
+                            aria-label={'Track incoming ' + bin().good + ' · ' + bin().inbound + ' tonnes'}
+                            onClick={() => select(s().id)}
+                          >
+                            {bin().inbound} ↗
+                          </button>
+                        )}
+                      </Show>
+                    </td>
+                    <td>{num(price(bin()))}</td>
+                  </tr>
+                )}
+              </For>
+            </tbody>
+          </table>
+          <button
+            type="button"
+            class="ship-action"
+            onClick={() => (props.onClass ? props.onClass(ship().hull, ship().tonnes) : showCard(true))}
+          >
             View ship card <Glyph name="right" />
           </button>
         </div>
       </article>
+      <Show when={card()}>
+        <ShipCard
+          name={ship().name}
+          operator={ship().operator}
+          design={{ hull: ship().hull, load: ship().tonnes }}
+          colour={registry[ship().hull].paint}
+          fuel={ship().course ? fuelAt(ship().course!, clock()) : registry[ship().hull].tank * 1000}
+          close={() => showCard(false)}
+        />
+      </Show>
     </div>
   );
 }

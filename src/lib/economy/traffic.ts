@@ -1,20 +1,60 @@
-import type { Class } from '../flight/registry';
-import { registry } from '../flight/registry';
+import { SECONDS_PER_DAY as DAY } from '../astro/constants';
+import { type Course, stationOrbitAt, sampleCourse } from '../flight/navigation';
+import { type Propagator } from '../flight/propagator';
+import { type Class, registry, isMerchant } from '../flight/registry';
+import { ports } from './delivery';
 
-// Port positions are a lane diagram. Schedule times are in simulation days.
 // A public transponder carries a class and manifest, never a weapons fit.
-export const terminals = [
-  { name: 'Highport', body: 'Earth', x: 38, y: 47, export: 'Machinery', need: 'Metals', flag: 'Earth Navy' },
-  { name: 'Shackleton', body: 'Moon', x: 54, y: 34, export: 'Propellant', need: 'Ore', flag: 'Selene Combine' },
-  { name: 'Phobos Yard', body: 'Mars', x: 75, y: 53, export: 'Food', need: 'Water', flag: 'Mars Navy' },
-  { name: 'Ishtar', body: 'Venus', x: 21, y: 68, export: 'Food', need: 'Propellant', flag: 'Orbital Guard' },
-  { name: 'Terminator', body: 'Mercury', x: 45, y: 83, export: 'Metals', need: 'Food', flag: 'Earth Navy' },
-  { name: 'Occator', body: 'Ceres', x: 26, y: 19, export: 'Water', need: 'Machinery', flag: 'Occator Water Company' },
-  { name: 'Rheasilvia', body: 'Vesta', x: 76, y: 14, export: 'Ore', need: 'Propellant', flag: 'Halden Ore' },
-  { name: 'Psyche Deep', body: 'Psyche', x: 84, y: 81, export: 'Metals', need: 'Machinery', flag: 'Halden Ore' },
-] as const;
-type Good = (typeof terminals)[number]['export'];
-const base: Record<Good, number> = { Water: 40, Ore: 50, Food: 400, Metals: 450, Propellant: 100, Machinery: 1600 };
+// Each signed rate is local production (+) or consumption (-) in tonnes/day.
+const base = { Water: 200, Ore: 50, Food: 400, Metals: 450, Propellant: 100, Machinery: 1600 };
+export type Good = keyof typeof base;
+interface Terminal {
+  name: string;
+  body: string;
+  slot: number;
+  flag: string;
+  rates: Partial<Record<Good, number>>;
+}
+export const terminals: Terminal[] = [
+  { ...ports.earth, body: 'earth', flag: 'Earth Navy', rates: { Machinery: 4, Water: 3, Metals: -2, Propellant: -2 } },
+  { ...ports.moon, body: 'moon', flag: 'Selene Combine', rates: { Propellant: 6, Water: -2, Ore: -1 } },
+  { name: 'Phobos Yard', body: 'mars', slot: 2, flag: 'Mars Navy', rates: { Food: 3, Water: -2, Metals: -1 } },
+  { name: 'Ishtar', body: 'venus', slot: 4, flag: 'Orbital Guard', rates: { Food: 3, Propellant: -1, Machinery: -1 } },
+  { name: 'Terminator', body: 'mercury', slot: 5, flag: 'Earth Navy', rates: { Metals: 4, Food: -2, Ore: -1 } },
+  {
+    name: 'Occator',
+    body: 'ceres',
+    slot: 0,
+    flag: 'Occator Water Company',
+    rates: { Water: 5, Machinery: -2, Food: -1 },
+  },
+  { name: 'Rheasilvia', body: 'vesta', slot: 6, flag: 'Halden Ore', rates: { Ore: 4, Propellant: -2, Food: -1 } },
+  { name: 'Psyche Deep', body: 'psyche', slot: 7, flag: 'Halden Ore', rates: { Metals: 3, Machinery: -1, Water: -1 } },
+];
+
+export interface Bin {
+  good: Good;
+  rate: number;
+  stock: number;
+  target: number;
+  inbound: number;
+}
+export const shortage = (bin: Bin) => Math.max(0, Math.floor(bin.target - bin.stock - bin.inbound));
+export const price = (bin: Bin) => Math.round(base[bin.good] * (1 + 0.7 * (1 - bin.stock / bin.target)));
+export const createMarkets = () =>
+  terminals.map(({ rates }, i) =>
+    (Object.keys(rates) as Good[]).map((good, j): Bin => {
+      const rate = rates[good]!;
+      return {
+        good,
+        rate,
+        stock: rate > 0 ? 175 : 40 + ((i * 41 + j * 13) % 82),
+        target: rate > 0 ? 100 : 180,
+        inbound: 0,
+      };
+    }),
+  );
+
 const fleet: [Class, number][] = [
   ['Liner', 8],
   ['Hauler', 33],
@@ -28,6 +68,7 @@ const fleet: [Class, number][] = [
   ['Cutter', 20],
   ['Courier', 24],
 ];
+
 export interface Broadcast {
   id: number;
   name: string;
@@ -35,11 +76,11 @@ export interface Broadcast {
   operator: string;
   from: number;
   to: number;
-  start: number;
-  end: number;
+  course: Course | null;
   cargo: Good | null;
   tonnes: number;
   patrol: boolean;
+  ready: number;
 }
 const names = [
   'Vesper',
@@ -59,133 +100,100 @@ const names = [
   'Echo',
   'Aquila',
 ];
+
+export function transponders() {
+  const ships: Broadcast[] = [];
+  for (const [hull, n] of fleet)
+    for (let j = 0; j < n; j++) {
+      const id = ships.length + 1;
+      const patrol = !isMerchant(hull);
+      const from =
+        hull === 'Tanker'
+          ? 1
+          : hull === 'Prospector'
+            ? 6
+            : hull === 'Bulk freighter'
+              ? 5
+              : hull === 'Liner'
+                ? j % 4
+                : patrol && hull !== 'Cutter'
+                  ? (j % 2) * 2
+                  : (id * 3) % terminals.length;
+      const operator = patrol && hull !== 'Frigate' ? terminals[from].flag : registry[hull].operator;
+
+      ships.push({
+        id,
+        name: names[id % names.length] + ' ' + String(id).padStart(3, '0'),
+        hull,
+        operator,
+        from,
+        to: from,
+        course: null,
+        cargo: null,
+        tonnes: 0,
+        patrol,
+        ready: -Infinity,
+      });
+    }
+  return ships;
+}
+
+export const flights = (ships: Broadcast[]) =>
+  ships.filter((s) => s.course).sort((a, b) => a.course!.departure - b.course!.departure);
+
+export function berth(gravity: Propagator, port: number, time: number, patrol?: number) {
+  const { body, slot } = terminals[port];
+  return stationOrbitAt(gravity, body, time, [0, 0, 0], patrol === undefined ? slot : (slot + 1 + (patrol % 7)) % 8);
+}
+
+export function locationAt(gravity: Propagator, ship: Broadcast, time: number) {
+  if (ship.course) return sampleCourse(ship.course, time);
+  const dock = berth(gravity, ship.from, time, ship.patrol ? ship.id : undefined);
+  return { position: dock.position, velocity: dock.orbitalVelocity };
+}
+
+export interface Receipt {
+  ship: number;
+  to: number;
+  tonnes: number;
+  cargo: Good;
+  time: number;
+}
+export interface Frame {
+  time: number;
+  markets: Bin[][];
+  changes: Broadcast[];
+  delivered: number;
+  last?: Receipt;
+}
+
+// Consume an ordered stream of dispatches, production ticks and exact arrival events.
+// The renderer can interpolate up to the next event, never beyond an unsolved order.
 export class Lanes {
-  readonly ships: Broadcast[] = [];
-  readonly markets = terminals.map((p, i) => ({
-    stock: 240 + (i % 3) * 80,
-    reserve: 100 + 17 * i,
-    inbound: 0,
-    consumed: 0,
-    price: base[p.need],
-  }));
-  private tick = 0;
+  readonly ships = transponders();
+  revision = 0;
+  markets = createMarkets();
   time = 0;
-  constructor() {
-    for (const [hull, n] of fleet)
-      for (let j = 0; j < n; j++) {
-        const id = this.ships.length + 1;
-        const patrol = ['Destroyer', 'Cruiser', 'Carrier', 'Frigate', 'Cutter'].includes(hull);
-        const from =
-          hull === 'Tanker'
-            ? 1
-            : hull === 'Prospector'
-              ? 6
-              : hull === 'Bulk freighter'
-                ? 5
-                : hull === 'Liner'
-                  ? j % 4
-                  : patrol && hull !== 'Cutter'
-                    ? (j % 2) * 2
-                    : (id * 3) % terminals.length;
-        const operator = patrol && hull !== 'Frigate' ? terminals[from].flag : registry[hull].operator;
-        const s: Broadcast = {
-          id,
-          name: names[id % 16] + ' ' + String(id).padStart(3, '0'),
-          hull,
-          operator,
-          from,
-          to: from,
-          start: 0,
-          end: 0,
-          cargo: null,
-          tonnes: 0,
-          patrol,
-        };
-        this.ships.push(s);
-        this.dispatch(s, 0);
-        const offset = ((s.end - s.start) * ((id * 137) % 201)) / 201;
-        s.start -= offset;
-        s.end -= offset;
-      }
-  }
-  private dispatch(s: Broadcast, time: number) {
-    const from = (s.from = s.to),
-      p = terminals[from],
-      market = this.markets[from];
-    s.start = time;
-    s.tonnes = 0;
-    s.cargo = null;
-    if (s.patrol) {
-      s.end = time + 2 + (s.id % 4);
-      return;
-    }
-    if (s.hull === 'Liner') s.to = (from + 1) % 4;
-    else {
-      // Rank importers by remaining shortage after cargo already on the way.
-      let best = -Infinity;
-      for (const [i, dest] of terminals.entries()) {
-        if (i === from || dest.need !== p.export) continue;
-        const m = this.markets[i],
-          score = 250 - m.reserve - m.inbound;
-        if (score > best) {
-          best = score;
-          s.to = i;
-        }
-      }
-      if (s.hull === 'Tanker' && from !== 1) s.to = 1;
-      else if (s.hull === 'Prospector' && from !== 6) s.to = 6;
-      if (s.to === from) s.to = (from + 1) % terminals.length;
-      if (terminals[s.to].need === p.export && best > 0) {
-        s.tonnes = Math.min(registry[s.hull].hold, market.stock, Math.ceil(best));
-        if (s.tonnes) s.cargo = p.export;
-        market.stock -= s.tonnes;
-        this.markets[s.to].inbound += s.tonnes;
-      }
-    }
-    const q = terminals[s.to];
-    const days = Math.hypot(q.x - p.x, q.y - p.y) * 0.65;
-    s.end =
-      time +
-      ((from === 0 && s.to === 1) || (from === 1 && s.to === 0) ? 1.1 : days) * (s.hull === 'Courier' ? 0.74 : 1);
+  delivered = 0;
+  last?: Receipt;
+  private queue: Frame[] = [];
+  horizon = -Infinity;
+
+  receive(frame: Frame) {
+    this.horizon = frame.time;
+    this.queue.push(frame);
+    this.advance(0);
   }
   advance(days: number) {
-    if (!Number.isFinite(days) || days <= 0) return;
-    this.time += days;
-    // Fixed six-hour production ticks keep market and dispatch order stable at warp.
-    while ((this.tick + 1) / 4 <= this.time) {
-      const day = ++this.tick / 4;
-      for (const [i, m] of this.markets.entries()) {
-        m.stock = Math.min(800, m.stock + 4);
-        const consumed = Math.min(m.reserve, 2 + (i % 4));
-        m.reserve -= consumed;
-        m.consumed += consumed;
-      }
-      for (const s of this.ships)
-        if (!s.patrol && day >= s.end) {
-          const m = this.markets[s.to];
-          m.inbound -= s.tonnes;
-          m.reserve += s.tonnes;
-          this.dispatch(s, day);
-        }
-      for (const [i, m] of this.markets.entries())
-        m.price = Math.round(base[terminals[i].need] * (0.65 + 1.15 * Math.max(0, 1 - m.reserve / 250)));
+    if (!Number.isFinite(days) || days < 0 || this.horizon < this.time) return;
+    this.time = Math.min(this.horizon, this.time + days * DAY);
+    while (this.queue.length && this.queue[0].time <= this.time) {
+      const f = this.queue.shift()!;
+      this.markets = f.markets;
+      this.delivered = f.delivered;
+      this.last = f.last;
+      if (f.changes.length) this.revision++;
+      for (const s of f.changes) this.ships[s.id - 1] = s;
     }
   }
-}
-export function locationAt(ship: Broadcast, time: number) {
-  const a = terminals[ship.from],
-    b = terminals[ship.to];
-  const t = (time - ship.start) / (ship.end - ship.start);
-  if (ship.patrol) {
-    const phase = 2 * Math.PI * t,
-      r = 3.4 + (ship.id % 5) * 0.66;
-    return { x: a.x + Math.cos(phase) * r, y: a.y + Math.sin(phase) * r, heading: phase + Math.PI / 2 };
-  }
-  const u = Math.min(1, Math.max(0, t)),
-    dx = b.x - a.x,
-    dy = b.y - a.y;
-  const shift = ((ship.id % 7) - 3) * 0.016;
-  const v = 4 * u * (1 - u) * shift,
-    d = 4 * (1 - 2 * u) * shift;
-  return { x: a.x + dx * u - dy * v, y: a.y + dy * u + dx * v, heading: Math.atan2(dy + dx * d, dx - dy * d) };
 }

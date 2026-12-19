@@ -8,12 +8,12 @@ import { Portrait } from './Portrait';
 import { ShipSpecs, num } from './ShipSpecs';
 import { TransferStrip } from './TransferStrip';
 import { Delivery } from './Delivery';
-import { Lanes } from '~/lib/economy/traffic';
+import { TradeSession } from '~/lib/economy/session';
 import { Traffic } from './Traffic';
 import './economy.css';
 
 export function Economy() {
-  const lanes = new Lanes();
+  const lanes = new TradeSession();
   const [selected, select] = createSignal<Class>('Hauler');
   const [run, setRun] = createSignal(newRun());
   const [preview, setPreview] = createSignal(25);
@@ -56,6 +56,8 @@ export function Economy() {
     const hull = new URLSearchParams(location.search).get('hull');
     const found = classes.find((c) => c === hull);
     if (found) choose(found);
+    else if(new URLSearchParams(location.search).get('view')==='traffic') setTraffic(true);
+    return ()=>lanes.dispose();
   });
   const title = () => (run().job ? 'Delivery' : traffic() ? 'Live traffic' : 'Ship registry');
   return (

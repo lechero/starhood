@@ -4,7 +4,6 @@ import { availableDeltaV, fuelAt } from '../flight/fuel';
 import { matchesDeparture, afterStop, onwardOrder } from '../flight/route';
 import { planCourse } from '../flight/navigation';
 import { advance, buy, cancel, newRun, profile, quote, sell, shipmentOrder, launch } from './delivery';
-import { Lanes, locationAt, terminals } from './traffic';
 
 describe('freight service', () => {
   it('changes the propellant budget at the same departure and keeps the hold through refueling', () => {
@@ -68,27 +67,5 @@ describe('freight service', () => {
       expect(sell(r, job.id)).toBe(r);
     }
     expect(r.ledger.map((t) => t.amount)).toEqual([160, -100, 300, -200]);
-  });
-});
-
-describe('public lane diagram', () => {
-  it('keeps scheduled arrivals and local stocks stable across different clock steps', () => {
-    const a = new Lanes(),
-      b = new Lanes();
-    expect(a.ships.length).toBe(163);
-    const initial = a.ships.map((s) => s.to);
-    a.advance(42);
-    for (let i = 0; i < 42 * 16; i++) b.advance(1 / 16);
-    expect(a.markets).toEqual(b.markets);
-    expect(a.ships).toEqual(b.ships);
-    expect(a.ships.map((s) => s.to)).not.toEqual(initial);
-    for (const s of a.ships) {
-      expect(Object.values(locationAt(s, a.time)).every(Number.isFinite)).toBe(true);
-      if (s.cargo) expect(s.cargo).toBe(terminals[s.to].need);
-    }
-    for (const [index, m] of a.markets.entries()) {
-      expect(Math.min(m.reserve, m.stock, m.inbound)).toBeGreaterThanOrEqual(0);
-      expect(m.inbound).toEqual(a.ships.reduce((n, s) => n + (s.to === index ? s.tonnes : 0), 0));
-    }
   });
 });
