@@ -15,6 +15,9 @@ import {
 import { instruments } from '~/engine/aurora/interior/telemetry';
 import type { InteriorFrame, interiorView } from '~/engine/aurora/interior/view';
 import { deckLoad, flightLabel, type Flights } from '~/engine/aurora/sortie';
+import type { Distribution } from '~/lib/flight/aurora/grid';
+import { manifest, systems, type SystemId } from '~/lib/flight/aurora/manifest';
+import { circuitAt } from '~/engine/aurora/systems';
 import { playhead } from '~/lib/flight/playback';
 
 const stack = { level: 'stack' } as const,
@@ -43,6 +46,8 @@ type InteriorProps = {
   status: DeckStatus;
   flights: Flights;
   launchable: boolean;
+  grid: Distribution;
+  showSystems: (id: SystemId) => void;
   go: (target?: InteriorFocus) => void;
   act: (action: Action) => void;
   mount: (render?: InteriorFrame) => void;
@@ -76,7 +81,10 @@ export function InteriorExplorer(props: InteriorProps) {
     equals: (a, b) =>
       a.eagles === b.eagles && a.petrels === b.petrels && a.leadEagle === b.leadEagle && a.leadPetrel === b.leadPetrel,
   });
-  const data = createMemo(() => instruments(props.status, load()));
+  const circuit = () => circuitAt(f());
+  const feed = () => props.grid.rows[circuit()];
+  const linked = createMemo(() => systems.filter((id) => manifest[id].room === room()?.name && id !== circuit()));
+  const data = createMemo(() => instruments(props.status, load(), props.grid));
   const duty = () => room() ?? station();
   const onBridge = () => f().level === 'bridge' || !!station();
   const wide = () => f().level === 'stack';
@@ -96,7 +104,11 @@ export function InteriorExplorer(props: InteriorProps) {
         ? 'Crown · ' + stations.length + ' stations'
         : deck().purpose;
   const metrics = () =>
-    station()?.code.startsWith('COM') ? data().communications : data().metrics[duty()?.action ?? 'preview'];
+    station()?.code === 'SYS'
+      ? data().power
+      : station()?.code.startsWith('COM')
+        ? data().communications
+        : data().metrics[duty()?.action ?? 'preview'];
   const action = () => duty()?.action;
   const actionName = (a: Action) =>
     a === 'wing' || a === 'shuttle'
@@ -113,6 +125,10 @@ export function InteriorExplorer(props: InteriorProps) {
   const command = (): Action =>
     action() === 'preview' && !props.status.planning ? 'navigation' : (action() ?? 'navigation');
   function activate() {
+    if (!feed().online || station()?.code === 'SYS') {
+      props.showSystems(circuit());
+      return;
+    }
     if (action() && can(command())) props.act(command());
   }
   function highlight(i?: number) {
@@ -144,6 +160,7 @@ export function InteriorExplorer(props: InteriorProps) {
   onSettled(() => {
     let dead = false;
     const key = (e: KeyboardEvent) => {
+      if (e.target instanceof Element && e.target.closest('dialog')) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         if (query()) setQuery('');
@@ -316,6 +333,36 @@ export function InteriorExplorer(props: InteriorProps) {
           </small>
           <h2>{title()}</h2>
           <p>{duty()?.purpose ?? caption()}</p>
+          <Show when={!query()}>
+            <button
+              class="ai-system"
+              data-fault={!feed().online || feed().health < 100}
+              aria-label="Manage ship systems"
+              onClick={() => props.showSystems(circuit())}
+            >
+              <span>{duty() ? manifest[circuit()].name : 'Ship systems'}</span>
+              <b>
+                {duty()
+                  ? (feed().online ? Math.floor(feed().health) + '%' : feed().status) + ' · ' + feed().power + ' PU'
+                  : props.grid.used + ' / ' + props.grid.capacity + ' PU'}
+              </b>
+              <Glyph name="right" size={13} />
+            </button>
+          </Show>
+          <Show when={!query() && linked().length}>
+            <div class="ai-links">
+              <For each={linked()}>
+                {(id) => (
+                  <button onClick={() => props.showSystems(id)}>
+                    {manifest[id].name} ·{' '}
+                    {props.grid.rows[id].online
+                      ? Math.floor(props.grid.rows[id].health) + '%'
+                      : props.grid.rows[id].status}
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
           <Show when={room()?.name === 'Main engineering' && !query()}>
             <div class="ai-plant-controls">
               <For each={['Reactor', 'Drive']}>
@@ -390,11 +437,15 @@ export function InteriorExplorer(props: InteriorProps) {
                 )}
               </Show>
               <button class="ai-action" disabled={!can(command())} onClick={activate}>
-                {can(command())
-                  ? actionName(command())
-                  : command() === 'wing' || command() === 'shuttle'
-                    ? 'Secured for transit'
-                    : 'No course plotted'}{' '}
+                {!feed().online
+                  ? 'Check power'
+                  : station()?.code === 'SYS'
+                    ? 'Open power grid'
+                    : can(command())
+                      ? actionName(command())
+                      : command() === 'wing' || command() === 'shuttle'
+                        ? 'Secured for transit'
+                        : 'No course plotted'}{' '}
                 <Glyph name="right" size={16} />
               </button>
             </Show>

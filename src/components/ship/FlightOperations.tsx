@@ -1,6 +1,8 @@
 import { For, Show, createMemo, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { training, weapons, drillStage, drillDuration, exerciseTitle, type Exercise } from '~/engine/aurora/exercise';
+import { battery } from '~/engine/aurora/systems';
+import type { Distribution, Reading } from '~/lib/flight/aurora/grid';
 import { OrbitInput } from '~/engine/camera';
 import type { Shot } from '~/engine/aurora/flight-camera';
 import { duration, flightStage, deckLoad, type Craft, type Flights, type Flight } from '~/engine/aurora/sortie';
@@ -9,7 +11,15 @@ const shots: Shot[] = ['Track', 'Deck', 'Wide'];
 const craftNames = { eagles: 'Eagle wing', petrels: 'Petrel shuttles' };
 const groups: Craft[] = ['eagles', 'petrels'];
 
+function CircuitLoad(props: { row: Reading }) {
+  return (
+    <small class="fo-grid">
+      {Math.floor(props.row.health)}% health · {props.row.power} / {props.row.need} PU
+    </small>
+  );
+}
 type CameraProps = {
+  grid: Distribution;
   mount: (input?: OrbitInput) => void;
   wake: () => void;
   exit: () => void;
@@ -173,6 +183,7 @@ export function FlightOperations(props: FlightProps) {
               {title()} · {flight().outbound ? 'Launch' : 'Recovery'}
             </small>
             <strong aria-live="polite">{stage()}</strong>
+            <CircuitLoad row={props.grid.rows[props.craft]} />
           </div>
           <div class="fo-select" role="group" aria-label="Camera">
             <For each={shots}>
@@ -302,6 +313,7 @@ export function WeaponsDrill(
               {props.play.weapon === 'Missiles' ? 'Foredeck' : props.docked ? 'Starboard' : 'Both sides'}
             </small>
             <strong aria-live="polite">{drillStage(props.play)}</strong>
+            <CircuitLoad row={props.grid.rows[battery[props.play.weapon]]} />
           </div>
           <div class="fo-select" role="group" aria-label="Camera">
             <For each={['Track', 'Wide']}>

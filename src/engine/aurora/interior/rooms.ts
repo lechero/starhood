@@ -1,17 +1,20 @@
 import { DoubleSide, ShaderMaterial } from 'three';
 import type { Vec3 } from '../../../lib/astro/kepler';
 import { black, gold, HullBuilder, ice, navy, pearl, silver, slate, steel, white } from '../mesh';
+import { plantLights, powerUniforms } from '../power-lights';
 import { halfBeam, sides } from '../shell';
 import { decks, isHighBay, engineSpaces, type Deck, type Room } from './layout';
 
 const floor = 0x152637,
   rim = 0xacc7d7,
   inset = 0x0b1723;
-export function cabinMaterial() {
+export function cabinMaterial(plant = false) {
   return new ShaderMaterial({
     side: DoubleSide,
+    uniforms: plant ? powerUniforms() : {},
     vertexColors: true,
     vertexShader: `
+      ${plant ? plantLights : ''}
       attribute float glow;
       varying vec3 N,base,eye;
       varying float emissive;
@@ -19,6 +22,7 @@ export function cabinMaterial() {
         vec4 p=modelViewMatrix*vec4(position,1.);
         gl_Position=projectionMatrix*p;
         eye=-p.xyz;N=normalMatrix*normal;base=color;emissive=glow;
+        ${plant ? 'showPower(position,base,emissive);' : ''}
       }`,
     fragmentShader: `
       varying vec3 N,base,eye;

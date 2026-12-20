@@ -1,3 +1,4 @@
+import type { Distribution } from '../../../lib/flight/aurora/grid';
 import { formatDistance, formatJd } from '../../../lib/astro/format';
 import { AU_KM, LIGHT_SECOND_AU, SECONDS_PER_DAY } from '../../../lib/astro/constants';
 import { TANK_CAPACITY } from '../../../lib/flight/fuel';
@@ -5,7 +6,7 @@ import type { DeckStatus } from '../../ship-ports';
 import type { DeckLoad } from '../sortie';
 import type { Action } from './layout';
 
-export function instruments(s: DeckStatus, load: DeckLoad) {
+export function instruments(s: DeckStatus, load: DeckLoad, grid?: Distribution) {
   const name = (key: string) => s.bodies.find((b) => b.body.id === key)?.body.name ?? key;
   const destination = s.destination?.port.name ?? name(s.target);
   const km = s.destination?.range ?? s.range;
@@ -81,6 +82,12 @@ export function instruments(s: DeckStatus, load: DeckLoad) {
     ['One-way delay', (km / AU_KM / LIGHT_SECOND_AU).toFixed(2) + ' s'],
   ];
   return {
+    grid,
+    power: [
+      ['Bus', grid ? grid.used + ' / ' + grid.capacity + ' PU' : '—'],
+      ['Shields', grid ? Math.floor(grid.shield) + '%' : '—'],
+      ['System alerts', String(grid?.faults.length ?? 0)],
+    ] as [string, string][],
     metrics,
     communications,
     utc,

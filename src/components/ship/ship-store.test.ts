@@ -142,3 +142,24 @@ it('reports blocked storage without preventing flight', () => {
   log.write(fresh, 2000);
   expect(report).toHaveBeenLastCalledWith(expect.stringContaining('Could not save'));
 });
+
+it('restores equipment independently of previews and still opens pre-grid saves', () => {
+  const { store, storage } = setup();
+  const first = store();
+  const session = first.open(() => {}, 1000);
+  session.systems.health.r1 = 17;
+  session.systems.port = 73;
+  session.systems.repair = 'r1';
+  session.seek(0.4);
+  first.write(session, 2000);
+  expect(store().open(() => {}, 3000).systems).toEqual(session.systems);
+  const original = JSON.parse(storage.getItem()!);
+  for (const systems of [undefined, { ...original.systems, port: -1 }]) {
+    const log = setup(JSON.stringify({ ...original, systems }));
+    const old = log.store().open(() => {}, 4000);
+    expect(old.systems.health).toEqual({});
+    expect(old.ship.epoch).toEqual(session.ship.epoch);
+    expect(log.report).not.toHaveBeenCalled();
+  }
+  expect(first.reset(() => {}, 6000)?.systems.health).toEqual({});
+});

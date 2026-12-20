@@ -1,4 +1,5 @@
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, ShaderMaterial, type Texture } from 'three';
+import { plantLights, powerUniforms } from './power-lights';
 import type { Vec3 } from '../../lib/astro/kepler';
 
 export const pearl = 0xc3cfdd,
@@ -128,12 +129,14 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
     side: DoubleSide,
     defines: { ...(registry ? { SHOW_REGISTRY: 1 } : {}), ...(cutaway ? { CUTAWAY: 1 } : {}) },
     uniforms: {
+      ...powerUniforms(),
       registry: { value: registry },
       ceiling: { value: 50 },
       openPanels: { value: false },
       flightSection: { value: false },
     },
     vertexShader: `
+      ${plantLights}
       attribute float glow;
       varying vec3 local,paint,N,eye;
       varying float emissive;
@@ -141,6 +144,9 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
         vec4 p=modelViewMatrix*vec4(position,1.);
         local=position; eye=-p.xyz;
         paint=color; emissive=glow;
+        #ifdef SHOW_REGISTRY
+        showPower(position,paint,emissive);
+        #endif
         N=normalMatrix*normal;
         gl_Position=projectionMatrix*p;
       }`,

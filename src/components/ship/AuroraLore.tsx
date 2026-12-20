@@ -1,0 +1,98 @@
+import { For } from 'solid-js';
+import { manifest, sources } from '~/lib/flight/aurora/manifest';
+import type { SystemId } from '~/lib/flight/aurora/manifest';
+
+// Each entry pairs a public source with an exercise in the composite fit.
+// The operating values and trial outcomes belong to the simulation.
+const entries = [
+  {
+    era: 'Episode 1 · Aurora: CV-01',
+    title: 'The experimental drive',
+    url: 'https://play.google.com/store/audiobooks/details/Ryk_Brown_Aurora_CV_01?id=AQAAAABriG-IFM',
+    story:
+      'The first voyage carries a secret propulsion experiment. On this Explorer, taking the jump equipment offline still leaves a conventional way home.',
+    try: 'Isolate the emitter array. Check that the EAPDs can still burn.',
+    ids: ['array', 'feed', 'd1'],
+  },
+  {
+    era: 'Episode 7 · The Expanse',
+    title: 'A thousand light-years home',
+    url: 'https://books.google.com/books/about/Ep_7_The_Expanse.html?id=R5PHngEACAAJ',
+    story:
+      'After repairs and upgrades, Aurora faces a thousand light-years of unexplored space. A long crossing makes the difference between peak range and sustained operations matter.',
+    try: 'Fill both banks and test a long jump. The remaining 20% can pay for a short escape hop.',
+    ids: ['port', 'starboard'],
+  },
+  {
+    era: 'Explorer refit · Ryk Brown',
+    title: 'One ship, two half-fields',
+    url: sources.plant[1],
+    story:
+      'The Takaran rebuild makes room for larger field generators by retiring the old linear FTL installation. Port and starboard must work together. A second complete pair, as described for Celestia, would be a different refit.',
+    try: 'Stop a field generator. Even full banks cannot close the field on their own.',
+    ids: ['fieldP', 'fieldS', 'array'],
+  },
+  {
+    era: 'Engineering · Ryk Brown',
+    title: 'What survives a blackout?',
+    url: sources.plant[1],
+    story:
+      'Four antimatter plants serve the Explorer, with two fusion units in reserve. Each main reactor can recharge just one jump system at a time.',
+    try: 'Choose Emergency to see the essential load. Choose Cruise to reconnect the main plants.',
+    ids: ['r1', 'fusionP', 'fusionS'],
+  },
+  {
+    era: 'Astrogation · Ryk Brown',
+    title: 'The space in between',
+    url: sources.jump[1],
+    story:
+      'Jumping preserves speed and direction. An empty arrival point can still be lethal if a planet lies along the approach.',
+    try: 'Compare Blocked path with Long jump. The second test offsets the approach before committing the field.',
+    ids: ['nav', 'sensors'],
+  },
+  {
+    era: 'Defense · Ryk Brown',
+    title: 'The Jar-Keurog lesson',
+    url: sources.shield[1],
+    story:
+      'Takaran bubbles were strongest against energy fire. Studying the captured Jung ship Jar-Keurog helped the designers add protection against fast projectiles.',
+    try: 'Compare a plasma hit with a missile salvo. Repair between drills. The mini railguns and countermeasures buy the shield time.',
+    ids: ['shield', 'pd', 'ecm'],
+  },
+  {
+    era: 'Flight operations · Ship plans',
+    title: 'Protect the apron',
+    url: 'https://frontierssaga.com/community/frontiers-saga-ship-designs/great-idea/',
+    story:
+      'The dorsal battery covers the flight deck. In this fit, the two fighter alleys flank a high bay with a shared approach for the shuttles.',
+    try: 'Try the quad railgun drill alongside Meridian. The capture arm keeps the port battery safe.',
+    ids: ['rails', 'eagles', 'petrels'],
+  },
+] as const;
+export function AuroraLore(props: { pick: (id: SystemId) => void }) {
+  return (
+    <section class="as-record">
+      <small>CV-01 · Field manual</small>
+      <h3>Aurora’s refits</h3>
+      <p>
+        Starhood combines equipment from several stages of the saga. These notes link to book descriptions, plans and
+        author commentary. Power units, drills and repair times are game rules.
+      </p>
+      <For each={entries}>
+        {(entry) => (
+          <article>
+            <a target="_blank" rel="noopener noreferrer" href={entry.url}>
+              {entry.era} ↗
+            </a>
+            <h4>{entry.title}</h4>
+            <p>{entry.story}</p>
+            <p>{entry.try}</p>
+            <div class="as-links">
+              <For each={entry.ids}>{(id) => <button onClick={() => props.pick(id)}>{manifest[id].name}</button>}</For>
+            </div>
+          </article>
+        )}
+      </For>
+    </section>
+  );
+}

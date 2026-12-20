@@ -558,7 +558,7 @@ export const decks: Deck[] = [
         [
           'Jump core',
           'reactor',
-          'Houses the experimental jump field equipment. Jump travel is outside the Sol flight simulation.',
+          'Synchronizes the two field generators. Open ship systems to charge the banks and run a jump test.',
         ],
       ]),
       ...row(-94, -54, 22, 10, [
@@ -691,7 +691,7 @@ export const stations: Station[] = [
     y: 0.18,
     angle: -1.32,
     color: 0x66cdff,
-    purpose: 'Monitor the drive, fuel reserves and changes in velocity.',
+    purpose: 'Manage the power grid, isolate damaged systems and dispatch a repair team.',
     action: 'speed',
   },
   {
