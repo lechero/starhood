@@ -1,29 +1,29 @@
-// Vega on /living: the frigate a navy lends its officer, drawn on the map
+// The lent ship on /living: the ship a navy lends its officer, drawn on the map
 // where Sol's date puts her. In flight she is drawn on the course she flies,
 // resumed from the career's trip; at a berth, beside her port.
 import type { MapOverlay } from '~/engine';
 import type { Vec3 } from '~/lib/astro/kepler';
 import type { Course } from '~/lib/flight/navigation';
-import { VEGA, type VegaLoan } from '~/lib/world/bridge';
+import { LENT_NAME, type ShipLoan } from '~/lib/world/bridge';
 import { FACTION_COLOR } from '~/lib/world/forces';
 import { PORTS } from '~/lib/world/ports';
-import { type VegaPlace, vegaKm } from '~/lib/world/vega';
+import { type LentPlace, lentKm } from '~/lib/world/lent-ship';
 
 const TEXT = '#c9d6e3';
 
 type Project = (km: number[]) => [number, number] | null;
 
 /**
- * Vega's overlay, on its own canvas. `loan` reads the career's loan for the
+ * The lent ship's overlay, on its own canvas. `loan` reads the career's loan for the
  * frame; `bodyKm` places a body at a date; a click on her calls `select`;
  * `place` keeps her course, shared with her sensors on the map.
  */
-export function vegaOverlay(
+export function lentOverlay(
   canvas: HTMLCanvasElement,
-  loan: () => VegaLoan | undefined,
+  loan: () => ShipLoan | undefined,
   bodyKm: (bodyId: string, jd: number) => Vec3,
   select: () => void,
-  place: VegaPlace,
+  place: LentPlace,
 ): MapOverlay {
   const c = canvas.getContext('2d')!;
   let hit: [number, number] | null = null;
@@ -50,15 +50,15 @@ export function vegaOverlay(
       let label: string;
       if (now.trip && course) {
         drawCourse(c, course, project, color);
-        at = project(vegaKm(now, course, jd));
-        label = `${VEGA} → ${PORTS[now.trip.to].name}`;
+        at = project(lentKm(now, course, jd));
+        label = `${LENT_NAME} → ${PORTS[now.trip.to].name}`;
       } else {
         const port = now.dockedAt ?? now.trip?.from;
         if (!port) return;
         at = project(bodyKm(PORTS[port].bodyId, jd));
         // Beside the port, so the body's own marker stays clear.
         if (at) at = [at[0] + 14, at[1] - 14];
-        label = `${VEGA} · berthed`;
+        label = `${LENT_NAME} · berthed`;
       }
       if (!at) return;
       hit = at;

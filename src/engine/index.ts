@@ -38,9 +38,7 @@ import {
   SphereGeometry,
   Sprite,
   SpriteMaterial,
-  SRGBColorSpace,
   TextureLoader,
-  type Texture,
   Vector3,
   WebGLRenderer,
 } from 'three';
@@ -59,6 +57,8 @@ import type { Layers } from './layers';
 import { regionParticles } from './regions';
 import { StarFieldLayer } from './starfield';
 import { createSky } from './sky';
+import { planetMap } from '../lib/astro/planet-map';
+import { surfaceMaps, prepareMap, shapeSurface } from './planet-atlas';
 import { makeCloudTexture, makeCorona, makeGlowTexture, makeRingTexture, makeSurfaceTexture } from './textures';
 
 export type DistanceMode = 'linear' | 'log';
@@ -192,7 +192,7 @@ interface BodyVisual {
   spin: number;
   spinRate: number;
   textured: boolean;
-  detailed: boolean;
+  maps?: ReturnType<typeof surfaceMaps>;
   orbit: Line | null;
   orbitSegments: number;
   orbitBaseOpacity: number;
@@ -263,7 +263,6 @@ export function createEngine(options: EngineOptions): Engine {
   let width = 1;
   let height = 1;
   let awake = true;
-  let disposed = false;
   let layoutDirty = true;
   let layoutVersion = 0;
   let remapDirty = true;
@@ -370,7 +369,9 @@ export function createEngine(options: EngineOptions): Engine {
         );
       };
     }
-    const mesh = new Mesh(sphere, material);
+    const surface = isSol && body.id === 'ceres' ? track(new SphereGeometry(1, 64, 32)) : sphere;
+    if (surface !== sphere) shapeSurface(body, surface);
+    const mesh = new Mesh(surface, material);
     frame.add(mesh);
 
     if (body.rings) {
@@ -388,7 +389,11 @@ export function createEngine(options: EngineOptions): Engine {
         geometry,
         track(
           new MeshBasicMaterial({
-            map: track(makeRingTexture(body.color2 ?? body.color)),
+            map: track(
+              isSol && body.id === 'saturn'
+                ? prepareMap(new TextureLoader().load('/worlds/saturn-ring.png', wake))
+                : makeRingTexture(body.color2 ?? body.color),
+            ),
             transparent: true,
             side: DoubleSide,
             depthWrite: false,
@@ -441,7 +446,6 @@ export function createEngine(options: EngineOptions): Engine {
       // The axis is already the angular-momentum axis, so spin is always positive around it.
       spinRate: hours ? TAU / (Math.abs(hours) / 24) : 0,
       textured: isStar && !isSol,
-      detailed: false,
       orbit,
       orbitSegments,
       orbitBaseOpacity,
@@ -1198,42 +1202,29 @@ export function createEngine(options: EngineOptions): Engine {
         }
       }
 
-      if (isSol && node.body.id === 'earth' && !visual.detailed && onScreen && px > 30) {
-        visual.detailed = true;
-        // NASA/GSFC Blue Marble (Reto Stöckli), loaded only for a close-up.
-        track(
-          new TextureLoader().load('/bluemarble-2048.png', (texture) => {
-            if (disposed) return;
-            texture.colorSpace = SRGBColorSpace;
-            texture.anisotropy = 4;
-            const material = visual.mesh.material as MeshStandardMaterial;
-            material.map = texture;
-            material.color.set(0xffffff);
-            material.needsUpdate = true;
-            visual.textured = true;
+      if (!visual.textured && onScreen && visual.mesh.visible && px > 5 && textureBudget > 0) {
+        textureBudget--;
+        visual.textured = true;
+        const material = visual.mesh.material as MeshStandardMaterial;
+        if (isSol && planetMap(node.body.id)) {
+          visual.maps = track(surfaceMaps(node.body.id, makeSurfaceTexture(node.body, 128), wake, false));
+          material.map = visual.maps.surface.value;
+          if (node.body.id === 'earth') {
             const cloudMaterial = track(
-              new MeshStandardMaterial({
-                map: track(makeCloudTexture()),
-                transparent: true,
-                depthWrite: false,
-              }),
+              new MeshStandardMaterial({ map: track(makeCloudTexture()), transparent: true, depthWrite: false }),
             );
             const clouds = new Mesh(sphere, cloudMaterial);
             clouds.scale.setScalar(1.007);
             visual.mesh.add(clouds);
-            wake();
-          }),
-        );
-      }
-      if (!visual.textured && onScreen && visual.mesh.visible && px > 5 && textureBudget > 0) {
-        // Generate a surface only once the body is big enough to show one, one per frame.
-        textureBudget--;
-        visual.textured = true;
-        const material = visual.mesh.material as MeshStandardMaterial;
-        material.map = track(makeSurfaceTexture(node.body)) as Texture;
+          }
+        } else material.map = track(makeSurfaceTexture(node.body));
         material.color.set(0xffffff);
         material.needsUpdate = true;
         awake = true;
+      }
+      if (visual.maps) {
+        visual.maps.resolve(onScreen && visual.mesh.visible && px > 80);
+        (visual.mesh.material as MeshStandardMaterial).map = visual.maps.surface.value;
       }
     }
 
@@ -1755,7 +1746,6 @@ export function createEngine(options: EngineOptions): Engine {
       });
     },
     dispose() {
-      disposed = true;
       cancelAnimationFrame(raf);
       flight?.dispose();
       parked?.dispose();

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { sol } from '../data/sol';
+import { flightSystem, mines } from '../lib/flight/ship-belt';
 import { J2000 } from '../lib/astro/constants';
 import { TANK_CAPACITY } from '../lib/flight/fuel';
 import { planCourse, type Order, type Result } from '../lib/flight/navigation';
@@ -21,7 +21,7 @@ class Solver {
   }
   terminate() {}
   solve() {
-    this.onmessage({ data: { course: planCourse(sol, this.order) } });
+    this.onmessage({ data: { course: planCourse(flightSystem(this.order), this.order) } });
   }
 }
 
@@ -35,7 +35,7 @@ it('keeps the solved Moon course if the worker fails while checking another body
   const s = nav.snapshot();
   const list = destinations(s.bodies, s.reference, s.options);
   expect(list.pending).toHaveLength(0);
-  expect(list.blocked).toHaveLength(7);
+  expect(list.blocked).toHaveLength(7 + mines.length);
   expect(s.course?.target).toBe('moon');
 });
 
@@ -52,7 +52,7 @@ it('ranks solved transfers by arrival and keeps blocked and pending bodies out o
   const list = destinations(s.bodies, s.reference, s.options);
   expect(list.reachable.map(({ body }) => body.id)).toEqual(['moon', 'venus']);
   expect(list.blocked.map(({ body }) => body.id)).toEqual([blocked]);
-  expect(list.pending).toHaveLength(5);
+  expect(list.pending).toHaveLength(5 + mines.length);
   nav.plan(blocked, 1);
   expect(nav.execute()).toBe(false);
   nav.plan('moon', 2, true);
@@ -111,7 +111,7 @@ it('rejects a fuel-starved onward leg at 3 G until the captain refuels', () => {
   }
   nav.plan('earth', 3);
   const order = Solver.active.order;
-  expect(() => planCourse(sol, order)).toThrow('Insufficient fuel');
+  expect(() => planCourse(flightSystem(order), order)).toThrow('Insufficient fuel');
   Solver.active.onmessage({ data: { error: 'Insufficient fuel' } });
   expect(nav.execute()).toBe(false);
   nav.refuel();
@@ -276,4 +276,60 @@ it('uses the same variable clock for a live cinematic flip, its preview and offl
   ship.clock.rate = 1;
   session.advance(1);
   expect(ship.state.elapsed).toBeCloseTo(halfway.state.elapsed + 1, 5);
+});
+
+it.each(mines)('rendezvouses with the $id rig and plots a return after refueling', (site) => {
+  vi.stubGlobal('Worker', Solver);
+  const session = new ShipSession(() => {}, J2000);
+  const { nav, ship } = session;
+  nav.stopWorker();
+  nav.plan(site.id, 1);
+  expect(Solver.active.order.destinationSlot).toBe(site.slot);
+  Solver.active.solve();
+  session.seek(1);
+  expect(session.snapshot().mine).toBeUndefined();
+  expect(session.mine('start')).toBe(false);
+  expect(nav.execute()).toBe(true);
+  expect(session.mine('start')).toBe(false);
+  ship.clock.rate = 4320000;
+  session.advance(4);
+  expect(session.snapshot().local?.port).toMatchObject({ id: site.id, slot: site.slot, type: 'mining' });
+  expect(session.snapshot().mine?.site).toBe(site);
+  nav.refuel();
+  session.plot();
+  expect(Solver.active.order.stationSlot).toBe(site.slot);
+  expect(session.mine('sell')).toBe(false);
+  Solver.active.solve();
+  expect(nav.course?.target).toBe('earth');
+  expect(nav.execute()).toBe(true);
+  session.advance(5);
+  expect(ship.reference.id).toBe('earth');
+});
+
+it('catches up a docked rig on the flight clock and restores a completed sale exactly once', () => {
+  vi.stubGlobal('Worker', Solver);
+  const session = new ShipSession(() => {}, J2000);
+  const { nav, ship } = session;
+  nav.stopWorker();
+  nav.plan('vesta', 1);
+  Solver.active.solve();
+  expect(nav.execute()).toBe(true);
+  ship.clock.rate = 4320000;
+  session.advance(4);
+  ship.clock.rate = 3600;
+  expect(session.mine('start')).toBe(true);
+  const save = (s: ShipSession) => parseShipSave(saveShip(s.ship, s.nav, 10000, false, s.mining));
+  const resumed = new ShipSession(() => {}, save(session), 11000);
+  expect(resumed.snapshot().mine?.stored).toBeCloseTo(100);
+  resumed.toggleOrbit();
+  resumed.advance(100);
+  expect(resumed.snapshot().mine?.stored).toBeCloseTo(100);
+  resumed.mine('start');
+  resumed.advance(10);
+  expect(resumed.snapshot().mine).toMatchObject({ stored: 250, active: false });
+  expect(resumed.mine('sell')).toBe(true);
+  const restored = new ShipSession(() => {}, save(resumed), 20000);
+  expect(restored.snapshot().mine).toMatchObject({ stored: 0, credits: 1500, remaining: 1750 });
+  expect(restored.mine('sell')).toBe(false);
+  expect(restored.ship.fuel).toBeCloseTo(ship.fuel);
 });

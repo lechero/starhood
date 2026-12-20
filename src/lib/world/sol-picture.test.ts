@@ -3,19 +3,19 @@ import { SECONDS_PER_DAY as DAY } from '../astro/constants';
 import type { Vec3 } from '../astro/kepler';
 import { jdFromIso } from '../astro/time';
 import { passiveRange, type Signal } from '../flight/sensors';
-import { VEGA_TANK_KG, berthAt, berthStates } from './bridge';
+import { LENT_TANK_KG, berthAt, berthStates } from './bridge';
 import { newCareer } from './career';
 import { SQUADRONS, SQUADRON_BY_ID, squadronQuiet } from './forces';
 import { PORTS } from './ports';
 import { SolPicture } from './sol-picture';
-import { VegaPlace, vegaCourse, vegaKm, tripOf, vegaOrder } from './vega';
+import { LentPlace, lentCourse, lentKm, tripOf, lentOrder } from './lent-ship';
 import { planCourse } from '../flight/navigation';
 import { livingSol } from './system';
 import { PLAYER_SIGNAL, Watch } from './watch';
 
 const DEC_2026 = jdFromIso('2026-12-18T00:00:00Z');
 const squadron = (id: string) => SQUADRON_BY_ID.get(id)!;
-const vegaAt = (position: Vec3): Signal => ({ id: PLAYER_SIGNAL, position, burn: 0, pulse: null });
+const lentAt = (position: Vec3): Signal => ({ id: PLAYER_SIGNAL, position, burn: 0, pulse: null });
 const offset = (p: Vec3, km: number): Vec3 => [p[0] + km, p[1], p[2]];
 
 /** The first date on or after `from`, in steps of `step` days, when the squadron is under way. */
@@ -27,13 +27,13 @@ function underWay(picture: SolPicture, id: string, from = DEC_2026, step = 0.25)
   throw new Error(`${id} never sails`);
 }
 
-describe('contacts around Vega', () => {
+describe('contacts around the lent ship', () => {
   it('names a lawful squadron under way by transponder, with where it is bound and how fast it goes', () => {
     // Without a worker the planner flies nothing: every leg keeps its straight-line estimate.
     const picture = new SolPicture(() => []);
     const { jd, t } = underWay(picture, 'en-inner');
     const leg = t.status.kind === 'transit' ? t.status.leg : null!;
-    const contacts = picture.contactsAround(jd, vegaAt(offset(t.position, 100_000)));
+    const contacts = picture.contactsAround(jd, lentAt(offset(t.position, 100_000)));
     const inner = contacts.find((c) => c.id === 'en-inner')!;
     expect(inner).toMatchObject({
       name: squadron('en-inner').name,
@@ -54,11 +54,11 @@ describe('contacts around Vega', () => {
     const picture = new SolPicture(() => []);
     const jd = DEC_2026;
     const earth = picture.watch.bodyKm('earth', jd);
-    const contacts = picture.contactsAround(jd, vegaAt(earth));
+    const contacts = picture.contactsAround(jd, lentAt(earth));
     expect(contacts.length).toBeGreaterThan(0);
     for (let i = 1; i < contacts.length; i++) expect(contacts[i].distanceKm).toBeGreaterThanOrEqual(contacts[i - 1].distanceKm);
     expect(contacts.every((c) => c.distanceKm <= 15_000_000)).toBe(true);
-    const close = picture.contactsAround(jd, vegaAt(earth), 1000);
+    const close = picture.contactsAround(jd, lentAt(earth), 1000);
     expect(close.every((c) => c.distanceKm <= 1000)).toBe(true);
   });
 
@@ -68,7 +68,7 @@ describe('contacts around Vega', () => {
     const jd = DEC_2026;
     const raider = picture.picture(jd).tracks.find((x) => x.squadron === corvids)!;
     const reach = raider.burn > 0 ? passiveRange(raider.burn) : squadronQuiet(corvids);
-    const heard = picture.contactsAround(jd, vegaAt(offset(raider.position, reach * 0.9))).find((c) => c.id === corvids.id)!;
+    const heard = picture.contactsAround(jd, lentAt(offset(raider.position, reach * 0.9))).find((c) => c.id === corvids.id)!;
     expect(heard).toMatchObject({
       name: 'Unknown contact',
       faction: null,
@@ -78,11 +78,11 @@ describe('contacts around Vega', () => {
       duty: null,
     });
     expect(['Passive', 'Engine']).toContain(heard.seen);
-    const quiet = picture.contactsAround(jd, vegaAt(offset(raider.position, reach * 1.1)));
+    const quiet = picture.contactsAround(jd, lentAt(offset(raider.position, reach * 1.1)));
     expect(quiet.some((c) => c.id === corvids.id)).toBe(false);
   });
 
-  it('matches the Living Sol map: whatever Vega lists, the map with Vega aboard shows', () => {
+  it('matches the Living Sol map: whatever the lent ship lists, the map with the lent ship aboard shows', () => {
     for (let jd = DEC_2026; jd < DEC_2026 + 60; jd += 5) {
       const watch = new Watch();
       // Off each dark crew in turn, so some are heard and some are not.
@@ -91,12 +91,12 @@ describe('contacts around Vega', () => {
         const here = offset(raider.position, 400_000);
         const map = new SolPicture(() => [here]);
         const seen = map.picture(jd).seen;
-        for (const c of new SolPicture(() => []).contactsAround(jd, vegaAt(here))) expect(seen.get(c.id), c.id).toBe(c.seen);
+        for (const c of new SolPicture(() => []).contactsAround(jd, lentAt(here))) expect(seen.get(c.id), c.id).toBe(c.seen);
       }
     }
   });
 
-  it('counts every one of the captain’s ships on the map: a crew heard by Vega shows though the ship in hand is far', () => {
+  it('counts every one of the captain’s ships on the map: a crew heard by the lent ship shows though the ship in hand is far', () => {
     const corvids = squadron('raiders-corvids');
     const jd = DEC_2026;
     const raider = new Watch().track(corvids, jd);
@@ -117,7 +117,7 @@ describe('contacts around Vega', () => {
   });
 });
 
-describe('ports and Vega, placed', () => {
+describe('ports and the lent ship, placed', () => {
   it('puts every port’s station beside its body, where the planner berths', () => {
     const jd = DEC_2026;
     const watch = new Watch();
@@ -132,15 +132,15 @@ describe('ports and Vega, placed', () => {
     }
   });
 
-  it('places Vega at her berth, then on her course, flying it once per trip', () => {
+  it('places the lent ship at her berth, then on her course, flying it once per trip', () => {
     const jd = DEC_2026;
     const watch = new Watch();
     const bodyKm = (id: string, at: number) => watch.bodyKm(id, at);
-    const place = new VegaPlace();
+    const place = new LentPlace();
     const berthed = {
       navy: 'earth-accord' as const,
       since: jd,
-      fuelKg: VEGA_TANK_KG,
+      fuelKg: LENT_TANK_KG,
       dockedAt: 'highport' as const,
       trip: null,
       epoch: jd,
@@ -149,12 +149,12 @@ describe('ports and Vega, placed', () => {
     expect(place.course(berthed)).toBeNull();
     expect(place.km(berthed, jd, bodyKm)).toEqual(watch.bodyKm(berthAt('highport').body, jd));
 
-    const course = planCourse(livingSol, vegaOrder('highport', 'shackleton', jd, 0, 1, false, VEGA_TANK_KG));
+    const course = planCourse(livingSol, lentOrder('highport', 'shackleton', jd, 0, 1, false, LENT_TANK_KG));
     const flying = { ...berthed, dockedAt: null, trip: tripOf(course, 'highport', 'shackleton'), arrivalFuelKg: 18_000 };
     const flown = place.course(flying)!;
     expect(place.course({ ...flying })).toBe(flown);
     const mid = jd + course.arrival / DAY / 2;
-    expect(place.km(flying, mid, bodyKm)).toEqual(vegaKm(flying, flown, mid));
-    expect(flown.arrival).toBeCloseTo(vegaCourse(flying)!.arrival, 6);
+    expect(place.km(flying, mid, bodyKm)).toEqual(lentKm(flying, flown, mid));
+    expect(flown.arrival).toBeCloseTo(lentCourse(flying)!.arrival, 6);
   });
 });

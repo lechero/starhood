@@ -1,9 +1,11 @@
-import { sol } from '../data/sol';
+import { livingSol } from '../lib/world/system';
 import { jdFromUnixMs } from '../lib/astro/time';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { elapsedAt, playback } from '../lib/flight/playback';
 import { shipStep } from '../lib/flight/ship-playback';
 import { catchUpShip, restoreShip, type ShipSave } from '../lib/flight/ship-save';
+import { beltSite } from '../lib/flight/ship-belt';
+import { operate, survey, type Mining, type MiningAction } from '../lib/flight/ship-mining';
 import { OrbitalPorts } from './ship-ports';
 import { Navigation } from './guidance';
 
@@ -16,11 +18,13 @@ export class ShipSession {
   previewRate = 0;
   effectiveRate = 0;
   readonly ship: FlightSimulation;
+  readonly mining: Mining;
   readonly nav: Navigation;
   private readonly ports: OrbitalPorts;
 
   constructor(wake: () => void, start: number | ShipSave = jdFromUnixMs(Date.now()), nowMs = Date.now()) {
-    this.ship = typeof start === 'number' ? new FlightSimulation(sol, 'earth', start) : restoreShip(start, nowMs);
+    this.ship = typeof start === 'number' ? new FlightSimulation(livingSol, 'earth', start) : restoreShip(start, nowMs);
+    this.mining = typeof start === 'number' ? {} : structuredClone(start.mining ?? {});
     this.ports = new OrbitalPorts(this.ship.epoch);
     const draft = typeof start === 'number' ? null : start.draft;
     this.cinematic = typeof start !== 'number' && !!start.cinematic;
@@ -30,8 +34,23 @@ export class ShipSession {
     }
   }
 
+  private dockedMine() {
+    if (this.nav.planning || this.ship.phase !== 'arrived') return;
+    const site = beltSite(this.ship.reference.id);
+    return site && this.ship.course?.slot === site.slot ? site : undefined;
+  }
+
+  mine(action: MiningAction) {
+    const site = this.dockedMine();
+    if (!site || !operate(this.mining, site, this.ship.clock.elapsed, action)) return false;
+    if (action === 'start') this.ship.clock.paused = false;
+    return true;
+  }
+
   snapshot() {
+    const site = this.dockedMine();
     return {
+      mine: site && survey(this.mining, site, this.ship.clock.elapsed),
       ...this.ports.snapshot(this.nav.snapshot()),
       effectiveRate: this.effectiveRate,
       previewRate: this.previewRate,

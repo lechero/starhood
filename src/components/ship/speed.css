@@ -11,7 +11,7 @@
 .sd[data-speed] .sd-nav[data-open] { display:flex; background: #070f1afa; }
 .sd[data-speed] .sd-nav-head button { display:flex; margin-left:auto; }
 .sd[data-speed] .sd-shade { display:block; inset:0; z-index:3; background:#02071199; }
-.sd .sd-planet[data-id=sun] { background:radial-gradient(circle at 42% 42%,#fffbc1,#ffb246 75%); box-shadow:0 0 14px #ff983b60; }
+.sd .sd-planet[data-id=sun] { box-shadow:0 0 14px #ff983b60; }
 .sp-profile {
   display:flex; flex-direction:column; flex:1; min-height:140px;
   margin-left: var(--axis); margin-right:12px; position:relative;

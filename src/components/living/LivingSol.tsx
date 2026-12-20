@@ -17,9 +17,9 @@ import { fuelAt } from '~/lib/flight/fuel';
 import { marketsFor, terminalIndex, type Command } from '~/lib/world/trading';
 import { inFormation, raidEffects } from '~/lib/world/contracts';
 import type { ContractCommand } from '~/lib/world/desk';
-import { VegaPlace, type VegaCommand } from '~/lib/world/vega';
+import { LentPlace, type LentCommand } from '~/lib/world/lent-ship';
 import { PLAYER_SIGNAL } from '~/lib/world/watch';
-import { vegaOverlay } from './living-vega';
+import { lentOverlay } from './living-lent';
 import { TradingIntel, type IntelStart } from './TradingIntel';
 import type { Schedule } from '~/lib/world/fleet';
 import { terminals, type Good } from '~/lib/economy/traffic';
@@ -283,11 +283,11 @@ export function LivingSol() {
     const t = simulation.time + (jd - simulation.jd) * DAY;
     return sampleCourse(active, Math.min(active.arrival, Math.max(active.departure, t))).position;
   };
-  // Vega, while a navy lends her: her course is flown once per trip, for the map and her sensors.
-  const vegaPlace = new VegaPlace();
-  const vegaAt = (jd: number) => (current?.vega ? vegaPlace.km(current.vega, jd, (b, t) => forces.watch.bodyKm(b, t)) : null);
-  // The powers' ships, as the captain's ships see them: the one in hand, and Vega.
-  const forces = new LivingForces((jd) => [shipKm(jd), vegaAt(jd)].filter((p): p is Vec3 => p !== null));
+  // The lent ship, while a navy lends her: her course is flown once per trip, for the map and her sensors.
+  const lentPlace = new LentPlace();
+  const lentAt = (jd: number) => (current?.loan ? lentPlace.km(current.loan, jd, (b, t) => forces.watch.bodyKm(b, t)) : null);
+  // The powers' ships, as the captain's ships see them: the one in hand, and the lent ship.
+  const forces = new LivingForces((jd) => [shipKm(jd), lentAt(jd)].filter((p): p is Vec3 => p !== null));
   const securityMap = new SecurityMap(livingSol, forces.schedule);
 
   const update = (next: Career) => {
@@ -388,7 +388,7 @@ export function LivingSol() {
             requestAnimationFrame(() => frameBelt(!map.hidden));
           }
         }
-        if (result.handled === 'contract' || result.handled === 'vega') setJobMessage(result.message);
+        if (result.handled === 'contract' || result.handled === 'lent') setJobMessage(result.message);
         else if ((result.handled && result.handled !== 'belt' && result.handled !== 'outpost') || arrived)
           setMessage(result.message);
         if (result.handled) setBusy('');
@@ -412,13 +412,13 @@ export function LivingSol() {
     );
     simulation = world;
   };
-  const submit = (command: Command | ContractCommand | VegaCommand) => {
+  const submit = (command: Command | ContractCommand | LentCommand) => {
     if (!simulation || store?.isStopped || loadError() || busy()) return;
     setMessage('');
     setJobMessage('');
     setBusy(
       command.kind === 'fly' ||
-        (command.kind === 'vega' && command.action === 'fly') ||
+        (command.kind === 'lent' && command.action === 'fly') ||
         (command.kind === 'outpost' && command.action === 'assign') ||
         command.kind === 'assign' ||
         (command.kind === 'belt' && (command.action === 'approach' || command.action === 'haul'))
@@ -427,7 +427,7 @@ export function LivingSol() {
           ? command.action === 'hunt'
             ? 'Hunting…'
             : 'At the contracts office…'
-          : command.kind === 'vega'
+          : command.kind === 'lent'
             ? 'At the berth…'
             : 'Checking order…',
     );
@@ -441,11 +441,11 @@ export function LivingSol() {
     setWatchJd(jd);
   };
   const byPort = createMemo(() => new Map(security().map((s) => [s.port, s])));
-  // The ships near Vega, as /ship's Tactical lists them: the same picture, the same sensor rules.
-  const nearVega = createMemo(() => {
+  // The ships near the lent ship, as /ship's Tactical lists them: the same picture, the same sensor rules.
+  const nearLent = createMemo(() => {
     const jd = watchJd();
-    if (!jd || !career()?.vega) return [];
-    const position = vegaAt(jd);
+    if (!jd || !career()?.loan) return [];
+    const position = lentAt(jd);
     return position ? forces.contactsAround(jd, { id: PLAYER_SIGNAL, position, burn: 0, pulse: null }) : [];
   });
 
@@ -545,12 +545,12 @@ export function LivingSol() {
       forcesCanvas.className = 'lv-forces';
       forcesCanvas.setAttribute('aria-hidden', 'true');
       viewport.insertBefore(forcesCanvas, labels);
-      const vegaCanvas = document.createElement('canvas');
-      vegaCanvas.className = 'lv-forces';
-      vegaCanvas.setAttribute('aria-hidden', 'true');
-      viewport.insertBefore(vegaCanvas, labels);
+      const lentCanvas = document.createElement('canvas');
+      lentCanvas.className = 'lv-forces';
+      lentCanvas.setAttribute('aria-hidden', 'true');
+      viewport.insertBefore(lentCanvas, labels);
       let removeOverlay: (() => void) | undefined;
-      let removeVega: (() => void) | undefined;
+      let removeLent: (() => void) | undefined;
       import('~/engine')
         .then(({ createEngine }) => {
           if (disposed) return;
@@ -579,16 +579,16 @@ export function LivingSol() {
             draw: (w, h, project, visible, jd) =>
               patrols.draw(w, h, project, visible && !survey.view && !economy.view, jd),
           });
-          const vega = vegaOverlay(
-            vegaCanvas,
-            () => current?.vega,
+          const lent = lentOverlay(
+            lentCanvas,
+            () => current?.loan,
             (body, at) => forces.watch.bodyKm(body, at),
             () => setPanel('captain'),
-            vegaPlace,
+            lentPlace,
           );
-          removeVega = instance.addOverlay({
-            pick: (x, y) => !survey.view && !economy.view && !!vega.pick?.(x, y),
-            draw: (w, h, project, visible, at) => vega.draw(w, h, project, visible && !survey.view && !economy.view, at),
+          removeLent = instance.addOverlay({
+            pick: (x, y) => !survey.view && !economy.view && !!lent.pick?.(x, y),
+            draw: (w, h, project, visible, at) => lent.draw(w, h, project, visible && !survey.view && !economy.view, at),
           });
           setEngine(instance);
           requestAnimationFrame(() => requestAnimationFrame(() => (canvas.dataset.live = '')));
@@ -600,11 +600,11 @@ export function LivingSol() {
       return () => {
         disposed = true;
         removeOverlay?.();
-        removeVega?.();
+        removeLent?.();
         instance?.dispose();
         canvas.remove();
         forcesCanvas.remove();
-        vegaCanvas.remove();
+        lentCanvas.remove();
         setEngine(null);
       };
     },
@@ -1231,7 +1231,7 @@ export function LivingSol() {
                   message={jobMessage()}
                   busy={save().status === 'conflict' ? 'Newer save found. Reload first.' : loadError() || busy()}
                   jd={watchJd()}
-                  nearVega={nearVega()}
+                  nearLent={nearLent()}
                   onPickContact={selectSquadron}
                 />
               </Show>

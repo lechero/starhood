@@ -1,6 +1,9 @@
 import * as v from 'valibot';
-import { sol } from '../../data/sol';
-import { DRIVE_SETTINGS, G, launchable } from './controls';
+import { livingSol } from '../world/system';
+import { flightSystem, shipSite, beltSite } from './ship-belt';
+import { miningSchema, type Mining } from './ship-mining';
+import { Propagator } from './propagator';
+import { DRIVE_SETTINGS, G } from './controls';
 import { TANK_CAPACITY } from './fuel';
 import { FLIP_SECONDS, norm, resumeTransfer, type Course } from './navigation';
 import { terminalTime } from './terminal';
@@ -11,7 +14,7 @@ import { FlightSimulation } from './simulation';
 const finite = v.pipe(v.number(), v.finite());
 const seconds = v.pipe(finite, v.minValue(0), v.maxValue(1e11));
 const vector = v.tuple([finite, finite, finite]);
-const site = v.picklist(sol.bodies.filter(launchable).map((body) => body.id));
+const site = v.picklist(livingSol.bodies.filter(shipSite).map((body) => body.id));
 const settings = { target: site, drive: v.picklist(DRIVE_SETTINGS), longCoast: v.boolean() };
 const point = v.object({ elapsed: seconds, position: vector, velocity: vector });
 const transfer = v.pipe(
@@ -32,6 +35,7 @@ const transfer = v.pipe(
   v.check(
     (c) =>
       c.origin !== c.target &&
+      (beltSite(c.target)?.slot ?? c.slot) === c.slot &&
       c.wait.every((p, i) => !i || p.elapsed > c.wait[i - 1].elapsed) &&
       c.wait.at(-1)?.elapsed === c.departure &&
       c.departure + terminalTime(c.portArcs, true) < c.cutoff &&
@@ -44,6 +48,7 @@ const transfer = v.pipe(
 const schema = v.pipe(
   v.object({
     version: v.literal(1),
+    mining: v.optional(miningSchema),
     epoch: v.pipe(finite, v.minValue(2400000), v.maxValue(2600000)),
     atMs: v.pipe(finite, v.minValue(0)),
     elapsed: seconds,
@@ -100,11 +105,13 @@ export function saveShip(
   settings: { target: string; drive: number; longCoast: boolean; planning?: boolean },
   atMs: number,
   cinematic = false,
+  mining?: Mining,
 ) {
   const { target, drive, longCoast } = settings;
   const { elapsed, rate, paused } = ship.clock;
   return JSON.stringify({
     version: 1,
+    mining,
     epoch: ship.epoch,
     atMs,
     elapsed,
@@ -138,7 +145,7 @@ export function catchUpShip(ship: FlightSimulation, seconds: number, cinematic =
 }
 
 export function restoreShip(save: ShipSave, nowMs: number) {
-  const ship = new FlightSimulation(sol, 'earth', save.epoch);
+  const ship = new FlightSimulation(livingSol, 'earth', save.epoch);
   const c = save.course;
   ship.clock.elapsed = save.elapsed;
   ship.clock.rate = save.rate;
@@ -159,7 +166,7 @@ export function restoreShip(save: ShipSave, nowMs: number) {
     fuel: c.startFuel,
     destinationSlot: c.slot,
   };
-  const course = resumeTransfer(ship.gravity, order, c, wait);
+  const course = resumeTransfer(new Propagator(flightSystem(c), save.epoch), order, c, wait);
   ship.route = [{ course, refuel: false }];
   ship.clock.paused = save.paused || (!save.orbit && save.elapsed === course.arrival);
   // sync derives position, velocity, attitude, reference and fuel from the

@@ -3,6 +3,7 @@ import { For, Show, createMemo } from 'solid-js';
 import { AU_KM, PC_AU } from '~/lib/astro/constants';
 import { formatAngle, formatDistance, formatLightTime, formatMass, formatNumber, formatParsecs, formatPeriod } from '~/lib/astro/format';
 import { inclination, orbitBasis, orbitNormal, spinAxis } from '~/lib/astro/frames';
+import { planetMap } from '~/lib/astro/planet-map';
 import { elementsAt, periodDays } from '~/lib/astro/kepler';
 import type { Body, StarSystem } from '~/lib/astro/types';
 
@@ -111,6 +112,9 @@ export function InfoPanel(props: { system: StarSystem; focusId: string; lightTim
           <Show when={props.system.id === 'sol' && b().id === 'earth'}>
             <a class="text-[11px] text-accent" href="https://science.nasa.gov/svs/blue-marble-a-seamless-image-mosaic-of-the-earth-wms/"
               target="_blank" rel="noreferrer">Blue Marble · Reto Stöckli, NASA/GSFC</a>
+          </Show>
+          <Show when={props.system.id === 'sol' && b().id !== 'earth' && planetMap(b().id)}>
+            <a class="text-[11px] text-accent" href="/worlds/credits.txt" target="_blank" rel="noreferrer">Map credits ↗</a>
           </Show>
         </section>
       )}

@@ -3,12 +3,12 @@ import type { Career } from './career';
 import { ContractDesk, type ContractCommand } from './desk';
 import { LivingMarket, type Report } from './market';
 import type { Command } from './trading';
-import { settleVega, vegaCommand, type VegaCommand } from './vega';
+import { settleLoan, lentCommand, type LentCommand } from './lent-ship';
 
-export type Request = { open: Career } | { until: number; command?: Command | ContractCommand | VegaCommand };
+export type Request = { open: Career } | { until: number; command?: Command | ContractCommand | LentCommand };
 /** The exchange's report, plus `notes` on what happened to the captain's jobs in this step. */
 export type Settled = Omit<Report, 'handled'> & {
-  handled?: (Command | ContractCommand | VegaCommand)['kind'];
+  handled?: (Command | ContractCommand | LentCommand)['kind'];
   notes: string[];
 };
 export type Response = Settled | { error: string };
@@ -21,8 +21,8 @@ let desk: ContractDesk;
 function settle(report: Report): Settled {
   const settled = desk.settle(report.career);
   const notes = settled.notes;
-  // Vega flies on Sol's date: her arrival is settled with everything else.
-  const career = settleVega(settled.career, settled.career.clock.jd);
+  // The lent ship flies on Sol's date: her arrival is settled with everything else.
+  const career = settleLoan(settled.career, settled.career.clock.jd);
   if (career === report.career) return { ...report, notes };
   market.adopt(career);
   return { ...report, career, notes, save: true };
@@ -41,11 +41,11 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
       const { career, message } = desk.command(report.career, data.command);
       market.adopt(career);
       self.postMessage({ ...report, career, message, save: true, handled: 'contract' } satisfies Settled);
-    } else if (data.command?.kind === 'vega') {
+    } else if (data.command?.kind === 'lent') {
       const report = settle(market.advance(data.until));
-      const { career, message } = vegaCommand(report.career, data.command);
+      const { career, message } = lentCommand(report.career, data.command);
       market.adopt(career);
-      self.postMessage({ ...report, career, message, save: true, handled: 'vega' } satisfies Settled);
+      self.postMessage({ ...report, career, message, save: true, handled: 'lent' } satisfies Settled);
     } else self.postMessage(settle(market.advance(data.until, data.command)));
   } catch (error) {
     self.postMessage({ error: error instanceof Error ? error.message : 'Could not open the market.' });
