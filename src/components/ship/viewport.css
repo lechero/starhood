@@ -19,6 +19,9 @@ body:has(.sd[data-menu]) .sh-header {
   content: ''; width: 1px; height: 18px; margin-right: 1px; background: var(--line);
 }
 
+@media (min-width:951px) and (min-height:601px) and (prefers-reduced-motion:no-preference) {
+  .sd:not([data-map], [data-overhead]) .sd-window { transition:right .32s ease; }
+}
 @media (min-width:951px) and (min-height:601px) {
   .sd-menu { top: var(--pad); left: var(--pad); width: 44px; height: 48px; }
   .sd-name, .sd-kicker { margin-left: 55px; }
@@ -47,6 +50,8 @@ body:has(.sd[data-menu]) .sh-header {
   .sd .sd-mark { display:none; }
   .sd-kicker { gap:5px; letter-spacing:.04em; }
   .sd .sd-modes { left:46%; }
+  .sd .sd-shot { padding-inline:10px; font-size:11px; gap:8px; }
+  .sd .sd-shot i { width:52px; }
 }
 @media (max-width:420px) {
   .sd .sd-modes .sd-expand { padding-inline:3px; min-width:28px; }

@@ -52,7 +52,8 @@ function plot(c: Course, viewport: { width: number; height: number }) {
   return {
     width,
     height,
-    heading: (-angle * 180) / Math.PI,
+    // The chart rotates the flight then inverts Y for SVG coordinates.
+    heading: (yaw: number) => ((theta - yaw) * 180) / Math.PI,
     local,
     project,
     route: path(route),
@@ -157,7 +158,11 @@ export function CoursePlot(props: { status: ShipStatus; course: Course; select: 
         </For>
         <g transform={`translate(${ship().x} ${ship().y})`}>
           <circle r="20" fill="#0b2338" stroke="#78e6ff" stroke-width="2" />
-          <path d="M-10 -10L13 0 -10 10 -6 0Z" fill="#8feaff" transform={`rotate(${chart().heading})`} />
+          <path
+            d="M-10 -10L13 0 -10 10 -6 0Z"
+            fill="#8feaff"
+            transform={`rotate(${chart().heading(props.status.heading)})`}
+          />
         </g>
         <g transform={`translate(36 ${chart().height - 35})`}>
           <path d="M0 0v8h100v-8" fill="none" stroke="white" />

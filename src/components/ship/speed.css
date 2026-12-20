@@ -32,6 +32,11 @@
 }
 .sp-readings { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:clamp(16px,2cqw,26px); }
 .sp-readings small { margin-bottom:5px; }
+.sp-bearing span { display:flex; align-items:center; gap:6px; }
+.sp-bearing b { font-weight:inherit; }
+@container (max-width: 470px) {
+  .sp-bearing b { display:none; }
+}
 .sp-view em { font-size:.65em; color:#aac0d7; font-style:normal; }
 .sp-readings select { padding:5px 12px; color:var(--cyan); min-width:142px; font:550 16px var(--font-sans); }
 .sp-thrust, .sp-thrust em, .sp-thrust small { color:var(--gold); }

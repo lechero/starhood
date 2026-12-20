@@ -3,6 +3,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { norm, stationOrbitAt, stationRadius, type Course } from '../lib/flight/navigation';
 import { Propagator, subtract } from '../lib/flight/propagator';
 import type { ShipStatus } from './ship-session';
+import { shipMotion } from './ship-transit';
 import { relativeMotion } from './ship-speed';
 
 const ports: Record<string, [string, number, 'habitat' | 'relay' | 'depot']> = {
@@ -109,7 +110,8 @@ export class OrbitalPorts {
     const flight = s.planning && !s.preview ? s.route[s.legIndex]?.course : s.course;
     const destination = s.course && this.destination(s, s.course);
     const local = this.local(s, flight, s.preview || s.phase);
-    return { ...s, local, destination };
+    const motion = shipMotion(s, flight, local);
+    return { ...s, heading: motion.heading, motion, local, destination };
   }
 }
 

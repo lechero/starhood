@@ -5,13 +5,14 @@ import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
 import { motionAt, speedBodyName } from '~/engine/ship-speed';
 import { rings, smooth } from '~/engine/ship-tactical';
-import { cinematicStep, dockingCue, flipCue, flipProgress, flipShot } from '~/engine/ship-transit';
+import { dockingCue, flipCue, flipProgress, flipShot } from '~/engine/ship-transit';
 import type { shipView } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { formatDistance, formatJd } from '~/lib/astro/format';
 import { DRIVE_SETTINGS } from '~/lib/flight/controls';
 import { TANK_CAPACITY } from '~/lib/flight/fuel';
 import type { Course } from '~/lib/flight/navigation';
+import { shipStep } from '~/lib/flight/ship-playback';
 import { playhead } from '~/lib/flight/playback';
 import { destinations } from '~/lib/flight/reach';
 import { reserve } from '~/lib/flight/route';
@@ -137,10 +138,10 @@ export function ShipDeck() {
   let atMs = 0;
   let updated = false;
   function shotLabel(course: Course) {
-    const { destination, burn, state } = s();
-    if (destination && destination.range < 10) {
-      const gap = Math.round(destination.range * 1000).toLocaleString('en-US') + ' m';
-      return destination.port.name + ' · ' + (phase() === 'arrived' ? 'Clamped' : gap);
+    const { local, burn, state } = s();
+    if (local && local.range < 10 && phase() !== 'waiting') {
+      const gap = Math.round(local.range * 1000).toLocaleString('en-US') + ' m';
+      return local.port.name + ' · ' + (phase() === 'arrived' ? 'Clamped' : gap);
     }
     return burn > 0 ? burn.toFixed(2) + ' G' : nextEvent(course, phase(), state.elapsed);
   }
@@ -184,8 +185,8 @@ export function ShipDeck() {
       const now = Math.max(atMs, Date.now());
       const running = !current.paused;
       const step =
-        cinematic() && current.previewPlaying && current.course
-          ? cinematicStep(current.course, current.state.elapsed, dt)
+        current.previewPlaying && current.course
+          ? shipStep(current.course, current.state.elapsed, dt, cinematic())
           : dt;
       session.advance(running ? (now - atMs) / 1000 : step);
       atMs = now;
@@ -271,10 +272,11 @@ export function ShipDeck() {
     if (preview()) {
       setPreview(false);
       session.nav.scrub(0);
-    } else {
-      session.nav.discard();
-      setRendezvous(false);
+      refresh(false);
+      return;
     }
+    session.nav.discard();
+    setRendezvous(false);
     setOpen(false);
     refresh();
   }
@@ -498,7 +500,11 @@ export function ShipDeck() {
               <div class="sd-shot" data-turn={phase() === 'flipping'}>
                 <span class="sd-film">
                   <Glyph name="camera" size={14} />
-                  {phases[phase()]}
+                  {s().motion.translation > 0
+                    ? phase() === 'accelerating'
+                      ? 'Undocking'
+                      : 'Docking'
+                    : phases[phase()]}
                 </span>
                 <Show when={phase() === 'flipping'} fallback={<span>{shotLabel(course())}</span>}>
                   <i>
@@ -507,9 +513,7 @@ export function ShipDeck() {
                   <span>
                     {Math.round(degrees() * progress())}° / {Math.round(degrees())}°
                   </span>
-                  <Show when={preview()}>
-                    <small>¼× preview</small>
-                  </Show>
+                  <small>Cold gas · {progress() < 0.5 ? 'Turn' : 'Arrest'}</small>
                 </Show>
               </div>
             );

@@ -1,19 +1,17 @@
 import {
   AdditiveBlending,
-  ConeGeometry,
+  CylinderGeometry,
+  MathUtils,
+  InstancedMesh,
   DoubleSide,
   Group,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
-  Quaternion,
   ShaderMaterial,
-  Sprite,
-  type SpriteMaterial,
   Vector3,
 } from 'three';
-import type { Course } from '../lib/flight/navigation';
-import { flipProgress, flipShot } from './ship-transit';
+import type { ShipMotion } from './ship-transit';
 
 // A local reference plane parallel to the J2000 ecliptic. XY stays fixed in
 // space when the hull rolls, or the observer moves around it.
@@ -56,72 +54,151 @@ export function eclipticGrid() {
   return grid;
 }
 
-// The bow and stern exhaust in opposite directions and swap sides to
-// arrest the rotation. The visual jets never change the planned trajectory.
-export function maneuverJets(ship: Group, light: SpriteMaterial) {
-  const group = new Group();
-  ship.add(group);
-  const cone = new ConeGeometry(1, 1, 12);
-  for (const sign of [-1, 1]) {
-    const nozzle = new Group();
-    nozzle.position.x = sign * 78;
-    for (const core of [true, false]) {
-      const flame = new Mesh(
-        cone,
-        new MeshBasicMaterial({
-          color: core ? 0xe0fbff : 0x42caff,
-          transparent: true,
-          opacity: core ? 0.95 : 0.5,
-          blending: AdditiveBlending,
-          depthWrite: false,
-        }),
-      );
-      flame.scale.set(core ? 1.4 : 3.2, core ? 20 : 32, core ? 1.4 : 3.2);
-      flame.position.y = flame.scale.y / 2;
-      nozzle.add(flame);
-    }
-    const glow = new Sprite(light);
-    glow.scale.setScalar(28);
-    glow.position.y = 4;
-    nozzle.add(glow);
-    group.add(nozzle);
+// Fixed reaction-control packs. Fore and aft ports share a transverse
+// force for translation, or fire opposing ports to apply a pure couple.
+export const outlets = [-1, 1].flatMap((end) =>
+  [-1, 1].flatMap((side) => {
+    const aft = end < 0;
+    return [
+      { end, side, vertical: false, position: [78 * end, side * (aft ? 45 : 12), aft ? 2 : 0] },
+      ...[-1, 1].map((rail) => ({
+        end,
+        side,
+        vertical: true,
+        position: [78 * end, rail * (aft ? 32 : 6), side > 0 ? (aft ? 11 : 19) : -10],
+      })),
+    ];
+  }),
+);
+
+export function gasDemand(motion: ShipMotion, nozzle: (typeof outlets)[number]) {
+  const { end, side, vertical } = nozzle;
+  const exhaust = vertical ? -end * motion.pitchTorque : motion.translation - end * motion.yawTorque;
+  return Math.min(1, Math.max(0, side * exhaust)) * (vertical ? 0.5 : 1);
+}
+
+// A camera-facing section through the expanding jet. The mouth stays
+// attached to the nozzle. Density waves travel out and dissipate with range.
+function plumeMaterial(drive = false) {
+  return new ShaderMaterial({
+    defines: drive ? { DRIVE: 1 } : {},
+    uniforms: { power: { value: 0 }, phase: { value: 0 }, reach: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    side: DoubleSide,
+    vertexShader: `
+      uniform float power,reach;
+      varying vec2 coord;
+      void main(){
+        coord=vec2(uv.x*2.-1.,uv.y);
+        vec3 axis=mat3(modelViewMatrix)*vec3(0.,1.,0.);
+        vec3 center=(modelViewMatrix*vec4(0.,0.,0.,1.)).xyz;
+        vec3 transverse=cross(axis,center);
+        vec3 across=length(transverse)>.00001 ? normalize(transverse) : vec3(1.,0.,0.);
+        #ifdef DRIVE
+          float extent=reach*power;
+          float width=12.*sqrt(power)+uv.y*extent*.14;
+        #else
+          float extent=12.+54.*sqrt(power);
+          float width=3.1+uv.y*extent*.31;
+        #endif
+        vec3 view=center+axis*uv.y*extent+across*length(axis)*coord.x*width;
+        gl_Position=projectionMatrix*vec4(view,1.);
+      }`,
+    fragmentShader: `
+      uniform float power,phase;
+      varying vec2 coord;
+      void main(){
+        float t=coord.y;
+        float wave=sin(22.*t-6.28318*phase);
+        #ifdef DRIVE
+        // A hot, collimated core and a diffuse blue exhaust sheath.
+        float x=coord.x+.03*wave*t;
+        float width=.38-.26*t+.035*wave;
+        float core=exp(-2.*x*x/(width*width))*(1.-smoothstep(.05,.83,t));
+        float sheath=exp(-5.*x*x)*(1.-smoothstep(.0,1.,t))*(.74+.09*wave);
+        vec3 emission=vec3(.09,.58,1.)*sheath+vec3(.92,1.,1.)*core;
+        gl_FragColor=vec4(emission,power);
+        #else
+        float x=coord.x+.065*t*wave;
+        float cloud=.84+.18*wave+.10*sin(39.*t+9.*x-10.*phase);
+        cloud+=.09*sin(49.*x+50.*t-11.*phase)*smoothstep(.15,.55,t);
+        float feather=exp(-5.*x*x)*(1.-smoothstep(.76,1.,abs(coord.x)));
+        float density=feather*pow(1.-t,1.5)*cloud;
+        float core=exp(-13.*x*x-6.*t);
+        vec3 color=mix(vec3(.59,.82,1.),vec3(.95,1.,1.),core);
+        gl_FragColor=vec4(color,(density*1.22+core)*sqrt(power));
+        #endif
+      }`,
+  });
+}
+
+export function maneuverJets(ship: Group, engines: number[]) {
+  const socket = new InstancedMesh(
+    new CylinderGeometry(2.6, 3.8, 5, 10),
+    new MeshBasicMaterial({ color: 0x566879 }),
+    outlets.length,
+  );
+  const lip = new InstancedMesh(
+    new CylinderGeometry(2.9, 2.9, 1.3, 12),
+    new MeshBasicMaterial({ color: 0xe1eaf2 }),
+    outlets.length,
+  );
+  const bore = new InstancedMesh(
+    new CylinderGeometry(2, 2, 0.4, 12),
+    new MeshBasicMaterial({ color: 0x09121e }),
+    outlets.length,
+  );
+  const hardware = [socket, lip, bore];
+  ship.add(...hardware);
+  const plume = new PlaneGeometry(1, 1, 1, 22);
+  const main = plumeMaterial(true);
+  const drives = new Group();
+  for (const y of engines) {
+    const exhaust = new Mesh(plume, main);
+    exhaust.position.set(-117, y, 0);
+    exhaust.rotation.z = Math.PI / 2;
+    exhaust.frustumCulled = false;
+    drives.add(exhaust);
   }
-  const direction = new Vector3(),
-    nose = new Vector3(1, 0, 0),
-    jet = new Vector3(0, 1, 0);
-  const inverse = new Quaternion();
-  const beam = new Vector3();
-  return (course: Course | undefined | null, t: number, gain: number, lateral: number) => {
-    // During the terminal translation both thrusters fire toward the
-    // station, cancelling the approach without applying a turning moment.
-    if (lateral > 0) {
-      group.visible = true;
-      for (const nozzle of group.children) {
-        nozzle.quaternion.identity();
-        nozzle.position.y = nozzle.position.x > 0 ? 9 : 41;
-        nozzle.position.z = 0;
-        nozzle.scale.setScalar(lateral);
+  ship.add(drives);
+  const axis = new Vector3(0, 1, 0),
+    direction = new Vector3();
+  const gas = outlets.map((nozzle, i) => {
+    const mesh = new Mesh(plume, plumeMaterial());
+    mesh.frustumCulled = false;
+    const { side, vertical, position } = nozzle;
+    direction.set(0, vertical ? 0 : side, vertical ? side : 0);
+    mesh.quaternion.setFromUnitVectors(axis, direction);
+    const anchor = new Vector3().fromArray(position);
+    for (const [j, offset] of [0, 2.6, 3.3].entries()) {
+      mesh.position.copy(anchor).addScaledVector(direction, offset);
+      mesh.updateMatrix();
+      hardware[j].setMatrixAt(i, mesh.matrix);
+    }
+    mesh.position.copy(anchor).addScaledVector(direction, 3.6);
+    ship.add(mesh);
+    return mesh;
+  });
+  return {
+    fire(motion: ShipMotion, gain: number, reach: number, reduced: boolean) {
+      drives.visible = motion.drive > 0.001;
+      const burnPhase = reduced ? 0 : motion.drivePhase * 8;
+      main.uniforms.power.value = motion.drive;
+      main.uniforms.phase.value = burnPhase;
+      main.uniforms.reach.value = reach * (1 + 0.035 * Math.sin(burnPhase * 2 * Math.PI));
+      const phase = motion.pulse;
+      const puff = reduced ? 1 : 0.34 + 0.66 * MathUtils.smoothstep(Math.sin(phase * Math.PI * 2), -0.9, 0.53);
+      for (const [i, mesh] of gas.entries()) {
+        const power = gasDemand(motion, outlets[i]) * puff * gain;
+        mesh.visible = power > 0.003;
+        mesh.material.uniforms.power.value = power;
+        mesh.material.uniforms.phase.value = reduced ? 0 : phase;
       }
-      return;
-    }
-    const progress = course ? flipProgress(course, t) : 0;
-    group.visible = !!course && progress > 0 && progress < 1 && gain > 0;
-    if (!group.visible || !course) return;
-    const turn = flipShot(course);
-    const pulse = Math.sin(progress * Math.PI * 2);
-    direction.copy(turn.axis).applyQuaternion(inverse.copy(ship.quaternion).invert());
-    direction
-      .crossVectors(nose, direction)
-      .normalize()
-      .multiplyScalar(Math.sign(pulse) || 1);
-    const power = Math.abs(pulse) * gain * Math.min(1, turn.angle / 45);
-    for (const nozzle of group.children) {
-      beam.copy(direction).multiplyScalar(Math.sign(nozzle.position.x));
-      nozzle.quaternion.setFromUnitVectors(jet, beam);
-      const offset = nozzle.position.x > 0 ? 9 : 11 + 30 * beam.y ** 2;
-      nozzle.position.y = beam.y * offset;
-      nozzle.position.z = beam.z * offset;
-      nozzle.scale.set(Math.sqrt(power), power, Math.sqrt(power));
-    }
+    },
+    dispose() {
+      for (const pack of hardware) pack.dispose();
+    },
   };
 }

@@ -44,6 +44,9 @@ export function SpeedView(props: {
   const fraction = () => (course() ? playhead(course()!, props.status.state.elapsed) : 0);
   const canInspect = () => props.status.planning && !!course();
   const heading = () => (steady() ? 'Range steady' : selected().radial < 0 ? 'Closing' : 'Moving away');
+  // Match Tactical's compass, with +Y at 000° and +X at 090°.
+  const bearing = () => 90 - (props.status.heading * 180) / Math.PI;
+  const bow = () => String((Math.round(bearing()) + 360) % 360).padStart(3, '0') + '°';
   const inspect = (el: HTMLElement, x: number) => {
     const rect = el.getBoundingClientRect();
     props.seek(Math.max(0, Math.min(1, (x - rect.left) / rect.width)));
@@ -84,6 +87,16 @@ export function SpeedView(props: {
         <div>
           <small>Sideways</small>
           {selected().transverse.toFixed(2)} <em>km/s</em>
+        </div>
+        <div class="sp-bearing" title={`Bow heading on the tactical compass · ${bow()}`}>
+          <small>Bow</small>
+          <span>
+            <svg viewBox="-12 -12 24 24" width="1.25em" height="1.25em" role="img" aria-label={bow()}>
+              <circle r="11" fill="none" stroke="#54819d" />
+              <path d="M0 -8L5 6 0 4 -5 6Z" fill="#8feaff" transform={`rotate(${bearing()})`} />
+            </svg>
+            <b aria-hidden="true">{bow()}</b>
+          </span>
         </div>
         <div class="sp-thrust">
           <small>Engine burn</small>
