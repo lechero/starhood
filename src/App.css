@@ -470,7 +470,15 @@ body:has(.fleet-command):not(:has(.embedded-command[hidden])) .sh-header { displ
 .embedded-command:not([hidden]) { position:fixed; inset:0; z-index:20; }
 .embedded-command[hidden] { display:none; }
 .sh-command-link { color: #ffce89; }
-@media (min-width:760px) and (max-width:1130px) {
+.sh-game-link { color: var(--color-accent); }
+@media (max-width:950px) {
+  .sh-header :is(.sh-game-link,.sh-living-link,.sh-economy-link) span {position:absolute;width:1px;height:1px;overflow:hidden;}
+}
+@media (max-width:355px) {
+  .sh-header .sh-brand {font-size:0;gap:0;}
+  .sh-header nav {margin-left:auto;gap:6px;}
+}
+@media (min-width:760px) and (max-width:1210px) {
   .sh-header nav { gap:14px; margin-left:20px; }
   .sh-header .sh-link {font-size:12px;gap:4px;}
 }
