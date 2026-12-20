@@ -61,6 +61,8 @@ const plan = v.pipe(
       Math.hypot(...p.inbound) <= p.drive * G + 1e-8,
   ),
 );
+/** A berth-to-berth course, as every saved trip keeps it. */
+export const TripSchema = plan;
 
 const cargoSchema = v.pipe(v.array(v.object({ good, tonnes, cost: integer })), v.maxLength(GOODS.length));
 const vesselState = v.object({
