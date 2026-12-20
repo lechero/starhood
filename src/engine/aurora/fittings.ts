@@ -268,7 +268,98 @@ export function mountGeometry(part: 'quad' | 'defense' | 'cover' | 'barrel') {
   if (part === 'cover') geometry.translate(0, -1.7, -13.24);
   return geometry;
 }
+// Bow accelerators sit below the fighter tubes, outboard of the keel.
+export const plasmaPorts = sides.map((side) => ({ x: 110, y: side * 15, z: 3.24, side }));
+function plasmaCannons(b: HullBuilder, detailed: boolean) {
+  for (const { x, y, z, side } of plasmaPorts) {
+    b.loft([rim(87, y, z - 1, 2.4, 2.2), rim(93, y, z, 3.54, 3.4), rim(101, y, z, 2.84, 2.75)], silver, navy);
+    b.lathe(
+      x,
+      y,
+      z,
+      [
+        [2.63, -10],
+        [2.46, -6],
+        [2.09, -1.7],
+        [2.4, -1.4],
+        [2.4, 0],
+        [1.81, 0],
+        [1.43, -2],
+        [0, -2],
+      ],
+      navy,
+      0,
+      'x',
+      9,
+    );
+    b.lathe(
+      x,
+      y,
+      z,
+      [
+        [2.14, 0.02],
+        [1.84, 0.02],
+      ],
+      bronze,
+      0,
+      'x',
+      9,
+    );
+    b.lathe(
+      x,
+      y,
+      z,
+      [
+        [1.31, -1.94],
+        [0, -1.94],
+      ],
+      blue,
+      1.26,
+      'x',
+      9,
+    );
+    b.box(99, y - side * 2.7, z - 2.46, 8, 4, 2.22, slate);
+    if (!detailed) continue;
+    for (let j = 0; j < 5; j++) {
+      const d = -8.54 + j * 1.52,
+        r = 2.74 - j * 0.089;
+      b.lathe(
+        x,
+        y,
+        z,
+        [
+          [r - 0.21, d - 0.2],
+          [r, d],
+          [r, d + 0.67],
+          [r - 0.38, d + 0.82],
+        ],
+        j % 2 ? steel : bronze,
+        0,
+        'x',
+        16,
+      );
+      b.lathe(
+        x,
+        y,
+        z,
+        [
+          [r + 0.03, d + 0.26],
+          [r + 0.03, d + 0.44],
+        ],
+        ice,
+        1.65,
+        'x',
+        16,
+      );
+    }
+    for (const s of sides) {
+      b.box(95, y + 1.24 * s, z + 3.03, 8.7, 0.58, 0.67, navy);
+      b.box(95, y + 1.24 * s, z + 3.39, 5.6, 0.24, 0.1, ice, 1.32);
+    }
+  }
+}
 function armament(b: HullBuilder, articulated: boolean) {
+  plasmaCannons(b, articulated);
   for (const { x, y, side } of turrets) {
     b.lathe(
       x,

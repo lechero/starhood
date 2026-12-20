@@ -1,6 +1,8 @@
 import {
   AdditiveBlending,
+  DataTexture,
   DoubleSide,
+  LinearFilter,
   Group,
   IcosahedronGeometry,
   Mesh,
@@ -16,6 +18,25 @@ import { TAU } from '../../lib/astro/constants';
 import type { Bolt } from '../fleet-arsenal';
 import { HullBuilder, bronze, gold, ice, navy, red, silver, slate, white } from './mesh';
 import { ramp } from './sortie';
+
+// Smooth falloff for close-up plasma and impact blooms. Keep RGB white
+// even in the faint outer halo to avoid amplified premultiplication noise.
+export function combatGlow() {
+  const size = 128;
+  const pixels = new Uint8Array(size * size * 4).fill(255);
+  for (let i = 0; i < size * size; i++) {
+    const u = (((i % size) + 0.5) * 2) / size - 1,
+      v = ((Math.floor(i / size) + 0.5) * 2) / size - 1;
+    const r2 = u * u + v * v;
+    pixels[i * 4 + 3] = Math.round(
+      255 * (0.55 * Math.exp(-32 * r2) + 0.45 * Math.exp(-5 * r2)) * (1 - ramp(r2, 0.64, 1)),
+    );
+  }
+  const dot = new DataTexture(pixels, size, size);
+  dot.magFilter = dot.minFilter = LinearFilter;
+  dot.needsUpdate = true;
+  return dot;
+}
 
 // All components use +Y as their local firing axis. Geometry is shared
 // across the range and lives under its parent for disposal.
@@ -142,10 +163,10 @@ export function rangeEffects(dot: Texture, material: Material) {
       const front = (reach * age) / travel;
       const length = Math.min(front, (kind === 'plasma' ? 15 : kind === 'pulse' ? 29 : 47) * size);
       ray.position.y = front - length;
-      const width = (kind === 'plasma' ? 1 : 2.08) * size;
+      const width = (kind === 'plasma' ? 0.74 : 2.08) * size;
       core.scale.set(10 * width, length, 10 * width);
       sheath.scale.set(25 * width, length, 25 * width);
-      head.position.y = length;
+      head.position.y = kind === 'plasma' ? 0.89 * length : length;
       head.scale.setScalar((kind === 'plasma' ? 29 : 19) * size);
     };
   }

@@ -365,7 +365,7 @@ export const decks: Deck[] = [
       ]),
       ...row(-37, 28, -5, 7, [
         ['Stbd tracking', 'dish', 'Maintains a second independent tactical solution.', 'tactical'],
-        ['Fire radar', 'dish', 'Computes relative bearings for the tactical team.', 'tactical'],
+        ['Plasma control', 'console', 'Coordinates the paired bow cannons and monitors the cooling loop.', 'tactical'],
         [
           'Arms locker',
           'rack',

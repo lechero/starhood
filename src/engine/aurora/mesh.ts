@@ -1,4 +1,12 @@
-import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, ShaderMaterial, type Texture } from 'three';
+import {
+  BufferGeometry,
+  Vector4,
+  Color,
+  DoubleSide,
+  Float32BufferAttribute,
+  ShaderMaterial,
+  type Texture,
+} from 'three';
 import { plantLights, powerUniforms } from './power-lights';
 import type { Vec3 } from '../../lib/astro/kepler';
 
@@ -131,6 +139,9 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
     uniforms: {
       ...powerUniforms(),
       registry: { value: registry },
+      damageVisible: { value: false },
+      strikes: { value: Array.from({ length: 5 }, () => new Vector4(0, 0, 0, -1)) },
+      severity: { value: new Float32Array(5) },
       ceiling: { value: 50 },
       openPanels: { value: false },
       flightSection: { value: false },
@@ -154,6 +165,11 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
       varying vec3 local,paint,N,eye;
       varying float emissive;
       uniform sampler2D registry;
+      #ifdef SHOW_REGISTRY
+      uniform bool damageVisible;
+      uniform vec4 strikes[5];
+      uniform float severity[5];
+      #endif
       #ifdef CUTAWAY
       uniform float ceiling;uniform bool openPanels;uniform bool flightSection;
       #endif
@@ -210,6 +226,26 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
         rgb+=mix(.035,1.,metal)*(vec3(1.,.88,.7)*(.30*pow(spec,12.)+.65*pow(spec,84.))
           +vec3(.07,.38,.82)*pow(blue,10.)+vec3(.24,.47,.77)*edge);
         rgb+=paint*emissive;
+        #ifdef SHOW_REGISTRY
+        // Burn a ragged contact patch into the existing plating. Hot
+        // fracture lines follow the actual panel seams as they cool.
+        if(damageVisible){
+          for(int i=0;i<5;i++){
+            float age=strikes[i].w;
+            if(age<0.)continue;
+            float radius=severity[i]*(1.-.72*exp(-age*9.));
+            float dist=distance(local,strikes[i].xyz);
+            if(dist>radius*1.72)continue;
+            float grit=hash(floor(st*3.1));
+            float scar=dist/radius+.12*grit+.18*id;
+            float burn=1.-smoothstep(.66,1.31,scar);
+            float glow=exp(-age*1.24);
+            float crack=1.-smoothstep(.0,.11,abs(scar-.83));
+            rgb=mix(rgb,vec3(.02,.012,.014)*(.46+grit),burn);
+            rgb+=vec3(1.,.22,.034)*burn*(glow*1.8+(.31+glow)*(line*2.+crack+step(.94,grit)));
+          }
+        }
+        #endif
         gl_FragColor=vec4(rgb,1.);
         #include <colorspace_fragment>
       }`,

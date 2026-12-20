@@ -111,7 +111,9 @@ export function InteriorExplorer(props: InteriorProps) {
         ? data().communications
         : data().metrics[duty()?.action ?? 'preview'];
   const action = () => duty()?.action;
-  const roomWeapon = () => weapons.find((w) => battery[w] === circuit());
+  const roomWeapons = createMemo(() =>
+    weapons.filter((w) => battery[w] === circuit() && (action() !== 'drill' || w === 'Flak')),
+  );
   const actionName = (a: Action) =>
     a === 'wing' || a === 'shuttle'
       ? flightLabel(props.flights, a === 'wing' ? 'eagles' : 'petrels')
@@ -412,19 +414,24 @@ export function InteriorExplorer(props: InteriorProps) {
             </button>
           </Show>
           <Show when={duty() && !query()}>
-            <Show when={action() !== 'drill' && feed().online && roomWeapon()}>
+            <For each={feed().online ? roomWeapons() : []}>
               {(weapon) => (
-                <button class="ai-jump" onClick={() => props.act('drill', weapon())}>
+                <button class="ai-jump" onClick={() => props.act('drill', weapon)}>
                   <Glyph name="radar" size={16} /> Run{' '}
                   {
-                    { Missiles: 'missile', Torpedoes: 'torpedo', Defense: 'point defense', Railguns: 'railgun' }[
-                      weapon()
-                    ]
+                    {
+                      Flak: 'flak',
+                      Plasma: 'plasma',
+                      Missiles: 'missile',
+                      Torpedoes: 'torpedo',
+                      Defense: 'point defense',
+                      Railguns: 'railgun',
+                    }[weapon]
                   }{' '}
                   drill <Glyph name="right" size={14} />
                 </button>
               )}
-            </Show>
+            </For>
             <Show when={action()}>
               <dl>
                 <For each={metrics()} keyed={false}>

@@ -339,7 +339,14 @@ it('drives rail recoil per barrel and keeps the dock side safe in either pattern
 });
 
 it('counts only the simulated targets in the active sector, including when seeking backward', () => {
-  const totals = { Railguns: [24, 6], Defense: [64, 64], Missiles: [4, 4], Torpedoes: [3, 3] };
+  const totals = {
+    Flak: [24, 24],
+    Plasma: [3, 3],
+    Railguns: [24, 6],
+    Defense: [64, 64],
+    Missiles: [4, 4],
+    Torpedoes: [3, 3],
+  };
   for (const weapon of weapons)
     for (const pattern of patterns)
       for (const docked of [true, false]) {
