@@ -1,9 +1,9 @@
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
-import { orbitalPort, type DeckStatus } from '~/engine/ship-ports';
+import { orbitalPort } from '~/engine/ship-ports';
 import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
-import { motionAt, speedBodyName } from '~/engine/ship-speed';
+import { motionAt, referenceFrame, referenceName, speedReading } from '~/engine/ship-speed';
 import { rings, smooth } from '~/engine/ship-tactical';
 import { dockingCue, flipCue, flipProgress, flipShot } from '~/engine/ship-transit';
 import type { shipView } from '~/engine/ship-view';
@@ -12,19 +12,23 @@ import { formatDistance, formatJd } from '~/lib/astro/format';
 import { DRIVE_SETTINGS } from '~/lib/flight/controls';
 import { TANK_CAPACITY } from '~/lib/flight/fuel';
 import type { Course } from '~/lib/flight/navigation';
-import { shipStep } from '~/lib/flight/ship-playback';
 import { playhead } from '~/lib/flight/playback';
 import { destinations } from '~/lib/flight/reach';
 import { reserve } from '~/lib/flight/route';
 import { phaseAt, type Phase } from '~/lib/flight/simulation';
 import { CoursePlot } from './CoursePlot';
+import { NavigationTelemetry, StationOrbit } from './NavigationTelemetry';
 import { SpeedView } from './SpeedView';
+import { FlightTime, RateSelect } from './FlightTime';
 import { ShipStore } from './ship-store';
 import './ship.css';
 import './speed.css';
 import './ship-mobile.css';
 import './rendezvous.css';
 import './viewport.css';
+import './navigation.css';
+
+type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
 const phases = {
   parked: 'In orbit',
@@ -42,6 +46,7 @@ const layerNames = [
 ] as const;
 const initialLayers = () => ({
   ship: { grid: false, destination: true, stars: true },
+  navigation: { grid: false, destination: true, stars: true },
   cinematic: { grid: false, destination: false, stars: true },
 });
 const fuel = (kg: number) => (kg / 1000).toFixed(2) + ' t';
@@ -99,13 +104,15 @@ export function ShipDeck() {
   const [rendezvous, setRendezvous] = createSignal(false);
   const [layers, setLayers] = createStore(initialLayers());
   const cinematic = () => mode() === 'cinematic' && !fallback();
-  const closeMode = () => (cinematic() ? 'cinematic' : 'ship');
+  const closeMode = () => (cinematic() ? 'cinematic' : navigating() ? 'navigation' : 'ship');
   const [open, setOpen] = createSignal(false);
   const [fallback, setFallback] = createSignal(false);
   const s = () => snapshot()!;
   const [preview, setPreview] = createSignal(false);
   const planning = () => s().planning && !preview();
   const docked = () => !s().planning && s().phase === 'arrived';
+  const parked = () => !s().planning && s().phase === 'parked';
+  const navigating = () => mode() === 'navigation' && !fallback();
   const tactical = () => mode() === 'tactical' && !fallback();
   const inspecting = () => tactical() && rendezvous() && !!snapshot()?.planning;
   const radial = createMemo(() => snapshot()?.destination?.radial ?? 0);
@@ -113,8 +120,9 @@ export function ShipDeck() {
   const solar = () => mode() === 'solar' && !fallback();
   const overhead = () => tactical() || solar();
   const speedView = () => mode() === 'speed';
-  const speedReference = () => reference() ?? s().reference;
-  const referenceName = () => speedBodyName(speedReference());
+  const speedReference = () => referenceFrame(s(), reference());
+  const frameName = () => referenceName(s(), speedReference());
+  const speed = () => speedReading(motionAt(s(), speedReference()).speed);
   const courseView = () => (mode() === 'course' || (fallback() && !speedView())) && !!s().course;
   const name = (id: string) => s().bodies.find((item) => item.body.id === id)?.body.name;
   const list = createMemo(() => {
@@ -141,7 +149,8 @@ export function ShipDeck() {
     const { local, burn, state } = s();
     if (local && local.range < 10 && phase() !== 'waiting') {
       const gap = Math.round(local.range * 1000).toLocaleString('en-US') + ' m';
-      return local.port.name + ' · ' + (phase() === 'arrived' ? 'Clamped' : gap);
+      const speed = (local.speed * 1000).toFixed(local.speed < 0.01 ? 1 : 0) + ' m/s';
+      return local.port.name + ' · ' + (phase() === 'arrived' ? 'Clamped' : gap + ' · ' + speed);
     }
     return burn > 0 ? burn.toFixed(2) + ' G' : nextEvent(course, phase(), state.elapsed);
   }
@@ -155,6 +164,11 @@ export function ShipDeck() {
   }
   function camera(next: ShipCamera | 'course' | 'speed') {
     if (mode() === next && next !== 'course' && next !== 'speed') view?.reset();
+    if (session.cinematic !== (next === 'cinematic')) {
+      settle();
+      session.cinematic = next === 'cinematic';
+      if (!session.nav.planning) refresh();
+    }
     setMode(next);
     setPanelOpen(false);
     setDetailsOpen(false);
@@ -176,7 +190,8 @@ export function ShipDeck() {
   function tick(time: number) {
     request = 0;
     if (document.hidden) return;
-    const dt = last ? Math.min((time - last) / 1000, 0.1) : 1 / 60;
+    const frameSeconds = last ? Math.max(0, (time - last) / 1000) : 1 / 60;
+    const dt = Math.min(frameSeconds, 0.1);
     last = time;
     // A camera drag needs a new frame but no new ephemeris or HUD snapshot.
     if (updated || current.previewPlaying || !current.paused) {
@@ -184,11 +199,7 @@ export function ShipDeck() {
       // and a reopened page must cover the same distance at the same rate.
       const now = Math.max(atMs, Date.now());
       const running = !current.paused;
-      const step =
-        current.previewPlaying && current.course
-          ? shipStep(current.course, current.state.elapsed, dt, cinematic())
-          : dt;
-      session.advance(running ? (now - atMs) / 1000 : step);
+      session.advance(running ? (now - atMs) / 1000 : frameSeconds);
       atMs = now;
       publish();
       if (running && current.paused) store.write(session, atMs);
@@ -200,7 +211,7 @@ export function ShipDeck() {
       view?.render(current, dt, active === 'course' ? 'ship' : active, {
         linear: linear(),
         orbits: orbits(),
-        labels: labels(),
+        labels: navigating() ? layers.navigation.destination : labels(),
         belt: belt(),
         grid: layers[closeMode()].grid,
         stars: layers[closeMode()].stars,
@@ -215,11 +226,38 @@ export function ShipDeck() {
     if (persist) store.write(session, atMs);
     wake();
   }
+  // Charge the fractional frame to the old rate before changing clocks.
+  function settle() {
+    if (session.ship.clock.paused) return;
+    const now = Math.max(atMs, Date.now());
+    session.advance((now - atMs) / 1000);
+    atMs = now;
+  }
+  function setRate(rate: number) {
+    if (preview()) session.previewRate = rate;
+    else {
+      settle();
+      session.ship.clock.rate = rate;
+    }
+    refresh(!preview());
+  }
+  function toggleOrbit() {
+    settle();
+    session.toggleOrbit();
+    setOpen(false);
+    setRendezvous(false);
+    refresh();
+  }
   function plan(target: string, drive = s().drive, coast = s().longCoast) {
     session.nav.plan(target, drive, coast);
     refresh();
   }
   function select(id: string) {
+    if (navigating() && (parked() || docked()) && id !== s().reference) {
+      settle();
+      plan(id);
+      return;
+    }
     if (!planning() || !targets().some((row) => row.body.id === id)) return;
     setFocused(false);
     if (tactical()) {
@@ -245,16 +283,24 @@ export function ShipDeck() {
   }
   function pause() {
     if (s().planning) {
+      if (!preview()) session.previewRate = s().rate;
       setOpen(false);
       setPreview(true);
       session.nav.togglePreview();
-    } else session.ship.clock.paused = !session.ship.clock.paused;
+    } else {
+      const paused = session.ship.clock.paused;
+      settle();
+      session.ship.clock.paused = !paused;
+    }
     refresh(!s().planning);
   }
   function rehearse(cue: (course: Course) => number) {
     const c = session.nav.course;
     if (!session.nav.planning || !c) return;
     view?.reset();
+    // The maneuver shortcuts always start at cinematic pace, even when
+    // the live clock is set to days per second.
+    session.previewRate = 0;
     setOpen(false);
     setPreview(true);
     session.seek(cue(c));
@@ -281,6 +327,7 @@ export function ShipDeck() {
     refresh();
   }
   function plot() {
+    settle();
     session.plot();
     navigation(true);
     refresh();
@@ -309,6 +356,7 @@ export function ShipDeck() {
     setLayers((draft) => {
       const defaults = initialLayers();
       Object.assign(draft.ship, defaults.ship);
+      Object.assign(draft.navigation, defaults.navigation);
       Object.assign(draft.cinematic, defaults.cinematic);
     });
     setOpen(false);
@@ -330,6 +378,7 @@ export function ShipDeck() {
   onSettled(() => {
     atMs = Date.now();
     session = store.open(navigationUpdated, atMs);
+    if (session.cinematic) setMode('cinematic');
     publish();
     wake();
     const checkpoint = () => store.write(session, atMs);
@@ -375,11 +424,11 @@ export function ShipDeck() {
         event.code === 'Space' &&
         !event.repeat &&
         !planning() &&
-        !docked() &&
         !(event.target instanceof HTMLElement && event.target.closest('button, input, select, a'))
       ) {
         event.preventDefault();
-        pause();
+        if (parked() || docked()) toggleOrbit();
+        else pause();
       }
     };
     window.addEventListener('keydown', key);
@@ -416,6 +465,7 @@ export function ShipDeck() {
       data-overhead={overhead()}
       data-solar={solar()}
       data-cinematic={cinematic()}
+      data-navigation={navigating()}
       data-rendezvous={inspecting()}
     >
       <Show when={saveError()}>
@@ -448,6 +498,12 @@ export function ShipDeck() {
       />
       <div class="sd-window" ref={(el) => (frame = el)}>
         <canvas class="sd-scope" ref={(el) => (scope = el)} aria-hidden="true" />
+        <Show when={snapshot() && navigating()}>
+          <NavigationTelemetry status={s()} />
+        </Show>
+        <Show when={snapshot() && (navigating() || (mode() === 'ship' && (parked() || docked())))}>
+          <StationOrbit status={s()} />
+        </Show>
         <Show when={snapshot() && tactical() && planning()}>
           <div class="sd-tactical-key">
             <span>{inspecting() ? 'Tap to change destination' : 'Tap a body to plot'}</span>
@@ -463,6 +519,7 @@ export function ShipDeck() {
           class="sd-beacon"
           hidden={
             !snapshot() ||
+            navigating() ||
             courseView() ||
             speedView() ||
             !layers[closeMode()].destination ||
@@ -488,6 +545,7 @@ export function ShipDeck() {
             status={s()}
             epoch={session.ship.epoch}
             reference={speedReference()}
+            automatic={!reference() || reference() === 'auto' || reference() !== speedReference()}
             select={setReference}
             seek={inspectSpeed}
           />
@@ -545,12 +603,12 @@ export function ShipDeck() {
               <button
                 aria-pressed={speedView() ? 'true' : 'false'}
                 onClick={() => camera(speedView() ? 'ship' : 'speed')}
-                title={'Speed relative to ' + referenceName() + ' · Compare speeds'}
+                title={'Velocity relative to ' + frameName() + ' · Compare frames and Δv'}
               >
                 <small>
-                  Speed vs {referenceName()} <Glyph name="trends" size={12} />
+                  <span>Speed</span> vs {frameName()} <Glyph name="trends" size={12} />
                 </small>
-                {motionAt(s(), speedReference()).speed.toFixed(2)} <em>km/s</em>
+                {speed().value} <em>{speed().unit}</em>
               </button>
             </div>
             <div title={fuel(s().fuel) + ' of ' + fuel(TANK_CAPACITY)}>
@@ -567,6 +625,17 @@ export function ShipDeck() {
             <button aria-pressed={mode() === 'ship' || cinematic() ? 'true' : 'false'} onClick={() => camera('ship')}>
               <Glyph name="ship" size={16} /> Ship
             </button>
+            <button
+              aria-label="Navigation"
+              title="Navigation"
+              aria-pressed={navigating() ? 'true' : 'false'}
+              onClick={() => camera('navigation')}
+            >
+              <Glyph name="compass" size={16} />
+              <span>
+                Nav<span class="sd-full-name">igation</span>
+              </span>
+            </button>
             <button aria-pressed={tactical() ? 'true' : 'false'} onClick={() => camera('tactical')}>
               <Glyph name="radar" size={16} /> Tactical
             </button>
@@ -578,12 +647,12 @@ export function ShipDeck() {
             </button>
           </Show>
           <button
-            aria-label="Speed"
-            title="Relative speed and engine burn"
+            aria-label="Velocity"
+            title="Relative velocity, speed and burn Δv"
             aria-pressed={speedView() ? 'true' : 'false'}
             onClick={() => camera('speed')}
           >
-            <Glyph name="trends" size={16} /> <span>Speed</span>
+            <Glyph name="trends" size={16} /> <span>Velocity</span>
           </button>
           <button
             aria-pressed={courseView() ? 'true' : 'false'}
@@ -602,6 +671,15 @@ export function ShipDeck() {
             <Glyph name={focused() ? 'collapse' : 'expand'} size={17} />
           </button>
         </div>
+        <Show when={!overhead() && !speedView() && !courseView()}>
+          <FlightTime
+            status={s()}
+            preview={preview()}
+            cinematic={cinematic()}
+            setRate={setRate}
+            toggleOrbit={toggleOrbit}
+          />
+        </Show>
         <Show when={!fallback() && !courseView() && !speedView()}>
           <div class="sd-zoom">
             <button aria-label="Zoom in" title="Zoom in" onClick={() => view?.zoom(0.8)}>
@@ -650,15 +728,17 @@ export function ShipDeck() {
               </div>
             </Show>
             <Show when={!overhead()}>
-              <button
-                class="sd-cinema"
-                aria-label="Cinematic"
-                title={cinematic() ? 'Return to manual orbit' : 'Enable cinematic tracking'}
-                aria-pressed={cinematic() ? 'true' : 'false'}
-                onClick={() => camera(cinematic() ? 'ship' : 'cinematic')}
-              >
-                <Glyph name="camera" size={16} /> <span>Cinematic</span>
-              </button>
+              <Show when={!navigating()}>
+                <button
+                  class="sd-cinema"
+                  aria-label="Cinematic"
+                  title={cinematic() ? 'Return to manual orbit' : 'Enable cinematic tracking'}
+                  aria-pressed={cinematic() ? 'true' : 'false'}
+                  onClick={() => camera(cinematic() ? 'ship' : 'cinematic')}
+                >
+                  <Glyph name="camera" size={16} /> <span>Cinematic</span>
+                </button>
+              </Show>
               <button
                 class="sd-range-button"
                 aria-expanded={panelOpen() ? 'true' : 'false'}
@@ -668,7 +748,7 @@ export function ShipDeck() {
               </button>
               <Show when={panelOpen()}>
                 <div class="sd-ranges sd-layers" role="group" aria-label="View layers">
-                  <small>{cinematic() ? 'Cinematic' : 'Ship'} layers</small>
+                  <small>{cinematic() ? 'Cinematic' : navigating() ? 'Navigation' : 'Ship'} layers</small>
                   <For each={layerNames}>
                     {(entry) => (
                       <button
@@ -682,7 +762,7 @@ export function ShipDeck() {
                           wake();
                         }}
                       >
-                        {entry[1]}
+                        {navigating() && entry[0] === 'destination' ? 'Contact labels' : entry[1]}
                         <span class="sd-switch" />
                       </button>
                     )}
@@ -905,25 +985,27 @@ export function ShipDeck() {
 
         <section class="sd-console" aria-label="Course controls" data-expanded={detailsOpen()} data-docked={docked()}>
           <div class="sd-route">
-            <Planet id={s().target} />
+            <Planet id={parked() ? s().reference : s().target} />
             <div>
               <small>
                 {planning()
                   ? 'Planned course'
-                  : docked()
-                    ? name(s().target) + ' station'
-                    : preview()
-                      ? 'Preview'
-                      : 'In flight'}
+                  : parked()
+                    ? 'Earth orbit'
+                    : docked()
+                      ? name(s().target) + ' station'
+                      : preview()
+                        ? 'Preview'
+                        : 'In flight'}
               </small>
               <h2>
-                <Show when={!docked()}>
+                <Show when={!docked() && !parked()}>
                   <span class="sd-origin">{name(s().course?.origin ?? s().reference)}</span>
                   <Glyph name="right" />
                 </Show>
-                {docked() ? s().destination?.port.name : name(s().target)}
+                {parked() ? s().local?.port.name : docked() ? s().destination?.port.name : name(s().target)}
               </h2>
-              <span class="sd-station">{station()}</span>
+              <span class="sd-station">{parked() ? 'Velocity matched' : station()}</span>
             </div>
             <button
               class="sd-details"
@@ -937,9 +1019,31 @@ export function ShipDeck() {
           <Show
             when={s().course}
             fallback={
-              <p role="status" class="sd-error">
-                {s().error || 'Calculating transfer…'}
-              </p>
+              <Show
+                when={parked() && s().orbit}
+                fallback={
+                  <p role="status" class="sd-error">
+                    {s().error || 'Calculating transfer…'}
+                  </p>
+                }
+              >
+                {(orbit) => (
+                  <div class="sd-numbers">
+                    <div>
+                      <small>Altitude</small>
+                      {Math.round(orbit().radius - orbit().host.radiusKm).toLocaleString('en-US')} km
+                    </div>
+                    <div>
+                      <small>Orbit period</small>
+                      {duration(orbit().period)}
+                    </div>
+                    <div>
+                      <small>Orbit speed</small>
+                      {orbit().speed.toFixed(2)} km/s
+                    </div>
+                  </div>
+                )}
+              </Show>
             }
           >
             {(course) => (
@@ -992,6 +1096,11 @@ export function ShipDeck() {
             )}
           </Show>
           <div class="sd-actions">
+            <Show when={(parked() || docked()) && (overhead() || speedView() || courseView())}>
+              <button class="sd-secondary" aria-label={s().paused ? 'Run orbit' : 'Pause orbit'} onClick={toggleOrbit}>
+                {s().paused ? <PlayIcon /> : <PauseIcon />} Orbit
+              </button>
+            </Show>
             <Show when={planning()}>
               <Show when={s().phase !== 'parked'}>
                 <button class="sd-secondary sd-cancel" onClick={cancel}>
@@ -1020,22 +1129,10 @@ export function ShipDeck() {
                 Execute course <Glyph name="right" />
               </button>
             </Show>
-            <Show when={!s().planning && !docked()}>
-              <select
-                aria-label="Time acceleration"
-                value={s().rate}
-                onChange={(e) => {
-                  session.ship.clock.rate = Number(e.currentTarget.value);
-                  refresh();
-                }}
-              >
-                <option value="0">Auto</option>
-                <option value="1">1×</option>
-                <option value="600">600×</option>
-                <option value="18000">5 h/s</option>
-                <option value="86400">1 d/s</option>
-                <option value="4320000">50 d/s</option>
-              </select>
+            <Show when={!s().planning && !docked() && !parked()}>
+              <Show when={overhead() || speedView() || courseView()}>
+                <RateSelect value={s().rate} change={setRate} />
+              </Show>
               <button class="sd-secondary" onClick={pause}>
                 {s().paused ? (
                   <>
@@ -1049,6 +1146,11 @@ export function ShipDeck() {
               </button>
               <button class="sd-primary" onClick={plot}>
                 <Glyph name="radar" /> Replan
+              </button>
+            </Show>
+            <Show when={parked()}>
+              <button class="sd-primary" onClick={plot}>
+                Plot course <Glyph name="right" />
               </button>
             </Show>
             <Show when={docked()}>

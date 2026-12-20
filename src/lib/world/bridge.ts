@@ -11,6 +11,8 @@
 // Step S0 settles these names and shapes with Codex before any page uses
 // them. What later steps need (ships near you, trouble at arrival, settling a
 // fight) is declared below as types only, so both sides can agree them now.
+import * as v from 'valibot';
+
 import { SECONDS_PER_DAY as DAY } from '../astro/constants';
 import type { Vec3 } from '../astro/kepler';
 import { DRIVE_SETTINGS } from '../flight/controls';
@@ -25,8 +27,8 @@ import type { ConvoyStrike } from './desk';
 import type { FactionId } from './factions';
 import { terminalIndex } from './fleet';
 import { PORTS, PORT_IDS, type PortId } from './ports';
-import { NAVY, type Navy } from './service';
-import type { Trip } from './trading';
+import { NAVIES, NAVY, type Navy } from './service';
+import { TripSchema, type Trip } from './trading';
 import type { Seen } from './watch';
 
 // ── Berths: the ports, as places the planner can reach ───────────────────
@@ -63,11 +65,12 @@ export const VEGA = 'Vega';
 /** Vega's tank as /ship flies her, in kg. */
 export const VEGA_TANK_KG = TANK_CAPACITY;
 
-/** Vega while a navy lends her to the captain. The career keeps it from S1 on. */
+/** Vega while a navy lends her to the captain. The career keeps it as `career.vega`. */
 export interface VegaLoan {
   navy: Navy;
   /** Sol's date the navy handed her over, Julian days. */
   since: number;
+  /** Fuel aboard while berthed; in flight, the fuel she left with. */
   fuelKg: number;
   /** Where she is berthed, or null in flight. */
   dockedAt: PortId | null;
@@ -75,7 +78,32 @@ export interface VegaLoan {
   trip: Trip | null;
   /** Sol's date, Julian days, that `trip` counts its seconds from. */
   epoch: number;
+  /** In flight, the fuel the planner promised at the far berth; null while berthed. */
+  arrivalFuelKg: number | null;
 }
+
+const julian = v.pipe(v.number(), v.finite(), v.minValue(2_400_000), v.maxValue(2_600_000));
+const fuel = v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(VEGA_TANK_KG));
+
+/** Vega's loan as a career save keeps it: berthed with no course, or in flight with one. */
+export const VegaLoanSchema = v.pipe(
+  v.object({
+    navy: v.picklist(NAVIES),
+    since: julian,
+    fuelKg: fuel,
+    dockedAt: v.nullable(v.picklist(PORT_IDS)),
+    trip: v.nullable(TripSchema),
+    epoch: julian,
+    arrivalFuelKg: v.nullable(fuel),
+  }),
+  v.check(
+    (loan) =>
+      (loan.trip === null) === (loan.dockedAt !== null) &&
+      (loan.trip === null) === (loan.arrivalFuelKg === null) &&
+      (loan.arrivalFuelKg ?? 0) <= loan.fuelKg,
+    'Vega is either berthed or flying a course',
+  ),
+);
 
 /** What a commission lends: Vega, fuelled and berthed at the navy's home port. Null without a commission. */
 export function lendVega(career: Career, jd: number): VegaLoan | null {
@@ -88,6 +116,7 @@ export function lendVega(career: Career, jd: number): VegaLoan | null {
     dockedAt: NAVY[commission.navy].port,
     trip: null,
     epoch: jd,
+    arrivalFuelKg: null,
   };
 }
 

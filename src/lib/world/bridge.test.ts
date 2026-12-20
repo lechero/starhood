@@ -95,6 +95,7 @@ describe('Vega on loan', () => {
       dockedAt: 'phobos-yard',
       trip: null,
       epoch: EPOCH + 1,
+      arrivalFuelKg: null,
     });
   });
 });

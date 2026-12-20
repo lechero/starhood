@@ -15,6 +15,8 @@ import {
   standingTier,
 } from '~/lib/world/factions';
 import type { ContractCommand } from '~/lib/world/desk';
+import type { VegaCommand } from '~/lib/world/vega';
+import { VegaSection } from './VegaCard';
 import { CHOICES, CHOICE_HINT, CHOICE_LABEL } from '~/lib/world/encounters';
 import type { Incident, IncidentLog } from '~/lib/world/incidents';
 import type { Deed, WarLog } from '~/lib/world/claims-war';
@@ -263,10 +265,12 @@ export function CaptainCard(props: {
   /** Whether the captain's guide is put away, and how to bring it back. */
   guideClosed: boolean;
   onGuide: () => void;
-  /** The captain's service and their choice when trouble comes go to the desk. */
-  onCommand: (command: ContractCommand) => void;
+  /** The captain's service, their choice when trouble comes, and Vega's orders. */
+  onCommand: (command: ContractCommand | VegaCommand) => void;
   message: string;
   busy: string;
+  /** Sol's date, Julian days. */
+  jd: number;
 }) {
   const ship = () => props.career.ships[props.shipIndex];
   const recent = createMemo(() => props.career.log.slice(-4).reverse());
@@ -343,7 +347,13 @@ export function CaptainCard(props: {
         )}
       </Show>
 
-      <ServiceSection career={props.career} onCommand={props.onCommand} message={props.message} busy={props.busy} />
+      <ServiceSection
+        career={props.career}
+        onCommand={props.onCommand}
+        message={props.message}
+        busy={props.busy}
+        jd={props.jd}
+      />
 
       <h3>Log</h3>
       <ol class="lv-log">
@@ -372,9 +382,10 @@ export function CaptainCard(props: {
 /** The two paths away from free trading, and what the captain does when trouble comes. */
 function ServiceSection(props: {
   career: Career;
-  onCommand: (command: ContractCommand) => void;
+  onCommand: (command: ContractCommand | VegaCommand) => void;
   message: string;
   busy: string;
+  jd: number;
 }) {
   const commission = () => props.career.commission;
   const raiders = () => props.career.standing.raiders;
@@ -456,6 +467,17 @@ function ServiceSection(props: {
               </button>
               <Show when={why()}>
                 <span class="lv-note"> {why()}</span>
+              </Show>
+              <Show when={props.career.vega}>
+                {(loan) => (
+                  <VegaSection
+                    career={props.career}
+                    loan={loan()}
+                    jd={props.jd}
+                    busy={props.busy}
+                    onCommand={props.onCommand}
+                  />
+                )}
               </Show>
             </div>
           );

@@ -1,0 +1,47 @@
+import type { Vec3 } from '../lib/astro/kepler';
+import { norm, sampleCourse, stationOrbitAt, stationRadius, type Course } from '../lib/flight/navigation';
+import { Propagator, subtract } from '../lib/flight/propagator';
+
+// null identifies the launch yard in the ecliptic. Undefined means that a
+// replan started in open space, with no station on the departure track.
+export function departureSlot(gravity: Propagator, c: Course) {
+  const first = c.samples[0];
+  const offset = subtract(first.position, c.originPath[0]);
+  const host = gravity.layout.nodes[gravity.layout.indexOf(c.origin)].body;
+  if (c.origin === 'earth' && Math.abs(offset[2]) < 0.001 && Math.abs(norm(offset) - stationRadius(host)) < 0.001)
+    return null;
+  const port = stationOrbitAt(gravity, c.origin, first.elapsed, first.position);
+  return norm(subtract(port.position, first.position)) < 0.001 ? port.slot : undefined;
+}
+
+// Both the chart and the live instruments must subtract the velocity of
+// the moving port, including the motion of the body it orbits.
+export function berthState(
+  gravity: Propagator,
+  c: Course,
+  id: string,
+  slot: number | null,
+  elapsed: number,
+  hostPosition: Vec3,
+  hostVelocity: Vec3,
+) {
+  // The pre-burn waypoints already follow this berth through any wait.
+  if (id === c.origin && elapsed <= c.departure) return sampleCourse(c, elapsed);
+  let position: Vec3, orbitalVelocity: Vec3;
+  if (slot !== null) {
+    ({ position, orbitalVelocity } = stationOrbitAt(gravity, id, elapsed, hostPosition, slot));
+  } else {
+    const index = gravity.layout.indexOf(id);
+    const radius = stationRadius(gravity.layout.nodes[index].body);
+    const rate = Math.sqrt(gravity.mu[index] / radius ** 3);
+    const i = c.samples.findIndex((sample) => sample.elapsed === c.departure);
+    const start = subtract(c.samples[i].position, c.originPath[i]);
+    const angle = Math.atan2(start[1], start[0]) + (elapsed - c.departure) * rate;
+    const x = radius * Math.cos(angle),
+      y = radius * Math.sin(angle);
+    position = [hostPosition[0] + x, hostPosition[1] + y, hostPosition[2]];
+    orbitalVelocity = [-y * rate, x * rate, 0];
+  }
+  const velocity = orbitalVelocity.map((v, i) => v + hostVelocity[i]) as Vec3;
+  return { position, velocity };
+}
