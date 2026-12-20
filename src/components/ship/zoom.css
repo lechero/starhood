@@ -48,6 +48,35 @@
     height:calc(100% - var(--clearance) - max(var(--clearance),var(--tools-space)));
   }
 }
+/* Leave a column for the live radius next to the ship systems readout. */
+@media (max-width:535px) {
+  .sd[data-overhead]:not(:has(.sd-thrust)) .sd-id {
+    right:calc(var(--right) + 99px);
+    gap:clamp(5px,3vw - 5px,11px);
+  }
+  .sd[data-overhead] .sd-data:not(:has(.sd-thrust)) {
+    flex:1;
+    min-width:0;
+    justify-content:space-between;
+    gap:5px;
+  }
+  .sd[data-overhead] .sd-data > div + div, .sd[data-overhead] .sd-data .sd-systems {padding-inline:6px 0;}
+  .sd[data-overhead] .sd-speed {min-width:0;}
+  .sd[data-overhead] .sd-speed button {max-width:100%;}
+  .sd[data-overhead] .sd-speed small {display:block;overflow:hidden;text-overflow:ellipsis;}
+  .sd[data-overhead] .sd-speed small svg {display:none;}
+}
+@media (max-width:380px) {
+  .sd[data-overhead]:not(:has(.sd-thrust)) .sd-id {right:calc(var(--right) + 87px);}
+  .sd[data-overhead] .sd-data:not(:has(.sd-thrust)), .sd[data-overhead] .sd-radii {font-size:10px;}
+  .sd[data-overhead] .sd-data small {font-size:8px;}
+}
+@media (max-width:350px) {
+  .sd[data-overhead]:not(:has(.sd-thrust)) .sd-id {left:var(--left);right:calc(var(--right) + 82px);}
+  .sd[data-overhead] .sd-data:not(:has(.sd-thrust)) {gap:3px;}
+  .sd[data-overhead] .sd-data > div + div, .sd[data-overhead] .sd-data .sd-systems {padding-inline:4px 0;}
+  .sd[data-overhead] .sd-radii {font-size:9px;}
+}
 @media (max-width:375px), (min-width:951px) and (max-width:1199px) {
   .sd-ruler {font-size:10px;gap:3px;padding-inline:3px 6px;}
   .sd .sd-perspectives button {flex-basis:32px;}
