@@ -3,6 +3,7 @@ import { shipOrbit } from './ship-transit';
 import { solarFrame } from './ship-solar';
 import { SOLAR_FIT } from './ship-zoom';
 import { expect, it } from 'vitest';
+import { livingSol } from '../lib/world/system';
 import { sol } from '../data/sol';
 import { J2000 } from '../lib/astro/constants';
 import { norm, planCourse, stationAt } from '../lib/flight/navigation';
@@ -14,9 +15,9 @@ import { localFrame } from './ship-local';
 import { OrbitalPorts } from './ship-ports';
 import { berthTrail, bodyTrack } from './ship-tracks';
 
-function setup() {
-  const sim = new FlightSimulation(sol, 'earth', J2000);
-  const nav = new Navigation(sim, () => {}, false);
+function setup(belt = false) {
+  const sim = new FlightSimulation(belt ? livingSol : sol, 'earth', J2000);
+  const nav = new Navigation(sim, () => {}, false, undefined, belt);
   const ports = new OrbitalPorts(J2000);
   const at = (t: number) => {
     sim.clock.elapsed = t;
@@ -109,21 +110,24 @@ it('keeps the hull on its orbital bearing as the station ring shrinks', () => {
   }
 });
 
-it.each(['earth', 'moon'])('keeps %s support facilities on a slower ring outside the eight transfer slots', (id) => {
-  const { at } = setup();
-  const frame = (t: number) => localFrame(at(t), 600, 400, 1, 0, id);
-  const first = frame(0);
-  for (const [i, slot] of first.ring.slots.entries()) {
-    expect(first.facilities.find(({ port }) => port.slot === i)!.offset).toBe(slot);
-  }
-  const outer = first.facilities.filter(({ port }) => (port.slot ?? 0) >= 8);
-  expect(outer).toHaveLength(id === 'earth' ? 4 : 2);
-  for (const p of outer) expect(norm(p.offset)).toBeCloseTo(first.ring.radius * supportRadius, 4);
-  const later = frame(first.ring.period * supportRadius ** 1.5);
-  const next = later.facilities.find(({ port }) => port.slot === 8)!;
-  expect(norm(subtract(outer[0].offset, next.offset))).toBeLessThan(0.0001);
-  expect(norm(subtract(first.ring.slots[0], later.ring.slots[0]))).toBeGreaterThan(100);
-});
+it.each(['earth', 'moon', 'ceres', 'pallas', 'vesta', 'psyche'])(
+  'keeps %s support facilities on a slower ring outside the eight transfer slots',
+  (id) => {
+    const { at } = setup(true);
+    const frame = (t: number) => localFrame(at(t), 600, 400, 1, 0, id);
+    const first = frame(0);
+    for (const [i, slot] of first.ring.slots.entries()) {
+      expect(first.facilities.find(({ port }) => port.slot === i)!.offset).toBe(slot);
+    }
+    const outer = first.facilities.filter(({ port }) => (port.slot ?? 0) >= 8);
+    expect(outer).toHaveLength(id === 'earth' ? 4 : id === 'moon' ? 2 : 3);
+    for (const p of outer) expect(norm(p.offset)).toBeCloseTo(first.ring.radius * supportRadius, 4);
+    const later = frame(first.ring.period * supportRadius ** 1.5);
+    const next = later.facilities.find(({ port }) => port.slot === 8)!;
+    expect(norm(subtract(outer[0].offset, next.offset))).toBeLessThan(0.0001);
+    expect(norm(subtract(first.ring.slots[0], later.ring.slots[0]))).toBeGreaterThan(100);
+  },
+);
 
 it('tracks the five fleet contacts independently around Earth without taking a berth or following Aurora', () => {
   const { at } = setup();

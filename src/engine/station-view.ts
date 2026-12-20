@@ -3,6 +3,7 @@ import { OrbitInput } from './camera';
 import { metresPerUnit } from './aurora/shell';
 import { explorerGeometry } from './aurora/fittings';
 import { auroraMaterial } from './aurora/mesh';
+import type { ShiftView } from './mining-shift';
 import { makeStation, stationReference } from './orbital-station';
 import type { OrbitalContact, Detail, FieldTest } from './capitals';
 import { inspectionPose, makeCapital } from './capital-model';
@@ -25,6 +26,8 @@ export function stationView(
     track: boolean;
     test: FieldTest;
     seconds: number;
+    shift: ShiftView;
+    shiftTime: number;
     close: boolean;
   },
   wake: () => void,
@@ -65,7 +68,7 @@ export function stationView(
   };
   reset();
   const render: InteriorFrame = (renderer, dt, reduced) => {
-    const { port, status, detail, spin, track, test, seconds, close } = read();
+    const { port, status, detail, spin, track, test, seconds, close, shift, shiftTime } = read();
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return false;
     const site = status.bodies.find((p) => p.body.id === port.id)!;
@@ -134,7 +137,6 @@ export function stationView(
       if (!geometry.boundingSphere) geometry.computeBoundingSphere();
       sphere.copy(geometry.boundingSphere!).applyMatrix4(station.mesh.matrix);
       if (compare && preset !== detail) input.setAngles(1.09, 0.49);
-      preset = detail;
       if (compare) {
         if (!reference) {
           reference = new Mesh(explorerGeometry(), auroraMaterial());
@@ -154,8 +156,31 @@ export function stationView(
           sphere.union(shipBounds);
         }
       }
-      pivot.copy(sphere.center);
-      distance = sphere.radius * Math.max(compare ? 2.67 : 3.42, 3.15 / camera.aspect);
+      const industrial = station.inspect(shift, shiftTime, target);
+      if (industrial && !compare) {
+        const [az, polar, span] = {
+          Yard: [-2.55, 0.91, 4.52],
+          Cutter: [-0.36, 1.03, 0.51],
+          Hauler: [2.82, 1.08, 0.61],
+          Tug: [0.64, 1, 0.41],
+          Plant: [-2.85, 0.78, 0.85],
+        }[shift];
+        if (preset !== shift) {
+          input.setAngles(az, polar);
+          input.setDistance(1);
+        }
+        preset = shift;
+        pivot.copy(target);
+        distance = span * Math.max(1, 1.14 / camera.aspect);
+      } else {
+        preset = detail;
+        pivot.copy(sphere.center);
+        distance = sphere.radius * Math.max(compare ? 2.67 : 3.42, 3.15 / camera.aspect);
+        if (industrial) {
+          pivot.set(0, 0.99, 0.03);
+          distance = 5.1 * Math.max(1, 1.2 / camera.aspect);
+        }
+      }
     }
     const moving = input.update(reduced ? 10 : dt);
     camera.near = capital ? Math.min(0.001, distance * 0.027) : 0.001;

@@ -745,9 +745,11 @@ export function shipView(
       camera.updateMatrixWorld();
       // Keep the full yard in Ship, compress its silhouette around the
       // docking arm in formation, then hand off to instrument contacts.
+      let traffic = false;
       station.mesh.visible = !!berth && blend < 1 && !layers.strike;
       if (berth && station.mesh.visible) {
         station.show(berth.port);
+        if (berth.range < 12 && !watch && !layers.exercise) traffic = station.advance(dt, reduced.matches);
         station.sunlight.copy(origin).negate().transformDirection(camera.matrixWorldInverse);
         station.mesh.quaternion.copy(berthing);
         // Keep the last metres at hull scale, then compress the approach
@@ -947,6 +949,7 @@ export function shipView(
       }
       renderer.render(scene, camera);
       return (
+        traffic ||
         shieldMoving ||
         trackingCraft ||
         moving ||

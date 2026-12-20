@@ -10,6 +10,7 @@ export function MiningPanel(props: {
   setRate: (rate: number) => void;
   operate: (action: MiningAction) => void;
   close: () => void;
+  inspect: () => void;
 }) {
   let dialog!: HTMLDialogElement;
   onSettled(() => {
@@ -96,6 +97,9 @@ export function MiningPanel(props: {
             Sell · {sale().toLocaleString('en-US')} cr
           </button>
         </div>
+        <button class="sd-secondary" onClick={() => props.inspect()}>
+          <Glyph name="orbit" size={16} /> View mining fleet
+        </button>
         <p>
           The station stores ore and buys whole kilograms. The rig follows flight time, even while you’re away. It stops
           when storage fills.

@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { StationInspector } from './StationInspector';
+import { shiftViews, type ShiftView } from '~/engine/mining-shift';
 import { facilityKey, facilitiesFor } from '~/engine/facilities';
 import { localHost } from '~/engine/ship-local';
 import { capitals, fighters, wingName, fleetKey, fleetFor, type OrbitalContact } from '~/engine/capitals';
@@ -339,7 +340,9 @@ export function ShipDeck() {
     if (!target) canvas.focus({ preventScroll: true });
     wake();
   }
-  function inspect(port?: OrbitalContact) {
+  const [workboat, setWorkboat] = createSignal<ShiftView>('Yard');
+  function inspect(port?: OrbitalContact, shift: ShiftView = 'Yard') {
+    setWorkboat(shift);
     setPanel(false);
     setFacility(port);
     if (!port) canvas.focus({ preventScroll: true });
@@ -577,6 +580,13 @@ export function ShipDeck() {
   function pickContact(id: string) {
     if (navigating() && panel() === 'assist') {
       if (!beltSite(id)) adjustAssist({ body: id });
+      return;
+    }
+    if (id.startsWith('mine/')) {
+      const [, host, boat] = id.split('/');
+      const site = beltSite(host),
+        view = shiftViews.find((v) => v === boat);
+      if (site && view) inspect(orbitalPort(site.id, site.slot), view);
       return;
     }
     if (id.startsWith('fleet/')) return inspect(capitals.find((ship) => fleetKey(ship) === id));
@@ -1030,6 +1040,12 @@ export function ShipDeck() {
             if (!secured(flights(), 'eagles')) setRefit(hangar);
             dispatch('eagles');
           }}
+          mine={s().mine}
+          workboat={workboat()}
+          manageMine={() => {
+            inspect();
+            setMineOpen(true);
+          }}
           port={facility()!}
           status={s()}
           choose={inspect}
@@ -1398,7 +1414,13 @@ export function ShipDeck() {
                 >
                   System
                 </button>
-                <button class="sd-facilities" onClick={() => inspect(facilitiesFor(localHost(s(), host()))[0])}>
+                <button
+                  class="sd-facilities"
+                  onClick={() => {
+                    const id = localHost(s(), host());
+                    inspect(facilitiesFor(id)[beltSite(id)?.slot ?? 0]);
+                  }}
+                >
                   Facilities
                 </button>
               </div>
@@ -1502,6 +1524,15 @@ export function ShipDeck() {
                     </button>
                     <button onClick={() => inspect(earthFleet.find((c) => c.hull === 'karuzara'))}>
                       <Glyph name="layers" size={16} /> Karuzara <span>Asteroid base</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        const site = beltSite(s().reference) ?? beltSite('vesta')!;
+                        inspect(orbitalPort(site.id, site.slot));
+                      }}
+                    >
+                      <Glyph name="orbit" size={16} /> Mining fleet{' '}
+                      <span>{beltSite(s().reference)?.name ?? 'Vesta'}</span>
                     </button>
                     <button onClick={() => inspect(earthFleet[0])}>
                       <Glyph name="ship" size={16} /> Earth fleet <span>{earthFleet.length} contacts</span>
@@ -2075,6 +2106,11 @@ export function ShipDeck() {
         <Show when={mineOpen() && s().mine}>
           <MiningPanel
             mine={s().mine!}
+            inspect={() => {
+              const site = s().mine!.site;
+              setMineOpen(false);
+              inspect(orbitalPort(site.id, site.slot));
+            }}
             paused={s().paused}
             rate={s().rate}
             setRate={setRate}

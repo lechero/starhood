@@ -18,6 +18,8 @@ import {
 } from 'three';
 import { TAU } from '../lib/astro/constants';
 import { metresPerUnit } from './aurora/shell';
+import { makeMiningYard } from './mining-yard';
+import { miningBerth, shiftSeconds, type ShiftView } from './mining-shift';
 import { attachModules } from './station-modules';
 import { designFor, facilityKey, hasModule } from './facilities';
 import type { Port } from './ship-ports';
@@ -334,6 +336,8 @@ export function makeStation() {
   const sign = new Mesh(new PlaneGeometry(70, 16), new MeshBasicMaterial({ map }));
   sign.rotation.x = Math.PI / 2;
   mesh.add(sign);
+  let yard: ReturnType<typeof makeMiningYard> | undefined;
+  let shift = 3;
   let current = '',
     callSign = '';
   return {
@@ -361,9 +365,27 @@ export function makeStation() {
       mesh.geometry.dispose();
       mesh.geometry = stationGeometry(port, reserveSlip);
       mesh.name = port.name;
+      yard?.dispose();
+      const berth = miningBerth(port);
+      yard = berth ? makeMiningYard(berth, stationScale(port)) : undefined;
+      if (yard) mesh.add(yard.root);
       current = key;
     },
+    advance(dt: number, reduced: boolean) {
+      if (!yard || reduced) return false;
+      shift = (shift + dt) % shiftSeconds;
+      yard.update(shift);
+      return true;
+    },
+    inspect(view: ShiftView, seconds: number, pivot: Vector3) {
+      if (!yard) return false;
+      yard.update(seconds);
+      pivot.copy(yard.focus[view]);
+      yard.root.localToWorld(pivot);
+      return true;
+    },
     dispose() {
+      yard?.dispose();
       mesh.geometry.dispose();
       material.dispose();
       sign.geometry.dispose();
