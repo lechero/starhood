@@ -1,3 +1,4 @@
+import { PORT_ACCEL, terminalTime } from './terminal';
 import { norm, type Course } from './navigation';
 import { playback, secondsAt } from './playback';
 
@@ -14,7 +15,14 @@ const cache = new WeakMap<Course, ReturnType<typeof timing>>();
 // Estimate the playhead at a given range under the planned acceleration.
 // Bound it to the burn for very short or low-thrust approaches.
 export function portCue(c: Course, departing: boolean, km: number) {
-  const dt = Math.sqrt((2 * km) / norm(departing ? c.outbound : c.inbound));
+  const seconds = terminalTime(c.portArcs, departing);
+  const portRange = 0.5 * PORT_ACCEL * seconds ** 2;
+  const velocity = PORT_ACCEL * seconds;
+  const acceleration = norm(departing ? c.outbound : c.inbound);
+  const dt =
+    km <= portRange
+      ? Math.sqrt((2 * km) / PORT_ACCEL)
+      : seconds + (Math.sqrt(velocity ** 2 + 2 * acceleration * (km - portRange)) - velocity) / acceleration;
   return secondsAt(c, departing ? Math.min(c.cutoff, c.departure + dt) : Math.max(c.brake, c.arrival - dt));
 }
 

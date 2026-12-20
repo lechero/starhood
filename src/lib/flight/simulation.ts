@@ -5,6 +5,7 @@ import { holdAt } from './intercept';
 import { Attitude } from './attitude';
 import { afterStop, changeRefuel, legIndexAt, matchesDeparture, onwardOrder, type Leg } from './route';
 import { TANK_CAPACITY, fuelAt } from './fuel';
+import { PORT_ACCEL, portThrust } from './terminal';
 import { G, launchable } from './controls';
 import { type Course, type Order, norm, sampleCourse, stationAt, stationOrbitAt, stationRadius } from './navigation';
 import { Propagator, type State, subtract } from './propagator';
@@ -26,6 +27,7 @@ export function orient(attitude: Attitude, c: Course, t: number) {
 }
 
 export function driveAt(course: Course, elapsed: number) {
+  if (portThrust(course, elapsed)) return PORT_ACCEL / G;
   const phase = phaseAt(course, elapsed);
   if (phase === 'accelerating') return norm(course.outbound) / G;
   if (phase === 'braking') return norm(course.inbound) / G;

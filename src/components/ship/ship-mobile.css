@@ -25,7 +25,7 @@
     gap: 1px; padding: 2px; align-items:center;
   }
   .sd-zoom button { min-height: 34px; }
-  .sd-zoom .sd-hull, .sd-zoom .sd-cinema { font-size:12px; }
+  .sd-zoom .sd-cinema { font-size:12px; }
   .sd-console {
     inset: auto var(--right) var(--hud-bottom) var(--left);
     min-height:var(--bottom); max-height:calc(100% - var(--hud-bottom) - var(--hud-top));
@@ -123,8 +123,7 @@
   .sd[data-plan] .sd-modes { right:calc(var(--right) + 118px); }
 }
 @media (max-width:535px) {
-  .sd-tank,.sd-hull svg { display:none; }
-  .sd .sd-zoom .sd-hull { padding-inline:7px; }
+  .sd-tank { display:none; }
   .sd .sd-console:not([data-expanded]) .sd-actions > :is(button,select) { padding-inline:8px; }
   .sd-console:not([data-expanded]) .sd-actions button:not([aria-label]) svg { display:none; }
   .sd-console:not([data-expanded]):not([data-docked]) .sd-route > i { display:none; }
@@ -137,7 +136,7 @@
   .sd { --pad:6px; }
   .sd .sd-zoom button { width:32px; }
   .sd-zoom:has(.sd-watch) :is(.sd-cinema,.sd-range-button) svg { display:none; }
-  .sd .sd-zoom .sd-hull, .sd .sd-zoom .sd-projection button, .sd .sd-zoom .sd-range-button, .sd .sd-zoom .sd-watch, .sd .sd-zoom .sd-cinema { width:auto; padding-inline:5px; }
+  .sd .sd-zoom .sd-projection button, .sd .sd-zoom .sd-range-button, .sd .sd-zoom .sd-watch, .sd .sd-zoom .sd-cinema { width:auto; padding-inline:5px; }
   .sd .sd-zoom .sd-ranges button { width:100%; }
   .sd .sd-id, .sd .sd-data { gap:8px; }
   .sd-data > div + div { padding-left:8px; }
@@ -162,8 +161,7 @@
   .sd[data-map] .sd-window { inset:calc(var(--hud-top) + 50px) var(--right) var(--tools) calc(var(--left) + 145px); }
   .sd .sd-shot { top:10px; }
   .sd .sd-zoom { flex-wrap:wrap; width:120px; }
-  .sd .sd-zoom .sd-hull, .sd .sd-zoom .sd-cinema { width:100%; min-height:26px; }
-  .sd .sd-zoom .sd-hull svg { display:none; }
+  .sd .sd-zoom .sd-cinema { width:100%; min-height:26px; }
   .sd .sd-zoom .sd-projection { width:100%; }
   .sd .sd-zoom .sd-projection button { flex:1; min-height:27px; padding-inline:4px; }
 }

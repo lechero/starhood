@@ -20,6 +20,20 @@
 .sp-stage-row { position:relative; height:26px; flex:none; }
 .sp-stage-row span { position:absolute; text-align:center; text-transform:uppercase; letter-spacing:.08em; color:#99acc3; }
 .sp-stage-row [data-current] { color:#f1fcff; }
+/* A port maneuver can take up just a few pixels of a planetary transfer. */
+.sp-stage-row span, .sp-burns div { container: phase / inline-size; }
+.sp-stage-row b { font-weight:inherit; font-size:min(100%, 20cqw); }
+@container phase (max-width:39px) {
+  .sp-stage-row b { display:none; }
+}
+@container phase (min-width:20px) and (max-width:39px) {
+  .sp-stage-row [data-stage=Brake] b, .sp-stage-row [data-stage=Flip] b, .sp-stage-row [data-stage=Depart] b {
+    display:inline; font-size:8px; text-transform:none; letter-spacing:0;
+  }
+}
+@container phase (max-width:19px) {
+  .sp-burns div span { display:none; }
+}
 .sp-traces { position:relative; flex:1; user-select:none; }
 .sp-traces[role=slider] { cursor:crosshair; touch-action:none; }
 .sp-traces:focus-visible { outline:1px solid var(--cyan); outline-offset:6px; }

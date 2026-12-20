@@ -1,7 +1,9 @@
 import { sol } from '../data/sol';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
-import { G, launchable } from '../lib/flight/controls';
+import { PORT_ACCEL, portThrust, terminalTime } from '../lib/flight/terminal';
+import { driveAt } from '../lib/flight/simulation';
+import { launchable } from '../lib/flight/controls';
 import { norm, sampleCourse, stationRadius, type Course } from '../lib/flight/navigation';
 import { elapsedAt, playback, playhead } from '../lib/flight/playback';
 import { Propagator, subtract, type State } from '../lib/flight/propagator';
@@ -87,7 +89,7 @@ export function explainMotion(s: DeckStatus, id: string) {
   if (s.local && s.orbit && ['parked', 'arrived', 'waiting'].includes(phase)) {
     const host = speedBodyName(s.orbit.host.id, true);
     return (
-      'Vega and ' +
+      'Aurora and ' +
       s.local.port.name +
       ' orbit ' +
       host +
@@ -98,7 +100,9 @@ export function explainMotion(s: DeckStatus, id: string) {
   }
   if (s.course && s.burn > 0) {
     const acceleration = phase === 'braking' ? s.course.inbound : s.course.outbound;
-    const contribution = thrustEffect(motionAt(s, id).velocity, acceleration);
+    const contribution =
+      thrustEffect(motionAt(s, id).velocity, acceleration) *
+      (portThrust(s.course, s.state.elapsed) ? PORT_ACCEL / norm(acceleration) : 1);
     if (Math.abs(contribution) < 0.01) return 'Thrust mainly changes direction relative to ' + name + '.';
     return (
       'Thrust alone ' +
@@ -109,11 +113,11 @@ export function explainMotion(s: DeckStatus, id: string) {
       '.'
     );
   }
-  if (phase === 'flipping') return 'The bow turns while Vega keeps moving. The main engines are off.';
+  if (phase === 'flipping') return 'The bow turns while Aurora keeps moving. The main engines are off.';
   if (phase === 'coasting' && isPort(id))
-    return 'The engines are off. Each orbit of ' + name + ' changes its velocity relative to Vega.';
+    return 'The engines are off. Each orbit of ' + name + ' changes its velocity relative to Aurora.';
   if (phase === 'coasting') return 'Gravity and the motion of ' + name + ' can change relative velocity during coast.';
-  return 'Vega’s velocity relative to ' + name + ' is the difference between their velocity vectors.';
+  return 'Aurora’s velocity relative to ' + name + ' is the difference between their velocity vectors.';
 }
 
 // Prefer the arrival station and host. Keep a manually chosen reference
@@ -132,7 +136,7 @@ export function comparisonIds(s: MotionStatus, selected: string) {
   return [...ids];
 }
 
-const legNames = ['Wait', 'Depart', 'Coast', 'Flip', 'Brake'];
+const legNames = ['Wait', 'Release', 'Depart', 'Coast', 'Flip', 'Brake', 'Dock'];
 
 // A fast station can lap its planet hundreds of times during a long coast.
 // Bound all orbital phases analytically instead of joining sparse samples
@@ -157,13 +161,22 @@ export function speedProfile(course: Course, epoch: number) {
   const gravity = new Propagator({ ...sol, bodies: speedBodies }, epoch);
   const offsets = speedBodies.map((body) => gravity.layout.indexOf(body.id) * 3);
   const { total } = playback(course);
-  const times = [course.samples[0].elapsed, course.departure, course.cutoff, course.flip, course.brake, course.arrival];
+  const times = [
+    course.samples[0].elapsed,
+    course.departure,
+    course.departure + terminalTime(course.portArcs, true),
+    course.cutoff,
+    course.flip,
+    course.brake,
+    course.arrival - terminalTime(course.portArcs, false),
+    course.arrival,
+  ];
   const phases = legNames
     .map((name, i) => ({
       name,
       start: playhead(course, times[i]),
       end: playhead(course, times[i + 1]),
-      g: i === 1 ? norm(course.outbound) / G : i === 4 ? norm(course.inbound) / G : 0,
+      g: driveAt(course, (times[i] + times[i + 1]) / 2),
     }))
     .filter((p) => p.end > p.start);
   const points = new Set(times);

@@ -4,6 +4,7 @@ import { subtract } from '../lib/flight/propagator';
 import type { DeckStatus } from './ship-ports';
 import type { MapHit } from './ship-rendezvous';
 import { motionAt } from './ship-speed';
+import { screenDirection } from './ship-transit';
 
 export const bearing = (yaw: number) => String((Math.round(90 - (yaw * 360) / TAU) + 360) % 360).padStart(3, '0') + '°';
 
@@ -115,14 +116,16 @@ export function drawNavigation(
     );
     if (major) line(point(angle, r * 0.68), point(angle, r - 10), '#80dfff44');
   }
-  const bow = point(s.heading);
-  const v = motionAt(s, s.local?.port.id ?? s.reference).velocity;
-  const course = Math.atan2(v[1], v[0]);
+  const nose = screenDirection(s.heading, s.motion.pitch, azimuth, polar);
+  const bow = { x: r * nose.x, y: r * nose.y };
+  const v = motionAt(s, s.motion.trackFrame).velocity;
+  const track = screenDirection(Math.atan2(v[1], v[0]), Math.atan2(v[2], Math.hypot(v[0], v[1])), azimuth, polar);
+  const along = (f: number) => ({ x: track.x * r * f, y: track.y * r * f });
   ctx.setLineDash([4, 4]);
-  line(point(course, r * 0.19), point(course, r * 0.93), mint);
+  line(along(0.19), along(0.93), mint);
   ctx.setLineDash([]);
-  dot(point(course, r * 0.93), 4, mint);
-  line(point(s.heading, r * 0.28), bow, ice, 1.8);
+  dot(along(0.93), 4, mint);
+  line({ x: bow.x * 0.28, y: bow.y * 0.28 }, bow, ice, 1.8);
   const a = Math.atan2(bow.y, bow.x);
   for (const sign of [-1, 1])
     line(bow, { x: bow.x - 10 * Math.cos(a + 0.48 * sign), y: bow.y - 10 * Math.sin(a + 0.48 * sign) }, ice, 2);

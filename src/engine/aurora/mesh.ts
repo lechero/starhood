@@ -1,0 +1,186 @@
+import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, ShaderMaterial, type Texture } from 'three';
+import type { Vec3 } from '../../lib/astro/kepler';
+
+export const pearl = 0xc3cfdd,
+  silver = 0x94a9c1,
+  steel = 0x607790,
+  slate = 0x344962,
+  navy = 0x152337,
+  black = 0x070e1a,
+  bronze = 0xca8037,
+  gold = 0xffb74c,
+  ice = 0x79edff,
+  white = 0xe7fbff,
+  blue = 0x248eff,
+  red = 0xff473b;
+
+// Each patch shares normals internally. Separate patches give the edges
+// of the armor, deck and gun housings a hard crease in the same draw.
+export class HullBuilder {
+  private positions: number[] = [];
+  private indices: number[] = [];
+  private colors: number[] = [];
+  private light: number[] = [];
+  private color = new Color();
+
+  patch(rows: Vec3[][], paint: number, glow = 0) {
+    this.color.setHex(paint);
+    const stride = rows[0].length;
+    for (let j = 0; j < rows.length; j++) {
+      for (let i = 0; i < stride; i++) {
+        const n = this.light.length;
+        this.positions.push(...rows[j][i]);
+        this.colors.push(this.color.r, this.color.g, this.color.b);
+        this.light.push(glow);
+        if (j && i) this.indices.push(n - stride - 1, n - stride, n, n - stride - 1, n, n - 1);
+      }
+    }
+  }
+
+  quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, paint: number, glow = 0) {
+    this.patch(
+      [
+        [a, b],
+        [d, c],
+      ],
+      paint,
+      glow,
+    );
+  }
+
+  // Swept sections, also used for rectangular engine bells and swept wings.
+  loft(rings: Vec3[][], paint: number, cap = paint) {
+    const first = rings[0],
+      last = rings.at(-1)!;
+    for (let i = 0; i < first.length; i++) {
+      const next = (i + 1) % first.length;
+      this.patch(
+        rings.map((r) => [r[i], r[next]]),
+        paint,
+      );
+    }
+    for (const ring of [first, last]) {
+      for (let i = 1; i < ring.length - 1; i += 2)
+        this.quad(ring[0], ring[i], ring[i + 1], ring[(i + 2) % ring.length], cap);
+    }
+  }
+
+  box(x: number, y: number, z: number, l: number, w: number, h: number, paint: number, glow = 0) {
+    const lo = z - h / 2,
+      hi = z + h / 2;
+    const ring = (a: number): Vec3[] => [
+      [a, y - w / 2, lo],
+      [a, y + w / 2, lo],
+      [a, y + w / 2, hi],
+      [a, y - w / 2, hi],
+    ];
+    const a = ring(x - l / 2),
+      b = ring(x + l / 2);
+    this.quad(a[0], a[1], a[2], a[3], paint, glow);
+    this.quad(b[0], b[1], b[2], b[3], paint, glow);
+    for (let i = 0; i < 4; i++) {
+      const n = (i + 1) % 4;
+      this.quad(a[i], a[n], b[n], b[i], paint, glow);
+    }
+  }
+
+  // Radius and axial position from the base to the lip or lens.
+  lathe(
+    x: number,
+    y: number,
+    z: number,
+    profile: number[][],
+    paint: number,
+    glow = 0,
+    axis: 'x' | 'z' = 'z',
+    steps = 16,
+  ) {
+    this.patch(
+      profile.map(([r, d]) =>
+        Array.from({ length: steps + 1 }, (_, i): Vec3 => {
+          const a = (i * Math.PI * 2) / steps,
+            u = r * Math.cos(a),
+            v = r * Math.sin(a);
+          return axis === 'z' ? [x + u, y + v, z + d] : [x + d, y + u, z + v];
+        }),
+      ),
+      paint,
+      glow,
+    );
+  }
+
+  geometry() {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3));
+    geometry.setAttribute('color', new Float32BufferAttribute(this.colors, 3));
+    geometry.setAttribute('glow', new Float32BufferAttribute(this.light, 1));
+    geometry.setIndex(this.indices);
+    geometry.computeVertexNormals();
+    return geometry;
+  }
+}
+
+// Cool bounce from below and a grazing warm key. The panel pattern stays
+// fixed on the ship, fading out as the chart pulls away.
+export function auroraMaterial(registry: Texture) {
+  return new ShaderMaterial({
+    vertexColors: true,
+    side: DoubleSide,
+    uniforms: { registry: { value: registry } },
+    vertexShader: `
+      attribute float glow;
+      varying vec3 local,paint,N,eye;
+      varying float emissive;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        local=position; eye=-p.xyz;
+        paint=color; emissive=glow;
+        N=normalMatrix*normal;
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader: `
+      varying vec3 local,paint,N,eye;
+      varying float emissive;
+      uniform sampler2D registry;
+      float hash(vec2 p){
+        vec3 p3=fract(p.xyx*vec3(.1031,.1030,.0973));
+        p3+=dot(p3,p3.yzx+33.33);
+        return fract((p3.x+p3.y)*p3.z);
+      }
+      void main(){
+        vec3 v=normalize(eye), n=normalize(N);
+        if(dot(n,v)<0.)n=-n;
+        vec3 key=normalize(vec3(.68,.76,.14)), fill=normalize(vec3(-.72,.24,.68));
+        float sun=max(0.,dot(n,key)), sky=max(0.,dot(n,fill));
+        float edge=pow(1.-abs(dot(n,v)),3.);
+        vec3 ref=reflect(-v,n);
+        float spec=max(0.,dot(ref,key));
+        float blue=max(0.,dot(ref,normalize(vec3(-.35,-.84,-.43))));
+        vec3 light=vec3(.068,.095,.16)+vec3(.92,.81,.67)*sun+vec3(.15,.26,.45)*sky;
+        vec2 st=vec2(local.x+.21*abs(local.y),abs(local.y)-local.z*.82);
+        vec2 p=st/vec2(8.5,3.8);
+        float aa=clamp(length(fwidth(st)),.025,1.5);
+        p.x+=floor(p.y)*.413;
+        float id=hash(floor(p));
+        vec2 d=abs(fract(p)-.5);
+        vec2 e=(.5-d)*vec2(8.5,3.8);
+        float seam=min(e.x,e.y);
+        float line=1.-smoothstep(.0,.07+.55*aa,seam);
+        float bevel=1.-smoothstep(0.,.04+.48*aa,abs(seam-.14));
+        float detail=1.-smoothstep(.23,1.45,aa);
+        float panel=1.+detail*((id-.5)*.26-.50*line+.16*bevel);
+        // Keep the glass on the reactor domes clear of armor seams.
+        panel=mix(panel,1.,step(.5,emissive));
+        vec2 uv=vec2(-(local.x+70.)*sign(local.y),20.9-abs(local.y));
+        vec4 number=texture2D(registry,uv/vec2(37.,5.6)+.5);
+        vec3 base=mix(paint,number.rgb,number.a*step(13.,local.z)*step(17.,abs(local.y)));
+        float metal=smoothstep(.03,.32,paint.r+paint.g);
+        vec3 rgb=base*light*panel;
+        rgb+=mix(.035,1.,metal)*(vec3(1.,.88,.7)*(.30*pow(spec,12.)+.65*pow(spec,84.))
+          +vec3(.07,.38,.82)*pow(blue,10.)+vec3(.24,.47,.77)*edge);
+        rgb+=paint*emissive;
+        gl_FragColor=vec4(rgb,1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+}

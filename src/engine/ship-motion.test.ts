@@ -9,7 +9,7 @@ import { FlightSimulation, orient } from '../lib/flight/simulation';
 import { Navigation } from './guidance';
 import { gasDemand, outlets } from './ship-effects';
 import { OrbitalPorts } from './ship-ports';
-import { CameraHandoff, hullPose, shipMotion, shipOrbit } from './ship-transit';
+import { CameraHandoff, hullPose, shipMotion, shipOrbit, turnProfile } from './ship-transit';
 
 const origin = new FlightSimulation(sol, 'earth', J2000);
 const moon = planCourse(sol, origin.order('moon', 1));
@@ -31,7 +31,14 @@ it('keeps the deck facing north through westbound burns and steep climbs', () =>
 });
 
 it('carries a polar flip through the singularity without a half-turn jump on the map', () => {
-  const c: Course = { ...moon, outbound: [1, 0, 0], inbound: [-1, 0, 0] };
+  // Coast east at 1 km/s in the route frame up to a due-west brake.
+  const c: Course = {
+    ...moon,
+    outbound: [1, 0, 0],
+    inbound: [-1, 0, 0],
+    samples: moon.samples.map((p) => ({ ...p, position: [p.elapsed, 0, 0], velocity: [1, 0, 0] })),
+    earthPath: moon.earthPath.map(() => [0, 0, 0]),
+  };
   const sim = new FlightSimulation(sol, 'earth', J2000);
   let previous = 0;
   for (let i = 0; i <= 120; i++) {
@@ -88,9 +95,17 @@ it('retargets an interrupted camera move from the displayed frame and honors red
   expect(move.apply(view, 0.1, false)).toBe(false);
 });
 
-it.each(['moon', 'mars'])('rehearses a smooth departure, turn and capture at %s', (target) => {
+it('spins up, rotates freely and arrests with the opposite jets', () => {
+  expect(turnProfile(0).fraction).toBe(0);
+  expect(turnProfile(0.16).torque).toBeCloseTo(1);
+  expect(turnProfile(0.5)).toEqual({ fraction: 0.5, torque: 0 });
+  expect(turnProfile(0.84).torque).toBeCloseTo(-1);
+  expect(turnProfile(1).fraction).toBe(1);
+});
+
+it.each(['moon', 'mars', 'venus', 'legacy'])('rehearses a smooth departure, turn and capture at %s', (target) => {
   const ship = new FlightSimulation(sol, 'earth', J2000);
-  const c = target === 'moon' ? moon : planCourse(sol, ship.order(target, 1));
+  const c = target === 'legacy' ? moon : planCourse(sol, { ...ship.order(target, 1), constantDrive: true });
   expect(ship.execute(c)).toBe(true);
   const nav = new Navigation(ship, () => {}, false);
   const ports = new OrbitalPorts(J2000);
@@ -100,6 +115,7 @@ it.each(['moon', 'mars'])('rehearses a smooth departure, turn and capture at %s'
     minTorque = 0,
     maxTorque = 0;
   const pushing = new Set<string>();
+  let trimmed = false;
   for (let i = 0; i < 4500; i++) {
     ship.sync();
     const s = ports.snapshot(nav.snapshot());
@@ -107,6 +123,24 @@ it.each(['moon', 'mars'])('rehearses a smooth departure, turn and capture at %s'
     if (i) largest = Math.max(largest, prev.angleTo(q));
     prev.copy(q);
     if (s.motion.translation > 0.9) pushing.add(s.phase);
+    if (s.motion.jets) {
+      expect(s.motion.drive).toBe(0);
+      if (s.motion.translation > 0.1) {
+        const world = new Vector3(...s.motion.jets).applyQuaternion(q);
+        const thrust = s.phase === 'accelerating' ? c.outbound : c.inbound;
+        expect(world.normalize().dot(new Vector3(...thrust).normalize())).toBeCloseTo(-1, 7);
+      }
+    }
+    if (
+      s.phase === 'coasting' &&
+      s.state.elapsed > c.cutoff + 0.16 * (c.flip - c.cutoff) &&
+      Math.hypot(s.motion.yawTorque, s.motion.pitchTorque) > 0.005
+    )
+      trimmed = true;
+    if (s.motion.drive > 0.1 && c.portArcs) {
+      const thrust = s.phase === 'accelerating' ? c.outbound : c.inbound;
+      expect(new Vector3(1, 0, 0).applyQuaternion(q).dot(new Vector3(...thrust).normalize())).toBeCloseTo(1, 7);
+    }
     if (s.phase === 'flipping') {
       minTorque = Math.min(minTorque, s.motion.yawTorque);
       maxTorque = Math.max(maxTorque, s.motion.yawTorque);
@@ -117,12 +151,14 @@ it.each(['moon', 'mars'])('rehearses a smooth departure, turn and capture at %s'
       expect(s.motion.drive).toBe(0);
       expect(s.motion.translation).toBe(0);
       expect(s.motion.dockFit).toBe(1);
-      expect(s.motion.pitch).toBeCloseTo(0);
+      const tangent = new Vector3(...s.local!.tangent).normalize();
+      expect(new Vector3(1, 0, 0).applyQuaternion(q).dot(tangent)).toBeCloseTo(1, 8);
       break;
     }
     ship.clock.elapsed = advanceCourse(c, t, shipStep(c, t, 1 / 60, true));
   }
   expect(ship.phase).toBe('arrived');
+  expect(trimmed).toBe(true);
   expect(pushing).toEqual(new Set(['accelerating', 'braking']));
   expect(minTorque).toBeLessThan(0);
   expect(maxTorque).toBeGreaterThan(0);

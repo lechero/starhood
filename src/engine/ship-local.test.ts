@@ -1,0 +1,76 @@
+import { expect, it } from 'vitest';
+import { sol } from '../data/sol';
+import { J2000 } from '../lib/astro/constants';
+import { norm, planCourse, stationAt } from '../lib/flight/navigation';
+import { Propagator, subtract } from '../lib/flight/propagator';
+import { FlightSimulation } from '../lib/flight/simulation';
+import { Navigation } from './guidance';
+import { localFrame } from './ship-local';
+import { OrbitalPorts } from './ship-ports';
+import { berthTrail, bodyTrack } from './ship-tracks';
+
+function setup() {
+  const sim = new FlightSimulation(sol, 'earth', J2000);
+  const nav = new Navigation(sim, () => {}, false);
+  const ports = new OrbitalPorts(J2000);
+  const at = (t: number) => {
+    sim.clock.elapsed = t;
+    sim.sync();
+    return ports.snapshot(nav.snapshot());
+  };
+  return { sim, at };
+}
+
+it('plots the launch yard in the ecliptic and the eight lunar stations in the lunar equator', () => {
+  const { at } = setup();
+  const s = at(0);
+  const flight = localFrame(s, 390, 540, 1, 1, '');
+  expect(flight.id).toBe('earth');
+  const trail = berthTrail(s);
+  expect(trail).toHaveLength(97);
+  expect(trail.every((v) => Math.abs(v[2]) < 1e-6)).toBe(true);
+  const later = at(flight.ring.period / 4);
+  expect(norm(subtract(berthTrail(later)[32], trail[0]))).toBeLessThan(1e-5);
+  const moon = localFrame(later, 390, 540, 1, 1, 'moon');
+  const gravity = new Propagator(sol, J2000);
+  for (const [slot, v] of moon.ring.slots.entries()) {
+    const port = stationAt(gravity, 'moon', later.state.elapsed, [0, 0, 0], slot);
+    expect(norm(subtract(subtract(port.state.position, moon.ring.position), v))).toBeLessThan(1e-5);
+  }
+  expect(moon.ship.outside).toBe(true);
+  expect(localFrame(later, 390, 540, 2, 1, 'moon').ship.outside).toBe(false);
+});
+
+it('joins the executed and future tracks at the live fix and docks at the predicted position', () => {
+  const { sim, at } = setup();
+  const c = planCourse(sol, { ...sim.order('moon', 1), constantDrive: true });
+  sim.execute(c);
+  const mid = at((c.cutoff + c.flip) / 2);
+  const frame = localFrame(mid, 800, 540, 1, 0.3, 'moon');
+  const track = bodyTrack(mid, 'moon');
+  expect(track.past.at(-1)).toEqual(track.future[0]);
+  expect(frame.project(track.future.at(-1)!)).toEqual(frame.arrival);
+  const docked = at(c.arrival);
+  const dock = localFrame(docked, 800, 540, 1, 0.3, '');
+  expect(dock.id).toBe('moon');
+  expect(dock.fix.x).toBeCloseTo(frame.arrival!.x);
+  expect(dock.fix.y).toBeCloseTo(frame.arrival!.y);
+  const next = at(c.arrival + dock.ring.period / 4);
+  expect(norm(subtract(berthTrail(next).at(-1)!, berthTrail(docked)[0]))).toBeLessThan(1e-4);
+  expect(bodyTrack(next, 'moon').future).toHaveLength(0);
+  expect(bodyTrack(next, 'moon').past.at(-1)).toEqual(berthTrail(docked)[0]);
+  expect(next.destination?.speed).toBeCloseTo(0, 8);
+});
+
+it('fits the actual satellite systems around Mars and Jupiter without promoting moons to destinations', () => {
+  const { at } = setup();
+  const status = at(1234);
+  const mars = localFrame(status, 800, 540, 2, 0, 'mars');
+  expect(mars.moons.map((m) => m.body.id)).toEqual(['phobos', 'deimos']);
+  const jupiter = localFrame(status, 800, 540, 2, 0, 'jupiter');
+  expect(jupiter.moons).toHaveLength(4);
+  for (const m of jupiter.moons) {
+    expect(norm(m.relative)).toBeLessThan(jupiter.reach);
+    expect(status.bodies.some((site) => site.body.id === m.body.id)).toBe(false);
+  }
+});

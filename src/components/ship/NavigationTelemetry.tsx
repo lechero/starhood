@@ -1,16 +1,17 @@
 import { Show, Repeat, For, createMemo } from 'solid-js';
 import { bearing, navigationContacts } from '~/engine/ship-navigation';
 import type { DeckStatus } from '~/engine/ship-ports';
+import { berthTrail } from '~/engine/ship-tracks';
 import { rings } from '~/engine/ship-tactical';
 import { AU_KM } from '~/lib/astro/constants';
 import { formatDistance, formatPeriod } from '~/lib/astro/format';
-import { motionAt } from '~/engine/ship-speed';
+import { motionAt, speedBodyName } from '~/engine/ship-speed';
 
 export function NavigationTelemetry(props: { status: DeckStatus }) {
   const s = () => props.status;
   const contact = createMemo(() => navigationContacts(s())[0]);
   const motion = createMemo(() => (contact().target && s().destination) || motionAt(s(), contact().id));
-  const host = () => s().local?.port.id ?? s().reference;
+  const host = () => s().motion.trackFrame;
   const velocity = createMemo(() => motionAt(s(), host()).velocity);
   const elevation = () => Math.round((contact().elevation * 180) / Math.PI);
   const bands = [...rings].reverse();
@@ -20,7 +21,7 @@ export function NavigationTelemetry(props: { status: DeckStatus }) {
         <small>Ecliptic bearings</small>
         <span>Bow {bearing(s().heading)}</span>
         <b>Track {bearing(Math.atan2(velocity()[1], velocity()[0]))}</b>
-        <em>vs {s().bodies.find((b) => b.body.id === host())?.body.name}</em>
+        <em>vs {speedBodyName(host())}</em>
       </div>
       <div class="sn-contact">
         <small>
@@ -55,6 +56,11 @@ export function NavigationTelemetry(props: { status: DeckStatus }) {
 export function StationOrbit(props: { status: DeckStatus }) {
   const s = () => props.status;
   const orbit = () => s().orbit!;
+  const track = createMemo(() =>
+    berthTrail(s())
+      .map(([x, y]) => (x * 36) / orbit().radius + ',' + (-y * 36) / orbit().radius)
+      .join(' '),
+  );
   const slot = (i: number, axis: number) => (orbit().slots[i][axis] * (axis === 0 ? 36 : -36)) / orbit().radius;
   // A fixed overhead inset gives a stable reference as the pilot looks around.
   // Slots zero and two are a quarter turn apart on the same circular track.
@@ -78,6 +84,7 @@ export function StationOrbit(props: { status: DeckStatus }) {
           </Show>
           <circle r={(36 * orbit().host.radiusKm) / orbit().radius} fill={orbit().host.color} opacity=".82" />
           <path d="M0 -16 A16 16 0 0 1 0 16 Q15 0 0 -16" fill="#010a1799" />
+          <polyline points={track()} fill="none" stroke="#74ffca" stroke-width="1.7" />
           <Repeat count={8}>
             {(i) => <rect x={slot(i, 0) - 1.6} y={slot(i, 1) - 1.6} width="3.2" height="3.2" fill="#c1d9fa" />}
           </Repeat>

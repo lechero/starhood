@@ -5,37 +5,47 @@ import { PD_RANGE } from '../lib/flight/defense';
 import { MISSILE_RANGE } from '../lib/flight/missile';
 import { subtract } from '../lib/flight/propagator';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
-import { equipment, initialDesign } from '../lib/flight/shipyard';
+import { BATTERIES } from '../lib/flight/shipyard';
 import { rendezvousPath, type MapHit } from './ship-rendezvous';
-import { orbitalPort } from './ship-ports';
+import { orbitalPort, type DeckStatus } from './ship-ports';
+import { berthTrail } from './ship-tracks';
+import { screenDirection } from './ship-transit';
 import type { ShipStatus } from './ship-session';
 
-export const vega = initialDesign(1);
 export const HULL_RANGE = 400;
-const gun = equipment(vega).gun;
 export const rings = [
   { label: 'Sensor pulse', short: 'Pulse', km: PULSE_RANGE, color: '#b8a6ff', dash: [6, 4] },
   { label: 'Missiles', short: 'Missiles', km: MISSILE_RANGE, color: '#ffb46f', dash: [] },
   { label: 'Passive sensors', short: 'Passive', km: QUIET_RANGE, color: '#64ddff', dash: [] },
-  { label: gun.name, short: 'MAC', km: gun.range, color: '#ff8287', dash: [4, 4] },
+  { label: 'Quad railguns', short: 'Railguns', km: BATTERIES.mac.range, color: '#ff8287', dash: [4, 4] },
   { label: 'Point defense', short: 'PD', km: PD_RANGE, color: '#74f6c6', dash: [] },
 ] as const;
 
+// Buttons snap to meaningful radii. Wheel and pinch remain continuous.
+export function tacticalStep(current: number, outward: boolean, overview: number) {
+  const stops = [...rings.map((r) => r.km), overview].sort((a, b) => a - b);
+  if (outward) return stops.find((km) => km > current + 1e-5) ?? 2 * Math.max(PULSE_RANGE, overview);
+  return stops.reverse().find((km) => km < current - 1e-5) ?? HULL_RANGE;
+}
+
 export const smooth = (t: number) => t * t * (3 - 2 * t);
+export const localWorld = (radiusRatio: number) => smooth(Math.min(1, Math.max(0, (radiusRatio - 0.02) / 0.025)));
 export function toward(value: number, goal: number, step: number) {
   return value < goal ? Math.min(value + step, goal) : Math.max(value - step, goal);
 }
 
 // A bearing-preserving radial chart. Height above the ecliptic contributes to
 // true slant range so the rings agree with sensors and weapons in 3D.
-export function tacticalProjection(radius: number, reach: number, angle: number, linear: number) {
+export function tacticalProjection(radius: number, reach: number, angle: number, linear: number, polar = 0) {
+  const flatten = Math.cos(polar);
+  const point = (bearing: number, r: number) => ({ x: r * Math.sin(bearing), y: -r * Math.cos(bearing) * flatten });
   // Keep the compass and ecliptic bearing fixed. Below the point-defense
   // ring, the same camera closes in until the hull fills most of the dial.
   const detail = smooth(Math.min(1, Math.max(0, Math.log(PD_RANGE / reach) / Math.log(PD_RANGE / HULL_RANGE))));
   const overview = PULSE_RANGE ** (1 - linear) * QUIET_RANGE ** linear;
   const proximity = Math.max(0, Math.min(1, Math.log(overview / reach) / Math.log(overview / PD_RANGE)));
-  const marker = 0.32 - 0.12 * linear + (0.2 + 0.12 * linear) * proximity;
-  const shipSize = Math.max(24, radius * (marker + (1.55 - marker) * detail));
+  const marker = 0.24 - 0.08 * linear + (0.13 + 0.08 * linear) * proximity;
+  const shipSize = Math.max(24, radius * (marker + (0.48 - marker) * detail));
   const inner = shipSize / 2 + radius * 0.012;
   const arrow = Math.min(radius * 0.93, inner + radius * 0.14);
   const scale = Math.log1p(reach / 500);
@@ -44,9 +54,9 @@ export function tacticalProjection(radius: number, reach: number, angle: number,
     const km = Math.hypot(x, y, z);
     const r = toPixels(km);
     const bearing = Math.atan2(x, y) + angle;
-    return { x: r * Math.sin(bearing), y: -r * Math.cos(bearing), km, r };
+    return { ...point(bearing, r), bearing, km, r };
   };
-  return { radius, reach, angle, toPixels, project, inner, arrow, shipSize };
+  return { radius, reach, angle, polar, flatten, point, toPixels, project, inner, arrow, shipSize };
 }
 
 type Projection = ReturnType<typeof tacticalProjection>;
@@ -62,16 +72,42 @@ export function markerSize(bodyRadius: number, p: Point, radius: number) {
   return Math.min(radius * 0.105, Math.max(Math.min(radius * 0.05, 10), (bodyRadius * p.r) / Math.max(1, p.km)));
 }
 
-function courseTrack(ctx: CanvasRenderingContext2D, status: ShipStatus, dial: Projection, inspect: boolean) {
+function courseTrack(ctx: CanvasRenderingContext2D, status: DeckStatus, dial: Projection, inspect: boolean) {
   const c = status.course;
-  if (!c || status.state.elapsed >= c.arrival) return;
-  const path = rendezvousPath(status, c);
   ctx.save();
   ctx.beginPath();
-  ctx.arc(0, 0, dial.radius, 0, TAU);
+  ctx.ellipse(0, 0, dial.radius, dial.radius * Math.abs(dial.flatten), 0, 0, TAU);
   ctx.moveTo(dial.inner, 0);
   ctx.arc(0, 0, dial.inner, 0, TAU);
   ctx.clip('evenodd');
+  ctx.strokeStyle = '#72fac5';
+  ctx.lineWidth = 1.8;
+  const trail = berthTrail(status);
+  if (trail.length) {
+    for (let i = 1; i < trail.length; i++) {
+      const a = dial.project(subtract(trail[i - 1], trail[0]));
+      const b = dial.project(subtract(trail[i], trail[0]));
+      ctx.strokeStyle = 'rgba(114,250,197,' + (1 - i / trail.length) + ')';
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+  }
+  if (!c || status.state.elapsed >= c.arrival) {
+    ctx.restore();
+    return;
+  }
+  const path = rendezvousPath(status, c);
+  if (!trail.length) {
+    ctx.beginPath();
+    for (let i = 0; i < c.samples.length && c.samples[i].elapsed < status.state.elapsed; i++) {
+      const p = dial.project(path.route(i));
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.lineTo(0, 0);
+    ctx.stroke();
+  }
   if (inspect) {
     const body = status.bodies.find(({ body }) => body.id === c.target)!;
     const now = dial.project(subtract(body.position, status.state.position));
@@ -102,7 +138,7 @@ function courseTrack(ctx: CanvasRenderingContext2D, status: ShipStatus, dial: Pr
   ctx.lineWidth = 1.6;
   ctx.shadowColor = '#36d1ff';
   ctx.shadowBlur = 6;
-  if (status.planning) ctx.setLineDash([6, 5]);
+  ctx.setLineDash([6, 5]);
   ctx.stroke();
   const berth = dial.project(path.berth);
   const future = dial.project(path.future);
@@ -130,11 +166,14 @@ function courseTrack(ctx: CanvasRenderingContext2D, status: ShipStatus, dial: Pr
   if (inspect) return future;
 }
 
-function drawDial(ctx: CanvasRenderingContext2D, dial: Projection, status: ShipStatus, inspect: boolean) {
+function drawDial(ctx: CanvasRenderingContext2D, dial: Projection, status: DeckStatus, inspect: boolean) {
   const { radius: r, angle } = dial;
   const small = r < 200;
   const compass: { x: number; y: number; w: number; h: number }[] = [];
-  const polar = (a: number, d: number) => [d * Math.sin(a), -d * Math.cos(a)] as const;
+  const polar = (a: number, d: number) => {
+    const { x, y } = dial.point(a, d);
+    return [x, y] as const;
+  };
   const line = (a: number, start: number, end: number, color: string) => {
     ctx.beginPath();
     ctx.moveTo(...polar(a, start));
@@ -144,7 +183,7 @@ function drawDial(ctx: CanvasRenderingContext2D, dial: Projection, status: ShipS
   };
   const arc = (d: number, color: string) => {
     ctx.beginPath();
-    ctx.arc(0, 0, d, 0, TAU);
+    ctx.ellipse(0, 0, d, d * Math.abs(dial.flatten), 0, 0, TAU);
     ctx.strokeStyle = color;
     ctx.stroke();
   };
@@ -157,7 +196,7 @@ function drawDial(ctx: CanvasRenderingContext2D, dial: Projection, status: ShipS
   wash.addColorStop(0.96, '#23538c12');
   wash.addColorStop(1, '#558feb24');
   ctx.beginPath();
-  ctx.arc(0, 0, r, 0, TAU);
+  ctx.ellipse(0, 0, r, r * Math.abs(dial.flatten), 0, 0, TAU);
   ctx.fillStyle = wash;
   ctx.fill();
   arc(r + 4, '#86c7ff40');
@@ -191,10 +230,15 @@ function drawDial(ctx: CanvasRenderingContext2D, dial: Projection, status: ShipS
     for (let i = 0; i < 4; i++) line(angle + (i * Math.PI) / 2, d - 3, d + 3, ring.color);
   }
   const future = courseTrack(ctx, status, dial, inspect);
-  const heading = angle + Math.PI / 2 - status.heading;
-  line(heading, dial.inner + r * 0.02, dial.arrow, '#def7ffb0');
+  const nose = screenDirection(status.heading, status.motion.pitch, angle, dial.polar);
+  const heading = Math.atan2(nose.x, -nose.y);
   ctx.save();
   ctx.rotate(heading);
+  ctx.beginPath();
+  ctx.moveTo(0, -dial.inner - r * 0.02);
+  ctx.lineTo(0, -dial.arrow);
+  ctx.strokeStyle = '#def7ffb0';
+  ctx.stroke();
   ctx.translate(0, -dial.arrow);
   ctx.beginPath();
   ctx.moveTo(-4, 3);
@@ -242,7 +286,7 @@ export function tacticalContacts(dial: Projection, s: ShipStatus) {
     .sort((a, b) => Number(b.locked) - Number(a.locked));
 }
 
-export function drawTactical(ctx: CanvasRenderingContext2D, dial: Projection, s: ShipStatus, inspect: boolean) {
+export function drawTactical(ctx: CanvasRenderingContext2D, dial: Projection, s: DeckStatus, inspect: boolean) {
   const w = ctx.canvas.clientWidth,
     h = ctx.canvas.clientHeight;
   const { heading, future, compass } = drawDial(ctx, dial, s, inspect);
@@ -318,6 +362,23 @@ export function drawTactical(ctx: CanvasRenderingContext2D, dial: Projection, s:
   }
   for (const { body, p, size, id, locked, visible } of contacts) {
     if (!visible) continue;
+    const local = localWorld(body.radiusKm / p.km);
+    if (local > 0) {
+      ctx.save();
+      ctx.globalAlpha *= local;
+      ctx.translate(p.x, p.y);
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, TAU);
+      ctx.fillStyle = '#061320';
+      ctx.fill();
+      ctx.strokeStyle = '#c8efff';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, TAU);
+      ctx.fillStyle = body.color;
+      ctx.fill();
+      ctx.restore();
+    }
     if (id) hits.push({ id, x: p.x, y: p.y, w: size * 2, h: size * 2 });
     if (locked) {
       ctx.beginPath();
@@ -334,12 +395,12 @@ export function drawTactical(ctx: CanvasRenderingContext2D, dial: Projection, s:
   // when two distant planets are almost in conjunction.
   for (const { body, p, id, locked, edge } of contacts) {
     if (!edge) continue;
-    const a = Math.atan2(p.x, -p.y);
+    const a = p.bearing;
     const { x, y } = edge;
     const color = locked ? '#b9eeff' : '#9ec5de';
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(a);
+    ctx.rotate(Math.atan2(x, -y));
     ctx.beginPath();
     ctx.moveTo(0, -5);
     ctx.lineTo(-5, 5);
@@ -352,7 +413,8 @@ export function drawTactical(ctx: CanvasRenderingContext2D, dial: Projection, s:
     const inset = 20 + (Math.abs(Math.sin(a)) * ctx.measureText(body.name).width) / 2;
     for (const offset of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
       const angle = a + (offset * (height + 9)) / (r - inset);
-      if (badge(body.name, Math.sin(angle) * (r - inset), -Math.cos(angle) * (r - inset), color, id, edge)) break;
+      const pos = dial.point(angle, r - inset);
+      if (badge(body.name, pos.x, pos.y, color, id, edge)) break;
     }
   }
   // Stagger the labels and try alternate bearings as the planets cross them.
@@ -367,7 +429,8 @@ export function drawTactical(ctx: CanvasRenderingContext2D, dial: Projection, s:
     const place = (text: string) =>
       [0, 45, -45, 90, -90, 180, 15, -15].some((offset) => {
         const a = ((bearings[i] + offset) * TAU) / 360;
-        return badge(text, distance * Math.sin(a), -distance * Math.cos(a), ring.color);
+        const pos = dial.point(a, distance);
+        return badge(text, pos.x, pos.y, ring.color);
       });
     if (r < 180 || !place(ring.short + '  ' + ring.km.toLocaleString('en-US') + ' km')) place(ring.short);
   }

@@ -35,10 +35,6 @@ body:has(.sd[data-menu]) .sh-header {
   }
   .sd[data-folded]:where(:not([data-speed], [data-rendezvous])) .sd-window { right:0; }
   .sd[data-folded] .sd-rendezvous { top:calc(var(--pad) + 56px); }
-  .sd[data-overhead]:where(:not([data-solar])) .sd-zoom {
-    display:grid; grid-template-columns:repeat(3, 36px) 84px;
-  }
-  .sd[data-overhead]:not([data-solar]) .sd-projection { grid-column:span 3; border:0; padding:0; }
   .sd-zoom .sd-projection button { flex:1; }
   .sd .sd-scope {
     --clearance: clamp(0px, 185px - 16cqw, 70px);

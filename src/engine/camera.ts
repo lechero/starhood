@@ -20,6 +20,8 @@ export class OrbitInput {
   minPolar = 0.04;
   /** Bumped whenever the user zooms, so automatic framing knows to let go. */
   zoomGeneration = 0;
+  /** Manual rotation releases any bearing lock owned by the view. */
+  rotationGeneration = 0;
   /** Multiplies wheel and pinch zoom. The engine raises it across empty stretches of space. */
   zoomSpeed = 1;
 
@@ -116,6 +118,7 @@ export class OrbitInput {
   }
 
   private rotate(dx: number, dy: number): void {
+    this.rotationGeneration++;
     this.targetAzimuth += dx * 0.0055;
     this.targetPolar = Math.min(Math.PI - 0.04, Math.max(this.minPolar, this.targetPolar - dy * 0.0055));
     this.wake();

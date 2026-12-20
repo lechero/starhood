@@ -7,7 +7,6 @@ import { Navigation } from './guidance';
 import { OrbitalPorts } from './ship-ports';
 import { bearing, bearingDial, navigationContacts } from './ship-navigation';
 import { shipOrbit } from './ship-transit';
-import { SHIP_MAX, zoomCamera } from './ship-solar';
 
 it('projects Navigation bearings through the free camera, including below the ecliptic', () => {
   expect([Math.PI / 2, 0, -Math.PI / 2, Math.PI].map(bearing)).toEqual(['000°', '090°', '180°', '270°']);
@@ -25,7 +24,7 @@ it('projects Navigation bearings through the free camera, including below the ec
   }
 });
 
-it('keeps unsolved transfers off the dial hit list and preserves the direct overhead zoom', () => {
+it('keeps unsolved transfers off the dial hit list', () => {
   const ship = new FlightSimulation(sol, 'earth', J2000);
   const s = new OrbitalPorts(J2000).snapshot(new Navigation(ship, () => {}, false).snapshot());
   const contacts = navigationContacts(s);
@@ -35,8 +34,4 @@ it('keeps unsolved transfers off the dial hit list and preserves the direct over
   expect(
     navigationContacts({ ...s, planning: true, options: { moon: { error: 'No fuel' } } }).some((c) => c.selectable),
   ).toBe(false);
-  expect(zoomCamera('ship', SHIP_MAX * 1.1, undefined, 0.8)).toBe('navigation');
-  expect(zoomCamera('ship', SHIP_MAX * 1.1, undefined, 0)).toBe('tactical');
-  expect(zoomCamera('navigation', SHIP_MAX * 1.1)).toBe('tactical');
-  expect(zoomCamera('navigation', 0.55)).toBe('ship');
 });

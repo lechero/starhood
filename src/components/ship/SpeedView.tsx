@@ -185,7 +185,7 @@ export function SpeedView(props: {
                   fallback={
                     <>
                       <h2>Flight paused</h2>
-                      <p>{s().error || 'Checking transfers from Vega’s current position and velocity.'}</p>
+                      <p>{s().error || 'Checking transfers from Aurora’s current position and velocity.'}</p>
                     </>
                   }
                 >
@@ -193,7 +193,7 @@ export function SpeedView(props: {
                   <h2>
                     {s().local?.port.name} · {s().orbit?.host.name}
                   </h2>
-                  <p>Vega follows the station. Select a different reference to see how fast they travel together.</p>
+                  <p>Aurora follows the station. Select a different reference to see how fast they travel together.</p>
                   <span>Orbital period {((s().orbit?.period ?? 0) / 3600).toFixed(2)} h · Engine burn 0 G</span>
                 </Show>
                 {math()}
@@ -233,10 +233,11 @@ export function SpeedView(props: {
                       {(stage) => (
                         <span
                           data-stage={stage.name}
+                          title={stage.name}
                           style={{ left: percent(stage.start), width: percent(stage.end - stage.start) }}
                           data-current={fraction() >= stage.start && fraction() < stage.end}
                         >
-                          {stage.name}
+                          <b>{stage.name === 'Depart' ? 'Burn' : stage.name}</b>
                         </span>
                       )}
                     </For>
@@ -351,7 +352,9 @@ export function SpeedView(props: {
                               height: percent(p.g / data().peakG),
                             }}
                           >
-                            <span>{p.g.toFixed(2)} G</span>
+                            <Show when={p.g > 0.1}>
+                              <span>{Number(p.g.toFixed(2))} G</span>
+                            </Show>
                           </div>
                         )}
                       </For>
@@ -382,7 +385,7 @@ export function SpeedView(props: {
                 {shaded()
                   ? 'Shading spans all station orbital phases. The dot shows the exact value.'
                   : changes()
-                    ? 'Net change includes direction and gravity. Burn Δv adds both burns.'
+                    ? 'Net change includes direction and gravity. Burn Δv includes port thrust and both burns.'
                     : isPort(props.reference)
                       ? 'Each ripple tracks one station orbit. The orange strip shows thrust.'
                       : 'Net change compares velocity vectors since the trip began.'}

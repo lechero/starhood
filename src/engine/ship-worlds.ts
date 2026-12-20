@@ -67,6 +67,7 @@ export function planet(body: Body, wake: () => void, distant: boolean) {
       slopeMap: { value: null },
       relief: { value: false },
       chart: { value: 0 },
+      backdrop: { value: 0 },
     },
     vertexShader,
     fragmentShader: `
@@ -77,7 +78,7 @@ export function planet(body: Body, wake: () => void, distant: boolean) {
       uniform sampler2D slopeMap;
       uniform vec3 sun, earthDirection;
       uniform mat3 normalMatrix;
-      uniform float chart;
+      uniform float chart, backdrop;
       void main() {
         vec3 N = normalize(n);
         float edge = 1. - max(0., dot(N, normalize(eye)));
@@ -112,7 +113,7 @@ export function planet(body: Body, wake: () => void, distant: boolean) {
           rgb = c*(night+vec3(1.09,1.04,.98)*lunar);
         }
         // A little extra fill keeps small contacts legible on the dial.
-        gl_FragColor = vec4(rgb+chart*c*.17,1.);
+        gl_FragColor = vec4(rgb*(1.-.73*backdrop)+chart*c*.17,1.);
         #include <colorspace_fragment>
       }`,
   });
@@ -170,9 +171,11 @@ export function planet(body: Body, wake: () => void, distant: boolean) {
       camera: PerspectiveCamera,
       blend: number,
       radius: number,
+      backdrop = 0,
     ) {
       sun.fromArray(position).negate().transformDirection(camera.matrixWorldInverse);
       material.uniforms.chart.value = blend;
+      material.uniforms.backdrop.value = backdrop;
       if (moon) {
         earthDirection.fromArray(earthPosition).sub(lunarPosition.fromArray(position)).normalize();
         earthDirection.applyQuaternion(inverse.copy(pole.quaternion).invert());

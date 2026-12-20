@@ -1,3 +1,4 @@
+import { impulse, terminalTime } from './terminal';
 import type { Course } from './navigation';
 
 // Gameplay parameters for a high-exhaust-velocity drive. Units are kg and km/s.
@@ -24,9 +25,13 @@ export function propellant(fuel: number, deltaV: number, mass?: MassProfile) {
 /** Integrate thrust magnitude in km/s. Braking also costs propellant. */
 export function burnDeltaV(course: Course, elapsed: number) {
   const burned = (start: number, end: number) => Math.max(0, Math.min(end, elapsed) - start);
+  const release = terminalTime(course.portArcs, true);
+  const capture = terminalTime(course.portArcs, false);
+  const brake = burned(course.brake, course.arrival);
+  const final = burned(course.arrival - capture, course.arrival);
   return (
-    Math.hypot(...course.outbound) * burned(course.departure, course.cutoff) +
-    Math.hypot(...course.inbound) * burned(course.brake, course.arrival)
+    impulse(burned(course.departure, course.cutoff), Math.hypot(...course.outbound), release) +
+    impulse(brake, Math.hypot(...course.inbound), final)
   );
 }
 

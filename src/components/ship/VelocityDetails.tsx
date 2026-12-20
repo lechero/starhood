@@ -65,7 +65,7 @@ export function VelocityDetails(props: { name: string; ship: Vec3; relative: Vec
               </tr>
             </thead>
             <tbody>
-              <VectorRow name="Vega" vector={props.ship} unit={speed().unit} />
+              <VectorRow name="Aurora" vector={props.ship} unit={speed().unit} />
               <VectorRow name={props.name} vector={subtract(props.ship, props.relative)} unit={speed().unit} />
               <VectorRow name="Relative" vector={props.relative} unit={speed().unit} />
             </tbody>

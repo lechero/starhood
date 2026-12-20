@@ -24,7 +24,7 @@ export class ShipSession {
     this.ports = new OrbitalPorts(this.ship.epoch);
     const draft = typeof start === 'number' ? null : start.draft;
     this.cinematic = typeof start !== 'number' && !!start.cinematic;
-    this.nav = new Navigation(this.ship, wake, false, draft ?? undefined);
+    this.nav = new Navigation(this.ship, wake, false, draft ?? undefined, true);
     if (!this.ship.course && (typeof start === 'number' || !start.orbit)) {
       this.nav.plan(draft?.target ?? 'moon', draft?.drive ?? 1, draft?.longCoast);
     }

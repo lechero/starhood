@@ -4,7 +4,7 @@ import { ShipDeck } from '~/components/ship/ShipDeck';
 export default function ShipPage() {
   return (
     <>
-      <Title>Ship · Starhood</Title>
+      <Title>UES Aurora · Starhood</Title>
       <ShipDeck />
     </>
   );

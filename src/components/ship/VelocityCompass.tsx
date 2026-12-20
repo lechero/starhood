@@ -31,7 +31,7 @@ export function VelocityCompass(props: { status: DeckStatus; reference: string }
           role="img"
           aria-label={
             matched()
-              ? 'Vega and station moving together around ' + orbit().host.name
+              ? 'Aurora and station moving together around ' + orbit().host.name
               : 'Relative velocity projected onto the ecliptic and bow heading'
           }
         >
