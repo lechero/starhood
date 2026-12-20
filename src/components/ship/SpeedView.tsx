@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import type { ShipStatus } from '~/engine/ship-session';
+import type { DeckStatus } from '~/engine/ship-ports';
 import {
   comparisonIds,
   explainMotion,
@@ -18,7 +18,7 @@ const palette = ['#68e3ff', '#c6abff', '#ffdb83', '#71e2b4'];
 const percent = (n: number) => n * 100 + '%';
 
 export function SpeedView(props: {
-  status: ShipStatus;
+  status: DeckStatus;
   epoch: number;
   reference: string;
   select: (id: string) => void;
@@ -44,6 +44,9 @@ export function SpeedView(props: {
   const fraction = () => (course() ? playhead(course()!, props.status.state.elapsed) : 0);
   const canInspect = () => props.status.planning && !!course();
   const heading = () => (steady() ? 'Range steady' : selected().radial < 0 ? 'Closing' : 'Moving away');
+  // Match Tactical's compass, with +Y at 000° and +X at 090°.
+  const bearing = () => 90 - (props.status.heading * 180) / Math.PI;
+  const bow = () => String((Math.round(bearing()) + 360) % 360).padStart(3, '0') + '°';
   const inspect = (el: HTMLElement, x: number) => {
     const rect = el.getBoundingClientRect();
     props.seek(Math.max(0, Math.min(1, (x - rect.left) / rect.width)));
@@ -84,6 +87,16 @@ export function SpeedView(props: {
         <div>
           <small>Sideways</small>
           {selected().transverse.toFixed(2)} <em>km/s</em>
+        </div>
+        <div class="sp-bearing" title={`Bow heading on the tactical compass · ${bow()}`}>
+          <small>Bow</small>
+          <span>
+            <svg viewBox="-12 -12 24 24" width="1.25em" height="1.25em" role="img" aria-label={bow()}>
+              <circle r="11" fill="none" stroke="#54819d" />
+              <path d="M0 -8L5 6 0 4 -5 6Z" fill="#8feaff" transform={`rotate(${bearing()})`} />
+            </svg>
+            <b aria-hidden="true">{bow()}</b>
+          </span>
         </div>
         <div class="sp-thrust">
           <small>Engine burn</small>
@@ -258,7 +271,13 @@ export function SpeedView(props: {
       <div class="sp-foot">
         <span>
           {formatDistance(selected().range / AU_KM)} from {speedBodyName(props.reference, true)}’s center
-          {props.status.phase === 'arrived' && !props.status.planning ? ' · Docked in orbit' : ''}
+          {props.status.destination && (props.status.preview || !props.status.planning)
+            ? ' · ' +
+              props.status.destination.port.name +
+              ' ' +
+              props.status.destination.speed.toFixed(2) +
+              ' km/s relative'
+            : ''}
         </span>
         <span>
           <Glyph name="trends" size={14} />

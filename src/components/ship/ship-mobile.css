@@ -160,9 +160,25 @@
   .sd[data-map] .sd-open { top:calc(var(--hud-top) + 84px); left:var(--left); right:auto; font-size:11px; padding:4px 8px; gap:6px; }
   .sd .sd-window, .sd[data-plan] .sd-window { inset:calc(var(--hud-top) + 40px) calc(var(--right) + 125px) var(--tools) calc(var(--left) + 125px); }
   .sd[data-map] .sd-window { inset:calc(var(--hud-top) + 50px) var(--right) var(--tools) calc(var(--left) + 145px); }
+  .sd .sd-shot { top:10px; }
   .sd .sd-zoom { flex-wrap:wrap; width:120px; }
   .sd .sd-zoom .sd-hull, .sd .sd-zoom .sd-cinema { width:100%; min-height:26px; }
   .sd .sd-zoom .sd-hull svg { display:none; }
   .sd .sd-zoom .sd-projection { width:100%; }
   .sd .sd-zoom .sd-projection button { flex:1; min-height:27px; padding-inline:4px; }
+}
+
+.sd-scenes { display:flex; gap:4px; }
+@media (max-width:535px) {
+  .sd .sd-zoom .sd-scenes button { width:auto; padding-inline:6px; }
+  .sd-zoom:has(.sd-scenes) :is(.sd-cinema,.sd-range-button,.sd-watch) svg { display:none; }
+}
+@media (max-height:600px) and (min-width:500px) {
+  .sd-scenes { width:100%; }
+  .sd-scenes .sd-watch { flex:1; padding-inline:4px; }
+}
+@media (max-width:380px) {
+  .sd .sd-zoom:has(.sd-scenes) > button:not(.sd-range-button,.sd-cinema,.sd-watch) { width:28px; }
+  .sd .sd-zoom:has(.sd-scenes) :is(.sd-cinema,.sd-range-button,.sd-watch) { font-size:11px; padding-inline:4px; }
+  .sd-console[data-docked]:not([data-expanded]) .sd-route > i { display:none; }
 }

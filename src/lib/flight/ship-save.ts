@@ -3,6 +3,7 @@ import { sol } from '../../data/sol';
 import { DRIVE_SETTINGS, G, launchable } from './controls';
 import { TANK_CAPACITY } from './fuel';
 import { FLIP_SECONDS, norm, resumeTransfer, type Course } from './navigation';
+import { shipStep } from './ship-playback';
 import { advanceCourse } from './playback';
 import { FlightSimulation } from './simulation';
 
@@ -116,7 +117,7 @@ export function catchUpShip(ship: FlightSimulation, seconds: number) {
   if (!course || clock.paused || seconds <= 0) return;
   clock.elapsed = clock.rate
     ? Math.min(course.arrival, clock.elapsed + clock.rate * seconds)
-    : advanceCourse(course, clock.elapsed, seconds);
+    : advanceCourse(course, clock.elapsed, shipStep(course, clock.elapsed, seconds));
   ship.sync();
   clock.paused = clock.elapsed >= course.arrival;
 }

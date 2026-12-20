@@ -7,6 +7,7 @@ import { subtract } from '../lib/flight/propagator';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import { equipment, initialDesign } from '../lib/flight/shipyard';
 import { rendezvousPath, type MapHit } from './ship-rendezvous';
+import { orbitalPort } from './ship-ports';
 import type { ShipStatus } from './ship-session';
 
 export const vega = initialDesign(1);
@@ -117,9 +118,13 @@ function courseTrack(ctx: CanvasRenderingContext2D, status: ShipStatus, dial: Pr
   }
   if (berth.r < dial.radius && berth.r > dial.inner) {
     ctx.beginPath();
-    ctx.arc(berth.x, berth.y, 3, 0, TAU);
+    ctx.arc(berth.x, berth.y, inspect ? 4 : 3, 0, TAU);
     ctx.fillStyle = inspect ? '#ffce88' : '#b7f4ff';
     ctx.fill();
+    if (inspect) {
+      ctx.fillRect(berth.x - 9, berth.y - 2, 4, 4);
+      ctx.fillRect(berth.x + 5, berth.y - 2, 4, 4);
+    }
   }
   ctx.restore();
   if (inspect) return future;
@@ -308,7 +313,8 @@ export function drawTactical(ctx: CanvasRenderingContext2D, dial: Projection, s:
   }
   if (future && future.r <= r && future.r > dial.inner) {
     obstacles.push({ x: future.x, y: future.y, w: 24, h: 24 });
-    labelAt('Arrival', future, small ? 23 : 28, '#ffce88');
+    const title = !small && s.course ? 'Arrival · ' + orbitalPort(s.course.target, s.course.slot).name : 'Arrival';
+    if (!labelAt(title, future, small ? 23 : 28, '#ffce88') && !small) labelAt('Arrival', future, 28, '#ffce88');
   }
   for (const { body, p, size, id, locked, visible } of contacts) {
     if (!visible) continue;

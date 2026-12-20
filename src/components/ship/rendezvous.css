@@ -7,14 +7,20 @@
 .sd-rendezvous header, .sd-rendezvous button, .sd-prediction {
   display: flex; align-items: center; gap: 8px;
 }
-.sd-rendezvous .sd-planet { width: 31px; font-size: 15px; margin-right: 4px; }
-.sd-rendezvous h2 { font-size: 17px; font-weight: 580; letter-spacing: -.025em; line-height: 1.2; }
+.sd-rendezvous .sd-planet { width: 30px; font-size: 15px; }
+.sd-rendezvous header { gap: 6px; }
+.sd-rendezvous header > div {
+  display:grid; grid-template-columns:auto 1fr; align-items:center; gap:3px 6px;
+}
+.sd-rendezvous header b { color:#91e6ff; font:10px var(--font-mono); white-space:nowrap; }
+.sd-rendezvous header span { grid-column:1 / -1; }
+.sd-rendezvous h2 { font-size: 15px; font-weight: 580; letter-spacing: -.025em; line-height: 1.2; }
 .sd-rendezvous header span { color: #a9c5d9; font: 11px var(--font-mono); }
 .sd-rendezvous button {
   justify-content: center; border-radius: 8px; min-height: 34px; min-width: 32px;
   color: #b6d5e8; font-size: 12px; font-weight: 560;
 }
-.sd-rendezvous .sd-rehearse { margin-left: auto; padding: 0 10px; background: #19394c; color: var(--cyan); }
+.sd-rendezvous .sd-rehearse { margin-left: auto; padding: 0 7px; background: #19394c; color: var(--cyan); }
 .sd-rendezvous p { color: #ffce88; font-size: 12px; margin-top: 6px; }
 .sd-prediction { justify-content: space-between; font: 12px var(--font-mono); margin-top: 10px; white-space: nowrap; }
 .sd-prediction small { font-size: 9px; letter-spacing: .06em; margin-bottom: 3px; }
@@ -39,7 +45,7 @@
     top: var(--strip); left: 50%; translate: -50% 0; width: min(390px, 100% - var(--left) - var(--right));
     padding: 8px 11px; border-radius: 12px;
   }
-  .sd-rendezvous h2 { font-size: 15px; }
+
   .sd-prediction { margin-top: 5px; font-size: clamp(10px, 3vw, 12px); }
   .sd[data-rendezvous] .sd-window { top: calc(var(--strip) + 97px); }
 }
@@ -55,6 +61,7 @@
   .sd-rendezvous h2 { font-size: 13px; }
   .sd-rendezvous header { flex-wrap: wrap; gap: 3px; }
   .sd-rendezvous header > div { width: 100%; }
+  .sd-rendezvous header b { display:none; }
   .sd-rendezvous .sd-planet { display: none; }
   .sd-rendezvous .sd-rehearse { padding: 0 4px; font-size: 11px; gap: 2px; min-height: 28px; margin: 0; }
   .sd-rendezvous button { min-width: 25px; min-height: 28px; }

@@ -5,13 +5,28 @@ import { J2000 } from '../lib/astro/constants';
 import { Attitude } from '../lib/flight/attitude';
 import { planCourse } from '../lib/flight/navigation';
 import { advanceCourse, elapsedAt, playback, secondsAt } from '../lib/flight/playback';
+import { shipStep } from '../lib/flight/ship-playback';
 import { FlightSimulation, orient } from '../lib/flight/simulation';
-import { cinematicStep, flipCue, flipProgress, flipShot, overheadPose, TransitCamera } from './ship-transit';
+import { dockingCue, flipCue, flipProgress, flipShot, overheadPose, TransitCamera } from './ship-transit';
 
 describe.each(['moon', 'mars'])('Vega in transit to %s', (target) => {
   const ship = new FlightSimulation(sol, 'earth', J2000);
   const c = planCourse(sol, ship.order(target, 1));
   const shot = flipShot(c);
+
+  it('rehearses the final kilometre in seven seconds without advancing the live clock', () => {
+    const start = elapsedAt(c, dockingCue(c) * playback(c).total);
+    expect(start).toBeGreaterThan(c.brake);
+    expect(start).toBeLessThan(c.arrival);
+    for (const hz of [24, 60, 120]) {
+      let t = start;
+      for (let i = 0; i < 7 * hz - 1; i++) t = advanceCourse(c, t, shipStep(c, t, 1 / hz, true));
+      expect(t).toBeLessThan(c.arrival);
+      t = advanceCourse(c, t, shipStep(c, t, 1 / hz, true));
+      expect(t).toBeCloseTo(c.arrival, 3);
+    }
+    expect(ship.state.elapsed).toBe(0);
+  });
 
   it('keeps the overhead hull level and on its bearing throughout the turn', () => {
     const attitude = new Attitude(0);
@@ -51,7 +66,7 @@ describe.each(['moon', 'mars'])('Vega in transit to %s', (target) => {
     const start = flipCue(c) * playback(c).total;
     expect(start).toBeCloseTo(shot.start - 1.6);
     let elapsed = elapsedAt(c, start);
-    for (let i = 0; i < hz * 8; i++) elapsed = advanceCourse(c, elapsed, cinematicStep(c, elapsed, 1 / hz));
+    for (let i = 0; i < hz * 8; i++) elapsed = advanceCourse(c, elapsed, shipStep(c, elapsed, 1 / hz, true));
     expect(secondsAt(c, elapsed)).toBeCloseTo(shot.end + 0.4, 5);
     expect(ship.state.elapsed).toBe(original);
     expect(advanceCourse(c, c.flip, shot.end - shot.start)).toBeCloseTo(c.brake);

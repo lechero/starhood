@@ -1,32 +1,17 @@
 import {
   AdditiveBlending,
-  BackSide,
-  CanvasTexture,
-  DoubleSide,
-  Group,
   Mesh,
-  MeshBasicMaterial,
   PerspectiveCamera,
   Quaternion,
-  RepeatWrapping,
-  RingGeometry,
   Scene,
-  ShaderMaterial,
-  SphereGeometry,
   Sprite,
   SpriteMaterial,
-  SRGBColorSpace,
-  TextureLoader,
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { sol } from '../data/sol';
-import { AU_KM, J2000, TAU } from '../lib/astro/constants';
-import { spinAxis } from '../lib/astro/frames';
-import type { Body } from '../lib/astro/types';
-import { Attitude } from '../lib/flight/attitude';
+import { AU_KM } from '../lib/astro/constants';
+import { planet, makeSun } from './ship-worlds';
 import type { Course } from '../lib/flight/navigation';
-import { orient } from '../lib/flight/simulation';
 import { PD_RANGE } from '../lib/flight/defense';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import {
@@ -53,159 +38,13 @@ import {
 import { mixScale } from './map-scale';
 import { OrbitInput } from './camera';
 import { mapHit, rendezvousRange, type MapHit } from './ship-rendezvous';
-import { eclipticGrid, flipJets } from './ship-effects';
-import { overheadPose, shipOrbit, TransitCamera } from './ship-transit';
-import { lunarSurface } from './globe';
-import { makeShip } from './hull';
+import { eclipticGrid, maneuverJets } from './ship-effects';
+import { CameraHandoff, flipShot, hullPose, overheadPose, shipOrbit, TransitCamera } from './ship-transit';
+import { makeStation } from './orbital-station';
+import { makeHull } from './hull';
 import { createSky } from './sky';
-import { makeCloudTexture, makeCorona, makeGlowTexture, makeRingTexture, makeSurfaceTexture } from './textures';
-import type { ShipStatus } from './ship-session';
-
-const vertexShader = `
-  varying vec2 tex;
-  varying vec3 n, eye;
-  void main() {
-    vec4 p = modelViewMatrix * vec4(position, 1.);
-    n = normalMatrix * normal;
-    eye = -p.xyz;
-    tex = uv;
-    gl_Position = projectionMatrix * p;
-  }`;
-
-function planet(body: Body, wake: () => void, distant: boolean) {
-  const earth = body.id === 'earth';
-  let chartOnly = distant && !earth && body.id !== 'moon';
-  let surface = earth
-    ? new TextureLoader().load('/bluemarble-2048.png', wake)
-    : body.id === 'moon'
-      ? new CanvasTexture(lunarSurface())
-      : makeSurfaceTexture(body, chartOnly ? 128 : undefined);
-  surface.colorSpace = SRGBColorSpace;
-  const clouds = earth ? makeCloudTexture() : null;
-  if (clouds) clouds.wrapS = clouds.wrapT = RepeatWrapping;
-  const geometry = new SphereGeometry(1, 128, 80);
-  const material = new ShaderMaterial({
-    uniforms: { surface: { value: surface }, clouds: { value: clouds }, earth: { value: earth } },
-    vertexShader,
-    fragmentShader: `
-      varying vec2 tex;
-      varying vec3 n, eye;
-      uniform sampler2D surface, clouds;
-      uniform bool earth;
-      void main() {
-        vec3 N = normalize(n);
-        float edge = 1. - max(0., dot(N, normalize(eye)));
-        float light = smoothstep(-.24, .82, dot(N, normalize(vec3(.8, .72, .24))));
-        vec3 c = texture2D(surface, tex).rgb;
-        if (earth) {
-          float cloud = texture2D(clouds, tex*vec2(2.,3.)).a;
-          cloud *= .48 + texture2D(clouds, tex*vec2(9.,13.)).a;
-          cloud += .22 * texture2D(clouds, tex*vec2(24.,31.)).a;
-          c = mix(c*vec3(.85,1.1,1.4) + vec3(.003,.023,.08), vec3(.9,.95,1.), cloud);
-          c += vec3(.018,.19,.72)*pow(edge, 2.) + vec3(.65,.94,1.)*pow(edge, 8.);
-        }
-        gl_FragColor = vec4(c*(.04+1.12*light)+vec3(.001,.003,.008),1.);
-        #include <colorspace_fragment>
-      }`,
-  });
-  const sphere = new Mesh(geometry, material);
-  const pole = new Group();
-  pole.quaternion.setFromUnitVectors(
-    new Vector3(0, 1, 0),
-    new Vector3(...spinAxis(body.poleRaDec, body.rotationHours)),
-  );
-  pole.add(sphere);
-  const air = earth
-    ? new ShaderMaterial({
-        vertexShader,
-        transparent: true,
-        depthWrite: false,
-        side: BackSide,
-        blending: AdditiveBlending,
-        fragmentShader: `
-      varying vec3 n, eye;
-      void main() {
-        float a = clamp(-dot(normalize(n), normalize(eye)) * 2.7, 0., 1.);
-        gl_FragColor = vec4(.21,.6,1., .94*pow(a, 7.));
-      }`,
-      })
-    : null;
-  if (air) {
-    const atmosphere = new Mesh(geometry, air);
-    atmosphere.scale.setScalar(1.075);
-    pole.add(atmosphere);
-  }
-  const rings =
-    body.rings &&
-    new Mesh(
-      new RingGeometry(body.rings.innerKm / body.radiusKm, body.rings.outerKm / body.radiusKm, 160),
-      new MeshBasicMaterial({
-        map: makeRingTexture(body.color),
-        transparent: true,
-        side: DoubleSide,
-        depthWrite: false,
-      }),
-    );
-  if (rings) {
-    const { uv } = rings.geometry.attributes;
-    for (let i = 0; i < uv.count; i++) uv.setX(i, i < uv.count / 2 ? 0 : 1);
-    rings.rotation.x = Math.PI / 2;
-    pole.add(rings);
-  }
-  return {
-    pole,
-    rotate(jd: number, closeUp: boolean) {
-      // Build full surface detail only when a chart marker becomes a nearby world.
-      if (chartOnly && closeUp) {
-        surface.dispose();
-        surface = makeSurfaceTexture(body);
-        material.uniforms.surface.value = surface;
-        chartOnly = false;
-      }
-      sphere.rotation.y = TAU * ((((jd - J2000) * 24) / (body.rotationHours ?? 24)) % 1);
-    },
-    dispose() {
-      surface.dispose();
-      clouds?.dispose();
-      material.dispose();
-      geometry.dispose();
-      air?.dispose();
-      rings?.geometry.dispose();
-      rings?.material.map?.dispose();
-      rings?.material.dispose();
-    },
-  };
-}
-
-// Use the explorer's emissive globe and corona at chart resolution.
-function makeSun() {
-  const surface = makeSurfaceTexture(
-    sol.bodies.find((body) => body.id === 'sun')!,
-    128,
-  );
-  surface.colorSpace = SRGBColorSpace;
-  const sun = new Mesh(new SphereGeometry(1, 48, 32), new MeshBasicMaterial({ map: surface }));
-  const glow = new Sprite(
-    new SpriteMaterial({
-      map: makeCorona(256),
-      blending: AdditiveBlending,
-      transparent: true,
-      depthWrite: false,
-    }),
-  );
-  glow.scale.setScalar(12);
-  sun.add(glow);
-  return {
-    sun,
-    dispose() {
-      surface.dispose();
-      sun.material.dispose();
-      sun.geometry.dispose();
-      glow.material.map?.dispose();
-      glow.material.dispose();
-    },
-  };
-}
+import { makeGlowTexture } from './textures';
+import type { DeckStatus } from './ship-ports';
 
 /** Keep the camera near the mesh. Project each body along its actual bearing
  * from the ship with radius/distance preserved, even at interplanetary range. */
@@ -229,12 +68,19 @@ export function shipView(
   // Save each view's controls before handing the input to the other view.
   // Tactical uses kilometres to the outer dial and looks down from +Z.
   let mode: ShipCamera = 'ship';
+  const handoff = new CameraHandoff();
   let transition = 0;
   let cinemaTransition = 0;
   let solarTransition = 0;
   let linearMix = 0;
   let linearScale = false;
   let heading = 0;
+  let dockAzimuth = 0,
+    dockPolar = 0,
+    dockFit = 0;
+  let autoFrame = true;
+  let lastAzimuth = 0,
+    lastPolar = 0;
   const defaultCinema = { azimuth: 0, polar: Math.PI / 2, distance: 1 };
   const defaultDial = { azimuth: 0, polar: 1, distance: PULSE_RANGE };
   const close = { azimuth: 0, polar: 0, distance: 1 };
@@ -251,6 +97,8 @@ export function shipView(
   let solarDistance = SOLAR_FIT;
   function switchCamera(next: ShipCamera, zoom = false) {
     if (mode === next) return;
+    const map = (m: ShipCamera) => m === 'tactical' || m === 'solar';
+    if (!first && !(map(mode) && map(next))) handoff.begin(camera.quaternion, map(next) || map(mode) ? 0.88 : 0.78);
     const pose = poses[next];
     const previous = poses[mode];
     previous.azimuth = input.azimuth;
@@ -260,6 +108,7 @@ export function shipView(
     // A zoom crosses scale boundaries in the current ecliptic frame. A tab
     // selection or a Cinematic toggle can still restore a saved manual orbit.
     if (zoom && mode === 'tactical' && next === 'ship') {
+      autoFrame = false;
       close.azimuth = wide.azimuth;
       close.polar = 0;
       close.distance = 1;
@@ -282,15 +131,20 @@ export function shipView(
   function recenterShip() {
     // Choose a three-quarter view once. Subsequent heading changes leave
     // the camera fixed in the ecliptic until the pilot moves it.
-    input.setAngles(heading - 0.38, 0.92);
-    input.setDistance(1);
+    autoFrame = true;
+    lastAzimuth = dockFit > 0 ? dockAzimuth : heading - 0.38;
+    lastPolar = dockFit > 0 ? dockPolar : 0.92;
+    input.setAngles(lastAzimuth, lastPolar);
+    if (first) input.setDistance(1);
+    else input.zoomTo(1);
   }
   function reset() {
+    if (mode === 'ship' || mode === 'cinematic') handoff.begin(camera.quaternion, 0.5);
     if (mode === 'cinematic') {
       input.setAngles(0, Math.PI / 2);
       input.zoomTo(1);
     } else if (mode !== 'ship') {
-      input.setAngles(0, 1);
+      input.turnTo(0, 1);
       input.zoomTo(mode === 'solar' ? SOLAR_FIT : overview);
     } else recenterShip();
     wake();
@@ -299,8 +153,12 @@ export function shipView(
   const sky = createSky(dot, pixelRatio);
   sky.setOpacity(1);
   scene.add(sky.group);
-  const { ship, plumes } = makeShip(vega, '#ffac50', 'display');
+  const { ship, engines } = makeHull(vega, '#ffac50', 'display');
+  const station = makeStation();
+  const berthing = new Quaternion(),
+    portView = new Quaternion();
   const grid = eclipticGrid();
+  scene.add(station.mesh);
   scene.add(grid);
   ship.scale.setScalar(1 / 360);
   scene.add(ship);
@@ -311,26 +169,24 @@ export function shipView(
     blending: AdditiveBlending,
     depthWrite: false,
   });
-  const lamps = plumes.children.map((jet) => {
+  const lamps = engines.map((y) => {
     const lamp = new Sprite(light);
-    lamp.position.set(-120, jet.position.y, 0);
+    lamp.position.set(-120, y, 0);
     ship.add(lamp);
     return lamp;
   });
-  const maneuverJets = flipJets(ship, light);
+  const jets = maneuverJets(ship, engines);
   const bodies = new Map<string, ReturnType<typeof planet>>();
   let star: ReturnType<typeof makeSun> | undefined;
-  const attitude = new Attitude(0);
   const director = new TransitCamera();
-  const shotStart = new Quaternion();
+  const arrivalView = new Quaternion();
   let tracking: Course | undefined;
-  let cue = 1;
+
   const navPoint = new Vector3();
   const north = new Vector3(0, 0, 1);
   const delta = new Vector3();
   const origin = new Vector3();
   const horizon = new Quaternion();
-  const zenith = new Quaternion();
   const turn = new Quaternion();
   const to = new Vector3();
   const from = new Vector3();
@@ -385,6 +241,7 @@ export function shipView(
     resetFlight() {
       switchCamera('ship');
       first = true;
+      handoff.begin(camera.quaternion, 0);
       transition = cinemaTransition = solarTransition = linearMix = 0;
       linearScale = false;
       fitted = undefined;
@@ -405,7 +262,7 @@ export function shipView(
       if (mode === 'tactical') input.zoomTo(km);
     },
     render(
-      s: ShipStatus,
+      s: DeckStatus,
       dt: number,
       cameraMode: ShipCamera,
       layers: {
@@ -425,6 +282,16 @@ export function shipView(
       if (canvas.width !== Math.floor(w * pixelRatio) || canvas.height !== Math.floor(h * pixelRatio))
         renderer.setSize(w, h, false);
       heading = s.heading;
+      const berth = s.local;
+      const previousFit = dockFit;
+      dockFit = s.motion.dockFit;
+      if (berth) {
+        const [x, y, z] = berth.towardBody;
+        dockAzimuth = s.motion.berthYaw - 0.75;
+        dockPolar = Math.min(1.09, Math.max(0.92, 1.03 + Math.atan2(z, Math.hypot(x, y)) * 0.36));
+        shipOrbit(dockAzimuth, dockPolar, portView);
+        overheadPose(s.motion.berthYaw, berthing);
+      }
       if (first) recenterShip();
       switchCamera(cameraMode);
       const course = layers.rendezvous && s.planning ? (s.course ?? undefined) : undefined;
@@ -441,6 +308,17 @@ export function shipView(
       }
       const overhead = next === 'tactical' || next === 'solar';
       const moving = input.update(reduced.matches ? 10 : dt);
+      // A manual tilt or a Tactical handoff owns the camera until Recenter.
+      if (next === 'ship' && autoFrame) {
+        if (Math.abs(input.azimuth - lastAzimuth) > 1e-5 || Math.abs(input.polar - lastPolar) > 1e-5) autoFrame = false;
+        else if (dockFit > 0 && dockFit >= previousFit) {
+          const angle = Math.atan2(Math.sin(dockAzimuth - lastAzimuth), Math.cos(dockAzimuth - lastAzimuth));
+          const f = previousFit === 1 ? 1 : (dockFit - previousFit) / (1 - previousFit);
+          lastAzimuth += angle * f;
+          lastPolar += (dockPolar - lastPolar) * f;
+          input.setAngles(lastAzimuth, lastPolar);
+        }
+      }
       if (next === 'tactical' && Math.round(input.requestedDistance) >= PD_RANGE) returnRange = input.requestedDistance;
       const fw = frame.clientWidth,
         fh = frame.clientHeight;
@@ -469,67 +347,95 @@ export function shipView(
       const solar = solarMix > 0 ? solarFrame(s, scope.clientWidth, scope.clientHeight, reach, dial.angle) : null;
       const { polar, distance } = orbit;
       const flight = s.planning && !s.preview ? s.route[s.legIndex]?.course : s.course;
-      // Move from the last displayed shot into a preview or back to orbit.
-      // Finish the handoff during the lead-in, before the turn starts.
       if (tracking !== (flight ?? undefined)) {
         tracking = flight ?? undefined;
-        if (!first && film === 1 && blend === 0) {
-          shotStart.copy(camera.quaternion);
-          cue = 0;
-        }
+        if (!first && next === 'cinematic' && film === 1 && blend === 0) handoff.begin(camera.quaternion, 0.7);
       }
-      cue = toward(cue, 1, reduced.matches || film < 1 ? 1 : dt / 0.7);
-      const handoff = smooth(cue);
       const fit = Math.max(1.1, (1.04 * h) / fw, (0.95 * h) / fh);
       let r = distance * fit;
-      // The ordinary Ship camera stays where the pilot put it. Only Cinematic
-      // follows the physical bank and pitch through a burn or flip.
-      overheadPose(heading, ship.quaternion);
-      if (film > 0 && flight) {
-        orient(attitude, flight, s.state.elapsed);
-        ship.quaternion.slerp(attitude.orientation, film * (1 - blend));
-      }
-      maneuverJets(flight, s.state.elapsed, 1 - blend);
+      // Tilt only out of the projected view. Preserve yaw from the hull
+      // all the way to the compass, even during the last metre of docking.
+      const capture = dockFit * (1 - blend);
+      const tilt = (1 - blend) * (film + (1 - film) * smooth(Math.min(1, polar / 0.55)));
+      hullPose(heading, s.motion.pitch * tilt, ship.quaternion);
+      const exhaustLength = (42 + 36 * s.burn) * (1 + 0.3 * film);
+      jets.fire(s.motion, 1 - 0.38 * blend, exhaustLength, reduced.matches);
+      for (const lamp of lamps) lamp.scale.setScalar(7 + 69 * s.motion.drive);
       origin.fromArray(s.state.position);
       first = false;
       shipOrbit(orbit.azimuth, polar, camera.quaternion);
       if (film > 0) {
         let framing = 1.1;
-        if (flight) framing = director.frame(flight, s.state.elapsed, camera.quaternion, reduced.matches);
-        else shipOrbit(heading - 1.12, 1.12, director.orientation);
+        if (flight) {
+          // Aim at the predicted berth during braking. A pilot's saved orbit
+          // has no influence on the cinematic approach.
+          shipOrbit(flipShot(flight).capture - 1.96, 1.03, arrivalView);
+          framing = director.frame(flight, s.state.elapsed, arrivalView, reduced.matches);
+        } else shipOrbit(heading - 1.12, 1.12, director.orientation);
+        if (dockFit) director.orientation.slerp(portView, dockFit);
         director.adjust(rig.azimuth, rig.polar);
-        if (cue < 1) director.orientation.slerp(shotStart, 1 - handoff);
-        camera.quaternion.slerp(director.orientation, film);
+        if (next === 'cinematic') camera.quaternion.copy(director.orientation);
         const shotFit = Math.max(0.96, (1.08 * h) / fw, (0.85 * h) / fh);
         r = mixScale(r, framing * shotFit * rig.distance, film);
       }
+      // Frame the entire wheel and Vega together. Both stay in the same
+      // physical coordinate system through the last metres of capture.
+      const approach = berth ? Math.sqrt(Math.min(1, berth.range)) : 0;
+      const portrait = smooth(Math.max(0, Math.min(1, (1.12 - fw / h) * 1.8)));
+      const fitStation = Math.max(1.57, ((1.9 + (0.55 + portrait) * approach) * h) / fw, (1.28 * h) / fh);
+      const zoom = distance * (1 - film) + rig.distance * film;
+      const compose = capture * (film + (1 - film) * smooth(Math.min(1, polar / 0.9)));
+      r = mixScale(r, fitStation * zoom, compose);
+      const shiftX = compose * Math.min(fw * (0.164 + 0.11 * portrait * approach), h * 0.16);
+      const shiftY = compose * Math.min(fh * 0.125, fw * 0.145);
       camera.setViewOffset(
         w,
         h,
-        w / 2 - frame.offsetLeft - frame.clientWidth / 2 - blend * solarMix * (solar?.ship.x ?? 0),
+        w / 2 - frame.offsetLeft - fw / 2 - shiftX - blend * solarMix * (solar?.ship.x ?? 0),
         h / 2 -
           frame.offsetTop -
           fh / 2 -
+          shiftY -
           blend * (scope.offsetTop + (scope.clientHeight - fh) / 2 + solarMix * (solar?.ship.y ?? 0)),
         w,
         h,
       );
       const focal = (h * camera.projectionMatrix.elements[5]) / 2;
       if (blend > 0) {
-        // Rotate along the shortest arc and dolly out logarithmically.
-        zenith.setFromAxisAngle(north, dial.angle);
-        if (blend === 1) camera.quaternion.copy(zenith);
-        else camera.quaternion.slerp(zenith, blend);
+        if (overhead) camera.quaternion.setFromAxisAngle(north, dial.angle);
         const shipSize = dial.shipSize;
         const height = (focal * (236 / 360)) / (solar ? mixScale(shipSize, solar.size, solarMix) : shipSize);
         r = mixScale(r, height, blend);
       }
+      const turning = handoff.apply(camera.quaternion, dt, reduced.matches);
       camera.position.set(0, 0, r).applyQuaternion(camera.quaternion);
       sky.group.position.copy(camera.position);
       sky.setOpacity((layers.stars ? 1 - 0.48 * blend : blend * 0.52) + 0.32 * blend * solarMix);
       grid.visible = layers.grid && blend < 1;
       grid.material.uniforms.opacity.value = 0.76 * (1 - blend);
       camera.updateMatrixWorld();
+      station.mesh.visible = !!berth && blend < 0.8;
+      if (berth && station.mesh.visible) {
+        station.show(berth.port);
+        station.sunlight.copy(origin).negate().transformDirection(camera.matrixWorldInverse);
+        station.mesh.quaternion.copy(berthing);
+        // Keep the last metres at hull scale, then compress the approach
+        // lane like the distant body meshes so it stays inside the far plane.
+        const metres = berth.range * 1000;
+        const gap = metres / (1 + metres / 3600);
+        const scale =
+          ((1 - smooth(Math.min(1, blend / 0.8))) * (1 - smooth(Math.min(1, berth.range / 3000)))) /
+          (1 + metres / 3600);
+        station.mesh.scale.setScalar(scale / 360);
+        // Outside the docking sequence use the live station bearing.
+        // Steer the final visual approach along the capture arm.
+        const direction = station.mesh.position.set(0, 1, 0).applyQuaternion(berthing);
+        if (berth.range > 1) {
+          turn.setFromUnitVectors(direction, to.fromArray(berth.offset).normalize());
+          direction.applyQuaternion(horizon.identity().slerp(turn, smooth(Math.min(1, (berth.range - 1) / 8))));
+        }
+        direction.multiplyScalar(gap / 360);
+      }
       const fade = smooth(Math.max(0, (transition - 0.68) / 0.32));
       scope.style.opacity = String(fade);
       beacon.style.opacity = String(1 - smooth(Math.min(1, transition * 2)));
@@ -566,9 +472,12 @@ export function shipView(
       // Project the bearing, including targets behind us. Keep the off-screen
       // pointer inside the unobstructed part of the window as the camera turns.
       const target = s.bodies.find(({ body }) => body.id === s.target)!;
-      const v = navPoint.fromArray(target.position).sub(origin).transformDirection(camera.matrixWorldInverse);
-      const dx = (v.x * focal) / Math.max(1e-6, -v.z),
-        dy = (-v.y * focal) / Math.max(1e-6, -v.z);
+      const v = navPoint
+        .fromArray(s.destination?.position ?? target.position)
+        .sub(origin)
+        .transformDirection(camera.matrixWorldInverse);
+      const dx = shiftX + (v.x * focal) / Math.max(1e-6, -v.z),
+        dy = shiftY - (v.y * focal) / Math.max(1e-6, -v.z);
       const edge = Math.max(Math.abs(dx) / (fw * 0.38), Math.abs(dy) / (fh * 0.32), 1);
       const px = fw / 2 + dx / edge,
         py = fh / 2 + dy / edge;
@@ -594,6 +503,7 @@ export function shipView(
           .add(camera.position);
         sun.scale.setScalar((28 * solar.sunSize * solarMix * blend) / focal);
       } else if (star) star.sun.visible = false;
+      const earthPosition = s.bodies.find((site) => site.body.id === 'earth')!.position;
       for (const { body, position } of s.bodies) {
         delta.fromArray(position).sub(origin);
         const radius = body.radiusKm / delta.length();
@@ -641,21 +551,14 @@ export function shipView(
         world.pole.position.copy(camera.position).addScaledVector(from, 28);
         world.pole.scale.setScalar(size);
         world.pole.visible = size > 1e-5;
-        world.rotate(s.jd, !distant && blend < 1);
+        world.rotate(s.jd, !distant && blend < 1, position, earthPosition, camera, blend, radius);
       }
-      plumes.visible = s.burn > 0;
-      for (const jet of plumes.children) {
-        const length = (36 + 32 * s.burn) * (1 + 0.045 * Math.sin(s.state.elapsed)) * (1 + 0.3 * film);
-        jet.scale.set(length, 7, 7);
-        jet.position.x = -117 - length / 2;
-      }
-      for (const lamp of lamps) lamp.scale.setScalar(plumes.visible ? 76 : 45);
       renderer.render(scene, camera);
       return (
         moving ||
         transition !== goal ||
         cinemaTransition !== cinemaGoal ||
-        cue !== 1 ||
+        turning ||
         solarTransition !== solarGoal ||
         linearMix !== scaleGoal
       );
@@ -665,6 +568,8 @@ export function shipView(
       canvas.removeEventListener('pointermove', hover);
       observer.disconnect();
       star?.dispose();
+      station.dispose();
+      jets.dispose();
       grid.material.dispose();
       grid.geometry.dispose();
       input.dispose();

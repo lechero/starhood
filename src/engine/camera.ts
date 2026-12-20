@@ -64,6 +64,14 @@ export class OrbitInput {
     this.polar = this.targetPolar = Math.min(Math.PI - 0.04, Math.max(this.minPolar, polar));
   }
 
+  /** Ease back to a bearing by the shortest arc, including after several turns. */
+  turnTo(azimuth: number, polar: number): void {
+    const delta = azimuth - this.azimuth;
+    this.targetAzimuth = this.azimuth + Math.atan2(Math.sin(delta), Math.cos(delta));
+    this.targetPolar = Math.min(Math.PI - 0.04, Math.max(this.minPolar, polar));
+    this.wake();
+  }
+
   /** True while a pointer is held down on the view. */
   get pressed(): boolean {
     return this.pointers.size > 0;
