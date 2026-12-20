@@ -3,7 +3,7 @@ import { J2000 } from '../../../lib/astro/constants';
 import { ShipSession } from '../../ship-session';
 import { deckLoad, initialFlights } from '../sortie';
 import { driveOffsets, halfBeam } from '../shell';
-import { machinery } from './engineering';
+import { machinery, maintenanceGallery } from './engineering';
 import { highBay } from './cutaway';
 import { decks, roomFloor, engineSpaces, stations } from './layout';
 import { choices, closer, parentOf, type InteriorFocus } from './navigation';
@@ -72,7 +72,12 @@ it('builds finite indexed geometry including individual room close-ups centered 
       expect(max.x + min.x).toBeCloseTo(0, 3);
       expect(max.y + min.y).toBeCloseTo(0, 3);
     }
-    for (const g of [deckSlice(i), deckPlan(d), ...rooms, ...(i === 0 ? [machinery(), highBay()] : [])]) {
+    for (const g of [
+      deckSlice(i),
+      deckPlan(d),
+      ...rooms,
+      ...(i === 0 ? [machinery(), maintenanceGallery(1), maintenanceGallery(-1), highBay()] : []),
+    ]) {
       const { position, normal, color, glow } = g.attributes;
       for (const attr of [position, normal, color, glow]) {
         expect(attr.count).toBe(position.count);

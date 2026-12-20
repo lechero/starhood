@@ -159,7 +159,7 @@ export function interiorView(
       const angle = machinery.room.fitting === 'plant' ? -0.64 : -0.37;
       const overview = machinery.room.name === 'Main engineering';
       azimuth = overview ? -0.57 : machinery.room.y > 0 ? Math.PI - angle : angle;
-      polar = overview ? 0.88 : 0.81;
+      polar = overview ? 0.88 : machinery.room.fitting === 'plant' ? 0.67 : 0.81;
     } else if (inBay(next)) {
       azimuth = room?.fitting === 'catapult' ? 0.62 : -0.69;
       polar = 0.76;
@@ -222,7 +222,9 @@ export function interiorView(
       if (focus.deck <= 2 && point.x > 11 && point.x < 53 && Math.abs(point.y) < 9.5) return -2;
     }
     if (engineeringSpace(focus)) {
-      const hit = picker.intersectObject(plant.root, true)[0];
+      const hit = picker
+        .intersectObject(plant.root, true)
+        .find(({ object }) => object.visible && object instanceof Mesh);
       if (!hit) return;
       const p = hit.point;
       const i = engineSpaces.findIndex(
@@ -357,7 +359,11 @@ export function interiorView(
       vessel.craft.update(state.flights, 0);
     }
     plant.root.visible = open || (!!engine && previousSection === undefined);
-    if (plant.root.visible) plant.update(dt, state.data.drive, reduced);
+    if (plant.root.visible) {
+      const close = engine && engine.room.name !== 'Main engineering';
+      const cutSide = close && Math.abs(camera.position.y) > 20 ? Math.sign(camera.position.y) : 0;
+      plant.update(dt, state.data.drive, reduced, cutSide);
+    }
     bridge.root.visible = open || seated(f) || deck === 0;
     bridge.ceiling.visible = seat && travel > 0.8;
     const pending = bridge.root.visible && bridge.refresh(state.data);
