@@ -32,7 +32,7 @@ export interface Escorted {
 /**
  * One per page: the picture both pages share (sol-picture.ts), and how Living
  * Sol draws it. `observers` places the captain's ships whose sensors count:
- * the ship in hand first, then Vega while she is lent.
+ * the ship in hand first, then the lent ship while she is lent.
  */
 export class LivingForces extends SolPicture {
   selected: string | null = null;

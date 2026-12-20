@@ -6,10 +6,10 @@ import { parseShipSave } from '../flight/ship-save';
 import { terminals } from '../economy/traffic';
 import {
   BERTHS,
-  VEGA_TANK_KG,
+  LENT_TANK_KG,
   berthAt,
   berthOn,
-  lendVega,
+  lendShip,
   transferToTrip,
   tripToTransfer,
   type Transfer,
@@ -37,7 +37,7 @@ function plan(from: PortId, to: PortId, drive: number): { course: Course; trip: 
     destinationSlot: b.slot,
     drive,
     longCoast: false,
-    fuel: VEGA_TANK_KG,
+    fuel: LENT_TANK_KG,
   });
   const { longCoast, departure, cutoff, brake, arrival, outbound, inbound } = course;
   const trip = { from, to, at: START, drive, longCoast, departure, cutoff, brake, arrival, outbound, inbound };
@@ -46,7 +46,7 @@ function plan(from: PortId, to: PortId, drive: number): { course: Course; trip: 
 
 /** The trip as /ship's transfer, counted after `shipEpoch`. */
 function toShip(trip: Trip, shipEpoch: number) {
-  const transfer = tripToTransfer(trip, gravity, shipEpoch, VEGA_TANK_KG);
+  const transfer = tripToTransfer(trip, gravity, shipEpoch, LENT_TANK_KG);
   expect(transfer).not.toBeNull();
   return transfer!;
 }
@@ -79,19 +79,19 @@ describe('berths', () => {
   });
 });
 
-describe('Vega on loan', () => {
+describe('the lent ship on loan', () => {
   it('comes only with a commission', () => {
     const career = newCareer(Date.UTC(2026, 11, 20, 12), 'loan');
-    expect(lendVega(career, EPOCH)).toBeNull();
+    expect(lendShip(career, EPOCH)).toBeNull();
   });
 
   it('waits at the navy home port, fuelled, with no course', () => {
     const career = newCareer(Date.UTC(2026, 11, 20, 12), 'loan');
     const mars = { ...career, commission: { navy: 'mars-commonwealth' as const, since: EPOCH, points: 0, paidTo: EPOCH } };
-    expect(lendVega(mars, EPOCH + 1)).toEqual({
+    expect(lendShip(mars, EPOCH + 1)).toEqual({
       navy: 'mars-commonwealth',
       since: EPOCH + 1,
-      fuelKg: VEGA_TANK_KG,
+      fuelKg: LENT_TANK_KG,
       dockedAt: 'phobos-yard',
       trip: null,
       epoch: EPOCH + 1,
@@ -167,6 +167,6 @@ describe('one trip, two shapes', () => {
 
   it('is no transfer at a drive /ship has no setting for', () => {
     const trip = { ...moonToEarth.trip, drive: 1.2 };
-    expect(tripToTransfer(trip, gravity, EPOCH, VEGA_TANK_KG)).toBeNull();
+    expect(tripToTransfer(trip, gravity, EPOCH, LENT_TANK_KG)).toBeNull();
   });
 });

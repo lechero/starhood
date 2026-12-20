@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { planCourse, resumeStationCourse, type StationBurns } from '../flight/navigation';
 import { Propagator } from '../flight/propagator';
-import { VEGA_TANK_KG } from './bridge';
+import { LENT_TANK_KG } from './bridge';
 import { newCareer, parseCareer, type Career } from './career';
 import { CYCLE_ANCHOR_JD } from './forces';
 import { LivingMarket } from './market';
 import { resumeSaved } from './saved-course';
 import { livingSol } from './system';
-import { vegaOrder } from './vega';
+import { lentOrder } from './lent-ship';
 
 const EPOCH = CYCLE_ANCHOR_JD + 340;
 
@@ -22,7 +22,7 @@ function roundTrip(c: Career) {
 
 describe('a saved course', () => {
   const gravity = new Propagator(livingSol, EPOCH);
-  const order = vegaOrder('highport', 'shackleton', EPOCH, 0, 1, false, VEGA_TANK_KG, gravity);
+  const order = lentOrder('highport', 'shackleton', EPOCH, 0, 1, false, LENT_TANK_KG, gravity);
   const course = planCourse(livingSol, order);
 
   it('replays as saved while its burns still reach the berth', () => {
