@@ -21,12 +21,18 @@ export function propellant(fuel: number, deltaV: number, mass?: MassProfile) {
   return -(inertMass(mass) + fuel) * Math.expm1(-deltaV / EXHAUST_SPEED);
 }
 
+/** Integrate thrust magnitude in km/s. Braking also costs propellant. */
+export function burnDeltaV(course: Course, elapsed: number) {
+  const burned = (start: number, end: number) => Math.max(0, Math.min(end, elapsed) - start);
+  return (
+    Math.hypot(...course.outbound) * burned(course.departure, course.cutoff) +
+    Math.hypot(...course.inbound) * burned(course.brake, course.arrival)
+  );
+}
+
 /** Evaluate from the confirmed departure mass, never from the previous
  * animation frame. A jump across both burns costs the same as real time. */
 export function fuelAt(course: Course, elapsed: number) {
-  const burned = (start: number, end: number) => Math.max(0, Math.min(end, elapsed) - start);
-  const deltaV =
-    Math.hypot(...course.outbound) * burned(course.departure, course.cutoff) +
-    Math.hypot(...course.inbound) * burned(course.brake, course.arrival);
+  const deltaV = burnDeltaV(course, elapsed);
   return Math.max(0, course.startFuel - propellant(course.startFuel, deltaV, course.mass));
 }

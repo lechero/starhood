@@ -22,7 +22,7 @@
 @media (max-width:1290px) {
   .sd-full-name { display:none; }
   .sd .sd-modes button { padding-inline:6px; gap:4px; }
-  .sd .sd-modes button:not(.sd-expand, [aria-label=Speed]) svg { display:none; }
+  .sd .sd-modes button:not(.sd-expand, [aria-label=Velocity]) svg { display:none; }
   .sd .sd-modes { gap:1px; }
 }
 @media (min-width:951px) and (max-width:1160px) {
@@ -57,8 +57,8 @@
 }
 @media (max-width:375px) {
   .sd .sd-modes button {font-size:10px;}
-  .sd .sd-modes button[aria-label=Speed] span {display:none;}
-  .sd .sd-modes button[aria-label=Speed] svg {display:block;}
+  .sd .sd-modes button[aria-label=Velocity] span {display:none;}
+  .sd .sd-modes button[aria-label=Velocity] svg {display:block;}
 }
 @media (max-height:600px) and (min-width:500px) {
   .sd .sd-modes button {padding-inline:3px; font-size:11px;}

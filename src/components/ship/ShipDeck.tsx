@@ -3,7 +3,7 @@ import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { orbitalPort } from '~/engine/ship-ports';
 import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
-import { motionAt, speedBodyName } from '~/engine/ship-speed';
+import { motionAt, referenceFrame, referenceName, speedReading } from '~/engine/ship-speed';
 import { rings, smooth } from '~/engine/ship-tactical';
 import { dockingCue, flipCue, flipProgress, flipShot } from '~/engine/ship-transit';
 import type { shipView } from '~/engine/ship-view';
@@ -120,8 +120,9 @@ export function ShipDeck() {
   const solar = () => mode() === 'solar' && !fallback();
   const overhead = () => tactical() || solar();
   const speedView = () => mode() === 'speed';
-  const speedReference = () => reference() ?? s().reference;
-  const referenceName = () => speedBodyName(speedReference());
+  const speedReference = () => referenceFrame(s(), reference());
+  const frameName = () => referenceName(s(), speedReference());
+  const speed = () => speedReading(motionAt(s(), speedReference()).speed);
   const courseView = () => (mode() === 'course' || (fallback() && !speedView())) && !!s().course;
   const name = (id: string) => s().bodies.find((item) => item.body.id === id)?.body.name;
   const list = createMemo(() => {
@@ -544,6 +545,7 @@ export function ShipDeck() {
             status={s()}
             epoch={session.ship.epoch}
             reference={speedReference()}
+            automatic={!reference() || reference() === 'auto' || reference() !== speedReference()}
             select={setReference}
             seek={inspectSpeed}
           />
@@ -601,12 +603,12 @@ export function ShipDeck() {
               <button
                 aria-pressed={speedView() ? 'true' : 'false'}
                 onClick={() => camera(speedView() ? 'ship' : 'speed')}
-                title={'Speed relative to ' + referenceName() + ' · Compare speeds'}
+                title={'Velocity relative to ' + frameName() + ' · Compare frames and Δv'}
               >
                 <small>
-                  Speed vs {referenceName()} <Glyph name="trends" size={12} />
+                  <span>Speed</span> vs {frameName()} <Glyph name="trends" size={12} />
                 </small>
-                {motionAt(s(), speedReference()).speed.toFixed(2)} <em>km/s</em>
+                {speed().value} <em>{speed().unit}</em>
               </button>
             </div>
             <div title={fuel(s().fuel) + ' of ' + fuel(TANK_CAPACITY)}>
@@ -645,12 +647,12 @@ export function ShipDeck() {
             </button>
           </Show>
           <button
-            aria-label="Speed"
-            title="Relative speed and engine burn"
+            aria-label="Velocity"
+            title="Relative velocity, speed and burn Δv"
             aria-pressed={speedView() ? 'true' : 'false'}
             onClick={() => camera('speed')}
           >
-            <Glyph name="trends" size={16} /> <span>Speed</span>
+            <Glyph name="trends" size={16} /> <span>Velocity</span>
           </button>
           <button
             aria-pressed={courseView() ? 'true' : 'false'}

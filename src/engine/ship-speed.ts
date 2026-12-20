@@ -1,9 +1,13 @@
 import { sol } from '../data/sol';
+import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { G, launchable } from '../lib/flight/controls';
-import { norm, sampleCourse, type Course } from '../lib/flight/navigation';
+import { norm, sampleCourse, stationRadius, type Course } from '../lib/flight/navigation';
 import { elapsedAt, playback, playhead } from '../lib/flight/playback';
 import { Propagator, subtract, type State } from '../lib/flight/propagator';
+import { burnDeltaV } from '../lib/flight/fuel';
+import { berthState, departureSlot } from './ship-berth';
+import type { DeckStatus } from './ship-ports';
 import type { ShipStatus } from './ship-session';
 
 export const speedBodies = sol.bodies.filter((b) => b.id === 'sun' || launchable(b));
@@ -25,7 +29,27 @@ export function relativeMotion(ship: State, position: Vec3, velocity: Vec3) {
   return { range, speed, radial, transverse, velocity: v };
 }
 
-export function motionAt(status: ShipStatus, id: string) {
+type MotionStatus = ShipStatus & Partial<Pick<DeckStatus, 'departure' | 'destination'>>;
+export const isPort = (id: string) => id === 'departure' || id === 'station';
+
+export function referenceFrame(s: MotionStatus, selected?: string) {
+  if (selected === 'station' && s.destination) return selected;
+  if (selected === 'departure' && s.departure) return selected;
+  if (selected && speedBodies.some((body) => body.id === selected)) return selected;
+  if (s.departure && (!s.course || (s.planning && !s.preview))) return 'departure';
+  return s.destination ? 'station' : s.reference;
+}
+
+export function referenceName(s: MotionStatus, id: string, sentence = false) {
+  if (id === 'station') return s.destination?.port.name ?? 'Destination';
+  if (id === 'departure') return s.departure?.port.name ?? 'Departure';
+  return speedBodyName(id, sentence);
+}
+
+export function motionAt(status: MotionStatus, requested: string) {
+  const id = isPort(requested) ? referenceFrame(status, requested) : requested;
+  if (id === 'station' && status.destination) return status.destination;
+  if (id === 'departure' && status.departure) return status.departure;
   if (id === 'sun') return relativeMotion(status.state, zero, zero);
   const body = status.bodies.find((site) => site.body.id === id)!;
   return relativeMotion(status.state, body.position, body.velocity);
@@ -41,13 +65,41 @@ export function thrustEffect(velocity: Vec3, acceleration: Vec3) {
   );
 }
 
-export function explainMotion(s: ShipStatus, id: string) {
-  const name = speedBodyName(id, true);
+// In a translating frame the axes remain ecliptic. A stationary vessel
+// has no direction of travel, even when the hull is pointed somewhere.
+export function velocityAngles([x, y, z]: Vec3) {
+  const horizontal = Math.hypot(x, y);
+  const speed = Math.hypot(horizontal, z);
+  return {
+    track: horizontal < 1e-6 ? null : Math.atan2(y, x),
+    elevation: speed < 1e-6 ? null : Math.atan2(z, horizontal),
+  };
+}
+
+export function speedReading(speed: number) {
+  const metres = Math.abs(speed) < 0.1;
+  return { value: (metres ? Math.abs(speed) * 1000 : Math.abs(speed)).toFixed(2), unit: metres ? 'm/s' : 'km/s' };
+}
+
+export function explainMotion(s: DeckStatus, id: string) {
   const phase = s.preview || s.phase;
+  const name = referenceName(s, id, true);
+  if (s.local && s.orbit && ['parked', 'arrived', 'waiting'].includes(phase)) {
+    const host = speedBodyName(s.orbit.host.id, true);
+    return (
+      'Vega and ' +
+      s.local.port.name +
+      ' orbit ' +
+      host +
+      ' together at ' +
+      s.orbit.speed.toFixed(2) +
+      ' km/s. Their relative speed is zero.'
+    );
+  }
   if (s.course && s.burn > 0) {
     const acceleration = phase === 'braking' ? s.course.inbound : s.course.outbound;
     const contribution = thrustEffect(motionAt(s, id).velocity, acceleration);
-    if (Math.abs(contribution) < 0.01) return 'The burn is mostly changing direction in this frame.';
+    if (Math.abs(contribution) < 0.01) return 'Thrust mainly changes direction relative to ' + name + '.';
     return (
       'Thrust alone ' +
       (contribution > 0 ? 'adds ' : 'removes ') +
@@ -57,34 +109,47 @@ export function explainMotion(s: ShipStatus, id: string) {
       '.'
     );
   }
-  if (phase === 'arrived')
-    return (
-      'Vega matches the station’s velocity. Both still orbit ' +
-      speedBodyName(s.preview ? s.target : s.reference, true) +
-      '.'
-    );
-  if (phase === 'flipping') return 'The hull is turning. Vega keeps moving while the main engines are off.';
-  if (phase === 'coasting') return 'Coasting with the engines off. Gravity can still change relative speed.';
-  if (Math.abs(motionAt(s, id).radial) < 0.005)
-    return 'Vega is moving sideways relative to ' + name + ', so its distance is steady right now.';
-  return (
-    'Only the motion toward or away from ' + name + ' changes the distance. Sideways motion also counts toward speed.'
-  );
+  if (phase === 'flipping') return 'The bow turns while Vega keeps moving. The main engines are off.';
+  if (phase === 'coasting' && isPort(id))
+    return 'The engines are off. Each orbit of ' + name + ' changes its velocity relative to Vega.';
+  if (phase === 'coasting') return 'Gravity and the motion of ' + name + ' can change relative velocity during coast.';
+  return 'Vega’s velocity relative to ' + name + ' is the difference between their velocity vectors.';
 }
 
-// Keep departure, destination and Sun available when changing the reference.
-// The nearest bodies fill the remaining slots.
-export function comparisonIds(s: ShipStatus, selected: string) {
+// Prefer the arrival station and host. Keep a manually chosen reference
+// visible without allowing the card order to change while scrubbing.
+export function comparisonIds(s: MotionStatus, selected: string) {
   const origin = s.course?.origin ?? s.reference;
-  const ids = new Set([origin, s.target, 'sun', selected]);
-  const nearby = s.bodies
-    .map(({ body, position }) => ({ id: body.id, range: norm(subtract(s.state.position, position)) }))
-    .sort((a, b) => a.range - b.range);
-  for (const body of nearby.slice(0, 2)) if (ids.size < 4) ids.add(body.id);
+  const ids = new Set<string>();
+  if (s.destination) ids.add('station');
+  if (s.departure && (!s.destination || selected === 'departure')) ids.add('departure');
+  if (s.destination) ids.add(s.target);
+  ids.add(origin);
+  ids.add(s.target);
+  if (ids.size < 4) ids.add('sun');
+  if (!ids.has(selected) && ids.size >= 4) ids.delete([...ids].at(-1)!);
+  ids.add(selected);
   return [...ids];
 }
 
 const legNames = ['Wait', 'Depart', 'Coast', 'Flip', 'Brake'];
+
+// A fast station can lap its planet hundreds of times during a long coast.
+// Bound all orbital phases analytically instead of joining sparse samples
+// into a false slow oscillation. The component along the pole is unchanged.
+function orbitBounds(v: Vec3, pole: Vec3, speed: number): [number, number] {
+  const axial = v[0] * pole[0] + v[1] * pole[1] + v[2] * pole[2];
+  const planar = Math.sqrt(Math.max(0, norm(v) ** 2 - axial ** 2));
+  return [Math.hypot(axial, planar - speed), Math.hypot(axial, planar + speed)];
+}
+
+interface Sample {
+  fraction: number;
+  speed: number;
+  change: number;
+  spent: number;
+  band?: { speed: [number, number]; change: [number, number] };
+}
 
 // Sample the same time map as the preview slider. A linear time axis makes
 // the burns nearly invisible on a multi-month route. Keep every stage joint.
@@ -102,23 +167,58 @@ export function speedProfile(course: Course, epoch: number) {
     }))
     .filter((p) => p.end > p.start);
   const points = new Set(times);
+  const slot = departureSlot(gravity, course);
+  const ports = [{ key: 'station', id: course.target, slot: course.slot as number | null }];
+  if (slot !== undefined) ports.push({ key: 'departure', id: course.origin, slot });
   for (let i = 1; i < 240; i++) points.add(elapsedAt(course, (total * i) / 240));
-  const series: Record<string, { fraction: number; speed: number }[]> = Object.fromEntries(
-    speedBodies.map((b) => [b.id, []]),
-  );
+  const series: Record<string, Sample[]> = {};
+  const initial: Record<string, Vec3> = {};
+  const stations = ports.map((port) => {
+    const host = speedBodies.findIndex((body) => body.id === port.id);
+    const index = offsets[host] / 3;
+    const radius = stationRadius(speedBodies[host]);
+    const speed = Math.sqrt(gravity.mu[index] / radius);
+    const pole: Vec3 = port.slot === null ? [0, 0, 1] : gravity.layout.nodes[index].axis;
+    const cycles = ((course.flip - course.cutoff) * speed) / (TAU * radius);
+    return { ...port, host, speed, pole, band: cycles > 16 };
+  });
   for (const t of [...points].sort((a, b) => a - b)) {
     const state = sampleCourse(course, t);
     const velocities = gravity.velocities(offsets, t);
     const fraction = playhead(course, t);
-    speedBodies.forEach((b, i) => {
-      series[b.id].push({ fraction, speed: norm(subtract(state.velocity, velocities[i])) });
+    const spent = burnDeltaV(course, t);
+    const record = (id: string, v: Vec3) => {
+      const relative = subtract(state.velocity, v);
+      initial[id] ??= relative;
+      const sample: Sample = { fraction, speed: norm(relative), change: norm(subtract(relative, initial[id])), spent };
+      (series[id] ??= []).push(sample);
+      return sample;
+    };
+    speedBodies.forEach((b, i) => record(b.id, velocities[i]));
+    stations.forEach((port) => {
+      const j = port.host;
+      const ref = berthState(gravity, course, port.id, port.slot, t, gravity.position(offsets[j]), velocities[j]);
+      const point = record(port.key, ref.velocity);
+      if (port.band && t >= course.cutoff && t <= course.flip) {
+        const v = subtract(state.velocity, velocities[j]);
+        point.band = {
+          speed: orbitBounds(v, port.pole, port.speed),
+          change: orbitBounds(subtract(v, initial[port.key]), port.pole, port.speed),
+        };
+      }
     });
   }
-  return { series, phases, peakG: Math.max(...phases.map((p) => p.g)) };
+  return { series, initial, phases, peakG: Math.max(...phases.map((p) => p.g)) };
 }
 
-export function speedScale(profile: ReturnType<typeof speedProfile>, ids: string[]) {
-  const peak = Math.max(1, ...ids.flatMap((id) => profile.series[id].map((p) => p.speed)));
+export type SpeedProfile = ReturnType<typeof speedProfile>;
+
+export function speedScale(profile: SpeedProfile, ids: string[], changes = false) {
+  let peak = 1;
+  for (const id of ids)
+    for (const p of profile.series[id] ?? []) {
+      peak = Math.max(peak, changes ? Math.max(p.band?.change[1] ?? p.change, p.spent) : (p.band?.speed[1] ?? p.speed));
+    }
   const unit = 10 ** Math.floor(Math.log10(peak / 4));
   const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((n) => n * unit * 4 >= peak)! * unit;
   return step * 4;
