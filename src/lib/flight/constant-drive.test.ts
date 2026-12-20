@@ -36,3 +36,25 @@ it.each([
   expect(norm(subtract(end.velocity, port.velocity))).toBeLessThan(1e-7);
   expect(burnDeltaV(c, c.arrival)).toBeCloseTo(c.deltaV);
 });
+
+it('measures acceleration from the integrated velocities against a free-falling ship', () => {
+  const sim = new FlightSimulation(sol, 'earth', J2000);
+  const c = planCourse(sol, { ...sim.order('moon', 1), constantDrive: true });
+  const gravity = new Propagator(sol, J2000);
+  const measured = (begin: number, end: number) => {
+    const i = c.samples.findIndex((p) => p.elapsed >= (begin + end) / 2);
+    const a = c.samples[i],
+      b = c.samples[i + 1];
+    const dt = b.elapsed - a.elapsed;
+    expect(b.elapsed).toBeLessThan(end);
+    const free = structuredClone({ ...a, impact: null });
+    gravity.seek(a.elapsed);
+    gravity.step(free, dt);
+    return (1000 * norm(subtract(b.velocity, free.velocity))) / dt;
+  };
+  expect(measured(c.departure, c.departure + PORT_SECONDS)).toBeCloseTo(0.2, 3);
+  expect(measured(c.departure + PORT_SECONDS, c.cutoff)).toBeCloseTo(9.80665, 3);
+  expect(measured(c.cutoff, c.flip)).toBeCloseTo(0, 5);
+  expect(measured(c.brake, c.arrival - PORT_SECONDS)).toBeCloseTo(9.80665, 3);
+  expect(measured(c.arrival - PORT_SECONDS, c.arrival)).toBeCloseTo(0.2, 3);
+});

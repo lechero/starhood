@@ -2,7 +2,8 @@ import { sol } from '../data/sol';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { PORT_ACCEL, portThrust, terminalTime } from '../lib/flight/terminal';
-import { G, launchable } from '../lib/flight/controls';
+import { driveAt } from '../lib/flight/simulation';
+import { launchable } from '../lib/flight/controls';
 import { norm, sampleCourse, stationRadius, type Course } from '../lib/flight/navigation';
 import { elapsedAt, playback, playhead } from '../lib/flight/playback';
 import { Propagator, subtract, type State } from '../lib/flight/propagator';
@@ -175,14 +176,7 @@ export function speedProfile(course: Course, epoch: number) {
       name,
       start: playhead(course, times[i]),
       end: playhead(course, times[i + 1]),
-      g:
-        i === 2
-          ? norm(course.outbound) / G
-          : i === 5
-            ? norm(course.inbound) / G
-            : i === 1 || i === 6
-              ? PORT_ACCEL / G
-              : 0,
+      g: driveAt(course, (times[i] + times[i + 1]) / 2),
     }))
     .filter((p) => p.end > p.start);
   const points = new Set(times);

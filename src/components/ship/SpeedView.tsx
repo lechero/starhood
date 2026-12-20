@@ -233,10 +233,11 @@ export function SpeedView(props: {
                       {(stage) => (
                         <span
                           data-stage={stage.name}
+                          title={stage.name}
                           style={{ left: percent(stage.start), width: percent(stage.end - stage.start) }}
                           data-current={fraction() >= stage.start && fraction() < stage.end}
                         >
-                          {stage.end - stage.start < 0.031 ? '' : stage.name}
+                          <b>{stage.name === 'Depart' ? 'Burn' : stage.name}</b>
                         </span>
                       )}
                     </For>
@@ -352,7 +353,7 @@ export function SpeedView(props: {
                             }}
                           >
                             <Show when={p.g > 0.1}>
-                              <span>{p.g.toFixed(2)} G</span>
+                              <span>{Number(p.g.toFixed(2))} G</span>
                             </Show>
                           </div>
                         )}

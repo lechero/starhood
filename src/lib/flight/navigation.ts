@@ -127,8 +127,10 @@ export function stationAt(gravity: Propagator, id: string, elapsed: number, from
   return { ...station, state: { elapsed, position, velocity, impact: null } satisfies State };
 }
 
+const coastSteps = 360;
 interface Schedule {
   portArcs?: PortArcs;
+  coastStep?: number;
   local?: boolean;
   cache: StepCache;
   cutoff: number;
@@ -151,11 +153,24 @@ function halfArc(gravity: Propagator, start: State, times: Schedule, thrust: Vec
     const powered = end !== times.middle;
     const atPort = terminal && end === boundary;
     const acceleration = atPort ? scale(thrust, PORT_ACCEL / norm(thrust)) : thrust;
-    const max = Math.abs(end - state.elapsed) / (atPort ? 32 : times.local ? (powered ? 16 : 30) : powered ? 40 : 175);
+    const grid = !powered && times.coastStep;
+    const max =
+      grid || Math.abs(end - state.elapsed) / (atPort ? 32 : times.local ? (powered ? 16 : 30) : powered ? 40 : 175);
+    let tick = 0;
     while ((end - state.elapsed) * direction > 1e-7) {
-      const dt = direction * Math.min(step, max, Math.abs(end - state.elapsed));
-      if (powered) gravity.step(state, dt, ...acceleration, times.cache);
-      else gravity.step(state, dt, 0, 0, 0, times.cache);
+      // Changing burn lengths moves cutoff on each solver iteration. Once
+      // clear of the gravity well, anchor the long coast steps to departure
+      // or arrival so their ephemerides can be shared across iterations.
+      if (grid && !tick && step >= grid) tick = Math.floor(Math.abs(state.elapsed - start.elapsed) / grid) + 1;
+      const span = tick ? Math.abs(start.elapsed + direction * tick * max - state.elapsed) : Math.min(step, max);
+      if (tick) {
+        tick++;
+        if (span < 1e-7) continue;
+      }
+      const dt = direction * Math.min(span, Math.abs(end - state.elapsed));
+      const cache = !times.coastStep || atPort || tick ? times.cache : undefined;
+      if (powered) gravity.step(state, dt, ...acceleration, cache);
+      else gravity.step(state, dt, 0, 0, 0, cache);
       if (state.impact) return null;
       samples?.push(copy(state));
       step = Math.abs(dt) * 1.1 + 1;
@@ -227,7 +242,7 @@ function solve(
       times.cutoff = start.elapsed + first;
       times.brake = end.elapsed - last;
       times.middle = (times.cutoff + times.brake) / 2;
-      times.cache.clear();
+      times.coastStep = duration / coastSteps;
     }
     const outbound = scale(outgoing, fixed ? fixed.acceleration / norm(outgoing) : 1 / first);
     const inbound = scale(incoming, fixed ? fixed.acceleration / norm(incoming) : 1 / last);
@@ -390,7 +405,14 @@ export function resumeTransfer(gravity: Propagator, order: Order, burns: Station
     start,
     wait,
     port,
-    { cutoff, brake, middle: (cutoff + brake) / 2, cache: new Map(), portArcs: burns.portArcs },
+    {
+      cutoff,
+      brake,
+      middle: (cutoff + brake) / 2,
+      cache: new Map(),
+      portArcs: burns.portArcs,
+      coastStep: burns.portArcs ? (arrival - departure) / coastSteps : undefined,
+    },
     outbound,
     inbound,
   );

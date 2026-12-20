@@ -133,6 +133,8 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
     for (const a of [outward, -Math.PI / 2, Math.PI / 2, 0, Math.PI, 0.75 * Math.PI, -0.25 * Math.PI]) {
       const x = clamp(p.x + Math.cos(a) * (gap + w / 2), width / 2 - w / 2 - 2);
       const y = clamp(p.y + Math.sin(a) * (gap + h / 2), height / 2 - h / 2 - 2);
+      // Clamping an edge label can push it back over the body it identifies.
+      if (Math.abs(x - p.x) < w / 2 + gap * 0.65 && Math.abs(y - p.y) < h / 2 + gap * 0.65) continue;
       if (labels.some((o) => Math.abs(x - o.x) < (w + o.w) / 2 + 1 && Math.abs(y - o.y) < (h + o.h) / 2 + 1)) continue;
       labels.push({ x, y, w, h });
       ctx.fillStyle = '#041120eb';
