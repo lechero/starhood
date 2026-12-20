@@ -9,13 +9,13 @@ import { motionAt, velocityAngles } from './ship-speed';
 import { screenDirection } from './ship-transit';
 
 export const transferDistances = [100000, 1000000, 0.1 * AU_KM, AU_KM, 10 * AU_KM];
-export type TransferLayers = { tracks: boolean; vectors?: boolean; assist?: AssistSettings };
+export type TransferLayers = { tracks: boolean; reference: string; vectors: boolean; assist?: AssistSettings };
 
-// Use exactly the translating frame of the sampled trajectory, including
-// during planning. Once moored, the local orbit becomes the current track.
-export function flightVector(s: DeckStatus, host?: string) {
+// A selected velocity reference takes precedence over the trajectory frame.
+export function flightVector(s: DeckStatus, reference?: string) {
   const c = s.course;
-  const frame = host ?? (c && s.state.elapsed < c.arrival ? (earthFrame(c) ? 'earth' : 'sun') : s.motion.trackFrame);
+  const frame =
+    reference ?? (c && s.state.elapsed < c.arrival ? (earthFrame(c) ? 'earth' : 'sun') : s.motion.trackFrame);
   const { velocity, speed } = motionAt(s, frame);
   return { frame, speed, ...velocityAngles(velocity) };
 }
@@ -53,7 +53,7 @@ export function drawVelocity(
   s: DeckStatus,
   origin: Point,
   inner: number,
-  host?: string,
+  reference?: string,
 ) {
   const { angle, radius: r } = dial;
   const small = r < 200;
@@ -62,7 +62,7 @@ export function drawVelocity(
   ctx.translate(origin.x, origin.y);
   // The purple arrow is a direction vector. Its length is kept readable
   // independently of the range scale and the speed is shown in telemetry.
-  const vector = flightVector(s, host);
+  const vector = flightVector(s, reference);
   let heading = 0;
   if (vector.track !== null) {
     const dir = screenDirection(vector.track, vector.elevation ?? 0, angle, dial.polar);

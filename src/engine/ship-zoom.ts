@@ -1,9 +1,11 @@
 import { AU_KM } from '../lib/astro/constants';
 import { PULSE_RANGE } from '../lib/flight/sensors';
-import { HULL_RANGE, rings, smooth } from './ship-tactical';
+import { HULL_RANGE, rings, smooth, TACTICAL_MAX } from './ship-tactical';
 import type { ShipCamera } from './ship-solar';
 
-export type ZoomMode = ShipCamera | 'surface';
+// Nav has two frames. Zooming through Tactical keeps Aurora at the origin
+// in km. An explicit orbit preset uses the chosen body's orbital scale.
+export type ZoomMode = ShipCamera | 'transfer' | 'surface';
 export const SHIP_MAX = 2.8;
 // Both instruments measure slant range from Aurora, in kilometres.
 export const FORMATION_FIT = 2;
@@ -11,7 +13,7 @@ export const TACTICAL_MIN = 1;
 // The scope continues beyond the pulse envelope. A fitted overview still
 // has a few outward steps before the instrument changes to Navigation.
 export const TACTICAL_FIT = 2.5 * PULSE_RANGE;
-export const TACTICAL_MAX = 4 * PULSE_RANGE;
+export { TACTICAL_MAX };
 export const NAV_MAX = 12 * AU_KM;
 export function tacticalZoom(km: number) {
   // At close range keep the actual flight deck and escort positions.
@@ -104,6 +106,8 @@ export function zoomRange(mode: ZoomMode) {
       return { min: 0.65, max: SHIP_MAX, near: null, far: 'tactical' } as const;
     case 'tactical':
       return { min: TACTICAL_MIN, max: TACTICAL_MAX, near: 'ship', far: 'navigation' } as const;
+    case 'transfer':
+      return { min: TACTICAL_MAX, max: NAV_MAX, near: 'tactical', far: 'solar' } as const;
     case 'navigation':
       return { min: LOCAL_RING, max: NAV_LIMIT, near: 'tactical', far: 'solar' } as const;
     case 'solar':
@@ -130,6 +134,8 @@ export function subdivideStops(anchors: number[], maxRatio: number) {
 export function zoomStops(mode: ZoomMode, overview: number) {
   const { min, max } = zoomRange(mode);
   switch (mode) {
+    case 'transfer':
+      return subdivideStops([min, 0.1 * AU_KM, 0.25 * AU_KM, AU_KM, SOLAR_FIT, BELT_FIT, JUPITER_FIT, max], 1.24);
     case 'navigation': {
       // Navigation already encodes log range. Its outer segment covers
       // much more space, so give it a finer interval than the station map.
@@ -172,6 +178,30 @@ export function zoomStops(mode: ZoomMode, overview: number) {
 
 const at = (a: number, b: number) => Math.abs(Math.log(a / b)) < 1e-6;
 
+export type ZoomPose = { distance: number; following: boolean };
+
+// Use the same physical stop for a crossing and its immediate inverse.
+// The orbital presets overlap Tactical, so the distance also tells us
+// whether the pilot came from a station ring or the wide transfer chart.
+export function crossingPose(from: ZoomMode, to: ShipCamera, requested: number, scale: OrbitScale): ZoomPose {
+  if (to === 'navigation') {
+    if (from === 'tactical' && at(requested, TACTICAL_MAX)) return { distance: TACTICAL_MAX, following: true };
+    return { distance: orbitZoom(scale, requested), following: false };
+  }
+  const { min, max, near } = zoomRange(to);
+  if (from === 'navigation' || from === 'transfer') {
+    const km = from === 'transfer' ? requested : orbitReach(scale, requested);
+    return { distance: Math.max(min, Math.min(max, km)), following: false };
+  }
+  return { distance: near === (from === 'cinematic' ? 'ship' : from) ? min : max, following: false };
+}
+
+// Only an immediate outward reversal needs a shorter set of stops.
+// The slider always spans the full Tactical range.
+export function returnStops(stops: number[], radius: number) {
+  return [...stops.filter((km) => km < radius && !at(km, radius)), radius];
+}
+
 // One coordinate for the ruler, wheel and pinch. Keep fractional travel
 // between ticks so reversing a gesture retraces the exact same path.
 export function stopPosition(stops: number[], distance: number) {
@@ -200,6 +230,8 @@ export function stopLabel(mode: ZoomMode, distance: number, overview: number, sc
       if (distance === FORMATION_FIT) return 'Formation';
       if (distance === TACTICAL_FIT) return 'Overview';
       return rings.find((r) => r.km === distance)?.short ?? format(distance);
+    case 'transfer':
+      return format(distance);
     case 'navigation':
       if (distance === overview) return 'Route fit';
       if (distance === LOCAL_RING) return 'Stations';
@@ -218,7 +250,7 @@ export function stopLabel(mode: ZoomMode, distance: number, overview: number, sc
   }
 }
 
-export type ZoomSelection = { count: number; index: number; exact?: number; label: string };
+export type ZoomSelection = { count: number; index: number; exact?: number; label: string; following: boolean };
 
 export type ZoomHint = { direction: 'in' | 'out'; destination?: string; stopped: boolean };
 

@@ -2,14 +2,19 @@ import { For, Show, createMemo } from 'solid-js';
 import { assistCurve, encounter, type AssistSettings } from '~/engine/ship-assist';
 import { flightVector } from '~/engine/ship-transfer';
 import { bearing } from '~/engine/ship-navigation';
-import { speedBodyName, speedReading } from '~/engine/ship-speed';
+import { referenceName, speedReading } from '~/engine/ship-speed';
 import type { DeckStatus } from '~/engine/ship-ports';
 import { beltSite } from '~/lib/flight/ship-belt';
 import { Glyph } from '~/components/ui/icons';
 import './transfer.css';
 
-export function TransferTelemetry(props: { status: DeckStatus; host: string; tracks: boolean; velocity: () => void }) {
-  const vector = createMemo(() => flightVector(props.status, props.host));
+export function TransferTelemetry(props: {
+  status: DeckStatus;
+  reference: string;
+  tracks: boolean;
+  velocity: () => void;
+}) {
+  const vector = createMemo(() => flightVector(props.status, props.reference));
   const speed = createMemo(() => speedReading(vector().speed));
   return (
     <>
@@ -20,7 +25,7 @@ export function TransferTelemetry(props: { status: DeckStatus; host: string; tra
         aria-label="Inspect track velocity"
       >
         <small>
-          Velocity vs {speedBodyName(vector().frame)} <Glyph name="trends" size={13} />
+          Velocity vs {referenceName(props.status, vector().frame)} <Glyph name="trends" size={13} />
         </small>
         <strong>
           {speed().value} {speed().unit}

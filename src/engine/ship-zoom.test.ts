@@ -5,12 +5,16 @@ import { HULL_RANGE, rings } from './ship-tactical';
 import { AU_KM } from '../lib/astro/constants';
 import {
   CameraTravel,
+  crossingPose,
+  returnStops,
   ZoomGesture,
   zoomRange,
   zoomStops,
   FORMATION_FIT,
   tacticalZoom,
   TACTICAL_FIT,
+  TACTICAL_MAX,
+  NAV_MAX,
   NAV_LIMIT,
   LOCAL_RING,
   orbitReach,
@@ -28,6 +32,7 @@ const paths = [
   ['ship', 'board', 'tactical'],
   ['cinematic', null, 'tactical'],
   ['tactical', 'ship', 'navigation'],
+  ['transfer', 'tactical', 'solar'],
   ['navigation', 'tactical', 'solar'],
   ['solar', 'navigation', null],
   ['surface', null, 'navigation'],
@@ -84,6 +89,49 @@ it('matches physical distances when changing between the range dial, orbit frame
   }
   expect(orbitZoom(scale, scale.limit)).toBe(NAV_LIMIT);
 });
+
+it('reverses at the same stop without traversing the orbital presets or carrying wheel momentum over', () => {
+  const scale = { stations: 27121, system: 505000, limit: NAV_MAX };
+  const tactical = zoomStops('tactical', 0);
+  const nav = zoomStops('transfer', 0);
+  const g = new ZoomGesture();
+  const edge = g.request(tactical, tactical.at(-2)!, 1, true, true);
+  expect(edge).toBe(TACTICAL_MAX);
+  g.request(tactical, edge, 1, true);
+  expect(g.take(edge, edge)).toBe('far');
+  const entry = crossingPose('tactical', 'navigation', Math.exp(Math.log(edge)), scale);
+  expect(entry).toEqual({ distance: nav[0], following: true });
+  expect(g.request(nav, entry.distance, 1, false)).toBe(edge);
+  expect(g.request(nav, edge, -1, true)).toBe(edge);
+  expect(g.take(edge, edge)).toBeUndefined();
+  expect(zoomHint(nav, edge, -1, zoomDestination('transfer', -1))).toEqual({
+    direction: 'in',
+    destination: 'Tactical',
+    stopped: true,
+  });
+  g.request(nav, edge, -1, true);
+  expect(g.take(edge, edge)).toBe('near');
+  expect(crossingPose('transfer', 'tactical', edge, scale)).toEqual({ distance: edge, following: false });
+  expect(g.request(tactical, edge, -1, false)).toBe(edge);
+  expect(g.request(tactical, edge, -1, true, true)).toBe(tactical.at(-2));
+  expect(crossingPose('transfer', 'solar', nav.at(-1)!, scale).distance).toBe(NAV_MAX);
+});
+
+it.each([27121, 3735, 80000])(
+  'round-trips an explicit station view at %i km without shortening the slider',
+  (stations) => {
+    const scale = { stations, system: 505000, limit: NAV_MAX };
+    const { distance } = crossingPose('navigation', 'tactical', LOCAL_RING, scale);
+    const stops = zoomStops('tactical', 0);
+    const back = returnStops(stops, distance);
+    expect(back.at(-1)).toBe(stations);
+    expect(back.at(-2)).toBeLessThan(stations);
+    expect(stops.at(-1)).toBe(TACTICAL_MAX);
+    const pose = crossingPose('tactical', 'navigation', Math.exp(Math.log(distance)), scale);
+    expect(pose.following).toBe(false);
+    expect(pose.distance).toBeCloseTo(LOCAL_RING, 8);
+  },
+);
 
 it.each(paths)('keeps the %s scale calibrated to the same stops as the buttons', (mode) => {
   for (const fit of [1.32, 2.1, 3.8]) {

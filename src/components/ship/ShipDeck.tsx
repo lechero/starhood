@@ -25,7 +25,6 @@ import type { ShipCamera } from '~/engine/ship-solar';
 import { motionAt, referenceFrame, referenceName, speedReading } from '~/engine/ship-speed';
 import { rings } from '~/engine/ship-tactical';
 import { defaultAssist, type AssistSettings } from '~/engine/ship-assist';
-import { flightVector } from '~/engine/ship-transfer';
 import {
   FORMATION_FIT,
   TACTICAL_FIT,
@@ -388,6 +387,7 @@ export function ShipDeck() {
   const parked = () => !s().planning && s().phase === 'parked';
   const tactical = () => mode() === 'tactical' && !fallback();
   const navigating = () => mode() === 'navigation' && !fallback();
+  const following = () => navigating() && !!scale()?.following;
   const inspecting = () => navigating() && rendezvous() && !!snapshot()?.planning;
   const radial = createMemo(() => snapshot()?.destination?.radial ?? 0);
   const targetRange = () => formatDistance((s().destination?.range ?? s().range) / AU_KM);
@@ -426,8 +426,9 @@ export function ShipDeck() {
     setDynamics(!dynamics());
     wake();
   };
-  const speedReference = () =>
-    tactical() && tracks() && !vectors() ? flightVector(s()).frame : referenceFrame(s(), reference());
+  // The chosen velocity frame belongs to the pilot, independently of map
+  // projection, camera centre, track visibility and the Dynamics panel.
+  const speedReference = () => referenceFrame(s(), reference());
   const frameName = () => referenceName(s(), speedReference());
   const speed = () => speedReading(motionAt(s(), speedReference()).speed);
   const courseView = () => (mode() === 'course' || (fallback() && !speedView())) && !!s().course;
@@ -724,7 +725,8 @@ export function ShipDeck() {
         stars: layers[closeMode()].stars,
         rendezvous: inspecting(),
         tracks: tracks(),
-        vectors: vectors() ? speedReference() : undefined,
+        reference: referenceFrame(current, reference()),
+        vectors: vectors(),
         assist: panel() === 'assist' ? assist() : undefined,
         // The rehearsal uses a clear range without changing the live deck.
         systems: grid(),
@@ -803,6 +805,12 @@ export function ShipDeck() {
   }
   function focusHost(id: string) {
     if (panel() === 'assist') setPanel(false);
+    if (id === 'aurora') {
+      setSurface(false);
+      setHost('');
+      view?.followShip();
+      return;
+    }
     setHost(id);
     if (!surface()) view?.localScale(false);
     wake();
@@ -1157,6 +1165,7 @@ export function ShipDeck() {
       data-cinematic={cinematic()}
       data-tactical={tactical()}
       data-navigation={navigating()}
+      data-following={following()}
       data-rendezvous={inspecting()}
     >
       <Show when={systemsOpen()}>
@@ -1365,6 +1374,7 @@ export function ShipDeck() {
         <ZoomNotice hint={panel() || courseView() || speedView() ? undefined : zoomHint()} />
         <Show when={snapshot() && navigating()}>
           <LocalOrbits
+            following={following()}
             surface={surface()}
             status={s()}
             host={host()}
@@ -1379,12 +1389,9 @@ export function ShipDeck() {
           <Show when={!surface()}>
             <TransferTelemetry
               status={s()}
-              host={localHost(s(), host())}
+              reference={speedReference()}
               tracks={tracks()}
-              velocity={() => {
-                setReference(localHost(s(), host()));
-                camera('speed');
-              }}
+              velocity={() => camera('speed')}
             />
           </Show>
         </Show>
@@ -1492,7 +1499,13 @@ export function ShipDeck() {
       </div>
       <div class="sd-radii" hidden={!overhead()}>
         <small>
-          {surface() ? 'Body radius' : tactical() ? 'Dial radius' : solar() ? 'Solar radius' : 'Orbit radius'}
+          {surface()
+            ? 'Body radius'
+            : tactical() || following()
+              ? 'Dial radius'
+              : solar()
+                ? 'Solar radius'
+                : 'Orbit radius'}
         </small>
         <span ref={(el) => (readout = el)} />
       </div>
@@ -1519,10 +1532,7 @@ export function ShipDeck() {
             <div class="sd-speed">
               <button
                 aria-pressed={speedView() ? 'true' : 'false'}
-                onClick={() => {
-                  if (tactical() && tracks()) setReference(speedReference());
-                  camera('speed');
-                }}
+                onClick={() => camera('speed')}
                 title={'Velocity relative to ' + frameName() + ' · Compare frames and Δv'}
               >
                 <small>
@@ -1531,7 +1541,7 @@ export function ShipDeck() {
                 {speed().value} <em>{speed().unit}</em>
               </button>
             </div>
-            <div title={fuel(s().fuel) + ' of ' + fuel(TANK_CAPACITY)}>
+            <div class="sd-fuel" title={fuel(s().fuel) + ' of ' + fuel(TANK_CAPACITY)}>
               <small>Fuel</small>
               <span class="sd-tank">
                 <i style={{ width: percent(s().fuel) }} />

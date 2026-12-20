@@ -69,7 +69,7 @@
   .fd-drive {grid-area:2/1/3/2;}
   .fd-reference {grid-area:1/1/2/2;}
   .fd-motion :is(.fd-t,.fd-v) span::before {font-size:10px;}
-  .sd[data-dynamics][data-navigation] .sd-scope {height:calc(100% - 51px);}
+  .sd[data-dynamics][data-navigation]:not([data-following], [data-focus]) .sd-scope {height:calc(100% - 51px);}
 }
 @media (max-width:381px) {
   .sd .sd-vectors span,.sd-dynamics .fd-engine {display:none;}

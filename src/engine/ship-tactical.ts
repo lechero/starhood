@@ -1,6 +1,14 @@
 import { fleetKey, fleetPositions } from './capitals';
+import { orbit } from './orbit-path';
 import { facilityKey } from './facilities';
-import { drawVelocity, transferMilestones } from './ship-transfer';
+import {
+  drawAssist,
+  drawVelocity,
+  orbitArc,
+  transferDistances,
+  transferMilestones,
+  type TransferLayers,
+} from './ship-transfer';
 import { AU_KM, TAU } from '../lib/astro/constants';
 import { formatDistance } from '../lib/astro/format';
 import type { Vec3 } from '../lib/astro/kepler';
@@ -16,6 +24,7 @@ import { screenDirection } from './ship-transit';
 import type { ShipStatus } from './ship-session';
 
 export const HULL_RANGE = 400;
+export const TACTICAL_MAX = 4 * PULSE_RANGE;
 export const rings = [
   { label: 'Sensor pulse', short: 'Pulse', km: PULSE_RANGE, color: '#b8a6ff', dash: [6, 4] },
   { label: 'Missiles', short: 'Missiles', km: MISSILE_RANGE, color: '#ffb46f', dash: [] },
@@ -47,7 +56,10 @@ export function tacticalProjection(radius: number, reach: number, angle: number,
   const shipSize = Math.max(24, radius * tactical);
   const inner = shipSize / 2 + radius * 0.012;
   const arrow = Math.min(radius * 0.93, inner + radius * 0.14);
-  const base = 500;
+  // Keep the near-field magnification through the crossing. As the pilot
+  // pulls farther out, open up space for the planetary orbits gradually.
+  const beyond = Math.max(0, Math.log(reach / TACTICAL_MAX));
+  const base = 500 * Math.exp(beyond * smooth(Math.min(1, beyond / 3)));
   const scale = Math.log1p(reach / base);
   const toPixels = (km: number) => radius * (((1 - linear) * Math.log1p(km / base)) / scale + (linear * km) / reach);
   const project = ([x, y, z]: Vec3) => {
@@ -184,10 +196,11 @@ function drawDial(
   dial: Projection,
   status: DeckStatus,
   guides: number[],
-  tracks: boolean,
-  vectors: boolean,
+  layers: TransferLayers,
+  transfer: number,
 ) {
   const { radius: r, angle } = dial;
+  const { tracks, vectors, reference } = layers;
   const small = r < 200;
   const compass: { x: number; y: number; w: number; h: number }[] = [];
   const polar = (a: number, d: number) => {
@@ -239,9 +252,13 @@ function drawDial(
       ctx.lineWidth = 1;
     }
   }
+  ctx.save();
+  ctx.globalAlpha *= Math.abs(2 * transfer - 1);
   ctx.setLineDash([2, 5]);
   for (const km of guides) arc(dial.toPixels(km), '#9cdaf583');
-  ctx.setLineDash([]);
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha *= 1 - transfer;
   for (const ring of rings) {
     const d = dial.toPixels(ring.km);
     if (d > r + 0.5 || d < dial.inner) continue;
@@ -252,7 +269,8 @@ function drawDial(
     ctx.setLineDash([]);
     for (let i = 0; i < 4; i++) line(angle + (i * Math.PI) / 2, d - 3, d + 3, ring.color);
   }
-  if (tracks && !vectors) compass.push(...drawVelocity(ctx, dial, status, { x: 0, y: 0 }, dial.inner));
+  ctx.restore();
+  if (tracks && !vectors) compass.push(...drawVelocity(ctx, dial, status, { x: 0, y: 0 }, dial.inner, reference));
 
   const nose = screenDirection(status.heading, status.motion.pitch, angle, dial.polar);
   const heading = Math.atan2(nose.x, -nose.y);
@@ -382,22 +400,63 @@ export function tacticalContacts(dial: Projection, s: ScopeStatus, distantPorts 
   });
 }
 
+// Keep the same bearing, projection and clock as the live ship and course.
+// Only the overlays change at the handoff, even on an immediate reversal.
+function orbitalGuides(ctx: CanvasRenderingContext2D, dial: Projection, s: DeckStatus) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(0, 0, dial.radius, dial.radius * Math.abs(dial.flatten), 0, 0, TAU);
+  ctx.clip();
+  const earth = s.bodies.find((site) => site.body.id === 'earth');
+  for (const site of s.bodies) {
+    const fix = dial.project(subtract(site.position, s.state.position));
+    if (fix.km > dial.reach || fix.r < dial.inner) continue;
+    // At lunar range show the full orbit around the moving Earth. The
+    // orbital elements are geocentric, so translate before projecting.
+    const lunar = site.body.id === 'moon' && earth;
+    const offset = lunar && subtract(s.state.position, lunar.position);
+    const path = offset ? orbit(site.body, s.jd) : orbitArc(site, s);
+    ctx.beginPath();
+    for (const v of path) {
+      const p = dial.project(offset ? subtract(v, offset) : v);
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.setLineDash(lunar ? [4, 5] : []);
+    ctx.strokeStyle = lunar ? '#93a9d795' : site.body.id === s.target ? '#ffca80ad' : site.body.color + '85';
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function drawRangeScope(
   ctx: CanvasRenderingContext2D,
   dial: Projection,
   s: DeckStatus,
-  overlays: Omit<MapHit, 'id'>[] = [],
-  distantPorts = false,
-  tracks = true,
-  vectors = false,
+  overlays: Omit<MapHit, 'id'>[],
+  distantPorts: boolean,
+  layers: TransferLayers,
+  transfer: number,
 ) {
+  const { tracks, assist } = layers;
   const w = ctx.canvas.clientWidth,
     h = ctx.canvas.clientHeight;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = (dial.radius < 200 ? '10' : '12') + 'px "Geist Mono Variable",monospace';
-  const guides = rangeGuides(dial);
-  const instrument = drawDial(ctx, dial, s, guides, tracks, vectors);
+  const guides =
+    transfer < 0.5
+      ? rangeGuides(dial)
+      : transferDistances.filter((km) => {
+          const d = dial.toPixels(km);
+          return d > dial.inner + 16 && d < dial.radius - 14;
+        });
+  const instrument = drawDial(ctx, dial, s, guides, layers, transfer);
+  if (transfer && tracks) {
+    ctx.save();
+    ctx.globalAlpha *= transfer;
+    orbitalGuides(ctx, dial, s);
+    ctx.restore();
+  }
   const { heading, compass } = instrument;
   const future = tracks ? courseTrack(ctx, s, dial) : undefined;
   const milestones =
@@ -449,7 +508,9 @@ export function drawRangeScope(
     ctx.fillText(text, x, y);
     return true;
   };
-  const contacts = tacticalContacts(dial, s, distantPorts);
+  const contacts = tacticalContacts(dial, s, distantPorts).filter(
+    (c) => transfer < 1 || (c.kind !== 'ship' && c.kind !== 'station'),
+  );
   for (const { mark, size, visible, edge, inner } of contacts) {
     if (edge || inner) obstacles.push({ ...mark, w: 16, h: 16 });
     if (visible) obstacles.push({ ...mark, w: 2 * size, h: 2 * size });
@@ -481,8 +542,9 @@ export function drawRangeScope(
   }
   if (future && future.r <= r && future.r > dial.inner) {
     obstacles.push({ x: future.x, y: future.y, w: 24, h: 24 });
-    const title = !small && s.course ? 'Arrival · ' + orbitalPort(s.course.target, s.course.slot).name : 'Arrival';
-    if (!labelAt(title, future, small ? 23 : 28, '#ffce88') && !small) labelAt('Arrival', future, 28, '#ffce88');
+    const port = s.course && orbitalPort(s.course.target, s.course.slot);
+    const title = port ? (small ? port.name : 'Arrival · ' + port.name) : 'Arrival';
+    if (!labelAt(title, future, small ? 23 : 28, '#ffce88')) labelAt('Arrival', future, 23, '#ffce88');
   }
   // Paint markers back to front so a farther object cannot cover the target.
   for (const c of [...contacts].reverse()) {
@@ -493,6 +555,7 @@ export function drawRangeScope(
     const radius = inner || edge ? 7 : size;
     ctx.save();
     ctx.translate(x, y);
+    if (kind === 'ship' || kind === 'station') ctx.globalAlpha *= 1 - transfer;
     ctx.lineWidth = 1.5;
     if (edge) {
       ctx.rotate(Math.atan2(x, -y));
@@ -557,14 +620,19 @@ export function drawRangeScope(
       ctx.strokeStyle = color;
       ctx.stroke();
     }
+    if (assist?.body === body.id && visible) drawAssist(ctx, dial, s, assist, mark, radius);
   }
   for (const c of contacts) {
     const { body, kind, p, mark, size, id, locked, visible, edge, inner, nearby, prominent } = c;
     if (!visible && !inner && !edge) continue;
+    if (transfer >= 0.5 && (kind === 'ship' || kind === 'station')) continue;
     const { x, y } = mark;
     if (id) hits.push({ id, x, y, w: visible ? size * 2 : 16, h: visible ? size * 2 : 16 });
     const color = locked ? '#ffc584' : kind === 'station' || kind === 'ship' ? body.color : id ? '#9aeaff' : '#c1d0df';
-    const name = body.name;
+    const name =
+      locked && s.destination && (edge || !future || future.r <= dial.inner || future.r > r)
+        ? s.destination.port.name
+        : body.name;
     const range = formatDistance(p.km / AU_KM);
     if (!edge) {
       const offset = inner ? 23 : size + 17;
@@ -576,7 +644,7 @@ export function drawRangeScope(
     if (r < 82) continue;
     // The tactical rim carries bearings. Keep long-range transit distances
     // on Navigation unless the pilot requests the full list of ports.
-    const distance = nearby || (distantPorts && prominent && !small) ? range : '';
+    const distance = nearby || ((distantPorts || transfer >= 0.5) && prominent && !small) ? range : '';
     // Prefer free space outside the compass, then try the inside of the
     // ring. Keep leaders anchored on the real bearing at every camera tilt.
     const stride = height + 10;
@@ -604,7 +672,10 @@ export function drawRangeScope(
   // Stagger the labels and try alternate bearings as the planets cross them.
   if (r < 91) return hits;
   const bearings = [-30, 57, -125, 135, 180];
+  ctx.save();
+  ctx.globalAlpha *= 1 - transfer;
   for (const [i, ring] of rings.entries()) {
+    if (transfer === 1) break;
     const d = dial.toPixels(ring.km);
     if (d > r + 0.5 || d < dial.inner) continue;
     // Keep the label clear of the hull on compact displays. Try the short
@@ -619,11 +690,15 @@ export function drawRangeScope(
     if (r < 180 || dial.reach > PULSE_RANGE || !place(ring.short + '  ' + ring.km.toLocaleString('en-US') + ' km'))
       place(ring.short);
   }
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha *= Math.abs(2 * transfer - 1);
   for (const km of guides) {
     for (const a of [-0.7, 2.45, 0.7, -2.45]) {
       const pos = dial.point(a, dial.toPixels(km));
-      if (badge(km.toLocaleString('en-US') + ' km', pos.x, pos.y, '#accce4')) break;
+      if (badge(formatDistance(km / AU_KM), pos.x, pos.y, '#accce4')) break;
     }
   }
+  ctx.restore();
   return hits;
 }
