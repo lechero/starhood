@@ -24,7 +24,17 @@ export const equipment = {
 } as const;
 export type Fitting = keyof typeof equipment;
 export type Action =
-  'navigation' | 'tactical' | 'local' | 'solar' | 'speed' | 'course' | 'wing' | 'drill' | 'bays' | 'preview';
+  | 'navigation'
+  | 'tactical'
+  | 'local'
+  | 'solar'
+  | 'speed'
+  | 'course'
+  | 'wing'
+  | 'shuttle'
+  | 'drill'
+  | 'bays'
+  | 'preview';
 export interface Duty {
   name: string;
   purpose: string;
@@ -223,14 +233,20 @@ const decksB: Room[] = [
     0,
     24,
     [
-      ['Flight apron', 14, 'apron', 'Three marked recovery lanes line up with the spacecraft airlocks.', 'bays'],
+      [
+        'Flight apron',
+        14,
+        'apron',
+        'Two Petrel shuttles use the outer lanes. Launch or recall both from here.',
+        'shuttle',
+      ],
       ['Transfer locks', 8, 'airlock', 'Three pressure locks separate the exposed apron from the main hangar.'],
       [
         'Main hangar',
         32,
         'shuttle',
-        'The full-width center bay receives shuttles, heavy cargo and visiting craft.',
-        'bays',
+        'The Petrel pair stages on the apron outside the pressure locks. Direct departures and recoveries here.',
+        'shuttle',
       ],
     ],
     -56,

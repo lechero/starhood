@@ -1,9 +1,9 @@
-import { AdditiveBlending, Group, Mesh, Sprite, SpriteMaterial, type Texture, type ShaderMaterial } from 'three';
+import { Group, Mesh, type Material } from 'three';
 import type { Vec3 } from '../../lib/astro/kepler';
 import { blue, gold, HullBuilder, ice, navy, pearl, red, silver, slate, white } from './mesh';
-import { launchTubes, sides } from './shell';
+import { sides } from './shell';
 
-export function eagleGeometry() {
+export function eagleGeometry(airframeOnly = false) {
   const b = new HullBuilder();
   const body = (x: number, y: number, z: number, r: number, h: number): Vec3[] => [
     [x, y - r * 0.56, z + h],
@@ -66,116 +66,66 @@ export function eagleGeometry() {
       [c, s * span, z + h],
       [a, s * span, z + h],
     ];
-    b.loft([rib(1, -4, 3.8, 0, 0.39), rib(4, -4.75, 0.7, 0.04, 0.22), rib(6.6, -5.7, -3.3, 0.22, 0.11)], white, slate);
-    b.loft([rib(4.6, -5, -0.05, 0.08, 0.28), rib(5.56, -5.35, -1.47, 0.16, 0.24)], gold);
+    b.loft([rib(1, -4, 3.8, 0, 0.39), rib(3.08, -4.47, 1.66, 0, 0.24)], white, slate);
+    if (!airframeOnly) wingPanel(b, s);
     b.loft([rib(1.89, -5, -1, 0.6, 0.23), rib(2.81, -5.64, -3.77, 2.74, 0.07)], slate);
     b.box(-4.42, s * 2.7, 2.57, 1.72, 0.24, 0.31, gold);
-    b.box(-3.5, s * 6.6, 0.24, 4.24, 0.42, 0.49, navy);
-    b.box(-1.35, s * 6.6, 0.24, 0.44, 0.42, 0.5, s > 0 ? red : ice, 2);
+    b.box(-1.55, s * 2.88, 0.27, 4.35, 0.18, 0.18, navy);
+    for (let i = 0; i < 3; i++) b.box(-4.46 + i * 0.38, y, 0.91, 0.16, 0.58, 0.21, slate);
+    b.box(0.4, s * 1.52, 0.762, 1.13, 0.14, 0.12, ice, 0.83);
   }
   return b.geometry();
 }
 
-const ease = (t: number) => {
-  const k = Math.min(1, Math.max(0, t));
-  return k * k * (3 - 2 * k);
-};
-
-// Recovery and deployment share endpoints so a recall can smoothly
-// interrupt a launch, even during the stagger between fighter pairs.
-export function eaglePose(side: number, lead: boolean, progress: number, launch = false) {
-  const berth = lead ? 51.85 : 42;
-  const formation = { x: lead ? 85 : 46, y: lead ? 58 : 80, z: (side > 0 ? 32 : 1) + (lead ? 0 : 6) };
-  if (launch) {
-    // The lift descends into the transfer lock before the catapult fires.
-    const tube = launchTubes[lead ? 0 : 1];
-    const elevator = ease(progress / 0.16);
-    const transit = ease((progress - 0.16) / 0.1);
-    const out = ease((progress - 0.26) / 0.34);
-    const turn = ease((progress - 0.45) / 0.55);
-    const bank = Math.sin(Math.PI * turn);
-    const spread = ease((progress - 0.42) / 0.26);
-    return {
-      x: berth + (tube.x - 6 - berth) * transit + 30 * out + (formation.x - tube.x - 24) * turn,
-      y: side * (15.4 + (tube.y - 15.4) * transit + (formation.y - tube.y) * turn),
-      z:
-        7.6 -
-        4 * elevator +
-        (tube.z - 3.6) * transit +
-        6 * out +
-        (formation.z - tube.z - 6) * turn +
-        bank * (lead ? 12 : 28),
-      yaw: side * bank * 1.14,
-      bank: side * (bank + 0.18 * turn),
-      pitch: 0.23 * Math.sin(Math.PI * out),
-      length: 0.56 - 0.1 * elevator + 0.62 * spread,
-      span: 0.46 - 0.14 * elevator + 0.76 * spread,
-      internal: progress >= 0.16 && progress < 0.26,
-    };
-  }
-  // Recover through the open maintenance wells, folding the wings
-  // before the final vertical descent onto the landing pads.
-  const up = ease(progress * 2.6);
-  const fly = ease((progress - 0.23) / 0.77);
-  const spread = ease((progress - 0.28) * 3);
-  const roll = Math.sin(Math.PI * fly);
-  return {
-    x: berth + (formation.x - berth) * fly + roll * 11,
-    y: side * (15.4 + (formation.y - 15.4) * fly),
-    z: 7.6 + 17 * up + roll * 12 + fly * (formation.z - 24.6),
-    yaw: side * roll * 0.67,
-    bank: side * (roll * 0.85 + 0.18 * fly),
-    pitch: roll * 0.22,
-    // At inspection scale the deployed wing is exaggerated for readability.
-    length: 0.56 + 0.52 * spread,
-    span: 0.46 + 0.62 * spread,
-  };
+function wingPanel(b: HullBuilder, s: number) {
+  const rib = (span: number, a: number, c: number, z: number, h: number): Vec3[] => [
+    [a, s * span, z - h],
+    [c, s * span, z - h],
+    [c, s * span, z + h],
+    [a, s * span, z + h],
+  ];
+  b.loft(
+    [rib(2.96, -4.47, 1.66, 0, 0.24), rib(4, -4.75, 0.7, 0.04, 0.22), rib(6.6, -5.7, -3.3, 0.22, 0.11)],
+    white,
+    slate,
+  );
+  b.loft([rib(4.6, -5, -0.05, 0.08, 0.28), rib(5.56, -5.35, -1.47, 0.16, 0.24)], gold);
+  b.box(-3.5, s * 6.6, 0.24, 4.24, 0.42, 0.49, navy);
+  b.box(-1.35, s * 6.6, 0.24, 0.44, 0.42, 0.5, s > 0 ? red : ice, 2);
 }
 
-export function makeEagles(material: ShaderMaterial, dot: Texture) {
-  const wing = new Group();
-  const model = eagleGeometry();
-  const glow = new SpriteMaterial({ map: dot, color: 0x42caff, blending: AdditiveBlending, depthWrite: false });
-  const fighters = sides.flatMap((side) =>
-    [false, true].map((lead) => {
-      const escort = new Mesh(model, material);
-      const spare = new Mesh(model, material);
-      spare.scale.set(0.56, 0.46, 0.56);
-      spare.position.set(lead ? 71.55 : 61.7, side * 15.4, 7.6);
-      wing.add(escort, spare);
-      const jets = sides.map((s) => {
-        const jet = new Sprite(glow);
-        jet.position.set(-6.65, s * 1.72, 0);
-        escort.add(jet);
-        return jet;
-      });
-      return { escort, side, lead, jets };
-    }),
-  );
-  let progress = 1,
-    launch = false;
-  return {
-    wing,
-    dispose() {
-      glow.dispose();
-    },
-    update(deployed: boolean, dt: number, reduced: boolean, visibility: number) {
-      const target = deployed ? 1 : 0;
-      if (progress === 0 || progress === 1) launch = deployed;
-      const step = dt / (launch ? 4.2 : 3.2);
-      progress = reduced ? target : Math.max(progress - step, Math.min(progress + step, target));
-      const delay = launch ? 0.23 : 0.18;
-      for (const { escort, side, lead, jets } of fighters) {
-        const t = Math.max(0, Math.min(1, (progress - (lead ? 0 : delay)) / (1 - delay)));
-        const p = eaglePose(side, lead, t, launch);
-        escort.position.set(p.x, p.y, p.z);
-        escort.rotation.set(p.bank, -p.pitch, p.yaw, 'ZYX');
-        const fade = 1 - (1 - visibility) * t;
-        escort.scale.set(p.length * fade, p.span * fade, p.length * fade);
-        escort.visible = fade > 0 && !p.internal;
-        for (const jet of jets) jet.scale.setScalar(launch && t < 0.32 ? 0 : 6 * t + 10 * Math.sin(t * Math.PI));
-      }
-      return target !== progress;
-    },
-  };
+export function eagleParts() {
+  const wings = sides.map((s) => {
+    const b = new HullBuilder();
+    wingPanel(b, s);
+    return b.geometry().translate(0, -s * 3, 0);
+  });
+  const struts = new HullBuilder();
+  for (const [x, y] of [
+    [-2.95, -1.74],
+    [-2.95, 1.74],
+    [3.32, 0],
+  ]) {
+    struts.box(x, y, -1, 0.16, 0.17, 1.1, silver);
+    struts.box(x, y, -1.5, 0.9, 0.42, 0.15, slate);
+  }
+  return { body: eagleGeometry(true), wings, struts: struts.geometry() };
+}
+
+export function makeEagle(parts: ReturnType<typeof eagleParts>, material: Material) {
+  const root = new Group();
+  const gear = new Mesh(parts.struts, material);
+  root.add(new Mesh(parts.body, material), gear);
+  const wings = parts.wings.map((geo, i) => {
+    const panel = new Mesh(geo, material);
+    panel.position.y = sides[i] * 3;
+    root.add(panel);
+    return panel;
+  });
+  function rig(extension: number, spread: number) {
+    for (const [i, panel] of wings.entries()) panel.rotation.x = sides[i] * (1 - spread) * 1.13;
+    gear.position.z = (1 - extension) * 1.1;
+    gear.visible = extension > 0.012;
+  }
+  return { root, rig };
 }

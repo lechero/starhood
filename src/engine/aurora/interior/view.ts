@@ -11,7 +11,9 @@ import {
   Vector3,
   type WebGLRenderer,
 } from 'three';
-import { eagleGeometry } from '../eagles';
+import { eagleParts, makeEagle } from '../eagles';
+import { makePetrel } from '../petrel';
+import type { DeckLoad } from '../sortie';
 import { OrbitInput } from '../../camera';
 import { shipOrbit } from '../../ship-transit';
 import { bridgeModel } from './bridge';
@@ -56,7 +58,7 @@ interface Tag {
 }
 export function interiorView(
   canvas: HTMLCanvasElement,
-  read: () => { focus: InteriorFocus; labels: boolean; escorts: boolean; data: Instruments; highlight?: number },
+  read: () => { focus: InteriorFocus; labels: boolean; load: DeckLoad; data: Instruments; highlight?: number },
   go: (next?: InteriorFocus) => void,
   activate: () => void,
   wake: () => void,
@@ -77,11 +79,13 @@ export function interiorView(
   let focus: InteriorFocus | undefined, hover: number | undefined;
   let stack: Mesh[] | undefined, plan: Mesh | undefined, bridge: ReturnType<typeof bridgeModel> | undefined;
   let tags: Tag[] = [];
-  let eagle: ReturnType<typeof eagleGeometry> | undefined;
+  let eagles: ReturnType<typeof eagleParts> | undefined;
+  const petrels: ReturnType<typeof makePetrel>[] = [];
+  let occupancy: DeckLoad | undefined;
   const resize = new ResizeObserver(wake);
   resize.observe(canvas);
 
-  function switchLevel(next: InteriorFocus, reduced: boolean, escorts: boolean) {
+  function switchLevel(next: InteriorFocus, reduced: boolean, load: DeckLoad) {
     const from = focus;
     focus = next;
     hover = undefined;
@@ -120,12 +124,7 @@ export function interiorView(
       const d = decks[next.deck];
       const only = next.level === 'room' ? d.rooms[next.room] : undefined;
       plan = new Mesh(deckPlan(d, only), skin);
-      for (const berth of parkingSpots(d, escorts, only)) {
-        const fighter = new Mesh((eagle ??= eagleGeometry()), skin);
-        fighter.position.set(berth.x, berth.y, berth.scale * 1.12 + 0.48);
-        fighter.scale.setScalar(berth.scale);
-        plan.add(fighter);
-      }
+      updateBays(plan, next, load);
       scene.add(plan);
       if (next.level === 'room') {
         azimuth = -0.42;
@@ -137,6 +136,34 @@ export function interiorView(
     input.setAngles(azimuth, polar);
     input.setDistance(reduced ? 1 : from && parentOf(from)?.level === next.level ? 0.82 : 1.29);
     input.zoomTo(1);
+  }
+
+  function updateBays(mesh: Mesh, f: Extract<InteriorFocus, { level: 'deck' | 'room' }>, load: DeckLoad) {
+    occupancy = load;
+    mesh.clear();
+    const deck = decks[f.deck],
+      only = f.level === 'room' ? deck.rooms[f.room] : undefined;
+    for (const berth of parkingSpots(deck, load, only)) {
+      const eagle = makeEagle((eagles ??= eagleParts()), skin);
+      eagle.rig(1, 0);
+      eagle.root.position.set(berth.x, berth.y, berth.scale * 1.575 + 0.42);
+      eagle.root.scale.setScalar(berth.scale);
+      mesh.add(eagle.root);
+    }
+    const apron = (only ? [only] : deck.rooms).find((r) => r.fitting === 'apron');
+    if (!apron) return;
+    for (let i = 0; i < load.petrels; i++) {
+      const ship = (petrels[i] ??= makePetrel(skin));
+      const scale = apron.w * 0.059;
+      ship.rig(1, 0);
+      ship.root.scale.setScalar(scale);
+      ship.root.position.set(
+        only ? 0 : apron.x,
+        (only ? 0 : apron.y) + (i === 0 && load.leadPetrel ? -1 : 1) * 0.3 * apron.h,
+        scale * 1.868 + 0.33,
+      );
+      mesh.add(ship.root);
+    }
   }
 
   function pick(e: MouseEvent) {
@@ -194,7 +221,9 @@ export function interiorView(
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return false;
-    if (focus !== f) switchLevel(f, reduced, state.escorts);
+    if (focus !== f) switchLevel(f, reduced, state.load);
+    else if (plan && occupancy !== state.load && (f.level === 'deck' || f.level === 'room'))
+      updateBays(plan, f, state.load);
     if (input.requestedDistance < input.minDistance - 1e-5) {
       const deeper = closer(f, hover);
       if (deeper) {
@@ -354,7 +383,14 @@ export function interiorView(
       canvas.removeEventListener('pointerleave', move);
       canvas.removeEventListener('click', click);
       plan?.geometry.dispose();
-      eagle?.dispose();
+      eagles?.body.dispose();
+      eagles?.struts.dispose();
+      eagles?.wings.forEach((g) => g.dispose());
+      petrels.forEach((ship) =>
+        ship.root.traverse((m) => {
+          if (m instanceof Mesh) m.geometry.dispose();
+        }),
+      );
       stack?.forEach((m) => m.geometry.dispose());
       bridge?.dispose();
       skin.dispose();

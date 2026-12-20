@@ -330,12 +330,21 @@ function hangars(b: HullBuilder) {
   }
   for (const s of sides) {
     // Two open fighter bays. Lit taxiways run along the inner walls.
-    b.box(57, s * 15.25, 6.45, 39.6, 10.5, 0.3, slate);
+    // The aft two parking spots sit on working elevators.
+    b.box(66.85, s * 15.25, 6.45, 19.9, 10.5, 0.3, slate);
+    for (const a of sides) b.box(47, s * (15.4 + a * 4.65), 6.45, 20, 1.4, 0.3, slate);
+    for (const x of [37.34, 46.925, 56.5]) b.box(x, s * 15.4, 4.2, 0.73, 8.1, 4.8, steel);
+    for (const x of [42, 51.85])
+      for (const a of sides) {
+        b.box(x, s * (15.4 + a * 4.02), 4.12, 9.2, 0.17, 4.6, navy);
+        b.box(x, s * (15.4 + a * 3.94), 4.1, 6.65, 0.095, 0.13, ice, 1);
+        for (const dx of [-3.9, 3.9]) b.box(x + dx, s * (15.4 + a * 3.9), 4.18, 0.27, 0.15, 4.67, bronze);
+      }
     for (const y of [10.6, 20.05]) {
       b.box(57, s * y, 6.68, 39.5, 0.39, 0.18, gold, 0.8);
       for (let j = 0; j < 12; j++) b.box(39.2 + 3.2 * j, s * y, 6.88, 1.3, 0.44, 0.28, ice, 2);
     }
-    for (let i = 0; i < 4; i++) {
+    for (let i = 2; i < 4; i++) {
       b.box(42 + i * 9.85, s * 15.4, 6.69, 8.7, 7.6, 0.18, navy);
       for (const edge of sides) b.box(42 + i * 9.85, s * (15.4 + edge * 3.55), 6.82, 5, 0.21, 0.14, silver);
     }
@@ -350,8 +359,12 @@ function hangars(b: HullBuilder) {
         silver,
         black,
       );
-      b.box(x + 0.03, y * s, z, 0.22, 4.7, 2.99, black);
-      b.box(x + 0.16, y * s, z + 1.65, 0.19, 4.6, 0.32, ice, 1.8);
+      b.box(x + 0.03, y * s, z, 0.22, 4.96, 3.78, black);
+      for (const a of sides) {
+        b.box(x + 0.172, y * s + a * 2.612, z, 0.18, 0.246, 3.15, slate);
+        b.box(x + 0.285, y * s + a * 2.612, z, 0.094, 0.114, 1.87, gold, 1.25);
+      }
+      b.box(x + 0.16, y * s, z + 2.13, 0.19, 4.6, 0.21, ice, 1.8);
       b.box(x + 0.16, y * s, z - 1.65, 0.18, 4.4, 0.27, bronze);
     }
     for (const x of [-95, 83]) {
