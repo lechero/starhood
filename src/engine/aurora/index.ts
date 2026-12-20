@@ -1,7 +1,7 @@
 import { Group, Mesh, type Texture } from 'three';
 import { makeDrill } from './drill';
 import { registryPaint } from './paint';
-import { makeEagles } from './eagles';
+import { makeFlightDeck } from './flight-deck';
 import { explorerGeometry, explorerSymbol } from './fittings';
 import { auroraMaterial } from './mesh';
 import { driveOffsets } from './shell';
@@ -14,21 +14,21 @@ export function makeAurora(dot: Texture) {
   const symbol = new Mesh(explorerSymbol(), hull.material);
   symbol.visible = false;
   hull.name = 'UES Aurora · CV-01';
-  const wing = makeEagles(hull.material, dot);
-  ship.add(hull, symbol, wing.wing, drill.battery);
+  const craft = makeFlightDeck(hull.material, dot);
+  ship.add(hull, symbol, craft.root, drill.battery);
   return {
     ship,
     chart(small: boolean) {
-      hull.visible = wing.wing.visible = !small;
+      hull.visible = craft.root.visible = !small;
       symbol.visible = small;
     },
     engines: driveOffsets,
-    wing,
+    craft,
     drill,
     dispose() {
       registry.dispose();
       drill.dispose();
-      wing.dispose();
+      craft.dispose();
     },
   };
 }

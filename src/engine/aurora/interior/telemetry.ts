@@ -2,9 +2,10 @@ import { formatDistance, formatJd } from '../../../lib/astro/format';
 import { AU_KM, LIGHT_SECOND_AU, SECONDS_PER_DAY } from '../../../lib/astro/constants';
 import { TANK_CAPACITY } from '../../../lib/flight/fuel';
 import type { DeckStatus } from '../../ship-ports';
+import type { DeckLoad } from '../sortie';
 import type { Action } from './layout';
 
-export function instruments(s: DeckStatus, escorts: boolean) {
+export function instruments(s: DeckStatus, load: DeckLoad) {
   const name = (key: string) => s.bodies.find((b) => b.body.id === key)?.body.name ?? key;
   const destination = s.destination?.port.name ?? name(s.target);
   const km = s.destination?.range ?? s.range;
@@ -56,12 +57,17 @@ export function instruments(s: DeckStatus, escorts: boolean) {
     bays: [
       ['Launch tubes', '4'],
       ['Spacecraft locks', '3'],
-      ['Eagles in bays', escorts ? '4' : '8'],
+      ['Eagles in bays', String(load.eagles)],
     ],
     wing: [
-      ['Escort', escorts ? '4 Eagles' : 'Recalled'],
-      ['Berthed', escorts ? '4 Eagles' : '8 Eagles'],
+      ['Away', 8 - load.eagles + ' Eagles'],
+      ['Berthed', load.eagles + ' Eagles'],
       ['Launch pairs', '2'],
+    ],
+    shuttle: [
+      ['Type', 'Petrel UT'],
+      ['On apron', load.petrels + ' / 2'],
+      ['Away', String(2 - load.petrels)],
     ],
     preview: [
       ['Flight', phase],

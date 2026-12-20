@@ -49,6 +49,8 @@ import { eclipticGrid, maneuverJets } from './ship-effects';
 import { CameraHandoff, flipShot, hullPose, shipOrbit, TransitCamera } from './ship-transit';
 import { makeStation } from './orbital-station';
 import type { InteriorFrame } from './aurora/interior/view';
+import { flightCamera, type Watch } from './aurora/flight-camera';
+import type { Flights } from './aurora/sortie';
 import { makeAurora } from './aurora';
 import { metresPerUnit } from './aurora/shell';
 import { createSky } from './sky';
@@ -227,7 +229,7 @@ export function shipView(
   sky.setOpacity(1);
   scene.add(sky.group);
   const aurora = makeAurora(dot);
-  const { ship, engines, wing, drill } = aurora;
+  const { ship, engines, craft, drill } = aurora;
   const station = makeStation();
   const berthing = new Quaternion(),
     portView = new Quaternion();
@@ -380,11 +382,12 @@ export function shipView(
         grid: boolean;
         stars: boolean;
         rendezvous: boolean;
-        escorts: boolean;
+        flights: Flights;
+        watch?: Watch;
         interior?: InteriorFrame;
       },
     ) {
-      const { linear, orbits, labels } = layers;
+      const { linear, orbits, labels, watch } = layers;
       const w = canvas.clientWidth,
         h = canvas.clientHeight;
       if (!w || !h) return false;
@@ -515,7 +518,7 @@ export function shipView(
       // overview flattens the hull into a heading symbol.
       const capture = dockFit * (1 - blend);
       hullPose(heading, s.motion.pitch * (1 - chartMix), ship.quaternion);
-      const flying = wing.update(layers.escorts, dt, reduced.matches, 1 - navMix);
+      craft.update(layers.flights, 1 - navMix);
       const firing = drill.update(dt, dockFit > 0, reduced.matches);
       drill.battery.visible = firing && navMix < 0.5;
       const exhaustLength = (42 + 36 * s.burn) * (1 + 0.3 * film);
@@ -550,6 +553,7 @@ export function shipView(
       r = mixScale(r, fitStation * zoom, compose);
       const shiftX = (1 - navMix) * compose * Math.min(fw * (0.06 + 0.05 * portrait * approach), h * 0.085);
       const shiftY = (1 - navMix) * compose * Math.min(fh * 0.038, fw * 0.05);
+      camera.near = watch ? 0.001 : 0.02;
       camera.setViewOffset(
         w,
         h,
@@ -589,6 +593,17 @@ export function shipView(
         deckCenter.set(42, 0, 7).applyQuaternion(ship.quaternion);
         camera.position.addScaledVector(deckCenter, amount / 360);
       }
+      let trackingCraft = false;
+      if (watch)
+        trackingCraft = flightCamera(
+          camera,
+          ship.quaternion,
+          watch,
+          layers.flights[watch.craft],
+          w,
+          h,
+          reduced.matches ? 10 : dt,
+        );
       sky.group.position.copy(camera.position);
       sky.setOpacity((layers.stars ? 1 - 0.48 * blend : blend * 0.52) + 0.32 * blend * chartMix);
       grid.visible = layers.grid && blend < 1;
@@ -792,7 +807,7 @@ export function shipView(
       }
       renderer.render(scene, camera);
       return (
-        flying ||
+        trackingCraft ||
         firing ||
         moving ||
         level !== goal ||

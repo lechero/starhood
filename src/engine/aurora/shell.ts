@@ -128,10 +128,7 @@ const profile = [
 ];
 const tones = [pearl, pearl, silver, slate, black, silver, steel, navy, bronze, steel, slate, navy, steel];
 export const sides = [-1, 1];
-export const launchTubes = [
-  { x: 94, y: 12.5, z: 10 },
-  { x: 88, y: 18.5, z: 9.2 },
-];
+export { launchTubes } from './sortie';
 export const driveOffsets = [-16.5, -5.5, 5.5, 16.5];
 
 export function skin(b: HullBuilder, symbol = false) {
@@ -152,7 +149,7 @@ export function skin(b: HullBuilder, symbol = false) {
       const strips = frames.map((f) => path.map((uv) => point(f, uv)));
       // Omit shell panels above both fighter alleys and behind the main
       // hangar. The inner walls extend down to the actual landing surface.
-      const hole = j === 1 ? [37, 77, 6.4] : j === 0 ? [30, 33, 3.5] : null;
+      const hole = j === 1 ? [37, 77, 1.8] : j === 0 ? [30, 33, 3.5] : null;
       if (hole) {
         const [start, end, z] = hole,
           lo = frames.findIndex((f) => f.x === start),

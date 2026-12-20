@@ -5,6 +5,7 @@ import { decks, equipment, stations, type Action } from '~/engine/aurora/interio
 import { choices, closer, parentOf, type InteriorFocus } from '~/engine/aurora/interior/navigation';
 import { instruments } from '~/engine/aurora/interior/telemetry';
 import type { InteriorFrame, interiorView } from '~/engine/aurora/interior/view';
+import { deckLoad, flightLabel, type Flights } from '~/engine/aurora/sortie';
 import { playhead } from '~/lib/flight/playback';
 
 const stack = { level: 'stack' } as const,
@@ -23,6 +24,7 @@ const actions: Record<Action, string> = {
   speed: 'Inspect velocity',
   course: 'Review course',
   wing: 'Launch fighters',
+  shuttle: 'Launch shuttles',
   drill: 'Run railgun drill',
   bays: 'Inspect exterior bays',
   preview: 'Preview course',
@@ -30,7 +32,7 @@ const actions: Record<Action, string> = {
 type InteriorProps = {
   focus: InteriorFocus;
   status: DeckStatus;
-  escorts: boolean;
+  flights: Flights;
   go: (target?: InteriorFocus) => void;
   act: (action: Action) => void;
   mount: (render?: InteriorFrame) => void;
@@ -59,7 +61,11 @@ export function InteriorExplorer(props: InteriorProps) {
     const v = f();
     return v.level === 'station' ? stations[v.station] : undefined;
   });
-  const data = createMemo(() => instruments(props.status, props.escorts));
+  const load = createMemo(() => deckLoad(props.flights), {
+    equals: (a, b) =>
+      a.eagles === b.eagles && a.petrels === b.petrels && a.leadEagle === b.leadEagle && a.leadPetrel === b.leadPetrel,
+  });
+  const data = createMemo(() => instruments(props.status, load()));
   const duty = () => room() ?? station();
   const onBridge = () => f().level === 'bridge' || !!station();
   const wide = () => f().level === 'stack';
@@ -82,8 +88,8 @@ export function InteriorExplorer(props: InteriorProps) {
     station()?.code.startsWith('COM') ? data().communications : data().metrics[duty()?.action ?? 'preview'];
   const action = () => duty()?.action;
   const actionName = (a: Action) =>
-    a === 'wing' && props.escorts
-      ? 'Recall fighters'
+    a === 'wing' || a === 'shuttle'
+      ? flightLabel(props.flights, a === 'wing' ? 'eagles' : 'petrels')
       : a === 'preview' && props.status.previewPlaying
         ? 'Pause preview'
         : actions[a];
@@ -138,7 +144,7 @@ export function InteriorExplorer(props: InteriorProps) {
         if (dead) return;
         controls = interiorView(
           canvas,
-          () => ({ focus: f(), labels: labels(), highlight: hover(), data: data(), escorts: props.escorts }),
+          () => ({ focus: f(), labels: labels(), highlight: hover(), data: data(), load: load() }),
           go,
           activate,
           props.wake,
