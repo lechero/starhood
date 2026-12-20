@@ -1,9 +1,9 @@
 import { sol } from '../data/sol';
 import { AU_KM, TAU } from '../lib/astro/constants';
-import { orbitPosition, type Vec3 } from '../lib/astro/kepler';
+import type { Vec3 } from '../lib/astro/kepler';
 import type { Body } from '../lib/astro/types';
 import { PULSE_RANGE } from '../lib/flight/sensors';
-import { BELT_BODIES } from '../lib/world/system';
+import { beltSite } from '../lib/flight/ship-belt';
 import { orbit } from './orbit-path';
 import { regionParticles } from './regions';
 import type { MapHit } from './ship-rendezvous';
@@ -16,7 +16,7 @@ export const NAV_MIN = 0.9;
 export const NAV_MAX = 1.32;
 export const SOLAR_FIT = 1.72 * AU_KM;
 export const SOLAR_MIN = 1.05 * AU_KM;
-export const SOLAR_MAX = 2.8 * AU_KM;
+export const SOLAR_MAX = 3.6 * AU_KM;
 
 // Local is a body-centred chart. Its normalized zoom runs from a close
 // view of the station ring to the whole neighbourhood.
@@ -53,7 +53,7 @@ export function solarProjection(radius: number, reach: number, angle: number) {
 
 // The short side defines the scale, but every pixel of the long side can
 // show a world or course. A single scale keeps bearings and orbits intact.
-export function solarFrame(s: ShipStatus, width: number, height: number, reach: number, angle: number) {
+export function solarFrame(s: ShipStatus, width: number, height: number, reach: number, angle: number, belt = true) {
   const radius = Math.max(40, Math.min(width, height) / 2 - 12);
   const size = Math.min(51, Math.max(16, radius * 0.145));
   const margin = size * 0.6 + 4;
@@ -66,13 +66,13 @@ export function solarFrame(s: ShipStatus, width: number, height: number, reach: 
   };
   const project = solarProjection(radius, reach, angle);
   const planets = s.bodies
-    .filter(({ body }) => colors[body.id])
+    .filter(({ body }) => colors[body.id] || (belt && beltSite(body.id)))
     .map(({ body, position }) => {
       const point = project(position);
       return {
         body,
         ...point,
-        color: colors[body.id],
+        color: colors[body.id] ?? '#ffcd85',
         au: Math.hypot(...position) / AU_KM,
         size: Math.max(3, Math.min(18, radius * 0.048)) * (0.48 + (0.52 * body.radiusKm) / 6371),
         visible: Math.abs(point.x) <= width / 2 - 8 && Math.abs(point.y) <= height / 2 - 8,
@@ -109,20 +109,9 @@ export function solarFrame(s: ShipStatus, width: number, height: number, reach: 
 type SolarFrame = ReturnType<typeof solarFrame>;
 
 const beltRegion = sol.regions.find((region) => region.id === 'asteroid-belt')!;
-const landmarks = [sol.bodies.find((body) => body.id === 'ceres')!, ...BELT_BODIES];
 let particles: Float32Array | undefined;
 
-// Use the explorer's statistical belt for context. Only the four named
-// landmarks have individual ephemerides. None is a flight destination.
-export function beltLandmarks(frame: SolarFrame, jd: number) {
-  return landmarks
-    .map((body) => {
-      const [x, y, z] = orbitPosition(body.orbit!, jd);
-      return { name: body.name, ...frame.project([x * AU_KM, y * AU_KM, z * AU_KM]) };
-    })
-    .filter((p) => frame.boundary(p) <= 1);
-}
-
+// Unnamed dust is statistical. Only individual bodies have flight solutions.
 function drawBelt(ctx: CanvasRenderingContext2D, frame: SolarFrame) {
   const px = (frame.radius * AU_KM) / frame.reach;
   const halfW = ctx.canvas.clientWidth / 2;
@@ -247,6 +236,7 @@ export function drawSolar(
   ctx.fillRect(-r, -r, r * 2, r * 2);
   if (orbits) {
     for (const p of planets) {
+      if (beltSite(p.body.id) && p.body.id !== s.target && p.body.id !== s.reference) continue;
       const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 0.9);
       glow.addColorStop(0, p.color + 'db');
       glow.addColorStop(0.45, p.color + '85');
@@ -382,18 +372,6 @@ export function drawSolar(
         label(p, p.size + 2, p.body.name, p.color, '', p.body.id);
     }
     if (!small) label(origin, r * 0.07, 'Sun', '#ffd38d');
-  }
-  if (belt) {
-    for (const p of beltLandmarks(frame, s.jd)) {
-      if (blocked.some((b) => Math.abs(b.x - p.x) < b.w / 2 + 5 && Math.abs(b.y - p.y) < b.h / 2 + 5)) continue;
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = '#e0cfad';
-      ctx.fillRect(-2.5, -2.5, 5, 5);
-      ctx.restore();
-      if (labels) label(p, 6, p.name, '#d6c6ab');
-    }
   }
   return hits;
 }

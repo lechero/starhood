@@ -3,6 +3,7 @@ import { bearing, navigationContacts } from '~/engine/ship-navigation';
 import type { DeckStatus } from '~/engine/ship-ports';
 import { berthTrail } from '~/engine/ship-tracks';
 import { rings } from '~/engine/ship-tactical';
+import { planetMap } from '~/lib/astro/planet-map';
 import { AU_KM } from '~/lib/astro/constants';
 import { formatDistance, formatPeriod } from '~/lib/astro/format';
 import { motionAt, speedBodyName } from '~/engine/ship-speed';
@@ -56,6 +57,7 @@ export function NavigationTelemetry(props: { status: DeckStatus }) {
 export function StationOrbit(props: { status: DeckStatus }) {
   const s = () => props.status;
   const orbit = () => s().orbit!;
+  const disc = () => (36 * orbit().host.radiusKm) / orbit().radius;
   const track = createMemo(() =>
     berthTrail(s())
       .map(([x, y]) => (x * 36) / orbit().radius + ',' + (-y * 36) / orbit().radius)
@@ -82,8 +84,22 @@ export function StationOrbit(props: { status: DeckStatus }) {
           <Show when={s().local?.port.slot === null}>
             <circle r="36" stroke="#74ffca" stroke-dasharray="3 4" fill="none" />
           </Show>
-          <circle r={(36 * orbit().host.radiusKm) / orbit().radius} fill={orbit().host.color} opacity=".82" />
-          <path d="M0 -16 A16 16 0 0 1 0 16 Q15 0 0 -16" fill="#010a1799" />
+          <defs>
+            <clipPath id="sn-disc">
+              <circle r={disc()} />
+            </clipPath>
+          </defs>
+          <circle r={disc()} fill={orbit().host.color} />
+          <image
+            href={planetMap(orbit().host.id, true)}
+            x={-disc()}
+            y={-disc()}
+            width={2 * disc()}
+            height={2 * disc()}
+            preserveAspectRatio="xMidYMid slice"
+            clip-path="url(#sn-disc)"
+          />
+          <path transform={'scale(' + disc() / 16 + ')'} d="M0 -16 A16 16 0 0 1 0 16 Q15 0 0 -16" fill="#010a1799" />
           <polyline points={track()} fill="none" stroke="#74ffca" stroke-width="1.7" />
           <Repeat count={8}>
             {(i) => <rect x={slot(i, 0) - 1.6} y={slot(i, 1) - 1.6} width="3.2" height="3.2" fill="#c1d9fa" />}

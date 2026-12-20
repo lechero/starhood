@@ -151,6 +151,33 @@ export function stationGeometry(port: Port) {
     }
   }
 
+  // Mineral terminals have a twin gantry, removable ore bins and two
+  // loader booms behind the wheel, clear of the approach corridor.
+  if (type === 'mining') {
+    for (const side of [-1, 1]) {
+      const x = side * 57;
+      for (const rail of [-13, 13]) {
+        box(x + rail, center + 62, 0, 4, 125, 7, graphite);
+        box(x + rail, center + 104, 0, 5, 21, 8, trim);
+      }
+      for (let row = 0; row < 3; row++) {
+        const y = center + 40 + row * 28;
+        box(x, y, 0, 29, 25, 48, blue);
+        for (const z of [-19, 19]) {
+          box(x, y, z, 30, 23, 14, row === 1 ? silver : trim);
+          for (const rib of [-8, 0, 8]) box(x, y + rib, z, 31, 2, 15, graphite);
+        }
+      }
+      box(x, center + 123, 0, 34, 10, 19, white);
+      box(x, center + 123, 0, 10, 9, 142, warm);
+      for (const z of [-67, 67]) {
+        box(x, center + 110, z, 14, 34, 10, graphite);
+        box(x, center + 96, z, 21, 10, 11, trim);
+        box(x, center + 90, z, 8, 2, 9, ice, 0, 2);
+      }
+    }
+  }
+
   // Backlit call sign, avionics housings and warning strips.
   box(0, center - 25, ring, 78, 17, 20, blue);
   for (const sign of [-1, 1]) {

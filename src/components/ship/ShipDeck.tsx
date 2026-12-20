@@ -21,6 +21,9 @@ import { CoursePlot } from './CoursePlot';
 import { NavigationTelemetry, StationOrbit } from './NavigationTelemetry';
 import { SpeedView } from './SpeedView';
 import { FlightTime, RateSelect } from './FlightTime';
+import { beltSite } from '~/lib/flight/ship-belt';
+import type { MiningAction } from '~/lib/flight/ship-mining';
+import { MiningPanel } from './MiningPanel';
 import { ShipStore } from './ship-store';
 import './ship.css';
 import './speed.css';
@@ -30,6 +33,7 @@ import './viewport.css';
 import './navigation.css';
 import './local.css';
 import './flight-deck.css';
+import './mining.css';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
@@ -124,6 +128,7 @@ export function ShipDeck() {
   const targetRange = () => formatDistance((s().destination?.range ?? s().range) / AU_KM);
   const solar = () => mode() === 'solar' && !fallback();
   const localView = () => mode() === 'local' && !fallback();
+  const [surface, setSurface] = createSignal(false);
   const [host, setHost] = createSignal('');
   const overhead = () => tactical() || localView() || solar();
   const consoleClock = () => tactical() || solar() || speedView() || courseView();
@@ -138,6 +143,17 @@ export function ShipDeck() {
     return status?.planning && !preview() ? destinations(status.bodies, status.reference, status.options) : undefined;
   });
   const targets = () => list()!.reachable;
+  const [minesOnly, setMinesOnly] = createSignal(false);
+  const [mineOpen, setMineOpen] = createSignal(false);
+  const visibleList = createMemo(() => {
+    const all = list();
+    if (!all || !minesOnly()) return all;
+    return {
+      reachable: all.reachable.filter((row) => beltSite(row.body.id)),
+      blocked: all.blocked.filter((row) => beltSite(row.body.id)),
+      pending: all.pending.filter((body) => beltSite(body.id)),
+    };
+  });
   const station = () => {
     const { course, destination, drive } = s();
     if (!course || !destination) return targetRange() + ' away';
@@ -208,6 +224,7 @@ export function ShipDeck() {
       session.cinematic = next === 'cinematic';
       if (!session.nav.planning) refresh();
     }
+    setSurface(false);
     setMode(next);
     setPanel(false);
     setDetailsOpen(false);
@@ -249,6 +266,7 @@ export function ShipDeck() {
       !courseView() &&
       view?.render(current, dt, active === 'course' ? 'ship' : active, {
         host: host(),
+        surface: surface(),
         linear: linear(),
         orbits: orbits(),
         labels: navigating() ? layers.navigation.destination : labels(),
@@ -295,14 +313,14 @@ export function ShipDeck() {
   }
   function focusHost(id: string) {
     setHost(id);
-    view?.localScale(false);
+    if (!surface()) view?.localScale(false);
     wake();
   }
+  function pickContact(id: string) {
+    if (localView()) focusHost(id);
+    else select(id);
+  }
   function select(id: string) {
-    if (localView()) {
-      focusHost(id);
-      return;
-    }
     if (navigating() && (parked() || docked()) && id !== s().reference) {
       settle();
       plan(id);
@@ -379,7 +397,13 @@ export function ShipDeck() {
   function plot() {
     settle();
     session.plot();
+    setMinesOnly(false);
     navigation(true);
+    refresh();
+  }
+  function operate(action: MiningAction) {
+    settle();
+    session.mine(action);
     refresh();
   }
   function refuel() {
@@ -397,11 +421,13 @@ export function ShipDeck() {
     last = 0;
     setReference(undefined);
     setHost('');
+    setSurface(false);
     setRendezvous(false);
     setLinear(false);
     setOrbits(true);
     setLabels(true);
     setBelt(true);
+    setMinesOnly(false);
     setFolded(false);
     setFocused(false);
     setEscorts(true);
@@ -442,14 +468,16 @@ export function ShipDeck() {
     import('~/engine/ship-view')
       .then(({ shipView }) => {
         if (dead) return;
-        view = shipView(canvas, frame, beacon, scope, readout, wake, camera, select, setPerspective);
+        view = shipView(canvas, frame, beacon, scope, readout, wake, camera, pickContact, setPerspective, () =>
+          setSurface(false),
+        );
         wake();
       })
       .catch(() => {
         if (!dead) setFallback(true);
       });
     const key = (event: KeyboardEvent) => {
-      if (resetDialog?.open) return;
+      if (resetDialog?.open || mineOpen()) return;
       if (
         event.code === 'KeyF' &&
         !event.repeat &&
@@ -517,6 +545,7 @@ export function ShipDeck() {
       data-overhead={overhead()}
       data-solar={solar()}
       data-local={localView()}
+      data-surface={surface()}
       data-cinematic={cinematic()}
       data-navigation={navigating()}
       data-rendezvous={inspecting()}
@@ -543,20 +572,22 @@ export function ShipDeck() {
         tabindex="0"
         aria-label={
           solar()
-            ? 'Inner Solar view. Drag to rotate, zoom in for Local orbits, or select a reachable planet.'
-            : localView()
-              ? 'Local orbits. Select a body, drag to rotate, zoom in for Tactical or out for Inner Solar.'
-              : tactical()
-                ? 'Tactical view of Aurora. Drag to orbit or choose a perspective. Tap a reachable contact to plot a rendezvous. Zoom in or tap the center for Navigation. Zoom out for Local orbits.'
-                : navigating()
-                  ? 'Navigation. Drag to look around or select a destination. Zoom in for Ship or out for Tactical.'
-                  : 'Aurora in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Navigation.'
+            ? 'Inner Solar view. Drag to rotate, zoom in for Local orbits, or select a reachable port.'
+            : surface()
+              ? 'Surface inspection. Drag to orbit, pinch or scroll to zoom, zoom out to return to stations.'
+              : localView()
+                ? 'Local orbits. Select a body, drag to rotate, zoom in for Tactical or out for Inner Solar.'
+                : tactical()
+                  ? 'Tactical view of Aurora. Drag to orbit or choose a perspective. Tap a reachable contact to plot a rendezvous. Zoom in or tap the center for Navigation. Zoom out for Local orbits.'
+                  : navigating()
+                    ? 'Navigation. Drag to look around or select a destination. Zoom in for Ship or out for Tactical.'
+                    : 'Aurora in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Navigation.'
         }
       />
       <div class="sd-window" ref={(el) => (frame = el)}>
         <canvas class="sd-scope" ref={(el) => (scope = el)} aria-hidden="true" />
         <Show when={snapshot() && localView()}>
-          <LocalOrbits status={s()} host={host()} focus={focusHost} />
+          <LocalOrbits surface={surface()} status={s()} host={host()} focus={focusHost} />
         </Show>
         <Show when={snapshot() && navigating()}>
           <NavigationTelemetry status={s()} />
@@ -646,7 +677,7 @@ export function ShipDeck() {
         </Show>
       </div>
       <div class="sd-radii" hidden={!overhead()}>
-        <small>Radius</small>
+        <small>{surface() ? 'Body radius' : 'Radius'}</small>
         <span ref={(el) => (readout = el)} />
       </div>
       <Show when={snapshot()} fallback={<span class="sd-loading">Acquiring Earth orbit…</span>}>
@@ -776,16 +807,55 @@ export function ShipDeck() {
               <Glyph name="minus" />
             </button>
             <button
-              aria-label={solar() ? 'Fit inner planets' : localView() ? 'Fit station ring' : 'Recenter ship'}
-              title={solar() ? 'Fit inner planets' : localView() ? 'Fit station ring' : 'Recenter ship'}
+              aria-label={
+                solar()
+                  ? 'Fit inner planets'
+                  : surface()
+                    ? 'Fit globe'
+                    : localView()
+                      ? 'Fit station ring'
+                      : 'Recenter ship'
+              }
+              title={
+                solar()
+                  ? 'Fit inner planets'
+                  : surface()
+                    ? 'Fit globe'
+                    : localView()
+                      ? 'Fit station ring'
+                      : 'Recenter ship'
+              }
               onClick={() => view?.reset()}
             >
               <Glyph name="focus" />
             </button>
             <Show when={localView()}>
               <div class="sd-projection" role="group" aria-label="Local scale">
-                <button onClick={() => view?.localScale(false)}>Stations</button>
-                <button onClick={() => view?.localScale(true)}>System</button>
+                <button
+                  aria-pressed={surface() ? 'true' : 'false'}
+                  onClick={() => {
+                    setSurface(!surface());
+                    wake();
+                  }}
+                >
+                  Surface
+                </button>
+                <button
+                  onClick={() => {
+                    setSurface(false);
+                    view?.localScale(false);
+                  }}
+                >
+                  Stations
+                </button>
+                <button
+                  onClick={() => {
+                    setSurface(false);
+                    view?.localScale(true);
+                  }}
+                >
+                  System
+                </button>
               </div>
             </Show>
             <Show when={solar()}>
@@ -810,7 +880,7 @@ export function ShipDeck() {
                 </button>
                 <button
                   aria-pressed={belt() ? 'true' : 'false'}
-                  title="Asteroid belt and landmarks"
+                  title="Asteroid belt and mining ports"
                   onClick={() => {
                     setBelt(!belt());
                     wake();
@@ -1065,10 +1135,21 @@ export function ShipDeck() {
             <div class="sd-nav-head">
               <Glyph name="radar" size={23} />
               <h2>In Reach</h2>
-              <span>{targets().length}</span>
+              <span>{visibleList()!.reachable.length}</span>
               <button aria-label="Close navigation" title="Collapse In Reach" onClick={() => navigation(false)}>
                 <Glyph name="close" />
               </button>
+            </div>
+            <div class="sd-filters">
+              <button aria-pressed={minesOnly() ? 'false' : 'true'} onClick={() => setMinesOnly(false)}>
+                All ports
+              </button>
+              <button aria-pressed={minesOnly() ? 'true' : 'false'} onClick={() => setMinesOnly(true)}>
+                Mining
+              </button>
+              <a href="/worlds/credits.txt" target="_blank" rel="noopener">
+                Map credits ↗
+              </a>
             </div>
             <div class="sd-columns">
               <small>Destination</small>
@@ -1076,10 +1157,11 @@ export function ShipDeck() {
               <small>Fuel</small>
             </div>
             <div class="sd-sites">
-              <For each={targets()} keyed={(row) => row.body.id}>
+              <For each={visibleList()!.reachable} keyed={(row) => row.body.id}>
                 {(row) => (
                   <button
                     class="sd-site"
+                    data-mine={!!beltSite(row().body.id)}
                     aria-pressed={row().body.id === s().target ? 'true' : 'false'}
                     onClick={() => select(row().body.id)}
                   >
@@ -1087,7 +1169,9 @@ export function ShipDeck() {
                       <Planet id={row().body.id} />
                       <span class="sd-site-name">
                         {row().body.name}
-                        <small>{orbitalPort(row().body.id, row().course.slot).name}</small>
+                        <small>
+                          {beltSite(row().body.id)?.ore ?? orbitalPort(row().body.id, row().course.slot).name}
+                        </small>
                       </span>
                     </strong>
                     <span>{duration(row().course.arrival - s().now)}</span>
@@ -1095,18 +1179,18 @@ export function ShipDeck() {
                   </button>
                 )}
               </For>
-              <Show when={list()!.pending.length}>
+              <Show when={visibleList()!.pending.length}>
                 <p class="sd-pending" role="status">
-                  Checking {list()!.pending.length} more…
+                  Checking {visibleList()!.pending.length} more…
                 </p>
               </Show>
-              <Show when={!targets().length && !list()!.pending.length}>
+              <Show when={!visibleList()!.reachable.length && !visibleList()!.pending.length}>
                 <p class="sd-pending">No transfers in reach. Try a different drive setting or a long coast.</p>
               </Show>
-              <Show when={list()!.blocked.length}>
+              <Show when={visibleList()!.blocked.length}>
                 <details class="sd-blocked">
-                  <summary>Out of reach ({list()!.blocked.length})</summary>
-                  <For each={list()!.blocked} keyed={(row) => row.body.id}>
+                  <summary>Out of reach ({visibleList()!.blocked.length})</summary>
+                  <For each={visibleList()!.blocked} keyed={(row) => row.body.id}>
                     {(row) => (
                       <p>
                         <b>{row().body.name}</b> {row().reason}
@@ -1316,16 +1400,36 @@ export function ShipDeck() {
               </button>
             </Show>
             <Show when={docked()}>
+              <Show when={s().mine}>
+                <button
+                  class="sd-secondary sd-mine"
+                  data-running={s().mine?.active && !s().paused}
+                  aria-haspopup="dialog"
+                  onClick={() => setMineOpen(true)}
+                >
+                  Mine
+                </button>
+              </Show>
               <button class="sd-secondary" disabled={!canRefuel()} onClick={refuel}>
                 {canRefuel() ? 'Refuel' : 'Tank full'}
               </button>
-              <button class="sd-primary" onClick={plot}>
-                Plot next course <Glyph name="right" />
+              <button class="sd-primary" aria-label="Plot next course" onClick={plot}>
+                {s().mine ? 'Plot' : 'Plot next course'} <Glyph name="right" />
               </button>
             </Show>
           </div>
           {resetButton()}
         </section>
+        <Show when={mineOpen() && s().mine}>
+          <MiningPanel
+            mine={s().mine!}
+            paused={s().paused}
+            rate={s().rate}
+            setRate={setRate}
+            operate={operate}
+            close={() => setMineOpen(false)}
+          />
+        </Show>
         <dialog
           ref={(el) => (resetDialog = el)}
           class="sd-reset-dialog"
@@ -1334,8 +1438,8 @@ export function ShipDeck() {
         >
           <h2 id="sd-reset-title">Reset Aurora’s flight?</h2>
           <p id="sd-reset-description">
-            This replaces your saved course, position and fuel in this browser. Aurora will start in Earth orbit with a
-            full tank and a new course plotted to the Moon. This can’t be undone.
+            This replaces your saved course, position, fuel and mining progress in this browser. Aurora will start in
+            Earth orbit with a full tank and a new course plotted to the Moon. This can’t be undone.
           </p>
           <div>
             <button class="sd-secondary" onClick={() => resetDialog.close()}>

@@ -1,11 +1,17 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { localHost } from '~/engine/ship-local';
 import type { DeckStatus } from '~/engine/ship-ports';
+import { beltSite } from '~/lib/flight/ship-belt';
 import { flyby } from '~/lib/flight/flyby';
 import { formatPeriod } from '~/lib/astro/format';
 import { Glyph } from '~/components/ui/icons';
 
-export function LocalOrbits(props: { status: DeckStatus; host: string; focus: (id: string) => void }) {
+export function LocalOrbits(props: {
+  status: DeckStatus;
+  surface: boolean;
+  host: string;
+  focus: (id: string) => void;
+}) {
   const s = () => props.status;
   const ring = createMemo(() => s().orbitFor(localHost(s(), props.host)));
   const [preview, setPreview] = createSignal(false);
@@ -34,11 +40,37 @@ export function LocalOrbits(props: { status: DeckStatus; host: string; focus: (i
             <For each={s().bodies.map((p) => p.body)}>{(body) => <option value={body.id}>{body.name}</option>}</For>
           </select>
         </label>
-        <span>
-          <b>{ring().family}</b> <span>01–08 · </span>
-          {ring().speed.toFixed(2)} km/s · {formatPeriod(ring().period / 86400)}
-        </span>
+        <Show
+          when={!props.surface}
+          fallback={
+            <span>
+              {beltSite(ring().host.id)?.ore ?? 'Diameter'} ·{' '}
+              {Math.round(2 * ring().host.radiusKm).toLocaleString('en-US')} km
+            </span>
+          }
+        >
+          <span>
+            <b>{ring().family}</b> <span>01–08 · </span>
+            {ring().speed.toFixed(2)} km/s · {formatPeriod(ring().period / 86400)}
+          </span>
+        </Show>
       </div>
+      <Show when={props.surface}>
+        <div class="so-legend so-source">
+          {['pallas', 'psyche'].includes(ring().host.id)
+            ? 'Illustrated terrain'
+            : ['ceres', 'vesta'].includes(ring().host.id)
+              ? 'Dawn mosaic'
+              : ring().host.id === 'mars'
+                ? 'Mars · MOLA relief'
+                : ring().host.id === 'moon'
+                  ? 'LRO · Lunar relief'
+                  : ring().host.id === 'earth'
+                    ? 'Blue Marble'
+                    : 'Solar System Scope'}
+          <b>Drag to rotate</b>
+        </div>
+      </Show>
       <div class="so-legend">
         <span>Aurora track</span>
         <Show

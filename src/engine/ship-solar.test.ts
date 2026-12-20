@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { sol } from '../data/sol';
+import { livingSol } from '../lib/world/system';
+import { beltSite } from '../lib/flight/ship-belt';
 import { AU_KM, J2000 } from '../lib/astro/constants';
 import { PULSE_RANGE } from '../lib/flight/sensors';
 import { FlightSimulation } from '../lib/flight/simulation';
@@ -12,14 +13,14 @@ import {
   SOLAR_FIT,
   SOLAR_MIN,
   SOLAR_MAX,
-  beltLandmarks,
   solarFrame,
   solarProjection,
   zoomCamera,
 } from './ship-solar';
 import { HULL_RANGE, tacticalProjection } from './ship-tactical';
 
-const snapshot = () => new Navigation(new FlightSimulation(sol, 'earth', J2000), () => {}, false).snapshot();
+const snapshot = () =>
+  new Navigation(new FlightSimulation(livingSol, 'earth', J2000), () => {}, false, 'moon', true).snapshot();
 
 it('hands off between adjacent camera levels at the zoom limits without bouncing back', () => {
   expect(zoomCamera('tactical', HULL_RANGE + 1)).toBe('tactical');
@@ -61,7 +62,7 @@ it('preserves the tactical rotation and projects the ecliptic in linear AU', () 
 
 it('fits the complete orbits of Mercury through Mars while grouping the Moon with Earth', () => {
   const s = snapshot();
-  const chart = solarFrame(s, 504, 504, SOLAR_FIT, 0.3);
+  const chart = solarFrame(s, 504, 504, SOLAR_FIT, 0.3, false);
   expect(chart.planets.map((p) => p.body.id)).toEqual(['mercury', 'venus', 'earth', 'mars']);
   for (const planet of chart.planets) {
     expect(planet.visible).toBe(true);
@@ -114,6 +115,9 @@ it('keeps worlds and the ship visible beyond the short radius on wide and tall d
   }
 });
 
+const beltLandmarks = (view: ReturnType<typeof solarFrame>) =>
+  view.planets.filter((p) => p.visible && beltSite(p.body.id)).map((p) => ({ ...p, name: p.body.name }));
+
 it('projects the four belt landmarks at the same scale and bearing as the planets, clipping offscreen ones', () => {
   const s = snapshot();
   const seen = new Set<string>();
@@ -121,8 +125,8 @@ it('projects the four belt landmarks at the same scale and bearing as the planet
     const angle = (i * Math.PI) / 6;
     const wide = solarFrame(s, 1440, 720, SOLAR_MAX, angle);
     const tall = solarFrame(s, 720, 1440, SOLAR_MAX, angle + Math.PI / 2);
-    const rotated = beltLandmarks(tall, s.jd);
-    for (const landmark of beltLandmarks(wide, s.jd)) {
+    const rotated = beltLandmarks(tall);
+    for (const landmark of beltLandmarks(wide)) {
       seen.add(landmark.name);
       const p = rotated.find(({ name }) => name === landmark.name)!;
       expect(p.x).toBeCloseTo(-landmark.y);
@@ -130,5 +134,5 @@ it('projects the four belt landmarks at the same scale and bearing as the planet
     }
   }
   expect([...seen].sort()).toEqual(['Ceres', 'Pallas', 'Psyche', 'Vesta']);
-  expect(beltLandmarks(solarFrame(s, 500, 500, SOLAR_MIN, 0), s.jd)).toHaveLength(0);
+  expect(beltLandmarks(solarFrame(s, 500, 500, SOLAR_MIN, 0))).toHaveLength(0);
 });
