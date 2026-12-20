@@ -1,7 +1,16 @@
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, zoomPrompt } from './ZoomNotice';
-import { emptyFreight, away, podKg, durationOf, type Order } from '~/lib/flight/ship-freight';
+import { away, onDeck, podKg, durationOf, type TradeRoute } from '~/lib/flight/ship-freight';
+import {
+  callSign,
+  emptyFleet,
+  petrels as shuttleIds,
+  replaceShuttle,
+  type Petrel,
+  type Request,
+} from '~/lib/flight/ship-dispatch';
+import type { ShuttleControls } from './FreightPanel';
 import { stopSite } from '~/engine/outposts/route';
 import { OutpostExplorer } from './OutpostExplorer';
 import { sites, type Site } from '~/engine/outposts/catalog';
@@ -198,25 +207,41 @@ export function ShipDeck() {
   const [refit, setRefit] = createSignal<OrbitalContact>();
   const [facility, setFacility] = createSignal<OrbitalContact>();
   const [outpost, setOutpost] = createSignal<Site>();
-  const [freight, setFreight] = createSignal(emptyFreight());
+  const [traffic, setTraffic] = createSignal(emptyFleet());
+  const [selected, selectPetrel] = createSignal<Petrel>(0);
   const [piloting, setPiloting] = createSignal(false);
-  const [shuttleRate, setShuttleRate] = createSignal(1);
-  const onRun = () => away(freight());
+  const [holdView, setHoldView] = createSignal(false);
+  const [rates, setRates] = createSignal([1, 1]);
+  const [dispatchOpen, setDispatchOpen] = createSignal(false);
+  const onRun = () => traffic().shuttles.some(away);
+  const assigned = () => traffic().shuttles.some((f) => away(f) || f.cargo);
+  const firstActive = (): Petrel => {
+    const [a, b] = traffic().shuttles;
+    return away(a) ? 0 : away(b) ? 1 : a.cargo ? 0 : b.cargo ? 1 : selected();
+  };
   function withCargo(fleet: ReturnType<typeof initialFlights>) {
-    const pods = freight().cargo?.pods;
-    return onRun() ? { ...fleet, petrelAway: true } : pods ? { ...fleet, pods } : fleet;
+    const [a, b] = traffic().shuttles;
+    return assigned()
+      ? { ...fleet, petrelAway: !onDeck(a), secondAway: !onDeck(b), pods: a.cargo?.pods, secondPods: b.cargo?.pods }
+      : fleet;
   }
   function openShuttle() {
+    selectPetrel(firstActive());
+    watchShuttle(false, firstActive());
+  }
+  function watchShuttle(hold: boolean, id = selected()) {
     if (preview()) cancel();
     if (mode() === 'speed' || mode() === 'course') camera('ship');
-    visit(stopSite(freight().at) ?? sites[0], true);
+    setHoldView(hold);
+    visit(stopSite(traffic().shuttles[id].at) ?? sites[0], true);
   }
   function visit(site?: Site, fly = false) {
-    if (piloting() && session.freight.job) store.write(session, atMs);
+    if (piloting() && onRun()) store.write(session, atMs);
     setPiloting(fly);
+    if (!fly) setHoldView(false);
     setOutpost(site);
     setPanel(false);
-    if (!site && !facility()) canvas.focus({ preventScroll: true });
+    if (!site && !facility() && !inside()) canvas.focus({ preventScroll: true });
     wake();
   }
   const [inside, setInside] = createSignal<InteriorFocus>();
@@ -248,7 +273,7 @@ export function ShipDeck() {
         snapshot()?.preview ? 0 : (snapshot()?.burn ?? 0),
         exercise() && exercise()!.time < drillDuration ? exercise()!.weapon : undefined,
       ),
-      ...(piloting() && freight().job?.order.kind === 'fly' ? { petrels: true } : {}),
+      ...(traffic().shuttles.some((f) => !!f.job) ? { petrels: true } : {}),
     }),
     {
       equals: (a, b) => a.burn === b.burn && a.weapon === b.weapon && a.eagles === b.eagles && a.petrels === b.petrels,
@@ -264,36 +289,76 @@ export function ShipDeck() {
     );
   }
   function commitFreight() {
-    setFreight(session.freight);
+    setTraffic(session.fleet);
     refresh();
   }
-  function sendShuttle(order: Order) {
+  function sendShuttle(order: Request | TradeRoute) {
     if (shuttleHold()) return;
     settle();
-    if (!session.dispatchFreight(order)) return;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches && session.freight.job)
-      session.freight.job.paused = true;
-    setPiloting(true);
+    const id = selected();
+    if (!session.dispatchFreight(order, id)) return;
+    const job = session.fleet.shuttles[id].job;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches && job) job.paused = true;
+    if (outpost()) {
+      setPiloting(true);
+      if ('mode' in order || order.kind === 'fly') setHoldView(false);
+    }
     commitFreight();
   }
-  function shuttlePlayback(action: 'toggle' | 'finish' | 'clearance') {
-    const f = session.freight;
+  function shuttlePlayback(action: 'toggle' | 'finish' | 'clearance' | 'recall' | 'stop') {
+    const id = selected(),
+      f = session.fleet.shuttles[id];
     if (!f.job || shuttleHold()) return;
     settle();
-    if (action === 'clearance') {
-      session.freight = { ...f, job: { ...f.job, manual: !f.job.manual } };
-    } else
-      session.freight = {
-        ...f,
-        job: {
-          ...f.job,
-          manual: action === 'finish' ? false : f.job.manual,
-          paused: action === 'toggle' && !f.job.paused,
-        },
-      };
-    if (action === 'finish') session.advanceShuttle(durationOf(f.job.order));
+    const job = { ...f.job };
+    let route = f.route,
+      recall = f.recall;
+    if (action === 'stop' || action === 'recall') {
+      route = undefined;
+      recall = action === 'recall';
+    } else if (action === 'clearance') job.manual = !job.manual;
+    else if (action === 'toggle') job.paused = !job.paused;
+    else {
+      job.paused = false;
+      job.manual = false;
+    }
+    session.fleet = replaceShuttle(session.fleet, id, { ...f, route, recall, job });
+    if (action === 'finish') {
+      session.advanceShuttle(durationOf(job.order), id);
+      const next = session.fleet.shuttles[id].job;
+      if (next && f.job.paused) next.paused = true;
+    }
     commitFreight();
   }
+  const shuttle = (): ShuttleControls => ({
+    fleet: traffic(),
+    id: selected(),
+    state: traffic().shuttles[selected()],
+    mining: session.mining,
+    piloting: piloting(),
+    secured: secured(flights(), 'petrels'),
+    holdView: holdView(),
+    rate: rates()[selected()],
+    hold: shuttleHold(),
+    order: sendShuttle,
+    playback: shuttlePlayback,
+    speed: (n) => setRates(rates().map((old, i) => (i === selected() ? n : old))),
+    select: (id) => {
+      selectPetrel(id);
+      wake();
+    },
+    show: (value) => {
+      setPiloting(value);
+      setHoldView(false);
+      wake();
+    },
+    inspect: (hold) => {
+      if (outpost()) {
+        setHoldView(hold);
+        wake();
+      } else watchShuttle(hold);
+    },
+  });
   const grid = createMemo(() => distribute(plant(), loads()));
   function showSystems(id: SystemId = 'r1', notice?: string) {
     setPanel(false);
@@ -453,6 +518,7 @@ export function ShipDeck() {
     setMenuOpen(false);
     view?.cancelZoom();
     setInside(target);
+    setDispatchOpen(false);
     if (!target) canvas.focus({ preventScroll: true });
     wake();
   }
@@ -470,7 +536,7 @@ export function ShipDeck() {
   }
   function dispatch(craft: Craft) {
     if (!canLaunch()) return;
-    if (craft === 'petrels' && (onRun() || freight().cargo)) return openShuttle();
+    if (craft === 'petrels' && assigned()) return openShuttle();
     if (blocked(flightHold(plant(), loads(), craft))) return;
     const flight = flights()[craft];
     setPanel(false);
@@ -629,11 +695,19 @@ export function ShipDeck() {
         return;
       } else if (craft && secured(fleet, craft)) setWatching(craft === 'eagles' ? 'petrels' : 'eagles');
     }
-    const runningShuttle = piloting() && session.freight.job && !session.freight.job.paused && !shuttleHold();
+    // Both craft keep flying while the bridge, decks or sister ship are in view.
+    const runningShuttle = session.fleet.shuttles.some((f) => f.job && !f.job.paused) && !shuttleHold();
     if (runningShuttle) {
-      session.advanceShuttle(dt * shuttleRate());
-      setFreight(session.freight);
-      if (!session.freight.job || session.freight.job.paused) commitFreight();
+      let checkpoint = false;
+      for (const id of shuttleIds) {
+        const job = session.fleet.shuttles[id].job;
+        if (!job || job.paused) continue;
+        session.advanceShuttle(dt * rates()[id], id);
+        const next = session.fleet.shuttles[id].job;
+        checkpoint ||= !next || next.paused || next.order !== job.order;
+      }
+      if (checkpoint) commitFreight();
+      else setTraffic(session.fleet);
     }
     const moving =
       active !== 'speed' &&
@@ -884,8 +958,9 @@ export function ShipDeck() {
     if (!fresh) return;
     session.nav.stopWorker();
     session = fresh;
-    setFreight(session.freight);
-    setShuttleRate(1);
+    setTraffic(session.fleet);
+    setRates([1, 1]);
+    selectPetrel(0);
     setPlant(session.systems);
     atMs = now;
     last = 0;
@@ -930,7 +1005,7 @@ export function ShipDeck() {
   onSettled(() => {
     atMs = Date.now();
     session = store.open(navigationUpdated, atMs);
-    setFreight(session.freight);
+    setTraffic(session.fleet);
     setPlant(session.systems);
     // Equipment ticks even while the course is held at the dock.
     const watch = window.setInterval(() => {
@@ -1188,22 +1263,9 @@ export function ShipDeck() {
         {(site) => (
           <OutpostExplorer
             initial={site()}
-            shuttle={{
-              state: freight(),
-              mining: session.mining,
-              piloting: piloting(),
-              rate: shuttleRate(),
-              hold: shuttleHold(),
-              order: sendShuttle,
-              playback: shuttlePlayback,
-              speed: setShuttleRate,
-              show: (value) => {
-                setPiloting(value);
-                wake();
-              },
-            }}
+            shuttle={shuttle()}
             status={s()}
-            back={facility() ? 'Facilities' : navigating() ? 'Navigation' : 'Aurora'}
+            back={inside() ? 'Dispatch' : facility() ? 'Facilities' : navigating() ? 'Navigation' : 'Aurora'}
             exit={() => visit()}
             mount={mountInterior}
             wake={wake}
@@ -1247,9 +1309,12 @@ export function ShipDeck() {
           wake={wake}
         />
       </Show>
-      <Show when={!!inside()}>
+      <Show when={!!inside() && !outpost()}>
         <InteriorExplorer
           focus={inside()!}
+          shuttle={shuttle()}
+          dispatchOpen={dispatchOpen()}
+          setDispatchOpen={setDispatchOpen}
           status={s()}
           flights={canLaunch() ? withCargo(flights()) : securedFlights}
           launchable={canLaunch()}
@@ -1705,10 +1770,15 @@ export function ShipDeck() {
                         <span>{plant().wing === 'eagle' ? '4 Eagles' : '4 ' + wingName[plant().wing]}</span>
                       </button>
                       <button onClick={openShuttle} class="sd-freight-button">
-                        <Glyph name="rocket" size={16} /> {onRun() ? 'Track Petrel 01' : 'Cargo shuttle'}{' '}
-                        <span>{freight().cargo ? freight().cargo!.pods * podKg + ' kg' : 'Trade'}</span>
+                        <Glyph name="rocket" size={16} />{' '}
+                        {onRun() ? 'Track ' + callSign(firstActive()) : 'Cargo shuttle'}{' '}
+                        <span>{onRun() ? traffic().shuttles.filter(away).length + ' active' : 'Trade'}</span>
                       </button>
-                      <Show when={!onRun() && !freight().cargo}>
+                      <button onClick={() => watchShuttle(true)}>
+                        <Glyph name="layers" size={16} /> Cargo hold{' '}
+                        <span>{traffic().hold.filter(Boolean).length * podKg} kg</span>
+                      </button>
+                      <Show when={!assigned()}>
                         <button onClick={() => dispatch('petrels')}>
                           <Glyph name="rocket" size={16} /> {flightLabel(flights(), 'petrels')}
                           <span>2 Petrels</span>

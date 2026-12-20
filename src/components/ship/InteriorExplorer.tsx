@@ -1,4 +1,6 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import { DispatchPanel, TrafficBoard } from './DispatchPanel';
+import type { ShuttleControls } from './FreightPanel';
 import { ZoomButton, ZoomNotice } from './ZoomNotice';
 import type { ZoomHint } from '~/engine/ship-zoom';
 import { Glyph } from '~/components/ui/icons';
@@ -44,6 +46,9 @@ const actions: Record<Action, string> = {
 };
 type InteriorProps = {
   focus: InteriorFocus;
+  shuttle: ShuttleControls;
+  dispatchOpen: boolean;
+  setDispatchOpen: (open: boolean) => void;
   status: DeckStatus;
   flights: Flights;
   launchable: boolean;
@@ -160,10 +165,18 @@ export function InteriorExplorer(props: InteriorProps) {
       if (e.target instanceof Element && e.target.closest('dialog')) return;
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (query()) setQuery('');
+        if (props.dispatchOpen) props.setDispatchOpen(false);
+        else if (query()) setQuery('');
         else go(parentOf(f()));
       }
-      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey
+      )
+        return;
       if (e.key === 'Home') controls?.reset();
       if (e.target !== canvas && ['=', '+', '-'].includes(e.key))
         controls?.zoom(e.key === '-' ? 'out' : 'in', e.repeat);
@@ -285,6 +298,9 @@ export function InteriorExplorer(props: InteriorProps) {
             </For>
           </div>
         </Show>
+        <Show when={props.dispatchOpen}>
+          <TrafficBoard shuttle={props.shuttle} />
+        </Show>
         <ZoomNotice hint={hint()} />
         <div class="ai-tools" role="group" aria-label="Interior camera">
           <ZoomButton direction="out" zoom={(direction) => controls?.zoom(direction)} />
@@ -318,7 +334,7 @@ export function InteriorExplorer(props: InteriorProps) {
           </button>
         </Show>
       </div>
-      <aside class="ai-index" aria-label="Ship directory">
+      <aside class="ai-index" hidden={props.dispatchOpen} aria-label="Ship directory">
         <div class="ai-info">
           <small>
             {engineeringSpace(f())
@@ -329,6 +345,11 @@ export function InteriorExplorer(props: InteriorProps) {
           </small>
           <h2>{title()}</h2>
           <p>{duty()?.purpose ?? caption()}</p>
+          <Show when={!query() && (onBridge() || deck().id === 'F' || action() === 'shuttle')}>
+            <button class="ai-jump pf-open" onClick={() => props.setDispatchOpen(true)}>
+              <Glyph name="layers" size={16} /> Trade routes &amp; cargo <Glyph name="right" size={14} />
+            </button>
+          </Show>
           <Show when={!query()}>
             <button
               class="ai-system"
@@ -523,6 +544,24 @@ export function InteriorExplorer(props: InteriorProps) {
           </For>
         </div>
       </aside>
+      <Show when={props.dispatchOpen}>
+        <aside class="ai-index pf-office" aria-label="Petrel dispatch">
+          <div class="ai-info">
+            <button class="pf-back" onClick={() => props.setDispatchOpen(false)}>
+              <Glyph name="left" size={14} />
+              {title()}
+            </button>
+            <h2>Petrel dispatch</h2>
+          </div>
+          <DispatchPanel
+            shuttle={props.shuttle}
+            elapsed={props.status.state.elapsed}
+            initial="tranquility"
+            bridge
+            startHold={deck().id === 'F'}
+          />
+        </aside>
+      </Show>
     </section>
   );
 }

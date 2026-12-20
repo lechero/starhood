@@ -6,6 +6,7 @@ import {
   type Freight,
   type Stop,
 } from '../../lib/flight/ship-freight';
+import type { Petrel } from '../../lib/flight/ship-dispatch';
 import { shuttlePadZ } from '../aurora/sortie';
 import { podX, rackHeight } from '../aurora/pod-rack';
 import { metresPerUnit } from '../aurora/profile';
@@ -18,14 +19,19 @@ export const atPort = (id: Stop) => {
   return !!s && inOrbit(s);
 };
 export const gearHeight = 1.868 * metresPerUnit;
-export const berth = (at: Stop) =>
+export const padSpacing = 90;
+export const berth = (at: Stop, id: Petrel = 0) =>
   at === 'aurora'
-    ? { x: 21.3 * metresPerUnit, y: -5.8 * metresPerUnit, z: shuttlePadZ * metresPerUnit - gearHeight }
-    : { x: 0, y: atPort(at) ? -176 : -116, z: atPort(at) ? 16 : 1.6 };
+    ? {
+        x: 21.3 * metresPerUnit,
+        y: (id === 0 ? -5.8 : 5.8) * metresPerUnit,
+        z: shuttlePadZ * metresPerUnit - gearHeight,
+      }
+    : { x: 0, y: (atPort(at) ? -176 : -116) - id * padSpacing, z: atPort(at) ? 16 : 1.6 };
 
 // Coordinates are relative to the contact plane, in metres. Clear the
 // gun line or terminal cranes vertically before translating across them.
-export function routePose(f: Freight) {
+export function routePose(f: Freight, id: Petrel = 0) {
   const job = f.job,
     fly = job?.order.kind === 'fly' ? job.order : null;
   const t = fly && job ? job.time : 0;
@@ -44,7 +50,7 @@ export function routePose(f: Freight) {
   const tilt = thrust * (1 - ramp(u, 0.43, 0.78)) * (landing ? 1 + 0.36 * Math.sin(approach * Math.PI) : 1);
   const gear = 1 - ramp(u, 0.22, 0.46);
   const x = sign * leave * leave * 1670;
-  const y = -Math.sin(approach * Math.PI) * (at === 'aurora' ? 106 : 55);
+  const y = Math.sin(approach * Math.PI) * (at === 'aurora' ? (id === 0 ? -106 : 106) : -55);
   const pitch = sign * (0.27 * Math.sin(approach * Math.PI) + 0.1 * rise);
   const yaw = -0.32 * Math.sin(Math.PI * approach);
   function label() {
@@ -52,6 +58,8 @@ export function routePose(f: Freight) {
       if (at === 'aurora') return 'On the apron';
       return atPort(at) ? 'Docked' : 'Landed';
     }
+    if (job.order.kind === 'withdraw') return 'Loading from hold';
+    if (job.order.kind === 'stow') return 'Stowing on F deck';
     if (job.order.kind === 'load') return 'Loading cargo';
     if (job.order.kind === 'sell') return 'Unloading cargo';
     if (awaitingClearance(f)) return 'Holding for clearance';

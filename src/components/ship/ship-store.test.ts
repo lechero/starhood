@@ -174,9 +174,9 @@ it('resumes a real shuttle trip across reloads, holds Aurora until recovery and 
   first.write(session, 1000);
   const checkpoint = store();
   const fresh = checkpoint.open(() => {}, 900000);
-  expect(fresh.freight.job?.time).toBe(11);
+  expect(fresh.fleet.shuttles[0].job?.time).toBe(11);
   fresh.advanceShuttle(14);
-  expect(fresh.freight.at).toBe('quarry');
+  expect(fresh.fleet.shuttles[0].at).toBe('quarry');
   expect(fresh.dispatchFreight({ kind: 'load', own: false, pods: 4 })).toBe(true);
   fresh.advanceShuttle(13);
   expect(fresh.dispatchFreight({ kind: 'fly', to: 'gateway' })).toBe(true);
@@ -186,9 +186,9 @@ it('resumes a real shuttle trip across reloads, holds Aurora until recovery and 
   checkpoint.write(fresh, 900000);
   const last = store();
   const restored = last.open(() => {}, 950000);
-  expect(restored.freight.earned).toBe(0);
+  expect(restored.fleet.shuttles[0].earned).toBe(0);
   restored.advanceShuttle(1);
-  expect(restored.freight.earned).toBe(1200);
+  expect(restored.fleet.shuttles[0].earned).toBe(1200);
   expect(restored.nav.execute()).toBe(false);
   expect(restored.dispatchFreight({ kind: 'fly', to: 'aurora' })).toBe(true);
   expect(restored.nav.execute()).toBe(false);
@@ -196,5 +196,39 @@ it('resumes a real shuttle trip across reloads, holds Aurora until recovery and 
   expect(restored.nav.execute()).toBe(true);
   expect(restored.dispatchFreight({ kind: 'fly', to: 'ice' })).toBe(false);
   const reset = last.reset(() => {}, 1000000);
-  expect(reset?.freight).toMatchObject({ at: 'aurora', earned: 0, job: null, cargo: null });
+  expect(reset?.fleet.shuttles[0]).toMatchObject({ at: 'aurora', earned: 0, job: null, cargo: null });
+});
+
+it('upgrades the lead flight, saves both routes in progress and holds departure until both recover', () => {
+  const first = setup();
+  const store = first.store(),
+    session = store.open(() => {}, 1000);
+  session.dispatchFreight({ kind: 'fly', to: 'ice' });
+  session.advanceShuttle(3);
+  store.write(session, 1000);
+  const old = JSON.parse(first.storage.getItem()!);
+  old.freight = old.fleet.shuttles[0];
+  delete old.fleet;
+  const upgraded = setup(JSON.stringify(old));
+  const log = upgraded.store(),
+    live = log.open(() => {}, 2000);
+  expect(live.fleet.shuttles[0]).toMatchObject(old.freight);
+  expect(live.fleet.shuttles[1].at).toBe('aurora');
+  expect(
+    live.dispatchFreight({ mode: 'collect', runs: 1, source: 'quarry', port: 'selene', pods: 4, own: false }, 1),
+  ).toBe(true);
+  live.advanceShuttle(22);
+  live.dispatchFreight({ kind: 'fly', to: 'aurora' });
+  live.advanceShuttle(25);
+  for (const dt of [25, 13, 25, 11]) live.advanceShuttle(dt, 1);
+  expect(live.nav.execute()).toBe(false);
+  log.write(live, 3000);
+  const restored = upgraded.store().open(() => {}, 999999);
+  expect(restored.fleet.shuttles[1].job).toMatchObject({ order: { kind: 'stow' }, time: 11 });
+  expect(restored.fleet.hold.filter(Boolean)).toHaveLength(0);
+  expect(restored.nav.execute()).toBe(false);
+  restored.advanceShuttle(10, 1);
+  expect(restored.fleet.hold.filter(Boolean)).toHaveLength(4);
+  expect(restored.nav.execute()).toBe(true);
+  expect(upgraded.report).not.toHaveBeenCalledWith(expect.stringMatching(/restore/));
 });

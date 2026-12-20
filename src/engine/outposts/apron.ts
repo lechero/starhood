@@ -1,11 +1,11 @@
 import { Group } from 'three';
 import { podRack, podX } from '../aurora/pod-rack';
 import { inOrbit, type Site } from './catalog';
-import { berth } from './route';
+import { berth, padSpacing } from './route';
 import { Parts, sides, hull, dark, white, cyan, blue, black, red, gold, silver, sun } from './parts';
 
 // Freight uses its own pad. Keep the Swift field and both ferry lanes open.
-export function apron(site: Site) {
+export function apron(site: Site, twin = false) {
   const p = new Parts(),
     trim = site.color;
   const { x, y, z } = berth(site.id);
@@ -62,6 +62,17 @@ export function apron(site: Site) {
   }
   const root = p.build('Freight berth 02');
   root.position.set(x, y, z);
+  if (twin) {
+    const second = root.clone();
+    second.name = 'Freight berth 03';
+    second.position.set(0, -padSpacing, 0);
+    const link = new Parts();
+    for (const s of sides) {
+      link.box(s * 24, -39, -1.6, 8, 15, 2.4, blue);
+      link.box(s * 24, -39, -0.3, 1, 15, 0.22, cyan, 0, true);
+    }
+    root.add(second, link.build('Freight crosswalk'));
+  }
   return root;
 }
 
