@@ -1,6 +1,5 @@
 import { For, Show } from 'solid-js';
-import { Glyph } from '~/components/ui/icons';
-import { ports, position, priority, type Patrol } from '~/lib/game/patrol';
+import { ports, type Patrol } from '~/lib/game/patrol';
 import { planetMap } from '~/lib/astro/planet-map';
 import type { Layout } from '~/lib/game/layout';
 
@@ -51,15 +50,9 @@ export function Radar(props: { game: Patrol; open: () => void }) {
           <path d="m111 32 5 5-5 5-5-5Z" stroke="#ffca70" stroke-width="2" />
         </Show>
         <For each={props.game.contacts} keyed={false}>
-          {(c, i) => (
+          {(c) => (
             <Show when={c().health}>
-              <circle
-                cx={position(i, props.game.contacts.length).x * 1.6}
-                cy={position(i, props.game.contacts.length).y * 1.6}
-                r="3"
-                fill="#ff695d"
-                stroke="none"
-              />
+              <circle cx={c().x * 1.6} cy={c().y * 1.6} r="3" fill="#ff695d" stroke="none" />
             </Show>
           )}
         </For>
@@ -141,71 +134,6 @@ export function Navigation(props: ChartProps & { select: (id: number) => void })
               <small>{props.game.save.home === i() ? 'Origin' : '+' + port.reward + ' CR'}</small>
             </span>
           </button>
-        )}
-      </For>
-    </section>
-  );
-}
-
-export function Tactical(props: ChartProps & { shoot: (id: number) => void }) {
-  const count = () => props.game.contacts.length;
-  const at = (i: number) => position(i, count());
-  const shot = () => props.game.shot;
-  const hit = () => props.game.hit;
-  return (
-    <section
-      class="gm-chart gm-tactical"
-      aria-label="Defense perimeter"
-      style={{ width: props.box.size + 'px', top: props.box.y + 'px' }}
-    >
-      <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width=".18" aria-hidden="true">
-        <circle cx="50" cy="50" r="49" stroke-dasharray=".22 1.063" stroke-width="1.3" />
-        <circle cx="50" cy="50" r="47" />
-        <circle cx="50" cy="50" r="32" />
-        <circle cx="50" cy="50" r="16" stroke-dasharray="1 1" />
-        <path d="M50 0v34m0 32v34M0 50h34m32 0h34" />
-        <Show when={shot() && shot()!.age < 0.4}>
-          <line
-            x1="50"
-            y1="50"
-            x2={at(shot()!.id).x}
-            y2={at(shot()!.id).y}
-            stroke="#a9ffff"
-            stroke-width=".8"
-            opacity={1 - shot()!.age * 2.5}
-          />
-        </Show>
-        <Show when={hit() && hit()!.age < 0.45}>
-          <line x1={at(hit()!.id).x} y1={at(hit()!.id).y} x2="50" y2="50" stroke="#ff7461" stroke-width=".6" />
-          <circle cx="50" cy="50" r="14" fill="#5ed5ff33" stroke="#91eaff" stroke-width=".8" />
-        </Show>
-      </svg>
-      <Show when={props.fallback}>
-        <div class="gm-standby">
-          <Insignia />
-        </div>
-      </Show>
-      <For each={props.game.contacts} keyed={false}>
-        {(c, i) => (
-          <div class="gm-lock" style={{ left: at(i).x + '%', top: at(i).y + '%' }}>
-            <Show when={c().health}>
-              <button
-                aria-label={'Fire at raider ' + (i + 1)}
-                data-priority={priority(props.game)?.id === i}
-                onClick={() => props.shoot(i)}
-              >
-                <Show when={props.fallback}>
-                  <Glyph name="ship" />
-                </Show>
-                <span>
-                  {c().health > 1 ? '◆◆' : '◆'} {c().firesIn.toFixed(1)} s
-                </span>
-              </button>
-            </Show>
-            <Show when={shot()?.id === i && shot()!.age < 0.6}>
-              <i class="gm-impact" />
-            </Show>
-          </div>
         )}
       </For>
     </section>
