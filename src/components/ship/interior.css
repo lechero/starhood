@@ -137,3 +137,13 @@
   .ai-list { flex-basis:76px; }
   .ai-scrub { margin-bottom:6px; }
 }
+.ai-facility select { cursor:pointer; padding:6px; border-radius:6px; border:1px solid var(--line); background:#102338; color:white; }
+.ai-facility .ai-list b { display:grid; place-items:center; }
+.ai-facility .ai-list b svg { color:inherit; }
+@media (max-width:610px) {
+  .ai-facility .ai-list b { display:none; }
+  .ai-facility .ai-list span { font-size:12px; }
+  .ai-facility .ai-header nav button { display:none; }
+  .ai-facility .ai-header strong::before { display:none; }
+  .ai-facility .ai-info>small { letter-spacing:.04em; }
+}

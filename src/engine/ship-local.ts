@@ -5,7 +5,8 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { norm } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import { orbit } from './orbit-path';
-import { orbitalPort, type DeckStatus } from './ship-ports';
+import { designFor, hasModule, facilityKey, facilityPositions, supportRadius } from './facilities';
+import { type DeckStatus } from './ship-ports';
 import type { MapHit } from './ship-rendezvous';
 import { solarProjection } from './ship-solar';
 import { berthTrail, bodyTrack, circularTrack } from './ship-tracks';
@@ -33,7 +34,9 @@ export function localFrame(
   const companion = id === 'earth' ? 'moon' : id === 'moon' ? 'earth' : null;
   const sites = s.bodies.filter(({ body }) => body.id === id || body.id === companion);
   const radius = Math.max(30, Math.min(width, height) / 2 - 12);
-  const near = ring.radius * 1.35;
+  const facilities = facilityPositions(s, ring);
+  const outer = facilities.some(({ port }) => (port.slot ?? 0) >= 8);
+  const near = ring.radius * (outer ? 1.72 : 1.35);
   const moons = ring.moons.filter((m) => m.body.id !== 'moon');
   const far = companion
     ? 505000
@@ -79,7 +82,7 @@ export function localFrame(
     c?.target === id && s.state.elapsed < c.arrival
       ? project(subtract(c.samples.at(-1)!.position, c.targetPath.at(-1)!))
       : null;
-  return { id, ring, project, planets, moons, radius, reach, fix, edge, ship, size, arrival };
+  return { id, ring, facilities, outer, project, planets, moons, radius, reach, fix, edge, ship, size, arrival };
 }
 
 type LocalFrame = ReturnType<typeof localFrame>;
@@ -203,7 +206,11 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
   const resolved = r > 45;
   if (resolved) {
     path(circularTrack(ring.slots[0], ring.slots[2], 1), '#a6cbf582', 1.4);
-    if (id === 'earth' && s.departure?.port.slot === null)
+    if (frame.outer) {
+      const basis = (i: number) => ring.slots[i].map((v) => v * supportRadius) as Vec3;
+      path(circularTrack(basis(0), basis(2), 1), '#8facc582', 1, [4, 6]);
+    }
+    if (id === 'earth')
       path(circularTrack([ring.radius, 0, 0], [0, ring.radius, 0], 1), '#6be3cc61');
   }
   path(future, cyan, 1.7, [5, 5]);
@@ -248,12 +255,21 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
   const active =
     s.destination?.port.id === id ? s.destination.port : s.departure?.port.id === id ? s.departure.port : null;
   if (resolved) {
-    const ports = ring.slots.map((v, slot) => ({ ...project(v), slot: slot as number | null }));
-    if (id === 'earth' && s.departure?.port.slot === null)
-      ports.push({ ...project(subtract(s.departure.position, ring.position)), slot: null });
+    const ports = frame.facilities.map(({ port, offset }) => ({ ...project(offset), port, slot: port.slot }));
     for (const p of ports) {
       const selected = p.slot === active?.slot;
-      const color = selected ? mint : '#c8ddf5';
+      const design = designFor(p.port);
+      const yard = hasModule(p.port, 'slips') || hasModule(p.port, 'cradle');
+      const color = selected
+        ? mint
+        : yard
+          ? amber
+          : design === 'research'
+            ? '#d8afff'
+            : design === 'depot'
+              ? '#75e5c2'
+              : '#c8ddf5';
+      hits.push({ id: facilityKey(p.port), x: p.x, y: p.y, w: 24, h: 24 });
       ctx.fillStyle = '#081526';
       ctx.strokeStyle = color;
       ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
@@ -261,6 +277,9 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
       ctx.fillStyle = color;
       ctx.fillRect(p.x - 8, p.y - 2, 4, 4);
       ctx.fillRect(p.x + 4, p.y - 2, 4, 4);
+      if (yard) {
+        for (const sign of [-1, 1]) ctx.fillRect(p.x + sign * 7 - 1, p.y - 6, 2, 12);
+      } else if (design === 'research') arc(p, 7, color);
       if (selected) arc(p, 10, mint);
     }
     if (arrival) {
@@ -274,11 +293,19 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
       label(arrival, 'Dock fix', amber, 12);
     }
     for (const p of ports.sort((a, b) => Number(b.slot === active?.slot) - Number(a.slot === active?.slot))) {
-      const name = orbitalPort(id, p.slot).name;
+      const name = p.port.name;
       const selected = p.slot === active?.slot;
       if (selected && berth && s.local?.range === 0) continue;
-      if (selected || r > 80)
-        label(p, selected ? name : name.split(' ')[1], selected ? mint : '#b8cce8', selected ? 13 : 8);
+      if (selected || r > 80) {
+        const before = labels.length;
+        label(
+          p,
+          selected || p.slot === null || p.slot >= 8 ? name : name.split(' ').at(-1)!,
+          selected ? mint : '#c8ddf5',
+          selected ? 13 : 10,
+        );
+        if (labels.length > before) hits.push({ id: facilityKey(p.port), ...labels.at(-1)! });
+      }
     }
   }
   if (neighbour) {

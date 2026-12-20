@@ -25,7 +25,7 @@ const actions: Record<Action, string> = {
   course: 'Review course',
   wing: 'Launch fighters',
   shuttle: 'Launch shuttles',
-  drill: 'Run railgun drill',
+  drill: 'Run weapons drill',
   bays: 'Inspect exterior bays',
   preview: 'Preview course',
 };
@@ -33,6 +33,7 @@ type InteriorProps = {
   focus: InteriorFocus;
   status: DeckStatus;
   flights: Flights;
+  launchable: boolean;
   go: (target?: InteriorFocus) => void;
   act: (action: Action) => void;
   mount: (render?: InteriorFrame) => void;
@@ -93,7 +94,12 @@ export function InteriorExplorer(props: InteriorProps) {
       : a === 'preview' && props.status.previewPlaying
         ? 'Pause preview'
         : actions[a];
-  const can = (a: Action) => (a === 'course' || a === 'preview' ? !!props.status.course : true);
+  const can = (a: Action) =>
+    a === 'wing' || a === 'shuttle'
+      ? props.launchable
+      : a === 'course' || a === 'preview'
+        ? !!props.status.course
+        : true;
   const command = (): Action =>
     action() === 'preview' && !props.status.planning ? 'navigation' : (action() ?? 'navigation');
   function activate() {
@@ -298,7 +304,12 @@ export function InteriorExplorer(props: InteriorProps) {
                 )}
               </Show>
               <button class="ai-action" disabled={!can(command())} onClick={activate}>
-                {can(command()) ? actionName(command()) : 'No course plotted'} <Glyph name="right" size={16} />
+                {can(command())
+                  ? actionName(command())
+                  : command() === 'wing' || command() === 'shuttle'
+                    ? 'Secured for transit'
+                    : 'No course plotted'}{' '}
+                <Glyph name="right" size={16} />
               </button>
             </Show>
           </Show>

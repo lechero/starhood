@@ -8,9 +8,9 @@ import { driveOffsets } from './shell';
 
 export function makeAurora(dot: Texture) {
   const registry = registryPaint();
-  const drill = makeDrill(dot);
   const ship = new Group();
-  const hull = new Mesh(explorerGeometry(), auroraMaterial(registry));
+  const hull = new Mesh(explorerGeometry(true), auroraMaterial(registry));
+  const drill = makeDrill(dot, hull.material);
   const symbol = new Mesh(explorerSymbol(), hull.material);
   symbol.visible = false;
   hull.name = 'UES Aurora · CV-01';
@@ -19,7 +19,7 @@ export function makeAurora(dot: Texture) {
   return {
     ship,
     chart(small: boolean) {
-      hull.visible = craft.root.visible = !small;
+      hull.visible = craft.root.visible = drill.battery.visible = !small;
       symbol.visible = small;
     },
     engines: driveOffsets,
