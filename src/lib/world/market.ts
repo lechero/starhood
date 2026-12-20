@@ -6,7 +6,6 @@ import { availableDeltaV, propellant, fuelAt } from '../flight/fuel';
 import {
   NoCourseError,
   planCourse,
-  resumeStationCourse,
   stationAt,
   type Course,
   type Order,
@@ -34,6 +33,7 @@ import { bestHaul } from './haul';
 import { FLEET_LIMIT, HULLS, hasYard, hullPrice, routeIssue, type FleetCommand } from './fleet';
 import { addLog, type Career, type OwnedShip } from './career';
 import { PORTS, type PortId } from './ports';
+import { resumeSaved } from './saved-course';
 import { livingSol } from './system';
 import {
   availableOre,
@@ -199,7 +199,7 @@ export class LivingMarket extends Exchange {
   private restore(s: Broadcast, plan: Trip) {
     s.from = terminalIndex(plan.from);
     s.to = terminalIndex(plan.to);
-    s.course = resumeStationCourse(this.cursor, this.order(s, plan.to, plan.at, plan.drive, plan.longCoast), plan);
+    s.course = resumeSaved(this.cursor, this.order(s, plan.to, plan.at, plan.drive, plan.longCoast), plan);
   }
 
   private snapshot(): TradeSave {

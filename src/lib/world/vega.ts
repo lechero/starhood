@@ -12,7 +12,6 @@ import { DRIVE_SETTINGS } from '../flight/controls';
 import {
   NoCourseError,
   planCourse,
-  resumeStationCourse,
   sampleCourse,
   stationAt,
   type Course,
@@ -21,6 +20,7 @@ import {
 import { Propagator } from '../flight/propagator';
 import { VEGA, VEGA_TANK_KG, berthAt, lendVega, type VegaLoan } from './bridge';
 import { addLog, type Career } from './career';
+import { resumeSaved } from './saved-course';
 import { PORTS, PORT_IDS, type PortId } from './ports';
 import { NAVY } from './service';
 import { livingSol } from './system';
@@ -182,7 +182,7 @@ export function vegaCourse(loan: VegaLoan): Course | null {
   if (!trip) return null;
   const gravity = new Propagator(livingSol, loan.epoch);
   const order = vegaOrder(trip.from, trip.to, loan.epoch, trip.at, trip.drive, trip.longCoast, loan.fuelKg, gravity);
-  return resumeStationCourse(gravity, order, trip);
+  return resumeSaved(gravity, order, trip);
 }
 
 /** Where Vega's course puts her at `jd`, heliocentric km. Before departure she is at her berth. */
