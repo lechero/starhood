@@ -1,22 +1,18 @@
-// The powers' ships on /living: where they are this frame, what the player
-// can see of them, which legs the planner flies, and how they are drawn.
+// The powers' ships on /living, drawn: the picture itself (where they are,
+// what the captain sees, which legs the planner flies) is lib/world's
+// SolPicture, which /ship reads too.
 import type { MapOverlay } from '~/engine';
 import { paintHull } from '~/engine/hull-view';
 import type { Vec3 } from '~/lib/astro/kepler';
-import type { Course } from '~/lib/flight/navigation';
 import { type Class, displayDesign } from '~/lib/flight/registry';
-import type { Signal } from '~/lib/flight/sensors';
 import { FACTIONS, type FactionId } from '~/lib/world/factions';
-import { FACTION_COLOR, ForceSchedule, SQUADRON_BY_ID, type LegRun, type Squadron } from '~/lib/world/forces';
-import { IncidentLog } from '~/lib/world/incidents';
-import { type Deed, FRONTS, FRONT_IDS, WarLog, campaignAt } from '~/lib/world/claims-war';
+import { FACTION_COLOR, ForceSchedule, SQUADRON_BY_ID, type LegRun } from '~/lib/world/forces';
+import { FRONTS, FRONT_IDS, campaignAt } from '~/lib/world/claims-war';
 import { PORTS } from '~/lib/world/ports';
-import { RaidLog, type RaidEffects } from '~/lib/world/raids';
-import { PLAYER_SIGNAL, type Seen, type Track, Watch, legOrder, plottable } from '~/lib/world/watch';
+import { SolPicture } from '~/lib/world/sol-picture';
 
-export type Plot = 'plotted' | 'plotting' | 'failed' | 'estimated';
+export type { Plot } from '~/lib/world/sol-picture';
 
-const COURSE_LIMIT = 40;
 const UNKNOWN = '#ffb454';
 const SELECTED = '#7deaff';
 const TEXT = '#c9d6e3';
@@ -33,147 +29,20 @@ export interface Escorted {
   faction: FactionId;
 }
 
-/** Solves legs with the planner in a worker, one at a time, in the order asked. */
-export class Plotter {
-  private worker: Worker | null = null;
-  private failed = false;
-  private readonly courses = new Map<string, Course | null>();
-  private readonly waiting: LegRun[] = [];
-  private busy: string | null = null;
-  onChange: () => void = () => {};
-
-  course(leg: LegRun) {
-    return this.courses.get(leg.key) ?? undefined;
-  }
-
-  state(leg: LegRun): Plot {
-    if (!plottable(leg)) return 'estimated';
-    const known = this.courses.get(leg.key);
-    if (known) return 'plotted';
-    if (known === null) return 'failed';
-    return this.busy === leg.key || this.waiting.some((l) => l.key === leg.key) ? 'plotting' : 'estimated';
-  }
-
-  /** Asks for these legs, most wanted first. Legs already solved or failed are not asked again. */
-  want(legs: LegRun[]) {
-    if (this.failed) return;
-    for (const leg of legs) {
-      if (!plottable(leg) || this.courses.has(leg.key) || this.busy === leg.key) continue;
-      if (!this.waiting.some((l) => l.key === leg.key)) this.waiting.push(leg);
-    }
-    this.next();
-  }
-
-  private next() {
-    if (this.busy || !this.waiting.length) return;
-    if (!this.worker) {
-      try {
-        this.worker = new Worker(new URL('../../lib/world/plot.worker.ts', import.meta.url), { type: 'module' });
-        this.worker.onmessage = ({ data }: MessageEvent<{ key: string; course?: Course; error?: string }>) => {
-          if (this.courses.size >= COURSE_LIMIT) this.courses.delete(this.courses.keys().next().value!);
-          this.courses.set(data.key, data.course ?? null);
-          this.busy = null;
-          this.onChange();
-          this.next();
-        };
-        this.worker.onerror = () => {
-          this.failed = true;
-          this.busy = null;
-          this.waiting.length = 0;
-          this.onChange();
-        };
-      } catch {
-        this.failed = true;
-        return;
-      }
-    }
-    const leg = this.waiting.shift()!;
-    this.busy = leg.key;
-    this.worker.postMessage({ key: leg.key, order: legOrder(leg) });
-  }
-
-  dispose() {
-    this.worker?.terminate();
-    this.worker = null;
-  }
-}
-
-export interface Picture {
-  jd: number;
-  tracks: Track[];
-  seen: Map<string, Seen>;
-  /** The player's ship, in heliocentric km, when it is anywhere. */
-  observer: Vec3 | null;
-}
-
 /**
- * One per page. `observer` places the player's ship, docked or in flight, in
- * heliocentric km at any date near now, or gives null when there is none.
+ * One per page: the picture both pages share (sol-picture.ts), and how Living
+ * Sol draws it. `observers` places the captain's ships whose sensors count:
+ * the ship in hand first, then Vega while she is lent.
  */
-export class LivingForces {
-  readonly schedule = new ForceSchedule();
-  readonly watch = new Watch(this.schedule);
-  /** Raids, and the sorties they send flying: kept on the same schedule, so the map shows the answers. */
-  readonly raids = new RaidLog(this.schedule);
-  /** The powers' incidents: they read the timetables only, so the same for every captain. */
-  readonly incidents = new IncidentLog();
-  /** Halden against Occator: the fronts move with what the captain did in the war. */
-  readonly war = new WarLog([], this.schedule);
-  readonly plotter = new Plotter();
+export class LivingForces extends SolPicture {
   selected: string | null = null;
   escorted: Escorted | null = null;
-  private last: Picture | null = null;
 
-  constructor(
-    private readonly observer: (jd: number) => Vec3 | null,
-    onChange: () => void = () => {},
-  ) {
-    this.plotter.onChange = () => {
-      this.last = null;
-      onChange();
-    };
-  }
-
-  /** Bring the war in line with the captain's part in it. */
-  syncWar(deeds: Deed[] | undefined) {
-    if (this.war.sameDeeds(deeds)) return;
-    this.war.reset(deeds);
-    this.last = null;
-  }
-
-  /** Bring the raids in line with what the captain has done. Returns whether anything changed. */
-  sync(effects: RaidEffects) {
-    if (this.raids.sameEffects(effects)) return false;
-    this.raids.reset(effects);
-    this.last = null;
-    return true;
-  }
-
-  /** Everyone at `jd`, and what the player sees. Repeated calls at one date cost nothing. */
-  picture(jd: number): Picture {
-    if (this.last?.jd === jd) return this.last;
-    // Raids first: an answer to one changes where a task group is.
-    this.raids.through(jd);
-    const tracks = this.watch.tracks(jd, (leg) => this.plotter.course(leg));
-    const observer = this.observer(jd);
-    const observers: Signal[] = observer ? [{ id: PLAYER_SIGNAL, position: observer, burn: 0, pulse: null }] : [];
-    this.last = { jd, tracks, seen: this.watch.sightings(tracks, observers, jd), observer };
-    return this.last;
-  }
-
-  /** Hands the planner the legs that matter now: the one picked, then those near the player. */
-  promote(jd: number) {
-    const legs: LegRun[] = [];
+  /** Hands the planner the legs that matter now: the one picked, then those near the captain's ships. */
+  override promote(jd: number) {
     const picked = this.selected ? SQUADRON_BY_ID.get(this.selected) : undefined;
     const status = picked && this.schedule.status(picked, jd);
-    if (status?.kind === 'transit') legs.push(status.leg);
-    if (this.observer(jd)) legs.push(...this.watch.nearLegs(jd, (t) => this.observer(t)!));
-    this.plotter.want(legs);
-  }
-
-  /** Whether the player may pick a squadron: lawful ones always, dark ones only while heard. */
-  visible(s: Squadron, jd: number) {
-    return this.picture(jd).seen.has(s.id);
+    super.promote(jd, status?.kind === 'transit' ? [status.leg] : []);
   }
 
   overlay(canvas: HTMLCanvasElement, select: (id: string) => void): MapOverlay {
@@ -406,7 +275,4 @@ export class LivingForces {
     c.restore();
   }
 
-  dispose() {
-    this.plotter.dispose();
-  }
 }

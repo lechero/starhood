@@ -16,6 +16,7 @@ import {
 } from '~/lib/world/factions';
 import type { ContractCommand } from '~/lib/world/desk';
 import type { VegaCommand } from '~/lib/world/vega';
+import type { NearbyShip } from '~/lib/world/bridge';
 import { VegaSection } from './VegaCard';
 import { CHOICES, CHOICE_HINT, CHOICE_LABEL } from '~/lib/world/encounters';
 import type { Incident, IncidentLog } from '~/lib/world/incidents';
@@ -271,6 +272,9 @@ export function CaptainCard(props: {
   busy: string;
   /** Sol's date, Julian days. */
   jd: number;
+  /** The ships near Vega while she is lent, nearest first. */
+  nearVega: NearbyShip[];
+  onPickContact: (id: string) => void;
 }) {
   const ship = () => props.career.ships[props.shipIndex];
   const recent = createMemo(() => props.career.log.slice(-4).reverse());
@@ -353,6 +357,8 @@ export function CaptainCard(props: {
         message={props.message}
         busy={props.busy}
         jd={props.jd}
+        nearVega={props.nearVega}
+        onPickContact={props.onPickContact}
       />
 
       <h3>Log</h3>
@@ -386,6 +392,8 @@ function ServiceSection(props: {
   message: string;
   busy: string;
   jd: number;
+  nearVega: NearbyShip[];
+  onPickContact: (id: string) => void;
 }) {
   const commission = () => props.career.commission;
   const raiders = () => props.career.standing.raiders;
@@ -476,6 +484,8 @@ function ServiceSection(props: {
                     jd={props.jd}
                     busy={props.busy}
                     onCommand={props.onCommand}
+                    near={props.nearVega}
+                    onPick={props.onPickContact}
                   />
                 )}
               </Show>

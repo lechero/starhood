@@ -7,40 +7,25 @@ import type { Course } from '~/lib/flight/navigation';
 import { VEGA, type VegaLoan } from '~/lib/world/bridge';
 import { FACTION_COLOR } from '~/lib/world/forces';
 import { PORTS } from '~/lib/world/ports';
-import { vegaCourse, vegaKm } from '~/lib/world/vega';
+import { type VegaPlace, vegaKm } from '~/lib/world/vega';
 
 const TEXT = '#c9d6e3';
 
 type Project = (km: number[]) => [number, number] | null;
 
-/** The course behind a loan's trip, flown once per trip and kept. */
-function courses() {
-  let key = '';
-  let course: Course | null = null;
-  return (loan: VegaLoan) => {
-    const trip = loan.trip;
-    if (!trip) return null;
-    const next = `${loan.epoch}:${trip.from}:${trip.to}:${trip.departure}:${trip.arrival}`;
-    if (next !== key) {
-      key = next;
-      course = vegaCourse(loan);
-    }
-    return course;
-  };
-}
-
 /**
  * Vega's overlay, on its own canvas. `loan` reads the career's loan for the
- * frame; `bodyKm` places a body at a date; a click on her calls `select`.
+ * frame; `bodyKm` places a body at a date; a click on her calls `select`;
+ * `place` keeps her course, shared with her sensors on the map.
  */
 export function vegaOverlay(
   canvas: HTMLCanvasElement,
   loan: () => VegaLoan | undefined,
   bodyKm: (bodyId: string, jd: number) => Vec3,
   select: () => void,
+  place: VegaPlace,
 ): MapOverlay {
   const c = canvas.getContext('2d')!;
-  const courseOf = courses();
   let hit: [number, number] | null = null;
   return {
     pick: (x, y) => {
@@ -60,7 +45,7 @@ export function vegaOverlay(
       const now = loan();
       if (!visible || !now) return;
       const color = FACTION_COLOR[now.navy];
-      const course = courseOf(now);
+      const course = place.course(now);
       let at: [number, number] | null;
       let label: string;
       if (now.trip && course) {
