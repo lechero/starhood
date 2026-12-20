@@ -1,3 +1,4 @@
+import type { DeckLoad } from '../sortie';
 import { DoubleSide, ShaderMaterial } from 'three';
 import type { Vec3 } from '../../../lib/astro/kepler';
 import { black, gold, HullBuilder, ice, navy, pearl, silver, slate, steel, white } from '../mesh';
@@ -370,6 +371,13 @@ function furnish(b: HullBuilder, r: Room, accent: number, close: boolean) {
     case 'shuttle': {
       box(0, 0, 0.19, 0.95, 0.69, 0.15, navy);
       for (const side of sides) box(0, side * 0.33, 0.3, 0.9, 0.012, 0.09, gold, 0.95);
+      if (r.action === 'shuttle') {
+        for (let i = 0; i < 3; i++) {
+          for (const s of sides) box(0.26 * (i - 1), s * 0.2, 0.36, 0.19, 0.16, 0.31, slate);
+          box(0.26 * (i - 1), 0, 0.273, 0.007, 0.6, 0.04, steel);
+        }
+        break;
+      }
       box(0, 0, 0.9, 0.57, 0.18, 1.2, silver);
       box(0.18, 0, 1.53, 0.14, 0.12, 0.24, 0x188ac1, 0.6);
       for (const side of sides) {
@@ -394,15 +402,17 @@ function furnish(b: HullBuilder, r: Room, accent: number, close: boolean) {
 }
 
 // The forward pair on each side stays parked when the escort is out.
-export function parkingSpots(deck: Deck, escorts: boolean, only?: Room) {
+export function parkingSpots(deck: Deck, load: DeckLoad, only?: Room) {
   return (only ? [only] : deck.rooms)
     .filter((r) => r.fitting === 'fighter')
     .flatMap((r) =>
-      (escorts ? [0.125, 0.375] : [-0.375, -0.125, 0.125, 0.375]).map((u) => ({
-        x: (only ? 0 : r.x) + u * r.w,
-        y: only ? 0 : r.y,
-        scale: Math.min(r.w * 0.013, r.h * 0.045),
-      })),
+      [-0.375, -0.125, 0.125, 0.375]
+        .filter((_, i) => i >= 2 || (i === 0 ? load.secondEagle : load.leadEagle))
+        .map((u) => ({
+          x: (only ? 0 : r.x) + u * r.w,
+          y: only ? 0 : r.y,
+          scale: Math.min(r.w * 0.013, r.h * 0.045),
+        })),
     );
 }
 

@@ -90,7 +90,7 @@ export function gasDemand(motion: ShipMotion, nozzle: (typeof outlets)[number]) 
 
 // A camera-facing section through the expanding jet. The mouth stays
 // attached to the nozzle. Density waves travel out and dissipate with range.
-function plumeMaterial(drive = false) {
+export function plumeMaterial(drive = false) {
   return new ShaderMaterial({
     defines: drive ? { DRIVE: 1 } : {},
     uniforms: { power: { value: 0 }, phase: { value: 0 }, reach: { value: 0 } },

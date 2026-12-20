@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { J2000 } from '../../../lib/astro/constants';
 import { ShipSession } from '../../ship-session';
+import { deckLoad, initialFlights } from '../sortie';
 import { decks, stations } from './layout';
 import { choices, closer, parentOf, type InteriorFocus } from './navigation';
 import { deckPlan, deckSlice, parkingSpots } from './rooms';
@@ -81,17 +82,19 @@ it('builds finite indexed geometry including individual room close-ups centered 
   }
 });
 
+const patrol = deckLoad(initialFlights());
+const docked = { ...patrol, eagles: 8, leadEagle: true, secondEagle: true };
 it('leaves half of each Eagle bay empty when the wing is on patrol', () => {
   const flight = decks[1];
-  expect(parkingSpots(flight, false)).toHaveLength(8);
-  expect(parkingSpots(flight, true)).toHaveLength(4);
+  expect(parkingSpots(flight, docked)).toHaveLength(8);
+  expect(parkingSpots(flight, patrol)).toHaveLength(4);
   for (const bay of flight.rooms.filter((r) => r.fitting === 'fighter')) {
-    expect(parkingSpots(flight, true, bay)).toHaveLength(2);
-    const full = parkingSpots(flight, false, bay);
+    expect(parkingSpots(flight, patrol, bay)).toHaveLength(2);
+    const full = parkingSpots(flight, docked, bay);
     expect(full).toHaveLength(4);
     for (const spot of full) expect(Math.abs(spot.x) + 8 * spot.scale).toBeLessThan(bay.w / 2);
   }
-  expect(parkingSpots(decks[0], false)).toHaveLength(0);
+  expect(parkingSpots(decks[0], docked)).toHaveLength(0);
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -106,11 +109,11 @@ it('derives bridge readings from the ship snapshot before a course is available'
   );
   const session = new ShipSession(() => {}, J2000);
   const status = session.snapshot();
-  const t = instruments({ ...status, heading: -Math.PI / 2, range: 299792.458 }, true);
+  const t = instruments({ ...status, heading: -Math.PI / 2, range: 299792.458 }, patrol);
   expect(t.heading).toBe('270.0°');
   expect(t.destination).toBe('Moon');
   expect(t.metrics.course[2][1]).toBe('No plot');
   expect(t.communications[2][1]).toBe('1.00 s');
   expect(t.metrics.wing[1][1]).toBe('4 Eagles');
-  expect(instruments(status, false).metrics.wing[1][1]).toBe('8 Eagles');
+  expect(instruments(status, docked).metrics.wing[1][1]).toBe('8 Eagles');
 });
