@@ -92,20 +92,23 @@ export class Watch {
 
   /** Every squadron at `jd`. `course` gives a solved course for a leg when there is one. */
   tracks(jd: number, course: (leg: LegRun) => Course | undefined = () => undefined): Track[] {
-    return SQUADRONS.map((squadron) => {
-      const status = this.schedule.status(squadron, jd);
-      if (status.kind === 'port')
-        return { squadron, status, position: this.bodyKm(PORTS[status.port].bodyId, jd), burn: 0, plotted: false };
-      const solved = course(status.leg);
-      const placed = solved && plottedKm(solved, status.leg, jd);
-      return {
-        squadron,
-        status,
-        position: placed ?? ForceSchedule.proxyKm(status.leg, jd),
-        burn: ForceSchedule.burnAt(status.leg, jd),
-        plotted: !!placed,
-      };
-    });
+    return SQUADRONS.map((squadron) => this.track(squadron, jd, course));
+  }
+
+  /** One squadron at `jd`, as `tracks` places it. */
+  track(squadron: Squadron, jd: number, course: (leg: LegRun) => Course | undefined = () => undefined): Track {
+    const status = this.schedule.status(squadron, jd);
+    if (status.kind === 'port')
+      return { squadron, status, position: this.bodyKm(PORTS[status.port].bodyId, jd), burn: 0, plotted: false };
+    const solved = course(status.leg);
+    const placed = solved && plottedKm(solved, status.leg, jd);
+    return {
+      squadron,
+      status,
+      position: placed ?? ForceSchedule.proxyKm(status.leg, jd),
+      burn: ForceSchedule.burnAt(status.leg, jd),
+      plotted: !!placed,
+    };
   }
 
   /**

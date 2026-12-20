@@ -18,7 +18,7 @@ import type { Vec3 } from '../astro/kepler';
 import { DRIVE_SETTINGS } from '../flight/controls';
 import { TANK_CAPACITY } from '../flight/fuel';
 import { stationAt } from '../flight/navigation';
-import type { Propagator } from '../flight/propagator';
+import { Propagator } from '../flight/propagator';
 import type { Class } from '../flight/registry';
 import type { ShipSave } from '../flight/ship-save';
 import { terminals } from '../economy/traffic';
@@ -29,6 +29,7 @@ import { terminalIndex } from './fleet';
 import { PORTS, PORT_IDS, type PortId } from './ports';
 import { NAVIES, NAVY, type Navy } from './service';
 import { TripSchema, type Trip } from './trading';
+import { livingSol } from './system';
 import type { Seen } from './watch';
 
 // ── Berths: the ports, as places the planner can reach ───────────────────
@@ -198,25 +199,57 @@ export function transferToTrip(transfer: Transfer, shipEpoch: number, tripEpoch:
   };
 }
 
-// ── Later steps: shapes only, to agree now ────────────────────────────────
+// ── S2 · Sol around you ───────────────────────────────────────────────────
 
-/** S2 · A ship near Vega, as the cockpit draws it. */
+/**
+ * A ship near Vega, as the cockpit draws it. `SolPicture.contactsAround`
+ * (sol-picture.ts) lists them. A dark ship heard on sensors is an unknown
+ * contact: no name, flag, hulls or destination until it is identified, as on
+ * the Living Sol map.
+ */
 export interface NearbyShip {
+  /** The squadron's id: the same one the Living Sol map selects. */
+  id: string;
   /** The sensor id both pages give it (`signalId` in watch.ts). */
   signal: number;
-  /** The squadron's name, as its transponder or the navy's intelligence gives it. */
+  /** The squadron's name by its transponder, or 'Unknown contact'. */
   name: string;
-  faction: FactionId;
+  /** Null while unidentified. */
+  faction: FactionId | null;
+  /** Empty while unidentified. */
   hulls: Class[];
   /** How Vega knows of it: a transponder, or what her sensors heard. */
   seen: Seen;
-  /** Heliocentric km and km/s, at the date asked. */
+  /** Heliocentric km and km/s, at the date asked. In port, the port's body. */
+  position: Vec3;
+  velocity: Vec3;
+  distanceKm: number;
+  /** Drive in G its engines show now. */
+  burn: number;
+  /** Identified and in port: where. Draw it at that port's station. */
+  docked: PortId | null;
+  /** Identified and under way: from where, to where, and Sol's date it arrives. */
+  bound: { from: PortId; to: PortId; arrive: number } | null;
+  /** What it is doing, in a few words, once identified. */
+  duty: string | null;
+}
+
+/** A port's station at a date, for /ship's station markers: heliocentric km and km/s in the living Sol. */
+export interface BerthState extends Berth {
   position: Vec3;
   velocity: Vec3;
 }
 
-/** S2 · The ships within sensor or transponder reach of Vega at `jd`. */
-export type ContactsAround = (career: Career, jd: number, vega: Vec3) => NearbyShip[];
+/** Every port's station at `jd`, where the planner puts a berth (`stationAt` with the berth's slot). */
+export function berthStates(jd: number, gravity: Propagator = new Propagator(livingSol, jd)): BerthState[] {
+  const elapsed = (jd - gravity.epoch) * DAY;
+  return BERTHS.map((berth) => {
+    const { position, velocity } = stationAt(gravity, berth.body, elapsed, [0, 0, 0], berth.slot).state;
+    return { ...berth, position: [...position] as Vec3, velocity: [...velocity] as Vec3 };
+  });
+}
+
+// ── Later steps: shapes only, to agree now ────────────────────────────────
 
 /** S3 · Trouble at arrival, as a fight /ship can fly. */
 export interface Encounter {

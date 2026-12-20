@@ -17,7 +17,8 @@ import { fuelAt } from '~/lib/flight/fuel';
 import { marketsFor, terminalIndex, type Command } from '~/lib/world/trading';
 import { inFormation, raidEffects } from '~/lib/world/contracts';
 import type { ContractCommand } from '~/lib/world/desk';
-import type { VegaCommand } from '~/lib/world/vega';
+import { VegaPlace, type VegaCommand } from '~/lib/world/vega';
+import { PLAYER_SIGNAL } from '~/lib/world/watch';
 import { vegaOverlay } from './living-vega';
 import { TradingIntel, type IntelStart } from './TradingIntel';
 import type { Schedule } from '~/lib/world/fleet';
@@ -282,8 +283,11 @@ export function LivingSol() {
     const t = simulation.time + (jd - simulation.jd) * DAY;
     return sampleCourse(active, Math.min(active.arrival, Math.max(active.departure, t))).position;
   };
-  // The powers' ships, as the player's own ship sees them.
-  const forces = new LivingForces(shipKm);
+  // Vega, while a navy lends her: her course is flown once per trip, for the map and her sensors.
+  const vegaPlace = new VegaPlace();
+  const vegaAt = (jd: number) => (current?.vega ? vegaPlace.km(current.vega, jd, (b, t) => forces.watch.bodyKm(b, t)) : null);
+  // The powers' ships, as the captain's ships see them: the one in hand, and Vega.
+  const forces = new LivingForces((jd) => [shipKm(jd), vegaAt(jd)].filter((p): p is Vec3 => p !== null));
   const securityMap = new SecurityMap(livingSol, forces.schedule);
 
   const update = (next: Career) => {
@@ -437,6 +441,13 @@ export function LivingSol() {
     setWatchJd(jd);
   };
   const byPort = createMemo(() => new Map(security().map((s) => [s.port, s])));
+  // The ships near Vega, as /ship's Tactical lists them: the same picture, the same sensor rules.
+  const nearVega = createMemo(() => {
+    const jd = watchJd();
+    if (!jd || !career()?.vega) return [];
+    const position = vegaAt(jd);
+    return position ? forces.contactsAround(jd, { id: PLAYER_SIGNAL, position, burn: 0, pulse: null }) : [];
+  });
 
   onSettled(() => {
     let disposed = false;
@@ -573,6 +584,7 @@ export function LivingSol() {
             () => current?.vega,
             (body, at) => forces.watch.bodyKm(body, at),
             () => setPanel('captain'),
+            vegaPlace,
           );
           removeVega = instance.addOverlay({
             pick: (x, y) => !survey.view && !economy.view && !!vega.pick?.(x, y),
@@ -1219,6 +1231,8 @@ export function LivingSol() {
                   message={jobMessage()}
                   busy={save().status === 'conflict' ? 'Newer save found. Reload first.' : loadError() || busy()}
                   jd={watchJd()}
+                  nearVega={nearVega()}
+                  onPickContact={selectSquadron}
                 />
               </Show>
               <Show when={panel() === 'powers'}>

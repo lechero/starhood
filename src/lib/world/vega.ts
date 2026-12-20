@@ -194,3 +194,32 @@ export function vegaKm(loan: VegaLoan, course: Course, jd: number): Vec3 {
   if (jd >= loan.epoch + course.arrival / DAY) return sampleCourse(course, course.arrival).position;
   return sampleCourse(course, (jd - loan.epoch) * DAY).position;
 }
+
+/**
+ * Where Vega is at any date: on her course in flight, at her berth's body
+ * while berthed. Her course is flown once per trip and kept, so keep one of
+ * these per page.
+ */
+export class VegaPlace {
+  private key = '';
+  private flown: Course | null = null;
+
+  /** Her course for the loan's trip, or null while berthed. */
+  course(loan: VegaLoan): Course | null {
+    const trip = loan.trip;
+    if (!trip) return null;
+    const key = `${loan.epoch}:${trip.from}:${trip.to}:${trip.departure}:${trip.arrival}`;
+    if (key !== this.key) {
+      this.key = key;
+      this.flown = vegaCourse(loan);
+    }
+    return this.flown;
+  }
+
+  /** Heliocentric km at `jd`. `bodyKm` places a body (Watch.bodyKm). */
+  km(loan: VegaLoan, jd: number, bodyKm: (bodyId: string, jd: number) => Vec3): Vec3 | null {
+    const course = this.course(loan);
+    if (course) return vegaKm(loan, course, jd);
+    return loan.dockedAt ? bodyKm(PORTS[loan.dockedAt].bodyId, jd) : null;
+  }
+}

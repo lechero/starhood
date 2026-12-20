@@ -1,7 +1,8 @@
 import { For, Show, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { DRIVE_SETTINGS } from '~/lib/flight/controls';
-import { VEGA, VEGA_TANK_KG, type VegaLoan } from '~/lib/world/bridge';
+import { VEGA, VEGA_TANK_KG, type NearbyShip, type VegaLoan } from '~/lib/world/bridge';
+import { NEAR_KM } from '~/lib/world/watch';
 import { formatDays } from '~/lib/world/career';
 import { PORTS, PORT_IDS, type PortId } from '~/lib/world/ports';
 import { NAVY } from '~/lib/world/service';
@@ -12,6 +13,19 @@ import type { Career } from '~/lib/world/career';
 export const SHIP_PAGE = '/ship';
 
 const tonnes = (kg: number) => (kg / 1000).toFixed(1);
+/** How far, in words: alongside at one port, thousands of km nearby, millions further out. */
+const howFar = (km: number) =>
+  km < 1000
+    ? 'alongside'
+    : km < 1e6
+      ? `${Math.round(km / 1000).toLocaleString('en-US')} thousand km`
+      : `${(km / 1e6).toFixed(km < 1e7 ? 1 : 0)} million km`;
+/** How Vega knows a contact, in words: never colour alone. */
+const heard = (s: NearbyShip) => (s.seen === 'Transponder' ? 'transponder' : `${s.seen.toLowerCase()} contact`);
+const whither = (s: NearbyShip) =>
+  s.bound ? ` · bound for ${PORTS[s.bound.to].name}` : s.docked ? ` · at ${PORTS[s.docked].name}` : '';
+/** The nearest few are listed; /ship's Tactical shows them all. */
+const NEAR_LISTED = 6;
 
 /** The frigate a navy lends its officer: where she is, and where to send her. */
 export function VegaSection(props: {
@@ -20,6 +34,10 @@ export function VegaSection(props: {
   jd: number;
   busy: string;
   onCommand: (command: VegaCommand) => void;
+  /** The ships near her, nearest first, as /ship's Tactical lists them. */
+  near: NearbyShip[];
+  /** Pick a contact on the map. */
+  onPick: (id: string) => void;
 }) {
   const berth = () => props.loan.dockedAt;
   const [to, setTo] = createSignal<PortId | null>(null);
@@ -108,6 +126,27 @@ export function VegaSection(props: {
             </div>
           </>
         )}
+      </Show>
+      <p class="lv-kicker">Near {VEGA}</p>
+      <Show
+        when={props.near.length}
+        fallback={<p class="lv-note">No ship within {NEAR_KM / 1e6} million km that she can see.</p>}
+      >
+        <ul class="lv-near" aria-label={`Ships near ${VEGA}`}>
+          <For each={props.near.slice(0, NEAR_LISTED)} keyed={(s) => s.id}>
+            {(s) => (
+              <li>
+                <button type="button" class="lv-near-row" onClick={() => props.onPick(s().id)}>
+                  <strong>{s().name}</strong>
+                  <small>
+                    {howFar(s().distanceKm)} · {heard(s())}
+                    {whither(s())}
+                  </small>
+                </button>
+              </li>
+            )}
+          </For>
+        </ul>
       </Show>
       <a class="lv-button" href={SHIP_PAGE}>
         Fly Aurora on /ship

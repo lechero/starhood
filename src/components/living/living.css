@@ -403,6 +403,10 @@
 .lv-vega-actions { display: flex; gap: 8px; }
 .lv-vega-actions .lv-primary { flex: 1; }
 .lv-vega > a.lv-button { align-self: flex-start; text-decoration: none; }
+.lv-near { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.lv-near-row { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 5px 7px; border-radius: 6px; text-align: left; font-size: 12.5px; }
+.lv-near-row:hover { background: #112339; }
+.lv-near-row small { font-size: 11.5px; color: var(--color-muted); }
 .lv-service li { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .lv-commission { display: flex; flex-direction: column; gap: 4px; }
 .lv-commission .lv-link { align-self: flex-start; }
