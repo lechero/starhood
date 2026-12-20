@@ -1,5 +1,6 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
+import { orbitalPort } from '~/engine/ship-ports';
 import type { ShipStatus } from '~/engine/ship-session';
 import { formatDistance } from '~/lib/astro/format';
 import { AU_KM } from '~/lib/astro/constants';
@@ -135,11 +136,14 @@ export function CoursePlot(props: { status: ShipStatus; course: Course; select: 
           <circle r="22" fill={target().color} fill-opacity=".26" stroke="#ffd19e" stroke-dasharray="4 5" />
           <Show when={!atTarget()}>
             <text y="-39" text-anchor="middle" fill="#ffd19e">
-              At arrival
+              {orbitalPort(props.course.target, props.course.slot).name}
             </text>
           </Show>
         </g>
-        <circle cx={chart().berth.x} cy={chart().berth.y} r="5" fill="#ffc588" />
+        <g transform={`translate(${chart().berth.x} ${chart().berth.y})`}>
+          <path d="M-12 -4h5v8h-5z M7 -4h5v8H7z M-7 0H7" fill="#ffc588" stroke="#ffc588" />
+          <circle r="5" stroke="#ffcf96" stroke-width="2" fill="#0b2338" />
+        </g>
         <For each={markers()} keyed={(m) => m.body.id}>
           {(m) => (
             <g transform={`translate(${m().x} ${m().y})`}>

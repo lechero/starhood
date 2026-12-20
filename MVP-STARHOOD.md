@@ -8,13 +8,17 @@ The explorer opens with logarithmic distances and enlarged bodies. Beyond the sy
 
 ## Fly one ship
 
-Open **Ship** at `/ship` to take Vega from Earth orbit to a lunar station. Drag around the hull, scroll or pinch to zoom, and tap the destination marker or **Course** to see where the ship will meet the moving Moon. **Ship** returns to the hull.
+Open **Ship** at `/ship` to take Vega from Meridian Yard in Earth orbit to a Selene station around the Moon. Drag around the hull, scroll or pinch to zoom, and tap the destination marker or **Course** to see where the ship will meet the moving Moon. **Ship** returns to the hull.
 
 The orbit icon opens Starhood navigation. Close **In Reach** to give the view more room and use the radar icon to reopen it. On a phone, tap the route at the bottom to expand the flight details or scrub a preview. Tap it again to return to the compact controls.
 
 Use **Focus view** at the end of the camera bar or press **F** to hide the flight controls. The flight clock and camera stay active. Tap **Restore controls** in the top right or press **Esc** to bring the panels back.
 
-In **Ship**, toggle **Cinematic** beside **Layers** to track departure, coast, the flip and braking. Turn it off to return to your manual orbit. While planning, **Watch flip** starts a preview just before the turn. The camera holds steady as Vega rotates through the angle needed for this course. The preview stretches the turn to six seconds. An executed course keeps its selected speed.
+Every planet and the Moon have eight moving orbital stations. Choosing a world lets guidance pick a station for the transfer. **In Reach** lists the station alongside its host. The illuminated signs above the docking arms carry the station names. Earth’s Meridian habitats have a second ring, the Selene relays have extended solar arrays, and the Ares depots around Mars have external tanks.
+
+In **Ship**, toggle **Cinematic** beside **Layers** to track departure, coast, the flip and braking. Turn it off to return to your manual orbit. While planning, **Flip** starts a preview just before the six-second turn. **Dock** previews the final kilometre in seven seconds. Watch the range count down to the clamp. **Exit preview** leaves the flight and fuel unchanged. An executed course keeps its selected speed.
+
+The last part of the docking animation aligns Vega with the station’s transfer arm. This close-up uses a compressed approach distance and an animated lateral capture. The actual trajectory, station range and velocity come from the orbital solver. Use **Recenter ship** to frame the ship and station together after a manual orbit.
 
 Open **Layers** to toggle the ecliptic grid, destination marker and star field. The grid is a local reference plane parallel to the ecliptic. Each camera keeps its own layer choices while the flight deck is open. Manual Ship, Tactical and Inner Solar show Vega level on its projected heading. Cinematic follows the full pitch and bank.
 
@@ -26,7 +30,7 @@ Choose **Tactical** to pull back overhead. Vega stays at the center as you drag 
 
 While planning, tap the Moon or any highlighted destination label on Tactical. Triangles on the rim point toward reachable bodies beyond the current radius. The dial fits the transfer at the same bearing. The cyan line traces Vega’s flight. The dotted amber track leads to the body’s position at arrival, with a bright dot at the predicted berth. Earth–Moon transfers use an Earth-relative frame. Longer trips use the Sun as the reference.
 
-The rendezvous panel shows the current separation, how fast the range is closing or opening, the UTC arrival time and fuel left after braking. **Preview** rehearses the trip. Only **Execute course** gives the order. Re-select a target to fit its route again after zooming. Use **In Reach** to see why a transfer is unavailable.
+The rendezvous panel shows separation and closing or opening speed relative to the selected station, UTC arrival time and fuel left after braking. In **Speed**, the ship can still have orbital speed relative to the host world while its speed relative to the station is zero. **Preview** rehearses the trip. Only **Execute course** gives the order. Re-select a target to fit its route again after zooming. Use **In Reach** to see why a transfer is unavailable.
 
 Zoom all the way in on Tactical, tap **Hull** or tap the dial center to enter **Ship** directly overhead at the same compass bearing. Drag to tilt the camera, or use **Recenter ship** for the standard angle. Zoom all the way out of manual Ship to return to Tactical.
 
@@ -388,7 +392,8 @@ The first two milestones established system exploration, numerical ship gravity,
 - Missiles inherit the launcher's position and velocity. Each has a fictional 32 G drive, 100 kg dry mass and 200 kg of its own fuel. It follows sensor observations, extrapolates the last fix when it loses contact and coasts when empty. Combat uses five-second simulation steps under moving gravity. The game counts a pass within 180 km as a hit. Missiles can also strike a body or expire after two hours. Incoming trails disappear outside passive detection range.
 - A maneuver pack supplies a decoy and a separate set of lateral thrusters. Four 100-second phases at 3 G displace the ship by up to 294 km and return it to its original position and velocity relative to its planned orbit. This is a scripted offset on the underlying trajectory. It increases the ship’s sensor signature and affects missile launch states and collisions. It does not recompute the orbital transfer, consume cruise propellant or check terrain along the offset. Point defense uses a range check and resolves before hull damage.
 - The chart projects the 3D solution onto the ecliptic and rotates it to fit the screen. Earth–Moon trips default to Earth-relative coordinates. Interplanetary trips and System view use Sun-relative coordinates. Symbols are enlarged. Preview and playback use the same trajectory samples and compute fuel from elapsed burn time. Changing time compression leaves arrival and reserves unchanged. Fleet state lasts until you exit the simulator or leave the page.
-- Earth close-ups load [NASA's Blue Marble mosaic](https://science.nasa.gov/svs/blue-marble-a-seamless-image-mosaic-of-the-earth-wms/) from `public/bluemarble-2048.png`. Blue Marble data courtesy of Reto Stöckli, NASA/GSFC. The cloud overlay, other surfaces and faint background sky are illustrative. Selectable stellar neighbours come from the catalog.
+- Lunar close-ups on `/ship` use the [NASA Goddard CGI Moon Kit](https://science.nasa.gov/svs/cgi-moon-kit/) by Ernie Wright. The LRO wide-angle camera mosaic supplies color (NASA/GSFC/Arizona State University). Lunar Orbiter Laser Altimeter data supplies terrain slopes (NASA/GSFC/MIT). The shader exaggerates relief slightly for readability and approximates Earthshine. The overview loads first, with 4K detail on approach. To rebuild with ffmpeg and cwebp, place `lroc_color_poles_4k.tif` and `ldem_16_uint.tif` in a folder and run `node scripts/lunar-assets.mjs /path/to/folder`.
+- Earth close-ups load [NASA's Blue Marble mosaic](https://science.nasa.gov/svs/blue-marble-a-seamless-image-mosaic-of-the-earth-wms/) from `public/bluemarble-2048.png`. Blue Marble data courtesy of Reto Stöckli, NASA/GSFC. The cloud overlay, most planetary surfaces and faint background sky are illustrative. Selectable stellar neighbours come from the catalog.
 
 ## Verification
 

@@ -1,5 +1,5 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import type { Course } from '../lib/flight/navigation';
+import { norm, type Course } from '../lib/flight/navigation';
 import { playback, secondsAt } from '../lib/flight/playback';
 import { smooth } from './ship-tactical';
 
@@ -37,6 +37,9 @@ function maneuver(c: Course) {
     angle: (x.angleTo(end) * 180) / Math.PI,
     start: secondsAt(c, c.flip),
     end: secondsAt(c, c.brake),
+    // About one kilometre out under the planned deceleration. Bound the
+    // shot to the braking interval for very short or low-thrust approaches.
+    dock: secondsAt(c, Math.max(c.brake, c.arrival - Math.sqrt(2 / norm(c.inbound)))),
   };
 }
 const maneuvers = new WeakMap<Course, ReturnType<typeof maneuver>>();
@@ -53,11 +56,20 @@ export function flipCue(c: Course) {
   return Math.max(0, flipShot(c).start - 1.6) / playback(c).total;
 }
 
+export function dockingCue(c: Course) {
+  return flipShot(c).dock / playback(c).total;
+}
+
 // Stretch the preview's turn to six seconds. Consume any remainder on the
 // normal preview clock, so crossing either boundary is independent of frame rate.
 export function cinematicStep(c: Course, elapsed: number, dt: number) {
-  const { start, end } = flipShot(c);
+  const { start, end, dock } = flipShot(c);
   const at = secondsAt(c, elapsed);
+  if (at + dt > dock) {
+    const before = Math.max(0, dock - at);
+    const rate = Math.min(1, (playback(c).total - dock) / 7);
+    return before + (dt - before) * rate;
+  }
   if (at >= end || at + dt <= start || end <= start) return dt;
   const before = Math.max(0, start - at);
   const rate = (end - start) / 6;

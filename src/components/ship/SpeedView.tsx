@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import type { ShipStatus } from '~/engine/ship-session';
+import type { DeckStatus } from '~/engine/ship-ports';
 import {
   comparisonIds,
   explainMotion,
@@ -18,7 +18,7 @@ const palette = ['#68e3ff', '#c6abff', '#ffdb83', '#71e2b4'];
 const percent = (n: number) => n * 100 + '%';
 
 export function SpeedView(props: {
-  status: ShipStatus;
+  status: DeckStatus;
   epoch: number;
   reference: string;
   select: (id: string) => void;
@@ -258,7 +258,13 @@ export function SpeedView(props: {
       <div class="sp-foot">
         <span>
           {formatDistance(selected().range / AU_KM)} from {speedBodyName(props.reference, true)}’s center
-          {props.status.phase === 'arrived' && !props.status.planning ? ' · Docked in orbit' : ''}
+          {props.status.destination && (props.status.preview || !props.status.planning)
+            ? ' · ' +
+              props.status.destination.port.name +
+              ' ' +
+              props.status.destination.speed.toFixed(2) +
+              ' km/s relative'
+            : ''}
         </span>
         <span>
           <Glyph name="trends" size={14} />

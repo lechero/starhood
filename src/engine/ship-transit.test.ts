@@ -6,12 +6,34 @@ import { Attitude } from '../lib/flight/attitude';
 import { planCourse } from '../lib/flight/navigation';
 import { advanceCourse, elapsedAt, playback, secondsAt } from '../lib/flight/playback';
 import { FlightSimulation, orient } from '../lib/flight/simulation';
-import { cinematicStep, flipCue, flipProgress, flipShot, overheadPose, TransitCamera } from './ship-transit';
+import {
+  cinematicStep,
+  dockingCue,
+  flipCue,
+  flipProgress,
+  flipShot,
+  overheadPose,
+  TransitCamera,
+} from './ship-transit';
 
 describe.each(['moon', 'mars'])('Vega in transit to %s', (target) => {
   const ship = new FlightSimulation(sol, 'earth', J2000);
   const c = planCourse(sol, ship.order(target, 1));
   const shot = flipShot(c);
+
+  it('rehearses the final kilometre in seven seconds without advancing the live clock', () => {
+    const start = elapsedAt(c, dockingCue(c) * playback(c).total);
+    expect(start).toBeGreaterThan(c.brake);
+    expect(start).toBeLessThan(c.arrival);
+    for (const hz of [24, 60, 120]) {
+      let t = start;
+      for (let i = 0; i < 7 * hz - 1; i++) t = advanceCourse(c, t, cinematicStep(c, t, 1 / hz));
+      expect(t).toBeLessThan(c.arrival);
+      t = advanceCourse(c, t, cinematicStep(c, t, 1 / hz));
+      expect(t).toBeCloseTo(c.arrival, 3);
+    }
+    expect(ship.state.elapsed).toBe(0);
+  });
 
   it('keeps the overhead hull level and on its bearing throughout the turn', () => {
     const attitude = new Attitude(0);

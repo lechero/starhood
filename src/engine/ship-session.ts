@@ -3,6 +3,7 @@ import { jdFromUnixMs } from '../lib/astro/time';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { elapsedAt, playback } from '../lib/flight/playback';
 import { catchUpShip, restoreShip, type ShipSave } from '../lib/flight/ship-save';
+import { OrbitalPorts } from './ship-ports';
 import { Navigation } from './guidance';
 
 export type ShipStatus = ReturnType<Navigation['snapshot']>;
@@ -12,14 +13,20 @@ export type ShipStatus = ReturnType<Navigation['snapshot']>;
 export class ShipSession {
   readonly ship: FlightSimulation;
   readonly nav: Navigation;
+  private readonly ports: OrbitalPorts;
 
   constructor(wake: () => void, start: number | ShipSave = jdFromUnixMs(Date.now()), nowMs = Date.now()) {
     this.ship = typeof start === 'number' ? new FlightSimulation(sol, 'earth', start) : restoreShip(start, nowMs);
+    this.ports = new OrbitalPorts(this.ship.epoch);
     this.nav = new Navigation(this.ship, wake, false);
     if (!this.ship.course) {
       const draft = typeof start === 'number' ? null : start.draft;
       this.nav.plan(draft?.target ?? 'moon', draft?.drive ?? 1, draft?.longCoast);
     }
+  }
+
+  snapshot() {
+    return this.ports.snapshot(this.nav.snapshot());
   }
 
   plot() {

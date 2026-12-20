@@ -1,10 +1,11 @@
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
-import type { ShipSession, ShipStatus } from '~/engine/ship-session';
+import { orbitalPort, type DeckStatus } from '~/engine/ship-ports';
+import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
 import { motionAt, speedBodyName } from '~/engine/ship-speed';
 import { rings, smooth } from '~/engine/ship-tactical';
-import { cinematicStep, flipCue, flipProgress, flipShot } from '~/engine/ship-transit';
+import { cinematicStep, dockingCue, flipCue, flipProgress, flipShot } from '~/engine/ship-transit';
 import type { shipView } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { formatDistance, formatJd } from '~/lib/astro/format';
@@ -80,7 +81,7 @@ export function ShipDeck() {
   let resetDialog!: HTMLDialogElement;
   let session!: ShipSession;
   let view: ReturnType<typeof shipView> | undefined;
-  const [snapshot, setSnapshot] = createSignal<ShipStatus>();
+  const [snapshot, setSnapshot] = createSignal<DeckStatus>();
   const [saveError, setSaveError] = createSignal('');
   const store = new ShipStore(setSaveError);
   const [mode, setMode] = createSignal<ShipCamera | 'course' | 'speed'>('ship');
@@ -106,7 +107,8 @@ export function ShipDeck() {
   const docked = () => !s().planning && s().phase === 'arrived';
   const tactical = () => mode() === 'tactical' && !fallback();
   const inspecting = () => tactical() && rendezvous() && !!snapshot()?.planning;
-  const radial = createMemo(() => (inspecting() ? motionAt(s(), s().target).radial : 0));
+  const radial = createMemo(() => snapshot()?.destination?.radial ?? 0);
+  const targetRange = () => formatDistance((s().destination?.range ?? s().range) / AU_KM);
   const solar = () => mode() === 'solar' && !fallback();
   const overhead = () => tactical() || solar();
   const speedView = () => mode() === 'speed';
@@ -120,9 +122,10 @@ export function ShipDeck() {
   });
   const targets = () => list()!.reachable;
   const station = () => {
-    const { course, range, drive } = s();
-    if (!course || (courseView() && !docked())) return formatDistance(range / AU_KM) + ' away';
-    return 'Station ' + (course.slot + 1) + ' · ' + (docked() ? 'Velocity matched' : drive + ' G');
+    const { course, destination, drive } = s();
+    if (!course || !destination) return targetRange() + ' away';
+    if (docked()) return 'Docked · ' + Math.round(course.altitude).toLocaleString('en-US') + ' km altitude';
+    return destination.port.name + ' · ' + (courseView() ? targetRange() : drive + ' G');
   };
   const phase = () => (preview() && s().course ? phaseAt(s().course!, s().state.elapsed) : s().phase);
   const canRefuel = () => s().phase === 'arrived' && s().liveFuel < TANK_CAPACITY;
@@ -130,11 +133,19 @@ export function ShipDeck() {
   let request = 0,
     last = 0,
     dead = false;
-  let current: ShipStatus;
+  let current: DeckStatus;
   let atMs = 0;
   let updated = false;
+  function shotLabel(course: Course) {
+    const { destination, burn, state } = s();
+    if (destination && destination.range < 10) {
+      const gap = Math.round(destination.range * 1000).toLocaleString('en-US') + ' m';
+      return destination.port.name + ' · ' + (phase() === 'arrived' ? 'Clamped' : gap);
+    }
+    return burn > 0 ? burn.toFixed(2) + ' G' : nextEvent(course, phase(), state.elapsed);
+  }
   function publish() {
-    current = session.nav.snapshot();
+    current = session.snapshot();
     setSnapshot(current);
     updated = false;
   }
@@ -239,13 +250,13 @@ export function ShipDeck() {
     } else session.ship.clock.paused = !session.ship.clock.paused;
     refresh(!s().planning);
   }
-  function watchFlip() {
+  function rehearse(cue: (course: Course) => number) {
     const c = session.nav.course;
     if (!session.nav.planning || !c) return;
     view?.reset();
     setOpen(false);
     setPreview(true);
-    session.seek(flipCue(c));
+    session.seek(cue(c));
     session.nav.togglePreview();
     refresh(false);
   }
@@ -454,7 +465,7 @@ export function ShipDeck() {
             speedView() ||
             !layers[closeMode()].destination ||
             !s().course ||
-            (!planning() && phase() === 'arrived')
+            (!planning() && (phase() === 'arrived' || (s().destination?.range ?? Infinity) < 10))
           }
           aria-label="Show destination on course"
           onClick={() => camera('course')}
@@ -463,8 +474,8 @@ export function ShipDeck() {
             <span class="sd-reticle">
               <Planet id={s().target} />
             </span>
-            <strong>{name(s().target)}</strong>
-            <span>{formatDistance(s().range / AU_KM)}</span>
+            <strong>{s().destination?.port.name ?? name(s().target)}</strong>
+            <span>{targetRange()}</span>
           </Show>
         </button>
         <Show when={snapshot() && courseView() && s().course}>
@@ -489,18 +500,7 @@ export function ShipDeck() {
                   <Glyph name="camera" size={14} />
                   {phases[phase()]}
                 </span>
-                <Show
-                  when={phase() === 'flipping'}
-                  fallback={
-                    <span>
-                      {s().burn > 0
-                        ? s().burn.toFixed(2) + ' G'
-                        : docked()
-                          ? 'Velocity matched'
-                          : nextEvent(course(), phase(), s().state.elapsed)}
-                    </span>
-                  }
-                >
+                <Show when={phase() === 'flipping'} fallback={<span>{shotLabel(course())}</span>}>
                   <i>
                     <b style={{ width: 100 * progress() + '%' }} />
                   </i>
@@ -529,7 +529,11 @@ export function ShipDeck() {
           <div class="sd-name">
             <h1>Vega</h1>
             <span class="sd-status" data-preview={preview()}>
-              {preview() ? 'Preview' : phase() === 'parked' ? name(s().reference) + ' orbit' : phases[phase()]}
+              {preview()
+                ? 'Preview'
+                : phase() === 'parked' || (planning() && phase() === 'arrived')
+                  ? s().local?.port.name
+                  : phases[phase()]}
             </span>
           </div>
           <div class="sd-data">
@@ -682,9 +686,19 @@ export function ShipDeck() {
                 </div>
               </Show>
               <Show when={cinematic() && s().planning && s().course}>
-                <button class="sd-watch" aria-label="Watch flip" onClick={watchFlip}>
-                  <Glyph name="reverse" size={14} /> <span>Watch flip</span>
-                </button>
+                <div class="sd-scenes" role="group" aria-label="Preview maneuvers">
+                  <button class="sd-watch" aria-label="Watch flip" title="Watch flip" onClick={() => rehearse(flipCue)}>
+                    <Glyph name="reverse" size={14} /> Flip
+                  </button>
+                  <button
+                    class="sd-watch"
+                    aria-label="Watch docking"
+                    title="Watch docking"
+                    onClick={() => rehearse(dockingCue)}
+                  >
+                    <Glyph name="focus" size={14} /> Dock
+                  </button>
+                </div>
               </Show>
             </Show>
             <Show when={tactical()}>
@@ -749,7 +763,8 @@ export function ShipDeck() {
               <Planet id={s().target} />
               <div>
                 <h2>{name(s().target)}</h2>
-                <span>{formatDistance(s().range / AU_KM)}</span>
+                <b>{s().destination?.port.name}</b>
+                <span>{targetRange()}</span>
               </div>
               <button
                 class="sd-rehearse"
@@ -824,7 +839,10 @@ export function ShipDeck() {
                   >
                     <strong>
                       <Planet id={row().body.id} />
-                      {row().body.name}
+                      <span class="sd-site-name">
+                        {row().body.name}
+                        <small>{orbitalPort(row().body.id, row().course.slot).name}</small>
+                      </span>
                     </strong>
                     <span>{duration(row().course.arrival - s().now)}</span>
                     <span>{percent(row().course.fuelUsed)}</span>
@@ -874,7 +892,7 @@ export function ShipDeck() {
               </label>
               <Show when={canRefuel()}>
                 <button class="sd-secondary" onClick={refuel}>
-                  Refuel at {name(s().reference)}
+                  Refuel at {s().local?.port.name ?? name(s().reference)}
                 </button>
               </Show>
             </div>
@@ -886,14 +904,20 @@ export function ShipDeck() {
             <Planet id={s().target} />
             <div>
               <small>
-                {planning() ? 'Planned course' : docked() ? 'Docked at' : preview() ? 'Preview' : 'In flight'}
+                {planning()
+                  ? 'Planned course'
+                  : docked()
+                    ? name(s().target) + ' station'
+                    : preview()
+                      ? 'Preview'
+                      : 'In flight'}
               </small>
               <h2>
                 <Show when={!docked()}>
                   <span class="sd-origin">{name(s().course?.origin ?? s().reference)}</span>
                   <Glyph name="right" />
                 </Show>
-                {name(s().target)}
+                {docked() ? s().destination?.port.name : name(s().target)}
               </h2>
               <span class="sd-station">{station()}</span>
             </div>

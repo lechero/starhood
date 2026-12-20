@@ -182,11 +182,7 @@
   font-size: 13px;
   background: #ab9a8b;
 }
-.sd-planet[data-id=moon] {
-  background: radial-gradient(ellipse at 29% 56%, #73787988 10%, transparent 20%),
-    radial-gradient(ellipse at 53% 24%, #85888899 12%, transparent 20%),
-    radial-gradient(ellipse at 78% 45%, #686c7099 16%, transparent 22%), #ccced1;
-}
+.sd-planet[data-id=moon] { background:#888 url(/moon-overview.webp) 50% center/250% 130%; }
 .sd-planet[data-id=earth] { background: #2a84d2 url(/bluemarble-2048.png) 58% center/240% 100%; }
 .sd-planet[data-id=mars] { background: radial-gradient(ellipse at 51% 56%, #9b392b 4%, transparent 34%), #e98153; }
 .sd-planet[data-id=venus] { background: repeating-linear-gradient(145deg,#c88342, #ffdb95 25%, #f8b872 44%); }
@@ -510,3 +506,7 @@
 @media (max-height:600px) and (max-width:499px) {
   .sd-zoom .sd-watch { padding-inline: 5px; }
 }
+
+.sd-site strong .sd-site-name { display:grid; text-align:left; color:inherit; line-height:1.15; gap:3px; }
+.sd-site .sd-site-name small { font:10px/1 var(--font-mono); color:#a0b7ce; letter-spacing:0; text-transform:none; margin:0; }
+.sd-site[aria-pressed=true] .sd-site-name small { color:#8ee4ff; }

@@ -4,6 +4,8 @@ import { J2000 } from '../lib/astro/constants';
 import { TANK_CAPACITY } from '../lib/flight/fuel';
 import { planCourse, type Order, type Result } from '../lib/flight/navigation';
 import { destinations } from '../lib/flight/reach';
+import { saveShip, parseShipSave } from '../lib/flight/ship-save';
+import { dockingCue } from './ship-transit';
 import { ShipSession } from './ship-session';
 
 class Solver {
@@ -116,4 +118,61 @@ it('rejects a fuel-starved onward leg at 3 G until the captain refuels', () => {
   Solver.active.solve();
   expect(nav.course?.target).toBe('earth');
   expect(nav.course?.startFuel).toBe(TANK_CAPACITY);
+});
+
+it('tracks the chosen berth through approach, preview, offline arrival and the next departure', () => {
+  vi.stubGlobal('Worker', Solver);
+  const session = new ShipSession(() => {}, 2461401);
+  const { nav, ship } = session;
+  expect(session.snapshot().local?.port.name).toBe('Meridian Yard');
+  Solver.active.solve();
+  const c = nav.course!;
+  const destination = session.snapshot().destination!;
+  expect(destination.port.slot).toBe(c.slot);
+  expect(destination.port.name).toMatch(/^Selene 0[1-8]$/);
+  const live = structuredClone(ship.state);
+  session.seek(0.5);
+  expect(session.snapshot().local).toBeNull();
+  session.seek(dockingCue(c));
+  const approach = session.snapshot();
+  expect(approach.local?.port).toEqual(destination.port);
+  expect(approach.local?.range).toBeCloseTo(1, 1);
+  expect(approach.destination?.radial).toBeLessThan(0);
+  session.seek(1);
+  const arrival = session.snapshot();
+  expect(arrival.destination?.range).toBeLessThan(0.000001);
+  expect(arrival.destination?.speed).toBeLessThan(0.000001);
+  expect(arrival.local?.port).toEqual(destination.port);
+  expect(ship.state).toEqual(live);
+  expect(ship.fuel).toBe(TANK_CAPACITY);
+  expect(nav.execute()).toBe(true);
+  ship.clock.rate = 4320000;
+  const saved = parseShipSave(saveShip(ship, nav, 1000));
+  const resumed = new ShipSession(() => {}, saved, 20000000);
+  expect(resumed.snapshot().local?.port).toEqual(destination.port);
+  expect(resumed.snapshot().fuel).toBeCloseTo(TANK_CAPACITY - c.fuelUsed);
+  resumed.nav.plan('mars', 1);
+  Solver.active.solve();
+  const onward = resumed.snapshot();
+  expect(onward.local?.port).toEqual(destination.port);
+  expect(onward.destination?.port.name).toMatch(/^Ares /);
+  expect(resumed.nav.execute()).toBe(true);
+  expect(resumed.snapshot().local?.port).toEqual(destination.port);
+  expect(resumed.ship.phase).toBe('waiting');
+});
+
+it('does not attach a new departure station to a replan in open space', () => {
+  vi.stubGlobal('Worker', Solver);
+  const session = new ShipSession(() => {}, 2461392.517);
+  session.nav.plan('mars', 1);
+  Solver.active.solve(); // Already solving the default Moon flight.
+  Solver.active.solve();
+  expect(session.nav.execute()).toBe(true);
+  const { ship, nav } = session;
+  ship.clock.elapsed = ship.course!.arrival * 0.75;
+  ship.sync();
+  nav.plan('mars', 2);
+  Solver.active.solve();
+  expect(nav.execute()).toBe(true);
+  expect(session.snapshot().local).toBeNull();
 });

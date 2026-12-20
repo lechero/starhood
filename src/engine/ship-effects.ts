@@ -58,7 +58,7 @@ export function eclipticGrid() {
 
 // The bow and stern exhaust in opposite directions and swap sides to
 // arrest the rotation. The visual jets never change the planned trajectory.
-export function flipJets(ship: Group, light: SpriteMaterial) {
+export function maneuverJets(ship: Group, light: SpriteMaterial) {
   const group = new Group();
   ship.add(group);
   const cone = new ConeGeometry(1, 1, 12);
@@ -91,7 +91,19 @@ export function flipJets(ship: Group, light: SpriteMaterial) {
     jet = new Vector3(0, 1, 0);
   const inverse = new Quaternion();
   const beam = new Vector3();
-  return (course: Course | undefined | null, t: number, gain: number) => {
+  return (course: Course | undefined | null, t: number, gain: number, lateral: number) => {
+    // During the terminal translation both thrusters fire toward the
+    // station, cancelling the approach without applying a turning moment.
+    if (lateral > 0) {
+      group.visible = true;
+      for (const nozzle of group.children) {
+        nozzle.quaternion.identity();
+        nozzle.position.y = nozzle.position.x > 0 ? 9 : 41;
+        nozzle.position.z = 0;
+        nozzle.scale.setScalar(lateral);
+      }
+      return;
+    }
     const progress = course ? flipProgress(course, t) : 0;
     group.visible = !!course && progress > 0 && progress < 1 && gain > 0;
     if (!group.visible || !course) return;
