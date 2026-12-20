@@ -27,6 +27,7 @@ export function localFrame(
   zoom: number,
   angle: number,
   selection: string,
+  polar = 0,
 ) {
   const id = localHost(s, selection);
   const ring = s.orbitFor(id);
@@ -41,7 +42,7 @@ export function localFrame(
     ? 505000
     : Math.max(ring.radius * 4, ...moons.map((m) => 1.2 * m.body.orbit!.a * AU_KM * (1 + m.body.orbit!.e)));
   const reach = near * (far / near) ** (zoom - 1);
-  const project = solarProjection(radius, reach, angle);
+  const project = solarProjection(radius, reach, angle, polar);
   const planets = sites.map(({ body, position }) => {
     const point = project(subtract(position, ring.position));
     const size = Math.max(body.id === id ? 13 : 9, (radius * body.radiusKm) / reach);
@@ -60,17 +61,20 @@ export function localFrame(
     );
     return { x: p.x / factor, y: p.y / factor, outside: factor > 1 };
   };
-  const size = Math.max(19, Math.min(46, radius * 0.14));
+  const size = Math.max(19, Math.min(46, radius * (0.14 - 0.026 * (zoom - 1))));
   const fix = project(subtract(s.state.position, ring.position));
   const ship = edge(fix, size * 0.7 + 3);
   for (const p of planets) {
     if (!p.visible) continue;
     const dx = ship.x - p.x,
       dy = ship.y - p.y;
-    if (Math.hypot(dx, dy) < size * 0.7 + p.size) {
-      const offset = size * 0.7 + p.size + 7;
-      ship.x = p.x + (p.x > 0 ? -offset : offset);
-      ship.y = p.y;
+    const distance = Math.hypot(dx, dy);
+    const gap = size * 0.7 + p.size + 5;
+    if (distance < gap) {
+      // Grow a leader along the actual projected berth bearing as the
+      // orbit shrinks. Keep the ship on the same side of its host.
+      const bearing = Math.atan2(dy, dx);
+      Object.assign(ship, edge({ x: p.x + gap * Math.cos(bearing), y: p.y + gap * Math.sin(bearing) }, size * 0.7 + 3));
     }
   }
   const c = s.course;
@@ -206,7 +210,8 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
       const basis = (i: number) => ring.slots[i].map((v) => v * supportRadius) as Vec3;
       path(circularTrack(basis(0), basis(2), 1), '#8facc582', 1, [4, 6]);
     }
-    if (id === 'earth') arc(centre, r, '#6be3cc61');
+    if (id === 'earth')
+      path(circularTrack([ring.radius, 0, 0], [0, ring.radius, 0], 1), '#6be3cc61');
   }
   path(future, cyan, 1.7, [5, 5]);
   ctx.shadowColor = '#45ffd2';

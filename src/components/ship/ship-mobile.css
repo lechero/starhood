@@ -85,7 +85,7 @@
     height:38px; padding:2px; gap:0; transform:none; justify-content:space-evenly;
   }
   .sd[data-plan] .sd-modes { right:calc(var(--right) + 65px); }
-  .sd .sd-modes button { flex:1; min-height:32px; padding:0 4px; gap:4px; font-size:12px; }
+  .sd .sd-modes button { flex:1 1 auto; min-height:32px; padding:0 4px; gap:4px; font-size:12px; }
   .sd .sd-open {
     top:var(--hud-top); right:var(--right); min-height:38px; width:59px;
     justify-content:center; padding:0; gap:5px;

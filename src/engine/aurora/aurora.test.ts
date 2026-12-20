@@ -249,6 +249,19 @@ it('keeps the dock side cold, articulates the hardware and resets after a drill'
   drill.dispose();
 });
 
+it('tracks airborne escorts and shuttles without counting spares or recovered craft', () => {
+  const deck = makeFlightDeck(new ShaderMaterial(), new Texture());
+  const flights = initialFlights();
+  const counts = () => [deck.fighters.filter((f) => f.airborne).length, deck.shuttles.filter((f) => f.airborne).length];
+  deck.update(flights, 1);
+  expect(counts()).toEqual([4, 0]);
+  flights.eagles = dispatchFlight(flights.eagles, 'eagles', true);
+  flights.petrels = dispatchFlight(flights.petrels, 'petrels', true);
+  deck.update(flights, 1);
+  expect(counts()).toEqual([0, 2]);
+  deck.dispose();
+});
+
 it('clears the tube before turning away and finishes every intercept inside the timeline', () => {
   for (const vertical of [true, false]) {
     for (let i = 0; i < (vertical ? 4 : 6); i++) {

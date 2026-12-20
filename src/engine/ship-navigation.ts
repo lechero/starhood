@@ -1,8 +1,10 @@
 import { AU_KM, TAU } from '../lib/astro/constants';
 import { formatDistance } from '../lib/astro/format';
+import { MISSILE_RANGE } from '../lib/flight/missile';
 import { subtract } from '../lib/flight/propagator';
 import type { DeckStatus } from './ship-ports';
-import type { MapHit } from './ship-rendezvous';
+import { canPlotContact, type MapHit } from './ship-rendezvous';
+import { nearestStations } from './ship-tactical';
 import { motionAt } from './ship-speed';
 import { screenDirection } from './ship-transit';
 
@@ -21,7 +23,6 @@ export function bearingDial(w: number, h: number, azimuth: number, polar: number
 
 export function navigationContacts(s: DeckStatus) {
   const open = s.planning && !s.preview;
-  const moored = !s.planning && (s.phase === 'parked' || s.phase === 'arrived');
   const bodies = s.bodies.map(({ body, position }) => ({ id: body.id, name: body.name, color: body.color, position }));
   bodies.push({ id: 'sun', name: 'Sun', color: '#ffc76e', position: [0, 0, 0] });
   return bodies
@@ -29,8 +30,7 @@ export function navigationContacts(s: DeckStatus) {
       const target = b.id === s.target && !!s.course && (open || (s.preview || s.phase) !== 'arrived');
       const lock = target ? s.destination : null;
       const [x, y, z] = subtract(lock?.position ?? b.position, s.state.position);
-      const option = s.options[b.id];
-      const selectable = b.id !== s.reference && b.id !== 'sun' && (moored || (open && !!option && 'course' in option));
+      const selectable = canPlotContact(s, b.id);
       return {
         ...b,
         selectable,
@@ -44,18 +44,37 @@ export function navigationContacts(s: DeckStatus) {
     .sort((a, b) => a.priority - b.priority || a.range - b.range);
 }
 
+// Keep distant destinations on the Navigation scope. The close instrument
+// carries the plotted course, worlds within missile range and two neighbouring stations.
+export function proximityContacts(s: DeckStatus) {
+  const worlds = navigationContacts(s).filter((b) => b.target || (b.id !== 'sun' && b.range <= MISSILE_RANGE));
+  const ports = nearestStations(s).map(({ port, relative, range }) => ({
+    id: 'station-' + port.slot,
+    name: port.name,
+    color: '#7affcc',
+    target: false,
+    selectable: false,
+    yaw: Math.atan2(relative[1], relative[0]),
+    range,
+  }));
+  return [...ports, ...worlds];
+}
+
+export type ProximityMark = { x: number; y: number; name: string; distance: string; station: boolean };
+
 type Point = { x: number; y: number };
 const ice = '#80eaff',
   gold = '#ffc584',
   mint = '#7affcc';
 
-export function drawNavigation(
+export function drawProximity(
   ctx: CanvasRenderingContext2D,
   s: DeckStatus,
   azimuth: number,
   polar: number,
   overlays: Omit<MapHit, 'id'>[],
   labels: boolean,
+  tracks: ProximityMark[],
 ) {
   const w = ctx.canvas.clientWidth,
     h = ctx.canvas.clientHeight;
@@ -85,6 +104,7 @@ export function drawNavigation(
   ctx.textBaseline = 'middle';
   ctx.shadowColor = '#030916';
   ctx.shadowBlur = 4;
+  const opacity = ctx.globalAlpha;
   // Split front and rear arcs so depth remains legible even near edge-on.
   for (const [offset, color, weight] of [
     [-7, '#6adaff42', 1],
@@ -99,11 +119,11 @@ export function drawNavigation(
       }
       ctx.strokeStyle = color;
       ctx.lineWidth = weight;
-      ctx.globalAlpha = i ? 0.98 : 0.56;
+      ctx.globalAlpha = opacity * (i ? 0.98 : 0.56);
       ctx.stroke();
     }
   }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = opacity;
   ctx.shadowBlur = 0;
   for (let i = 0; i < 120; i++) {
     const angle = (i * TAU) / 120;
@@ -131,9 +151,10 @@ export function drawNavigation(
     line(bow, { x: bow.x - 10 * Math.cos(a + 0.48 * sign), y: bow.y - 10 * Math.sin(a + 0.48 * sign) }, ice, 2);
 
   const hits: MapHit[] = [];
-  const contacts = navigationContacts(s);
+  const contacts = proximityContacts(s);
   const busy: Omit<MapHit, 'id'>[] = [
     ...overlays,
+    ...tracks.map((t) => ({ ...t, w: 18, h: 18 })),
     { x: 0, y: 0, w: r * 0.77, h: r * 0.59 },
     ...contacts.map((c) => ({ ...point(c.yaw), w: c.target ? 21 : 10, h: c.target ? 21 : 10 })),
   ];
@@ -141,6 +162,43 @@ export function drawNavigation(
     Math.abs(b.x) + b.w / 2 < w / 2 - 5 &&
     Math.abs(b.y) + b.h / 2 < h / 2 - 6 &&
     !busy.some((p) => Math.abs(p.x - b.x) < (p.w + b.w) / 2 + 5 && Math.abs(p.y - b.y) < (p.h + b.h) / 2 + 5);
+  // The anchors are the projected 3D meshes, including the station arm.
+  // Place the leader ends in free space around the moving formation.
+  const callouts: { box: MapHit; title: string; distance: string; color: string }[] = [];
+  for (const mark of tracks) {
+    const { x, y, name, distance, station } = mark;
+    if (Math.abs(x) > w / 2 || Math.abs(y) > h / 2) continue;
+    const color = station ? mint : ice;
+    const size = station ? 10 : 6;
+    for (const dx of [-1, 1])
+      for (const dy of [-1, 1]) {
+        const corner = { x: x + size * dx, y: y + size * dy };
+        line(corner, { x: x + size * dx * 0.42, y: corner.y }, color, 1.3);
+        line(corner, { x: corner.x, y: y + size * dy * 0.42 }, color, 1.3);
+      }
+    if (!labels) continue;
+    const title = compact ? name.replace('Eagle Alpha ', 'Eagle A').replace('Eagle Bravo ', 'Eagle B') : name;
+    const width = Math.max(title.length, distance.length) * 7 + 12;
+    const angle = Math.atan2(y, x);
+    for (const delta of [0, 0.44, -0.44, 0.88, -0.88, 1.32, -1.32, 1.76, -1.76]) {
+      const a = angle + delta;
+      const xLimit = w / 2 - width / 2 - 7;
+      const d = Math.max(Math.hypot(x, y) + 42, r * 0.63) + 32;
+      const box = {
+        id: name,
+        x: Math.max(-xLimit, Math.min(xLimit, Math.cos(a) * d)),
+        y: Math.sin(a) * d,
+        w: width,
+        h: 32,
+      };
+      if (!legal(box)) continue;
+      busy.push(box);
+      const dir = Math.atan2(box.y - y, box.x - x);
+      line({ x: x + Math.cos(dir) * size, y: y + Math.sin(dir) * size }, box, color + '93');
+      callouts.push({ box, title, distance, color });
+      break;
+    }
+  }
   function place(id: string, yaw: number, width: number, height: number) {
     // At the horizon the ring collapses into a line. Keep the true
     // anchors on it and use leader lines to separate the text.
@@ -168,9 +226,14 @@ export function drawNavigation(
   for (const contact of contacts) {
     const { id, name, color, target, selectable, yaw, range } = contact;
     const mark = point(yaw);
-    const tint = target ? gold : selectable ? ice : '#b0bdcf';
+    const station = id.startsWith('station-');
+    const tint = station ? mint : target ? gold : selectable ? ice : '#b0bdcf';
     dot(mark, target ? 11 : 7, '#061222ec');
-    dot(mark, target ? 7 : 4.5, color);
+    if (station) {
+      ctx.fillStyle = mint;
+      ctx.fillRect(mark.x - 3, mark.y - 3, 6, 6);
+      for (const sign of [-1, 1]) ctx.fillRect(mark.x + sign * 6 - 1.5, mark.y - 2, 3, 4);
+    } else dot(mark, target ? 7 : 4.5, color);
     if (target) {
       ctx.beginPath();
       ctx.arc(mark.x, mark.y, 10, 0, TAU);
@@ -181,7 +244,7 @@ export function drawNavigation(
     }
     if (selectable) hits.push({ id, ...mark, w: 18, h: 18 });
     if (!labels) continue;
-    const full = (target && h > 290) || (!compact && r > 240) ? place(id, yaw, 94, 37) : undefined;
+    const full = ((target || station) && h > 290) || (!compact && r > 240) ? place(id, yaw, 94, 37) : undefined;
     const label = full ?? place(id, yaw, Math.max(46, name.length * 7 + 14), 23);
     if (!label) continue;
     line(mark, label, tint + '99');
@@ -189,6 +252,14 @@ export function drawNavigation(
     if (selectable) hits.push(label);
   }
   // Draw all leader lines first, so crowded bearings cannot cross the text.
+  for (const { box, title, distance, color } of callouts) {
+    ctx.beginPath();
+    ctx.roundRect(box.x - box.w / 2, box.y - 16, box.w, 32, 5);
+    ctx.fillStyle = '#041220fa';
+    ctx.fill();
+    text(title, { x: box.x, y: box.y - 6 }, color, compact ? 10 : 11);
+    text(distance, { x: box.x, y: box.y + 7 }, '#b7d0e6', 10);
+  }
   for (const { label, name, tint, details, target, range } of captions) {
     ctx.beginPath();
     ctx.roundRect(label.x - label.w / 2, label.y - label.h / 2, label.w, label.h, 6);

@@ -1,0 +1,166 @@
+import { AU_KM } from '../lib/astro/constants';
+import { PULSE_RANGE } from '../lib/flight/sensors';
+import { HULL_RANGE, rings, smooth } from './ship-tactical';
+import type { ShipCamera } from './ship-solar';
+
+export type ZoomMode = ShipCamera | 'surface';
+export const SHIP_MAX = 1.65;
+export const TACTICAL_MIN = 0.8;
+export const TACTICAL_MAX = 1.5;
+export const SOLAR_FIT = 1.72 * AU_KM;
+export const SOLAR_MIN = 1.05 * AU_KM;
+export const SOLAR_MAX = 3.6 * AU_KM;
+export const LOCAL_RING = 1;
+export const LOCAL_SYSTEM = 2;
+
+const levels = { ship: 0, cinematic: 0, tactical: 1, navigation: 2, local: 3, solar: 4 };
+
+// Each value is the share of the frame at this scale or farther out.
+// Retarget from the last painted mix, including on an immediate reversal.
+// A direct jump to Solar never visits the station or sensor presets.
+export class CameraTravel {
+  private goal = 0;
+  private duration = 0;
+  private elapsed = 0;
+  private start = [0, 0, 0, 0];
+  private mix = [0, 0, 0, 0];
+
+  // If a reversal revisits a still-visible scale, ease its old distance
+  // to the requested stop rather than moving its contribution in one frame.
+  visible(mode: ShipCamera) {
+    const index = levels[mode];
+    return (this.mix[index - 1] ?? 1) > (this.mix[index] ?? 0);
+  }
+
+  update(mode: ShipCamera, dt: number, reduced: boolean) {
+    const goal = levels[mode];
+    if (goal !== this.goal) {
+      this.goal = goal;
+      this.start = this.mix.slice();
+      const gap = this.start.reduce((sum, weight, i) => sum + Math.abs(Number(i < goal) - weight), 0);
+      this.duration = 0.3 + 0.29 * Math.sqrt(gap);
+      this.elapsed = 0;
+    }
+    this.elapsed = reduced ? this.duration : Math.min(this.duration, this.elapsed + dt);
+    const moving = this.elapsed < this.duration;
+    const t = moving ? this.elapsed / this.duration : 1;
+    const amount = smooth(smooth(t));
+    for (let i = 0; i < this.mix.length; i++) {
+      const end = Number(i < goal);
+      this.mix[i] = moving ? this.start[i] * (1 - amount) + end * amount : end;
+    }
+    const [tactical, navigation, local, solar] = this.mix;
+    return { tactical, navigation, local, solar, moving };
+  }
+}
+
+export function zoomRange(mode: ZoomMode, overview = PULSE_RANGE) {
+  switch (mode) {
+    case 'ship':
+      return { min: 0.5, max: SHIP_MAX, near: 'board', far: 'tactical' } as const;
+    case 'cinematic':
+      return { min: 0.65, max: SHIP_MAX, near: null, far: 'tactical' } as const;
+    case 'tactical':
+      return { min: TACTICAL_MIN, max: TACTICAL_MAX, near: 'ship', far: 'navigation' } as const;
+    case 'navigation':
+      return { min: HULL_RANGE, max: 1.9 * Math.max(PULSE_RANGE, overview), near: 'tactical', far: 'local' } as const;
+    case 'local':
+      return { min: LOCAL_RING, max: LOCAL_SYSTEM, near: 'navigation', far: 'solar' } as const;
+    case 'solar':
+      return { min: SOLAR_MIN, max: SOLAR_MAX, near: 'local', far: null } as const;
+    case 'surface':
+      return { min: 0.3, max: 1.5, near: null, far: 'local' } as const;
+  }
+}
+
+// Buttons and keyboard follow the same stops in both directions. Split
+// long gaps between weapon ranges, keeping each exact equipment fit.
+export function zoomStops(mode: ZoomMode, overview: number) {
+  const { min, max } = zoomRange(mode, overview);
+  switch (mode) {
+    case 'local':
+      return [min, 1.25, 1.5, 1.75, max];
+    case 'solar':
+      return [min, 1.35 * AU_KM, SOLAR_FIT, 2.2 * AU_KM, 2.8 * AU_KM, max];
+    case 'tactical':
+      return [min, 0.9, 1, 1.15, 1.32, max];
+    case 'navigation': {
+      const stops = [min];
+      for (const end of [...rings.map((r) => r.km), overview, max].sort((a, b) => a - b)) {
+        const start = stops.at(-1)!;
+        if (end <= start * (1 + 1e-6)) continue;
+        const steps = Math.ceil(Math.log(end / start) / Math.log(3.5));
+        for (let i = 1; i < steps; i++) stops.push(start * (end / start) ** (i / steps));
+        stops.push(end);
+      }
+      return stops;
+    }
+    default:
+      return [min, ...[0.4, 0.5, 0.65, 0.8, 1, 1.18, 1.4].filter((d) => d > min), max];
+  }
+}
+
+const at = (a: number, b: number) => Math.abs(Math.log(a / b)) < 1e-6;
+
+// Distance belongs to the current camera until the view has actually
+// reached its limit. A single wheel burst or pinch may cross one boundary.
+// Programmatic fits have no way to request a handoff.
+export class ZoomGesture {
+  private pressure = 0;
+  private crossed = 0;
+  private pending?: { limit: number; side: 'near' | 'far' };
+
+  reset() {
+    this.pressure = 0;
+    this.crossed = 0;
+    this.pending = undefined;
+  }
+
+  request(
+    bounds: { min: number; max: number },
+    current: number,
+    delta: number,
+    fresh: boolean,
+    gain: number,
+    stops?: number[],
+  ) {
+    if (!delta) return current;
+    const sign = Math.sign(delta);
+    if (fresh || this.crossed === -sign) this.crossed = 0;
+    if (this.crossed === sign) return current;
+    const { min, max } = bounds;
+    const limit = sign > 0 ? max : min;
+    if (Math.sign(this.pressure) !== sign) this.pressure = 0;
+    this.pending = undefined;
+    // The sample that reaches a limit only lands on it, however big the
+    // wheel delta. Require more travel in the same direction to leave.
+    if (at(current, limit)) {
+      this.pressure += delta;
+      if (stops || Math.abs(this.pressure) >= 0.12) {
+        this.pending = { limit, side: sign > 0 ? 'far' : 'near' };
+        this.crossed = sign;
+        this.pressure = 0;
+      }
+      return limit;
+    }
+    this.pressure = 0;
+    if (stops) {
+      const inDirection = (d: number) => !at(d, current) && (d - current) * sign > 0;
+      return (sign > 0 ? stops.find(inDirection) : stops.findLast(inDirection)) ?? limit;
+    }
+    const step = Math.max(-0.22, Math.min(0.22, delta)) * gain;
+    return Math.max(min, Math.min(max, current * Math.exp(step)));
+  }
+
+  take(distance: number, requested: number) {
+    const crossing = this.pending;
+    if (!crossing) return;
+    if (!at(crossing.limit, requested)) {
+      this.reset();
+      return;
+    }
+    if (Math.abs(Math.log(distance / crossing.limit)) > 0.035) return;
+    this.pending = undefined;
+    return crossing.side;
+  }
+}

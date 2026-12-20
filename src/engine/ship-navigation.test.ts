@@ -5,10 +5,10 @@ import { J2000 } from '../lib/astro/constants';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { Navigation } from './guidance';
 import { OrbitalPorts } from './ship-ports';
-import { bearing, bearingDial, navigationContacts } from './ship-navigation';
+import { bearing, bearingDial, navigationContacts, proximityContacts } from './ship-navigation';
 import { shipOrbit } from './ship-transit';
 
-it('projects Navigation bearings through the free camera, including below the ecliptic', () => {
+it('projects Tactical bearings through the free camera, including below the ecliptic', () => {
   expect([Math.PI / 2, 0, -Math.PI / 2, Math.PI].map(bearing)).toEqual(['000°', '090°', '180°', '270°']);
   for (const polar of [0, 0.83, Math.PI / 2, 2.4]) {
     for (const azimuth of [0, 0.41, -2, 7]) {
@@ -34,4 +34,17 @@ it('keeps unsolved transfers off the dial hit list', () => {
   expect(
     navigationContacts({ ...s, planning: true, options: { moon: { error: 'No fuel' } } }).some((c) => c.selectable),
   ).toBe(false);
+});
+
+it('reserves the close dial for the actual neighbours and the selected course', () => {
+  const sim = new FlightSimulation(sol, 'earth', J2000);
+  const s = new OrbitalPorts(J2000).snapshot(new Navigation(sim, () => {}, false).snapshot());
+  const close = proximityContacts(s);
+  const ports = close.filter((c) => c.id.startsWith('station-'));
+  expect(ports).toHaveLength(2);
+  expect(ports[0].range).toBeLessThan(ports[1].range);
+  expect(ports.every((p) => p.name.startsWith('Meridian') && !p.selectable)).toBe(true);
+  expect(close.some((c) => c.id === 'earth')).toBe(true);
+  expect(close.some((c) => c.id === 'mars')).toBe(false);
+  expect(proximityContacts({ ...s, orbit: null, local: null }).some((p) => p.id.startsWith('station-'))).toBe(false);
 });

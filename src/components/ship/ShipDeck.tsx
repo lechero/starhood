@@ -9,7 +9,7 @@ import type { ShipCamera } from '~/engine/ship-solar';
 import { motionAt, referenceFrame, referenceName, speedReading } from '~/engine/ship-speed';
 import { rings } from '~/engine/ship-tactical';
 import { dockingCue, flipCue, flipProgress, flipShot, turnProfile } from '~/engine/ship-transit';
-import type { shipView, TacticalPerspective } from '~/engine/ship-view';
+import type { shipView, ShipPerspective } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { formatDistance, formatJd } from '~/lib/astro/format';
 import { DRIVE_SETTINGS } from '~/lib/flight/controls';
@@ -78,7 +78,7 @@ const layerNames = [
 ] as const;
 const initialLayers = () => ({
   ship: { grid: false, destination: true, stars: true },
-  navigation: { grid: false, destination: true, stars: true },
+  tactical: { grid: false, destination: true, stars: true },
   cinematic: { grid: false, destination: false, stars: true },
 });
 const fuel = (kg: number) => (kg / 1000).toFixed(2) + ' t';
@@ -130,9 +130,11 @@ export function ShipDeck() {
   const [mode, setMode] = createSignal<ShipCamera | 'course' | 'speed'>('ship');
   const [reference, setReference] = createSignal<string>();
   const [linear, setLinear] = createSignal(false);
-  const [perspective, setPerspective] = createSignal<TacticalPerspective>('free');
+  const [perspective, setPerspective] = createSignal<ShipPerspective>('free');
   const [orbits, setOrbits] = createSignal(true);
   const [labels, setLabels] = createSignal(true);
+  const [distantPorts, setDistantPorts] = createSignal(false);
+  const [zoomHint, setZoomHint] = createSignal('');
   const [belt, setBelt] = createSignal(true);
   const [focused, setFocused] = createSignal(false);
   const [folded, setFolded] = createSignal(false);
@@ -151,7 +153,7 @@ export function ShipDeck() {
   const [rendezvous, setRendezvous] = createSignal(false);
   const [layers, setLayers] = createStore(initialLayers());
   const cinematic = () => mode() === 'cinematic' && !fallback();
-  const closeMode = () => (cinematic() ? 'cinematic' : navigating() ? 'navigation' : 'ship');
+  const closeMode = () => (cinematic() ? 'cinematic' : tactical() ? 'tactical' : 'ship');
   const [open, setOpen] = createSignal(false);
   const [fallback, setFallback] = createSignal(false);
   const s = () => snapshot()!;
@@ -160,17 +162,17 @@ export function ShipDeck() {
   const planning = () => s().planning && !preview();
   const docked = () => !s().planning && s().phase === 'arrived';
   const parked = () => !s().planning && s().phase === 'parked';
-  const navigating = () => mode() === 'navigation' && !fallback();
   const tactical = () => mode() === 'tactical' && !fallback();
-  const inspecting = () => tactical() && rendezvous() && !!snapshot()?.planning;
+  const navigating = () => mode() === 'navigation' && !fallback();
+  const inspecting = () => navigating() && rendezvous() && !!snapshot()?.planning;
   const radial = createMemo(() => snapshot()?.destination?.radial ?? 0);
   const targetRange = () => formatDistance((s().destination?.range ?? s().range) / AU_KM);
   const solar = () => mode() === 'solar' && !fallback();
   const localView = () => mode() === 'local' && !fallback();
   const [surface, setSurface] = createSignal(false);
   const [host, setHost] = createSignal('');
-  const overhead = () => tactical() || localView() || solar();
-  const consoleClock = () => tactical() || solar() || speedView() || courseView();
+  const overhead = () => navigating() || localView() || solar();
+  const consoleClock = () => speedView() || courseView();
   const speedView = () => mode() === 'speed';
   const speedReference = () => referenceFrame(s(), reference());
   const frameName = () => referenceName(s(), speedReference());
@@ -261,6 +263,7 @@ export function ShipDeck() {
     setDetailsOpen(false);
     setOpen(false);
     setMenuOpen(false);
+    setZoomHint('');
     setInside(target);
     if (!target) canvas.focus({ preventScroll: true });
     wake();
@@ -324,12 +327,14 @@ export function ShipDeck() {
   }
   function camera(next: ShipCamera | 'course' | 'speed') {
     if (mode() === next && next !== 'course' && next !== 'speed') view?.reset();
+    if (next !== 'navigation') setRendezvous(false);
     if (session.cinematic !== (next === 'cinematic')) {
       settle();
       session.cinematic = next === 'cinematic';
       if (!session.nav.planning) refresh();
     }
     setSurface(false);
+    setZoomHint('');
     setMode(next);
     setPanel(false);
     setDetailsOpen(false);
@@ -396,8 +401,9 @@ export function ShipDeck() {
         surface: surface(),
         linear: linear(),
         orbits: orbits(),
-        labels: navigating() ? layers.navigation.destination : labels(),
+        labels: tactical() ? layers.tactical.destination : labels(),
         belt: belt(),
+        distantPorts: distantPorts(),
         grid: layers[closeMode()].grid,
         stars: layers[closeMode()].stars,
         rendezvous: inspecting(),
@@ -456,19 +462,27 @@ export function ShipDeck() {
   }
   function pickContact(id: string) {
     if (localView() && id.startsWith('station/'))
-      inspect(facilitiesFor(id.split('/')[1]).find((p) => facilityKey(p) === id));
-    else if (localView()) focusHost(id);
-    else select(id);
+      return inspect(facilitiesFor(id.split('/')[1]).find((p) => facilityKey(p) === id));
+    if (localView()) return focusHost(id);
+    select(id);
+    if (tactical()) {
+      // Keep the close scene for formation flying. A destination pick
+      // opens the wider dial with room for both rendezvous tracks.
+      setRendezvous(true);
+      camera('navigation');
+    }
   }
   function select(id: string) {
-    if (navigating() && (parked() || docked()) && id !== s().reference) {
+    if ((tactical() || navigating() || solar()) && (parked() || docked()) && id !== s().reference) {
+      setFocused(false);
+      setRendezvous(navigating());
       settle();
       plan(id);
       return;
     }
     if (!planning() || !targets().some((row) => row.body.id === id)) return;
     setFocused(false);
-    if (tactical()) {
+    if (navigating()) {
       setRendezvous(true);
       if (s().target === id) view?.fitRange();
     }
@@ -591,6 +605,7 @@ export function ShipDeck() {
     setOrbits(true);
     setLabels(true);
     setBelt(true);
+    setDistantPorts(false);
     setMinesOnly(false);
     setFolded(false);
     setFocused(false);
@@ -598,7 +613,7 @@ export function ShipDeck() {
     setLayers((draft) => {
       const defaults = initialLayers();
       Object.assign(draft.ship, defaults.ship);
-      Object.assign(draft.navigation, defaults.navigation);
+      Object.assign(draft.tactical, defaults.tactical);
       Object.assign(draft.cinematic, defaults.cinematic);
     });
     setOpen(false);
@@ -643,6 +658,7 @@ export function ShipDeck() {
           camera,
           pickContact,
           setPerspective,
+          setZoomHint,
           () => setSurface(false),
           (bays) => board(bays ? { level: 'deck', deck: 1 } : { level: 'stack' }),
         );
@@ -670,10 +686,13 @@ export function ShipDeck() {
         else if (open()) setOpen(false);
         else if (panel()) setPanel(false);
         else if (detailsOpen()) setDetailsOpen(false);
-        else if (cinematic()) camera('ship');
+        else if (surface()) {
+          setSurface(false);
+          wake();
+        } else if (cinematic()) camera('ship');
         else if (inspecting() && !preview()) dismissRendezvous();
         else if (preview() || (planning() && s().phase !== 'parked')) cancel();
-        else camera(solar() ? 'local' : localView() ? 'tactical' : tactical() ? 'navigation' : 'ship');
+        else camera(solar() ? 'local' : localView() ? 'navigation' : navigating() ? 'tactical' : 'ship');
       }
       if (
         event.code === 'Space' &&
@@ -724,7 +743,7 @@ export function ShipDeck() {
       data-local={localView()}
       data-surface={surface()}
       data-cinematic={cinematic()}
-      data-navigation={navigating()}
+      data-tactical={tactical()}
       data-rendezvous={inspecting()}
     >
       <Show when={!!exercise()}>
@@ -807,16 +826,16 @@ export function ShipDeck() {
         aria-hidden={exercise() || facility() || inside() || watching() ? 'true' : undefined}
         aria-label={
           solar()
-            ? 'Inner Solar view. Drag to rotate, zoom in for Local orbits, or select a reachable port.'
+            ? 'Inner Solar view. Drag to orbit, zoom in for Local orbits, or select a reachable port.'
             : surface()
               ? 'Surface inspection. Drag to orbit, pinch or scroll to zoom, zoom out to return to stations.'
               : localView()
-                ? 'Local orbits. Select a body, drag to rotate, zoom in for Tactical or out for Inner Solar.'
-                : tactical()
-                  ? 'Tactical view of Aurora. Drag to orbit or choose a perspective. Tap a reachable contact to plot a rendezvous. Zoom in or tap the center for Navigation. Zoom out for Local orbits.'
-                  : navigating()
-                    ? 'Navigation. Drag to look around or select a destination. Zoom in for Ship or out for Tactical.'
-                    : 'Aurora in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Navigation.'
+                ? 'Local orbits. Select a body, drag to orbit, zoom in for Navigation or out for Inner Solar.'
+                : navigating()
+                  ? 'Navigation. Drag to orbit or choose a perspective. Triangles mark contacts beyond the current radius. Tap a reachable contact to plot a rendezvous. Zoom in or tap the center for Tactical. Zoom out for Local orbits.'
+                  : tactical()
+                    ? 'Tactical. Track nearby craft and stations. Tap a destination to plot in Navigation. Drag to orbit. Zoom in for Ship or out for Navigation.'
+                    : 'Aurora in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Tactical.'
         }
       />
       <div class="sd-window" ref={(el) => (frame = el)}>
@@ -824,15 +843,21 @@ export function ShipDeck() {
         <Show when={snapshot() && localView()}>
           <LocalOrbits surface={surface()} status={s()} host={host()} focus={focusHost} />
         </Show>
-        <Show when={snapshot() && navigating()}>
+        <Show when={snapshot() && tactical()}>
           <NavigationTelemetry status={s()} />
         </Show>
-        <Show when={snapshot() && (navigating() || (mode() === 'ship' && (parked() || docked())))}>
+        <Show when={snapshot() && (tactical() || (mode() === 'ship' && (parked() || docked())))}>
           <StationOrbit status={s()} />
         </Show>
-        <Show when={snapshot() && tactical() && planning()}>
+        <Show when={snapshot() && navigating()}>
           <div class="sd-tactical-key">
-            <span>{inspecting() ? 'Tap to change destination' : 'Tap a body to plot'}</span>
+            <span>
+              {inspecting()
+                ? 'Tap to change destination'
+                : planning() || parked() || docked()
+                  ? 'Tap a body to plot'
+                  : 'Live bearings'}
+            </span>
             <span>
               <i /> Beyond dial
             </span>
@@ -845,7 +870,7 @@ export function ShipDeck() {
           class="sd-beacon"
           hidden={
             !snapshot() ||
-            navigating() ||
+            tactical() ||
             courseView() ||
             speedView() ||
             !layers[closeMode()].destination ||
@@ -912,10 +937,15 @@ export function ShipDeck() {
         </Show>
       </div>
       <div class="sd-radii" hidden={!overhead()}>
-        <small>{surface() ? 'Body radius' : 'Radius'}</small>
+        <small>
+          {surface() ? 'Body radius' : navigating() ? 'Dial radius' : solar() ? 'Solar radius' : 'Local radius'}
+        </small>
         <span ref={(el) => (readout = el)} />
       </div>
-      <Show when={snapshot()} fallback={<span class="sd-loading">Acquiring Earth orbit…</span>}>
+      <span class="sd-loading" role="status" hidden={!!snapshot()}>
+        Acquiring Earth orbit…
+      </span>
+      <Show when={snapshot()}>
         <header class="sd-id">
           <div class="sd-kicker">
             <span class="sd-mark" /> CV-01 <b>/</b> Explorer
@@ -970,6 +1000,9 @@ export function ShipDeck() {
             <button aria-pressed={mode() === 'ship' || cinematic() ? 'true' : 'false'} onClick={() => camera('ship')}>
               <Glyph name="ship" size={16} /> Ship
             </button>
+            <button aria-pressed={tactical() ? 'true' : 'false'} onClick={() => camera('tactical')}>
+              <Glyph name="radar" size={16} /> Tactical
+            </button>
             <button
               aria-label="Navigation"
               title="Navigation"
@@ -980,9 +1013,6 @@ export function ShipDeck() {
               <span>
                 Nav<span class="sd-full-name">igation</span>
               </span>
-            </button>
-            <button aria-pressed={tactical() ? 'true' : 'false'} onClick={() => camera('tactical')}>
-              <Glyph name="radar" size={16} /> Tactical
             </button>
             <button
               aria-label="Local orbits"
@@ -1035,6 +1065,11 @@ export function ShipDeck() {
         </Show>
         <Show when={!fallback() && !courseView() && !speedView()}>
           <div class="sd-zoom">
+            <Show when={zoomHint() && !panel()}>
+              <span class="sd-zoom-hint" role="status">
+                {zoomHint()}
+              </span>
+            </Show>
             <button aria-label="Zoom in" title="Zoom in" onClick={() => view?.zoom(0.8)}>
               <Glyph name="plus" />
             </button>
@@ -1185,7 +1220,7 @@ export function ShipDeck() {
                   </div>
                 </Show>
               </Show>
-              <Show when={!navigating()}>
+              <Show when={!tactical()}>
                 <button
                   class="sd-cinema"
                   aria-label="Cinematic"
@@ -1205,7 +1240,7 @@ export function ShipDeck() {
               </button>
               <Show when={panel() === 'view'}>
                 <div class="sd-ranges sd-layers" role="group" aria-label="View layers">
-                  <small>{cinematic() ? 'Cinematic' : navigating() ? 'Navigation' : 'Ship'} layers</small>
+                  <small>{cinematic() ? 'Cinematic' : tactical() ? 'Tactical' : 'Ship'} layers</small>
                   <For each={layerNames}>
                     {(entry) => (
                       <button
@@ -1219,7 +1254,7 @@ export function ShipDeck() {
                           wake();
                         }}
                       >
-                        {navigating() && entry[0] === 'destination' ? 'Contact labels' : entry[1]}
+                        {tactical() && entry[0] === 'destination' ? 'Contact labels' : entry[1]}
                         <span class="sd-switch" />
                       </button>
                     )}
@@ -1242,8 +1277,8 @@ export function ShipDeck() {
                 </div>
               </Show>
             </Show>
-            <Show when={tactical()}>
-              <div class="sd-perspectives" role="group" aria-label="Tactical perspective">
+            <Show when={!cinematic() && !surface()}>
+              <div class="sd-perspectives" role="group" aria-label="Camera perspective">
                 <For
                   each={
                     [
@@ -1266,6 +1301,8 @@ export function ShipDeck() {
                   )}
                 </For>
               </div>
+            </Show>
+            <Show when={navigating()}>
               <div class="sd-projection" role="group" aria-label="Range scale">
                 <button
                   aria-pressed={!linear() ? 'true' : 'false'}
@@ -1297,6 +1334,16 @@ export function ShipDeck() {
               </button>
               <Show when={panel() === 'view'}>
                 <div class="sd-ranges" role="group" aria-label="Fit range to view">
+                  <button
+                    class="sd-distant"
+                    aria-pressed={distantPorts() ? 'true' : 'false'}
+                    onClick={() => {
+                      setDistantPorts(!distantPorts());
+                      wake();
+                    }}
+                  >
+                    <Glyph name="radar" size={15} /> Distant ports <span>{distantPorts() ? 'On' : 'Off'}</span>
+                  </button>
                   <small>Fit range to view</small>
                   <For each={rings}>
                     {(ring) => (

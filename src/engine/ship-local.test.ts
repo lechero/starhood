@@ -1,3 +1,7 @@
+import { Quaternion, Vector3 } from 'three';
+import { shipOrbit } from './ship-transit';
+import { solarFrame } from './ship-solar';
+import { SOLAR_FIT } from './ship-zoom';
 import { expect, it } from 'vitest';
 import { sol } from '../data/sol';
 import { J2000 } from '../lib/astro/constants';
@@ -73,6 +77,35 @@ it('fits the actual satellite systems around Mars and Jupiter without promoting 
   for (const m of jupiter.moons) {
     expect(norm(m.relative)).toBeLessThan(jupiter.reach);
     expect(status.bodies.some((site) => site.body.id === m.body.id)).toBe(false);
+  }
+});
+
+it('keeps the ship camera axes for inclined station tracks and solar orbits', () => {
+  const s = setup().at(933);
+  for (const polar of [0, 0.82, Math.PI / 2, 2.1]) {
+    const angle = -2.72;
+    const q = shipOrbit(angle, polar, new Quaternion()).invert();
+    const local = localFrame(s, 390, 600, 1, angle, 'moon', polar);
+    const solar = solarFrame(s, 390, 600, SOLAR_FIT, angle, true, polar);
+    for (const frame of [local, solar]) {
+      for (const v of [...local.ring.slots, ...s.bodies.map((b) => b.position)]) {
+        const point = new Vector3(...v).applyQuaternion(q).multiplyScalar(frame.radius / frame.reach);
+        expect(frame.project(v).x).toBeCloseTo(point.x, 6);
+        expect(frame.project(v).y).toBeCloseTo(-point.y, 6);
+      }
+    }
+  }
+});
+
+it('keeps the hull on its orbital bearing as the station ring shrinks', () => {
+  const s = setup().at(0);
+  let length = Infinity;
+  for (let i = 0; i <= 20; i++) {
+    const view = localFrame(s, 393, 540, 1 + i / 20, -1.5, 'earth', 0.89);
+    const { ship, fix } = view;
+    expect(Math.atan2(ship.y, ship.x)).toBeCloseTo(Math.atan2(fix.y, fix.x), 8);
+    expect(view.size).toBeLessThanOrEqual(length);
+    length = view.size;
   }
 });
 
