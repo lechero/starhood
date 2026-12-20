@@ -36,3 +36,26 @@ export function layout(w: number, h: number) {
   };
 }
 export type Layout = ReturnType<typeof layout>;
+
+// One ordered set of stops for wheel, pinch, shortcuts and camera buttons.
+export const views = [
+  { mode: 'Navigation', label: 'Nav' },
+  { mode: 'Tactical', label: 'Tac' },
+  { mode: 'Flight', label: '0.5×', zoom: 0.5 },
+  { mode: 'Flight', label: '1×', zoom: 1 },
+  { mode: 'Flight', label: '1.5×', zoom: 1.5 },
+  { mode: 'Flight', label: '2×', zoom: 2 },
+] as const;
+export type View = (typeof views)[number];
+export const stopFor = (mode: View['mode'], battle: boolean): number =>
+  mode === 'Navigation' ? 0 : mode === 'Tactical' ? 1 : battle ? 2 : 3;
+export const zoomStep = (index: number, step: number) => Math.min(views.length - 1, Math.max(0, index + step));
+
+export type Marker = { x: number; y: number; r: number; visible: boolean };
+export type Overlay = {
+  map: Layout['map'];
+  ship: Marker;
+  contacts: Marker[];
+  dial: { opacity: number; width: string; top: string; left: string; transform: string };
+  navigation: number;
+};

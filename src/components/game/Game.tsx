@@ -19,14 +19,13 @@ import {
 } from '~/lib/game/patrol';
 import { paths } from '~/router';
 import { Credit, Globe, Insignia, Meter, Navigation, Radar } from './Instruments';
-import { command, reloadTime, shieldTime, type Order } from '~/lib/game/combat';
+import { command, launchTime, reloadTime, shieldTime, type Order } from '~/lib/game/combat';
 import { Arsenal, Tactical, combatKey } from './Combat';
-import { layout } from '~/lib/game/layout';
+import { layout, stopFor, views, zoomStep, type Overlay } from '~/lib/game/layout';
 import './game.css';
 
 const modes = ['Flight', 'Navigation', 'Tactical'] as const;
 const icons = { Flight: 'ship', Navigation: 'compass', Tactical: 'focus' } as const;
-const zooms = [0.7, 1, 1.4];
 const number = (value: number) => value.toLocaleString('en-US');
 // Approximate route lengths in thousands of km for the courier chart.
 const lanes = [[0], [384.4], [78000, 77900], [264000, 263900, 187000], [628000, 627900, 550000, 364000]];
@@ -41,8 +40,11 @@ export function Game() {
   let audio: AudioContext | undefined;
   let reduced = false;
   const [game, setGame] = createSignal(ready());
-  const [mode, setMode] = createSignal<Mode>('Flight');
-  const [zoom, setZoom] = createSignal(1);
+  const [zoom, setZoom] = createSignal(stopFor('Flight', false));
+  const [tracking, setTracking] = createSignal(false);
+  const [overlay, setOverlay] = createSignal<Overlay>();
+  const camera = createMemo(() => views[zoom()]);
+  const mode = createMemo(() => camera().mode);
   const [box, setBox] = createSignal(layout(1280, 720));
   const [sound, setSound] = createSignal(true);
   const [paused, setPaused] = createSignal(false);
@@ -56,13 +58,17 @@ export function Game() {
   const fighting = () => phase() === 'combat';
   const flying = () => phase() === 'outbound' || phase() === 'approach';
   const tactical = () => mode() === 'Tactical';
+  const inBattle = () => fighting() && mode() !== 'Navigation';
+  const following = () => tracking() && mode() === 'Flight' && !!game().wing.length;
   const readyDrill = () => tactical() && phase() === 'ready';
   const count = () => game().contacts.filter((c) => c.health > 0).length;
   const combatGoal = () => {
-    if (!tactical()) return 'Return to Tactical to resume.';
+    if (!inBattle()) return 'Return to Flight or Tactical to resume.';
     if (!count()) return game().wing.length ? 'Eagles returning to Aurora.' : 'Perimeter secure.';
     if (shieldTime(game())) return 'Shields boosted · Returning fire';
     if (!game().wing.length) return 'Launch fighters or tap a raider to fire.';
+    if (game().wing[1].age < launchTime && !following() && !fallback())
+      return 'Eagles launching · Tap Fighters to follow';
     return 'Eagles engaged · ' + count() + (count() === 1 ? ' raider left' : ' raiders left');
   };
   const fuel = () => 100 - Math.round(game().progress * (10 + 7 * game().target));
@@ -80,7 +86,13 @@ export function Game() {
     if (fighting())
       return {
         label: count() ? 'Under attack' : 'Sector clear',
-        title: !tactical() ? 'Combat paused' : count() ? 'Intercept raiders' : 'All clear',
+        title: !inBattle()
+          ? 'Combat paused'
+          : !count()
+            ? 'All clear'
+            : following()
+              ? 'Following Eagle 01'
+              : 'Intercept raiders',
         goal: combatGoal(),
       };
     if (readyDrill())
@@ -93,13 +105,23 @@ export function Game() {
       goal: (arrived ? 'Cargo delivered to ' : 'Deliver ' + target().cargo + ' to ') + port.name + '.',
     };
   });
-  const zoomBy = (step: number) => {
-    if (mode() !== 'Flight') return;
-    const i = step === 0 ? 1 : Math.max(0, Math.min(zooms.length - 1, zoom() + step));
-    if (!step) view?.reset();
-    setZoom(i);
-    view?.zoom(zooms[i], reduced);
-  };
+  function setMode(next: Mode, combat = fighting()) {
+    setTracking(false);
+    setZoom(stopFor(next, combat));
+    if (mode() === next) view?.reset(reduced);
+  }
+  function zoomBy(step: number) {
+    if (menu.open) return;
+    if (!step) return setMode(mode());
+    const index = zoomStep(zoom(), step);
+    if (views[index].mode !== 'Flight') setTracking(false);
+    setZoom(index);
+  }
+  function followWing() {
+    if (!inBattle() || !game().wing.length || fallback()) return;
+    if (tactical()) setMode('Flight', true);
+    setTracking(!following());
+  }
 
   function beep(from: number, to: number, duration = 0.12) {
     if (!sound() || !window.AudioContext) return;
@@ -129,7 +151,7 @@ export function Game() {
     }
   }
   function issue(order: Order, id?: number) {
-    if (menu.open || !tactical()) return;
+    if (menu.open || !inBattle()) return;
     const next = command(game(), order, id);
     if (next === game()) return;
     setGame(next);
@@ -145,14 +167,14 @@ export function Game() {
   }
   function returnToPort() {
     setGame(ready(save(), game().target));
-    setMode('Flight');
+    setMode('Flight', false);
     menu.close();
   }
   function actionLabel() {
     if (phase() === 'lost') return 'Retry';
     if (phase() === 'cleared') return 'End drill';
     if (phase() === 'arrived') return 'Collect +' + number(target().reward) + ' CR';
-    if (fighting()) return 'To tactical';
+    if (fighting()) return 'Resume combat';
     if (flying()) return 'Pause flight';
     return readyDrill() ? 'Start drill' : 'Engage drive';
   }
@@ -164,18 +186,18 @@ export function Game() {
     if (phase() === 'lost') {
       const retry = ready(save(), current.target);
       setGame(current.drill ? training(retry) : launch(retry));
-      setMode(current.drill ? 'Tactical' : 'Flight');
+      setMode(current.drill ? mode() : 'Flight', current.drill);
     } else if (phase() === 'cleared') {
       setGame(ready(save(), current.target));
-      setMode('Flight');
+      setMode('Flight', false);
     } else if (phase() === 'arrived') {
       persist(collect(current));
-      setMode('Flight');
+      setMode('Flight', false);
     } else if (readyDrill()) {
       setGame(training(current));
     } else {
       setGame(launch(current));
-      setMode('Flight');
+      setMode('Flight', false);
     }
     beep(140, 740, 0.6);
   }
@@ -203,16 +225,18 @@ export function Game() {
       last = now;
       if (menu.open || document.hidden) return;
       const current = game();
-      // Looking at the route during a fight is safe. Resume on the scope.
-      const next = fighting() && !tactical() ? current : advance(current, dt);
+      // Only opening the route pauses a fight. Both combat views use this clock.
+      const next = fighting() && !inBattle() ? current : advance(current, dt);
       if (next !== current) {
         setGame(next);
         if (next.phase !== current.phase) {
           if (next.phase === 'combat') {
-            setMode('Tactical');
+            if (mode() === 'Flight' && !fallback()) setZoom(stopFor('Flight', true));
+            else setMode('Tactical');
             beep(580, 200, 0.5);
           }
-          if (next.phase === 'approach' || next.phase === 'arrived') setMode('Flight');
+          if (next.phase === 'approach') setMode('Flight', false);
+          if (next.phase !== 'combat') setTracking(false);
           if (next.phase === 'arrived' || next.phase === 'cleared') beep(440, 1450, 0.7);
           if (next.phase === 'lost') beep(250, 45, 0.8);
         } else if (next.phase === 'combat') {
@@ -222,13 +246,16 @@ export function Game() {
         }
       }
       if (!reduced) clock += dt;
-      view?.draw(next, mode(), box(), clock, dt, reduced);
+      if (view) {
+        const markers = view.draw(next, camera(), following(), box(), clock, dt, reduced);
+        if (mode() !== 'Flight' || next.phase === 'combat') setOverlay(markers);
+      }
     }
     import('~/engine/game-view')
       .then(({ gameView }) => {
         if (dead) return;
         view = gameView(canvas, sky, zoomBy);
-        view.draw(game(), mode(), box(), 0, 0, reduced);
+        setOverlay(view.draw(game(), camera(), false, box(), 0, 0, reduced));
       })
       .catch((error) => {
         if (dead) return;
@@ -247,13 +274,14 @@ export function Game() {
       const next = modes[Number(e.key) - 1];
       const order = combatKey(e.key);
       if (next) changeMode(next);
-      else if (order && fighting() && tactical()) issue(order);
+      else if (order && inBattle()) issue(order);
+      else if (e.key.toLowerCase() === 'c' && inBattle()) followWing();
       else if (e.key === 'Escape') openMenu();
       else if (e.code === 'Space') {
         if (e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) return;
         primary();
       } else if (e.key === 'Home') zoomBy(0);
-      else if (e.target !== canvas && ['+', '=', '-'].includes(e.key)) zoomBy(e.key === '-' ? -1 : 1);
+      else if (!e.defaultPrevented && ['+', '=', '-'].includes(e.key)) zoomBy(e.key === '-' ? -1 : 1);
       else return;
       e.preventDefault();
     }
@@ -269,44 +297,60 @@ export function Game() {
   });
 
   return (
-    <main class="gm" aria-label="Starhood courier" data-mode={mode()} data-paused={paused()} data-fallback={fallback()}>
-      <canvas class="gm-sky" ref={(el) => (sky = el)} aria-hidden="true" />
-      <canvas
-        class="gm-space"
-        ref={(el) => (canvas = el)}
-        tabindex={mode() === 'Flight' ? 0 : -1}
-        role="img"
-        aria-label="Aurora and escorts. Drag or use arrow keys to orbit, scroll or pinch to zoom."
-      />
-      <div class="gm-shade" />
-      <Show when={fallback() && mode() === 'Flight'}>
-        <div class="gm-standby">
-          <Insignia />
-          <small>3D view unavailable</small>
-        </div>
-      </Show>
-      <Show when={!loaded()}>
-        <div class="gm-standby">
-          <Insignia />
-          <small>Launching Aurora…</small>
-        </div>
-      </Show>
-
-      <Show when={mode() === 'Navigation'}>
-        <Navigation
-          game={game()}
-          box={box()}
-          fallback={fallback()}
-          select={(i) => {
-            setGame(selectPort(game(), i));
-            beep(430, 750);
-          }}
+    <main
+      class="gm"
+      aria-label="Starhood courier"
+      data-mode={mode()}
+      data-battle={inBattle()}
+      data-paused={paused()}
+      data-fallback={fallback()}
+    >
+      <div class="gm-world">
+        <canvas class="gm-sky" ref={(el) => (sky = el)} aria-hidden="true" />
+        <canvas
+          class="gm-space"
+          ref={(el) => (canvas = el)}
+          tabindex={0}
+          role="img"
+          aria-label="Aurora and escorts. Drag or use arrow keys to orbit, scroll or pinch to zoom."
         />
-      </Show>
-      <Show when={tactical()}>
-        <Tactical game={game()} box={box()} fallback={fallback()} issue={issue} />
-      </Show>
+        <div class="gm-shade" />
+        <Show when={fallback() && mode() === 'Flight' && !fighting()}>
+          <div class="gm-standby">
+            <Insignia />
+            <small>3D view unavailable</small>
+          </div>
+        </Show>
+        <Show when={!loaded()}>
+          <div class="gm-standby">
+            <Insignia />
+            <small>Launching Aurora…</small>
+          </div>
+        </Show>
 
+        <Show when={mode() === 'Navigation'}>
+          <Navigation
+            game={game()}
+            box={box()}
+            overlay={overlay()}
+            fallback={fallback()}
+            select={(i) => {
+              setGame(selectPort(game(), i));
+              beep(430, 750);
+            }}
+          />
+        </Show>
+        <Show when={tactical() || inBattle()}>
+          <Tactical
+            game={game()}
+            box={box()}
+            overlay={overlay()}
+            overview={tactical() || fallback()}
+            fallback={fallback()}
+            issue={issue}
+          />
+        </Show>
+      </div>
       <header class="gm-header">
         <a class="gm-brand" href={paths()} aria-label="Starhood explorer">
           <Insignia />
@@ -368,7 +412,7 @@ export function Game() {
       </section>
 
       <Show when={mode() === 'Flight'}>
-        <Show when={game().progress <= 0.55}>
+        <Show when={game().progress <= 0.55 && !fighting()}>
           <button
             class="gm-beacon"
             aria-label={'View ' + target().name + ' on navigation map'}
@@ -384,22 +428,36 @@ export function Game() {
             </span>
           </button>
         </Show>
-        <Show when={!fallback()}>
-          <div class="gm-zoom" role="group" aria-label="Flight camera">
-            <div>
-              <button onClick={() => zoomBy(1)} aria-label="Zoom in" disabled={zoom() === 2}>
-                <Glyph name="plus" size={20} />
-              </button>
-              <span>{zooms[zoom()]}×</span>
-              <button onClick={() => zoomBy(-1)} aria-label="Zoom out" disabled={!zoom()}>
-                <Glyph name="minus" size={20} />
-              </button>
-            </div>
-            <button onClick={() => zoomBy(0)} aria-label="Recenter ship" title="Recenter ship (Home)">
-              <Glyph name="focus" size={19} />
+      </Show>
+      <Show when={!fallback()}>
+        <div class="gm-zoom" role="group" aria-label="Camera">
+          <div>
+            <button
+              onClick={() => zoomBy(1)}
+              aria-label="Zoom in"
+              title={zoom() === 0 ? 'Zoom to Tactical' : zoom() === 1 ? 'Zoom to Flight' : 'Zoom in (+)'}
+              disabled={zoom() === views.length - 1}
+            >
+              <Glyph name="plus" size={20} />
+            </button>
+            <span>{camera().label}</span>
+            <button
+              onClick={() => zoomBy(-1)}
+              aria-label="Zoom out"
+              title={zoom() === 2 ? 'Zoom to Tactical' : zoom() === 1 ? 'Zoom to Navigation' : 'Zoom out (−)'}
+              disabled={!zoom()}
+            >
+              <Glyph name="minus" size={20} />
             </button>
           </div>
-        </Show>
+          <button
+            onClick={() => zoomBy(0)}
+            aria-label={mode() === 'Flight' ? 'Recenter ship' : 'Top view'}
+            title={mode() === 'Flight' ? 'Recenter ship (Home)' : 'Top view (Home)'}
+          >
+            <Glyph name="focus" size={19} />
+          </button>
+        </div>
       </Show>
 
       <section class="gm-status" aria-label="Ship status">
@@ -412,7 +470,7 @@ export function Game() {
         <Meter name="Fuel" value={fuel()} color="#ffca77" />
       </section>
       <Show
-        when={fighting() && tactical()}
+        when={inBattle()}
         fallback={
           <section class="gm-command" aria-label="Flight commands">
             <Show when={phase() === 'ready' && mode() === 'Flight'}>
@@ -465,7 +523,7 @@ export function Game() {
           </section>
         }
       >
-        <Arsenal game={game()} issue={issue} />
+        <Arsenal game={game()} issue={issue} track={followWing} tracking={following()} fallback={fallback()} />
       </Show>
       <Show when={mode() === 'Flight'}>
         <div class="gm-locator">
@@ -490,13 +548,13 @@ export function Game() {
         </small>
         <h2 id="gm-menu-title">Game paused</h2>
         <p>
-          Choose a delivery in Navigation and engage the drive. In Tactical, tap a raider or press Space to fire at the
-          next threat.
+          Choose a delivery in Navigation and engage the drive. In Flight or Tactical, tap a raider or press Space to
+          fire at the next threat.
         </p>
         <p>
-          Launch two Eagles to hunt raiders. Plasma hits the toughest ship and delays its attack. Missiles target up to
-          three ships, using torpedoes against armor. Boost shields to restore 35% and return fire with flak and mini
-          railguns for 4 seconds.
+          Launch two Eagles to hunt raiders. Tap Fighters again to follow the leader or return to Aurora. Plasma hits
+          the toughest ship and delays its attack. Missiles target up to three ships, using torpedoes against armor.
+          Boost shields to restore 35% and return fire with flak and mini railguns for 4 seconds.
         </p>
         <div class="gm-upgrade">
           <h3>
@@ -525,7 +583,9 @@ export function Game() {
           <br />
           F fighters · P plasma · M missiles · S shields
           <br />
-          Drag to orbit · Scroll or pinch to zoom
+          C follow Eagle · Home recenter
+          <br />
+          Drag to orbit · Zoom out to Tactical and Navigation
         </p>
         <p>
           {unsaved()

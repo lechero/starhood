@@ -8,8 +8,9 @@ export const reloadTime = (level: number) => 1.15 - level * 0.2;
 export const recharge = { plasma: 5, missiles: 8, shields: 12 };
 export const shieldDuration = 4;
 export const incoming = 0.85;
+export const launchTime = 1.8;
 const damage = { rail: 1, plasma: 3, missile: 1, torpedo: 2, eagle: 1, defense: 1, flak: 1 };
-type Point = { x: number; y: number };
+export type Point = { x: number; y: number; z: number };
 export type Round = {
   kind: keyof typeof damage;
   from: Point;
@@ -31,6 +32,7 @@ type Fighter = Point & {
   age: number;
   angle: number;
   bank: number;
+  pitch: number;
   reload: number;
   target: number;
 };
@@ -43,13 +45,14 @@ export interface Battle {
   recall: number;
 }
 
-const center = { x: 50, y: 50 };
+const center = { x: 50, y: 50, z: 0 };
 // Scope coordinates are percentages. Both renderers and the flight computer
 // use the same positions, even on a resize or while switching views.
 function bearing(id: number, count: number, time: number) {
   const a = (id / count - 0.25) * 2 * Math.PI + 0.38 + time * 0.042;
   const r = 36 + 2.5 * Math.cos(id * 2 + time * 0.7);
-  return { x: 50 + r * Math.cos(a), y: 50 + r * Math.sin(a), a };
+  const z = 6 * Math.sin(id * 2.4 + time * 0.53) + 2;
+  return { x: 50 + r * Math.cos(a), y: 50 + r * Math.sin(a), z, a };
 }
 export const raiderClass = (id: number) => (id % 2 ? 'takaran' : 'corinari');
 export function battle(count = 0): Battle {
@@ -91,9 +94,10 @@ export function command(p: Patrol, order: Order, id?: number): Patrol {
     const wing = [1, -1].map((side) => ({
       ...center,
       side,
-      age: side === 1 ? 0 : -0.22,
+      age: side === 1 ? 0 : -0.4,
       angle: -Math.PI / 2,
       bank: 0,
+      pitch: 0,
       reload: 0,
       target: -1,
     }));
@@ -138,6 +142,11 @@ function steer(f: Fighter, to: Point, speed: number, dt: number) {
   f.angle += rate * dt * 4.2;
   f.x += Math.cos(f.angle) * speed * dt;
   f.y += Math.sin(f.angle) * speed * dt;
+  // Cross the carrier above the flight deck. Match the target's altitude
+  // during a run, banking back up as the Eagle breaks away.
+  const climb = Math.max(-9, Math.min(9, (to.z - f.z) * 1.8));
+  f.z += climb * dt;
+  f.pitch += (Math.atan2(climb, Math.max(speed, 1)) - f.pitch) * (1 - Math.exp(-dt * 6));
   return turn;
 }
 // Use the carrier's catapult path until clear of the bow, then fly independent
@@ -146,29 +155,34 @@ function flyWing(b: Battle, dt: number) {
   for (const f of b.wing) {
     f.age += dt;
     if (b.recall) {
-      steer(f, center, distance(f, center) / Math.max(0.1, 1.6 - b.recall), dt);
+      steer(f, { ...center, z: 4 }, distance(f, center) / Math.max(0.1, 1.6 - b.recall), dt);
       continue;
     }
-    if (f.age <= 1) {
-      const pose = eaglePose(f.side, true, Math.max(0, f.age) * 0.55, true);
+    if (f.age <= launchTime) {
+      const pose = launchPose(f);
       f.x = 50 - pose.y * 0.1;
       f.y = 50 - pose.x * 0.1;
+      f.z = pose.z * 0.1;
+      f.pitch = pose.pitch;
       f.angle = -Math.PI / 2 - pose.yaw;
       f.bank = pose.bank;
       continue;
     }
     f.reload = Math.max(0, f.reload - dt);
     if (f.reload > 1.65 || distance(f, center) > 42) {
-      steer(f, { x: 50 - 14 * f.side, y: 50 }, 23, dt);
+      steer(f, { x: 50 - 14 * f.side, y: 50, z: 8 + 3 * f.side }, 23, dt);
       continue;
     }
     let target = b.contacts[f.target];
     if (!target?.health || remaining(b, target) <= 0) {
-      const score = (c: Contact) =>
-        distance(c, f) + (b.wing.some((other) => other !== f && other.target === c.id) ? 42 : 0);
+      const score = (c: Contact) => {
+        const covered = b.wing.some((other) => other !== f && other.target === c.id);
+        const acrossBow = f.age < launchTime + 0.6 && (c.x - 50) * f.side > 0;
+        return distance(c, f) + (covered ? 42 : 0) + (acrossBow ? 28 : 0);
+      };
       target = threats(b).sort((a, c) => score(a) - score(c))[0];
       if (!target) {
-        steer(f, center, 15, dt);
+        steer(f, { ...center, z: 6 }, 15, dt);
         continue;
       }
       f.target = target.id;
@@ -176,16 +190,19 @@ function flyWing(b: Battle, dt: number) {
     // Slow down inside gun range so a fighter waiting on its reload can
     // finish turning toward the target instead of orbiting it indefinitely.
     const range = distance(f, target);
-    const turn = steer(f, target, Math.min(22, Math.max(6, (range - 7) * 1.5)), dt);
+    const aim = distance(f, center) < 16 ? { ...target, z: 6 } : target;
+    const turn = steer(f, aim, Math.min(22, Math.max(6, (range - 7) * 1.5)), dt);
     if (!f.reload && range < 23 && Math.abs(turn) < 0.5) {
-      b.rounds.push({ kind: 'eagle', target: target.id, from: { x: f.x, y: f.y }, age: 0, travel: 0.36 });
+      b.rounds.push({ kind: 'eagle', target: target.id, from: { x: f.x, y: f.y, z: f.z }, age: 0, travel: 0.36 });
       f.reload = 2.85;
       f.target = -1;
     }
   }
 }
 
-export const fighterScale = (f: Fighter, b: Battle) => ramp(f.age, 0.53, 1.14) * (1 - ramp(b.recall, 1.1, 1.6));
+export const launchPose = (f: Fighter) => eaglePose(f.side, true, (Math.max(0, f.age) * 0.55) / launchTime, true);
+export const fighterScale = (f: Fighter, b: Battle) =>
+  ramp(f.age / launchTime, 0.53, 1.05) * (1 - ramp(b.recall, 1.1, 1.6));
 
 export function advanceBattle(p: Patrol, dt: number): Patrol {
   const b: Patrol = {

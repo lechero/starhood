@@ -20,12 +20,12 @@ body:has(.gm) .sh-header { display: none; }
 .gm button { transition: color .18s, background-color .18s, filter .18s, box-shadow .18s; }
 .gm :focus-visible { outline-offset: 3px; }
 .gm small { font: 550 11px/1.35 var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+.gm-world { position: absolute; inset: 0; touch-action: none; }
 .gm-sky,.gm-space,.gm-shade { position: absolute; inset: 0; width: 100%; height: 100%; }
 .gm-sky { object-fit: cover; transition: opacity .55s; }
 .gm-space { touch-action: none; cursor: grab; outline: 0; }
 .gm-space:active { cursor: grabbing; }
 .gm-space:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--cyan); }
-.gm:not([data-mode="Flight"]) .gm-space { pointer-events: none; }
 .gm:not([data-mode="Flight"]) .gm-sky { opacity: .46; }
 .gm-shade {
   pointer-events: none;
@@ -275,14 +275,14 @@ body:has(.gm) .sh-header { display: none; }
   .gm-node span { font-size: 13px; }
   .gm-node small { font-size: 10px; }
   .gm:not([data-mode=Flight]) .gm-mission p { max-width: 94vw; }
-  .gm[data-mode=Tactical] .gm-status {
+  .gm:is([data-mode=Tactical],[data-battle]) .gm-status {
     width: min(90%,420px); left: 50%; transform: translateX(-50%); bottom: calc(var(--foot) + 98px);
     display: grid; gap: 22px; grid-template-columns: 1fr 1fr;
   }
-  .gm[data-mode=Tactical] .gm-status :is(h2,.gm-meter:last-child) { display:none; }
-  .gm[data-mode=Tactical] .gm-meter { grid-template-columns: 14px 1fr 33px; }
-  .gm[data-mode=Tactical] .gm-meter i { grid-row: 2; grid-column: 1 / -1; }
-  .gm[data-mode=Tactical] .gm-meter span { grid-row: 1; grid-column: 3; }
+  .gm:is([data-mode=Tactical],[data-battle]) .gm-status :is(h2,.gm-meter:last-child) { display:none; }
+  .gm:is([data-mode=Tactical],[data-battle]) .gm-meter { grid-template-columns: 14px 1fr 33px; }
+  .gm:is([data-mode=Tactical],[data-battle]) .gm-meter i { grid-row: 2; grid-column: 1 / -1; }
+  .gm:is([data-mode=Tactical],[data-battle]) .gm-meter span { grid-row: 1; grid-column: 3; }
 }
 @media (max-width: 759px) and (max-height: 720px) and (min-height: 521px) {
   .gm { --head: 88px; --foot: max(12px,env(safe-area-inset-bottom)); }
@@ -402,7 +402,7 @@ body:has(.gm) .sh-header { display: none; }
 @media (max-width: 759px) and (min-height: 521px) {
   .gm-arsenal { left: 50%; right: auto; transform: translateX(-50%); width: min(94vw,420px); }
   .gm-arsenal button { height: 76px; }
-  .gm[data-mode=Tactical] .gm-status { bottom: calc(var(--foot) + 86px); }
+  .gm:is([data-mode=Tactical],[data-battle]) .gm-status { bottom: calc(var(--foot) + 86px); }
 }
 @media (max-width: 550px), (max-height: 620px) {
   .gm-arsenal button { height: 64px; gap: 2px; border-radius: 7px; }
@@ -414,4 +414,28 @@ body:has(.gm) .sh-header { display: none; }
   .gm-arsenal button { height: 51px; }
   .gm-arsenal svg { width: 14px; height: 14px; }
   .gm-arsenal span { font-size: 8px; }
+}
+
+/* The camera remains reachable through the HUD, including over the maps. */
+.gm-chart { pointer-events:none; }
+.gm-chart button { pointer-events:auto; }
+.gm-tactical { position:absolute; }
+.gm-navigation { animation:none; }
+.gm-lock button[aria-disabled=true] { cursor:progress; }
+.gm[data-mode=Flight][data-battle] .gm-lock button { width:var(--diameter,38px); background:none; color:#ff967d; }
+.gm[data-mode=Flight][data-battle] .gm-lock button::before,
+.gm[data-mode=Flight][data-battle] .gm-lock button::after { border-width:1.5px; }
+.gm[data-mode=Flight][data-battle] .gm-lock button span { top:calc(100% + 3px); min-width:28px; }
+.gm[data-mode=Flight][data-battle] .gm-lock button span i { height:3px; }
+.gm[data-mode=Flight][data-battle] .gm-lock button[data-incoming] { background:#ff56352b; color:#ff654b; }
+@media (max-width: 1140px), (max-height:680px) {
+  .gm[data-battle] .gm-locator { display:none; }
+}
+@media (max-width: 759px) and (min-height: 521px) {
+  .gm:not([data-mode=Flight]) .gm-zoom, .gm[data-battle] .gm-zoom { top:calc(var(--head) + 10px); bottom:auto; transform:none; display:flex; align-items:center; gap:4px; right:var(--pad); }
+  .gm:not([data-mode=Flight]) .gm-zoom div,.gm[data-battle] .gm-zoom div { display:flex; align-items:center; flex-direction:row-reverse; }
+  .gm:not([data-mode=Flight]) .gm-zoom span,.gm[data-battle] .gm-zoom span { min-width:26px; }
+  .gm:not([data-mode=Flight]) .gm-zoom > button,.gm[data-battle] .gm-zoom > button { margin:0; }
+  .gm:not([data-mode=Flight]) .gm-mission h1,.gm[data-battle] .gm-mission h1 { font-size:clamp(16px,4.7vw,21px); }
+  .gm[data-battle] .gm-mission p { max-width:94vw; }
 }
