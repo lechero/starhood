@@ -16,6 +16,10 @@ import { playhead } from '~/lib/flight/playback';
 import { destinations } from '~/lib/flight/reach';
 import { reserve } from '~/lib/flight/route';
 import { phaseAt, type Phase } from '~/lib/flight/simulation';
+import type { InteriorFrame } from '~/engine/aurora/interior/view';
+import type { Action } from '~/engine/aurora/interior/layout';
+import type { InteriorFocus } from '~/engine/aurora/interior/navigation';
+import { InteriorExplorer } from './InteriorExplorer';
 import { LocalOrbits } from './LocalOrbits';
 import { CoursePlot } from './CoursePlot';
 import { NavigationTelemetry, StationOrbit } from './NavigationTelemetry';
@@ -30,6 +34,7 @@ import './viewport.css';
 import './navigation.css';
 import './local.css';
 import './flight-deck.css';
+import './interior.css';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
@@ -90,6 +95,11 @@ export function ShipDeck() {
   let resetDialog!: HTMLDialogElement;
   let session!: ShipSession;
   let view: ReturnType<typeof shipView> | undefined;
+  let interiorFrame: InteriorFrame | undefined;
+  function mountInterior(frame?: InteriorFrame) {
+    interiorFrame = frame;
+    wake();
+  }
   const [snapshot, setSnapshot] = createSignal<DeckStatus>();
   const [saveError, setSaveError] = createSignal('');
   const store = new ShipStore(setSaveError);
@@ -103,6 +113,7 @@ export function ShipDeck() {
   const [focused, setFocused] = createSignal(false);
   const [folded, setFolded] = createSignal(false);
   const [panel, setPanel] = createSignal<false | 'view' | 'deck'>(false);
+  const [inside, setInside] = createSignal<InteriorFocus>();
   const [escorts, setEscorts] = createSignal(true);
   const [detailsOpen, setDetailsOpen] = createSignal(false);
   const [menuOpen, setMenuOpen] = createSignal(false);
@@ -201,6 +212,27 @@ export function ShipDeck() {
   function wake() {
     if (!request && !dead) request = requestAnimationFrame(tick);
   }
+  function board(target?: InteriorFocus) {
+    setPanel(false);
+    setDetailsOpen(false);
+    setOpen(false);
+    setMenuOpen(false);
+    setInside(target);
+    if (!target) canvas.focus({ preventScroll: true });
+    wake();
+  }
+  function operate(action: Action) {
+    if (action === 'preview') {
+      if (s().planning && s().course) pause();
+      return;
+    }
+    board();
+    setFocused(false);
+    if (action === 'bays') view?.inspectDeck();
+    else if (action === 'wing') setEscorts(!escorts());
+    else if (action === 'drill') view?.salvo();
+    else camera(action);
+  }
   function camera(next: ShipCamera | 'course' | 'speed') {
     if (mode() === next && next !== 'course' && next !== 'speed') view?.reset();
     if (session.cinematic !== (next === 'cinematic')) {
@@ -257,6 +289,7 @@ export function ShipDeck() {
         stars: layers[closeMode()].stars,
         rendezvous: inspecting(),
         escorts: escorts(),
+        interior: interiorFrame,
       });
     if (moving || current.previewPlaying || !current.paused) wake();
     else last = 0;
@@ -357,7 +390,7 @@ export function ShipDeck() {
     session.nav.togglePreview();
     refresh(false);
   }
-  function inspectSpeed(fraction: number) {
+  function seekPreview(fraction: number) {
     if (!session.nav.planning || !session.nav.course) return;
     setOpen(false);
     setPreview(true);
@@ -442,14 +475,16 @@ export function ShipDeck() {
     import('~/engine/ship-view')
       .then(({ shipView }) => {
         if (dead) return;
-        view = shipView(canvas, frame, beacon, scope, readout, wake, camera, select, setPerspective);
+        view = shipView(canvas, frame, beacon, scope, readout, wake, camera, select, setPerspective, (bays) =>
+          board(bays ? { level: 'deck', deck: 1 } : { level: 'stack' }),
+        );
         wake();
       })
       .catch(() => {
         if (!dead) setFallback(true);
       });
     const key = (event: KeyboardEvent) => {
-      if (resetDialog?.open) return;
+      if (resetDialog?.open || inside()) return;
       if (
         event.code === 'KeyF' &&
         !event.repeat &&
@@ -508,6 +543,7 @@ export function ShipDeck() {
         if (panel() && !event.target.closest('.sd-ranges, .sd-range-button')) setPanel(false);
         if (detailsOpen() && !event.target.closest('.sd-console, .sd-reset-dialog')) setDetailsOpen(false);
       }}
+      data-aboard={!!inside()}
       data-menu={menuOpen()}
       data-focus={focused()}
       data-folded={folded()}
@@ -521,6 +557,18 @@ export function ShipDeck() {
       data-navigation={navigating()}
       data-rendezvous={inspecting()}
     >
+      <Show when={!!inside()}>
+        <InteriorExplorer
+          focus={inside()!}
+          status={s()}
+          escorts={escorts()}
+          go={board}
+          act={operate}
+          wake={wake}
+          mount={mountInterior}
+          seek={seekPreview}
+        />
+      </Show>
       <Show when={saveError()}>
         <p role="alert" class="sd-save-error">
           {saveError()}
@@ -540,7 +588,8 @@ export function ShipDeck() {
       <canvas
         ref={(el) => (canvas = el)}
         class="sd-space"
-        tabindex="0"
+        tabindex={inside() ? -1 : 0}
+        aria-hidden={inside() ? 'true' : undefined}
         aria-label={
           solar()
             ? 'Inner Solar view. Drag to rotate, zoom in for Local orbits, or select a reachable planet.'
@@ -607,7 +656,7 @@ export function ShipDeck() {
             reference={speedReference()}
             automatic={!reference() || reference() === 'auto' || reference() !== speedReference()}
             select={setReference}
-            seek={inspectSpeed}
+            seek={seekPreview}
           />
         </Show>
         <Show when={snapshot() && cinematic() && !planning() && s().course}>
@@ -822,6 +871,9 @@ export function ShipDeck() {
             </Show>
             <Show when={!overhead()}>
               <Show when={mode() === 'ship'}>
+                <button class="sd-range-button sd-interiors" onClick={() => board({ level: 'stack' })}>
+                  <Glyph name="layers" size={16} /> Decks
+                </button>
                 <button
                   class="sd-range-button sd-deck-button"
                   aria-expanded={panel() === 'deck' ? 'true' : 'false'}
@@ -862,6 +914,9 @@ export function ShipDeck() {
                     >
                       <Glyph name="radar" size={16} /> Railgun drill
                       <span>Simulation</span>
+                    </button>
+                    <button onClick={() => board({ level: 'bridge' })}>
+                      <Glyph name="compass" size={16} /> Enter bridge <span>A deck</span>
                     </button>
                     <p>
                       4 quad railguns · 16 mini railguns

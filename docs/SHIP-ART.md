@@ -58,3 +58,15 @@ Ryk Brown introduces the experimental ship in [*Aurora: CV-01*](https://www.good
 The editable Three.js geometry lives in `src/engine/aurora/`. The hull builder samples the keel stations in `shell.ts` at two resolutions. The display hull has 37,296 triangles. Below 108 projected pixels the chart uses a 1,564-triangle silhouette. Each Eagle uses the same 488-triangle mesh. The live shader generates the seams and projects the registry onto both shoulders. No reference images are shipped.
 
 The station and approach distances convert metres into the existing 236-unit keel frame. The simulator retains its flight dynamics and magnetic gun range. The exposed bays, paint, flight choreography and firing effects are artistic choices. The separate Living Sol commission still uses Vega.
+
+### Boarding Aurora
+
+From **Ship**, choose **Decks** or keep zooming in past the hull. Select a deck, then a compartment. The directory searches all 164 modeled compartments and 13 bridge stations. The **A–H** buttons change decks directly. Drag to orbit, scroll or pinch to zoom, and press **Esc** to go up one level. A second inward zoom from **Inspect bays** opens B deck.
+
+- **Flight deck → Enter bridge** opens the command center directly. Choose **Captain’s view** to rehearse a plotted maneuver with the preview slider. The flight preview leaves the live course alone. Select another console to change seats, then click its screen or use the action in the directory.
+- The curved projection shows a fixed Earth observation channel using the existing Blue Marble map. The overlay and console readings follow the current ship or preview. Helm opens navigation, Systems opens velocity, and Communications shows the one-way light delay to the selected destination.
+- The B-deck bays and starboard auxiliary console control the same eight Eagles as the exterior. **Gunnery control** on F deck runs the exterior drill. Other spaces describe their duties and equipment. The jump core is an exhibit and adds no new travel mode.
+
+The [published schematics](https://frontierssaga.com/aurora-ship-schematics/) informed A deck, B deck and the station arrangement. The [bridge rendering](https://frontierssaga.com/aurora-bridge/) inspired the projection and instrument colors. The [author’s discussion of lower decks](https://frontierssaga.com/community/frontiers-saga-ship-designs/aurora-herself/paged/3/) guided the mix of spaces. C through H are original Starhood layouts. All plans are schematic, with exaggerated deck separation and enlarged equipment for readability.
+
+Edit the compartment records and station positions in `src/engine/aurora/interior/layout.ts`. The exploded hull, individual plans, directory and camera targets use those records. The interior shares the flight renderer and loads its geometry code on entry.

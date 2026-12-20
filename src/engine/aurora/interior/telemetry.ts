@@ -1,0 +1,90 @@
+import { formatDistance, formatJd } from '../../../lib/astro/format';
+import { AU_KM, LIGHT_SECOND_AU, SECONDS_PER_DAY } from '../../../lib/astro/constants';
+import { TANK_CAPACITY } from '../../../lib/flight/fuel';
+import type { DeckStatus } from '../../ship-ports';
+import type { Action } from './layout';
+
+export function instruments(s: DeckStatus, escorts: boolean) {
+  const name = (key: string) => s.bodies.find((b) => b.body.id === key)?.body.name ?? key;
+  const destination = s.destination?.port.name ?? name(s.target);
+  const km = s.destination?.range ?? s.range;
+  const distance = formatDistance(km / AU_KM);
+  const fuel = ((100 * s.fuel) / TANK_CAPACITY).toFixed(1) + '%';
+  const thrust = s.burn.toFixed(2) + ' G';
+  const heading = (((((s.heading * 180) / Math.PI) % 360) + 360) % 360).toFixed(1) + '°';
+  const phase = s.preview || s.phase;
+  const utc = formatJd(s.jd);
+  const metrics: Record<Action, [string, string][]> = {
+    navigation: [
+      ['Heading', heading],
+      ['Thrust', thrust],
+      ['Destination', destination],
+    ],
+    course: [
+      ['Destination', destination],
+      ['Range', distance],
+      [
+        'Arrival',
+        s.course ? formatJd(s.jd + (s.course.arrival - s.state.elapsed) / SECONDS_PER_DAY).slice(2, 16) : 'No plot',
+      ],
+    ],
+    speed: [
+      ['Fuel', fuel],
+      ['Drive', thrust],
+      ['Solar speed', s.speed.toFixed(2) + ' km/s'],
+    ],
+    tactical: [
+      ['Track', name(s.target)],
+      ['Slant range', formatDistance(s.range / AU_KM)],
+      ['Relative speed', s.relativeSpeed.toFixed(2) + ' km/s'],
+    ],
+    solar: [
+      ['Reference', name(s.reference)],
+      ['Solar speed', s.speed.toFixed(2) + ' km/s'],
+      ['Bodies', String(s.bodies.length)],
+    ],
+    local: [
+      ['Local port', s.local?.port.name ?? 'In transit'],
+      ['Reference', name(s.reference)],
+      ['Target', name(s.target)],
+    ],
+    drill: [
+      ['Quad mounts', '4 × 4'],
+      ['Mini railguns', '16'],
+      ['Drill sector', s.motion.dockFit > 0 ? 'Starboard' : 'Both sides'],
+    ],
+    bays: [
+      ['Launch tubes', '4'],
+      ['Spacecraft locks', '3'],
+      ['Eagles in bays', escorts ? '4' : '8'],
+    ],
+    wing: [
+      ['Escort', escorts ? '4 Eagles' : 'Recalled'],
+      ['Berthed', escorts ? '4 Eagles' : '8 Eagles'],
+      ['Launch pairs', '2'],
+    ],
+    preview: [
+      ['Flight', phase],
+      ['Fuel', fuel],
+      ['Target', destination],
+    ],
+  };
+  const communications: [string, string][] = [
+    ['Relay', destination],
+    ['Link distance', distance],
+    ['One-way delay', (km / AU_KM / LIGHT_SECOND_AU).toFixed(2) + ' s'],
+  ];
+  return {
+    metrics,
+    communications,
+    utc,
+    phase,
+    heading,
+    fuel,
+    thrust,
+    distance,
+    destination,
+    reference: name(s.reference),
+  };
+}
+export type Instruments = ReturnType<typeof instruments>;
