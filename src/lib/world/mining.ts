@@ -5,7 +5,6 @@ import { fuelAt } from '../flight/fuel';
 import {
   NoCourseError,
   planCourse,
-  resumeStationCourse,
   stationAt,
   type Course,
   type Order,
@@ -32,6 +31,7 @@ import {
 } from './belt';
 import { terminalIndex } from './fleet';
 import { PORTS } from './ports';
+import { resumeSaved } from './saved-course';
 import { livingSol } from './system';
 
 const base = terminals[terminalIndex(BASE)];
@@ -70,7 +70,7 @@ export function transfer(
     parkingPeriod: run.port ? 2 * DAY : undefined,
     alongside: !run.port,
   };
-  if (run.flight) return resumeStationCourse(cursor, order, run.flight);
+  if (run.flight) return resumeSaved(cursor, order, run.flight);
   // Heavy outbound loads may need a slower coast. Varying the flight
   // duration also changes where Mercury will be at rendezvous.
   const options = (run.port ? run.port !== BASE : startPort !== terminalIndex(BASE))
