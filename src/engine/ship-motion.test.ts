@@ -31,7 +31,14 @@ it('keeps the deck facing north through westbound burns and steep climbs', () =>
 });
 
 it('carries a polar flip through the singularity without a half-turn jump on the map', () => {
-  const c: Course = { ...moon, outbound: [1, 0, 0], inbound: [-1, 0, 0] };
+  // Coast east at 1 km/s in the route frame up to a due-west brake.
+  const c: Course = {
+    ...moon,
+    outbound: [1, 0, 0],
+    inbound: [-1, 0, 0],
+    samples: moon.samples.map((p) => ({ ...p, position: [p.elapsed, 0, 0], velocity: [1, 0, 0] })),
+    earthPath: moon.earthPath.map(() => [0, 0, 0]),
+  };
   const sim = new FlightSimulation(sol, 'earth', J2000);
   let previous = 0;
   for (let i = 0; i <= 120; i++) {
@@ -88,7 +95,7 @@ it('retargets an interrupted camera move from the displayed frame and honors red
   expect(move.apply(view, 0.1, false)).toBe(false);
 });
 
-it.each(['moon', 'mars'])('rehearses a smooth departure, turn and capture at %s', (target) => {
+it.each(['moon', 'mars', 'venus'])('rehearses a smooth departure, turn and capture at %s', (target) => {
   const ship = new FlightSimulation(sol, 'earth', J2000);
   const c = target === 'moon' ? moon : planCourse(sol, ship.order(target, 1));
   expect(ship.execute(c)).toBe(true);
@@ -117,7 +124,8 @@ it.each(['moon', 'mars'])('rehearses a smooth departure, turn and capture at %s'
       expect(s.motion.drive).toBe(0);
       expect(s.motion.translation).toBe(0);
       expect(s.motion.dockFit).toBe(1);
-      expect(s.motion.pitch).toBeCloseTo(0);
+      const tangent = new Vector3(...s.local!.tangent).normalize();
+      expect(new Vector3(1, 0, 0).applyQuaternion(q).dot(tangent)).toBeCloseTo(1, 8);
       break;
     }
     ship.clock.elapsed = advanceCourse(c, t, shipStep(c, t, 1 / 60, true));

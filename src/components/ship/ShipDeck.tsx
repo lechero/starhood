@@ -6,7 +6,7 @@ import type { ShipCamera } from '~/engine/ship-solar';
 import { motionAt, referenceFrame, referenceName, speedReading } from '~/engine/ship-speed';
 import { rings, smooth } from '~/engine/ship-tactical';
 import { dockingCue, flipCue, flipProgress, flipShot } from '~/engine/ship-transit';
-import type { shipView } from '~/engine/ship-view';
+import type { shipView, TacticalPerspective } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { formatDistance, formatJd } from '~/lib/astro/format';
 import { DRIVE_SETTINGS } from '~/lib/flight/controls';
@@ -93,6 +93,7 @@ export function ShipDeck() {
   const [mode, setMode] = createSignal<ShipCamera | 'course' | 'speed'>('ship');
   const [reference, setReference] = createSignal<string>();
   const [linear, setLinear] = createSignal(false);
+  const [perspective, setPerspective] = createSignal<TacticalPerspective>('free');
   const [orbits, setOrbits] = createSignal(true);
   const [labels, setLabels] = createSignal(true);
   const [belt, setBelt] = createSignal(true);
@@ -390,7 +391,7 @@ export function ShipDeck() {
     import('~/engine/ship-view')
       .then(({ shipView }) => {
         if (dead) return;
-        view = shipView(canvas, frame, beacon, scope, readout, wake, camera, select);
+        view = shipView(canvas, frame, beacon, scope, readout, wake, camera, select, setPerspective);
         wake();
       })
       .catch(() => {
@@ -418,7 +419,7 @@ export function ShipDeck() {
         else if (cinematic()) camera('ship');
         else if (inspecting() && !preview()) dismissRendezvous();
         else if (preview() || (planning() && s().phase !== 'parked')) cancel();
-        else camera(solar() ? 'tactical' : 'ship');
+        else camera(solar() ? 'tactical' : tactical() ? 'navigation' : 'ship');
       }
       if (
         event.code === 'Space' &&
@@ -492,8 +493,10 @@ export function ShipDeck() {
           solar()
             ? 'Inner Solar view. Drag to rotate, zoom in for Tactical, or select a reachable planet.'
             : tactical()
-              ? 'Tactical view of Vega. Tap a reachable body, label or rim marker to plot a rendezvous. Drag to turn. Zoom in or tap the center to enter Ship from above.'
-              : 'Vega in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out of Ship for Tactical.'
+              ? 'Tactical view of Vega. Drag to orbit or choose a perspective. Tap a reachable contact to plot a rendezvous. Zoom in or tap the center for Navigation. Zoom out for Inner Solar.'
+              : navigating()
+                ? 'Navigation. Drag to look around or select a destination. Zoom in for Ship or out for Tactical.'
+                : 'Vega in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Navigation.'
         }
       />
       <div class="sd-window" ref={(el) => (frame = el)}>
@@ -786,9 +789,29 @@ export function ShipDeck() {
               </Show>
             </Show>
             <Show when={tactical()}>
-              <button class="sd-hull" title="Enter Ship from above" onClick={() => view?.zoomToShip()}>
-                <Glyph name="ship" size={15} /> Hull
-              </button>
+              <div class="sd-perspectives" role="group" aria-label="Tactical perspective">
+                <For
+                  each={
+                    [
+                      { key: 'top', name: 'Top down', icon: 'radar' },
+                      { key: 'angled', name: 'Angled', icon: 'layers' },
+                      { key: 'chase', name: 'Chase', icon: 'ship' },
+                    ] as const
+                  }
+                >
+                  {(preset) => (
+                    <button
+                      aria-label={preset.name}
+                      title={preset.key === 'chase' ? 'Follow the bow until you drag' : preset.name}
+                      aria-pressed={perspective() === preset.key ? 'true' : 'false'}
+                      onClick={() => view?.setPerspective(preset.key)}
+                    >
+                      <Glyph name={preset.icon} size={15} />
+                      <span>{preset.name}</span>
+                    </button>
+                  )}
+                </For>
+              </div>
               <div class="sd-projection" role="group" aria-label="Range scale">
                 <button
                   aria-pressed={!linear() ? 'true' : 'false'}

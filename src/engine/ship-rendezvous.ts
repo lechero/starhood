@@ -6,7 +6,7 @@ import type { ShipStatus } from './ship-session';
 
 // The Moon and Earth move around the Sun together. Remove Earth's motion
 // at each sample for this pair only, just as in the Course plot.
-function earthFrame(course: Course) {
+export function earthFrame(course: Course) {
   return [course.origin, course.target].every((id) => id === 'earth' || id === 'moon');
 }
 

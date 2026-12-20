@@ -4,8 +4,8 @@ import { PD_RANGE } from '../lib/flight/defense';
 import { MISSILE_RANGE } from '../lib/flight/missile';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import { equipment } from '../lib/flight/shipyard';
-import { dialRadius, HULL_RANGE, rings, smooth, tacticalProjection, toward, vega } from './ship-tactical';
-import { overheadPose, shipOrbit } from './ship-transit';
+import { dialRadius, HULL_RANGE, rings, smooth, tacticalStep, tacticalProjection, toward, vega } from './ship-tactical';
+import { overheadPose, shipOrbit, hullPose, screenDirection } from './ship-transit';
 
 it('fits all five systems around Vega at the default logarithmic scale', () => {
   const dial = tacticalProjection(250, PULSE_RANGE, 0, 0);
@@ -55,7 +55,7 @@ it.each([0, 1])('enlarges the hull inside point defense without losing the headi
     expect(dial.toPixels(range)).toBeCloseTo(radius);
     length = dial.shipSize;
   }
-  expect(length).toBeGreaterThan(1.5 * radius);
+  expect(length).toBeLessThan(0.5 * radius);
 });
 
 it('shows the dorsal face with the nose on the same bearing at dial and hull scale', () => {
@@ -95,4 +95,36 @@ it('reverses the camera from its current progress and settles exactly at either 
   expect(toward(halfway, 0, 0.25)).toBe(0.25);
   expect(smooth(toward(halfway, 0, 0.8))).toBe(0);
   expect(smooth(toward(halfway, 1, 0.8))).toBe(1);
+});
+
+it('projects every tilted contact onto the same plane as the orbit camera', () => {
+  const v = new Vector3(3, -4, 0);
+  for (const angle of [0, 0.9, -1.7])
+    for (const tilt of [0, 0.82, 1.08, Math.PI / 2, 2.4]) {
+      const dial = tacticalProjection(200, 5, angle, 1, tilt);
+      const p = dial.project([3, -4, 0]);
+      const q = shipOrbit(angle, tilt, new Quaternion()).invert();
+      const seen = v.clone().applyQuaternion(q);
+      expect(p.r).toBeCloseTo(200);
+      expect(p.x).toBeCloseTo(seen.x * 40);
+      expect(p.y).toBeCloseTo(-seen.y * 40);
+      for (const pitch of [-1, 0.3, 1.2]) {
+        const yaw = -0.7;
+        const bow = new Vector3(1, 0, 0).applyQuaternion(hullPose(yaw, pitch, new Quaternion())).applyQuaternion(q);
+        const arrow = screenDirection(yaw, pitch, angle, tilt);
+        expect(arrow.x).toBeCloseTo(bow.x, 8);
+        expect(arrow.y).toBeCloseTo(-bow.y, 8);
+      }
+    }
+});
+
+it('steps both ways over the equipment ranges and includes a larger rendezvous fit once', () => {
+  const large = PULSE_RANGE * 3;
+  const steps = [HULL_RANGE, ...rings.map((r) => r.km).reverse(), large];
+  for (let i = 1; i < steps.length; i++) {
+    expect(tacticalStep(Math.exp(Math.log(steps[i - 1])), true, large)).toBe(steps[i]);
+    expect(tacticalStep(Math.exp(Math.log(steps[i])), false, large)).toBe(steps[i - 1]);
+  }
+  expect(tacticalStep(PULSE_RANGE, true, PULSE_RANGE)).toBeGreaterThan(1.9 * PULSE_RANGE);
+  expect(tacticalStep(large, true, large)).toBeGreaterThan(1.9 * large);
 });

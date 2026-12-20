@@ -7,6 +7,8 @@ import { Navigation } from './guidance';
 import { orbit } from './orbit-path';
 import {
   SHIP_MAX,
+  NAV_MAX,
+  NAV_MIN,
   SOLAR_FIT,
   SOLAR_MIN,
   SOLAR_MAX,
@@ -19,14 +21,18 @@ import { HULL_RANGE, tacticalProjection } from './ship-tactical';
 
 const snapshot = () => new Navigation(new FlightSimulation(sol, 'earth', J2000), () => {}, false).snapshot();
 
-it('hands off between manual Ship and Tactical at the zoom limits without bouncing back', () => {
+it('hands off between adjacent camera levels at the zoom limits without bouncing back', () => {
   expect(zoomCamera('tactical', HULL_RANGE + 1)).toBe('tactical');
-  expect(zoomCamera('tactical', Math.exp(Math.log(HULL_RANGE)))).toBe('ship');
-  expect(zoomCamera('tactical', 10)).toBe('ship');
+  expect(zoomCamera('tactical', Math.exp(Math.log(HULL_RANGE)))).toBe('navigation');
+  expect(zoomCamera('tactical', 10)).toBe('navigation');
+  expect(zoomCamera('navigation', NAV_MIN)).toBe('navigation');
+  expect(zoomCamera('navigation', NAV_MAX)).toBe('navigation');
+  expect(zoomCamera('navigation', NAV_MIN * 0.95)).toBe('ship');
+  expect(zoomCamera('navigation', NAV_MAX * 1.1)).toBe('tactical');
   expect(zoomCamera('ship', 1)).toBe('ship');
   expect(zoomCamera('ship', Math.exp(Math.log(SHIP_MAX)))).toBe('ship');
-  expect(zoomCamera('ship', SHIP_MAX * 1.25)).toBe('tactical');
-  expect(zoomCamera('cinematic', SHIP_MAX * 1.25)).toBe('cinematic');
+  expect(zoomCamera('ship', SHIP_MAX * 1.25)).toBe('navigation');
+  expect(zoomCamera('cinematic', SHIP_MAX * 1.25)).toBe('navigation');
 });
 
 it('crosses between the two overhead scales only at the zoom limits', () => {

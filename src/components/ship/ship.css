@@ -450,8 +450,8 @@
 }
 
 /* The director's framing and the level reference share the flight deck. */
-.sd-zoom .sd-cinema, .sd-zoom .sd-watch, .sd-zoom .sd-hull { width:auto; padding:0 10px; gap:5px; }
-.sd-zoom .sd-hull, .sd-zoom .sd-cinema svg { color:var(--cyan); }
+.sd-zoom .sd-cinema, .sd-zoom .sd-watch { width:auto; padding:0 10px; gap:5px; }
+.sd-zoom .sd-cinema svg { color:var(--cyan); }
 .sd-zoom .sd-cinema[aria-pressed=true], .sd-zoom .sd-watch { color:var(--cyan); background:#193449; }
 .sd-layers { width: min(240px, 100vw - 32px); }
 .sd-switch {

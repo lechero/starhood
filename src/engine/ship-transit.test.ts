@@ -7,7 +7,10 @@ import { planCourse } from '../lib/flight/navigation';
 import { advanceCourse, elapsedAt, playback, secondsAt } from '../lib/flight/playback';
 import { shipStep } from '../lib/flight/ship-playback';
 import { FlightSimulation, orient } from '../lib/flight/simulation';
-import { dockingCue, flipCue, flipProgress, flipShot, overheadPose, TransitCamera } from './ship-transit';
+import { dockingCue, flipCue, flipProgress, flipShot, hullPose, overheadPose, TransitCamera } from './ship-transit';
+import { Navigation } from './guidance';
+import { OrbitalPorts } from './ship-ports';
+import { motionAt } from './ship-speed';
 
 describe.each(['moon', 'mars'])('Vega in transit to %s', (target) => {
   const ship = new FlightSimulation(sol, 'earth', J2000);
@@ -45,15 +48,39 @@ describe.each(['moon', 'mars'])('Vega in transit to %s', (target) => {
     }
   });
 
+  function flightPose() {
+    const sim = new FlightSimulation(sol, 'earth', J2000);
+    const nav = new Navigation(sim, () => {}, false);
+    const ports = new OrbitalPorts(J2000);
+    expect(sim.execute(c, true)).toBe(true);
+    return (t: number) => {
+      sim.clock.elapsed = t;
+      sim.sync();
+      const s = ports.snapshot(nav.snapshot());
+      const nose = new Vector3(1, 0, 0).applyQuaternion(hullPose(s.heading, s.motion.pitch, new Quaternion()));
+      return { s, nose };
+    };
+  }
+
+  it('points along the course in coast, then rotates onto the braking thrust vector', () => {
+    const pose = flightPose();
+    for (const t of [c.cutoff, (c.cutoff + c.flip) / 2, c.flip - 0.001, c.flip, c.brake, (c.brake + c.arrival) / 2]) {
+      const { nose, s } = pose(t);
+      const frame = target === 'moon' ? 'earth' : 'sun';
+      expect(s.motion.trackFrame).toBe(frame);
+      const vector = t === c.cutoff ? c.outbound : t >= c.brake ? c.inbound : motionAt(s, frame).velocity;
+      expect(nose.angleTo(new Vector3(...vector))).toBeLessThan(0.001);
+    }
+  });
+
   it('frames the physical flip broadside and holds the camera through ignition', () => {
     const camera = new TransitCamera();
-    const attitude = new Attitude(0);
+    const pose = flightPose();
     for (let i = 0; i <= 40; i++) {
       const t = c.flip + ((c.brake - c.flip) * i) / 40;
       camera.frame(c, t, new Quaternion(), false);
       expect(camera.orientation.angleTo(shot.broadside)).toBeLessThan(1e-6);
-      orient(attitude, c, t);
-      const screen = attitude.forward.applyQuaternion(camera.orientation.clone().invert());
+      const screen = pose(t).nose.applyQuaternion(camera.orientation.clone().invert());
       expect(Math.hypot(screen.x, screen.y)).toBeGreaterThan(0.95);
       expect(flipProgress(c, t)).toBeCloseTo(i / 40);
     }

@@ -30,6 +30,7 @@ export type Port = ReturnType<typeof orbitalPort>;
 export interface LocalStation {
   port: Port;
   towardBody: Vec3;
+  tangent: Vec3;
   offset: Vec3;
   range: number;
   speed: number;
@@ -96,15 +97,24 @@ export class OrbitalPorts {
     const host = s.bodies.find((b) => b.body.id === port.id)!;
     const { state } = s;
     let offset: Vec3 = [0, 0, 0];
+    let tangent = subtract(state.velocity, host.velocity);
     let speed = 0;
     if (flight && (phase === 'braking' || phase === 'accelerating')) {
       const station = this.station(s, flight, port);
       offset = subtract(station.position, state.position);
+      tangent = subtract(tangent, station.velocity);
       speed = station.speed;
     }
     const range = norm(offset);
     if (range >= 3000) return null;
-    return { port, range, speed, offset, towardBody: subtract(subtract(host.position, state.position), offset) };
+    return {
+      port,
+      range,
+      speed,
+      offset,
+      tangent,
+      towardBody: subtract(subtract(host.position, state.position), offset),
+    };
   }
 
   snapshot(s: ShipStatus) {

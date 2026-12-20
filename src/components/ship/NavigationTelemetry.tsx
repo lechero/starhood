@@ -4,13 +4,13 @@ import type { DeckStatus } from '~/engine/ship-ports';
 import { rings } from '~/engine/ship-tactical';
 import { AU_KM } from '~/lib/astro/constants';
 import { formatDistance, formatPeriod } from '~/lib/astro/format';
-import { motionAt } from '~/engine/ship-speed';
+import { motionAt, speedBodyName } from '~/engine/ship-speed';
 
 export function NavigationTelemetry(props: { status: DeckStatus }) {
   const s = () => props.status;
   const contact = createMemo(() => navigationContacts(s())[0]);
   const motion = createMemo(() => (contact().target && s().destination) || motionAt(s(), contact().id));
-  const host = () => s().local?.port.id ?? s().reference;
+  const host = () => s().motion.trackFrame;
   const velocity = createMemo(() => motionAt(s(), host()).velocity);
   const elevation = () => Math.round((contact().elevation * 180) / Math.PI);
   const bands = [...rings].reverse();
@@ -20,7 +20,7 @@ export function NavigationTelemetry(props: { status: DeckStatus }) {
         <small>Ecliptic bearings</small>
         <span>Bow {bearing(s().heading)}</span>
         <b>Track {bearing(Math.atan2(velocity()[1], velocity()[0]))}</b>
-        <em>vs {s().bodies.find((b) => b.body.id === host())?.body.name}</em>
+        <em>vs {speedBodyName(host())}</em>
       </div>
       <div class="sn-contact">
         <small>

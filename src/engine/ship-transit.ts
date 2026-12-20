@@ -1,5 +1,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import type { Course } from '../lib/flight/navigation';
+import { sampleCourse, type Course } from '../lib/flight/navigation';
+import { subtract } from '../lib/flight/propagator';
+import { earthFrame } from './ship-rendezvous';
 import { playback, secondsAt } from '../lib/flight/playback';
 import { portCue } from '../lib/flight/ship-playback';
 import type { LocalStation } from './ship-ports';
@@ -16,15 +18,32 @@ export function flipProgress(c: Course, t: number) {
   return unit((t - c.flip) / (c.brake - c.flip));
 }
 
-// Map the same turn as Attitude.turn, including its axis for antipodal vectors.
-// The camera looks along that axis while the hull rotates in the image plane.
+// Match the frame of the plotted route. An Earth–Moon transfer would
+// otherwise show the motion of the whole system around the Sun.
+function trackFrame(flight: Course) {
+  return earthFrame(flight) ? 'earth' : 'sun';
+}
+
+function flipEntry(c: Course) {
+  const v = new Vector3(...sampleCourse(c, c.flip).velocity);
+  if (earthFrame(c)) {
+    // The Earth ephemeris is stored alongside each integrated waypoint.
+    const i = c.samples.findIndex((sample) => sample.elapsed >= c.flip);
+    const dt = c.samples[i].elapsed - c.samples[i - 1].elapsed;
+    v.addScaledVector(new Vector3(...subtract(c.earthPath[i], c.earthPath[i - 1])), -1 / dt);
+  }
+  return v.lengthSq() > 1e-14 ? v.normalize() : new Vector3(...c.outbound).normalize();
+}
+
+// The cinematic camera and jets use the same track-to-braking turn as the hull.
 function maneuver(c: Course) {
-  const x = new Vector3(...c.outbound).normalize();
+  const outbound = new Vector3(...c.outbound).normalize();
+  const x = flipEntry(c);
   const end = new Vector3(...c.inbound).normalize();
   const turn = new Quaternion().setFromUnitVectors(x, end);
   const axis = new Vector3(turn.x, turn.y, turn.z);
-  const outboundYaw = Math.atan2(x.y, x.x);
-  const base = hullPose(outboundYaw, Math.atan2(x.z, Math.hypot(x.x, x.y)), new Quaternion());
+  const entryYaw = Math.atan2(x.y, x.x);
+  const base = hullPose(Math.atan2(outbound.y, outbound.x), Math.asin(outbound.z), new Quaternion());
   if (axis.lengthSq() < 1e-14) axis.copy(up).applyQuaternion(base);
   axis.normalize();
   const normal = axis.clone();
@@ -43,7 +62,10 @@ function maneuver(c: Course) {
     return Math.atan2(host[1] - p[1], host[0] - p[0]);
   }
   return {
-    outboundYaw,
+    entry: x,
+    turn,
+    outbound,
+    entryYaw,
     sweep,
     release: radial(c.samples[first].position, c.originPath[first]),
     capture: radial(c.samples.at(-1)!.position, c.targetPath.at(-1)!),
@@ -75,6 +97,10 @@ export function dockingCue(c: Course) {
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const ease = (t: number) => smooth(unit(t));
+const direction = new Vector3(),
+  frameVelocity = new Vector3(),
+  rotation = new Quaternion(),
+  arc = new Quaternion();
 
 // Local +X is the bow. Construct port from ecliptic north and the nose
 // instead of applying an arbitrary shortest rotation from +X. That rotation
@@ -101,14 +127,39 @@ export function shipMotion(s: ShipStatus, flight: Course | null | undefined, ber
     drivePhase = 0,
     pulse = 0;
   let dockFit = 0,
-    berthYaw = 0;
+    berthYaw = 0,
+    berthPitch = 0;
   const phase = s.preview || s.phase;
   const shot = flight && flipShot(flight);
+  if (flight && shot && phase === 'coasting') {
+    const earth = earthFrame(flight) && s.bodies.find((site) => site.body.id === 'earth');
+    const v = direction.fromArray(s.state.velocity);
+    if (earth) v.sub(frameVelocity.fromArray(earth.velocity));
+    if (v.lengthSq() > 1e-14) {
+      // Settle from the departure burn into prograde during the first
+      // part of coast. Derive the pose from flight time for reversible seeks.
+      const u = unit((t - flight.cutoff) / ((flight.flip - flight.cutoff) * 0.16));
+      const turn = rotation.setFromUnitVectors(shot.outbound, v.normalize());
+      if (u < 1) v.copy(shot.outbound).applyQuaternion(arc.identity().slerp(turn, smooth(u)));
+      heading = Math.atan2(v.y, v.x);
+      pitch = Math.atan2(v.z, Math.hypot(v.x, v.y));
+      if (u < 1) {
+        const torque =
+          Math.sin(2 * Math.PI * u) * Math.min(2.6, 1 / Math.max(1e-6, Math.hypot(turn.x, turn.y, turn.z)));
+        yawTorque = turn.z * torque;
+        pitchTorque = (turn.x * Math.sin(heading) - turn.y * Math.cos(heading)) * torque;
+        pulse = u * 5;
+      }
+    }
+  }
   if (flight && shot && phase === 'flipping') {
     const u = flipProgress(flight, t);
+    const nose = direction.copy(shot.entry).applyQuaternion(rotation.identity().slerp(shot.turn, smooth(u)));
+    heading = Math.atan2(nose.y, nose.x);
+    pitch = Math.atan2(nose.z, Math.hypot(nose.x, nose.y));
     // When the nose crosses ecliptic north, the horizontal projection
     // becomes singular. Carry the turn through that region on its yaw arc.
-    const expected = shot.outboundYaw + shot.sweep * smooth(u);
+    const expected = shot.entryYaw + shot.sweep * smooth(u);
     heading = expected + wrap(heading - expected) * ease(Math.abs(shot.axis.z) / 0.25);
     const torque = Math.sin(2 * Math.PI * u) * Math.min(1, shot.angle / 45);
     yawTorque = torque * (Math.abs(shot.axis.z) < 0.25 ? Math.sign(shot.sweep) : shot.axis.z);
@@ -116,26 +167,33 @@ export function shipMotion(s: ShipStatus, flight: Course | null | undefined, ber
     pulse = u * 10;
   }
   if (berth) {
-    const [x, y] = berth.towardBody;
-    const radial = Math.atan2(y, x);
-    berthYaw = radial - 1.21;
+    const [x, y, z] = berth.tangent;
+    berthYaw = Math.atan2(y, x);
+    berthPitch = Math.atan2(z, Math.hypot(x, y));
     const gap = Math.sqrt(berth.range);
     // Turn clear of the collar before rotating. Anchor the winding to
     // ignition/capture so a moving berth cannot reverse a half turn at ±π.
     const away = unit((gap - 1) / 8);
     dockFit = 1 - smooth(away);
     const launching = phase === 'accelerating';
-    const anchor = shot && (launching || phase === 'braking') ? (launching ? shot.release : shot.capture) : radial;
-    const delta = wrap(anchor - 1.21 - heading) + wrap(radial - anchor);
+    // The projected orbit can run clockwise (e.g. Venus). Choose the
+    // tangent on the same side of the radial as the moving station.
+    const [rx, ry] = berth.towardBody;
+    const sense = Math.sign(x * ry - y * rx);
+    const anchor =
+      shot && (launching || phase === 'braking')
+        ? (launching ? shot.release : shot.capture) - (sense * Math.PI) / 2
+        : berthYaw;
+    const delta = wrap(anchor - heading) + wrap(berthYaw - anchor);
     if (flight && s.burn > 0) {
       const torque = Math.sin(away * 2 * Math.PI) * (launching ? -1 : 1);
       yawTorque = torque * unit(Math.abs(delta)) * Math.sign(delta);
-      pitchTorque = -torque * Math.sin(pitch);
+      pitchTorque = torque * Math.sin(berthPitch - pitch);
       translation = ease(gap / 0.2) * (1 - ease((gap - 1) / 1.4));
       pulse = (launching ? 1 : -1) * (gap < 1 ? gap * 10 : 10 + away * 6);
     }
     heading += delta * dockFit;
-    pitch *= 1 - dockFit;
+    pitch += (berthPitch - pitch) * dockFit;
   }
   if (flight && s.burn > 0) {
     const start = phase === 'braking' ? flight.brake : flight.departure;
@@ -148,6 +206,11 @@ export function shipMotion(s: ShipStatus, flight: Course | null | undefined, ber
     pitch,
     dockFit,
     berthYaw,
+    berthPitch,
+    trackFrame:
+      flight && phase !== 'parked' && phase !== 'arrived' && phase !== 'waiting'
+        ? trackFrame(flight)
+        : (berth?.port.id ?? s.reference),
     yawTorque,
     pitchTorque,
     translation,
@@ -164,6 +227,15 @@ export type ShipMotion = ReturnType<typeof shipMotion>;
 const tilt = new Quaternion();
 export function shipOrbit(azimuth: number, polar: number, out: Quaternion) {
   return out.setFromAxisAngle(up, azimuth).multiply(tilt.setFromAxisAngle(forward, polar));
+}
+
+// Project the bow onto the actual camera axes, including elevation.
+export function screenDirection(heading: number, pitch: number, azimuth: number, polar: number) {
+  const horizontal = Math.cos(pitch);
+  return {
+    x: horizontal * Math.cos(heading - azimuth),
+    y: -horizontal * Math.sin(heading - azimuth) * Math.cos(polar) - Math.sin(pitch) * Math.sin(polar),
+  };
 }
 
 // Retarget from the last displayed orientation, even if the previous

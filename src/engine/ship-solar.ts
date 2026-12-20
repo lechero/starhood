@@ -11,19 +11,21 @@ import type { ShipStatus } from './ship-session';
 import { HULL_RANGE } from './ship-tactical';
 
 export type ShipCamera = 'ship' | 'cinematic' | 'navigation' | 'tactical' | 'solar';
-export const SHIP_MAX = 3.5;
+export const SHIP_MAX = 1.55;
+export const NAV_MIN = 0.9;
+export const NAV_MAX = 1.32;
 export const SOLAR_FIT = 1.72 * AU_KM;
 export const SOLAR_MIN = 1.05 * AU_KM;
 export const SOLAR_MAX = 2.8 * AU_KM;
 
 // One zoom-out click from the sensor overview crosses into Inner Solar.
 // The gap in physical scales is intentional. Solar opens with all four orbits in view.
-export function zoomCamera(mode: ShipCamera, requested: number, overview = PULSE_RANGE, polar = 0): ShipCamera {
+export function zoomCamera(mode: ShipCamera, requested: number, overview = PULSE_RANGE): ShipCamera {
   // Compare before OrbitInput clamps the request. Allow for the log round trip.
-  if (mode === 'tactical' && requested <= HULL_RANGE + 1e-6) return 'ship';
-  if (mode === 'ship' && requested > SHIP_MAX + 1e-6) return polar > 0.1 ? 'navigation' : 'tactical';
-  if (mode === 'navigation' && requested > SHIP_MAX + 1e-6) return 'tactical';
-  if (mode === 'navigation' && requested < 0.65 - 1e-6) return 'ship';
+  if (mode === 'tactical' && requested <= HULL_RANGE + 1e-6) return 'navigation';
+  if ((mode === 'ship' || mode === 'cinematic') && requested > SHIP_MAX + 1e-6) return 'navigation';
+  if (mode === 'navigation' && requested > NAV_MAX + 1e-6) return 'tactical';
+  if (mode === 'navigation' && requested < NAV_MIN - 1e-6) return 'ship';
   if (mode === 'tactical' && requested > 1.9 * overview) return 'solar';
   if (mode === 'solar' && requested < SOLAR_MIN - 1) return 'tactical';
   return mode;
