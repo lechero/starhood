@@ -5,8 +5,18 @@ import type { ShipCamera } from './ship-solar';
 
 export type ZoomMode = ShipCamera | 'surface';
 export const SHIP_MAX = 1.65;
-export const TACTICAL_MIN = 0.8;
-export const TACTICAL_MAX = 1.5;
+// Both instruments measure slant range from Aurora, in kilometres.
+export const FORMATION_FIT = 2;
+export const TACTICAL_MIN = 1;
+export const TACTICAL_MAX = 1.25 * PULSE_RANGE;
+export const NAV_FIT = 1.5 * AU_KM;
+export function tacticalZoom(km: number) {
+  // At close range keep the actual flight deck and escort positions.
+  // Ease into the range projection before the first equipment ring.
+  const blend = smooth(Math.max(0, Math.min(1, Math.log2(km / 4))));
+  return { blend, distance: Math.min(1.48, 0.8 * km ** 0.28) };
+}
+
 export const SOLAR_FIT = 1.72 * AU_KM;
 export const SOLAR_MIN = 1.05 * AU_KM;
 export const SOLAR_MAX = 3.6 * AU_KM;
@@ -63,7 +73,7 @@ export function zoomRange(mode: ZoomMode, overview = PULSE_RANGE) {
     case 'tactical':
       return { min: TACTICAL_MIN, max: TACTICAL_MAX, near: 'ship', far: 'navigation' } as const;
     case 'navigation':
-      return { min: HULL_RANGE, max: 1.9 * Math.max(PULSE_RANGE, overview), near: 'tactical', far: 'local' } as const;
+      return { min: TACTICAL_MAX, max: Math.max(SOLAR_MAX, overview * 1.35), near: 'tactical', far: 'local' } as const;
     case 'local':
       return { min: LOCAL_RING, max: LOCAL_SYSTEM, near: 'navigation', far: 'solar' } as const;
     case 'solar':
@@ -83,10 +93,13 @@ export function zoomStops(mode: ZoomMode, overview: number) {
     case 'solar':
       return [min, 1.35 * AU_KM, SOLAR_FIT, 2.2 * AU_KM, 2.8 * AU_KM, max];
     case 'tactical':
-      return [min, 0.9, 1, 1.15, 1.32, max];
     case 'navigation': {
       const stops = [min];
-      for (const end of [...rings.map((r) => r.km), overview, max].sort((a, b) => a - b)) {
+      const fits =
+        mode === 'tactical'
+          ? [1.4, FORMATION_FIT, 3, 4, 8, 16, HULL_RANGE, ...rings.map((r) => r.km)]
+          : [0.05, 0.1, 0.25, 0.5, 1, 1.5, 2.4, 3.6].map((au) => au * AU_KM).concat(overview);
+      for (const end of [...fits, max].sort((a, b) => a - b)) {
         const start = stops.at(-1)!;
         if (end <= start * (1 + 1e-6)) continue;
         const steps = Math.ceil(Math.log(end / start) / Math.log(3.5));

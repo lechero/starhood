@@ -9,6 +9,10 @@ import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
 import { motionAt, referenceFrame, referenceName, speedReading } from '~/engine/ship-speed';
 import { rings } from '~/engine/ship-tactical';
+import { defaultAssist, type AssistSettings } from '~/engine/ship-assist';
+import { flightVector } from '~/engine/ship-transfer';
+import { FORMATION_FIT } from '~/engine/ship-zoom';
+import { SlingshotPanel, TransferTelemetry } from './TransferPanel';
 import { dockingCue, flipCue, flipProgress, flipShot, turnProfile } from '~/engine/ship-transit';
 import type { shipView, ShipPerspective } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
@@ -130,6 +134,13 @@ export function ShipDeck() {
   const store = new ShipStore(setSaveError);
   const [mode, setMode] = createSignal<ShipCamera | 'course' | 'speed'>('ship');
   const [reference, setReference] = createSignal<string>();
+  const [formation, setFormation] = createSignal(false);
+  const [tracks, setTracks] = createSignal(true);
+  const [assist, setAssist] = createSignal(defaultAssist);
+  function adjustAssist(change: Partial<AssistSettings>) {
+    setAssist((settings) => ({ ...settings, ...change }));
+    wake();
+  }
   const [linear, setLinear] = createSignal(false);
   const [perspective, setPerspective] = createSignal<ShipPerspective>('free');
   const [orbits, setOrbits] = createSignal(true);
@@ -139,7 +150,7 @@ export function ShipDeck() {
   const [belt, setBelt] = createSignal(true);
   const [focused, setFocused] = createSignal(false);
   const [folded, setFolded] = createSignal(false);
-  const [panel, setPanel] = createSignal<false | 'view' | 'deck'>(false);
+  const [panel, setPanel] = createSignal<false | 'view' | 'deck' | 'assist' | 'ranges'>(false);
   const earthFleet = fleetFor('earth');
   const [facility, setFacility] = createSignal<OrbitalContact>();
   const [inside, setInside] = createSignal<InteriorFocus>();
@@ -173,7 +184,7 @@ export function ShipDeck() {
   const localView = () => mode() === 'local' && !fallback();
   const [surface, setSurface] = createSignal(false);
   const [host, setHost] = createSignal('');
-  const overhead = () => navigating() || localView() || solar();
+  const overhead = () => (tactical() && !formation()) || navigating() || localView() || solar();
   const consoleClock = () => speedView() || courseView();
   const speedView = () => mode() === 'speed';
   const speedReference = () => referenceFrame(s(), reference());
@@ -409,6 +420,8 @@ export function ShipDeck() {
         grid: layers[closeMode()].grid,
         stars: layers[closeMode()].stars,
         rendezvous: inspecting(),
+        tracks: tracks(),
+        assist: panel() === 'assist' ? assist() : undefined,
         // The rehearsal uses a clear range without changing the live deck.
         flights: play || preview() || !atBerth(current.phase) ? securedFlights : fleet,
         exercise: play && tracker ? { play, input: tracker } : undefined,
@@ -463,9 +476,12 @@ export function ShipDeck() {
     wake();
   }
   function pickContact(id: string) {
-    if (localView() && id.startsWith('fleet/')) return inspect(capitals.find((ship) => fleetKey(ship) === id));
-    if (localView() && id.startsWith('station/'))
-      return inspect(facilitiesFor(id.split('/')[1]).find((p) => facilityKey(p) === id));
+    if (navigating() && panel() === 'assist') {
+      if (!beltSite(id)) adjustAssist({ body: id });
+      return;
+    }
+    if (id.startsWith('fleet/')) return inspect(capitals.find((ship) => fleetKey(ship) === id));
+    if (id.startsWith('station/')) return inspect(facilitiesFor(id.split('/')[1]).find((p) => facilityKey(p) === id));
     if (localView()) return focusHost(id);
     select(id);
     if (tactical()) {
@@ -605,6 +621,8 @@ export function ShipDeck() {
     setSurface(false);
     setRendezvous(false);
     setLinear(false);
+    setTracks(true);
+    setAssist(defaultAssist);
     setOrbits(true);
     setLabels(true);
     setBelt(true);
@@ -662,6 +680,7 @@ export function ShipDeck() {
           pickContact,
           setPerspective,
           setZoomHint,
+          setFormation,
           () => setSurface(false),
           (bays) => board(bays ? { level: 'deck', deck: 1 } : { level: 'stack' }),
         );
@@ -687,8 +706,10 @@ export function ShipDeck() {
         if (focused()) toggleFocus();
         else if (menuOpen()) setMenuOpen(false);
         else if (open()) setOpen(false);
-        else if (panel()) setPanel(false);
-        else if (detailsOpen()) setDetailsOpen(false);
+        else if (panel()) {
+          setPanel(false);
+          wake();
+        } else if (detailsOpen()) setDetailsOpen(false);
         else if (surface()) {
           setSurface(false);
           wake();
@@ -730,7 +751,14 @@ export function ShipDeck() {
       class="sd"
       aria-label="Ship flight deck"
       onPointerDown={(event) => {
-        if (panel() && !event.target.closest('.sd-ranges, .sd-range-button')) setPanel(false);
+        if (
+          panel() &&
+          !(panel() === 'assist' && event.target === canvas) &&
+          !event.target.closest('.sd-ranges, .sd-range-button, .sn-assist, .sd-projection')
+        ) {
+          setPanel(false);
+          wake();
+        }
         if (detailsOpen() && !event.target.closest('.sd-console, .sd-reset-dialog')) setDetailsOpen(false);
       }}
       data-watching={!!watching() || !!exercise()}
@@ -747,6 +775,7 @@ export function ShipDeck() {
       data-surface={surface()}
       data-cinematic={cinematic()}
       data-tactical={tactical()}
+      data-navigation={navigating()}
       data-rendezvous={inspecting()}
     >
       <Show when={!!exercise()}>
@@ -835,9 +864,9 @@ export function ShipDeck() {
               : localView()
                 ? 'Local orbits. Select a body, drag to orbit, zoom in for Navigation or out for Inner Solar.'
                 : navigating()
-                  ? 'Navigation. Drag to orbit or choose a perspective. Triangles mark contacts beyond the current radius. Tap a reachable contact to plot a rendezvous. Zoom in or tap the center for Tactical. Zoom out for Local orbits.'
+                  ? 'Navigation. Compare velocity, course tracks and slingshot passes. Tap a destination to plot a rendezvous. Zoom in for Tactical or out for Local orbits.'
                   : tactical()
-                    ? 'Tactical. Track nearby craft and stations. Tap a destination to plot in Navigation. Drag to orbit. Zoom in for Ship or out for Navigation.'
+                    ? 'Tactical. Zoom from formation flying to sensor and weapon ranges. Triangles mark contacts beyond the dial. Tap a station or ship to inspect, or a destination to plot in Navigation.'
                     : 'Aurora in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Tactical.'
         }
       />
@@ -846,21 +875,25 @@ export function ShipDeck() {
         <Show when={snapshot() && localView()}>
           <LocalOrbits surface={surface()} status={s()} host={host()} focus={focusHost} />
         </Show>
-        <Show when={snapshot() && tactical()}>
+        <Show when={snapshot() && navigating()}>
+          <TransferTelemetry
+            status={s()}
+            tracks={tracks()}
+            velocity={() => {
+              setReference(flightVector(s()).frame);
+              camera('speed');
+            }}
+          />
+        </Show>
+        <Show when={snapshot() && tactical() && formation()}>
           <NavigationTelemetry status={s()} />
         </Show>
-        <Show when={snapshot() && (tactical() || (mode() === 'ship' && (parked() || docked())))}>
+        <Show when={snapshot() && ((tactical() && formation()) || (mode() === 'ship' && (parked() || docked())))}>
           <StationOrbit status={s()} />
         </Show>
-        <Show when={snapshot() && navigating()}>
+        <Show when={snapshot() && tactical() && !formation()}>
           <div class="sd-tactical-key">
-            <span>
-              {inspecting()
-                ? 'Tap to change destination'
-                : planning() || parked() || docked()
-                  ? 'Tap a body to plot'
-                  : 'Live bearings'}
-            </span>
+            <span>{planning() || parked() || docked() ? 'Tap a body to plot' : 'Live bearings'}</span>
             <span>
               <i /> Beyond dial
             </span>
@@ -941,7 +974,15 @@ export function ShipDeck() {
       </div>
       <div class="sd-radii" hidden={!overhead()}>
         <small>
-          {surface() ? 'Body radius' : navigating() ? 'Dial radius' : solar() ? 'Solar radius' : 'Local radius'}
+          {surface()
+            ? 'Body radius'
+            : tactical()
+              ? 'Dial radius'
+              : navigating()
+                ? 'Log radius'
+                : solar()
+                  ? 'Solar radius'
+                  : 'Local radius'}
         </small>
         <span ref={(el) => (readout = el)} />
       </div>
@@ -1309,36 +1350,88 @@ export function ShipDeck() {
               </div>
             </Show>
             <Show when={navigating()}>
-              <div class="sd-projection" role="group" aria-label="Range scale">
+              <div class="sd-projection" role="group" aria-label="Navigation tools">
                 <button
-                  aria-pressed={!linear() ? 'true' : 'false'}
-                  title="Logarithmic range scale"
+                  aria-pressed={tracks() ? 'true' : 'false'}
                   onClick={() => {
-                    setLinear(false);
+                    setTracks(!tracks());
                     wake();
                   }}
                 >
-                  Log
+                  Tracks
                 </button>
                 <button
-                  aria-pressed={linear() ? 'true' : 'false'}
-                  title="Linear range scale"
+                  title="Fit the transfer to the chart"
                   onClick={() => {
-                    setLinear(true);
+                    setTracks(true);
+                    view?.fitRange();
+                  }}
+                >
+                  Fit route
+                </button>
+                <button
+                  aria-expanded={panel() === 'assist' ? 'true' : 'false'}
+                  onClick={() => {
+                    setPanel(panel() === 'assist' ? false : 'assist');
                     wake();
                   }}
                 >
-                  Linear
+                  Slingshot
                 </button>
               </div>
+              <Show when={panel() === 'assist'}>
+                <SlingshotPanel
+                  status={s()}
+                  settings={assist()}
+                  adjust={adjustAssist}
+                  close={() => {
+                    setPanel(false);
+                    wake();
+                  }}
+                />
+              </Show>
+            </Show>
+            <Show when={tactical()}>
+              <Show when={!formation()}>
+                <button
+                  class="sn-formation"
+                  title="Zoom to formation"
+                  aria-label="Zoom to formation"
+                  onClick={() => view?.fitRange(FORMATION_FIT)}
+                >
+                  <Glyph name="ship" size={16} />
+                </button>
+                <div class="sd-projection" role="group" aria-label="Range scale">
+                  <button
+                    aria-pressed={!linear() ? 'true' : 'false'}
+                    title="Logarithmic range scale"
+                    onClick={() => {
+                      setLinear(false);
+                      wake();
+                    }}
+                  >
+                    Log
+                  </button>
+                  <button
+                    aria-pressed={linear() ? 'true' : 'false'}
+                    title="Linear range scale"
+                    onClick={() => {
+                      setLinear(true);
+                      wake();
+                    }}
+                  >
+                    Linear
+                  </button>
+                </div>
+              </Show>
               <button
                 class="sd-range-button"
-                aria-expanded={panel() === 'view' ? 'true' : 'false'}
-                onClick={() => setPanel(panel() === 'view' ? false : 'view')}
+                aria-expanded={panel() === 'ranges' ? 'true' : 'false'}
+                onClick={() => setPanel(panel() === 'ranges' ? false : 'ranges')}
               >
-                Ranges <Glyph name={panel() ? 'down' : 'up'} size={14} />
+                Ranges <Glyph name={panel() === 'ranges' ? 'down' : 'up'} size={14} />
               </button>
-              <Show when={panel() === 'view'}>
+              <Show when={panel() === 'ranges'}>
                 <div class="sd-ranges" role="group" aria-label="Fit range to view">
                   <button
                     class="sd-distant"
@@ -1351,6 +1444,14 @@ export function ShipDeck() {
                     <Glyph name="radar" size={15} /> Distant ports <span>{distantPorts() ? 'On' : 'Off'}</span>
                   </button>
                   <small>Fit range to view</small>
+                  <button
+                    onClick={() => {
+                      view?.fitRange(FORMATION_FIT);
+                      setPanel(false);
+                    }}
+                  >
+                    <Glyph name="ship" size={14} /> Formation <span>Escorts</span>
+                  </button>
                   <For each={rings}>
                     {(ring) => (
                       <button

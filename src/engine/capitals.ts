@@ -52,7 +52,7 @@ export const fleetFor = (id: string) => capitals.filter((ship) => ship.id === id
 
 // The equatorial basis in the station ring already turns once per inner
 // period. Subtract that phase to propagate each ship at its own angular rate.
-export function fleetPositions(s: DeckStatus, ring: ReturnType<DeckStatus['orbitFor']>) {
+export function fleetPositions(s: Pick<DeckStatus, 'state'>, ring: ReturnType<DeckStatus['orbitFor']>) {
   const elapsed = s.state.elapsed;
   const angle = (period: number) => (TAU * (elapsed % period)) / period;
   return fleetFor(ring.host.id).map((ship) => {

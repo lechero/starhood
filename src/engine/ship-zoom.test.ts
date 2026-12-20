@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import { HULL_RANGE, rings } from './ship-tactical';
-import { CameraTravel, ZoomGesture, zoomRange, zoomStops } from './ship-zoom';
+import { CameraTravel, ZoomGesture, zoomRange, zoomStops, FORMATION_FIT, tacticalZoom } from './ship-zoom';
 
 const paths = [
   ['ship', 'board', 'tactical'],
@@ -38,21 +38,32 @@ it.each(paths)('lands at each %s boundary before handing off on another step', (
 });
 
 it.each([QUIET_RANGE, PULSE_RANGE, PULSE_RANGE * 300])(
-  'keeps every weapon, sensor and rendezvous fit in a smooth sequence at %i km',
+  'fits equipment entirely inside Tactical and only wider routes in Navigation at %i km',
   (overview) => {
-    const stops = zoomStops('navigation', overview);
-    expect(stops[0]).toBe(HULL_RANGE);
-    for (const km of [...rings.map((r) => r.km), overview]) expect(stops.filter((d) => d === km)).toHaveLength(1);
-    for (let i = 1; i < stops.length; i++) expect(stops[i] / stops[i - 1]).toBeLessThanOrEqual(3.50001);
+    const tactical = zoomStops('tactical', overview);
+    const navigation = zoomStops('navigation', overview);
+    for (const km of [FORMATION_FIT, HULL_RANGE, ...rings.map((r) => r.km)]) {
+      expect(tactical.filter((d) => d === km)).toHaveLength(1);
+      expect(navigation).not.toContain(km);
+    }
+    expect(tactical.at(-1)).toBe(navigation[0]);
+    expect(navigation[0]).toBeGreaterThan(PULSE_RANGE);
+    if (overview >= navigation[0]) expect(navigation).toContain(overview);
+    for (const stops of [tactical, navigation]) {
+      for (let i = 1; i < stops.length; i++) expect(stops[i] / stops[i - 1]).toBeLessThanOrEqual(3.50001);
+    }
+    expect(tacticalZoom(FORMATION_FIT).blend).toBe(0);
+    expect(tacticalZoom(6).blend).toBeGreaterThan(0);
+    expect(tacticalZoom(HULL_RANGE).blend).toBe(1);
   },
 );
 
 it.each([1, -1])('limits each wheel burst or continuous pinch to one camera change in direction %i', (direction) => {
   const gesture = new ZoomGesture();
   const bounds = zoomRange('tactical');
-  let target = 1;
-  for (let i = 0; i < 30; i++) target = gesture.request(bounds, target, 5 * direction, i === 0, 0.78);
-  expect(gesture.take(1, target)).toBeUndefined();
+  let target = QUIET_RANGE;
+  for (let i = 0; i < 30; i++) target = gesture.request(bounds, target, 5 * direction, i === 0, 2.55);
+  expect(gesture.take(QUIET_RANGE, target)).toBeUndefined();
   expect(gesture.take(target, target)).toBe(direction === 1 ? 'far' : 'near');
   const next = zoomRange(direction === 1 ? 'navigation' : 'ship');
   const entry = direction === 1 ? next.min : next.max;

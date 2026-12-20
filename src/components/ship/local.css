@@ -120,3 +120,8 @@
   .sd[data-local] .sd-zoom > button { width:29px; }
 }
 .sd-zoom .sd-projection .sd-facilities { background:#173347; color:var(--cyan); }
+
+@media (min-width:951px) and (max-width:1030px) and (min-height:601px) {
+  .sd[data-local] .sd-zoom .sd-projection button {font-size:11px;padding-inline:4px;}
+  .sd[data-local] .sd-zoom > button {width:31px;}
+}
