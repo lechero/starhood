@@ -1,15 +1,12 @@
-import type { DeckLoad } from '../sortie';
 import { DoubleSide, ShaderMaterial } from 'three';
 import type { Vec3 } from '../../../lib/astro/kepler';
 import { black, gold, HullBuilder, ice, navy, pearl, silver, slate, steel, white } from '../mesh';
-import { section, sides } from '../shell';
-import { decks, type Deck, type Room } from './layout';
+import { halfBeam, sides } from '../shell';
+import { decks, isHighBay, engineSpaces, type Deck, type Room } from './layout';
 
-const floor = 0x203745,
+const floor = 0x152637,
   rim = 0xacc7d7,
   inset = 0x0b1723;
-export const separation = 22;
-export const levelZ = (index: number) => ((decks.length - 1) / 2 - index) * separation;
 export function cabinMaterial() {
   return new ShaderMaterial({
     side: DoubleSide,
@@ -40,83 +37,190 @@ export function cabinMaterial() {
   });
 }
 
-// An exploded view of the pressure hull. Each floor has the same planform
-// as its slice through the exterior, with vertical separation exaggerated.
+// Horizontal waterlines from the same transverse profile as the exterior.
+// Leave the central plant, hangar and elevator shafts open on upper levels.
 export function deckSlice(i: number) {
   const b = new HullBuilder(),
     d = decks[i],
-    taper = 1 - 0.026 * (i - 3.5) ** 2;
-  const edge = (x: number) => section(x).w * taper;
-  const keel = Array.from({ length: 60 }, (_, j) => -118 + 4 * j);
-  const surface = (x: number, y: number, z: number): Vec3 => [x, y * edge(x), z];
-  for (const s of sides) {
-    const band = (u: number, z: number, v: number, t: number, color: number, glow = 0) =>
-      b.patch(
-        keel.map((x) => [surface(x, u * s, z), surface(x, v * s, t)]),
-        color,
-        glow,
-      );
-    band(0, 0, 0.92, 0, floor);
-    band(0.92, 0, 1, -1.3, steel);
-    band(1, -1.3, 1, -2.35, d.color, 0.88);
-    band(1, -2.35, 0.95, -3.3, slate);
-    band(0.95, -3.3, 0, -3.3, navy);
-    band(0.87, 0.08, 0.91, 0.08, d.color, 0.75);
-  }
-  // Project the same compartment boundaries onto this section of the shell.
-  // Keep the square, unwarped coordinates in the individual deck plans.
-  for (const r of d.rooms) {
-    const x = r.x * 1.83,
-      w = r.w * 1.83;
-    const steps = Math.ceil(w / 6);
-    const perimeter = (height: number, shrink = 1) => {
-      const rows: [Vec3, Vec3][] = [];
-      for (let j = 0; j <= steps; j++) {
-        const px = x + w * (j / steps - 0.5) * shrink;
-        const p = (s: number): Vec3 => surface(px, (r.y + s * r.h * 0.5 * shrink) / 34, height);
-        rows.push([p(-1), p(1)]);
+    z = d.z;
+  const edge = (x: number) => halfBeam(x, z);
+  for (let x = -118; x < 118; x++) {
+    const a = edge(x),
+      c = edge(x + 1);
+    if (!a && !c) continue;
+    for (const s of sides) {
+      const strip = (lo: number, hi: number, t: number, paint: number, glow = 0) => {
+        if (Math.min(a, c) < lo) return;
+        b.quad(
+          [x, s * lo, t],
+          [x, s * Math.min(a, hi), t],
+          [x + 1, s * Math.min(c, hi), t],
+          [x + 1, s * lo, t],
+          paint,
+          glow,
+        );
+      };
+      const well = i < 7 && x >= -88 && x < -55;
+      const bay = i <= 1 && x >= 11 && x < 53;
+      const pad = i === 0 && x >= 37 && x < 77;
+      const lift = i === 2 && x >= 37 && x < 57;
+      const gap = well ? 16 : bay ? 9.35 : 0;
+      if (pad || lift) {
+        strip(gap, 10, 0, floor);
+        strip(20.8, 100, 0, floor);
+      } else strip(gap, 100, 0, floor);
+      if (!gap) strip(0.55, 0.65, 0.065, gold, 0.7);
+      if (well || bay) {
+        strip(gap, gap + 0.35, 0.1, d.color, 1.05);
+        b.quad([x, s * gap, 0], [x + 1, s * gap, 0], [x + 1, s * gap, -0.85], [x, s * gap, -0.85], steel);
       }
-      return rows;
-    };
-    const t = r.fitting === 'bridge' || r.fitting === 'reactor' ? 3.3 : 1.6;
-    const base = perimeter(0),
-      top = perimeter(t, 0.98);
-    b.patch(top, steel);
-    b.patch(perimeter(t + 0.03, 0.87), navy);
-    for (const i of [0, 1]) {
-      b.patch(
-        base.map((p, j) => [p[i], top[j][i]]),
-        slate,
-      );
-      const ix = i * steps;
-      b.patch([base[ix], top[ix]], slate);
+      const border = (u: number, h: number, v: number, t: number, tone: number, light = 0) => {
+        const p = (j: number, w: number, r: number, q: number): Vec3 => [j, s * Math.max(0, w - r), q];
+        b.quad(p(x, a, u, h), p(x + 1, c, u, h), p(x + 1, c, v, t), p(x, a, v, t), tone, light);
+      };
+      border(0.22, 0.38, 0.22, -0.92, steel);
+      border(0.22, 0.38, 0.69, 0.38, x % 6 ? rim : slate);
+      border(0.72, 0.1, 0.97, 0.1, d.color, 1.02);
+      // A perimeter access walk links the outer ranks of rooms. Frame
+      // numbers, inset lockers and a separate return duct follow the skin.
+      if (Math.min(a, c) > Math.max(gap + 3.6, pad || lift ? 24 : 4)) {
+        border(1, 0.08, 3.55, 0.08, x % 6 === 0 ? navy : 0x233349);
+        border(1.13, 0.14, 1.66, 0.14, x % 4 ? slate : silver);
+        border(2.98, 0.14, 3.16, 0.14, x % 6 ? steel : gold, 0.7);
+        if (x % 6 === 0) b.box(x, s * (a - 1.1), 0.29, 0.5, 1.4, 0.74, navy);
+      }
     }
-    const y = (edge(x) * r.y) / 34;
-    if (r.fitting === 'reactor' || r.fitting === 'bridge') {
+  }
+  serviceRuns(b, d, i);
+  // Show a transverse cut through the same four containment jackets.
+  if (i < 7) {
+    b.box(-71.5, 0, -1.47, 33.2, 32, 1, black);
+    for (const {
+      room: { x, y, fitting },
+    } of engineSpaces) {
+      if (fitting !== 'reactor') continue;
       b.lathe(
         x,
         y,
-        t + 0.04,
+        -1.4,
         [
-          [5.1, 0],
-          [4.3, 0.55],
-          [0, 0.55],
+          [6.68, 0],
+          [6.68, 1.9],
+          [5.91, 2.1],
+          [5.91, 0.37],
+          [0, 0.37],
         ],
-        d.color,
-        0.74,
+        steel,
+        0,
         'z',
+        28,
       );
-    } else {
-      const n = Math.max(Math.floor(w / 9), 1);
-      for (let j = 0; j < n; j++) {
-        const px = x + w * 0.67 * ((j + 0.5) / n - 0.5);
-        const py = (edge(px) * r.y) / 34;
-        b.box(px, py, t + 0.22, (w * 0.59) / n, (r.h * edge(px)) / 67, 0.39, slate);
-        if (r.action) b.box(px, py, t + 0.49, (w * 0.43) / n, 0.68, 0.15, d.color, 1.1);
+      for (const [a, c, l] of [
+        [5.86, ice, 1.08],
+        [5.24, navy, 0],
+        [4.51, 0x227bb0, 0.5],
+        [3.61, ice, 1.26],
+        [3.2, slate, 0],
+        [1.77, 0x3ca6ff, 1.23],
+      ]) {
+        b.lathe(
+          x,
+          y,
+          0.23,
+          [
+            [a, 0],
+            [a, 0.29],
+            [a - 0.54, 0.29],
+          ],
+          c,
+          l,
+          'z',
+          28,
+        );
+      }
+      for (let j = 0; j < 12; j++) {
+        const a = (j * Math.PI) / 6;
+        b.box(x + 6.32 * Math.cos(a), y + 6.32 * Math.sin(a), 0.78, 0.74, 0.74, 0.57, j % 3 === 0 ? gold : slate, 0.34);
+      }
+    }
+  }
+  for (let x = -110; x < 114; x += 8) {
+    const w = edge(x);
+    if (w < 6) continue;
+    for (const s of sides) {
+      const inWells = x >= -88 && x <= -55 && i < 7;
+      const bottom = inWells ? 16 : i < 3 && x > 11 && x < 80 ? 21 : 1;
+      if (w > bottom + 1.6) {
+        b.box(x, (s * (w + bottom - 1.6)) / 2, 0.023, 0.13, w - bottom - 1.6, 0.032, black);
+        b.box(x, s * (w - 2.37), 0.19, 0.67, 1.73, 0.45, steel);
+        b.box(x, s * (w - 2.4), 0.45, 0.31, 1.3, 0.14, gold, 0.38);
       }
     }
   }
   return b.geometry();
+}
+// Paired companionways line up through all eight pressure decks at the
+// forward end of the plant. Keep the service lanes out of the hangar
+// volume, the containment wells and all other occupied footprints.
+function serviceRuns(b: HullBuilder, d: Deck, index: number) {
+  for (const s of sides) {
+    const y = s * 14.8;
+    b.lathe(
+      -53,
+      y,
+      0,
+      [
+        [1.88, 0],
+        [1.88, 1.32],
+        [1.57, 1.52],
+        [1.29, 1.52],
+        [1.29, 0.32],
+        [0, 0.32],
+      ],
+      steel,
+      0,
+      'z',
+      8,
+    );
+    b.lathe(
+      -53,
+      y,
+      1.53,
+      [
+        [1.52, 0],
+        [1.32, 0],
+      ],
+      gold,
+      1.12,
+      'z',
+      8,
+    );
+    b.box(-53, y, 0.36, 1.56, 1.56, 0.08, d.color, 0.82);
+  }
+  for (let x = -112; x <= 108; x += 4) {
+    const limit = Math.min(halfBeam(x - 2, d.z), halfBeam(x + 2, d.z)) - 3;
+    for (const side of sides) {
+      for (let v = 2; v < limit - 2; v += 4) {
+        const y = side * v;
+        if (index < 7 && x >= -89 && x <= -53 && v < 16) continue;
+        if (index < 3 && x >= 10 && x <= 79 && v < 22) continue;
+        if (Math.abs(x + 53) < 4 && Math.abs(v - 14.8) < 4) continue;
+        if (d.rooms.some((r) => Math.abs(x - r.x) < r.w / 2 + 1.93 && Math.abs(y - r.y) < r.h / 2 + 1.93)) continue;
+        // Outboard machinery in the wide shoulders. Retain a clear lane
+        // towards each hatch on the inboard side.
+        if (v > limit - 8 && v > 9) {
+          b.box(x, y, 0.38, 3.93, 3.5, 0.7, navy);
+          b.box(x, y, 0.77, 3.69, 2.95, 0.23, slate);
+          for (const j of [-1, 0, 1]) b.box(x + j, y, 1, 0.65, 2.48, 0.24, steel);
+          b.box(x, y - side * 1.57, 0.79, 3.22, 0.19, 0.15, x % 12 === 0 ? gold : d.color, 0.72);
+        } else {
+          b.box(x, y, 0.04, 3.92, 3.9, 0.08, 0x243b51);
+          b.box(x, y - side * 1.73, 0.1, 3.81, 0.16, 0.03, steel);
+          if (x % 12 === 0) b.box(x, y, 0.13, 1.48, 0.33, 0.06, d.color, 0.9);
+        }
+      }
+    }
+  }
 }
 
 // Furniture uses local proportions so small utility spaces and large halls
@@ -146,9 +250,24 @@ function furnish(b: HullBuilder, r: Room, accent: number, close: boolean) {
   const consoleAt = (u: number, v: number) => {
     box(u, v, 0.6, 0.22, 0.21, 1, slate);
     box(u, v, 1.15, 0.22, 0.2, 0.13, black);
-    box(u, v, 1.23, 0.17, 0.14, 0.08, accent, 0.65);
+    box(u, v, 1.23, 0.17, 0.14, 0.08, close ? navy : accent, close ? 0 : 0.65);
     box(u, v + 0.08, 1.6, 0.22, 0.04, 1, navy);
-    box(u, v + 0.052, 1.67, 0.17, 0.012, 0.59, ice, 0.65);
+    box(u, v + 0.052, 1.67, 0.17, 0.012, 0.59, close ? black : ice, close ? 0 : 0.65);
+    if (close) {
+      for (const side of sides) {
+        box(u + 0.041 * side, v + 0.007, 1.278, 0.071, 0.061, 0.014, 0x166092, 0.75);
+        box(u + 0.054 * side, v - 0.179, 0.91, 0.015, 0.083, 0.15, slate);
+        box(u + 0.054 * side, v - 0.193, 1.04, 0.015, 0.035, 0.11, accent, 0.82);
+      }
+      for (let j = 0; j < 7; j++) {
+        const x = u - 0.066 + j * 0.022;
+        box(x, v - 0.051, 1.29, 0.016, 0.018, 0.036, j === 5 ? gold : ice, 0.9);
+        const bar = 0.11 + 0.29 * Math.abs(Math.sin(j * 1.1 + u * 5));
+        box(x, v + 0.044, 1.45 + bar / 2, 0.016, 0.006, bar, j === 4 ? gold : ice, 1.03);
+      }
+      box(u, v - 0.221, 1.43, 0.076, 0.031, 0.25, slate);
+      box(u, v - 0.236, 1.45, 0.052, 0.006, 0.064, accent, 1);
+    }
     box(u, v - 0.18, 0.55, 0.095, 0.085, 0.84, steel);
     box(u, v - 0.22, 0.9, 0.095, 0.026, 1.4, navy);
   };
@@ -178,6 +297,22 @@ function furnish(b: HullBuilder, r: Room, accent: number, close: boolean) {
       b.box(x + s * 0.87, hatch + (y < 0 ? -1 : 1) * 0.5, 0.21, 0.08, 0.51, 0.04, gold, 0.85);
     }
   }
+  if (!close && r.fitting === 'plant' && r.name.startsWith('Drive ')) {
+    // Section through a drive at the thrust axis, from the exhaust
+    // throat aft to the propellant coupling forward.
+    box(0, 0, 0.39, 0.94, 0.79, 0.51, black);
+    box(0, 0, 0.71, 0.88, 0.18, 0.17, ice, 1.29);
+    for (const s of sides) {
+      box(-0.39, s * 0.33, 0.78, 0.13, 0.14, 0.72, silver);
+      box(0.42, s * 0.2, 0.87, 0.09, 0.19, 0.81, gold);
+      for (let j = 0; j < 9; j++) {
+        const u = -0.29 + j * 0.076;
+        box(u, s * 0.24, 0.86, 0.05, 0.22, 0.71, j % 3 ? slate : steel);
+        box(u + 0.028, s * 0.24, 1.19, 0.014, 0.21, 0.16, ice, 1.06);
+      }
+    }
+    return;
+  }
   switch (r.fitting) {
     case 'bridge':
     case 'console':
@@ -186,7 +321,40 @@ function furnish(b: HullBuilder, r: Room, accent: number, close: boolean) {
       round(0, -0.14, 0.135, 0.1, 0.18, navy);
       round(0, -0.14, 0.105, 0.3, 0.2, accent, 0.5);
       box(0, 0.39, 1.95, 0.77, 0.018, 1.7, black);
-      box(0, 0.375, 2, 0.73, 0.01, 1.27, ice, 0.35);
+      box(0, 0.375, 2, 0.73, 0.01, 1.27, close ? navy : ice, close ? 0 : 0.35);
+      if (close) {
+        for (let i = 0; i < 5; i++) {
+          const u = -0.284 + i * 0.142;
+          box(u, 0.368, 2, 0.132, 0.003, 1.12, black);
+          box(u, 0.365, 2.44, 0.108, 0.003, 0.065, i === 2 ? gold : accent, 1);
+          for (let j = 0; j < 5; j++)
+            box(
+              u,
+              0.365,
+              2.25 - j * 0.15,
+              0.039 + 0.06 * Math.abs(Math.cos(i + j)),
+              0.004,
+              0.046,
+              j % 2 ? steel : ice,
+              0.84,
+            );
+        }
+        // Raised holographic plot on the command table.
+        for (let j = 0; j < 7; j++)
+          round(0, -0.14, 0.056 * Math.sqrt(1 - ((j - 3) / 3.6) ** 2), 0.61 + j * 0.16, 0.059, accent, 1.25);
+        for (let j = 0; j < 16; j++) {
+          const a = (j * Math.PI) / 8;
+          round(
+            (0.11 * unit * Math.cos(a)) / w,
+            -0.14 + (0.11 * unit * Math.sin(a)) / h,
+            0.007,
+            0.5,
+            0.1,
+            j % 4 ? ice : gold,
+            1.32,
+          );
+        }
+      }
       break;
     case 'table':
       box(0, 0, 0.5, 0.5, 0.32, 0.9, navy);
@@ -401,42 +569,18 @@ function furnish(b: HullBuilder, r: Room, accent: number, close: boolean) {
   }
 }
 
-// The forward pair on each side stays parked when the escort is out.
-export function parkingSpots(deck: Deck, load: DeckLoad, only?: Room) {
-  return (only ? [only] : deck.rooms)
-    .filter((r) => r.fitting === 'fighter')
-    .flatMap((r) =>
-      [-0.375, -0.125, 0.125, 0.375]
-        .filter((_, i) => i >= 2 || (i === 0 ? load.secondEagle : load.leadEagle))
-        .map((u) => ({
-          x: (only ? 0 : r.x) + u * r.w,
-          y: only ? 0 : r.y,
-          scale: Math.min(r.w * 0.013, r.h * 0.045),
-        })),
-    );
-}
-
 export function deckPlan(deck: Deck, only?: Room) {
   const b = new HullBuilder(),
     color = deck.color;
-  if (!only) {
-    // Chamfered pressure shell, centerline and two service galleries.
-    const rib = (x: number, w: number): Vec3[] => [
-      [x, -w, 0],
-      [x, w, 0],
-      [x, w, -1.8],
-      [x, -w, -1.8],
-    ];
-    b.loft([rib(-63, 22), rib(-57, 32), rib(57, 32), rib(64, 20)], slate);
-    for (const s of sides) {
-      b.box(0, 31 * s, 0.4, 114, 1.4, 1.5, navy);
-      b.box(0, 31 * s, 1.25, 113, 0.45, 0.2, color, 1);
-      for (let i = -54; i <= 54; i += 6) b.box(i, 31 * s, 1.38, 1.85, 1.3, 0.32, silver);
-      for (const x of [-59, 59]) for (const y of [-20, -10, 0, 10, 20]) b.box(x, y, 1, 4, 8, 2, navy);
-    }
-    for (let x = -55; x < 56; x += 4) b.box(x, 0, 0.08, 2, 0.22, 0.1, gold, 0.8);
-  }
   for (const r of only ? [only] : deck.rooms) {
+    if (
+      !only &&
+      (isHighBay(r) ||
+        r.fitting === 'fighter' ||
+        r.fitting === 'catapult' ||
+        (r.fitting === 'reactor' && r.name.startsWith('Reactor ')))
+    )
+      continue;
     const { x, y, w, h } = r;
     b.box(x, y, 0.03, w - 0.04, h - 0.04, 0.26, inset);
     b.box(x, y, 0.16, w - 0.45, h - 0.45, 0.045, floor);
@@ -453,7 +597,21 @@ export function deckPlan(deck: Deck, only?: Room) {
       }
       if (door) b.box(x, y + (h / 2 - 0.21) * s, 0.2, 1.84, 0.4, 0.11, color, 1);
     }
-    furnish(b, r, color, !!only);
+    const light =
+      r.fitting === 'med' || r.fitting === 'garden'
+        ? 0x71edbf
+        : r.fitting === 'quad' || r.fitting === 'torpedo'
+          ? 0xff8a58
+          : r.fitting === 'rack' || r.fitting === 'bench'
+            ? gold
+            : r.fitting === 'bunk'
+              ? 0xb1b5ff
+              : color;
+    if (only || r.fitting !== 'bridge') furnish(b, r, light, !!only);
+    if (!only && r.fitting !== 'bridge') {
+      const sign = y <= 0 ? -1 : 1;
+      b.box(x, y + sign * (h / 2 - 0.16), 1.81, w * 0.72, 0.24, 0.17, light, 0.87);
+    }
   }
   const geo = b.geometry();
   if (only) geo.translate(-only.x, -only.y, 0);

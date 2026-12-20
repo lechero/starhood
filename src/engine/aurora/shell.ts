@@ -126,6 +126,22 @@ const profile = [
     [0, -1],
   ],
 ];
+// Intersect the actual armor profile with a horizontal cut. Above the
+// waist, the fore and aft islands have no connecting floor.
+export function halfBeam(x: number, z: number) {
+  const f = section(x);
+  if (z > f.top || z < f.bottom) return 0;
+  const v = (z - f.belt) / (z > f.belt ? f.top - f.belt : f.belt - f.bottom);
+  for (const band of profile) {
+    for (let i = 1; i < band.length; i++) {
+      const [a, h] = band[i - 1],
+        [b, k] = band[i];
+      if (h !== k && v <= h && v >= k) return f.w * (a + ((b - a) * (h - v)) / (h - k));
+    }
+  }
+  return 0;
+}
+
 const tones = [pearl, pearl, silver, slate, black, silver, steel, navy, bronze, steel, slate, navy, steel];
 export const sides = [-1, 1];
 export { launchTubes } from './sortie';

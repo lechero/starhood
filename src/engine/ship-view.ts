@@ -42,7 +42,7 @@ import { OrbitInput } from './camera';
 import { canPlotContact, mapHit, rendezvousRange, type MapHit } from './ship-rendezvous';
 import { eclipticGrid, maneuverJets } from './ship-effects';
 import { CameraHandoff, flipShot, hullPose, shipOrbit, TransitCamera } from './ship-transit';
-import { makeStation } from './orbital-station';
+import { makeStation, stationScale } from './orbital-station';
 import type { InteriorFrame } from './aurora/interior/view';
 import { flightCamera, weaponCamera, type WeaponView, type Watch } from './aurora/flight-camera';
 import type { Flights } from './aurora/sortie';
@@ -619,7 +619,11 @@ export function shipView(
       // physical coordinate system through the last metres of capture.
       const approach = berth ? Math.sqrt(Math.min(1, berth.range)) : 0;
       const portrait = smooth(Math.max(0, Math.min(1, (1.12 - fw / h) * 1.8)));
-      const fitStation = fit * (1 + (0.14 + 0.13 * portrait) * approach);
+      // Pull back and frame the midpoint of the berth and hull together.
+      // Return the pivot to Aurora as the viewer zooms in.
+      const yard = berth && capture ? stationScale(berth.port) : 0;
+      const berthFrame = capture * smooth(Math.max(0, Math.min(1, (distance - 0.48) / 0.52))) * Math.min(1, yard / 5.6);
+      const fitStation = fit * (1 + (0.14 + 0.13 * portrait) * approach + berthFrame * (1.08 + 0.6 * portrait));
       const zoom = distance * (1 - film) + rig.distance * film;
       const compose = capture * (film + (1 - film) * smooth(Math.min(1, polar / 0.9)));
       r = mixScale(r, fitStation * zoom, compose);
@@ -654,6 +658,12 @@ export function shipView(
       aurora.chart(!watch && !layers.exercise && blend > 0.5 && (focal * (236 / 360)) / r < 108);
       const turning = handoff.apply(camera.quaternion, dt, reduced.matches);
       camera.position.set(0, 0, r).applyQuaternion(camera.quaternion);
+      if (berthFrame) {
+        deckCenter
+          .set(0, berthFrame * (yard > 5 ? 168 : 84) * smooth(Math.max(0, Math.min(1, (distance - 0.62) / 0.38))), 0)
+          .applyQuaternion(berthing);
+        camera.position.addScaledVector(deckCenter, 1 / 360);
+      }
       // Slide the orbit pivot to B deck for inspection. Dolly back to
       // the centre of mass as the pilot zooms out or recentres.
       if (inspectingBays && input.distance >= 0.96 && input.requestedDistance >= 0.96) inspectingBays = false;

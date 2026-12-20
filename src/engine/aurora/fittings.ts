@@ -339,7 +339,7 @@ function armament(b: HullBuilder, articulated: boolean) {
   }
 }
 
-function hangars(b: HullBuilder) {
+export function hangars(b: HullBuilder) {
   // Three pressure locks open onto the recessed recovery apron.
   b.box(21.3, 0, 3.55, 19.5, 18.1, 0.28, slate);
   for (const y of [-5.8, 0, 5.8]) {

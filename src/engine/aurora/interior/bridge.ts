@@ -1,4 +1,7 @@
 import {
+  AdditiveBlending,
+  SphereGeometry,
+  TorusGeometry,
   BufferGeometry,
   CanvasTexture,
   DoubleSide,
@@ -11,6 +14,7 @@ import {
   SRGBColorSpace,
   TextureLoader,
 } from 'three';
+import { planetMap } from '../../../lib/astro/planet-map';
 import { black, gold, HullBuilder, ice, navy, pearl, silver, slate, steel } from '../mesh';
 import { stations, type Station } from './layout';
 import { cabinMaterial } from './rooms';
@@ -85,8 +89,10 @@ const front = (a: number) => [4.64 * Math.sin(a), 3.12 + 3.16 * Math.cos(a)] as 
 
 function screen(wake: () => void) {
   const overlay = display(2048, 512);
-  const earth = new TextureLoader().load('/bluemarble-2048.png', wake);
-  earth.colorSpace = SRGBColorSpace;
+  const loader = new TextureLoader();
+  let world = loader.load(planetMap('earth', true)!, wake),
+    bodyId = 'earth';
+  world.colorSpace = SRGBColorSpace;
   const positions: number[] = [],
     uv: number[] = [],
     indices: number[] = [];
@@ -101,13 +107,13 @@ function screen(wake: () => void) {
   arc.setAttribute('position', new Float32BufferAttribute(positions, 3));
   arc.setAttribute('uv', new Float32BufferAttribute(uv, 2));
   arc.setIndex(indices);
-  // Fixed Earth observation channel, with a live navigational overlay.
+  // The curved forward display follows the live reference body.
   const mat = new ShaderMaterial({
     side: DoubleSide,
-    uniforms: { earth: { value: earth }, panel: { value: overlay.map } },
+    uniforms: { mapped: { value: true }, planet: { value: world }, panel: { value: overlay.map } },
     vertexShader: `varying vec2 p;
       void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 p;uniform sampler2D panel,earth;
+    fragmentShader: `varying vec2 p;uniform bool mapped;uniform sampler2D panel,planet;
       float star(vec2 u){return fract(sin(dot(u,vec2(12.98,78.233)))*4375.86);}
       void main(){
         vec2 st=p*vec2(570.,150.);
@@ -118,7 +124,7 @@ function screen(wake: () => void) {
         if(r<1.){
           vec3 n=vec3(q,sqrt(1.-r*r));
           vec2 uv=vec2(.71+atan(n.x,n.z)/6.283,.38+asin(n.y)/3.142);
-          vec3 g=texture2D(earth,uv).rgb;
+          vec3 g=mapped?texture2D(planet,uv).rgb:vec3(.19,.24,.31);
           float sun=max(0.,dot(n,normalize(vec3(.64,.83,-.25))));
           col=(g*vec3(.76,1.,1.36)+vec3(.004,.033,.11))*(.2+1.25*sun);
         }
@@ -132,17 +138,55 @@ function screen(wake: () => void) {
   });
   return {
     mesh: new Mesh(arc, mat),
-    earth,
+    dispose: () => world.dispose(),
     map: overlay.map,
     paint(t: Instruments) {
+      if (bodyId !== t.bodyId) {
+        const url = planetMap(t.bodyId, true);
+        mat.uniforms.mapped.value = !!url;
+        bodyId = t.bodyId;
+        if (url) {
+          world.dispose();
+          world = loader.load(url, wake);
+          world.colorSpace = SRGBColorSpace;
+          mat.uniforms.planet.value = world;
+        }
+      }
       const c = overlay.ctx;
       c.clearRect(0, 0, 2048, 512);
       c.lineWidth = 2;
+      for (const side of [-1, 1]) {
+        c.save();
+        c.translate(1024 + side * 653, 228);
+        c.strokeStyle = '#6adbffb0';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(0, 0, 108, 0.14, Math.PI * 1.93);
+        c.stroke();
+        c.beginPath();
+        c.arc(
+          0,
+          0,
+          95,
+          -Math.PI * 0.5,
+          -Math.PI * 0.5 + Math.PI * 1.98 * (side < 0 ? parseFloat(t.fuel) * 0.01 : t.drive),
+        );
+        c.lineWidth = 7;
+        c.stroke();
+        c.textAlign = 'center';
+        c.fillStyle = '#98e7ff';
+        c.font = '19px monospace';
+        c.fillText(side < 0 ? 'PROPELLANT' : 'PROPULSION', 0, -15);
+        c.font = 'bold 30px monospace';
+        c.fillStyle = '#eefbff';
+        c.fillText(side < 0 ? t.fuel : t.thrust, 0, 24);
+        c.restore();
+      }
       c.strokeStyle = '#85ddffaa';
       c.font = 'bold 20px monospace';
       c.fillStyle = '#c9f1ff';
       c.textAlign = 'center';
-      c.fillText('A U R O R A     /     EARTH FEED     •     ' + t.utc, 1024, 41);
+      c.fillText('A U R O R A     /     ' + t.reference.toUpperCase() + '     •     ' + t.utc, 1024, 41);
       for (let i = -38; i <= 38; i++) c.fillRect(1023 + i * 22, 64, 2, i % 5 === 0 ? 13 : 5);
       c.beginPath();
       c.arc(1024, 252, 60, 0, 2 * Math.PI);
@@ -166,6 +210,29 @@ function screen(wake: () => void) {
 
 function bridgeShell() {
   const b = new HullBuilder();
+  // Bezel for the tactical globe between helm and the forward wall.
+  for (const [z, r, h, tone, glow] of [
+    [0, 0.69, 0.19, navy, 0],
+    [0.19, 0.58, 0.35, steel, 0],
+    [0.53, 0.61, 0.039, gold, 1.3],
+    [0.58, 0.65, 0.1, navy, 0],
+    [0.68, 0.54, 0.06, ice, 1.65],
+  ]) {
+    b.lathe(
+      0,
+      4.87,
+      z,
+      [
+        [r, 0],
+        [r, h],
+        [0, h],
+      ],
+      tone,
+      glow,
+      'z',
+      32,
+    );
+  }
   // Catwalks, recessed command well, steps, and the forward view rail.
   b.box(0, -1.34, -0.24, 9.52, 9.2, 0.43, slate);
   b.box(0, -1.34, -0.02, 9.25, 9.16, 0.045, 0x263645);
@@ -203,6 +270,17 @@ function bridgeShell() {
     b.quad(ring(a, 0.024, 0.91), ring(k, 0.024, 0.91), ring(k, 0.024, 0.94), ring(a, 0.024, 0.94), ice, 0.65);
   }
   for (const s of [-1, 1]) {
+    // Raised command rail and alternating safety beacons in the aisles.
+    for (const y of [-0.22, 0.78, 1.87]) {
+      b.box(s * 1.35, y, 0.39, 0.07, 0.07, 0.77, steel);
+    }
+    b.box(s * 1.35, 0.8, 0.77, 0.1, 2.18, 0.09, gold, 0.46);
+    b.box(s * 1.35, 0.8, 0.69, 0.07, 2.12, 0.04, ice, 1.5);
+    for (let i = 0; i < 9; i++) {
+      const y = -4.95 + i * 0.95;
+      b.box(s * 2.08, y, 0.047, 0.35, 0.76, 0.063, navy);
+      for (const d of [-1, 1]) b.box(s * 2.08 + d * 0.12, y, 0.084, 0.025, 0.66, 0.017, i % 3 ? steel : ice, 0.68);
+    }
     b.box(s * 4.68, -1.38, 1.74, 0.34, 9.2, 4.18, navy);
     for (let j = 0; j < 7; j++) {
       const y = 2.4 - j * 1.25;
@@ -362,6 +440,45 @@ export function bridgeModel(wake: () => void) {
     material = cabinMaterial(),
     atlas = display(2048, 1024),
     projection = screen(wake);
+  // A transparent projection at the front of the command well. The
+  // ship pip uses the current heading, even when scrubbing a preview.
+  const table = new Group();
+  table.position.set(0, 4.87, 1.46);
+  const surface = new MeshBasicMaterial({
+    color: 0x0876b8,
+    transparent: true,
+    opacity: 0.37,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  });
+  const globe = new Mesh(new SphereGeometry(0.53, 36, 22), surface);
+  const lines = new MeshBasicMaterial({
+    color: 0x3ceafa,
+    transparent: true,
+    opacity: 0.47,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  });
+  const tracks = new MeshBasicMaterial({ color: 0x68edff, transparent: true, opacity: 0.86, depthWrite: false });
+  table.add(globe);
+  for (let i = 0; i < 8; i++) {
+    const hoop = new Mesh(new TorusGeometry(0.536, 0.004, 4, 48), lines);
+    hoop.rotation.set(Math.PI / 2, 0, (i * Math.PI) / 8);
+    table.add(hoop);
+  }
+  for (let j = -4; j <= 4; j++) {
+    const hoop = new Mesh(new TorusGeometry(Math.sqrt(0.536 ** 2 - (j * 0.11) ** 2), 0.004, 4, 48), lines);
+    hoop.position.z = j * 0.11;
+    table.add(hoop);
+  }
+  const track = new Mesh(new TorusGeometry(0.91, 0.009, 5, 80), tracks);
+  track.rotation.x = 0.39;
+  track.rotation.y = 0.27;
+  const beacon = new MeshBasicMaterial({ color: 0xffae51 });
+  const pip = new Mesh(new SphereGeometry(0.062, 14, 10), beacon);
+  track.add(pip);
+  table.add(track);
+  root.add(table);
   const ceiling = new Mesh(overhead(), material);
   root.add(new Mesh(bridgeShell(), material), projection.mesh, ceiling);
   const panels = new MeshBasicMaterial({ map: atlas.map });
@@ -399,13 +516,18 @@ export function bridgeModel(wake: () => void) {
       last = performance.now();
       stations.forEach((s, i) => instrumentPanel(atlas.ctx, s, i, t));
       atlas.map.needsUpdate = true;
+      pip.position.set(Math.cos(t.bearing) * 0.91, Math.sin(t.bearing) * 0.91, 0);
       projection.paint(t);
       return false;
     },
     dispose() {
-      projection.earth.dispose();
+      projection.dispose();
       projection.map.dispose();
       atlas.map.dispose();
+      surface.dispose();
+      lines.dispose();
+      tracks.dispose();
+      beacon.dispose();
       panels.dispose();
       material.dispose();
       projection.mesh.material.dispose();

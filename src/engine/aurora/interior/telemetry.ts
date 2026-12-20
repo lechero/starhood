@@ -91,6 +91,9 @@ export function instruments(s: DeckStatus, load: DeckLoad) {
     distance,
     destination,
     reference: name(s.reference),
+    bodyId: s.reference,
+    drive: s.motion.drive,
+    bearing: s.heading,
   };
 }
 export type Instruments = ReturnType<typeof instruments>;

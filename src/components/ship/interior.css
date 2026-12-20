@@ -160,3 +160,38 @@
 @media (max-height:590px) and (max-width:610px) {
   .ai-facility .ai-info:has(.ai-strip)>p:first-of-type {display:none;}
 }
+.ai-mode,.ai-hubs { display:flex;align-items:center;gap:4px;}
+.ai-mode { position:absolute;right:18px;top:15px;padding:4px;background:#061323e6;border:1px solid var(--line);border-radius:8px; }
+.ai-mode button,.ai-hubs button { border-radius:5px; font-size:12px;min-height:32px;padding:0 12px;color:#bed3e6; }
+.ai-mode button[aria-pressed=true] { color:#80e8ff; background:#183646;}
+.ai-hubs { margin-top:12px; }
+.ai-hubs button {flex:1;background:#132d42;gap:4px;padding:0 5px;}
+.ai-hubs button svg {color:var(--cyan);}
+.ai-shell:not(.ai-facility) .ai-list button:has(small) {padding:12px 6px;}
+.ai-shell:not(.ai-facility) .ai-list small {text-transform:none;letter-spacing:0;font:400 12px/1.35 var(--font-sans);color:#92afc7;}
+@media(max-width:1300px) {
+  .ai-hubs svg {display:none;}
+}
+@media(max-width:760px),(max-height:700px) {
+  .ai-hubs {margin-top:5px;}
+  .ai-mode {top:8px;right:8px;padding:2px;}
+  .ai-mode button {padding:0 7px;min-height:28px;}
+  .ai-shell:not(.ai-facility) .ai-list button:has(small) {padding:7px 4px;}
+  .ai-shell:not(.ai-facility) .ai-list small {font-size:10px;}
+  .ai-tools button {padding-inline:5px;}
+}
+@media(max-width:410px) {
+  .ai-tools button {min-width:26px;padding-inline:4px;}
+  .ai-bridge {padding-inline:6px;}
+  .ai-bridge svg {display:none;}
+}
+.ai-plant-controls {display:grid;gap:4px;margin-top:12px;}
+.ai-plant-controls>div {display:flex;align-items:center;gap:5px;font:13px var(--font-sans);color:var(--dim);}
+.ai-plant-controls span {width:75px;}
+.ai-plant-controls button {flex:1;background:#113148;color:var(--deck-accent);padding:6px;border-radius:4px;font:12px var(--font-mono);}
+.ai-info .ai-jump {width:100%;margin-top:8px;min-height:33px;padding:4px 8px;justify-content:space-between;color:var(--cyan);background:#102a40;border-radius:5px;}
+@media(max-height:700px),(max-width:760px) {
+  .ai-plant-controls { margin-top:5px; }
+  .ai-plant-controls button {padding:4px;}
+  .ai-info:has(.ai-plant-controls) p {display:none;}
+}

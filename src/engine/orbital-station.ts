@@ -17,6 +17,7 @@ import {
   Vector3,
 } from 'three';
 import { TAU } from '../lib/astro/constants';
+import { metresPerUnit } from './aurora/shell';
 import { attachModules } from './station-modules';
 import { designFor, facilityKey, hasModule } from './facilities';
 import type { Port } from './ship-ports';
@@ -33,10 +34,30 @@ const axis = new Vector3(0, 1, 0);
 
 const rimRadius = (port: Port) => (designFor(port) === 'habitat' ? 119 : designFor(port) === 'terminal' ? 144 : 100);
 
+// A 1,477 × 500 m Explorer needs room for tugs and work platforms.
+// Scale the construction grid in metres, keeping the capture fork fixed.
+export function stationScale(port: Port) {
+  if (hasModule(port, 'slips')) return 5.6;
+  if (hasModule(port, 'cradle')) return 5.15;
+  if (hasModule(port, 'wheel') || hasModule(port, 'containers')) return 4.65;
+  return 3.85;
+}
+const contact = 21;
+const axial = (y: number, scale: number) => contact + (y - contact) * scale;
+
+// The inspector can move the ship from the capture arm into an available
+// slip. Keep the stern clear of the service crossbeam and the aft beacon.
+export function stationReference(port: Port) {
+  const scale = stationScale(port);
+  if (hasModule(port, 'slips')) return { x: 124 * scale, y: axial(480, scale), z: 6 * scale, angle: Math.PI / 2 };
+  if (hasModule(port, 'cradle')) return { x: 0, y: axial(527, scale), z: 0, angle: Math.PI / 2 };
+  return { x: 0, y: 22 - 22 * metresPerUnit, z: 0, angle: 0 };
+}
+
 // Metres in the ship's local frame. The berth is at the origin, the docking
 // arm runs outboard from the port rail, and the wheel turns around +Y.
 // Bake the fittings into one vertex-coloured mesh, including the lights.
-export function stationGeometry(port: Port) {
+export function stationGeometry(port: Port, reserveSlip = false) {
   const pos: number[] = [],
     colors: number[] = [],
     lights: number[] = [];
@@ -150,7 +171,7 @@ export function stationGeometry(port: Port) {
   } else {
     box(0, center - 23, ring / 2, 15, 12, ring, blue);
   }
-  attachModules(port, ring, { box, hoop, barrel });
+  attachModules(port, ring, { box, hoop, barrel }, reserveSlip);
 
   // Mineral terminals have a twin gantry, removable ore bins and two
   // loader booms behind the wheel, clear of the approach corridor.
@@ -239,6 +260,14 @@ export function stationGeometry(port: Port) {
   }
   cube.dispose();
   cylinder.dispose();
+  const metres = stationScale(port);
+  for (let i = 0; i < pos.length; i += 3) {
+    const y = pos[i + 1];
+    const taper = 1 + (metres - 1) * Math.max(0, Math.min(1, (y - 46) / 96));
+    pos[i] *= taper;
+    pos[i + 1] = axial(y, metres);
+    pos[i + 2] *= taper;
+  }
   const mesh = new BufferGeometry();
   mesh.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   mesh.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
@@ -310,7 +339,7 @@ export function makeStation() {
   return {
     mesh,
     sunlight,
-    show(port: Port) {
+    show(port: Port, compare = false) {
       if (port.name !== callSign) {
         callSign = port.name;
         label.fillStyle = '#0c1926';
@@ -322,13 +351,17 @@ export function makeStation() {
         label.textAlign = 'center';
         label.fillText(callSign.toUpperCase(), 256, 92, 478);
         map.needsUpdate = true;
-        sign.position.set(0, 188, rimRadius(port));
+        const scale = stationScale(port);
+        sign.scale.setScalar(scale);
+        sign.position.set(0, axial(188, scale), rimRadius(port) * scale);
       }
-      if (facilityKey(port) === current) return;
+      const reserveSlip = compare && hasModule(port, 'slips');
+      const key = facilityKey(port) + (reserveSlip ? '/aurora' : '');
+      if (key === current) return;
       mesh.geometry.dispose();
-      mesh.geometry = stationGeometry(port);
+      mesh.geometry = stationGeometry(port, reserveSlip);
       mesh.name = port.name;
-      current = facilityKey(port);
+      current = key;
     },
     dispose() {
       mesh.geometry.dispose();
