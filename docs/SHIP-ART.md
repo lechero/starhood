@@ -99,3 +99,20 @@ From **Ship**, choose **Decks** or keep zooming in past the hull. Select a deck,
 The [published schematics](https://frontierssaga.com/aurora-ship-schematics/) informed A deck, B deck and the station arrangement. The [bridge rendering](https://frontierssaga.com/aurora-bridge/) inspired the projection and instrument colors. The [author’s discussion of lower decks](https://frontierssaga.com/community/frontiers-saga-ship-designs/aurora-herself/paged/3/) guided the mix of spaces. C through H are original Starhood layouts. Horizontal sections follow the exterior hull. The cutaway enlarges some fittings for readability.
 
 Edit the compartment records and station positions in `src/engine/aurora/interior/layout.ts`. The hull cutaway, individual plans, directory and camera targets use those records. The interior shares the flight renderer and loads its geometry code on entry.
+
+### A mining shift at Vesta
+
+Choose **Flight deck → Mining fleet** to inspect Rheasilvia 07 from Earth. Near a Belt claim this shortcut opens the local mine. **Local → Stations** shows the eight original berths, three workboat contacts and an outer ring of support sites. Select a workboat to follow its counterpart at the claim. The map uses orbital time. The yard shows a separate 30-second demonstration that can be paused or scrubbed, including while the flight clock is held. Reduced motion starts the shift paused.
+
+| Body | Working berth | Plant | Outer support sites |
+| --- | --- | --- | --- |
+| Vesta | Rheasilvia 07 | Basalt crusher | Marcia Works, Aelia Wharf, Dawn Array |
+| Ceres | Occator 01 | Ice condenser | Ahuna Iceworks, Piazzi Wharf, Hamak Array |
+| Pallas | Pallas Freehold 03 | Water extractor | Pallas Still, Freehold Wharf, Athena Array |
+| Psyche | Psyche Deep 08 | Magnetic separator | Psyche Smelter, Ferrum Wharf, Eros Array |
+
+**Cutter** follows Kestrel’s two thermal heads as they cut into a captured rock. **Hauler** follows Mammoth as it brakes, aligns with the crane, exchanges a bin and returns for more ore. **Tug** follows Mite handling a pressure tank. Use **Plant** to see the local processing machinery or **Show Aurora** to compare the yard to the docked ship.
+
+The workboats and additional support stations are original Starhood designs and inspection targets. To extract or sell ore, fly to the designated berth and open **Mine**. **View mining fleet** and **Manage mine** connect the demonstration to the current storage reading. Only the flight clock and existing mining orders change ore or credits.
+
+The site assignments live in `facilities.ts`, the geometry in `mining-yard.ts` and `mining-vessels.ts`, and the shift timing in `mining-shift.ts`.

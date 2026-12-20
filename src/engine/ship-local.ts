@@ -1,3 +1,4 @@
+import { beltSite } from '../lib/flight/ship-belt';
 import { fleetPositions, fleetKey } from './capitals';
 import { fromBasis } from '../lib/astro/frames';
 import { AU_KM, TAU } from '../lib/astro/constants';
@@ -221,8 +222,7 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
       const basis = (i: number) => ring.slots[i].map((v) => v * supportRadius) as Vec3;
       path(circularTrack(basis(0), basis(2), 1), '#8facc582', 1, [4, 6]);
     }
-    if (id === 'earth')
-      path(circularTrack([ring.radius, 0, 0], [0, ring.radius, 0], 1), '#6be3cc61');
+    if (id === 'earth') path(circularTrack([ring.radius, 0, 0], [0, ring.radius, 0], 1), '#6be3cc61');
     for (const contact of frame.fleet) {
       const color = '#' + contact.ship.color.toString(16);
       path(circularTrack(contact.offset, contact.tangent, 1), color + '45', 1, [2, 6]);
@@ -271,6 +271,43 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
   const active =
     s.destination?.port.id === id ? s.destination.port : s.departure?.port.id === id ? s.departure.port : null;
   if (resolved) {
+    const mine = beltSite(id);
+    // A picket of workboats runs between the transfer ring and the
+    // support sites. These contacts open the shift at the active claim.
+    if (mine && r > 80) {
+      const orbit = 1.19;
+      const phase = TAU * (s.state.elapsed / ring.period) * (orbit ** -1.5 - 1);
+      const point = (angle: number) =>
+        ring.slots[0].map((v, i) => orbit * (v * Math.cos(angle) + ring.slots[2][i] * Math.sin(angle))) as Vec3;
+      for (const [i, name] of ['Cutter', 'Hauler', 'Tug'].entries()) {
+        const a = phase + (TAU * (i + 0.22)) / 3;
+        const pos = point(a),
+          tangent = point(a + Math.PI / 2),
+          p = project(pos),
+          v = project(tangent);
+        const color = ['#ffb96a', '#60e5e3', '#ffde76'][i];
+        path(circularTrack(pos, tangent, -0.049), color + '94', 1.45);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(Math.atan2(v.y, v.x));
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(6, 0);
+        ctx.lineTo(-5, -4);
+        ctx.lineTo(-3, 0);
+        ctx.lineTo(-5, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        const key = 'mine/' + id + '/' + name;
+        hits.push({ id: key, ...p, w: 17, h: 17 });
+        if (r > 148) {
+          const before = labels.length;
+          label(p, name, color, 8);
+          if (labels.length > before) hits.push({ id: key, ...labels.at(-1)! });
+        }
+      }
+    }
     const ports = frame.facilities.map(({ port, offset }) => ({ ...project(offset), port, slot: port.slot }));
     for (const p of ports) {
       const selected = p.slot === active?.slot;
@@ -278,13 +315,15 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
       const yard = hasModule(p.port, 'slips') || hasModule(p.port, 'cradle');
       const color = selected
         ? mint
-        : yard
-          ? amber
-          : design === 'research'
-            ? '#d8afff'
-            : design === 'depot'
-              ? '#75e5c2'
-              : '#c8ddf5';
+        : mine?.slot === p.slot
+          ? '#' + mine.color.toString(16)
+          : yard
+            ? amber
+            : design === 'research'
+              ? '#d8afff'
+              : design === 'depot'
+                ? '#75e5c2'
+                : '#c8ddf5';
       hits.push({ id: facilityKey(p.port), x: p.x, y: p.y, w: 24, h: 24 });
       ctx.fillStyle = '#081526';
       ctx.strokeStyle = color;
@@ -296,6 +335,7 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
       if (yard) {
         for (const sign of [-1, 1]) ctx.fillRect(p.x + sign * 7 - 1, p.y - 6, 2, 12);
       } else if (design === 'research') arc(p, 7, color);
+      if (mine && mine.slot === p.slot) arc(p, 14, '#' + mine.color.toString(16));
       if (selected) arc(p, 10, mint);
     }
     // Reserve room for the neighboring world's off-screen pointer.
@@ -336,7 +376,11 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
         const before = labels.length;
         label(
           p,
-          selected || p.slot === null || p.slot >= 8 ? name : name.split(' ').at(-1)!,
+          mine && mine.slot === p.slot
+            ? name + ' · ' + mine.ore
+            : selected || p.slot === null || p.slot >= 8
+              ? name
+              : name.split(' ').at(-1)!,
           selected ? mint : '#c8ddf5',
           selected ? 13 : 10,
         );

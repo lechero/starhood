@@ -1,4 +1,8 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import { atWorld, type Site } from '~/engine/outposts/catalog';
+import { miningBerth, shiftAt, shiftSeconds, shiftViews, workboats, type ShiftView } from '~/engine/mining-shift';
+import { beltSite } from '~/lib/flight/ship-belt';
+import { binCapacity, type Survey } from '~/lib/flight/ship-mining';
 import { arsenal, portTiming, portsFor, salvoDuration } from '~/engine/fleet-arsenal';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
@@ -19,7 +23,11 @@ import type { stationView } from '~/engine/station-view';
 
 export function StationInspector(props: {
   port: OrbitalContact;
+  visit: (site: Site) => void;
   status: DeckStatus;
+  mine?: Survey;
+  workboat: ShiftView;
+  manageMine: () => void;
   wing: Wing;
   berthed: boolean;
   secured: boolean;
@@ -44,9 +52,39 @@ export function StationInspector(props: {
   const [close, setClose] = createSignal(false);
   const [track, setTrack] = createSignal(false);
   const [spin, setSpin] = createSignal(false);
+  const mine = createMemo(() => ('hull' in props.port ? undefined : miningBerth(props.port)));
+  const [shift, setShift] = createSignal<ShiftView>(() => props.workboat);
+  const [shiftTime, seekShift] = createSignal(3);
+  const [rolling, setRolling] = createSignal(false);
+  const clock = createMemo(() => shiftAt(shiftTime()));
+  const boat = () => {
+    const v = shift();
+    return v === 'Plant' || v === 'Yard' ? undefined : workboats[v];
+  };
+  const rigState = () => {
+    const m = props.mine;
+    if (!m) return '';
+    if (!m.remaining) return 'Deposit exhausted';
+    if (m.stopped) return 'Storage full';
+    if (!m.active) return 'Rig idle';
+    return props.status.paused ? 'Clock held' : 'Extracting';
+  };
+  const onSite = () => mine()?.slot === 0 && props.mine?.site.id === props.port.id;
+  function selectView(v: ShiftView) {
+    setDetail('Hull');
+    setShift(v);
+    view?.reset();
+    props.wake();
+  }
+  function toggleShift() {
+    setRolling(!rolling());
+    props.wake();
+  }
   const capital = () => ('hull' in props.port ? props.port : undefined);
   const choose = (port: OrbitalContact) => {
     focus('Hull');
+    setShift('Yard');
+    view?.reset();
     props.choose(port);
   };
   function focus(value: Detail) {
@@ -109,9 +147,14 @@ export function StationInspector(props: {
   const exit = () => props.choose();
   onSettled(() => {
     let dead = false;
+    setRolling(!matchMedia('(prefers-reduced-motion: reduce)').matches);
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') exit();
       if (e.key === 'Home' && e.target === canvas) view?.reset();
+      if (e.code === 'Space' && e.target === canvas && mine()) {
+        e.preventDefault();
+        if (!e.repeat) toggleShift();
+      }
       if (e.code === 'Space' && e.target === canvas && detail() === 'Weapons') {
         e.preventDefault();
         if (!e.repeat) toggle();
@@ -133,6 +176,8 @@ export function StationInspector(props: {
             track: track(),
             test: test(),
             seconds: seconds(),
+            shift: shift(),
+            shiftTime: shiftTime(),
             close: close(),
           }),
           props.wake,
@@ -140,6 +185,10 @@ export function StationInspector(props: {
         const render = view.render;
         const frame: InteriorFrame = (renderer, dt, reduced) => {
           const moving = render(renderer, dt, reduced);
+          if (mine() && rolling()) {
+            seekShift((shiftTime() + dt) % shiftSeconds);
+            return true;
+          }
           if (!playing()) return moving;
           const time = Math.min(salvoDuration, seconds() + dt);
           setSeconds(time);
@@ -176,7 +225,8 @@ export function StationInspector(props: {
           value={host()}
           onChange={(e) => {
             list.scrollTop = 0;
-            choose(facilitiesFor(e.currentTarget.value)[0]);
+            const id = e.currentTarget.value;
+            choose(facilitiesFor(id)[beltSite(id)?.slot ?? 0]);
           }}
         >
           <For each={props.status.bodies.map((s) => s.body)}>{(b) => <option value={b.id}>{b.name}</option>}</For>
@@ -217,6 +267,7 @@ export function StationInspector(props: {
             aria-label={capital() ? 'Fit ship' : 'Fit station'}
             onClick={() => {
               focus('Hull');
+              setShift('Yard');
               view?.reset();
             }}
           >
@@ -309,10 +360,94 @@ export function StationInspector(props: {
       <aside class="ai-index">
         <div class="ai-info">
           <small>
-            {capital()?.faction ?? (slot() === null ? 'Launch yard' : outer() ? 'Support orbit' : 'Transfer berth')}
+            {capital()?.faction ??
+              (mine()
+                ? mine()?.kind + ' · ' + body().name
+                : slot() === null
+                  ? 'Launch yard'
+                  : outer()
+                    ? 'Support orbit'
+                    : 'Transfer berth')}
           </small>
           <h2>{props.port.name}</h2>
-          <p>{'hull' in props.port ? props.port.role : designs[designFor(props.port)].role}</p>
+          <p>
+            {'hull' in props.port
+              ? props.port.role
+              : mine()
+                ? (boat()?.description ??
+                  'Inspect the processing plant or follow a workboat through a 30-second shift.')
+                : designs[designFor(props.port)].role}
+          </p>
+          <Show when={mine()}>
+            {(m) => (
+              <div class="ai-mine">
+                <div class="ai-strip" role="group" aria-label="Mining cameras">
+                  <For each={shiftViews}>
+                    {(v) => (
+                      <button
+                        aria-pressed={detail() !== 'Scale' && shift() === v ? 'true' : 'false'}
+                        onClick={() => selectView(v)}
+                      >
+                        {v}
+                      </button>
+                    )}
+                  </For>
+                </div>
+                <div class="ai-radar">
+                  <strong>{detail() === 'Scale' ? 'Scale comparison' : (boat()?.name ?? m().title)}</strong>
+                  <span>
+                    {shift() === 'Cutter'
+                      ? clock().cutterPower > 0
+                        ? 'Cutting'
+                        : 'Cooling'
+                      : shift() === 'Tug'
+                        ? 'Tank transfer'
+                        : shift() === 'Plant'
+                          ? m().site.ore
+                          : clock().cargo}
+                  </span>
+                </div>
+                <div class="ai-playback">
+                  <button aria-label={rolling() ? 'Pause shift' : 'Play shift'} onClick={toggleShift}>
+                    {rolling() ? <PauseIcon /> : <PlayIcon />}
+                  </button>
+                  <input
+                    aria-label="Mining shift time"
+                    type="range"
+                    min="0"
+                    max={shiftSeconds}
+                    step=".01"
+                    value={shiftTime()}
+                    onInput={(e) => {
+                      setRolling(false);
+                      seekShift(e.currentTarget.valueAsNumber);
+                      props.wake();
+                    }}
+                  />
+                  <time>{shiftTime().toFixed(1)} s</time>
+                </div>
+                <div class="ai-rate">
+                  {m().site.ore} · {m().site.rate} kg/h · {m().site.bid} cr/kg
+                </div>
+                <Show
+                  when={onSite()}
+                  fallback={
+                    <small>
+                      Preview · Mine at {m().site.name} {String(m().site.slot + 1).padStart(2, '0')}
+                    </small>
+                  }
+                >
+                  <small>Shift preview · {rigState()}</small>
+                  <button class="ai-action" onClick={() => props.manageMine()}>
+                    Manage mine{' '}
+                    <span>
+                      {props.mine?.stored.toFixed(1)} / {binCapacity} kg
+                    </span>
+                  </button>
+                </Show>
+              </div>
+            )}
+          </Show>
           <Show when={!capital() && detail() === 'Scale'}>
             <p class="ai-scale">Aurora · 1,477 m at station scale</p>
           </Show>
@@ -411,6 +546,19 @@ export function StationInspector(props: {
           </Show>
         </div>
         <div class="ai-list" ref={list} aria-label="Ships and stations">
+          <Show when={!capital() && atWorld(host())}>
+            {(site) => (
+              <button onClick={() => props.visit(site())} style={{ '--row-accent': 'var(--cyan)' }}>
+                <b>
+                  <Glyph name="radar" size={17} />
+                </b>
+                <span>
+                  Visit {site().name}
+                  <small>Bases &amp; ports</small>
+                </span>
+              </button>
+            )}
+          </Show>
           <For each={contacts()}>
             {(ship) => (
               <button
@@ -454,7 +602,7 @@ export function StationInspector(props: {
                 </b>
                 <span>
                   {port.name}
-                  <small>{designs[designFor(port)].name}</small>
+                  <small>{miningBerth(port)?.title ?? designs[designFor(port)].name}</small>
                 </span>
                 <Glyph name="right" size={14} />
               </button>

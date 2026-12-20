@@ -222,3 +222,27 @@
  .ai-scene:has(.ai-salvo) .ai-tools { top:7px;right:7px;left:auto;bottom:auto; }
  .ai-scene:has(.ai-salvo) .ai-stamp { max-width:55%;font-size:9px;left:12px;top:15px; }
 }
+.ai-mine .ai-radar {margin:17px 0 8px;gap:6px}
+.ai-mine .ai-radar strong {color:#ebf4ff;letter-spacing:-.02em}
+.ai-mine .ai-rate {margin:15px 0 6px;font-size:13px;color:#d4e5f7}
+.ai-mine small {font-size:11px;letter-spacing:.04em}
+.ai-mine .ai-action {margin-top:8px}
+.ai-mine .ai-playback time {min-width:51px;text-align:right}
+@media (max-width:760px),(max-height:730px){
+ .ai-mine .ai-radar,.ai-mine .ai-rate {margin:7px 0 2px}
+ .ai-mine .ai-playback button {min-height:30px}
+ .ai-mine .ai-rate,.ai-mine .ai-radar strong {font-size:12px}
+ .ai-mine small {font-size:10px}
+ .ai-facility .ai-info:has(.ai-mine)>p:first-of-type {display:none}
+}
+.ai-outposts .ai-strip { flex-wrap:wrap; margin:14px 0 10px; }
+.ai-outposts .ai-strip button { flex:1 1 28%; }
+.ai-outposts .ai-strip:has(button:nth-child(4):last-child) button { flex-basis:22%; }
+.ai-outposts .ai-playback time { min-width:72px; text-align:right; }
+.ai-outposts .ai-stamp { padding:7px 10px; background:#051224de; border-radius:5px; }
+@media(max-width:760px),(max-height:700px) {
+  .ai-outposts .ai-info>small { display:none; }
+  .ai-outposts .ai-strip { margin:6px 0; }
+  .ai-outposts .ai-strip button { min-height:28px; }
+  .ai-outposts .ai-stamp { top:10px; left:10px; font-size:10px; }
+}

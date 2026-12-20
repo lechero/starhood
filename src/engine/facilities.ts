@@ -53,7 +53,23 @@ export type StationModule = (typeof designs)[Design]['modules'][number];
 
 type Site = { name: string; design: Design; color: number };
 type Network = { slots: Design[]; support?: Site[] };
+// Refineries, freight piers and survey posts share an outer support
+// orbit. Only the original eight slots belong to the flight solver.
+function beltNetwork(refinery: string, pier: string, survey: string): Network {
+  return {
+    slots: ['mining'],
+    support: [
+      { name: refinery, design: 'mining', color: 0xffa456 },
+      { name: pier, design: 'mining', color: 0x5adfd2 },
+      { name: survey, design: 'mining', color: 0xb6b8ff },
+    ],
+  };
+}
 const networks: Record<string, Network> = {
+  vesta: beltNetwork('Marcia Works', 'Aelia Wharf', 'Dawn Array'),
+  ceres: beltNetwork('Ahuna Iceworks', 'Piazzi Wharf', 'Hamak Array'),
+  pallas: beltNetwork('Pallas Still', 'Freehold Wharf', 'Athena Array'),
+  psyche: beltNetwork('Psyche Smelter', 'Ferrum Wharf', 'Eros Array'),
   earth: {
     slots: ['habitat', 'relay', 'depot', 'drydock', 'terminal', 'research', 'shipyard', 'habitat'],
     support: [

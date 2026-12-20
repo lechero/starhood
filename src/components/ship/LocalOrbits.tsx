@@ -1,4 +1,5 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
+import { atWorld, type Site } from '~/engine/outposts/catalog';
 import { localHost } from '~/engine/ship-local';
 import type { DeckStatus } from '~/engine/ship-ports';
 import { beltSite } from '~/lib/flight/ship-belt';
@@ -11,6 +12,7 @@ export function LocalOrbits(props: {
   surface: boolean;
   host: string;
   focus: (id: string) => void;
+  visit: (site: Site) => void;
 }) {
   const s = () => props.status;
   const ring = createMemo(() => s().orbitFor(localHost(s(), props.host)));
@@ -68,7 +70,13 @@ export function LocalOrbits(props: {
                   : ring().host.id === 'earth'
                     ? 'Blue Marble'
                     : 'Solar System Scope'}
-          <b>Drag to rotate</b>
+          <Show when={atWorld(ring().host.id)} fallback={<b>Drag to rotate</b>}>
+            {(site) => (
+              <button onClick={() => props.visit(site())}>
+                <Glyph name="radar" size={14} /> Visit {site().name}
+              </button>
+            )}
+          </Show>
         </div>
       </Show>
       <div class="so-legend">

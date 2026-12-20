@@ -1,6 +1,9 @@
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
+import { OutpostExplorer } from './OutpostExplorer';
+import { sites, type Site } from '~/engine/outposts/catalog';
 import { StationInspector } from './StationInspector';
+import { shiftViews, type ShiftView } from '~/engine/mining-shift';
 import { facilityKey, facilitiesFor } from '~/engine/facilities';
 import { localHost } from '~/engine/ship-local';
 import { capitals, fighters, wingName, fleetKey, fleetFor, type OrbitalContact } from '~/engine/capitals';
@@ -173,6 +176,13 @@ export function ShipDeck() {
   const earthFleet = fleetFor('earth');
   const [refit, setRefit] = createSignal<OrbitalContact>();
   const [facility, setFacility] = createSignal<OrbitalContact>();
+  const [outpost, setOutpost] = createSignal<Site>();
+  function visit(site?: Site) {
+    setOutpost(site);
+    setPanel(false);
+    if (!site && !facility()) canvas.focus({ preventScroll: true });
+    wake();
+  }
   const [inside, setInside] = createSignal<InteriorFocus>();
   const [flights, setFlights] = createSignal(initialFlights());
   const [departure, setDeparture] = createSignal<{ course: Course; view: ReturnType<typeof mode> }>();
@@ -339,7 +349,9 @@ export function ShipDeck() {
     if (!target) canvas.focus({ preventScroll: true });
     wake();
   }
-  function inspect(port?: OrbitalContact) {
+  const [workboat, setWorkboat] = createSignal<ShiftView>('Yard');
+  function inspect(port?: OrbitalContact, shift: ShiftView = 'Yard') {
+    setWorkboat(shift);
     setPanel(false);
     setFacility(port);
     if (!port) canvas.focus({ preventScroll: true });
@@ -579,6 +591,13 @@ export function ShipDeck() {
       if (!beltSite(id)) adjustAssist({ body: id });
       return;
     }
+    if (id.startsWith('mine/')) {
+      const [, host, boat] = id.split('/');
+      const site = beltSite(host),
+        view = shiftViews.find((v) => v === boat);
+      if (site && view) inspect(orbitalPort(site.id, site.slot), view);
+      return;
+    }
     if (id.startsWith('fleet/')) return inspect(capitals.find((ship) => fleetKey(ship) === id));
     if (id.startsWith('station/')) return inspect(facilitiesFor(id.split('/')[1]).find((p) => facilityKey(p) === id));
     if (localView()) return focusHost(id);
@@ -812,6 +831,7 @@ export function ShipDeck() {
         systemsOpen() ||
         resetDialog?.open ||
         mineOpen() ||
+        outpost() ||
         facility() ||
         inside() ||
         watching() ||
@@ -891,7 +911,7 @@ export function ShipDeck() {
         if (detailsOpen() && !event.target.closest('.sd-console, .sd-reset-dialog')) setDetailsOpen(false);
       }}
       data-watching={!!watching() || !!exercise() || !!strike()}
-      data-aboard={!!inside() || !!facility()}
+      data-aboard={!!inside() || !!facility() || !!outpost()}
       data-menu={menuOpen()}
       data-focus={focused()}
       data-folded={folded()}
@@ -1007,8 +1027,21 @@ export function ShipDeck() {
           />
         )}
       </Show>
-      <Show when={!!facility()}>
+      <Show when={outpost()}>
+        {(site) => (
+          <OutpostExplorer
+            initial={site()}
+            status={s()}
+            back={facility() ? 'Facilities' : localView() ? 'Local orbits' : 'Aurora'}
+            exit={() => visit()}
+            mount={mountInterior}
+            wake={wake}
+          />
+        )}
+      </Show>
+      <Show when={!!facility() && !outpost()}>
         <StationInspector
+          visit={visit}
           wing={plant().wing}
           berthed={canLaunch()}
           secured={secured(flights(), 'eagles')}
@@ -1029,6 +1062,12 @@ export function ShipDeck() {
             if (!canLaunch() || blocked(flightHold(plant(), loads(), 'eagles'))) return;
             if (!secured(flights(), 'eagles')) setRefit(hangar);
             dispatch('eagles');
+          }}
+          mine={s().mine}
+          workboat={workboat()}
+          manageMine={() => {
+            inspect();
+            setMineOpen(true);
           }}
           port={facility()!}
           status={s()}
@@ -1071,8 +1110,8 @@ export function ShipDeck() {
       <canvas
         ref={(el) => (canvas = el)}
         class="sd-space"
-        tabindex={strike() || exercise() || facility() || inside() || watching() ? -1 : 0}
-        aria-hidden={strike() || exercise() || facility() || inside() || watching() ? 'true' : undefined}
+        tabindex={strike() || exercise() || outpost() || facility() || inside() || watching() ? -1 : 0}
+        aria-hidden={strike() || exercise() || outpost() || facility() || inside() || watching() ? 'true' : undefined}
         aria-label={
           solar()
             ? 'Inner Solar view. Drag to orbit, zoom in for Local orbits, or select a reachable port.'
@@ -1090,7 +1129,7 @@ export function ShipDeck() {
       <div class="sd-window" ref={(el) => (frame = el)}>
         <canvas class="sd-scope" ref={(el) => (scope = el)} aria-hidden="true" />
         <Show when={snapshot() && localView()}>
-          <LocalOrbits surface={surface()} status={s()} host={host()} focus={focusHost} />
+          <LocalOrbits surface={surface()} status={s()} host={host()} focus={focusHost} visit={visit} />
         </Show>
         <Show when={snapshot() && navigating()}>
           <TransferTelemetry
@@ -1398,7 +1437,13 @@ export function ShipDeck() {
                 >
                   System
                 </button>
-                <button class="sd-facilities" onClick={() => inspect(facilitiesFor(localHost(s(), host()))[0])}>
+                <button
+                  class="sd-facilities"
+                  onClick={() => {
+                    const id = localHost(s(), host());
+                    inspect(facilitiesFor(id)[beltSite(id)?.slot ?? 0]);
+                  }}
+                >
                   Facilities
                 </button>
               </div>
@@ -1475,6 +1520,9 @@ export function ShipDeck() {
                       <Glyph name="focus" size={16} /> Inspect bays
                       <span>B deck</span>
                     </button>
+                    <button onClick={() => visit(sites[0])}>
+                      <Glyph name="radar" size={16} /> Bases &amp; ports <span>{sites.length} sites</span>
+                    </button>
                     <button onClick={() => showSystems()}>
                       <Glyph name="layers" size={16} /> Ship systems{' '}
                       <span>
@@ -1502,6 +1550,15 @@ export function ShipDeck() {
                     </button>
                     <button onClick={() => inspect(earthFleet.find((c) => c.hull === 'karuzara'))}>
                       <Glyph name="layers" size={16} /> Karuzara <span>Asteroid base</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        const site = beltSite(s().reference) ?? beltSite('vesta')!;
+                        inspect(orbitalPort(site.id, site.slot));
+                      }}
+                    >
+                      <Glyph name="orbit" size={16} /> Mining fleet{' '}
+                      <span>{beltSite(s().reference)?.name ?? 'Vesta'}</span>
                     </button>
                     <button onClick={() => inspect(earthFleet[0])}>
                       <Glyph name="ship" size={16} /> Earth fleet <span>{earthFleet.length} contacts</span>
@@ -2075,6 +2132,11 @@ export function ShipDeck() {
         <Show when={mineOpen() && s().mine}>
           <MiningPanel
             mine={s().mine!}
+            inspect={() => {
+              const site = s().mine!.site;
+              setMineOpen(false);
+              inspect(orbitalPort(site.id, site.slot));
+            }}
             paused={s().paused}
             rate={s().rate}
             setRate={setRate}
