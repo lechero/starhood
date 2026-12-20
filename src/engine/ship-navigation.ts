@@ -2,7 +2,7 @@ import { AU_KM, TAU } from '../lib/astro/constants';
 import { formatDistance } from '../lib/astro/format';
 import { subtract } from '../lib/flight/propagator';
 import type { DeckStatus } from './ship-ports';
-import type { MapHit } from './ship-rendezvous';
+import { canPlotContact, type MapHit } from './ship-rendezvous';
 import { motionAt } from './ship-speed';
 import { screenDirection } from './ship-transit';
 
@@ -21,7 +21,6 @@ export function bearingDial(w: number, h: number, azimuth: number, polar: number
 
 export function navigationContacts(s: DeckStatus) {
   const open = s.planning && !s.preview;
-  const moored = !s.planning && (s.phase === 'parked' || s.phase === 'arrived');
   const bodies = s.bodies.map(({ body, position }) => ({ id: body.id, name: body.name, color: body.color, position }));
   bodies.push({ id: 'sun', name: 'Sun', color: '#ffc76e', position: [0, 0, 0] });
   return bodies
@@ -29,8 +28,7 @@ export function navigationContacts(s: DeckStatus) {
       const target = b.id === s.target && !!s.course && (open || (s.preview || s.phase) !== 'arrived');
       const lock = target ? s.destination : null;
       const [x, y, z] = subtract(lock?.position ?? b.position, s.state.position);
-      const option = s.options[b.id];
-      const selectable = b.id !== s.reference && b.id !== 'sun' && (moored || (open && !!option && 'course' in option));
+      const selectable = canPlotContact(s, b.id);
       return {
         ...b,
         selectable,
@@ -85,6 +83,7 @@ export function drawNavigation(
   ctx.textBaseline = 'middle';
   ctx.shadowColor = '#030916';
   ctx.shadowBlur = 4;
+  const opacity = ctx.globalAlpha;
   // Split front and rear arcs so depth remains legible even near edge-on.
   for (const [offset, color, weight] of [
     [-7, '#6adaff42', 1],
@@ -99,11 +98,11 @@ export function drawNavigation(
       }
       ctx.strokeStyle = color;
       ctx.lineWidth = weight;
-      ctx.globalAlpha = i ? 0.98 : 0.56;
+      ctx.globalAlpha = opacity * (i ? 0.98 : 0.56);
       ctx.stroke();
     }
   }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = opacity;
   ctx.shadowBlur = 0;
   for (let i = 0; i < 120; i++) {
     const angle = (i * TAU) / 120;

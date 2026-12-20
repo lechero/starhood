@@ -167,3 +167,15 @@
 @media (max-width:950px) and (min-height:601px) and (prefers-reduced-motion:no-preference) {
   .sd:not([data-focus],[data-map],[data-rendezvous]) .sd-window {transition:top .28s ease,bottom .28s ease;}
 }
+.sd-ranges .sd-distant { border-bottom:1px solid var(--line); margin-bottom:5px; }
+.sd-distant[aria-pressed=true], .sd-distant[aria-pressed=true] span { color:var(--cyan); }
+.sd-zoom-hint {
+  position:absolute; bottom:calc(100% + 8px); left:0; pointer-events:none; white-space:nowrap;
+  font:500 11px var(--font-mono); color:var(--cyan); background:#071321ee;
+  border:1px solid #89e9ff44; border-radius:7px; padding:6px 9px;
+  animation:sd-hint 2.2s forwards;
+}
+@keyframes sd-hint { 0%,75% {opacity:1} 100% {opacity:0} }
+@media (prefers-reduced-motion:reduce) {
+  .sd-zoom-hint { animation-timing-function:steps(1,end); }
+}

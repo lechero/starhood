@@ -8,7 +8,8 @@ import { PULSE_RANGE } from '../lib/flight/sensors';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { Navigation } from './guidance';
 import { mapHit, rendezvousPath, rendezvousRange } from './ship-rendezvous';
-import { zoomCamera } from './ship-solar';
+import { zoomRange } from './ship-zoom';
+import { OrbitalPorts } from './ship-ports';
 import { tacticalContacts, tacticalProjection } from './ship-tactical';
 
 describe.each(['moon', 'mars'])('Vega rendezvous with %s', (target) => {
@@ -36,8 +37,9 @@ describe.each(['moon', 'mars'])('Vega rendezvous with %s', (target) => {
   it.each([true, false])('fits both tracks on the same dial without switching to Local (linear=%s)', (linear) => {
     const range = rendezvousRange(c, linear);
     const dial = tacticalProjection(170, range, -1.3, Number(linear));
-    expect(zoomCamera('tactical', range, Math.max(PULSE_RANGE, range))).toBe('tactical');
-    expect(zoomCamera('tactical', Math.max(PULSE_RANGE, range) * 2, Math.max(PULSE_RANGE, range))).toBe('local');
+    const bounds = zoomRange('tactical', range);
+    expect(bounds.max).toBeGreaterThan(range);
+    expect(bounds.far).toBe('local');
     expect(
       c.samples.every(
         (_, i) => dial.project(path.route(i)).r <= dial.radius && dial.project(path.target(i)).r <= dial.radius,
@@ -56,7 +58,8 @@ describe.each(['moon', 'mars'])('Vega rendezvous with %s', (target) => {
     const contact = find(solved);
     expect(contact.id).toBe(target);
     expect(find({ ...solved, preview: 'coasting' }).id).toBeUndefined();
-    expect(find({ ...solved, planning: false }).id).toBeUndefined();
+    expect(find({ ...solved, planning: false, phase: 'coasting' }).id).toBeUndefined();
+    expect(find(start).id).toBe(target);
     expect(find({ ...solved, reference: target }).id).toBeUndefined();
     expect(contact.visible).toBe(target === 'moon');
     if (target === 'mars') {
@@ -76,4 +79,57 @@ it('resolves small planetary markers and label taps even when their touch paddin
   expect(mapHit(hits, 103, 54)?.id).toBe('moon');
   expect(mapHit(hits, 116, 31)?.id).toBe('mars');
   expect(mapHit(hits, 0, 0)).toBeUndefined();
+});
+
+it('retains the Moon, home world and station neighbours on a tight scope, even without a flight plan', () => {
+  const ship = new FlightSimulation(sol, 'earth', J2000);
+  const s = new OrbitalPorts(J2000).snapshot(new Navigation(ship, () => {}, false).snapshot());
+  for (const angle of [0, 0.73, -1.7])
+    for (const tilt of [0, 0.82, 1.08, 2.4])
+      for (const linear of [0, 1]) {
+        const dial = tacticalProjection(200, 3500, angle, linear, tilt);
+        const contacts = tacticalContacts(dial, s);
+        const moon = contacts.find((c) => c.body.id === 'moon')!;
+        const home = contacts.find((c) => c.body.id === 'earth')!;
+        expect(moon.id).toBe('moon');
+        expect(home.id).toBeUndefined();
+        expect(contacts.filter((c) => c.kind === 'station')).toHaveLength(2);
+        for (const c of [moon, home, ...contacts.filter((c) => c.kind === 'station')]) {
+          expect(c.p.km).toBeGreaterThan(dial.reach);
+          expect(c.edge).toEqual(dial.point(c.p.bearing, dial.radius));
+          expect(Math.hypot(c.mark.x, c.mark.y / dial.flatten)).toBeCloseTo(dial.radius);
+        }
+        const blocked = tacticalContacts(dial, { ...s, planning: true, options: { moon: { error: 'No fuel' } } }).find(
+          (c) => c.body.id === 'moon',
+        )!;
+        expect(blocked.edge).toEqual(moon.edge);
+        expect(blocked.id).toBeUndefined();
+      }
+});
+
+it('separates inner contacts from the hull and keeps the off-scale destination during a preview', () => {
+  const ship = new FlightSimulation(sol, 'earth', J2000);
+  const s = new Navigation(ship, () => {}, false, 'mars').snapshot();
+  const c = planCourse(sol, ship.order('mars', 1));
+  const dial = tacticalProjection(165, 3000000, 0.6, 1);
+  const contacts = tacticalContacts(dial, { ...s, course: c, preview: 'coasting', planning: true });
+  const earth = contacts.find((c) => c.body.id === 'earth')!;
+  expect(earth.inner).toBe(true);
+  expect(Math.hypot(earth.mark.x, earth.mark.y)).toBeGreaterThan(dial.inner);
+  expect(earth.p.km).toBeCloseTo(ship.launchRadius);
+  const mars = contacts.find((c) => c.body.id === 'mars')!;
+  expect(mars.edge).toBeDefined();
+  expect(mars.locked).toBe(true);
+  expect(contacts.every((c) => !c.id)).toBe(true);
+});
+
+it('prioritizes nearby rim contacts and allows a full set of distant bearings', () => {
+  const s = new Navigation(new FlightSimulation(sol, 'earth', J2000), () => {}, false).snapshot();
+  const dial = tacticalProjection(164, 80000, 0, 1);
+  const close = tacticalContacts(dial, s).filter((c) => c.edge);
+  expect(close.some((c) => c.body.id === 'moon')).toBe(true);
+  expect(close.some((c) => c.body.id === 'neptune')).toBe(false);
+  const full = tacticalContacts(dial, s, true).filter((c) => c.edge);
+  expect(full.some((c) => c.body.id === 'neptune')).toBe(true);
+  expect(full.length).toBeGreaterThan(close.length);
 });

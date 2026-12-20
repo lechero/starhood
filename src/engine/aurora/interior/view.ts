@@ -14,6 +14,7 @@ import {
 import { eagleParts, makeEagle } from '../eagles';
 import { makePetrel } from '../petrel';
 import type { DeckLoad } from '../sortie';
+import { ZoomGesture } from '../../ship-zoom';
 import { OrbitInput } from '../../camera';
 import { shipOrbit } from '../../ship-transit';
 import { bridgeModel } from './bridge';
@@ -76,6 +77,12 @@ export function interiorView(
     floor = new Plane(new Vector3(0, 0, 1), 0);
   const input = new OrbitInput(canvas, wake);
   input.minPolar = 0;
+  const gesture = new ZoomGesture();
+  input.onZoom = (delta, fresh, discrete) => {
+    const min = input.minDistance, max = input.maxDistance;
+    const stops = discrete ? [min, 0.8, 1, 1.22, max] : undefined;
+    input.zoomTo(gesture.request({ min, max }, input.requestedDistance, delta, fresh, 0.78, stops));
+  };
   let focus: InteriorFocus | undefined, hover: number | undefined;
   let stack: Mesh[] | undefined, plan: Mesh | undefined, bridge: ReturnType<typeof bridgeModel> | undefined;
   let tags: Tag[] = [];
@@ -224,14 +231,15 @@ export function interiorView(
     if (focus !== f) switchLevel(f, reduced, state.load);
     else if (plan && occupancy !== state.load && (f.level === 'deck' || f.level === 'room'))
       updateBays(plan, f, state.load);
-    if (input.requestedDistance < input.minDistance - 1e-5) {
+    const crossing = gesture.take(input.distance, input.requestedDistance);
+    if (crossing === 'near') {
       const deeper = closer(f, hover);
       if (deeper) {
         go(deeper);
         return true;
       }
     }
-    if (input.requestedDistance > input.maxDistance + 1e-5) {
+    if (crossing === 'far') {
       go(parentOf(f));
       return true;
     }

@@ -4,7 +4,7 @@ import { PD_RANGE } from '../lib/flight/defense';
 import { MISSILE_RANGE } from '../lib/flight/missile';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import { BATTERIES } from '../lib/flight/shipyard';
-import { dialRadius, HULL_RANGE, rings, smooth, tacticalStep, tacticalProjection, toward } from './ship-tactical';
+import { dialRadius, HULL_RANGE, rings, smooth, tacticalProjection, toward } from './ship-tactical';
 import { overheadPose, shipOrbit, hullPose, screenDirection } from './ship-transit';
 
 it('fits all five systems around Aurora at the default logarithmic scale', () => {
@@ -116,15 +116,4 @@ it('projects every tilted contact onto the same plane as the orbit camera', () =
         expect(arrow.y).toBeCloseTo(-bow.y, 8);
       }
     }
-});
-
-it('steps both ways over the equipment ranges and includes a larger rendezvous fit once', () => {
-  const large = PULSE_RANGE * 3;
-  const steps = [HULL_RANGE, ...rings.map((r) => r.km).reverse(), large];
-  for (let i = 1; i < steps.length; i++) {
-    expect(tacticalStep(Math.exp(Math.log(steps[i - 1])), true, large)).toBe(steps[i]);
-    expect(tacticalStep(Math.exp(Math.log(steps[i])), false, large)).toBe(steps[i - 1]);
-  }
-  expect(tacticalStep(PULSE_RANGE, true, PULSE_RANGE)).toBeGreaterThan(1.9 * PULSE_RANGE);
-  expect(tacticalStep(large, true, large)).toBeGreaterThan(1.9 * large);
 });
