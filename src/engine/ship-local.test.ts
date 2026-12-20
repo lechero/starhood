@@ -14,6 +14,8 @@ import { supportRadius } from './facilities';
 import { localFrame, orbitScale } from './ship-local';
 import { OrbitalPorts } from './ship-ports';
 import { berthTrail, bodyTrack } from './ship-tracks';
+import { tacticalContacts, tacticalProjection, trafficTracks } from './ship-tactical';
+import { openExchange, rollMarkets, shiftMs } from '../lib/flight/ship-economy';
 
 function setup(belt = false) {
   const sim = new FlightSimulation(belt ? livingSol : sol, 'earth', J2000);
@@ -26,6 +28,24 @@ function setup(belt = false) {
   };
   return { sim, at };
 }
+
+it('ends each freight approach at the moving pier and preserves actionable contacts beyond the dial', () => {
+  const { at } = setup();
+  const live = { exchange: rollMarkets(openExchange(), 0), now: shiftMs / 2, assigned: false };
+  for (const time of [0, 3500, 10000]) {
+    const s = at(time);
+    const lane = trafficTracks(s, live)!;
+    expect(lane.approach!(1)).toEqual(lane.tracks.find((t) => t.body.name === 'Crown Pier')!.relative);
+    const contacts = tacticalContacts(tacticalProjection(160, 400, 0.2, 0), s, false, lane.tracks);
+    for (const id of ['distress', 'freighter', 'station/earth/13']) {
+      const contact = contacts.find((c) => c.id === id)!;
+      expect(contact.edge).toBeDefined();
+      expect(contact.p.km).toBeCloseTo(norm(lane.tracks.find((t) => t.inspect === id)!.relative));
+    }
+    const quiet = trafficTracks(s, { ...live, exchange: { ...live.exchange, aided: { gateway: 0 } } })!;
+    expect(quiet.tracks.map((t) => t.inspect)).toEqual(['station/earth/12', 'station/earth/13', 'freighter']);
+  }
+});
 
 it('keeps projected orbits shrinking all the way from station scale to a wide transfer', () => {
   const s = setup().at(0);
@@ -137,31 +157,42 @@ it('keeps the hull on its orbital bearing as the station ring shrinks', () => {
   }
 });
 
-it.each(['earth', 'moon', 'ceres', 'pallas', 'vesta', 'psyche'])(
-  'keeps %s support facilities on a slower ring outside the eight transfer slots',
-  (id) => {
-    const { at } = setup(true);
-    const frame = (t: number) => localFrame(at(t), 600, 400, 1, 0, id);
-    const first = frame(0);
-    for (const [i, slot] of first.ring.slots.entries()) {
-      expect(first.facilities.find(({ port }) => port.slot === i)!.offset).toBe(slot);
-    }
-    const outer = first.facilities.filter(({ port }) => (port.slot ?? 0) >= 8);
-    expect(outer).toHaveLength(id === 'earth' ? 4 : id === 'moon' ? 2 : 3);
-    for (const p of outer) expect(norm(p.offset)).toBeCloseTo(first.ring.radius * supportRadius, 4);
-    const later = frame(first.ring.period * supportRadius ** 1.5);
-    const next = later.facilities.find(({ port }) => port.slot === 8)!;
-    expect(norm(subtract(outer[0].offset, next.offset))).toBeLessThan(0.0001);
-    expect(norm(subtract(first.ring.slots[0], later.ring.slots[0]))).toBeGreaterThan(100);
-  },
-);
+it.each([
+  'earth',
+  'moon',
+  'mercury',
+  'venus',
+  'mars',
+  'jupiter',
+  'saturn',
+  'uranus',
+  'neptune',
+  'ceres',
+  'pallas',
+  'vesta',
+  'psyche',
+])('keeps %s support facilities on a slower ring outside the eight transfer slots', (id) => {
+  const { at } = setup(true);
+  const frame = (t: number) => localFrame(at(t), 600, 400, 1, 0, id);
+  const first = frame(0);
+  for (const [i, slot] of first.ring.slots.entries()) {
+    expect(first.facilities.find(({ port }) => port.slot === i)!.offset).toBe(slot);
+  }
+  const outer = first.facilities.filter(({ port }) => (port.slot ?? 0) >= 8);
+  expect(outer).toHaveLength(id === 'earth' ? 6 : id === 'moon' ? 4 : first.ring.host.kind === 'planet' ? 2 : 3);
+  for (const p of outer) expect(norm(p.offset)).toBeCloseTo(first.ring.radius * supportRadius, 4);
+  const later = frame(first.ring.period * supportRadius ** 1.5);
+  const next = later.facilities.find(({ port }) => port.slot === 8)!;
+  expect(norm(subtract(outer[0].offset, next.offset))).toBeLessThan(0.0001);
+  expect(norm(subtract(first.ring.slots[0], later.ring.slots[0]))).toBeGreaterThan(100);
+});
 
 it('tracks the five fleet contacts independently around Earth without taking a berth or following Aurora', () => {
   const { at } = setup();
   const around = (t: number, id = 'earth') => localFrame(at(t), 390, 540, 1, 1, id);
   const start = around(0);
   expect(start.fleet.map((c) => c.ship.name)).toEqual(['Avendahl', 'Ton-Emora', 'Karuzara', 'Vigil', 'Wayfarer']);
-  expect(start.facilities).toHaveLength(13);
+  expect(start.facilities).toHaveLength(15);
   expect(around(100, 'moon').fleet).toEqual([]);
   expect(around(100, 'mars').fleet).toEqual([]);
   for (const [index, c] of start.fleet.entries()) {

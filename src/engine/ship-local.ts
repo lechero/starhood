@@ -430,15 +430,19 @@ export function drawLocal(
       const yard = hasModule(p.port, 'slips') || hasModule(p.port, 'cradle');
       const color = selected
         ? mint
-        : mine?.slot === p.slot
-          ? '#' + mine.color.toString(16)
-          : yard
-            ? amber
-            : design === 'research'
-              ? '#d8afff'
-              : design === 'depot'
-                ? '#75e5c2'
-                : '#c8ddf5';
+        : design === 'rescue'
+          ? '#ff9186'
+          : design === 'logistics'
+            ? '#ffca80'
+            : mine?.slot === p.slot
+              ? '#' + mine.color.toString(16)
+              : yard
+                ? amber
+                : design === 'research'
+                  ? '#d8afff'
+                  : design === 'depot'
+                    ? '#75e5c2'
+                    : '#c8ddf5';
       hits.push({ id: facilityKey(p.port), x: p.x, y: p.y, w: 24, h: 24 });
       ctx.fillStyle = '#081526';
       ctx.strokeStyle = color;
@@ -450,6 +454,12 @@ export function drawLocal(
       if (yard) {
         for (const sign of [-1, 1]) ctx.fillRect(p.x + sign * 7 - 1, p.y - 6, 2, 12);
       } else if (design === 'research') arc(p, 7, color);
+      else if (design === 'rescue') {
+        ctx.fillRect(p.x - 1.5, p.y - 7, 3, 14);
+        ctx.fillRect(p.x - 7, p.y - 1.5, 14, 3);
+      } else if (design === 'logistics') {
+        for (const sign of [-1, 1]) ctx.fillRect(p.x - 6, p.y + sign * 5 - 1, 12, 2);
+      }
       if (mine && mine.slot === p.slot) arc(p, 14, '#' + mine.color.toString(16));
       if (selected) arc(p, 10, mint);
     }

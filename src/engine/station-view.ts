@@ -4,7 +4,9 @@ import { metresPerUnit } from './aurora/shell';
 import { explorerGeometry } from './aurora/fittings';
 import { auroraMaterial } from './aurora/mesh';
 import type { ShiftView } from './mining-shift';
-import { makeStation, stationReference } from './orbital-station';
+import { makeStation, stationReference, stationScale } from './orbital-station';
+import { hasModule } from './facilities';
+import { mammothGeometry, binGeometry } from './mining-vessels';
 import type { OrbitalContact, Detail, FieldTest } from './capitals';
 import { inspectionPose, makeCapital } from './capital-model';
 import type { DeckStatus } from './ship-ports';
@@ -13,6 +15,41 @@ import { planet } from './ship-worlds';
 import { createSky } from './sky';
 import { makeGlowTexture } from './textures';
 import type { InteriorFrame } from './aurora/interior/view';
+
+// A pier lighter shuttles containers between the warehouse and the cranes.
+// The long-haul freighter on the dial remains outside until the market tick.
+function makeLighter() {
+  const paint = auroraMaterial();
+  const ship = new Mesh(mammothGeometry(), paint);
+  const bin = binGeometry(0xffaa4d);
+  for (const side of [-1, 1])
+    for (const bay of [-1, 0, 1]) {
+      const cargo = new Mesh(bin, paint);
+      cargo.position.set(11 * bay, 7 * side, 1.24);
+      ship.add(cargo);
+    }
+  ship.rotation.z = -Math.PI / 2;
+  let time = 0;
+  return {
+    ship,
+    move(scale: number, dt: number) {
+      time += dt;
+      const progress = 0.5 + 0.5 * Math.cos((time * Math.PI) / 18);
+      ship.scale.setScalar(1.7 * scale);
+      ship.position.set(
+        84 * scale,
+        21 + (284 + 194 * progress) * scale,
+        (87 + 46 * Math.sin(progress * Math.PI)) * scale,
+      );
+    },
+    dispose() {
+      ship.removeFromParent();
+      ship.geometry.dispose();
+      bin.dispose();
+      paint.dispose();
+    },
+  };
+}
 
 // Normalize each hull for inspection. Keep the orbital horizon in the
 // background while the user turns the model on the viewing table.
@@ -43,6 +80,7 @@ export function stationView(
   const sphere = new Sphere(),
     shipBounds = new Sphere();
   const station = makeStation();
+  let lighter: ReturnType<typeof makeLighter> | undefined;
   station.mesh.scale.setScalar(0.001);
   station.mesh.updateMatrix();
   station.sunlight.set(-0.56, 0.69, 0.66).normalize();
@@ -83,6 +121,7 @@ export function stationView(
     }
     camera.aspect = rect.width / rect.height;
     if (reference) reference.visible = false;
+    if (lighter) lighter.ship.visible = false;
     station.mesh.visible = !('hull' in port);
     if (capital && capital.root.name !== port.name) {
       capital.dispose();
@@ -133,6 +172,15 @@ export function stationView(
     } else {
       const compare = detail === 'Scale';
       station.show(port, compare);
+      if (hasModule(port, 'gantry')) {
+        if (!lighter) {
+          lighter = makeLighter();
+          station.mesh.add(lighter.ship);
+        }
+        lighter.ship.visible = true;
+        lighter.move(stationScale(port), reduced ? 0 : dt);
+        animated = !reduced;
+      }
       const geometry = station.mesh.geometry;
       if (!geometry.boundingSphere) geometry.computeBoundingSphere();
       sphere.copy(geometry.boundingSphere!).applyMatrix4(station.mesh.matrix);
@@ -217,6 +265,7 @@ export function stationView(
     dispose() {
       resize.disconnect();
       input.dispose();
+      lighter?.dispose();
       station.dispose();
       reference?.geometry.dispose();
       reference?.material.dispose();

@@ -80,7 +80,7 @@ export class ShipSession {
     const berth = this.berth;
     if (!berth || this.nav.forecasting || !facilitiesFor(berth.id).some((p) => p.slot === offer.issuer.slot))
       return false;
-    const next = acceptJob(this.jobs, offer, berth.id);
+    const next = acceptJob(this.jobs, offer, berth.id, this.fleet.exchange);
     if (next === this.jobs) return false;
     this.jobs = next;
     return true;

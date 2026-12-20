@@ -26,6 +26,8 @@ import { capitals, fighters, wingName, fleetKey, fleetFor, type OrbitalContact }
 import { orbitalPort, type Port } from '~/engine/ship-ports';
 import { assignment, posting, type Offer } from '~/lib/flight/ship-jobs';
 import { JobBoard } from './JobBoard';
+import { TrafficPanel } from './TrafficPanel';
+import { type Hub, localHub, manifest, rescued } from '~/lib/flight/ship-traffic';
 import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
 import { motionAt, referenceFrame, referenceName, speedReading } from '~/engine/ship-speed';
@@ -220,10 +222,27 @@ export function ShipDeck() {
   const [rates, setRates] = createSignal([1, 1]);
   const [dispatchOpen, setDispatchOpen] = createSignal(false);
   const [jobsAt, setJobsAt] = createSignal<Port>();
+  const [trafficTime, setTrafficTime] = createSignal(Date.now());
+  const [showTraffic, setShowTraffic] = createSignal(true);
+  const hub = createMemo(() => localHub(snapshot()?.orbit?.host.id ?? ''));
   const ledger = createMemo(() => snapshot()?.jobs);
   const mission = createMemo(() => ledger() && assignment(ledger()!));
   const jobLabel = () => (!mission() ? 'Jobs' : !mission()!.next ? 'Claim' : 'Mission');
+  const assignedCall = () =>
+    mission()?.kind === 'distress' && mission()?.issuer.id === hub()?.world ? mission()?.revision : undefined;
+  function showCall() {
+    const network = hub();
+    if (!network) return;
+    const port = facilitiesFor(network.world).find((p) => p.slot === network.slot);
+    if (assignedCall() === undefined && rescued(traffic().exchange, network.port)) return inspect(port);
+    showJobs(port);
+  }
+  function incoming(network: Hub | undefined = hub()) {
+    if (network)
+      openTrade(undefined, { port: network.port, source: manifest(network.port, traffic().exchange.shift).source });
+  }
   function showJobs(port?: Port) {
+    setTrafficTime(Date.now());
     setPanel(false);
     setOpen(false);
     setJobsAt(port ?? s().berth ?? s().destination?.port ?? facilitiesFor(s().reference)[0]);
@@ -243,10 +262,13 @@ export function ShipDeck() {
   }
   function jobAction(action: Offer | 'claim' | 'abandon') {
     settle();
-    if (action === 'claim') session.claim();
+    session.syncMarkets(Date.now());
+    let ok = true;
+    if (action === 'claim') ok = session.claim();
     else if (action === 'abandon') session.abandon();
-    else if (!preview() && !departure()) session.accept(action);
+    else ok = !preview() && !departure() && session.accept(action);
     commitFreight();
+    return ok;
   }
   function leaveBoard() {
     setJobsAt(undefined);
@@ -360,11 +382,12 @@ export function ShipDeck() {
     setTraffic(session.fleet);
     refresh();
   }
-  const [exchangeOpen, setExchangeOpen] = createSignal<{ asset?: Asset }>();
-  function openTrade(asset?: Asset) {
+  type Bid = Pick<TradeRoute, 'port' | 'source'>;
+  const [exchangeOpen, setExchangeOpen] = createSignal<{ asset?: Asset; bid?: Bid }>();
+  function openTrade(asset?: Asset, bid?: Bid) {
     setPanel(false);
     setMineOpen(false);
-    setExchangeOpen({ asset });
+    setExchangeOpen({ asset, bid });
   }
   function tradeAction(action: (fleet: Fleet) => Fleet) {
     settle();
@@ -725,6 +748,7 @@ export function ShipDeck() {
     }
     setSurface(false);
     view?.cancelZoom();
+    if (next === 'tactical') setTrafficTime(Date.now());
     setMode(next);
     setPanel(false);
     setDetailsOpen(false);
@@ -813,6 +837,10 @@ export function ShipDeck() {
         labels: tactical() ? layers.tactical.destination : labels(),
         belt: belt(),
         distantPorts: distantPorts(),
+        traffic:
+          showTraffic() && !preview() && tactical()
+            ? { exchange: traffic().exchange, now: trafficTime(), assigned: assignedCall() !== undefined }
+            : undefined,
         grid: layers[closeMode()].grid,
         stars: layers[closeMode()].stars,
         rendezvous: inspecting(),
@@ -908,6 +936,8 @@ export function ShipDeck() {
     wake();
   }
   function pickContact(id: string) {
+    if (id === 'distress') return showCall();
+    if (id === 'freighter') return incoming();
     if (id.startsWith('host/')) return focusHost(id.slice(5));
     if (navigating() && panel() === 'assist') {
       if (!beltSite(id)) adjustAssist({ body: id });
@@ -1110,10 +1140,24 @@ export function ShipDeck() {
     setPlant(session.systems);
     // Equipment ticks even while the course is held at the dock.
     const updateMarkets = () => {
-      if (session.syncMarkets(Date.now())) {
+      const now = Date.now();
+      if (session.syncMarkets(now)) {
         setTraffic(session.fleet);
         store.write(session, atMs);
       }
+      if (jobsAt() || tactical()) setTrafficTime(now);
+      if (
+        tactical() &&
+        hub() &&
+        showTraffic() &&
+        !formation() &&
+        !preview() &&
+        !facility() &&
+        !outpost() &&
+        !jobsAt() &&
+        !exchangeOpen()
+      )
+        wake();
     };
     const watch = window.setInterval(() => {
       if (document.hidden) return;
@@ -1278,6 +1322,7 @@ export function ShipDeck() {
           <TradeExchange
             shuttle={shuttle()}
             start={request().asset}
+            bid={request().bid}
             buy={install}
             sign={sign}
             dispatch={(route, id) => {
@@ -1287,6 +1332,7 @@ export function ShipDeck() {
             }}
             watch={(id) => {
               setExchangeOpen(undefined);
+              if (facility()) inspect();
               selectPetrel(id);
               watchShuttle(false, id);
             }}
@@ -1411,6 +1457,9 @@ export function ShipDeck() {
         <StationInspector
           visit={visit}
           jobs={showJobs}
+          exchange={traffic().exchange}
+          mission={mission()}
+          incoming={incoming}
           wing={plant().wing}
           berthed={canLaunch()}
           secured={secured(flights(), 'eagles')}
@@ -1530,6 +1579,24 @@ export function ShipDeck() {
           <StationOrbit status={s()} />
         </Show>
         <Show when={snapshot() && tactical() && !formation()}>
+          <Show when={!preview() && hub()}>
+            {(local) => (
+              <TrafficPanel
+                hub={local()}
+                fleet={traffic()}
+                now={trafficTime()}
+                assigned={assignedCall()}
+                signal={showCall}
+                market={incoming}
+                inspect={(slot) => inspect(facilitiesFor(local().world).find((p) => p.slot === slot))}
+                visible={showTraffic()}
+                toggle={() => {
+                  setShowTraffic((v) => !v);
+                  wake();
+                }}
+              />
+            )}
+          </Show>
           <div class="sd-tactical-key" role="group" aria-label="Weapon and sensor ranges">
             <button onClick={recenter} aria-label="Show all ranges from above" title="Top down · All ranges">
               <Glyph name="radar" size={15} /> <span>Overview</span>
@@ -2201,6 +2268,17 @@ export function ShipDeck() {
               </button>
               <Show when={panel() === 'ranges'}>
                 <div class="sd-ranges" role="group" aria-label="Fit range to view">
+                  <Show when={s().orbit && !preview()}>
+                    <button
+                      aria-pressed={showTraffic() ? 'true' : 'false'}
+                      onClick={() => {
+                        setShowTraffic((v) => !v);
+                        wake();
+                      }}
+                    >
+                      <Glyph name="signal" /> Local traffic <span>{showTraffic() ? 'On' : 'Off'}</span>
+                    </button>
+                  </Show>
                   <button
                     class="sd-distant"
                     aria-pressed={distantPorts() ? 'true' : 'false'}
@@ -2599,6 +2677,8 @@ export function ShipDeck() {
           {(port) => (
             <JobBoard
               initial={port()}
+              signal={localHub(port().id)?.slot === port().slot}
+              now={trafficTime()}
               status={s()}
               shuttle={shuttle()}
               canLaunch={canLaunch()}

@@ -12,15 +12,17 @@ import {
   claimFor,
 } from './ship-freight';
 import { type Fleet, inventory, freeSlots } from './ship-dispatch';
-import { recordEntry } from './ship-economy';
+import { recordEntry, type Exchange } from './ship-economy';
+import { cycleAt, incident, localHub, rescued, type Hub } from './ship-traffic';
 
-export const jobKinds = ['supply', 'courier', 'circuit', 'mining'] as const;
-export type JobKind = (typeof jobKinds)[number];
+export const jobKinds = ['supply', 'courier', 'circuit', 'mining', 'charter'] as const;
+type PostingKind = (typeof jobKinds)[number];
+export type JobKind = PostingKind | 'distress';
 const worlds = livingSol.bodies.filter(shipSite).map((b) => b.id);
 const count = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
 const issuer = v.object({
   id: v.picklist(worlds),
-  slot: v.nullable(v.pipe(count, v.maxValue(11))),
+  slot: v.nullable(v.pipe(count, v.maxValue(13))),
 });
 export type Issuer = v.InferOutput<typeof issuer>;
 type FreightStep = { kind: 'trade' | 'collect' | 'deliver'; source: Source; port: Market; pods: number; world: string };
@@ -32,15 +34,32 @@ const dock = (world: string): Objective => ({ kind: 'dock', world });
 
 // Commissions are deterministic per issuing berth. Only settling that posting
 // rotates it, so browsing other ports or restoring a flight can't reroll it.
-export function offerFor(port: Issuer, kind: JobKind, revision: number): Offer {
+export function offerFor(port: Issuer, kind: PostingKind, revision: number): Offer {
   const { id } = port;
   const seed = (port.slot === null ? 0 : port.slot + 1) + revision;
-  const market = id === 'mars' ? 'ares' : id === 'moon' ? 'selene' : 'gateway';
+  const market = localHub(id)?.port ?? 'gateway';
   const base = seed % 2 ? 'shackleton' : 'tranquility';
   const pods = 2 + (seed % 3);
   const steps: Objective[] = [];
   let reward: number;
   switch (kind) {
+    case 'charter': {
+      // Service the outbound terminal, then carry its orders to the next
+      // market and arrange a second shipment on arrival.
+      // Outlying stations trade through Gateway first, so their second
+      // shipment goes to a different market too.
+      const target = market === 'gateway' ? (seed % 2 ? 'mars' : 'moon') : 'earth';
+      const source = sources.find((s) => claimFor(s)?.id === id) ?? sources[(seed + 2) % sources.length];
+      steps.push({ kind: 'trade', world: id, source, port: market, pods }, dock(target), {
+        kind: 'trade',
+        world: target,
+        source: base,
+        port: localHub(target)!.port,
+        pods: 2,
+      });
+      reward = (target === 'mars' || id === 'mars' ? 4500 : 2400) + 200 * pods;
+      break;
+    }
     case 'supply': {
       const source = sources.find((s) => claimFor(s)?.id === id) ?? base;
       steps.push({ kind: 'trade', world: id, source, port: market, pods });
@@ -75,24 +94,54 @@ export function offerFor(port: Issuer, kind: JobKind, revision: number): Offer {
   return { issuer: { id, slot: port.slot }, kind, revision, steps, reward: reward + (seed % 8) * 25 };
 }
 
-const progress = v.object({ issuer, kind: v.picklist(jobKinds), step: count, amount: count });
+function relief(hub: Hub, cycle: number): Offer {
+  const { world, port, slot } = hub;
+  const { source, pods, reward } = incident(port, cycle);
+  return {
+    issuer: { id: world, slot },
+    kind: 'distress',
+    revision: cycle,
+    reward,
+    steps: [{ kind: 'trade', world, source, pods, port }],
+  };
+}
+
+export function distressCall(world: string, exchange: Exchange) {
+  const hub = localHub(world);
+  if (hub && !rescued(exchange, hub.port)) return relief(hub, cycleAt(exchange));
+}
+
+const progress = v.pipe(
+  v.object({
+    issuer,
+    kind: v.picklist([...jobKinds, 'distress']),
+    step: count,
+    amount: count,
+    cycle: v.optional(count),
+  }),
+  v.check((a) =>
+    a.kind === 'distress'
+      ? a.cycle !== undefined && localHub(a.issuer.id)?.slot === a.issuer.slot
+      : a.cycle === undefined,
+  ),
+);
 export type Assignment = v.InferOutput<typeof progress>;
 const ledger = v.object({
   active: v.optional(progress),
   completed: v.record(
-    v.pipe(v.string(), v.regex(/^[a-z]+\/(yard|[0-9]|1[01])\/(supply|courier|circuit|mining)$/)),
+    v.pipe(v.string(), v.regex(/^[a-z]+\/(yard|[0-9]|1[0-3])\/(supply|courier|circuit|mining|charter|distress)$/)),
     count,
   ),
 });
 export type Jobs = v.InferOutput<typeof ledger>;
 export const emptyJobs = (): Jobs => ({ completed: {} });
-export function posting(jobs: Jobs, port: Issuer, kind: JobKind) {
+export function posting(jobs: Jobs, port: Issuer, kind: PostingKind) {
   return offerFor(port, kind, jobs.completed[key(port, kind)] ?? 0);
 }
 export function assignment(jobs: Jobs) {
   const a = jobs.active;
   if (!a) return;
-  const offer = posting(jobs, a.issuer, a.kind);
+  const offer = a.kind === 'distress' ? relief(localHub(a.issuer.id)!, a.cycle!) : posting(jobs, a.issuer, a.kind);
   return { ...offer, step: a.step, amount: a.amount, next: offer.steps[a.step] as Objective | undefined };
 }
 export function required(step: Objective) {
@@ -106,6 +155,8 @@ export const jobsSchema = v.pipe(
   }),
 );
 export function jobTitle(offer: Offer) {
+  if (offer.kind === 'distress') return incident(localHub(offer.issuer.id)!.port, offer.revision).title;
+  if (offer.kind === 'charter') return 'Trade relay';
   const end = offer.steps.at(-1)!;
   const world = end.world[0].toUpperCase() + end.world.slice(1);
   switch (end.kind) {
@@ -120,10 +171,15 @@ export function jobTitle(offer: Offer) {
   }
 }
 
-export function acceptJob(jobs: Jobs, offer: Offer, berth?: string): Jobs {
+export function acceptJob(jobs: Jobs, offer: Offer, berth?: string, exchange?: Exchange): Jobs {
   const { issuer, kind, revision } = offer;
-  if (jobs.active || issuer.id !== berth || posting(jobs, issuer, kind).revision !== revision) return jobs;
-  return { ...jobs, active: { issuer: { id: issuer.id, slot: issuer.slot }, kind, step: 0, amount: 0 } };
+  if (jobs.active || issuer.id !== berth) return jobs;
+  const current = kind === 'distress' ? exchange && distressCall(issuer.id, exchange) : posting(jobs, issuer, kind);
+  if (!current || current.issuer.slot !== issuer.slot || current.revision !== revision) return jobs;
+  return {
+    ...jobs,
+    active: { issuer: current.issuer, kind, step: 0, amount: 0, cycle: kind === 'distress' ? revision : undefined },
+  };
 }
 export function settleJob(jobs: Jobs, fleet: Fleet): { jobs: Jobs; fleet: Fleet } | undefined {
   const a = assignment(jobs);
@@ -131,12 +187,14 @@ export function settleJob(jobs: Jobs, fleet: Fleet): { jobs: Jobs; fleet: Fleet 
   // Station jobs and terminal contracts have separate completion counts,
   // but their bonuses are spendable from the same fleet account.
   const e = fleet.exchange;
+  const hub = a.kind === 'distress' && localHub(a.issuer.id);
   const exchange = recordEntry(
-    { ...e, rewards: e.rewards + a.reward },
+    { ...e, rewards: e.rewards + a.reward, aided: hub ? { ...e.aided, [hub.port]: a.revision } : e.aided },
     { kind: 'Bonus', text: 'Station mission · ' + jobTitle(a), change: a.reward },
   );
+  const id = key(a.issuer, a.kind);
   return {
-    jobs: { completed: { ...jobs.completed, [key(a.issuer, a.kind)]: a.revision + 1 } },
+    jobs: { completed: { ...jobs.completed, [id]: (jobs.completed[id] ?? 0) + 1 } },
     fleet: { ...fleet, exchange },
   };
 }
@@ -151,7 +209,7 @@ type Event =
 export function recordWork(jobs: Jobs, event: Event): Jobs {
   const a = assignment(jobs),
     step = a?.next;
-  if (!a || !step || step.world !== event.world) return jobs;
+  if (!jobs.active || !a || !step || step.world !== event.world) return jobs;
   let quantity = 0;
   if (step.kind === 'dock' && event.kind === 'dock') {
     // A freighter can divert or sell cargo en route. Only sign off the
@@ -163,8 +221,7 @@ export function recordWork(jobs: Jobs, event: Event): Jobs {
         (n, f) => n + (f.at === 'aurora' && f.cargo?.source === load.source ? f.cargo.pods : 0),
         stowed,
       );
-      if (aboard < load.pods)
-        return { ...jobs, active: { issuer: a.issuer, kind: a.kind, step: a.step - 1, amount: stowed } };
+      if (aboard < load.pods) return { ...jobs, active: { ...jobs.active, step: a.step - 1, amount: stowed } };
     }
     quantity = 1;
   }
@@ -185,7 +242,7 @@ export function recordWork(jobs: Jobs, event: Event): Jobs {
   const done = amount >= required(step);
   return {
     ...jobs,
-    active: { issuer: a.issuer, kind: a.kind, step: a.step + Number(done), amount: done ? 0 : amount },
+    active: { ...jobs.active, step: a.step + Number(done), amount: done ? 0 : amount },
   };
 }
 

@@ -4,15 +4,27 @@ import { designFor, designs, facilitiesFor, facilityKey } from '~/engine/facilit
 import { stopName } from '~/engine/outposts/route';
 import type { Port } from '~/engine/ship-ports';
 import type { ShipSession } from '~/engine/ship-session';
-import { assignment, jobKinds, jobRoute, jobTitle, posting, type Offer, type Objective } from '~/lib/flight/ship-jobs';
+import {
+  assignment,
+  distressCall,
+  jobKinds,
+  jobRoute,
+  jobTitle,
+  posting,
+  type Offer,
+  type Objective,
+} from '~/lib/flight/ship-jobs';
+import { incident, localHub, trafficClock } from '~/lib/flight/ship-traffic';
 import { callSign, petrels, type Fleet, type Petrel } from '~/lib/flight/ship-dispatch';
 import { portQuote } from '~/lib/flight/ship-economy';
 import { away, podKg, suppliers, type TradeRoute } from '~/lib/flight/ship-freight';
 import { beltSite } from '~/lib/flight/ship-belt';
 import { survey } from '~/lib/flight/ship-mining';
-import { cr, type ShuttleControls } from './FreightPanel';
+import { cr, countdown, type ShuttleControls } from './FreightPanel';
 
 const categories = {
+  distress: { name: 'Distress call', icon: 'signal' },
+  charter: { name: 'Charter', icon: 'orbit' },
   supply: { name: 'Supply run', icon: 'rocket' },
   courier: { name: 'Courier', icon: 'ship' },
   circuit: { name: 'Supply chain', icon: 'route' },
@@ -33,6 +45,8 @@ function instruction(step: Objective) {
   return 'Ship ' + load + ' from ' + stopName(step.source) + ' to ' + stopName(step.port);
 }
 const dispatches = {
+  rescue: 'emergency response plans',
+  logistics: 'freight manifests',
   shipyard: 'hull assembly plans',
   drydock: 'engine repair records',
   terminal: 'customs manifests',
@@ -45,6 +59,17 @@ const dispatches = {
 };
 function brief(offer: Offer, issuer: Port, fleet: Fleet) {
   const last = offer.steps.at(-1)!;
+  if (offer.kind === 'distress') {
+    const hub = localHub(issuer.id)!;
+    return (
+      hub.rescue +
+      ' · ' +
+      incident(hub.port, offer.revision).reason +
+      ' Send a Petrel to the local terminal for handoff.'
+    );
+  }
+  if (offer.kind === 'charter')
+    return 'Supply two markets on one charter. Recover your Petrel before departing. Both sales earn trade profit on top of the charter fee.';
   if (last.kind === 'trade') {
     const profit = portQuote(fleet, { ...last, own: false }, last.port).net;
     return (
@@ -79,11 +104,13 @@ function brief(offer: Offer, issuer: Port, fleet: Fleet) {
 
 export function JobBoard(props: {
   initial: Port;
+  signal: boolean;
+  now: number;
   status: ReturnType<ShipSession['snapshot']>;
   shuttle: ShuttleControls;
   canLaunch: boolean;
   preview: boolean;
-  action: (action: Offer | 'claim' | 'abandon') => void;
+  action: (action: Offer | 'claim' | 'abandon') => boolean;
   plot: (id: string) => void;
   mine: () => void;
   fly: (id: Petrel, route?: TradeRoute) => void;
@@ -93,18 +120,27 @@ export function JobBoard(props: {
   const [port, choose] = createSignal<Port>(() => props.initial);
   const jobs = createMemo(() => props.status.jobs);
   const active = createMemo(() => assignment(jobs()));
-  const [tracking, track] = createSignal(() => !!active());
+  const [tracking, track] = createSignal(
+    () => !!active() && (!props.signal || (active()?.kind === 'distress' && active()?.issuer.id === props.initial.id)),
+  );
   const [confirm, ask] = createSignal(false);
   const [paid, receipt] = createSignal(0);
-  const [selected, select] = createSignal<Offer['kind']>('supply');
-  const offers = createMemo(() => jobKinds.map((kind) => posting(jobs(), port(), kind)));
+  const [expired, setExpired] = createSignal(false);
+  const [selected, select] = createSignal<Offer['kind']>(() => (props.signal ? 'distress' : 'supply'));
+  const exchange = createMemo(() => props.shuttle.fleet.exchange);
+  const offers = createMemo(() => {
+    const standard = jobKinds.map((kind) => posting(jobs(), port(), kind));
+    const call = distressCall(port().id, exchange());
+    return call ? [call, ...standard] : standard;
+  });
   const current = () => (tracking() ? active() : undefined);
-  const offer = () => current() ?? offers().find((o) => o.kind === selected())!;
+  const offer = () => current() ?? offers().find((o) => o.kind === selected()) ?? offers()[0];
   const issuer = createMemo(() => {
     const { id, slot } = offer().issuer;
     return facilitiesFor(id).find((p) => p.slot === slot) ?? port();
   });
   const stations = createMemo(() => facilitiesFor(port().id));
+  const board = () => (current() ? issuer() : port());
   const next = () => current()?.next;
   const destination = () => next()?.world ?? issuer().id;
   const fleet = () => props.shuttle.fleet;
@@ -122,12 +158,17 @@ export function JobBoard(props: {
     track(value);
   }
   function accept() {
-    props.action(offer());
+    if (!props.action(offer())) {
+      setExpired(true);
+      return;
+    }
+    setExpired(false);
     showActive(true);
   }
   function claim() {
     const reward = offer().reward;
-    props.action('claim');
+    if (!props.action('claim')) return;
+    select('supply');
     showActive(false);
     receipt(reward);
   }
@@ -153,7 +194,7 @@ export function JobBoard(props: {
       if (awayId !== undefined) return { text: 'Track ' + callSign(awayId), run: () => props.fly(awayId) };
       return { text: 'Plot course to ' + world(host), run: () => props.plot(destination()) };
     }
-    if (!step) return { text: 'Accept mission', run: accept };
+    if (!step) return { text: offer().kind === 'distress' ? 'Answer distress call' : 'Accept mission', run: accept };
     if (step.kind === 'mine') return { text: 'Manage mining rig', run: props.mine };
     const busy = petrels.find((id) => {
       const r = fleet().shuttles[id].route;
@@ -187,7 +228,7 @@ export function JobBoard(props: {
             <Glyph name="jobs" /> Station job board
           </small>
           <h2>
-            {issuer().name}
+            {board().name}
             <Show when={!current()}>
               <Glyph name="down" size={17} />
               <select
@@ -195,6 +236,8 @@ export function JobBoard(props: {
                 value={facilityKey(port())}
                 onChange={(e) => {
                   choose(stations().find((p) => facilityKey(p) === e.currentTarget.value)!);
+                  select('supply');
+                  setExpired(false);
                   receipt(0);
                 }}
               >
@@ -203,7 +246,7 @@ export function JobBoard(props: {
             </Show>
           </h2>
           <p>
-            {world(issuer().id)} · {designs[designFor(issuer())].name}
+            {world(board().id)} · {designs[designFor(board())].name}
           </p>
         </div>
         <button class="jb-close" aria-label="Close job board" onClick={() => dialog.close()}>
@@ -233,11 +276,13 @@ export function JobBoard(props: {
             <For each={offers()} keyed={(o) => o.kind}>
               {(item) => (
                 <button
+                  data-sos={item().kind === 'distress'}
                   onClick={() => {
                     select(item().kind);
+                    setExpired(false);
                     receipt(0);
                   }}
-                  aria-pressed={selected() === item().kind ? 'true' : 'false'}
+                  aria-pressed={offer().kind === item().kind ? 'true' : 'false'}
                 >
                   <Glyph name={categories[item().kind].icon} size={19} />
                   <span>
@@ -247,6 +292,7 @@ export function JobBoard(props: {
                   <em>
                     {active()?.kind === item().kind &&
                     active()?.issuer.id === item().issuer.id &&
+                    active()?.revision === item().revision &&
                     active()?.issuer.slot === item().issuer.slot
                       ? 'Active'
                       : cr(item().reward)}
@@ -256,13 +302,28 @@ export function JobBoard(props: {
             </For>
           </div>
         </Show>
-        <article>
+        <article data-sos={offer().kind === 'distress'}>
           <div class="jb-pay">
             <small>{current() ? (next() ? 'In progress' : 'Completed') : categories[offer().kind].name}</small>
             <strong>+{cr(offer().reward)}</strong>
           </div>
           <h3>{jobTitle(offer())}</h3>
           <p>{brief(offer(), issuer(), fleet())}</p>
+          <Show when={offer().kind === 'distress'}>
+            <p class="jb-call">
+              <Glyph name="signal" size={16} />{' '}
+              {current()
+                ? next()
+                  ? 'Response assigned · Reward locked'
+                  : 'Delivery confirmed · Claim your reward'
+                : 'Open for ' +
+                  countdown(trafficClock(exchange(), props.now).callSeconds) +
+                  ' · Accept to lock the reward'}
+            </p>
+          </Show>
+          <Show when={expired()}>
+            <p role="status">Posting changed. Check the latest terms.</p>
+          </Show>
           <ol>
             <For each={offer().steps} keyed={false}>
               {(step, i) => (

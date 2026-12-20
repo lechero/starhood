@@ -115,3 +115,20 @@
   .jb-board li {font-size:12px;padding:8px 0;}
   .jb-board footer button {font-size:13px;}
 }
+
+.jb-list button[data-sos] {background:#391e29;border-color:#ff867249;}
+.jb-list button[data-sos][aria-pressed=true] {border-color:#ff9482;background:#492630;}
+.jb-list button[data-sos] :is(svg,small),.jb-board article[data-sos] .jb-pay small,.jb-board .jb-call {color:#ff9e92;}
+.jb-board .jb-call {display:flex;align-items:center;gap:7px;font:500 12px var(--font-sans);}
+.jb-board .jb-call svg {flex:none;}
+@media (min-width:701px) {
+  .jb-list button {min-height:62px;padding:9px 10px;}
+}
+@media (max-width:700px) {
+  .jb-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;}
+  .jb-list button {padding:6px 8px;gap:0;display:grid;min-height:54px;background:#0c1a2a;align-content:center;}
+  .jb-list button>svg {display:none;}
+  .jb-list button span {line-height:1.28;}
+  .jb-list button em {font-size:10px;margin:2px 0 0;}
+  .jb-list button small {font-size:8px;}
+}

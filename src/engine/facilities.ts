@@ -2,10 +2,21 @@ import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { orbitalPort, type Port, type DeckStatus } from './ship-ports';
 import { subtract } from '../lib/flight/propagator';
+import { hubs } from '../lib/flight/ship-traffic';
 
 // Hull kits are independent of the transfer solver's eight numbered slots.
 // Change the module recipe once or select another design for a single berth.
 export const designs = {
+  rescue: {
+    name: 'Rescue station',
+    role: 'Emergency coordination, isolation wards and rapid response launches.',
+    modules: ['wards', 'solar'],
+  },
+  logistics: {
+    name: 'Freight pier',
+    role: 'Inbound freighter control, bonded warehouses and automated cargo handling.',
+    modules: ['containers', 'gantry'],
+  },
   mining: {
     name: 'Mining port',
     role: 'Ore collection, refining and transfers for belt crews.',
@@ -86,14 +97,57 @@ const networks: Record<string, Network> = {
       { name: 'Far Side', design: 'research', color: 0xc2adff },
     ],
   },
-  mercury: { slots: ['relay', 'depot', 'research', 'terminal'] },
-  venus: { slots: ['habitat', 'research', 'relay', 'depot'] },
+  mercury: {
+    slots: ['relay', 'depot', 'research', 'terminal'],
+    support: [
+      { name: 'Daybreak', design: 'research', color: 0xffbb60 },
+      { name: 'Kiln Point', design: 'foundry', color: 0xff885c },
+    ],
+  },
+  venus: {
+    slots: ['habitat', 'research', 'relay', 'depot'],
+    support: [
+      { name: 'Vesper Reach', design: 'habitat', color: 0xf9a788 },
+      { name: 'Ishtar Pier', design: 'logistics', color: 0xffc963 },
+    ],
+  },
   mars: { slots: ['terminal', 'habitat', 'depot', 'shipyard', 'research', 'depot', 'relay', 'drydock'] },
-  jupiter: { slots: ['depot', 'relay', 'terminal', 'research'] },
-  saturn: { slots: ['habitat', 'terminal', 'relay', 'shipyard'] },
-  uranus: { slots: ['relay', 'research', 'depot', 'relay'] },
-  neptune: { slots: ['depot', 'relay', 'research', 'drydock'] },
+  jupiter: {
+    slots: ['depot', 'relay', 'terminal', 'research'],
+    support: [
+      { name: 'Io Forge', design: 'foundry', color: 0xff9556 },
+      { name: 'Amalthea', design: 'logistics', color: 0xffcd6b },
+    ],
+  },
+  saturn: {
+    slots: ['habitat', 'terminal', 'relay', 'shipyard'],
+    support: [
+      { name: 'Cassini Yard', design: 'drydock', color: 0x8ddbef },
+      { name: 'Shepherd', design: 'habitat', color: 0x91edc6 },
+    ],
+  },
+  uranus: {
+    slots: ['relay', 'research', 'depot', 'relay'],
+    support: [
+      { name: 'Miranda Quay', design: 'logistics', color: 0x7cead5 },
+      { name: 'Ariel Array', design: 'research', color: 0xa28bff },
+    ],
+  },
+  neptune: {
+    slots: ['depot', 'relay', 'research', 'drydock'],
+    support: [
+      { name: 'Nereid Lab', design: 'research', color: 0x93d9ff },
+      { name: 'Proteus', design: 'depot', color: 0x65efbd },
+    ],
+  },
 };
+for (const hub of hubs) {
+  const support = (networks[hub.world].support ??= []);
+  support.push(
+    { name: hub.rescue, design: 'rescue', color: 0xff6875 },
+    { name: hub.pier, design: 'logistics', color: 0xffbd62 },
+  );
+}
 export function designFor(port: Port): Design {
   const network = networks[port.id];
   if (port.type === 'mining') return 'mining';

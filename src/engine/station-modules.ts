@@ -31,6 +31,54 @@ const sides = [-1, 1];
 // add-ons run away from the visitor along the local +Y service spine.
 export function attachModules(port: Port, ring: number, { box, barrel, hoop }: Tools, reserveSlip = false) {
   const accent = port.color;
+  if (hasModule(port, 'wards')) {
+    // Radial isolation wards with a clear approach to each rescue capsule.
+    hoop(116, 288, 6, steel);
+    hoop(116, 282, 1.8, ice, 1.4);
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3,
+        x = Math.cos(a),
+        z = Math.sin(a);
+      box(x * 80, 288, z * 80, 120, 14, 20, trimBlue, a);
+      barrel(x * 119, 291, z * 119, 23, 130, alloy);
+      for (const y of [236, 262, 316, 346]) barrel(x * 119, y, z * 119, 24, 7, y === 236 ? accent : steel);
+      barrel(x * 119, 224, z * 119, 18, 6, dark);
+      barrel(x * 119, 219, z * 119, 12, 5, ice, 1.3);
+      box(x * 142, 291, z * 142, 3, 44, 32, accent, a);
+      // White life signs on red, with guide lights facing the landing field.
+      box(x * 144, 291, z * 144, 2, 24, 6, alloy, a, 0.65);
+      box(x * 144, 291, z * 144, 2, 6, 24, alloy, a, 0.65);
+      barrel(x * 119, 358, z * 119, 8, 7, red, 1.9);
+    }
+    barrel(0, 346, 0, 29, 100, steel);
+    for (const y of [329, 352, 375]) hoop(31, y, 3, accent, 1);
+    barrel(0, 410, 0, 5, 35, alloy);
+    barrel(0, 430, 0, 6, 8, red, 2);
+  }
+  if (hasModule(port, 'gantry')) {
+    // Elevated freight spine with twin moving-crane rails and lit loading docks.
+    box(0, 435, 0, 30, 310, 24, steel);
+    for (const y of [401, 551]) {
+      box(0, y, 0, 338, 18, 18, trimBlue);
+      for (const s of sides) {
+        box(s * 156, y, 0, 22, 32, 142, alloy);
+        for (const z of [-65, 65]) {
+          box(s * 156, 483, z, 11, 214, 11, accent);
+          box(s * 156, 483, z * 1.1, 5, 213, 3, ice, 0, 1.2);
+          box(s * 156, y, z, 24, 32, 16, dark);
+        }
+      }
+    }
+    for (const s of sides) {
+      const y = 476 + 23 * s;
+      box(s * 98, y, 66, 130, 26, 12, amber);
+      box(s * 84, y, 46, 16, 10, 42, steel);
+      for (let j = 0; j < 3; j++) {
+        box(s * 85, y + 26 * (j - 1), 0, 58, 24, 46, j === 1 ? accent : alloy);
+        box(s * 85, y + 26 * (j - 1), 24, 43, 5, 3, dark);
+      }
+    }
+  }
   if (hasModule(port, 'slips')) {
     box(0, 318, 0, 440, 29, 25, steel);
     box(0, 318, 0, 446, 19, 12, amber);

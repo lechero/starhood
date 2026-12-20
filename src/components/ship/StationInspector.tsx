@@ -20,9 +20,16 @@ import {
 } from '~/engine/capitals';
 import type { DeckStatus, Port } from '~/engine/ship-ports';
 import type { stationView } from '~/engine/station-view';
+import { type Hub, localHub, manifest, rescued, cycleAt, incident } from '~/lib/flight/ship-traffic';
+import type { Exchange } from '~/lib/flight/ship-economy';
+import type { Offer } from '~/lib/flight/ship-jobs';
+import { suppliers } from '~/lib/flight/ship-freight';
 
 export function StationInspector(props: {
   jobs: (port: Port) => void;
+  exchange: Exchange;
+  mission?: Offer;
+  incoming: (hub: Hub) => void;
   port: OrbitalContact;
   visit: (site: Site) => void;
   status: DeckStatus;
@@ -140,6 +147,19 @@ export function StationInspector(props: {
     else props.sortie();
   }
   const slot = () => ('slot' in props.port ? props.port.slot : undefined);
+  const hub = createMemo(() => localHub(host()));
+  const shipment = createMemo(() => {
+    const h = hub();
+    if (h && slot() === h.slot + 1) return { hub: h, ...manifest(h.port, props.exchange.shift) };
+  });
+  const signal = createMemo(() => {
+    const h = hub();
+    if (!h || slot() !== h.slot) return;
+    const a = props.mission;
+    if (a?.kind === 'distress' && a.issuer.id === host()) return 'Assigned · ' + incident(h.port, a.revision).title;
+    if (rescued(props.exchange, h.port)) return 'All clear · Station jobs';
+    return 'SOS · ' + incident(h.port, cycleAt(props.exchange)).title;
+  });
   const outer = () => (slot() ?? 0) >= 8;
   const body = () => props.status.bodies.find((site) => site.body.id === host())!.body;
   const altitude = () =>
@@ -380,8 +400,16 @@ export function StationInspector(props: {
                 if (!('hull' in props.port)) props.jobs(props.port);
               }}
             >
-              <Glyph name="jobs" /> Station job board <Glyph name="right" />
+              <Glyph name={signal() ? 'signal' : 'jobs'} /> {signal() ?? 'Station job board'} <Glyph name="right" />
             </button>
+            <Show when={shipment()}>
+              {(cargo) => (
+                <button class="jb-link" onClick={() => props.incoming(cargo().hub)}>
+                  <Glyph name="ship" /> {cargo().hub.line} · {cargo().kg} kg{' '}
+                  {suppliers[cargo().source].goods.toLowerCase()} <Glyph name="right" />
+                </button>
+              )}
+            </Show>
           </Show>
           <p>
             {'hull' in props.port

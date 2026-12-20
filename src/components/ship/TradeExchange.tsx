@@ -32,7 +32,8 @@ import {
   type Asset,
   type Purchase,
 } from '~/lib/flight/ship-upgrades';
-import { cr, type ShuttleControls } from './FreightPanel';
+import { cr, countdown, type ShuttleControls } from './FreightPanel';
+import { manifest } from '~/lib/flight/ship-traffic';
 import './exchange.css';
 
 const tabs = ['Markets', 'Contracts', 'Upgrades', 'Ledger'] as const;
@@ -42,6 +43,7 @@ const kg = (n: number) => n.toLocaleString('en-US') + ' kg';
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
 const spread = (bid: number, base: number) => Math.round((100 * (bid - base)) / base);
 type Desk = {
+  bid?: Pick<TradeRoute, 'port' | 'source'>;
   shuttle: ShuttleControls;
   start?: Asset;
   buy: (p: Purchase) => boolean;
@@ -109,10 +111,11 @@ function Send(props: Orders & { source: Source; port: Market; remaining: number 
   );
 }
 
-function Markets(props: Orders) {
+function Markets(props: Orders & Pick<Desk, 'bid'>) {
   let detail!: HTMLElement;
-  const [source, pick] = createSignal<Source>('driver');
-  const [port, choose] = createSignal<Market>('selene');
+  const [source, pick] = createSignal<Source>(() => props.bid?.source ?? 'driver');
+  const [port, choose] = createSignal<Market>(() => props.bid?.port ?? 'selene');
+  const arrival = () => manifest(port(), props.fleet.exchange.shift);
   const data = () => marketAt(props.fleet, source(), port());
   const scale = () => Math.max(data().demand, data().supply);
   const quote = () => portQuote(props.fleet, { source: source(), pods: capacity, own: false }, port());
@@ -203,6 +206,15 @@ function Markets(props: Orders) {
             {gap() === 0 ? 'Balanced' : kg(Math.abs(gap())) + (gap() > 0 ? ' short' : ' surplus')} ·{' '}
             {kg(data().inbound)} unloading
           </p>
+          <Show when={data().emergency}>
+            <p class="ex-emergency">Distress call · {kg(data().emergency)} extra demand</p>
+          </Show>
+          <Show when={data().landed}>
+            <p class="ex-landed">Freighter delivered {kg(data().landed)} this shift.</p>
+          </Show>
+          <Show when={arrival().source === source()}>
+            <p class="ex-inbound">Inbound freighter · {kg(arrival().kg)} due next market update.</p>
+          </Show>
           <div class="ex-pair ex-divider">
             <b>{stopName(source())}</b>
             <span>{stopSite(source())?.world}</span>
@@ -506,6 +518,11 @@ export function TradeExchange(props: Desk) {
   const until = () => Math.max(0, Math.ceil((fleet().exchange.nextMs - now()) / 1000));
   onSettled(() => {
     dialog.showModal();
+    // A freighter opens its own quote. On phones the bid table takes up
+    // most of the sheet, putting the freight details below the fold.
+    if (props.bid && matchMedia('(max-width:780px)').matches) {
+      content.querySelector('.ex-detail')?.scrollIntoView({ block: 'nearest' });
+    }
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   });
@@ -551,12 +568,12 @@ export function TradeExchange(props: Desk) {
           )}
         </For>
         <span title={'Ports consume inventory every ' + shiftMs / 1000 + ' seconds'}>
-          Next market update · {Math.floor(until() / 60)}:{String(until() % 60).padStart(2, '0')}
+          Next market update · {countdown(until())}
         </span>
       </nav>
       <div class="ex-content" ref={(el) => (content = el)}>
         <Show when={tab() === 'Markets'}>
-          <Markets fleet={fleet()} hold={props.shuttle.hold} dispatch={dispatch} />
+          <Markets fleet={fleet()} hold={props.shuttle.hold} dispatch={dispatch} bid={props.bid} />
         </Show>
         <Show when={tab() === 'Contracts'}>
           <Contracts
