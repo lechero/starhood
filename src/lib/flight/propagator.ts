@@ -95,6 +95,24 @@ export class Propagator {
     return velocities;
   }
 
+  /** Same inertial acceleration used by every collocation stage, km/s². */
+  accelerationAt(position: Vec3, elapsed: number) {
+    this.seek(elapsed);
+    const acceleration: Vec3 = [0, 0, 0];
+    this.gravity(position, this.layout.abs, acceleration);
+    return acceleration;
+  }
+
+  // A body follows the system ephemeris. Differentiate its own motion
+  // (including the parent's) instead of applying self-gravity at its centre.
+  bodyAcceleration(offset: number, elapsed: number): Vec3 {
+    const dt = 30;
+    const before = this.velocity(offset, elapsed - dt);
+    const after = this.velocity(offset, elapsed + dt);
+    this.seek(elapsed);
+    return after.map((v, i) => (v - before[i]) / (2 * dt)) as Vec3;
+  }
+
   private gravity(p: Vec3, bodies: Float64Array, acceleration: Vec3) {
     for (let i = 0; i < this.mu.length; i++) {
       if (!this.mu[i]) continue;

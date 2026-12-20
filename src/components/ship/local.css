@@ -1,58 +1,57 @@
-/* Local orbit frame, with independent space for scales and clock. */
-.sd[data-local]:not([data-focus]) .sd-scope { top:58px; height:calc(100% - 126px); }
-.so-frame, .so-legend, .so-lab {
-  position:absolute; display:flex; align-items:center; gap:12px;
-  font:500 12px var(--font-mono); color:#c0d0e7; white-space:nowrap; pointer-events:auto;
+/* Navigation orbit frame, with independent space for scales and clock. */
+.sd[data-navigation]:not([data-focus]) .sd-scope { top:58px; height:calc(100% - 126px); }
+.so-frame,.so-legend {
+  position:absolute;display:flex;align-items:center;gap:12px;
+  font:500 12px var(--font-mono);color:#c0d0e7;white-space:nowrap;pointer-events:auto;
 }
-.so-frame { top:12px; }
-.so-frame label, .so-lab button {
+.so-frame {top:12px;}
+.so-frame label {
   position:relative;display:flex;align-items:center;gap:6px;min-height:34px;
   background:var(--deck);border:1px solid var(--line);border-radius:8px;
   padding:0 10px;color:var(--cyan);font:550 13px var(--font-sans);
 }
-.so-frame b { color:#eef7ff; font-weight:550; }
-.so-frame label:focus-within { outline:2px solid var(--cyan); }
-.so-frame select { position:absolute;inset:0;width:100%;opacity:0;cursor:pointer; }
-.so-lab { right:var(--pad);top:12px; z-index:1; }
-.so-lab button[aria-expanded=true] {background:#153145;}
-.so-lab section {
-  position:absolute;top:calc(100% + 6px);right:0;width:min(310px,90vw);padding:16px;
-  border-radius:12px;background:#081625fa;box-shadow:0 12px 45px #0008;
-  border:1px solid #6db8da60; white-space:normal;max-height:calc(100dvh - 240px);overflow:auto;
+.so-frame b {color:#eef7ff;font-weight:550;}
+.so-frame label:focus-within {outline:2px solid var(--cyan);}
+.so-frame select {position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;}
+.so-tools {display:flex;align-items:center;gap:3px;padding:2px;border-radius:9px;border:1px solid var(--line);background:var(--deck);}
+.so-tools button {border-radius:6px;min-height:30px;color:#c3d9ec;padding:0 10px;font:550 12px var(--font-sans);}
+.so-tools button:is([aria-pressed=true],[aria-expanded=true]) {color:var(--cyan);background:#193449;}
+.so-tools button:disabled {opacity:.5;}
+.so-legend {bottom:55px; font-size:11px;pointer-events:none;}
+.sd[data-focus] :is(.so-frame,.so-legend) {display:none;}
+@media (min-width:951px) and (min-height:601px){
+  .sd[data-navigation] .so-frame {right:var(--pad);}
+  .sd[data-navigation]:not([data-focus]) .sd-scope {top:60px;height:calc(100% - 165px);}
+  .sd[data-navigation] .so-legend {right:var(--pad);bottom:65px;}
 }
-.so-lab h3 { font:550 25px var(--font-sans);margin:5px 0 16px;color:#eff9ff; }
-.so-lab section label, .so-lab section div {display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;}
-.so-lab input {width:100%;margin:4px 0 16px;accent-color:var(--cyan);}
-.so-lab b {color:#81fdd0;display:block;font-weight:550;}
-.so-lab section div {margin:8px 0 12px;line-height:1.75;}
-.so-lab section div span:last-child b {color:#ffbf80;}
-.so-lab p {font:13px/1.5 var(--font-sans);color:#abbed3;}
-.so-legend { bottom:55px; font-size:11px; pointer-events:none; }
-.so-legend span { display:flex; align-items:center;gap:6px; }
-.so-legend span:first-child::before,.so-legend span:nth-child(2)::before {content:'';width:19px;border-top:2px solid #70ffcb;}
-.so-legend span:nth-child(2)::before {border-top:2px dashed #88e7ff;}
-.so-legend span:nth-child(3) {color:#ffc078;}
-.sd[data-focus] :is(.so-frame,.so-legend,.so-lab) { display:none; }
+@container(max-width:1110px) {
+  .so-frame:has(.so-tools) > span {display:none;}
+}
+@container(max-width:800px) {
+  .so-tools button {font-size:11px; padding:0 6px;}
+}
+@container(max-width:370px) {
+  .so-frame label svg:first-child {display:none;}
+  .so-tools button {font-size:10px;padding:0 4px;}
+}
 @media (min-width:951px) and (max-width:1340px) and (min-height:601px) {
   .sd .sd-modes button {padding-inline:5px;}
   .sd .sd-modes button:not(.sd-expand, [aria-label=Velocity]) svg {display:none;}
   .so-legend {right:var(--pad);bottom:63px;}
+}
+@media (min-width:951px) and (max-width:1580px) and (min-height:601px) {
   .so-frame {top:54px;right:var(--pad);gap:8px;font-size:11px;}
-  .sd[data-local]:not([data-focus]) .sd-scope {top:90px;height:calc(100% - 165px);}
-  .so-lab button span {display:none;}
+  .sd[data-navigation]:not([data-focus]) .sd-scope {top:98px;height:calc(100% - 197px);}
 }
 @media (min-width:951px) and (max-width:1090px) {
   .sd .sd-modes button {font-size:11px;padding-inline:4px;}
   .sd .sd-inner {display:none;}
 }
 @media (max-width:950px) and (min-height:601px), (max-width:499px) {
-  .sd[data-local]:not([data-focus]) .sd-window {top:calc(var(--strip) + 38px);}
   .so-frame {top:6px;gap:8px;font-size:11px;}
-  .so-frame label, .so-lab button {font-size:12px;min-height:31px;padding-inline:7px;}
-  .so-lab {top:-36px;right:var(--right);}
-  .so-lab button span {display:none;}
+  .so-frame label {font-size:12px;min-height:31px;padding-inline:7px;}
   .so-legend {bottom:4px;font-size:10px;gap:8px;}
-  .sd[data-local]:not([data-focus]) .sd-scope {top:45px;height:calc(100% - 70px);}
+  .sd[data-navigation]:not([data-focus]) .sd-scope {top:45px;height:calc(100% - 116px);}
 }
 @media (max-width:535px) {
   .sd .sd-modes button {padding-inline:1px;font-size:11px;}
@@ -61,25 +60,23 @@
 }
 @media (max-width:405px) {
   .sd .sd-modes button { font-size:10px; }
-  .so-frame span span,.so-lab button svg {display:none;}
-  .sd[data-local] .sd-time {gap:5px;padding-inline:6px;}
+  .so-frame span span {display:none;}
+  .sd[data-navigation] .sd-time {gap:5px;padding-inline:6px;}
 }
 @media (max-width:360px) {
   .sd .sd-modes button {font-size:9px;}
   .sd .sd-modes .sd-expand {min-width:19px;}
   .sd .sd-modes .sd-expand svg {width:14px;}
   .so-frame b {display:none;}
-  .sd[data-local] .sd-time time small {display:none;}
+  .sd[data-navigation] .sd-time time small {display:none;}
 }
 @media (max-height:600px) and (min-width:500px) {
   .sd .sd-modes button {padding-inline:2px;}
   .so-frame {top:11px;font-size:10px;gap:4px;}
-  .so-frame label,.so-lab button {font-size:11px;min-height:27px;padding-inline:6px;}
-  .so-frame span span,.so-frame b,.so-lab button span {display:none;}
-  .so-lab {top:auto;bottom:2px;right:-110px;}
-  .so-lab section {top:auto;bottom:30px;max-height:calc(100dvh - 110px);}
+  .so-frame label {font-size:11px;min-height:27px;padding-inline:6px;}
+  .so-frame span span,.so-frame b {display:none;}
   .so-legend {bottom:4px;font-size:9px;gap:5px;}
-  .sd[data-local]:not([data-focus]) .sd-scope {top:32px;height:calc(100% - 51px);}
+  .sd[data-navigation]:not([data-focus]) .sd-scope {top:39px;height:calc(100% - 77px);}
 }
 
 @media (min-width:536px) and (max-width:570px) {
@@ -112,7 +109,6 @@
   .sd .sd-data:has(.sd-thrust) {flex-direction:column;gap:4px;}
   .sd .sd-data:has(.sd-thrust) > .sd-thrust {padding:0;border:none;}
 }
-.sd[data-surface] :is(.so-legend:not(.so-source),.so-lab) { display:none; }
 .so-source { color:var(--cyan); }
 .so-source button {
   display:flex; align-items:center; gap:6px; min-height:32px; padding:0 10px;
@@ -123,12 +119,25 @@
 @media(max-width:390px){ .so-source button { font-size:11px; padding-inline:5px; } }
 .so-source b { color:#bcd1e6; font-weight:400; }
 @media(max-width:370px),(max-height:500px){
-  .sd[data-local] .sd-projection button { padding-inline:4px; font-size:11px; }
-  .sd[data-local] .sd-zoom > button { width:29px; }
+  .sd[data-navigation] .sd-projection button { padding-inline:4px; font-size:11px; }
+  .sd[data-navigation] .sd-zoom > button { width:29px; }
 }
 .sd-zoom .sd-projection .sd-facilities { background:#173347; color:var(--cyan); }
 
 @media (min-width:951px) and (max-width:1030px) and (min-height:601px) {
-  .sd[data-local] .sd-zoom .sd-projection button {font-size:11px;padding-inline:4px;}
-  .sd[data-local] .sd-zoom > button {width:31px;}
+  .sd[data-navigation] .sd-zoom .sd-projection button {font-size:11px;padding-inline:4px;}
+  .sd[data-navigation] .sd-zoom > button {width:31px;}
+}
+
+@media (min-width:951px) and (max-width:1580px) and (min-height:601px) {
+  .sd[data-navigation] .so-frame {top:56px;}
+}
+@media (max-height:600px) and (min-width:500px) {
+   .so-frame {top:7px;}
+  .so-tools button {min-height:25px;}
+  .so-frame label svg:first-child {display:none;}
+}
+@media (max-width:950px) and (min-height:601px), (max-width:499px) {
+  .sd[data-navigation][data-rendezvous]:not([data-focus]) .sd-window {top:calc(var(--strip) + 134px);}
+  .sd[data-navigation] .so-frame {gap:4px;}
 }

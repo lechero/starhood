@@ -1,0 +1,243 @@
+/* Share the perspective row. The range input stays the full touch height. */
+.sd-ruler {
+  display:flex;
+  align-items:center;
+  flex:1 1 152px;
+  min-width:0;
+  gap:8px;
+  padding:0 10px 0 6px;
+  border-right:1px solid var(--line);
+  font:500 11px var(--font-mono);
+  white-space:nowrap;
+  color:var(--cyan);
+}
+.sd .sd-ruler span { display:grid; min-width:13ch; gap:1px; }
+.sd-ruler em { color:#b8cadd; font:500 10px/1.2 var(--font-sans); }
+.sd .sd-modes button[data-next] {
+  color:var(--cyan);
+  box-shadow:inset 0 0 0 1px #89e9ff66;
+}
+.sd:has(.sd-zoom[data-stop]) .sd-modes button[data-next] {
+  color:#ffcb83;
+  box-shadow:inset 0 0 0 1px #ffcb8380;
+}
+.sd-zoom[data-stop] .sd-ruler { color:#ffcb83; --cyan:#ffcb83; }
+.sd .sd-zoom[data-stop=in] > button[aria-label="Zoom in"],
+.sd .sd-zoom[data-stop=out] > button[aria-label="Zoom out"] {
+  background:#4a3421;
+  box-shadow:inset 0 0 0 1px #ffcb8366;
+  color:#ffcb83;
+}
+.sd-zoom-notice {
+  position:absolute;
+  z-index:2;
+  pointer-events:none;
+  bottom:100px;
+  left:50%;
+  translate:-50% 0;
+  max-width:calc(100% - 8px);
+}
+.sd-zoom-hint {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:6px 12px 6px 7px;
+  border:1px solid #89e9ff77;
+  border-radius:9px;
+  background:#071321f5;
+  box-shadow:0 4px 18px #0008;
+  color:#deedff;
+  font:500 12px var(--font-sans);
+  white-space:nowrap;
+}
+.sd-zoom-hint b {
+  border-left:1px solid var(--line);
+  padding-left:9px;
+  color:var(--cyan);
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.sd-zoom-hint svg { color:var(--cyan); background:#163847; border-radius:5px; padding:2px; width:21px; height:21px; }
+.sd-zoom-hint[data-stop] { --cyan:#ffcb83; border-color:#ffcb8399; }
+.sd-zoom-hint[data-stop] svg { background:#4a3421; }
+@media (min-width:951px) and (max-width:1100px) and (min-height:601px) {
+  .sd[data-navigation] .sd-zoom-notice { bottom:134px; }
+}
+@media (max-width:950px) and (min-height:601px), (max-width:499px) {
+  .sd-zoom-notice { bottom:12px; }
+  .sd[data-tactical] .sd-zoom-notice { bottom:58px; }
+  .sd[data-navigation] .sd-zoom-notice { bottom:76px; }
+}
+@media (max-width:350px) {
+  .sd[data-navigation] .sd-zoom-notice { bottom:112px; }
+}
+@media (max-height:600px) and (min-width:500px) {
+  .sd-zoom-notice { bottom:4px; }
+  .sd[data-navigation] .sd-zoom-notice { bottom:49px; }
+  .sd-zoom-hint { font-size:11px; padding:3px 7px; gap:5px; }
+}
+.sd[data-focus] .sd-window .sd-zoom-notice { bottom:max(14px,env(safe-area-inset-bottom)); }
+.ai-scene .sd-zoom-notice { bottom:68px; }
+@media (prefers-reduced-motion:no-preference) {
+  .sd-zoom-hint[data-stop] { animation:sd-bump .32s ease-out; }
+  .sd .sd-modes button[data-next] {
+  color:var(--cyan);
+  box-shadow:inset 0 0 0 1px #89e9ff66;
+}
+.sd:has(.sd-zoom[data-stop]) .sd-modes button[data-next] {
+  color:#ffcb83;
+  box-shadow:inset 0 0 0 1px #ffcb8380;
+}
+.sd-zoom[data-stop] .sd-ruler input { animation:sd-bump .32s ease-out; }
+}
+@keyframes sd-bump {
+  0% { transform:scale(.94); }
+  36% { transform:scale(1.075); }
+  68% { transform:scale(.98); }
+}
+/* With a visible ruler the instruction stays at the controls. Free the
+   middle of the instrument again once the pilot has seen the notice. */
+@media (min-height:601px), (max-width:499px) {
+  .sd:not([data-focus],[data-surface],[data-cinematic]) .sd-window .sd-zoom-notice:has(.sd-zoom-hint[data-stop]) {
+    animation:sd-clear-notice 2.4s forwards;
+  }
+  .sd:not([data-focus],[data-surface],[data-cinematic]) .sd-window .sd-zoom-hint:not([data-stop]) {
+    position:absolute;
+    clip-path:inset(50%);
+  }
+}
+@keyframes sd-clear-notice { 0%,80% {opacity:1} 100% {opacity:0} }
+
+.sd-ruler input {
+  appearance:none;
+  flex:1;
+  min-width:0;
+  height:34px;
+  cursor:ew-resize;
+  touch-action:none;
+  background:
+    repeating-linear-gradient(to right,#c0e8ff80 0 1px,transparent 1px var(--interval)) center / calc(100% - 12px) 9px no-repeat,
+    linear-gradient(to right,var(--cyan) var(--progress),#446079 var(--progress)) center / calc(100% - 12px) 2px no-repeat;
+}
+.sd-ruler input::-webkit-slider-thumb {
+  appearance:none;
+  width:12px;
+  height:16px;
+  border:2px solid #061828;
+  box-shadow:0 0 6px #65dafc84;
+  border-radius:5px;
+  background:var(--cyan);
+}
+.sd-ruler input::-moz-range-thumb { width:10px; height:14px; border:1px solid #061828; background:var(--cyan); }
+.sd-ruler input:focus-visible { outline:1px solid var(--cyan); border-radius:5px; }
+.sd .sd-perspectives button { flex:0 0 38px; min-width:0; }
+.sd-perspectives button span { display:none; }
+@media (min-width:1200px) and (min-height:601px) {
+  .sd .sd-zoom:has(.sd-ruler) {min-width:460px;}
+  .sd .sd-perspectives button { flex:0 0 auto; padding:0 9px; }
+  .sd-perspectives button span {display:inline;}
+}
+@media (min-width:951px) and (min-height:601px) {
+  .sd:is([data-tactical],[data-solar])[data-overhead]:not([data-focus]) .sd-scope {
+    --tools-space:clamp(0px,100cqh + 800px - 100cqw,94px);
+    height:calc(100% - var(--clearance) - max(var(--clearance),var(--tools-space)));
+  }
+}
+/* Leave a column for the live radius next to the ship systems readout. */
+@media (max-width:535px) {
+  .sd[data-overhead]:not(:has(.sd-thrust)) .sd-id {
+    right:calc(var(--right) + 99px);
+    gap:clamp(5px,3vw - 5px,11px);
+  }
+  .sd[data-overhead] .sd-data:not(:has(.sd-thrust)) {
+    flex:1;
+    min-width:0;
+    justify-content:space-between;
+    gap:5px;
+  }
+  .sd[data-overhead] .sd-data > div + div, .sd[data-overhead] .sd-data .sd-systems {padding-inline:6px 0;}
+  .sd[data-overhead] .sd-speed {min-width:0;}
+  .sd[data-overhead] .sd-speed button {max-width:100%;}
+  .sd[data-overhead] .sd-speed small {display:block;overflow:hidden;text-overflow:ellipsis;}
+  .sd[data-overhead] .sd-speed small svg {display:none;}
+}
+@media (max-width:380px) {
+  .sd[data-overhead]:not(:has(.sd-thrust)) .sd-id {right:calc(var(--right) + 87px);}
+  .sd[data-overhead] .sd-data:not(:has(.sd-thrust)), .sd[data-overhead] .sd-radii {font-size:10px;}
+  .sd[data-overhead] .sd-data small {font-size:8px;}
+}
+@media (max-width:350px) {
+  .sd[data-overhead]:not(:has(.sd-thrust)) .sd-id {left:var(--left);right:calc(var(--right) + 82px);}
+  .sd[data-overhead] .sd-data:not(:has(.sd-thrust)) {gap:3px;}
+  .sd[data-overhead] .sd-data > div + div, .sd[data-overhead] .sd-data .sd-systems {padding-inline:4px 0;}
+  .sd[data-overhead] .sd-radii {font-size:9px;}
+}
+@media (max-width:375px), (min-width:951px) and (max-width:1199px) {
+  .sd-ruler {font-size:10px;gap:3px;padding-inline:3px 6px;}
+  .sd .sd-perspectives button {flex-basis:32px;}
+}
+@media (min-width:500px) and (max-height:600px) {
+  .sd-ruler {display:none;}
+  .sd .sd-perspectives button {flex:1;}
+}
+
+/* Use the space beside or below the compass. On square screens the
+   same fits remain available through Ranges without covering contacts. */
+.sd-tactical-key {
+  position:absolute;
+  display:none;
+  padding:5px;
+  background:#06111edb;
+  border:1px solid var(--line);
+  border-radius:10px;
+  pointer-events:auto;
+}
+.sd-tactical-key button {
+  min-height:34px;
+  padding:0 7px;
+  border-radius:6px;
+  display:flex;
+  gap:6px;
+  align-items:center;
+  font:500 12px var(--font-sans);
+  color:var(--cyan);
+}
+.sd-tactical-key button[aria-pressed=true] {background:#193449;}
+.sd-tactical-key button:first-child { border-bottom:1px solid var(--line); }
+.sd-tactical-key button:not(:first-child) span {margin-left:auto;font:11px var(--font-mono);}
+.sd-tactical-key i {width:13px;border-top:2px solid currentColor;}
+.sd-tactical-key i.dashed {border-top-style:dashed;}
+.sd-tactical-key small {padding:8px 6px 3px;border-top:1px solid var(--line);}
+@container (min-aspect-ratio:3/2) and (min-width:900px) and (min-height:450px) {
+  .sd-tactical-key {display:grid;left:var(--pad);width:207px;}
+}
+@container (max-aspect-ratio:4/5) and (min-width:300px) {
+  .sd-tactical-key {
+    display:flex;
+    bottom:4px;
+    width:min(440px,100% - 16px);
+    padding:3px;
+    justify-content:space-between;
+  }
+  .sd-tactical-key button {padding:0 4px;flex-direction:column;justify-content:center;gap:3px;font-size:11px;}
+  .sd-tactical-key button:first-child {border-bottom:none;border-right:1px solid var(--line);}
+  .sd-tactical-key button:not(:first-child) span, .sd-tactical-key small {display:none;}
+  .sd-tactical-key i {width:22px;}
+}
+@container (min-width:390px) and (max-aspect-ratio:3/4) {
+  .sd-tactical-key button:not(:first-child) span {display:block;margin:0;font-size:9px;color:#c5d6e8;}
+}
+
+@media (max-width:450px), (min-width:951px) and (max-width:1199px) {
+  .sd[data-tactical] .sd-zoom .sn-formation {display:none;}
+  .sd[data-tactical] .sd-zoom .sd-projection button {font-size:11px;padding-inline:4px;}
+}
+@media (max-width:365px) {
+  .sd[data-tactical] .sd-zoom > button {width:29px;}
+  .sd[data-tactical] .sd-range-button svg {display:none;}
+  .sd[data-tactical] .sd-zoom .sd-projection {gap:0;padding-left:1px;}
+}
+@media (max-height:600px) and (min-width:500px) {
+  .sd[data-tactical] .sd-zoom .sd-projection {flex-wrap:wrap;}
+  .sd[data-tactical] .sd-projection button:first-child {flex-basis:100%;}
+}

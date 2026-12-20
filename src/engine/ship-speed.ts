@@ -1,7 +1,7 @@
 import { livingSol } from '../lib/world/system';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
-import { PORT_ACCEL, portThrust, terminalTime } from '../lib/flight/terminal';
+import { thrustAt, terminalTime } from '../lib/flight/terminal';
 import { driveAt } from '../lib/flight/simulation';
 import { shipSite } from '../lib/flight/ship-belt';
 import { norm, sampleCourse, stationRadius, type Course } from '../lib/flight/navigation';
@@ -78,6 +78,14 @@ export function velocityAngles([x, y, z]: Vec3) {
   };
 }
 
+// The dashed marker during rotation is an aim point only. At ignition
+// the marker follows the actual command, including off-axis port thrust.
+export function thrustCue(s: DeckStatus) {
+  const aim = (s.preview || s.phase) === 'flipping';
+  const vector = aim && s.course ? s.course.inbound : s.motion.acceleration;
+  return { aim, vector, ...velocityAngles(vector) };
+}
+
 export function speedReading(speed: number) {
   const metres = Math.abs(speed) < 0.1;
   return { value: (metres ? Math.abs(speed) * 1000 : Math.abs(speed)).toFixed(2), unit: metres ? 'm/s' : 'km/s' };
@@ -99,10 +107,7 @@ export function explainMotion(s: DeckStatus, id: string) {
     );
   }
   if (s.course && s.burn > 0) {
-    const acceleration = phase === 'braking' ? s.course.inbound : s.course.outbound;
-    const contribution =
-      thrustEffect(motionAt(s, id).velocity, acceleration) *
-      (portThrust(s.course, s.state.elapsed) ? PORT_ACCEL / norm(acceleration) : 1);
+    const contribution = thrustEffect(motionAt(s, id).velocity, thrustAt(s.course, s.state.elapsed));
     if (Math.abs(contribution) < 0.01) return 'Thrust mainly changes direction relative to ' + name + '.';
     return (
       'Thrust alone ' +

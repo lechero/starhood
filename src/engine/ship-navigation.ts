@@ -75,6 +75,7 @@ export function drawProximity(
   overlays: Omit<MapHit, 'id'>[],
   labels: boolean,
   tracks: ProximityMark[],
+  vectors = false,
 ) {
   const w = ctx.canvas.clientWidth,
     h = ctx.canvas.clientHeight;
@@ -136,20 +137,23 @@ export function drawProximity(
     );
     if (major) line(point(angle, r * 0.68), point(angle, r - 10), '#80dfff44');
   }
-  const nose = screenDirection(s.heading, s.motion.pitch, azimuth, polar);
-  const bow = { x: r * nose.x, y: r * nose.y };
-  const v = motionAt(s, s.motion.trackFrame).velocity;
-  const track = screenDirection(Math.atan2(v[1], v[0]), Math.atan2(v[2], Math.hypot(v[0], v[1])), azimuth, polar);
-  const along = (f: number) => ({ x: track.x * r * f, y: track.y * r * f });
-  ctx.setLineDash([4, 4]);
-  line(along(0.19), along(0.93), mint);
-  ctx.setLineDash([]);
-  dot(along(0.93), 4, mint);
-  line({ x: bow.x * 0.28, y: bow.y * 0.28 }, bow, ice, 1.8);
-  const a = Math.atan2(bow.y, bow.x);
-  for (const sign of [-1, 1])
-    line(bow, { x: bow.x - 10 * Math.cos(a + 0.48 * sign), y: bow.y - 10 * Math.sin(a + 0.48 * sign) }, ice, 2);
-
+  if (!vectors) {
+    const nose = screenDirection(s.heading, s.motion.pitch, azimuth, polar);
+    const bow = { x: r * nose.x, y: r * nose.y };
+    const v = motionAt(s, s.motion.trackFrame).velocity;
+    if (Math.hypot(...v) >= 1e-6) {
+      const track = screenDirection(Math.atan2(v[1], v[0]), Math.atan2(v[2], Math.hypot(v[0], v[1])), azimuth, polar);
+      const along = (f: number) => ({ x: track.x * r * f, y: track.y * r * f });
+      ctx.setLineDash([4, 4]);
+      line(along(0.19), along(0.93), mint);
+      ctx.setLineDash([]);
+      dot(along(0.93), 4, mint);
+    }
+    line({ x: bow.x * 0.28, y: bow.y * 0.28 }, bow, ice, 1.8);
+    const a = Math.atan2(bow.y, bow.x);
+    for (const sign of [-1, 1])
+      line(bow, { x: bow.x - 10 * Math.cos(a + 0.48 * sign), y: bow.y - 10 * Math.sin(a + 0.48 * sign) }, ice, 2);
+  }
   const hits: MapHit[] = [];
   const contacts = proximityContacts(s);
   const busy: Omit<MapHit, 'id'>[] = [

@@ -13,6 +13,9 @@ export class OrbitInput {
   private targetAzimuth = this.azimuth;
   private targetPolar = this.polar;
   private targetLog = 0;
+  private zoomVelocity = 0;
+  /** Optional critically damped dolly, in inverse seconds. */
+  zoomFrequency = 0;
 
   minDistance = 1e-12;
   maxDistance = 1e12;
@@ -64,6 +67,7 @@ export class OrbitInput {
   /** Jump straight to a distance, with no easing. */
   setDistance(d: number): void {
     this.logDistance = this.targetLog = Math.log(d);
+    this.zoomVelocity = 0;
   }
 
   /** Jump straight to a viewing direction, with no easing. */
@@ -92,6 +96,7 @@ export class OrbitInput {
   /** Ease toward a distance. */
   zoomTo(d: number): void {
     this.targetLog = Math.log(d);
+    if ((this.targetLog - this.logDistance) * this.zoomVelocity <= 0) this.zoomVelocity = 0;
     this.wake();
   }
 
@@ -110,12 +115,21 @@ export class OrbitInput {
     if (moving) {
       this.azimuth += dAz * f;
       this.polar += dPol * f;
-      // Keep rotation responsive while the ship glides between range stops.
-      this.logDistance += dLog * (this.onZoom ? 1 - Math.exp(-dt * 8) : f);
+      if (this.zoomFrequency) {
+        // Exact solution in log distance. Bound the initial velocity when
+        // the pilot shortens a move so the camera never overshoots a stop.
+        const omega = this.zoomFrequency;
+        const speed = Math.sign(dLog) * Math.min(Math.abs(this.zoomVelocity), omega * Math.abs(dLog));
+        const drift = (speed - omega * dLog) * dt;
+        const decay = Math.exp(-omega * dt);
+        this.logDistance = this.targetLog + (drift - dLog) * decay;
+        this.zoomVelocity = (speed - omega * drift) * decay;
+      } else this.logDistance += dLog * (this.onZoom ? 1 - Math.exp(-dt * 8) : f);
     } else {
       this.azimuth = this.targetAzimuth;
       this.polar = this.targetPolar;
       this.logDistance = this.targetLog;
+      this.zoomVelocity = 0;
     }
     return moving;
   }
@@ -200,7 +214,7 @@ export class OrbitInput {
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
     // ctrlKey is how browsers report a trackpad pinch.
     if (!e.deltaY) return;
-    this.gesture(e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0016), e.timeStamp - this.wheelTime > 190);
+    this.gesture(e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0016), e.timeStamp - this.wheelTime > 250);
     this.wheelTime = e.timeStamp;
   };
 

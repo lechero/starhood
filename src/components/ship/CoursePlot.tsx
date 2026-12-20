@@ -1,12 +1,13 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { orbitalPort } from '~/engine/ship-ports';
-import type { ShipStatus } from '~/engine/ship-session';
+import type { DeckStatus } from '~/engine/ship-ports';
+import { thrustCue, motionAt, velocityAngles } from '~/engine/ship-speed';
 import { formatDistance } from '~/lib/astro/format';
 import { AU_KM } from '~/lib/astro/constants';
 import type { Vec3 } from '~/lib/astro/kepler';
 import type { Body } from '~/lib/astro/types';
-import type { Course } from '~/lib/flight/navigation';
+import { earthFrame, type Course } from '~/lib/flight/navigation';
 import { subtract } from '~/lib/flight/propagator';
 
 const zero: Vec3 = [0, 0, 0];
@@ -20,7 +21,7 @@ function plot(c: Course, viewport: { width: number; height: number }) {
   const usableX = Math.max(1, width - 190),
     usableY = Math.max(1, height - 190);
   const angle = Math.atan2(usableY, usableX);
-  const local = [c.origin, c.target].every((id) => id === 'earth' || id === 'moon');
+  const local = earthFrame(c);
   const relative = (p: Vec3, i: number) => subtract(p, local ? c.earthPath[i] : zero);
   const route = c.samples.map((p, i) => relative(p.position, i));
   const [dx, dy] = subtract(route.at(-1)!, route[0]);
@@ -65,7 +66,7 @@ function plot(c: Course, viewport: { width: number; height: number }) {
   };
 }
 
-export function CoursePlot(props: { status: ShipStatus; course: Course; select: (id: string) => void }) {
+export function CoursePlot(props: { status: DeckStatus; course: Course; select: (id: string) => void }) {
   let plotEl!: HTMLDivElement;
   const [viewport, setViewport] = createSignal({ width: 1000, height: 500 });
   onSettled(() => {
@@ -82,6 +83,8 @@ export function CoursePlot(props: { status: ShipStatus; course: Course; select: 
   );
   const point = (location: Vec3) => chart().project(subtract(location, base()));
   const ship = () => point(props.status.state.position);
+  const velocity = createMemo(() => velocityAngles(motionAt(props.status, chart().local ? 'earth' : 'sun').velocity));
+  const thrust = createMemo(() => thrustCue(props.status));
   const target = () => props.status.bodies.find(({ body }) => body.id === props.course.target)!.body;
   const atTarget = () => {
     const p = point(props.status.bodies.find((item) => item.body.id === props.course.target)!.position);
@@ -157,11 +160,27 @@ export function CoursePlot(props: { status: ShipStatus; course: Course; select: 
           )}
         </For>
         <g transform={`translate(${ship().x} ${ship().y})`}>
+          <Show when={velocity().track !== null}>
+            <g transform={`rotate(${chart().heading(velocity().track!)}) scale(${Math.cos(velocity().elevation!)} 1)`}>
+              <path d="M0 0H82M73 -6L82 0 73 6" fill="none" stroke="#76edff" stroke-width="3" />
+            </g>
+          </Show>
+          <Show when={thrust().track !== null}>
+            <g
+              transform={`rotate(${chart().heading(thrust().track!)}) scale(${Math.cos(thrust().elevation!)} 1)`}
+              fill="none"
+              stroke="#ffb25d"
+              stroke-width="3"
+            >
+              <path d="M0 0H57" stroke-dasharray={thrust().aim ? '5 5' : 'none'} />
+              <path d="M49 -6L57 0 49 6" />
+            </g>
+          </Show>
           <circle r="20" fill="#0b2338" stroke="#78e6ff" stroke-width="2" />
           <path
             d="M-10 -10L13 0 -10 10 -6 0Z"
-            fill="#8feaff"
-            transform={`rotate(${chart().heading(props.status.heading)})`}
+            fill="#eef8ff"
+            transform={`rotate(${chart().heading(props.status.heading)}) scale(${Math.cos(props.status.motion.pitch)} 1)`}
           />
         </g>
         <g transform={`translate(36 ${chart().height - 35})`}>

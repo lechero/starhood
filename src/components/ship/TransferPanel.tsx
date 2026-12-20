@@ -8,8 +8,8 @@ import { beltSite } from '~/lib/flight/ship-belt';
 import { Glyph } from '~/components/ui/icons';
 import './transfer.css';
 
-export function TransferTelemetry(props: { status: DeckStatus; tracks: boolean; velocity: () => void }) {
-  const vector = createMemo(() => flightVector(props.status));
+export function TransferTelemetry(props: { status: DeckStatus; host: string; tracks: boolean; velocity: () => void }) {
+  const vector = createMemo(() => flightVector(props.status, props.host));
   const speed = createMemo(() => speedReading(vector().speed));
   return (
     <>

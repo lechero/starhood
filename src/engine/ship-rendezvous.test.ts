@@ -7,8 +7,10 @@ import { reserve } from '../lib/flight/route';
 import { PULSE_RANGE } from '../lib/flight/sensors';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { Navigation } from './guidance';
-import { mapHit, rendezvousPath, rendezvousRange } from './ship-rendezvous';
-import { zoomRange } from './ship-zoom';
+import { mapHit, rendezvousPath } from './ship-rendezvous';
+import { zoomRange, orbitZoom, orbitReach } from './ship-zoom';
+import { orbitScale, localFrame } from './ship-local';
+import { routeExtent } from './ship-tracks';
 import { OrbitalPorts } from './ship-ports';
 import { tacticalContacts, tacticalProjection } from './ship-tactical';
 
@@ -34,18 +36,21 @@ describe.each(['moon', 'mars'])('Aurora rendezvous with %s', (target) => {
     expect(norm(rendezvousPath(arrival, c).berth)).toBeCloseTo(0, 3);
   });
 
-  it.each([true, false])('fits both tracks on the same dial without switching to Local (linear=%s)', (linear) => {
-    const range = rendezvousRange(c, linear);
-    const dial = tacticalProjection(170, range, -1.3, Number(linear));
-    const bounds = zoomRange('navigation', range);
-    expect(bounds.max).toBeGreaterThan(range);
-    expect(bounds.far).toBe('local');
-    expect(
-      c.samples.every(
-        (_, i) => dial.project(path.route(i)).r <= dial.radius && dial.project(path.target(i)).r <= dial.radius,
-      ),
-    ).toBe(true);
-    expect(dial.project(path.berth).r).toBeGreaterThan(dial.inner);
+  it.each(['earth', target])('fits the entire route relative to %s on one Navigation chart', (id) => {
+    const status = new OrbitalPorts(J2000).snapshot(start);
+    const extent = routeExtent(c, id);
+    const scale = orbitScale(status, id, extent);
+    const fit = orbitZoom(scale, extent);
+    expect(fit).toBeLessThan(zoomRange('navigation').max);
+    expect(orbitReach(scale, fit)).toBeCloseTo(extent, 4);
+    const chart = localFrame(status, 393, 540, fit, 1.3, id, 0.82, scale);
+    const host = id === 'earth' ? c.earthPath : c.targetPath;
+    for (const [i, sample] of c.samples.entries()) {
+      for (const point of [sample.position, c.targetPath[i]]) {
+        const p = chart.project(subtract(point, host[i]));
+        expect(Math.hypot(p.x, p.y)).toBeLessThan(chart.radius);
+      }
+    }
   });
 
   it('only enables solved destinations and rotates off-scale bearings with the dial', () => {

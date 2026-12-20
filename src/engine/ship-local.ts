@@ -1,5 +1,4 @@
-import { beltSite } from '../lib/flight/ship-belt';
-import { fleetPositions, fleetKey } from './capitals';
+import { fleetPositions, fleetKey, fleetFor } from './capitals';
 import { fromBasis } from '../lib/astro/frames';
 import { AU_KM, TAU } from '../lib/astro/constants';
 import { formatDistance } from '../lib/astro/format';
@@ -7,11 +6,22 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { norm } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import { orbit } from './orbit-path';
-import { designFor, hasModule, facilityKey, facilityPositions, supportRadius } from './facilities';
+import { designFor, hasModule, facilityKey, facilityPositions, facilitiesFor, supportRadius } from './facilities';
 import type { DeckStatus } from './ship-ports';
 import type { MapHit } from './ship-rendezvous';
 import { solarProjection } from './ship-solar';
-import { berthTrail, bodyTrack, circularTrack } from './ship-tracks';
+import { NAV_MAX, NAV_WIDE, orbitReach, type OrbitScale } from './ship-zoom';
+import {
+  drawVelocity,
+  drawAssist,
+  orbitArc,
+  transferMilestones,
+  transferDistances,
+  type TransferLayers,
+} from './ship-transfer';
+import { canPlotContact } from './ship-rendezvous';
+import { beltSite } from '../lib/flight/ship-belt';
+import { berthTrail, bodyTrack, circularTrack, hostPath } from './ship-tracks';
 
 type Point = { x: number; y: number };
 
@@ -22,6 +32,36 @@ export function localHost(s: DeckStatus, selection: string) {
   return s.course && distance(s.course.target) < distance(s.course.origin) ? s.course.target : s.reference;
 }
 
+export function orbitScale(s: DeckStatus, id: string, fit = 0): OrbitScale {
+  const ring = s.orbitFor(id);
+  const outer = facilitiesFor(id).some((p) => (p.slot ?? 0) >= 8);
+  const stations = ring.radius * (fleetFor(id).length ? 1.98 : outer ? 1.72 : 1.35);
+  const system =
+    id === 'earth' || id === 'moon'
+      ? 505000
+      : Math.max(ring.radius * 4, ...ring.moons.map((m) => 1.2 * m.body.orbit!.a * AU_KM * (1 + m.body.orbit!.e)));
+  return { stations, system, limit: Math.max(NAV_MAX, fit * 1.25, 4 * system) };
+}
+
+// Station and satellite geometry is linear. Soften the outer scale only
+// after the full moon system fits, using the same function for every fix,
+// mesh, flight sample and hit target. Inclined tracks keep their true bearing.
+export function orbitProjection(radius: number, reach: number, system: number, angle: number, polar: number) {
+  // The same radial function applies on both sides of the limb.
+  // Normalizing by its value at reach makes every zoom step monotone.
+  const knee = 2 * system;
+  if (reach <= knee) return solarProjection(radius, reach, angle, polar);
+  const radial = (km: number) => (km <= knee ? km : knee * (1 + Math.log(km / knee)));
+  const plane = solarProjection(radius, radial(reach), angle, polar);
+  return (v: Vec3) => {
+    const km = norm(v);
+    const p = plane(v);
+    if (km <= knee) return p;
+    const weight = radial(km) / km;
+    return { x: p.x * weight, y: p.y * weight };
+  };
+}
+
 export function localFrame(
   s: DeckStatus,
   width: number,
@@ -30,30 +70,38 @@ export function localFrame(
   angle: number,
   selection: string,
   polar = 0,
+  scale = orbitScale(s, localHost(s, selection)),
 ) {
   const id = localHost(s, selection);
   const ring = s.orbitFor(id);
   const companion = id === 'earth' ? 'moon' : id === 'moon' ? 'earth' : null;
-  const sites = s.bodies.filter(({ body }) => body.id === id || body.id === companion);
+  const wide = zoom > NAV_WIDE;
+  const sites = s.bodies.filter(({ body }) => wide || body.id === id || body.id === companion || body.id === s.target);
   const radius = Math.max(30, Math.min(width, height) / 2 - 12);
   const facilities = facilityPositions(s, ring);
   const outer = facilities.some(({ port }) => (port.slot ?? 0) >= 8);
   const ships = fleetPositions(s, ring);
-  const near = ring.radius * (ships.length ? 1.98 : outer ? 1.72 : 1.35);
   const moons = ring.moons.filter((m) => m.body.id !== 'moon');
-  const far = companion
-    ? 505000
-    : Math.max(ring.radius * 4, ...moons.map((m) => 1.2 * m.body.orbit!.a * AU_KM * (1 + m.body.orbit!.e)));
-  const reach = near * (far / near) ** (zoom - 1);
-  const project = solarProjection(radius, reach, angle, polar);
+  const reach = orbitReach(scale, zoom);
+  const project = orbitProjection(radius, reach, scale.system, angle, polar);
   const planets = sites.map(({ body, position }) => {
-    const point = project(subtract(position, ring.position));
-    const size = Math.max(body.id === id ? 13 : 9, (radius * body.radiusKm) / reach);
+    const offset = subtract(position, ring.position);
+    const km = norm(offset);
+    const point = project(offset);
+    const size =
+      body.id === id
+        ? Math.max(wide ? 9 : 13, (radius * body.radiusKm) / reach)
+        : Math.max(5, Math.min(10, radius * 0.05));
     return {
       body,
+      km,
       ...point,
       size,
-      visible: Math.abs(point.x) < width / 2 - size && Math.abs(point.y) < height / 2 - size,
+      visible:
+        (!wide || km <= reach) &&
+        Math.abs(point.x) < width / 2 - size &&
+        Math.abs(point.y) < height / 2 - size &&
+        (body.id === id || Math.hypot(point.x, point.y) > size + 13),
     };
   });
   const edge = (p: Point, gap: number) => {
@@ -94,7 +142,27 @@ export function localFrame(
       size: Math.min(48, Math.max(28, radius * 0.14)),
     };
   });
-  return { id, ring, facilities, fleet, outer, project, planets, moons, radius, reach, fix, edge, ship, size, arrival };
+  return {
+    id,
+    ring,
+    angle,
+    polar,
+    wide,
+    companion,
+    facilities,
+    fleet,
+    outer,
+    project,
+    planets,
+    moons,
+    radius,
+    reach,
+    fix,
+    edge,
+    ship,
+    size,
+    arrival,
+  };
 }
 
 type LocalFrame = ReturnType<typeof localFrame>;
@@ -112,7 +180,13 @@ function satellitePath(moon: LocalFrame['moons'][number], jd: number) {
   return points;
 }
 
-export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: DeckStatus) {
+export function drawLocal(
+  ctx: CanvasRenderingContext2D,
+  frame: LocalFrame,
+  s: DeckStatus,
+  layers: TransferLayers,
+  overlays: Omit<MapHit, 'id'>[],
+) {
   const { id, ring, radius, reach, planets, project, ship, size, arrival, edge } = frame;
   const width = ctx.canvas.clientWidth,
     height = ctx.canvas.clientHeight;
@@ -121,7 +195,11 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
   const mint = '#70ffcb',
     cyan = '#88e7ff',
     amber = '#ffc078';
-  const labels: (Point & { w: number; h: number })[] = [{ ...ship, w: size, h: size }];
+  const labels: (Point & { w: number; h: number })[] = [
+    ...overlays,
+    { ...ship, w: size, h: size },
+    ...planets.filter((p) => p.visible).map((p) => ({ ...p, w: p.size * 2, h: p.size * 2 })),
+  ];
   const arc = (p: Point, r: number, color: string) => {
     ctx.beginPath();
     ctx.arc(p.x, p.y, r, 0, TAU);
@@ -179,7 +257,7 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
     ctx.strokeStyle = i % 10 === 0 ? '#99d6ff94' : '#7aace34a';
     ctx.stroke();
   }
-  const neighbour = planets.find((p) => p.body.id !== id);
+  const neighbour = planets.find((p) => p.body.id === frame.companion);
   if (neighbour && reach > 110000) {
     const moon = s.bodies.find((site) => site.body.id === 'moon')!.body;
     const lunar = orbit(moon, s.jd);
@@ -197,24 +275,61 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
     arc(p, small ? 5 : 7, '#b3d4ff70');
     label(p, moon.body.name, '#d7eaff', 9);
   }
-  const { past, future } = bodyTrack(s, id);
+  const { past, future } = layers.tracks ? bodyTrack(s, id) : { past: [], future: [] };
   const c = s.course;
-  if (
-    neighbour &&
-    c &&
-    c.target === neighbour.body.id &&
-    id === c.origin &&
-    reach > 110000 &&
-    s.state.elapsed < c.arrival
-  ) {
-    const futureBody = project(subtract(c.targetPath.at(-1)!, c.originPath.at(-1)!));
-    ctx.setLineDash([3, 3]);
-    arc(futureBody, 11, amber);
-    ctx.setLineDash([]);
-    label(futureBody, 'Arrival', amber, 14);
+  const route = layers.tracks && c && s.state.elapsed < c.arrival ? hostPath(c, id) : null;
+  const inView = (p: Point) => Math.abs(p.x) < width / 2 - 9 && Math.abs(p.y) < height / 2 - 9;
+  if (frame.wide) {
+    for (const km of transferDistances) {
+      const guide = project([Math.cos(frame.angle) * km, Math.sin(frame.angle) * km, 0]);
+      const d = Math.hypot(guide.x, guide.y);
+      if (d < radius * 0.18 || d > radius * 0.9) continue;
+      ctx.setLineDash([2, 5]);
+      arc(centre, d, '#739ec34d');
+      ctx.setLineDash([]);
+      if (!small) label({ x: 0, y: d }, formatDistance(km / AU_KM), '#98b2ca', 2);
+    }
+    const sun = project(ring.position.map((v) => -v) as Vec3);
+    if (norm(ring.position) <= reach && inView(sun)) {
+      ctx.save();
+      ctx.shadowColor = '#ffad53';
+      ctx.shadowBlur = 15;
+      ctx.fillStyle = '#ffdc8c';
+      ctx.beginPath();
+      ctx.arc(sun.x, sun.y, 7, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      label(sun, 'Sun', '#ffd38d', 9);
+    }
+    if (layers.tracks)
+      for (const site of s.bodies) {
+        if (site.body.id === id || !planets.some((p) => p.visible && p.body.id === site.body.id)) continue;
+        const offset = subtract(s.state.position, ring.position);
+        path(
+          orbitArc(site, s).map((v) => v.map((x, i) => x + offset[i]) as Vec3),
+          site.body.color + '70',
+        );
+      }
+  }
+  let arrivalLabel: Point | undefined;
+  if (route && c && c.target !== id) {
+    const target = c.targetPath.map((v, i) => subtract(v, route[i]));
+    path(
+      target.filter((_, i) => c.samples[i].elapsed >= s.state.elapsed),
+      '#ffca80ba',
+      1.5,
+      [2, 4],
+    );
+    const arrival = project(target.at(-1)!);
+    if (inView(arrival)) {
+      ctx.setLineDash([3, 3]);
+      arc(arrival, 11, amber);
+      ctx.setLineDash([]);
+      arrivalLabel = arrival;
+    }
   }
   const berth = id === s.local?.port.id;
-  const trail = berth ? berthTrail(s) : [];
+  const trail = berth && layers.tracks ? berthTrail(s) : [];
   const resolved = r > 45;
   if (resolved) {
     path(circularTrack(ring.slots[0], ring.slots[2], 1), '#a6cbf582', 1.4);
@@ -358,7 +473,7 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
       label(p, p.ship.name, color, p.size * 0.61);
       if (labels.length > before) hits.push({ id: key, ...labels.at(-1)! });
     }
-    if (arrival) {
+    if (arrival && layers.tracks) {
       ctx.save();
       ctx.translate(arrival.x, arrival.y);
       ctx.rotate(Math.PI / 4);
@@ -388,15 +503,32 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
       }
     }
   }
-  if (neighbour) {
-    const body = s.bodies.find((site) => site.body.id === neighbour.body.id)!;
-    const km = norm(subtract(body.position, ring.position));
-    const p = edge(neighbour, 14);
-    if (!neighbour.visible) {
+  if (layers.tracks && !layers.vectors && !ship.outside)
+    labels.push(...drawVelocity(ctx, frame, s, ship, size * 0.68, id));
+  if (layers.assist) {
+    const selected = planets.find((p) => p.body.id === layers.assist?.body);
+    if (selected?.visible) drawAssist(ctx, frame, s, layers.assist, selected, selected.size);
+  }
+  const targets = planets
+    .filter((p) => p.body.id !== id)
+    .sort((a, b) => Number(b.body.id === s.target) - Number(a.body.id === s.target) || a.km - b.km);
+  let distant = 0;
+  for (const body of targets) {
+    const target = body.body.id === s.target;
+    const selectable = layers.assist ? !beltSite(body.body.id) : canPlotContact(s, body.body.id);
+    const color = target ? amber : selectable ? cyan : '#aec5d9';
+    let point: Point = body;
+    if (!body.visible) {
+      // Local moons may be too close to resolve at the interplanetary
+      // scale. Only off-chart worlds belong on the bearing rim.
+      if (body.km < reach && Math.hypot(body.x, body.y) < 24) continue;
+      if (!target && body !== neighbour && (!frame.wide || !selectable || distant++ >= (small ? 2 : 4))) continue;
+      const bearing = Math.atan2(body.y, body.x);
+      point = { x: Math.cos(bearing) * radius, y: Math.sin(bearing) * radius };
       ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(Math.atan2(p.y, p.x));
-      ctx.fillStyle = amber;
+      ctx.translate(point.x, point.y);
+      ctx.rotate(bearing);
+      ctx.fillStyle = color;
       ctx.beginPath();
       ctx.moveTo(6, 0);
       ctx.lineTo(-4, -5);
@@ -404,10 +536,28 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
       ctx.fill();
       ctx.restore();
     }
-    hits.push({ id: body.body.id, ...p, w: 34, h: 34 });
     const before = labels.length;
-    label(p, body.body.name + ' · ' + formatDistance(km / AU_KM), amber, 12);
-    if (labels.length > before) hits.push({ id: body.body.id, ...labels.at(-1)! });
+    const title = body.body.name;
+    const gap = body.size + 6;
+    if (!small && (target || body === neighbour))
+      label(point, title + ' · ' + formatDistance(body.km / AU_KM), color, gap);
+    if (labels.length === before) label(point, title, color, gap);
+    const key = selectable ? body.body.id : 'host/' + body.body.id;
+    hits.push({ id: key, ...point, w: 30, h: 30 });
+    if (labels.length > before) hits.push({ id: key, ...labels.at(-1)! });
+  }
+  if (arrivalLabel) label(arrivalLabel, 'Arrival', amber, 14);
+  if (route && c) {
+    const marks = transferMilestones(
+      ctx,
+      (v) => {
+        const p = project(v);
+        return inView(p) && Math.hypot(p.x, p.y) > host.size + 4 ? p : null;
+      },
+      s,
+      (i) => subtract(c.samples[i].position, route[i]),
+    );
+    for (const mark of marks) if (!small || mark.text === 'Flip') label(mark, mark.text, cyan, 8);
   }
   if (!ship.outside && Math.hypot(ship.x - frame.fix.x, ship.y - frame.fix.y) > 1) {
     ctx.strokeStyle = cyan;

@@ -22,6 +22,8 @@ const transfer = v.pipe(
   v.object({
     ...settings,
     portArcs: v.optional(v.picklist(['both', 'arrival'])),
+    // Older flights used collinear port thrust. Replay their original arcs.
+    lateral: v.optional(v.boolean()),
     origin: site,
     startFuel: v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY)),
     slot: v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(7)),
@@ -99,6 +101,7 @@ function pack(course: Course) {
     inbound,
     wait,
     portArcs: course.portArcs,
+    lateral: course.ports ? true : undefined,
   };
 }
 

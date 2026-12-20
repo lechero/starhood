@@ -47,11 +47,6 @@ export function instruments(s: DeckStatus, load: DeckLoad, grid?: Distribution) 
       ['Solar speed', s.speed.toFixed(2) + ' km/s'],
       ['Bodies', String(s.bodies.length)],
     ],
-    local: [
-      ['Local port', s.local?.port.name ?? 'In transit'],
-      ['Reference', name(s.reference)],
-      ['Target', name(s.target)],
-    ],
     drill: [
       ['Quad mounts', '4 × 4'],
       ['Mini railguns', '16'],

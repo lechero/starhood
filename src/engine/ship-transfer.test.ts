@@ -6,13 +6,14 @@ import { planCourse } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { Navigation } from './guidance';
-import { assistCurve, assistTrial, defaultAssist } from './ship-assist';
+import { assistCurve, assistTrial } from './ship-assist';
 import { OrbitalPorts } from './ship-ports';
 import { motionAt } from './ship-speed';
 import { tacticalContacts, tacticalProjection } from './ship-tactical';
 import { flightVector, orbitArc } from './ship-transfer';
 import { shipOrbit } from './ship-transit';
-import { NAV_FIT } from './ship-zoom';
+import { orbitProjection, localFrame } from './ship-local';
+import { NAV_LIMIT } from './ship-zoom';
 
 function setup() {
   const sim = new FlightSimulation(sol, 'earth', J2000);
@@ -32,28 +33,29 @@ it('keeps station and capital inspections on Tactical and transfer targets on Na
       .map((c) => c.id)
       .sort(),
   ).toEqual(['fleet/avendahl', 'fleet/karuzara', 'fleet/ton-emora', 'fleet/vigil', 'fleet/wayfarer']);
-  const bodies = tacticalContacts(dial, s, false, { tracks: true, assist: { ...defaultAssist, body: 'jupiter' } });
-  expect(bodies.every((c) => c.kind === 'body')).toBe(true);
-  expect(bodies.find((c) => c.body.id === 'jupiter')!.edge).toBeDefined();
-  expect(bodies.find((c) => c.body.id === 'moon')!.id).toBe('moon');
+  const system = localFrame(s, 600, 600, 2, 0, 'earth');
+  const transfer = localFrame(s, 600, 600, NAV_LIMIT, 0, 'earth');
+  expect(system.planets.find((p) => p.body.id === 'moon')!.visible).toBe(true);
+  expect(transfer.planets.find((p) => p.body.id === 'jupiter')!.visible).toBe(true);
+  expect(tracks.find((p) => p.body.id === 'moon')?.id).toBe('moon');
 });
 
 it('anchors world trails and the log plot to live 3D bearings including altitude', () => {
   const s = setup().snapshot();
   for (const polar of [0, 0.8, Math.PI / 2, 2.4]) {
-    const dial = tacticalProjection(300, NAV_FIT, 1.3, 0, polar, 1);
+    const project = orbitProjection(300, 1.5 * AU_KM, 505000, 1.3, polar);
     const q = shipOrbit(1.3, polar, new Quaternion()).invert();
     for (const site of s.bodies) {
       const arc = orbitArc(site, s);
       const fix = subtract(site.position, s.state.position);
       expect(arc[0]).toEqual(fix);
-      const p = dial.project(fix);
-      const expected = new Vector3(...fix).normalize().applyQuaternion(q).multiplyScalar(p.r);
+      const p = project(fix);
+      const radial = (km: number) => (km < 1010000 ? km : 1010000 * (1 + Math.log(km / 1010000)));
+      const length = (300 * radial(Math.hypot(...fix))) / radial(1.5 * AU_KM);
+      const expected = new Vector3(...fix).normalize().applyQuaternion(q).multiplyScalar(length);
       expect(p.x).toBeCloseTo(expected.x, 6);
       expect(p.y).toBeCloseTo(-expected.y, 6);
     }
-    expect(dial.toPixels(NAV_FIT)).toBeCloseTo(dial.radius);
-    expect(dial.toPixels(AU_KM)).toBeLessThan(dial.radius);
   }
 });
 
