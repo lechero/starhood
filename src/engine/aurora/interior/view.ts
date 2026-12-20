@@ -14,7 +14,7 @@ import type { Flights } from '../sortie';
 import { illuminate } from '../power-lights';
 import { roomSystem, seatSystem } from '../systems';
 import type { SystemId } from '../../../lib/flight/aurora/manifest';
-import { ZoomGesture } from '../../ship-zoom';
+import { subdivideStops, ZoomGesture, zoomHint, type ZoomHint } from '../../ship-zoom';
 import { OrbitInput } from '../../camera';
 import { shipOrbit } from '../../ship-transit';
 import { makeGlowTexture } from '../../textures';
@@ -66,6 +66,7 @@ export function interiorView(
   go: (next?: InteriorFocus) => void,
   activate: () => void,
   wake: () => void,
+  reportHint: (hint?: ZoomHint) => void,
 ) {
   const scene = new Scene(),
     camera = new PerspectiveCamera(38, 1, 0.019, 2000);
@@ -90,20 +91,30 @@ export function interiorView(
   const input = new OrbitInput(canvas, wake);
   input.minPolar = 0;
   const gesture = new ZoomGesture();
-  input.onZoom = (delta, fresh, discrete) => {
-    const min = input.minDistance,
-      max = input.maxDistance;
-    input.zoomTo(
-      gesture.request(
-        { min, max },
-        input.requestedDistance,
-        delta,
-        fresh,
-        0.78,
-        discrete ? [min, 0.8, 1, 1.22, max] : undefined,
-      ),
-    );
-  };
+  let stops: number[] = [];
+  function requestZoom(delta: number, fresh: boolean, discrete: boolean) {
+    if (!focus) return;
+    const distance = gesture.request(stops, input.requestedDistance, delta, fresh, discrete);
+    const next = delta > 0 ? parentOf(focus) : target(focus, hover);
+    const destination = next ? locationName(next) : delta > 0 ? 'Ship' : undefined;
+    reportHint(zoomHint(stops, distance, delta, destination));
+    input.zoomTo(distance);
+  }
+  input.onZoom = requestZoom;
+  function locationName(f: InteriorFocus) {
+    switch (f.level) {
+      case 'stack':
+        return 'Decks';
+      case 'deck':
+        return 'Deck ' + decks[f.deck].id;
+      case 'bridge':
+        return 'Bridge';
+      case 'station':
+        return stations[f.station].name;
+      case 'room':
+        return decks[f.deck].rooms[f.room].name;
+    }
+  }
   let focus: InteriorFocus | undefined, hover: number | undefined;
   let plan: Mesh | undefined, plate: Mesh | undefined;
   let previousSection: number | undefined;
@@ -172,6 +183,9 @@ export function interiorView(
     }
     input.minDistance = seat ? 0.58 : room ? 0.36 : 0.61;
     input.maxDistance = 1.54;
+    gesture.reset();
+    stops = subdivideStops([input.minDistance, 1, input.maxDistance], 1.13);
+    reportHint();
     input.setAngles(azimuth, polar);
     input.setDistance(reduced || travel === 0 ? 1 : 1.14);
     input.zoomTo(1);
@@ -287,7 +301,8 @@ export function interiorView(
     }
     const moving = input.update(reduced ? 10 : dt);
     const selected = hover ?? (f.level === 'stack' || engineeringSpace(f) ? undefined : state.highlight);
-    const { azimuth, distance } = input;
+    const { azimuth } = input;
+    const distance = gesture.display(input.distance, dt, reduced);
     const seat = f.level === 'station',
       aspect = w / h,
       room = berth(f);
@@ -503,16 +518,19 @@ export function interiorView(
           i === 0 || i === selected,
         );
     }
-    return moving || !!pending || travel < 1 || (!!engine && !reduced);
+    return moving || gesture.moving || !!pending || travel < 1 || (!!engine && !reduced);
   };
   return {
     render,
-    zoom: (factor: number) => input.zoomBy(factor),
+    zoom: (direction: 'in' | 'out', repeat = false) => requestZoom(direction === 'in' ? -1 : 1, !repeat, true),
     reset() {
+      gesture.reset();
       focus = undefined;
       wake();
     },
     top() {
+      gesture.reset();
+      reportHint();
       input.turnTo(0, 0);
       input.zoomTo(1);
     },

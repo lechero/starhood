@@ -4,7 +4,7 @@ import { HULL_RANGE, rings, smooth } from './ship-tactical';
 import type { ShipCamera } from './ship-solar';
 
 export type ZoomMode = ShipCamera | 'surface';
-export const SHIP_MAX = 2.2;
+export const SHIP_MAX = 2.8;
 // Both instruments measure slant range from Aurora, in kilometres.
 export const FORMATION_FIT = 2;
 export const TACTICAL_MIN = 1;
@@ -113,91 +113,81 @@ export function zoomRange(mode: ZoomMode) {
   }
 }
 
-// Buttons and keyboard follow the same stops in both directions. Split
-// long gaps between weapon ranges, keeping each exact equipment fit.
+// Keep each named fit, including the exact camera handoff distances.
+// Divide long gaps geometrically so a step has a similar apparent size
+// whether the dial is showing nearby hulls or the outer planets.
+export function subdivideStops(anchors: number[], maxRatio: number) {
+  const stops = [anchors[0]];
+  for (const end of anchors.slice(1)) {
+    const start = stops.at(-1)!;
+    const steps = Math.ceil(Math.log(end / start) / Math.log(maxRatio));
+    for (let i = 1; i < steps; i++) stops.push(start * (end / start) ** (i / steps));
+    stops.push(end);
+  }
+  return stops;
+}
+
 export function zoomStops(mode: ZoomMode, overview: number) {
   const { min, max } = zoomRange(mode);
   switch (mode) {
     case 'navigation': {
-      const stops = [
-        min,
-        1.125,
-        1.25,
-        1.5,
-        1.75,
-        LOCAL_SYSTEM,
-        2.25,
-        NAV_WIDE,
-        2.65,
-        2.8,
-        2.95,
-        3.1,
-        3.25,
-        3.4,
-        3.55,
-        3.7,
-        3.85,
-        max,
-      ];
-      if (overview > min && overview < max && !stops.some((d) => Math.abs(d - overview) < 0.035)) {
-        stops.push(overview);
-        stops.sort((a, b) => a - b);
+      // Navigation already encodes log range. Its outer segment covers
+      // much more space, so give it a finer interval than the station map.
+      const stops = Array.from({ length: 13 }, (_, i) => min + i / 8);
+      for (let i = 1; i <= 20; i++) stops.push(NAV_WIDE + ((max - NAV_WIDE) * i) / 20);
+      if (overview > min && overview < max) {
+        const index = stops.findIndex((d) => Math.abs(d - overview) < 0.025);
+        if (index < 0) {
+          stops.push(overview);
+          stops.sort((a, b) => a - b);
+        } else if (![min, LOCAL_SYSTEM, NAV_WIDE, max].includes(stops[index])) {
+          stops[index] = overview;
+        }
       }
       return stops;
     }
     case 'solar':
-      return [
-        min,
-        1.35 * AU_KM,
-        SOLAR_FIT,
-        2.2 * AU_KM,
-        2.8 * AU_KM,
-        BELT_FIT,
-        4.7 * AU_KM,
-        JUPITER_FIT,
-        8 * AU_KM,
-        11 * AU_KM,
-        15 * AU_KM,
-        22 * AU_KM,
-        27 * AU_KM,
-        max,
-      ];
+      return subdivideStops([min, SOLAR_FIT, BELT_FIT, JUPITER_FIT, 11 * AU_KM, 22 * AU_KM, max], 1.15);
     case 'tactical': {
-      const stops = [min];
       const fits = [
-        1.4,
-        FORMATION_FIT,
-        3,
-        4,
+        ...subdivideStops([min, 1.4, FORMATION_FIT, 3, 4], 1.25),
         8,
         16,
         HULL_RANGE,
         ...rings.map((r) => r.km),
         1.5 * PULSE_RANGE,
-        TACTICAL_FIT,
-        3.25 * PULSE_RANGE,
-        max,
+        ...subdivideStops([TACTICAL_FIT, 3.25 * PULSE_RANGE, max], 1.15),
       ];
-      for (const end of fits.sort((a, b) => a - b)) {
-        const start = stops.at(-1)!;
-        const steps = Math.ceil(Math.log(end / start) / Math.log(3.5));
-        for (let i = 1; i < steps; i++) stops.push(start * (end / start) ** (i / steps));
-        stops.push(end);
-      }
-      return stops;
+      // Reserve fine steps around the formation and on either side of the
+      // overview. The sensor ranges in between span several orders of magnitude.
+      return subdivideStops(
+        fits.sort((a, b) => a - b),
+        1.7,
+      );
     }
     default:
-      return [min, ...[0.4, 0.5, 0.65, 0.8, 1, 1.18, 1.4, 1.65, 1.9].filter((d) => d > min && d < max), max];
+      return subdivideStops([min, ...[0.5, 0.65, 0.8, 1, 1.4, 1.9].filter((d) => d > min && d < max), max], 1.1);
   }
 }
 
 const at = (a: number, b: number) => Math.abs(Math.log(a / b)) < 1e-6;
 
-// The ruler gives every stop equal travel, even when two weapon ranges
-// are close together. Wheel and pinch remain continuous between stops.
-export function nearestStop(stops: number[], distance: number) {
-  const index = stops.findIndex((value, i) => i > 0 && distance < Math.sqrt(value * stops[i - 1]));
-  return (index < 0 ? stops.length : index) - 1;
+// One coordinate for the ruler, wheel and pinch. Keep fractional travel
+// between ticks so reversing a gesture retraces the exact same path.
+export function stopPosition(stops: number[], distance: number) {
+  const i = stops.findIndex((value) => value >= distance);
+  if (i < 0) return stops.length - 1;
+  if (!i || at(distance, stops[i])) return i;
+  const start = stops[i - 1];
+  if (at(distance, start)) return i - 1;
+  return i - 1 + Math.log(distance / start) / Math.log(stops[i] / start);
+}
+
+function distanceAt(stops: number[], position: number) {
+  if (position <= 0) return stops[0];
+  if (position >= stops.length - 1) return stops.at(-1)!;
+  const i = Math.floor(position);
+  return stops[i] * (stops[i + 1] / stops[i]) ** (position - i);
 }
 
 export function stopLabel(mode: ZoomMode, distance: number, overview: number, scale?: OrbitScale) {
@@ -207,7 +197,7 @@ export function stopLabel(mode: ZoomMode, distance: number, overview: number, sc
       : km.toLocaleString('en-US', { maximumFractionDigits: km < 10 ? 1 : 0 }) + ' km';
   switch (mode) {
     case 'tactical':
-      if (distance <= 4) return 'Formation';
+      if (distance === FORMATION_FIT) return 'Formation';
       if (distance === TACTICAL_FIT) return 'Overview';
       return rings.find((r) => r.km === distance)?.short ?? format(distance);
     case 'navigation':
@@ -230,57 +220,100 @@ export function stopLabel(mode: ZoomMode, distance: number, overview: number, sc
 
 export type ZoomSelection = { count: number; index: number; exact?: number; label: string };
 
-// Distance belongs to the current camera until the view has actually
-// reached its limit. A single wheel burst or pinch may cross one boundary.
-// Programmatic fits have no way to request a handoff.
+export type ZoomHint = { direction: 'in' | 'out'; destination?: string; stopped: boolean };
+
+export function zoomHint(stops: number[], target: number, delta: number, destination?: string): ZoomHint | undefined {
+  const outward = delta > 0;
+  const position = stopPosition(stops, target);
+  const remaining = outward ? stops.length - 1 - position : position;
+  if (remaining > 2 || (!destination && remaining > 0)) return;
+  return { direction: outward ? 'out' : 'in', destination, stopped: remaining === 0 };
+}
+
+export function zoomDestination(mode: ZoomMode, delta: number) {
+  const to = zoomRange(mode)[delta > 0 ? 'far' : 'near'];
+  const names = {
+    board: 'Decks',
+    ship: 'Ship',
+    tactical: 'Tactical',
+    navigation: mode === 'surface' ? 'Stations' : 'Navigation',
+    solar: 'Inner Solar',
+  };
+  return to ? names[to] : undefined;
+}
+
+// A single gesture can reach an edge OR leave it. Even unlimited wheel
+// momentum, key repeats or a paused two-finger pinch cannot do both.
 export class ZoomGesture {
-  private pressure = 0;
-  private crossed = 0;
+  private edge?: { sign: number; limit: number; recoil: number; progress: number };
+  private retry?: number;
   private pending?: { limit: number; side: 'near' | 'far' };
+  private consumed = false;
 
   reset() {
-    this.pressure = 0;
-    this.crossed = 0;
+    this.edge = undefined;
+    this.retry = undefined;
     this.pending = undefined;
+    // A view change may reset its camera, but the fingers can still be down.
+    // Only the start of another gesture clears consumed.
   }
 
-  request(
-    bounds: { min: number; max: number },
-    current: number,
-    delta: number,
-    fresh: boolean,
-    gain: number,
-    stops?: number[],
-  ) {
-    if (!delta) return current;
+  // The range input can land on either edge, but never changes cameras.
+  seek(stops: number[], index: number) {
+    this.reset();
+    if (index === 0 || index === stops.length - 1) this.land(stops, index === 0 ? -1 : 1);
+  }
+
+  private land(stops: number[], sign: number) {
+    const limit = sign > 0 ? stops.at(-1)! : stops[0];
+    const inside = sign > 0 ? stops.at(-2)! : stops[1];
+    // Rebound into the current view by a fraction of its last tick.
+    const recoil = Math.min(0.018, Math.abs(Math.log(inside / limit)) * 0.14);
+    this.edge = { sign, limit, recoil, progress: 0 };
+  }
+
+  get moving() {
+    return !!this.edge && this.edge.progress > 0 && this.edge.progress < 1;
+  }
+
+  // Animate only the projected distance. A bump must never change the
+  // requested scale, trigger a handoff, or affect the next gesture.
+  display(distance: number, dt: number, reduced: boolean) {
+    const edge = this.edge;
+    if (!edge || edge.progress === 1) return distance;
+    if (reduced) edge.progress = 1;
+    if (Math.abs(Math.log(distance / edge.limit)) > 0.003) return distance;
+    edge.progress = Math.min(1, edge.progress + dt / 0.26);
+    const offset = Math.sin(Math.PI * edge.progress) ** 2 * edge.recoil;
+    return distance * Math.exp(-edge.sign * offset);
+  }
+
+  request(stops: number[], current: number, delta: number, fresh: boolean, discrete = false) {
+    if (!delta || (this.consumed && !fresh)) return current;
+    this.consumed = false;
     const sign = Math.sign(delta);
-    if (fresh || this.crossed === -sign) {
-      this.crossed = 0;
-      this.pressure = 0;
-    }
-    if (this.crossed === sign) return current;
-    const { min, max } = bounds;
-    const limit = sign > 0 ? max : min;
-    if (Math.sign(this.pressure) !== sign) this.pressure = 0;
-    this.pending = undefined;
-    // The sample that reaches a limit only lands on it, however big the
-    // wheel delta. Require more travel in the same direction to leave.
+    const limit = sign > 0 ? stops.at(-1)! : stops[0];
     if (at(current, limit)) {
-      this.pressure += delta;
-      if (stops || Math.abs(this.pressure) >= 0.12) {
-        this.pending = { limit, side: sign > 0 ? 'far' : 'near' };
-        this.crossed = sign;
-        this.pressure = 0;
+      if (this.pending) return limit;
+      if (fresh) this.retry = this.edge?.sign === sign ? 0 : undefined;
+      if (this.edge?.sign !== sign) this.land(stops, sign);
+      if (this.retry !== undefined) {
+        this.retry += Math.abs(delta);
+        // Ignore small trackpad tails and finger jitter on a new gesture.
+        if (discrete || this.retry >= 0.05) this.pending = { limit, side: sign > 0 ? 'far' : 'near' };
       }
       return limit;
     }
-    this.pressure = 0;
-    if (stops) {
-      const inDirection = (d: number) => !at(d, current) && (d - current) * sign > 0;
-      return (sign > 0 ? stops.find(inDirection) : stops.findLast(inDirection)) ?? limit;
-    }
-    const step = Math.max(-0.22, Math.min(0.22, delta)) * gain;
-    return Math.max(min, Math.min(max, current * Math.exp(step)));
+    this.reset();
+    const position = stopPosition(stops, current);
+    const next = discrete
+      ? sign > 0
+        ? Math.floor(position) + 1
+        : Math.ceil(position) - 1
+      : position + Math.max(-1.5, Math.min(1.5, delta / 0.16));
+    const distance = distanceAt(stops, next);
+    if (at(distance, limit)) this.land(stops, sign);
+    return distance;
   }
 
   take(distance: number, requested: number) {
@@ -290,8 +323,9 @@ export class ZoomGesture {
       this.reset();
       return;
     }
-    if (Math.abs(Math.log(distance / crossing.limit)) > 0.035) return;
-    this.pending = undefined;
+    if (Math.abs(Math.log(distance / crossing.limit)) > 0.005) return;
+    this.reset();
+    this.consumed = true;
     return crossing.side;
   }
 }

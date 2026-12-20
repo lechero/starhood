@@ -1,10 +1,11 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import { ZoomButton, ZoomNotice } from './ZoomNotice';
+import type { ZoomHint } from '~/engine/ship-zoom';
 import { Glyph } from '~/components/ui/icons';
 import type { DeckStatus } from '~/engine/ship-ports';
 import { decks, equipment, stations, type Action } from '~/engine/aurora/interior/layout';
 import {
   choices,
-  closer,
   parentOf,
   findRoom,
   engineering,
@@ -58,6 +59,7 @@ export function InteriorExplorer(props: InteriorProps) {
   let canvas!: HTMLCanvasElement;
   let directoryList!: HTMLDivElement;
   let controls: ReturnType<typeof interiorView> | undefined;
+  const [hint, setHint] = createSignal<ZoomHint>();
   const [query, setQuery] = createSignal('');
   const [hover, setHover] = createSignal<number>();
   const [open, setOpen] = createSignal(true);
@@ -148,14 +150,6 @@ export function InteriorExplorer(props: InteriorProps) {
       });
     }
   }
-  function zoom(inward: boolean) {
-    if (inward) {
-      const target = closer(f());
-      if (target) go(target);
-      else controls?.zoom(0.8);
-    } else go(parentOf(f()));
-  }
-
   onSettled(() => {
     let dead = false;
     const key = (e: KeyboardEvent) => {
@@ -167,7 +161,8 @@ export function InteriorExplorer(props: InteriorProps) {
       }
       if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Home') controls?.reset();
-      if (e.target !== canvas && ['=', '+', '-'].includes(e.key)) zoom(e.key !== '-');
+      if (e.target !== canvas && ['=', '+', '-'].includes(e.key))
+        controls?.zoom(e.key === '-' ? 'out' : 'in', e.repeat);
     };
     window.addEventListener('keydown', key);
     canvas.focus({ preventScroll: true });
@@ -187,6 +182,7 @@ export function InteriorExplorer(props: InteriorProps) {
           go,
           activate,
           props.wake,
+          setHint,
         );
         props.mount(controls.render);
       })
@@ -285,13 +281,10 @@ export function InteriorExplorer(props: InteriorProps) {
             </For>
           </div>
         </Show>
+        <ZoomNotice hint={hint()} />
         <div class="ai-tools" role="group" aria-label="Interior camera">
-          <button title="Zoom out one level" aria-label="Zoom out one level" onClick={() => zoom(false)}>
-            <Glyph name="minus" />
-          </button>
-          <button title="Zoom in" aria-label="Zoom in" onClick={() => zoom(true)}>
-            <Glyph name="plus" />
-          </button>
+          <ZoomButton direction="out" zoom={(direction) => controls?.zoom(direction)} />
+          <ZoomButton direction="in" zoom={(direction) => controls?.zoom(direction)} />
           <button title="Reset view" aria-label="Reset view" onClick={() => controls?.reset()}>
             <Glyph name="focus" />
           </button>

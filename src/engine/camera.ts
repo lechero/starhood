@@ -212,7 +212,7 @@ export class OrbitInput {
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
     // ctrlKey is how browsers report a trackpad pinch.
     if (!e.deltaY) return;
-    this.gesture(e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0016), e.timeStamp - this.wheelTime > 190);
+    this.gesture(e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0016), e.timeStamp - this.wheelTime > 250);
     this.wheelTime = e.timeStamp;
   };
 

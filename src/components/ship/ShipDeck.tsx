@@ -1,5 +1,6 @@
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
+import { ZoomButton, ZoomNotice, zoomPrompt } from './ZoomNotice';
 import { StationInspector } from './StationInspector';
 import { facilityKey, facilitiesFor } from '~/engine/facilities';
 import { localHost } from '~/engine/ship-local';
@@ -11,7 +12,14 @@ import { motionAt, referenceFrame, referenceName, speedReading } from '~/engine/
 import { rings } from '~/engine/ship-tactical';
 import { defaultAssist, type AssistSettings } from '~/engine/ship-assist';
 import { flightVector } from '~/engine/ship-transfer';
-import { FORMATION_FIT, TACTICAL_FIT, LOCAL_RING, LOCAL_SYSTEM, type ZoomSelection } from '~/engine/ship-zoom';
+import {
+  FORMATION_FIT,
+  TACTICAL_FIT,
+  LOCAL_RING,
+  LOCAL_SYSTEM,
+  type ZoomHint,
+  type ZoomSelection,
+} from '~/engine/ship-zoom';
 import { SlingshotPanel, TransferTelemetry } from './TransferPanel';
 import { dockingCue, flipCue, flipProgress, flipShot, turnProfile } from '~/engine/ship-transit';
 import type { shipView, ShipPerspective } from '~/engine/ship-view';
@@ -164,7 +172,7 @@ export function ShipDeck() {
   const [orbits, setOrbits] = createSignal(true);
   const [labels, setLabels] = createSignal(true);
   const [distantPorts, setDistantPorts] = createSignal(false);
-  const [zoomHint, setZoomHint] = createSignal('');
+  const [zoomHint, setZoomHint] = createSignal<ZoomHint>();
   const [scale, setScale] = createSignal<ZoomSelection>();
   const selectedStop = () => scale()?.exact;
   const [belt, setBelt] = createSignal(true);
@@ -345,7 +353,7 @@ export function ShipDeck() {
     setDetailsOpen(false);
     setOpen(false);
     setMenuOpen(false);
-    setZoomHint('');
+    view?.cancelZoom();
     setInside(target);
     if (!target) canvas.focus({ preventScroll: true });
     wake();
@@ -426,7 +434,7 @@ export function ShipDeck() {
       if (!session.nav.planning) refresh();
     }
     setSurface(false);
-    setZoomHint('');
+    view?.cancelZoom();
     setMode(next);
     setPanel(false);
     setDetailsOpen(false);
@@ -1035,6 +1043,7 @@ export function ShipDeck() {
       />
       <div class="sd-window" ref={(el) => (frame = el)}>
         <canvas class="sd-scope" ref={(el) => (scope = el)} aria-hidden="true" />
+        <ZoomNotice hint={panel() || courseView() || speedView() ? undefined : zoomHint()} />
         <Show when={snapshot() && navigating()}>
           <LocalOrbits
             surface={surface()}
@@ -1236,14 +1245,23 @@ export function ShipDeck() {
         </header>
         <div class="sd-modes" role="group" aria-label="Camera">
           <Show when={!fallback()}>
-            <button aria-pressed={mode() === 'ship' || cinematic() ? 'true' : 'false'} onClick={() => camera('ship')}>
+            <button
+              data-next={zoomHint()?.destination === 'Ship'}
+              aria-pressed={mode() === 'ship' || cinematic() ? 'true' : 'false'}
+              onClick={() => camera('ship')}
+            >
               <Glyph name="ship" size={16} /> Ship
             </button>
-            <button aria-pressed={tactical() ? 'true' : 'false'} onClick={() => camera('tactical')}>
+            <button
+              data-next={zoomHint()?.destination === 'Tactical'}
+              aria-pressed={tactical() ? 'true' : 'false'}
+              onClick={() => camera('tactical')}
+            >
               <Glyph name="radar" size={16} /> Tactical
             </button>
             <button
               aria-label="Navigation"
+              data-next={zoomHint()?.destination === 'Navigation'}
               title="Navigation"
               aria-pressed={navigating() ? 'true' : 'false'}
               onClick={() => camera('navigation')}
@@ -1253,7 +1271,12 @@ export function ShipDeck() {
                 Nav<span class="sd-full-name">igation</span>
               </span>
             </button>
-            <button aria-label="Inner Solar" aria-pressed={solar() ? 'true' : 'false'} onClick={() => camera('solar')}>
+            <button
+              aria-label="Inner Solar"
+              data-next={zoomHint()?.destination === 'Inner Solar'}
+              aria-pressed={solar() ? 'true' : 'false'}
+              onClick={() => camera('solar')}
+            >
               <Glyph name="orbit" size={16} />
               <span>
                 <span class="sd-inner">Inner </span>Solar
@@ -1295,18 +1318,9 @@ export function ShipDeck() {
           />
         </Show>
         <Show when={!fallback() && !courseView() && !speedView()}>
-          <div class="sd-zoom">
-            <Show when={zoomHint() && !panel()}>
-              <span class="sd-zoom-hint" role="status">
-                {zoomHint()}
-              </span>
-            </Show>
-            <button aria-label="Zoom in" title="Zoom in" onClick={() => view?.zoom(0.8)}>
-              <Glyph name="plus" />
-            </button>
-            <button aria-label="Zoom out" title="Zoom out" onClick={() => view?.zoom(1.25)}>
-              <Glyph name="minus" />
-            </button>
+          <div class="sd-zoom" data-stop={zoomHint()?.stopped ? zoomHint()?.direction : undefined}>
+            <ZoomButton direction="in" zoom={(direction) => view?.zoom(direction)} />
+            <ZoomButton direction="out" zoom={(direction) => view?.zoom(direction)} />
             <button aria-label={centerLabel()} title={centerLabel()} onClick={recenter}>
               <Glyph name="focus" />
             </button>
@@ -1505,7 +1519,26 @@ export function ShipDeck() {
                 <Show when={scale()}>
                   {(step) => (
                     <label class="sd-ruler" title="Drag to change zoom within this view">
-                      <span>{step().label}</span>
+                      <span>
+                        <Show
+                          when={zoomHint()}
+                          fallback={
+                            <>
+                              <em>
+                                Step {step().index + 1} / {step().count}
+                              </em>
+                              {step().label}
+                            </>
+                          }
+                        >
+                          {(hint) => (
+                            <>
+                              <em>{zoomPrompt(hint())}</em>
+                              {hint().destination ?? step().label}
+                            </>
+                          )}
+                        </Show>
+                      </span>
                       <input
                         type="range"
                         aria-label="View zoom"
@@ -1516,7 +1549,17 @@ export function ShipDeck() {
                         value={step().index}
                         style={{
                           '--progress': (100 * step().index) / (step().count - 1) + '%',
-                          '--interval': 100 / (step().count - 1) + '%',
+                          '--interval': (100 * Math.ceil((step().count - 1) / 18)) / (step().count - 1) + '%',
+                        }}
+                        onKeyDown={(event) => {
+                          // Route arrow repeats through the same gesture as +/− so
+                          // holding a key cannot scroll through the next camera.
+                          const inwards = event.key === 'ArrowLeft' || event.key === 'ArrowDown';
+                          const outwards = event.key === 'ArrowRight' || event.key === 'ArrowUp';
+                          if (inwards || outwards) {
+                            event.preventDefault();
+                            view?.zoom(inwards ? 'in' : 'out', event.repeat);
+                          }
                         }}
                         onInput={(event) => view?.zoomStop(event.currentTarget.valueAsNumber)}
                       />

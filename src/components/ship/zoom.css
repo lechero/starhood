@@ -11,7 +11,103 @@
   white-space:nowrap;
   color:var(--cyan);
 }
-.sd-ruler span { min-width:13ch; }
+.sd .sd-ruler span { display:grid; min-width:13ch; gap:1px; }
+.sd-ruler em { color:#b8cadd; font:500 10px/1.2 var(--font-sans); }
+.sd .sd-modes button[data-next] {
+  color:var(--cyan);
+  box-shadow:inset 0 0 0 1px #89e9ff66;
+}
+.sd:has(.sd-zoom[data-stop]) .sd-modes button[data-next] {
+  color:#ffcb83;
+  box-shadow:inset 0 0 0 1px #ffcb8380;
+}
+.sd-zoom[data-stop] .sd-ruler { color:#ffcb83; --cyan:#ffcb83; }
+.sd .sd-zoom[data-stop=in] > button[aria-label="Zoom in"],
+.sd .sd-zoom[data-stop=out] > button[aria-label="Zoom out"] {
+  background:#4a3421;
+  box-shadow:inset 0 0 0 1px #ffcb8366;
+  color:#ffcb83;
+}
+.sd-zoom-notice {
+  position:absolute;
+  z-index:2;
+  pointer-events:none;
+  bottom:100px;
+  left:50%;
+  translate:-50% 0;
+  max-width:calc(100% - 8px);
+}
+.sd-zoom-hint {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:6px 12px 6px 7px;
+  border:1px solid #89e9ff77;
+  border-radius:9px;
+  background:#071321f5;
+  box-shadow:0 4px 18px #0008;
+  color:#deedff;
+  font:500 12px var(--font-sans);
+  white-space:nowrap;
+}
+.sd-zoom-hint b {
+  border-left:1px solid var(--line);
+  padding-left:9px;
+  color:var(--cyan);
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.sd-zoom-hint svg { color:var(--cyan); background:#163847; border-radius:5px; padding:2px; width:21px; height:21px; }
+.sd-zoom-hint[data-stop] { --cyan:#ffcb83; border-color:#ffcb8399; }
+.sd-zoom-hint[data-stop] svg { background:#4a3421; }
+@media (min-width:951px) and (max-width:1100px) and (min-height:601px) {
+  .sd[data-navigation] .sd-zoom-notice { bottom:134px; }
+}
+@media (max-width:950px) and (min-height:601px), (max-width:499px) {
+  .sd-zoom-notice { bottom:12px; }
+  .sd[data-tactical] .sd-zoom-notice { bottom:58px; }
+  .sd[data-navigation] .sd-zoom-notice { bottom:76px; }
+}
+@media (max-width:350px) {
+  .sd[data-navigation] .sd-zoom-notice { bottom:112px; }
+}
+@media (max-height:600px) and (min-width:500px) {
+  .sd-zoom-notice { bottom:4px; }
+  .sd[data-navigation] .sd-zoom-notice { bottom:49px; }
+  .sd-zoom-hint { font-size:11px; padding:3px 7px; gap:5px; }
+}
+.sd[data-focus] .sd-window .sd-zoom-notice { bottom:max(14px,env(safe-area-inset-bottom)); }
+.ai-scene .sd-zoom-notice { bottom:68px; }
+@media (prefers-reduced-motion:no-preference) {
+  .sd-zoom-hint[data-stop] { animation:sd-bump .32s ease-out; }
+  .sd .sd-modes button[data-next] {
+  color:var(--cyan);
+  box-shadow:inset 0 0 0 1px #89e9ff66;
+}
+.sd:has(.sd-zoom[data-stop]) .sd-modes button[data-next] {
+  color:#ffcb83;
+  box-shadow:inset 0 0 0 1px #ffcb8380;
+}
+.sd-zoom[data-stop] .sd-ruler input { animation:sd-bump .32s ease-out; }
+}
+@keyframes sd-bump {
+  0% { transform:scale(.94); }
+  36% { transform:scale(1.075); }
+  68% { transform:scale(.98); }
+}
+/* With a visible ruler the instruction stays at the controls. Free the
+   middle of the instrument again once the pilot has seen the notice. */
+@media (min-height:601px), (max-width:499px) {
+  .sd:not([data-focus],[data-surface],[data-cinematic]) .sd-window .sd-zoom-notice:has(.sd-zoom-hint[data-stop]) {
+    animation:sd-clear-notice 2.4s forwards;
+  }
+  .sd:not([data-focus],[data-surface],[data-cinematic]) .sd-window .sd-zoom-hint:not([data-stop]) {
+    position:absolute;
+    clip-path:inset(50%);
+  }
+}
+@keyframes sd-clear-notice { 0%,80% {opacity:1} 100% {opacity:0} }
+
 .sd-ruler input {
   appearance:none;
   flex:1;
