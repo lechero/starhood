@@ -1,55 +1,39 @@
 import {
-  CanvasTexture,
   Color,
   Mesh,
   PerspectiveCamera,
   Plane,
+  Quaternion,
   Raycaster,
   Scene,
-  SRGBColorSpace,
   Vector2,
   Vector3,
   type WebGLRenderer,
 } from 'three';
-import { eagleParts, makeEagle } from '../eagles';
-import { makePetrel } from '../petrel';
-import type { DeckLoad } from '../sortie';
+import type { Flights } from '../sortie';
 import { ZoomGesture } from '../../ship-zoom';
 import { OrbitInput } from '../../camera';
 import { shipOrbit } from '../../ship-transit';
+import { makeGlowTexture } from '../../textures';
+import { createSky } from '../../sky';
 import { bridgeModel } from './bridge';
-import { decks, stations } from './layout';
-import { cabinMaterial, deckPlan, deckSlice, levelZ, parkingSpots } from './rooms';
-import { bridgeIndex, closer, parentOf, type InteriorFocus } from './navigation';
+import { cutaway } from './cutaway';
+import { engineHall } from './engineering';
+import { decks, stations, engineSpaces, isHighBay, roomFloor } from './layout';
+import { cabinMaterial, deckPlan, deckSlice } from './rooms';
+import {
+  bridgeIndex,
+  closer,
+  engineering,
+  engineeringSpace,
+  findRoom,
+  landmarks,
+  parentOf,
+  type InteriorFocus,
+} from './navigation';
 import type { Instruments } from './telemetry';
 
 export type InteriorFrame = (renderer: WebGLRenderer, dt: number, reduced: boolean) => boolean;
-
-function blueprint() {
-  const page = document.createElement('canvas');
-  page.width = 1600;
-  page.height = 1024;
-  const c = page.getContext('2d')!;
-  const wash = c.createRadialGradient(700, 490, 30, 700, 490, 920);
-  wash.addColorStop(0, '#132f46');
-  wash.addColorStop(0.63, '#071623');
-  wash.addColorStop(1, '#020712');
-  c.fillStyle = wash;
-  c.fillRect(0, 0, page.width, page.height);
-  c.fillStyle = '#78bded10';
-  for (let i = 0; i < page.width; i += 50) c.fillRect(i, 0, 1, page.height);
-  for (let j = 0; j < page.height; j += 50) c.fillRect(0, j, page.width, 1);
-  c.fillStyle = '#84bfe84a';
-  for (let x = 0; x < page.width; x += 200)
-    for (let y = 0; y < page.height; y += 200) {
-      c.fillRect(x - 3, y, 7, 1);
-      c.fillRect(x, y - 3, 1, 7);
-    }
-  const map = new CanvasTexture(page);
-  map.colorSpace = SRGBColorSpace;
-  return map;
-}
-
 interface Tag {
   index: number;
   x: number;
@@ -57,20 +41,45 @@ interface Tag {
   w: number;
   h: number;
 }
+type State = {
+  focus: InteriorFocus;
+  labels: boolean;
+  open: boolean;
+  flights: Flights;
+  data: Instruments;
+  highlight?: number;
+};
+
+const seated = (f: InteriorFocus) => f.level === 'station' || f.level === 'bridge';
+const berth = (f: InteriorFocus) => (f.level === 'room' ? decks[f.deck].rooms[f.room] : undefined);
+const inBay = (f: InteriorFocus) => {
+  const room = berth(f);
+  return !!room && (isHighBay(room) || room.fitting === 'fighter' || room.fitting === 'catapult');
+};
+
 export function interiorView(
   canvas: HTMLCanvasElement,
-  read: () => { focus: InteriorFocus; labels: boolean; load: DeckLoad; data: Instruments; highlight?: number },
+  read: () => State,
   go: (next?: InteriorFocus) => void,
   activate: () => void,
   wake: () => void,
 ) {
   const scene = new Scene(),
-    camera = new PerspectiveCamera(45, 1, 0.032, 2000);
-  camera.up.set(0, 0, 1);
-  const bg = blueprint(),
-    skin = cabinMaterial(),
-    ctx = canvas.getContext('2d')!;
-  scene.background = bg;
+    camera = new PerspectiveCamera(38, 1, 0.019, 2000);
+  const ctx = canvas.getContext('2d')!,
+    skin = cabinMaterial();
+  const dot = makeGlowTexture(0.05),
+    sky = createSky(dot, Math.min(window.devicePixelRatio, 2));
+  sky.group.scale.setScalar(10);
+  sky.setOpacity(0.83);
+  const vessel = cutaway(dot),
+    plant = engineHall(dot),
+    bridge = bridgeModel(wake);
+  bridge.root.rotation.z = -Math.PI / 2;
+  bridge.root.position.set(decks[0].rooms[bridgeIndex].x, 0, 9.37);
+  bridge.root.scale.setScalar(1.23);
+  bridge.root.updateMatrixWorld();
+  scene.add(sky.group, vessel.root, plant.root, bridge.root);
   const picker = new Raycaster(),
     cursor = new Vector2(),
     point = new Vector3(),
@@ -79,126 +88,153 @@ export function interiorView(
   input.minPolar = 0;
   const gesture = new ZoomGesture();
   input.onZoom = (delta, fresh, discrete) => {
-    const min = input.minDistance, max = input.maxDistance;
-    const stops = discrete ? [min, 0.8, 1, 1.22, max] : undefined;
-    input.zoomTo(gesture.request({ min, max }, input.requestedDistance, delta, fresh, 0.78, stops));
+    const min = input.minDistance,
+      max = input.maxDistance;
+    input.zoomTo(
+      gesture.request(
+        { min, max },
+        input.requestedDistance,
+        delta,
+        fresh,
+        0.78,
+        discrete ? [min, 0.8, 1, 1.22, max] : undefined,
+      ),
+    );
   };
   let focus: InteriorFocus | undefined, hover: number | undefined;
-  let stack: Mesh[] | undefined, plan: Mesh | undefined, bridge: ReturnType<typeof bridgeModel> | undefined;
+  let plan: Mesh | undefined, plate: Mesh | undefined;
+  let previousSection: number | undefined;
   let tags: Tag[] = [];
-  let eagles: ReturnType<typeof eagleParts> | undefined;
-  const petrels: ReturnType<typeof makePetrel>[] = [];
-  let occupancy: DeckLoad | undefined;
   const resize = new ResizeObserver(wake);
   resize.observe(canvas);
-
-  function switchLevel(next: InteriorFocus, reduced: boolean, load: DeckLoad) {
+  const start = new Vector3(),
+    prior = new Quaternion(),
+    pivot = new Vector3();
+  let travel = 1,
+    entering = false;
+  function clearPlans() {
+    for (const mesh of [plan, plate])
+      if (mesh) {
+        mesh.removeFromParent();
+        mesh.geometry.dispose();
+      }
+    plan = plate = undefined;
+  }
+  function switchLevel(next: InteriorFocus, reduced: boolean) {
     const from = focus;
     focus = next;
     hover = undefined;
     tags = [];
     canvas.style.cursor = '';
-    if (plan) {
-      scene.remove(plan);
-      plan.geometry.dispose();
-      plan = undefined;
-    }
-    if (stack) for (const m of stack) m.visible = false;
-    if (bridge) bridge.root.visible = false;
-    let azimuth = -0.13,
-      polar = 0.49;
-    const seated = next.level === 'station';
+    const seat = next.level === 'station',
+      room = berth(next);
+    const machinery = engineeringSpace(next);
+    let azimuth = -0.46,
+      polar = 0.83;
+    entering =
+      !!from &&
+      (from.level === 'stack' || from.level === 'deck') &&
+      (seat || next.level === 'room' || next.level === 'bridge');
+    travel = !reduced && from && !(from.level === 'station' && next.level === 'station') ? 0 : 1;
+    previousSection = entering && from?.level === 'deck' && travel === 0 ? from.deck : undefined;
+    if (previousSection === undefined) clearPlans();
+    start.copy(camera.position);
+    prior.copy(camera.quaternion);
     if (next.level === 'stack') {
-      stack ??= decks.map((_, i) => {
-        const m = new Mesh(deckSlice(i), skin);
-        m.position.z = levelZ(i);
-        scene.add(m);
-        return m;
-      });
-      for (const m of stack) m.visible = true;
-      azimuth = -0.36;
-      polar = 1.26;
-    } else if (next.level === 'bridge' || seated) {
-      if (!bridge) {
-        bridge = bridgeModel(wake);
-        scene.add(bridge.root);
-      }
-      bridge.root.visible = true;
-      bridge.ceiling.visible = seated;
-      azimuth = seated ? stations[next.station].angle : 0;
-      polar = seated ? (next.station === 0 ? 1.52 : 1.24) : 0.75;
-    } else {
-      const d = decks[next.deck];
-      const only = next.level === 'room' ? d.rooms[next.room] : undefined;
-      plan = new Mesh(deckPlan(d, only), skin);
-      updateBays(plan, next, load);
-      scene.add(plan);
-      if (next.level === 'room') {
-        azimuth = -0.42;
-        polar = 0.82;
-      }
+      azimuth = -0.47;
+      polar = 0.89;
+    } else if (next.level === 'deck') {
+      azimuth = -0.095;
+      polar = 0.42;
+      const deck = decks[next.deck];
+      plan = new Mesh(deckPlan(deck), skin);
+      plate = new Mesh(deckSlice(next.deck), skin);
+      plan.position.z = plate.position.z = deck.z;
+      scene.add(plan, plate);
+      floor.constant = -deck.z;
+    } else if (next.level === 'bridge' || seat) {
+      azimuth = seat ? stations[next.station].angle : 0;
+      polar = seat ? (next.station === 0 ? 1.52 : 1.24) : 0.98;
+    } else if (machinery) {
+      const angle = machinery.room.fitting === 'plant' ? -0.64 : -0.37;
+      const overview = machinery.room.name === 'Main engineering';
+      azimuth = overview ? -0.57 : machinery.room.y > 0 ? Math.PI - angle : angle;
+      polar = overview ? 0.88 : 0.81;
+    } else if (inBay(next)) {
+      azimuth = room?.fitting === 'catapult' ? 0.62 : -0.69;
+      polar = 0.76;
+    } else if (room) {
+      // Keep the previous deck in place until the camera reaches the room.
+      if (previousSection === undefined) showRoom(decks[next.deck], room);
     }
-    input.minDistance = seated ? 0.58 : next.level === 'room' ? 0.44 : 0.64;
-    input.maxDistance = 1.48;
+    input.minDistance = seat ? 0.58 : room ? 0.36 : 0.61;
+    input.maxDistance = 1.54;
     input.setAngles(azimuth, polar);
-    input.setDistance(reduced ? 1 : from && parentOf(from)?.level === next.level ? 0.82 : 1.29);
+    input.setDistance(reduced || travel === 0 ? 1 : 1.14);
     input.zoomTo(1);
   }
 
-  function updateBays(mesh: Mesh, f: Extract<InteriorFocus, { level: 'deck' | 'room' }>, load: DeckLoad) {
-    occupancy = load;
-    mesh.clear();
-    const deck = decks[f.deck],
-      only = f.level === 'room' ? deck.rooms[f.room] : undefined;
-    for (const berth of parkingSpots(deck, load, only)) {
-      const eagle = makeEagle((eagles ??= eagleParts()), skin);
-      eagle.rig(1, 0);
-      eagle.root.position.set(berth.x, berth.y, berth.scale * 1.575 + 0.42);
-      eagle.root.scale.setScalar(berth.scale);
-      mesh.add(eagle.root);
-    }
-    const apron = (only ? [only] : deck.rooms).find((r) => r.fitting === 'apron');
-    if (!apron) return;
-    for (let i = 0; i < load.petrels; i++) {
-      const ship = (petrels[i] ??= makePetrel(skin));
-      const scale = apron.w * 0.059;
-      ship.rig(1, 0);
-      ship.root.scale.setScalar(scale);
-      ship.root.position.set(
-        only ? 0 : apron.x,
-        (only ? 0 : apron.y) + (i === 0 && load.leadPetrel ? -1 : 1) * 0.3 * apron.h,
-        scale * 1.868 + 0.33,
-      );
-      mesh.add(ship.root);
-    }
+  function showRoom(d: (typeof decks)[number], room: (typeof d.rooms)[number]) {
+    plan = new Mesh(deckPlan(d, room), skin);
+    plan.position.set(room.x, room.y, roomFloor(d, room));
+    scene.add(plan);
   }
 
+  function target(f: InteriorFocus, i?: number): InteriorFocus | undefined {
+    if (f.level === 'stack' && i !== undefined) return landmarks[i]?.target;
+    if (engineeringSpace(f)) {
+      if (i === undefined) return;
+      const part = engineSpaces[i];
+      return part ? { level: 'room', deck: part.deck, room: part.index } : undefined;
+    }
+    if (f.level === 'deck' && i !== undefined && i < 0) return i === -1 ? engineering : findRoom('Main hangar');
+    return closer(f, i);
+  }
   function pick(e: MouseEvent) {
-    if (!focus || focus.level === 'room') return;
-    const box = canvas.getBoundingClientRect();
-    const x = e.clientX - box.left,
-      y = e.clientY - box.top;
+    if (!focus || travel < 0.94) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left,
+      y = e.clientY - rect.top;
     const tag = tags.find((t) => Math.abs(t.x - x) <= t.w / 2 && Math.abs(t.y - y) <= t.h / 2);
     if (tag) return tag.index;
-    const { clientWidth: w, clientHeight: h } = canvas;
-    cursor.set((2 * x) / w - 1, 1 - (2 * y) / h);
+    cursor.set((2 * x) / rect.width - 1, 1 - (2 * y) / rect.height);
     picker.setFromCamera(cursor, camera);
-    if (focus.level === 'stack' && stack) {
-      const hit = picker.intersectObjects(stack, false)[0];
-      if (hit) return stack.findIndex((m) => m === hit.object);
+    if (focus.level === 'stack') {
+      const hit = picker.intersectObjects([vessel.hull, plant.root, bridge.root], true)[0];
+      if (!hit) return;
+      const p = hit.point;
+      let index = 0,
+        dist = Infinity;
+      landmarks.forEach((v, i) => {
+        const d = Math.hypot(v.x - p.x, v.y - p.y, v.z - p.z);
+        if (d < dist) {
+          dist = d;
+          index = i;
+        }
+      });
+      return index;
     }
     if (focus.level === 'deck' && picker.ray.intersectPlane(floor, point)) {
-      const index = decks[focus.deck].rooms.findIndex(
-        (r) => Math.abs(point.x - r.x) < r.w / 2 && Math.abs(point.y - r.y) < r.h / 2,
-      );
-      if (index >= 0) return index;
+      const d = decks[focus.deck];
+      const i = d.rooms.findIndex((r) => Math.abs(point.x - r.x) < r.w / 2 && Math.abs(point.y - r.y) < r.h / 2);
+      if (i >= 0) return i;
+      if (focus.deck < 7 && point.x >= -88 && point.x <= -55 && Math.abs(point.y) < 16) return -1;
+      if (focus.deck <= 2 && point.x > 11 && point.x < 53 && Math.abs(point.y) < 9.5) return -2;
     }
-    if ((focus.level === 'bridge' || focus.level === 'station') && bridge) {
+    if (engineeringSpace(focus)) {
+      const hit = picker.intersectObject(plant.root, true)[0];
+      if (!hit) return;
+      const p = hit.point;
+      const i = engineSpaces.findIndex(
+        ({ room: r }) => Math.abs(p.x - r.x) < r.w * 0.56 && Math.abs(p.y - r.y) < r.h * 0.56,
+      );
+      return i < 0 ? undefined : i;
+    }
+    if (seated(focus)) {
       const hit = picker.intersectObjects(bridge.consoles, true)[0];
       if (hit) {
         const index = bridge.consoles.findIndex((c) => c === hit.object || c === hit.object.parent);
-        // From a seat only a direct hit on its display operates that station.
-        if (focus.level === 'station' && index === focus.station && hit.object === bridge.consoles[index]) return;
+        if (focus.level === 'station' && focus.station === index && hit.object === bridge.consoles[index]) return;
         if (index !== -1) return index;
       }
     }
@@ -216,7 +252,10 @@ export function interiorView(
     if (focus.level === 'station') {
       if (focus.station === i) activate();
       else go({ level: 'station', station: i });
-    } else go(closer(focus, i));
+    } else {
+      const next = target(focus, i);
+      if (next) go(next);
+    }
   }
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerleave', move);
@@ -228,12 +267,10 @@ export function interiorView(
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return false;
-    if (focus !== f) switchLevel(f, reduced, state.load);
-    else if (plan && occupancy !== state.load && (f.level === 'deck' || f.level === 'room'))
-      updateBays(plan, f, state.load);
+    if (focus !== f) switchLevel(f, reduced);
     const crossing = gesture.take(input.distance, input.requestedDistance);
     if (crossing === 'near') {
-      const deeper = closer(f, hover);
+      const deeper = target(f, hover);
       if (deeper) {
         go(deeper);
         return true;
@@ -244,48 +281,88 @@ export function interiorView(
       return true;
     }
     const moving = input.update(reduced ? 10 : dt);
-    const selected = hover ?? state.highlight;
+    const selected = hover ?? (f.level === 'stack' || engineeringSpace(f) ? undefined : state.highlight);
     const { azimuth, distance } = input;
-    const seat = f.level === 'station';
-    const polar = seat
-      ? Math.min(2, Math.max(0.35, input.polar))
-      : Math.min(f.level === 'stack' ? 1.5 : 1.35, input.polar);
-    const aspect = w / h;
-    // Fit the whole console even on a portrait screen.
+    const seat = f.level === 'station',
+      aspect = w / h,
+      room = berth(f);
+    const engine = engineeringSpace(f),
+      gallery = inBay(f);
+    const full = f.level === 'stack';
+    const deck = f.level === 'deck' ? f.deck : undefined;
+    const polar = seat ? Math.min(2, Math.max(0.35, input.polar)) : Math.min(full ? 1.52 : 1.37, input.polar);
     const seatFov = Math.max(66, (Math.atan(1.05 / aspect) * 360) / Math.PI);
-    camera.fov = seat ? Math.min(112, seatFov * distance) : f.level === 'stack' ? 20 : 45;
+    camera.fov = seat ? Math.min(112, seatFov * distance) : 38;
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
     shipOrbit(azimuth, polar, camera.quaternion);
     if (seat) {
-      const st = stations[f.station];
-      const back = f.station === 0 ? 0.19 : 0.36;
+      const st = stations[f.station],
+        back = f.station === 0 ? 0.19 : 0.36;
       camera.position.set(
         st.x + back * Math.sin(st.angle),
         st.y - back * Math.cos(st.angle),
         f.station === 0 ? 2.16 : 1.56,
       );
     } else {
-      const size = f.level === 'room' ? decks[f.deck].rooms[f.room] : null;
-      const span =
-        f.level === 'stack'
-          ? Math.max(240, 302 / aspect)
-          : f.level === 'deck'
-            ? Math.max(93, 153 / aspect)
-            : size
-              ? Math.max(size.h + size.w * 0.61 + 5, (size.w + size.h * 0.72 + 4) / aspect)
-              : Math.max(h < 400 ? 18 : 16, 16 / aspect);
+      pivot.set(0, 0, 0);
+      let span: number;
+      if (full || deck !== undefined) {
+        const keel = deck === 7 ? 200 : deck === 0 ? 233 : 257;
+        if (full) pivot.x = -9;
+        if (deck !== undefined) pivot.set(deck === 7 ? -28 : deck === 0 ? -8 : 0, 0, decks[deck].z);
+        const turn = Math.abs(Math.sin(azimuth));
+        span = Math.max((full ? 133 : 100) + turn * turn * 115, (keel * 1.1) / aspect);
+      } else if (f.level === 'bridge') {
+        pivot.set(0, 0.1, 1.22);
+        span = Math.max(13.9, 14.4 / aspect);
+      } else if (engine) {
+        const { x, y, name, fitting } = engine.room;
+        const overview = name === 'Main engineering';
+        pivot.set(overview ? -81 : x, overview ? 0 : y, overview ? 2 : fitting === 'reactor' ? 4 : 0);
+        span = overview ? Math.max(82, 110 / aspect) : Math.max(43, 45 / aspect);
+      } else if (gallery && room) {
+        const high = isHighBay(room);
+        pivot.set(high && room.name === 'Main hangar' ? 38 : room.x, room.y, high ? 6.5 : 7.7);
+        span = high ? Math.max(30, 40 / aspect) : Math.max(28, 46 / aspect);
+      } else if (room) {
+        pivot.set(room.x, room.y, decks[f.deck].z + 0.87);
+        span = Math.max(room.h + room.w * 0.61 + 5, (room.w + room.h * 0.72 + 4) / aspect);
+      } else span = 100;
       camera.position
         .set(0, 0, (span * distance) / (2 * Math.tan((camera.fov * Math.PI) / 360)))
-        .applyQuaternion(camera.quaternion);
-      if (f.level === 'bridge') camera.position.z += 0.95;
-      if (f.level === 'room') camera.position.z += 0.75;
+        .applyQuaternion(camera.quaternion)
+        .add(pivot);
     }
+    if (seated(f)) {
+      camera.position.applyMatrix4(bridge.root.matrixWorld);
+      camera.quaternion.premultiply(bridge.root.quaternion);
+    }
+    travel = Math.min(1, travel + dt / (seat ? 0.67 : 0.91));
+    if (travel < 1) {
+      const ease = 1 - (1 - travel) ** 3;
+      camera.position.lerp(start, 1 - ease);
+      camera.quaternion.slerp(prior, 1 - ease);
+    }
+    const enteringHull = entering && travel < 0.51;
+    if (previousSection !== undefined && !enteringHull) {
+      previousSection = undefined;
+      clearPlans();
+      if (f.level === 'room' && room && !engine && !gallery) showRoom(decks[f.deck], room);
+    }
+    const open = (full && state.open) || (enteringHull && previousSection === undefined);
+    vessel.root.visible = full || deck !== undefined || gallery || enteringHull;
+    if (vessel.root.visible) {
+      vessel.show(deck ?? previousSection, open, gallery && !enteringHull);
+      vessel.craft.update(state.flights, 0);
+    }
+    plant.root.visible = open || (!!engine && previousSection === undefined);
+    if (plant.root.visible) plant.update(dt, state.data.drive, reduced);
+    bridge.root.visible = open || seated(f) || deck === 0;
+    bridge.ceiling.visible = seat && travel > 0.8;
+    const pending = bridge.root.visible && bridge.refresh(state.data);
     camera.updateMatrixWorld();
-    const pending = bridge?.root.visible && bridge.refresh(state.data);
-    const gap = Math.min(1.72, Math.max(1, 1.16 / aspect));
-    if (f.level === 'stack' && stack)
-      for (const [i, m] of stack.entries()) m.position.set(i === selected ? 6 : 0, 0, levelZ(i) * gap);
+    sky.group.position.copy(camera.position);
     const surface = renderer.domElement,
       rect = canvas.getBoundingClientRect(),
       base = surface.getBoundingClientRect();
@@ -312,8 +389,10 @@ export function interiorView(
       priority: boolean,
     ) {
       const active = selected === index;
-      if (!state.labels && !active) return;
-      point.set(x, y, z).project(camera);
+      if ((!state.labels && !active) || travel < 0.8) return;
+      point.set(x, y, z);
+      if (f.level === 'bridge') point.applyMatrix4(bridge.root.matrixWorld);
+      point.project(camera);
       if (Math.abs(point.x) > 1 || Math.abs(point.y) > 1 || Math.abs(point.z) > 1) return;
       const px = ((point.x + 1) * w) / 2,
         py = ((1 - point.y) * h) / 2;
@@ -352,18 +431,39 @@ export function interiorView(
       ctx.textBaseline = 'middle';
       ctx.fillText(name, cx, cy + 0.2);
     }
-    if (f.level === 'stack') {
-      // Keep all eight deck markers legible even in a short viewport.
-      decks.forEach((d, i) =>
-        label(i, -98, -15, levelZ(i) * gap, compact ? d.id : d.id + '   ' + d.name, d.color, 0, true),
-      );
+
+    if (full) {
+      for (const [i, p] of landmarks.entries()) {
+        if (compact && i > 2) continue;
+        label(i, p.x, p.y, p.z, p.name, p.color, (i === 4 || i === 2 || i === 5 ? 1 : -1) * (compact ? 39 : 73), true);
+      }
+    } else if (engine) {
+      for (const [i, { room: r }] of engineSpaces.entries()) {
+        const core = r.fitting === 'reactor';
+        if (r.name === 'Main engineering') continue;
+        if (engine.room.name !== 'Main engineering' && r !== engine.room) continue;
+        if (compact && !core && engine.room.name === 'Main engineering' && i !== 0) continue;
+        label(
+          i,
+          r.x,
+          r.y,
+          core ? 17.4 : 4,
+          compact ? r.name.replace('Reactor ', 'R').replace('Drive ', 'D') : r.name,
+          core ? 0x74e9ff : 0xffbc66,
+          core ? (r.y > 0 ? -36 : 25) : 26,
+          true,
+        );
+      }
     } else if (f.level === 'deck') {
       const d = decks[f.deck],
         main = f.deck === 0 ? bridgeIndex : -1;
+      if (f.deck < 6) label(-1, -71.5, 0, d.z + 1, 'Reactor wells', 0x66e8ff, 0, true);
+      if (f.deck === 0 || f.deck === 2) label(-2, 42, 0, 9, 'Hangar • A–C', 0xffbe61, 0, true);
       const rooms = d.rooms
         .map((r, i) => ({ r, i, rank: i === selected ? 1e6 : i === main ? 1e5 : r.w * r.h }))
         .sort((a, b) => b.rank - a.rank);
-      for (const { r, i } of rooms) label(i, r.x, r.y, 1.65, r.name, d.color, 0, i === main || i === selected);
+      for (const { r, i } of rooms)
+        label(i, r.x, r.y, roomFloor(d, r) + 1.55, r.name, d.color, 0, i === main || i === selected);
     } else if (f.level === 'bridge') {
       const list = stations
         .map((st, i) => ({ i, st }))
@@ -371,7 +471,7 @@ export function interiorView(
       for (const { st, i } of list)
         label(i, st.x, st.y, 1.42, compact || i > 7 ? st.code : st.name, st.color, -29, i === 0 || i === selected);
     }
-    return moving || !!pending;
+    return moving || !!pending || travel < 1 || (!!engine && !reduced);
   };
   return {
     render,
@@ -390,19 +490,13 @@ export function interiorView(
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerleave', move);
       canvas.removeEventListener('click', click);
-      plan?.geometry.dispose();
-      eagles?.body.dispose();
-      eagles?.struts.dispose();
-      eagles?.wings.forEach((g) => g.dispose());
-      petrels.forEach((ship) =>
-        ship.root.traverse((m) => {
-          if (m instanceof Mesh) m.geometry.dispose();
-        }),
-      );
-      stack?.forEach((m) => m.geometry.dispose());
-      bridge?.dispose();
+      clearPlans();
+      vessel.dispose();
+      plant.dispose();
+      bridge.dispose();
       skin.dispose();
-      bg.dispose();
+      sky.dispose();
+      dot.dispose();
     },
   };
 }

@@ -2,7 +2,16 @@ import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import type { DeckStatus } from '~/engine/ship-ports';
 import { decks, equipment, stations, type Action } from '~/engine/aurora/interior/layout';
-import { choices, closer, parentOf, type InteriorFocus } from '~/engine/aurora/interior/navigation';
+import {
+  choices,
+  closer,
+  parentOf,
+  findRoom,
+  engineering,
+  engineeringSpace,
+  flightGallery,
+  type InteriorFocus,
+} from '~/engine/aurora/interior/navigation';
 import { instruments } from '~/engine/aurora/interior/telemetry';
 import type { InteriorFrame, interiorView } from '~/engine/aurora/interior/view';
 import { deckLoad, flightLabel, type Flights } from '~/engine/aurora/sortie';
@@ -47,6 +56,7 @@ export function InteriorExplorer(props: InteriorProps) {
   let controls: ReturnType<typeof interiorView> | undefined;
   const [query, setQuery] = createSignal('');
   const [hover, setHover] = createSignal<number>();
+  const [open, setOpen] = createSignal(true);
   const [labels, setLabels] = createSignal(true);
   const [failed, setFailed] = createSignal(false);
   const f = () => props.focus;
@@ -78,13 +88,13 @@ export function InteriorExplorer(props: InteriorProps) {
     const q = query().trim().toLowerCase();
     return q ? directory.filter((r) => (r.name + ' ' + r.code).toLowerCase().includes(q)) : choices(f());
   });
-  const title = () => duty()?.name ?? (wide() ? 'All decks' : onBridge() ? 'Bridge' : deck().name);
+  const title = () => duty()?.name ?? (wide() ? 'Aurora' : onBridge() ? 'Bridge' : deck().name);
   const caption = () =>
     wide()
       ? decks.length + ' decks · ' + roomCount + ' compartments'
       : onBridge()
-        ? 'Command deck · ' + stations.length + ' stations'
-        : deck().rooms.length + ' compartments · ' + (deck().id < 'C' ? 'Adapted from plans' : 'Starhood layout');
+        ? 'Crown · ' + stations.length + ' stations'
+        : deck().purpose;
   const metrics = () =>
     station()?.code.startsWith('COM') ? data().communications : data().metrics[duty()?.action ?? 'preview'];
   const action = () => duty()?.action;
@@ -150,7 +160,14 @@ export function InteriorExplorer(props: InteriorProps) {
         if (dead) return;
         controls = interiorView(
           canvas,
-          () => ({ focus: f(), labels: labels(), highlight: hover(), data: data(), load: load() }),
+          () => ({
+            focus: f(),
+            labels: labels(),
+            highlight: hover(),
+            data: data(),
+            open: open(),
+            flights: props.flights,
+          }),
           go,
           activate,
           props.wake,
@@ -180,7 +197,7 @@ export function InteriorExplorer(props: InteriorProps) {
         </button>
         <nav aria-label="Interior location">
           <button onClick={() => go()}>Aurora</button>
-          <button aria-current={wide() ? 'page' : undefined} onClick={() => go(stack)}>
+          <button aria-label="Decks" aria-current={wide() ? 'page' : undefined} onClick={() => go(stack)}>
             Decks
           </button>
           <Show when={!wide()}>
@@ -224,13 +241,34 @@ export function InteriorExplorer(props: InteriorProps) {
           {station()
             ? 'Station view'
             : wide()
-              ? 'Exploded view'
+              ? open()
+                ? 'Hull cutaway'
+                : 'Exterior'
               : onBridge()
                 ? 'Command center'
                 : room()
-                  ? 'Compartment view'
+                  ? engineeringSpace(f())
+                    ? 'Propulsion plant'
+                    : 'Compartment view'
                   : 'Deck plan'}
         </div>
+        <Show when={wide()}>
+          <div class="ai-mode" role="group" aria-label="Hull display">
+            <For each={['Cutaway', 'Exterior']}>
+              {(mode) => (
+                <button
+                  aria-pressed={open() === (mode === 'Cutaway') ? 'true' : 'false'}
+                  onClick={() => {
+                    setOpen(mode === 'Cutaway');
+                    props.wake();
+                  }}
+                >
+                  {mode}
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
         <div class="ai-tools" role="group" aria-label="Interior camera">
           <button title="Zoom out one level" aria-label="Zoom out one level" onClick={() => zoom(false)}>
             <Glyph name="minus" />
@@ -241,12 +279,12 @@ export function InteriorExplorer(props: InteriorProps) {
           <button title="Reset view" aria-label="Reset view" onClick={() => controls?.reset()}>
             <Glyph name="focus" />
           </button>
-          <Show when={!wide() && !station()}>
+          <Show when={!station()}>
             <button title="Top down" aria-label="Top down" onClick={() => controls?.top()}>
               <Glyph name="layers" />
             </button>
           </Show>
-          <Show when={!duty()}>
+          <Show when={!duty() || engineeringSpace(f())}>
             <button
               aria-pressed={labels() ? 'true' : 'false'}
               onClick={() => {
@@ -270,12 +308,60 @@ export function InteriorExplorer(props: InteriorProps) {
       <aside class="ai-index" aria-label="Ship directory">
         <div class="ai-info">
           <small>
-            {wide()
-              ? 'UES Aurora · CV-01'
-              : (station()?.code ?? (room() ? equipment[room()!.fitting] : 'Deck ' + deck().id))}
+            {engineeringSpace(f())
+              ? 'Engineering'
+              : wide()
+                ? 'UES Aurora · CV-01'
+                : (station()?.code ?? (room() ? equipment[room()!.fitting] : 'Deck ' + deck().id))}
           </small>
           <h2>{title()}</h2>
           <p>{duty()?.purpose ?? caption()}</p>
+          <Show when={room()?.name === 'Main engineering' && !query()}>
+            <div class="ai-plant-controls">
+              <For each={['Reactor', 'Drive']}>
+                {(kind) => (
+                  <div>
+                    <span>{kind}s</span>
+                    <For each={[1, 2, 3, 4]}>
+                      {(n) => (
+                        <button aria-label={'Inspect ' + kind + ' ' + n} onClick={() => go(findRoom(kind + ' ' + n))}>
+                          {n}
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                )}
+              </For>
+            </div>
+          </Show>
+          <Show when={wide() && !query()}>
+            <div class="ai-hubs">
+              <button onClick={() => go(bridge)}>
+                <Glyph name="compass" size={16} />
+                Bridge
+              </button>
+              <button onClick={() => go(engineering)}>
+                <Glyph name="orbit" size={16} />
+                Engineering
+              </button>
+              <button onClick={() => go(flightGallery)}>
+                <Glyph name="ship" size={16} />
+                Hangars
+              </button>
+            </div>
+          </Show>
+          <Show
+            when={
+              !query() &&
+              ((!!engineeringSpace(f()) && room()?.name !== 'Main engineering') || station()?.code === 'SYS')
+            }
+          >
+            <button class="ai-jump" onClick={() => go(engineering)}>
+              <Glyph name="orbit" size={16} />
+              Main engineering
+              <Glyph name="right" size={14} />
+            </button>
+          </Show>
           <Show when={duty() && !query()}>
             <Show when={action()}>
               <dl>
@@ -350,7 +436,7 @@ export function InteriorExplorer(props: InteriorProps) {
                 <span>
                   {item.name}
                   <Show when={item.target.level === 'deck'}>
-                    <small>{item.target.level === 'deck' && decks[item.target.deck].rooms.length} compartments</small>
+                    <small>{item.target.level === 'deck' && decks[item.target.deck].purpose}</small>
                   </Show>
                 </span>
                 <Glyph name="right" size={14} />

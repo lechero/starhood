@@ -1,5 +1,5 @@
-// Bow is +X, port is +Y. These are schematic coordinates, not metres.
-// A and B follow the published duty areas. C–H are Starhood interiors.
+// Principal pressure levels share the exterior hull frame. Bow +X, port +Y, up +Z.
+// Values are model units. Extra headroom is reserved for holds, wells and shafts.
 export const equipment = {
   bridge: 'Command',
   console: 'Operations',
@@ -47,437 +47,564 @@ export interface Room extends Duty {
   h: number;
   fitting: Fitting;
 }
-type Module = [name: string, width: number, fitting: Fitting, purpose: string, action?: Action];
+
 export interface Deck {
   id: string;
   name: string;
+  z: number;
   color: number;
   purpose: string;
   rooms: Room[];
 }
-
-// Each run of rooms faces a common passageway. The two central runs can
-// stop short for high bays, the command capsule or a large process hall.
-function row(y: number, h: number, modules: Module[], start = -56, end = 56): Room[] {
-  const scale = (end - start) / modules.reduce((sum, m) => sum + m[1], 0);
-  let edge = start;
-  return modules.map(([name, weight, fitting, purpose, action]) => {
-    const w = weight * scale,
-      x = edge + w / 2;
-    edge += w;
-    return { name, purpose, action, x, y, w: w - 0.76, h: h - 0.76, fitting };
-  });
+type Compartment = [name: string, fitting: Fitting, purpose: string, action?: Action];
+// Room runs terminate at physical frames, with a service gap between bulkheads.
+function row(start: number, end: number, y: number, h: number, spaces: Compartment[]): Room[] {
+  const pitch = (end - start) / spaces.length;
+  return spaces.map(([name, fitting, purpose, action], i) => ({
+    name,
+    fitting,
+    purpose,
+    action,
+    x: start + (i + 0.5) * pitch,
+    y,
+    w: pitch - 0.42,
+    h: h - 0.42,
+  }));
 }
-function quarters(name: string, who: string, w = 13): Module {
-  return [name, w, 'bunk', `Sleeping cabins, personal lockers and a private washroom for ${who}.`];
-}
-function lock(name: string, where: string, w = 7): Module {
-  return [name, w, 'airlock', `A pressure seal and suit checks isolate ${where} from the main passage.`];
-}
-function stores(name: string, what: string, w = 9): Module {
-  return [name, w, 'rack', `Secured racks hold ${what}. Restraints lock before a maneuver.`];
-}
-const head: Module = ['Washrooms', 6, 'tank', 'Crew sanitation and water recovery feed the gray-water loop.'];
-const decksA: Room[] = [
-  ...row(23, 12, [
-    quarters('CAG quarters', 'the commander of the air group'),
-    ['Port systems', 13, 'console', 'Local controls for the port power bus and atmosphere loop.', 'speed'],
-    stores('Port lockers', 'flight suits and emergency supplies', 12),
-    ['Break room', 14, 'table', 'Off-watch personnel eat and review the next shift assignment here.'],
-    ['Pantry', 6, 'rack', 'Cold storage for the command galley.'],
-    ['Galley', 9, 'bench', 'Food preparation and service to the captain’s mess.'],
-    ['Captain’s mess', 14, 'table', 'A small dining room for senior staff and visiting officers.'],
-    quarters('Captain’s quarters', 'the commanding officer', 15),
-  ]),
-  ...row(-23, 12, [
-    quarters('Deputy CAG quarters', 'the assistant air group commander'),
-    ['Starboard systems', 14, 'console', 'The backup control team monitors equipment on the starboard bus.', 'speed'],
-    stores('Stbd lockers', 'breathing packs and seal kits', 12),
-    [
-      'Command briefing',
-      20,
-      'table',
-      'Officers review the approach and assign stations for the next maneuver.',
-      'course',
-    ],
-    head,
-    quarters('Security chief', 'the chief of security', 14),
-    quarters('XO quarters', 'the executive officer', 15),
-  ]),
-  ...row(
-    8,
-    13,
-    [
-      ['CAG office', 10, 'console', 'The air group commander assigns sorties and allocates ready aircraft.', 'wing'],
-      ['Flight operations', 14, 'console', 'Coordinates launches and recoveries with both fighter bays.', 'bays'],
-      ['Damage control', 13, 'console', 'Directs repair parties and coordinates pressure isolation.'],
-      ['Missile ramp', 9, 'airlock', 'Protected transfer passage to the dorsal missile bay.'],
-      ['Intelligence', 13, 'table', 'Analysts compare long-range observations with known tracks.', 'tactical'],
-      lock('Port transfer', 'the port bridge entrance', 7),
-    ],
-    -56,
-    15,
-  ),
-  ...row(
-    -8,
-    13,
-    [
-      ['Deputy CAG', 10, 'console', 'Tracks fighter readiness and relief pilots.', 'wing'],
-      [
-        'Tactical projection',
-        14,
-        'dish',
-        'Plots nearby bodies and the reach of each sensor and weapon system.',
-        'tactical',
-      ],
-      ['Combat control', 13, 'console', 'Coordinates the defensive batteries with the bridge tactical watch.', 'drill'],
-      ['B deck ramp', 9, 'airlock', 'Protected passage between the command spaces and the flight deck.', 'bays'],
-      ['Security office', 11, 'console', 'Monitors guarded access points into the command section.'],
-      stores('Arms locker', 'the security watch’s equipment', 7),
-      lock('Stbd transfer', 'the starboard bridge entrance'),
-    ],
-    -56,
-    15,
-  ),
-  ...row(
-    0,
-    20,
-    [
-      ['Ready room', 9, 'table', 'The captain’s private planning space directly behind the bridge.', 'course'],
-      [
-        'Bridge',
-        22,
-        'bridge',
-        'The command watch combines helm, navigation, tactical, science and communications. Enter the bridge to visit each station.',
-      ],
-      ['Projection', 6, 'dish', 'Drives the curved forward screen and its external camera mosaic.'],
-    ],
-    16,
-    56,
-  ),
-  ...row(
-    13.3,
-    5,
-    [
-      stores('Rescue gear', 'emergency weapons and supplies'),
-      ['Primary air', 8, 'plant', 'Independent air supply for the sealed bridge.'],
-      ['Primary core', 9, 'rack', 'Processes the command watch’s displays and control inputs.'],
-      lock('Escape lock', 'the rescue route'),
-    ],
-    16,
-    56,
-  ),
-  ...row(
-    -13.3,
-    5,
-    [
-      stores('Backup gear', 'the second bridge emergency kit'),
-      ['Reserve air', 8, 'plant', 'Secondary air supply in case the main loop is isolated.'],
-      ['Backup core', 9, 'rack', 'Mirrors command data to keep the bridge available during a fault.'],
-      lock('Rescue lock', 'the second rescue route'),
-    ],
-    16,
-    56,
-  ),
-];
-const decksB: Room[] = [
-  ...[1, -1].flatMap((side) => {
-    const bank = side === 1 ? 'Port' : 'Starboard';
-    return [
-      ...row(21.5 * side, 15, [
-        [bank + ' maintenance', 16, 'bench', 'Ground crews inspect landing gear, engines and folded wings.', 'bays'],
+export const decks: Deck[] = [
+  {
+    id: 'A',
+    name: 'Crown',
+    z: 9.1,
+    purpose: 'Forward bridge and missile cells · aft systems galleries',
+    color: 0x69e5ff,
+    rooms: [
+      ...row(62, 79, 0, 15, [
+        ['Bridge', 'bridge', 'An armored capsule on the forward centerline seats the watch above the avionics spine.'],
+      ]),
+      ...row(80, 85, 0, 11, [
+        ['Projection', 'dish', 'Drives the curved forward screen and its external camera mosaic.'],
+      ]),
+      ...row(53, 61, 0, 10, [
+        ['Missile launcher', 'quad', 'Four launch cells connect to the dorsal doors.', 'tactical'],
+      ]),
+      ...row(-102, -89, 0, 17, [
+        ['Damage control', 'console', 'Directs repair parties and coordinates pressure isolation.'],
+      ]),
+      ...row(-54, -39, 0, 17, [
+        ['Environmental control', 'console', 'Monitors air recovery and compartment pressure.'],
+      ]),
+      ...row(-94, -49, 21.6, 9, [
+        ['Port systems', 'console', 'Local controls for the port power bus and atmosphere loop.', 'speed'],
+        ['Port exchangers', 'plant', 'Move waste heat to the dorsal radiator panels.'],
         [
-          bank + ' fighter bay',
-          40,
+          'Port lockers',
+          'rack',
+          'Secured racks hold flight suits and emergency supplies. Restraints lock before a maneuver.',
+        ],
+      ]),
+      ...row(-94, -49, -21.6, 9, [
+        ['Starboard systems', 'console', 'The backup control team monitors equipment on the starboard bus.', 'speed'],
+        ['Stbd exchangers', 'plant', 'Draw heat from the starboard drive coolant loop.'],
+        [
+          'Stbd lockers',
+          'rack',
+          'Secured racks hold breathing packs and seal kits. Restraints lock before a maneuver.',
+        ],
+      ]),
+    ],
+  },
+  {
+    id: 'B',
+    name: 'Flight gallery',
+    z: 6.6,
+    purpose: 'Eagle wells and shuttle locks · service shops aft',
+    color: 0xffbb5c,
+    rooms: [
+      ...row(37.1, 76.5, 15.4, 10, [
+        [
+          'Port fighter bay',
           'fighter',
-          'Four Eagle parking stands feed the launch locks. Launch or recall the escort wing here.',
+          'Four Eagle stands open through the crown. The forward pair of elevators lower fighters to the transfer rail underneath the recovery deck.',
           'wing',
         ],
+      ]),
+      ...row(37.1, 76.5, -15.4, 10, [
         [
-          bank + ' launch tubes',
-          19,
+          'Starboard fighter bay',
+          'fighter',
+          'Four Eagle stands open through the crown. The forward pair of elevators lower fighters to the transfer rail underneath the recovery deck.',
+          'wing',
+        ],
+      ]),
+      ...row(77, 91, 14.4, 9, [
+        ['Port launch tubes', 'catapult', 'Paired forward catapults accelerate fighters clear of the bow.', 'wing'],
+      ]),
+      ...row(77, 91, -14.4, 9, [
+        [
+          'Starboard launch tubes',
           'catapult',
           'Paired forward catapults accelerate fighters clear of the bow.',
           'wing',
         ],
-        [bank + ' control', 13, 'console', 'Clears catapults and confirms a clear recovery approach.', 'bays'],
       ]),
-      ...row(
-        6.6 * side,
-        11,
+      ...row(11.8, 30.8, 0, 18.3, [
         [
-          [
-            bank + ' lift',
-            9,
-            'airlock',
-            'A transfer elevator moves small craft and crews between the apron and the hangar.',
-          ],
-          [bank + ' tow garage', 11, 'bench', 'Low-profile tractors handle unpowered craft.'],
-          stores(bank + ' ordnance', 'ready stores beside the weapons lifts'),
-          [
-            side === 1 ? 'Medical lift' : 'Flight lab',
-            10,
-            side === 1 ? 'airlock' : 'bench',
-            side === 1
-              ? 'Gives rescue crews direct access to triage below.'
-              : 'Tests flight instruments and calibrates landing sensors.',
-          ],
-          [bank + ' ready room', 11, 'table', 'Pilots brief together before moving through the launch locks.'],
+          'Flight apron',
+          'apron',
+          'A recessed apron opens to space at the waist. Two Petrels flank the clear center lane to the pressure locks.',
+          'shuttle',
         ],
-        6,
-        56,
-      ),
-    ];
-  }),
-  ...row(
-    0,
-    24,
-    [
-      [
-        'Flight apron',
-        14,
-        'apron',
-        'Two Petrel shuttles use the outer lanes. Launch or recall both from here.',
-        'shuttle',
-      ],
-      ['Transfer locks', 8, 'airlock', 'Three pressure locks separate the exposed apron from the main hangar.'],
-      [
-        'Main hangar',
-        32,
-        'shuttle',
-        'The Petrel pair stages on the apron outside the pressure locks. Direct departures and recoveries here.',
-        'shuttle',
-      ],
+      ]),
+      ...row(31, 33.6, 0, 18, [
+        ['Transfer locks', 'airlock', 'Three pressure locks separate the exposed apron from the main hangar.'],
+      ]),
+      ...row(34, 52.4, 0, 18, [
+        [
+          'Main hangar',
+          'shuttle',
+          'A high bay spans A–C behind the three pressure doors. The Petrels park outside on the apron. Overhead cranes serve both maintenance galleries.',
+          'shuttle',
+        ],
+      ]),
+      ...row(53, 78, 4.95, 8, [
+        ['Port control', 'console', 'Clears catapults and confirms a clear recovery approach.', 'bays'],
+        ['Port ready room', 'table', 'Pilots brief together before moving through the launch locks.'],
+      ]),
+      ...row(53, 78, -4.95, 8, [
+        ['Starboard control', 'console', 'Clears catapults and confirms a clear recovery approach.', 'bays'],
+        ['Starboard ready room', 'table', 'Pilots brief together before moving through the launch locks.'],
+      ]),
+      ...row(79, 92, 0, 14, [
+        ['Flight operations', 'console', 'Coordinates launches and recoveries with both fighter bays.', 'bays'],
+      ]),
+      ...row(-105, -89, 0, 24, [['Drive service', 'bench', 'Inspects nozzle and propellant feed assemblies.']]),
+      ...row(-54, -36, 0, 20, [['Machine shop', 'plant', 'Finishes precision parts for the drive and bay crews.']]),
+      ...row(-97, -40, 22, 10, [
+        ['Port maintenance', 'bench', 'Ground crews inspect landing gear, engines and folded wings.', 'bays'],
+        ['Port tow garage', 'bench', 'Low-profile tractors handle unpowered craft.'],
+        [
+          'Port ordnance',
+          'rack',
+          'Secured racks hold ready stores beside the weapons lifts. Restraints lock before a maneuver.',
+        ],
+      ]),
+      ...row(-97, -40, -22, 10, [
+        ['Starboard maintenance', 'bench', 'Ground crews inspect landing gear, engines and folded wings.', 'bays'],
+        ['Starboard tow garage', 'bench', 'Low-profile tractors handle unpowered craft.'],
+        [
+          'Starboard ordnance',
+          'rack',
+          'Secured racks hold ready stores beside the weapons lifts. Restraints lock before a maneuver.',
+        ],
+      ]),
     ],
-    -56,
-    5,
-  ),
-];
-function runs(...bands: Module[][]) {
-  return bands.flatMap((modules, i) => row([22, 7.5, -7.5, -22][i], 13, modules));
-}
-export const decks: Deck[] = [
-  { id: 'A', name: 'Command', color: 0x65e3ff, purpose: 'Bridge, command staff and flight direction', rooms: decksA },
-  {
-    id: 'B',
-    name: 'Flight operations',
-    color: 0xffbd66,
-    purpose: 'Hangars, launch locks and recovery apron',
-    rooms: decksB,
   },
   {
     id: 'C',
-    name: 'Medical & science',
-    color: 0x66eac1,
-    purpose: 'Patient care, research and sample handling',
-    rooms: runs(
-      [
-        ['Triage', 15, 'med', 'Incoming patients from B deck are assessed here.'],
-        ['Trauma', 18, 'med', 'Stabilization beds for pressure injuries and flight casualties.'],
-        ['Surgery', 15, 'med', 'Sterile operating theater with overhead diagnostic arms.'],
-        ['Recovery', 25, 'med', 'Monitored beds for postoperative care.'],
-        ['Pharmacy', 10, 'rack', 'Controlled storage and dispensing for the medical team.'],
-      ],
-      [
-        ['Imaging', 14, 'dish', 'Scans and reconstructs diagnostic images.'],
-        ['Infirmary', 26, 'med', 'Routine treatment and observation for the crew.'],
-        ['Isolation', 14, 'med', 'Independent air and sanitation for quarantine.'],
-        ['Dental', 10, 'med', 'Emergency and routine dental care.'],
-        lock('Medical lock', 'the isolation ward'),
-      ],
-      [
-        ['Observatory', 22, 'dish', 'Compares optical fixes with the system ephemeris.', 'solar'],
-        ['Astrometry', 16, 'console', 'Calculates apparent positions and relative velocities.', 'speed'],
-        ['Geology', 16, 'bench', 'Catalogs rock cores from survey teams.'],
-        ['Clean room', 14, 'bench', 'Isolates pristine instruments from dust and humidity.'],
-        stores('Sample vault', 'sealed survey specimens'),
-      ],
-      [
-        ['Exobiology', 15, 'garden', 'Observes candidate ecosystems returned by scouts.'],
-        ['Botany', 16, 'garden', 'Tracks plant health and growth cycles.'],
-        ['Data lab', 18, 'console', 'Compares survey data with the ship’s astronomical catalog.', 'local'],
-        ['Research library', 15, 'rack', 'Archives observations and annotated survey records.'],
-        ['Science briefing', 16, 'table', 'Researchers review the next survey objective.', 'solar'],
-      ],
-    ),
+    name: 'Upper spine',
+    z: 2.5,
+    purpose: 'Hangar handling · watch offices · crew support',
+    color: 0x68dcff,
+    rooms: [
+      ...row(-105, -90, 0, 24, [['Power routing', 'console', 'Isolates faults between the four reactor buses.']]),
+      ...row(-54, -30, 0, 20, [
+        ['Field control', 'console', 'Monitors the jump core’s isolation from the propulsion bus.'],
+        ['Security office', 'console', 'Monitors guarded access points into the command section.'],
+      ]),
+      ...row(-103, -42, 24, 12, [
+        [
+          'CAG quarters',
+          'bunk',
+          'Sleeping cabins, personal lockers and a private washroom for the commander of the air group.',
+        ],
+        ['CAG office', 'console', 'The air group commander assigns sorties and allocates ready aircraft.', 'wing'],
+        ['Pantry', 'rack', 'Cold storage for the command galley.'],
+        ['Galley', 'bench', 'Food preparation and service to the captain’s mess.'],
+        ['Captain’s mess', 'table', 'A small dining room for senior staff and visiting officers.'],
+      ]),
+      ...row(-103, -42, -24, 12, [
+        [
+          'Deputy CAG quarters',
+          'bunk',
+          'Sleeping cabins, personal lockers and a private washroom for the assistant air group commander.',
+        ],
+        ['Deputy CAG', 'console', 'Tracks fighter readiness and relief pilots.', 'wing'],
+        ['Break room', 'table', 'Off-watch personnel eat and review the next shift assignment here.'],
+        ['Washrooms', 'tank', 'Crew sanitation and water recovery feed the gray-water loop.'],
+        [
+          'Security chief',
+          'bunk',
+          'Sleeping cabins, personal lockers and a private washroom for the chief of security.',
+        ],
+      ]),
+      ...row(-28, 8, 6, 9, [
+        [
+          'Command briefing',
+          'table',
+          'Officers review the approach and assign stations for the next maneuver.',
+          'course',
+        ],
+        ['Intelligence', 'table', 'Analysts compare long-range observations with known tracks.', 'tactical'],
+      ]),
+      ...row(-28, 8, -6, 9, [
+        [
+          'Tactical projection',
+          'dish',
+          'Plots nearby bodies and the reach of each sensor and weapon system.',
+          'tactical',
+        ],
+        ['Combat control', 'console', 'Coordinates the defensive batteries with the bridge tactical watch.', 'drill'],
+      ]),
+      ...row(54, 89, 5, 8, [
+        [
+          'Port transfer',
+          'airlock',
+          'A pressure seal and suit checks isolate the port bridge entrance from the main passage.',
+        ],
+        [
+          'Captain’s quarters',
+          'bunk',
+          'Sleeping cabins, personal lockers and a private washroom for the commanding officer.',
+        ],
+        ['Ready room', 'table', 'The captain’s private planning space directly behind the bridge.', 'course'],
+      ]),
+      ...row(54, 89, -5, 8, [
+        [
+          'Stbd transfer',
+          'airlock',
+          'A pressure seal and suit checks isolate the starboard bridge entrance from the main passage.',
+        ],
+        ['XO quarters', 'bunk', 'Sleeping cabins, personal lockers and a private washroom for the executive officer.'],
+        ['Flight ramp', 'airlock', 'Protected passage between the command spaces and the flight deck.', 'bays'],
+      ]),
+      ...row(91, 102, 0, 13, [['Observatory', 'dish', 'Compares optical fixes with the system ephemeris.', 'solar']]),
+      ...row(58, 85, 15.5, 9, [
+        ['Port lift', 'airlock', 'A transfer elevator moves small craft and crews between the apron and the hangar.'],
+        ['Medical lift', 'airlock', 'Gives rescue crews direct access to triage below.'],
+      ]),
+      ...row(58, 85, -15.5, 9, [
+        [
+          'Starboard lift',
+          'airlock',
+          'A transfer elevator moves small craft and crews between the apron and the hangar.',
+        ],
+        ['Flight lab', 'bench', 'Tests flight instruments and calibrates landing sensors.'],
+      ]),
+    ],
   },
   {
     id: 'D',
-    name: 'Habitation',
-    color: 0xada0ff,
-    purpose: 'Crew berths, recreation and provisioning',
-    rooms: runs(
-      [
-        quarters('Pilots', 'flight crews'),
-        quarters('Marines', 'the marine detachment'),
-        quarters('Port berths', 'the port watch'),
-        quarters('Guest cabins', 'diplomatic visitors'),
-        lock('Port shelter', 'the port escape pods'),
-      ],
-      [
-        ['Crew mess', 22, 'table', 'Communal dining and informal briefings between watches.'],
-        ['Main galley', 18, 'bench', 'Produces meals for each duty rotation.'],
-        stores('Cold stores', 'frozen meals and fresh produce', 13),
-        ['Laundry', 10, 'plant', 'Cleans uniforms and recovers rinse water.'],
-        head,
-      ],
-      [
-        ['Training hall', 18, 'bench', 'Resistance equipment helps maintain strength on long deployments.'],
-        ['Lounge', 17, 'table', 'Shared off-duty space with an external viewer.'],
-        ['Simulators', 17, 'console', 'Rehearses the current flight plan without executing a burn.', 'preview'],
-        ['Classroom', 14, 'table', 'Classroom instruction for the next watch.'],
-        ['Personnel', 10, 'console', 'Maintains duty rosters and berth assignments.'],
-      ],
-      [
-        quarters('Engineering berths', 'the engineering watches'),
-        quarters('Science berths', 'the survey department'),
-        quarters('Starboard berths', 'the starboard watch'),
-        quarters('On-call cabins', 'the duty medical team'),
-        lock('Stbd shelter', 'the starboard escape pods'),
-      ],
-    ),
+    name: 'Main concourse',
+    z: -0.3,
+    purpose: 'Stern drive bank · fire control · forward sickbay',
+    color: 0x6beac9,
+    rooms: [
+      ...row(-114, -90, 16.5, 10, [
+        ['Drive 1', 'plant', 'Outer port drive accelerates propellant through its stern nozzle.', 'speed'],
+      ]),
+      ...row(-114, -90, 5.5, 10, [['Drive 2', 'plant', 'Inner port nozzle balances the thrust axis.', 'speed']]),
+      ...row(-114, -90, -5.5, 10, [['Drive 3', 'plant', 'Inner starboard drive pairs with Drive 2.', 'speed']]),
+      ...row(-114, -90, -16.5, 10, [
+        ['Drive 4', 'plant', 'Outer starboard drive completes the main propulsion bank.', 'speed'],
+      ]),
+      ...row(-102, -42, 26.8, 9.8, [
+        ['Electronics', 'bench', 'Repairs instrument cards and console assemblies.'],
+        ['Tool crib', 'rack', 'Secured racks hold calibrated hand tools. Restraints lock before a maneuver.'],
+        [
+          'Engineering berths',
+          'bunk',
+          'Sleeping cabins, personal lockers and a private washroom for the engineering watches.',
+        ],
+        [
+          'On-call cabins',
+          'bunk',
+          'Sleeping cabins, personal lockers and a private washroom for the duty medical team.',
+        ],
+      ]),
+      ...row(-102, -42, -26.8, 9.8, [
+        [
+          'Parts archive',
+          'rack',
+          'Secured racks hold standard fittings and components. Restraints lock before a maneuver.',
+        ],
+        [
+          'Science berths',
+          'bunk',
+          'Sleeping cabins, personal lockers and a private washroom for the survey department.',
+        ],
+        ['Washrooms', 'tank', 'Crew sanitation and water recovery feed the gray-water loop.'],
+        ['Laundry', 'plant', 'Cleans uniforms and recovers rinse water.'],
+      ]),
+      ...row(-54, -39, 0, 18, [['Accumulator bank', 'tank', 'Buffers short peaks in electrical demand.']]),
+      ...row(-40, -9, 15, 9, [
+        ['Port torpedoes', 'torpedo', 'Two forward tubes and one aft tube cover the port approach.', 'tactical'],
+        ['Port magazine', 'rack', 'Secured racks hold isolated torpedo reloads. Restraints lock before a maneuver.'],
+      ]),
+      ...row(-40, -9, -15, 9, [
+        ['Stbd torpedoes', 'torpedo', 'Two forward tubes and one aft tube cover the starboard approach.', 'tactical'],
+        ['Stbd magazine', 'rack', 'Secured racks hold isolated torpedo reloads. Restraints lock before a maneuver.'],
+      ]),
+      ...row(-6, 29, 14, 9, [
+        ['Quad mount 1', 'quad', 'Aft port turret and its dorsal transfer shaft.', 'drill'],
+        ['Quad mount 2', 'quad', 'Forward port turret and its dorsal transfer shaft.', 'drill'],
+      ]),
+      ...row(-6, 29, -14, 9, [
+        ['Quad mount 3', 'quad', 'Aft starboard turret and its dorsal transfer shaft.', 'drill'],
+        ['Quad mount 4', 'quad', 'Forward starboard turret and its dorsal transfer shaft.', 'drill'],
+      ]),
+      ...row(-37, 28, 5, 7, [
+        ['Port tracking', 'dish', 'Checks firing arcs against the approach corridor.', 'tactical'],
+        ['Gunnery control', 'console', 'Coordinates the four quad mounts for a training salvo.', 'drill'],
+        [
+          'Missile racks',
+          'rack',
+          'Secured racks hold reloads for the quad launcher. Restraints lock before a maneuver.',
+        ],
+        ['Missile ramp', 'airlock', 'Protected transfer passage to the dorsal missile bay.'],
+      ]),
+      ...row(-37, 28, -5, 7, [
+        ['Stbd tracking', 'dish', 'Maintains a second independent tactical solution.', 'tactical'],
+        ['Fire radar', 'dish', 'Computes relative bearings for the tactical team.', 'tactical'],
+        [
+          'Arms locker',
+          'rack',
+          'Secured racks hold the security watch’s equipment. Restraints lock before a maneuver.',
+        ],
+        ['Dispatch', 'console', 'Coordinates unloading and station approach windows.', 'local'],
+      ]),
+      ...row(31, 92, 16, 11, [
+        [
+          'Medical lock',
+          'airlock',
+          'A pressure seal and suit checks isolate the isolation ward from the main passage.',
+        ],
+        ['Triage', 'med', 'Incoming patients from B deck are assessed here.'],
+        ['Trauma', 'med', 'Stabilization beds for pressure injuries and flight casualties.'],
+        ['Surgery', 'med', 'Sterile operating theater with overhead diagnostic arms.'],
+        ['Recovery', 'med', 'Monitored beds for postoperative care.'],
+      ]),
+      ...row(32, 91, 5, 8, [
+        ['Pharmacy', 'rack', 'Controlled storage and dispensing for the medical team.'],
+        ['Imaging', 'dish', 'Scans and reconstructs diagnostic images.'],
+        ['Infirmary', 'med', 'Routine treatment and observation for the crew.'],
+        ['Isolation', 'med', 'Independent air and sanitation for quarantine.'],
+        ['Dental', 'med', 'Emergency and routine dental care.'],
+      ]),
+      ...row(32, 91, -5, 8, [
+        [
+          'Rescue gear',
+          'rack',
+          'Secured racks hold emergency weapons and supplies. Restraints lock before a maneuver.',
+        ],
+        ['Primary air', 'plant', 'Independent air supply for the sealed bridge.'],
+        ['Primary core', 'rack', 'Processes the command watch’s displays and control inputs.'],
+        ['Escape lock', 'airlock', 'A pressure seal and suit checks isolate the rescue route from the main passage.'],
+      ]),
+      ...row(32, 91, -16, 11, [
+        [
+          'Backup gear',
+          'rack',
+          'Secured racks hold the second bridge emergency kit. Restraints lock before a maneuver.',
+        ],
+        ['Reserve air', 'plant', 'Secondary air supply in case the main loop is isolated.'],
+        ['Backup core', 'rack', 'Mirrors command data to keep the bridge available during a fault.'],
+        [
+          'Rescue lock',
+          'airlock',
+          'A pressure seal and suit checks isolate the second rescue route from the main passage.',
+        ],
+      ]),
+      ...row(93, 104, 0, 16, [
+        ['Astrometry', 'console', 'Calculates apparent positions and relative velocities.', 'speed'],
+      ]),
+    ],
   },
   {
     id: 'E',
-    name: 'Logistics',
-    color: 0xf8a071,
-    purpose: 'Cargo, ship’s stores and fabrication',
-    rooms: runs(
-      [
-        lock('Port freight lock', 'the port cargo collar'),
-        stores('Cargo hold 1', 'oversize mission payloads', 26),
-        stores('Cargo hold 2', 'general resupply pallets', 23),
-        ['Cargo lift', 10, 'airlock', 'Links the cargo rail to the shuttle hangar.'],
-      ],
-      [
-        ['Dispatch', 13, 'console', 'Coordinates unloading and station approach windows.', 'local'],
-        ['Fabrication', 23, 'bench', 'Produces replacement housings and structural parts.'],
-        ['Machine shop', 20, 'plant', 'Finishes precision parts for the drive and bay crews.'],
-        stores('Tool crib', 'calibrated hand tools'),
-      ],
-      [
-        ['Electronics', 18, 'bench', 'Repairs instrument cards and console assemblies.'],
-        ['Suit service', 18, 'bench', 'Inspects pressure suits before exterior work.'],
-        ['Inspection', 13, 'dish', 'Checks incoming goods for structural damage.'],
-        stores('Parts archive', 'standard fittings and components', 20),
-      ],
-      [
-        lock('Stbd freight lock', 'the starboard cargo collar'),
-        stores('Cargo hold 3', 'sealed provisions', 22),
-        stores('Cargo hold 4', 'outpost equipment', 22),
-        ['Vehicle bay', 15, 'shuttle', 'Stores surface transports and their service cradles.'],
-      ],
-    ),
+    name: 'Promenade',
+    z: -3.6,
+    purpose: 'Living quarters · training · laboratories · defense',
+    color: 0x98caff,
+    rooms: [
+      ...row(-105, -44, 25, 10, [
+        ['Port berths', 'bunk', 'Sleeping cabins, personal lockers and a private washroom for the port watch.'],
+        ['Guest cabins', 'bunk', 'Sleeping cabins, personal lockers and a private washroom for diplomatic visitors.'],
+        [
+          'Port shelter',
+          'airlock',
+          'A pressure seal and suit checks isolate the port escape pods from the main passage.',
+        ],
+        ['Personnel', 'console', 'Maintains duty rosters and berth assignments.'],
+      ]),
+      ...row(-105, -44, -25, 10, [
+        [
+          'Starboard berths',
+          'bunk',
+          'Sleeping cabins, personal lockers and a private washroom for the starboard watch.',
+        ],
+        [
+          'Stbd shelter',
+          'airlock',
+          'A pressure seal and suit checks isolate the starboard escape pods from the main passage.',
+        ],
+        ['Lounge', 'table', 'Shared off-duty space with an external viewer.'],
+        ['Training hall', 'bench', 'Resistance equipment helps maintain strength on long deployments.'],
+      ]),
+      ...row(-53, -35, 0, 24, [
+        ['Simulators', 'console', 'Rehearses the current flight plan without executing a burn.', 'preview'],
+      ]),
+      ...row(-34, 28, 11, 15, [
+        ['Main galley', 'bench', 'Produces meals for each duty rotation.'],
+        ['Crew mess', 'table', 'Communal dining and informal briefings between watches.'],
+        [
+          'Cold stores',
+          'rack',
+          'Secured racks hold frozen meals and fresh produce. Restraints lock before a maneuver.',
+        ],
+      ]),
+      ...row(-34, 28, -11, 15, [
+        ['Marines', 'bunk', 'Sleeping cabins, personal lockers and a private washroom for the marine detachment.'],
+        ['Classroom', 'table', 'Classroom instruction for the next watch.'],
+        ['Pilots', 'bunk', 'Sleeping cabins, personal lockers and a private washroom for flight crews.'],
+      ]),
+      ...row(29, 83, 17, 10, [
+        ['Port mini rails', 'mini', 'Eight local mounts cover the port perimeter.', 'tactical'],
+        ['Clean room', 'bench', 'Isolates pristine instruments from dust and humidity.'],
+        ['Geology', 'bench', 'Catalogs rock cores from survey teams.'],
+      ]),
+      ...row(29, 83, -17, 10, [
+        ['Stbd mini rails', 'mini', 'Eight local mounts cover the starboard perimeter.', 'tactical'],
+        ['Science briefing', 'table', 'Researchers review the next survey objective.', 'solar'],
+        ['Research library', 'rack', 'Archives observations and annotated survey records.'],
+      ]),
+      ...row(30, 91, 5, 10, [
+        ['Exobiology', 'garden', 'Observes candidate ecosystems returned by scouts.'],
+        ['Botany', 'garden', 'Tracks plant health and growth cycles.'],
+      ]),
+      ...row(30, 91, -5, 10, [
+        ['Data lab', 'console', 'Compares survey data with the ship’s astronomical catalog.', 'local'],
+        ['Sample vault', 'rack', 'Secured racks hold sealed survey specimens. Restraints lock before a maneuver.'],
+      ]),
+      ...row(93, 106, 0, 19, [['Safe haven', 'bunk', 'Independent emergency berths and breathing supplies.']]),
+    ],
   },
   {
     id: 'F',
-    name: 'Weapons',
-    color: 0xff857e,
-    purpose: 'Batteries, fire direction and protected magazines',
-    rooms: runs(
-      [
-        ['Port torpedoes', 25, 'torpedo', 'Two forward tubes and one aft tube cover the port approach.', 'tactical'],
-        stores('Port magazine', 'isolated torpedo reloads', 16),
-        ['Port mini rails', 23, 'mini', 'Eight local mounts cover the port perimeter.', 'tactical'],
-        ['Port tracking', 14, 'dish', 'Checks firing arcs against the approach corridor.', 'tactical'],
-      ],
-      [
-        ['Quad mount 1', 15, 'quad', 'Aft port turret and its dorsal transfer shaft.', 'drill'],
-        ['Quad mount 2', 15, 'quad', 'Forward port turret and its dorsal transfer shaft.', 'drill'],
-        ['Gunnery control', 15, 'console', 'Coordinates the four quad mounts for a training salvo.', 'drill'],
-        ['Missile launcher', 15, 'quad', 'Four launch cells connect to the dorsal doors.', 'tactical'],
-      ],
-      [
-        ['Quad mount 3', 15, 'quad', 'Aft starboard turret and its dorsal transfer shaft.', 'drill'],
-        ['Quad mount 4', 15, 'quad', 'Forward starboard turret and its dorsal transfer shaft.', 'drill'],
-        ['Fire radar', 15, 'dish', 'Computes relative bearings for the tactical team.', 'tactical'],
-        stores('Missile racks', 'reloads for the quad launcher', 15),
-      ],
-      [
+    name: 'Cargo spine',
+    z: -6.9,
+    purpose: 'Freight locks · cargo handling · forward vehicle bay',
+    color: 0xf3bc72,
+    rooms: [
+      ...row(-102, -43, 24.5, 11, [
         [
-          'Stbd torpedoes',
-          25,
-          'torpedo',
-          'Two forward tubes and one aft tube cover the starboard approach.',
-          'tactical',
+          'Port EVA',
+          'airlock',
+          'A pressure seal and suit checks isolate the ventral access rail from the main passage.',
         ],
-        stores('Stbd magazine', 'isolated torpedo reloads', 16),
-        ['Stbd mini rails', 23, 'mini', 'Eight local mounts cover the starboard perimeter.', 'tactical'],
-        ['Stbd tracking', 14, 'dish', 'Maintains a second independent tactical solution.', 'tactical'],
-      ],
-    ),
+        [
+          'Port freight lock',
+          'airlock',
+          'A pressure seal and suit checks isolate the port cargo collar from the main passage.',
+        ],
+        ['Cargo hold 1', 'rack', 'Secured racks hold oversize mission payloads. Restraints lock before a maneuver.'],
+      ]),
+      ...row(-102, -43, -24.5, 11, [
+        [
+          'Stbd EVA',
+          'airlock',
+          'A pressure seal and suit checks isolate the lower inspection passage from the main passage.',
+        ],
+        [
+          'Stbd freight lock',
+          'airlock',
+          'A pressure seal and suit checks isolate the starboard cargo collar from the main passage.',
+        ],
+        ['Cargo hold 3', 'rack', 'Secured racks hold sealed provisions. Restraints lock before a maneuver.'],
+      ]),
+      ...row(-52, -23, 0, 25, [['Fabrication', 'bench', 'Produces replacement housings and structural parts.']]),
+      ...row(-21, 39, 9.5, 15, [
+        ['Cargo hold 2', 'rack', 'Secured racks hold general resupply pallets. Restraints lock before a maneuver.'],
+        ['Cargo lift', 'airlock', 'Vertical lift between the cargo rail and the shuttle service galleries.'],
+      ]),
+      ...row(-21, 39, -9.5, 15, [
+        ['Cargo hold 4', 'rack', 'Secured racks hold outpost equipment. Restraints lock before a maneuver.'],
+        ['Suit service', 'bench', 'Inspects pressure suits before exterior work.'],
+      ]),
+      ...row(41, 83, 0, 30, [['Vehicle bay', 'shuttle', 'Stores surface transports and their service cradles.']]),
+      ...row(84, 103, 0, 18, [['Inspection', 'dish', 'Checks incoming goods for structural damage.']]),
+    ],
   },
   {
     id: 'G',
-    name: 'Engineering',
-    color: 0x61b3ff,
-    purpose: 'Reactor plant, jump systems and propulsion',
-    rooms: runs(
-      [
-        ['Drive 1', 17, 'plant', 'Outer port drive accelerates propellant through its stern nozzle.', 'speed'],
-        ['Reactor 1', 14, 'reactor', 'Feeds the outer port drive and its radiation dome.'],
-        ['Reactor 2', 14, 'reactor', 'Shares the inner port load through the cross-tie bus.'],
-        ['Port exchangers', 18, 'plant', 'Move waste heat to the dorsal radiator panels.'],
-      ],
-      [
-        ['Drive 2', 14, 'plant', 'Inner port nozzle balances the thrust axis.', 'speed'],
-        ['Main engineering', 19, 'console', 'Monitors the commanded acceleration and propellant budget.', 'speed'],
+    name: 'Lower machinery',
+    z: -10.1,
+    purpose: 'Engineering control · reactor foundations · life support',
+    color: 0x60deff,
+    rooms: [
+      ...row(-87, -73, 8, 14, [['Reactor 1', 'reactor', 'Feeds the outer port drive and its radiation dome.']]),
+      ...row(-70, -56, 8, 14, [['Reactor 2', 'reactor', 'Shares the inner port load through the cross-tie bus.']]),
+      ...row(-87, -73, -8, 14, [['Reactor 4', 'reactor', 'Supplies the starboard outer propulsion circuit.']]),
+      ...row(-70, -56, -8, 14, [['Reactor 3', 'reactor', 'Supplies the starboard inner propulsion circuit.']]),
+      ...row(-54, -35, 0, 23, [
+        [
+          'Main engineering',
+          'console',
+          'Oversee all four reactors and the propellant lines leading to the stern drives. Select a reactor or drive to inspect its service platforms.',
+          'speed',
+        ],
+      ]),
+      ...row(-33, -10, 0, 26, [
         [
           'Jump core',
-          24,
           'reactor',
           'Houses the experimental jump field equipment. Jump travel is outside the Sol flight simulation.',
         ],
-        ['Field control', 15, 'console', 'Monitors the jump core’s isolation from the propulsion bus.'],
-      ],
-      [
-        ['Drive 3', 14, 'plant', 'Inner starboard drive pairs with Drive 2.', 'speed'],
-        ['Power routing', 19, 'console', 'Isolates faults between the four reactor buses.'],
-        ['Accumulator bank', 24, 'tank', 'Buffers short peaks in electrical demand.'],
-        ['Drive service', 15, 'bench', 'Inspects nozzle and propellant feed assemblies.'],
-      ],
-      [
-        ['Drive 4', 17, 'plant', 'Outer starboard drive completes the main propulsion bank.', 'speed'],
-        ['Reactor 3', 14, 'reactor', 'Supplies the starboard inner propulsion circuit.'],
-        ['Reactor 4', 14, 'reactor', 'Supplies the starboard outer propulsion circuit.'],
-        ['Stbd exchangers', 18, 'plant', 'Draw heat from the starboard drive coolant loop.'],
-      ],
-    ),
+      ]),
+      ...row(-94, -54, 22, 10, [
+        ['Port propellant', 'tank', 'Feeds both port drives and balances the central manifold.', 'speed'],
+        ['Air processors', 'plant', 'Remove carbon dioxide and distribute filtered air.'],
+      ]),
+      ...row(-94, -54, -22, 10, [
+        ['Stbd propellant', 'tank', 'Feeds the starboard motors and maneuvering system.', 'speed'],
+        ['Water recovery', 'plant', 'Condenses humidity and treats gray water.'],
+      ]),
+      ...row(-8, 40, 0, 22, [
+        ['Water reserve', 'tank', 'Clean water storage doubles as passive radiation shielding.'],
+        ['Hydroponics', 'garden', 'Fresh greens and atmospheric exchange for long journeys.'],
+      ]),
+      ...row(41, 72, 0, 16, [
+        ['Atmosphere lab', 'bench', 'Samples air returning from the crew spaces and flight bays.'],
+      ]),
+    ],
   },
   {
     id: 'H',
-    name: 'Life support',
-    color: 0x9eda75,
-    purpose: 'Atmosphere, reserves and ventral access',
-    rooms: runs(
-      [
-        ['Port propellant', 25, 'tank', 'Feeds both port drives and balances the central manifold.', 'speed'],
-        ['Water reserve', 19, 'tank', 'Clean water storage doubles as passive radiation shielding.'],
-        ['Hydroponics', 24, 'garden', 'Fresh greens and atmospheric exchange for long journeys.'],
-        lock('Port EVA', 'the ventral access rail'),
-      ],
-      [
-        ['Air processors', 20, 'plant', 'Remove carbon dioxide and distribute filtered air.'],
-        ['Oxygen bank', 18, 'tank', 'Emergency oxygen storage for compartment isolation.'],
-        ['Environmental control', 20, 'console', 'Monitors air recovery and compartment pressure.'],
-        ['Atmosphere lab', 15, 'bench', 'Tests air quality across all eight decks.'],
-      ],
-      [
-        ['Water recovery', 20, 'plant', 'Condenses humidity and treats gray water.'],
-        ['Waste handling', 16, 'plant', 'Compacts dry waste and recovers reusable material.'],
-        ['Emergency power', 19, 'reactor', 'Maintains critical loads if a main bus fails.'],
-        ['Safe haven', 18, 'bunk', 'Independent emergency berths and breathing supplies.'],
-      ],
-      [
-        ['Stbd propellant', 25, 'tank', 'Feeds the starboard motors and maneuvering system.', 'speed'],
-        ['Heat sinks', 19, 'plant', 'Transfer heat from the ventral hull exchangers.'],
-        ['Keel inspection', 24, 'bench', 'Access to hull reinforcement and the lower railgun tunnels.'],
-        lock('Stbd EVA', 'the lower inspection passage'),
-      ],
-    ),
+    name: 'Keel',
+    z: -13.6,
+    purpose: 'Emergency systems · storage · belly access',
+    color: 0xa2d889,
+    rooms: [
+      ...row(-91, -51, 0, 25, [
+        ['Oxygen bank', 'tank', 'Emergency oxygen storage for compartment isolation.'],
+        ['Emergency power', 'reactor', 'Maintains critical loads if a main bus fails.'],
+      ]),
+      ...row(-48, -13, 0, 21, [
+        ['Heat sinks', 'plant', 'Transfer heat from the ventral hull exchangers.'],
+        ['Waste handling', 'plant', 'Compacts dry waste and recovers reusable material.'],
+      ]),
+      ...row(-11, 27, 0, 14, [
+        ['Keel inspection', 'bench', 'Access to hull reinforcement and the lower railgun tunnels.'],
+      ]),
+    ],
   },
 ];
-
+export const isHighBay = (r: Room) => r.fitting === 'apron' || r.name === 'Main hangar' || r.name === 'Transfer locks';
+export const roomFloor = (d: Deck, r: Room) => (isHighBay(r) ? 3.48 : d.z);
+export const engineRoom = (r: Room) => r.name === 'Main engineering' || /^Reactor [1-4]$|^Drive [1-4]$/.test(r.name);
+export const engineSpaces = decks.flatMap((deck, i) =>
+  deck.rooms.flatMap((room, j) => (engineRoom(room) ? [{ room, deck: i, index: j }] : [])),
+);
 export interface Station extends Duty {
   x: number;
   y: number;

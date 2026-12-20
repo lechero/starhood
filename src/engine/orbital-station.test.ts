@@ -3,7 +3,10 @@ import { sol } from '../data/sol';
 import { launchable } from '../lib/flight/controls';
 import { orbitalPort } from './ship-ports';
 import { designFor, designs, facilitiesFor, facilityKey } from './facilities';
-import { stationGeometry } from './orbital-station';
+import { Matrix4, Triangle, Vector3 } from 'three';
+import { explorerGeometry } from './aurora/fittings';
+import { metresPerUnit } from './aurora/shell';
+import { stationReference, stationGeometry } from './orbital-station';
 
 it('gives each orbital slot its own call sign and keeps the yard separate', () => {
   const names = sol.bodies
@@ -51,4 +54,29 @@ it('assigns independent station kits to the same berth on different bodies', () 
     geometry.dispose();
   }
   expect(shapes.size).toBe(kits.size);
+});
+
+it('fits the entire Aurora envelope between the yard rails without intersecting the cranes or clamps', () => {
+  const ship = explorerGeometry();
+  ship.computeBoundingBox();
+  const part = new Triangle();
+  const yards = facilitiesFor('earth').filter((p) => ['foundry', 'shipyard', 'drydock'].includes(designFor(p)));
+  expect(yards.length).toBeGreaterThanOrEqual(3);
+  for (const port of yards) {
+    const { x, y, z, angle } = stationReference(port);
+    const pose = new Matrix4().makeRotationZ(angle).scale(new Vector3().setScalar(metresPerUnit)).setPosition(x, y, z);
+    const bounds = ship.boundingBox!.clone().applyMatrix4(pose);
+    const geometry = stationGeometry(port, true);
+    geometry.computeBoundingBox();
+    expect(geometry.boundingBox!.containsBox(bounds), port.name).toBe(true);
+    const pos = geometry.attributes.position;
+    for (let i = 0; i < pos.count; i += 3) {
+      part.a.fromBufferAttribute(pos, i);
+      part.b.fromBufferAttribute(pos, i + 1);
+      part.c.fromBufferAttribute(pos, i + 2);
+      if (bounds.intersectsTriangle(part)) throw Error(port.name + ' intersects the ship at face ' + i / 3);
+    }
+    geometry.dispose();
+  }
+  ship.dispose();
 });

@@ -122,12 +122,17 @@ export class HullBuilder {
 
 // Cool bounce from below and a grazing warm key. The panel pattern stays
 // fixed on the ship, fading out as the chart pulls away.
-export function auroraMaterial(registry?: Texture) {
+export function auroraMaterial(registry?: Texture, cutaway = false) {
   return new ShaderMaterial({
     vertexColors: true,
     side: DoubleSide,
-    defines: registry ? { SHOW_REGISTRY: 1 } : {},
-    uniforms: registry ? { registry: { value: registry } } : {},
+    defines: { ...(registry ? { SHOW_REGISTRY: 1 } : {}), ...(cutaway ? { CUTAWAY: 1 } : {}) },
+    uniforms: {
+      registry: { value: registry },
+      ceiling: { value: 50 },
+      openPanels: { value: false },
+      flightSection: { value: false },
+    },
     vertexShader: `
       attribute float glow;
       varying vec3 local,paint,N,eye;
@@ -143,12 +148,28 @@ export function auroraMaterial(registry?: Texture) {
       varying vec3 local,paint,N,eye;
       varying float emissive;
       uniform sampler2D registry;
+      #ifdef CUTAWAY
+      uniform float ceiling;uniform bool openPanels;uniform bool flightSection;
+      #endif
       float hash(vec2 p){
         vec3 p3=fract(p.xyx*vec3(.1031,.1030,.0973));
         p3+=dot(p3,p3.yzx+33.33);
         return fract((p3.x+p3.y)*p3.z);
       }
       void main(){
+        #ifdef CUTAWAY
+        if(local.z>ceiling)discard;
+        if(flightSection&&local.z>2.65&&local.x>11.&&(
+           (abs(local.y)<9.6&&local.x<53.)||(abs(local.y)>9.7&&abs(local.y)<20.65&&local.x>36.&&local.x<93.)
+        ))discard;
+        if(openPanels){
+          float x=local.x,w=abs(local.y);
+          // Remove the dorsal service covers while retaining the chine.
+          if(x>-114.&&x<-38.&&w<21.5&&local.z>-10.)discard;
+          if(x>33.&&x<52.6&&w<9.5&&local.z>3.38)discard;
+          if(x>61.&&x<81.&&w<9.&&local.z>9.)discard;
+        }
+        #endif
         vec3 v=normalize(eye), n=normalize(N);
         if(dot(n,v)<0.)n=-n;
         vec3 key=normalize(vec3(.68,.76,.14)), fill=normalize(vec3(-.72,.24,.68));

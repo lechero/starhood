@@ -2,9 +2,12 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { J2000 } from '../../../lib/astro/constants';
 import { ShipSession } from '../../ship-session';
 import { deckLoad, initialFlights } from '../sortie';
-import { decks, stations } from './layout';
+import { driveOffsets, halfBeam } from '../shell';
+import { machinery } from './engineering';
+import { highBay } from './cutaway';
+import { decks, roomFloor, engineSpaces, stations } from './layout';
 import { choices, closer, parentOf, type InteriorFocus } from './navigation';
-import { deckPlan, deckSlice, parkingSpots } from './rooms';
+import { deckPlan, deckSlice } from './rooms';
 import { instruments } from './telemetry';
 
 it('zooms through the command deck and bridge to the captain and back to the hull', () => {
@@ -69,7 +72,7 @@ it('builds finite indexed geometry including individual room close-ups centered 
       expect(max.x + min.x).toBeCloseTo(0, 3);
       expect(max.y + min.y).toBeCloseTo(0, 3);
     }
-    for (const g of [deckSlice(i), deckPlan(d), ...rooms]) {
+    for (const g of [deckSlice(i), deckPlan(d), ...rooms, ...(i === 0 ? [machinery(), highBay()] : [])]) {
       const { position, normal, color, glow } = g.attributes;
       for (const attr of [position, normal, color, glow]) {
         expect(attr.count).toBe(position.count);
@@ -84,17 +87,35 @@ it('builds finite indexed geometry including individual room close-ups centered 
 
 const patrol = deckLoad(initialFlights());
 const docked = { ...patrol, eagles: 8, leadEagle: true, secondEagle: true };
-it('leaves half of each Eagle bay empty when the wing is on patrol', () => {
-  const flight = decks[1];
-  expect(parkingSpots(flight, docked)).toHaveLength(8);
-  expect(parkingSpots(flight, patrol)).toHaveLength(4);
-  for (const bay of flight.rooms.filter((r) => r.fitting === 'fighter')) {
-    expect(parkingSpots(flight, patrol, bay)).toHaveLength(2);
-    const full = parkingSpots(flight, docked, bay);
-    expect(full).toHaveLength(4);
-    for (const spot of full) expect(Math.abs(spot.x) + 8 * spot.scale).toBeLessThan(bay.w / 2);
+it('fits every floor in the hull and keeps the upper islands separate', () => {
+  for (const deck of decks) {
+    for (const r of deck.rooms) {
+      for (let j = 0; j <= 32; j++) {
+        const edge = halfBeam(r.x + r.w * (j / 32 - 0.5), roomFloor(deck, r));
+        expect(edge, deck.id + ' ' + r.name).toBeGreaterThan(Math.abs(r.y) + r.h / 2);
+      }
+    }
   }
-  expect(parkingSpots(decks[0], docked)).toHaveLength(0);
+  expect(halfBeam(0, decks[0].z)).toBe(0);
+  expect(halfBeam(0, decks[1].z)).toBe(0);
+  expect(halfBeam(0, decks[3].z)).toBeGreaterThan(0);
+});
+it('lines up engineering with all four external drive nozzles and radiation domes', () => {
+  const spaces = engineSpaces.map((s) => s.room);
+  expect(
+    spaces
+      .filter((r) => r.fitting === 'plant')
+      .map((r) => r.y)
+      .sort((a, b) => a - b),
+  ).toEqual(driveOffsets);
+  expect(spaces.filter((r) => r.fitting === 'reactor').map((r) => [r.x, r.y])).toEqual(
+    expect.arrayContaining([
+      [-80, 8],
+      [-63, 8],
+      [-80, -8],
+      [-63, -8],
+    ]),
+  );
 });
 
 afterEach(() => vi.unstubAllGlobals());

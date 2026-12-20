@@ -27,9 +27,9 @@ const alloy = 0xd2ddeb,
   green = 0x6aeda1;
 const sides = [-1, 1];
 
-// The first 150 metres are reserved for the common capture boom. Industrial
+// The first 150 grid units are reserved for the common capture boom. Industrial
 // add-ons run away from the visitor along the local +Y service spine.
-export function attachModules(port: Port, ring: number, { box, barrel, hoop }: Tools) {
+export function attachModules(port: Port, ring: number, { box, barrel, hoop }: Tools, reserveSlip = false) {
   const accent = port.color;
   if (hasModule(port, 'slips')) {
     box(0, 318, 0, 440, 29, 25, steel);
@@ -61,6 +61,7 @@ export function attachModules(port: Port, ring: number, { box, barrel, hoop }: T
           box(x + 21 * s, y, 40, 16, 9, 5, ice, 0, 1.53);
         }
       }
+      if (reserveSlip && s === 1) continue;
       box(x, 471, 0, 34, 272, 23, dark);
       for (let j = 0; j < (s < 0 ? 8 : 4); j++) {
         const y = 355 + j * 30;

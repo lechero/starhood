@@ -129,6 +129,19 @@ export function StationInspector(props: {
             <Glyph name="focus" />
           </button>
         </div>
+        <Show when={!capital()}>
+          <button
+            class="ai-bridge"
+            aria-pressed={detail() === 'Scale' ? 'true' : 'false'}
+            onClick={() => {
+              view?.reset();
+              focus(detail() === 'Scale' ? 'Hull' : 'Scale');
+            }}
+          >
+            <Glyph name="ship" size={16} />
+            {detail() === 'Scale' ? 'Hide Aurora' : 'Show Aurora'}
+          </button>
+        </Show>
         <Show when={capital() && detail() === 'Hull'}>
           <button
             class="ai-bridge"
@@ -150,6 +163,9 @@ export function StationInspector(props: {
           </small>
           <h2>{props.port.name}</h2>
           <p>{'hull' in props.port ? props.port.role : designs[designFor(props.port)].role}</p>
+          <Show when={!capital() && detail() === 'Scale'}>
+            <p class="ai-scale">Aurora · 1,477 m at station scale</p>
+          </Show>
           <Show when={capital()}>
             {(ship) => (
               <>

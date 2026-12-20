@@ -1,6 +1,9 @@
-import { PerspectiveCamera, Scene, Vector3 } from 'three';
+import { Mesh, Sphere, PerspectiveCamera, type BufferGeometry, type ShaderMaterial, Scene, Vector3 } from 'three';
 import { OrbitInput } from './camera';
-import { makeStation } from './orbital-station';
+import { metresPerUnit } from './aurora/shell';
+import { explorerGeometry } from './aurora/fittings';
+import { auroraMaterial } from './aurora/mesh';
+import { makeStation, stationReference } from './orbital-station';
 import type { OrbitalContact, Detail } from './capitals';
 import { inspectionPose, makeCapital } from './capital-model';
 import type { DeckStatus } from './ship-ports';
@@ -24,8 +27,12 @@ export function stationView(
   resize.observe(canvas);
   input.minDistance = 0.3;
   input.maxDistance = 2;
+  let reference: Mesh<BufferGeometry, ShaderMaterial> | undefined;
+  const sphere = new Sphere(),
+    shipBounds = new Sphere();
   const station = makeStation();
   station.mesh.scale.setScalar(0.001);
+  station.mesh.updateMatrix();
   station.sunlight.set(-0.56, 0.69, 0.66).normalize();
   const dot = makeGlowTexture(0.05),
     sky = createSky(dot, Math.min(window.devicePixelRatio, 2));
@@ -61,9 +68,9 @@ export function stationView(
       host = port.id;
       world = planet(site.body, wake);
       scene.add(world.pole);
-      world.pole.scale.setScalar(10);
     }
     camera.aspect = rect.width / rect.height;
+    if (reference) reference.visible = false;
     station.mesh.visible = !('hull' in port);
     if (capital && capital.root.name !== port.name) {
       capital.dispose();
@@ -103,12 +110,34 @@ export function stationView(
       transitioning = Math.abs(span - range) > 0.02 || pivot.distanceToSquared(target) > 0.0001;
       distance = range * 0.002 * Math.max(1, 1.24 / camera.aspect);
     } else {
-      station.show(port);
+      const compare = detail === 'Scale';
+      station.show(port, compare);
       const geometry = station.mesh.geometry;
       if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-      const bounds = geometry.boundingSphere!;
-      pivot.copy(bounds.center).multiplyScalar(0.001);
-      distance = bounds.radius * 0.00348 * Math.max(1, 1 / camera.aspect);
+      sphere.copy(geometry.boundingSphere!).applyMatrix4(station.mesh.matrix);
+      if (compare && preset !== detail) input.setAngles(1.09, 0.49);
+      preset = detail;
+      if (compare) {
+        if (!reference) {
+          reference = new Mesh(explorerGeometry(), auroraMaterial());
+          reference.scale.setScalar(metresPerUnit * 0.001);
+          reference.geometry.computeBoundingSphere();
+          scene.add(reference);
+        }
+        const { x, y, z, angle } = stationReference(port);
+        reference.visible = true;
+        reference.position.set(x, y, z).multiplyScalar(0.001);
+        reference.rotation.z = angle;
+        reference.updateMatrix();
+        // Yard cradles are inside the station envelope. Transfer berths
+        // extend beyond the end of the capture arm.
+        if (!angle) {
+          shipBounds.copy(reference.geometry.boundingSphere!).applyMatrix4(reference.matrix);
+          sphere.union(shipBounds);
+        }
+      }
+      pivot.copy(sphere.center);
+      distance = sphere.radius * Math.max(compare ? 2.67 : 3.42, 3.15 / camera.aspect);
     }
     const moving = input.update(reduced ? 10 : dt);
     camera.updateProjectionMatrix();
@@ -120,8 +149,11 @@ export function stationView(
       .addScaledVector(pivot, capital ? 0.002 : 1);
     camera.updateMatrixWorld();
     sky.group.position.copy(camera.position);
+    const horizon = Math.max(1, distance / 9);
+    world.pole.scale.setScalar(10 * horizon);
     world.pole.position
       .set(6, detail === 'Scale' ? -15.75 : -12, -19)
+      .multiplyScalar(horizon)
       .applyQuaternion(camera.quaternion)
       .add(camera.position);
     // A fixed three-quarter daylight pass for the catalogue.
@@ -142,6 +174,8 @@ export function stationView(
       resize.disconnect();
       input.dispose();
       station.dispose();
+      reference?.geometry.dispose();
+      reference?.material.dispose();
       capital?.dispose();
       world?.dispose();
       sky.dispose();
