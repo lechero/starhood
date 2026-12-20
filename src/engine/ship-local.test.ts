@@ -91,3 +91,25 @@ it.each(['earth', 'moon'])('keeps %s support facilities on a slower ring outside
   expect(norm(subtract(outer[0].offset, next.offset))).toBeLessThan(0.0001);
   expect(norm(subtract(first.ring.slots[0], later.ring.slots[0]))).toBeGreaterThan(100);
 });
+
+it('tracks both capitals independently around Earth without taking a berth or following Aurora', () => {
+  const { at } = setup();
+  const around = (t: number, id = 'earth') => localFrame(at(t), 390, 540, 1, 1, id);
+  const start = around(0);
+  expect(start.fleet.map((c) => c.ship.name)).toEqual(['Avendahl', 'Ton-Emora']);
+  expect(start.facilities).toHaveLength(13);
+  expect(around(100, 'moon').fleet).toEqual([]);
+  expect(around(100, 'mars').fleet).toEqual([]);
+  for (const [index, c] of start.fleet.entries()) {
+    expect(norm(c.offset)).toBeCloseTo(c.ship.orbit * start.ring.radius, 3);
+    expect(Math.hypot(c.x, c.y) + c.size / 2).toBeLessThan(start.radius);
+    expect(c.period).toBeGreaterThan(start.ring.period);
+    const quarter = around(c.period / 4).fleet[index];
+    expect(norm(subtract(quarter.offset, c.tangent))).toBeLessThan(0.001);
+    const next = around(c.period).fleet[index];
+    expect(norm(subtract(next.offset, c.offset))).toBeLessThan(0.001);
+    expect(norm(subtract(around(c.period).fleet[1 - index].offset, start.fleet[1 - index].offset))).toBeGreaterThan(
+      100,
+    );
+  }
+});

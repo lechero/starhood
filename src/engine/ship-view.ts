@@ -40,6 +40,7 @@ import {
   zoomCamera,
   type ShipCamera,
 } from './ship-solar';
+import { capitalMarkers } from './capital-markers';
 import { drawLocal, localFrame } from './ship-local';
 import { mixScale } from './map-scale';
 import { bearingDial, drawNavigation } from './ship-navigation';
@@ -234,7 +235,8 @@ export function shipView(
   const berthing = new Quaternion(),
     portView = new Quaternion();
   const grid = eclipticGrid();
-  scene.add(station.mesh);
+  const fleet = capitalMarkers();
+  scene.add(station.mesh, fleet.root);
   scene.add(grid);
   ship.scale.setScalar(1 / 360);
   scene.add(ship);
@@ -629,6 +631,12 @@ export function shipView(
         // The end of the capture arm starts 22 m from its origin.
         direction.multiplyScalar((22 + (gap - 22 * scale) / metresPerUnit) / 360);
       }
+      fleet.update(
+        local,
+        camera,
+        focal,
+        detail > 0 ? 0 : smooth(Math.max(0, (chartMix - 0.6) / 0.4)) * Math.max(0, 1 - systemMix / 0.4),
+      );
       const fade = smooth(Math.max(0, (transition - 0.68) / 0.32));
       const showNavigation = navMix > 0.35 && transition < 0.45;
       scope.style.opacity = String(
@@ -819,6 +827,7 @@ export function shipView(
       observer.disconnect();
       star?.dispose();
       station.dispose();
+      fleet.dispose();
       jets.dispose();
       aurora.dispose();
       grid.material.dispose();
