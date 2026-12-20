@@ -1,5 +1,7 @@
-import { FreightPanel, type ShuttleControls } from './FreightPanel';
-import { away } from '~/lib/flight/ship-freight';
+import { DispatchPanel, PetrelTabs } from './DispatchPanel';
+import type { ShuttleControls } from './FreightPanel';
+import { callSign } from '~/lib/flight/ship-dispatch';
+import { away, isTransfer, rowLength, handlingSeconds } from '~/lib/flight/ship-freight';
 import { routePose, stopName, stopSite } from '~/engine/outposts/route';
 import { For, Show, createSignal, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
@@ -30,7 +32,24 @@ export function OutpostExplorer(props: {
   const [failed, setFailed] = createSignal(false);
   const pilot = () => props.shuttle.piloting;
   const flight = () => props.shuttle.state;
-  const pose = () => routePose(flight());
+  const pose = () => routePose(flight(), props.shuttle.id);
+  const hoist = () => {
+    const job = flight().job;
+    if (!job || !isTransfer(job.order)) return;
+    const i = Math.max(0, Math.min(job.order.pods - 1, Math.floor((job.time - 0.5) / handlingSeconds)));
+    const slot = job.order.slots[i];
+    return (
+      'F' +
+      (1 + Math.floor(slot / rowLength)) +
+      ' · ' +
+      (job.order.kind === 'stow' ? 'STOW' : 'LOAD') +
+      ' ' +
+      (i + 1) +
+      ' / ' +
+      job.order.pods
+    );
+  };
+  const hold = () => pilot() && (!props.shuttle.secured || props.shuttle.holdView || isTransfer(flight().job?.order));
   const target = () => {
     const order = flight().job?.order;
     return order?.kind === 'fly' ? order.to : undefined;
@@ -88,7 +107,9 @@ export function OutpostExplorer(props: {
             shot: shot(),
             time: time(),
             status: props.status,
-            freight: pilot() ? flight() : undefined,
+            flight: pilot()
+              ? { fleet: props.shuttle.fleet, id: props.shuttle.id, hold: hold(), secured: props.shuttle.secured }
+              : undefined,
           }),
           setCameras,
           props.wake,
@@ -96,7 +117,7 @@ export function OutpostExplorer(props: {
         const render = view.render;
         const frame: InteriorFrame = (renderer, dt, reduced) => {
           const moving = render(renderer, dt, reduced);
-          if (!playing() || (pilot() && flight().job?.paused)) return moving;
+          if (!playing() || hold() || (pilot() && flight().job?.paused)) return moving;
           seek((time() + dt) % cycle);
           return true;
         };
@@ -125,7 +146,7 @@ export function OutpostExplorer(props: {
             <Glyph name="left" />
             {props.back}
           </button>
-          <strong>{pilot() ? 'Petrel 01' : 'Bases & ports'}</strong>
+          <strong>{hold() ? 'Aurora · F deck' : pilot() ? callSign(props.shuttle.id) : 'Bases & ports'}</strong>
         </nav>
         <span class="ai-clock">
           {pilot() ? 'Freight operations · Compressed time' : 'Remote view · ' + sites.length + ' sites'}
@@ -146,12 +167,22 @@ export function OutpostExplorer(props: {
         />
         <div class="ai-stamp">
           <i />
-          {pilot() ? pose().phase : host(site()) + ' · ' + (inOrbit(site()) ? 'Orbit' : 'Surface')} ·{' '}
-          {cameras()[shot()]}
+          {hold()
+            ? 'Cargo hold'
+            : pilot()
+              ? pose().phase
+              : host(site()) + ' · ' + (inOrbit(site()) ? 'Orbit' : 'Surface')}{' '}
+          · {cameras()[shot()]}
         </div>
-        <Show when={pilot()}>
+        <Show when={hold() && hoist()}>
           <div class="pf-telemetry">
-            <span>PT–01</span>{' '}
+            <span>PT–0{1 + props.shuttle.id}</span>
+            {hoist()}
+          </div>
+        </Show>
+        <Show when={pilot() && !hold()}>
+          <div class="pf-telemetry">
+            <span>PT–0{1 + props.shuttle.id}</span>{' '}
             {pose().cruise
               ? 'IN TRANSFER'
               : pose().altitude > 0
@@ -190,9 +221,13 @@ export function OutpostExplorer(props: {
             }
           >
             <small>
-              {target() ? stopName(flight().at) + ' →' : (stopSite(flight().at)?.type ?? 'UES Aurora · CV-01')}
+              {hold()
+                ? 'F deck · cargo spine'
+                : target()
+                  ? stopName(flight().at) + ' →'
+                  : (stopSite(flight().at)?.type ?? 'UES Aurora · CV-01')}
             </small>
-            <h2>{stopName(target() ?? flight().at)}</h2>
+            <h2>{hold() ? 'Cargo hold' : stopName(target() ?? flight().at)}</h2>
           </Show>
           <div class="ai-strip" role="group" aria-label="Site cameras">
             <For each={cameras()}>
@@ -232,8 +267,9 @@ export function OutpostExplorer(props: {
                 {time().toFixed(1)} / {cycle}s
               </time>
             </div>
+            <PetrelTabs shuttle={props.shuttle} select={props.shuttle.select} />
             <button class="pf-action" disabled={!away(flight()) && !!props.shuttle.hold} onClick={launch}>
-              {away(flight()) ? 'Track Petrel 01' : 'Launch Petrel 01'} <Glyph name="rocket" size={16} />
+              {(away(flight()) ? 'Track ' : 'Launch ') + callSign(props.shuttle.id)} <Glyph name="rocket" size={16} />
             </button>
             <Show when={props.shuttle.hold}>
               <div class="pf-goods">{props.shuttle.hold}</div>
@@ -241,7 +277,12 @@ export function OutpostExplorer(props: {
           </Show>
         </div>
         <Show when={pilot()}>
-          <FreightPanel shuttle={props.shuttle} elapsed={props.status.state.elapsed} initial={site().id} />
+          <DispatchPanel
+            startHold={props.shuttle.holdView}
+            shuttle={props.shuttle}
+            elapsed={props.status.state.elapsed}
+            initial={site().id}
+          />
         </Show>
         <div class="ai-list" ref={list} aria-label="Sites">
           <For each={sites}>

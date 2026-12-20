@@ -13,6 +13,7 @@ import {
   type Texture,
 } from 'three';
 import { durationOf, approachAt, liftSeconds, type Freight, type Stop } from '../../lib/flight/ship-freight';
+import { petrels, sister, type Fleet, type Petrel } from '../../lib/flight/ship-dispatch';
 import { makeAurora } from '../aurora';
 import { securedFlights } from '../aurora/sortie';
 import { metresPerUnit } from '../aurora/profile';
@@ -106,39 +107,87 @@ export function createJourney(dot: Texture) {
   const carrier = makeAurora(dot);
   const dust = landingDust(dot);
   root.add(dust.points);
-  const rig = cargoRig(),
-    stars = starTrails();
+  const stars = starTrails();
   carrier.craft.update(securedFlights, 1);
   carrier.shields.root.visible = false;
   carrier.drill.update(undefined, false);
   carrier.ship.scale.setScalar(metresPerUnit);
-  // Use the actual articulated lead shuttle, with its own landing lights,
-  // gimballed nozzles, exhaust and gear. The second Petrel stays on deck.
-  const lead = carrier.craft.shuttles.find((s) => s.side < 0)!;
-  const shuttle = lead.ship.root;
-  shuttle.scale.setScalar(metresPerUnit);
-  shuttle.position.setScalar(0);
-  shuttle.traverse((m) => {
-    if (m instanceof Mesh && !m.material.transparent) m.castShadow = true;
+  // Detach both real airframes. They share a local frame whenever they
+  // are on approach to the same body, including simultaneous recoveries.
+  root.add(carrier.ship, stars.lines);
+  const ships = petrels.map((id) => {
+    const lead = carrier.craft.shuttles.find((s) => (id === 0 ? s.side < 0 : s.side > 0))!;
+    const shuttle = lead.ship.root,
+      rig = cargoRig(),
+      group = new Group();
+    shuttle.scale.setScalar(metresPerUnit);
+    shuttle.position.setScalar(0);
+    shuttle.traverse((m) => {
+      if (m instanceof Mesh && !m.material.transparent) m.castShadow = true;
+    });
+    group.add(shuttle, rig.rails, rig.root);
+    root.add(group);
+    return { group, lead, shuttle, rig };
   });
-  const rails = rig.rails;
-  root.add(carrier.ship, shuttle, rails, rig.root, stars.lines);
+  function animate(craft: (typeof ships)[number], f: Freight, pose: ReturnType<typeof routePose>) {
+    const { at, x, y, altitude, cruise, t } = pose;
+    const order = f.job?.order;
+    const current = stopSite(at);
+    const contact = gearHeight + altitude;
+    const { rig, lead, shuttle } = craft;
+    const { rails } = rig;
+    const slip = ramp(t, liftSeconds, approachAt);
+    shuttle.rotation.set(pose.bank, cruise ? -0.1 + 0.2 * slip : -pose.pitch, pose.yaw, 'ZYX');
+    lead.ship.rig(pose.gear, pose.tilt);
+    for (const burn of lead.thrust) burn(pose.thrust * (1 - 0.28 * pose.tilt), t);
+    rails.quaternion.copy(shuttle.quaternion);
+    const lock = 1 - ramp(pose.thrust, 0, 0.34);
+    for (const c of rig.clamps) {
+      c.body.visible = !!current && !cruise;
+      c.body.position.set(c.x * metresPerUnit - x, c.side * (13 - 5.22 * lock) - y, -contact);
+    }
+    rig.drone.visible = false;
+    const count = f.cargo?.pods ?? 0;
+    rig.pods.forEach((pod, i) => {
+      const pos = podPosition(f, i);
+      if (pos.aboard) {
+        pod.visible = true;
+        pod.quaternion.copy(shuttle.quaternion);
+        pod.position.set(pos.x, 0, pos.z - gearHeight).applyQuaternion(shuttle.quaternion);
+      } else {
+        pod.visible = !cruise && !!current && (!atPort(at) || !!(order?.kind === 'sell' && i < count));
+        pod.quaternion.identity();
+        pod.position.set(pos.x - x, pos.y - y, pos.z - contact);
+      }
+      if (pos.active) {
+        rig.drone.visible = true;
+        rig.drone.position.copy(pod.position);
+        rig.drone.position.z += pos.release * 82;
+        rig.drone.position.y += pos.release * 28;
+      }
+    });
+  }
   const offset = new Vector3(),
     target = new Vector3();
   let model: ReturnType<typeof buildSite> | undefined, active: Stop | undefined;
   const update = (
-    f: Freight,
+    fleet: Fleet,
+    id: Petrel,
     time: number,
     camera: PerspectiveCamera,
     input: OrbitInput,
     shot: number,
     home: string,
   ) => {
-    const pose = routePose(f);
+    const f = fleet.shuttles[id];
+    const pose = routePose(f, id);
+    const { lead, group } = ships[id];
+    group.visible = true;
+    group.position.setScalar(0);
     const { at, x, y, altitude, cruise, t, landing, clear } = pose;
     const order = f.job?.order;
     const changing = order?.kind === 'load' || order?.kind === 'sell';
-    const pad = berth(at);
+    const pad = berth(at, id);
     const current = stopSite(at);
     // Keep the Petrel at the floating origin. The local frame switches
     // only in open space, with both berths outside the camera frustum.
@@ -178,35 +227,17 @@ export function createJourney(dot: Texture) {
     stars.update(t);
     dust.update(t, contact, current && !atPort(at) ? pose.thrust * (1 - ramp(altitude, 0, 23)) : 0);
     const slip = ramp(t, liftSeconds, approachAt);
-    shuttle.rotation.set(pose.bank, cruise ? -0.1 + 0.2 * slip : -pose.pitch, pose.yaw, 'ZYX');
-    lead.ship.rig(pose.gear, pose.tilt);
-    for (const burn of lead.thrust) burn(pose.thrust * (1 - 0.28 * pose.tilt), t);
-    rails.quaternion.copy(shuttle.quaternion);
-    const lock = 1 - ramp(pose.thrust, 0, 0.34);
-    for (const c of rig.clamps) {
-      c.body.visible = !!current && !cruise;
-      c.body.position.set(c.x * metresPerUnit - x, c.side * (13 - 5.22 * lock) - y, -contact);
+    animate(ships[id], f, pose);
+    const peer = sister(id),
+      other = fleet.shuttles[peer],
+      paired = ships[peer],
+      near = routePose(other, peer);
+    paired.group.visible = !cruise && !near.cruise && at === near.at;
+    if (paired.group.visible) {
+      const base = berth(near.at, peer);
+      paired.group.position.set(base.x + near.x, base.y + near.y, base.z + gearHeight + near.altitude).add(offset);
+      animate(paired, other, near);
     }
-    rig.drone.visible = false;
-    const count = f.cargo?.pods ?? 0;
-    rig.pods.forEach((pod, i) => {
-      const pos = podPosition(f, i);
-      if (pos.aboard) {
-        pod.visible = true;
-        pod.quaternion.copy(shuttle.quaternion);
-        pod.position.set(pos.x, 0, pos.z - gearHeight).applyQuaternion(shuttle.quaternion);
-      } else {
-        pod.visible = !cruise && !!current && (!atPort(at) || !!(order?.kind === 'sell' && i < count));
-        pod.quaternion.identity();
-        pod.position.set(pos.x - x, pos.y - y, pos.z - contact);
-      }
-      if (pos.active) {
-        rig.drone.visible = true;
-        rig.drone.position.copy(pod.position);
-        rig.drone.position.z += pos.release * 82;
-        rig.drone.position.y += pos.release * 28;
-      }
-    });
     // Pan with the departure burn, glide past the nose in cruise, then
     // look over the engines at the approaching pad. Drag adds a trim angle.
     const hoist =

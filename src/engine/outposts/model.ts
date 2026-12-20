@@ -5,7 +5,7 @@ import { buildPort } from './ports';
 
 export function buildSite(site: Site) {
   const model = inOrbit(site) ? buildPort(site) : buildSurface(site);
-  model.root.add(apron(site));
+  model.root.add(apron(site, true));
   model.root.name = site.name;
   return model;
 }

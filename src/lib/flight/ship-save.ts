@@ -2,7 +2,8 @@ import * as v from 'valibot';
 import { gridSchema, type Grid } from './aurora/grid';
 import { livingSol } from '../world/system';
 import { flightSystem, shipSite, beltSite } from './ship-belt';
-import { freightSchema, away, type Freight } from './ship-freight';
+import { fleetSchema, type Fleet } from './ship-dispatch';
+import { freightSchema, away, isTransfer } from './ship-freight';
 import { miningSchema, type Mining } from './ship-mining';
 import { Propagator } from './propagator';
 import { DRIVE_SETTINGS, G } from './controls';
@@ -53,7 +54,14 @@ const schema = v.pipe(
   v.object({
     version: v.literal(1),
     mining: v.optional(miningSchema),
-    freight: v.optional(freightSchema),
+    // The original single-Petrel save has no shared hold.
+    freight: v.optional(
+      v.pipe(
+        freightSchema,
+        v.check((f) => !isTransfer(f.job?.order) && !f.route),
+      ),
+    ),
+    fleet: v.optional(fleetSchema),
     systems: v.optional(v.fallback(v.nullable(gridSchema), null)),
     epoch: v.pipe(finite, v.minValue(2400000), v.maxValue(2600000)),
     atMs: v.pipe(finite, v.minValue(0)),
@@ -66,7 +74,13 @@ const schema = v.pipe(
     course: v.nullable(transfer),
     draft: v.nullable(v.object(settings)),
   }),
-  v.check((s) => !s.freight || !away(s.freight) || !s.course || s.elapsed >= s.course.arrival),
+  v.check(
+    (s) =>
+      !(s.freight && s.fleet) &&
+      (!s.course ||
+        s.elapsed >= s.course.arrival ||
+        (!s.fleet?.shuttles.some(away) && (!s.freight || !away(s.freight)))),
+  ),
   v.check((s) =>
     s.course
       ? s.draft === null &&
@@ -115,7 +129,7 @@ export function saveShip(
   cinematic = false,
   mining?: Mining,
   systems?: Grid,
-  freight?: Freight,
+  fleet?: Fleet,
 ) {
   const { target, drive, longCoast } = settings;
   const { elapsed, rate, paused } = ship.clock;
@@ -123,7 +137,7 @@ export function saveShip(
     version: 1,
     mining,
     systems,
-    freight,
+    fleet,
     epoch: ship.epoch,
     atMs,
     elapsed,

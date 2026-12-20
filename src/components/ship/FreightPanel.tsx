@@ -2,6 +2,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { sites, inOrbit } from '~/engine/outposts/catalog';
 import { atPort, stopName, stopSite, routePose } from '~/engine/outposts/route';
+import { callSign, reserved, sister, type Fleet, type Petrel, type Request } from '~/lib/flight/ship-dispatch';
 import { miningCredits, type Mining } from '~/lib/flight/ship-mining';
 import {
   bestPort,
@@ -18,23 +19,30 @@ import {
   durationOf,
   type Freight,
   type Stop,
-  type Order,
+  type TradeRoute,
 } from '~/lib/flight/ship-freight';
 
 export type ShuttleControls = {
+  fleet: Fleet;
+  id: Petrel;
+  select: (id: Petrel) => void;
+  holdView: boolean;
+  inspect: (hold: boolean) => void;
   state: Freight;
   mining: Mining;
   piloting: boolean;
+  secured: boolean;
   hold?: string;
   rate: number;
-  order: (order: Order) => void;
-  playback: (action: 'toggle' | 'finish' | 'clearance') => void;
+  order: (order: Request | TradeRoute) => void;
+  playback: (action: 'toggle' | 'finish' | 'clearance' | 'recall' | 'stop') => void;
   speed: (rate: number) => void;
   show: (value: boolean) => void;
 };
-const cr = (n: number) => n.toLocaleString('en-US') + ' cr';
+const routeDestination = (f: Freight) => (f.job?.order.kind === 'fly' ? f.job.order.to : undefined);
+export const cr = (n: number) => n.toLocaleString('en-US') + ' cr';
 export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number; initial: Stop }) {
-  const f = () => props.shuttle.state;
+  const f = createMemo(() => props.shuttle.state);
   const cargo = () => f().cargo;
   const source = () => {
     const id = f().at;
@@ -62,7 +70,16 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
   const sameSource = () => !cargo() || source() === cargo()?.source;
   const stock = createMemo(() => {
     const id = source();
-    return id ? Math.min(free(), availablePods(props.shuttle.mining, id, props.elapsed)) : 0;
+    return id
+      ? Math.max(
+          0,
+          Math.min(
+            free(),
+            availablePods(props.shuttle.mining, id, props.elapsed) -
+              reserved(props.shuttle.fleet.shuttles[sister(props.shuttle.id)], id),
+          ),
+        )
+      : 0;
   });
   const sale = () => {
     const lot = cargo(),
@@ -76,7 +93,8 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
   const fly = (to: Stop) => props.shuttle.order({ kind: 'fly', to });
   const receipt = () => f().receipt;
   const mode = () => routePose(f()).phase;
-  const credit = () => miningCredits(props.shuttle.mining) + f().earned;
+  const credit = () =>
+    miningCredits(props.shuttle.mining) + props.shuttle.fleet.shuttles.reduce((n, f) => n + f.earned, 0);
   return (
     <div class="pf-panel">
       <div class="pf-balance">
@@ -223,7 +241,7 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
               {destination() === 'aurora'
                 ? 'Return to Aurora'
                 : f().at === 'aurora'
-                  ? 'Launch Petrel 01'
+                  ? 'Launch ' + callSign(props.shuttle.id)
                   : 'Fly to ' + stopName(destination())}{' '}
               <Glyph name="rocket" size={16} />
             </button>
@@ -233,7 +251,7 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
               </button>
             </Show>
             <Show when={f().at === 'aurora'}>
-              <p>Pick up cargo at a surface site and sell it at a port. Aurora will wait for your return.</p>
+              <p>Use Routes for automatic runs or Cargo hold to move pods between shuttles.</p>
             </Show>
           </>
         }
@@ -278,11 +296,26 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
                   ? 'Dock at port'
                   : routePose(f()).at === 'aurora'
                     ? 'Recover aboard Aurora'
-                    : 'Land on pad 02'}{' '}
+                    : 'Land on pad 0' + (props.shuttle.id + 2)}{' '}
                 <Glyph name="focus" size={16} />
               </button>
             </Show>
-            <p>Closing the flight view holds this run. Reopen Cargo shuttle to continue.</p>
+            <Show when={f().route}>
+              <button class="pf-other" onClick={() => props.shuttle.playback('stop')}>
+                End route after this step
+              </button>
+            </Show>
+            <Show when={job().order.kind === 'fly' ? routeDestination(f()) !== 'aurora' : f().at !== 'aurora'}>
+              <button class="pf-other" onClick={() => props.shuttle.playback(f().recall ? 'stop' : 'recall')}>
+                {f().recall ? 'Cancel recall' : 'Recall after this step'}
+                <Glyph name="ship" size={16} />
+              </button>
+            </Show>
+            <p>
+              {f().recall
+                ? 'Returning with any cargo after this step.'
+                : 'Missions continue across ship views. Both Petrels must be aboard before departure.'}
+            </p>
           </div>
         )}
       </Show>

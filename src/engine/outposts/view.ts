@@ -1,5 +1,6 @@
 import { createJourney } from './journey';
-import type { Freight } from '../../lib/flight/ship-freight';
+import type { Fleet, Petrel } from '../../lib/flight/ship-dispatch';
+import { cargoBay } from './hold';
 import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { OrbitInput } from '../camera';
 import { shipOrbit } from '../ship-transit';
@@ -16,7 +17,13 @@ import { buildSite } from './model';
 // are resident at a time, independent of flight position and the ship clock.
 export function outpostView(
   canvas: HTMLCanvasElement,
-  read: () => { site: Site; shot: number; time: number; status: DeckStatus; freight?: Freight },
+  read: () => {
+    site: Site;
+    shot: number;
+    time: number;
+    status: DeckStatus;
+    flight?: { fleet: Fleet; id: Petrel; hold: boolean; secured: boolean };
+  },
   cameras: (names: string[]) => void,
   wake: () => void,
 ) {
@@ -46,6 +53,7 @@ export function outpostView(
   sky.setOpacity(0.96);
   scene.add(light, fill, edge, sky.group);
   let world: ReturnType<typeof planet> | undefined, host: string | undefined;
+  let bay: ReturnType<typeof cargoBay> | undefined;
   let journey: ReturnType<typeof createJourney> | undefined;
   let model: ReturnType<typeof buildSite> | undefined, active: Site | undefined;
   let preset = '',
@@ -60,31 +68,53 @@ export function outpostView(
   const render: InteriorFrame = (renderer, dt, reduced) => {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return false;
-    const { site, time, shot, status, freight } = read();
+    const { site, time, shot, status, flight } = read();
     camera.aspect = rect.width / rect.height;
     camera.updateProjectionMatrix();
     let moving = false,
       background: ReturnType<ReturnType<typeof createJourney>['update']> | undefined;
-    if (freight) {
+    if (flight && model) {
+      disposeModel(model.root);
+      model = undefined;
+    }
+    if (bay) bay.root.visible = !!flight?.hold;
+    if (journey) journey.root.visible = !flight?.hold;
+    if (flight?.hold) {
+      if (!bay) {
+        bay = cargoBay();
+        scene.add(bay.root);
+      }
+      const focus = bay.update(flight.fleet, flight.id, shot, flight.secured);
+      const key = 'bay' + shot + flight.id;
+      if (preset !== key) {
+        if (!preset.startsWith('bay')) cameras(['Overview', 'Lifter', 'Racks']);
+        input.maxPolar = 1.48;
+        input.setAngles(focus.az, focus.polar);
+        input.setDistance(1);
+        preset = key;
+      }
+      moving = input.update(reduced ? 10 : dt);
+      shipOrbit(input.azimuth, input.polar, camera.quaternion);
+      camera.position
+        .set(0, 0, focus.range * input.distance * Math.max(1, (shot === 0 ? 1.38 : 1.04) / camera.aspect))
+        .applyQuaternion(camera.quaternion)
+        .add(focus.target);
+      camera.updateMatrixWorld();
+    } else if (flight) {
       if (!journey) {
-        if (model) {
-          disposeModel(model.root);
-          model = undefined;
-        }
         journey = createJourney(dot);
         scene.add(journey.root);
-        cameras(['Director', 'Chase', 'Wide']);
-        input.maxPolar = fullOrbit;
-        preset = '';
       }
-      const key = 'flight' + shot;
+      if (!preset.startsWith('flight')) cameras(['Director', 'Chase', 'Wide']);
+      input.maxPolar = fullOrbit;
+      const key = 'flight' + shot + flight.id;
       if (preset !== key) {
         input.setAngles(0, Math.PI / 2);
         input.setDistance(1);
         preset = key;
       }
       moving = input.update(reduced ? 10 : dt);
-      background = journey.update(freight, time, camera, input, shot, status.reference);
+      background = journey.update(flight.fleet, flight.id, time, camera, input, shot, status.reference);
     } else {
       if (journey) {
         journey.dispose();
@@ -132,7 +162,9 @@ export function outpostView(
       camera.updateMatrixWorld();
     }
     const orbital = inOrbit(site);
-    const id = background?.host ?? (orbital ? site.world : site.world === 'moon' ? 'earth' : undefined);
+    const id = flight?.hold
+      ? undefined
+      : (background?.host ?? (orbital ? site.world : site.world === 'moon' ? 'earth' : undefined));
     if (host !== id) {
       world?.pole.removeFromParent();
       world?.dispose();
@@ -182,6 +214,7 @@ export function outpostView(
       if (model) disposeModel(model.root);
       world?.dispose();
       journey?.dispose();
+      if (bay) disposeModel(bay.root);
       light.shadow.dispose();
       sky.dispose();
       dot.dispose();

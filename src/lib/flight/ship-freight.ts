@@ -36,23 +36,50 @@ export function claimFor(id: Source) {
   return 'claim' in facility ? facility.claim : undefined;
 }
 const pods = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(capacity));
-const cargo = v.object({ source, own: v.boolean(), pods });
+export const holdRows = 4,
+  rowLength = 8,
+  holdCapacity = holdRows * rowLength;
+export const lot = v.object({ source, own: v.boolean() });
+export type Lot = v.InferOutput<typeof lot>;
+const cargo = v.object({ ...lot.entries, pods });
+const slots = v.pipe(
+  v.array(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(holdCapacity - 1))),
+  v.maxLength(capacity),
+);
+export const routeSchema = v.pipe(
+  v.object({
+    mode: v.picklist(['trade', 'collect', 'deliver']),
+    ...cargo.entries,
+    port: market,
+    runs: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(5)),
+  }),
+  v.check((r) => !r.own || (r.mode === 'deliver' && !!claimFor(r.source))),
+);
+export type TradeRoute = v.InferOutput<typeof routeSchema>;
+export const sameLot = (a: Lot, b: Lot) => a.source === b.source && a.own === b.own;
 export type Cargo = v.InferOutput<typeof cargo>;
 const order = v.variant('kind', [
   v.object({ kind: v.literal('fly'), to: stop }),
   v.object({ kind: v.literal('load'), own: v.boolean(), pods }),
   v.object({ kind: v.literal('sell'), pods }),
+  v.object({ kind: v.literal('stow'), ...cargo.entries, slots }),
+  v.object({ kind: v.literal('withdraw'), ...cargo.entries, slots }),
 ]);
 export type Order = v.InferOutput<typeof order>;
+export type Transfer = Extract<Order, { slots: number[] }>;
+export const isTransfer = (o?: Order): o is Transfer => o?.kind === 'stow' || o?.kind === 'withdraw';
 export const liftSeconds = 8,
   approachAt = 15,
   legSeconds = 25;
 export const clearanceTime = legSeconds - 2.8;
+export const handlingSeconds = 5;
 export function durationOf(order: Order) {
-  return order.kind === 'fly' ? legSeconds : 1 + 3 * order.pods;
+  return order.kind === 'fly' ? legSeconds : 1 + (isTransfer(order) ? handlingSeconds : 3) * order.pods;
 }
 const state = v.object({
   at: stop,
+  route: v.optional(routeSchema),
+  recall: v.optional(v.boolean()),
   cargo: v.nullable(cargo),
   earned: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
   receipt: v.nullable(v.object({ ...cargo.entries, port: market })),
@@ -73,6 +100,7 @@ export function awaitingClearance(f: Freight) {
   const job = f.job;
   return !!job?.manual && job.order.kind === 'fly' && job.time === clearanceTime && job.paused;
 }
+export const onDeck = (f: Freight) => f.at === 'aurora' && f.job?.order.kind !== 'fly';
 export const away = (f: Freight) => f.at !== 'aurora' || !!f.job;
 
 export function quote(lot: Cargo, port: Market) {
@@ -88,6 +116,14 @@ export function bestPort(lot: Cargo) {
 function allowed(f: Freight, o: Order) {
   if (o.kind === 'fly') return o.to !== f.at && (o.to === 'aurora' || isSource(o.to) || isMarket(o.to));
   if (!Number.isInteger(o.pods) || o.pods < 1 || o.pods > capacity) return false;
+  if (isTransfer(o))
+    return (
+      f.at === 'aurora' &&
+      o.pods === o.slots.length &&
+      new Set(o.slots).size === o.pods &&
+      (!f.cargo || sameLot(o, f.cargo)) &&
+      (o.kind === 'stow' ? (f.cargo?.pods ?? 0) >= o.pods : (f.cargo?.pods ?? 0) + o.pods <= capacity)
+    );
   if (o.kind === 'sell') return isMarket(f.at) && !!f.cargo && f.cargo.pods >= o.pods;
   return (
     isSource(f.at) &&
@@ -100,6 +136,7 @@ export const freightSchema = v.pipe(
   v.check(
     (f) =>
       (!f.cargo?.own || !!claimFor(f.cargo.source)) &&
+      (!(f.route || f.recall) || (!!f.job && !(f.route && f.recall))) &&
       (!f.job || (allowed(f, f.job.order) && f.job.time < durationOf(f.job.order))),
   ),
 );
@@ -107,15 +144,23 @@ export function availablePods(mining: Mining, id: Source, elapsed: number) {
   const site = claimFor(id);
   return site ? Math.floor(survey(mining, site, elapsed).stored / podKg) : 0;
 }
-export function orderFreight(f: Freight, o: Order, mining: Mining, elapsed: number): Freight {
+export type Manifest = (Lot | null)[];
+export function canTransfer(o: Transfer, hold: Manifest) {
+  return o.slots.every((i) => {
+    const current = hold[i];
+    return o.kind === 'stow' ? current === null : !!current && sameLot(o, current);
+  });
+}
+export function orderFreight(f: Freight, o: Order, mining: Mining, elapsed: number, hold?: Manifest): Freight {
+  if (isTransfer(o) && (!hold || !canTransfer(o, hold))) return f;
   if (f.job || !allowed(f, o)) return f;
   if (o.kind === 'load' && o.own && isSource(f.at) && availablePods(mining, f.at, elapsed) < o.pods) return f;
   return { ...f, job: { order: { ...o }, time: 0, paused: false } };
 }
 
 // Only a completed handling cycle can move inventory or settle a sale.
-// A replay, a closed view and a paused job cannot create a second payout.
-export function advanceFreight(f: Freight, seconds: number, mining: Mining, elapsed: number): Freight {
+// A paused job or a repeated tick cannot create a second payout.
+export function advanceFreight(f: Freight, seconds: number, mining: Mining, elapsed: number, hold?: Manifest): Freight {
   if (!f.job || f.job.paused || !Number.isFinite(seconds) || seconds <= 0) return f;
   const { order: o } = f.job,
     time = f.job.time + seconds;
@@ -125,6 +170,13 @@ export function advanceFreight(f: Freight, seconds: number, mining: Mining, elap
   if (time < durationOf(o)) return { ...f, job: { ...f.job, time } };
   const next = { ...f, job: null };
   if (o.kind === 'fly') return { ...next, at: o.to };
+  if (isTransfer(o)) {
+    if (!hold || !canTransfer(o, hold)) return f;
+    const product = { source: o.source, own: o.own };
+    for (const i of o.slots) hold[i] = o.kind === 'stow' ? product : null;
+    const left = (f.cargo?.pods ?? 0) + (o.kind === 'stow' ? -o.pods : o.pods);
+    return { ...next, cargo: left ? { ...product, pods: left } : null };
+  }
   if (o.kind === 'load' && isSource(f.at)) {
     if (o.own) {
       const site = claimFor(f.at);
