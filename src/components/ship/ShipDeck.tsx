@@ -21,6 +21,7 @@ import { ShipStore } from './ship-store';
 import './ship.css';
 import './speed.css';
 import './ship-mobile.css';
+import './rendezvous.css';
 
 const phases = {
   parked: 'In orbit',
@@ -89,6 +90,7 @@ export function ShipDeck() {
   const [panelOpen, setPanelOpen] = createSignal(false);
   const [detailsOpen, setDetailsOpen] = createSignal(false);
   const [menuOpen, setMenuOpen] = createSignal(false);
+  const [rendezvous, setRendezvous] = createSignal(false);
   const [layers, setLayers] = createStore(initialLayers());
   const cinematic = () => mode() === 'cinematic' && !fallback();
   const closeMode = () => (cinematic() ? 'cinematic' : 'ship');
@@ -99,6 +101,8 @@ export function ShipDeck() {
   const planning = () => s().planning && !preview();
   const docked = () => !s().planning && s().phase === 'arrived';
   const tactical = () => mode() === 'tactical' && !fallback();
+  const inspecting = () => tactical() && rendezvous() && !!snapshot()?.planning;
+  const radial = createMemo(() => (inspecting() ? motionAt(s(), s().target).radial : 0));
   const solar = () => mode() === 'solar' && !fallback();
   const overhead = () => tactical() || solar();
   const speedView = () => mode() === 'speed';
@@ -170,6 +174,7 @@ export function ShipDeck() {
         labels: labels(),
         grid: layers[closeMode()].grid,
         stars: layers[closeMode()].stars,
+        rendezvous: inspecting(),
       });
     if (moving || current.previewPlaying || !current.paused) wake();
     else last = 0;
@@ -186,12 +191,22 @@ export function ShipDeck() {
   }
   function select(id: string) {
     if (!planning() || !targets().some((row) => row.body.id === id)) return;
+    if (tactical()) {
+      setRendezvous(true);
+      if (s().target === id) view?.fitRange();
+    }
     plan(id);
     setOpen(false);
+    setDetailsOpen(false);
+  }
+  function dismissRendezvous() {
+    setRendezvous(false);
+    wake();
   }
   function execute() {
     // Do not commit a different solution if a worker finished between paints.
     if (!s().course || s().course !== session.nav.course || !session.nav.execute()) return;
+    setRendezvous(false);
     setOpen(false);
     if (mode() === 'course') setMode('ship');
     setPreview(false);
@@ -226,7 +241,10 @@ export function ShipDeck() {
     if (preview()) {
       setPreview(false);
       session.nav.scrub(0);
-    } else session.nav.discard();
+    } else {
+      session.nav.discard();
+      setRendezvous(false);
+    }
     setOpen(false);
     refresh();
   }
@@ -249,6 +267,7 @@ export function ShipDeck() {
     atMs = now;
     last = 0;
     setReference(undefined);
+    setRendezvous(false);
     setLinear(false);
     setOrbits(true);
     setLabels(true);
@@ -301,6 +320,7 @@ export function ShipDeck() {
         else if (panelOpen()) setPanelOpen(false);
         else if (detailsOpen()) setDetailsOpen(false);
         else if (cinematic()) camera('ship');
+        else if (inspecting() && !preview()) dismissRendezvous();
         else if (preview() || (planning() && s().phase !== 'parked')) cancel();
         else camera(solar() ? 'tactical' : 'ship');
       }
@@ -347,6 +367,7 @@ export function ShipDeck() {
       data-overhead={overhead()}
       data-solar={solar()}
       data-cinematic={cinematic()}
+      data-rendezvous={inspecting()}
     >
       <Show when={saveError()}>
         <p role="alert" class="sd-save-error">
@@ -372,12 +393,20 @@ export function ShipDeck() {
           solar()
             ? 'Inner Solar view. Drag to rotate, zoom in for Tactical, or select a reachable planet.'
             : tactical()
-              ? 'Tactical view of Vega. Drag to turn. Zoom in or tap the center to enter Ship from above.'
+              ? 'Tactical view of Vega. Tap a reachable body, label or rim marker to plot a rendezvous. Drag to turn. Zoom in or tap the center to enter Ship from above.'
               : 'Vega in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out of Ship for Tactical.'
         }
       />
       <div class="sd-window" ref={(el) => (frame = el)}>
         <canvas class="sd-scope" ref={(el) => (scope = el)} aria-hidden="true" />
+        <Show when={snapshot() && tactical() && planning()}>
+          <div class="sd-tactical-key">
+            <span>{inspecting() ? 'Tap to change destination' : 'Tap a body to plot'}</span>
+            <span>
+              <i /> Beyond dial
+            </span>
+          </div>
+        </Show>
         <button
           ref={(el) => (beacon = el)}
           tabindex={overhead() ? -1 : 0}
@@ -675,6 +704,47 @@ export function ShipDeck() {
           </Show>
         </Show>
 
+        <Show when={inspecting()}>
+          <aside class="sd-rendezvous" aria-label="Rendezvous">
+            <header>
+              <Planet id={s().target} />
+              <div>
+                <h2>{name(s().target)}</h2>
+                <span>{formatDistance(s().range / AU_KM)}</span>
+              </div>
+              <button
+                class="sd-rehearse"
+                aria-label={s().previewPlaying ? 'Pause rendezvous preview' : 'Preview rendezvous'}
+                disabled={!s().course}
+                onClick={pause}
+              >
+                {s().previewPlaying ? <PauseIcon /> : <PlayIcon />}
+                {s().previewPlaying ? 'Pause' : preview() ? 'Play' : 'Preview'}
+              </button>
+              <button aria-label="Close rendezvous details" onClick={dismissRendezvous}>
+                <Glyph name="close" size={16} />
+              </button>
+            </header>
+            <Show when={s().course} fallback={<p role="status">{s().error || 'Calculating transfer…'}</p>}>
+              {(course) => (
+                <div class="sd-prediction">
+                  <div>
+                    <small>{Math.abs(radial()) < 0.005 ? 'Steady' : radial() < 0 ? 'Closing' : 'Opening'}</small>
+                    {Math.abs(radial()).toFixed(2)} km/s
+                  </div>
+                  <div>
+                    <small>Arrival · UTC</small>
+                    {formatJd(session.ship.epoch + course().arrival / SECONDS_PER_DAY).slice(2, 16)}
+                  </div>
+                  <div>
+                    <small>Fuel left</small>
+                    {fuel(reserve(course()))}
+                  </div>
+                </div>
+              )}
+            </Show>
+          </aside>
+        </Show>
         <Show when={planning()}>
           <button
             class="sd-open"

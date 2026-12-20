@@ -22,6 +22,10 @@ The colored curves show speed in km/s. The orange strip shows engine acceleratio
 
 Choose **Tactical** to pull back overhead. Vega stays at the center as you drag to rotate or zoom to change the outer radius. The rings mark point defense, the MAC cannon, passive detection of a quiet contact, missiles and the active sensor pulse. **Log** shows all five on a compressed scale. **Linear** opens at 80,000 km with equal spacing per kilometer. Choose a system under **Ranges** to fit its ring to the dial. The dashed line shows your plan and turns solid when you execute it.
 
+While planning, tap the Moon or any highlighted destination label on Tactical. Triangles on the rim point toward reachable bodies beyond the current radius. The dial fits the transfer at the same bearing. The cyan line traces Vega’s flight. The dotted amber track leads to the body’s position at arrival, with a bright dot at the predicted berth. Earth–Moon transfers use an Earth-relative frame. Longer trips use the Sun as the reference.
+
+The rendezvous panel shows the current separation, how fast the range is closing or opening, the UTC arrival time and fuel left after braking. **Preview** rehearses the trip. Only **Execute course** gives the order. Re-select a target to fit its route again after zooming. Use **In Reach** to see why a transfer is unavailable.
+
 Zoom all the way in on Tactical, tap **Hull** or tap the dial center to enter **Ship** directly overhead at the same compass bearing. Drag to tilt the camera, or use **Recenter ship** for the standard angle. Zoom all the way out of manual Ship to return to Tactical.
 
 Zoom out past Tactical or choose **Inner Solar** (**Solar** on small screens) to center the view on the Sun. Follow Mercury through Mars along their orbits. Distances are measured from the Sun in astronomical units (AU). Tap a reachable planet or its label to plan a transfer. The cyan circle marks the target now and **Arrival** marks the rendezvous. Earth and the Moon share a marker at this scale. Toggle **Orbits** and **Labels** independently, or zoom back in to see Vega's local ranges.

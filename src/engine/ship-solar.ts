@@ -3,6 +3,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import type { Body } from '../lib/astro/types';
 import { PULSE_RANGE } from '../lib/flight/sensors';
 import { orbit } from './orbit-path';
+import type { MapHit } from './ship-rendezvous';
 import type { ShipStatus } from './ship-session';
 import { HULL_RANGE } from './ship-tactical';
 
@@ -14,11 +15,11 @@ export const SOLAR_MAX = 2.8 * AU_KM;
 
 // One zoom-out click from the sensor overview crosses into Inner Solar.
 // The gap in physical scales is intentional. Solar opens with all four orbits in view.
-export function zoomCamera(mode: ShipCamera, requested: number): ShipCamera {
+export function zoomCamera(mode: ShipCamera, requested: number, overview = PULSE_RANGE): ShipCamera {
   // Compare before OrbitInput clamps the request. Allow for the log round trip.
   if (mode === 'tactical' && requested <= HULL_RANGE + 1e-6) return 'ship';
   if (mode === 'ship' && requested > SHIP_MAX + 1e-6) return 'tactical';
-  if (mode === 'tactical' && requested > 1.9 * PULSE_RANGE) return 'solar';
+  if (mode === 'tactical' && requested > 1.9 * overview) return 'solar';
   if (mode === 'solar' && requested < SOLAR_MIN - 1) return 'tactical';
   return mode;
 }
@@ -31,7 +32,6 @@ const colors: Record<string, string> = {
 };
 
 type Point = { x: number; y: number };
-export type SolarHit = Point & { id: string; w: number; h: number };
 
 export function solarProjection(radius: number, reach: number, angle: number) {
   // Orthographic ecliptic projection in the same orientation as the scope.
@@ -143,7 +143,7 @@ export function drawSolar(
 ) {
   const { radius: r, planets, ship, fix, size } = frame;
   const small = r < 175;
-  const hits: SolarHit[] = [];
+  const hits: MapHit[] = [];
   const origin = { x: 0, y: 0 };
   ctx.save();
   ctx.lineWidth = 1;
