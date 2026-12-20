@@ -1,15 +1,6 @@
 import { it, expect } from 'vitest';
 import { parse } from 'valibot';
-import {
-  away,
-  capacity,
-  claimFor,
-  emptyFreight,
-  holdCapacity,
-  isTransfer,
-  quote,
-  type TradeRoute,
-} from './ship-freight';
+import { away, capacity, claimFor, emptyFreight, holdCapacity, isTransfer, type TradeRoute } from './ship-freight';
 import {
   advanceMission,
   dispatch,
@@ -23,6 +14,7 @@ import {
   type Fleet,
   type Petrel,
 } from './ship-dispatch';
+import { routeEstimate } from './ship-economy';
 import { survey, type Mining } from './ship-mining';
 
 const ice = { source: 'ice', own: false } as const;
@@ -67,7 +59,7 @@ it('executes a bounded trade route while its sister waits for landing clearance'
     at: 'aurora',
     job: null,
     cargo: null,
-    earned: 3 * quote(cargo, 'ares').net,
+    earned: routeEstimate(emptyFleet(), cargo, 'ares', 3),
   });
   expect(fleet.shuttles[1]).toEqual(held);
   expect(startRoute(fleet, 0, { ...route, runs: 0 }, {}, 0)).toBe(fleet);

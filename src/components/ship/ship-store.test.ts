@@ -2,6 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { sol } from '../../data/sol';
 import { TANK_CAPACITY } from '../../lib/flight/fuel';
 import { planCourse, type Order, type Result } from '../../lib/flight/navigation';
+import { account, offerFor, signContract, shiftMs } from '../../lib/flight/ship-economy';
+import { purchase } from '../../lib/flight/ship-upgrades';
 import { ShipStore } from './ship-store';
 
 class WorkerStub {
@@ -181,14 +183,16 @@ it('resumes a real shuttle trip across reloads, holds Aurora until recovery and 
   fresh.advanceShuttle(13);
   expect(fresh.dispatchFreight({ kind: 'fly', to: 'gateway' })).toBe(true);
   fresh.advanceShuttle(25);
+  expect(fresh.fleet.exchange.shift).toBe(7);
   expect(fresh.dispatchFreight({ kind: 'sell', pods: 4 })).toBe(true);
+  const locked = fresh.fleet.shuttles[0].job!.bid!;
   fresh.advanceShuttle(12);
   checkpoint.write(fresh, 900000);
   const last = store();
   const restored = last.open(() => {}, 950000);
   expect(restored.fleet.shuttles[0].earned).toBe(0);
   restored.advanceShuttle(1);
-  expect(restored.fleet.shuttles[0].earned).toBe(1200);
+  expect(restored.fleet.shuttles[0].earned).toBe((locked - 6) * 200);
   expect(restored.nav.execute()).toBe(false);
   expect(restored.dispatchFreight({ kind: 'fly', to: 'aurora' })).toBe(true);
   expect(restored.nav.execute()).toBe(false);
@@ -231,4 +235,40 @@ it('upgrades the lead flight, saves both routes in progress and holds departure 
   expect(restored.fleet.hold.filter(Boolean)).toHaveLength(4);
   expect(restored.nav.execute()).toBe(true);
   expect(upgraded.report).not.toHaveBeenCalledWith(expect.stringMatching(/restore/));
+});
+
+it('migrates a two-shuttle save, keeps purchases and partial contracts through market updates, then clears on reset', () => {
+  const { store, storage, report } = setup();
+  const original = store(),
+    initial = original.open(() => {}, 1000);
+  initial.fleet.shuttles[1].earned = 1000;
+  initial.mining.vesta = { extracted: 100, started: null, sold: 100 };
+  original.write(initial, 1000);
+  const old = JSON.parse(storage.getItem()!);
+  delete old.fleet.exchange;
+  storage.setItem('starhood:ship', JSON.stringify(old));
+  const next = store(),
+    session = next.open(() => {}, 2000);
+  expect(account(session.fleet, session.mining).balance).toBe(1600);
+  const c = offerFor(session.fleet, 'gateway');
+  session.fleet = signContract(session.fleet, c, true);
+  session.dispatchFreight({ mode: 'trade', source: c.source, port: c.port, own: false, pods: 2, runs: 1 });
+  for (let i = 0; i < 5; i++) session.advanceShuttle(30);
+  session.fleet = purchase(session.fleet, session.mining, 0, { asset: 'vesta', part: 'silo', level: 0 });
+  next.write(session, 2000);
+  const last = store(),
+    restored = last.open(() => {}, 2000 + shiftMs * 10);
+  expect(restored.fleet.exchange).toMatchObject({
+    shift: 10,
+    contracts: [{ ...c, delivered: 2 }],
+    spent: 500,
+    stock: {},
+  });
+  expect(account(restored.fleet, restored.mining).balance).toBe(1700);
+  expect(restored.mining.vesta?.silo).toBe(1);
+  expect(report).not.toHaveBeenCalledWith(expect.stringMatching(/restore|save/));
+  const reset = last.reset(() => {}, 2000 + shiftMs * 11)!;
+  expect(reset.fleet.exchange).toMatchObject({ contracts: [], spent: 0, history: [], shift: 0 });
+  expect(account(reset.fleet, reset.mining).balance).toBe(0);
+  expect(reset.mining).toEqual({});
 });

@@ -8,6 +8,7 @@ import {
   freightSchema,
   holdCapacity,
   isSource,
+  isMarket,
   isTransfer,
   lot,
   orderFreight,
@@ -20,6 +21,7 @@ import {
   type TradeRoute,
   type Transfer,
 } from './ship-freight';
+import { exchangeSchema, openExchange, marketAt, settleDelivery, serviceSpeed } from './ship-economy';
 import type { Mining } from './ship-mining';
 
 export const petrels = [0, 1] as const;
@@ -28,6 +30,7 @@ export const sister = (id: Petrel) => (id === 0 ? 1 : 0);
 export const callSign = (id: Petrel) => (id === 0 ? 'Petrel 01' : 'Petrel 02');
 
 const fleetState = v.object({
+  exchange: v.optional(exchangeSchema, openExchange),
   shuttles: v.tuple([freightSchema, freightSchema]),
   hold: v.pipe(
     v.array(
@@ -44,6 +47,7 @@ const fleetState = v.object({
 export type Fleet = v.InferOutput<typeof fleetState>;
 export const emptyFleet = (lead = emptyFreight()): Fleet => ({
   shuttles: [lead, emptyFreight()],
+  exchange: openExchange(),
   hold: Array(holdCapacity).fill(null),
 });
 export type Request = Exclude<Order, Transfer> | (({ kind: 'stow' } | { kind: 'withdraw' }) & { pods: number } & Lot);
@@ -129,7 +133,10 @@ export function dispatch(fleet: Fleet, id: Petrel, request: Request, mining: Min
     order = request;
   }
   const next = orderFreight(f, order, mining, elapsed, fleet.hold);
-  return next === f ? fleet : replaceShuttle(fleet, id, next);
+  if (next === f) return fleet;
+  if (order.kind === 'sell' && f.cargo && isMarket(f.at) && next.job)
+    next.job.bid = marketAt(fleet, f.cargo.source, f.at).bid;
+  return replaceShuttle(fleet, id, next);
 }
 
 // Every automatic leg goes through the manual dispatch path, including
@@ -164,10 +171,15 @@ export function advanceMission(fleet: Fleet, id: Petrel, seconds: number, mining
   const f = fleet.shuttles[id];
   if (!f.job || f.job.paused) return fleet;
   const hold = isTransfer(f.job.order) ? fleet.hold.slice() : fleet.hold;
-  const next = advanceFreight(f, seconds, mining, elapsed, hold);
+  const next = advanceFreight(f, seconds * serviceSpeed(fleet.exchange, id, f.job.order), mining, elapsed, hold);
   if (next === f) return fleet;
   if (next.job) return replaceShuttle(fleet, id, next);
-  const arrived = replaceShuttle({ ...fleet, hold }, id, { ...next, route: undefined, recall: undefined });
+  let exchange = fleet.exchange;
+  if (f.job.order.kind === 'sell' && next.receipt) {
+    exchange = settleDelivery(exchange, next.receipt, id);
+    next.receipt.bonus = exchange.rewards - fleet.exchange.rewards;
+  }
+  const arrived = replaceShuttle({ ...fleet, hold, exchange }, id, { ...next, route: undefined, recall: undefined });
   if (f.recall && next.at !== 'aurora') return dispatch(arrived, id, { kind: 'fly', to: 'aurora' }, mining, elapsed);
   if (!f.route) return arrived;
   const request = following(next, f.route);

@@ -3,7 +3,6 @@ import { Glyph } from '~/components/ui/icons';
 import { stopName, routePose, stopSite } from '~/engine/outposts/route';
 import { callSign, freeSlots, inventory, petrels, type Petrel, type Request } from '~/lib/flight/ship-dispatch';
 import {
-  bestPort,
   buyers,
   capacity,
   durationOf,
@@ -11,7 +10,8 @@ import {
   isSource,
   isTransfer,
   podKg,
-  quote,
+  saleTotal,
+  sources,
   rowLength,
   sameLot,
   suppliers,
@@ -21,9 +21,9 @@ import {
   type Stop,
   type TradeRoute,
 } from '~/lib/flight/ship-freight';
+import { account, bestPort, portQuote, routeEstimate, serviceSpeed } from '~/lib/flight/ship-economy';
 import { cr, FreightPanel, type ShuttleControls } from './FreightPanel';
 
-const sources = Object.keys(suppliers) as Source[];
 const mass = (pods: number) => (pods * podKg).toLocaleString('en-US') + ' kg';
 const goods = (item: Lot) => suppliers[item.source].goods + (item.own ? ' · own' : '');
 function itinerary(r: TradeRoute) {
@@ -46,9 +46,10 @@ function Routes(props: Controls & { initial: Stop }) {
   const lot = createMemo(() => (delivery() ? stored() : { source: source(), own: false }), {
     equals: (a, b) => (a && b ? sameLot(a, b) : a === b),
   });
-  const [port, bid] = createSignal<Market>(() =>
-    bestPort({ source: lot()?.source ?? source(), own: !!lot()?.own, pods: 1 }),
-  );
+  const [selection, bid] = createSignal<{ source: Source; market: Market }>();
+  const product = () => lot()?.source ?? source();
+  const port = () =>
+    selection()?.source === product() ? selection()!.market : bestPort(props.shuttle.fleet, product());
   const limit = createMemo(() =>
     Math.min(capacity, collect() ? freeSlots(props.shuttle.fleet) : delivery() ? (stored()?.available ?? 0) : capacity),
   );
@@ -72,7 +73,7 @@ function Routes(props: Controls & { initial: Stop }) {
     pods: count(),
     runs: trips(),
   });
-  const profit = () => quote(route(), port()).net * trips();
+  const profit = () => routeEstimate(props.shuttle.fleet, route(), port(), trips());
   return (
     <div class="pf-plan">
       <label>
@@ -131,8 +132,11 @@ function Routes(props: Controls & { initial: Stop }) {
             <small>Choose a port · net per run</small>
             <For each={buyers}>
               {(p) => (
-                <button aria-pressed={p === port() ? 'true' : 'false'} onClick={() => bid(p)}>
-                  {stopName(p)} <span>{cr(quote(route(), p).net)}</span>
+                <button
+                  aria-pressed={p === port() ? 'true' : 'false'}
+                  onClick={() => bid({ market: p, source: product() })}
+                >
+                  {stopName(p)} <span>{cr(portQuote(props.shuttle.fleet, route(), p).net)}</span>
                 </button>
               )}
             </For>
@@ -157,10 +161,11 @@ function Routes(props: Controls & { initial: Stop }) {
           </label>
         </div>
         <p>
-          {itinerary(route())} · {goods(route())}. Returns to Aurora after each run.
+          {itinerary(route())} · {goods(route())}. Returns to Aurora after each run.{' '}
+          {!collect() && 'Estimated net. Each bid locks at unload.'}
         </p>
         <button class="pf-action" disabled={!!props.shuttle.hold} onClick={() => props.send(route())}>
-          Start route <span>{collect() ? mass(count() * trips()) : '+' + cr(profit())}</span>
+          Start route <span>{collect() ? mass(count() * trips()) : '≈ +' + cr(profit())}</span>
         </button>
       </Show>
     </div>
@@ -273,7 +278,14 @@ export function TrafficBoard(props: { shuttle: ShuttleControls }) {
               <b>PT–0{id + 1}</b>
               <span>{leg()}</span>
               <strong>{f().job?.paused ? 'Paused' : routePose(f(), id).phase}</strong>
-              <time>{f().job ? Math.ceil(durationOf(f().job!.order) - f().job!.time) + ' s' : '—'}</time>
+              <time>
+                {f().job
+                  ? Math.ceil(
+                      (durationOf(f().job!.order) - f().job!.time) /
+                        serviceSpeed(props.shuttle.fleet.exchange, id, f().job!.order),
+                    ) + ' s'
+                  : '—'}
+              </time>
               <i style={{ width: f().job ? (100 * f().job!.time) / durationOf(f().job!.order) + '%' : '0%' }} />
             </button>
           );
@@ -349,6 +361,9 @@ export function DispatchPanel(props: {
           }
         }}
       />
+      <button class="pf-other" aria-haspopup="dialog" onClick={() => props.shuttle.exchange()}>
+        Trade &amp; upgrades <span>{cr(account(props.shuttle.fleet, props.shuttle.mining).balance)}</span>
+      </button>
       <div class="ai-strip pf-nav">
         <For each={['Flight', 'Routes', 'Cargo hold'] as const}>
           {(name) => (
@@ -373,7 +388,7 @@ export function DispatchPanel(props: {
       <Show when={!flight().job && flight().at === 'aurora' && flight().receipt}>
         {(r) => (
           <div class="pf-line pf-summary">
-            <strong>Last sale · +{cr(quote(r(), r().port).net)}</strong>
+            <strong>Last sale · +{cr(saleTotal(r()))}</strong>
             <span>
               {mass(r().pods)} · {goods(r())} · {stopName(r().port)}
             </span>

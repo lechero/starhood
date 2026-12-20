@@ -8,9 +8,13 @@ import {
   petrels as shuttleIds,
   replaceShuttle,
   type Petrel,
+  type Fleet,
   type Request,
 } from '~/lib/flight/ship-dispatch';
-import type { ShuttleControls } from './FreightPanel';
+import { account, shieldRate, signContract, type Contract } from '~/lib/flight/ship-economy';
+import { purchase, type Asset, type Purchase } from '~/lib/flight/ship-upgrades';
+import { TradeExchange } from './TradeExchange';
+import { cr, type ShuttleControls } from './FreightPanel';
 import { stopSite } from '~/engine/outposts/route';
 import { OutpostExplorer } from './OutpostExplorer';
 import { sites, type Site } from '~/engine/outposts/catalog';
@@ -291,11 +295,30 @@ export function ShipDeck() {
     setTraffic(session.fleet);
     refresh();
   }
-  function sendShuttle(order: Request | TradeRoute) {
-    if (shuttleHold()) return;
+  const [exchangeOpen, setExchangeOpen] = createSignal<{ asset?: Asset }>();
+  function openTrade(asset?: Asset) {
+    setPanel(false);
+    setMineOpen(false);
+    setExchangeOpen({ asset });
+  }
+  function tradeAction(action: (fleet: Fleet) => Fleet) {
     settle();
-    const id = selected();
-    if (!session.dispatchFreight(order, id)) return;
+    session.syncMarkets(Date.now());
+    const before = session.fleet;
+    session.fleet = action(before);
+    commitFreight();
+    return session.fleet !== before;
+  }
+  function install(request: Purchase) {
+    return tradeAction((fleet) => purchase(fleet, session.mining, session.ship.clock.elapsed, request));
+  }
+  function sign(offer: Contract, accept: boolean) {
+    return tradeAction((fleet) => signContract(fleet, offer, accept));
+  }
+  function sendShuttle(order: Request | TradeRoute, id = selected()) {
+    if (shuttleHold()) return false;
+    settle();
+    if (!session.dispatchFreight(order, id)) return false;
     const job = session.fleet.shuttles[id].job;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches && job) job.paused = true;
     if (outpost()) {
@@ -303,6 +326,7 @@ export function ShipDeck() {
       if ('mode' in order || order.kind === 'fly') setHoldView(false);
     }
     commitFreight();
+    return true;
   }
   function shuttlePlayback(action: 'toggle' | 'finish' | 'clearance' | 'recall' | 'stop') {
     const id = selected(),
@@ -340,6 +364,7 @@ export function ShipDeck() {
     rate: rates()[selected()],
     hold: shuttleHold(),
     order: sendShuttle,
+    exchange: openTrade,
     playback: shuttlePlayback,
     speed: (n) => setRates(rates().map((old, i) => (i === selected() ? n : old))),
     select: (id) => {
@@ -952,7 +977,7 @@ export function ShipDeck() {
     settle();
     if (blocked(check(grid(), ['cargo']))) return;
     session.mine(action);
-    refresh();
+    commitFreight();
   }
   function refuel() {
     if (blocked(check(grid(), ['dock', 'feed']))) return;
@@ -1016,10 +1041,17 @@ export function ShipDeck() {
     setTraffic(session.fleet);
     setPlant(session.systems);
     // Equipment ticks even while the course is held at the dock.
+    const updateMarkets = () => {
+      if (session.syncMarkets(Date.now())) {
+        setTraffic(session.fleet);
+        store.write(session, atMs);
+      }
+    };
     const watch = window.setInterval(() => {
       if (document.hidden) return;
+      updateMarkets();
       const old = plant();
-      const next = advanceGrid(old, grid(), 0.25);
+      const next = advanceGrid(old, grid(), 0.25, shieldRate(session.fleet.exchange.upgrades.shield));
       if (next !== old)
         updatePlant(
           next,
@@ -1037,7 +1069,10 @@ export function ShipDeck() {
     const visibility = () => {
       last = 0;
       if (document.hidden) checkpoint();
-      else wake();
+      else {
+        updateMarkets();
+        wake();
+      }
     };
     import('~/engine/ship-view')
       .then(({ shipView }) => {
@@ -1065,6 +1100,7 @@ export function ShipDeck() {
       });
     const key = (event: KeyboardEvent) => {
       if (
+        exchangeOpen() ||
         systemsOpen() ||
         resetDialog?.open ||
         mineOpen() ||
@@ -1168,6 +1204,27 @@ export function ShipDeck() {
       data-following={following()}
       data-rendezvous={inspecting()}
     >
+      <Show when={exchangeOpen()}>
+        {(request) => (
+          <TradeExchange
+            shuttle={shuttle()}
+            start={request().asset}
+            buy={install}
+            sign={sign}
+            dispatch={(route, id) => {
+              if (!sendShuttle(route, id)) return false;
+              selectPetrel(id);
+              return true;
+            }}
+            watch={(id) => {
+              setExchangeOpen(undefined);
+              selectPetrel(id);
+              watchShuttle(false, id);
+            }}
+            close={() => setExchangeOpen(undefined)}
+          />
+        )}
+      </Show>
       <Show when={systemsOpen()}>
         {(request) => (
           <SystemsConsole
@@ -1306,6 +1363,7 @@ export function ShipDeck() {
             dispatch('eagles');
           }}
           mine={s().mine}
+          mining={session.mining}
           workboat={workboat()}
           manageMine={() => {
             inspect();
@@ -1771,6 +1829,10 @@ export function ShipDeck() {
                     <small>
                       UES Aurora <span>CV-01 · 1,477 m</span>
                     </small>
+                    <button onClick={() => openTrade()} aria-haspopup="dialog">
+                      <Glyph name="orbit" size={16} /> Trade &amp; upgrades
+                      <span>{cr(account(traffic(), session.mining).balance)}</span>
+                    </button>
                     <Show
                       when={canLaunch()}
                       fallback={<p role="status">Launch locked · 8 fighters and 2 Petrels secured for transit</p>}
@@ -2456,6 +2518,7 @@ export function ShipDeck() {
             rate={s().rate}
             setRate={setRate}
             operate={operateRig}
+            upgrade={() => openTrade(s().mine!.site.id)}
             close={() => setMineOpen(false)}
           />
         </Show>
@@ -2467,8 +2530,9 @@ export function ShipDeck() {
         >
           <h2 id="sd-reset-title">Reset Aurora’s flight?</h2>
           <p id="sd-reset-description">
-            This replaces your saved course, position, fuel, systems and mining progress in this browser. Aurora will
-            start in Earth orbit with a full tank and a new course plotted to the Moon. This can’t be undone.
+            This replaces your saved course, position, fuel, systems, mining progress, cargo, credits, contracts and
+            upgrades in this browser. Aurora will start in Earth orbit with a full tank and a new course plotted to the
+            Moon. This can’t be undone.
           </p>
           <div>
             <button class="sd-secondary" onClick={() => resetDialog.close()}>

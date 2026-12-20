@@ -1,5 +1,5 @@
 /* The flight renderer stays mounted under the clear annotation canvas. */
-.sd[data-aboard] > :not(.sd-space, .ai-shell, .sd-save-error, .as-console),
+.sd[data-aboard] > :not(.sd-space, .ai-shell, .sd-save-error, .as-console, .ex-console),
 .sd[data-aboard]::before { display:none !important; }
 .sd .sd-zoom .sd-interiors { background:#173347; color:var(--cyan); }
 @media (min-width:951px) and (max-width:1230px), (max-width:510px) {

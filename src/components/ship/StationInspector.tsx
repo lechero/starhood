@@ -2,7 +2,7 @@ import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import { atWorld, type Site } from '~/engine/outposts/catalog';
 import { miningBerth, shiftAt, shiftSeconds, shiftViews, workboats, type ShiftView } from '~/engine/mining-shift';
 import { beltSite } from '~/lib/flight/ship-belt';
-import { binCapacity, type Survey } from '~/lib/flight/ship-mining';
+import { extractionRate, type Survey, type Mining } from '~/lib/flight/ship-mining';
 import { arsenal, portTiming, portsFor, salvoDuration } from '~/engine/fleet-arsenal';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
@@ -26,6 +26,7 @@ export function StationInspector(props: {
   visit: (site: Site) => void;
   status: DeckStatus;
   mine?: Survey;
+  mining: Mining;
   workboat: ShiftView;
   manageMine: () => void;
   wing: Wing;
@@ -149,6 +150,7 @@ export function StationInspector(props: {
     let dead = false;
     setRolling(!matchMedia('(prefers-reduced-motion: reduce)').matches);
     const key = (e: KeyboardEvent) => {
+      if (e.target instanceof Element && e.target.closest('dialog')) return;
       if (e.key === 'Escape') exit();
       if (e.key === 'Home' && e.target === canvas) view?.reset();
       if (e.code === 'Space' && e.target === canvas && mine()) {
@@ -427,7 +429,9 @@ export function StationInspector(props: {
                   <time>{shiftTime().toFixed(1)} s</time>
                 </div>
                 <div class="ai-rate">
-                  {m().site.ore} · {m().site.rate} kg/h · {m().site.bid} cr/kg
+                  {m().site.ore} ·{' '}
+                  {onSite() ? props.mine?.rate : extractionRate(m().site, props.mining[m().site.id]?.drill)} kg/h ·{' '}
+                  {m().site.bid} cr/kg
                 </div>
                 <Show
                   when={onSite()}
@@ -441,7 +445,7 @@ export function StationInspector(props: {
                   <button class="ai-action" onClick={() => props.manageMine()}>
                     Manage mine{' '}
                     <span>
-                      {props.mine?.stored.toFixed(1)} / {binCapacity} kg
+                      {props.mine?.stored.toFixed(1)} / {props.mine?.capacity} kg
                     </span>
                   </button>
                 </Show>

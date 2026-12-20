@@ -277,10 +277,10 @@ export function repairRate(d: Distribution, id: SystemId) {
 }
 // Equipment operates on the visible watch clock, independent of the
 // accelerated orbital clock. A scrub or preview never rewinds the plant.
-export function advanceGrid(g: Grid, d: Distribution, seconds: number): Grid {
+export function advanceGrid(g: Grid, d: Distribution, seconds: number, shieldPerSecond = 4): Grid {
   if (seconds <= 0) return g;
   const r = d.rows;
-  const shield = r.shield.online ? Math.min(r.shield.health, g.shield + seconds * 4) : 0;
+  const shield = r.shield.online ? Math.min(r.shield.health, g.shield + seconds * shieldPerSecond) : 0;
   const oxygen = r.air.online
     ? r.oxygen.online
       ? Math.min(100, g.oxygen + seconds * (r.garden.online ? 4 : 2))
