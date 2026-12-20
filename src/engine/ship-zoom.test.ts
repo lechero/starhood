@@ -1,7 +1,22 @@
 import { expect, it } from 'vitest';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import { HULL_RANGE, rings } from './ship-tactical';
-import { CameraTravel, ZoomGesture, zoomRange, zoomStops, FORMATION_FIT, tacticalZoom } from './ship-zoom';
+import { AU_KM } from '../lib/astro/constants';
+import {
+  CameraTravel,
+  ZoomGesture,
+  zoomRange,
+  zoomStops,
+  FORMATION_FIT,
+  tacticalZoom,
+  TACTICAL_FIT,
+  TACTICAL_MAX,
+  SHIP_MAX,
+  LOCAL_SYSTEM,
+  nearestStop,
+  stopLabel,
+  berthZoom,
+} from './ship-zoom';
 
 const paths = [
   ['ship', 'board', 'tactical'],
@@ -12,6 +27,56 @@ const paths = [
   ['solar', 'local', null],
   ['surface', null, 'local'],
 ] as const;
+
+it('provides extra stops beyond the tactical overview and the local satellites before handing off', () => {
+  const tactical = zoomStops('tactical', PULSE_RANGE);
+  expect(tactical.indexOf(TACTICAL_FIT)).toBeGreaterThan(tactical.indexOf(PULSE_RANGE));
+  expect(tactical.slice(tactical.indexOf(TACTICAL_FIT) + 1)).toHaveLength(2);
+  expect(tactical.at(-1)).toBe(4 * PULSE_RANGE);
+  expect(zoomRange('navigation').min).toBe(TACTICAL_MAX);
+  expect(zoomRange('navigation').max).toBeGreaterThan(10 * AU_KM);
+  expect(zoomRange('local').max).toBeGreaterThan(LOCAL_SYSTEM);
+});
+
+it.each(paths)('keeps the %s scale calibrated to the same stops as the buttons', (mode) => {
+  for (const fit of [0.1 * AU_KM, 1.5 * AU_KM, 70 * AU_KM]) {
+    const stops = zoomStops(mode, fit);
+    for (const [i, value] of stops.entries()) {
+      expect(nearestStop(stops, Math.exp(Math.log(value)))).toBe(i);
+      expect(stopLabel(mode, value, fit)).toBeTruthy();
+      if (i > 0) {
+        const halfway = Math.sqrt(value * stops[i - 1]);
+        expect(nearestStop(stops, halfway * 0.99999)).toBe(i - 1);
+        expect(nearestStop(stops, halfway * 1.00001)).toBe(i);
+      }
+    }
+  }
+});
+
+it('leaves room for manual zoom at a large shipyard and through the formation transition', () => {
+  expect(berthZoom(SHIP_MAX, 0)).toBe(SHIP_MAX);
+  expect(berthZoom(1, 1)).toBe(1);
+  expect(berthZoom(SHIP_MAX, 1)).toBeGreaterThan(1);
+  expect(berthZoom(SHIP_MAX, 1)).toBeLessThan(SHIP_MAX);
+  expect(tacticalZoom(1).pullback).toBe(0);
+  expect(tacticalZoom(8).pullback).toBe(1);
+  let prior = 0;
+  for (const d of zoomStops('tactical', PULSE_RANGE).filter((d) => d > 1 && d <= 8)) {
+    expect(tacticalZoom(d).pullback).toBeGreaterThan(prior);
+    prior = tacticalZoom(d).pullback;
+  }
+});
+
+it('does not bank small unrelated wheel movements at a view boundary', () => {
+  const bounds = zoomRange('tactical');
+  const gesture = new ZoomGesture();
+  for (let i = 0; i < 10; i++) {
+    gesture.request(bounds, bounds.max, 0.05, true, 1);
+    expect(gesture.take(bounds.max, bounds.max)).toBeUndefined();
+  }
+  gesture.request(bounds, bounds.max, 0.08, false, 1);
+  expect(gesture.take(bounds.max, bounds.max)).toBe('far');
+});
 
 it.each(paths)('lands at each %s boundary before handing off on another step', (mode, near, far) => {
   const bounds = zoomRange(mode);
@@ -74,16 +139,17 @@ it.each([1, -1])('limits each wheel burst or continuous pinch to one camera chan
 it('cancels a pending handoff on reversal or an automatic refit and ignores small edge jitter', () => {
   const gesture = new ZoomGesture();
   const bounds = zoomRange('local');
-  expect(gesture.request(bounds, 1.99, 10, true, 0.65)).toBe(2);
-  expect(gesture.request(bounds, 2, 0.02, false, 0.65)).toBe(2);
-  expect(gesture.take(2, 2)).toBeUndefined();
-  gesture.request(bounds, 2, 0.2, false, 0.65);
-  const reversed = gesture.request(bounds, 2, -0.01, false, 0.65);
-  expect(reversed).toBeLessThan(2);
-  expect(gesture.take(2, reversed)).toBeUndefined();
-  gesture.request(bounds, 2, 0.2, true, 0.65);
-  expect(gesture.take(2, 1)).toBeUndefined();
-  expect(gesture.take(2, 2)).toBeUndefined();
+  const { max } = bounds;
+  expect(gesture.request(bounds, max - 0.01, 10, true, 0.65)).toBe(max);
+  expect(gesture.request(bounds, max, 0.02, false, 0.65)).toBe(max);
+  expect(gesture.take(max, max)).toBeUndefined();
+  gesture.request(bounds, max, 0.2, false, 0.65);
+  const reversed = gesture.request(bounds, max, -0.01, false, 0.65);
+  expect(reversed).toBeLessThan(max);
+  expect(gesture.take(max, reversed)).toBeUndefined();
+  gesture.request(bounds, max, 0.2, true, 0.65);
+  expect(gesture.take(max, 1)).toBeUndefined();
+  expect(gesture.take(max, max)).toBeUndefined();
 });
 
 it('flies straight between requested scales and reverses from the painted frame', () => {

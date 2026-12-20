@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { shipOrbit } from './ship-transit';
 import { solarFrame } from './ship-solar';
-import { SOLAR_FIT } from './ship-zoom';
+import { LOCAL_MAX, LOCAL_SYSTEM, SOLAR_FIT } from './ship-zoom';
 import { expect, it } from 'vitest';
 import { sol } from '../data/sol';
 import { J2000 } from '../lib/astro/constants';
@@ -95,6 +95,16 @@ it('keeps the ship camera axes for inclined station tracks and solar orbits', ()
       }
     }
   }
+});
+
+it.each(['earth', 'moon', 'jupiter'])('zooms beyond the whole %s system at the same bearing', (id) => {
+  const s = setup().at(0);
+  const frame = (distance: number) => localFrame(s, 393, 540, distance, 0.76, id, 0.82);
+  const system = frame(LOCAL_SYSTEM);
+  const wide = frame(LOCAL_MAX);
+  expect(wide.reach).toBeCloseTo(system.reach * 2);
+  expect(wide.fix.x).toBeCloseTo(system.fix.x / 2);
+  expect(wide.fix.y).toBeCloseTo(system.fix.y / 2);
 });
 
 it('keeps the hull on its orbital bearing as the station ring shrinks', () => {

@@ -54,9 +54,10 @@ export function tacticalProjection(
   const detail = smooth(Math.min(1, Math.max(0, Math.log(PD_RANGE / reach) / Math.log(PD_RANGE / HULL_RANGE))));
   const overview = PULSE_RANGE ** (1 - linear) * QUIET_RANGE ** linear;
   const proximity = Math.max(0, Math.min(1, Math.log(overview / reach) / Math.log(overview / PD_RANGE)));
-  const marker = 0.24 - 0.08 * linear + (0.13 + 0.08 * linear) * proximity;
-  const close = Math.max(0, Math.min(1, Math.log(HULL_RANGE / reach) / Math.log(HULL_RANGE / 16)));
-  const tactical = marker + (0.48 - marker) * detail + 0.06 * close;
+  const marker = 0.24 - 0.08 * linear + (0.08 + 0.08 * linear) * proximity;
+  const close = Math.max(0, Math.min(1, Math.log(HULL_RANGE / reach) / Math.log(HULL_RANGE / 8)));
+  const wide = smooth(Math.min(1, Math.max(0, Math.log(reach / PULSE_RANGE) / Math.log(4))));
+  const tactical = marker + (0.39 - marker) * detail + 0.055 * close - wide * (marker - 0.15);
   const shipSize = Math.max(24, radius * (tactical * (1 - navigation) + navigation * 0.15));
   const inner = shipSize / 2 + radius * 0.012;
   const arrow = Math.min(radius * 0.93, inner + radius * 0.14);
@@ -82,6 +83,25 @@ export function tacticalProjection(
 
 export type Projection = ReturnType<typeof tacticalProjection>;
 type Point = ReturnType<Projection['project']>;
+
+// Fill the gap between the formation and point defence with actual range
+// marks. Linear mode also needs a reference when the rings bunch at centre.
+export function rangeGuides(dial: Projection) {
+  const { radius, inner, toPixels, reach } = dial;
+  const occupied = rings.map((ring) => toPixels(ring.km)).filter((d) => d > inner && d <= radius + 0.5);
+  if (occupied.length >= 2 && occupied.some((d) => d > radius * 0.55)) return [];
+  const unit = 10 ** Math.floor(Math.log10(reach));
+  const result: number[] = [];
+  for (const factor of [5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02]) {
+    const km = Math.round(factor * unit);
+    const d = toPixels(km);
+    if (d < inner + 15 || d > radius - 14 || occupied.some((r) => Math.abs(r - d) < 0.17 * radius)) continue;
+    result.push(km);
+    occupied.push(d);
+    if (result.length === 2) break;
+  }
+  return result;
+}
 
 export function dialRadius(width: number, height: number) {
   // Bearings take more space along the horizontal edges than the vertical ones.
@@ -188,7 +208,7 @@ function courseTrack(ctx: CanvasRenderingContext2D, status: DeckStatus, dial: Pr
   if (inspect) return future;
 }
 
-function drawDial(ctx: CanvasRenderingContext2D, dial: Projection, status: DeckStatus) {
+function drawDial(ctx: CanvasRenderingContext2D, dial: Projection, status: DeckStatus, guides: number[]) {
   const { radius: r, angle } = dial;
   const small = r < 200;
   const compass: { x: number; y: number; w: number; h: number }[] = [];
@@ -241,6 +261,9 @@ function drawDial(ctx: CanvasRenderingContext2D, dial: Projection, status: DeckS
       ctx.lineWidth = 1;
     }
   }
+  ctx.setLineDash([2, 5]);
+  for (const km of guides) arc(dial.toPixels(km), '#9cdaf583');
+  ctx.setLineDash([]);
   for (const ring of rings) {
     const d = dial.toPixels(ring.km);
     if (d > r + 0.5 || d < dial.inner) continue;
@@ -394,7 +417,8 @@ export function drawRangeScope(
   ctx.textBaseline = 'middle';
   ctx.font = (dial.radius < 200 ? '10' : '12') + 'px "Geist Mono Variable",monospace';
   const inspect = !!navigation?.tracks;
-  const instrument = navigation ? transferGuides(ctx, dial, s, navigation.tracks) : drawDial(ctx, dial, s);
+  const guides = navigation ? [] : rangeGuides(dial);
+  const instrument = navigation ? transferGuides(ctx, dial, s, navigation.tracks) : drawDial(ctx, dial, s, guides);
   const { heading, compass } = instrument;
   const future = inspect ? courseTrack(ctx, s, dial, true) : undefined;
   const milestones =
@@ -573,7 +597,9 @@ export function drawRangeScope(
       continue;
     }
     if (r < 82) continue;
-    const distance = nearby || (prominent && !small) ? range : '';
+    // The tactical rim carries bearings. Keep long-range transit distances
+    // on Navigation unless the pilot requests the full list of ports.
+    const distance = nearby || ((navigation || distantPorts) && prominent && !small) ? range : '';
     // Prefer free space outside the compass, then try the inside of the
     // ring. Keep leaders anchored on the real bearing at every camera tilt.
     const stride = height + 10;
@@ -627,7 +653,14 @@ export function drawRangeScope(
         const pos = dial.point(a, distance);
         return badge(text, pos.x, pos.y, ring.color);
       });
-    if (r < 180 || !place(ring.short + '  ' + ring.km.toLocaleString('en-US') + ' km')) place(ring.short);
+    if (r < 180 || dial.reach > PULSE_RANGE || !place(ring.short + '  ' + ring.km.toLocaleString('en-US') + ' km'))
+      place(ring.short);
+  }
+  for (const km of guides) {
+    for (const a of [-0.7, 2.45, 0.7, -2.45]) {
+      const pos = dial.point(a, dial.toPixels(km));
+      if (badge(km.toLocaleString('en-US') + ' km', pos.x, pos.y, '#accce4')) break;
+    }
   }
   return hits;
 }

@@ -36,6 +36,21 @@ it('fits the complete orbits of Mercury through Mars while grouping the Moon wit
   }
 });
 
+it('fits the orbit of Jupiter beyond the asteroid belt without requiring the dust overlay', () => {
+  const s = snapshot();
+  for (const belt of [false, true]) {
+    const chart = solarFrame(s, 393, 600, SOLAR_MAX, 0.75, belt);
+    const jupiter = chart.planets.find((p) => p.body.id === 'jupiter')!;
+    expect(jupiter.visible).toBe(true);
+    expect(jupiter.size).toBeLessThan(chart.radius * 0.1);
+    expect(
+      orbit(jupiter.body, s.jd)
+        .map(chart.project)
+        .every((p) => Math.hypot(p.x, p.y) < chart.radius),
+    ).toBe(true);
+  }
+});
+
 it('separates the hull from its host while leaving the true flight position intact', () => {
   const s = snapshot();
   const original = [...s.state.position];

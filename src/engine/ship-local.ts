@@ -43,7 +43,9 @@ export function localFrame(
   const far = companion
     ? 505000
     : Math.max(ring.radius * 4, ...moons.map((m) => 1.2 * m.body.orbit!.a * AU_KM * (1 + m.body.orbit!.e)));
-  const reach = near * (far / near) ** (zoom - 1);
+  // Keep the entire station-to-moon interval, then add a consistent
+  // factor of two for context outside even a very large satellite system.
+  const reach = zoom <= 2 ? near * (far / near) ** (zoom - 1) : far * 4 ** (zoom - 2);
   const project = solarProjection(radius, reach, angle, polar);
   const planets = sites.map(({ body, position }) => {
     const point = project(subtract(position, ring.position));
@@ -221,8 +223,7 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
       const basis = (i: number) => ring.slots[i].map((v) => v * supportRadius) as Vec3;
       path(circularTrack(basis(0), basis(2), 1), '#8facc582', 1, [4, 6]);
     }
-    if (id === 'earth')
-      path(circularTrack([ring.radius, 0, 0], [0, ring.radius, 0], 1), '#6be3cc61');
+    if (id === 'earth') path(circularTrack([ring.radius, 0, 0], [0, ring.radius, 0], 1), '#6be3cc61');
     for (const contact of frame.fleet) {
       const color = '#' + contact.ship.color.toString(16);
       path(circularTrack(contact.offset, contact.tangent, 1), color + '45', 1, [2, 6]);

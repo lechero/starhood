@@ -4,10 +4,11 @@ import { PD_RANGE } from '../lib/flight/defense';
 import { MISSILE_RANGE } from '../lib/flight/missile';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import { BATTERIES } from '../lib/flight/shipyard';
-import { dialRadius, HULL_RANGE, rings, smooth, tacticalProjection, toward } from './ship-tactical';
+import { dialRadius, HULL_RANGE, rangeGuides, rings, smooth, tacticalProjection, toward } from './ship-tactical';
+import { TACTICAL_FIT, TACTICAL_MAX } from './ship-zoom';
 import { overheadPose, shipOrbit, hullPose, screenDirection } from './ship-transit';
 
-it('fits all five systems around Aurora at the default logarithmic scale', () => {
+it('fits all five systems around Aurora at the Pulse stop', () => {
   const dial = tacticalProjection(250, PULSE_RANGE, 0, 0);
   expect(rings.map((ring) => ring.km)).toEqual([
     PULSE_RANGE,
@@ -20,6 +21,30 @@ it('fits all five systems around Aurora at the default logarithmic scale', () =>
   expect(radii[0]).toBeCloseTo(dial.radius);
   expect(radii.at(-1)).toBeGreaterThan(dial.inner);
   for (let i = 1; i < radii.length; i++) expect(radii[i]).toBeLessThan(radii[i - 1]);
+});
+
+it.each([130, 165, 320])('leaves room beyond Pulse and inside point defense on a %i px overview', (radius) => {
+  for (const range of [TACTICAL_FIT, TACTICAL_MAX]) {
+    const dial = tacticalProjection(radius, range, 0, 0);
+    expect(dial.toPixels(PULSE_RANGE)).toBeLessThan(radius * 0.91);
+    expect(dial.toPixels(PD_RANGE)).toBeGreaterThan(dial.inner + 8);
+    expect(rangeGuides(dial)).toEqual([]);
+    for (const ring of rings) {
+      expect(dial.project([ring.km, 0, 0]).x).toBeCloseTo(dial.toPixels(ring.km));
+    }
+  }
+});
+
+it('shows intermediate distances where no equipment ring is visible', () => {
+  for (const km of [8, 25, 100, 400, 1800]) {
+    const dial = tacticalProjection(165, km, 1, 0);
+    const guides = rangeGuides(dial);
+    expect(guides.length).toBeGreaterThan(0);
+    for (const mark of guides) {
+      expect(dial.toPixels(mark)).toBeGreaterThan(dial.inner);
+      expect(dial.toPixels(mark)).toBeLessThan(dial.radius);
+    }
+  }
 });
 
 it('places contacts on their matching rings at every scale and rotation, including out of plane', () => {

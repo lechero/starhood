@@ -68,17 +68,6 @@
   .sd-prediction { display: grid; font-size: 10px; gap: 4px; margin-top: 5px; }
   .sd-prediction small { margin: 0; font-size: 8px; }
 }
-.sd-tactical-key { display: none; }
-@container (min-height: 120cqw) {
-  .sd-tactical-key {
-    position: absolute; top: calc(50% + 50cqw + 11px);
-    display:flex; align-items:center; gap:16px; font-size:11px; color:#acc4db;
-  }
-  .sd-tactical-key i {
-    display:inline-block; border-bottom:8px solid #9ec5de; border-inline:4px solid transparent;
-    transform:rotate(45deg); margin-right:4px;
-  }
-}
 @media (max-height:350px) and (min-width:500px) {
   .sd-rendezvous .sd-rehearse { display:none; }
   .sd-rendezvous header > div { width:auto; flex:1; }

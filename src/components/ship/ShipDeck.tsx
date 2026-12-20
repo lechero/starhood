@@ -11,7 +11,7 @@ import { motionAt, referenceFrame, referenceName, speedReading } from '~/engine/
 import { rings } from '~/engine/ship-tactical';
 import { defaultAssist, type AssistSettings } from '~/engine/ship-assist';
 import { flightVector } from '~/engine/ship-transfer';
-import { FORMATION_FIT } from '~/engine/ship-zoom';
+import { FORMATION_FIT, TACTICAL_FIT, LOCAL_RING, LOCAL_SYSTEM, type ZoomSelection } from '~/engine/ship-zoom';
 import { SlingshotPanel, TransferTelemetry } from './TransferPanel';
 import { dockingCue, flipCue, flipProgress, flipShot, turnProfile } from '~/engine/ship-transit';
 import type { shipView, ShipPerspective } from '~/engine/ship-view';
@@ -77,6 +77,7 @@ import './local.css';
 import './flight-deck.css';
 import './mining.css';
 import './interior.css';
+import './zoom.css';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
@@ -160,6 +161,8 @@ export function ShipDeck() {
   const [labels, setLabels] = createSignal(true);
   const [distantPorts, setDistantPorts] = createSignal(false);
   const [zoomHint, setZoomHint] = createSignal('');
+  const [scale, setScale] = createSignal<ZoomSelection>();
+  const selectedStop = () => scale()?.exact;
   const [belt, setBelt] = createSignal(true);
   const [focused, setFocused] = createSignal(false);
   const [folded, setFolded] = createSignal(false);
@@ -234,6 +237,20 @@ export function ShipDeck() {
   const localView = () => mode() === 'local' && !fallback();
   const [surface, setSurface] = createSignal(false);
   const [host, setHost] = createSignal('');
+  const centerLabel = () => {
+    if (tactical()) return 'Tactical overview';
+    if (navigating()) return 'Recenter route';
+    if (surface()) return 'Fit globe';
+    if (localView()) return 'Fit station ring';
+    return solar() ? 'Fit inner planets' : 'Recenter ship';
+  };
+  function recenter() {
+    if (tactical()) {
+      setLinear(false);
+      setPanel(false);
+      view?.tacticalOverview();
+    } else view?.reset();
+  }
   const overhead = () => (tactical() && !formation()) || navigating() || localView() || solar();
   const consoleClock = () => speedView() || courseView();
   const speedView = () => mode() === 'speed';
@@ -391,7 +408,7 @@ export function ShipDeck() {
     else camera(action);
   }
   function camera(next: ShipCamera | 'course' | 'speed') {
-    if (mode() === next && next !== 'course' && next !== 'speed') view?.reset();
+    if (mode() === next && next !== 'course' && next !== 'speed') recenter();
     if (next !== 'navigation') setRendezvous(false);
     if (session.cinematic !== (next === 'cinematic')) {
       settle();
@@ -752,6 +769,7 @@ export function ShipDeck() {
           pickContact,
           setPerspective,
           setZoomHint,
+          setScale,
           setFormation,
           () => setSurface(false),
           (bays) => board(bays ? { level: 'deck', deck: 1 } : { level: 'stack' }),
@@ -1005,11 +1023,26 @@ export function ShipDeck() {
           <StationOrbit status={s()} />
         </Show>
         <Show when={snapshot() && tactical() && !formation()}>
-          <div class="sd-tactical-key">
-            <span>{planning() || parked() || docked() ? 'Tap a body to plot' : 'Live bearings'}</span>
-            <span>
-              <i /> Beyond dial
-            </span>
+          <div class="sd-tactical-key" role="group" aria-label="Weapon and sensor ranges">
+            <button onClick={recenter} aria-label="Show all ranges from above" title="Top down · All ranges">
+              <Glyph name="radar" size={15} /> <span>Overview</span>
+            </button>
+            <For each={rings}>
+              {(ring) => (
+                <button
+                  style={{ color: ring.color }}
+                  title={ring.label + ' · ' + ring.km.toLocaleString('en-US') + ' km'}
+                  aria-label={'Fit ' + ring.label + ' range'}
+                  aria-pressed={selectedStop() === ring.km ? 'true' : 'false'}
+                  onClick={() => view?.fitRange(ring.km)}
+                >
+                  <i class={{ dashed: ring.dash.length > 0 }} />
+                  {ring.short}
+                  <span>{ring.km.toLocaleString('en-US')} km</span>
+                </button>
+              )}
+            </For>
+            <small>▲ Beyond dial</small>
           </div>
         </Show>
         <button
@@ -1244,27 +1277,7 @@ export function ShipDeck() {
             <button aria-label="Zoom out" title="Zoom out" onClick={() => view?.zoom(1.25)}>
               <Glyph name="minus" />
             </button>
-            <button
-              aria-label={
-                solar()
-                  ? 'Fit inner planets'
-                  : surface()
-                    ? 'Fit globe'
-                    : localView()
-                      ? 'Fit station ring'
-                      : 'Recenter ship'
-              }
-              title={
-                solar()
-                  ? 'Fit inner planets'
-                  : surface()
-                    ? 'Fit globe'
-                    : localView()
-                      ? 'Fit station ring'
-                      : 'Recenter ship'
-              }
-              onClick={() => view?.reset()}
-            >
+            <button aria-label={centerLabel()} title={centerLabel()} onClick={recenter}>
               <Glyph name="focus" />
             </button>
             <Show when={localView()}>
@@ -1279,6 +1292,7 @@ export function ShipDeck() {
                   Surface
                 </button>
                 <button
+                  aria-pressed={!surface() && selectedStop() === LOCAL_RING ? 'true' : 'false'}
                   onClick={() => {
                     setSurface(false);
                     view?.localScale(false);
@@ -1287,6 +1301,7 @@ export function ShipDeck() {
                   Stations
                 </button>
                 <button
+                  aria-pressed={!surface() && selectedStop() === LOCAL_SYSTEM ? 'true' : 'false'}
                   onClick={() => {
                     setSurface(false);
                     view?.localScale(true);
@@ -1456,6 +1471,27 @@ export function ShipDeck() {
             </Show>
             <Show when={!cinematic() && !surface()}>
               <div class="sd-perspectives" role="group" aria-label="Camera perspective">
+                <Show when={scale()}>
+                  {(step) => (
+                    <label class="sd-ruler" title="Drag to change zoom within this view">
+                      <span>{step().label}</span>
+                      <input
+                        type="range"
+                        aria-label="View zoom"
+                        aria-valuetext={step().label + ' · ' + (step().index + 1) + ' of ' + step().count}
+                        min="0"
+                        max={step().count - 1}
+                        step="1"
+                        value={step().index}
+                        style={{
+                          '--progress': (100 * step().index) / (step().count - 1) + '%',
+                          '--interval': 100 / (step().count - 1) + '%',
+                        }}
+                        onInput={(event) => view?.zoomStop(event.currentTarget.valueAsNumber)}
+                      />
+                    </label>
+                  )}
+                </Show>
                 <For
                   each={
                     [
@@ -1574,6 +1610,9 @@ export function ShipDeck() {
                     <Glyph name="radar" size={15} /> Distant ports <span>{distantPorts() ? 'On' : 'Off'}</span>
                   </button>
                   <small>Fit range to view</small>
+                  <button onClick={recenter}>
+                    <Glyph name="radar" size={14} /> Overview <span>{TACTICAL_FIT.toLocaleString('en-US')} km</span>
+                  </button>
                   <button
                     onClick={() => {
                       view?.fitRange(FORMATION_FIT);

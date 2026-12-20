@@ -15,6 +15,7 @@ const colors: Record<string, string> = {
   venus: '#ffc080',
   earth: '#73baff',
   mars: '#ff866a',
+  jupiter: '#e5b58c',
 };
 
 type Point = { x: number; y: number };
@@ -41,6 +42,9 @@ export function solarFrame(
   polar = 0,
 ) {
   const radius = Math.max(40, Math.min(width, height) / 2 - 12);
+  // Give the four inner planets room to separate as Jupiter comes into
+  // view. Pick targets below keep their touch padding at every scale.
+  const iconScale = Math.min(1, ((beltRegion.outerAu * AU_KM) / reach) ** 0.7);
   const size = Math.min(38, Math.max(16, radius * 0.108 * (AU_KM / reach) ** 0.18));
   const margin = size * 0.6 + 4;
   const limitX = Math.max(1, width / 2 - margin);
@@ -52,7 +56,10 @@ export function solarFrame(
   };
   const project = solarProjection(radius, reach, angle, polar);
   const planets = s.bodies
-    .filter(({ body }) => colors[body.id] || (belt && beltSite(body.id)))
+    // Include Jupiter and its orbit on the pullback beyond the main belt.
+    .filter(({ body }) =>
+      body.id === 'jupiter' ? reach > beltRegion.outerAu * AU_KM : colors[body.id] || (belt && beltSite(body.id)),
+    )
     .map(({ body, position }) => {
       const point = project(position);
       return {
@@ -60,7 +67,10 @@ export function solarFrame(
         ...point,
         color: colors[body.id] ?? '#ffcd85',
         au: Math.hypot(...position) / AU_KM,
-        size: Math.max(3, Math.min(18, radius * 0.048)) * (0.48 + (0.52 * body.radiusKm) / 6371),
+        size: Math.max(
+          3,
+          Math.min(18, radius * 0.048) * iconScale * Math.min(1.9, 0.48 + (0.52 * body.radiusKm) / 6371),
+        ),
         visible: Math.abs(point.x) <= width / 2 - 8 && Math.abs(point.y) <= height / 2 - 8,
       };
     });
@@ -89,7 +99,7 @@ export function solarFrame(
     }
     break;
   }
-  const sunSize = Math.max(6, Math.min(26, radius * 0.068));
+  const sunSize = Math.max(6, Math.min(26, radius * 0.068) * iconScale);
   return { radius, reach, angle, polar, project, planets, fix, ship, size, sunSize, outside, edge, boundary };
 }
 type SolarFrame = ReturnType<typeof solarFrame>;
@@ -355,7 +365,8 @@ export function drawSolar(
     for (const p of worlds.sort((a, b) => Number(b.body.id === target) - Number(a.body.id === target))) {
       const name =
         p.body.id === 'earth' && (s.target === 'moon' || s.reference === 'moon') ? 'Earth · Moon' : p.body.name;
-      const detail = small ? '' : p.au.toFixed(2) + ' AU';
+      const detail =
+        small || (r < 240 && p.au < 2 && frame.reach > beltRegion.outerAu * AU_KM) ? '' : p.au.toFixed(2) + ' AU';
       if (!label(p, p.size + 5, name, p.color, detail, p.body.id))
         label(p, p.size + 2, p.body.name, p.color, '', p.body.id);
     }
