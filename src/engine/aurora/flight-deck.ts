@@ -11,6 +11,8 @@ import {
   type Texture,
 } from 'three';
 import { plumeMaterial } from '../ship-effects';
+import type { Wing } from '../../lib/flight/aurora/grid';
+import { wingName } from '../capitals';
 import { eagleParts, makeEagle } from './eagles';
 import { makePetrel } from './petrel';
 import { launchTubes, sides } from './shell';
@@ -85,6 +87,7 @@ function elevator(material: Material, side: number, lead: boolean) {
 export function makeFlightDeck(material: Material, dot: Texture) {
   const root = new Group();
   const parts = eagleParts();
+  let wing: Wing = 'eagle';
   const lamp = new SpriteMaterial({ map: dot, color: 0x50cfff, blending: AdditiveBlending, depthWrite: false });
   const green = new SpriteMaterial({ map: dot, color: 0x42ffbc, blending: AdditiveBlending, depthWrite: false });
   const amber = new SpriteMaterial({ map: dot, color: 0xff8125, blending: AdditiveBlending, depthWrite: false });
@@ -204,7 +207,16 @@ export function makeFlightDeck(material: Material, dot: Texture) {
     root,
     fighters,
     shuttles,
-    update(flights: Flights, visibility: number) {
+    update(flights: Flights, visibility: number, model: Wing = 'eagle') {
+      if (wing !== model) {
+        wing = model;
+        for (const { escort, spare, lead, side } of fighters) {
+          escort.equip(model);
+          spare.equip(model);
+          escort.root.name = wingName[model] + ' ' + (lead ? 'Alpha' : 'Bravo') + (side < 0 ? ' 1' : ' 2');
+          spare.root.name = 'Reserve ' + escort.root.name;
+        }
+      }
       const { eagles, petrels } = flights;
       if (previousEagles !== eagles || previousVisibility !== visibility)
         for (const fighter of fighters) {
@@ -243,6 +255,8 @@ export function makeFlightDeck(material: Material, dot: Texture) {
     },
     // The parent renderer disposes all meshes in the ship traversal.
     dispose() {
+      // Only the mounted airframe is released by the parent traversal.
+      for (const [name, geo] of Object.entries(parts.bodies)) if (name !== wing) geo.dispose();
       lamp.dispose();
       amber.dispose();
       green.dispose();

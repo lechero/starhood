@@ -1,3 +1,4 @@
+import { wingName } from '../../capitals';
 import type { Distribution } from '../../../lib/flight/aurora/grid';
 import { formatDistance, formatJd } from '../../../lib/astro/format';
 import { AU_KM, LIGHT_SECOND_AU, SECONDS_PER_DAY } from '../../../lib/astro/constants';
@@ -16,6 +17,7 @@ export function instruments(s: DeckStatus, load: DeckLoad, grid?: Distribution) 
   const heading = (((((s.heading * 180) / Math.PI) % 360) + 360) % 360).toFixed(1) + '°';
   const phase = s.preview || s.phase;
   const utc = formatJd(s.jd);
+  const fighter = grid?.wing && grid.wing !== 'eagle' ? ' ' + wingName[grid.wing] : ' Eagles';
   const metrics: Record<Action, [string, string][]> = {
     navigation: [
       ['Heading', heading],
@@ -58,11 +60,11 @@ export function instruments(s: DeckStatus, load: DeckLoad, grid?: Distribution) 
     bays: [
       ['Launch tubes', '4'],
       ['Spacecraft locks', '3'],
-      ['Eagles in bays', String(load.eagles)],
+      ['Fighters in bays', String(load.eagles)],
     ],
     wing: [
-      ['Away', 8 - load.eagles + ' Eagles'],
-      ['Berthed', load.eagles + ' Eagles'],
+      ['Away', 8 - load.eagles + fighter],
+      ['Berthed', load.eagles + fighter],
       ['Launch pairs', '2'],
     ],
     shuttle: [

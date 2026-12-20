@@ -1,10 +1,20 @@
+import type { Wing } from '../lib/flight/aurora/grid';
 import type { Vec3 } from '../lib/astro/kepler';
 import { TAU } from '../lib/astro/constants';
 import type { DeckStatus, Port } from './ship-ports';
 
 export const details = ['Hull', 'Battery', 'Bays', 'Scale'] as const;
-export type Detail = (typeof details)[number];
-export type Hull = 'avendahl' | 'ton-emora';
+// Starhood reconstructs the mobile base before its jump systems were salvaged.
+export const driveCount = 32;
+// Also used by the examples in Karuzara’s repair slips and flight line.
+export const modelMetres = { vigil: 720, wayfarer: 630, falcon: 39, karuzara: 60000 };
+export type FieldTest = 'idle' | 'linked' | 'isolated';
+export type Detail = (typeof details)[number] | 'Section';
+export type Fighter = Wing | 'falcon';
+export type Hull = 'avendahl' | 'ton-emora' | 'vigil' | 'wayfarer' | 'karuzara' | Fighter;
+export const isFighter = (h: Hull): h is Fighter =>
+  h === 'eagle' || h === 'corinari' || h === 'takaran' || h === 'falcon';
+export const wingName: Record<Wing, string> = { eagle: 'Eagle', corinari: 'Corinari', takaran: 'Takaran' };
 export type Capital = {
   id: string;
   hull: Hull;
@@ -45,6 +55,87 @@ export const capitals: Capital[] = [
     span: 20000,
     orbit: 1.71,
     phase: -0.71,
+  },
+
+  {
+    id: 'earth',
+    hull: 'karuzara',
+    name: 'Karuzara',
+    faction: 'Karuzari',
+    kind: 'Asteroid base',
+    role: 'This mobile-era mining base houses four repair slips and a dedicated launch tunnel for Falcons.',
+    color: 0xffc478,
+    span: modelMetres.karuzara,
+    orbit: 1.55,
+    phase: 0.68,
+  },
+  {
+    id: 'earth',
+    hull: 'vigil',
+    name: 'Vigil',
+    faction: 'Alliance',
+    kind: 'Screen frigate',
+    role: 'A long-range picket with a phased sensor sail, paired point-defense turrets and a recessed patrol bay.',
+    color: 0x7de2bd,
+    span: modelMetres.vigil,
+    orbit: 1.13,
+    phase: -1.84,
+  },
+  {
+    id: 'earth',
+    hull: 'wayfarer',
+    name: 'Wayfarer',
+    faction: 'Alliance',
+    kind: 'Support frigate',
+    role: 'A fleet tender with exposed propellant flasks, a dorsal transfer crane and a protected service deck.',
+    color: 0xffac69,
+    span: modelMetres.wayfarer,
+    orbit: 1.32,
+    phase: 1.84,
+  },
+];
+// Display the embarked aircraft separately. They do not occupy orbital slots.
+const hangar = { id: 'earth', orbit: 0, phase: 0 };
+export const fighters: Capital[] = [
+  {
+    ...hangar,
+    hull: 'eagle',
+    name: 'Eagle',
+    faction: 'EDF',
+    kind: 'Carrier fighter',
+    role: 'Folding wingtips clear Aurora’s launch tubes and deploy after the nose clears the hull.',
+    color: 0x74d5ff,
+    span: 17,
+  },
+  {
+    ...hangar,
+    hull: 'corinari',
+    name: 'Corinari',
+    faction: 'Corinair',
+    kind: 'Strike fighter',
+    role: 'Fixed, forward-swept wings carry two long strike pods. Twin canted fins frame the armored spine.',
+    color: 0xff946a,
+    span: 21,
+  },
+  {
+    ...hangar,
+    hull: 'takaran',
+    name: 'Takaran',
+    faction: 'Ta’Akar',
+    kind: 'Interceptor',
+    role: 'A narrow fixed delta with a glazed cockpit, twin intake shoulders and paired pursuit guns.',
+    color: 0x76fff1,
+    span: 23,
+  },
+  {
+    ...hangar,
+    hull: 'falcon',
+    name: 'Falcon',
+    faction: 'Karuzari',
+    kind: 'Jump fighter',
+    role: 'Twin field spines surround a tandem cockpit. This heavy craft uses Karuzara’s dedicated launch tunnel.',
+    color: 0xcea4ff,
+    span: modelMetres.falcon,
   },
 ];
 export const fleetKey = (ship: Capital) => 'fleet/' + ship.hull;

@@ -5,7 +5,10 @@ export const presets = ['Cruise', 'Battle', 'Jump prep', 'Emergency'] as const;
 export type Preset = (typeof presets)[number];
 const pct = v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(100));
 const system = v.picklist(systems);
+export const wingTypes = ['eagle', 'corinari', 'takaran'] as const;
+export type Wing = (typeof wingTypes)[number];
 export const gridSchema = v.object({
+  wing: v.optional(v.picklist(wingTypes), 'eagle'),
   health: v.record(system, pct),
   off: v.array(system),
   priority: v.nullable(system),
@@ -20,6 +23,7 @@ export const gridSchema = v.object({
 export type Grid = v.InferOutput<typeof gridSchema>;
 export function initialGrid(): Grid {
   return {
+    wing: 'eagle',
     health: {},
     off: ['fusionP', 'fusionS'],
     priority: null,
@@ -162,6 +166,7 @@ export function distribute(g: Grid, load: Load = {}) {
   const air = rows.air.online || (rows.oxygen.online && g.oxygen > 0);
   const driveLimit = Math.min(...engines.map((id) => (rows[id].online ? (3 * rows[id].health) / 100 : 0)));
   return {
+    wing: g.wing,
     rows,
     capacity,
     used,

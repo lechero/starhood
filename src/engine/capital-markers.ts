@@ -8,7 +8,36 @@ import type { Hull } from './capitals';
 // hull silhouettes but drop the individual windows, gun barrels and rails.
 function symbol(hull: Hull) {
   const b = new HullBuilder();
-  if (hull === 'avendahl') {
+  if (hull === 'karuzara') {
+    b.lathe(
+      0,
+      0,
+      0,
+      [
+        [10, -8],
+        [17, -3],
+        [20, 3],
+        [15, 9],
+        [7, 11],
+        [0, 11],
+      ],
+      0x947c69,
+      0,
+      'z',
+      9,
+    );
+    b.box(0, -14, 8, 18, 6, 6, 0x29354a);
+    for (const s of [-1, 1]) b.box(s * 6, -15, 11, 5, 3, 2, 0xffac49, 2);
+  } else if (hull === 'vigil' || hull === 'wayfarer') {
+    const color = hull === 'vigil' ? 0x55ffc5 : 0xff9f42;
+    b.box(0, 0, 0, 38, 7, 5, 0xd1ecff);
+    for (const s of [-1, 1]) {
+      b.box(-14, 5 * s, 0, 11, 6, 4, color);
+      b.box(-20, 5 * s, 0, 2, 5, 5, 0x70edff, 2);
+      if (hull === 'wayfarer') for (const x of [-4, 3, 10]) b.box(x, s * 6, 1, 6, 5, 5, color);
+      else if (s === 1) b.box(0, 0, 5, 4, 22, 4, color, 1);
+    }
+  } else if (hull === 'avendahl') {
     const section = (x: number, w: number, h: number) =>
       [
         [x, -w, 0],

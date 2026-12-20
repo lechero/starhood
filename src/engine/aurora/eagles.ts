@@ -1,6 +1,8 @@
 import { Group, Mesh, type Material } from 'three';
 import type { Vec3 } from '../../lib/astro/kepler';
 import { blue, gold, HullBuilder, ice, navy, pearl, red, silver, slate, white } from './mesh';
+import { interceptorGeometry } from './interceptors';
+import type { Wing } from '../../lib/flight/aurora/grid';
 import { sides } from './shell';
 
 export function eagleGeometry(airframeOnly = false) {
@@ -109,13 +111,22 @@ export function eagleParts() {
     struts.box(x, y, -1, 0.16, 0.17, 1.1, silver);
     struts.box(x, y, -1.5, 0.9, 0.42, 0.15, slate);
   }
-  return { body: eagleGeometry(true), wings, struts: struts.geometry() };
+  return {
+    bodies: {
+      eagle: eagleGeometry(true),
+      takaran: interceptorGeometry('takaran'),
+      corinari: interceptorGeometry('corinari'),
+    },
+    wings,
+    struts: struts.geometry(),
+  };
 }
 
 export function makeEagle(parts: ReturnType<typeof eagleParts>, material: Material) {
   const root = new Group();
   const gear = new Mesh(parts.struts, material);
-  root.add(new Mesh(parts.body, material), gear);
+  const frame = new Mesh(parts.bodies.eagle, material);
+  root.add(frame, gear);
   const wings = parts.wings.map((geo, i) => {
     const panel = new Mesh(geo, material);
     panel.position.y = sides[i] * 3;
@@ -127,5 +138,9 @@ export function makeEagle(parts: ReturnType<typeof eagleParts>, material: Materi
     gear.position.z = (1 - extension) * 1.1;
     gear.visible = extension > 0.012;
   }
-  return { root, rig };
+  function equip(type: Wing) {
+    frame.geometry = parts.bodies[type];
+    for (const panel of wings) panel.visible = type === 'eagle';
+  }
+  return { root, rig, equip };
 }

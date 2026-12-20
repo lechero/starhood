@@ -31,7 +31,7 @@ it('keeps station and capital inspections on Tactical and transfer targets on Na
       .filter((c) => c.kind === 'ship')
       .map((c) => c.id)
       .sort(),
-  ).toEqual(['fleet/avendahl', 'fleet/ton-emora']);
+  ).toEqual(['fleet/avendahl', 'fleet/karuzara', 'fleet/ton-emora', 'fleet/vigil', 'fleet/wayfarer']);
   const bodies = tacticalContacts(dial, s, false, { tracks: true, assist: { ...defaultAssist, body: 'jupiter' } });
   expect(bodies.every((c) => c.kind === 'body')).toBe(true);
   expect(bodies.find((c) => c.body.id === 'jupiter')!.edge).toBeDefined();

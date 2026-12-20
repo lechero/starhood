@@ -3,6 +3,9 @@ import { expect, it } from 'vitest';
 import { training, weapons } from './exercise';
 import { trajectory, launchAt, flightTime } from './ordnance';
 import { makeDrill } from './drill';
+import { parse, safeParse } from 'valibot';
+import { gridSchema, initialGrid } from '../../lib/flight/aurora/grid';
+import { interceptorGeometry } from './interceptors';
 import { eagleGeometry } from './eagles';
 import { makeFlightDeck } from './flight-deck';
 import { petrelGeometry } from './petrel';
@@ -44,6 +47,37 @@ it('keeps the Explorer silhouette and scale across the flight and chart meshes',
     expect(geometry.index!.array.every((i) => i < position.count)).toBe(true);
   }
 });
+
+it('loads pre-refit saves with Eagles and keeps the larger Falcon out of the tube system', () => {
+  const legacy = { ...initialGrid(), wing: undefined };
+  expect(parse(gridSchema, legacy).wing).toBe('eagle');
+  expect(safeParse(gridSchema, { ...legacy, wing: 'falcon' }).success).toBe(false);
+  const deck = makeFlightDeck(new ShaderMaterial(), new Texture());
+  for (const model of ['corinari', 'takaran', 'eagle'] as const) {
+    const state = parse(gridSchema, { ...legacy, wing: model });
+    deck.update(securedFlights, 1, state.wing);
+    for (const { escort, spare } of deck.fighters) {
+      expect(escort.root.name.toLowerCase()).toContain(model);
+      expect(spare.root.name).toBe('Reserve ' + escort.root.name);
+      expect(escort.root.children.slice(2, 4).every((p) => p.visible === (model === 'eagle'))).toBe(true);
+      expect((escort.root.children[0] as Mesh).geometry).toBe((spare.root.children[0] as Mesh).geometry);
+    }
+  }
+  deck.dispose();
+});
+
+it.each(['corinari', 'takaran'] as const)(
+  'fits the fixed wings of the %s through the open launch shutters',
+  (model) => {
+    const geometry = interceptorGeometry(model);
+    geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox!;
+    expect(Math.max(-min.y, max.y) * 0.52).toBeLessThan(2.48);
+    expect(Math.max(-min.z, max.z) * 0.52).toBeLessThan(1.89);
+    expect((max.x - min.x) * 0.52).toBeLessThan(8.94);
+    geometry.dispose();
+  },
+);
 
 it('leaves both fighter alleys open all the way to the parking pads', () => {
   const vessel = new Mesh(explorerGeometry(), new MeshBasicMaterial({ side: DoubleSide }));
