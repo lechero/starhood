@@ -504,7 +504,7 @@ export function drawLocal(
     }
   }
   if (layers.tracks && !layers.vectors && !ship.outside)
-    labels.push(...drawVelocity(ctx, frame, s, ship, size * 0.68, id));
+    labels.push(...drawVelocity(ctx, frame, s, ship, size * 0.68, layers.reference));
   if (layers.assist) {
     const selected = planets.find((p) => p.body.id === layers.assist?.body);
     if (selected?.visible) drawAssist(ctx, frame, s, layers.assist, selected, selected.size);

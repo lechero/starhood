@@ -1,4 +1,4 @@
-/* Velocity stays in the chart's reference frame while the hull turns. */
+/* Track velocity uses the same velocity reference as the flight HUD. */
 .sn-vector,.sn-legend {
   position:absolute;display:flex;gap:6px;align-items:center;
   font:500 12px var(--font-mono);background:#071220df;

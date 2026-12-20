@@ -8,12 +8,12 @@ import { FlightSimulation } from '../lib/flight/simulation';
 import { Navigation } from './guidance';
 import { assistCurve, assistTrial } from './ship-assist';
 import { OrbitalPorts } from './ship-ports';
-import { motionAt } from './ship-speed';
+import { motionAt, referenceFrame, referenceName } from './ship-speed';
 import { tacticalContacts, tacticalProjection } from './ship-tactical';
 import { flightVector, orbitArc } from './ship-transfer';
 import { shipOrbit } from './ship-transit';
 import { orbitProjection, localFrame } from './ship-local';
-import { NAV_LIMIT } from './ship-zoom';
+import { NAV_LIMIT, TACTICAL_MAX, zoomStops } from './ship-zoom';
 
 function setup() {
   const sim = new FlightSimulation(sol, 'earth', J2000);
@@ -21,6 +21,50 @@ function setup() {
   const ports = new OrbitalPorts(J2000);
   return { sim, snapshot: () => ports.snapshot(nav.snapshot()) };
 }
+
+it('keeps the selected lunar port and velocity frame independent of the inspected orbit', () => {
+  const { sim, snapshot } = setup();
+  const c = planCourse(sol, sim.order('moon', 1));
+  expect(sim.execute(c)).toBe(true);
+  for (const elapsed of [c.flip, (c.brake + c.arrival) / 2, c.arrival]) {
+    sim.clock.elapsed = elapsed;
+    sim.sync();
+    const s = snapshot();
+    const port = s.destination!;
+    const selected = referenceFrame(s, 'station');
+    for (const host of ['earth', 'moon']) {
+      localFrame(s, 393, 540, 1, 0.6, host);
+      expect(s.destination).toBe(port);
+      expect(referenceName(s, selected)).toBe(port.port.name);
+      expect(flightVector(s, selected).speed).toBeCloseTo(port.speed, 9);
+    }
+    if (elapsed === c.arrival) {
+      expect(flightVector(s, selected).speed).toBeCloseTo(0, 7);
+      expect(flightVector(s, 'moon').speed).toBeGreaterThan(1);
+    }
+  }
+});
+
+it.each([0, 0.82, 1.08])('preserves the locked contact at the shared stop with a tilt of %s', (tilt) => {
+  const { sim, snapshot } = setup();
+  expect(sim.execute(planCourse(sol, sim.order('moon', 1)))).toBe(true);
+  const s = snapshot();
+  for (const linear of [0, 1]) {
+    const project = (reach: number) => tacticalProjection(165, reach, 1.4, linear, tilt);
+    const locked = (km: number) => tacticalContacts(project(km), s).find((p) => p.locked)!;
+    const before = locked(TACTICAL_MAX);
+    const stops = zoomStops('transfer', 0);
+    expect(locked(stops[0]).mark).toEqual(before.mark);
+    let last = Infinity;
+    for (const km of stops) {
+      const after = locked(km);
+      expect(after.body.id).toBe('moon');
+      expect(after.p.r).toBeLessThan(last);
+      expect(after.p.bearing).toBe(before.p.bearing);
+      last = after.p.r;
+    }
+  }
+});
 
 it('keeps station and capital inspections on Tactical and transfer targets on Navigation', () => {
   const s = setup().snapshot();

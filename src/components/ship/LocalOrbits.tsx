@@ -7,6 +7,7 @@ import { formatPeriod } from '~/lib/astro/format';
 import { Glyph } from '~/components/ui/icons';
 
 export function LocalOrbits(props: {
+  following: boolean;
   status: DeckStatus;
   surface: boolean;
   host: string;
@@ -25,14 +26,15 @@ export function LocalOrbits(props: {
       <div class="so-frame">
         <label>
           <Glyph name="orbit" size={16} />
-          {props.host ? ring().host.name : 'Auto · ' + ring().host.name}
+          {props.following ? 'Aurora' : props.host ? ring().host.name : 'Auto · ' + ring().host.name}
           <Glyph name="down" size={12} />
           <select
             aria-label="Navigation center"
-            value={props.host}
+            value={props.following ? 'aurora' : props.host}
             onChange={(e) => props.focus(e.currentTarget.value)}
           >
-            <option value="">Follow Aurora</option>
+            <option value="aurora">Follow Aurora</option>
+            <option value="">Nearest system</option>
             <For each={s().bodies.map((p) => p.body)}>{(body) => <option value={body.id}>{body.name}</option>}</For>
           </select>
         </label>
@@ -45,7 +47,7 @@ export function LocalOrbits(props: {
             </span>
           }
         >
-          <span>
+          <span hidden={props.following}>
             <b>{ring().family}</b> <span>01–08 · </span>
             {ring().speed.toFixed(2)} km/s · {formatPeriod(ring().period / 86400)}
           </span>
