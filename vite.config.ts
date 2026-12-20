@@ -36,6 +36,11 @@ export default defineConfig({
     globals: false,
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // Many flight tests run the real course solver: 1 to 2 s each on an idle
+    // machine, four to five times that when the suite shares it with other
+    // work (a second test run, a deploy). The 5 s default failed those runs
+    // on time alone; a test that truly hangs still fails, after 20 s.
+    testTimeout: 20_000,
   },
   build: {
     target: 'esnext',
