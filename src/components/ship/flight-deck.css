@@ -1,0 +1,52 @@
+.sd-zoom .sd-deck-button svg,
+.sd-flight-deck svg,
+.sd-flight-deck small {
+  color: var(--cyan);
+}
+.sd-zoom .sd-deck-button[aria-expanded='true'] {
+  color: var(--cyan);
+  background: #193449;
+}
+.sd .sd-flight-deck {
+  width: min(278px, 100vw - 28px);
+}
+.sd .sd-flight-deck small {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 5px;
+}
+.sd .sd-flight-deck span {
+  font-size: 11px;
+  text-transform: none;
+}
+.sd .sd-flight-deck p {
+  margin: 5px 10px 3px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  font: 11px/1.7 var(--font-sans);
+  color: #a4b7ce;
+}
+@media (min-width: 951px) and (max-width: 1160px), (max-width: 435px) {
+  .sd .sd-zoom:has(.sd-deck-button) > button {
+    padding-inline: 5px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .sd .sd-zoom:has(.sd-deck-button) .sd-range-button:not(.sd-deck-button) svg {
+    display: none;
+  }
+}
+@media (max-width: 370px), (min-width: 951px) and (max-width: 1010px) {
+  .sd .sd-zoom:has(.sd-deck-button) > :is(.sd-deck-button, .sd-cinema) svg {
+    display: none;
+  }
+  .sd .sd-zoom:has(.sd-deck-button) > button {
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+}
+@media (max-height: 600px) and (min-width: 500px) {
+  .sd .sd-zoom .sd-deck-button {
+    width: 100%;
+    min-height: 27px;
+  }
+}

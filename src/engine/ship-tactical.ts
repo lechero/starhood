@@ -5,21 +5,19 @@ import { PD_RANGE } from '../lib/flight/defense';
 import { MISSILE_RANGE } from '../lib/flight/missile';
 import { subtract } from '../lib/flight/propagator';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
-import { equipment, initialDesign } from '../lib/flight/shipyard';
+import { BATTERIES } from '../lib/flight/shipyard';
 import { rendezvousPath, type MapHit } from './ship-rendezvous';
 import { orbitalPort, type DeckStatus } from './ship-ports';
 import { berthTrail } from './ship-tracks';
 import { screenDirection } from './ship-transit';
 import type { ShipStatus } from './ship-session';
 
-export const vega = initialDesign(1);
 export const HULL_RANGE = 400;
-const gun = equipment(vega).gun;
 export const rings = [
   { label: 'Sensor pulse', short: 'Pulse', km: PULSE_RANGE, color: '#b8a6ff', dash: [6, 4] },
   { label: 'Missiles', short: 'Missiles', km: MISSILE_RANGE, color: '#ffb46f', dash: [] },
   { label: 'Passive sensors', short: 'Passive', km: QUIET_RANGE, color: '#64ddff', dash: [] },
-  { label: gun.name, short: 'MAC', km: gun.range, color: '#ff8287', dash: [4, 4] },
+  { label: 'Quad railguns', short: 'Railguns', km: BATTERIES.mac.range, color: '#ff8287', dash: [4, 4] },
   { label: 'Point defense', short: 'PD', km: PD_RANGE, color: '#74f6c6', dash: [] },
 ] as const;
 

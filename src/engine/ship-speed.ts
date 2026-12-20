@@ -89,7 +89,7 @@ export function explainMotion(s: DeckStatus, id: string) {
   if (s.local && s.orbit && ['parked', 'arrived', 'waiting'].includes(phase)) {
     const host = speedBodyName(s.orbit.host.id, true);
     return (
-      'Vega and ' +
+      'Aurora and ' +
       s.local.port.name +
       ' orbit ' +
       host +
@@ -113,11 +113,11 @@ export function explainMotion(s: DeckStatus, id: string) {
       '.'
     );
   }
-  if (phase === 'flipping') return 'The bow turns while Vega keeps moving. The main engines are off.';
+  if (phase === 'flipping') return 'The bow turns while Aurora keeps moving. The main engines are off.';
   if (phase === 'coasting' && isPort(id))
-    return 'The engines are off. Each orbit of ' + name + ' changes its velocity relative to Vega.';
+    return 'The engines are off. Each orbit of ' + name + ' changes its velocity relative to Aurora.';
   if (phase === 'coasting') return 'Gravity and the motion of ' + name + ' can change relative velocity during coast.';
-  return 'Vega’s velocity relative to ' + name + ' is the difference between their velocity vectors.';
+  return 'Aurora’s velocity relative to ' + name + ' is the difference between their velocity vectors.';
 }
 
 // Prefer the arrival station and host. Keep a manually chosen reference

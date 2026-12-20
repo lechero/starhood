@@ -308,10 +308,10 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
   arc(ship, size * 0.66, cyan);
   const tag =
     berth && s.local?.range === 0 && resolved
-      ? 'VEGA · ' + s.local.port.name
+      ? 'AURORA · ' + s.local.port.name
       : ship.outside
-        ? 'VEGA · ' + formatDistance(norm(subtract(s.state.position, ring.position)) / AU_KM)
-        : 'VEGA';
+        ? 'AURORA · ' + formatDistance(norm(subtract(s.state.position, ring.position)) / AU_KM)
+        : 'AURORA';
   label(ship, tag, cyan, size * 0.68 + 2);
   ctx.restore();
   return hits;

@@ -13,7 +13,7 @@ export function LocalOrbits(props: { status: DeckStatus; host: string; focus: (i
   const trial = createMemo(() => {
     const { host, radius, mu, velocity } = ring();
     // Trial approach perpendicular to the projected host velocity. These
-    // are possible assists, independent of Vega's committed flight.
+    // are possible assists, independent of Aurora's committed flight.
     const k = excess() / Math.hypot(velocity[0], velocity[1]);
     return flyby(mu, host.radiusKm, radius, [velocity[1] * k, -velocity[0] * k, 0], velocity, [0, 0, 1])!;
   });
@@ -30,7 +30,7 @@ export function LocalOrbits(props: { status: DeckStatus; host: string; focus: (i
             value={props.host}
             onChange={(e) => props.focus(e.currentTarget.value)}
           >
-            <option value="">Follow Vega</option>
+            <option value="">Follow Aurora</option>
             <For each={s().bodies.map((p) => p.body)}>{(body) => <option value={body.id}>{body.name}</option>}</For>
           </select>
         </label>
@@ -40,7 +40,7 @@ export function LocalOrbits(props: { status: DeckStatus; host: string; focus: (i
         </span>
       </div>
       <div class="so-legend">
-        <span>Vega track</span>
+        <span>Aurora track</span>
         <Show
           when={
             s().course &&

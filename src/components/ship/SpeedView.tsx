@@ -185,7 +185,7 @@ export function SpeedView(props: {
                   fallback={
                     <>
                       <h2>Flight paused</h2>
-                      <p>{s().error || 'Checking transfers from Vega’s current position and velocity.'}</p>
+                      <p>{s().error || 'Checking transfers from Aurora’s current position and velocity.'}</p>
                     </>
                   }
                 >
@@ -193,7 +193,7 @@ export function SpeedView(props: {
                   <h2>
                     {s().local?.port.name} · {s().orbit?.host.name}
                   </h2>
-                  <p>Vega follows the station. Select a different reference to see how fast they travel together.</p>
+                  <p>Aurora follows the station. Select a different reference to see how fast they travel together.</p>
                   <span>Orbital period {((s().orbit?.period ?? 0) / 3600).toFixed(2)} h · Engine burn 0 G</span>
                 </Show>
                 {math()}

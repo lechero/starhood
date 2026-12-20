@@ -3,17 +3,17 @@ import { expect, it } from 'vitest';
 import { PD_RANGE } from '../lib/flight/defense';
 import { MISSILE_RANGE } from '../lib/flight/missile';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
-import { equipment } from '../lib/flight/shipyard';
-import { dialRadius, HULL_RANGE, rings, smooth, tacticalStep, tacticalProjection, toward, vega } from './ship-tactical';
+import { BATTERIES } from '../lib/flight/shipyard';
+import { dialRadius, HULL_RANGE, rings, smooth, tacticalStep, tacticalProjection, toward } from './ship-tactical';
 import { overheadPose, shipOrbit, hullPose, screenDirection } from './ship-transit';
 
-it('fits all five systems around Vega at the default logarithmic scale', () => {
+it('fits all five systems around Aurora at the default logarithmic scale', () => {
   const dial = tacticalProjection(250, PULSE_RANGE, 0, 0);
   expect(rings.map((ring) => ring.km)).toEqual([
     PULSE_RANGE,
     MISSILE_RANGE,
     QUIET_RANGE,
-    equipment(vega).gun.range,
+    BATTERIES.mac.range,
     PD_RANGE,
   ]);
   const radii = rings.map((ring) => dial.toPixels(ring.km));

@@ -29,6 +29,7 @@ import './rendezvous.css';
 import './viewport.css';
 import './navigation.css';
 import './local.css';
+import './flight-deck.css';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
@@ -101,7 +102,8 @@ export function ShipDeck() {
   const [belt, setBelt] = createSignal(true);
   const [focused, setFocused] = createSignal(false);
   const [folded, setFolded] = createSignal(false);
-  const [panelOpen, setPanelOpen] = createSignal(false);
+  const [panel, setPanel] = createSignal<false | 'view' | 'deck'>(false);
+  const [escorts, setEscorts] = createSignal(true);
   const [detailsOpen, setDetailsOpen] = createSignal(false);
   const [menuOpen, setMenuOpen] = createSignal(false);
   const [rendezvous, setRendezvous] = createSignal(false);
@@ -207,7 +209,7 @@ export function ShipDeck() {
       if (!session.nav.planning) refresh();
     }
     setMode(next);
-    setPanelOpen(false);
+    setPanel(false);
     setDetailsOpen(false);
     wake();
   }
@@ -215,7 +217,7 @@ export function ShipDeck() {
     setOpen(false);
     setMenuOpen(false);
     setDetailsOpen(false);
-    setPanelOpen(false);
+    setPanel(false);
     setFocused(!focused());
     wake();
   }
@@ -254,6 +256,7 @@ export function ShipDeck() {
         grid: layers[closeMode()].grid,
         stars: layers[closeMode()].stars,
         rendezvous: inspecting(),
+        escorts: escorts(),
       });
     if (moving || current.previewPlaying || !current.paused) wake();
     else last = 0;
@@ -401,6 +404,7 @@ export function ShipDeck() {
     setBelt(true);
     setFolded(false);
     setFocused(false);
+    setEscorts(true);
     setLayers((draft) => {
       const defaults = initialLayers();
       Object.assign(draft.ship, defaults.ship);
@@ -461,7 +465,7 @@ export function ShipDeck() {
         if (focused()) toggleFocus();
         else if (menuOpen()) setMenuOpen(false);
         else if (open()) setOpen(false);
-        else if (panelOpen()) setPanelOpen(false);
+        else if (panel()) setPanel(false);
         else if (detailsOpen()) setDetailsOpen(false);
         else if (cinematic()) camera('ship');
         else if (inspecting() && !preview()) dismissRendezvous();
@@ -501,7 +505,7 @@ export function ShipDeck() {
       class="sd"
       aria-label="Ship flight deck"
       onPointerDown={(event) => {
-        if (panelOpen() && !event.target.closest('.sd-ranges, .sd-range-button')) setPanelOpen(false);
+        if (panel() && !event.target.closest('.sd-ranges, .sd-range-button')) setPanel(false);
         if (detailsOpen() && !event.target.closest('.sd-console, .sd-reset-dialog')) setDetailsOpen(false);
       }}
       data-menu={menuOpen()}
@@ -543,10 +547,10 @@ export function ShipDeck() {
             : localView()
               ? 'Local orbits. Select a body, drag to rotate, zoom in for Tactical or out for Inner Solar.'
               : tactical()
-                ? 'Tactical view of Vega. Drag to orbit or choose a perspective. Tap a reachable contact to plot a rendezvous. Zoom in or tap the center for Navigation. Zoom out for Local orbits.'
+                ? 'Tactical view of Aurora. Drag to orbit or choose a perspective. Tap a reachable contact to plot a rendezvous. Zoom in or tap the center for Navigation. Zoom out for Local orbits.'
                 : navigating()
                   ? 'Navigation. Drag to look around or select a destination. Zoom in for Ship or out for Tactical.'
-                  : 'Vega in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Navigation.'
+                  : 'Aurora in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Navigation.'
         }
       />
       <div class="sd-window" ref={(el) => (frame = el)}>
@@ -648,11 +652,11 @@ export function ShipDeck() {
       <Show when={snapshot()} fallback={<span class="sd-loading">Acquiring Earth orbit…</span>}>
         <header class="sd-id">
           <div class="sd-kicker">
-            <span class="sd-mark" /> FF-01 <b>/</b> Frigate
+            <span class="sd-mark" /> CV-01 <b>/</b> Explorer
             {resetButton()}
           </div>
           <div class="sd-name">
-            <h1>Vega</h1>
+            <h1>Aurora</h1>
             <span class="sd-status" data-preview={preview()}>
               {preview()
                 ? 'Preview'
@@ -817,6 +821,55 @@ export function ShipDeck() {
               </div>
             </Show>
             <Show when={!overhead()}>
+              <Show when={mode() === 'ship'}>
+                <button
+                  class="sd-range-button sd-deck-button"
+                  aria-expanded={panel() === 'deck' ? 'true' : 'false'}
+                  aria-label="Flight deck"
+                  onClick={() => setPanel(panel() === 'deck' ? false : 'deck')}
+                >
+                  <Glyph name="ship" size={16} /> <span>Flight deck</span>
+                </button>
+                <Show when={panel() === 'deck'}>
+                  <div class="sd-ranges sd-flight-deck" role="group" aria-label="Aurora flight deck">
+                    <small>
+                      UES Aurora <span>CV-01 · 1,477 m</span>
+                    </small>
+                    <button
+                      onClick={() => {
+                        setEscorts(!escorts());
+                        setPanel(false);
+                        wake();
+                      }}
+                    >
+                      <Glyph name="ship" size={16} /> {escorts() ? 'Recall fighters' : 'Launch fighters'}
+                      <span>4 Eagles</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        view?.inspectDeck();
+                        setPanel(false);
+                      }}
+                    >
+                      <Glyph name="focus" size={16} /> Inspect bays
+                      <span>B deck</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        view?.salvo();
+                        setPanel(false);
+                      }}
+                    >
+                      <Glyph name="radar" size={16} /> Railgun drill
+                      <span>Simulation</span>
+                    </button>
+                    <p>
+                      4 quad railguns · 16 mini railguns
+                      <br />6 torpedo tubes · 1 quad missile launcher
+                    </p>
+                  </div>
+                </Show>
+              </Show>
               <Show when={!navigating()}>
                 <button
                   class="sd-cinema"
@@ -830,12 +883,12 @@ export function ShipDeck() {
               </Show>
               <button
                 class="sd-range-button"
-                aria-expanded={panelOpen() ? 'true' : 'false'}
-                onClick={() => setPanelOpen(!panelOpen())}
+                aria-expanded={panel() === 'view' ? 'true' : 'false'}
+                onClick={() => setPanel(panel() === 'view' ? false : 'view')}
               >
                 <Glyph name="layers" size={16} /> Layers
               </button>
-              <Show when={panelOpen()}>
+              <Show when={panel() === 'view'}>
                 <div class="sd-ranges sd-layers" role="group" aria-label="View layers">
                   <small>{cinematic() ? 'Cinematic' : navigating() ? 'Navigation' : 'Ship'} layers</small>
                   <For each={layerNames}>
@@ -922,12 +975,12 @@ export function ShipDeck() {
               </div>
               <button
                 class="sd-range-button"
-                aria-expanded={panelOpen() ? 'true' : 'false'}
-                onClick={() => setPanelOpen(!panelOpen())}
+                aria-expanded={panel() === 'view' ? 'true' : 'false'}
+                onClick={() => setPanel(panel() === 'view' ? false : 'view')}
               >
-                Ranges <Glyph name={panelOpen() ? 'down' : 'up'} size={14} />
+                Ranges <Glyph name={panel() ? 'down' : 'up'} size={14} />
               </button>
-              <Show when={panelOpen()}>
+              <Show when={panel() === 'view'}>
                 <div class="sd-ranges" role="group" aria-label="Fit range to view">
                   <small>Fit range to view</small>
                   <For each={rings}>
@@ -935,7 +988,7 @@ export function ShipDeck() {
                       <button
                         onClick={() => {
                           view?.fitRange(ring.km);
-                          setPanelOpen(false);
+                          setPanel(false);
                         }}
                       >
                         <i style={{ color: ring.color }} />
@@ -999,7 +1052,7 @@ export function ShipDeck() {
             aria-label={'In Reach · ' + targets().length + ' destinations'}
             aria-expanded={open() ? 'true' : 'false'}
             onClick={() => {
-              setPanelOpen(false);
+              setPanel(false);
               navigation(true);
             }}
           >
@@ -1279,9 +1332,9 @@ export function ShipDeck() {
           aria-labelledby="sd-reset-title"
           aria-describedby="sd-reset-description"
         >
-          <h2 id="sd-reset-title">Reset Vega’s flight?</h2>
+          <h2 id="sd-reset-title">Reset Aurora’s flight?</h2>
           <p id="sd-reset-description">
-            This replaces your saved course, position and fuel in this browser. Vega will start in Earth orbit with a
+            This replaces your saved course, position and fuel in this browser. Aurora will start in Earth orbit with a
             full tank and a new course plotted to the Moon. This can’t be undone.
           </p>
           <div>

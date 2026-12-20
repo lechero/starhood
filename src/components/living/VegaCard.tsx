@@ -8,7 +8,7 @@ import { NAVY } from '~/lib/world/service';
 import { cannotLaunch, vegaArrives, type VegaCommand } from '~/lib/world/vega';
 import type { Career } from '~/lib/world/career';
 
-/** /ship, where Vega is flown burn by burn. */
+/** The separate flight simulator. */
 export const SHIP_PAGE = '/ship';
 
 const tonnes = (kg: number) => (kg / 1000).toFixed(1);
@@ -110,7 +110,7 @@ export function VegaSection(props: {
         )}
       </Show>
       <a class="lv-button" href={SHIP_PAGE}>
-        Fly her on /ship
+        Fly Aurora on /ship
       </a>
     </div>
   );

@@ -60,14 +60,20 @@ export const outlets = [-1, 1].flatMap((end) =>
   [-1, 1].flatMap((side) => {
     const aft = end < 0;
     return [
-      { end, side: end, axial: true, vertical: false, position: [end * (aft ? 116 : 111), side * (aft ? 12 : 4), 0] },
-      { end, side, axial: false, vertical: false, position: [78 * end, side * (aft ? 45 : 12), aft ? 2 : 0] },
+      {
+        end,
+        side: end,
+        axial: true,
+        vertical: false,
+        position: [end * (aft ? 117 : 116), side * (aft ? 8 : 3), aft ? -6 : -5],
+      },
+      { end, side, axial: false, vertical: false, position: [78 * end, side * (aft ? 39.4 : 27.1), aft ? 0 : -2] },
       ...[-1, 1].map((rail) => ({
         end,
         side,
         axial: false,
         vertical: true,
-        position: [78 * end, rail * (aft ? 32 : 6), side > 0 ? (aft ? 11 : 19) : -10],
+        position: [78 * end, rail * (aft ? 28 : 6), side > 0 ? (aft ? 15.4 : 11.6) : aft ? -12.4 : -11.9],
       })),
     ];
   }),
@@ -103,7 +109,7 @@ function plumeMaterial(drive = false) {
         vec3 across=length(transverse)>.00001 ? normalize(transverse) : vec3(1.,0.,0.);
         #ifdef DRIVE
           float extent=reach*power;
-          float width=12.*sqrt(power)+uv.y*extent*.14;
+          float width=6.*sqrt(power)+uv.y*extent*.14;
         #else
           float extent=14.+70.*sqrt(power);
           float width=3.1+uv.y*extent*.31;
@@ -141,17 +147,17 @@ function plumeMaterial(drive = false) {
 
 export function maneuverJets(ship: Group, engines: number[]) {
   const socket = new InstancedMesh(
-    new CylinderGeometry(2.6, 3.8, 5, 10),
+    new CylinderGeometry(1.17, 1.77, 2.4, 10),
     new MeshBasicMaterial({ color: 0x566879 }),
     outlets.length,
   );
   const lip = new InstancedMesh(
-    new CylinderGeometry(2.9, 2.9, 1.3, 12),
+    new CylinderGeometry(1.32, 1.32, 0.6, 12),
     new MeshBasicMaterial({ color: 0xe1eaf2 }),
     outlets.length,
   );
   const bore = new InstancedMesh(
-    new CylinderGeometry(2, 2, 0.4, 12),
+    new CylinderGeometry(1, 1, 0.2, 12),
     new MeshBasicMaterial({ color: 0x09121e }),
     outlets.length,
   );
@@ -162,7 +168,7 @@ export function maneuverJets(ship: Group, engines: number[]) {
   const drives = new Group();
   for (const y of engines) {
     const exhaust = new Mesh(plume, main);
-    exhaust.position.set(-117, y, 0);
+    exhaust.position.set(-120, y, 0);
     exhaust.rotation.z = Math.PI / 2;
     exhaust.frustumCulled = false;
     drives.add(exhaust);
@@ -178,12 +184,12 @@ export function maneuverJets(ship: Group, engines: number[]) {
     else direction.set(0, vertical ? 0 : side, vertical ? side : 0);
     mesh.quaternion.setFromUnitVectors(axis, direction);
     const anchor = new Vector3().fromArray(position);
-    for (const [j, offset] of [0, 2.6, 3.3].entries()) {
+    for (const [j, offset] of [0, 1.18, 1.5].entries()) {
       mesh.position.copy(anchor).addScaledVector(direction, offset);
       mesh.updateMatrix();
       hardware[j].setMatrixAt(i, mesh.matrix);
     }
-    mesh.position.copy(anchor).addScaledVector(direction, 3.6);
+    mesh.position.copy(anchor).addScaledVector(direction, 1.64);
     ship.add(mesh);
     return mesh;
   });

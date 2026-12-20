@@ -37,3 +37,24 @@ Decoded JavaScript resources for this scenario increased from 1,179,228 to 1,210
 ## Credits
 
 Original procedural ship geometry and materials for Starhood. Base ship designs and gameplay data come from this repository. Class names, operators, commercial mass estimates and trade concepts follow the Star Hood project plans. The Earth surface uses the repository's [Blue Marble](https://science.nasa.gov/svs/blue-marble-a-seamless-image-mosaic-of-the-earth-wms/) image, courtesy of Reto Stöckli, NASA/GSFC. Atmosphere, clouds and stars are procedural. The cards use Geist and Geist Mono and the existing Three.js renderer.
+
+## UES Aurora CV-01 on `/ship`
+
+Open **Ship → Flight deck → Recall fighters**, then **Inspect bays** for a close view of both rows of parked Eagles. **Launch fighters** sends two pairs through the forward tubes. **Railgun drill** fires a visual salvo, with the port mounts held when the docking arm is alongside. Recenter restores the wide shot. These controls use the renderer's clock, so they also work while the course is paused. They leave the course, tank, ammunition and save data alone.
+
+### How the books and drawings informed the model
+
+Ryk Brown introduces the experimental ship in [*Aurora: CV-01*](https://www.goodreads.com/book/show/35856668-aurora). By episode seven, [*The Expanse*](https://books.google.com/books/about/Ep_7_The_Expanse.html?id=R5PHngEACAAJ), the crew has a repaired ship and new technology for the voyage home. Starhood uses a composite fit for the Explorer, with the original hull and an Eagle detachment. It does not represent a particular scene or date in the story.
+
+| Reference | What appears in Starhood |
+| --- | --- |
+| [Official technical drawing](https://frontierssaga.com/aurora-technical-details/) | The hull follows the proportions of the 1,477 m vessel with a 500 m beam, a low forebody, four reactor domes and four stern drives. The armament includes four quad and sixteen mini railguns, four forward and two aft torpedo tubes, and a quad missile launcher. |
+| [Brown on the hull and weapon placement](https://frontierssaga.com/community/frontiers-saga-ship-designs/great-idea/) | A rounded belly and narrow waist give small craft a sheltered approach. Four dorsal gun mounts guard the apron. The ventral covers mark their transfer shafts. The guns stay topside during the drill. |
+| [B-deck flight operations, sheet six](https://frontierssaga.com/aurora-ship-schematics/) | Paired fighter alleys flank a central hangar. Three locks face the recovery apron. Starhood exposes the maintenance wells and enlarges the openings so the launch and recovery paths remain visible. |
+| [Brown on Eagles and other strike craft](https://frontierssaga.com/community/frontiers-saga-ship-designs/question-fighter-alleys/) | Eagles have retractable wings. Eight enlarged examples stand in for the standard 48-fighter complement. Four remain parked while four fly escort. |
+
+### Implementation
+
+The editable Three.js geometry lives in `src/engine/aurora/`. The hull builder samples the keel stations in `shell.ts` at two resolutions. The display hull has 37,296 triangles. Below 108 projected pixels the chart uses a 1,564-triangle silhouette. Each Eagle uses the same 488-triangle mesh. The live shader generates the seams and projects the registry onto both shoulders. No reference images are shipped.
+
+The station and approach distances convert metres into the existing 236-unit keel frame. The simulator retains its flight dynamics and magnetic gun range. The exposed bays, paint, flight choreography and firing effects are artistic choices. The separate Living Sol commission still uses Vega.

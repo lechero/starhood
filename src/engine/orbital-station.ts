@@ -31,7 +31,7 @@ const axis = new Vector3(0, 1, 0);
 
 const rimRadius = (port: Port) => (port.type === 'habitat' ? 119 : port.type === 'relay' ? 100 : 91);
 
-// Metres in Vega's local frame. The berth is at the origin, the docking
+// Metres in the ship's local frame. The berth is at the origin, the docking
 // arm runs outboard from the port rail, and the wheel turns around +Y.
 // Bake the fittings into one vertex-coloured mesh, including the lights.
 export function stationGeometry(port: Port) {

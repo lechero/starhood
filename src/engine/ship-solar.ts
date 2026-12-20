@@ -351,7 +351,7 @@ export function drawSolar(
     label(
       ship,
       d,
-      'VEGA',
+      'AURORA',
       '#8beaff',
       frame.outside ? (Math.hypot(...s.state.position) / AU_KM).toFixed(2) + ' AU' : '',
     );
