@@ -19,18 +19,29 @@ const colors: Record<string, string> = {
 
 type Point = { x: number; y: number };
 
-export function solarProjection(radius: number, reach: number, angle: number) {
-  // Orthographic ecliptic projection in the same orientation as the scope.
+export function solarProjection(radius: number, reach: number, angle: number, polar = 0) {
+  // The screen axes of shipOrbit, with orthographic distances for charts.
+  // Keep the third component for inclined orbits, even when seen edge-on.
   const cos = (Math.cos(angle) * radius) / reach,
-    sin = (Math.sin(angle) * radius) / reach;
-  return ([x, y]: Vec3) => ({ x: x * cos + y * sin, y: x * sin - y * cos });
+    sin = (Math.sin(angle) * radius) / reach,
+    tilt = Math.cos(polar),
+    height = (Math.sin(polar) * radius) / reach;
+  return ([x, y, z]: Vec3) => ({ x: x * cos + y * sin, y: (x * sin - y * cos) * tilt - z * height });
 }
 
 // The short side defines the scale, but every pixel of the long side can
 // show a world or course. A single scale keeps bearings and orbits intact.
-export function solarFrame(s: ShipStatus, width: number, height: number, reach: number, angle: number, belt = true) {
+export function solarFrame(
+  s: ShipStatus,
+  width: number,
+  height: number,
+  reach: number,
+  angle: number,
+  belt = true,
+  polar = 0,
+) {
   const radius = Math.max(40, Math.min(width, height) / 2 - 12);
-  const size = Math.min(51, Math.max(16, radius * 0.145));
+  const size = Math.min(38, Math.max(16, radius * 0.108 * (AU_KM / reach) ** 0.18));
   const margin = size * 0.6 + 4;
   const limitX = Math.max(1, width / 2 - margin);
   const limitY = Math.max(1, height / 2 - margin);
@@ -39,7 +50,7 @@ export function solarFrame(s: ShipStatus, width: number, height: number, reach: 
     const scale = 1 / Math.max(1, boundary(p));
     return { x: p.x * scale, y: p.y * scale };
   };
-  const project = solarProjection(radius, reach, angle);
+  const project = solarProjection(radius, reach, angle, polar);
   const planets = s.bodies
     .filter(({ body }) => colors[body.id] || (belt && beltSite(body.id)))
     .map(({ body, position }) => {
@@ -79,7 +90,7 @@ export function solarFrame(s: ShipStatus, width: number, height: number, reach: 
     break;
   }
   const sunSize = Math.max(6, Math.min(26, radius * 0.068));
-  return { radius, reach, angle, project, planets, fix, ship, size, sunSize, outside, edge, boundary };
+  return { radius, reach, angle, polar, project, planets, fix, ship, size, sunSize, outside, edge, boundary };
 }
 type SolarFrame = ReturnType<typeof solarFrame>;
 
@@ -91,24 +102,26 @@ function drawBelt(ctx: CanvasRenderingContext2D, frame: SolarFrame) {
   const px = (frame.radius * AU_KM) / frame.reach;
   const halfW = ctx.canvas.clientWidth / 2;
   const halfH = ctx.canvas.clientHeight / 2;
-  if (px * beltRegion.innerAu > Math.hypot(halfW, halfH)) return;
+  if (!frame.polar && px * beltRegion.innerAu > Math.hypot(halfW, halfH)) return;
   particles ??= regionParticles(beltRegion, 0x5eed);
-  const cos = px * Math.cos(frame.angle),
-    sin = px * Math.sin(frame.angle);
+  const project = solarProjection(px, 1, frame.angle, frame.polar);
+  ctx.save();
+  const squash = Math.max(0.08, Math.abs(Math.cos(frame.polar)));
+  ctx.scale(1, squash);
   const wash = ctx.createRadialGradient(0, 0, px * beltRegion.innerAu, 0, 0, px * beltRegion.outerAu);
   wash.addColorStop(0, '#a3997700');
   wash.addColorStop(0.5, '#bda88313');
   wash.addColorStop(1, '#a3997700');
   ctx.fillStyle = wash;
-  ctx.fillRect(-halfW, -halfH, halfW * 2, halfH * 2);
+  ctx.fillRect(-halfW, -halfH / squash, halfW * 2, (halfH * 2) / squash);
+  ctx.restore();
   for (let layer = 0; layer < 3; layer++) {
     ctx.fillStyle = ['#b2c2d53b', '#c4bcb567', '#f7d8ac9c'][layer];
     ctx.beginPath();
     for (let i = 0; i < particles.length; i += 3) {
       const z = Math.abs(particles[i + 2]);
       if ((z > 0.68 ? 2 : z > 0.28 ? 1 : 0) !== layer) continue;
-      const x = particles[i] * cos + particles[i + 1] * sin;
-      const y = particles[i] * sin - particles[i + 1] * cos;
+      const { x, y } = project([particles[i], particles[i + 1], particles[i + 2]]);
       if (Math.abs(x) > halfW || Math.abs(y) > halfH) continue;
       const d = 0.8 + layer * 0.5;
       ctx.rect(x, y, d, d);

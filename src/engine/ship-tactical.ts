@@ -265,6 +265,23 @@ type Track = {
 
 type ScopeStatus = ShipStatus & Partial<Pick<DeckStatus, 'orbit' | 'local'>>;
 
+// Keep the same two orbital neighbours when zooming between Tactical
+// and Navigation. The occupied berth is tracked in the 3D scene itself.
+export function nearestStations(s: ScopeStatus) {
+  const ring = s.orbit;
+  if (!ring) return [];
+  const fromHost = subtract(s.state.position, ring.position);
+  return ring.slots
+    .map((offset, slot) => {
+      const relative = subtract(offset, fromHost);
+      return { slot, relative, range: Math.hypot(...relative) };
+    })
+    .filter((st) => st.slot !== s.local?.port.slot && st.range > 0.001)
+    .sort((a, b) => a.range - b.range)
+    .slice(0, 2)
+    .map((st) => ({ ...st, port: orbitalPort(ring.host.id, st.slot) }));
+}
+
 function nearbyTracks(s: ScopeStatus) {
   const tracks: Track[] = s.bodies.map(({ body, position }) => ({
     body,
@@ -279,17 +296,7 @@ function nearbyTracks(s: ScopeStatus) {
     if (moon.body.id === 'moon') continue;
     tracks.push({ body: moon.body, relative: subtract(moon.relative, fromHost), kind: 'moon' });
   }
-  // The full berth manifest lives in Local. Show just the two closest
-  // neighbours here, measured from Aurora at the current simulation time.
-  const stations = ring.slots
-    .map((offset, slot) => {
-      const relative = subtract(offset, fromHost);
-      return { slot, relative, range: Math.hypot(...relative) };
-    })
-    .filter((st) => st.slot !== s.local?.port.slot && st.range > 0.001)
-    .sort((a, b) => a.range - b.range);
-  for (const { slot, relative } of stations.slice(0, 2)) {
-    const port = orbitalPort(ring.host.id, slot);
+  for (const { slot, relative, port } of nearestStations(s)) {
     tracks.push({
       body: { id: 'station-' + slot, name: port.name, radiusKm: 0, color: '#85f2cb' },
       relative,
@@ -331,7 +338,7 @@ export function tacticalContacts(dial: Projection, s: ScopeStatus, distantPorts 
   });
 }
 
-export function drawTactical(
+export function drawRangeScope(
   ctx: CanvasRenderingContext2D,
   dial: Projection,
   s: DeckStatus,

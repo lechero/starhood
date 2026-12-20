@@ -1,30 +1,71 @@
 import { AU_KM } from '../lib/astro/constants';
 import { PULSE_RANGE } from '../lib/flight/sensors';
-import { HULL_RANGE, rings } from './ship-tactical';
+import { HULL_RANGE, rings, smooth } from './ship-tactical';
 import type { ShipCamera } from './ship-solar';
 
 export type ZoomMode = ShipCamera | 'surface';
 export const SHIP_MAX = 1.65;
-export const NAV_MIN = 0.8;
-export const NAV_MAX = 1.5;
+export const TACTICAL_MIN = 0.8;
+export const TACTICAL_MAX = 1.5;
 export const SOLAR_FIT = 1.72 * AU_KM;
 export const SOLAR_MIN = 1.05 * AU_KM;
 export const SOLAR_MAX = 3.6 * AU_KM;
 export const LOCAL_RING = 1;
 export const LOCAL_SYSTEM = 2;
 
+const levels = { ship: 0, cinematic: 0, tactical: 1, navigation: 2, local: 3, solar: 4 };
+
+// Each value is the share of the frame at this scale or farther out.
+// Retarget from the last painted mix, including on an immediate reversal.
+// A direct jump to Solar never visits the station or sensor presets.
+export class CameraTravel {
+  private goal = 0;
+  private duration = 0;
+  private elapsed = 0;
+  private start = [0, 0, 0, 0];
+  private mix = [0, 0, 0, 0];
+
+  // If a reversal revisits a still-visible scale, ease its old distance
+  // to the requested stop rather than moving its contribution in one frame.
+  visible(mode: ShipCamera) {
+    const index = levels[mode];
+    return (this.mix[index - 1] ?? 1) > (this.mix[index] ?? 0);
+  }
+
+  update(mode: ShipCamera, dt: number, reduced: boolean) {
+    const goal = levels[mode];
+    if (goal !== this.goal) {
+      this.goal = goal;
+      this.start = this.mix.slice();
+      const gap = this.start.reduce((sum, weight, i) => sum + Math.abs(Number(i < goal) - weight), 0);
+      this.duration = 0.3 + 0.29 * Math.sqrt(gap);
+      this.elapsed = 0;
+    }
+    this.elapsed = reduced ? this.duration : Math.min(this.duration, this.elapsed + dt);
+    const moving = this.elapsed < this.duration;
+    const t = moving ? this.elapsed / this.duration : 1;
+    const amount = smooth(smooth(t));
+    for (let i = 0; i < this.mix.length; i++) {
+      const end = Number(i < goal);
+      this.mix[i] = moving ? this.start[i] * (1 - amount) + end * amount : end;
+    }
+    const [tactical, navigation, local, solar] = this.mix;
+    return { tactical, navigation, local, solar, moving };
+  }
+}
+
 export function zoomRange(mode: ZoomMode, overview = PULSE_RANGE) {
   switch (mode) {
     case 'ship':
-      return { min: 0.5, max: SHIP_MAX, near: 'board', far: 'navigation' } as const;
+      return { min: 0.5, max: SHIP_MAX, near: 'board', far: 'tactical' } as const;
     case 'cinematic':
-      return { min: 0.65, max: SHIP_MAX, near: null, far: 'navigation' } as const;
-    case 'navigation':
-      return { min: NAV_MIN, max: NAV_MAX, near: 'ship', far: 'tactical' } as const;
+      return { min: 0.65, max: SHIP_MAX, near: null, far: 'tactical' } as const;
     case 'tactical':
-      return { min: HULL_RANGE, max: 1.9 * Math.max(PULSE_RANGE, overview), near: 'navigation', far: 'local' } as const;
+      return { min: TACTICAL_MIN, max: TACTICAL_MAX, near: 'ship', far: 'navigation' } as const;
+    case 'navigation':
+      return { min: HULL_RANGE, max: 1.9 * Math.max(PULSE_RANGE, overview), near: 'tactical', far: 'local' } as const;
     case 'local':
-      return { min: LOCAL_RING, max: LOCAL_SYSTEM, near: 'tactical', far: 'solar' } as const;
+      return { min: LOCAL_RING, max: LOCAL_SYSTEM, near: 'navigation', far: 'solar' } as const;
     case 'solar':
       return { min: SOLAR_MIN, max: SOLAR_MAX, near: 'local', far: null } as const;
     case 'surface':
@@ -41,9 +82,9 @@ export function zoomStops(mode: ZoomMode, overview: number) {
       return [min, 1.25, 1.5, 1.75, max];
     case 'solar':
       return [min, 1.35 * AU_KM, SOLAR_FIT, 2.2 * AU_KM, 2.8 * AU_KM, max];
-    case 'navigation':
+    case 'tactical':
       return [min, 0.9, 1, 1.15, 1.32, max];
-    case 'tactical': {
+    case 'navigation': {
       const stops = [min];
       for (const end of [...rings.map((r) => r.km), overview, max].sort((a, b) => a - b)) {
         const start = stops.at(-1)!;

@@ -148,7 +148,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
       const lights = pad(lead ? 51.85 : 42, side * 15.4, 6.795, 8.52, 7.52);
       const lift = elevator(material, side, lead);
       root.add(escort.root, spare.root, lift.root);
-      return { escort, spare, lead, side, thrust, jets, lights, lift };
+      return { escort, spare, lead, side, thrust, jets, lights, lift, airborne: false };
     }),
   );
   const shuttles = sides.map((side) => {
@@ -157,7 +157,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
     const thrust = ship.pods.map((pod) => engine(pod, -1.72, 0, 0));
     const lights = pad(21.3, side * 5.8, 3.713, 12, 4.7);
     root.add(ship.root);
-    return { ship, side, thrust, lights };
+    return { ship, side, thrust, lights, airborne: false };
   });
   let previousEagles: Flights['eagles'] | undefined,
     previousPetrels: Flights['petrels'] | undefined,
@@ -169,11 +169,13 @@ export function makeFlightDeck(material: Material, dot: Texture) {
     update(flights: Flights, visibility: number) {
       const { eagles, petrels } = flights;
       if (previousEagles !== eagles || previousVisibility !== visibility)
-        for (const { escort, lead, side, thrust, jets, lights, lift } of fighters) {
+        for (const fighter of fighters) {
+          const { escort, lead, side, thrust, jets, lights, lift } = fighter;
           const t = localTime(eagles, 'eagles', !lead);
           const p = eaglePose(side, lead, t, eagles.outbound);
           lift.update(eagles.outbound ? t : 0);
           const airborne = eagles.outbound ? ramp(t, 0.28, 0.5) : 1 - ramp(t, 0.58, 0.82);
+          fighter.airborne = airborne > 0;
           place(escort.root, p, 0.52 * (1 - (1 - visibility) * airborne));
           escort.root.visible &&= !p.internal;
           escort.rig(p.gear, p.spread);
@@ -182,10 +184,12 @@ export function makeFlightDeck(material: Material, dot: Texture) {
           lights(p, t > 0 && t < 1 && (eagles.outbound ? t < 0.24 : t > 0.46), eagles.time);
         }
       if (previousPetrels !== petrels || previousVisibility !== visibility)
-        for (const { ship, side, thrust, lights } of shuttles) {
+        for (const shuttle of shuttles) {
+          const { ship, side, thrust, lights } = shuttle;
           const t = localTime(petrels, 'petrels', side > 0);
           const p = petrelPose(side, t, petrels.outbound);
           const airborne = petrels.outbound ? ramp(t, 0.1, 0.36) : 1 - ramp(t, 0.56, 0.9);
+          shuttle.airborne = airborne > 0;
           place(ship.root, p, 1 - (1 - visibility) * airborne);
           ship.rig(p.gear, p.tilt);
           for (const burn of thrust) burn(p.thrust, petrels.time);

@@ -12,7 +12,7 @@ import { zoomRange } from './ship-zoom';
 import { OrbitalPorts } from './ship-ports';
 import { tacticalContacts, tacticalProjection } from './ship-tactical';
 
-describe.each(['moon', 'mars'])('Vega rendezvous with %s', (target) => {
+describe.each(['moon', 'mars'])('Aurora rendezvous with %s', (target) => {
   const origin = new FlightSimulation(sol, 'earth', J2000);
   const c = planCourse(sol, origin.order(target, 1));
   const start = new Navigation(origin, () => {}, false, target).snapshot();
@@ -37,7 +37,7 @@ describe.each(['moon', 'mars'])('Vega rendezvous with %s', (target) => {
   it.each([true, false])('fits both tracks on the same dial without switching to Local (linear=%s)', (linear) => {
     const range = rendezvousRange(c, linear);
     const dial = tacticalProjection(170, range, -1.3, Number(linear));
-    const bounds = zoomRange('tactical', range);
+    const bounds = zoomRange('navigation', range);
     expect(bounds.max).toBeGreaterThan(range);
     expect(bounds.far).toBe('local');
     expect(

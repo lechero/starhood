@@ -184,3 +184,16 @@ it('fires four quads in open space and keeps the station side clear when docked'
   expect(drill.update(2, false, false)).toBe(false);
   drill.dispose();
 });
+
+it('tracks airborne escorts and shuttles without counting spares or recovered craft', () => {
+  const deck = makeFlightDeck(new ShaderMaterial(), new Texture());
+  const flights = initialFlights();
+  const counts = () => [deck.fighters.filter((f) => f.airborne).length, deck.shuttles.filter((f) => f.airborne).length];
+  deck.update(flights, 1);
+  expect(counts()).toEqual([4, 0]);
+  flights.eagles = dispatchFlight(flights.eagles, 'eagles', true);
+  flights.petrels = dispatchFlight(flights.petrels, 'petrels', true);
+  deck.update(flights, 1);
+  expect(counts()).toEqual([0, 2]);
+  deck.dispose();
+});

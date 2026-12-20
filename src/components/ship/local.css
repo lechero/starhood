@@ -36,6 +36,7 @@
 @media (min-width:951px) and (max-width:1340px) and (min-height:601px) {
   .sd .sd-modes button {padding-inline:5px;}
   .sd .sd-modes button:not(.sd-expand, [aria-label=Velocity]) svg {display:none;}
+  .so-legend {right:var(--pad);bottom:63px;}
   .so-frame {top:54px;right:var(--pad);gap:8px;font-size:11px;}
   .sd[data-local]:not([data-focus]) .sd-scope {top:90px;height:calc(100% - 165px);}
   .so-lab button span {display:none;}
