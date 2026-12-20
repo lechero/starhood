@@ -4,6 +4,7 @@ import { livingSol } from '../world/system';
 import { flightSystem, shipSite, beltSite } from './ship-belt';
 import { account } from './ship-economy';
 import { fleetSchema, type Fleet } from './ship-dispatch';
+import { jobsSchema, type Jobs } from './ship-jobs';
 import { freightSchema, away, isTransfer } from './ship-freight';
 import { miningSchema, type Mining } from './ship-mining';
 import { Propagator } from './propagator';
@@ -63,6 +64,7 @@ const schema = v.pipe(
       ),
     ),
     fleet: v.optional(fleetSchema),
+    jobs: v.optional(jobsSchema),
     systems: v.optional(v.fallback(v.nullable(gridSchema), null)),
     epoch: v.pipe(finite, v.minValue(2400000), v.maxValue(2600000)),
     atMs: v.pipe(finite, v.minValue(0)),
@@ -132,6 +134,7 @@ export function saveShip(
   mining?: Mining,
   systems?: Grid,
   fleet?: Fleet,
+  jobs?: Jobs,
 ) {
   const { target, drive, longCoast } = settings;
   const { elapsed, rate, paused } = ship.clock;
@@ -140,6 +143,7 @@ export function saveShip(
     mining,
     systems,
     fleet,
+    jobs,
     epoch: ship.epoch,
     atMs,
     elapsed,

@@ -62,6 +62,7 @@ export class ShipStore {
         session.mining,
         session.systems,
         session.fleet,
+        session.jobs,
       );
       storage.setItem(key, raw);
       this.last = raw;

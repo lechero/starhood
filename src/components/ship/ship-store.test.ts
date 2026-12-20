@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { sol } from '../../data/sol';
 import { TANK_CAPACITY } from '../../lib/flight/fuel';
+import { emptyJobs, posting } from '../../lib/flight/ship-jobs';
 import { planCourse, type Order, type Result } from '../../lib/flight/navigation';
 import { account, offerFor, signContract, shiftMs } from '../../lib/flight/ship-economy';
 import { purchase } from '../../lib/flight/ship-upgrades';
@@ -235,6 +236,48 @@ it('upgrades the lead flight, saves both routes in progress and holds departure 
   expect(restored.fleet.hold.filter(Boolean)).toHaveLength(4);
   expect(restored.nav.execute()).toBe(true);
   expect(upgraded.report).not.toHaveBeenCalledWith(expect.stringMatching(/restore/));
+});
+
+it('saves station jobs across a real offline arrival without counting the preview or paying twice', () => {
+  const { store } = setup();
+  const launch = store();
+  const session = launch.open(() => {}, 1000);
+  const offer = posting(session.jobs, session.berth!, 'courier');
+  expect(session.accept(offer)).toBe(true);
+  session.seek(1);
+  session.advance(1000);
+  expect(session.claim()).toBe(false);
+  expect(session.jobs.active?.step).toBe(0);
+  session.seek(0);
+  expect(session.nav.execute()).toBe(true);
+  launch.write(session, 1000);
+  const landing = store();
+  const docked = landing.open(() => {}, 86401000);
+  expect(docked.berth?.id).toBe('moon');
+  expect(docked.jobs.active?.step).toBe(1);
+  expect(docked.claim()).toBe(true);
+  expect(docked.fleet.exchange.history[0]).toMatchObject({
+    kind: 'Bonus',
+    change: offer.reward,
+    text: 'Station mission · Moon express',
+  });
+  expect(docked.snapshot().credits).toBe(offer.reward);
+  docked.fleet = purchase(docked.fleet, docked.mining, docked.ship.clock.elapsed, {
+    asset: 'aurora',
+    part: 'lift',
+    level: 0,
+  });
+  landing.write(docked, 86401000);
+  const saved = store();
+  const again = saved.open(() => {}, 86401000);
+  expect(again.claim()).toBe(false);
+  expect(again.snapshot().credits).toBe(offer.reward - 1000);
+  expect(again.fleet.exchange.upgrades.lift).toBe(1);
+  expect(again.accept(posting(again.jobs, again.berth!, 'supply'))).toBe(true);
+  again.abandon();
+  expect(again.jobs.active).toBeUndefined();
+  expect(again.fleet.exchange.rewards).toBe(offer.reward);
+  expect(saved.reset(() => {}, 86402000)!.jobs).toEqual(emptyJobs());
 });
 
 it('migrates a two-shuttle save, keeps purchases and partial contracts through market updates, then clears on reset', () => {

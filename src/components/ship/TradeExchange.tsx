@@ -493,7 +493,7 @@ export function TradeExchange(props: Desk) {
   const [notice, say] = createSignal(() => {
     const row = latest();
     return row?.kind === 'Bonus'
-      ? 'Contract fulfilled · +' + cr(row.change)
+      ? 'Bonus credited · +' + cr(row.change)
       : row?.kind === 'Sale'
         ? 'Freight sold · +' + cr(row.change)
         : row?.kind === 'Upgrade'

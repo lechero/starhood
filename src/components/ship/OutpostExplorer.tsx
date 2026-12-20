@@ -217,6 +217,9 @@ export function OutpostExplorer(props: {
               <>
                 <small>{site().type}</small>
                 <h2>{site().name}</h2>
+                <button class="jb-link" onClick={() => props.shuttle.jobs(site())}>
+                  <Glyph name="jobs" /> Station job board <Glyph name="right" />
+                </button>
                 <p>{site().story}</p>
               </>
             }

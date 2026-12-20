@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
-import { sites, inOrbit } from '~/engine/outposts/catalog';
+import { sites, inOrbit, type Site } from '~/engine/outposts/catalog';
 import { atPort, stopName, stopSite, routePose } from '~/engine/outposts/route';
 import { callSign, reserved, sister, type Fleet, type Petrel, type Request } from '~/lib/flight/ship-dispatch';
 import type { Asset } from '~/lib/flight/ship-upgrades';
@@ -24,6 +24,8 @@ import {
 } from '~/lib/flight/ship-freight';
 
 export type ShuttleControls = {
+  jobs: (site?: Site) => void;
+  mission?: string;
   fleet: Fleet;
   exchange: (asset?: Asset) => void;
   id: Petrel;

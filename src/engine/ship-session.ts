@@ -17,8 +17,18 @@ import {
   type Petrel,
   type Request,
 } from '../lib/flight/ship-dispatch';
-import { operate, survey, miningCredits, type Mining, type MiningAction } from '../lib/flight/ship-mining';
-import { OrbitalPorts } from './ship-ports';
+import { operate, survey, type Mining, type MiningAction } from '../lib/flight/ship-mining';
+import {
+  acceptJob,
+  assignment,
+  emptyJobs,
+  recordWork,
+  settleJob,
+  type Jobs,
+  type Offer,
+} from '../lib/flight/ship-jobs';
+import { OrbitalPorts, orbitalPort } from './ship-ports';
+import { facilitiesFor } from './facilities';
 import { initialGrid, type Grid } from '../lib/flight/aurora/grid';
 import { Navigation } from './guidance';
 
@@ -33,6 +43,7 @@ export class ShipSession {
   readonly ship: FlightSimulation;
   readonly mining: Mining;
   fleet: Fleet;
+  jobs: Jobs;
   systems: Grid;
   readonly nav: Navigation;
   private readonly ports: OrbitalPorts;
@@ -41,6 +52,8 @@ export class ShipSession {
     this.ship = typeof start === 'number' ? new FlightSimulation(livingSol, 'earth', start) : restoreShip(start, nowMs);
     this.mining = typeof start === 'number' ? {} : structuredClone(start.mining ?? {});
     this.fleet = typeof start === 'number' ? emptyFleet() : structuredClone(start.fleet ?? emptyFleet(start.freight));
+    this.jobs = typeof start === 'number' || !start.jobs ? emptyJobs() : structuredClone(start.jobs);
+    this.checkArrival();
     this.syncMarkets(nowMs);
     this.systems = typeof start === 'number' || !start.systems ? initialGrid() : structuredClone(start.systems);
     this.ports = new OrbitalPorts(this.ship.epoch);
@@ -50,6 +63,39 @@ export class ShipSession {
     if (!this.ship.course && (typeof start === 'number' || !start.orbit)) {
       this.nav.plan(draft?.target ?? 'moon', draft?.drive ?? 1, draft?.longCoast);
     }
+  }
+
+  get berth() {
+    if (this.ship.phase === 'parked') return orbitalPort('earth', null);
+    if (this.ship.phase === 'arrived' && this.ship.course)
+      return orbitalPort(this.ship.reference.id, this.ship.course.slot);
+  }
+
+  private checkArrival() {
+    if (this.jobs.active && this.ship.phase === 'arrived')
+      this.jobs = recordWork(this.jobs, { kind: 'dock', world: this.ship.reference.id, fleet: this.fleet });
+  }
+
+  accept(offer: Offer) {
+    const berth = this.berth;
+    if (!berth || this.nav.forecasting || !facilitiesFor(berth.id).some((p) => p.slot === offer.issuer.slot))
+      return false;
+    const next = acceptJob(this.jobs, offer, berth.id);
+    if (next === this.jobs) return false;
+    this.jobs = next;
+    return true;
+  }
+
+  claim() {
+    const next = settleJob(this.jobs, this.fleet);
+    if (!next) return false;
+    this.jobs = next.jobs;
+    this.fleet = next.fleet;
+    return true;
+  }
+
+  abandon() {
+    if (assignment(this.jobs)?.next) this.jobs = { ...this.jobs, active: undefined };
   }
 
   syncMarkets(now: number) {
@@ -77,7 +123,11 @@ export class ShipSession {
   }
 
   advanceShuttle(dt: number, id: Petrel = 0) {
+    const before = this.fleet.shuttles[id];
     this.fleet = advanceMission(this.fleet, id, dt, this.mining, this.ship.clock.elapsed);
+    const after = this.fleet.shuttles[id];
+    if (this.jobs.active && before.job && before.job.order !== after.job?.order && this.berth)
+      this.jobs = recordWork(this.jobs, { kind: 'shuttle', world: this.berth.id, before, after, fleet: this.fleet });
   }
 
   private reservedRig(site: string) {
@@ -87,16 +137,17 @@ export class ShipSession {
   mine(action: MiningAction) {
     const site = this.dockedMine();
     if (site && action === 'sell' && this.reservedRig(site.id)) return false;
-    const previous = miningCredits(this.mining);
+    const sold = site ? (this.mining[site.id]?.sold ?? 0) : 0;
     if (!site || !operate(this.mining, site, this.ship.clock.elapsed, action)) return false;
     if (action === 'sell') {
-      const change = miningCredits(this.mining) - previous;
+      const kg = this.mining[site.id]!.sold - sold;
+      this.jobs = recordWork(this.jobs, { kind: 'mine', world: site.id, kg });
       this.fleet = {
         ...this.fleet,
         exchange: recordEntry(this.fleet.exchange, {
           kind: 'Mining',
-          text: site.name + ' · ' + change / site.bid + ' kg ' + site.ore.toLowerCase() + ' · local sale',
-          change,
+          text: site.name + ' · ' + kg + ' kg ' + site.ore.toLowerCase() + ' · local sale',
+          change: kg * site.bid,
         }),
       };
     }
@@ -106,10 +157,14 @@ export class ShipSession {
 
   snapshot() {
     const site = this.dockedMine();
+    const balance = account(this.fleet, this.mining).balance;
     return {
+      jobs: this.jobs,
+      berth: this.berth,
+      credits: balance,
       mine: site && {
         ...survey(this.mining, site, this.ship.clock.elapsed),
-        credits: account(this.fleet, this.mining).balance,
+        credits: balance,
         reserved: this.reservedRig(site.id),
       },
       ...this.ports.snapshot(this.nav.snapshot()),
@@ -150,7 +205,9 @@ export class ShipSession {
       this.effectiveRate = nav.advancePreview(step, previewRate) / seconds;
     } else {
       const before = ship.clock.elapsed;
+      const departed = ship.phase !== 'arrived';
       catchUpShip(ship, seconds, cinematic);
+      if (departed) this.checkArrival();
       this.effectiveRate = (ship.clock.elapsed - before) / seconds;
     }
   }

@@ -379,6 +379,9 @@ export function DispatchPanel(props: {
           )}
         </For>
       </div>
+      <button class="jb-link" onClick={() => props.shuttle.jobs()}>
+        <Glyph name="jobs" /> {props.shuttle.mission ?? 'Station job board'} <Glyph name="right" />
+      </button>
       <Show when={props.bridge}>
         <button class="pf-other" onClick={() => props.shuttle.inspect(tab() === 'Cargo hold')}>
           {tab() === 'Cargo hold' ? 'Inspect cargo hold' : 'Watch ' + callSign(props.shuttle.id)}{' '}
