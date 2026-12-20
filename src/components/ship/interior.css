@@ -235,3 +235,14 @@
  .ai-mine small {font-size:10px}
  .ai-facility .ai-info:has(.ai-mine)>p:first-of-type {display:none}
 }
+.ai-outposts .ai-strip { flex-wrap:wrap; margin:14px 0 10px; }
+.ai-outposts .ai-strip button { flex:1 1 28%; }
+.ai-outposts .ai-strip:has(button:nth-child(4):last-child) button { flex-basis:22%; }
+.ai-outposts .ai-playback time { min-width:72px; text-align:right; }
+.ai-outposts .ai-stamp { padding:7px 10px; background:#051224de; border-radius:5px; }
+@media(max-width:760px),(max-height:700px) {
+  .ai-outposts .ai-info>small { display:none; }
+  .ai-outposts .ai-strip { margin:6px 0; }
+  .ai-outposts .ai-strip button { min-height:28px; }
+  .ai-outposts .ai-stamp { top:10px; left:10px; font-size:10px; }
+}

@@ -18,6 +18,8 @@ export class OrbitInput {
   maxDistance = 1e12;
   /** Cameras with an explicit rotation can orbit all the way to the pole. */
   minPolar = 0.04;
+  /** Surface views stop at the local horizon. */
+  maxPolar = Math.PI - 0.04;
   /** Bumped whenever the user zooms, so automatic framing knows to let go. */
   zoomGeneration = 0;
   /** Manual rotation releases any bearing lock owned by the view. */
@@ -67,14 +69,14 @@ export class OrbitInput {
   /** Jump straight to a viewing direction, with no easing. */
   setAngles(azimuth: number, polar: number): void {
     this.azimuth = this.targetAzimuth = azimuth;
-    this.polar = this.targetPolar = Math.min(Math.PI - 0.04, Math.max(this.minPolar, polar));
+    this.polar = this.targetPolar = Math.min(this.maxPolar, Math.max(this.minPolar, polar));
   }
 
   /** Ease back to a bearing by the shortest arc, including after several turns. */
   turnTo(azimuth: number, polar: number): void {
     const delta = azimuth - this.azimuth;
     this.targetAzimuth = this.azimuth + Math.atan2(Math.sin(delta), Math.cos(delta));
-    this.targetPolar = Math.min(Math.PI - 0.04, Math.max(this.minPolar, polar));
+    this.targetPolar = Math.min(this.maxPolar, Math.max(this.minPolar, polar));
     this.wake();
   }
 
@@ -125,7 +127,7 @@ export class OrbitInput {
   private rotate(dx: number, dy: number): void {
     this.rotationGeneration++;
     this.targetAzimuth += dx * 0.0055;
-    this.targetPolar = Math.min(Math.PI - 0.04, Math.max(this.minPolar, this.targetPolar - dy * 0.0055));
+    this.targetPolar = Math.min(this.maxPolar, Math.max(this.minPolar, this.targetPolar - dy * 0.0055));
     this.wake();
   }
 

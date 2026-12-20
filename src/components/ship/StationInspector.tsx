@@ -1,4 +1,5 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import { atWorld, type Site } from '~/engine/outposts/catalog';
 import { miningBerth, shiftAt, shiftSeconds, shiftViews, workboats, type ShiftView } from '~/engine/mining-shift';
 import { beltSite } from '~/lib/flight/ship-belt';
 import { binCapacity, type Survey } from '~/lib/flight/ship-mining';
@@ -22,6 +23,7 @@ import type { stationView } from '~/engine/station-view';
 
 export function StationInspector(props: {
   port: OrbitalContact;
+  visit: (site: Site) => void;
   status: DeckStatus;
   mine?: Survey;
   workboat: ShiftView;
@@ -544,6 +546,19 @@ export function StationInspector(props: {
           </Show>
         </div>
         <div class="ai-list" ref={list} aria-label="Ships and stations">
+          <Show when={!capital() && atWorld(host())}>
+            {(site) => (
+              <button onClick={() => props.visit(site())} style={{ '--row-accent': 'var(--cyan)' }}>
+                <b>
+                  <Glyph name="radar" size={17} />
+                </b>
+                <span>
+                  Visit {site().name}
+                  <small>Bases &amp; ports</small>
+                </span>
+              </button>
+            )}
+          </Show>
           <For each={contacts()}>
             {(ship) => (
               <button

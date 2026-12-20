@@ -1,5 +1,7 @@
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
+import { OutpostExplorer } from './OutpostExplorer';
+import { sites, type Site } from '~/engine/outposts/catalog';
 import { StationInspector } from './StationInspector';
 import { shiftViews, type ShiftView } from '~/engine/mining-shift';
 import { facilityKey, facilitiesFor } from '~/engine/facilities';
@@ -174,6 +176,13 @@ export function ShipDeck() {
   const earthFleet = fleetFor('earth');
   const [refit, setRefit] = createSignal<OrbitalContact>();
   const [facility, setFacility] = createSignal<OrbitalContact>();
+  const [outpost, setOutpost] = createSignal<Site>();
+  function visit(site?: Site) {
+    setOutpost(site);
+    setPanel(false);
+    if (!site && !facility()) canvas.focus({ preventScroll: true });
+    wake();
+  }
   const [inside, setInside] = createSignal<InteriorFocus>();
   const [flights, setFlights] = createSignal(initialFlights());
   const [departure, setDeparture] = createSignal<{ course: Course; view: ReturnType<typeof mode> }>();
@@ -822,6 +831,7 @@ export function ShipDeck() {
         systemsOpen() ||
         resetDialog?.open ||
         mineOpen() ||
+        outpost() ||
         facility() ||
         inside() ||
         watching() ||
@@ -901,7 +911,7 @@ export function ShipDeck() {
         if (detailsOpen() && !event.target.closest('.sd-console, .sd-reset-dialog')) setDetailsOpen(false);
       }}
       data-watching={!!watching() || !!exercise() || !!strike()}
-      data-aboard={!!inside() || !!facility()}
+      data-aboard={!!inside() || !!facility() || !!outpost()}
       data-menu={menuOpen()}
       data-focus={focused()}
       data-folded={folded()}
@@ -1017,8 +1027,21 @@ export function ShipDeck() {
           />
         )}
       </Show>
-      <Show when={!!facility()}>
+      <Show when={outpost()}>
+        {(site) => (
+          <OutpostExplorer
+            initial={site()}
+            status={s()}
+            back={facility() ? 'Facilities' : localView() ? 'Local orbits' : 'Aurora'}
+            exit={() => visit()}
+            mount={mountInterior}
+            wake={wake}
+          />
+        )}
+      </Show>
+      <Show when={!!facility() && !outpost()}>
         <StationInspector
+          visit={visit}
           wing={plant().wing}
           berthed={canLaunch()}
           secured={secured(flights(), 'eagles')}
@@ -1087,8 +1110,8 @@ export function ShipDeck() {
       <canvas
         ref={(el) => (canvas = el)}
         class="sd-space"
-        tabindex={strike() || exercise() || facility() || inside() || watching() ? -1 : 0}
-        aria-hidden={strike() || exercise() || facility() || inside() || watching() ? 'true' : undefined}
+        tabindex={strike() || exercise() || outpost() || facility() || inside() || watching() ? -1 : 0}
+        aria-hidden={strike() || exercise() || outpost() || facility() || inside() || watching() ? 'true' : undefined}
         aria-label={
           solar()
             ? 'Inner Solar view. Drag to orbit, zoom in for Local orbits, or select a reachable port.'
@@ -1106,7 +1129,7 @@ export function ShipDeck() {
       <div class="sd-window" ref={(el) => (frame = el)}>
         <canvas class="sd-scope" ref={(el) => (scope = el)} aria-hidden="true" />
         <Show when={snapshot() && localView()}>
-          <LocalOrbits surface={surface()} status={s()} host={host()} focus={focusHost} />
+          <LocalOrbits surface={surface()} status={s()} host={host()} focus={focusHost} visit={visit} />
         </Show>
         <Show when={snapshot() && navigating()}>
           <TransferTelemetry
@@ -1496,6 +1519,9 @@ export function ShipDeck() {
                     >
                       <Glyph name="focus" size={16} /> Inspect bays
                       <span>B deck</span>
+                    </button>
+                    <button onClick={() => visit(sites[0])}>
+                      <Glyph name="radar" size={16} /> Bases &amp; ports <span>{sites.length} sites</span>
                     </button>
                     <button onClick={() => showSystems()}>
                       <Glyph name="layers" size={16} /> Ship systems{' '}
