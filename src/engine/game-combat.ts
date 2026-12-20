@@ -1,0 +1,265 @@
+import {
+  AdditiveBlending,
+  BufferGeometry,
+  Float32BufferAttribute,
+  Group,
+  Line,
+  LineBasicMaterial,
+  Mesh,
+  Sprite,
+  SpriteMaterial,
+  Vector3,
+  type Material,
+} from 'three';
+import { fighterScale, incoming, raiderClass, shieldTime, type Battle, type Round } from '~/lib/game/combat';
+import { ports, type Patrol } from '~/lib/game/patrol';
+import { flak } from './aurora/exercise';
+import { flakTemplate } from './aurora/flak';
+import { interceptorGeometry } from './aurora/interceptors';
+import { projectile } from './aurora/ordnance';
+import { combatGlow, rangeEffects } from './aurora/range-effects';
+import { fieldPoint, makeField } from './aurora/shield-field';
+import { ramp } from './aurora/sortie';
+import { arsenal } from './fleet-arsenal';
+
+type Point = { x: number; y: number };
+function place(root: Group, p: Point) {
+  root.position.set(p.x - 50, 50 - p.y, 0);
+}
+
+// A short fading contrail sampled by simulation time, independent of frame rate.
+function contrail() {
+  const count = 15;
+  const geometry = new BufferGeometry();
+  const points = new Float32BufferAttribute(new Float32Array(count * 3), 3);
+  const colors = new Float32BufferAttribute(new Float32Array(count * 3), 3);
+  for (let i = 0; i < count; i++) {
+    const a = (1 - i / count) ** 2;
+    colors.setXYZ(i, a * 0.25, a, a);
+  }
+  geometry.setAttribute('position', points);
+  geometry.setAttribute('color', colors);
+  const line = new Line(
+    geometry,
+    new LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  line.frustumCulled = false;
+  let last = -1;
+  return {
+    line,
+    update(position: Vector3, age: number) {
+      if (age < last || age - last > 0.15) {
+        for (let i = 1; i < count; i++) points.setXYZ(i, position.x, position.y, 0);
+        last = age;
+      } else if (age - last > 0.04) {
+        points.array.copyWithin(3, 0, (count - 1) * 3);
+        last = age;
+      }
+      points.setXYZ(0, position.x, position.y, 0);
+      points.needsUpdate = true;
+    },
+  };
+}
+
+export function gameCombat(ship: Group, eagle: BufferGeometry, material: Material) {
+  const root = new Group();
+  const field = makeField();
+  ship.add(field.mesh);
+  const dot = combatGlow();
+  const effects = rangeEffects(dot, material);
+  const exhaust = (color: number) =>
+    new SpriteMaterial({ color, map: dot, blending: AdditiveBlending, depthWrite: false });
+  const jets = exhaust(0x35faff);
+  function group() {
+    const g = new Group();
+    root.add(g);
+    return g;
+  }
+  const wing = [0, 1].map(() => {
+    const craft = group();
+    craft.add(new Mesh(eagle, material));
+    for (const y of [-1.72, 1.72]) {
+      const lamp = new Sprite(jets);
+      lamp.position.set(-7, y, 0);
+      lamp.scale.setScalar(8);
+      craft.add(lamp);
+    }
+    const trail = contrail();
+    root.add(trail.line);
+    return { craft, trail };
+  });
+
+  const spread = flakTemplate();
+  function bolt(color: number, kind: 'rail' | 'plasma' | 'pulse', width: number, canister = false) {
+    const gun = group();
+    const update = effects.shot(gun, color, kind);
+    const spray = canister ? spread() : undefined;
+    if (spray) gun.add(spray);
+    function fire(from: Point, to: Point, age: number, travel: number) {
+      gun.visible = true;
+      place(gun, from);
+      const x = to.x - from.x,
+        y = from.y - to.y;
+      gun.rotation.z = Math.atan2(y, x) - Math.PI / 2;
+      const reach = Math.hypot(x, y);
+      if (!spray) return update(age, travel, reach, width);
+      const split = (reach * flak.reach) / (flak.reach + flak.fan);
+      update(age, flak.split, split, width);
+      spray.visible = age > flak.split;
+      const t = (age - flak.split) / (travel - flak.split);
+      spray.position.y = split;
+      spray.scale.set(t, t * (reach - split), t);
+      spray.rotation.y = t * 1.6;
+    }
+    return { gun, fire };
+  }
+  const enemies = { corinari: interceptorGeometry('corinari'), takaran: interceptorGeometry('takaran') };
+  const raiders = Array.from({ length: Math.max(...ports.map((p) => p.enemies)) }, (_, i) => {
+    const model = raiderClass(i);
+    const strike = arsenal[model];
+    const mesh = new Mesh(enemies[model], material);
+    mesh.scale.setScalar(model === 'takaran' ? 0.63 : 0.55);
+    root.add(mesh);
+    const burst = effects.target(root, 1.65);
+    const incomingShot = bolt(model === 'takaran' ? 0xff3973 : strike.color, strike.bolt, 0.44);
+    const counter = bolt(0x67ffb1, 'pulse', 0.42, model === 'takaran');
+    return { mesh, burst, incomingShot, counter };
+  });
+  const guns = {
+    rail: bolt(0x51dfff, 'rail', 0.52),
+    plasma: bolt(0xb179ff, 'plasma', 0.85),
+    eagle: wing.map(() => bolt(arsenal.eagle.color, arsenal.eagle.bolt, 0.34)),
+  };
+  const missile = projectile(true),
+    torpedo = projectile(false);
+  const flame = exhaust(0xff9f37);
+  const launchers = Array.from({ length: 3 }, () => {
+    const rocket = group();
+    const body = new Mesh(missile, material);
+    const lamp = new Sprite(flame);
+    lamp.position.z = -4;
+    lamp.scale.setScalar(12);
+    rocket.add(body, lamp);
+    const tail = Array.from({ length: 10 }, () => {
+      const spark = new Sprite(flame);
+      root.add(spark);
+      return spark;
+    });
+    const forward = new Vector3(0, 0, 1),
+      tangent = new Vector3();
+    return (shot: Round | undefined, b: Battle) => {
+      rocket.visible = !!shot && shot.age >= 0;
+      for (const spark of tail) spark.visible = rocket.visible;
+      if (!shot || !rocket.visible) return;
+      const heavy = shot.kind === 'torpedo';
+      body.geometry = heavy ? torpedo : missile;
+      rocket.scale.setScalar(heavy ? 0.65 : 0.45);
+      const target = b.contacts[shot.target];
+      const x = target.x - 50,
+        y = 50 - target.y;
+      const arc = (target.id % 2 ? -1 : 1) * (heavy ? 0.19 : 0.32);
+      const t = shot.age / shot.travel;
+      function path(u: number, out: Vector3) {
+        const bend = Math.sin(Math.PI * u) * arc;
+        return out.set(x * u - y * bend, y * u + x * bend, 1);
+      }
+      path(t, rocket.position);
+      path(t + 0.01, tangent)
+        .sub(rocket.position)
+        .normalize();
+      rocket.quaternion.setFromUnitVectors(forward, tangent);
+      tail.forEach((s, i) => {
+        path(Math.max(0, t - 0.045 - i * 0.017), s.position);
+        s.scale.setScalar((heavy ? 3.2 : 2.4) * (1 - i / tail.length));
+      });
+    };
+  });
+
+  const ripple = new Vector3();
+  function draw(p: Patrol, active: boolean, size: number, y: number, still: boolean) {
+    root.visible = active && p.phase === 'combat';
+    field.mesh.visible = root.visible && p.shields > 0;
+    if (!root.visible) return;
+    root.position.y = y;
+    root.scale.setScalar(size / 100);
+    field.uniforms.clock.value = still ? 0 : p.time;
+    field.uniforms.charge.value = p.shields / 100;
+    field.uniforms.deploy.value = still ? 1 : ramp(p.time, 0, 0.6);
+    field.uniforms.emphasis.value = shieldTime(p) ? 2 : 0;
+    for (const hit of field.hits) hit.w = -1;
+    raiders.forEach(({ mesh, burst, incomingShot, counter }, i) => {
+      const c = p.contacts[i];
+      mesh.visible = !!c?.health;
+      burst.root.visible = false;
+      incomingShot.gun.visible = counter.gun.visible = false;
+      if (!c) return;
+      mesh.position.set(c.x - 50, 50 - c.y, 0);
+      mesh.rotation.set(still ? 0 : 0.25 * Math.sin(i + p.time), 0, Math.PI - c.a, 'ZYX');
+      place(burst.root, c);
+      burst.root.scale.setScalar(c.health ? 1.1 : 2.45);
+      burst.update(p.time - c.hitAt, 0, c.health ? 0.4 : 0.78);
+      // Map the attack bearing onto Aurora's local +X keel / +Y port frame.
+      fieldPoint(-126 * Math.sin(c.a), Math.cos(c.a) > 0 ? 0.45 : Math.PI - 0.45, ripple);
+      if (c.health && c.firesIn <= incoming) {
+        incomingShot.fire(c, { x: 50 - ripple.y * 0.1, y: 50 - ripple.x * 0.1 }, incoming - c.firesIn, incoming);
+      }
+      if (p.time - c.firedAt < 2.65) field.hits[i].set(ripple.x, ripple.y, ripple.z, p.time - c.firedAt);
+    });
+    wing.forEach(({ craft, trail }, i) => {
+      const f = p.wing[i];
+      const scale = f && fighterScale(f, p);
+      craft.visible = !!scale;
+      trail.line.visible = craft.visible && !still;
+      if (!craft.visible) return;
+      place(craft, f);
+      craft.position.z = 5;
+      craft.rotation.set(still ? 0 : f.bank, 0, -f.angle, 'ZYX');
+      craft.scale.setScalar(scale * 0.44);
+      if (!still) trail.update(craft.position, f.age);
+    });
+    guns.rail.gun.visible = guns.plasma.gun.visible = false;
+    for (const mount of guns.eagle) mount.gun.visible = false;
+    let fighter = 0,
+      missile = 0;
+    for (const shot of p.rounds) {
+      const { kind, from, target, age, travel } = shot;
+      if (kind === 'missile' || kind === 'torpedo') {
+        launchers[missile++](shot, p);
+        continue;
+      }
+      const mount =
+        kind === 'eagle'
+          ? guns.eagle[fighter++]
+          : kind === 'defense' || kind === 'flak'
+            ? raiders[target].counter
+            : guns[kind];
+      mount.fire(from, p.contacts[target], age, travel);
+    }
+    for (; missile < launchers.length; missile++) launchers[missile](undefined, p);
+  }
+  return {
+    draw,
+    root,
+    dispose() {
+      const resources = new Set<BufferGeometry | Material>([
+        missile,
+        torpedo,
+        field.mesh.geometry,
+        field.mesh.material,
+      ]);
+      root.traverse((item) => {
+        if (item instanceof Mesh || item instanceof Line) resources.add(item.geometry);
+        if (item instanceof Mesh || item instanceof Line || item instanceof Sprite) resources.add(item.material);
+      });
+      resources.delete(eagle);
+      resources.delete(material);
+      resources.forEach((r) => r.dispose());
+      dot.dispose();
+    },
+  };
+}
