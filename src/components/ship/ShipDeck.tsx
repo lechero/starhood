@@ -43,6 +43,19 @@ import {
 import type { Shot } from '~/engine/aurora/flight-camera';
 import type { OrbitInput } from '~/engine/camera';
 import { training, drillDuration, type Exercise } from '~/engine/aurora/exercise';
+import { SystemsConsole } from './SystemsConsole';
+import {
+  advanceGrid,
+  check,
+  departureHold,
+  distribute,
+  initialGrid,
+  type Grid,
+  type Hold,
+} from '~/lib/flight/aurora/grid';
+import type { SystemId } from '~/lib/flight/aurora/manifest';
+import { activeLoads, flightHold, weaponHold } from '~/engine/aurora/systems';
+import { type Weapon } from '~/engine/aurora/exercise';
 import { FlightOperations, WeaponsDrill } from './FlightOperations';
 import { InteriorExplorer } from './InteriorExplorer';
 import { LocalOrbits } from './LocalOrbits';
@@ -157,6 +170,8 @@ export function ShipDeck() {
   const [flights, setFlights] = createSignal(initialFlights());
   const [departure, setDeparture] = createSignal<{ course: Course; view: ReturnType<typeof mode> }>();
   const [exercise, setExercise] = createSignal<Exercise>();
+  const [plant, setPlant] = createSignal(initialGrid());
+  const [systemsOpen, setSystemsOpen] = createSignal<{ id: SystemId; notice?: string }>();
   const [watching, setWatching] = createSignal<Craft>();
   const [shot, setShot] = createSignal<Shot>('Track');
   const [rate, setPlaybackRate] = createSignal(1);
@@ -172,6 +187,41 @@ export function ShipDeck() {
   const s = () => snapshot()!;
   const [preview, setPreview] = createSignal(false);
   const canLaunch = () => !preview() && !departure() && atBerth(s().phase);
+  const loads = createMemo(
+    () =>
+      activeLoads(
+        flights(),
+        snapshot()?.preview ? 0 : (snapshot()?.burn ?? 0),
+        exercise() && exercise()!.time < drillDuration ? exercise()!.weapon : undefined,
+      ),
+    {
+      equals: (a, b) => a.burn === b.burn && a.weapon === b.weapon && a.eagles === b.eagles && a.petrels === b.petrels,
+    },
+  );
+  const grid = createMemo(() => distribute(plant(), loads()));
+  function showSystems(id: SystemId = 'r1', notice?: string) {
+    setPanel(false);
+    setMineOpen(false);
+    setSystemsOpen({ id, notice });
+  }
+  function blocked(hold?: Hold) {
+    if (!hold) return false;
+    if (watching() || exercise()) exitWatch();
+    showSystems(hold.id, hold.reason);
+    return true;
+  }
+  function updatePlant(next: Grid, persist = true) {
+    session.systems = next;
+    setPlant(next);
+    if (persist) store.write(session, atMs);
+    wake();
+  }
+  function preflight(burn: number) {
+    const hold = departureHold(plant(), burn);
+    if (hold) return hold;
+    const recover = { eagles: !secured(flights(), 'eagles'), petrels: !secured(flights(), 'petrels') };
+    if (recover.eagles || recover.petrels) return flightHold(plant(), recover, recover.eagles ? 'eagles' : 'petrels');
+  }
   const planning = () => s().planning && !preview();
   const docked = () => !s().planning && s().phase === 'arrived';
   const parked = () => !s().planning && s().phase === 'parked';
@@ -293,6 +343,7 @@ export function ShipDeck() {
   }
   function dispatch(craft: Craft) {
     if (!canLaunch()) return;
+    if (blocked(flightHold(plant(), loads(), craft))) return;
     const flight = flights()[craft];
     setPanel(false);
     if (!watching()) {
@@ -303,13 +354,14 @@ export function ShipDeck() {
     changeFlight(craft, dispatchFlight(flight, craft, matchMedia('(prefers-reduced-motion: reduce)').matches));
   }
   function changeExercise(play: Exercise) {
+    if (blocked(weaponHold(plant(), loads(), play.weapon))) return;
     setExercise(play);
     wake();
   }
-  function drill() {
+  function drill(weapon: Weapon = 'Railguns') {
     setPlaybackRate(1);
     setPanel(false);
-    changeExercise(training('Railguns', matchMedia('(prefers-reduced-motion: reduce)').matches));
+    changeExercise(training(weapon, matchMedia('(prefers-reduced-motion: reduce)').matches));
   }
   function mountTracker(input?: OrbitInput) {
     tracker = input;
@@ -423,6 +475,7 @@ export function ShipDeck() {
         tracks: tracks(),
         assist: panel() === 'assist' ? assist() : undefined,
         // The rehearsal uses a clear range without changing the live deck.
+        systems: grid(),
         flights: play || preview() || !atBerth(current.phase) ? securedFlights : fleet,
         exercise: play && tracker ? { play, input: tracker } : undefined,
         watch: craft && tracker ? { craft, shot: shot(), input: tracker } : undefined,
@@ -516,6 +569,7 @@ export function ShipDeck() {
   function execute() {
     const course = s().course;
     if (departure() || !course || course !== session.nav.course) return;
+    if (blocked(preflight(course.drive))) return;
     if (readyToDepart(flights()) || fallback() || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       depart(course, securedFlights);
       return;
@@ -600,10 +654,12 @@ export function ShipDeck() {
   }
   function operateRig(action: MiningAction) {
     settle();
+    if (blocked(check(grid(), ['cargo']))) return;
     session.mine(action);
     refresh();
   }
   function refuel() {
+    if (blocked(check(grid(), ['dock', 'feed']))) return;
     session.nav.refuel();
     refresh();
   }
@@ -614,6 +670,7 @@ export function ShipDeck() {
     if (!fresh) return;
     session.nav.stopWorker();
     session = fresh;
+    setPlant(session.systems);
     atMs = now;
     last = 0;
     setReference(undefined);
@@ -656,6 +713,21 @@ export function ShipDeck() {
   onSettled(() => {
     atMs = Date.now();
     session = store.open(navigationUpdated, atMs);
+    setPlant(session.systems);
+    // Equipment ticks even while the course is held at the dock.
+    const watch = window.setInterval(() => {
+      if (document.hidden) return;
+      const old = plant();
+      const next = advanceGrid(old, grid(), 0.25);
+      if (next !== old)
+        updatePlant(
+          next,
+          old.charging !== next.charging ||
+            old.repair !== next.repair ||
+            Math.floor(old.shield / 10) !== Math.floor(next.shield / 10) ||
+            Math.floor(old.oxygen / 10) !== Math.floor(next.oxygen / 10),
+        );
+    }, 250);
     if (session.ship.phase !== 'parked') setFlights(securedFlights);
     if (session.cinematic) setMode('cinematic');
     publish();
@@ -690,7 +762,8 @@ export function ShipDeck() {
         if (!dead) setFallback(true);
       });
     const key = (event: KeyboardEvent) => {
-      if (resetDialog?.open || mineOpen() || facility() || inside() || watching() || exercise()) return;
+      if (systemsOpen() || resetDialog?.open || mineOpen() || facility() || inside() || watching() || exercise())
+        return;
       if (
         event.code === 'KeyF' &&
         !event.repeat &&
@@ -735,6 +808,7 @@ export function ShipDeck() {
     window.addEventListener('pageshow', wake);
     return () => {
       dead = true;
+      window.clearInterval(watch);
       document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('pagehide', checkpoint);
       window.removeEventListener('pageshow', wake);
@@ -778,8 +852,44 @@ export function ShipDeck() {
       data-navigation={navigating()}
       data-rendezvous={inspecting()}
     >
+      <Show when={systemsOpen()}>
+        {(request) => (
+          <SystemsConsole
+            state={plant()}
+            grid={grid()}
+            start={request().id}
+            notice={request().notice}
+            speed={s().speed}
+            heading={s().heading}
+            transit={atBerth(s().phase) ? undefined : (s().route[s().legIndex]?.course.drive ?? s().drive)}
+            locked={
+              preview()
+                ? 'Exit course preview to change the grid.'
+                : loads().eagles || loads().petrels
+                  ? 'Wait for flight operations to finish.'
+                  : undefined
+            }
+            update={updatePlant}
+            close={() => setSystemsOpen(undefined)}
+            inspect={(target) => {
+              setSystemsOpen(undefined);
+              camera('ship');
+              setFocused(false);
+              board(target);
+            }}
+            fire={(weapon) => {
+              setSystemsOpen(undefined);
+              board();
+              camera('ship');
+              setFocused(false);
+              drill(weapon);
+            }}
+          />
+        )}
+      </Show>
       <Show when={!!exercise()}>
         <WeaponsDrill
+          grid={grid()}
           play={exercise()!}
           docked={s().motion.dockFit > 0}
           change={changeExercise}
@@ -793,6 +903,7 @@ export function ShipDeck() {
       <Show when={watching()}>
         {(craft) => (
           <FlightOperations
+            grid={grid()}
             craft={craft()}
             shot={shot()}
             flights={flights()}
@@ -828,6 +939,8 @@ export function ShipDeck() {
           status={s()}
           flights={canLaunch() ? flights() : securedFlights}
           launchable={canLaunch()}
+          grid={grid()}
+          showSystems={showSystems}
           go={board}
           act={operate}
           wake={wake}
@@ -1025,6 +1138,17 @@ export function ShipDeck() {
               </span>{' '}
               {percent(s().fuel)}
             </div>
+            <button
+              class="sd-systems"
+              aria-label="Ship systems"
+              data-alert={!!grid().faults.length || !grid().air}
+              onClick={() => showSystems(grid().faults[0] ?? 'r1')}
+            >
+              <small>Systems</small>
+              {grid().faults.length
+                ? grid().faults.length + (grid().faults.length === 1 ? ' alert' : ' alerts')
+                : grid().used + ' PU'}
+            </button>
             <Show when={!speedView() && !courseView() && maneuver()}>
               {(reading) => (
                 <div
@@ -1247,7 +1371,13 @@ export function ShipDeck() {
                       <Glyph name="focus" size={16} /> Inspect bays
                       <span>B deck</span>
                     </button>
-                    <button onClick={drill}>
+                    <button onClick={() => showSystems()}>
+                      <Glyph name="layers" size={16} /> Ship systems{' '}
+                      <span>
+                        {grid().used} / {grid().capacity} PU
+                      </span>
+                    </button>
+                    <button onClick={() => drill()}>
                       <Glyph name="radar" size={16} /> Weapons drill
                       <span>Simulation</span>
                     </button>
@@ -1837,8 +1967,8 @@ export function ShipDeck() {
         >
           <h2 id="sd-reset-title">Reset Aurora’s flight?</h2>
           <p id="sd-reset-description">
-            This replaces your saved course, position, fuel and mining progress in this browser. Aurora will start in
-            Earth orbit with a full tank and a new course plotted to the Moon. This can’t be undone.
+            This replaces your saved course, position, fuel, systems and mining progress in this browser. Aurora will
+            start in Earth orbit with a full tank and a new course plotted to the Moon. This can’t be undone.
           </p>
           <div>
             <button class="sd-secondary" onClick={() => resetDialog.close()}>

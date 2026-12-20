@@ -1,6 +1,9 @@
 import { AdditiveBlending, Group, Mesh, Sprite, SpriteMaterial, type Texture } from 'three';
 import { bronze, black, gold, ice, silver, slate, steel, navy, HullBuilder } from '../mesh';
 import { driveOffsets, sides } from '../shell';
+import { illuminate } from '../power-lights';
+import { roomSystem } from '../systems';
+import type { Distribution } from '../../../lib/flight/aurora/grid';
 import { cabinMaterial } from './rooms';
 import { decks, engineSpaces } from './layout';
 
@@ -302,7 +305,7 @@ const whiteHot = 0xb6fcff;
 
 export function engineHall(dot: Texture) {
   const root = new Group();
-  const material = cabinMaterial();
+  const material = cabinMaterial(true);
   const shell = new Mesh(machinery(), material);
   const galleries = sides.map((side) => new Mesh(maintenanceGallery(side), material));
   root.add(shell, ...galleries);
@@ -316,11 +319,14 @@ export function engineHall(dot: Texture) {
   let seconds = 0;
   return {
     root,
-    update(dt: number, drive: number, reduced: boolean, cutSide: number) {
+    update(dt: number, drive: number, reduced: boolean, cutSide: number, grid?: Distribution) {
+      if (grid) illuminate(material, grid);
       for (const [i, wall] of galleries.entries()) wall.visible = sides[i] !== cutSide;
       if (!reduced) seconds += dt;
-      for (const [i, s] of halos.entries())
+      for (const [i, s] of halos.entries()) {
+        s.visible = !grid || grid.rows[roomSystem.get(cores[i].room.name)!].status === 'Online';
         s.scale.setScalar(12 + 4 * drive + (reduced ? 0 : 1.55 * Math.sin(seconds * 2 + i)));
+      }
     },
     dispose() {
       for (const wall of galleries) wall.geometry.dispose();

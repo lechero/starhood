@@ -1,0 +1,43 @@
+# Aurora systems on /ship
+
+Open **Systems** beside the fuel gauge, or **Decks → Bridge → Systems → Open power grid**. Select a row or a labeled region of the hull. The amber ring marks the control location. The room button takes you there. The system strip in each room takes you back to its circuit. Choose **Lore** to open the refit record and try an exercise tied to each reference. On small screens, switch between **Systems**, **Inspect**, **Drills** and **Lore**.
+
+## Which Aurora?
+
+This is a composite Explorer in the Sol sandbox. The series changes the hardware over time. Starhood keeps the eight visible Eagles, utility shuttles and projectile armament of its existing model and uses the later field and shield concepts. The ship is not tied to a single episode. This is a working collection of 48 circuits, not a claim to have inventoried every device in every novel.
+
+| Evidence | Decision in Starhood |
+| --- | --- |
+| The public synopsis of [episode 1, *Aurora: CV-01*](https://play.google.com/store/audiobooks/details/Ryk_Brown_Aurora_CV_01?id=AQAAAABriG-IFM) introduces the secret propulsion project. [Episode 7, *The Expanse*](https://books.google.com/books/about/Ep_7_The_Expanse.html?id=R5PHngEACAAJ) describes the repaired ship with additional technology. | The field manual separates the jump apparatus from the ordinary propellant drive. |
+| [Brown on Explorer refits and reactor assignments](https://frontierssaga.com/community/frontiers-saga-tech-talk/question-jump-drives-the-eapd-and-antimatter-power/) describes four antimatter plants, two backup fusion plants, paired jump systems and the charging constraint. The refit displaced the old linear FTL installation. | One active port and starboard pair. Each side needs storage and a generator. Only one bank can charge from a given main plant at once. Fusion supports ship services. The later double-pair capability discussed for Celestia is outside this fit. |
+| [Brown on jump geometry](https://frontierssaga.com/community/frontiers-saga-tech-talk/inconsistancy-that-bothers-me/) and the [tactical discussion](https://frontierssaga.com/community/general-discussion/military-tactics/paged/2/) describe velocity continuity and the hazard of intervening mass. | The test range checks the entire straight segment against a virtual planet, projects the displacement along the indicated heading and preserves entry speed. Both banks discharge together only after a clear test. |
+| [Brown on the origin of the hybrid shield](https://frontierssaga.com/community/frontiers-saga-tech-talk/jumping-inside-shields/) distinguishes the early Takaran energy defense from the later combination with captured Jung technology. | The hybrid layer stops more plasma than kinetic energy. Countermeasures and mini railguns intercept missiles before shields and armor absorb the remainder. |
+| [Official technical drawing](https://frontierssaga.com/aurora-technical-details/), [deck schematics](https://frontierssaga.com/aurora-ship-schematics/), [mount placement](https://frontierssaga.com/community/frontiers-saga-ship-designs/great-idea/) and [fighter alleys](https://frontierssaga.com/community/frontiers-saga-ship-designs/question-fighter-alleys/) | Four main quad mounts, sixteen mini railguns, torpedo tubes and a quad launcher have independent firing loads. The ship keeps its existing flight paths, berth clearance rules and representative wing. |
+
+Author answers and the official plans establish the hardware. The public book descriptions establish context. Reader proposals in the forums are not specifications. Starhood supplies the compartment assignments, support functions, balancing values, damage outcomes and times. The flight model retains its existing trajectories and propellant budget. Power units (PU) are relative game units with no conversion to watts.
+
+## Watch procedures
+
+- **Cruise** reconnects the normal equipment and places the two fusion generators on standby. The undamaged ship normally draws 232 of 400 PU at a quiet berth. At 3 G it draws 385 PU before any charging, weapons or repair demand.
+- **Battle** brings both backups online and frees power by taking the jump systems and selected workshops offline. Try a missile salvo with and without the mini railguns and countermeasures.
+- **Jump prep** frees power from weapons, defenses and lower-priority consumers and starts charging. It drops the shields. A long jump test costs 80% of each bank, leaving an escape reserve if both were full. A short hop costs 20%. The blocked path demonstrates why a clear endpoint alone is insufficient. Tests use a virtual corridor and leave the actual Sol position, flight clock, destination and fuel alone.
+- **Emergency** starts both backups and isolates nonessential loads and all four main plants. The emergency team can still make manual repairs during a total blackout. Select **Cruise** to return to the normal layout. Presets preserve accumulated damage.
+- **Damage control** applies persistent simulated hits at berth. **System fault** trips whichever circuit is selected. **Alerts** filters the directory. Repair damaged prerequisites first. Follow the **Needs** links to trace a fault. One team works at a time. Reassignment preserves progress.
+
+## Operating limits
+
+Generators report available supply. Consumers report actual draw and the power needed in the current state. Essential services run first, then any manually prioritized load and its dependencies, then the remaining consumers in priority order. A shed consumer draws zero and reconnects when enough power returns. A blocked one waits for an upstream service. Bank charging uses spare power last. Each active charger reserves 65 PU from a distinct, capable main reactor.
+
+Below 25% health a unit trips. Reactor output scales with integrity and halves after loss of cooling. The weakest motor limits thrust. Departure checks the selected peak burn, hull integrity, navigation, life support and any recoveries still needed. During transit the interlock rejects orders that would invalidate the committed burn. Previews never move the live craft. Flight operations, gunnery, mining orders and refueling check their own circuits.
+
+Repair and recharge run on the equipment clock while the page is visible, including while orbit is held. Time acceleration, course scrubbing and offline catch-up do not advance them. One repair team works at 2–12 health points per second depending on its support. Air failure draws down the emergency reserve. An exhausted reserve triggers a warning. The sandbox does not simulate crew fatalities.
+
+The local flight save carries breaker positions, damage, repair assignment, charge levels and the last six engineering events. Old saves start with the default grid. Resetting the flight also resets equipment. Living Sol careers remain separate.
+
+## Where to edit
+
+- [Equipment, references and dependencies](../src/lib/flight/aurora/manifest.ts)
+- [Grid allocation, damage, repairs and jump tests](../src/lib/flight/aurora/grid.ts)
+- [Room, station, battery and flight assignments](../src/engine/aurora/systems.ts)
+- [Control console](../src/components/ship/SystemsConsole.tsx) and [hull map](../src/components/ship/SystemsMap.tsx)
+- [Operating tests](../src/engine/aurora/systems.test.ts) and [save tests](../src/components/ship/ship-store.test.ts)

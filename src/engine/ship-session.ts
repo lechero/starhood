@@ -7,6 +7,7 @@ import { catchUpShip, restoreShip, type ShipSave } from '../lib/flight/ship-save
 import { beltSite } from '../lib/flight/ship-belt';
 import { operate, survey, type Mining, type MiningAction } from '../lib/flight/ship-mining';
 import { OrbitalPorts } from './ship-ports';
+import { initialGrid, type Grid } from '../lib/flight/aurora/grid';
 import { Navigation } from './guidance';
 
 export type ShipStatus = ReturnType<Navigation['snapshot']>;
@@ -19,12 +20,14 @@ export class ShipSession {
   effectiveRate = 0;
   readonly ship: FlightSimulation;
   readonly mining: Mining;
+  systems: Grid;
   readonly nav: Navigation;
   private readonly ports: OrbitalPorts;
 
   constructor(wake: () => void, start: number | ShipSave = jdFromUnixMs(Date.now()), nowMs = Date.now()) {
     this.ship = typeof start === 'number' ? new FlightSimulation(livingSol, 'earth', start) : restoreShip(start, nowMs);
     this.mining = typeof start === 'number' ? {} : structuredClone(start.mining ?? {});
+    this.systems = typeof start === 'number' || !start.systems ? initialGrid() : structuredClone(start.systems);
     this.ports = new OrbitalPorts(this.ship.epoch);
     const draft = typeof start === 'number' ? null : start.draft;
     this.cinematic = typeof start !== 'number' && !!start.cinematic;

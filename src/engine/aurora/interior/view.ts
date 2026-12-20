@@ -11,6 +11,9 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { Flights } from '../sortie';
+import { illuminate } from '../power-lights';
+import { roomSystem, seatSystem } from '../systems';
+import type { SystemId } from '../../../lib/flight/aurora/manifest';
 import { ZoomGesture } from '../../ship-zoom';
 import { OrbitInput } from '../../camera';
 import { shipOrbit } from '../../ship-transit';
@@ -355,6 +358,7 @@ export function interiorView(
     const open = (full && state.open) || (enteringHull && previousSection === undefined);
     vessel.root.visible = full || deck !== undefined || gallery || enteringHull;
     if (vessel.root.visible) {
+      if (state.data.grid) illuminate(vessel.hull.material, state.data.grid);
       vessel.show(deck ?? previousSection, open, gallery && !enteringHull);
       vessel.craft.update(state.flights, 0);
     }
@@ -362,7 +366,7 @@ export function interiorView(
     if (plant.root.visible) {
       const close = engine && engine.room.name !== 'Main engineering';
       const cutSide = close && Math.abs(camera.position.y) > 20 ? Math.sign(camera.position.y) : 0;
-      plant.update(dt, state.data.drive, reduced, cutSide);
+      plant.update(dt, state.data.drive, reduced, cutSide, state.data.grid);
     }
     bridge.root.visible = open || seated(f) || deck === 0;
     bridge.ceiling.visible = seat && travel > 0.8;
@@ -438,6 +442,10 @@ export function interiorView(
       ctx.fillText(name, cx, cy + 0.2);
     }
 
+    function condition(id: SystemId, normal: number) {
+      const r = state.data.grid?.rows[id];
+      return !r || r.status === 'Online' ? normal : r.online ? 0xffab5b : 0xff8279;
+    }
     if (full) {
       for (const [i, p] of landmarks.entries()) {
         if (compact && i > 2) continue;
@@ -455,7 +463,7 @@ export function interiorView(
           r.y,
           core ? 17.4 : 4,
           compact ? r.name.replace('Reactor ', 'R').replace('Drive ', 'D') : r.name,
-          core ? 0x74e9ff : 0xffbc66,
+          condition(roomSystem.get(r.name)!, core ? 0x74e9ff : 0xffbc66),
           core ? (r.y > 0 ? -36 : 25) : 26,
           true,
         );
@@ -469,13 +477,31 @@ export function interiorView(
         .map((r, i) => ({ r, i, rank: i === selected ? 1e6 : i === main ? 1e5 : r.w * r.h }))
         .sort((a, b) => b.rank - a.rank);
       for (const { r, i } of rooms)
-        label(i, r.x, r.y, roomFloor(d, r) + 1.55, r.name, d.color, 0, i === main || i === selected);
+        label(
+          i,
+          r.x,
+          r.y,
+          roomFloor(d, r) + 1.55,
+          r.name,
+          condition(roomSystem.get(r.name)!, d.color),
+          0,
+          i === main || i === selected,
+        );
     } else if (f.level === 'bridge') {
       const list = stations
         .map((st, i) => ({ i, st }))
         .sort((a, b) => Number(b.i === selected) - Number(a.i === selected));
       for (const { st, i } of list)
-        label(i, st.x, st.y, 1.42, compact || i > 7 ? st.code : st.name, st.color, -29, i === 0 || i === selected);
+        label(
+          i,
+          st.x,
+          st.y,
+          1.42,
+          compact || i > 7 ? st.code : st.name,
+          condition(seatSystem[st.code], st.color),
+          -29,
+          i === 0 || i === selected,
+        );
     }
     return moving || !!pending || travel < 1 || (!!engine && !reduced);
   };

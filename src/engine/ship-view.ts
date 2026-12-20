@@ -49,6 +49,8 @@ import { makeStation, stationScale } from './orbital-station';
 import type { InteriorFrame } from './aurora/interior/view';
 import { flightCamera, weaponCamera, type WeaponView, type Watch } from './aurora/flight-camera';
 import type { Flights } from './aurora/sortie';
+import { illuminate } from './aurora/power-lights';
+import type { Distribution } from '../lib/flight/aurora/grid';
 import { makeAurora } from './aurora';
 import { metresPerUnit } from './aurora/shell';
 import { createSky } from './sky';
@@ -449,6 +451,7 @@ export function shipView(
         grid: boolean;
         stars: boolean;
         rendezvous: boolean;
+        systems: Distribution;
         tracks: boolean;
         assist?: AssistSettings;
         flights: Flights;
@@ -614,6 +617,7 @@ export function shipView(
       // Keep the hull's true pitch at every scale.
       const capture = dockFit * (1 - blend);
       hullPose(heading, s.motion.pitch, ship.quaternion);
+      illuminate(aurora.hull.material, layers.systems);
       craft.update(layers.flights, 1 - blend);
       drill.update(layers.exercise?.play, dockFit > 0);
       const exhaustLength = (42 + 36 * s.burn) * (1 + 0.3 * film);

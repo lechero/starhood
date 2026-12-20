@@ -14,6 +14,7 @@ import {
   SRGBColorSpace,
   TextureLoader,
 } from 'three';
+import { seatSystem } from '../systems';
 import { planetMap } from '../../../lib/astro/planet-map';
 import { black, gold, HullBuilder, ice, navy, pearl, silver, slate, steel } from '../mesh';
 import { stations, type Station } from './layout';
@@ -52,7 +53,18 @@ function instrumentPanel(c: CanvasRenderingContext2D, st: Station, index: number
     c.lineTo(491, 54 + i * 25);
     c.stroke();
   }
-  const metrics = st.code.startsWith('COM') ? t.communications : t.metrics[st.action ?? 'preview'];
+  const circuit = t.grid?.rows[seatSystem[st.code]];
+  if (circuit && !circuit.online) {
+    c.fillStyle = '#ffb071';
+    c.font = 'bold 33px monospace';
+    c.fillText(circuit.status.toUpperCase(), 24, 132);
+    c.font = '20px monospace';
+    c.fillText(circuit.reason, 24, 176, 452);
+    c.restore();
+    return;
+  }
+  const metrics =
+    st.code === 'SYS' ? t.power : st.code.startsWith('COM') ? t.communications : t.metrics[st.action ?? 'preview'];
   for (const [j, [label, value]] of metrics.entries()) {
     c.fillStyle = '#a3bdd3';
     c.font = '16px monospace';

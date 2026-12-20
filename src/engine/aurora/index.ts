@@ -18,6 +18,7 @@ export function makeAurora(dot: Texture) {
   ship.add(hull, symbol, craft.root, drill.battery);
   return {
     ship,
+    hull,
     chart(small: boolean) {
       hull.visible = craft.root.visible = drill.battery.visible = !small;
       symbol.visible = small;

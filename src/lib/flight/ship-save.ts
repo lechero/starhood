@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { gridSchema, type Grid } from './aurora/grid';
 import { livingSol } from '../world/system';
 import { flightSystem, shipSite, beltSite } from './ship-belt';
 import { miningSchema, type Mining } from './ship-mining';
@@ -49,6 +50,7 @@ const schema = v.pipe(
   v.object({
     version: v.literal(1),
     mining: v.optional(miningSchema),
+    systems: v.optional(v.fallback(v.nullable(gridSchema), null)),
     epoch: v.pipe(finite, v.minValue(2400000), v.maxValue(2600000)),
     atMs: v.pipe(finite, v.minValue(0)),
     elapsed: seconds,
@@ -106,12 +108,14 @@ export function saveShip(
   atMs: number,
   cinematic = false,
   mining?: Mining,
+  systems?: Grid,
 ) {
   const { target, drive, longCoast } = settings;
   const { elapsed, rate, paused } = ship.clock;
   return JSON.stringify({
     version: 1,
     mining,
+    systems,
     epoch: ship.epoch,
     atMs,
     elapsed,
