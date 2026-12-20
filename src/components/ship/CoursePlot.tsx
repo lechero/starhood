@@ -1,4 +1,4 @@
-import { For, Show, createMemo } from 'solid-js';
+import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import type { ShipStatus } from '~/engine/ship-session';
 import { formatDistance } from '~/lib/astro/format';
@@ -10,14 +10,20 @@ import { subtract } from '~/lib/flight/propagator';
 
 const zero: Vec3 = [0, 0, 0];
 
-// Ecliptic projection. Rotate the departure-to-berth vector toward the right
-// and fit all three sampled tracks, keeping the axes at the same scale.
-function plot(c: Course) {
+// Fit all three tracks at one scale. Turn the flight toward the long axis
+// of the chart while keeping labels upright and readable on small screens.
+function plot(c: Course, viewport: { width: number; height: number }) {
+  const unit = Math.max(0.58, Math.min(1.05, Math.min(viewport.width, viewport.height) / 510));
+  const width = viewport.width / unit,
+    height = viewport.height / unit;
+  const usableX = Math.max(1, width - 190),
+    usableY = Math.max(1, height - 190);
+  const angle = Math.atan2(usableY, usableX);
   const local = [c.origin, c.target].every((id) => id === 'earth' || id === 'moon');
   const relative = (p: Vec3, i: number) => subtract(p, local ? c.earthPath[i] : zero);
   const route = c.samples.map((p, i) => relative(p.position, i));
   const [dx, dy] = subtract(route.at(-1)!, route[0]);
-  const theta = Math.atan2(dy, dx) - 0.24;
+  const theta = Math.atan2(dy, dx) - angle;
   const cos = Math.cos(theta),
     sin = Math.sin(theta);
   const rotate = ([x, y]: Vec3) => ({ x: x * cos + y * sin, y: x * sin - y * cos });
@@ -30,10 +36,10 @@ function plot(c: Course) {
     y = Math.min(...ys);
   const w = Math.max(...xs) - x,
     h = Math.max(...ys) - y;
-  const k = Math.min(780 / w, 320 / h);
+  const k = Math.min(usableX / w, usableY / h);
   const project = (v: Vec3) => {
     const p = rotate(v);
-    return { x: 500 + (p.x - x - w / 2) * k, y: 250 + (p.y - y - h / 2) * k };
+    return { x: width / 2 + (p.x - x - w / 2) * k, y: height / 2 + (p.y - y - h / 2) * k };
   };
   const path = (samples: Vec3[]) =>
     samples
@@ -43,6 +49,9 @@ function plot(c: Course) {
       })
       .join(' ');
   return {
+    width,
+    height,
+    heading: (-angle * 180) / Math.PI,
     local,
     project,
     route: path(route),
@@ -55,7 +64,17 @@ function plot(c: Course) {
 }
 
 export function CoursePlot(props: { status: ShipStatus; course: Course; select: (id: string) => void }) {
-  const chart = createMemo(() => plot(props.course));
+  let plotEl!: HTMLDivElement;
+  const [viewport, setViewport] = createSignal({ width: 1000, height: 500 });
+  onSettled(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width && height) setViewport({ width, height });
+    });
+    observer.observe(plotEl);
+    return () => observer.disconnect();
+  });
+  const chart = createMemo(() => plot(props.course, viewport()));
   const base = createMemo(() =>
     chart().local ? props.status.bodies.find((b) => b.body.id === 'earth')!.position : zero,
   );
@@ -75,7 +94,7 @@ export function CoursePlot(props: { status: ShipStatus; course: Course; select: 
       for (const { body, position } of props.status.bodies) {
         if (primary !== (body.id === props.course.origin || body.id === props.course.target)) continue;
         const { x, y } = point(position);
-        if (x < 55 || x > 945 || y < 62 || y > 439) continue;
+        if (x < 55 || x > chart().width - 55 || y < 62 || y > chart().height - 62) continue;
         if (!primary) {
           const option = props.status.options[body.id];
           if (!option || !('course' in option) || props.status.preview) continue;
@@ -88,8 +107,12 @@ export function CoursePlot(props: { status: ShipStatus; course: Course; select: 
   });
 
   return (
-    <div class="sd-plot">
-      <svg viewBox="0 0 1000 500" role="img" aria-label="Plotted course and moving orbital rendezvous">
+    <div class="sd-plot" ref={(el) => (plotEl = el)}>
+      <svg
+        viewBox={`0 0 ${chart().width} ${chart().height}`}
+        role="img"
+        aria-label="Plotted course and moving orbital rendezvous"
+      >
         <defs>
           <radialGradient id="sd-light" cx="30%" cy="24%" r="80%">
             <stop stop-color="white" stop-opacity=".55" />
@@ -130,12 +153,14 @@ export function CoursePlot(props: { status: ShipStatus; course: Course; select: 
         </For>
         <g transform={`translate(${ship().x} ${ship().y})`}>
           <circle r="20" fill="#0b2338" stroke="#78e6ff" stroke-width="2" />
-          <path d="M-10 -10L13 0 -10 10 -6 0Z" fill="#8feaff" transform="rotate(-14)" />
+          <path d="M-10 -10L13 0 -10 10 -6 0Z" fill="#8feaff" transform={`rotate(${chart().heading})`} />
         </g>
-        <path d="M50 458v8h100v-8" fill="none" stroke="white" />
-        <text x="50" y="448" fill="#afc7dc">
-          {chart().scale}
-        </text>
+        <g transform={`translate(36 ${chart().height - 35})`}>
+          <path d="M0 0v8h100v-8" fill="none" stroke="white" />
+          <text y="-10" fill="#afc7dc">
+            {chart().scale}
+          </text>
+        </g>
       </svg>
       <Show when={props.status.planning && !props.status.preview}>
         <For each={markers()} keyed={(m) => m.body.id}>
@@ -144,7 +169,7 @@ export function CoursePlot(props: { status: ShipStatus; course: Course; select: 
               <button
                 class="sd-map-hit"
                 aria-label={'Select ' + m().body.name}
-                style={{ left: m().x / 10 + '%', top: m().y / 5 + '%' }}
+                style={{ left: (100 * m().x) / chart().width + '%', top: (100 * m().y) / chart().height + '%' }}
                 onClick={() => props.select(m().body.id)}
               />
             </Show>

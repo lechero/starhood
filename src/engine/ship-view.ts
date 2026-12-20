@@ -337,6 +337,21 @@ export function shipView(
   const observer = new ResizeObserver(wake);
   observer.observe(canvas);
   observer.observe(frame);
+  // Measure only the controls that overlap the map. Canvas coordinates
+  // are CSS pixels relative to the centre, just like the tap targets.
+  function solarOverlays() {
+    const box = scope.getBoundingClientRect();
+    const controls = frame.parentElement!.querySelectorAll('.sd-id, .sd-radii, .sd-zoom, .sd-modes, .sd-open');
+    return Array.from(controls, (control) => {
+      const rect = control.getBoundingClientRect();
+      return {
+        x: rect.left - box.left + (rect.width - box.width) / 2,
+        y: rect.top - box.top + (rect.height - box.height) / 2,
+        w: rect.width,
+        h: rect.height,
+      };
+    }).filter(({ x, y, w, h }) => w && h && Math.abs(x) < (w + box.width) / 2 && Math.abs(y) < (h + box.height) / 2);
+  }
   let hits: MapHit[] = [];
   function hitAt(event: MouseEvent) {
     if (!hits.length) return;
@@ -380,7 +395,12 @@ export function shipView(
       wake();
     },
     zoomToShip,
-    zoom: (factor: number) => input.zoomBy(factor ** (mode === 'tactical' ? 3 : mode === 'solar' ? 2 : 1)),
+    zoom(factor: number) {
+      // One step between the planet overview and the full belt, in either direction.
+      const step = SOLAR_MAX / SOLAR_FIT;
+      if (mode === 'solar') input.zoomBy(factor > 1 ? step : 1 / step);
+      else input.zoomBy(mode === 'tactical' ? factor ** 3 : factor);
+    },
     fitRange(km = overview) {
       if (mode === 'tactical') input.zoomTo(km);
     },
@@ -388,7 +408,15 @@ export function shipView(
       s: ShipStatus,
       dt: number,
       cameraMode: ShipCamera,
-      layers: { linear: boolean; orbits: boolean; labels: boolean; grid: boolean; stars: boolean; rendezvous: boolean },
+      layers: {
+        linear: boolean;
+        orbits: boolean;
+        labels: boolean;
+        belt: boolean;
+        grid: boolean;
+        stars: boolean;
+        rendezvous: boolean;
+      },
     ) {
       const { linear, orbits, labels } = layers;
       const w = canvas.clientWidth,
@@ -438,8 +466,7 @@ export function shipView(
         smooth(linearMix),
       );
       const reach = next === 'solar' ? input.distance : solarDistance;
-      const solarRadius = Math.max(40, Math.min(scope.clientWidth, scope.clientHeight) / 2 - 10);
-      const solar = solarMix > 0 ? solarFrame(s, solarRadius, reach, dial.angle) : null;
+      const solar = solarMix > 0 ? solarFrame(s, scope.clientWidth, scope.clientHeight, reach, dial.angle) : null;
       const { polar, distance } = orbit;
       const flight = s.planning && !s.preview ? s.route[s.legIndex]?.course : s.course;
       // Move from the last displayed shot into a preview or back to orbit.
@@ -499,7 +526,7 @@ export function shipView(
       }
       camera.position.set(0, 0, r).applyQuaternion(camera.quaternion);
       sky.group.position.copy(camera.position);
-      sky.setOpacity(layers.stars ? 1 - 0.48 * blend : blend * 0.52);
+      sky.setOpacity((layers.stars ? 1 - 0.48 * blend : blend * 0.52) + 0.32 * blend * solarMix);
       grid.visible = layers.grid && blend < 1;
       grid.material.uniforms.opacity.value = 0.76 * (1 - blend);
       camera.updateMatrixWorld();
@@ -517,7 +544,7 @@ export function shipView(
         }
         if (solar && solarMix > 0.75) {
           ctx.globalAlpha = 4 * solarMix - 3;
-          const markers = drawSolar(ctx, solar, s, orbits, labels);
+          const markers = drawSolar(ctx, solar, s, orbits, labels, layers.belt, solarOverlays());
           if (solarMix === 1 && s.planning && !s.preview)
             hits = markers.filter(({ id }) => {
               const option = s.options[id];

@@ -1,15 +1,7 @@
-.sd-menu, .sd-menu-shade, .sd-details { display: none; }
+.sd-menu-shade, .sd-details { display: none; }
 .sd-open-label { font-weight: inherit; }
 
 @media (max-width:950px), (max-height:600px) {
-  /* Leave the whole viewport to the flight deck. The orbital icon reveals
-     the normal site navigation without taking up a permanent row. */
-  body:has(.sd:not([data-menu])) .sh-header { display: none; }
-  body:has(.sd[data-menu]) .sh-header {
-    top: env(safe-area-inset-top);
-    padding-left: max(12px,env(safe-area-inset-left));
-    padding-right: max(12px,env(safe-area-inset-right));
-  }
   .sd {
     --pad: 10px;
     --hud-top: max(8px,env(safe-area-inset-top));
@@ -23,11 +15,6 @@
   .sd .sd-scope { top:0; height:100%; }
   .sd-menu {
     left: var(--left); top: var(--hud-top); height: 38px; width: 36px;
-    display: grid; place-items:center; border-radius: 10px;
-    border: 1px solid var(--line); background: var(--deck); color: var(--cyan);
-  }
-  .sd .sd-menu-shade, .sd .sd-menu-shade:hover:not(:disabled) {
-    display:block; inset:0; z-index:5; background: #010712a8;
   }
   .sd .sd-nav {
     top: var(--hud-top); right:var(--right);
@@ -89,10 +76,10 @@
 
 @media (max-width:950px) and (min-height:601px), (max-width:499px) {
   .sd { --strip: calc(var(--hud-top) + 92px); }
-  .sd .sd-window, .sd[data-map] .sd-window, .sd[data-plan] .sd-window {
+  .sd .sd-window, .sd[data-plan] .sd-window {
     inset: var(--strip) 0 calc(var(--tools) + 46px);
   }
-  .sd[data-speed] .sd-window { inset:var(--strip) var(--right) var(--tools) var(--left); }
+  .sd[data-map] .sd-window { inset:var(--strip) var(--right) var(--tools) var(--left); }
   .sd .sd-modes {
     top:var(--hud-top); left:calc(var(--left) + 42px); right:var(--right);
     height:38px; padding:2px; gap:0; transform:none; justify-content:space-evenly;
@@ -170,9 +157,9 @@
   .sd .sd-modes { top:var(--hud-top); right:var(--right); left:auto; }
   .sd .sd-radii { top:calc(var(--hud-top) + 72px); left:var(--left); }
   .sd .sd-open { right:var(--right); top:calc(var(--hud-top) + 52px); }
-  .sd[data-speed] .sd-open { top:calc(var(--hud-top) + 84px); left:var(--left); right:auto; font-size:11px; padding:4px 8px; gap:6px; }
-  .sd .sd-window, .sd[data-plan] .sd-window, .sd[data-map] .sd-window { inset:calc(var(--hud-top) + 40px) calc(var(--right) + 125px) var(--tools) calc(var(--left) + 125px); }
-  .sd[data-speed] .sd-window { inset:calc(var(--hud-top) + 50px) var(--right) var(--tools) calc(var(--left) + 145px); }
+  .sd[data-map] .sd-open { top:calc(var(--hud-top) + 84px); left:var(--left); right:auto; font-size:11px; padding:4px 8px; gap:6px; }
+  .sd .sd-window, .sd[data-plan] .sd-window { inset:calc(var(--hud-top) + 40px) calc(var(--right) + 125px) var(--tools) calc(var(--left) + 125px); }
+  .sd[data-map] .sd-window { inset:calc(var(--hud-top) + 50px) var(--right) var(--tools) calc(var(--left) + 145px); }
   .sd .sd-zoom { flex-wrap:wrap; width:120px; }
   .sd .sd-zoom .sd-hull, .sd .sd-zoom .sd-cinema { width:100%; min-height:26px; }
   .sd .sd-zoom .sd-hull svg { display:none; }

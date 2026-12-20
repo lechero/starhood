@@ -24,10 +24,6 @@
 }
 
 @media (min-width:951px) and (min-height:601px) {
-  .sd:not([data-solar]) .sd-scope {
-    --clearance: clamp(16px, 205px - 20cqw, 74px);
-    top: var(--clearance); height: calc(100% - var(--clearance) - 65px);
-  }
   .sd[data-rendezvous] .sd-window { right: calc(var(--nav) + var(--pad)); }
   .sd[data-rendezvous] .sd-nav {
     top: calc(var(--pad) + 124px);

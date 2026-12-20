@@ -1,16 +1,19 @@
+import { sol } from '../data/sol';
 import { AU_KM, TAU } from '../lib/astro/constants';
-import type { Vec3 } from '../lib/astro/kepler';
+import { orbitPosition, type Vec3 } from '../lib/astro/kepler';
 import type { Body } from '../lib/astro/types';
 import { PULSE_RANGE } from '../lib/flight/sensors';
+import { BELT_BODIES } from '../lib/world/system';
 import { orbit } from './orbit-path';
+import { regionParticles } from './regions';
 import type { MapHit } from './ship-rendezvous';
 import type { ShipStatus } from './ship-session';
 import { HULL_RANGE } from './ship-tactical';
 
 export type ShipCamera = 'ship' | 'cinematic' | 'tactical' | 'solar';
 export const SHIP_MAX = 3.5;
-export const SOLAR_FIT = 1.85 * AU_KM;
-export const SOLAR_MIN = 1.15 * AU_KM;
+export const SOLAR_FIT = 1.72 * AU_KM;
+export const SOLAR_MIN = 1.05 * AU_KM;
 export const SOLAR_MAX = 2.8 * AU_KM;
 
 // One zoom-out click from the sensor overview crosses into Inner Solar.
@@ -40,12 +43,19 @@ export function solarProjection(radius: number, reach: number, angle: number) {
   return ([x, y]: Vec3) => ({ x: x * cos + y * sin, y: x * sin - y * cos });
 }
 
-function edge(p: Point, radius: number) {
-  const scale = radius / Math.max(radius, Math.hypot(p.x, p.y));
-  return { x: p.x * scale, y: p.y * scale };
-}
-
-export function solarFrame(s: ShipStatus, radius: number, reach: number, angle: number) {
+// The short side defines the scale, but every pixel of the long side can
+// show a world or course. A single scale keeps bearings and orbits intact.
+export function solarFrame(s: ShipStatus, width: number, height: number, reach: number, angle: number) {
+  const radius = Math.max(40, Math.min(width, height) / 2 - 12);
+  const size = Math.min(51, Math.max(16, radius * 0.145));
+  const margin = size * 0.6 + 4;
+  const limitX = Math.max(1, width / 2 - margin);
+  const limitY = Math.max(1, height / 2 - margin);
+  const boundary = (p: Point) => Math.max(Math.abs(p.x) / limitX, Math.abs(p.y) / limitY);
+  const edge = (p: Point) => {
+    const scale = 1 / Math.max(1, boundary(p));
+    return { x: p.x * scale, y: p.y * scale };
+  };
   const project = solarProjection(radius, reach, angle);
   const planets = s.bodies
     .filter(({ body }) => colors[body.id])
@@ -56,14 +66,13 @@ export function solarFrame(s: ShipStatus, radius: number, reach: number, angle: 
         ...point,
         color: colors[body.id],
         au: Math.hypot(...position) / AU_KM,
-        size: Math.max(3, Math.min(14, radius * 0.048)) * (0.48 + (0.52 * body.radiusKm) / 6371),
-        visible: Math.hypot(point.x, point.y) <= radius,
+        size: Math.max(3, Math.min(18, radius * 0.048)) * (0.48 + (0.52 * body.radiusKm) / 6371),
+        visible: Math.abs(point.x) <= width / 2 - 8 && Math.abs(point.y) <= height / 2 - 8,
       };
     });
   const fix = project(s.state.position);
-  const outside = Math.hypot(fix.x, fix.y) > radius;
-  const ship = edge(fix, radius);
-  const size = Math.min(42, Math.max(16, radius * 0.16));
+  const outside = boundary(fix) > 1;
+  const ship = edge(fix);
   // An orbiting frigate and its host can be less than a pixel apart.
   // Offset only the hull icon, keeping the route and leader on the true fix.
   for (const p of planets) {
@@ -74,14 +83,85 @@ export function solarFrame(s: ShipStatus, radius: number, reach: number, angle: 
     const distance = Math.hypot(dx, dy);
     if (distance >= gap) continue;
     const tangent = (gap - distance) / Math.max(1, Math.hypot(p.x, p.y));
-    ship.x -= p.y * tangent;
-    ship.y += p.x * tangent;
+    // At a corner both tangents may fall outside the view. In that case
+    // displace the icon toward the Sun instead.
+    const left = { x: ship.x - p.y * tangent, y: ship.y + p.x * tangent };
+    const right = { x: ship.x + p.y * tangent, y: ship.y - p.x * tangent };
+    if (boundary(left) <= 1) Object.assign(ship, left);
+    else if (boundary(right) <= 1) Object.assign(ship, right);
+    else {
+      ship.x -= p.x * tangent;
+      ship.y -= p.y * tangent;
+    }
     break;
   }
-  const sunSize = Math.max(6, Math.min(21, radius * 0.068));
-  return { radius, reach, project, planets, fix, ship, size, sunSize, outside };
+  const sunSize = Math.max(6, Math.min(26, radius * 0.068));
+  return { radius, reach, angle, project, planets, fix, ship, size, sunSize, outside, edge, boundary };
 }
 type SolarFrame = ReturnType<typeof solarFrame>;
+
+const beltRegion = sol.regions.find((region) => region.id === 'asteroid-belt')!;
+const landmarks = [sol.bodies.find((body) => body.id === 'ceres')!, ...BELT_BODIES];
+let particles: Float32Array | undefined;
+
+// Use the explorer's statistical belt for context. Only the four named
+// landmarks have individual ephemerides. None is a flight destination.
+export function beltLandmarks(frame: SolarFrame, jd: number) {
+  return landmarks
+    .map((body) => {
+      const [x, y, z] = orbitPosition(body.orbit!, jd);
+      return { name: body.name, ...frame.project([x * AU_KM, y * AU_KM, z * AU_KM]) };
+    })
+    .filter((p) => frame.boundary(p) <= 1);
+}
+
+function drawBelt(ctx: CanvasRenderingContext2D, frame: SolarFrame) {
+  const px = (frame.radius * AU_KM) / frame.reach;
+  const halfW = ctx.canvas.clientWidth / 2;
+  const halfH = ctx.canvas.clientHeight / 2;
+  if (px * beltRegion.innerAu > Math.hypot(halfW, halfH)) return;
+  particles ??= regionParticles(beltRegion, 0x5eed);
+  const cos = px * Math.cos(frame.angle),
+    sin = px * Math.sin(frame.angle);
+  const wash = ctx.createRadialGradient(0, 0, px * beltRegion.innerAu, 0, 0, px * beltRegion.outerAu);
+  wash.addColorStop(0, '#a3997700');
+  wash.addColorStop(0.5, '#bda88313');
+  wash.addColorStop(1, '#a3997700');
+  ctx.fillStyle = wash;
+  ctx.fillRect(-halfW, -halfH, halfW * 2, halfH * 2);
+  for (let layer = 0; layer < 3; layer++) {
+    ctx.fillStyle = ['#b2c2d53b', '#c4bcb567', '#f7d8ac9c'][layer];
+    ctx.beginPath();
+    for (let i = 0; i < particles.length; i += 3) {
+      const z = Math.abs(particles[i + 2]);
+      if ((z > 0.68 ? 2 : z > 0.28 ? 1 : 0) !== layer) continue;
+      const x = particles[i] * cos + particles[i + 1] * sin;
+      const y = particles[i] * sin - particles[i + 1] * cos;
+      if (Math.abs(x) > halfW || Math.abs(y) > halfH) continue;
+      const d = 0.8 + layer * 0.5;
+      ctx.rect(x, y, d, d);
+    }
+    ctx.fill();
+  }
+  // Feather the dust into the sky at the panel edges. Keep the planets,
+  // paths and text drawn above it crisp all the way to the boundary.
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'destination-in';
+  for (const [x, y] of [
+    [halfW, 0],
+    [0, halfH],
+  ]) {
+    const mask = ctx.createLinearGradient(-x, -y, x, y);
+    mask.addColorStop(0, 'transparent');
+    mask.addColorStop(0.08, 'black');
+    mask.addColorStop(0.92, 'black');
+    mask.addColorStop(1, 'transparent');
+    ctx.fillStyle = mask;
+    ctx.fillRect(-halfW, -halfH, halfW * 2, halfH * 2);
+  }
+  ctx.restore();
+}
 
 // Secular changes over a day are subpixel. Keep a single orbit per body.
 const paths = new WeakMap<Body, { day: number; points: Vec3[] }>();
@@ -140,6 +220,8 @@ export function drawSolar(
   s: ShipStatus,
   orbits: boolean,
   labels: boolean,
+  belt: boolean,
+  overlays: (Point & { w: number; h: number })[],
 ) {
   const { radius: r, planets, ship, fix, size } = frame;
   const small = r < 175;
@@ -147,26 +229,31 @@ export function drawSolar(
   const origin = { x: 0, y: 0 };
   ctx.save();
   ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, TAU);
-  ctx.clip();
+  if (belt) drawBelt(ctx, frame);
+  const light = ctx.createRadialGradient(0, 0, frame.sunSize, 0, 0, r);
+  light.addColorStop(0, '#ffb24c45');
+  light.addColorStop(0.23, '#ff8b3014');
+  light.addColorStop(0.62, '#c46e2406');
+  light.addColorStop(1, '#c46e2400');
+  ctx.fillStyle = light;
+  ctx.fillRect(-r, -r, r * 2, r * 2);
   if (orbits) {
     for (const p of planets) {
       const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 0.9);
       glow.addColorStop(0, p.color + 'db');
       glow.addColorStop(0.45, p.color + '85');
       glow.addColorStop(1, p.color + '72');
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = small ? 1.2 : 1.5;
       ctx.strokeStyle = glow;
+      ctx.shadowColor = p.color + '66';
+      ctx.shadowBlur = 6;
       track(ctx, orbitPath(p.body, s.jd), frame);
     }
+    ctx.shadowBlur = 0;
   }
   const berth = route(ctx, frame, s);
   ctx.restore();
-  const blocked = [
-    { ...origin, w: r * 0.16, h: r * 0.16 },
-    { ...ship, w: size, h: size },
-  ];
+  const blocked = [...overlays, { ...origin, w: r * 0.16, h: r * 0.16 }, { ...ship, w: size, h: size }];
   const target = s.target === 'moon' ? 'earth' : s.target;
   const worlds = planets.filter((p) => p.visible);
   // The paths sit behind the Three.js meshes, even where an orbit crosses a planet.
@@ -260,8 +347,8 @@ export function drawSolar(
       '#8beaff',
       frame.outside ? (Math.hypot(...s.state.position) / AU_KM).toFixed(2) + ' AU' : '',
     );
-  if (berth && Math.hypot(berth.x, berth.y) > r) {
-    const p = edge(berth, r);
+  if (berth && frame.boundary(berth) > 1) {
+    const p = frame.edge(berth);
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(Math.atan2(p.y, p.x));
@@ -287,6 +374,18 @@ export function drawSolar(
         label(p, p.size + 2, p.body.name, p.color, '', p.body.id);
     }
     if (!small) label(origin, r * 0.07, 'Sun', '#ffd38d');
+  }
+  if (belt) {
+    for (const p of beltLandmarks(frame, s.jd)) {
+      if (blocked.some((b) => Math.abs(b.x - p.x) < b.w / 2 + 5 && Math.abs(b.y - p.y) < b.h / 2 + 5)) continue;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#e0cfad';
+      ctx.fillRect(-2.5, -2.5, 5, 5);
+      ctx.restore();
+      if (labels) label(p, 6, p.name, '#d6c6ab');
+    }
   }
   return hits;
 }
