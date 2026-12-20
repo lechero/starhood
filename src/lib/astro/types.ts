@@ -13,8 +13,8 @@ export type BodyLook = 'star' | 'rocky' | 'cloudy' | 'terra' | 'banded' | 'icy';
 
 /**
  * How much of an orbit is measured.
- * - `elements`: elements and epoch are real; position is good to the accuracy of the element set.
- * - `phase-illustrative`: size, shape, period and plane are real; where the body is along the orbit is not.
+ * - `elements`: a published solution or ephemeris fit with a known epoch.
+ * - `phase-illustrative`: position along the orbit is illustrative. See `Body.estimated` for other assumptions.
  * - `estimated`: one or more elements were derived or assumed (see `Body.estimated`).
  */
 export type OrbitQuality = 'elements' | 'phase-illustrative' | 'estimated';
@@ -32,15 +32,19 @@ export interface Orbit {
   node: number;
   /** Argument of periapsis, degrees. */
   peri: number;
-  /** Mean anomaly at epoch, degrees. */
+  /** Mean anomaly at epoch before any periodic corrections, degrees. */
   m0: number;
-  /** Mean motion, degrees per day. */
+  /** Rate of mean anomaly (relative to periapsis), degrees per day. */
   n: number;
+  /** Periodic corrections to mean anomaly, in degrees. */
+  anomalyTerms?: { amplitude: number; phase: number; periodDays: number }[];
   /** Secular rates per Julian century (a in AU, angles in degrees). */
   rates?: { a?: number; e?: number; i?: number; node?: number; peri?: number };
-  /** Reference plane: the system's own, or the equator of the body being orbited. */
-  plane: 'system' | 'parent-equator';
+  /** Reference plane, optionally a local Laplace plane specified by its J2000 pole. */
+  plane: 'system' | 'parent-equator' | { poleRaDec: [number, number] };
   quality: OrbitQuality;
+  /** Source and range for this orbit when more specific than the system credit. */
+  source?: string;
 }
 
 export interface Body {

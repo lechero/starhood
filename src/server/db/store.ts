@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { and, eq, gt, inArray, isNotNull } from 'drizzle-orm';
 
+import { periodDays } from '../../lib/astro/kepler';
 import { absMagFromRadiusTemp, type SkyPoint } from '../../lib/astro/stars';
 import type { StarSystem } from '../../lib/astro/types';
 import type { Db } from './client';
@@ -114,7 +115,7 @@ export async function upsertSystems(db: Db, incoming: StarSystem[]): Promise<num
           radiusKm: body.radiusKm,
           massKg: body.massKg ?? null,
           semiMajorAxisAu: body.orbit?.a ?? null,
-          periodDays: body.orbit ? 360 / body.orbit.n : null,
+          periodDays: body.orbit ? periodDays(body.orbit) : null,
           eccentricity: body.orbit?.e ?? null,
           data: body,
         })),

@@ -55,7 +55,13 @@ export function elementsAt(o: Orbit, jd: number, out?: Elements): Elements {
   el.i = (o.i + (r?.i ?? 0) * T) * DEG;
   el.node = (o.node + (r?.node ?? 0) * T) * DEG;
   el.peri = (o.peri + (r?.peri ?? 0) * T) * DEG;
-  el.M = wrapPi((o.m0 + o.n * dt) * DEG);
+  let M = (o.m0 + o.n * dt) * DEG;
+  if (o.anomalyTerms) {
+    for (const term of o.anomalyTerms) {
+      M += term.amplitude * DEG * Math.cos(term.phase * DEG + TAU * dt / term.periodDays);
+    }
+  }
+  el.M = wrapPi(M);
   return el;
 }
 
@@ -106,7 +112,10 @@ export function orbitPosition(o: Orbit, jd: number): Vec3 {
   return out;
 }
 
-/** Sidereal period in days. */
+/** Mean sidereal period. Apsidal motion changes the time to return to a
+ * fixed longitude. For retrograde orbits the node counts in reverse. */
 export function periodDays(o: Orbit): number {
-  return 360 / Math.abs(o.n);
+  const node = o.rates?.node ?? 0;
+  const apsidalRate = (o.rates?.peri ?? 0) + (o.i > 90 ? -node : node);
+  return 360 / Math.abs(o.n + apsidalRate / DAYS_PER_CENTURY);
 }

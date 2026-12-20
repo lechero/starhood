@@ -75,6 +75,11 @@ describe('the persistent Sol market', () => {
   it('restarts a dry lunar refinery only after a crew actually delivers its water', () => {
     const c = structuredClone(opening);
     c.ships[0].dockedAt = 'highport';
+    // Isolate this delivery from the opening auction, whose winner and
+    // arrival time depend on the lunar launch window.
+    c.trade!.routes = [];
+    c.trade!.auction = 2 * DAY;
+    c.trade!.stocks[0][1] = 104; // Four tonnes of water above Highport's target.
     c.trade!.stocks[1][1] = 0;
     c.trade!.stocks[1][0] = 80;
     const m = new LivingMarket(roundTrip(c));

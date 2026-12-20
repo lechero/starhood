@@ -187,6 +187,10 @@ export function vegaCourse(loan: VegaLoan): Course | null {
 
 /** Where Vega's course puts her at `jd`, heliocentric km. Before departure she is at her berth. */
 export function vegaKm(loan: VegaLoan, course: Course, jd: number): Vec3 {
-  const elapsed = (jd - loan.epoch) * DAY;
-  return sampleCourse(course, Math.min(Math.max(elapsed, course.samples[0].elapsed), course.arrival)).position;
+  // Compare endpoints on Sol's clock. Converting the arrival JD back to
+  // elapsed seconds can round it just short of the final sample.
+  const start = course.samples[0].elapsed;
+  if (jd <= loan.epoch + start / DAY) return sampleCourse(course, start).position;
+  if (jd >= loan.epoch + course.arrival / DAY) return sampleCourse(course, course.arrival).position;
+  return sampleCourse(course, (jd - loan.epoch) * DAY).position;
 }
