@@ -35,9 +35,9 @@ it.each(['earth', 'moon', 'mars', 'vesta'])('builds a lit %s station with the ar
 it('assigns independent station kits to the same berth on different bodies', () => {
   const earth = facilitiesFor('earth'),
     moon = facilitiesFor('moon');
-  expect(earth).toHaveLength(13);
-  expect(moon).toHaveLength(10);
-  expect(new Set([...earth, ...moon].map(facilityKey)).size).toBe(23);
+  expect(earth).toHaveLength(15);
+  expect(moon).toHaveLength(12);
+  expect(new Set([...earth, ...moon].map(facilityKey)).size).toBe(27);
   expect(designFor(orbitalPort('earth', 0))).toBe('habitat');
   expect(designFor(orbitalPort('moon', 0))).toBe('relay');
   expect(designFor(orbitalPort('ceres', 0))).toBe('mining');

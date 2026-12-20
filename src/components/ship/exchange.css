@@ -37,6 +37,9 @@
 .ex-content {flex:1;overflow:auto;overscroll-behavior:contain;padding:26px 28px;scrollbar-color:#345062 transparent}
 .ex-console p {font:400 13px/1.5 var(--font-sans);color:var(--quiet);margin:7px 0 18px}
 .ex-console p:last-child {margin-bottom:0}
+.ex-console .ex-emergency {color:#ff9e92}
+.ex-console .ex-inbound {color:var(--gold)}
+.ex-console .ex-landed {color:var(--mint)}
 .ex-console strong,.ex-console [data-trend="1"] {color:var(--mint);font-weight:550}
 .ex-console [data-trend="-1"] {color:var(--gold)}
 .ex-market,.ex-shop,.ex-offers {display:grid;align-items:start;gap:24px;grid-template-columns:1fr minmax(335px,34%)}

@@ -13,6 +13,7 @@ import {
   type Order,
 } from './ship-freight';
 import { miningCredits, tier, type Mining } from './ship-mining';
+import { cycleAt, incident, manifest, rescued, shiftMs } from './ship-traffic';
 
 const amount = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
 const port = v.picklist(buyers),
@@ -43,6 +44,7 @@ export const exchangeSchema = v.object({
   spent: amount,
   upgrades: ranks,
   history: v.pipe(v.array(entry), v.maxLength(24)),
+  aided: v.optional(v.record(port, amount)),
 });
 export type Exchange = v.InferOutput<typeof exchangeSchema>;
 export const openExchange = (): Exchange => ({
@@ -56,7 +58,7 @@ export const openExchange = (): Exchange => ({
   upgrades: {},
   history: [],
 });
-export const shiftMs = 120000;
+export { shiftMs };
 export function account(fleet: Fleet, mining: Mining) {
   const freight = fleet.shuttles.reduce((n, f) => n + f.earned, 0);
   const ore = miningCredits(mining),
@@ -94,7 +96,11 @@ export function marketAt(fleet: Fleet, id: Source, p: Market, extraKg = 0) {
     local = buyers.indexOf(p),
     item = sources.indexOf(id);
   const normal = usage(id, p) + 300;
-  const demand = normal + podKg * demandWave[(e.shift + item + local) % demandWave.length];
+  const alert = incident(p, cycleAt(e));
+  const emergency = !rescued(e, p) && alert.source === id ? alert.kg : 0;
+  const previous = e.shift > 0 ? manifest(p, e.shift - 1) : undefined;
+  const landed = previous?.source === id ? previous.kg : 0;
+  const demand = normal + podKg * demandWave[(e.shift + item + local) % demandWave.length] + emergency;
   const localStock =
     normal + podKg * supplyWave[(e.shift * (1 + ((item + local) % (supplyWave.length - 1)))) % supplyWave.length];
   const delivered = e.stock[p]?.[id] ?? 0;
@@ -105,11 +111,11 @@ export function marketAt(fleet: Fleet, id: Source, p: Market, extraKg = 0) {
     const o = f.job?.order;
     if (o?.kind === 'sell' && f.at === p && f.cargo?.source === id) inbound += o.pods * podKg;
   }
-  const supply = localStock + delivered + inbound + extraKg;
+  const supply = localStock + landed + delivered + inbound + extraKg;
   const base = suppliers[id].bids[local];
   // Consignment always nets at least one credit/kg, even at saturated terminals.
   const bid = Math.max(suppliers[id].cost + 1, Math.round(base * (1 + (0.8 * (demand - supply)) / demand)));
-  return { bid, base, demand, supply, inbound, delivered, consumption: usage(id, p) };
+  return { bid, base, demand, supply, inbound, delivered, emergency, landed, consumption: usage(id, p) };
 }
 
 export function portQuote(fleet: Fleet, cargo: Cargo, p: Market, extraKg = 0) {

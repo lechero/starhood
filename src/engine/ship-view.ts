@@ -21,6 +21,7 @@ import {
   scopeContext,
   smooth,
   tacticalProjection,
+  type ScopeTraffic,
   toward,
 } from './ship-tactical';
 import { drawSolar, solarFrame, type ShipCamera } from './ship-solar';
@@ -439,7 +440,7 @@ export function shipView(
   function chartOverlays() {
     const box = scope.getBoundingClientRect();
     const controls = frame.parentElement!.querySelectorAll(
-      '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous',
+      '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel',
     );
     return Array.from(controls, (control) => {
       const rect = control.getBoundingClientRect();
@@ -556,6 +557,7 @@ export function shipView(
         labels: boolean;
         belt: boolean;
         distantPorts: boolean;
+        traffic?: ScopeTraffic;
         grid: boolean;
         stars: boolean;
         rendezvous: boolean;
@@ -944,6 +946,7 @@ export function shipView(
                 assist: layers.assist,
               },
               smooth(transferMix),
+              layers.traffic,
             );
             if (formation.blend >= 0.5) hits = markers;
           }

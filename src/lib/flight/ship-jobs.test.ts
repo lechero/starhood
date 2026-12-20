@@ -29,6 +29,10 @@ it('gives each station independent postings and routes Aurora to a different wor
       boards.add(JSON.stringify(offers.map(({ steps, reward }) => [steps, reward])));
       for (const offer of offers) {
         expect(offer.reward).toBeGreaterThan(0);
+        if (offer.kind === 'charter') {
+          const markets = offer.steps.flatMap((step) => (step.kind === 'trade' ? [step.port] : []));
+          expect(new Set(markets).size).toBe(2);
+        }
         host = body.id;
         for (const step of offer.steps) {
           if (step.kind === 'dock') {

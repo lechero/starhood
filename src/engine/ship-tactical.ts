@@ -1,6 +1,8 @@
 import { fleetKey, fleetPositions } from './capitals';
 import { orbit } from './orbit-path';
-import { facilityKey } from './facilities';
+import { facilityKey, facilityPositions } from './facilities';
+import type { Exchange } from '../lib/flight/ship-economy';
+import { localHub, rescued, trafficClock } from '../lib/flight/ship-traffic';
 import {
   drawAssist,
   drawVelocity,
@@ -310,11 +312,79 @@ export function scopeContext(canvas: HTMLCanvasElement, ratio: number) {
 type Track = {
   body: { id: string; name: string; radiusKm: number; color: string };
   relative: Vec3;
-  kind: 'body' | 'moon' | 'station' | 'ship';
+  kind: 'body' | 'moon' | 'station' | 'ship' | 'signal' | 'freighter';
   inspect?: string;
 };
 
 type ScopeStatus = ShipStatus & Partial<Pick<DeckStatus, 'orbit' | 'local'>>;
+
+export type ScopeTraffic = { exchange: Exchange; now: number; assigned: boolean };
+// Local traffic runs on the exchange clock. The approach is a schematic
+// spiral in the current station plane, terminating at the moving pier.
+export function trafficTracks(s: DeckStatus, live: ScopeTraffic) {
+  const ring = s.orbit;
+  const hub = ring && localHub(ring.host.id);
+  if (!ring || s.preview) return;
+  const sites = facilityPositions(s, ring).filter((p) => (p.port.slot ?? 0) >= 8);
+  const ship = subtract(s.state.position, ring.position);
+  const tracks: Track[] = [];
+  if (!hub) {
+    for (const { port, offset } of sites) {
+      const id = facilityKey(port);
+      tracks.push({
+        body: { id, name: port.name, radiusKm: 0, color: '#' + port.color.toString(16).padStart(6, '0') },
+        relative: subtract(offset, ship),
+        kind: 'station',
+        inspect: id,
+      });
+    }
+    return { tracks };
+  }
+  const rescue = sites.find((p) => p.port.slot === hub.slot)!;
+  const pier = sites.find((p) => p.port.slot === hub.slot + 1)!;
+  const clear = rescued(live.exchange, hub.port) && !live.assigned;
+  const distress = clear ? facilityKey(rescue.port) : 'distress';
+  tracks.push({
+    body: {
+      id: distress,
+      name: clear ? hub.rescue : live.assigned ? 'Aid · ' + hub.rescue : 'SOS · ' + hub.rescue,
+      radiusKm: 0,
+      color: clear || live.assigned ? '#7bffd4' : '#ff9186',
+    },
+    relative: subtract(rescue.offset, ship),
+    kind: clear ? 'station' : 'signal',
+    inspect: distress,
+  });
+  tracks.push({
+    body: { id: facilityKey(pier.port), name: hub.pier, radiusKm: 0, color: '#ffca80' },
+    relative: subtract(pier.offset, ship),
+    kind: 'station',
+    inspect: facilityKey(pier.port),
+  });
+  const { progress } = trafficClock(live.exchange, live.now);
+  const [x, y, z] = pier.offset;
+  const [a, b, c] = ring.slots[0],
+    [d, e, f] = ring.slots[2];
+  const r2 = ring.radius * ring.radius;
+  const u = (x * a + y * b + z * c) / r2,
+    v = (x * d + y * e + z * f) / r2;
+  const tangent = ring.slots[0].map((n, i) => v * n - u * ring.slots[2][i]);
+  const approach = (fraction: number) => {
+    const remaining = 1 - fraction,
+      angle = remaining * 2.35;
+    const scale = 1 + 1.6 * remaining;
+    const along = scale * Math.cos(angle),
+      across = scale * Math.sin(angle);
+    return pier.offset.map((n, i) => along * n + across * tangent[i] - ship[i]) as Vec3;
+  };
+  tracks.push({
+    body: { id: 'freighter', name: hub.line, radiusKm: 0, color: '#ffcc7b' },
+    relative: approach(progress),
+    kind: 'freighter',
+    inspect: 'freighter',
+  });
+  return { tracks, progress, approach };
+}
 
 // Keep the same two orbital neighbours when zooming between Tactical
 // and Navigation. The occupied berth is tracked in the 3D scene itself.
@@ -368,8 +438,9 @@ function nearbyTracks(s: ScopeStatus) {
 
 // Visibility is independent of permission to plot. Keep the true slant
 // range even when the marker is pinned to the rim or clear of the hull.
-export function tacticalContacts(dial: Projection, s: ScopeStatus, distantPorts = false) {
+export function tacticalContacts(dial: Projection, s: ScopeStatus, distantPorts = false, traffic: Track[] = []) {
   const contacts = nearbyTracks(s)
+    .concat(traffic)
     .map(({ body, relative, kind, inspect }) => {
       const p = dial.project(relative);
       const selectable = canPlotContact(s, body.id);
@@ -378,10 +449,28 @@ export function tacticalContacts(dial: Projection, s: ScopeStatus, distantPorts 
         body.id === s.target && ((s.planning && !s.preview) || (!!s.course && s.state.elapsed < s.course.arrival));
       const host = body.id === (s.local?.port.id ?? s.reference);
       const size =
-        kind === 'station' || kind === 'ship' ? 6 : kind === 'moon' ? 5 : markerSize(body.radiusKm, p, dial.radius);
+        kind === 'signal'
+          ? 10
+          : kind === 'freighter'
+            ? 8
+            : kind === 'station' || kind === 'ship'
+              ? 6
+              : kind === 'moon'
+                ? 5
+                : markerSize(body.radiusKm, p, dial.radius);
       const outside = p.km > dial.reach * (1 + 1e-9);
       const visible = !outside && Math.hypot(p.x, p.y) >= dial.inner + size * 0.5;
-      const priority = locked ? 0 : host ? 1 : kind === 'body' ? 2 : 3;
+      const priority = locked
+        ? 0
+        : kind === 'signal'
+          ? 0.5
+          : host
+            ? 1
+            : kind === 'freighter'
+              ? 1.5
+              : kind === 'body'
+                ? 2
+                : 3;
       return { body, kind, p, size, id, locked, host, visible, outside, priority };
     })
     .sort((a, b) => a.priority - b.priority || a.p.km - b.p.km);
@@ -436,6 +525,7 @@ export function drawRangeScope(
   distantPorts: boolean,
   layers: TransferLayers,
   transfer: number,
+  live?: ScopeTraffic,
 ) {
   const { tracks, assist } = layers;
   const w = ctx.canvas.clientWidth,
@@ -508,7 +598,30 @@ export function drawRangeScope(
     ctx.fillText(text, x, y);
     return true;
   };
-  const contacts = tacticalContacts(dial, s, distantPorts).filter(
+  const lane = live && transfer < 0.5 ? trafficTracks(s, live) : undefined;
+  if (lane?.approach) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r, r * Math.abs(dial.flatten), 0, 0, TAU);
+    ctx.moveTo(dial.inner, 0);
+    ctx.arc(0, 0, dial.inner, 0, TAU);
+    ctx.clip('evenodd');
+    ctx.lineWidth = 1.5;
+    for (const past of [true, false]) {
+      ctx.beginPath();
+      const start = past ? Math.max(0, lane.progress - 0.18) : lane.progress;
+      const end = past ? lane.progress : 1;
+      for (let i = 0; i <= 36; i++) {
+        const p = dial.project(lane.approach(start + ((end - start) * i) / 36));
+        ctx.lineTo(p.x, p.y);
+      }
+      ctx.strokeStyle = past ? '#ffbf6da6' : '#ffcb775c';
+      ctx.setLineDash(past ? [] : [3, 5]);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  const contacts = tacticalContacts(dial, s, distantPorts, lane?.tracks).filter(
     (c) => transfer < 1 || (c.kind !== 'ship' && c.kind !== 'station'),
   );
   for (const { mark, size, visible, edge, inner } of contacts) {
@@ -551,7 +664,7 @@ export function drawRangeScope(
     const { body, kind, p, mark, size, edge, inner, visible, id, locked, prominent } = c;
     if (!edge && !inner && !visible) continue;
     const { x, y } = mark;
-    const color = locked ? '#ffc584' : kind === 'station' || kind === 'ship' ? body.color : id ? '#89e9ff' : '#b0c5d8';
+    const color = locked ? '#ffc584' : kind !== 'body' && kind !== 'moon' ? body.color : id ? '#89e9ff' : '#b0c5d8';
     const radius = inner || edge ? 7 : size;
     ctx.save();
     ctx.translate(x, y);
@@ -571,6 +684,39 @@ export function drawRangeScope(
       ctx.stroke();
       ctx.fillStyle = prominent ? color : '#7a9db7';
       ctx.fill();
+    } else if (kind === 'signal') {
+      ctx.strokeStyle = color;
+      ctx.fillStyle = '#140f19';
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.fillRect(-1.3, -5, 2.6, 6);
+      ctx.fillRect(-1.3, 3, 2.6, 2.5);
+      for (const a of [0, Math.PI]) {
+        ctx.beginPath();
+        ctx.arc(0, 0, 13, a - 0.62, a + 0.62);
+        ctx.stroke();
+      }
+    } else if (kind === 'freighter' && lane?.approach) {
+      const ahead = dial.project(lane.approach(lane.progress + 0.002));
+      ctx.rotate(Math.atan2(ahead.y - p.y, ahead.x - p.x));
+      ctx.fillStyle = '#1f180c';
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(9, 0);
+      ctx.lineTo(3, -5);
+      ctx.lineTo(-7, -5);
+      ctx.lineTo(-7, 5);
+      ctx.lineTo(3, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = color;
+      for (const dx of [-5, -1]) ctx.fillRect(dx, -3, 2.4, 6);
+      ctx.fillStyle = '#74eaff';
+      ctx.fillRect(-10, -3, 1.8, 6);
     } else if (kind === 'ship') {
       ctx.beginPath();
       ctx.moveTo(0, -7);
@@ -628,11 +774,16 @@ export function drawRangeScope(
     if (transfer >= 0.5 && (kind === 'ship' || kind === 'station')) continue;
     const { x, y } = mark;
     if (id) hits.push({ id, x, y, w: visible ? size * 2 : 16, h: visible ? size * 2 : 16 });
-    const color = locked ? '#ffc584' : kind === 'station' || kind === 'ship' ? body.color : id ? '#9aeaff' : '#c1d0df';
+    const color = locked ? '#ffc584' : kind !== 'body' && kind !== 'moon' ? body.color : id ? '#9aeaff' : '#c1d0df';
+    if (lane && small && kind === 'ship') continue;
     const name =
       locked && s.destination && (edge || !future || future.r <= dial.inner || future.r > r)
         ? s.destination.port.name
-        : body.name;
+        : small && kind === 'signal'
+          ? live?.assigned
+            ? 'Aid'
+            : 'SOS'
+          : body.name;
     const range = formatDistance(p.km / AU_KM);
     if (!edge) {
       const offset = inner ? 23 : size + 17;

@@ -45,6 +45,7 @@ export type ShuttleControls = {
 };
 const routeDestination = (f: Freight) => (f.job?.order.kind === 'fly' ? f.job.order.to : undefined);
 export const cr = (n: number) => n.toLocaleString('en-US') + ' cr';
+export const countdown = (seconds: number) => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number; initial: Stop }) {
   const f = createMemo(() => props.shuttle.state);
   const cargo = () => f().cargo;
