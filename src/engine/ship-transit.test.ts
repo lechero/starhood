@@ -14,13 +14,13 @@ describe.each(['moon', 'mars'])('Vega in transit to %s', (target) => {
   const c = planCourse(sol, ship.order(target, 1));
   const shot = flipShot(c);
 
-  it('rehearses the final kilometre in seven seconds without advancing the live clock', () => {
+  it('rehearses the final kilometre in twelve seconds without advancing the live clock', () => {
     const start = elapsedAt(c, dockingCue(c) * playback(c).total);
     expect(start).toBeGreaterThan(c.brake);
     expect(start).toBeLessThan(c.arrival);
     for (const hz of [24, 60, 120]) {
       let t = start;
-      for (let i = 0; i < 7 * hz - 1; i++) t = advanceCourse(c, t, shipStep(c, t, 1 / hz, true));
+      for (let i = 0; i < 12 * hz - 1; i++) t = advanceCourse(c, t, shipStep(c, t, 1 / hz, true));
       expect(t).toBeLessThan(c.arrival);
       t = advanceCourse(c, t, shipStep(c, t, 1 / hz, true));
       expect(t).toBeCloseTo(c.arrival, 3);
@@ -61,12 +61,12 @@ describe.each(['moon', 'mars'])('Vega in transit to %s', (target) => {
     expect(shot.angle).toBeLessThanOrEqual(180);
   });
 
-  it.each([24, 60, 120])('gives the preview a six-second turn at %i Hz without moving the live clock', (hz) => {
+  it.each([24, 60, 120])('gives the preview a ten-second turn at %i Hz without moving the live clock', (hz) => {
     const original = ship.state.elapsed;
     const start = flipCue(c) * playback(c).total;
     expect(start).toBeCloseTo(shot.start - 1.6);
     let elapsed = elapsedAt(c, start);
-    for (let i = 0; i < hz * 8; i++) elapsed = advanceCourse(c, elapsed, shipStep(c, elapsed, 1 / hz, true));
+    for (let i = 0; i < hz * 12; i++) elapsed = advanceCourse(c, elapsed, shipStep(c, elapsed, 1 / hz, true));
     expect(secondsAt(c, elapsed)).toBeCloseTo(shot.end + 0.4, 5);
     expect(ship.state.elapsed).toBe(original);
     expect(advanceCourse(c, c.flip, shot.end - shot.start)).toBeCloseTo(c.brake);

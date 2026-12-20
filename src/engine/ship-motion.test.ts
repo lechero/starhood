@@ -100,7 +100,7 @@ it.each(['moon', 'mars'])('rehearses a smooth departure, turn and capture at %s'
     minTorque = 0,
     maxTorque = 0;
   const pushing = new Set<string>();
-  for (let i = 0; i < 3200; i++) {
+  for (let i = 0; i < 4500; i++) {
     ship.sync();
     const s = ports.snapshot(nav.snapshot());
     hullPose(s.heading, s.motion.pitch, q);
@@ -137,7 +137,7 @@ it.each([false, true])(
     const launch = secondsAt(moon, moon.departure);
     let t = start,
       clock = 0;
-    for (let i = 0; i < 1800 && t < moon.arrival; i++) {
+    for (let i = 0; i < 2500 && t < moon.arrival; i++) {
       const dt = ((i % 3) + 1) / 60;
       const prev = t;
       clock += dt;
