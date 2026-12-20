@@ -6,22 +6,22 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
-  RingGeometry,
   Sprite,
   SpriteMaterial,
   Vector3,
   type Material,
   type Texture,
 } from 'three';
+import type { rangeEffects } from './range-effects';
+import { flightTime, launchAt, type Pattern } from './exercise';
+export { flightTime, launchAt } from './exercise';
 import { cells, tubes } from './fittings';
-import { HullBuilder, navy, white, steel, ice, bronze } from './mesh';
+import { HullBuilder, navy, white, steel, ice, bronze, gold, silver, slate, red } from './mesh';
 import { ramp } from './sortie';
 
 // Positions are evaluated from the playhead, including the wake left by a
 // turning round. Seeking backwards never leaves particles from a later shot.
 const axis = new Vector3(0, 0, 1);
-export const flightTime = 3.25;
-export const launchAt = (index: number, vertical: boolean) => 0.44 + (vertical ? index * 0.45 : (index % 3) * 0.65);
 export function trajectory(vertical: boolean, index: number, age: number, out: Vector3) {
   const mount = (vertical ? cells : tubes)[index];
   const { x, y, z, side } = mount;
@@ -39,50 +39,145 @@ export function trajectory(vertical: boolean, index: number, age: number, out: V
   );
 }
 
-function projectile() {
+export function projectile(vertical: boolean) {
   const b = new HullBuilder();
+  if (vertical) {
+    b.lathe(
+      0,
+      0,
+      0,
+      [
+        [0.54, -4],
+        [0.74, -3.45],
+        [0.74, 1.52],
+        [0.61, 2.4],
+        [0.28, 3.54],
+        [0, 4],
+      ],
+      white,
+    );
+    b.lathe(
+      0,
+      0,
+      0,
+      [
+        [0.758, -3.55],
+        [0.76, -2.36],
+      ],
+      navy,
+    );
+    b.lathe(
+      0,
+      0,
+      0,
+      [
+        [0.756, 1.32],
+        [0.648, 2.4],
+        [0.39, 3.24],
+      ],
+      red,
+    );
+    for (const z of [-2.26, 0.72])
+      b.lathe(
+        0,
+        0,
+        z,
+        [
+          [0.76, 0],
+          [0.76, 0.18],
+        ],
+        bronze,
+      );
+    // Swept stabilizers and longitudinal guidance strips.
+    for (const s of [-1, 1]) {
+      const fin = (r: number, back: number, front: number) =>
+        [
+          [-0.074, r * s, back],
+          [0.074, r * s, back],
+          [0.074, r * s, front],
+          [-0.074, r * s, front],
+        ] as [number, number, number][];
+      const rows = [fin(0.61, -3.75, -0.91), fin(1.42, -3.85, -3.1)];
+      b.loft(rows, steel);
+      b.loft(
+        rows.map((row) => row.map(([u, v, z]): [number, number, number] => [v, u, z])),
+        steel,
+      );
+      b.box(0.74 * s, 0, 0, 0.074, 0.21, 1.84, navy);
+      b.box(0, 0.74 * s, 0, 0.21, 0.076, 1.84, navy);
+    }
+  } else {
+    // Segmented torpedo casing with a blunt seeker and a recessed motor.
+    b.lathe(
+      0,
+      0,
+      0,
+      [
+        [0.79, -4],
+        [1.01, -3.48],
+        [1.01, 2.43],
+        [0.92, 2.99],
+        [0.53, 3.72],
+        [0, 3.84],
+      ],
+      slate,
+    );
+    b.lathe(
+      0,
+      0,
+      0,
+      [
+        [1.04, 1.89],
+        [1.04, 2.58],
+        [0.87, 3.27],
+        [0.53, 3.73],
+        [0.32, 3.82],
+      ],
+      bronze,
+    );
+    b.lathe(
+      0,
+      0,
+      0,
+      [
+        [0.325, 3.82],
+        [0.28, 3.92],
+        [0, 4],
+      ],
+      ice,
+      1.85,
+    );
+    for (const z of [-3.35, -2.8, -1.82, 0.84, 1.45]) {
+      b.lathe(
+        0,
+        0,
+        z,
+        [
+          [1.04, 0],
+          [1.116, 0.13],
+          [1.116, 0.29],
+          [1.04, 0.36],
+        ],
+        silver,
+      );
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4,
+        x = Math.cos(a),
+        y = Math.sin(a);
+      b.box(1.017 * x, 1.017 * y, -0.28, 0.14, 0.14, 1.97, gold, 1.23);
+      b.box(1.05 * x, 1.05 * y, -2.15, 0.24, 0.24, 0.37, steel);
+    }
+  }
   b.lathe(
     0,
     0,
     0,
     [
-      [0.68, -4],
-      [0.88, -3.55],
-      [0.88, 1.56],
-      [0.74, 2.52],
-      [0.26, 3.8],
-      [0, 4],
-    ],
-    white,
-  );
-  b.lathe(
-    0,
-    0,
-    0,
-    [
-      [0.92, -3.65],
-      [0.92, -2.14],
-    ],
-    navy,
-  );
-  b.lathe(
-    0,
-    0,
-    0,
-    [
-      [0.91, 0.65],
-      [0.91, 1.36],
-    ],
-    bronze,
-  );
-  b.lathe(
-    0,
-    0,
-    0,
-    [
-      [0.53, -3.42],
-      [0.73, -4.04],
+      [0.75, -3.49],
+      [0.71, -4.04],
       [0.52, -4.05],
+      [0.44, -3.93],
     ],
     steel,
   );
@@ -94,13 +189,9 @@ function projectile() {
       [0.51, -4.06],
       [0, -4.06],
     ],
-    ice,
+    vertical ? ice : gold,
     2,
   );
-  for (const side of [-1, 1]) {
-    b.box(side * 0.99, 0, -2.9, 0.8, 0.14, 1.71, steel);
-    b.box(0, side * 0.99, -2.9, 0.14, 0.8, 1.71, steel);
-  }
   return b.geometry();
 }
 
@@ -143,10 +234,9 @@ function plume(paint: MeshBasicMaterial) {
   return { mesh, update };
 }
 
-export function makeOrdnance(root: Group, dot: Texture, material: Material) {
-  const shape = projectile();
-  const shock = new RingGeometry(0.93, 1, 64);
-  const core = { color: 0xffc674, transparent: true, opacity: 0.6, depthWrite: false };
+export function makeOrdnance(root: Group, dot: Texture, material: Material, effects: ReturnType<typeof rangeEffects>) {
+  const missile = projectile(true),
+    torpedo = projectile(false);
   const engine = new SpriteMaterial({ map: dot, color: 0x58ddff, blending: AdditiveBlending, depthWrite: false });
   const flame = engine.clone();
   flame.color.setHex(0xff9d3e);
@@ -160,25 +250,32 @@ export function makeOrdnance(root: Group, dot: Texture, material: Material) {
   });
   const direction = new Vector3();
   return tubes.map((_, i) => {
-    const round = new Mesh(shape, material);
+    const round = new Group();
+    const dart = new Mesh(missile, material),
+      heavy = new Mesh(torpedo, material);
+    round.add(dart, heavy);
     const thrust = new Sprite(engine);
     thrust.position.z = -4.5;
     round.add(thrust);
     const wake = plume(trail);
-    const flash = new Sprite(flame),
-      burst = new Sprite(flame);
-    const sparks = Array.from({ length: 10 }, () => new Sprite(flame));
+    const flash = new Sprite(flame);
     const group = new Group();
     group.name = 'Ordnance ' + (i + 1);
-    const ring = new Mesh(shock, new MeshBasicMaterial({ ...core, side: DoubleSide, blending: AdditiveBlending }));
-    group.add(round, wake.mesh, flash, burst, ring, ...sparks);
+    group.add(round, wake.mesh, flash);
+    const target = effects.target(group, 4.76);
+    target.root.rotation.x = 0.58;
+    target.root.rotation.z = Math.PI / 4;
     root.add(group);
     group.visible = false;
-    return (vertical: boolean, seconds: number, docked: boolean) => {
-      const age = seconds - launchAt(i, vertical);
+    return (vertical: boolean, seconds: number, docked: boolean, pattern: Pattern) => {
+      const age = seconds - launchAt(i, vertical, pattern);
       const mount = (vertical ? cells : tubes)[i];
       group.visible = !!mount && (vertical || !docked || mount.side < 0) && age >= 0 && age < flightTime + 0.69;
       if (!group.visible) return;
+      dart.visible = vertical;
+      heavy.visible = !vertical;
+      engine.color.setHex(vertical ? 0x58ddff : 0xff9d3e);
+      trail.color.setHex(vertical ? 0x5cdfff : 0xff9a32);
       round.visible = age < flightTime;
       round.scale.setScalar(vertical ? 1 : 1.13);
       if (round.visible) {
@@ -197,27 +294,11 @@ export function makeOrdnance(root: Group, dot: Texture, material: Material) {
         flash.scale.setScalar(12 * ramp(age, 0, 0.1) * (1 - ramp(age, 0.15, 0.6)));
       }
       const elapsed = age - flightTime;
-      burst.visible = elapsed >= 0;
-      ring.visible = elapsed >= 0 && elapsed < 0.5;
-      if (burst.visible) {
-        trajectory(vertical, i, flightTime, burst.position);
-        if (ring.visible) {
-          ring.position.copy(burst.position);
-          ring.rotation.set(vertical ? 0.74 : 0.43, vertical ? 0.54 : 1.04, 0);
-          ring.scale.setScalar(25 * (1 - Math.exp(-6 * elapsed)));
-          ring.material.opacity = 0.7 * (1 - ramp(elapsed, 0.03, 0.45));
-        }
-        burst.scale.setScalar(39 * ramp(elapsed, 0, 0.05) * (1 - ramp(elapsed, 0.07, 0.63)));
-      }
-      for (const [j, spark] of sparks.entries()) {
-        spark.visible = burst.visible;
-        if (!spark.visible) continue;
-        const radius = (10 + 1.4 * j) * (1 - Math.exp(-4 * elapsed));
-        spark.position
-          .set(Math.sin(2.4 * j), Math.cos(2.4 * j), j * 0.2 - 0.9)
-          .multiplyScalar(radius)
-          .add(burst.position);
-        spark.scale.setScalar(5 * (1 - ramp(elapsed, 0.07, 0.69)));
+      target.update(elapsed, 2.16);
+      if (target.root.visible) {
+        trajectory(vertical, i, flightTime, target.root.position);
+        target.root.position.x += Math.max(0, -elapsed) * 9 * mount.side;
+        target.root.position.z += Math.max(0, -elapsed) * 9;
       }
     };
   });

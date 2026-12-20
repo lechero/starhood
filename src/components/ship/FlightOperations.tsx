@@ -1,6 +1,16 @@
 import { For, Show, createMemo, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
-import { training, weapons, drillStage, drillDuration, exerciseTitle, type Exercise } from '~/engine/aurora/exercise';
+import {
+  training,
+  weapons,
+  drillReport,
+  weaponCameras,
+  patterns,
+  drillStage,
+  drillDuration,
+  exerciseTitle,
+  type Exercise,
+} from '~/engine/aurora/exercise';
 import { battery } from '~/engine/aurora/systems';
 import type { Distribution, Reading } from '~/lib/flight/aurora/grid';
 import { wingName } from '~/engine/capitals';
@@ -261,6 +271,7 @@ export function WeaponsDrill(
 ) {
   let surface!: HTMLDivElement;
   const reset = useCamera(props, () => surface, toggle);
+  const report = createMemo(() => drillReport(props.play, props.docked));
   const finished = () => props.play.time >= drillDuration;
   const running = () => !finished() && !props.play.paused;
   function toggle() {
@@ -291,7 +302,8 @@ export function WeaponsDrill(
                   reset();
                   props.change({
                     ...training(w, matchMedia('(prefers-reduced-motion: reduce)').matches),
-                    wide: props.play.wide,
+                    camera: props.play.camera,
+                    pattern: props.play.pattern,
                   });
                 }}
               >
@@ -305,6 +317,18 @@ export function WeaponsDrill(
           <span>Exit to ship</span>
         </button>
       </header>
+      <div class="fo-select fo-pattern" role="group" aria-label="Firing pattern">
+        <For each={patterns}>
+          {(pattern) => (
+            <button
+              aria-pressed={props.play.pattern === pattern ? 'true' : 'false'}
+              onClick={() => props.change({ ...props.play, pattern })}
+            >
+              {pattern}
+            </button>
+          )}
+        </For>
+      </div>
       <div class="fo-desk">
         <div class="fo-instruments">
           <div class="fo-status">
@@ -314,16 +338,25 @@ export function WeaponsDrill(
               {props.play.weapon === 'Missiles' ? 'Foredeck' : props.docked ? 'Starboard' : 'Both sides'}
             </small>
             <strong aria-live="polite">{drillStage(props.play)}</strong>
+            <div class="fo-tally">
+              <span>{report().fired} fired</span>
+              <span>
+                {report().hits} / {report().total} targets hit
+              </span>
+              <i>
+                <b style={{ width: (100 * report().hits) / report().total + '%' }} />
+              </i>
+            </div>
             <CircuitLoad row={props.grid.rows[battery[props.play.weapon]]} />
           </div>
           <div class="fo-select" role="group" aria-label="Camera">
-            <For each={['Track', 'Wide']}>
+            <For each={weaponCameras}>
               {(shot) => (
                 <button
-                  aria-pressed={props.play.wide === (shot === 'Wide') ? 'true' : 'false'}
+                  aria-pressed={props.play.camera === shot ? 'true' : 'false'}
                   onClick={() => {
                     reset();
-                    props.change({ ...props.play, wide: shot === 'Wide' });
+                    props.change({ ...props.play, camera: shot });
                   }}
                 >
                   {shot}

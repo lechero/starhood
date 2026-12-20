@@ -9,7 +9,7 @@ export const driveCount = 32;
 // Also used by the examples in Karuzara’s repair slips and flight line.
 export const modelMetres = { vigil: 720, wayfarer: 630, falcon: 39, karuzara: 60000 };
 export type FieldTest = 'idle' | 'linked' | 'isolated';
-export type Detail = (typeof details)[number] | 'Section';
+export type Detail = (typeof details)[number] | 'Section' | 'Weapons';
 export type Fighter = Wing | 'falcon';
 export type Hull = 'avendahl' | 'ton-emora' | 'vigil' | 'wayfarer' | 'karuzara' | Fighter;
 export const isFighter = (h: Hull): h is Fighter =>

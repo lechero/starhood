@@ -1,5 +1,6 @@
-import { Box3, Mesh, Texture, Vector3 } from 'three';
+import { Box3, Mesh, Texture, Vector3, Raycaster } from 'three';
 import { expect, it } from 'vitest';
+import { arsenal, portTiming, portsFor, salvoDuration } from './fleet-arsenal';
 import { falconPose, slips } from './karuzara';
 import { capitals, details, fighters } from './capitals';
 import { armCount, avendahlGeometry, platformArm, platformCore } from './capital-hulls';
@@ -131,3 +132,43 @@ it.each(fighters)('shows $name on its own and preserves physical sizes in the li
   model.dispose();
   dot.dispose();
 });
+
+it.each([...fighters, ...capitals.filter((c) => c.hull !== 'karuzara')])(
+  'starts each $name shot at a clear muzzle and stows the range',
+  (ship) => {
+    if (ship.hull === 'karuzara') throw Error('No range on the base');
+    const dot = new Texture(),
+      model = makeCapital(ship, dot);
+    const hulls = model.root.children.filter((c) => c instanceof Mesh);
+    expect(model.root.getObjectByName('Weapons range')).toBeUndefined();
+    model.update('Weapons', 0, true, 'idle', 0.75);
+    model.root.updateMatrixWorld(true);
+    const range = model.root.getObjectByName('Weapons range')!;
+    expect(range.visible).toBe(true);
+    const up = new Vector3(0, 0, 1);
+    const ports = portsFor(ship.hull);
+    expect(ports.length).toBeGreaterThanOrEqual(2);
+    for (const [i, { angle, order }] of ports.entries()) {
+      const origin = range.getObjectByName('Firing port ' + (i + 1))!.getWorldPosition(new Vector3());
+      const dir = new Vector3(1, 0, 0).applyAxisAngle(up, angle);
+      const ray = new Raycaster(origin, dir, 0.04);
+      expect(ray.intersectObjects(hulls, false)).toHaveLength(0);
+      ray.set(origin, dir.negate());
+      expect(ray.intersectObjects(hulls, false)[0]?.distance).toBeLessThan(4);
+      const profile = arsenal[ship.hull];
+      const end = portTiming(profile, order, salvoDuration);
+      expect(end.fired).toBe(end.count);
+      expect(end.fired).toBeGreaterThan(0);
+      expect(end.age).toBeGreaterThanOrEqual(end.travel + 0.46);
+      expect(portTiming(profile, order, 0).fired).toBe(0);
+    }
+    model.update('Weapons', 0, true, 'idle', salvoDuration);
+    expect(range.visible).toBe(false);
+    model.update('Weapons', 0, true, 'idle', 0.75);
+    expect(range.visible).toBe(true);
+    model.update('Hull', 0, false);
+    expect(range.visible).toBe(false);
+    model.dispose();
+    dot.dispose();
+  },
+);

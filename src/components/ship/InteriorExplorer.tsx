@@ -17,7 +17,8 @@ import type { InteriorFrame, interiorView } from '~/engine/aurora/interior/view'
 import { deckLoad, flightLabel, type Flights } from '~/engine/aurora/sortie';
 import type { Distribution } from '~/lib/flight/aurora/grid';
 import { manifest, systems, type SystemId } from '~/lib/flight/aurora/manifest';
-import { circuitAt } from '~/engine/aurora/systems';
+import { weapons, type Weapon } from '~/engine/aurora/exercise';
+import { battery, circuitAt } from '~/engine/aurora/systems';
 import { playhead } from '~/lib/flight/playback';
 
 const stack = { level: 'stack' } as const,
@@ -49,7 +50,7 @@ type InteriorProps = {
   grid: Distribution;
   showSystems: (id: SystemId) => void;
   go: (target?: InteriorFocus) => void;
-  act: (action: Action) => void;
+  act: (action: Action, weapon?: Weapon) => void;
   mount: (render?: InteriorFrame) => void;
   wake: () => void;
   seek: (fraction: number) => void;
@@ -110,6 +111,7 @@ export function InteriorExplorer(props: InteriorProps) {
         ? data().communications
         : data().metrics[duty()?.action ?? 'preview'];
   const action = () => duty()?.action;
+  const roomWeapon = () => weapons.find((w) => battery[w] === circuit());
   const actionName = (a: Action) =>
     a === 'wing' || a === 'shuttle'
       ? flightLabel(props.flights, a === 'wing' ? 'eagles' : 'petrels')
@@ -410,6 +412,19 @@ export function InteriorExplorer(props: InteriorProps) {
             </button>
           </Show>
           <Show when={duty() && !query()}>
+            <Show when={action() !== 'drill' && feed().online && roomWeapon()}>
+              {(weapon) => (
+                <button class="ai-jump" onClick={() => props.act('drill', weapon())}>
+                  <Glyph name="radar" size={16} /> Run{' '}
+                  {
+                    { Missiles: 'missile', Torpedoes: 'torpedo', Defense: 'point defense', Railguns: 'railgun' }[
+                      weapon()
+                    ]
+                  }{' '}
+                  drill <Glyph name="right" size={14} />
+                </button>
+              )}
+            </Show>
             <Show when={action()}>
               <dl>
                 <For each={metrics()} keyed={false}>

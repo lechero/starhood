@@ -25,6 +25,20 @@ At berth, select a carrier fighter. If the patrol is out, choose **Recover wing 
 
 The eight aircraft on B deck are representative, enlarged for visibility and fitted to the same pads and elevators. The hangar lineup uses the model lengths above. The Falcon never uses Aurora’s launch hardware.
 
+## Inspect a battery
+
+Choose **Weapons** on any fighter, frigate, Avendahl or Ton-Emora. The six-second range shows the selected battery firing at shielded practice drones. Use **Guns** to move alongside a mount, then **Range** to see the intercepts. Drag the playhead or use the play button to pause and replay. Space toggles playback when the model canvas has focus. Reduced motion starts on a paused frame.
+
+| Model | Demonstration |
+| --- | --- |
+| Eagle and Corinari | Paired railguns and strike pods |
+| Takaran and Falcon | Paired plasma cannons and four pulse guns |
+| Vigil and Wayfarer | Forward point defense and two escort batteries |
+| Avendahl | Two forward twin plasma mounts |
+| Ton-Emora | Sixteen rails firing around eight arms |
+
+The inspector demonstrates one selected battery per hull. Its timing, colors, weapons assignments and target lanes are Starhood simulation choices. It runs independently of Aurora’s live equipment grid. A shared table in `src/engine/fleet-arsenal.ts` sets the gun locations for the hull builders and the range.
+
 ## Design evidence
 
 - Ryk Brown describes [the former mining operation](https://frontierssaga.com/community/general-discussion/asteroid-shipyards-and-the-oap/) and the protection a thick rock shell offers a shipyard. The model retains a hollow interior with a continuous entrance, inner wall and distinct lower crust.

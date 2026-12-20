@@ -1,0 +1,158 @@
+import type { Vec3 } from '../lib/astro/kepler';
+import type { Fighter, Hull } from './capitals';
+import { TAU } from '../lib/astro/constants';
+
+export type ArmedHull = Exclude<Hull, 'karuzara'>;
+export type Bolt = 'rail' | 'plasma' | 'pulse';
+export const armCount = 8;
+const flanks = [-1, 1];
+const pair = (x: number, y: number, z: number, spacing: number): Vec3[] => flanks.map((s) => [x, y + s * spacing, z]);
+export const fighterGuns: Record<Fighter, Vec3[]> = {
+  eagle: pair(2.24, 0, 0.03, 1.72),
+  corinari: pair(3.37, 0, 0.08, 4),
+  takaran: pair(2.51, 0, -0.04, 1.72),
+  falcon: flanks.flatMap((s) => pair(4.94, 3.92 * s, 0.21, 0.43)),
+};
+export const gunLength = 2.24;
+export const frigateBows: Record<'vigil' | 'wayfarer', Vec3[]> = {
+  vigil: [[111, 0, 17]],
+  wayfarer: pair(148, 0, 24, 29),
+};
+export const frigateReach = 32;
+export const avendahlBow = pair(115, 0, 16, 13);
+export const avendahlSize = 6.3;
+export const cannonReach = 2.62;
+export const platformRails = pair(200.8, 0, 0, 11);
+
+type Profile = {
+  name: string;
+  bolt: Bolt;
+  color: number;
+  cycle: number;
+  volleys: number;
+  gap: number;
+  speed: number;
+  range: number;
+  size: number;
+};
+// Time and distance are presentation units for the inspector. Independent
+// cadences make a paired plasma volley read differently from a rail ripple.
+export const arsenal: Record<ArmedHull, Profile> = {
+  eagle: {
+    name: 'Twin railguns',
+    bolt: 'rail',
+    color: 0xffbe55,
+    cycle: 1,
+    volleys: 5,
+    gap: 0.19,
+    speed: 556,
+    range: 255,
+    size: 1.04,
+  },
+  corinari: {
+    name: 'Strike pod cannons',
+    bolt: 'rail',
+    color: 0xff8046,
+    cycle: 1.33,
+    volleys: 4,
+    gap: 0.26,
+    speed: 480,
+    range: 285,
+    size: 1.24,
+  },
+  takaran: {
+    name: 'Pursuit cannons',
+    bolt: 'plasma',
+    color: 0x39ffdf,
+    cycle: 0.82,
+    volleys: 6,
+    gap: 0.13,
+    speed: 459,
+    range: 277,
+    size: 1.02,
+  },
+  falcon: {
+    name: 'Four field-spine guns',
+    bolt: 'pulse',
+    color: 0xb89aff,
+    cycle: 1.33,
+    volleys: 4,
+    gap: 0.13,
+    speed: 537,
+    range: 280,
+    size: 1.02,
+  },
+  vigil: {
+    name: 'Foredeck point defense',
+    bolt: 'pulse',
+    color: 0x69ffcf,
+    cycle: 0.82,
+    volleys: 6,
+    gap: 0.14,
+    speed: 548,
+    range: 204,
+    size: 0.87,
+  },
+  wayfarer: {
+    name: 'Escort batteries',
+    bolt: 'pulse',
+    color: 0xff9f4d,
+    cycle: 1.18,
+    volleys: 4,
+    gap: 0.12,
+    speed: 487,
+    range: 201,
+    size: 0.94,
+  },
+  avendahl: {
+    name: 'Forward plasma cannons',
+    bolt: 'plasma',
+    color: 0x42caff,
+    cycle: 1.28,
+    volleys: 4,
+    gap: 0.12,
+    speed: 452,
+    range: 234,
+    size: 1.16,
+  },
+  'ton-emora': {
+    name: 'Radial rail batteries',
+    bolt: 'rail',
+    color: 0xff603b,
+    cycle: 1.36,
+    volleys: 4,
+    gap: 0.094,
+    speed: 515,
+    range: 132,
+    size: 0.76,
+  },
+};
+export const salvoDuration = 6;
+
+export function portsFor(hull: ArmedHull) {
+  if (hull === 'ton-emora')
+    return Array.from({ length: armCount }, (_, arm) =>
+      platformRails.map((muzzle, i) => ({ muzzle, angle: (arm * TAU) / armCount, order: arm + i * 0.43 })),
+    ).flat();
+  let points: Vec3[];
+  if (hull === 'avendahl') {
+    points = avendahlBow.flatMap(([x, y, z]) =>
+      pair(x + cannonReach * avendahlSize, y, z + 0.6 * avendahlSize, 0.33 * avendahlSize),
+    );
+  } else if (hull === 'vigil' || hull === 'wayfarer') {
+    points = frigateBows[hull].flatMap(([x, y, z]) => pair(x + frigateReach, y, z + 9, 3.1));
+  } else {
+    points = fighterGuns[hull].map(([x, y, z]) => [x + gunLength, y, z]);
+  }
+  return points.map((muzzle, order) => ({ muzzle, angle: 0, order }));
+}
+
+export function portTiming(profile: Profile, order: number, time: number) {
+  const start = 0.38 + order * profile.gap;
+  const travel = profile.range / profile.speed;
+  // End on a complete volley, even when the last barrel fires late.
+  const count = profile.volleys;
+  const fired = Math.min(count, Math.max(0, Math.floor((time - start) / profile.cycle) + 1));
+  const age = time - start - Math.max(0, fired - 1) * profile.cycle;
+  return { fired, age, travel, count };
+}
