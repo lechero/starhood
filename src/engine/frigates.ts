@@ -1,5 +1,6 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import { black, bronze, gold, HullBuilder, ice, navy, pearl, silver, slate, steel, white } from './aurora/mesh';
+import { frigateBows, frigateReach } from './fleet-arsenal';
 import { sides } from './aurora/shell';
 
 const mint = 0x5fffd5,
@@ -138,18 +139,67 @@ function battery(b: HullBuilder, x: number, y: number, z: number, accent: number
       y + s * 3.1,
       z + 9,
       [
-        [1.5, 0],
-        [1.2, 12],
-        [1.7, 12.5],
-        [1.7, 14],
-        [0, 14],
+        [1.86, 0],
+        [1.84, 2],
+        [1.2, 3],
+        [1.2, 14],
+        [1.77, 14.6],
+        [1.77, frigateReach - 15],
+        [1.09, frigateReach - 15],
+        [0.94, 15],
+        [0, 15],
       ],
       navy,
       0,
       'x',
       8,
     );
-    b.box(x + 29, y + s * 3.1, z + 9, 1, 1.4, 1.4, ice, 1.5);
+    const lane = y + s * 3.1;
+    b.lathe(
+      x + frigateReach - 0.61,
+      lane,
+      z + 9,
+      [
+        [1.84, 0],
+        [1.84, 0.52],
+      ],
+      accent,
+      0.96,
+      'x',
+      8,
+    );
+    b.lathe(
+      x + frigateReach - 1.6,
+      lane,
+      z + 9,
+      [
+        [0.99, 0],
+        [0, 0],
+      ],
+      ice,
+      1.9,
+      'x',
+      8,
+    );
+    for (let n = 0; n < 4; n++) {
+      b.lathe(
+        x + 18 + n * 2.7,
+        lane,
+        z + 9,
+        [
+          [1.56, 0],
+          [1.56, 1.05],
+        ],
+        steel,
+        0,
+        'x',
+        8,
+      );
+      b.box(x + 5 + n * 2.28, lane, z + 10.92, 1.44, 2.77, 0.52, n === 3 ? accent : navy, n === 3 ? 0.85 : 0);
+    }
+    b.box(x + 23.1, lane, z + 10.47, 11, 0.48, 0.34, accent, 1.34);
+    b.box(x - 1, y + s * 7.7, z + 8, 8.75, 1, 6, navy);
+    b.box(x - 1, y + s * 8.27, z + 8, 5.4, 0.43, 1, accent, 1.42);
   }
 }
 function hangar(b: HullBuilder, x: number, y: number, z: number, s: number) {
@@ -245,6 +295,13 @@ function vigil(b: HullBuilder) {
     battery(b, 37, 21 * s, 15, mint);
     housing(b, 89, s * 21, -12, 104, 10, 8, navy);
     windows(b, 96, s * 31, -10, 13, s, mint);
+    // Recessed inspection walk along each outboard boom.
+    for (let i = 0; i < 15; i++) {
+      const x = 12 + i * 7.45,
+        y = s * (51.25 - Math.min(i, 10) * 1.71 - Math.max(0, i - 10) * 0.62);
+      b.box(x, y, 1, 6.6, 2.8, 3.8, navy);
+      b.box(x, y + s * 1.48, 1, 4.9, 0.51, 1.28, i % 6 === 0 ? gold : mint, 1.36);
+    }
     b.box(162, 22 * s, 2, 24, 4, 3, slate);
     b.box(175, 22 * s, 2, 3, 3, 2, mint, 1.75);
     for (let i = 0; i < 13; i++) b.box(68 + 5 * i, s * 8, 17, 3.2, 8, 3.4, steel);
@@ -291,7 +348,7 @@ function vigil(b: HullBuilder) {
     b.box(-63, s * 53, 51, 1, 1, 38, silver);
     b.box(-63, s * 53, 70, 2, 2, 2, gold, 2);
   }
-  battery(b, 111, 0, 17, mint);
+  for (const [x, y, z] of frigateBows.vigil) battery(b, x, y, z, mint);
 }
 
 // Tender. Six pressure vessels and a protected crane rail bridge the gap
@@ -343,6 +400,24 @@ function wayfarer(b: HullBuilder) {
       b.box(x, y, 20.8, 18, 2, 1, gold, 0.75);
       b.box(x, 57 * s, 0, 19, 2, 7, ember);
       b.box(x, 58 * s, 0, 10, 1, 1.2, white, 1.21);
+      // Number the six tanks with one to six raised bars.
+      for (let n = 0; n <= j + (s === 1 ? 3 : 0); n++) b.box(x - 8 + n * 2.7, s * 53, 10.6, 1.52, 1.85, 3.42, navy);
+      for (const f of [-1, 1]) {
+        b.lathe(
+          x + f * 10,
+          y,
+          0,
+          [
+            [19.14, 0],
+            [19.14, 1.04],
+          ],
+          slate,
+          0,
+          'x',
+          20,
+        );
+        for (let i = 0; i < 6; i++) b.box(x + f * 25, y + 9 * s, -9 + 3 * i, 2, 7.83, 1.37, bronze);
+      }
       for (const a of [-1, 1]) {
         b.box(x + a * 27, y, -14, 5, 48, 8, slate);
         b.box(x + a * 27, s * 58, 0, 4, 6, 35, steel);
@@ -370,6 +445,7 @@ function wayfarer(b: HullBuilder) {
     b.box(-142, s * 55, 30, 21, 5, 3, navy);
     b.box(-142, s * 55, 32, 14, 3, 1, gold, 1);
   }
+  for (const [x, y, z] of frigateBows.wayfarer) battery(b, x, y, z, gold);
   bridge(b, 136, 25, gold);
   for (const x of [-47, 44]) {
     for (const s of sides) {

@@ -1,5 +1,6 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
-import { Glyph } from '~/components/ui/icons';
+import { arsenal, portTiming, portsFor, salvoDuration } from '~/engine/fleet-arsenal';
+import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
 import { designFor, designs, facilitiesFor, supportRadius } from '~/engine/facilities';
 import type { Wing } from '~/lib/flight/aurora/grid';
@@ -38,6 +39,9 @@ export function StationInspector(props: {
     setTest(value);
     props.wake();
   }
+  const [seconds, setSeconds] = createSignal(0);
+  const [playing, setPlaying] = createSignal(false);
+  const [close, setClose] = createSignal(false);
   const [track, setTrack] = createSignal(false);
   const [spin, setSpin] = createSignal(false);
   const capital = () => ('hull' in props.port ? props.port : undefined);
@@ -47,6 +51,10 @@ export function StationInspector(props: {
   };
   function focus(value: Detail) {
     setDetail(value);
+    const active = value === 'Weapons' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setSeconds(active ? 0 : 0.71);
+    setPlaying(active);
+    setClose(false);
     setTrack(false);
     setTest('idle');
     setSpin(false);
@@ -61,10 +69,26 @@ export function StationInspector(props: {
     return id && isFighter(id) ? id : undefined;
   };
   const base = () => capital()?.hull === 'karuzara';
+  const battery = createMemo(() => {
+    const hull = capital()?.hull;
+    if (!hull || hull === 'karuzara') return;
+    return { profile: arsenal[hull], ports: portsFor(hull) };
+  });
+  const launched = createMemo(() => {
+    const b = battery(),
+      time = seconds();
+    return b?.ports.reduce((n, p) => n + portTiming(b.profile, p.order, time).fired, 0) ?? 0;
+  });
+  function toggle() {
+    if (seconds() >= salvoDuration) setSeconds(0);
+    setPlaying(!playing());
+    props.wake();
+  }
   const views = createMemo<readonly Detail[]>(() =>
-    base() ? ['Hull', 'Section', 'Battery', 'Bays', 'Scale'] : details,
+    base() ? ['Hull', 'Section', 'Battery', 'Bays', 'Scale'] : [...details.slice(0, 3), 'Weapons', 'Scale'],
   );
   function label(key: Detail) {
+    if (key === 'Weapons') return 'Weapons';
     if (base()) return { Hull: 'Rock', Section: 'Cutaway', Battery: 'Docks', Bays: 'Falcons', Scale: 'Scale' }[key];
     if (aircraft()) return { Hull: 'Hull', Section: '', Battery: 'Cockpit', Bays: 'Drives', Scale: 'Lineup' }[key];
     if (key === 'Battery' && capital()?.hull === 'wayfarer') return 'Cranes';
@@ -88,6 +112,10 @@ export function StationInspector(props: {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') exit();
       if (e.key === 'Home' && e.target === canvas) view?.reset();
+      if (e.code === 'Space' && e.target === canvas && detail() === 'Weapons') {
+        e.preventDefault();
+        if (!e.repeat) toggle();
+      }
     };
     window.addEventListener('keydown', key);
     canvas.focus({ preventScroll: true });
@@ -104,10 +132,21 @@ export function StationInspector(props: {
             spin: spin(),
             track: track(),
             test: test(),
+            seconds: seconds(),
+            close: close(),
           }),
           props.wake,
         );
-        props.mount(view.render);
+        const render = view.render;
+        const frame: InteriorFrame = (renderer, dt, reduced) => {
+          const moving = render(renderer, dt, reduced);
+          if (!playing()) return moving;
+          const time = Math.min(salvoDuration, seconds() + dt);
+          setSeconds(time);
+          if (time >= salvoDuration) setPlaying(false);
+          return true;
+        };
+        props.mount(frame);
       })
       .catch(() => {
         if (!dead) setFailed(true);
@@ -150,7 +189,11 @@ export function StationInspector(props: {
       <div class="ai-scene">
         <canvas
           tabindex={0}
-          aria-label="Orbital model. Drag to rotate and scroll to zoom."
+          aria-label={
+            detail() === 'Weapons'
+              ? 'Weapons range. Drag to rotate, scroll to zoom, space to play or pause.'
+              : 'Orbital model. Drag to rotate and scroll to zoom.'
+          }
           ref={canvas}
           onPointerDown={() => setSpin(false)}
         />
@@ -192,6 +235,49 @@ export function StationInspector(props: {
             <Glyph name="ship" size={16} />
             {detail() === 'Scale' ? 'Hide Aurora' : 'Show Aurora'}
           </button>
+        </Show>
+        <Show when={detail() === 'Weapons' && battery()}>
+          {(b) => (
+            <div class="ai-salvo">
+              <div class="ai-radar">
+                <strong>{b().profile.name}</strong>
+                <span>
+                  {b().ports.length} guns · {launched()} fired
+                </span>
+              </div>
+              <div class="ai-playback">
+                <button
+                  aria-label={playing() ? 'Pause salvo' : seconds() >= salvoDuration ? 'Replay salvo' : 'Play salvo'}
+                  onClick={toggle}
+                >
+                  {seconds() >= salvoDuration ? <Glyph name="reset" /> : playing() ? <PauseIcon /> : <PlayIcon />}
+                </button>
+                <input
+                  aria-label="Salvo time"
+                  type="range"
+                  min="0"
+                  max={salvoDuration}
+                  step="0.01"
+                  value={seconds()}
+                  onInput={(e) => {
+                    setPlaying(false);
+                    setSeconds(e.currentTarget.valueAsNumber);
+                    props.wake();
+                  }}
+                />
+                <time>{seconds().toFixed(1)} s</time>
+                <button
+                  aria-pressed={close() ? 'true' : 'false'}
+                  onClick={() => {
+                    setClose(!close());
+                    props.wake();
+                  }}
+                >
+                  {close() ? 'Range' : 'Guns'}
+                </button>
+              </div>
+            </div>
+          )}
         </Show>
         <Show when={base() && detail() === 'Bays'}>
           <button
@@ -315,6 +401,7 @@ export function StationInspector(props: {
                         Bays: 'Falcon flight line · separate launch tunnel',
                         Hull: '',
                         Scale: '',
+                        Weapons: '',
                       }[detail()]
                     }
                   </p>

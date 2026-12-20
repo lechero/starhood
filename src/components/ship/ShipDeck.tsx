@@ -381,7 +381,7 @@ export function ShipDeck() {
     canvas.focus({ preventScroll: true });
     wake();
   }
-  function operate(action: Action) {
+  function operate(action: Action, weapon?: Weapon) {
     if (action === 'preview') {
       if (s().planning && s().course) pause();
       return;
@@ -390,7 +390,7 @@ export function ShipDeck() {
     setFocused(false);
     if (action === 'bays') view?.inspectDeck();
     else if (action === 'wing' || action === 'shuttle') dispatch(action === 'wing' ? 'eagles' : 'petrels');
-    else if (action === 'drill') drill();
+    else if (action === 'drill') drill(weapon);
     else camera(action);
   }
   function camera(next: ShipCamera | 'course' | 'speed') {

@@ -1,3 +1,4 @@
+import { fighterCannons, canopyFrame } from './fighter-armament';
 import type { Vec3 } from '../../lib/astro/kepler';
 import type { Fighter } from '../capitals';
 import { black, blue, bronze, gold, HullBuilder, ice, navy, pearl, silver, slate, steel, white } from './mesh';
@@ -29,6 +30,7 @@ function rib(y: number, a: number, b: number, z: number, h: number): Vec3[] {
   ];
 }
 function cockpit(b: HullBuilder, x: number, z: number, scale: number, trim: number) {
+  canopyFrame(b, x, z, scale);
   const glass = (u: number, w: number, h: number) =>
     section(x + scale * u, 0, z + scale * h, scale * w, scale * w * 0.74);
   b.loft([glass(-2.2, 0.39, -0.1), glass(-1.3, 1, 0.21), glass(0.38, 0.96, 0.28), glass(2.23, 0.3, -0.17)], navy);
@@ -99,27 +101,6 @@ function engine(b: HullBuilder, x: number, y: number, r: number, trim: number) {
       16,
     );
 }
-function gun(b: HullBuilder, x: number, y: number, z: number, tone: number) {
-  b.box(x - 0.68, y, z, 1.84, 0.39, 0.45, slate);
-  b.box(x - 0.49, y, z + 0.23, 0.93, 0.28, 0.05, tone);
-  b.lathe(
-    x,
-    y,
-    z,
-    [
-      [0.14, 0],
-      [0.14, 1.44],
-      [0.18, 1.48],
-      [0.18, 1.76],
-      [0, 1.76],
-    ],
-    steel,
-    0,
-    'x',
-    8,
-  );
-  b.box(x + 1.79, y, z, 0.05, 0.19, 0.16, ice, 1.17);
-}
 function corinari(b: HullBuilder) {
   b.loft(
     [
@@ -171,7 +152,7 @@ function corinari(b: HullBuilder) {
       pearl,
       black,
     );
-    gun(b, 3.37, 4 * s, 0.08, vermilion);
+
     b.box(1.46, 4 * s, 0.61, 1.25, 0.42, 0.11, vermilion);
     b.box(2.1, s * 4.48, 0.21, 0.56, 0.11, 0.16, ice, 2);
   }
@@ -215,7 +196,7 @@ function takaran(b: HullBuilder) {
     );
     b.box(-3.5, y, 1.57, 1.42, 0.12, 0.07, ice, 1.63);
     b.loft([blade(1.61, -4.5, -1.27, -0.63, 0.19), blade(2.27, -5.4, -3.12, -1.32, 0.08)], navy);
-    gun(b, 2.51, y, -0.04, gold);
+
     b.box(-4.96, s * 4.44, 0.76, 0.98, 0.18, 0.08, ice, 1.8);
     for (let j = 0; j < 4; j++) b.box(-2.92 + j * 0.37, y, 1.49 - j * 0.07, 0.18, 0.85, 0.13, navy);
     b.box(1.48, y, 0.71, 1.53, 0.28, 0.14, gold);
@@ -284,7 +265,7 @@ function falcon(b: HullBuilder) {
       const x = -5.89 + j * 0.78;
       b.box(x, y, 1.91 - Math.max(0, x + 4.4) * 0.05, 0.52, 0.9, 0.15, j % 3 ? 0x9a8bff : ice, 1.76);
     }
-    for (const a of [-1, 1]) gun(b, 4.94, y + a * 0.43, 0.21, violet);
+
     b.loft([rib(1.4 * s, -7.2, -2.12, 0.6, 0.21), rib(2.56 * s, -8.3, -6.39, 3.52, 0.11)], violet, navy);
     b.box(-7.34, s * 2.52, 3.48, 1.64, 0.21, 0.14, gold);
     for (let j = 0; j < 3; j++) b.box(-2.87 + j * 0.84, s * 1.72, 1.29, 0.43, 0.63, 0.24, bronze);
@@ -297,5 +278,6 @@ export function interceptorGeometry(id: Exclude<Fighter, 'eagle'>) {
   if (id === 'corinari') corinari(b);
   else if (id === 'takaran') takaran(b);
   else falcon(b);
+  fighterCannons(b, id, id === 'corinari' ? vermilion : id === 'takaran' ? jade : violet);
   return b.geometry();
 }

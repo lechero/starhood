@@ -137,7 +137,40 @@ export const tubes = sides.flatMap((side) => [
   { x: -118, y: side * 24.7, z: 0, side },
 ]);
 export const cells = sides.flatMap((side) => sides.map((row) => ({ x: 57 + row * 3.1, y: side * 3, z: 13.24, side })));
-function quad(b: HullBuilder, x: number, y: number, side: number) {
+export const railSlope = 0.09;
+function barrel(b: HullBuilder, x: number, y: number, h: number, side: number, detailed = true) {
+  // The reference point is the mouth of the accelerator. Build the
+  // breech, heat sinks, rails and open bore back towards the turret.
+  const at = (d: number, r: number) =>
+    rim(y + side * d, x, h + railSlope * d, r, r).map(([v, u, z]): Vec3 => [u, v, z]);
+  b.loft([at(-12.4, 0.74), at(-9.2, 0.74), at(-8.6, 0.59)], steel);
+  b.loft([at(-8.9, 0.51), at(-0.08, 0.44)], navy, black);
+  if (detailed)
+    for (const d of [-8.1, -6.82, -5.54, -4.26]) {
+      b.loft([at(d - 0.36, 0.58), at(d + 0.12, 0.58)], slate);
+      const v = y + d * side;
+      b.box(x, v, h + d * railSlope + 0.591, 0.55, 0.158, 0.061, gold, 0.82);
+    }
+  for (const s of sides) {
+    const high = h - 0.46;
+    b.loft(
+      [at(-8.41, 0.136), at(-1.26, 0.136)].map((row) => row.map(([u, v, z]): Vec3 => [u + 0.54 * s, v, z])),
+      silver,
+    );
+    b.box(x + 0.54 * s, y - 9.17 * side, high - 0.35, 0.25, 1.93, 0.89, navy);
+  }
+  b.loft([at(-2.01, 0.57), at(-1.22, 0.57)], silver);
+  b.loft([at(-0.82, 0.56), at(0, 0.61)], slate, black);
+  const ring = (r: number) =>
+    Array.from({ length: 9 }, (_, i): Vec3 => [
+      x + Math.cos((i * Math.PI) / 4) * r,
+      y + side * 0.012,
+      h + Math.sin((i * Math.PI) / 4) * r,
+    ]);
+  b.patch([ring(0.52), ring(0.405)], bronze);
+  b.patch([ring(0.354), ring(0.289)], gold, 1.64);
+}
+function quad(b: HullBuilder, x: number, y: number, side: number, fixed = true) {
   b.loft(
     [
       rim(x - 3.5, y, 7.5, 2.5, 1.9),
@@ -150,19 +183,68 @@ function quad(b: HullBuilder, x: number, y: number, side: number) {
   );
   b.box(x, y - side * 2.1, 9.96, 3.6, 1.6, 0.46, navy);
   b.box(x, y - side * 2.1, 10.22, 2.5, 0.36, 0.15, ice, 1.5);
-  for (const [dx, reach, h] of muzzles) {
-    const tube = (d: number, r: number) =>
-      rim(y + side * d, x + dx, h - (reach - d) * 0.09, r, r).map(([v, u, z]): Vec3 => [u, v, z]);
-    b.loft([tube(2, 0.73), tube(6, 0.73), tube(7, 0.52)], steel);
-    b.loft([tube(6.7, 0.46), tube(reach, 0.46)], navy, black);
-    b.loft([tube(reach - 2.1, 0.55), tube(reach - 1.1, 0.55)], silver);
+  for (const s of sides) {
+    b.lathe(
+      x + s * 3.35,
+      y,
+      7.61,
+      [
+        [1.27, -0.28 * s],
+        [1.27, 0.28 * s],
+        [0.89, 0.52 * s],
+        [0, 0.52 * s],
+      ],
+      navy,
+      0,
+      'x',
+      12,
+    );
+    b.lathe(
+      x + s * 3.89,
+      y,
+      7.61,
+      [
+        [0.83, 0],
+        [0.65, 0],
+      ],
+      gold,
+      0.86,
+      'x',
+      12,
+    );
+    b.box(x + s * 2.15, y - 0.24 * side, 10.03, 0.62, 3.98, 0.51, steel);
+    for (let i = 0; i < 5; i++) b.box(x + s * 2.15, y + side * (i * 0.67 - 1.6), 10.32, 0.52, 0.33, 0.13, navy);
+    b.box(x + s * 3.51, y - 1.93 * side, 8.52, 0.21, 1.42, 0.39, gold, 0.65);
   }
+  b.box(x, y + 0.67 * side, 10.11, 2.77, 1.64, 0.42, slate);
+  b.box(x, y + 1.52 * side, 10.16, 1.94, 0.11, 0.21, ice, 1.88);
+  if (fixed) for (const [dx, reach, h] of muzzles) barrel(b, x + dx, y + side * reach, h, side, false);
 }
 function defense(b: HullBuilder, x: number, y: number, z: number) {
+  b.box(x + 0.31, y, z + 1.46, 2.21, 1.72, 1.63, steel);
+  b.box(x + 0.09, y, z + 2.32, 1.28, 1.22, 0.22, navy);
+  b.box(x + 0.71, y, z + 2.34, 0.1, 0.76, 0.14, ice, 1.77);
   b.box(x + 1.65, y, z + 1.36, 4.82, 0.74, 0.72, slate);
+  for (const s of sides) {
+    b.box(x + 2.42, y + 0.42 * s, z + 1.36, 2.07, 0.15, 0.31, navy);
+    b.box(x + 2.42, y + 0.515 * s, z + 1.36, 1.72, 0.092, 0.17, ice, 1.37);
+  }
+  b.box(x + 4.067, y, z + 1.36, 0.018, 0.55, 0.55, black);
   b.box(x + 3.5, y, z + 1.36, 0.42, 0.8, 0.8, bronze);
 }
 function cover(b: HullBuilder, x: number, y: number) {
+  b.lathe(
+    x,
+    y,
+    13.95,
+    [
+      [0.58, 0],
+      [0.51, 0.19],
+      [0, 0.19],
+    ],
+    navy,
+  );
+  b.box(x, y, 14.17, 0.54, 0.19, 0.09, gold, 1.68);
   b.lathe(
     x,
     y,
@@ -176,9 +258,10 @@ function cover(b: HullBuilder, x: number, y: number) {
     silver,
   );
 }
-export function mountGeometry(part: 'quad' | 'defense' | 'cover') {
+export function mountGeometry(part: 'quad' | 'defense' | 'cover' | 'barrel') {
   const b = new HullBuilder();
-  if (part === 'quad') quad(b, 0, 0, 1);
+  if (part === 'quad') quad(b, 0, 0, 1, false);
+  else if (part === 'barrel') barrel(b, 0, 0, 0, 1);
   else if (part === 'defense') defense(b, 0, 0, 0);
   else cover(b, 0, 0);
   const geometry = b.geometry();
@@ -309,14 +392,27 @@ function armament(b: HullBuilder, articulated: boolean) {
         gold,
         0.76,
       );
+      // Recessed launch throat and four alignment marks.
       tube(
         [
-          [1.06, 1.3],
-          [0.77, 1.56],
-          [0, 1.65],
+          [1.38, 1.29],
+          [1.27, 1.4],
+          [0.99, 1.4],
         ],
-        slate,
+        navy,
       );
+      for (let j = 0; j < 4; j++) {
+        const a = (j * Math.PI) / 2;
+        b.box(x + dir * 1.41, y + 1.67 * Math.cos(a), z + 1.67 * Math.sin(a), 0.18, 0.32, 0.32, ice, 1.42);
+      }
+      for (const d of [-5.4, -3.3, -1.7])
+        tube(
+          [
+            [d < -5 ? 2.54 : 2.68, d],
+            [d < -5 ? 2.54 : 2.68, d + 0.41],
+          ],
+          d === -3.3 ? bronze : slate,
+        );
     }
     // A single four-cell missile launcher on the foredeck.
     for (const { x, y, side } of cells) {
@@ -333,6 +429,18 @@ function armament(b: HullBuilder, articulated: boolean) {
         ],
         navy,
       );
+      b.lathe(
+        x,
+        y,
+        13.233,
+        [
+          [2.16, 0],
+          [1.86, 0],
+        ],
+        bronze,
+        0.54,
+      );
+      for (const e of sides) b.box(x + e * 2.43, y, 13.14, 0.28, 2.35, 0.35, ice, 1.63);
       if (!articulated) cover(b, x, y);
       b.box(x, y + 2.42 * s, 13.04, 2, 0.34, 0.25, gold, 0.6);
     }

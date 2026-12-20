@@ -17,6 +17,7 @@ import {
 import { eagleGeometry } from './aurora/eagles';
 import { interceptorGeometry } from './aurora/interceptors';
 import { karuzara } from './karuzara';
+import { fleetRange } from './fleet-range';
 import { frigateGeometry } from './frigates';
 
 function aircraft(hull: Fighter) {
@@ -24,6 +25,7 @@ function aircraft(hull: Fighter) {
   geometry.computeBoundingBox();
   const bounds = geometry.boundingBox!;
   const scale = 400 / (bounds.max.x - bounds.min.x);
+  geometry.userData.displayScale = scale;
   return geometry.scale(scale, scale, scale);
 }
 
@@ -94,11 +96,17 @@ export function makeCapital(ship: Capital, dot: Texture) {
   const bounds = extent?.boundingBox;
   const metresPerModelUnit = ship.span / (!bounds ? 400 : arm ? 2 * bounds.max.x : bounds.max.x - bounds.min.x);
   let lineup: Group | undefined;
+  let range: ReturnType<typeof fleetRange> | undefined;
   return {
     root,
     metresPerModelUnit,
     duty: base?.duty,
-    update(detail: Detail, dt: number, reduced: boolean, test: FieldTest = 'idle') {
+    update(detail: Detail, dt: number, reduced: boolean, test: FieldTest = 'idle', seconds = 0) {
+      if (detail === 'Weapons' && ship.hull !== 'karuzara' && !range) {
+        range = fleetRange(ship.hull, geometry?.userData.displayScale ?? 1, dot, skin);
+        root.add(range.root);
+      }
+      range?.update(detail === 'Weapons' ? seconds : -1);
       return base?.update(detail, dt, reduced, test) ?? false;
     },
     compare(enabled: boolean) {
@@ -132,12 +140,12 @@ export function makeCapital(ship: Capital, dot: Texture) {
     dispose() {
       base?.dispose();
       root.removeFromParent();
-      const meshes = new Set<Mesh>();
+      const meshes = new Set<Mesh | Sprite>();
       root.traverse((node) => {
-        if (node instanceof Mesh) meshes.add(node);
+        if (node instanceof Mesh || node instanceof Sprite) meshes.add(node);
       });
-      for (const g of new Set([...meshes].map((m) => m.geometry))) g.dispose();
-      for (const m of new Set([...meshes].flatMap((m) => m.material))) if (m !== skin) m.dispose();
+      for (const g of new Set([...meshes].filter((m) => m instanceof Mesh).map((m) => m.geometry))) g.dispose();
+      for (const m of new Set([...meshes].flatMap((m) => m.material))) if (m !== skin && m !== glow) m.dispose();
       skin.dispose();
       glow.dispose();
     },
@@ -145,7 +153,7 @@ export function makeCapital(ship: Capital, dot: Texture) {
 }
 
 type Pose = [x: number, y: number, z: number, azimuth: number, polar: number, distance: number];
-type Views = Record<Exclude<Detail, 'Section'>, Pose> & { Section?: Pose };
+type Views = Record<Exclude<Detail, 'Section' | 'Weapons'>, Pose> & { Section?: Pose };
 const fighterViews = (wide = false): Views => ({
   Hull: [0, 0, 8, 0.64, 0.85, wide ? 667 : 580],
   Battery: [55, 0, 24, 0.44, 1.02, 246],
@@ -189,4 +197,19 @@ const views: Record<Hull, Views> = {
     Scale: [0, -29, 0, 0, 0.07, 784],
   },
 };
-export const inspectionPose = (hull: Hull, detail: Detail) => views[hull][detail] ?? views[hull].Hull;
+export function inspectionPose(hull: Hull, detail: Detail, close = false): Pose {
+  if (detail === 'Weapons') {
+    if (close) {
+      if (hull === 'ton-emora') return [185, 0, 0, 0.79, 1.15, 136];
+      if (hull === 'avendahl') return [119, -5, 19, 0.62, 1.1, 130];
+      if (hull === 'vigil') return [118, 0, 24, 0.76, 1.23, 111];
+      if (hull === 'wayfarer') return [153, -28, 33, 0.69, 1.19, 121];
+      if (hull === 'corinari') return [117, -104, 6, 0.83, 1.18, 205];
+      if (hull === 'falcon') return [124, -84, 6, 0.73, 1.17, 209];
+      return [101, -44, 8, 0.78, 1.15, 214];
+    }
+    if (hull === 'ton-emora') return [0, 0, -18, 0.17, 0.55, 1350];
+    return [isFighter(hull) ? 124 : 84, 0, 1, -0.23, 0.86, hull === 'falcon' || hull === 'eagle' ? 925 : 844];
+  }
+  return views[hull][detail] ?? views[hull].Hull;
+}

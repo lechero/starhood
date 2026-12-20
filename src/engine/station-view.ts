@@ -24,6 +24,8 @@ export function stationView(
     spin: boolean;
     track: boolean;
     test: FieldTest;
+    seconds: number;
+    close: boolean;
   },
   wake: () => void,
 ) {
@@ -63,7 +65,7 @@ export function stationView(
   };
   reset();
   const render: InteriorFrame = (renderer, dt, reduced) => {
-    const { port, status, detail, spin, track, test } = read();
+    const { port, status, detail, spin, track, test, seconds, close } = read();
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return false;
     const site = status.bodies.find((p) => p.body.id === port.id)!;
@@ -95,9 +97,11 @@ export function stationView(
         scene.add(capital.root);
       }
       const follow = track && detail === 'Bays' ? capital.duty : undefined;
-      const key = follow ? 'Track' : detail;
-      animated = capital.update(detail, dt, reduced && !follow, test);
-      const [x, y, z, az, polar, span] = follow ? [0, 0, 0, 0.59, 1.05, 0.59] : inspectionPose(port.hull, detail);
+      const key = follow ? 'Track' : detail === 'Weapons' && close ? 'Hardpoint' : detail;
+      animated = capital.update(detail, dt, reduced && !follow, test, seconds);
+      const [x, y, z, az, polar, span] = follow
+        ? [0, 0, 0, 0.59, 1.05, 0.59]
+        : inspectionPose(port.hull, detail, close);
       if (preset !== key) {
         capital.compare(detail === 'Scale');
         target.set(x, y, z);
@@ -122,7 +126,7 @@ export function stationView(
       } else pivot.lerp(target, ease);
       range += (span - range) * ease;
       transitioning = Math.abs(span - range) > 0.02 || pivot.distanceToSquared(target) > 0.0001;
-      distance = range * 0.002 * Math.max(1, 1.24 / camera.aspect);
+      distance = range * 0.002 * Math.max(1, (detail === 'Weapons' ? 1.38 : 1.24) / camera.aspect);
     } else {
       const compare = detail === 'Scale';
       station.show(port, compare);
@@ -167,7 +171,7 @@ export function stationView(
     const horizon = Math.max(1, distance / 9);
     world.pole.scale.setScalar(10 * horizon);
     world.pole.position
-      .set(6, detail === 'Scale' ? -15.75 : -12, -19)
+      .set(6, detail === 'Weapons' ? -16.6 : detail === 'Scale' ? -15.75 : -12, -19)
       .multiplyScalar(horizon)
       .applyQuaternion(camera.quaternion)
       .add(camera.position);

@@ -1,7 +1,9 @@
 export const weapons = ['Railguns', 'Defense', 'Torpedoes', 'Missiles'] as const;
 export type Weapon = (typeof weapons)[number];
 export const drillDuration = 6;
-export type Exercise = { weapon: Weapon; time: number; paused: boolean; wide: boolean };
+export const patterns = ['Ripple', 'Salvo'] as const;
+export type Pattern = (typeof patterns)[number];
+export type Exercise = { weapon: Weapon; pattern: Pattern; time: number; paused: boolean; camera: WeaponCamera };
 export const exerciseTitle: Record<Weapon, string> = {
   Railguns: 'Quad railguns',
   Defense: 'Mini railguns',
@@ -9,17 +11,61 @@ export const exerciseTitle: Record<Weapon, string> = {
   Missiles: 'Quad missile launcher',
 };
 export function training(weapon: Weapon, reduced: boolean): Exercise {
-  return { weapon, time: reduced ? (weapon === 'Railguns' ? 0.83 : 1.55) : 0, paused: reduced, wide: false };
+  return {
+    weapon,
+    pattern: 'Ripple',
+    time: reduced ? (weapon === 'Railguns' ? 0.83 : 1.55) : 0,
+    paused: reduced,
+    camera: 'Track',
+  };
 }
-export function drillStage({ weapon, time }: Exercise) {
+export function drillStage({ weapon, time, pattern }: Exercise) {
   if (time >= drillDuration) return 'Drill complete';
   if (weapon === 'Railguns' || weapon === 'Defense') {
     if (time < 0.4) return 'Tracking';
     if (time > 5.33) return 'Safing mounts';
-    return weapon === 'Defense' ? 'Point defense sweep' : 'Ripple fire';
+    return pattern === 'Salvo' ? 'Synchronized salvo' : weapon === 'Defense' ? 'Point defense sweep' : 'Ripple fire';
   }
   if (time < 0.44) return weapon === 'Missiles' ? 'Opening cells' : 'Tubes armed';
   if (time < 1.1) return 'Cold launch';
   if (time < 3.65) return 'Boost and turn';
   return 'Simulated intercept';
+}
+
+export const weaponCameras = ['Track', 'Range', 'Wide'] as const;
+export type WeaponCamera = (typeof weaponCameras)[number];
+export const rail = { period: 1.58, travel: 0.49, spacing: 0.125, reach: 112, count: 3 };
+export const mini = { period: 0.62, travel: 0.26, reach: 64, count: 8 };
+export const railStart = (i: number, p: Pattern) => 0.44 + (p === 'Salvo' ? 0 : (i % 2) * 0.34);
+export const barrelDelay = (i: number, p: Pattern) => (p === 'Salvo' ? 0 : i * rail.spacing);
+export const miniStart = (i: number, p: Pattern) => 0.4 + (p === 'Salvo' ? 0 : (i % 8) * 0.063);
+export const flightTime = 3.25;
+export const launchAt = (index: number, vertical: boolean, p: Pattern = 'Ripple') =>
+  0.44 + (p === 'Salvo' ? 0 : vertical ? index * 0.45 : (index % 3) * 0.65);
+
+// The final barrel of each quad burst breaks one target. A launch or
+// point-defense shot has one target of its own. Replay is a pure seek.
+export function drillReport(play: Exercise, docked: boolean) {
+  let fired = 0,
+    hits = 0,
+    total = 0;
+  const { time, weapon, pattern } = play;
+  const count = (start: number, travel: number, shots = 1) => {
+    total++;
+    for (let i = 0; i < shots; i++) if (time >= start + barrelDelay(i, pattern)) fired++;
+    if (time >= start + travel + barrelDelay(shots - 1, pattern)) hits++;
+  };
+  if (weapon === 'Railguns' || weapon === 'Defense') {
+    const quad = weapon === 'Railguns';
+    const profile = quad ? rail : mini;
+    const start = quad ? railStart : miniStart;
+    const banks = (quad ? 2 : 8) * (docked ? 1 : 2);
+    for (let i = 0; i < banks; i++)
+      for (let j = 0; j < profile.count; j++)
+        count(start(i, pattern) + j * profile.period, profile.travel, quad ? 4 : 1);
+  } else {
+    const vertical = weapon === 'Missiles';
+    for (let i = 0; i < (vertical ? 4 : docked ? 3 : 6); i++) count(launchAt(i, vertical, pattern), flightTime);
+  }
+  return { fired, hits, total };
 }

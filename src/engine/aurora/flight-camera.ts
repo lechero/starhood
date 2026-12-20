@@ -98,24 +98,47 @@ export function weaponCamera(
 ) {
   const {
     input,
-    play: { weapon, time, wide },
+    play: { weapon, time, camera: shot },
   } = view;
   const moving = input.update(dt);
   let azimuth = -0.65,
     polar = 1.05,
     distance = 75;
-  if (wide) {
+  const wide = shot === 'Wide';
+  if (shot === 'Range') {
+    if (weapon === 'Railguns') {
+      pivot.set(11, -84, 14);
+      azimuth = -1.24;
+      polar = 0.89;
+      distance = 179;
+    } else if (weapon === 'Defense') {
+      pivot.set(0, -62, 5);
+      azimuth = -0.13;
+      polar = 0.57;
+      distance = 256;
+    } else if (weapon === 'Missiles') {
+      pivot.set(79, -39, 69);
+      azimuth = -1.14;
+      polar = 1.19;
+      distance = 190;
+    } else {
+      pivot.set(-58, -57, 8);
+      azimuth = 0.07;
+      polar = 0.78;
+      distance = 317;
+    }
+  } else if (wide) {
     pivot.set(0, -24, 14);
     distance = 268;
     azimuth = -0.41;
     polar = 0.8;
   } else if (weapon === 'Railguns') {
     pivot.set(11, -23, 8);
-    distance = 55;
+    distance = 48;
     azimuth = -0.81 + 0.28 * ramp(time, 0, 6);
   } else if (weapon === 'Defense') {
     pivot.set(70 - 140 * ramp(time, 0.25, 5.75), -36, 9);
-    distance = 129;
+    distance = 94;
     azimuth = -0.34;
     polar = 0.74;
   } else {
@@ -128,7 +151,7 @@ export function weaponCamera(
     pivot.z = (vertical ? 19 : 3) * (1 - follow) + pivot.z * follow;
     azimuth = vertical ? -0.94 - 0.57 * follow : 0.5 - 0.97 * follow;
     polar = (vertical ? 0.69 : 1.26) + follow * (vertical ? 0.56 : -0.3);
-    distance = (vertical ? 43 : 48) + (21 + 27 * ramp(time, 2.7, 3.8)) * follow;
+    distance = (vertical ? 34 : 37) + (8 + 43 * ramp(time, 2.55, 3.74)) * follow;
   }
   shipOrbit(
     azimuth + input.azimuth,
@@ -136,7 +159,7 @@ export function weaponCamera(
     camera.quaternion,
   );
   camera.quaternion.premultiply(hull);
-  const fit = Math.max(1, ((wide ? 1.14 : 0.76) * h) / w, h < 540 ? 1.27 : 1);
+  const fit = Math.max(1, ((shot === 'Range' ? 1.32 : wide ? 1.14 : 0.76) * h) / w, h < 540 ? 1.27 : 1);
   camera.setViewOffset(w, h, 0, Math.min(h * 0.065, 58), w, h);
   camera.position
     .set(0, 0, (distance * fit * input.distance) / 360)

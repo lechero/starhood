@@ -55,7 +55,7 @@ Ryk Brown introduces the experimental ship in [*Aurora: CV-01*](https://www.good
 
 ### Implementation
 
-The editable Three.js geometry lives in `src/engine/aurora/`. The hull builder samples the keel stations in `shell.ts` at two resolutions. The display hull has 37,848 triangles, excluding the moving deck hardware. Below 108 projected pixels the chart uses a 1,564-triangle silhouette. Each Eagle shares a 632-triangle airframe with hinged wings, plus retractable struts. Each Petrel has 4,160 triangles including its gear and two drive pods. The live shader generates the seams and projects the registry onto both shoulders. No reference images are shipped.
+The editable Three.js geometry lives in `src/engine/aurora/`. The hull builder samples the keel stations in `shell.ts` at two resolutions. The fixed display hull has 44,552 triangles. The flight renderer uses separate moving weapon mounts with additional cooling collars. Below 108 projected pixels the chart uses a 1,564-triangle silhouette. The Eagle’s 2,084 triangles include the wings and twin accelerators. The flight model hinges the wings and adds retractable struts. Each Petrel has 4,160 triangles including its gear and two drive pods. The live shader generates the seams and projects the registry onto both shoulders. No reference images are shipped.
 
 The station and approach distances convert metres into the existing 236-unit keel frame. The simulator retains its flight dynamics and magnetic gun range. The exposed bays, paint, flight choreography and firing effects are artistic choices. A navy commission on Living Sol lends this same ship (`src/lib/world/lent-identity.ts`).
 
@@ -71,6 +71,17 @@ Open **Ship → Flight deck → Launch shuttles** or **Recall fighters**. The fi
 - B deck shows the occupied fighter stands and apron lanes. The apron and main hangar can dispatch or recall the shuttle pair. The Petrels each lift vertically above the guns, rotate their drive pods and retract the struts. The Eagles lower into transfer locks, launch through four bow tubes and fold their wings on recovery.
 
 `sortie.ts` defines the flight paths in Aurora's local frame. Both groups use the same presentation clock as the deck cameras, independent of flight simulation time. These maneuvers are visual and do not transport cargo, expend fuel, or change the saved voyage.
+
+### Running the weapons range
+
+Open **Flight deck → Weapons drill**. The gun mounts, torpedo rooms, magazines, point-defense bays and missile launcher also link to their corresponding drills. The same tracking circuit, battery health, power checks and dockside firing restrictions apply at each entry point.
+
+- **Ripple** staggers the barrels and launchers. **Salvo** releases the available weapons together. Switch patterns with the playhead paused to compare the same instant.
+- **Track** follows the working hardware or the lead round. **Range** frames the firing sector and targets. **Wide** shows the ship. Drag to orbit and scroll to zoom.
+- The tally counts a quad burst as four rounds against one shielded drone. Each point-defense round, missile or torpedo has its own target. The last impact breaks the shield. The counters and effects follow the playhead in either direction.
+- The simulator leaves live traffic, stores and hull health unchanged. It uses compressed ranges and enlarged ordnance. The hit count describes the scripted exercise.
+
+The clock and tally live in `src/engine/aurora/exercise.ts`. The rehearsal uses the same mounts as the exterior. `range-effects.ts` draws the targets, shot cores and fragments for Aurora and the other armed ships.
 
 ### Boarding Aurora
 

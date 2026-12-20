@@ -1,6 +1,8 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import { TAU } from '../lib/astro/constants';
+import { avendahlBow, avendahlSize, cannonReach, platformRails } from './fleet-arsenal';
 import { HullBuilder } from './aurora/mesh';
+export { armCount } from './fleet-arsenal';
 
 const sides = [-1, 1];
 const pearl = 0xd5e1e9,
@@ -82,7 +84,14 @@ function turret(b: HullBuilder, x: number, y: number, z: number, size: number, j
     b.box(x + 1.35 * size, lane, z + 0.6 * size, 2.4 * size, size * 0.24, size * 0.31, dark);
     b.box(x + 1.13 * size, lane, z + 0.76 * size, 1.41 * size, size * 0.25, 0.055 * size, cap);
     b.box(x + 2.35 * size, lane, z + 0.6 * size, 0.46 * size, size * 0.32, size * 0.36, steel);
-    b.box(x + 2.59 * size, lane, z + 0.6 * size, 0.06 * size, size * 0.14, size * 0.19, trim, 2);
+    if (!jung) {
+      for (let j = 0; j < 4; j++) {
+        b.box(x + (0.91 + j * 0.34) * size, lane, z + 0.81 * size, 0.146 * size, 0.308 * size, 0.066 * size, teal);
+        b.box(x + (0.91 + j * 0.34) * size, lane, z + 0.85 * size, 0.077 * size, 0.191 * size, 0.02 * size, blue, 1.54);
+      }
+      b.box(x + 2.42 * size, lane, z + 0.806 * size, 0.11 * size, 0.32 * size, 0.07 * size, gold);
+    }
+    b.box(x + (cannonReach - 0.03) * size, lane, z + 0.6 * size, 0.06 * size, size * 0.14, size * 0.19, trim, 2);
   }
 }
 // Small craft on the launch racks provide a size cue in the bay close-up.
@@ -237,7 +246,7 @@ export function avendahlGeometry() {
       b.loft([flank(x - 12, y, 14, 11, 2), flank(x + 12, y - 2, 16, 10, 2)], silver);
       turret(b, x, s * y, 18, 7.3);
     }
-    for (let i = 0; i < 3; i++) turret(b, 35 + 40 * i, s * (17 - i * 2), i === 0 ? 23 : i === 1 ? 19 : 16, 6.3);
+    for (let i = 0; i < 2; i++) turret(b, 35 + 40 * i, s * (17 - i * 2), i === 0 ? 23 : i === 1 ? 19 : 16, 6.3);
     for (let i = 0; i < 3; i++) {
       const y = s * (6 + i * 5);
       b.lathe(
@@ -362,6 +371,7 @@ export function avendahlGeometry() {
     b.box(-159, s * 88, 9, 13, 1.4, 1.6, s > 0 ? red : blue, 2);
   }
   b.loft([rib(-100, 0, -22, 13, 7), rib(0, 0, -24, 14, 8), rib(141, 0, -12, 6, 3)], steel);
+  for (const [x, y, z] of avendahlBow) turret(b, x, y, z, avendahlSize);
   turret(b, -119, 0, 36, 5.4);
   turret(b, -15, 0, 30, 5.4);
   b.loft([rib(18, 0, 23, 6, 2.5), rib(83, 0, 19, 7, 2.8), rib(179, 0, 11, 3, 1.5)], teal);
@@ -371,7 +381,7 @@ export function avendahlGeometry() {
 
 // A single radial sector is shared by the eight Jung gun arms. A dark
 // central channel exposes the long gun rails and the hangars below them.
-export const armCount = 8;
+
 export function platformArm() {
   const b = new HullBuilder();
   b.loft(
@@ -456,7 +466,16 @@ export function platformArm() {
     for (const z of sides) b.box(183, side * 11, z * 6.86, 32, 1, 1.6, red, 2);
     b.box(195, side * 11, 0, 10, 11, 16, ash);
     b.box(200, side * 11, 0, 1, 9, 14, gap);
-    b.box(200.6, side * 11, 0, 0.4, 3, 11, red, 2);
+    for (let i = 0; i < 5; i++) {
+      const x = 171 + i * 5.2;
+      b.box(x, side * 11, 7.14, 2.34, 7.6, 1.1, steel);
+      b.box(x, side * 11, 7.78, 0.78, 5.67, 0.54, i % 2 ? red : fire, 1.5);
+    }
+  }
+  for (const [x, y, z] of platformRails) {
+    b.box(x - 0.2, y, z, 0.4, 3, 11, red, 2);
+    for (const s of sides) b.box(x - 0.2, y + 2.68 * s, z, 0.34, 1.21, 12.41, rust);
+    b.box(x - 0.12, y, z, 0.24, 1.67, 7.34, fire, 2.2);
   }
   for (let i = 0; i < 8; i++) {
     const x = 54 + i * 6;
