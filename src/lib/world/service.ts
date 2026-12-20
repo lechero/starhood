@@ -15,6 +15,7 @@ import * as v from 'valibot';
 import type { Career } from './career';
 import type { FactionId } from './factions';
 import { PORTS, type PortId } from './ports';
+import { LENT_NAME } from './lent-identity';
 import { strengthOf } from './raids';
 
 export const NAVIES = ['earth-accord', 'mars-commonwealth'] as const;
@@ -134,7 +135,7 @@ export function cannotEnlist(career: Career, navy: Navy) {
 export function cannotResign(career: Career) {
   const c = career.commission;
   if (!c) return 'You hold no commission.';
-  if (career.vega?.trip) return 'Bring Vega to a berth before you resign.';
+  if (career.loan?.trip) return `Bring ${LENT_NAME} to a berth before you resign.`;
   if (!NAVY[c.navy].offices.includes(career.ships[0].dockedAt as PortId))
     return `Resign at one of the ${NAVY[c.navy].force}'s offices.`;
   return '';

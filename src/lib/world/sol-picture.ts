@@ -1,7 +1,7 @@
 // The powers' ships as one captain sees them: where every squadron is at a
 // date, which legs the planner flies, and what the captain's ships can see.
 // Living Sol draws it on its map; /ship reads the same picture for the
-// contacts around Vega, so both pages agree on who is where (S2).
+// contacts around the lent ship, so both pages agree on who is where (S2).
 import { SECONDS_PER_DAY as DAY } from '../astro/constants';
 import type { Vec3 } from '../astro/kepler';
 import { type Course, sampleCourse } from '../flight/navigation';
@@ -100,7 +100,7 @@ export interface Picture {
 /**
  * One per page. `observers` places the captain's ships whose sensors count,
  * docked or in flight, in heliocentric km at any date near now: on Living Sol
- * the ship in hand and Vega; on /ship, Vega.
+ * the ship in hand and the lent ship; on /ship, the lent ship.
  */
 export class SolPicture {
   readonly schedule = new ForceSchedule();
@@ -171,18 +171,18 @@ export class SolPicture {
   }
 
   /**
-   * The squadrons within `rangeKm` of Vega at `jd`, as /ship's Tactical and
+   * The squadrons within `rangeKm` of the lent ship at `jd`, as /ship's Tactical and
    * Inner Solar draw them. Lawful ones are on transponder, by name. Dark ones
-   * show only while Vega's own sensors hear them, by the same `readSensors`
+   * show only while her own sensors hear them, by the same `readSensors`
    * rules as the Living Sol map, and then only as an unknown contact.
    *
-   * `vega.pulse`, when /ship has sent one, counts in Sol seconds: `jd * DAY`.
+   * `own.pulse`, when /ship has sent one, counts in Sol seconds: `jd * DAY`.
    * Nearest first.
    */
-  contactsAround(jd: number, vega: Signal, rangeKm = NEAR_KM): NearbyShip[] {
+  contactsAround(jd: number, own: Signal, rangeKm = NEAR_KM): NearbyShip[] {
     const { tracks } = this.picture(jd);
-    const near = tracks.filter((t) => distance(t.position, vega.position) <= rangeKm);
-    const seen = this.watch.sightings(near, [vega], jd);
+    const near = tracks.filter((t) => distance(t.position, own.position) <= rangeKm);
+    const seen = this.watch.sightings(near, [own], jd);
     const contacts: NearbyShip[] = [];
     for (const t of near) {
       const how = seen.get(t.squadron.id);
@@ -198,7 +198,7 @@ export class SolPicture {
         seen: how,
         position: t.position,
         velocity: this.velocity(t, jd),
-        distanceKm: distance(t.position, vega.position),
+        distanceKm: distance(t.position, own.position),
         burn: t.burn,
         docked: known && status.kind === 'port' ? status.port : null,
         bound:

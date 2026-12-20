@@ -1,12 +1,12 @@
 import { For, Show, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { DRIVE_SETTINGS } from '~/lib/flight/controls';
-import { VEGA, VEGA_TANK_KG, type NearbyShip, type VegaLoan } from '~/lib/world/bridge';
+import { LENT_HULL, LENT_NAME, LENT_REGISTRY, LENT_TANK_KG, type NearbyShip, type ShipLoan } from '~/lib/world/bridge';
 import { NEAR_KM } from '~/lib/world/watch';
 import { formatDays } from '~/lib/world/career';
 import { PORTS, PORT_IDS, type PortId } from '~/lib/world/ports';
 import { NAVY } from '~/lib/world/service';
-import { cannotLaunch, vegaArrives, type VegaCommand } from '~/lib/world/vega';
+import { cannotLaunch, lentArrives, type LentCommand } from '~/lib/world/lent-ship';
 import type { Career } from '~/lib/world/career';
 
 /** The separate flight simulator. */
@@ -20,7 +20,7 @@ const howFar = (km: number) =>
     : km < 1e6
       ? `${Math.round(km / 1000).toLocaleString('en-US')} thousand km`
       : `${(km / 1e6).toFixed(km < 1e7 ? 1 : 0)} million km`;
-/** How Vega knows a contact, in words: never colour alone. */
+/** How the lent ship knows a contact, in words: never colour alone. */
 const heard = (s: NearbyShip) => (s.seen === 'Transponder' ? 'transponder' : `${s.seen.toLowerCase()} contact`);
 const whither = (s: NearbyShip) =>
   s.bound ? ` · bound for ${PORTS[s.bound.to].name}` : s.docked ? ` · at ${PORTS[s.docked].name}` : '';
@@ -28,12 +28,12 @@ const whither = (s: NearbyShip) =>
 const NEAR_LISTED = 6;
 
 /** The frigate a navy lends its officer: where she is, and where to send her. */
-export function VegaSection(props: {
+export function LentSection(props: {
   career: Career;
-  loan: VegaLoan;
+  loan: ShipLoan;
   jd: number;
   busy: string;
-  onCommand: (command: VegaCommand) => void;
+  onCommand: (command: LentCommand) => void;
   /** The ships near her, nearest first, as /ship's Tactical lists them. */
   near: NearbyShip[];
   /** Pick a contact on the map. */
@@ -49,16 +49,18 @@ export function VegaSection(props: {
   };
   const why = () => cannotLaunch(props.career, target(), drive());
   const left = () => {
-    const arrives = vegaArrives(props.loan);
+    const arrives = lentArrives(props.loan);
     return arrives === null ? null : Math.max(0, arrives - props.jd);
   };
   return (
-    <div class="lv-vega" aria-label={VEGA}>
+    <div class="lv-lent" aria-label={LENT_NAME}>
       <p class="lv-fit-ship">
         <strong>
-          <Glyph name="rocket" size={14} /> {VEGA}
+          <Glyph name="rocket" size={14} /> {LENT_NAME}
         </strong>
-        <span>Frigate on loan from the {NAVY[props.loan.navy].force}</span>
+        <span>
+          {LENT_HULL} {LENT_REGISTRY} on loan from the {NAVY[props.loan.navy].force}
+        </span>
       </p>
       <Show
         when={berth()}
@@ -73,10 +75,10 @@ export function VegaSection(props: {
         {(at) => (
           <>
             <p class="lv-note">
-              Berthed at {PORTS[at()].name} with {tonnes(props.loan.fuelKg)} of {tonnes(VEGA_TANK_KG)} t of fuel.
+              Berthed at {PORTS[at()].name} with {tonnes(props.loan.fuelKg)} of {tonnes(LENT_TANK_KG)} t of fuel.
             </p>
             <select
-              aria-label="Vega's destination"
+              aria-label={`${LENT_NAME}'s destination`}
               class="lv-route-select"
               value={target()}
               onChange={(e) => setTo(e.currentTarget.value as PortId)}
@@ -101,24 +103,24 @@ export function VegaSection(props: {
                 Long coast
               </button>
             </div>
-            <div class="lv-vega-actions">
+            <div class="lv-lent-actions">
               <button
                 type="button"
                 class="lv-button lv-primary"
                 disabled={!!why() || !!props.busy}
                 title={why() || undefined}
                 onClick={() =>
-                  props.onCommand({ kind: 'vega', action: 'fly', to: target(), drive: drive(), longCoast: coast() })
+                  props.onCommand({ kind: 'lent', action: 'fly', to: target(), drive: drive(), longCoast: coast() })
                 }
               >
                 <Glyph name="rocket" size={16} /> Set out for {PORTS[target()].name}
               </button>
-              <Show when={props.loan.fuelKg < VEGA_TANK_KG}>
+              <Show when={props.loan.fuelKg < LENT_TANK_KG}>
                 <button
                   type="button"
                   class="lv-button"
                   disabled={!!props.busy}
-                  onClick={() => props.onCommand({ kind: 'vega', action: 'refuel' })}
+                  onClick={() => props.onCommand({ kind: 'lent', action: 'refuel' })}
                 >
                   Refuel
                 </button>
@@ -127,12 +129,12 @@ export function VegaSection(props: {
           </>
         )}
       </Show>
-      <p class="lv-kicker">Near {VEGA}</p>
+      <p class="lv-kicker">Near {LENT_NAME}</p>
       <Show
         when={props.near.length}
         fallback={<p class="lv-note">No ship within {NEAR_KM / 1e6} million km that she can see.</p>}
       >
-        <ul class="lv-near" aria-label={`Ships near ${VEGA}`}>
+        <ul class="lv-near" aria-label={`Ships near ${LENT_NAME}`}>
           <For each={props.near.slice(0, NEAR_LISTED)} keyed={(s) => s.id}>
             {(s) => (
               <li>
@@ -149,7 +151,7 @@ export function VegaSection(props: {
         </ul>
       </Show>
       <a class="lv-button" href={SHIP_PAGE}>
-        Fly Aurora on /ship
+        Fly {LENT_NAME} on /ship
       </a>
     </div>
   );

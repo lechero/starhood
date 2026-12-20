@@ -396,13 +396,13 @@
 
 /* Phase 5: the captain's service, the choice when trouble comes, and the sensor contact. */
 .lv-service { display: flex; flex-direction: column; gap: 8px; }
-/* Vega, lent with a commission: where she is and where to send her. */
-.lv-vega { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--color-line); }
-.lv-vega .lv-fit-ship strong { display: inline-flex; align-items: center; gap: 5px; }
-.lv-vega .lv-drive button { padding: 0 4px; }
-.lv-vega-actions { display: flex; gap: 8px; }
-.lv-vega-actions .lv-primary { flex: 1; }
-.lv-vega > a.lv-button { align-self: flex-start; text-decoration: none; }
+/* The lent ship, lent with a commission: where she is and where to send her. */
+.lv-lent { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--color-line); }
+.lv-lent .lv-fit-ship strong { display: inline-flex; align-items: center; gap: 5px; }
+.lv-lent .lv-drive button { padding: 0 4px; }
+.lv-lent-actions { display: flex; gap: 8px; }
+.lv-lent-actions .lv-primary { flex: 1; }
+.lv-lent > a.lv-button { align-self: flex-start; text-decoration: none; }
 .lv-near { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .lv-near-row { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 5px 7px; border-radius: 6px; text-align: left; font-size: 12.5px; }
 .lv-near-row:hover { background: #112339; }

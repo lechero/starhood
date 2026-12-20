@@ -2,9 +2,10 @@
 // (lib/world, components/living) and /ship (components/ship, engine) meet.
 //
 // Decided on the deck "One Sol, one ship" (20 Dec 2026), and in Miguel's
-// answer after it: /ship always flies Vega. Without a commission she is a
-// sandbox, with her own clock and her own save, as today. A commission in the
-// Earth or Mars Navy lends her to the captain. Then she is the career's ship:
+// answer after it: /ship always flies one ship, Aurora since #54
+// (`lent-identity.ts`). Without a commission she is a sandbox, with her own
+// clock and her own save. A commission in the Earth or Mars Navy lends her to
+// the captain. Then she is the career's ship:
 // she runs on Sol's clock, which never stops, and a course plotted on either
 // page is one trip.
 //
@@ -60,14 +61,14 @@ export const berthAt = (port: PortId) => BERTHS.find((b) => b.port === port)!;
 /** The berth on a body. Each body has one port, so a body names its berth. */
 export const berthOn = (body: string) => BERTHS.find((b) => b.body === body) ?? null;
 
-// ── Vega, on loan ─────────────────────────────────────────────────────────
+// ── The lent ship ─────────────────────────────────────────────────────────
 
-export const VEGA = 'Vega';
-/** Vega's tank as /ship flies her, in kg. */
-export const VEGA_TANK_KG = TANK_CAPACITY;
+export { LENT_HULL, LENT_NAME, LENT_REGISTRY } from './lent-identity';
+/** Her tank as /ship flies her, in kg. */
+export const LENT_TANK_KG = TANK_CAPACITY;
 
-/** Vega while a navy lends her to the captain. The career keeps it as `career.vega`. */
-export interface VegaLoan {
+/** The lent ship while a navy lends her to the captain. The career keeps it as `career.loan`. */
+export interface ShipLoan {
   navy: Navy;
   /** Sol's date the navy handed her over, Julian days. */
   since: number;
@@ -84,10 +85,10 @@ export interface VegaLoan {
 }
 
 const julian = v.pipe(v.number(), v.finite(), v.minValue(2_400_000), v.maxValue(2_600_000));
-const fuel = v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(VEGA_TANK_KG));
+const fuel = v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(LENT_TANK_KG));
 
-/** Vega's loan as a career save keeps it: berthed with no course, or in flight with one. */
-export const VegaLoanSchema = v.pipe(
+/** Her loan as a career save keeps it: berthed with no course, or in flight with one. */
+export const ShipLoanSchema = v.pipe(
   v.object({
     navy: v.picklist(NAVIES),
     since: julian,
@@ -102,18 +103,18 @@ export const VegaLoanSchema = v.pipe(
       (loan.trip === null) === (loan.dockedAt !== null) &&
       (loan.trip === null) === (loan.arrivalFuelKg === null) &&
       (loan.arrivalFuelKg ?? 0) <= loan.fuelKg,
-    'Vega is either berthed or flying a course',
+    'The lent ship is either berthed or flying a course',
   ),
 );
 
-/** What a commission lends: Vega, fuelled and berthed at the navy's home port. Null without a commission. */
-export function lendVega(career: Career, jd: number): VegaLoan | null {
+/** What a commission lends: the lent ship, fuelled and berthed at the navy's home port. Null without a commission. */
+export function lendShip(career: Career, jd: number): ShipLoan | null {
   const commission = career.commission;
   if (!commission) return null;
   return {
     navy: commission.navy,
     since: jd,
-    fuelKg: VEGA_TANK_KG,
+    fuelKg: LENT_TANK_KG,
     dockedAt: NAVY[commission.navy].port,
     trip: null,
     epoch: jd,
@@ -177,7 +178,7 @@ export function tripToTransfer(trip: Trip, gravity: Propagator, shipEpoch: numbe
  * berth: the sandbox can fly to Jupiter, and to any slot around a body.
  *
  * A transfer does not record where it left from beyond the body. On loan,
- * Vega always departs a berth, so the origin's berth is the departure.
+ * The lent ship always departs a berth, so the origin's berth is the departure.
  */
 export function transferToTrip(transfer: Transfer, shipEpoch: number, tripEpoch: number): Trip | null {
   const from = berthOn(transfer.origin);
@@ -202,7 +203,7 @@ export function transferToTrip(transfer: Transfer, shipEpoch: number, tripEpoch:
 // ── S2 · Sol around you ───────────────────────────────────────────────────
 
 /**
- * A ship near Vega, as the cockpit draws it. `SolPicture.contactsAround`
+ * A ship near the lent ship, as the cockpit draws it. `SolPicture.contactsAround`
  * (sol-picture.ts) lists them. A dark ship heard on sensors is an unknown
  * contact: no name, flag, hulls or destination until it is identified, as on
  * the Living Sol map.
@@ -218,7 +219,7 @@ export interface NearbyShip {
   faction: FactionId | null;
   /** Empty while unidentified. */
   hulls: Class[];
-  /** How Vega knows of it: a transponder, or what her sensors heard. */
+  /** How the lent ship knows of it: a transponder, or what her sensors heard. */
   seen: Seen;
   /** Heliocentric km and km/s, at the date asked. In port, the port's body. */
   position: Vec3;
@@ -260,7 +261,7 @@ export interface Encounter {
   /** Sol's date the trouble closes, Julian days. */
   jd: number;
   enemy: { name: string; faction: FactionId; hulls: Class[] };
-  /** Who flies with Vega: an escort, a navy task group. */
+  /** Who flies with the lent ship: an escort, a navy task group. */
   allies: { name: string; faction: FactionId; hulls: Class[] }[];
   /** How far off the port the enemy waits, km: raiders lie `STANDOFF_KM` out. */
   standoffKm: number;
@@ -268,7 +269,7 @@ export interface Encounter {
   stakes: { cargoTonnes: number; toll: number };
 }
 
-/** S3 · The trouble waiting for Vega's arrival, if any. */
+/** S3 · The trouble waiting for her arrival, if any. */
 export type EncounterAt = (career: Career, jd: number) => Encounter | null;
 
 /** S3 · How it ended. One path back into the career, flown or rolled. */
@@ -279,7 +280,7 @@ export interface Outcome {
   ran: boolean;
   /** Whether the captain flew it on /ship, rather than the odds settling it. */
   flown: boolean;
-  /** The share of Vega's hull lost, from 0 to 1. */
+  /** The share of her hull lost, from 0 to 1. */
   damage: number;
 }
 

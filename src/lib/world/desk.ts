@@ -61,7 +61,7 @@ import {
   strikeOdds,
 } from './raids';
 import { REFITS, REFIT_IDS, type RefitId, cannotFit, captainStrength, fittedTo, repairsFor } from './refits';
-import { VEGA, lendVega } from './bridge';
+import { LENT_HULL, LENT_NAME, lendShip } from './bridge';
 
 /**
  * Contract work, the yard work that fits a ship for it, and the captain's
@@ -1041,9 +1041,9 @@ export class ContractDesk {
     const jd = career.clock.jd;
     const info = NAVY[navy];
     let next: Career = { ...career, commission: { navy, since: jd, points: 0, paidTo: jd } };
-    next = { ...next, vega: lendVega(next, jd)! };
+    next = { ...next, loan: lendShip(next, jd)! };
     next = adjustStanding(adjustStanding(next, info.rival, ENLIST_RIVAL), 'raiders', ENLIST_RAIDERS);
-    const line = `Took a reserve commission in the ${info.force} at ${PORTS[info.port].name}. Reserve ensign. The navy lends you the frigate ${VEGA}.`;
+    const line = `Took a reserve commission in the ${info.force} at ${PORTS[info.port].name}. Reserve ensign. The navy lends you the ${LENT_HULL.toLowerCase()} ${LENT_NAME}.`;
     return { career: addLog(next, jd, line), message: line };
   }
 
@@ -1054,11 +1054,11 @@ export class ContractDesk {
       return { career, message: 'Carry out or give up your orders first.' };
     const c = career.commission!;
     const jd = career.clock.jd;
-    let next: Career = { ...career, commission: undefined, vega: undefined };
+    let next: Career = { ...career, commission: undefined, loan: undefined };
     delete next.commission;
-    delete next.vega;
+    delete next.loan;
     next = adjustStanding(next, c.navy, -RESIGN_COST);
-    const line = `Resigned your commission in the ${NAVY[c.navy].force}, and handed ${VEGA} back.`;
+    const line = `Resigned your commission in the ${NAVY[c.navy].force}, and handed ${LENT_NAME} back.`;
     return { career: addLog(next, jd, line), message: line };
   }
 

@@ -57,7 +57,7 @@ Ryk Brown introduces the experimental ship in [*Aurora: CV-01*](https://www.good
 
 The editable Three.js geometry lives in `src/engine/aurora/`. The hull builder samples the keel stations in `shell.ts` at two resolutions. The display hull has 37,296 triangles. Below 108 projected pixels the chart uses a 1,564-triangle silhouette. Each Eagle uses the same 488-triangle mesh. The live shader generates the seams and projects the registry onto both shoulders. No reference images are shipped.
 
-The station and approach distances convert metres into the existing 236-unit keel frame. The simulator retains its flight dynamics and magnetic gun range. The exposed bays, paint, flight choreography and firing effects are artistic choices. The separate Living Sol commission still uses Vega.
+The station and approach distances convert metres into the existing 236-unit keel frame. The simulator retains its flight dynamics and magnetic gun range. The exposed bays, paint, flight choreography and firing effects are artistic choices. A navy commission on Living Sol lends this same ship (`src/lib/world/lent-identity.ts`).
 
 ### Boarding Aurora
 

@@ -15,9 +15,9 @@ import {
   standingTier,
 } from '~/lib/world/factions';
 import type { ContractCommand } from '~/lib/world/desk';
-import type { VegaCommand } from '~/lib/world/vega';
+import type { LentCommand } from '~/lib/world/lent-ship';
 import type { NearbyShip } from '~/lib/world/bridge';
-import { VegaSection } from './VegaCard';
+import { LentSection } from './LentShipCard';
 import { CHOICES, CHOICE_HINT, CHOICE_LABEL } from '~/lib/world/encounters';
 import type { Incident, IncidentLog } from '~/lib/world/incidents';
 import type { Deed, WarLog } from '~/lib/world/claims-war';
@@ -266,14 +266,14 @@ export function CaptainCard(props: {
   /** Whether the captain's guide is put away, and how to bring it back. */
   guideClosed: boolean;
   onGuide: () => void;
-  /** The captain's service, their choice when trouble comes, and Vega's orders. */
-  onCommand: (command: ContractCommand | VegaCommand) => void;
+  /** The captain's service, their choice when trouble comes, and her orders. */
+  onCommand: (command: ContractCommand | LentCommand) => void;
   message: string;
   busy: string;
   /** Sol's date, Julian days. */
   jd: number;
-  /** The ships near Vega while she is lent, nearest first. */
-  nearVega: NearbyShip[];
+  /** The ships near the lent ship while she is lent, nearest first. */
+  nearLent: NearbyShip[];
   onPickContact: (id: string) => void;
 }) {
   const ship = () => props.career.ships[props.shipIndex];
@@ -357,7 +357,7 @@ export function CaptainCard(props: {
         message={props.message}
         busy={props.busy}
         jd={props.jd}
-        nearVega={props.nearVega}
+        nearLent={props.nearLent}
         onPickContact={props.onPickContact}
       />
 
@@ -388,11 +388,11 @@ export function CaptainCard(props: {
 /** The two paths away from free trading, and what the captain does when trouble comes. */
 function ServiceSection(props: {
   career: Career;
-  onCommand: (command: ContractCommand | VegaCommand) => void;
+  onCommand: (command: ContractCommand | LentCommand) => void;
   message: string;
   busy: string;
   jd: number;
-  nearVega: NearbyShip[];
+  nearLent: NearbyShip[];
   onPickContact: (id: string) => void;
 }) {
   const commission = () => props.career.commission;
@@ -476,15 +476,15 @@ function ServiceSection(props: {
               <Show when={why()}>
                 <span class="lv-note"> {why()}</span>
               </Show>
-              <Show when={props.career.vega}>
+              <Show when={props.career.loan}>
                 {(loan) => (
-                  <VegaSection
+                  <LentSection
                     career={props.career}
                     loan={loan()}
                     jd={props.jd}
                     busy={props.busy}
                     onCommand={props.onCommand}
-                    near={props.nearVega}
+                    near={props.nearLent}
                     onPick={props.onPickContact}
                   />
                 )}

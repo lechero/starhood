@@ -22,7 +22,7 @@ import { FittedSchema, type Fitted } from './refits';
 import { GuideSchema, newGuide, type Guide } from './guide';
 import { ChoiceSchema, type Choice } from './encounters';
 import { CommissionSchema, type Commission } from './service';
-import { VegaLoanSchema, type VegaLoan } from './bridge';
+import { ShipLoanSchema, type ShipLoan } from './bridge';
 import { PORT_IDS, type PortId } from './ports';
 
 export const CAREER_VERSION = 3;
@@ -93,8 +93,8 @@ export interface Career {
   commission?: Commission;
   /** What the captain does when raiders strike, customs stops them or a picket hails them. Fight when absent. */
   choice?: Choice;
-  /** The frigate Vega, while a navy lends her to the captain. */
-  vega?: VegaLoan;
+  /** The lent ship, while a navy lends her to the captain. */
+  loan?: ShipLoan;
 }
 
 export const LOG_LIMIT = 200;
@@ -216,7 +216,7 @@ export const CareerSchema = v.object({
   guide: v.optional(GuideSchema),
   commission: v.optional(CommissionSchema),
   choice: v.optional(ChoiceSchema),
-  vega: v.optional(VegaLoanSchema),
+  loan: v.optional(ShipLoanSchema),
   log: v.pipe(v.array(v.object({ jd: finite, text: text(240) })), v.maxLength(LOG_LIMIT)),
 });
 
@@ -256,6 +256,13 @@ export function parseCareer(value: unknown): { ok: true; career: Career } | { ok
       version: CAREER_VERSION,
       trade: trade === undefined ? undefined : { ...trade, stocks, yards: openYards() },
     };
+  }
+  // S1 kept the navy's loan as `vega`, after the ship /ship flew then. It is
+  // the same loan, renamed when /ship moved to Aurora (#54). The schema drops
+  // keys it does not know, so move it before an officer loses their ship.
+  if (value && typeof value === 'object' && 'vega' in value) {
+    const { vega, ...rest } = value as { vega?: unknown; loan?: unknown };
+    value = rest.loan === undefined && vega !== undefined ? { ...rest, loan: vega } : rest;
   }
   const result = v.safeParse(CareerSchema, value);
   if (!result.success) {
