@@ -1,9 +1,9 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
-import { sites, inOrbit } from '~/engine/outposts/catalog';
+import { sites, inOrbit, type Site } from '~/engine/outposts/catalog';
 import { atPort, stopName, stopSite, routePose } from '~/engine/outposts/route';
 import { callSign, reserved, sister, type Fleet, type Petrel, type Request } from '~/lib/flight/ship-dispatch';
-import { miningCredits, type Mining } from '~/lib/flight/ship-mining';
+import type { Mining } from '~/lib/flight/ship-mining';
 import {
   bestPort,
   clearanceTime,
@@ -23,6 +23,9 @@ import {
 } from '~/lib/flight/ship-freight';
 
 export type ShuttleControls = {
+  credits: number;
+  jobs: (site?: Site) => void;
+  mission?: string;
   fleet: Fleet;
   id: Petrel;
   select: (id: Petrel) => void;
@@ -93,8 +96,6 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
   const fly = (to: Stop) => props.shuttle.order({ kind: 'fly', to });
   const receipt = () => f().receipt;
   const mode = () => routePose(f()).phase;
-  const credit = () =>
-    miningCredits(props.shuttle.mining) + props.shuttle.fleet.shuttles.reduce((n, f) => n + f.earned, 0);
   return (
     <div class="pf-panel">
       <div class="pf-balance">
@@ -104,7 +105,7 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
         <div class="pf-hold" aria-label="Cargo pods">
           <For each={[1, 2, 3, 4]}>{(n) => <i data-full={held() >= n} />}</For>
         </div>
-        <strong>{cr(credit())}</strong>
+        <strong>{cr(props.shuttle.credits)}</strong>
       </div>
       <Show when={cargo()}>
         {(lot) => (

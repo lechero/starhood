@@ -19,7 +19,9 @@ import { shiftViews, type ShiftView } from '~/engine/mining-shift';
 import { facilityKey, facilitiesFor } from '~/engine/facilities';
 import { localHost } from '~/engine/ship-local';
 import { capitals, fighters, wingName, fleetKey, fleetFor, type OrbitalContact } from '~/engine/capitals';
-import { orbitalPort } from '~/engine/ship-ports';
+import { orbitalPort, type Port } from '~/engine/ship-ports';
+import { assignment, posting, type Offer } from '~/lib/flight/ship-jobs';
+import { JobBoard } from './JobBoard';
 import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
 import { motionAt, referenceFrame, referenceName, speedReading } from '~/engine/ship-speed';
@@ -107,6 +109,7 @@ import './interior.css';
 import './zoom.css';
 import './dynamics.css';
 import './freight.css';
+import './jobs.css';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
@@ -212,6 +215,68 @@ export function ShipDeck() {
   const [holdView, setHoldView] = createSignal(false);
   const [rates, setRates] = createSignal([1, 1]);
   const [dispatchOpen, setDispatchOpen] = createSignal(false);
+  const [jobsAt, setJobsAt] = createSignal<Port>();
+  const ledger = createMemo(() => snapshot()?.jobs);
+  const mission = createMemo(() => ledger() && assignment(ledger()!));
+  const jobLabel = () => (!mission() ? 'Jobs' : !mission()!.next ? 'Claim' : 'Mission');
+  function showJobs(port?: Port) {
+    setPanel(false);
+    setOpen(false);
+    setJobsAt(port ?? s().berth ?? s().destination?.port ?? facilitiesFor(s().reference)[0]);
+  }
+  function showSiteJobs(site?: Site) {
+    if (!site) return showJobs();
+    const ports = facilitiesFor(site.world);
+    const berth = s().berth;
+    const home = berth?.id === site.world ? berth : ports[beltSite(site.world)?.slot ?? 0];
+    // Surface sites share an orbital network. Prefer a live order that
+    // actually calls at the site the player is inspecting.
+    const match = [home, ...ports].find((port) => {
+      const step = posting(s().jobs, port, 'supply').steps[0];
+      return step.kind === 'trade' && (step.source === site.id || step.port === site.id);
+    });
+    showJobs(match ?? home);
+  }
+  function jobAction(action: Offer | 'claim' | 'abandon') {
+    settle();
+    if (action === 'claim') session.claim();
+    else if (action === 'abandon') session.abandon();
+    else if (!preview() && !departure()) session.accept(action);
+    refresh();
+  }
+  function leaveBoard() {
+    setJobsAt(undefined);
+    if (outpost()) visit();
+    if (facility()) inspect();
+    if (inside()) board();
+    setDetailsOpen(false);
+    setFocused(false);
+  }
+  function jobCourse(id: string) {
+    if (!canLaunch() || !session.berth || id === session.berth.id) return;
+    leaveBoard();
+    settle();
+    camera('navigation');
+    setRendezvous(true);
+    setMinesOnly(false);
+    setFolded(true);
+    setTracks(true);
+    setHost(session.berth.id);
+    plan(id);
+    view?.fitRoute();
+  }
+  function jobMine() {
+    leaveBoard();
+    if (session.nav.planning) session.nav.discard();
+    refresh();
+    setMineOpen(true);
+  }
+  function jobFlight(id: Petrel, route?: TradeRoute) {
+    if (route && !sendShuttle(route, id)) return;
+    setJobsAt(undefined);
+    selectPetrel(id);
+    watchShuttle(false, id);
+  }
   const onRun = () => traffic().shuttles.some(away);
   const assigned = () => traffic().shuttles.some((f) => away(f) || f.cargo);
   const firstActive = (): Petrel => {
@@ -291,10 +356,9 @@ export function ShipDeck() {
     setTraffic(session.fleet);
     refresh();
   }
-  function sendShuttle(order: Request | TradeRoute) {
+  function sendShuttle(order: Request | TradeRoute, id = selected()) {
     if (shuttleHold()) return;
     settle();
-    const id = selected();
     if (!session.dispatchFreight(order, id)) return;
     const job = session.fleet.shuttles[id].job;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches && job) job.paused = true;
@@ -303,6 +367,7 @@ export function ShipDeck() {
       if ('mode' in order || order.kind === 'fly') setHoldView(false);
     }
     commitFreight();
+    return true;
   }
   function shuttlePlayback(action: 'toggle' | 'finish' | 'clearance' | 'recall' | 'stop') {
     const id = selected(),
@@ -330,6 +395,9 @@ export function ShipDeck() {
     commitFreight();
   }
   const shuttle = (): ShuttleControls => ({
+    credits: s().credits,
+    jobs: showSiteJobs,
+    mission: mission() ? jobLabel() : undefined,
     fleet: traffic(),
     id: selected(),
     state: traffic().shuttles[selected()],
@@ -966,6 +1034,7 @@ export function ShipDeck() {
     if (!fresh) return;
     session.nav.stopWorker();
     session = fresh;
+    setJobsAt(undefined);
     setTraffic(session.fleet);
     setRates([1, 1]);
     selectPetrel(0);
@@ -1065,6 +1134,7 @@ export function ShipDeck() {
       });
     const key = (event: KeyboardEvent) => {
       if (
+        jobsAt() ||
         systemsOpen() ||
         resetDialog?.open ||
         mineOpen() ||
@@ -1284,6 +1354,7 @@ export function ShipDeck() {
       <Show when={!!facility() && !outpost()}>
         <StationInspector
           visit={visit}
+          jobs={showJobs}
           wing={plant().wing}
           berthed={canLaunch()}
           secured={secured(flights(), 'eagles')}
@@ -1622,11 +1693,25 @@ export function ShipDeck() {
             <Glyph name="trends" size={16} /> <span>Velocity</span>
           </button>
           <button
+            class="sd-course-tab"
+            aria-label="Course"
             aria-pressed={courseView() ? 'true' : 'false'}
             disabled={!s().course}
             onClick={() => camera('course')}
           >
-            <Glyph name="route" size={16} /> Course
+            <Glyph name="route" size={16} /> <span>Course</span>
+          </button>
+          <button
+            class="sd-jobs"
+            aria-label="Station job board"
+            aria-haspopup="dialog"
+            title={mission() ? 'View current mission' : 'Station job board'}
+            data-active={!!mission()}
+            data-ready={!!mission() && !mission()!.next}
+            onClick={() => showJobs()}
+          >
+            <Glyph name="jobs" size={16} />
+            <span>{jobLabel()}</span>
           </button>
           <button
             class="sd-expand"
@@ -2186,6 +2271,7 @@ export function ShipDeck() {
                   <button
                     class="sd-site"
                     data-mine={!!beltSite(row().body.id)}
+                    data-mission={mission()?.next?.world === row().body.id}
                     aria-pressed={row().body.id === s().target ? 'true' : 'false'}
                     onClick={() => select(row().body.id)}
                   >
@@ -2193,6 +2279,10 @@ export function ShipDeck() {
                       <Planet id={row().body.id} />
                       <span class="sd-site-name">
                         {row().body.name}
+                        <Show when={mission()?.next?.world === row().body.id}>
+                          <Glyph name="jobs" size={14} />
+                          <span class="jb-sr">Mission destination</span>
+                        </Show>
                         <small>
                           {beltSite(row().body.id)?.ore ?? orbitalPort(row().body.id, row().course.slot).name}
                         </small>
@@ -2444,6 +2534,22 @@ export function ShipDeck() {
           </div>
           {resetButton()}
         </section>
+        <Show when={jobsAt()}>
+          {(port) => (
+            <JobBoard
+              initial={port()}
+              status={s()}
+              shuttle={shuttle()}
+              canLaunch={canLaunch()}
+              preview={preview()}
+              action={jobAction}
+              plot={jobCourse}
+              fly={jobFlight}
+              mine={jobMine}
+              close={() => setJobsAt(undefined)}
+            />
+          )}
+        </Show>
         <Show when={mineOpen() && s().mine}>
           <MiningPanel
             mine={s().mine!}
@@ -2467,8 +2573,9 @@ export function ShipDeck() {
         >
           <h2 id="sd-reset-title">Reset Aurora’s flight?</h2>
           <p id="sd-reset-description">
-            This replaces your saved course, position, fuel, systems and mining progress in this browser. Aurora will
-            start in Earth orbit with a full tank and a new course plotted to the Moon. This can’t be undone.
+            This replaces your saved course, position, fuel, systems, cargo, missions, credits and mining progress in
+            this browser. Aurora will start in Earth orbit with a full tank and a new course plotted to the Moon. This
+            can’t be undone.
           </p>
           <div>
             <button class="sd-secondary" onClick={() => resetDialog.close()}>

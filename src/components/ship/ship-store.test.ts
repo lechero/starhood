@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { sol } from '../../data/sol';
 import { TANK_CAPACITY } from '../../lib/flight/fuel';
+import { emptyJobs, posting } from '../../lib/flight/ship-jobs';
 import { planCourse, type Order, type Result } from '../../lib/flight/navigation';
 import { ShipStore } from './ship-store';
 
@@ -231,4 +232,34 @@ it('upgrades the lead flight, saves both routes in progress and holds departure 
   expect(restored.fleet.hold.filter(Boolean)).toHaveLength(4);
   expect(restored.nav.execute()).toBe(true);
   expect(upgraded.report).not.toHaveBeenCalledWith(expect.stringMatching(/restore/));
+});
+
+it('saves station jobs across a real offline arrival without counting the preview or paying twice', () => {
+  const { store } = setup();
+  const launch = store();
+  const session = launch.open(() => {}, 1000);
+  const offer = posting(session.jobs, session.berth!, 'courier');
+  expect(session.accept(offer)).toBe(true);
+  session.seek(1);
+  session.advance(1000);
+  expect(session.claim()).toBe(false);
+  expect(session.jobs.active?.step).toBe(0);
+  session.seek(0);
+  expect(session.nav.execute()).toBe(true);
+  launch.write(session, 1000);
+  const landing = store();
+  const docked = landing.open(() => {}, 86401000);
+  expect(docked.berth?.id).toBe('moon');
+  expect(docked.jobs.active?.step).toBe(1);
+  expect(docked.claim()).toBe(true);
+  landing.write(docked, 86401000);
+  const saved = store();
+  const again = saved.open(() => {}, 86401000);
+  expect(again.claim()).toBe(false);
+  expect(again.snapshot().credits).toBe(offer.reward);
+  expect(again.accept(posting(again.jobs, again.berth!, 'supply'))).toBe(true);
+  again.abandon();
+  expect(again.jobs.active).toBeUndefined();
+  expect(again.jobs.earned).toBe(offer.reward);
+  expect(saved.reset(() => {}, 86402000)!.jobs).toEqual(emptyJobs());
 });

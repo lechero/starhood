@@ -18,10 +18,11 @@ import {
   type OrbitalContact,
   type Detail,
 } from '~/engine/capitals';
-import type { DeckStatus } from '~/engine/ship-ports';
+import type { DeckStatus, Port } from '~/engine/ship-ports';
 import type { stationView } from '~/engine/station-view';
 
 export function StationInspector(props: {
+  jobs: (port: Port) => void;
   port: OrbitalContact;
   visit: (site: Site) => void;
   status: DeckStatus;
@@ -370,6 +371,16 @@ export function StationInspector(props: {
                     : 'Transfer berth')}
           </small>
           <h2>{props.port.name}</h2>
+          <Show when={!capital()}>
+            <button
+              class="jb-link"
+              onClick={() => {
+                if (!('hull' in props.port)) props.jobs(props.port);
+              }}
+            >
+              <Glyph name="jobs" /> Station job board <Glyph name="right" />
+            </button>
+          </Show>
           <p>
             {'hull' in props.port
               ? props.port.role
