@@ -1,0 +1,291 @@
+import { For, Show, createMemo, createSignal } from 'solid-js';
+import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
+import { sites, inOrbit } from '~/engine/outposts/catalog';
+import { atPort, stopName, stopSite, routePose } from '~/engine/outposts/route';
+import { miningCredits, type Mining } from '~/lib/flight/ship-mining';
+import {
+  bestPort,
+  clearanceTime,
+  awaitingClearance,
+  isMarket,
+  isSource,
+  availablePods,
+  capacity,
+  podKg,
+  suppliers,
+  quote,
+  buyers,
+  durationOf,
+  type Freight,
+  type Stop,
+  type Order,
+} from '~/lib/flight/ship-freight';
+
+export type ShuttleControls = {
+  state: Freight;
+  mining: Mining;
+  piloting: boolean;
+  hold?: string;
+  rate: number;
+  order: (order: Order) => void;
+  playback: (action: 'toggle' | 'finish' | 'clearance') => void;
+  speed: (rate: number) => void;
+  show: (value: boolean) => void;
+};
+const cr = (n: number) => n.toLocaleString('en-US') + ' cr';
+export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number; initial: Stop }) {
+  const f = () => props.shuttle.state;
+  const cargo = () => f().cargo;
+  const source = () => {
+    const id = f().at;
+    return isSource(id) ? id : undefined;
+  };
+  const market = () => {
+    const id = f().at;
+    return isMarket(id) ? id : undefined;
+  };
+  const product = () => {
+    const id = source();
+    return id ? suppliers[id] : undefined;
+  };
+  const held = () => cargo()?.pods ?? 0;
+  const free = () => capacity - held();
+  const maximum = () => (market() ? held() : free());
+  const [quantity, choose] = createSignal(() => Math.max(1, maximum()));
+  const count = () => Math.min(quantity(), maximum());
+  const [destination, setDestination] = createSignal<Stop>(() => {
+    const lot = cargo();
+    if (lot && bestPort(lot) !== f().at) return bestPort(lot);
+    if (f().at !== props.initial) return props.initial;
+    return f().at === 'tranquility' ? 'gateway' : 'tranquility';
+  });
+  const sameSource = () => !cargo() || source() === cargo()?.source;
+  const stock = createMemo(() => {
+    const id = source();
+    return id ? Math.min(free(), availablePods(props.shuttle.mining, id, props.elapsed)) : 0;
+  });
+  const sale = () => {
+    const lot = cargo(),
+      id = market();
+    return lot && id ? quote({ ...lot, pods: count() }, id) : undefined;
+  };
+  const address = (id: Stop) => {
+    const label = stopSite(id)?.world ?? 'Home';
+    return label[0].toUpperCase() + label.slice(1);
+  };
+  const fly = (to: Stop) => props.shuttle.order({ kind: 'fly', to });
+  const receipt = () => f().receipt;
+  const mode = () => routePose(f()).phase;
+  const credit = () => miningCredits(props.shuttle.mining) + f().earned;
+  return (
+    <div class="pf-panel">
+      <div class="pf-balance">
+        <strong>
+          {held() * podKg} / {capacity * podKg} kg
+        </strong>
+        <div class="pf-hold" aria-label="Cargo pods">
+          <For each={[1, 2, 3, 4]}>{(n) => <i data-full={held() >= n} />}</For>
+        </div>
+        <strong>{cr(credit())}</strong>
+      </div>
+      <Show when={cargo()}>
+        {(lot) => (
+          <div class="pf-goods">
+            {suppliers[lot().source].goods} · {lot().own ? 'Own stock' : 'Consignment'} · {lot().pods} × {podKg} kg
+          </div>
+        )}
+      </Show>
+      <Show when={props.shuttle.hold}>
+        <p role="status">{props.shuttle.hold} Close this view to manage Aurora.</p>
+      </Show>
+      <Show
+        when={f().job}
+        fallback={
+          <>
+            <Show when={receipt() && receipt()!.port === f().at}>
+              <p role="status" class="pf-paid">
+                Sold {receipt()!.pods * podKg} kg of {suppliers[receipt()!.source].goods.toLowerCase()} · +
+                {cr(quote(receipt()!, receipt()!.port).net)}
+              </p>
+            </Show>
+            <Show when={(source() && free() > 0 && sameSource()) || sale()}>
+              <div class="pf-quantity">
+                <span>{source() ? product()?.goods : 'Sell cargo'}</span>
+                <button aria-label="Remove one pod" disabled={count() <= 1} onClick={() => choose(count() - 1)}>
+                  <Glyph name="minus" size={14} />
+                </button>
+                <strong>{count() * podKg} kg</strong>
+                <button aria-label="Add one pod" disabled={count() >= maximum()} onClick={() => choose(count() + 1)}>
+                  <Glyph name="plus" size={14} />
+                </button>
+              </div>
+              <Show when={product()}>
+                {(item) => (
+                  <>
+                    <Show when={!cargo()?.own}>
+                      <p>No upfront cost. The supplier takes {cr(item().cost)} per kg at sale.</p>
+                      <button
+                        class="pf-action"
+                        disabled={!!props.shuttle.hold}
+                        onClick={() => props.shuttle.order({ kind: 'load', pods: count(), own: false })}
+                      >
+                        Load {count() * podKg} kg <Glyph name="layers" size={16} />
+                      </button>
+                    </Show>
+                    <Show when={stock() > 0 && (!cargo() || cargo()?.own)}>
+                      <button
+                        class="pf-other"
+                        disabled={!!props.shuttle.hold}
+                        onClick={() =>
+                          props.shuttle.order({ kind: 'load', pods: Math.min(count(), stock()), own: true })
+                        }
+                      >
+                        Load {Math.min(count(), stock()) * podKg} kg from your rig
+                      </button>
+                    </Show>
+                    <Show when={cargo()?.own && !stock()}>
+                      <p>Your rig has less than one full pod available.</p>
+                    </Show>
+                  </>
+                )}
+              </Show>
+              <Show when={sale()}>
+                {(q) => (
+                  <>
+                    <p>
+                      Bid {cr(q().bid)}/kg · {cr(q().gross)} gross · {cr(q().fee)} supplier fee
+                    </p>
+                    <button
+                      class="pf-action"
+                      disabled={!!props.shuttle.hold}
+                      onClick={() => props.shuttle.order({ kind: 'sell', pods: count() })}
+                    >
+                      Sell {q().kg} kg <span>+{cr(q().net)}</span>
+                    </button>
+                  </>
+                )}
+              </Show>
+            </Show>
+            <Show when={market() && !cargo() && !receipt()}>
+              <p>This port buys freight. Fly to a mine or moonbase to collect your first load.</p>
+            </Show>
+            <Show when={source() && cargo() && !sameSource()}>
+              <p>Sell your current lot before taking another product.</p>
+            </Show>
+            <Show when={cargo()}>
+              {(lot) => (
+                <div class="pf-bids">
+                  <small>Port bids · net for entire hold</small>
+                  <For each={buyers}>
+                    {(port) => (
+                      <button
+                        aria-pressed={destination() === port ? 'true' : 'false'}
+                        disabled={f().at === port}
+                        onClick={() => setDestination(port)}
+                      >
+                        {stopName(port)} <span>{cr(quote(lot(), port).net)}</span>
+                      </button>
+                    )}
+                  </For>
+                </div>
+              )}
+            </Show>
+            <label class="pf-route">
+              Flight destination
+              <select
+                aria-label="Flight destination"
+                value={destination()}
+                onChange={(e) => setDestination(e.currentTarget.value as Stop)}
+              >
+                <Show when={f().at !== 'aurora'}>
+                  <option value="aurora">Aurora · Recover</option>
+                </Show>
+                <For each={[false, true]}>
+                  {(orbital) => (
+                    <optgroup label={orbital ? 'Ports · sell' : 'Bases & mines · load'}>
+                      <For each={sites.filter((s) => inOrbit(s) === orbital)}>
+                        {(s) => (
+                          <option disabled={s.id === f().at} value={s.id}>
+                            {s.name} · {address(s.id)}
+                          </option>
+                        )}
+                      </For>
+                    </optgroup>
+                  )}
+                </For>
+              </select>
+            </label>
+            <button
+              class="pf-action"
+              disabled={!!props.shuttle.hold || destination() === f().at}
+              onClick={() => fly(destination())}
+            >
+              {destination() === 'aurora'
+                ? 'Return to Aurora'
+                : f().at === 'aurora'
+                  ? 'Launch Petrel 01'
+                  : 'Fly to ' + stopName(destination())}{' '}
+              <Glyph name="rocket" size={16} />
+            </button>
+            <Show when={f().at !== 'aurora' && destination() !== 'aurora'}>
+              <button class="pf-other" disabled={!!props.shuttle.hold} onClick={() => fly('aurora')}>
+                Return to Aurora <Glyph name="ship" size={16} />
+              </button>
+            </Show>
+            <Show when={f().at === 'aurora'}>
+              <p>Pick up cargo at a surface site and sell it at a port. Aurora will wait for your return.</p>
+            </Show>
+          </>
+        }
+      >
+        {(job) => (
+          <div class="pf-job">
+            <div>
+              <strong>{awaitingClearance(f()) ? 'Holding above berth' : job().paused ? 'Paused' : mode()}</strong>
+              <time>
+                {job().time.toFixed(1)} / {durationOf(job().order)}s
+              </time>
+            </div>
+            <progress value={job().time} max={durationOf(job().order)} aria-label="Shuttle progress" />
+            <div>
+              <button
+                aria-label={job().paused ? 'Resume shuttle' : 'Pause shuttle'}
+                onClick={() => props.shuttle.playback('toggle')}
+              >
+                {job().paused ? <PlayIcon /> : <PauseIcon />}
+              </button>
+              <For each={[1, 3, 6]}>
+                {(rate) => (
+                  <button
+                    aria-pressed={props.shuttle.rate === rate ? 'true' : 'false'}
+                    onClick={() => props.shuttle.speed(rate)}
+                  >
+                    {rate}×
+                  </button>
+                )}
+              </For>
+              <button onClick={() => props.shuttle.playback('finish')}>Finish</button>
+            </div>
+            <Show when={job().order.kind === 'fly' && job().time < clearanceTime}>
+              <label class="pf-clear">
+                <input type="checkbox" checked={!!job().manual} onChange={() => props.shuttle.playback('clearance')} />{' '}
+                Hold for landing clearance
+              </label>
+            </Show>
+            <Show when={awaitingClearance(f())}>
+              <button class="pf-action" onClick={() => props.shuttle.playback('toggle')}>
+                {atPort(routePose(f()).at)
+                  ? 'Dock at port'
+                  : routePose(f()).at === 'aurora'
+                    ? 'Recover aboard Aurora'
+                    : 'Land on pad 02'}{' '}
+                <Glyph name="focus" size={16} />
+              </button>
+            </Show>
+            <p>Closing the flight view holds this run. Reopen Cargo shuttle to continue.</p>
+          </div>
+        )}
+      </Show>
+    </div>
+  );
+}

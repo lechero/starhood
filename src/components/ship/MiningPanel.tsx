@@ -4,7 +4,7 @@ import { binCapacity, type MiningAction, type Survey } from '~/lib/flight/ship-m
 import { RateSelect } from './FlightTime';
 
 export function MiningPanel(props: {
-  mine: Survey;
+  mine: Survey & { reserved?: boolean };
   paused: boolean;
   rate: number;
   setRate: (rate: number) => void;
@@ -93,7 +93,12 @@ export function MiningPanel(props: {
         </div>
         <div class="sm-line">
           <span>Local bid · {site().bid} cr/kg</span>
-          <button class="sd-secondary" disabled={!sale()} onClick={() => props.operate('sell')}>
+          <button
+            class="sd-secondary"
+            disabled={!sale() || props.mine.reserved}
+            title={props.mine.reserved ? 'Petrel 01 is loading this bin' : undefined}
+            onClick={() => props.operate('sell')}
+          >
             Sell · {sale().toLocaleString('en-US')} cr
           </button>
         </div>

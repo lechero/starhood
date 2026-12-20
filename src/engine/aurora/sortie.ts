@@ -7,13 +7,14 @@ export const launchTubes = [
 // tracking camera, deck occupancy and timeline, including while scrubbing.
 export type Craft = 'eagles' | 'petrels';
 export type Flight = { outbound: boolean; time: number; paused: boolean };
-export type Flights = Record<Craft, Flight>;
+export type Flights = Record<Craft, Flight> & { petrelAway?: boolean; pods?: number };
 export const duration = { eagles: 11, petrels: 13 };
 export const initialFlights = (): Flights => ({
   eagles: { outbound: true, time: duration.eagles, paused: false },
   petrels: { outbound: false, time: duration.petrels, paused: false },
 });
 export function flightLabel(flights: Flights, craft: Craft) {
+  if (craft === 'petrels' && (flights.petrelAway || flights.pods)) return 'Track Petrel 01';
   const flight = flights[craft];
   const verb = flight.time < duration[craft] ? 'Watch' : flight.outbound ? 'Recall' : 'Launch';
   return verb + (craft === 'eagles' ? ' fighters' : ' shuttles');
@@ -217,7 +218,7 @@ export function deckLoad(flights: Flights) {
   };
   const leadEagle = berthed('eagles', false),
     secondEagle = berthed('eagles', true),
-    leadPetrel = berthed('petrels', false);
+    leadPetrel = !flights.petrelAway && berthed('petrels', false);
   return {
     leadEagle,
     secondEagle,
@@ -240,6 +241,7 @@ export function atBerth(phase: import('../../lib/flight/simulation').Phase) {
 }
 
 export function secured(flights: Flights, craft: Craft) {
+  if (craft === 'petrels' && flights.petrelAway) return false;
   return !flights[craft].outbound && flights[craft].time >= duration[craft];
 }
 export function readyToDepart(flights: Flights) {

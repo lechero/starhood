@@ -1,3 +1,6 @@
+import { FreightPanel, type ShuttleControls } from './FreightPanel';
+import { away } from '~/lib/flight/ship-freight';
+import { routePose, stopName, stopSite } from '~/engine/outposts/route';
 import { For, Show, createSignal, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { cycle, inOrbit, sites, type Site } from '~/engine/outposts/catalog';
@@ -9,6 +12,7 @@ const accent = (site: Site) => '#' + site.color.toString(16).padStart(6, '0');
 const host = (site: Site) => site.world[0].toUpperCase() + site.world.slice(1);
 export function OutpostExplorer(props: {
   initial: Site;
+  shuttle: ShuttleControls;
   status: DeckStatus;
   back: string;
   exit: () => void;
@@ -24,13 +28,38 @@ export function OutpostExplorer(props: {
   const [time, seek] = createSignal(4);
   const [playing, setPlaying] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
+  const pilot = () => props.shuttle.piloting;
+  const flight = () => props.shuttle.state;
+  const pose = () => routePose(flight());
+  const target = () => {
+    const order = flight().job?.order;
+    return order?.kind === 'fly' ? order.to : undefined;
+  };
+  function switchView(live: boolean) {
+    if (!live) setSite(stopSite(flight().at) ?? site());
+    props.shuttle.show(live);
+    setShot(0);
+    view?.reset();
+  }
+  function launch() {
+    if (away(flight())) switchView(true);
+    else {
+      props.shuttle.order({ kind: 'fly', to: site().id });
+      setShot(0);
+      view?.reset();
+    }
+  }
   function select(next: Site) {
-    setSite(next);
+    if (!pilot()) setSite(next);
     setShot(0);
     view?.reset();
     props.wake();
   }
   function toggle() {
+    if (pilot()) {
+      props.shuttle.playback('toggle');
+      return;
+    }
     setPlaying(!playing());
     props.wake();
   }
@@ -54,14 +83,20 @@ export function OutpostExplorer(props: {
         if (dead) return;
         view = outpostView(
           canvas,
-          () => ({ site: site(), shot: shot(), time: time(), status: props.status }),
+          () => ({
+            site: site(),
+            shot: shot(),
+            time: time(),
+            status: props.status,
+            freight: pilot() ? flight() : undefined,
+          }),
           setCameras,
           props.wake,
         );
         const render = view.render;
         const frame: InteriorFrame = (renderer, dt, reduced) => {
           const moving = render(renderer, dt, reduced);
-          if (!playing()) return moving;
+          if (!playing() || (pilot() && flight().job?.paused)) return moving;
           seek((time() + dt) % cycle);
           return true;
         };
@@ -81,7 +116,8 @@ export function OutpostExplorer(props: {
     <section
       class="ai-shell ai-facility ai-outposts"
       aria-label="Bases and ports"
-      style={{ '--deck-accent': accent(site()) }}
+      data-pilot={pilot()}
+      style={{ '--deck-accent': pilot() ? '#73e8ff' : accent(site()) }}
     >
       <header class="ai-header">
         <nav aria-label="Outpost directory">
@@ -89,9 +125,14 @@ export function OutpostExplorer(props: {
             <Glyph name="left" />
             {props.back}
           </button>
-          <strong>Bases &amp; ports</strong>
+          <strong>{pilot() ? 'Petrel 01' : 'Bases & ports'}</strong>
         </nav>
-        <span class="ai-clock">Remote view · {sites.length} sites</span>
+        <span class="ai-clock">
+          {pilot() ? 'Freight operations · Compressed time' : 'Remote view · ' + sites.length + ' sites'}
+        </span>
+        <button class="pf-switch" onClick={() => switchView(!pilot())}>
+          {pilot() ? 'Site tour' : 'Cargo shuttle'}
+        </button>
         <button class="ai-exit" aria-label="Exit outposts" onClick={() => props.exit()}>
           <Glyph name="close" />
           <span>Exit</span>
@@ -105,8 +146,22 @@ export function OutpostExplorer(props: {
         />
         <div class="ai-stamp">
           <i />
-          {host(site())} · {inOrbit(site()) ? 'Orbit' : 'Surface'} · {cameras()[shot()]}
+          {pilot() ? pose().phase : host(site()) + ' · ' + (inOrbit(site()) ? 'Orbit' : 'Surface')} ·{' '}
+          {cameras()[shot()]}
         </div>
+        <Show when={pilot()}>
+          <div class="pf-telemetry">
+            <span>PT–01</span>{' '}
+            {pose().cruise
+              ? 'IN TRANSFER'
+              : pose().altitude > 0
+                ? Math.round(pose().altitude) + ' M AGL'
+                : flight().at === 'aurora' && !target()
+                  ? 'ON DECK'
+                  : 'CONTACT'}{' '}
+            <span>{pose().gear > 0.99 ? 'GEAR DOWN' : pose().gear < 0.01 ? 'GEAR UP' : 'GEAR MOVING'}</span>
+          </div>
+        </Show>
         <Show when={failed()}>
           <p role="alert">Couldn’t load the model. Reopen Bases &amp; ports to retry.</p>
         </Show>
@@ -124,9 +179,21 @@ export function OutpostExplorer(props: {
       </div>
       <aside class="ai-index">
         <div class="ai-info">
-          <small>{site().type}</small>
-          <h2>{site().name}</h2>
-          <p>{site().story}</p>
+          <Show
+            when={pilot()}
+            fallback={
+              <>
+                <small>{site().type}</small>
+                <h2>{site().name}</h2>
+                <p>{site().story}</p>
+              </>
+            }
+          >
+            <small>
+              {target() ? stopName(flight().at) + ' →' : (stopSite(flight().at)?.type ?? 'UES Aurora · CV-01')}
+            </small>
+            <h2>{stopName(target() ?? flight().at)}</h2>
+          </Show>
           <div class="ai-strip" role="group" aria-label="Site cameras">
             <For each={cameras()}>
               {(name, i) => (
@@ -143,28 +210,39 @@ export function OutpostExplorer(props: {
               )}
             </For>
           </div>
-          <div class="ai-playback">
-            <button aria-label={playing() ? 'Pause scene' : 'Play scene'} onClick={toggle}>
-              {playing() ? <PauseIcon /> : <PlayIcon />}
+          <Show when={!pilot()}>
+            <div class="ai-playback">
+              <button aria-label={playing() ? 'Pause scene' : 'Play scene'} onClick={toggle}>
+                {playing() ? <PauseIcon /> : <PlayIcon />}
+              </button>
+              <input
+                type="range"
+                min="0"
+                max={cycle}
+                step=".01"
+                value={time()}
+                aria-label="Site time"
+                onInput={(e) => {
+                  setPlaying(false);
+                  seek(e.currentTarget.valueAsNumber);
+                  props.wake();
+                }}
+              />
+              <time>
+                {time().toFixed(1)} / {cycle}s
+              </time>
+            </div>
+            <button class="pf-action" disabled={!away(flight()) && !!props.shuttle.hold} onClick={launch}>
+              {away(flight()) ? 'Track Petrel 01' : 'Launch Petrel 01'} <Glyph name="rocket" size={16} />
             </button>
-            <input
-              type="range"
-              min="0"
-              max={cycle}
-              step=".01"
-              value={time()}
-              aria-label="Site time"
-              onInput={(e) => {
-                setPlaying(false);
-                seek(e.currentTarget.valueAsNumber);
-                props.wake();
-              }}
-            />
-            <time>
-              {time().toFixed(1)} / {cycle}s
-            </time>
-          </div>
+            <Show when={props.shuttle.hold}>
+              <div class="pf-goods">{props.shuttle.hold}</div>
+            </Show>
+          </Show>
         </div>
+        <Show when={pilot()}>
+          <FreightPanel shuttle={props.shuttle} elapsed={props.status.state.elapsed} initial={site().id} />
+        </Show>
         <div class="ai-list" ref={list} aria-label="Sites">
           <For each={sites}>
             {(s) => (
