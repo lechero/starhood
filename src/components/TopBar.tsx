@@ -30,7 +30,7 @@ export function TopBar() {
           href={paths()}
           class="sh-link"
           aria-current={
-            !['/systems', '/ship', '/command', '/economy', '/living'].includes(location.pathname) ? 'page' : undefined
+            !['/systems', '/ship', '/game', '/command', '/economy', '/living'].includes(location.pathname) ? 'page' : undefined
           }
         >
           <Glyph name="orbit" /> Explorer
@@ -45,6 +45,14 @@ export function TopBar() {
           aria-current={location.pathname === '/ship' ? 'page' : undefined}
         >
           <Glyph name="ship" /> <span>Ship</span>
+        </a>
+        <a
+          href={paths.game()}
+          class="sh-link sh-game-link"
+          aria-label="Game"
+          aria-current={location.pathname === '/game' ? 'page' : undefined}
+        >
+          <Glyph name="game" /> <span>Game</span>
         </a>
         <a
           href={paths.command()}

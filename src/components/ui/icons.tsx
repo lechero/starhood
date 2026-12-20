@@ -53,6 +53,7 @@ export const ArrowRightIcon = () => (
 );
 
 const paths = {
+  game: 'M8 5h8q4 0 5 6l1 6q0 4-4 2l-3-3H9l-3 3q-4 2-4-2l1-6q1-6 5-6ZM8 9v4m-2-2h4m5 1h.1m2-2h.1',
   station: 'M12 2v5m0 10v5M2 12h5m10 0h5M4 8v8m16-8v8M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 11v2',
   compass: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16.8 7.2l-3.1 6.5-6.5 3.1 3.1-6.5Z',
   ship: 'M12 2 3 21l9-5 9 5-9-19Zm0 14V9',
