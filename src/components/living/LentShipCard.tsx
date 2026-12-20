@@ -7,6 +7,7 @@ import { formatDays } from '~/lib/world/career';
 import { PORTS, PORT_IDS, type PortId } from '~/lib/world/ports';
 import { NAVY } from '~/lib/world/service';
 import { cannotLaunch, lentArrives, type LentCommand } from '~/lib/world/lent-ship';
+import { ownShipWaits } from '~/lib/world/aboard';
 import type { Career } from '~/lib/world/career';
 
 /** The separate flight simulator. */
@@ -27,12 +28,14 @@ const whither = (s: NearbyShip) =>
 /** The nearest few are listed; /ship's Tactical shows them all. */
 const NEAR_LISTED = 6;
 
-/** The frigate a navy lends its officer: where she is, and where to send her. */
+/** The ship a navy lends its officer, which they sail: where she is, and where to send her. */
 export function LentSection(props: {
   career: Career;
   loan: ShipLoan;
   jd: number;
   busy: string;
+  /** A port a job asked her to be plotted for. */
+  plotted?: PortId | null;
   onCommand: (command: LentCommand) => void;
   /** The ships near her, nearest first, as /ship's Tactical lists them. */
   near: NearbyShip[];
@@ -44,7 +47,7 @@ export function LentSection(props: {
   const [drive, setDrive] = createSignal<number>(1);
   const [coast, setCoast] = createSignal(false);
   const target = () => {
-    const chosen = to();
+    const chosen = to() ?? props.plotted ?? null;
     return chosen && chosen !== berth() ? chosen : PORT_IDS.find((p) => p !== berth())!;
   };
   const why = () => cannotLaunch(props.career, target(), drive());
@@ -62,6 +65,7 @@ export function LentSection(props: {
           {LENT_HULL} {LENT_REGISTRY} on loan from the {NAVY[props.loan.navy].force}
         </span>
       </p>
+      <p class="lv-note">You sail her, and the jobs you take ride in her. {ownShipWaits(props.career)}</p>
       <Show
         when={berth()}
         fallback={

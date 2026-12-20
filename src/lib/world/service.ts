@@ -132,12 +132,18 @@ export function cannotEnlist(career: Career, navy: Navy) {
   return '';
 }
 
+/** Why a captain cannot resign now, or ''. They hand the lent ship back alongside their own, wherever she waits. */
 export function cannotResign(career: Career) {
   const c = career.commission;
   if (!c) return 'You hold no commission.';
-  if (career.loan?.trip) return `Bring ${LENT_NAME} to a berth before you resign.`;
-  if (!NAVY[c.navy].offices.includes(career.ships[0].dockedAt as PortId))
-    return `Resign at one of the ${NAVY[c.navy].force}'s offices.`;
+  const loan = career.loan;
+  const own = career.ships[0];
+  if (!loan)
+    return NAVY[c.navy].offices.includes(own.dockedAt as PortId) ? '' : `Resign at one of the ${NAVY[c.navy].force}'s offices.`;
+  if (loan.trip) return `Bring ${LENT_NAME} to a berth before you resign.`;
+  if (!own.dockedAt) return `Wait for ${own.name} to berth: you hand ${LENT_NAME} back alongside her.`;
+  if (loan.dockedAt !== own.dockedAt)
+    return `Bring ${LENT_NAME} to ${PORTS[own.dockedAt].name}, where ${own.name} waits, to resign.`;
   return '';
 }
 

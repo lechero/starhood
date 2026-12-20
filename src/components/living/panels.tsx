@@ -275,6 +275,8 @@ export function CaptainCard(props: {
   /** The ships near the lent ship while she is lent, nearest first. */
   nearLent: NearbyShip[];
   onPickContact: (id: string) => void;
+  /** A port a job asked the lent ship to be plotted for. */
+  lentTo?: PortId | null;
 }) {
   const ship = () => props.career.ships[props.shipIndex];
   const recent = createMemo(() => props.career.log.slice(-4).reverse());
@@ -358,6 +360,7 @@ export function CaptainCard(props: {
         busy={props.busy}
         jd={props.jd}
         nearLent={props.nearLent}
+        lentTo={props.lentTo}
         onPickContact={props.onPickContact}
       />
 
@@ -393,6 +396,7 @@ function ServiceSection(props: {
   busy: string;
   jd: number;
   nearLent: NearbyShip[];
+  lentTo?: PortId | null;
   onPickContact: (id: string) => void;
 }) {
   const commission = () => props.career.commission;
@@ -486,6 +490,7 @@ function ServiceSection(props: {
                     onCommand={props.onCommand}
                     near={props.nearLent}
                     onPick={props.onPickContact}
+                    plotted={props.lentTo}
                   />
                 )}
               </Show>

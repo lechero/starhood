@@ -250,7 +250,9 @@ export function berthStates(jd: number, gravity: Propagator = new Propagator(liv
   });
 }
 
-// ── Later steps: shapes only, to agree now ────────────────────────────────
+// ── S3 · Fights you fly ──────────────────────────────────────────────────
+// The desk works these out (`desk.ts`: `encounterAt`, `recordFlown`); /ship
+// flies the fight in between.
 
 /** S3 · Trouble at arrival, as a fight /ship can fly. */
 export interface Encounter {
@@ -263,19 +265,24 @@ export interface Encounter {
   enemy: { name: string; faction: FactionId; hulls: Class[] };
   /** Who flies with the lent ship: an escort, a navy task group. */
   allies: { name: string; faction: FactionId; hulls: Class[] }[];
-  /** How far off the port the enemy waits, km: raiders lie `STANDOFF_KM` out. */
+  /** How far off the port the enemy waits, km: raiders lie `STANDOFF_KM` out, pickets and customs hail at `HAIL_KM`. */
   standoffKm: number;
-  /** What the captain stands to lose, or pay to pass. */
-  stakes: { cargoTonnes: number; toll: number };
+  /**
+   * What the job pays, which a lost fight loses, and what passing costs: a
+   * raiders' toll or a customs bribe. A toll of 0 takes no money: paying means
+   * giving way, and the job is lost.
+   */
+  stakes: { pay: number; toll: number };
 }
 
-/** S3 · The trouble waiting for her arrival, if any. */
+/** S3 · The trouble waiting for her arrival, if any. Null without a loan, while berthed, or when nothing waits. */
 export type EncounterAt = (career: Career, jd: number) => Encounter | null;
 
 /** S3 · How it ended. One path back into the career, flown or rolled. */
 export interface Outcome {
   encounter: string;
-  result: ConvoyStrike['outcome'];
+  /** `repelled`: she won or got through. `taken`: they beat her. `paid`: she paid, or gave way. */
+  result: Extract<ConvoyStrike['outcome'], 'repelled' | 'taken' | 'paid'>;
   /** The captain broke away. */
   ran: boolean;
   /** Whether the captain flew it on /ship, rather than the odds settling it. */
@@ -284,5 +291,9 @@ export interface Outcome {
   damage: number;
 }
 
-/** S3 · Write an outcome into the career: cargo, credits, standing, damage and the log. */
-export type Settle = (career: Career, outcome: Outcome) => Career;
+/**
+ * S3 · Keep a flown outcome with the career. When she arrives, the desk
+ * settles the job with it in place of its roll: pay, standing, repairs and
+ * the log, by the one path a rolled fight takes.
+ */
+export type Settle = (career: Career, outcome: Outcome) => { career: Career; message: string };

@@ -31,6 +31,7 @@ import {
 import { Mining } from './mining';
 import { bestHaul } from './haul';
 import { FLEET_LIMIT, HULLS, hasYard, hullPrice, routeIssue, type FleetCommand } from './fleet';
+import { ownShipWaits } from './aboard';
 import { addLog, type Career, type OwnedShip } from './career';
 import { PORTS, type PortId } from './ports';
 import { resumeSaved } from './saved-course';
@@ -502,6 +503,7 @@ export class LivingMarket extends Exchange {
     if (order.kind === 'purchase') return this.purchase(order);
     const ship = order.shipId === undefined ? this.fleet[0] : this.fleet.find((s) => s.owner.id === order.shipId);
     if (!ship) return 'Unknown ship.';
+    if (ship === this.fleet[0] && ownShipWaits(this.career)) return ownShipWaits(this.career);
     if (ship.state.shuttle) return 'Release this ship from its outpost route first.';
     if (ship.owner.id === this.mining.state?.run?.shipId) return 'This Prospector is on a Belt run.';
     const { owner, state, vessel: s } = ship,

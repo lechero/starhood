@@ -7,6 +7,8 @@
 // sensors pick up trouble on the way in: Sol's clock never stops for a fight.
 import * as v from 'valibot';
 
+import type { Outcome } from './bridge';
+
 export const CHOICES = ['fight', 'run', 'pay'] as const;
 export type Choice = (typeof CHOICES)[number];
 export const DEFAULT_CHOICE: Choice = 'fight';
@@ -31,3 +33,15 @@ export function escapeOdds(drive: number, them: number) {
 export const TOLL_SHARE = 0.25;
 export const MIN_TOLL = 200;
 export const tollFor = (pay: number) => Math.max(MIN_TOLL, Math.round((pay * TOLL_SHARE) / 50) * 50);
+
+/** A fight flown on /ship, as the career keeps it until her arrival settles it (`bridge.ts` `Outcome`). */
+export const OutcomeSchema = v.pipe(
+  v.object({
+    encounter: v.pipe(v.string(), v.maxLength(120)),
+    result: v.picklist(['repelled', 'taken', 'paid']),
+    ran: v.boolean(),
+    flown: v.boolean(),
+    damage: v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(1)),
+  }),
+  v.check((o) => !(o.ran && o.result === 'paid'), 'A captain who paid did not run'),
+) satisfies v.GenericSchema<unknown, Outcome>;

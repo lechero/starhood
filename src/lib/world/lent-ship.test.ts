@@ -64,11 +64,23 @@ describe('the loan', () => {
     expect(settled.log.at(-1)!.text).toBe(`The Earth Navy lends you the ${HULL} ${LENT_NAME} at Highport.`);
   });
 
-  it('goes back when the captain resigns, but not while she flies', () => {
+  it('goes back alongside the captain’s own ship when they resign, but not while she flies', () => {
     expect(cannotResign(flying)).toBe(`Bring ${LENT_NAME} to a berth before you resign.`);
-    const berthed = settleLoan(flying, lentArrives(flying.loan!)! + 0.01);
-    expect(cannotResign(berthed)).toBe('');
-    const resigned = new ContractDesk(berthed).command(berthed, { kind: 'contract', action: 'resign', id: '' }).career;
+    const at = (c: Career, jd: number) => ({ ...c, clock: { ...c.clock, jd } });
+    const shackleton = settleLoan(flying, lentArrives(flying.loan!)! + 0.01);
+    const own = officer.ships[0].name;
+    expect(cannotResign(shackleton)).toBe(`Bring ${LENT_NAME} to Highport, where ${own} waits, to resign.`);
+    const back = lentCommand(at(shackleton, shackleton.loan!.epoch + 0.01), {
+      kind: 'lent',
+      action: 'fly',
+      to: 'highport',
+      drive: 1,
+      longCoast: false,
+    }).career;
+    const home = settleLoan(back, lentArrives(back.loan!)! + 0.01);
+    expect(home.loan!.dockedAt).toBe('highport');
+    expect(cannotResign(home)).toBe('');
+    const resigned = new ContractDesk(home).command(home, { kind: 'contract', action: 'resign', id: '' }).career;
     expect(resigned.commission).toBeUndefined();
     expect(resigned.loan).toBeUndefined();
     expect('loan' in resigned).toBe(false);
