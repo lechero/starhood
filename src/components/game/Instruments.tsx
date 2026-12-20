@@ -1,7 +1,7 @@
 import { For, Show } from 'solid-js';
 import { ports, type Patrol } from '~/lib/game/patrol';
 import { planetMap } from '~/lib/astro/planet-map';
-import type { Layout } from '~/lib/game/layout';
+import type { Layout, Overlay } from '~/lib/game/layout';
 
 export function Insignia() {
   return (
@@ -90,26 +90,50 @@ export function Meter(props: { name: keyof typeof meters; value: number; color: 
   );
 }
 
-type ChartProps = { game: Patrol; box: Layout; fallback: boolean };
+type ChartProps = { game: Patrol; box: Layout; overlay?: Overlay; fallback: boolean };
 export function Navigation(props: ChartProps & { select: (id: number) => void }) {
-  const from = () => props.box.map[props.game.save.home];
-  const to = () => props.box.map[props.game.target];
-  const x = () => from().x + (to().x - from().x) * props.game.progress;
-  const y = () => from().y + (to().y - from().y) * props.game.progress;
+  const points = () => props.overlay?.map ?? props.box.map;
+  const from = () => points()[props.game.save.home];
+  const to = () => points()[props.game.target];
+  const x = () => props.overlay?.ship.x ?? from().x + (to().x - from().x) * props.game.progress;
+  const y = () => props.overlay?.ship.y ?? from().y + (to().y - from().y) * props.game.progress;
+  const ring = () => (props.overlay?.ship.r ?? 3) * 1.48;
   return (
-    <section class="gm-chart gm-navigation" aria-label="Delivery routes">
+    <section
+      class="gm-chart gm-navigation"
+      aria-label="Delivery routes"
+      style={{ opacity: props.overlay?.navigation ?? 1 }}
+    >
       <svg width="100%" height="100%" fill="none" aria-hidden="true">
-        <For each={props.box.map}>
-          {(point) => (
-            <>
-              <circle cx={point.x} cy={point.y} r={point.r * 1.6} stroke="#8ac4fa38" />
-              <line x1={from().x} y1={from().y} x2={point.x} y2={point.y} stroke="#98cbed40" stroke-dasharray="3 7" />
-            </>
-          )}
-        </For>
-        <line x1={x()} y1={y()} x2={to().x} y2={to().y} stroke="#ffc96b" stroke-dasharray="5 6" stroke-width="2" />
-        <line x1={from().x} y1={from().y} x2={x()} y2={y()} stroke="var(--cyan)" stroke-width="2" />
-        <circle cx={x()} cy={y()} r="5" fill="var(--cyan)" />
+        <defs>
+          <mask id="gm-lane-mask" maskUnits="userSpaceOnUse" x="0" y="0" width={props.box.w} height={props.box.h}>
+            <rect width="100%" height="100%" fill="white" />
+            <For each={points()} keyed={false}>
+              {(point) => <circle cx={point().x} cy={point().y} r={point().r + 6} fill="black" />}
+            </For>
+            <circle cx={x()} cy={y()} r={ring()} fill="black" />
+          </mask>
+        </defs>
+        <g mask="url(#gm-lane-mask)">
+          <For each={points()} keyed={false}>
+            {(point) => (
+              <>
+                <circle cx={point().x} cy={point().y} r={point().r * 1.6} stroke="#8ac4fa38" />
+                <line
+                  x1={from().x}
+                  y1={from().y}
+                  x2={point().x}
+                  y2={point().y}
+                  stroke="#98cbed40"
+                  stroke-dasharray="3 7"
+                />
+              </>
+            )}
+          </For>
+          <line x1={x()} y1={y()} x2={to().x} y2={to().y} stroke="#ffc96b" stroke-dasharray="5 6" stroke-width="2" />
+          <line x1={from().x} y1={from().y} x2={x()} y2={y()} stroke="var(--cyan)" stroke-width="2" />
+        </g>
+        <circle cx={x()} cy={y()} r={ring()} stroke="var(--cyan)" stroke-dasharray="3 4" />
       </svg>
       <For each={ports}>
         {(port, i) => (
@@ -120,9 +144,9 @@ export function Navigation(props: ChartProps & { select: (id: number) => void })
             aria-pressed={props.game.target === i() ? 'true' : 'false'}
             data-home={props.game.save.home === i()}
             style={{
-              left: props.box.map[i()].x + 'px',
-              top: props.box.map[i()].y + 'px',
-              '--d': props.box.map[i()].r * 2 + 'px',
+              left: points()[i()].x + 'px',
+              top: points()[i()].y + 'px',
+              '--d': points()[i()].r * 2 + 'px',
             }}
             onClick={() => props.select(i())}
           >

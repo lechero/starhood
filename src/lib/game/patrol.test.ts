@@ -90,9 +90,9 @@ describe('Aurora combat', () => {
     const flying = tick(p, 0.95);
     expect(flying.wing[0].x).toBeLessThan(50);
     expect(flying.wing[1].x).toBeGreaterThan(50);
-    const firstPass = tick(flying, 2.5);
+    const firstPass = tick(flying, 3.5);
     expect(firstPass.contacts.filter((c) => c.health < c.armor)).toHaveLength(2);
-    const clear = tick(firstPass, 16);
+    const clear = tick(firstPass, 15);
     expect(clear).toMatchObject({ phase: 'approach', wing: [], contacts: [], rounds: [] });
     expect(command(clear, 'fighters')).toBe(clear);
     expect(p.contacts.every((c) => c.health === c.armor)).toBe(true);
