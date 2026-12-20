@@ -18,15 +18,15 @@ import {
 } from 'three';
 import { sol } from '~/data/sol';
 import type { Layout } from '~/lib/game/layout';
-import { ports, position, type Mode, type Patrol } from '~/lib/game/patrol';
+import { ports, type Mode, type Patrol } from '~/lib/game/patrol';
 import { eagleGeometry } from './aurora/eagles';
 import { explorerGeometry } from './aurora/fittings';
-import { interceptorGeometry } from './aurora/interceptors';
 import { auroraMaterial } from './aurora/mesh';
 import { registryPaint } from './aurora/paint';
 import { driveOffsets } from './aurora/shell';
 import { ramp } from './aurora/sortie';
 import { OrbitInput } from './camera';
+import { gameCombat } from './game-combat';
 import { paintSky } from './game-sky';
 import { makeStation } from './orbital-station';
 import { orbitalPort } from './ship-ports';
@@ -157,20 +157,18 @@ export function gameView(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, zoom
     ship.add(craft);
     return craft;
   });
+  const reserves: Mesh[] = [];
   for (const y of [-15.4, 15.4]) {
     for (const x of [42, 52, 62, 72]) {
       const reserve = new Mesh(eagle, small);
       reserve.position.set(x, y, 7.5);
       reserve.scale.setScalar(0.49);
       ship.add(reserve);
+      if (x === 52) reserves.push(reserve);
     }
   }
-  const enemy = interceptorGeometry('corinari');
-  const raiders = Array.from({ length: Math.max(...ports.map((p) => p.enemies)) }, () => {
-    const mesh = new Mesh(enemy, small);
-    space.add(mesh);
-    return mesh;
-  });
+  const combat = gameCombat(ship, eagle, small);
+  space.add(combat.root);
   let last: Layout | undefined;
   let flight = 1;
   let previous: Mode = 'Flight';
@@ -241,14 +239,8 @@ export function gameView(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, zoom
         nav ? 0.5 : 0,
       );
     }
-    for (const [i, mesh] of raiders.entries()) {
-      mesh.visible = tactical && !!p.contacts[i]?.health;
-      if (!mesh.visible) continue;
-      const pos = position(i, p.contacts.length);
-      mesh.position.set(size * (pos.x / 100 - 0.5), h / 2 - y - size * (pos.y / 100 - 0.5), 0);
-      mesh.scale.setScalar(size / 181);
-      mesh.rotation.set(0.2 * Math.sin(i + t), 0, Math.PI - pos.a, 'ZYX');
-    }
+    combat.draw(p, tactical, size, h / 2 - y, still);
+    for (const reserve of reserves) reserve.visible = !p.wing.length;
     renderer.clear();
     renderer.render(space, chart);
     if (nav) return;
@@ -294,6 +286,7 @@ export function gameView(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, zoom
     dispose() {
       input.dispose();
       dust.dispose();
+      combat.dispose();
       station.dispose();
       worlds.forEach((world) => world.dispose());
       for (const resource of [
@@ -309,7 +302,6 @@ export function gameView(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, zoom
         plume,
         small,
         eagle,
-        enemy,
       ])
         resource.dispose();
       renderer.dispose();

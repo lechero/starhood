@@ -1,3 +1,5 @@
+import { advanceBattle, battle, type Battle } from './combat';
+
 // Fixed courier lanes, deliberately compressed to seconds of play. A checkpoint
 // is a safe port. Combat and unfinished flights never touch the simulator save.
 export const ports = [
@@ -36,12 +38,7 @@ export function restore(raw: string | null): Checkpoint {
   }
   return startingPort;
 }
-export interface Contact {
-  id: number;
-  health: number;
-  firesIn: number;
-}
-export interface Patrol {
+export interface Patrol extends Battle {
   save: Checkpoint;
   target: number;
   phase: Phase;
@@ -49,10 +46,6 @@ export interface Patrol {
   progress: number;
   shields: number;
   hull: number;
-  contacts: Contact[];
-  cooldown: number;
-  shot?: { id: number; age: number };
-  hit?: { id: number; age: number };
 }
 export function ready(save = startingPort, target = (save.home + 1) % ports.length): Patrol {
   return {
@@ -63,8 +56,7 @@ export function ready(save = startingPort, target = (save.home + 1) % ports.leng
     progress: 0,
     shields: 100,
     hull: 100,
-    contacts: [],
-    cooldown: 0,
+    ...battle(),
   };
 }
 export function selectPort(p: Patrol, target: number): Patrol {
@@ -74,7 +66,6 @@ export function launch(p: Patrol): Patrol {
   return p.phase === 'ready' ? { ...p, phase: 'outbound' } : p;
 }
 export const upgradeCost = (level: number) => 1000 * (level + 1);
-export const reloadTime = (level: number) => 1.15 - level * 0.2;
 export function upgrade(p: Patrol): Patrol {
   const { level, credits } = p.save;
   const cost = upgradeCost(level);
@@ -82,24 +73,10 @@ export function upgrade(p: Patrol): Patrol {
   return { ...p, save: { ...p.save, level: level + 1, credits: credits - cost } };
 }
 function encounter(p: Patrol, drill: boolean): Patrol {
-  const count = drill ? 3 : ports[p.target].enemies;
-  const contacts = Array.from({ length: count }, (_, id) => ({
-    id,
-    health: count >= 4 && id % 2 === 1 ? 2 : 1,
-    firesIn: 4 + id * (count === 5 ? 0.65 : 1),
-  }));
-  return { ...p, contacts, phase: 'combat', drill, progress: drill ? 0 : 0.5 };
+  return { ...p, ...battle(drill ? 4 : ports[p.target].enemies), phase: 'combat', drill, progress: drill ? 0 : 0.5 };
 }
 export function training(p: Patrol) {
   return p.phase === 'ready' ? encounter(p, true) : p;
-}
-export function priority(p: Patrol) {
-  return p.contacts.filter((c) => c.health > 0).sort((a, b) => a.firesIn - b.firesIn)[0];
-}
-export function fire(p: Patrol, id = priority(p)?.id): Patrol {
-  if (p.phase !== 'combat' || p.cooldown > 0 || id == null || !p.contacts[id]?.health) return p;
-  const contacts = p.contacts.map((c) => (c.id === id ? { ...c, health: c.health - 1 } : c));
-  return { ...p, contacts, cooldown: reloadTime(p.save.level), shot: { id, age: 0 } };
 }
 export function advance(p: Patrol, dt: number): Patrol {
   if (p.phase === 'outbound') {
@@ -110,36 +87,10 @@ export function advance(p: Patrol, dt: number): Patrol {
     const progress = Math.min(1, p.progress + dt / 8);
     return { ...p, progress, phase: progress === 1 ? 'arrived' : 'approach' };
   }
-  if (p.phase !== 'combat') return p;
-  const shot = p.shot && { ...p.shot, age: p.shot.age + dt };
-  let hit = p.hit && { ...p.hit, age: p.hit.age + dt };
-  let { shields, hull } = p;
-  const contacts = p.contacts.map((c) => {
-    if (!c.health) return c;
-    let firesIn = c.firesIn - dt;
-    if (firesIn <= 0) {
-      firesIn += 4.5;
-      hit = { id: c.id, age: 0 };
-      hull = Math.max(0, hull - Math.max(0, 40 - shields));
-      shields = Math.max(0, shields - 40);
-    }
-    return { ...c, firesIn };
-  });
-  const result = { ...p, contacts, shot, hit, hull, shields, cooldown: Math.max(0, p.cooldown - dt) };
-  if (!hull) return { ...result, phase: 'lost', contacts: [], shot: undefined, hit: undefined };
-  if (shot && shot.age >= 0.85 && contacts.every((c) => !c.health)) {
-    return { ...result, phase: p.drill ? 'cleared' : 'approach', contacts: [], shot: undefined, hit: undefined };
-  }
-  return result;
+  return p.phase === 'combat' ? advanceBattle(p, dt) : p;
 }
 export function collect(p: Patrol): Patrol {
   if (p.phase !== 'arrived' || p.drill) return p;
   const { credits, deliveries } = p.save;
   return ready({ ...p.save, home: p.target, deliveries: deliveries + 1, credits: credits + ports[p.target].reward });
-}
-
-// Bearing and range shared by the scope, hit targets and 3D interceptors.
-export function position(id: number, count: number) {
-  const a = (id / count - 0.25) * 2 * Math.PI + 0.38;
-  return { x: 50 + 38 * Math.cos(a), y: 50 + 38 * Math.sin(a), a };
 }

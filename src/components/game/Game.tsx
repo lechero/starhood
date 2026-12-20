@@ -5,11 +5,9 @@ import { orbitalPort } from '~/engine/ship-ports';
 import {
   advance,
   collect,
-  fire,
   launch,
   ports,
   ready,
-  reloadTime,
   restore,
   saveKey,
   selectPort,
@@ -20,7 +18,9 @@ import {
   type Patrol,
 } from '~/lib/game/patrol';
 import { paths } from '~/router';
-import { Credit, Globe, Insignia, Meter, Navigation, Radar, Tactical } from './Instruments';
+import { Credit, Globe, Insignia, Meter, Navigation, Radar } from './Instruments';
+import { command, reloadTime, shieldTime, type Order } from '~/lib/game/combat';
+import { Arsenal, Tactical, combatKey } from './Combat';
 import { layout } from '~/lib/game/layout';
 import './game.css';
 
@@ -58,6 +58,13 @@ export function Game() {
   const tactical = () => mode() === 'Tactical';
   const readyDrill = () => tactical() && phase() === 'ready';
   const count = () => game().contacts.filter((c) => c.health > 0).length;
+  const combatGoal = () => {
+    if (!tactical()) return 'Return to Tactical to resume.';
+    if (!count()) return game().wing.length ? 'Eagles returning to Aurora.' : 'Perimeter secure.';
+    if (shieldTime(game())) return 'Shields boosted · Returning fire';
+    if (!game().wing.length) return 'Launch fighters or tap a raider to fire.';
+    return 'Eagles engaged · ' + count() + (count() === 1 ? ' raider left' : ' raiders left');
+  };
   const fuel = () => 100 - Math.round(game().progress * (10 + 7 * game().target));
   const distance = () => range(save().home, game().target, game().progress);
   const brief = createMemo(() => {
@@ -72,12 +79,12 @@ export function Game() {
     if (phase() === 'cleared') return { label: 'Training', title: 'All clear', goal: 'Training complete.' };
     if (fighting())
       return {
-        label: 'Under attack',
-        title: tactical() ? 'Intercept raiders' : 'Combat paused',
-        goal: tactical() ? 'Tap a raider or fire at the next threat.' : 'Return to Tactical to resume.',
+        label: count() ? 'Under attack' : 'Sector clear',
+        title: !tactical() ? 'Combat paused' : count() ? 'Intercept raiders' : 'All clear',
+        goal: combatGoal(),
       };
     if (readyDrill())
-      return { label: 'Training', title: 'Defense drill', goal: 'Practice against three simulated raiders.' };
+      return { label: 'Training', title: 'Defense drill', goal: 'Try your weapons against four raiders.' };
     const port = orbitalPort(target().id, target().slot);
     const arrived = phase() === 'arrived';
     return {
@@ -121,11 +128,16 @@ export function Game() {
       setUnsaved(true);
     }
   }
-  function shoot(id?: number) {
-    const next = fire(game(), id);
+  function issue(order: Order, id?: number) {
+    if (menu.open || !tactical()) return;
+    const next = command(game(), order, id);
     if (next === game()) return;
     setGame(next);
-    beep(1200, 50, 0.36);
+    if (order === 'fighters') beep(120, 1220, 1.1);
+    if (order === 'rail') beep(1200, 50, 0.36);
+    if (order === 'plasma') beep(480, 36, 0.75);
+    if (order === 'missiles') beep(60, 320, 0.75);
+    if (order === 'shields') beep(270, 880, 0.6);
   }
   function openMenu() {
     menu.showModal();
@@ -140,14 +152,14 @@ export function Game() {
     if (phase() === 'lost') return 'Retry';
     if (phase() === 'cleared') return 'End drill';
     if (phase() === 'arrived') return 'Collect +' + number(target().reward) + ' CR';
-    if (fighting()) return tactical() ? 'Fire railgun' : 'To tactical';
+    if (fighting()) return 'To tactical';
     if (flying()) return 'Pause flight';
     return readyDrill() ? 'Start drill' : 'Engage drive';
   }
   function primary() {
     if (!loaded() || menu.open) return;
     const current = game();
-    if (fighting()) return tactical() ? shoot() : changeMode('Tactical');
+    if (fighting()) return changeMode('Tactical');
     if (flying()) return openMenu();
     if (phase() === 'lost') {
       const retry = ready(save(), current.target);
@@ -203,7 +215,11 @@ export function Game() {
           if (next.phase === 'approach' || next.phase === 'arrived') setMode('Flight');
           if (next.phase === 'arrived' || next.phase === 'cleared') beep(440, 1450, 0.7);
           if (next.phase === 'lost') beep(250, 45, 0.8);
-        } else if (next.hit?.age === 0) beep(145, 52, 0.34);
+        } else if (next.phase === 'combat') {
+          if (next.contacts.some((c) => c.firedAt === next.time)) beep(shieldTime(next) ? 750 : 145, 52, 0.34);
+          else if (next.contacts.some((c) => !c.health && c.hitAt === next.time)) beep(175, 26, 0.48);
+          else if (next.rounds.some((r) => r.kind === 'eagle' && !r.age)) beep(1500, 420, 0.17);
+        }
       }
       if (!reduced) clock += dt;
       view?.draw(next, mode(), box(), clock, dt, reduced);
@@ -229,7 +245,9 @@ export function Game() {
     function shortcut(e: KeyboardEvent) {
       if (e.altKey || e.ctrlKey || e.metaKey || menu.open || e.repeat) return;
       const next = modes[Number(e.key) - 1];
+      const order = combatKey(e.key);
       if (next) changeMode(next);
+      else if (order && fighting() && tactical()) issue(order);
       else if (e.key === 'Escape') openMenu();
       else if (e.code === 'Space') {
         if (e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) return;
@@ -286,7 +304,7 @@ export function Game() {
         />
       </Show>
       <Show when={tactical()}>
-        <Tactical game={game()} box={box()} fallback={fallback()} shoot={shoot} />
+        <Tactical game={game()} box={box()} fallback={fallback()} issue={issue} />
       </Show>
 
       <header class="gm-header">
@@ -393,63 +411,62 @@ export function Game() {
         <Meter name="Shields" value={game().shields} color="#71bdff" />
         <Meter name="Fuel" value={fuel()} color="#ffca77" />
       </section>
-      <section class="gm-command" aria-label="Flight commands">
-        <Show when={phase() === 'ready' && mode() === 'Flight'}>
-          <button class="gm-lane" aria-label="Choose destination" onClick={() => changeMode('Navigation')}>
-            <Globe id={home().id} />
-            {home().name}
-            <i>
-              <Glyph name="ship" size={15} />
-            </i>
-            <Globe id={target().id} />
-            {target().name}
-          </button>
-        </Show>
-        <Show when={flying()}>
-          <div class="gm-progress">
-            {phase() === 'outbound' ? 'Departing ' + home().name : 'Approaching ' + target().name}
-            <span>{distance()}</span>
-            <i style={{ width: game().progress * 100 + '%' }} />
-          </div>
-        </Show>
-        <Show when={fighting()}>
-          <small>{count() ? count() + (count() === 1 ? ' hostile' : ' hostiles') : 'Sector clear'}</small>
-        </Show>
-        <Show when={mode() === 'Navigation' && phase() === 'ready'}>
-          <small>
-            {home().name} → {target().name} · {distance()}
-          </small>
-        </Show>
-        <button
-          class="gm-primary"
-          disabled={!loaded() || (fighting() && tactical() && (!!game().cooldown || !count()))}
-          onClick={primary}
-          title={actionLabel() + ' (Space)'}
-        >
-          <Show when={fighting() && tactical()}>
-            <i style={{ width: (1 - game().cooldown / reloadTime(save().level)) * 100 + '%' }} />
-          </Show>
-          <Show
-            when={flying()}
-            fallback={
-              <svg
-                viewBox="0 0 24 20"
-                fill="none"
-                stroke="currentColor"
-                width="23"
-                height="19"
-                stroke-width="2.6"
-                aria-hidden="true"
+      <Show
+        when={fighting() && tactical()}
+        fallback={
+          <section class="gm-command" aria-label="Flight commands">
+            <Show when={phase() === 'ready' && mode() === 'Flight'}>
+              <button class="gm-lane" aria-label="Choose destination" onClick={() => changeMode('Navigation')}>
+                <Globe id={home().id} />
+                {home().name}
+                <i>
+                  <Glyph name="ship" size={15} />
+                </i>
+                <Globe id={target().id} />
+                {target().name}
+              </button>
+            </Show>
+            <Show when={flying()}>
+              <div class="gm-progress">
+                {phase() === 'outbound' ? 'Departing ' + home().name : 'Approaching ' + target().name}
+                <span>{distance()}</span>
+                <i style={{ width: game().progress * 100 + '%' }} />
+              </div>
+            </Show>
+            <Show when={fighting()}>
+              <small>{count() ? count() + (count() === 1 ? ' hostile' : ' hostiles') : 'Sector clear'}</small>
+            </Show>
+            <Show when={mode() === 'Navigation' && phase() === 'ready'}>
+              <small>
+                {home().name} → {target().name} · {distance()}
+              </small>
+            </Show>
+            <button class="gm-primary" disabled={!loaded()} onClick={primary} title={actionLabel() + ' (Space)'}>
+              <Show
+                when={flying()}
+                fallback={
+                  <svg
+                    viewBox="0 0 24 20"
+                    fill="none"
+                    stroke="currentColor"
+                    width="23"
+                    height="19"
+                    stroke-width="2.6"
+                    aria-hidden="true"
+                  >
+                    <path d="m3 2 7 8-7 8m9-16 7 8-7 8" />
+                  </svg>
+                }
               >
-                <path d="m3 2 7 8-7 8m9-16 7 8-7 8" />
-              </svg>
-            }
-          >
-            <PauseIcon />
-          </Show>
-          {actionLabel()}
-        </button>
-      </section>
+                <PauseIcon />
+              </Show>
+              {actionLabel()}
+            </button>
+          </section>
+        }
+      >
+        <Arsenal game={game()} issue={issue} />
+      </Show>
       <Show when={mode() === 'Flight'}>
         <div class="gm-locator">
           <Radar game={game()} open={() => changeMode('Tactical')} />
@@ -473,8 +490,13 @@ export function Game() {
         </small>
         <h2 id="gm-menu-title">Game paused</h2>
         <p>
-          Choose a delivery in Navigation and engage the drive. In Tactical, hit raiders before their timers run out.
-          Each diamond takes one shot.
+          Choose a delivery in Navigation and engage the drive. In Tactical, tap a raider or press Space to fire at the
+          next threat.
+        </p>
+        <p>
+          Launch two Eagles to hunt raiders. Plasma hits the toughest ship and delays its attack. Missiles target up to
+          three ships, using torpedoes against armor. Boost shields to restore 35% and return fire with flak and mini
+          railguns for 4 seconds.
         </p>
         <div class="gm-upgrade">
           <h3>
@@ -500,6 +522,8 @@ export function Game() {
         </div>
         <p class="gm-keys">
           1–3 switch views · Space to act · Esc to pause
+          <br />
+          F fighters · P plasma · M missiles · S shields
           <br />
           Drag to orbit · Scroll or pinch to zoom
         </p>
