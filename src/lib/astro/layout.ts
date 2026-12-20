@@ -1,5 +1,5 @@
 import { AU_KM, TAU } from './constants';
-import { type Basis, equatorBasis, fromBasis, spinAxis } from './frames';
+import { type Basis, fromBasis, orbitBasis, spinAxis } from './frames';
 import { type Elements, type Vec3, elementsAt, perifocalBasis, pointAtE, solveKepler } from './kepler';
 import {
   MOON_ENLARGED_FACTOR,
@@ -21,7 +21,7 @@ export interface LayoutNode {
   children: number[];
   /** Spin axis in the system frame. */
   axis: Vec3;
-  /** Frame the orbit's elements are expressed in, when that is the parent's equator. */
+  /** Local reference frame, or null for elements already in the system frame. */
   basis: Basis | null;
   /** Radius on the enlarged scale, before the per-system fit. */
   rho: number;
@@ -91,7 +91,7 @@ export class SystemLayout {
       };
       if (parentNode) {
         parentNode.children.push(index);
-        if (body.orbit?.plane === 'parent-equator') node.basis = equatorBasis(parentNode.axis);
+        if (body.orbit) node.basis = orbitBasis(body.orbit.plane, parentNode.axis);
       }
       this.nodes.push(node);
       this.byId.set(body.id, index);

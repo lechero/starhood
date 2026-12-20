@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { sol } from '../../data/sol';
 import { AU_KM, DEG, J2000 } from './constants';
 import { spinAxis } from './frames';
-import { type Vec3, orbitPosition, solveKepler } from './kepler';
+import { type Vec3, orbitPosition, periodDays, solveKepler } from './kepler';
 import { SystemLayout } from './layout';
 import { displayDistance, localScale, trueDistance } from './scale';
 import { jdFromIso } from './time';
@@ -58,7 +58,7 @@ describe('planet positions (JPL approximate elements)', () => {
   });
 
   it('gives each planet its sidereal period', () => {
-    const years = (id: string) => 360 / byId(id).orbit!.n / 365.25;
+    const years = (id: string) => periodDays(byId(id).orbit!) / 365.25;
     expect(years('earth')).toBeCloseTo(1.0, 3);
     expect(years('jupiter')).toBeCloseTo(11.86, 1);
     expect(years('neptune')).toBeCloseTo(164.8, 0);

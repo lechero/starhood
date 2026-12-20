@@ -2,6 +2,8 @@ import { For, Show, createMemo } from 'solid-js';
 
 import { AU_KM, PC_AU } from '~/lib/astro/constants';
 import { formatAngle, formatDistance, formatLightTime, formatMass, formatNumber, formatParsecs, formatPeriod } from '~/lib/astro/format';
+import { inclination, orbitBasis, orbitNormal, spinAxis } from '~/lib/astro/frames';
+import { elementsAt, periodDays } from '~/lib/astro/kepler';
 import type { Body, StarSystem } from '~/lib/astro/types';
 
 const KIND: Record<Body['kind'], string> = {
@@ -13,7 +15,7 @@ const KIND: Record<Body['kind'], string> = {
 };
 
 /** Facts about the body in focus, with a plain statement of what is measured and what is not. */
-export function InfoPanel(props: { system: StarSystem; focusId: string; lightTime: boolean; parentAu?: number }) {
+export function InfoPanel(props: { system: StarSystem; focusId: string; lightTime: boolean; jd?: number; parentAu?: number }) {
   const body = createMemo(() => props.system.bodies.find((b) => b.id === props.focusId));
   const parent = createMemo(() => props.system.bodies.find((b) => b.id === body()?.parentId));
 
@@ -27,13 +29,24 @@ export function InfoPanel(props: { system: StarSystem; focusId: string; lightTim
     if (b.tempK) out.push([b.kind === 'star' ? 'Temperature' : 'Mean temperature', `${formatNumber(b.tempK)} K`]);
     const o = b.orbit;
     if (o) {
-      out.push(['Semi-major axis', formatDistance(o.a, props.lightTime)]);
-      out.push(['Period', formatPeriod(360 / o.n)]);
-      out.push(['Eccentricity', formatNumber(o.e)]);
-      out.push([
-        'Inclination',
-        `${formatAngle(o.i)} ${o.plane === 'parent-equator' ? `to ${parent()?.name ?? 'parent'}’s equator` : ''}`.trim(),
-      ]);
+      const el = elementsAt(o, props.jd ?? o.epochJd);
+      out.push(['Semi-major axis', formatDistance(el.a, props.lightTime)]);
+      out.push(['Period', formatPeriod(periodDays(o))]);
+      out.push(['Eccentricity', formatNumber(el.e)]);
+      if (props.system.id === 'sol') {
+        const host = parent();
+        const axis = spinAxis(host?.poleRaDec, host?.rotationHours);
+        const normal = orbitNormal(el, orbitBasis(o.plane, axis));
+        out.push(['Orbit to ecliptic', formatAngle(inclination(normal, [0, 0, 1]))]);
+        if (b.kind === 'moon' && host?.poleRaDec) {
+          out.push([`To ${host.name}’s equator`, formatAngle(inclination(normal, axis))]);
+        }
+        if (b.kind !== 'moon' && b.poleRaDec) {
+          out.push(['Axial tilt', formatAngle(inclination(normal, spinAxis(b.poleRaDec, b.rotationHours)))]);
+        }
+      } else if (!b.estimated?.includes('orbital plane')) {
+        out.push(['Inclination', formatAngle(o.i)]);
+      }
     }
     if (b.rotationHours) {
       out.push(['Rotation', `${formatPeriod(Math.abs(b.rotationHours) / 24)}${b.rotationHours < 0 ? ' retrograde' : ''}`]);
@@ -51,11 +64,9 @@ export function InfoPanel(props: { system: StarSystem; focusId: string; lightTim
   const caveat = createMemo(() => {
     const b = body();
     if (!b) return '';
-    if (b.estimated?.length) return `Estimated, not measured: ${b.estimated.join(', ')}.`;
-    if (b.orbit?.quality === 'phase-illustrative') {
-      return 'Orbit size, shape, period and plane are real. Where it is along the orbit right now is illustrative.';
-    }
-    return '';
+    const estimated = b.estimated?.length ? `Estimates include ${b.estimated.join(', ')}.` : '';
+    const phase = b.orbit?.quality === 'phase-illustrative' ? 'Position along the orbit is illustrative.' : '';
+    return [estimated, phase].filter(Boolean).join(' ');
   });
 
   return (
@@ -77,11 +88,11 @@ export function InfoPanel(props: { system: StarSystem; focusId: string; lightTim
                 </>
               )}
             </Show>
-            <For each={rows()}>
+            <For each={rows()} keyed={(row) => row[0]}>
               {(row) => (
                 <>
-                  <dt class="text-subtle">{row[0]}</dt>
-                  <dd class="tabular text-right text-fg">{row[1]}</dd>
+                  <dt class="text-subtle">{row()[0]}</dt>
+                  <dd class="tabular text-right text-fg">{row()[1]}</dd>
                 </>
               )}
             </For>
@@ -96,7 +107,7 @@ export function InfoPanel(props: { system: StarSystem; focusId: string; lightTim
           <Show when={caveat()}>
             <p class="mt-2.5 border-l-2 border-warn/60 pl-2 text-[11px] leading-snug text-muted">{caveat()}</p>
           </Show>
-          <p class="mt-2.5 text-[10px] text-subtle">{props.system.source.name}</p>
+          <p class="mt-2.5 text-[10px] text-subtle">{b().orbit?.source ?? props.system.source.name}</p>
           <Show when={props.system.id === 'sol' && b().id === 'earth'}>
             <a class="text-[11px] text-accent" href="https://science.nasa.gov/svs/blue-marble-a-seamless-image-mosaic-of-the-earth-wms/"
               target="_blank" rel="noreferrer">Blue Marble · Reto Stöckli, NASA/GSFC</a>

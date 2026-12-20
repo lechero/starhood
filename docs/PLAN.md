@@ -106,11 +106,11 @@ The **Salvo** controls select multiple launchers without replacing individual fl
 
 Point defense and evasion are independent orders on each ship. A limited battery intercepts threats at close range. A maneuver pack draws one missile toward a decoy and shifts the ship away from its planned path before rejoining it. The offset affects sensors, launches and collision checks while leaving the confirmed itinerary intact. Patrols use the same defense rules automatically.
 
-Body positions are analytic Kepler orbits evaluated at a simulation clock (Julian date), so time can run at any rate,
-backwards, or jump, with no accumulated error. Planet elements are JPL's approximate elements with secular rates;
-the Moon uses mean elements with precessing node and perigee. Other moons have real size, shape, period and orbital
-plane, but their phase along the orbit is illustrative until an ephemeris source is wired in (phase 6).
-The same holds for exoplanets: the catalogue gives orbit size, period and shape, not where the planet is today.
+Body positions are evaluated at a simulation clock (Julian date), so time can run at any rate,
+backwards, or jump, with no accumulated integration error. [Sol's orbits](sol-orbits.md) use JPL
+planetary elements, local fits to Horizons and published satellite solutions. Explorer shows solar
+system inclinations relative to the J2000 ecliptic and, for moons with a known parent pole, also to
+the parent's equator. Exoplanet phases and orbital planes remain illustrative.
 
 ## Data and loading
 
@@ -126,7 +126,7 @@ The same holds for exoplanets: the catalogue gives orbit size, period and shape,
     over TAP by the GAVO data centre): every known star and brown dwarf within 25 parsecs, 5,908 objects
     grouped into 5,270 systems. It supplies the neighbours the exoplanet archive leaves out, which is most of
     them. Refreshes monthly.
-  - Planned: JPL SBDB (small bodies), JPL Horizons (ephemerides).
+  - JPL Horizons supplies the bundled small-body elements and satellite fits at development time.
 - **One star, one row.** The two catalogues overlap. A star-only entry that lies within 5 arcminutes of a planet
   host and within 12 % of its distance is the same star: the host is kept, and a well-known name from the other
   entry is stored as its `alias` (shown first, and searchable). Wide companions such as Proxima are kept as
@@ -191,14 +191,14 @@ show what is running; `task image:run` runs the production image locally on port
 | 3   | Sol in 3D: bodies, moons, orbits, asteroid and Kuiper belts, Oort cloud, time and scale controls   | done   |
 | 4   | Database, NASA ingest, catalog page, any system in the viewer                                      | done   |
 | 5   | Neighbourhood: nearby stars (CNS5) as a navigable star field beyond the Oort cloud, travel between systems | done |
-| 6   | Fidelity: Earth close-up texture, moon ephemerides (Horizons), small bodies (SBDB)               | Earth done, others later  |
+| 6   | Fidelity: Earth close-up texture, moon orbits and small bodies                                  | Bundled, see [orbit accuracy](sol-orbits.md) |
 | 7   | N-body mode for perturbations and close encounters; binary and multi-star systems                  | later  |
 | 8   | Deployment: Docker image on the hardlysimple k3s cluster (`task deploy`); scheduled ingest         | deploy done, scheduled ingest later |
 
 ## Known gaps
 
-- Small-body and moon elements in `src/data/sol.ts` were entered by hand and have not been checked against
-  JPL SBDB or Horizons. Planet positions are tested against known events (see `astro.test.ts`).
+- Sol uses approximate orbits. Satellite fits target 2000–2050 and small-body positions drift away
+  from their epoch. See [sources and checks](sol-orbits.md).
 - Multi-star systems draw only the planet-hosting star; circumbinary planets orbit a single star (phase 7).
 - The archive lists Kepler-90 under its KOI name (KOI-351); search matches host names as catalogued. Aliases
   would need the archive's name-resolution table.

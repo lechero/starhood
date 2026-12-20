@@ -16,6 +16,7 @@ import { DEFAULT_LAYERS } from '~/engine/layers';
 import type { FlightControls, FlightSnapshot } from '~/engine/flight';
 import { PC_AU } from '~/lib/astro/constants';
 import { formatDistance } from '~/lib/astro/format';
+import { periodDays } from '~/lib/astro/kepler';
 import { TERMINATION_SHOCK_AU } from '~/lib/astro/solar-history';
 import { HELIOPAUSE_AU, stellarShells, WIND_ENLARGEMENT } from '~/lib/astro/stellar-shells';
 import { jdFromUnixMs } from '~/lib/astro/time';
@@ -76,7 +77,7 @@ function planetReach(system: StarSystem): number {
 function suggestedRateIndex(system: StarSystem): number {
   let period = Infinity;
   for (const b of system.bodies) {
-    if (b.kind === 'planet' && b.orbit) period = Math.min(period, 360 / b.orbit.n);
+    if (b.kind === 'planet' && b.orbit) period = Math.min(period, periodDays(b.orbit));
   }
   if (!Number.isFinite(period)) return DEFAULT_RATE_INDEX;
   const target = Math.log((period * 86_400) / 40);
@@ -693,7 +694,7 @@ export function SystemViewer(props: {
               </Show>
               <Show when={panel() === 'info'}>
                 <InfoPanel system={props.system} focusId={focusId()} lightTime={settings.layers.lightTime}
-                  parentAu={snapshot()?.parentAu?.[focusId()]} />
+                  jd={snapshot()?.jd} parentAu={snapshot()?.parentAu?.[focusId()]} />
               </Show>
             </div>
             <div class="sh-camera panel">
