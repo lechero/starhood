@@ -123,11 +123,11 @@ describe('a navy commission', () => {
     expect(captainStrength(done)).toBe(captainStrength(officer) + FRIGATE_STRENGTH);
   });
 
-  it('can be resigned at one of the navy’s offices, at a small cost', () => {
+  it('can be resigned alongside the captain’s own ship, at a small cost', () => {
     const desk = new ContractDesk(trusted);
     const officer = desk.command(trusted, { kind: 'contract', action: 'enlist', id: 'earth-accord' }).career;
     expect(desk.command(docked(officer, 'phobos-yard', JD), { kind: 'contract', action: 'resign', id: '' }).message).toMatch(
-      /Resign at one of the Earth Navy's offices/,
+      /Bring Aurora to Phobos Yard, where .* waits, to resign/,
     );
     const out = desk.command(officer, { kind: 'contract', action: 'resign', id: '' }).career;
     expect(out.commission).toBeUndefined();

@@ -8,3 +8,5 @@ export const LENT_NAME = 'Aurora';
 export const LENT_REGISTRY = 'CV-01';
 /** Her hull class in Living Sol's registry: what she is worth in a fight, and how the map draws her. */
 export const LENT_HULL: Class = 'Carrier';
+/** Her top acceleration in g: the same 1–3 g torch drive as every other ship. */
+export const LENT_DRIVE = 3;

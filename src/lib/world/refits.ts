@@ -5,9 +5,11 @@
 // trust.
 import * as v from 'valibot';
 
+import { aboard } from './aboard';
 import type { Career } from './career';
 import { FACTIONS, type FactionId, standingTier } from './factions';
 import { hasYard } from './fleet';
+import { LENT_NAME } from './lent-identity';
 import { PORTS, type PortId } from './ports';
 import { strengthOf } from './raids';
 import { commissionStrength } from './service';
@@ -71,18 +73,21 @@ export type Fitted = Record<string, RefitId[]>;
 /** Refits on the captain's own ship: the first of the fleet. */
 export const fittedTo = (career: Career, ship = career.ships[0].id): RefitId[] => career.fitted?.[ship] ?? [];
 
-/** What the captain's ship brings to a fight: its hull and its refits, and a Commander's frigate. */
+/** Refits on the ship the captain is aboard: none on a lent ship. */
+const fittedAboard = (career: Career): RefitId[] => {
+  const id = aboard(career).fittedId;
+  return id ? fittedTo(career, id) : [];
+};
+const refitStrength = (career: Career) => fittedAboard(career).reduce((sum, id) => sum + REFITS[id].strength, 0);
+
+/** What the captain's ship brings to a fight: the hull they are aboard and its refits, and a Commander's frigate. */
 export function captainStrength(career: Career) {
-  return (
-    strengthOf(career.ships[0].class) +
-    fittedTo(career).reduce((sum, id) => sum + REFITS[id].strength, 0) +
-    commissionStrength(career)
-  );
+  return strengthOf(aboard(career).hull) + refitStrength(career) + commissionStrength(career);
 }
 
 /** Repairs after a lost fight: an armour belt halves them. */
 export const repairsFor = (career: Career, repairs: number) =>
-  fittedTo(career).includes('armour') ? Math.round(repairs / 2) : repairs;
+  fittedAboard(career).includes('armour') ? Math.round(repairs / 2) : repairs;
 
 /** Who runs the yard at a port: the port's owner. */
 export const yardOwner = (port: PortId): FactionId | null => (hasYard(port) ? PORTS[port].owner : null);
@@ -93,6 +98,7 @@ export const refitsAt = (port: PortId) =>
 
 /** Why the captain cannot have `refit` fitted now, or '' when they can. */
 export function cannotFit(career: Career, refit: Refit) {
+  if (career.loan) return `${LENT_NAME} is the navy's ship: the yards refit your own.`;
   const port = career.ships[0].dockedAt;
   if (!port) return 'Dock at a shipyard first.';
   if (!refitsAt(port).includes(refit)) return `${PORTS[port].name} does not fit these.`;

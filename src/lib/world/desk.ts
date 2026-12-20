@@ -2,7 +2,10 @@
 // ship actually did. It watches the career between steps of the exchange
 // (when the ship leaves a port, where it arrives, how long it stayed) and
 // pays, fails or extends each job from those facts and from the raids.
+import * as v from 'valibot';
+
 import { SECONDS_PER_DAY as DAY } from '../astro/constants';
+import { aboard } from './aboard';
 import { type Career, addLog, adjustStanding } from './career';
 import type { Class } from '../flight/registry';
 import {
@@ -29,9 +32,9 @@ import {
   title,
   trimBook,
 } from './contracts';
-import { type Choice, CHOICES, escapeOdds, fightOdds, tollFor } from './encounters';
+import { type Choice, CHOICES, OutcomeSchema, escapeOdds, fightOdds, tollFor } from './encounters';
 import { FACTIONS, FACTION_IDS, type FactionId, relation, standingTier } from './factions';
-import { ForceSchedule, SQUADRON_BY_ID, type Squadron, inSentence, opening } from './forces';
+import { ForceSchedule, SQUADRON_BY_ID, STANDOFF_KM, type Squadron, inSentence, opening } from './forces';
 import { IncidentLog } from './incidents';
 import { type Deed, FRONTS, type FrontId, type Side, WarLog, campaign, campaignAt, enemyOf } from './claims-war';
 import { type SecurityLevel, SecurityMap } from './security';
@@ -45,6 +48,7 @@ import {
   RETAINER_DAYS,
   cannotEnlist,
   cannotResign,
+  commissionStrength,
   isNavy,
   rankOf,
 } from './service';
@@ -61,7 +65,7 @@ import {
   strikeOdds,
 } from './raids';
 import { REFITS, REFIT_IDS, type RefitId, cannotFit, captainStrength, fittedTo, repairsFor } from './refits';
-import { LENT_HULL, LENT_NAME, lendShip } from './bridge';
+import { type Encounter, type EncounterAt, LENT_HULL, LENT_NAME, type Outcome, type Settle, lendShip } from './bridge';
 
 /**
  * Contract work, the yard work that fits a ship for it, and the captain's
@@ -134,8 +138,19 @@ export interface Where {
 }
 
 export function whereIs(career: Career, index = 0): Where {
+  // A commissioned captain sails the lent ship, so her trips are theirs.
+  const loan = index === 0 ? career.loan : undefined;
+  if (loan) {
+    const t = loan.trip;
+    return {
+      docked: loan.dockedAt,
+      trip: t
+        ? { from: t.from, to: t.to, drive: t.drive, left: loan.epoch + t.at / DAY, arrival: loan.epoch + t.arrival / DAY }
+        : null,
+    };
+  }
   const trade = career.trade;
-  // The captain flies the first ship of the fleet; the others run their own routes.
+  // Otherwise the captain flies the first ship of the fleet; the others run their own routes.
   const trip = trade?.fleet[index]?.trip;
   return {
     docked: career.ships[index].dockedAt,
@@ -189,6 +204,39 @@ export interface ConvoyStrike {
 /** What the captain does when trouble comes: fight unless they chose otherwise. */
 export const choiceOf = (career: Career): Choice => career.choice ?? 'fight';
 
+/** Pickets and customs cutters hail a ship this far out, well inside a port's 3-million-km pulse range. */
+export const HAIL_KM = 1_000_000;
+
+/**
+ * The seed of the trouble a job can meet at its next arrival, or null: the
+ * id an `Encounter` and its `Outcome` carry, and what the odds roll on.
+ */
+export function seedOf(job: Job): string | null {
+  const { offer } = job;
+  if (offer.kind === 'escort') return `convoy:${offer.id}`;
+  if (offer.kind === 'charter') return `convoy:${offer.id}:${job.leg ?? 0}`;
+  if (offer.kind === 'runner') return `runner:${offer.id}`;
+  if (offer.kind === 'smuggle') return `customs:${offer.id}`;
+  if (offer.kind === 'supply') return `supply:${offer.id}`;
+  return null;
+}
+
+/** Whether a convoy job sails on this trip: from its port, to where it is bound, at its drive, in time. */
+function sailsWith(job: Job, trip: NonNullable<Where['trip']>) {
+  const { offer } = job;
+  if (offer.kind === 'charter') {
+    const leg = legOf(job);
+    const due = (job.leg ?? 0) === 0 ? offer.deadline : job.due!;
+    return trip.from === leg.from && trip.to === leg.to && trip.drive === offer.drive && trip.left <= due;
+  }
+  return trip.from === offer.port && trip.to === offer.to && trip.drive === offer.drive && trip.left <= offer.deadline;
+}
+
+const forceOf = (s: Squadron) => ({ name: s.name, faction: s.faction, hulls: s.ships.map((ship) => ship.hull) });
+
+/** What a flown outcome says the captain did. */
+const didOf = (o: Outcome): Choice => (o.result === 'paid' ? 'pay' : o.ran ? 'run' : 'fight');
+
 export interface Settled {
   career: Career;
   /** What happened to the captain's jobs, for the page to say. */
@@ -203,6 +251,9 @@ export class ContractDesk {
   private last: Where;
   private lastJd: number;
   private fleetLast: Map<string, Where['trip']>;
+  /** Fights the captain flew on /ship, by encounter, for this settle; and those it used. */
+  private flown = new Map<string, Outcome>();
+  private used = new Set<string>();
 
   constructor(career: Career, schedule = new ForceSchedule()) {
     this.raids = new RaidLog(schedule, raidEffects(career.contracts, career.relations));
@@ -210,6 +261,14 @@ export class ContractDesk {
     this.security = new SecurityMap(undefined, schedule);
     this.last = whereIs(career);
     this.lastJd = career.clock.jd;
+    // /ship can set the lent ship on a course while this page is closed. Look
+    // from her berth, so the first settle sees her leave and the jobs that
+    // sail with her start; a departure already settled changes nothing.
+    const away = career.loan ? this.last.trip : null;
+    if (away) {
+      this.last = { docked: away.from, trip: null };
+      this.lastJd = Math.min(this.lastJd, away.left);
+    }
     this.fleetLast = fleetTrips(career);
   }
 
@@ -240,26 +299,40 @@ export class ContractDesk {
    */
   convoyStrike(job: Job, jd: number, own = strengthOf('Courier'), choice: Choice = 'fight'): ConvoyStrike {
     const { offer } = job;
-    if (offer.kind === 'charter') {
-      const leg = legOf(job);
-      return this.strike(leg.to, leg.leadHull, `convoy:${offer.id}:${job.leg ?? 0}`, jd, own, choice);
-    }
-    return this.strike(offer.to, offer.leadHull ?? 'Hauler', `convoy:${offer.id}`, jd, own, choice);
+    const hull = offer.kind === 'charter' ? legOf(job).leadHull : (offer.leadHull ?? 'Hauler');
+    const port = offer.kind === 'charter' ? legOf(job).to : offer.to;
+    return this.strike(port, hull, seedOf(job)!, jd, own, choice);
+  }
+
+  /**
+   * The strongest crew lying off a port for a convoy braking in at `jd`, and
+   * whether it would rather let the convoy pass: the guards, the convoy and
+   * the escort (`own`) together are too much for it.
+   */
+  private raidAt(port: PortId, hull: Class, jd: number, own: number) {
+    const crews = this.raids.lurkers(port, jd);
+    if (!crews.length) return null;
+    const crew = crews.reduce((a, b) => (squadronStrength(b) > squadronStrength(a) ? b : a));
+    const guards = this.raids.guardsAt(port, jd);
+    const defence = guardStrength(guards) * PATROL_EYES + own + strengthOf(hull);
+    return { crew, guards, defence, deterred: squadronStrength(crew) < defence };
   }
 
   /**
    * Raiders off the port strike the convoy as it brakes in, unless it is too
    * strong to bother. Then the captain's choice: fight it out, pay the toll,
-   * or break away and leave the convoy and the port's guards to it.
+   * or break away and leave the convoy and the port's guards to it. A fight
+   * flown on /ship stands in for the roll.
    */
   private strike(port: PortId, hull: Class, seed: string, jd: number, own: number, choice: Choice): ConvoyStrike {
-    const crews = this.raids.lurkers(port, jd);
-    if (!crews.length) return { outcome: 'clear', crew: null };
-    const crew = crews.reduce((a, b) => (squadronStrength(b) > squadronStrength(a) ? b : a));
+    const raid = this.raidAt(port, hull, jd, own);
+    if (!raid) return { outcome: 'clear', crew: null };
+    const { crew, defence } = raid;
+    if (raid.deterred) return { outcome: 'deterred', crew };
     const attack = squadronStrength(crew);
-    const guards = guardStrength(this.raids.guardsAt(port, jd));
-    const defence = guards * PATROL_EYES + own + strengthOf(hull);
-    if (attack < defence) return { outcome: 'deterred', crew };
+    const guards = guardStrength(raid.guards);
+    const flown = this.take(seed);
+    if (flown) return flown.ran ? { outcome: flown.result, crew, ran: true } : { outcome: flown.result, crew };
     if (choice === 'pay') return { outcome: 'paid', crew };
     const roll = random(seed)();
     if (choice === 'run') {
@@ -272,6 +345,120 @@ export class ContractDesk {
   /** Port security at a moment, for customs. */
   private securityAt(port: PortId, jd: number, career: Career) {
     return this.security.at(jd, career.relations).find((x) => x.port === port)!.level;
+  }
+
+  // The first roll of each run decides whether there is trouble at all. The
+  // fight goes on from the same dice, so these hand them back.
+
+  /** Whether a blockade's picket hails a runner braking in at `jd`. */
+  private hail(offer: Offer, jd: number) {
+    const b = this.incidents.holding(offer.incident, jd);
+    const roll = random(`runner:${offer.id}`);
+    return { b, roll, hails: !!b && roll() < STOP_ODDS };
+  }
+
+  /** Whether customs looks in the hold of hot cargo landing at `jd`. */
+  private inspect(offer: Offer, jd: number, career: Career) {
+    const level = this.securityAt(offer.to, jd, career);
+    const roll = random(`customs:${offer.id}`);
+    return { level, roll, looks: roll() < INSPECT_ODDS[level] };
+  }
+
+  /** Whether the enemy's picket in the field comes out to stop supplies landing at `jd`. */
+  private intercept(offer: Offer, jd: number) {
+    const pickets = this.sideAt(enemyOf(offer.client as Side), offer.to, jd);
+    const roll = random(`supply:${offer.id}`);
+    return { pickets, roll, out: pickets.length > 0 && roll() < INTERCEPT_ODDS };
+  }
+
+  // ── S3 · Fights you fly ─────────────────────────────────────────────────
+
+  /**
+   * The trouble waiting for the lent ship's arrival, if any: what /ship flies
+   * when the captain is watching. It is the event the desk would roll, worked
+   * out the same way from the same seed, so a flown fight and a rolled one
+   * cannot disagree about whether there was one. Null without a loan, while
+   * she is berthed, once she is in, or when nothing waits.
+   */
+  encounterAt(career: Career, jd: number): Encounter | null {
+    const trip = career.loan ? whereIs(career).trip : null;
+    if (!trip || trip.arrival <= jd) return null;
+    this.sync(career);
+    for (const job of career.contracts?.jobs ?? []) {
+      const met = job.ship ? null : this.meet(career, job, trip);
+      if (met) return met;
+    }
+    return null;
+  }
+
+  /**
+   * Keep the outcome of a fight the captain flew on /ship. When she arrives,
+   * the desk settles the job with it in place of its roll, so the result
+   * reaches the log and the books by the path a rolled fight takes. A fight
+   * is flown once: the first outcome stands.
+   */
+  record(career: Career, outcome: Outcome, jd = career.clock.jd): { career: Career; message: string } {
+    if (!v.is(OutcomeSchema, outcome) || !outcome.flown) return { career, message: 'That outcome does not hold together.' };
+    const waiting = this.encounterAt(career, jd);
+    if (!waiting || waiting.id !== outcome.encounter) return { career, message: `That fight is not waiting for ${LENT_NAME}.` };
+    const book = career.contracts ?? emptyBook();
+    if (book.flown?.some((o) => o.encounter === outcome.encounter))
+      return { career, message: `That fight is over. It settles when ${LENT_NAME} berths.` };
+    const flown = [...(book.flown ?? []), outcome];
+    const message = `Fought off ${PORTS[waiting.port].name}. It settles when ${LENT_NAME} berths there.`;
+    return { career: { ...career, contracts: { ...book, flown } }, message };
+  }
+
+  /** What waits for one job as the captain brakes in at the end of `trip`, before anyone fires. */
+  private meet(career: Career, job: Job, trip: NonNullable<Where['trip']>): Encounter | null {
+    const { offer } = job;
+    const id = seedOf(job);
+    const port = trip.to;
+    const jd = trip.arrival;
+    if (!id) return null;
+    const wing = this.wing(career);
+    const at = (kind: Encounter['kind'], enemy: Encounter['enemy'], allies: Encounter['allies'], standoffKm: number, pay: number, toll: number) =>
+      ({ id, kind, port, jd, enemy, allies, standoffKm, stakes: { pay, toll } }) satisfies Encounter;
+    if (offer.kind === 'escort' || offer.kind === 'charter') {
+      const leg = offer.kind === 'charter' ? legOf(job) : null;
+      if ((leg?.to ?? offer.to) !== port || (job.started === null && !sailsWith(job, trip))) return null;
+      const hull = leg ? leg.leadHull : (offer.leadHull ?? 'Hauler');
+      const raid = this.raidAt(port, hull, jd, captainStrength(career));
+      if (!raid || raid.deterred) return null;
+      const pay = leg ? leg.pay : offer.pay;
+      const convoy = { name: leg ? leg.lead : offer.lead, faction: offer.client, hulls: [hull] };
+      return at('raid', forceOf(raid.crew), [convoy, ...raid.guards.map(forceOf), ...wing], STANDOFF_KM, pay, tollFor(pay));
+    }
+    if (offer.to !== port || jd > offer.deadline) return null;
+    if (offer.kind === 'runner') {
+      const { b, hails } = this.hail(offer, jd);
+      if (!b || !hails) return null;
+      const picket = b.squadron ? forceOf(b.squadron) : { name: 'the picket', faction: b.by, hulls: ['Frigate' as Class] };
+      return at('blockade', picket, wing, HAIL_KM, offer.pay, 0);
+    }
+    if (offer.kind === 'smuggle') {
+      const { level, looks } = this.inspect(offer, jd, career);
+      if (!looks) return null;
+      const owner = PORTS[port].owner ?? 'independents';
+      const guards = this.raids.guardsAt(port, jd).flatMap((s) => s.ships.map((ship) => ship.hull));
+      const bribe = level === 'low' || level === 'medium' ? Math.round((offer.pay * BRIBE_SHARE) / 50) * 50 : 0;
+      return at('customs', { name: `${PORTS[port].name} customs`, faction: owner, hulls: ['Cutter', ...guards] }, wing, HAIL_KM, offer.pay, bribe);
+    }
+    if (offer.kind === 'supply') {
+      if (campaignAt(jd)?.index !== offer.campaign) return null;
+      const { pickets, out } = this.intercept(offer, jd);
+      if (!out) return null;
+      const enemy = { ...forceOf(pickets[0]), hulls: pickets.flatMap((s) => s.ships.map((ship) => ship.hull)) };
+      return at('picket', enemy, wing, HAIL_KM, offer.pay, 0);
+    }
+    return null;
+  }
+
+  /** A Commander's frigate flies with the captain. */
+  private wing(career: Career): Encounter['allies'] {
+    const c = career.commission;
+    if (!c || !commissionStrength(career)) return [];
+    return [{ name: NAVY[c.navy].frigate, faction: c.navy, hulls: ['Frigate'] }];
   }
 
   /** The navy's monthly retainer, for every month served since it was last paid. */
@@ -290,6 +477,8 @@ export class ContractDesk {
   /** Settle every job against what happened since the last look. */
   settle(career: Career): Settled {
     this.sync(career);
+    this.flown = new Map((career.contracts?.flown ?? []).map((o) => [o.encounter, o]));
+    this.used.clear();
     const jd = career.clock.jd;
     const now = whereIs(career);
     const before = this.last;
@@ -367,12 +556,7 @@ export class ContractDesk {
             if (departed && departed.left > offer.deadline) {
               done('failed', 0, `The ${offer.lead} sailed without you.`, offer.deadline);
             } else if (departed) {
-              const together =
-                departed.from === offer.port &&
-                departed.to === offer.to &&
-                departed.drive === offer.drive &&
-                departed.left <= offer.deadline;
-              if (together) {
+              if (sailsWith(job, departed)) {
                 keep.push({ ...job, started: departed.left });
                 next = addLog(next, departed.left, `Left ${PORTS[offer.port].name} in formation with the ${offer.lead}.`);
               } else done('failed', 0, `You left ${PORTS[offer.port].name} without the ${offer.lead}.`, departed.left);
@@ -455,8 +639,7 @@ export class ContractDesk {
           if (job.started === null) {
             if (departed && departed.left > due) done('failed', 0, `The ${leg.lead} sailed without you. The charter is over.`, due);
             else if (departed) {
-              const together = departed.from === leg.from && departed.to === leg.to && departed.drive === offer.drive;
-              if (together) {
+              if (sailsWith(job, departed)) {
                 keep.push({ ...job, started: departed.left });
                 next = addLog(next, departed.left, `Charter leg ${of}: left ${PORTS[leg.from].name} in formation with the ${leg.lead}.`);
               } else done('failed', 0, `You left ${PORTS[leg.from].name} without the ${leg.lead}. The charter is over.`, departed.left);
@@ -661,9 +844,19 @@ export class ContractDesk {
       }
       keep[i] = { ...job, repelled: watched.filter((r) => r.outcome === 'repelled').length };
     }
-    next = { ...next, contracts: trimBook({ ...next.contracts!, jobs: keep }) };
+    // A flown fight is spent once its arrival settles, or when its job closes some other way.
+    const open = new Set(keep.map(seedOf));
+    const flown = (next.contracts!.flown ?? []).filter((o) => !this.used.has(o.encounter) && open.has(o.encounter));
+    next = { ...next, contracts: trimBook({ ...next.contracts!, jobs: keep, flown }) };
     this.sync(next);
     return { career: next, notes };
+  }
+
+  /** The fight flown on /ship for this encounter, if there was one; it is spent by this settle. */
+  private take(seed: string) {
+    const flown = this.flown.get(seed);
+    if (flown) this.used.add(seed);
+    return flown;
   }
 
   /** Raids at a port that the captain was on watch for. */
@@ -700,7 +893,7 @@ export class ContractDesk {
    */
   private runBlockade(career: Career, offer: Offer, jd: number, choice: Choice) {
     const into = PORTS[offer.to].name;
-    const b = this.incidents.holding(offer.incident, jd);
+    const { b, roll, hails } = this.hail(offer, jd);
     let next = career;
     type R = { career: Career; outcome: JobOutcome; credits: number; note: string };
     if (!b) {
@@ -708,15 +901,17 @@ export class ContractDesk {
       return { career, outcome: 'completed', credits: parcel, note: `The blockade of ${into} had lifted by the time you arrived: paid as a parcel.` } as R;
     }
     const picket = b.squadron?.name ?? 'the picket';
-    const roll = random(`runner:${offer.id}`);
-    if (roll() >= STOP_ODDS) {
+    if (!hails) {
       next = adjustStanding(next, b.by, -2);
       return { career: next, outcome: 'completed', credits: offer.pay, note: `Slipped past ${inSentence(picket)} into ${into}.` } as R;
     }
     const them = b.squadron ? squadronStrength(b.squadron) : strengthOf('Frigate');
     const hailed = `${opening(picket)} hailed you off ${into}.`;
+    const flown = this.take(`runner:${offer.id}`);
+    const wins = (odds: number) => (flown ? flown.result === 'repelled' : roll() < odds);
+    choice = flown ? didOf(flown) : choice;
     if (choice === 'fight') {
-      if (roll() < fightOdds(captainStrength(career), them)) {
+      if (wins(fightOdds(captainStrength(career), them))) {
         next = adjustStanding(next, b.by, -12);
         return { career: next, outcome: 'completed', credits: offer.pay, note: `${hailed} You fought your way in.` } as R;
       }
@@ -724,7 +919,7 @@ export class ContractDesk {
       return { career: next, outcome: 'failed', credits: -repairsFor(career, REPAIRS), note: `${hailed} You fought, and they turned you back damaged.` } as R;
     }
     if (choice === 'run') {
-      if (roll() < escapeOdds(career.ships[0].drive, them)) {
+      if (wins(escapeOdds(aboard(career).drive, them))) {
         next = adjustStanding(next, b.by, -4);
         return { career: next, outcome: 'completed', credits: offer.pay, note: `${hailed} You ran the gauntlet at full drive and made it in.` } as R;
       }
@@ -739,18 +934,20 @@ export class ContractDesk {
     type R = { career: Career; outcome: JobOutcome; credits: number; note: string };
     const port = PORTS[offer.to];
     const owner = port.owner ?? 'independents';
-    const level = this.securityAt(offer.to, jd, career);
-    const roll = random(`customs:${offer.id}`);
+    const { level, roll, looks } = this.inspect(offer, jd, career);
     let next = career;
-    if (roll() >= INSPECT_ODDS[level]) {
+    if (!looks) {
       next = adjustStanding(next, owner, -1);
       return { career: next, outcome: 'completed', credits: offer.pay, note: `Landed the hot cargo at ${port.name} without a look from customs.` } as R;
     }
     const fine = Math.round((offer.pay * FINE_SHARE) / 50) * 50;
     const them = guardStrength(this.raids.guardsAt(offer.to, jd)) + strengthOf('Cutter');
     const stopped = `Customs stopped you at ${port.name}.`;
+    const flown = this.take(`customs:${offer.id}`);
+    const wins = (odds: number) => (flown ? flown.result === 'repelled' : roll() < odds);
+    choice = flown ? didOf(flown) : choice;
     if (choice === 'fight') {
-      if (roll() < fightOdds(captainStrength(career), them)) {
+      if (wins(fightOdds(captainStrength(career), them))) {
         next = adjustStanding(next, owner, -15);
         return { career: next, outcome: 'completed', credits: offer.pay, note: `${stopped} You shot your way clear and landed the cargo.` } as R;
       }
@@ -758,7 +955,7 @@ export class ContractDesk {
       return { career: next, outcome: 'failed', credits: -repairsFor(career, REPAIRS) - fine, note: `${stopped} You fought and lost: cargo seized, and a fine.` } as R;
     }
     if (choice === 'run') {
-      if (roll() < escapeOdds(career.ships[0].drive, them)) {
+      if (wins(escapeOdds(aboard(career).drive, them))) {
         next = adjustStanding(next, owner, -6);
         return { career: next, outcome: 'failed', credits: 0, note: `${stopped} You ran with the cargo still aboard. Pallas pays nothing for that.` } as R;
       }
@@ -824,18 +1021,20 @@ export class ContractDesk {
       credits: offer.pay,
       note,
     });
-    const pickets = this.sideAt(enemyOf(side), offer.to, jd);
-    const roll = random(`supply:${offer.id}`);
-    if (!pickets.length || roll() >= INTERCEPT_ODDS) return landed(career, `Landed the supplies at ${into}.`);
+    const { pickets, roll, out } = this.intercept(offer, jd);
+    if (!out) return landed(career, `Landed the supplies at ${into}.`);
     const picket = pickets[0];
     const them = pickets.reduce((sum, s) => sum + squadronStrength(s), 0);
     const hailed = `${opening(picket.name)} came out to stop you off ${into}.`;
+    const flown = this.take(`supply:${offer.id}`);
+    const wins = (odds: number) => (flown ? flown.result === 'repelled' : roll() < odds);
+    choice = flown ? didOf(flown) : choice;
     if (choice === 'fight') {
-      if (roll() < fightOdds(captainStrength(career), them)) return landed(career, `${hailed} You fought your way in.`);
+      if (wins(fightOdds(captainStrength(career), them))) return landed(career, `${hailed} You fought your way in.`);
       return { career, outcome: 'failed', credits: -repairsFor(career, REPAIRS), note: `${hailed} You fought, and they turned you back damaged.` } as R;
     }
     if (choice === 'run') {
-      if (roll() < escapeOdds(career.ships[0].drive, them)) return landed(career, `${hailed} You ran their line at full drive and landed the supplies.`);
+      if (wins(escapeOdds(aboard(career).drive, them))) return landed(career, `${hailed} You ran their line at full drive and landed the supplies.`);
       return { career, outcome: 'failed', credits: 0, note: `${hailed} You ran, and they headed you off.` } as R;
     }
     return { career, outcome: 'failed', credits: 0, note: `${hailed} You gave way, and the supplies never landed.` } as R;
@@ -944,7 +1143,7 @@ export class ContractDesk {
   command(career: Career, command: ContractCommand): { career: Career; message: string } {
     const jd = career.clock.jd;
     const book = career.contracts ?? emptyBook();
-    const docked = career.ships[0].dockedAt;
+    const docked = aboard(career).docked;
     if (command.action === 'refit') return this.refit(career, command.id);
     if (command.action === 'enlist') return this.enlist(career, command.id);
     if (command.action === 'resign') return this.resign(career);
@@ -1112,3 +1311,9 @@ export const clientName = (id: FactionId) => {
   };
   return names[id];
 };
+
+/** S3 · The trouble waiting for the lent ship's arrival. It builds a desk for one look: a page that keeps one asks it. */
+export const encounterAt: EncounterAt = (career, jd) => new ContractDesk(career).encounterAt(career, jd);
+
+/** S3 · Keep a fight flown on /ship, for the desk to settle at her arrival. */
+export const recordFlown: Settle = (career, outcome) => new ContractDesk(career).record(career, outcome);

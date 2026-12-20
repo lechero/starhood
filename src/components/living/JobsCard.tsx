@@ -34,6 +34,7 @@ import { FACTION_COLOR, SQUADRON_BY_ID, inSentence, opening } from '~/lib/world/
 import { PORTS, type PortId } from '~/lib/world/ports';
 import { guardStrength, squadronStrength, strengthOf, strikeOdds } from '~/lib/world/raids';
 import { REFITS, cannotFit, captainStrength, fittedTo, refitsAt, yardOwner } from '~/lib/world/refits';
+import { aboard, ownShipWaits } from '~/lib/world/aboard';
 import type { SecurityLevel } from '~/lib/world/security';
 import { NAVY, RANK_RATE, isNavy, rankOf } from '~/lib/world/service';
 import type { LaunchOrder } from '~/lib/world/trading';
@@ -94,7 +95,9 @@ export function JobsCard(props: {
   onClose: () => void;
 }) {
   const book = () => props.career.contracts ?? emptyBook();
-  const docked = () => props.career.ships[0].dockedAt;
+  /** The ship the captain is aboard: their own, or the lent ship while a navy lends her. */
+  const ship = () => aboard(props.career);
+  const docked = () => ship().docked;
   const intel = createMemo(() => ({
     reported: props.forces.raids.reported(props.jd, INTEL_DAYS),
     incidents: props.forces.incidents.recent(props.jd, INTEL_DAYS),
@@ -107,7 +110,6 @@ export function JobsCard(props: {
   const news = createMemo(() => props.forces.raids.recent(props.jd, NEWS_DAYS));
   const results = () => book().results.slice(-4).reverse();
 
-  const ship = () => props.career.ships[0];
   const own = () => captainStrength(props.career);
   const yard = () => {
     const port = docked();
@@ -361,15 +363,17 @@ export function JobsCard(props: {
         <p class="lv-fit-ship">
           <strong>{ship().name}</strong>
           <span>
-            {ship().class} · strength <span class="tabular">{strength(own())}</span>
+            {ship().hull} · strength <span class="tabular">{strength(own())}</span>
           </span>
         </p>
         <p class="lv-note">
-          {fittedTo(props.career).length
-            ? `Fitted: ${fittedTo(props.career)
-                .map((id) => REFITS[id].name.toLowerCase())
-                .join(', ')}.`
-            : 'No refits yet. A courier counts for little in a fight.'}
+          {props.career.loan
+            ? `On loan from the ${NAVY[props.career.loan.navy].force}: the jobs you take ride in her. ${ownShipWaits(props.career)}`
+            : fittedTo(props.career).length
+              ? `Fitted: ${fittedTo(props.career)
+                  .map((id) => REFITS[id].name.toLowerCase())
+                  .join(', ')}.`
+              : 'No refits yet. A courier counts for little in a fight.'}
         </p>
         <Show
           when={yard().length}

@@ -12,6 +12,8 @@ import * as v from 'valibot';
 import { AU_KM, SECONDS_PER_DAY as DAY } from '../astro/constants';
 import { SystemLayout } from '../astro/layout';
 import type { Class } from '../flight/registry';
+import type { Outcome } from './bridge';
+import { OutcomeSchema } from './encounters';
 import { FACTIONS, FACTION_IDS, type FactionId, type Relations, standingTier } from './factions';
 import { ForceSchedule, SQUADRONS, SQUADRON_BY_ID, flightSeconds, inSentence } from './forces';
 import { type Incident, sideOf } from './incidents';
@@ -226,6 +228,8 @@ export interface ContractBook {
   rides?: { crew: string; port: PortId; from: number; until: number; strength?: number }[];
   /** What the captain did in the claims war, and the campaigns whose end has been paid out. */
   war?: { deeds: Deed[]; paid: number[] };
+  /** Fights flown on /ship that wait for her arrival to settle. Absent on older saves. */
+  flown?: Outcome[];
 }
 
 export const RESULT_LIMIT = 30;
@@ -930,6 +934,7 @@ export const ContractBookSchema = v.object({
       paid: v.pipe(v.array(v.pipe(finite, v.integer(), v.minValue(0))), v.maxLength(20)),
     }),
   ),
+  flown: v.optional(v.pipe(v.array(OutcomeSchema), v.maxLength(MAX_JOBS))),
 });
 
 /** Keep the book's histories within what a save may hold. */
@@ -942,6 +947,7 @@ export function trimBook(book: ContractBook): ContractBook {
     scattered: book.scattered.slice(-SCATTER_LIMIT),
     rides: (book.rides ?? []).slice(-DUTY_LIMIT),
     ...(book.war ? { war: { deeds: book.war.deeds.slice(-DEED_LIMIT), paid: book.war.paid.slice(-20) } } : {}),
+    ...(book.flown?.length ? { flown: book.flown.slice(-MAX_JOBS) } : {}),
   };
 }
 

@@ -18,6 +18,7 @@ import { marketsFor, terminalIndex, type Command } from '~/lib/world/trading';
 import { inFormation, raidEffects } from '~/lib/world/contracts';
 import type { ContractCommand } from '~/lib/world/desk';
 import { LentPlace, type LentCommand } from '~/lib/world/lent-ship';
+import { ownShipWaits } from '~/lib/world/aboard';
 import { PLAYER_SIGNAL } from '~/lib/world/watch';
 import { lentOverlay } from './living-lent';
 import { TradingIntel, type IntelStart } from './TradingIntel';
@@ -107,6 +108,8 @@ export function LivingSol() {
   const [message, setMessage] = createSignal('');
   const [elapsed, setElapsed] = createSignal(0);
   const [destination, setDestination] = createSignal<PortId | null>(null);
+  /** Where a job asked the lent ship to go, for her card's planner. */
+  const [lentTo, setLentTo] = createSignal<PortId | null>(null);
   const [index, setIndex] = createSignal(0);
   const [fleetView, setFleetView] = createSignal<FleetView>('fleet');
   const [suggestion, suggest] = createSignal<Schedule>();
@@ -1178,7 +1181,8 @@ export function LivingSol() {
                     route={destination()}
                     setRoute={setDestination}
                     busy={
-                      save().status === 'conflict' ? 'Newer save found. Reload before trading.' : loadError() || busy()
+                      (index() === 0 && ownShipWaits(c())) ||
+                      (save().status === 'conflict' ? 'Newer save found. Reload before trading.' : loadError() || busy())
                     }
                     message={message()}
                     order={submit}
@@ -1203,8 +1207,17 @@ export function LivingSol() {
                   }
                   message={jobMessage()}
                   onCommand={submit}
-                  onFly={(order) => submit({ ...order, shipId: c().ships[0].id })}
+                  onFly={(order) =>
+                    // Aboard the lent ship, she is the one that sails.
+                    c().loan
+                      ? submit({ kind: 'lent', action: 'fly', to: order.to, drive: order.drive, longCoast: order.longCoast })
+                      : submit({ ...order, shipId: c().ships[0].id })
+                  }
                   onPlot={(id) => {
+                    if (c().loan) {
+                      setLentTo(id);
+                      return setPanel('captain');
+                    }
                     setDestination(id);
                     setPanel('trade');
                   }}
@@ -1233,6 +1246,7 @@ export function LivingSol() {
                   jd={watchJd()}
                   nearLent={nearLent()}
                   onPickContact={selectSquadron}
+                  lentTo={lentTo()}
                 />
               </Show>
               <Show when={panel() === 'powers'}>
