@@ -147,3 +147,16 @@
   .ai-facility .ai-header strong::before { display:none; }
   .ai-facility .ai-info>small { letter-spacing:.04em; }
 }
+.ai-facility .ai-strip {padding-top:0;border-top:0;}
+.ai-facility .ai-strip button {font:550 12px var(--font-sans);padding-inline:3px;}
+.ai-dimensions {display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:var(--dim);font-size:12px;}
+.ai-dimensions b {color:var(--deck-accent);font:500 12px var(--font-mono);}
+.ai-info .ai-scale {margin-top:5px;font-size:12px;}
+.ai-facility button.ai-bridge[aria-pressed=true] {background:var(--deck-accent);color:#061322;}
+@media (max-width:760px),(max-height:700px) {
+  .ai-dimensions,.ai-dimensions b,.ai-facility .ai-strip button {font-size:11px;}
+  .ai-dimensions {margin-top:6px;}
+}
+@media (max-height:590px) and (max-width:610px) {
+  .ai-facility .ai-info:has(.ai-strip)>p:first-of-type {display:none;}
+}

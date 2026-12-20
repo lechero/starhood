@@ -34,6 +34,7 @@ import {
   SHIP_MAX,
   SOLAR_FIT,
 } from './ship-zoom';
+import { capitalMarkers } from './capital-markers';
 import { drawLocal, localFrame } from './ship-local';
 import { mixScale } from './map-scale';
 import { bearingDial, drawProximity, type ProximityMark } from './ship-navigation';
@@ -276,7 +277,8 @@ export function shipView(
   const berthing = new Quaternion(),
     portView = new Quaternion();
   const grid = eclipticGrid();
-  scene.add(station.mesh);
+  const fleet = capitalMarkers();
+  scene.add(station.mesh, fleet.root);
   scene.add(grid);
   ship.scale.setScalar(1 / 360);
   scene.add(ship);
@@ -704,6 +706,12 @@ export function shipView(
         // The end of the capture arm starts 22 m from its origin.
         direction.multiplyScalar((22 + (gap - 22 * scale) / metresPerUnit) / 360);
       }
+      fleet.update(
+        local,
+        camera,
+        focal,
+        detail > 0 ? 0 : smooth(Math.max(0, (chartMix - 0.6) / 0.4)) * Math.max(0, 1 - systemMix / 0.4),
+      );
       // Keep reticles attached to their worlds. Change instruments in the
       // middle of the move, while only the textured scene is visible.
       const closeWeight = proximity - blend;
@@ -882,6 +890,7 @@ export function shipView(
       observer.disconnect();
       star?.dispose();
       station.dispose();
+      fleet.dispose();
       jets.dispose();
       aurora.dispose();
       grid.material.dispose();

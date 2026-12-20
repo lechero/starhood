@@ -3,7 +3,8 @@ import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { StationInspector } from './StationInspector';
 import { facilityKey, facilitiesFor } from '~/engine/facilities';
 import { localHost } from '~/engine/ship-local';
-import { orbitalPort, type Port } from '~/engine/ship-ports';
+import { capitals, fleetKey, fleetFor, type OrbitalContact } from '~/engine/capitals';
+import { orbitalPort } from '~/engine/ship-ports';
 import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
 import { motionAt, referenceFrame, referenceName, speedReading } from '~/engine/ship-speed';
@@ -139,7 +140,8 @@ export function ShipDeck() {
   const [focused, setFocused] = createSignal(false);
   const [folded, setFolded] = createSignal(false);
   const [panel, setPanel] = createSignal<false | 'view' | 'deck'>(false);
-  const [facility, setFacility] = createSignal<Port>();
+  const earthFleet = fleetFor('earth');
+  const [facility, setFacility] = createSignal<OrbitalContact>();
   const [inside, setInside] = createSignal<InteriorFocus>();
   const [flights, setFlights] = createSignal(initialFlights());
   const [departure, setDeparture] = createSignal<{ course: Course; view: ReturnType<typeof mode> }>();
@@ -268,7 +270,7 @@ export function ShipDeck() {
     if (!target) canvas.focus({ preventScroll: true });
     wake();
   }
-  function inspect(port?: Port) {
+  function inspect(port?: OrbitalContact) {
     setPanel(false);
     setFacility(port);
     if (!port) canvas.focus({ preventScroll: true });
@@ -461,6 +463,7 @@ export function ShipDeck() {
     wake();
   }
   function pickContact(id: string) {
+    if (localView() && id.startsWith('fleet/')) return inspect(capitals.find((ship) => fleetKey(ship) === id));
     if (localView() && id.startsWith('station/'))
       return inspect(facilitiesFor(id.split('/')[1]).find((p) => facilityKey(p) === id));
     if (localView()) return focusHost(id);
@@ -1206,6 +1209,9 @@ export function ShipDeck() {
                     <button onClick={drill}>
                       <Glyph name="radar" size={16} /> Weapons drill
                       <span>Simulation</span>
+                    </button>
+                    <button onClick={() => inspect(earthFleet[0])}>
+                      <Glyph name="ship" size={16} /> Earth fleet <span>{earthFleet.length} contacts</span>
                     </button>
                     <button onClick={() => inspect(s().local?.port ?? facilitiesFor(s().reference)[0])}>
                       <Glyph name="orbit" size={16} /> Orbital facilities <span>3D</span>

@@ -122,11 +122,12 @@ export class HullBuilder {
 
 // Cool bounce from below and a grazing warm key. The panel pattern stays
 // fixed on the ship, fading out as the chart pulls away.
-export function auroraMaterial(registry: Texture) {
+export function auroraMaterial(registry?: Texture) {
   return new ShaderMaterial({
     vertexColors: true,
     side: DoubleSide,
-    uniforms: { registry: { value: registry } },
+    defines: registry ? { SHOW_REGISTRY: 1 } : {},
+    uniforms: registry ? { registry: { value: registry } } : {},
     vertexShader: `
       attribute float glow;
       varying vec3 local,paint,N,eye;
@@ -171,9 +172,12 @@ export function auroraMaterial(registry: Texture) {
         float panel=1.+detail*((id-.5)*.26-.50*line+.16*bevel);
         // Keep the glass on the reactor domes clear of armor seams.
         panel=mix(panel,1.,step(.5,emissive));
+        vec3 base=paint;
+        #ifdef SHOW_REGISTRY
         vec2 uv=vec2(-(local.x+70.)*sign(local.y),20.9-abs(local.y));
         vec4 number=texture2D(registry,uv/vec2(37.,5.6)+.5);
-        vec3 base=mix(paint,number.rgb,number.a*step(13.,local.z)*step(17.,abs(local.y)));
+        base=mix(paint,number.rgb,number.a*step(13.,local.z)*step(17.,abs(local.y)));
+        #endif
         float metal=smoothstep(.03,.32,paint.r+paint.g);
         vec3 rgb=base*light*panel;
         rgb+=mix(.035,1.,metal)*(vec3(1.,.88,.7)*(.30*pow(spec,12.)+.65*pow(spec,84.))

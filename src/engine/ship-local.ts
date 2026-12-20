@@ -1,3 +1,4 @@
+import { fleetPositions, fleetKey } from './capitals';
 import { fromBasis } from '../lib/astro/frames';
 import { AU_KM, TAU } from '../lib/astro/constants';
 import { formatDistance } from '../lib/astro/format';
@@ -6,7 +7,7 @@ import { norm } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import { orbit } from './orbit-path';
 import { designFor, hasModule, facilityKey, facilityPositions, supportRadius } from './facilities';
-import { type DeckStatus } from './ship-ports';
+import type { DeckStatus } from './ship-ports';
 import type { MapHit } from './ship-rendezvous';
 import { solarProjection } from './ship-solar';
 import { berthTrail, bodyTrack, circularTrack } from './ship-tracks';
@@ -36,7 +37,8 @@ export function localFrame(
   const radius = Math.max(30, Math.min(width, height) / 2 - 12);
   const facilities = facilityPositions(s, ring);
   const outer = facilities.some(({ port }) => (port.slot ?? 0) >= 8);
-  const near = ring.radius * (outer ? 1.72 : 1.35);
+  const ships = fleetPositions(s, ring);
+  const near = ring.radius * (ships.length ? 1.98 : outer ? 1.72 : 1.35);
   const moons = ring.moons.filter((m) => m.body.id !== 'moon');
   const far = companion
     ? 505000
@@ -82,7 +84,16 @@ export function localFrame(
     c?.target === id && s.state.elapsed < c.arrival
       ? project(subtract(c.samples.at(-1)!.position, c.targetPath.at(-1)!))
       : null;
-  return { id, ring, facilities, outer, project, planets, moons, radius, reach, fix, edge, ship, size, arrival };
+  const fleet = ships.map((contact) => {
+    const tangent = project(contact.tangent);
+    return {
+      ...contact,
+      ...project(contact.offset),
+      bearing: Math.atan2(-tangent.y, tangent.x),
+      size: Math.min(48, Math.max(28, radius * 0.14)),
+    };
+  });
+  return { id, ring, facilities, fleet, outer, project, planets, moons, radius, reach, fix, edge, ship, size, arrival };
 }
 
 type LocalFrame = ReturnType<typeof localFrame>;
@@ -212,6 +223,11 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
     }
     if (id === 'earth')
       path(circularTrack([ring.radius, 0, 0], [0, ring.radius, 0], 1), '#6be3cc61');
+    for (const contact of frame.fleet) {
+      const color = '#' + contact.ship.color.toString(16);
+      path(circularTrack(contact.offset, contact.tangent, 1), color + '45', 1, [2, 6]);
+      path(circularTrack(contact.offset, contact.tangent, -0.064), color + 'ab', 1.8);
+    }
   }
   path(future, cyan, 1.7, [5, 5]);
   ctx.shadowColor = '#45ffd2';
@@ -281,6 +297,26 @@ export function drawLocal(ctx: CanvasRenderingContext2D, frame: LocalFrame, s: D
         for (const sign of [-1, 1]) ctx.fillRect(p.x + sign * 7 - 1, p.y - 6, 2, 12);
       } else if (design === 'research') arc(p, 7, color);
       if (selected) arc(p, 10, mint);
+    }
+    // Reserve room for the neighboring world's off-screen pointer.
+    if (neighbour && !neighbour.visible) labels.push({ ...edge(neighbour, 14), w: 16, h: 16 });
+    for (const p of frame.fleet) {
+      const key = fleetKey(p.ship);
+      const color = '#' + p.ship.color.toString(16);
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * 0.53, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      ctx.setLineDash([3, 5]);
+      arc(p, p.size * 0.58, color + 'bc');
+      ctx.setLineDash([]);
+      hits.push({ id: key, x: p.x, y: p.y, w: p.size, h: p.size });
+      labels.push({ x: p.x, y: p.y, w: p.size, h: p.size });
+      const before = labels.length;
+      label(p, p.ship.name, color, p.size * 0.61);
+      if (labels.length > before) hits.push({ id: key, ...labels.at(-1)! });
     }
     if (arrival) {
       ctx.save();
