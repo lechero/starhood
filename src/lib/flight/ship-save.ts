@@ -2,6 +2,7 @@ import * as v from 'valibot';
 import { gridSchema, type Grid } from './aurora/grid';
 import { livingSol } from '../world/system';
 import { flightSystem, shipSite, beltSite } from './ship-belt';
+import { account } from './ship-economy';
 import { fleetSchema, type Fleet } from './ship-dispatch';
 import { jobsSchema, type Jobs } from './ship-jobs';
 import { freightSchema, away, isTransfer } from './ship-freight';
@@ -79,6 +80,7 @@ const schema = v.pipe(
   v.check(
     (s) =>
       !(s.freight && s.fleet) &&
+      (!s.fleet || account(s.fleet, s.mining ?? {}).balance >= 0) &&
       (!s.course ||
         s.elapsed >= s.course.arrival ||
         (!s.fleet?.shuttles.some(away) && (!s.freight || !away(s.freight)))),

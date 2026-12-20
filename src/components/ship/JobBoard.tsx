@@ -4,9 +4,10 @@ import { designFor, designs, facilitiesFor, facilityKey } from '~/engine/facilit
 import { stopName } from '~/engine/outposts/route';
 import type { Port } from '~/engine/ship-ports';
 import type { ShipSession } from '~/engine/ship-session';
-import { assignment, jobKinds, jobRoute, posting, type Offer, type Objective } from '~/lib/flight/ship-jobs';
-import { callSign, petrels, type Petrel } from '~/lib/flight/ship-dispatch';
-import { away, podKg, quote, suppliers, type TradeRoute } from '~/lib/flight/ship-freight';
+import { assignment, jobKinds, jobRoute, jobTitle, posting, type Offer, type Objective } from '~/lib/flight/ship-jobs';
+import { callSign, petrels, type Fleet, type Petrel } from '~/lib/flight/ship-dispatch';
+import { portQuote } from '~/lib/flight/ship-economy';
+import { away, podKg, suppliers, type TradeRoute } from '~/lib/flight/ship-freight';
 import { beltSite } from '~/lib/flight/ship-belt';
 import { survey } from '~/lib/flight/ship-mining';
 import { cr, type ShuttleControls } from './FreightPanel';
@@ -22,19 +23,6 @@ const terrain = (id: string) =>
   'url(' +
   (id === 'earth' ? '/bluemarble-2048.png' : id === 'moon' ? '/moon-overview.webp' : '/worlds/' + id + '-small.webp') +
   ')';
-function title(offer: Offer) {
-  const end = offer.steps.at(-1)!;
-  switch (end.kind) {
-    case 'trade':
-      return suppliers[end.source].goods + ' run';
-    case 'deliver':
-      return end.source === 'shackleton' ? 'Polar lifeline' : 'Harvest convoy';
-    case 'mine':
-      return world(end.world) + ' extraction';
-    default:
-      return world(end.world) + ' express';
-  }
-}
 function instruction(step: Objective) {
   if (step.kind === 'dock') return 'Dock Aurora in ' + world(step.world) + ' orbit';
   if (step.kind === 'mine')
@@ -55,13 +43,13 @@ const dispatches = {
   foundry: 'alloy specifications',
   depot: 'fuel allocations',
 };
-function brief(offer: Offer, issuer: Port) {
+function brief(offer: Offer, issuer: Port, fleet: Fleet) {
   const last = offer.steps.at(-1)!;
   if (last.kind === 'trade') {
-    const profit = quote({ ...last, own: false }, last.port).net;
+    const profit = portQuote(fleet, { ...last, own: false }, last.port).net;
     return (
       stopName(last.port) +
-      ' needs a fresh shipment. Send a Petrel to earn ' +
+      ' needs a shipment. At current bids, the full load would earn ' +
       cr(profit) +
       ' in trade profit plus the mission bonus.'
     );
@@ -254,7 +242,7 @@ export function JobBoard(props: {
                   <Glyph name={categories[item().kind].icon} size={19} />
                   <span>
                     <small>{categories[item().kind].name}</small>
-                    {title(item())}
+                    {jobTitle(item())}
                   </span>
                   <em>
                     {active()?.kind === item().kind &&
@@ -273,8 +261,8 @@ export function JobBoard(props: {
             <small>{current() ? (next() ? 'In progress' : 'Completed') : categories[offer().kind].name}</small>
             <strong>+{cr(offer().reward)}</strong>
           </div>
-          <h3>{title(offer())}</h3>
-          <p>{brief(offer(), issuer())}</p>
+          <h3>{jobTitle(offer())}</h3>
+          <p>{brief(offer(), issuer(), fleet())}</p>
           <ol>
             <For each={offer().steps} keyed={false}>
               {(step, i) => (

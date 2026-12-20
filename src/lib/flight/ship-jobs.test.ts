@@ -4,10 +4,10 @@ import { facilitiesFor } from '../../engine/facilities';
 import { livingSol } from '../world/system';
 import { beltSite, shipSite } from './ship-belt';
 import { advanceMission, emptyFleet, startRoute, type Petrel } from './ship-dispatch';
+import { account, offerFor, signContract } from './ship-economy';
 import {
   acceptJob,
   assignment,
-  credits,
   emptyJobs,
   jobKinds,
   jobRoute,
@@ -50,14 +50,14 @@ it('rejects remote, concurrent and stale jobs, pays once and rotates just one po
   expect(acceptJob(jobs, offer)).toBe(jobs);
   const started = acceptJob(jobs, offer, 'earth');
   expect(acceptJob(started, posting(jobs, yard, 'supply'), 'earth')).toBe(started);
-  expect(settleJob(started)).toBe(started);
   const fleet = emptyFleet();
+  expect(settleJob(started, fleet)).toBeUndefined();
   expect(recordWork(started, { kind: 'dock', world: 'venus', fleet })).toBe(started);
   const done = recordWork(started, { kind: 'dock', world: 'moon', fleet });
   expect(assignment(done)?.next).toBeUndefined();
-  const paid = settleJob(done);
-  expect(paid.earned).toBe(offer.reward);
-  expect(settleJob(paid)).toBe(paid);
+  const { jobs: paid, fleet: rewarded } = settleJob(done, fleet)!;
+  expect(account(rewarded, {}).balance).toBe(offer.reward);
+  expect(settleJob(paid, rewarded)).toBeUndefined();
   expect(acceptJob(paid, offer, 'earth')).toBe(paid);
   expect(posting(paid, yard, 'courier').revision).toBe(1);
   expect(posting(paid, yard, 'supply').revision).toBe(0);
@@ -89,8 +89,33 @@ it('counts only matching completed sales across two Petrels, even with repeated 
   expect(assignment(ledger)?.amount).toBe(1);
   advance(1);
   expect(assignment(ledger)?.next).toBeUndefined();
-  const baseline = credits(ledger, {}, fleet);
-  expect(credits(settleJob(ledger), {}, fleet)).toBe(baseline + 500);
+  const baseline = account(fleet, {}).balance;
+  expect(account(settleJob(ledger, fleet)!.fleet, {}).balance).toBe(baseline + 500);
+});
+
+it('keeps terminal contract progress and mission payouts distinct on the same shipment', () => {
+  const fresh = emptyFleet();
+  const terms = offerFor(fresh, 'gateway');
+  let fleet = signContract(fresh, terms, true);
+  // Gateway opens with an order for water ice from Occator.
+  const mission = posting(jobs, { id: 'ceres', slot: 0 }, 'supply');
+  let ledger = acceptJob(jobs, mission, 'ceres');
+  const step = assignment(ledger)!.next!;
+  if (step.kind !== 'trade') throw new Error('Expected trade');
+  const route = jobRoute(step, 0, fleet)!;
+  expect(route.source).toBe(terms.source);
+  fleet = startRoute(fleet, 0, route, {}, 0);
+  for (let i = 0; i < 5; i++) {
+    const before = fleet.shuttles[0];
+    fleet = advanceMission(fleet, 0, 100, {}, 0);
+    ledger = recordWork(ledger, { kind: 'shuttle', world: 'ceres', before, after: fleet.shuttles[0], fleet });
+  }
+  const result = settleJob(ledger, fleet)!;
+  expect(result.fleet.exchange.contracts).toEqual([{ ...terms, delivered: route.pods }]);
+  expect(result.fleet.exchange.completed).toBe(0);
+  expect(result.fleet.exchange.history.map((row) => row.kind)).toEqual(['Bonus', 'Sale']);
+  expect(result.fleet.exchange.rewards).toBe(mission.reward);
+  expect(account(result.fleet, {}).balance).toBe(fleet.shuttles[0].earned + mission.reward);
 });
 
 it('requires a real collection, inter-orbit cargo and a final sale for the lunar supply chain', () => {
@@ -123,7 +148,7 @@ it('requires a real collection, inter-orbit cargo and a final sale for the lunar
     }
   }
   expect(fleet.hold.filter(Boolean)).toHaveLength(0);
-  expect(settleJob(ledger).earned).toBe(5300);
+  expect(settleJob(ledger, fleet)!.fleet.exchange.rewards).toBe(5300);
 });
 
 it('counts only ore sold at the requested rig and rejects invalid saved progress', () => {
@@ -133,7 +158,7 @@ it('counts only ore sold at the requested rig and rejects invalid saved progress
   const partial = recordWork(started, { kind: 'mine', world: 'ceres', kg: 75 });
   expect(assignment(partial)?.amount).toBe(75);
   const done = recordWork(partial, { kind: 'mine', world: 'ceres', kg: 25 });
-  expect(settleJob(done).earned).toBe(4400);
+  expect(settleJob(done, emptyFleet())!.fleet.exchange.rewards).toBe(4400);
   for (const change of [{ step: 3 }, { amount: 100 }, { amount: -1 }, { issuer: { id: 'pluto', slot: 8 } }]) {
     expect(() => parse(jobsSchema, { ...started, active: { ...started.active, ...change } })).toThrow();
   }

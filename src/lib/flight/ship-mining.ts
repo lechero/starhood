@@ -3,7 +3,12 @@ import { mines, type Mine } from './ship-belt';
 
 export const binCapacity = 250;
 const amount = v.pipe(v.number(), v.finite(), v.minValue(0));
+export const tier = v.picklist([0, 1, 2]);
+export const storageLimit = (level = 0) => binCapacity * (1 + level);
+export const extractionRate = (site: Mine, level = 0) => site.rate * (1 + level * 0.5);
 const rig = v.object({
+  drill: v.optional(tier),
+  silo: v.optional(tier),
   extracted: amount,
   sold: v.pipe(amount, v.integer()),
   shipped: v.optional(v.pipe(amount, v.integer())),
@@ -16,7 +21,7 @@ export const miningSchema = v.pipe(
       const r = data[site.id];
       if (!r) return true;
       const removed = r.sold + (r.shipped ?? 0);
-      return removed <= r.extracted && r.extracted <= Math.min(site.reserve, removed + binCapacity);
+      return removed <= r.extracted && r.extracted <= Math.min(site.reserve, removed + storageLimit(r.silo));
     }),
   ),
 );
@@ -31,12 +36,16 @@ export function miningCredits(data: Mining) {
 
 export function survey(data: Mining, site: Mine, elapsed: number) {
   const { extracted, sold, shipped = 0, started } = data[site.id] ?? { extracted: 0, sold: 0, started: null };
-  const limit = Math.min(site.reserve, sold + shipped + binCapacity);
+  const capacity = storageLimit(data[site.id]?.silo);
+  const rate = extractionRate(site, data[site.id]?.drill);
+  const limit = Math.min(site.reserve, sold + shipped + capacity);
   const seconds = started === null ? 0 : Math.max(0, elapsed - started);
-  const total = Math.min(limit, extracted + (seconds * site.rate) / 3600);
+  const total = Math.min(limit, extracted + (seconds * rate) / 3600);
   const credits = miningCredits(data);
   return {
     site,
+    rate,
+    capacity,
     credits,
     total,
     stored: total - sold - shipped,

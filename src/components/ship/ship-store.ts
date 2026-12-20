@@ -29,7 +29,7 @@ export class ShipStore {
           : 'Storage unavailable. This flight will not be saved.',
       );
     }
-    return new ShipSession(wake, jdFromUnixMs(nowMs));
+    return new ShipSession(wake, jdFromUnixMs(nowMs), nowMs);
   }
 
   write(session: ShipSession, atMs: number) {
@@ -40,7 +40,7 @@ export class ShipStore {
   // Replace only this flight, in one write. Keep the current session alive
   // until the fresh Earth departure is safely stored.
   reset(wake: () => void, atMs: number) {
-    const fresh = new ShipSession(wake, jdFromUnixMs(atMs));
+    const fresh = new ShipSession(wake, jdFromUnixMs(atMs), atMs);
     if (this.commit(fresh, atMs)) return fresh;
     fresh.nav.stopWorker();
   }

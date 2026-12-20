@@ -1,14 +1,22 @@
 import * as v from 'valibot';
 import { livingSol } from '../world/system';
 import { beltSite, mines, shipSite } from './ship-belt';
-import { type Freight, type Market, type Source, type TradeRoute, podKg, suppliers, claimFor } from './ship-freight';
+import {
+  type Freight,
+  type Market,
+  type Source,
+  type TradeRoute,
+  podKg,
+  sources,
+  suppliers,
+  claimFor,
+} from './ship-freight';
 import { type Fleet, inventory, freeSlots } from './ship-dispatch';
-import { miningCredits, type Mining } from './ship-mining';
+import { recordEntry } from './ship-economy';
 
 export const jobKinds = ['supply', 'courier', 'circuit', 'mining'] as const;
 export type JobKind = (typeof jobKinds)[number];
 const worlds = livingSol.bodies.filter(shipSite).map((b) => b.id);
-const sources = Object.keys(suppliers) as Source[];
 const count = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
 const issuer = v.object({
   id: v.picklist(worlds),
@@ -75,10 +83,9 @@ const ledger = v.object({
     v.pipe(v.string(), v.regex(/^[a-z]+\/(yard|[0-9]|1[01])\/(supply|courier|circuit|mining)$/)),
     count,
   ),
-  earned: count,
 });
 export type Jobs = v.InferOutput<typeof ledger>;
-export const emptyJobs = (): Jobs => ({ completed: {}, earned: 0 });
+export const emptyJobs = (): Jobs => ({ completed: {} });
 export function posting(jobs: Jobs, port: Issuer, kind: JobKind) {
   return offerFor(port, kind, jobs.completed[key(port, kind)] ?? 0);
 }
@@ -98,8 +105,19 @@ export const jobsSchema = v.pipe(
     return !a || (a.step <= a.steps.length && (a.next ? a.amount < required(a.next) : a.amount === 0));
   }),
 );
-export function credits(jobs: Jobs, mining: Mining, fleet: Fleet) {
-  return jobs.earned + miningCredits(mining) + fleet.shuttles.reduce((n, f) => n + f.earned, 0);
+export function jobTitle(offer: Offer) {
+  const end = offer.steps.at(-1)!;
+  const world = end.world[0].toUpperCase() + end.world.slice(1);
+  switch (end.kind) {
+    case 'trade':
+      return suppliers[end.source].goods + ' run';
+    case 'deliver':
+      return end.source === 'shackleton' ? 'Polar lifeline' : 'Harvest convoy';
+    case 'mine':
+      return world + ' extraction';
+    default:
+      return world + ' express';
+  }
 }
 
 export function acceptJob(jobs: Jobs, offer: Offer, berth?: string): Jobs {
@@ -107,10 +125,20 @@ export function acceptJob(jobs: Jobs, offer: Offer, berth?: string): Jobs {
   if (jobs.active || issuer.id !== berth || posting(jobs, issuer, kind).revision !== revision) return jobs;
   return { ...jobs, active: { issuer: { id: issuer.id, slot: issuer.slot }, kind, step: 0, amount: 0 } };
 }
-export function settleJob(jobs: Jobs): Jobs {
+export function settleJob(jobs: Jobs, fleet: Fleet): { jobs: Jobs; fleet: Fleet } | undefined {
   const a = assignment(jobs);
-  if (!a || a.next) return jobs;
-  return { earned: jobs.earned + a.reward, completed: { ...jobs.completed, [key(a.issuer, a.kind)]: a.revision + 1 } };
+  if (!a || a.next) return;
+  // Station jobs and terminal contracts have separate completion counts,
+  // but their bonuses are spendable from the same fleet account.
+  const e = fleet.exchange;
+  const exchange = recordEntry(
+    { ...e, rewards: e.rewards + a.reward },
+    { kind: 'Bonus', text: 'Station mission · ' + jobTitle(a), change: a.reward },
+  );
+  return {
+    jobs: { completed: { ...jobs.completed, [key(a.issuer, a.kind)]: a.revision + 1 } },
+    fleet: { ...fleet, exchange },
+  };
 }
 
 type Event =

@@ -3,9 +3,10 @@ import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { sites, inOrbit, type Site } from '~/engine/outposts/catalog';
 import { atPort, stopName, stopSite, routePose } from '~/engine/outposts/route';
 import { callSign, reserved, sister, type Fleet, type Petrel, type Request } from '~/lib/flight/ship-dispatch';
+import type { Asset } from '~/lib/flight/ship-upgrades';
+import { bestPort, portQuote, account, serviceSpeed } from '~/lib/flight/ship-economy';
 import type { Mining } from '~/lib/flight/ship-mining';
 import {
-  bestPort,
   clearanceTime,
   awaitingClearance,
   isMarket,
@@ -14,7 +15,7 @@ import {
   capacity,
   podKg,
   suppliers,
-  quote,
+  saleTotal,
   buyers,
   durationOf,
   type Freight,
@@ -23,10 +24,10 @@ import {
 } from '~/lib/flight/ship-freight';
 
 export type ShuttleControls = {
-  credits: number;
   jobs: (site?: Site) => void;
   mission?: string;
   fleet: Fleet;
+  exchange: (asset?: Asset) => void;
   id: Petrel;
   select: (id: Petrel) => void;
   holdView: boolean;
@@ -64,9 +65,14 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
   const maximum = () => (market() ? held() : free());
   const [quantity, choose] = createSignal(() => Math.max(1, maximum()));
   const count = () => Math.min(quantity(), maximum());
-  const [destination, setDestination] = createSignal<Stop>(() => {
-    const lot = cargo();
-    if (lot && bestPort(lot) !== f().at) return bestPort(lot);
+  // Keep the pilot's explicit choice through market shifts until this leg or lot changes.
+  const leg = createMemo(() => [props.shuttle.id, f().at, cargo()?.source, props.initial].join('/'));
+  const [choice, chooseStop] = createSignal<{ leg: string; to: Stop }>();
+  const setDestination = (to: Stop) => chooseStop({ leg: leg(), to });
+  const destination = createMemo<Stop>(() => {
+    if (choice()?.leg === leg()) return choice()!.to;
+    const port = cargo() ? bestPort(props.shuttle.fleet, cargo()!.source) : undefined;
+    if (port && port !== f().at) return port;
     if (f().at !== props.initial) return props.initial;
     return f().at === 'tranquility' ? 'gateway' : 'tranquility';
   });
@@ -87,7 +93,7 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
   const sale = () => {
     const lot = cargo(),
       id = market();
-    return lot && id ? quote({ ...lot, pods: count() }, id) : undefined;
+    return lot && id ? portQuote(props.shuttle.fleet, { ...lot, pods: count() }, id) : undefined;
   };
   const address = (id: Stop) => {
     const label = stopSite(id)?.world ?? 'Home';
@@ -96,6 +102,8 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
   const fly = (to: Stop) => props.shuttle.order({ kind: 'fly', to });
   const receipt = () => f().receipt;
   const mode = () => routePose(f()).phase;
+  const credit = () => account(props.shuttle.fleet, props.shuttle.mining).balance;
+  const speed = () => serviceSpeed(props.shuttle.fleet.exchange, props.shuttle.id, f().job!.order);
   return (
     <div class="pf-panel">
       <div class="pf-balance">
@@ -105,7 +113,7 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
         <div class="pf-hold" aria-label="Cargo pods">
           <For each={[1, 2, 3, 4]}>{(n) => <i data-full={held() >= n} />}</For>
         </div>
-        <strong>{cr(props.shuttle.credits)}</strong>
+        <strong>{cr(credit())}</strong>
       </div>
       <Show when={cargo()}>
         {(lot) => (
@@ -124,7 +132,7 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
             <Show when={receipt() && receipt()!.port === f().at}>
               <p role="status" class="pf-paid">
                 Sold {receipt()!.pods * podKg} kg of {suppliers[receipt()!.source].goods.toLowerCase()} · +
-                {cr(quote(receipt()!, receipt()!.port).net)}
+                {cr(saleTotal(receipt()!))}
               </p>
             </Show>
             <Show when={(source() && free() > 0 && sameSource()) || sale()}>
@@ -202,7 +210,7 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
                         disabled={f().at === port}
                         onClick={() => setDestination(port)}
                       >
-                        {stopName(port)} <span>{cr(quote(lot(), port).net)}</span>
+                        {stopName(port)} <span>{cr(portQuote(props.shuttle.fleet, lot(), port).net)}</span>
                       </button>
                     )}
                   </For>
@@ -262,9 +270,12 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
             <div>
               <strong>{awaitingClearance(f()) ? 'Holding above berth' : job().paused ? 'Paused' : mode()}</strong>
               <time>
-                {job().time.toFixed(1)} / {durationOf(job().order)}s
+                {(job().time / speed()).toFixed(1)} / {+(durationOf(job().order) / speed()).toFixed(1)}s
               </time>
             </div>
+            <Show when={job().bid}>
+              <p>Locked bid · {job().bid} cr/kg</p>
+            </Show>
             <progress value={job().time} max={durationOf(job().order)} aria-label="Shuttle progress" />
             <div>
               <button
