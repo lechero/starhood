@@ -134,6 +134,7 @@ export function cannotEnlist(career: Career, navy: Navy) {
 export function cannotResign(career: Career) {
   const c = career.commission;
   if (!c) return 'You hold no commission.';
+  if (career.vega?.trip) return 'Bring Vega to a berth before you resign.';
   if (!NAVY[c.navy].offices.includes(career.ships[0].dockedAt as PortId))
     return `Resign at one of the ${NAVY[c.navy].force}'s offices.`;
   return '';

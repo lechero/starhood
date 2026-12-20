@@ -1,0 +1,192 @@
+// Vega on loan: the frigate a navy lends a commissioned captain. She flies on
+// Sol's clock, which never stops, whichever page plots her course: Living Sol
+// and /ship both hand their course to `commitCourse`, and it becomes the one
+// trip the career keeps in `career.vega`. Sol's date settles her arrival.
+//
+// Without a commission there is no loan, and /ship's Vega is the sandbox.
+import * as v from 'valibot';
+
+import { SECONDS_PER_DAY as DAY } from '../astro/constants';
+import type { Vec3 } from '../astro/kepler';
+import { DRIVE_SETTINGS } from '../flight/controls';
+import {
+  NoCourseError,
+  planCourse,
+  resumeStationCourse,
+  sampleCourse,
+  stationAt,
+  type Course,
+  type Order,
+} from '../flight/navigation';
+import { Propagator } from '../flight/propagator';
+import { VEGA, VEGA_TANK_KG, berthAt, lendVega, type VegaLoan } from './bridge';
+import { addLog, type Career } from './career';
+import { PORTS, PORT_IDS, type PortId } from './ports';
+import { NAVY } from './service';
+import { livingSol } from './system';
+import { TripSchema, type Trip } from './trading';
+
+export type VegaCommand =
+  | { kind: 'vega'; action: 'fly'; to: PortId; drive: number; longCoast: boolean }
+  | { kind: 'vega'; action: 'refuel' };
+
+/** How far a course's departure may already lie behind Sol's date when it is committed: an hour. */
+const STALE_DAYS = 1 / 24;
+
+const tonnes = (kg: number) => (kg / 1000).toFixed(1);
+
+/** The planner's order for Vega from one berth to another, `at` seconds after `epoch`. */
+export function vegaOrder(
+  from: PortId,
+  to: PortId,
+  epoch: number,
+  at: number,
+  drive: number,
+  longCoast: boolean,
+  fuelKg: number,
+  gravity = new Propagator(livingSol, epoch),
+): Order {
+  const a = berthAt(from);
+  const b = berthAt(to);
+  return {
+    epoch,
+    state: stationAt(gravity, a.body, at, [0, 0, 0], a.slot).state,
+    origin: a.body,
+    target: b.body,
+    stationSlot: a.slot,
+    destinationSlot: b.slot,
+    drive,
+    longCoast,
+    fuel: fuelKg,
+  };
+}
+
+/** A solved course as the trip the career keeps. */
+export function tripOf(course: Course, from: PortId, to: PortId): Trip {
+  const { drive, longCoast, departure, cutoff, brake, arrival, outbound, inbound } = course;
+  return {
+    from,
+    to,
+    at: course.samples[0].elapsed,
+    drive,
+    longCoast,
+    departure,
+    cutoff,
+    brake,
+    arrival,
+    outbound: [...outbound],
+    inbound: [...inbound],
+  };
+}
+
+/** Why Vega cannot set out from her berth for `to` at `drive`, or ''. */
+export function cannotLaunch(career: Career, to: PortId, drive: number) {
+  const loan = career.vega;
+  if (!loan) return 'No navy has lent you Vega.';
+  if (!loan.dockedAt) return 'Vega is already under way.';
+  if (!PORT_IDS.includes(to)) return 'No such port.';
+  if (to === loan.dockedAt) return `Vega is berthed at ${PORTS[to].name} already.`;
+  if (!(DRIVE_SETTINGS as readonly number[]).includes(drive)) return 'Choose 1, 1.5, 2, 2.5 or 3 g.';
+  return '';
+}
+
+/**
+ * Set Vega on a course. Living Sol's own plot and /ship's executed course
+ * both come here, so either page's course is the career's one trip.
+ *
+ * `epoch` is the Julian day the trip counts its seconds from, and
+ * `arrivalFuelKg` the fuel the planner promised at the far berth. The trip
+ * must leave the berth Vega is at, not before the last hour of Sol's date.
+ */
+export function commitCourse(
+  career: Career,
+  trip: Trip,
+  epoch: number,
+  arrivalFuelKg: number,
+): { career: Career; message: string } {
+  const why = cannotLaunch(career, trip.to, trip.drive);
+  if (why) return { career, message: why };
+  const loan = career.vega!;
+  if (trip.from !== loan.dockedAt)
+    return { career, message: `That course leaves ${PORTS[trip.from].name}; Vega is at ${PORTS[loan.dockedAt!].name}.` };
+  if (!v.is(TripSchema, trip)) return { career, message: 'That course does not hold together. Plot it again.' };
+  if (epoch + trip.departure / DAY < career.clock.jd - STALE_DAYS)
+    return { career, message: 'That course departed in the past. Plot it again.' };
+  if (!(arrivalFuelKg >= 0 && arrivalFuelKg <= loan.fuelKg))
+    return { career, message: 'That course needs more fuel than Vega carries.' };
+  const next: VegaLoan = { ...loan, dockedAt: null, trip, epoch, arrivalFuelKg };
+  const line = `${VEGA} set out from ${PORTS[trip.from].name} for ${PORTS[trip.to].name}.`;
+  return { career: addLog({ ...career, vega: next }, career.clock.jd, line), message: line };
+}
+
+/** Plot Vega's course on Living Sol, from her berth now, and set her on it. */
+function fly(career: Career, to: PortId, drive: number, longCoast: boolean) {
+  const why = cannotLaunch(career, to, drive);
+  if (why) return { career, message: why };
+  const loan = career.vega!;
+  const from = loan.dockedAt!;
+  const jd = career.clock.jd;
+  let course: Course;
+  try {
+    course = planCourse(livingSol, vegaOrder(from, to, jd, 0, drive, longCoast, loan.fuelKg));
+  } catch (error) {
+    if (error instanceof NoCourseError)
+      return { career, message: 'No safe course on the fuel aboard. Try another thrust, a long coast, or refuel.' };
+    throw error;
+  }
+  return commitCourse(career, tripOf(course, from, to), jd, course.startFuel - course.fuelUsed);
+}
+
+/** Fill Vega's tanks at her berth. The navy pays. */
+function refuel(career: Career) {
+  const loan = career.vega;
+  if (!loan) return { career, message: 'No navy has lent you Vega.' };
+  if (!loan.dockedAt) return { career, message: 'Vega refuels at a berth.' };
+  if (loan.fuelKg >= VEGA_TANK_KG) return { career, message: "Vega's tanks are full." };
+  const line = `Refuelled ${VEGA} at ${PORTS[loan.dockedAt].name}; the ${NAVY[loan.navy].force} pays.`;
+  return { career: addLog({ ...career, vega: { ...loan, fuelKg: VEGA_TANK_KG } }, career.clock.jd, line), message: line };
+}
+
+export function vegaCommand(career: Career, command: VegaCommand): { career: Career; message: string } {
+  return command.action === 'fly' ? fly(career, command.to, command.drive, command.longCoast) : refuel(career);
+}
+
+/**
+ * Bring Vega's loan up to Sol's date: an officer commissioned before she was
+ * lent gets her at the navy's home port, and a course whose arrival has
+ * passed berths her with the fuel the planner promised.
+ */
+export function settleVega(career: Career, jd: number): Career {
+  let next = career;
+  const commission = career.commission;
+  if (commission && !career.vega) {
+    const { force, port } = NAVY[commission.navy];
+    next = addLog({ ...next, vega: lendVega(career, jd)! }, jd, `The ${force} lends you the frigate ${VEGA} at ${PORTS[port].name}.`);
+  }
+  const loan = next.vega;
+  if (!loan?.trip) return next;
+  const arrives = loan.epoch + loan.trip.arrival / DAY;
+  if (jd < arrives) return next;
+  const fuelKg = loan.arrivalFuelKg ?? 0;
+  const berthed: VegaLoan = { ...loan, dockedAt: loan.trip.to, fuelKg, trip: null, epoch: arrives, arrivalFuelKg: null };
+  const line = `${VEGA} berthed at ${PORTS[loan.trip.to].name} with ${tonnes(fuelKg)} t of fuel.`;
+  return addLog({ ...next, vega: berthed }, arrives, line);
+}
+
+/** Sol's date Vega reaches her berth, or null while she is berthed. */
+export const vegaArrives = (loan: VegaLoan) => (loan.trip ? loan.epoch + loan.trip.arrival / DAY : null);
+
+/** Vega's course, flown again from her trip; null while berthed. It integrates the whole flight: keep it. */
+export function vegaCourse(loan: VegaLoan): Course | null {
+  const trip = loan.trip;
+  if (!trip) return null;
+  const gravity = new Propagator(livingSol, loan.epoch);
+  const order = vegaOrder(trip.from, trip.to, loan.epoch, trip.at, trip.drive, trip.longCoast, loan.fuelKg, gravity);
+  return resumeStationCourse(gravity, order, trip);
+}
+
+/** Where Vega's course puts her at `jd`, heliocentric km. Before departure she is at her berth. */
+export function vegaKm(loan: VegaLoan, course: Course, jd: number): Vec3 {
+  const elapsed = (jd - loan.epoch) * DAY;
+  return sampleCourse(course, Math.min(Math.max(elapsed, course.samples[0].elapsed), course.arrival)).position;
+}

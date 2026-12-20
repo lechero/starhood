@@ -17,6 +17,8 @@ import { fuelAt } from '~/lib/flight/fuel';
 import { marketsFor, terminalIndex, type Command } from '~/lib/world/trading';
 import { inFormation, raidEffects } from '~/lib/world/contracts';
 import type { ContractCommand } from '~/lib/world/desk';
+import type { VegaCommand } from '~/lib/world/vega';
+import { vegaOverlay } from './living-vega';
 import { TradingIntel, type IntelStart } from './TradingIntel';
 import type { Schedule } from '~/lib/world/fleet';
 import { terminals, type Good } from '~/lib/economy/traffic';
@@ -382,7 +384,7 @@ export function LivingSol() {
             requestAnimationFrame(() => frameBelt(!map.hidden));
           }
         }
-        if (result.handled === 'contract') setJobMessage(result.message);
+        if (result.handled === 'contract' || result.handled === 'vega') setJobMessage(result.message);
         else if ((result.handled && result.handled !== 'belt' && result.handled !== 'outpost') || arrived)
           setMessage(result.message);
         if (result.handled) setBusy('');
@@ -406,12 +408,13 @@ export function LivingSol() {
     );
     simulation = world;
   };
-  const submit = (command: Command | ContractCommand) => {
+  const submit = (command: Command | ContractCommand | VegaCommand) => {
     if (!simulation || store?.isStopped || loadError() || busy()) return;
     setMessage('');
     setJobMessage('');
     setBusy(
       command.kind === 'fly' ||
+        (command.kind === 'vega' && command.action === 'fly') ||
         (command.kind === 'outpost' && command.action === 'assign') ||
         command.kind === 'assign' ||
         (command.kind === 'belt' && (command.action === 'approach' || command.action === 'haul'))
@@ -420,7 +423,9 @@ export function LivingSol() {
           ? command.action === 'hunt'
             ? 'Hunting…'
             : 'At the contracts office…'
-          : 'Checking order…',
+          : command.kind === 'vega'
+            ? 'At the berth…'
+            : 'Checking order…',
     );
     simulation.order(command);
   };
@@ -529,7 +534,12 @@ export function LivingSol() {
       forcesCanvas.className = 'lv-forces';
       forcesCanvas.setAttribute('aria-hidden', 'true');
       viewport.insertBefore(forcesCanvas, labels);
+      const vegaCanvas = document.createElement('canvas');
+      vegaCanvas.className = 'lv-forces';
+      vegaCanvas.setAttribute('aria-hidden', 'true');
+      viewport.insertBefore(vegaCanvas, labels);
       let removeOverlay: (() => void) | undefined;
+      let removeVega: (() => void) | undefined;
       import('~/engine')
         .then(({ createEngine }) => {
           if (disposed) return;
@@ -558,6 +568,16 @@ export function LivingSol() {
             draw: (w, h, project, visible, jd) =>
               patrols.draw(w, h, project, visible && !survey.view && !economy.view, jd),
           });
+          const vega = vegaOverlay(
+            vegaCanvas,
+            () => current?.vega,
+            (body, at) => forces.watch.bodyKm(body, at),
+            () => setPanel('captain'),
+          );
+          removeVega = instance.addOverlay({
+            pick: (x, y) => !survey.view && !economy.view && !!vega.pick?.(x, y),
+            draw: (w, h, project, visible, at) => vega.draw(w, h, project, visible && !survey.view && !economy.view, at),
+          });
           setEngine(instance);
           requestAnimationFrame(() => requestAnimationFrame(() => (canvas.dataset.live = '')));
         })
@@ -568,9 +588,11 @@ export function LivingSol() {
       return () => {
         disposed = true;
         removeOverlay?.();
+        removeVega?.();
         instance?.dispose();
         canvas.remove();
         forcesCanvas.remove();
+        vegaCanvas.remove();
         setEngine(null);
       };
     },
@@ -1196,6 +1218,7 @@ export function LivingSol() {
                   onCommand={submit}
                   message={jobMessage()}
                   busy={save().status === 'conflict' ? 'Newer save found. Reload first.' : loadError() || busy()}
+                  jd={watchJd()}
                 />
               </Show>
               <Show when={panel() === 'powers'}>
