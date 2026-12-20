@@ -47,13 +47,16 @@ export class Navigation {
     private readonly sim: FlightSimulation,
     private readonly wake: () => void,
     autoPlan = true,
-    destination = sim.reference.id === 'earth' ? 'moon' : 'earth',
+    destination: string | { target: string; drive: number; longCoast: boolean } = sim.reference.id === 'earth'
+      ? 'moon'
+      : 'earth',
   ) {
     this.previewGravity = new Propagator(sim.gravity.layout.system, sim.epoch);
     this.sites = sim.gravity.layout.nodes.filter(({ body }) => launchable(body));
     this.siteOffsets = this.sites.map(({ index }) => index * 3);
-    this.draft.target = destination;
-    if (autoPlan) this.plan(this.target, 1);
+    if (typeof destination === 'string') this.draft.target = destination;
+    else this.draft = { ...destination };
+    if (autoPlan) this.plan(this.target, this.draft.drive, this.draft.longCoast);
   }
 
   get course() {
@@ -142,14 +145,23 @@ export class Navigation {
     this.previewPlaying = !this.previewPlaying;
   }
 
-  advancePreview(dt: number) {
+  get previewElapsed() {
+    const c = this.course;
+    if (!c) return this.sim.state.elapsed;
+    const start = c.samples[0].elapsed;
+    return start + (c.arrival - start) * this.progress;
+  }
+
+  advancePreview(dt: number, rate = 0) {
     const course = this.course;
-    if (!this.previewPlaying || !course) return;
+    if (!this.previewPlaying || !course) return 0;
     const start = course.samples[0].elapsed;
     const span = course.arrival - start;
-    const elapsed = advanceCourse(course, start + this.progress * span, dt);
+    const now = this.previewElapsed;
+    const elapsed = rate ? Math.min(course.arrival, now + dt * rate) : advanceCourse(course, now, dt);
     this.progress = (elapsed - start) / span;
     if (elapsed >= course.arrival) this.previewPlaying = false;
+    return elapsed - now;
   }
 
   scrub(value: number) {

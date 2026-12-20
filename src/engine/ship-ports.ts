@@ -1,4 +1,5 @@
 import { sol } from '../data/sol';
+import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { norm, stationOrbitAt, stationRadius, type Course } from '../lib/flight/navigation';
 import { Propagator, subtract } from '../lib/flight/propagator';
@@ -30,6 +31,7 @@ export interface LocalStation {
   towardBody: Vec3;
   offset: Vec3;
   range: number;
+  speed: number;
 }
 
 // A separate cursor lets previews and restored departures inspect a berth
@@ -46,11 +48,17 @@ export class OrbitalPorts {
     if (!this.origins.has(course)) {
       const first = course.samples[0];
       const port = stationOrbitAt(this.gravity, course.origin, first.elapsed, first.position);
+      const offset = subtract(first.position, course.originPath[0]);
+      const earth = this.gravity.layout.nodes[this.gravity.layout.indexOf('earth')].body;
+      const yard =
+        course.origin === 'earth' &&
+        Math.abs(offset[2]) < 0.001 &&
+        Math.abs(norm(offset) - stationRadius(earth)) < 0.001;
       // A replan in open space has no departure station. The initial
       // ecliptic parking orbit has its own yard outside the numbered slots.
       this.origins.set(
         course,
-        first.elapsed === 0 && course.origin === 'earth'
+        yard
           ? orbitalPort('earth', null)
           : norm(subtract(port.position, first.position)) < 0.001
             ? orbitalPort(course.origin, port.slot)
@@ -58,6 +66,24 @@ export class OrbitalPorts {
       );
     }
     return this.origins.get(course);
+  }
+
+  private orbit(s: ShipStatus, local: LocalStation) {
+    const id = local.port.id;
+    const host = s.bodies.find((b) => b.body.id === id)!;
+    const radius = stationRadius(host.body);
+    const speed = Math.sqrt(this.gravity.mu[this.gravity.layout.indexOf(id)] / radius);
+    // The other seven stations are evenly phased on this same circular
+    // orbit. Rotate the first station using its actual tangential velocity.
+    const first = stationOrbitAt(this.gravity, id, s.state.elapsed, s.state.position, 0);
+    const origin = subtract(first.position, host.position);
+    const slots = Array.from({ length: 8 }, (_, slot) => {
+      const angle = (TAU * slot) / 8;
+      return origin.map(
+        (x, i) => x * Math.cos(angle) + ((first.orbitalVelocity[i] * radius) / speed) * Math.sin(angle),
+      ) as Vec3;
+    });
+    return { host: host.body, radius, speed, period: (TAU * radius) / speed, slots };
   }
 
   private destination(s: ShipStatus, course: Course) {
@@ -82,10 +108,13 @@ export class OrbitalPorts {
     const host = s.bodies.find((b) => b.body.id === port.id)!;
     const { state } = s;
     let offset: Vec3 = [0, 0, 0];
+    let speed = 0;
     if (flight && (phase === 'braking' || phase === 'accelerating')) {
+      const velocity = subtract(state.velocity, host.velocity);
       if (port.slot !== null) {
         const berth = stationOrbitAt(this.gravity, port.id, state.elapsed, state.position, port.slot);
         offset = subtract(berth.position, state.position);
+        speed = norm(subtract(velocity, berth.orbitalVelocity));
       } else {
         // The launch yard continues around Earth from the ignition point.
         const i = flight.samples.findIndex((sample) => sample.elapsed === flight.departure);
@@ -94,6 +123,7 @@ export class OrbitalPorts {
         const radius = stationRadius(host.body);
         const rate = Math.sqrt(this.gravity.mu[this.gravity.layout.indexOf(port.id)] / radius ** 3);
         const theta = Math.atan2(start[1], start[0]) + (state.elapsed - flight.departure) * rate;
+        speed = norm(subtract(velocity, [-radius * rate * Math.sin(theta), radius * rate * Math.cos(theta), 0]));
         offset = subtract(
           [radius * Math.cos(theta), radius * Math.sin(theta), 0],
           subtract(state.position, host.position),
@@ -102,7 +132,7 @@ export class OrbitalPorts {
     }
     const range = norm(offset);
     if (range >= 3000) return null;
-    return { port, range, offset, towardBody: subtract(subtract(host.position, state.position), offset) };
+    return { port, range, speed, offset, towardBody: subtract(subtract(host.position, state.position), offset) };
   }
 
   snapshot(s: ShipStatus) {
@@ -111,7 +141,8 @@ export class OrbitalPorts {
     const destination = s.course && this.destination(s, s.course);
     const local = this.local(s, flight, s.preview || s.phase);
     const motion = shipMotion(s, flight, local);
-    return { ...s, heading: motion.heading, motion, local, destination };
+    const orbit = local && this.orbit(s, local);
+    return { ...s, heading: motion.heading, motion, local, orbit, destination };
   }
 }
 

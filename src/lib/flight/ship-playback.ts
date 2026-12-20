@@ -1,6 +1,9 @@
 import { norm, type Course } from './navigation';
 import { playback, secondsAt } from './playback';
 
+export const shipRates = [0, 1, 10, 60, 600, 3600, 18000, 86400, 4320000] as const;
+export const cinematicTiming = { release: 8, turn: 6, flip: 10, capture: 12 };
+
 // Preserve the length and midpoint of each Auto burn, but leave enough
 // frames to see the yard fall away and the station close in. Work in the
 // existing playback coordinate so saves, seeks and the speed plot agree.
@@ -65,14 +68,14 @@ function timing(c: Course) {
   }
   const out = ramp(true),
     into = ramp(false);
-  // Cinematic rehearsals linger on the maneuver beats. Mapping absolute
+  // Cinematic flights linger on the maneuvers. Mapping absolute
   // time both ways avoids dropping the rest of a frame at any boundary.
   const beats = [
-    [launch, out.start, 4],
-    [launch + out.start, Math.max(0, shoulder - out.start), 4],
-    [flip, brake - flip, 6],
-    [total - shoulder, Math.max(0, shoulder - into.start), 4],
-    [total - into.start, into.start, 7],
+    [launch, out.start, cinematicTiming.release],
+    [launch + out.start, shoulder - out.start, cinematicTiming.turn],
+    [flip, brake - flip, cinematicTiming.flip],
+    [total - shoulder, shoulder - into.start, cinematicTiming.turn],
+    [total - into.start, into.start, cinematicTiming.capture],
   ];
   function stretch(t: number, inverse: boolean) {
     let shift = 0;

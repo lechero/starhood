@@ -16,7 +16,11 @@ Use **Focus view** at the end of the camera bar or press **F** to hide the fligh
 
 Every planet and the Moon have eight moving orbital stations. Choosing a world lets guidance pick a station for the transfer. **In Reach** lists the station alongside its host. The illuminated signs above the docking arms carry the station names. Earth’s Meridian habitats have a second ring, the Selene relays have extended solar arrays, and the Ares depots around Mars have external tanks.
 
-In **Ship**, toggle **Cinematic** beside **Layers** to track departure, coast, the flip and braking. Turn it off to return to your manual orbit. While planning, **Flip** starts a preview just before the six-second turn. **Dock** previews the final kilometre in seven seconds. Watch the range count down to the clamp. **Exit preview** leaves the flight and fuel unchanged. An executed course keeps its selected speed.
+The flight clock shows simulated UTC. Choose **Real time** for one simulated second per second, **1 h/s** to advance an hour per second, or another fixed rate. Press **Orbit** at Meridian Yard or a numbered berth to follow the station. With **Auto**, the station runs in real time. At **1 h/s**, one circuit of Earth at the yard takes about 4.4 seconds. The green marker follows the berth and the eight squares track the numbered stations as seen from ecliptic north. Meridian Yard follows the dashed ecliptic orbit. The numbered stations follow the tilted equatorial orbit.
+
+Starting an orbit clears the proposed transfer. **Plot course** freezes the new departure position and velocity and calculates fresh solutions. You can also tap a destination in **Navigation** to start planning. A flight stops automatically on arrival. Press **Orbit** again to keep flying with the station.
+
+In **Ship**, toggle **Cinematic** beside **Layers** to track departure, coast, the flip and braking. On **Auto**, both previews and live flights take about eight seconds for the first kilometre, ten seconds to flip and twelve seconds for the final kilometre. The clock displays the current rate as it changes. A fixed rate takes precedence over cinematic pacing. **Flip** and **Dock** start a rehearsal at cinematic pace. Adjusting the preview rate leaves the live clock alone. The readout near the docking arm shows distance and speed relative to the moving station. **Exit preview** leaves the flight and fuel unchanged.
 
 Watch the cold-gas jets push Vega away from the transfer arm at launch. During the flip, opposing pairs start the turn, then the opposite nozzles fire to stop it. On arrival Vega aligns with the arm and eases sideways into the berth. These effects use the planned flight and draw no extra fuel. The close-up compresses distance while the station range and velocity come from the orbital solver. Use **Recenter ship** to frame the ship and station together after a manual orbit.
 
@@ -32,7 +36,9 @@ While planning, tap the Moon or any highlighted destination label on Tactical. T
 
 The rendezvous panel shows separation and closing or opening speed relative to the selected station, UTC arrival time and fuel left after braking. In **Speed**, the ship can still have orbital speed relative to the host world while its speed relative to the station is zero. **Preview** rehearses the trip. Only **Execute course** gives the order. Re-select a target to fit its route again after zooming. Use **In Reach** to see why a transfer is unavailable.
 
-Zoom all the way in on Tactical, tap **Hull** or tap the dial center to enter **Ship** directly overhead at the same compass bearing. Drag to tilt the camera, or use **Recenter ship** for the standard angle. Zoom all the way out of manual Ship to return to Tactical.
+Choose **Navigation** (**Nav** on phones) or zoom out from an angled Ship view. Drag to look around Vega. The dial shows directions projected onto the ecliptic. Its radius carries no distance scale. The cyan arrow shows the bow and the dashed green line shows the velocity track relative to the named body. Tap a cyan label or marker to plot a transfer. The gold bearing leads to the chosen station. Read elevation, range and closing speed in the lower right. The colored bands indicate which sensors and weapons cover that distance. Toggle contact labels under **Layers**.
+
+Zoom farther out to reach Tactical. Zoom all the way in on Tactical, tap **Hull** or tap the dial center to enter **Ship** directly overhead at the same compass bearing. Drag to tilt the camera, or use **Recenter ship** for the standard angle. Zooming out from directly overhead returns to Tactical.
 
 Zoom out past Tactical or choose **Inner Solar** (**Solar** on small screens) to center the view on the Sun. Follow Mercury through Mars along their orbits. The radius in astronomical units (AU) measures the short axis from the Sun. Wider screens can show worlds beyond that radius. Tap a reachable planet or its label to plan a transfer. The cyan circle marks the target now and **Arrival** marks the rendezvous. Earth and the Moon share a marker at this scale.
 
@@ -42,7 +48,7 @@ Toggle **Orbits**, **Labels** and **Belt** independently. Zoom out one step from
 2. Choose **Preview** to rehearse the flight and scrub through the flip. **Execute course** starts at the real departure state, even from the end of a preview. **Auto** slows down for the burns. Pause or use the speed menu during flight.
 3. **Replan** holds the ship at its current position and velocity. Cancel to keep the original course paused. After docking, **Plot next course** uses the fuel left on board. **Refuel** fills the tank at the station.
 
-Vega saves automatically in this browser, separately from the fleet simulator and Living Sol. Return to `/ship` to resume at the same playback speed. At **1×**, an hour away advances the flight by an hour. **Auto** keeps its cinematic timing, so a lunar transfer usually finishes in about 25 real seconds. Once Vega docks, the clock stops at the berth and the remaining fuel stays in the tank.
+Vega saves automatically in this browser, separately from the fleet simulator and Living Sol. Return to `/ship` to resume at the same playback speed. At **1×**, an hour away advances the clock by an hour. A lunar transfer on **Auto** typically takes about 25 real seconds in Ship or about a minute in Cinematic. Running station orbits also advance while you are away and consume no fuel.
 
 Paused flights stay paused. Leaving during a preview or replan preserves the actual ship and its last confirmed order.
 

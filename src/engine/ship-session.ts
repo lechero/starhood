@@ -2,6 +2,7 @@ import { sol } from '../data/sol';
 import { jdFromUnixMs } from '../lib/astro/time';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { elapsedAt, playback } from '../lib/flight/playback';
+import { shipStep } from '../lib/flight/ship-playback';
 import { catchUpShip, restoreShip, type ShipSave } from '../lib/flight/ship-save';
 import { OrbitalPorts } from './ship-ports';
 import { Navigation } from './guidance';
@@ -11,6 +12,9 @@ export type ShipStatus = ReturnType<Navigation['snapshot']>;
 /** A single ship and a single clock. Guidance owns the worker, the frozen
  * departure and the separate preview ephemeris, just as on the fleet deck. */
 export class ShipSession {
+  cinematic = false;
+  previewRate = 0;
+  effectiveRate = 0;
   readonly ship: FlightSimulation;
   readonly nav: Navigation;
   private readonly ports: OrbitalPorts;
@@ -18,21 +22,35 @@ export class ShipSession {
   constructor(wake: () => void, start: number | ShipSave = jdFromUnixMs(Date.now()), nowMs = Date.now()) {
     this.ship = typeof start === 'number' ? new FlightSimulation(sol, 'earth', start) : restoreShip(start, nowMs);
     this.ports = new OrbitalPorts(this.ship.epoch);
-    this.nav = new Navigation(this.ship, wake, false);
-    if (!this.ship.course) {
-      const draft = typeof start === 'number' ? null : start.draft;
+    const draft = typeof start === 'number' ? null : start.draft;
+    this.cinematic = typeof start !== 'number' && !!start.cinematic;
+    this.nav = new Navigation(this.ship, wake, false, draft ?? undefined);
+    if (!this.ship.course && (typeof start === 'number' || !start.orbit)) {
       this.nav.plan(draft?.target ?? 'moon', draft?.drive ?? 1, draft?.longCoast);
     }
   }
 
   snapshot() {
-    return this.ports.snapshot(this.nav.snapshot());
+    return {
+      ...this.ports.snapshot(this.nav.snapshot()),
+      effectiveRate: this.effectiveRate,
+      previewRate: this.previewRate,
+    };
   }
 
   plot() {
     const { nav, ship } = this;
     const target = ship.phase === 'arrived' ? (ship.reference.id === 'earth' ? 'moon' : 'earth') : nav.target;
     nav.plan(target, nav.drive, nav.longCoast);
+  }
+
+  // A transfer is solved from a frozen position and velocity. Discard its
+  // draft before moving the berth. Plotting again requests a fresh solution.
+  toggleOrbit() {
+    const { ship, nav } = this;
+    if ((ship.phase !== 'parked' && ship.phase !== 'arrived') || nav.forecasting) return;
+    if (nav.planning) nav.discard();
+    ship.clock.paused = !ship.clock.paused;
   }
 
   seek(fraction: number) {
@@ -44,7 +62,16 @@ export class ShipSession {
   }
 
   advance(seconds: number) {
-    if (this.nav.previewPlaying) this.nav.advancePreview(seconds);
-    else catchUpShip(this.ship, seconds);
+    if (seconds <= 0) return;
+    const { nav, ship, cinematic, previewRate } = this;
+    if (nav.previewPlaying && nav.course) {
+      const c = nav.course;
+      const step = previewRate ? seconds : shipStep(c, nav.previewElapsed, seconds, cinematic);
+      this.effectiveRate = nav.advancePreview(step, previewRate) / seconds;
+    } else {
+      const before = ship.clock.elapsed;
+      catchUpShip(ship, seconds, cinematic);
+      this.effectiveRate = (ship.clock.elapsed - before) / seconds;
+    }
   }
 }

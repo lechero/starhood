@@ -3,7 +3,7 @@ import { sol } from '../../data/sol';
 import { DRIVE_SETTINGS, G, launchable } from './controls';
 import { TANK_CAPACITY } from './fuel';
 import { FLIP_SECONDS, norm, resumeTransfer, type Course } from './navigation';
-import { shipStep } from './ship-playback';
+import { shipRates, shipStep } from './ship-playback';
 import { advanceCourse } from './playback';
 import { FlightSimulation } from './simulation';
 
@@ -46,7 +46,9 @@ const schema = v.pipe(
     atMs: v.pipe(finite, v.minValue(0)),
     elapsed: seconds,
     paused: v.boolean(),
-    rate: v.picklist([0, 1, 600, 18000, 86400, 4320000]),
+    rate: v.picklist(shipRates),
+    cinematic: v.optional(v.boolean()),
+    orbit: v.optional(v.boolean()),
     refueled: v.boolean(),
     course: v.nullable(transfer),
     draft: v.nullable(v.object(settings)),
@@ -55,9 +57,9 @@ const schema = v.pipe(
     s.course
       ? s.draft === null &&
         s.elapsed >= s.course.wait[0].elapsed &&
-        s.elapsed <= s.course.arrival &&
-        (!s.refueled || s.elapsed === s.course.arrival)
-      : s.elapsed === 0 && s.paused && !s.refueled && s.draft !== null && s.draft.target !== 'earth',
+        (s.orbit ? s.elapsed >= s.course.arrival : s.elapsed <= s.course.arrival) &&
+        (!s.refueled || s.elapsed >= s.course.arrival)
+      : (s.orbit || s.paused) && !s.refueled && s.draft !== null && s.draft.target !== 'earth',
   ),
 );
 
@@ -92,8 +94,9 @@ function pack(course: Course) {
 
 export function saveShip(
   ship: FlightSimulation,
-  settings: { target: string; drive: number; longCoast: boolean },
+  settings: { target: string; drive: number; longCoast: boolean; planning?: boolean },
   atMs: number,
+  cinematic = false,
 ) {
   const { target, drive, longCoast } = settings;
   const { elapsed, rate, paused } = ship.clock;
@@ -103,6 +106,10 @@ export function saveShip(
     atMs,
     elapsed,
     rate,
+    cinematic,
+    orbit: ship.course
+      ? elapsed > ship.course.arrival || (elapsed === ship.course.arrival && !paused)
+      : !paused || settings.planning === false,
     paused,
     refueled: ship.phase === 'arrived' && ship.fuel === TANK_CAPACITY,
     course: ship.course && pack(ship.course),
@@ -110,14 +117,19 @@ export function saveShip(
   });
 }
 
-/** Seek once even after a long absence. Auto uses the same phase-aware
- * playback curve as live flight. Never advance past the actual berth. */
-export function catchUpShip(ship: FlightSimulation, seconds: number) {
+/** Stop on first arrival. An explicit restart follows the moving berth.
+ * The same mapping drives background catch-up. */
+export function catchUpShip(ship: FlightSimulation, seconds: number, cinematic = false) {
   const { clock, course } = ship;
-  if (!course || clock.paused || seconds <= 0) return;
+  if (clock.paused || seconds <= 0) return;
+  if (!course || clock.elapsed >= course.arrival) {
+    clock.elapsed += seconds * (clock.rate || 1);
+    ship.sync();
+    return;
+  }
   clock.elapsed = clock.rate
     ? Math.min(course.arrival, clock.elapsed + clock.rate * seconds)
-    : advanceCourse(course, clock.elapsed, shipStep(course, clock.elapsed, seconds));
+    : advanceCourse(course, clock.elapsed, shipStep(course, clock.elapsed, seconds, cinematic));
   ship.sync();
   clock.paused = clock.elapsed >= course.arrival;
 }
@@ -125,7 +137,14 @@ export function catchUpShip(ship: FlightSimulation, seconds: number) {
 export function restoreShip(save: ShipSave, nowMs: number) {
   const ship = new FlightSimulation(sol, 'earth', save.epoch);
   const c = save.course;
-  if (!c) return ship;
+  ship.clock.elapsed = save.elapsed;
+  ship.clock.rate = save.rate;
+  ship.clock.paused = save.paused;
+  if (!c) {
+    ship.sync();
+    catchUpShip(ship, (nowMs - save.atMs) / 1000);
+    return ship;
+  }
   const wait = c.wait.map((point) => ({ ...point, impact: null }));
   const order = {
     epoch: save.epoch,
@@ -139,13 +158,11 @@ export function restoreShip(save: ShipSave, nowMs: number) {
   };
   const course = resumeTransfer(ship.gravity, order, c, wait);
   ship.route = [{ course, refuel: false }];
-  ship.clock.elapsed = save.elapsed;
-  ship.clock.rate = save.rate;
-  ship.clock.paused = save.paused || save.elapsed === course.arrival;
+  ship.clock.paused = save.paused || (!save.orbit && save.elapsed === course.arrival);
   // sync derives position, velocity, attitude, reference and fuel from the
   // same instant. Only an explicit post-arrival refill overrides the reserve.
   ship.sync();
   if (save.refueled) ship.refuel();
-  catchUpShip(ship, (nowMs - save.atMs) / 1000);
+  catchUpShip(ship, (nowMs - save.atMs) / 1000, save.cinematic);
   return ship;
 }
