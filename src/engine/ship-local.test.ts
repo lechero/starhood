@@ -5,6 +5,7 @@ import { norm, planCourse, stationAt } from '../lib/flight/navigation';
 import { Propagator, subtract } from '../lib/flight/propagator';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { Navigation } from './guidance';
+import { supportRadius } from './facilities';
 import { localFrame } from './ship-local';
 import { OrbitalPorts } from './ship-ports';
 import { berthTrail, bodyTrack } from './ship-tracks';
@@ -73,4 +74,20 @@ it('fits the actual satellite systems around Mars and Jupiter without promoting 
     expect(norm(m.relative)).toBeLessThan(jupiter.reach);
     expect(status.bodies.some((site) => site.body.id === m.body.id)).toBe(false);
   }
+});
+
+it.each(['earth', 'moon'])('keeps %s support facilities on a slower ring outside the eight transfer slots', (id) => {
+  const { at } = setup();
+  const frame = (t: number) => localFrame(at(t), 600, 400, 1, 0, id);
+  const first = frame(0);
+  for (const [i, slot] of first.ring.slots.entries()) {
+    expect(first.facilities.find(({ port }) => port.slot === i)!.offset).toBe(slot);
+  }
+  const outer = first.facilities.filter(({ port }) => (port.slot ?? 0) >= 8);
+  expect(outer).toHaveLength(id === 'earth' ? 4 : 2);
+  for (const p of outer) expect(norm(p.offset)).toBeCloseTo(first.ring.radius * supportRadius, 4);
+  const later = frame(first.ring.period * supportRadius ** 1.5);
+  const next = later.facilities.find(({ port }) => port.slot === 8)!;
+  expect(norm(subtract(outer[0].offset, next.offset))).toBeLessThan(0.0001);
+  expect(norm(subtract(first.ring.slots[0], later.ring.slots[0]))).toBeGreaterThan(100);
 });

@@ -159,3 +159,14 @@
   .fo-bar { display:flex; padding-block:5px; }
   .fo time { display:none; }
 }
+.fo-boarding > div { margin-right:auto; padding-inline:6px; }
+.fo-boarding b { display:block; font-size:15px; }
+.fo-boarding p { font:12px var(--font-sans); color:#bcd1e6; }
+@media(max-width:680px) {
+  .fo .fo-boarding {display:grid; grid-template-columns:1fr 1fr; gap:4px;}
+  .fo-boarding > div { grid-column:1/-1; }
+  .fo .fo-boarding button { width:100%; padding-inline:3px; }
+}
+@media(max-width:510px) {
+  .fo-drill header .fo-select button {padding:0 3px;font-size:clamp(10px,2.9vw,12px);}
+}

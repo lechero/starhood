@@ -125,7 +125,67 @@ export const turrets = sides.flatMap((side) => [1, 21].map((x) => ({ x, y: side 
 // Gun geometry and rehearsal tracers use the same local muzzle coordinates.
 export const muzzles = sides.flatMap((row) => sides.map((column) => [row * 0.99, 14, 9.25 + column * 0.78] as const));
 
-function armament(b: HullBuilder) {
+export const defenses = sides.flatMap((side) =>
+  [-104, -90, -67, -50, 44, 60, 79, 99].map((x) => {
+    const { top, w, belt } = section(x);
+    return { x, y: side * 0.89 * w, z: belt + 0.46 * (top - belt), side };
+  }),
+);
+export const tubes = sides.flatMap((side) => [
+  { x: -32, y: side * 31, z: 2.8, side },
+  { x: -32, y: side * 31, z: -2.8, side },
+  { x: -118, y: side * 24.7, z: 0, side },
+]);
+export const cells = sides.flatMap((side) => sides.map((row) => ({ x: 57 + row * 3.1, y: side * 3, z: 13.24, side })));
+function quad(b: HullBuilder, x: number, y: number, side: number) {
+  b.loft(
+    [
+      rim(x - 3.5, y, 7.5, 2.5, 1.9),
+      rim(x - 2, y, 7.5, 3.75, 2.55),
+      rim(x + 2, y, 7.5, 3.75, 2.55),
+      rim(x + 3.5, y, 7.5, 2.5, 1.9),
+    ],
+    silver,
+    slate,
+  );
+  b.box(x, y - side * 2.1, 9.96, 3.6, 1.6, 0.46, navy);
+  b.box(x, y - side * 2.1, 10.22, 2.5, 0.36, 0.15, ice, 1.5);
+  for (const [dx, reach, h] of muzzles) {
+    const tube = (d: number, r: number) =>
+      rim(y + side * d, x + dx, h - (reach - d) * 0.09, r, r).map(([v, u, z]): Vec3 => [u, v, z]);
+    b.loft([tube(2, 0.73), tube(6, 0.73), tube(7, 0.52)], steel);
+    b.loft([tube(6.7, 0.46), tube(reach, 0.46)], navy, black);
+    b.loft([tube(reach - 2.1, 0.55), tube(reach - 1.1, 0.55)], silver);
+  }
+}
+function defense(b: HullBuilder, x: number, y: number, z: number) {
+  b.box(x + 1.65, y, z + 1.36, 4.82, 0.74, 0.72, slate);
+  b.box(x + 3.5, y, z + 1.36, 0.42, 0.8, 0.8, bronze);
+}
+function cover(b: HullBuilder, x: number, y: number) {
+  b.lathe(
+    x,
+    y,
+    13.24,
+    [
+      [1.71, 0],
+      [1.45, 0.42],
+      [0.4, 0.76],
+      [0, 0.79],
+    ],
+    silver,
+  );
+}
+export function mountGeometry(part: 'quad' | 'defense' | 'cover') {
+  const b = new HullBuilder();
+  if (part === 'quad') quad(b, 0, 0, 1);
+  else if (part === 'defense') defense(b, 0, 0, 0);
+  else cover(b, 0, 0);
+  const geometry = b.geometry();
+  if (part === 'cover') geometry.translate(0, -1.7, -13.24);
+  return geometry;
+}
+function armament(b: HullBuilder, articulated: boolean) {
   for (const { x, y, side } of turrets) {
     b.lathe(
       x,
@@ -162,25 +222,7 @@ function armament(b: HullBuilder) {
       gold,
       0.55,
     );
-    b.loft(
-      [
-        rim(x - 3.5, y, 7.5, 2.5, 1.9),
-        rim(x - 2, y, 7.5, 3.75, 2.55),
-        rim(x + 2, y, 7.5, 3.75, 2.55),
-        rim(x + 3.5, y, 7.5, 2.5, 1.9),
-      ],
-      silver,
-      slate,
-    );
-    b.box(x, y - side * 2.1, 9.96, 3.6, 1.6, 0.46, navy);
-    b.box(x, y - side * 2.1, 10.22, 2.5, 0.36, 0.15, ice, 1.5);
-    for (const [dx, reach, h] of muzzles) {
-      const tube = (d: number, r: number) =>
-        rim(y + side * d, x + dx, h - (reach - d) * 0.09, r, r).map(([v, u, z]): Vec3 => [u, v, z]);
-      b.loft([tube(2, 0.73), tube(6, 0.73), tube(7, 0.52)], steel);
-      b.loft([tube(6.7, 0.46), tube(reach, 0.46)], navy, black);
-      b.loft([tube(reach - 2.1, 0.55), tube(reach - 1.1, 0.55)], silver);
-    }
+    if (!articulated) quad(b, x, y, side);
     b.lathe(
       x,
       y,
@@ -196,10 +238,8 @@ function armament(b: HullBuilder) {
   }
   for (const s of sides) {
     // Eight smaller defensive mounts per side distributed around the rim.
-    for (const x of [-104, -90, -67, -50, 44, 60, 79, 99]) {
-      const { top, w, belt } = section(x),
-        y = s * 0.89 * w,
-        z = belt + 0.46 * (top - belt);
+    for (const { x, y, z, side } of defenses) {
+      if (s !== side) continue;
       b.lathe(
         x,
         y,
@@ -228,64 +268,59 @@ function armament(b: HullBuilder) {
         'z',
         10,
       );
-      b.box(x + 1.65, y, z + 1.36, 4.82, 0.74, 0.72, slate);
-      b.box(x + 3.5, y, z + 1.36, 0.42, 0.8, 0.8, bronze);
+      if (!articulated) defense(b, x, y, z);
     }
     // Two forward tubes per flank, one stern tube beside each outer drive.
-    for (const forward of [true, false]) {
-      const dir = forward ? 1 : -1,
-        x = forward ? -32 : -118,
-        y = s * (forward ? 31 : 24.7);
-      for (const z of forward ? [2.8, -2.8] : [0]) {
-        const tube = (p: number[][], color: number, glow = 0) =>
-          b.lathe(
-            x,
-            y,
-            z,
-            p.map(([r, d]) => [r, d * dir]),
-            color,
-            glow,
-            'x',
-          );
-        tube(
-          [
-            [1.7, -12],
-            [2.65, -4],
-            [2.55, 1],
-            [2, 1.2],
-          ],
-          steel,
+    for (const { x, y, z, side } of tubes) {
+      if (side !== s) continue;
+      const dir = z === 0 ? -1 : 1;
+      const tube = (p: number[][], color: number, glow = 0) =>
+        b.lathe(
+          x,
+          y,
+          z,
+          p.map(([r, d]) => [r, d * dir]),
+          color,
+          glow,
+          'x',
         );
-        tube(
-          [
-            [2.05, 1],
-            [2, 1.26],
-            [0, 1.26],
-          ],
-          black,
-        );
-        tube(
-          [
-            [1.78, 1.3],
-            [1.4, 1.3],
-          ],
-          gold,
-          0.76,
-        );
-        tube(
-          [
-            [1.06, 1.3],
-            [0.77, 1.56],
-            [0, 1.65],
-          ],
-          slate,
-        );
-      }
+      tube(
+        [
+          [1.7, -12],
+          [2.65, -4],
+          [2.55, 1],
+          [2, 1.2],
+        ],
+        steel,
+      );
+      tube(
+        [
+          [2.05, 1],
+          [2, 1.26],
+          [0, 1.26],
+        ],
+        black,
+      );
+      tube(
+        [
+          [1.78, 1.3],
+          [1.4, 1.3],
+        ],
+        gold,
+        0.76,
+      );
+      tube(
+        [
+          [1.06, 1.3],
+          [0.77, 1.56],
+          [0, 1.65],
+        ],
+        slate,
+      );
     }
     // A single four-cell missile launcher on the foredeck.
-    for (const row of sides) {
-      const x = 57 + row * 3.1,
-        y = s * 3;
+    for (const { x, y, side } of cells) {
+      if (side !== s) continue;
       b.box(x, y, 12.76, 5.8, 5.6, 0.36, steel);
       b.lathe(
         x,
@@ -298,18 +333,7 @@ function armament(b: HullBuilder) {
         ],
         navy,
       );
-      b.lathe(
-        x,
-        y,
-        13.24,
-        [
-          [1.71, 0],
-          [1.45, 0.42],
-          [0.4, 0.76],
-          [0, 0.79],
-        ],
-        silver,
-      );
+      if (!articulated) cover(b, x, y);
       b.box(x, y + 2.42 * s, 13.04, 2, 0.34, 0.25, gold, 0.6);
     }
   }
@@ -401,11 +425,11 @@ export function explorerSymbol() {
   return b.geometry();
 }
 
-export function explorerGeometry() {
+export function explorerGeometry(articulated = false) {
   const b = new HullBuilder();
   skin(b);
   engineering(b);
   hangars(b);
-  armament(b);
+  armament(b, articulated);
   return b.geometry();
 }

@@ -49,7 +49,7 @@ import { eclipticGrid, maneuverJets } from './ship-effects';
 import { CameraHandoff, flipShot, hullPose, shipOrbit, TransitCamera } from './ship-transit';
 import { makeStation } from './orbital-station';
 import type { InteriorFrame } from './aurora/interior/view';
-import { flightCamera, type Watch } from './aurora/flight-camera';
+import { flightCamera, weaponCamera, type WeaponView, type Watch } from './aurora/flight-camera';
 import type { Flights } from './aurora/sortie';
 import { makeAurora } from './aurora';
 import { metresPerUnit } from './aurora/shell';
@@ -315,10 +315,6 @@ export function shipView(
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   return {
     reset,
-    salvo() {
-      drill.start();
-      wake();
-    },
     inspectDeck() {
       if (mode !== 'ship') return;
       autoFrame = false;
@@ -327,7 +323,6 @@ export function shipView(
       input.zoomTo(0.52);
     },
     resetFlight() {
-      drill.battery.visible = false;
       switchCamera('ship');
       first = true;
       handoff.begin(camera.quaternion, 0);
@@ -384,6 +379,7 @@ export function shipView(
         rendezvous: boolean;
         flights: Flights;
         watch?: Watch;
+        exercise?: WeaponView;
         interior?: InteriorFrame;
       },
     ) {
@@ -519,8 +515,7 @@ export function shipView(
       const capture = dockFit * (1 - blend);
       hullPose(heading, s.motion.pitch * (1 - chartMix), ship.quaternion);
       craft.update(layers.flights, 1 - navMix);
-      const firing = drill.update(dt, dockFit > 0, reduced.matches);
-      drill.battery.visible = firing && navMix < 0.5;
+      drill.update(layers.exercise?.play, dockFit > 0);
       const exhaustLength = (42 + 36 * s.burn) * (1 + 0.3 * film);
       jets.fire(s.motion, 1 - 0.38 * blend, exhaustLength, reduced.matches);
       for (const lamp of lamps) lamp.scale.setScalar(13 + 36 * s.motion.drive);
@@ -553,7 +548,7 @@ export function shipView(
       r = mixScale(r, fitStation * zoom, compose);
       const shiftX = (1 - navMix) * compose * Math.min(fw * (0.06 + 0.05 * portrait * approach), h * 0.085);
       const shiftY = (1 - navMix) * compose * Math.min(fh * 0.038, fw * 0.05);
-      camera.near = watch ? 0.001 : 0.02;
+      camera.near = watch || layers.exercise ? 0.001 : 0.02;
       camera.setViewOffset(
         w,
         h,
@@ -579,7 +574,7 @@ export function shipView(
         const height = (focal * (236 / 360)) / (chartFrame ? mixScale(shipSize, chartFrame.size, chartMix) : shipSize);
         r = mixScale(r, height, blend);
       }
-      aurora.chart((focal * (236 / 360)) / r < 108);
+      aurora.chart(!watch && !layers.exercise && (focal * (236 / 360)) / r < 108);
       const turning = handoff.apply(camera.quaternion, dt, reduced.matches);
       camera.position.set(0, 0, r).applyQuaternion(camera.quaternion);
       // Slide the orbit pivot to B deck for inspection. Dolly back to
@@ -604,6 +599,8 @@ export function shipView(
           h,
           reduced.matches ? 10 : dt,
         );
+      if (layers.exercise)
+        trackingCraft = weaponCamera(camera, ship.quaternion, layers.exercise, w, h, reduced.matches ? 10 : dt);
       sky.group.position.copy(camera.position);
       sky.setOpacity((layers.stars ? 1 - 0.48 * blend : blend * 0.52) + 0.32 * blend * chartMix);
       grid.visible = layers.grid && blend < 1;
@@ -808,7 +805,6 @@ export function shipView(
       renderer.render(scene, camera);
       return (
         trackingCraft ||
-        firing ||
         moving ||
         level !== goal ||
         surfaceMix !== (inspect ? 1 : 0) ||
