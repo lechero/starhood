@@ -3,6 +3,7 @@ import { sol } from '../../data/sol';
 import { DRIVE_SETTINGS, G, launchable } from './controls';
 import { TANK_CAPACITY } from './fuel';
 import { FLIP_SECONDS, norm, resumeTransfer, type Course } from './navigation';
+import { terminalTime } from './terminal';
 import { shipRates, shipStep } from './ship-playback';
 import { advanceCourse } from './playback';
 import { FlightSimulation } from './simulation';
@@ -16,6 +17,7 @@ const point = v.object({ elapsed: seconds, position: vector, velocity: vector })
 const transfer = v.pipe(
   v.object({
     ...settings,
+    portArcs: v.optional(v.picklist(['both', 'arrival'])),
     origin: site,
     startFuel: v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY)),
     slot: v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(7)),
@@ -32,9 +34,9 @@ const transfer = v.pipe(
       c.origin !== c.target &&
       c.wait.every((p, i) => !i || p.elapsed > c.wait[i - 1].elapsed) &&
       c.wait.at(-1)?.elapsed === c.departure &&
-      c.departure < c.cutoff &&
+      c.departure + terminalTime(c.portArcs, true) < c.cutoff &&
       c.cutoff + FLIP_SECONDS <= c.brake &&
-      c.brake < c.arrival &&
+      c.brake + terminalTime(c.portArcs, false) < c.arrival &&
       Math.max(norm(c.outbound), norm(c.inbound)) <= c.drive * G + 1e-8,
   ),
 );
@@ -89,6 +91,7 @@ function pack(course: Course) {
     outbound,
     inbound,
     wait,
+    portArcs: course.portArcs,
   };
 }
 

@@ -50,6 +50,7 @@ export class Navigation {
     destination: string | { target: string; drive: number; longCoast: boolean } = sim.reference.id === 'earth'
       ? 'moon'
       : 'earth',
+    private readonly constantDrive = false,
   ) {
     this.previewGravity = new Propagator(sim.gravity.layout.system, sim.epoch);
     this.sites = sim.gravity.layout.nodes.filter(({ body }) => launchable(body));
@@ -109,9 +110,10 @@ export class Navigation {
       const worker = new Worker(new URL('../lib/flight/navigation.worker.ts', import.meta.url), { type: 'module' });
       this.worker = worker;
       const send = (id: string) =>
-        worker.postMessage(
-          stop ? onwardOrder(this.sim.epoch, stop, id, drive, longCoast) : this.sim.order(id, drive, longCoast),
-        );
+        worker.postMessage({
+          ...(stop ? onwardOrder(this.sim.epoch, stop, id, drive, longCoast) : this.sim.order(id, drive, longCoast)),
+          constantDrive: this.constantDrive,
+        });
       let pending = first;
       worker.onmessage = ({ data }: MessageEvent<Result>) => {
         if (worker !== this.worker) return;

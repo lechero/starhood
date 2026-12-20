@@ -236,7 +236,7 @@ export function SpeedView(props: {
                           style={{ left: percent(stage.start), width: percent(stage.end - stage.start) }}
                           data-current={fraction() >= stage.start && fraction() < stage.end}
                         >
-                          {stage.name}
+                          {stage.end - stage.start < 0.031 ? '' : stage.name}
                         </span>
                       )}
                     </For>
@@ -351,7 +351,9 @@ export function SpeedView(props: {
                               height: percent(p.g / data().peakG),
                             }}
                           >
-                            <span>{p.g.toFixed(2)} G</span>
+                            <Show when={p.g > 0.1}>
+                              <span>{p.g.toFixed(2)} G</span>
+                            </Show>
                           </div>
                         )}
                       </For>
@@ -382,7 +384,7 @@ export function SpeedView(props: {
                 {shaded()
                   ? 'Shading spans all station orbital phases. The dot shows the exact value.'
                   : changes()
-                    ? 'Net change includes direction and gravity. Burn Δv adds both burns.'
+                    ? 'Net change includes direction and gravity. Burn Δv includes port thrust and both burns.'
                     : isPort(props.reference)
                       ? 'Each ripple tracks one station orbit. The orange strip shows thrust.'
                       : 'Net change compares velocity vectors since the trip began.'}

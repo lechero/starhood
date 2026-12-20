@@ -145,16 +145,16 @@
 .sd-perspectives button[aria-pressed=true] {background:#193449;color:var(--cyan);}
 .sd-perspectives svg {color:var(--cyan);}
 @media (min-height:601px), (max-width:499px) {
-  .sd[data-overhead]:not([data-solar]) .sd-zoom {
+  .sd[data-overhead]:not([data-solar],[data-local]) .sd-zoom {
     display:grid;grid-template-columns:repeat(3,34px) 96px 76px;
   }
   .sd-perspectives {grid-column:1 / -1;}
-  .sd[data-overhead]:not([data-solar]) .sd-projection {padding:0;border:0;}
-  .sd[data-overhead]:not([data-solar]) .sd-projection button {font-size:12px;padding:0 7px;flex:1;}
-  .sd[data-overhead]:not([data-solar]) .sd-range-button {font-size:12px;gap:3px;padding:0 4px;}
+  .sd[data-overhead]:not([data-solar],[data-local]) .sd-projection {padding:0;border:0;}
+  .sd[data-overhead]:not([data-solar],[data-local]) .sd-projection button {font-size:12px;padding:0 7px;flex:1;}
+  .sd[data-overhead]:not([data-solar],[data-local]) .sd-range-button {font-size:12px;gap:3px;padding:0 4px;}
 }
 @media (max-width:950px) and (min-height:601px), (max-width:499px) {
-  .sd[data-overhead]:not([data-solar],[data-focus]) .sd-window {bottom:calc(var(--tools) + 86px);}
+  .sd[data-overhead]:not([data-solar],[data-local],[data-focus]) .sd-window {bottom:calc(var(--tools) + 86px);}
 }
 @media (max-height:600px) and (min-width:500px) {
   .sd-perspectives {width:100%;}

@@ -60,10 +60,12 @@ export const outlets = [-1, 1].flatMap((end) =>
   [-1, 1].flatMap((side) => {
     const aft = end < 0;
     return [
-      { end, side, vertical: false, position: [78 * end, side * (aft ? 45 : 12), aft ? 2 : 0] },
+      { end, side: end, axial: true, vertical: false, position: [end * (aft ? 116 : 111), side * (aft ? 12 : 4), 0] },
+      { end, side, axial: false, vertical: false, position: [78 * end, side * (aft ? 45 : 12), aft ? 2 : 0] },
       ...[-1, 1].map((rail) => ({
         end,
         side,
+        axial: false,
         vertical: true,
         position: [78 * end, rail * (aft ? 32 : 6), side > 0 ? (aft ? 11 : 19) : -10],
       })),
@@ -73,7 +75,10 @@ export const outlets = [-1, 1].flatMap((end) =>
 
 export function gasDemand(motion: ShipMotion, nozzle: (typeof outlets)[number]) {
   const { end, side, vertical } = nozzle;
-  const exhaust = vertical ? -end * motion.pitchTorque : motion.translation - end * motion.yawTorque;
+  if (nozzle.axial) return Math.max(0, side * (motion.jets?.[0] ?? 0)) * 0.5;
+  const exhaust = vertical
+    ? (motion.jets?.[2] ?? 0) - end * motion.pitchTorque
+    : (motion.jets?.[1] ?? motion.translation) - end * motion.yawTorque;
   return Math.min(1, Math.max(0, side * exhaust)) * (vertical ? 0.5 : 1);
 }
 
@@ -100,7 +105,7 @@ function plumeMaterial(drive = false) {
           float extent=reach*power;
           float width=12.*sqrt(power)+uv.y*extent*.14;
         #else
-          float extent=12.+54.*sqrt(power);
+          float extent=14.+70.*sqrt(power);
           float width=3.1+uv.y*extent*.31;
         #endif
         vec3 view=center+axis*uv.y*extent+across*length(axis)*coord.x*width;
@@ -169,7 +174,8 @@ export function maneuverJets(ship: Group, engines: number[]) {
     const mesh = new Mesh(plume, plumeMaterial());
     mesh.frustumCulled = false;
     const { side, vertical, position } = nozzle;
-    direction.set(0, vertical ? 0 : side, vertical ? side : 0);
+    if (nozzle.axial) direction.set(side, 0, 0);
+    else direction.set(0, vertical ? 0 : side, vertical ? side : 0);
     mesh.quaternion.setFromUnitVectors(axis, direction);
     const anchor = new Vector3().fromArray(position);
     for (const [j, offset] of [0, 2.6, 3.3].entries()) {
@@ -184,7 +190,7 @@ export function maneuverJets(ship: Group, engines: number[]) {
   return {
     fire(motion: ShipMotion, gain: number, reach: number, reduced: boolean) {
       drives.visible = motion.drive > 0.001;
-      const burnPhase = reduced ? 0 : motion.drivePhase * 8;
+      const burnPhase = reduced ? 0 : motion.drivePhase * 12;
       main.uniforms.power.value = motion.drive;
       main.uniforms.phase.value = burnPhase;
       main.uniforms.reach.value = reach * (1 + 0.035 * Math.sin(burnPhase * 2 * Math.PI));

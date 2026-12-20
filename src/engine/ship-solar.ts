@@ -10,7 +10,7 @@ import type { MapHit } from './ship-rendezvous';
 import type { ShipStatus } from './ship-session';
 import { HULL_RANGE } from './ship-tactical';
 
-export type ShipCamera = 'ship' | 'cinematic' | 'navigation' | 'tactical' | 'solar';
+export type ShipCamera = 'ship' | 'cinematic' | 'navigation' | 'tactical' | 'local' | 'solar';
 export const SHIP_MAX = 1.55;
 export const NAV_MIN = 0.9;
 export const NAV_MAX = 1.32;
@@ -18,16 +18,20 @@ export const SOLAR_FIT = 1.72 * AU_KM;
 export const SOLAR_MIN = 1.05 * AU_KM;
 export const SOLAR_MAX = 2.8 * AU_KM;
 
-// One zoom-out click from the sensor overview crosses into Inner Solar.
-// The gap in physical scales is intentional. Solar opens with all four orbits in view.
+// Local is a body-centred chart. Its normalized zoom runs from a close
+// view of the station ring to the whole neighbourhood.
+export const LOCAL_RING = 1;
+export const LOCAL_SYSTEM = 2;
 export function zoomCamera(mode: ShipCamera, requested: number, overview = PULSE_RANGE): ShipCamera {
   // Compare before OrbitInput clamps the request. Allow for the log round trip.
   if (mode === 'tactical' && requested <= HULL_RANGE + 1e-6) return 'navigation';
   if ((mode === 'ship' || mode === 'cinematic') && requested > SHIP_MAX + 1e-6) return 'navigation';
   if (mode === 'navigation' && requested > NAV_MAX + 1e-6) return 'tactical';
   if (mode === 'navigation' && requested < NAV_MIN - 1e-6) return 'ship';
-  if (mode === 'tactical' && requested > 1.9 * overview) return 'solar';
-  if (mode === 'solar' && requested < SOLAR_MIN - 1) return 'tactical';
+  if (mode === 'tactical' && requested > 1.9 * overview) return 'local';
+  if (mode === 'local' && requested < LOCAL_RING - 1e-6) return 'tactical';
+  if (mode === 'local' && requested > LOCAL_SYSTEM + 1e-6) return 'solar';
+  if (mode === 'solar' && requested < SOLAR_MIN - 1) return 'local';
   return mode;
 }
 
@@ -77,7 +81,7 @@ export function solarFrame(s: ShipStatus, width: number, height: number, reach: 
   const fix = project(s.state.position);
   const outside = boundary(fix) > 1;
   const ship = edge(fix);
-  // An orbiting frigate and its host can be less than a pixel apart.
+  // An orbiting ship and its host can be less than a pixel apart.
   // Offset only the hull icon, keeping the route and leader on the true fix.
   for (const p of planets) {
     if (!p.visible || outside) continue;

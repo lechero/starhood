@@ -54,11 +54,12 @@ export class OrbitalPorts {
     return this.origins.get(course);
   }
 
-  private orbit(s: ShipStatus, local: LocalStation) {
-    const id = local.port.id;
+  private orbit(s: ShipStatus, id: string) {
     const host = s.bodies.find((b) => b.body.id === id)!;
     const radius = stationRadius(host.body);
-    const speed = Math.sqrt(this.gravity.mu[this.gravity.layout.indexOf(id)] / radius);
+    const index = this.gravity.layout.indexOf(id);
+    const mu = this.gravity.mu[index];
+    const speed = Math.sqrt(mu / radius);
     // The other seven stations are evenly phased on this same circular
     // orbit. Rotate the first station using its actual tangential velocity.
     const first = stationOrbitAt(this.gravity, id, s.state.elapsed, s.state.position, 0);
@@ -69,7 +70,21 @@ export class OrbitalPorts {
         (x, i) => x * Math.cos(angle) + ((first.orbitalVelocity[i] * radius) / speed) * Math.sin(angle),
       ) as Vec3;
     });
-    return { host: host.body, radius, speed, period: (TAU * radius) / speed, slots };
+    return {
+      host: host.body,
+      family: ports[id][0],
+      mu,
+      moons: this.gravity.layout.nodes[index].children.map((i) => {
+        const { body, basis } = this.gravity.layout.nodes[i];
+        return { body, basis, relative: subtract(this.gravity.position(i * 3), host.position) };
+      }),
+      position: host.position,
+      velocity: host.velocity,
+      radius,
+      speed,
+      period: (TAU * radius) / speed,
+      slots,
+    };
   }
 
   private station(s: ShipStatus, c: Course, port: Port) {
@@ -134,8 +149,15 @@ export class OrbitalPorts {
             }
           : null;
     const motion = shipMotion(s, flight, local);
-    const orbit = local && this.orbit(s, local);
-    return { ...s, heading: motion.heading, motion, local, orbit, departure, destination };
+    const orbit = local && this.orbit(s, local.port.id);
+    // Inspect a remote station ring without changing the live reference.
+    let inspected = orbit;
+    const orbitFor = (id: string) => {
+      if (orbit?.host.id === id) return orbit;
+      if (inspected?.host.id !== id) inspected = this.orbit(s, id);
+      return inspected;
+    };
+    return { ...s, heading: motion.heading, motion, local, orbit, orbitFor, departure, destination };
   }
 }
 

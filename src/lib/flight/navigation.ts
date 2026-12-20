@@ -4,9 +4,12 @@ import type { Vec3 } from '../astro/kepler';
 import type { Body, StarSystem } from '../astro/types';
 import { G, MAX_THRUST, launchable } from './controls';
 import { type MassProfile, TANK_CAPACITY, availableDeltaV, propellant } from './fuel';
+import { PORT_ACCEL, PORT_IMPULSE, impulse as burnImpulse, terminalTime, type PortArcs } from './terminal';
 import { Propagator, type StepCache, type State, subtract } from './propagator';
 
 export interface Order {
+  /** Solve burn lengths at the selected acceleration instead of throttling. */
+  constantDrive?: boolean;
   mass?: MassProfile;
   destinationSlot?: number;
   epoch: number;
@@ -29,6 +32,7 @@ export interface Order {
 export type Waypoint = Pick<State, 'elapsed' | 'position' | 'velocity'>;
 
 export interface Course {
+  portArcs?: PortArcs;
   mass?: MassProfile;
   origin: string;
   target: string;
@@ -124,6 +128,7 @@ export function stationAt(gravity: Propagator, id: string, elapsed: number, from
 }
 
 interface Schedule {
+  portArcs?: PortArcs;
   local?: boolean;
   cache: StepCache;
   cutoff: number;
@@ -139,12 +144,17 @@ function halfArc(gravity: Propagator, start: State, times: Schedule, thrust: Vec
   const direction = Math.sign(times.middle - start.elapsed);
   const cutoff = direction === 1 ? times.cutoff : times.brake;
   let step = 4;
-  for (const end of [cutoff, times.middle]) {
-    const powered = end === cutoff;
-    const max = Math.abs(end - state.elapsed) / (times.local ? (powered ? 16 : 30) : powered ? 40 : 175);
+  const terminal = terminalTime(times.portArcs, direction === 1);
+  const boundary = start.elapsed + direction * terminal;
+  const ends = terminal ? [boundary, cutoff, times.middle] : [cutoff, times.middle];
+  for (const end of ends) {
+    const powered = end !== times.middle;
+    const atPort = terminal && end === boundary;
+    const acceleration = atPort ? scale(thrust, PORT_ACCEL / norm(thrust)) : thrust;
+    const max = Math.abs(end - state.elapsed) / (atPort ? 32 : times.local ? (powered ? 16 : 30) : powered ? 40 : 175);
     while ((end - state.elapsed) * direction > 1e-7) {
       const dt = direction * Math.min(step, max, Math.abs(end - state.elapsed));
-      if (powered) gravity.step(state, dt, ...thrust, times.cache);
+      if (powered) gravity.step(state, dt, ...acceleration, times.cache);
       else gravity.step(state, dt, 0, 0, 0, times.cache);
       if (state.impact) return null;
       samples?.push(copy(state));
@@ -155,7 +165,7 @@ function halfArc(gravity: Propagator, start: State, times: Schedule, thrust: Vec
 }
 
 /** Match position and velocity in the middle of the ballistic coast.
- * Solve for integrated engine delta-v, with both burn durations fixed.
+ * Solve for integrated engine delta-v on each side of the coast.
  * Applying the free-space inverse to the residual gives a well-scaled
  * correction for both halves, including on very long journeys. */
 function solve(
@@ -167,14 +177,15 @@ function solve(
   escape: Vec3,
   capture: Vec3,
   local = false,
+  fixed?: { acceleration: number; portArcs: PortArcs },
 ) {
   const cutoff = start.elapsed + first;
   const brake = end.elapsed - last;
   const middle = (cutoff + brake) / 2;
   const times: Schedule = { cutoff, middle, brake, cache: new Map(), local };
-  const leftArm = middle - start.elapsed - first / 2;
-  const rightArm = end.elapsed - middle - last / 2;
   const correction = (left: Waypoint, right: Waypoint) => {
+    const leftArm = times.middle - start.elapsed - first / 2;
+    const rightArm = end.elapsed - times.middle - last / 2;
     const dv = subtract(right.velocity, left.velocity);
     const dp = subtract(right.position, left.position);
     return [
@@ -197,8 +208,29 @@ function solve(
   let previous: number[] | undefined;
   let change: number[] = [];
   for (let i = 0; i < 18; i++) {
-    const outbound = scale([impulse[0], impulse[1], impulse[2]], 1 / first);
-    const inbound = scale([impulse[3], impulse[4], impulse[5]], 1 / last);
+    const outgoing: Vec3 = [impulse[0], impulse[1], impulse[2]];
+    const incoming: Vec3 = [impulse[3], impulse[4], impulse[5]];
+    if (fixed) {
+      times.portArcs = fixed.portArcs;
+      const durationAtThrust = (v: Vec3, departing: boolean) => {
+        const terminal = terminalTime(fixed.portArcs, departing);
+        const main = (norm(v) - (terminal ? PORT_IMPULSE : 0)) / fixed.acceleration;
+        return main > 0 ? main + terminal : 0;
+      };
+      // The impulse determines both direction and burn time. Keep the
+      // rendezvous epoch fixed so the station stays on the solved orbit.
+      first = durationAtThrust(outgoing, true);
+      last = durationAtThrust(incoming, false);
+      const duration = end.elapsed - start.elapsed;
+      if (Math.min(first, last) < 1e-4 || first + last > duration * 0.35 || duration - first - last <= FLIP_SECONDS)
+        return null;
+      times.cutoff = start.elapsed + first;
+      times.brake = end.elapsed - last;
+      times.middle = (times.cutoff + times.brake) / 2;
+      times.cache.clear();
+    }
+    const outbound = scale(outgoing, fixed ? fixed.acceleration / norm(outgoing) : 1 / first);
+    const inbound = scale(incoming, fixed ? fixed.acceleration / norm(incoming) : 1 / last);
     const a = halfArc(gravity, start, times, outbound);
     const b = halfArc(gravity, end, times, inbound);
     if (!a || !b) return null;
@@ -292,6 +324,13 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
     Math.sqrt(1 + captureSquared / Math.max(1e-8, dot(arrivalVelocity, arrivalVelocity))) - 1,
   );
   let last = Math.max(15, (norm(subtract(add(mean, capture), end.velocity)) + 1) / limit);
+  if (order.constantDrive) {
+    const arcs = solve(gravity, start, end, first, last, escape, capture, false, {
+      acceleration: limit,
+      portArcs: order.parkingPeriod || order.stationSlot !== undefined ? 'both' : 'arrival',
+    });
+    return arcs && integrateCourse(gravity, order, start, wait, port, arcs.times, arcs.outbound, arcs.inbound);
+  }
   for (let pass = 0; pass < 6; pass++) {
     if (first + last > duration * 0.35 || duration - first - last < FLIP_SECONDS) return null;
     const result = solve(gravity, start, end, first, last, escape, capture);
@@ -311,7 +350,10 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
 
 // A saved station flight needs just the two burns. Rebuild the playback
 // samples with the same integrator without repeating the trajectory search.
-export type StationBurns = Pick<Course, 'departure' | 'arrival' | 'cutoff' | 'brake' | 'outbound' | 'inbound'>;
+export type StationBurns = Pick<
+  Course,
+  'portArcs' | 'departure' | 'arrival' | 'cutoff' | 'brake' | 'outbound' | 'inbound'
+>;
 
 export function resumeStationCourse(gravity: Propagator, order: Order, burns: StationBurns) {
   const { departure } = burns;
@@ -339,7 +381,8 @@ export function resumeStationCourse(gravity: Propagator, order: Order, burns: St
 export function resumeTransfer(gravity: Propagator, order: Order, burns: StationBurns, wait: State[]) {
   const { departure, arrival, cutoff, brake, outbound, inbound } = burns;
   const start = wait.at(-1);
-  if (!start || start.elapsed !== departure || order.destinationSlot === undefined) throw new Error('Invalid departure.');
+  if (!start || start.elapsed !== departure || order.destinationSlot === undefined)
+    throw new Error('Invalid departure.');
   const port = stationAt(gravity, order.target, arrival, [0, 0, 0], order.destinationSlot);
   const course = integrateCourse(
     gravity,
@@ -347,7 +390,7 @@ export function resumeTransfer(gravity: Propagator, order: Order, burns: Station
     start,
     wait,
     port,
-    { cutoff, brake, middle: (cutoff + brake) / 2, cache: new Map() },
+    { cutoff, brake, middle: (cutoff + brake) / 2, cache: new Map(), portArcs: burns.portArcs },
     outbound,
     inbound,
   );
@@ -393,8 +436,11 @@ function integrateCourse(
     earthPath.push(gravity.position(earth));
     peakSpeed = Math.max(peakSpeed, norm(point.velocity));
   }
-  const deltaV = norm(outbound) * (times.cutoff - start.elapsed) + norm(inbound) * (arrival - times.brake);
+  const deltaV =
+    burnImpulse(times.cutoff - start.elapsed, norm(outbound), terminalTime(times.portArcs, true)) +
+    burnImpulse(arrival - times.brake, norm(inbound), terminalTime(times.portArcs, false));
   return {
+    ...(times.portArcs && { portArcs: times.portArcs }),
     origin,
     target,
     drive,

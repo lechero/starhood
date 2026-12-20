@@ -1,6 +1,7 @@
 import { sol } from '../data/sol';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
+import { PORT_ACCEL, portThrust, terminalTime } from '../lib/flight/terminal';
 import { G, launchable } from '../lib/flight/controls';
 import { norm, sampleCourse, stationRadius, type Course } from '../lib/flight/navigation';
 import { elapsedAt, playback, playhead } from '../lib/flight/playback';
@@ -98,7 +99,9 @@ export function explainMotion(s: DeckStatus, id: string) {
   }
   if (s.course && s.burn > 0) {
     const acceleration = phase === 'braking' ? s.course.inbound : s.course.outbound;
-    const contribution = thrustEffect(motionAt(s, id).velocity, acceleration);
+    const contribution =
+      thrustEffect(motionAt(s, id).velocity, acceleration) *
+      (portThrust(s.course, s.state.elapsed) ? PORT_ACCEL / norm(acceleration) : 1);
     if (Math.abs(contribution) < 0.01) return 'Thrust mainly changes direction relative to ' + name + '.';
     return (
       'Thrust alone ' +
@@ -132,7 +135,7 @@ export function comparisonIds(s: MotionStatus, selected: string) {
   return [...ids];
 }
 
-const legNames = ['Wait', 'Depart', 'Coast', 'Flip', 'Brake'];
+const legNames = ['Wait', 'Release', 'Depart', 'Coast', 'Flip', 'Brake', 'Dock'];
 
 // A fast station can lap its planet hundreds of times during a long coast.
 // Bound all orbital phases analytically instead of joining sparse samples
@@ -157,13 +160,29 @@ export function speedProfile(course: Course, epoch: number) {
   const gravity = new Propagator({ ...sol, bodies: speedBodies }, epoch);
   const offsets = speedBodies.map((body) => gravity.layout.indexOf(body.id) * 3);
   const { total } = playback(course);
-  const times = [course.samples[0].elapsed, course.departure, course.cutoff, course.flip, course.brake, course.arrival];
+  const times = [
+    course.samples[0].elapsed,
+    course.departure,
+    course.departure + terminalTime(course.portArcs, true),
+    course.cutoff,
+    course.flip,
+    course.brake,
+    course.arrival - terminalTime(course.portArcs, false),
+    course.arrival,
+  ];
   const phases = legNames
     .map((name, i) => ({
       name,
       start: playhead(course, times[i]),
       end: playhead(course, times[i + 1]),
-      g: i === 1 ? norm(course.outbound) / G : i === 4 ? norm(course.inbound) / G : 0,
+      g:
+        i === 2
+          ? norm(course.outbound) / G
+          : i === 5
+            ? norm(course.inbound) / G
+            : i === 1 || i === 6
+              ? PORT_ACCEL / G
+              : 0,
     }))
     .filter((p) => p.end > p.start);
   const points = new Set(times);

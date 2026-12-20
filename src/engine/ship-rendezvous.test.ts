@@ -33,11 +33,11 @@ describe.each(['moon', 'mars'])('Vega rendezvous with %s', (target) => {
     expect(norm(rendezvousPath(arrival, c).berth)).toBeCloseTo(0, 3);
   });
 
-  it.each([true, false])('fits both tracks on the same dial without switching to Solar (linear=%s)', (linear) => {
+  it.each([true, false])('fits both tracks on the same dial without switching to Local (linear=%s)', (linear) => {
     const range = rendezvousRange(c, linear);
     const dial = tacticalProjection(170, range, -1.3, Number(linear));
     expect(zoomCamera('tactical', range, Math.max(PULSE_RANGE, range))).toBe('tactical');
-    expect(zoomCamera('tactical', Math.max(PULSE_RANGE, range) * 2, Math.max(PULSE_RANGE, range))).toBe('solar');
+    expect(zoomCamera('tactical', Math.max(PULSE_RANGE, range) * 2, Math.max(PULSE_RANGE, range))).toBe('local');
     expect(
       c.samples.every(
         (_, i) => dial.project(path.route(i)).r <= dial.radius && dial.project(path.target(i)).r <= dial.radius,

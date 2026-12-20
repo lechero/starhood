@@ -35,12 +35,16 @@ it('hands off between adjacent camera levels at the zoom limits without bouncing
   expect(zoomCamera('cinematic', SHIP_MAX * 1.25)).toBe('navigation');
 });
 
-it('crosses between the two overhead scales only at the zoom limits', () => {
+it('crosses between tactical, local and solar scales only at the zoom limits', () => {
   expect(zoomCamera('tactical', PULSE_RANGE)).toBe('tactical');
-  expect(zoomCamera('tactical', PULSE_RANGE * 1.25 ** 3)).toBe('solar');
+  expect(zoomCamera('tactical', PULSE_RANGE * 1.25 ** 3)).toBe('local');
+  expect(zoomCamera('local', 0.9)).toBe('tactical');
+  expect(zoomCamera('local', 1)).toBe('local');
+  expect(zoomCamera('local', 2)).toBe('local');
+  expect(zoomCamera('local', 2.1)).toBe('solar');
   expect(zoomCamera('solar', SOLAR_FIT)).toBe('solar');
   expect(zoomCamera('solar', Math.exp(Math.log(SOLAR_MIN)))).toBe('solar');
-  expect(zoomCamera('solar', SOLAR_MIN * 0.95)).toBe('tactical');
+  expect(zoomCamera('solar', SOLAR_MIN * 0.95)).toBe('local');
 });
 
 it('preserves the tactical rotation and projects the ecliptic in linear AU', () => {

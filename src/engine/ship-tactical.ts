@@ -8,6 +8,7 @@ import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import { equipment, initialDesign } from '../lib/flight/shipyard';
 import { rendezvousPath, type MapHit } from './ship-rendezvous';
 import { orbitalPort, type DeckStatus } from './ship-ports';
+import { berthTrail } from './ship-tracks';
 import { screenDirection } from './ship-transit';
 import type { ShipStatus } from './ship-session';
 
@@ -73,16 +74,42 @@ export function markerSize(bodyRadius: number, p: Point, radius: number) {
   return Math.min(radius * 0.105, Math.max(Math.min(radius * 0.05, 10), (bodyRadius * p.r) / Math.max(1, p.km)));
 }
 
-function courseTrack(ctx: CanvasRenderingContext2D, status: ShipStatus, dial: Projection, inspect: boolean) {
+function courseTrack(ctx: CanvasRenderingContext2D, status: DeckStatus, dial: Projection, inspect: boolean) {
   const c = status.course;
-  if (!c || status.state.elapsed >= c.arrival) return;
-  const path = rendezvousPath(status, c);
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(0, 0, dial.radius, dial.radius * Math.abs(dial.flatten), 0, 0, TAU);
   ctx.moveTo(dial.inner, 0);
   ctx.arc(0, 0, dial.inner, 0, TAU);
   ctx.clip('evenodd');
+  ctx.strokeStyle = '#72fac5';
+  ctx.lineWidth = 1.8;
+  const trail = berthTrail(status);
+  if (trail.length) {
+    for (let i = 1; i < trail.length; i++) {
+      const a = dial.project(subtract(trail[i - 1], trail[0]));
+      const b = dial.project(subtract(trail[i], trail[0]));
+      ctx.strokeStyle = 'rgba(114,250,197,' + (1 - i / trail.length) + ')';
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+  }
+  if (!c || status.state.elapsed >= c.arrival) {
+    ctx.restore();
+    return;
+  }
+  const path = rendezvousPath(status, c);
+  if (!trail.length) {
+    ctx.beginPath();
+    for (let i = 0; i < c.samples.length && c.samples[i].elapsed < status.state.elapsed; i++) {
+      const p = dial.project(path.route(i));
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.lineTo(0, 0);
+    ctx.stroke();
+  }
   if (inspect) {
     const body = status.bodies.find(({ body }) => body.id === c.target)!;
     const now = dial.project(subtract(body.position, status.state.position));
@@ -113,7 +140,7 @@ function courseTrack(ctx: CanvasRenderingContext2D, status: ShipStatus, dial: Pr
   ctx.lineWidth = 1.6;
   ctx.shadowColor = '#36d1ff';
   ctx.shadowBlur = 6;
-  if (status.planning) ctx.setLineDash([6, 5]);
+  ctx.setLineDash([6, 5]);
   ctx.stroke();
   const berth = dial.project(path.berth);
   const future = dial.project(path.future);

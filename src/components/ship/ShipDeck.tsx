@@ -4,18 +4,19 @@ import { orbitalPort } from '~/engine/ship-ports';
 import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
 import { motionAt, referenceFrame, referenceName, speedReading } from '~/engine/ship-speed';
-import { rings, smooth } from '~/engine/ship-tactical';
-import { dockingCue, flipCue, flipProgress, flipShot } from '~/engine/ship-transit';
+import { rings } from '~/engine/ship-tactical';
+import { dockingCue, flipCue, flipProgress, flipShot, turnProfile } from '~/engine/ship-transit';
 import type { shipView, TacticalPerspective } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { formatDistance, formatJd } from '~/lib/astro/format';
 import { DRIVE_SETTINGS } from '~/lib/flight/controls';
-import { TANK_CAPACITY } from '~/lib/flight/fuel';
+import { burnDeltaV, TANK_CAPACITY } from '~/lib/flight/fuel';
 import type { Course } from '~/lib/flight/navigation';
 import { playhead } from '~/lib/flight/playback';
 import { destinations } from '~/lib/flight/reach';
 import { reserve } from '~/lib/flight/route';
 import { phaseAt, type Phase } from '~/lib/flight/simulation';
+import { LocalOrbits } from './LocalOrbits';
 import { CoursePlot } from './CoursePlot';
 import { NavigationTelemetry, StationOrbit } from './NavigationTelemetry';
 import { SpeedView } from './SpeedView';
@@ -27,6 +28,7 @@ import './ship-mobile.css';
 import './rendezvous.css';
 import './viewport.css';
 import './navigation.css';
+import './local.css';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
@@ -119,7 +121,10 @@ export function ShipDeck() {
   const radial = createMemo(() => snapshot()?.destination?.radial ?? 0);
   const targetRange = () => formatDistance((s().destination?.range ?? s().range) / AU_KM);
   const solar = () => mode() === 'solar' && !fallback();
-  const overhead = () => tactical() || solar();
+  const localView = () => mode() === 'local' && !fallback();
+  const [host, setHost] = createSignal('');
+  const overhead = () => tactical() || localView() || solar();
+  const consoleClock = () => tactical() || solar() || speedView() || courseView();
   const speedView = () => mode() === 'speed';
   const speedReference = () => referenceFrame(s(), reference());
   const frameName = () => referenceName(s(), speedReference());
@@ -146,6 +151,36 @@ export function ShipDeck() {
   let current: DeckStatus;
   let atMs = 0;
   let updated = false;
+  const trim = () => Math.hypot(s().motion.yawTorque, s().motion.pitchTorque) > 0.005;
+  const phaseLabel = () => (s().motion.jets ? (phase() === 'accelerating' ? 'Undocking' : 'Docking') : phases[phase()]);
+  const maneuver = createMemo(() => {
+    const status = snapshot();
+    const c = status?.course;
+    if (!status || !c || planning() || phase() === 'waiting' || phase() === 'arrived') return;
+    if (phase() === 'flipping') {
+      const turn = turnProfile(flipProgress(c, status.state.elapsed));
+      return {
+        label: turn.torque === 0 ? 'Free rotation' : turn.torque > 0 ? 'RCS · Turn' : 'RCS · Arrest',
+        value: Math.round(flipShot(c).angle * turn.fraction) + '°',
+      };
+    }
+    if (status.motion.jets && status.local)
+      return {
+        label: phase() === 'accelerating' ? 'RCS · Release' : 'RCS · Dock',
+        value: (status.local.speed * 1000).toFixed(1) + ' m/s',
+      };
+    const spent = burnDeltaV(c, status.state.elapsed);
+    const braking = phase() === 'braking';
+    return {
+      label:
+        phase() === 'coasting'
+          ? trim()
+            ? 'Trim · Δv used'
+            : 'Coast · Δv used'
+          : status.burn.toFixed(2) + ' G · Δv' + (braking ? ' left' : ''),
+      value: (braking ? c.deltaV - spent : spent).toFixed(2) + ' km/s',
+    };
+  });
   function shotLabel(course: Course) {
     const { local, burn, state } = s();
     if (local && local.range < 10 && phase() !== 'waiting') {
@@ -153,6 +188,7 @@ export function ShipDeck() {
       const speed = (local.speed * 1000).toFixed(local.speed < 0.01 ? 1 : 0) + ' m/s';
       return local.port.name + ' · ' + (phase() === 'arrived' ? 'Clamped' : gap + ' · ' + speed);
     }
+    if (phase() === 'coasting' && trim()) return 'Cold gas · Track trim';
     return burn > 0 ? burn.toFixed(2) + ' G' : nextEvent(course, phase(), state.elapsed);
   }
   function publish() {
@@ -210,6 +246,7 @@ export function ShipDeck() {
       active !== 'speed' &&
       !courseView() &&
       view?.render(current, dt, active === 'course' ? 'ship' : active, {
+        host: host(),
         linear: linear(),
         orbits: orbits(),
         labels: navigating() ? layers.navigation.destination : labels(),
@@ -253,7 +290,16 @@ export function ShipDeck() {
     session.nav.plan(target, drive, coast);
     refresh();
   }
+  function focusHost(id: string) {
+    setHost(id);
+    view?.localScale(false);
+    wake();
+  }
   function select(id: string) {
+    if (localView()) {
+      focusHost(id);
+      return;
+    }
     if (navigating() && (parked() || docked()) && id !== s().reference) {
       settle();
       plan(id);
@@ -347,6 +393,7 @@ export function ShipDeck() {
     atMs = now;
     last = 0;
     setReference(undefined);
+    setHost('');
     setRendezvous(false);
     setLinear(false);
     setOrbits(true);
@@ -419,7 +466,7 @@ export function ShipDeck() {
         else if (cinematic()) camera('ship');
         else if (inspecting() && !preview()) dismissRendezvous();
         else if (preview() || (planning() && s().phase !== 'parked')) cancel();
-        else camera(solar() ? 'tactical' : tactical() ? 'navigation' : 'ship');
+        else camera(solar() ? 'local' : localView() ? 'tactical' : tactical() ? 'navigation' : 'ship');
       }
       if (
         event.code === 'Space' &&
@@ -465,6 +512,7 @@ export function ShipDeck() {
       data-speed={speedView()}
       data-overhead={overhead()}
       data-solar={solar()}
+      data-local={localView()}
       data-cinematic={cinematic()}
       data-navigation={navigating()}
       data-rendezvous={inspecting()}
@@ -491,16 +539,21 @@ export function ShipDeck() {
         tabindex="0"
         aria-label={
           solar()
-            ? 'Inner Solar view. Drag to rotate, zoom in for Tactical, or select a reachable planet.'
-            : tactical()
-              ? 'Tactical view of Vega. Drag to orbit or choose a perspective. Tap a reachable contact to plot a rendezvous. Zoom in or tap the center for Navigation. Zoom out for Inner Solar.'
-              : navigating()
-                ? 'Navigation. Drag to look around or select a destination. Zoom in for Ship or out for Tactical.'
-                : 'Vega in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Navigation.'
+            ? 'Inner Solar view. Drag to rotate, zoom in for Local orbits, or select a reachable planet.'
+            : localView()
+              ? 'Local orbits. Select a body, drag to rotate, zoom in for Tactical or out for Inner Solar.'
+              : tactical()
+                ? 'Tactical view of Vega. Drag to orbit or choose a perspective. Tap a reachable contact to plot a rendezvous. Zoom in or tap the center for Navigation. Zoom out for Local orbits.'
+                : navigating()
+                  ? 'Navigation. Drag to look around or select a destination. Zoom in for Ship or out for Tactical.'
+                  : 'Vega in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Navigation.'
         }
       />
       <div class="sd-window" ref={(el) => (frame = el)}>
         <canvas class="sd-scope" ref={(el) => (scope = el)} aria-hidden="true" />
+        <Show when={snapshot() && localView()}>
+          <LocalOrbits status={s()} host={host()} focus={focusHost} />
+        </Show>
         <Show when={snapshot() && navigating()}>
           <NavigationTelemetry status={s()} />
         </Show>
@@ -555,13 +608,14 @@ export function ShipDeck() {
         </Show>
         <Show when={snapshot() && cinematic() && !planning() && s().course}>
           {(course) => {
-            const progress = () => smooth(flipProgress(course(), s().state.elapsed));
+            const turn = () => turnProfile(flipProgress(course(), s().state.elapsed));
+            const progress = () => turn().fraction;
             const degrees = () => flipShot(course()).angle;
             return (
               <div class="sd-shot" data-turn={phase() === 'flipping'}>
                 <span class="sd-film">
                   <Glyph name="camera" size={14} />
-                  {s().motion.translation > 0
+                  {s().motion.translation > 0 || s().motion.jets
                     ? phase() === 'accelerating'
                       ? 'Undocking'
                       : 'Docking'
@@ -574,7 +628,13 @@ export function ShipDeck() {
                   <span>
                     {Math.round(degrees() * progress())}° / {Math.round(degrees())}°
                   </span>
-                  <small>Cold gas · {progress() < 0.5 ? 'Turn' : 'Arrest'}</small>
+                  <small>
+                    {turn().torque === 0
+                      ? 'Free rotation'
+                      : turn().torque > 0
+                        ? 'Cold gas · Turn'
+                        : 'Cold gas · Arrest'}
+                  </small>
                 </Show>
               </div>
             );
@@ -598,7 +658,7 @@ export function ShipDeck() {
                 ? 'Preview'
                 : phase() === 'parked' || (planning() && phase() === 'arrived')
                   ? s().local?.port.name
-                  : phases[phase()]}
+                  : phaseLabel()}
             </span>
           </div>
           <div class="sd-data">
@@ -621,6 +681,18 @@ export function ShipDeck() {
               </span>{' '}
               {percent(s().fuel)}
             </div>
+            <Show when={!speedView() && !courseView() && maneuver()}>
+              {(reading) => (
+                <div
+                  class="sd-thrust"
+                  data-burning={s().burn > 0}
+                  title="Engine Δv counts thrust. Relative speed also changes with gravity and orbital motion."
+                >
+                  <small>{reading().label}</small>
+                  {reading().value}
+                </div>
+              )}
+            </Show>
           </div>
         </header>
         <div class="sd-modes" role="group" aria-label="Camera">
@@ -641,6 +713,14 @@ export function ShipDeck() {
             </button>
             <button aria-pressed={tactical() ? 'true' : 'false'} onClick={() => camera('tactical')}>
               <Glyph name="radar" size={16} /> Tactical
+            </button>
+            <button
+              aria-label="Local orbits"
+              title="Local orbits"
+              aria-pressed={localView() ? 'true' : 'false'}
+              onClick={() => camera('local')}
+            >
+              <Glyph name="layers" size={16} /> Local
             </button>
             <button aria-label="Inner Solar" aria-pressed={solar() ? 'true' : 'false'} onClick={() => camera('solar')}>
               <Glyph name="orbit" size={16} />
@@ -674,7 +754,7 @@ export function ShipDeck() {
             <Glyph name={focused() ? 'collapse' : 'expand'} size={17} />
           </button>
         </div>
-        <Show when={!overhead() && !speedView() && !courseView()}>
+        <Show when={!consoleClock()}>
           <FlightTime
             status={s()}
             preview={preview()}
@@ -692,12 +772,18 @@ export function ShipDeck() {
               <Glyph name="minus" />
             </button>
             <button
-              aria-label={solar() ? 'Fit inner planets' : 'Recenter ship'}
-              title={solar() ? 'Fit inner planets' : 'Recenter ship'}
+              aria-label={solar() ? 'Fit inner planets' : localView() ? 'Fit station ring' : 'Recenter ship'}
+              title={solar() ? 'Fit inner planets' : localView() ? 'Fit station ring' : 'Recenter ship'}
               onClick={() => view?.reset()}
             >
               <Glyph name="focus" />
             </button>
+            <Show when={localView()}>
+              <div class="sd-projection" role="group" aria-label="Local scale">
+                <button onClick={() => view?.localScale(false)}>Stations</button>
+                <button onClick={() => view?.localScale(true)}>System</button>
+              </div>
+            </Show>
             <Show when={solar()}>
               <div class="sd-projection" role="group" aria-label="Solar overlays">
                 <button
@@ -979,7 +1065,7 @@ export function ShipDeck() {
             </div>
             <div class="sd-settings">
               <div>
-                <label for="sd-drive">Drive limit</label>
+                <label for="sd-drive">Drive thrust</label>
                 <select
                   id="sd-drive"
                   value={s().drive}
@@ -1075,7 +1161,7 @@ export function ShipDeck() {
                 fallback={
                   <div class="sd-progress" style={{ '--percent': playhead(course(), s().state.elapsed) * 100 + '%' }}>
                     <div>
-                      <strong>{phases[phase()]}</strong> {nextEvent(course(), phase(), s().state.elapsed)}
+                      <strong>{phaseLabel()}</strong> {nextEvent(course(), phase(), s().state.elapsed)}
                       <b>{duration(course().arrival - s().state.elapsed)} left</b>
                     </div>
                     <input
@@ -1119,7 +1205,7 @@ export function ShipDeck() {
             )}
           </Show>
           <div class="sd-actions">
-            <Show when={(parked() || docked()) && (overhead() || speedView() || courseView())}>
+            <Show when={(parked() || docked()) && consoleClock()}>
               <button class="sd-secondary" aria-label={s().paused ? 'Run orbit' : 'Pause orbit'} onClick={toggleOrbit}>
                 {s().paused ? <PlayIcon /> : <PauseIcon />} Orbit
               </button>
@@ -1153,7 +1239,7 @@ export function ShipDeck() {
               </button>
             </Show>
             <Show when={!s().planning && !docked() && !parked()}>
-              <Show when={overhead() || speedView() || courseView()}>
+              <Show when={consoleClock()}>
                 <RateSelect value={s().rate} change={setRate} />
               </Show>
               <button class="sd-secondary" onClick={pause}>
