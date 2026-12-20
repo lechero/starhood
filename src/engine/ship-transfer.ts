@@ -9,7 +9,7 @@ import { motionAt, velocityAngles } from './ship-speed';
 import { screenDirection } from './ship-transit';
 
 export const transferDistances = [100000, 1000000, 0.1 * AU_KM, AU_KM, 10 * AU_KM];
-export type TransferLayers = { tracks: boolean; assist?: AssistSettings };
+export type TransferLayers = { tracks: boolean; vectors?: boolean; assist?: AssistSettings };
 
 // Use exactly the translating frame of the sampled trajectory, including
 // during planning. Once moored, the local orbit becomes the current track.

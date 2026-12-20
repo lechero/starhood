@@ -1,5 +1,6 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import { norm, sampleCourse, stationOrbitAt, stationRadius, type Course } from '../lib/flight/navigation';
+import { portState, PORT_SECONDS } from '../lib/flight/terminal';
 import { Propagator, subtract } from '../lib/flight/propagator';
 
 // null identifies the launch yard in the ecliptic. Undefined means that a
@@ -27,6 +28,14 @@ export function berthState(
 ) {
   // The pre-burn waypoints already follow this berth through any wait.
   if (id === c.origin && elapsed <= c.departure) return sampleCourse(c, elapsed);
+  const contact = id === c.origin ? c.ports?.release : c.ports?.capture;
+  if (
+    contact &&
+    elapsed >= c.departure &&
+    elapsed <= c.arrival &&
+    Math.abs(elapsed - contact.host.elapsed) <= PORT_SECONDS
+  )
+    return portState(contact, elapsed);
   let position: Vec3, orbitalVelocity: Vec3;
   if (slot !== null) {
     ({ position, orbitalVelocity } = stationOrbitAt(gravity, id, elapsed, hostPosition, slot));

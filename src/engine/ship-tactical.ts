@@ -185,6 +185,7 @@ function drawDial(
   status: DeckStatus,
   guides: number[],
   tracks: boolean,
+  vectors: boolean,
 ) {
   const { radius: r, angle } = dial;
   const small = r < 200;
@@ -251,10 +252,11 @@ function drawDial(
     ctx.setLineDash([]);
     for (let i = 0; i < 4; i++) line(angle + (i * Math.PI) / 2, d - 3, d + 3, ring.color);
   }
-  if (tracks) compass.push(...drawVelocity(ctx, dial, status, { x: 0, y: 0 }, dial.inner));
+  if (tracks && !vectors) compass.push(...drawVelocity(ctx, dial, status, { x: 0, y: 0 }, dial.inner));
 
   const nose = screenDirection(status.heading, status.motion.pitch, angle, dial.polar);
   const heading = Math.atan2(nose.x, -nose.y);
+  if (vectors || Math.hypot(nose.x, nose.y) < 0.04) return { heading, compass };
   ctx.save();
   ctx.rotate(heading);
   ctx.beginPath();
@@ -387,6 +389,7 @@ export function drawRangeScope(
   overlays: Omit<MapHit, 'id'>[] = [],
   distantPorts = false,
   tracks = true,
+  vectors = false,
 ) {
   const w = ctx.canvas.clientWidth,
     h = ctx.canvas.clientHeight;
@@ -394,7 +397,7 @@ export function drawRangeScope(
   ctx.textBaseline = 'middle';
   ctx.font = (dial.radius < 200 ? '10' : '12') + 'px "Geist Mono Variable",monospace';
   const guides = rangeGuides(dial);
-  const instrument = drawDial(ctx, dial, s, guides, tracks);
+  const instrument = drawDial(ctx, dial, s, guides, tracks, vectors);
   const { heading, compass } = instrument;
   const future = tracks ? courseTrack(ctx, s, dial) : undefined;
   const milestones =

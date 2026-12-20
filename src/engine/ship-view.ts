@@ -56,6 +56,7 @@ import { bearingDial, drawProximity, type ProximityMark } from './ship-navigatio
 import { OrbitInput } from './camera';
 import { canPlotContact, mapHit, type MapHit } from './ship-rendezvous';
 import { eclipticGrid, maneuverJets } from './ship-effects';
+import { drawFlightVectors } from './ship-vectors';
 import { CameraHandoff, flipShot, hullPose, shipOrbit, TransitCamera } from './ship-transit';
 import { makeStation, stationScale } from './orbital-station';
 import type { InteriorFrame } from './aurora/interior/view';
@@ -400,7 +401,7 @@ export function shipView(
   function chartOverlays() {
     const box = scope.getBoundingClientRect();
     const controls = frame.parentElement!.querySelectorAll(
-      '.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous',
+      '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous',
     );
     return Array.from(controls, (control) => {
       const rect = control.getBoundingClientRect();
@@ -509,6 +510,7 @@ export function shipView(
         rendezvous: boolean;
         systems: Distribution;
         tracks: boolean;
+        vectors?: string;
         assist?: AssistSettings;
         flights: Flights;
         watch?: Watch;
@@ -675,7 +677,7 @@ export function shipView(
       let r = distance * fit;
       // Keep the hull's true pitch at every scale.
       const capture = dockFit * (1 - blend);
-      hullPose(heading, s.motion.pitch, ship.quaternion);
+      ship.quaternion.copy(s.motion.pose);
       illuminate(aurora.hull.material, layers.systems);
       craft.update(layers.flights, 1 - blend);
       drill.update(layers.exercise?.play, dockFit > 0);
@@ -715,8 +717,11 @@ export function shipView(
       const yard = berth && dockFit ? stationScale(berth.port) : 0;
       const yardSize = dockFit * Math.min(1, yard / 5.6);
       const berthFrame = yardSize * smooth(Math.max(0, Math.min(1, (distance - 0.48) / 0.52)));
+      // Wide, short displays leave little height above the controls.
+      // Keep the entire docked pair visible at the standard zoom stop.
+      const landscape = smooth(Math.max(0, Math.min(1, (600 - h) / 200))) * Math.min(1, fw / fh);
       const stationFit = (frame: number) =>
-        fit * (1 + (0.14 + 0.13 * portrait) * approach + frame * (1.08 + 0.6 * portrait));
+        fit * (1 + (0.14 + 0.13 * portrait) * approach + frame * (1.08 + 0.6 * portrait + 1.35 * landscape));
       const zoom = berthZoom(distance, berthFrame) * (1 - film) + filmDistance * film;
       const tilt = smooth(Math.min(1, polar / 0.9));
       const compose = capture * (film + (1 - film) * tilt);
@@ -806,12 +811,20 @@ export function shipView(
         // Outside the docking sequence use the live station bearing.
         // Steer the final visual approach along the capture arm.
         const direction = station.mesh.position.set(0, 1, 0).applyQuaternion(berthing);
-        if (berth.range > 1) {
-          turn.setFromUnitVectors(direction, to.fromArray(berth.offset).normalize());
-          direction.applyQuaternion(horizon.identity().slerp(turn, smooth(Math.min(1, (berth.range - 1) / 8))));
+        if (flight?.ports) {
+          // The integrated RCS trajectory now ends on the arm. Translate
+          // from the contact point by the actual station offset.
+          direction.multiplyScalar((22 - (22 * scale) / metresPerUnit) / 360);
+          if (metres > 0)
+            direction.addScaledVector(to.fromArray(berth.offset).normalize(), gap / (360 * metresPerUnit));
+        } else {
+          if (berth.range > 1) {
+            turn.setFromUnitVectors(direction, to.fromArray(berth.offset).normalize());
+            direction.applyQuaternion(horizon.identity().slerp(turn, smooth(Math.min(1, (berth.range - 1) / 8))));
+          }
+          // The end of the capture arm starts 22 m from its origin.
+          direction.multiplyScalar((22 + (gap - 22 * scale) / metresPerUnit) / 360);
         }
-        // The end of the capture arm starts 22 m from its origin.
-        direction.multiplyScalar((22 + (gap - 22 * scale) / metresPerUnit) / 360);
       }
       fleet.update(
         local,
@@ -826,27 +839,35 @@ export function shipView(
       const orbital = chartWeight - solarWeight;
       const weight = Math.max(tacticalWeight, orbital, solarWeight) * (1 - detail);
       const opacity = smooth(Math.max(0, (weight - 0.54) / 0.46));
-      scope.style.opacity = String(opacity);
+      const vectors = layers.vectors && !detail && !watch && !layers.exercise;
+      scope.style.opacity = String(vectors ? 1 : opacity);
       beacon.style.opacity = String(1 - smooth(Math.min(1, blend * 3)));
       hits = [];
-      if (opacity > 0) {
-        const ctx = scopeContext(scope, pixelRatio);
+      const ctx = opacity > 0 || vectors ? scopeContext(scope, pixelRatio) : null;
+      if (ctx && opacity > 0) {
         const overlays = chartOverlays();
         ctx.save();
+        if (vectors) ctx.globalAlpha = opacity;
         if (tacticalWeight > 0.5) {
           // A continuous zoom inside Tactical crossfades the formation
           // bearings and equipment rings, even when held between stops.
           if (closeWeight > 0) {
-            ctx.globalAlpha = 1 - formation.blend;
-            hits = drawProximity(ctx, s, azimuth, polar, overlays, labels, closeContacts(s));
+            ctx.globalAlpha = (1 - formation.blend) * (vectors ? opacity : 1);
+            hits = drawProximity(ctx, s, azimuth, polar, overlays, labels, closeContacts(s), !!vectors);
           }
           if (rangeWeight > 0) {
-            ctx.globalAlpha = formation.blend;
-            const markers = drawRangeScope(ctx, dial, s, overlays, layers.distantPorts, layers.tracks);
+            ctx.globalAlpha = formation.blend * (vectors ? opacity : 1);
+            const markers = drawRangeScope(ctx, dial, s, overlays, layers.distantPorts, layers.tracks, !!vectors);
             if (formation.blend >= 0.5) hits = markers;
           }
         } else if (orbital > 0.5 && local)
-          hits = drawLocal(ctx, local, s, { tracks: layers.tracks, assist: layers.assist }, overlays);
+          hits = drawLocal(
+            ctx,
+            local,
+            s,
+            { tracks: layers.tracks, assist: layers.assist, vectors: !!vectors },
+            overlays,
+          );
         else if (solar) {
           hits = drawSolar(ctx, solar, s, orbits, labels, layers.belt, overlays).filter(({ id }) =>
             canPlotContact(s, id),
@@ -860,6 +881,21 @@ export function shipView(
           hits.push({ id: 'aurora', x: center.x, y: center.y, w: 44, h: 44 });
         }
         ctx.restore();
+      }
+      if (ctx && vectors && layers.vectors) {
+        const origin = ship.position.clone().project(camera);
+        const x = ((origin.x + 1) * w) / 2 - frame.offsetLeft - scope.offsetLeft - scope.clientWidth / 2;
+        const y = ((1 - origin.y) * h) / 2 - frame.offsetTop - scope.offsetTop - scope.clientHeight / 2;
+        const length = Math.min(scope.clientWidth, scope.clientHeight);
+        drawFlightVectors(
+          ctx,
+          s,
+          layers.vectors,
+          camera,
+          x,
+          y,
+          Math.min(length * 0.34, Math.max(58, (145 * focal * ship.scale.x) / r)),
+        );
       }
       if (next === 'tactical' || next === 'navigation' || next === 'solar') {
         const radius =

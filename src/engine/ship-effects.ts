@@ -82,10 +82,13 @@ export const outlets = [-1, 1].flatMap((end) =>
 export function gasDemand(motion: ShipMotion, nozzle: (typeof outlets)[number]) {
   const { end, side, vertical } = nozzle;
   if (nozzle.axial) return Math.max(0, side * (motion.jets?.[0] ?? 0)) * 0.5;
+  // Opposite vertical forces on port/starboard form a roll couple.
+  // Sum before selecting a nozzle so translation and rotation coexist.
+  const roll = Math.sign(nozzle.position[1]) * motion.rollTorque;
   const exhaust = vertical
-    ? (motion.jets?.[2] ?? 0) - end * motion.pitchTorque
+    ? (motion.jets?.[2] ?? 0) - end * motion.pitchTorque - roll
     : (motion.jets?.[1] ?? motion.translation) - end * motion.yawTorque;
-  return Math.min(1, Math.max(0, side * exhaust)) * (vertical ? 0.5 : 1);
+  return Math.max(0, side * exhaust) * (vertical ? 0.5 : 1);
 }
 
 // A camera-facing section through the expanding jet. The mouth stays
@@ -203,7 +206,7 @@ export function maneuverJets(ship: Group, engines: number[]) {
       const phase = motion.pulse;
       const puff = reduced ? 1 : 0.34 + 0.66 * MathUtils.smoothstep(Math.sin(phase * Math.PI * 2), -0.9, 0.53);
       for (const [i, mesh] of gas.entries()) {
-        const power = gasDemand(motion, outlets[i]) * puff * gain;
+        const power = Math.min(1, gasDemand(motion, outlets[i])) * puff * gain;
         mesh.visible = power > 0.003;
         mesh.material.uniforms.power.value = power;
         mesh.material.uniforms.phase.value = reduced ? 0 : phase;

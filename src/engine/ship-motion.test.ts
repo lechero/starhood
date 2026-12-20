@@ -119,7 +119,7 @@ it.each(['moon', 'mars', 'venus', 'legacy'])('rehearses a smooth departure, turn
   for (let i = 0; i < 4500; i++) {
     ship.sync();
     const s = ports.snapshot(nav.snapshot());
-    hullPose(s.heading, s.motion.pitch, q);
+    q.copy(s.motion.pose);
     if (i) largest = Math.max(largest, prev.angleTo(q));
     prev.copy(q);
     if (s.motion.translation > 0.9) pushing.add(s.phase);
@@ -127,7 +127,10 @@ it.each(['moon', 'mars', 'venus', 'legacy'])('rehearses a smooth departure, turn
       expect(s.motion.drive).toBe(0);
       if (s.motion.translation > 0.1) {
         const world = new Vector3(...s.motion.jets).applyQuaternion(q);
-        const thrust = s.phase === 'accelerating' ? c.outbound : c.inbound;
+        const thrust =
+          s.phase === 'accelerating'
+            ? (c.ports?.release?.outward ?? c.outbound)
+            : (c.ports?.capture.outward ?? c.inbound);
         expect(world.normalize().dot(new Vector3(...thrust).normalize())).toBeCloseTo(-1, 7);
       }
     }

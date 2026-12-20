@@ -1,9 +1,9 @@
-import { PORT_ACCEL, terminalTime } from './terminal';
+import { PORT_ACCEL, PORT_SECONDS, terminalTime } from './terminal';
 import { norm, type Course } from './navigation';
 import { playback, secondsAt } from './playback';
 
 export const shipRates = [0, 1, 10, 60, 600, 3600, 18000, 86400, 4320000] as const;
-export const cinematicTiming = { release: 8, turn: 6, flip: 10, capture: 12 };
+export const cinematicTiming = { release: 8, turn: 6, burn: 5, flip: 10, capture: 12 };
 
 // Preserve the length and midpoint of each Auto burn, but leave enough
 // frames to see the yard fall away and the station close in. Work in the
@@ -78,12 +78,21 @@ function timing(c: Course) {
     into = ramp(false);
   // Cinematic flights linger on the maneuvers. Mapping absolute
   // time both ways avoids dropping the rest of a frame at any boundary.
+  // Frame every drive change on the actual switch instant. A fixed
+  // shoulder alone can swallow a short counterburn at high drive settings.
+  const cue = (t: number) => ease(secondsAt(c, t), 'expand');
+  const release = c.ports?.release ? cue(c.departure + PORT_SECONDS / 2) : launch + out.start;
+  const ignition = c.ports?.release ? cue(c.departure + PORT_SECONDS) : launch + shoulder;
+  const capture = c.ports ? cue(c.arrival - PORT_SECONDS) : total - shoulder;
+  const final = c.ports ? cue(c.arrival - PORT_SECONDS / 2) : total - into.start;
   const beats = [
-    [launch, out.start, cinematicTiming.release],
-    [launch + out.start, shoulder - out.start, cinematicTiming.turn],
+    [launch, release - launch, cinematicTiming.release],
+    [release, ignition - release, cinematicTiming.turn],
+    [ignition, c.ports?.release ? cue(c.cutoff) - ignition : 0, cinematicTiming.burn],
     [flip, brake - flip, cinematicTiming.flip],
-    [total - shoulder, shoulder - into.start, cinematicTiming.turn],
-    [total - into.start, into.start, cinematicTiming.capture],
+    [brake, c.ports ? capture - brake : 0, cinematicTiming.burn],
+    [capture, final - capture, cinematicTiming.turn],
+    [final, total - final, cinematicTiming.capture],
   ];
   function stretch(t: number, inverse: boolean) {
     let shift = 0;

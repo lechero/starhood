@@ -5,7 +5,8 @@ import { holdAt } from './intercept';
 import { Attitude } from './attitude';
 import { afterStop, changeRefuel, legIndexAt, matchesDeparture, onwardOrder, type Leg } from './route';
 import { TANK_CAPACITY, fuelAt } from './fuel';
-import { PORT_ACCEL, portThrust } from './terminal';
+import { thrustAt } from './terminal';
+import { coursePose } from './steering';
 import { G, launchable } from './controls';
 import { type Course, type Order, norm, sampleCourse, stationAt, stationOrbitAt, stationRadius } from './navigation';
 import { Propagator, type State, subtract } from './propagator';
@@ -22,16 +23,11 @@ export function phaseAt(c: Course, t: number): Phase {
 }
 
 export function orient(attitude: Attitude, c: Course, t: number) {
-  const turn = Math.min(1, Math.max(0, (t - c.flip) / (c.brake - c.flip)));
-  attitude.turn(c.outbound, c.inbound, turn * turn * (3 - 2 * turn));
+  coursePose(c, t, attitude.orientation);
 }
 
 export function driveAt(course: Course, elapsed: number) {
-  if (portThrust(course, elapsed)) return PORT_ACCEL / G;
-  const phase = phaseAt(course, elapsed);
-  if (phase === 'accelerating') return norm(course.outbound) / G;
-  if (phase === 'braking') return norm(course.inbound) / G;
-  return 0;
+  return norm(thrustAt(course, elapsed)) / G;
 }
 
 /** One simulation date for every ship. At automatic speed, respect the

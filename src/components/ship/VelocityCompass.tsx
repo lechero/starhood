@@ -1,6 +1,6 @@
 import { Repeat, Show, createMemo } from 'solid-js';
 import { bearing } from '~/engine/ship-navigation';
-import { motionAt, velocityAngles, isPort } from '~/engine/ship-speed';
+import { motionAt, velocityAngles, isPort, thrustCue } from '~/engine/ship-speed';
 import type { DeckStatus } from '~/engine/ship-ports';
 import { TAU } from '~/lib/astro/constants';
 
@@ -12,6 +12,9 @@ export function VelocityCompass(props: { status: DeckStatus; reference: string }
   const track = () => angles().track;
   const elevation = () => angles().elevation;
   const bow = () => s().heading;
+  const thrust = createMemo(() => thrustCue(s()));
+  const tip = () => 78 * Math.cos(s().motion.pitch);
+
   const degrees = (rad: number) => 90 - (rad * 360) / TAU;
   // The stationary frame has no bearing. Show the shared orbit in the
   // host's frame instead. Slot 0 and slot 2 form a circular orbit basis.
@@ -32,7 +35,7 @@ export function VelocityCompass(props: { status: DeckStatus; reference: string }
           aria-label={
             matched()
               ? 'Aurora and station moving together around ' + orbit().host.name
-              : 'Relative velocity projected onto the ecliptic and bow heading'
+              : 'Velocity in cyan, bow in white and thrust in amber, projected onto the ecliptic'
           }
         >
           <circle r="95" fill="#051322" stroke="#203e59" />
@@ -62,11 +65,24 @@ export function VelocityCompass(props: { status: DeckStatus; reference: string }
             when={matched()}
             fallback={
               <>
-                <g transform={`rotate(${degrees(bow())})`}>
-                  <path d="M0 -19V-82" stroke="#ffba74" stroke-width="1.5" stroke-dasharray="3 4" />
-                  <path d="M-6 -86L0 -96 6 -86Z" fill="#ffba74" />
-                  <path d="M0 -15L9 10 0 6 -9 10Z" fill="#0d2940" stroke="#ffba74" stroke-width="1.7" />
-                </g>
+                <Show when={tip() > 4}>
+                  <g transform={`rotate(${degrees(bow())})`}>
+                    <path d={'M0 0V' + -tip()} stroke="#eef8ff" stroke-width="1.5" stroke-dasharray="3 4" />
+                    <path d="M-6 0L0 -10 6 0Z" transform={`translate(0 ${-tip()})`} fill="#eef8ff" />
+                    <path d="M0 -15L9 10 0 6 -9 10Z" fill="#0d2940" stroke="#eef8ff" stroke-width="1.7" />
+                  </g>
+                </Show>
+                <Show when={thrust().track !== null}>
+                  <g
+                    transform={`rotate(${degrees(thrust().track!)}) scale(1 ${Math.cos(thrust().elevation!)})`}
+                    fill="none"
+                    stroke="#ffb25d"
+                    stroke-width="3"
+                  >
+                    <path d="M0 -18V-60" stroke-dasharray={thrust().aim ? '4 4' : 'none'} />
+                    <path d="M-6 -54L0 -62 6 -54" />
+                  </g>
+                </Show>
                 <Show when={track() !== null}>
                   <g transform={`rotate(${degrees(track()!)})`}>
                     <path d={`M0 0V${-80 * Math.cos(elevation()!)}`} stroke="#77ebff" stroke-width="2.6" />

@@ -1,13 +1,9 @@
 import type { Vec3 } from '../lib/astro/kepler';
-import type { Course } from '../lib/flight/navigation';
+import { earthFrame, type Course } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import type { ShipStatus } from './ship-session';
 
-// The Moon and Earth move around the Sun together. Remove Earth's motion
-// at each sample for this pair only, just as in the Course plot.
-export function earthFrame(course: Course) {
-  return [course.origin, course.target].every((id) => id === 'earth' || id === 'moon');
-}
+export { earthFrame };
 
 function frame(course: Course, ship: Vec3, earth: Vec3) {
   const local = earthFrame(course);

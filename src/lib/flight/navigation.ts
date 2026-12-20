@@ -4,7 +4,17 @@ import type { Vec3 } from '../astro/kepler';
 import type { Body, StarSystem } from '../astro/types';
 import { G, MAX_THRUST, launchable } from './controls';
 import { type MassProfile, TANK_CAPACITY, availableDeltaV, propellant } from './fuel';
-import { PORT_ACCEL, PORT_IMPULSE, impulse as burnImpulse, terminalTime, type PortArcs } from './terminal';
+import {
+  portAcceleration,
+  portFrame,
+  type PortFrames,
+  thrustAt,
+  PORT_IMPULSE,
+  PORT_SECONDS,
+  impulse as burnImpulse,
+  terminalTime,
+  type PortArcs,
+} from './terminal';
 import { Propagator, type StepCache, type State, subtract } from './propagator';
 
 export interface Order {
@@ -33,6 +43,7 @@ export type Waypoint = Pick<State, 'elapsed' | 'position' | 'velocity'>;
 
 export interface Course {
   portArcs?: PortArcs;
+  ports?: PortFrames;
   mass?: MassProfile;
   origin: string;
   target: string;
@@ -49,6 +60,8 @@ export interface Course {
   outbound: Vec3;
   inbound: Vec3;
   samples: Waypoint[];
+  /** Free-fall acceleration at each fix for dense station flight playback. */
+  gravityPath?: Vec3[];
   /** Body paths at each sample, in the same inertial coordinates as the ship. */
   originPath: Vec3[];
   targetPath: Vec3[];
@@ -67,6 +80,12 @@ export interface Course {
     tangent: Vec3;
     rate: number;
   };
+}
+
+// The Earth-Moon plot translates with Earth. Other transfer plots
+// use the heliocentric frame. Both retain inertial ecliptic axes.
+export function earthFrame(course: Course) {
+  return [course.origin, course.target].every((id) => id === 'earth' || id === 'moon');
 }
 
 export type Result = { course: Course } | { error: string };
@@ -130,6 +149,7 @@ export function stationAt(gravity: Propagator, id: string, elapsed: number, from
 const coastSteps = 360;
 interface Schedule {
   portArcs?: PortArcs;
+  ports?: PortFrames;
   coastStep?: number;
   local?: boolean;
   cache: StepCache;
@@ -148,11 +168,12 @@ function halfArc(gravity: Propagator, start: State, times: Schedule, thrust: Vec
   let step = 4;
   const terminal = terminalTime(times.portArcs, direction === 1);
   const boundary = start.elapsed + direction * terminal;
+  const port = direction === 1 ? times.ports?.release : times.ports?.capture;
   const ends = terminal ? [boundary, cutoff, times.middle] : [cutoff, times.middle];
   for (const end of ends) {
     const powered = end !== times.middle;
     const atPort = terminal && end === boundary;
-    const acceleration = atPort ? scale(thrust, PORT_ACCEL / norm(thrust)) : thrust;
+    const acceleration = atPort ? portAcceleration(port?.outward ?? thrust) : thrust;
     const grid = !powered && times.coastStep;
     const max =
       grid || Math.abs(end - state.elapsed) / (atPort ? 32 : times.local ? (powered ? 16 : 30) : powered ? 40 : 175);
@@ -192,7 +213,7 @@ function solve(
   escape: Vec3,
   capture: Vec3,
   local = false,
-  fixed?: { acceleration: number; portArcs: PortArcs },
+  fixed?: { acceleration: number; portArcs: PortArcs; ports: PortFrames },
 ) {
   const cutoff = start.elapsed + first;
   const brake = end.elapsed - last;
@@ -223,13 +244,19 @@ function solve(
   let previous: number[] | undefined;
   let change: number[] = [];
   for (let i = 0; i < 18; i++) {
-    const outgoing: Vec3 = [impulse[0], impulse[1], impulse[2]];
-    const incoming: Vec3 = [impulse[3], impulse[4], impulse[5]];
+    let outgoing: Vec3 = [impulse[0], impulse[1], impulse[2]];
+    let incoming: Vec3 = [impulse[3], impulse[4], impulse[5]];
     if (fixed) {
       times.portArcs = fixed.portArcs;
+      times.ports = fixed.ports;
+      // The solve variables are the total impulse on each side. Remove
+      // the independent RCS vector before choosing the main engine's
+      // direction and on-time. Scalar propellant cost still includes both.
+      if (fixed.ports.release) outgoing = subtract(outgoing, scale(fixed.ports.release.outward, PORT_IMPULSE));
+      incoming = subtract(incoming, scale(fixed.ports.capture.outward, PORT_IMPULSE));
       const durationAtThrust = (v: Vec3, departing: boolean) => {
         const terminal = terminalTime(fixed.portArcs, departing);
-        const main = (norm(v) - (terminal ? PORT_IMPULSE : 0)) / fixed.acceleration;
+        const main = norm(v) / fixed.acceleration;
         return main > 0 ? main + terminal : 0;
       };
       // The impulse determines both direction and burn time. Keep the
@@ -297,6 +324,23 @@ export function interceptArcs(gravity: Propagator, start: State, end: State, dri
   };
 }
 
+function transferPorts(gravity: Propagator, order: Order, start: State, end: State, arcs: PortArcs): PortFrames {
+  const frame = (id: string, state: State) => {
+    const offset = 3 * gravity.layout.indexOf(id);
+    const hostAt = (elapsed: number) => {
+      const velocity = gravity.velocity(offset, elapsed);
+      return { elapsed, velocity, position: gravity.position(offset) };
+    };
+    const host = hostAt(state.elapsed);
+    const edge = hostAt(state.elapsed + (id === order.origin ? PORT_SECONDS : -PORT_SECONDS));
+    return portFrame(subtract(state.position, host.position), subtract(state.velocity, host.velocity), host, edge);
+  };
+  return {
+    release: arcs === 'both' ? frame(order.origin, start) : undefined,
+    capture: frame(order.target, end),
+  };
+}
+
 function attempt(gravity: Propagator, order: Order, start: State, wait: State[]): Course | null {
   const { origin, target, drive } = order;
   const limit = drive * G;
@@ -340,9 +384,11 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
   );
   let last = Math.max(15, (norm(subtract(add(mean, capture), end.velocity)) + 1) / limit);
   if (order.constantDrive) {
+    const portArcs = order.parkingPeriod || order.stationSlot !== undefined ? 'both' : 'arrival';
     const arcs = solve(gravity, start, end, first, last, escape, capture, false, {
       acceleration: limit,
-      portArcs: order.parkingPeriod || order.stationSlot !== undefined ? 'both' : 'arrival',
+      portArcs,
+      ports: transferPorts(gravity, order, start, end, portArcs),
     });
     return arcs && integrateCourse(gravity, order, start, wait, port, arcs.times, arcs.outbound, arcs.inbound);
   }
@@ -368,7 +414,7 @@ function attempt(gravity: Propagator, order: Order, start: State, wait: State[])
 export type StationBurns = Pick<
   Course,
   'portArcs' | 'departure' | 'arrival' | 'cutoff' | 'brake' | 'outbound' | 'inbound'
->;
+> & { lateral?: boolean };
 
 export function resumeStationCourse(gravity: Propagator, order: Order, burns: StationBurns) {
   const { departure } = burns;
@@ -411,6 +457,8 @@ export function resumeTransfer(gravity: Propagator, order: Order, burns: Station
       middle: (cutoff + brake) / 2,
       cache: new Map(),
       portArcs: burns.portArcs,
+      ports:
+        burns.lateral && burns.portArcs ? transferPorts(gravity, order, start, port.state, burns.portArcs) : undefined,
       coastStep: burns.portArcs ? (arrival - departure) / coastSteps : undefined,
     },
     outbound,
@@ -450,12 +498,14 @@ function integrateCourse(
   const originPath: Vec3[] = [];
   const targetPath: Vec3[] = [];
   const earthPath: Vec3[] = [];
+  const gravityPath: Vec3[] = [];
   let peakSpeed = 0;
   for (const point of samples) {
     gravity.seek(point.elapsed);
     originPath.push(gravity.position(source));
     targetPath.push(gravity.position(offset));
     earthPath.push(gravity.position(earth));
+    if (times.portArcs) gravityPath.push(gravity.accelerationAt(point.position, point.elapsed));
     peakSpeed = Math.max(peakSpeed, norm(point.velocity));
   }
   const deltaV =
@@ -463,6 +513,7 @@ function integrateCourse(
     burnImpulse(arrival - times.brake, norm(inbound), terminalTime(times.portArcs, false));
   return {
     ...(times.portArcs && { portArcs: times.portArcs }),
+    ...(times.ports && { ports: times.ports }),
     origin,
     target,
     drive,
@@ -478,6 +529,7 @@ function integrateCourse(
     originPath,
     targetPath,
     earthPath,
+    ...(times.portArcs && { gravityPath }),
     altitude: port.altitude,
     orbitSpeed: port.orbitSpeed,
     slot: port.slot,
@@ -523,6 +575,15 @@ export function planCourse(system: StarSystem, order: Order): Course {
   const gravity = new Propagator(system, epoch);
   const start = copy(state);
   const wait = [copy(start)];
+  // The launch yard is a maintained ecliptic orbit, just like the live
+  // parking clock. A free-falling ship would drift off the berth while
+  // waiting for a later window, invalidating its release position.
+  const yard = order.constantDrive && parkingPeriod && order.stationSlot === undefined;
+  const offset = gravity.layout.indexOf(origin) * 3;
+  gravity.seek(state.elapsed);
+  const radial = subtract(state.position, gravity.position(offset));
+  const radius = Math.hypot(radial[0], radial[1]);
+  const startAngle = Math.atan2(radial[1], radial[0]);
   let needed = Infinity;
   const windows = parkingPeriod || order.stationSlot !== undefined ? 8 : 1;
   for (let window = 0; window < windows; window++) {
@@ -547,6 +608,15 @@ export function planCourse(system: StarSystem, order: Order): Course {
           order.stationSlot,
         );
         Object.assign(start, next.state);
+      } else if (yard && parkingPeriod) {
+        const elapsed = Math.min(until, start.elapsed + parkingPeriod / 192);
+        const rate = TAU / parkingPeriod;
+        const angle = startAngle + (elapsed - state.elapsed) * rate;
+        const x = radius * Math.cos(angle),
+          y = radius * Math.sin(angle);
+        start.elapsed = elapsed;
+        start.velocity = add(gravity.velocity(offset, elapsed), [-y * rate, x * rate, 0]);
+        start.position = add(gravity.position(offset), [x, y, 0]);
       } else gravity.step(start, Math.min(20, until - start.elapsed));
       if (start.impact) break;
       if (start.elapsed === until || start.elapsed - wait.at(-1)!.elapsed >= period / 200) wait.push(copy(start));
@@ -579,6 +649,12 @@ export function sampleCourse(course: Course, elapsed: number): State {
   const t = Math.max(0, Math.min(1, (elapsed - a.elapsed) / dt));
   const position: Vec3 = [0, 0, 0];
   const velocity: Vec3 = [0, 0, 0];
+  // Every powered arc has a knot at each engine switch. Use the same
+  // one-sided thrust at both ends of this interval. This keeps the velocity
+  // derivative continuous through coast waypoints, but allows a real step
+  // in acceleration at ignition. Waits and fleet intercepts retain cubic data.
+  const g = course.gravityPath;
+  const thrust = g && a.elapsed >= course.departure ? thrustAt(course, a.elapsed + 0.5 * dt) : undefined;
   for (let i = 0; i < 3; i++) {
     const v = a.velocity[i];
     const w = b.velocity[i];
@@ -587,6 +663,16 @@ export function sampleCourse(course: Course, elapsed: number): State {
     const d = v + w - 2 * mean;
     position[i] = a.position[i] + dt * t * (v + t * (c + t * d));
     velocity[i] = v + t * (2 * c + 3 * t * d);
+    if (g && thrust) {
+      // Quintic Hermite correction and its analytical derivative. The
+      // double zeros preserve the integrated positions and velocities.
+      const left = 0.5 * dt * (g[lo][i] + thrust[i]) - c;
+      const right = 0.5 * dt * (g[hi][i] + thrust[i]) - c - 3 * d;
+      const u = t * (1 - t);
+      const blend = left + (right - left) * t;
+      position[i] += dt * u * u * blend;
+      velocity[i] += 2 * u * (1 - 2 * t) * blend + u * u * (right - left);
+    }
   }
   return { elapsed, position, velocity, impact: null };
 }

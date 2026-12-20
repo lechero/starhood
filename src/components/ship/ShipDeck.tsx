@@ -71,6 +71,7 @@ import { CoursePlot } from './CoursePlot';
 import { NavigationTelemetry, StationOrbit } from './NavigationTelemetry';
 import { SpeedView } from './SpeedView';
 import { FlightTime, RateSelect } from './FlightTime';
+import { FlightDynamics } from './FlightDynamics';
 import { beltSite } from '~/lib/flight/ship-belt';
 import type { MiningAction } from '~/lib/flight/ship-mining';
 import { MiningPanel } from './MiningPanel';
@@ -86,6 +87,7 @@ import './flight-deck.css';
 import './mining.css';
 import './interior.css';
 import './zoom.css';
+import './dynamics.css';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
@@ -156,6 +158,7 @@ export function ShipDeck() {
   const store = new ShipStore(setSaveError);
   const [mode, setMode] = createSignal<ShipCamera | 'course' | 'speed'>('ship');
   const [reference, setReference] = createSignal<string>();
+  const [dynamics, setDynamics] = createSignal(false);
   const [formation, setFormation] = createSignal(false);
   const [tracks, setTracks] = createSignal(true);
   const [assist, setAssist] = createSignal(defaultAssist);
@@ -264,7 +267,22 @@ export function ShipDeck() {
   const overhead = () => (tactical() && !formation()) || navigating() || solar();
   const consoleClock = () => speedView() || courseView();
   const speedView = () => mode() === 'speed';
-  const speedReference = () => (tactical() && tracks() ? flightVector(s()).frame : referenceFrame(s(), reference()));
+  const canShowDynamics = () =>
+    !consoleClock() &&
+    !focused() &&
+    !surface() &&
+    !fallback() &&
+    !watching() &&
+    !exercise() &&
+    !inside() &&
+    !facility();
+  const vectors = () => dynamics() && canShowDynamics();
+  const toggleDynamics = () => {
+    setDynamics(!dynamics());
+    wake();
+  };
+  const speedReference = () =>
+    tactical() && tracks() && !vectors() ? flightVector(s()).frame : referenceFrame(s(), reference());
   const frameName = () => referenceName(s(), speedReference());
   const speed = () => speedReading(motionAt(s(), speedReference()).speed);
   const courseView = () => (mode() === 'course' || (fallback() && !speedView())) && !!s().course;
@@ -508,6 +526,7 @@ export function ShipDeck() {
         stars: layers[closeMode()].stars,
         rendezvous: inspecting(),
         tracks: tracks(),
+        vectors: vectors() ? speedReference() : undefined,
         assist: panel() === 'assist' ? assist() : undefined,
         // The rehearsal uses a clear range without changing the live deck.
         systems: grid(),
@@ -733,6 +752,7 @@ export function ShipDeck() {
     atMs = now;
     last = 0;
     setReference(undefined);
+    setDynamics(false);
     setHost('');
     setSurface(false);
     setRendezvous(false);
@@ -825,7 +845,7 @@ export function ShipDeck() {
       if (systemsOpen() || resetDialog?.open || mineOpen() || facility() || inside() || watching() || exercise())
         return;
       if (
-        event.code === 'KeyF' &&
+        (event.code === 'KeyF' || (event.code === 'KeyD' && canShowDynamics())) &&
         !event.repeat &&
         !event.metaKey &&
         !event.ctrlKey &&
@@ -833,7 +853,8 @@ export function ShipDeck() {
         !(event.target instanceof HTMLElement && event.target.closest('input, select, textarea, [contenteditable]'))
       ) {
         event.preventDefault();
-        toggleFocus();
+        if (event.code === 'KeyD') toggleDynamics();
+        else toggleFocus();
       }
       if (event.key === 'Escape') {
         if (focused()) toggleFocus();
@@ -844,6 +865,7 @@ export function ShipDeck() {
           wake();
         } else if (detailsOpen()) setDetailsOpen(false);
         else if (consoleClock() && !fallback()) camera(returnView);
+        else if (vectors()) toggleDynamics();
         else if (surface()) {
           setSurface(false);
           wake();
@@ -899,6 +921,7 @@ export function ShipDeck() {
       data-watching={!!watching() || !!exercise()}
       data-aboard={!!inside() || !!facility()}
       data-menu={menuOpen()}
+      data-dynamics={vectors()}
       data-focus={focused()}
       data-folded={folded()}
       data-plan={!!snapshot() && planning()}
@@ -1308,6 +1331,32 @@ export function ShipDeck() {
             <Glyph name={focused() ? 'collapse' : 'expand'} size={17} />
           </button>
         </div>
+        <Show when={canShowDynamics()}>
+          <button
+            type="button"
+            class="sd-vectors"
+            aria-label="Flight dynamics"
+            aria-keyshortcuts="D"
+            title="Flight dynamics · Bow, thrust and relative velocity (D)"
+            aria-pressed={dynamics() ? 'true' : 'false'}
+            onClick={toggleDynamics}
+          >
+            <Glyph name="evade" size={15} />
+            <span>Dynamics</span>
+          </button>
+          <Show when={vectors()}>
+            <FlightDynamics
+              status={s()}
+              epoch={session.ship.epoch}
+              frame={speedReference()}
+              automatic={!reference() || reference() === 'auto' || reference() !== speedReference()}
+              select={(id) => {
+                setReference(id);
+                wake();
+              }}
+            />
+          </Show>
+        </Show>
         <Show when={!consoleClock()}>
           <FlightTime
             status={s()}
