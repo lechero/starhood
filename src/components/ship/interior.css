@@ -195,3 +195,10 @@
   .ai-plant-controls button {padding:4px;}
   .ai-info:has(.ai-plant-controls) p {display:none;}
 }
+.ai-info .ai-outfit {margin-top:9px;font-size:13px}
+.ai-facility .ai-strip:has(button:nth-child(5)) button {font-size:11px;padding-inline:2px}
+.sd .sd-flight-deck {overflow:auto;max-height:calc(100dvh - 200px)}
+@media(max-height:600px) {
+ .sd .sd-flight-deck {max-height:calc(100dvh - 118px)}
+}
+.ai-field [role=status] {margin-top:8px;color:var(--cyan);font:12px var(--font-mono)}

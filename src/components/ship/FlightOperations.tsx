@@ -3,12 +3,12 @@ import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { training, weapons, drillStage, drillDuration, exerciseTitle, type Exercise } from '~/engine/aurora/exercise';
 import { battery } from '~/engine/aurora/systems';
 import type { Distribution, Reading } from '~/lib/flight/aurora/grid';
+import { wingName } from '~/engine/capitals';
 import { OrbitInput } from '~/engine/camera';
 import type { Shot } from '~/engine/aurora/flight-camera';
 import { duration, flightStage, deckLoad, type Craft, type Flights, type Flight } from '~/engine/aurora/sortie';
 
 const shots: Shot[] = ['Track', 'Deck', 'Wide'];
-const craftNames = { eagles: 'Eagle wing', petrels: 'Petrel shuttles' };
 const groups: Craft[] = ['eagles', 'petrels'];
 
 function CircuitLoad(props: { row: Reading }) {
@@ -109,6 +109,7 @@ function Timeline(props: {
 
 type FlightProps = CameraProps & {
   craft: Craft;
+  refit: boolean;
   shot: Shot;
   flights: Flights;
   departing?: string;
@@ -127,7 +128,7 @@ export function FlightOperations(props: FlightProps) {
   const running = () => !finished() && !flight().paused;
   const load = createMemo(() => deckLoad(props.flights));
   const stage = createMemo(() => flightStage(props.craft, flight()));
-  const title = () => (props.craft === 'eagles' ? 'Eagle 01' : 'Petrel 01');
+  const title = () => (props.craft === 'eagles' ? wingName[props.grid.wing] + ' 01' : 'Petrel 01');
   const reset = useCamera(props, () => surface, toggle);
   function toggle() {
     if (props.departing) return;
@@ -161,7 +162,7 @@ export function FlightOperations(props: FlightProps) {
                 }}
               >
                 <Glyph name={c === 'eagles' ? 'ship' : 'rocket'} />
-                {craftNames[c]}
+                {c === 'eagles' ? wingName[props.grid.wing] + ' wing' : 'Petrel shuttles'}
               </button>
             )}
           </For>
@@ -169,10 +170,10 @@ export function FlightOperations(props: FlightProps) {
         <button
           class="fo-exit"
           onClick={() => props.exit()}
-          aria-label={props.departing ? 'Cancel departure' : 'Return to ship'}
+          aria-label={props.departing ? 'Cancel departure' : props.refit ? 'Return to hangar' : 'Return to ship'}
         >
           <Glyph name="close" />
-          <span>{props.departing ? 'Cancel departure' : 'Exit to ship'}</span>
+          <span>{props.departing ? 'Cancel departure' : props.refit ? 'Return to hangar' : 'Exit to ship'}</span>
         </button>
       </header>
       <div class="fo-desk">
@@ -240,7 +241,7 @@ export function FlightOperations(props: FlightProps) {
             <div role="status">
               <small>Departure hold · {props.departing}</small>
               <b>
-                {load().eagles}/8 Eagles · {load().petrels}/2 Petrels
+                {load().eagles}/8 fighters · {load().petrels}/2 Petrels
               </b>
               <p>Aurora departs when all craft are secured.</p>
             </div>

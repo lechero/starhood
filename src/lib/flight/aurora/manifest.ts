@@ -303,12 +303,12 @@ export const manifest = {
   ),
   eagles: spec(
     'Flight',
-    'Eagle elevators',
+    'Fighter elevators',
     'Port fighter bay',
     5,
     1,
     'flight',
-    'Moves folded Eagles between rail and recovery deck. The lift and catapult cycle adds 24 PU.',
+    'Moves fighters between rail and recovery deck. The lift and catapult cycle adds 24 PU.',
   ),
   petrels: spec(
     'Flight',

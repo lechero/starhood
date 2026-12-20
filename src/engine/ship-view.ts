@@ -618,7 +618,7 @@ export function shipView(
       const capture = dockFit * (1 - blend);
       hullPose(heading, s.motion.pitch, ship.quaternion);
       illuminate(aurora.hull.material, layers.systems);
-      craft.update(layers.flights, 1 - blend);
+      craft.update(layers.flights, 1 - blend, layers.systems.wing);
       drill.update(layers.exercise?.play, dockFit > 0);
       const exhaustLength = (42 + 36 * s.burn) * (1 + 0.3 * film);
       jets.fire(s.motion, 1 - 0.38 * blend, exhaustLength, reduced.matches);

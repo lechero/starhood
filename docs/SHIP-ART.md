@@ -59,6 +59,8 @@ The editable Three.js geometry lives in `src/engine/aurora/`. The hull builder s
 
 The station and approach distances convert metres into the existing 236-unit keel frame. The simulator retains its flight dynamics and magnetic gun range. The exposed bays, paint, flight choreography and firing effects are artistic choices. A navy commission on Living Sol lends this same ship (`src/lib/world/lent-identity.ts`).
 
+See [Karuzara and the Earth support fleet](KARUZARA.md) for the asteroid cutaway, synchronized jump field test, frigate inspections and fighter refits.
+
 ### Watching a launch or landing
 
 Open **Ship → Flight deck → Launch shuttles** or **Recall fighters**. The first watch starts with two Petrels on the apron, four Eagles on patrol, and four in reserve. The shuttles are an original Starhood utility transport design. Their orange bands, high cockpit, twin fins and pivoting engines distinguish them from the fighters.
@@ -76,7 +78,7 @@ From **Ship**, choose **Decks** or keep zooming in past the hull. Select a deck,
 
 - **Flight deck → Enter bridge** opens the command center directly. Choose **Captain’s view** to rehearse a plotted maneuver with the preview slider. The flight preview leaves the live course alone. Select another console to change seats, then click its screen or use the action in the directory.
 - The curved projection follows the current reference body. The overlay and console readings follow the current ship or preview. Helm opens navigation, Systems opens power management, and Communications shows the one-way light delay to the selected destination.
-- The B-deck bays and starboard auxiliary console control the same eight Eagles as the exterior. **Gunnery control** on D deck runs the exterior drill. All compartments link to the equipment grid. The jump core tests both banks on a virtual range.
+- The B-deck bays and starboard auxiliary console control the same eight fighters as the exterior. **Gunnery control** on D deck runs the exterior drill. All compartments link to the equipment grid. The jump core tests both banks on a virtual range.
 
 The [published schematics](https://frontierssaga.com/aurora-ship-schematics/) informed A deck, B deck and the station arrangement. The [bridge rendering](https://frontierssaga.com/aurora-bridge/) inspired the projection and instrument colors. The [author’s discussion of lower decks](https://frontierssaga.com/community/frontiers-saga-ship-designs/aurora-herself/paged/3/) guided the mix of spaces. C through H are original Starhood layouts. Horizontal sections follow the exterior hull. The cutaway enlarges some fittings for readability.
 

@@ -4,7 +4,7 @@ import { metresPerUnit } from './aurora/shell';
 import { explorerGeometry } from './aurora/fittings';
 import { auroraMaterial } from './aurora/mesh';
 import { makeStation, stationReference } from './orbital-station';
-import type { OrbitalContact, Detail } from './capitals';
+import type { OrbitalContact, Detail, FieldTest } from './capitals';
 import { inspectionPose, makeCapital } from './capital-model';
 import type { DeckStatus } from './ship-ports';
 import { shipOrbit } from './ship-transit';
@@ -17,7 +17,14 @@ import type { InteriorFrame } from './aurora/interior/view';
 // background while the user turns the model on the viewing table.
 export function stationView(
   canvas: HTMLCanvasElement,
-  read: () => { port: OrbitalContact; status: DeckStatus; detail: Detail; spin: boolean },
+  read: () => {
+    port: OrbitalContact;
+    status: DeckStatus;
+    detail: Detail;
+    spin: boolean;
+    track: boolean;
+    test: FieldTest;
+  },
   wake: () => void,
 ) {
   const scene = new Scene(),
@@ -56,7 +63,7 @@ export function stationView(
   };
   reset();
   const render: InteriorFrame = (renderer, dt, reduced) => {
-    const { port, status, detail, spin } = read();
+    const { port, status, detail, spin, track, test } = read();
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return false;
     const site = status.bodies.find((p) => p.body.id === port.id)!;
@@ -77,6 +84,7 @@ export function stationView(
       capital = undefined;
       reset();
     }
+    let animated = false;
     let distance: number,
       transitioning = false;
     const rotating = spin && 'hull' in port && detail === 'Hull';
@@ -86,8 +94,11 @@ export function stationView(
         capital.root.scale.setScalar(0.002);
         scene.add(capital.root);
       }
-      const [x, y, z, az, polar, span] = inspectionPose(port.hull, detail);
-      if (preset !== detail) {
+      const follow = track && detail === 'Bays' ? capital.duty : undefined;
+      const key = follow ? 'Track' : detail;
+      animated = capital.update(detail, dt, reduced && !follow, test);
+      const [x, y, z, az, polar, span] = follow ? [0, 0, 0, 0.59, 1.05, 0.59] : inspectionPose(port.hull, detail);
+      if (preset !== key) {
         capital.compare(detail === 'Scale');
         target.set(x, y, z);
         if (!preset || reduced || preset === 'Scale' || detail === 'Scale') {
@@ -101,11 +112,14 @@ export function stationView(
           input.zoomTo(1);
         }
         spinAngle = 0;
-        preset = detail;
+        preset = key;
       }
       if (rotating) spinAngle += dt * 0.23;
       const ease = reduced ? 1 : 1 - Math.exp(-7 * dt);
-      pivot.lerp(target, ease);
+      if (follow) {
+        target.copy(follow.position);
+        pivot.copy(target);
+      } else pivot.lerp(target, ease);
       range += (span - range) * ease;
       transitioning = Math.abs(span - range) > 0.02 || pivot.distanceToSquared(target) > 0.0001;
       distance = range * 0.002 * Math.max(1, 1.24 / camera.aspect);
@@ -140,6 +154,7 @@ export function stationView(
       distance = sphere.radius * Math.max(compare ? 2.67 : 3.42, 3.15 / camera.aspect);
     }
     const moving = input.update(reduced ? 10 : dt);
+    camera.near = capital ? Math.min(0.001, distance * 0.027) : 0.001;
     camera.updateProjectionMatrix();
     shipOrbit(input.azimuth + spinAngle, input.polar, camera.quaternion);
     distance *= input.distance;
@@ -164,7 +179,7 @@ export function stationView(
     renderer.setViewport(rect.left - base.left, base.bottom - rect.bottom, rect.width, rect.height);
     renderer.render(scene, camera);
     renderer.setViewport(0, 0, surface.clientWidth, surface.clientHeight);
-    return moving || transitioning || rotating;
+    return moving || transitioning || rotating || animated;
   };
   return {
     render,

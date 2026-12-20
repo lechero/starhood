@@ -3,7 +3,7 @@ import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { StationInspector } from './StationInspector';
 import { facilityKey, facilitiesFor } from '~/engine/facilities';
 import { localHost } from '~/engine/ship-local';
-import { capitals, fleetKey, fleetFor, type OrbitalContact } from '~/engine/capitals';
+import { capitals, fighters, wingName, fleetKey, fleetFor, type OrbitalContact } from '~/engine/capitals';
 import { orbitalPort } from '~/engine/ship-ports';
 import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
@@ -49,6 +49,7 @@ import {
   check,
   departureHold,
   distribute,
+  event,
   initialGrid,
   type Grid,
   type Hold,
@@ -165,6 +166,7 @@ export function ShipDeck() {
   const [folded, setFolded] = createSignal(false);
   const [panel, setPanel] = createSignal<false | 'view' | 'deck' | 'assist' | 'ranges'>(false);
   const earthFleet = fleetFor('earth');
+  const [refit, setRefit] = createSignal<OrbitalContact>();
   const [facility, setFacility] = createSignal<OrbitalContact>();
   const [inside, setInside] = createSignal<InteriorFocus>();
   const [flights, setFlights] = createSignal(initialFlights());
@@ -375,6 +377,7 @@ export function ShipDeck() {
       setMode(hold.view);
     }
     setWatching(undefined);
+    setRefit(undefined);
     canvas.focus({ preventScroll: true });
     wake();
   }
@@ -904,6 +907,7 @@ export function ShipDeck() {
         {(craft) => (
           <FlightOperations
             grid={grid()}
+            refit={!!refit()}
             craft={craft()}
             shot={shot()}
             flights={flights()}
@@ -926,12 +930,43 @@ export function ShipDeck() {
             dispatch={() => dispatch(craft())}
             mount={mountTracker}
             wake={wake}
-            exit={exitWatch}
+            exit={() => {
+              const hangar = refit();
+              exitWatch();
+              if (hangar) inspect(hangar);
+            }}
           />
         )}
       </Show>
       <Show when={!!facility()}>
-        <StationInspector port={facility()!} status={s()} choose={inspect} mount={mountInterior} wake={wake} />
+        <StationInspector
+          wing={plant().wing}
+          berthed={canLaunch()}
+          secured={secured(flights(), 'eagles')}
+          equip={(wing) => {
+            if (!canLaunch() || !secured(flights(), 'eagles')) return;
+            const hold = flightHold(plant(), loads(), 'eagles');
+            if (hold) {
+              inspect();
+              blocked(hold);
+              return;
+            }
+            updatePlant(event({ ...plant(), wing }, wingName[wing] + ' wing fitted to both fighter bays.'));
+          }}
+          sortie={() => {
+            const hangar = facility();
+            inspect();
+            camera('ship');
+            if (!canLaunch() || blocked(flightHold(plant(), loads(), 'eagles'))) return;
+            if (!secured(flights(), 'eagles')) setRefit(hangar);
+            dispatch('eagles');
+          }}
+          port={facility()!}
+          status={s()}
+          choose={inspect}
+          mount={mountInterior}
+          wake={wake}
+        />
       </Show>
       <Show when={!!inside()}>
         <InteriorExplorer
@@ -1351,11 +1386,11 @@ export function ShipDeck() {
                     </small>
                     <Show
                       when={canLaunch()}
-                      fallback={<p role="status">Launch locked · 8 Eagles and 2 Petrels secured for transit</p>}
+                      fallback={<p role="status">Launch locked · 8 fighters and 2 Petrels secured for transit</p>}
                     >
                       <button onClick={() => dispatch('eagles')}>
                         <Glyph name="ship" size={16} /> {flightLabel(flights(), 'eagles')}
-                        <span>4 Eagles</span>
+                        <span>{plant().wing === 'eagle' ? '4 Eagles' : '4 ' + wingName[plant().wing]}</span>
                       </button>
                       <button onClick={() => dispatch('petrels')}>
                         <Glyph name="rocket" size={16} /> {flightLabel(flights(), 'petrels')}
@@ -1380,6 +1415,12 @@ export function ShipDeck() {
                     <button onClick={() => drill()}>
                       <Glyph name="radar" size={16} /> Weapons drill
                       <span>Simulation</span>
+                    </button>
+                    <button onClick={() => inspect(fighters.find((f) => f.hull === plant().wing))}>
+                      <Glyph name="rocket" size={16} /> Fighter hangar <span>{wingName[plant().wing]}</span>
+                    </button>
+                    <button onClick={() => inspect(earthFleet.find((c) => c.hull === 'karuzara'))}>
+                      <Glyph name="layers" size={16} /> Karuzara <span>Asteroid base</span>
                     </button>
                     <button onClick={() => inspect(earthFleet[0])}>
                       <Glyph name="ship" size={16} /> Earth fleet <span>{earthFleet.length} contacts</span>

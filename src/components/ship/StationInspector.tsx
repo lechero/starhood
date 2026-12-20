@@ -2,13 +2,28 @@ import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
 import { designFor, designs, facilitiesFor, supportRadius } from '~/engine/facilities';
-import { details, fleetFor, type OrbitalContact, type Detail } from '~/engine/capitals';
+import type { Wing } from '~/lib/flight/aurora/grid';
+import {
+  driveCount,
+  type FieldTest,
+  details,
+  fleetFor,
+  fighters,
+  isFighter,
+  type OrbitalContact,
+  type Detail,
+} from '~/engine/capitals';
 import type { DeckStatus } from '~/engine/ship-ports';
 import type { stationView } from '~/engine/station-view';
 
 export function StationInspector(props: {
   port: OrbitalContact;
   status: DeckStatus;
+  wing: Wing;
+  berthed: boolean;
+  secured: boolean;
+  equip: (wing: Wing) => void;
+  sortie: () => void;
   choose: (port?: OrbitalContact) => void;
   mount: (frame?: InteriorFrame) => void;
   wake: () => void;
@@ -18,21 +33,48 @@ export function StationInspector(props: {
   let view: ReturnType<typeof stationView> | undefined;
   const [failed, setFailed] = createSignal(false);
   const [detail, setDetail] = createSignal<Detail>('Hull');
+  const [test, setTest] = createSignal<FieldTest>('idle');
+  function fieldTest(value: FieldTest) {
+    setTest(value);
+    props.wake();
+  }
+  const [track, setTrack] = createSignal(false);
   const [spin, setSpin] = createSignal(false);
   const capital = () => ('hull' in props.port ? props.port : undefined);
   const choose = (port: OrbitalContact) => {
-    setDetail('Hull');
-    setSpin(false);
+    focus('Hull');
     props.choose(port);
   };
   function focus(value: Detail) {
     setDetail(value);
+    setTrack(false);
+    setTest('idle');
     setSpin(false);
     props.wake();
   }
   const host = createMemo(() => props.port.id);
   const sites = createMemo(() => facilitiesFor(host()));
   const fleet = createMemo(() => fleetFor(host()));
+  const contacts = createMemo(() => (host() === 'earth' ? [...fleet(), ...fighters] : fleet()));
+  const aircraft = () => {
+    const id = capital()?.hull;
+    return id && isFighter(id) ? id : undefined;
+  };
+  const base = () => capital()?.hull === 'karuzara';
+  const views = createMemo<readonly Detail[]>(() =>
+    base() ? ['Hull', 'Section', 'Battery', 'Bays', 'Scale'] : details,
+  );
+  function label(key: Detail) {
+    if (base()) return { Hull: 'Rock', Section: 'Cutaway', Battery: 'Docks', Bays: 'Falcons', Scale: 'Scale' }[key];
+    if (aircraft()) return { Hull: 'Hull', Section: '', Battery: 'Cockpit', Bays: 'Drives', Scale: 'Lineup' }[key];
+    if (key === 'Battery' && capital()?.hull === 'wayfarer') return 'Cranes';
+    if (key === 'Battery' && capital()?.hull === 'vigil') return 'Array';
+    return key;
+  }
+  function fitWing(type: Wing) {
+    if (props.secured && props.wing !== type) props.equip(type);
+    else props.sortie();
+  }
   const slot = () => ('slot' in props.port ? props.port.slot : undefined);
   const outer = () => (slot() ?? 0) >= 8;
   const body = () => props.status.bodies.find((site) => site.body.id === host())!.body;
@@ -55,7 +97,14 @@ export function StationInspector(props: {
         if (dead) return;
         view = stationView(
           canvas,
-          () => ({ port: props.port, status: props.status, detail: detail(), spin: spin() }),
+          () => ({
+            port: props.port,
+            status: props.status,
+            detail: detail(),
+            spin: spin(),
+            track: track(),
+            test: test(),
+          }),
           props.wake,
         );
         props.mount(view.render);
@@ -74,7 +123,7 @@ export function StationInspector(props: {
     <section
       class="ai-shell ai-facility"
       aria-label="Orbital facilities"
-      style={{ '--deck-accent': capital()?.hull === 'ton-emora' ? '#ff9b72' : '#80e7ff' }}
+      style={{ '--deck-accent': '#' + (capital()?.color ?? 0x80e7ff).toString(16).padStart(6, '0') }}
     >
       <header class="ai-header">
         <nav aria-label="Orbital network">
@@ -107,7 +156,9 @@ export function StationInspector(props: {
         />
         <div class="ai-stamp">
           <i />
-          {body().name} · {altitude().toLocaleString('en-US')} km altitude
+          {aircraft()
+            ? 'Fighter hangar · ' + (detail() === 'Scale' ? 'Same scale' : label(detail()))
+            : body().name + ' · ' + altitude().toLocaleString('en-US') + ' km altitude'}
         </div>
         <Show when={failed()}>
           <p role="alert">Couldn’t load the orbital model. Reopen facilities to retry.</p>
@@ -142,6 +193,19 @@ export function StationInspector(props: {
             {detail() === 'Scale' ? 'Hide Aurora' : 'Show Aurora'}
           </button>
         </Show>
+        <Show when={base() && detail() === 'Bays'}>
+          <button
+            class="ai-bridge"
+            aria-pressed={track() ? 'true' : 'false'}
+            onClick={() => {
+              setTrack(!track());
+              props.wake();
+            }}
+          >
+            <Glyph name="rocket" size={16} />
+            {track() ? 'View hangar' : 'Track Falcon'}
+          </button>
+        </Show>
         <Show when={capital() && detail() === 'Hull'}>
           <button
             class="ai-bridge"
@@ -170,29 +234,97 @@ export function StationInspector(props: {
             {(ship) => (
               <>
                 <div class="ai-dimensions">
-                  <span>Model {ship().hull === 'avendahl' ? 'length' : 'diameter'}</span>
+                  <span>Model {base() ? 'span' : ship().hull === 'ton-emora' ? 'diameter' : 'length'}</span>
                   <b>
-                    {ship().span / 1000} km · {(ship().span / 1477).toFixed(1)}× Aurora
+                    {ship().span < 1000 ? ship().span + ' m' : ship().span / 1000 + ' km'} ·{' '}
+                    {aircraft() ? ship().kind : (ship().span / 1477).toFixed(2) + '× Aurora'}
                   </b>
                 </div>
                 <div class="ai-strip" role="group" aria-label="Ship views">
-                  <For each={details}>
+                  <For each={views()}>
                     {(value) => (
                       <button aria-pressed={detail() === value ? 'true' : 'false'} onClick={() => focus(value)}>
-                        {value}
+                        {label(value)}
                       </button>
                     )}
                   </For>
                 </div>
                 <Show when={detail() === 'Scale'}>
-                  <p class="ai-scale">Aurora is below at the same scale.</p>
+                  <p class="ai-scale">
+                    {aircraft()
+                      ? 'Left to right · Eagle, Corinari, Takaran, Falcon'
+                      : 'Aurora is below at the same scale.'}
+                  </p>
+                </Show>
+                <Show when={base() && detail() === 'Hull'}>
+                  <div class="ai-field">
+                    <button
+                      class="ai-action ai-outfit"
+                      onClick={() => fieldTest(test() === 'idle' ? 'linked' : 'idle')}
+                    >
+                      {test() === 'idle' ? 'Test jump field' : 'End field test'}
+                      <Glyph name="orbit" size={16} />
+                    </button>
+                    <Show when={test() !== 'idle'}>
+                      <div role="status">
+                        {test() === 'linked'
+                          ? driveCount + ' / ' + driveCount + ' synced · Field stable'
+                          : driveCount - 1 + ' / ' + driveCount + ' synced · Field inhibited'}
+                      </div>
+                      <button class="ai-jump" onClick={() => fieldTest(test() === 'linked' ? 'isolated' : 'linked')}>
+                        {test() === 'linked' ? 'Isolate bank 01' : 'Reconnect bank 01'}
+                        <Glyph name="right" />
+                      </button>
+                    </Show>
+                  </div>
+                </Show>
+                <Show when={aircraft()}>
+                  {(type) => (
+                    <button
+                      class="ai-action ai-outfit"
+                      disabled={type() !== 'falcon' && !props.berthed}
+                      onClick={() => {
+                        const id = type();
+                        if (id === 'falcon') {
+                          choose(fleet().find((p) => p.hull === 'karuzara')!);
+                          focus('Bays');
+                        } else fitWing(id);
+                      }}
+                    >
+                      {type() === 'falcon'
+                        ? 'Enter Falcon hangar'
+                        : !props.berthed
+                          ? 'Wing locked in transit'
+                          : !props.secured
+                            ? props.wing === type()
+                              ? 'Recall fighters'
+                              : 'Recover wing to refit'
+                            : props.wing === type()
+                              ? 'Launch fighters'
+                              : 'Equip on Aurora'}
+                      <Glyph name="right" />
+                    </button>
+                  )}
+                </Show>
+                <Show when={base() && detail() !== 'Hull'}>
+                  <p class="ai-scale">
+                    {
+                      {
+                        Section: 'Mining galleries · central refit hall',
+                        Battery: 'Vigil · Explorer · Wayfarer · open slip',
+                        Bays: 'Falcon flight line · separate launch tunnel',
+                        Hull: '',
+                        Scale: '',
+                      }[detail()]
+                    }
+                  </p>
                 </Show>
               </>
             )}
           </Show>
         </div>
         <div class="ai-list" ref={list} aria-label="Ships and stations">
-          <For each={fleet()}>
+          <For each={contacts()}>
             {(ship) => (
               <button
                 aria-current={capital()?.hull === ship.hull ? 'true' : undefined}
@@ -200,7 +332,18 @@ export function StationInspector(props: {
                 onClick={() => choose(ship)}
               >
                 <b>
-                  <Glyph name={ship.hull === 'avendahl' ? 'ship' : 'radar'} size={17} />
+                  <Glyph
+                    name={
+                      ship.hull === 'karuzara'
+                        ? 'layers'
+                        : isFighter(ship.hull)
+                          ? 'rocket'
+                          : ship.hull === 'ton-emora'
+                            ? 'radar'
+                            : 'ship'
+                    }
+                    size={17}
+                  />
                 </b>
                 <span>
                   {ship.name}
