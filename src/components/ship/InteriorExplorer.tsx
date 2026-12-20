@@ -31,7 +31,6 @@ const directory = decks
 const actions: Record<Action, string> = {
   navigation: 'Open navigation',
   tactical: 'Open tactical',
-  local: 'View local orbits',
   solar: 'View inner solar',
   speed: 'Inspect velocity',
   course: 'Review course',

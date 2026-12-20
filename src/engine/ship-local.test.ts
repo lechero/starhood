@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { shipOrbit } from './ship-transit';
 import { solarFrame } from './ship-solar';
-import { LOCAL_MAX, LOCAL_SYSTEM, SOLAR_FIT } from './ship-zoom';
+import { NAV_WIDE, LOCAL_SYSTEM, SOLAR_FIT } from './ship-zoom';
 import { expect, it } from 'vitest';
 import { sol } from '../data/sol';
 import { J2000 } from '../lib/astro/constants';
@@ -10,7 +10,7 @@ import { Propagator, subtract } from '../lib/flight/propagator';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { Navigation } from './guidance';
 import { supportRadius } from './facilities';
-import { localFrame } from './ship-local';
+import { localFrame, orbitScale } from './ship-local';
 import { OrbitalPorts } from './ship-ports';
 import { berthTrail, bodyTrack } from './ship-tracks';
 
@@ -25,6 +25,23 @@ function setup() {
   };
   return { sim, at };
 }
+
+it('keeps projected orbits shrinking all the way from station scale to a wide transfer', () => {
+  const s = setup().at(0);
+  const scale = orbitScale(s, 'earth');
+  let prev = Infinity;
+  for (let i = 0; i <= 120; i++) {
+    const view = localFrame(s, 840, 640, 1 + i / 40, 0.72, 'earth', 0.42, scale);
+    const offset = view.project([384400, 0, 0]);
+    const d = Math.hypot(offset.x, offset.y);
+    expect(d).toBeLessThan(prev);
+    prev = d;
+    const rim = view.project([view.reach * Math.cos(view.angle), view.reach * Math.sin(view.angle), 0]);
+    expect(rim.x).toBeCloseTo(view.radius, 7);
+    expect(rim.y).toBeCloseTo(0, 7);
+    expect(view.planets.filter((p) => p.visible && view.wide).every((p) => p.km <= view.reach)).toBe(true);
+  }
+});
 
 it('plots the launch yard in the ecliptic and the eight lunar stations in the lunar equator', () => {
   const { at } = setup();
@@ -101,7 +118,7 @@ it.each(['earth', 'moon', 'jupiter'])('zooms beyond the whole %s system at the s
   const s = setup().at(0);
   const frame = (distance: number) => localFrame(s, 393, 540, distance, 0.76, id, 0.82);
   const system = frame(LOCAL_SYSTEM);
-  const wide = frame(LOCAL_MAX);
+  const wide = frame(NAV_WIDE);
   expect(wide.reach).toBeCloseTo(system.reach * 2);
   expect(wide.fix.x).toBeCloseTo(system.fix.x / 2);
   expect(wide.fix.y).toBeCloseTo(system.fix.y / 2);

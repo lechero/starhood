@@ -1,7 +1,6 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import type { Course } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
-import { PULSE_RANGE } from '../lib/flight/sensors';
 import type { ShipStatus } from './ship-session';
 
 // The Moon and Earth move around the Sun together. Remove Earth's motion
@@ -19,18 +18,6 @@ function frame(course: Course, ship: Vec3, earth: Vec3) {
     route: (i: number) => relative(course.samples[i].position, i),
     target: (i: number) => relative(course.targetPath[i], i),
   };
-}
-
-// Fit once per solution. Keep the radius fixed as the preview clock moves.
-export function rendezvousRange(course: Course, linear: boolean) {
-  const path = frame(course, course.samples[0].position, course.earthPath[0]);
-  let extent = 0;
-  for (let i = 0; i < course.samples.length; i++) {
-    extent = Math.max(extent, Math.hypot(...path.route(i)), Math.hypot(...path.target(i)));
-  }
-  // Log compresses distant objects against the rim. Leave space for the
-  // arrival marker without changing the km scales of any equipment rings.
-  return linear ? extent * 1.28 : Math.max(PULSE_RANGE, extent * 4);
 }
 
 export function rendezvousPath(status: ShipStatus, course: Course) {

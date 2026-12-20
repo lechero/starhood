@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { OrbitInput } from './camera';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import { HULL_RANGE, rings } from './ship-tactical';
 import { AU_KM } from '../lib/astro/constants';
@@ -10,7 +11,10 @@ import {
   FORMATION_FIT,
   tacticalZoom,
   TACTICAL_FIT,
-  TACTICAL_MAX,
+  NAV_LIMIT,
+  LOCAL_RING,
+  orbitReach,
+  orbitZoom,
   SHIP_MAX,
   LOCAL_SYSTEM,
   nearestStop,
@@ -22,24 +26,65 @@ const paths = [
   ['ship', 'board', 'tactical'],
   ['cinematic', null, 'tactical'],
   ['tactical', 'ship', 'navigation'],
-  ['navigation', 'tactical', 'local'],
-  ['local', 'navigation', 'solar'],
-  ['solar', 'local', null],
-  ['surface', null, 'local'],
+  ['navigation', 'tactical', 'solar'],
+  ['solar', 'navigation', null],
+  ['surface', null, 'navigation'],
 ] as const;
+
+it('damps zoom jumps equally at 30 and 120 fps and reverses without overshoot', () => {
+  const dolly = (fps: number) => {
+    const input = new OrbitInput(new EventTarget() as HTMLElement, () => {});
+    input.zoomFrequency = 14;
+    input.setDistance(1);
+    input.zoomTo(TACTICAL_FIT);
+    for (let i = 0; i < fps / 5; i++) input.update(1 / fps);
+    const turn = input.distance;
+    expect(turn).toBeGreaterThan(1);
+    expect(turn).toBeLessThan(TACTICAL_FIT);
+    input.zoomTo(2);
+    let previous = turn;
+    for (let i = 0; i < fps; i++) {
+      input.update(1 / fps);
+      expect(input.distance).toBeLessThanOrEqual(previous);
+      expect(input.distance).toBeGreaterThanOrEqual(2);
+      previous = input.distance;
+    }
+    input.update(10);
+    expect(input.distance).toBeCloseTo(2);
+    input.dispose();
+    return turn;
+  };
+  expect(dolly(30)).toBeCloseTo(dolly(120), 6);
+});
 
 it('provides extra stops beyond the tactical overview and the local satellites before handing off', () => {
   const tactical = zoomStops('tactical', PULSE_RANGE);
   expect(tactical.indexOf(TACTICAL_FIT)).toBeGreaterThan(tactical.indexOf(PULSE_RANGE));
   expect(tactical.slice(tactical.indexOf(TACTICAL_FIT) + 1)).toHaveLength(2);
   expect(tactical.at(-1)).toBe(4 * PULSE_RANGE);
-  expect(zoomRange('navigation').min).toBe(TACTICAL_MAX);
-  expect(zoomRange('navigation').max).toBeGreaterThan(10 * AU_KM);
-  expect(zoomRange('local').max).toBeGreaterThan(LOCAL_SYSTEM);
+  expect(zoomRange('navigation').min).toBe(LOCAL_RING);
+  expect(zoomRange('navigation').max).toBeGreaterThan(LOCAL_SYSTEM);
+  expect(zoomRange('solar').max).toBeGreaterThan(30 * AU_KM);
+});
+
+it('matches physical distances when changing between the range dial, orbit frame and Sun', () => {
+  const scale = { stations: 27121, system: 505000, limit: 12 * AU_KM };
+  for (const distance of [
+    scale.stations,
+    65000,
+    scale.system,
+    1e6,
+    zoomRange('tactical').max,
+    zoomRange('solar').min,
+    scale.limit,
+  ]) {
+    expect(orbitReach(scale, orbitZoom(scale, distance))).toBeCloseTo(distance, 4);
+  }
+  expect(orbitZoom(scale, scale.limit)).toBe(NAV_LIMIT);
 });
 
 it.each(paths)('keeps the %s scale calibrated to the same stops as the buttons', (mode) => {
-  for (const fit of [0.1 * AU_KM, 1.5 * AU_KM, 70 * AU_KM]) {
+  for (const fit of [1.32, 2.1, 3.8]) {
     const stops = zoomStops(mode, fit);
     for (const [i, value] of stops.entries()) {
       expect(nearestStop(stops, Math.exp(Math.log(value)))).toBe(i);
@@ -102,26 +147,19 @@ it.each(paths)('lands at each %s boundary before handing off on another step', (
   }
 });
 
-it.each([QUIET_RANGE, PULSE_RANGE, PULSE_RANGE * 300])(
-  'fits equipment entirely inside Tactical and only wider routes in Navigation at %i km',
-  (overview) => {
-    const tactical = zoomStops('tactical', overview);
-    const navigation = zoomStops('navigation', overview);
-    for (const km of [FORMATION_FIT, HULL_RANGE, ...rings.map((r) => r.km)]) {
-      expect(tactical.filter((d) => d === km)).toHaveLength(1);
-      expect(navigation).not.toContain(km);
-    }
-    expect(tactical.at(-1)).toBe(navigation[0]);
-    expect(navigation[0]).toBeGreaterThan(PULSE_RANGE);
-    if (overview >= navigation[0]) expect(navigation).toContain(overview);
-    for (const stops of [tactical, navigation]) {
-      for (let i = 1; i < stops.length; i++) expect(stops[i] / stops[i - 1]).toBeLessThanOrEqual(3.50001);
-    }
-    expect(tacticalZoom(FORMATION_FIT).blend).toBe(0);
-    expect(tacticalZoom(6).blend).toBeGreaterThan(0);
-    expect(tacticalZoom(HULL_RANGE).blend).toBe(1);
-  },
-);
+it('uses one orbital ruler from nearby stations to interplanetary transfers', () => {
+  const tactical = zoomStops('tactical', 0);
+  const navigation = zoomStops('navigation', 3.31);
+  for (const km of [FORMATION_FIT, HULL_RANGE, ...rings.map((r) => r.km)]) {
+    expect(tactical.filter((d) => d === km)).toHaveLength(1);
+  }
+  for (const level of [LOCAL_RING, LOCAL_SYSTEM, 3.31, NAV_LIMIT]) expect(navigation).toContain(level);
+  for (const stops of [tactical, navigation])
+    for (let i = 1; i < stops.length; i++) expect(stops[i] / stops[i - 1]).toBeLessThanOrEqual(3.50001);
+  expect(tacticalZoom(FORMATION_FIT).blend).toBe(0);
+  expect(tacticalZoom(6).blend).toBeGreaterThan(0);
+  expect(tacticalZoom(HULL_RANGE).blend).toBe(1);
+});
 
 it.each([1, -1])('limits each wheel burst or continuous pinch to one camera change in direction %i', (direction) => {
   const gesture = new ZoomGesture();
@@ -138,7 +176,7 @@ it.each([1, -1])('limits each wheel burst or continuous pinch to one camera chan
 
 it('cancels a pending handoff on reversal or an automatic refit and ignores small edge jitter', () => {
   const gesture = new ZoomGesture();
-  const bounds = zoomRange('local');
+  const bounds = zoomRange('navigation');
   const { max } = bounds;
   expect(gesture.request(bounds, max - 0.01, 10, true, 0.65)).toBe(max);
   expect(gesture.request(bounds, max, 0.02, false, 0.65)).toBe(max);
@@ -154,45 +192,32 @@ it('cancels a pending handoff on reversal or an automatic refit and ignores smal
 
 it('flies straight between requested scales and reverses from the painted frame', () => {
   const travel = new CameraTravel();
-  const halfway = travel.update('solar', 0.44, false);
+  const halfway = travel.update('solar', (0.27 + 0.26 * Math.sqrt(3)) / 2, false);
   expect(halfway.solar).toBeCloseTo(0.5);
   expect(halfway.tactical).toBe(halfway.solar);
   expect(halfway.navigation).toBe(halfway.solar);
-  expect(halfway.local).toBe(halfway.solar);
   expect(travel.update('tactical', 0, false)).toEqual(halfway);
   const reverse = travel.update('tactical', 0.15, false);
   expect(reverse.tactical).toBeGreaterThan(halfway.tactical);
   expect(reverse.navigation).toBeLessThan(halfway.navigation);
-  expect(reverse.local).toBe(reverse.solar);
+  expect(reverse.navigation).toBe(reverse.solar);
   expect(travel.update('tactical', 1, false)).toEqual({
     tactical: 1,
     navigation: 0,
-    local: 0,
     solar: 0,
     moving: false,
   });
-  expect(travel.update('local', 0, true)).toEqual({ tactical: 1, navigation: 1, local: 1, solar: 0, moving: false });
+  expect(travel.update('navigation', 0, true)).toEqual({ tactical: 1, navigation: 1, solar: 0, moving: false });
 });
 
 it('keeps the camera ordering and easing independent of frame rate', () => {
   const travel = new CameraTravel();
-  for (const mode of [
-    'ship',
-    'tactical',
-    'navigation',
-    'local',
-    'solar',
-    'local',
-    'navigation',
-    'tactical',
-    'ship',
-  ] as const) {
+  for (const mode of ['ship', 'tactical', 'navigation', 'solar', 'navigation', 'tactical', 'ship'] as const) {
     const start = travel.update(mode, 0, false);
     for (let i = 0; i < 60; i++) {
       const t = travel.update(mode, 1 / 60, false);
       expect(t.tactical).toBeGreaterThanOrEqual(t.navigation);
-      expect(t.navigation).toBeGreaterThanOrEqual(t.local);
-      expect(t.local).toBeGreaterThanOrEqual(t.solar);
+      expect(t.navigation).toBeGreaterThanOrEqual(t.solar);
     }
     const settled = travel.update(mode, 0, false);
     expect(settled.moving).toBe(false);

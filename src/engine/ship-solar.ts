@@ -8,7 +8,7 @@ import { regionParticles } from './regions';
 import type { MapHit } from './ship-rendezvous';
 import type { ShipStatus } from './ship-session';
 
-export type ShipCamera = 'ship' | 'cinematic' | 'navigation' | 'tactical' | 'local' | 'solar';
+export type ShipCamera = 'ship' | 'cinematic' | 'navigation' | 'tactical' | 'solar';
 
 const colors: Record<string, string> = {
   mercury: '#c4b8ea',
@@ -16,6 +16,9 @@ const colors: Record<string, string> = {
   earth: '#73baff',
   mars: '#ff866a',
   jupiter: '#e5b58c',
+  saturn: '#f5cd91',
+  uranus: '#88edff',
+  neptune: '#88acff',
 };
 
 type Point = { x: number; y: number };
@@ -56,10 +59,10 @@ export function solarFrame(
   };
   const project = solarProjection(radius, reach, angle, polar);
   const planets = s.bodies
-    // Include Jupiter and its orbit on the pullback beyond the main belt.
-    .filter(({ body }) =>
-      body.id === 'jupiter' ? reach > beltRegion.outerAu * AU_KM : colors[body.id] || (belt && beltSite(body.id)),
-    )
+    .filter(({ body }) => {
+      if (body.id in outerThreshold) return reach > outerThreshold[body.id] * AU_KM;
+      return colors[body.id] || (belt && beltSite(body.id));
+    })
     .map(({ body, position }) => {
       const point = project(position);
       return {
@@ -105,6 +108,7 @@ export function solarFrame(
 type SolarFrame = ReturnType<typeof solarFrame>;
 
 const beltRegion = sol.regions.find((region) => region.id === 'asteroid-belt')!;
+const outerThreshold: Record<string, number> = { jupiter: beltRegion.outerAu, saturn: 6, uranus: 12, neptune: 22 };
 let particles: Float32Array | undefined;
 
 // Unnamed dust is statistical. Only individual bodies have flight solutions.

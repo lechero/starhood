@@ -24,17 +24,7 @@ export const equipment = {
 } as const;
 export type Fitting = keyof typeof equipment;
 export type Action =
-  | 'navigation'
-  | 'tactical'
-  | 'local'
-  | 'solar'
-  | 'speed'
-  | 'course'
-  | 'wing'
-  | 'shuttle'
-  | 'drill'
-  | 'bays'
-  | 'preview';
+  'navigation' | 'tactical' | 'solar' | 'speed' | 'course' | 'wing' | 'shuttle' | 'drill' | 'bays' | 'preview';
 export interface Duty {
   name: string;
   purpose: string;
@@ -371,7 +361,7 @@ export const decks: Deck[] = [
           'rack',
           'Secured racks hold the security watch’s equipment. Restraints lock before a maneuver.',
         ],
-        ['Dispatch', 'console', 'Coordinates unloading and station approach windows.', 'local'],
+        ['Dispatch', 'console', 'Coordinates unloading and station approach windows.', 'navigation'],
       ]),
       ...row(31, 92, 16, 11, [
         [
@@ -483,7 +473,7 @@ export const decks: Deck[] = [
         ['Botany', 'garden', 'Tracks plant health and growth cycles.'],
       ]),
       ...row(30, 91, -5, 10, [
-        ['Data lab', 'console', 'Compares survey data with the ship’s astronomical catalog.', 'local'],
+        ['Data lab', 'console', 'Compares survey data with the ship’s astronomical catalog.', 'navigation'],
         ['Sample vault', 'rack', 'Secured racks hold sealed survey specimens. Restraints lock before a maneuver.'],
       ]),
       ...row(93, 106, 0, 19, [['Safe haven', 'bunk', 'Independent emergency berths and breathing supplies.']]),
@@ -672,7 +662,7 @@ export const stations: Station[] = [
     angle: 0.87,
     color: 0x73ebc2,
     purpose: 'Track relative motion and the orbital neighborhood around the reference body.',
-    action: 'local',
+    action: 'navigation',
   },
   {
     code: 'ECM',
@@ -712,7 +702,7 @@ export const stations: Station[] = [
     angle: Math.PI,
     color: 0xb6a6ff,
     purpose: 'Route approach calls to the orbital station network.',
-    action: 'local',
+    action: 'navigation',
   },
   {
     code: 'COM 3',

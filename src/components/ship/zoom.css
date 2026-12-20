@@ -38,12 +38,11 @@
 .sd-perspectives button span { display:none; }
 @media (min-width:1200px) and (min-height:601px) {
   .sd .sd-zoom:has(.sd-ruler) {min-width:460px;}
-  .sd[data-local] .so-legend {right:var(--pad);bottom:65px;}
   .sd .sd-perspectives button { flex:0 0 auto; padding:0 9px; }
   .sd-perspectives button span {display:inline;}
 }
 @media (min-width:951px) and (min-height:601px) {
-  .sd:is([data-tactical],[data-navigation],[data-solar])[data-overhead]:not([data-focus]) .sd-scope {
+  .sd:is([data-tactical],[data-solar])[data-overhead]:not([data-focus]) .sd-scope {
     --tools-space:clamp(0px,100cqh + 800px - 100cqw,94px);
     height:calc(100% - var(--clearance) - max(var(--clearance),var(--tools-space)));
   }
@@ -131,4 +130,18 @@
 }
 @container (min-width:390px) and (max-aspect-ratio:3/4) {
   .sd-tactical-key button:not(:first-child) span {display:block;margin:0;font-size:9px;color:#c5d6e8;}
+}
+
+@media (max-width:450px), (min-width:951px) and (max-width:1199px) {
+  .sd[data-tactical] .sd-zoom .sn-formation {display:none;}
+  .sd[data-tactical] .sd-zoom .sd-projection button {font-size:11px;padding-inline:4px;}
+}
+@media (max-width:365px) {
+  .sd[data-tactical] .sd-zoom > button {width:29px;}
+  .sd[data-tactical] .sd-range-button svg {display:none;}
+  .sd[data-tactical] .sd-zoom .sd-projection {gap:0;padding-left:1px;}
+}
+@media (max-height:600px) and (min-width:500px) {
+  .sd[data-tactical] .sd-zoom .sd-projection {flex-wrap:wrap;}
+  .sd[data-tactical] .sd-projection button:first-child {flex-basis:100%;}
 }

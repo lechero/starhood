@@ -141,8 +141,8 @@
 }
 
 /* Keep the zoom and angle controls in place as the instruments change. */
-.sd-modes button:nth-child(-n+5)[aria-pressed=true] { position:relative; }
-.sd-modes button:nth-child(-n+5)[aria-pressed=true]::after {
+.sd-modes button:nth-child(-n+4)[aria-pressed=true] { position:relative; }
+.sd-modes button:nth-child(-n+4)[aria-pressed=true]::after {
   content:''; position:absolute; bottom:1px; left:5%; width:90%; height:2px; border-radius:2px;
   background:linear-gradient(to right,var(--cyan) var(--zoom,50%),#6591ab44 var(--zoom,50%));
 }
@@ -166,9 +166,9 @@
 }
 @media (max-height:600px) and (min-width:500px) {
   .sd-perspectives {width:100%;}
-  .sd[data-local] .sd-zoom .sd-projection { flex-wrap:wrap; gap:0 2px; }
-  .sd[data-local] .sd-zoom .sd-projection button {font-size:11px; padding:0 3px;}
-  .sd[data-local] .sd-zoom .sd-projection button:first-child {flex-basis:100%;}
+  .sd[data-navigation] .sd-zoom .sd-projection { flex-wrap:wrap; gap:0 2px; }
+  .sd[data-navigation] .sd-zoom .sd-projection button {font-size:11px; padding:0 3px;}
+  .sd[data-navigation] .sd-zoom .sd-projection button:first-child {flex-basis:100%;}
   .sd .sd-perspectives button {min-height:28px;padding:0;}
   .sd-perspectives span {display:none;}
 }

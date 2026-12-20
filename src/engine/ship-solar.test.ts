@@ -6,7 +6,7 @@ import { FlightSimulation } from '../lib/flight/simulation';
 import { Navigation } from './guidance';
 import { orbit } from './orbit-path';
 import { solarFrame, solarProjection } from './ship-solar';
-import { SOLAR_FIT, SOLAR_MIN, SOLAR_MAX } from './ship-zoom';
+import { SOLAR_FIT, SOLAR_MIN, SOLAR_MAX, JUPITER_FIT } from './ship-zoom';
 import { tacticalProjection } from './ship-tactical';
 
 const snapshot = () =>
@@ -39,7 +39,7 @@ it('fits the complete orbits of Mercury through Mars while grouping the Moon wit
 it('fits the orbit of Jupiter beyond the asteroid belt without requiring the dust overlay', () => {
   const s = snapshot();
   for (const belt of [false, true]) {
-    const chart = solarFrame(s, 393, 600, SOLAR_MAX, 0.75, belt);
+    const chart = solarFrame(s, 393, 600, JUPITER_FIT, 0.75, belt);
     const jupiter = chart.planets.find((p) => p.body.id === 'jupiter')!;
     expect(jupiter.visible).toBe(true);
     expect(jupiter.size).toBeLessThan(chart.radius * 0.1);
@@ -48,6 +48,18 @@ it('fits the orbit of Jupiter beyond the asteroid belt without requiring the dus
         .map(chart.project)
         .every((p) => Math.hypot(p.x, p.y) < chart.radius),
     ).toBe(true);
+  }
+});
+
+it('keeps the four giant planets in frame at the widest solar stop', () => {
+  const s = snapshot();
+  for (const angle of [0, 1, 2, 3]) {
+    const chart = solarFrame(s, 390, 390, SOLAR_MAX, angle);
+    for (const id of ['jupiter', 'saturn', 'uranus', 'neptune']) {
+      const marker = chart.planets.find((p) => p.body.id === id)!;
+      expect(marker.visible).toBe(true);
+      expect(marker.au * AU_KM).toBeLessThan(chart.reach);
+    }
   }
 });
 
