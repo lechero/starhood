@@ -3,6 +3,7 @@ import { Vector3, type PerspectiveCamera } from 'three';
 import type { Vec3 } from '../lib/astro/kepler';
 import { fuelAt } from '../lib/flight/fuel';
 import type { Station } from '../lib/flight/formation';
+import { beltSite, shipSite } from '../lib/flight/ship-belt';
 import { launchable } from '../lib/flight/controls';
 import { afterStop, onwardOrder, type Leg } from '../lib/flight/route';
 import { type Result, norm, sampleCourse } from '../lib/flight/navigation';
@@ -53,7 +54,9 @@ export class Navigation {
     private readonly constantDrive = false,
   ) {
     this.previewGravity = new Propagator(sim.gravity.layout.system, sim.epoch);
-    this.sites = sim.gravity.layout.nodes.filter(({ body }) => launchable(body));
+    this.sites = sim.gravity.layout.nodes.filter(({ body }) =>
+      this.constantDrive ? shipSite(body) : launchable(body),
+    );
     this.siteOffsets = this.sites.map(({ index }) => index * 3);
     if (typeof destination === 'string') this.draft.target = destination;
     else this.draft = { ...destination };
@@ -113,6 +116,7 @@ export class Navigation {
         worker.postMessage({
           ...(stop ? onwardOrder(this.sim.epoch, stop, id, drive, longCoast) : this.sim.order(id, drive, longCoast)),
           constantDrive: this.constantDrive,
+          destinationSlot: this.constantDrive ? beltSite(id)?.slot : undefined,
         });
       let pending = first;
       worker.onmessage = ({ data }: MessageEvent<Result>) => {

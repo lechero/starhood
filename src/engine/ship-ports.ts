@@ -1,4 +1,5 @@
-import { sol } from '../data/sol';
+import { livingSol } from '../lib/world/system';
+import { mines } from '../lib/flight/ship-belt';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { norm, stationOrbitAt, stationRadius, type Course } from '../lib/flight/navigation';
@@ -8,7 +9,8 @@ import { shipMotion } from './ship-transit';
 import { berthState, departureSlot } from './ship-berth';
 import { relativeMotion } from './ship-speed';
 
-const ports: Record<string, [string, number, 'habitat' | 'relay' | 'depot']> = {
+const ports: Record<string, [string, number, 'habitat' | 'relay' | 'depot' | 'mining']> = {
+  ...Object.fromEntries(mines.map((m) => [m.id, [m.name, m.color, 'mining'] as [string, number, 'mining']])),
   mercury: ['Caloris', 0xffae54, 'relay'],
   venus: ['Vesper', 0xffba70, 'habitat'],
   earth: ['Meridian', 0x37bfff, 'habitat'],
@@ -43,7 +45,7 @@ export class OrbitalPorts {
   private readonly origins = new WeakMap<Course, Port | null>();
 
   constructor(epoch: number) {
-    this.gravity = new Propagator(sol, epoch);
+    this.gravity = new Propagator(livingSol, epoch);
   }
 
   private origin(course: Course) {

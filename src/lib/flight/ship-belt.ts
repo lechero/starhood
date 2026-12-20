@@ -1,0 +1,30 @@
+import { sol } from '../../data/sol';
+import type { Body } from '../astro/types';
+import { livingSol } from '../world/system';
+import { launchable } from './controls';
+
+// Same berths as the Living Sol terminals. Deposits, rig rates (kg/h)
+// and bids (credits/kg) are game balance for the independent /ship save.
+export const mines = [
+  { id: 'ceres', slot: 0, name: 'Occator', ore: 'Water ice', rate: 125, reserve: 2500, bid: 4, color: 0x7adfff },
+  { id: 'vesta', slot: 6, name: 'Rheasilvia', ore: 'Basalt', rate: 100, reserve: 2000, bid: 6, color: 0xffaa70 },
+  {
+    id: 'pallas',
+    slot: 2,
+    name: 'Pallas Freehold',
+    ore: 'Hydrated ore',
+    rate: 75,
+    reserve: 1500,
+    bid: 9,
+    color: 0x86efd6,
+  },
+  { id: 'psyche', slot: 7, name: 'Psyche Deep', ore: 'Iron–nickel', rate: 50, reserve: 1000, bid: 16, color: 0xffd277 },
+] as const;
+export type Mine = (typeof mines)[number];
+export const beltSite = (id: string) => mines.find((site) => site.id === id);
+export const shipSite = (body: Body) => launchable(body) || !!beltSite(body.id);
+
+// Replay older planet-to-planet orders with their original gravity model.
+export function flightSystem(order: { origin: string; target: string }) {
+  return beltSite(order.origin) || beltSite(order.target) ? livingSol : sol;
+}

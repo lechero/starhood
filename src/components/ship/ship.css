@@ -184,13 +184,20 @@
 }
 .sd-planet[data-id=moon] { background:#888 url(/moon-overview.webp) 50% center/250% 130%; }
 .sd-planet[data-id=earth] { background: #2a84d2 url(/bluemarble-2048.png) 58% center/240% 100%; }
-.sd-planet[data-id=mars] { background: radial-gradient(ellipse at 51% 56%, #9b392b 4%, transparent 34%), #e98153; }
-.sd-planet[data-id=venus] { background: repeating-linear-gradient(145deg,#c88342, #ffdb95 25%, #f8b872 44%); }
-.sd-planet[data-id=jupiter] { background: repeating-linear-gradient(9deg,#fff1ce, #b9784a 14%,#edcbaf 22%, #aa6548 30%, #ffe6bc 36%); }
-.sd-planet[data-id=saturn] { background: linear-gradient(15deg, #b08656, #ebc991 44%, #fff1be 52%, #d2a864 68%); }
+.sd-planet:is([data-id=vesta],[data-id=pallas],[data-id=psyche]) { border-radius: 48% 55% 40% 58% / 50% 42% 60% 51%; transform: rotate(-24deg) scaleY(.83); }
+.sd-planet[data-id=mercury] { background: url(/worlds/mercury-small.webp) center/220% 110%; }
+.sd-planet[data-id=venus] { background: url(/worlds/venus-small.webp) center/220% 110%; }
+.sd-planet[data-id=mars] { background: url(/worlds/mars-small.webp) center/220% 110%; }
+.sd-planet[data-id=jupiter] { background: url(/worlds/jupiter-small.webp) center/220% 110%; }
+.sd-planet[data-id=saturn] { background: url(/worlds/saturn-small.webp) center/220% 110%; }
+.sd-planet[data-id=uranus] { background: url(/worlds/uranus-small.webp) center/220% 110%; }
+.sd-planet[data-id=neptune] { background: url(/worlds/neptune-small.webp) center/220% 110%; }
+.sd-planet[data-id=ceres] { background: url(/worlds/ceres-small.webp) center/220% 110%; }
+.sd-planet[data-id=vesta] { background: url(/worlds/vesta-small.webp) center/220% 110%; }
+.sd-planet[data-id=pallas] { background: url(/worlds/pallas-small.webp) center/220% 110%; }
+.sd-planet[data-id=psyche] { background: url(/worlds/psyche-small.webp) center/220% 110%; }
+.sd-planet[data-id=sun] { background: url(/worlds/sun-small.webp) center/220% 110%; }
 .sd-planet[data-id=saturn]::after { content:''; position:absolute; inset:32% -30%; transform: rotate(-24deg); border: .17em solid #e8c999ad; border-top-color: transparent; border-radius: 50%; }
-.sd-planet[data-id=uranus] { background: #8ad7dd; }
-.sd-planet[data-id=neptune] { background: linear-gradient(20deg,#263cac,#508cf7,#344fcc); }
 .sd-blocked, .sd-pending { padding: 10px 12px; color: #a4b7ce; font-size: 13px; }
 .sd-blocked summary { cursor:pointer; }
 .sd-blocked p { margin-top: 9px; }

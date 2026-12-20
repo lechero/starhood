@@ -15,9 +15,10 @@ import {
   SpriteMaterial,
   SRGBColorSpace,
   TextureLoader,
-  type Texture,
+  Color,
   Vector3,
 } from 'three';
+import { surfaceMaps, shapeSurface } from './planet-atlas';
 import { sol } from '../data/sol';
 import { J2000, TAU } from '../lib/astro/constants';
 import { spinAxis } from '../lib/astro/frames';
@@ -36,36 +37,54 @@ const vertexShader = `
     gl_Position = projectionMatrix * p;
   }`;
 
-export function planet(body: Body, wake: () => void, distant: boolean) {
+const hazes: Record<string, [number, number]> = {
+  earth: [0x3399ff, 0.075],
+  mars: [0xff9a62, 0.027],
+  venus: [0xffda96, 0.053],
+  jupiter: [0xf8cfad, 0.021],
+  saturn: [0xffda8c, 0.028],
+  uranus: [0x80e6ed, 0.04],
+  neptune: [0x6daaff, 0.045],
+};
+
+export function planet(body: Body, wake: () => void) {
   const earth = body.id === 'earth';
   const moon = body.id === 'moon';
   const sun = new Vector3(),
     earthDirection = new Vector3(),
     lunarPosition = new Vector3();
   const inverse = new Quaternion();
-  let slopes: Texture | undefined;
-  let disposed = false;
-  let chartOnly = distant && !earth && body.id !== 'moon';
-  let surface = earth
-    ? new TextureLoader().load('/bluemarble-2048.png', wake)
-    : moon
-      ? new TextureLoader().load('/moon-overview.webp', wake)
-      : makeSurfaceTexture(body, chartOnly ? 128 : undefined);
-  surface.colorSpace = SRGBColorSpace;
-  surface.wrapS = RepeatWrapping;
+  const maps = surfaceMaps(body.id, makeSurfaceTexture(body, 128), wake);
+  const atmosphere = hazes[body.id];
+  const haze = new Color(atmosphere?.[0] ?? 0);
+  const ringSun = new Vector3();
+  const ringMap = body.rings
+    ? body.id === 'saturn'
+      ? new TextureLoader().load('/worlds/saturn-ring.png', wake)
+      : makeRingTexture(body.color)
+    : null;
+  if (ringMap) ringMap.colorSpace = SRGBColorSpace;
+  const inner = body.rings ? body.rings.innerKm / body.radiusKm : 0;
+  const outer = body.rings ? body.rings.outerKm / body.radiusKm : 0;
   const clouds = earth ? makeCloudTexture() : null;
   if (clouds) clouds.wrapS = clouds.wrapT = RepeatWrapping;
   const geometry = new SphereGeometry(1, 128, 80);
+  shapeSurface(body, geometry);
   const material = new ShaderMaterial({
     uniforms: {
-      surface: { value: surface },
+      surface: maps.surface,
+      haze: { value: haze },
+      rings: { value: ringMap },
+      inner: { value: inner },
+      outer: { value: outer },
+      rugged: { value: body.kind === 'dwarf-planet' || body.id === 'mercury' },
       clouds: { value: clouds },
       earth: { value: earth },
       moon: { value: moon },
       sun: { value: sun },
       earthDirection: { value: earthDirection },
-      slopeMap: { value: null },
-      relief: { value: false },
+      slopeMap: maps.slopeMap,
+      relief: maps.relief,
       chart: { value: 0 },
       backdrop: { value: 0 },
     },
@@ -74,14 +93,17 @@ export function planet(body: Body, wake: () => void, distant: boolean) {
       varying vec2 tex;
       varying vec3 n, eye;
       uniform sampler2D surface, clouds;
-      uniform bool earth, moon, relief;
+      uniform bool earth, moon, relief, rugged;
+      uniform vec3 haze;
+      uniform sampler2D rings;
+      uniform float inner, outer;
       uniform sampler2D slopeMap;
       uniform vec3 sun, earthDirection;
       uniform mat3 normalMatrix;
       uniform float chart, backdrop;
       void main() {
         vec3 N = normalize(n);
-        float edge = 1. - max(0., dot(N, normalize(eye)));
+        float edge = 1. - clamp(dot(N, normalize(eye)),0.,1.);
         float solar = dot(N,sun);
         float light = smoothstep(-.04,.78,solar);
         vec3 c = texture2D(surface, tex).rgb;
@@ -93,24 +115,43 @@ export function planet(body: Body, wake: () => void, distant: boolean) {
           c += vec3(.018,.19,.72)*pow(edge, 2.) + vec3(.65,.94,1.)*pow(edge, 8.);
         }
         vec3 rgb = c*(.04+1.12*light)+vec3(.001,.003,.008);
-        if (moon) {
-          // LROC albedo has no baked terminator. Resolve the LOLA terrain
-          // gradients in the local east/north basis at this point on the globe.
-          vec3 normal = N;
-          if(relief) {
-            vec2 slope = (texture2D(slopeMap,tex).rg*255.-128.)/240.;
-            vec3 pole = normalize(normalMatrix * vec3(0.,1.,0.));
-            vec3 east = normalize(cross(pole,N));
-            vec3 north = cross(N,east);
-            normal = normalize(N - 1.65*(slope.x*east + slope.y*north));
-          }
-          float mu = max(0.,dot(normal,sun));
+        vec3 pole = normalize(normalMatrix * vec3(0.,1.,0.));
+        vec3 normal = N;
+        // Slopes use an east/north tangent frame on the rotating body.
+        if(relief) {
+          vec2 slope = (texture2D(slopeMap,tex).rg*255.-128.)/240.;
+          vec3 east = normalize(cross(pole,N));
+          vec3 north = cross(N,east);
+          normal = normalize(N - 1.65*(slope.x*east + slope.y*north));
+        }
+        float mu = max(0.,dot(normal,sun));
+        if(moon) {
           float view = max(.01,dot(normal,normalize(eye)));
           float terrain = smoothstep(-.034,.065,solar);
           float lunar = terrain*(.54*mu + 1.12*mu/(mu+view+.035));
           float bounce = max(0.,dot(normal,earthDirection))*(.5-.5*dot(earthDirection,sun));
           vec3 night = vec3(.024,.037,.065)*(.53+1.3*bounce);
           rgb = c*(night+vec3(1.09,1.04,.98)*lunar);
+        }
+        else if(!earth){
+          float lit=smoothstep(-.055,.065,solar);
+          float irradiance=lit*pow(mu,.68);
+          float fill=rugged?.043:.032;
+          rgb = c*(fill+1.29*irradiance)+vec3(.001,.002,.005);
+          if(rugged){
+            // Preserve contrast along a grazing, airless terminator.
+            float view=max(.04,dot(normal,normalize(eye)));
+            rgb=c*(.05+lit*(.7*mu+1.1*mu/(mu+view+.06)));
+          }
+          if(outer>0.){
+            // Ray from the surface to the Sun crossing the equatorial plane.
+            float d=dot(sun,pole);
+            float t=-dot(N,pole)/(abs(d)<.00001?.00001:d);
+            float u=(length(N+t*sun)-inner)/(outer-inner);
+            if(t>0. && u>0. && u<1.)rgb*=1.-.77*texture2D(rings,vec2(u,.5)).a;
+          }
+          float veil=smoothstep(-.23,.38,solar);
+          rgb+=haze*veil*(.32*pow(edge,3.)+.48*pow(edge,10.));
         }
         // A little extra fill keeps small contacts legible on the dial.
         gl_FragColor = vec4(rgb*(1.-.73*backdrop)+chart*c*.17,1.);
@@ -124,45 +165,74 @@ export function planet(body: Body, wake: () => void, distant: boolean) {
     new Vector3(...spinAxis(body.poleRaDec, body.rotationHours)),
   );
   pole.add(sphere);
-  const air = earth
+  const air = atmosphere
     ? new ShaderMaterial({
         vertexShader,
+        uniforms: { tint: { value: haze }, sun: { value: sun } },
         transparent: true,
         depthWrite: false,
         side: BackSide,
         blending: AdditiveBlending,
         fragmentShader: `
       varying vec3 n, eye;
+      uniform vec3 tint,sun;
       void main() {
-        float a = clamp(-dot(normalize(n), normalize(eye)) * 2.7, 0., 1.);
-        gl_FragColor = vec4(.21,.6,1., .94*pow(a, 7.));
+        vec3 N=normalize(n);
+        float a=clamp(-dot(N,normalize(eye))*${atmosphere[1] > 0.06 ? '2.7' : '4.0'},0.,1.);
+        gl_FragColor=vec4(tint,.8*pow(a,6.)*smoothstep(-.45,.38,dot(N,sun)));
+        #include <colorspace_fragment>
       }`,
       })
     : null;
-  if (air) {
-    const atmosphere = new Mesh(geometry, air);
-    atmosphere.scale.setScalar(1.075);
-    pole.add(atmosphere);
+  if (air && atmosphere) {
+    const shell = new Mesh(geometry, air);
+    shell.scale.setScalar(1 + atmosphere[1]);
+    pole.add(shell);
   }
   const rings =
-    body.rings &&
+    ringMap &&
     new Mesh(
-      new RingGeometry(body.rings.innerKm / body.radiusKm, body.rings.outerKm / body.radiusKm, 160),
-      new MeshBasicMaterial({
-        map: makeRingTexture(body.color),
+      new RingGeometry(inner, outer, 192),
+      new ShaderMaterial({
+        uniforms: {
+          map: { value: ringMap },
+          sun: { value: ringSun },
+          inner: { value: inner },
+          outer: { value: outer },
+        },
         transparent: true,
         side: DoubleSide,
         depthWrite: false,
+        vertexShader: `
+          varying vec3 local;
+          void main(){
+            local=vec3(position.x,0.,position.y);
+            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+          }`,
+        fragmentShader: `
+          varying vec3 local;
+          uniform sampler2D map;
+          uniform vec3 sun;
+          uniform float inner,outer;
+          void main(){
+            float d=max(0.,-dot(local,sun));
+            float light=smoothstep(.98,1.02,length(local+d*sun));
+            vec4 bands=texture2D(map,vec2((length(local)-inner)/(outer-inner),.5));
+            gl_FragColor=vec4(bands.rgb*(.12+light),bands.a);
+            #include <colorspace_fragment>
+          }`,
       }),
     );
   if (rings) {
-    const { uv } = rings.geometry.attributes;
-    for (let i = 0; i < uv.count; i++) uv.setX(i, i < uv.count / 2 ? 0 : 1);
     rings.rotation.x = Math.PI / 2;
     pole.add(rings);
   }
   return {
     pole,
+    hide() {
+      pole.visible = false;
+      maps.resolve(false);
+    },
     rotate(
       jd: number,
       closeUp: boolean,
@@ -170,10 +240,12 @@ export function planet(body: Body, wake: () => void, distant: boolean) {
       earthPosition: Vec3,
       camera: PerspectiveCamera,
       blend: number,
-      radius: number,
       backdrop = 0,
     ) {
       sun.fromArray(position).negate().transformDirection(camera.matrixWorldInverse);
+      if (rings)
+        ringSun.fromArray(position).negate().normalize().applyQuaternion(inverse.copy(pole.quaternion).invert());
+      maps.resolve(closeUp);
       material.uniforms.chart.value = blend;
       material.uniforms.backdrop.value = backdrop;
       if (moon) {
@@ -181,66 +253,38 @@ export function planet(body: Body, wake: () => void, distant: boolean) {
         earthDirection.applyQuaternion(inverse.copy(pole.quaternion).invert());
         sphere.rotation.y = Math.atan2(-earthDirection.z, earthDirection.x);
         earthDirection.applyQuaternion(pole.quaternion).transformDirection(camera.matrixWorldInverse);
-        if (!slopes && closeUp && radius > 0.025) {
-          const loader = new TextureLoader();
-          loader.load('/moon-lroc.webp', (texture) => {
-            if (disposed) {
-              texture.dispose();
-              return;
-            }
-            texture.colorSpace = SRGBColorSpace;
-            texture.wrapS = RepeatWrapping;
-            texture.anisotropy = 4;
-            surface.dispose();
-            material.uniforms.surface.value = surface = texture;
-            wake();
-          });
-          slopes = loader.load('/moon-slopes.webp', (texture) => {
-            if (disposed) {
-              texture.dispose();
-              return;
-            }
-            texture.wrapS = RepeatWrapping;
-            texture.anisotropy = 4;
-            material.uniforms.slopeMap.value = texture;
-            material.uniforms.relief.value = true;
-            wake();
-          });
-        }
         return;
       }
-      // Build full surface detail only when a chart marker becomes a nearby world.
-      if (chartOnly && closeUp) {
-        surface.dispose();
-        surface = makeSurfaceTexture(body);
-        material.uniforms.surface.value = surface;
-        chartOnly = false;
-      }
-      sphere.rotation.y = TAU * ((((jd - J2000) * 24) / (body.rotationHours ?? 24)) % 1);
+      // spinAxis already accounts for retrograde rotation.
+      sphere.rotation.y = TAU * ((((jd - J2000) * 24) / Math.abs(body.rotationHours ?? 24)) % 1);
     },
     dispose() {
-      disposed = true;
-      slopes?.dispose();
-      surface.dispose();
+      maps.dispose();
       clouds?.dispose();
       material.dispose();
       geometry.dispose();
       air?.dispose();
       rings?.geometry.dispose();
-      rings?.material.map?.dispose();
+      ringMap?.dispose();
       rings?.material.dispose();
     },
   };
 }
 
 // Use the explorer's emissive globe and corona at chart resolution.
-export function makeSun() {
-  const surface = makeSurfaceTexture(
-    sol.bodies.find((body) => body.id === 'sun')!,
-    128,
+export function makeSun(wake: () => void) {
+  const maps = surfaceMaps(
+    'sun',
+    makeSurfaceTexture(
+      sol.bodies.find((body) => body.id === 'sun')!,
+      128,
+    ),
+    () => {
+      sun.material.map = maps.surface.value;
+      wake();
+    },
   );
-  surface.colorSpace = SRGBColorSpace;
-  const sun = new Mesh(new SphereGeometry(1, 48, 32), new MeshBasicMaterial({ map: surface }));
+  const sun = new Mesh(new SphereGeometry(1, 48, 32), new MeshBasicMaterial({ map: maps.surface.value }));
   const glow = new Sprite(
     new SpriteMaterial({
       map: makeCorona(256),
@@ -254,7 +298,7 @@ export function makeSun() {
   return {
     sun,
     dispose() {
-      surface.dispose();
+      maps.dispose();
       sun.material.dispose();
       sun.geometry.dispose();
       glow.material.map?.dispose();

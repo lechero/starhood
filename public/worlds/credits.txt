@@ -1,0 +1,36 @@
+Starhood · Planetary atlas
+
+Mercury, Venus atmosphere, Mars, Jupiter, Saturn, Saturn rings, Uranus,
+Neptune and Sun
+Solar System Scope, Solar System Textures (artist-adjusted maps)
+https://www.solarsystemscope.com/textures/
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+The globe maps were resized and transcoded to WebP. The ring map is
+redistributed unchanged. Starhood adds lighting, atmosphere and shading.
+
+Mars relief
+David E. Smith and the Mars Global Surveyor MOLA Team, NASA Goddard Space
+Flight Center, 2003. MGS-M-MOLA-5-MEGDR-L3-V1.0, MEGT90N000EB.IMG.
+https://pds-geosciences.wustl.edu/missions/mgs/megdr.html
+Starhood computes east and north slopes from the topography grid and
+enhances relief in the shader.
+
+Ceres and Vesta
+Dawn Framing Camera mosaics via the USGS Astrogeology Science Center
+Dawn Team, NASA/JPL-Caltech/UCLA/MPS/DLR/IDA
+https://astrogeology.usgs.gov/search/map/ceres_dawn_fc_global_mosaic_400m
+https://astrogeology.usgs.gov/search/map/vesta_dawn_fc_hamo_global_mosaic_60m
+Resized and converted to WebP.
+
+Earth
+Blue Marble, Reto Stöckli, NASA/GSFC
+https://science.nasa.gov/svs/blue-marble-a-seamless-image-mosaic-of-the-earth-wms/
+
+Moon
+NASA Goddard Scientific Visualization Studio, CGI Moon Kit
+LRO, NASA/GSFC/Arizona State University and MIT
+https://svs.gsfc.nasa.gov/4720/
+
+Pallas and Psyche use original procedural terrain. Small-body shapes,
+spin phases, stations, ore deposits, yields and prices are game models.

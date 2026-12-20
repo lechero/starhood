@@ -111,3 +111,10 @@
   .sd .sd-data:has(.sd-thrust) {flex-direction:column;gap:4px;}
   .sd .sd-data:has(.sd-thrust) > .sd-thrust {padding:0;border:none;}
 }
+.sd[data-surface] :is(.so-legend:not(.so-source),.so-lab) { display:none; }
+.so-source { color:var(--cyan); }
+.so-source b { color:#bcd1e6; font-weight:400; }
+@media(max-width:370px),(max-height:500px){
+  .sd[data-local] .sd-projection button { padding-inline:4px; font-size:11px; }
+  .sd[data-local] .sd-zoom > button { width:29px; }
+}

@@ -12,7 +12,7 @@ it('gives each orbital slot its own call sign and keeps the yard separate', () =
   expect(names).not.toContain(orbitalPort('earth', null).name);
 });
 
-it.each(['earth', 'moon', 'mars'])('builds a lit %s station with the arm reaching the port rail', (id) => {
+it.each(['earth', 'moon', 'mars', 'vesta'])('builds a lit %s station with the arm reaching the port rail', (id) => {
   const mesh = stationGeometry(orbitalPort(id, 0));
   const vertices = mesh.attributes.position.count;
   expect(vertices).toBeGreaterThan(1000);

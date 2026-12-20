@@ -1,9 +1,9 @@
-import { sol } from '../data/sol';
+import { livingSol } from '../lib/world/system';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { PORT_ACCEL, portThrust, terminalTime } from '../lib/flight/terminal';
 import { driveAt } from '../lib/flight/simulation';
-import { launchable } from '../lib/flight/controls';
+import { shipSite } from '../lib/flight/ship-belt';
 import { norm, sampleCourse, stationRadius, type Course } from '../lib/flight/navigation';
 import { elapsedAt, playback, playhead } from '../lib/flight/playback';
 import { Propagator, subtract, type State } from '../lib/flight/propagator';
@@ -12,7 +12,7 @@ import { berthState, departureSlot } from './ship-berth';
 import type { DeckStatus } from './ship-ports';
 import type { ShipStatus } from './ship-session';
 
-export const speedBodies = sol.bodies.filter((b) => b.id === 'sun' || launchable(b));
+export const speedBodies = livingSol.bodies.filter((b) => b.id === 'sun' || shipSite(b));
 export function speedBodyName(id: string, inSentence = false) {
   const name = speedBodies.find((b) => b.id === id)!.name;
   return inSentence && (id === 'sun' || id === 'moon') ? 'the ' + name : name;
@@ -158,7 +158,7 @@ interface Sample {
 // Sample the same time map as the preview slider. A linear time axis makes
 // the burns nearly invisible on a multi-month route. Keep every stage joint.
 export function speedProfile(course: Course, epoch: number) {
-  const gravity = new Propagator({ ...sol, bodies: speedBodies }, epoch);
+  const gravity = new Propagator({ ...livingSol, bodies: speedBodies }, epoch);
   const offsets = speedBodies.map((body) => gravity.layout.indexOf(body.id) * 3);
   const { total } = playback(course);
   const times = [
