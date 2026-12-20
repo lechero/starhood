@@ -108,14 +108,14 @@ export const decks: Deck[] = [
     id: 'B',
     name: 'Flight gallery',
     z: 6.6,
-    purpose: 'Eagle wells and shuttle locks · service shops aft',
+    purpose: 'Fighter wells and shuttle locks · service shops aft',
     color: 0xffbb5c,
     rooms: [
       ...row(37.1, 76.5, 15.4, 10, [
         [
           'Port fighter bay',
           'fighter',
-          'Four Eagle stands open through the crown. The forward pair of elevators lower fighters to the transfer rail underneath the recovery deck.',
+          'Four fighter stands open through the crown. The forward pair of elevators lower fighters to the transfer rail underneath the recovery deck.',
           'wing',
         ],
       ]),
@@ -123,7 +123,7 @@ export const decks: Deck[] = [
         [
           'Starboard fighter bay',
           'fighter',
-          'Four Eagle stands open through the crown. The forward pair of elevators lower fighters to the transfer rail underneath the recovery deck.',
+          'Four fighter stands open through the crown. The forward pair of elevators lower fighters to the transfer rail underneath the recovery deck.',
           'wing',
         ],
       ]),
@@ -171,7 +171,7 @@ export const decks: Deck[] = [
       ...row(-105, -89, 0, 24, [['Drive service', 'bench', 'Inspects nozzle and propellant feed assemblies.']]),
       ...row(-54, -36, 0, 20, [['Machine shop', 'plant', 'Finishes precision parts for the drive and bay crews.']]),
       ...row(-97, -40, 22, 10, [
-        ['Port maintenance', 'bench', 'Ground crews inspect landing gear, engines and folded wings.', 'bays'],
+        ['Port maintenance', 'bench', 'Ground crews inspect landing gear, engines and wing mounts.', 'bays'],
         ['Port tow garage', 'bench', 'Low-profile tractors handle unpowered craft.'],
         [
           'Port ordnance',
@@ -180,7 +180,7 @@ export const decks: Deck[] = [
         ],
       ]),
       ...row(-97, -40, -22, 10, [
-        ['Starboard maintenance', 'bench', 'Ground crews inspect landing gear, engines and folded wings.', 'bays'],
+        ['Starboard maintenance', 'bench', 'Ground crews inspect landing gear, engines and wing mounts.', 'bays'],
         ['Starboard tow garage', 'bench', 'Low-profile tractors handle unpowered craft.'],
         [
           'Starboard ordnance',
@@ -355,7 +355,7 @@ export const decks: Deck[] = [
       ]),
       ...row(-37, 28, -5, 7, [
         ['Stbd tracking', 'dish', 'Maintains a second independent tactical solution.', 'tactical'],
-        ['Fire radar', 'dish', 'Computes relative bearings for the tactical team.', 'tactical'],
+        ['Plasma control', 'console', 'Coordinates the paired bow cannons and monitors the cooling loop.', 'tactical'],
         [
           'Arms locker',
           'rack',
@@ -731,7 +731,7 @@ export const stations: Station[] = [
     y: -2.2,
     angle: -1.57,
     color: 0xffbe61,
-    purpose: 'Issue launch and recall orders to the Eagle wing.',
+    purpose: 'Issue launch and recall orders to the fighter wing.',
     action: 'wing',
   },
 ];

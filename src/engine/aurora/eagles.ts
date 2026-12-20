@@ -1,10 +1,15 @@
 import { Group, Mesh, type Material } from 'three';
 import type { Vec3 } from '../../lib/astro/kepler';
-import { blue, gold, HullBuilder, ice, navy, pearl, red, silver, slate, white } from './mesh';
+import { blue, gold, HullBuilder, ice, navy, pearl, red, silver, slate, steel, white } from './mesh';
+import { fighterCannons, canopyFrame } from './fighter-armament';
+import { interceptorGeometry } from './interceptors';
+import type { Wing } from '../../lib/flight/aurora/grid';
 import { sides } from './shell';
 
 export function eagleGeometry(airframeOnly = false) {
   const b = new HullBuilder();
+  fighterCannons(b, 'eagle', gold);
+  canopyFrame(b, 1.94, 0.97, 0.94);
   const body = (x: number, y: number, z: number, r: number, h: number): Vec3[] => [
     [x, y - r * 0.56, z + h],
     [x, y + r * 0.56, z + h],
@@ -32,6 +37,38 @@ export function eagleGeometry(airframeOnly = false) {
     const y = s * 1.72;
     b.loft([body(-5.84, y, 0, 0.82, 0.83), body(-3, y, 0, 1.18, 1.04), body(2, y, 0, 0.61, 0.52)], silver, navy);
     b.box(-3, y, 1, 2.4, 0.86, 0.21, gold);
+    b.lathe(
+      -6.34,
+      y,
+      0,
+      [
+        [0.64, 0],
+        [0.76, 0.04],
+        [0.87, 0.49],
+        [0.93, 1.38],
+      ],
+      slate,
+      0,
+      'x',
+      14,
+    );
+    for (let i = 0; i < 4; i++)
+      b.lathe(
+        -6 + i * 0.34,
+        y,
+        0,
+        [
+          [0.89 + i * 0.034, 0],
+          [0.89 + i * 0.034, 0.14],
+        ],
+        i === 0 ? gold : steel,
+        0,
+        'x',
+        14,
+      );
+    b.box(-2.51, y, 1.145, 0.95, 0.48, 0.095, navy);
+    b.box(-2.51, y, 1.197, 0.56, 0.11, 0.031, ice, 1.3);
+    b.box(3.8, s * 0.72, 0.41, 1.28, 0.071, 0.11, gold);
     b.lathe(
       -5.91,
       y,
@@ -90,6 +127,10 @@ function wingPanel(b: HullBuilder, s: number) {
     slate,
   );
   b.loft([rib(4.6, -5, -0.05, 0.08, 0.28), rib(5.56, -5.35, -1.47, 0.16, 0.24)], gold);
+  for (let i = 0; i < 5; i++) {
+    const y = s * (3.28 + i * 0.38);
+    b.box(-3.27 - 0.18 * i, y, 0.263, 0.93, 0.21, 0.064, i === 0 ? slate : silver);
+  }
   b.box(-3.5, s * 6.6, 0.24, 4.24, 0.42, 0.49, navy);
   b.box(-1.35, s * 6.6, 0.24, 0.44, 0.42, 0.5, s > 0 ? red : ice, 2);
 }
@@ -109,13 +150,22 @@ export function eagleParts() {
     struts.box(x, y, -1, 0.16, 0.17, 1.1, silver);
     struts.box(x, y, -1.5, 0.9, 0.42, 0.15, slate);
   }
-  return { body: eagleGeometry(true), wings, struts: struts.geometry() };
+  return {
+    bodies: {
+      eagle: eagleGeometry(true),
+      takaran: interceptorGeometry('takaran'),
+      corinari: interceptorGeometry('corinari'),
+    },
+    wings,
+    struts: struts.geometry(),
+  };
 }
 
 export function makeEagle(parts: ReturnType<typeof eagleParts>, material: Material) {
   const root = new Group();
   const gear = new Mesh(parts.struts, material);
-  root.add(new Mesh(parts.body, material), gear);
+  const frame = new Mesh(parts.bodies.eagle, material);
+  root.add(frame, gear);
   const wings = parts.wings.map((geo, i) => {
     const panel = new Mesh(geo, material);
     panel.position.y = sides[i] * 3;
@@ -127,5 +177,9 @@ export function makeEagle(parts: ReturnType<typeof eagleParts>, material: Materi
     gear.position.z = (1 - extension) * 1.1;
     gear.visible = extension > 0.012;
   }
-  return { root, rig };
+  function equip(type: Wing) {
+    frame.geometry = parts.bodies[type];
+    for (const panel of wings) panel.visible = type === 'eagle';
+  }
+  return { root, rig, equip };
 }

@@ -3,8 +3,9 @@ import { OrbitInput } from './camera';
 import { metresPerUnit } from './aurora/shell';
 import { explorerGeometry } from './aurora/fittings';
 import { auroraMaterial } from './aurora/mesh';
+import type { ShiftView } from './mining-shift';
 import { makeStation, stationReference } from './orbital-station';
-import type { OrbitalContact, Detail } from './capitals';
+import type { OrbitalContact, Detail, FieldTest } from './capitals';
 import { inspectionPose, makeCapital } from './capital-model';
 import type { DeckStatus } from './ship-ports';
 import { shipOrbit } from './ship-transit';
@@ -17,7 +18,18 @@ import type { InteriorFrame } from './aurora/interior/view';
 // background while the user turns the model on the viewing table.
 export function stationView(
   canvas: HTMLCanvasElement,
-  read: () => { port: OrbitalContact; status: DeckStatus; detail: Detail; spin: boolean },
+  read: () => {
+    port: OrbitalContact;
+    status: DeckStatus;
+    detail: Detail;
+    spin: boolean;
+    track: boolean;
+    test: FieldTest;
+    seconds: number;
+    shift: ShiftView;
+    shiftTime: number;
+    close: boolean;
+  },
   wake: () => void,
 ) {
   const scene = new Scene(),
@@ -56,7 +68,7 @@ export function stationView(
   };
   reset();
   const render: InteriorFrame = (renderer, dt, reduced) => {
-    const { port, status, detail, spin } = read();
+    const { port, status, detail, spin, track, test, seconds, close, shift, shiftTime } = read();
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return false;
     const site = status.bodies.find((p) => p.body.id === port.id)!;
@@ -77,6 +89,7 @@ export function stationView(
       capital = undefined;
       reset();
     }
+    let animated = false;
     let distance: number,
       transitioning = false;
     const rotating = spin && 'hull' in port && detail === 'Hull';
@@ -86,8 +99,13 @@ export function stationView(
         capital.root.scale.setScalar(0.002);
         scene.add(capital.root);
       }
-      const [x, y, z, az, polar, span] = inspectionPose(port.hull, detail);
-      if (preset !== detail) {
+      const follow = track && detail === 'Bays' ? capital.duty : undefined;
+      const key = follow ? 'Track' : detail === 'Weapons' && close ? 'Hardpoint' : detail;
+      animated = capital.update(detail, dt, reduced && !follow, test, seconds);
+      const [x, y, z, az, polar, span] = follow
+        ? [0, 0, 0, 0.59, 1.05, 0.59]
+        : inspectionPose(port.hull, detail, close);
+      if (preset !== key) {
         capital.compare(detail === 'Scale');
         target.set(x, y, z);
         if (!preset || reduced || preset === 'Scale' || detail === 'Scale') {
@@ -101,14 +119,17 @@ export function stationView(
           input.zoomTo(1);
         }
         spinAngle = 0;
-        preset = detail;
+        preset = key;
       }
       if (rotating) spinAngle += dt * 0.23;
       const ease = reduced ? 1 : 1 - Math.exp(-7 * dt);
-      pivot.lerp(target, ease);
+      if (follow) {
+        target.copy(follow.position);
+        pivot.copy(target);
+      } else pivot.lerp(target, ease);
       range += (span - range) * ease;
       transitioning = Math.abs(span - range) > 0.02 || pivot.distanceToSquared(target) > 0.0001;
-      distance = range * 0.002 * Math.max(1, 1.24 / camera.aspect);
+      distance = range * 0.002 * Math.max(1, (detail === 'Weapons' ? 1.38 : 1.24) / camera.aspect);
     } else {
       const compare = detail === 'Scale';
       station.show(port, compare);
@@ -116,7 +137,6 @@ export function stationView(
       if (!geometry.boundingSphere) geometry.computeBoundingSphere();
       sphere.copy(geometry.boundingSphere!).applyMatrix4(station.mesh.matrix);
       if (compare && preset !== detail) input.setAngles(1.09, 0.49);
-      preset = detail;
       if (compare) {
         if (!reference) {
           reference = new Mesh(explorerGeometry(), auroraMaterial());
@@ -136,10 +156,34 @@ export function stationView(
           sphere.union(shipBounds);
         }
       }
-      pivot.copy(sphere.center);
-      distance = sphere.radius * Math.max(compare ? 2.67 : 3.42, 3.15 / camera.aspect);
+      const industrial = station.inspect(shift, shiftTime, target);
+      if (industrial && !compare) {
+        const [az, polar, span] = {
+          Yard: [-2.55, 0.91, 4.52],
+          Cutter: [-0.36, 1.03, 0.51],
+          Hauler: [2.82, 1.08, 0.61],
+          Tug: [0.64, 1, 0.41],
+          Plant: [-2.85, 0.78, 0.85],
+        }[shift];
+        if (preset !== shift) {
+          input.setAngles(az, polar);
+          input.setDistance(1);
+        }
+        preset = shift;
+        pivot.copy(target);
+        distance = span * Math.max(1, 1.14 / camera.aspect);
+      } else {
+        preset = detail;
+        pivot.copy(sphere.center);
+        distance = sphere.radius * Math.max(compare ? 2.67 : 3.42, 3.15 / camera.aspect);
+        if (industrial) {
+          pivot.set(0, 0.99, 0.03);
+          distance = 5.1 * Math.max(1, 1.2 / camera.aspect);
+        }
+      }
     }
     const moving = input.update(reduced ? 10 : dt);
+    camera.near = capital ? Math.min(0.001, distance * 0.027) : 0.001;
     camera.updateProjectionMatrix();
     shipOrbit(input.azimuth + spinAngle, input.polar, camera.quaternion);
     distance *= input.distance;
@@ -152,7 +196,7 @@ export function stationView(
     const horizon = Math.max(1, distance / 9);
     world.pole.scale.setScalar(10 * horizon);
     world.pole.position
-      .set(6, detail === 'Scale' ? -15.75 : -12, -19)
+      .set(6, detail === 'Weapons' ? -16.6 : detail === 'Scale' ? -15.75 : -12, -19)
       .multiplyScalar(horizon)
       .applyQuaternion(camera.quaternion)
       .add(camera.position);
@@ -164,7 +208,7 @@ export function stationView(
     renderer.setViewport(rect.left - base.left, base.bottom - rect.bottom, rect.width, rect.height);
     renderer.render(scene, camera);
     renderer.setViewport(0, 0, surface.clientWidth, surface.clientHeight);
-    return moving || transitioning || rotating;
+    return moving || transitioning || rotating || animated;
   };
   return {
     render,

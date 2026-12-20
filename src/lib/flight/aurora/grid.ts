@@ -5,7 +5,10 @@ export const presets = ['Cruise', 'Battle', 'Jump prep', 'Emergency'] as const;
 export type Preset = (typeof presets)[number];
 const pct = v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(100));
 const system = v.picklist(systems);
+export const wingTypes = ['eagle', 'corinari', 'takaran'] as const;
+export type Wing = (typeof wingTypes)[number];
 export const gridSchema = v.object({
+  wing: v.optional(v.picklist(wingTypes), 'eagle'),
   health: v.record(system, pct),
   off: v.array(system),
   priority: v.nullable(system),
@@ -20,6 +23,7 @@ export const gridSchema = v.object({
 export type Grid = v.InferOutput<typeof gridSchema>;
 export function initialGrid(): Grid {
   return {
+    wing: 'eagle',
     health: {},
     off: ['fusionP', 'fusionS'],
     priority: null,
@@ -48,10 +52,13 @@ export function configure(g: Grid, preset: Preset): Grid {
       );
     return id === 'fusionP' || id === 'fusionS';
   });
-  return event({ ...g, off, priority: null, charging: preset === 'Jump prep' }, preset + ' configuration applied.');
+  return event(
+    { ...g, off, shield: off.includes('shield') ? 0 : g.shield, priority: null, charging: preset === 'Jump prep' },
+    preset + ' configuration applied.',
+  );
 }
 export type Load = { burn?: number; eagles?: boolean; petrels?: boolean; weapon?: SystemId };
-export const surge = { eagles: 24, petrels: 16, rails: 56, pd: 27, tubes: 19, missiles: 16 };
+export const surge = { eagles: 24, petrels: 16, rails: 56, plasma: 62, pd: 27, tubes: 19, missiles: 16 };
 type Status = 'Online' | 'Degraded' | 'Isolated' | 'Offline' | 'Shed' | 'Blocked';
 export type Reading = {
   id: SystemId;
@@ -162,6 +169,7 @@ export function distribute(g: Grid, load: Load = {}) {
   const air = rows.air.online || (rows.oxygen.online && g.oxygen > 0);
   const driveLimit = Math.min(...engines.map((id) => (rows[id].online ? (3 * rows[id].health) / 100 : 0)));
   return {
+    wing: g.wing,
     rows,
     capacity,
     used,
@@ -302,7 +310,35 @@ export function advanceGrid(g: Grid, d: Distribution, seconds: number): Grid {
   }
   return next;
 }
-export const incidents = ['Missile salvo', 'Plasma hit', 'Coolant leak', 'System fault'] as const;
+export const strikes = ['Plasma hit', 'Missile salvo', 'Rail strike'] as const;
+export type Strike = (typeof strikes)[number];
+export const incidents = [...strikes, 'Coolant leak', 'System fault'] as const;
+
+export function switchShield(g: Grid, up: boolean): Grid {
+  if (up === !g.off.includes('shield')) return g;
+  const off: SystemId[] = up ? g.off.filter((id) => id !== 'shield') : [...g.off, 'shield'];
+  return event(
+    { ...g, off, shield: 0 },
+    up ? 'Shield generator connected.' : 'Shield generator isolated. Field discharged.',
+  );
+}
+
+// Both the non-destructive range and the saved damage drill resolve the
+// same incoming energy against the actual circuits available at launch.
+export function resolveStrike(d: Distribution, kind: Strike, bypass = false) {
+  const missile = kind === 'Missile salvo';
+  const pd = missile && d.rows.pd.online ? 18 : 0;
+  const ecm = missile && d.rows.ecm.online ? 12 : 0;
+  const energy = missile ? 117 : kind === 'Plasma hit' ? 104 : 91;
+  const direct = energy - pd - ecm;
+  const field = bypass ? 0 : d.shield;
+  const limit = Math.floor(direct * (missile ? 0.56 : kind === 'Plasma hit' ? 0.78 : 0.4));
+  const absorbed = Math.min(field, limit);
+  const damage = direct - absorbed;
+  const system = missile ? 'd4' : kind === 'Plasma hit' ? 'sensors' : 'rails';
+  const armor = Math.min(d.rows.armor.health, Math.ceil(damage * 0.5));
+  return { pd, ecm, energy, limit, absorbed, damage, field, armor, system } as const;
+}
 export type Incident = (typeof incidents)[number];
 export function impact(g: Grid, incident: Incident, target: SystemId = 'r1') {
   if (incident === 'System fault') {
@@ -313,15 +349,14 @@ export function impact(g: Grid, incident: Incident, target: SystemId = 'r1') {
     );
   }
   const d = distribute(g);
-  const leak = incident === 'Coolant leak',
-    kinetic = incident === 'Missile salvo';
-  const blocked = kinetic ? (d.rows.pd.online ? 18 : 0) + (d.rows.ecm.online ? 12 : 0) : 0;
-  const energy = leak ? 80 : (kinetic ? 117 : 104) - blocked;
-  const absorbed = leak ? 0 : Math.min(d.shield, Math.floor(energy * (kinetic ? 0.56 : 0.78)));
-  const damage = energy - absorbed;
-  const id: SystemId = leak ? 'cooling' : kinetic ? 'd4' : 'sensors';
+  const leak = incident === 'Coolant leak';
+  const hit = leak ? undefined : resolveStrike(d, incident);
+  const absorbed = hit?.absorbed ?? 0,
+    damage = hit?.damage ?? 80;
+  const blocked = hit ? hit.pd + hit.ecm : 0;
+  const id: SystemId = hit?.system ?? 'cooling';
   const health = { ...g.health, [id]: Math.max(0, integrity(g, id) - damage) };
-  if (!leak) health.armor = Math.max(0, integrity(g, 'armor') - Math.ceil(damage * 0.5));
+  if (hit) health.armor = integrity(g, 'armor') - hit.armor;
   else health.r3 = Math.max(0, integrity(g, 'r3') - 40);
   return event(
     { ...g, health, shield: d.shield - absorbed },

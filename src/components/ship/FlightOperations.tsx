@@ -1,14 +1,26 @@
 import { For, Show, createMemo, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
-import { training, weapons, drillStage, drillDuration, exerciseTitle, type Exercise } from '~/engine/aurora/exercise';
+import {
+  training,
+  weapons,
+  drillReport,
+  weaponCameras,
+  patterns,
+  drillStage,
+  drillDuration,
+  exerciseTitle,
+  type Exercise,
+} from '~/engine/aurora/exercise';
+import { shieldDuration, shieldReadout, shieldRun, defenseCameras, type ShieldRun } from '~/engine/aurora/shield-run';
+import { strikes, type Strike } from '~/lib/flight/aurora/grid';
 import { battery } from '~/engine/aurora/systems';
 import type { Distribution, Reading } from '~/lib/flight/aurora/grid';
+import { wingName } from '~/engine/capitals';
 import { OrbitInput } from '~/engine/camera';
 import type { Shot } from '~/engine/aurora/flight-camera';
 import { duration, flightStage, deckLoad, type Craft, type Flights, type Flight } from '~/engine/aurora/sortie';
 
 const shots: Shot[] = ['Track', 'Deck', 'Wide'];
-const craftNames = { eagles: 'Eagle wing', petrels: 'Petrel shuttles' };
 const groups: Craft[] = ['eagles', 'petrels'];
 
 function CircuitLoad(props: { row: Reading }) {
@@ -109,6 +121,7 @@ function Timeline(props: {
 
 type FlightProps = CameraProps & {
   craft: Craft;
+  refit: boolean;
   shot: Shot;
   flights: Flights;
   departing?: string;
@@ -127,7 +140,7 @@ export function FlightOperations(props: FlightProps) {
   const running = () => !finished() && !flight().paused;
   const load = createMemo(() => deckLoad(props.flights));
   const stage = createMemo(() => flightStage(props.craft, flight()));
-  const title = () => (props.craft === 'eagles' ? 'Eagle 01' : 'Petrel 01');
+  const title = () => (props.craft === 'eagles' ? wingName[props.grid.wing] + ' 01' : 'Petrel 01');
   const reset = useCamera(props, () => surface, toggle);
   function toggle() {
     if (props.departing) return;
@@ -161,7 +174,7 @@ export function FlightOperations(props: FlightProps) {
                 }}
               >
                 <Glyph name={c === 'eagles' ? 'ship' : 'rocket'} />
-                {craftNames[c]}
+                {c === 'eagles' ? wingName[props.grid.wing] + ' wing' : 'Petrel shuttles'}
               </button>
             )}
           </For>
@@ -169,10 +182,10 @@ export function FlightOperations(props: FlightProps) {
         <button
           class="fo-exit"
           onClick={() => props.exit()}
-          aria-label={props.departing ? 'Cancel departure' : 'Return to ship'}
+          aria-label={props.departing ? 'Cancel departure' : props.refit ? 'Return to hangar' : 'Return to ship'}
         >
           <Glyph name="close" />
-          <span>{props.departing ? 'Cancel departure' : 'Exit to ship'}</span>
+          <span>{props.departing ? 'Cancel departure' : props.refit ? 'Return to hangar' : 'Exit to ship'}</span>
         </button>
       </header>
       <div class="fo-desk">
@@ -240,7 +253,7 @@ export function FlightOperations(props: FlightProps) {
             <div role="status">
               <small>Departure hold · {props.departing}</small>
               <b>
-                {load().eagles}/8 Eagles · {load().petrels}/2 Petrels
+                {load().eagles}/8 fighters · {load().petrels}/2 Petrels
               </b>
               <p>Aurora departs when all craft are secured.</p>
             </div>
@@ -260,6 +273,7 @@ export function WeaponsDrill(
 ) {
   let surface!: HTMLDivElement;
   const reset = useCamera(props, () => surface, toggle);
+  const report = createMemo(() => drillReport(props.play, props.docked));
   const finished = () => props.play.time >= drillDuration;
   const running = () => !finished() && !props.play.paused;
   function toggle() {
@@ -290,7 +304,8 @@ export function WeaponsDrill(
                   reset();
                   props.change({
                     ...training(w, matchMedia('(prefers-reduced-motion: reduce)').matches),
-                    wide: props.play.wide,
+                    camera: props.play.camera,
+                    pattern: props.play.pattern,
                   });
                 }}
               >
@@ -304,6 +319,18 @@ export function WeaponsDrill(
           <span>Exit to ship</span>
         </button>
       </header>
+      <div class="fo-select fo-pattern" role="group" aria-label="Firing pattern">
+        <For each={patterns}>
+          {(pattern) => (
+            <button
+              aria-pressed={props.play.pattern === pattern ? 'true' : 'false'}
+              onClick={() => props.change({ ...props.play, pattern })}
+            >
+              {pattern}
+            </button>
+          )}
+        </For>
+      </div>
       <div class="fo-desk">
         <div class="fo-instruments">
           <div class="fo-status">
@@ -313,16 +340,25 @@ export function WeaponsDrill(
               {props.play.weapon === 'Missiles' ? 'Foredeck' : props.docked ? 'Starboard' : 'Both sides'}
             </small>
             <strong aria-live="polite">{drillStage(props.play)}</strong>
+            <div class="fo-tally">
+              <span>{report().fired} fired</span>
+              <span>
+                {report().hits} / {report().total} targets hit
+              </span>
+              <i>
+                <b style={{ width: (100 * report().hits) / report().total + '%' }} />
+              </i>
+            </div>
             <CircuitLoad row={props.grid.rows[battery[props.play.weapon]]} />
           </div>
           <div class="fo-select" role="group" aria-label="Camera">
-            <For each={['Track', 'Wide']}>
+            <For each={weaponCameras}>
               {(shot) => (
                 <button
-                  aria-pressed={props.play.wide === (shot === 'Wide') ? 'true' : 'false'}
+                  aria-pressed={props.play.camera === shot ? 'true' : 'false'}
                   onClick={() => {
                     reset();
-                    props.change({ ...props.play, wide: shot === 'Wide' });
+                    props.change({ ...props.play, camera: shot });
                   }}
                 >
                   {shot}
@@ -349,6 +385,173 @@ export function WeaponsDrill(
             <Glyph name="radar" size={16} />
             Fire again
           </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function ShieldDrill(props: CameraProps & { play: ShieldRun; change: (p: ShieldRun) => void }) {
+  let surface!: HTMLDivElement;
+  const reset = useCamera(props, () => surface, toggle);
+  const report = createMemo(() => shieldReadout(props.play));
+  const finished = () => props.play.time >= shieldDuration;
+  const running = () => !finished() && !props.play.paused;
+  const reserve = () => Math.floor(report().field);
+  const percent = (n: number) => Math.round(n) + '%';
+  function toggle() {
+    props.change({ ...props.play, time: finished() ? 0 : props.play.time, paused: running() });
+  }
+  function simulate(kind: Strike) {
+    const { before, camera, bypass, weakened } = props.play;
+    props.change(
+      shieldRun(before, kind, {
+        reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        camera,
+        bypass,
+        weakened,
+      }),
+    );
+  }
+  function compare(change: { bypass: boolean } | { weakened: boolean }) {
+    const { before, kind, time, paused, camera, bypass, weakened } = props.play;
+    const next = shieldRun(before, kind, { camera, bypass, weakened, ...change });
+    props.change({ ...next, paused, time });
+  }
+  return (
+    <section class="fo fo-shield" aria-label={props.play.review ? 'Impact review' : 'Shield drill'}>
+      <div
+        class="fo-orbit"
+        ref={(el) => (surface = el)}
+        tabindex={0}
+        aria-label="Shield camera. Drag to orbit, scroll to zoom, space to pause, Escape to return."
+      />
+      <header>
+        <div class="fo-title">
+          <Glyph name="shield" size={22} />
+          <div>
+            <small>UES Aurora · {props.play.review ? 'Recorded damage' : 'Simulation'}</small>
+            <h2>{props.play.review ? 'Impact review' : 'Shield drill'}</h2>
+          </div>
+        </div>
+        <Show when={!props.play.review} fallback={<div class="fo-recap">Damage recorded · {props.play.kind}</div>}>
+          <div class="fo-select" role="group" aria-label="Incoming fire">
+            <For each={strikes}>
+              {(kind) => (
+                <button
+                  aria-pressed={props.play.kind === kind ? 'true' : 'false'}
+                  onClick={() => {
+                    reset();
+                    simulate(kind);
+                  }}
+                >
+                  {kind}
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
+        <button
+          class="fo-exit"
+          onClick={() => props.exit()}
+          aria-label={props.play.review ? 'Return to systems' : 'Return to ship'}
+        >
+          <Glyph name="close" />
+          <span>{props.play.review ? 'Damage control' : 'Exit to ship'}</span>
+        </button>
+      </header>
+      <div class="fo-defenses">
+        <div>
+          <Glyph name="shield" size={17} />
+          <strong>
+            {props.play.bypass ? 'Bypassed' : props.play.before.rows.shield.online ? 'Shields' : 'Offline'}
+          </strong>
+          <b>{reserve()}%</b>
+          <i>
+            <em style={{ width: percent(report().field) }} />
+          </i>
+        </div>
+        <div>
+          <Glyph name="ship" size={17} />
+          <strong>Hull</strong>
+          <b>{percent(report().hull)}</b>
+          <i>
+            <em style={{ width: percent(report().hull) }} />
+          </i>
+        </div>
+      </div>
+      <Show when={!props.play.review && !props.play.bypass && props.play.before.shield > 25}>
+        <button
+          class="fo-charge"
+          aria-pressed={props.play.weakened ? 'true' : 'false'}
+          onClick={() => compare({ weakened: !props.play.weakened })}
+        >
+          {props.play.weakened ? 'Use ship charge' : 'Test at 25%'}
+        </button>
+      </Show>
+      <div class="fo-desk">
+        <div class="fo-instruments">
+          <div class="fo-status">
+            <small>
+              <i data-active={running()} />
+              {props.play.review ? 'Damage replay' : 'Simulation'} ·{' '}
+              {props.play.kind === 'Rail strike' ? 'Midships' : props.play.kind === 'Plasma hit' ? 'Bow' : 'Aft'}
+            </small>
+            <strong aria-live="polite">{report().stage}</strong>
+            <div class="fo-tally">
+              <Show when={props.play.kind === 'Missile salvo'}>
+                <span>{report().stopped} blocked</span>
+              </Show>
+              <span>{Math.round(report().absorbed)} absorbed</span>
+              <span>Hull −{Math.round(report().loss)} HP</span>
+            </div>
+            <small class="fo-grid">
+              Generator at start · {percent(props.play.before.rows.shield.health)} health ·{' '}
+              {props.play.before.rows.shield.power} PU
+            </small>
+          </div>
+          <div class="fo-select" role="group" aria-label="Camera">
+            <For each={defenseCameras}>
+              {(camera) => (
+                <button
+                  aria-pressed={props.play.camera === camera ? 'true' : 'false'}
+                  onClick={() => {
+                    reset();
+                    props.change({ ...props.play, camera });
+                  }}
+                >
+                  {camera}
+                </button>
+              )}
+            </For>
+            <button aria-label="Reset camera" onClick={reset}>
+              <Glyph name="focus" />
+            </button>
+          </div>
+        </div>
+        <div class="fo-bar">
+          <Timeline
+            label="Shield animation time"
+            time={props.play.time}
+            seconds={shieldDuration}
+            running={running()}
+            speed={props.speed}
+            setSpeed={props.setSpeed}
+            toggle={toggle}
+            seek={(time) => props.change({ ...props.play, time, paused: true })}
+          />
+          <Show
+            when={!props.play.review && props.play.before.shield > 0}
+            fallback={
+              <button class="fo-order" onClick={() => props.exit()}>
+                {props.play.review ? 'Damage control' : 'Exit drill'}
+              </button>
+            }
+          >
+            <button class="fo-order" onClick={() => compare({ bypass: !props.play.bypass })}>
+              {props.play.bypass ? 'Restore field' : 'Bypass field'}
+            </button>
+          </Show>
         </div>
       </div>
     </section>

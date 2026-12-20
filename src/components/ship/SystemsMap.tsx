@@ -38,6 +38,7 @@ const chips = [
   'pd',
   'tubes',
   'missiles',
+  'plasma',
   'repair',
   'nav',
   'lab',

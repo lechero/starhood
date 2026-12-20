@@ -55,9 +55,11 @@ Ryk Brown introduces the experimental ship in [*Aurora: CV-01*](https://www.good
 
 ### Implementation
 
-The editable Three.js geometry lives in `src/engine/aurora/`. The hull builder samples the keel stations in `shell.ts` at two resolutions. The display hull has 37,848 triangles, excluding the moving deck hardware. Below 108 projected pixels the chart uses a 1,564-triangle silhouette. Each Eagle shares a 632-triangle airframe with hinged wings, plus retractable struts. Each Petrel has 4,160 triangles including its gear and two drive pods. The live shader generates the seams and projects the registry onto both shoulders. No reference images are shipped.
+The editable Three.js geometry lives in `src/engine/aurora/`. The hull builder samples the keel stations in `shell.ts` at two resolutions. The fixed display hull has 44,988 triangles. The flight renderer uses separate moving weapon mounts with additional cooling collars. Below 108 projected pixels the chart uses a 1,564-triangle silhouette. The Eagle’s 2,084 triangles include the wings and twin accelerators. The flight model hinges the wings and adds retractable struts. Each Petrel has 4,160 triangles including its gear and two drive pods. The live shader generates the seams and projects the registry onto both shoulders. No reference images are shipped.
 
 The station and approach distances convert metres into the existing 236-unit keel frame. The simulator retains its flight dynamics and magnetic gun range. The exposed bays, paint, flight choreography and firing effects are artistic choices. A navy commission on Living Sol lends this same ship (`src/lib/world/lent-identity.ts`).
+
+See [Karuzara and the Earth support fleet](KARUZARA.md) for the asteroid cutaway, synchronized jump field test, frigate inspections and fighter refits.
 
 ### Watching a launch or landing
 
@@ -70,14 +72,47 @@ Open **Ship → Flight deck → Launch shuttles** or **Recall fighters**. The fi
 
 `sortie.ts` defines the flight paths in Aurora's local frame. Both groups use the same presentation clock as the deck cameras, independent of flight simulation time. These maneuvers are visual and do not transport cargo, expend fuel, or change the saved voyage.
 
+### Running the weapons range
+
+Open **Flight deck → Weapons drill**. The gun mounts, torpedo rooms, magazines, point-defense bays and missile launcher also link to their corresponding drills. The same tracking circuit, battery health, power checks and dockside firing restrictions apply at each entry point.
+
+- **Ripple** staggers the barrels and launchers. **Salvo** releases the available weapons together. Switch patterns with the playhead paused to compare the same instant.
+- **Track** follows the working hardware or the lead round. **Range** frames the firing sector and targets. **Wide** shows the ship. Drag to orbit and scroll to zoom.
+- **Plasma** charges the two bow collars before releasing a bolt. Plasma control reserves 62 extra PU and requires cooling and fire control. **Flak** uses the quad railguns and their 56 PU surge. Each canister separates into a fan of fragments before reaching its drone. Both additions are Starhood designs. Only the starboard batteries fire at berth.
+- The tally counts a quad burst as four rounds against one shielded drone. Each point-defense round, missile or torpedo has its own target. The last impact breaks the shield. The counters and effects follow the playhead in either direction.
+- The simulator leaves live traffic, stores and hull health unchanged. It uses compressed ranges and enlarged ordnance. The hit count describes the scripted exercise.
+
+The clock and tally live in `src/engine/aurora/exercise.ts`. The rehearsal uses the same mounts as the exterior. `range-effects.ts` draws the targets, shot cores and fragments for Aurora and the other armed ships.
+
+### Shield effects
+
+[Shield drills](AURORA-SYSTEMS.md#shield-operations-and-impact-review) use a separate field mesh that follows both lobes of the hull. The shader draws the deployment sweep and expanding contact waves. The renderer casts each trajectory onto the exterior mesh to place armor flashes and cooling scorch marks. Rewinding recalculates those effects from the playhead. Leaving the review clears the visual marks.
+
 ### Boarding Aurora
 
 From **Ship**, choose **Decks** or keep zooming in past the hull. Select a deck, then a compartment. The directory searches all 164 modeled compartments and 13 bridge stations. The **A–H** buttons change decks directly. Drag to orbit, scroll or pinch to zoom, and press **Esc** to go up one level. A second inward zoom from **Inspect bays** opens B deck.
 
 - **Flight deck → Enter bridge** opens the command center directly. Choose **Captain’s view** to rehearse a plotted maneuver with the preview slider. The flight preview leaves the live course alone. Select another console to change seats, then click its screen or use the action in the directory.
 - The curved projection follows the current reference body. The overlay and console readings follow the current ship or preview. Helm opens navigation, Systems opens power management, and Communications shows the one-way light delay to the selected destination.
-- The B-deck bays and starboard auxiliary console control the same eight Eagles as the exterior. **Gunnery control** on D deck runs the exterior drill. All compartments link to the equipment grid. The jump core tests both banks on a virtual range.
+- The B-deck bays and starboard auxiliary console control the same eight fighters as the exterior. **Gunnery control** on D deck runs the exterior drill. All compartments link to the equipment grid. The jump core tests both banks on a virtual range.
 
 The [published schematics](https://frontierssaga.com/aurora-ship-schematics/) informed A deck, B deck and the station arrangement. The [bridge rendering](https://frontierssaga.com/aurora-bridge/) inspired the projection and instrument colors. The [author’s discussion of lower decks](https://frontierssaga.com/community/frontiers-saga-ship-designs/aurora-herself/paged/3/) guided the mix of spaces. C through H are original Starhood layouts. Horizontal sections follow the exterior hull. The cutaway enlarges some fittings for readability.
 
 Edit the compartment records and station positions in `src/engine/aurora/interior/layout.ts`. The hull cutaway, individual plans, directory and camera targets use those records. The interior shares the flight renderer and loads its geometry code on entry.
+
+### A mining shift at Vesta
+
+Choose **Flight deck → Mining fleet** to inspect Rheasilvia 07 from Earth. Near a Belt claim this shortcut opens the local mine. **Local → Stations** shows the eight original berths, three workboat contacts and an outer ring of support sites. Select a workboat to follow its counterpart at the claim. The map uses orbital time. The yard shows a separate 30-second demonstration that can be paused or scrubbed, including while the flight clock is held. Reduced motion starts the shift paused.
+
+| Body | Working berth | Plant | Outer support sites |
+| --- | --- | --- | --- |
+| Vesta | Rheasilvia 07 | Basalt crusher | Marcia Works, Aelia Wharf, Dawn Array |
+| Ceres | Occator 01 | Ice condenser | Ahuna Iceworks, Piazzi Wharf, Hamak Array |
+| Pallas | Pallas Freehold 03 | Water extractor | Pallas Still, Freehold Wharf, Athena Array |
+| Psyche | Psyche Deep 08 | Magnetic separator | Psyche Smelter, Ferrum Wharf, Eros Array |
+
+**Cutter** follows Kestrel’s two thermal heads as they cut into a captured rock. **Hauler** follows Mammoth as it brakes, aligns with the crane, exchanges a bin and returns for more ore. **Tug** follows Mite handling a pressure tank. Use **Plant** to see the local processing machinery or **Show Aurora** to compare the yard to the docked ship.
+
+The workboats and additional support stations are original Starhood designs and inspection targets. To extract or sell ore, fly to the designated berth and open **Mine**. **View mining fleet** and **Manage mine** connect the demonstration to the current storage reading. Only the flight clock and existing mining orders change ore or credits.
+
+The site assignments live in `facilities.ts`, the geometry in `mining-yard.ts` and `mining-vessels.ts`, and the shift timing in `mining-shift.ts`.

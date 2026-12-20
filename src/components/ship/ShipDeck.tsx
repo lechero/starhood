@@ -1,10 +1,13 @@
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, zoomPrompt } from './ZoomNotice';
+import { OutpostExplorer } from './OutpostExplorer';
+import { sites, type Site } from '~/engine/outposts/catalog';
 import { StationInspector } from './StationInspector';
+import { shiftViews, type ShiftView } from '~/engine/mining-shift';
 import { facilityKey, facilitiesFor } from '~/engine/facilities';
 import { localHost } from '~/engine/ship-local';
-import { capitals, fleetKey, fleetFor, type OrbitalContact } from '~/engine/capitals';
+import { capitals, fighters, wingName, fleetKey, fleetFor, type OrbitalContact } from '~/engine/capitals';
 import { orbitalPort } from '~/engine/ship-ports';
 import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
@@ -57,14 +60,19 @@ import {
   check,
   departureHold,
   distribute,
+  event,
   initialGrid,
   type Grid,
+  type Strike,
+  type Distribution,
+  switchShield,
   type Hold,
 } from '~/lib/flight/aurora/grid';
 import type { SystemId } from '~/lib/flight/aurora/manifest';
 import { activeLoads, flightHold, weaponHold } from '~/engine/aurora/systems';
 import { type Weapon } from '~/engine/aurora/exercise';
-import { FlightOperations, WeaponsDrill } from './FlightOperations';
+import { shieldDuration, shieldRun, type ShieldRun } from '~/engine/aurora/shield-run';
+import { FlightOperations, WeaponsDrill, ShieldDrill } from './FlightOperations';
 import { InteriorExplorer } from './InteriorExplorer';
 import { LocalOrbits } from './LocalOrbits';
 import { CoursePlot } from './CoursePlot';
@@ -104,11 +112,12 @@ const layerNames = [
   ['grid', 'Ecliptic grid'],
   ['destination', 'Destination marker'],
   ['stars', 'Star field'],
+  ['shield', 'Shield envelope'],
 ] as const;
 const initialLayers = () => ({
-  ship: { grid: false, destination: true, stars: true },
-  tactical: { grid: false, destination: true, stars: true },
-  cinematic: { grid: false, destination: false, stars: true },
+  ship: { shield: true, grid: false, destination: true, stars: true },
+  tactical: { shield: false, grid: false, destination: true, stars: true },
+  cinematic: { shield: true, grid: false, destination: false, stars: true },
 });
 const fuel = (kg: number) => (kg / 1000).toFixed(2) + ' t';
 const percent = (kg: number) => ((100 * kg) / TANK_CAPACITY).toFixed(1).replace(/\.0$/, '') + '%';
@@ -183,10 +192,19 @@ export function ShipDeck() {
   const [folded, setFolded] = createSignal(false);
   const [panel, setPanel] = createSignal<false | 'view' | 'deck' | 'assist' | 'ranges'>(false);
   const earthFleet = fleetFor('earth');
+  const [refit, setRefit] = createSignal<OrbitalContact>();
   const [facility, setFacility] = createSignal<OrbitalContact>();
+  const [outpost, setOutpost] = createSignal<Site>();
+  function visit(site?: Site) {
+    setOutpost(site);
+    setPanel(false);
+    if (!site && !facility()) canvas.focus({ preventScroll: true });
+    wake();
+  }
   const [inside, setInside] = createSignal<InteriorFocus>();
   const [flights, setFlights] = createSignal(initialFlights());
   const [departure, setDeparture] = createSignal<{ course: Course; view: ReturnType<typeof mode> }>();
+  const [strike, setStrike] = createSignal<ShieldRun>();
   const [exercise, setExercise] = createSignal<Exercise>();
   const [plant, setPlant] = createSignal(initialGrid());
   const [systemsOpen, setSystemsOpen] = createSignal<{ id: SystemId; notice?: string }>();
@@ -274,6 +292,8 @@ export function ShipDeck() {
     !fallback() &&
     !watching() &&
     !exercise() &&
+    !strike() &&
+    !outpost() &&
     !inside() &&
     !facility();
   const vectors = () => dynamics() && canShowDynamics();
@@ -376,7 +396,9 @@ export function ShipDeck() {
     if (!target) canvas.focus({ preventScroll: true });
     wake();
   }
-  function inspect(port?: OrbitalContact) {
+  const [workboat, setWorkboat] = createSignal<ShiftView>('Yard');
+  function inspect(port?: OrbitalContact, shift: ShiftView = 'Yard') {
+    setWorkboat(shift);
     setPanel(false);
     setFacility(port);
     if (!port) canvas.focus({ preventScroll: true });
@@ -408,22 +430,52 @@ export function ShipDeck() {
     setPanel(false);
     changeExercise(training(weapon, matchMedia('(prefers-reduced-motion: reduce)').matches));
   }
+  function toggleField() {
+    if (preview() || loads().eagles || loads().petrels) return;
+    const raise = plant().off.includes('shield');
+    const next = switchShield(plant(), raise);
+    const hold = raise ? check(distribute(next, loads()), ['shield']) : undefined;
+    if (blocked(hold)) return;
+    if (!atBerth(s().phase) && blocked(departureHold(next, s().route[s().legIndex]?.course.drive ?? s().drive))) return;
+    updatePlant(next);
+    if (raise) {
+      const key = closeMode();
+      setLayers((d) => {
+        d[key].shield = true;
+      });
+    }
+    setPanel(false);
+  }
+  function showStrike(kind: Strike, before: Distribution, review = false) {
+    setSystemsOpen(undefined);
+    board();
+    setFocused(false);
+    if (mode() !== 'ship') camera('ship');
+    setPlaybackRate(1);
+    changeStrike(shieldRun(before, kind, { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, review }));
+  }
+  function changeStrike(play: ShieldRun) {
+    setStrike(play);
+    wake();
+  }
   function mountTracker(input?: OrbitInput) {
     tracker = input;
     wake();
   }
   function exitWatch() {
     setExercise(undefined);
+    setStrike(undefined);
     const hold = departure();
     if (hold) {
       setDeparture(undefined);
       setMode(hold.view);
     }
     setWatching(undefined);
+    setRefit(undefined);
     canvas.focus({ preventScroll: true });
     wake();
   }
-  function operate(action: Action) {
+  function operate(action: Action, weapon?: Weapon) {
     if (action === 'preview') {
       if (s().planning && s().course) pause();
       return;
@@ -432,7 +484,7 @@ export function ShipDeck() {
     setFocused(false);
     if (action === 'bays') view?.inspectDeck();
     else if (action === 'wing' || action === 'shuttle') dispatch(action === 'wing' ? 'eagles' : 'petrels');
-    else if (action === 'drill') drill();
+    else if (action === 'drill') drill(weapon);
     else camera(action);
   }
   let returnView: ShipCamera = 'ship';
@@ -495,6 +547,11 @@ export function ShipDeck() {
       play = { ...play, time: Math.min(drillDuration, play.time + dt * rate()) };
       setExercise(play);
     }
+    let defense = strike();
+    if (defense && !defense.paused && defense.time < shieldDuration) {
+      defense = { ...defense, time: Math.min(shieldDuration, defense.time + dt * rate()) };
+      setStrike(defense);
+    }
     const old = flights();
     const delta = dt * (craft ? rate() : 1);
     const hold = departure();
@@ -530,12 +587,15 @@ export function ShipDeck() {
         assist: panel() === 'assist' ? assist() : undefined,
         // The rehearsal uses a clear range without changing the live deck.
         systems: grid(),
-        flights: play || preview() || !atBerth(current.phase) ? securedFlights : fleet,
+        shield: layers[closeMode()].shield,
+        strike: defense && tracker ? { play: defense, input: tracker } : undefined,
+        flights: defense || play || preview() || !atBerth(current.phase) ? securedFlights : fleet,
         exercise: play && tracker ? { play, input: tracker } : undefined,
         watch: craft && tracker ? { craft, shot: shot(), input: tracker } : undefined,
         interior: interiorFrame,
       });
     if (
+      (defense && !defense.paused && defense.time < shieldDuration) ||
       (play && !play.paused && play.time < drillDuration) ||
       flying ||
       moving ||
@@ -609,6 +669,13 @@ export function ShipDeck() {
     if (id.startsWith('host/')) return focusHost(id.slice(5));
     if (navigating() && panel() === 'assist') {
       if (!beltSite(id)) adjustAssist({ body: id });
+      return;
+    }
+    if (id.startsWith('mine/')) {
+      const [, host, boat] = id.split('/');
+      const site = beltSite(host),
+        view = shiftViews.find((v) => v === boat);
+      if (site && view) inspect(orbitalPort(site.id, site.slot), view);
       return;
     }
     if (id.startsWith('fleet/')) return inspect(capitals.find((ship) => fleetKey(ship) === id));
@@ -842,7 +909,17 @@ export function ShipDeck() {
         if (!dead) setFallback(true);
       });
     const key = (event: KeyboardEvent) => {
-      if (systemsOpen() || resetDialog?.open || mineOpen() || facility() || inside() || watching() || exercise())
+      if (
+        systemsOpen() ||
+        resetDialog?.open ||
+        mineOpen() ||
+        outpost() ||
+        facility() ||
+        inside() ||
+        watching() ||
+        exercise() ||
+        strike()
+      )
         return;
       if (
         (event.code === 'KeyF' || (event.code === 'KeyD' && canShowDynamics())) &&
@@ -918,8 +995,8 @@ export function ShipDeck() {
         }
         if (detailsOpen() && !event.target.closest('.sd-console, .sd-reset-dialog')) setDetailsOpen(false);
       }}
-      data-watching={!!watching() || !!exercise()}
-      data-aboard={!!inside() || !!facility()}
+      data-watching={!!watching() || !!exercise() || !!strike()}
+      data-aboard={!!inside() || !!facility() || !!outpost()}
       data-menu={menuOpen()}
       data-dynamics={vectors()}
       data-focus={focused()}
@@ -953,6 +1030,7 @@ export function ShipDeck() {
                   : undefined
             }
             update={updatePlant}
+            viewStrike={showStrike}
             close={() => setSystemsOpen(undefined)}
             inspect={(target) => {
               setSystemsOpen(undefined);
@@ -969,6 +1047,22 @@ export function ShipDeck() {
             }}
           />
         )}
+      </Show>
+      <Show when={!!strike()}>
+        <ShieldDrill
+          grid={grid()}
+          play={strike()!}
+          change={changeStrike}
+          speed={rate()}
+          setSpeed={(r) => setPlaybackRate(r)}
+          mount={mountTracker}
+          wake={wake}
+          exit={() => {
+            const review = strike();
+            exitWatch();
+            if (review?.review) showSystems(review.hit.system);
+          }}
+        />
       </Show>
       <Show when={!!exercise()}>
         <WeaponsDrill
@@ -987,6 +1081,7 @@ export function ShipDeck() {
         {(craft) => (
           <FlightOperations
             grid={grid()}
+            refit={!!refit()}
             craft={craft()}
             shot={shot()}
             flights={flights()}
@@ -1009,12 +1104,62 @@ export function ShipDeck() {
             dispatch={() => dispatch(craft())}
             mount={mountTracker}
             wake={wake}
-            exit={exitWatch}
+            exit={() => {
+              const hangar = refit();
+              exitWatch();
+              if (hangar) inspect(hangar);
+            }}
           />
         )}
       </Show>
-      <Show when={!!facility()}>
-        <StationInspector port={facility()!} status={s()} choose={inspect} mount={mountInterior} wake={wake} />
+      <Show when={outpost()}>
+        {(site) => (
+          <OutpostExplorer
+            initial={site()}
+            status={s()}
+            back={facility() ? 'Facilities' : navigating() ? 'Navigation' : 'Aurora'}
+            exit={() => visit()}
+            mount={mountInterior}
+            wake={wake}
+          />
+        )}
+      </Show>
+      <Show when={!!facility() && !outpost()}>
+        <StationInspector
+          visit={visit}
+          wing={plant().wing}
+          berthed={canLaunch()}
+          secured={secured(flights(), 'eagles')}
+          equip={(wing) => {
+            if (!canLaunch() || !secured(flights(), 'eagles')) return;
+            const hold = flightHold(plant(), loads(), 'eagles');
+            if (hold) {
+              inspect();
+              blocked(hold);
+              return;
+            }
+            updatePlant(event({ ...plant(), wing }, wingName[wing] + ' wing fitted to both fighter bays.'));
+          }}
+          sortie={() => {
+            const hangar = facility();
+            inspect();
+            camera('ship');
+            if (!canLaunch() || blocked(flightHold(plant(), loads(), 'eagles'))) return;
+            if (!secured(flights(), 'eagles')) setRefit(hangar);
+            dispatch('eagles');
+          }}
+          mine={s().mine}
+          workboat={workboat()}
+          manageMine={() => {
+            inspect();
+            setMineOpen(true);
+          }}
+          port={facility()!}
+          status={s()}
+          choose={inspect}
+          mount={mountInterior}
+          wake={wake}
+        />
       </Show>
       <Show when={!!inside()}>
         <InteriorExplorer
@@ -1050,8 +1195,8 @@ export function ShipDeck() {
       <canvas
         ref={(el) => (canvas = el)}
         class="sd-space"
-        tabindex={exercise() || facility() || inside() || watching() ? -1 : 0}
-        aria-hidden={exercise() || facility() || inside() || watching() ? 'true' : undefined}
+        tabindex={strike() || exercise() || outpost() || facility() || inside() || watching() ? -1 : 0}
+        aria-hidden={strike() || exercise() || outpost() || facility() || inside() || watching() ? 'true' : undefined}
         aria-label={
           solar()
             ? 'Inner Solar view. Drag to orbit, zoom in for Navigation, or select a reachable port.'
@@ -1073,6 +1218,7 @@ export function ShipDeck() {
             status={s()}
             host={host()}
             focus={focusHost}
+            visit={visit}
             tracks={tracks()}
             toggleTracks={toggleTracks}
             fit={fitCourse}
@@ -1403,7 +1549,13 @@ export function ShipDeck() {
                 >
                   System
                 </button>
-                <button class="sd-facilities" onClick={() => inspect(facilitiesFor(localHost(s(), host()))[0])}>
+                <button
+                  class="sd-facilities"
+                  onClick={() => {
+                    const id = localHost(s(), host());
+                    inspect(facilitiesFor(id)[beltSite(id)?.slot ?? 0]);
+                  }}
+                >
                   Facilities
                 </button>
               </div>
@@ -1460,11 +1612,11 @@ export function ShipDeck() {
                     </small>
                     <Show
                       when={canLaunch()}
-                      fallback={<p role="status">Launch locked · 8 Eagles and 2 Petrels secured for transit</p>}
+                      fallback={<p role="status">Launch locked · 8 fighters and 2 Petrels secured for transit</p>}
                     >
                       <button onClick={() => dispatch('eagles')}>
                         <Glyph name="ship" size={16} /> {flightLabel(flights(), 'eagles')}
-                        <span>4 Eagles</span>
+                        <span>{plant().wing === 'eagle' ? '4 Eagles' : '4 ' + wingName[plant().wing]}</span>
                       </button>
                       <button onClick={() => dispatch('petrels')}>
                         <Glyph name="rocket" size={16} /> {flightLabel(flights(), 'petrels')}
@@ -1480,15 +1632,45 @@ export function ShipDeck() {
                       <Glyph name="focus" size={16} /> Inspect bays
                       <span>B deck</span>
                     </button>
+                    <button onClick={() => visit(sites[0])}>
+                      <Glyph name="radar" size={16} /> Bases &amp; ports <span>{sites.length} sites</span>
+                    </button>
                     <button onClick={() => showSystems()}>
                       <Glyph name="layers" size={16} /> Ship systems{' '}
                       <span>
                         {grid().used} / {grid().capacity} PU
                       </span>
                     </button>
+                    <button disabled={preview() || loads().eagles || loads().petrels} onClick={toggleField}>
+                      <Glyph name="shield" size={16} />{' '}
+                      {plant().off.includes('shield') ? 'Raise shields' : 'Lower shields'}
+                      <span>
+                        {grid().rows.shield.online
+                          ? Math.floor(grid().shield) + '% · ' + grid().rows.shield.power + ' PU'
+                          : grid().rows.shield.status}
+                      </span>
+                    </button>
+                    <button onClick={() => showStrike('Plasma hit', grid())}>
+                      <Glyph name="shield" size={16} /> Shield drill <span>Simulation</span>
+                    </button>
                     <button onClick={() => drill()}>
                       <Glyph name="radar" size={16} /> Weapons drill
                       <span>Simulation</span>
+                    </button>
+                    <button onClick={() => inspect(fighters.find((f) => f.hull === plant().wing))}>
+                      <Glyph name="rocket" size={16} /> Fighter hangar <span>{wingName[plant().wing]}</span>
+                    </button>
+                    <button onClick={() => inspect(earthFleet.find((c) => c.hull === 'karuzara'))}>
+                      <Glyph name="layers" size={16} /> Karuzara <span>Asteroid base</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        const site = beltSite(s().reference) ?? beltSite('vesta')!;
+                        inspect(orbitalPort(site.id, site.slot));
+                      }}
+                    >
+                      <Glyph name="orbit" size={16} /> Mining fleet{' '}
+                      <span>{beltSite(s().reference)?.name ?? 'Vesta'}</span>
                     </button>
                     <button onClick={() => inspect(earthFleet[0])}>
                       <Glyph name="ship" size={16} /> Earth fleet <span>{earthFleet.length} contacts</span>
@@ -1502,6 +1684,7 @@ export function ShipDeck() {
                     <p>
                       4 quad railguns · 16 mini railguns
                       <br />6 torpedo tubes · 1 quad missile launcher
+                      <br />2 bow plasma cannons
                     </p>
                   </div>
                 </Show>
@@ -1527,7 +1710,7 @@ export function ShipDeck() {
               <Show when={panel() === 'view'}>
                 <div class="sd-ranges sd-layers" role="group" aria-label="View layers">
                   <small>{cinematic() ? 'Cinematic' : tactical() ? 'Tactical' : 'Ship'} layers</small>
-                  <For each={layerNames}>
+                  <For each={tactical() ? layerNames.filter(([id]) => id !== 'shield') : layerNames}>
                     {(entry) => (
                       <button
                         role="switch"
@@ -2092,6 +2275,11 @@ export function ShipDeck() {
         <Show when={mineOpen() && s().mine}>
           <MiningPanel
             mine={s().mine!}
+            inspect={() => {
+              const site = s().mine!.site;
+              setMineOpen(false);
+              inspect(orbitalPort(site.id, site.slot));
+            }}
             paused={s().paused}
             rate={s().rate}
             setRate={setRate}

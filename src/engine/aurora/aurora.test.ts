@@ -1,8 +1,11 @@
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, ShaderMaterial, Texture, Vector3 } from 'three';
 import { expect, it } from 'vitest';
-import { training, weapons } from './exercise';
-import { trajectory, launchAt, flightTime } from './ordnance';
+import { training, weapons, drillDuration, drillReport, patterns } from './exercise';
+import { trajectory, launchAt, flightTime, projectile } from './ordnance';
 import { makeDrill } from './drill';
+import { parse, safeParse } from 'valibot';
+import { gridSchema, initialGrid } from '../../lib/flight/aurora/grid';
+import { interceptorGeometry } from './interceptors';
 import { eagleGeometry } from './eagles';
 import { makeFlightDeck } from './flight-deck';
 import { petrelGeometry } from './petrel';
@@ -32,7 +35,7 @@ it('keeps the Explorer silhouette and scale across the flight and chart meshes',
   for (const [geometry, limit] of [
     [explorerGeometry(), 45000],
     [explorerSymbol(), 2500],
-    [eagleGeometry(), 650],
+    [eagleGeometry(), 2200],
     [petrelGeometry(), 3000],
   ] as const) {
     const { position, normal, color, glow } = geometry.attributes;
@@ -44,6 +47,37 @@ it('keeps the Explorer silhouette and scale across the flight and chart meshes',
     expect(geometry.index!.array.every((i) => i < position.count)).toBe(true);
   }
 });
+
+it('loads pre-refit saves with Eagles and keeps the larger Falcon out of the tube system', () => {
+  const legacy = { ...initialGrid(), wing: undefined };
+  expect(parse(gridSchema, legacy).wing).toBe('eagle');
+  expect(safeParse(gridSchema, { ...legacy, wing: 'falcon' }).success).toBe(false);
+  const deck = makeFlightDeck(new ShaderMaterial(), new Texture());
+  for (const model of ['corinari', 'takaran', 'eagle'] as const) {
+    const state = parse(gridSchema, { ...legacy, wing: model });
+    deck.update(securedFlights, 1, state.wing);
+    for (const { escort, spare } of deck.fighters) {
+      expect(escort.root.name.toLowerCase()).toContain(model);
+      expect(spare.root.name).toBe('Reserve ' + escort.root.name);
+      expect(escort.root.children.slice(2, 4).every((p) => p.visible === (model === 'eagle'))).toBe(true);
+      expect((escort.root.children[0] as Mesh).geometry).toBe((spare.root.children[0] as Mesh).geometry);
+    }
+  }
+  deck.dispose();
+});
+
+it.each(['corinari', 'takaran'] as const)(
+  'fits the fixed wings of the %s through the open launch shutters',
+  (model) => {
+    const geometry = interceptorGeometry(model);
+    geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox!;
+    expect(Math.max(-min.y, max.y) * 0.52).toBeLessThan(2.48);
+    expect(Math.max(-min.z, max.z) * 0.52).toBeLessThan(1.89);
+    expect((max.x - min.x) * 0.52).toBeLessThan(8.94);
+    geometry.dispose();
+  },
+);
 
 it('leaves both fighter alleys open all the way to the parking pads', () => {
   const vessel = new Mesh(explorerGeometry(), new MeshBasicMaterial({ side: DoubleSide }));
@@ -276,4 +310,70 @@ it('clears the tube before turning away and finishes every intercept inside the 
     }
   }
   for (const weapon of weapons) expect(training(weapon, true).paused).toBe(true);
+});
+
+it('drives rail recoil per barrel and keeps the dock side safe in either pattern', () => {
+  const drill = makeDrill(new Texture(), new ShaderMaterial());
+  const slider = (bank: number, n: number) => drill.battery.getObjectByName('Rail ' + bank + ' · ' + n)!.position.y;
+  const play = { ...training('Railguns', false), time: 0.48 };
+  drill.update(play, true);
+  expect(slider(1, 1)).toBeLessThan(13);
+  expect(slider(1, 2)).toBe(14);
+  expect(drillReport(play, true).fired).toBe(1);
+  const salvo = { ...play, pattern: 'Salvo' as const };
+  drill.update(salvo, true);
+  expect(drillReport(salvo, true).fired).toBe(8);
+  for (let i = 1; i <= 4; i++) {
+    expect(slider(1, i)).toBeLessThan(13);
+    expect(slider(2, i)).toBeLessThan(13);
+    expect(slider(3, i)).toBe(14);
+    expect(slider(4, i)).toBe(14);
+  }
+  drill.update({ ...salvo, time: 5.8 }, false);
+  drill.update(play, true);
+  expect(slider(1, 1)).toBeLessThan(13);
+  expect(slider(1, 2)).toBe(14);
+  drill.update(undefined, false);
+  expect(slider(1, 1)).toBe(14);
+  drill.dispose();
+});
+
+it('counts only the simulated targets in the active sector, including when seeking backward', () => {
+  const totals = {
+    Flak: [24, 24],
+    Plasma: [3, 3],
+    Railguns: [24, 6],
+    Defense: [64, 64],
+    Missiles: [4, 4],
+    Torpedoes: [3, 3],
+  };
+  for (const weapon of weapons)
+    for (const pattern of patterns)
+      for (const docked of [true, false]) {
+        const play = { ...training(weapon, false), pattern };
+        const factor = docked || weapon === 'Missiles' ? 1 : 2;
+        const [fired, hit] = totals[weapon].map((n) => n * factor);
+        expect(drillReport({ ...play, time: drillDuration }, docked)).toEqual({ fired, hits: hit, total: hit });
+        expect(drillReport(play, docked)).toEqual({ fired: 0, hits: 0, total: hit });
+      }
+});
+
+it('uses distinct launch bodies and synchronizes every cell in a salvo', () => {
+  const missile = projectile(true),
+    torpedo = projectile(false);
+  expect(missile.attributes.position.count).not.toBe(torpedo.attributes.position.count);
+  for (const g of [missile, torpedo]) {
+    for (const a of Object.values(g.attributes)) expect(a.array.every(Number.isFinite)).toBe(true);
+    g.dispose();
+  }
+  const drill = makeDrill(new Texture(), new ShaderMaterial());
+  for (const vertical of [true, false]) {
+    drill.update({ ...training(vertical ? 'Missiles' : 'Torpedoes', false), time: 0.5, pattern: 'Salvo' }, true);
+    for (let i = 0; i < 6; i++) {
+      const body = drill.battery.getObjectByName('Ordnance ' + (i + 1))!;
+      expect(body.visible).toBe(i < (vertical ? 4 : 3));
+      if (body.visible) expect(body.children[0].children[vertical ? 0 : 1].visible).toBe(true);
+    }
+  }
+  drill.dispose();
 });

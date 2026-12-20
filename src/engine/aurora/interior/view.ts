@@ -375,7 +375,7 @@ export function interiorView(
     if (vessel.root.visible) {
       if (state.data.grid) illuminate(vessel.hull.material, state.data.grid);
       vessel.show(deck ?? previousSection, open, gallery && !enteringHull);
-      vessel.craft.update(state.flights, 0);
+      vessel.craft.update(state.flights, 0, state.data.grid?.wing);
     }
     plant.root.visible = open || (!!engine && previousSection === undefined);
     if (plant.root.visible) {

@@ -32,7 +32,7 @@ it('keeps station and capital inspections on Tactical and transfer targets on Na
       .filter((c) => c.kind === 'ship')
       .map((c) => c.id)
       .sort(),
-  ).toEqual(['fleet/avendahl', 'fleet/ton-emora']);
+  ).toEqual(['fleet/avendahl', 'fleet/karuzara', 'fleet/ton-emora', 'fleet/vigil', 'fleet/wayfarer']);
   const system = localFrame(s, 600, 600, 2, 0, 'earth');
   const transfer = localFrame(s, 600, 600, NAV_LIMIT, 0, 'earth');
   expect(system.planets.find((p) => p.body.id === 'moon')!.visible).toBe(true);

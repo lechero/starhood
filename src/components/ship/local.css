@@ -110,6 +110,13 @@
   .sd .sd-data:has(.sd-thrust) > .sd-thrust {padding:0;border:none;}
 }
 .so-source { color:var(--cyan); }
+.so-source button {
+  display:flex; align-items:center; gap:6px; min-height:32px; padding:0 10px;
+  pointer-events:auto; cursor:pointer; font:550 12px var(--font-sans); color:var(--cyan);
+  background:var(--deck); border-radius:7px; border:1px solid var(--line);
+}
+.so-source button:hover, .so-source button:focus-visible { background:#173347; }
+@media(max-width:390px){ .so-source button { font-size:11px; padding-inline:5px; } }
 .so-source b { color:#bcd1e6; font-weight:400; }
 @media(max-width:370px),(max-height:500px){
   .sd[data-navigation] .sd-projection button { padding-inline:4px; font-size:11px; }

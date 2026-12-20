@@ -263,7 +263,7 @@ export const manifest = {
     6,
     3,
     'hull',
-    'Four quad mounts cover the apron. The ripple-fire exercise adds 56 PU. Dockside fire stays clear of the capture arm.',
+    'Four quad mounts fire solid rounds or airburst flak canisters. Either drill adds 56 PU. Dockside fire stays clear of the capture arm.',
   ),
   pd: spec(
     'Weapons',
@@ -273,6 +273,15 @@ export const manifest = {
     2,
     'hull',
     'Sixteen close-defense mounts thin an incoming missile salvo. Sweeping the sector adds 27 PU.',
+  ),
+  plasma: spec(
+    'Weapons',
+    'Bow plasma cannons',
+    'Plasma control',
+    4,
+    3,
+    'sim',
+    'A pair of magnetic collars releases charged plasma forward. Each firing cycle reserves 62 extra PU and requires cooling and fire control.',
   ),
   tubes: spec(
     'Weapons',
@@ -303,12 +312,12 @@ export const manifest = {
   ),
   eagles: spec(
     'Flight',
-    'Eagle elevators',
+    'Fighter elevators',
     'Port fighter bay',
     5,
     1,
     'flight',
-    'Moves folded Eagles between rail and recovery deck. The lift and catapult cycle adds 24 PU.',
+    'Moves fighters between rail and recovery deck. The lift and catapult cycle adds 24 PU.',
   ),
   petrels: spec(
     'Flight',
@@ -456,6 +465,7 @@ export const requires: Partial<Record<SystemId, SystemId[]>> = {
   tracking: ['bridge', 'sensors'],
   rails: ['tracking', 'cooling'],
   pd: ['tracking'],
+  plasma: ['tracking', 'cooling'],
   tubes: ['tracking'],
   missiles: ['tracking'],
   ops: ['bridge', 'comms'],

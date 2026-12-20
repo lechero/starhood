@@ -4,7 +4,7 @@ Open **Systems** beside the fuel gauge, or **Decks → Bridge → Systems → Op
 
 ## Which Aurora?
 
-This is a composite Explorer in the Sol sandbox. The series changes the hardware over time. Starhood keeps the eight visible Eagles, utility shuttles and projectile armament of its existing model and uses the later field and shield concepts. The ship is not tied to a single episode. This is a working collection of 48 circuits, not a claim to have inventoried every device in every novel.
+This is a composite Explorer in the Sol sandbox. The series changes the hardware over time. Starhood keeps the eight visible Eagles, utility shuttles and projectile armament of its existing model and uses the later field and shield concepts. The ship is not tied to a single episode. The working grid models 49 circuits. The bow plasma retrofit and flak canisters are Starhood additions.
 
 | Evidence | Decision in Starhood |
 | --- | --- |
@@ -18,7 +18,7 @@ Author answers and the official plans establish the hardware. The public book de
 
 ## Watch procedures
 
-- **Cruise** reconnects the normal equipment and places the two fusion generators on standby. The undamaged ship normally draws 232 of 400 PU at a quiet berth. At 3 G it draws 385 PU before any charging, weapons or repair demand.
+- **Cruise** reconnects the normal equipment and places the two fusion generators on standby. The undamaged ship normally draws 236 of 400 PU at a quiet berth. At 3 G it draws 389 PU before any charging, weapons or repair demand.
 - **Battle** brings both backups online and frees power by taking the jump systems and selected workshops offline. Try a missile salvo with and without the mini railguns and countermeasures.
 - **Jump prep** frees power from weapons, defenses and lower-priority consumers and starts charging. It drops the shields. A long jump test costs 80% of each bank, leaving an escape reserve if both were full. A short hop costs 20%. The blocked path demonstrates why a clear endpoint alone is insufficient. Tests use a virtual corridor and leave the actual Sol position, flight clock, destination and fuel alone.
 - **Emergency** starts both backups and isolates nonessential loads and all four main plants. The emergency team can still make manual repairs during a total blackout. Select **Cruise** to return to the normal layout. Presets preserve accumulated damage.
@@ -34,10 +34,27 @@ Repair and recharge run on the equipment clock while the page is visible, includ
 
 The local flight save carries breaker positions, damage, repair assignment, charge levels and the last six engineering events. Old saves start with the default grid. Resetting the flight also resets equipment. Living Sol careers remain separate.
 
+## Shield operations and impact review
+
+**Flight deck → Lower shields** isolates the generator and dumps its charge. **Raise shields** reconnects it if the grid can supply the cooling, computer and generator loads. The field gains four percentage points per second up to generator health. It draws 37 PU while charging and 23 PU at capacity. **Layers → Shield envelope** only controls the visual overlay in Ship and Cinematic.
+
+**Flight deck → Shield drill** takes a snapshot of the grid. Compare **Test at 25%** and **Bypass field** at the same instant, then scrub through the hit from the Hull, Approach or Impact camera. The exercise leaves the saved ship alone.
+
+| Incoming fire | Defense at full charge | System behind the armor |
+| --- | --- | --- |
+| Plasma hit | Up to 78% of 104 energy units | Sensors |
+| Missile salvo | Point defense stops 18 units and countermeasures divert 12 when available. The field absorbs up to 56% of the remainder of 117. | Drive 4 |
+| Rail strike | Up to 40% of 91 units across two hits | Quad railguns |
+
+Absorption rounds down and cannot exceed available charge. The remaining energy damages the listed system. The hull takes half that loss, rounded up. These values and strike locations are gameplay choices.
+
+**Ship systems → Damage control → Run drill** at berth applies the incident once and saves it. The recorded review plays the original readings while the equipment clock continues. Replaying never applies another hit. **Damage control** returns to the affected circuit for repairs. Hull integrity can be repaired separately.
+
 ## Where to edit
 
 - [Equipment, references and dependencies](../src/lib/flight/aurora/manifest.ts)
 - [Grid allocation, damage, repairs and jump tests](../src/lib/flight/aurora/grid.ts)
 - [Room, station, battery and flight assignments](../src/engine/aurora/systems.ts)
 - [Control console](../src/components/ship/SystemsConsole.tsx) and [hull map](../src/components/ship/SystemsMap.tsx)
+- [Shield timeline](../src/engine/aurora/shield-run.ts), [field shader](../src/engine/aurora/shield-field.ts) and [impact tests](../src/engine/aurora/shields.test.ts)
 - [Operating tests](../src/engine/aurora/systems.test.ts) and [save tests](../src/components/ship/ship-store.test.ts)

@@ -60,7 +60,14 @@ import { drawFlightVectors } from './ship-vectors';
 import { CameraHandoff, flipShot, hullPose, shipOrbit, TransitCamera } from './ship-transit';
 import { makeStation, stationScale } from './orbital-station';
 import type { InteriorFrame } from './aurora/interior/view';
-import { flightCamera, weaponCamera, type WeaponView, type Watch } from './aurora/flight-camera';
+import {
+  flightCamera,
+  weaponCamera,
+  shieldCamera,
+  type ShieldView,
+  type WeaponView,
+  type Watch,
+} from './aurora/flight-camera';
 import type { Flights } from './aurora/sortie';
 import { illuminate } from './aurora/power-lights';
 import type { Distribution } from '../lib/flight/aurora/grid';
@@ -515,6 +522,8 @@ export function shipView(
         flights: Flights;
         watch?: Watch;
         exercise?: WeaponView;
+        shield: boolean;
+        strike?: ShieldView;
         interior?: InteriorFrame;
       },
     ) {
@@ -679,8 +688,15 @@ export function shipView(
       const capture = dockFit * (1 - blend);
       ship.quaternion.copy(s.motion.pose);
       illuminate(aurora.hull.material, layers.systems);
-      craft.update(layers.flights, 1 - blend);
-      drill.update(layers.exercise?.play, dockFit > 0);
+      craft.update(layers.flights, 1 - blend, layers.systems.wing);
+      drill.update(layers.exercise?.play, dockFit > 0, layers.strike?.play);
+      const shieldMoving = aurora.shields.update(
+        layers.systems.shield,
+        layers.shield && blend < 0.25 && !watch && !layers.exercise,
+        layers.strike?.play,
+        dt,
+        reduced.matches,
+      );
       const exhaustLength = (42 + 36 * s.burn) * (1 + 0.3 * film);
       jets.fire(s.motion, 1 - 0.38 * blend, exhaustLength, reduced.matches);
       for (const lamp of lamps) lamp.scale.setScalar(13 + 36 * s.motion.drive);
@@ -728,7 +744,7 @@ export function shipView(
       r = mixScale(r, stationFit(berthFrame) * zoom, compose);
       const shiftX = (1 - proximity) * compose * Math.min(fw * (0.06 + 0.05 * portrait * approach), h * 0.085);
       const shiftY = (1 - proximity) * compose * Math.min(fh * 0.038, fw * 0.05);
-      camera.near = watch || layers.exercise ? 0.001 : 0.02;
+      camera.near = watch || layers.exercise || layers.strike ? 0.001 : 0.02;
       camera.setViewOffset(
         w,
         h,
@@ -756,7 +772,7 @@ export function shipView(
         const height = (focal * (236 / 360)) / (chartFrame ? mixScale(shipSize, chartFrame.size, chartMix) : shipSize);
         r = mixScale(r, height, blend);
       }
-      aurora.chart(!watch && !layers.exercise && blend > 0.5 && (focal * (236 / 360)) / r < 108);
+      aurora.chart(!watch && !layers.exercise && !layers.strike && blend > 0.5 && (focal * (236 / 360)) / r < 108);
       const turning = handoff.apply(camera.quaternion, dt, reduced.matches);
       camera.position.set(0, 0, r).applyQuaternion(camera.quaternion);
       if (berthFrame && proximity < 1) {
@@ -789,6 +805,8 @@ export function shipView(
         );
       if (layers.exercise)
         trackingCraft = weaponCamera(camera, ship.quaternion, layers.exercise, w, h, reduced.matches ? 10 : dt);
+      if (layers.strike)
+        trackingCraft = shieldCamera(camera, ship.quaternion, layers.strike, w, h, reduced.matches ? 10 : dt);
       sky.group.position.copy(camera.position);
       sky.setOpacity((layers.stars ? 1 - 0.48 * blend : blend * 0.52) + 0.32 * chartWeight);
       grid.visible = layers.grid && blend < 1;
@@ -796,9 +814,11 @@ export function shipView(
       camera.updateMatrixWorld();
       // Keep the full yard in Ship, compress its silhouette around the
       // docking arm in formation, then hand off to instrument contacts.
-      station.mesh.visible = !!berth && blend < 1;
+      let traffic = false;
+      station.mesh.visible = !!berth && blend < 1 && !layers.strike;
       if (berth && station.mesh.visible) {
         station.show(berth.port);
+        if (berth.range < 12 && !watch && !layers.exercise) traffic = station.advance(dt, reduced.matches);
         station.sunlight.copy(origin).negate().transformDirection(camera.matrixWorldInverse);
         station.mesh.quaternion.copy(berthing);
         // Keep the last metres at hull scale, then compress the approach
@@ -1028,6 +1048,8 @@ export function shipView(
       }
       renderer.render(scene, camera);
       return (
+        traffic ||
+        shieldMoving ||
         trackingCraft ||
         moving ||
         zoomControl.moving ||

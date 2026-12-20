@@ -1,5 +1,7 @@
 import { Vector3, type PerspectiveCamera, type Quaternion } from 'three';
 import type { OrbitInput } from '../camera';
+import type { ShieldRun } from './shield-run';
+import { fieldPoint } from './shield-field';
 import type { Exercise } from './exercise';
 import { trajectory, launchAt } from './ordnance';
 import { shipOrbit } from '../ship-transit';
@@ -98,24 +100,62 @@ export function weaponCamera(
 ) {
   const {
     input,
-    play: { weapon, time, wide },
+    play: { weapon, time, camera: shot },
   } = view;
   const moving = input.update(dt);
   let azimuth = -0.65,
     polar = 1.05,
     distance = 75;
-  if (wide) {
+  const wide = shot === 'Wide';
+  if (shot === 'Range') {
+    if (weapon === 'Railguns' || weapon === 'Flak') {
+      pivot.set(11, -84, 14);
+      azimuth = -1.24;
+      polar = 0.89;
+      distance = 179;
+    } else if (weapon === 'Defense') {
+      pivot.set(0, -62, 5);
+      azimuth = -0.13;
+      polar = 0.57;
+      distance = 256;
+    } else if (weapon === 'Plasma') {
+      pivot.set(162, -9, 4);
+      azimuth = 0.32;
+      polar = 1.02;
+      distance = 169;
+    } else if (weapon === 'Missiles') {
+      pivot.set(79, -39, 69);
+      azimuth = -1.14;
+      polar = 1.19;
+      distance = 190;
+    } else {
+      pivot.set(-58, -57, 8);
+      azimuth = 0.07;
+      polar = 0.78;
+      distance = 317;
+    }
+  } else if (wide) {
     pivot.set(0, -24, 14);
     distance = 268;
     azimuth = -0.41;
     polar = 0.8;
+  } else if (weapon === 'Plasma') {
+    pivot.set(111, -14, 3.2);
+    azimuth = 0.89 - 0.52 * ramp(time, 0, 6);
+    polar = 1.13;
+    distance = 45;
+  } else if (weapon === 'Flak') {
+    pivot.set(16, -94, 15);
+    azimuth = -0.88 + 0.53 * ramp(time, 0, 6);
+    polar = 0.83;
+    distance = 113;
   } else if (weapon === 'Railguns') {
     pivot.set(11, -23, 8);
-    distance = 55;
+    distance = 48;
     azimuth = -0.81 + 0.28 * ramp(time, 0, 6);
   } else if (weapon === 'Defense') {
     pivot.set(70 - 140 * ramp(time, 0.25, 5.75), -36, 9);
-    distance = 129;
+    distance = 94;
     azimuth = -0.34;
     polar = 0.74;
   } else {
@@ -128,7 +168,7 @@ export function weaponCamera(
     pivot.z = (vertical ? 19 : 3) * (1 - follow) + pivot.z * follow;
     azimuth = vertical ? -0.94 - 0.57 * follow : 0.5 - 0.97 * follow;
     polar = (vertical ? 0.69 : 1.26) + follow * (vertical ? 0.56 : -0.3);
-    distance = (vertical ? 43 : 48) + (21 + 27 * ramp(time, 2.7, 3.8)) * follow;
+    distance = (vertical ? 34 : 37) + (8 + 43 * ramp(time, 2.55, 3.74)) * follow;
   }
   shipOrbit(
     azimuth + input.azimuth,
@@ -136,8 +176,53 @@ export function weaponCamera(
     camera.quaternion,
   );
   camera.quaternion.premultiply(hull);
-  const fit = Math.max(1, ((wide ? 1.14 : 0.76) * h) / w, h < 540 ? 1.27 : 1);
+  const fit = Math.max(1, ((shot === 'Range' ? 1.32 : wide ? 1.14 : 0.76) * h) / w, h < 540 ? 1.27 : 1);
   camera.setViewOffset(w, h, 0, Math.min(h * 0.065, 58), w, h);
+  camera.position
+    .set(0, 0, (distance * fit * input.distance) / 360)
+    .applyQuaternion(camera.quaternion)
+    .addScaledVector(pivot.applyQuaternion(hull), 1 / 360);
+  return moving;
+}
+
+export type ShieldView = { play: ShieldRun; input: OrbitInput };
+export function shieldCamera(
+  camera: PerspectiveCamera,
+  hull: Quaternion,
+  view: ShieldView,
+  w: number,
+  h: number,
+  dt: number,
+) {
+  const { input, play } = view;
+  const moving = input.update(dt);
+  const close = play.camera === 'Impact',
+    far = play.camera === 'Approach';
+  let azimuth = -0.35,
+    polar = 0.97,
+    distance = 290;
+  pivot.set(0, -8, 0);
+  if (close) {
+    const first = play.contacts.find((c) => !c.intercepted)!;
+    fieldPoint(first.x, first.bearing, pivot);
+    pivot.y += 6;
+    azimuth = play.kind === 'Missile salvo' ? -0.78 : 0.73;
+    polar = 1.12;
+    distance = play.kind === 'Missile salvo' ? 143 : 101;
+  } else if (far) {
+    pivot.set(0, -43, 3);
+    distance = 340;
+    azimuth = 0.19;
+    polar = 0.39;
+  }
+  shipOrbit(
+    azimuth + input.azimuth,
+    Math.min(2.57, Math.max(0.05, polar + input.polar - Math.PI / 2)),
+    camera.quaternion,
+  );
+  camera.quaternion.premultiply(hull);
+  const fit = Math.max(1, ((close ? 0.9 : 1.27) * h) / w, h < 540 ? 1.27 : 1);
+  camera.setViewOffset(w, h, 0, Math.min(h * 0.053, 48), w, h);
   camera.position
     .set(0, 0, (distance * fit * input.distance) / 360)
     .applyQuaternion(camera.quaternion)

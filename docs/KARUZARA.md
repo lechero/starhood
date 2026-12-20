@@ -1,0 +1,48 @@
+# Karuzara and the Earth support fleet
+
+Open **/ship → Flight deck → Karuzara**. The orbit map also has selectable markers for Karuzara, Vigil and Wayfarer. All three follow independent Earth orbits. They are inspection targets. The berths inside the rock show scale models and do not accept flight plans.
+
+## Walk through the base
+
+1. **Rock** shows the mine entrance, its approach lights and the antenna ridge. Start **Test jump field** and rotate the model. Select **Isolate bank 01** to break synchronization, then reconnect it to restore the envelope. This local test leaves Aurora’s energy reserves and course alone.
+2. **Cutaway** removes the upper crust, masts and their associated emitter banks. The rows of workshops flank a central refit hall.
+3. **Docks** frames four crane-served slips. Count the amber bars on the sills. They mark a Vigil, an Explorer, a Wayfarer and a vacant berth in that order. The same geometry and physical dimensions feed the ship inspector and the repair hall.
+4. **Falcons** opens the fighter gallery. **Track Falcon** follows the duty craft off its pad, through the guide rings into the cavern and back along the recovery lane. **View hangar** returns to the gallery. With reduced motion enabled, the craft waits on its pad until you start tracking.
+5. **Scale** places a 1,477 m Aurora outside the entrance. The model spans 60 km. Zoom in to see how little of the cavern a single ship occupies.
+
+## Change Aurora’s wing
+
+Choose **Flight deck → Fighter hangar**. **Lineup** shows the four designs at a common scale. **Cockpit** and **Drives** zoom in on the selected aircraft.
+
+| Airframe | Model length | Flight hardware |
+| --- | ---: | --- |
+| Eagle | 17 m | Folding wingtips and carrier catapult |
+| Corinari | 21 m | Forward-swept fixed wings, paired gun pods and carrier catapult |
+| Takaran | 23 m | Fixed delta, twin drives and carrier catapult |
+| Falcon | 39 m | Wide field spines and its own tunnel at Karuzara |
+
+At berth, select a carrier fighter. If the patrol is out, choose **Recover wing to refit**, wait for **Secured**, then **Return to hangar**. Select **Equip on Aurora**. Both bays change together, including the reserves. **Launch fighters** runs the selected wing through the bow tubes. A power or equipment hold opens the relevant circuit. Saves from before this feature default to Eagles.
+
+The eight aircraft on B deck are representative, enlarged for visibility and fitted to the same pads and elevators. The hangar lineup uses the model lengths above. The Falcon never uses Aurora’s launch hardware.
+
+## Inspect a battery
+
+Choose **Weapons** on any fighter, frigate, Avendahl or Ton-Emora. The six-second range shows the selected battery firing at shielded practice drones. Use **Guns** to move alongside a mount, then **Range** to see the intercepts. Drag the playhead or use the play button to pause and replay. Space toggles playback when the model canvas has focus. Reduced motion starts on a paused frame.
+
+| Model | Demonstration |
+| --- | --- |
+| Eagle and Corinari | Paired railguns and strike pods |
+| Takaran and Falcon | Paired plasma cannons and four pulse guns |
+| Vigil and Wayfarer | Forward point defense and two escort batteries |
+| Avendahl | Two forward twin plasma mounts |
+| Ton-Emora | Sixteen rails firing around eight arms |
+
+The inspector demonstrates one selected battery per hull. Its timing, colors, weapons assignments and target lanes are Starhood simulation choices. It runs independently of Aurora’s live equipment grid. A shared table in `src/engine/fleet-arsenal.ts` sets the gun locations for the hull builders and the range.
+
+## Design evidence
+
+- Ryk Brown describes [the former mining operation](https://frontierssaga.com/community/general-discussion/asteroid-shipyards-and-the-oap/) and the protection a thick rock shell offers a shipyard. The model retains a hollow interior with a continuous entrance, inner wall and distinct lower crust.
+- In [Brown’s account of the Explorer refits](https://frontierssaga.com/community/frontiers-saga-tech-talk/question-jump-drives-the-eapd-and-antimatter-power/), Karuzara synchronized more than thirty jump systems before crews salvaged them. This model depicts the earlier mobile configuration. Starhood uses 32 generator and bank assemblies, each with eight emitter heads. Their positions, test controls and visible field are artistic choices.
+- [Brown’s fighter comparison](https://frontierssaga.com/community/frontiers-saga-ship-designs/question-fighter-alleys/) distinguishes the Eagle’s retracting wings, the rigid Corinari and Takaran airframes and the larger Falcon. The lengths, paint, contours, weapons and cockpit details here are Starhood designs.
+- Reader discussions on the author’s site informed the [approximate 60 km span](https://frontierssaga.com/community/the-frontiers-saga-episodes/episode-12-spoiler-thread-discussion/paged/4/), [separate Falcon hangar and Earth placement](https://frontierssaga.com/community/the-frontiers-saga-episodes/episode-12-spoiler-thread-discussion/paged/5/) and [four Explorer-sized berths](https://frontierssaga.com/community/the-frontiers-saga-episodes/what-is-in-the-darvano-system/paged/7/). Treat these as reader reports. The layout, number of parked fighters and demonstration flight path are interpretations.
+- **Vigil** (720 m) and **Wayfarer** (630 m) are original Starhood frigates. The picket carries a sensor sail and patrol bays. The tender carries propellant flasks, transfer cranes and service bays. Their names, roles, sizes and orbits are invented for the Earth fleet.
