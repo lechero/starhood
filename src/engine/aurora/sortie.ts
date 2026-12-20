@@ -103,12 +103,17 @@ export function eaglePose(side: number, lead: boolean, t: number, outbound: bool
       [1, berth, 15.4, eaglePadZ],
     ),
     internal: false,
-    yaw: -side * pulse(t, 0, 0.29, 0.34, 0.745) * 1.26,
-    bank: side * (0.12 * (1 - ramp(t, 0, 0.2)) - 0.68 * pulse(t, 0.04, 0.32, 0.38, 0.68)),
+    // Yaw into the inbound arc before straightening over the assigned well.
+    yaw: -side * (2.31 * pulse(t, 0, 0.155, 0.19, 0.435) + 0.81 * pulse(t, 0.235, 0.45, 0.53, 0.74)),
+    bank:
+      side *
+      (0.12 * (1 - ramp(t, 0, 0.2)) -
+        0.83 * pulse(t, 0.01, 0.145, 0.23, 0.39) +
+        0.56 * pulse(t, 0.28, 0.409, 0.5, 0.715)),
     pitch: 0.21 * pulse(t, 0, 0.16, 0.22, 0.38) - 0.12 * flare + 0.085 * pulse(t, 0.61, 0.7, 0.71, 0.805),
     spread: 1 - ramp(t, 0.55, 0.72),
     gear: ramp(t, 0.64, 0.83) - 0.027 * pulse(t, 0.935, 0.97, 0.97, 1),
-    thrust: 0.38 * pulse(t, 0.25, 0.38, 0.45, 0.6),
+    thrust: 0.66 * pulse(t, 0.085, 0.146, 0.219, 0.32) + 0.44 * pulse(t, 0.341, 0.404, 0.46, 0.56),
     lift: 0.81 * pulse(t, 0.616, 0.76, 0.875, 0.961),
   };
 }
@@ -156,9 +161,10 @@ export function petrelPose(side: number, t: number, outbound: boolean) {
     yaw: -side * 0.86 * pulse(t, 0.025, 0.32, 0.376, 0.666),
     pitch: -0.125 * pulse(t, 0.12, 0.34, 0.435, 0.59) + 0.076 * pulse(t, 0.54, 0.616, 0.645, 0.734),
     bank: -side * 0.34 * pulse(t, 0.07, 0.29, 0.38, 0.559),
-    tilt: pulse(t, 0.358, 0.581, 0.929, 1),
+    // Swing through vertical to brake, then settle onto the lift axis.
+    tilt: pulse(t, 0.275, 0.48, 0.929, 1) + 0.46 * pulse(t, 0.35, 0.467, 0.508, 0.665),
     gear: ramp(t, 0.556, 0.747) - 0.095 * pulse(t, 0.87, 0.903, 0.903, 0.936),
-    thrust: 0.61 * pulse(t, 0.02, 0.161, 0.261, 0.425) + 0.85 * pulse(t, 0.43, 0.594, 0.838, 0.923),
+    thrust: 0.61 * pulse(t, 0.02, 0.161, 0.231, 0.361) + 0.85 * pulse(t, 0.39, 0.48, 0.838, 0.923),
   };
 }
 
@@ -221,3 +227,30 @@ export function deckLoad(flights: Flights) {
   };
 }
 export type DeckLoad = ReturnType<typeof deckLoad>;
+
+// A preview uses a stowed copy. It must never recall live craft or let
+// an arrival preview launch them at a berth the ship hasn't reached.
+export const securedFlights: Flights = {
+  eagles: { outbound: false, time: duration.eagles, paused: false },
+  petrels: { outbound: false, time: duration.petrels, paused: false },
+};
+
+export function atBerth(phase: import('../../lib/flight/simulation').Phase) {
+  return phase === 'parked' || phase === 'arrived';
+}
+
+export function secured(flights: Flights, craft: Craft) {
+  return !flights[craft].outbound && flights[craft].time >= duration[craft];
+}
+export function readyToDepart(flights: Flights) {
+  return secured(flights, 'eagles') && secured(flights, 'petrels');
+}
+
+// Finish any launch already in the tube before entering the recovery
+// approach. Pausing a replay must never deadlock a departure request.
+export function recoverFlight(flight: Flight, craft: Craft, dt: number): Flight {
+  if (flight.outbound && flight.time === 0) return securedFlights[craft];
+  const next = advanceFlight(flight.paused ? { ...flight, paused: false } : flight, craft, dt);
+  if (next.outbound && next.time >= duration[craft]) return dispatchFlight(next, craft, false);
+  return next;
+}

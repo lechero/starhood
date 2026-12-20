@@ -86,6 +86,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
   const root = new Group();
   const parts = eagleParts();
   const lamp = new SpriteMaterial({ map: dot, color: 0x50cfff, blending: AdditiveBlending, depthWrite: false });
+  const green = new SpriteMaterial({ map: dot, color: 0x42ffbc, blending: AdditiveBlending, depthWrite: false });
   const amber = new SpriteMaterial({ map: dot, color: 0xff8125, blending: AdditiveBlending, depthWrite: false });
   const plume = new PlaneGeometry(1, 1, 1, 20);
   const plane = new PlaneGeometry();
@@ -93,7 +94,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
     const jet = new Mesh(plume, plumeMaterial(true));
     jet.scale.setScalar(vertical ? 0.084 : 0.143);
     if (vertical) jet.rotation.x = -Math.PI / 2;
-    else jet.rotation.z = Math.PI / 2;
+    else jet.rotation.z = x > 0 ? -Math.PI / 2 : Math.PI / 2;
     jet.position.set(x, y, z);
     jet.frustumCulled = false;
     const glow = new Sprite(lamp);
@@ -121,14 +122,49 @@ export function makeFlightDeck(material: Material, dot: Texture) {
         return light;
       }),
     );
-    root.add(shade, ...markers);
-    return (p: Pose, active: boolean, time: number) => {
+    // Magnetic shoes retract before the lift moves. The two rows of
+    // approach lights converge on the final contact point.
+    const shoe = new HullBuilder();
+    shoe.box(0, 0, 0.1, w * 0.26, 0.37, 0.22, slate);
+    shoe.box(0, 0, 0.25, w * 0.19, 0.22, 0.11, gold, 0.82);
+    const rail = shoe.geometry();
+    const clamps = sides.map(() => new Mesh(rail, material));
+    const guide = sides.flatMap((s) =>
+      Array.from({ length: 6 }, (_, i) => {
+        const light = new Sprite(lamp);
+        light.position.set(x + w * (i - 2.5) * 0.136, y + s * h * 0.39, z + 0.067);
+        return light;
+      }),
+    );
+    root.add(shade, ...markers, ...clamps, ...guide);
+    return (p: Pose, local: number, outbound: boolean, time: number, shuttle = false, offset = 0) => {
+      const active = local > 0 && local < 1 && (outbound ? local < (shuttle ? 0.31 : 0.24) : local > 0.46);
+      const lock = outbound ? 1 - ramp(local, 0, 0.052) : ramp(local, shuttle ? 0.904 : 0.956, 1);
+      shade.position.z = z + offset;
+      for (const [i, clamp] of clamps.entries()) {
+        clamp.position.set(
+          x - (shuttle ? 3.34 : 1.55),
+          y + sides[i] * (h * 0.427 - lock * (h * 0.427 - 1.24)),
+          z + offset,
+        );
+        clamp.visible = lock > 0.002;
+        clamp.scale.z = lock;
+      }
+      for (const [i, light] of guide.entries()) {
+        const wave = (time * 1.6) % 1;
+        light.visible = active;
+        light.position.z = z + offset + 0.067;
+        light.material = lock > 0.3 ? green : lamp;
+        light.scale.setScalar(lock > 0.3 ? 1.06 : 0.34 + 1.23 * Math.max(0, 1 - 4 * Math.abs(wave - (i % 6) / 6)));
+      }
       const gap = Math.max(0, p.z - z - 1);
       const fade = 1 - ramp(gap + Math.abs(p.x - x) + Math.abs(p.y - y), 1, 10);
       shade.visible = fade > 0;
       shade.material.opacity = 0.92 * fade;
       shade.scale.set(w * (1.15 + 0.09 * gap), h * (1.2 + 0.09 * gap), 1);
       for (const [i, light] of markers.entries()) {
+        light.position.z = z + offset + 0.17;
+        light.material = lock > 0.42 ? green : amber;
         light.visible = active;
         light.scale.setScalar(1.7 + 0.9 * Math.sin(time * 8 + i * 2));
       }
@@ -145,10 +181,12 @@ export function makeFlightDeck(material: Material, dot: Texture) {
       spare.rig(1, 0);
       const thrust = sides.map((s) => engine(escort.root, -6.42, s * 1.72, 0));
       const jets = sides.map((s) => engine(escort.root, -2.16, s * 1.73, -1.03, true));
+      // Fore jets arrest the last metres of lateral drift before touchdown.
+      const retro = sides.map((s) => engine(escort.root, 3.54, s * 0.72, -0.16, false));
       const lights = pad(lead ? 51.85 : 42, side * 15.4, 6.795, 8.52, 7.52);
       const lift = elevator(material, side, lead);
       root.add(escort.root, spare.root, lift.root);
-      return { escort, spare, lead, side, thrust, jets, lights, lift };
+      return { escort, spare, lead, side, thrust, jets, retro, lights, lift };
     }),
   );
   const shuttles = sides.map((side) => {
@@ -169,7 +207,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
     update(flights: Flights, visibility: number) {
       const { eagles, petrels } = flights;
       if (previousEagles !== eagles || previousVisibility !== visibility)
-        for (const { escort, lead, side, thrust, jets, lights, lift } of fighters) {
+        for (const { escort, lead, side, thrust, jets, retro, lights, lift } of fighters) {
           const t = localTime(eagles, 'eagles', !lead);
           const p = eaglePose(side, lead, t, eagles.outbound);
           lift.update(eagles.outbound ? t : 0);
@@ -179,7 +217,11 @@ export function makeFlightDeck(material: Material, dot: Texture) {
           escort.rig(p.gear, p.spread);
           for (const burn of thrust) burn(p.thrust, eagles.time);
           for (const burn of jets) burn(p.lift, eagles.time);
-          lights(p, t > 0 && t < 1 && (eagles.outbound ? t < 0.24 : t > 0.46), eagles.time);
+          const brake = eagles.outbound
+            ? ramp(t, 0.804, 0.861) * (1 - ramp(t, 0.88, 0.95))
+            : ramp(t, 0.54, 0.61) * (1 - ramp(t, 0.68, 0.754));
+          for (const burn of retro) burn(0.36 * brake, eagles.time);
+          lights(p, t, eagles.outbound, eagles.time, false, lift.platform.position.z - 6.6);
         }
       if (previousPetrels !== petrels || previousVisibility !== visibility)
         for (const { ship, side, thrust, lights } of shuttles) {
@@ -189,7 +231,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
           place(ship.root, p, 1 - (1 - visibility) * airborne);
           ship.rig(p.gear, p.tilt);
           for (const burn of thrust) burn(p.thrust, petrels.time);
-          lights(p, t > 0 && t < 1 && (petrels.outbound ? t < 0.35 : t > 0.44), petrels.time);
+          lights(p, t, petrels.outbound, petrels.time, true);
         }
       previousEagles = eagles;
       previousPetrels = petrels;
@@ -199,6 +241,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
     dispose() {
       lamp.dispose();
       amber.dispose();
+      green.dispose();
     },
   };
 }

@@ -1,11 +1,17 @@
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, ShaderMaterial, Texture, Vector3 } from 'three';
 import { expect, it } from 'vitest';
+import { training, weapons } from './exercise';
+import { trajectory, launchAt, flightTime } from './ordnance';
 import { makeDrill } from './drill';
 import { eagleGeometry } from './eagles';
 import { makeFlightDeck } from './flight-deck';
 import { petrelGeometry } from './petrel';
 import {
   initialFlights,
+  securedFlights,
+  atBerth,
+  readyToDepart,
+  recoverFlight,
   dispatchFlight,
   deckLoad,
   duration,
@@ -170,17 +176,91 @@ it('honors pause and reduced motion and can rejoin a flight without jumping to a
   }
 });
 
-it('fires four quads in open space and keeps the station side clear when docked', () => {
+it('finishes interrupted launches, recalls both groups and waits for the final clamp', () => {
+  const fleet = initialFlights();
+  fleet.petrels = { time: 1, paused: true, outbound: true };
+  expect(readyToDepart(fleet)).toBe(false);
+  const step = (dt: number) => {
+    for (const c of ['eagles', 'petrels'] as const) fleet[c] = recoverFlight(fleet[c], c, dt);
+  };
+  step(0.1);
+  expect(fleet.petrels).toMatchObject({ outbound: true, paused: false });
+  expect(fleet.eagles).toMatchObject({ outbound: false, time: 0 });
+  step(12);
+  expect(fleet.petrels).toMatchObject({ outbound: false, time: 0 });
+  expect(readyToDepart(fleet)).toBe(false);
+  fleet.petrels.paused = true;
+  step(12.99);
+  expect(deckLoad(fleet)).toMatchObject({ eagles: 8, petrels: 2 });
+  expect(readyToDepart(fleet)).toBe(false);
+  step(0.1);
+  expect(fleet).toEqual(securedFlights);
+  expect(readyToDepart(fleet)).toBe(true);
+  expect(recoverFlight({ outbound: true, time: 0, paused: true }, 'petrels', 0.1)).toEqual(securedFlights.petrels);
+});
+
+it('permits launches only at a berth and renders all ten craft on deck in transit', () => {
+  expect(atBerth('parked')).toBe(true);
+  expect(atBerth('arrived')).toBe(true);
+  for (const phase of ['waiting', 'accelerating', 'coasting', 'flipping', 'braking'] as const)
+    expect(atBerth(phase)).toBe(false);
+  const deck = makeFlightDeck(new ShaderMaterial(), new Texture());
+  deck.update(initialFlights(), 1);
+  deck.update(securedFlights, 1);
+  for (const { escort, spare } of deck.fighters) {
+    expect(escort.root.position.z).toBeCloseTo(7.6);
+    expect(spare.root.position.z).toBeCloseTo(7.6);
+  }
+  for (const { ship } of deck.shuttles) expect(ship.root.position.z).toBeCloseTo(5.558);
+  deck.dispose();
+});
+
+it('keeps the dock side cold, articulates the hardware and resets after a drill', () => {
   expect(turrets).toHaveLength(4);
   expect(muzzles).toHaveLength(4);
-  const drill = makeDrill(new Texture());
-  expect(drill.update(0.01, false, false)).toBe(false);
-  drill.start();
-  expect(drill.update(0.4, true, false)).toBe(true);
-  const banks = drill.battery.children;
-  expect(banks.filter((b) => b.visible).map((b) => b.position.y)).toEqual([-14, -14]);
-  expect(drill.update(0.02, false, false)).toBe(true);
-  expect(banks.every((b) => b.visible)).toBe(true);
-  expect(drill.update(2, false, false)).toBe(false);
+  const drill = makeDrill(new Texture(), new ShaderMaterial());
+  const part = (name: string) => drill.battery.getObjectByName(name)!;
+  const play = (weapon: (typeof weapons)[number], time: number, docked = true) =>
+    drill.update({ ...training(weapon, false), time }, docked);
+  play('Railguns', 0.87);
+  expect(part('Quad 1').children[0].position.y).toBeLessThan(0);
+  expect(part('Quad 3').rotation.z).toBe(0);
+  play('Railguns', 0.87, false);
+  for (let i = 1; i <= 4; i++) expect(part('Quad ' + i).rotation.z).not.toBe(0);
+  play('Defense', 1.8);
+  expect(part('Quad 1').rotation.z).toBe(0);
+  expect(part('Mini 1').rotation.z).toBeLessThan(0);
+  expect(part('Mini 9').rotation.z).toBe(0);
+  play('Torpedoes', 2);
+  for (let i = 1; i <= 6; i++) expect(part('Ordnance ' + i).visible).toBe(i <= 3);
+  play('Torpedoes', 2, false);
+  for (let i = 1; i <= 6; i++) expect(part('Ordnance ' + i).visible).toBe(true);
+  play('Missiles', 0.46);
+  expect(Math.abs(part('Cell 1').rotation.x)).toBeGreaterThan(1.5);
+  expect(part('Cell 4').rotation.x).toBeCloseTo(0);
+  play('Missiles', 2);
+  const first = part('Ordnance 1').children[0].position.clone();
+  play('Missiles', 4);
+  play('Missiles', 2);
+  expect(part('Ordnance 1').children[0].position).toEqual(first);
+  drill.update(undefined, false);
+  for (let i = 1; i <= 4; i++) expect(part('Cell ' + i).rotation.x).toBeCloseTo(0);
+  for (let i = 1; i <= 6; i++) expect(part('Ordnance ' + i).visible).toBe(false);
   drill.dispose();
+});
+
+it('clears the tube before turning away and finishes every intercept inside the timeline', () => {
+  for (const vertical of [true, false]) {
+    for (let i = 0; i < (vertical ? 4 : 6); i++) {
+      const a = trajectory(vertical, i, 0, new Vector3()),
+        b = trajectory(vertical, i, 0.5, new Vector3());
+      expect(a.y).toBe(b.y);
+      if (vertical) expect(b.z - a.z).toBeGreaterThan(8);
+      else expect(Math.abs(b.x - a.x)).toBeGreaterThan(7);
+      const hit = trajectory(vertical, i, flightTime, new Vector3());
+      expect(hit.distanceTo(a)).toBeGreaterThan(80);
+      expect(launchAt(i, vertical) + flightTime + 0.69).toBeLessThan(6);
+    }
+  }
+  for (const weapon of weapons) expect(training(weapon, true).paused).toBe(true);
 });

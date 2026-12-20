@@ -1,0 +1,131 @@
+import { TAU } from '../lib/astro/constants';
+import type { Vec3 } from '../lib/astro/kepler';
+import { orbitalPort, type Port, type DeckStatus } from './ship-ports';
+import { subtract } from '../lib/flight/propagator';
+
+// Hull kits are independent of the transfer solver's eight numbered slots.
+// Change the module recipe once or select another design for a single berth.
+export const designs = {
+  mining: {
+    name: 'Mining port',
+    role: 'Ore collection, refining and transfers for belt crews.',
+    modules: ['wheel', 'solar'],
+  },
+  habitat: {
+    name: 'Habitat',
+    role: 'Passenger transfers and long-stay orbital quarters.',
+    modules: ['wheel', 'gardens', 'solar'],
+  },
+  relay: { name: 'Relay', role: 'Deep-space communications and approach tracking.', modules: ['array', 'solar'] },
+  depot: {
+    name: 'Propellant depot',
+    role: 'Cryogenic storage, refueling and service tenders.',
+    modules: ['tanks', 'solar'],
+  },
+  shipyard: {
+    name: 'Shipyard',
+    role: 'Twin construction slips and assembly cranes for new hulls.',
+    modules: ['wheel', 'slips', 'solar'],
+  },
+  foundry: {
+    name: 'Industrial yard',
+    role: 'Paired construction slips with tank farms for commissioning new drives.',
+    modules: ['slips', 'tanks', 'solar'],
+  },
+  drydock: {
+    name: 'Drydock',
+    role: 'A heavy repair cradle for drive swaps and hull refits.',
+    modules: ['cradle', 'tanks'],
+  },
+  research: {
+    name: 'Observatory',
+    role: 'Aperture synthesis, surface imaging and sample analysis.',
+    modules: ['array', 'gardens'],
+  },
+  terminal: {
+    name: 'Freight terminal',
+    role: 'Modular cargo racks and transfer berths for freighters.',
+    modules: ['containers', 'solar'],
+  },
+} as const;
+export type Design = keyof typeof designs;
+export type StationModule = (typeof designs)[Design]['modules'][number];
+
+type Site = { name: string; design: Design; color: number };
+type Network = { slots: Design[]; support?: Site[] };
+const networks: Record<string, Network> = {
+  earth: {
+    slots: ['habitat', 'relay', 'depot', 'drydock', 'terminal', 'research', 'shipyard', 'habitat'],
+    support: [
+      { name: 'Forge Yard', design: 'foundry', color: 0xff9f50 },
+      { name: 'Kepler Array', design: 'research', color: 0xbba1ff },
+      { name: 'Horizon Dock', design: 'drydock', color: 0x5de7d1 },
+      { name: 'Atlas Exchange', design: 'terminal', color: 0xf7cb63 },
+    ],
+  },
+  moon: {
+    slots: ['relay', 'terminal', 'research', 'depot', 'drydock', 'relay', 'terminal', 'habitat'],
+    support: [
+      { name: 'Tycho Yard', design: 'shipyard', color: 0xffac55 },
+      { name: 'Far Side', design: 'research', color: 0xc2adff },
+    ],
+  },
+  mercury: { slots: ['relay', 'depot', 'research', 'terminal'] },
+  venus: { slots: ['habitat', 'research', 'relay', 'depot'] },
+  mars: { slots: ['terminal', 'habitat', 'depot', 'shipyard', 'research', 'depot', 'relay', 'drydock'] },
+  jupiter: { slots: ['depot', 'relay', 'terminal', 'research'] },
+  saturn: { slots: ['habitat', 'terminal', 'relay', 'shipyard'] },
+  uranus: { slots: ['relay', 'research', 'depot', 'relay'] },
+  neptune: { slots: ['depot', 'relay', 'research', 'drydock'] },
+};
+export function designFor(port: Port): Design {
+  const network = networks[port.id];
+  if (port.type === 'mining') return 'mining';
+  if (port.slot === null) return 'shipyard';
+  if (!network) return 'relay';
+  return network.support?.[port.slot - 8]?.design ?? network.slots[port.slot % network.slots.length];
+}
+export const hasModule = (port: Port, part: StationModule) =>
+  (designs[designFor(port)].modules as readonly StationModule[]).includes(part);
+
+export function facilitiesFor(id: string): Port[] {
+  const ports = Array.from({ length: 8 }, (_, slot) => orbitalPort(id, slot));
+  for (const [index, site] of (networks[id]?.support ?? []).entries()) {
+    ports.push({ ...orbitalPort(id, index + 8), name: site.name, color: site.color });
+  }
+  if (id === 'earth') ports.unshift(orbitalPort(id, null));
+  return ports;
+}
+export function facilityKey(port: Port) {
+  return 'station/' + port.id + '/' + (port.slot ?? 'yard');
+}
+
+export const supportRadius = 1.41;
+type Ring = ReturnType<DeckStatus['orbitFor']>;
+export function facilityPositions(s: DeckStatus, ring: Ring) {
+  const id = ring.host.id;
+  const ports = facilitiesFor(id);
+  const seconds = s.state.elapsed,
+    angle = (TAU * (seconds % ring.period)) / ring.period;
+  const outerPeriod = ring.period * supportRadius ** 1.5;
+  // Slot zero and two form the rotating basis of the local equator.
+  const drift = (TAU * (seconds % outerPeriod)) / outerPeriod - angle;
+  return ports.map((port) => {
+    const slot = port.slot;
+    let offset: Vec3;
+    if (slot === null) {
+      const theta = Math.PI / 3 + angle;
+      offset =
+        s.departure?.port.id === id && s.departure.port.slot === null
+          ? subtract(s.departure.position, ring.position)
+          : [ring.radius * Math.sin(theta), -ring.radius * Math.cos(theta), 0];
+    } else if (slot < 8) offset = ring.slots[slot];
+    else {
+      const phase = drift + 0.4 + (TAU * (slot - 8)) / networks[id].support!.length;
+      offset = ring.slots[0].map(
+        (x, i) => supportRadius * (x * Math.cos(phase) + ring.slots[2][i] * Math.sin(phase)),
+      ) as Vec3;
+    }
+    return { port, offset };
+  });
+}

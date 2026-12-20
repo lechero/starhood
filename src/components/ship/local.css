@@ -118,3 +118,4 @@
   .sd[data-local] .sd-projection button { padding-inline:4px; font-size:11px; }
   .sd[data-local] .sd-zoom > button { width:29px; }
 }
+.sd-zoom .sd-projection .sd-facilities { background:#173347; color:var(--cyan); }
