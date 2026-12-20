@@ -6,6 +6,7 @@ import { MISSILE_RANGE } from '../lib/flight/missile';
 import { subtract } from '../lib/flight/propagator';
 import { PULSE_RANGE, QUIET_RANGE } from '../lib/flight/sensors';
 import { equipment, initialDesign } from '../lib/flight/shipyard';
+import { rendezvousPath, type MapHit } from './ship-rendezvous';
 import type { ShipStatus } from './ship-session';
 
 export const vega = initialDesign(1);
@@ -60,29 +61,41 @@ export function markerSize(bodyRadius: number, p: Point, radius: number) {
   return Math.min(radius * 0.105, Math.max(Math.min(radius * 0.05, 10), (bodyRadius * p.r) / Math.max(1, p.km)));
 }
 
-function courseTrack(ctx: CanvasRenderingContext2D, status: ShipStatus, dial: Projection) {
+function courseTrack(ctx: CanvasRenderingContext2D, status: ShipStatus, dial: Projection, inspect: boolean) {
   const c = status.course;
   if (!c || status.state.elapsed >= c.arrival) return;
-  const local = [c.origin, c.target].every((id) => id === 'earth' || id === 'moon');
-  const start = local
-    ? subtract(status.state.position, status.bodies.find((b) => b.body.id === 'earth')!.position)
-    : status.state.position;
+  const path = rendezvousPath(status, c);
   ctx.save();
   ctx.beginPath();
   ctx.arc(0, 0, dial.radius, 0, TAU);
   ctx.moveTo(dial.inner, 0);
   ctx.arc(0, 0, dial.inner, 0, TAU);
   ctx.clip('evenodd');
+  if (inspect) {
+    const body = status.bodies.find(({ body }) => body.id === c.target)!;
+    const now = dial.project(subtract(body.position, status.state.position));
+    ctx.beginPath();
+    ctx.moveTo(now.x, now.y);
+    for (let i = 0; i < c.samples.length; i++) {
+      if (c.samples[i].elapsed <= status.state.elapsed) continue;
+      const p = dial.project(path.target(i));
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.strokeStyle = '#ffca80';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([2, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   ctx.beginPath();
   // Even a long transfer whose first sample falls off the dial has a bearing.
   ctx.moveTo(0, 0);
   for (let i = 0; i < c.samples.length; i++) {
     const sample = c.samples[i];
     if (sample.elapsed <= status.state.elapsed) continue;
-    const pos = local ? subtract(sample.position, c.earthPath[i]) : sample.position;
-    const p = dial.project(subtract(pos, start));
+    const p = dial.project(path.route(i));
     ctx.lineTo(p.x, p.y);
-    if (p.r > dial.radius * 1.1) break;
+    if (!inspect && p.r > dial.radius * 1.1) break;
   }
   ctx.strokeStyle = '#a1edff';
   ctx.lineWidth = 1.6;
@@ -90,20 +103,32 @@ function courseTrack(ctx: CanvasRenderingContext2D, status: ShipStatus, dial: Pr
   ctx.shadowBlur = 6;
   if (status.planning) ctx.setLineDash([6, 5]);
   ctx.stroke();
-  const end = c.samples.at(-1)!.position;
-  const berth = dial.project(subtract(local ? subtract(end, c.earthPath.at(-1)!) : end, start));
+  const berth = dial.project(path.berth);
+  const future = dial.project(path.future);
+  if (inspect) {
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(future.x, future.y, dial.radius < 200 ? 10 : 14, 0, TAU);
+    ctx.fillStyle = '#ffbf6330';
+    ctx.fill();
+    ctx.strokeStyle = '#ffce88';
+    ctx.setLineDash([4, 3]);
+    ctx.stroke();
+  }
   if (berth.r < dial.radius && berth.r > dial.inner) {
     ctx.beginPath();
     ctx.arc(berth.x, berth.y, 3, 0, TAU);
-    ctx.fillStyle = '#b7f4ff';
+    ctx.fillStyle = inspect ? '#ffce88' : '#b7f4ff';
     ctx.fill();
   }
   ctx.restore();
+  if (inspect) return future;
 }
 
-function drawDial(ctx: CanvasRenderingContext2D, dial: Projection, status: ShipStatus) {
+function drawDial(ctx: CanvasRenderingContext2D, dial: Projection, status: ShipStatus, inspect: boolean) {
   const { radius: r, angle } = dial;
   const small = r < 200;
+  const compass: { x: number; y: number; w: number; h: number }[] = [];
   const polar = (a: number, d: number) => [d * Math.sin(a), -d * Math.cos(a)] as const;
   const line = (a: number, start: number, end: number, color: string) => {
     ctx.beginPath();
@@ -143,8 +168,10 @@ function drawDial(ctx: CanvasRenderingContext2D, dial: Projection, status: ShipS
       const b = String(i * 3).padStart(3, '0') + '°';
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#06101d';
-      ctx.strokeText(b, ...polar(a, d));
-      ctx.fillText(b, ...polar(a, d));
+      const [x, y] = polar(a, d);
+      compass.push({ x, y, w: ctx.measureText(b).width, h: small ? 10 : 12 });
+      ctx.strokeText(b, x, y);
+      ctx.fillText(b, x, y);
       ctx.lineWidth = 1;
     }
   }
@@ -158,7 +185,7 @@ function drawDial(ctx: CanvasRenderingContext2D, dial: Projection, status: ShipS
     ctx.setLineDash([]);
     for (let i = 0; i < 4; i++) line(angle + (i * Math.PI) / 2, d - 3, d + 3, ring.color);
   }
-  courseTrack(ctx, status, dial);
+  const future = courseTrack(ctx, status, dial, inspect);
   const heading = angle + Math.PI / 2 - status.heading;
   line(heading, dial.inner + r * 0.02, dial.arrow, '#def7ffb0');
   ctx.save();
@@ -172,7 +199,7 @@ function drawDial(ctx: CanvasRenderingContext2D, dial: Projection, status: ShipS
   ctx.lineWidth = 1.8;
   ctx.stroke();
   ctx.restore();
-  return heading;
+  return { heading, future, compass };
 }
 
 export function scopeContext(canvas: HTMLCanvasElement, ratio: number) {
@@ -188,67 +215,142 @@ export function scopeContext(canvas: HTMLCanvasElement, ratio: number) {
   return ctx;
 }
 
-export function drawTactical(ctx: CanvasRenderingContext2D, dial: Projection, s: ShipStatus) {
+// Sensor range decides where a body is drawn. Only guidance decides whether
+// that dot (or its off-scale bearing) is a selectable destination.
+export function tacticalContacts(dial: Projection, s: ShipStatus) {
+  const r = dial.radius;
+  return s.bodies
+    .map(({ body, position }) => {
+      const p = dial.project(subtract(position, s.state.position));
+      const size = markerSize(body.radiusKm, p, r);
+      const result = s.options[body.id];
+      const id =
+        s.planning && !s.preview && body.id !== s.reference && result && 'course' in result ? body.id : undefined;
+      const locked = body.id === s.target;
+      const visible = p.r >= dial.inner && p.r <= r + 1;
+      const edge =
+        p.r > r + 1 && (id || (locked && s.course && s.state.elapsed < s.course.arrival))
+          ? { x: (p.x * r) / p.r, y: (p.y * r) / p.r }
+          : undefined;
+      return { body, p, size, id, locked, visible, edge };
+    })
+    .sort((a, b) => Number(b.locked) - Number(a.locked));
+}
+
+export function drawTactical(ctx: CanvasRenderingContext2D, dial: Projection, s: ShipStatus, inspect: boolean) {
   const w = ctx.canvas.clientWidth,
     h = ctx.canvas.clientHeight;
-  const heading = drawDial(ctx, dial, s);
+  const { heading, future, compass } = drawDial(ctx, dial, s, inspect);
+  const hits: MapHit[] = [];
   const r = dial.radius;
   const small = r < 200;
   const height = small ? 16 : 20;
   const obstacles = [
+    ...compass,
     { x: 0, y: 0, w: 2 * dial.inner, h: 2 * dial.inner },
     { x: Math.sin(heading) * dial.arrow, y: -Math.cos(heading) * dial.arrow, w: 10, h: 10 },
   ];
-  const badge = (text: string, x: number, y: number, color: string) => {
+  const badge = (text: string, x: number, y: number, color: string, id?: string, leader?: { x: number; y: number }) => {
     const width = ctx.measureText(text).width + 12;
     if (Math.abs(x) + width / 2 > w / 2 - 2 || Math.abs(y) > h / 2 - 12) return false;
     if (obstacles.some((o) => Math.abs(o.x - x) < (o.w + width) / 2 + 4 && Math.abs(o.y - y) < (o.h + height) / 2 + 2))
       return false;
     obstacles.push({ x, y, w: width, h: height });
-    ctx.fillStyle = '#07111ef0';
+    if (id) hits.push({ id, x, y, w: width, h: height });
+    if (leader) {
+      ctx.beginPath();
+      ctx.moveTo(leader.x, leader.y);
+      ctx.lineTo(x, y);
+      ctx.strokeStyle = '#8edaff70';
+      ctx.stroke();
+    }
+    ctx.fillStyle = id ? '#0a1c2efa' : '#07111ef0';
     ctx.beginPath();
     ctx.roundRect(x - width / 2, y - height / 2, width, height, 5);
     ctx.fill();
+    if (id) {
+      ctx.strokeStyle = '#8edaff50';
+      ctx.stroke();
+    }
     ctx.fillStyle = color;
     ctx.fillText(text, x, y);
     return true;
   };
-  for (const { body, position } of s.bodies) {
-    const p = dial.project(subtract(position, s.state.position));
-    if (p.r > r + 1) {
-      if (body.id === s.target && s.course && s.state.elapsed < s.course.arrival) {
-        const a = Math.atan2(p.x, -p.y);
-        ctx.save();
-        ctx.rotate(a);
-        ctx.translate(0, -r);
-        ctx.beginPath();
-        ctx.moveTo(0, -5);
-        ctx.lineTo(-5, 5);
-        ctx.lineTo(5, 5);
-        ctx.fillStyle = '#b9eeff';
-        ctx.fill();
-        ctx.restore();
-        if (r > 115) badge(body.name, Math.sin(a) * (r - 24), -Math.cos(a) * (r - 24), '#98edff');
-      }
-      continue;
+  const contacts = tacticalContacts(dial, s);
+  for (const { p, size, visible, edge } of contacts) {
+    if (edge) obstacles.push({ ...edge, w: 10, h: 10 });
+    if (visible) obstacles.push({ x: p.x, y: p.y, w: 2 * size, h: 2 * size });
+  }
+
+  function labelAt(text: string, p: Point, offset: number, color: string, id?: string) {
+    const side = (p.x > 0 ? -1 : 1) * (ctx.measureText(text).width / 2 + offset);
+    for (const [dx, dy] of [
+      [0, offset],
+      [0, -offset],
+      [side, 0],
+      [-side, 0],
+      [side, -offset],
+      [side, offset],
+      [-side, -offset],
+      [-side, offset],
+    ]) {
+      if (badge(text, p.x + dx, p.y + dy, color, id)) return true;
     }
-    if (p.r < dial.inner) continue;
-    const size = markerSize(body.radiusKm, p, r);
-    const locked = body.id === s.target;
-    obstacles.push({ x: p.x, y: p.y, w: 2 * size, h: 2 * size });
+    // Near a conjunction, look farther out and connect the displaced label
+    // to the correct marker rather than letting it float between two worlds.
+    for (const shift of [offset + height + 4, offset + 2 * height + 8]) {
+      for (const dx of [0, side, -side]) {
+        if (badge(text, p.x + dx, p.y + shift, color, id, p) || badge(text, p.x + dx, p.y - shift, color, id, p))
+          return true;
+      }
+    }
+    return false;
+  }
+  if (future && future.r <= r && future.r > dial.inner) {
+    obstacles.push({ x: future.x, y: future.y, w: 24, h: 24 });
+    labelAt('Arrival', future, small ? 23 : 28, '#ffce88');
+  }
+  for (const { body, p, size, id, locked, visible } of contacts) {
+    if (!visible) continue;
+    if (id) hits.push({ id, x: p.x, y: p.y, w: size * 2, h: size * 2 });
     if (locked) {
       ctx.beginPath();
       ctx.arc(p.x, p.y, size + 5, 0, TAU);
       ctx.strokeStyle = '#98edff';
       ctx.stroke();
     }
-    const label = body.name + (small ? '' : '  ' + formatDistance(p.km / AU_KM));
-    const color = locked ? '#9aeaff' : '#f1f6ff';
+    const label = body.name + (inspect && locked ? ' now' : '') + (small ? '' : '  ' + formatDistance(p.km / AU_KM));
+    const color = locked || id ? '#9aeaff' : '#c1d0df';
     const offset = size + 17;
-    if (!badge(label, p.x, p.y + offset, color)) badge(label, p.x, p.y - offset, color);
+    if (!labelAt(label, p, offset, color, id) && label !== body.name) labelAt(body.name, p, offset, color, id);
+  }
+  // Keep the triangle on the true bearing. Offset its label along the rim
+  // when two distant planets are almost in conjunction.
+  for (const { body, p, id, locked, edge } of contacts) {
+    if (!edge) continue;
+    const a = Math.atan2(p.x, -p.y);
+    const { x, y } = edge;
+    const color = locked ? '#b9eeff' : '#9ec5de';
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(0, -5);
+    ctx.lineTo(-5, 5);
+    ctx.lineTo(5, 5);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.restore();
+    if (id) hits.push({ id, x, y, w: 12, h: 12 });
+    if (r < 100) continue;
+    const inset = 20 + (Math.abs(Math.sin(a)) * ctx.measureText(body.name).width) / 2;
+    for (const offset of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
+      const angle = a + (offset * (height + 9)) / (r - inset);
+      if (badge(body.name, Math.sin(angle) * (r - inset), -Math.cos(angle) * (r - inset), color, id, edge)) break;
+    }
   }
   // Stagger the labels and try alternate bearings as the planets cross them.
-  if (r < 91) return;
+  if (r < 91) return hits;
   const bearings = [-30, 57, -125, 135, 180];
   for (const [i, ring] of rings.entries()) {
     const d = dial.toPixels(ring.km);
@@ -263,4 +365,5 @@ export function drawTactical(ctx: CanvasRenderingContext2D, dial: Projection, s:
       });
     if (r < 180 || !place(ring.short + '  ' + ring.km.toLocaleString('en-US') + ' km')) place(ring.short);
   }
+  return hits;
 }

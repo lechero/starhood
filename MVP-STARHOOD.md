@@ -10,7 +10,9 @@ The explorer opens with logarithmic distances and enlarged bodies. Beyond the sy
 
 Open **Ship** at `/ship` to take Vega from Earth orbit to a lunar station. Drag around the hull, scroll or pinch to zoom, and tap the destination marker or **Course** to see where the ship will meet the moving Moon. **Ship** returns to the hull.
 
-On a phone, the orbit icon opens Starhood navigation and the radar icon opens **In Reach**. Tap the route at the bottom to expand the flight details or scrub a preview. Tap it again to return to the compact controls.
+The orbit icon opens Starhood navigation. Close **In Reach** to give the view more room and use the radar icon to reopen it. On a phone, tap the route at the bottom to expand the flight details or scrub a preview. Tap it again to return to the compact controls.
+
+Use **Focus view** at the end of the camera bar or press **F** to hide the flight controls. The flight clock and camera stay active. Tap **Restore controls** in the top right or press **Esc** to bring the panels back.
 
 In **Ship**, toggle **Cinematic** beside **Layers** to track departure, coast, the flip and braking. Turn it off to return to your manual orbit. While planning, **Watch flip** starts a preview just before the turn. The camera holds steady as Vega rotates through the angle needed for this course. The preview stretches the turn to six seconds. An executed course keeps its selected speed.
 
@@ -22,9 +24,15 @@ The colored curves show speed in km/s. The orange strip shows engine acceleratio
 
 Choose **Tactical** to pull back overhead. Vega stays at the center as you drag to rotate or zoom to change the outer radius. The rings mark point defense, the MAC cannon, passive detection of a quiet contact, missiles and the active sensor pulse. **Log** shows all five on a compressed scale. **Linear** opens at 80,000 km with equal spacing per kilometer. Choose a system under **Ranges** to fit its ring to the dial. The dashed line shows your plan and turns solid when you execute it.
 
+While planning, tap the Moon or any highlighted destination label on Tactical. Triangles on the rim point toward reachable bodies beyond the current radius. The dial fits the transfer at the same bearing. The cyan line traces Vega’s flight. The dotted amber track leads to the body’s position at arrival, with a bright dot at the predicted berth. Earth–Moon transfers use an Earth-relative frame. Longer trips use the Sun as the reference.
+
+The rendezvous panel shows the current separation, how fast the range is closing or opening, the UTC arrival time and fuel left after braking. **Preview** rehearses the trip. Only **Execute course** gives the order. Re-select a target to fit its route again after zooming. Use **In Reach** to see why a transfer is unavailable.
+
 Zoom all the way in on Tactical, tap **Hull** or tap the dial center to enter **Ship** directly overhead at the same compass bearing. Drag to tilt the camera, or use **Recenter ship** for the standard angle. Zoom all the way out of manual Ship to return to Tactical.
 
-Zoom out past Tactical or choose **Inner Solar** (**Solar** on small screens) to center the view on the Sun. Follow Mercury through Mars along their orbits. Distances are measured from the Sun in astronomical units (AU). Tap a reachable planet or its label to plan a transfer. The cyan circle marks the target now and **Arrival** marks the rendezvous. Earth and the Moon share a marker at this scale. Toggle **Orbits** and **Labels** independently, or zoom back in to see Vega's local ranges.
+Zoom out past Tactical or choose **Inner Solar** (**Solar** on small screens) to center the view on the Sun. Follow Mercury through Mars along their orbits. The radius in astronomical units (AU) measures the short axis from the Sun. Wider screens can show worlds beyond that radius. Tap a reachable planet or its label to plan a transfer. The cyan circle marks the target now and **Arrival** marks the rendezvous. Earth and the Moon share a marker at this scale.
+
+Toggle **Orbits**, **Labels** and **Belt** independently. Zoom out one step from the planet overview to see the asteroid belt. The dust represents its approximate distribution. Diamonds mark Ceres, Vesta, Pallas and Psyche as landmarks. They have no flight routes yet.
 
 1. **In Reach** lists solved transfers by travel time. The percentage is the share of a full tank required for departure and braking together. Select another planet, change the drive limit or try **Long coast**. Expand **Out of reach** to see why a destination is unavailable.
 2. Choose **Preview** to rehearse the flight and scrub through the flip. **Execute course** starts at the real departure state, even from the end of a preview. **Auto** slows down for the burns. Pause or use the speed menu during flight.

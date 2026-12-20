@@ -74,6 +74,7 @@ const paths = {
   plus: 'M5 12h14M12 5v14',
   minus: 'M5 12h14',
   expand: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  collapse: 'M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4',
   down: 'm6 9 6 6 6-6',
   dots: 'M7 6a2 2 0 1 0-4 0 2 2 0 1 0 4 0ZM21 9a4 4 0 1 0-8 0 4 4 0 1 0 8 0ZM12 17a3 3 0 1 0-6 0 3 3 0 1 0 6 0Z',
   back: 'm11 7-6 5 6 5V7Zm9 0-6 5 6 5V7Z',

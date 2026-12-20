@@ -21,6 +21,8 @@ import { ShipStore } from './ship-store';
 import './ship.css';
 import './speed.css';
 import './ship-mobile.css';
+import './rendezvous.css';
+import './viewport.css';
 
 const phases = {
   parked: 'In orbit',
@@ -86,9 +88,13 @@ export function ShipDeck() {
   const [linear, setLinear] = createSignal(false);
   const [orbits, setOrbits] = createSignal(true);
   const [labels, setLabels] = createSignal(true);
+  const [belt, setBelt] = createSignal(true);
+  const [focused, setFocused] = createSignal(false);
+  const [folded, setFolded] = createSignal(false);
   const [panelOpen, setPanelOpen] = createSignal(false);
   const [detailsOpen, setDetailsOpen] = createSignal(false);
   const [menuOpen, setMenuOpen] = createSignal(false);
+  const [rendezvous, setRendezvous] = createSignal(false);
   const [layers, setLayers] = createStore(initialLayers());
   const cinematic = () => mode() === 'cinematic' && !fallback();
   const closeMode = () => (cinematic() ? 'cinematic' : 'ship');
@@ -99,6 +105,8 @@ export function ShipDeck() {
   const planning = () => s().planning && !preview();
   const docked = () => !s().planning && s().phase === 'arrived';
   const tactical = () => mode() === 'tactical' && !fallback();
+  const inspecting = () => tactical() && rendezvous() && !!snapshot()?.planning;
+  const radial = createMemo(() => (inspecting() ? motionAt(s(), s().target).radial : 0));
   const solar = () => mode() === 'solar' && !fallback();
   const overhead = () => tactical() || solar();
   const speedView = () => mode() === 'speed';
@@ -140,6 +148,19 @@ export function ShipDeck() {
     setDetailsOpen(false);
     wake();
   }
+  function toggleFocus() {
+    setOpen(false);
+    setMenuOpen(false);
+    setDetailsOpen(false);
+    setPanelOpen(false);
+    setFocused(!focused());
+    wake();
+  }
+  function navigation(show: boolean) {
+    const inline = !speedView() && window.matchMedia('(min-width:951px) and (min-height:601px)').matches;
+    if (inline) setFolded(!show);
+    setOpen(!inline && show);
+  }
   function tick(time: number) {
     request = 0;
     if (document.hidden) return;
@@ -168,8 +189,10 @@ export function ShipDeck() {
         linear: linear(),
         orbits: orbits(),
         labels: labels(),
+        belt: belt(),
         grid: layers[closeMode()].grid,
         stars: layers[closeMode()].stars,
+        rendezvous: inspecting(),
       });
     if (moving || current.previewPlaying || !current.paused) wake();
     else last = 0;
@@ -186,12 +209,23 @@ export function ShipDeck() {
   }
   function select(id: string) {
     if (!planning() || !targets().some((row) => row.body.id === id)) return;
+    setFocused(false);
+    if (tactical()) {
+      setRendezvous(true);
+      if (s().target === id) view?.fitRange();
+    }
     plan(id);
     setOpen(false);
+    setDetailsOpen(false);
+  }
+  function dismissRendezvous() {
+    setRendezvous(false);
+    wake();
   }
   function execute() {
     // Do not commit a different solution if a worker finished between paints.
     if (!s().course || s().course !== session.nav.course || !session.nav.execute()) return;
+    setRendezvous(false);
     setOpen(false);
     if (mode() === 'course') setMode('ship');
     setPreview(false);
@@ -226,13 +260,16 @@ export function ShipDeck() {
     if (preview()) {
       setPreview(false);
       session.nav.scrub(0);
-    } else session.nav.discard();
+    } else {
+      session.nav.discard();
+      setRendezvous(false);
+    }
     setOpen(false);
     refresh();
   }
   function plot() {
     session.plot();
-    setOpen(window.matchMedia('(max-width: 950px), (max-height: 600px)').matches);
+    navigation(true);
     refresh();
   }
   function refuel() {
@@ -249,9 +286,13 @@ export function ShipDeck() {
     atMs = now;
     last = 0;
     setReference(undefined);
+    setRendezvous(false);
     setLinear(false);
     setOrbits(true);
     setLabels(true);
+    setBelt(true);
+    setFolded(false);
+    setFocused(false);
     setLayers((draft) => {
       const defaults = initialLayers();
       Object.assign(draft.ship, defaults.ship);
@@ -295,12 +336,25 @@ export function ShipDeck() {
       });
     const key = (event: KeyboardEvent) => {
       if (resetDialog?.open) return;
+      if (
+        event.code === 'KeyF' &&
+        !event.repeat &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !(event.target instanceof HTMLElement && event.target.closest('input, select, textarea, [contenteditable]'))
+      ) {
+        event.preventDefault();
+        toggleFocus();
+      }
       if (event.key === 'Escape') {
-        if (menuOpen()) setMenuOpen(false);
+        if (focused()) toggleFocus();
+        else if (menuOpen()) setMenuOpen(false);
         else if (open()) setOpen(false);
         else if (panelOpen()) setPanelOpen(false);
         else if (detailsOpen()) setDetailsOpen(false);
         else if (cinematic()) camera('ship');
+        else if (inspecting() && !preview()) dismissRendezvous();
         else if (preview() || (planning() && s().phase !== 'parked')) cancel();
         else camera(solar() ? 'tactical' : 'ship');
       }
@@ -341,12 +395,15 @@ export function ShipDeck() {
         if (detailsOpen() && !event.target.closest('.sd-console, .sd-reset-dialog')) setDetailsOpen(false);
       }}
       data-menu={menuOpen()}
+      data-focus={focused()}
+      data-folded={folded()}
       data-plan={!!snapshot() && planning()}
       data-map={!!snapshot() && (courseView() || speedView())}
       data-speed={speedView()}
       data-overhead={overhead()}
       data-solar={solar()}
       data-cinematic={cinematic()}
+      data-rendezvous={inspecting()}
     >
       <Show when={saveError()}>
         <p role="alert" class="sd-save-error">
@@ -372,12 +429,20 @@ export function ShipDeck() {
           solar()
             ? 'Inner Solar view. Drag to rotate, zoom in for Tactical, or select a reachable planet.'
             : tactical()
-              ? 'Tactical view of Vega. Drag to turn. Zoom in or tap the center to enter Ship from above.'
+              ? 'Tactical view of Vega. Tap a reachable body, label or rim marker to plot a rendezvous. Drag to turn. Zoom in or tap the center to enter Ship from above.'
               : 'Vega in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out of Ship for Tactical.'
         }
       />
       <div class="sd-window" ref={(el) => (frame = el)}>
         <canvas class="sd-scope" ref={(el) => (scope = el)} aria-hidden="true" />
+        <Show when={snapshot() && tactical() && planning()}>
+          <div class="sd-tactical-key">
+            <span>{inspecting() ? 'Tap to change destination' : 'Tap a body to plot'}</span>
+            <span>
+              <i /> Beyond dial
+            </span>
+          </div>
+        </Show>
         <button
           ref={(el) => (beacon = el)}
           tabindex={overhead() ? -1 : 0}
@@ -489,24 +554,8 @@ export function ShipDeck() {
             </div>
           </div>
         </header>
-        <Show
-          when={!fallback()}
-          fallback={
-            <div class="sd-modes">
-              <button onClick={() => camera('speed')} aria-pressed={speedView() ? 'true' : 'false'}>
-                Speed
-              </button>
-              <button
-                onClick={() => camera('course')}
-                disabled={!s().course}
-                aria-pressed={courseView() ? 'true' : 'false'}
-              >
-                Course
-              </button>
-            </div>
-          }
-        >
-          <div class="sd-modes" role="group" aria-label="Camera">
+        <div class="sd-modes" role="group" aria-label="Camera">
+          <Show when={!fallback()}>
             <button aria-pressed={mode() === 'ship' || cinematic() ? 'true' : 'false'} onClick={() => camera('ship')}>
               <Glyph name="ship" size={16} /> Ship
             </button>
@@ -519,162 +568,222 @@ export function ShipDeck() {
                 <span class="sd-inner">Inner </span>Solar
               </span>
             </button>
-            <button
-              aria-label="Speed"
-              title="Relative speed and engine burn"
-              aria-pressed={speedView() ? 'true' : 'false'}
-              onClick={() => camera('speed')}
-            >
-              <Glyph name="trends" size={16} /> <span>Speed</span>
+          </Show>
+          <button
+            aria-label="Speed"
+            title="Relative speed and engine burn"
+            aria-pressed={speedView() ? 'true' : 'false'}
+            onClick={() => camera('speed')}
+          >
+            <Glyph name="trends" size={16} /> <span>Speed</span>
+          </button>
+          <button
+            aria-pressed={courseView() ? 'true' : 'false'}
+            disabled={!s().course}
+            onClick={() => camera('course')}
+          >
+            <Glyph name="route" size={16} /> Course
+          </button>
+          <button
+            class="sd-expand"
+            aria-label={focused() ? 'Restore controls' : 'Focus view'}
+            aria-keyshortcuts="F"
+            title={focused() ? 'Restore controls (Esc)' : 'Focus view (F)'}
+            onClick={toggleFocus}
+          >
+            <Glyph name={focused() ? 'collapse' : 'expand'} size={17} />
+          </button>
+        </div>
+        <Show when={!fallback() && !courseView() && !speedView()}>
+          <div class="sd-zoom">
+            <button aria-label="Zoom in" title="Zoom in" onClick={() => view?.zoom(0.8)}>
+              <Glyph name="plus" />
+            </button>
+            <button aria-label="Zoom out" title="Zoom out" onClick={() => view?.zoom(1.25)}>
+              <Glyph name="minus" />
             </button>
             <button
-              aria-pressed={courseView() ? 'true' : 'false'}
-              disabled={!s().course}
-              onClick={() => camera('course')}
+              aria-label={solar() ? 'Fit inner planets' : 'Recenter ship'}
+              title={solar() ? 'Fit inner planets' : 'Recenter ship'}
+              onClick={() => view?.reset()}
             >
-              <Glyph name="route" size={16} /> Course
+              <Glyph name="focus" />
             </button>
-          </div>
-          <Show when={!courseView() && !speedView()}>
-            <div class="sd-zoom">
-              <button aria-label="Zoom in" title="Zoom in" onClick={() => view?.zoom(0.8)}>
-                <Glyph name="plus" />
-              </button>
-              <button aria-label="Zoom out" title="Zoom out" onClick={() => view?.zoom(1.25)}>
-                <Glyph name="minus" />
+            <Show when={solar()}>
+              <div class="sd-projection" role="group" aria-label="Solar overlays">
+                <button
+                  aria-pressed={orbits() ? 'true' : 'false'}
+                  onClick={() => {
+                    setOrbits(!orbits());
+                    wake();
+                  }}
+                >
+                  Orbits
+                </button>
+                <button
+                  aria-pressed={labels() ? 'true' : 'false'}
+                  onClick={() => {
+                    setLabels(!labels());
+                    wake();
+                  }}
+                >
+                  Labels
+                </button>
+                <button
+                  aria-pressed={belt() ? 'true' : 'false'}
+                  title="Asteroid belt and landmarks"
+                  onClick={() => {
+                    setBelt(!belt());
+                    wake();
+                  }}
+                >
+                  Belt
+                </button>
+              </div>
+            </Show>
+            <Show when={!overhead()}>
+              <button
+                class="sd-cinema"
+                aria-label="Cinematic"
+                title={cinematic() ? 'Return to manual orbit' : 'Enable cinematic tracking'}
+                aria-pressed={cinematic() ? 'true' : 'false'}
+                onClick={() => camera(cinematic() ? 'ship' : 'cinematic')}
+              >
+                <Glyph name="camera" size={16} /> <span>Cinematic</span>
               </button>
               <button
-                aria-label={solar() ? 'Fit inner planets' : 'Recenter ship'}
-                title={solar() ? 'Fit inner planets' : 'Recenter ship'}
-                onClick={() => view?.reset()}
+                class="sd-range-button"
+                aria-expanded={panelOpen() ? 'true' : 'false'}
+                onClick={() => setPanelOpen(!panelOpen())}
               >
-                <Glyph name="focus" />
+                <Glyph name="layers" size={16} /> Layers
               </button>
-              <Show when={solar()}>
-                <div class="sd-projection" role="group" aria-label="Solar overlays">
-                  <button
-                    aria-pressed={orbits() ? 'true' : 'false'}
-                    onClick={() => {
-                      setOrbits(!orbits());
-                      wake();
-                    }}
-                  >
-                    Orbits
-                  </button>
-                  <button
-                    aria-pressed={labels() ? 'true' : 'false'}
-                    onClick={() => {
-                      setLabels(!labels());
-                      wake();
-                    }}
-                  >
-                    Labels
-                  </button>
+              <Show when={panelOpen()}>
+                <div class="sd-ranges sd-layers" role="group" aria-label="View layers">
+                  <small>{cinematic() ? 'Cinematic' : 'Ship'} layers</small>
+                  <For each={layerNames}>
+                    {(entry) => (
+                      <button
+                        role="switch"
+                        aria-checked={layers[closeMode()][entry[0]] ? 'true' : 'false'}
+                        onClick={() => {
+                          const key = closeMode();
+                          setLayers((draft) => {
+                            draft[key][entry[0]] = !draft[key][entry[0]];
+                          });
+                          wake();
+                        }}
+                      >
+                        {entry[1]}
+                        <span class="sd-switch" />
+                      </button>
+                    )}
+                  </For>
                 </div>
               </Show>
-              <Show when={!overhead()}>
-                <button
-                  class="sd-cinema"
-                  aria-label="Cinematic"
-                  title={cinematic() ? 'Return to manual orbit' : 'Enable cinematic tracking'}
-                  aria-pressed={cinematic() ? 'true' : 'false'}
-                  onClick={() => camera(cinematic() ? 'ship' : 'cinematic')}
-                >
-                  <Glyph name="camera" size={16} /> <span>Cinematic</span>
+              <Show when={cinematic() && s().planning && s().course}>
+                <button class="sd-watch" aria-label="Watch flip" onClick={watchFlip}>
+                  <Glyph name="reverse" size={14} /> <span>Watch flip</span>
                 </button>
-                <button
-                  class="sd-range-button"
-                  aria-expanded={panelOpen() ? 'true' : 'false'}
-                  onClick={() => setPanelOpen(!panelOpen())}
-                >
-                  <Glyph name="layers" size={16} /> Layers
-                </button>
-                <Show when={panelOpen()}>
-                  <div class="sd-ranges sd-layers" role="group" aria-label="View layers">
-                    <small>{cinematic() ? 'Cinematic' : 'Ship'} layers</small>
-                    <For each={layerNames}>
-                      {(entry) => (
-                        <button
-                          role="switch"
-                          aria-checked={layers[closeMode()][entry[0]] ? 'true' : 'false'}
-                          onClick={() => {
-                            const key = closeMode();
-                            setLayers((draft) => {
-                              draft[key][entry[0]] = !draft[key][entry[0]];
-                            });
-                            wake();
-                          }}
-                        >
-                          {entry[1]}
-                          <span class="sd-switch" />
-                        </button>
-                      )}
-                    </For>
-                  </div>
-                </Show>
-                <Show when={cinematic() && s().planning && s().course}>
-                  <button class="sd-watch" aria-label="Watch flip" onClick={watchFlip}>
-                    <Glyph name="reverse" size={14} /> <span>Watch flip</span>
-                  </button>
-                </Show>
               </Show>
-              <Show when={tactical()}>
-                <button class="sd-hull" title="Enter Ship from above" onClick={() => view?.zoomToShip()}>
-                  <Glyph name="ship" size={15} /> Hull
+            </Show>
+            <Show when={tactical()}>
+              <button class="sd-hull" title="Enter Ship from above" onClick={() => view?.zoomToShip()}>
+                <Glyph name="ship" size={15} /> Hull
+              </button>
+              <div class="sd-projection" role="group" aria-label="Range scale">
+                <button
+                  aria-pressed={!linear() ? 'true' : 'false'}
+                  title="Logarithmic range scale"
+                  onClick={() => {
+                    setLinear(false);
+                    wake();
+                  }}
+                >
+                  Log
                 </button>
-                <div class="sd-projection" role="group" aria-label="Range scale">
-                  <button
-                    aria-pressed={!linear() ? 'true' : 'false'}
-                    title="Logarithmic range scale"
-                    onClick={() => {
-                      setLinear(false);
-                      wake();
-                    }}
-                  >
-                    Log
-                  </button>
-                  <button
-                    aria-pressed={linear() ? 'true' : 'false'}
-                    title="Linear range scale"
-                    onClick={() => {
-                      setLinear(true);
-                      wake();
-                    }}
-                  >
-                    Linear
-                  </button>
+                <button
+                  aria-pressed={linear() ? 'true' : 'false'}
+                  title="Linear range scale"
+                  onClick={() => {
+                    setLinear(true);
+                    wake();
+                  }}
+                >
+                  Linear
+                </button>
+              </div>
+              <button
+                class="sd-range-button"
+                aria-expanded={panelOpen() ? 'true' : 'false'}
+                onClick={() => setPanelOpen(!panelOpen())}
+              >
+                Ranges <Glyph name={panelOpen() ? 'down' : 'up'} size={14} />
+              </button>
+              <Show when={panelOpen()}>
+                <div class="sd-ranges" role="group" aria-label="Fit range to view">
+                  <small>Fit range to view</small>
+                  <For each={rings}>
+                    {(ring) => (
+                      <button
+                        onClick={() => {
+                          view?.fitRange(ring.km);
+                          setPanelOpen(false);
+                        }}
+                      >
+                        <i style={{ color: ring.color }} />
+                        {ring.label}
+                        <span>{ring.km.toLocaleString('en-US')} km</span>
+                      </button>
+                    )}
+                  </For>
                 </div>
-                <button
-                  class="sd-range-button"
-                  aria-expanded={panelOpen() ? 'true' : 'false'}
-                  onClick={() => setPanelOpen(!panelOpen())}
-                >
-                  Ranges <Glyph name={panelOpen() ? 'down' : 'up'} size={14} />
-                </button>
-                <Show when={panelOpen()}>
-                  <div class="sd-ranges" role="group" aria-label="Fit range to view">
-                    <small>Fit range to view</small>
-                    <For each={rings}>
-                      {(ring) => (
-                        <button
-                          onClick={() => {
-                            view?.fitRange(ring.km);
-                            setPanelOpen(false);
-                          }}
-                        >
-                          <i style={{ color: ring.color }} />
-                          {ring.label}
-                          <span>{ring.km.toLocaleString('en-US')} km</span>
-                        </button>
-                      )}
-                    </For>
-                  </div>
-                </Show>
               </Show>
-            </div>
-          </Show>
+            </Show>
+          </div>
         </Show>
 
+        <Show when={inspecting()}>
+          <aside class="sd-rendezvous" aria-label="Rendezvous">
+            <header>
+              <Planet id={s().target} />
+              <div>
+                <h2>{name(s().target)}</h2>
+                <span>{formatDistance(s().range / AU_KM)}</span>
+              </div>
+              <button
+                class="sd-rehearse"
+                aria-label={s().previewPlaying ? 'Pause rendezvous preview' : 'Preview rendezvous'}
+                disabled={!s().course}
+                onClick={pause}
+              >
+                {s().previewPlaying ? <PauseIcon /> : <PlayIcon />}
+                {s().previewPlaying ? 'Pause' : preview() ? 'Play' : 'Preview'}
+              </button>
+              <button aria-label="Close rendezvous details" onClick={dismissRendezvous}>
+                <Glyph name="close" size={16} />
+              </button>
+            </header>
+            <Show when={s().course} fallback={<p role="status">{s().error || 'Calculating transfer…'}</p>}>
+              {(course) => (
+                <div class="sd-prediction">
+                  <div>
+                    <small>{Math.abs(radial()) < 0.005 ? 'Steady' : radial() < 0 ? 'Closing' : 'Opening'}</small>
+                    {Math.abs(radial()).toFixed(2)} km/s
+                  </div>
+                  <div>
+                    <small>Arrival · UTC</small>
+                    {formatJd(session.ship.epoch + course().arrival / SECONDS_PER_DAY).slice(2, 16)}
+                  </div>
+                  <div>
+                    <small>Fuel left</small>
+                    {fuel(reserve(course()))}
+                  </div>
+                </div>
+              )}
+            </Show>
+          </aside>
+        </Show>
         <Show when={planning()}>
           <button
             class="sd-open"
@@ -683,7 +792,7 @@ export function ShipDeck() {
             aria-expanded={open() ? 'true' : 'false'}
             onClick={() => {
               setPanelOpen(false);
-              setOpen(!open());
+              navigation(true);
             }}
           >
             <Glyph name="radar" /> <b class="sd-open-label">In Reach</b> <span>{targets().length}</span>
@@ -696,7 +805,7 @@ export function ShipDeck() {
               <Glyph name="radar" size={23} />
               <h2>In Reach</h2>
               <span>{targets().length}</span>
-              <button aria-label="Close navigation" onClick={() => setOpen(false)}>
+              <button aria-label="Close navigation" title="Collapse In Reach" onClick={() => navigation(false)}>
                 <Glyph name="close" />
               </button>
             </div>

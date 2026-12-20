@@ -125,7 +125,10 @@ export class OrbitInput {
   private onDown = (e: PointerEvent) => {
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.pointers.size === 1) this.dragging = false;
-    if (this.pointers.size === 2) this.pinch = this.pinchDistance();
+    if (this.pointers.size === 2) {
+      this.dragging = true;
+      this.pinch = this.pinchDistance();
+    }
   };
 
   private onMove = (e: PointerEvent) => {

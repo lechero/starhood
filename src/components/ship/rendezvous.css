@@ -1,0 +1,78 @@
+.sd-rendezvous {
+  top: var(--pad); right: var(--pad); width: var(--nav);
+  padding: 12px 14px; border-radius: 14px;
+  background: linear-gradient(115deg, #0d2335f5, #07111ef5);
+  border: 1px solid #78dbff55; box-shadow: 0 10px 24px #0003;
+}
+.sd-rendezvous header, .sd-rendezvous button, .sd-prediction {
+  display: flex; align-items: center; gap: 8px;
+}
+.sd-rendezvous .sd-planet { width: 31px; font-size: 15px; margin-right: 4px; }
+.sd-rendezvous h2 { font-size: 17px; font-weight: 580; letter-spacing: -.025em; line-height: 1.2; }
+.sd-rendezvous header span { color: #a9c5d9; font: 11px var(--font-mono); }
+.sd-rendezvous button {
+  justify-content: center; border-radius: 8px; min-height: 34px; min-width: 32px;
+  color: #b6d5e8; font-size: 12px; font-weight: 560;
+}
+.sd-rendezvous .sd-rehearse { margin-left: auto; padding: 0 10px; background: #19394c; color: var(--cyan); }
+.sd-rendezvous p { color: #ffce88; font-size: 12px; margin-top: 6px; }
+.sd-prediction { justify-content: space-between; font: 12px var(--font-mono); margin-top: 10px; white-space: nowrap; }
+.sd-prediction small { font-size: 9px; letter-spacing: .06em; margin-bottom: 3px; }
+.sd-prediction > div:nth-child(2) small { color: #ffce88; }
+.sd-prediction > div:nth-child(2) small::before {
+  content: ''; width: 9px; height: 9px; border-radius: 50%; border: 1px dashed; margin-right: 5px;
+}
+
+@media (min-width:951px) and (min-height:601px) {
+  .sd[data-rendezvous] .sd-window { right: calc(var(--nav) + var(--pad)); }
+  .sd[data-rendezvous] .sd-nav {
+    top: calc(var(--pad) + 124px);
+    max-height: calc(100% - var(--bottom) - var(--pad) * 2 - 142px);
+  }
+}
+@media (min-width:951px) and (max-height:750px) and (min-height:601px) {
+  .sd[data-rendezvous] .sd-nav { overflow-y: auto; }
+  .sd[data-rendezvous] .sd-sites { min-height: 78px; }
+}
+@media (max-width:950px) and (min-height:601px), (max-width:499px) {
+  .sd-rendezvous {
+    top: var(--strip); left: 50%; translate: -50% 0; width: min(390px, 100% - var(--left) - var(--right));
+    padding: 8px 11px; border-radius: 12px;
+  }
+  .sd-rendezvous h2 { font-size: 15px; }
+  .sd-prediction { margin-top: 5px; font-size: clamp(10px, 3vw, 12px); }
+  .sd[data-rendezvous] .sd-window { top: calc(var(--strip) + 97px); }
+}
+@media (max-width:950px) and (max-aspect-ratio:1/2) and (min-height:800px) {
+  .sd[data-rendezvous] .sd-window { top:var(--strip); }
+}
+@media (max-height:600px) and (min-width:500px) {
+  .sd-rendezvous {
+    top: calc(var(--hud-top) + 102px); right: var(--right);
+    max-height: calc(100% - var(--tools) - var(--hud-top) - 102px);
+    width: 119px; padding: 6px 8px; overflow: auto;
+  }
+  .sd-rendezvous h2 { font-size: 13px; }
+  .sd-rendezvous header { flex-wrap: wrap; gap: 3px; }
+  .sd-rendezvous header > div { width: 100%; }
+  .sd-rendezvous .sd-planet { display: none; }
+  .sd-rendezvous .sd-rehearse { padding: 0 4px; font-size: 11px; gap: 2px; min-height: 28px; margin: 0; }
+  .sd-rendezvous button { min-width: 25px; min-height: 28px; }
+  .sd-prediction { display: grid; font-size: 10px; gap: 4px; margin-top: 5px; }
+  .sd-prediction small { margin: 0; font-size: 8px; }
+}
+.sd-tactical-key { display: none; }
+@container (min-height: 120cqw) {
+  .sd-tactical-key {
+    position: absolute; top: calc(50% + 50cqw + 11px);
+    display:flex; align-items:center; gap:16px; font-size:11px; color:#acc4db;
+  }
+  .sd-tactical-key i {
+    display:inline-block; border-bottom:8px solid #9ec5de; border-inline:4px solid transparent;
+    transform:rotate(45deg); margin-right:4px;
+  }
+}
+@media (max-height:350px) and (min-width:500px) {
+  .sd-rendezvous .sd-rehearse { display:none; }
+  .sd-rendezvous header > div { width:auto; flex:1; }
+}

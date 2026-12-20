@@ -1,0 +1,80 @@
+/* Keep the flight deck edge to edge. The orbit button reveals the same
+   global navigation on every device. */
+body:has(.sd:not([data-menu])) .sh-header { display: none; }
+body:has(.sd[data-menu]) .sh-header {
+  top: env(safe-area-inset-top);
+  padding-left: max(12px,env(safe-area-inset-left));
+  padding-right: max(12px,env(safe-area-inset-right));
+}
+.sd-menu {
+  display: grid; place-items: center; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--deck); color: var(--cyan);
+}
+.sd .sd-menu-shade, .sd .sd-menu-shade:hover:not(:disabled) {
+  display: block; inset: 0; z-index: 5; background: #010712a8;
+}
+.sd .sd-modes .sd-expand { flex: none; min-width: 34px; padding: 0 7px; color: var(--cyan); }
+.sd .sd-modes .sd-expand svg { display: block; }
+.sd .sd-modes .sd-expand::before {
+  content: ''; width: 1px; height: 18px; margin-right: 1px; background: var(--line);
+}
+
+@media (min-width:951px) and (min-height:601px) {
+  .sd-menu { top: var(--pad); left: var(--pad); width: 44px; height: 48px; }
+  .sd-name, .sd-kicker { margin-left: 55px; }
+  .sd-data { gap:16px; font-size:14px; }
+  .sd-data > div + div { padding-left:16px; }
+  .sd-tank { width:52px; }
+  .sd-nav-head button { display:flex; margin-left:auto; }
+  .sd[data-folded]:where(:not([data-speed])) .sd-nav { display:none; }
+  .sd[data-folded]:where(:not([data-speed])) .sd-open {
+    display:flex; top:var(--pad); right:var(--pad); min-height:45px; color:var(--cyan);
+  }
+  .sd[data-folded]:where(:not([data-speed], [data-rendezvous])) .sd-window { right:0; }
+  .sd[data-folded] .sd-rendezvous { top:calc(var(--pad) + 56px); }
+  .sd[data-overhead]:where(:not([data-solar])) .sd-zoom {
+    display:grid; grid-template-columns:repeat(3, 36px) 84px;
+  }
+  .sd[data-overhead]:not([data-solar]) .sd-projection { grid-column:span 3; border:0; padding:0; }
+  .sd-zoom .sd-projection button { flex:1; }
+  .sd .sd-scope {
+    --clearance: clamp(0px, 185px - 16cqw, 70px);
+    top:var(--clearance); height:calc(100% - var(--clearance) * 2);
+  }
+  .sd[data-cinematic] .sd-shot { top:5px; }
+}
+@media (min-width:951px) and (max-width:1180px) and (min-height:601px) {
+  .sd .sd-mark { display:none; }
+  .sd-kicker { gap:5px; letter-spacing:.04em; }
+  .sd .sd-modes { left:46%; }
+}
+@media (max-width:420px) {
+  .sd .sd-modes .sd-expand { padding-inline:3px; min-width:28px; }
+  .sd .sd-modes .sd-expand::before { display:none; }
+  .sd .sd-modes button { padding-inline:2px; }
+}
+@media (max-width:350px) {
+  .sd .sd-modes button { font-size:10px; padding-inline:1px; }
+}
+@media (max-height:600px) and (min-width:500px) {
+  .sd[data-solar] .sd-projection button { font-size:11px; padding-inline:2px; }
+}
+
+/* Focus changes only the available viewing rectangle. Leave the live canvas,
+   simulation clock and manual orbit in place. */
+.sd[data-focus] > :is(.sd-id, .sd-zoom, .sd-menu, .sd-nav, .sd-radii, .sd-open, .sd-console, .sd-rendezvous),
+.sd[data-focus] :is(.sd-tactical-key, .sd-shot, .sd-beacon),
+.sd[data-focus] .sd-modes button:not(.sd-expand) { display:none; }
+.sd[data-focus] .sd-window { inset:0; }
+.sd[data-focus] .sd-window .sd-scope { inset:0; height:100%; }
+.sd[data-focus] .sd-modes {
+  inset: max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) auto auto;
+  transform:none; padding:2px; height:auto; z-index:3; opacity:.72;
+}
+.sd[data-focus] .sd-modes:hover, .sd[data-focus] .sd-modes:focus-within { opacity:1; }
+.sd[data-focus] .sd-modes .sd-expand { width:38px; min-height:36px; }
+.sd[data-focus] .sd-modes .sd-expand::before { display:none; }
+.sd[data-focus][data-map] .sd-window {
+  inset: max(58px,env(safe-area-inset-top)) var(--pad) max(10px,env(safe-area-inset-bottom));
+}
+.sd[data-focus] .sp-summary { position:static; justify-content:space-between; }
