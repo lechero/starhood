@@ -1,6 +1,6 @@
 import { fleetKey, fleetPositions } from './capitals';
 import { orbit } from './orbit-path';
-import { facilityKey, facilityPositions } from './facilities';
+import { facilityKey, facilityPositions, orbitQuarter } from './facilities';
 import type { Exchange } from '../lib/flight/ship-economy';
 import { localHub, rescued, trafficClock } from '../lib/flight/ship-traffic';
 import {
@@ -362,20 +362,14 @@ export function trafficTracks(s: DeckStatus, live: ScopeTraffic) {
     inspect: facilityKey(pier.port),
   });
   const { progress } = trafficClock(live.exchange, live.now);
-  const [x, y, z] = pier.offset;
-  const [a, b, c] = ring.slots[0],
-    [d, e, f] = ring.slots[2];
-  const r2 = ring.radius * ring.radius;
-  const u = (x * a + y * b + z * c) / r2,
-    v = (x * d + y * e + z * f) / r2;
-  const tangent = ring.slots[0].map((n, i) => v * n - u * ring.slots[2][i]);
+  const tangent = orbitQuarter(ring, pier.offset);
   const approach = (fraction: number) => {
     const remaining = 1 - fraction,
       angle = remaining * 2.35;
     const scale = 1 + 1.6 * remaining;
     const along = scale * Math.cos(angle),
       across = scale * Math.sin(angle);
-    return pier.offset.map((n, i) => along * n + across * tangent[i] - ship[i]) as Vec3;
+    return pier.offset.map((n, i) => along * n - across * tangent[i] - ship[i]) as Vec3;
   };
   tracks.push({
     body: { id: 'freighter', name: hub.line, radiusKm: 0, color: '#ffcc7b' },

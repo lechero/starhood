@@ -172,6 +172,18 @@ export function facilityKey(port: Port) {
 
 export const supportRadius = 1.41;
 type Ring = ReturnType<DeckStatus['orbitFor']>;
+
+// A quarter turn in the local equatorial plane. Preserve the orbital
+// radius for both numbered berths and the outer support ring.
+export function orbitQuarter(ring: Ring, [x, y, z]: Vec3): Vec3 {
+  const [a, b, c] = ring.slots[0],
+    [d, e, f] = ring.slots[2];
+  const r2 = ring.radius * ring.radius;
+  const u = (x * a + y * b + z * c) / r2,
+    v = (x * d + y * e + z * f) / r2;
+  return ring.slots[2].map((n, i) => u * n - v * ring.slots[0][i]) as Vec3;
+}
+
 export function facilityPositions(s: DeckStatus, ring: Ring) {
   const id = ring.host.id;
   const ports = facilitiesFor(id);
