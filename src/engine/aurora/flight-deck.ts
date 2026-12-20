@@ -14,6 +14,7 @@ import { plumeMaterial } from '../ship-effects';
 import type { Wing } from '../../lib/flight/aurora/grid';
 import { wingName } from '../capitals';
 import { eagleParts, makeEagle } from './eagles';
+import { deckFreight } from './pod-rack';
 import { makePetrel } from './petrel';
 import { launchTubes, sides } from './shell';
 import { bronze, gold, HullBuilder, ice, navy, silver, slate, steel } from './mesh';
@@ -200,8 +201,10 @@ export function makeFlightDeck(material: Material, dot: Texture) {
     root.add(ship.root);
     return { ship, side, thrust, lights, airborne: false };
   });
+  let freight: ReturnType<typeof deckFreight> | undefined;
   let previousEagles: Flights['eagles'] | undefined,
     previousPetrels: Flights['petrels'] | undefined,
+    previousAway = false,
     previousVisibility = -1;
   return {
     root,
@@ -218,6 +221,11 @@ export function makeFlightDeck(material: Material, dot: Texture) {
         }
       }
       const { eagles, petrels } = flights;
+      if (flights.pods && !freight) {
+        freight = deckFreight();
+        shuttles.find((s) => s.side < 0)!.ship.root.add(freight.root);
+      }
+      freight?.show(flights.pods ?? 0);
       if (previousEagles !== eagles || previousVisibility !== visibility)
         for (const fighter of fighters) {
           const { escort, lead, side, thrust, jets, retro, lights, lift } = fighter;
@@ -237,7 +245,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
           for (const burn of retro) burn(0.36 * brake, eagles.time);
           lights(p, t, eagles.outbound, eagles.time, false, lift.platform.position.z - 6.6);
         }
-      if (previousPetrels !== petrels || previousVisibility !== visibility)
+      if (previousPetrels !== petrels || previousVisibility !== visibility || previousAway !== !!flights.petrelAway)
         for (const shuttle of shuttles) {
           const { ship, side, thrust, lights } = shuttle;
           const t = localTime(petrels, 'petrels', side > 0);
@@ -245,12 +253,14 @@ export function makeFlightDeck(material: Material, dot: Texture) {
           const airborne = petrels.outbound ? ramp(t, 0.1, 0.36) : 1 - ramp(t, 0.56, 0.9);
           shuttle.airborne = airborne > 0;
           place(ship.root, p, 1 - (1 - visibility) * airborne);
+          if (side < 0 && flights.petrelAway) ship.root.visible = false;
           ship.rig(p.gear, p.tilt);
           for (const burn of thrust) burn(p.thrust, petrels.time);
           lights(p, t, petrels.outbound, petrels.time, true);
         }
       previousEagles = eagles;
       previousPetrels = petrels;
+      previousAway = !!flights.petrelAway;
       previousVisibility = visibility;
     },
     // The parent renderer disposes all meshes in the ship traversal.

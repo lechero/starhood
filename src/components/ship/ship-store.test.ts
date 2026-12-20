@@ -163,3 +163,38 @@ it('restores equipment independently of previews and still opens pre-grid saves'
   }
   expect(first.reset(() => {}, 6000)?.systems.health).toEqual({});
 });
+
+it('resumes a real shuttle trip across reloads, holds Aurora until recovery and resets the ledger', () => {
+  const { store } = setup();
+  const first = store(),
+    session = first.open(() => {}, 1000);
+  expect(session.dispatchFreight({ kind: 'fly', to: 'quarry' })).toBe(true);
+  expect(session.nav.execute()).toBe(false);
+  session.advanceShuttle(11);
+  first.write(session, 1000);
+  const checkpoint = store();
+  const fresh = checkpoint.open(() => {}, 900000);
+  expect(fresh.freight.job?.time).toBe(11);
+  fresh.advanceShuttle(14);
+  expect(fresh.freight.at).toBe('quarry');
+  expect(fresh.dispatchFreight({ kind: 'load', own: false, pods: 4 })).toBe(true);
+  fresh.advanceShuttle(13);
+  expect(fresh.dispatchFreight({ kind: 'fly', to: 'gateway' })).toBe(true);
+  fresh.advanceShuttle(25);
+  expect(fresh.dispatchFreight({ kind: 'sell', pods: 4 })).toBe(true);
+  fresh.advanceShuttle(12);
+  checkpoint.write(fresh, 900000);
+  const last = store();
+  const restored = last.open(() => {}, 950000);
+  expect(restored.freight.earned).toBe(0);
+  restored.advanceShuttle(1);
+  expect(restored.freight.earned).toBe(1200);
+  expect(restored.nav.execute()).toBe(false);
+  expect(restored.dispatchFreight({ kind: 'fly', to: 'aurora' })).toBe(true);
+  expect(restored.nav.execute()).toBe(false);
+  restored.advanceShuttle(25);
+  expect(restored.nav.execute()).toBe(true);
+  expect(restored.dispatchFreight({ kind: 'fly', to: 'ice' })).toBe(false);
+  const reset = last.reset(() => {}, 1000000);
+  expect(reset?.freight).toMatchObject({ at: 'aurora', earned: 0, job: null, cargo: null });
+});

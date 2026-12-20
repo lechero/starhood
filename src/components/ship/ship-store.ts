@@ -54,7 +54,15 @@ export class ShipStore {
         this.report('Flight changed in another tab. Reload to continue from its save.');
         return false;
       }
-      const raw = saveShip(session.ship, session.nav, atMs, session.cinematic, session.mining, session.systems);
+      const raw = saveShip(
+        session.ship,
+        session.nav,
+        atMs,
+        session.cinematic,
+        session.mining,
+        session.systems,
+        session.freight,
+      );
       storage.setItem(key, raw);
       this.last = raw;
       this.unreadable = false;

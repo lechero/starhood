@@ -52,6 +52,7 @@ export class Navigation {
       ? 'moon'
       : 'earth',
     private readonly constantDrive = false,
+    private readonly departureReady: () => boolean = () => true,
   ) {
     this.previewGravity = new Propagator(sim.gravity.layout.system, sim.epoch);
     this.sites = sim.gravity.layout.nodes.filter(({ body }) =>
@@ -189,7 +190,7 @@ export class Navigation {
 
   execute(hold = false) {
     const course = this.course;
-    if (!this.planning || !course) return false;
+    if (!this.planning || !course || !this.departureReady()) return false;
     const accepted = this.stop ? this.sim.append(course, this.stop.refuel, hold) : this.sim.execute(course, hold);
     if (!accepted) return false;
     this.clear();

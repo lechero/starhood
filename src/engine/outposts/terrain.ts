@@ -48,7 +48,11 @@ export function landscape(site: Site) {
       const r = Math.hypot(x + 37, y + 5);
       for (const edge of [20, 26, 32, 38]) h -= 3.1 * (1 - ramp(r, edge - 1.6, edge));
     }
-    return site.world === 'moon' ? h * 0.43 : h;
+    // Grade a second, full-length apron for the Petrel below the crawler road.
+    // Round off the distant edge so the approach reveals a horizon.
+    h -= ramp(radius, 410, 1110) * radius * 0.92;
+    const blend = ramp(Math.max(Math.abs(x) - 68, Math.abs(y + 116) - 48), 0, 22);
+    return -0.19 * (1 - blend) + blend * (site.world === 'moon' ? h * 0.43 : h);
   }
   const positions: number[] = [],
     colors: number[] = [],
@@ -95,6 +99,7 @@ export function landscape(site: Site) {
     const x = r * Math.cos(a),
       y = r * Math.sin(a);
     const w = 0.26 + noise(i, 13) ** 6 * 4;
+    if (Math.abs(x) < 74 && Math.abs(y + 116) < 54) continue;
     p.stone(x, y, height(x, y), w, i % 2 ? low : high);
   }
   const terrain = p.build('Ejecta field');

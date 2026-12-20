@@ -5,7 +5,17 @@ import { elapsedAt, playback } from '../lib/flight/playback';
 import { shipStep } from '../lib/flight/ship-playback';
 import { catchUpShip, restoreShip, type ShipSave } from '../lib/flight/ship-save';
 import { beltSite } from '../lib/flight/ship-belt';
-import { operate, survey, type Mining, type MiningAction } from '../lib/flight/ship-mining';
+import {
+  isSource,
+  claimFor,
+  away,
+  emptyFreight,
+  orderFreight,
+  advanceFreight,
+  type Freight,
+  type Order,
+} from '../lib/flight/ship-freight';
+import { operate, survey, miningCredits, type Mining, type MiningAction } from '../lib/flight/ship-mining';
 import { OrbitalPorts } from './ship-ports';
 import { initialGrid, type Grid } from '../lib/flight/aurora/grid';
 import { Navigation } from './guidance';
@@ -20,6 +30,7 @@ export class ShipSession {
   effectiveRate = 0;
   readonly ship: FlightSimulation;
   readonly mining: Mining;
+  freight: Freight;
   systems: Grid;
   readonly nav: Navigation;
   private readonly ports: OrbitalPorts;
@@ -27,11 +38,12 @@ export class ShipSession {
   constructor(wake: () => void, start: number | ShipSave = jdFromUnixMs(Date.now()), nowMs = Date.now()) {
     this.ship = typeof start === 'number' ? new FlightSimulation(livingSol, 'earth', start) : restoreShip(start, nowMs);
     this.mining = typeof start === 'number' ? {} : structuredClone(start.mining ?? {});
+    this.freight = typeof start === 'number' || !start.freight ? emptyFreight() : structuredClone(start.freight);
     this.systems = typeof start === 'number' || !start.systems ? initialGrid() : structuredClone(start.systems);
     this.ports = new OrbitalPorts(this.ship.epoch);
     const draft = typeof start === 'number' ? null : start.draft;
     this.cinematic = typeof start !== 'number' && !!start.cinematic;
-    this.nav = new Navigation(this.ship, wake, false, draft ?? undefined, true);
+    this.nav = new Navigation(this.ship, wake, false, draft ?? undefined, true, () => !away(this.freight));
     if (!this.ship.course && (typeof start === 'number' || !start.orbit)) {
       this.nav.plan(draft?.target ?? 'moon', draft?.drive ?? 1, draft?.longCoast);
     }
@@ -43,8 +55,26 @@ export class ShipSession {
     return site && this.ship.course?.slot === site.slot ? site : undefined;
   }
 
+  dispatchFreight(order: Order) {
+    if (this.ship.phase !== 'parked' && this.ship.phase !== 'arrived') return false;
+    const next = orderFreight(this.freight, order, this.mining, this.ship.clock.elapsed);
+    if (next === this.freight) return false;
+    this.freight = next;
+    return true;
+  }
+
+  advanceShuttle(dt: number) {
+    this.freight = advanceFreight(this.freight, dt, this.mining, this.ship.clock.elapsed);
+  }
+
+  private reservedRig() {
+    const { at, job } = this.freight;
+    if (isSource(at) && job?.order.kind === 'load' && job.order.own) return claimFor(at)?.id;
+  }
+
   mine(action: MiningAction) {
     const site = this.dockedMine();
+    if (action === 'sell' && this.reservedRig() === site?.id) return false;
     if (!site || !operate(this.mining, site, this.ship.clock.elapsed, action)) return false;
     if (action === 'start') this.ship.clock.paused = false;
     return true;
@@ -53,7 +83,11 @@ export class ShipSession {
   snapshot() {
     const site = this.dockedMine();
     return {
-      mine: site && survey(this.mining, site, this.ship.clock.elapsed),
+      mine: site && {
+        ...survey(this.mining, site, this.ship.clock.elapsed),
+        credits: miningCredits(this.mining) + this.freight.earned,
+        reserved: this.reservedRig() === site.id,
+      },
       ...this.ports.snapshot(this.nav.snapshot()),
       effectiveRate: this.effectiveRate,
       previewRate: this.previewRate,

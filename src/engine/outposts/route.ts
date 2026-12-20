@@ -1,0 +1,101 @@
+import {
+  awaitingClearance,
+  approachAt,
+  legSeconds,
+  liftSeconds,
+  type Freight,
+  type Stop,
+} from '../../lib/flight/ship-freight';
+import { shuttlePadZ } from '../aurora/sortie';
+import { podX, rackHeight } from '../aurora/pod-rack';
+import { metresPerUnit } from '../aurora/profile';
+import { ramp, sites, inOrbit } from './catalog';
+
+export const stopSite = (id: Stop) => sites.find((site) => site.id === id);
+export const stopName = (id: Stop) => stopSite(id)?.name ?? 'Aurora';
+export const atPort = (id: Stop) => {
+  const s = stopSite(id);
+  return !!s && inOrbit(s);
+};
+export const gearHeight = 1.868 * metresPerUnit;
+export const berth = (at: Stop) =>
+  at === 'aurora'
+    ? { x: 21.3 * metresPerUnit, y: -5.8 * metresPerUnit, z: shuttlePadZ * metresPerUnit - gearHeight }
+    : { x: 0, y: atPort(at) ? -176 : -116, z: atPort(at) ? 16 : 1.6 };
+
+// Coordinates are relative to the contact plane, in metres. Clear the
+// gun line or terminal cranes vertically before translating across them.
+export function routePose(f: Freight) {
+  const job = f.job,
+    fly = job?.order.kind === 'fly' ? job.order : null;
+  const t = fly && job ? job.time : 0;
+  const landing = !!fly && t >= approachAt,
+    cruise = !!fly && t >= liftSeconds && !landing;
+  const at = landing && fly ? fly.to : f.at;
+  const u = !fly ? 0 : landing ? (legSeconds - t) / (legSeconds - approachAt) : Math.min(1, t / liftSeconds);
+  const rise = ramp(u, 0.067, 0.48);
+  const thrust = ramp(u, 0.032, 0.119);
+  const leave = Math.max(0, (u - 0.34) / 0.66);
+  const approach = ramp(u, 0.29, 0.88);
+  const sign = landing ? -1 : 1;
+  const clear = rise * (at === 'aurora' ? 199 : 97);
+  const altitude = clear + leave * leave * (at === 'aurora' ? 385 : 515);
+  const bank = sign * 0.23 * Math.sin(Math.PI * approach);
+  const tilt = thrust * (1 - ramp(u, 0.43, 0.78)) * (landing ? 1 + 0.36 * Math.sin(approach * Math.PI) : 1);
+  const gear = 1 - ramp(u, 0.22, 0.46);
+  const x = sign * leave * leave * 1670;
+  const y = -Math.sin(approach * Math.PI) * (at === 'aurora' ? 106 : 55);
+  const pitch = sign * (0.27 * Math.sin(approach * Math.PI) + 0.1 * rise);
+  const yaw = -0.32 * Math.sin(Math.PI * approach);
+  function label() {
+    if (!job) {
+      if (at === 'aurora') return 'On the apron';
+      return atPort(at) ? 'Docked' : 'Landed';
+    }
+    if (job.order.kind === 'load') return 'Loading cargo';
+    if (job.order.kind === 'sell') return 'Unloading cargo';
+    if (awaitingClearance(f)) return 'Holding for clearance';
+    if (cruise) return 'Transfer burn';
+    if (landing) {
+      if (u < 0.07) return 'Securing clamps';
+      if (u < 0.29) return atPort(at) ? 'Docking' : 'Touchdown';
+      return u < 0.49 ? 'Gear down' : 'Final approach';
+    }
+    if (u < 0.07) return 'Releasing clamps';
+    return u < 0.4 ? 'Vertical lift' : 'Departure burn';
+  }
+  const phase = label();
+  return { at, phase, t, x, y, altitude, gear, thrust, tilt, bank, yaw, pitch, cruise, landing, clear: rise };
+}
+
+// Each crane cycle lifts one pod clear of the rack, traverses, then sets it
+// down. The order of unloading is the reverse of loading.
+export function podPosition(f: Freight, index: number) {
+  const n = f.cargo?.pods ?? 0;
+  const job = f.job;
+  let aboard = index < n ? 1 : 0,
+    carry = 0,
+    active = false,
+    elapsed = 0;
+  if (job && job.order.kind !== 'fly') {
+    const load = job.order.kind === 'load';
+    const slot = load ? index - n : n - 1 - index;
+    if (slot >= 0 && slot < job.order.pods) {
+      const u = (job.time - 0.5) / 3 - slot;
+      elapsed = u;
+      const progress = load ? u : 1 - u;
+      aboard = ramp(progress, 0.32, 0.68);
+      carry = ramp(progress, 0.16, 0.32) * (1 - ramp(progress, 0.68, 0.84));
+      active = u >= 0 && u < 1;
+    }
+  }
+  const rackZ = gearHeight + rackHeight;
+  return {
+    x: podX(index),
+    y: (1 - aboard) * 37,
+    z: 4.7 + (rackZ - 4.7) * aboard + carry * 17,
+    aboard: aboard === 1,
+    active,
+    release: 1 - ramp(elapsed, 0, 0.16) + ramp(elapsed, 0.84, 1),
+  };
+}

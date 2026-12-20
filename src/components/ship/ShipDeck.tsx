@@ -1,6 +1,8 @@
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, zoomPrompt } from './ZoomNotice';
+import { emptyFreight, away, podKg, durationOf, type Order } from '~/lib/flight/ship-freight';
+import { stopSite } from '~/engine/outposts/route';
 import { OutpostExplorer } from './OutpostExplorer';
 import { sites, type Site } from '~/engine/outposts/catalog';
 import { StationInspector } from './StationInspector';
@@ -96,6 +98,7 @@ import './mining.css';
 import './interior.css';
 import './zoom.css';
 import './dynamics.css';
+import './freight.css';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
@@ -195,7 +198,22 @@ export function ShipDeck() {
   const [refit, setRefit] = createSignal<OrbitalContact>();
   const [facility, setFacility] = createSignal<OrbitalContact>();
   const [outpost, setOutpost] = createSignal<Site>();
-  function visit(site?: Site) {
+  const [freight, setFreight] = createSignal(emptyFreight());
+  const [piloting, setPiloting] = createSignal(false);
+  const [shuttleRate, setShuttleRate] = createSignal(1);
+  const onRun = () => away(freight());
+  function withCargo(fleet: ReturnType<typeof initialFlights>) {
+    const pods = freight().cargo?.pods;
+    return onRun() ? { ...fleet, petrelAway: true } : pods ? { ...fleet, pods } : fleet;
+  }
+  function openShuttle() {
+    if (preview()) cancel();
+    if (mode() === 'speed' || mode() === 'course') camera('ship');
+    visit(stopSite(freight().at) ?? sites[0], true);
+  }
+  function visit(site?: Site, fly = false) {
+    if (piloting() && session.freight.job) store.write(session, atMs);
+    setPiloting(fly);
     setOutpost(site);
     setPanel(false);
     if (!site && !facility()) canvas.focus({ preventScroll: true });
@@ -224,16 +242,58 @@ export function ShipDeck() {
   const [preview, setPreview] = createSignal(false);
   const canLaunch = () => !preview() && !departure() && atBerth(s().phase);
   const loads = createMemo(
-    () =>
-      activeLoads(
+    () => ({
+      ...activeLoads(
         flights(),
         snapshot()?.preview ? 0 : (snapshot()?.burn ?? 0),
         exercise() && exercise()!.time < drillDuration ? exercise()!.weapon : undefined,
       ),
+      ...(piloting() && freight().job?.order.kind === 'fly' ? { petrels: true } : {}),
+    }),
     {
       equals: (a, b) => a.burn === b.burn && a.weapon === b.weapon && a.eagles === b.eagles && a.petrels === b.petrels,
     },
   );
+  function shuttleHold() {
+    if (preview()) return 'Exit course preview to fly.';
+    if (!canLaunch()) return 'Aurora must be at berth.';
+    if (!secured(flights(), 'petrels')) return 'Recover both shuttles on the flight deck first.';
+    return (
+      flightHold(plant(), loads(), 'petrels')?.reason ??
+      check(distribute(plant(), { ...loads(), petrels: true }), ['cargo'])?.reason
+    );
+  }
+  function commitFreight() {
+    setFreight(session.freight);
+    refresh();
+  }
+  function sendShuttle(order: Order) {
+    if (shuttleHold()) return;
+    settle();
+    if (!session.dispatchFreight(order)) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches && session.freight.job)
+      session.freight.job.paused = true;
+    setPiloting(true);
+    commitFreight();
+  }
+  function shuttlePlayback(action: 'toggle' | 'finish' | 'clearance') {
+    const f = session.freight;
+    if (!f.job || shuttleHold()) return;
+    settle();
+    if (action === 'clearance') {
+      session.freight = { ...f, job: { ...f.job, manual: !f.job.manual } };
+    } else
+      session.freight = {
+        ...f,
+        job: {
+          ...f.job,
+          manual: action === 'finish' ? false : f.job.manual,
+          paused: action === 'toggle' && !f.job.paused,
+        },
+      };
+    if (action === 'finish') session.advanceShuttle(durationOf(f.job.order));
+    commitFreight();
+  }
   const grid = createMemo(() => distribute(plant(), loads()));
   function showSystems(id: SystemId = 'r1', notice?: string) {
     setPanel(false);
@@ -410,6 +470,7 @@ export function ShipDeck() {
   }
   function dispatch(craft: Craft) {
     if (!canLaunch()) return;
+    if (craft === 'petrels' && (onRun() || freight().cargo)) return openShuttle();
     if (blocked(flightHold(plant(), loads(), craft))) return;
     const flight = flights()[craft];
     setPanel(false);
@@ -568,6 +629,12 @@ export function ShipDeck() {
         return;
       } else if (craft && secured(fleet, craft)) setWatching(craft === 'eagles' ? 'petrels' : 'eagles');
     }
+    const runningShuttle = piloting() && session.freight.job && !session.freight.job.paused && !shuttleHold();
+    if (runningShuttle) {
+      session.advanceShuttle(dt * shuttleRate());
+      setFreight(session.freight);
+      if (!session.freight.job || session.freight.job.paused) commitFreight();
+    }
     const moving =
       active !== 'speed' &&
       !courseView() &&
@@ -589,7 +656,7 @@ export function ShipDeck() {
         systems: grid(),
         shield: layers[closeMode()].shield,
         strike: defense && tracker ? { play: defense, input: tracker } : undefined,
-        flights: defense || play || preview() || !atBerth(current.phase) ? securedFlights : fleet,
+        flights: defense || play || preview() || !atBerth(current.phase) ? securedFlights : withCargo(fleet),
         exercise: play && tracker ? { play, input: tracker } : undefined,
         watch: craft && tracker ? { craft, shot: shot(), input: tracker } : undefined,
         interior: interiorFrame,
@@ -598,6 +665,7 @@ export function ShipDeck() {
       (defense && !defense.paused && defense.time < shieldDuration) ||
       (play && !play.paused && play.time < drillDuration) ||
       flying ||
+      runningShuttle ||
       moving ||
       current.previewPlaying ||
       !current.paused
@@ -712,6 +780,7 @@ export function ShipDeck() {
     wake();
   }
   function execute() {
+    if (onRun()) return openShuttle();
     const course = s().course;
     if (departure() || !course || course !== session.nav.course) return;
     if (blocked(preflight(course.drive))) return;
@@ -733,7 +802,7 @@ export function ShipDeck() {
     refresh(false);
   }
   function depart(course: Course, fleet: ReturnType<typeof initialFlights>) {
-    if (!readyToDepart(fleet)) return;
+    if (onRun() || !readyToDepart(fleet)) return;
     setFlights(fleet);
     const previous = departure()?.view ?? mode();
     if (departure()) exitWatch();
@@ -815,6 +884,8 @@ export function ShipDeck() {
     if (!fresh) return;
     session.nav.stopWorker();
     session = fresh;
+    setFreight(session.freight);
+    setShuttleRate(1);
     setPlant(session.systems);
     atMs = now;
     last = 0;
@@ -859,6 +930,7 @@ export function ShipDeck() {
   onSettled(() => {
     atMs = Date.now();
     session = store.open(navigationUpdated, atMs);
+    setFreight(session.freight);
     setPlant(session.systems);
     // Equipment ticks even while the course is held at the dock.
     const watch = window.setInterval(() => {
@@ -1116,6 +1188,20 @@ export function ShipDeck() {
         {(site) => (
           <OutpostExplorer
             initial={site()}
+            shuttle={{
+              state: freight(),
+              mining: session.mining,
+              piloting: piloting(),
+              rate: shuttleRate(),
+              hold: shuttleHold(),
+              order: sendShuttle,
+              playback: shuttlePlayback,
+              speed: setShuttleRate,
+              show: (value) => {
+                setPiloting(value);
+                wake();
+              },
+            }}
             status={s()}
             back={facility() ? 'Facilities' : navigating() ? 'Navigation' : 'Aurora'}
             exit={() => visit()}
@@ -1165,7 +1251,7 @@ export function ShipDeck() {
         <InteriorExplorer
           focus={inside()!}
           status={s()}
-          flights={canLaunch() ? flights() : securedFlights}
+          flights={canLaunch() ? withCargo(flights()) : securedFlights}
           launchable={canLaunch()}
           grid={grid()}
           showSystems={showSystems}
@@ -1618,10 +1704,16 @@ export function ShipDeck() {
                         <Glyph name="ship" size={16} /> {flightLabel(flights(), 'eagles')}
                         <span>{plant().wing === 'eagle' ? '4 Eagles' : '4 ' + wingName[plant().wing]}</span>
                       </button>
-                      <button onClick={() => dispatch('petrels')}>
-                        <Glyph name="rocket" size={16} /> {flightLabel(flights(), 'petrels')}
-                        <span>2 Petrels</span>
+                      <button onClick={openShuttle} class="sd-freight-button">
+                        <Glyph name="rocket" size={16} /> {onRun() ? 'Track Petrel 01' : 'Cargo shuttle'}{' '}
+                        <span>{freight().cargo ? freight().cargo!.pods * podKg + ' kg' : 'Trade'}</span>
                       </button>
+                      <Show when={!onRun() && !freight().cargo}>
+                        <button onClick={() => dispatch('petrels')}>
+                          <Glyph name="rocket" size={16} /> {flightLabel(flights(), 'petrels')}
+                          <span>2 Petrels</span>
+                        </button>
+                      </Show>
                     </Show>
                     <button
                       onClick={() => {
@@ -2209,7 +2301,7 @@ export function ShipDeck() {
                 <PlayIcon /> <span>Preview</span>
               </button>
               <button class="sd-primary" disabled={!s().course} onClick={execute}>
-                Execute course <Glyph name="right" />
+                {onRun() ? 'Recover Petrel' : 'Execute course'} <Glyph name="right" />
               </button>
             </Show>
             <Show when={preview()}>
@@ -2224,7 +2316,7 @@ export function ShipDeck() {
                 {s().previewPlaying ? <PauseIcon /> : <PlayIcon />}
               </button>
               <button class="sd-primary" onClick={execute}>
-                Execute course <Glyph name="right" />
+                {onRun() ? 'Recover Petrel' : 'Execute course'} <Glyph name="right" />
               </button>
             </Show>
             <Show when={!s().planning && !docked() && !parked()}>

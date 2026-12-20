@@ -1,3 +1,5 @@
+import { createJourney } from './journey';
+import type { Freight } from '../../lib/flight/ship-freight';
 import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { OrbitInput } from '../camera';
 import { shipOrbit } from '../ship-transit';
@@ -14,7 +16,7 @@ import { buildSite } from './model';
 // are resident at a time, independent of flight position and the ship clock.
 export function outpostView(
   canvas: HTMLCanvasElement,
-  read: () => { site: Site; shot: number; time: number; status: DeckStatus },
+  read: () => { site: Site; shot: number; time: number; status: DeckStatus; freight?: Freight },
   cameras: (names: string[]) => void,
   wake: () => void,
 ) {
@@ -44,6 +46,7 @@ export function outpostView(
   sky.setOpacity(0.96);
   scene.add(light, fill, edge, sky.group);
   let world: ReturnType<typeof planet> | undefined, host: string | undefined;
+  let journey: ReturnType<typeof createJourney> | undefined;
   let model: ReturnType<typeof buildSite> | undefined, active: Site | undefined;
   let preset = '',
     range = 0;
@@ -57,18 +60,79 @@ export function outpostView(
   const render: InteriorFrame = (renderer, dt, reduced) => {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return false;
-    const { site, time, shot, status } = read();
-    const orbital = inOrbit(site);
-    if (!model || site !== active) {
-      if (model) disposeModel(model.root);
-      model = buildSite(site);
-      scene.add(model.root);
-      active = site;
-      input.maxPolar = orbital ? fullOrbit : 1.47;
-      cameras(model.shots.map((s) => s.name));
-      preset = '';
+    const { site, time, shot, status, freight } = read();
+    camera.aspect = rect.width / rect.height;
+    camera.updateProjectionMatrix();
+    let moving = false,
+      background: ReturnType<ReturnType<typeof createJourney>['update']> | undefined;
+    if (freight) {
+      if (!journey) {
+        if (model) {
+          disposeModel(model.root);
+          model = undefined;
+        }
+        journey = createJourney(dot);
+        scene.add(journey.root);
+        cameras(['Director', 'Chase', 'Wide']);
+        input.maxPolar = fullOrbit;
+        preset = '';
+      }
+      const key = 'flight' + shot;
+      if (preset !== key) {
+        input.setAngles(0, Math.PI / 2);
+        input.setDistance(1);
+        preset = key;
+      }
+      moving = input.update(reduced ? 10 : dt);
+      background = journey.update(freight, time, camera, input, shot, status.reference);
+    } else {
+      if (journey) {
+        journey.dispose();
+        journey = undefined;
+      }
+      const orbital = inOrbit(site);
+      if (!model || site !== active) {
+        if (model) disposeModel(model.root);
+        model = buildSite(site);
+        scene.add(model.root);
+        active = site;
+        input.maxPolar = orbital ? fullOrbit : 1.47;
+        cameras(model.shots.map((s) => s.name));
+        preset = '';
+      }
+      model.update(time);
+      const focus = model.shots[shot] ?? model.shots[0];
+      if (focus.follow) focus.follow.getWorldPosition(target);
+      else target.setScalar(0);
+      const [x, y, z] = focus.target;
+      target.x += x;
+      target.y += y;
+      target.z += z;
+      if (preset !== focus.name) {
+        if (!preset || reduced) {
+          input.setAngles(focus.az, focus.polar);
+          input.setDistance(1);
+          pivot.copy(target);
+          range = focus.range;
+        } else {
+          input.turnTo(focus.az, focus.polar);
+          input.zoomTo(1);
+        }
+        preset = focus.name;
+      }
+      const ease = reduced ? 1 : 1 - Math.exp(-7 * dt);
+      range += (focus.range - range) * ease;
+      pivot.lerp(target, ease);
+      moving = input.update(reduced ? 10 : dt);
+
+      const polar = input.polar;
+      shipOrbit(input.azimuth, polar, camera.quaternion);
+      const distance = range * input.distance * Math.max(1, 1.24 / camera.aspect);
+      camera.position.set(0, 0, distance).applyQuaternion(camera.quaternion).add(pivot);
+      camera.updateMatrixWorld();
     }
-    const id = orbital ? site.world : site.world === 'moon' ? 'earth' : undefined;
+    const orbital = inOrbit(site);
+    const id = background?.host ?? (orbital ? site.world : site.world === 'moon' ? 'earth' : undefined);
     if (host !== id) {
       world?.pole.removeFromParent();
       world?.dispose();
@@ -77,45 +141,19 @@ export function outpostView(
       world = body ? planet(body, wake) : undefined;
       if (world) scene.add(world.pole);
     }
-    model.update(time);
-    const focus = model.shots[shot] ?? model.shots[0];
-    if (focus.follow) focus.follow.getWorldPosition(target);
-    else target.setScalar(0);
-    const [x, y, z] = focus.target;
-    target.x += x;
-    target.y += y;
-    target.z += z;
-    if (preset !== focus.name) {
-      if (!preset || reduced) {
-        input.setAngles(focus.az, focus.polar);
-        input.setDistance(1);
-        pivot.copy(target);
-        range = focus.range;
-      } else {
-        input.turnTo(focus.az, focus.polar);
-        input.zoomTo(1);
-      }
-      preset = focus.name;
-    }
-    const ease = reduced ? 1 : 1 - Math.exp(-7 * dt);
-    range += (focus.range - range) * ease;
-    pivot.lerp(target, ease);
-    const moving = input.update(reduced ? 10 : dt);
-    camera.aspect = rect.width / rect.height;
-    camera.updateProjectionMatrix();
-    const polar = input.polar;
-    shipOrbit(input.azimuth, polar, camera.quaternion);
-    const distance = range * input.distance * Math.max(1, 1.24 / camera.aspect);
-    camera.position.set(0, 0, distance).applyQuaternion(camera.quaternion).add(pivot);
-    camera.updateMatrixWorld();
     sky.group.position.copy(camera.position);
     if (world) {
-      if (orbital) {
+      world.pole.visible = !background || background.scale > 0.001;
+      if (background) {
+        const { descent, slip, scale } = background;
+        world.pole.scale.setScalar(Math.max(0.01, scale) * (2280 + descent * 4400));
+        world.pole.position.set((1570 - slip * 3030) * (1 - descent), -2990 * scale - 180 - 3900 * descent, -4600);
+      } else if (orbital) {
         world.pole.scale.setScalar(2130);
         world.pole.position.set(1600, -3020, -4360);
       } else {
         world.pole.scale.setScalar(293);
-        world.pole.position.set(-1090, 1240 + (1.33 - polar) * 3600, -4600);
+        world.pole.position.set(-1090, 1240 + (1.33 - input.polar) * 3600, -4600);
       }
       world.pole.position.applyQuaternion(camera.quaternion).add(camera.position);
       sun.set(0.56, -0.69, -0.66).applyQuaternion(camera.quaternion);
@@ -132,7 +170,7 @@ export function outpostView(
       renderer.shadowMap.enabled = shadows;
       renderer.setViewport(0, 0, surface.clientWidth, surface.clientHeight);
     }
-    return moving || Math.abs(range - focus.range) > 0.01 || pivot.distanceToSquared(target) > 0.0001;
+    return moving;
   };
   return {
     render,
@@ -143,6 +181,7 @@ export function outpostView(
       input.dispose();
       if (model) disposeModel(model.root);
       world?.dispose();
+      journey?.dispose();
       light.shadow.dispose();
       sky.dispose();
       dot.dispose();
