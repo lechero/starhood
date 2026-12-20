@@ -1,0 +1,116 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { J2000 } from '../../../lib/astro/constants';
+import { ShipSession } from '../../ship-session';
+import { decks, stations } from './layout';
+import { choices, closer, parentOf, type InteriorFocus } from './navigation';
+import { deckPlan, deckSlice, parkingSpots } from './rooms';
+import { instruments } from './telemetry';
+
+it('zooms through the command deck and bridge to the captain and back to the hull', () => {
+  const path: InteriorFocus[] = [
+    { level: 'stack' },
+    { level: 'deck', deck: 0 },
+    { level: 'bridge' },
+    { level: 'station', station: 0 },
+  ];
+  for (const [i, level] of path.entries()) {
+    expect(closer(level)).toEqual(path[i + 1]);
+    expect(parentOf(level)).toEqual(path[i - 1]);
+  }
+  expect(stations[0].name).toBe('Captain');
+});
+
+it('links every pickable room and console to its own directory entry', () => {
+  const stack = { level: 'stack' } as const;
+  expect(
+    choices(stack)
+      .map((d) => d.code)
+      .join(''),
+  ).toEqual('ABCDEFGH');
+  let compartments = 0;
+  for (const [i, d] of decks.entries()) {
+    const deck = closer(stack, i)!;
+    expect(choices(stack)[i].target).toEqual(deck);
+    const list = choices(deck);
+    expect(list).toHaveLength(d.rooms.length);
+    expect(new Set(list.map((r) => r.code)).size).toBe(d.rooms.length);
+    for (const [j, room] of d.rooms.entries()) {
+      compartments++;
+      expect(room.purpose).toBeTruthy();
+      const entry = list[j];
+      expect(entry.name).toBe(room.name);
+      expect(entry.target).toEqual(closer(deck, j));
+      expect(parentOf(entry.target)).toEqual(deck);
+      expect(closer(entry.target) === undefined).toBe(room.fitting !== 'bridge');
+      for (const other of d.rooms.slice(j + 1)) {
+        const overlapX = Math.abs(room.x - other.x) < (room.w + other.w) / 2;
+        const overlapY = Math.abs(room.y - other.y) < (room.h + other.h) / 2;
+        expect(overlapX && overlapY, room.name + ' / ' + other.name).toBe(false);
+      }
+    }
+  }
+  expect(compartments).toBe(164);
+  const bridge = { level: 'bridge' } as const;
+  expect(new Set(stations.map((st) => st.code)).size).toBe(13);
+  for (const [i, entry] of choices(bridge).entries()) {
+    expect(entry.target).toEqual(closer(bridge, i));
+    expect(parentOf(entry.target)).toEqual(bridge);
+    expect(stations[i].action).toBeTruthy();
+  }
+});
+
+it('builds finite indexed geometry including individual room close-ups centered at the origin', () => {
+  for (const [i, d] of decks.entries()) {
+    const rooms = d.rooms.map((r) => deckPlan(d, r));
+    for (const room of rooms) {
+      room.computeBoundingBox();
+      const { min, max } = room.boundingBox!;
+      expect(max.x + min.x).toBeCloseTo(0, 3);
+      expect(max.y + min.y).toBeCloseTo(0, 3);
+    }
+    for (const g of [deckSlice(i), deckPlan(d), ...rooms]) {
+      const { position, normal, color, glow } = g.attributes;
+      for (const attr of [position, normal, color, glow]) {
+        expect(attr.count).toBe(position.count);
+        expect(attr.array.every(Number.isFinite)).toBe(true);
+      }
+      expect(g.index!.array.every((n) => n < position.count)).toBe(true);
+      expect(g.index!.count).toBeGreaterThan(0);
+      g.dispose();
+    }
+  }
+});
+
+it('leaves half of each Eagle bay empty when the wing is on patrol', () => {
+  const flight = decks[1];
+  expect(parkingSpots(flight, false)).toHaveLength(8);
+  expect(parkingSpots(flight, true)).toHaveLength(4);
+  for (const bay of flight.rooms.filter((r) => r.fitting === 'fighter')) {
+    expect(parkingSpots(flight, true, bay)).toHaveLength(2);
+    const full = parkingSpots(flight, false, bay);
+    expect(full).toHaveLength(4);
+    for (const spot of full) expect(Math.abs(spot.x) + 8 * spot.scale).toBeLessThan(bay.w / 2);
+  }
+  expect(parkingSpots(decks[0], false)).toHaveLength(0);
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('derives bridge readings from the ship snapshot before a course is available', () => {
+  vi.stubGlobal(
+    'Worker',
+    class {
+      postMessage() {}
+      terminate() {}
+    },
+  );
+  const session = new ShipSession(() => {}, J2000);
+  const status = session.snapshot();
+  const t = instruments({ ...status, heading: -Math.PI / 2, range: 299792.458 }, true);
+  expect(t.heading).toBe('270.0°');
+  expect(t.destination).toBe('Moon');
+  expect(t.metrics.course[2][1]).toBe('No plot');
+  expect(t.communications[2][1]).toBe('1.00 s');
+  expect(t.metrics.wing[1][1]).toBe('4 Eagles');
+  expect(instruments(status, false).metrics.wing[1][1]).toBe('8 Eagles');
+});

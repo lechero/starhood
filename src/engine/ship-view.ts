@@ -48,6 +48,7 @@ import { mapHit, rendezvousRange, type MapHit } from './ship-rendezvous';
 import { eclipticGrid, maneuverJets } from './ship-effects';
 import { CameraHandoff, flipShot, hullPose, shipOrbit, TransitCamera } from './ship-transit';
 import { makeStation } from './orbital-station';
+import type { InteriorFrame } from './aurora/interior/view';
 import { makeAurora } from './aurora';
 import { metresPerUnit } from './aurora/shell';
 import { createSky } from './sky';
@@ -85,6 +86,7 @@ export function shipView(
   select: (id: string) => void,
   reportPerspective: (angle: TacticalPerspective) => void,
   leaveSurface: () => void,
+  board: (bays: boolean) => void,
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   const pixelRatio = Math.min(2, window.devicePixelRatio);
@@ -379,6 +381,7 @@ export function shipView(
         stars: boolean;
         rendezvous: boolean;
         escorts: boolean;
+        interior?: InteriorFrame;
       },
     ) {
       const { linear, orbits, labels } = layers;
@@ -387,6 +390,7 @@ export function shipView(
       if (!w || !h) return false;
       if (canvas.width !== Math.floor(w * pixelRatio) || canvas.height !== Math.floor(h * pixelRatio))
         renderer.setSize(w, h, false);
+      if (layers.interior) return layers.interior(renderer, dt, reduced.matches);
       heading = s.heading;
       const berth = s.local;
       const previousFit = dockFit;
@@ -406,6 +410,12 @@ export function shipView(
         fitted = course;
         overview = course ? rendezvousRange(course, linear) : linear ? QUIET_RANGE : PULSE_RANGE;
         input.zoomTo(overview);
+      }
+      // Inward wheel, pinch and keyboard steps all use the same threshold.
+      if (cameraMode === 'ship' && input.requestedDistance < input.minDistance - 1e-6) {
+        input.setDistance(inspectingBays ? 0.52 : 0.76);
+        board(inspectingBays);
+        return true;
       }
       const exitSurface = !!surfaceId && input.requestedDistance > 1.5 + 1e-6;
       if (surfaceId && (!layers.surface || exitSurface)) {
