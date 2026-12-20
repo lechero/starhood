@@ -15,7 +15,7 @@
 .sd .sd-time button { display:flex; align-items:center; gap:5px; font:550 13px var(--font-sans); color:var(--cyan); background:#193449; border-radius:6px; min-height:34px; padding:0 10px; }
 .sd-time[data-running] time { color:#82f6c6; }
 .sd[data-focus] .sd-time, .sd:has(.sd-console[data-expanded]) .sd-time { display:none; }
-.sd[data-navigation] .sd-scope { inset:0; height:100%; }
+
 @media (min-width:951px) and (max-width:1530px) {
   .sd .sd-modes button { gap:5px; padding-inline:10px; }
 }
@@ -33,7 +33,7 @@
   .sd[data-cinematic][data-plan]:not([data-folded]) .sd-time {bottom:calc(var(--bottom) + var(--pad) + 66px);}
 }
 @media (max-width:950px) and (min-height:601px), (max-width:499px) {
-  .sd:not([data-map],[data-overhead],[data-focus]) .sd-window {top:calc(var(--strip) + 39px);}
+  .sd:not([data-map],[data-rendezvous],[data-focus]) .sd-window {top:calc(var(--strip) + 39px);}
   .sd .sd-time, .sd[data-plan]:not([data-folded]) .sd-time {
     right:auto; bottom:auto; left:var(--left); top:var(--strip);
     font-size:11px; gap:9px; padding:1px 5px 1px 9px; height:35px;
@@ -81,6 +81,7 @@
 }
 .sn-heading, .sn-contact {bottom:66px;display:grid;gap:1px;}
 .sn-heading {left:var(--pad);color:var(--cyan);}
+@media (min-width:951px) and (min-height:601px) { .sn-heading {bottom:105px;} }
 .sn-contact {right:var(--pad);text-align:right;}
 .sn-contact small {justify-content:flex-end;color:#ffc584;}
 .sn-contact i {color:#779bb5;}
@@ -139,31 +140,56 @@
   .sd .sd-console:not([data-expanded]) .sd-actions:has(button[aria-label$="orbit"]) button {font-size:11px; padding-inline:6px;}
 }
 
-/* The perspective strip stays next to the scale controls at every size. */
-.sd-perspectives {display:flex;gap:3px;order:1;border-top:1px solid var(--line);padding-top:3px;}
-.sd .sd-perspectives button {width:auto;flex:1;gap:5px;font-size:12px;padding:0 6px;}
-.sd-perspectives button[aria-pressed=true] {background:#193449;color:var(--cyan);}
-.sd-perspectives svg {color:var(--cyan);}
+/* Keep the zoom and angle controls in place as the instruments change. */
+.sd-modes button:nth-child(-n+5)[aria-pressed=true] { position:relative; }
+.sd-modes button:nth-child(-n+5)[aria-pressed=true]::after {
+  content:''; position:absolute; bottom:1px; left:5%; width:90%; height:2px; border-radius:2px;
+  background:linear-gradient(to right,var(--cyan) var(--zoom,50%),#6591ab44 var(--zoom,50%));
+}
+.sd-perspectives { display:flex; gap:3px; order:1; border-top:1px solid var(--line); padding-top:3px; }
+.sd .sd-perspectives button { width:auto; flex:1; gap:5px; font-size:12px; padding:0 6px; }
+.sd-perspectives button[aria-pressed=true] { background:#193449; color:var(--cyan); }
+.sd-perspectives svg { color:var(--cyan); }
 @media (min-height:601px), (max-width:499px) {
-  .sd[data-overhead]:not([data-solar],[data-local]) .sd-zoom {
-    display:grid;grid-template-columns:repeat(3,34px) 96px 76px;
-  }
-  .sd-perspectives {grid-column:1 / -1;}
-  .sd[data-overhead]:not([data-solar],[data-local]) .sd-projection {padding:0;border:0;}
-  .sd[data-overhead]:not([data-solar],[data-local]) .sd-projection button {font-size:12px;padding:0 7px;flex:1;}
-  .sd[data-overhead]:not([data-solar],[data-local]) .sd-range-button {font-size:12px;gap:3px;padding:0 4px;}
+  .sd .sd-zoom:has(.sd-perspectives) { padding-bottom:44px; min-width:min(316px,100% - 20px); }
+  .sd-perspectives { position:absolute; inset:auto 4px 3px; }
+  .sd-zoom:has(.sd-perspectives) .sd-projection { flex:1; }
+  .sd-zoom:has(.sd-perspectives) .sd-projection button { flex:1; font-size:12px; padding:0 7px; }
+  .sd[data-tactical] .sd-zoom .sd-range-button { flex:1; }
 }
 @media (max-width:950px) and (min-height:601px), (max-width:499px) {
-  .sd[data-overhead]:not([data-solar],[data-local],[data-focus]) .sd-window {bottom:calc(var(--tools) + 86px);}
+  .sd .sd-zoom:has(.sd-perspectives) { width:min(clamp(366px,90vw,456px),100% - var(--left) - var(--right)); padding-bottom:42px; }
+  .sd .sd-zoom:has(.sd-perspectives) > button { flex-shrink:0; }
+  .sd .sd-zoom:has(.sd-perspectives) > :is(.sd-cinema,.sd-range-button) { flex-grow:1; padding-inline:4px; font-size:12px; }
+  .sd-zoom:has(.sd-perspectives) .sd-projection button { padding-inline:4px; }
+  .sd:not([data-map],[data-focus],[data-cinematic],[data-surface]) .sd-window { bottom:calc(var(--tools) + 86px); }
 }
 @media (max-height:600px) and (min-width:500px) {
   .sd-perspectives {width:100%;}
+  .sd[data-local] .sd-zoom .sd-projection { flex-wrap:wrap; gap:0 2px; }
+  .sd[data-local] .sd-zoom .sd-projection button {font-size:11px; padding:0 3px;}
+  .sd[data-local] .sd-zoom .sd-projection button:first-child {flex-basis:100%;}
   .sd .sd-perspectives button {min-height:28px;padding:0;}
   .sd-perspectives span {display:none;}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .sd:not([data-map],[data-focus]) .sd-scope { transition:top .32s ease,height .32s ease; }
 }
 @media (min-width:951px) and (max-width:1040px) and (min-height:601px) {
   .sd .sd-shot[data-turn] {translate:40px 0;}
 }
 @media (max-width:950px) and (min-height:601px) and (prefers-reduced-motion:no-preference) {
   .sd:not([data-focus],[data-map],[data-rendezvous]) .sd-window {transition:top .28s ease,bottom .28s ease;}
+}
+.sd-ranges .sd-distant { border-bottom:1px solid var(--line); margin-bottom:5px; }
+.sd-distant[aria-pressed=true], .sd-distant[aria-pressed=true] span { color:var(--cyan); }
+.sd-zoom-hint {
+  position:absolute; bottom:calc(100% + 8px); left:0; pointer-events:none; white-space:nowrap;
+  font:500 11px var(--font-mono); color:var(--cyan); background:#071321ee;
+  border:1px solid #89e9ff44; border-radius:7px; padding:6px 9px;
+  animation:sd-hint 2.2s forwards;
+}
+@keyframes sd-hint { 0%,75% {opacity:1} 100% {opacity:0} }
+@media (prefers-reduced-motion:reduce) {
+  .sd-zoom-hint { animation-timing-function:steps(1,end); }
 }

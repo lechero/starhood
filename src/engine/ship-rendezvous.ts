@@ -40,6 +40,15 @@ export function rendezvousPath(status: ShipStatus, course: Course) {
   return { ...path, future: path.target(last), berth: path.route(last) };
 }
 
+// A moored tap opens a fresh planning pass. Once planning has begun,
+// only a solved option can replace the selected transfer.
+export function canPlotContact(s: ShipStatus, id: string) {
+  if (s.preview || id === s.reference || id === 'sun') return false;
+  if (!s.planning) return s.phase === 'arrived' || s.phase === 'parked';
+  const option = s.options[id];
+  return !!option && 'course' in option;
+}
+
 export type MapHit = { id: string; x: number; y: number; w: number; h: number };
 
 // Touch padding can overlap on a crowded bearing. Prefer the actual mark

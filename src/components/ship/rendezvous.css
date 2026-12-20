@@ -42,20 +42,20 @@
 }
 @media (max-width:950px) and (min-height:601px), (max-width:499px) {
   .sd-rendezvous {
-    top: var(--strip); left: 50%; translate: -50% 0; width: min(390px, 100% - var(--left) - var(--right));
+    top: calc(var(--strip) + 38px); left: 50%; translate: -50% 0; width: min(390px, 100% - var(--left) - var(--right));
     padding: 8px 11px; border-radius: 12px;
   }
 
   .sd-prediction { margin-top: 5px; font-size: clamp(10px, 3vw, 12px); }
-  .sd[data-rendezvous] .sd-window { top: calc(var(--strip) + 97px); }
+  .sd[data-rendezvous] .sd-window { top: calc(var(--strip) + 135px); }
 }
 @media (max-width:950px) and (max-aspect-ratio:1/2) and (min-height:800px) {
-  .sd[data-rendezvous] .sd-window { top:var(--strip); }
+  .sd[data-rendezvous] .sd-window { top:calc(var(--strip) + 38px); }
 }
 @media (max-height:600px) and (min-width:500px) {
   .sd-rendezvous {
-    top: calc(var(--hud-top) + 102px); right: var(--right);
-    max-height: calc(100% - var(--tools) - var(--hud-top) - 102px);
+    top: calc(var(--hud-top) + 166px); right: var(--right);
+    max-height: calc(100% - var(--tools) - var(--hud-top) - 166px);
     width: 119px; padding: 6px 8px; overflow: auto;
   }
   .sd-rendezvous h2 { font-size: 13px; }
