@@ -4,6 +4,7 @@ import { FlightSimulation } from '../lib/flight/simulation';
 import { elapsedAt, playback } from '../lib/flight/playback';
 import { shipStep } from '../lib/flight/ship-playback';
 import { catchUpShip, restoreShip, type ShipSave } from '../lib/flight/ship-save';
+import { account, recordEntry, rollMarkets } from '../lib/flight/ship-economy';
 import { beltSite } from '../lib/flight/ship-belt';
 import { isSource, claimFor, away, type TradeRoute } from '../lib/flight/ship-freight';
 import {
@@ -40,6 +41,7 @@ export class ShipSession {
     this.ship = typeof start === 'number' ? new FlightSimulation(livingSol, 'earth', start) : restoreShip(start, nowMs);
     this.mining = typeof start === 'number' ? {} : structuredClone(start.mining ?? {});
     this.fleet = typeof start === 'number' ? emptyFleet() : structuredClone(start.fleet ?? emptyFleet(start.freight));
+    this.syncMarkets(nowMs);
     this.systems = typeof start === 'number' || !start.systems ? initialGrid() : structuredClone(start.systems);
     this.ports = new OrbitalPorts(this.ship.epoch);
     const draft = typeof start === 'number' ? null : start.draft;
@@ -48,6 +50,13 @@ export class ShipSession {
     if (!this.ship.course && (typeof start === 'number' || !start.orbit)) {
       this.nav.plan(draft?.target ?? 'moon', draft?.drive ?? 1, draft?.longCoast);
     }
+  }
+
+  syncMarkets(now: number) {
+    const exchange = rollMarkets(this.fleet.exchange, now);
+    if (exchange === this.fleet.exchange) return false;
+    this.fleet = { ...this.fleet, exchange };
+    return true;
   }
 
   private dockedMine() {
@@ -78,7 +87,19 @@ export class ShipSession {
   mine(action: MiningAction) {
     const site = this.dockedMine();
     if (site && action === 'sell' && this.reservedRig(site.id)) return false;
+    const previous = miningCredits(this.mining);
     if (!site || !operate(this.mining, site, this.ship.clock.elapsed, action)) return false;
+    if (action === 'sell') {
+      const change = miningCredits(this.mining) - previous;
+      this.fleet = {
+        ...this.fleet,
+        exchange: recordEntry(this.fleet.exchange, {
+          kind: 'Mining',
+          text: site.name + ' · ' + change / site.bid + ' kg ' + site.ore.toLowerCase() + ' · local sale',
+          change,
+        }),
+      };
+    }
     if (action === 'start') this.ship.clock.paused = false;
     return true;
   }
@@ -88,7 +109,7 @@ export class ShipSession {
     return {
       mine: site && {
         ...survey(this.mining, site, this.ship.clock.elapsed),
-        credits: miningCredits(this.mining) + this.fleet.shuttles.reduce((n, f) => n + f.earned, 0),
+        credits: account(this.fleet, this.mining).balance,
         reserved: this.reservedRig(site.id),
       },
       ...this.ports.snapshot(this.nav.snapshot()),

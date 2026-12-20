@@ -1,6 +1,6 @@
 import { onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { binCapacity, type MiningAction, type Survey } from '~/lib/flight/ship-mining';
+import { type MiningAction, type Survey } from '~/lib/flight/ship-mining';
 import { RateSelect } from './FlightTime';
 
 export function MiningPanel(props: {
@@ -10,6 +10,7 @@ export function MiningPanel(props: {
   setRate: (rate: number) => void;
   operate: (action: MiningAction) => void;
   close: () => void;
+  upgrade: () => void;
   inspect: () => void;
 }) {
   let dialog!: HTMLDialogElement;
@@ -65,7 +66,7 @@ export function MiningPanel(props: {
           </div>
           <div>
             <small>Rig yield</small>
-            {site().rate} kg/h
+            {props.mine.rate} kg/h
           </div>
           <div>
             <small>Balance</small>
@@ -75,10 +76,10 @@ export function MiningPanel(props: {
         <div class="sm-line">
           <strong>{status()}</strong>
           <span>
-            {kg(props.mine.stored)} / {binCapacity} kg
+            {kg(props.mine.stored)} / {props.mine.capacity} kg
           </span>
         </div>
-        <progress aria-label="Station storage" value={props.mine.stored} max={binCapacity} />
+        <progress aria-label="Station storage" value={props.mine.stored} max={props.mine.capacity} />
         <div class="sm-line">
           <label>
             Flight clock <RateSelect value={props.rate} change={props.setRate} />
@@ -96,15 +97,20 @@ export function MiningPanel(props: {
           <button
             class="sd-secondary"
             disabled={!sale() || props.mine.reserved}
-            title={props.mine.reserved ? 'Petrel 01 is loading this bin' : undefined}
+            title={props.mine.reserved ? 'A Petrel is loading this bin' : undefined}
             onClick={() => props.operate('sell')}
           >
             Sell · {sale().toLocaleString('en-US')} cr
           </button>
         </div>
-        <button class="sd-secondary" onClick={() => props.inspect()}>
-          <Glyph name="orbit" size={16} /> View mining fleet
-        </button>
+        <div class="sm-line">
+          <button class="sd-secondary" onClick={() => props.upgrade()}>
+            Upgrade rig
+          </button>
+          <button class="sd-secondary" onClick={() => props.inspect()}>
+            <Glyph name="orbit" size={16} /> Mining fleet
+          </button>
+        </div>
         <p>
           The station stores ore and buys whole kilograms. The rig follows flight time, even while you’re away. It stops
           when storage fills.

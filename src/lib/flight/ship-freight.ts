@@ -19,7 +19,8 @@ export const suppliers = {
   driver: mined('psyche', [28, 32, 24]),
 } as const;
 export const buyers = ['gateway', 'selene', 'ares'] as const;
-const source = v.picklist(Object.keys(suppliers) as (keyof typeof suppliers)[]);
+export const sources = Object.keys(suppliers) as (keyof typeof suppliers)[];
+const source = v.picklist(sources);
 const market = v.picklist(buyers);
 const stop = v.union([source, market, v.literal('aurora')]);
 export type Source = v.InferOutput<typeof source>;
@@ -73,20 +74,30 @@ export const liftSeconds = 8,
   legSeconds = 25;
 export const clearanceTime = legSeconds - 2.8;
 export const handlingSeconds = 5;
+export const handlingTime = (pods: number, transfer: boolean) => 1 + (transfer ? handlingSeconds : 3) * pods;
 export function durationOf(order: Order) {
-  return order.kind === 'fly' ? legSeconds : 1 + (isTransfer(order) ? handlingSeconds : 3) * order.pods;
+  return order.kind === 'fly' ? legSeconds : handlingTime(order.pods, isTransfer(order));
 }
+const bid = v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(100));
 const state = v.object({
   at: stop,
   route: v.optional(routeSchema),
   recall: v.optional(v.boolean()),
   cargo: v.nullable(cargo),
   earned: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
-  receipt: v.nullable(v.object({ ...cargo.entries, port: market })),
+  receipt: v.nullable(
+    v.object({
+      ...cargo.entries,
+      port: market,
+      bid: v.optional(bid),
+      bonus: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(0))),
+    }),
+  ),
   job: v.nullable(
     v.object({
       order,
       manual: v.optional(v.boolean()),
+      bid: v.optional(bid),
       time: v.pipe(v.number(), v.finite(), v.minValue(0)),
       paused: v.boolean(),
     }),
@@ -103,15 +114,15 @@ export function awaitingClearance(f: Freight) {
 export const onDeck = (f: Freight) => f.at === 'aurora' && f.job?.order.kind !== 'fly';
 export const away = (f: Freight) => f.at !== 'aurora' || !!f.job;
 
-export function quote(lot: Cargo, port: Market) {
+export function quote(lot: Cargo, port: Market, lockedBid?: number) {
   const product = suppliers[lot.source],
     kg = lot.pods * podKg;
-  const bid = product.bids[buyers.indexOf(port)];
+  const bid = lockedBid ?? product.bids[buyers.indexOf(port)];
   const fee = lot.own ? 0 : product.cost * kg;
   return { bid, kg, fee, gross: bid * kg, net: bid * kg - fee };
 }
-export function bestPort(lot: Cargo) {
-  return buyers.reduce((best, p) => (quote(lot, p).net > quote(lot, best).net ? p : best));
+export function saleTotal(receipt: NonNullable<Freight['receipt']>) {
+  return quote(receipt, receipt.port, receipt.bid).net + (receipt.bonus ?? 0);
 }
 function allowed(f: Freight, o: Order) {
   if (o.kind === 'fly') return o.to !== f.at && (o.to === 'aurora' || isSource(o.to) || isMarket(o.to));
@@ -137,7 +148,10 @@ export const freightSchema = v.pipe(
     (f) =>
       (!f.cargo?.own || !!claimFor(f.cargo.source)) &&
       (!(f.route || f.recall) || (!!f.job && !(f.route && f.recall))) &&
-      (!f.job || (allowed(f, f.job.order) && f.job.time < durationOf(f.job.order))),
+      (!f.job ||
+        ((!f.job.bid || (f.job.order.kind === 'sell' && !!f.cargo && f.job.bid > suppliers[f.cargo.source].cost)) &&
+          allowed(f, f.job.order) &&
+          f.job.time < durationOf(f.job.order))),
   ),
 );
 export function availablePods(mining: Mining, id: Source, elapsed: number) {
@@ -193,12 +207,12 @@ export function advanceFreight(f: Freight, seconds: number, mining: Mining, elap
     return { ...next, cargo: { source: f.at, own: o.own, pods: (f.cargo?.pods ?? 0) + o.pods } };
   }
   if (o.kind === 'sell' && isMarket(f.at) && f.cargo) {
-    const receipt = { ...f.cargo, pods: o.pods, port: f.at };
+    const receipt = { ...f.cargo, pods: o.pods, port: f.at, bid: f.job.bid };
     const left = f.cargo.pods - o.pods;
     return {
       ...next,
       cargo: left ? { ...f.cargo, pods: left } : null,
-      earned: f.earned + quote(receipt, f.at).net,
+      earned: f.earned + saleTotal(receipt),
       receipt,
     };
   }

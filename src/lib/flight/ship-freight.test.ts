@@ -1,5 +1,7 @@
 import { it, expect } from 'vitest';
 import { parse } from 'valibot';
+import { bestPort, portQuote } from './ship-economy';
+import { emptyFleet } from './ship-dispatch';
 import { miningSchema, survey, operate, type Mining } from './ship-mining';
 import {
   advanceFreight,
@@ -11,7 +13,6 @@ import {
   capacity,
   freightSchema,
   availablePods,
-  bestPort,
   claimFor,
   durationOf,
   type Freight,
@@ -33,10 +34,11 @@ it.each(['tranquility', 'shackleton', 'quarry', 'ice', 'water', 'driver'] as con
     const full = complete(landed, { kind: 'load', pods: capacity, own: false });
     expect(full.cargo?.pods).toBe(4);
     const lot = full.cargo!;
-    const best = bestPort(lot);
+    const fleet = emptyFleet();
+    const best = bestPort(fleet, lot.source);
     for (const buyer of buyers) {
       const q = quote(lot, buyer);
-      expect(q.net).toBeLessThanOrEqual(quote(lot, best).net);
+      expect(portQuote(fleet, lot, buyer).net).toBeLessThanOrEqual(portQuote(fleet, lot, best).net);
       expect(q.net).toBeGreaterThan(0);
       expect(q.fee).toBeGreaterThan(0);
       const port = complete(full, { kind: 'fly', to: buyer });

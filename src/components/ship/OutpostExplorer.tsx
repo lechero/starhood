@@ -86,6 +86,7 @@ export function OutpostExplorer(props: {
     let dead = false;
     setPlaying(!matchMedia('(prefers-reduced-motion: reduce)').matches);
     const key = (e: KeyboardEvent) => {
+      if (e.target instanceof Element && e.target.closest('dialog')) return;
       if (e.key === 'Escape') props.exit();
       if (e.target !== canvas) return;
       if (e.key === 'Home') select(site());
