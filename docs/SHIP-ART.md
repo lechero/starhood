@@ -55,7 +55,7 @@ Ryk Brown introduces the experimental ship in [*Aurora: CV-01*](https://www.good
 
 ### Implementation
 
-The editable Three.js geometry lives in `src/engine/aurora/`. The hull builder samples the keel stations in `shell.ts` at two resolutions. The fixed display hull has 44,552 triangles. The flight renderer uses separate moving weapon mounts with additional cooling collars. Below 108 projected pixels the chart uses a 1,564-triangle silhouette. The Eagle’s 2,084 triangles include the wings and twin accelerators. The flight model hinges the wings and adds retractable struts. Each Petrel has 4,160 triangles including its gear and two drive pods. The live shader generates the seams and projects the registry onto both shoulders. No reference images are shipped.
+The editable Three.js geometry lives in `src/engine/aurora/`. The hull builder samples the keel stations in `shell.ts` at two resolutions. The fixed display hull has 44,988 triangles. The flight renderer uses separate moving weapon mounts with additional cooling collars. Below 108 projected pixels the chart uses a 1,564-triangle silhouette. The Eagle’s 2,084 triangles include the wings and twin accelerators. The flight model hinges the wings and adds retractable struts. Each Petrel has 4,160 triangles including its gear and two drive pods. The live shader generates the seams and projects the registry onto both shoulders. No reference images are shipped.
 
 The station and approach distances convert metres into the existing 236-unit keel frame. The simulator retains its flight dynamics and magnetic gun range. The exposed bays, paint, flight choreography and firing effects are artistic choices. A navy commission on Living Sol lends this same ship (`src/lib/world/lent-identity.ts`).
 
@@ -78,10 +78,15 @@ Open **Flight deck → Weapons drill**. The gun mounts, torpedo rooms, magazines
 
 - **Ripple** staggers the barrels and launchers. **Salvo** releases the available weapons together. Switch patterns with the playhead paused to compare the same instant.
 - **Track** follows the working hardware or the lead round. **Range** frames the firing sector and targets. **Wide** shows the ship. Drag to orbit and scroll to zoom.
+- **Plasma** charges the two bow collars before releasing a bolt. Plasma control reserves 62 extra PU and requires cooling and fire control. **Flak** uses the quad railguns and their 56 PU surge. Each canister separates into a fan of fragments before reaching its drone. Both additions are Starhood designs. Only the starboard batteries fire at berth.
 - The tally counts a quad burst as four rounds against one shielded drone. Each point-defense round, missile or torpedo has its own target. The last impact breaks the shield. The counters and effects follow the playhead in either direction.
 - The simulator leaves live traffic, stores and hull health unchanged. It uses compressed ranges and enlarged ordnance. The hit count describes the scripted exercise.
 
 The clock and tally live in `src/engine/aurora/exercise.ts`. The rehearsal uses the same mounts as the exterior. `range-effects.ts` draws the targets, shot cores and fragments for Aurora and the other armed ships.
+
+### Shield effects
+
+[Shield drills](AURORA-SYSTEMS.md#shield-operations-and-impact-review) use a separate field mesh that follows both lobes of the hull. The shader draws the deployment sweep and expanding contact waves. The renderer casts each trajectory onto the exterior mesh to place armor flashes and cooling scorch marks. Rewinding recalculates those effects from the playhead. Leaving the review clears the visual marks.
 
 ### Boarding Aurora
 

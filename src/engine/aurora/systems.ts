@@ -20,7 +20,7 @@ const circuits: Partial<Record<SystemId, string>> = {
   rails: 'Quad mount 2|Quad mount 3|Quad mount 4',
   tubes: 'Stbd torpedoes|Port magazine|Stbd magazine',
   missiles: 'Missile racks|Missile ramp|Port ordnance|Starboard ordnance',
-  tracking: 'Tactical projection|Combat control|Port tracking|Stbd tracking|Fire radar|Arms locker|Dispatch',
+  tracking: 'Tactical projection|Combat control|Port tracking|Stbd tracking|Arms locker|Dispatch',
   pd: 'Stbd mini rails',
   armor: 'Security office|Security chief|Marines|Port shelter|Stbd shelter|Safe haven|Escape lock|Rescue lock',
   dock: 'Port transfer|Stbd transfer|Port lift|Starboard lift|Port EVA|Stbd EVA|Suit service',
@@ -67,6 +67,8 @@ export const battery: Record<Weapon, SystemId> = {
   Defense: 'pd',
   Torpedoes: 'tubes',
   Missiles: 'missiles',
+  Plasma: 'plasma',
+  Flak: 'rails',
 };
 export function activeLoads(flights: Flights, burn: number, weapon?: Weapon): Load {
   return {

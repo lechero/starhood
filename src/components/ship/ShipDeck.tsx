@@ -52,12 +52,16 @@ import {
   event,
   initialGrid,
   type Grid,
+  type Strike,
+  type Distribution,
+  switchShield,
   type Hold,
 } from '~/lib/flight/aurora/grid';
 import type { SystemId } from '~/lib/flight/aurora/manifest';
 import { activeLoads, flightHold, weaponHold } from '~/engine/aurora/systems';
 import { type Weapon } from '~/engine/aurora/exercise';
-import { FlightOperations, WeaponsDrill } from './FlightOperations';
+import { shieldDuration, shieldRun, type ShieldRun } from '~/engine/aurora/shield-run';
+import { FlightOperations, WeaponsDrill, ShieldDrill } from './FlightOperations';
 import { InteriorExplorer } from './InteriorExplorer';
 import { LocalOrbits } from './LocalOrbits';
 import { CoursePlot } from './CoursePlot';
@@ -94,11 +98,12 @@ const layerNames = [
   ['grid', 'Ecliptic grid'],
   ['destination', 'Destination marker'],
   ['stars', 'Star field'],
+  ['shield', 'Shield envelope'],
 ] as const;
 const initialLayers = () => ({
-  ship: { grid: false, destination: true, stars: true },
-  tactical: { grid: false, destination: true, stars: true },
-  cinematic: { grid: false, destination: false, stars: true },
+  ship: { shield: true, grid: false, destination: true, stars: true },
+  tactical: { shield: false, grid: false, destination: true, stars: true },
+  cinematic: { shield: true, grid: false, destination: false, stars: true },
 });
 const fuel = (kg: number) => (kg / 1000).toFixed(2) + ' t';
 const percent = (kg: number) => ((100 * kg) / TANK_CAPACITY).toFixed(1).replace(/\.0$/, '') + '%';
@@ -171,6 +176,7 @@ export function ShipDeck() {
   const [inside, setInside] = createSignal<InteriorFocus>();
   const [flights, setFlights] = createSignal(initialFlights());
   const [departure, setDeparture] = createSignal<{ course: Course; view: ReturnType<typeof mode> }>();
+  const [strike, setStrike] = createSignal<ShieldRun>();
   const [exercise, setExercise] = createSignal<Exercise>();
   const [plant, setPlant] = createSignal(initialGrid());
   const [systemsOpen, setSystemsOpen] = createSignal<{ id: SystemId; notice?: string }>();
@@ -365,12 +371,41 @@ export function ShipDeck() {
     setPanel(false);
     changeExercise(training(weapon, matchMedia('(prefers-reduced-motion: reduce)').matches));
   }
+  function toggleField() {
+    if (preview() || loads().eagles || loads().petrels) return;
+    const raise = plant().off.includes('shield');
+    const next = switchShield(plant(), raise);
+    const hold = raise ? check(distribute(next, loads()), ['shield']) : undefined;
+    if (blocked(hold)) return;
+    if (!atBerth(s().phase) && blocked(departureHold(next, s().route[s().legIndex]?.course.drive ?? s().drive))) return;
+    updatePlant(next);
+    if (raise) {
+      const key = closeMode();
+      setLayers((d) => {
+        d[key].shield = true;
+      });
+    }
+    setPanel(false);
+  }
+  function showStrike(kind: Strike, before: Distribution, review = false) {
+    setSystemsOpen(undefined);
+    board();
+    setFocused(false);
+    if (mode() !== 'ship') camera('ship');
+    setPlaybackRate(1);
+    changeStrike(shieldRun(before, kind, { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, review }));
+  }
+  function changeStrike(play: ShieldRun) {
+    setStrike(play);
+    wake();
+  }
   function mountTracker(input?: OrbitInput) {
     tracker = input;
     wake();
   }
   function exitWatch() {
     setExercise(undefined);
+    setStrike(undefined);
     const hold = departure();
     if (hold) {
       setDeparture(undefined);
@@ -445,6 +480,11 @@ export function ShipDeck() {
       play = { ...play, time: Math.min(drillDuration, play.time + dt * rate()) };
       setExercise(play);
     }
+    let defense = strike();
+    if (defense && !defense.paused && defense.time < shieldDuration) {
+      defense = { ...defense, time: Math.min(shieldDuration, defense.time + dt * rate()) };
+      setStrike(defense);
+    }
     const old = flights();
     const delta = dt * (craft ? rate() : 1);
     const hold = departure();
@@ -479,12 +519,15 @@ export function ShipDeck() {
         assist: panel() === 'assist' ? assist() : undefined,
         // The rehearsal uses a clear range without changing the live deck.
         systems: grid(),
-        flights: play || preview() || !atBerth(current.phase) ? securedFlights : fleet,
+        shield: layers[closeMode()].shield,
+        strike: defense && tracker ? { play: defense, input: tracker } : undefined,
+        flights: defense || play || preview() || !atBerth(current.phase) ? securedFlights : fleet,
         exercise: play && tracker ? { play, input: tracker } : undefined,
         watch: craft && tracker ? { craft, shot: shot(), input: tracker } : undefined,
         interior: interiorFrame,
       });
     if (
+      (defense && !defense.paused && defense.time < shieldDuration) ||
       (play && !play.paused && play.time < drillDuration) ||
       flying ||
       moving ||
@@ -765,7 +808,16 @@ export function ShipDeck() {
         if (!dead) setFallback(true);
       });
     const key = (event: KeyboardEvent) => {
-      if (systemsOpen() || resetDialog?.open || mineOpen() || facility() || inside() || watching() || exercise())
+      if (
+        systemsOpen() ||
+        resetDialog?.open ||
+        mineOpen() ||
+        facility() ||
+        inside() ||
+        watching() ||
+        exercise() ||
+        strike()
+      )
         return;
       if (
         event.code === 'KeyF' &&
@@ -838,7 +890,7 @@ export function ShipDeck() {
         }
         if (detailsOpen() && !event.target.closest('.sd-console, .sd-reset-dialog')) setDetailsOpen(false);
       }}
-      data-watching={!!watching() || !!exercise()}
+      data-watching={!!watching() || !!exercise() || !!strike()}
       data-aboard={!!inside() || !!facility()}
       data-menu={menuOpen()}
       data-focus={focused()}
@@ -873,6 +925,7 @@ export function ShipDeck() {
                   : undefined
             }
             update={updatePlant}
+            viewStrike={showStrike}
             close={() => setSystemsOpen(undefined)}
             inspect={(target) => {
               setSystemsOpen(undefined);
@@ -889,6 +942,22 @@ export function ShipDeck() {
             }}
           />
         )}
+      </Show>
+      <Show when={!!strike()}>
+        <ShieldDrill
+          grid={grid()}
+          play={strike()!}
+          change={changeStrike}
+          speed={rate()}
+          setSpeed={(r) => setPlaybackRate(r)}
+          mount={mountTracker}
+          wake={wake}
+          exit={() => {
+            const review = strike();
+            exitWatch();
+            if (review?.review) showSystems(review.hit.system);
+          }}
+        />
       </Show>
       <Show when={!!exercise()}>
         <WeaponsDrill
@@ -1002,8 +1071,8 @@ export function ShipDeck() {
       <canvas
         ref={(el) => (canvas = el)}
         class="sd-space"
-        tabindex={exercise() || facility() || inside() || watching() ? -1 : 0}
-        aria-hidden={exercise() || facility() || inside() || watching() ? 'true' : undefined}
+        tabindex={strike() || exercise() || facility() || inside() || watching() ? -1 : 0}
+        aria-hidden={strike() || exercise() || facility() || inside() || watching() ? 'true' : undefined}
         aria-label={
           solar()
             ? 'Inner Solar view. Drag to orbit, zoom in for Local orbits, or select a reachable port.'
@@ -1412,6 +1481,18 @@ export function ShipDeck() {
                         {grid().used} / {grid().capacity} PU
                       </span>
                     </button>
+                    <button disabled={preview() || loads().eagles || loads().petrels} onClick={toggleField}>
+                      <Glyph name="shield" size={16} />{' '}
+                      {plant().off.includes('shield') ? 'Raise shields' : 'Lower shields'}
+                      <span>
+                        {grid().rows.shield.online
+                          ? Math.floor(grid().shield) + '% · ' + grid().rows.shield.power + ' PU'
+                          : grid().rows.shield.status}
+                      </span>
+                    </button>
+                    <button onClick={() => showStrike('Plasma hit', grid())}>
+                      <Glyph name="shield" size={16} /> Shield drill <span>Simulation</span>
+                    </button>
                     <button onClick={() => drill()}>
                       <Glyph name="radar" size={16} /> Weapons drill
                       <span>Simulation</span>
@@ -1434,6 +1515,7 @@ export function ShipDeck() {
                     <p>
                       4 quad railguns · 16 mini railguns
                       <br />6 torpedo tubes · 1 quad missile launcher
+                      <br />2 bow plasma cannons
                     </p>
                   </div>
                 </Show>
@@ -1459,7 +1541,7 @@ export function ShipDeck() {
               <Show when={panel() === 'view'}>
                 <div class="sd-ranges sd-layers" role="group" aria-label="View layers">
                   <small>{cinematic() ? 'Cinematic' : tactical() ? 'Tactical' : 'Ship'} layers</small>
-                  <For each={layerNames}>
+                  <For each={tactical() ? layerNames.filter(([id]) => id !== 'shield') : layerNames}>
                     {(entry) => (
                       <button
                         role="switch"

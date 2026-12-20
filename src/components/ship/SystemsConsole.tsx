@@ -20,6 +20,8 @@ import {
   type Grid,
   type Distribution,
   type Incident,
+  type Strike,
+  switchShield,
 } from '~/lib/flight/aurora/grid';
 import { AuroraLore } from './AuroraLore';
 import { SystemsMap } from './SystemsMap';
@@ -35,6 +37,7 @@ type Props = {
   grid: Distribution;
   locked?: string;
   update: (g: Grid) => void;
+  viewStrike: (kind: Strike, before: Distribution, review?: boolean) => void;
   close: () => void;
   inspect: (target: InteriorFocus) => void;
   fire: (w: Weapon) => void;
@@ -69,9 +72,9 @@ export function SystemsConsole(props: Props) {
   const row = () => props.grid.rows[current()];
   const lore = () => sources[info().source];
   const generator = () => info().rating < 0;
-  const weapon = () => weapons.find((w) => battery[w] === current());
+  const modes = createMemo(() => weapons.filter((w) => battery[w] === current()));
   const firingHold = () => {
-    const w = weapon();
+    const w = modes()[0];
     return w && weaponHold(props.state, { burn: props.transit }, w);
   };
   const isolated = () => props.state.off.includes(current());
@@ -122,8 +125,13 @@ export function SystemsConsole(props: Props) {
     setInterlock('');
     setChanged(true);
     props.update(g);
+    return true;
   }
   function toggle() {
+    if (current() === 'shield') {
+      commit(switchShield(props.state, isolated()));
+      return;
+    }
     const off = isolated() ? props.state.off.filter((s) => s !== current()) : [...props.state.off, current()];
     commit(event({ ...props.state, off }, info().name + (isolated() ? ' connected.' : ' isolated.')));
   }
@@ -148,16 +156,11 @@ export function SystemsConsole(props: Props) {
     pulse = window.setTimeout(() => setFlash(false), 1600);
   }
   function hit() {
-    commit(impact(props.state, incident(), current()));
-    pick(
-      incident() === 'System fault'
-        ? current()
-        : incident() === 'Coolant leak'
-          ? 'cooling'
-          : incident() === 'Missile salvo'
-            ? 'd4'
-            : 'sensors',
-    );
+    const kind = incident(),
+      before = props.grid;
+    if (props.transit || !commit(impact(props.state, kind, current()))) return;
+    if (kind === 'System fault' || kind === 'Coolant leak') pick(kind === 'System fault' ? current() : 'cooling');
+    else props.viewStrike(kind, before, true);
   }
   return (
     <dialog
@@ -392,17 +395,18 @@ export function SystemsConsole(props: Props) {
                   {repairing() ? 'Pause repair' : props.state.repair ? 'Reassign crew' : 'Repair'}
                 </button>
               </Show>
-              <Show when={weapon()}>
+              <Show when={current() === 'shield'}>
+                <button class="as-primary" onClick={() => props.viewStrike('Plasma hit', props.grid)}>
+                  Shield drill
+                </button>
+              </Show>
+              <For each={modes()}>
                 {(w) => (
-                  <button
-                    class="as-primary"
-                    disabled={!!props.locked || !!firingHold()}
-                    onClick={() => props.fire(w())}
-                  >
-                    Fire drill
+                  <button class="as-primary" disabled={!!props.locked || !!firingHold()} onClick={() => props.fire(w)}>
+                    {w === 'Flak' ? 'Flak drill' : 'Fire drill'}
                   </button>
                 )}
-              </Show>
+              </For>
             </div>
             <Show when={firingHold() && row().online}>
               <p class="as-fault">Drill held · {firingHold()?.reason}</p>
