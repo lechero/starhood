@@ -45,6 +45,20 @@
 .sd[data-observing] {--bottom:0px}
 .sd[data-observing] .sd-zoom {bottom:var(--pad)}
 .sd[data-observing] .sd-modes .ad-home {background:transparent}
+/* A followed ship can have a long name. Set its orbit below the name wherever
+   the two would run under the mode bar. */
+@media (min-width:951px) and (max-width:1380px) and (min-height:601px) {
+  .sd .vf-contact .sd-name {flex-direction:column;align-items:flex-start;gap:3px}
+  .sd .vf-contact .sd-status {margin:0;font-size:12px}
+}
+@media (min-width:951px) and (max-width:1180px) and (min-height:601px) {
+  .sd .vf-contact h1 {font-size:28px}
+}
+@media (min-width:500px) and (max-width:620px) and (max-height:600px) {
+  .sd .vf-contact .sd-name {flex-direction:column;align-items:flex-start;gap:1px}
+  .sd .vf-contact .sd-status {margin:0}
+  .sd .vf-contact h1 {font-size:20px}
+}
 .sd .sd-flight-deck .vf-entry {min-height:42px;padding:0 10px;justify-content:start;font-size:14px}
 @media(min-width:951px) and (min-height:601px) {
   /* Open up the middle of short, wide displays between the corner readouts. */
