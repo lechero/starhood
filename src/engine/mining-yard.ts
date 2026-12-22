@@ -22,7 +22,9 @@ import {
   type BufferGeometry,
   type Material,
 } from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TAU } from '../lib/astro/constants';
+import { StationKit } from './station-kit';
 import { auroraMaterial, HullBuilder, bronze, gold, ice, navy, pearl, red, silver, slate, steel } from './aurora/mesh';
 import { binGeometry, kestrelGeometry, mammothGeometry, miteGeometry, tankGeometry } from './mining-vessels';
 import { shiftAt, type miningBerth, type ShiftView } from './mining-shift';
@@ -31,141 +33,130 @@ type Berth = NonNullable<ReturnType<typeof miningBerth>>;
 const sides = [-1, 1];
 const orange = 0xff8529;
 function plantGeometry({ kind, site }: Berth) {
-  const b = new HullBuilder(),
+  const k = new StationKit(),
     trim = site.color;
   // The intake shares the structural rails behind the station wheel.
   for (const side of sides) {
-    b.box(side * 58, 355, 0, 9, 71, 13, slate);
-    b.box(side * 58, 357, 7.2, 3.8, 66, 2, trim);
+    k.truss([side * 58, 320, 0], [side * 58, 390, 0], 10, slate, { bays: 6 });
+    k.box(side * 58, 357, 5.8, 2.4, 66, 1.2, trim);
   }
-  b.box(-41, 379, 0, 211, 27, 19, steel);
+  // A framed conveyor gallery feeds the plant.
+  k.pod(-41, 379, 0, 211, 27, 19, steel, { along: 'x', round: 0.6 });
   for (let x = -131; x <= 58; x += 17) {
-    b.box(x, 379, 0, 5, 30, 22, navy);
-    b.box(x, 379, 11, 2, 21, 1.3, ice, 1.3);
+    k.pod(x, 379, 0, 5, 30, 22, navy, { along: 'x', round: 0.6, bevel: 0.8 });
+    k.box(x, 379, 11.2, 2, 21, 0.8, ice, 0, 1.3);
   }
   // Enclosed processor, loading deck and overhead rail. Leave the entire
   // y=447 flight lane clear between the uprights.
-  b.box(-131, 380, 4, 91, 56, 35, slate);
-  b.box(-134, 380, 22, 83, 52, 4, silver);
-  b.box(-141, 379, 24, 24, 28, 2, navy);
+  k.pod(-131, 380, 4, 91, 56, 35, slate, { along: 'x', round: 0.34, bevel: 3 });
+  k.pod(-134, 380, 22, 83, 52, 4, silver, { along: 'z', round: 0.3 });
+  k.pod(-141, 379, 24.4, 24, 28, 2, navy, { along: 'z', round: 0.4 });
+  for (const [x, y] of [
+    [-108, 366],
+    [-108, 394],
+    [-162, 394],
+  ]) {
+    // Exhaust stacks over the furnace end.
+    k.lathe(
+      [x, y, 24],
+      'z',
+      [
+        [5, 0, steel, 0],
+        [4.2, 3],
+        [3.6, 13],
+        [4.4, 13.6, navy, 0],
+        [4.4, 15.4],
+        [3.2, 15.4, orange, 0.8],
+        [0, 14.2],
+      ],
+      steel,
+    );
+  }
   for (const side of sides) {
     const x = -130 + side * 42;
-    b.box(x, 403, -11, 5, 95, 9, steel);
-    b.box(x, 437, 13, 5.5, 6, 56, orange);
-    b.box(x, 437, 42, 6, 82, 5, slate);
-    b.box(x, 475, 41, 5, 10, 5, red, 1.45);
-    b.box(x, 396, 21, 6, 6, 43, bronze);
-    for (let i = 0; i < 6; i++) b.box(x, 434, i * 6, 5.8, 6, 1.9, navy);
-    b.box(-141 + side * 7, 415, 45, 2.4, 86, 3.4, pearl);
-    b.box(-141 + side * 7, 415, 47, 1.2, 85, 0.86, orange);
+    k.pod(x, 403, -11, 5, 95, 9, steel, { round: 0.6 });
+    k.tube([x, 437, -15], [x, 437, 41], 3, orange, { sides: 12 });
+    k.pod(x, 437, 42, 6, 82, 5, slate, { round: 0.6 });
+    k.ball(x, 476, 41, 2.8, red, 1.45);
+    k.tube([x, 396, -0.5], [x, 396, 42], 3, bronze, { sides: 12 });
+    for (let i = 0; i < 6; i++) k.collar([x, 437, i * 6], 'z', 3, 0.9, 0.5, navy);
+    k.box(-141 + side * 7, 415, 45, 2.4, 86, 3.4, pearl);
+    k.box(-141 + side * 7, 415, 47, 1.2, 85, 0.86, orange);
   }
-  for (const y of [379, 437, 455]) b.box(-130, y, 42, 89, 3.6, 4.2, steel);
-  for (let k = 0; k < 8; k++) {
-    b.box(-73 + k * 22, 447, -14, 12, 1.4, 1.1, ice, 1.64);
-    b.box(-73 + k * 22, 447, -16, 18, 3, 2, slate);
+  for (const y of [379, 437, 455]) k.truss([-174, y, 42], [-86, y, 42], 4.4, steel, { bays: 11 });
+  for (let i = 0; i < 8; i++) {
+    k.box(-73 + i * 22, 447, -14, 12, 1.4, 1.1, ice, 0, 1.64);
+    k.pod(-73 + i * 22, 447, -16, 18, 3, 2, slate, { along: 'x', round: 0.7 });
   }
-  b.box(-5, 447, -18, 233, 2.1, 2.7, slate);
-  for (let j = 0; j < 10; j++) b.box(-110 + j * 22, 447, -16, 2.5, 2.5, 5, steel);
-  b.box(65, 412, -18, 2, 72, 3, slate);
-  b.box(65, 378, -9, 4, 7, 21, slate);
-  b.box(79, 504, 6, 81, 31, 9, steel);
-  b.box(87, 476, 1, 7, 65, 11, bronze);
-  b.box(69, 476, 1, 7, 65, 11, bronze);
-  b.box(76, 447, -7, 26, 6, 17, slate);
-  for (let i = 0; i < 6; i++) b.box(53 + i * 10, 505, 13, 7.6, 21, 5, i % 2 ? site.color : navy);
+  k.tube([-121.5, 447, -18], [111.5, 447, -18], 1.4, slate, { sides: 8, caps: true });
+  for (let j = 0; j < 10; j++) k.tube([-110 + j * 22, 447, -18.5], [-110 + j * 22, 447, -13.5], 1.2, steel, { sides: 6 });
+  k.tube([65, 376, -18], [65, 448, -18], 1.5, slate, { sides: 8 });
+  k.tube([65, 378, -19.5], [65, 378, 1.5], 2.6, slate, { sides: 10 });
+  k.pod(79, 504, 6, 81, 31, 9, steel, { along: 'z', round: 0.28 });
+  for (const x of [69, 87]) k.pod(x, 476, 1, 7, 65, 11, bronze, { round: 0.6 });
+  k.pod(76, 447, -7, 26, 6, 17, slate, { round: 0.5 });
+  for (let i = 0; i < 6; i++) k.pod(53 + i * 10, 505, 13, 7.6, 21, 5, i % 2 ? site.color : navy, { round: 0.6 });
   // Cryogenic columns, ore kilns or survey arrays depending on the lease.
   const count = kind === 'Refinery' ? 4 : kind === 'Freight pier' ? 1 : 2;
   for (let i = 0; i < count; i++) {
     const x = -55 + i * 29;
     const h = site.id === 'ceres' ? 64 : site.id === 'psyche' ? 50 : 37 + i * 5;
-    b.lathe(
-      x,
-      374,
-      6,
+    k.lathe(
+      [x, 374, 6],
+      'z',
       [
         [13, 0],
         [12, h * 0.3],
         [12, h],
-        [9, h + 5],
+        [11.2, h + 2.6],
+        [9, h + 4.6],
+        [5, h + 5.7],
         [0, h + 6],
       ],
       site.id === 'ceres' ? pearl : steel,
-      0,
-      'z',
-      12,
+      { crease: 1.2 },
     );
     for (let j = 0; j < 4; j++) {
       const z = 13 + (j * (h - 5)) / 4;
-      b.lathe(
-        x,
-        374,
-        z,
-        [
-          [12.7, 0],
-          [12.7, 4],
-        ],
-        j === 3 ? trim : navy,
-        0,
-        'z',
-        12,
-      );
-      b.lathe(
-        x,
-        374,
-        z,
-        [
-          [12.4, 4],
-          [12.4, 5],
-        ],
-        trim,
-        1.26,
-        'z',
-        12,
-      );
+      k.collar([x, 374, z + 2], 'z', 12, 2, 0.7, j === 3 ? trim : navy);
+      k.collar([x, 374, z + 4.5], 'z', 12, 0.5, 0.45, trim, 1.26);
     }
-    for (const s of sides) b.box(x + 5 * s, 387, h / 2 + 6, 3, 3, h, bronze);
+    for (const s of sides) k.tube([x + 5 * s, 388, 6], [x + 5 * s, 388, h + 6], 1.5, bronze, { sides: 8 });
   }
   if (kind === 'Survey post') {
-    b.box(40, 373, 40, 4, 5, 79, pearl);
-    b.lathe(
-      40,
-      373,
-      79,
-      [
-        [0, 0],
-        [13, 3],
-        [24, 12],
-        [23, 14],
-        [12, 5],
-        [0, 2],
-      ],
-      silver,
-      0,
-      'z',
-      20,
-    );
-    b.box(40, 373, 93, 1.5, 1.5, 24, navy);
-    b.box(40, 373, 105, 3, 3, 3, red, 2);
+    k.tube([40, 373, 0.5], [40, 373, 80], 2.4, pearl, { sides: 10 });
+    k.dish([40, 373, 79], 'z', 24, 11, silver, steel);
+    k.tube([40, 373, 81], [40, 373, 105], 0.8, navy, { sides: 6 });
+    for (let j = 0; j < 3; j++) {
+      const a = (TAU * j) / 3;
+      k.tube([40 + 20 * Math.cos(a), 373 + 20 * Math.sin(a), 86.6], [40, 373, 102], 0.5, steel, { sides: 4 });
+    }
+    k.ball(40, 373, 105, 1.8, red, 2);
   } else if (kind === 'Freight pier') {
     for (let i = 0; i < 6; i++)
       for (let j = 0; j < 3; j++) {
-        b.box(-25 + i * 14, 375, 18 + j * 13, 12.4, 33, 12, (i + j) % 3 ? trim : pearl);
-        b.box(-25 + i * 14, 392, 18 + j * 13, 10, 1, 10, slate);
+        k.pod(-25 + i * 14, 375, 18 + j * 13, 12.4, 33, 12, (i + j) % 3 ? trim : pearl, { round: 0.5 });
+        k.box(-25 + i * 14, 392, 18 + j * 13, 9, 1, 9, slate);
       }
   } else if (kind === 'Claim') {
-    b.box(31, 383, 35, 23, 20, 48, steel);
-    b.box(31, 383, 61, 33, 25, 11, pearl);
-    b.box(31, 383, 62, 34, 26, 5, navy);
-    for (let i = 0; i < 7; i++) b.box(18 + i * 4.3, 396.2, 62, 3, 0.8, 2, ice, 1.38);
-    b.box(25, 383, 77, 2, 2, 32, slate);
-    b.box(25, 383, 93, 2.4, 2.4, 4, red, 2);
+    k.pod(31, 383, 35, 23, 20, 48, steel, { along: 'z', round: 0.5 });
+    k.pod(31, 383, 61, 33, 25, 11, pearl, { along: 'z', round: 0.6 });
+    k.pod(31, 383, 62, 34, 26, 5, navy, { along: 'z', round: 0.6, bevel: 0.6 });
+    for (let i = 0; i < 7; i++) k.box(18 + i * 4.3, 396.2, 62, 3, 0.8, 2, ice, 0, 1.38);
+    k.tube([25, 383, 61], [25, 383, 93], 0.9, slate, { sides: 6 });
+    k.ball(25, 383, 93, 1.9, red, 2);
   }
-  return b.geometry();
+  return k.geometry();
 }
 
 function mineralRock(berth: Berth) {
-  const g = new IcosahedronGeometry(1, 17),
+  // Weld the facets so the lit surface follows the ridges, not the mesh.
+  const facets = new IcosahedronGeometry(1, 17);
+  facets.deleteAttribute('normal');
+  facets.deleteAttribute('uv');
+  const g = mergeVertices(facets),
     p = g.attributes.position;
+  facets.dispose();
   const colors = new Float32Array(p.count * 3),
     c = new Color(),
     v = new Vector3();

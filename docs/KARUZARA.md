@@ -8,7 +8,7 @@ Open **/ship → Flight deck → Karuzara**. The orbit map also has selectable m
 
 1. **Rock** shows the mine entrance, its approach lights and the antenna ridge. Start **Test jump field** and rotate the model. Select **Isolate bank 01** to break synchronization, then reconnect it to restore the envelope. This local test leaves Aurora’s energy reserves and course alone.
 2. **Cutaway** removes the upper crust, masts and their associated emitter banks. The rows of workshops flank a central refit hall.
-3. **Docks** frames four crane-served slips. Count the amber bars on the sills. They mark a Vigil, an Explorer, a Wayfarer and a vacant berth in that order. The same geometry and physical dimensions feed the ship inspector and the repair hall.
+3. **Docks** frames four crane-served slips. Count the amber bars on the sills. They mark a Vigil, an Explorer, a Wayfarer and a vacant berth in that order. The same builders and physical dimensions feed the ship inspector and the repair hall, where the frigates are drawn at half detail.
 4. **Falcons** opens the fighter gallery. **Track Falcon** follows the duty craft off its pad, through the guide rings into the cavern and back along the recovery lane. **View hangar** returns to the gallery. With reduced motion enabled, the craft waits on its pad until you start tracking.
 5. **Scale** places a 1,477 m Aurora outside the entrance. The model spans 60 km. Zoom in to see how little of the cavern a single ship occupies.
 

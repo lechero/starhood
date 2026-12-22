@@ -1,78 +1,109 @@
 import { AdditiveBlending, Mesh, ShaderMaterial, SphereGeometry, Vector3, type Group, type Material } from 'three';
 import type { Vec3 } from '../lib/astro/kepler';
-import { HullBuilder, bronze, steel, navy, ice, red, gold } from './aurora/mesh';
+import { TAU } from '../lib/astro/constants';
+import { bronze, steel, navy, ice, red, gold, slate } from './aurora/mesh';
+import { StationKit } from './station-kit';
 import { driveCount, type FieldTest } from './capitals';
 
+const glass = 0x18304c;
+
 // The jump hardware is installed in four bands on the uncut rock. Each
-// housing has its own bank, a central generator and eight emitter heads.
+// bank is a buttressed drum with a lit control gallery, eight emitter
+// horns and a generator dome. Local +Z points away from the rock.
+const horn = 6.75;
 function housing() {
-  const b = new HullBuilder();
-  b.lathe(
-    0,
-    0,
-    0,
-    [
-      [9, -9],
-      [9, 1],
-      [7, 4],
-      [0, 4],
-    ],
-    navy,
-    0,
+  const k = new StationKit();
+  k.lathe(
+    [0, 0, 0],
     'z',
-    8,
-  );
-  b.lathe(
-    0,
-    0,
-    0,
     [
-      [7.5, 2],
-      [8, 3],
-      [7, 4],
-      [5, 4],
-    ],
-    steel,
-    0,
-    'z',
-    8,
-  );
-  b.lathe(
-    0,
-    0,
-    0,
-    [
-      [5.6, 4],
+      [9.6, -9, navy],
+      [9.6, -0.8],
+      [9, 0.4, steel],
+      [8.5, 0.8],
+      [8.3, 1, glass, -1],
+      [8, 2.7, steel, 0],
+      [8.4, 3, navy],
+      [8.4, 3.5],
+      [7.8, 4],
+      [5.7, 4, bronze],
+      [5.5, 4.6],
       [5, 5],
       [0, 5],
     ],
-    bronze,
-    0,
-    'z',
-    8,
+    navy,
+    { cells: { u: 0.24, v: 0.2 }, steps: 32 },
   );
   for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
-    b.box(6.6 * Math.cos(a), 6.6 * Math.sin(a), 4.3, 1.34, 1.34, 1.1, i % 2 ? gold : ice, 1.27);
+    const a = (TAU * i) / 8;
+    k.lathe(
+      [horn * Math.cos(a), horn * Math.sin(a), 4],
+      'z',
+      [
+        [1, 0, steel],
+        [1, 0.45],
+        [0.72, 0.8, navy],
+        [0.72, 1.25],
+        [0.92, 1.6, i % 2 ? gold : ice, 1.27],
+        [0.92, 1.76, steel, 0],
+        [0.62, 1.76],
+      ],
+      steel,
+      { steps: 8 },
+    );
+    // A buttress between each pair of horns.
+    k.lathe(
+      [0, 0, 0],
+      'z',
+      [
+        [9.4, -3],
+        [10.4, -3],
+        [10.4, -0.2],
+        [8.9, 2.9],
+        [8.2, 2.9],
+      ],
+      i % 2 ? slate : steel,
+      { start: a + TAU / 16 - 0.09, sweep: 0.18, steps: 2, closed: true, caps: true },
+    );
   }
-  return b.geometry();
+  return k.geometry();
 }
+// The parts that change with the field test: the dome, the eight horn
+// cores and the feeds between them.
 function lens(color: number, emission: number) {
-  const b = new HullBuilder();
-  b.lathe(
-    0,
-    0,
-    0,
+  const k = new StationKit();
+  const lit = { glow: emission, crease: 4 };
+  k.lathe(
+    [0, 0, 0],
+    'z',
     [
-      [4.3, 5],
-      [3.6, 6.4],
-      [2, 7],
-      [0, 7],
+      [4.5, 5],
+      [4.5, 5.35],
+      [4.05, 6.15],
+      [3.05, 6.85],
+      [1.6, 7.25],
+      [0, 7.4],
     ],
     color,
-    emission,
+    { ...lit, steps: 24 },
   );
-  return b.geometry();
+  for (let i = 0; i < 8; i++) {
+    const c = Math.cos((TAU * i) / 8),
+      s = Math.sin((TAU * i) / 8);
+    k.lathe(
+      [horn * c, horn * s, 4],
+      'z',
+      [
+        [0.6, 1.7],
+        [0.38, 1.9],
+        [0, 1.97],
+      ],
+      color,
+      { ...lit, steps: 8 },
+    );
+    k.tube([4.6 * c, 4.6 * s, 4.12], [5.9 * c, 5.9 * s, 4.12], 0.12, color, { glow: emission, sides: 4 });
+  }
+  return k.geometry();
 }
 export function jumpArray(root: Group, sites: Vec3[], skin: Material) {
   const dormant = lens(0x398ec7, 0.4),

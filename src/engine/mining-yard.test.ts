@@ -29,7 +29,7 @@ it.each(mines)('keeps $id machinery outside the capture lane with finite, bounde
           if (!(a as { array: Float32Array }).array.every(Number.isFinite)) throw Error('Nonfinite ' + o.name);
       }
     });
-    expect(triangles).toBeLessThan(25000);
+    expect(triangles).toBeLessThan(40000);
     for (const time of [0, 6, 9, 13, 16, 24, 30]) {
       yard.update(time);
       const box = new Box3().setFromObject(yard.root);
