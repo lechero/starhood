@@ -3,13 +3,14 @@ import { expect, it } from 'vitest';
 import { arsenal, isArmed, portTiming, portsFor, salvoDuration } from './fleet-arsenal';
 import { falconPose, slips } from './karuzara';
 import { capitals, details, fighters } from './capitals';
-import { armCount, avendahlGeometry, platformArm, platformCore } from './capital-hulls';
+import { armCount, platformArm, platformCore } from './capital-hulls';
+import { canonGeometry } from './canon-hulls';
 import { inspectionPose, makeCapital } from './capital-model';
 
 it('builds lit, bounded meshes and keeps the platform arms clear of one another', () => {
   const arm = platformArm();
   let triangles = 0;
-  for (const mesh of [arm, platformCore(), avendahlGeometry()]) {
+  for (const mesh of [arm, platformCore(), canonGeometry('avendahl')]) {
     const { position, normal, color, glow } = mesh.attributes;
     for (const a of [position, normal, color, glow]) {
       expect(a.count).toBe(position.count);

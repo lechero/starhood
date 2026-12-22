@@ -31,7 +31,7 @@ function slice(mesh: BufferGeometry, x: number) {
 const rms = (a: number[]) => Math.sqrt(a.reduce((n, v) => n + v * v, 0) / a.length);
 
 it.each(hulls)('keeps the %s outline on the measured stations', (hull) => {
-  const mesh = canonGeometry(hull);
+  const mesh = canonGeometry(hull, false);
   const off: number[][] = [[], [], []];
   // Skip the tips, where a pixel of line work decides the reading.
   canonFleet[hull].stations.slice(1, -2).forEach((station, i) => {

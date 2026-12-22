@@ -3,7 +3,7 @@
 const sheets = 'https://frontierssaga.com/wp-content/uploads/2014/01/';
 export const auroraMetres = 1477;
 
-export type CanonHull = 'defender' | 'intrepid' | 'cruiser' | 'scout';
+export type CanonHull = 'defender' | 'intrepid' | 'cruiser' | 'scout' | 'avendahl';
 // Half beam, crown and keel in thousandths of the length, at 41 even
 // stations from the bow. Masts and gun barrels are left out.
 export type Station = [half: number, crown: number, keel: number];
@@ -222,6 +222,58 @@ export const canonFleet: Record<CanonHull, Sheet> = {
       [246, 122, -90],
       [241, 116, -88],
       [16, 48, 0],
+    ],
+  },
+  // Avendahl, titled Takaran Capitol Ship on her sheet. The blunt end is the
+  // bow: the cruiser sheet has the same layout and the same hooded stern.
+  avendahl: {
+    source: sheets + 'Takaran-Capitol-Ship-Avendahl.jpg',
+    metres: 4851,
+    pixels: 831,
+    aurora: 253,
+    scale: 'drawn',
+    stations: [
+      [3, 11, 0],
+      [103, 54, -41],
+      [116, 87, -41],
+      [135, 95, -108],
+      [169, 138, -120],
+      [170, 140, -120],
+      [168, 130, -111],
+      [174, 126, -122],
+      [161, 136, -129],
+      [173, 122, -126],
+      [177, 100, -112],
+      [193, 99, -152],
+      [223, 101, -162],
+      [239, 112, -164],
+      [236, 105, -158],
+      [237, 87, -153],
+      [220, 87, -146],
+      [226, 100, -146],
+      [235, 99, -146],
+      [236, 108, -146],
+      [226, 141, -146],
+      [233, 140, -148],
+      [233, 149, -148],
+      [232, 124, -148],
+      [232, 110, -148],
+      [229, 108, -148],
+      [236, 83, -153],
+      [227, 97, -162],
+      [230, 148, -158],
+      [218, 164, -134],
+      [170, 152, -70],
+      [147, 156, -70],
+      [150, 162, -64],
+      [154, 160, -75],
+      [159, 130, -81],
+      [159, 116, -83],
+      [160, 112, -76],
+      [160, 116, -63],
+      [150, 120, -10],
+      [87, 113, 47],
+      [25, 106, 88],
     ],
   },
 };

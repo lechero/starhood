@@ -3,7 +3,7 @@ import { TAU } from '../lib/astro/constants';
 import { auroraMaterial } from './aurora/mesh';
 import { explorerGeometry } from './aurora/fittings';
 import { metresPerUnit } from './aurora/shell';
-import { armCount, avendahlGeometry, platformArm, platformCore } from './capital-hulls';
+import { armCount, platformArm, platformCore } from './capital-hulls';
 import {
   modelMetres,
   isCanon,
@@ -44,8 +44,6 @@ function hullGeometry(hull: Hull) {
       return undefined; // the rock is already a composite model
     case 'ton-emora':
       return platformCore();
-    case 'avendahl':
-      return avendahlGeometry();
     case 'vigil':
     case 'wayfarer':
       return frigateGeometry(hull);
@@ -72,7 +70,13 @@ const plumes: Record<CanonHull, number[][]> = {
     [44.8, 28.8, 44],
     [44.8, -22.4, 32],
   ],
+  avendahl: [
+    [15, 4, 50],
+    [40, -4, 42],
+  ],
 };
+// Two sterns overhang their drives, so the halos sit further forward.
+const nozzles: Partial<Record<Hull, number>> = { intrepid: -187.4, avendahl: -186 };
 
 // Hulls span about 400 modeling units. The display scales
 // the whole group to fit, preserving the scale of the reference ship.
@@ -111,15 +115,13 @@ export function makeCapital(ship: Capital, dot: Texture) {
       for (const side of [-1, 1]) light(sector, 201, side * 11, 0, 18);
     }
     for (const side of [-1, 1]) light(body, 0, 0, side * 54, 42);
-  } else if (body && ship.hull === 'avendahl') {
-    for (const y of [-62, -22, 22, 62]) light(body, -201, y, 0, Math.abs(y) > 50 ? 47 : 63);
   } else if (body && frigate) {
     for (const s of [-1, 1]) {
       light(body, -201, s * 19, 0, 42);
       light(body, -201, s * (ship.hull === 'vigil' ? 54 : 48), -5, 28);
     }
   } else if (body && isCanon(ship.hull)) {
-    const x = ship.hull === 'intrepid' ? -187.4 : -201;
+    const x = nozzles[ship.hull] ?? -201;
     for (const [y, z, r] of plumes[ship.hull]) for (const s of [-1, 1]) light(body, x, s * y, z, r);
   }
   let reference: Mesh | undefined;
@@ -265,10 +267,10 @@ const views: Record<Hull, Views> = {
   takaran: fighterViews(),
   falcon: fighterViews(true),
   avendahl: {
-    Hull: [0, 0, 0, 0.79, 0.91, 528],
-    Battery: [-66, -74, 18, -0.56, 0.95, 197],
-    Bays: [-88, -55, 19, -0.36, 0.42, 182],
-    Scale: [0, -35, 0, 0, 0.08, 632],
+    Hull: [0, 0, 0, 0.66, 0.96, 560],
+    Battery: [104, 0, 44, 0.62, 0.94, 226],
+    Bays: [62, -95, -4, -0.4, 1.26, 150],
+    Scale: [0, -28, 0, 0, 0.06, 690],
   },
   'ton-emora': {
     Hull: [0, 0, 0, 0.42, 0.81, 665],
@@ -281,7 +283,7 @@ export function inspectionPose(hull: Hull, detail: Detail, close = false): Pose 
   if (detail === 'Weapons') {
     if (close) {
       if (hull === 'ton-emora') return [185, 0, 0, 0.79, 1.15, 136];
-      if (hull === 'avendahl') return [119, -5, 19, 0.62, 1.1, 130];
+      if (hull === 'avendahl') return [142, 0, 50, 0.66, 1.12, 150];
       if (hull === 'vigil') return [118, 0, 24, 0.76, 1.23, 111];
       if (hull === 'wayfarer') return [153, -28, 33, 0.69, 1.19, 121];
       if (hull === 'corinari') return [117, -104, 6, 0.83, 1.18, 205];

@@ -13,7 +13,7 @@ export const modelMetres = { vigil: 720, wayfarer: 630, falcon: 39, karuzara: 60
 export type FieldTest = 'idle' | 'linked' | 'isolated';
 export type Detail = (typeof details)[number] | 'Section' | 'Weapons';
 export type Fighter = Wing | 'falcon';
-export type Hull = 'avendahl' | 'ton-emora' | 'vigil' | 'wayfarer' | 'karuzara' | CanonHull | Fighter;
+export type Hull = 'ton-emora' | 'vigil' | 'wayfarer' | 'karuzara' | CanonHull | Fighter;
 export const isCanon = (h: Hull): h is CanonHull => h in canonFleet;
 export const isFighter = (h: Hull): h is Fighter =>
   h === 'eagle' || h === 'corinari' || h === 'takaran' || h === 'falcon';
@@ -41,9 +41,9 @@ export const capitals: Capital[] = [
     name: 'Avendahl',
     faction: 'Takaran',
     kind: 'Capital battleship',
-    role: 'Armored flight bays sit between two swept banks of plasma cannons. Four main drives flank the command spine.',
+    role: 'A slab-sided citadel with a blunt armored bow. Twin batteries above and below cover both ends, with six mounts along her flanks.',
     color: 0x78edff,
-    span: 6000,
+    span: canonFleet.avendahl.metres,
     orbit: 1.22,
     phase: 2.55,
   },
