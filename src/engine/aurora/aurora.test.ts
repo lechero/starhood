@@ -17,8 +17,20 @@ import { makeDrill } from './drill';
 import { parse, safeParse } from 'valibot';
 import { gridSchema, initialGrid } from '../../lib/flight/aurora/grid';
 import { fighters } from '../capitals';
-import { apronDeck, deckScale, fighterDeck, fighterPadZ, shuttlePadZ } from './airframes';
+import {
+  apronDeck,
+  apronX,
+  apronY,
+  deckScale,
+  fighterDeck,
+  fighterPadZ,
+  lift,
+  liftTop,
+  shuttlePadZ,
+  stands,
+} from './airframes';
 import { eagleGeometry } from './eagles';
+import { plantLights } from './power-lights';
 import { makeFlightDeck } from './flight-deck';
 import { petrelGeometry } from './petrel';
 import {
@@ -37,7 +49,8 @@ import {
   flightStage,
 } from './sortie';
 import { explorerGeometry, explorerSymbol, muzzles, turrets } from './fittings';
-import { driveOffsets, launchTubes, metresPerUnit, section, sides } from './shell';
+import { HullBuilder } from './mesh';
+import { driveOffsets, launchTubes, metresPerUnit, plating, section, sides, skin } from './shell';
 
 it('keeps the Explorer silhouette and scale across the flight and chart meshes', () => {
   for (const hull of [explorerGeometry(), explorerGeometry(true), explorerSymbol()]) {
@@ -47,7 +60,7 @@ it('keeps the Explorer silhouette and scale across the flight and chart meshes',
     expect(size.y).toBeCloseTo(500, 2);
     hull.dispose();
   }
-  expect(2 * section(-66).w * metresPerUnit).toBeCloseTo(500, -1);
+  expect(2 * section(-54).w * metresPerUnit).toBeCloseTo(500, 6);
   expect(section(12).w).toBeLessThan(section(65).w);
   expect(driveOffsets).toHaveLength(4);
   for (const [geometry, limit] of [
@@ -122,64 +135,83 @@ it('holds catalog length through refits, launch and recovery, with the feet on t
   deck.dispose();
 });
 
-it.each(['eagle', 'corinari', 'takaran'] as const)('clears the open launch sleeve with the %s rigged', (type) => {
+it.each(['eagle', 'corinari', 'takaran'] as const)('clears the launch lane with the %s rigged', (type) => {
   const deck = makeFlightDeck(new ShaderMaterial(), new Texture());
   for (const lead of [true, false]) {
     const tube = launchTubes[lead ? 0 : 1];
-    const time = 0.352 * 9 + (lead ? 0 : 2);
+    // The moment the catapult carries the airframe across the middle of the slot.
+    const time = 0.3666 * 9 + (lead ? 0 : 2);
     deck.update({ ...securedFlights, eagles: { outbound: true, time, paused: false } }, 1, type);
     for (const fighter of deck.fighters.filter((f) => f.lead === lead)) {
       const box = airframeBounds(fighter.escort.root);
+      expect(fighter.escort.root.visible).toBe(true);
       expect(box.min.x).toBeLessThan(tube.x);
       expect(box.max.x).toBeGreaterThan(tube.x);
-      expect(box.min.y).toBeGreaterThan(fighter.side * tube.y - 1.5);
-      expect(box.max.y).toBeLessThan(fighter.side * tube.y + 1.5);
-      expect(box.min.z).toBeGreaterThan(tube.z - 1.2);
+      expect(box.min.y).toBeGreaterThan(fighter.side * tube.y - 1.2);
+      expect(box.max.y).toBeLessThan(fighter.side * tube.y + 1.2);
+      expect(box.min.z).toBeGreaterThan(tube.floor);
       expect(box.max.z).toBeLessThan(tube.z + 1.2);
     }
   }
   deck.dispose();
 });
 
-it('opens the four shutters before release and seals them behind the departing fighters', () => {
+it('opens the four lane doors before release and closes them behind the departing fighters', () => {
   const material = new MeshBasicMaterial({ side: DoubleSide });
-  const vessel = new Mesh(explorerGeometry(), material);
+  const vessel = new Mesh(explorerGeometry(false, true), material);
   const deck = makeFlightDeck(material, new Texture());
   const probe = new Raycaster();
-  for (const { lift, side, lead } of deck.fighters) {
+  for (const { door, side, lead } of deck.fighters) {
     const tube = launchTubes[lead ? 0 : 1];
-    // Aim back through the sleeve. The ray should reach the bulkhead
-    // four units aft of the lip only once the shutters are fully open.
-    for (const t of [0, 0.32, 0.37, 0.46]) {
-      lift.update(t);
-      lift.root.updateMatrixWorld(true);
-      for (const dy of [-1.25, 0.5, 1.25]) {
-        probe.set(new Vector3(tube.x + 5, side * tube.y + dy, tube.z), new Vector3(-1, 0, 0));
-        const first = probe.intersectObjects([vessel, lift.root], true).find((hit) => hit.object.visible)!;
-        if (t === 0 || t === 0.46) expect(first.distance).toBeLessThan(5);
-        else expect(first.distance).toBeCloseTo(9, 4);
+    // Sound the lane from above. The lead reaches its floor only while the
+    // door is drawn back under the deck.
+    for (const t of [0, 0.32, 0.37, 0.52]) {
+      door.update(t);
+      door.root.updateMatrixWorld(true);
+      for (const dy of [-0.5, 0, 0.5]) {
+        const y = side * tube.y + dy;
+        probe.set(new Vector3(tube.x, y, 30), new Vector3(0, 0, -1));
+        const first = probe.intersectObjects([vessel, door.root], true).find((hit) => hit.object.visible)!;
+        if (t === 0 || t === 0.52) expect(first.point.z).toBeCloseTo(plating(tube.x, y), 0);
+        else expect(first.point.z - tube.floor).toBeLessThan(0.1);
       }
     }
+    expect(plating(tube.x, tube.y) - tube.floor).toBeGreaterThan(1);
   }
   deck.dispose();
   vessel.geometry.dispose();
   material.dispose();
 });
 
-it('leaves both fighter alleys open all the way to the parking pads', () => {
-  const vessel = new Mesh(explorerGeometry(), new MeshBasicMaterial({ side: DoubleSide }));
+it('closes the fighter bays under the foredeck and opens a lift shaft down to B deck on each side', () => {
+  const bare = new HullBuilder();
+  skin(bare, false, false);
+  const armor = new Mesh(bare.geometry(), new MeshBasicMaterial({ side: DoubleSide }));
   const deck = makeFlightDeck(new ShaderMaterial({ side: DoubleSide }), new Texture());
   deck.update(initialFlights(), 1);
-  vessel.add(deck.root);
-  vessel.updateMatrixWorld(true);
+  deck.root.updateMatrixWorld(true);
   const probe = new Raycaster();
-  for (const s of sides) {
-    for (const x of [42, 51.85, 61.7, 71.55]) {
-      probe.set(new Vector3(x, s * 15.4, 24), new Vector3(0, 0, -1));
-      const hit = probe.intersectObjects([vessel, ...deck.fighters.map((f) => f.lift.platform)], false)[0];
-      expect(hit.point.z).toBeCloseTo(6.78, 2);
-    }
+  const sound = (x: number, y: number, objects: Object3D[]) => {
+    probe.set(new Vector3(x, y, 40), new Vector3(0, 0, -1));
+    return probe.intersectObjects(objects, false)[0].point.z;
+  };
+  expect(stands).toHaveLength(40);
+  expect(stands.filter((stand) => stand.flying)).toHaveLength(8);
+  // Every stand is roofed, with at least 12 m between the deck and the plating.
+  for (const { x, y } of stands) expect(sound(x, y, [armor])).toBeGreaterThan(fighterDeck + 2);
+  for (const { platform, side } of new Set(deck.fighters.map((f) => f.lift))) {
+    expect(sound(lift.x, side * lift.y, [armor, platform])).toBeCloseTo(liftTop, 1);
+    expect(sound(lift.x, side * lift.y, [armor])).toBeCloseTo(0, 1);
+    // The platform sits in the plating, no higher than the deck around it.
+    for (const dx of sides)
+      for (const dy of sides) {
+        const rim = plating(lift.x + dx * lift.half, lift.y + dy * lift.half);
+        expect(rim).toBeGreaterThanOrEqual(liftTop - 1e-9);
+        expect(rim - liftTop).toBeLessThan(1.3);
+      }
   }
+  deck.dispose();
+  armor.geometry.dispose();
 });
 
 it('launches through four distinct bow tubes and recovers onto the same pads', () => {
@@ -213,9 +245,11 @@ it('keeps all eight Eagles clear and synchronizes the lifts, gear and chart visi
         for (const other of visible.slice(j + 1)) {
           separation = Math.min(separation, a.position.distanceTo(other.position));
         }
-      if (outbound && i < 72) {
+      // The lead rides the lift from the deck down to its stand level.
+      const local = i / 60 / 9;
+      if (!outbound && local > 0.72 && local < 0.83) {
         const { escort, lift } = deck.fighters[0];
-        expect(escort.root.position.z - 1.575 * escort.root.scale.z).toBeCloseTo(lift.platform.position.z + 0.18);
+        expect(escort.root.position.z - 1.575 * escort.root.scale.z).toBeCloseTo(lift.platform.position.z);
       }
     }
     expect(ships.filter((s) => s.position.z < 8)).toHaveLength(outbound ? 4 : 8);
@@ -237,9 +271,9 @@ it('stages the Petrels clear of the turrets and lands both on the same gear cont
     for (const outbound of [false, true])
       for (let i = 0; i <= 1000; i++) {
         const p = petrelPose(side, i / 1000, outbound);
-        if (p.z < 13) {
-          expect(p.y).toBeCloseTo(side * 5.8);
-          expect(p.x).toBeCloseTo(21.3);
+        if (p.z < apronDeck + 9.3) {
+          expect(p.y).toBeCloseTo(side * apronY);
+          expect(p.x).toBeCloseTo(apronX);
           expect(p.gear).toBeGreaterThan(0.88);
           const feet = p.z - (1.868 - 0.895 * (1 - p.gear)) * deckScale('petrel');
           expect(feet).toBeGreaterThanOrEqual(apronDeck - 1e-6);
@@ -406,24 +440,26 @@ it('drives rail recoil per barrel and keeps the dock side safe in either pattern
   const slider = (bank: number, n: number) => drill.battery.getObjectByName('Rail ' + bank + ' · ' + n)!.position.y;
   const play = { ...training('Railguns', false), time: 0.48 };
   drill.update(play, true);
-  expect(slider(1, 1)).toBeLessThan(13);
-  expect(slider(1, 2)).toBe(14);
+  const [[, rest]] = muzzles,
+    recoiled = rest - 0.25;
+  expect(slider(1, 1)).toBeLessThan(recoiled);
+  expect(slider(1, 2)).toBe(rest);
   expect(drillReport(play, true).fired).toBe(1);
   const salvo = { ...play, pattern: 'Salvo' as const };
   drill.update(salvo, true);
   expect(drillReport(salvo, true).fired).toBe(8);
   for (let i = 1; i <= 4; i++) {
-    expect(slider(1, i)).toBeLessThan(13);
-    expect(slider(2, i)).toBeLessThan(13);
-    expect(slider(3, i)).toBe(14);
-    expect(slider(4, i)).toBe(14);
+    expect(slider(1, i)).toBeLessThan(recoiled);
+    expect(slider(2, i)).toBeLessThan(recoiled);
+    expect(slider(3, i)).toBe(rest);
+    expect(slider(4, i)).toBe(rest);
   }
   drill.update({ ...salvo, time: 5.8 }, false);
   drill.update(play, true);
-  expect(slider(1, 1)).toBeLessThan(13);
-  expect(slider(1, 2)).toBe(14);
+  expect(slider(1, 1)).toBeLessThan(recoiled);
+  expect(slider(1, 2)).toBe(rest);
   drill.update(undefined, false);
-  expect(slider(1, 1)).toBe(14);
+  expect(slider(1, 1)).toBe(rest);
   drill.dispose();
 });
 
@@ -465,4 +501,13 @@ it('uses distinct launch bodies and synchronizes every cell in a salvo', () => {
     }
   }
   drill.dispose();
+});
+
+it('writes the power-light zones as GLSL that compiles', () => {
+  // The zones are printed from the fittings. A negative height once came
+  // out as "p.z--0.65" and the ship stopped drawing.
+  expect(plantLights).not.toMatch(/[-+]\s*-\d/);
+  expect(plantLights).not.toMatch(/NaN|undefined|Infinity/);
+  // GLSL ES 1.0 has no implicit conversion, so every number carries a point.
+  for (const [number] of plantLights.matchAll(/(?<![\w.])\d+(?![\w.])/g)) expect.fail('integer literal ' + number);
 });

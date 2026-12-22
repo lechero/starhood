@@ -3,31 +3,42 @@ import type { Vec3 } from '../../../lib/astro/kepler';
 import { black, gold, HullBuilder, ice, navy, pearl, silver, slate, steel, white } from '../mesh';
 import { plantLights, powerUniforms } from '../power-lights';
 import { halfBeam, sides } from '../shell';
-import { decks, isHighBay, engineSpaces, type Deck, type Room } from './layout';
+import { apron, bay, lift } from '../airframes';
+import { decks, isHighBay, engineSpaces, island, well, type Deck, type Room } from './layout';
 
 const floor = 0x152637,
   rim = 0xacc7d7,
   inset = 0x0b1723;
-export function cabinMaterial(plant = false) {
+// Instanced meshes share it: the parked wing is one airframe drawn on every
+// stand. A ceiling hides whatever a fitting carries above that height, so
+// deck fixtures built for the whole hull can be shown under a cut.
+export function cabinMaterial(plant = false, ceiling?: number) {
   return new ShaderMaterial({
     side: DoubleSide,
-    uniforms: plant ? powerUniforms() : {},
+    uniforms: { ...(plant ? powerUniforms() : {}), ceiling: { value: ceiling ?? 1e4 } },
     vertexColors: true,
     vertexShader: `
       ${plant ? plantLights : ''}
       attribute float glow;
       varying vec3 N,base,eye;
-      varying float emissive;
+      varying float emissive,height;
       void main(){
-        vec4 p=modelViewMatrix*vec4(position,1.);
+        vec4 q=vec4(position,1.);
+        vec3 m=normal;
+        #ifdef USE_INSTANCING
+        q=instanceMatrix*q;m=mat3(instanceMatrix)*m;
+        #endif
+        vec4 p=modelViewMatrix*q;
         gl_Position=projectionMatrix*p;
-        eye=-p.xyz;N=normalMatrix*normal;base=color;emissive=glow;
+        eye=-p.xyz;N=normalMatrix*m;base=color;emissive=glow;height=q.z;
         ${plant ? 'showPower(position,base,emissive);' : ''}
       }`,
     fragmentShader: `
+      uniform float ceiling;
       varying vec3 N,base,eye;
-      varying float emissive;
+      varying float emissive,height;
       void main(){
+        if(height>ceiling)discard;
         vec3 n=normalize(N),v=normalize(eye);
         if(dot(n,v)<0.)n=-n;
         vec3 key=normalize(vec3(-.32,.82,.55));
@@ -41,8 +52,14 @@ export function cabinMaterial(plant = false) {
   });
 }
 
+// A deck forward is the short island around the citadel, run aft over the
+// hangar as far as the missile cells. The recovery lifts pass either side.
+const crownDeck = { aft: 63, fore: 87.5, half: bay.inner - 0.2 };
+const stairs = { x: well.fore + 3, y: 14.8 };
+const within = (x: number, zone: { aft: number; fore: number }) => x >= zone.aft && x < zone.fore;
+
 // Horizontal waterlines from the same transverse profile as the exterior.
-// Leave the central plant, hangar and elevator shafts open on upper levels.
+// Leave the reactor well, the apron notch and the lift shafts open.
 export function deckSlice(i: number) {
   const b = new HullBuilder(),
     d = decks[i],
@@ -64,17 +81,23 @@ export function deckSlice(i: number) {
           glow,
         );
       };
-      const well = i < 7 && x >= -88 && x < -55;
-      const bay = i <= 1 && x >= 11 && x < 53;
-      const pad = i === 0 && x >= 37 && x < 77;
-      const lift = i === 2 && x >= 37 && x < 57;
-      const gap = well ? 16 : bay ? 9.35 : 0;
-      if (pad || lift) {
-        strip(gap, 10, 0, floor);
-        strip(20.8, 100, 0, floor);
-      } else strip(gap, 100, 0, floor);
+      const plant = i < 7 && within(x, well);
+      // Forward of the waist the crown deck is only its island.
+      const crown = i === 0 && x > 0;
+      const notch = i === 1 && within(x, apron);
+      const gap = plant ? well.half : notch ? apron.half : 0;
+      if (crown) {
+        if (!within(x, crownDeck)) continue;
+        const shaft = x >= lift.x - lift.half && x < lift.x + lift.half;
+        const reach = shaft ? lift.y - lift.half - 0.1 : crownDeck.half;
+        strip(0, reach, 0, floor);
+        strip(reach - 0.3, reach, 0.1, d.color, 1.05);
+        strip(0.55, 0.65, 0.065, gold, 0.7);
+        continue;
+      }
+      strip(gap, 100, 0, floor);
       if (!gap) strip(0.55, 0.65, 0.065, gold, 0.7);
-      if (well || bay) {
+      if (plant || notch) {
         strip(gap, gap + 0.35, 0.1, d.color, 1.05);
         b.quad([x, s * gap, 0], [x + 1, s * gap, 0], [x + 1, s * gap, -0.85], [x, s * gap, -0.85], steel);
       }
@@ -87,7 +110,7 @@ export function deckSlice(i: number) {
       border(0.72, 0.1, 0.97, 0.1, d.color, 1.02);
       // A perimeter access walk links the outer ranks of rooms. Frame
       // numbers, inset lockers and a separate return duct follow the skin.
-      if (Math.min(a, c) > Math.max(gap + 3.6, pad || lift ? 24 : 4)) {
+      if (Math.min(a, c) > Math.max(gap + 3.6, 4)) {
         border(1, 0.08, 3.55, 0.08, x % 6 === 0 ? navy : 0x233349);
         border(1.13, 0.14, 1.66, 0.14, x % 4 ? slate : silver);
         border(2.98, 0.14, 3.16, 0.14, x % 6 ? steel : gold, 0.7);
@@ -95,10 +118,17 @@ export function deckSlice(i: number) {
       }
     }
   }
+  if (i === 0) {
+    // The drawn A deck: a raised sill around the island proper.
+    const length = island.fore - island.aft,
+      mid = (island.fore + island.aft) / 2;
+    for (const s of sides) b.box(mid, s * island.half, 0.09, length, 0.12, 0.18, d.color, 0.9);
+    for (const x of [island.aft, island.fore]) b.box(x, 0, 0.09, 0.12, 2 * island.half, 0.18, d.color, 0.9);
+  }
   serviceRuns(b, d, i);
   // Show a transverse cut through the same four containment jackets.
   if (i < 7) {
-    b.box(-71.5, 0, -1.47, 33.2, 32, 1, black);
+    b.box((well.aft + well.fore) / 2, 0, -1.47, well.fore - well.aft - 0.3, 2 * well.half - 0.3, 1, black);
     for (const {
       room: { x, y, fitting },
     } of engineSpaces) {
@@ -150,10 +180,10 @@ export function deckSlice(i: number) {
   }
   for (let x = -110; x < 114; x += 8) {
     const w = edge(x);
-    if (w < 6) continue;
+    if (w < 6 || (i === 0 && x > 0)) continue;
     for (const s of sides) {
-      const inWells = x >= -88 && x <= -55 && i < 7;
-      const bottom = inWells ? 16 : i < 3 && x > 11 && x < 80 ? 21 : 1;
+      // Frames stop at the reactor well and at the outer wall of a bay.
+      const bottom = i < 7 && within(x, well) ? well.half : i === 1 && within(x, bay) ? bay.outer + 0.3 : 1;
       if (w > bottom + 1.6) {
         b.box(x, (s * (w + bottom - 1.6)) / 2, 0.023, 0.13, w - bottom - 1.6, 0.032, black);
         b.box(x, s * (w - 2.37), 0.19, 0.67, 1.73, 0.45, steel);
@@ -164,13 +194,13 @@ export function deckSlice(i: number) {
   return b.geometry();
 }
 // Paired companionways line up through all eight pressure decks at the
-// forward end of the plant. Keep the service lanes out of the hangar
-// volume, the containment wells and all other occupied footprints.
+// forward end of the plant. Keep the service lanes out of the flight
+// level, the containment well and all other occupied footprints.
 function serviceRuns(b: HullBuilder, d: Deck, index: number) {
   for (const s of sides) {
-    const y = s * 14.8;
+    const y = s * stairs.y;
     b.lathe(
-      -53,
+      stairs.x,
       y,
       0,
       [
@@ -187,7 +217,7 @@ function serviceRuns(b: HullBuilder, d: Deck, index: number) {
       8,
     );
     b.lathe(
-      -53,
+      stairs.x,
       y,
       1.53,
       [
@@ -199,16 +229,19 @@ function serviceRuns(b: HullBuilder, d: Deck, index: number) {
       'z',
       8,
     );
-    b.box(-53, y, 0.36, 1.56, 1.56, 0.08, d.color, 0.82);
+    b.box(stairs.x, y, 0.36, 1.56, 1.56, 0.08, d.color, 0.82);
   }
   for (let x = -112; x <= 108; x += 4) {
     const limit = Math.min(halfBeam(x - 2, d.z), halfBeam(x + 2, d.z)) - 3;
     for (const side of sides) {
       for (let v = 2; v < limit - 2; v += 4) {
         const y = side * v;
-        if (index < 7 && x >= -89 && x <= -53 && v < 16) continue;
-        if (index < 3 && x >= 10 && x <= 79 && v < 22) continue;
-        if (Math.abs(x + 53) < 4 && Math.abs(v - 14.8) < 4) continue;
+        if (index < 7 && x >= well.aft - 2 && x <= well.fore + 2 && v < well.half + 2) continue;
+        // Nothing but the island on the crown deck forward, and no lanes
+        // across the apron, the locks, the hangar or the bays below it.
+        if (index === 0 && x > 0) continue;
+        if (index === 1 && x >= apron.aft - 2 && x <= bay.fore + 2 && v < bay.outer + 2) continue;
+        if (Math.abs(x - stairs.x) < 4 && Math.abs(v - stairs.y) < 4) continue;
         if (d.rooms.some((r) => Math.abs(x - r.x) < r.w / 2 + 1.93 && Math.abs(y - r.y) < r.h / 2 + 1.93)) continue;
         // Outboard machinery in the wide shoulders. Retain a clear lane
         // towards each hatch on the inboard side.
@@ -529,16 +562,18 @@ function furnish(b: HullBuilder, r: Room, accent: number, close: boolean) {
       }
       break;
     case 'fighter':
-      for (const u of [-0.375, -0.125, 0.125, 0.375]) {
-        box(u, 0, 0.27, 0.215, 0.73, 0.16, black);
-        box(u, 0, 0.36, 0.203, 0.71, 0.04, steel);
-        box(u, 0, 0.4, 0.19, 0.685, 0.04, slate);
-        for (const side of sides) {
-          box(u + 0.1 * side, 0, 0.44, 0.003, 0.6, 0.07, gold, 1);
-          box(u, side * 0.33, 0.44, 0.14, 0.012, 0.08, ice, 0.87);
-          for (let j = -2; j <= 2; j++) box(u + 0.035 * j, side * 0.4, 0.47, 0.02, 0.031, 0.24, navy);
+      // Two rows of ten stands either side of the taxi lane.
+      box(0, 0, 0.2, 0.96, 0.05, 0.06, gold, 0.8);
+      for (const row of sides)
+        for (let i = 0; i < 10; i++) {
+          const u = (i - 4.5) * 0.096,
+            v = row * 0.27;
+          box(u, v, 0.27, 0.078, 0.3, 0.16, black);
+          box(u, v, 0.36, 0.072, 0.28, 0.04, steel);
+          box(u, v, 0.4, 0.066, 0.26, 0.04, slate);
+          for (const side of sides) box(u + 0.036 * side, v, 0.44, 0.003, 0.24, 0.07, gold, 1);
+          box(u, v - row * 0.125, 0.44, 0.05, 0.012, 0.08, ice, 0.87);
         }
-      }
       break;
     case 'shuttle': {
       box(0, 0, 0.19, 0.95, 0.69, 0.15, navy);
@@ -586,6 +621,19 @@ export function deckPlan(deck: Deck, only?: Room) {
     )
       continue;
     const { x, y, w, h } = r;
+    if (!only && r.fitting === 'bridge') {
+      // The bridge model stands inside its armored citadel at true size,
+      // so the plan draws only the low sill of the citadel around it.
+      b.box(x, y, 0.03, w + 0.3, h + 0.3, 0.26, inset);
+      b.box(x, y, 0.16, w + 0.1, h + 0.1, 0.045, floor);
+      for (const s of sides) {
+        b.box(x, y + s * (h / 2 + 0.09), 0.34, w + 0.3, 0.1, 0.36, steel);
+        b.box(x + s * (w / 2 + 0.09), y, 0.34, 0.1, h + 0.1, 0.36, steel);
+        b.box(x, y + s * (h / 2 + 0.09), 0.54, w + 0.3, 0.1, 0.05, color, 1);
+        b.box(x + s * (w / 2 + 0.09), y, 0.54, 0.1, h + 0.1, 0.05, color, 1);
+      }
+      continue;
+    }
     b.box(x, y, 0.03, w - 0.04, h - 0.04, 0.26, inset);
     b.box(x, y, 0.16, w - 0.45, h - 0.45, 0.045, floor);
     for (const s of sides) {

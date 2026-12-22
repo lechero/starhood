@@ -1,6 +1,7 @@
 import { Box3, Mesh, ShaderMaterial, Texture, Triangle, Vector3, type Object3D } from 'three';
 import { expect, it } from 'vitest';
 import type { Vec3 } from '../../lib/astro/kepler';
+import { bay } from './airframes';
 import { makeDrill } from './drill';
 import { outfit } from './fittings';
 import { makeFlightDeck } from './flight-deck';
@@ -153,26 +154,17 @@ function fixed(articulated: boolean) {
   return survey.parts;
 }
 
-// Already out of sight inside the armor at 5cef1f1: a fairing and a light
-// strip on each plasma cannon, and a collar on each stern tube.
-const hidden = [
-  'box at 99.0, -12.3, 0.8',
-  'box at 95.0, -13.8, 6.6',
-  'box at 99.0, 12.3, 0.8',
-  'box at 95.0, 13.8, 6.6',
-  'lathe at -111.3, -24.7, 0.0',
-  'lathe at -111.3, 24.7, 0.0',
-];
-
 it('leaves no exterior fitting adrift of the armor or swallowed by it', () => {
   const plain = fixed(false),
     articulated = fixed(true);
-  expect(articulated.length).toBeGreaterThan(1000);
+  expect(articulated.length).toBeGreaterThan(600);
   expect(plain.length).toBeGreaterThan(articulated.length);
-  expect(inspect(plain).adrift).toEqual([]);
-  expect(inspect(articulated)).toEqual({ adrift: [], swallowed: hidden });
+  expect(inspect(plain)).toEqual({ adrift: [], swallowed: [] });
+  expect(inspect(articulated)).toEqual({ adrift: [], swallowed: [] });
 });
 
+// The fighter bays are closed, so the Eagles on their stands and the gear
+// that holds them belong inside the armor. Everything else has to show.
 it('stands the guns, lifts and parked craft on fittings that reach the armor', () => {
   const material = new ShaderMaterial();
   const drill = makeDrill(new Texture(), material);
@@ -181,7 +173,15 @@ it('stands the guns, lifts and parked craft on fittings that reach the armor', (
   deck.update(securedFlights, 1);
   const moving = [...solids(drill.battery), ...solids(deck.root)];
   expect(moving.length).toBeGreaterThan(50);
-  expect(inspect([...fixed(true), ...moving])).toEqual({ adrift: [], swallowed: hidden });
+  const stowed = ({ box }: Part) => {
+    const c = box.getCenter(new Vector3());
+    return c.x > bay.aft && c.x < bay.fore && Math.abs(c.y) > bay.inner && Math.abs(c.y) < bay.outer && c.z < 2;
+  };
+  const hull = armor();
+  const inside = moving.filter(stowed);
+  expect(inside.filter((p) => p.name.includes('Eagle')).length).toBeGreaterThan(8);
+  for (const { name, points } of inside) expect(points.every(hull.inside), name).toBe(true);
+  expect(inspect([...fixed(true), ...moving.filter((p) => !stowed(p))])).toEqual({ adrift: [], swallowed: [] });
   drill.dispose();
   deck.dispose();
 });

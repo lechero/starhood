@@ -21,12 +21,12 @@ export const sources = {
   hull: [
     'Aurora technical details',
     site + 'aurora-technical-details/',
-    'The Explorer carries four quad railguns, sixteen smaller mounts, six torpedo tubes and a quad missile launcher.',
+    'The Explorer carries four quad rail guns behind doors in the hull, sixteen mini rail guns, six torpedo tubes and a quad missile launcher. Starhood adds two plasma cannons in the bow as a refit.',
   ],
   flight: [
     'Fighter alleys',
     site + 'community/frontiers-saga-ship-designs/question-fighter-alleys/',
-    'Eagles fold their wings for handling. Starhood represents the wing with eight aircraft and adds two Petrel utility shuttles.',
+    'Eagles fold their wings for handling. The two closed bays hold forty stands. Starhood flies eight of the wing and adds two Petrel utility shuttles.',
   ],
   deck: [
     'Aurora plans',
@@ -312,12 +312,12 @@ export const manifest = {
   ),
   eagles: spec(
     'Flight',
-    'Fighter elevators',
+    'Fighter lifts',
     'Port fighter bay',
     5,
     1,
     'flight',
-    'Moves fighters between rail and recovery deck. The lift and catapult cycle adds 24 PU.',
+    'Moves fighters between the bays, the launch tubes and the two recovery lifts. The lift and catapult cycle adds 24 PU.',
   ),
   petrels: spec(
     'Flight',

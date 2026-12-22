@@ -2,6 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { J2000 } from '../../../lib/astro/constants';
 import { ShipSession } from '../../ship-session';
 import { deckLoad, initialFlights } from '../sortie';
+import { apron } from '../airframes';
+import { domes } from '../fittings';
 import { driveOffsets, halfBeam } from '../shell';
 import { machinery, maintenanceGallery } from './engineering';
 import { highBay } from './cutaway';
@@ -95,15 +97,26 @@ const docked = { ...patrol, eagles: 8, leadEagle: true, secondEagle: true };
 it('fits every floor in the hull and keeps the upper islands separate', () => {
   for (const deck of decks) {
     for (const r of deck.rooms) {
+      // The apron stands in the open notch, outside the pressure hull.
+      if (r.name === 'Flight apron') {
+        expect(r.x - r.w / 2).toBeGreaterThanOrEqual(apron.aft);
+        expect(r.x + r.w / 2).toBeLessThanOrEqual(apron.fore);
+        expect(Math.abs(r.y) + r.h / 2).toBeLessThanOrEqual(apron.half);
+        continue;
+      }
       for (let j = 0; j <= 32; j++) {
         const edge = halfBeam(r.x + r.w * (j / 32 - 0.5), roomFloor(deck, r));
         expect(edge, deck.id + ' ' + r.name).toBeGreaterThan(Math.abs(r.y) + r.h / 2);
       }
     }
   }
-  expect(halfBeam(0, decks[0].z)).toBe(0);
-  expect(halfBeam(0, decks[1].z)).toBe(0);
-  expect(halfBeam(0, decks[3].z)).toBeGreaterThan(0);
+  // A and B decks stop at the waist, which lies below them, and resume aft.
+  for (const deck of [decks[0], decks[1]]) {
+    expect(halfBeam(18, deck.z)).toBe(0);
+    expect(halfBeam(60, deck.z)).toBeGreaterThan(0);
+    expect(halfBeam(-60, deck.z)).toBeGreaterThan(0);
+  }
+  expect(halfBeam(18, decks[3].z)).toBeGreaterThan(0);
 });
 it('lines up engineering with all four external drive nozzles and radiation domes', () => {
   const spaces = engineSpaces.map((s) => s.room);
@@ -113,14 +126,18 @@ it('lines up engineering with all four external drive nozzles and radiation dome
       .map((r) => r.y)
       .sort((a, b) => a - b),
   ).toEqual(driveOffsets);
-  expect(spaces.filter((r) => r.fitting === 'reactor').map((r) => [r.x, r.y])).toEqual(
-    expect.arrayContaining([
-      [-80, 8],
-      [-63, 8],
-      [-80, -8],
-      [-63, -8],
-    ]),
-  );
+  // A reactor stands under each of the four radiation domes.
+  const order = (a: number[], b: number[]) => a[0] - b[0] || a[1] - b[1];
+  const reactors = spaces
+    .filter((r) => r.fitting === 'reactor')
+    .map((r) => [r.x, r.y])
+    .sort(order);
+  const crowns = domes.map((d) => [d.x, d.y]).sort(order);
+  expect(reactors).toHaveLength(4);
+  for (const [i, [x, y]] of reactors.entries()) {
+    expect(x).toBeCloseTo(crowns[i][0], 6);
+    expect(y).toBeCloseTo(crowns[i][1], 6);
+  }
 });
 
 afterEach(() => vi.unstubAllGlobals());

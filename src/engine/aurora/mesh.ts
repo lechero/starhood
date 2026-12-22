@@ -21,7 +21,12 @@ export const pearl = 0xc3cfdd,
   ice = 0x79edff,
   white = 0xe7fbff,
   blue = 0x248eff,
-  red = 0xff473b;
+  red = 0xff473b,
+  // Gunmetal, light on the crown and darkening to the keel.
+  zinc = 0x818b98,
+  gunmetal = 0x626c79,
+  graphite = 0x474f5b,
+  iron = 0x2d343e;
 
 // Each patch shares normals internally. Separate patches give the edges
 // of the armor, deck and gun housings a hard crease in the same draw.
@@ -181,15 +186,20 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
       void main(){
         #ifdef CUTAWAY
         if(local.z>ceiling)discard;
-        if(flightSection&&local.z>2.65&&local.x>11.&&(
-           (abs(local.y)<9.6&&local.x<53.)||(abs(local.y)>9.7&&abs(local.y)<20.65&&local.x>36.&&local.x<93.)
-        ))discard;
+        // The figures below are those of interior/cutaway.ts and layout.ts.
+        if(flightSection){
+          float x=local.x,w=abs(local.y);
+          // Open the fighter bays and the hangar abaft the crown deck from
+          // above. A bay view, cut at B deck, keeps only the forebody.
+          if(local.z>.1&&x>40.7&&x<80.1&&((w>6.4&&w<16.4)||(w<6.4&&x>46.7&&x<63.)))discard;
+          if(ceiling<1.&&x<24.2)discard;
+        }
         if(openPanels){
           float x=local.x,w=abs(local.y);
-          // Remove the dorsal service covers while retaining the chine.
-          if(x>-114.&&x<-38.&&w<21.5&&local.z>-10.)discard;
-          if(x>33.&&x<52.6&&w<9.5&&local.z>3.38)discard;
-          if(x>61.&&x<81.&&w<9.&&local.z>9.)discard;
+          // Remove the plating over the plant down to the reactor hall and
+          // the drive deck, and over the flight level down to B deck.
+          if(x>-114.&&x<-40.5&&w<27.3&&local.z>(x<-91.?-5.05:-12.2))discard;
+          if(x>40.6&&local.z>.2&&((x<80.2&&w<16.5)||(x<82.6&&w<3.)))discard;
         }
         #endif
         vec3 v=normalize(eye), n=normalize(N);
@@ -226,7 +236,7 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
         #ifdef SHOW_REGISTRY
         vec2 uv=vec2(-(local.x+70.)*sign(local.y),20.9-abs(local.y));
         vec4 number=texture2D(registry,uv/vec2(37.,5.6)+.5);
-        base=mix(paint,number.rgb,number.a*step(13.,local.z)*step(17.,abs(local.y)));
+        base=mix(paint,number.rgb,number.a*step(9.,local.z)*step(17.6,abs(local.y)));
         #endif
         float metal=smoothstep(.03,.32,paint.r+paint.g);
         vec3 rgb=base*light*panel;

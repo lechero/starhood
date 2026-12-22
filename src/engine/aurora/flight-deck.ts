@@ -15,10 +15,10 @@ import type { Wing } from '../../lib/flight/aurora/grid';
 import { wingName } from '../capitals';
 import { eagleParts, makeEagle } from './eagles';
 import { deckFreight } from './pod-rack';
-import { landingMark } from './deck-markings';
+import { laneDoor, liftPlatform } from './deck-markings';
 import { makePetrel } from './petrel';
-import { launchTubes, sides } from './shell';
-import { bronze, gold, HullBuilder, ice, navy, silver, slate, steel } from './mesh';
+import { sides } from './shell';
+import { gold, HullBuilder, ice, slate } from './mesh';
 import {
   apronDeck,
   apronX,
@@ -30,7 +30,11 @@ import {
   fighterPadZ,
   fighterX,
   fighterY,
+  launchTubes,
+  lift as well,
+  liftTop,
   reserveX,
+  slot,
 } from './airframes';
 import type { Maneuver } from './flight-physics';
 import { eaglePose, liftDrop, localTime, petrelPose, ramp, type Flights } from './sortie';
@@ -42,75 +46,54 @@ function place(root: Group, p: Pose, scale: number) {
   root.scale.setScalar(scale);
 }
 
-function elevator(material: Material, side: number, lead: boolean) {
-  const root = new Group();
-  const x = fighterX(lead),
-    y = side * fighterY;
+// One recovery lift a side: a 25 m platform that closes the shaft when it
+// is up and carries an aircraft down to B deck.
+function recoveryLift(material: Material, side: number) {
   const b = new HullBuilder();
-  b.box(0, 0, -0.08, 8.94, 7.72, 0.34, steel);
-  b.box(0, 0, 0.082, 8.7, 7.6, 0.164, navy);
-  b.box(0, 0, 0.17, 6.69, 5.67, 0.02, slate);
-  for (const s of sides) {
-    b.box(0, s * 3.55, 0.22, 5, 0.21, 0.08, silver);
-    for (const a of sides) {
-      b.box(a * 3.74, s * 2.7, 0.204, 0.185, 1.3, 0.04, gold, 0.5);
-      b.box(a * 3.25, s * 3.34, 0.204, 1.15, 0.12, 0.04, gold, 0.5);
-    }
-    b.box(s * 3.14, 0, 0.192, 0.053, 5.65, 0.012, navy);
-  }
-  landingMark(b, 0, 0, 0.18, lead ? 2 : 1);
+  liftPlatform(b, side);
   const platform = new Mesh(b.geometry(), material);
-  root.add(platform);
-  const slot = launchTubes[lead ? 0 : 1];
-  // Capacitor banks light in sequence as the transfer rail reaches the bow.
+  platform.name = 'Lift ' + (side < 0 ? 1 : 2);
+  platform.position.set(well.x, side * well.y, liftTop);
+  return {
+    platform,
+    // The fraction of the way down to B deck.
+    update(lower: number) {
+      platform.position.z = liftTop - lower * (liftTop - fighterDeck);
+    },
+  };
+}
+
+// The door over one launch lane lies flush in the bow plating. It draws
+// aft under the deck before a shot and closes behind the aircraft.
+function slidingDoor(material: Material, side: number, lead: boolean) {
+  const root = new Group();
+  const tube = launchTubes[lead ? 0 : 1],
+    span = slot.fore - slot.aft;
+  const b = new HullBuilder();
+  laneDoor(b, side, lead);
+  const door = new Mesh(b.geometry(), material);
+  door.name = 'Lane door ' + (lead ? 'A' : 'B') + (side < 0 ? 1 : 2);
+  root.add(door);
+  // Capacitor banks light in sequence down the lane before the shot.
   const strip = new HullBuilder();
-  for (const s of sides) strip.box(0, s * 1.14, 0, 0.33, 0.62, 0.042, ice, 2.4);
+  strip.box(0, 0, 0, 0.6, 0.5, 0.05, ice, 2.4);
   const indicator = strip.geometry();
   const banks = Array.from({ length: 4 }, (_, i) => {
     const light = new Mesh(indicator, material);
-    light.position.set(slot.x - 0.56 - 0.86 * (3 - i), side * slot.y, slot.z + 1.739);
+    light.position.set(slot.aft + 1.4 + 1.7 * i, side * tube.y, tube.floor + 0.05);
     root.add(light);
     return light;
   });
-  const panels = sides.map((s) => {
-    const door = new HullBuilder(),
-      shield = new HullBuilder();
-    door.box(0, 0, 0, 0.13, 2.526, 3.8, steel);
-    door.box(0.072, s * 0.335, 0, 0.068, 1.56, 3.45, slate);
-    for (let i = 0; i < 5; i++) door.box(0.115, s * 0.335, (i - 2) * 0.608, 0.04, 1.37, 0.108, navy);
-    door.box(0.11, -s * 1.094, 0, 0.096, 0.163, 3.75, bronze);
-    door.box(0.17, -s * 1.094, 0, 0.028, 0.102, 2.2, ice, 1.2);
-    shield.box(0, 0, 0, 9.034, 3.95, 0.144, steel);
-    for (let i = 0; i < 6; i++) shield.box((i - 2.5) * 1.46, 0, 0.104, 1.38, 3.62, 0.06, slate);
-    shield.box(0, -s * 1.713, 0.162, 8.77, 0.143, 0.05, gold, 0.53);
-    const shutter = new Mesh(door.geometry(), material);
-    const hatch = new Mesh(shield.geometry(), material);
-    root.add(shutter, hatch);
-    return { s, shutter, hatch };
-  });
   return {
     root,
-    platform,
-    get offset() {
-      return platform.position.z - (fighterDeck - 0.18);
-    },
+    door,
     update(t: number) {
-      const lower = liftDrop(t) * (1 - ramp(t, 0.356, 0.481));
-      platform.position.set(x, y, fighterDeck - 0.18 - lower);
-      const sealed = ramp(t, 0.14, 0.187) * (1 - ramp(t, 0.283, 0.35));
-      const open = ramp(t, 0.24, 0.316) * (1 - ramp(t, 0.38, 0.454));
+      const open = ramp(t, 0.2, 0.28) * (1 - ramp(t, 0.42, 0.5));
+      door.position.set(-span * open, 0, -0.3 * ramp(open, 0, 0.15));
       for (const [i, lamp] of banks.entries()) {
-        const start = 0.258 + i * 0.02;
+        const start = 0.255 + i * 0.012;
         lamp.scale.x = ramp(t, start, start + 0.018) * (1 - ramp(t, start + 0.09, start + 0.114));
         lamp.visible = lamp.scale.x > 0.001;
-      }
-      for (const { s, hatch, shutter } of panels) {
-        hatch.visible = sealed > 0.0001;
-        hatch.position.set(x, y + s * (3.95 - 1.975 * sealed), 6.501);
-        hatch.scale.y = sealed;
-        shutter.visible = open < 0.9999;
-        shutter.position.set(slot.x + 0.28, side * slot.y + s * 0.8 * (1 + open), slot.z);
-        shutter.scale.set(1, (1.6 / 2.526) * (1 - open), 2.4 / 3.8);
       }
     },
   };
@@ -219,7 +202,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
       local: number,
       outbound: boolean,
       time: number,
-      { offset = 0, absent = false } = {},
+      { offset = 0, absent = false, clamp: holds = true } = {},
     ) => {
       const active = !absent && local > 0 && local < 1 && (outbound ? local < (shuttle ? 0.31 : 0.24) : local > 0.46);
       const lock = outbound ? 1 - ramp(local, 0, 0.052) : ramp(local, shuttle ? 0.904 : 0.956, 1);
@@ -232,7 +215,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
           y + sides[i] * (h * 0.427 - lock * (h * 0.427 - grip)),
           z + offset,
         );
-        clamp.visible = !absent && lock > 0.002;
+        clamp.visible = holds && !absent && lock > 0.002;
         clamp.scale.set(scale * 1.4, scale * 1.2, scale * lock * 1.7);
       }
       for (const [i, light] of guide.entries()) {
@@ -256,6 +239,13 @@ export function makeFlightDeck(material: Material, dot: Texture) {
       }
     };
   }
+  // Both Eagles of a side come home to the same lift, one after the other.
+  const lifts = sides.map((side) => {
+    const lift = recoveryLift(material, side);
+    const beacon = pad(well.x, side * well.y, liftTop + 0.012, 3.5, 3.4);
+    root.add(lift.platform);
+    return { ...lift, beacon, side };
+  });
   const fighters = sides.flatMap((side) =>
     [true, false].map((lead) => {
       const escort = makeEagle(parts, material);
@@ -267,16 +257,17 @@ export function makeFlightDeck(material: Material, dot: Texture) {
       spare.rig(1, 0);
       const fire = engines(escort.root);
       const lights = pad(fighterX(lead), side * fighterY, fighterDeck + 0.012, 4.7, 3.85);
-      const lift = elevator(material, side, lead);
-      root.add(escort.root, spare.root, lift.root);
-      return { escort, spare, lead, side, fire, lights, lift, airborne: false };
+      const lift = lifts[side < 0 ? 0 : 1];
+      const door = slidingDoor(material, side, lead);
+      root.add(escort.root, spare.root, door.root);
+      return { escort, spare, lead, side, fire, lights, lift, door, airborne: false };
     }),
   );
   const shuttles = sides.map((side) => {
     const ship = makePetrel(material);
     ship.root.name = side < 0 ? 'Petrel 01' : 'Petrel 02';
     const fire = engines(ship.root, ship.pods);
-    const lights = pad(apronX, side * apronY, apronDeck + 0.018, 8.3, 4.55, true);
+    const lights = pad(apronX, side * apronY, apronDeck + 0.018, 8.3, 4.2, true);
     root.add(ship.root);
     return { ship, side, fire, lights, airborne: false };
   });
@@ -313,20 +304,33 @@ export function makeFlightDeck(material: Material, dot: Texture) {
         }
         freight.get(side)?.show(count ?? 0);
       }
-      if (previousEagles !== eagles || previousVisibility !== visibility)
+      if (previousEagles !== eagles || previousVisibility !== visibility) {
+        for (const lift of lifts) {
+          // The lift serves whichever Eagle of its side is on it.
+          const pair = [false, true].map((second) => localTime(eagles, 'eagles', second));
+          lift.update(Math.max(...pair.map((t) => liftDrop(t, eagles.outbound))));
+          const t = pair[0] < 0.835 ? pair[0] : pair[1];
+          const p = eaglePose(lift.side, t === pair[0], t, eagles.outbound, wing);
+          lift.beacon(p, t, false, eagles.time, {
+            offset: lift.platform.position.z - liftTop,
+            absent: eagles.outbound || t >= 0.835,
+            clamp: false,
+          });
+        }
         for (const fighter of fighters) {
-          const { escort, lead, side, fire, lights, lift } = fighter;
+          const { escort, lead, side, fire, lights, door } = fighter;
           const t = localTime(eagles, 'eagles', !lead);
           const p = eaglePose(side, lead, t, eagles.outbound, wing);
-          lift.update(eagles.outbound ? t : 0);
-          const airborne = eagles.outbound ? ramp(t, 0.337, 0.5) : 1 - ramp(t, 0.58, 0.82);
+          door.update(eagles.outbound ? t : 0);
+          const airborne = eagles.outbound ? ramp(t, 0.34, 0.5) : 1 - ramp(t, 0.55, 0.72);
           fighter.airborne = airborne > 0;
           place(escort.root, p, deckScale(wing));
           escort.root.visible = !p.internal && (!fighter.airborne || visibility > 0);
           escort.rig(p.gear, p.spread);
           fire(p, eagles.time);
-          lights(p, t, eagles.outbound, eagles.time, { offset: lift.offset });
+          lights(p, t, eagles.outbound, eagles.time);
         }
+      }
       if (previousPetrels !== petrels || previousVisibility !== visibility || previousAway !== away)
         for (const shuttle of shuttles) {
           const { ship, side, fire, lights } = shuttle;

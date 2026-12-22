@@ -1,9 +1,20 @@
 import type { ShaderMaterial } from 'three';
 import type { Distribution } from '../../lib/flight/aurora/grid';
 import { engines, mains } from '../../lib/flight/aurora/manifest';
+import { fixtures, placed } from './canon';
+import { plasmaPorts } from './launchers';
+import { driveOffsets } from './profile';
 
 // The exterior shell and the exposed engine room share one coordinate
-// system. Only the illuminated insets in the relevant zone change color.
+// system. Only the illuminated insets in the relevant zone change color:
+// around the four domes, across the thrust ports and at the plasma collars.
+const [fore, aft] = fixtures.domes.map(placed),
+  [port] = plasmaPorts.filter((p) => p.side > 0),
+  [inner, outer] = driveOffsets.filter((y) => y > 0);
+const f = (n: number) => n.toFixed(2);
+const between = f((fore.x + aft.x) / 2),
+  // Halfway between the inner port's outer lip and the outer port's inner one.
+  lip = f((inner * 2 + outer - 5.1) / 2);
 export const plantLights = `
  uniform vec4 reactors;
  uniform vec4 drives;
@@ -11,14 +22,14 @@ export const plantLights = `
  void showPower(vec3 p,inout vec3 paint,inout float light) {
    if (light<=.1) return;
    float level=1.;
-   if(abs(p.y)<15. && p.x>=-87. && p.x<=-56.){
-     level=p.y>0. ? (p.x< -71.5 ? reactors.x : reactors.y)
-                  : (p.x< -71.5 ? reactors.w : reactors.z);
-   } else if(p.x<-90. && abs(p.z)<5. && abs(p.y)<21.5){
-     level=p.y>0. ? (p.y>11. ? drives.x : drives.y)
-                  : (p.y< -11. ? drives.w : drives.z);
+   if(abs(p.y)<${f(fore.y + 8)} && p.x>=${f(aft.x - 8)} && p.x<=${f(fore.x + 8)}){
+     level=p.y>0. ? (p.x< ${between} ? reactors.x : reactors.y)
+                  : (p.x< ${between} ? reactors.w : reactors.z);
+   } else if(p.x<-100. && abs(p.z)<3.2 && abs(p.y)<27.){
+     level=p.y>0. ? (p.y>${lip} ? drives.x : drives.y)
+                  : (p.y< -${lip} ? drives.w : drives.z);
    }
-   else if(p.x>91. && p.x<=110. && abs(abs(p.y)-15.)<3.6 && p.z>0. && p.z<6.8){
+   else if(p.x>${f(port.x - 5)} && p.x<=${f(port.x + 0.5)} && abs(abs(p.y)-${f(port.y)})<1.8 && abs(p.z-(${f(port.z)}))<1.8){
      level=plasmaPower;
    }
    if(level<.01){paint=vec3(.014,.028,.052); light=0.;}

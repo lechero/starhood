@@ -13,7 +13,19 @@ import {
   type Material,
   type Texture,
 } from 'three';
-import { cells, defenses, mountGeometry, muzzles, turrets, railSlope, plasmaPorts } from './fittings';
+import {
+  cells,
+  defenses,
+  miniScale,
+  mountGeometry,
+  muzzles,
+  quadScale,
+  turrets,
+  railSlope,
+  plasmaPorts,
+} from './fittings';
+import { cellRadius } from './launchers';
+import { sides } from './shell';
 import { canister, flakTemplate } from './flak';
 import { rangeEffects } from './range-effects';
 import {
@@ -38,20 +50,36 @@ export function makeDrill(dot: Texture, material: Material) {
   const quad = mountGeometry('quad'),
     mini = mountGeometry('defense'),
     lid = mountGeometry('cover');
-  const tube = mountGeometry('barrel');
+  const tube = mountGeometry('barrel'),
+    leaf = mountGeometry('leaf'),
+    cap = mountGeometry('cap');
+  // The bores of one quad gun share a reach. Their mean height is the axis
+  // the practice target rides.
+  const reach = muzzles[0][1],
+    axis = muzzles.reduce((sum, m) => sum + m[2], 0) / muzzles.length,
+    stowed = -1.65;
+  const bore = { reach: 4.06 * miniScale, height: 1.36 * miniScale };
   const effects = rangeEffects(dot, material);
   const createSpray = flakTemplate();
   let flak = false;
   let pattern: Pattern = 'Ripple';
-  const quads = turrets.map(({ x, y, side }, index) => {
+  const quads = turrets.map(({ x, y, z, side }, index) => {
     const bank = new Group();
     bank.name = 'Quad ' + (index + 1);
-    bank.position.set(x, y, 0);
+    bank.position.set(x, y, z + stowed);
     bank.scale.y = side;
     const turret = new Mesh(quad, material);
     bank.add(turret);
     battery.add(bank);
-    const shots = muzzles.map(([dx, reach, h], i) => {
+    // Two leaves close the tunnel over the stowed gun.
+    const doors = sides.map((s) => {
+      const door = new Mesh(leaf, material);
+      door.name = 'Hatch ' + (index + 1);
+      door.scale.y = s;
+      battery.add(door);
+      return door;
+    });
+    const shots = muzzles.map(([dx, , h], i) => {
       const muzzle = new Group(),
         slider = new Mesh(tube, material);
       slider.name = 'Rail ' + (index + 1) + ' · ' + (i + 1);
@@ -61,9 +89,9 @@ export function makeDrill(dot: Texture, material: Material) {
       const fire = effects.shot(muzzle, 0xffa43d, 'rail');
       let fan: ReturnType<typeof canister> | undefined;
       return (age: number) => {
-        const kick = 1.28 * ramp(age, 0, 0.026) * (1 - ramp(age, 0.026, 0.257));
+        const kick = 1.28 * quadScale * ramp(age, 0, 0.026) * (1 - ramp(age, 0.026, 0.257));
         slider.position.set(dx, reach - kick, h - kick * railSlope);
-        if (flak && !fan) fan = canister(muzzle, effects, dx, h - 9.25, createSpray);
+        if (flak && !fan) fan = canister(muzzle, effects, dx, h - axis, createSpray);
         fan?.(flak ? age : -2);
         fire(flak ? -1 : age, rail.travel, rail.reach, 0.46);
         return kick;
@@ -80,6 +108,12 @@ export function makeDrill(dot: Texture, material: Material) {
         0.29 *
         (ramp(time, 0, 0.4) - 2 * ramp(clock, 1.08, 1.54) + 2 * ramp(clock, 2.66, 3.12) - ramp(clock, 4.24, 4.72));
       bank.rotation.z = enabled ? angle : 0;
+      // The doors part, then the lift brings the gun up through the plating.
+      const raise = enabled ? ramp(time, 0, 0.36) * (1 - ramp(time, 5.5, 5.95)) : 0;
+      bank.visible = raise > 0.001;
+      bank.position.z = z + stowed * (1 - ramp(raise, 0.2, 1));
+      for (const [i, door] of doors.entries())
+        door.position.set(x, y + sides[i] * 0.8 * ramp(raise, 0, 0.3), z + 0.1);
       let kick = 0;
       shots.forEach((fire, i) => {
         kick = Math.max(kick, fire(enabled ? local - barrelDelay(i, pattern) : -1));
@@ -90,33 +124,34 @@ export function makeDrill(dot: Texture, material: Material) {
       if (!target.root.visible) return;
       // The target stays on the firing solution while the turret slews back.
       const bearing = cycle === 1 ? -0.29 : 0.29;
-      const d = (14 + rail.reach / Math.hypot(1, railSlope)) * side;
+      const d = (reach + rail.reach / Math.hypot(1, railSlope)) * side;
       const drift = Math.max(0, -hit - 0.4);
       target.root.position.set(
         x - d * Math.sin(bearing) + drift * 18,
         y + d * Math.cos(bearing),
-        9.25 + rail.reach * railSlope + drift * 8,
+        z + axis + rail.reach * railSlope + drift * 8,
       );
       target.root.rotation.z = bearing;
     };
   });
   const aimPoint = new Vector3();
-  const minis = defenses.map(({ x, y, z, side }, index) => {
+  const minis = defenses.map(({ x, y, z, side, rest }, index) => {
     const base = new Group();
     base.name = 'Mini ' + (index + 1);
-    base.position.set(x, y, z + 1.36);
+    base.position.set(x, y, z + bore.height);
+    base.rotation.z = rest;
     battery.add(base);
     const gun = new Mesh(mini, material);
     const nozzle = new Group();
-    gun.position.z = -1.36;
-    nozzle.position.set(4.06, 0, 0);
+    gun.position.z = -bore.height;
+    nozzle.position.set(bore.reach, 0, 0);
     nozzle.rotation.z = -Math.PI / 2;
     base.add(gun, nozzle);
     const fire = effects.shot(nozzle, 0x68eaff, 'pulse');
     const target = effects.target(battery, 2.52);
     return (time: number, docked: boolean, defense?: ShieldRun) => {
-      // The aft starboard mount also fires the defensive intercept in the shield range.
-      const threat = index === 2 && defense?.contacts.find((c) => c.intercepted && c.counter === 'pd');
+      // The aft starboard shoulder mount also fires the defensive intercept in the shield range.
+      const threat = index === 5 && defense?.contacts.find((c) => c.intercepted && c.counter === 'pd');
       if (defense && threat) {
         const age = defense.time - threat.time + point.travel;
         interceptPoint(threat.x, threat.bearing, aimPoint).sub(base.position);
@@ -124,7 +159,7 @@ export function makeDrill(dot: Texture, material: Material) {
         const yaw = Math.atan2(aimPoint.y, aimPoint.x);
         const pitch = Math.atan2(aimPoint.z, Math.hypot(aimPoint.x, aimPoint.y));
         base.rotation.set(0, -pitch * turn, yaw * turn, 'ZYX');
-        gun.position.x = age >= 0 ? -0.35 * (1 - ramp(age, 0, 0.13)) : 0;
+        gun.position.x = age >= 0 ? -0.35 * miniScale * (1 - ramp(age, 0, 0.13)) : 0;
         fire(age, point.travel, aimPoint.length() - nozzle.position.x, 0.63);
         target.update(-10, 0);
         return;
@@ -136,8 +171,9 @@ export function makeDrill(dot: Texture, material: Material) {
       const age = clock - point.period * sweep;
       const bearing = (i: number) => 1.4 + 0.42 * Math.sin(i + 0.4 * index);
       const aim = bearing(sweep) + (bearing(sweep + 1) - bearing(sweep)) * ramp(age, 0.42, 0.62);
-      base.rotation.z = enabled ? side * aim * ramp(time, 0, 0.37) * (1 - ramp(time, 5.61, 5.98)) : 0;
-      gun.position.x = enabled && age >= 0 ? -0.35 * (1 - ramp(age, 0, 0.13)) : 0;
+      const swing = enabled ? ramp(time, 0, 0.37) * (1 - ramp(time, 5.61, 5.98)) : 0;
+      base.rotation.z = rest + (side * aim - rest) * swing;
+      gun.position.x = enabled && age >= 0 ? -0.35 * miniScale * (1 - ramp(age, 0, 0.13)) : 0;
       fire(enabled ? age : -1, point.travel, point.reach, 0.47);
       const impact = age - point.travel;
       const next = impact > 0.18 && sweep < point.count - 1;
@@ -145,8 +181,8 @@ export function makeDrill(dot: Texture, material: Material) {
       target.update(enabled ? t : -10, 0.44, 0.18);
       if (!target.root.visible) return;
       const a = side * bearing(sweep + (next ? 1 : 0));
-      const d = 4.06 + point.reach + Math.max(0, -t) * 76;
-      target.root.position.set(x + d * Math.cos(a), y + d * Math.sin(a), z + 1.36 + Math.max(0, -t) * 12);
+      const d = bore.reach + point.reach + Math.max(0, -t) * 76;
+      target.root.position.set(x + d * Math.cos(a), y + d * Math.sin(a), z + bore.height + Math.max(0, -t) * 12);
       target.root.rotation.z = a - Math.PI / 2;
     };
   });
@@ -156,6 +192,11 @@ export function makeDrill(dot: Texture, material: Material) {
     gun.position.set(x, y, z);
     gun.rotation.z = -Math.PI / 2;
     battery.add(gun);
+    // The cap covers the bore until the collar charges.
+    const lid = new Mesh(cap, material);
+    lid.name = 'Plasma cap ' + (index + 1);
+    lid.position.set(x, y, z);
+    battery.add(lid);
     const fire = effects.shot(gun, 0x33dfff, 'plasma');
     const target = effects.target(gun, 5.6);
     const light = new MeshBasicMaterial({
@@ -174,6 +215,7 @@ export function makeDrill(dot: Texture, material: Material) {
     });
     return (time: number, docked: boolean) => {
       gun.visible = time >= 0 && (!docked || side < 0);
+      lid.visible = !gun.visible;
       if (!gun.visible) return;
       const t = time - plasmaStart(index, pattern);
       const cycle = Math.max(0, Math.min(plasma.count - 1, Math.floor((t + 0.69) / plasma.period)));
@@ -186,15 +228,15 @@ export function makeDrill(dot: Texture, material: Material) {
       for (const [j, band] of waves.entries()) {
         const u = ramp(age, -0.68 + j * 0.14, 0);
         band.visible = light.opacity > 0;
-        band.position.y = -8.5 + 8.65 * u + Math.max(0, age) * (22 + j * 11);
-        band.scale.setScalar(3.35 - u * 0.89 + Math.max(0, age) * (9 + j * 3));
+        band.position.y = -3.4 + 3.5 * u + Math.max(0, age) * (22 + j * 11);
+        band.scale.setScalar(1.5 - u * 0.4 + Math.max(0, age) * (9 + j * 3));
       }
     };
   });
   const covers = cells.map(({ x, y, z, side }, index) => {
     const cover = new Mesh(lid, material);
     cover.name = 'Cell ' + (index + 1);
-    cover.position.set(x, y + side * 1.7, z);
+    cover.position.set(x, y + side * cellRadius, z);
     cover.scale.y = side;
     battery.add(cover);
     return (time: number) => {

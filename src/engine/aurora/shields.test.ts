@@ -149,7 +149,7 @@ describe('Aurora defenses', () => {
     const material = auroraMaterial(),
       dot = new Texture();
     const drill = makeDrill(dot, material);
-    const gun = drill.battery.getObjectByName('Mini 3')!;
+    const gun = drill.battery.getObjectByName('Mini 6')!;
     const play = shieldRun(distribute(initialGrid()), 'Missile salvo');
     drill.update(undefined, true, { ...play, time: 1.13 });
     const site = play.contacts[0];

@@ -6,7 +6,7 @@ import { launchAt, type Exercise } from './exercise';
 import { lanes, roundState } from './ordnance-flight';
 import { shipOrbit } from '../ship-transit';
 import type { Wing } from '../../lib/flight/aurora/grid';
-import { apronY, fighterX, launchTubes, lengthM } from './airframes';
+import { apronX, apronY, launchTubes, lengthM, lift, liftTop } from './airframes';
 import { metresPerUnit } from './profile';
 import { ramp, leadPose, localTime, type Craft, type Flight } from './sortie';
 
@@ -40,7 +40,7 @@ export function flightCamera(
     polar = 0.92;
     distance = 274;
   } else if (shot === 'Deck') {
-    pivot.set(fighter ? 65 : 21, 0, fighter ? 10 : 9);
+    pivot.set(fighter ? 78 : apronX, 0, fighter ? 8 : 4);
     azimuth = fighter ? -0.22 : -0.81;
     polar = fighter ? 0.46 : 0.62;
     distance = fighter ? 76 : 43;
@@ -54,11 +54,11 @@ export function flightCamera(
     if (chase) polar += 0.13 * clear;
     distance = length * ((fighter ? 2.45 : 2.04) + 0.36 * clear);
     if (fighter && launch) {
-      // While the lift is sealed, look ahead to the opening shutter.
-      // Stay high enough for Chase to clear the roof of the sleeve.
+      // The Eagle rides the rail inside the closed bay, so watch the lane
+      // door open over the slot until the shot comes out of it.
       const tube = launchTubes[0];
-      const pan = ramp(t, 0.074, 0.177) * (1 - ramp(t, 0.227, 0.334));
-      const gate = ramp(t, 0.15, 0.278) * (1 - ramp(t, 0.331, 0.365));
+      const pan = 1 - ramp(t, 0.227, 0.334);
+      const gate = 1 - ramp(t, 0.331, 0.365);
       pivot.x += (tube.x - pose.x) * gate;
       pivot.y += (-tube.y - pose.y) * gate;
       pivot.z += (tube.z - pose.z) * gate + 7 * pan + (chase ? 1.6 : 0.5) * gate;
@@ -69,7 +69,13 @@ export function flightCamera(
     // Ease back to take in the last pair touching down.
     if (!launch) {
       const pair = ramp(t, 0.91, 1);
-      pivot.x -= fighter ? (fighterX(true) - fighterX(false)) * 0.5 * pair : 0;
+      if (fighter) {
+        // Stay over the lift while it takes the lead below, for the wingman.
+        const below = ramp(t, 0.72, 0.8);
+        pivot.x += (lift.x - pose.x) * below;
+        pivot.y += (-lift.y - pose.y) * below;
+        pivot.z += (liftTop + 0.6 - pose.z) * below;
+      }
       pivot.y += fighter ? 0 : apronY * pair;
       distance += pair * (fighter ? 12 : 14);
       polar -= 0.13 * pair;

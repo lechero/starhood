@@ -1,10 +1,14 @@
-import { gold, ice, silver, white, type HullBuilder } from './mesh';
+import type { Vec3 } from '../../lib/astro/kepler';
+import { launchTubes, lift, slot } from './airframes';
+import { gold, graphite, ice, navy, silver, steel, white, type HullBuilder } from './mesh';
+import { plating } from './shell';
 
 // Flush paint on each berth. Keep the centre bare for the landing shoes.
 // The two apron circles and four lift markings repeat on both sides.
-export function landingMark(b: HullBuilder, x: number, y: number, z: number, n: number, shuttle = false) {
+// Pass k to fit the whole mark to a smaller platform.
+export function landingMark(b: HullBuilder, x: number, y: number, z: number, n: number, shuttle = false, k = 1) {
   const size = shuttle ? 1.7 : 1;
-  const point = (u: number, v: number): [number, number, number] => [x + u * size, y + v, z + 0.006];
+  const point = (u: number, v: number): [number, number, number] => [x + u * size * k, y + v * k, z + 0.006];
   function bar(u: number, v: number, w: number, h: number, paint: number, glow = 0.25) {
     b.quad(point(u, v), point(u + w, v), point(u + w, v + h), point(u, v + h), paint, glow);
   }
@@ -47,4 +51,31 @@ export function landingMark(b: HullBuilder, x: number, y: number, z: number, n: 
     const [u, v, w, h] = strokes[i];
     bar(-2.9 + u, v - 0.38, w, h, white, 0.48);
   }
+}
+
+// The recovery lift's platform, drawn about its own centre for the moving
+// deck and in place for a ship that stands still.
+export function liftPlatform(b: HullBuilder, side: number, x = 0, y = 0, z = 0) {
+  const size = 2 * lift.half - 0.08;
+  b.box(x, y, z - 0.17, size, size, 0.34, steel);
+  b.box(x, y, z - 0.02, size - 0.24, size - 0.24, 0.05, navy);
+  for (const s of [-1, 1]) {
+    b.box(x, y + s * 1.72, z + 0.012, 2.9, 0.1, 0.02, silver);
+    for (const a of [-1, 1]) b.box(x + a * 1.78, y + s * 1.3, z + 0.012, 0.1, 0.7, 0.02, gold, 0.5);
+  }
+  landingMark(b, x + 0.15, y, z + 0.006, side < 0 ? 1 : 2, false, 0.6);
+}
+
+// The door over one launch lane, flush in the bow plating.
+export function laneDoor(b: HullBuilder, side: number, lead: boolean) {
+  const tube = launchTubes[lead ? 0 : 1],
+    middle = (slot.inner + slot.outer) / 2,
+    [inner, outer] = lead ? [slot.inner, middle] : [middle, slot.outer];
+  const rows = (lo: number, hi: number, proud: number) =>
+    Array.from({ length: 7 }, (_, i) => {
+      const x = slot.aft + ((slot.fore - slot.aft) * i) / 6;
+      return [lo, (lo + hi) / 2, hi].map((y): Vec3 => [x, side * y, plating(x, y) + proud]);
+    });
+  b.patch(rows(inner + 0.02, outer - 0.02, 0.04), graphite);
+  b.patch(rows(tube.y - 0.05, tube.y + 0.05, 0.06), gold, 0.5);
 }

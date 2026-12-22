@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { apronX, fighterX, fighterY, launchTubes } from './airframes';
+import { apronX, launchTubes, lift } from './airframes';
 import { aftSection, drawn, fitted, fixtures, outline, placed, spec, stationX, units } from './canon';
 import { cells, defenses, domes, turrets } from './fittings';
 import { metresPerUnit, section, stations } from './profile';
@@ -42,25 +42,23 @@ it('keeps the fitted stations on the traced mould line at the spec length and be
   expect(2 * Math.max(...table.map((s) => s[1])) * metresPerUnit).toBeCloseTo(spec.beam, 0);
 });
 
-// Fails until the station table follows the trace. At 5cef1f1 the hull is
-// 19 m RMS off in half beam, 27 m in crown and 15 m in keel.
-it.fails('follows the drawn mould line within 3 m RMS in half beam, crown and keel', () => {
+// Before the rebuild the hull was 19 m RMS off in half beam, 27 m in crown
+// and 15 m in keel.
+it('follows the drawn mould line within 3 m RMS in half beam, crown and keel', () => {
   for (const off of deviation().rms) expect(off).toBeLessThan(3);
 });
 
-// Fails until the transverse profile is less boxy above and less round
-// below. At 5cef1f1 it is up to 62 m too wide per side near the crown and
-// 42 m too narrow near the keel.
-it.fails('rounds the aft body like the drawn section, within 8 m at every height', () => {
+// Before the rebuild the section was up to 62 m too wide a side near the
+// crown and 42 m too narrow near the keel.
+it('rounds the aft body like the drawn section, within 8 m at every height', () => {
   const x = stationX(aftSection.fromBow);
   for (const [height, width] of aftSection.widths)
     expect(Math.abs(halfBeam(x, units(height)) - units(width)) * metresPerUnit, height + ' m').toBeLessThan(8);
 });
 
-// Fails until the fittings move to their drawn places. At 5cef1f1 all
-// twenty are off, the domes by 90 and 108 m, and there are two fighter
-// elevators a side where the drawing has one.
-it.fails('puts every fixture the drawing locates within 3 m of its place', () => {
+// Before the rebuild all twenty were off, the domes by 90 and 108 m, and
+// there were two fighter elevators a side where the drawing has one.
+it('puts every fixture the drawing locates within 3 m of its place', () => {
   type Point = { x: number; y: number };
   const starboard = (list: Point[]) => list.filter((p) => p.y > 0).sort((a, b) => b.x - a.x);
   const centre = (list: Point[]) => ({
@@ -73,7 +71,7 @@ it.fails('puts every fixture the drawing locates within 3 m of its place', () =>
     ['quad rail', starboard(turrets), fixtures.quadRails],
     ['mini rail', starboard(defenses), fixtures.miniRails],
     ['apron', [{ x: apronX, y: 0 }], [fixtures.apron]],
-    ['fighter elevator', [true, false].map((lead) => ({ x: fighterX(lead), y: fighterY })), [fixtures.elevators]],
+    ['recovery lift', [lift], [fixtures.elevators]],
     ['missile doors', [centre(cells)], [fixtures.missileDoors]],
     ['launch tubes', [centre(launchTubes)], [fixtures.launchTubes]],
   ];
