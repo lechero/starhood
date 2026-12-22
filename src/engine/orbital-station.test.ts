@@ -6,7 +6,11 @@ import { designFor, designs, facilitiesFor, facilityKey } from './facilities';
 import { Matrix4, Triangle, Vector3 } from 'three';
 import { explorerGeometry } from './aurora/fittings';
 import { metresPerUnit } from './aurora/shell';
-import { stationReference, stationGeometry } from './orbital-station';
+import { workboats } from './mining-shift';
+import { kestrelGeometry, mammothGeometry, miteGeometry } from './mining-vessels';
+import { approachPose, workboatMetresPerUnit, dockingOptions, stationPerspective } from './docking';
+import { enclosed } from '../lib/flight/ship-docking';
+import { stationGeometry } from './orbital-station';
 
 it('gives each orbital slot its own call sign and keeps the yard separate', () => {
   const names = sol.bodies
@@ -56,27 +60,69 @@ it('assigns independent station kits to the same berth on different bodies', () 
   expect(shapes.size).toBe(kits.size);
 });
 
-it('fits the entire Aurora envelope between the yard rails without intersecting the cranes or clamps', () => {
+it('measures working craft and pier lighters on the same station grid', () => {
+  for (const [type, shape] of [
+    ['Cutter', kestrelGeometry],
+    ['Hauler', mammothGeometry],
+    ['Tug', miteGeometry],
+  ] as const) {
+    const geometry = shape();
+    geometry.computeBoundingBox();
+    const length = geometry.boundingBox!.getSize(new Vector3()).x * workboatMetresPerUnit;
+    expect(Math.round(length), type).toBe(workboats[type].metres);
+    geometry.dispose();
+  }
+});
+
+it('keeps the terminal corridor in metres and the distant approach continuous', () => {
+  for (const gap of [0, 100, 1000, 4000]) expect(stationPerspective(gap)).toEqual({ scale: 1, gap });
+  expect(stationPerspective(4001).gap).toBeCloseTo(4001);
+  expect(stationPerspective(1e9).gap).toBeLessThan(14000);
+});
+
+it.each(['earth', 'moon', 'vesta'])('puts both arm contacts on the port rail at %s', (id) => {
+  const port = orbitalPort(id, 0);
+  const geometry = stationGeometry(port);
+  const pos = geometry.attributes.position;
+  const [a, b] = dockingOptions(port).map((berth) => approachPose(port, berth, 1));
+  expect(Math.abs(a.z - b.z)).toBeGreaterThan(300);
+  for (const pose of [a, b]) {
+    let contact = Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.abs(pos.getZ(i) - pose.z) < 10) contact = Math.min(contact, pos.getY(i));
+    }
+    expect(contact - pose.y).toBeCloseTo(22 * metresPerUnit);
+  }
+  geometry.dispose();
+});
+
+it('fits the entire Aurora envelope along both slip approaches and the drydock cradle', () => {
   const ship = explorerGeometry();
   ship.computeBoundingBox();
   const part = new Triangle();
   const yards = facilitiesFor('earth').filter((p) => ['foundry', 'shipyard', 'drydock'].includes(designFor(p)));
   expect(yards.length).toBeGreaterThanOrEqual(3);
   for (const port of yards) {
-    const { x, y, z, angle } = stationReference(port);
-    const pose = new Matrix4().makeRotationZ(angle).scale(new Vector3().setScalar(metresPerUnit)).setPosition(x, y, z);
-    const bounds = ship.boundingBox!.clone().applyMatrix4(pose);
-    const geometry = stationGeometry(port, true);
-    geometry.computeBoundingBox();
-    expect(geometry.boundingBox!.containsBox(bounds), port.name).toBe(true);
-    const pos = geometry.attributes.position;
-    for (let i = 0; i < pos.count; i += 3) {
-      part.a.fromBufferAttribute(pos, i);
-      part.b.fromBufferAttribute(pos, i + 1);
-      part.c.fromBufferAttribute(pos, i + 2);
-      if (bounds.intersectsTriangle(part)) throw Error(port.name + ' intersects the ship at face ' + i / 3);
+    for (const berth of dockingOptions(port).filter(enclosed)) {
+      const { x, y, z, angle } = approachPose(port, berth, 1);
+      const pose = new Matrix4()
+        .makeRotationZ(angle)
+        .scale(new Vector3().setScalar(metresPerUnit))
+        .setPosition(x, y, z);
+      const bounds = ship.boundingBox!.clone().applyMatrix4(pose);
+      const geometry = stationGeometry(port, berth);
+      geometry.computeBoundingBox();
+      expect(geometry.boundingBox!.containsBox(bounds), port.name).toBe(true);
+      bounds.max.y += approachPose(port, berth, 0).y - y;
+      const pos = geometry.attributes.position;
+      for (let i = 0; i < pos.count; i += 3) {
+        part.a.fromBufferAttribute(pos, i);
+        part.b.fromBufferAttribute(pos, i + 1);
+        part.c.fromBufferAttribute(pos, i + 2);
+        if (bounds.intersectsTriangle(part)) throw Error(port.name + ' intersects the ship at face ' + i / 3);
+      }
+      geometry.dispose();
     }
-    geometry.dispose();
   }
   ship.dispose();
 });

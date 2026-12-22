@@ -1,3 +1,4 @@
+import type { Berth, DockAssignments } from '../lib/flight/ship-docking';
 import { livingSol } from '../lib/world/system';
 import { mines } from '../lib/flight/ship-belt';
 import { TAU } from '../lib/astro/constants';
@@ -31,6 +32,7 @@ export function orbitalPort(id: string, slot: number | null) {
 export type Port = ReturnType<typeof orbitalPort>;
 export interface LocalStation {
   port: Port;
+  dock?: Berth;
   towardBody: Vec3;
   tangent: Vec3;
   offset: Vec3;
@@ -134,11 +136,12 @@ export class OrbitalPorts {
     };
   }
 
-  snapshot(s: ShipStatus) {
+  snapshot(s: ShipStatus, dockFor?: (port: Port) => Berth) {
     // A proposed replan must not replace the berth that is actually nearby.
     const flight = s.planning && !s.preview ? s.route[s.legIndex]?.course : s.course;
     const destination = s.course && this.station(s, s.course, orbitalPort(s.course.target, s.course.slot));
     const local = this.local(s, flight, s.preview || s.phase);
+    if (local && dockFor) local.dock = dockFor(local.port);
     const origin = s.course && this.origin(s.course);
     const departure =
       s.course && origin
@@ -163,4 +166,4 @@ export class OrbitalPorts {
   }
 }
 
-export type DeckStatus = ReturnType<OrbitalPorts['snapshot']>;
+export type DeckStatus = ReturnType<OrbitalPorts['snapshot']> & { docks?: DockAssignments; berth?: Port };

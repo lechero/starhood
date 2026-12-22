@@ -10,6 +10,7 @@ import {
   turnProfile,
 } from '../lib/flight/steering';
 import { playback, secondsAt } from '../lib/flight/playback';
+import { approachSeconds, enclosed } from '../lib/flight/ship-docking';
 import { PORT_SECONDS, portThrust, terminalTime, thrustAt } from '../lib/flight/terminal';
 import { portCue } from '../lib/flight/ship-playback';
 import type { LocalStation } from './ship-ports';
@@ -151,6 +152,40 @@ export function shipMotion(s: ShipStatus, flight: Course | null | undefined, ber
       pitch += (berthPitch - pitch) * dockFit;
       if (dockFit > 0) hullPose(heading, pitch, pose);
     }
+  }
+  // A transfer arm takes the port rail. A slip or repair cradle needs
+  // a stern-first approach along the same solved translation axis.
+  if (berth?.dock && enclosed(berth.dock) && dockFit > 0) {
+    const leaving = phase === 'accelerating';
+    const frame = leaving ? flight?.ports?.release : flight?.ports?.capture;
+    if (maneuvering && frame) {
+      // Hold the lane on its contact bearing through the full length of
+      // the rails. Start turning only once the stern is outside the yard.
+      berthYaw = Math.atan2(frame.outward[0], -frame.outward[1]);
+      berthPitch = Math.asin(Math.max(-1, Math.min(1, frame.tangent[2])));
+      const seconds = leaving ? t - flight.departure : flight.arrival - t;
+      const clearAt = approachSeconds(berth.dock);
+      const turn = turnProfile(unit((seconds - clearAt) / (PORT_SECONDS - clearAt)));
+      dockFit = 1 - turn.fraction;
+      const axis = leaving ? flight.outbound : flight.inbound;
+      const target = hullPose(
+        Math.atan2(axis[1], axis[0]),
+        Math.atan2(axis[2], Math.hypot(axis[0], axis[1])),
+        new Quaternion(),
+      );
+      hullPose(berthYaw, berthPitch, pose).multiply(new Quaternion().setFromAxisAngle(up, -Math.PI / 2));
+      const rotation = pose.clone().invert().multiply(target);
+      const torque = turn.torque * (rotation.w < 0 ? -1 : 1);
+      yawTorque = torque * rotation.z;
+      pitchTorque = -torque * rotation.y;
+      rollTorque = torque * rotation.x;
+      pose.slerp(target, turn.fraction);
+    } else {
+      pose.multiply(new Quaternion().setFromAxisAngle(up, (-Math.PI / 2) * dockFit));
+    }
+    const nose = forward.clone().applyQuaternion(pose);
+    heading = Math.atan2(nose.y, nose.x);
+    pitch = Math.atan2(nose.z, Math.hypot(nose.x, nose.y));
   }
   const acceleration = flight && s.burn > 0 ? thrustAt(flight, t) : ([0, 0, 0] as [number, number, number]);
   if (flight && s.burn > 0) {

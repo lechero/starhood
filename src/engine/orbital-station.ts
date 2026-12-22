@@ -16,8 +16,10 @@ import {
   TorusGeometry,
   Vector3,
 } from 'three';
+import type { Berth } from '../lib/flight/ship-docking';
 import { TAU } from '../lib/astro/constants';
-import { metresPerUnit } from './aurora/shell';
+import { armSpacing, axial, stationScale } from './docking';
+export { stationReference, stationScale } from './docking';
 import { makeMiningYard } from './mining-yard';
 import { miningBerth, shiftSeconds, type ShiftView } from './mining-shift';
 import { attachModules } from './station-modules';
@@ -36,30 +38,10 @@ const axis = new Vector3(0, 1, 0);
 
 const rimRadius = (port: Port) => (designFor(port) === 'habitat' ? 119 : designFor(port) === 'terminal' ? 144 : 100);
 
-// A 1,477 × 500 m Explorer needs room for tugs and work platforms.
-// Scale the construction grid in metres, keeping the capture fork fixed.
-export function stationScale(port: Port) {
-  if (hasModule(port, 'slips')) return 5.6;
-  if (hasModule(port, 'cradle')) return 5.15;
-  if (hasModule(port, 'wheel') || hasModule(port, 'containers')) return 4.65;
-  return 3.85;
-}
-const contact = 21;
-const axial = (y: number, scale: number) => contact + (y - contact) * scale;
-
-// The inspector can move the ship from the capture arm into an available
-// slip. Keep the stern clear of the service crossbeam and the aft beacon.
-export function stationReference(port: Port) {
-  const scale = stationScale(port);
-  if (hasModule(port, 'slips')) return { x: 124 * scale, y: axial(480, scale), z: 6 * scale, angle: Math.PI / 2 };
-  if (hasModule(port, 'cradle')) return { x: 0, y: axial(527, scale), z: 0, angle: Math.PI / 2 };
-  return { x: 0, y: 22 - 22 * metresPerUnit, z: 0, angle: 0 };
-}
-
 // Metres in the ship's local frame. The berth is at the origin, the docking
 // arm runs outboard from the port rail, and the wheel turns around +Y.
 // Bake the fittings into one vertex-coloured mesh, including the lights.
-export function stationGeometry(port: Port, reserveSlip = false) {
+export function stationGeometry(port: Port, reserveSlip: Berth | boolean = false, twinArms = true) {
   const pos: number[] = [],
     colors: number[] = [],
     lights: number[] = [];
@@ -110,20 +92,26 @@ export function stationGeometry(port: Port, reserveSlip = false) {
     geometry.dispose();
   }
 
-  // Telescoping collars, paired transfer pipes and a striped capture fork.
-  barrel(0, 115, 0, 8, 186, graphite);
-  for (let j = 0; j < 7; j++) {
-    const y = 38 + 20 * j;
-    barrel(0, y, 0, 10, 16, j % 2 ? blue : silver);
-    barrel(0, y - 8, 0, 10.8, 2, j === 0 ? ice : trim, j === 0 ? 1 : 0);
+  function fork() {
+    // Telescoping collars, paired transfer pipes and a striped capture fork.
+    barrel(0, 115, 0, 8, 186, graphite);
+    for (let j = 0; j < 7; j++) {
+      const y = 38 + 20 * j;
+      barrel(0, y, 0, 10, 16, j % 2 ? blue : silver);
+      barrel(0, y - 8, 0, 10.8, 2, j === 0 ? ice : trim, j === 0 ? 1 : 0);
+    }
+    for (const s of [-1, 1]) {
+      barrel(s * 13, 112, 0, 2.4, 158, blue);
+      box(s * 14, 40, 0, 9, 38, 13, white);
+      box(s * 14, 28, 0, 10, 6, 14, trim);
+      box(s * 14, 33, 7, 5, 10, 1, ice, 0, 1.8);
+      for (let i = 0; i < 6; i++) box(s * 15, 60 + i * 20, 0, 4, 4, 8, silver);
+    }
   }
-  for (const s of [-1, 1]) {
-    barrel(s * 13, 112, 0, 2.4, 158, blue);
-    box(s * 14, 40, 0, 9, 38, 13, white);
-    box(s * 14, 28, 0, 10, 6, 14, trim);
-    box(s * 14, 33, 7, 5, 10, 1, ice, 0, 1.8);
-    for (let i = 0; i < 6; i++) box(s * 15, 60 + i * 20, 0, 4, 4, 8, silver);
-  }
+  fork();
+  const secondStart = pos.length;
+  if (twinArms) fork();
+  const secondEnd = pos.length;
   barrel(0, 229, 0, 33, 136, graphite);
   for (let i = 0; i < 6; i++) {
     const y = 174 + 22 * i;
@@ -173,7 +161,7 @@ export function stationGeometry(port: Port, reserveSlip = false) {
   } else {
     box(0, center - 23, ring / 2, 15, 12, ring, blue);
   }
-  attachModules(port, ring, { box, hoop, barrel }, reserveSlip);
+  attachModules(port, ring, { box, hoop, barrel }, reserveSlip === true ? 'slip-2' : reserveSlip || undefined);
 
   // Mineral terminals have a twin gantry, removable ore bins and two
   // loader booms behind the wheel, clear of the approach corridor.
@@ -260,8 +248,6 @@ export function stationGeometry(port: Port, reserveSlip = false) {
       }
     }
   }
-  cube.dispose();
-  cylinder.dispose();
   const metres = stationScale(port);
   for (let i = 0; i < pos.length; i += 3) {
     const y = pos[i + 1];
@@ -269,7 +255,22 @@ export function stationGeometry(port: Port, reserveSlip = false) {
     pos[i] *= taper;
     pos[i + 1] = axial(y, metres);
     pos[i + 2] *= taper;
+    if (i >= secondStart && i < secondEnd) pos[i + 2] -= armSpacing;
   }
+  // Twin cross-members are built directly in metres so every station
+  // has the same clearance between the two transfer arms.
+  if (twinArms)
+    for (const y of [145, 178]) {
+      const joint = axial(y, metres);
+      box(0, joint, -armSpacing / 2, 54, 46, armSpacing, graphite);
+      box(0, joint, -armSpacing, 106, 88, 98, trim);
+      for (const sign of [-1, 1]) {
+        box(sign * 28, joint, -armSpacing / 2, 8, 24, armSpacing, silver);
+        for (let j = 1; j < 6; j++) box(sign * 33, joint, (-armSpacing * j) / 6, 3, 11, 25, ice, 0, 1.6);
+      }
+    }
+  cube.dispose();
+  cylinder.dispose();
   const mesh = new BufferGeometry();
   mesh.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   mesh.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
@@ -278,7 +279,7 @@ export function stationGeometry(port: Port, reserveSlip = false) {
   return mesh;
 }
 
-export function makeStation() {
+export function makeStation({ twinArms = false } = {}) {
   const sunlight = new Vector3();
   const material = new ShaderMaterial({
     side: DoubleSide,
@@ -343,7 +344,7 @@ export function makeStation() {
   return {
     mesh,
     sunlight,
-    show(port: Port, compare = false) {
+    show(port: Port, berth?: Berth) {
       if (port.name !== callSign) {
         callSign = port.name;
         label.fillStyle = '#0c1926';
@@ -359,15 +360,15 @@ export function makeStation() {
         sign.scale.setScalar(scale);
         sign.position.set(0, axial(188, scale), rimRadius(port) * scale);
       }
-      const reserveSlip = compare && hasModule(port, 'slips');
-      const key = facilityKey(port) + (reserveSlip ? '/aurora' : '');
+      const reserveSlip = berth === 'slip-1' || berth === 'slip-2' ? berth : false;
+      const key = facilityKey(port) + (reserveSlip ? '/' + reserveSlip : '');
       if (key === current) return;
       mesh.geometry.dispose();
-      mesh.geometry = stationGeometry(port, reserveSlip);
+      mesh.geometry = stationGeometry(port, reserveSlip, twinArms);
       mesh.name = port.name;
       yard?.dispose();
-      const berth = miningBerth(port);
-      yard = berth ? makeMiningYard(berth, stationScale(port)) : undefined;
+      const mine = miningBerth(port);
+      yard = mine ? makeMiningYard(mine, stationScale(port)) : undefined;
       if (yard) mesh.add(yard.root);
       current = key;
     },

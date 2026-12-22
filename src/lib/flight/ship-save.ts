@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { berths, type DockAssignments } from './ship-docking';
 import { gridSchema, type Grid } from './aurora/grid';
 import { livingSol } from '../world/system';
 import { flightSystem, shipSite, beltSite } from './ship-belt';
@@ -55,6 +56,7 @@ const transfer = v.pipe(
 const schema = v.pipe(
   v.object({
     version: v.literal(1),
+    docks: v.optional(v.record(v.string(), v.picklist(berths))),
     mining: v.optional(miningSchema),
     // The original single-Petrel save has no shared hold.
     freight: v.optional(
@@ -135,11 +137,13 @@ export function saveShip(
   systems?: Grid,
   fleet?: Fleet,
   jobs?: Jobs,
+  docks?: DockAssignments,
 ) {
   const { target, drive, longCoast } = settings;
   const { elapsed, rate, paused } = ship.clock;
   return JSON.stringify({
     version: 1,
+    docks,
     mining,
     systems,
     fleet,

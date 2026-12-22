@@ -171,7 +171,7 @@ export function maneuverJets(ship: Group, engines: number[]) {
   const drives = new Group();
   for (const y of engines) {
     const exhaust = new Mesh(plume, main);
-    exhaust.position.set(-120, y, 0);
+    exhaust.position.set(-118, y, 0);
     exhaust.rotation.z = Math.PI / 2;
     exhaust.frustumCulled = false;
     drives.add(exhaust);

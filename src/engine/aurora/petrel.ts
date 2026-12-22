@@ -131,9 +131,26 @@ export function petrelGeometry() {
       [x + w, s * y + 0.073, z],
       [x - w, s * y + 0.073, z],
     ];
-    b.loft([fin(0.87, -3.96, 1.29, 1.04), fin(2.15, -5.24, 0.631, 1.55)], slate);
-    b.loft([fin(2.15, -5.24, 0.631, 1.55), fin(2.427, -5.54, 0.48, 1.66)], rescue);
-    b.box(-5.43, s * 1.67, 2.45, 0.51, 0.168, 0.058, s < 0 ? ice : red, 1.65);
+    // Outboard shoulders leave the entire dorsal cargo rail clear.
+    b.loft([fin(0.59, -3.96, 1.29, 1.22), fin(1.46, -4.74, 0.98, 1.73), fin(2.15, -5.24, 0.631, 1.93)], slate);
+    b.loft([fin(2.15, -5.24, 0.631, 1.93), fin(2.427, -5.54, 0.48, 2.02)], rescue);
+    b.box(-5.43, s * 2.02, 2.45, 0.51, 0.168, 0.058, s < 0 ? ice : red, 1.65);
+    b.box(-3.87, s * 1.28, 0.78, 1.88, 0.46, 0.44, steel);
+    // Recessed belly vents, handrails and cargo tie-downs.
+    for (let j = 0; j < 5; j++) {
+      const x = -3.76 + 0.49 * j;
+      b.box(x, s * 1.5, -0.63, 0.38, 0.08, 0.42, slate);
+      b.box(x, s * 1.55, -0.63, 0.22, 0.06, 0.31, navy);
+    }
+    for (let j = 0; j < 4; j++) {
+      const x = -3.26 + 1.54 * j;
+      b.box(x, s * 0.94, 1.33, 0.41, 0.39, 0.16, steel);
+      b.box(x, s * 0.94, 1.42, 0.24, 0.11, 0.058, gold, 0.55);
+    }
+    for (const edge of [-1, 1]) {
+      b.box(0.78 + edge * 0.59, s * 1.617, 0.08, 0.055, 0.074, 1.31, gold);
+      b.box(0.78 + edge * 0.59, s * 1.617, 0.73, 0.085, 0.1, 0.13, ice, 1.5);
+    }
     b.box(-1.06, s * 1.6, 0.043, 2.67, 0.536, 0.42, steel);
     b.box(-0.87, s * 1.74, 0.307, 0.81, 0.39, 0.123, gold);
     b.box(-4.85, s * 0.92, -0.716, 0.77, 0.13, 0.148, gold);

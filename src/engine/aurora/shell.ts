@@ -82,6 +82,7 @@ const profile = [
 // Intersect the actual armor profile with a horizontal cut. Above the
 // waist, the fore and aft islands have no connecting floor.
 export function halfBeam(x: number, z: number) {
+  if (x < stations[0][0] || x > 118) return 0;
   const f = section(x);
   if (z > f.top || z < f.bottom) return 0;
   const v = (z - f.belt) / (z > f.belt ? f.top - f.belt : f.belt - f.bottom);
@@ -97,14 +98,16 @@ export function halfBeam(x: number, z: number) {
 
 const tones = [pearl, pearl, silver, slate, black, silver, steel, navy, bronze, steel, slate, navy, steel];
 export const sides = [-1, 1];
-export { launchTubes } from './sortie';
+export { launchTubes } from './airframes';
 export const driveOffsets = [-16.5, -5.5, 5.5, 16.5];
 
 export function skin(b: HullBuilder, symbol = false) {
   const frames = stations.flatMap(([x], i) => {
     if (!i) return [section(x)];
     const start = stations[i - 1][0],
-      n = symbol ? 1 : Math.ceil((x - start) / 1.8);
+      // Spend subdivisions on the tight bow and forward step.
+      spacing = x > 88 || (x >= 30 && x <= 37) ? 1.8 : 2.85,
+      n = symbol ? 1 : Math.ceil((x - start) / spacing);
     return Array.from({ length: n }, (_, k) => section(start + ((x - start) * (k + 1)) / n));
   });
   for (const s of sides) {
@@ -167,22 +170,26 @@ export function skin(b: HullBuilder, symbol = false) {
       [-111, -42],
       [36, 109],
     ]) {
-      stripe(a, c, 0.816, 0.67, 0.003, -0.024, ice, 1.25);
+      stripe(a, c, 0.816, 0.67, 0.003, -0.011, ice, 1.25);
+      stripe(a, c, 0.833, 0.515, 0.006, -0.009, bronze, 0.47);
       stripe(a, c, 0.92, 0.418, 0.028, -0.076, pearl);
       stripe(a, c, 0.968, 0.277, 0.01, -0.047, bronze);
       for (let x = a + 2, k = 0; x < c - 2; x += 2.25, k++) {
         if (k % 7 === 0) continue;
         stripe(
           x,
-          x + 1.35,
+          x + 1.26,
           0.819,
           0.605,
           0.006,
-          -0.047,
+          -0.023,
           k % 5 === 1 ? gold : k % 4 === 0 ? steel : ice,
           k % 4 === 0 ? 0 : 1.55,
         );
-        if (k % 6 !== 0) stripe(x, x + 1.12, 1.004, 0.084, 0, -0.041, k % 3 ? white : ice, 0.85);
+        if (k % 6 !== 0) {
+          stripe(x + 0.12, x + 0.78, 0.827, 0.557, 0.004, -0.02, k % 4 ? ice : gold, 1.1);
+          stripe(x, x + 0.84, 1, 0.084, 0, -0.025, k % 3 ? white : ice, 0.85);
+        }
       }
     }
     for (const x of [-92, -46, 40, 73]) {
@@ -195,6 +202,13 @@ export function skin(b: HullBuilder, symbol = false) {
     stripe(37, 89, 0.28, 1.012, 0.012, 0, gold, 0.32);
     stripe(89, 106, 0.2, 1.014, 0.12, 0, steel);
     stripe(90, 104, 0.224, 1.021, 0.03, 0, ice, 1.1);
+    // Paired dark shoulders and a split gold flash follow the forebody.
+    stripe(77, 104, 0.384, 1.006, 0.15, -0.012, slate);
+    stripe(78, 99, 0.405, 1.011, 0.031, -0.003, bronze);
+    for (let i = 0; i < 9; i++) {
+      const x = 78.3 + i * 1.07;
+      stripe(x, x + 0.69, 0.462, 1.01, 0.052, -0.005, i % 4 ? silver : ice, i % 4 ? 0 : 1);
+    }
     // Recessed radiator channels down the curved drive housing.
     for (const u of [0.405, 0.635]) {
       stripe(-101, -35, u, u < 0.5 ? 1.006 : 0.973, 0.034, u < 0.5 ? 0 : -0.013, slate);

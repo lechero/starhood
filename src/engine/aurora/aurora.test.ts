@@ -1,11 +1,22 @@
-import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, ShaderMaterial, Texture, Vector3 } from 'three';
+import {
+  Box3,
+  DoubleSide,
+  Mesh,
+  MeshBasicMaterial,
+  Raycaster,
+  ShaderMaterial,
+  Texture,
+  Vector3,
+  type Object3D,
+} from 'three';
 import { expect, it } from 'vitest';
 import { training, weapons, drillDuration, drillReport, patterns } from './exercise';
 import { trajectory, launchAt, flightTime, projectile } from './ordnance';
 import { makeDrill } from './drill';
 import { parse, safeParse } from 'valibot';
 import { gridSchema, initialGrid } from '../../lib/flight/aurora/grid';
-import { interceptorGeometry } from './interceptors';
+import { fighters } from '../capitals';
+import { apronDeck, deckScale, fighterDeck, fighterPadZ, shuttlePadZ } from './airframes';
 import { eagleGeometry } from './eagles';
 import { makeFlightDeck } from './flight-deck';
 import { petrelGeometry } from './petrel';
@@ -28,7 +39,13 @@ import { explorerGeometry, explorerSymbol, muzzles, turrets } from './fittings';
 import { driveOffsets, launchTubes, metresPerUnit, section, sides } from './shell';
 
 it('keeps the Explorer silhouette and scale across the flight and chart meshes', () => {
-  expect(236 * metresPerUnit).toBeCloseTo(1477);
+  for (const hull of [explorerGeometry(), explorerGeometry(true), explorerSymbol()]) {
+    hull.computeBoundingBox();
+    const size = hull.boundingBox!.getSize(new Vector3()).multiplyScalar(metresPerUnit);
+    expect(size.x).toBeCloseTo(1477, 2);
+    expect(size.y).toBeCloseTo(500, 2);
+    hull.dispose();
+  }
   expect(2 * section(-66).w * metresPerUnit).toBeCloseTo(500, -1);
   expect(section(12).w).toBeLessThan(section(65).w);
   expect(driveOffsets).toHaveLength(4);
@@ -66,18 +83,87 @@ it('loads pre-refit saves with Eagles and keeps the larger Falcon out of the tub
   deck.dispose();
 });
 
-it.each(['corinari', 'takaran'] as const)(
-  'fits the fixed wings of the %s through the open launch shutters',
-  (model) => {
-    const geometry = interceptorGeometry(model);
-    geometry.computeBoundingBox();
-    const { min, max } = geometry.boundingBox!;
-    expect(Math.max(-min.y, max.y) * 0.52).toBeLessThan(2.48);
-    expect(Math.max(-min.z, max.z) * 0.52).toBeLessThan(1.89);
-    expect((max.x - min.x) * 0.52).toBeLessThan(8.94);
-    geometry.dispose();
-  },
-);
+// Only measure solid geometry, excluding billboards, exhaust and lights.
+function airframeBounds(object: Object3D) {
+  const box = new Box3();
+  object.updateWorldMatrix(true, true);
+  object.traverseVisible((child) => {
+    if (!(child instanceof Mesh) || child.material.transparent) return;
+    const points = child.geometry.attributes.position;
+    for (let i = 0; i < points.count; i++)
+      box.expandByPoint(new Vector3().fromBufferAttribute(points, i).applyMatrix4(child.matrixWorld));
+  });
+  return box;
+}
+
+it('holds catalog length through refits, launch and recovery, with the feet on the metal', () => {
+  const deck = makeFlightDeck(new ShaderMaterial(), new Texture());
+  for (const type of ['eagle', 'corinari', 'takaran'] as const) {
+    const length = fighters.find((f) => f.hull === type)!.span;
+    deck.update(securedFlights, 1, type);
+    for (const { escort, spare } of deck.fighters)
+      for (const craft of [escort, spare]) {
+        const box = airframeBounds(craft.root);
+        expect((box.max.x - box.min.x) * metresPerUnit).toBeCloseTo(length, 4);
+        expect(box.min.z).toBeCloseTo(fighterDeck, 5);
+      }
+    for (const outbound of [false, true]) {
+      const flight = { outbound, time: 4.8, paused: true };
+      deck.update({ ...securedFlights, eagles: flight }, 0.6, type);
+      for (const { escort } of deck.fighters) expect(escort.root.scale.x).toBeCloseTo(deckScale(type), 6);
+    }
+  }
+  for (const { ship } of deck.shuttles) {
+    const box = airframeBounds(ship.root);
+    expect((box.max.x - box.min.x) * metresPerUnit).toBeCloseTo(42, 4);
+    expect(box.min.z).toBeCloseTo(apronDeck, 5);
+  }
+  deck.dispose();
+});
+
+it.each(['eagle', 'corinari', 'takaran'] as const)('clears the open launch sleeve with the %s rigged', (type) => {
+  const deck = makeFlightDeck(new ShaderMaterial(), new Texture());
+  for (const lead of [true, false]) {
+    const tube = launchTubes[lead ? 0 : 1];
+    const time = 0.352 * 9 + (lead ? 0 : 2);
+    deck.update({ ...securedFlights, eagles: { outbound: true, time, paused: false } }, 1, type);
+    for (const fighter of deck.fighters.filter((f) => f.lead === lead)) {
+      const box = airframeBounds(fighter.escort.root);
+      expect(box.min.x).toBeLessThan(tube.x);
+      expect(box.max.x).toBeGreaterThan(tube.x);
+      expect(box.min.y).toBeGreaterThan(fighter.side * tube.y - 1.5);
+      expect(box.max.y).toBeLessThan(fighter.side * tube.y + 1.5);
+      expect(box.min.z).toBeGreaterThan(tube.z - 1.2);
+      expect(box.max.z).toBeLessThan(tube.z + 1.2);
+    }
+  }
+  deck.dispose();
+});
+
+it('opens the four shutters before release and seals them behind the departing fighters', () => {
+  const material = new MeshBasicMaterial({ side: DoubleSide });
+  const vessel = new Mesh(explorerGeometry(), material);
+  const deck = makeFlightDeck(material, new Texture());
+  const probe = new Raycaster();
+  for (const { lift, side, lead } of deck.fighters) {
+    const tube = launchTubes[lead ? 0 : 1];
+    // Aim back through the sleeve. The ray should reach the bulkhead
+    // four units aft of the lip only once the shutters are fully open.
+    for (const t of [0, 0.32, 0.37, 0.46]) {
+      lift.update(t);
+      lift.root.updateMatrixWorld(true);
+      for (const dy of [-1.25, 0.5, 1.25]) {
+        probe.set(new Vector3(tube.x + 5, side * tube.y + dy, tube.z), new Vector3(-1, 0, 0));
+        const first = probe.intersectObjects([vessel, lift.root], true).find((hit) => hit.object.visible)!;
+        if (t === 0 || t === 0.46) expect(first.distance).toBeLessThan(5);
+        else expect(first.distance).toBeCloseTo(9, 4);
+      }
+    }
+  }
+  deck.dispose();
+  vessel.geometry.dispose();
+  material.dispose();
+});
 
 it('leaves both fighter alleys open all the way to the parking pads', () => {
   const vessel = new Mesh(explorerGeometry(), new MeshBasicMaterial({ side: DoubleSide }));
@@ -128,12 +214,12 @@ it('keeps all eight Eagles clear and synchronizes the lifts, gear and chart visi
         }
       if (outbound && i < 72) {
         const { escort, lift } = deck.fighters[0];
-        expect(escort.root.position.z - lift.platform.position.z).toBeCloseTo(1);
+        expect(escort.root.position.z - 1.575 * escort.root.scale.z).toBeCloseTo(lift.platform.position.z + 0.18);
       }
     }
     expect(ships.filter((s) => s.position.z < 8)).toHaveLength(outbound ? 4 : 8);
   }
-  expect(separation).toBeGreaterThan(8 * 2 * 0.52);
+  expect(separation * metresPerUnit).toBeGreaterThan(2 * 23);
   deck.update(flights, 0);
   expect(ships.filter((s) => s.visible)).toHaveLength(4);
   deck.dispose();
@@ -154,7 +240,8 @@ it('stages the Petrels clear of the turrets and lands both on the same gear cont
           expect(p.y).toBeCloseTo(side * 5.8);
           expect(p.x).toBeCloseTo(21.3);
           expect(p.gear).toBeGreaterThan(0.88);
-          expect(p.z - 1.868 + 0.895 * (1 - p.gear)).toBeGreaterThanOrEqual(3.68);
+          const feet = p.z - (1.868 - 0.895 * (1 - p.gear)) * deckScale('petrel');
+          expect(feet).toBeGreaterThanOrEqual(apronDeck - 1e-6);
         }
       }
   }
@@ -242,10 +329,10 @@ it('permits launches only at a berth and renders all ten craft on deck in transi
   deck.update(initialFlights(), 1);
   deck.update(securedFlights, 1);
   for (const { escort, spare } of deck.fighters) {
-    expect(escort.root.position.z).toBeCloseTo(7.6);
-    expect(spare.root.position.z).toBeCloseTo(7.6);
+    expect(escort.root.position.z).toBeCloseTo(fighterPadZ('eagle'));
+    expect(spare.root.position.z).toBeCloseTo(fighterPadZ('eagle'));
   }
-  for (const { ship } of deck.shuttles) expect(ship.root.position.z).toBeCloseTo(5.558);
+  for (const { ship } of deck.shuttles) expect(ship.root.position.z).toBeCloseTo(shuttlePadZ);
   deck.dispose();
 });
 

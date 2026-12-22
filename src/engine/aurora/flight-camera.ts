@@ -5,9 +5,12 @@ import { fieldPoint } from './shield-field';
 import type { Exercise } from './exercise';
 import { trajectory, launchAt } from './ordnance';
 import { shipOrbit } from '../ship-transit';
-import { ramp, eaglePose, petrelPose, localTime, type Craft, type Flight } from './sortie';
+import type { Wing } from '../../lib/flight/aurora/grid';
+import { apronY, fighterX, launchTubes, lengthM } from './airframes';
+import { metresPerUnit } from './profile';
+import { ramp, leadPose, localTime, type Craft, type Flight } from './sortie';
 
-export type Shot = 'Track' | 'Deck' | 'Wide';
+export type Shot = 'Track' | 'Chase' | 'Deck' | 'Wide';
 export type Watch = { craft: Craft; shot: Shot; input: OrbitInput };
 const pivot = new Vector3();
 
@@ -21,56 +24,54 @@ export function flightCamera(
   w: number,
   h: number,
   dt: number,
+  wing: Wing = 'eagle',
 ) {
   const { input, craft, shot } = watch;
   const moving = input.update(dt);
   const t = localTime(flight, craft);
   const fighter = craft === 'eagles';
   const launch = flight.outbound;
-  const clear = launch ? ramp(t, 0.19, 0.46) : 1 - ramp(t, 0.45, 0.745);
+  const clear = launch ? ramp(t, 0.312, 0.467) : 1 - ramp(t, 0.45, 0.745);
   let azimuth: number, polar: number, distance: number;
   if (shot === 'Wide') {
-    pivot.set(10, 0, 9);
-    azimuth = -0.58;
+    pivot.set(0, 0, 0);
+    azimuth = -0.43;
     polar = 0.92;
-    distance = 245;
+    distance = 274;
   } else if (shot === 'Deck') {
-    pivot.set(fighter ? 66 : 21, 0, 12);
-    azimuth = fighter ? -0.38 : -0.81;
-    polar = 0.63;
-    distance = fighter ? 103 : 60;
+    pivot.set(fighter ? 65 : 21, 0, fighter ? 10 : 9);
+    azimuth = fighter ? -0.22 : -0.81;
+    polar = fighter ? 0.46 : 0.62;
+    distance = fighter ? 76 : 43;
   } else {
-    const pose = fighter ? eaglePose(-1, true, t, launch) : petrelPose(-1, t, launch);
-    pivot.set(pose.x, pose.y, pose.z + 0.43);
-    if (fighter) {
-      const pan = launch ? ramp(t, 0.068, 0.185) * (1 - ramp(t, 0.257, 0.41)) : 0;
-      // Travel down the spine toward the tube while the transfer is enclosed.
-      if (launch && t > 0.135 && t < 0.28) {
-        const lead = ramp(t, 0.135, 0.28);
-        pivot.x = 51.85 + 37.15 * lead;
-        pivot.y = -15.4 + 2.9 * lead;
-      }
-      pivot.z += 6.8 * pan;
-      azimuth = (launch ? 0.79 : -0.64) + (launch ? 0.39 : 1.55) * clear;
-      polar = 0.49 + 0.82 * clear;
-      distance = 16 + pan * 26 + 6 * clear;
-      if (!launch) {
-        polar += 0.195 * ramp(t, 0.69, 0.76) * (1 - ramp(t, 0.84, 0.945));
-        azimuth -= 0.52 * ramp(t, 0.21, 0.56) * (1 - ramp(t, 0.63, 0.94));
-      }
-    } else {
-      azimuth = -0.77 + clear * (launch ? -0.21 : 1.68);
-      polar = 0.657 + 0.624 * clear;
-      distance = 21.5 + clear * 4;
-      if (!launch) polar += 0.28 * ramp(t, 0.29, 0.492) * (1 - ramp(t, 0.535, 0.735));
+    const pose = leadPose(craft, flight, wing);
+    const length = lengthM[fighter ? wing : 'petrel'] / metresPerUnit;
+    const chase = shot === 'Chase';
+    pivot.set(pose.x, pose.y, pose.z + 0.05 * length);
+    azimuth = chase ? pose.yaw - 1.31 : (launch ? 0.54 : -0.57) + (launch ? 0.49 : 1.3) * clear;
+    polar = (fighter ? 0.39 : 0.68) + (fighter ? 0.83 : 0.51) * clear;
+    if (chase) polar += 0.13 * clear;
+    distance = length * ((fighter ? 2.45 : 2.04) + 0.36 * clear);
+    if (fighter && launch) {
+      // While the lift is sealed, look ahead to the opening shutter.
+      // Stay high enough for Chase to clear the roof of the sleeve.
+      const tube = launchTubes[0];
+      const pan = ramp(t, 0.074, 0.177) * (1 - ramp(t, 0.227, 0.334));
+      const gate = ramp(t, 0.15, 0.278) * (1 - ramp(t, 0.331, 0.365));
+      pivot.x += (tube.x - pose.x) * gate;
+      pivot.y += (-tube.y - pose.y) * gate;
+      pivot.z += (tube.z - pose.z) * gate + 7 * pan + (chase ? 1.6 : 0.5) * gate;
+      distance += 23 * pan + (chase ? 6 : 3) * gate;
+      azimuth += (chase ? 0.44 : 0.66) * gate;
+      polar += (chase ? 0 : 0.53) * gate;
     }
     // Ease back to take in the last pair touching down.
     if (!launch) {
-      const pair = ramp(t, 0.88, 1);
-      pivot.x -= fighter ? 4.925 * pair : 0;
-      pivot.y += fighter ? 0 : 5.8 * pair;
-      distance += pair * (fighter ? 9 : 10);
-      polar -= 0.12 * pair;
+      const pair = ramp(t, 0.91, 1);
+      pivot.x -= fighter ? (fighterX(true) - fighterX(false)) * 0.5 * pair : 0;
+      pivot.y += fighter ? 0 : apronY * pair;
+      distance += pair * (fighter ? 12 : 14);
+      polar -= 0.13 * pair;
     }
   }
   shipOrbit(
@@ -80,7 +81,7 @@ export function flightCamera(
   );
   camera.quaternion.premultiply(hull);
   // Fit the action in portrait and keep clear of the transport controls.
-  const fit = Math.max(1, ((shot === 'Track' ? 0.78 : 1.25) * h) / w, h < 540 ? 1.32 : 1);
+  const fit = Math.max(1, ((shot === 'Track' || shot === 'Chase' ? 0.71 : 1.15) * h) / w, h < 540 ? 1.32 : 1);
   camera.setViewOffset(w, h, 0, Math.min(h * 0.065, 58), w, h);
   camera.position
     .set(0, 0, (distance * fit * input.distance) / 360)

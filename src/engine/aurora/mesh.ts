@@ -213,6 +213,13 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
         float bevel=1.-smoothstep(0.,.04+.48*aa,abs(seam-.14));
         float detail=1.-smoothstep(.23,1.45,aa);
         float panel=1.+detail*((id-.5)*.26-.50*line+.16*bevel);
+        // Fine inset service plates appear only in close views.
+        vec2 tile=st*vec2(.53,1.08);
+        tile.x+=floor(tile.y)*.37;
+        vec2 inset=abs(fract(tile)-.5);
+        float fine=1.-smoothstep(.035,.48,aa);
+        float recess=smoothstep(.43,.49,max(inset.x,inset.y));
+        panel*=1.+fine*((hash(floor(tile))-.5)*.105-.13*recess);
         // Keep the glass on the reactor domes clear of armor seams.
         panel=mix(panel,1.,step(.5,emissive));
         vec3 base=paint;
@@ -225,6 +232,9 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
         vec3 rgb=base*light*panel;
         rgb+=mix(.035,1.,metal)*(vec3(1.,.88,.7)*(.30*pow(spec,12.)+.65*pow(spec,84.))
           +vec3(.07,.38,.82)*pow(blue,10.)+vec3(.24,.47,.77)*edge);
+        // Grazing reflection on blue glass.
+        float glass=step(.24,paint.b)*step(paint.r*2.7,paint.b)*step(emissive,.6);
+        rgb+=glass*(vec3(.11,.47,.74)*edge+vec3(.04,.18,.32)*pow(sky,5.));
         rgb+=paint*emissive;
         #ifdef SHOW_REGISTRY
         // Burn a ragged contact patch into the existing plating. Hot

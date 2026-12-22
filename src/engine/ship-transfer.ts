@@ -24,9 +24,9 @@ type Box = Omit<MapHit, 'id'>;
 type Orientation = { angle: number; polar: number; radius: number };
 type Point = { x: number; y: number };
 
-// A short arc behind each world in its parent frame. Anchor the arc
-// to the same ephemeris fix that owns the textured sphere and tap target.
-export function orbitArc(site: DeckStatus['bodies'][number], s: DeckStatus) {
+// Use a trailing arc on the local instruments or a closed orbit in Course.
+// Both start at the ephemeris fix used for the textured globe and tap target.
+export function orbitArc(site: DeckStatus['bodies'][number], s: DeckStatus, full = false) {
   if (!site.body.orbit) return [];
   const el = elementsAt(site.body.orbit, s.jd);
   const x: Vec3 = [0, 0, 0],
@@ -38,9 +38,11 @@ export function orbitArc(site: DeckStatus['bodies'][number], s: DeckStatus) {
   pointAtE(el, x, y, start, now, 0);
   const anchor = subtract(site.position, s.state.position);
   const points = [anchor];
-  for (let i = 1; i <= 36; i++) {
+  const steps = full ? 240 : 36;
+  const interval = full ? (2 * Math.PI) / steps : 1 / 48;
+  for (let i = 1; i <= steps; i++) {
     const p: Vec3 = [0, 0, 0];
-    pointAtE(el, x, y, start - i / 48, p, 0);
+    pointAtE(el, x, y, start - i * interval, p, 0);
     for (let j = 0; j < 3; j++) p[j] = anchor[j] + (p[j] - now[j]);
     points.push(p);
   }

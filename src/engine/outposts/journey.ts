@@ -16,6 +16,7 @@ import { durationOf, approachAt, liftSeconds, type Freight, type Stop } from '..
 import { petrels, sister, type Fleet, type Petrel } from '../../lib/flight/ship-dispatch';
 import { makeAurora } from '../aurora';
 import { securedFlights } from '../aurora/sortie';
+import { petrelMetres } from '../aurora/airframes';
 import { metresPerUnit } from '../aurora/profile';
 import { shipOrbit } from '../ship-transit';
 import type { OrbitInput } from '../camera';
@@ -89,8 +90,8 @@ function landingDust(dot: Texture) {
           r = 3 + u * (16 + (i % 27));
         positions.setXYZ(
           i,
-          -5 + r * Math.cos(angle),
-          (i % 2 ? 14 : -14) + r * Math.sin(angle),
+          -0.86 * petrelMetres + r * Math.cos(angle),
+          (i % 2 ? 1 : -1) * 2.236 * petrelMetres + r * Math.sin(angle),
           1 - contact + 4 * u * (1 - u) * (i % 8),
         );
       }
@@ -120,7 +121,7 @@ export function createJourney(dot: Texture) {
     const shuttle = lead.ship.root,
       rig = cargoRig(),
       group = new Group();
-    shuttle.scale.setScalar(metresPerUnit);
+    shuttle.scale.setScalar(petrelMetres);
     shuttle.position.setScalar(0);
     shuttle.traverse((m) => {
       if (m instanceof Mesh && !m.material.transparent) m.castShadow = true;
@@ -136,15 +137,14 @@ export function createJourney(dot: Texture) {
     const contact = gearHeight + altitude;
     const { rig, lead, shuttle } = craft;
     const { rails } = rig;
-    const slip = ramp(t, liftSeconds, approachAt);
-    shuttle.rotation.set(pose.bank, cruise ? -0.1 + 0.2 * slip : -pose.pitch, pose.yaw, 'ZYX');
+    shuttle.rotation.set(pose.bank, -pose.pitch, pose.yaw, 'ZYX');
     lead.ship.rig(pose.gear, pose.tilt);
-    for (const burn of lead.thrust) burn(pose.thrust * (1 - 0.28 * pose.tilt), t);
+    lead.fire(pose, t);
     rails.quaternion.copy(shuttle.quaternion);
-    const lock = 1 - ramp(pose.thrust, 0, 0.34);
+    const lock = 1 - ramp(altitude, 0, 0.5);
     for (const c of rig.clamps) {
       c.body.visible = !!current && !cruise;
-      c.body.position.set(c.x * metresPerUnit - x, c.side * (13 - 5.22 * lock) - y, -contact);
+      c.body.position.set(c.x * petrelMetres - x, c.side * (13 - (13 - 1.24 * petrelMetres) * lock) - y, -contact);
     }
     rig.drone.visible = false;
     const count = f.cargo?.pods ?? 0;
@@ -181,10 +181,14 @@ export function createJourney(dot: Texture) {
   ) => {
     const f = fleet.shuttles[id];
     const pose = routePose(f, id);
-    const { lead, group } = ships[id];
+    const peer = sister(id),
+      other = fleet.shuttles[peer],
+      paired = ships[peer],
+      near = routePose(other, peer);
+    const { group } = ships[id];
     group.visible = true;
     group.position.setScalar(0);
-    const { at, x, y, altitude, cruise, t, landing, clear } = pose;
+    const { at, x, y, altitude, cruise, t, clear } = pose;
     const order = f.job?.order;
     const changing = order?.kind === 'load' || order?.kind === 'sell';
     const pad = berth(at, id);
@@ -204,20 +208,20 @@ export function createJourney(dot: Texture) {
     carrier.ship.visible = at === 'aurora' && !cruise;
     if (carrier.ship.visible) {
       carrier.ship.position.copy(offset);
-      lead.lights(
-        {
-          x: pad.x / metresPerUnit,
-          y: pad.y / metresPerUnit,
-          z: (contact + pad.z) / metresPerUnit,
-          yaw: 0,
-          pitch: 0,
-          bank: 0,
-        },
-        landing ? Math.min(1, (t - approachAt) / 10) : Math.min(1, t / liftSeconds),
-        !!order && !landing,
-        t,
-        true,
-      );
+      // Both sets of shoes and guide lights belong to Aurora, even
+      // when their airframes have moved into separate local frames.
+      for (const k of petrels) {
+        const route = k === id ? pose : near;
+        const base = berth('aurora', k);
+        const point = {
+          x: (base.x + route.x) / metresPerUnit,
+          y: (base.y + route.y) / metresPerUnit,
+          z: (base.z + gearHeight + route.altitude) / metresPerUnit,
+        };
+        ships[k].lead.lights(point, route.landing ? 1 - route.u : route.u, !route.landing, route.t, {
+          absent: route.at !== 'aurora' || route.cruise,
+        });
+      }
     }
     if (model) {
       model.root.visible = !cruise;
@@ -228,10 +232,6 @@ export function createJourney(dot: Texture) {
     dust.update(t, contact, current && !atPort(at) ? pose.thrust * (1 - ramp(altitude, 0, 23)) : 0);
     const slip = ramp(t, liftSeconds, approachAt);
     animate(ships[id], f, pose);
-    const peer = sister(id),
-      other = fleet.shuttles[peer],
-      paired = ships[peer],
-      near = routePose(other, peer);
     paired.group.visible = !cruise && !near.cruise && at === near.at;
     if (paired.group.visible) {
       const base = berth(near.at, peer);
@@ -254,7 +254,7 @@ export function createJourney(dot: Texture) {
           ? 0.35
           : 0.67 - 1.3 * hoist + 0.62 * away - 2.57 * slip + 1.95 * arrive - 0.41 * homePad;
     const polar = shot === 2 ? 0.61 : 0.97 - 0.25 * hoist + 0.34 * away - 0.34 * arrive - 0.32 * homePad;
-    const range = shot === 2 ? 358 : shot === 1 ? 126 : 155 - 8 * hoist + 66 * clear - 49 * Math.sin(Math.PI * slip);
+    const range = shot === 2 ? 358 : shot === 1 ? 82 : 94 + 33 * hoist + 42 * clear - 31 * Math.sin(Math.PI * slip);
     const fit = Math.max(1, 1.04 / camera.aspect);
     shipOrbit(az + input.azimuth, Math.max(0.09, Math.min(1.48, polar + input.polar - Math.PI / 2)), camera.quaternion);
     target.set(0, 10 * hoist, 1 + 7 * hoist);

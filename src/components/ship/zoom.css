@@ -249,3 +249,32 @@
   .sd[data-tactical] .sd-zoom .sd-projection {flex-wrap:wrap;}
   .sd[data-tactical] .sd-projection button:first-child {flex-basis:100%;}
 }
+
+/* Course stays on the flight renderer. The plot, orbit input and labels
+   share the unobscured rectangle between the bridge and the console. */
+.sd[data-course]:not([data-focus]) .sd-window .sd-scope { inset:0; height:100%; }
+.sd .sd-course-controls .sd-projection button[aria-pressed=true] { color:var(--cyan); background:#19374b; }
+.sd .sd-course-controls .sd-projection button { white-space:nowrap; }
+@media (min-width:951px) and (min-height:601px) {
+  .sd[data-course]:not([data-focus]) .sd-window { top:calc(var(--pad) + 115px); bottom:calc(var(--bottom) + var(--pad) + 116px); }
+  .sd .sd-course-controls.sd-zoom { width:min(518px, 100vw - var(--nav) - 60px); }
+}
+@media (max-width:950px) and (min-height:601px), (max-width:499px) {
+  .sd[data-course]:not([data-focus]) .sd-window { top:var(--strip); bottom:calc(var(--tools) + 90px); }
+  .sd .sd-zoom.sd-course-controls .sd-projection { padding-left:2px; gap:1px; }
+  .sd .sd-zoom.sd-course-controls .sd-projection button { padding-inline:4px; }
+}
+@media (max-width:400px) {
+  .sd .sd-zoom.sd-course-controls { gap:2px; }
+  .sd .sd-zoom.sd-course-controls > button { width:27px; }
+  .sd .sd-zoom.sd-course-controls .sd-projection button { padding-inline:2px; font-size:11px; }
+}
+@media (max-height:600px) and (min-width:500px) {
+  .sd .sd-zoom.sd-course-controls .sd-projection { flex-wrap:wrap; }
+  .sd .sd-zoom.sd-course-controls .sd-projection button { padding-inline:3px; font-size:11px; }
+}
+.sd .sd-course-links { position:absolute; left:0; bottom:calc(100% + 6px); }
+.sd .sd-course-links button { width:auto; background:#12283c; white-space:nowrap; padding-inline:10px; }
+.sd .sd-course-links button:not(:focus-visible) {
+  position:absolute; clip-path:inset(50%); pointer-events:none; width:1px; min-height:1px; height:1px; padding:0;
+}

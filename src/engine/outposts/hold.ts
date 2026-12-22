@@ -9,7 +9,7 @@ import {
 } from '../../lib/flight/ship-freight';
 import { callSign, petrels, type Fleet, type Petrel } from '../../lib/flight/ship-dispatch';
 import { makePetrel } from '../aurora/petrel';
-import { metresPerUnit } from '../aurora/profile';
+import { petrelMetres } from '../aurora/airframes';
 import { podX, rackHeight } from '../aurora/pod-rack';
 import { cargoRig } from './apron';
 import { ramp } from './catalog';
@@ -22,7 +22,7 @@ const slot = (i: number): XYZ => [
   (Math.floor(i / rowLength) - 1.5) * 18,
   4.7,
 ];
-const rack = (id: Petrel, i: number): XYZ => [podX(i), apronY(id), gearHeight + rackHeight];
+const rack = (id: Petrel, i: number): XYZ => [podX(i), apronY(id), gearHeight + 0.14 + rackHeight];
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 function arc(a: XYZ, b: XYZ, u: number, height: number): XYZ {
   if (u <= 0) return a;
@@ -163,11 +163,12 @@ export function cargoBay() {
     ship.root.traverse((m) => {
       if (m instanceof Mesh) m.castShadow = true;
     });
-    ship.root.scale.setScalar(metresPerUnit);
-    ship.root.position.set(0, apronY(id), gearHeight);
+    ship.root.scale.setScalar(petrelMetres);
+    ship.root.position.set(0, apronY(id), gearHeight + 0.14);
     ship.rig(1, 0);
     rig.rails.position.copy(ship.root.position);
-    for (const c of rig.clamps) c.body.position.set(c.x * metresPerUnit, apronY(id) + c.side * 7.78, 0);
+    for (const c of rig.clamps)
+      c.body.position.set(c.x * petrelMetres, apronY(id) + c.side * 1.24 * petrelMetres, 0.14);
     root.add(ship.root, rig.rails, rig.root);
     return { ship, rig };
   });

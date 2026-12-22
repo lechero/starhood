@@ -1,3 +1,4 @@
+import type { Berth } from '../lib/flight/ship-docking';
 import type { Port } from './ship-ports';
 import { hasModule } from './facilities';
 
@@ -29,7 +30,7 @@ const sides = [-1, 1];
 
 // The first 150 grid units are reserved for the common capture boom. Industrial
 // add-ons run away from the visitor along the local +Y service spine.
-export function attachModules(port: Port, ring: number, { box, barrel, hoop }: Tools, reserveSlip = false) {
+export function attachModules(port: Port, ring: number, { box, barrel, hoop }: Tools, reserveSlip?: Berth) {
   const accent = port.color;
   if (hasModule(port, 'wards')) {
     // Radial isolation wards with a clear approach to each rescue capsule.
@@ -109,7 +110,7 @@ export function attachModules(port: Port, ring: number, { box, barrel, hoop }: T
           box(x + 21 * s, y, 40, 16, 9, 5, ice, 0, 1.53);
         }
       }
-      if (reserveSlip && s === 1) continue;
+      if (reserveSlip === (s < 0 ? 'slip-1' : 'slip-2')) continue;
       box(x, 471, 0, 34, 272, 23, dark);
       for (let j = 0; j < (s < 0 ? 8 : 4); j++) {
         const y = 355 + j * 30;

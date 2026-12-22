@@ -32,9 +32,15 @@ export function eagleGeometry(airframeOnly = false) {
     ],
     navy,
   );
-  b.loft([body(0.1, 0, 1.59, 0.66, 0.1), body(1.7, 0, 1.88, 0.75, 0.16), body(3.4, 0, 1.39, 0.51, 0.19)], ice);
+  b.loft([body(0.1, 0, 1.59, 0.66, 0.1), body(1.7, 0, 1.88, 0.75, 0.16), body(3.4, 0, 1.39, 0.51, 0.19)], 0x187eb5);
   for (const s of sides) {
     const y = s * 1.72;
+    // A divided canopy with a bright horizon line and a swept nose flash.
+    b.quad([0.14, 0, 1.71], [1.71, 0, 2.06], [1.71, s * 0.38, 2.06], [0.14, s * 0.31, 1.71], 0x53cafa);
+    b.quad([1.74, 0, 2.06], [3.38, 0, 1.6], [3.38, s * 0.26, 1.6], [1.74, s * 0.38, 2.06], 0x0e527c);
+    b.quad([1.84, 0, 2.04], [2.01, 0, 2], [2.01, s * 0.38, 2], [1.84, s * 0.4, 2.04], ice, 0.66);
+    b.quad([4.3, s * 0.24, 0.58], [7.6, s * 0.03, 0.18], [6.8, s * 0.14, 0.28], [4.3, s * 0.49, 0.58], gold);
+    b.box(-1.41, s * 0.52, 1, 1.69, 0.24, 0.12, steel);
     b.loft([body(-5.84, y, 0, 0.82, 0.83), body(-3, y, 0, 1.18, 1.04), body(2, y, 0, 0.61, 0.52)], silver, navy);
     b.box(-3, y, 1, 2.4, 0.86, 0.21, gold);
     b.lathe(
@@ -130,6 +136,14 @@ function wingPanel(b: HullBuilder, s: number) {
   for (let i = 0; i < 5; i++) {
     const y = s * (3.28 + i * 0.38);
     b.box(-3.27 - 0.18 * i, y, 0.263, 0.93, 0.21, 0.064, i === 0 ? slate : silver);
+  }
+  // Hot leading edge, control-surface gap and paired recognition chevrons.
+  b.quad([0.52, s * 4, 0.28], [-3.34, s * 6.6, 0.35], [-3.64, s * 6.6, 0.35], [0.1, s * 4, 0.28], slate);
+  b.quad([-4.29, s * 3.2, 0.27], [-5.28, s * 6.41, 0.36], [-5.13, s * 6.41, 0.36], [-4.16, s * 3.2, 0.27], navy);
+  for (const x of [-3.57, -2.91]) {
+    const mark = (u: number, v: number): Vec3 => [x + u, s * v, 0.382 + (v - 4.6) * 0.04];
+    b.quad(mark(0, 4.65), mark(0.39, 5.08), mark(0.12, 5.08), mark(-0.27, 4.65), white);
+    b.quad(mark(0.39, 5.08), mark(0, 5.51), mark(-0.27, 5.51), mark(0.12, 5.08), white);
   }
   b.box(-3.5, s * 6.6, 0.24, 4.24, 0.42, 0.49, navy);
   b.box(-1.35, s * 6.6, 0.24, 0.44, 0.42, 0.5, s > 0 ? red : ice, 2);

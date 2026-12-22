@@ -50,14 +50,14 @@ Ryk Brown introduces the experimental ship in [*Aurora: CV-01*](https://www.good
 | --- | --- |
 | [Official technical drawing](https://frontierssaga.com/aurora-technical-details/) | The hull follows the proportions of the 1,477 m vessel with a 500 m beam, a low forebody, four reactor domes and four stern drives. The armament includes four quad and sixteen mini railguns, four forward and two aft torpedo tubes, and a quad missile launcher. |
 | [Brown on the hull and weapon placement](https://frontierssaga.com/community/frontiers-saga-ship-designs/great-idea/) | A rounded belly and narrow waist give small craft a sheltered approach. Four dorsal gun mounts guard the apron. The ventral covers mark their transfer shafts. The guns stay topside during the drill. |
-| [B-deck flight operations, sheet six](https://frontierssaga.com/aurora-ship-schematics/) | Paired fighter alleys flank a central hangar. Three locks face the recovery apron. Starhood exposes the maintenance wells and enlarges the openings so the launch and recovery paths remain visible. |
-| [Brown on Eagles and other strike craft](https://frontierssaga.com/community/frontiers-saga-ship-designs/question-fighter-alleys/) | Eagles have retractable wings. Eight enlarged examples stand in for the standard 48-fighter complement. Four remain parked while four fly escort. |
+| [B-deck flight operations, sheet six](https://frontierssaga.com/aurora-ship-schematics/) | Paired fighter alleys flank a central hangar. Three locks face the recovery apron. Starhood exposes the maintenance wells. The four launch sleeves accommodate every carrier fighter with gear up and any folding wings stowed. |
+| [Brown on Eagles and other strike craft](https://frontierssaga.com/community/frontiers-saga-ship-designs/question-fighter-alleys/) | Eagles have retractable wings. Eight aircraft at fleet scale represent the standard 48-fighter complement. Four remain parked while four fly escort. |
 
 ### Implementation
 
-The editable Three.js geometry lives in `src/engine/aurora/`. The hull builder samples the keel stations in `shell.ts` at two resolutions. The fixed display hull has 44,988 triangles. The flight renderer uses separate moving weapon mounts with additional cooling collars. Below 108 projected pixels the chart uses a 1,564-triangle silhouette. The Eagle’s 2,084 triangles include the wings and twin accelerators. The flight model hinges the wings and adds retractable struts. Each Petrel has 4,160 triangles including its gear and two drive pods. The live shader generates the seams and projects the registry onto both shoulders. No reference images are shipped.
+The editable Three.js geometry lives in `src/engine/aurora/`. The hull builder samples the keel stations from `profile.ts` at two resolutions. The fixed display hull has 43,482 triangles. The flight renderer uses separate moving weapon mounts with additional cooling collars. Below 108 projected pixels the chart uses a 1,564-triangle silhouette. The Eagle’s 2,148 triangles include the wings and twin accelerators. The flight model hinges the wings and adds retractable struts. Each Petrel has 4,728 triangles including its gear and two drive pods. The live shader generates the seams and projects the registry onto both shoulders. No reference images are shipped.
 
-The station and approach distances convert metres into the existing 236-unit keel frame. The simulator retains its flight dynamics and magnetic gun range. The exposed bays, paint, flight choreography and firing effects are artistic choices. A navy commission on Living Sol lends this same ship (`src/lib/world/lent-identity.ts`).
+The 236-unit keel frame spans 1,477 m from the drive housings to the bow. The beam is 500 m. `airframes.ts` converts the [hangar lengths](KARUZARA.md) to the same units. At 17 m, an Eagle measures about 1/87 of the ship’s length. Starhood uses 42 m for the Petrel to fit four cargo pods between the tail and cockpit. Its rack and landing gear keep their dimensions on the apron, in the hold and at outposts. The simulator retains its flight dynamics and magnetic gun range. The exposed bays, paint, flight choreography and firing effects are artistic choices. A navy commission on Living Sol lends this same ship (`src/lib/world/lent-identity.ts`).
 
 See [Karuzara and the Earth support fleet](KARUZARA.md) for the asteroid cutaway, synchronized jump field test, frigate inspections and fighter refits.
 
@@ -65,12 +65,28 @@ See [Karuzara and the Earth support fleet](KARUZARA.md) for the asteroid cutaway
 
 Open **Ship → Flight deck → Launch shuttles** or **Recall fighters**. The first watch starts with two Petrels on the apron, four Eagles on patrol, and four in reserve. The shuttles are an original Starhood utility transport design. Their orange bands, high cockpit, twin fins and pivoting engines distinguish them from the fighters.
 
-- **Track** follows the lead craft. **Deck** holds over the launch area, and **Wide** shows the formation relative to Aurora. Drag to orbit and scroll or pinch to zoom. **Home** resets the camera when it has focus.
-- Pause, scrub or replay a maneuver, or select 0.25× or 0.5× for slow motion. Switch squadrons at the top. Each group can be in flight independently. **Esc** returns to the ship. A running maneuver continues and a paused one can be reopened in **Flight deck**.
+- **Track** follows the lead craft. **Chase** follows from behind. **Deck** holds over the launch area and **Wide** shows the formation relative to Aurora. Both wider views trace recent fighter paths in cyan and shuttle paths in amber. Drag to orbit and scroll or pinch to zoom. **Home** resets the camera when it has focus.
+- Use **Flight deck → Real-time flights** before issuing an order, or choose **Real time**, **1.5×**, **3×** or **6×** during a maneuver. Pause, scrub or replay from the same timeline. Switch squadrons at the top. Each group can be in flight independently. **Esc** returns to the ship. A running maneuver continues and a paused one can be reopened in **Flight deck**.
 - A completed flight enables the return order. With reduced motion enabled, an order goes straight to its endpoint. Use replay to watch it.
 - B deck shows the occupied fighter stands and apron lanes. The apron and main hangar can dispatch or recall the shuttle pair. The Petrels each lift vertically above the guns, rotate their drive pods and retract the struts. The Eagles lower into transfer locks, launch through four bow tubes and fold their wings on recovery.
 
-`sortie.ts` defines the flight paths in Aurora's local frame. Both groups use the same presentation clock as the deck cameras, independent of flight simulation time. These maneuvers are visual and do not transport cargo, expend fuel, or change the saved voyage.
+`sortie.ts` defines the maneuvers in Aurora’s local frame. Fighters and shuttles share the same acceleration, coast and braking calculations in `flight-physics.ts`. Velocity controls heading and pitch. Acceleration drives bank and the firing of the individual thrusters. Freight departures and approaches use the same calculations.
+
+The clock shows local flight seconds at every speed. A full fighter sequence takes 66 seconds in real time, including the 12-second stagger. Petrels take 78 seconds with a 15-second stagger. The default 6× playback covers the same paths in 11 and 13 seconds. Speed and acceleration use physical flight time. Deck exercises run independently of the Sol clock. Freight flights inherit the deck rate and can be adjusted separately for each Petrel.
+
+### Following a course
+
+Open **Course** on the bridge to see the transfer in the main view. Drag or use the arrow keys to orbit. Pinch, scroll or use **+** and **−** to zoom. **Route** fits the whole trip, **Aurora** follows the ship and **Arrival** centres the planned berth. **Chase** follows the bow as Aurora turns. Use **Top down** or **Angled** to leave Chase. **Orbits** and **Labels** switch independently.
+
+Choose **Preview** to follow a rehearsal without advancing the flight clock. The cyan line shows the remaining course. Dashes trail Aurora and the amber arc tracks the destination to the rendezvous. Earth–Moon transfers move with Earth. Other transfers use the Sun as their origin. The scale bar applies to the projected paths. The models are enlarged for visibility and dotted lines connect separated models to their positions.
+
+With WebGL, select the arrival station to inspect its docks. On devices without WebGL the chart uses the lightweight Aurora mesh and a rendered station thumbnail. The route and camera controls use the same projection in both modes.
+
+### Docking at stations
+
+Select the station beside Aurora’s name or choose **Flight deck → Docking**. Pick a berth and use **Preview** to watch the final approach or scrub to check clearance. The preview uses the ship’s 0.2 m/s² braking profile. Tap **12×** to switch to real time. **Dock here** moves the parked ship immediately. If the wing is on patrol, **Recover wing & dock** brings the craft home at the selected flight speed before entering a slip or cradle. **Arrival berth** saves a choice for the planned destination without changing the course. The ship remembers each choice per station. The outer support sites are available for inspection only. In the Belt, arrivals use the designated mining claim.
+
+Every station has two transfer arms. A shipyard or foundry also has two slips, and a drydock has a repair cradle. Aurora reverses into these bays with her bow facing out. Finish any active launches or recoveries and bring cargo shuttles home before changing berths. Yard service secures the wing. Move to either arm to reopen the flight deck.
 
 ### Running the weapons range
 

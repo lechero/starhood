@@ -23,7 +23,7 @@ Choose **Flight deck → Fighter hangar**. **Lineup** shows the four designs at 
 
 At berth, select a carrier fighter. If the patrol is out, choose **Recover wing to refit**, wait for **Secured**, then **Return to hangar**. Select **Equip on Aurora**. Both bays change together, including the reserves. **Launch fighters** runs the selected wing through the bow tubes. A power or equipment hold opens the relevant circuit. Saves from before this feature default to Eagles.
 
-The eight aircraft on B deck are representative, enlarged for visibility and fitted to the same pads and elevators. The hangar lineup uses the model lengths above. The Falcon never uses Aurora’s launch hardware.
+The eight aircraft on B deck represent the larger wing. The hangar, lifts and flight views all use the lengths above. The Falcon never uses Aurora’s launch hardware.
 
 ## Inspect a battery
 

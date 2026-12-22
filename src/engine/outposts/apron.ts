@@ -1,4 +1,5 @@
 import { Group } from 'three';
+import { petrelMetres } from '../aurora/airframes';
 import { podRack, podX } from '../aurora/pod-rack';
 import { inOrbit, type Site } from './catalog';
 import { berth, padSpacing } from './route';
@@ -36,7 +37,7 @@ export function apron(site: Site, twin = false) {
       p.box(i * 10.4, s * 21, 0.07, 4, 0.32, 0.13, gold);
     }
   }
-  p.box(-8.8, 37, 0.9, 31, 13, 1.95, dark);
+  p.box(-4.73, 37, 0.9, 31, 13, 1.95, dark);
   for (let i = 0; i < 4; i++) p.box(podX(i), 37, 2, 5.75, 11, 0.58, gold);
   for (const s of sides) {
     p.box(0, s * 7.7, 0.046, 52, 0.37, 0.09, white);
@@ -93,10 +94,12 @@ export function cargoRig() {
   const drone = hook.build('Magnetic cargo lifter');
   const root = new Group();
   const shoe = new Parts();
-  shoe.box(0, 0, 0.62, 8, 2.1, 1.42, dark);
-  shoe.box(0, 0, 1.6, 6.6, 1.85, 0.81, gold);
-  shoe.box(0, 0, 2.11, 4.52, 1.2, 0.23, cyan, 0, true);
+  // Match the footprint of the Petrel's 0.922 by 0.392 landing pads.
+  shoe.box(0, 0, 0.1, 1.28, 0.34, 0.23, dark);
+  shoe.box(0, 0, 0.26, 1.06, 0.3, 0.13, gold);
+  shoe.box(0, 0, 0.34, 0.72, 0.19, 0.037, cyan, 0, true);
   const clamp = shoe.build('Magnetic shoe');
+  clamp.scale.setScalar(petrelMetres);
   const clamps = sides.flatMap((side) => [-3.34, 2.45].map((x) => ({ side, x, body: clamp.clone() })));
   root.add(drone, ...pods, ...clamps.map((c) => c.body));
   return { root, drone, pods, rails, clamps };

@@ -24,16 +24,19 @@ export function miningBerth(port: Port) {
 export const workboats = {
   Cutter: {
     name: 'Kestrel',
+    metres: 151,
     role: 'Rock cutter',
     description: 'Twin thermal heads cut into the captured rock. The cutter backs away while the heads cool.',
   },
   Hauler: {
     name: 'Mammoth',
+    metres: 266,
     role: 'Ore hauler',
     description: 'Six armored bins ride a reinforced spine. The transfer crane lifts the forward bin into the intake.',
   },
   Tug: {
     name: 'Mite',
+    metres: 116,
     role: 'Yard tug',
     description: 'A forward clamp holds the pressure tank as the tug steers it around the service loop.',
   },

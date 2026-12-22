@@ -121,3 +121,5 @@
  .pf-traffic button i {position:absolute;bottom:0;left:0;height:2px;background:var(--cyan);}
  .pf-traffic button:nth-child(2) i {background:#ffbc63}
 }
+.pf-job>div:has(button) { flex-wrap:wrap; gap:4px; }
+.pf-job button[aria-pressed] { white-space:nowrap; flex-basis:auto; font-size:11px; }

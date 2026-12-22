@@ -7,7 +7,8 @@ import {
   type Stop,
 } from '../../lib/flight/ship-freight';
 import type { Petrel } from '../../lib/flight/ship-dispatch';
-import { shuttlePadZ } from '../aurora/sortie';
+import { apronX, apronY, apronDeck, petrelFeet, petrelMetres } from '../aurora/airframes';
+import { Maneuver, vectorPods, timeCompression } from '../aurora/flight-physics';
 import { podX, rackHeight } from '../aurora/pod-rack';
 import { metresPerUnit } from '../aurora/profile';
 import { ramp, sites, inOrbit } from './catalog';
@@ -18,16 +19,31 @@ export const atPort = (id: Stop) => {
   const s = stopSite(id);
   return !!s && inOrbit(s);
 };
-export const gearHeight = 1.868 * metresPerUnit;
+export const gearHeight = petrelFeet * petrelMetres;
 export const padSpacing = 90;
 export const berth = (at: Stop, id: Petrel = 0) =>
   at === 'aurora'
     ? {
-        x: 21.3 * metresPerUnit,
-        y: (id === 0 ? -5.8 : 5.8) * metresPerUnit,
-        z: shuttlePadZ * metresPerUnit - gearHeight,
+        x: apronX * metresPerUnit,
+        y: (id === 0 ? -apronY : apronY) * metresPerUnit,
+        z: apronDeck * metresPerUnit,
       }
     : { x: 0, y: (atPort(at) ? -176 : -116) - id * padSpacing, z: atPort(at) ? 16 : 1.6 };
+
+// Reverse the clock for approach. Reflect X so both legs fly nose first.
+function berthMotion(at: Stop, id: Petrel, u: number, landing: boolean) {
+  const height = at === 'aurora' ? 199 : 97;
+  const lane = at === 'aurora' ? (id === 0 ? -106 : 106) : -55;
+  const sign = landing ? -1 : 1;
+  const motion = new Maneuver(u, landing ? legSeconds - approachAt : liftSeconds, 1)
+    .burn(0.067, 0.48, 0, 0, height)
+    .burn(0.34, 1.66, sign * 3340, 0, 2 * (612 - height))
+    .burn(0.33, 0.82, 0, lane, 0);
+  motion.vx *= sign;
+  motion.vy *= sign;
+  motion.vz *= sign;
+  return motion;
+}
 
 // Coordinates are relative to the contact plane, in metres. Clear the
 // gun line or terminal cranes vertically before translating across them.
@@ -39,20 +55,25 @@ export function routePose(f: Freight, id: Petrel = 0) {
     cruise = !!fly && t >= liftSeconds && !landing;
   const at = landing && fly ? fly.to : f.at;
   const u = !fly ? 0 : landing ? (legSeconds - t) / (legSeconds - approachAt) : Math.min(1, t / liftSeconds);
-  const rise = ramp(u, 0.067, 0.48);
-  const thrust = ramp(u, 0.032, 0.119);
-  const leave = Math.max(0, (u - 0.34) / 0.66);
-  const approach = ramp(u, 0.29, 0.88);
-  const sign = landing ? -1 : 1;
-  const clear = rise * (at === 'aurora' ? 199 : 97);
-  const altitude = clear + leave * leave * (at === 'aurora' ? 385 : 515);
-  const bank = sign * 0.23 * Math.sin(Math.PI * approach);
-  const tilt = thrust * (1 - ramp(u, 0.43, 0.78)) * (landing ? 1 + 0.36 * Math.sin(approach * Math.PI) : 1);
+  const motion = berthMotion(at, id, u, landing);
+  if (fly && cruise) {
+    // At the floating origin only the velocity is shared between frames.
+    // Match both local trajectories without snapping the nose at either cut.
+    const arrival = berthMotion(fly.to, id, 1, true);
+    const span = approachAt - liftSeconds;
+    const age = (t - liftSeconds) / span;
+    const progress = ramp(age, 0, 1);
+    const rate = (6 * age * (1 - age)) / (span * timeCompression);
+    const dx = arrival.vx - motion.vx,
+      dz = arrival.vz - motion.vz;
+    motion.vx += dx * progress;
+    motion.vz += dz * progress;
+    motion.ax = dx * rate;
+    motion.az = dz * rate;
+  }
+  const tilt = ramp(u, 0, 0.067) * (1 - ramp(u, 0.33, 0.49));
+  const pose = vectorPods(motion.pose(), tilt);
   const gear = 1 - ramp(u, 0.22, 0.46);
-  const x = sign * leave * leave * 1670;
-  const y = Math.sin(approach * Math.PI) * (at === 'aurora' ? (id === 0 ? -106 : 106) : -55);
-  const pitch = sign * (0.27 * Math.sin(approach * Math.PI) + 0.1 * rise);
-  const yaw = -0.32 * Math.sin(Math.PI * approach);
   function label() {
     if (!job) {
       if (at === 'aurora') return 'On the apron';
@@ -73,7 +94,7 @@ export function routePose(f: Freight, id: Petrel = 0) {
     return u < 0.4 ? 'Vertical lift' : 'Departure burn';
   }
   const phase = label();
-  return { at, phase, t, x, y, altitude, gear, thrust, tilt, bank, yaw, pitch, cruise, landing, clear: rise };
+  return { ...pose, at, phase, t, altitude: pose.z, gear, cruise, landing, u, clear: ramp(u, 0.067, 0.48) };
 }
 
 // Each crane cycle lifts one pod clear of the rack, traverses, then sets it
