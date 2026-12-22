@@ -1,8 +1,9 @@
 import { flush } from 'solid-js';
 import { afterEach, expect, it, vi } from 'vitest';
+import { BattleField } from '~/engine/battle-field';
 import { createBattleControls } from './VesselBattle';
 
-function startBattle() {
+function startBattle(field?: () => BattleField) {
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   const frame = vi.fn();
   const hold = vi.fn();
@@ -11,6 +12,7 @@ function startBattle() {
     frame,
     () => 'eagle',
     hold,
+    field,
   );
   battle.show();
   flush();
@@ -138,4 +140,41 @@ it('follows ships, fighters and live rounds in place and only fits the model on 
   flush();
   expect(battle.hud().focus.name).toBe('Aurora');
   expect(frame).toHaveBeenCalledTimes(1);
+});
+
+it('accepts fleet orders while paused without changing the followed contact or losing orders at chart scale', () => {
+  const { battle, frame } = startBattle(() => new BattleField());
+  battle.toggle();
+  flush();
+  const layer = battle.tick(100, 0.1, true)!;
+  const fighters = layer.game.units.filter((u) => u.kind === 'Fighter' && u.friendly).map((u) => u.id);
+  layer.control!.select(fighters);
+  battle.arm('Move');
+  flush();
+  expect(layer.control!.armed).toBe('Move');
+  battle.formation('Line');
+  layer.control!.issue({ kind: 'Move', point: [-1000, 0, 0] });
+  flush();
+  expect(layer.control!.armed).toBeUndefined();
+  expect(battle.hud().focus.name).toBe('Aurora');
+  const selected = battle.hud().fleet!.roster.filter((u) => u.selected);
+  expect(selected.map((u) => u.id)).toEqual(fighters);
+  expect(selected[0].eta).toBeGreaterThan(0);
+  expect(selected[0].eta).toBe(selected[1].eta);
+  expect(battle.tick(2000, 2, true)!.game.time).toBe(0);
+  battle.toggle();
+  flush();
+  battle.tick(3000, 1, false);
+  flush();
+  expect(battle.hud().fleet!.roster.find((u) => u.selected)!.eta).toBeCloseTo(selected[0].eta! - 1);
+  expect(frame).not.toHaveBeenCalled();
+  battle.restart();
+  flush();
+  expect(
+    battle
+      .hud()
+      .fleet!.roster.filter((u) => u.selected)
+      .map((u) => u.name),
+  ).toEqual(['Aurora']);
+  expect(battle.hud().fleet!.roster.every((u) => u.action === 'Auto')).toBe(true);
 });

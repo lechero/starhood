@@ -65,6 +65,7 @@ import {
 } from './vessel-framing';
 import { battleFleet, chaseBearing, type BattleLayer } from './vessel-battle-view';
 import { battleOverlay } from './vessel-battle-overlay';
+import { FleetPlot } from './fleet-plot';
 import { AdmiralMap } from './admiral-map';
 import { admiralPicker, pickModel } from './admiral-pick';
 import { lengthM } from './aurora/airframes';
@@ -241,6 +242,7 @@ export function shipView(
         reportPan?.(free);
       })
     : undefined;
+  const orders = map ? new FleetPlot(map, wake) : undefined;
   let localLens: LocalLens | undefined;
   let held: { radius?: number; distance?: number; lens?: LocalLens; width: number; height: number } | undefined;
   let chartRadius: number | undefined;
@@ -796,20 +798,28 @@ export function shipView(
     return mapHit(trackHits, x, y) ?? mapHit(hits, x, y);
   }
   const pickAdmiral = admiralPicker();
+  function pickedId(event: MouseEvent, id?: string) {
+    if ((id && id !== 'aurora') || !models.size) return id;
+    const rect = canvas.getBoundingClientRect();
+    return (
+      pickModel(
+        models,
+        camera,
+        (2 * (event.clientX - rect.left)) / rect.width - 1,
+        1 - (2 * (event.clientY - rect.top)) / rect.height,
+      ) ?? id
+    );
+  }
+  function command(event: MouseEvent) {
+    if (!map?.active || !orders) return;
+    event.preventDefault();
+    orders.click(event, pickedId(event, hitAt(event)?.id), canvas.getBoundingClientRect(), true);
+  }
   function pick(event: MouseEvent) {
     const hit = hitAt(event);
     if (admiral) {
-      let id = hit?.id;
-      if ((!id || id === 'aurora') && models.size) {
-        const rect = canvas.getBoundingClientRect();
-        id =
-          pickModel(
-            models,
-            camera,
-            (2 * (event.clientX - rect.left)) / rect.width - 1,
-            1 - (2 * (event.clientY - rect.top)) / rect.height,
-          ) ?? id;
-      }
+      const id = pickedId(event, hit?.id);
+      if (map?.active && orders?.click(event, id, canvas.getBoundingClientRect())) return;
       const contact = pickAdmiral(event, id);
       if (contact) select(contact.id, contact.close);
       return;
@@ -821,8 +831,15 @@ export function shipView(
     if (inward && inward !== 'board') changeCamera(inward);
   }
   function hover(event: PointerEvent) {
-    canvas.style.cursor =
-      !event.buttons && hitAt(event) ? 'pointer' : map?.active ? (event.buttons ? 'grabbing' : 'grab') : '';
+    canvas.style.cursor = orders?.armed
+      ? 'crosshair'
+      : !event.buttons && hitAt(event)
+        ? 'pointer'
+        : map?.active
+          ? event.altKey || event.buttons === 4
+            ? 'grab'
+            : 'crosshair'
+          : '';
     if (!map?.active || event.pointerType !== 'mouse') return;
     if (event.buttons) return map.edge();
     const edge = (v: number, size: number) => (v < 16 ? v / 16 - 1 : v > size - 16 ? 1 - (size - v) / 16 : 0);
@@ -832,6 +849,7 @@ export function shipView(
     map?.edge();
   }
   if (map) {
+    canvas.addEventListener('contextmenu', command);
     canvas.addEventListener('pointerleave', stopEdge);
     canvas.addEventListener('pointerdown', stopEdge);
   }
@@ -1034,6 +1052,8 @@ export function shipView(
       if (tag && !tag.hidden && (!battle || layers.interior || layers.course)) tag.hidden = true;
       if (map && (layers.interior || layers.course)) {
         map.enable(false);
+        orders?.bind();
+        input.onBox = undefined;
         input.onPan = undefined;
       }
       if (layers.interior) return layers.interior(renderer, dt, reduced.matches);
@@ -1492,8 +1512,10 @@ export function shipView(
         if (active !== map.active) {
           map.enable(active);
           input.onPan = active ? map.drag : undefined;
-          canvas.style.cursor = active ? 'grab' : '';
+          canvas.style.cursor = active ? 'crosshair' : '';
         }
+        orders?.bind(active ? engagement : undefined);
+        input.onBox = active && engagement?.control ? orders?.drag : undefined;
         map.tick(dt);
       }
       const framing =
@@ -1692,10 +1714,20 @@ export function shipView(
       const ctx = opacity > 0 || vectors || plot || showFlag || closeScope ? scopeContext(scope, pixelRatio) : null;
       if (ctx && plot && combat && engagement && framing) {
         scope.style.opacity = locked ? String(1 - ramp(blend, 0.3, 0.8)) : '1';
-        if (tacticalInk) {
+        if (tacticalInk || map?.active) {
           ctx.save();
           ctx.globalAlpha = ink.tactical;
-          hits = battleOverlay(ctx, camera, canvas, scope, combat.root, engagement, layers.tracks, framing.overview);
+          hits = battleOverlay(
+            ctx,
+            camera,
+            canvas,
+            scope,
+            combat.root,
+            engagement,
+            layers.tracks,
+            framing.overview,
+            map?.active ? orders : undefined,
+          );
           ctx.restore();
         }
         if (locked && navigationInk) {
@@ -2014,6 +2046,7 @@ export function shipView(
       );
     },
     dispose() {
+      canvas.removeEventListener('contextmenu', command);
       canvas.removeEventListener('pointerleave', stopEdge);
       canvas.removeEventListener('pointerdown', stopEdge);
       canvas.removeEventListener('click', pick);

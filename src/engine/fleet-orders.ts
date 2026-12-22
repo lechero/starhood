@@ -1,0 +1,261 @@
+import type { Vec3 } from '../lib/astro/kepler';
+import { subtract } from '../lib/flight/propagator';
+import { gravity } from './aurora/flight-physics';
+import type { BattleField } from './battle-field';
+import type { Unit, VesselBattle } from './vessel-battle';
+
+export const combatant = (u: Unit) => u.kind === 'Ship' || u.kind === 'Fighter';
+export const canCommand = (u: Unit) => u.friendly && u.hp > 0 && combatant(u);
+const fleetProfiles = {
+  flagship: { g: 0.48, speed: 210, standOff: 6500 },
+  frigate: { g: 0.95, speed: 260, standOff: 4400 },
+  fighter: { g: 6, speed: 380, standOff: 850 },
+};
+export function profile(unit: Unit) {
+  return unit.kind === 'Fighter'
+    ? fleetProfiles.fighter
+    : unit.model === 'aurora'
+      ? fleetProfiles.flagship
+      : fleetProfiles.frigate;
+}
+
+export interface CommandInput {
+  armed?: 'Move' | 'Attack';
+  select: (ids: number[], additive?: boolean) => void;
+  issue: (order: Instruction) => void;
+}
+export type Formation = 'Screen' | 'Line';
+export type Instruction =
+  { kind: 'Move'; point: Vec3 } | { kind: 'Attack'; target: number } | { kind: 'Coast' | 'Auto' };
+type Plan = { start: number; duration: number; origin: Vec3; first: Vec3; mid: Vec3; dv: number };
+type Task =
+  { kind: 'Move'; goal: Vec3; plan: Plan } | { kind: 'Attack'; target: number; offset: Vec3 } | { kind: 'Coast' };
+
+const zero: Vec3 = [0, 0, 0];
+const scale = (v: Vec3, n: number): Vec3 => [v[0] * n, v[1] * n, v[2] * n];
+const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+
+// Two constant-acceleration legs with equal duration. Solve the midpoint
+// velocity from displacement and the current drift. The final velocity is
+// zero in the encounter frame. Both burns must fit the actual drive.
+export function planMove(u: Unit, goal: Vec3, now: number, earliest = 0): Plan {
+  const wait = Math.max(0, u.ignition - u.age);
+  const first: Vec3 = [...u.velocity];
+  const origin = add(u.position, scale(first, wait));
+  const distance = subtract(goal, origin);
+  const { g, speed } = profile(u);
+  const peak = Math.max(speed, Math.hypot(...first));
+  const midpoint = (t: number) => subtract(scale(distance, 2 / t), scale(first, 0.5));
+  const possible = (t: number) => {
+    const mid = midpoint(t);
+    const burn = (g * gravity * t) / 2;
+    return Math.hypot(...mid) <= Math.min(burn, peak) && Math.hypot(...subtract(mid, first)) <= burn;
+  };
+  let low = 0,
+    high = 1;
+  while (!possible(high) && high < 1e5) high *= 2;
+  for (let i = 0; i < 20; i++) {
+    const t = (high + low) / 2;
+    if (possible(t)) high = t;
+    else low = t;
+  }
+  const start = now + wait;
+  const duration = Math.max(1, Math.ceil(high * 30) / 30, earliest - start);
+  const mid = midpoint(duration);
+  return { start, duration, origin, first, mid, dv: Math.hypot(...subtract(mid, first)) + Math.hypot(...mid) };
+}
+
+// Integrate the same two velocity ramps for the plotted path. Show the
+// initial unpowered launch interval too, before the first burn is possible.
+export function plannedPosition(plan: Plan, time: number) {
+  const { start, duration, origin, first, mid } = plan;
+  const half = duration / 2;
+  const t = Math.min(duration, time - start);
+  if (t <= 0) return add(origin, scale(first, t));
+  const burn = Math.min(t, half);
+  const brake = t - burn;
+  const gain = (burn * burn) / duration;
+  return add(origin, add(scale(first, burn - gain), scale(mid, gain + brake - (brake * brake) / duration)));
+}
+
+// The longest hull anchors the order. The screen places the wing ahead
+// on separated flanks. A line forms abeam with one common arrival time.
+function offsets(members: Unit[], point: Vec3, formation: Formation, attack: boolean) {
+  const axis = subtract(point, members[0].position);
+  const yaw = Math.atan2(axis[1], axis[0]);
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  const mixed = members.some((u) => u.kind === 'Ship');
+  const lineSlots = new Set<number>();
+  const wingSlots = new Set<number>();
+  return members.map((u, i) => {
+    const fighter = u.kind === 'Fighter';
+    const screen = fighter && mixed && formation === 'Screen';
+    const wing = fighter && (screen || attack);
+    const taken = wing ? wingSlots : lineSlots;
+    // Fill each pair from the nearer side of the course. On a reversal
+    // the escort should not have to cross the carrier to find its slot.
+    const delta = subtract(u.position, members[0].position);
+    const side = c * delta[1] - s * delta[0] >= 0 ? 1 : -1;
+    let slot = 0;
+    if (i > 0 || wing) {
+      slot = side * (1 + Math.floor(taken.size / 2));
+      if (taken.has(slot)) slot = -slot;
+      taken.add(slot);
+    }
+    const ahead = attack ? -profile(u).standOff : screen ? 1450 : 0;
+    const spread = slot * (wing ? (attack ? 210 : 520) : mixed ? 1550 : 300);
+    return [c * ahead - s * spread, s * ahead + c * spread, Math.sign(slot) * (fighter ? 100 : 240)] as Vec3;
+  });
+}
+
+// Brake into a station or match a moving target's velocity at standoff.
+// All velocity requests still go through the shared finite-impulse integrator.
+function approach(unit: Unit, goal: Vec3, drift: Vec3): Vec3 {
+  const dp = subtract(goal, unit.position);
+  const distance = Math.hypot(...dp);
+  const { speed, g } = profile(unit);
+  const closing = Math.min(speed, Math.sqrt(1.5 * g * gravity * distance), distance * 0.8);
+  return distance < 0.05 ? drift : add(drift, scale(dp, closing / distance));
+}
+
+export class FleetOrders {
+  readonly selected = new Set<number>();
+  readonly tasks = new Map<number, Task>();
+  warning = '';
+  formation: Formation = 'Screen';
+  constructor(
+    private game: VesselBattle,
+    private field: BattleField,
+  ) {
+    this.selected.add(game.flag.id);
+  }
+
+  get members() {
+    return this.game.units
+      .filter((u) => this.selected.has(u.id) && canCommand(u))
+      .sort((a, b) => b.length - a.length || a.id - b.id);
+  }
+
+  select(ids: number[], additive = false) {
+    this.warning = '';
+    if (!additive) this.selected.clear();
+    for (const id of ids) {
+      const u = this.game.get(id);
+      if (!u || !canCommand(u)) continue;
+      if (additive && this.selected.has(id)) this.selected.delete(id);
+      else this.selected.add(id);
+    }
+  }
+
+  issue(order: Instruction) {
+    const { game, members } = this;
+    const reject = (reason: string) => {
+      this.warning = reason;
+      game.message = reason;
+      return false;
+    };
+    if (game.result) return false;
+    if (!members.length) return reject('Select allied ships or fighters');
+    const target = order.kind === 'Attack' ? game.targets.find((u) => u.id === order.target) : undefined;
+    if (order.kind === 'Attack' && !target?.hp) return reject('Choose a hostile ship or fighter');
+    const point = order.kind === 'Move' ? order.point : target?.position;
+    if (point && !point.every(Number.isFinite)) return reject('Choose a point on the map');
+    const slots = point ? offsets(members, point, this.formation, !!target) : [];
+    const goals = order.kind === 'Move' ? slots.map((slot) => add(order.point, slot)) : [];
+    const plans = goals.map((goal, i) => planMove(members[i], goal, game.time));
+    if (this.formation === 'Line' && plans.length > 1) {
+      const arrival = Math.max(...plans.map((p) => p.start + p.duration));
+      members.forEach((unit, i) => {
+        plans[i] = planMove(unit, goals[i], game.time, arrival);
+      });
+    }
+    // Never start only half a formation or commit its braking reserve twice.
+    // The commander can split the group or pick a closer rally point.
+    const short = plans.findIndex((plan, i) => plan.dv > members[i].deltaV);
+    if (short >= 0)
+      return reject(members[short].name + ' needs ' + Math.ceil(plans[short].dv) + ' m/s Δv. Move cancelled.');
+    this.warning = '';
+    members.forEach((unit, i) => {
+      unit.target = target?.id ?? 0;
+      if (target) {
+        this.tasks.set(unit.id, { kind: 'Attack', target: target.id, offset: slots[i] });
+        if (unit === game.flag) game.selectTarget(target.id);
+      } else if (order.kind === 'Move') {
+        this.tasks.set(unit.id, { kind: 'Move', goal: goals[i], plan: plans[i] });
+      } else if (order.kind === 'Coast') this.tasks.set(unit.id, { kind: 'Coast' });
+      else this.tasks.delete(unit.id);
+    });
+    game.message =
+      (members.length === 1 ? members[0].name : members.length + ' units') +
+      ' · ' +
+      order.kind +
+      (target ? ' ' + target.name : '');
+    return true;
+  }
+
+  pilot(u: Unit, step: number): [Vec3, number] | undefined {
+    const task = this.tasks.get(u.id);
+    if (!task) return;
+    if (task.kind === 'Coast') return [u.velocity, 0];
+    const { g } = profile(u);
+    if (task.kind === 'Attack') {
+      const enemy = this.game.get(task.target);
+      if (!enemy) return;
+      return [approach(u, add(enemy.position, task.offset), enemy.velocity), g];
+    }
+    const { duration, start, first, mid } = task.plan;
+    const t = (this.game.time + step - start) / duration;
+    if (t >= 1) return [approach(u, task.goal, zero), g];
+    const desired = t < 0.5 ? add(first, scale(subtract(mid, first), 2 * t)) : scale(mid, 2 * (1 - t));
+    // Throttle through the whole tick to match the plotted acceleration.
+    // A short full-power pulse would front-load displacement on each leg.
+    const throttle = Math.hypot(...subtract(desired, u.velocity)) / (step * gravity);
+    return [desired, Math.min(g, throttle)];
+  }
+
+  coast(u: Unit) {
+    return this.field.coast(u.position, u.velocity, this.game.origin);
+  }
+
+  get summary() {
+    const game = this.game;
+    const roster = game.units.filter(canCommand).map((u) => {
+      const task = this.tasks.get(u.id);
+      const plan = task?.kind === 'Move' ? task.plan : undefined;
+      const eta = plan ? Math.max(0, plan.start + plan.duration - game.time) : undefined;
+      const action =
+        task?.kind === 'Move' && eta === 0
+          ? Math.hypot(...subtract(task.goal, u.position)) < 5
+            ? 'Holding'
+            : 'Braking'
+          : task?.kind === 'Attack'
+            ? 'Attack ' + game.get(task.target)?.name
+            : (task?.kind ?? 'Auto');
+      return {
+        id: u.id,
+        name: u.name,
+        kind: u.kind,
+        selected: this.selected.has(u.id),
+        action,
+        eta,
+        dv: u.deltaV,
+        g: profile(u).g,
+        cost: plan?.dv,
+        drift: task?.kind === 'Coast' ? this.coast(u).offset : undefined,
+      };
+    });
+    return { roster, warning: this.warning, formation: this.formation, field: this.field.reading };
+  }
+
+  prune() {
+    for (const id of this.selected) if (!this.game.get(id)) this.selected.delete(id);
+    for (const [id, task] of this.tasks) {
+      const unit = this.game.get(id);
+      if (!unit || (task.kind === 'Attack' && !this.game.get(task.target))) {
+        this.tasks.delete(id);
+        if (unit) unit.target = 0;
+      }
+    }
+  }
+}

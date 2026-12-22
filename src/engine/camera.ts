@@ -35,6 +35,8 @@ export class OrbitInput {
   private pinch = 0;
   private pinchStart = false;
   private wheelTime = -Infinity;
+  onBox?: (start: { x: number; y: number }, event: PointerEvent, phase: 'drag' | 'end' | 'cancel') => void;
+  private boxStart?: { x: number; y: number };
   /** A top-down map can translate the camera instead of orbiting. */
   onPan?: (dx: number, dy: number) => void;
   /** A multi-scale camera may supply its own limits and step sizes. */
@@ -163,9 +165,18 @@ export class OrbitInput {
   }
 
   private onDown = (e: PointerEvent) => {
+    if (this.onBox && e.button === 2) return;
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (this.pointers.size === 1) this.dragging = false;
+    if (this.pointers.size === 1) {
+      this.dragging = false;
+      this.boxStart =
+        this.onBox && e.pointerType !== 'touch' && e.button === 0 && !e.altKey
+          ? { x: e.clientX, y: e.clientY }
+          : undefined;
+    }
     if (this.pointers.size === 2) {
+      if (this.boxStart) this.onBox?.(this.boxStart, e, 'cancel');
+      this.boxStart = undefined;
       this.dragging = true;
       this.pinch = this.pinchDistance();
       this.pinchStart = true;
@@ -183,7 +194,8 @@ export class OrbitInput {
         this.dragging = true;
         this.el.setPointerCapture(e.pointerId);
       }
-      if (this.onPan) this.onPan(dx, dy);
+      if (this.boxStart) this.onBox?.(this.boxStart, e, 'drag');
+      else if (this.onPan) this.onPan(dx, dy);
       else this.rotate(dx, dy);
     }
     p.x = e.clientX;
@@ -199,6 +211,10 @@ export class OrbitInput {
   };
 
   private onUp = (e: PointerEvent) => {
+    if (this.pointers.has(e.pointerId) && this.boxStart) {
+      if (this.dragging) this.onBox?.(this.boxStart, e, e.type === 'pointerup' ? 'end' : 'cancel');
+      this.boxStart = undefined;
+    }
     this.pointers.delete(e.pointerId);
     if (this.el.hasPointerCapture(e.pointerId)) this.el.releasePointerCapture(e.pointerId);
     this.pinch = 0;

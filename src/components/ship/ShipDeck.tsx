@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
+import { localField } from '~/engine/battle-field';
 import { ADMIRAL_FORMATION } from '~/engine/admiral-zoom';
 import { AdmiralRuler } from './AdmiralRuler';
 import { away, onDeck, podKg, durationOf, type TradeRoute } from '~/lib/flight/ship-freight';
@@ -33,6 +34,7 @@ import { assignment, posting, type Offer } from '~/lib/flight/ship-jobs';
 import { JobBoard } from './JobBoard';
 import { TrafficPanel } from './TrafficPanel';
 import { BattleMap } from './BattleMap';
+import { AdmiralOrders } from './AdmiralOrders';
 import { BattleContacts, createBattleControls, VesselBattlePanel } from './VesselBattle';
 import { type Hub, localHub, manifest, rescued } from '~/lib/flight/ship-traffic';
 import type { ShipSession } from '~/engine/ship-session';
@@ -347,6 +349,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     (wide) => view?.frameContact(wide),
     () => plant().wing,
     () => aimAtContact(false),
+    () => (props.admiral ? localField(current, session.ship.gravity) : undefined),
   );
   const engaged = () => !followingShip() && encounter.enabled() && (mode() === 'ship' || (tactical() && formation()));
   const topMap = () => props.admiral && engaged() && perspective() === 'top';
@@ -1555,6 +1558,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         strike()
       )
         return;
+      if (topMap() && event.code === 'Escape' && encounter.armed()) {
+        encounter.arm();
+        return;
+      }
       if (event.code === 'Escape' && encounter.drawer()) {
         encounter.open(undefined);
         return;
@@ -1731,6 +1738,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           close={toggleBattle}
         />
         <Show when={topMap()}>
+          <Show when={encounter.hud().fleet && !encounter.hud().result}>
+            <AdmiralOrders controls={encounter} />
+          </Show>
           <aside class="ad-sector" aria-label="Battle overview" data-free={panning()}>
             <canvas
               ref={mapInset}
@@ -1745,7 +1755,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               when={panning()}
               fallback={
                 <span>
-                  <Glyph name="radar" size={14} /> Drag · WASD
+                  <Glyph name="radar" size={14} /> Pan · Alt-drag / WASD
                 </span>
               }
             >
@@ -2031,7 +2041,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           props.admiral && !surface()
             ? (panning() ? 'Free camera. Press F to follow ' : 'Following ') +
               followedContact() +
-              (topMap() ? '. Drag or use WASD or arrow keys to pan' : '') +
+              (topMap()
+                ? '. Drag to select. Shift-click to toggle a unit. Right-click to move or attack. Alt-drag or use WASD or arrow keys to pan'
+                : '') +
               '. Click a contact to follow. Double-click for close-up.'
             : followingShip()
               ? 'Following ' + followingShip()!.name + ' in orbit. Drag to rotate and scroll to zoom.'

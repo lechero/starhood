@@ -2,6 +2,7 @@ import { Vector3, type PerspectiveCamera, type Group } from 'three';
 import type { MapHit } from './ship-rendezvous';
 import type { Vec3 } from '../lib/astro/kepler';
 import { isRound, type Unit } from './vessel-battle';
+import type { FleetPlot } from './fleet-plot';
 import type { BattleLayer } from './vessel-battle-view';
 
 type BattleHit = { id: number; x: number; y: number; w: number; h: number };
@@ -20,6 +21,7 @@ export function battleOverlay(
   battle: BattleLayer,
   tracks: boolean,
   overview: number,
+  orders?: FleetPlot,
 ): MapHit[] {
   const box = scope.getBoundingClientRect();
   const base = viewport.getBoundingClientRect();
@@ -39,7 +41,17 @@ export function battleOverlay(
   const size = (p: Vec3, m: number) =>
     (m * focal * scale) /
     Math.max(scale, camera.position.distanceTo(point.fromArray(p).applyMatrix4(root.matrixWorld)));
-  return drawContacts(ctx, battle, { left: -w / 2, top: -h / 2, w, h, tracks, overview, project, size });
+  const hits =
+    ctx.globalAlpha > 0
+      ? drawContacts(ctx, battle, { left: -w / 2, top: -h / 2, w, h, tracks, overview, project, size })
+      : [];
+  if (orders) {
+    ctx.save();
+    ctx.globalAlpha = 1;
+    orders.draw(ctx, project, box, size);
+    ctx.restore();
+  }
+  return hits;
 }
 
 // Markers, selection, trails, lead vectors and picking share the same
