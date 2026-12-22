@@ -20,6 +20,7 @@ function rim(x: number, y: number, z: number, r: number, h: number): Vec3[] {
   ];
 }
 
+export const domes = sides.flatMap((side) => [-80, -63].map((x) => ({ x, y: side * 8, z: 17.4, side })));
 function engineering(b: HullBuilder) {
   for (const y of driveOffsets) {
     b.loft([rim(-116.77, y, 0, 5.25, 4.5), rim(-114, y, 0, 5.55, 5.4)], silver, navy);
@@ -48,9 +49,7 @@ function engineering(b: HullBuilder) {
       }
     }
     // Four shallow, blue reactor radiation domes with armored collars.
-    for (const x of [-80, -63]) {
-      const y = side * 8,
-        z = 17.4;
+    for (const { x, y, z } of domes.filter((d) => d.side === side)) {
       b.lathe(
         x,
         y,
@@ -640,11 +639,11 @@ export function explorerSymbol() {
   const b = new HullBuilder();
   skin(b, true);
   for (const s of sides) {
-    for (const x of [-80, -63])
+    for (const { x, y, z } of domes.filter((d) => d.side === s))
       b.lathe(
         x,
-        s * 8,
-        17.4,
+        y,
+        z,
         [
           [7, 0],
           [5, 2.4],
@@ -662,11 +661,17 @@ export function explorerSymbol() {
   return b.geometry();
 }
 
-export function explorerGeometry(articulated = false) {
-  const b = new HullBuilder();
-  skin(b);
+// Everything that stands on the skin, kept apart from it so the anchoring
+// test can ask each fitting whether it still touches the hull.
+export function outfit(b: HullBuilder, articulated = false) {
   engineering(b);
   hangars(b);
   armament(b, articulated);
+}
+
+export function explorerGeometry(articulated = false) {
+  const b = new HullBuilder();
+  skin(b);
+  outfit(b, articulated);
   return b.geometry();
 }

@@ -1,0 +1,187 @@
+import { Box3, Mesh, ShaderMaterial, Texture, Triangle, Vector3, type Object3D } from 'three';
+import { expect, it } from 'vitest';
+import type { Vec3 } from '../../lib/astro/kepler';
+import { makeDrill } from './drill';
+import { outfit } from './fittings';
+import { makeFlightDeck } from './flight-deck';
+import { HullBuilder } from './mesh';
+import { metresPerUnit, skin } from './shell';
+import { securedFlights } from './sortie';
+
+// Play allowed between a fitting and whatever carries it: 3 m, as far as
+// the trace can be trusted and as high as the painted trunk lines ride.
+const reach = 3 / metresPerUnit;
+
+type Part = { name: string; points: Vector3[]; box: Box3 };
+const part = (name: string, points: Vector3[]): Part => ({ name, points, box: new Box3().setFromPoints(points) });
+
+// Keeps every box, loft and lathe apart instead of merging them into one mesh.
+class Survey extends HullBuilder {
+  parts: Part[] = [];
+  private open?: Vector3[];
+  private one(kind: string, build: () => void) {
+    const nested = !!this.open;
+    this.open ??= [];
+    build();
+    if (nested) return;
+    this.parts.push(part(kind, this.open));
+    this.open = undefined;
+  }
+  override patch(...a: Parameters<HullBuilder['patch']>) {
+    this.one('patch', () => {
+      this.open!.push(...a[0].flat().map((p: Vec3) => new Vector3(...p)));
+      super.patch(...a);
+    });
+  }
+  override quad(...a: Parameters<HullBuilder['quad']>) {
+    this.one('quad', () => super.quad(...a));
+  }
+  override loft(...a: Parameters<HullBuilder['loft']>) {
+    this.one('loft', () => super.loft(...a));
+  }
+  override box(...a: Parameters<HullBuilder['box']>) {
+    this.one('box', () => super.box(...a));
+  }
+  override lathe(...a: Parameters<HullBuilder['lathe']>) {
+    this.one('lathe', () => super.lathe(...a));
+  }
+}
+
+// The bare armor as a solid. Every triangle is filed under the plan squares
+// it covers, for vertical soundings, and under the cubes it passes through,
+// for the distance to the plating.
+function armor() {
+  const b = new HullBuilder();
+  skin(b, false, false);
+  const mesh = b.geometry();
+  const at = (i: number) => new Vector3().fromBufferAttribute(mesh.attributes.position, i);
+  const plan = new Map<string, Triangle[]>(),
+    space = new Map<string, Triangle[]>();
+  const file = (map: Map<string, Triangle[]>, key: string, t: Triangle) => map.get(key)?.push(t) ?? map.set(key, [t]);
+  const cell = (v: number) => Math.floor(v / 2);
+  const index = mesh.index!.array;
+  for (let i = 0; i < index.length; i += 3) {
+    const t = new Triangle(at(index[i]), at(index[i + 1]), at(index[i + 2]));
+    const { min, max } = new Box3().setFromPoints([t.a, t.b, t.c]).expandByScalar(reach);
+    for (let x = cell(min.x); x <= cell(max.x); x++)
+      for (let y = cell(min.y); y <= cell(max.y); y++) {
+        file(plan, x + ',' + y, t);
+        for (let z = cell(min.z); z <= cell(max.z); z++) file(space, x + ',' + y + ',' + z, t);
+      }
+  }
+  mesh.dispose();
+  // Heights at which a plumb line meets the plating. The line stands a hair
+  // off the point, clear of the seams that fittings are usually aligned to.
+  function soundings(px: number, py: number) {
+    const x = px + 0.00137,
+      y = py + 0.00071;
+    const hits: number[] = [];
+    for (const { a, b, c } of plan.get(cell(x) + ',' + cell(y)) ?? []) {
+      const d = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
+      if (Math.abs(d) < 1e-12) continue;
+      const u = ((b.y - c.y) * (x - c.x) + (c.x - b.x) * (y - c.y)) / d,
+        v = ((c.y - a.y) * (x - c.x) + (a.x - c.x) * (y - c.y)) / d;
+      if (u >= 0 && v >= 0 && u + v <= 1) hits.push(u * a.z + v * b.z + (1 - u - v) * c.z);
+    }
+    return hits;
+  }
+  const closest = new Vector3();
+  return {
+    soundings,
+    inside: (p: Vector3) => soundings(p.x, p.y).filter((z) => z > p.z).length % 2 === 1,
+    meets: (p: Vector3) =>
+      (space.get(cell(p.x) + ',' + cell(p.y) + ',' + cell(p.z)) ?? []).some(
+        (t) => t.closestPointToPoint(p, closest).distanceTo(p) <= reach,
+      ),
+  };
+}
+
+// Solid meshes in the scene graph, in hull coordinates, named by their group.
+function solids(root: Object3D) {
+  const parts: Part[] = [];
+  root.updateWorldMatrix(true, true);
+  root.traverseVisible((child) => {
+    if (!(child instanceof Mesh) || child.material.transparent) return;
+    const points = child.geometry.attributes.position;
+    let named: Object3D | null = child;
+    while (named && !named.name) named = named.parent;
+    parts.push(
+      part(
+        named?.name ?? 'mesh',
+        Array.from({ length: points.count }, (_, i) =>
+          new Vector3().fromBufferAttribute(points, i).applyMatrix4(child.matrixWorld),
+        ),
+      ),
+    );
+  });
+  return parts;
+}
+
+// A fitting holds when it cuts or meets the armor, or stands on one that
+// does, bounding box to bounding box. It is swallowed when no corner of it
+// is left outside. Both lists say where the part is.
+function inspect(parts: Part[]) {
+  const hull = armor();
+  const held = parts.map((p) => p.points.some((v) => hull.inside(v) || hull.meets(v)));
+  const boxes = parts.map((p) => p.box.clone().expandByScalar(reach / 2));
+  for (let wave = boxes.flatMap((_, i) => (held[i] ? [i] : [])); wave.length; ) {
+    const next: number[] = [];
+    for (const i of wave)
+      for (let j = 0; j < boxes.length; j++)
+        if (!held[j] && boxes[i].intersectsBox(boxes[j])) {
+          held[j] = true;
+          next.push(j);
+        }
+    wave = next;
+  }
+  const adrift: string[] = [],
+    swallowed: string[] = [];
+  for (const [i, { name, box, points }] of parts.entries()) {
+    const c = box.getCenter(new Vector3());
+    const where = `${name} at ${c.x.toFixed(1)}, ${c.y.toFixed(1)}, ${c.z.toFixed(1)}`;
+    if (!held[i]) {
+      const gaps = hull.soundings(c.x, c.y).map((z) => Math.max(box.min.z - z, z - box.max.z, 0));
+      adrift.push(where + (gaps.length ? `, ${(Math.min(...gaps) * metresPerUnit).toFixed(0)} m off` : ', beside the hull'));
+    } else if (points.every(hull.inside)) swallowed.push(where);
+  }
+  return { adrift, swallowed };
+}
+
+function fixed(articulated: boolean) {
+  const survey = new Survey();
+  outfit(survey, articulated);
+  return survey.parts;
+}
+
+// Already out of sight inside the armor at 5cef1f1: a fairing and a light
+// strip on each plasma cannon, and a collar on each stern tube.
+const hidden = [
+  'box at 99.0, -12.3, 0.8',
+  'box at 95.0, -13.8, 6.6',
+  'box at 99.0, 12.3, 0.8',
+  'box at 95.0, 13.8, 6.6',
+  'lathe at -111.3, -24.7, 0.0',
+  'lathe at -111.3, 24.7, 0.0',
+];
+
+it('leaves no exterior fitting adrift of the armor or swallowed by it', () => {
+  const plain = fixed(false),
+    articulated = fixed(true);
+  expect(articulated.length).toBeGreaterThan(1000);
+  expect(plain.length).toBeGreaterThan(articulated.length);
+  expect(inspect(plain).adrift).toEqual([]);
+  expect(inspect(articulated)).toEqual({ adrift: [], swallowed: hidden });
+});
+
+it('stands the guns, lifts and parked craft on fittings that reach the armor', () => {
+  const material = new ShaderMaterial();
+  const drill = makeDrill(new Texture(), material);
+  const deck = makeFlightDeck(material, new Texture());
+  drill.update(undefined, false);
+  deck.update(securedFlights, 1);
+  const moving = [...solids(drill.battery), ...solids(deck.root)];
+  expect(moving.length).toBeGreaterThan(50);
+  expect(inspect([...fixed(true), ...moving])).toEqual({ adrift: [], swallowed: hidden });
+  drill.dispose();
+  deck.dispose();
+});

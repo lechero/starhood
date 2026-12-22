@@ -29,15 +29,16 @@ export const stations = [
 ];
 
 // Interpolate the longitudinal splines without overshooting flat decks.
-export function section(x: number) {
-  const i = stations.findIndex((s, j) => j > 0 && s[0] >= x);
-  const a = stations[i - 1],
-    b = stations[i];
+// Another table in the same columns goes through the same curve.
+export function section(x: number, table = stations) {
+  const i = table.findIndex((s, j) => j > 0 && s[0] >= x);
+  const a = table[i - 1],
+    b = table[i];
   const t = (x - a[0]) / (b[0] - a[0]);
   const slope = (j: number, k: number) => {
-    const l = stations[j - 1],
-      m = stations[j],
-      r = stations[j + 1];
+    const l = table[j - 1],
+      m = table[j],
+      r = table[j + 1];
     if (!l || !r) return b[k] - a[k];
     const left = (m[k] - l[k]) / (m[0] - l[0]),
       right = (r[k] - m[k]) / (r[0] - m[0]);

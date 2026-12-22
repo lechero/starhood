@@ -101,7 +101,8 @@ export const sides = [-1, 1];
 export { launchTubes } from './airframes';
 export const driveOffsets = [-16.5, -5.5, 5.5, 16.5];
 
-export function skin(b: HullBuilder, symbol = false) {
+// Pass livery = false for bare armor without stripes and windows.
+export function skin(b: HullBuilder, symbol = false, livery = !symbol) {
   const frames = stations.flatMap(([x], i) => {
     if (!i) return [section(x)];
     const start = stations[i - 1][0],
@@ -153,7 +154,7 @@ export function skin(b: HullBuilder, symbol = false) {
         );
       }
     }
-    if (symbol) continue;
+    if (!livery) continue;
     // Continuous swept hull markings, interrupted by segmented windows.
     function stripe(start: number, end: number, u: number, v: number, du: number, dv: number, paint: number, glow = 0) {
       const n = Math.ceil((end - start) / 1.5);
