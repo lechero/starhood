@@ -14,11 +14,12 @@ export function orbitalRanges(ctx: CanvasRenderingContext2D, frame: ReturnType<t
   const [x, y, z] = subtract(status.state.position, frame.ring.position);
   ctx.save();
   ctx.lineWidth = 1.3;
+  const opacity = ctx.globalAlpha;
   for (const ring of rings) {
     const d = (frame.radius * ring.km) / frame.reach;
     if (d < 9 || d > frame.radius * 1.6) continue;
     ctx.strokeStyle = ring.color;
-    ctx.globalAlpha = 0.73;
+    ctx.globalAlpha = opacity * 0.73;
     ctx.setLineDash(ring.dash.length ? ring.dash : [5, 4]);
     ctx.beginPath();
     for (let i = 0; i <= 96; i++) {

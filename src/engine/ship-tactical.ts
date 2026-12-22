@@ -520,6 +520,7 @@ export function drawRangeScope(
   layers: TransferLayers & { navigation?: boolean },
   transfer: number,
   live?: ScopeTraffic,
+  followed?: string,
 ) {
   const { tracks, assist } = layers;
   const w = ctx.canvas.clientWidth,
@@ -616,7 +617,10 @@ export function drawRangeScope(
     ctx.restore();
   }
   const contacts = tacticalContacts(dial, s, distantPorts, lane?.tracks).filter(
-    (c) => (layers.navigation !== false || !c.locked) && (transfer < 1 || (c.kind !== 'ship' && c.kind !== 'station')),
+    (c) =>
+      (!followed || c.id !== followed) &&
+      (layers.navigation !== false || !c.locked) &&
+      (transfer < 1 || (c.kind !== 'ship' && c.kind !== 'station')),
   );
   for (const { mark, size, visible, edge, inner } of contacts) {
     if (edge || inner) obstacles.push({ ...mark, w: 16, h: 16 });

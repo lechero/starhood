@@ -18,6 +18,11 @@ export function battleFleet(dot: Texture) {
   const root = new Group();
   root.name = 'Local engagement';
   root.scale.setScalar(1 / metresPerUnit);
+  // Chart magnification is applied to a single selected model. Keep the
+  // simulation transforms in metres, including during the handoff.
+  const marker = new Group();
+  marker.visible = false;
+  let marked: (ReturnType<typeof instance> & { unit: Unit }) | undefined;
   const bodies = new Map<Unit, ReturnType<typeof instance>>();
   const paint = auroraMaterial();
   const dart = new Mesh(roundGeometry('Missiles'), paint);
@@ -71,6 +76,7 @@ export function battleFleet(dot: Texture) {
         root.add(body.root);
         bodies.set(u, body);
       }
+      body.root.visible = true;
       body.root.position.fromArray(u.position);
       // During ejection use the moving tube's frame. A carrier's
       // sideways momentum must not rotate a missile through its door.
@@ -87,9 +93,25 @@ export function battleFleet(dot: Texture) {
 
   return {
     root,
+    marker,
     update,
+    mark(unit: Unit, size: number) {
+      const source = bodies.get(unit);
+      if (!source) return;
+      if (marked?.unit !== unit) {
+        marker.clear();
+        marked = { ...instance(unit), unit };
+        marker.add(marked.root);
+      }
+      source.root.visible = false;
+      marker.visible = true;
+      marked.root.quaternion.copy(source.root.quaternion);
+      marked.drive.visible = source.drive.visible;
+      marker.scale.setScalar(size / unit.length);
+    },
     dispose() {
       root.removeFromParent();
+      marker.removeFromParent();
       for (const model of fleet.values()) model.dispose();
       for (const mesh of [dart, heavy]) mesh.geometry.dispose();
       for (const mat of [paint, ...halos]) mat.dispose();
