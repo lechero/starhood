@@ -1,3 +1,4 @@
+import { chartViewport, orbitRadius, type ChartFocus } from './chart-viewport';
 import { sol } from '../data/sol';
 import { AU_KM, TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
@@ -43,8 +44,14 @@ export function solarFrame(
   angle: number,
   belt = true,
   polar = 0,
+  follow?: ChartFocus,
 ) {
-  const radius = Math.max(40, Math.min(width, height) / 2 - 12);
+  const view = chartViewport(follow);
+  let radius = Math.max(40, Math.min(width, height) / 2 - 12);
+  if (follow) {
+    const fix = solarProjection(radius, reach, angle, polar)(s.state.position);
+    radius = orbitRadius(width, height, radius, fix, 0.94);
+  }
   // Give the four inner planets room to separate as Jupiter comes into
   // view. Pick targets below keep their touch padding at every scale.
   const iconScale = Math.min(1, ((beltRegion.outerAu * AU_KM) / reach) ** 0.7);
@@ -52,12 +59,15 @@ export function solarFrame(
   const margin = size * 0.6 + 4;
   const limitX = Math.max(1, width / 2 - margin);
   const limitY = Math.max(1, height / 2 - margin);
-  const boundary = (p: Point) => Math.max(Math.abs(p.x) / limitX, Math.abs(p.y) / limitY);
+  const centre = view.centre;
+  const boundary = (p: Point) => Math.max(Math.abs(p.x - centre.x) / limitX, Math.abs(p.y - centre.y) / limitY);
   const edge = (p: Point) => {
     const scale = 1 / Math.max(1, boundary(p));
-    return { x: p.x * scale, y: p.y * scale };
+    return { x: centre.x + (p.x - centre.x) * scale, y: centre.y + (p.y - centre.y) * scale };
   };
   const project = solarProjection(radius, reach, angle, polar);
+  const fix = project(s.state.position);
+  view.lock(fix);
   const planets = s.bodies
     .filter(({ body }) => {
       if (body.id in outerThreshold) return reach > outerThreshold[body.id] * AU_KM;
@@ -74,10 +84,9 @@ export function solarFrame(
           3,
           Math.min(18, radius * 0.048) * iconScale * Math.min(1.9, 0.48 + (0.52 * body.radiusKm) / 6371),
         ),
-        visible: Math.abs(point.x) <= width / 2 - 8 && Math.abs(point.y) <= height / 2 - 8,
+        visible: Math.abs(point.x - centre.x) <= width / 2 - 8 && Math.abs(point.y - centre.y) <= height / 2 - 8,
       };
     });
-  const fix = project(s.state.position);
   const outside = boundary(fix) > 1;
   const ship = edge(fix);
   // An orbiting ship and its host can be less than a pixel apart.
@@ -102,8 +111,9 @@ export function solarFrame(
     }
     break;
   }
+  view.lock(ship);
   const sunSize = Math.max(6, Math.min(26, radius * 0.068) * iconScale);
-  return { radius, reach, angle, polar, project, planets, fix, ship, size, sunSize, outside, edge, boundary };
+  return { radius, reach, angle, polar, project, planets, fix, ship, size, sunSize, outside, edge, boundary, view };
 }
 type SolarFrame = ReturnType<typeof solarFrame>;
 
@@ -114,6 +124,7 @@ let particles: Float32Array | undefined;
 // Unnamed dust is statistical. Only individual bodies have flight solutions.
 function drawBelt(ctx: CanvasRenderingContext2D, frame: SolarFrame) {
   const px = (frame.radius * AU_KM) / frame.reach;
+  const { centre } = frame.view;
   const halfW = ctx.canvas.clientWidth / 2;
   const halfH = ctx.canvas.clientHeight / 2;
   if (!frame.polar && px * beltRegion.innerAu > Math.hypot(halfW, halfH)) return;
@@ -127,7 +138,7 @@ function drawBelt(ctx: CanvasRenderingContext2D, frame: SolarFrame) {
   wash.addColorStop(0.5, '#bda88313');
   wash.addColorStop(1, '#a3997700');
   ctx.fillStyle = wash;
-  ctx.fillRect(-halfW, -halfH / squash, halfW * 2, (halfH * 2) / squash);
+  ctx.fillRect(centre.x - halfW, (centre.y - halfH) / squash, halfW * 2, (halfH * 2) / squash);
   ctx.restore();
   for (let layer = 0; layer < 3; layer++) {
     ctx.fillStyle = ['#b2c2d53b', '#c4bcb567', '#f7d8ac9c'][layer];
@@ -136,7 +147,7 @@ function drawBelt(ctx: CanvasRenderingContext2D, frame: SolarFrame) {
       const z = Math.abs(particles[i + 2]);
       if ((z > 0.68 ? 2 : z > 0.28 ? 1 : 0) !== layer) continue;
       const { x, y } = project([particles[i], particles[i + 1], particles[i + 2]]);
-      if (Math.abs(x) > halfW || Math.abs(y) > halfH) continue;
+      if (Math.abs(x - centre.x) > halfW || Math.abs(y - centre.y) > halfH) continue;
       const d = 0.8 + layer * 0.5;
       ctx.rect(x, y, d, d);
     }
@@ -147,6 +158,7 @@ function drawBelt(ctx: CanvasRenderingContext2D, frame: SolarFrame) {
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'destination-in';
+  ctx.translate(centre.x, centre.y);
   for (const [x, y] of [
     [halfW, 0],
     [0, halfH],
@@ -294,7 +306,11 @@ export function drawSolar(
     ]) {
       const x = p.x + dx * (offset + w / 2 + 5),
         y = p.y + dy * (offset + h / 2);
-      if (Math.abs(x) + w / 2 > halfW - 2 || Math.abs(y) + h / 2 > halfH - 2) continue;
+      if (
+        Math.abs(x - frame.view.centre.x) + w / 2 > halfW - 2 ||
+        Math.abs(y - frame.view.centre.y) + h / 2 > halfH - 2
+      )
+        continue;
       if (blocked.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 + 2 && Math.abs(b.y - y) < (b.h + h) / 2 + 2)) continue;
       const rect = { x, y, w, h };
       blocked.push(rect);
@@ -344,7 +360,7 @@ export function drawSolar(
     label(
       ship,
       d,
-      'AURORA',
+      frame.view.follow?.name ?? 'AURORA',
       '#8beaff',
       frame.outside ? (Math.hypot(...s.state.position) / AU_KM).toFixed(2) + ' AU' : '',
     );
@@ -352,7 +368,7 @@ export function drawSolar(
     const p = frame.edge(berth);
     ctx.save();
     ctx.translate(p.x, p.y);
-    ctx.rotate(Math.atan2(p.y, p.x));
+    ctx.rotate(Math.atan2(p.y - frame.view.centre.y, p.x - frame.view.centre.x));
     ctx.beginPath();
     ctx.moveTo(6, 0);
     ctx.lineTo(-5, 5);

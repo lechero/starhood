@@ -48,7 +48,7 @@
 .sd .sd-flight-deck .vf-entry {min-height:42px;padding:0 10px;justify-content:start;font-size:14px}
 @media(min-width:951px) and (min-height:601px) {
   /* Open up the middle of short, wide displays between the corner readouts. */
-  .sd[data-vessel][data-navigation]:not([data-following],[data-focus],[data-surface],[data-route-lens],[data-dynamics]):is([data-folded],:not([data-plan])) .sd-window .sd-scope {
+  .sd[data-vessel][data-navigation]:not([data-admiral],[data-following],[data-focus],[data-surface],[data-route-lens],[data-dynamics]):is([data-folded],:not([data-plan])) .sd-window .sd-scope {
     top:52px;height:calc(100% - 88px);
   }
   .sd[data-vessel][data-navigation]:is([data-folded],:not([data-plan])) .so-frame {top:8px}
@@ -65,4 +65,30 @@
   .sd .so-frame:has(.vf-picker) label svg:first-child {display:none}
   .sd .vf-entry {font-size:11px}
   .sd[data-vessel] .sd-zoom > .vf-orbits {width:27px}
+}
+
+/* The bridge instruments share one optical axis. Keep the plot centred
+   when a different toolbar appears, including the battle controls. */
+.sd[data-admiral][data-vessel]:not([data-focus]):not([data-surface],[data-cinematic],[data-route-lens],[data-watching],[data-map],[data-aboard]) .sd-window {
+  --frame-clearance: min(12dvh, 96px);
+  --scope-clearance: min(6dvh, 58px);
+  inset:var(--frame-clearance) 0;
+  transition:none;
+}
+.sd[data-admiral][data-vessel]:not([data-focus]):not([data-surface],[data-cinematic],[data-route-lens],[data-watching],[data-map],[data-aboard]) .sd-window .sd-scope {
+  inset:var(--scope-clearance) 0;
+  width:100%;
+  height:calc(100% - 2 * var(--scope-clearance));
+  transition:none;
+}
+@media (max-width:950px) and (min-height:601px), (max-width:499px){
+  .sd[data-admiral][data-vessel]:not([data-focus]):not([data-map],[data-aboard]) .sd-window {
+    --frame-clearance:min(16dvh,135px);
+    --scope-clearance:min(9dvh,80px);
+  }
+}
+@media(min-width:951px) and (min-height:601px){
+  .sd[data-admiral]:not([data-route-lens]) .sd-window .sn-vector {
+    bottom:calc(var(--pad) + var(--bottom) + 145px - var(--frame-clearance,0px));
+  }
 }

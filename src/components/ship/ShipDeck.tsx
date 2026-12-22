@@ -223,8 +223,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setVesselTarget(undefined);
     if (layer === 'tactical') setTacticalInk(true);
     else setNavigationInk(true);
-    if (layer === 'tactical' && encounter.enabled()) {
-      setFollowingShip(undefined);
+    if (layer === 'tactical' && encounter.enabled() && !observer()) {
       tacticalMode();
     } else view?.frameOverlay(layer);
     wake();
@@ -369,7 +368,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     canvas.focus({ preventScroll: true });
   }
   function tacticalMode() {
-    if (encounter.enabled()) view?.frameBattle(true);
+    if (encounter.enabled() && !observer()) view?.frameBattle(true);
     else camera('tactical');
   }
   const hub = createMemo(() => localHub(snapshot()?.orbit?.host.id ?? ''));
@@ -933,7 +932,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   let returnView: ShipCamera = 'ship';
   function camera(next: ShipCamera | 'course' | 'speed') {
-    if (next !== 'ship' && next !== 'tactical') setFollowingShip(undefined);
+    const chart = props.admiral && (next === 'navigation' || next === 'solar');
+    if (!chart && next !== 'ship' && next !== 'tactical') setFollowingShip(undefined);
     if (props.unified && !fallback()) {
       if (next === 'speed') {
         setInstrument('Speed');
@@ -1967,7 +1967,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           </button>
         </Show>
         <ZoomNotice hint={panel() || courseView() || speedView() ? undefined : zoomHint()} />
-        <Show when={snapshot() && navigating() && !routeLens() && (navigationInk() || surface())}>
+        <Show when={snapshot() && !observer() && navigating() && !routeLens() && (navigationInk() || surface())}>
           <LocalOrbits
             followShip={props.unified ? followFleet : undefined}
             following={following()}
@@ -2458,7 +2458,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 </button>
               </div>
             </Show>
-            <Show when={navigating() && !routeLens() && (navigationInk() || surface())}>
+            <Show when={!observer() && navigating() && !routeLens() && (navigationInk() || surface())}>
               <div class="sd-projection" role="group" aria-label="Orbit scale">
                 <button
                   aria-pressed={surface() ? 'true' : 'false'}
@@ -2499,7 +2499,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 </button>
               </div>
             </Show>
-            <Show when={solar() && navigationInk()}>
+            <Show when={!observer() && solar() && navigationInk()}>
               <div class="sd-projection" role="group" aria-label="Solar overlays">
                 <button
                   aria-pressed={orbits() ? 'true' : 'false'}
