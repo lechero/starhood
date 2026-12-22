@@ -35,6 +35,7 @@ function Speed(props: { value: number }) {
 }
 
 export function SpeedView(props: {
+  initialMode?: 'Speed' | 'Δv';
   status: DeckStatus;
   epoch: number;
   reference: string;
@@ -56,7 +57,7 @@ export function SpeedView(props: {
   const math = () => (
     <VelocityDetails name={name(props.reference)} ship={s().state.velocity} relative={selected().velocity} />
   );
-  const [mode, setMode] = createSignal<(typeof modes)[number]>('Speed');
+  const [mode, setMode] = createSignal<(typeof modes)[number]>(() => props.initialMode ?? 'Speed');
   const changes = () => mode() === 'Δv';
   const frame = createMemo(() => props.reference);
   const visible = createMemo(() => (mode() === 'Compare' ? ids() : [frame()]));

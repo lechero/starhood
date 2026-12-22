@@ -213,7 +213,7 @@ export function stopPosition(stops: number[], distance: number) {
   return i - 1 + Math.log(distance / start) / Math.log(stops[i] / start);
 }
 
-function distanceAt(stops: number[], position: number) {
+export function distanceAt(stops: number[], position: number) {
   if (position <= 0) return stops[0];
   if (position >= stops.length - 1) return stops.at(-1)!;
   const i = Math.floor(position);

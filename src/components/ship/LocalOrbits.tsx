@@ -13,7 +13,7 @@ export function LocalOrbits(props: {
   host: string;
   focus: (id: string) => void;
   tracks: boolean;
-  toggleTracks: () => void;
+  toggleTracks?: () => void;
   fit: () => void;
   assist: boolean;
   toggleAssist: () => void;
@@ -54,9 +54,11 @@ export function LocalOrbits(props: {
         </Show>
         <Show when={!props.surface}>
           <div class="so-tools" role="group" aria-label="Navigation tools">
-            <button aria-pressed={props.tracks ? 'true' : 'false'} onClick={() => props.toggleTracks()}>
-              Tracks
-            </button>
+            <Show when={props.toggleTracks}>
+              <button aria-pressed={props.tracks ? 'true' : 'false'} onClick={() => props.toggleTracks?.()}>
+                Tracks
+              </button>
+            </Show>
             <button disabled={!s().course} onClick={() => props.fit()}>
               Fit route
             </button>

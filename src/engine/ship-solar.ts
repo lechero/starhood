@@ -221,6 +221,7 @@ export function drawSolar(
   labels: boolean,
   belt: boolean,
   overlays: (Point & { w: number; h: number })[],
+  tracks = true,
 ) {
   const { radius: r, planets, ship, fix, size } = frame;
   const small = r < 175;
@@ -251,7 +252,7 @@ export function drawSolar(
     }
     ctx.shadowBlur = 0;
   }
-  const berth = route(ctx, frame, s);
+  const berth = tracks ? route(ctx, frame, s) : undefined;
   ctx.restore();
   const blocked = [...overlays, { ...origin, w: r * 0.16, h: r * 0.16 }, { ...ship, w: size, h: size }];
   const target = s.target === 'moon' ? 'earth' : s.target;

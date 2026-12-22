@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
-import { ZoomButton, ZoomNotice, zoomPrompt } from './ZoomNotice';
+import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
 import { away, onDeck, podKg, durationOf, type TradeRoute } from '~/lib/flight/ship-freight';
 import {
   callSign,
@@ -46,6 +46,7 @@ import {
 } from '~/engine/ship-zoom';
 import { SlingshotPanel, TransferTelemetry } from './TransferPanel';
 import { dockingCue, flipCue, flipProgress, flipShot, turnProfile } from '~/engine/ship-transit';
+import type { CourseTarget } from '~/engine/ship-course';
 import type { shipView, ShipPerspective } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { formatDistance, formatJd } from '~/lib/astro/format';
@@ -101,6 +102,7 @@ import { LocalOrbits } from './LocalOrbits';
 import { CoursePlot, type CourseOverlay } from './CoursePlot';
 import { NavigationTelemetry, StationOrbit } from './NavigationTelemetry';
 import { SpeedView } from './SpeedView';
+import { VesselInstruments, VelocityPanel } from './VesselInstruments';
 import { FlightTime, RateSelect } from './FlightTime';
 import { FlightDynamics } from './FlightDynamics';
 import { beltSite } from '~/lib/flight/ship-belt';
@@ -118,6 +120,7 @@ import './flight-deck.css';
 import './mining.css';
 import './interior.css';
 import './zoom.css';
+import './vessel.css';
 import './dynamics.css';
 import './freight.css';
 import './jobs.css';
@@ -173,7 +176,7 @@ function Planet(props: { id: string }) {
   return <i class="sd-planet" data-id={props.id} aria-hidden="true" />;
 }
 
-export function ShipDeck() {
+export function ShipDeck(props: { unified?: boolean }) {
   let canvas!: HTMLCanvasElement;
   let scope!: HTMLCanvasElement;
   let readout!: HTMLSpanElement;
@@ -196,6 +199,8 @@ export function ShipDeck() {
   const [saveError, setSaveError] = createSignal('');
   const store = new ShipStore(setSaveError);
   const [mode, setMode] = createSignal<ShipCamera | 'course' | 'speed'>('ship');
+  const [instrument, setInstrument] = createSignal<'Speed' | 'Δv'>();
+  const [vesselTarget, setVesselTarget] = createSignal<CourseTarget>();
   const [reference, setReference] = createSignal<string>();
   const [dynamics, setDynamics] = createSignal(false);
   const [formation, setFormation] = createSignal(false);
@@ -540,19 +545,22 @@ export function ShipDeck() {
   const tactical = () => mode() === 'tactical' && !fallback();
   const navigating = () => mode() === 'navigation' && !fallback();
   const following = () => navigating() && !!scale()?.following;
-  const inspecting = () => navigating() && rendezvous() && !!snapshot()?.planning;
+  const routeLens = () => navigating() && !!snapshot()?.course && !!vesselTarget();
+  const inspecting = () => navigating() && !routeLens() && rendezvous() && !!snapshot()?.planning;
   const radial = createMemo(() => snapshot()?.destination?.radial ?? 0);
   const targetRange = () => formatDistance((s().destination?.range ?? s().range) / AU_KM);
   const solar = () => mode() === 'solar' && !fallback();
   const [surface, setSurface] = createSignal(false);
   const [host, setHost] = createSignal('');
   const centerLabel = () => {
+    if (routeLens()) return 'Fit course';
     if (tactical()) return 'Tactical overview';
     if (surface()) return 'Fit globe';
     if (navigating()) return 'Fit station ring';
     return solar() ? 'Fit inner planets' : 'Recenter ship';
   };
   function recenter() {
+    if (routeLens()) return focusRoute('Route');
     if (tactical()) {
       setLinear(false);
       setPanel(false);
@@ -564,6 +572,7 @@ export function ShipDeck() {
   const speedView = () => mode() === 'speed';
   const canShowDynamics = () =>
     !consoleClock() &&
+    !routeLens() &&
     !focused() &&
     !surface() &&
     !fallback() &&
@@ -795,6 +804,20 @@ export function ShipDeck() {
   }
   let returnView: ShipCamera = 'ship';
   function camera(next: ShipCamera | 'course' | 'speed') {
+    if (props.unified && !fallback()) {
+      if (next === 'speed') {
+        setInstrument('Speed');
+        return;
+      }
+      if (next === 'course') {
+        if (!navigating()) camera('navigation');
+        setOpen(false);
+        setDetailsOpen(false);
+        focusRoute('Route');
+        return;
+      }
+    }
+    setVesselTarget(undefined);
     // Velocity and Course are instruments. Closing either returns to the
     // chart and zoom where the pilot opened it, including after a swap.
     const current = mode();
@@ -802,7 +825,10 @@ export function ShipDeck() {
       if (current === next && !fallback()) next = returnView;
       else if (current !== 'speed' && current !== 'course') returnView = current;
     }
-    if (mode() === next && next !== 'course' && next !== 'speed') recenter();
+    if (mode() === next && next !== 'course' && next !== 'speed') {
+      if (routeLens()) fitCourse();
+      else recenter();
+    }
     if (next !== 'navigation' && next !== 'speed' && next !== 'course') setRendezvous(false);
     if (session.cinematic !== (next === 'cinematic')) {
       settle();
@@ -897,6 +923,7 @@ export function ShipDeck() {
       !battle() &&
       view?.render(current, facility() && interiorFrame ? frameSeconds : dt, active === 'course' ? 'ship' : active, {
         course: chart?.frame,
+        vesselTarget: routeLens() ? vesselTarget() : undefined,
         host: host(),
         surface: surface(),
         linear: linear(),
@@ -973,14 +1000,19 @@ export function ShipDeck() {
     setTracks(!tracks());
     wake();
   }
-  function fitCourse() {
+  function focusRoute(target: CourseTarget) {
+    setVesselTarget(target);
+    setRendezvous(false);
+    fitCourse(target === 'Route' ? 1 : target === 'Aurora' ? 0.55 : 0.35);
+  }
+  function fitCourse(factor = 1) {
     setTracks(true);
     setSurface(false);
     setPanel(false);
     const c = s().course;
     // Pin the origin while the clock runs, even across the halfway point.
     setHost(c?.origin ?? s().reference);
-    view?.fitRoute();
+    view?.fitRoute(factor);
   }
   function toggleAssist() {
     const show = panel() !== 'assist';
@@ -1004,6 +1036,7 @@ export function ShipDeck() {
     wake();
   }
   function pickContact(id: string) {
+    if (routeLens() && id === 'aurora') return focusRoute('Aurora');
     if (id === 'distress') return showCall();
     if (id === 'freighter') return incoming();
     if (id.startsWith('host/')) return focusHost(id.slice(5));
@@ -1023,7 +1056,7 @@ export function ShipDeck() {
       return inspect(
         facilitiesFor(id.split('/')[1]).find((p) => facilityKey(p) === id),
         'Yard',
-        courseView(),
+        courseView() || routeLens(),
       );
     select(id);
     if (tactical()) {
@@ -1190,7 +1223,8 @@ export function ShipDeck() {
     setBelt(true);
     setDistantPorts(false);
     setMinesOnly(false);
-    setFolded(false);
+    setFolded(!!props.unified);
+    setVesselTarget(undefined);
     setFocused(false);
     setFlights(initialFlights());
     setLayers((draft) => {
@@ -1257,7 +1291,10 @@ export function ShipDeck() {
     }, 250);
     if (session.ship.phase !== 'parked' || (session.berth && enclosed(assignedDock(session.berth, session.docks))))
       setFlights(securedFlights);
-    if (session.cinematic) setMode('cinematic');
+    if (props.unified) {
+      session.cinematic = false;
+      setFolded(true);
+    } else if (session.cinematic) setMode('cinematic');
     publish();
     wake();
     const checkpoint = () => store.write(session, atMs);
@@ -1287,6 +1324,7 @@ export function ShipDeck() {
           setFormation,
           () => setSurface(false),
           (bays) => board(bays ? { level: 'deck', deck: 1 } : { level: 'stack' }),
+          props.unified,
         );
         wake();
       })
@@ -1298,6 +1336,7 @@ export function ShipDeck() {
       });
     const key = (event: KeyboardEvent) => {
       if (
+        instrument() ||
         battle() ||
         jobsAt() ||
         exchangeOpen() ||
@@ -1333,6 +1372,7 @@ export function ShipDeck() {
           wake();
         } else if (detailsOpen()) setDetailsOpen(false);
         else if (consoleClock() && !fallback()) camera(returnView);
+        else if (routeLens()) camera('navigation');
         else if (vectors()) toggleDynamics();
         else if (surface()) {
           setSurface(false);
@@ -1371,10 +1411,26 @@ export function ShipDeck() {
     };
   });
 
+  const speedInstrument = () => (
+    <SpeedView
+      initialMode={instrument()}
+      status={s()}
+      epoch={session.ship.epoch}
+      reference={speedReference()}
+      automatic={!reference() || reference() === 'auto' || reference() !== speedReference()}
+      select={(id) => {
+        setReference(id);
+        wake();
+      }}
+      seek={seekPreview}
+    />
+  );
   return (
     <main
       class="sd"
-      aria-label="Ship flight deck"
+      data-vessel={!!props.unified}
+      data-route-lens={routeLens()}
+      aria-label={props.unified ? 'Vessel flight deck' : 'Ship flight deck'}
       onPointerDown={(event) => {
         if (
           panel() &&
@@ -1625,6 +1681,9 @@ export function ShipDeck() {
           seek={seekPreview}
         />
       </Show>
+      <Show when={snapshot() && instrument()}>
+        <VelocityPanel close={() => setInstrument(undefined)}>{speedInstrument()}</VelocityPanel>
+      </Show>
       <Show when={saveError()}>
         <p role="alert" class="sd-save-error">
           {saveError()}
@@ -1655,15 +1714,17 @@ export function ShipDeck() {
             : undefined
         }
         aria-label={
-          solar()
-            ? 'Inner Solar view. Drag to orbit, zoom in for Navigation, or select a reachable port.'
-            : surface()
-              ? 'Surface inspection. Drag to orbit, pinch or scroll to zoom, zoom out to return to stations.'
-              : navigating()
-                ? 'Navigation. Inspect orbital facilities and moons, plot a rendezvous, or compare slingshot passes. Zoom in for Tactical or out for Inner Solar.'
-                : tactical()
-                  ? 'Tactical. Zoom from formation flying to sensor and weapon ranges. Triangles mark contacts beyond the dial. Tap a station or ship to inspect, or a destination to plot in Navigation.'
-                  : 'Aurora in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Tactical.'
+          props.unified && !surface()
+            ? 'Aurora in Sol. Drag to orbit. Zoom from Ship through Tactical and Navigation to the outer Solar System.'
+            : solar()
+              ? 'Inner Solar view. Drag to orbit, zoom in for Navigation, or select a reachable port.'
+              : surface()
+                ? 'Surface inspection. Drag to orbit, pinch or scroll to zoom, zoom out to return to stations.'
+                : navigating()
+                  ? 'Navigation. Inspect orbital facilities and moons, plot a rendezvous, or compare slingshot passes. Zoom in for Tactical or out for Inner Solar.'
+                  : tactical()
+                    ? 'Tactical. Zoom from formation flying to sensor and weapon ranges. Triangles mark contacts beyond the dial. Tap a station or ship to inspect, or a destination to plot in Navigation.'
+                    : 'Aurora in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Tactical.'
         }
       />
       <div class="sd-window" ref={(el) => (frame = el)}>
@@ -1675,7 +1736,7 @@ export function ShipDeck() {
           aria-label="Course in Sol. Drag to orbit, pinch or scroll to zoom, or use arrows and plus or minus. Select Aurora to follow the ship."
         />
         <ZoomNotice hint={panel() || courseView() || speedView() ? undefined : zoomHint()} />
-        <Show when={snapshot() && navigating()}>
+        <Show when={snapshot() && navigating() && !routeLens()}>
           <LocalOrbits
             following={following()}
             surface={surface()}
@@ -1684,7 +1745,7 @@ export function ShipDeck() {
             focus={focusHost}
             visit={visit}
             tracks={tracks()}
-            toggleTracks={toggleTracks}
+            toggleTracks={props.unified ? undefined : toggleTracks}
             fit={fitCourse}
             assist={panel() === 'assist'}
             toggleAssist={toggleAssist}
@@ -1754,6 +1815,7 @@ export function ShipDeck() {
             !snapshot() ||
             tactical() ||
             courseView() ||
+            routeLens() ||
             speedView() ||
             !layers[closeMode()].destination ||
             !s().course ||
@@ -1770,16 +1832,7 @@ export function ShipDeck() {
             <span>{targetRange()}</span>
           </Show>
         </button>
-        <Show when={snapshot() && speedView()}>
-          <SpeedView
-            status={s()}
-            epoch={session.ship.epoch}
-            reference={speedReference()}
-            automatic={!reference() || reference() === 'auto' || reference() !== speedReference()}
-            select={setReference}
-            seek={seekPreview}
-          />
-        </Show>
+        <Show when={snapshot() && speedView()}>{speedInstrument()}</Show>
         <Show when={snapshot() && cinematic() && !planning() && s().course}>
           {(course) => {
             const turn = () => turnProfile(flipProgress(course(), s().state.elapsed));
@@ -1817,13 +1870,15 @@ export function ShipDeck() {
       </div>
       <div class="sd-radii" hidden={!overhead()}>
         <small>
-          {surface()
-            ? 'Body radius'
-            : tactical() || following()
-              ? 'Dial radius'
-              : solar()
-                ? 'Solar radius'
-                : 'Orbit radius'}
+          {routeLens()
+            ? 'Course zoom'
+            : surface()
+              ? 'Body radius'
+              : tactical() || following()
+                ? 'Dial radius'
+                : solar()
+                  ? 'Solar radius'
+                  : 'Orbit radius'}
         </small>
         <span ref={(el) => (readout = el)} />
       </div>
@@ -1833,7 +1888,7 @@ export function ShipDeck() {
       <Show when={snapshot()}>
         <header class="sd-id">
           <div class="sd-kicker">
-            <span class="sd-mark" /> CV-01 <b>/</b> Explorer
+            <span class="sd-mark" /> CV-01 <b>/</b> {props.unified ? 'Vessel' : 'Explorer'}
             {resetButton()}
           </div>
           <div class="sd-name">
@@ -1922,7 +1977,7 @@ export function ShipDeck() {
               aria-label="Navigation"
               data-next={zoomHint()?.destination === 'Navigation'}
               title="Navigation"
-              aria-pressed={navigating() ? 'true' : 'false'}
+              aria-pressed={navigating() && !routeLens() ? 'true' : 'false'}
               onClick={() => camera('navigation')}
             >
               <Glyph name="compass" size={16} />
@@ -1951,9 +2006,10 @@ export function ShipDeck() {
             <Glyph name="trends" size={16} /> <span>Velocity</span>
           </button>
           <button
+            title={props.unified && !fallback() ? 'Fit course in Navigation' : 'Course'}
             class="sd-course-tab"
             aria-label="Course"
-            aria-pressed={courseView() ? 'true' : 'false'}
+            aria-pressed={courseView() || routeLens() ? 'true' : 'false'}
             disabled={!s().course}
             onClick={() => camera('course')}
           >
@@ -2026,7 +2082,45 @@ export function ShipDeck() {
             <button aria-label={centerLabel()} title={centerLabel()} onClick={recenter}>
               <Glyph name="focus" />
             </button>
-            <Show when={navigating()}>
+            <Show when={routeLens()}>
+              <div class="sd-projection vs-targets" role="group" aria-label="Course focus">
+                <For each={['Route', 'Aurora', 'Arrival'] as const}>
+                  {(value) => (
+                    <button
+                      aria-pressed={vesselTarget() === value ? 'true' : 'false'}
+                      onClick={() => focusRoute(value)}
+                    >
+                      {value}
+                    </button>
+                  )}
+                </For>
+                <button
+                  aria-label="Orbits"
+                  title="Orbits"
+                  aria-pressed={orbits() ? 'true' : 'false'}
+                  onClick={() => {
+                    setOrbits(!orbits());
+                    wake();
+                  }}
+                >
+                  <Glyph name="orbit" size={16} />
+                  <span>Orbits</span>
+                </button>
+                <button
+                  aria-label="Labels"
+                  title="Labels"
+                  aria-pressed={labels() ? 'true' : 'false'}
+                  onClick={() => {
+                    setLabels(!labels());
+                    wake();
+                  }}
+                >
+                  <Glyph name="info" size={16} />
+                  <span>Labels</span>
+                </button>
+              </div>
+            </Show>
+            <Show when={navigating() && !routeLens()}>
               <div class="sd-projection" role="group" aria-label="Orbit scale">
                 <button
                   aria-pressed={surface() ? 'true' : 'false'}
@@ -2300,55 +2394,31 @@ export function ShipDeck() {
               </Show>
             </Show>
             <Show when={!cinematic() && !surface()}>
+              <Show when={props.unified}>
+                <VesselInstruments
+                  status={s()}
+                  tracks={tracks()}
+                  toggle={toggleTracks}
+                  velocity={() => camera('speed')}
+                  deltaV={() => setInstrument('Δv')}
+                  course={() => {
+                    if (routeLens() && s().destination) inspect(s().destination!.port, 'Yard', true);
+                    else camera('course');
+                  }}
+                  range={targetRange()}
+                  docking={routeLens()}
+                />
+              </Show>
               <div class="sd-perspectives" role="group" aria-label="Camera perspective">
                 <Show when={scale()}>
                   {(step) => (
-                    <label class="sd-ruler" title="Drag to change zoom within this view">
-                      <span>
-                        <Show
-                          when={zoomHint()}
-                          fallback={
-                            <>
-                              <em>
-                                Step {step().index + 1} / {step().count}
-                              </em>
-                              {step().label}
-                            </>
-                          }
-                        >
-                          {(hint) => (
-                            <>
-                              <em>{zoomPrompt(hint())}</em>
-                              {hint().destination ?? step().label}
-                            </>
-                          )}
-                        </Show>
-                      </span>
-                      <input
-                        type="range"
-                        aria-label="View zoom"
-                        aria-valuetext={step().label + ' · ' + (step().index + 1) + ' of ' + step().count}
-                        min="0"
-                        max={step().count - 1}
-                        step="1"
-                        value={step().index}
-                        style={{
-                          '--progress': (100 * step().index) / (step().count - 1) + '%',
-                          '--interval': (100 * Math.ceil((step().count - 1) / 18)) / (step().count - 1) + '%',
-                        }}
-                        onKeyDown={(event) => {
-                          // Route arrow repeats through the same gesture as +/− so
-                          // holding a key cannot scroll through the next camera.
-                          const inwards = event.key === 'ArrowLeft' || event.key === 'ArrowDown';
-                          const outwards = event.key === 'ArrowRight' || event.key === 'ArrowUp';
-                          if (inwards || outwards) {
-                            event.preventDefault();
-                            view?.zoom(inwards ? 'in' : 'out', event.repeat);
-                          }
-                        }}
-                        onInput={(event) => view?.zoomStop(event.currentTarget.valueAsNumber)}
-                      />
-                    </label>
+                    <ZoomRuler
+                      step={step()}
+                      hint={zoomHint()}
+                      lens={props.unified ? (routeLens() ? 'Course' : mode()) : undefined}
+                      zoom={(direction, repeat) => view?.zoom(direction, repeat)}
+                      seek={(index) => view?.zoomStop(index)}
+                    />
                   )}
                 </Show>
                 <For
@@ -2356,6 +2426,7 @@ export function ShipDeck() {
                     [
                       { key: 'top', name: 'Top down', icon: 'radar' },
                       { key: 'angled', name: 'Angled', icon: 'layers' },
+                      ...(props.unified ? ([{ key: 'side', name: 'Side', icon: 'panel' }] as const) : []),
                       { key: 'chase', name: 'Chase', icon: 'ship' },
                     ] as const
                   }
@@ -2365,7 +2436,10 @@ export function ShipDeck() {
                       aria-label={preset.name}
                       title={preset.key === 'chase' ? 'Follow the bow until you drag' : preset.name}
                       aria-pressed={perspective() === preset.key ? 'true' : 'false'}
-                      onClick={() => view?.setPerspective(preset.key)}
+                      onClick={() => {
+                        if (routeLens() && preset.key === 'chase') focusRoute('Aurora');
+                        view?.setPerspective(preset.key);
+                      }}
                     >
                       <Glyph name={preset.icon} size={15} />
                       <span>{preset.name}</span>
@@ -2413,13 +2487,16 @@ export function ShipDeck() {
                   <Glyph name="ship" size={16} />
                 </button>
                 <div class="sd-projection" role="group" aria-label="Range scale">
-                  <button
-                    aria-pressed={tracks() ? 'true' : 'false'}
-                    onClick={toggleTracks}
-                    title="Flight track and velocity vector"
-                  >
-                    Tracks
-                  </button>
+                  <Show when={!props.unified}>
+                    {' '}
+                    <button
+                      aria-pressed={tracks() ? 'true' : 'false'}
+                      onClick={toggleTracks}
+                      title="Flight track and velocity vector"
+                    >
+                      Tracks
+                    </button>
+                  </Show>
                   <button
                     aria-pressed={!linear() ? 'true' : 'false'}
                     title="Logarithmic range scale"
