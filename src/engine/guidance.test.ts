@@ -8,6 +8,7 @@ import { Navigation } from './guidance';
 class Planner {
   static instances: Planner[] = [];
   onmessage!: (event: { data: Result }) => void;
+  onerror!: () => void;
   order!: Order;
   terminate = vi.fn();
   constructor() {
@@ -21,8 +22,10 @@ class Planner {
   }
 }
 
-function launch() {
+/** Two cores leave one worker, which solves the routes in turn. */
+function launch(hardwareConcurrency: number | undefined = 2) {
   vi.stubGlobal('Worker', Planner);
+  vi.stubGlobal('navigator', { hardwareConcurrency });
   const sim = new FlightSimulation(sol, 'earth', J2000);
   const nav = new Navigation(sim, () => {});
   return { sim, nav };
@@ -115,5 +118,101 @@ describe('navigation orders', () => {
     nav.discard();
     expect(nav.course).toBe(prior);
     expect(nav.target).toBe('moon');
+  });
+});
+
+describe('parallel planning', () => {
+  const blocked = { data: { error: 'No clear route' } };
+  const targets = () => Planner.instances.map(({ order }) => order.target);
+  const sites = ['moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
+
+  it.each([
+    [1, 1],
+    [2, 1],
+    [4, 2],
+    [6, 4],
+    [16, 4],
+  ])('leaves room for the page on %i cores', (cores, workers) => {
+    launch(cores);
+    expect(Planner.instances).toHaveLength(workers);
+  });
+
+  it('assumes a small device when the browser hides its cores', () => {
+    vi.stubGlobal('Worker', Planner);
+    vi.stubGlobal('navigator', {});
+    new Navigation(new FlightSimulation(sol, 'earth', J2000), () => {});
+    expect(Planner.instances).toHaveLength(2);
+  });
+
+  it('starts with the selected target and solves every route exactly once', () => {
+    const { nav } = launch(8);
+    expect(targets()[0]).toBe('moon');
+    const solved: string[] = [];
+    // Finish the newest order first, so results arrive out of order.
+    for (let running; (running = Planner.instances.filter((w) => !w.terminate.mock.calls.length)).length; ) {
+      const worker = running.at(-1)!;
+      solved.push(worker.order.target);
+      worker.onmessage(blocked);
+    }
+    expect(solved.toSorted()).toEqual(sites.toSorted());
+    expect(Object.keys(nav.snapshot().options).toSorted()).toEqual(sites.toSorted());
+    expect(Planner.instances).toHaveLength(4);
+    for (const { terminate } of Planner.instances) expect(terminate).toHaveBeenCalledOnce();
+  });
+
+  it('gives the next free worker a newly selected target, whichever worker that is', () => {
+    const { nav } = launch(8);
+    expect(targets()).not.toContain('neptune');
+    nav.plan('neptune', 1);
+    expect(Planner.instances).toHaveLength(4);
+    Planner.instances[2].onmessage(blocked);
+    expect(targets()[2]).toBe('neptune');
+    Planner.instances[1].onmessage(blocked);
+    expect(targets().filter((id) => id === 'neptune')).toHaveLength(1);
+  });
+
+  it('stops the whole set and ignores its late results when the drive changes', () => {
+    const { nav } = launch(8);
+    const old = [...Planner.instances];
+    nav.plan('moon', 2);
+    for (const worker of old) {
+      expect(worker.terminate).toHaveBeenCalledOnce();
+      worker.onmessage(blocked);
+      worker.onerror();
+    }
+    expect(nav.snapshot().options).toEqual({});
+    expect(Planner.instances).toHaveLength(8);
+    expect(Planner.instances.slice(4).every(({ order }) => order.drive === 2)).toBe(true);
+  });
+
+  it('loses only one row to a failed worker, and settles the rest when none are left', () => {
+    const { nav } = launch(8);
+    const [first, second, ...others] = Planner.instances;
+    const lost = second.order.target;
+    second.onerror();
+    expect(Object.keys(nav.snapshot().options)).toEqual([lost]);
+    first.finish();
+    expect(nav.course?.target).toBe('moon');
+    expect(first.order.target).not.toBe('moon');
+    for (const worker of [first, ...others]) worker.onerror();
+    const { options } = nav.snapshot();
+    expect(Object.keys(options).toSorted()).toEqual(sites.toSorted());
+    expect(nav.course?.target).toBe('moon');
+    expect(Object.values(options).filter((result) => 'error' in result)).toHaveLength(7);
+  });
+
+  it('settles every route when workers cannot start', () => {
+    vi.stubGlobal(
+      'Worker',
+      class {
+        constructor() {
+          throw new Error('Blocked');
+        }
+      },
+    );
+    vi.stubGlobal('navigator', { hardwareConcurrency: 8 });
+    const nav = new Navigation(new FlightSimulation(sol, 'earth', J2000), () => {});
+    expect(nav.snapshot().error).toContain('Planner unavailable');
+    expect(Object.keys(nav.snapshot().options)).toHaveLength(sites.length);
   });
 });
