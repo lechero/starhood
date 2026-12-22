@@ -1,5 +1,7 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import { black, blue, bronze, gold, HullBuilder, ice, navy, red, silver, slate, steel, white } from './mesh';
+import { landingMark } from './deck-markings';
+import { apronDeck, apronX, apronY, fighterDeck, fighterY, reserveX } from './airframes';
 import { driveOffsets, launchTubes, section, sides, skin } from './shell';
 
 // Octagonal transverse sections of the armored fittings.
@@ -18,13 +20,31 @@ function rim(x: number, y: number, z: number, r: number, h: number): Vec3[] {
 
 function engineering(b: HullBuilder) {
   for (const y of driveOffsets) {
-    b.loft([rim(-119, y, 0, 5.25, 4.5), rim(-114, y, 0, 5.55, 5.4)], silver, navy);
-    b.loft([rim(-119.1, y, 0, 4.68, 3.8), rim(-119.6, y, 0, 4.4, 3.5)], steel, black);
-    b.box(-119.7, y, 0, 0.2, 7.9, 5.3, blue, 2);
-    b.box(-119.9, y, 0, 0.25, 7, 3.8, ice, 2);
-    for (const dy of [-2.4, -0.8, 0.8, 2.4]) b.box(-120.1, y + dy, 0, 0.26, 0.4, 4, white, 2);
+    b.loft([rim(-116.77, y, 0, 5.25, 4.5), rim(-114, y, 0, 5.55, 5.4)], silver, navy);
+    b.loft([rim(-116.87, y, 0, 4.68, 3.8), rim(-117.37, y, 0, 4.4, 3.5)], steel, black);
+    b.box(-117.47, y, 0, 0.2, 7.9, 5.3, blue, 2);
+    b.box(-117.67, y, 0, 0.25, 7, 3.8, ice, 2);
+    for (const dy of [-2.4, -0.8, 0.8, 2.4]) b.box(-117.87, y + dy, 0, 0.26, 0.4, 4, white, 2);
   }
   for (const side of sides) {
+    // Recessed power trunks link each pair of reactor housings to the stern.
+    for (const y of [5.5, 16.5]) {
+      const track = (x: number, w: number, h: number): Vec3[] => {
+        const z = section(x).top + h - (y === 16.5 ? 0.23 : 0);
+        return [
+          [x, (y - w) * side, z],
+          [x, (y + w) * side, z],
+        ];
+      };
+      const rail = (w: number, h: number) => Array.from({ length: 14 }, (_, i) => track(-111 + i * 1.72, w, h));
+      b.patch(rail(1.94, 0.28), navy);
+      b.patch(rail(1.31, 0.34), steel);
+      b.patch(rail(0.13, 0.4), ice, 1.2);
+      for (let i = 0; i < 8; i++) {
+        const x = -106 + i * 2.11;
+        b.patch([track(x, 1.72, 0.46), track(x + 0.84, 1.72, 0.46)], slate);
+      }
+    }
     // Four shallow, blue reactor radiation domes with armored collars.
     for (const x of [-80, -63]) {
       const y = side * 8,
@@ -88,6 +108,13 @@ function engineering(b: HullBuilder) {
         'z',
         32,
       );
+      for (let j = 0; j < 24; j++) {
+        const arc = (u: number): Vec3[] => {
+          const a = ((j + u) * Math.PI) / 12;
+          return [5.93, 6.12].map((r) => [x + r * Math.cos(a), y + r * Math.sin(a), z + 1.18]);
+        };
+        b.patch([arc(0), arc(0.63)], j % 3 ? bronze : ice, 1.1);
+      }
       for (const j of sides) b.box(x + j * 5.25, y - 4.9 * side, z + 0.4, 1.45, 1.6, 0.63, bronze);
     }
     for (const x of [-51, -48, -45, -42, -39, -36, -33, -30, -27, -24]) {
@@ -114,7 +141,7 @@ function engineering(b: HullBuilder) {
       b.box(x, side * 7, section(x).bottom - 0.13, 1.15, 4.5, 0.2, steel);
     }
     // Reversing-thruster cowls on the drive shoulders.
-    const wing = side * 35;
+    const wing = side * 33.8;
     b.loft([rim(-67, wing, 0, 2, 2), rim(-55, wing, 0, 6.1, 6), rim(-43, wing, 0, 3.9, 5)], silver, slate);
     b.loft([rim(-44, wing, 0, 3.6, 4.8), rim(-42, wing, 0, 3, 4)], steel, black);
     for (let i = -2; i <= 2; i++) b.box(-41.91, wing, 1.18 * i, 0.2, 5, 0.33, steel);
@@ -134,7 +161,7 @@ export const defenses = sides.flatMap((side) =>
 export const tubes = sides.flatMap((side) => [
   { x: -32, y: side * 31, z: 2.8, side },
   { x: -32, y: side * 31, z: -2.8, side },
-  { x: -118, y: side * 24.7, z: 0, side },
+  { x: -116.5, y: side * 24.7, z: 0, side },
 ]);
 export const cells = sides.flatMap((side) => sides.map((row) => ({ x: 57 + row * 3.1, y: side * 3, z: 13.24, side })));
 export const railSlope = 0.09;
@@ -541,7 +568,8 @@ function armament(b: HullBuilder, articulated: boolean) {
 export function hangars(b: HullBuilder) {
   // Three pressure locks open onto the recessed recovery apron.
   b.box(21.3, 0, 3.55, 19.5, 18.1, 0.28, slate);
-  for (const y of [-5.8, 0, 5.8]) {
+  for (const y of [-apronY, 0, apronY]) {
+    if (y) landingMark(b, apronX, y, apronDeck, y < 0 ? 1 : 2, true);
     b.box(32.4, y, 6.7, 1.3, 5.7, 6.75, steel);
     b.box(32, y, 6.4, 1.1, 5.15, 5.75, black);
     b.box(31.3, y, 9.08, 0.38, 5.15, 0.42, ice, 2);
@@ -549,7 +577,14 @@ export function hangars(b: HullBuilder) {
       b.box(31.4, y + s * 2.48, 6.4, 0.42, 0.36, 4.85, bronze);
       b.box(21.3, y + s * 2.23, 3.75, 18.8, 0.19, 0.12, gold, 0.6);
     }
-    for (let i = 0; i < 5; i++) b.box(14 + 3.3 * i, y, 3.77, 1.65, 0.39, 0.11, white, 0.7);
+    for (let i = 0; i < 11; i++) {
+      if (!y || i < 2 || i > 8) b.box(12.9 + 1.66 * i, y, 3.705, 0.91, 0.14, 0.028, white, 0.7);
+    }
+    for (let i = 0; i < 7; i++) b.box(31.42, y, 4.12 + i * 0.67, 0.13, 4.44, 0.49, i === 6 ? steel : navy);
+    for (const a of sides) {
+      b.box(31.32, y + a * 2.08, 6.37, 0.18, 0.105, 4.72, gold, 0.65);
+      for (let j = 0; j < 5; j++) b.box(31.23, y + a * 2.08, 4.31 + j * 1.06, 0.04, 0.12, 0.33, ice, 1.65);
+    }
   }
   for (const s of sides) {
     // Two open fighter bays. Lit taxiways run along the inner walls.
@@ -568,7 +603,9 @@ export function hangars(b: HullBuilder) {
       for (let j = 0; j < 12; j++) b.box(39.2 + 3.2 * j, s * y, 6.88, 1.3, 0.44, 0.28, ice, 2);
     }
     for (let i = 2; i < 4; i++) {
-      b.box(42 + i * 9.85, s * 15.4, 6.69, 8.7, 7.6, 0.18, navy);
+      const x = reserveX(i === 3);
+      b.box(x, s * fighterY, 6.69, 8.7, 7.6, 0.18, navy);
+      landingMark(b, x, s * fighterY, fighterDeck, i + 1);
       for (const edge of sides) b.box(42 + i * 9.85, s * (15.4 + edge * 3.55), 6.82, 5, 0.21, 0.14, silver);
     }
     for (let i = 0; i < 10; i++) {
@@ -577,18 +614,23 @@ export function hangars(b: HullBuilder) {
     }
     // Paired forward launch tube doors, just above the break of the bow.
     for (const { x, y, z } of launchTubes) {
-      b.loft(
-        [rim(x - 13, y * s, 8, 2.8, 1.55), rim(x - 6, y * s, z - 0.3, 3.1, 2.64), rim(x, y * s, z, 2.83, 2.16)],
-        silver,
-        black,
-      );
-      b.box(x + 0.03, y * s, z, 0.22, 4.96, 3.78, black);
+      // Open accelerator sleeve with a recessed bulkhead behind the
+      // aircraft. Only the sliding shutters cross the launch aperture.
+      const ring = (u: number, w: number, h: number, dz = 0) => {
+        const r = rim(x + u, y * s, z + dz, w, h);
+        return [...r, r[0]];
+      };
+      b.patch([ring(-11, 2.58, 1.15, -1.35), ring(-4, 2.35, 1.72), ring(0, 2.08, 1.59)], silver);
+      b.patch([ring(0, 2.08, 1.59), ring(0.13, 1.77, 1.33)], steel);
+      b.patch([ring(0.13, 1.77, 1.33), ring(0.14, 1.6, 1.2)], bronze, 0.53);
+      b.patch([ring(0.14, 1.6, 1.2), ring(-4, 1.6, 1.2)], navy);
+      b.box(x - 4.12, y * s, z, 0.24, 3.29, 2.52, black);
       for (const a of sides) {
-        b.box(x + 0.172, y * s + a * 2.612, z, 0.18, 0.246, 3.15, slate);
-        b.box(x + 0.285, y * s + a * 2.612, z, 0.094, 0.114, 1.87, gold, 1.25);
+        b.box(x - 1.8, y * s + a * 1.53, z, 3.79, 0.08, 0.072, ice, 1.24);
+        b.box(x + 0.18, y * s + a * 1.86, z, 0.15, 0.09, 1.64, gold, 1.5);
+        for (let j = 0; j < 4; j++) b.box(x - 0.56 - 0.86 * j, y * s + a * 1.14, z + 1.6, 0.44, 0.77, 0.23, slate);
       }
-      b.box(x + 0.16, y * s, z + 2.13, 0.19, 4.6, 0.21, ice, 1.8);
-      b.box(x + 0.16, y * s, z - 1.65, 0.18, 4.4, 0.27, bronze);
+      b.box(x + 0.15, y * s, z + 1.46, 0.18, 2.73, 0.1, ice, 1.7);
     }
     for (const x of [-95, 83]) {
       const { belt, w } = section(x);
@@ -620,7 +662,7 @@ export function explorerSymbol() {
     b.box(57, s * 15.25, 8, 39, 10.5, 4, navy);
     b.box(3, s * 6, 3.8, 19, 8, 1, bronze);
   }
-  for (const y of driveOffsets) b.box(-119, y, 0, 2, 9, 7, ice, 1.3);
+  for (const y of driveOffsets) b.box(-117, y, 0, 2, 9, 7, ice, 1.3);
   return b.geometry();
 }
 

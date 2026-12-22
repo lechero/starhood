@@ -1,18 +1,18 @@
 import { Group } from 'three';
 import { Parts, sides, dark, white, gold, cyan, blue, silver } from '../outposts/parts';
 import { capacity } from '../../lib/flight/ship-freight';
-import { metresPerUnit } from './profile';
+import { petrelMetres } from './airframes';
 
-export const podX = (i: number) => -19 + 6.18 * i;
-export const rackHeight = metresPerUnit * 1.68 + 2.35;
+export const podX = (i: number) => -14 + 6.18 * i;
+export const rackHeight = petrelMetres * 1.74 + 2.35;
 
 export function podRack() {
   const rack = new Parts();
   for (const s of [-1, 1]) {
-    rack.box(-9.75, s * 4.2, 10.05, 25.82, 1.71, 1.27, dark);
-    rack.box(-9.75, s * 4.2, 10.69, 25.82, 1.24, 0.13, white);
+    rack.box(-4.73, s * 4.2, rackHeight - 3.04, 25.82, 1.71, 1.27, dark);
+    rack.box(-4.73, s * 4.2, rackHeight - 2.43, 25.82, 1.24, 0.13, white);
   }
-  for (let i = 0; i < capacity; i++) rack.box(podX(i), 0, 9.34, 5.75, 10, 1.6, blue);
+  for (let i = 0; i < capacity; i++) rack.box(podX(i), 0, rackHeight - 3.15, 5.75, 10, 1.6, blue);
   const rails = rack.build('Pod rails');
   const pods = Array.from({ length: capacity }, () => {
     const p = new Parts();
@@ -36,7 +36,7 @@ export function deckFreight() {
   const { rails, pods } = podRack();
   const root = new Group();
   root.add(rails, ...pods);
-  root.scale.setScalar(1 / metresPerUnit);
+  root.scale.setScalar(1 / petrelMetres);
   pods.forEach((g, i) => g.position.set(podX(i), 0, rackHeight));
   return {
     root,

@@ -246,3 +246,18 @@
   .ai-outposts .ai-strip button { min-height:28px; }
   .ai-outposts .ai-stamp { top:10px; left:10px; font-size:10px; }
 }
+
+.ai-docking p { margin:8px 0; }
+.ai-approach { display:flex; align-items:center; gap:9px; margin:4px 0 10px; }
+.ai-approach input { flex:1; min-width:0; accent-color:var(--deck-accent); cursor:pointer; }
+.ai-approach button { min-height:32px; gap:5px; font-size:12px; color:var(--cyan); }
+.ai-approach button svg { width:14px; height:14px; }
+.ai-approach time { min-width:50px; text-align:right; font:12px var(--font-mono); color:var(--cyan); }
+.ai-docking .ai-action span { font:600 12px var(--font-mono); }
+@media (max-width:610px) {
+  .ai-docking .ai-dimensions { margin-top:4px; }
+  .ai-docking p { margin:5px 0 0; }
+  .ai-approach { margin:1px 0 4px; }
+}
+.ai-approach .ai-dock-rate { width:38px; justify-content:center; border-radius:5px; background:#112339; }
+.ai-approach .ai-dock-rate[aria-pressed=true] { color:#04111e; background:var(--deck-accent); }

@@ -119,7 +119,7 @@ it.each(fighters)('shows $name on its own and preserves physical sizes in the li
   model.compare(true);
   expect(body.visible).toBe(false);
   let edge = -Infinity;
-  for (const item of fighters) {
+  for (const item of [...fighters, { name: 'Petrel', span: 42 }]) {
     const mesh = model.root.children[1].getObjectByName(item.name)!;
     const bounds = new Box3().setFromObject(mesh, true);
     expect(bounds.min.x).toBeGreaterThan(edge);

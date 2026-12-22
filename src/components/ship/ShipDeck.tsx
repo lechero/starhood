@@ -20,6 +20,8 @@ import { OutpostExplorer } from './OutpostExplorer';
 import { sites, type Site } from '~/engine/outposts/catalog';
 import { StationInspector } from './StationInspector';
 import { shiftViews, type ShiftView } from '~/engine/mining-shift';
+import { assignedDock } from '~/engine/docking';
+import { berthNames, enclosed, type Berth } from '~/lib/flight/ship-docking';
 import { facilityKey, facilitiesFor } from '~/engine/facilities';
 import { localHost } from '~/engine/ship-local';
 import { capitals, fighters, wingName, fleetKey, fleetFor, type OrbitalContact } from '~/engine/capitals';
@@ -59,6 +61,7 @@ import type { Action } from '~/engine/aurora/interior/layout';
 import type { InteriorFocus } from '~/engine/aurora/interior/navigation';
 import {
   atBerth,
+  duration as flightDuration,
   securedFlights,
   readyToDepart,
   recoverFlight,
@@ -70,6 +73,7 @@ import {
   type Craft,
   type Flight,
 } from '~/engine/aurora/sortie';
+import { reelSeconds, timeCompression } from '~/engine/aurora/flight-physics';
 import type { Shot } from '~/engine/aurora/flight-camera';
 import type { OrbitInput } from '~/engine/camera';
 import { training, drillDuration, type Exercise } from '~/engine/aurora/exercise';
@@ -94,7 +98,7 @@ import { shieldDuration, shieldRun, type ShieldRun } from '~/engine/aurora/shiel
 import { FlightOperations, WeaponsDrill, ShieldDrill } from './FlightOperations';
 import { InteriorExplorer } from './InteriorExplorer';
 import { LocalOrbits } from './LocalOrbits';
-import { CoursePlot } from './CoursePlot';
+import { CoursePlot, type CourseOverlay } from './CoursePlot';
 import { NavigationTelemetry, StationOrbit } from './NavigationTelemetry';
 import { SpeedView } from './SpeedView';
 import { FlightTime, RateSelect } from './FlightTime';
@@ -179,6 +183,11 @@ export function ShipDeck() {
   let session!: ShipSession;
   let view: ReturnType<typeof shipView> | undefined;
   let interiorFrame: InteriorFrame | undefined;
+  let courseOverlay: CourseOverlay | undefined;
+  function mountCourse(overlay?: CourseOverlay) {
+    courseOverlay = overlay;
+    wake();
+  }
   function mountInterior(frame?: InteriorFrame) {
     interiorFrame = frame;
     wake();
@@ -221,6 +230,14 @@ export function ShipDeck() {
   const [piloting, setPiloting] = createSignal(false);
   const [holdView, setHoldView] = createSignal(false);
   const [rates, setRates] = createSignal([1, 1]);
+  const [flightRate, setFlightRate] = createSignal<number>(timeCompression);
+  const [cargoSpeeds, setCargoSpeeds] = createSignal<Partial<Record<Petrel, number>>>({});
+  const cargoRate = (id: Petrel) => cargoSpeeds()[id] ?? flightRate();
+  function setSortieSpeed(speed: number) {
+    setFlightRate(speed);
+    setCargoSpeeds({});
+    wake();
+  }
   const [dispatchOpen, setDispatchOpen] = createSignal(false);
   const [jobsAt, setJobsAt] = createSignal<Port>();
   const [trafficTime, setTrafficTime] = createSignal(Date.now());
@@ -338,7 +355,12 @@ export function ShipDeck() {
   }
   const [inside, setInside] = createSignal<InteriorFocus>();
   const [flights, setFlights] = createSignal(initialFlights());
-  const [departure, setDeparture] = createSignal<{ course: Course; view: ReturnType<typeof mode> }>();
+  type Recovery = { course: Course } | { port: Port; dock: Berth };
+  const [departure, setDeparture] = createSignal<Recovery & { view: ReturnType<typeof mode> }>();
+  const recoveryTarget = () => {
+    const hold = departure();
+    if (hold) return 'course' in hold ? name(hold.course.target) : berthNames[hold.dock];
+  };
   const [strike, setStrike] = createSignal<ShieldRun>();
   const [exercise, setExercise] = createSignal<Exercise>();
   const [plant, setPlant] = createSignal(initialGrid());
@@ -358,6 +380,13 @@ export function ShipDeck() {
   const s = () => snapshot()!;
   const [preview, setPreview] = createSignal(false);
   const canLaunch = () => !preview() && !departure() && atBerth(s().phase);
+  const dockAt = (port: Port) => assignedDock(port, s().docks);
+  const inYard = () => !!s().berth && enclosed(dockAt(s().berth!));
+  const canFly = () => canLaunch() && !inYard();
+  const destinationPort = () => {
+    const target = s().destination?.port;
+    if (target && (!s().berth || facilityKey(target) !== facilityKey(s().berth!))) return target;
+  };
   const loads = createMemo(
     () => ({
       ...activeLoads(
@@ -374,6 +403,7 @@ export function ShipDeck() {
   function shuttleHold() {
     if (preview()) return 'Exit course preview to fly.';
     if (!canLaunch()) return 'Aurora must be at berth.';
+    if (inYard()) return 'Move to a transfer arm to launch.';
     if (!secured(flights(), 'petrels')) return 'Recover both shuttles on the flight deck first.';
     return (
       flightHold(plant(), loads(), 'petrels')?.reason ??
@@ -453,12 +483,17 @@ export function ShipDeck() {
     piloting: piloting(),
     secured: secured(flights(), 'petrels'),
     holdView: holdView(),
-    rate: rates()[selected()],
+    rate: traffic().shuttles[selected()].job?.order.kind === 'fly' ? cargoRate(selected()) : rates()[selected()],
     hold: shuttleHold(),
     order: sendShuttle,
     exchange: openTrade,
     playback: shuttlePlayback,
-    speed: (n) => setRates(rates().map((old, i) => (i === selected() ? n : old))),
+    speed: (n) => {
+      if (traffic().shuttles[selected()].job?.order.kind === 'fly')
+        setCargoSpeeds({ ...cargoSpeeds(), [selected()]: n });
+      else setRates(rates().map((old, i) => (i === selected() ? n : old)));
+      wake();
+    },
     select: (id) => {
       selectPetrel(id);
       wake();
@@ -616,7 +651,13 @@ export function ShipDeck() {
     if (local && local.range < 10 && phase() !== 'waiting') {
       const gap = Math.round(local.range * 1000).toLocaleString('en-US') + ' m';
       const speed = (local.speed * 1000).toFixed(local.speed < 0.01 ? 1 : 0) + ' m/s';
-      return local.port.name + ' · ' + (phase() === 'arrived' ? 'Clamped' : gap + ' · ' + speed);
+      return (
+        local.port.name +
+        ' · ' +
+        berthNames[local.dock ?? 'arm-a'] +
+        ' · ' +
+        (phase() === 'arrived' ? 'Clamped' : gap + ' · ' + speed)
+      );
     }
     if (phase() === 'coasting' && trim()) return 'Cold gas · Track trim';
     return burn > 0 ? burn.toFixed(2) + ' G' : nextEvent(course, phase(), state.elapsed);
@@ -641,11 +682,34 @@ export function ShipDeck() {
     wake();
   }
   const [workboat, setWorkboat] = createSignal<ShiftView>('Yard');
-  function inspect(port?: OrbitalContact, shift: ShiftView = 'Yard') {
+  const [dockOpen, setDockOpen] = createSignal(false);
+  function dockHold() {
+    if (!canLaunch()) return 'Finish the current manoeuvre before changing berths.';
+    if (onRun()) return 'Recover cargo shuttles before changing berths.';
+    if (flights().eagles.time < flightDuration.eagles || flights().petrels.time < flightDuration.petrels)
+      return 'Finish the launch or recovery before changing berths.';
+  }
+  function reserveDock(port: Port, berth: Berth) {
+    const currentPort = session.berth;
+    const here = currentPort && facilityKey(port) === facilityKey(currentPort);
+    if (here && dockHold()) return;
+    if (here && enclosed(berth) && !readyToDepart(flights())) {
+      if (!fallback() && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        inspect();
+        beginRecovery({ port, dock: berth });
+        return;
+      }
+      setFlights(securedFlights);
+    }
+    settle();
+    if (session.reserveDock(port, berth)) refresh();
+  }
+  function inspect(port?: OrbitalContact, shift: ShiftView = 'Yard', docking = false) {
+    setDockOpen(docking);
     setWorkboat(shift);
     setPanel(false);
     setFacility(port);
-    if (!port) canvas.focus({ preventScroll: true });
+    if (!port) (courseView() ? scope : canvas).focus({ preventScroll: true });
     wake();
   }
   function changeFlight(craft: Craft, flight: Flight) {
@@ -653,15 +717,12 @@ export function ShipDeck() {
     wake();
   }
   function dispatch(craft: Craft) {
-    if (!canLaunch()) return;
+    if (!canFly()) return;
     if (craft === 'petrels' && assigned()) return openShuttle();
     if (blocked(flightHold(plant(), loads(), craft))) return;
     const flight = flights()[craft];
     setPanel(false);
-    if (!watching()) {
-      setShot('Track');
-      setPlaybackRate(1);
-    }
+    if (!watching()) setShot('Track');
     setWatching(craft);
     changeFlight(craft, dispatchFlight(flight, craft, matchMedia('(prefers-reduced-motion: reduce)').matches));
   }
@@ -799,7 +860,8 @@ export function ShipDeck() {
       setStrike(defense);
     }
     const old = flights();
-    const delta = dt * (craft ? rate() : 1);
+    // Account for long frames at real speed. Visibility changes reset last.
+    const delta = reelSeconds(frameSeconds, flightRate());
     const hold = departure();
     const advance = hold ? recoverFlight : advanceFlight;
     const eagles = advance(old.eagles, 'eagles', delta);
@@ -808,9 +870,9 @@ export function ShipDeck() {
     const fleet = flying ? { eagles, petrels } : old;
     if (flying) setFlights(fleet);
     if (hold) {
-      if (hold.course !== session.nav.course) exitWatch();
+      if ('course' in hold && hold.course !== session.nav.course) exitWatch();
       else if (readyToDepart(fleet)) {
-        depart(hold.course, fleet);
+        finishRecovery(hold, fleet);
         return;
       } else if (craft && secured(fleet, craft)) setWatching(craft === 'eagles' ? 'petrels' : 'eagles');
     }
@@ -821,18 +883,20 @@ export function ShipDeck() {
       for (const id of shuttleIds) {
         const job = session.fleet.shuttles[id].job;
         if (!job || job.paused) continue;
-        session.advanceShuttle(dt * rates()[id], id);
+        const step = job.order.kind === 'fly' ? reelSeconds(frameSeconds, cargoRate(id)) : dt * rates()[id];
+        session.advanceShuttle(step, id);
         const next = session.fleet.shuttles[id].job;
         checkpoint ||= !next || next.paused || next.order !== job.order;
       }
       if (checkpoint) commitFreight();
       else setTraffic(session.fleet);
     }
+    const chart = !battle() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
     const moving =
       active !== 'speed' &&
       !battle() &&
-      !courseView() &&
-      view?.render(current, dt, active === 'course' ? 'ship' : active, {
+      view?.render(current, facility() && interiorFrame ? frameSeconds : dt, active === 'course' ? 'ship' : active, {
+        course: chart?.frame,
         host: host(),
         surface: surface(),
         linear: linear(),
@@ -865,6 +929,7 @@ export function ShipDeck() {
       (play && !play.paused && play.time < drillDuration) ||
       flying ||
       runningShuttle ||
+      chart?.moving ||
       moving ||
       current.previewPlaying ||
       !current.paused
@@ -954,7 +1019,12 @@ export function ShipDeck() {
       return;
     }
     if (id.startsWith('fleet/')) return inspect(capitals.find((ship) => fleetKey(ship) === id));
-    if (id.startsWith('station/')) return inspect(facilitiesFor(id.split('/')[1]).find((p) => facilityKey(p) === id));
+    if (id.startsWith('station/'))
+      return inspect(
+        facilitiesFor(id.split('/')[1]).find((p) => facilityKey(p) === id),
+        'Yard',
+        courseView(),
+      );
     select(id);
     if (tactical()) {
       // A solved target opens its departure system with both tracks fitted.
@@ -964,7 +1034,7 @@ export function ShipDeck() {
     }
   }
   function select(id: string) {
-    if ((tactical() || navigating() || solar()) && (parked() || docked()) && id !== s().reference) {
+    if ((tactical() || navigating() || solar() || courseView()) && (parked() || docked()) && id !== s().reference) {
       setFocused(false);
       setRendezvous(navigating());
       if (navigating()) fitCourse();
@@ -998,26 +1068,34 @@ export function ShipDeck() {
     // Return to the live departure point before recovering the wing.
     session.nav.scrub(0);
     setPreview(false);
+    beginRecovery({ course });
+  }
+  function beginRecovery(order: Recovery) {
     setOpen(false);
     setPanel(false);
     setDetailsOpen(false);
-    setDeparture({ course, view: mode() });
+    setDeparture({ ...order, view: mode() });
     setMode('ship');
     setWatching(secured(flights(), 'eagles') ? 'petrels' : 'eagles');
-    setPlaybackRate(1);
     setShot('Track');
     refresh(false);
+  }
+  function finishRecovery(hold: Recovery, fleet: ReturnType<typeof initialFlights>) {
+    if ('course' in hold) return depart(hold.course, fleet);
+    setFlights(fleet);
+    exitWatch();
+    if (session.berth && facilityKey(session.berth) === facilityKey(hold.port))
+      session.reserveDock(hold.port, hold.dock);
+    refresh();
   }
   function depart(course: Course, fleet: ReturnType<typeof initialFlights>) {
     if (onRun() || !readyToDepart(fleet)) return;
     setFlights(fleet);
-    const previous = departure()?.view ?? mode();
     if (departure()) exitWatch();
     // Never execute a different worker solution after a recovery.
     if (course !== session.nav.course || !session.nav.execute()) return;
     setRendezvous(false);
     setOpen(false);
-    if (previous === 'course') setMode('ship');
     setPreview(false);
     refresh();
   }
@@ -1094,6 +1172,7 @@ export function ShipDeck() {
     setJobsAt(undefined);
     setTraffic(session.fleet);
     setRates([1, 1]);
+    setSortieSpeed(timeCompression);
     selectPetrel(0);
     setPlant(session.systems);
     atMs = now;
@@ -1176,7 +1255,8 @@ export function ShipDeck() {
             Math.floor(old.oxygen / 10) !== Math.floor(next.oxygen / 10),
         );
     }, 250);
-    if (session.ship.phase !== 'parked') setFlights(securedFlights);
+    if (session.ship.phase !== 'parked' || (session.berth && enclosed(assignedDock(session.berth, session.docks))))
+      setFlights(securedFlights);
     if (session.cinematic) setMode('cinematic');
     publish();
     wake();
@@ -1211,7 +1291,10 @@ export function ShipDeck() {
         wake();
       })
       .catch(() => {
-        if (!dead) setFallback(true);
+        if (!dead) {
+          setFallback(true);
+          wake();
+        }
       });
     const key = (event: KeyboardEvent) => {
       if (
@@ -1310,7 +1393,9 @@ export function ShipDeck() {
       data-focus={focused()}
       data-folded={folded()}
       data-plan={!!snapshot() && planning()}
-      data-map={!!snapshot() && (courseView() || speedView())}
+      data-map={speedView()}
+      data-course={!!snapshot() && courseView()}
+      data-course-fallback={!!snapshot() && courseView() && fallback()}
       data-speed={speedView()}
       data-overhead={overhead()}
       data-solar={solar()}
@@ -1432,13 +1517,17 @@ export function ShipDeck() {
             craft={craft()}
             shot={shot()}
             flights={flights()}
-            departing={departure() ? name(departure()!.course.target) : undefined}
+            departing={recoveryTarget()}
+            changingDock={!!departure() && 'dock' in departure()!}
             dockNow={() => {
               const hold = departure();
-              if (hold) depart(hold.course, securedFlights);
+              if (hold) finishRecovery(hold, securedFlights);
             }}
-            speed={rate()}
-            setSpeed={(r) => setPlaybackRate(r)}
+            speed={flightRate()}
+            setSpeed={(value) => {
+              setFlightRate(value);
+              wake();
+            }}
             setShot={(v) => {
               setShot(v);
               wake();
@@ -1480,10 +1569,14 @@ export function ShipDeck() {
           mission={mission()}
           incoming={incoming}
           wing={plant().wing}
-          berthed={canLaunch()}
+          docking={dockOpen()}
+          dockHold={dockHold()}
+          wingReady={readyToDepart(flights())}
+          reserve={reserveDock}
+          berthed={canFly()}
           secured={secured(flights(), 'eagles')}
           equip={(wing) => {
-            if (!canLaunch() || !secured(flights(), 'eagles')) return;
+            if (!canFly() || !secured(flights(), 'eagles')) return;
             const hold = flightHold(plant(), loads(), 'eagles');
             if (hold) {
               inspect();
@@ -1496,7 +1589,7 @@ export function ShipDeck() {
             const hangar = facility();
             inspect();
             camera('ship');
-            if (!canLaunch() || blocked(flightHold(plant(), loads(), 'eagles'))) return;
+            if (!canFly() || blocked(flightHold(plant(), loads(), 'eagles'))) return;
             if (!secured(flights(), 'eagles')) setRefit(hangar);
             dispatch('eagles');
           }}
@@ -1509,7 +1602,7 @@ export function ShipDeck() {
           }}
           port={facility()!}
           status={s()}
-          choose={inspect}
+          choose={(port) => inspect(port, 'Yard', dockOpen())}
           mount={mountInterior}
           wake={wake}
         />
@@ -1521,8 +1614,8 @@ export function ShipDeck() {
           dispatchOpen={dispatchOpen()}
           setDispatchOpen={setDispatchOpen}
           status={s()}
-          flights={canLaunch() ? withCargo(flights()) : securedFlights}
-          launchable={canLaunch()}
+          flights={canFly() ? withCargo(flights()) : securedFlights}
+          launchable={canFly()}
           grid={grid()}
           showSystems={showSystems}
           go={board}
@@ -1551,8 +1644,16 @@ export function ShipDeck() {
       <canvas
         ref={(el) => (canvas = el)}
         class="sd-space"
-        tabindex={strike() || exercise() || outpost() || facility() || inside() || watching() ? -1 : 0}
-        aria-hidden={strike() || exercise() || outpost() || facility() || inside() || watching() ? 'true' : undefined}
+        tabindex={
+          (!!snapshot() && courseView()) || strike() || exercise() || outpost() || facility() || inside() || watching()
+            ? -1
+            : 0
+        }
+        aria-hidden={
+          (!!snapshot() && courseView()) || strike() || exercise() || outpost() || facility() || inside() || watching()
+            ? 'true'
+            : undefined
+        }
         aria-label={
           solar()
             ? 'Inner Solar view. Drag to orbit, zoom in for Navigation, or select a reachable port.'
@@ -1566,7 +1667,13 @@ export function ShipDeck() {
         }
       />
       <div class="sd-window" ref={(el) => (frame = el)}>
-        <canvas class="sd-scope" ref={(el) => (scope = el)} aria-hidden="true" />
+        <canvas
+          class="sd-scope"
+          ref={(el) => (scope = el)}
+          tabindex={snapshot() && courseView() ? 0 : -1}
+          aria-hidden={snapshot() && courseView() ? undefined : 'true'}
+          aria-label="Course in Sol. Drag to orbit, pinch or scroll to zoom, or use arrows and plus or minus. Select Aurora to follow the ship."
+        />
         <ZoomNotice hint={panel() || courseView() || speedView() ? undefined : zoomHint()} />
         <Show when={snapshot() && navigating()}>
           <LocalOrbits
@@ -1663,9 +1770,6 @@ export function ShipDeck() {
             <span>{targetRange()}</span>
           </Show>
         </button>
-        <Show when={snapshot() && courseView() && s().course}>
-          {(course) => <CoursePlot status={s()} course={course()} select={select} />}
-        </Show>
         <Show when={snapshot() && speedView()}>
           <SpeedView
             status={s()}
@@ -1734,13 +1838,24 @@ export function ShipDeck() {
           </div>
           <div class="sd-name">
             <h1>Aurora</h1>
-            <span class="sd-status" data-preview={preview()}>
-              {preview()
-                ? 'Preview'
-                : phase() === 'parked' || (planning() && phase() === 'arrived')
-                  ? s().local?.port.name
-                  : phaseLabel()}
-            </span>
+            <Show
+              when={!preview() && s().berth}
+              fallback={
+                <span class="sd-status" data-preview={preview()}>
+                  {preview() ? 'Preview' : phaseLabel()}
+                </span>
+              }
+            >
+              {(site) => (
+                <button
+                  class="sd-status sd-dock"
+                  title="Choose docking berth"
+                  onClick={() => inspect(site(), 'Yard', true)}
+                >
+                  {site().name} · {berthNames[dockAt(site())]} <Glyph name="down" size={12} />
+                </button>
+              )}
+            </Show>
           </div>
           <div class="sd-data">
             <div class="sd-speed">
@@ -1901,6 +2016,9 @@ export function ShipDeck() {
             toggleOrbit={toggleOrbit}
           />
         </Show>
+        <Show when={courseView()}>
+          <CoursePlot scope={() => scope} mount={mountCourse} fallback={fallback()} select={pickContact} wake={wake} />
+        </Show>
         <Show when={!fallback() && !courseView() && !speedView()}>
           <div class="sd-zoom" data-stop={zoomHint()?.stopped ? zoomHint()?.direction : undefined}>
             <ZoomButton direction="in" zoom={(direction) => view?.zoom(direction)} />
@@ -1999,14 +2117,45 @@ export function ShipDeck() {
                     <small>
                       UES Aurora <span>CV-01 · 1,477 m</span>
                     </small>
+                    <Show when={s().berth}>
+                      {(port) => (
+                        <button onClick={() => inspect(port(), 'Yard', true)}>
+                          <Glyph name="ship" size={16} /> Docking <span>{berthNames[dockAt(port())]}</span>
+                        </button>
+                      )}
+                    </Show>
+                    <Show when={destinationPort()}>
+                      {(port) => (
+                        <button onClick={() => inspect(port(), 'Yard', true)}>
+                          <Glyph name="orbit" size={16} /> Arrival berth{' '}
+                          <span>
+                            {port().name} · {berthNames[dockAt(port())]}
+                          </span>
+                        </button>
+                      )}
+                    </Show>
                     <button onClick={() => openTrade()} aria-haspopup="dialog">
                       <Glyph name="orbit" size={16} /> Trade &amp; upgrades
                       <span>{cr(account(traffic(), session.mining).balance)}</span>
                     </button>
                     <Show
-                      when={canLaunch()}
-                      fallback={<p role="status">Launch locked · 8 fighters and 2 Petrels secured for transit</p>}
+                      when={canFly()}
+                      fallback={
+                        <p role="status">
+                          {inYard()
+                            ? 'Move to Arm A or Arm B to launch.'
+                            : 'Launch locked · 8 fighters and 2 Petrels secured for transit'}
+                        </p>
+                      }
                     >
+                      <button
+                        aria-pressed={flightRate() === 1 ? 'true' : 'false'}
+                        onClick={() => setSortieSpeed(flightRate() === 1 ? timeCompression : 1)}
+                        aria-label="Real-time launches and landings"
+                      >
+                        <Glyph name="clockwise" size={16} /> Real-time flights
+                        <span>{flightRate() === 1 ? 'On · 1×' : 'Off · ' + flightRate() + '×'}</span>
+                      </button>
                       <button onClick={() => dispatch('eagles')}>
                         <Glyph name="ship" size={16} /> {flightLabel(flights(), 'eagles')}
                         <span>{plant().wing === 'eagle' ? '4 Eagles' : '4 ' + wingName[plant().wing]}</span>

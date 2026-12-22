@@ -1,5 +1,6 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
+import { flightRates, timeCompression } from '~/engine/aurora/flight-physics';
 import { sites, inOrbit, type Site } from '~/engine/outposts/catalog';
 import { atPort, stopName, stopSite, routePose } from '~/engine/outposts/route';
 import { callSign, reserved, sister, type Fleet, type Petrel, type Request } from '~/lib/flight/ship-dispatch';
@@ -104,6 +105,8 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
   const receipt = () => f().receipt;
   const mode = () => routePose(f()).phase;
   const credit = () => account(props.shuttle.fleet, props.shuttle.mining).balance;
+  const flying = () => f().job?.order.kind === 'fly';
+  const displaySeconds = (time: number) => (time * (flying() ? timeCompression : 1)) / speed();
   const speed = () => serviceSpeed(props.shuttle.fleet.exchange, props.shuttle.id, f().job!.order);
   return (
     <div class="pf-panel">
@@ -271,7 +274,7 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
             <div>
               <strong>{awaitingClearance(f()) ? 'Holding above berth' : job().paused ? 'Paused' : mode()}</strong>
               <time>
-                {(job().time / speed()).toFixed(1)} / {+(durationOf(job().order) / speed()).toFixed(1)}s
+                {displaySeconds(job().time).toFixed(1)} / {+displaySeconds(durationOf(job().order)).toFixed(1)}s
               </time>
             </div>
             <Show when={job().bid}>
@@ -285,13 +288,13 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
               >
                 {job().paused ? <PlayIcon /> : <PauseIcon />}
               </button>
-              <For each={[1, 3, 6]}>
+              <For each={flying() ? [...flightRates, 18, 36] : [1, 3, 6]}>
                 {(rate) => (
                   <button
                     aria-pressed={props.shuttle.rate === rate ? 'true' : 'false'}
                     onClick={() => props.shuttle.speed(rate)}
                   >
-                    {rate}×
+                    {flying() && rate === 1 ? 'Real time' : rate + '×'}
                   </button>
                 )}
               </For>

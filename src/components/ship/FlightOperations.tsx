@@ -18,9 +18,19 @@ import type { Distribution, Reading } from '~/lib/flight/aurora/grid';
 import { wingName } from '~/engine/capitals';
 import { OrbitInput } from '~/engine/camera';
 import type { Shot } from '~/engine/aurora/flight-camera';
-import { duration, flightStage, deckLoad, type Craft, type Flights, type Flight } from '~/engine/aurora/sortie';
+import { lengthM } from '~/engine/aurora/airframes';
+import { flightRates, timeCompression } from '~/engine/aurora/flight-physics';
+import {
+  duration,
+  flightStage,
+  deckLoad,
+  leadPose,
+  type Craft,
+  type Flights,
+  type Flight,
+} from '~/engine/aurora/sortie';
 
-const shots: Shot[] = ['Track', 'Deck', 'Wide'];
+const shots: Shot[] = ['Track', 'Chase', 'Deck', 'Wide'];
 const groups: Craft[] = ['eagles', 'petrels'];
 
 function CircuitLoad(props: { row: Reading }) {
@@ -71,6 +81,7 @@ function useCamera(props: CameraProps, surface: () => HTMLDivElement, toggle: ()
   return reset;
 }
 function Timeline(props: {
+  flight?: boolean;
   time: number;
   seconds: number;
   running: boolean;
@@ -107,10 +118,10 @@ function Timeline(props: {
         </time>
       </div>
       <div class="fo-select fo-rate" role="group" aria-label="Playback speed">
-        <For each={[0.25, 0.5, 1]}>
+        <For each={props.flight ? flightRates : [0.25, 0.5, 1]}>
           {(rate) => (
             <button aria-pressed={rate === props.speed ? 'true' : 'false'} onClick={() => props.setSpeed(rate)}>
-              {rate}×
+              {props.flight && rate === 1 ? 'Real time' : rate + '×'}
             </button>
           )}
         </For>
@@ -125,6 +136,7 @@ type FlightProps = CameraProps & {
   shot: Shot;
   flights: Flights;
   departing?: string;
+  changingDock: boolean;
   dockNow: () => void;
   setShot: (shot: Shot) => void;
   select: (craft: Craft) => void;
@@ -134,12 +146,15 @@ type FlightProps = CameraProps & {
 
 export function FlightOperations(props: FlightProps) {
   let surface!: HTMLDivElement;
+  const cancel = () => (props.changingDock ? 'Cancel docking' : 'Cancel departure');
   const flight = () => props.flights[props.craft];
   const seconds = () => duration[props.craft];
   const finished = () => flight().time >= seconds();
   const running = () => !finished() && !flight().paused;
   const load = createMemo(() => deckLoad(props.flights));
   const stage = createMemo(() => flightStage(props.craft, flight()));
+  const pose = createMemo(() => leadPose(props.craft, flight(), props.grid.wing));
+  const length = () => lengthM[props.craft === 'eagles' ? props.grid.wing : 'petrel'];
   const title = () => (props.craft === 'eagles' ? wingName[props.grid.wing] + ' 01' : 'Petrel 01');
   const reset = useCamera(props, () => surface, toggle);
   function toggle() {
@@ -182,10 +197,10 @@ export function FlightOperations(props: FlightProps) {
         <button
           class="fo-exit"
           onClick={() => props.exit()}
-          aria-label={props.departing ? 'Cancel departure' : props.refit ? 'Return to hangar' : 'Return to ship'}
+          aria-label={props.departing ? cancel() : props.refit ? 'Return to hangar' : 'Return to ship'}
         >
           <Glyph name="close" />
-          <span>{props.departing ? 'Cancel departure' : props.refit ? 'Return to hangar' : 'Exit to ship'}</span>
+          <span>{props.departing ? cancel() : props.refit ? 'Return to hangar' : 'Exit to ship'}</span>
         </button>
       </header>
       <div class="fo-desk">
@@ -193,9 +208,14 @@ export function FlightOperations(props: FlightProps) {
           <div class="fo-status">
             <small>
               <i data-active={running()} />
-              {title()} · {flight().outbound ? 'Launch' : 'Recovery'}
+              {title()} · {length()} m · {flight().outbound ? 'Launch' : 'Recovery'}
             </small>
             <strong aria-live="polite">{stage()}</strong>
+            <div class="fo-tally fo-motion" aria-label="Motion relative to Aurora">
+              <span>{pose().speed.toFixed(1)} m/s</span>
+              <span>{pose().load.toFixed(2)} g</span>
+              <span>{props.speed === 1 ? 'Real time' : props.speed + '× flight time'}</span>
+            </div>
             <CircuitLoad row={props.grid.rows[props.craft]} />
           </div>
           <div class="fo-select" role="group" aria-label="Camera">
@@ -222,14 +242,15 @@ export function FlightOperations(props: FlightProps) {
           fallback={
             <div class="fo-bar">
               <Timeline
+                flight
                 label="Flight animation time"
-                time={flight().time}
-                seconds={seconds()}
+                time={flight().time * timeCompression}
+                seconds={seconds() * timeCompression}
                 running={running()}
                 speed={props.speed}
                 setSpeed={props.setSpeed}
                 toggle={toggle}
-                seek={(time) => props.change({ ...flight(), time, paused: true })}
+                seek={(time) => props.change({ ...flight(), time: time / timeCompression, paused: true })}
               />{' '}
               <button
                 class="fo-order"
@@ -251,15 +272,23 @@ export function FlightOperations(props: FlightProps) {
         >
           <div class="fo-bar fo-boarding">
             <div role="status">
-              <small>Departure hold · {props.departing}</small>
+              <small>
+                {props.changingDock ? 'Docking hold' : 'Departure hold'} · {props.departing}
+              </small>
               <b>
                 {load().eagles}/8 fighters · {load().petrels}/2 Petrels
               </b>
-              <p>Aurora departs when all craft are secured.</p>
+              <p>Aurora {props.changingDock ? 'changes berths' : 'departs'} when all craft are secured.</p>
+              <button
+                aria-pressed={props.speed === 1 ? 'true' : 'false'}
+                onClick={() => props.setSpeed(props.speed === 1 ? timeCompression : 1)}
+              >
+                {props.speed === 1 ? 'Real time · 1×' : 'Use real time'}
+              </button>
             </div>
-            <button onClick={() => props.exit()}>Cancel departure</button>
+            <button onClick={() => props.exit()}>{cancel()}</button>
             <button class="fo-order" onClick={() => props.dockNow()}>
-              Dock now & depart
+              {props.changingDock ? 'Dock now' : 'Dock now & depart'}
             </button>
           </div>
         </Show>

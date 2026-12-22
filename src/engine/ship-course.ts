@@ -1,0 +1,161 @@
+import type { Vec3 } from '../lib/astro/kepler';
+import { earthFrame, type Course } from '../lib/flight/navigation';
+import { subtract } from '../lib/flight/propagator';
+import { solarProjection } from './ship-solar';
+import type { DeckStatus } from './ship-ports';
+
+export type CourseTarget = 'Route' | 'Aurora' | 'Arrival';
+export type CoursePoint = { x: number; y: number };
+export type CourseOrbit = { azimuth: number; polar: number; distance: number };
+
+// Subtract Earth's position at each sample. A fixed Earth origin would
+// add Earth's motion around the Sun to the shape of the lunar transfer.
+export function courseTracks(course: Course) {
+  const local = earthFrame(course);
+  const relative = (position: Vec3, i: number) => (local ? subtract(position, course.earthPath[i]) : position);
+  const route = course.samples.map((p, i) => relative(p.position, i));
+  const origin = course.originPath.map(relative);
+  const target = course.targetPath.map(relative);
+  const end = route.at(-1)!;
+  const delta = subtract(end, route[0]);
+  const span = Math.hypot(...delta);
+  const bounds = [...route, ...origin, ...target];
+  return { course, local, route, origin, target, end, bounds, span, bearing: Math.atan2(delta[1], delta[0]) };
+}
+
+export const courseTilt = 0.6;
+export function courseBearing(path: ReturnType<typeof courseTracks>, w: number, h: number, polar = courseTilt) {
+  // Put the transfer along the long diagonal, even in a portrait cockpit.
+  return path.bearing - Math.atan2(Math.max(50, h - 180), Math.max(50, w - 180) * Math.cos(polar));
+}
+
+const gap = (p: CoursePoint, q: CoursePoint) => Math.hypot(p.x - q.x, p.y - q.y);
+const clamp = (x: number, n: number) => Math.min(n, Math.max(-n, x));
+
+// One physical projection feeds the course ink, WebGL models, and tap targets.
+// Displaced model centres have a leader back to the exact navigation fix.
+export function courseFrame(
+  s: DeckStatus,
+  path: ReturnType<typeof courseTracks>,
+  width: number,
+  height: number,
+  eye: CourseOrbit,
+  focus: CourseTarget,
+) {
+  const { azimuth, polar, distance } = eye;
+  const project = solarProjection(1, 1, azimuth, polar);
+  const base = path.local ? s.bodies.find((site) => site.body.id === 'earth')!.position : null;
+  const relative = (p: Vec3) => (base ? subtract(p, base) : p);
+  const position = relative(s.state.position);
+  let minX = Infinity,
+    maxX = -Infinity,
+    minY = Infinity,
+    maxY = -Infinity;
+  for (const point of path.bounds) {
+    const { x, y } = project(point);
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+  const short = Math.min(width, height);
+  const size = Math.max(0.56, Math.min(1.3, short / 465));
+  const innerW = Math.max(50, width - 182 * size);
+  const innerH = Math.max(50, height - 205 * size);
+  const fit = Math.min(
+    innerW / Math.max(1, maxX - minX),
+    innerH / Math.max(1, maxY - minY),
+    Math.hypot(innerW, innerH) / Math.max(1, path.span * 0.74),
+  );
+  const pixels = fit / distance;
+  const center =
+    focus === 'Route'
+      ? { x: (minX + maxX) / 2, y: (minY + maxY) / 2 }
+      : project(focus === 'Aurora' ? position : path.end);
+  const place = (p: Vec3) => {
+    const { x, y } = project(p);
+    return { x: (x - center.x) * pixels, y: (y - center.y) * pixels };
+  };
+  const visible = (p: CoursePoint, r = 0) => Math.abs(p.x) < width / 2 + r && Math.abs(p.y) < height / 2 + r;
+  const fix = place(position);
+  const end = place(path.end);
+  const future = place(path.target.at(-1)!);
+  const occupied: (CoursePoint & { r: number })[] = [];
+  function marker(p: CoursePoint, r: number, side: number) {
+    if (!visible(p, r)) return { ...p, r };
+    const insetX = Math.max(1, width / 2 - r - 6),
+      insetY = Math.max(1, height / 2 - r - 23);
+    let winner = p,
+      best = Infinity;
+    function consider(x: number, y: number) {
+      const q = { x: clamp(x, insetX), y: clamp(y, insetY) };
+      let score = gap(p, q) + 0.13 * side * (p.x - q.x);
+      for (const other of occupied) score += 12 * Math.max(0, r + other.r + 7 - gap(q, other));
+      if (score < best) {
+        best = score;
+        winner = q;
+      }
+    }
+    consider(p.x, p.y);
+    // Slide an overlapping globe back to its fix as the ship flies away.
+    // Sample around the obstacle only when the nearest edge is crowded.
+    for (const other of occupied) {
+      const clearance = r + other.r + 7;
+      if (gap(other, winner) >= clearance) continue;
+      const bearing = Math.atan2(p.y - other.y, p.x - other.x);
+      for (let i = 0; i < 16; i++) {
+        const a = bearing + (i * Math.PI) / 8;
+        consider(other.x + Math.cos(a) * clearance, other.y + Math.sin(a) * clearance);
+      }
+    }
+    const result = { ...winner, r };
+    occupied.push(result);
+    return result;
+  }
+
+  const zoom = Math.min(1.8, Math.max(0.75, 1 / Math.sqrt(distance)));
+  // At capture both fixes coincide. The selected subject stays centred.
+  const arrival = focus === 'Arrival' ? marker(end, size * zoom * 57, -1) : null;
+  const ship = marker(fix, size * zoom * (focus === 'Aurora' ? 65 : 47), 1);
+  const station = arrival ?? marker(end, size * zoom * 31, -1);
+  const sites = s.bodies.map((site) => ({ ...site, point: place(relative(site.position)) }));
+  const sunlight = !base ? place([0, 0, 0]) : null;
+  let sun;
+  const planets = [];
+  for (const primary of [true, false]) {
+    if (!primary && sunlight && visible(sunlight, 24)) sun = { ...marker(sunlight, 24 * size, 1), point: sunlight };
+    for (const site of sites) {
+      const { body, point } = site;
+      if (primary !== (body.id === path.course.origin || body.id === path.course.target)) continue;
+      if (!primary && (path.local || !body.orbit || body.parentId !== 'sun')) continue;
+      const r = Math.min(
+        short * 0.19,
+        Math.max(body.radiusKm * pixels, size * zoom * (primary ? (body.id === 'moon' ? 25 : 38) : 11)),
+      );
+      if (!visible(point, r)) continue;
+      if (!primary && occupied.some((p) => gap(p, point) < p.r + r + 28)) continue;
+      planets.push({ ...marker(point, r, point.x < 0 ? -1 : 1), site, primary });
+    }
+  }
+  return {
+    width,
+    height,
+    path,
+    azimuth,
+    polar,
+    pixels,
+    size,
+    place,
+    position,
+    visible,
+    sites,
+    planets,
+    fix,
+    ship,
+    end,
+    future,
+    station,
+    sun,
+  };
+}
+export type CourseFrame = ReturnType<typeof courseFrame>;

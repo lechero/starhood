@@ -59,17 +59,12 @@
 .sd[data-map] .sd-space { visibility: hidden; pointer-events: none; }
 .sd[data-map] { background: radial-gradient(ellipse at 38% 44%, #0e233b, #030811 70%); }
 .sd[data-map] .sd-window { top: calc(var(--pad) + 115px); }
-.sd-plot {
-  position: absolute; inset: 0;
-  background-image: linear-gradient(#acdaff0d 1px, transparent 1px),linear-gradient(90deg, #acdaff0d 1px, transparent 1px);
-  background-size: 48px 48px;
-}
-.sd-plot > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.sd-plot text { font: 18px var(--font-mono); text-shadow: 0 2px 6px black; }
-.sd-frame-key { display: flex; align-items: center; gap: 7px; color: var(--color-muted); position:absolute; bottom: 6%; right: 4%; font-size: 12px; }
-.sd-frame-key svg { width: 17px; }
-.sd-map-hit { position: absolute; transform: translate(-50%,-50%); width: 46px; height: 46px; border-radius: 50%; pointer-events: auto; }
-.sd-map-hit:hover { outline: 1px solid var(--cyan); }
+.sd[data-course] .sd-space { pointer-events:none; }
+.sd[data-course-fallback] { background:radial-gradient(ellipse at 38% 44%, #0e233b, #030811 70%); }
+.sd[data-course-fallback] .sd-space { visibility:hidden; }
+.sd[data-course] .sd-scope { pointer-events:auto; touch-action:none; cursor:grab; }
+.sd[data-course] .sd-scope:active { cursor:grabbing; }
+.sd[data-course] .sd-scope:focus-visible { outline:1px solid #78eaff66; outline-offset:-2px; }
 .sd-id { left: var(--pad); top: var(--pad); text-shadow: 0 2px 8px #000; pointer-events: none; }
 .sd-name, .sd-kicker { width: fit-content; }
 .sd-kicker, .sd small {
@@ -290,7 +285,6 @@
   .sd-actions .sd-primary { flex: 1.5; }
   .sd-numbers { justify-content: space-around; }
   .sd-progress { padding-inline: 8px; }
-  .sd-frame-key { font-size: 10px; }
 }
 @media (max-width: 680px) {
   .sd-tank { width: 45px; height: 9px; }

@@ -6,7 +6,10 @@ import { extractionRate, type Survey, type Mining } from '~/lib/flight/ship-mini
 import { arsenal, portTiming, portsFor, salvoDuration } from '~/engine/fleet-arsenal';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
-import { designFor, designs, facilitiesFor, supportRadius } from '~/engine/facilities';
+import { lengthM } from '~/engine/aurora/airframes';
+import { approachDistance, assignedDock, canReserve, dockingOptions } from '~/engine/docking';
+import { approachSeconds, berthNames, enclosed, type Berth } from '~/lib/flight/ship-docking';
+import { designFor, designs, facilitiesFor, facilityKey, supportRadius } from '~/engine/facilities';
 import type { Wing } from '~/lib/flight/aurora/grid';
 import {
   driveCount,
@@ -25,6 +28,10 @@ import type { Exchange } from '~/lib/flight/ship-economy';
 import type { Offer } from '~/lib/flight/ship-jobs';
 import { suppliers } from '~/lib/flight/ship-freight';
 
+const lineup = [...fighters, { name: 'Petrel', span: lengthM.petrel }]
+  .map((c) => c.name + ' ' + c.span + ' m')
+  .join(' · ');
+
 export function StationInspector(props: {
   jobs: (port: Port) => void;
   exchange: Exchange;
@@ -36,6 +43,10 @@ export function StationInspector(props: {
   mine?: Survey;
   mining: Mining;
   workboat: ShiftView;
+  docking: boolean;
+  dockHold?: string;
+  wingReady: boolean;
+  reserve: (port: Port, berth: Berth) => void;
   manageMine: () => void;
   wing: Wing;
   berthed: boolean;
@@ -50,7 +61,38 @@ export function StationInspector(props: {
   let list!: HTMLDivElement;
   let view: ReturnType<typeof stationView> | undefined;
   const [failed, setFailed] = createSignal(false);
-  const [detail, setDetail] = createSignal<Detail>('Hull');
+  const [detail, setDetail] = createSignal<Detail>(() => (props.docking ? 'Scale' : 'Hull'));
+  const port = createMemo(() => ('hull' in props.port ? undefined : props.port));
+  const dockView = () => !!port() && detail() === 'Scale';
+  const here = () => !!port() && !!props.status.berth && facilityKey(port()!) === facilityKey(props.status.berth);
+  const booked = () => (port() ? assignedDock(port()!, props.status.docks) : 'arm-a');
+  const [picked, pick] = createSignal<Berth>();
+  const berth = () => picked() ?? booked();
+  const hold = () => {
+    if (here()) return props.dockHold;
+    const local = props.status.local;
+    if (!props.status.preview && local && port() && facilityKey(local.port) === facilityKey(port()!) && local.range < 4)
+      return 'Berth locked during final approach and release.';
+  };
+  const dockAction = () => {
+    if (booked() === berth()) return here() ? 'Docked' : 'Arrival set';
+    if (!here()) return 'Set arrival berth';
+    return enclosed(berth()) && !props.wingReady ? 'Recover wing & dock' : 'Dock here';
+  };
+  const [approach, seekApproach] = createSignal(1);
+  const [approaching, setApproaching] = createSignal(false);
+  const [approachRate, setApproachRate] = createSignal(12);
+  function showBerth(value: Berth) {
+    pick(value);
+    seekApproach(1);
+    setApproaching(false);
+    props.wake();
+  }
+  function playApproach() {
+    if (approach() === 1) seekApproach(0);
+    setApproaching(!approaching());
+    props.wake();
+  }
   const [test, setTest] = createSignal<FieldTest>('idle');
   function fieldTest(value: FieldTest) {
     setTest(value);
@@ -91,13 +133,16 @@ export function StationInspector(props: {
   }
   const capital = () => ('hull' in props.port ? props.port : undefined);
   const choose = (port: OrbitalContact) => {
-    focus('Hull');
+    focus(dockView() && !('hull' in port) ? 'Scale' : 'Hull');
     setShift('Yard');
     view?.reset();
     props.choose(port);
   };
   function focus(value: Detail) {
     setDetail(value);
+    pick(undefined);
+    seekApproach(1);
+    setApproaching(false);
     const active = value === 'Weapons' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     setSeconds(active ? 0 : 0.71);
     setPlaying(active);
@@ -174,7 +219,10 @@ export function StationInspector(props: {
       if (e.target instanceof Element && e.target.closest('dialog')) return;
       if (e.key === 'Escape') exit();
       if (e.key === 'Home' && e.target === canvas) view?.reset();
-      if (e.code === 'Space' && e.target === canvas && mine()) {
+      if (e.code === 'Space' && e.target === canvas && dockView()) {
+        e.preventDefault();
+        if (!e.repeat) playApproach();
+      } else if (e.code === 'Space' && e.target === canvas && mine()) {
         e.preventDefault();
         if (!e.repeat) toggleShift();
       }
@@ -195,6 +243,8 @@ export function StationInspector(props: {
             port: props.port,
             status: props.status,
             detail: detail(),
+            berth: berth(),
+            approach: approach(),
             spin: spin(),
             track: track(),
             test: test(),
@@ -207,8 +257,14 @@ export function StationInspector(props: {
         );
         const render = view.render;
         const frame: InteriorFrame = (renderer, dt, reduced) => {
-          const moving = render(renderer, dt, reduced);
-          if (mine() && rolling()) {
+          const moving = render(renderer, Math.min(0.1, dt), reduced);
+          if (dockView() && approaching()) {
+            const progress = Math.min(1, approach() + (dt * approachRate()) / approachSeconds(berth()));
+            seekApproach(progress);
+            if (progress === 1) setApproaching(false);
+            return true;
+          }
+          if (mine() && !dockView() && rolling()) {
             seekShift((shiftTime() + dt) % shiftSeconds);
             return true;
           }
@@ -307,7 +363,7 @@ export function StationInspector(props: {
             }}
           >
             <Glyph name="ship" size={16} />
-            {detail() === 'Scale' ? 'Hide Aurora' : 'Show Aurora'}
+            {dockView() ? 'Station view' : 'Docking · Show Aurora'}
           </button>
         </Show>
         <Show when={detail() === 'Weapons' && battery()}>
@@ -393,7 +449,78 @@ export function StationInspector(props: {
                     : 'Transfer berth')}
           </small>
           <h2>{props.port.name}</h2>
-          <Show when={!capital()}>
+          <Show when={dockView() && port()}>
+            {(site) => (
+              <div class="ai-docking">
+                <div class="ai-dimensions" role="status">
+                  <span>Aurora · 1,477 m</span>
+                  <b>
+                    {canReserve(site())
+                      ? (here() ? 'Docked' : 'Arrival') + ' · ' + berthNames[booked()]
+                      : 'Preview only'}
+                  </b>
+                </div>
+                <div class="ai-strip" role="group" aria-label="Docking berths">
+                  <For each={dockingOptions(site())}>
+                    {(option) => (
+                      <button aria-pressed={option === berth() ? 'true' : 'false'} onClick={() => showBerth(option)}>
+                        {berthNames[option]}
+                      </button>
+                    )}
+                  </For>
+                </div>
+                <p>
+                  {enclosed(berth())
+                    ? 'Reverse entry · Wing secured for yard service.'
+                    : 'Port-side transfer · Flight deck clear.'}
+                </p>
+                <div class="ai-approach">
+                  <button onClick={playApproach} aria-label={approaching() ? 'Pause approach' : 'Play approach'}>
+                    {approaching() ? <PauseIcon /> : <PlayIcon />} Preview
+                  </button>
+                  <input
+                    aria-label="Docking approach"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.001"
+                    value={approach()}
+                    onInput={(e) => {
+                      setApproaching(false);
+                      seekApproach(e.currentTarget.valueAsNumber);
+                      props.wake();
+                    }}
+                  />
+                  <time>{Math.round(approachDistance(berth(), approach()))} m</time>
+                  <button
+                    class="ai-dock-rate"
+                    aria-label="Real-time docking preview"
+                    aria-pressed={approachRate() === 1 ? 'true' : 'false'}
+                    onClick={() => setApproachRate(approachRate() === 1 ? 12 : 1)}
+                  >
+                    {approachRate()}×
+                  </button>
+                </div>
+                <Show when={canReserve(site())}>
+                  <button
+                    class="ai-action"
+                    disabled={!!hold() || booked() === berth()}
+                    onClick={() => {
+                      showBerth(berth());
+                      props.reserve(site(), berth());
+                    }}
+                  >
+                    {dockAction()}
+                    <span>{berthNames[berth()]}</span>
+                  </button>
+                  <Show when={hold()}>
+                    <p role="status">{hold()}</p>
+                  </Show>
+                </Show>
+              </div>
+            )}
+          </Show>
+          <Show when={!dockView() && !capital()}>
             <button
               class="jb-link"
               onClick={() => {
@@ -411,15 +538,17 @@ export function StationInspector(props: {
               )}
             </Show>
           </Show>
-          <p>
-            {'hull' in props.port
-              ? props.port.role
-              : mine()
-                ? (boat()?.description ??
-                  'Inspect the processing plant or follow a workboat through a 30-second shift.')
-                : designs[designFor(props.port)].role}
-          </p>
-          <Show when={mine()}>
+          <Show when={!dockView()}>
+            <p>
+              {'hull' in props.port
+                ? props.port.role
+                : mine()
+                  ? (boat()?.description ??
+                    'Inspect the processing plant or follow a workboat through a 30-second shift.')
+                  : designs[designFor(props.port)].role}
+            </p>
+          </Show>
+          <Show when={!dockView() && mine()}>
             {(m) => (
               <div class="ai-mine">
                 <div class="ai-strip" role="group" aria-label="Mining cameras">
@@ -435,7 +564,13 @@ export function StationInspector(props: {
                   </For>
                 </div>
                 <div class="ai-radar">
-                  <strong>{detail() === 'Scale' ? 'Scale comparison' : (boat()?.name ?? m().title)}</strong>
+                  <strong>
+                    {detail() === 'Scale'
+                      ? 'Scale comparison'
+                      : boat()
+                        ? boat()!.name + ' · ' + boat()!.metres + ' m'
+                        : m().title}
+                  </strong>
                   <span>
                     {shift() === 'Cutter'
                       ? clock().cutterPower > 0
@@ -491,9 +626,6 @@ export function StationInspector(props: {
               </div>
             )}
           </Show>
-          <Show when={!capital() && detail() === 'Scale'}>
-            <p class="ai-scale">Aurora · 1,477 m at station scale</p>
-          </Show>
           <Show when={capital()}>
             {(ship) => (
               <>
@@ -514,11 +646,7 @@ export function StationInspector(props: {
                   </For>
                 </div>
                 <Show when={detail() === 'Scale'}>
-                  <p class="ai-scale">
-                    {aircraft()
-                      ? 'Left to right · Eagle, Corinari, Takaran, Falcon'
-                      : 'Aurora is below at the same scale.'}
-                  </p>
+                  <p class="ai-scale">{aircraft() ? lineup : 'Aurora is below at the same scale.'}</p>
                 </Show>
                 <Show when={base() && detail() === 'Hull'}>
                   <div class="ai-field">

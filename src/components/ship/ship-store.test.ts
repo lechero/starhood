@@ -5,6 +5,8 @@ import { emptyJobs, posting } from '../../lib/flight/ship-jobs';
 import { planCourse, type Order, type Result } from '../../lib/flight/navigation';
 import { account, offerFor, signContract, shiftMs } from '../../lib/flight/ship-economy';
 import { purchase } from '../../lib/flight/ship-upgrades';
+import { assignedDock } from '../../engine/docking';
+import { orbitalPort } from '../../engine/ship-ports';
 import { ShipStore } from './ship-store';
 
 class WorkerStub {
@@ -29,6 +31,31 @@ function setup(raw: string | null = null) {
   const store = () => new ShipStore(report, () => storage);
   return { store, storage, report };
 }
+
+it('saves the local dock and a separate arrival berth without changing the course', () => {
+  const { store, report } = setup();
+  const first = store();
+  const session = first.open(() => {}, 1000);
+  const yard = session.berth!;
+  const drydock = orbitalPort('moon', 4);
+  const course = session.nav.course;
+  expect(assignedDock(yard, session.docks)).toBe('arm-a');
+  expect(session.reserveDock(yard, 'slip-1')).toBe(true);
+  expect(session.reserveDock(drydock, 'cradle')).toBe(true);
+  expect(session.reserveDock(drydock, 'slip-2')).toBe(false);
+  expect(session.reserveDock(orbitalPort('moon', 8), 'arm-b')).toBe(false);
+  expect(session.reserveDock(orbitalPort('vesta', 6), 'arm-b')).toBe(true);
+  expect(session.reserveDock(orbitalPort('vesta', 5), 'arm-b')).toBe(false);
+  expect(session.nav.course).toBe(course);
+  first.write(session, 1000);
+  const next = store()
+    .open(() => {}, 2000)
+    .snapshot();
+  expect(assignedDock(next.berth!, next.docks)).toBe('slip-1');
+  expect(assignedDock(drydock, next.docks)).toBe('cradle');
+  expect(assignedDock(orbitalPort('moon', 3), next.docks)).toBe('arm-a');
+  expect(report).toHaveBeenLastCalledWith('');
+});
 
 it('never saves a preview as a launch or a proposed replan over the confirmed leg', () => {
   const { store } = setup();

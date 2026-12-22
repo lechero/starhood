@@ -2,13 +2,16 @@ import { Mesh, Sphere, PerspectiveCamera, type BufferGeometry, type ShaderMateri
 import { OrbitInput } from './camera';
 import { metresPerUnit } from './aurora/shell';
 import { explorerGeometry } from './aurora/fittings';
+import { registryPaint } from './aurora/paint';
 import { auroraMaterial } from './aurora/mesh';
 import type { ShiftView } from './mining-shift';
-import { makeStation, stationReference, stationScale } from './orbital-station';
+import { makeStation } from './orbital-station';
+import { approachPose, stationScale, workboatMetresPerUnit } from './docking';
+import type { Berth } from '../lib/flight/ship-docking';
 import { hasModule } from './facilities';
 import { mammothGeometry, binGeometry } from './mining-vessels';
-import type { OrbitalContact, Detail, FieldTest } from './capitals';
-import { inspectionPose, makeCapital } from './capital-model';
+import { isFighter, type OrbitalContact, type Detail, type FieldTest } from './capitals';
+import { inspectionPose, lineupMetresPerUnit, makeCapital } from './capital-model';
 import type { DeckStatus } from './ship-ports';
 import { shipOrbit } from './ship-transit';
 import { planet } from './ship-worlds';
@@ -35,7 +38,7 @@ function makeLighter() {
     move(scale: number, dt: number) {
       time += dt;
       const progress = 0.5 + 0.5 * Math.cos((time * Math.PI) / 18);
-      ship.scale.setScalar(1.7 * scale);
+      ship.scale.setScalar(workboatMetresPerUnit);
       ship.position.set(
         84 * scale,
         21 + (284 + 194 * progress) * scale,
@@ -51,14 +54,15 @@ function makeLighter() {
   };
 }
 
-// Normalize each hull for inspection. Keep the orbital horizon in the
-// background while the user turns the model on the viewing table.
+// One world unit is a kilometre. Fit each hull by moving the camera.
 export function stationView(
   canvas: HTMLCanvasElement,
   read: () => {
     port: OrbitalContact;
     status: DeckStatus;
     detail: Detail;
+    berth: Berth;
+    approach: number;
     spin: boolean;
     track: boolean;
     test: FieldTest;
@@ -76,10 +80,10 @@ export function stationView(
   resize.observe(canvas);
   input.minDistance = 0.3;
   input.maxDistance = 2;
+  let registry: ReturnType<typeof registryPaint> | undefined;
   let reference: Mesh<BufferGeometry, ShaderMaterial> | undefined;
-  const sphere = new Sphere(),
-    shipBounds = new Sphere();
-  const station = makeStation();
+  const sphere = new Sphere();
+  const station = makeStation({ twinArms: true });
   let lighter: ReturnType<typeof makeLighter> | undefined;
   station.mesh.scale.setScalar(0.001);
   station.mesh.updateMatrix();
@@ -106,7 +110,7 @@ export function stationView(
   };
   reset();
   const render: InteriorFrame = (renderer, dt, reduced) => {
-    const { port, status, detail, spin, track, test, seconds, close, shift, shiftTime } = read();
+    const { port, status, detail, berth, approach, spin, track, test, seconds, close, shift, shiftTime } = read();
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return false;
     const site = status.bodies.find((p) => p.body.id === port.id)!;
@@ -129,15 +133,17 @@ export function stationView(
       reset();
     }
     let animated = false;
+    let unit = 1;
     let distance: number,
       transitioning = false;
     const rotating = spin && 'hull' in port && detail === 'Hull';
     if ('hull' in port) {
       if (!capital) {
         capital = makeCapital(port, dot);
-        capital.root.scale.setScalar(0.002);
         scene.add(capital.root);
       }
+      unit = 0.001 * (detail === 'Scale' && isFighter(port.hull) ? lineupMetresPerUnit : capital.metresPerModelUnit);
+      capital.root.scale.setScalar(unit);
       const follow = track && detail === 'Bays' ? capital.duty : undefined;
       const key = follow ? 'Track' : detail === 'Weapons' && close ? 'Hardpoint' : detail;
       animated = capital.update(detail, dt, reduced && !follow, test, seconds);
@@ -168,10 +174,10 @@ export function stationView(
       } else pivot.lerp(target, ease);
       range += (span - range) * ease;
       transitioning = Math.abs(span - range) > 0.02 || pivot.distanceToSquared(target) > 0.0001;
-      distance = range * 0.002 * Math.max(1, (detail === 'Weapons' ? 1.38 : 1.24) / camera.aspect);
+      distance = range * unit * Math.max(1, (detail === 'Weapons' ? 1.38 : 1.24) / camera.aspect);
     } else {
       const compare = detail === 'Scale';
-      station.show(port, compare);
+      station.show(port, compare ? berth : undefined);
       if (hasModule(port, 'gantry')) {
         if (!lighter) {
           lighter = makeLighter();
@@ -184,28 +190,29 @@ export function stationView(
       const geometry = station.mesh.geometry;
       if (!geometry.boundingSphere) geometry.computeBoundingSphere();
       sphere.copy(geometry.boundingSphere!).applyMatrix4(station.mesh.matrix);
-      if (compare && preset !== detail) input.setAngles(1.09, 0.49);
       if (compare) {
         if (!reference) {
-          reference = new Mesh(explorerGeometry(), auroraMaterial());
+          registry = registryPaint();
+          reference = new Mesh(explorerGeometry(), auroraMaterial(registry));
           reference.scale.setScalar(metresPerUnit * 0.001);
-          reference.geometry.computeBoundingSphere();
           scene.add(reference);
         }
-        const { x, y, z, angle } = stationReference(port);
+        const { x, y, z, angle } = approachPose(port, berth, approach);
         reference.visible = true;
         reference.position.set(x, y, z).multiplyScalar(0.001);
         reference.rotation.z = angle;
-        reference.updateMatrix();
-        // Yard cradles are inside the station envelope. Transfer berths
-        // extend beyond the end of the capture arm.
-        if (!angle) {
-          shipBounds.copy(reference.geometry.boundingSphere!).applyMatrix4(reference.matrix);
-          sphere.union(shipBounds);
+        if (preset !== berth) {
+          input.setAngles(angle ? 2.67 : 0.42, angle ? 0.62 : 0.78);
+          input.setDistance(1);
         }
       }
       const industrial = station.inspect(shift, shiftTime, target);
-      if (industrial && !compare) {
+      if (compare && reference) {
+        preset = berth;
+        pivot.copy(reference.position);
+        pivot.y += reference.rotation.z ? -0.15 : 0.36;
+        distance = 2.65 * Math.max(1, 1.1 / camera.aspect);
+      } else if (industrial) {
         const [az, polar, span] = {
           Yard: [-2.55, 0.91, 4.52],
           Cutter: [-0.36, 1.03, 0.51],
@@ -223,25 +230,20 @@ export function stationView(
       } else {
         preset = detail;
         pivot.copy(sphere.center);
-        distance = sphere.radius * Math.max(compare ? 2.67 : 3.42, 3.15 / camera.aspect);
-        if (industrial) {
-          pivot.set(0, 0.99, 0.03);
-          distance = 5.1 * Math.max(1, 1.2 / camera.aspect);
-        }
+        distance = sphere.radius * Math.max(3.42, 3.15 / camera.aspect);
       }
     }
     const moving = input.update(reduced ? 10 : dt);
-    camera.near = capital ? Math.min(0.001, distance * 0.027) : 0.001;
+    distance *= input.distance;
+    camera.near = Math.min(0.1, distance * 0.003);
+    const horizon = Math.max(1, distance / 9);
+    camera.far = 100 * horizon;
     camera.updateProjectionMatrix();
     shipOrbit(input.azimuth + spinAngle, input.polar, camera.quaternion);
-    distance *= input.distance;
-    camera.position
-      .set(0, 0, distance)
-      .applyQuaternion(camera.quaternion)
-      .addScaledVector(pivot, capital ? 0.002 : 1);
+    camera.position.set(0, 0, distance).applyQuaternion(camera.quaternion).addScaledVector(pivot, unit);
     camera.updateMatrixWorld();
     sky.group.position.copy(camera.position);
-    const horizon = Math.max(1, distance / 9);
+    sky.group.scale.setScalar(horizon);
     world.pole.scale.setScalar(10 * horizon);
     world.pole.position
       .set(6, detail === 'Weapons' ? -16.6 : detail === 'Scale' ? -15.75 : -12, -19)
@@ -267,6 +269,7 @@ export function stationView(
       input.dispose();
       lighter?.dispose();
       station.dispose();
+      registry?.dispose();
       reference?.geometry.dispose();
       reference?.material.dispose();
       capital?.dispose();

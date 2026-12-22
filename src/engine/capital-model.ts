@@ -1,4 +1,4 @@
-import { AdditiveBlending, Group, Mesh, Sprite, SpriteMaterial, type Texture } from 'three';
+import { AdditiveBlending, Box3, Group, Mesh, Sprite, SpriteMaterial, type Texture } from 'three';
 import { TAU } from '../lib/astro/constants';
 import { auroraMaterial } from './aurora/mesh';
 import { explorerGeometry } from './aurora/fittings';
@@ -14,11 +14,15 @@ import {
   type FieldTest,
   type Fighter,
 } from './capitals';
+import { makePetrel } from './aurora/petrel';
+import { petrelMetres } from './aurora/airframes';
 import { eagleGeometry } from './aurora/eagles';
 import { interceptorGeometry } from './aurora/interceptors';
 import { karuzara } from './karuzara';
 import { fleetRange } from './fleet-range';
 import { frigateGeometry } from './frigates';
+
+export const lineupMetresPerUnit = modelMetres.falcon / 400;
 
 function aircraft(hull: Fighter) {
   const geometry = hull === 'eagle' ? eagleGeometry() : interceptorGeometry(hull);
@@ -114,15 +118,30 @@ export function makeCapital(ship: Capital, dot: Texture) {
         body.visible = !enabled;
         if (enabled && !lineup) {
           lineup = new Group();
-          for (const [i, c] of fighters.entries()) {
+          for (const c of fighters) {
             if (!isFighter(c.hull)) continue;
             const m = new Mesh(aircraft(c.hull), skin);
-            m.position.x = [-365, -172, 14, 319][i];
             m.scale.setScalar(c.span / modelMetres.falcon);
             m.rotation.z = Math.PI / 2;
             m.name = c.name;
             lineup.add(m);
           }
+          const petrel = makePetrel(skin);
+          petrel.rig(0, 0);
+          petrel.root.name = 'Petrel';
+          petrel.root.rotation.z = Math.PI / 2;
+          petrel.root.scale.setScalar(petrelMetres / lineupMetresPerUnit);
+          lineup.add(petrel.root);
+          // Pack measured wingspans at equal clearances, then centre the row.
+          const box = new Box3();
+          const clearance = 4 / lineupMetresPerUnit;
+          let edge = 0;
+          for (const craft of lineup.children) {
+            box.setFromObject(craft, true);
+            craft.position.x += edge - box.min.x;
+            edge += box.max.x - box.min.x + clearance;
+          }
+          for (const craft of lineup.children) craft.position.x -= (edge - clearance) / 2;
           root.add(lineup);
         }
         if (lineup) lineup.visible = enabled;
@@ -158,7 +177,7 @@ const fighterViews = (wide = false): Views => ({
   Hull: [0, 0, 8, 0.64, 0.85, wide ? 667 : 580],
   Battery: [55, 0, 24, 0.44, 1.02, 246],
   Bays: [-86, 0, 2, -1.02, 1.13, 392],
-  Scale: [33, 0, 0, 0, 0.03, 1185],
+  Scale: [0, 0, 0, 0, 0.03, 1550],
 });
 const views: Record<Hull, Views> = {
   karuzara: {

@@ -16,6 +16,39 @@ const moon = planCourse(sol, origin.order('moon', 1));
 const parked = new Navigation(origin, () => {}, false).snapshot();
 const idle = shipMotion(parked, null, null);
 
+it('holds the yard centreline through the entire slip, then turns clear on the solved thrusters', () => {
+  const ship = new FlightSimulation(sol, 'earth', J2000);
+  const c = planCourse(sol, { ...ship.order('moon', 1), constantDrive: true });
+  expect(ship.execute(c)).toBe(true);
+  const nav = new Navigation(ship, () => {}, false);
+  const ports = new OrbitalPorts(J2000);
+  for (const leaving of [true, false]) {
+    const frame = leaving ? c.ports!.release! : c.ports!.capture;
+    const out = new Vector3(...frame.outward);
+    const prev = new Quaternion();
+    for (let i = 0; i <= 200; i++) {
+      const delta = leaving ? i : 200 - i;
+      ship.clock.elapsed = leaving ? c.departure + delta : c.arrival - delta;
+      ship.sync();
+      const s = ports.snapshot(nav.snapshot(), () => (leaving ? 'slip-2' : 'cradle'));
+      const pose = s.motion.pose;
+      const nose = new Vector3(1, 0, 0).applyQuaternion(pose);
+      if (delta <= 137) {
+        expect(nose.dot(out)).toBeCloseTo(1, 6);
+        expect(s.motion.dockFit).toBe(1);
+        // Even on an inclined orbit the ship backs straight down the lane.
+        if (s.local) {
+          const offset = new Vector3(...s.local.offset).multiplyScalar(1000);
+          expect(offset.cross(out).length()).toBeLessThan(80);
+        }
+      }
+      if (s.motion.jets) expect(new Vector3(...s.motion.jets).applyQuaternion(pose).dot(out)).toBeCloseTo(-1, 6);
+      if (i) expect(pose.angleTo(prev)).toBeLessThan(0.08);
+      prev.copy(pose);
+    }
+  }
+});
+
 it('keeps the deck facing north through westbound burns and steep climbs', () => {
   for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI + 0.001, -1.7]) {
     for (const pitch of [-1.56, -0.8, 0, 0.8, 1.56]) {

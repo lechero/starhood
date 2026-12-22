@@ -63,7 +63,8 @@ import { canPlotContact, mapHit, type MapHit } from './ship-rendezvous';
 import { eclipticGrid, maneuverJets } from './ship-effects';
 import { drawFlightVectors } from './ship-vectors';
 import { CameraHandoff, flipShot, hullPose, shipOrbit, TransitCamera } from './ship-transit';
-import { makeStation, stationScale } from './orbital-station';
+import { makeStation } from './orbital-station';
+import { assignedDock, dockPose, stationScale, stationPerspective } from './docking';
 import type { InteriorFrame } from './aurora/interior/view';
 import {
   flightCamera,
@@ -77,9 +78,11 @@ import type { Flights } from './aurora/sortie';
 import { illuminate } from './aurora/power-lights';
 import type { Distribution } from '../lib/flight/aurora/grid';
 import { makeAurora } from './aurora';
+import { flightTracks } from './aurora/flight-tracks';
 import { metresPerUnit } from './aurora/shell';
 import { createSky } from './sky';
 import { makeGlowTexture } from './textures';
+import type { CourseFrame, CoursePoint } from './ship-course';
 import type { DeckStatus } from './ship-ports';
 
 // Both charts use the same camera offset, ship mesh and textured worlds.
@@ -359,7 +362,9 @@ export function shipView(
   scene.add(sky.group);
   const aurora = makeAurora(dot);
   const { ship, engines, craft, drill } = aurora;
-  const station = makeStation();
+  const history = flightTracks(dot);
+  ship.add(history.root);
+  const station = makeStation({ twinArms: true });
   const berthing = new Quaternion(),
     portView = new Quaternion();
   const grid = eclipticGrid();
@@ -377,7 +382,7 @@ export function shipView(
   });
   const lamps = engines.map((y) => {
     const lamp = new Sprite(light);
-    lamp.position.set(-120.5, y, 0);
+    lamp.position.set(-118.3, y, 0);
     ship.add(lamp);
     return lamp;
   });
@@ -426,6 +431,7 @@ export function shipView(
   }
   const delta = new Vector3();
   const origin = new Vector3();
+  const vertical = new Vector3(0, 0, 1);
   const horizon = new Quaternion();
   const turn = new Quaternion();
   const to = new Vector3();
@@ -452,6 +458,101 @@ export function shipView(
       };
     }).filter(({ x, y, w, h }) => w && h && Math.abs(x) < (w + box.width) / 2 && Math.abs(y) < (h + box.height) / 2);
   }
+  // Course shares the ship camera, texture cache, hull and station with the
+  // other lenses. Place their centres on the chart's exact screen rays.
+  // Marker sizes remain readable even at interplanetary distances.
+  function renderCourse(
+    s: DeckStatus,
+    map: CourseFrame,
+    w: number,
+    h: number,
+    systems: Distribution,
+    flights: Flights,
+  ) {
+    const box = scope.getBoundingClientRect(),
+      base = canvas.getBoundingClientRect();
+    const cx = box.left - base.left + box.width / 2,
+      cy = box.top - base.top + box.height / 2;
+    camera.near = 0.02;
+    camera.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h);
+    const focal = (h * camera.projectionMatrix.elements[5]) / 2;
+    camera.position.set(0, 0, 0);
+    shipOrbit(map.azimuth, map.polar, camera.quaternion);
+    camera.updateMatrixWorld();
+    function place(point: CoursePoint, depth: number, out: Vector3) {
+      return out
+        .set(point.x / focal, -point.y / focal, -1)
+        .applyQuaternion(camera.quaternion)
+        .multiplyScalar(depth);
+    }
+    sky.group.position.copy(camera.position);
+    sky.setOpacity(0.84);
+    grid.visible = false;
+    fleet.root.visible = false;
+    ship.visible = map.visible(map.ship, map.ship.r);
+    place(map.ship, 6, ship.position);
+    ship.scale.setScalar((6 * map.ship.r) / (118 * focal));
+    ship.quaternion.copy(s.motion.pose);
+    aurora.chart(false);
+    illuminate(aurora.hull.material, systems);
+    aurora.shields.root.visible = false;
+    history.root.visible = false;
+    drill.update(undefined, false, undefined);
+    craft.update(flights, 0, systems.wing);
+    jets.fire(s.motion, 1, 42 + 36 * s.burn, reduced.matches);
+    for (const lamp of lamps) lamp.scale.setScalar(9 + 22 * s.motion.drive);
+
+    station.mesh.visible = map.visible(map.station, map.station.r);
+    if (station.mesh.visible) {
+      const port = s.destination!.port;
+      const berth = assignedDock(port, s.docks);
+      station.show(port, berth);
+      const geometry = station.mesh.geometry;
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+      const bounds = geometry.boundingSphere!;
+      const scale = (12 * map.station.r) / (bounds.radius * focal);
+      station.mesh.scale.setScalar(scale);
+      const tangent = map.path.course.ports?.capture.tangent;
+      const yaw = tangent ? Math.atan2(tangent[1], tangent[0]) : map.path.bearing;
+      const pitch = tangent ? Math.atan2(tangent[2], Math.hypot(tangent[0], tangent[1])) : 0;
+      hullPose(yaw, pitch, station.mesh.quaternion);
+      if (dockPose(port, berth).angle) station.mesh.rotateZ(Math.PI);
+      place(map.station, 12, station.mesh.position).addScaledVector(
+        to.copy(bounds.center).applyQuaternion(station.mesh.quaternion),
+        -scale,
+      );
+      station.sunlight.set(-0.3, 0.73, 0.6).normalize();
+    }
+    if (map.sun) {
+      if (!star) {
+        star = makeSun(wake);
+        scene.add(star.sun);
+      }
+      star.sun.visible = true;
+      place(map.sun, 28, star.sun.position);
+      star.sun.scale.setScalar((28 * map.sun.r) / focal);
+    } else if (star) star.sun.visible = false;
+    const earth = s.bodies.find((site) => site.body.id === 'earth')!.position;
+    for (const [id, world] of bodies) if (!map.planets.some((p) => p.site.body.id === id)) world.hide();
+    for (const p of map.planets) {
+      const { body, position } = p.site;
+      let world = bodies.get(body.id);
+      if (!world) {
+        world = planet(body, wake);
+        bodies.set(body.id, world);
+        scene.add(world.pole);
+      }
+      world.pole.visible = true;
+      place(p, 24, world.pole.position);
+      world.pole.scale.setScalar((24 * p.r) / Math.hypot(p.r, focal));
+      world.rotate(s.jd, p.r > 54, position, earth, camera, 1);
+    }
+    renderer.render(scene, camera);
+    ship.position.set(0, 0, 0);
+    ship.scale.setScalar(1 / 360);
+    ship.visible = fleet.root.visible = true;
+  }
+
   let hits: MapHit[] = [];
   function hitAt(event: MouseEvent) {
     if (!hits.length) return;
@@ -572,6 +673,7 @@ export function shipView(
         shield: boolean;
         strike?: ShieldView;
         interior?: InteriorFrame;
+        course?: CourseFrame;
       },
     ) {
       const { linear, orbits, labels, watch } = layers;
@@ -581,8 +683,15 @@ export function shipView(
       if (canvas.width !== Math.floor(w * pixelRatio) || canvas.height !== Math.floor(h * pixelRatio))
         renderer.setSize(w, h, false);
       if (layers.interior) return layers.interior(renderer, dt, reduced.matches);
+      if (layers.course) {
+        hits = [];
+        renderCourse(s, layers.course, w, h, layers.systems, layers.flights);
+        return false;
+      }
       heading = s.heading;
       const berth = s.local;
+      const dock = berth?.dock ?? 'arm-a';
+      const mooring = berth && dockPose(berth.port, dock);
       const previousFit = dockFit;
       dockFit = s.motion.dockFit;
       if (berth) {
@@ -745,6 +854,9 @@ export function shipView(
       ship.quaternion.copy(s.motion.pose);
       illuminate(aurora.hull.material, layers.systems);
       craft.update(layers.flights, 1 - blend, layers.systems.wing);
+      const exterior = !watch && next === 'ship' && !layers.exercise && !layers.strike && !inspectingBays && !blend;
+      const wide = watch?.shot === 'Deck' || watch?.shot === 'Wide';
+      history.update(layers.flights, layers.systems.wing, wide ? watch.craft : exterior ? 'formation' : undefined);
       drill.update(layers.exercise?.play, dockFit > 0, layers.strike?.play);
       const shieldMoving = aurora.shields.update(
         layers.systems.shield,
@@ -798,8 +910,9 @@ export function shipView(
       const tilt = smooth(Math.min(1, polar / 0.9));
       const compose = capture * (film + (1 - film) * tilt);
       r = mixScale(r, stationFit(berthFrame) * zoom, compose);
-      const shiftX = (1 - proximity) * compose * Math.min(fw * (0.06 + 0.05 * portrait * approach), h * 0.085);
-      const shiftY = (1 - proximity) * compose * Math.min(fh * 0.038, fw * 0.05);
+      const shiftX =
+        (mooring?.angle ? 0 : 1 - proximity) * compose * Math.min(fw * (0.027 + 0.05 * portrait * approach), h * 0.085);
+      const shiftY = (mooring?.angle ? 0 : 1 - proximity) * compose * Math.min(fh * 0.009, fw * 0.018);
       camera.near = watch || layers.exercise || layers.strike ? 0.001 : 0.02;
       camera.setViewOffset(
         w,
@@ -831,9 +944,12 @@ export function shipView(
       aurora.chart(!watch && !layers.exercise && !layers.strike && blend > 0.5 && (focal * (236 / 360)) / r < 108);
       const turning = handoff.apply(camera.quaternion, dt, reduced.matches);
       camera.position.set(0, 0, r).applyQuaternion(camera.quaternion);
-      if (berthFrame && proximity < 1) {
+      if (berthFrame && proximity < 1 && mooring) {
+        const center = mooring.angle ? 2210 : yard > 5 ? 940 : 420;
         deckCenter
-          .set(0, berthFrame * (yard > 5 ? 168 : 84) * smooth(Math.max(0, Math.min(1, (distance - 0.62) / 0.38))), 0)
+          .set(-mooring.x, center - mooring.y, -mooring.z)
+          .applyAxisAngle(vertical, mooring.angle * 2)
+          .multiplyScalar((berthFrame * smooth(Math.max(0, Math.min(1, (distance - 0.62) / 0.38)))) / metresPerUnit)
           .applyQuaternion(berthing);
         camera.position.addScaledVector(deckCenter, (1 - proximity) / 360);
       }
@@ -842,9 +958,11 @@ export function shipView(
       if (inspectingBays && input.distance >= 0.96 && input.requestedDistance >= 0.96) inspectingBays = false;
       if (inspectingBays) {
         const amount = smooth(Math.max(0, Math.min(1, (0.96 - distance) / 0.44)));
-        // Allow for the longer distance to the stern from this pivot,
-        // including the near clipping plane when looking straight ahead.
-        camera.position.setLength(Math.max(r, (130 + 43 * amount) / 360));
+        // Fill the clear frame with both alleys. Pull back for a grazing
+        // angle so orbiting through the stern never clips the camera.
+        const span = Math.max((92 * h) / fh, (100 * h) / fw);
+        const limit = 178 - 86 * smooth(Math.min(1, Math.abs(Math.cos(polar)) / 0.38));
+        camera.position.setLength(mixScale(r, Math.max(span, limit) / 360, amount));
         deckCenter.set(42, 0, 7).applyQuaternion(ship.quaternion);
         camera.position.addScaledVector(deckCenter, amount / 360);
       }
@@ -858,6 +976,7 @@ export function shipView(
           w,
           h,
           reduced.matches ? 10 : dt,
+          layers.systems.wing,
         );
       if (layers.exercise)
         trackingCraft = weaponCamera(camera, ship.quaternion, layers.exercise, w, h, reduced.matches ? 10 : dt);
@@ -872,34 +991,35 @@ export function shipView(
       // docking arm in formation, then hand off to instrument contacts.
       let traffic = false;
       station.mesh.visible = !!berth && blend < 1 && !layers.strike;
-      if (berth && station.mesh.visible) {
-        station.show(berth.port);
+      if (berth && mooring && station.mesh.visible) {
+        station.show(berth.port, dock);
         if (berth.range < 12 && !watch && !layers.exercise) traffic = station.advance(dt, reduced.matches);
         station.sunlight.copy(origin).negate().transformDirection(camera.matrixWorldInverse);
         station.mesh.quaternion.copy(berthing);
-        // Keep the last metres at hull scale, then compress the approach
-        // lane like the distant body meshes so it stays inside the far plane.
+        if (mooring.angle) station.mesh.rotateZ(Math.PI);
         const metres = berth.range * 1000;
-        const gap = metres / (1 + metres / 3600);
+        const perspective = stationPerspective(metres);
         const scale =
-          ((1 - blend) * (1 - proximity * 0.48) * (1 - smooth(Math.min(1, berth.range / 3000)))) / (1 + metres / 3600);
-        station.mesh.scale.setScalar(scale / (360 * metresPerUnit));
-        // Outside the docking sequence use the live station bearing.
-        // Steer the final visual approach along the capture arm.
-        const direction = station.mesh.position.set(0, 1, 0).applyQuaternion(berthing);
-        if (flight?.ports) {
-          // The integrated RCS trajectory now ends on the arm. Translate
-          // from the contact point by the actual station offset.
-          direction.multiplyScalar((22 - (22 * scale) / metresPerUnit) / 360);
-          if (metres > 0)
-            direction.addScaledVector(to.fromArray(berth.offset).normalize(), gap / (360 * metresPerUnit));
-        } else {
-          if (berth.range > 1) {
-            turn.setFromUnitVectors(direction, to.fromArray(berth.offset).normalize());
-            direction.applyQuaternion(horizon.identity().slerp(turn, smooth(Math.min(1, (berth.range - 1) / 8))));
+          perspective.scale *
+          (1 - blend) *
+          (1 - proximity * 0.48) *
+          (1 - smooth(Math.max(0, Math.min(1, (berth.range - 4) / 2996))));
+        const unit = 1 / (360 * metresPerUnit);
+        station.mesh.scale.setScalar(scale * unit);
+        const position = station.mesh.position
+          .set(-mooring.x, -mooring.y, -mooring.z)
+          .applyQuaternion(station.mesh.quaternion)
+          .multiplyScalar(scale * unit);
+        if (metres > 0) {
+          const direction = to.fromArray(berth.offset).normalize();
+          if (!flight?.ports && berth.range < 9) {
+            const normal = from.set(0, 1, 0).applyQuaternion(berthing);
+            turn.setFromUnitVectors(normal, direction);
+            direction
+              .copy(normal)
+              .applyQuaternion(horizon.identity().slerp(turn, smooth(Math.max(0, (berth.range - 1) / 8))));
           }
-          // The end of the capture arm starts 22 m from its origin.
-          direction.multiplyScalar((22 + (gap - 22 * scale) / metresPerUnit) / 360);
+          position.addScaledVector(direction, perspective.gap * unit);
         }
       }
       fleet.update(
@@ -1143,6 +1263,7 @@ export function shipView(
       station.dispose();
       fleet.dispose();
       jets.dispose();
+      history.dispose();
       aurora.dispose();
       grid.material.dispose();
       grid.geometry.dispose();

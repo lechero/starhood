@@ -27,8 +27,10 @@ import {
   type Jobs,
   type Offer,
 } from '../lib/flight/ship-jobs';
-import { OrbitalPorts, orbitalPort } from './ship-ports';
-import { facilitiesFor } from './facilities';
+import { OrbitalPorts, orbitalPort, type Port } from './ship-ports';
+import { facilitiesFor, facilityKey } from './facilities';
+import { assignedDock, canReserve, dockingOptions } from './docking';
+import type { Berth, DockAssignments } from '../lib/flight/ship-docking';
 import { initialGrid, type Grid } from '../lib/flight/aurora/grid';
 import { Navigation } from './guidance';
 
@@ -45,6 +47,7 @@ export class ShipSession {
   fleet: Fleet;
   jobs: Jobs;
   systems: Grid;
+  docks: DockAssignments;
   readonly nav: Navigation;
   private readonly ports: OrbitalPorts;
 
@@ -53,6 +56,7 @@ export class ShipSession {
     this.mining = typeof start === 'number' ? {} : structuredClone(start.mining ?? {});
     this.fleet = typeof start === 'number' ? emptyFleet() : structuredClone(start.fleet ?? emptyFleet(start.freight));
     this.jobs = typeof start === 'number' || !start.jobs ? emptyJobs() : structuredClone(start.jobs);
+    this.docks = typeof start === 'number' ? {} : { ...start.docks };
     this.checkArrival();
     this.syncMarkets(nowMs);
     this.systems = typeof start === 'number' || !start.systems ? initialGrid() : structuredClone(start.systems);
@@ -69,6 +73,14 @@ export class ShipSession {
     if (this.ship.phase === 'parked') return orbitalPort('earth', null);
     if (this.ship.phase === 'arrived' && this.ship.course)
       return orbitalPort(this.ship.reference.id, this.ship.course.slot);
+  }
+
+  reserveDock(port: Port, berth: Berth) {
+    if (!canReserve(port) || !dockingOptions(port).includes(berth)) return false;
+    const key = facilityKey(port);
+    if (this.berth && key === facilityKey(this.berth) && this.fleet.shuttles.some(away)) return false;
+    this.docks = { ...this.docks, [key]: berth };
+    return true;
   }
 
   private checkArrival() {
@@ -161,13 +173,14 @@ export class ShipSession {
     return {
       jobs: this.jobs,
       berth: this.berth,
+      docks: this.docks,
       credits: balance,
       mine: site && {
         ...survey(this.mining, site, this.ship.clock.elapsed),
         credits: balance,
         reserved: this.reservedRig(site.id),
       },
-      ...this.ports.snapshot(this.nav.snapshot()),
+      ...this.ports.snapshot(this.nav.snapshot(), (port) => assignedDock(port, this.docks)),
       effectiveRate: this.effectiveRate,
       previewRate: this.previewRate,
     };

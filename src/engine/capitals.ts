@@ -1,3 +1,4 @@
+import { lengthM } from './aurora/airframes';
 import type { Wing } from '../lib/flight/aurora/grid';
 import type { Vec3 } from '../lib/astro/kepler';
 import { TAU } from '../lib/astro/constants';
@@ -105,7 +106,7 @@ export const fighters: Capital[] = [
     kind: 'Carrier fighter',
     role: 'Folding wingtips clear Aurora’s launch tubes and deploy after the nose clears the hull.',
     color: 0x74d5ff,
-    span: 17,
+    span: lengthM.eagle,
   },
   {
     ...hangar,
@@ -115,7 +116,7 @@ export const fighters: Capital[] = [
     kind: 'Strike fighter',
     role: 'Fixed, forward-swept wings carry two long strike pods. Twin canted fins frame the armored spine.',
     color: 0xff946a,
-    span: 21,
+    span: lengthM.corinari,
   },
   {
     ...hangar,
@@ -125,7 +126,7 @@ export const fighters: Capital[] = [
     kind: 'Interceptor',
     role: 'A narrow fixed delta with a glazed cockpit, twin intake shoulders and paired pursuit guns.',
     color: 0x76fff1,
-    span: 23,
+    span: lengthM.takaran,
   },
   {
     ...hangar,
