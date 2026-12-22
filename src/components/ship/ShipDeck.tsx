@@ -27,6 +27,7 @@ import { orbitalPort, type Port } from '~/engine/ship-ports';
 import { assignment, posting, type Offer } from '~/lib/flight/ship-jobs';
 import { JobBoard } from './JobBoard';
 import { TrafficPanel } from './TrafficPanel';
+import { BattleMap } from './BattleMap';
 import { type Hub, localHub, manifest, rescued } from '~/lib/flight/ship-traffic';
 import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
@@ -224,6 +225,7 @@ export function ShipDeck() {
   const [jobsAt, setJobsAt] = createSignal<Port>();
   const [trafficTime, setTrafficTime] = createSignal(Date.now());
   const [showTraffic, setShowTraffic] = createSignal(true);
+  const [battle, setBattle] = createSignal(false);
   const hub = createMemo(() => localHub(snapshot()?.orbit?.host.id ?? ''));
   const ledger = createMemo(() => snapshot()?.jobs);
   const mission = createMemo(() => ledger() && assignment(ledger()!));
@@ -828,6 +830,7 @@ export function ShipDeck() {
     }
     const moving =
       active !== 'speed' &&
+      !battle() &&
       !courseView() &&
       view?.render(current, dt, active === 'course' ? 'ship' : active, {
         host: host(),
@@ -1212,6 +1215,7 @@ export function ShipDeck() {
       });
     const key = (event: KeyboardEvent) => {
       if (
+        battle() ||
         jobsAt() ||
         exchangeOpen() ||
         systemsOpen() ||
@@ -1317,6 +1321,21 @@ export function ShipDeck() {
       data-following={following()}
       data-rendezvous={inspecting()}
     >
+      <Show when={battle() && snapshot()}>
+        <BattleMap
+          status={s()}
+          traffic={{ exchange: traffic().exchange, now: trafficTime(), assigned: assignedCall() !== undefined }}
+          close={() => {
+            setBattle(false);
+            wake();
+          }}
+          inspect={(id) => {
+            setBattle(false);
+            pickContact(id);
+            wake();
+          }}
+        />
+      </Show>
       <Show when={exchangeOpen()}>
         {(request) => (
           <TradeExchange
@@ -2220,6 +2239,21 @@ export function ShipDeck() {
               </Show>
             </Show>
             <Show when={tactical()}>
+              <button
+                class="bm-open"
+                aria-label="Battle Map"
+                aria-haspopup="dialog"
+                title="Battle Map · 3D orbital grid and engagement drill"
+                onClick={() => {
+                  setPanel(false);
+                  setOpen(false);
+                  view?.cancelZoom();
+                  setBattle(true);
+                }}
+              >
+                <Glyph name="layers" size={16} />
+                Battle<span> Map</span>
+              </button>
               <Show when={!formation()}>
                 <button
                   class="sn-formation"

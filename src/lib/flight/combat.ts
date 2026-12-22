@@ -601,6 +601,7 @@ export class Combat {
               salvo: m.salvo === undefined ? null : m.owner > 0 ? m.salvo : true,
               ship: m.owner > 0 ? m.owner : m.target,
               position: m.state.position.slice() as Vec3,
+              velocity: m.state.velocity.slice() as Vec3,
               thrust: m.thrust,
               fuel: m.fuel,
               trail: m.trail.slice(),
