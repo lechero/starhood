@@ -1,6 +1,7 @@
 import {
   AdditiveBlending,
   Mesh,
+  type Object3D,
   PerspectiveCamera,
   Quaternion,
   Scene,
@@ -54,11 +55,21 @@ import {
   tacticalZoom,
   SOLAR_FIT,
 } from './ship-zoom';
-import { engagementRange, formationBlend, sceneUnitsPerMetre, vesselFraming } from './vessel-framing';
+import {
+  contactFit,
+  engagementRange,
+  formationBlend,
+  sceneUnitsPerMetre,
+  vesselFraming,
+  type LocalLens,
+} from './vessel-framing';
 import { battleFleet, chaseBearing, type BattleLayer } from './vessel-battle-view';
 import { battleOverlay } from './vessel-battle-overlay';
-import { admiralZoom, stepAdmiral } from './admiral-zoom';
-import { flagshipMark, orbitalRanges } from './admiral-mark';
+import { AdmiralMap } from './admiral-map';
+import { admiralPicker, pickModel } from './admiral-pick';
+import { lengthM } from './aurora/airframes';
+import { ADMIRAL_FORMATION, ADMIRAL_SECTOR, admiralRange, admiralZoom, stepAdmiral } from './admiral-zoom';
+import { flagshipMark, fleetBearings, orbitalRanges } from './admiral-mark';
 import { battlePlacement, drawBattleChart } from './vessel-battle-chart';
 import { ramp } from './aurora/flight-physics';
 import { vesselTrack } from './vessel-track';
@@ -144,7 +155,7 @@ export function shipView(
   readout: HTMLElement,
   wake: () => void,
   changeCamera: (mode: ShipCamera) => void,
-  select: (id: string) => void,
+  select: (id: string, close?: boolean) => void,
   reportPerspective: (angle: ShipPerspective) => void,
   reportZoomHint: (hint?: ZoomHint) => void,
   reportScale: (selection: ZoomSelection) => void,
@@ -153,6 +164,7 @@ export function shipView(
   board: (bays: boolean) => void,
   unified = false,
   admiral = false,
+  reportPan?: (free: boolean) => void,
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   const pixelRatio = Math.min(2, window.devicePixelRatio);
@@ -167,6 +179,8 @@ export function shipView(
   const handoff = new CameraHandoff();
   const travel = new CameraTravel();
   let cinemaTransition = 0;
+  let tacticalFade = 0;
+  let navigationFade = 0;
   let linearMix = 0;
   let heading = 0;
   let dockAzimuth = 0,
@@ -222,11 +236,27 @@ export function shipView(
   let chaseYaw = 0;
   let chaseTilt = 1.08;
   let fitEngagement = false;
+  const map = admiral
+    ? new AdmiralMap(wake, (free) => {
+        if (free) fitEngagement = false;
+        reportPan?.(free);
+      })
+    : undefined;
+  let localLens: LocalLens | undefined;
+  let held: { radius?: number; distance?: number; lens?: LocalLens; width: number; height: number } | undefined;
+  let chartRadius: number | undefined;
+  let localDistance: number | undefined;
+  let rebaseChase = false,
+    chaseYawOffset = 0,
+    chaseTiltOffset = 0;
   let formationBearing = NaN;
   let chasePitch = 1.08;
   function setPerspective(value: ShipPerspective) {
+    if (value !== 'top') map?.follow();
     fitEngagement = false;
     perspective = value;
+    rebaseChase = false;
+    chaseYawOffset = chaseTiltOffset = 0;
     reportPerspective(value);
     rotation = input.rotationGeneration;
     if (value !== 'free') autoFrame = false;
@@ -296,6 +326,7 @@ export function shipView(
     reportZoomHint();
   }
   function fitDistance(distance: number) {
+    held = undefined;
     cancelZoom();
     stationReturn = undefined;
     input.zoomTo(distance);
@@ -304,7 +335,7 @@ export function shipView(
   // limits, so allow the lens to ease in from the last rendered radius.
   function moveLens(scale: ZoomMode, distance: number, start = distance) {
     const bounds = zoomRange(scale);
-    input.minDistance = Math.min(start, bounds.min);
+    input.minDistance = Math.min(start, scale === 'tactical' && scaleFits ? scaleFits.nearKm : bounds.min);
     input.maxDistance = Math.max(start, bounds.max);
     input.setDistance(start);
     if (start !== distance) input.zoomTo(distance);
@@ -326,11 +357,18 @@ export function shipView(
   function unifiedZoom() {
     return unified && mode !== 'cinematic' && !surfaceId && !!orbitalScale;
   }
-  function seekVessel(position: number) {
+  function seekVessel(position: number, fine = false) {
     fitEngagement = false;
     const pose = scaleFits
       ? scaleFits.lens(position, hostDistance)
       : admiralLens(position, orbitalScale, chartTarget ? 0 : hostDistance);
+    // Small nudges after a single click keep the scale of the previous
+    // contact. A preset or a close-up deliberately fits the new target.
+    const local = pose.mode === 'ship' || (pose.mode === 'tactical' && pose.distance < ADMIRAL_FORMATION);
+    const carry =
+      fine && held && ((held.radius && pose.mode === mode) || (held.lens && local))
+        ? { ...held, distance: undefined }
+        : undefined;
     if (chartTarget && pose.mode === 'navigation' && (admiral || (!pose.following && pose.distance === LOCAL_RING))) {
       // The course projection has no fleet layer. Leave it at the station tick.
       chartTarget = undefined;
@@ -346,29 +384,37 @@ export function shipView(
       navigationDistance = input.distance;
       following = pose.following;
       moveLens(zoomMode(), pose.distance);
-    } else input.zoomTo(pose.distance);
-    if (scaleFits?.levels[position]?.name === 'Engagement') fitEngagement = true;
+    } else {
+      if (mode === 'tactical' && scaleFits) input.minDistance = Math.min(input.distance, scaleFits.nearKm);
+      input.zoomTo(pose.distance);
+    }
+    held = carry;
+    if (scaleFits?.levels[position]?.name === 'Battle' && !map?.pivot) fitEngagement = true;
     // Commit slider input before the next animation frame. A mode change
     // also updates the bound range element during this microtask.
     updateRuler(zoomMode());
     wake();
   }
-  let stationHoldUntil = 0;
-  let stationDirection = 0;
+  let chartHoldUntil = 0;
+  let chartDirection = 0;
   function requestZoom(delta: number, fresh: boolean, discrete: boolean) {
     const scale = zoomMode();
     if (unifiedZoom()) {
       if (scaleFits) {
         const reading = scaleFits.read(scale, input.requestedDistance);
         const target = stepAdmiral(reading, delta, discrete);
-        if (!discrete && !fresh && Math.sign(delta) === stationDirection && performance.now() < stationHoldUntil)
-          return;
-        // A short detent keeps trackpad momentum from skipping the fleet.
-        if (!discrete && reading.levels[target]?.name === 'Stations') {
-          stationDirection = Math.sign(delta);
-          stationHoldUntil = performance.now() + 380;
+        if (!discrete && !fresh && Math.sign(delta) === chartDirection && performance.now() < chartHoldUntil) return;
+        // Let a trackpad settle on either side of the battle-to-chart handoff.
+        const level = reading.levels[target];
+        if (
+          !discrete &&
+          ((level && level.zone !== 'tactical' && reading.levels[target - 1]?.zone === 'tactical') ||
+            (level?.zone === 'tactical' && reading.levels[target + 1]?.zone !== 'tactical'))
+        ) {
+          chartDirection = Math.sign(delta);
+          chartHoldUntil = performance.now() + 380;
         }
-        seekVessel(target);
+        seekVessel(target, true);
         return;
       }
       const position = vesselPosition(scale, input.requestedDistance, orbitalScale);
@@ -380,11 +426,11 @@ export function shipView(
         // Let the station map resolve before momentum from the same
         // gesture carries us past it. New gestures and reversals win.
         if (Math.abs(toRing) < 0.001) {
-          if (!fresh && Math.sign(delta) === stationDirection && performance.now() < stationHoldUntil) return;
+          if (!fresh && Math.sign(delta) === chartDirection && performance.now() < chartHoldUntil) return;
         } else if ((target - station.index) * toRing >= 0) {
           target = station.index;
-          stationDirection = Math.sign(delta);
-          stationHoldUntil = performance.now() + 450;
+          chartDirection = Math.sign(delta);
+          chartHoldUntil = performance.now() + 450;
         }
       }
       // The hull lens and kilometre ruler have different units. A tiny
@@ -405,6 +451,7 @@ export function shipView(
 
   function switchCamera(next: ShipCamera, zoom = false, requested?: ZoomPose) {
     if (mode === next) return;
+    held = undefined;
     if (!zoom) zoomControl.reset();
     restoreChart();
     if (!first && (mode === 'cinematic' || next === 'cinematic')) handoff.begin(camera.quaternion, 0.78);
@@ -456,7 +503,14 @@ export function shipView(
     following = pose?.following ?? false;
     // Open the orbital plane enough to separate neighbouring contacts.
     // Preserve all manual rotations and explicit perspective choices.
-    if (unified && next === 'navigation' && !following && perspective === 'free' && !input.rotationGeneration)
+    if (
+      unified &&
+      !admiral &&
+      next === 'navigation' &&
+      !following &&
+      perspective === 'free' &&
+      !input.rotationGeneration
+    )
       input.turnTo(input.azimuth, 0.42);
     stationReturn =
       zoom && previousScale === 'navigation' && next === 'tactical' && distance < TACTICAL_MAX ? distance : undefined;
@@ -485,6 +539,7 @@ export function shipView(
     else input.zoomTo(1);
   }
   function reset() {
+    held = undefined;
     cancelZoom();
     if (surfaceId) {
       input.turnTo(daySide, 1.22);
@@ -513,6 +568,12 @@ export function shipView(
   scene.add(sky.group);
   const aurora = makeAurora(dot);
   const { ship, engines, craft, drill } = aurora;
+  const escorts = [
+    ...craft.fighters.map((flight) => ({ flight, root: flight.escort.root, fighter: true })),
+    ...craft.shuttles.map((flight) => ({ flight, root: flight.ship.root, fighter: false })),
+  ];
+  let escortMarker: Object3D | undefined;
+  const models = new Map<Object3D, string>();
   const history = flightTracks(dot);
   let combat: ReturnType<typeof battleFleet> | undefined;
   const frameVessel = unified ? vesselFraming() : undefined;
@@ -575,14 +636,14 @@ export function shipView(
       anchor.copy(root.position).applyMatrix4(ship.matrixWorld);
       tracks.push({
         ...screen(anchor),
+        id: admiral ? 'craft/' + root.name : undefined,
         name: root.name,
         station: false,
         distance: Math.round(root.position.length() * metresPerUnit) + ' m',
       });
     };
     ship.updateWorldMatrix(true, false);
-    for (const fighter of craft.fighters) if (fighter.airborne) mark(fighter.escort.root);
-    for (const shuttle of craft.shuttles) if (shuttle.airborne) mark(shuttle.ship.root);
+    for (const { flight, root } of escorts) if (flight.airborne) mark(root);
     return tracks;
   }
   const delta = new Vector3();
@@ -735,8 +796,25 @@ export function shipView(
     // Prioritise visible tracks over orbital targets beneath them.
     return mapHit(trackHits, x, y) ?? mapHit(hits, x, y);
   }
+  const pickAdmiral = admiralPicker();
   function pick(event: MouseEvent) {
     const hit = hitAt(event);
+    if (admiral) {
+      let id = hit?.id;
+      if ((!id || id === 'aurora') && models.size) {
+        const rect = canvas.getBoundingClientRect();
+        id =
+          pickModel(
+            models,
+            camera,
+            (2 * (event.clientX - rect.left)) / rect.width - 1,
+            1 - (2 * (event.clientY - rect.top)) / rect.height,
+          ) ?? id;
+      }
+      const contact = pickAdmiral(event, id);
+      if (contact) select(contact.id, contact.close);
+      return;
+    }
     if (!hit) return;
     if (unified && hit.id === 'aurora' && !chartTarget) return changeCamera('ship');
     if (hit.id !== 'aurora' || chartTarget) return select(hit.id);
@@ -744,13 +822,26 @@ export function shipView(
     if (inward && inward !== 'board') changeCamera(inward);
   }
   function hover(event: PointerEvent) {
-    canvas.style.cursor = !event.buttons && hitAt(event) ? 'pointer' : '';
+    canvas.style.cursor =
+      !event.buttons && hitAt(event) ? 'pointer' : map?.active ? (event.buttons ? 'grabbing' : 'grab') : '';
+    if (!map?.active || event.pointerType !== 'mouse') return;
+    if (event.buttons) return map.edge();
+    const edge = (v: number, size: number) => (v < 16 ? v / 16 - 1 : v > size - 16 ? 1 - (size - v) / 16 : 0);
+    map.edge(edge(event.offsetX, canvas.clientWidth), edge(event.offsetY, canvas.clientHeight));
+  }
+  function stopEdge() {
+    map?.edge();
+  }
+  if (map) {
+    canvas.addEventListener('pointerleave', stopEdge);
+    canvas.addEventListener('pointerdown', stopEdge);
   }
   canvas.addEventListener('click', pick);
   canvas.addEventListener('pointermove', hover);
   let first = true;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   return {
+    map,
     reset,
     inspectDeck() {
       if (mode !== 'ship') return;
@@ -761,6 +852,7 @@ export function shipView(
       fitDistance(0.52);
     },
     resetFlight() {
+      held = undefined;
       switchCamera('ship');
       first = true;
       handoff.begin(camera.quaternion, 0);
@@ -787,7 +879,7 @@ export function shipView(
       requestZoom(direction === 'in' ? -1 : 1, !repeat, true);
     },
     zoomStop(index: number) {
-      if (unifiedZoom()) return seekVessel(index);
+      if (unifiedZoom()) return seekVessel(index, !Number.isInteger(index));
       if (rulerMode !== zoomMode() || rulerStops[index] === undefined) return;
       const target = rulerStops[index];
       zoomControl.seek(rulerStops, index);
@@ -796,14 +888,23 @@ export function shipView(
       stationReturn = undefined;
       input.zoomTo(target);
     },
-    frameOverlay(layer: 'tactical' | 'navigation') {
-      if (!scaleFits) return;
-      restoreChart();
-      if (layer === 'tactical' && perspective === 'free' && !input.rotationGeneration)
-        input.turnTo(input.azimuth, 0.28);
-      seekVessel(scaleFits.frameIndex(layer));
+    holdView() {
+      map?.follow();
+      // Following can change the engagement fit and the displacement
+      // used to fit a planetary orbit. Neither should resize this frame.
+      autoFrame = fitEngagement = fitRequested = false;
+      rebaseChase = perspective === 'chase';
+      held = {
+        radius: chartRadius,
+        distance: localDistance,
+        lens: mode === 'ship' || (mode === 'tactical' && input.distance < ADMIRAL_FORMATION) ? localLens : undefined,
+        width: canvas.clientWidth,
+        height: canvas.clientHeight,
+      };
+      wake();
     },
-    frameBattle(wide: boolean) {
+    frameContact(wide: boolean) {
+      map?.follow();
       const next = wide ? 'tactical' : 'ship';
       if (mode !== next) {
         switchCamera(next);
@@ -812,7 +913,7 @@ export function shipView(
       inspectingBays = autoFrame = false;
       fitDistance(wide ? 10 : 1);
       if (wide) {
-        setPerspective('top');
+        if (!admiral) setPerspective('top');
         fitEngagement = true;
         formationBearing = NaN;
       }
@@ -821,7 +922,7 @@ export function shipView(
     tacticalOverview() {
       if (mode !== 'tactical') return;
       setPerspective('top');
-      fitDistance(TACTICAL_FIT);
+      fitDistance(admiral ? ADMIRAL_SECTOR : TACTICAL_FIT);
     },
     localScale(wide: boolean) {
       if (mode === 'navigation') fitOrbit(wide ? LOCAL_SYSTEM : LOCAL_RING);
@@ -875,8 +976,10 @@ export function shipView(
         course?: CourseFrame;
         vesselTarget?: CourseTarget;
         observer?: FleetObserver;
+        escort?: string;
         battle?: BattleLayer;
         battleTag?: HTMLButtonElement;
+        mapInset?: HTMLCanvasElement;
         tacticalInk: boolean;
         navigationInk: boolean;
       },
@@ -885,11 +988,27 @@ export function shipView(
       const w = canvas.clientWidth,
         h = canvas.clientHeight;
       if (!w || !h) return false;
+      if (held && (held.width !== w || held.height !== h)) held = undefined;
       if (canvas.width !== Math.floor(w * pixelRatio) || canvas.height !== Math.floor(h * pixelRatio))
         renderer.setSize(w, h, false);
       trackHits = [];
-      const { tacticalInk, navigationInk } = layers;
+      models.clear();
+      if (escortMarker) escortMarker.visible = false;
+      const fadeStep = admiral && !reduced.matches ? dt / 0.32 : 1;
+      const tacticalGoal = Number(layers.tacticalInk),
+        navigationGoal = Number(layers.navigationInk);
+      tacticalFade = toward(tacticalFade, tacticalGoal, fadeStep);
+      navigationFade = toward(navigationFade, navigationGoal, fadeStep);
+      const tacticalInk = tacticalFade > 0;
+      const navigationInk = navigationFade > 0;
+      const showScope = tacticalInk || (admiral && navigationInk);
       const flightTracks = (navigationInk || (admiral && mode === 'ship')) && layers.tracks;
+      const ink = {
+        independent: admiral,
+        tactical: smooth(tacticalFade),
+        navigation: smooth(navigationFade),
+        tracks: flightTracks,
+      };
       const tag = tacticalInk ? layers.battleTag : undefined;
       if (!tacticalInk && layers.battleTag && !layers.battleTag.hidden) layers.battleTag.hidden = true;
       const observer = layers.observer;
@@ -903,17 +1022,23 @@ export function shipView(
         if (!observed) {
           observed = makeCapital(observer.ship, dot);
           scene.add(observed.root);
-          setPerspective('free');
           autoFrame = false;
           inspectingBays = false;
-          input.turnTo(s.heading - 0.62, 0.92);
-          travel.update('ship', 0, true);
-          transferMix = 0;
+          if (!admiral) {
+            setPerspective('free');
+            input.turnTo(s.heading - 0.62, 0.92);
+            travel.update('ship', 0, true);
+            transferMix = 0;
+          }
         }
       }
       if (tag && !tag.hidden && (!battle || layers.interior || layers.course)) tag.hidden = true;
+      if (map && (layers.interior || layers.course)) {
+        map.enable(false);
+        input.onPan = undefined;
+      }
       if (layers.interior) return layers.interior(renderer, dt, reduced.matches);
-      if (combat) combat.root.visible = false;
+      if (combat) combat.root.visible = combat.marker.visible = false;
       chartTarget = layers.vesselTarget;
       if (layers.course) {
         hits = [];
@@ -922,7 +1047,7 @@ export function shipView(
       }
       heading = s.heading;
       chaseTilt = 1.08;
-      if (battle && cameraMode === 'ship') {
+      if (battle && (admiral || cameraMode === 'ship')) {
         ship.quaternion.copy(s.motion.pose);
         const bearing = chaseBearing(battle, ship);
         heading = bearing.yaw;
@@ -959,14 +1084,22 @@ export function shipView(
         if (changedCourse) remembered.delete('navigation');
         if (changedCourse && cameraMode === 'navigation' && (layers.rendezvous || chartTarget)) fitRequested = true;
       }
-      const engagementKm = admiral && battle ? engagementRange(battle, frame.clientWidth, frame.clientHeight) : 0;
+      const selectedCraft = layers.escort ? escorts.find(({ root }) => root.name === layers.escort) : undefined;
+      const escortLength = selectedCraft && lengthM[selectedCraft.fighter ? layers.systems.wing : 'petrel'];
+      const engagementKm =
+        map && battle
+          ? perspective === 'top'
+            ? map.fit(battle, ship.quaternion, input.azimuth, scope.clientWidth, scope.clientHeight)
+            : engagementRange(battle, scope.clientWidth, scope.clientHeight, true)
+          : 0;
       if (unified) {
         const host = s.orbitFor(center);
         const distance = delta.fromArray(s.state.position).distanceTo(origin.fromArray(host.position));
         // A moving ship can enter or leave a local fit without any camera input.
         if (admiral) {
-          if (!scaleFits || scaleFits.needsUpdate(distance, engagementKm)) {
-            scaleFits = admiralZoom(orbitalScale, distance, routeKm, engagementKm);
+          const nearKm = held?.lens?.nearKm ?? Math.min(1, contactFit(battle || undefined, escortLength) || 1);
+          if (!scaleFits || scaleFits.nearKm !== nearKm || scaleFits.needsUpdate(distance, engagementKm)) {
+            scaleFits = admiralZoom(orbitalScale, distance, routeKm, engagementKm, nearKm);
             rulerDistance = 0;
           }
         } else if (
@@ -1022,7 +1155,7 @@ export function shipView(
       }
       if (fitEngagement && battle && next === 'tactical') {
         const bearing = s.heading - (frame.clientWidth < frame.clientHeight ? Math.PI / 2 : 0);
-        if (bearing !== formationBearing) {
+        if (!admiral && bearing !== formationBearing) {
           input.turnTo(bearing, 0);
           formationBearing = bearing;
         }
@@ -1031,10 +1164,15 @@ export function shipView(
       }
       if (next !== 'cinematic' && !surfaceId) {
         if (rotation !== input.rotationGeneration) setPerspective('free');
+        if (rebaseChase) {
+          chaseYawOffset = input.azimuth - heading + Math.PI / 2;
+          chaseTiltOffset = input.polar - chaseTilt;
+          rebaseChase = false;
+        }
         if (perspective === 'chase' && (chaseYaw !== heading || chasePitch !== chaseTilt)) {
           chaseYaw = heading;
           chasePitch = chaseTilt;
-          input.turnTo(heading - Math.PI / 2, chasePitch);
+          input.turnTo(heading - Math.PI / 2 + chaseYawOffset, chasePitch + chaseTiltOffset);
         }
       }
       const moving = input.update(reduced.matches ? 10 : dt);
@@ -1065,6 +1203,15 @@ export function shipView(
       if (unified) formation.blend = formationBlend(km);
       const tacticalWeight = proximity - chartWeight;
       const blend = chartWeight + tacticalWeight * formation.blend;
+      const locked = admiral && next !== 'cinematic' && !watch && !layers.exercise && !layers.strike && !inspectingBays;
+      const pinned = locked && battle && battle.focus !== battle.game.flag ? battle.focus : undefined;
+      const focus = locked
+        ? {
+            name: observer?.ship.name ?? pinned?.name ?? layers.escort,
+            hull: observer?.ship.hull,
+            radius: held?.radius,
+          }
+        : undefined;
       const engagement = battle && blend < 1 && next !== 'cinematic' ? battle : undefined;
       reportFormation(next === 'tactical' && formation.blend < 0.5);
       // The normalized shares preserve a logarithmic dolly even when a
@@ -1099,6 +1246,7 @@ export function shipView(
               layers.host,
               polar,
               orbitalScale,
+              focus,
             )
           : null;
       const inspect = next === 'navigation' && !motion.moving && local && layers.surface && !exitSurface ? local : null;
@@ -1122,6 +1270,7 @@ export function shipView(
       const progress = stopPosition(rulerStops, input.distance) / (rulerStops.length - 1);
       modes.style.setProperty('--zoom', Math.round(progress * 100) + '%');
       if (chartTarget && course && next === 'navigation' && !following) {
+        chartRadius = localDistance = localLens = undefined;
         if (chartPath?.course !== course) chartPath = courseTracks(course);
         const ratio = orbitReach(orbitalScale, displayed) / orbitReach(orbitalScale, overview);
         const map = courseFrame(
@@ -1145,7 +1294,14 @@ export function shipView(
             layers.tracks,
           );
         }
+        ctx.save();
+        ctx.globalAlpha = ink.navigation;
         hits = navigationInk ? drawCourse(ctx, map, s, orbits, labels, true, flightTracks, layout ? [layout] : []) : [];
+        if (admiral && tacticalInk && !battle) {
+          ctx.globalAlpha = ink.tactical;
+          hits.push(...fleetBearings(ctx, dial, s, [...chartOverlays(), ...hits], undefined, map.ship));
+        }
+        ctx.restore();
         if (admiral) {
           const pin = flagshipMark(ctx, map.ship, map.ship.r);
           if (pin) hits.unshift(pin);
@@ -1154,12 +1310,19 @@ export function shipView(
         if (battle && tag && layout) chartTracks(ctx, battle, tag, layout);
         const label = (1 / ratio).toFixed(2) + '×';
         if (readout.textContent !== label) readout.textContent = label;
-        return moving || motion.moving || transferMix !== transferGoal;
+        return (
+          moving ||
+          motion.moving ||
+          transferMix !== transferGoal ||
+          tacticalFade !== tacticalGoal ||
+          navigationFade !== navigationGoal
+        );
       }
       const solar =
         systemMix > 0
-          ? solarFrame(s, scope.clientWidth, scope.clientHeight, reach, dial.angle, layers.belt, polar)
+          ? solarFrame(s, scope.clientWidth, scope.clientHeight, reach, dial.angle, layers.belt, polar, focus)
           : null;
+      chartRadius = (next === 'solar' ? solar : local)?.radius;
       const chartFrame = local && solar ? blendCharts(local, solar, systemMix) : (local ?? solar);
       const distance = next === 'ship' ? displayed : close.distance;
       const flight = s.planning && !s.preview ? s.route[s.legIndex]?.course : s.course;
@@ -1174,6 +1337,12 @@ export function shipView(
       ship.quaternion.copy(s.motion.pose);
       illuminate(aurora.hull.material, layers.systems);
       craft.update(engagement ? securedFlights : layers.flights, 1 - blend, layers.systems.wing);
+      const aircraft =
+        locked && !battle && !observer && selectedCraft?.flight.airborne && (selectedCraft.root.visible || blend === 1)
+          ? selectedCraft
+          : undefined;
+      const escort = aircraft && escortLength ? { position: aircraft.root.position, length: escortLength } : undefined;
+      if (layers.escort && locked && !battle && !observer && !aircraft) select('flagship', next === 'ship');
       const exterior =
         !engagement && !watch && next === 'ship' && !layers.exercise && !layers.strike && !inspectingBays && !blend;
       const wide = watch?.shot === 'Deck' || watch?.shot === 'Wide';
@@ -1230,25 +1399,31 @@ export function shipView(
         fit *
         (1 + (0.14 + 0.13 * portrait) * approach + frame * (1.08 + overheadMargin + 0.6 * portrait + 1.35 * landscape));
       const zoom = berthZoom(distance, berthFrame) * (1 - film) + filmDistance * film;
-      // The centre of a docked pair stays between the station and ship even
-      // when the pilot looks straight down. Fit both to the same pivot.
+      // Keep the docked pair in frame. Admiral stays over the selected
+      // keel while the other decks can shift towards the docking arm.
       const tilt = unified ? 1 : smooth(Math.min(1, polar / 0.9));
       const compose = capture * (film + (1 - film) * tilt);
       r = mixScale(r, stationFit(berthFrame) * zoom, compose);
       const shiftX =
-        (mooring?.angle ? 0 : 1 - proximity) * compose * Math.min(fw * (0.027 + 0.05 * portrait * approach), h * 0.085);
-      const shiftY = (mooring?.angle ? 0 : 1 - proximity) * compose * Math.min(fh * 0.009, fw * 0.018);
+        (locked || mooring?.angle ? 0 : 1 - proximity) *
+        compose *
+        Math.min(fw * (0.027 + 0.05 * portrait * approach), h * 0.085);
+      const shiftY = (locked || mooring?.angle ? 0 : 1 - proximity) * compose * Math.min(fh * 0.009, fw * 0.018);
       camera.near = watch || layers.exercise || layers.strike ? 0.001 : 0.02;
       camera.setViewOffset(
         w,
         h,
-        w / 2 - frame.offsetLeft - fw / 2 - shiftX - blend * chartMix * (1 - detail) * (chartFrame?.ship.x ?? 0),
-        h / 2 -
-          frame.offsetTop -
-          fh / 2 -
-          shiftY -
-          blend *
-            (scope.offsetTop + (scope.clientHeight - fh) / 2 + chartMix * (1 - detail) * (chartFrame?.ship.y ?? 0)),
+        locked
+          ? 0
+          : w / 2 - frame.offsetLeft - fw / 2 - shiftX - blend * chartMix * (1 - detail) * (chartFrame?.ship.x ?? 0),
+        locked
+          ? 0
+          : h / 2 -
+              frame.offsetTop -
+              fh / 2 -
+              shiftY -
+              blend *
+                (scope.offsetTop + (scope.clientHeight - fh) / 2 + chartMix * (1 - detail) * (chartFrame?.ship.y ?? 0)),
         w,
         h,
       );
@@ -1263,15 +1438,13 @@ export function shipView(
         const limit = (focal * (236 / 360)) / dial.shipSize;
         r = mixScale(r, mixScale(entry, limit, formation.pullback), proximityScale);
       }
-      if (blend > 0) {
-        const shipSize = dial.shipSize;
-        const height = (focal * (236 / 360)) / (chartFrame ? mixScale(shipSize, chartFrame.size, chartMix) : shipSize);
-        r = mixScale(r, height, blend);
-      }
+      const markerPixels = chartFrame ? mixScale(dial.shipSize, chartFrame.size, chartMix) : dial.shipSize;
+      const chartDistance = (focal * (236 / 360)) / markerPixels;
+      if (blend > 0) r = mixScale(r, chartDistance, blend);
       aurora.chart(!watch && !layers.exercise && !layers.strike && blend > 0.5 && (focal * (236 / 360)) / r < 108);
       const turning = handoff.apply(camera.quaternion, dt, reduced.matches);
       camera.position.set(0, 0, r).applyQuaternion(camera.quaternion);
-      if (berthFrame && proximity < 1 && mooring) {
+      if (!locked && berthFrame && proximity < 1 && mooring) {
         const center = mooring.angle ? 2210 : yard > 5 ? 940 : 420;
         deckCenter
           .set(-mooring.x, center - mooring.y, -mooring.z)
@@ -1310,6 +1483,21 @@ export function shipView(
         trackingCraft = weaponCamera(camera, ship.quaternion, layers.exercise, w, h, reduced.matches ? 10 : dt);
       if (layers.strike)
         trackingCraft = shieldCamera(camera, ship.quaternion, layers.strike, w, h, reduced.matches ? 10 : dt);
+      if (map) {
+        const active = !!(
+          localRig &&
+          locked &&
+          engagement &&
+          perspective === 'top' &&
+          (next === 'ship' || (next === 'tactical' && formation.blend < 0.5))
+        );
+        if (active !== map.active) {
+          map.enable(active);
+          input.onPan = active ? map.drag : undefined;
+          canvas.style.cursor = active ? 'grab' : '';
+        }
+        map.tick(dt);
+      }
       const framing =
         localRig && frameVessel
           ? frameVessel(camera, ship, {
@@ -1324,9 +1512,29 @@ export function shipView(
               focal,
               span: Math.min(fw, fh),
               battle: engagement,
+              mapCentre: map?.pivot,
+              heldDistance: held?.distance,
+              heldLens: held?.lens,
+              escort,
               hullLength: observer?.ship.span,
+              locked,
+              chartDistance,
             })
           : undefined;
+      if (map?.active && engagement && framing) {
+        const metresPerPixel = framing.depth / (focal * framing.scale * sceneUnitsPerMetre);
+        map.update(
+          engagement.game,
+          ship.quaternion,
+          camera.quaternion,
+          delta.copy(framing.pivot).multiplyScalar(1 / sceneUnitsPerMetre),
+          metresPerPixel,
+          Math.min(fw, fh),
+        );
+        if (layers.mapInset) map.draw(layers.mapInset, engagement, fw, fh);
+      }
+      localDistance = framing?.distance;
+      localLens = framing?.lens;
       let animatingHull = false;
       if (observed && observer) {
         const { root, metresPerModelUnit } = observed;
@@ -1336,13 +1544,62 @@ export function shipView(
         root.scale.setScalar((ship.scale.x * 236 * metresPerModelUnit) / observer.ship.span);
         animatingHull = observed.update('Hull', dt, reduced.matches);
       }
-      if (engagement) {
+      if (aircraft && escort && blend > 0) {
+        // The wing shares Aurora's local transform. Give the followed craft
+        // its own readable silhouette once that transform becomes a chart icon.
+        const { root } = aircraft;
+        if (!escortMarker || escortMarker.name !== root.name) {
+          escortMarker?.removeFromParent();
+          escortMarker = root.clone();
+          scene.add(escortMarker);
+        }
+        const depth = framing?.depth ?? 1.15;
+        escortMarker.visible = true;
+        escortMarker.position.set(0, 0, -depth).applyQuaternion(camera.quaternion).add(camera.position);
+        escortMarker.quaternion.copy(ship.quaternion).multiply(root.quaternion);
+        escortMarker.scale
+          .copy(root.scale)
+          .multiplyScalar((markerPixels * blend * depth * metresPerUnit) / (focal * escort.length));
+        if (blend === 1) ship.visible = false;
+      }
+      if (battle && (engagement || pinned)) {
         if (!combat) {
           combat = battleFleet(dot);
           ship.add(combat.root);
+          scene.add(combat.marker);
         }
-        combat.update(engagement.game);
-        combat.root.visible = true;
+        combat.update(battle.game);
+        combat.root.visible = !!engagement;
+        if (pinned && blend > 0) {
+          // Carry the actual contact's geometry and orientation through
+          // chart magnification. Aurora remains the simulation origin.
+          // Use the compressed camera depth even on a direct jump from
+          // missile scale, where a fixed depth would shrink it instantly.
+          const depth = framing?.depth ?? 1.15;
+          const physical = pinned.length * sceneUnitsPerMetre * (framing?.scale ?? 0);
+          const pixels = markerPixels * blend * (1 - detail);
+          combat.mark(pinned, physical + (pixels * depth) / focal);
+          combat.marker.quaternion.copy(ship.quaternion);
+          combat.marker.position.set(0, 0, -depth).applyQuaternion(camera.quaternion).add(camera.position);
+          if (!engagement) ship.visible = false;
+        }
+      }
+      if (locked && !detail) {
+        if (observer && observed) models.set(observed.root, fleetKey(observer.ship));
+        if (ship.visible) {
+          if (!battle || battle.game.flag.hp > 0) models.set(aurora.hull, 'flagship');
+          if (engagement && combat) {
+            for (const unit of engagement.game.units) {
+              const model = combat.model(unit);
+              if (model) models.set(model, 'battle/' + unit.id);
+            }
+          } else if (!battle && craft.root.visible) {
+            for (const { root, flight } of escorts)
+              if (flight.airborne && root.visible) models.set(root, 'craft/' + root.name);
+          }
+        }
+        if (combat?.marker.visible && pinned) models.set(combat.marker, 'battle/' + pinned.id);
+        if (escortMarker?.visible) models.set(escortMarker, 'craft/' + escortMarker.name);
       }
       sky.group.position.copy(camera.position);
       sky.setOpacity((layers.stars ? 1 - 0.48 * blend : blend * 0.52) + 0.32 * chartWeight);
@@ -1409,22 +1666,22 @@ export function shipView(
         focal,
         detail > 0 ? 0 : smooth(Math.max(0, (chartMix - 0.6) / 0.4)) * Math.max(0, 1 - systemMix / 0.4),
       );
-      // Keep reticles attached to their worlds. Change instruments in the
-      // middle of the move, while only the textured scene is visible.
-      const closeWeight = proximity - blend;
+      // The same travel weights drive the 3D meshes and overlay handoff.
+      const closeWeight = locked && !film ? 1 - blend : proximity - blend;
       const rangeWeight = tacticalWeight * formation.blend;
       const orbital = chartWeight - solarWeight;
       const weight = Math.max(tacticalWeight, orbital, solarWeight) * (1 - detail);
-      const opacity = smooth(Math.max(0, (weight - 0.54) / 0.46));
+      const opacity = locked ? (proximity > 0 ? 1 - detail : 0) : smooth(Math.max(0, (weight - 0.54) / 0.46));
       const vectors = layers.vectors && !detail && !watch && !layers.exercise;
       scope.style.opacity = String(vectors ? 1 : opacity);
       beacon.style.opacity = String(1 - smooth(Math.min(1, blend * 3)));
       hits = [];
-      const plot = engagement && framing && combat && blend < 0.5;
+      const plot = engagement && framing && combat && blend < (locked ? 0.8 : 0.5);
       let layout: ReturnType<typeof battlePlacement> | undefined;
       const showFlag =
         admiral &&
         !observer &&
+        (!(pinned || escort) || blend === 0) &&
         (!battle || battle.game.flag.hp > 0) &&
         !motion.moving &&
         !detail &&
@@ -1433,68 +1690,73 @@ export function shipView(
         !layers.exercise &&
         !layers.strike &&
         !inspectingBays;
-      const closeScope =
-        admiral &&
-        tacticalInk &&
-        next === 'ship' &&
-        !motion.moving &&
-        !watch &&
-        !film &&
-        !layers.strike &&
-        !layers.exercise &&
-        !inspectingBays;
+      const closeScope = locked && !film && closeWeight > 0 && showScope;
       const ctx = opacity > 0 || vectors || plot || showFlag || closeScope ? scopeContext(scope, pixelRatio) : null;
       if (ctx && plot && combat && engagement && framing) {
-        scope.style.opacity = '1';
-        if (tacticalInk)
+        scope.style.opacity = locked ? String(1 - ramp(blend, 0.3, 0.8)) : '1';
+        if (tacticalInk) {
+          ctx.save();
+          ctx.globalAlpha = ink.tactical;
           hits = battleOverlay(ctx, camera, canvas, scope, combat.root, engagement, layers.tracks, framing.overview);
-      } else if (ctx && closeScope) {
-        scope.style.opacity = '1';
-        hits = drawProximity(
-          ctx,
-          s,
-          azimuth,
-          polar,
-          chartOverlays(),
-          true,
-          observer ? [] : closeContacts(s),
-          !!vectors,
-          navigationInk,
-        );
-      } else if (ctx && opacity > 0) {
+          ctx.restore();
+        }
+        if (locked && navigationInk) {
+          const bearings = drawProximity(ctx, s, azimuth, polar, [...chartOverlays(), ...hits], true, [], !!vectors, {
+            ...ink,
+            tactical: 0,
+          });
+          hits.push(...bearings);
+        }
+      } else if (ctx && (opacity > 0 || closeScope)) {
+        if (closeScope) scope.style.opacity = '1';
         const overlays = chartOverlays();
         if (battle && tag && !detail && !motion.moving) {
-          const anchor = chartFrame?.ship ?? { x: 0, y: 0 };
+          const anchor = (!locked && chartFrame?.ship) || { x: 0, y: 0 };
           const r = (chartFrame?.size ?? dial.shipSize) * 0.72 + 4;
           const busy = [...overlays, { x: 0, y: 0, w: 54, h: 54 }];
+          const offset = locked && chartFrame ? chartFrame.ship : { x: 0, y: 0 };
           for (const p of chartFrame?.planets ?? [])
-            if (p.visible) busy.push({ x: p.x, y: p.y, w: 2 * p.size + 16, h: 2 * p.size + 16 });
+            if (p.visible)
+              busy.push({
+                x: p.x - offset.x,
+                y: p.y - offset.y,
+                w: 2 * p.size + 16,
+                h: 2 * p.size + 16,
+              });
           layout = battlePlacement(scope.clientWidth, scope.clientHeight, { ...anchor, r }, busy, layers.tracks);
           overlays.push(layout);
         }
         ctx.save();
-        if (vectors) ctx.globalAlpha = opacity;
-        if (tacticalWeight > 0.5) {
-          // A continuous zoom inside Tactical crossfades the formation
-          // bearings and equipment rings, even when held between stops.
-          if (closeWeight > 0 && tacticalInk) {
-            ctx.globalAlpha = (1 - formation.blend) * (vectors ? opacity : 1);
-            hits = drawProximity(
-              ctx,
-              s,
-              azimuth,
-              polar,
-              overlays,
-              labels,
-              observer ? [] : closeContacts(s),
-              !!vectors,
-              navigationInk,
-            );
-          }
-          const showScope = tacticalInk || (admiral && following && navigationInk);
-          if (rangeWeight > 0 && !showScope && flightTracks) courseTrack(ctx, s, dial);
-          if (rangeWeight > 0 && showScope) {
-            ctx.globalAlpha = formation.blend * (vectors ? opacity : 1);
+        // On the locked camera, ease markings across their shared range.
+        // On other decks keep the original instrument handoff.
+        const layerAlpha = (share: number) => (locked ? ramp(share, 0.18, 0.92) : Number(share > 0.5));
+        const strength = vectors ? opacity : 1;
+        const tacticalAlpha = layerAlpha(tacticalWeight) * strength;
+        const localAlpha = layerAlpha(orbital) * strength;
+        const solarAlpha = locked
+          ? layerAlpha(solarWeight) * strength
+          : Number(!tacticalAlpha && !localAlpha) * strength;
+        // Keep close bearings through the hull/formation seam. Blend
+        // into the range dial on the same axis the 3D meshes use.
+        if (closeScope || (closeWeight > 0 && tacticalAlpha > 0 && showScope)) {
+          ctx.globalAlpha = locked ? closeWeight : (1 - formation.blend) * tacticalAlpha;
+          hits = drawProximity(
+            ctx,
+            s,
+            azimuth,
+            polar,
+            overlays,
+            next === 'ship' || labels,
+            tacticalInk && !observer ? closeContacts(s) : [],
+            !!vectors,
+            ink,
+          );
+        }
+        if (tacticalAlpha > 0 && rangeWeight > 0) {
+          ctx.globalAlpha = tacticalAlpha;
+          if (!showScope && flightTracks) courseTrack(ctx, s, dial);
+          if (showScope) {
+            ctx.globalAlpha = formation.blend * tacticalAlpha;
             const markers = drawRangeScope(
               ctx,
               dial,
@@ -1502,54 +1764,72 @@ export function shipView(
               overlays,
               layers.distantPorts,
               {
-                tracks: flightTracks,
-                navigation: navigationInk,
+                ...ink,
                 reference: layers.reference,
                 vectors: !!vectors,
                 assist: layers.assist,
               },
               smooth(transferMix),
               layers.traffic,
+              observer ? fleetKey(observer.ship) : undefined,
             );
             if (formation.blend >= 0.5) hits = markers;
           }
-        } else if (orbital > 0.5 && local && (navigationInk || tacticalInk)) {
-          if (admiral && tacticalInk) orbitalRanges(ctx, local, s);
-          hits = drawLocal(
-            ctx,
-            local,
-            s,
-            {
-              tracks: flightTracks,
-              navigation: navigationInk,
-              // The Admiral navigation chart identifies its fleet even
-              // when the separate tactical range layer is switched off.
-              tactical: tacticalInk || admiral,
-              assist: layers.assist,
-              vectors: !!vectors,
-              reference: layers.reference,
-            },
-            overlays,
-          );
-        } else if (solar && navigationInk) {
-          hits = drawSolar(ctx, solar, s, orbits, labels, layers.belt, overlays, !unified || flightTracks).filter(
-            ({ id }) => canPlotContact(s, id),
-          );
         }
+        // Reserve space for the local contacts before placing chart labels.
+        // Keep their pick targets in screen coordinates across both charts.
+        let bearings: MapHit[] = [];
+        if (locked && tacticalInk && !battle && (localAlpha || solarAlpha)) {
+          const weight = local?.resolved ? solarAlpha : localAlpha + solarAlpha;
+          if (weight > 0) {
+            ctx.globalAlpha = Math.min(1, weight) * ink.tactical;
+            bearings = fleetBearings(ctx, dial, s, overlays, observer && fleetKey(observer.ship));
+            overlays.push(...bearings);
+          }
+        }
+        if (localAlpha > 0 && local && (navigationInk || tacticalInk)) {
+          hits = local.view.paint(ctx, overlays, (blocked) => {
+            ctx.globalAlpha = localAlpha * ink.tactical;
+            if (admiral && tacticalInk) orbitalRanges(ctx, local, s);
+            ctx.globalAlpha = localAlpha;
+            return drawLocal(
+              ctx,
+              local,
+              s,
+              {
+                ...ink,
+                assist: layers.assist,
+                vectors: !!vectors,
+                reference: layers.reference,
+              },
+              blocked,
+            );
+          });
+        }
+        if (solarAlpha > 0 && solar && navigationInk) {
+          ctx.globalAlpha = solarAlpha * ink.navigation;
+          hits = solar.view
+            .paint(ctx, overlays, (blocked) =>
+              drawSolar(ctx, solar, s, orbits, labels, layers.belt, blocked, !unified || flightTracks),
+            )
+            .filter(({ id }) => canPlotContact(s, id));
+        }
+        hits.push(...bearings);
         if (motion.moving || detail) hits = [];
-        else {
+        else if (opacity > 0) {
           // Picking the hull steps inward from its actual position, which
           // moves away from the screen centre on the orbital charts.
-          const center = chartFrame?.ship ?? { x: 0, y: 0 };
-          if (!tacticalInk && !(admiral && navigationInk) && local && orbital > 0.5 && fleet.root.visible) {
-            for (const p of local.fleet) hits.push({ id: fleetKey(p.ship), x: p.x, y: p.y, w: p.size, h: p.size });
+          const center = (!locked && chartFrame?.ship) || { x: 0, y: 0 };
+          if (!showScope && local && orbital > 0.5 && fleet.root.visible) {
+            for (const p of local.fleet)
+              hits.push(local.view.screen({ id: fleetKey(p.ship), x: p.x, y: p.y, w: p.size, h: p.size }));
           }
           hits.push({ id: 'aurora', x: center.x, y: center.y, w: 44, h: 44 });
         }
         ctx.restore();
       }
       if (ctx && showFlag) {
-        scope.style.opacity = '1';
+        if (!locked || !plot) scope.style.opacity = '1';
         const p = anchor.copy(ship.position).project(camera);
         if (p.z > -1 && p.z < 1) {
           const fix = {
@@ -1557,7 +1837,7 @@ export function shipView(
             y: ((1 - p.y) * h) / 2 - frame.offsetTop - scope.offsetTop - scope.clientHeight / 2,
           };
           const radius = chartFrame?.size ?? (blend > 0.5 ? dial.shipSize * 0.62 : 24);
-          const pin = flagshipMark(ctx, fix, radius, tacticalInk && next === 'ship' && !battle);
+          const pin = flagshipMark(ctx, fix, radius, tacticalInk && next === 'ship' && !battle && !navigationInk);
           if (pin) hits.unshift(pin);
         }
       }
@@ -1590,9 +1870,11 @@ export function shipView(
         const scale =
           radius === undefined
             ? ''
-            : radius >= AU_KM * 0.0999
-              ? (radius / AU_KM).toFixed(2) + ' AU'
-              : Math.round(radius).toLocaleString('en-US') + ' km';
+            : admiral && !inspect
+              ? admiralRange(radius)
+              : radius >= AU_KM * 0.0999
+                ? (radius / AU_KM).toFixed(2) + ' AU'
+                : Math.round(radius).toLocaleString('en-US') + ' km';
         if (readout.textContent !== scale) readout.textContent = scale;
       }
 
@@ -1629,7 +1911,7 @@ export function shipView(
         const { sun } = star;
         sun.visible = true;
         sun.position
-          .set(-chartFrame.ship.x / focal, chartFrame.ship.y / focal, -1)
+          .set(-(locked ? solar : chartFrame).ship.x / focal, (locked ? solar : chartFrame).ship.y / focal, -1)
           .applyQuaternion(camera.quaternion)
           .multiplyScalar(28)
           .add(camera.position);
@@ -1718,11 +2000,14 @@ export function shipView(
         traffic ||
         animatingHull ||
         framing?.moving ||
+        map?.moving ||
         shieldMoving ||
         trackingCraft ||
         moving ||
         zoomControl.moving ||
         motion.moving ||
+        tacticalFade !== tacticalGoal ||
+        navigationFade !== navigationGoal ||
         transferMix !== transferGoal ||
         surfaceMix !== (inspect ? 1 : 0) ||
         cinemaTransition !== cinemaGoal ||
@@ -1731,6 +2016,8 @@ export function shipView(
       );
     },
     dispose() {
+      canvas.removeEventListener('pointerleave', stopEdge);
+      canvas.removeEventListener('pointerdown', stopEdge);
       canvas.removeEventListener('click', pick);
       canvas.removeEventListener('pointermove', hover);
       observer.disconnect();

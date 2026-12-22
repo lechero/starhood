@@ -5,14 +5,16 @@ import { createBattleControls } from './VesselBattle';
 function startBattle() {
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   const frame = vi.fn();
+  const hold = vi.fn();
   const battle = createBattleControls(
     () => {},
     frame,
     () => 'eagle',
+    hold,
   );
   battle.show();
   flush();
-  return { battle, frame };
+  return { battle, frame, hold };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -103,4 +105,37 @@ it('zooms from an orbital contact to its live model without changing the firing 
   frame.mockClear();
   battle.focus(missile.id, false);
   expect(frame).not.toHaveBeenCalled();
+});
+
+it('follows ships, fighters and live rounds in place and only fits the model on a close-up', () => {
+  const { battle, frame, hold } = startBattle();
+  battle.order('Missiles');
+  battle.order('Torpedoes');
+  battle.order('Wing');
+  battle.panel('contacts');
+  flush();
+  const lock = battle.hud().target?.id;
+  for (const kind of ['Ship', 'Fighter', 'Missile', 'Torpedo']) {
+    const ship = battle.hud().contacts.find((c) => c.kind === kind && c.name !== 'Aurora')!;
+    battle.focus(ship.id, false, 'browse');
+    flush();
+    expect(battle.drawer()).toBe('contacts');
+    expect(battle.tick(0, 0, false)?.focus.id).toBe(ship.id);
+    expect(battle.hud().target?.id).toBe(lock);
+    expect(frame).not.toHaveBeenCalled();
+  }
+  const id = battle.hud().focus.id;
+  battle.focus(id, false, 'follow');
+  flush();
+  expect(battle.drawer()).toBeUndefined();
+  expect(hold).toHaveBeenCalledTimes(5);
+  expect(frame).not.toHaveBeenCalled();
+  battle.focus(id, false, 'close');
+  flush();
+  expect(frame).toHaveBeenCalledExactlyOnceWith(false);
+  expect(battle.hud().focus.id).toBe(id);
+  battle.home(false);
+  flush();
+  expect(battle.hud().focus.name).toBe('Aurora');
+  expect(frame).toHaveBeenCalledTimes(1);
 });

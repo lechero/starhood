@@ -1,8 +1,9 @@
-import { TAU } from '../lib/astro/constants';
+import { AU_KM, TAU } from '../lib/astro/constants';
+import { formatDistance } from '../lib/astro/format';
 import { subtract } from '../lib/flight/propagator';
 import type { localFrame } from './ship-local';
 import type { DeckStatus } from './ship-ports';
-import { rings } from './ship-tactical';
+import { rings, tacticalContacts, type Projection } from './ship-tactical';
 import type { MapHit } from './ship-rendezvous';
 
 type Point = { x: number; y: number };
@@ -14,11 +15,12 @@ export function orbitalRanges(ctx: CanvasRenderingContext2D, frame: ReturnType<t
   const [x, y, z] = subtract(status.state.position, frame.ring.position);
   ctx.save();
   ctx.lineWidth = 1.3;
+  const opacity = ctx.globalAlpha;
   for (const ring of rings) {
     const d = (frame.radius * ring.km) / frame.reach;
     if (d < 9 || d > frame.radius * 1.6) continue;
     ctx.strokeStyle = ring.color;
-    ctx.globalAlpha = 0.73;
+    ctx.globalAlpha = opacity * 0.73;
     ctx.setLineDash(ring.dash.length ? ring.dash : [5, 4]);
     ctx.beginPath();
     for (let i = 0; i <= 96; i++) {
@@ -29,6 +31,84 @@ export function orbitalRanges(ctx: CanvasRenderingContext2D, frame: ReturnType<t
     ctx.stroke();
   }
   ctx.restore();
+}
+
+// When local tracks collapse to one pixel, retain their bearings and true
+// ranges on the compass rim. The chart underneath stays at its own scale.
+export function fleetBearings(
+  ctx: CanvasRenderingContext2D,
+  dial: Projection,
+  status: DeckStatus,
+  blocked: Omit<MapHit, 'id'>[],
+  followed?: string,
+  origin: Point = { x: 0, y: 0 },
+) {
+  const contacts = tacticalContacts(dial, status);
+  const local = contacts.filter(
+    (c) => c.id && c.id !== followed && (c.kind === 'ship' || c.kind === 'station') && c.p.km > 0.001,
+  );
+  // A pair of close stations must not crowd every followable ship off
+  // a narrow screen. Give the nearest ship the first label.
+  const ship = local.find((c) => c.kind === 'ship');
+  const nearest = ship
+    ? [ship, ...local.filter((c) => c !== ship)]
+    : local.length
+      ? local
+      : contacts.filter((c) => c.host || c.locked);
+  const width = ctx.canvas.clientWidth,
+    height = ctx.canvas.clientHeight;
+  const hits: MapHit[] = [];
+  const radius = dial.radius;
+  ctx.save();
+  ctx.font = '500 11px "Geist Mono Variable",monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#80efc559';
+  ctx.setLineDash([2, 6]);
+  ctx.beginPath();
+  ctx.ellipse(origin.x, origin.y, radius, radius * Math.abs(dial.flatten), 0, 0, TAU);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  for (const { id, p, body } of nearest.slice(0, width < 600 ? 2 : 4)) {
+    const point = dial.point(p.bearing, radius);
+    const x = origin.x + point.x,
+      y = origin.y + point.y;
+    if (Math.abs(x) > width / 2 - 6 || Math.abs(y) > height / 2 - 6) continue;
+    const caption = body.name + ' · ' + formatDistance(p.km / AU_KM);
+    const w = ctx.measureText(caption).width + 16;
+    ctx.fillStyle = '#7ff5cc';
+    ctx.fillRect(x - 3, y - 3, 6, 6);
+    if (id) hits.push({ id, x, y, w: 16, h: 16 });
+    const limit = (width - w) / 2 - 6;
+    if (limit < 0) continue;
+    const bx = Math.min(limit, Math.max(-limit, x + Math.sign(point.x || 1) * (w / 2 + 19)));
+    const occupied = [...blocked, ...hits];
+    for (const offset of [0, -30, 30, -60, 60]) {
+      const by = y + offset;
+      if (
+        Math.abs(by) > height / 2 - 14 ||
+        occupied.some((b) => Math.abs(b.x - bx) < (b.w + w) / 2 + 4 && Math.abs(b.y - by) < b.h / 2 + 14)
+      )
+        continue;
+      ctx.strokeStyle = '#7ff5cc99';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.roundRect(bx - w / 2, by - 11, w, 22, 5);
+      ctx.fillStyle = '#051b1eed';
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#93fadb';
+      ctx.fillText(caption, bx, by);
+      if (id) hits.push({ id, x: bx, y: by, w, h: 22 });
+      break;
+    }
+  }
+  ctx.restore();
+  return hits;
 }
 
 // Attach the pennant to Aurora, independently of the current follow target.

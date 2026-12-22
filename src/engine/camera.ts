@@ -35,6 +35,8 @@ export class OrbitInput {
   private pinch = 0;
   private pinchStart = false;
   private wheelTime = -Infinity;
+  /** A top-down map can translate the camera instead of orbiting. */
+  onPan?: (dx: number, dy: number) => void;
   /** A multi-scale camera may supply its own limits and step sizes. */
   onZoom?: (deltaLog: number, fresh: boolean, discrete: boolean) => void;
   private readonly abort = new AbortController();
@@ -181,7 +183,8 @@ export class OrbitInput {
         this.dragging = true;
         this.el.setPointerCapture(e.pointerId);
       }
-      this.rotate(dx, dy);
+      if (this.onPan) this.onPan(dx, dy);
+      else this.rotate(dx, dy);
     }
     p.x = e.clientX;
     p.y = e.clientY;
@@ -203,7 +206,8 @@ export class OrbitInput {
 
   private onClickCapture = (e: MouseEvent) => {
     if (this.dragging) {
-      e.stopPropagation();
+      if (this.onPan) e.stopImmediatePropagation();
+      else e.stopPropagation();
       e.preventDefault();
       this.dragging = false;
     }
@@ -219,6 +223,7 @@ export class OrbitInput {
   };
 
   private onKey = (e: KeyboardEvent) => {
+    if (this.onPan && e.key.startsWith('Arrow')) return;
     const step = e.shiftKey ? 60 : 20;
     switch (e.key) {
       case 'ArrowLeft':

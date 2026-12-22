@@ -1,3 +1,4 @@
+import { chartViewport, orbitRadius, type ChartFocus } from './chart-viewport';
 import { fleetPositions, fleetKey, fleetFor } from './capitals';
 import { fromBasis } from '../lib/astro/frames';
 import { AU_KM, TAU } from '../lib/astro/constants';
@@ -8,6 +9,7 @@ import { subtract } from '../lib/flight/propagator';
 import { orbit } from './orbit-path';
 import { designFor, hasModule, facilityKey, facilityPositions, facilitiesFor, supportRadius } from './facilities';
 import type { DeckStatus } from './ship-ports';
+import type { ScopeInk } from './ship-tactical';
 import type { MapHit } from './ship-rendezvous';
 import { solarProjection } from './ship-solar';
 import { NAV_MAX, NAV_WIDE, orbitReach, type OrbitScale } from './ship-zoom';
@@ -71,19 +73,31 @@ export function localFrame(
   selection: string,
   polar = 0,
   scale = orbitScale(s, localHost(s, selection)),
+  follow?: ChartFocus,
 ) {
   const id = localHost(s, selection);
   const ring = s.orbitFor(id);
   const companion = id === 'earth' ? 'moon' : id === 'moon' ? 'earth' : null;
   const wide = zoom > NAV_WIDE;
   const sites = s.bodies.filter(({ body }) => wide || body.id === id || body.id === companion || body.id === s.target);
-  const radius = Math.max(30, Math.min(width, height) / 2 - 12);
+  const view = chartViewport(follow);
+  const reach = orbitReach(scale, zoom);
+  const offset = subtract(s.state.position, ring.position);
+  let radius = Math.max(30, Math.min(width, height) / 2 - 12);
+  if (follow) {
+    const fix = orbitProjection(radius, reach, scale.system, angle, polar)(offset);
+    radius = follow.radius ?? orbitRadius(width, height, radius, fix, 0.84);
+  }
   const facilities = facilityPositions(s, ring);
   const outer = facilities.some(({ port }) => (port.slot ?? 0) >= 8);
-  const ships = fleetPositions(s, ring);
+  const ships = fleetPositions(s, ring).filter((p) => p.ship.hull !== follow?.hull);
   const moons = ring.moons.filter((m) => m.body.id !== 'moon');
-  const reach = orbitReach(scale, zoom);
   const project = orbitProjection(radius, reach, scale.system, angle, polar);
+  const fix = project(offset);
+  view.lock(fix);
+  const { centre: viewport } = view;
+  const inFrame = (p: Point, gap: number) =>
+    Math.abs(p.x - viewport.x) < width / 2 - gap && Math.abs(p.y - viewport.y) < height / 2 - gap;
   const planets = sites.map(({ body, position }) => {
     const offset = subtract(position, ring.position);
     const km = norm(offset);
@@ -98,22 +112,22 @@ export function localFrame(
       ...point,
       size,
       visible:
-        (!wide || km <= reach) &&
-        Math.abs(point.x) < width / 2 - size &&
-        Math.abs(point.y) < height / 2 - size &&
-        (body.id === id || Math.hypot(point.x, point.y) > size + 13),
+        (!wide || km <= reach) && inFrame(point, size) && (body.id === id || Math.hypot(point.x, point.y) > size + 13),
     };
   });
   const edge = (p: Point, gap: number) => {
     const factor = Math.max(
       1,
-      Math.abs(p.x) / Math.max(1, width / 2 - gap),
-      Math.abs(p.y) / Math.max(1, height / 2 - gap),
+      Math.abs(p.x - viewport.x) / Math.max(1, width / 2 - gap),
+      Math.abs(p.y - viewport.y) / Math.max(1, height / 2 - gap),
     );
-    return { x: p.x / factor, y: p.y / factor, outside: factor > 1 };
+    return {
+      x: viewport.x + (p.x - viewport.x) / factor,
+      y: viewport.y + (p.y - viewport.y) / factor,
+      outside: factor > 1,
+    };
   };
   const size = Math.max(19, Math.min(46, radius * (0.14 - 0.026 * (zoom - 1))));
-  const fix = project(subtract(s.state.position, ring.position));
   const ship = edge(fix, size * 0.7 + 3);
   for (const p of planets) {
     if (!p.visible) continue;
@@ -125,9 +139,12 @@ export function localFrame(
       // Grow a leader along the actual projected berth bearing as the
       // orbit shrinks. Keep the ship on the same side of its host.
       const bearing = Math.atan2(dy, dx);
-      Object.assign(ship, edge({ x: p.x + gap * Math.cos(bearing), y: p.y + gap * Math.sin(bearing) }, size * 0.7 + 3));
+      const marker = { x: p.x + gap * Math.cos(bearing), y: p.y + gap * Math.sin(bearing) };
+      Object.assign(ship, follow ? marker : edge(marker, size * 0.7 + 3));
     }
   }
+  view.lock(ship);
+  if (follow) for (const p of planets) p.visible = p.visible && inFrame(p, p.size);
   const c = s.course;
   const arrival =
     c?.target === id && s.state.elapsed < c.arrival
@@ -144,7 +161,9 @@ export function localFrame(
   });
   return {
     id,
+    view,
     ring,
+    resolved: (radius * ring.radius) / reach > 45,
     angle,
     polar,
     wide,
@@ -184,13 +203,15 @@ export function drawLocal(
   ctx: CanvasRenderingContext2D,
   frame: LocalFrame,
   s: DeckStatus,
-  layers: TransferLayers & { navigation?: boolean; tactical?: boolean },
+  layers: TransferLayers & ScopeInk,
   overlays: Omit<MapHit, 'id'>[],
 ) {
   const { id, ring, radius, reach, planets, project, ship, size, arrival, edge } = frame;
-  const fleet = layers.tactical === false ? [] : frame.fleet;
+  const fleet = layers.tactical || layers.independent ? frame.fleet : [];
+  const opacity = ctx.globalAlpha;
   const width = ctx.canvas.clientWidth,
     height = ctx.canvas.clientHeight;
+  const viewport = frame.view.centre;
   const small = radius < 195;
   const hits: MapHit[] = [];
   const mint = '#70ffcb',
@@ -229,8 +250,8 @@ export function drawLocal(
     const clamp = (n: number, bound: number) => Math.max(-bound, Math.min(bound, n));
     const outward = Math.atan2(p.y, p.x);
     for (const a of [outward, -Math.PI / 2, Math.PI / 2, 0, Math.PI, 0.75 * Math.PI, -0.25 * Math.PI]) {
-      const x = clamp(p.x + Math.cos(a) * (gap + w / 2), width / 2 - w / 2 - 2);
-      const y = clamp(p.y + Math.sin(a) * (gap + h / 2), height / 2 - h / 2 - 2);
+      const x = viewport.x + clamp(p.x - viewport.x + Math.cos(a) * (gap + w / 2), width / 2 - w / 2 - 2);
+      const y = viewport.y + clamp(p.y - viewport.y + Math.sin(a) * (gap + h / 2), height / 2 - h / 2 - 2);
       // Clamping an edge label can push it back over the body it identifies.
       if (Math.abs(x - p.x) < w / 2 + gap * 0.65 && Math.abs(y - p.y) < h / 2 + gap * 0.65) continue;
       if (labels.some((o) => Math.abs(x - o.x) < (w + o.w) / 2 + 1 && Math.abs(y - o.y) < (h + o.h) / 2 + 1)) continue;
@@ -245,7 +266,12 @@ export function drawLocal(
     }
   }
   function markFleet() {
+    // Shared names stay legible while either layer fades. The short
+    // chevrons follow each ship's projected orbital tangent.
+    ctx.save();
+    const names = opacity * Math.max(layers.navigation, layers.tactical);
     for (const p of fleet) {
+      ctx.globalAlpha = names;
       const key = fleetKey(p.ship);
       const color = '#' + p.ship.color.toString(16);
       ctx.save();
@@ -257,30 +283,47 @@ export function drawLocal(
       ctx.setLineDash([3, 5]);
       arc(p, p.size * 0.58, color + 'bc');
       ctx.setLineDash([]);
+      if (layers.independent && layers.tactical) {
+        ctx.save();
+        ctx.globalAlpha = opacity * layers.tactical;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(-p.bearing);
+        const tip = p.size * 0.58 + 5;
+        ctx.strokeStyle = mint;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(tip - 5, -4);
+        ctx.lineTo(tip, 0);
+        ctx.lineTo(tip - 5, 4);
+        ctx.stroke();
+        ctx.restore();
+      }
       hits.push({ id: key, x: p.x, y: p.y, w: p.size, h: p.size });
       labels.push({ x: p.x, y: p.y, w: p.size, h: p.size });
       const before = labels.length;
       label(p, p.ship.name, color, p.size * 0.61);
       if (labels.length > before) hits.push({ id: key, ...labels.at(-1)! });
     }
+    ctx.restore();
   }
   ctx.save();
+  ctx.globalAlpha = opacity * layers.navigation;
   const centre = { x: 0, y: 0 };
   const r = (radius * ring.radius) / reach;
-  const resolved = r > 45;
-  if (layers.navigation === false) {
+  const { resolved } = frame;
+  if (!layers.navigation) {
     if (resolved) markFleet();
     ctx.restore();
     return hits;
   }
   // A subtle instrument rim provides scale without flattening tilted orbits.
-  arc(centre, radius, '#77c9ff36');
+  arc(viewport, radius, '#77c9ff36');
   for (let i = 0; i < 120; i++) {
     const a = (TAU * i) / 120;
     const tick = i % 10 === 0 ? 8 : i % 5 === 0 ? 5 : 2;
     ctx.beginPath();
-    ctx.moveTo(Math.cos(a) * radius, Math.sin(a) * radius);
-    ctx.lineTo(Math.cos(a) * (radius + tick), Math.sin(a) * (radius + tick));
+    ctx.moveTo(viewport.x + Math.cos(a) * radius, viewport.y + Math.sin(a) * radius);
+    ctx.lineTo(viewport.x + Math.cos(a) * (radius + tick), viewport.y + Math.sin(a) * (radius + tick));
     ctx.strokeStyle = i % 10 === 0 ? '#99d6ff94' : '#7aace34a';
     ctx.stroke();
   }
@@ -294,7 +337,7 @@ export function drawLocal(
     if (moon.body.orbit!.a * AU_KM > reach * 2) continue;
     path(satellitePath(moon, s.jd), '#8facc573', 1, [3, 5]);
     const p = project(moon.relative);
-    if (Math.abs(p.x) > width / 2 - 5 || Math.abs(p.y) > height / 2 - 5) continue;
+    if (Math.abs(p.x - viewport.x) > width / 2 - 5 || Math.abs(p.y - viewport.y) > height / 2 - 5) continue;
     ctx.beginPath();
     ctx.arc(p.x, p.y, small ? 3 : 4, 0, TAU);
     ctx.fillStyle = moon.body.color;
@@ -305,7 +348,8 @@ export function drawLocal(
   const { past, future } = layers.tracks ? bodyTrack(s, id) : { past: [], future: [] };
   const c = s.course;
   const route = layers.tracks && c && s.state.elapsed < c.arrival ? hostPath(c, id) : null;
-  const inView = (p: Point) => Math.abs(p.x) < width / 2 - 9 && Math.abs(p.y) < height / 2 - 9;
+  const inView = (p: Point) =>
+    Math.abs(p.x - viewport.x) < width / 2 - 9 && Math.abs(p.y - viewport.y) < height / 2 - 9;
   if (frame.wide) {
     for (const km of transferDistances) {
       const guide = project([Math.cos(frame.angle) * km, Math.sin(frame.angle) * km, 0]);
@@ -542,8 +586,8 @@ export function drawLocal(
       // scale. Only off-chart worlds belong on the bearing rim.
       if (body.km < reach && Math.hypot(body.x, body.y) < 24) continue;
       if (!target && body !== neighbour && (!frame.wide || !selectable || distant++ >= (small ? 2 : 4))) continue;
-      const bearing = Math.atan2(body.y, body.x);
-      point = { x: Math.cos(bearing) * radius, y: Math.sin(bearing) * radius };
+      const bearing = Math.atan2(body.y - viewport.y, body.x - viewport.x);
+      point = { x: viewport.x + Math.cos(bearing) * radius, y: viewport.y + Math.sin(bearing) * radius };
       ctx.save();
       ctx.translate(point.x, point.y);
       ctx.rotate(bearing);
@@ -593,7 +637,7 @@ export function drawLocal(
       : ship.outside
         ? 'AURORA · ' + formatDistance(norm(subtract(s.state.position, ring.position)) / AU_KM)
         : 'AURORA';
-  label(ship, tag, cyan, size * 0.68 + 2);
+  label(ship, frame.view.follow?.name ?? tag, cyan, size * 0.68 + 2);
   ctx.restore();
   return hits;
 }

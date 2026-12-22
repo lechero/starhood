@@ -1,7 +1,5 @@
 import { AU_KM } from '../lib/astro/constants';
-import { PD_RANGE } from '../lib/flight/defense';
-import { PULSE_RANGE } from '../lib/flight/sensors';
-import { HULL_RANGE, TACTICAL_MAX, rings } from './ship-tactical';
+import { TACTICAL_MAX, rings } from './ship-tactical';
 import {
   BELT_FIT,
   SHIP_MAX,
@@ -18,33 +16,48 @@ import {
 
 type Zone = 'ship' | 'tactical' | 'navigation' | 'solar';
 export const ADMIRAL_FORMATION = 4;
+export const ADMIRAL_SECTOR = 32;
 type Level = { name: string; zone: Zone; range: string };
-export type AdmiralScale = { levels: Level[]; position: number; current: Level };
+type Preset = Level & { tick: number };
+export type AdmiralScale = { levels: Preset[]; position: number; current: Level };
 
-function rangeText(span: number) {
-  if (span < 1) return (1 / (span * SHIP_MAX)).toFixed(2) + '×';
+export function admiralRange(span: number) {
+  if (span < 1) return Math.round(span * 1000) + ' m';
   if (span >= 0.0999 * AU_KM) return (span / AU_KM).toFixed(2) + ' AU';
-  return span.toLocaleString('en-US', { maximumFractionDigits: span <= 32 ? 1 : 0 }) + ' km';
+  return span.toLocaleString('en-US', { maximumFractionDigits: span < 10 ? 2 : span <= 32 ? 1 : 0 }) + ' km';
 }
 
-// Each useful framing gets the same amount of gesture travel. Interpolate
-// logarithmically *inside* a level so small movements still give fine control.
-// Hull magnification meets the kilometre scale at the edge of the ship lens.
-export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: number, engagementKm = 0) {
-  const levels: Level[] = [];
+// Keep preset indices stable for the menu and Smart zoom. The ruler gives
+// each gap enough ticks to bound the change in scale, including when a
+// moving engagement or a different planet changes the available presets.
+function subdivisions(start: number, end: number) {
+  const ratio = start < ADMIRAL_SECTOR ? 1.18 : start >= SOLAR_MIN ? 1.25 : 1.5;
+  return Math.max(3, Math.ceil(Math.log(end / start) / Math.log(ratio)));
+}
+
+export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: number, engagementKm = 0, nearKm = 1) {
+  // At fighter and round scale the far side of the hull lens is measured
+  // in metres. The ruler and the camera use the same physical seam.
+  const rangeText = (zone: Zone, span: number) =>
+    zone === 'ship' ? (nearKm / (span * SHIP_MAX)).toFixed(2) + '×' : admiralRange(span);
+  const levels: Preset[] = [];
   const spans: number[] = [];
   function add(name: string, zone: Zone, span: number) {
-    levels.push({ name, zone, range: rangeText(span) });
+    const previous = levels.at(-1);
+    // The last physical battle range and the first chart are adjacent.
+    // CameraTravel handles the handoff, with no empty sensor views in between.
+    const handoff = previous?.zone === 'tactical' && zone !== 'tactical';
+    const tick = previous ? previous.tick + (handoff ? 1 : subdivisions(spans.at(-1)!, span)) : 0;
+    levels.push({ name, zone, range: rangeText(zone, span), tick });
     spans.push(span);
   }
-  add('Hull', 'ship', 0.5 / SHIP_MAX);
-  add('Ship', 'ship', 1 / SHIP_MAX);
+  add('Hull', 'ship', (0.5 * nearKm) / SHIP_MAX);
+  add('Ship', 'ship', nearKm / SHIP_MAX);
   if (engagementKm !== ADMIRAL_FORMATION) add('Formation', 'tactical', ADMIRAL_FORMATION);
-  if (engagementKm) add('Engagement', 'tactical', engagementKm);
+  if (engagementKm) add('Battle', 'tactical', engagementKm);
+  if (engagementKm < ADMIRAL_SECTOR) add('Sector', 'tactical', ADMIRAL_SECTOR);
+  const sector = levels.length - 1;
   const local = Math.max(orbit.stations, hostDistance);
-  if (local > HULL_RANGE * 1.25) add('Traffic', 'tactical', HULL_RANGE);
-  if (local > PD_RANGE * 1.25) add('Point defense', 'tactical', PD_RANGE);
-  if (local > PULSE_RANGE * 1.25) add('Sensor sweep', 'tactical', PULSE_RANGE);
   if (hostDistance <= orbit.stations) add('Stations', 'navigation', orbit.stations);
   if (hostDistance <= orbit.system) add('Local system', 'navigation', orbit.system);
   // A transfer should frame actual course geometry when it spans systems.
@@ -57,29 +70,21 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
 
   function nextFit(position: number) {
     const index = levels.findIndex(
-      (level, i) =>
-        i > position + 0.01 &&
-        level.name !== 'Traffic' &&
-        !(engagementKm && level.name === 'Formation') &&
-        level.name !== 'Belt',
+      (level, i) => i > position + 0.01 && !(engagementKm && level.name === 'Formation') && level.name !== 'Belt',
     );
     return index < 0 ? { name: 'Flagship', index: 1 } : { name: levels[index].name, index };
   }
-  function frameIndex(layer: 'tactical' | 'navigation') {
-    // When the flagship is in transit its nearest ring may be out of reach.
-    if (layer === 'navigation')
-      return levels.findIndex((level) => level.zone === 'navigation' || level.zone === 'solar');
-    const pd = levels.findIndex((level) => level.name === 'Point defense');
-    return pd >= 0 ? pd : levels.findLastIndex((level) => level.zone === 'tactical');
-  }
   function read(mode: ZoomMode, distance: number): AdmiralScale {
-    const span = mode === 'ship' ? distance / SHIP_MAX : mode === 'navigation' ? orbitReach(orbit, distance) : distance;
-    const position = stopPosition(spans, span);
+    const span =
+      mode === 'ship' ? (distance * nearKm) / SHIP_MAX : mode === 'navigation' ? orbitReach(orbit, distance) : distance;
+    // Equipment shortcuts may still request a specific instrument range.
+    const position = stopPosition(spans, mode === 'tactical' ? Math.min(span, ADMIRAL_SECTOR) : span);
     const zone = mode === 'transfer' ? 'navigation' : mode === 'surface' || mode === 'cinematic' ? 'ship' : mode;
     const match = levels[position];
     // The range panel can frame an equipment ring between two stops, or
     // show it at a distance normally occupied by a planetary chart.
-    if (match?.zone === zone) return { levels, position, current: match };
+    if (match?.zone === zone && (zone !== 'tactical' || span <= ADMIRAL_SECTOR + 1e-6))
+      return { levels, position, current: match };
     const name =
       zone === 'tactical'
         ? (rings.find((r) => r.km === span)?.short ?? 'Tactical')
@@ -90,37 +95,57 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
             : mode === 'transfer'
               ? 'Transfer'
               : 'Orbit';
-    return { levels, position, current: { name, zone, range: rangeText(span) } };
+    return { levels, position, current: { name, zone, range: rangeText(zone, span) } };
   }
   function lens(position: number, distanceToHost: number) {
-    const span = distanceAt(spans, position);
-    if (span < 1) return { mode: 'ship', distance: span * SHIP_MAX, following: false } as const;
+    const span = distanceAt(spans, position > sector && position < sector + 1 ? Math.round(position) : position);
+    if (span < nearKm) return { mode: 'ship', distance: (span * SHIP_MAX) / nearKm, following: false } as const;
     if (span >= SOLAR_MIN) return { mode: 'solar', distance: span, following: false } as const;
     if (span >= Math.max(orbit.stations, distanceToHost))
       return { mode: 'navigation', distance: orbitZoom(orbit, span), following: false } as const;
     if (span >= TACTICAL_MAX) return { mode: 'navigation', distance: span, following: true } as const;
     return { mode: 'tactical', distance: span, following: false } as const;
   }
-  const boundaries = [
-    orbit.stations,
-    orbit.system,
-    HULL_RANGE * 1.25,
-    PD_RANGE * 1.25,
-    PULSE_RANGE * 1.25,
-    routeKm / 1.35,
-  ];
+  const boundaries = [orbit.stations, orbit.system, routeKm / 1.35];
   function needsUpdate(distance: number, battleKm: number) {
     return engagementKm !== battleKm || boundaries.some((km) => hostDistance <= km !== distance <= km);
   }
-  return { levels, read, lens, needsUpdate, nextFit, frameIndex };
+  return { levels, nearKm, read, lens, needsUpdate, nextFit };
 }
 
-// One mouse detent or key can cross at most one landmark. A trackpad can
-// stop anywhere between them. Don't skip a fit on a large initial input.
+// Interpolation in preset space is logarithmic in distance. Keep fractional
+// ticks for pinches, trackpads and dragging, including on an immediate reversal.
+export function admiralTick({ levels, position }: AdmiralScale) {
+  const i = Math.floor(position);
+  const start = levels[i].tick;
+  return i === position ? start : start + (position - i) * (levels[i + 1].tick - start);
+}
+
+export function admiralPosition(levels: Preset[], tick: number) {
+  if (tick <= 0) return 0;
+  const i = levels.findIndex((level) => level.tick >= tick);
+  if (i < 0) return levels.length - 1;
+  const start = levels[i - 1].tick;
+  const width = levels[i].tick - start;
+  const fraction = (tick - start) / width;
+  return i - 1 + (width === 1 ? Math.round(fraction) : fraction);
+}
+
 export function stepAdmiral(scale: AdmiralScale, delta: number, discrete: boolean) {
-  const p = scale.position;
-  const next = delta > 0 ? Math.floor(p + 1e-6) + 1 : Math.ceil(p - 1e-6) - 1;
-  const out = Math.min(scale.levels.length - 1, Math.max(0, next));
-  if (discrete) return out;
-  return p + Math.sign(delta) * Math.min(Math.abs(delta) / 0.16, Math.abs(out - p));
+  const { levels, position } = scale;
+  if (!delta) return position;
+  const tick = admiralTick(scale);
+  if (discrete) {
+    // A key or button walks the fine ticks, even from a partial gesture.
+    const next = delta > 0 ? Math.floor(tick + 1e-6) + 1 : Math.ceil(tick - 1e-6) - 1;
+    return admiralPosition(levels, next);
+  }
+  // OrbitInput reports 0.16 for a typical 100 px wheel notch. Cap large
+  // events at one fine step and let every named preset land exactly.
+  const next = tick + Math.max(-1, Math.min(1, delta / 0.16));
+  const limit = delta > 0 ? levels[Math.floor(position) + 1] : levels[Math.ceil(position) - 1];
+  if (!limit) return position;
+  // Even a small pinch must be able to cross the one-tick chart handoff.
+  if (Number.isInteger(position) && Math.abs(limit.tick - tick) === 1) return position + Math.sign(delta);
+  return admiralPosition(levels, delta > 0 ? Math.min(next, limit.tick) : Math.max(next, limit.tick));
 }

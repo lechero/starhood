@@ -10,6 +10,20 @@
 .sd[data-vessel] .sd-modes .vb-open::after {display:none;}
 .sd[data-vessel] .sd-modes button:focus-visible {outline:1px solid var(--cyan)}
 .sd[data-vessel] .sd-kicker .sd-mark {background:#ffd799}
+.sd .ad-contact {
+  display:flex;align-items:center;gap:6px;max-width:100%;color:inherit;pointer-events:auto;
+  font:inherit;letter-spacing:inherit;text-shadow:inherit;
+}
+.sd .ad-contact svg {color:var(--cyan);flex:none}
+.sd .ad-contact:hover,.sd .ad-contact:focus-visible {color:var(--cyan)}
+.sd .ad-contact span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media (max-width:950px), (max-height:600px) {
+  .sd .ad-contact {max-width:clamp(100px,32vw,200px);font-size:clamp(14px,3.8vw,18px);gap:4px;min-height:22px}
+}
+@media (min-width:951px) and (max-width:1380px) and (min-height:601px) {
+  .sd .ad-contact {max-width:calc(30vw - 90px)}
+  .sd .sd-id:not(.vf-contact) .ad-contact {font-size:clamp(18px,2vw,26px);max-width:calc(28vw - 150px)}
+}
 .sd[data-vessel] .sd-ruler .vs-scale::after {display:none;}
 .sd[data-vessel] .sd-zoom .sd-perspectives .sd-ruler button.ad-step {
   width:94px;min-width:94px;flex:0 0 94px;display:grid;justify-items:start;gap:1px;text-align:left;
@@ -45,10 +59,25 @@
 .sd[data-observing] {--bottom:0px}
 .sd[data-observing] .sd-zoom {bottom:var(--pad)}
 .sd[data-observing] .sd-modes .ad-home {background:transparent}
+/* A followed ship can have a long name. Set its orbit below the name wherever
+   the two would run under the mode bar. */
+@media (min-width:951px) and (max-width:1380px) and (min-height:601px) {
+  .sd .vf-contact .sd-name {flex-direction:column;align-items:flex-start;gap:3px}
+  .sd .vf-contact .sd-status {margin:0;font-size:12px}
+  .sd[data-admiral][data-observing] .sd-radii {top:calc(var(--pad) + 136px)}
+}
+@media (min-width:951px) and (max-width:1180px) and (min-height:601px) {
+  .sd .vf-contact h1 {font-size:28px}
+}
+@media (min-width:500px) and (max-width:620px) and (max-height:600px) {
+  .sd .vf-contact .sd-name {flex-direction:column;align-items:flex-start;gap:1px}
+  .sd .vf-contact .sd-status {margin:0}
+  .sd .vf-contact h1 {font-size:20px}
+}
 .sd .sd-flight-deck .vf-entry {min-height:42px;padding:0 10px;justify-content:start;font-size:14px}
 @media(min-width:951px) and (min-height:601px) {
   /* Open up the middle of short, wide displays between the corner readouts. */
-  .sd[data-vessel][data-navigation]:not([data-following],[data-focus],[data-surface],[data-route-lens],[data-dynamics]):is([data-folded],:not([data-plan])) .sd-window .sd-scope {
+  .sd[data-vessel][data-navigation]:not([data-admiral],[data-following],[data-focus],[data-surface],[data-route-lens],[data-dynamics]):is([data-folded],:not([data-plan])) .sd-window .sd-scope {
     top:52px;height:calc(100% - 88px);
   }
   .sd[data-vessel][data-navigation]:is([data-folded],:not([data-plan])) .so-frame {top:8px}
@@ -65,4 +94,54 @@
   .sd .so-frame:has(.vf-picker) label svg:first-child {display:none}
   .sd .vf-entry {font-size:11px}
   .sd[data-vessel] .sd-zoom > .vf-orbits {width:27px}
+}
+
+/* The bridge instruments share one optical axis. Keep the plot centred
+   when a different toolbar appears, including the battle controls. */
+.sd[data-admiral][data-vessel]:not([data-focus]):not([data-surface],[data-cinematic],[data-route-lens],[data-watching],[data-map],[data-aboard]) .sd-window {
+  --frame-clearance: min(12dvh, 96px);
+  --scope-clearance: min(6dvh, 58px);
+  inset:var(--frame-clearance) 0;
+  transition:none;
+}
+.sd[data-admiral][data-vessel]:not([data-focus]):not([data-surface],[data-cinematic],[data-route-lens],[data-watching],[data-map],[data-aboard]) .sd-window .sd-scope {
+  inset:var(--scope-clearance) 0;
+  width:100%;
+  height:calc(100% - 2 * var(--scope-clearance));
+  transition:none;
+}
+@media (max-width:950px) and (min-height:601px), (max-width:499px){
+  .sd[data-admiral][data-vessel]:not([data-focus]):not([data-map],[data-aboard]) .sd-window {
+    --frame-clearance:min(16dvh,135px);
+    --scope-clearance:min(9dvh,80px);
+  }
+}
+@media(min-width:951px) and (min-height:601px){
+  .sd[data-admiral]:not([data-route-lens]) .sd-window .sn-vector {
+    bottom:calc(var(--pad) + var(--bottom) + 145px - var(--frame-clearance,0px));
+  }
+}
+
+/* Live free-fall coordinates, with the camera footprint over the contacts. */
+.sd[data-admiral] .ad-sector {
+  position:absolute;z-index:3;top:var(--battle-top);right:var(--battle-edge);
+  width:178px;overflow:hidden;border:1px solid #7ddffd55;border-radius:10px;
+  background:#061321e8;color:#adcee2;box-shadow:0 6px 26px #0003;
+}
+.sd[data-admiral] .ad-sector canvas {position:static;display:block;width:100%;height:auto;cursor:crosshair;touch-action:none;pointer-events:auto}
+.sd[data-admiral] .ad-sector :is(span,button) {
+  display:flex;align-items:center;justify-content:center;gap:6px;min-height:32px;width:100%;
+  color:inherit;border:0;border-top:1px solid #7ddffd2b;font:550 12px var(--font-sans);
+}
+.sd[data-admiral] .ad-sector button {background:#14374c;color:#8cecff;cursor:pointer;pointer-events:auto}
+.sd[data-admiral] .ad-sector button:is(:hover,:focus-visible) {background:#20536a;color:white}
+.sd[data-admiral][data-focus] .ad-sector {display:none}
+@media (max-width:1270px) {
+  .sd[data-admiral] .ad-sector {top:calc(var(--battle-top) + 77px);width:148px}
+  .sd[data-admiral]:has(.vb-drawer) .ad-sector {display:none}
+}
+@media (max-width:700px), (max-height:600px) {
+  .sd[data-admiral] .ad-sector {width:112px;top:calc(var(--battle-top) + 76px)}
+  .sd[data-admiral] .ad-sector span {display:none}
+  .sd[data-admiral] .ad-sector button {font-size:11px;padding:3px;gap:3px}
 }

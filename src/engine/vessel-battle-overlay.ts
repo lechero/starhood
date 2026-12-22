@@ -60,6 +60,7 @@ export function drawContacts(
   },
 ): MapHit[] {
   const { w, h, tracks, overview, project, size, compact } = view;
+  const opacity = ctx.globalAlpha;
   const hits: BattleHit[] = [];
   const line = (from: Vec3, to: Vec3) => {
     const a = project(from),
@@ -78,7 +79,7 @@ export function drawContacts(
     ctx.clip();
   }
   if (overview > 0) {
-    ctx.globalAlpha = overview;
+    ctx.globalAlpha = opacity * overview;
     ctx.strokeStyle = 'rgba(117,192,232,.16)';
     const radius = 40000;
     const step = size(game.flag.position, 2000) < 26 ? 5000 : 2000;
@@ -96,7 +97,7 @@ export function drawContacts(
       ctx.lineTo(centre.x, centre.y + 5);
       ctx.stroke();
     }
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = opacity;
   }
   ctx.lineJoin = 'round';
   for (const u of game.units) {
@@ -106,7 +107,7 @@ export function drawContacts(
     if (tracks && pixels < 90) {
       ctx.strokeStyle = color;
       ctx.lineWidth = shot ? 1.6 : 1.15;
-      ctx.globalAlpha = shot ? 0.86 : 0.54;
+      ctx.globalAlpha = opacity * (shot ? 0.86 : 0.54);
       let pen = false;
       ctx.beginPath();
       for (const location of [...u.trail, u.position]) {
@@ -118,12 +119,12 @@ export function drawContacts(
         pen = p.visible;
       }
       ctx.stroke();
-      ctx.globalAlpha = 0.46;
+      ctx.globalAlpha = opacity * 0.46;
       ctx.setLineDash([3, 5]);
       const lead = shot ? 1.6 : 5;
       line(u.position, u.position.map((n, i) => n + lead * u.velocity[i]) as Vec3);
       ctx.setLineDash([]);
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = opacity;
       ctx.lineWidth = 1;
     }
   }
@@ -131,7 +132,7 @@ export function drawContacts(
     const t = (game.time - effect.time) / 0.8;
     const p = project(effect.position);
     if (!p.visible) continue;
-    ctx.globalAlpha = 1 - t;
+    ctx.globalAlpha = opacity * (1 - t);
     if (effect.from && t < 0.24) {
       ctx.strokeStyle = effect.friendly ? cyan : red;
       ctx.lineWidth = 1.6;
@@ -150,7 +151,7 @@ export function drawContacts(
     ctx.beginPath();
     ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = opacity;
   }
   const priority = (u: Unit) => (u === focus ? 0 : u.id === game.lock ? 1 : u.kind === 'Ship' ? 2 : isRound(u) ? 3 : 4);
   const ordered = [...game.units].sort((a, b) => priority(a) - priority(b));

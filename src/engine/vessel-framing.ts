@@ -5,21 +5,43 @@ import { SHIP_MAX } from './ship-zoom';
 import { mixScale } from './map-scale';
 import type { BattleLayer } from './vessel-battle-view';
 
+export type LocalLens = { nearKm: number; edge: number; close: number };
+
 export const sceneUnitsPerMetre = 1 / (360 * metresPerUnit);
 export const formationBlend = (km: number) => ramp(km, 32, 96);
 
 // The first Tactical stop touches the edge of the Ship lens, even with
 // a large dock in frame. Ease into true slant range over the first stops.
-export function localDolly(km: number, shipEdge: number, perKm: number) {
-  const edge = Math.max(perKm, shipEdge);
+export function localDolly(km: number, shipEdge: number, perKm: number, nearKm = 1) {
+  const edge = nearKm < 1 ? shipEdge : Math.max(perKm, shipEdge);
   const end = Math.max(4, 1 + edge / perKm);
   if (km >= end) return km * perKm;
-  return mixScale(edge, end * perKm, Math.log(Math.max(1, km)) / Math.log(end));
+  return mixScale(edge, end * perKm, Math.log(Math.max(1, km / nearKm)) / Math.log(end / nearKm));
+}
+
+// Relative magnification for the close-up on a launched craft or a live
+// battle contact. Aurora and single fleet models use the standard hull lens.
+export function contactFit(battle?: BattleLayer, escortLength?: number) {
+  if (battle && battle.focus !== battle.game.flag)
+    return (battle.focus.length / battle.game.flag.length) * (battle.focus.kind === 'Ship' ? 1.12 : 1.55);
+  return escortLength ? (escortLength * 1.55) / (236 * metresPerUnit) : 0;
 }
 
 // Place the long axis along the longer screen dimension and reserve
 // clearance for labels. Refit in half-kilometre increments to avoid jitter.
-export function engagementRange({ game }: BattleLayer, width: number, height: number) {
+export function engagementRange({ game, focus }: BattleLayer, width: number, height: number, locked = false) {
+  if (locked) {
+    // At any camera bearing, fit the farthest hull around the selected
+    // contact, even when it is on the outside of the formation.
+    const [x, y, z] = focus.position;
+    let reach = 0;
+    for (const unit of game.units) {
+      const [a, b, c] = unit.position;
+      reach = Math.max(reach, Math.hypot(a - x, b - y, c - z) + unit.length / 2);
+    }
+    const short = Math.min(width, height);
+    return Math.min(32, Math.max(4, Math.ceil((reach * short) / Math.max(1, short - 82) / 500) / 2));
+  }
   let left = Infinity,
     right = -Infinity,
     top = -Infinity,
@@ -43,7 +65,7 @@ export function engagementRange({ game }: BattleLayer, width: number, height: nu
 
 // One local rig for the bridge, the formation and the battle. Keep the
 // existing hull and berth composition at Ship scale. At tactical scale
-// pull back about the selected contact, then centre the formation.
+// Admiral holds the selected contact. Vessel frames the formation.
 export function vesselFraming() {
   const pivot = new Vector3(),
     centre = new Vector3(),
@@ -52,7 +74,8 @@ export function vesselFraming() {
     max = new Vector3();
   const previous = new Vector3(),
     start = new Vector3();
-  let selected: BattleLayer['focus'] | undefined;
+  let selected: BattleLayer['focus'] | Vector3 | undefined;
+  let holding = false;
   let transition = 1;
   let previousDistance = 1,
     startDistance = 1;
@@ -71,28 +94,54 @@ export function vesselFraming() {
       focal: number;
       span: number;
       battle?: BattleLayer;
+      mapCentre?: Vector3;
+      escort?: { position: Vector3; length: number };
+      // A single pick translates the pivot at the old metres per pixel.
+      // An explicit close-up fits the selected model to the hull lens.
+      heldDistance?: number;
+      heldLens?: LocalLens;
       hullLength?: number;
+      locked?: boolean;
+      chartDistance?: number;
     },
   ) {
     const { battle, dt, radius, shipEdge, zoom, fit, km, proximity, blend, focal, span } = options;
-    const focus = battle?.focus;
+    const focus = options.mapCentre ?? battle?.focus ?? options.escort?.position;
+    const modelFit = contactFit(battle, options.escort?.length);
     const pull = proximity * ramp(km, 1, 4);
+    const hullScale = options.hullLength ? (236 * metresPerUnit) / options.hullLength : 1;
     let close = radius;
     let edge = shipEdge;
     // The base camera may be offset to frame Aurora with a station.
-    pivot.set(0, 0, -radius).applyQuaternion(camera.quaternion).add(camera.position);
+    if (options.locked) pivot.set(0, 0, 0);
+    else pivot.set(0, 0, -radius).applyQuaternion(camera.quaternion).add(camera.position);
+    // Continue fine zoom from the lens in use when a contact was picked.
+    // Fitting the newly selected model here could turn zooming out on a
+    // missile into a large zoom *in* from the previous ship's distance.
+    if (options.heldLens) {
+      close = options.heldLens.close * hullScale * zoom;
+      edge = options.heldLens.edge * hullScale;
+    } else if (modelFit) {
+      close = fit * zoom * modelFit;
+      edge = (close * SHIP_MAX) / zoom;
+    }
+    if (options.escort) {
+      pivot
+        .copy(options.escort.position)
+        .applyQuaternion(ship.quaternion)
+        .multiplyScalar(1 / 360);
+    }
     if (battle) {
       const { game, focus } = battle;
-      if (focus !== game.flag) {
-        close = ((fit * zoom * focus.length) / game.flag.length) * (focus.kind === 'Ship' ? 1.12 : 1.55);
-        edge = (close * SHIP_MAX) / zoom;
+      if (options.mapCentre || focus !== game.flag) {
+        if (options.mapCentre) pivot.copy(options.mapCentre);
+        else pivot.fromArray(focus.position);
         pivot
-          .fromArray(focus.position)
           .sub(relative.fromArray(game.flag.position))
           .applyQuaternion(ship.quaternion)
           .multiplyScalar(sceneUnitsPerMetre);
       }
-      if (pull > 0) {
+      if (pull > 0 && !options.locked) {
         min.setScalar(Infinity);
         max.setScalar(-Infinity);
         for (const unit of game.units) {
@@ -108,29 +157,51 @@ export function vesselFraming() {
         pivot.lerp(centre, pull);
       }
     }
-    const hullScale = options.hullLength ? (236 * metresPerUnit) / options.hullLength : 1;
     const perKm = (2 * focal * 1000 * sceneUnitsPerMetre * hullScale) / span;
-    const distance = mixScale(close, localDolly(km, edge, perKm), proximity);
-    if (selected !== focus) {
+    const nearKm = options.heldLens?.nearKm ?? (options.locked ? Math.min(1, modelFit || 1) : 1);
+    let distance = mixScale(close, localDolly(km, edge, perKm, nearKm), proximity);
+    if (options.locked && options.chartDistance && !battle) {
+      // A physical hull would otherwise shrink to a pixel before growing
+      // back to its chart silhouette. Stop the dolly at the readable size.
+      distance = mixScale(Math.min(distance, options.chartDistance), options.chartDistance, blend);
+    }
+    // Fleet models are normalised to Aurora's span. Undo that normalisation
+    // when carrying a physical camera distance between two different hulls.
+    const held = options.heldDistance !== undefined || !!options.heldLens;
+    if (options.heldDistance !== undefined) distance = options.heldDistance * hullScale;
+    if (selected !== focus || holding !== held) {
+      holding = held;
       start.copy(previous);
-      startDistance = previousDistance;
-      transition = selected || (battle && focus !== battle.game.flag) ? 0 : 1;
+      startDistance = held ? distance : previousDistance;
+      transition = selected || (battle && focus !== battle.game.flag) || options.escort ? 0 : 1;
       selected = focus;
     }
-    transition = Math.min(1, transition + dt / 0.56);
+    transition = options.mapCentre ? 1 : Math.min(1, transition + dt / 0.56);
     const t = ramp(transition, 0, 1);
     previous.copy(start).lerp(pivot, t);
     previousDistance = mixScale(startDistance, distance, t);
     // Scale the entire foreground together to keep the planets and sky
     // behind it. The ratio of any two local meshes remains unchanged.
     const compression = Math.min(1, 1.15 / previousDistance);
-    const weight = 1 - blend;
-    const scale = 1 + (compression - 1) * weight;
+    const pinned = options.locked && (options.escort || (battle && focus !== battle.game.flag));
+    const weight = options.locked && (!battle || pinned) ? 1 : 1 - blend;
+    const scale = pinned ? compression * (1 - blend) : 1 + (compression - 1) * weight;
     ship.scale.multiplyScalar(scale);
-    relative.set(0, 0, previousDistance).applyQuaternion(camera.quaternion).add(previous).multiplyScalar(compression);
+    relative
+      .set(0, 0, previousDistance * compression)
+      .applyQuaternion(camera.quaternion)
+      .addScaledVector(previous, pinned ? scale : compression);
     camera.position.lerp(relative, weight);
     camera.near = Math.min(camera.near, Math.max(0.00002, previousDistance * compression * 0.003));
     camera.updateProjectionMatrix();
-    return { scale, moving: transition < 1, overview: pull };
+    return {
+      pivot: previous,
+      distance: previousDistance / hullScale,
+      lens: { nearKm, edge: edge / hullScale, close: close / (zoom * hullScale) },
+      scale,
+      depth: previousDistance * compression,
+      moving: transition < 1,
+      overview: pull,
+    };
   };
 }
