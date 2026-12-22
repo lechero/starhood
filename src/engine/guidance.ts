@@ -13,8 +13,13 @@ import { Attitude } from '../lib/flight/attitude';
 
 export type FlightCamera = 'map' | 'orbit' | 'chase';
 
-/** One worker per frozen departure and drive setting. Prioritize the selected
- * target and fill in the other routes for comparison while the clock is held. */
+/** Solve routes side by side, but leave a core each for the page and its 3D
+ * view. Beyond four workers the selected route itself starts to slow down. */
+const plannerCount = () => Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 4) - 2));
+
+/** One set of workers per frozen departure and drive setting. Prioritize the
+ * selected target and fill in the other routes for comparison while the clock
+ * is held. */
 export class Navigation {
   planning = false;
   private draft = { target: '', drive: 1, longCoast: false };
@@ -35,7 +40,8 @@ export class Navigation {
   get forecasting() {
     return this.appending || this.previewPlaying || this.progress > 0;
   }
-  private worker: Worker | null = null;
+  /** Each running worker and the target it is solving. */
+  private readonly workers = new Map<Worker, string>();
   private routes: Record<string, Result> = {};
   private readonly sites;
   private readonly siteOffsets;
@@ -93,57 +99,62 @@ export class Navigation {
     this.sim.clock.paused = true;
     this.planning = true;
     this.draft = { target, drive, longCoast };
-    if (this.worker) return;
-    const nextTarget = () =>
-      this.routes[this.target]
-        ? this.sites.find(({ body }) => body.id !== origin && !this.routes[body.id])?.body.id
-        : this.target;
-    const first = nextTarget();
-    if (!first) return;
-    // A worker can fail while solving a background alternative. Preserve
-    // completed flights and settle every remaining row in the comparison.
-    const unavailable = () => {
-      this.stopWorker();
-      const routes = { ...this.routes };
-      for (const { body } of this.sites) {
-        if (body.id !== origin) routes[body.id] ??= { error: 'Planner unavailable. Try changing the drive setting.' };
-      }
-      this.routes = routes;
+    if (this.workers.size) return;
+    const open = (id: string) => id !== origin && !this.routes[id] && ![...this.workers.values()].includes(id);
+    const settle = (id: string) => {
+      this.routes = { ...this.routes, [id]: { error: 'Planner unavailable. Try changing the drive setting.' } };
     };
+    const assign = (worker: Worker) => {
+      const id = open(this.target) ? this.target : this.sites.find(({ body }) => open(body.id))?.body.id;
+      if (!id) {
+        this.workers.delete(worker);
+        worker.terminate();
+        return;
+      }
+      this.workers.set(worker, id);
+      worker.postMessage({
+        ...(stop ? onwardOrder(this.sim.epoch, stop, id, drive, longCoast) : this.sim.order(id, drive, longCoast)),
+        constantDrive: this.constantDrive,
+        destinationSlot: this.constantDrive ? beltSite(id)?.slot : undefined,
+      });
+    };
+    // A worker can fail while solving a background alternative. Preserve
+    // completed flights and let the other workers carry on. Without any left,
+    // settle every remaining row in the comparison.
+    const settleRest = () => {
+      if (this.workers.size) return;
+      for (const { body } of this.sites) if (open(body.id)) settle(body.id);
+    };
+    const count = Math.min(plannerCount(), this.sites.filter(({ body }) => open(body.id)).length);
     try {
-      const worker = new Worker(new URL('../lib/flight/navigation.worker.ts', import.meta.url), { type: 'module' });
-      this.worker = worker;
-      const send = (id: string) =>
-        worker.postMessage({
-          ...(stop ? onwardOrder(this.sim.epoch, stop, id, drive, longCoast) : this.sim.order(id, drive, longCoast)),
-          constantDrive: this.constantDrive,
-          destinationSlot: this.constantDrive ? beltSite(id)?.slot : undefined,
-        });
-      let pending = first;
-      worker.onmessage = ({ data }: MessageEvent<Result>) => {
-        if (worker !== this.worker) return;
-        this.routes = { ...this.routes, [pending]: data };
-        this.wake();
-        const next = nextTarget();
-        if (next) {
-          pending = next;
-          send(pending);
-        } else this.stopWorker();
-      };
-      worker.onerror = () => {
-        if (worker !== this.worker) return;
-        unavailable();
-        this.wake();
-      };
-      send(pending);
+      for (let i = 0; i < count; i++) {
+        const worker = new Worker(new URL('../lib/flight/navigation.worker.ts', import.meta.url), { type: 'module' });
+        worker.onmessage = ({ data }: MessageEvent<Result>) => {
+          const id = this.workers.get(worker);
+          if (!id) return;
+          this.routes = { ...this.routes, [id]: data };
+          assign(worker);
+          this.wake();
+        };
+        worker.onerror = () => {
+          const id = this.workers.get(worker);
+          if (!id) return;
+          this.workers.delete(worker);
+          worker.terminate();
+          settle(id);
+          settleRest();
+          this.wake();
+        };
+        assign(worker);
+      }
     } catch {
-      unavailable();
+      settleRest();
     }
   }
 
   stopWorker() {
-    this.worker?.terminate();
-    this.worker = null;
+    for (const worker of this.workers.keys()) worker.terminate();
+    this.workers.clear();
   }
 
   togglePreview() {

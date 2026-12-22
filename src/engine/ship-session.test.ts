@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flightSystem, mines } from '../lib/flight/ship-belt';
 import { J2000 } from '../lib/astro/constants';
 import { TANK_CAPACITY } from '../lib/flight/fuel';
@@ -25,6 +25,8 @@ class Solver {
   }
 }
 
+// Two cores leave one worker, so Solver.active always holds the selected route.
+beforeEach(() => vi.stubGlobal('navigator', { hardwareConcurrency: 2 }));
 afterEach(() => vi.unstubAllGlobals());
 
 it('keeps the solved Moon course if the worker fails while checking another body', () => {

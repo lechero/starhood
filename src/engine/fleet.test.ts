@@ -27,7 +27,11 @@ class WorkerStub {
   }
 }
 
-beforeEach(() => vi.stubGlobal('Worker', WorkerStub));
+beforeEach(() => {
+  vi.stubGlobal('Worker', WorkerStub);
+  // Two cores leave one worker, so the newest one always holds the selected route.
+  vi.stubGlobal('navigator', { hardwareConcurrency: 2 });
+});
 afterEach(() => {
   vi.unstubAllGlobals();
   WorkerStub.instances.length = 0;
