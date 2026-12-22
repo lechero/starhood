@@ -1,0 +1,134 @@
+/* One continuous zoom ruler and a stable set of flight readings at every scale. */
+.sd[data-vessel] .sd-zoom:has(.vs-data) {
+  padding-top:55px;
+  background:linear-gradient(180deg,#0d2134eb,#07111df2 48%);
+  border-color:#84bfdf52;
+}
+.vs-data {
+  position:absolute;
+  inset:4px 5px auto;
+  height:46px;
+  display:grid;
+  grid-template-columns:auto 1.4fr 1fr 1.15fr;
+  gap:4px;
+  padding-bottom:5px;
+  border-bottom:1px solid var(--line);
+}
+.sd .vs-data button {
+  position:relative;
+  display:grid;
+  gap:2px;
+  min-width:0;
+  width:auto;
+  padding:3px 6px;
+  justify-items:start;
+  justify-content:start;
+  align-content:center;
+  text-align:left;
+  font:500 12px var(--font-mono);
+  color:#e4f5ff;
+}
+.sd .vs-data small { font:500 9px var(--font-mono); color:#94b6ce; letter-spacing:.06em; }
+.vs-data em {font-style:normal;color:#a6c5dc;font-size:.86em;}
+.sd .vs-data .vs-tracks {
+  display:flex;
+  align-self:center;
+  min-height:32px;
+  gap:5px;
+  padding-inline:9px;
+  font:550 12px var(--font-sans);
+}
+.vs-data .vs-tracks[aria-pressed=true] { color:#91f0ff; background:#153c51; }
+.vs-data i { position:absolute; bottom:0; height:2px; left:0; border-radius:1px; background:#78dfc5; }
+.sd .vs-data button:last-child span { color:var(--cyan); }
+.sd[data-vessel] .sd-ruler span { min-width:11ch; }
+.sd[data-vessel] .sd-ruler em { color:var(--cyan); }
+.sd[data-vessel] .sd-ruler { color:#f1f8ff; }
+.sd[data-vessel] .sd-perspectives button {padding-inline:6px;}
+@media (min-height:601px) and (min-width:951px){
+  .sd[data-vessel] .sd-zoom:has(.vs-data) {width:clamp(390px,100vw - var(--nav) - 335px,560px);}
+  .sd[data-vessel] .sd-zoom:has(.vs-data) > :is(.sd-cinema,.sd-range-button) {flex:1;padding-inline:5px;}
+  .sd[data-vessel]:not([data-focus],[data-speed],[data-course],[data-cinematic],[data-surface]) .sd-window {
+    bottom:calc(var(--pad) + var(--bottom) + 99px);
+  }
+  .sd[data-vessel] .sd-zoom:has(.vs-data) .sd-perspectives button {flex-grow:0;}
+}
+@media (min-height:601px) and (max-width:950px), (max-width:499px){
+  .sd[data-vessel]:not([data-focus],[data-speed],[data-course],[data-cinematic],[data-surface]) .sd-window {
+    bottom:calc(var(--tools) + 137px);
+  }
+  .sd[data-vessel] .sd-zoom:has(.vs-data) .sd-perspectives button {flex:0 0 34px;}
+}
+@media (max-width:460px), (min-width:951px) and (max-width:1100px){
+  .vs-data {grid-template-columns:auto 1fr 1.1fr 1.25fr; gap:1px;}
+  .sd .vs-data button {font-size:11px;padding-inline:4px;}
+  .vs-data button:nth-child(2) em {display:none;}
+  .sd .vs-data .vs-tracks {font-size:11px;padding-inline:6px;}
+  .sd .vs-data small {letter-spacing:0;font-size:9px;}
+}
+@media (max-width:374px){
+  .sd .vs-data button {font-size:10px;padding-inline:2px;}
+  .sd .vs-data .vs-tracks svg {display:none;}
+  .sd[data-vessel] .sd-zoom:has(.vs-data) .sd-perspectives button {flex-basis:28px;}
+}
+@media (max-height:600px) and (min-width:500px){
+  .sd[data-vessel] .sd-zoom:has(.vs-data) {padding-top:2px;}
+  .vs-data {inset:auto auto 0 calc(100% + 6px); width:min(340px,100vw - 270px); padding:3px; border:1px solid var(--line); background:var(--deck);border-radius:8px;}
+  .vs-data button:nth-child(2) em,.vs-data button svg {display:none;}
+  .sd .vs-data button, .sd .vs-data .vs-tracks {padding-inline:3px;font-size:10px;}
+  .sd[data-vessel] .sd-ruler {display:flex;position:absolute;bottom:48px;left:calc(100% + 6px);width:min(340px,100vw - 270px);background:var(--deck);border:1px solid var(--line);border-radius:8px;}
+  .sd[data-vessel] .sd-perspectives button {padding:0;}
+}
+
+.sd > dialog.vs-velocity {
+  position:fixed;
+  inset:var(--pad) var(--pad) var(--pad) auto;
+  margin:auto 0;
+  width:min(610px,100% - var(--pad)*2);
+  height:min(730px,88dvh);
+  max-width:none;
+  max-height:none;
+  background:#07111ef7;
+  border:1px solid #78cce456;
+  border-radius:14px;
+  color:inherit;
+  box-shadow:0 14px 80px #000b;
+  padding:12px;
+}
+.vs-velocity::backdrop {background:#020a1466;}
+.vs-velocity > header {display:flex;align-items:center;gap:8px;color:var(--cyan);font-size:14px;}
+.vs-velocity > header button {margin-left:auto;display:grid;place-items:center;width:34px;height:34px;background:#1a3043;border-radius:6px;}
+.vs-velocity > div {height:calc(100% - 44px);margin-top:10px;container-type:size;}
+.sd .vs-velocity .sp-summary {position:static;display:block;}
+.sd .vs-velocity .sp-view {overflow:auto;}
+@media (max-width:720px){
+  .sd > dialog.vs-velocity {top:auto;bottom:var(--hud-bottom);height:min(76dvh,670px);}
+}
+
+.sd .sd-ruler .vs-scale { display:contents; min-width:0; }
+.sd[data-vessel] .sd-ruler .vs-scale { position:relative; flex:1; display:flex; }
+.sd[data-vessel] .vs-scale::after {
+  content:"";
+  pointer-events:none;
+  position:absolute;
+  inset:8px 6px;
+  background:linear-gradient(to right,transparent var(--tactical),#9cdefac4 var(--tactical) calc(var(--tactical) + 1px),
+    transparent calc(var(--tactical) + 1px) var(--nav-step),#9cdefac4 var(--nav-step) calc(var(--nav-step) + 1px),
+    transparent calc(var(--nav-step) + 1px) var(--solar),#9cdefac4 var(--solar) calc(var(--solar) + 1px),transparent calc(var(--solar) + 1px));
+}
+.sd[data-vessel][data-route-lens] .sd-window .sd-scope {inset:0;height:100%;}
+.sd[data-vessel] .sd-zoom .vs-targets button[aria-pressed=true] {color:var(--cyan);background:#19374b;}
+.sd[data-vessel] .sd-zoom .vs-targets button {padding-inline:4px;}
+@media (min-width:951px) and (min-height:601px){
+  .sd[data-vessel][data-route-lens]:not([data-focus]) .sd-window {top:calc(var(--pad) + 125px);bottom:calc(var(--bottom) + var(--pad) + 157px);}
+}
+@media (max-width:375px){
+  .sd[data-vessel] .sd-zoom .vs-targets button {padding-inline:2px;}
+}
+@media (max-height:600px) and (min-width:500px){
+  .sd[data-vessel]:not([data-focus],[data-course],[data-speed],[data-cinematic],[data-surface]) .sd-window {bottom:calc(var(--tools) + 86px);}
+  .sd[data-vessel] .sd-zoom .vs-targets button {flex-basis:32%;}
+}
+@media (max-width:510px), (min-width:951px) and (max-width:1140px), (max-height:600px){
+  .sd[data-vessel] .vs-targets button span {display:none;}
+}

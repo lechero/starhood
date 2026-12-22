@@ -1,3 +1,4 @@
+import { Show } from 'solid-js';
 import { useIsRouting, useLocation } from '@solidjs/router';
 
 import { paths } from '../router';
@@ -30,7 +31,9 @@ export function TopBar() {
           href={paths()}
           class="sh-link"
           aria-current={
-            !['/systems', '/ship', '/game', '/command', '/economy', '/living'].includes(location.pathname) ? 'page' : undefined
+            !['/systems', '/ship', '/vessel', '/game', '/command', '/economy', '/living'].includes(location.pathname)
+              ? 'page'
+              : undefined
           }
         >
           <Glyph name="orbit" /> Explorer
@@ -46,6 +49,16 @@ export function TopBar() {
         >
           <Glyph name="ship" /> <span>Ship</span>
         </a>
+        <Show when={location.pathname === '/ship' || location.pathname === '/vessel'}>
+          <a
+            href={paths.vessel()}
+            class="sh-link"
+            aria-label="Vessel"
+            aria-current={location.pathname === '/vessel' ? 'page' : undefined}
+          >
+            <Glyph name="compass" /> <span>Vessel</span>
+          </a>
+        </Show>
         <a
           href={paths.game()}
           class="sh-link sh-game-link"

@@ -21,6 +21,7 @@ export function drawCourse(
   orbits: boolean,
   labels: boolean,
   models: boolean,
+  tracks = true,
 ) {
   const { path, place, ship, station, width: w, height: h } = f;
   const { course } = path;
@@ -123,29 +124,31 @@ export function drawCourse(
     line([f.end, f.future], '#ffce98a8', 1, [3, 4]);
   }
 
-  const route = path.route.map(place);
-  const cut = course.samples.findIndex((sample) => sample.elapsed >= s.state.elapsed);
-  const past = cut < 0 ? route : [...route.slice(0, cut), f.fix];
-  const future = cut < 0 ? [] : [f.fix, ...route.slice(cut)];
-  line(past, '#61a0c8', 2, [5, 4]);
-  ctx.shadowColor = '#28bcff';
-  ctx.shadowBlur = 9;
-  line(future, '#31b5fd66', 6);
-  line(future, ice, 2.4);
-  ctx.shadowBlur = 0;
-  const modelsOnMap = [ship, station, ...f.planets];
-  if (f.sun) modelsOnMap.push(f.sun);
-  const marks = transferMilestones(
-    ctx,
-    (p) => {
-      const q = place(p);
-      if (!f.visible(q) || modelsOnMap.some((m) => Math.hypot(m.x - q.x, m.y - q.y) < m.r + 7)) return null;
-      return q;
-    },
-    s,
-    (i) => path.route[i],
-  );
-
+  function drawTracks() {
+    const route = path.route.map(place);
+    const cut = course.samples.findIndex((sample) => sample.elapsed >= s.state.elapsed);
+    const past = cut < 0 ? route : [...route.slice(0, cut), f.fix];
+    const future = cut < 0 ? [] : [f.fix, ...route.slice(cut)];
+    line(past, '#61a0c8', 2, [5, 4]);
+    ctx.shadowColor = '#28bcff';
+    ctx.shadowBlur = 9;
+    line(future, '#31b5fd66', 6);
+    line(future, ice, 2.4);
+    ctx.shadowBlur = 0;
+    const modelsOnMap = [ship, station, ...f.planets];
+    if (f.sun) modelsOnMap.push(f.sun);
+    return transferMilestones(
+      ctx,
+      (p) => {
+        const q = place(p);
+        if (!f.visible(q) || modelsOnMap.some((m) => Math.hypot(m.x - q.x, m.y - q.y) < m.r + 7)) return null;
+        return q;
+      },
+      s,
+      (i) => path.route[i],
+    );
+  }
+  const marks = tracks ? drawTracks() : [];
   function leader(fix: CoursePoint, p: Mark, color: string) {
     if (!f.visible(p, p.r)) return;
     const dx = p.x - fix.x,
@@ -172,7 +175,7 @@ export function drawCourse(
     leader(f.sun.point, f.sun, amber);
   }
   // Retain velocity and thrust bearings from the flight instruments.
-  if (f.visible(ship)) {
+  if (tracks && f.visible(ship)) {
     const velocity = velocityAngles(motionAt(s, path.local ? 'earth' : 'sun').velocity);
     const thrust = thrustCue(s);
     for (const [vector, color, len] of [
