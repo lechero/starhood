@@ -1,7 +1,7 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import type { Wing } from '../lib/flight/aurora/grid';
 import { subtract } from '../lib/flight/propagator';
-import { lengthM, launchTubes } from './aurora/airframes';
+import { lengthM, launchTubes, slot } from './aurora/airframes';
 import { gravity, sampleBurn } from './aurora/flight-physics';
 import { lanes, rounds, type Round } from './aurora/ordnance-flight';
 import { metresPerUnit } from './aurora/profile';
@@ -218,9 +218,10 @@ export class VesselBattle {
       const craft = this.fighter(
         true,
         3 + index,
-        // The battle takes over at the end of the launch stroke, tail clear.
+        // The battle takes over at the end of the launch stroke, with the
+        // tail clear of the slot in the bow plating.
         add(this.flag.position, [
-          tube.x * metresPerUnit + lengthM[this.wing] / 2 + 14,
+          slot.fore * metresPerUnit + lengthM[this.wing] / 2 + 14,
           -tube.y * metresPerUnit,
           tube.z * metresPerUnit,
         ]),
