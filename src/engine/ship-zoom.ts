@@ -250,7 +250,14 @@ export function stopLabel(mode: ZoomMode, distance: number, overview: number, sc
   }
 }
 
-export type ZoomSelection = { count: number; index: number; exact?: number; label: string; following: boolean };
+export type ZoomSelection = {
+  nextFit?: { name: string; index: number };
+  count: number;
+  index: number;
+  exact?: number;
+  label: string;
+  following: boolean;
+};
 
 export type ZoomHint = { direction: 'in' | 'out'; destination?: string; stopped: boolean };
 

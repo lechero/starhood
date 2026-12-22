@@ -53,6 +53,7 @@ export const ArrowRightIcon = () => (
 );
 
 const paths = {
+  flag: 'M5 22V3m0 1 4-1c4-1 6 3 12 0v11c-6 3-8-1-12 0l-4 1Z',
   signal: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM7 6a8 8 0 0 0 0 12m10-12a8 8 0 0 1 0 12M4 3a12 12 0 0 0 0 18M20 3a12 12 0 0 1 0 18',
   game: 'M8 5h8q4 0 5 6l1 6q0 4-4 2l-3-3H9l-3 3q-4 2-4-2l1-6q1-6 5-6ZM8 9v4m-2-2h4m5 1h.1m2-2h.1',
   station: 'M12 2v5m0 10v5M2 12h5m10 0h5M4 8v8m16-8v8M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 11v2',

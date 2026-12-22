@@ -6,7 +6,7 @@ import { planCourse } from '../lib/flight/navigation';
 import { Navigation } from './guidance';
 import { OrbitalPorts } from './ship-ports';
 import { orbitReach, orbitZoom, SOLAR_MAX, SOLAR_MIN, TACTICAL_MAX } from './ship-zoom';
-import { vesselLens, vesselPosition, vesselStep, vesselStops } from './vessel-zoom';
+import { admiralLens, smartFit, vesselLens, vesselPosition, vesselStep, vesselStops } from './vessel-zoom';
 import { vesselFlight } from './vessel-flight';
 
 const orbit = { stations: 26000, system: 505000, limit: 2e9 };
@@ -53,6 +53,55 @@ it('retains fractional wheel motion at the Tactical and Solar boundaries and rev
     expect(vesselPosition(pose.following ? 'transfer' : pose.mode, pose.distance, orbit)).toBeCloseTo(edge - 0.25, 9);
     expect(vesselStep(vesselStep(edge, 1, true), -1, true)).toBe(edge);
   }
+});
+
+it('frames the formation, local orbits and solar system on one Admiral ruler and returns to the flagship', () => {
+  const home = vesselPosition('ship', 1, orbit);
+  let index = home;
+  for (const [name, mode] of [
+    ['Formation', 'tactical'],
+    ['Sensors', 'tactical'],
+    ['Stations', 'navigation'],
+    ['System', 'navigation'],
+    ['Inner planets', 'solar'],
+    ['Outer planets', 'solar'],
+    ['Flagship', 'ship'],
+  ]) {
+    const fit = smartFit(index, orbit, 15000);
+    expect(fit.name).toBe(name);
+    if (name !== 'Flagship') expect(fit.index).toBeGreaterThan(index);
+    const pose = admiralLens(fit.index, orbit, 15000);
+    expect(pose).toMatchObject({ mode, following: false });
+    index = vesselPosition(pose.mode, pose.distance, orbit);
+    expect(index).toBeCloseTo(fit.index, 8);
+  }
+  expect(index).toBe(home);
+});
+
+it('preserves physical range across the automatic orbital pivot in either direction', () => {
+  const boundary = vesselPosition('navigation', 1, orbit);
+  for (const index of [boundary - 0.1, boundary, boundary + 0.1, boundary, boundary - 0.1]) {
+    const pose = admiralLens(index, orbit, 15000);
+    expect(pose.mode).toBe(index < boundary ? 'tactical' : 'navigation');
+    expect(vesselPosition(pose.mode, pose.distance, orbit)).toBeCloseTo(index, 9);
+  }
+  expect(admiralLens(vesselStops.solar, orbit, 15000).mode).toBe('solar');
+  expect(smartFit(vesselPosition('tactical', 4, orbit), orbit, 15000).name).toBe('Sensors');
+});
+
+it('skips out-of-reach station fits and stays centred on Aurora until the host fits', () => {
+  const index = vesselPosition('tactical', 4000, orbit);
+  expect(smartFit(index, orbit, 30000).name).toBe('System');
+  expect(smartFit(index, orbit, 2e7).name).toBe('Inner planets');
+  expect(admiralLens(vesselStops.navigation, orbit, 2e7)).toEqual(vesselLens(vesselStops.navigation));
+  const station = smartFit(index, orbit, 15000);
+  expect(admiralLens(station.index, orbit, 30000).mode).toBe('tactical');
+  const small = { ...orbit, stations: 900, system: 2800 };
+  const fit = smartFit(vesselPosition('tactical', 4, small), small, 450);
+  expect(fit.name).toBe('Stations');
+  expect(admiralLens(fit.index, small, 450)).toMatchObject({ mode: 'navigation', distance: 1 });
+  expect(smartFit(fit.index, small, 450).name).toBe('System');
+  expect(smartFit(vesselPosition('navigation', 2, small), small, 450).name).toBe('Inner planets');
 });
 
 it('shows orbital track while moored, and counts the remaining burn through braking and capture', () => {

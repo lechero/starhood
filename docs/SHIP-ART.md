@@ -82,6 +82,14 @@ The zoom ruler, wheel, pinch and **+** and **−** cover the range from a close 
 
 **Tracks** controls the local direction line and the plotted flight path. At hull scale, the chevrons point along Aurora’s velocity in the displayed frame. A ship docked at Meridian Yard travels with the yard around Earth, so its Earth track can show motion even when its speed relative to the yard is zero. Select the track or **Trip Δv left** to compare reference frames and inspect the burn profile over the scene. The remaining Δv includes braking. The destination reading fits the course and, while viewing Course, opens the arrival docking controls.
 
+### Commanding Aurora on `/admiral`
+
+Open **Admiral** from the bridge menu. The gold pennant marks your flagship, UES Aurora. Select the pennant or the gold flag in the toolbar to return to Aurora from any distance. Following a fighter, escort or missile leaves your flag on Aurora.
+
+Use the wheel, pinch, slider or **+** and **−** for continuous zoom. **Smart zoom** frames the formation or active battle, then steps out through nearby contacts, the station ring, the local system and the planets. It skips local views that would leave Aurora outside the frame. From the outer planets it returns to the flagship. Select **Fit course** in the flight instruments to frame the planned route.
+
+**Tactical** shows contact markers, range rings and battle tracks. **Navigation** shows the route, orbital paths and destinations. Use either switch independently, both together or neither. Both switches leave the camera and battle clock alone. **Battle** opens the same exercise described below.
+
 ### Fighting in 3D on `/vessel`
 
 Select **Battle** to add the engagement to the current 3D scene. The exercise starts at Aurora’s location with the wing selected on the bridge. Disable both raiders or survive for 2 minutes 30 seconds. Vigil and the fighters fight alongside you. Exercise time, damage and stores are separate from your saved voyage.

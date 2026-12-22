@@ -184,10 +184,11 @@ export function drawLocal(
   ctx: CanvasRenderingContext2D,
   frame: LocalFrame,
   s: DeckStatus,
-  layers: TransferLayers,
+  layers: TransferLayers & { navigation?: boolean; tactical?: boolean },
   overlays: Omit<MapHit, 'id'>[],
 ) {
   const { id, ring, radius, reach, planets, project, ship, size, arrival, edge } = frame;
+  const fleet = layers.tactical === false ? [] : frame.fleet;
   const width = ctx.canvas.clientWidth,
     height = ctx.canvas.clientHeight;
   const small = radius < 195;
@@ -243,9 +244,35 @@ export function drawLocal(
       return;
     }
   }
+  function markFleet() {
+    for (const p of fleet) {
+      const key = fleetKey(p.ship);
+      const color = '#' + p.ship.color.toString(16);
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * 0.53, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      ctx.setLineDash([3, 5]);
+      arc(p, p.size * 0.58, color + 'bc');
+      ctx.setLineDash([]);
+      hits.push({ id: key, x: p.x, y: p.y, w: p.size, h: p.size });
+      labels.push({ x: p.x, y: p.y, w: p.size, h: p.size });
+      const before = labels.length;
+      label(p, p.ship.name, color, p.size * 0.61);
+      if (labels.length > before) hits.push({ id: key, ...labels.at(-1)! });
+    }
+  }
   ctx.save();
   const centre = { x: 0, y: 0 };
   const r = (radius * ring.radius) / reach;
+  const resolved = r > 45;
+  if (layers.navigation === false) {
+    if (resolved) markFleet();
+    ctx.restore();
+    return hits;
+  }
   // A subtle instrument rim provides scale without flattening tilted orbits.
   arc(centre, radius, '#77c9ff36');
   for (let i = 0; i < 120; i++) {
@@ -330,7 +357,6 @@ export function drawLocal(
   }
   const berth = id === s.local?.port.id;
   const trail = berth && layers.tracks ? berthTrail(s) : [];
-  const resolved = r > 45;
   if (resolved) {
     path(circularTrack(ring.slots[0], ring.slots[2], 1), '#a6cbf582', 1.4);
     if (frame.outer) {
@@ -338,7 +364,7 @@ export function drawLocal(
       path(circularTrack(basis(0), basis(2), 1), '#8facc582', 1, [4, 6]);
     }
     if (id === 'earth') path(circularTrack([ring.radius, 0, 0], [0, ring.radius, 0], 1), '#6be3cc61');
-    for (const contact of frame.fleet) {
+    for (const contact of fleet) {
       const color = '#' + contact.ship.color.toString(16);
       path(circularTrack(contact.offset, contact.tangent, 1), color + '45', 1, [2, 6]);
       path(circularTrack(contact.offset, contact.tangent, -0.064), color + 'ab', 1.8);
@@ -465,24 +491,7 @@ export function drawLocal(
     }
     // Reserve room for the neighboring world's off-screen pointer.
     if (neighbour && !neighbour.visible) labels.push({ ...edge(neighbour, 14), w: 16, h: 16 });
-    for (const p of frame.fleet) {
-      const key = fleetKey(p.ship);
-      const color = '#' + p.ship.color.toString(16);
-      ctx.save();
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size * 0.53, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-      ctx.setLineDash([3, 5]);
-      arc(p, p.size * 0.58, color + 'bc');
-      ctx.setLineDash([]);
-      hits.push({ id: key, x: p.x, y: p.y, w: p.size, h: p.size });
-      labels.push({ x: p.x, y: p.y, w: p.size, h: p.size });
-      const before = labels.length;
-      label(p, p.ship.name, color, p.size * 0.61);
-      if (labels.length > before) hits.push({ id: key, ...labels.at(-1)! });
-    }
+    markFleet();
     if (arrival && layers.tracks) {
       ctx.save();
       ctx.translate(arrival.x, arrival.y);

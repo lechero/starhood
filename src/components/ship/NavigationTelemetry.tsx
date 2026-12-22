@@ -8,7 +8,7 @@ import { AU_KM } from '~/lib/astro/constants';
 import { formatDistance, formatPeriod } from '~/lib/astro/format';
 import { motionAt, speedBodyName } from '~/engine/ship-speed';
 
-export function NavigationTelemetry(props: { status: DeckStatus }) {
+export function NavigationTelemetry(props: { status: DeckStatus; tactical?: boolean }) {
   const s = () => props.status;
   const contact = createMemo(() => navigationContacts(s())[0]);
   const motion = createMemo(() => (contact().target && s().destination) || motionAt(s(), contact().id));
@@ -36,19 +36,21 @@ export function NavigationTelemetry(props: { status: DeckStatus }) {
           {Math.abs(motion().radial) < 0.005 ? 'Steady' : motion().radial < 0 ? 'Closing' : 'Opening'}{' '}
           {Math.abs(motion().radial).toFixed(2)} km/s
         </b>
-        <div class="sn-bands" role="group" aria-label="Target within equipment range">
-          <For each={bands}>
-            {(ring) => (
-              <span
-                style={{ '--band': ring.color }}
-                data-in={contact().range <= ring.km}
-                aria-label={ring.label + (contact().range <= ring.km ? ' in range' : ' out of range')}
-              >
-                {ring.short}
-              </span>
-            )}
-          </For>
-        </div>
+        <Show when={props.tactical !== false}>
+          <div class="sn-bands" role="group" aria-label="Target within equipment range">
+            <For each={bands}>
+              {(ring) => (
+                <span
+                  style={{ '--band': ring.color }}
+                  data-in={contact().range <= ring.km}
+                  aria-label={ring.label + (contact().range <= ring.km ? ' in range' : ' out of range')}
+                >
+                  {ring.short}
+                </span>
+              )}
+            </For>
+          </div>
+        </Show>
       </div>
     </>
   );

@@ -7,6 +7,7 @@ import { speedReading } from '~/engine/ship-speed';
 
 export function VesselInstruments(props: {
   status: DeckStatus;
+  admiral?: boolean;
   tracks: boolean;
   toggle: () => void;
   velocity: () => void;
@@ -58,7 +59,13 @@ export function VesselInstruments(props: {
         disabled={!leg()}
         title={props.docking ? 'Inspect arrival docking' : 'Fit course in Navigation'}
       >
-        <small>{props.status.destination?.port.name ?? 'Range'}</small>
+        <small>
+          {props.admiral && leg()
+            ? props.docking
+              ? 'Arrival dock'
+              : 'Fit course'
+            : (props.status.destination?.port.name ?? 'Range')}
+        </small>
         <span>{leg() ? props.range : '—'}</span>
       </button>
     </div>
