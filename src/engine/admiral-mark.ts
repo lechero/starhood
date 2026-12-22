@@ -1,6 +1,35 @@
+import { TAU } from '../lib/astro/constants';
+import { subtract } from '../lib/flight/propagator';
+import type { localFrame } from './ship-local';
+import type { DeckStatus } from './ship-ports';
+import { rings } from './ship-tactical';
 import type { MapHit } from './ship-rendezvous';
 
 type Point = { x: number; y: number };
+
+// Sample the ship's actual range circles through the same projection as
+// the orbital tracks. The screen marker can be displaced from this fix.
+export function orbitalRanges(ctx: CanvasRenderingContext2D, frame: ReturnType<typeof localFrame>, status: DeckStatus) {
+  if (frame.ship.outside) return;
+  const [x, y, z] = subtract(status.state.position, frame.ring.position);
+  ctx.save();
+  ctx.lineWidth = 1.3;
+  for (const ring of rings) {
+    const d = (frame.radius * ring.km) / frame.reach;
+    if (d < 9 || d > frame.radius * 1.6) continue;
+    ctx.strokeStyle = ring.color;
+    ctx.globalAlpha = 0.73;
+    ctx.setLineDash(ring.dash.length ? ring.dash : [5, 4]);
+    ctx.beginPath();
+    for (let i = 0; i <= 96; i++) {
+      const a = (i * TAU) / 96;
+      const p = frame.project([x + ring.km * Math.cos(a), y + ring.km * Math.sin(a), z]);
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 
 // Attach the pennant to Aurora, independently of the current follow target.
 // A short leader keeps the hull clear when the ship fills the screen.

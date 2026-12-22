@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
+import { AdmiralRuler } from './AdmiralRuler';
 import { away, onDeck, podKg, durationOf, type TradeRoute } from '~/lib/flight/ship-freight';
 import {
   callSign,
@@ -209,11 +210,29 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [dynamics, setDynamics] = createSignal(false);
   const [formation, setFormation] = createSignal(false);
   const [tracks, setTracks] = createSignal(true);
-  const [tacticalInk, setTacticalInk] = createSignal(true);
-  const [navigationInk, setNavigationInk] = createSignal(true);
+  // On Admiral, an untouched switch follows the camera. Explicit choices
+  // persist across scale changes until the pilot returns to the flagship.
+  const [tacticalSetting, setTacticalInk] = createSignal<boolean>();
+  const [navigationSetting, setNavigationInk] = createSignal<boolean>();
+  const tacticalInk = () => tacticalSetting() ?? (!props.admiral || tactical() || encounter.enabled());
+  const navigationInk = () => navigationSetting() ?? (!props.admiral || navigating() || solar());
+  function frameInstrument(layer: 'tactical' | 'navigation') {
+    setSurface(false);
+    setPanel(false);
+    setVesselTarget(undefined);
+    if (layer === 'tactical') setTacticalInk(true);
+    else setNavigationInk(true);
+    if (layer === 'tactical' && encounter.enabled()) {
+      setFollowingShip(undefined);
+      tacticalMode();
+    } else view?.frameOverlay(layer);
+    wake();
+  }
   function toggleOverlay(layer: 'tactical' | 'navigation') {
-    if (layer === 'tactical') setTacticalInk(!tacticalInk());
-    else setNavigationInk(!navigationInk());
+    const next = layer === 'tactical' ? !tacticalInk() : !navigationInk();
+    if (props.admiral && next) return frameInstrument(layer);
+    if (layer === 'tactical') setTacticalInk(next);
+    else setNavigationInk(next);
     setPanel(false);
     wake();
   }
@@ -227,6 +246,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setOpen(false);
     setDetailsOpen(false);
     setFacility(undefined);
+    if (props.admiral) {
+      setTacticalInk(undefined);
+      setNavigationInk(undefined);
+    }
     setFolded(true);
     setDynamics(false);
     setHost(ship.id);
@@ -235,11 +258,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     canvas.focus({ preventScroll: true });
   }
   function showOrbits() {
+    if (props.admiral) setNavigationInk(true);
     setVesselTarget(undefined);
     camera('navigation');
     view?.localScale(false);
   }
   function flagship() {
+    if (props.admiral) {
+      setTacticalInk(undefined);
+      setNavigationInk(undefined);
+    }
     setFollowingShip(undefined);
     setOpen(false);
     setDetailsOpen(false);
@@ -1324,8 +1352,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setRendezvous(false);
     setLinear(false);
     setTracks(true);
-    setNavigationInk(true);
-    setTacticalInk(true);
+    setNavigationInk(undefined);
+    setTacticalInk(undefined);
     setAssist(defaultAssist);
     setOrbits(true);
     setLabels(true);
@@ -1467,6 +1495,21 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (event.code === 'Escape' && encounter.drawer()) {
         encounter.open(undefined);
         return;
+      }
+      if (
+        props.admiral &&
+        !fallback() &&
+        !event.repeat &&
+        !event.altKey &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !(event.target instanceof HTMLElement && event.target.closest('input,select,textarea,[contenteditable]'))
+      ) {
+        if (event.code === 'KeyN' || event.code === 'KeyT') {
+          event.preventDefault();
+          frameInstrument(event.code === 'KeyN' ? 'navigation' : 'tactical');
+          return;
+        }
       }
       if (engaged() && !focused()) {
         if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
@@ -2188,8 +2231,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               class="ad-overlay"
               role="switch"
               aria-label="Tactical overlay"
+              aria-keyshortcuts={props.admiral ? 'T' : undefined}
               aria-checked={tacticalInk() ? 'true' : 'false'}
-              title="Contacts, sensor ranges and battle tracks"
+              title={
+                props.admiral
+                  ? (tacticalInk() ? 'Hide tactical tracks' : 'Show tactical scope') + ' · T to frame'
+                  : 'Contacts, sensor ranges and battle tracks'
+              }
               onClick={() => toggleOverlay('tactical')}
             >
               <Glyph name="radar" size={15} /> Tactical <i />
@@ -2198,8 +2246,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               class="ad-overlay"
               role="switch"
               aria-label="Navigation overlay"
+              aria-keyshortcuts={props.admiral ? 'N' : undefined}
               aria-checked={navigationInk() ? 'true' : 'false'}
-              title="Course, orbital paths and destinations"
+              title={
+                props.admiral
+                  ? (navigationInk() ? 'Hide navigation tracks' : 'Show orbital chart') + ' · N to frame'
+                  : 'Course, orbital paths and destinations'
+              }
               onClick={() => toggleOverlay('navigation')}
             >
               <Glyph name="compass" size={15} />{' '}
@@ -2466,7 +2519,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 </button>
               </div>
             </Show>
-            <Show when={props.unified && !engaged() && !overhead() && !cinematic()}>
+            <Show when={props.unified && !props.admiral && !engaged() && !overhead() && !cinematic()}>
               <button
                 class="vf-orbits"
                 aria-label="Frame station orbits"
@@ -2771,14 +2824,29 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               <div class="sd-perspectives" role="group" aria-label="Camera perspective">
                 <Show when={scale()}>
                   {(step) => (
-                    <ZoomRuler
-                      step={step()}
-                      hint={zoomHint()}
-                      fit={props.unified ? smartZoom : undefined}
-                      lens={props.unified ? (routeLens() ? 'Course' : mode()) : undefined}
-                      zoom={(direction, repeat) => view?.zoom(direction, repeat)}
-                      seek={(index) => view?.zoomStop(index)}
-                    />
+                    <Show
+                      when={step().admiral}
+                      fallback={
+                        <ZoomRuler
+                          step={step()}
+                          hint={zoomHint()}
+                          fit={props.unified ? smartZoom : undefined}
+                          lens={props.unified ? (routeLens() ? 'Course' : mode()) : undefined}
+                          zoom={(direction, repeat) => view?.zoom(direction, repeat)}
+                          seek={(index) => view?.zoomStop(index)}
+                        />
+                      }
+                    >
+                      {(reading) => (
+                        <AdmiralRuler
+                          scale={reading()}
+                          fit={smartZoom}
+                          next={step().nextFit?.name}
+                          seek={(position) => view?.zoomStop(position)}
+                          step={(direction, repeat) => view?.zoom(direction, repeat)}
+                        />
+                      )}
+                    </Show>
                   )}
                 </Show>
                 <For
@@ -2844,7 +2912,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   class="sn-formation"
                   title="Zoom to formation"
                   aria-label="Zoom to formation"
-                  onClick={() => view?.fitRange(FORMATION_FIT)}
+                  onClick={() => view?.fitRange(props.admiral ? 4 : FORMATION_FIT)}
                 >
                   <Glyph name="ship" size={16} />
                 </button>
