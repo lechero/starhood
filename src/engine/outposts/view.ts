@@ -8,7 +8,7 @@ import { planet } from '../ship-worlds';
 import { createSky } from '../sky';
 import { makeGlowTexture } from '../textures';
 import type { InteriorFrame } from '../aurora/interior/view';
-import type { DeckStatus } from '../ship-ports';
+import type { ModelSky } from '../ship-ports';
 import { inOrbit, type Site } from './catalog';
 import { disposeModel } from './parts';
 import { buildSite } from './model';
@@ -21,7 +21,7 @@ export function outpostView(
     site: Site;
     shot: number;
     time: number;
-    status: DeckStatus;
+    status: ModelSky;
     flight?: { fleet: Fleet; id: Petrel; hold: boolean; secured: boolean };
   },
   cameras: (names: string[]) => void,

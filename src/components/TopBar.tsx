@@ -31,9 +31,17 @@ export function TopBar() {
           href={paths()}
           class="sh-link"
           aria-current={
-            !['/systems', '/ship', '/vessel', '/admiral', '/game', '/command', '/economy', '/living'].includes(
-              location.pathname,
-            )
+            ![
+              '/systems',
+              '/ship',
+              '/vessel',
+              '/admiral',
+              '/encyclopedia',
+              '/game',
+              '/command',
+              '/economy',
+              '/living',
+            ].includes(location.pathname)
               ? 'page'
               : undefined
           }
@@ -69,6 +77,16 @@ export function TopBar() {
             <Glyph name="flag" /> <span>Admiral</span>
           </a>
         </Show>
+        <a
+          href={paths.encyclopedia()}
+          class="sh-link sh-book-link"
+          aria-label="Encyclopedia"
+          title="Encyclopedia"
+          aria-current={location.pathname === '/encyclopedia' ? 'page' : undefined}
+        >
+          <Glyph name="book" />
+          <span>Encyclopedia</span>
+        </a>
         <a
           href={paths.game()}
           class="sh-link sh-game-link"

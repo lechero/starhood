@@ -166,4 +166,5 @@ export class OrbitalPorts {
   }
 }
 
+export type ModelSky = Pick<DeckStatus, 'jd' | 'reference'> & { bodies: Pick<DeckStatus['bodies'][number], 'body'>[] };
 export type DeckStatus = ReturnType<OrbitalPorts['snapshot']> & { docks?: DockAssignments; berth?: Port };

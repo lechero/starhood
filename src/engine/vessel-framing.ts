@@ -71,6 +71,7 @@ export function vesselFraming() {
       focal: number;
       span: number;
       battle?: BattleLayer;
+      hullLength?: number;
     },
   ) {
     const { battle, dt, radius, shipEdge, zoom, fit, km, proximity, blend, focal, span } = options;
@@ -107,7 +108,8 @@ export function vesselFraming() {
         pivot.lerp(centre, pull);
       }
     }
-    const perKm = (2 * focal * 1000 * sceneUnitsPerMetre) / span;
+    const hullScale = options.hullLength ? (236 * metresPerUnit) / options.hullLength : 1;
+    const perKm = (2 * focal * 1000 * sceneUnitsPerMetre * hullScale) / span;
     const distance = mixScale(close, localDolly(km, edge, perKm), proximity);
     if (selected !== focus) {
       start.copy(previous);
