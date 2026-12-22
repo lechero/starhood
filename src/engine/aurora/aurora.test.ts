@@ -50,6 +50,7 @@ import {
 } from './sortie';
 import { explorerGeometry, explorerSymbol, muzzles, turrets } from './fittings';
 import { HullBuilder } from './mesh';
+import { hullNumber, letterHeight, lettering, registry } from './paint';
 import { driveOffsets, launchTubes, metresPerUnit, plating, section, sides, skin } from './shell';
 
 it('keeps the Explorer silhouette and scale across the flight and chart meshes', () => {
@@ -183,9 +184,46 @@ it('opens the four lane doors before release and closes them behind the departin
   material.dispose();
 });
 
+it('letters the registry and the hull number on clear crown plating', () => {
+  expect(registry).toBe('UES-AURORA-CV-01');
+  expect(registry.endsWith(hullNumber)).toBe(true);
+  const hull = explorerGeometry(),
+    at = hull.attributes.position;
+  const runs = [
+    [lettering.registry, registry.length],
+    [lettering.number, hullNumber.length],
+  ] as const;
+  // The registry lies abaft the waist and the number ahead of it.
+  expect(lettering.registry.x + lettering.registry.length / 2).toBeLessThan(0);
+  expect(lettering.number.x - lettering.number.length / 2).toBeGreaterThan(0);
+  for (const [run, letters] of runs) {
+    const half = letterHeight(run, letters) / 2,
+      aft = run.x - run.length / 2,
+      fore = run.x + run.length / 2;
+    // The crown is painted and the keel under it is not.
+    for (const x of [aft, run.x, fore])
+      for (const y of [run.y - half, run.y + half]) {
+        expect(plating(x, y)).toBeGreaterThan(run.above + 1);
+        expect(plating(x, y, true)).toBeLessThan(run.above - 1);
+      }
+    // No fitting stands in the run: all that is there is plating.
+    let plates = 0;
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i),
+        y = Math.abs(at.getY(i)),
+        z = at.getZ(i);
+      if (x < aft || x > fore || Math.abs(y - run.y) > half || z < run.above) continue;
+      expect(Math.abs(z - plating(x, y))).toBeLessThan(0.05);
+      plates++;
+    }
+    expect(plates).toBeGreaterThan(0);
+  }
+  hull.dispose();
+});
+
 it('closes the fighter bays under the foredeck and opens a lift shaft down to B deck on each side', () => {
   const bare = new HullBuilder();
-  skin(bare, false, false);
+  skin(bare);
   const armor = new Mesh(bare.geometry(), new MeshBasicMaterial({ side: DoubleSide }));
   const deck = makeFlightDeck(new ShaderMaterial({ side: DoubleSide }), new Texture());
   deck.update(initialFlights(), 1);

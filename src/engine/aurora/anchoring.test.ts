@@ -53,7 +53,7 @@ class Survey extends HullBuilder {
 // for the distance to the plating.
 function armor() {
   const b = new HullBuilder();
-  skin(b, false, false);
+  skin(b);
   const mesh = b.geometry();
   const at = (i: number) => new Vector3().fromBufferAttribute(mesh.attributes.position, i);
   const plan = new Map<string, Triangle[]>(),

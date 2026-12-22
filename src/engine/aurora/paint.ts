@@ -1,25 +1,35 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
 
-// Project the registry onto the curved, sloping armor on both shoulders.
+// The registry in full, and the hull number that ends it.
+export const registry = 'UES-AURORA-CV-01',
+  hullNumber = 'CV-01';
+// Where the lettering lies on the crown plating, in hull units: the middle
+// of each run, how far off the centreline it stands and how long it is. The
+// registry runs along each aft shoulder, between the forward torpedo tubes
+// and the aft ones. The hull number stands alone on each shoulder of the
+// forebody, outboard of the recovery lifts. Neither is on the drawings: the
+// places are ours. Paint takes only above the given height, so the keel
+// under each run stays bare.
+export const lettering = {
+  registry: { x: -68, y: 27.6, length: 54, above: 4 },
+  number: { x: 58, y: 20, length: 9.5, above: 0 },
+};
+// One cell a letter, twice as tall as it is wide.
+const cell = 128,
+  tall = 2;
+export const letterHeight = (run: { length: number }, letters: number) => (run.length / letters) * tall;
+
+// Pale stencil lettering with no backing plate. Equal cells let the shader
+// take the hull number from the end of the same row.
 export function registryPaint() {
   const page = document.createElement('canvas');
-  page.width = 1024;
-  page.height = 128;
+  page.width = cell * registry.length;
+  page.height = cell * tall;
   const ctx = page.getContext('2d')!;
-  ctx.fillStyle = '#13233b';
-  ctx.font = '900 110px sans-serif';
+  ctx.fillStyle = '#e3e9f0';
+  ctx.font = '800 190px "Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif';
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('A U R O R A', 429, 70, 600);
-  ctx.fillRect(762, 20, 244, 89);
-  ctx.fillStyle = '#e3edfa';
-  ctx.font = 'bold 73px monospace';
-  ctx.fillText('CV-01', 884, 68);
-  ctx.transform(1, 0, -0.31, 1, 39, 0);
-  for (let i = 0; i < 3; i++) {
-    ctx.fillStyle = i === 0 ? '#eb8b24' : '#13233b';
-    ctx.fillRect(6 + 30 * i, 20, 21, 89);
-  }
+  for (const [i, letter] of [...registry].entries()) ctx.fillText(letter, cell * (i + 0.5), 196, cell - 16);
   const texture = new CanvasTexture(page);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 4;

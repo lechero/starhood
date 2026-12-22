@@ -51,7 +51,7 @@ export const plating = (x: number, y: number, under = false) => between(x, (rib)
 export const breadth = (x: number, z: number) => between(x, (rib) => halfBeam(rib, z));
 
 // Pass livery = false for the armor alone, without painted panels.
-export function skin(b: HullBuilder, symbol = false, livery = !symbol) {
+export function skin(b: HullBuilder, symbol = false) {
   const xs = symbol ? marker.map((i) => stations[i][0]) : ribs;
   const frames = xs.map((x) => section(x));
   for (const s of sides) {
@@ -76,7 +76,6 @@ export function skin(b: HullBuilder, symbol = false, livery = !symbol) {
         );
     }
   }
-  void livery;
 }
 
 // The crown band of one side, crown to shoulder at every frame, with the

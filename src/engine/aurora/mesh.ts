@@ -7,6 +7,7 @@ import {
   ShaderMaterial,
   type Texture,
 } from 'three';
+import { hullNumber, letterHeight, lettering, registry as registryText } from './paint';
 import { plantLights, powerUniforms } from './power-lights';
 import type { Vec3 } from '../../lib/astro/kepler';
 
@@ -157,6 +158,22 @@ export class HullBuilder {
   }
 }
 
+// The registry texture is one row of equal cells. The aft run takes all of
+// it and the forebody run only the hull number at its end.
+const f = (n: number) => n.toFixed(4);
+const run = lettering.registry,
+  number = lettering.number,
+  tail = hullNumber.length / registryText.length;
+const letters = `
+        float side=sign(local.y),off=abs(local.y);
+        vec2 aft=vec2(.5-(local.x-(${f(run.x)}))*side/${f(run.length)},.5+(${f(run.y)}-off)/${f(letterHeight(run, registryText.length))});
+        vec2 fore=vec2(.5-(local.x-(${f(number.x)}))*side/${f(number.length)},.5+(${f(number.y)}-off)/${f(letterHeight(number, hullNumber.length))});
+        bool forward=local.x>0.;
+        vec2 at=forward?fore:aft;
+        vec2 uv=forward?vec2(${f(1 - tail)}+fore.x*${f(tail)},fore.y):aft;
+        // Only the crown plating carries paint, not the keel below it.
+        float on=step(0.,at.x)*step(at.x,1.)*step(0.,at.y)*step(at.y,1.)*step(forward?${f(number.above)}:${f(run.above)},local.z);`;
+
 // Cool bounce from below and a grazing warm key. The panel pattern stays
 // fixed on the ship, fading out as the chart pulls away.
 export function auroraMaterial(registry?: Texture, cutaway = false) {
@@ -257,9 +274,10 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
         panel=mix(panel,1.,step(.5,emissive));
         vec3 base=paint;
         #ifdef SHOW_REGISTRY
-        vec2 uv=vec2(-(local.x+70.)*sign(local.y),20.9-abs(local.y));
-        vec4 number=texture2D(registry,uv/vec2(37.,5.6)+.5);
-        base=mix(paint,number.rgb,number.a*step(9.,local.z)*step(17.6,abs(local.y)));
+        // UES-AURORA-CV-01 along each aft shoulder and the hull number on
+        // each shoulder of the forebody, both read from outboard.${letters}
+        vec4 number=texture2D(registry,uv);
+        base=mix(paint,number.rgb,number.a*on);
         #endif
         float metal=smoothstep(.03,.32,paint.r+paint.g);
         vec3 rgb=base*light*panel;
