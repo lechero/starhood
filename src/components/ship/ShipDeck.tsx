@@ -1907,7 +1907,13 @@ export function ShipDeck(props: { unified?: boolean }) {
                   title="Choose docking berth"
                   onClick={() => inspect(site(), 'Yard', true)}
                 >
-                  {site().name} · {berthNames[dockAt(site())]} <Glyph name="down" size={12} />
+                  <span class="sd-berth">
+                    <span>{site().name}</span>
+                    <span>
+                      <span class="sd-berth-dot"> · </span>
+                      {berthNames[dockAt(site())]} <Glyph name="down" size={12} />
+                    </span>
+                  </span>
                 </button>
               )}
             </Show>
