@@ -29,8 +29,16 @@ export const canonGuns: Record<'defender' | 'intrepid' | 'cruiser', Vec3[]> = {
   cruiser: [[188, 0, 16.6], ...pair(-30, 0, 31.4, 71)],
 };
 const canonSize = { defender: 5.2, intrepid: 5.4, cruiser: 4.6 };
-export const avendahlBow = pair(115, 0, 16, 13);
-export const avendahlSize = 6.3;
+// Avendahl's four twin batteries, each pivot at barrel height. The first two
+// face the bow above and below the hull. The other two cover the stern.
+export const citadelGuns: Vec3[] = [
+  [133.6, 0, 53.2],
+  [72, 0, -62.4],
+  [-104.8, 0, 65.2],
+  [-65.6, 0, -61.6],
+];
+export const citadelReach = 49;
+export const citadelSpacing = 5.3;
 export const cannonReach = 2.62;
 export const platformRails = pair(200.8, 0, 0, 11);
 
@@ -148,7 +156,7 @@ export const arsenal: Record<ArmedHull, Profile> = {
     size: 0.88,
   },
   avendahl: {
-    name: 'Forward plasma cannons',
+    name: 'Bow plasma batteries',
     bolt: 'plasma',
     color: 0x42caff,
     cycle: 1.28,
@@ -179,9 +187,7 @@ export function portsFor(hull: ArmedHull) {
     ).flat();
   let points: Vec3[];
   if (hull === 'avendahl') {
-    points = avendahlBow.flatMap(([x, y, z]) =>
-      pair(x + cannonReach * avendahlSize, y, z + 0.6 * avendahlSize, 0.33 * avendahlSize),
-    );
+    points = citadelGuns.slice(0, 2).flatMap(([x, y, z]) => pair(x + citadelReach, y, z, citadelSpacing));
   } else if (hull === 'vigil' || hull === 'wayfarer') {
     points = frigateBows[hull].flatMap(([x, y, z]) => pair(x + frigateReach, y, z + 9, 3.1));
   } else if (hull === 'defender' || hull === 'intrepid' || hull === 'cruiser') {

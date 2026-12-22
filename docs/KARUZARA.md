@@ -36,7 +36,7 @@ Choose **Weapons** on any armed ship in the fleet list. The FTL scout and Karuza
 | Eagle and Corinari | Paired railguns and strike pods |
 | Takaran and Falcon | Paired plasma cannons and four pulse guns |
 | Vigil and Wayfarer | Forward point defense and two escort batteries |
-| Avendahl | Two forward twin plasma mounts |
+| Avendahl | Two twin plasma batteries at the bow, above and below the hull |
 | Ton-Emora | Sixteen rails firing around eight arms |
 | Defender and Intrepid | Two twin rail mounts at the waist |
 | Takaran cruiser | One twin plasma mount on the bow and two on the sponsons |

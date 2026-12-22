@@ -53,22 +53,9 @@ function symbol(hull: Hull) {
     const rings = stations.filter((_, i) => i % 4 === 0).map(ring);
     b.loft(rings, hull === 'intrepid' ? 0xb9c3d3 : 0xe6eef9);
     if (hull === 'cruiser') for (const x of [5, -12]) b.box(x, 0, 0, x > 0 ? 5 : 3, 13.6, 5.4, 0x2c5cc4, 0.5);
+    if (hull === 'avendahl') for (const x of [13.8, -16.3]) b.box(x, 0, 0, x > 0 ? 7.4 : 2.6, 14, 4.6, 0x2c5cc4, 0.5);
     if (hull === 'scout') for (const x of [-3, -7.4, -11.8, -16]) b.box(x, 0, 5.4, 3, 3, 1, 0x79edff, 1);
     for (const s of [-1, 1]) b.box(-20, s * 3, 0.6, 1.6, 3.6, 2.6, 0x68eaff, 2);
-  } else if (hull === 'avendahl') {
-    const section = (x: number, w: number, h: number) =>
-      [
-        [x, -w, 0],
-        [x, 0, h],
-        [x, w, 0],
-        [x, 0, -h],
-      ] as [number, number, number][];
-    b.loft([section(-19, 7, 3), section(-9, 9, 5), section(11, 5, 3), section(20, 0.8, 1)], 0xdfedff);
-    for (const s of [-1, 1]) {
-      b.box(-20, s * 5, 0, 3, 7, 5, 0x68eaff, 2);
-      b.box(-7, s * 7, 2, 19, 3, 2, 0x257aac);
-    }
-    b.box(-2, 0, 4, 25, 2.4, 1.3, 0xffc364, 0.78);
   } else {
     b.lathe(
       0,
