@@ -11,7 +11,9 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { Flights } from '../sortie';
+import { thrustPorts } from '../fittings';
 import { illuminate } from '../power-lights';
+import { metresPerUnit, section } from '../shell';
 import { roomSystem, seatSystem } from '../systems';
 import type { SystemId } from '../../../lib/flight/aurora/manifest';
 import { subdivideStops, ZoomGesture, zoomHint, type ZoomHint } from '../../ship-zoom';
@@ -19,11 +21,11 @@ import { OrbitInput } from '../../camera';
 import { shipOrbit } from '../../ship-transit';
 import { makeGlowTexture } from '../../textures';
 import { createSky } from '../../sky';
-import { bridgeModel } from './bridge';
+import { bridgeModel, cabinLift } from './bridge';
 import { cutaway } from './cutaway';
-import { engineHall } from './engineering';
-import { decks, stations, engineSpaces, isHighBay, roomFloor } from './layout';
-import { cabinMaterial, deckPlan, deckSlice } from './rooms';
+import { cores, engineHall, hall } from './engineering';
+import { decks, stations, engineSpaces, hangar, isHighBay, roomFloor, well } from './layout';
+import { cabinMaterial, crownDeck, deckPlan, deckSlice } from './rooms';
 import {
   bridgeIndex,
   closer,
@@ -53,6 +55,23 @@ type State = {
   highlight?: number;
 };
 
+// A deck plan shows the hull from its own level down, so frame the run of
+// keel that lies below it. Only the lowest decks are shorter than the ship.
+const reach = decks.map((d) => {
+  const frames = Array.from({ length: 237 }, (_, n) => n - 118).filter((x) => section(x).bottom < d.z);
+  return { aft: frames[0], fore: frames.at(-1)! };
+});
+// The plant from the thrust ports to the forward end of the reactor hall,
+// and the height of a core from G deck to its dome.
+const plantMid = (Math.min(...thrustPorts.map((port) => port.x)) + hall.fore) / 2,
+  wellMid = (well.aft + well.fore) / 2,
+  hallFloor = decks[engineSpaces[0].deck].z;
+const crownOf = (name: string) => cores.find((core) => core.room.name === name)?.crown ?? 0;
+// Abaft the crown deck the main hangar lies open under an A deck plan.
+const hangarWell = { aft: hangar.aft, fore: Math.min(hangar.fore, crownDeck.aft), half: hangar.half };
+const hangarMid = (hangarWell.aft + hangarWell.fore) / 2,
+  hangarRoom = findRoom('Main hangar');
+
 const seated = (f: InteriorFocus) => f.level === 'station' || f.level === 'bridge';
 const berth = (f: InteriorFocus) => (f.level === 'room' ? decks[f.deck].rooms[f.room] : undefined);
 const inBay = (f: InteriorFocus) => {
@@ -80,14 +99,17 @@ export function interiorView(
     plant = engineHall(dot),
     bridge = bridgeModel(wake);
   bridge.root.rotation.z = -Math.PI / 2;
-  bridge.root.position.set(decks[0].rooms[bridgeIndex].x, 0, 9.37);
-  bridge.root.scale.setScalar(1.23);
+  // The bridge is modelled in metres and stands at true size on the floor
+  // of its citadel.
+  bridge.root.position.set(decks[0].rooms[bridgeIndex].x, 0, decks[0].z + cabinLift);
+  bridge.root.scale.setScalar(1 / metresPerUnit);
   bridge.root.updateMatrixWorld();
   scene.add(sky.group, vessel.root, plant.root, bridge.root);
   const picker = new Raycaster(),
     cursor = new Vector2(),
     point = new Vector3(),
-    floor = new Plane(new Vector3(0, 0, 1), 0);
+    floor = new Plane(new Vector3(0, 0, 1), 0),
+    flightLevel = new Plane(new Vector3(0, 0, 1), -decks[1].z);
   const input = new OrbitInput(canvas, wake);
   input.minPolar = 0;
   const gesture = new ZoomGesture();
@@ -204,7 +226,7 @@ export function interiorView(
       const part = engineSpaces[i];
       return part ? { level: 'room', deck: part.deck, room: part.index } : undefined;
     }
-    if (f.level === 'deck' && i !== undefined && i < 0) return i === -1 ? engineering : findRoom('Main hangar');
+    if (f.level === 'deck' && i !== undefined && i < 0) return i === -1 ? engineering : hangarRoom;
     return closer(f, i);
   }
   function pick(e: MouseEvent) {
@@ -235,8 +257,16 @@ export function interiorView(
       const d = decks[focus.deck];
       const i = d.rooms.findIndex((r) => Math.abs(point.x - r.x) < r.w / 2 && Math.abs(point.y - r.y) < r.h / 2);
       if (i >= 0) return i;
-      if (focus.deck < 7 && point.x >= -88 && point.x <= -55 && Math.abs(point.y) < 16) return -1;
-      if (focus.deck <= 2 && point.x > 11 && point.x < 53 && Math.abs(point.y) < 9.5) return -2;
+      if (focus.deck < 7 && point.x >= well.aft && point.x <= well.fore && Math.abs(point.y) < well.half) return -1;
+      // The hangar floor is a deck below an A deck plan, so find it there.
+      if (
+        focus.deck === 0 &&
+        picker.ray.intersectPlane(flightLevel, point) &&
+        point.x > hangarWell.aft &&
+        point.x < hangarWell.fore &&
+        Math.abs(point.y) < hangarWell.half
+      )
+        return -2;
     }
     if (engineeringSpace(focus)) {
       const hit = picker
@@ -328,9 +358,10 @@ export function interiorView(
       pivot.set(0, 0, 0);
       let span: number;
       if (full || deck !== undefined) {
-        const keel = deck === 7 ? 200 : deck === 0 ? 233 : 257;
+        const { aft, fore } = deck === undefined ? { aft: -118, fore: 118 } : reach[deck];
+        const keel = (fore - aft) * 1.09;
         if (full) pivot.x = -9;
-        if (deck !== undefined) pivot.set(deck === 7 ? -28 : deck === 0 ? -8 : 0, 0, decks[deck].z);
+        if (deck !== undefined) pivot.set((aft + fore) / 2, 0, decks[deck].z);
         const turn = Math.abs(Math.sin(azimuth));
         span = Math.max((full ? 133 : 100) + turn * turn * 115, (keel * 1.1) / aspect);
       } else if (f.level === 'bridge') {
@@ -339,12 +370,14 @@ export function interiorView(
       } else if (engine) {
         const { x, y, name, fitting } = engine.room;
         const overview = name === 'Main engineering';
-        pivot.set(overview ? -81 : x, overview ? 0 : y, overview ? 2 : fitting === 'reactor' ? 4 : 0);
+        const core = fitting === 'reactor' ? (hallFloor + crownOf(name)) / 2 : 0;
+        pivot.set(overview ? plantMid : x, overview ? 0 : y, overview ? 2 : core);
         span = overview ? Math.max(82, 110 / aspect) : Math.max(43, 45 / aspect);
       } else if (gallery && room) {
+        // A bay stands on B deck, or on the apron plate outside the locks.
         const high = isHighBay(room);
-        pivot.set(high && room.name === 'Main hangar' ? 38 : room.x, room.y, high ? 6.5 : 7.7);
-        span = high ? Math.max(30, 40 / aspect) : Math.max(28, 46 / aspect);
+        pivot.set(room.x, room.y, roomFloor(decks[f.deck], room) + (high ? 0.6 : 1.1));
+        span = Math.max(room.h + room.w * 0.5 + 8, (room.w + room.h * 0.6 + 8) / aspect);
       } else if (room) {
         pivot.set(room.x, room.y, decks[f.deck].z + 0.87);
         span = Math.max(room.h + room.w * 0.61 + 5, (room.w + room.h * 0.72 + 4) / aspect);
@@ -375,12 +408,14 @@ export function interiorView(
     if (vessel.root.visible) {
       if (state.data.grid) illuminate(vessel.hull.material, state.data.grid);
       vessel.show(deck ?? previousSection, open, gallery && !enteringHull);
+      vessel.equip(state.data.grid?.wing ?? 'eagle');
       vessel.craft.update(state.flights, 0, state.data.grid?.wing);
     }
     plant.root.visible = open || (!!engine && previousSection === undefined);
     if (plant.root.visible) {
       const close = engine && engine.room.name !== 'Main engineering';
-      const cutSide = close && Math.abs(camera.position.y) > 20 ? Math.sign(camera.position.y) : 0;
+      // Outside a maintenance gallery, lift that wall out of the way.
+      const cutSide = close && Math.abs(camera.position.y) > hall.half - 0.8 ? Math.sign(camera.position.y) : 0;
       plant.update(dt, state.data.drive, reduced, cutSide, state.data.grid);
     }
     bridge.root.visible = open || seated(f) || deck === 0;
@@ -476,7 +511,7 @@ export function interiorView(
           i,
           r.x,
           r.y,
-          core ? 17.4 : 4,
+          core ? crownOf(r.name) + 0.4 : 4.5,
           compact ? r.name.replace('Reactor ', 'R').replace('Drive ', 'D') : r.name,
           condition(roomSystem.get(r.name)!, core ? 0x74e9ff : 0xffbc66),
           core ? (r.y > 0 ? -36 : 25) : 26,
@@ -485,23 +520,28 @@ export function interiorView(
       }
     } else if (f.level === 'deck') {
       const d = decks[f.deck],
-        main = f.deck === 0 ? bridgeIndex : -1;
-      if (f.deck < 6) label(-1, -71.5, 0, d.z + 1, 'Reactor wells', 0x66e8ff, 0, true);
-      if (f.deck === 0 || f.deck === 2) label(-2, 42, 0, 9, 'Hangar • A–C', 0xffbe61, 0, true);
-      const rooms = d.rooms
-        .map((r, i) => ({ r, i, rank: i === selected ? 1e6 : i === main ? 1e5 : r.w * r.h }))
-        .sort((a, b) => b.rank - a.rank);
-      for (const { r, i } of rooms)
+        main = f.deck === 0 ? bridgeIndex : f.deck === hangarRoom.deck ? hangarRoom.room : -1;
+      // A fighter bay carries its tag over the outer row of stands, clear of
+      // the hangar between the two.
+      const tag = (r: (typeof d.rooms)[number], i: number) =>
         label(
           i,
           r.x,
-          r.y,
+          r.fitting === 'fighter' ? r.y + (Math.sign(r.y) * r.h) / 4 : r.y,
           roomFloor(d, r) + 1.55,
           r.name,
           condition(roomSystem.get(r.name)!, d.color),
           0,
           i === main || i === selected,
         );
+      // The room in hand and the principal room of the deck keep their tags
+      // ahead of the wells that open below it.
+      const first = [selected, main].filter((i, n, list) => i !== undefined && i >= 0 && list.indexOf(i) === n) as number[];
+      for (const i of first) tag(d.rooms[i], i);
+      if (f.deck < 6) label(-1, wellMid, 0, d.z + 1, 'Reactor wells', 0x66e8ff, 0, true);
+      if (f.deck === 0) label(-2, hangarMid, 0, decks[1].z + 1, 'Hangar • B deck', 0xffbe61, 34, true);
+      const rooms = d.rooms.map((r, i) => ({ r, i })).sort((a, b) => b.r.w * b.r.h - a.r.w * a.r.h);
+      for (const { r, i } of rooms) if (!first.includes(i)) tag(r, i);
     } else if (f.level === 'bridge') {
       const list = stations
         .map((st, i) => ({ i, st }))

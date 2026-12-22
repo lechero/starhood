@@ -14,13 +14,13 @@ import type { Vec3 } from '../../../lib/astro/kepler';
 import { black, slate, gold, steel, ice, pearl, bronze, navy, silver, auroraMaterial, HullBuilder } from '../mesh';
 import {
   apron,
-  apronY,
   bay,
   deckScale,
   fighterPadZ,
   launchTubes,
   lift,
   liftTop,
+  locks,
   slot,
   standPitch,
   standRows,
@@ -32,7 +32,7 @@ import { registryPaint } from '../paint';
 import { explorerGeometry, hangars } from '../fittings';
 import { halfBeam, plating, section, sides } from '../shell';
 import { cabinMaterial } from './rooms';
-import { citadel, decks, driveBank, hangar, island, lockWidths } from './layout';
+import { citadel, decks, driveBank, hangar, island } from './layout';
 
 // The flight level is B deck. The hangar is 27 m high under the crown deck.
 const deck = decks[1].z,
@@ -40,8 +40,6 @@ const deck = decks[1].z,
 // Bay walls are drawn as low kerbs so the stands show over them.
 const kerb = 1;
 const plate = 0x152637;
-// The three locks, starboard to port, and the height of each door.
-export const locks = [-apronY, 0, apronY].map((y, n) => ({ y, w: lockWidths[n], h: n === 1 ? 2.7 : 2.1 }));
 // The stands that keep their fighter. The flight deck flies the rest.
 export const berths = stands.filter((s) => !s.flying);
 
@@ -185,6 +183,10 @@ export function highBay() {
   return b.geometry();
 }
 
+// The same hinge and fold as an Eagle rigged with its wings up.
+export const wingFold = sides.map((s) =>
+  new Matrix4().makeTranslation(0, s * 3, 0).multiply(new Matrix4().makeRotationX(s * 1.13)),
+);
 // One folded airframe drawn on every stand that keeps its fighter.
 export function parkedWing(material: Material) {
   const root = new Group();
@@ -193,8 +195,6 @@ export function parkedWing(material: Material) {
   const body = new InstancedMesh(parts.bodies.eagle, material, count),
     gear = new InstancedMesh(parts.struts, material, count),
     wings = parts.wings.map((panel) => new InstancedMesh(panel, material, count));
-  // The same hinge and fold as an Eagle rigged with its wings up.
-  const fold = sides.map((s) => new Matrix4().makeTranslation(0, s * 3, 0).multiply(new Matrix4().makeRotationX(s * 1.13)));
   root.add(body, gear, ...wings);
   const stand = new Matrix4(),
     panel = new Matrix4(),
@@ -211,7 +211,7 @@ export function parkedWing(material: Material) {
       stand.compose(at.set(x, y, fighterPadZ(type)), level, size.setScalar(deckScale(type)));
       body.setMatrixAt(i, stand);
       gear.setMatrixAt(i, stand);
-      for (const [j, mesh] of wings.entries()) mesh.setMatrixAt(i, panel.multiplyMatrices(stand, fold[j]));
+      for (const [j, mesh] of wings.entries()) mesh.setMatrixAt(i, panel.multiplyMatrices(stand, wingFold[j]));
     }
     for (const mesh of [body, gear, ...wings]) {
       mesh.instanceMatrix.needsUpdate = true;

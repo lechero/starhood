@@ -1,4 +1,5 @@
 import type { Wing } from '../../lib/flight/aurora/grid';
+import { drawn, units } from './canon';
 import { metresPerUnit, surface } from './profile';
 
 // Nose to tail, excluding exhaust. The fleet inspector and the carrier
@@ -18,6 +19,14 @@ export const petrelFeet = 1.868;
 export const apron = { aft: 25.6, fore: 40.45, half: 5.9 };
 export const apronX = 33;
 export const apronY = 3.6;
+// The three spacecraft locks between the apron and the main hangar,
+// starboard to port: 14, 20 and 14 m wide on the B deck sheet. The side
+// pair stand at the apron stands. Door heights are ours.
+export const locks = [-apronY, 0, apronY].map((y, n) => ({
+  y,
+  w: units(drawn.bDeck.airlocks[n]),
+  h: n === 1 ? 2.7 : 2.1,
+}));
 // The fighter bays are closed. Eight Eagles stand on the inner row.
 export const bay = { aft: 40.8, fore: 80, inner: 6.5, outer: 16.3 };
 // Each bay has twenty stands in two rows of ten, forty in all. The eight

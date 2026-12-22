@@ -82,8 +82,6 @@ const space = (x: number, y: number, w: number, h: number, [name, fitting, purpo
 const [hangarLength, hangarWidth] = drawn.bDeck.mainHangar.map(units);
 const bulkhead = placed(fixtures.hangarBulkhead).x;
 export const hangar = { aft: bulkhead - hangarLength, fore: bulkhead, half: hangarWidth / 2 };
-// Lock widths, starboard to port. The side pair stand at the apron stands.
-export const lockWidths = drawn.bDeck.airlocks.map(units);
 const [citadelLength, citadelWidth] = drawn.aDeck.citadel.map(units);
 export const citadel = { x: placed(fixtures.bridge).x, length: citadelLength, width: citadelWidth };
 // A deck forward is one short island: 8 m ahead of the citadel, 31 m abaft.

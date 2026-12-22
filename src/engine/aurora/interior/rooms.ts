@@ -54,7 +54,7 @@ export function cabinMaterial(plant = false, ceiling?: number) {
 
 // A deck forward is the short island around the citadel, run aft over the
 // hangar as far as the missile cells. The recovery lifts pass either side.
-const crownDeck = { aft: 63, fore: 87.5, half: bay.inner - 0.2 };
+export const crownDeck = { aft: 63, fore: 87.5, half: bay.inner - 0.2 };
 const stairs = { x: well.fore + 3, y: 14.8 };
 const within = (x: number, zone: { aft: number; fore: number }) => x >= zone.aft && x < zone.fore;
 

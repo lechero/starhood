@@ -99,6 +99,7 @@ import { securedFlights, type Flights } from './aurora/sortie';
 import { illuminate } from './aurora/power-lights';
 import type { Distribution } from '../lib/flight/aurora/grid';
 import { makeAurora } from './aurora';
+import { apron, liftTop, slot } from './aurora/airframes';
 import { flightTracks } from './aurora/flight-tracks';
 import { metresPerUnit } from './aurora/shell';
 import { createSky } from './sky';
@@ -1279,17 +1280,18 @@ export function shipView(
           .applyQuaternion(berthing);
         camera.position.addScaledVector(deckCenter, (1 - proximity) / 360);
       }
-      // Slide the orbit pivot to B deck for inspection. Dolly back to
-      // the centre of mass as the pilot zooms out or recentres.
+      // Slide the orbit pivot to the flight deck for inspection. Dolly back
+      // to the centre of mass as the pilot zooms out or recentres.
       if (inspectingBays && input.distance >= 0.96 && input.requestedDistance >= 0.96) inspectingBays = false;
       if (inspectingBays) {
         const amount = smooth(Math.max(0, Math.min(1, (0.96 - distance) / 0.44)));
-        // Fill the clear frame with both alleys. Pull back for a grazing
-        // angle so orbiting through the stern never clips the camera.
+        // Fill the clear frame from the apron to the lane doors. Pull back
+        // for a grazing angle so orbiting through the stern never clips the
+        // camera.
         const span = Math.max((92 * h) / fh, (100 * h) / fw);
         const limit = 178 - 86 * smooth(Math.min(1, Math.abs(Math.cos(polar)) / 0.38));
         camera.position.setLength(mixScale(r, Math.max(span, limit) / 360, amount));
-        deckCenter.set(42, 0, 7).applyQuaternion(ship.quaternion);
+        deckCenter.set((apron.aft + slot.fore) / 2, 0, liftTop / 2).applyQuaternion(ship.quaternion);
         camera.position.addScaledVector(deckCenter, amount / 360);
       }
       let trackingCraft = false;

@@ -220,7 +220,10 @@ function screen(wake: () => void) {
   };
 }
 
-function bridgeShell() {
+// The cabin is modelled in metres. In the hull it stands at true size on the
+// citadel floor, this far above A deck in hull units.
+export const cabinLift = 0.26;
+export function bridgeShell() {
   const b = new HullBuilder();
   // Bezel for the tactical globe between helm and the forward wall.
   for (const [z, r, h, tone, glow] of [
@@ -351,7 +354,7 @@ function bridgeShell() {
 }
 
 // A separate cap lets us open up the bridge in plan view.
-function overhead() {
+export function overhead() {
   const b = new HullBuilder();
   b.box(0, 0, 4.15, 10, 13, 0.4, black);
   b.box(0, -5.95, 2.52, 9.5, 0.18, 2.91, slate);

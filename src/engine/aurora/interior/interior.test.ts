@@ -1,14 +1,18 @@
+import { Box3 } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { J2000 } from '../../../lib/astro/constants';
 import { ShipSession } from '../../ship-session';
 import { deckLoad, initialFlights } from '../sortie';
-import { apron } from '../airframes';
-import { domes } from '../fittings';
-import { driveOffsets, halfBeam } from '../shell';
+import { apron, bay, deckScale, fighterDeck, fighterPadZ, stands } from '../airframes';
+import { drawn, fixtures, units } from '../canon';
+import { eagleParts } from '../eagles';
+import { domes, thrustPorts } from '../fittings';
+import { breadth, driveOffsets, halfBeam, metresPerUnit, plating, section } from '../shell';
+import { bridgeShell, cabinLift, overhead } from './bridge';
 import { machinery, maintenanceGallery } from './engineering';
-import { highBay } from './cutaway';
-import { decks, roomFloor, engineSpaces, stations } from './layout';
-import { choices, closer, parentOf, type InteriorFocus } from './navigation';
+import { berths, highBay, wingFold } from './cutaway';
+import { decks, roomFloor, engineSpaces, stations, well } from './layout';
+import { bridgeIndex, choices, closer, parentOf, type InteriorFocus } from './navigation';
 import { deckPlan, deckSlice } from './rooms';
 import { instruments } from './telemetry';
 
@@ -118,6 +122,99 @@ it('fits every floor in the hull and keeps the upper islands separate', () => {
   }
   expect(halfBeam(18, decks[3].z)).toBeGreaterThan(0);
 });
+it('keeps every room from A to G deck out of the reactor well', () => {
+  for (const deck of decks.slice(0, 7)) {
+    for (const r of deck.rooms) {
+      if (r.fitting === 'reactor') continue;
+      const clear = r.x + r.w / 2 <= well.aft || r.x - r.w / 2 >= well.fore || Math.abs(r.y) - r.h / 2 >= well.half;
+      expect(clear, deck.id + ' ' + r.name).toBe(true);
+    }
+  }
+});
+it('parks 32 folded Eagles on their stands inside the closed bays', () => {
+  expect(stands).toHaveLength(40);
+  expect(berths).toHaveLength(32);
+  const parts = eagleParts(),
+    frame = new Box3();
+  for (const g of [parts.bodies.eagle, parts.struts]) {
+    g.computeBoundingBox();
+    frame.union(g.boundingBox!);
+  }
+  for (const [i, panel] of parts.wings.entries()) {
+    panel.computeBoundingBox();
+    frame.union(panel.boundingBox!.clone().applyMatrix4(wingFold[i]));
+  }
+  const scale = deckScale('eagle'),
+    top = fighterPadZ('eagle') + frame.max.z * scale;
+  // The wheels stand on the plating of B deck.
+  expect(fighterPadZ('eagle') + frame.min.z * scale).toBeCloseTo(decks[1].z + fighterDeck, 6);
+  for (const { x, y } of berths) {
+    for (const dx of [frame.min.x, frame.max.x]) {
+      for (const dy of [frame.min.y, frame.max.y]) {
+        const px = x + dx * scale,
+          py = Math.abs(y + dy * scale);
+        expect(px).toBeGreaterThan(bay.aft);
+        expect(px).toBeLessThan(bay.fore);
+        expect(py).toBeGreaterThan(bay.inner);
+        expect(py).toBeLessThan(bay.outer);
+        // A clear half unit, 3 m, under the crown plating.
+        expect(plating(px, py) - top).toBeGreaterThan(0.5);
+      }
+    }
+  }
+  for (const g of [...Object.values(parts.bodies), parts.struts, ...parts.wings]) g.dispose();
+});
+it('stands the bridge at true size inside its citadel under the crown', () => {
+  const cabin = new Box3();
+  for (const g of [bridgeShell(), overhead()]) {
+    g.computeBoundingBox();
+    cabin.union(g.boundingBox!);
+    g.dispose();
+  }
+  // The cabin's long axis lies fore and aft.
+  const [length, width] = drawn.aDeck.citadel;
+  expect(cabin.max.y - cabin.min.y).toBeLessThan(length);
+  expect(cabin.max.x - cabin.min.x).toBeLessThan(width);
+  const room = decks[0].rooms[bridgeIndex];
+  expect(room.w).toBeCloseTo(units(length), 6);
+  expect(room.h).toBeCloseTo(units(width), 6);
+  const floor = decks[0].z + cabinLift;
+  expect(floor + cabin.min.z / metresPerUnit).toBeGreaterThan(decks[0].z);
+  for (const end of [cabin.min.y, cabin.max.y]) {
+    const crown = plating(room.x + end / metresPerUnit, cabin.max.x / metresPerUnit);
+    expect(crown - (floor + cabin.max.z / metresPerUnit)).toBeGreaterThan(1);
+  }
+});
+it('keeps the engineering plant inside the plating, the drive cowls and the dome collars', () => {
+  // How far a point stands proud of the bare plating: zero or less inside.
+  const proud = (x: number, y: number, z: number) => {
+    const frame = section(x);
+    if (z > frame.top) return z - frame.top;
+    if (z < frame.bottom) return frame.bottom - z;
+    const within = Math.abs(y) < frame.w ? Math.max(z - plating(x, y), plating(x, y, true) - z) : 0;
+    return Math.max(Math.abs(y) - breadth(x, z), within);
+  };
+  const cowled = (x: number, y: number, z: number) =>
+    thrustPorts.some(
+      (port) =>
+        x >= port.x - 1.3 && x <= port.x + port.length && Math.abs(y - port.y) <= port.r && Math.abs(z) <= port.half,
+    );
+  const collar = units(fixtures.domes[0].size![0]) / 2;
+  const domed = (x: number, y: number, z: number) =>
+    domes.some((dome) => Math.hypot(x - dome.x, y - dome.y) <= collar && z <= dome.z);
+  for (const g of [machinery(), maintenanceGallery(1), maintenanceGallery(-1)]) {
+    const at = g.attributes.position;
+    let outside = 0;
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i),
+        y = at.getY(i),
+        z = at.getZ(i);
+      if (!cowled(x, y, z) && !domed(x, y, z) && proud(x, y, z) > 0.05) outside++;
+    }
+    expect(outside).toBe(0);
+    g.dispose();
+  }
+});
 it('lines up engineering with all four external drive nozzles and radiation domes', () => {
   const spaces = engineSpaces.map((s) => s.room);
   expect(
@@ -157,6 +254,8 @@ it('derives bridge readings from the ship snapshot before a course is available'
   expect(t.destination).toBe('Moon');
   expect(t.metrics.course[2][1]).toBe('No plot');
   expect(t.communications[2][1]).toBe('1.00 s');
-  expect(t.metrics.wing[1][1]).toBe('4 Eagles');
-  expect(instruments(status, docked).metrics.wing[1][1]).toBe('8 Eagles');
+  // Thirty-two Eagles keep their stands. The other eight fly.
+  expect(t.metrics.wing[0][1]).toBe('4 Eagles');
+  expect(t.metrics.wing[1][1]).toBe('36 Eagles');
+  expect(instruments(status, docked).metrics.wing[1][1]).toBe('40 Eagles');
 });

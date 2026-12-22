@@ -17,7 +17,7 @@ import {
   white,
 } from './mesh';
 import { landingMark, laneDoor, liftPlatform } from './deck-markings';
-import { apron, apronDeck, apronX, apronY, launchTubes, lift, liftTop, slot } from './airframes';
+import { apron, apronDeck, apronX, launchTubes, lift, liftTop, locks, slot } from './airframes';
 import { fixtures, placed } from './canon';
 import { cells, tubes, tubeLip, tubeRadius, cellRadius, plasmaPorts } from './launchers';
 import { breadth, driveOffsets, plating, section, sides, skin } from './shell';
@@ -82,13 +82,15 @@ export const domes = sides.flatMap((side) =>
     return { x, y: side * y, z: section(x).top + 0.64, side };
   }),
 );
+// Four thrust ports in a row: the aft face of each cowl, its half width and
+// its length. The outer pair stand a little ahead, where the quarters are
+// still wide enough to carry them.
+export const thrustPorts = driveOffsets.map((y) => {
+  const inner = Math.abs(y) < 10;
+  return { y, x: inner ? -116.77 : -114.4, r: inner ? 6.95 : 5.1, length: 9, half: 2.75 };
+});
 function engineering(b: HullBuilder) {
-  // Four thrust ports in a row. The outer pair stand a little ahead, where
-  // the quarters are still wide enough to carry them.
-  for (const y of driveOffsets) {
-    const inner = Math.abs(y) < 10,
-      r = inner ? 6.95 : 5.1,
-      x = inner ? -116.77 : -114.4;
+  for (const { x, y, r } of thrustPorts) {
     b.loft([rim(x, y, 0, r * 0.95, 2.45), rim(x + 2.6, y, 0, r, 2.75), rim(x + 9, y, 0, r * 0.9, 2.6)], graphite, iron);
     b.loft([rim(x - 0.1, y, 0, r * 0.87, 2.2), rim(x - 0.6, y, 0, r * 0.82, 2)], steel, black);
     b.box(x - 0.7, y, 0, 0.2, r * 1.48, 3.5, blue, 2);
@@ -677,13 +679,9 @@ export function hangars(b: HullBuilder, flying = false) {
   const x = apron.fore,
     length = apron.fore - apron.aft;
   b.box(apronX, 0, apronDeck - 0.35, length - 0.2, 2 * apron.half - 0.2, 0.7, slate);
-  for (const [n, y] of [-apronY, 0, apronY].entries()) landingMark(b, apronX, y, apronDeck, n + 1, true);
+  for (const [n, { y }] of locks.entries()) landingMark(b, apronX, y, apronDeck, n + 1, true);
   for (let i = 0; i < 9; i++) b.box(apron.aft + 0.9, (i - 4) * 1.3, apronDeck + 0.01, 0.5, 0.7, 0.03, white, 0.7);
-  for (const [y, w, h] of [
-    [-apronY, 2.24, 2.1],
-    [0, 3.2, 2.7],
-    [apronY, 2.24, 2.1],
-  ]) {
+  for (const { y, w, h } of locks) {
     const z = apronDeck + h / 2;
     b.box(x - 0.05, y, z + 0.12, 0.5, w + 0.5, h + 0.45, steel);
     b.box(x - 0.32, y, z, 0.1, w, h, black);
