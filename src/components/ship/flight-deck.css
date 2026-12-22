@@ -187,6 +187,15 @@
   .fo-drill .fo-tally i {display:none;}
   .fo-drill .fo-instruments button {padding:0 6px;}
 }
+.fo-drill .fo-status { position:relative; isolation:isolate; }
+.fo-drill .fo-status::before {
+  content:""; position:absolute; inset:-28px -42px; z-index:-1;
+  background:radial-gradient(ellipse at 42% 52%,#010816ef 15%,#010816ba 52%,transparent 75%);
+}
+.fo-drill .fo-motion { white-space:nowrap; }
+@media(max-width:420px) {
+  .fo-drill .fo-motion { gap:8px; }
+}
 .fo-pattern { position:absolute; top:clamp(72px,calc(2.4vw + 56px),96px);left:50%;transform:translateX(-50%); }
 .fo-pattern button { min-height:28px; padding:0 12px; font-size:12px; }
 @media (max-width:760px),(max-height:510px) {

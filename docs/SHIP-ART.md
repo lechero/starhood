@@ -104,7 +104,20 @@ Open **Flight deck → Weapons drill**. The gun mounts, torpedo rooms, magazines
 - **Track** follows the working hardware or the lead round. **Range** frames the firing sector and targets. **Wide** shows the ship. Drag to orbit and scroll to zoom.
 - **Plasma** charges the two bow collars before releasing a bolt. Plasma control reserves 62 extra PU and requires cooling and fire control. **Flak** uses the quad railguns and their 56 PU surge. Each canister separates into a fan of fragments before reaching its drone. Both additions are Starhood designs. Only the starboard batteries fire at berth.
 - The tally counts a quad burst as four rounds against one shielded drone. Each point-defense round, missile or torpedo has its own target. The last impact breaks the shield. The counters and effects follow the playhead in either direction.
-- The simulator leaves live traffic, stores and hull health unchanged. It uses compressed ranges and enlarged ordnance. The hit count describes the scripted exercise.
+- The simulator leaves live traffic, stores and hull health unchanged. The firing ranges are short and the drones sit on prepared lanes. The hit count describes the exercise.
+
+### Missile and torpedo scale
+
+[Ryk Brown’s comparison of craft aboard the Explorer](https://frontierssaga.com/community/frontiers-saga-ship-designs/question-fighter-alleys/) ranks the EDF anti-ship missile above the torpedo by storage footprint. Both fall between the Falcon and the Corinari or Takaran fighters. The comparison gives relative sizes. The following dimensions are Starhood estimates. The footprint is the rectangle enclosing the entire model, including fins or casing bands.
+
+| Round | Length × span | Footprint | Launcher |
+| --- | --- | --- | --- |
+| Anti-ship missile | 36 × 16 m | 576 m² | Four dorsal cells |
+| Torpedo | 32 × 11.5 m | 368 m² | Four forward and two aft tubes |
+
+The same 1,477 m hull scale applies throughout launch, flight and incoming shield drills. **Track** follows the lead round from a common camera distance. **Range** and **Wide** draw short histories and position markers so you can follow the coast after the motor cuts out. In the shield drill, **Hull** and **Approach** show incoming tracks. **Impact** keeps the close-up clear. The instruments in the weapons drill show the lead round’s speed relative to Aurora, current acceleration and motor Δv. They retain the last readings at contact.
+
+At **1×**, one second of playback is one second of flight. Each round leaves the launcher with Aurora’s velocity plus the ejection velocity. A finite burn begins once the tail is clear. The practice motors use the fleet simulation’s acceleration limits of 32 g and 15 g respectively. The ejection speeds, burn durations and target distances are simulator settings. The drill integrates the motion in Aurora’s local free-fall frame, neglecting differential gravity over the short range. After cutoff the round coasts at constant velocity. Its nose reaching the drone’s field determines impact time. The shield drill uses the same motion for incoming missiles, with a timed diversion burn when countermeasures succeed.
 
 The clock and tally live in `src/engine/aurora/exercise.ts`. The rehearsal uses the same mounts as the exterior. `range-effects.ts` draws the targets, shot cores and fragments for Aurora and the other armed ships.
 

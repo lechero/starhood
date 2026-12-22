@@ -10,8 +10,9 @@ import {
   type Object3D,
 } from 'three';
 import { expect, it } from 'vitest';
-import { training, weapons, drillDuration, drillReport, patterns } from './exercise';
-import { trajectory, launchAt, flightTime, projectile } from './ordnance';
+import { training, weapons, drillDuration, drillReport, patterns, launchAt } from './exercise';
+import { roundGeometry } from './ordnance';
+import { lanes, roundState } from './ordnance-flight';
 import { makeDrill } from './drill';
 import { parse, safeParse } from 'valibot';
 import { gridSchema, initialGrid } from '../../lib/flight/aurora/grid';
@@ -386,14 +387,15 @@ it('tracks airborne escorts and shuttles without counting spares or recovered cr
 it('clears the tube before turning away and finishes every intercept inside the timeline', () => {
   for (const vertical of [true, false]) {
     for (let i = 0; i < (vertical ? 4 : 6); i++) {
-      const a = trajectory(vertical, i, 0, new Vector3()),
-        b = trajectory(vertical, i, 0.5, new Vector3());
-      expect(a.y).toBe(b.y);
-      if (vertical) expect(b.z - a.z).toBeGreaterThan(8);
-      else expect(Math.abs(b.x - a.x)).toBeGreaterThan(7);
-      const hit = trajectory(vertical, i, flightTime, new Vector3());
-      expect(hit.distanceTo(a)).toBeGreaterThan(80);
-      expect(launchAt(i, vertical) + flightTime + 0.69).toBeLessThan(6);
+      const lane = (vertical ? lanes.Missiles : lanes.Torpedoes)[i];
+      const a = roundState(lane, 0);
+      const b = roundState(lane, 0.5);
+      expect(a.position[1]).toBe(b.position[1]);
+      const axis = vertical ? 2 : 0;
+      expect(Math.abs(b.position[axis] - a.position[axis])).toBeGreaterThan(lane.spec.length);
+      const hit = roundState(lane, lane.impact);
+      expect(new Vector3(...hit.position).distanceTo(new Vector3(...a.position))).toBeGreaterThan(500);
+      expect(launchAt(i, vertical) + lane.impact + 0.52).toBeLessThan(drillDuration);
     }
   }
   for (const weapon of weapons) expect(training(weapon, true).paused).toBe(true);
@@ -446,8 +448,8 @@ it('counts only the simulated targets in the active sector, including when seeki
 });
 
 it('uses distinct launch bodies and synchronizes every cell in a salvo', () => {
-  const missile = projectile(true),
-    torpedo = projectile(false);
+  const missile = roundGeometry('Missiles'),
+    torpedo = roundGeometry('Torpedoes');
   expect(missile.attributes.position.count).not.toBe(torpedo.attributes.position.count);
   for (const g of [missile, torpedo]) {
     for (const a of Object.values(g.attributes)) expect(a.array.every(Number.isFinite)).toBe(true);

@@ -2,7 +2,9 @@ import type { Vec3 } from '../../lib/astro/kepler';
 import { black, blue, bronze, gold, HullBuilder, ice, navy, red, silver, slate, steel, white } from './mesh';
 import { landingMark } from './deck-markings';
 import { apronDeck, apronX, apronY, fighterDeck, fighterY, reserveX } from './airframes';
+import { cells, tubes, tubeLip, tubeRadius, cellRadius } from './launchers';
 import { driveOffsets, launchTubes, section, sides, skin } from './shell';
+export { cells, tubes } from './launchers';
 
 // Octagonal transverse sections of the armored fittings.
 function rim(x: number, y: number, z: number, r: number, h: number): Vec3[] {
@@ -158,12 +160,6 @@ export const defenses = sides.flatMap((side) =>
     return { x, y: side * 0.89 * w, z: belt + 0.46 * (top - belt), side };
   }),
 );
-export const tubes = sides.flatMap((side) => [
-  { x: -32, y: side * 31, z: 2.8, side },
-  { x: -32, y: side * 31, z: -2.8, side },
-  { x: -116.5, y: side * 24.7, z: 0, side },
-]);
-export const cells = sides.flatMap((side) => sides.map((row) => ({ x: 57 + row * 3.1, y: side * 3, z: 13.24, side })));
 export const railSlope = 0.09;
 function barrel(b: HullBuilder, x: number, y: number, h: number, side: number, detailed = true) {
   // The reference point is the mouth of the accelerator. Build the
@@ -277,7 +273,7 @@ function cover(b: HullBuilder, x: number, y: number) {
     y,
     13.24,
     [
-      [1.71, 0],
+      [cellRadius, 0],
       [1.45, 0.42],
       [0.4, 0.76],
       [0, 0.79],
@@ -514,8 +510,8 @@ function armament(b: HullBuilder, articulated: boolean) {
       tube(
         [
           [1.38, 1.29],
-          [1.27, 1.4],
-          [0.99, 1.4],
+          [1.27, tubeLip],
+          [tubeRadius, tubeLip],
         ],
         navy,
       );

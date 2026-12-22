@@ -9,15 +9,17 @@ import {
   SpriteMaterial,
   type Texture,
 } from 'three';
+import type { Vec3 } from '../../lib/astro/kepler';
+import { sampleBurn, type Burn } from './flight-physics';
+import { metresPerUnit } from './profile';
 import type { Wing } from '../../lib/flight/aurora/grid';
 import { eaglePose, localTime, petrelPose, ramp, type Craft, type Flights } from './sortie';
 
 type View = Craft | 'formation';
 
-// A short history in the carrier frame for Deck and Wide. Rebuild from
-// flight time, so seeking has no stale samples or frame-rate dependence.
-export function flightTracks(dot: Texture) {
-  const root = new Group();
+// A screen-space locator and fading history, shared by small craft and
+// practice rounds. These stay readable without scaling up the solid mesh.
+function trackMarker(dot: Texture, color: number) {
   const count = 36;
   const colors = new Float32BufferAttribute(new Float32Array(count * 3), 3);
   for (let i = 0; i < count; i++) {
@@ -25,33 +27,64 @@ export function flightTracks(dot: Texture) {
     colors.setXYZ(i, fade, fade, fade);
   }
 
+  const points = new Float32BufferAttribute(new Float32Array(count * 3), 3);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', points);
+  geometry.setAttribute('color', colors);
+  const line = new Line(
+    geometry,
+    new LineBasicMaterial({
+      color,
+      vertexColors: true,
+      transparent: true,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  line.frustumCulled = false;
+  const light = new Sprite(
+    new SpriteMaterial({
+      map: dot,
+      color,
+      sizeAttenuation: false,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  return { line, light, points };
+}
+
+// Draw past positions, separately from the exhaust. An incoming track
+// can extend back before time zero (the instant of simulated contact).
+export function burnTrack(parent: Group, dot: Texture) {
+  const { line, light, points } = trackMarker(dot, 0xffffff);
+  const position: Vec3 = [0, 0, 0];
+  light.scale.setScalar(10);
+  parent.add(line, light);
+  return (burn: Burn | undefined, age: number, color: number, earliest = 0) => {
+    line.visible = light.visible = !!burn;
+    if (!burn) return;
+    light.material.color.setHex(color);
+    line.material.color.copy(light.material.color);
+    for (let j = 0; j < points.count; j++) {
+      const t = Math.max(earliest, age - (j * 1.25) / (points.count - 1));
+      sampleBurn(burn, t, position);
+      const [x, y, z] = position;
+      points.setXYZ(j, x / metresPerUnit, y / metresPerUnit, z / metresPerUnit);
+    }
+    light.position.fromBufferAttribute(points, 0);
+    points.needsUpdate = true;
+  };
+}
+
+// A short history in the carrier frame for Deck and Wide. Rebuild from
+// flight time, so seeking has no stale samples or frame-rate dependence.
+export function flightTracks(dot: Texture) {
+  const root = new Group();
   function track(craft: Craft, side: number, second: boolean) {
     const fighter = craft === 'eagles';
-    const color = fighter ? 0x52deff : 0xffae51;
-    const points = new Float32BufferAttribute(new Float32Array(count * 3), 3);
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', points);
-    geometry.setAttribute('color', colors);
-    const line = new Line(
-      geometry,
-      new LineBasicMaterial({
-        color,
-        vertexColors: true,
-        transparent: true,
-        blending: AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    line.frustumCulled = false;
-    const light = new Sprite(
-      new SpriteMaterial({
-        map: dot,
-        color,
-        sizeAttenuation: false,
-        blending: AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
+    const { line, light, points } = trackMarker(dot, fighter ? 0x52deff : 0xffae51);
+    const count = points.count;
     root.add(line, light);
     return {
       update(flights: Flights, wing: Wing, selected: View) {
@@ -75,7 +108,7 @@ export function flightTracks(dot: Texture) {
         points.needsUpdate = true;
       },
       dispose() {
-        geometry.dispose();
+        line.geometry.dispose();
         line.material.dispose();
         light.material.dispose();
       },

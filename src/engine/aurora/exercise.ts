@@ -1,3 +1,5 @@
+import { lanes, roundState } from './ordnance-flight';
+
 export const weapons = ['Railguns', 'Defense', 'Torpedoes', 'Missiles', 'Plasma', 'Flak'] as const;
 export type Weapon = (typeof weapons)[number];
 export const drillDuration = 6;
@@ -35,10 +37,9 @@ export function drillStage({ weapon, time, pattern }: Exercise) {
     if (time > 5.45) return 'Venting heat';
     return pattern === 'Salvo' ? 'Plasma salvo' : 'Alternating pulses';
   }
-  if (time < 0.44) return weapon === 'Missiles' ? 'Opening cells' : 'Tubes armed';
-  if (time < 1.1) return 'Cold launch';
-  if (time < 3.65) return 'Boost and turn';
-  return 'Simulated intercept';
+  const age = time - launchAt(0, weapon === 'Missiles', pattern);
+  if (age < 0) return weapon === 'Missiles' ? 'Opening cells' : 'Tubes armed';
+  return 'Lead · ' + roundState(lanes[weapon][0], age).phase;
 }
 
 export const weaponCameras = ['Track', 'Range', 'Wide'] as const;
@@ -51,7 +52,6 @@ export const barrelDelay = (i: number, p: Pattern) => (p === 'Salvo' ? 0 : i * r
 export const miniStart = (i: number, p: Pattern) => 0.4 + (p === 'Salvo' ? 0 : (i % 8) * 0.063);
 export const plasma = { period: 1.74, travel: 0.74, reach: 138, count: 3 };
 export const plasmaStart = (i: number, p: Pattern) => 0.72 + (p === 'Salvo' ? 0 : i * 0.44);
-export const flightTime = 3.25;
 export const launchAt = (index: number, vertical: boolean, p: Pattern = 'Ripple') =>
   0.44 + (p === 'Salvo' ? 0 : vertical ? index * 0.45 : (index % 3) * 0.65);
 
@@ -85,7 +85,10 @@ export function drillReport(play: Exercise, docked: boolean) {
       for (let j = 0; j < plasma.count; j++) count(plasmaStart(i, pattern) + j * plasma.period, plasma.travel);
   } else {
     const vertical = weapon === 'Missiles';
-    for (let i = 0; i < (vertical ? 4 : docked ? 3 : 6); i++) count(launchAt(i, vertical, pattern), flightTime);
+    const shots = lanes[weapon];
+    for (const [i, shot] of shots.entries()) {
+      if (!docked || shot.allowedAtBerth) count(launchAt(i, vertical, pattern), shot.impact);
+    }
   }
   return { fired, hits, total };
 }
