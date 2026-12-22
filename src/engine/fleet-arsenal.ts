@@ -2,7 +2,9 @@ import type { Vec3 } from '../lib/astro/kepler';
 import type { Fighter, Hull } from './capitals';
 import { TAU } from '../lib/astro/constants';
 
-export type ArmedHull = Exclude<Hull, 'karuzara'>;
+// The base has no range, and the scouts fly unarmed.
+export type ArmedHull = Exclude<Hull, 'karuzara' | 'scout'>;
+export const isArmed = (h: Hull): h is ArmedHull => h !== 'karuzara' && h !== 'scout';
 export type Bolt = 'rail' | 'plasma' | 'pulse';
 export const armCount = 8;
 const flanks = [-1, 1];
@@ -19,6 +21,14 @@ export const frigateBows: Record<'vigil' | 'wayfarer', Vec3[]> = {
   wayfarer: pair(148, 0, 24, 29),
 };
 export const frigateReach = 32;
+// Twin mounts drawn on the concept sheets. Barrel length is in turret sizes.
+export const gunReach = 2.6;
+export const canonGuns: Record<'defender' | 'intrepid' | 'cruiser', Vec3[]> = {
+  defender: pair(12, 0, 33.4, 32.4),
+  intrepid: pair(20, 0, 37.2, 40),
+  cruiser: [[188, 0, 16.6], ...pair(-30, 0, 31.4, 71)],
+};
+const canonSize = { defender: 5.2, intrepid: 5.4, cruiser: 4.6 };
 export const avendahlBow = pair(115, 0, 16, 13);
 export const avendahlSize = 6.3;
 export const cannonReach = 2.62;
@@ -104,6 +114,39 @@ export const arsenal: Record<ArmedHull, Profile> = {
     range: 201,
     size: 0.94,
   },
+  defender: {
+    name: 'Waist rail batteries',
+    bolt: 'rail',
+    color: 0xffc163,
+    cycle: 1.24,
+    volleys: 4,
+    gap: 0.13,
+    speed: 520,
+    range: 214,
+    size: 0.9,
+  },
+  intrepid: {
+    name: 'Belt rail batteries',
+    bolt: 'rail',
+    color: 0xffa04d,
+    cycle: 1.32,
+    volleys: 4,
+    gap: 0.13,
+    speed: 505,
+    range: 210,
+    size: 0.96,
+  },
+  cruiser: {
+    name: 'Bow and sponson plasma',
+    bolt: 'plasma',
+    color: 0x5aa8ff,
+    cycle: 1.2,
+    volleys: 4,
+    gap: 0.1,
+    speed: 470,
+    range: 220,
+    size: 0.88,
+  },
   avendahl: {
     name: 'Forward plasma cannons',
     bolt: 'plasma',
@@ -141,6 +184,9 @@ export function portsFor(hull: ArmedHull) {
     );
   } else if (hull === 'vigil' || hull === 'wayfarer') {
     points = frigateBows[hull].flatMap(([x, y, z]) => pair(x + frigateReach, y, z + 9, 3.1));
+  } else if (hull === 'defender' || hull === 'intrepid' || hull === 'cruiser') {
+    const size = canonSize[hull];
+    points = canonGuns[hull].flatMap(([x, y, z]) => pair(x + gunReach * size, y, z + 0.5 * size, 0.26 * size));
   } else {
     points = fighterGuns[hull].map(([x, y, z]) => [x + gunLength, y, z]);
   }

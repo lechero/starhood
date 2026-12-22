@@ -3,7 +3,7 @@ import { atWorld, type Site } from '~/engine/outposts/catalog';
 import { miningBerth, shiftAt, shiftSeconds, shiftViews, workboats, type ShiftView } from '~/engine/mining-shift';
 import { beltSite } from '~/lib/flight/ship-belt';
 import { extractionRate, type Survey, type Mining } from '~/lib/flight/ship-mining';
-import { arsenal, portTiming, portsFor, salvoDuration } from '~/engine/fleet-arsenal';
+import { arsenal, isArmed, portTiming, portsFor, salvoDuration } from '~/engine/fleet-arsenal';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
 import { lengthM } from '~/engine/aurora/airframes';
@@ -163,7 +163,7 @@ export function StationInspector(props: {
   const base = () => capital()?.hull === 'karuzara';
   const battery = createMemo(() => {
     const hull = capital()?.hull;
-    if (!hull || hull === 'karuzara') return;
+    if (!hull || !isArmed(hull)) return;
     return { profile: arsenal[hull], ports: portsFor(hull) };
   });
   const launched = createMemo(() => {
@@ -177,7 +177,11 @@ export function StationInspector(props: {
     props.wake();
   }
   const views = createMemo<readonly Detail[]>(() =>
-    base() ? ['Hull', 'Section', 'Battery', 'Bays', 'Scale'] : [...details.slice(0, 3), 'Weapons', 'Scale'],
+    base()
+      ? ['Hull', 'Section', 'Battery', 'Bays', 'Scale']
+      : battery()
+        ? [...details.slice(0, 3), 'Weapons', 'Scale']
+        : details,
   );
   function label(key: Detail) {
     if (key === 'Weapons') return 'Weapons';
@@ -185,6 +189,9 @@ export function StationInspector(props: {
     if (aircraft()) return { Hull: 'Hull', Section: '', Battery: 'Cockpit', Bays: 'Drives', Scale: 'Lineup' }[key];
     if (key === 'Battery' && capital()?.hull === 'wayfarer') return 'Cranes';
     if (key === 'Battery' && capital()?.hull === 'vigil') return 'Array';
+    if (key === 'Battery' && capital()?.hull === 'scout') return 'Crew pod';
+    if (key === 'Bays' && capital()?.hull === 'scout') return 'Generators';
+    if (key === 'Bays' && capital()?.hull === 'defender') return 'Drives';
     return key;
   }
   function fitWing(type: Wing) {

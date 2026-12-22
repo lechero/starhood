@@ -3,6 +3,7 @@ import type { Wing } from '../lib/flight/aurora/grid';
 import type { Vec3 } from '../lib/astro/kepler';
 import { TAU } from '../lib/astro/constants';
 import type { DeckStatus, Port } from './ship-ports';
+import { canonFleet, type CanonHull } from './canon-fleet';
 
 export const details = ['Hull', 'Battery', 'Bays', 'Scale'] as const;
 // Starhood reconstructs the mobile base before its jump systems were salvaged.
@@ -12,7 +13,8 @@ export const modelMetres = { vigil: 720, wayfarer: 630, falcon: 39, karuzara: 60
 export type FieldTest = 'idle' | 'linked' | 'isolated';
 export type Detail = (typeof details)[number] | 'Section' | 'Weapons';
 export type Fighter = Wing | 'falcon';
-export type Hull = 'avendahl' | 'ton-emora' | 'vigil' | 'wayfarer' | 'karuzara' | Fighter;
+export type Hull = 'avendahl' | 'ton-emora' | 'vigil' | 'wayfarer' | 'karuzara' | CanonHull | Fighter;
+export const isCanon = (h: Hull): h is CanonHull => h in canonFleet;
 export const isFighter = (h: Hull): h is Fighter =>
   h === 'eagle' || h === 'corinari' || h === 'takaran' || h === 'falcon';
 export const wingName: Record<Wing, string> = { eagle: 'Eagle', corinari: 'Corinari', takaran: 'Takaran' };
@@ -93,6 +95,54 @@ export const capitals: Capital[] = [
     span: modelMetres.wayfarer,
     orbit: 1.32,
     phase: 1.84,
+  },
+  {
+    id: 'earth',
+    hull: 'defender',
+    name: 'Defender',
+    faction: 'EDF',
+    kind: 'Battleship',
+    role: 'The first of her class, twice the length of Aurora. A wedge bow leads back to an armored engine castle.',
+    color: 0xc4d4ea,
+    span: canonFleet.defender.metres,
+    orbit: 1.42,
+    phase: -0.4,
+  },
+  {
+    id: 'earth',
+    hull: 'intrepid',
+    name: 'Intrepid',
+    faction: 'EDF',
+    kind: 'Heavy battleship',
+    role: 'The later Defender build trades the sleek bow for three stepped armor boxes and a docking spar astern.',
+    color: 0xb3aaff,
+    span: canonFleet.intrepid.metres,
+    orbit: 1.63,
+    phase: 2.95,
+  },
+  {
+    id: 'earth',
+    hull: 'cruiser',
+    name: 'Takaran cruiser',
+    faction: 'Takaran',
+    kind: 'Cruiser',
+    role: 'A smooth white hull with two cobalt belts. Plasma mounts sit on the bow and the midships sponsons.',
+    color: 0x6aa0ff,
+    span: canonFleet.cruiser.metres,
+    orbit: 1.48,
+    phase: -1.25,
+  },
+  {
+    id: 'earth',
+    hull: 'scout',
+    name: 'FTL scout',
+    faction: 'EDF',
+    kind: 'Scout ship',
+    role: 'An unarmed reconnaissance ship. Four domed generators ride behind a smooth crew pod.',
+    color: 0xf0f4b4,
+    span: canonFleet.scout.metres,
+    orbit: 1.18,
+    phase: 0.22,
   },
 ];
 // Display the embarked aircraft separately. They do not occupy orbital slots.
