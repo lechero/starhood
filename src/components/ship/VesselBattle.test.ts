@@ -80,3 +80,27 @@ it('keeps explicit pause and hide independent of zoom, and resumes without catch
   flush();
   expect(battle.hud().time).toBe(3);
 });
+
+it('zooms from an orbital contact to its live model without changing the firing order', () => {
+  const { battle, frame } = startBattle();
+  battle.tick(3000, 3, false);
+  battle.panel('contacts');
+  flush();
+  const target = battle.hud().target!.id;
+  const ship = battle.hud().contacts.find((c) => c.kind === 'Ship' && !c.friendly && c.id !== target)!;
+  const missile = battle.hud().contacts.find((c) => c.kind === 'Missile')!;
+  for (const unit of [ship, missile]) {
+    battle.focus(unit.id, false);
+    flush();
+    expect(battle.drawer()).toBeUndefined();
+    expect(frame).toHaveBeenLastCalledWith(false);
+    expect(battle.hud().target!.id).toBe(target);
+    expect(battle.tick(3000, 0, true)?.focus.id).toBe(unit.id);
+    expect(battle.hud().time).toBe(3);
+  }
+  battle.tick(25000, 22, false);
+  flush();
+  frame.mockClear();
+  battle.focus(missile.id, false);
+  expect(frame).not.toHaveBeenCalled();
+});

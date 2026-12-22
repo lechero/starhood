@@ -185,16 +185,10 @@ export function createBattleControls(wake: () => void, frame: (wide: boolean) =>
   };
 }
 
-export function VesselBattlePanel(props: {
-  controls: ReturnType<typeof createBattleControls>;
-  tactical: boolean;
-  close: () => void;
-}) {
+export function BattleContacts(props: { controls: ReturnType<typeof createBattleControls>; orbital?: boolean }) {
   const actions = () => props.controls;
   const hud = () => actions().hud();
   const contact = (id: number) => hud().contacts.find((c) => c.id === id);
-  const lastLaunch = () =>
-    hud().contacts.find((c) => c.id === actions().launch() && (c.id !== hud().focus.id || props.tactical));
   const ids = () =>
     hud()
       .contacts.filter((c) => {
@@ -205,6 +199,78 @@ export function VesselBattlePanel(props: {
         return true;
       })
       .map((c) => c.id);
+
+  return (
+    <Show when={actions().drawer()}>
+      <aside class="vb-drawer" aria-label={actions().drawer() === 'target' ? 'Select target' : 'Battle contacts'}>
+        <header>
+          <strong>{actions().drawer() === 'target' ? 'Choose target' : 'Follow contact'}</strong>
+          <button aria-label="Close contacts" onClick={() => actions().open(undefined)}>
+            <Glyph name="close" />
+          </button>
+        </header>
+        <Show when={actions().drawer() === 'contacts'}>
+          <div class="vb-buttons">
+            <For each={['All', 'Ships', 'Fighters', 'Ordnance']}>
+              {(name) => (
+                <button
+                  aria-pressed={actions().filter() === name ? 'true' : 'false'}
+                  onClick={() => actions().setFilter(name)}
+                >
+                  {name}
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
+        <div class="vb-rows">
+          <For each={ids()} fallback={<p>No active tracks</p>}>
+            {(id) => (
+              <Show when={contact(id)}>
+                {(c) => (
+                  <button
+                    aria-label={(actions().drawer() === 'target' ? 'Target ' : 'Follow ') + c().name}
+                    aria-pressed={
+                      id === (actions().drawer() === 'target' ? hud().target?.id : hud().focus.id) ? 'true' : 'false'
+                    }
+                    data-side={c().friendly ? 'ally' : 'enemy'}
+                    onClick={() => {
+                      if (actions().drawer() === 'target') {
+                        actions().lock(id);
+                      } else actions().focus(id, !props.orbital);
+                    }}
+                  >
+                    <Glyph name={c().icon} size={16} />
+                    <span>
+                      {c().name}
+                      <small>
+                        {c().friendly ? 'Allied' : 'Hostile'} · {c().target ? '→ ' + c().target : c().kind}
+                      </small>
+                    </span>
+                    <span>
+                      {battleDistance(c().range)}
+                      <small>{c().hp ? c().hp + '% hull' : 'In flight'}</small>
+                    </span>
+                  </button>
+                )}
+              </Show>
+            )}
+          </For>
+        </div>
+      </aside>
+    </Show>
+  );
+}
+
+export function VesselBattlePanel(props: {
+  controls: ReturnType<typeof createBattleControls>;
+  tactical: boolean;
+  close: () => void;
+}) {
+  const actions = () => props.controls;
+  const hud = () => actions().hud();
+  const lastLaunch = () =>
+    hud().contacts.find((c) => c.id === actions().launch() && (c.id !== hud().focus.id || props.tactical));
 
   return (
     <section class="vb" aria-label="Battle controls">
@@ -343,64 +409,7 @@ export function VesselBattlePanel(props: {
           </For>
         </div>
       </div>
-      <Show when={actions().drawer()}>
-        <aside class="vb-drawer" aria-label={actions().drawer() === 'target' ? 'Select target' : 'Battle contacts'}>
-          <header>
-            <strong>{actions().drawer() === 'target' ? 'Choose target' : 'Follow contact'}</strong>
-            <button aria-label="Close contacts" onClick={() => actions().open(undefined)}>
-              <Glyph name="close" />
-            </button>
-          </header>
-          <Show when={actions().drawer() === 'contacts'}>
-            <div class="vb-buttons">
-              <For each={['All', 'Ships', 'Fighters', 'Ordnance']}>
-                {(name) => (
-                  <button
-                    aria-pressed={actions().filter() === name ? 'true' : 'false'}
-                    onClick={() => actions().setFilter(name)}
-                  >
-                    {name}
-                  </button>
-                )}
-              </For>
-            </div>
-          </Show>
-          <div class="vb-rows">
-            <For each={ids()} fallback={<p>No active tracks</p>}>
-              {(id) => (
-                <Show when={contact(id)}>
-                  {(c) => (
-                    <button
-                      aria-label={(actions().drawer() === 'target' ? 'Target ' : 'Follow ') + c().name}
-                      aria-pressed={
-                        id === (actions().drawer() === 'target' ? hud().target?.id : hud().focus.id) ? 'true' : 'false'
-                      }
-                      data-side={c().friendly ? 'ally' : 'enemy'}
-                      onClick={() => {
-                        if (actions().drawer() === 'target') {
-                          actions().lock(id);
-                        } else actions().focus(id);
-                      }}
-                    >
-                      <Glyph name={c().icon} size={16} />
-                      <span>
-                        {c().name}
-                        <small>
-                          {c().friendly ? 'Allied' : 'Hostile'} · {c().target ? '→ ' + c().target : c().kind}
-                        </small>
-                      </span>
-                      <span>
-                        {battleDistance(c().range)}
-                        <small>{c().hp ? c().hp + '% hull' : 'In flight'}</small>
-                      </span>
-                    </button>
-                  )}
-                </Show>
-              )}
-            </For>
-          </div>
-        </aside>
-      </Show>
+      <BattleContacts controls={props.controls} />
       <Show when={hud().result}>
         <section class="vb-result" role="status">
           <small>Battle · {clock(hud().time)}</small>

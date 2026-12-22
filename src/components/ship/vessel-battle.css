@@ -14,7 +14,7 @@
 @media (min-width:1451px) and (min-height:601px) {
   .sd .sd-modes .vb-open:has(em) svg {display:none}
 }
-.sd[data-battle] {
+.sd[data-battle],.sd .vb-orbital {
   --battle-top:calc(var(--hud-top,var(--pad)) + 53px);
   --battle-bottom:calc(var(--hud-bottom,var(--pad)) + 53px);
   --battle-edge:max(var(--pad),env(safe-area-inset-left),env(safe-area-inset-right));
@@ -33,7 +33,15 @@
 .sd[data-battle] .sd-zoom .sd-perspectives {position:static;width:auto;flex:1;min-width:0;padding:0;border:0}
 .sd[data-battle] .sd-zoom .vb-tracks {width:auto;gap:6px;padding:0 10px;font-size:12px}
 .sd[data-battle] .sd-zoom .vb-tracks[aria-pressed=true] {background:#193449;color:var(--cyan)}
-.sd > .vb {
+.sd .vb-plot:not([hidden]) {
+  position:absolute;left:0;top:0;display:flex;align-items:center;justify-content:center;gap:6px;pointer-events:auto;
+  width:156px;height:33px;padding:0 6px;border-radius:9px;
+  background:#2b1d28f5;border:1px solid #ff9a805c;color:#ffb19b;
+  font:550 12px var(--font-sans);cursor:pointer;
+}
+.sd .vb-plot b {font:600 11px var(--font-mono);background:#ff98762b;padding:2px 4px;border-radius:4px;}
+.sd .vb-plot:is(:hover,:focus-visible,[aria-expanded=true]) {color:#ffd4c5;background:#583036;border-color:#ffc1ab}
+.sd[data-vessel] > .vb {
   --glass:#071321ee; --stroke:#86cdf33b; --muted:#9db7cf;
   color-scheme:dark; color:#f1f8ff;
   inset:0;pointer-events:none;z-index:3;font:500 14px/1.3 var(--font-sans);font-variant-numeric:tabular-nums;
