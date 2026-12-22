@@ -2,6 +2,14 @@ import { For } from 'solid-js';
 import { manifest, sources } from '~/lib/flight/aurora/manifest';
 import type { SystemId } from '~/lib/flight/aurora/manifest';
 
+// The evidence tiers of src/engine/aurora/canon.ts. A fan wiki would be C,
+// and nothing here rests on one.
+const tiers = {
+  A: 'official plans and book descriptions',
+  B: 'the author’s own answers',
+  D: 'measured from the official plans',
+  E: 'Starhood invention',
+} as const;
 // Each entry pairs a public source with an exercise in the composite fit.
 // The operating values and trial outcomes belong to the simulation.
 const entries = [
@@ -13,6 +21,7 @@ const entries = [
       'The first voyage carries a secret propulsion experiment. On this Explorer, taking the jump equipment offline still leaves a conventional way home.',
     try: 'Isolate the emitter array. Check that the EAPDs can still burn.',
     ids: ['array', 'feed', 'd1'],
+    tier: 'A',
   },
   {
     era: 'Episode 7 · The Expanse',
@@ -22,6 +31,7 @@ const entries = [
       'After repairs and upgrades, Aurora faces a thousand light-years of unexplored space. A long crossing makes the difference between peak range and sustained operations matter.',
     try: 'Fill both banks and test a long jump. The remaining 20% can pay for a short escape hop.',
     ids: ['port', 'starboard'],
+    tier: 'A',
   },
   {
     era: 'Explorer refit · Ryk Brown',
@@ -31,6 +41,7 @@ const entries = [
       'The Takaran rebuild makes room for larger field generators by retiring the old linear FTL installation. Port and starboard must work together. A second complete pair, as described for Celestia, would be a different refit.',
     try: 'Stop a field generator. Even full banks cannot close the field on their own.',
     ids: ['fieldP', 'fieldS', 'array'],
+    tier: 'B',
   },
   {
     era: 'Engineering · Ryk Brown',
@@ -40,6 +51,7 @@ const entries = [
       'Four antimatter plants serve the Explorer, with two fusion units in reserve. Each main reactor can recharge just one jump system at a time.',
     try: 'Choose Emergency to see the essential load. Choose Cruise to reconnect the main plants.',
     ids: ['r1', 'fusionP', 'fusionS'],
+    tier: 'B',
   },
   {
     era: 'Astrogation · Ryk Brown',
@@ -49,6 +61,7 @@ const entries = [
       'Jumping preserves speed and direction. An empty arrival point can still be lethal if a planet lies along the approach.',
     try: 'Compare Blocked path with Long jump. The second test offsets the approach before committing the field.',
     ids: ['nav', 'sensors'],
+    tier: 'B',
   },
   {
     era: 'Defense · Ryk Brown',
@@ -58,15 +71,17 @@ const entries = [
       'Takaran bubbles were strongest against energy fire. Studying the captured Jung ship Jar-Keurog helped the designers add protection against fast projectiles.',
     try: 'Compare a plasma hit with a missile salvo. Repair between drills. The mini railguns and countermeasures buy the shield time.',
     ids: ['shield', 'pd', 'ecm'],
+    tier: 'B',
   },
   {
     era: 'Flight operations · Ship plans',
     title: 'Protect the apron',
-    url: 'https://frontierssaga.com/community/frontiers-saga-ship-designs/great-idea/',
+    url: 'https://frontierssaga.com/aurora-ship-schematics/',
     story:
-      'The dorsal battery covers the flight deck. In this fit, the two fighter alleys flank a high bay with a shared approach for the shuttles.',
+      'Sheet six of the plans shows two closed fighter bays either side of the main hangar, with three locks onto the shuttle apron in the waist. The quad railguns ride tunnels through the hull just abaft it.',
     try: 'Try the quad railgun drill alongside Meridian. The capture arm keeps the port battery safe.',
     ids: ['rails', 'eagles', 'petrels'],
+    tier: 'D',
   },
 ] as const;
 export function AuroraLore(props: { pick: (id: SystemId) => void }) {
@@ -76,7 +91,8 @@ export function AuroraLore(props: { pick: (id: SystemId) => void }) {
       <h3>Aurora’s refits</h3>
       <p>
         Starhood combines equipment from several stages of the saga. These notes link to book descriptions, plans and
-        author commentary. Power units, drills and repair times are game rules.
+        author commentary, and each names its evidence: A is official, B is the author’s own answers and D is measured
+        from the official plans. Power units, drills and repair times are game rules, which is E: Starhood invention.
       </p>
       <For each={entries}>
         {(entry) => (
@@ -84,6 +100,9 @@ export function AuroraLore(props: { pick: (id: SystemId) => void }) {
             <a target="_blank" rel="noopener noreferrer" href={entry.url}>
               {entry.era} ↗
             </a>
+            <small class="as-tier">
+              Evidence {entry.tier} · {tiers[entry.tier]}
+            </small>
             <h4>{entry.title}</h4>
             <p>{entry.story}</p>
             <p>{entry.try}</p>

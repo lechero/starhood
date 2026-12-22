@@ -7,6 +7,7 @@ import {
   ShaderMaterial,
   type Texture,
 } from 'three';
+import { hullNumber, letterHeight, lettering, registry as registryText } from './paint';
 import { plantLights, powerUniforms } from './power-lights';
 import type { Vec3 } from '../../lib/astro/kepler';
 
@@ -21,7 +22,12 @@ export const pearl = 0xc3cfdd,
   ice = 0x79edff,
   white = 0xe7fbff,
   blue = 0x248eff,
-  red = 0xff473b;
+  red = 0xff473b,
+  // Gunmetal, light on the crown and darkening to the keel.
+  zinc = 0x818b98,
+  gunmetal = 0x626c79,
+  graphite = 0x474f5b,
+  iron = 0x2d343e;
 
 // Each patch shares normals internally. Separate patches give the edges
 // of the armor, deck and gun housings a hard crease in the same draw.
@@ -152,6 +158,22 @@ export class HullBuilder {
   }
 }
 
+// The registry texture is one row of equal cells. The aft run takes all of
+// it and the forebody run only the hull number at its end.
+const f = (n: number) => n.toFixed(4);
+const run = lettering.registry,
+  number = lettering.number,
+  tail = hullNumber.length / registryText.length;
+const letters = `
+        float side=sign(local.y),off=abs(local.y);
+        vec2 aft=vec2(.5-(local.x-(${f(run.x)}))*side/${f(run.length)},.5+(${f(run.y)}-off)/${f(letterHeight(run, registryText.length))});
+        vec2 fore=vec2(.5-(local.x-(${f(number.x)}))*side/${f(number.length)},.5+(${f(number.y)}-off)/${f(letterHeight(number, hullNumber.length))});
+        bool forward=local.x>0.;
+        vec2 at=forward?fore:aft;
+        vec2 uv=forward?vec2(${f(1 - tail)}+fore.x*${f(tail)},fore.y):aft;
+        // Only the crown plating carries paint, not the keel below it.
+        float on=step(0.,at.x)*step(at.x,1.)*step(0.,at.y)*step(at.y,1.)*step(forward?${f(number.above)}:${f(run.above)},local.z);`;
+
 // Cool bounce from below and a grazing warm key. The panel pattern stays
 // fixed on the ship, fading out as the chart pulls away.
 export function auroraMaterial(registry?: Texture, cutaway = false) {
@@ -204,15 +226,20 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
       void main(){
         #ifdef CUTAWAY
         if(local.z>ceiling)discard;
-        if(flightSection&&local.z>2.65&&local.x>11.&&(
-           (abs(local.y)<9.6&&local.x<53.)||(abs(local.y)>9.7&&abs(local.y)<20.65&&local.x>36.&&local.x<93.)
-        ))discard;
+        // The figures below are those of interior/cutaway.ts and layout.ts.
+        if(flightSection){
+          float x=local.x,w=abs(local.y);
+          // Open the fighter bays and the hangar abaft the crown deck from
+          // above. A bay view, cut at B deck, keeps only the forebody.
+          if(local.z>.1&&x>40.7&&x<80.1&&((w>6.4&&w<16.4)||(w<6.4&&x>46.7&&x<63.)))discard;
+          if(ceiling<1.&&x<24.2)discard;
+        }
         if(openPanels){
           float x=local.x,w=abs(local.y);
-          // Remove the dorsal service covers while retaining the chine.
-          if(x>-114.&&x<-38.&&w<21.5&&local.z>-10.)discard;
-          if(x>33.&&x<52.6&&w<9.5&&local.z>3.38)discard;
-          if(x>61.&&x<81.&&w<9.&&local.z>9.)discard;
+          // Remove the plating over the plant down to the reactor hall and
+          // the drive deck, and over the flight level down to B deck.
+          if(x>-114.&&x<-40.5&&w<27.3&&local.z>(x<-91.?-5.05:-12.2))discard;
+          if(x>40.6&&local.z>.2&&((x<80.2&&w<16.5)||(x<82.6&&w<3.)))discard;
         }
         #endif
         vec3 v=normalize(eye), n=normalize(N);
@@ -247,9 +274,10 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
         panel=mix(panel,1.,step(.5,emissive));
         vec3 base=paint;
         #ifdef SHOW_REGISTRY
-        vec2 uv=vec2(-(local.x+70.)*sign(local.y),20.9-abs(local.y));
-        vec4 number=texture2D(registry,uv/vec2(37.,5.6)+.5);
-        base=mix(paint,number.rgb,number.a*step(13.,local.z)*step(17.,abs(local.y)));
+        // UES-AURORA-CV-01 along each aft shoulder and the hull number on
+        // each shoulder of the forebody, both read from outboard.${letters}
+        vec4 number=texture2D(registry,uv);
+        base=mix(paint,number.rgb,number.a*on);
         #endif
         float metal=smoothstep(.03,.32,paint.r+paint.g);
         vec3 rgb=base*light*panel;

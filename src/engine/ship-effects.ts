@@ -11,6 +11,7 @@ import {
   ShaderMaterial,
   Vector3,
 } from 'three';
+import { breadth, plating, section } from './aurora/shell';
 import type { ShipMotion } from './ship-transit';
 
 // A local reference plane parallel to the J2000 ecliptic. XY stays fixed in
@@ -56,24 +57,33 @@ export function eclipticGrid() {
 
 // Fixed reaction-control packs. Fore and aft ports share a transverse
 // force for translation, or fire opposing ports to apply a pure couple.
+// Each nozzle is let into the plating where its axis leaves the hull, so
+// the positions follow the skin: equal stations fore and aft keep a
+// translation free of any turning moment.
+const station = 78,
+  seat = 0.9;
 export const outlets = [-1, 1].flatMap((end) =>
   [-1, 1].flatMap((side) => {
-    const aft = end < 0;
+    const aft = end < 0,
+      x = station * end;
+    const flank = section(x).belt + 0.9,
+      rail = aft ? 28 : 6;
+    // The axial pair looks out of the stern above the drives and out of
+    // the bow beside the stem.
+    const y = aft ? 6 : 3,
+      tip = end * 117,
+      z = (plating(tip, y) + plating(tip, y, true)) / 2;
+    let face = end * 118;
+    while (breadth(face, z) < y) face -= end * 0.05;
     return [
-      {
-        end,
-        side: end,
-        axial: true,
-        vertical: false,
-        position: [end * (aft ? 117 : 116), side * (aft ? 8 : 3), aft ? -6 : -5],
-      },
-      { end, side, axial: false, vertical: false, position: [78 * end, side * (aft ? 39.4 : 27.1), aft ? 0 : -2] },
-      ...[-1, 1].map((rail) => ({
+      { end, side: end, axial: true, vertical: false, position: [face - end * seat, side * y, z] },
+      { end, side, axial: false, vertical: false, position: [x, side * (breadth(x, flank) - seat), flank] },
+      ...[-1, 1].map((row) => ({
         end,
         side,
         axial: false,
         vertical: true,
-        position: [78 * end, rail * (aft ? 28 : 6), side > 0 ? (aft ? 15.4 : 11.6) : aft ? -12.4 : -11.9],
+        position: [x, row * rail, plating(x, rail, side < 0) - side * seat],
       })),
     ];
   }),

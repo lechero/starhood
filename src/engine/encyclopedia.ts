@@ -39,7 +39,7 @@ export const encyclopedia: Entry[] = [
     category: 'Ships',
     color: '#83e8ff',
     description:
-      'Aurora carries two fighter bays, an aft shuttle apron and six torpedo tubes. Her 1,477 m hull is the reference for fleet scale comparisons.',
+      'Aurora carries two closed fighter bays, a shuttle apron in her waist and six torpedo tubes. Her 1,477 m hull is the reference for fleet scale comparisons.',
     size: metres(1477),
     source: { model: 'aurora' },
     aliases: 'flagship carrier',

@@ -8,9 +8,9 @@ import { sites } from './catalog';
 import { disposeModel } from './parts';
 
 it('gives both Petrels separate aprons at every stop and accounts for either one being away', () => {
-  for (const site of [...sites, { id: 'aurora' } as const]) {
-    expect(Math.abs(berth(site.id, 0).y - berth(site.id, 1).y)).toBeGreaterThan(70);
-  }
+  for (const site of sites) expect(Math.abs(berth(site.id, 0).y - berth(site.id, 1).y)).toBeGreaterThan(70);
+  // Aboard they share the one apron, 74 m wide, in front of the two side locks.
+  expect(Math.abs(berth('aurora', 0).y - berth('aurora', 1).y)).toBeGreaterThan(40);
   const alone = { ...securedFlights, secondAway: true };
   expect(deckLoad(alone)).toMatchObject({ leadPetrel: true, petrels: 1 });
   expect(readyToDepart(alone)).toBe(false);

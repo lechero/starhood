@@ -1,3 +1,7 @@
+import { apron, apronDeck, bay, slot } from '../airframes';
+import { drawn, fixtures, placed, units } from '../canon';
+import { driveOffsets } from '../profile';
+
 // Principal pressure levels share the exterior hull frame. Bow +X, port +Y, up +Z.
 // Values are model units. Extra headroom is reserved for holds, wells and shafts.
 export const equipment = {
@@ -61,30 +65,68 @@ function row(start: number, end: number, y: number, h: number, spaces: Compartme
     h: h - 0.42,
   }));
 }
+const space = (x: number, y: number, w: number, h: number, [name, fitting, purpose, action]: Compartment): Room => ({
+  name,
+  fitting,
+  purpose,
+  action,
+  x,
+  y,
+  w,
+  h,
+});
+
+// The flight level and the bridge as the B deck and A deck sheets draw
+// them: see canon.ts. The main hangar ends at its forward bulkhead, the
+// three locks join it to the apron, and a fighter bay lies along each side.
+const [hangarLength, hangarWidth] = drawn.bDeck.mainHangar.map(units);
+const bulkhead = placed(fixtures.hangarBulkhead).x;
+export const hangar = { aft: bulkhead - hangarLength, fore: bulkhead, half: hangarWidth / 2 };
+const [citadelLength, citadelWidth] = drawn.aDeck.citadel.map(units);
+export const citadel = { x: placed(fixtures.bridge).x, length: citadelLength, width: citadelWidth };
+// A deck forward is one short island: 8 m ahead of the citadel, 31 m abaft.
+const [ahead, , abaft] = drawn.aDeck.frames.map(units);
+export const island = {
+  aft: citadel.x - citadelLength / 2 - abaft,
+  fore: citadel.x + citadelLength / 2 + ahead,
+  half: units(drawn.aDeck.width) / 2,
+};
+// A reactor stands under each radiation dome and rises through every deck
+// above its own. The well around the four is open from G deck to the crown.
+const [foreDome, aftDome] = fixtures.domes.map(placed);
+export const well = { aft: aftDome.x - 7.7, fore: foreDome.x + 7.7, half: aftDome.y + 7.3 };
+// The drive bank fills the stern abaft this frame, from D deck to A deck.
+export const driveBank = -91;
+// Each quad mount stands on D deck under its tunnel through the waist.
+const [foreQuad, aftQuad] = fixtures.quadRails.map(placed);
+const [outerStbd, innerStbd, innerPort, outerPort] = driveOffsets;
+
 export const decks: Deck[] = [
   {
     id: 'A',
     name: 'Crown',
-    z: 9.1,
-    purpose: 'Forward bridge and missile cells · aft systems galleries',
+    z: 4.6,
+    purpose: 'Bridge citadel and missile cells · aft systems galleries',
     color: 0x69e5ff,
     rooms: [
-      ...row(62, 79, 0, 15, [
-        ['Bridge', 'bridge', 'An armored capsule on the forward centerline seats the watch above the avionics spine.'],
+      space(citadel.x, 0, citadel.length, citadel.width, [
+        'Bridge',
+        'bridge',
+        'An armored citadel 21 m long on the forward centerline seats the watch under the crown.',
       ]),
-      ...row(80, 85, 0, 11, [
+      ...row(81.5, 86.5, 0, 7, [
         ['Projection', 'dish', 'Drives the curved forward screen and its external camera mosaic.'],
       ]),
-      ...row(53, 61, 0, 10, [
+      ...row(63.6, 71.2, 0, 7.2, [
         ['Missile launcher', 'quad', 'Four launch cells connect to the dorsal doors.', 'tactical'],
       ]),
       ...row(-102, -89, 0, 17, [
         ['Damage control', 'console', 'Directs repair parties and coordinates pressure isolation.'],
       ]),
-      ...row(-54, -39, 0, 17, [
+      ...row(-87, -72, 0, 17, [
         ['Environmental control', 'console', 'Monitors air recovery and compartment pressure.'],
       ]),
-      ...row(-94, -49, 21.6, 9, [
+      ...row(-94, -49, 23, 9, [
         ['Port systems', 'console', 'Local controls for the port power bus and atmosphere loop.', 'speed'],
         ['Port exchangers', 'plant', 'Move waste heat to the dorsal radiator panels.'],
         [
@@ -93,7 +135,7 @@ export const decks: Deck[] = [
           'Secured racks hold flight suits and emergency supplies. Restraints lock before a maneuver.',
         ],
       ]),
-      ...row(-94, -49, -21.6, 9, [
+      ...row(-94, -49, -23, 9, [
         ['Starboard systems', 'console', 'The backup control team monitors equipment on the starboard bus.', 'speed'],
         ['Stbd exchangers', 'plant', 'Draw heat from the starboard drive coolant loop.'],
         [
@@ -107,38 +149,43 @@ export const decks: Deck[] = [
   {
     id: 'B',
     name: 'Flight gallery',
-    z: 6.6,
-    purpose: 'Fighter wells and shuttle locks · service shops aft',
+    z: 0,
+    purpose: 'Main hangar, fighter bays and launch tubes · service shops aft',
     color: 0xffbb5c,
     rooms: [
-      ...row(37.1, 76.5, 15.4, 10, [
+      ...row(bay.aft, bay.fore, (bay.inner + bay.outer) / 2, bay.outer - bay.inner, [
         [
           'Port fighter bay',
           'fighter',
-          'Four fighter stands open through the crown. The forward pair of elevators lower fighters to the transfer rail underneath the recovery deck.',
+          'Twenty stands in two rows under the closed crown. Fighters taxi forward to the launch tubes and come home down the recovery lift in the inboard wall.',
           'wing',
         ],
       ]),
-      ...row(37.1, 76.5, -15.4, 10, [
+      ...row(bay.aft, bay.fore, -(bay.inner + bay.outer) / 2, bay.outer - bay.inner, [
         [
           'Starboard fighter bay',
           'fighter',
-          'Four fighter stands open through the crown. The forward pair of elevators lower fighters to the transfer rail underneath the recovery deck.',
+          'Twenty stands in two rows under the closed crown. Fighters taxi forward to the launch tubes and come home down the recovery lift in the inboard wall.',
           'wing',
         ],
       ]),
-      ...row(77, 91, 14.4, 9, [
-        ['Port launch tubes', 'catapult', 'Paired forward catapults accelerate fighters clear of the bow.', 'wing'],
+      ...row(bay.fore + 0.2, slot.aft, (slot.inner + slot.outer) / 2, slot.outer - slot.inner + 0.6, [
+        [
+          'Port launch tubes',
+          'catapult',
+          'Two tubes run forward from the bay to the lane doors in the bow plating.',
+          'wing',
+        ],
       ]),
-      ...row(77, 91, -14.4, 9, [
+      ...row(bay.fore + 0.2, slot.aft, -(slot.inner + slot.outer) / 2, slot.outer - slot.inner + 0.6, [
         [
           'Starboard launch tubes',
           'catapult',
-          'Paired forward catapults accelerate fighters clear of the bow.',
+          'Two tubes run forward from the bay to the lane doors in the bow plating.',
           'wing',
         ],
       ]),
-      ...row(11.8, 30.8, 0, 18.3, [
+      ...row(apron.aft, apron.fore, 0, 2 * apron.half, [
         [
           'Flight apron',
           'apron',
@@ -146,31 +193,33 @@ export const decks: Deck[] = [
           'shuttle',
         ],
       ]),
-      ...row(31, 33.6, 0, 18, [
+      ...row(apron.fore, hangar.aft, 0, 2 * hangar.half, [
         ['Transfer locks', 'airlock', 'Three pressure locks separate the exposed apron from the main hangar.'],
       ]),
-      ...row(34, 52.4, 0, 18, [
+      ...row(hangar.aft, hangar.fore, 0, 2 * hangar.half, [
         [
           'Main hangar',
           'shuttle',
-          'A high bay spans A–C behind the three pressure doors. The Petrels park outside on the apron. Overhead cranes serve both maintenance galleries.',
+          'A bay 149 m long behind the three pressure locks, open to the crown abaft the missile cells. The Petrels park outside on the apron. The two recovery lifts land in its forward corners.',
           'shuttle',
         ],
       ]),
-      ...row(53, 78, 4.95, 8, [
+      ...row(bay.fore + 0.4, 92, 3.5, 6.6, [
         ['Port control', 'console', 'Clears catapults and confirms a clear recovery approach.', 'bays'],
         ['Port ready room', 'table', 'Pilots brief together before moving through the launch locks.'],
       ]),
-      ...row(53, 78, -4.95, 8, [
+      ...row(bay.fore + 0.4, 92, -3.5, 6.6, [
         ['Starboard control', 'console', 'Clears catapults and confirms a clear recovery approach.', 'bays'],
         ['Starboard ready room', 'table', 'Pilots brief together before moving through the launch locks.'],
       ]),
-      ...row(79, 92, 0, 14, [
+      ...row(hangar.fore + 0.2, bay.fore, 0, 2 * bay.inner - 0.6, [
         ['Flight operations', 'console', 'Coordinates launches and recoveries with both fighter bays.', 'bays'],
       ]),
-      ...row(-105, -89, 0, 24, [['Drive service', 'bench', 'Inspects nozzle and propellant feed assemblies.']]),
-      ...row(-54, -36, 0, 20, [['Machine shop', 'plant', 'Finishes precision parts for the drive and bay crews.']]),
-      ...row(-97, -40, 22, 10, [
+      ...row(driveBank + 1, well.aft - 1, 0, 20, [
+        ['Drive service', 'bench', 'Inspects nozzle and propellant feed assemblies.'],
+        ['Machine shop', 'plant', 'Finishes precision parts for the drive and bay crews.'],
+      ]),
+      ...row(driveBank + 0.5, -40, 23.4, 10, [
         ['Port maintenance', 'bench', 'Ground crews inspect landing gear, engines and wing mounts.', 'bays'],
         ['Port tow garage', 'bench', 'Low-profile tractors handle unpowered craft.'],
         [
@@ -179,7 +228,7 @@ export const decks: Deck[] = [
           'Secured racks hold ready stores beside the weapons lifts. Restraints lock before a maneuver.',
         ],
       ]),
-      ...row(-97, -40, -22, 10, [
+      ...row(driveBank + 0.5, -40, -23.4, 10, [
         ['Starboard maintenance', 'bench', 'Ground crews inspect landing gear, engines and wing mounts.', 'bays'],
         ['Starboard tow garage', 'bench', 'Low-profile tractors handle unpowered craft.'],
         [
@@ -193,16 +242,18 @@ export const decks: Deck[] = [
   {
     id: 'C',
     name: 'Upper spine',
-    z: 2.5,
-    purpose: 'Hangar handling · watch offices · crew support',
+    z: -2.6,
+    purpose: 'Lift machinery · watch offices · crew support',
     color: 0x68dcff,
     rooms: [
-      ...row(-105, -90, 0, 24, [['Power routing', 'console', 'Isolates faults between the four reactor buses.']]),
-      ...row(-54, -30, 0, 20, [
+      ...row(driveBank + 1, well.aft - 1, 0, 20, [
+        ['Power routing', 'console', 'Isolates faults between the four reactor buses.'],
         ['Field control', 'console', 'Monitors the jump core’s isolation from the propulsion bus.'],
+      ]),
+      ...row(well.fore + 0.5, -29, 0, 20, [
         ['Security office', 'console', 'Monitors guarded access points into the command section.'],
       ]),
-      ...row(-103, -42, 24, 12, [
+      ...row(driveBank + 0.5, -42, 24, 12, [
         [
           'CAG quarters',
           'bunk',
@@ -213,7 +264,7 @@ export const decks: Deck[] = [
         ['Galley', 'bench', 'Food preparation and service to the captain’s mess.'],
         ['Captain’s mess', 'table', 'A small dining room for senior staff and visiting officers.'],
       ]),
-      ...row(-103, -42, -24, 12, [
+      ...row(driveBank + 0.5, -42, -24, 12, [
         [
           'Deputy CAG quarters',
           'bunk',
@@ -270,14 +321,14 @@ export const decks: Deck[] = [
       ]),
       ...row(91, 102, 0, 13, [['Observatory', 'dish', 'Compares optical fixes with the system ephemeris.', 'solar']]),
       ...row(58, 85, 15.5, 9, [
-        ['Port lift', 'airlock', 'A transfer elevator moves small craft and crews between the apron and the hangar.'],
+        ['Port lift', 'airlock', 'A transfer elevator moves crews and stores between the port fighter bay and the decks below.'],
         ['Medical lift', 'airlock', 'Gives rescue crews direct access to triage below.'],
       ]),
       ...row(58, 85, -15.5, 9, [
         [
           'Starboard lift',
           'airlock',
-          'A transfer elevator moves small craft and crews between the apron and the hangar.',
+          'A transfer elevator moves crews and stores between the starboard fighter bay and the decks below.',
         ],
         ['Flight lab', 'bench', 'Tests flight instruments and calibrates landing sensors.'],
       ]),
@@ -286,19 +337,25 @@ export const decks: Deck[] = [
   {
     id: 'D',
     name: 'Main concourse',
-    z: -0.3,
+    z: -5,
     purpose: 'Stern drive bank · fire control · forward sickbay',
     color: 0x6beac9,
     rooms: [
-      ...row(-114, -90, 16.5, 10, [
+      // The quarters narrow to the stern, so the outer pair stand ahead of
+      // the inner pair, as their thrust ports do.
+      ...row(-106, driveBank, outerPort, 10, [
         ['Drive 1', 'plant', 'Outer port drive accelerates propellant through its stern nozzle.', 'speed'],
       ]),
-      ...row(-114, -90, 5.5, 10, [['Drive 2', 'plant', 'Inner port nozzle balances the thrust axis.', 'speed']]),
-      ...row(-114, -90, -5.5, 10, [['Drive 3', 'plant', 'Inner starboard drive pairs with Drive 2.', 'speed']]),
-      ...row(-114, -90, -16.5, 10, [
+      ...row(-113, driveBank, innerPort, 10, [
+        ['Drive 2', 'plant', 'Inner port nozzle balances the thrust axis.', 'speed'],
+      ]),
+      ...row(-113, driveBank, innerStbd, 10, [
+        ['Drive 3', 'plant', 'Inner starboard drive pairs with Drive 2.', 'speed'],
+      ]),
+      ...row(-106, driveBank, outerStbd, 10, [
         ['Drive 4', 'plant', 'Outer starboard drive completes the main propulsion bank.', 'speed'],
       ]),
-      ...row(-102, -42, 26.8, 9.8, [
+      ...row(driveBank + 0.5, -42, 26.8, 9.8, [
         ['Electronics', 'bench', 'Repairs instrument cards and console assemblies.'],
         ['Tool crib', 'rack', 'Secured racks hold calibrated hand tools. Restraints lock before a maneuver.'],
         [
@@ -312,7 +369,7 @@ export const decks: Deck[] = [
           'Sleeping cabins, personal lockers and a private washroom for the duty medical team.',
         ],
       ]),
-      ...row(-102, -42, -26.8, 9.8, [
+      ...row(driveBank + 0.5, -42, -26.8, 9.8, [
         [
           'Parts archive',
           'rack',
@@ -326,20 +383,23 @@ export const decks: Deck[] = [
         ['Washrooms', 'tank', 'Crew sanitation and water recovery feed the gray-water loop.'],
         ['Laundry', 'plant', 'Cleans uniforms and recovers rinse water.'],
       ]),
-      ...row(-54, -39, 0, 18, [['Accumulator bank', 'tank', 'Buffers short peaks in electrical demand.']]),
-      ...row(-40, -9, 15, 9, [
-        ['Port torpedoes', 'torpedo', 'Two forward tubes and one aft tube cover the port approach.', 'tactical'],
+      ...row(driveBank + 2, well.aft - 1.5, 0, 18, [
+        ['Accumulator bank', 'tank', 'Buffers short peaks in electrical demand.'],
+      ]),
+      // The torpedo rooms lie under the forward tubes on the aft ramp.
+      ...row(-35, -9, 18.6, 9, [
         ['Port magazine', 'rack', 'Secured racks hold isolated torpedo reloads. Restraints lock before a maneuver.'],
+        ['Port torpedoes', 'torpedo', 'Two forward tubes and one aft tube cover the port approach.', 'tactical'],
       ]),
-      ...row(-40, -9, -15, 9, [
-        ['Stbd torpedoes', 'torpedo', 'Two forward tubes and one aft tube cover the starboard approach.', 'tactical'],
+      ...row(-35, -9, -18.6, 9, [
         ['Stbd magazine', 'rack', 'Secured racks hold isolated torpedo reloads. Restraints lock before a maneuver.'],
+        ['Stbd torpedoes', 'torpedo', 'Two forward tubes and one aft tube cover the starboard approach.', 'tactical'],
       ]),
-      ...row(-6, 29, 14, 9, [
+      ...row(aftQuad.x - 9, foreQuad.x + 9, aftQuad.y + 0.6, 8.6, [
         ['Quad mount 1', 'quad', 'Aft port turret and its dorsal transfer shaft.', 'drill'],
         ['Quad mount 2', 'quad', 'Forward port turret and its dorsal transfer shaft.', 'drill'],
       ]),
-      ...row(-6, 29, -14, 9, [
+      ...row(aftQuad.x - 9, foreQuad.x + 9, -aftQuad.y - 0.6, 8.6, [
         ['Quad mount 3', 'quad', 'Aft starboard turret and its dorsal transfer shaft.', 'drill'],
         ['Quad mount 4', 'quad', 'Forward starboard turret and its dorsal transfer shaft.', 'drill'],
       ]),
@@ -363,7 +423,7 @@ export const decks: Deck[] = [
         ],
         ['Dispatch', 'console', 'Coordinates unloading and station approach windows.', 'navigation'],
       ]),
-      ...row(31, 92, 16, 11, [
+      ...row(36, 92, 16, 11, [
         [
           'Medical lock',
           'airlock',
@@ -374,14 +434,14 @@ export const decks: Deck[] = [
         ['Surgery', 'med', 'Sterile operating theater with overhead diagnostic arms.'],
         ['Recovery', 'med', 'Monitored beds for postoperative care.'],
       ]),
-      ...row(32, 91, 5, 8, [
+      ...row(36, 91, 5, 8, [
         ['Pharmacy', 'rack', 'Controlled storage and dispensing for the medical team.'],
         ['Imaging', 'dish', 'Scans and reconstructs diagnostic images.'],
         ['Infirmary', 'med', 'Routine treatment and observation for the crew.'],
         ['Isolation', 'med', 'Independent air and sanitation for quarantine.'],
         ['Dental', 'med', 'Emergency and routine dental care.'],
       ]),
-      ...row(32, 91, -5, 8, [
+      ...row(36, 91, -5, 8, [
         [
           'Rescue gear',
           'rack',
@@ -391,7 +451,7 @@ export const decks: Deck[] = [
         ['Primary core', 'rack', 'Processes the command watch’s displays and control inputs.'],
         ['Escape lock', 'airlock', 'A pressure seal and suit checks isolate the rescue route from the main passage.'],
       ]),
-      ...row(32, 91, -16, 11, [
+      ...row(36, 91, -16, 11, [
         [
           'Backup gear',
           'rack',
@@ -413,11 +473,11 @@ export const decks: Deck[] = [
   {
     id: 'E',
     name: 'Promenade',
-    z: -3.6,
+    z: -7.4,
     purpose: 'Living quarters · training · laboratories · defense',
     color: 0x98caff,
     rooms: [
-      ...row(-105, -44, 25, 10, [
+      ...row(-100, -44, 25, 10, [
         ['Port berths', 'bunk', 'Sleeping cabins, personal lockers and a private washroom for the port watch.'],
         ['Guest cabins', 'bunk', 'Sleeping cabins, personal lockers and a private washroom for diplomatic visitors.'],
         [
@@ -427,7 +487,7 @@ export const decks: Deck[] = [
         ],
         ['Personnel', 'console', 'Maintains duty rosters and berth assignments.'],
       ]),
-      ...row(-105, -44, -25, 10, [
+      ...row(-100, -44, -25, 10, [
         [
           'Starboard berths',
           'bunk',
@@ -441,7 +501,7 @@ export const decks: Deck[] = [
         ['Lounge', 'table', 'Shared off-duty space with an external viewer.'],
         ['Training hall', 'bench', 'Resistance equipment helps maintain strength on long deployments.'],
       ]),
-      ...row(-53, -35, 0, 24, [
+      ...row(driveBank + 1.5, well.aft - 1, 0, 24, [
         ['Simulators', 'console', 'Rehearses the current flight plan without executing a burn.', 'preview'],
       ]),
       ...row(-34, 28, 11, 15, [
@@ -482,11 +542,11 @@ export const decks: Deck[] = [
   {
     id: 'F',
     name: 'Cargo spine',
-    z: -6.9,
+    z: -9.8,
     purpose: 'Freight locks · cargo handling · forward vehicle bay',
     color: 0xf3bc72,
     rooms: [
-      ...row(-102, -43, 24.5, 11, [
+      ...row(-97, -43, 24.5, 11, [
         [
           'Port EVA',
           'airlock',
@@ -499,7 +559,7 @@ export const decks: Deck[] = [
         ],
         ['Cargo hold 1', 'rack', 'Secured racks hold oversize mission payloads. Restraints lock before a maneuver.'],
       ]),
-      ...row(-102, -43, -24.5, 11, [
+      ...row(-97, -43, -24.5, 11, [
         [
           'Stbd EVA',
           'airlock',
@@ -512,7 +572,9 @@ export const decks: Deck[] = [
         ],
         ['Cargo hold 3', 'rack', 'Secured racks hold sealed provisions. Restraints lock before a maneuver.'],
       ]),
-      ...row(-52, -23, 0, 25, [['Fabrication', 'bench', 'Produces replacement housings and structural parts.']]),
+      ...row(driveBank + 1, well.aft - 1, 0, 25, [
+        ['Fabrication', 'bench', 'Produces replacement housings and structural parts.'],
+      ]),
       ...row(-21, 39, 9.5, 15, [
         ['Cargo hold 2', 'rack', 'Secured racks hold general resupply pallets. Restraints lock before a maneuver.'],
         ['Cargo lift', 'airlock', 'Vertical lift between the cargo rail and the shuttle service galleries.'],
@@ -528,19 +590,27 @@ export const decks: Deck[] = [
   {
     id: 'G',
     name: 'Lower machinery',
-    z: -10.1,
+    z: -12.2,
     purpose: 'Engineering control · reactor foundations · life support',
     color: 0x60deff,
     rooms: [
-      ...row(-87, -73, 8, 14, [['Reactor 1', 'reactor', 'Feeds the outer port drive and its radiation dome.']]),
-      ...row(-70, -56, 8, 14, [['Reactor 2', 'reactor', 'Shares the inner port load through the cross-tie bus.']]),
-      ...row(-87, -73, -8, 14, [['Reactor 4', 'reactor', 'Supplies the starboard outer propulsion circuit.']]),
-      ...row(-70, -56, -8, 14, [['Reactor 3', 'reactor', 'Supplies the starboard inner propulsion circuit.']]),
-      ...row(-54, -35, 0, 23, [
+      ...row(aftDome.x - 7, aftDome.x + 7, aftDome.y, 14, [
+        ['Reactor 1', 'reactor', 'Feeds the outer port drive and its radiation dome.'],
+      ]),
+      ...row(foreDome.x - 7, foreDome.x + 7, foreDome.y, 14, [
+        ['Reactor 2', 'reactor', 'Shares the inner port load through the cross-tie bus.'],
+      ]),
+      ...row(aftDome.x - 7, aftDome.x + 7, -aftDome.y, 14, [
+        ['Reactor 4', 'reactor', 'Supplies the starboard outer propulsion circuit.'],
+      ]),
+      ...row(foreDome.x - 7, foreDome.x + 7, -foreDome.y, 14, [
+        ['Reactor 3', 'reactor', 'Supplies the starboard inner propulsion circuit.'],
+      ]),
+      ...row(driveBank + 2.5, well.aft - 1, 0, 23, [
         [
           'Main engineering',
           'console',
-          'Oversee all four reactors and the propellant lines leading to the stern drives. Select a reactor or drive to inspect its service platforms.',
+          'Oversee all four reactors and the propellant lines leading to the stern drives from the control deck between them. Select a reactor or drive to inspect its service platforms.',
           'speed',
         ],
       ]),
@@ -551,11 +621,11 @@ export const decks: Deck[] = [
           'Synchronizes the two field generators. Open ship systems to charge the banks and run a jump test.',
         ],
       ]),
-      ...row(-94, -54, 22, 10, [
+      ...row(-92, -54, 23, 10, [
         ['Port propellant', 'tank', 'Feeds both port drives and balances the central manifold.', 'speed'],
         ['Air processors', 'plant', 'Remove carbon dioxide and distribute filtered air.'],
       ]),
-      ...row(-94, -54, -22, 10, [
+      ...row(-92, -54, -23, 10, [
         ['Stbd propellant', 'tank', 'Feeds the starboard motors and maneuvering system.', 'speed'],
         ['Water recovery', 'plant', 'Condenses humidity and treats gray water.'],
       ]),
@@ -571,7 +641,7 @@ export const decks: Deck[] = [
   {
     id: 'H',
     name: 'Keel',
-    z: -13.6,
+    z: -14.6,
     purpose: 'Emergency systems · storage · belly access',
     color: 0xa2d889,
     rooms: [
@@ -590,7 +660,8 @@ export const decks: Deck[] = [
   },
 ];
 export const isHighBay = (r: Room) => r.fitting === 'apron' || r.name === 'Main hangar' || r.name === 'Transfer locks';
-export const roomFloor = (d: Deck, r: Room) => (isHighBay(r) ? 3.48 : d.z);
+// The apron stands on its own plate in the notch, outside the pressure hull.
+export const roomFloor = (d: Deck, r: Room) => (r.fitting === 'apron' ? apronDeck : d.z);
 export const engineRoom = (r: Room) => r.name === 'Main engineering' || /^Reactor [1-4]$|^Drive [1-4]$/.test(r.name);
 export const engineSpaces = decks.flatMap((deck, i) =>
   deck.rooms.flatMap((room, j) => (engineRoom(room) ? [{ room, deck: i, index: j }] : [])),

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { gravity } from './aurora/flight-physics';
+import { launchTubes, slot } from './aurora/airframes';
 import { rounds } from './aurora/ordnance-flight';
+import { metresPerUnit } from './aurora/profile';
 import { battleStep, crosses, fly, isRound, rangeTo, VesselBattle } from './vessel-battle';
 
 describe('Vessel battle', () => {
@@ -36,6 +38,11 @@ describe('Vessel battle', () => {
     expect(torpedo.velocity).toEqual([x + rounds.Torpedoes.eject, y, z]);
     expect(fighter.velocity).toEqual([x + 128, y, z]);
     expect(fighter.model).toBe('corinari');
+    // It leaves a starboard lane with its tail ahead of the launch slot.
+    const [ahead, abeam, up] = fighter.position.map((v, i) => (v - battle.flag.position[i]) / metresPerUnit);
+    expect(ahead - fighter.length / 2 / metresPerUnit).toBeGreaterThan(slot.fore);
+    expect(abeam).toBeCloseTo(-launchTubes[0].y);
+    expect(up).toBeCloseTo(launchTubes[0].z);
     expect(battle.order('Wing')).toBeUndefined();
     expect(battle.ammo.Wing).toBe(1);
     battle.advance(0.45);

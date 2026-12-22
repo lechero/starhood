@@ -1,218 +1,138 @@
 import type { Vec3 } from '../../lib/astro/kepler';
-import { black, bronze, gold, HullBuilder, ice, navy, pearl, silver, slate, steel, white } from './mesh';
+import { apron, lift, liftTop, slot } from './airframes';
+import { black, graphite, gunmetal, HullBuilder, iron, navy, slate, zinc } from './mesh';
 
-import { section, stations } from './profile';
-export { metresPerUnit, section } from './profile';
+import { bands, halfBeam, section, stations, surface } from './profile';
+export { driveOffsets, halfBeam, metresPerUnit, section, surface } from './profile';
 
-// Fraction of beam and height. Paired lips surround the recessed glazing.
-// The underside rounds off gradually into a broad aerobraking surface.
-const profile = [
-  [
-    [0, 1],
-    [0.34, 1],
-  ],
-  [
-    [0.34, 1],
-    [0.49, 0.994],
-    [0.61, 0.97],
-    [0.69, 0.933],
-    [0.74, 0.88],
-  ],
-  [
-    [0.74, 0.88],
-    [0.77, 0.835],
-    [0.8, 0.74],
-    [0.81, 0.69],
-  ],
-  [
-    [0.81, 0.69],
-    [0.81, 0.645],
-  ],
-  [
-    [0.81, 0.645],
-    [0.8, 0.61],
-    [0.81, 0.525],
-    [0.838, 0.49],
-  ],
-  [
-    [0.838, 0.49],
-    [0.879, 0.46],
-    [0.92, 0.403],
-    [0.96, 0.29],
-    [0.985, 0.175],
-  ],
-  [
-    [0.985, 0.175],
-    [0.993, 0.117],
-  ],
-  [
-    [0.993, 0.117],
-    [1, 0.035],
-    [1, -0.04],
-  ],
-  [
-    [1, -0.04],
-    [0.997, -0.095],
-  ],
-  [
-    [0.997, -0.095],
-    [0.986, -0.21],
-    [0.962, -0.32],
-    [0.935, -0.4],
-  ],
-  [
-    [0.935, -0.4],
-    [0.88, -0.535],
-    [0.79, -0.67],
-    [0.68, -0.775],
-    [0.55, -0.86],
-  ],
-  [
-    [0.55, -0.86],
-    [0.53, -0.87],
-  ],
-  [
-    [0.53, -0.87],
-    [0.42, -0.924],
-    [0.26, -0.973],
-    [0.14, -0.994],
-    [0, -1],
-  ],
-];
-// Intersect the actual armor profile with a horizontal cut. Above the
-// waist, the fore and aft islands have no connecting floor.
-export function halfBeam(x: number, z: number) {
-  if (x < stations[0][0] || x > 118) return 0;
-  const f = section(x);
-  if (z > f.top || z < f.bottom) return 0;
-  const v = (z - f.belt) / (z > f.belt ? f.top - f.belt : f.belt - f.bottom);
-  for (const band of profile) {
-    for (let i = 1; i < band.length; i++) {
-      const [a, h] = band[i - 1],
-        [b, k] = band[i];
-      if (h !== k && v <= h && v >= k) return f.w * (a + ((b - a) * (h - v)) / (h - k));
-    }
-  }
-  return 0;
-}
-
-const tones = [pearl, pearl, silver, slate, black, silver, steel, navy, bronze, steel, slate, navy, steel];
+// Crown to keel: the armor runs from light gunmetal to near black.
+const tones = [zinc, gunmetal, gunmetal, graphite, graphite, iron];
 export const sides = [-1, 1];
 export { launchTubes } from './airframes';
-export const driveOffsets = [-16.5, -5.5, 5.5, 16.5];
 
-export function skin(b: HullBuilder, symbol = false) {
-  const frames = stations.flatMap(([x], i) => {
-    if (!i) return [section(x)];
+// Wells let into the crown plating, each over a span of the keel and of one
+// side: the apron, the recovery lift and the launch slot. A well without a
+// depth keeps the camber of its aft edge as its floor. The lift shaft
+// goes down to B deck.
+const wells = [
+  { from: apron.aft, to: apron.fore, inner: 0, outer: apron.half, paint: slate },
+  { from: lift.x - lift.half, to: lift.x + lift.half, inner: lift.y - lift.half, outer: lift.y + lift.half, depth: liftTop },
+  { from: slot.aft, to: slot.fore, inner: slot.inner, outer: slot.outer, level: true },
+];
+// The chart marker keeps every break of the keel line and the full beam.
+const marker = [0, 2, 4, 6, 8, 10, 12, 14, 16, 17, 19, 22, 25, 27, 29, 30, 32, 34, 35, 36, 37, 38, 39, 40];
+
+type Frame = ReturnType<typeof section>;
+// Frames of the full hull, stern to bow. Each well begins and ends on one.
+const ribs = (() => {
+  const xs = stations.flatMap(([x], i) => {
+    if (!i) return [x];
     const start = stations[i - 1][0],
-      // Spend subdivisions on the tight bow and forward step.
-      spacing = x > 88 || (x >= 30 && x <= 37) ? 1.8 : 2.85,
-      n = symbol ? 1 : Math.ceil((x - start) / spacing);
-    return Array.from({ length: n }, (_, k) => section(start + ((x - start) * (k + 1)) / n));
+      // Spend subdivisions on the tight bow and stern.
+      n = Math.ceil((x - start) / (x > 88 || x < -100 ? 1.8 : 2.9));
+    return Array.from({ length: n }, (_, k) => start + ((x - start) * (k + 1)) / n);
   });
+  const breaks = wells.flatMap((w) => [w.from, w.to]);
+  for (const x of breaks) {
+    const near = xs.findIndex((v) => Math.abs(v - x) < 0.6);
+    if (near > 0 && !breaks.includes(xs[near])) xs[near] = x;
+    else if (near < 0) xs.push(x);
+  }
+  return xs.sort((a, b) => a - b);
+})();
+// The plating as built, between frames: its height over a point of the
+// plan and its half breadth at a height. Fittings sit on these.
+function between(x: number, at: (rib: number) => number) {
+  const i = Math.min(ribs.length - 1, Math.max(1, ribs.findIndex((v) => v >= x)));
+  const t = (x - ribs[i - 1]) / (ribs[i] - ribs[i - 1]);
+  return at(ribs[i - 1]) * (1 - t) + at(ribs[i]) * t;
+}
+export const plating = (x: number, y: number, under = false) => between(x, (rib) => surface(rib, Math.abs(y), under));
+export const breadth = (x: number, z: number) => between(x, (rib) => halfBeam(rib, z));
+
+// Pass livery = false for the armor alone, without painted panels.
+export function skin(b: HullBuilder, symbol = false) {
+  const xs = symbol ? marker.map((i) => stations[i][0]) : ribs;
+  const frames = xs.map((x) => section(x));
   for (const s of sides) {
-    const point = ({ x, w, top, belt, bottom }: ReturnType<typeof section>, [u, v]: number[]): Vec3 => [
+    const point = ({ x, w, top, belt, bottom }: Frame, [u, v]: number[]): Vec3 => [
       x,
       s * w * u,
       belt + v * (v > 0 ? top - belt : belt - bottom),
     ];
-    for (const [j, band] of profile.entries()) {
-      const path = symbol ? [band[0], band.at(-1)!] : band;
-      const strips = frames.map((f) => path.map((uv) => point(f, uv)));
-      // Omit shell panels above both fighter alleys and behind the main
-      // hangar. The inner walls extend down to the actual landing surface.
-      const hole = j === 1 ? [37, 77, 1.8] : j === 0 ? [30, 33, 3.5] : null;
-      if (hole) {
-        const [start, end, z] = hole,
-          lo = frames.findIndex((f) => f.x === start),
-          hi = frames.findIndex((f) => f.x === end);
-        b.patch(strips.slice(0, lo + 1), tones[j]);
-        b.patch(strips.slice(hi), tones[j]);
-        const floor = ([x, y]: Vec3): Vec3 => [x, y, z];
-        const wall = (edge: Vec3[]) =>
-          b.patch(
-            edge.map((p) => [p, floor(p)]),
-            slate,
-          );
-        const opening = strips.slice(lo, hi + 1);
-        if (j === 1) {
-          wall(opening[0]);
-          wall(opening.map((row) => row[0]));
-        }
-        wall(opening.at(-1)!);
-        wall(opening.map((row) => row.at(-1)!));
+    const paths = frames.map((f) => bands(f.x));
+    for (let j = 0; j < tones.length; j++) {
+      const strip = (f: Frame, i: number) => {
+        const band = paths[i][j];
+        return (symbol ? [band[0], band.at(-1)!] : band).map((uv) => point(f, uv));
+      };
+      const rows = frames.map(strip);
+      if (j || symbol) b.patch(rows, tones[j]);
+      else crown(b, frames, rows, s);
+      for (const i of [0, frames.length - 1])
         b.patch(
-          opening.map((row) => [floor(row[0]), floor(row.at(-1)!)]),
-          black,
+          rows[i].map((p) => [p, [frames[i].x, 0, frames[i].belt]]),
+          iron,
         );
-      } else b.patch(strips, tones[j]);
-      for (const f of [frames[0], frames.at(-1)!]) {
-        b.patch(
-          path.map((p) => [point(f, p), [f.x, 0, f.belt]]),
-          slate,
-        );
-      }
-    }
-    if (symbol) continue;
-    // Continuous swept hull markings, interrupted by segmented windows.
-    function stripe(start: number, end: number, u: number, v: number, du: number, dv: number, paint: number, glow = 0) {
-      const n = Math.ceil((end - start) / 1.5);
-      b.patch(
-        Array.from({ length: n + 1 }, (_, i) => {
-          const f = section(start + ((end - start) * i) / n);
-          return [point(f, [u, v]), point(f, [u + du, v + dv])];
-        }),
-        paint,
-        glow,
-      );
-    }
-    for (const [a, c] of [
-      [-111, -42],
-      [36, 109],
-    ]) {
-      stripe(a, c, 0.816, 0.67, 0.003, -0.011, ice, 1.25);
-      stripe(a, c, 0.833, 0.515, 0.006, -0.009, bronze, 0.47);
-      stripe(a, c, 0.92, 0.418, 0.028, -0.076, pearl);
-      stripe(a, c, 0.968, 0.277, 0.01, -0.047, bronze);
-      for (let x = a + 2, k = 0; x < c - 2; x += 2.25, k++) {
-        if (k % 7 === 0) continue;
-        stripe(
-          x,
-          x + 1.26,
-          0.819,
-          0.605,
-          0.006,
-          -0.023,
-          k % 5 === 1 ? gold : k % 4 === 0 ? steel : ice,
-          k % 4 === 0 ? 0 : 1.55,
-        );
-        if (k % 6 !== 0) {
-          stripe(x + 0.12, x + 0.78, 0.827, 0.557, 0.004, -0.02, k % 4 ? ice : gold, 1.1);
-          stripe(x, x + 0.84, 1, 0.084, 0, -0.025, k % 3 ? white : ice, 0.85);
-        }
-      }
-    }
-    for (const x of [-92, -46, 40, 73]) {
-      stripe(x, x + 3.1, 0.842, 0.505, 0.039, -0.031, bronze);
-      stripe(x, x + 3.1, 0.881, 0.474, 0.045, -0.065, gold);
-      stripe(x, x + 3.1, 0.926, 0.409, 0.04, -0.114, gold);
-    }
-    // Raised rails along the central missile magazine and bow.
-    stripe(35, 91, 0.262, 1.009, 0.05, 0, slate);
-    stripe(37, 89, 0.28, 1.012, 0.012, 0, gold, 0.32);
-    stripe(89, 106, 0.2, 1.014, 0.12, 0, steel);
-    stripe(90, 104, 0.224, 1.021, 0.03, 0, ice, 1.1);
-    // Paired dark shoulders and a split gold flash follow the forebody.
-    stripe(77, 104, 0.384, 1.006, 0.15, -0.012, slate);
-    stripe(78, 99, 0.405, 1.011, 0.031, -0.003, bronze);
-    for (let i = 0; i < 9; i++) {
-      const x = 78.3 + i * 1.07;
-      stripe(x, x + 0.69, 0.462, 1.01, 0.052, -0.005, i % 4 ? silver : ice, i % 4 ? 0 : 1);
-    }
-    // Recessed radiator channels down the curved drive housing.
-    for (const u of [0.405, 0.635]) {
-      stripe(-101, -35, u, u < 0.5 ? 1.006 : 0.973, 0.034, u < 0.5 ? 0 : -0.013, slate);
-      stripe(-99, -36, u + 0.009, u < 0.5 ? 1.01 : 0.974, 0.009, 0, bronze);
     }
   }
+}
+
+// The crown band of one side, crown to shoulder at every frame, with the
+// wells cut out of it and walled down to their floors.
+function crown(b: HullBuilder, frames: Frame[], rows: Vec3[][], s: number) {
+  // Height of the plating a given distance off the centreline.
+  const height = (row: Vec3[], y: number) => {
+    for (let i = 1; i < row.length; i++) {
+      const a = row[i - 1],
+        c = row[i];
+      if (y <= s * c[1]) return a[2] + ((c[2] - a[2]) * (y - s * a[1])) / (s * c[1] - s * a[1]);
+    }
+    return row.at(-1)![2];
+  };
+  const across = (row: Vec3[], from: number, to: number, n: number, z?: (y: number) => number) =>
+    Array.from({ length: n + 1 }, (_, i): Vec3 => {
+      const y = from + ((to - from) * i) / n;
+      return [row[0][0], s * y, z ? z(y) : height(row, y)];
+    });
+  let start = 0;
+  for (const well of wells) {
+    const lo = frames.findIndex((f) => f.x === well.from),
+      hi = frames.findIndex((f) => f.x === well.to);
+    b.patch(rows.slice(start, lo + 1), tones[0]);
+    start = hi;
+    const cut = rows.slice(lo, hi + 1);
+    const edge = (row: Vec3[]) => s * row.at(-1)![1];
+    if (well.inner)
+      b.patch(
+        cut.map((row) => across(row, 0, well.inner, 2)),
+        tones[0],
+      );
+    b.patch(
+      cut.map((row) => across(row, well.outer, edge(row), 3)),
+      tones[0],
+    );
+    // A level floor lies where the plating is lowest at the fore end, so
+    // the lane runs out onto the deck. A sunk one is flat below the rim.
+    const base = well.level
+      ? height(cut.at(-1)!, well.outer)
+      : well.depth
+        ? Math.min(...cut.map((row) => height(row, well.outer))) - well.depth
+        : undefined;
+    const floor = (y: number) => base ?? height(cut[0], y);
+    const paint = well.paint ?? black;
+    const wall = (rim: Vec3[]) =>
+      b.patch(
+        rim.map((p): Vec3[] => [p, [p[0], p[1], floor(s * p[1])]]),
+        well.paint ? graphite : navy,
+      );
+    for (const y of well.inner ? [well.inner, well.outer] : [well.outer]) wall(cut.map((row) => across(row, y, y, 1)[0]));
+    wall(across(cut.at(-1)!, well.inner, well.outer, 4));
+    if (base !== undefined) wall(across(cut[0], well.inner, well.outer, 4));
+    b.patch(
+      cut.map((row) => across(row, well.inner, well.outer, 4, floor)),
+      paint,
+    );
+  }
+  b.patch(rows.slice(start), tones[0]);
 }

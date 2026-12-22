@@ -9,13 +9,16 @@ import {
 } from 'three';
 import { TAU } from '../../lib/astro/constants';
 
-// The field follows the two lobes of the Explorer. A fourth-power taper
-// leaves enough clearance for the stern drives and the outboard cannons.
+// The field follows the two lobes of the Explorer: the aft one swells over
+// the reactor domes, where the hull is widest, and the fore one over the
+// flight deck. A fourth-power taper leaves the outer thrust ports 6 units
+// of clearance, the least anywhere.
 export const fieldLength = 138;
+export const fieldLobes = { aft: -54, fore: 63 };
 export function fieldPoint(x: number, a: number, out = new Vector3()) {
   const k = Math.sqrt(Math.max(0, 1 - (x / fieldLength) ** 4));
   const lobe = (center: number, width: number) => Math.exp(-(((x - center) / width) ** 2));
-  const w = 39 + 20 * lobe(-77, 49) + 10 * lobe(63, 40);
+  const w = 39 + 20 * lobe(fieldLobes.aft, 49) + 10 * lobe(fieldLobes.fore, 40);
   return out.set(x, -w * k * Math.cos(a), 32 * k * Math.sin(a));
 }
 export function interceptPoint(x: number, bearing: number, out = new Vector3()) {

@@ -1,5 +1,7 @@
 import { For, Show } from 'solid-js';
-import { section } from '~/engine/aurora/profile';
+import { driveOffsets, section } from '~/engine/aurora/profile';
+import { bay } from '~/engine/aurora/airframes';
+import { turrets } from '~/engine/aurora/fittings';
 import { decks } from '~/engine/aurora/interior/layout';
 import { locationOf } from '~/engine/aurora/systems';
 import { manifest, mains, engines, type SystemId } from '~/lib/flight/aurora/manifest';
@@ -17,18 +19,31 @@ function outline(scale: number) {
 const hull = outline(1),
   rim = outline(0.88);
 const frames = waterline.filter((_, i) => i % 4 === 0);
+// Structure and bus lines keep a fixed fraction of the half beam.
+const contour = (scale: number, from: number, to: number) =>
+  'M' +
+  waterline
+    .filter((s, i) => i % 3 === 0 && s.x >= from && s.x <= to)
+    .map((s) => s.x + ' ' + (s.w * scale).toFixed(1))
+    .join('L');
+const frame = contour(0.66, -112, 113),
+  bus = contour(0.45, -109, 105) + 'M-95 5H65';
+// Port to starboard, as the engines are numbered. The outer ports stand ahead.
+const ports = [...driveOffsets].reverse().map((y) => ({ x: Math.abs(y) > 10 ? -112 : -117, y }));
+const guns = turrets.filter((gun) => gun.side > 0);
+const berths = (bay.fore - bay.aft) / 6;
 function position(id: SystemId) {
   const f = locationOf(id);
-  if (f.level !== 'room') return { x: 71, y: 0 };
+  if (f.level !== 'room') return { x: 79.3, y: 0 };
   return decks[f.deck].rooms[f.room];
 }
 const labels = [
-  ['d1', 'DRIVES', 8, 44, -108, 16],
-  ['r1', 'POWER', 8, 187, -80, -8],
+  ['d1', 'DRIVES', 8, 44, -108, 20],
+  ['r1', 'POWER', 8, 187, -63, -10],
   ['array', 'JUMP', 302, 22, -21, 0],
-  ['rails', 'WEAPONS', 334, 201, 3, -14],
-  ['eagles', 'FLIGHT', 657, 41, 58, 15],
-  ['bridge', 'BRIDGE', 657, 186, 71, 0],
+  ['rails', 'WEAPONS', 334, 201, 8, -12],
+  ['eagles', 'FLIGHT', 657, 41, 60, 11],
+  ['bridge', 'BRIDGE', 657, 186, 79, 0],
 ] as const;
 const chips = [
   'bridge',
@@ -104,35 +119,42 @@ export function SystemsMap(props: {
           {(side) => (
             <g transform={'scale(1 ' + side + ')'}>
               <path
-                d="M-112 19H-92L-83 26H-50L-32 16H26L40 21H78L101 12L113 4"
+                d={frame}
                 stroke="#527c95"
                 stroke-width="2"
                 fill="none"
               />
               <path
-                d="M-109 13H-90L-85 18H-57L-42 9H28L40 15H88L105 4M-95 5H65"
+                d={bus}
                 stroke={tint('bus')}
                 opacity=".58"
                 fill="none"
                 stroke-width=".9"
               />
-              <path d="M-82 31H-55M-108 22H-95M-18 17H20M48 23H74" stroke="#a1cde0" stroke-dasharray="3 1" />
+              <path d="M-82 33H-55M-106 22H-95M-12 19H24M48 24H76" stroke="#a1cde0" stroke-dasharray="3 1" />
               <For each={bands}>
                 {(i) => (
                   <g>
                     <rect x={-91 + 7 * i} y="21" width="5.6" height="6" fill="#243f57" stroke="#6892a9" />
                     <rect x={-89.8 + 7 * i} y="22" width="3" height="1" fill={tint('cooling')} />
-                    <rect x={-50 + 3 * i} y="10" width="1.8" height="6" fill="#4a7188" />
-                    <rect x={39 + 6.6 * i} y="11.6" width="5.6" height="7.5" fill="#1c4154" stroke={tint('eagles')} />
-                    <path d={'M' + (40 + 6.6 * i) + ' 17l3 -2 -3 -2z'} fill={tint('eagles')} />
+                    <rect x={8.4 + 2.6 * i} y="2" width="1.8" height="7.4" fill="#4a7188" />
+                    <rect
+                      x={bay.aft + berths * i}
+                      y={bay.inner + 0.4}
+                      width={berths - 1}
+                      height={bay.outer - bay.inner - 0.8}
+                      fill="#1c4154"
+                      stroke={tint('eagles')}
+                    />
+                    <path d={'M' + (bay.aft + 1.2 + berths * i) + ' 13.4l3 -2 -3 -2z'} fill={tint('eagles')} />
                   </g>
                 )}
               </For>
-              <For each={[3, 20]}>
-                {(x) => (
+              <For each={guns}>
+                {(gun) => (
                   <g stroke={tint('rails')} fill="#152934">
-                    <circle cx={x} cy="14" r="4.3" />
-                    <path d={'M' + x + ' 13h8m-8 2h8'} />
+                    <circle cx={gun.x} cy={gun.y} r="2.4" />
+                    <path d={'M' + gun.x + ' ' + (gun.y - 0.7) + 'v5m1.4 -5v5'} />
                   </g>
                 )}
               </For>
@@ -142,7 +164,11 @@ export function SystemsMap(props: {
         <path d="M-105 0H103" stroke={tint('bus')} stroke-width="1.25" class="as-flow" stroke-dasharray="6 2" />
         <For each={engines}>
           {(id, i) => (
-            <g transform={'translate(-117 ' + (16.5 - i() * 11) + ')'} onClick={() => props.pick(id)} class="as-pick">
+            <g
+              transform={'translate(' + ports[i()].x + ' ' + ports[i()].y + ')'}
+              onClick={() => props.pick(id)}
+              class="as-pick"
+            >
               <Show when={props.grid.rows[id].online}>
                 <path d="M-4 -3H-18V3H-4Z" fill="url(#drive-wake)" />
               </Show>

@@ -1,5 +1,17 @@
 import type { Wing } from '../../lib/flight/aurora/grid';
-import { apronX, apronY, fighterPadZ, fighterX, fighterY, launchTubes, shuttlePadZ } from './airframes';
+import {
+  apronDeck,
+  apronX,
+  apronY,
+  fighterPadZ,
+  fighterX,
+  fighterY,
+  launchTubes,
+  lift,
+  liftPadZ,
+  shuttlePadZ,
+  slot,
+} from './airframes';
 import { Maneuver, ramp, vectorPods } from './flight-physics';
 import { metresPerUnit } from './profile';
 
@@ -48,12 +60,18 @@ export function localTime(flight: Flight, craft: Craft, second = false) {
 // heading. A velocity threshold alone causes a snap at either end of a turn.
 const alignment = (t: number) => ramp(t, 0, 0.2) * (1 - ramp(t, 0.76, 1));
 
-// The rail and the airframe share the same descent.
-const liftDepth = 3.9;
-function liftMotion(t: number, x = 0, y = 0, z = 0) {
-  return new Maneuver(t, duration.eagles - stagger.eagles, metresPerUnit, x, y, z).burn(0.055, 0.135, 0, 0, -liftDepth);
+// The recovery lift and the airframe on it share the same descent to B
+// deck. The lift is back at the top before the wingman touches down.
+const descent = [0.74, 0.82];
+export function liftDrop(t: number, outbound: boolean) {
+  if (outbound) return 0;
+  const down = new Maneuver(t, duration.eagles - stagger.eagles, metresPerUnit).burn(descent[0], descent[1], 0, 0, 1).z;
+  return down * (1 - ramp(t, 0.88, 0.94));
 }
-export const liftDrop = (t: number) => -liftMotion(t).z;
+// The catapult stroke starts at the breech, inside the hull astern of the
+// launch slot, and both lanes share it until the aircraft are clear.
+const breech = slot.aft - 2,
+  stroke = 73;
 
 export function eaglePose(side: number, lead: boolean, t: number, outbound: boolean, wing: Wing = 'eagle') {
   const berth = fighterX(lead),
@@ -63,40 +81,49 @@ export function eaglePose(side: number, lead: boolean, t: number, outbound: bool
     y = side * (lead ? 58 : 80),
     z = (side > 0 ? 32 : 17) + (lead ? 0 : 6);
   const seconds = duration.eagles - stagger.eagles;
+  const still = { yaw: 0, pitch: 0, bank: 0, thrust: 0, lift: 0, brake: 0, down: 0, lateral: 0 };
   if (outbound) {
-    const apex = lead ? 157 : 144;
-    const motion = liftMotion(t, berth, side * fighterY, pad)
-      .burn(0.19, 0.337, tube.x - 3 - berth, side * (tube.y - fighterY), 0)
-      // Stay under the reserve pads until the rail reaches the bow.
-      .burn(lead ? 0.258 : 0.27, 0.337, 0, 0, tube.z - pad + liftDepth)
-      .burn(0.29, 0.62, apex - tube.x + 3, 0, 0)
+    const apex = breech + stroke;
+    const motion = new Maneuver(t, seconds, metresPerUnit, berth, side * fighterY, pad)
+      // The transfer rail runs forward through the closed bay to the breech.
+      .burn(0.19, 0.3, breech - berth, side * (tube.y - fighterY), tube.z - pad)
+      .burn(0.29, 0.62, stroke, 0, 0)
       .burn(0.377, 0.68, 0, 0, z + 15 - tube.z)
       .burn(0.418, 1, 0, y - side * tube.y, 0)
       .burn(0.539, 0.956, x - apex, 0, 0)
       .burn(0.669, 1, 0, 0, -15);
     const p = motion.pose(alignment(t));
-    const rail = t <= 0.337;
     return {
       ...p,
-      // The enclosed transfer rail carries the folded aircraft unpowered.
-      ...(rail && { yaw: 0, pitch: 0, bank: 0, thrust: 0, lift: 0, brake: 0, down: 0, lateral: 0 }),
-      // Restore the mesh behind the sleeve floor, before its nose enters
-      // the lit portion of the tube. The aperture then reveals it naturally.
-      internal: t >= 0.19 && t < 0.305,
+      // The rail carries the folded aircraft unpowered.
+      ...(t <= 0.3 && still),
+      // Out of sight on the rail. The mesh returns at the breech, behind
+      // the aft wall of the slot, and the open door then reveals it.
+      internal: t >= 0.19 && t < 0.3,
       spread: ramp(t, 0.385, 0.49),
       gear: 1 - ramp(t, 0.19, 0.29),
     };
   }
-  const approach = berth - 14;
+  const approach = lift.x - 14,
+    deck = liftPadZ(wing);
   const p = new Maneuver(t, seconds, metresPerUnit, x, y, z)
     .burn(0, 0.39, approach - x, 0, 0)
-    .burn(0, 0.714, 0, side * fighterY - y, 0)
-    .burn(0, 0.36, 0, 0, 42 - z)
-    .burn(0.305, 0.735, berth - approach, 0, 0)
-    .burn(0.345, 0.794, 0, 0, -25)
-    .burn(0.698, 0.97, 0, 0, pad - 17)
+    .burn(0, 0.62, 0, side * lift.y - y, 0)
+    .burn(0, 0.36, 0, 0, deck + 35 - z)
+    .burn(0.305, 0.64, lift.x - approach, 0, 0)
+    .burn(0.345, 0.66, 0, 0, -25)
+    .burn(0.58, 0.72, 0, 0, -10)
+    // Down the shaft on the lift, then along the rail to the stand.
+    .burn(descent[0], descent[1], 0, 0, pad - deck)
+    .burn(0.82, 0.97, berth - lift.x, side * (fighterY - lift.y), 0)
     .pose(alignment(t));
-  return { ...p, internal: false, spread: 1 - ramp(t, 0.55, 0.72), gear: ramp(t, 0.64, 0.83) };
+  return {
+    ...p,
+    ...(t >= 0.72 && still),
+    internal: t >= 0.835 && t < 0.96,
+    spread: 1 - ramp(t, 0.5, 0.64),
+    gear: ramp(t, 0.52, 0.68),
+  };
 }
 
 // Both squadrons fly the same burn law. The Petrels keep a dedicated
@@ -106,7 +133,9 @@ export function petrelPose(side: number, t: number, outbound: boolean) {
     y = side * (side < 0 ? 68 : 74),
     z = side < 0 ? 35 : 48;
   const seconds = duration.petrels - stagger.petrels;
-  const depth = z + 6 - shuttlePadZ;
+  const depth = z + 6 - shuttlePadZ,
+    // The height at which an arrival stops over its stand before the descent.
+    hold = apronDeck + 16.3;
   if (outbound) {
     const p = new Maneuver(t, seconds, metresPerUnit, apronX, side * apronY, shuttlePadZ)
       .burn(0.097, 0.55, 0, 0, depth)
@@ -120,8 +149,8 @@ export function petrelPose(side: number, t: number, outbound: boolean) {
   const p = new Maneuver(t, seconds, metresPerUnit, x, y, z)
     .burn(0, 0.668, apronX - x, 0, 0)
     .burn(0, 0.625, 0, side * apronY - y, 0)
-    .burn(0.13, 0.667, 0, 0, 20 - z)
-    .burn(0.557, 0.903, 0, 0, shuttlePadZ - 20)
+    .burn(0.13, 0.667, 0, 0, hold - z)
+    .burn(0.557, 0.903, 0, 0, shuttlePadZ - hold)
     .pose(alignment(t));
   const tilt = ramp(t, 0.45, 0.639) * (1 - ramp(t, 0.903, 1));
   return { ...vectorPods(p, tilt), gear: ramp(t, 0.54, 0.695) };
@@ -136,16 +165,18 @@ const phases = {
   eagles: {
     launch: [
       [0.055, 'Release clamps'],
-      [0.135, 'Lower lift'],
-      [0.337, 'Tube transfer'],
+      [0.19, 'Arm rail'],
+      [0.3, 'Tube transfer'],
       [0.44, 'Catapult launch'],
       [0.77, 'Break away'],
     ],
     landing: [
       [0.32, 'Return to ship'],
-      [0.59, 'Line up'],
-      [0.755, 'Fold wings'],
-      [0.94, 'Vertical descent'],
+      [0.5, 'Line up'],
+      [0.64, 'Fold wings'],
+      [0.72, 'Vertical descent'],
+      [0.82, 'Lift down'],
+      [1, 'Strike below'],
     ],
   },
   petrels: {

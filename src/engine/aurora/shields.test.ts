@@ -13,10 +13,10 @@ import { makeDrill } from './drill';
 import { training } from './exercise';
 import { explorerGeometry } from './fittings';
 import { auroraMaterial } from './mesh';
-import { metresPerUnit } from './profile';
+import { metresPerUnit, section } from './profile';
 import { rounds } from './ordnance-flight';
 import { illuminate } from './power-lights';
-import { interceptPoint } from './shield-field';
+import { fieldLobes, fieldPoint, interceptPoint } from './shield-field';
 import { approaches, shieldDuration, shieldReadout, shieldRun } from './shield-run';
 import { contactPoint, makeShields } from './shields';
 import { weaponHold } from './systems';
@@ -62,6 +62,31 @@ describe('Aurora defenses', () => {
             expect(state.log).toEqual([]);
             expect(state.health).toEqual({ pd, ecm, armor });
           }
+  });
+
+  it('swells the field over the widest part of each body and keeps it clear of every fitting', () => {
+    // The aft lobe stands where the after body is widest, and the fore lobe
+    // likewise on the forebody.
+    const widest = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, i) => from + i).reduce((a, b) => (section(b).w > section(a).w ? b : a));
+    expect(Math.abs(fieldLobes.aft - widest(-118, 0))).toBeLessThan(3);
+    expect(Math.abs(fieldLobes.fore - widest(20, 118))).toBeLessThan(6);
+    const hull = explorerGeometry(true),
+      at = hull.attributes.position,
+      edge = new Vector3();
+    let least = Infinity;
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i),
+        y = at.getY(i),
+        z = at.getZ(i);
+      // The field along the ray from the axis through this vertex.
+      const beam = Math.abs(fieldPoint(x, 0, edge).y),
+        height = fieldPoint(x, Math.PI / 2, edge).z;
+      least = Math.min(least, (1 / Math.hypot(y / beam, z / height) - 1) * Math.hypot(y, z));
+    }
+    // The outer thrust ports come nearest, with over 30 m to spare.
+    expect(least * metresPerUnit).toBeGreaterThan(30);
+    hull.dispose();
   });
 
   it('diverts two missiles before the weakened field collapses and exposes the hull', () => {
@@ -149,7 +174,7 @@ describe('Aurora defenses', () => {
     const material = auroraMaterial(),
       dot = new Texture();
     const drill = makeDrill(dot, material);
-    const gun = drill.battery.getObjectByName('Mini 3')!;
+    const gun = drill.battery.getObjectByName('Mini 6')!;
     const play = shieldRun(distribute(initialGrid()), 'Missile salvo');
     drill.update(undefined, true, { ...play, time: 1.13 });
     const site = play.contacts[0];

@@ -1,4 +1,7 @@
-import { decks, stations, engineSpaces } from './layout';
+import { bay } from '../airframes';
+import { fixtures, placed } from '../canon';
+import { driveOffsets, surface } from '../profile';
+import { citadel, decks, driveBank, engineSpaces, hangar, stations, well } from './layout';
 
 export type InteriorFocus =
   | { level: 'stack' }
@@ -18,13 +21,33 @@ export function findRoom(name: string): Extract<InteriorFocus, { level: 'room' }
 }
 export const engineering = findRoom('Main engineering');
 export const flightGallery = { level: 'deck', deck: 1 } as const;
+// Where the overview hangs each label: on the part itself, read from the
+// same places as the layout. The nearest one to a click on the hull wins.
+const [foreQuad, aftQuad] = fixtures.quadRails.map(placed);
+const wellMid = (well.aft + well.fore) / 2,
+  flightDeck = decks[1].z + 1,
+  gunX = (foreQuad.x + aftQuad.x) / 2;
 export const landmarks: { name: string; x: number; y: number; z: number; color: number; target: InteriorFocus }[] = [
-  { name: 'Bridge', x: 71, y: 0, z: 13, color: 0x8bf6ff, target: { level: 'bridge' } },
-  { name: 'Engineering', x: -74, y: 0, z: 15, color: 0x7edaff, target: engineering },
-  { name: 'Flight bays', x: 54, y: -15, z: 8, color: 0xffbf6c, target: flightGallery },
-  { name: 'Shuttle hangar', x: 39, y: 0, z: 8, color: 0xffca83, target: findRoom('Main hangar') },
-  { name: 'Main drives', x: -106, y: -13, z: 4, color: 0x96edff, target: findRoom('Drive 4') },
-  { name: 'Gunnery', x: 5, y: -14, z: 10, color: 0xffa692, target: findRoom('Gunnery control') },
+  { name: 'Bridge', x: citadel.x, y: 0, z: decks[0].z + 1, color: 0x8bf6ff, target: { level: 'bridge' } },
+  { name: 'Engineering', x: wellMid, y: 0, z: surface(wellMid, 0), color: 0x7edaff, target: engineering },
+  {
+    name: 'Flight bays',
+    x: (bay.aft + bay.fore) / 2,
+    y: -(bay.inner + bay.outer) / 2,
+    z: flightDeck,
+    color: 0xffbf6c,
+    target: flightGallery,
+  },
+  { name: 'Shuttle hangar', x: hangar.aft + 3, y: 0, z: flightDeck, color: 0xffca83, target: findRoom('Main hangar') },
+  {
+    name: 'Main drives',
+    x: driveBank - 12,
+    y: (driveOffsets[0] + driveOffsets[1]) / 2,
+    z: 2,
+    color: 0x96edff,
+    target: findRoom('Drive 4'),
+  },
+  { name: 'Gunnery', x: gunX, y: -foreQuad.y, z: surface(gunX, foreQuad.y), color: 0xffa692, target: findRoom('Gunnery control') },
 ];
 export function engineeringSpace(f: InteriorFocus) {
   return f.level === 'room' ? engineSpaces.find((s) => s.deck === f.deck && s.index === f.room) : undefined;
