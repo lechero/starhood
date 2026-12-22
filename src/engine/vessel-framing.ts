@@ -5,16 +5,26 @@ import { SHIP_MAX } from './ship-zoom';
 import { mixScale } from './map-scale';
 import type { BattleLayer } from './vessel-battle-view';
 
+export type LocalLens = { nearKm: number; edge: number; close: number };
+
 export const sceneUnitsPerMetre = 1 / (360 * metresPerUnit);
 export const formationBlend = (km: number) => ramp(km, 32, 96);
 
 // The first Tactical stop touches the edge of the Ship lens, even with
 // a large dock in frame. Ease into true slant range over the first stops.
-export function localDolly(km: number, shipEdge: number, perKm: number) {
-  const edge = Math.max(perKm, shipEdge);
+export function localDolly(km: number, shipEdge: number, perKm: number, nearKm = 1) {
+  const edge = nearKm < 1 ? shipEdge : Math.max(perKm, shipEdge);
   const end = Math.max(4, 1 + edge / perKm);
   if (km >= end) return km * perKm;
-  return mixScale(edge, end * perKm, Math.log(Math.max(1, km)) / Math.log(end));
+  return mixScale(edge, end * perKm, Math.log(Math.max(1, km / nearKm)) / Math.log(end / nearKm));
+}
+
+// Relative magnification for the close-up on a launched craft or a live
+// battle contact. Aurora and single fleet models use the standard hull lens.
+export function contactFit(battle?: BattleLayer, escortLength?: number) {
+  if (battle && battle.focus !== battle.game.flag)
+    return (battle.focus.length / battle.game.flag.length) * (battle.focus.kind === 'Ship' ? 1.12 : 1.55);
+  return escortLength ? (escortLength * 1.55) / (236 * metresPerUnit) : 0;
 }
 
 // Place the long axis along the longer screen dimension and reserve
@@ -88,6 +98,7 @@ export function vesselFraming() {
       // A single pick translates the pivot at the old metres per pixel.
       // An explicit close-up fits the selected model to the hull lens.
       heldDistance?: number;
+      heldLens?: LocalLens;
       hullLength?: number;
       locked?: boolean;
       chartDistance?: number;
@@ -95,19 +106,21 @@ export function vesselFraming() {
   ) {
     const { battle, dt, radius, shipEdge, zoom, fit, km, proximity, blend, focal, span } = options;
     const focus = battle?.focus ?? options.escort?.position;
-    const modelFit =
-      battle && battle.focus !== battle.game.flag
-        ? (battle.focus.length / battle.game.flag.length) * (battle.focus.kind === 'Ship' ? 1.12 : 1.55)
-        : options.escort
-          ? (options.escort.length * 1.55) / (236 * metresPerUnit)
-          : 0;
+    const modelFit = contactFit(battle, options.escort?.length);
     const pull = proximity * ramp(km, 1, 4);
+    const hullScale = options.hullLength ? (236 * metresPerUnit) / options.hullLength : 1;
     let close = radius;
     let edge = shipEdge;
     // The base camera may be offset to frame Aurora with a station.
     if (options.locked) pivot.set(0, 0, 0);
     else pivot.set(0, 0, -radius).applyQuaternion(camera.quaternion).add(camera.position);
-    if (modelFit) {
+    // Continue fine zoom from the lens in use when a contact was picked.
+    // Fitting the newly selected model here could turn zooming out on a
+    // missile into a large zoom *in* from the previous ship's distance.
+    if (options.heldLens) {
+      close = options.heldLens.close * hullScale * zoom;
+      edge = options.heldLens.edge * hullScale;
+    } else if (modelFit) {
       close = fit * zoom * modelFit;
       edge = (close * SHIP_MAX) / zoom;
     }
@@ -142,9 +155,9 @@ export function vesselFraming() {
         pivot.lerp(centre, pull);
       }
     }
-    const hullScale = options.hullLength ? (236 * metresPerUnit) / options.hullLength : 1;
     const perKm = (2 * focal * 1000 * sceneUnitsPerMetre * hullScale) / span;
-    let distance = mixScale(close, localDolly(km, edge, perKm), proximity);
+    const nearKm = options.heldLens?.nearKm ?? (options.locked ? Math.min(1, modelFit || 1) : 1);
+    let distance = mixScale(close, localDolly(km, edge, perKm, nearKm), proximity);
     if (options.locked && options.chartDistance && !battle) {
       // A physical hull would otherwise shrink to a pixel before growing
       // back to its chart silhouette. Stop the dolly at the readable size.
@@ -152,7 +165,7 @@ export function vesselFraming() {
     }
     // Fleet models are normalised to Aurora's span. Undo that normalisation
     // when carrying a physical camera distance between two different hulls.
-    const held = options.heldDistance !== undefined;
+    const held = options.heldDistance !== undefined || !!options.heldLens;
     if (options.heldDistance !== undefined) distance = options.heldDistance * hullScale;
     if (selected !== focus || holding !== held) {
       holding = held;
@@ -181,6 +194,7 @@ export function vesselFraming() {
     camera.updateProjectionMatrix();
     return {
       distance: previousDistance / hullScale,
+      lens: { nearKm, edge: edge / hullScale, close: close / (zoom * hullScale) },
       scale,
       depth: previousDistance * compression,
       moving: transition < 1,

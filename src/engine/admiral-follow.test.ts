@@ -239,3 +239,38 @@ it('centres a launched fighter and keeps its projected position through chart ma
     expect(p.y).toBeCloseTo(0, 7);
   }
 });
+
+it('dollies out gradually from a newly picked contact and from an explicit close-up', () => {
+  const game = new VesselBattle();
+  const camera = new PerspectiveCamera(48, 1.6, 0.001, 100);
+  const ship = new Group();
+  for (const focus of [game.order('Wing')!, game.order('Missiles')!, game.order('Torpedoes')!]) {
+    const frame = vesselFraming();
+    const settings = {
+      dt: 1,
+      radius: 1,
+      shipEdge: 2.8,
+      zoom: 1,
+      fit: 1,
+      km: 1,
+      proximity: 0,
+      blend: 0,
+      focal: 850,
+      span: 450,
+      locked: true,
+    };
+    const original = frame(camera, ship, { ...settings, battle: { game, focus: game.flag } });
+    const battle = { game, focus };
+    const held = frame(camera, ship, { ...settings, battle, heldDistance: original.distance, heldLens: original.lens });
+    const nudge = frame(camera, ship, { ...settings, battle, zoom: 1.1, heldLens: held.lens });
+    expect(nudge.distance).toBeCloseTo(original.distance * 1.1, 8);
+    const fitted = frame(camera, ship, { ...settings, battle, zoom: 2.8 });
+    const km = fitted.lens.nearKm;
+    expect(km).toBeLessThan(1);
+    const edge = frame(camera, ship, { ...settings, battle, proximity: 1, km });
+    expect(edge.distance).toBeCloseTo(fitted.distance, 8);
+    const farther = frame(camera, ship, { ...settings, battle, proximity: 1, km: 1.1 * km });
+    expect(farther.distance).toBeGreaterThan(edge.distance);
+    expect(farther.distance).toBeLessThanOrEqual(1.1 * edge.distance);
+  }
+});

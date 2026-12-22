@@ -1,5 +1,5 @@
 import { For, createMemo } from 'solid-js';
-import type { AdmiralScale } from '~/engine/admiral-zoom';
+import { admiralPosition, admiralTick, type AdmiralScale } from '~/engine/admiral-zoom';
 import { Glyph } from '~/components/ui/icons';
 import './admiral-ruler.css';
 
@@ -13,10 +13,18 @@ export function AdmiralRuler(props: {
   const scale = () => props.scale;
   const bands = createMemo(() => {
     const counts = { ship: 0, tactical: 0, navigation: 0, solar: 0 };
-    for (const level of scale().levels) counts[level.zone]++;
+    const levels = scale().levels;
+    for (let i = 1; i < levels.length; i++) {
+      const left = levels[i - 1],
+        right = levels[i];
+      const half = (right.tick - left.tick) / 2;
+      counts[left.zone] += half;
+      counts[right.zone] += half;
+    }
     return counts;
   });
-  const max = () => scale().levels.length - 1;
+  const max = () => scale().levels.at(-1)!.tick;
+  const tick = () => admiralTick(scale());
   const index = () => scale().position;
   const level = () => scale().current;
   const percent = (n: number) => (100 * n) / max() + '%';
@@ -52,9 +60,11 @@ export function AdmiralRuler(props: {
         <Glyph name="forward" size={16} />
       </button>
       <div class="ad-track">
-        <div class="ad-ticks" style={{ '--progress': percent(scale().position) }}>
+        <div class="ad-ticks" style={{ '--progress': percent(tick()), '--tick': percent(1) }}>
           <For each={scale().levels} keyed={false}>
-            {(item, i) => <i data-zone={item().zone} data-current={i === index()} style={{ left: percent(i) }} />}
+            {(item, i) => (
+              <i data-zone={item().zone} data-current={i === index()} style={{ left: percent(item().tick) }} />
+            )}
           </For>
         </div>
         <input
@@ -62,8 +72,9 @@ export function AdmiralRuler(props: {
           type="range"
           min="0"
           max={max()}
-          step="1"
-          value={scale().position}
+          step="any"
+          value={tick()}
+          title="Drag for fine zoom or use the arrow keys to step"
           aria-valuetext={level().name + ' · ' + level().range}
           onKeyDown={(event) => {
             const inward = event.key === 'ArrowLeft' || event.key === 'ArrowDown';
@@ -72,7 +83,12 @@ export function AdmiralRuler(props: {
               props.step(inward ? 'in' : 'out', event.repeat);
             }
           }}
-          onInput={(event) => props.seek(event.currentTarget.valueAsNumber)}
+          onInput={(event) => {
+            const value = event.currentTarget.valueAsNumber;
+            // Keep a narrow snap area so all named marks remain pickable.
+            const preset = scale().levels.findIndex((level) => Math.abs(level.tick - value) < 0.4);
+            props.seek(preset < 0 ? admiralPosition(scale().levels, value) : preset);
+          }}
         />
         <div class="ad-captions" aria-hidden="true">
           <b data-zone="ship" style={{ flex: bands().ship }}>
