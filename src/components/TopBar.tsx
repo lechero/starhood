@@ -31,7 +31,9 @@ export function TopBar() {
           href={paths()}
           class="sh-link"
           aria-current={
-            !['/systems', '/ship', '/vessel', '/game', '/command', '/economy', '/living'].includes(location.pathname)
+            !['/systems', '/ship', '/vessel', '/admiral', '/game', '/command', '/economy', '/living'].includes(
+              location.pathname,
+            )
               ? 'page'
               : undefined
           }
@@ -49,7 +51,7 @@ export function TopBar() {
         >
           <Glyph name="ship" /> <span>Ship</span>
         </a>
-        <Show when={location.pathname === '/ship' || location.pathname === '/vessel'}>
+        <Show when={['/ship', '/vessel', '/admiral'].includes(location.pathname)}>
           <a
             href={paths.vessel()}
             class="sh-link"
@@ -57,6 +59,14 @@ export function TopBar() {
             aria-current={location.pathname === '/vessel' ? 'page' : undefined}
           >
             <Glyph name="compass" /> <span>Vessel</span>
+          </a>
+          <a
+            href={paths.admiral()}
+            class="sh-link"
+            aria-label="Admiral"
+            aria-current={location.pathname === '/admiral' ? 'page' : undefined}
+          >
+            <Glyph name="flag" /> <span>Admiral</span>
           </a>
         </Show>
         <a
