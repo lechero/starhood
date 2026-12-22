@@ -62,7 +62,7 @@ export function proximityContacts(s: DeckStatus, includeReference = false) {
   return [...ports, ...worlds];
 }
 
-export type ProximityMark = { x: number; y: number; name: string; distance: string; station: boolean };
+export type ProximityMark = { id?: string; x: number; y: number; name: string; distance: string; station: boolean };
 
 type Point = { x: number; y: number };
 const ice = '#80eaff',
@@ -190,6 +190,7 @@ export function drawProximity(
   for (const mark of tracks) {
     const { x, y, name, distance, station } = mark;
     if (Math.abs(x) > w / 2 || Math.abs(y) > h / 2) continue;
+    if (mark.id) hits.push({ id: mark.id, x, y, w: 14, h: 14 });
     const color = station ? mint : ice;
     const size = station ? 10 : 6;
     for (const dx of [-1, 1])
@@ -214,6 +215,7 @@ export function drawProximity(
         h: 32,
       };
       if (!legal(box)) continue;
+      if (mark.id) hits.push({ ...box, id: mark.id });
       busy.push(box);
       const dir = Math.atan2(box.y - y, box.x - x);
       line({ x: x + Math.cos(dir) * size, y: y + Math.sin(dir) * size }, box, color + '93');

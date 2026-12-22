@@ -95,6 +95,7 @@ export function battleFleet(dot: Texture) {
     root,
     marker,
     update,
+    model: (unit: Unit) => bodies.get(unit)?.root,
     mark(unit: Unit, size: number) {
       const source = bodies.get(unit);
       if (!source) return;

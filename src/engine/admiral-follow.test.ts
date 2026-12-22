@@ -125,3 +125,152 @@ it('keeps the battle camera on the contact through the tactical pullback, rotati
   }
   fleet.dispose();
 });
+
+it('translates the chart without resizing its orbits when picking another ship', () => {
+  const status = deck();
+  const ship = capitals.find((c) => c.hull === 'avendahl')!;
+  const contact = fleetObserver(status, ship)!;
+  const initial = localFrame(status, 1280, 540, 1, 0.4, 'earth', 0.55, undefined, {});
+  const after = localFrame(contact.status, 1280, 540, 1, 0.4, 'earth', 0.55, undefined, {
+    ...ship,
+    radius: initial.radius,
+  });
+  expect(after.view.screen(after.ship)).toMatchObject({ x: 0, y: 0 });
+  expect(after.radius).toBe(initial.radius);
+  expect(after.planets.map((p) => [p.x, p.y, p.size])).toEqual(initial.planets.map((p) => [p.x, p.y, p.size]));
+  const solar = solarFrame(status, 1280, 540, SOLAR_FIT, 0.4, true, 0.55, {});
+  const wide = solarFrame(contact.status, 1280, 540, SOLAR_FIT, 0.4, true, 0.55, { ...ship, radius: solar.radius });
+  expect(wide.radius).toBe(solar.radius);
+  expect(wide.view.screen(wide.ship)).toMatchObject({ x: 0, y: 0 });
+});
+
+it('keeps projected metres and angle through retargeting at hull and tactical ranges', () => {
+  const game = new VesselBattle();
+  const missile = game.order('Missiles')!;
+  const fighter = game.order('Wing')!;
+  const camera = new PerspectiveCamera(48, 1.6, 0.001, 100);
+  const ship = new Group();
+  shipOrbit(1.7, 0.8, camera.quaternion);
+  const attitude = camera.quaternion.clone();
+  for (const proximity of [0, 1]) {
+    const frame = vesselFraming();
+    const render = (focus: typeof game.flag, heldDistance?: number, dt = 1) => {
+      ship.scale.setScalar(1 / 360);
+      const result = frame(camera, ship, {
+        dt,
+        radius: 1.6,
+        shipEdge: 3,
+        zoom: 1,
+        fit: 1,
+        km: 18,
+        proximity,
+        blend: 0,
+        focal: 850,
+        span: 450,
+        battle: { game, focus },
+        locked: true,
+        heldDistance,
+      });
+      expect(camera.quaternion.equals(attitude)).toBe(true);
+      return result;
+    };
+    const initial = render(game.flag);
+    for (const unit of [fighter, game.units[1], missile]) {
+      for (const dt of [0.016, 0.25, 1]) {
+        const next = render(unit, initial.distance, dt);
+        expect(next.depth / next.scale).toBeCloseTo(initial.depth / initial.scale, 9);
+      }
+    }
+    const fitted = render(missile);
+    if (!proximity) expect(fitted.distance).toBeLessThan(initial.distance / 10);
+  }
+});
+
+it('holds the same metres per pixel when switching between fleet models with different spans', () => {
+  const frame = vesselFraming();
+  const camera = new PerspectiveCamera();
+  const ship = new Group();
+  const options = {
+    dt: 1,
+    radius: 1.75,
+    shipEdge: 3,
+    zoom: 1,
+    fit: 1,
+    km: 4,
+    proximity: 0,
+    blend: 0,
+    focal: 850,
+    span: 450,
+    locked: true,
+  };
+  const initial = frame(camera, ship, options);
+  for (const hullLength of [400, 4851]) {
+    const next = frame(camera, ship, { ...options, hullLength, heldDistance: initial.distance });
+    expect(next.distance).toBeCloseTo(initial.distance, 9);
+  }
+});
+
+it('centres a launched fighter and keeps its projected position through chart magnification', () => {
+  const frame = vesselFraming();
+  const camera = new PerspectiveCamera();
+  const ship = new Group();
+  ship.rotation.set(0.7, 0.2, 0.3);
+  shipOrbit(0.5, 1.1, camera.quaternion);
+  const escort = { position: new Vector3(80, 60, 8), length: 17 };
+  for (const blend of [0, 0.4, 0.9]) {
+    ship.scale.setScalar(1 / 360);
+    frame(camera, ship, {
+      dt: 1,
+      radius: 1,
+      shipEdge: 3,
+      zoom: 1,
+      fit: 1,
+      km: 60,
+      proximity: 1,
+      blend,
+      focal: 850,
+      span: 450,
+      locked: true,
+      escort,
+    });
+    camera.updateMatrixWorld();
+    const p = ship.localToWorld(escort.position.clone()).project(camera);
+    expect(p.x).toBeCloseTo(0, 7);
+    expect(p.y).toBeCloseTo(0, 7);
+  }
+});
+
+it('dollies out gradually from a newly picked contact and from an explicit close-up', () => {
+  const game = new VesselBattle();
+  const camera = new PerspectiveCamera(48, 1.6, 0.001, 100);
+  const ship = new Group();
+  for (const focus of [game.order('Wing')!, game.order('Missiles')!, game.order('Torpedoes')!]) {
+    const frame = vesselFraming();
+    const settings = {
+      dt: 1,
+      radius: 1,
+      shipEdge: 2.8,
+      zoom: 1,
+      fit: 1,
+      km: 1,
+      proximity: 0,
+      blend: 0,
+      focal: 850,
+      span: 450,
+      locked: true,
+    };
+    const original = frame(camera, ship, { ...settings, battle: { game, focus: game.flag } });
+    const battle = { game, focus };
+    const held = frame(camera, ship, { ...settings, battle, heldDistance: original.distance, heldLens: original.lens });
+    const nudge = frame(camera, ship, { ...settings, battle, zoom: 1.1, heldLens: held.lens });
+    expect(nudge.distance).toBeCloseTo(original.distance * 1.1, 8);
+    const fitted = frame(camera, ship, { ...settings, battle, zoom: 2.8 });
+    const km = fitted.lens.nearKm;
+    expect(km).toBeLessThan(1);
+    const edge = frame(camera, ship, { ...settings, battle, proximity: 1, km });
+    expect(edge.distance).toBeCloseTo(fitted.distance, 8);
+    const farther = frame(camera, ship, { ...settings, battle, proximity: 1, km: 1.1 * km });
+    expect(farther.distance).toBeGreaterThan(edge.distance);
+    expect(farther.distance).toBeLessThanOrEqual(1.1 * edge.distance);
+  }
+});

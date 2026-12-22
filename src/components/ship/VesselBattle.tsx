@@ -60,7 +60,12 @@ function readings(game: VesselBattle, selection: number) {
 
 // The bridge owns the only frame loop. The camera can follow a contact
 // or look elsewhere without changing the simulation clock.
-export function createBattleControls(wake: () => void, frame: (wide: boolean) => void, wing: () => Wing) {
+export function createBattleControls(
+  wake: () => void,
+  frame: (wide: boolean) => void,
+  wing: () => Wing,
+  holdView?: () => void,
+) {
   let game: VesselBattle | undefined;
   let selected = 0,
     published = 0;
@@ -88,13 +93,14 @@ export function createBattleControls(wake: () => void, frame: (wide: boolean) =>
     run(!playing());
     wake();
   }
-  function focus(id: number, target = true) {
+  function focus(id: number, target = true, action: 'follow' | 'browse' | 'close' = 'close') {
     const unit = game?.get(id);
     if (!unit || !game) return;
     selected = id;
     if (target && !unit.friendly && !isRound(unit)) game.selectTarget(id);
-    open(undefined);
-    frame(false);
+    if (action !== 'browse') open(undefined);
+    if (action === 'close') frame(false);
+    else holdView?.();
     publish();
   }
   function lock(id: number) {
@@ -175,7 +181,7 @@ export function createBattleControls(wake: () => void, frame: (wide: boolean) =>
     lock,
     order,
     restart,
-    home: () => game && focus(game.flag.id),
+    home: (close = true) => game && focus(game.flag.id, false, close ? 'close' : 'follow'),
     refocus: () => focus(selected, false),
     reset() {
       hide();
@@ -185,7 +191,11 @@ export function createBattleControls(wake: () => void, frame: (wide: boolean) =>
   };
 }
 
-export function BattleContacts(props: { controls: ReturnType<typeof createBattleControls>; orbital?: boolean }) {
+export function BattleContacts(props: {
+  controls: ReturnType<typeof createBattleControls>;
+  orbital?: boolean;
+  admiral?: boolean;
+}) {
   const actions = () => props.controls;
   const hud = () => actions().hud();
   const contact = (id: number) => hud().contacts.find((c) => c.id === id);
@@ -234,10 +244,16 @@ export function BattleContacts(props: { controls: ReturnType<typeof createBattle
                       id === (actions().drawer() === 'target' ? hud().target?.id : hud().focus.id) ? 'true' : 'false'
                     }
                     data-side={c().friendly ? 'ally' : 'enemy'}
-                    onClick={() => {
+                    title={
+                      props.admiral && actions().drawer() === 'contacts'
+                        ? 'Click to follow · Double-click for close-up'
+                        : undefined
+                    }
+                    onClick={(event) => {
                       if (actions().drawer() === 'target') {
                         actions().lock(id);
-                      } else actions().focus(id, !props.orbital);
+                      } else
+                        actions().focus(id, !props.orbital, props.admiral && event.detail < 2 ? 'browse' : 'close');
                     }}
                   >
                     <Glyph name={c().icon} size={16} />
@@ -265,12 +281,15 @@ export function BattleContacts(props: { controls: ReturnType<typeof createBattle
 export function VesselBattlePanel(props: {
   controls: ReturnType<typeof createBattleControls>;
   tactical: boolean;
+  admiral?: boolean;
   close: () => void;
 }) {
   const actions = () => props.controls;
   const hud = () => actions().hud();
   const lastLaunch = () =>
-    hud().contacts.find((c) => c.id === actions().launch() && (c.id !== hud().focus.id || props.tactical));
+    hud().contacts.find(
+      (c) => c.id === actions().launch() && (c.id !== hud().focus.id || props.tactical || props.admiral),
+    );
 
   return (
     <section class="vb" aria-label="Battle controls">
@@ -298,7 +317,10 @@ export function VesselBattlePanel(props: {
         </div>
 
         <div class="vb-objective">
-          <button onClick={() => actions().home()} aria-label="Return to Aurora">
+          <button
+            onClick={(event) => actions().home(!props.admiral || event.detail === 2)}
+            aria-label="Return to Aurora"
+          >
             <Glyph name="shield" size={16} /> Aurora <b>{hud().health}%</b>
             <i>
               <em style={{ width: hud().health + '%' }} />
@@ -335,10 +357,11 @@ export function VesselBattlePanel(props: {
             class="vb-current"
             data-side={hud().focus.friendly ? 'ally' : 'enemy'}
             onClick={() => actions().refocus()}
-            title="Centre and follow"
+            title={props.admiral ? 'Close-up on followed contact' : 'Centre and follow'}
           >
             <small>
-              {props.tactical ? 'Selected' : 'Following'} · {hud().focus.friendly ? 'Allied' : 'Hostile'}
+              {props.tactical && !props.admiral ? 'Selected' : 'Following'} ·{' '}
+              {hud().focus.friendly ? 'Allied' : 'Hostile'}
             </small>
             <strong>
               {hud().focus.name} <Glyph name="focus" size={15} />
@@ -366,7 +389,12 @@ export function VesselBattlePanel(props: {
           </Show>
           <Show when={!actions().drawer() && lastLaunch()}>
             {(unit) => (
-              <button class="vb-watch" onClick={() => actions().focus(unit().id)}>
+              <button
+                class="vb-watch"
+                onClick={(event) =>
+                  actions().focus(unit().id, true, props.admiral && event.detail < 2 ? 'follow' : 'close')
+                }
+              >
                 <Glyph name="camera" size={15} />
                 Follow {unit().name}
               </button>
@@ -409,7 +437,7 @@ export function VesselBattlePanel(props: {
           </For>
         </div>
       </div>
-      <BattleContacts controls={props.controls} />
+      <BattleContacts controls={props.controls} admiral={props.admiral} />
       <Show when={hud().result}>
         <section class="vb-result" role="status">
           <small>Battle · {clock(hud().time)}</small>

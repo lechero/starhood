@@ -50,7 +50,7 @@ export function solarFrame(
   let radius = Math.max(40, Math.min(width, height) / 2 - 12);
   if (follow) {
     const fix = solarProjection(radius, reach, angle, polar)(s.state.position);
-    radius = orbitRadius(width, height, radius, fix, 0.94);
+    radius = follow.radius ?? orbitRadius(width, height, radius, fix, 0.94);
   }
   // Give the four inner planets room to separate as Jupiter comes into
   // view. Pick targets below keep their touch padding at every scale.

@@ -224,19 +224,30 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     wake();
   }
   const [followingShip, setFollowingShip] = createSignal<Capital>();
+  const [escort, setEscort] = createSignal<string>();
   const observer = createMemo(() => {
     const ship = followingShip();
     const status = snapshot();
     return ship && status && fleetObserver(status, ship);
   });
-  function followFleet(ship: Capital) {
+  function aimAtContact(close: boolean) {
+    if (!props.admiral) return camera('ship');
+    setVesselTarget(undefined);
+    setRendezvous(false);
+    setSurface(false);
+    if (close) view?.frameContact(false);
+    else view?.holdView();
+    wake();
+  }
+  function followFleet(ship: Capital, close = false) {
+    setEscort(undefined);
     setOpen(false);
     setDetailsOpen(false);
     setFacility(undefined);
     setFolded(true);
     setDynamics(false);
     setHost(ship.id);
-    camera('ship');
+    aimAtContact(close);
     setFollowingShip(ship);
     canvas.focus({ preventScroll: true });
   }
@@ -246,7 +257,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     camera('navigation');
     view?.localScale(false);
   }
-  function flagship() {
+  function flagship(close = true) {
+    setEscort(undefined);
     setFollowingShip(undefined);
     setOpen(false);
     setDetailsOpen(false);
@@ -254,10 +266,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setHost('');
     setVesselTarget(undefined);
     setSurface(false);
-    if (encounter.enabled() && encounter.hud().health) encounter.home();
+    if (encounter.enabled() && encounter.hud().health) encounter.home(close);
     else {
       if (encounter.enabled()) encounter.hide();
-      camera('ship');
+      aimAtContact(close);
     }
     canvas.focus({ preventScroll: true });
   }
@@ -326,11 +338,29 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [battleMap, setBattleMap] = createSignal(false);
   const encounter = createBattleControls(
     wake,
-    (wide) => view?.frameBattle(wide),
+    (wide) => view?.frameContact(wide),
     () => plant().wing,
+    () => aimAtContact(false),
   );
   const engaged = () => !followingShip() && encounter.enabled() && (mode() === 'ship' || (tactical() && formation()));
+  const followedContact = () =>
+    followingShip()?.name ?? (encounter.enabled() ? encounter.hud().focus.name : escort()) ?? 'Aurora';
+  const followingAuxiliary = () => props.admiral && !observer() && followedContact() !== 'Aurora';
+  function contactHeading() {
+    return (
+      <button
+        class="ad-contact"
+        aria-label={'Close-up on ' + followedContact()}
+        title="Zoom to followed contact"
+        onClick={() => aimAtContact(true)}
+      >
+        <span>{followedContact()}</span>
+        <Glyph name="focus" size={15} />
+      </button>
+    );
+  }
   function toggleBattle() {
+    setEscort(undefined);
     setFollowingShip(undefined);
     setOpen(false);
     setDetailsOpen(false);
@@ -342,12 +372,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       setDynamics(false);
       if (!props.admiral && !encounter.enabled()) setTacticalInk(true);
       encounter.show();
-      if (mode() !== 'ship') view?.frameBattle(true);
+      if (mode() !== 'ship') view?.frameContact(true);
     }
     canvas.focus({ preventScroll: true });
   }
   function tacticalMode() {
-    if (encounter.enabled() && !observer()) view?.frameBattle(true);
+    if (encounter.enabled() && !observer()) view?.frameContact(true);
     else camera('tactical');
   }
   const hub = createMemo(() => localHub(snapshot()?.orbit?.host.id ?? ''));
@@ -837,6 +867,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (craft === 'petrels' && assigned()) return openShuttle();
     if (blocked(flightHold(plant(), loads(), craft))) return;
     const flight = flights()[craft];
+    setEscort(undefined);
     setPanel(false);
     if (!watching()) setShot('Track');
     setWatching(craft);
@@ -1039,6 +1070,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         course: chart?.frame,
         battle: engagement,
         observer: observer(),
+        escort: escort(),
         battleTag,
         tacticalInk: tacticalInk(),
         navigationInk: navigationInk(),
@@ -1155,15 +1187,28 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (!surface()) view?.localScale(false);
     wake();
   }
-  function pickContact(id: string) {
-    if (id === 'flagship' || (id === 'aurora' && observer())) return flagship();
+  function pickContact(id: string, close = !props.admiral) {
+    if (id === 'flagship' || (!props.admiral && id === 'aurora' && observer())) return flagship(close);
+    if (props.admiral && id.startsWith('craft/')) {
+      setEscort(id.slice(6));
+      return aimAtContact(close);
+    }
+    if (props.admiral && id === 'aurora') {
+      if (routeLens()) {
+        // The course draws Aurora even if the battle has another focus.
+        if (close || encounter.enabled() || escort()) return flagship(close);
+        setVesselTarget('Aurora');
+        view?.holdView();
+      } else if (close) aimAtContact(true);
+      return;
+    }
     if (id.startsWith('fleet/')) {
       const ship = capitals.find((c) => fleetKey(c) === id);
-      if (ship && props.unified) return followFleet(ship);
+      if (ship && props.unified) return followFleet(ship, close);
       if (ship) inspect(ship);
       return;
     }
-    if (id.startsWith('battle/')) return encounter.focus(Number(id.slice(7)), engaged());
+    if (id.startsWith('battle/')) return encounter.focus(Number(id.slice(7)), engaged(), close ? 'close' : 'follow');
     if (routeLens() && id === 'aurora') return focusRoute('Aurora');
     if (id === 'distress') return showCall();
     if (id === 'freighter') return incoming();
@@ -1323,6 +1368,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     refresh();
   }
   function resetFlight() {
+    setEscort(undefined);
     setFollowingShip(undefined);
     resetDialog.close();
     const now = Date.now();
@@ -1460,7 +1506,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         );
         const follow = new URLSearchParams(location.search).get('follow');
         const ship = props.unified && earthFleet.find((c) => c.hull === follow);
-        if (ship) followFleet(ship);
+        if (ship) followFleet(ship, true);
         wake();
       })
       .catch(() => {
@@ -1542,7 +1588,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           wake();
         } else if (detailsOpen()) setDetailsOpen(false);
         else if (consoleClock() && !fallback()) camera(returnView);
-        else if (followingShip()) flagship();
+        else if (followingShip() || escort()) flagship();
         else if (routeLens()) camera('navigation');
         else if (vectors()) toggleDynamics();
         else if (surface()) {
@@ -1640,11 +1686,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       data-rendezvous={inspecting()}
     >
       <Show when={engaged() && snapshot()}>
-        <VesselBattlePanel controls={encounter} tactical={tactical()} close={toggleBattle} />
+        <VesselBattlePanel controls={encounter} tactical={tactical()} admiral={props.admiral} close={toggleBattle} />
       </Show>
       <Show when={chartBattle() && encounter.drawer() === 'contacts'}>
         <section class="vb vb-orbital" aria-label="Orbital battle controls">
-          <BattleContacts controls={encounter} orbital />
+          <BattleContacts controls={encounter} orbital admiral={props.admiral} />
         </section>
       </Show>
       <Show when={!props.unified && battleMap() && snapshot()}>
@@ -1910,10 +1956,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             : undefined
         }
         aria-label={
-          followingShip()
-            ? 'Following ' + followingShip()!.name + ' in orbit. Drag to rotate and scroll to zoom.'
-            : props.admiral && !surface()
-              ? 'Flagship Aurora. Drag to orbit, pinch or scroll to zoom from the hull to the outer planets.'
+          props.admiral && !surface()
+            ? 'Following ' + followedContact() + '. Click a contact to follow. Double-click for close-up.'
+            : followingShip()
+              ? 'Following ' + followingShip()!.name + ' in orbit. Drag to rotate and scroll to zoom.'
               : props.unified && !surface()
                 ? 'Aurora in Sol. Drag to orbit. Zoom from Ship through Tactical and Navigation to the outer Solar System.'
                 : solar()
@@ -2119,7 +2165,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 <span class="sd-mark" /> Following <b>/</b> {contact().ship.faction}
               </div>
               <div class="sd-name">
-                <h1>{contact().ship.name}</h1>
+                <h1>
+                  <Show when={props.admiral} fallback={contact().ship.name}>
+                    {contactHeading()}
+                  </Show>
+                </h1>
                 <span class="sd-status">{name(contact().ship.id)} orbit</span>
               </div>
               <div class="sd-data">
@@ -2137,11 +2187,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         </Show>
         <header class="sd-id" hidden={!!observer()}>
           <div class="sd-kicker">
-            <span class="sd-mark" /> CV-01 <b>/</b> {props.admiral ? 'Admiral' : props.unified ? 'Vessel' : 'Explorer'}
+            <span class="sd-mark" /> {followingAuxiliary() ? 'Aurora' : 'CV-01'} <b>/</b>
+            {followingAuxiliary() ? 'Following' : props.admiral ? 'Admiral' : props.unified ? 'Vessel' : 'Explorer'}
             {resetButton()}
           </div>
           <div class="sd-name">
-            <h1>Aurora</h1>
+            <h1>
+              <Show when={followingAuxiliary()} fallback="Aurora">
+                {contactHeading()}
+              </Show>
+            </h1>
             <Show
               when={!preview() && s().berth}
               fallback={
@@ -2217,8 +2272,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             <button
               class="ad-home"
               aria-label="Return to flagship Aurora"
-              title="Return to flagship Aurora"
-              onClick={flagship}
+              title={props.admiral ? 'Follow Aurora · Double-click for close-up' : 'Return to flagship Aurora'}
+              onClick={(event) => flagship(!props.admiral || event.detail === 2)}
             >
               <Glyph name={props.admiral ? 'flag' : 'ship'} size={16} /> <span>Aurora</span>
             </button>
@@ -2527,7 +2582,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             <Show when={observer()}>
               {(contact) => (
                 <>
-                  <button class="sd-range-button" onClick={flagship}>
+                  <button class="sd-range-button" onClick={(event) => flagship(!props.admiral || event.detail === 2)}>
                     <Glyph name="ship" size={15} /> Aurora
                   </button>
                   <a

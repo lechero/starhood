@@ -10,6 +10,20 @@
 .sd[data-vessel] .sd-modes .vb-open::after {display:none;}
 .sd[data-vessel] .sd-modes button:focus-visible {outline:1px solid var(--cyan)}
 .sd[data-vessel] .sd-kicker .sd-mark {background:#ffd799}
+.sd .ad-contact {
+  display:flex;align-items:center;gap:6px;max-width:100%;color:inherit;pointer-events:auto;
+  font:inherit;letter-spacing:inherit;text-shadow:inherit;
+}
+.sd .ad-contact svg {color:var(--cyan);flex:none}
+.sd .ad-contact:hover,.sd .ad-contact:focus-visible {color:var(--cyan)}
+.sd .ad-contact span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media (max-width:950px), (max-height:600px) {
+  .sd .ad-contact {max-width:clamp(100px,32vw,200px);font-size:clamp(14px,3.8vw,18px);gap:4px;min-height:22px}
+}
+@media (min-width:951px) and (max-width:1380px) and (min-height:601px) {
+  .sd .ad-contact {max-width:calc(30vw - 90px)}
+  .sd .sd-id:not(.vf-contact) .ad-contact {font-size:clamp(18px,2vw,26px);max-width:calc(28vw - 150px)}
+}
 .sd[data-vessel] .sd-ruler .vs-scale::after {display:none;}
 .sd[data-vessel] .sd-zoom .sd-perspectives .sd-ruler button.ad-step {
   width:94px;min-width:94px;flex:0 0 94px;display:grid;justify-items:start;gap:1px;text-align:left;

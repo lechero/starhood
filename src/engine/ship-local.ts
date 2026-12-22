@@ -86,7 +86,7 @@ export function localFrame(
   let radius = Math.max(30, Math.min(width, height) / 2 - 12);
   if (follow) {
     const fix = orbitProjection(radius, reach, scale.system, angle, polar)(offset);
-    radius = orbitRadius(width, height, radius, fix, 0.84);
+    radius = follow.radius ?? orbitRadius(width, height, radius, fix, 0.84);
   }
   const facilities = facilityPositions(s, ring);
   const outer = facilities.some(({ port }) => (port.slot ?? 0) >= 8);
