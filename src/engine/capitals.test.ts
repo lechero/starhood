@@ -1,6 +1,6 @@
 import { Box3, Mesh, Texture, Vector3, Raycaster } from 'three';
 import { expect, it } from 'vitest';
-import { arsenal, portTiming, portsFor, salvoDuration } from './fleet-arsenal';
+import { arsenal, isArmed, portTiming, portsFor, salvoDuration } from './fleet-arsenal';
 import { falconPose, slips } from './karuzara';
 import { capitals, details, fighters } from './capitals';
 import { armCount, avendahlGeometry, platformArm, platformCore } from './capital-hulls';
@@ -133,10 +133,10 @@ it.each(fighters)('shows $name on its own and preserves physical sizes in the li
   dot.dispose();
 });
 
-it.each([...fighters, ...capitals.filter((c) => c.hull !== 'karuzara')])(
+it.each([...fighters, ...capitals].filter((c) => isArmed(c.hull)))(
   'starts each $name shot at a clear muzzle and stows the range',
   (ship) => {
-    if (ship.hull === 'karuzara') throw Error('No range on the base');
+    if (!isArmed(ship.hull)) throw Error('No range for this ship');
     const dot = new Texture(),
       model = makeCapital(ship, dot);
     const hulls = model.root.children.filter((c) => c instanceof Mesh);

@@ -187,11 +187,21 @@ it.each([
   expect(norm(subtract(first.ring.slots[0], later.ring.slots[0]))).toBeGreaterThan(100);
 });
 
-it('tracks the five fleet contacts independently around Earth without taking a berth or following Aurora', () => {
+it('tracks the fleet contacts independently around Earth without taking a berth or following Aurora', () => {
   const { at } = setup();
   const around = (t: number, id = 'earth') => localFrame(at(t), 390, 540, 1, 1, id);
   const start = around(0);
-  expect(start.fleet.map((c) => c.ship.name)).toEqual(['Avendahl', 'Ton-Emora', 'Karuzara', 'Vigil', 'Wayfarer']);
+  expect(start.fleet.map((c) => c.ship.name)).toEqual([
+    'Avendahl',
+    'Ton-Emora',
+    'Karuzara',
+    'Vigil',
+    'Wayfarer',
+    'Defender',
+    'Intrepid',
+    'Takaran cruiser',
+    'FTL scout',
+  ]);
   expect(start.facilities).toHaveLength(15);
   expect(around(100, 'moon').fleet).toEqual([]);
   expect(around(100, 'mars').fleet).toEqual([]);
