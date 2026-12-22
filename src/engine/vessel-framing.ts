@@ -94,6 +94,7 @@ export function vesselFraming() {
       focal: number;
       span: number;
       battle?: BattleLayer;
+      mapCentre?: Vector3;
       escort?: { position: Vector3; length: number };
       // A single pick translates the pivot at the old metres per pixel.
       // An explicit close-up fits the selected model to the hull lens.
@@ -105,7 +106,7 @@ export function vesselFraming() {
     },
   ) {
     const { battle, dt, radius, shipEdge, zoom, fit, km, proximity, blend, focal, span } = options;
-    const focus = battle?.focus ?? options.escort?.position;
+    const focus = options.mapCentre ?? battle?.focus ?? options.escort?.position;
     const modelFit = contactFit(battle, options.escort?.length);
     const pull = proximity * ramp(km, 1, 4);
     const hullScale = options.hullLength ? (236 * metresPerUnit) / options.hullLength : 1;
@@ -132,9 +133,10 @@ export function vesselFraming() {
     }
     if (battle) {
       const { game, focus } = battle;
-      if (focus !== game.flag) {
+      if (options.mapCentre || focus !== game.flag) {
+        if (options.mapCentre) pivot.copy(options.mapCentre);
+        else pivot.fromArray(focus.position);
         pivot
-          .fromArray(focus.position)
           .sub(relative.fromArray(game.flag.position))
           .applyQuaternion(ship.quaternion)
           .multiplyScalar(sceneUnitsPerMetre);
@@ -174,7 +176,7 @@ export function vesselFraming() {
       transition = selected || (battle && focus !== battle.game.flag) || options.escort ? 0 : 1;
       selected = focus;
     }
-    transition = Math.min(1, transition + dt / 0.56);
+    transition = options.mapCentre ? 1 : Math.min(1, transition + dt / 0.56);
     const t = ramp(transition, 0, 1);
     previous.copy(start).lerp(pivot, t);
     previousDistance = mixScale(startDistance, distance, t);
@@ -193,6 +195,7 @@ export function vesselFraming() {
     camera.near = Math.min(camera.near, Math.max(0.00002, previousDistance * compression * 0.003));
     camera.updateProjectionMatrix();
     return {
+      pivot: previous,
       distance: previousDistance / hullScale,
       lens: { nearKm, edge: edge / hullScale, close: close / (zoom * hullScale) },
       scale,

@@ -2,7 +2,6 @@ import { expect, it } from 'vitest';
 import { livingSol } from '../lib/world/system';
 import { AU_KM, J2000 } from '../lib/astro/constants';
 import { FlightSimulation } from '../lib/flight/simulation';
-import { PD_RANGE } from '../lib/flight/defense';
 import { Navigation } from './guidance';
 import { orbitScale } from './ship-local';
 import { OrbitalPorts } from './ship-ports';
@@ -12,15 +11,33 @@ import { admiralPosition, admiralTick, admiralZoom, stepAdmiral } from './admira
 const earth = { stations: 27121, system: 505000, limit: 12 * AU_KM };
 const altitude = 13700;
 
-it('keeps point defense and station orbits on the distance ruler', () => {
-  const zoom = admiralZoom(earth, altitude, 450000);
-  const scope = zoom.levels.findIndex((level) => level.name === 'Point defense');
-  const ring = zoom.levels.findIndex((level) => level.name === 'Stations');
-  expect(zoom.lens(scope, altitude)).toEqual({ mode: 'tactical', following: false, distance: PD_RANGE });
-  expect(zoom.lens(ring, altitude)).toEqual({ mode: 'navigation', following: false, distance: 1 });
-  expect(zoom.lens(ring + 1, altitude)).toEqual({ mode: 'navigation', following: false, distance: 2 });
-  expect(zoom.nextFit(scope)).toMatchObject({ name: 'Stations', index: ring });
-  expect(zoom.nextFit(zoom.levels.length - 1)).toEqual({ name: 'Flagship', index: 1 });
+it('moves directly between the local 3D sector and the first available chart in both directions', () => {
+  for (const [distance, chart] of [
+    [altitude, 'Stations'],
+    [earth.stations + 1, 'Local system'],
+    [1e8, 'Inner Sol'],
+  ] as const) {
+    for (const fit of [0, 4, 17.5, 32]) {
+      const zoom = admiralZoom(earth, distance, 0, fit);
+      const i = zoom.levels.findIndex((level) => level.name === chart);
+      const sector = i - 1;
+      expect(zoom.levels[sector].name).toBe(fit === 32 ? 'Battle' : 'Sector');
+      expect(zoom.lens(sector, distance)).toEqual({ mode: 'tactical', distance: 32, following: false });
+      expect(zoom.levels[i].tick).toBe(zoom.levels[sector].tick + 1);
+      expect(zoom.nextFit(sector)).toEqual({ name: chart, index: i });
+      expect(zoom.nextFit(zoom.levels.length - 1)).toEqual({ name: 'Flagship', index: 1 });
+      const pose = zoom.lens(i, distance);
+      for (const delta of [0.001, 0.16, 1]) {
+        expect(stepAdmiral(zoom.read('tactical', 32), delta, false)).toBe(i);
+        expect(stepAdmiral(zoom.read(pose.mode, pose.distance), -delta, false)).toBe(sector);
+      }
+      for (const fraction of [0.2, 0.49, 0.5, 0.8]) {
+        const index = Math.round(sector + fraction);
+        expect(zoom.lens(sector + fraction, distance)).toEqual(zoom.lens(index, distance));
+        expect(admiralPosition(zoom.levels, zoom.levels[sector].tick + fraction)).toBe(index);
+      }
+    }
+  }
 });
 
 it('round trips every fractional level including the ship seam, stations and solar scale on every world', () => {
@@ -36,6 +53,7 @@ it('round trips every fractional level including the ship seam, stations and sol
     expect(zoom.lens(index, distance)).toMatchObject({ mode: 'navigation', distance: 1 });
     for (let i = 0; i <= (zoom.levels.length - 1) * 8; i++) {
       const n = i / 8;
+      if (n > index - 1 && n < index) continue;
       const pose = zoom.lens(n, distance);
       const reading = zoom.read(pose.following ? 'transfer' : pose.mode, pose.distance);
       expect(reading.position, body.id + ' at ' + n).toBeCloseTo(n, 6);
@@ -55,12 +73,13 @@ it('moves one fine tick per notch or key, reverses pinches and still lands on th
   expect(admiralTick(read(partial))).toBeCloseTo(zoom.levels[ring].tick + 0.25);
   expect(stepAdmiral(read(partial), -0.04, false)).toBeCloseTo(ring);
   for (const sign of [-1, 1]) {
-    const one = stepAdmiral(read(ring), sign * 0.16, false);
-    expect(stepAdmiral(read(ring), sign, true)).toBe(one);
-    expect(stepAdmiral(read(ring), sign * 2, false)).toBe(one);
-    expect(Math.abs(one - ring)).toBeLessThan(0.5);
-    expect(stepAdmiral(read(one), -sign, true)).toBe(ring);
-    expect(stepAdmiral(read((one + ring) / 2), -sign * 2, false)).toBe(ring);
+    const start = sign < 0 ? ring - 1 : ring;
+    const one = stepAdmiral(read(start), sign * 0.16, false);
+    expect(stepAdmiral(read(start), sign, true)).toBe(one);
+    expect(stepAdmiral(read(start), sign * 2, false)).toBe(one);
+    expect(Math.abs(one - start)).toBeLessThan(0.5);
+    expect(stepAdmiral(read(one), -sign, true)).toBe(start);
+    expect(stepAdmiral(read((one + start) / 2), -sign * 2, false)).toBe(start);
   }
   expect(stepAdmiral(read(0), -1, true)).toBe(0);
   const last = zoom.levels.length - 1;
@@ -79,7 +98,7 @@ it('reserves more travel across wide gaps and limits each step at hull, tactical
       const i = levels.findIndex((l) => l.name === name);
       return levels[i].tick - levels[i - 1].tick;
     };
-    expect(steps('Traffic')).toBeGreaterThan(steps('Ship'));
+    expect(steps('Formation')).toBeGreaterThan(steps('Ship'));
     let previous = 0;
     const end = levels.at(-1)!.tick;
     for (let tick = 0; tick <= end; tick++) {
@@ -94,10 +113,10 @@ it('reserves more travel across wide gaps and limits each step at hull, tactical
             ? orbitReach(earth, pose.distance)
             : pose.distance;
       expect(span).toBeGreaterThan(previous);
-      if (previous)
+      if (previous && !(Math.abs(previous - 32) < 1e-6 && pose.mode !== 'tactical'))
         expect(span / previous).toBeLessThanOrEqual(
-          (previous < 1
-            ? 1.22
+          (previous < 32
+            ? 1.18
             : previous >= SOLAR_MIN && reading.position > levels.findIndex((l) => l.name === 'Inner Sol')
               ? 1.25
               : 1.5) + 1e-6,
@@ -113,20 +132,29 @@ it('reserves more travel across wide gaps and limits each step at hull, tactical
 
 it('adapts the ruler to an engagement, the route and whether the flagship fits', () => {
   const docked = admiralZoom(earth, altitude, 0);
-  expect(docked.levels.map((l) => l.name)).not.toContain('Engagement');
+  expect(docked.levels.map((l) => l.name)).not.toContain('Battle');
   expect(docked.levels.map((l) => l.name)).not.toContain('Transfer');
   expect(docked.needsUpdate(altitude, 8)).toBe(true);
   expect(docked.needsUpdate(earth.stations + 1, 0)).toBe(true);
   const fighting = admiralZoom(earth, altitude, AU_KM / 2, 8);
-  expect(fighting.levels.map((l) => l.name)).toEqual(expect.arrayContaining(['Transfer', 'Engagement']));
-  expect(fighting.read('tactical', 8).current.name).toBe('Engagement');
-  expect(fighting.nextFit(1).name).toBe('Engagement');
+  expect(fighting.levels.map((l) => l.name)).toEqual(expect.arrayContaining(['Transfer', 'Battle']));
+  expect(fighting.read('tactical', 8).current.name).toBe('Battle');
+  expect(fighting.nextFit(1).name).toBe('Battle');
   expect(fighting.needsUpdate(altitude, 8.5)).toBe(true);
   expect(fighting.read('tactical', 24000).current.name).toBe('Tactical');
   expect(fighting.read('navigation', 1).current.name).toBe('Stations');
   const close = admiralZoom(earth, altitude, 0, 4);
-  expect(close.levels[2].name).toBe('Engagement');
-  expect(close.levels[3].name).toBe('Traffic');
+  expect(close.levels[2].name).toBe('Battle');
+  expect(close.levels[3].name).toBe('Sector');
+  expect(fighting.levels.slice(0, 7).map((l) => l.name)).toEqual([
+    'Hull',
+    'Ship',
+    'Formation',
+    'Battle',
+    'Sector',
+    'Stations',
+    'Local system',
+  ]);
   const transfer = fighting.levels.findIndex((l) => l.name === 'Transfer');
   expect(fighting.levels[transfer].range).toBe('0.50 AU');
   const transit = admiralZoom(earth, 1e8, 0);

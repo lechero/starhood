@@ -65,9 +65,10 @@ import {
 } from './vessel-framing';
 import { battleFleet, chaseBearing, type BattleLayer } from './vessel-battle-view';
 import { battleOverlay } from './vessel-battle-overlay';
+import { AdmiralMap } from './admiral-map';
 import { admiralPicker, pickModel } from './admiral-pick';
 import { lengthM } from './aurora/airframes';
-import { ADMIRAL_FORMATION, admiralRange, admiralZoom, stepAdmiral } from './admiral-zoom';
+import { ADMIRAL_FORMATION, ADMIRAL_SECTOR, admiralRange, admiralZoom, stepAdmiral } from './admiral-zoom';
 import { flagshipMark, fleetBearings, orbitalRanges } from './admiral-mark';
 import { battlePlacement, drawBattleChart } from './vessel-battle-chart';
 import { ramp } from './aurora/flight-physics';
@@ -162,6 +163,7 @@ export function shipView(
   board: (bays: boolean) => void,
   unified = false,
   admiral = false,
+  reportPan?: (free: boolean) => void,
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   const pixelRatio = Math.min(2, window.devicePixelRatio);
@@ -233,6 +235,12 @@ export function shipView(
   let chaseYaw = 0;
   let chaseTilt = 1.08;
   let fitEngagement = false;
+  const map = admiral
+    ? new AdmiralMap(wake, (free) => {
+        if (free) fitEngagement = false;
+        reportPan?.(free);
+      })
+    : undefined;
   let localLens: LocalLens | undefined;
   let held: { radius?: number; distance?: number; lens?: LocalLens; width: number; height: number } | undefined;
   let chartRadius: number | undefined;
@@ -243,6 +251,7 @@ export function shipView(
   let formationBearing = NaN;
   let chasePitch = 1.08;
   function setPerspective(value: ShipPerspective) {
+    if (value !== 'top') map?.follow();
     fitEngagement = false;
     perspective = value;
     rebaseChase = false;
@@ -379,26 +388,30 @@ export function shipView(
       input.zoomTo(pose.distance);
     }
     held = carry;
-    if (scaleFits?.levels[position]?.name === 'Engagement') fitEngagement = true;
+    if (scaleFits?.levels[position]?.name === 'Battle' && !map?.pivot) fitEngagement = true;
     // Commit slider input before the next animation frame. A mode change
     // also updates the bound range element during this microtask.
     updateRuler(zoomMode());
     wake();
   }
-  let stationHoldUntil = 0;
-  let stationDirection = 0;
+  let chartHoldUntil = 0;
+  let chartDirection = 0;
   function requestZoom(delta: number, fresh: boolean, discrete: boolean) {
     const scale = zoomMode();
     if (unifiedZoom()) {
       if (scaleFits) {
         const reading = scaleFits.read(scale, input.requestedDistance);
         const target = stepAdmiral(reading, delta, discrete);
-        if (!discrete && !fresh && Math.sign(delta) === stationDirection && performance.now() < stationHoldUntil)
-          return;
-        // A short detent keeps trackpad momentum from skipping the fleet.
-        if (!discrete && reading.levels[target]?.name === 'Stations') {
-          stationDirection = Math.sign(delta);
-          stationHoldUntil = performance.now() + 380;
+        if (!discrete && !fresh && Math.sign(delta) === chartDirection && performance.now() < chartHoldUntil) return;
+        // Let a trackpad settle on either side of the battle-to-chart handoff.
+        const level = reading.levels[target];
+        if (
+          !discrete &&
+          ((level && level.zone !== 'tactical' && reading.levels[target - 1]?.zone === 'tactical') ||
+            (level?.zone === 'tactical' && reading.levels[target + 1]?.zone !== 'tactical'))
+        ) {
+          chartDirection = Math.sign(delta);
+          chartHoldUntil = performance.now() + 380;
         }
         seekVessel(target, true);
         return;
@@ -412,11 +425,11 @@ export function shipView(
         // Let the station map resolve before momentum from the same
         // gesture carries us past it. New gestures and reversals win.
         if (Math.abs(toRing) < 0.001) {
-          if (!fresh && Math.sign(delta) === stationDirection && performance.now() < stationHoldUntil) return;
+          if (!fresh && Math.sign(delta) === chartDirection && performance.now() < chartHoldUntil) return;
         } else if ((target - station.index) * toRing >= 0) {
           target = station.index;
-          stationDirection = Math.sign(delta);
-          stationHoldUntil = performance.now() + 450;
+          chartDirection = Math.sign(delta);
+          chartHoldUntil = performance.now() + 450;
         }
       }
       // The hull lens and kilometre ruler have different units. A tiny
@@ -808,13 +821,26 @@ export function shipView(
     if (inward && inward !== 'board') changeCamera(inward);
   }
   function hover(event: PointerEvent) {
-    canvas.style.cursor = !event.buttons && hitAt(event) ? 'pointer' : '';
+    canvas.style.cursor =
+      !event.buttons && hitAt(event) ? 'pointer' : map?.active ? (event.buttons ? 'grabbing' : 'grab') : '';
+    if (!map?.active || event.pointerType !== 'mouse') return;
+    if (event.buttons) return map.edge();
+    const edge = (v: number, size: number) => (v < 16 ? v / 16 - 1 : v > size - 16 ? 1 - (size - v) / 16 : 0);
+    map.edge(edge(event.offsetX, canvas.clientWidth), edge(event.offsetY, canvas.clientHeight));
+  }
+  function stopEdge() {
+    map?.edge();
+  }
+  if (map) {
+    canvas.addEventListener('pointerleave', stopEdge);
+    canvas.addEventListener('pointerdown', stopEdge);
   }
   canvas.addEventListener('click', pick);
   canvas.addEventListener('pointermove', hover);
   let first = true;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   return {
+    map,
     reset,
     inspectDeck() {
       if (mode !== 'ship') return;
@@ -862,6 +888,7 @@ export function shipView(
       input.zoomTo(target);
     },
     holdView() {
+      map?.follow();
       // Following can change the engagement fit and the displacement
       // used to fit a planetary orbit. Neither should resize this frame.
       autoFrame = fitEngagement = fitRequested = false;
@@ -876,6 +903,7 @@ export function shipView(
       wake();
     },
     frameContact(wide: boolean) {
+      map?.follow();
       const next = wide ? 'tactical' : 'ship';
       if (mode !== next) {
         switchCamera(next);
@@ -893,7 +921,7 @@ export function shipView(
     tacticalOverview() {
       if (mode !== 'tactical') return;
       setPerspective('top');
-      fitDistance(TACTICAL_FIT);
+      fitDistance(admiral ? ADMIRAL_SECTOR : TACTICAL_FIT);
     },
     localScale(wide: boolean) {
       if (mode === 'navigation') fitOrbit(wide ? LOCAL_SYSTEM : LOCAL_RING);
@@ -950,6 +978,7 @@ export function shipView(
         escort?: string;
         battle?: BattleLayer;
         battleTag?: HTMLButtonElement;
+        mapInset?: HTMLCanvasElement;
         tacticalInk: boolean;
         navigationInk: boolean;
       },
@@ -1003,6 +1032,10 @@ export function shipView(
         }
       }
       if (tag && !tag.hidden && (!battle || layers.interior || layers.course)) tag.hidden = true;
+      if (map && (layers.interior || layers.course)) {
+        map.enable(false);
+        input.onPan = undefined;
+      }
       if (layers.interior) return layers.interior(renderer, dt, reduced.matches);
       if (combat) combat.root.visible = combat.marker.visible = false;
       chartTarget = layers.vesselTarget;
@@ -1052,7 +1085,12 @@ export function shipView(
       }
       const selectedCraft = layers.escort ? escorts.find(({ root }) => root.name === layers.escort) : undefined;
       const escortLength = selectedCraft && lengthM[selectedCraft.fighter ? layers.systems.wing : 'petrel'];
-      const engagementKm = admiral && battle ? engagementRange(battle, scope.clientWidth, scope.clientHeight, true) : 0;
+      const engagementKm =
+        map && battle
+          ? perspective === 'top'
+            ? map.fit(battle, ship.quaternion, input.azimuth, scope.clientWidth, scope.clientHeight)
+            : engagementRange(battle, scope.clientWidth, scope.clientHeight, true)
+          : 0;
       if (unified) {
         const host = s.orbitFor(center);
         const distance = delta.fromArray(s.state.position).distanceTo(origin.fromArray(host.position));
@@ -1443,6 +1481,21 @@ export function shipView(
         trackingCraft = weaponCamera(camera, ship.quaternion, layers.exercise, w, h, reduced.matches ? 10 : dt);
       if (layers.strike)
         trackingCraft = shieldCamera(camera, ship.quaternion, layers.strike, w, h, reduced.matches ? 10 : dt);
+      if (map) {
+        const active = !!(
+          localRig &&
+          locked &&
+          engagement &&
+          perspective === 'top' &&
+          (next === 'ship' || (next === 'tactical' && formation.blend < 0.5))
+        );
+        if (active !== map.active) {
+          map.enable(active);
+          input.onPan = active ? map.drag : undefined;
+          canvas.style.cursor = active ? 'grab' : '';
+        }
+        map.tick(dt);
+      }
       const framing =
         localRig && frameVessel
           ? frameVessel(camera, ship, {
@@ -1457,6 +1510,7 @@ export function shipView(
               focal,
               span: Math.min(fw, fh),
               battle: engagement,
+              mapCentre: map?.pivot,
               heldDistance: held?.distance,
               heldLens: held?.lens,
               escort,
@@ -1465,6 +1519,18 @@ export function shipView(
               chartDistance,
             })
           : undefined;
+      if (map?.active && engagement && framing) {
+        const metresPerPixel = framing.depth / (focal * framing.scale * sceneUnitsPerMetre);
+        map.update(
+          engagement.game,
+          ship.quaternion,
+          camera.quaternion,
+          delta.copy(framing.pivot).multiplyScalar(1 / sceneUnitsPerMetre),
+          metresPerPixel,
+          Math.min(fw, fh),
+        );
+        if (layers.mapInset) map.draw(layers.mapInset, engagement, fw, fh);
+      }
       localDistance = framing?.distance;
       localLens = framing?.lens;
       let animatingHull = false;
@@ -1932,6 +1998,7 @@ export function shipView(
         traffic ||
         animatingHull ||
         framing?.moving ||
+        map?.moving ||
         shieldMoving ||
         trackingCraft ||
         moving ||
@@ -1947,6 +2014,8 @@ export function shipView(
       );
     },
     dispose() {
+      canvas.removeEventListener('pointerleave', stopEdge);
+      canvas.removeEventListener('pointerdown', stopEdge);
       canvas.removeEventListener('click', pick);
       canvas.removeEventListener('pointermove', hover);
       observer.disconnect();

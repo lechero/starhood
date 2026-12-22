@@ -1,7 +1,5 @@
 import { AU_KM } from '../lib/astro/constants';
-import { PD_RANGE } from '../lib/flight/defense';
-import { PULSE_RANGE } from '../lib/flight/sensors';
-import { HULL_RANGE, TACTICAL_MAX, rings } from './ship-tactical';
+import { TACTICAL_MAX, rings } from './ship-tactical';
 import {
   BELT_FIT,
   SHIP_MAX,
@@ -18,6 +16,7 @@ import {
 
 type Zone = 'ship' | 'tactical' | 'navigation' | 'solar';
 export const ADMIRAL_FORMATION = 4;
+export const ADMIRAL_SECTOR = 32;
 type Level = { name: string; zone: Zone; range: string };
 type Preset = Level & { tick: number };
 export type AdmiralScale = { levels: Preset[]; position: number; current: Level };
@@ -32,7 +31,7 @@ export function admiralRange(span: number) {
 // each gap enough ticks to bound the change in scale, including when a
 // moving engagement or a different planet changes the available presets.
 function subdivisions(start: number, end: number) {
-  const ratio = start < 1 ? 1.22 : start >= SOLAR_MIN ? 1.25 : 1.5;
+  const ratio = start < ADMIRAL_SECTOR ? 1.18 : start >= SOLAR_MIN ? 1.25 : 1.5;
   return Math.max(3, Math.ceil(Math.log(end / start) / Math.log(ratio)));
 }
 
@@ -45,18 +44,20 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
   const spans: number[] = [];
   function add(name: string, zone: Zone, span: number) {
     const previous = levels.at(-1);
-    const tick = previous ? previous.tick + subdivisions(spans.at(-1)!, span) : 0;
+    // The last physical battle range and the first chart are adjacent.
+    // CameraTravel handles the handoff, with no empty sensor views in between.
+    const handoff = previous?.zone === 'tactical' && zone !== 'tactical';
+    const tick = previous ? previous.tick + (handoff ? 1 : subdivisions(spans.at(-1)!, span)) : 0;
     levels.push({ name, zone, range: rangeText(zone, span), tick });
     spans.push(span);
   }
   add('Hull', 'ship', (0.5 * nearKm) / SHIP_MAX);
   add('Ship', 'ship', nearKm / SHIP_MAX);
   if (engagementKm !== ADMIRAL_FORMATION) add('Formation', 'tactical', ADMIRAL_FORMATION);
-  if (engagementKm) add('Engagement', 'tactical', engagementKm);
+  if (engagementKm) add('Battle', 'tactical', engagementKm);
+  if (engagementKm < ADMIRAL_SECTOR) add('Sector', 'tactical', ADMIRAL_SECTOR);
+  const sector = levels.length - 1;
   const local = Math.max(orbit.stations, hostDistance);
-  if (local > HULL_RANGE * 1.25) add('Traffic', 'tactical', HULL_RANGE);
-  if (local > PD_RANGE * 1.25) add('Point defense', 'tactical', PD_RANGE);
-  if (local > PULSE_RANGE * 1.25) add('Sensor sweep', 'tactical', PULSE_RANGE);
   if (hostDistance <= orbit.stations) add('Stations', 'navigation', orbit.stations);
   if (hostDistance <= orbit.system) add('Local system', 'navigation', orbit.system);
   // A transfer should frame actual course geometry when it spans systems.
@@ -69,23 +70,21 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
 
   function nextFit(position: number) {
     const index = levels.findIndex(
-      (level, i) =>
-        i > position + 0.01 &&
-        level.name !== 'Traffic' &&
-        !(engagementKm && level.name === 'Formation') &&
-        level.name !== 'Belt',
+      (level, i) => i > position + 0.01 && !(engagementKm && level.name === 'Formation') && level.name !== 'Belt',
     );
     return index < 0 ? { name: 'Flagship', index: 1 } : { name: levels[index].name, index };
   }
   function read(mode: ZoomMode, distance: number): AdmiralScale {
     const span =
       mode === 'ship' ? (distance * nearKm) / SHIP_MAX : mode === 'navigation' ? orbitReach(orbit, distance) : distance;
-    const position = stopPosition(spans, span);
+    // Equipment shortcuts may still request a specific instrument range.
+    const position = stopPosition(spans, mode === 'tactical' ? Math.min(span, ADMIRAL_SECTOR) : span);
     const zone = mode === 'transfer' ? 'navigation' : mode === 'surface' || mode === 'cinematic' ? 'ship' : mode;
     const match = levels[position];
     // The range panel can frame an equipment ring between two stops, or
     // show it at a distance normally occupied by a planetary chart.
-    if (match?.zone === zone) return { levels, position, current: match };
+    if (match?.zone === zone && (zone !== 'tactical' || span <= ADMIRAL_SECTOR + 1e-6))
+      return { levels, position, current: match };
     const name =
       zone === 'tactical'
         ? (rings.find((r) => r.km === span)?.short ?? 'Tactical')
@@ -99,7 +98,7 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
     return { levels, position, current: { name, zone, range: rangeText(zone, span) } };
   }
   function lens(position: number, distanceToHost: number) {
-    const span = distanceAt(spans, position);
+    const span = distanceAt(spans, position > sector && position < sector + 1 ? Math.round(position) : position);
     if (span < nearKm) return { mode: 'ship', distance: (span * SHIP_MAX) / nearKm, following: false } as const;
     if (span >= SOLAR_MIN) return { mode: 'solar', distance: span, following: false } as const;
     if (span >= Math.max(orbit.stations, distanceToHost))
@@ -107,14 +106,7 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
     if (span >= TACTICAL_MAX) return { mode: 'navigation', distance: span, following: true } as const;
     return { mode: 'tactical', distance: span, following: false } as const;
   }
-  const boundaries = [
-    orbit.stations,
-    orbit.system,
-    HULL_RANGE * 1.25,
-    PD_RANGE * 1.25,
-    PULSE_RANGE * 1.25,
-    routeKm / 1.35,
-  ];
+  const boundaries = [orbit.stations, orbit.system, routeKm / 1.35];
   function needsUpdate(distance: number, battleKm: number) {
     return engagementKm !== battleKm || boundaries.some((km) => hostDistance <= km !== distance <= km);
   }
@@ -134,7 +126,9 @@ export function admiralPosition(levels: Preset[], tick: number) {
   const i = levels.findIndex((level) => level.tick >= tick);
   if (i < 0) return levels.length - 1;
   const start = levels[i - 1].tick;
-  return i - 1 + (tick - start) / (levels[i].tick - start);
+  const width = levels[i].tick - start;
+  const fraction = (tick - start) / width;
+  return i - 1 + (width === 1 ? Math.round(fraction) : fraction);
 }
 
 export function stepAdmiral(scale: AdmiralScale, delta: number, discrete: boolean) {
@@ -151,5 +145,7 @@ export function stepAdmiral(scale: AdmiralScale, delta: number, discrete: boolea
   const next = tick + Math.max(-1, Math.min(1, delta / 0.16));
   const limit = delta > 0 ? levels[Math.floor(position) + 1] : levels[Math.ceil(position) - 1];
   if (!limit) return position;
+  // Even a small pinch must be able to cross the one-tick chart handoff.
+  if (Number.isInteger(position) && Math.abs(limit.tick - tick) === 1) return position + Math.sign(delta);
   return admiralPosition(levels, delta > 0 ? Math.min(next, limit.tick) : Math.max(next, limit.tick));
 }

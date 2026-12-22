@@ -282,6 +282,7 @@ export function VesselBattlePanel(props: {
   controls: ReturnType<typeof createBattleControls>;
   tactical: boolean;
   admiral?: boolean;
+  panning?: boolean;
   close: () => void;
 }) {
   const actions = () => props.controls;
@@ -357,10 +358,10 @@ export function VesselBattlePanel(props: {
             class="vb-current"
             data-side={hud().focus.friendly ? 'ally' : 'enemy'}
             onClick={() => actions().refocus()}
-            title={props.admiral ? 'Close-up on followed contact' : 'Centre and follow'}
+            title={props.admiral ? 'Close-up on selected contact' : 'Centre and follow'}
           >
             <small>
-              {props.tactical && !props.admiral ? 'Selected' : 'Following'} ·{' '}
+              {props.panning || (props.tactical && !props.admiral) ? 'Selected' : 'Following'} ·{' '}
               {hud().focus.friendly ? 'Allied' : 'Hostile'}
             </small>
             <strong>
