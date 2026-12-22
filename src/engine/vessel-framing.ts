@@ -64,7 +64,8 @@ export function vesselFraming() {
     max = new Vector3();
   const previous = new Vector3(),
     start = new Vector3();
-  let selected: BattleLayer['focus'] | undefined;
+  let selected: BattleLayer['focus'] | Vector3 | undefined;
+  let holding = false;
   let transition = 1;
   let previousDistance = 1,
     startDistance = 1;
@@ -83,24 +84,42 @@ export function vesselFraming() {
       focal: number;
       span: number;
       battle?: BattleLayer;
+      escort?: { position: Vector3; length: number };
+      // A single pick translates the pivot at the old metres per pixel.
+      // An explicit close-up fits the selected model to the hull lens.
+      heldDistance?: number;
       hullLength?: number;
       locked?: boolean;
       chartDistance?: number;
     },
   ) {
     const { battle, dt, radius, shipEdge, zoom, fit, km, proximity, blend, focal, span } = options;
-    const focus = battle?.focus;
+    const focus = battle?.focus ?? options.escort?.position;
+    const modelFit =
+      battle && battle.focus !== battle.game.flag
+        ? (battle.focus.length / battle.game.flag.length) * (battle.focus.kind === 'Ship' ? 1.12 : 1.55)
+        : options.escort
+          ? (options.escort.length * 1.55) / (236 * metresPerUnit)
+          : 0;
     const pull = proximity * ramp(km, 1, 4);
     let close = radius;
     let edge = shipEdge;
     // The base camera may be offset to frame Aurora with a station.
     if (options.locked) pivot.set(0, 0, 0);
     else pivot.set(0, 0, -radius).applyQuaternion(camera.quaternion).add(camera.position);
+    if (modelFit) {
+      close = fit * zoom * modelFit;
+      edge = (close * SHIP_MAX) / zoom;
+    }
+    if (options.escort) {
+      pivot
+        .copy(options.escort.position)
+        .applyQuaternion(ship.quaternion)
+        .multiplyScalar(1 / 360);
+    }
     if (battle) {
       const { game, focus } = battle;
       if (focus !== game.flag) {
-        close = ((fit * zoom * focus.length) / game.flag.length) * (focus.kind === 'Ship' ? 1.12 : 1.55);
-        edge = (close * SHIP_MAX) / zoom;
         pivot
           .fromArray(focus.position)
           .sub(relative.fromArray(game.flag.position))
@@ -131,10 +150,15 @@ export function vesselFraming() {
       // back to its chart silhouette. Stop the dolly at the readable size.
       distance = mixScale(Math.min(distance, options.chartDistance), options.chartDistance, blend);
     }
-    if (selected !== focus) {
+    // Fleet models are normalised to Aurora's span. Undo that normalisation
+    // when carrying a physical camera distance between two different hulls.
+    const held = options.heldDistance !== undefined;
+    if (options.heldDistance !== undefined) distance = options.heldDistance * hullScale;
+    if (selected !== focus || holding !== held) {
+      holding = held;
       start.copy(previous);
-      startDistance = previousDistance;
-      transition = selected || (battle && focus !== battle.game.flag) ? 0 : 1;
+      startDistance = held ? distance : previousDistance;
+      transition = selected || (battle && focus !== battle.game.flag) || options.escort ? 0 : 1;
       selected = focus;
     }
     transition = Math.min(1, transition + dt / 0.56);
@@ -144,7 +168,7 @@ export function vesselFraming() {
     // Scale the entire foreground together to keep the planets and sky
     // behind it. The ratio of any two local meshes remains unchanged.
     const compression = Math.min(1, 1.15 / previousDistance);
-    const pinned = options.locked && battle && focus !== battle.game.flag;
+    const pinned = options.locked && (options.escort || (battle && focus !== battle.game.flag));
     const weight = options.locked && (!battle || pinned) ? 1 : 1 - blend;
     const scale = pinned ? compression * (1 - blend) : 1 + (compression - 1) * weight;
     ship.scale.multiplyScalar(scale);
@@ -155,6 +179,12 @@ export function vesselFraming() {
     camera.position.lerp(relative, weight);
     camera.near = Math.min(camera.near, Math.max(0.00002, previousDistance * compression * 0.003));
     camera.updateProjectionMatrix();
-    return { scale, depth: previousDistance * compression, moving: transition < 1, overview: pull };
+    return {
+      distance: previousDistance / hullScale,
+      scale,
+      depth: previousDistance * compression,
+      moving: transition < 1,
+      overview: pull,
+    };
   };
 }

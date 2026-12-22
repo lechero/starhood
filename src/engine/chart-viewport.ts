@@ -1,7 +1,7 @@
 import type { MapHit } from './ship-rendezvous';
 
 type Point = { x: number; y: number };
-export type ChartFocus = { name?: string; hull?: string };
+export type ChartFocus = { name?: string; hull?: string; radius?: number };
 
 // Keep orbital calculations in the host's frame. Only the viewport moves,
 // so tangents, distance guides and projected velocity vectors stay linear.
