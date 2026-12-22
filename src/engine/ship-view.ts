@@ -56,6 +56,7 @@ import {
 import { engagementRange, formationBlend, sceneUnitsPerMetre, vesselFraming } from './vessel-framing';
 import { battleFleet, chaseBearing, type BattleLayer } from './vessel-battle-view';
 import { battleOverlay } from './vessel-battle-overlay';
+import { battlePlacement, drawBattleChart } from './vessel-battle-chart';
 import { ramp } from './aurora/flight-physics';
 import { vesselTrack } from './vessel-track';
 import { vesselLens, vesselPosition, vesselStep, vesselStops } from './vessel-zoom';
@@ -628,12 +629,29 @@ export function shipView(
   }
 
   let hits: MapHit[] = [];
+  let trackHits: MapHit[] = [];
+
+  function chartTracks(
+    ctx: CanvasRenderingContext2D,
+    battle: BattleLayer,
+    tag: HTMLButtonElement,
+    layout: ReturnType<typeof battlePlacement>,
+  ) {
+    const w = scope.clientWidth,
+      h = scope.clientHeight;
+    const left = Math.round(scope.offsetLeft + w / 2 + layout.tagX);
+    const top = Math.round(scope.offsetTop + h / 2 + layout.tagY);
+    tag.style.transform = 'translate(' + left + 'px,' + top + 'px) translate(-50%, -50%)';
+    if (tag.hidden) tag.hidden = false;
+    trackHits = drawBattleChart(ctx, battle, layout, ship.quaternion, camera.quaternion);
+  }
   function hitAt(event: MouseEvent) {
-    if (!hits.length) return;
+    if (!hits.length && !trackHits.length) return;
     const box = scope.getBoundingClientRect();
     const x = event.clientX - box.left - box.width / 2,
       y = event.clientY - box.top - box.height / 2;
-    return mapHit(hits, x, y);
+    // Prioritise visible tracks over orbital targets beneath them.
+    return mapHit(trackHits, x, y) ?? mapHit(hits, x, y);
   }
   function pick(event: MouseEvent) {
     const hit = hitAt(event);
@@ -767,6 +785,7 @@ export function shipView(
         course?: CourseFrame;
         vesselTarget?: CourseTarget;
         battle?: BattleLayer;
+        battleTag?: HTMLButtonElement;
       },
     ) {
       const { linear, orbits, labels, watch } = layers;
@@ -775,8 +794,11 @@ export function shipView(
       if (!w || !h) return false;
       if (canvas.width !== Math.floor(w * pixelRatio) || canvas.height !== Math.floor(h * pixelRatio))
         renderer.setSize(w, h, false);
-      if (layers.interior) return layers.interior(renderer, dt, reduced.matches);
+      trackHits = [];
+      const tag = layers.battleTag;
       const battle = unified && layers.battle;
+      if (tag && !tag.hidden && (!battle || layers.interior || layers.course)) tag.hidden = true;
+      if (layers.interior) return layers.interior(renderer, dt, reduced.matches);
       if (combat) combat.root.visible = false;
       chartTarget = layers.vesselTarget;
       if (layers.course) {
@@ -902,7 +924,7 @@ export function shipView(
       const km = next === 'tactical' || following ? displayed : tacticalDistance;
       const formation = tacticalZoom(km);
       // Keep local metre-scale contacts in the orbit scene through the
-      // engagement. At sensor ranges they resolve into Aurora's marker.
+      // engagement. At sensor ranges use magnified tracks at Aurora's fix.
       if (unified) formation.blend = formationBlend(km);
       const tacticalWeight = proximity - chartWeight;
       const blend = chartWeight + tacticalWeight * formation.blend;
@@ -974,8 +996,21 @@ export function shipView(
           chartTarget,
         );
         scope.style.opacity = '1';
-        hits = drawCourse(scopeContext(scope, pixelRatio), map, s, orbits, labels, true, layers.tracks);
+        const ctx = scopeContext(scope, pixelRatio);
+        let layout: ReturnType<typeof battlePlacement> | undefined;
+        if (battle && tag) {
+          const busy = [...map.planets, map.station].map((p) => ({ x: p.x, y: p.y, w: 2 * p.r, h: 2 * p.r }));
+          layout = battlePlacement(
+            map.width,
+            map.height,
+            { ...map.ship, r: map.ship.r + 6 },
+            [...chartOverlays(), ...busy],
+            layers.tracks,
+          );
+        }
+        hits = drawCourse(ctx, map, s, orbits, labels, true, layers.tracks, layout ? [layout] : []);
         renderCourse(s, map, w, h, layers.systems, layers.flights);
+        if (battle && tag && layout) chartTracks(ctx, battle, tag, layout);
         const label = (1 / ratio).toFixed(2) + '×';
         if (readout.textContent !== label) readout.textContent = label;
         return moving || motion.moving || transferMix !== transferGoal;
@@ -1234,22 +1269,22 @@ export function shipView(
       beacon.style.opacity = String(1 - smooth(Math.min(1, blend * 3)));
       hits = [];
       const plot = engagement && framing && combat && blend < 0.5;
+      let layout: ReturnType<typeof battlePlacement> | undefined;
       const ctx = opacity > 0 || vectors || plot ? scopeContext(scope, pixelRatio) : null;
       if (ctx && plot && combat && engagement && framing) {
         scope.style.opacity = '1';
-        hits = battleOverlay(
-          ctx,
-          camera,
-          canvas,
-          scope,
-          combat.root,
-          engagement.game,
-          engagement.focus,
-          layers.tracks,
-          framing.overview,
-        );
+        hits = battleOverlay(ctx, camera, canvas, scope, combat.root, engagement, layers.tracks, framing.overview);
       } else if (ctx && opacity > 0) {
         const overlays = chartOverlays();
+        if (battle && tag && !detail && !motion.moving) {
+          const anchor = chartFrame?.ship ?? { x: 0, y: 0 };
+          const r = (chartFrame?.size ?? dial.shipSize) * 0.72 + 4;
+          const busy = [...overlays, { x: 0, y: 0, w: 54, h: 54 }];
+          for (const p of chartFrame?.planets ?? [])
+            if (p.visible) busy.push({ x: p.x, y: p.y, w: 2 * p.size + 16, h: 2 * p.size + 16 });
+          layout = battlePlacement(scope.clientWidth, scope.clientHeight, { ...anchor, r }, busy, layers.tracks);
+          overlays.push(layout);
+        }
         ctx.save();
         if (vectors) ctx.globalAlpha = opacity;
         if (tacticalWeight > 0.5) {
@@ -1314,6 +1349,10 @@ export function shipView(
           y,
           Math.min(length * 0.34, Math.max(58, (145 * focal * ship.scale.x) / r)),
         );
+      }
+      if (tag) {
+        if (layout && ctx && battle) chartTracks(ctx, battle, tag, layout);
+        else if (!tag.hidden) tag.hidden = true;
       }
       if (next === 'tactical' || next === 'navigation' || next === 'solar') {
         const radius =

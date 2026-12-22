@@ -22,11 +22,12 @@ export function drawCourse(
   labels: boolean,
   models: boolean,
   tracks = true,
+  overlays: Omit<MapHit, 'id'>[] = [],
 ) {
   const { path, place, ship, station, width: w, height: h } = f;
   const { course } = path;
   const hits: MapHit[] = [];
-  const busy: Omit<MapHit, 'id'>[] = [];
+  const busy = [...overlays];
   const xLimit = w / 2 - 9,
     yLimit = h / 2 - 8;
   const font = Math.max(11, Math.min(14, Math.round(w / 43)));

@@ -1,7 +1,8 @@
 import { Vector3, type PerspectiveCamera, type Group } from 'three';
 import type { MapHit } from './ship-rendezvous';
 import type { Vec3 } from '../lib/astro/kepler';
-import { isRound, type Unit, type VesselBattle } from './vessel-battle';
+import { isRound, type Unit } from './vessel-battle';
+import type { BattleLayer } from './vessel-battle-view';
 
 type BattleHit = { id: number; x: number; y: number; w: number; h: number };
 const cyan = '#74eaff',
@@ -16,8 +17,7 @@ export function battleOverlay(
   viewport: HTMLCanvasElement,
   scope: HTMLCanvasElement,
   root: Group,
-  game: VesselBattle,
-  focus: Unit,
+  battle: BattleLayer,
   tracks: boolean,
   overview: number,
 ): MapHit[] {
@@ -26,7 +26,6 @@ export function battleOverlay(
   const w = scope.clientWidth,
     h = scope.clientHeight;
   const scale = root.getWorldScale(new Vector3()).x;
-  const hits: BattleHit[] = [];
   const point = new Vector3();
   const project = (position: Vec3) => {
     point.fromArray(position).applyMatrix4(root.matrixWorld).project(camera);
@@ -40,6 +39,28 @@ export function battleOverlay(
   const size = (p: Vec3, m: number) =>
     (m * focal * scale) /
     Math.max(scale, camera.position.distanceTo(point.fromArray(p).applyMatrix4(root.matrixWorld)));
+  return drawContacts(ctx, battle, { left: -w / 2, top: -h / 2, w, h, tracks, overview, project, size });
+}
+
+// Markers, selection, trails, lead vectors and picking share the same
+// projection, whether drawn over the hulls or magnified on an orbital chart.
+export function drawContacts(
+  ctx: CanvasRenderingContext2D,
+  { game, focus }: BattleLayer,
+  view: {
+    left: number;
+    top: number;
+    w: number;
+    h: number;
+    tracks: boolean;
+    overview: number;
+    compact?: boolean;
+    project: (position: Vec3) => { x: number; y: number; visible: boolean };
+    size: (position: Vec3, length: number) => number;
+  },
+): MapHit[] {
+  const { w, h, tracks, overview, project, size, compact } = view;
+  const hits: BattleHit[] = [];
   const line = (from: Vec3, to: Vec3) => {
     const a = project(from),
       b = project(to);
@@ -50,7 +71,12 @@ export function battleOverlay(
     ctx.stroke();
   };
   ctx.save();
-  ctx.translate(-w / 2, -h / 2);
+  ctx.translate(view.left, view.top);
+  if (compact) {
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    ctx.clip();
+  }
   if (overview > 0) {
     ctx.globalAlpha = overview;
     ctx.strokeStyle = 'rgba(117,192,232,.16)';
@@ -111,7 +137,8 @@ export function battleOverlay(
       ctx.lineWidth = 1.6;
       line(effect.from, effect.position);
     }
-    const r = Math.min(w * 0.36, Math.max(12, size(effect.position, effect.size))) * (0.55 + Math.sqrt(t));
+    const r =
+      Math.min(w * 0.36, Math.max(compact ? 5 : 12, size(effect.position, effect.size))) * (0.55 + Math.sqrt(t));
     const flare = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
     flare.addColorStop(0, '#fffada');
     flare.addColorStop(0.18, '#ffb451');
@@ -141,8 +168,8 @@ export function battleOverlay(
     const color = locked ? gold : unit.friendly ? cyan : red;
     const id = unit.id;
     const shot = isRound(unit);
-    const r = shot ? 5 : unit.kind === 'Fighter' ? 6 : 10;
-    const hitRadius = Math.max(14, Math.min(pixels / 2, 45));
+    const r = (shot ? 5 : unit.kind === 'Fighter' ? 6 : 10) * (compact ? 0.74 : 1);
+    const hitRadius = compact ? r + 2 : Math.max(14, Math.min(pixels / 2, 45));
     hits.push({ id, x: x - hitRadius, y: y - hitRadius, w: 2 * hitRadius, h: 2 * hitRadius });
     centers.push({ id, x: x - r - 3, y: y - r - 3, w: 2 * r + 6, h: 2 * r + 6 });
     ctx.save();
@@ -151,7 +178,7 @@ export function battleOverlay(
     ctx.lineWidth = 1.5;
     ctx.shadowColor = '#030812';
     ctx.shadowBlur = 4;
-    if (pixels < 24) {
+    if (compact || pixels < 24) {
       const next = project(unit.position.map((n, i) => n + unit.velocity[i] * 0.1) as Vec3);
       ctx.rotate(Math.atan2(next.y - y, next.x - x));
       ctx.fillStyle = '#061322f0';
@@ -179,7 +206,7 @@ export function battleOverlay(
     if (locked || active) {
       ctx.strokeStyle = color;
       ctx.lineWidth = 1.6;
-      const radius = Math.max(r + 6, Math.min(overview >= 0.52 ? 86 : 42, pixels * 0.57));
+      const radius = compact ? r + 4 : Math.max(r + 6, Math.min(overview >= 0.52 ? 86 : 42, pixels * 0.57));
       for (let i = 0; i < 4; i++) {
         ctx.beginPath();
         ctx.arc(x, y, radius, (i * Math.PI) / 2 + 0.24, (i * Math.PI) / 2 + 1.33);
@@ -190,14 +217,14 @@ export function battleOverlay(
   function overlap(a: BattleHit, b: BattleHit) {
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   }
-  ctx.font = '600 11px ui-monospace, monospace';
+  ctx.font = compact ? '600 10px ui-monospace, monospace' : '600 11px ui-monospace, monospace';
   ctx.textBaseline = 'middle';
   for (const box of centers) {
     const unit = game.get(box.id)!;
     const locked = game.lock === unit.id;
     const color = locked ? gold : unit.friendly ? cyan : red;
     const text = unit.name;
-    const width = Math.ceil(ctx.measureText(text).width) + 14;
+    const width = Math.ceil(ctx.measureText(text).width) + (compact ? 8 : 14);
     const gap = Math.max(box.w / 2 + 3, Math.min(size(unit.position, unit.length) / 2 + 4, overview >= 0.52 ? 90 : 56));
     const x = box.x + box.w / 2,
       y = box.y + box.h / 2;
@@ -208,6 +235,14 @@ export function battleOverlay(
       [-width / 2, gap],
       [gap, 10],
       [-gap - width, -30],
+      ...(compact
+        ? [
+            [gap, -30],
+            [-gap - width, 10],
+            [-width / 2, gap + 20],
+            [-width / 2, -gap - 40],
+          ]
+        : []),
     ]) {
       const label = { id: box.id, x: Math.round(x + dx), y: Math.round(y + dy), w: width, h: 20 };
       if (
@@ -220,13 +255,21 @@ export function battleOverlay(
       )
         continue;
       labels.push(label);
+      if (compact) {
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(label.x + width / 2, label.y + 10);
+        ctx.strokeStyle = color + '80';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      }
       ctx.fillStyle = '#031020de';
       ctx.beginPath();
       ctx.roundRect(label.x, label.y, width, 20, 4);
       ctx.fill();
       ctx.fillStyle = color;
-      ctx.fillText(text, label.x + 7, label.y + 10);
-      if (!isRound(unit)) {
+      ctx.fillText(text, label.x + (compact ? 4 : 7), label.y + 10);
+      if (!compact && !isRound(unit)) {
         ctx.fillRect(label.x + 4, label.y + 19, ((width - 8) * unit.hp) / unit.maxHp, 2);
       }
       break;
@@ -236,7 +279,7 @@ export function battleOverlay(
   return [...labels, ...hits].map((hit) => ({
     ...hit,
     id: 'battle/' + hit.id,
-    x: hit.x + (hit.w - w) / 2,
-    y: hit.y + (hit.h - h) / 2,
+    x: view.left + hit.x + hit.w / 2,
+    y: view.top + hit.y + hit.h / 2,
   }));
 }

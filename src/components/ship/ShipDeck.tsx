@@ -30,7 +30,7 @@ import { assignment, posting, type Offer } from '~/lib/flight/ship-jobs';
 import { JobBoard } from './JobBoard';
 import { TrafficPanel } from './TrafficPanel';
 import { BattleMap } from './BattleMap';
-import { createBattleControls, VesselBattlePanel } from './VesselBattle';
+import { BattleContacts, createBattleControls, VesselBattlePanel } from './VesselBattle';
 import { type Hub, localHub, manifest, rescued } from '~/lib/flight/ship-traffic';
 import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
@@ -183,6 +183,7 @@ export function ShipDeck(props: { unified?: boolean }) {
   let readout!: HTMLSpanElement;
   let frame!: HTMLDivElement;
   let beacon!: HTMLButtonElement;
+  let battleTag: HTMLButtonElement | undefined;
   let resetDialog!: HTMLDialogElement;
   let session!: ShipSession;
   let view: ReturnType<typeof shipView> | undefined;
@@ -595,6 +596,7 @@ export function ShipDeck(props: { unified?: boolean }) {
     } else view?.reset();
   }
   const overhead = () => (tactical() && !formation()) || navigating() || solar();
+  const chartBattle = () => encounter.enabled() && overhead() && !surface();
   const consoleClock = () => speedView() || courseView();
   const speedView = () => mode() === 'speed';
   const canShowDynamics = () =>
@@ -954,6 +956,7 @@ export function ShipDeck(props: { unified?: boolean }) {
       view?.render(current, facility() && interiorFrame ? frameSeconds : dt, active === 'course' ? 'ship' : active, {
         course: chart?.frame,
         battle: engagement,
+        battleTag,
         vesselTarget: routeLens() ? vesselTarget() : undefined,
         host: host(),
         surface: surface(),
@@ -1068,7 +1071,7 @@ export function ShipDeck(props: { unified?: boolean }) {
     wake();
   }
   function pickContact(id: string) {
-    if (id.startsWith('battle/')) return encounter.focus(Number(id.slice(7)));
+    if (id.startsWith('battle/')) return encounter.focus(Number(id.slice(7)), engaged());
     if (routeLens() && id === 'aurora') return focusRoute('Aurora');
     if (id === 'distress') return showCall();
     if (id === 'freighter') return incoming();
@@ -1385,12 +1388,15 @@ export function ShipDeck(props: { unified?: boolean }) {
         strike()
       )
         return;
+      if (event.code === 'Escape' && encounter.drawer()) {
+        encounter.open(undefined);
+        return;
+      }
       if (engaged() && !focused()) {
         if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
         const el = event.target instanceof HTMLElement ? event.target : undefined;
         if (event.code === 'Escape') {
-          if (encounter.drawer()) encounter.open(undefined);
-          else toggleBattle();
+          toggleBattle();
           return;
         }
         if (el?.closest('input,select,textarea')) return;
@@ -1484,7 +1490,8 @@ export function ShipDeck(props: { unified?: boolean }) {
       data-route-lens={routeLens()}
       aria-label={props.unified ? 'Vessel flight deck' : 'Ship flight deck'}
       onPointerDown={(event) => {
-        if (encounter.drawer() && !event.target.closest('.vb-drawer,.vb-list,.vb-target')) encounter.open(undefined);
+        if (encounter.drawer() && !event.target.closest('.vb-drawer,.vb-list,.vb-target,.vb-plot'))
+          encounter.open(undefined);
         if (
           panel() &&
           !(panel() === 'assist' && event.target === canvas) &&
@@ -1517,6 +1524,11 @@ export function ShipDeck(props: { unified?: boolean }) {
     >
       <Show when={engaged() && snapshot()}>
         <VesselBattlePanel controls={encounter} tactical={tactical()} close={toggleBattle} />
+      </Show>
+      <Show when={chartBattle() && encounter.drawer() === 'contacts'}>
+        <section class="vb vb-orbital" aria-label="Orbital battle controls">
+          <BattleContacts controls={encounter} orbital />
+        </section>
       </Show>
       <Show when={!props.unified && battleMap() && snapshot()}>
         <BattleMap
@@ -1798,6 +1810,20 @@ export function ShipDeck(props: { unified?: boolean }) {
           aria-hidden={snapshot() && courseView() ? undefined : 'true'}
           aria-label="Course in Sol. Drag to orbit, pinch or scroll to zoom, or use arrows and plus or minus. Select Aurora to follow the ship."
         />
+        <Show when={props.unified}>
+          <button
+            class="vb-plot"
+            ref={(el) => (battleTag = el)}
+            hidden
+            aria-expanded={encounter.drawer() === 'contacts' ? 'true' : 'false'}
+            title="Follow a ship, fighter, missile or torpedo"
+            onClick={() => encounter.panel('contacts')}
+          >
+            <Glyph name="focus" size={15} /> Battle tracks
+            <b>{encounter.enabled() ? encounter.hud().contacts.length : 0}</b>
+            <Glyph name="down" size={13} />
+          </button>
+        </Show>
         <ZoomNotice hint={panel() || courseView() || speedView() ? undefined : zoomHint()} />
         <Show when={snapshot() && navigating() && !routeLens()}>
           <LocalOrbits

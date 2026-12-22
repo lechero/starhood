@@ -25,7 +25,7 @@ export function VesselInstruments(props: {
         aria-label="Flight tracks"
         aria-pressed={props.tracks ? 'true' : 'false'}
         onClick={() => props.toggle()}
-        title="Show the local velocity track and the plotted flight path"
+        title="Show the velocity track, plotted course and active battle tracks"
       >
         <Glyph name="route" size={16} /> Tracks
       </button>
