@@ -79,6 +79,29 @@ export class HullBuilder {
     }
   }
 
+  // The same sections as one continuous surface, for rounded hulls, pods
+  // and canopies. The ends stay flat and take their own paint.
+  skin(rings: Vec3[][], paint: number, cap = paint, glow = 0) {
+    this.color.setHex(paint);
+    const stride = rings[0].length,
+      base = this.light.length;
+    for (const ring of rings)
+      for (const point of ring) {
+        this.positions.push(...point);
+        this.colors.push(this.color.r, this.color.g, this.color.b);
+        this.light.push(glow);
+      }
+    for (let j = 1; j < rings.length; j++)
+      for (let i = 0; i < stride; i++) {
+        const a = base + (j - 1) * stride + i,
+          b = base + (j - 1) * stride + ((i + 1) % stride);
+        this.indices.push(a, b, b + stride, a, b + stride, a + stride);
+      }
+    for (const ring of [rings[0], rings.at(-1)!])
+      for (let i = 1; i < ring.length - 1; i += 2)
+        this.quad(ring[0], ring[i], ring[i + 1], ring[(i + 2) % ring.length], cap, glow);
+  }
+
   box(x: number, y: number, z: number, l: number, w: number, h: number, paint: number, glow = 0) {
     const lo = z - h / 2,
       hi = z + h / 2;

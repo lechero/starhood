@@ -6,7 +6,20 @@ import { planCourse } from '../lib/flight/navigation';
 import { Navigation } from './guidance';
 import { OrbitalPorts } from './ship-ports';
 import { orbitReach, orbitZoom, SOLAR_MAX, SOLAR_MIN, TACTICAL_MAX } from './ship-zoom';
-import { vesselLens, vesselPosition, vesselStep, vesselStops } from './vessel-zoom';
+import { capitals, fleetPositions } from './capitals';
+import { fleetObserver } from './fleet-observer';
+import { localHost, orbitScale } from './ship-local';
+import { subtract } from '../lib/flight/propagator';
+import {
+  admiralLens,
+  landmarks,
+  stepToLandmark,
+  smartFit,
+  vesselLens,
+  vesselPosition,
+  vesselStep,
+  vesselStops,
+} from './vessel-zoom';
 import { vesselFlight } from './vessel-flight';
 
 const orbit = { stations: 26000, system: 505000, limit: 2e9 };
@@ -52,6 +65,106 @@ it('retains fractional wheel motion at the Tactical and Solar boundaries and rev
     const pose = vesselLens(vesselStep(edge, -0.03, false));
     expect(vesselPosition(pose.following ? 'transfer' : pose.mode, pose.distance, orbit)).toBeCloseTo(edge - 0.25, 9);
     expect(vesselStep(vesselStep(edge, 1, true), -1, true)).toBe(edge);
+  }
+});
+
+it('frames the formation, local orbits and solar system on one Admiral ruler and returns to the flagship', () => {
+  const home = vesselPosition('ship', 1, orbit);
+  let index = home;
+  for (const [name, mode] of [
+    ['Formation', 'tactical'],
+    ['Sensors', 'tactical'],
+    ['Stations', 'navigation'],
+    ['System', 'navigation'],
+    ['Inner planets', 'solar'],
+    ['Outer planets', 'solar'],
+    ['Flagship', 'ship'],
+  ]) {
+    const fit = smartFit(index, orbit, 15000);
+    expect(fit.name).toBe(name);
+    if (name !== 'Flagship') expect(fit.index).toBeGreaterThan(index);
+    const pose = admiralLens(fit.index, orbit, 15000);
+    expect(pose).toMatchObject({ mode, following: false });
+    index = vesselPosition(pose.mode, pose.distance, orbit);
+    expect(index).toBeCloseTo(fit.index, 8);
+  }
+  expect(index).toBe(home);
+});
+
+it('preserves physical range across the automatic orbital pivot in either direction', () => {
+  const boundary = vesselPosition('navigation', 1, orbit);
+  for (const index of [boundary - 0.1, boundary, boundary + 0.1, boundary, boundary - 0.1]) {
+    const pose = admiralLens(index, orbit, 15000);
+    expect(pose.mode).toBe(index < boundary ? 'tactical' : 'navigation');
+    expect(vesselPosition(pose.mode, pose.distance, orbit)).toBeCloseTo(index, 9);
+  }
+  expect(admiralLens(vesselStops.solar, orbit, 15000).mode).toBe('solar');
+  expect(smartFit(vesselPosition('tactical', 4, orbit), orbit, 15000).name).toBe('Sensors');
+});
+
+it('skips out-of-reach station fits and stays centred on Aurora until the host fits', () => {
+  const index = vesselPosition('tactical', 4000, orbit);
+  expect(smartFit(index, orbit, 30000).name).toBe('System');
+  expect(smartFit(index, orbit, 2e7).name).toBe('Inner planets');
+  expect(admiralLens(vesselStops.navigation, orbit, 2e7)).toEqual(vesselLens(vesselStops.navigation));
+  const station = smartFit(index, orbit, 15000);
+  expect(admiralLens(station.index, orbit, 30000).mode).toBe('tactical');
+  const small = { ...orbit, stations: 900, system: 2800 };
+  const fit = smartFit(vesselPosition('tactical', 4, small), small, 450);
+  expect(fit.name).toBe('Stations');
+  expect(admiralLens(fit.index, small, 450)).toMatchObject({ mode: 'navigation', distance: 1 });
+  expect(smartFit(fit.index, small, 450).name).toBe('System');
+  expect(smartFit(vesselPosition('navigation', 2, small), small, 450).name).toBe('Inner planets');
+});
+
+it('visits the exact station view in either direction at every local system', () => {
+  const flight = new FlightSimulation(sol, 'earth', J2000);
+  const nav = new Navigation(flight, () => {}, false);
+  const status = new OrbitalPorts(J2000).snapshot(nav.snapshot());
+  for (const { body } of status.bodies) {
+    const scale = orbitScale(status, body.id);
+    const distance = status.orbitFor(body.id).radius;
+    const points = landmarks(scale, distance);
+    for (let i = 1; i < points.length; i++) {
+      const before = points[i - 1].index;
+      const after = points[i].index;
+      expect(stepToLandmark(points, before, 1)).toBe(after);
+      expect(stepToLandmark(points, after, -1)).toBe(before);
+    }
+    const stop = points.find((p) => p.name === 'Stations')!;
+    expect(admiralLens(stop.index, scale, distance)).toMatchObject({
+      mode: 'navigation',
+      distance: 1,
+      following: false,
+    });
+    expect(landmarks(scale, scale.stations + 1).some((p) => p.name === 'Stations')).toBe(false);
+  }
+});
+
+it('observes moving fleet hulls at their mapped fixes without moving the flagship', () => {
+  const flight = new FlightSimulation(sol, 'earth', J2000);
+  const nav = new Navigation(flight, () => {}, false);
+  const ports = new OrbitalPorts(J2000);
+  for (const t of [0, 5000]) {
+    flight.clock.elapsed = t;
+    flight.sync();
+    const status = ports.snapshot(nav.snapshot());
+    const ring = status.orbitFor('earth');
+    const before = [...status.state.position];
+    for (const ship of capitals) {
+      const fix = fleetPositions(status, ring).find((p) => p.ship.hull === ship.hull)!;
+      const contact = fleetObserver(status, ship)!;
+      expect(localHost(contact.status, '')).toBe(ship.id);
+      const offset = subtract(contact.status.state.position, ring.position);
+      const velocity = subtract(contact.status.state.velocity, ring.velocity);
+      for (let i = 0; i < 3; i++) expect(offset[i]).toBeCloseTo(fix.offset[i], 5);
+      expect(Math.hypot(...velocity)).toBeCloseTo(ring.speed / Math.sqrt(ship.orbit), 6);
+      expect(contact.altitude).toBeCloseTo(ship.orbit * ring.radius - ring.host.radiusKm, 5);
+      expect(contact.status.local).toBeNull();
+      expect(contact.status.course).toBeNull();
+    }
+    expect(status.state.position).toEqual(before);
+    expect(status.local).toBeTruthy();
   }
 });
 

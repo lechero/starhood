@@ -1,6 +1,8 @@
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
+import { ADMIRAL_FORMATION } from '~/engine/admiral-zoom';
+import { AdmiralRuler } from './AdmiralRuler';
 import { away, onDeck, podKg, durationOf, type TradeRoute } from '~/lib/flight/ship-freight';
 import {
   callSign,
@@ -24,12 +26,14 @@ import { assignedDock } from '~/engine/docking';
 import { berthNames, enclosed, type Berth } from '~/lib/flight/ship-docking';
 import { facilityKey, facilitiesFor } from '~/engine/facilities';
 import { localHost } from '~/engine/ship-local';
-import { capitals, fighters, wingName, fleetKey, fleetFor, type OrbitalContact } from '~/engine/capitals';
+import { fleetObserver } from '~/engine/fleet-observer';
+import { capitals, fighters, wingName, fleetKey, fleetFor, type Capital, type OrbitalContact } from '~/engine/capitals';
 import { orbitalPort, type Port } from '~/engine/ship-ports';
 import { assignment, posting, type Offer } from '~/lib/flight/ship-jobs';
 import { JobBoard } from './JobBoard';
 import { TrafficPanel } from './TrafficPanel';
 import { BattleMap } from './BattleMap';
+import { BattleContacts, createBattleControls, VesselBattlePanel } from './VesselBattle';
 import { type Hub, localHub, manifest, rescued } from '~/lib/flight/ship-traffic';
 import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
@@ -121,6 +125,7 @@ import './mining.css';
 import './interior.css';
 import './zoom.css';
 import './vessel.css';
+import './admiral.css';
 import './dynamics.css';
 import './freight.css';
 import './jobs.css';
@@ -176,12 +181,13 @@ function Planet(props: { id: string }) {
   return <i class="sd-planet" data-id={props.id} aria-hidden="true" />;
 }
 
-export function ShipDeck(props: { unified?: boolean }) {
+export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   let canvas!: HTMLCanvasElement;
   let scope!: HTMLCanvasElement;
   let readout!: HTMLSpanElement;
   let frame!: HTMLDivElement;
   let beacon!: HTMLButtonElement;
+  let battleTag: HTMLButtonElement | undefined;
   let resetDialog!: HTMLDialogElement;
   let session!: ShipSession;
   let view: ReturnType<typeof shipView> | undefined;
@@ -205,6 +211,88 @@ export function ShipDeck(props: { unified?: boolean }) {
   const [dynamics, setDynamics] = createSignal(false);
   const [formation, setFormation] = createSignal(false);
   const [tracks, setTracks] = createSignal(true);
+  // On Admiral, an untouched switch follows the camera. Explicit choices
+  // persist across scale changes until the pilot returns to the flagship.
+  const [tacticalSetting, setTacticalInk] = createSignal<boolean>();
+  const [navigationSetting, setNavigationInk] = createSignal<boolean>();
+  const tacticalInk = () => tacticalSetting() ?? (!props.admiral || tactical() || encounter.enabled());
+  const navigationInk = () => navigationSetting() ?? (!props.admiral || navigating() || solar());
+  function frameInstrument(layer: 'tactical' | 'navigation') {
+    setSurface(false);
+    setPanel(false);
+    setVesselTarget(undefined);
+    if (layer === 'tactical') setTacticalInk(true);
+    else setNavigationInk(true);
+    if (layer === 'tactical' && encounter.enabled()) {
+      setFollowingShip(undefined);
+      tacticalMode();
+    } else view?.frameOverlay(layer);
+    wake();
+  }
+  function toggleOverlay(layer: 'tactical' | 'navigation') {
+    const next = layer === 'tactical' ? !tacticalInk() : !navigationInk();
+    if (props.admiral && next) return frameInstrument(layer);
+    if (layer === 'tactical') setTacticalInk(next);
+    else setNavigationInk(next);
+    setPanel(false);
+    wake();
+  }
+  const [followingShip, setFollowingShip] = createSignal<Capital>();
+  const observer = createMemo(() => {
+    const ship = followingShip();
+    const status = snapshot();
+    return ship && status && fleetObserver(status, ship);
+  });
+  function followFleet(ship: Capital) {
+    setOpen(false);
+    setDetailsOpen(false);
+    setFacility(undefined);
+    if (props.admiral) {
+      setTacticalInk(undefined);
+      setNavigationInk(undefined);
+    }
+    setFolded(true);
+    setDynamics(false);
+    setHost(ship.id);
+    camera('ship');
+    setFollowingShip(ship);
+    canvas.focus({ preventScroll: true });
+  }
+  function showOrbits() {
+    if (props.admiral) setNavigationInk(true);
+    setVesselTarget(undefined);
+    camera('navigation');
+    view?.localScale(false);
+  }
+  function flagship() {
+    if (props.admiral) {
+      setTacticalInk(undefined);
+      setNavigationInk(undefined);
+    }
+    setFollowingShip(undefined);
+    setOpen(false);
+    setDetailsOpen(false);
+    setPanel(false);
+    setHost('');
+    setVesselTarget(undefined);
+    setSurface(false);
+    if (encounter.enabled() && encounter.hud().health) encounter.home();
+    else {
+      if (encounter.enabled()) encounter.hide();
+      camera('ship');
+    }
+    canvas.focus({ preventScroll: true });
+  }
+  function smartZoom() {
+    const fit = scale()?.nextFit;
+    if (!fit) return;
+    if (fit.name === 'Flagship') return flagship();
+    if ((fit.name === 'Formation' || fit.name === 'Engagement') && encounter.enabled() && !observer())
+      return tacticalMode();
+    setPanel(false);
+    setVesselTarget(undefined);
+    view?.zoomStop(fit.index);
+  }
   const [assist, setAssist] = createSignal(defaultAssist);
   function adjustAssist(change: Partial<AssistSettings>) {
     setAssist((settings) => ({ ...settings, ...change }));
@@ -216,6 +304,16 @@ export function ShipDeck(props: { unified?: boolean }) {
   }
   const [linear, setLinear] = createSignal(false);
   const [perspective, setPerspective] = createSignal<ShipPerspective>('free');
+  const angles = [
+    { key: 'top', name: 'Top down', icon: 'radar' },
+    { key: 'angled', name: 'Angled', icon: 'layers' },
+    { key: 'side', name: 'Side', icon: 'panel' },
+    { key: 'chase', name: 'Chase', icon: 'ship' },
+  ] as const;
+  function orient(key: ShipPerspective) {
+    if (routeLens() && key === 'chase') focusRoute('Aurora');
+    view?.setPerspective(key);
+  }
   const [orbits, setOrbits] = createSignal(true);
   const [labels, setLabels] = createSignal(true);
   const [distantPorts, setDistantPorts] = createSignal(false);
@@ -247,7 +345,33 @@ export function ShipDeck(props: { unified?: boolean }) {
   const [jobsAt, setJobsAt] = createSignal<Port>();
   const [trafficTime, setTrafficTime] = createSignal(Date.now());
   const [showTraffic, setShowTraffic] = createSignal(true);
-  const [battle, setBattle] = createSignal(false);
+  const [battleMap, setBattleMap] = createSignal(false);
+  const encounter = createBattleControls(
+    wake,
+    (wide) => view?.frameBattle(wide),
+    () => plant().wing,
+  );
+  const engaged = () => !followingShip() && encounter.enabled() && (mode() === 'ship' || (tactical() && formation()));
+  function toggleBattle() {
+    setFollowingShip(undefined);
+    setOpen(false);
+    setDetailsOpen(false);
+    setPanel(false);
+    if (engaged()) {
+      view?.cancelZoom();
+      encounter.hide();
+    } else {
+      setDynamics(false);
+      if (!encounter.enabled()) setTacticalInk(true);
+      encounter.show();
+      if (mode() !== 'ship') view?.frameBattle(true);
+    }
+    canvas.focus({ preventScroll: true });
+  }
+  function tacticalMode() {
+    if (encounter.enabled()) view?.frameBattle(true);
+    else camera('tactical');
+  }
   const hub = createMemo(() => localHub(snapshot()?.orbit?.host.id ?? ''));
   const ledger = createMemo(() => snapshot()?.jobs);
   const mission = createMemo(() => ledger() && assignment(ledger()!));
@@ -553,6 +677,7 @@ export function ShipDeck(props: { unified?: boolean }) {
   const [surface, setSurface] = createSignal(false);
   const [host, setHost] = createSignal('');
   const centerLabel = () => {
+    if (engaged()) return tactical() ? 'Fit engagement' : 'Follow selected contact';
     if (routeLens()) return 'Fit course';
     if (tactical()) return 'Tactical overview';
     if (surface()) return 'Fit globe';
@@ -560,6 +685,7 @@ export function ShipDeck(props: { unified?: boolean }) {
     return solar() ? 'Fit inner planets' : 'Recenter ship';
   };
   function recenter() {
+    if (engaged()) return tactical() ? tacticalMode() : encounter.refocus();
     if (routeLens()) return focusRoute('Route');
     if (tactical()) {
       setLinear(false);
@@ -568,9 +694,12 @@ export function ShipDeck(props: { unified?: boolean }) {
     } else view?.reset();
   }
   const overhead = () => (tactical() && !formation()) || navigating() || solar();
+  const chartBattle = () => !observer() && tacticalInk() && encounter.enabled() && overhead() && !surface();
   const consoleClock = () => speedView() || courseView();
   const speedView = () => mode() === 'speed';
   const canShowDynamics = () =>
+    !followingShip() &&
+    !engaged() &&
     !consoleClock() &&
     !routeLens() &&
     !focused() &&
@@ -804,12 +933,14 @@ export function ShipDeck(props: { unified?: boolean }) {
   }
   let returnView: ShipCamera = 'ship';
   function camera(next: ShipCamera | 'course' | 'speed') {
+    if (next !== 'ship' && next !== 'tactical') setFollowingShip(undefined);
     if (props.unified && !fallback()) {
       if (next === 'speed') {
         setInstrument('Speed');
         return;
       }
       if (next === 'course') {
+        setNavigationInk(true);
         if (!navigating()) camera('navigation');
         setOpen(false);
         setDetailsOpen(false);
@@ -826,8 +957,7 @@ export function ShipDeck(props: { unified?: boolean }) {
       else if (current !== 'speed' && current !== 'course') returnView = current;
     }
     if (mode() === next && next !== 'course' && next !== 'speed') {
-      if (routeLens()) fitCourse();
-      else recenter();
+      if (!routeLens()) recenter();
     }
     if (next !== 'navigation' && next !== 'speed' && next !== 'course') setRendezvous(false);
     if (session.cinematic !== (next === 'cinematic')) {
@@ -917,29 +1047,36 @@ export function ShipDeck(props: { unified?: boolean }) {
       if (checkpoint) commitFreight();
       else setTraffic(session.fleet);
     }
-    const chart = !battle() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
+    // Use visible elapsed time, independent of the voyage clock and camera easing.
+    const engagement = encounter.tick(time, frameSeconds, engaged());
+    const chart = !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
     const moving =
       active !== 'speed' &&
-      !battle() &&
+      !battleMap() &&
       view?.render(current, facility() && interiorFrame ? frameSeconds : dt, active === 'course' ? 'ship' : active, {
         course: chart?.frame,
+        battle: engagement,
+        observer: observer(),
+        battleTag,
+        tacticalInk: tacticalInk(),
+        navigationInk: navigationInk(),
         vesselTarget: routeLens() ? vesselTarget() : undefined,
         host: host(),
         surface: surface(),
         linear: linear(),
-        orbits: orbits(),
-        labels: tactical() ? layers.tactical.destination : labels(),
-        belt: belt(),
+        orbits: navigationInk() && orbits(),
+        labels: tactical() ? layers.tactical.destination : navigationInk() && labels(),
+        belt: navigationInk() && belt(),
         distantPorts: distantPorts(),
         traffic:
-          showTraffic() && !preview() && tactical()
+          !observer() && showTraffic() && !preview() && tactical()
             ? { exchange: traffic().exchange, now: trafficTime(), assigned: assignedCall() !== undefined }
             : undefined,
         grid: layers[closeMode()].grid,
         stars: layers[closeMode()].stars,
         rendezvous: inspecting(),
         tracks: tracks(),
-        reference: referenceFrame(current, reference()),
+        reference: followingShip()?.id ?? referenceFrame(current, reference()),
         vectors: vectors(),
         assist: panel() === 'assist' ? assist() : undefined,
         // The rehearsal uses a clear range without changing the live deck.
@@ -956,6 +1093,7 @@ export function ShipDeck(props: { unified?: boolean }) {
       (play && !play.paused && play.time < drillDuration) ||
       flying ||
       runningShuttle ||
+      encounter.running() ||
       chart?.moving ||
       moving ||
       current.previewPlaying ||
@@ -1036,6 +1174,14 @@ export function ShipDeck(props: { unified?: boolean }) {
     wake();
   }
   function pickContact(id: string) {
+    if (id === 'flagship' || (id === 'aurora' && observer())) return flagship();
+    if (id.startsWith('fleet/')) {
+      const ship = capitals.find((c) => fleetKey(c) === id);
+      if (ship && props.unified) return followFleet(ship);
+      if (ship) inspect(ship);
+      return;
+    }
+    if (id.startsWith('battle/')) return encounter.focus(Number(id.slice(7)), engaged());
     if (routeLens() && id === 'aurora') return focusRoute('Aurora');
     if (id === 'distress') return showCall();
     if (id === 'freighter') return incoming();
@@ -1051,7 +1197,6 @@ export function ShipDeck(props: { unified?: boolean }) {
       if (site && view) inspect(orbitalPort(site.id, site.slot), view);
       return;
     }
-    if (id.startsWith('fleet/')) return inspect(capitals.find((ship) => fleetKey(ship) === id));
     if (id.startsWith('station/'))
       return inspect(
         facilitiesFor(id.split('/')[1]).find((p) => facilityKey(p) === id),
@@ -1196,12 +1341,14 @@ export function ShipDeck(props: { unified?: boolean }) {
     refresh();
   }
   function resetFlight() {
+    setFollowingShip(undefined);
     resetDialog.close();
     const now = Date.now();
     const fresh = store.reset(navigationUpdated, now);
     if (!fresh) return;
     session.nav.stopWorker();
     session = fresh;
+    encounter.reset();
     setJobsAt(undefined);
     setTraffic(session.fleet);
     setRates([1, 1]);
@@ -1217,6 +1364,8 @@ export function ShipDeck(props: { unified?: boolean }) {
     setRendezvous(false);
     setLinear(false);
     setTracks(true);
+    setNavigationInk(undefined);
+    setTacticalInk(undefined);
     setAssist(defaultAssist);
     setOrbits(true);
     setLabels(true);
@@ -1325,7 +1474,11 @@ export function ShipDeck(props: { unified?: boolean }) {
           () => setSurface(false),
           (bays) => board(bays ? { level: 'deck', deck: 1 } : { level: 'stack' }),
           props.unified,
+          props.admiral,
         );
+        const follow = new URLSearchParams(location.search).get('follow');
+        const ship = props.unified && earthFleet.find((c) => c.hull === follow);
+        if (ship) followFleet(ship);
         wake();
       })
       .catch(() => {
@@ -1337,7 +1490,7 @@ export function ShipDeck(props: { unified?: boolean }) {
     const key = (event: KeyboardEvent) => {
       if (
         instrument() ||
-        battle() ||
+        battleMap() ||
         jobsAt() ||
         exchangeOpen() ||
         systemsOpen() ||
@@ -1351,6 +1504,41 @@ export function ShipDeck(props: { unified?: boolean }) {
         strike()
       )
         return;
+      if (event.code === 'Escape' && encounter.drawer()) {
+        encounter.open(undefined);
+        return;
+      }
+      if (
+        props.admiral &&
+        !fallback() &&
+        !event.repeat &&
+        !event.altKey &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !(event.target instanceof HTMLElement && event.target.closest('input,select,textarea,[contenteditable]'))
+      ) {
+        if (event.code === 'KeyN' || event.code === 'KeyT') {
+          event.preventDefault();
+          frameInstrument(event.code === 'KeyN' ? 'navigation' : 'tactical');
+          return;
+        }
+      }
+      if (engaged() && !focused()) {
+        if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+        const el = event.target instanceof HTMLElement ? event.target : undefined;
+        if (event.code === 'Escape') {
+          toggleBattle();
+          return;
+        }
+        if (el?.closest('input,select,textarea')) return;
+        if (event.code === 'KeyT') tacticalMode();
+        else if (event.code === 'KeyF') encounter.refocus();
+        else if (event.code === 'Space' && !el?.closest('button,a')) {
+          event.preventDefault();
+          encounter.toggle();
+        }
+        return;
+      }
       if (
         (event.code === 'KeyF' || (event.code === 'KeyD' && canShowDynamics())) &&
         !event.repeat &&
@@ -1372,6 +1560,7 @@ export function ShipDeck(props: { unified?: boolean }) {
           wake();
         } else if (detailsOpen()) setDetailsOpen(false);
         else if (consoleClock() && !fallback()) camera(returnView);
+        else if (followingShip()) flagship();
         else if (routeLens()) camera('navigation');
         else if (vectors()) toggleDynamics();
         else if (surface()) {
@@ -1429,9 +1618,14 @@ export function ShipDeck(props: { unified?: boolean }) {
     <main
       class="sd"
       data-vessel={!!props.unified}
+      data-admiral={!!props.admiral}
+      data-observing={!!observer()}
+      data-battle={engaged()}
       data-route-lens={routeLens()}
-      aria-label={props.unified ? 'Vessel flight deck' : 'Ship flight deck'}
+      aria-label={props.admiral ? 'Admiral flight deck' : props.unified ? 'Vessel flight deck' : 'Ship flight deck'}
       onPointerDown={(event) => {
+        if (encounter.drawer() && !event.target.closest('.vb-drawer,.vb-list,.vb-target,.vb-plot'))
+          encounter.open(undefined);
         if (
           panel() &&
           !(panel() === 'assist' && event.target === canvas) &&
@@ -1462,16 +1656,24 @@ export function ShipDeck(props: { unified?: boolean }) {
       data-following={following()}
       data-rendezvous={inspecting()}
     >
-      <Show when={battle() && snapshot()}>
+      <Show when={engaged() && snapshot()}>
+        <VesselBattlePanel controls={encounter} tactical={tactical()} close={toggleBattle} />
+      </Show>
+      <Show when={chartBattle() && encounter.drawer() === 'contacts'}>
+        <section class="vb vb-orbital" aria-label="Orbital battle controls">
+          <BattleContacts controls={encounter} orbital />
+        </section>
+      </Show>
+      <Show when={!props.unified && battleMap() && snapshot()}>
         <BattleMap
           status={s()}
           traffic={{ exchange: traffic().exchange, now: trafficTime(), assigned: assignedCall() !== undefined }}
           close={() => {
-            setBattle(false);
+            setBattleMap(false);
             wake();
           }}
           inspect={(id) => {
-            setBattle(false);
+            setBattleMap(false);
             pickContact(id);
             wake();
           }}
@@ -1658,7 +1860,11 @@ export function ShipDeck(props: { unified?: boolean }) {
           }}
           port={facility()!}
           status={s()}
-          choose={(port) => inspect(port, 'Yard', dockOpen())}
+          choose={(port) =>
+            props.unified && port && 'hull' in port && port.orbit
+              ? followFleet(port)
+              : inspect(port, 'Yard', dockOpen())
+          }
           mount={mountInterior}
           wake={wake}
         />
@@ -1682,7 +1888,14 @@ export function ShipDeck(props: { unified?: boolean }) {
         />
       </Show>
       <Show when={snapshot() && instrument()}>
-        <VelocityPanel close={() => setInstrument(undefined)}>{speedInstrument()}</VelocityPanel>
+        <VelocityPanel
+          close={() => {
+            setInstrument(undefined);
+            wake();
+          }}
+        >
+          {speedInstrument()}
+        </VelocityPanel>
       </Show>
       <Show when={saveError()}>
         <p role="alert" class="sd-save-error">
@@ -1714,17 +1927,21 @@ export function ShipDeck(props: { unified?: boolean }) {
             : undefined
         }
         aria-label={
-          props.unified && !surface()
-            ? 'Aurora in Sol. Drag to orbit. Zoom from Ship through Tactical and Navigation to the outer Solar System.'
-            : solar()
-              ? 'Inner Solar view. Drag to orbit, zoom in for Navigation, or select a reachable port.'
-              : surface()
-                ? 'Surface inspection. Drag to orbit, pinch or scroll to zoom, zoom out to return to stations.'
-                : navigating()
-                  ? 'Navigation. Inspect orbital facilities and moons, plot a rendezvous, or compare slingshot passes. Zoom in for Tactical or out for Inner Solar.'
-                  : tactical()
-                    ? 'Tactical. Zoom from formation flying to sensor and weapon ranges. Triangles mark contacts beyond the dial. Tap a station or ship to inspect, or a destination to plot in Navigation.'
-                    : 'Aurora in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Tactical.'
+          followingShip()
+            ? 'Following ' + followingShip()!.name + ' in orbit. Drag to rotate and scroll to zoom.'
+            : props.admiral && !surface()
+              ? 'Flagship Aurora. Drag to orbit, pinch or scroll to zoom from the hull to the outer planets.'
+              : props.unified && !surface()
+                ? 'Aurora in Sol. Drag to orbit. Zoom from Ship through Tactical and Navigation to the outer Solar System.'
+                : solar()
+                  ? 'Inner Solar view. Drag to orbit, zoom in for Navigation, or select a reachable port.'
+                  : surface()
+                    ? 'Surface inspection. Drag to orbit, pinch or scroll to zoom, zoom out to return to stations.'
+                    : navigating()
+                      ? 'Navigation. Inspect orbital facilities and moons, plot a rendezvous, or compare slingshot passes. Zoom in for Tactical or out for Inner Solar.'
+                      : tactical()
+                        ? 'Tactical. Zoom from formation flying to sensor and weapon ranges. Triangles mark contacts beyond the dial. Tap a station or ship to inspect, or a destination to plot in Navigation.'
+                        : 'Aurora in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Tactical.'
         }
       />
       <div class="sd-window" ref={(el) => (frame = el)}>
@@ -1735,9 +1952,24 @@ export function ShipDeck(props: { unified?: boolean }) {
           aria-hidden={snapshot() && courseView() ? undefined : 'true'}
           aria-label="Course in Sol. Drag to orbit, pinch or scroll to zoom, or use arrows and plus or minus. Select Aurora to follow the ship."
         />
+        <Show when={props.unified}>
+          <button
+            class="vb-plot"
+            ref={(el) => (battleTag = el)}
+            hidden
+            aria-expanded={encounter.drawer() === 'contacts' ? 'true' : 'false'}
+            title="Follow a ship, fighter, missile or torpedo"
+            onClick={() => encounter.panel('contacts')}
+          >
+            <Glyph name="focus" size={15} /> Battle tracks
+            <b>{encounter.enabled() ? encounter.hud().contacts.length : 0}</b>
+            <Glyph name="down" size={13} />
+          </button>
+        </Show>
         <ZoomNotice hint={panel() || courseView() || speedView() ? undefined : zoomHint()} />
-        <Show when={snapshot() && navigating() && !routeLens()}>
+        <Show when={snapshot() && navigating() && !routeLens() && (navigationInk() || surface())}>
           <LocalOrbits
+            followShip={props.unified ? followFleet : undefined}
             following={following()}
             surface={surface()}
             status={s()}
@@ -1759,14 +1991,22 @@ export function ShipDeck(props: { unified?: boolean }) {
             />
           </Show>
         </Show>
-        <Show when={snapshot() && tactical() && formation()}>
-          <NavigationTelemetry status={s()} />
+        <Show when={snapshot() && !observer() && !engaged() && tactical() && formation() && navigationInk()}>
+          <NavigationTelemetry status={s()} tactical={tacticalInk()} />
         </Show>
-        <Show when={snapshot() && ((tactical() && formation()) || (mode() === 'ship' && (parked() || docked())))}>
+        <Show
+          when={
+            snapshot() &&
+            !engaged() &&
+            !observer() &&
+            navigationInk() &&
+            ((tactical() && formation()) || (mode() === 'ship' && (parked() || docked())))
+          }
+        >
           <StationOrbit status={s()} />
         </Show>
-        <Show when={snapshot() && tactical() && !formation()}>
-          <Show when={!preview() && hub()}>
+        <Show when={snapshot() && tactical() && !formation() && tacticalInk()}>
+          <Show when={!observer() && !preview() && hub()}>
             {(local) => (
               <TrafficPanel
                 hub={local()}
@@ -1813,10 +2053,13 @@ export function ShipDeck(props: { unified?: boolean }) {
           class="sd-beacon"
           hidden={
             !snapshot() ||
+            !!observer() ||
+            engaged() ||
             tactical() ||
             courseView() ||
             routeLens() ||
             speedView() ||
+            !navigationInk() ||
             !layers[closeMode()].destination ||
             !s().course ||
             (!planning() && (phase() === 'arrived' || (s().destination?.range ?? Infinity) < 10))
@@ -1886,9 +2129,32 @@ export function ShipDeck(props: { unified?: boolean }) {
         Acquiring Earth orbit…
       </span>
       <Show when={snapshot()}>
-        <header class="sd-id">
+        <Show when={observer()}>
+          {(contact) => (
+            <header class="sd-id vf-contact">
+              <div class="sd-kicker">
+                <span class="sd-mark" /> Following <b>/</b> {contact().ship.faction}
+              </div>
+              <div class="sd-name">
+                <h1>{contact().ship.name}</h1>
+                <span class="sd-status">{name(contact().ship.id)} orbit</span>
+              </div>
+              <div class="sd-data">
+                <div>
+                  <small>Altitude</small>
+                  {Math.round(contact().altitude).toLocaleString('en-US')} <em>km</em>
+                </div>
+                <div>
+                  <small>Orbital speed</small>
+                  {contact().speed.toFixed(2)} <em>km/s</em>
+                </div>
+              </div>
+            </header>
+          )}
+        </Show>
+        <header class="sd-id" hidden={!!observer()}>
           <div class="sd-kicker">
-            <span class="sd-mark" /> CV-01 <b>/</b> {props.unified ? 'Vessel' : 'Explorer'}
+            <span class="sd-mark" /> CV-01 <b>/</b> {props.admiral ? 'Admiral' : props.unified ? 'Vessel' : 'Explorer'}
             {resetButton()}
           </div>
           <div class="sd-name">
@@ -1963,19 +2229,63 @@ export function ShipDeck(props: { unified?: boolean }) {
             </Show>
           </div>
         </header>
-        <div class="sd-modes" role="group" aria-label="Camera">
-          <Show when={!fallback()}>
+        <div class="sd-modes" role="group" aria-label={props.unified ? 'Flagship and overlays' : 'Camera'}>
+          <Show when={props.unified && !fallback()}>
+            <button
+              class="ad-home"
+              aria-label="Return to flagship Aurora"
+              title="Return to flagship Aurora"
+              onClick={flagship}
+            >
+              <Glyph name={props.admiral ? 'flag' : 'ship'} size={16} /> <span>Aurora</span>
+            </button>
+            <button
+              class="ad-overlay"
+              role="switch"
+              aria-label="Tactical overlay"
+              aria-keyshortcuts={props.admiral ? 'T' : undefined}
+              aria-checked={tacticalInk() ? 'true' : 'false'}
+              title={
+                props.admiral
+                  ? (tacticalInk() ? 'Hide tactical tracks' : 'Show tactical scope') + ' · T to frame'
+                  : 'Contacts, sensor ranges and battle tracks'
+              }
+              onClick={() => toggleOverlay('tactical')}
+            >
+              <Glyph name="radar" size={15} /> Tactical <i />
+            </button>
+            <button
+              class="ad-overlay"
+              role="switch"
+              aria-label="Navigation overlay"
+              aria-keyshortcuts={props.admiral ? 'N' : undefined}
+              aria-checked={navigationInk() ? 'true' : 'false'}
+              title={
+                props.admiral
+                  ? (navigationInk() ? 'Hide navigation tracks' : 'Show orbital chart') + ' · N to frame'
+                  : 'Course, orbital paths and destinations'
+              }
+              onClick={() => toggleOverlay('navigation')}
+            >
+              <Glyph name="compass" size={15} />{' '}
+              <span>
+                Nav<span class="ad-nav-long">igation</span>
+              </span>{' '}
+              <i />
+            </button>
+          </Show>
+          <Show when={!fallback() && !props.unified}>
             <button
               data-next={zoomHint()?.destination === 'Ship'}
               aria-pressed={mode() === 'ship' || cinematic() ? 'true' : 'false'}
-              onClick={() => camera('ship')}
+              onClick={() => (encounter.enabled() ? encounter.home() : camera('ship'))}
             >
               <Glyph name="ship" size={16} /> Ship
             </button>
             <button
               data-next={zoomHint()?.destination === 'Tactical'}
               aria-pressed={tactical() ? 'true' : 'false'}
-              onClick={() => camera('tactical')}
+              onClick={tacticalMode}
             >
               <Glyph name="radar" size={16} /> Tactical
             </button>
@@ -2003,24 +2313,46 @@ export function ShipDeck(props: { unified?: boolean }) {
               </span>
             </button>
           </Show>
-          <button
-            aria-label="Velocity"
-            title="Relative velocity, speed and burn Δv"
-            aria-pressed={speedView() ? 'true' : 'false'}
-            onClick={() => camera('speed')}
-          >
-            <Glyph name="trends" size={16} /> <span>Velocity</span>
-          </button>
-          <button
-            title={props.unified && !fallback() ? 'Fit course in Navigation' : 'Course'}
-            class="sd-course-tab"
-            aria-label="Course"
-            aria-pressed={courseView() || routeLens() ? 'true' : 'false'}
-            disabled={!s().course}
-            onClick={() => camera('course')}
-          >
-            <Glyph name="route" size={16} /> <span>Course</span>
-          </button>
+          <Show when={!props.unified || fallback()}>
+            <button
+              aria-label="Velocity"
+              title="Relative velocity, speed and burn Δv"
+              aria-pressed={speedView() ? 'true' : 'false'}
+              onClick={() => camera('speed')}
+            >
+              <Glyph name="trends" size={16} /> <span>Velocity</span>
+            </button>
+            <button
+              title={props.unified && !fallback() ? 'Fit course in Navigation' : 'Course'}
+              class="sd-course-tab"
+              aria-label="Course"
+              aria-pressed={courseView() || routeLens() ? 'true' : 'false'}
+              disabled={!s().course}
+              onClick={() => camera('course')}
+            >
+              <Glyph name="route" size={16} /> <span>Course</span>
+            </button>
+          </Show>
+          <Show when={props.unified && !fallback()}>
+            <button
+              class="vb-open"
+              aria-pressed={engaged() ? 'true' : 'false'}
+              aria-label="Battle"
+              title={
+                engaged()
+                  ? 'Hide battle'
+                  : encounter.enabled()
+                    ? (encounter.hud().result || 'Battle · ' + encounter.status()) + ' · Return to battle'
+                    : 'Show battle in this view'
+              }
+              onClick={toggleBattle}
+            >
+              <Glyph name="focus" size={16} /> <span>Battle</span>
+              <Show when={encounter.enabled() && !engaged()}>
+                <em data-live={encounter.running()}>{encounter.status()}</em>
+              </Show>
+            </button>
+          </Show>
           <button
             class="sd-jobs"
             aria-label="Station job board"
@@ -2069,7 +2401,7 @@ export function ShipDeck(props: { unified?: boolean }) {
             />
           </Show>
         </Show>
-        <Show when={!consoleClock()}>
+        <Show when={!engaged() && !consoleClock()}>
           <FlightTime
             status={s()}
             preview={preview()}
@@ -2088,7 +2420,7 @@ export function ShipDeck(props: { unified?: boolean }) {
             <button aria-label={centerLabel()} title={centerLabel()} onClick={recenter}>
               <Glyph name="focus" />
             </button>
-            <Show when={routeLens()}>
+            <Show when={routeLens() && navigationInk()}>
               <div class="sd-projection vs-targets" role="group" aria-label="Course focus">
                 <For each={['Route', 'Aurora', 'Arrival'] as const}>
                   {(value) => (
@@ -2126,7 +2458,7 @@ export function ShipDeck(props: { unified?: boolean }) {
                 </button>
               </div>
             </Show>
-            <Show when={navigating() && !routeLens()}>
+            <Show when={navigating() && !routeLens() && (navigationInk() || surface())}>
               <div class="sd-projection" role="group" aria-label="Orbit scale">
                 <button
                   aria-pressed={surface() ? 'true' : 'false'}
@@ -2167,7 +2499,7 @@ export function ShipDeck(props: { unified?: boolean }) {
                 </button>
               </div>
             </Show>
-            <Show when={solar()}>
+            <Show when={solar() && navigationInk()}>
               <div class="sd-projection" role="group" aria-label="Solar overlays">
                 <button
                   aria-pressed={orbits() ? 'true' : 'false'}
@@ -2199,7 +2531,35 @@ export function ShipDeck(props: { unified?: boolean }) {
                 </button>
               </div>
             </Show>
-            <Show when={!overhead()}>
+            <Show when={props.unified && !props.admiral && !engaged() && !overhead() && !cinematic()}>
+              <button
+                class="vf-orbits"
+                aria-label="Frame station orbits"
+                title="Station orbits and fleet"
+                onClick={showOrbits}
+              >
+                <Glyph name="orbit" size={17} />
+              </button>
+            </Show>
+            <Show when={observer()}>
+              {(contact) => (
+                <>
+                  <button class="sd-range-button" onClick={flagship}>
+                    <Glyph name="ship" size={15} /> Aurora
+                  </button>
+                  <a
+                    class="vf-entry"
+                    href={'/encyclopedia?object=' + contact().ship.hull}
+                    target="_blank"
+                    rel="noopener"
+                    title="Open encyclopedia in a new tab"
+                  >
+                    <Glyph name="book" size={15} /> Encyclopedia
+                  </a>
+                </>
+              )}
+            </Show>
+            <Show when={!observer() && !engaged() && !overhead()}>
               <Show when={mode() === 'ship'}>
                 <button class="sd-range-button sd-interiors" onClick={() => board({ level: 'stack' })}>
                   <Glyph name="layers" size={16} /> Decks
@@ -2310,10 +2670,19 @@ export function ShipDeck(props: { unified?: boolean }) {
                       <Glyph name="radar" size={16} /> Weapons drill
                       <span>Simulation</span>
                     </button>
+                    <a class="vf-entry" href="/encyclopedia?object=aurora" target="_blank" rel="noopener">
+                      <Glyph name="book" size={16} /> Encyclopedia <span>3D models</span>
+                    </a>
                     <button onClick={() => inspect(fighters.find((f) => f.hull === plant().wing))}>
                       <Glyph name="rocket" size={16} /> Fighter hangar <span>{wingName[plant().wing]}</span>
                     </button>
-                    <button onClick={() => inspect(earthFleet.find((c) => c.hull === 'karuzara'))}>
+                    <button
+                      onClick={() =>
+                        props.unified
+                          ? followFleet(earthFleet.find((c) => c.hull === 'karuzara')!)
+                          : inspect(earthFleet.find((c) => c.hull === 'karuzara'))
+                      }
+                    >
                       <Glyph name="layers" size={16} /> Karuzara <span>Asteroid base</span>
                     </button>
                     <button
@@ -2325,7 +2694,14 @@ export function ShipDeck(props: { unified?: boolean }) {
                       <Glyph name="orbit" size={16} /> Mining fleet{' '}
                       <span>{beltSite(s().reference)?.name ?? 'Vesta'}</span>
                     </button>
-                    <button onClick={() => inspect(earthFleet[0])}>
+                    <button
+                      onClick={() => {
+                        if (props.unified) {
+                          setHost('earth');
+                          showOrbits();
+                        } else inspect(earthFleet[0]);
+                      }}
+                    >
                       <Glyph name="ship" size={16} /> Earth fleet <span>{earthFleet.length} contacts</span>
                     </button>
                     <button onClick={() => inspect(s().local?.port ?? facilitiesFor(s().reference)[0])}>
@@ -2400,8 +2776,39 @@ export function ShipDeck(props: { unified?: boolean }) {
               </Show>
             </Show>
             <Show when={!cinematic() && !surface()}>
-              <Show when={props.unified}>
+              <Show when={observer()}>
+                {(contact) => (
+                  <div class="vs-data vf-fleet" role="group" aria-label="Fleet observer">
+                    <button class="vs-tracks" aria-pressed={tracks() ? 'true' : 'false'} onClick={toggleTracks}>
+                      <Glyph name="route" size={16} />
+                      Tracks
+                    </button>
+                    <label>
+                      <small>Following</small>
+                      <select
+                        aria-label="Follow ship"
+                        value={contact().ship.hull}
+                        onChange={(e) => followFleet(earthFleet.find((c) => c.hull === e.currentTarget.value)!)}
+                      >
+                        <For each={earthFleet}>{(ship) => <option value={ship.hull}>{ship.name}</option>}</For>
+                      </select>
+                    </label>
+                    <div>
+                      <small>
+                        {contact().ship.hull === 'karuzara'
+                          ? 'Span'
+                          : contact().ship.hull === 'ton-emora'
+                            ? 'Diameter'
+                            : 'Length'}
+                      </small>
+                      {contact().ship.span.toLocaleString('en-US')} m
+                    </div>
+                  </div>
+                )}
+              </Show>
+              <Show when={props.unified && !observer() && !engaged()}>
                 <VesselInstruments
+                  admiral={props.unified}
                   status={s()}
                   tracks={tracks()}
                   toggle={toggleTracks}
@@ -2415,37 +2822,73 @@ export function ShipDeck(props: { unified?: boolean }) {
                   docking={routeLens()}
                 />
               </Show>
+              <Show when={engaged()}>
+                <button
+                  aria-pressed={tracks() ? 'true' : 'false'}
+                  disabled={!tacticalInk()}
+                  class="vb-tracks"
+                  title="History and velocity"
+                  onClick={toggleTracks}
+                >
+                  <Glyph name="route" size={15} /> Tracks
+                </button>
+              </Show>
               <div class="sd-perspectives" role="group" aria-label="Camera perspective">
                 <Show when={scale()}>
                   {(step) => (
-                    <ZoomRuler
-                      step={step()}
-                      hint={zoomHint()}
-                      lens={props.unified ? (routeLens() ? 'Course' : mode()) : undefined}
-                      zoom={(direction, repeat) => view?.zoom(direction, repeat)}
-                      seek={(index) => view?.zoomStop(index)}
-                    />
+                    <Show
+                      when={step().admiral}
+                      fallback={
+                        <ZoomRuler
+                          step={step()}
+                          hint={zoomHint()}
+                          fit={props.unified ? smartZoom : undefined}
+                          lens={props.unified ? (routeLens() ? 'Course' : mode()) : undefined}
+                          zoom={(direction, repeat) => view?.zoom(direction, repeat)}
+                          seek={(index) => view?.zoomStop(index)}
+                        />
+                      }
+                    >
+                      {(reading) => (
+                        <AdmiralRuler
+                          scale={reading()}
+                          fit={smartZoom}
+                          next={step().nextFit?.name}
+                          seek={(position) => view?.zoomStop(position)}
+                          step={(direction, repeat) => view?.zoom(direction, repeat)}
+                        />
+                      )}
+                    </Show>
                   )}
                 </Show>
-                <For
-                  each={
-                    [
-                      { key: 'top', name: 'Top down', icon: 'radar' },
-                      { key: 'angled', name: 'Angled', icon: 'layers' },
-                      ...(props.unified ? ([{ key: 'side', name: 'Side', icon: 'panel' }] as const) : []),
-                      { key: 'chase', name: 'Chase', icon: 'ship' },
-                    ] as const
-                  }
-                >
+                <Show when={scale()?.admiral}>
+                  <label class="ad-angle" title="Camera perspective">
+                    <Glyph name={angles.find((angle) => angle.key === perspective())?.icon ?? 'radar'} size={16} />
+                    <Glyph name="down" size={11} />
+                    <select
+                      aria-label="Camera perspective"
+                      onChange={(event) => orient(event.currentTarget.value as ShipPerspective)}
+                    >
+                      <option value="free" selected={perspective() === 'free'}>
+                        Free orbit
+                      </option>
+                      <For each={angles}>
+                        {(angle) => (
+                          <option value={angle.key} selected={angle.key === perspective()}>
+                            {angle.name}
+                          </option>
+                        )}
+                      </For>
+                    </select>
+                  </label>
+                </Show>
+                <For each={props.unified ? angles : angles.filter((angle) => angle.key !== 'side')}>
                   {(preset) => (
                     <button
                       aria-label={preset.name}
                       title={preset.key === 'chase' ? 'Follow the bow until you drag' : preset.name}
                       aria-pressed={perspective() === preset.key ? 'true' : 'false'}
-                      onClick={() => {
-                        if (routeLens() && preset.key === 'chase') focusRoute('Aurora');
-                        view?.setPerspective(preset.key);
-                      }}
+                      onClick={() => orient(preset.key)}
                     >
                       <Glyph name={preset.icon} size={15} />
                       <span>{preset.name}</span>
@@ -2454,7 +2897,7 @@ export function ShipDeck(props: { unified?: boolean }) {
                 </For>
               </div>
             </Show>
-            <Show when={navigating()}>
+            <Show when={navigating() && navigationInk()}>
               <Show when={panel() === 'assist'}>
                 <SlingshotPanel
                   status={s()}
@@ -2467,28 +2910,30 @@ export function ShipDeck(props: { unified?: boolean }) {
                 />
               </Show>
             </Show>
-            <Show when={tactical()}>
-              <button
-                class="bm-open"
-                aria-label="Battle Map"
-                aria-haspopup="dialog"
-                title="Battle Map · 3D orbital grid and engagement drill"
-                onClick={() => {
-                  setPanel(false);
-                  setOpen(false);
-                  view?.cancelZoom();
-                  setBattle(true);
-                }}
-              >
-                <Glyph name="layers" size={16} />
-                Battle<span> Map</span>
-              </button>
+            <Show when={tactical() && !observer() && !engaged() && tacticalInk()}>
+              <Show when={!props.unified}>
+                <button
+                  class="bm-open"
+                  aria-label="Battle Map"
+                  aria-haspopup="dialog"
+                  title="Battle Map · 3D orbital grid and engagement drill"
+                  onClick={() => {
+                    setPanel(false);
+                    setOpen(false);
+                    view?.cancelZoom();
+                    setBattleMap(true);
+                  }}
+                >
+                  <Glyph name="layers" size={16} />
+                  Battle<span> Map</span>
+                </button>
+              </Show>
               <Show when={!formation()}>
                 <button
                   class="sn-formation"
                   title="Zoom to formation"
                   aria-label="Zoom to formation"
-                  onClick={() => view?.fitRange(FORMATION_FIT)}
+                  onClick={() => view?.fitRange(props.admiral ? ADMIRAL_FORMATION : FORMATION_FIT)}
                 >
                   <Glyph name="ship" size={16} />
                 </button>
@@ -2561,7 +3006,7 @@ export function ShipDeck(props: { unified?: boolean }) {
                   </button>
                   <button
                     onClick={() => {
-                      view?.fitRange(FORMATION_FIT);
+                      view?.fitRange(props.admiral ? ADMIRAL_FORMATION : FORMATION_FIT);
                       setPanel(false);
                     }}
                   >
@@ -2953,7 +3398,10 @@ export function ShipDeck(props: { unified?: boolean }) {
               plot={jobCourse}
               fly={jobFlight}
               mine={jobMine}
-              close={() => setJobsAt(undefined)}
+              close={() => {
+                setJobsAt(undefined);
+                wake();
+              }}
             />
           )}
         </Show>

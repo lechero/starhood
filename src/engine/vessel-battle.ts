@@ -1,0 +1,359 @@
+import type { Vec3 } from '../lib/astro/kepler';
+import type { Wing } from '../lib/flight/aurora/grid';
+import { subtract } from '../lib/flight/propagator';
+import { lengthM, launchTubes } from './aurora/airframes';
+import { gravity, sampleBurn } from './aurora/flight-physics';
+import { lanes, rounds, type Round } from './aurora/ordnance-flight';
+import { metresPerUnit } from './aurora/profile';
+import { modelMetres, wingName } from './capitals';
+
+// A short engagement in a common freely falling frame. All positions are
+// metres, velocities m/s, times seconds. No dependency on the voyage clock.
+export const battleStep = 1 / 60;
+export const battleLimit = 150;
+export type BattleModel = 'aurora' | 'vigil' | 'wayfarer' | Wing | Round;
+export type BattleKind = 'Ship' | 'Fighter' | 'Missile' | 'Torpedo';
+export type Order = Round | 'Wing' | 'Evade';
+export interface Unit {
+  id: number;
+  name: string;
+  model: BattleModel;
+  kind: BattleKind;
+  friendly: boolean;
+  length: number;
+  hp: number;
+  maxHp: number;
+  position: Vec3;
+  previous: Vec3;
+  velocity: Vec3;
+  trail: Vec3[];
+  age: number;
+  load: number;
+  deltaV: number;
+  target: number;
+  nextFire: number;
+  ignition: number;
+  launcher: number;
+}
+export interface BattleEffect {
+  position: Vec3;
+  from?: Vec3;
+  size: number;
+  time: number;
+  friendly: boolean;
+}
+export const isRound = (unit: Unit) => unit.kind === 'Missile' || unit.kind === 'Torpedo';
+const lengths = {
+  aurora: 1477,
+  ...modelMetres,
+  ...lengthM,
+  Missiles: rounds.Missiles.length,
+  Torpedoes: rounds.Torpedoes.length,
+};
+const scaled = (v: Vec3, n: number): Vec3 => [v[0] * n, v[1] * n, v[2] * n];
+const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const rangeTo = (a: Unit, b: Unit) => Math.hypot(...subtract(a.position, b.position));
+
+// Closest point of the relative segment against a moving impact envelope.
+// A fast round can cross a small fighter in less than one simulation tick.
+export function crosses(a: Unit, b: Unit) {
+  const offset = subtract(a.previous, b.previous);
+  const step = subtract(subtract(a.position, b.position), offset);
+  const fraction = Math.min(1, Math.max(0, -dot(offset, step) / Math.max(1e-12, dot(step, step))));
+  const radius = (b.kind === 'Ship' ? 0.32 : 0.55) * b.length + a.length / 2;
+  return Math.hypot(...add(offset, scaled(step, fraction))) <= radius;
+}
+
+// Every pilot and drive requests a new velocity. Only a finite impulse can
+// change it. Integrate a partial last burn and coast for the rest of the tick.
+export function fly(unit: Unit, desired: Vec3, limitG: number) {
+  const change = subtract(desired, unit.velocity);
+  const demand = Math.hypot(...change);
+  const acceleration = limitG * gravity;
+  const dv = Math.min(demand, unit.deltaV, acceleration * battleStep);
+  const duration = acceleration ? dv / acceleration : 0;
+  const burn = {
+    position: unit.position,
+    velocity: unit.velocity,
+    acceleration: demand ? scaled(change, acceleration / demand) : change,
+    ignition: 0,
+    duration,
+  };
+  unit.previous = [...unit.position];
+  sampleBurn(burn, battleStep, unit.position, unit.velocity);
+  unit.deltaV -= dv;
+  unit.load = dv / (battleStep * gravity);
+  unit.age += battleStep;
+}
+
+export class VesselBattle {
+  units: Unit[] = [];
+  effects: BattleEffect[] = [];
+  readonly flag: Unit;
+  readonly origin: Vec3;
+  lock: number;
+  result = '';
+  message = 'Defend Aurora · Disable both raiders';
+  readonly ammo = { Missiles: 12, Torpedoes: 6, Wing: 2, Evade: 4 };
+  readonly ready = { Missiles: 0, Torpedoes: 0, Wing: 0, Evade: 0 };
+  private sequence = 0;
+  private ticks = 0;
+  private carry = 0;
+  private dodge = 0;
+  private screen = 0;
+  private serial = { Missiles: 0, Torpedoes: 0 };
+  get time() {
+    return this.ticks * battleStep;
+  }
+
+  constructor(readonly wing: Wing = 'eagle') {
+    this.flag = this.create('Aurora', 'aurora', 'Ship', true, [-6800, -500, 0], [86, 18, 0], 100);
+    this.origin = [...this.flag.position];
+    const vigil = this.create('Vigil', 'vigil', 'Ship', true, [-4750, 1420, 430], [65, -28, -8], 64);
+    const rook = this.create('Rook', 'wayfarer', 'Ship', false, [5850, 1480, 420], [-76, -34, 0], 80);
+    const talon = this.create('Talon', 'vigil', 'Ship', false, [7360, -2370, -520], [-105, 21, 5], 70);
+    this.lock = rook.id;
+    vigil.nextFire = 9;
+    rook.nextFire = 7;
+    talon.nextFire = 12;
+    this.fighter(true, 1, [-6570, 170, 155], [240, 60, 8]);
+    this.fighter(true, 2, [-7350, -1050, 90], [215, -40, 30]);
+    this.fighter(false, 1, [3530, 960, 250], [-190, 40, -10]);
+    this.fighter(false, 2, [4660, -1680, -220], [-200, 70, 0]);
+    this.launch(rook, this.flag, 'Missiles');
+    this.launch(vigil, rook, 'Torpedoes');
+  }
+
+  get(id: number) {
+    return this.units.find((u) => u.id === id);
+  }
+  get targets() {
+    return this.units.filter((u) => !u.friendly && !isRound(u));
+  }
+  private create(
+    name: string,
+    model: BattleModel,
+    kind: BattleKind,
+    friendly: boolean,
+    position: Vec3,
+    velocity: Vec3,
+    hp: number,
+  ) {
+    const unit: Unit = {
+      id: ++this.sequence,
+      name,
+      model,
+      kind,
+      friendly,
+      position,
+      previous: [...position],
+      velocity,
+      hp,
+      maxHp: hp,
+      length: lengths[model],
+      age: 0,
+      load: 0,
+      trail: [[...position]],
+      target: 0,
+      launcher: 0,
+      ignition: 0,
+      nextFire: 0,
+      deltaV: kind === 'Ship' ? 1750 : 5000,
+    };
+    this.units.push(unit);
+    return unit;
+  }
+  private fighter(friendly: boolean, index: number, position: Vec3, velocity: Vec3) {
+    const model = friendly ? this.wing : 'takaran';
+    const name = (friendly ? wingName[model] : 'Viper') + ' ' + index;
+    return this.create(name, model, 'Fighter', friendly, position, velocity, 24);
+  }
+  private launch(parent: Unit, target: Unit, model: Round) {
+    const missile = model === 'Missiles';
+    const n = ++this.serial[model];
+    const axis = parent.friendly ? 1 : -1;
+    const lane = lanes[model][(n - 1) % (missile ? 4 : 2)];
+    // Aurora uses the very same cells and forward tubes as its range.
+    const offset: Vec3 =
+      parent === this.flag
+        ? lane.burn.position
+        : missile
+          ? [0, 0, parent.length * 0.15]
+          : [axis * parent.length * 0.5, 0, 0];
+    const kick = lane.burn.velocity;
+    const shot = this.create(
+      (missile ? 'M' : 'T') + String(n).padStart(2, '0'),
+      model,
+      missile ? 'Missile' : 'Torpedo',
+      parent.friendly,
+      add(parent.position, offset),
+      add(parent.velocity, [axis * kick[0], kick[1], kick[2]]),
+      1,
+    );
+    shot.launcher = parent.id;
+    shot.target = target.id;
+    shot.ignition = lane.burn.ignition;
+    shot.deltaV = missile ? 2250 : 1500;
+    return shot;
+  }
+
+  selectTarget(id: number) {
+    if (this.targets.some((u) => u.id === id)) this.lock = id;
+  }
+  order(action: Order) {
+    if (this.result || !this.ammo[action] || this.ready[action] > this.time) return;
+    const target = this.get(this.lock);
+    if (!target) return;
+    this.ammo[action]--;
+    this.ready[action] = this.time + { Missiles: 2.5, Torpedoes: 5, Wing: 6, Evade: 10 }[action];
+    if (action === 'Evade') {
+      this.dodge = this.time + 4;
+      this.message = 'Aurora · Evasive burn';
+      return this.flag;
+    }
+    if (action === 'Wing') {
+      const index = 1 - this.ammo.Wing;
+      const tube = launchTubes[index];
+      const craft = this.fighter(
+        true,
+        3 + index,
+        // The battle takes over at the end of the launch stroke, tail clear.
+        add(this.flag.position, [
+          tube.x * metresPerUnit + lengthM[this.wing] / 2 + 14,
+          -tube.y * metresPerUnit,
+          tube.z * metresPerUnit,
+        ]),
+        add(this.flag.velocity, [128, 0, 0]),
+      );
+      craft.launcher = this.flag.id;
+      craft.ignition = 1.5;
+      this.message = craft.name + ' launched';
+      return craft;
+    }
+    const shot = this.launch(this.flag, target, action);
+    this.message = shot.name + ' launched → ' + target.name;
+    return shot;
+  }
+
+  private nearest(unit: Unit, kind: BattleKind) {
+    let pick: Unit | undefined;
+    let best = Infinity;
+    for (const other of this.units) {
+      if (!other.hp || other.friendly === unit.friendly || other.kind !== kind) continue;
+      const d = rangeTo(unit, other);
+      if (d < best) {
+        best = d;
+        pick = other;
+      }
+    }
+    return pick;
+  }
+
+  private pilot(u: Unit): [Vec3, number] {
+    if (u.age < u.ignition) return [u.velocity, 0];
+    if (u.kind === 'Ship') {
+      // Hold two moving lines in the local orbital frame. The flag can
+      // break formation without teleporting back when the order expires.
+      const side = u.friendly ? 1 : -1;
+      const dodge = u === this.flag && this.dodge > this.time;
+      return [
+        [
+          side * Math.min(90, Math.max(-55, (-side * u.position[0] - 3250) * 0.04)),
+          dodge ? (this.ammo.Evade % 2 ? -210 : 210) : 53 * Math.sin(this.time / 14 + u.id * 2),
+          dodge ? 80 : 21 * Math.cos(this.time / 9 + u.id),
+        ],
+        dodge ? 3.6 : 0.48,
+      ];
+    }
+    const fighter = u.kind === 'Fighter';
+    const target = fighter ? (this.nearest(u, 'Fighter') ?? this.nearest(u, 'Ship')) : this.get(u.target);
+    if (!target) return [u.velocity, 0];
+    if (fighter) u.target = target.id;
+    const offset = subtract(target.position, u.position);
+    const distance = Math.max(1, Math.hypot(...offset));
+    if (fighter) {
+      const arc = Math.atan2(offset[1], offset[0]) + (u.id % 2 ? 1 : -1) * Math.max(0, 1.8 - distance / 1100);
+      return [[260 * Math.cos(arc), 260 * Math.sin(arc), Math.max(-65, Math.min(65, offset[2] * 0.4))], 6];
+    }
+    const missile = u.kind === 'Missile';
+    const cruise = missile ? 1050 : 720;
+    const goal = add(target.velocity, scaled(offset, cruise / distance));
+    // Coast between corrections. An evasive burn breaks the track for
+    // the duration of the manoeuvre, but a crossing can still hit.
+    if ((target === this.flag && this.dodge > this.time) || Math.hypot(...subtract(goal, u.velocity)) < 12)
+      return [u.velocity, 0];
+    return [goal, missile ? rounds.Missiles.g : rounds.Torpedoes.g];
+  }
+
+  private hit(target: Unit, damage: number, source: Unit) {
+    if (!target.hp) return;
+    target.hp = Math.max(0, target.hp - damage);
+    this.effects.push({
+      position: [...(isRound(source) ? source : target).position],
+      time: this.time,
+      friendly: source.friendly,
+      from: isRound(source) ? undefined : [...source.position],
+      size: !target.hp ? target.length : isRound(source) ? 145 : 32,
+    });
+    this.message = target.name + (target.hp ? ' −' + damage + ' HP' : ' destroyed') + ' · ' + source.name;
+  }
+
+  private resolve() {
+    for (const unit of this.units) {
+      if (!unit.hp) continue;
+      if (isRound(unit)) {
+        const target = this.get(unit.target);
+        if (!target?.hp || unit.age > 42) unit.hp = 0;
+        else if (unit.age >= unit.ignition && crosses(unit, target)) {
+          this.hit(target, unit.kind === 'Missile' ? 18 : 32, unit);
+          unit.hp = 0;
+        }
+      } else if (unit.kind === 'Fighter') {
+        const target = this.get(unit.target);
+        if (target?.hp && this.time >= unit.nextFire && rangeTo(unit, target) < 1600) {
+          this.hit(target, target.kind === 'Ship' ? 2 : 4, unit);
+          unit.nextFire = this.time + 2.8;
+        }
+      } else if (unit !== this.flag && this.time >= unit.nextFire) {
+        const target = unit.friendly ? this.get(this.lock) : this.nearest(unit, 'Ship');
+        if (target?.hp) {
+          this.launch(unit, target, (this.ticks + unit.id) % 3 ? 'Missiles' : 'Torpedoes');
+          unit.nextFire = this.time + (unit.friendly ? 17 : 15) + unit.id * 0.6;
+        }
+      }
+    }
+    // Automatic point defense can break a single incoming track per cycle.
+    if (this.time >= this.screen && this.flag.hp) {
+      const threat = this.units.find((u) => isRound(u) && u.hp && !u.friendly && rangeTo(u, this.flag) < 1350);
+      if (threat) {
+        this.hit(threat, 1, this.flag);
+        this.screen = this.time + 21;
+      }
+    }
+    this.units = this.units.filter((u) => u.hp);
+    if (!this.flag.hp) this.result = 'Aurora disabled';
+    else if (!this.targets.some((u) => u.kind === 'Ship')) this.result = 'Sector clear';
+    else if (this.time >= battleLimit) this.result = 'Aurora defended';
+    if (!this.get(this.lock)) this.lock = this.targets[0]?.id ?? 0;
+    this.effects = this.effects.filter((e) => this.time - e.time < 0.8);
+  }
+
+  advance(seconds: number) {
+    this.carry += seconds;
+    while (!this.result && this.carry + 1e-10 >= battleStep) {
+      this.carry -= battleStep;
+      // All decisions see the same start-of-tick positions.
+      const commands = this.units.map((u) => this.pilot(u));
+      this.units.forEach((unit, i) => {
+        fly(unit, ...commands[i]);
+        if (this.ticks % 10 === 0) {
+          unit.trail.push([...unit.position]);
+          if (unit.trail.length > 49) unit.trail.shift();
+        }
+      });
+      this.ticks++;
+      this.resolve();
+    }
+  }
+}

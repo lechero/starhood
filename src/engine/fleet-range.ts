@@ -24,7 +24,7 @@ export function fleetRange(hull: ArmedHull, scale: number, dot: Texture, materia
     // Adjacent barrels on one mount share a target. The last impact
     // breaks its shield. Separate pods get independent target lanes.
     const prior = tracks.at(-1);
-    if (prior && prior.angle === angle && Math.abs(prior.y - y) < 24) {
+    if (prior && prior.angle === angle && Math.hypot(prior.y - y, prior.z - z) < 24) {
       prior.y = (y + prior.y) * 0.5;
       prior.order = order;
     } else tracks.push({ x, y, z, angle, order });

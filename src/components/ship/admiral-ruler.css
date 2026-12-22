@@ -1,0 +1,69 @@
+/* One scale from hull detail to the edge of Sol. */
+.sd[data-admiral] .ad-ruler {
+  --scale:#7ddffd;
+  display:flex;align-items:center;gap:12px;padding:0 12px 0 0;
+  min-width:0;flex:1;min-height:36px;
+}
+.sd[data-admiral] [data-zone=ship] {--scale:#ffda8b}
+.sd[data-admiral] [data-zone=tactical] {--scale:#71efc7}
+.sd[data-admiral] [data-zone=navigation] {--scale:#7ddffd}
+.sd[data-admiral] [data-zone=solar] {--scale:#c0b5ff}
+.sd[data-admiral] .ad-reading {
+  position:relative;display:grid;align-content:center;gap:1px;
+  min-height:34px;width:119px;flex-shrink:0;
+  border-radius:6px;padding:1px 19px 1px 9px;
+  color:var(--scale);background:color-mix(in srgb,var(--scale) 10%,#061020);
+}
+.sd[data-admiral] .ad-reading b {font:560 12px/1.2 var(--font-sans);letter-spacing:-.01em}
+.sd[data-admiral] .ad-reading em {font:500 10px/1.2 var(--font-mono);color:#c6d9e7}
+.sd[data-admiral] .ad-reading svg {position:absolute;right:6px;top:11px;color:inherit}
+.sd[data-admiral] :is(.ad-reading,.ad-angle) select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.sd[data-admiral] :is(.ad-reading,.ad-angle):is(:hover,:focus-within) {outline:1px solid var(--scale)}
+.sd[data-admiral] .ad-ruler button.ad-advance {
+  width:24px;min-width:24px;min-height:34px;flex:0 0 24px;padding:0;
+  color:var(--scale);background:color-mix(in srgb,var(--scale) 8%,#061020);margin-left:-9px;
+}
+.sd[data-admiral] .ad-ruler button.ad-advance:is(:hover,:focus-visible) {background:#244865;color:white}
+.sd[data-admiral] .ad-track {position:relative;container-type:inline-size;flex:1;min-width:0;height:35px}
+.sd[data-admiral] .ad-track input {
+  position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0 0 12px;
+  background:none;color:var(--scale);cursor:ew-resize;
+}
+.sd[data-admiral] .ad-track input::-webkit-slider-thumb {
+  border-radius:50%;width:14px;height:14px;box-shadow:0 0 10px color-mix(in srgb,var(--scale) 58%,transparent);background:var(--scale);
+}
+.sd[data-admiral] .ad-track input::-moz-range-thumb {border-radius:50%;width:12px;height:12px;background:var(--scale)}
+.sd[data-admiral] .ad-ticks {
+  position:absolute;top:11px;left:7px;right:7px;height:1px;
+  background:linear-gradient(to right,var(--scale) var(--progress),#456078 var(--progress));
+}
+.sd[data-admiral] .ad-ticks i {position:absolute;top:50%;width:2px;height:8px;translate:-50% -50%;background:var(--scale);opacity:.77;border-radius:4px;}
+.sd[data-admiral] .ad-ticks i[data-current] {opacity:1;height:14px}
+.sd[data-admiral] .ad-captions {display:flex;justify-content:space-between;position:absolute;bottom:1px;left:0;right:0;pointer-events:none}
+.sd[data-admiral] .ad-captions b {font:500 9px var(--font-mono);color:var(--scale);opacity:.88;letter-spacing:.06em;text-align:center;text-transform:uppercase}
+.sd[data-admiral] .sd-zoom .sd-perspectives:has(.ad-ruler) > button {min-width:32px;flex:0 0 36px}
+.sd[data-admiral] .sd-zoom .sd-perspectives:has(.ad-ruler) > button span {display:none}
+.sd[data-admiral] .sd-modes .ad-overlay[aria-label="Tactical overlay"][aria-checked=true]{color:#87f3cd;background:#12322f}
+.sd[data-admiral] .sd-modes .ad-overlay[aria-label="Tactical overlay"][aria-checked=true] i {background:#216653}
+.sd[data-admiral] .sd-modes .ad-overlay[aria-label="Tactical overlay"][aria-checked=true] i:before {background:#91ffde}
+@media(min-width:1200px) and (min-height:601px){
+  .sd[data-admiral][data-battle] .sd-zoom .sd-perspectives:has(.ad-ruler) > button {flex-basis:auto}
+  .sd[data-admiral][data-battle] .sd-zoom .sd-perspectives:has(.ad-ruler) > button span {display:inline}
+}
+@media(max-width:520px), (max-height:600px){
+  .sd[data-admiral] .ad-ruler{gap:6px;padding-right:6px}
+  .sd[data-admiral] .ad-ruler button.ad-advance {margin-left:-4px}
+  .sd[data-admiral] .ad-reading{width:100px;padding-left:6px}
+  .sd[data-admiral] .ad-reading b{font-size:11px}
+  .sd[data-admiral] .sd-zoom .sd-perspectives:has(.ad-ruler) > button {min-width:27px;flex-basis:30px}
+}
+.sd[data-admiral] .ad-angle {display:none;position:relative;align-items:center;justify-content:center;gap:3px;flex:0 0 42px;border-radius:6px;--scale:#7ddffd}
+@media(max-width:460px){
+  .sd[data-admiral] .sd-zoom .sd-perspectives:has(.ad-ruler) > button {display:none}
+  .sd[data-admiral] .ad-angle {display:flex}
+}
+@container(max-width:112px){
+  .sd[data-admiral] .ad-captions {display:none}
+  .sd[data-admiral] .ad-track input {padding:0}
+  .sd[data-admiral] .ad-ticks {top:50%}
+}

@@ -25,7 +25,8 @@ it.each(['earth', 'moon', 'mars', 'vesta'])('builds a lit %s station with the ar
   const vertices = mesh.attributes.position.count;
   expect(vertices).toBeGreaterThan(1000);
   expect(vertices).toBeLessThan(100000);
-  for (const key of ['position', 'normal', 'color', 'glow']) {
+  expect(mesh.index!.count / 3).toBeLessThan(100000);
+  for (const key of ['position', 'normal', 'color', 'glow', 'cell']) {
     expect(mesh.attributes[key].count).toBe(vertices);
     expect(mesh.attributes[key].array.every(Number.isFinite)).toBe(true);
   }
@@ -114,11 +115,12 @@ it('fits the entire Aurora envelope along both slip approaches and the drydock c
       geometry.computeBoundingBox();
       expect(geometry.boundingBox!.containsBox(bounds), port.name).toBe(true);
       bounds.max.y += approachPose(port, berth, 0).y - y;
-      const pos = geometry.attributes.position;
-      for (let i = 0; i < pos.count; i += 3) {
-        part.a.fromBufferAttribute(pos, i);
-        part.b.fromBufferAttribute(pos, i + 1);
-        part.c.fromBufferAttribute(pos, i + 2);
+      const pos = geometry.attributes.position,
+        index = geometry.index!;
+      for (let i = 0; i < index.count; i += 3) {
+        part.a.fromBufferAttribute(pos, index.getX(i));
+        part.b.fromBufferAttribute(pos, index.getX(i + 1));
+        part.c.fromBufferAttribute(pos, index.getX(i + 2));
         if (bounds.intersectsTriangle(part)) throw Error(port.name + ' intersects the ship at face ' + i / 3);
       }
       geometry.dispose();

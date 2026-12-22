@@ -7,6 +7,7 @@ import { speedReading } from '~/engine/ship-speed';
 
 export function VesselInstruments(props: {
   status: DeckStatus;
+  admiral?: boolean;
   tracks: boolean;
   toggle: () => void;
   velocity: () => void;
@@ -25,7 +26,7 @@ export function VesselInstruments(props: {
         aria-label="Flight tracks"
         aria-pressed={props.tracks ? 'true' : 'false'}
         onClick={() => props.toggle()}
-        title="Show the local velocity track and the plotted flight path"
+        title="Show the velocity track, plotted course and active battle tracks"
       >
         <Glyph name="route" size={16} /> Tracks
       </button>
@@ -58,7 +59,13 @@ export function VesselInstruments(props: {
         disabled={!leg()}
         title={props.docking ? 'Inspect arrival docking' : 'Fit course in Navigation'}
       >
-        <small>{props.status.destination?.port.name ?? 'Range'}</small>
+        <small>
+          {props.admiral && leg()
+            ? props.docking
+              ? 'Arrival dock'
+              : 'Fit course'
+            : (props.status.destination?.port.name ?? 'Range')}
+        </small>
         <span>{leg() ? props.range : '—'}</span>
       </button>
     </div>

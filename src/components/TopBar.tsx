@@ -31,7 +31,17 @@ export function TopBar() {
           href={paths()}
           class="sh-link"
           aria-current={
-            !['/systems', '/ship', '/vessel', '/game', '/command', '/economy', '/living'].includes(location.pathname)
+            ![
+              '/systems',
+              '/ship',
+              '/vessel',
+              '/admiral',
+              '/encyclopedia',
+              '/game',
+              '/command',
+              '/economy',
+              '/living',
+            ].includes(location.pathname)
               ? 'page'
               : undefined
           }
@@ -49,7 +59,7 @@ export function TopBar() {
         >
           <Glyph name="ship" /> <span>Ship</span>
         </a>
-        <Show when={location.pathname === '/ship' || location.pathname === '/vessel'}>
+        <Show when={['/ship', '/vessel', '/admiral'].includes(location.pathname)}>
           <a
             href={paths.vessel()}
             class="sh-link"
@@ -58,7 +68,25 @@ export function TopBar() {
           >
             <Glyph name="compass" /> <span>Vessel</span>
           </a>
+          <a
+            href={paths.admiral()}
+            class="sh-link"
+            aria-label="Admiral"
+            aria-current={location.pathname === '/admiral' ? 'page' : undefined}
+          >
+            <Glyph name="flag" /> <span>Admiral</span>
+          </a>
         </Show>
+        <a
+          href={paths.encyclopedia()}
+          class="sh-link sh-book-link"
+          aria-label="Encyclopedia"
+          title="Encyclopedia"
+          aria-current={location.pathname === '/encyclopedia' ? 'page' : undefined}
+        >
+          <Glyph name="book" />
+          <span>Encyclopedia</span>
+        </a>
         <a
           href={paths.game()}
           class="sh-link sh-game-link"

@@ -106,7 +106,7 @@ export function markerSize(bodyRadius: number, p: Point, radius: number) {
   return Math.min(radius * 0.105, Math.max(Math.min(radius * 0.05, 10), (bodyRadius * p.r) / Math.max(1, p.km)));
 }
 
-function courseTrack(ctx: CanvasRenderingContext2D, status: DeckStatus, dial: Projection) {
+export function courseTrack(ctx: CanvasRenderingContext2D, status: DeckStatus, dial: Projection) {
   const c = status.course;
   ctx.save();
   ctx.beginPath();
@@ -517,7 +517,7 @@ export function drawRangeScope(
   s: DeckStatus,
   overlays: Omit<MapHit, 'id'>[],
   distantPorts: boolean,
-  layers: TransferLayers,
+  layers: TransferLayers & { navigation?: boolean },
   transfer: number,
   live?: ScopeTraffic,
 ) {
@@ -616,7 +616,7 @@ export function drawRangeScope(
     ctx.restore();
   }
   const contacts = tacticalContacts(dial, s, distantPorts, lane?.tracks).filter(
-    (c) => transfer < 1 || (c.kind !== 'ship' && c.kind !== 'station'),
+    (c) => (layers.navigation !== false || !c.locked) && (transfer < 1 || (c.kind !== 'ship' && c.kind !== 'station')),
   );
   for (const { mark, size, visible, edge, inner } of contacts) {
     if (edge || inner) obstacles.push({ ...mark, w: 16, h: 16 });

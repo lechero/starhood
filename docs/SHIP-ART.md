@@ -78,9 +78,39 @@ The clock shows local flight seconds at every speed. A full fighter sequence tak
 
 Select **Vessel** from the Starhood menu on the bridge. It opens at the ship with the same locally saved Aurora flight and the destination list folded. Use **In Reach** to expand the list.
 
-The zoom ruler, wheel, pinch and **+** and **−** cover the range from a close hull inspection through Tactical, Navigation and Solar. The named buttons jump to those scales. A Navigation centre selected in the orbit menu stays fixed until you zoom inside its station ring or out to Solar. **Top down**, **Angled**, **Side** and **Chase** change the camera orientation. Dragging takes over from Chase.
+The wheel and pinch move continuously from the hull to the outer planets. Use **+**, **−** or the slider for named stops, or **Smart zoom** for the next major scale. Zooming out past Sensors reaches **Stations** when Aurora is near a world. The orbit button beside the zoom controls frames the station ring directly. Use **Top down**, **Angled**, **Side** or **Chase** to change perspective. Dragging takes over from Chase.
+
+**Tactical** toggles contacts, equipment ranges and combat tracks. **Navigation** toggles course and orbit information. The two overlays work independently. Click an orbital ship or its callsign on the ring, or choose it from **Fleet**, to follow its motion in the main view. The camera reads the same position, attitude and velocity as its orbital track. The saved flight stays with Aurora. Choose **Aurora** to return.
 
 **Tracks** controls the local direction line and the plotted flight path. At hull scale, the chevrons point along Aurora’s velocity in the displayed frame. A ship docked at Meridian Yard travels with the yard around Earth, so its Earth track can show motion even when its speed relative to the yard is zero. Select the track or **Trip Δv left** to compare reference frames and inspect the burn profile over the scene. The remaining Δv includes braking. The destination reading fits the course and, while viewing Course, opens the arrival docking controls.
+
+### Commanding Aurora on `/admiral`
+
+Open **Admiral** from the bridge menu. The gold pennant marks your flagship, UES Aurora. Select the pennant or the gold flag in the toolbar to return to Aurora from any distance. Following a fighter, escort or missile leaves your flag on Aurora.
+
+Turn the wheel or pinch to zoom continuously. The slider and **+** and **−** step between named distances. Open the range readout to jump straight to any available level. The arrow beside it advances to the next major view, from the formation through point defense, station orbits, the local system and the planets. From Outer Sol it returns to Aurora. The ruler skips local views that would leave the flagship outside the frame. During battle, Engagement adjusts to the spread of the ships. Transfer appears for long courses between the local system and inner solar scales. On a phone, use the camera menu beside the ruler for Top down, Angled, Side and Chase.
+
+The switches follow zoom until you set them yourself. Switch on **Tactical** to frame the range rings and contacts, or the live engagement during battle. Switch on **Navigation** to frame the orbital chart with the fleet, stations and course. Both layers can stay on together. Switching one off hides its markings and holds the camera steady. Press **T** or **N** to frame either instrument again. Returning to Aurora restores automatic switching. The **Battle** exercise keeps running across all distances.
+
+### Inspecting models on `/encyclopedia`
+
+Open **Encyclopedia** from the main menu, the flight deck or a followed ship. Search by name, class, world or faction and filter by category. On phones, tap **Browse** to open the index. Each selection has its own link, such as `/encyclopedia?object=avendahl`. Use **Follow in Vessel** on a ship in orbit to switch to its flight camera.
+
+Drag to orbit and use the wheel, pinch or zoom controls to inspect a model. Ships have detail views, scale comparisons and weapon playback where fitted. Stations include approach previews for each berth. The catalog is independent of the live voyage. Docking assignments, hangar refits and other orders remain on the bridge.
+
+### Fighting in 3D on `/vessel`
+
+Select **Battle** to add the engagement to the current 3D scene. The exercise starts at Aurora’s location with the wing selected on the bridge. Disable both raiders or survive for 2 minutes 30 seconds. Vigil and the fighters fight alongside you. Exercise time, damage and stores are separate from your saved voyage.
+
+Combat continues at the selected battle speed through sensor ranges, Navigation, Course and Solar, even when the voyage clock is stopped. The **Battle** button shows elapsed time, a manual pause or the result. A lost contact never pulls you out of an orbital view. Select **Battle** to return to the fight. **Aurora** follows the flagship. To hold the exercise, pause it or hide the layer with **Battle** or Esc in local space. The engagement stays in memory until a restart, a flight reset or a page reload. The older orbital **Battle Map** is available on `/ship`.
+
+In Navigation, Course, Solar and at long sensor ranges, look for the coral brackets around Aurora. The **Battle tracks** label connects that position to a magnified view of the contacts with its own kilometre scale. It uses the current camera angle. Tap a symbol or callsign to follow it in 3D without changing Aurora’s target. For overlapping tracks, open **Battle tracks** and filter by ships, fighters or ordnance. Turning off **Tracks** keeps the location and contact list available.
+
+Pick **Aurora target** to change the next firing order while keeping your camera on the action. **Missile** and **Torpedo** launch against that contact. Rounds already in flight keep their original targets. **Fighter** sends a reinforcement and **Evade** starts a four-second burn that interrupts enemy tracking. Aurora’s point defence fires automatically.
+
+Use **Tactical** (T) to frame the engagement or zoom with the wheel, pinch or **+** and **−**. Solid tracks show past positions and dashed lines project current velocity. Tap a label or use **Contacts** to follow a ship, fighter, missile or torpedo on either side. In Ship and Tactical, selecting a hostile craft also targets it. The launch shortcut follows your newest launch. Select the contact name above the orders or press F to close in. **Chase** looks along a ship’s bow, a fighter’s flight path or a round’s line to its target. When a contact disappears, the camera pulls back to Tactical.
+
+The view starts at 1× and supports pause and speeds from 0.25× through 12×. Motion uses 60 steps per simulated second in a common local free-fall frame. Each launch inherits its carrier’s velocity. Thrust spends the unit’s remaining Δv and the unit coasts when its drive cuts out. The models retain their metre scales at every zoom. Small contacts get pickable symbols. Impacts use swept hit envelopes, while fighter guns and point defence resolve instantly.
 
 ### Following a course
 
@@ -95,6 +125,19 @@ With WebGL, select the arrival station to inspect its docks. On devices without 
 Select the station beside Aurora’s name or choose **Flight deck → Docking**. Pick a berth and use **Preview** to watch the final approach or scrub to check clearance. The preview uses the ship’s 0.2 m/s² braking profile. Tap **12×** to switch to real time. **Dock here** moves the parked ship immediately. If the wing is on patrol, **Recover wing & dock** brings the craft home at the selected flight speed before entering a slip or cradle. **Arrival berth** saves a choice for the planned destination without changing the course. The ship remembers each choice per station. The outer support sites are available for inspection only. In the Belt, arrivals use the designated mining claim.
 
 Every station has two transfer arms. A shipyard or foundry also has two slips, and a drydock has a repair cradle. Aurora reverses into these bays with her bow facing out. Finish any active launches or recoveries and bring cargo shuttles home before changing berths. Yard service secures the wing. Move to either arm to reopen the flight deck.
+
+### Station and yard artwork
+
+`src/engine/station-kit.ts` sweeps the round parts of a station: lathes that crease at sharp turns, pressure vessels, rounded pods, pipes, lattice trusses, rail frames and dishes. Vertices are shared inside a patch, so one indexed draw carries smooth tanks and wheels next to hard-edged plating. `orbital-station.ts` builds the docking arms, hub, rim and solar wings. `station-modules.ts` holds the eight kits that `facilities.ts` combines into eleven designs.
+
+- Positions are grid units. Beyond the flare at the top of the boom one unit is `stationScale` metres, between 3.85 and 5.6. The berth contact stays at y = 21 and the slips and cradle keep their clearances; `orbital-station.test.ts` flies Aurora’s envelope through each.
+- A negative `glow` marks a window band and the `cell` attribute maps its panes. The shared `paneLights` shader chunk lights each pane and darkens the empty ones. Panes too small to resolve merge into lit groups of two, four, eight and so on along their deck, so a distant facade keeps its sparkle. The two photovoltaic blues are still recognised by their paint.
+- A station has 49,000 to 84,000 triangles and at most 70,100 vertices. The tests bound both below 100,000. The 2D course fallback passes a `detail` of 0.5 for 26,000 to 50,000.
+- The mining plant uses the same kit under the hull shader, so it carries no window bands. `HullBuilder.skin` lofts the workboats as one continuous surface over 16-point sections. Kestrel has 3,332 triangles, Mammoth 4,072, Mite 2,548, an ore bin 388 and the service tank 616. Their lengths are unchanged. A yard totals 34,000 to 36,500 triangles and its test allows 40,000, raised from 25,000.
+- Karuzara is drawn in rock units of 150 metres, set by its 60 km span. `karuzara-works.ts` builds everything set into the rock with the same kit: the oval portal collar with its ring city and truss approach booms, the antenna array, the terraced cavern districts, refinery and keel, the four ribbed repair slips, the vaulted Falcon flight line and the power mains that follow the rock mesh between the jump banks. `kitMaterial` in `station-kit.ts` lights them like the hulls in the slips and adds window bands and two sizes of plating. Pane pitch runs from 0.26 units on the open rock to 0.022 on the flight line.
+- The base has 551,000 triangles, up from 341,000, of which 131,000 are the 37 Falcons and 112,000 the three berthed hulls. `capitals.test.ts` bounds the total below 600,000, requires window bands on every works mesh and keeps the yard clear of the Explorer in its slip. Mesh names, the slip centres, the flight line frame and `falconPose` are unchanged.
+- `frigates.ts` builds Vigil and Wayfarer with the same kit. Each hull is a set of skins lofted through tables of stations with superellipse sections, and its paint bands meet on welded seams, so the lines stay sharp on a smooth surface. One unit is 1.8 m on Vigil and 1.6 m on Wayfarer. Window bands are mapped one deck to a row on the hulls, the bridge tiers and the crane cabs. The drive bells, twin turrets, boat bays with their shuttles, Vigil’s sensor sail and Wayfarer’s six flasks and two transfer cranes are swept and rounded parts.
+- `kitMaterial(3, 0.55)` plates the frigates at three units with shallower relief. A glow too faint to see keeps the flasks, radomes and lifeboats unplated. Vigil has 61,300 triangles, up from 15,600, and Wayfarer 55,800, up from 15,800. `capitals.test.ts` allows 80,000 each. The slips in Karuzara take copies at a `detail` of 0.5, about 34,000 each, seated on the saddles. Lengths, the drive exits on the stern plane, the battery positions and the inspection views are unchanged.
 
 ### Running the weapons range
 

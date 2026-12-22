@@ -3,9 +3,10 @@ import { TAU } from '../lib/astro/constants';
 import { auroraMaterial } from './aurora/mesh';
 import { explorerGeometry } from './aurora/fittings';
 import { metresPerUnit } from './aurora/shell';
-import { armCount, avendahlGeometry, platformArm, platformCore } from './capital-hulls';
+import { armCount, platformArm, platformCore } from './capital-hulls';
 import {
   modelMetres,
+  isCanon,
   isFighter,
   fighters,
   type Capital,
@@ -19,8 +20,12 @@ import { petrelMetres } from './aurora/airframes';
 import { eagleGeometry } from './aurora/eagles';
 import { interceptorGeometry } from './aurora/interceptors';
 import { karuzara } from './karuzara';
+import { canonFleet, type CanonHull } from './canon-fleet';
 import { fleetRange } from './fleet-range';
 import { frigateGeometry } from './frigates';
+import { canonGeometry } from './canon-hulls';
+import { isArmed } from './fleet-arsenal';
+import { kitMaterial } from './station-kit';
 
 export const lineupMetresPerUnit = modelMetres.falcon / 400;
 
@@ -40,13 +45,43 @@ function hullGeometry(hull: Hull) {
       return undefined; // the rock is already a composite model
     case 'ton-emora':
       return platformCore();
-    case 'avendahl':
-      return avendahlGeometry();
     case 'vigil':
     case 'wayfarer':
       return frigateGeometry(hull);
+    default:
+      return canonGeometry(hull);
   }
 }
+
+// Drive halos for the hulls built from concept sheets: y, z and size.
+const plumes: Record<CanonHull, number[][]> = {
+  defender: [
+    [13.6, 14.4, 46],
+    [31.2, 10.4, 33],
+  ],
+  intrepid: [
+    [13.6, 17.6, 46],
+    [31.2, 13.6, 33],
+  ],
+  cruiser: [
+    [9.6, 8.8, 30],
+    [25.6, 8.8, 25],
+  ],
+  scout: [
+    [44.8, 28.8, 44],
+    [44.8, -22.4, 32],
+  ],
+  avendahl: [
+    [15, 4, 50],
+    [40, -4, 42],
+  ],
+  battleship: [
+    [17, 15, 44],
+    [13, -13, 34],
+  ],
+};
+// Two sterns overhang their drives, so the halos sit further forward.
+const nozzles: Partial<Record<Hull, number>> = { intrepid: -187.4, avendahl: -186, battleship: -192 };
 
 // Hulls span about 400 modeling units. The display scales
 // the whole group to fit, preserving the scale of the reference ship.
@@ -58,7 +93,8 @@ export function makeCapital(ship: Capital, dot: Texture) {
   const skin = auroraMaterial();
   const frigate = ship.hull === 'vigil' || ship.hull === 'wayfarer';
   const geometry = hullGeometry(ship.hull);
-  const body = geometry ? new Mesh(geometry, skin) : undefined;
+  // The frigates are kit-built, with window bands the hull material cannot light.
+  const body = geometry ? new Mesh(geometry, frigate ? kitMaterial(3, 0.55) : skin) : undefined;
   if (body) {
     body.name = ship.kind;
     root.add(body);
@@ -85,13 +121,14 @@ export function makeCapital(ship: Capital, dot: Texture) {
       for (const side of [-1, 1]) light(sector, 201, side * 11, 0, 18);
     }
     for (const side of [-1, 1]) light(body, 0, 0, side * 54, 42);
-  } else if (body && ship.hull === 'avendahl') {
-    for (const y of [-62, -22, 22, 62]) light(body, -201, y, 0, Math.abs(y) > 50 ? 47 : 63);
   } else if (body && frigate) {
     for (const s of [-1, 1]) {
       light(body, -201, s * 19, 0, 42);
       light(body, -201, s * (ship.hull === 'vigil' ? 54 : 48), -5, 28);
     }
+  } else if (body && isCanon(ship.hull)) {
+    const x = nozzles[ship.hull] ?? -201;
+    for (const [y, z, r] of plumes[ship.hull]) for (const s of [-1, 1]) light(body, x, s * y, z, r);
   }
   let reference: Mesh | undefined;
   // Scale from the actual mesh bounds, excluding the drive halos.
@@ -106,7 +143,7 @@ export function makeCapital(ship: Capital, dot: Texture) {
     metresPerModelUnit,
     duty: base?.duty,
     update(detail: Detail, dt: number, reduced: boolean, test: FieldTest = 'idle', seconds = 0) {
-      if (detail === 'Weapons' && ship.hull !== 'karuzara' && !range) {
+      if (detail === 'Weapons' && isArmed(ship.hull) && !range) {
         range = fleetRange(ship.hull, geometry?.userData.displayScale ?? 1, dot, skin);
         root.add(range.root);
       }
@@ -151,7 +188,8 @@ export function makeCapital(ship: Capital, dot: Texture) {
         reference = new Mesh(explorerGeometry(), skin);
         reference.name = 'UES Aurora';
         reference.scale.setScalar(metresPerUnit / metresPerModelUnit);
-        reference.position.set(0, base ? -211 : platform ? -245 : frigate ? -317 : -151, 0);
+        const canon = isCanon(ship.hull) ? abeam(ship.hull, metresPerModelUnit) : undefined;
+        reference.position.set(0, canon ?? (base ? -211 : platform ? -245 : frigate ? -317 : -151), 0);
         root.add(reference);
       }
       if (reference) reference.visible = enabled;
@@ -169,6 +207,13 @@ export function makeCapital(ship: Capital, dot: Texture) {
       glow.dispose();
     },
   };
+}
+
+// Park Aurora alongside with a gap that suits the larger of the two ships.
+function abeam(hull: CanonHull, metres: number) {
+  const beam = Math.max(...canonFleet[hull].stations.map(([half]) => half)) * 0.4;
+  const other = 250 / metres;
+  return -(beam + other + 0.16 * Math.max(beam, other));
 }
 
 type Pose = [x: number, y: number, z: number, azimuth: number, polar: number, distance: number];
@@ -199,15 +244,45 @@ const views: Record<Hull, Views> = {
     Bays: [133, -65, -1, -0.28, 1.27, 126],
     Scale: [0, -187, 0, 0, 0.06, 1210],
   },
+  defender: {
+    Hull: [0, 0, 0, 0.62, 0.98, 560],
+    Battery: [16, 0, 30, 0.72, 0.98, 178],
+    Bays: [-112, -40, 8, -2.35, 1.12, 250],
+    Scale: [0, -48, 0, 0, 0.06, 760],
+  },
+  intrepid: {
+    Hull: [0, 0, 0, 0.62, 0.96, 565],
+    Battery: [16, 0, 34, 0.72, 0.98, 186],
+    Bays: [6, -66, -8, -0.38, 1.24, 172],
+    Scale: [0, -48, 0, 0, 0.06, 770],
+  },
+  cruiser: {
+    Hull: [0, 0, 4, 0.66, 0.98, 548],
+    Battery: [-26, 0, 30, 0.7, 0.96, 230],
+    Bays: [-30, -78, 0, -0.42, 1.26, 128],
+    Scale: [0, -62, 0, 0, 0.06, 820],
+  },
+  scout: {
+    Hull: [0, 0, 8, 0.62, 0.94, 570],
+    Battery: [118, 0, 22, 0.52, 0.92, 220],
+    Bays: [-96, 0, 34, -2.3, 0.86, 300],
+    Scale: [0, -1100, 0, 0, 0.06, 11800],
+  },
   eagle: fighterViews(true),
   corinari: fighterViews(),
   takaran: fighterViews(),
   falcon: fighterViews(true),
   avendahl: {
-    Hull: [0, 0, 0, 0.79, 0.91, 528],
-    Battery: [-66, -74, 18, -0.56, 0.95, 197],
-    Bays: [-88, -55, 19, -0.36, 0.42, 182],
-    Scale: [0, -35, 0, 0, 0.08, 632],
+    Hull: [0, 0, 0, 0.66, 0.96, 560],
+    Battery: [104, 0, 44, 0.62, 0.94, 226],
+    Bays: [62, -95, -4, -0.4, 1.26, 150],
+    Scale: [0, -28, 0, 0, 0.06, 690],
+  },
+  battleship: {
+    Hull: [0, 0, 0, 0.66, 0.98, 560],
+    Battery: [104, 0, 6, 0.6, 0.9, 214],
+    Bays: [176, 0, -10, 0.36, 1.32, 120],
+    Scale: [0, -48, 0, 0, 0.06, 760],
   },
   'ton-emora': {
     Hull: [0, 0, 0, 0.42, 0.81, 665],
@@ -220,10 +295,14 @@ export function inspectionPose(hull: Hull, detail: Detail, close = false): Pose 
   if (detail === 'Weapons') {
     if (close) {
       if (hull === 'ton-emora') return [185, 0, 0, 0.79, 1.15, 136];
-      if (hull === 'avendahl') return [119, -5, 19, 0.62, 1.1, 130];
+      if (hull === 'avendahl') return [142, 0, 50, 0.66, 1.12, 150];
+      if (hull === 'battleship') return [116, -24, 8, 0.66, 1.1, 170];
       if (hull === 'vigil') return [118, 0, 24, 0.76, 1.23, 111];
       if (hull === 'wayfarer') return [153, -28, 33, 0.69, 1.19, 121];
       if (hull === 'corinari') return [117, -104, 6, 0.83, 1.18, 205];
+      if (hull === 'defender') return [22, -32, 36, 0.66, 1.16, 84];
+      if (hull === 'intrepid') return [30, -40, 40, 0.66, 1.14, 88];
+      if (hull === 'cruiser') return [-20, -71, 34, 0.66, 1.14, 84];
       if (hull === 'falcon') return [124, -84, 6, 0.73, 1.17, 209];
       return [101, -44, 8, 0.78, 1.15, 214];
     }

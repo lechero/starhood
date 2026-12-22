@@ -55,6 +55,7 @@ export function ZoomRuler(props: {
   lens?: string;
   zoom: (direction: 'in' | 'out', repeat: boolean) => void;
   seek: (index: number) => void;
+  fit?: () => void;
 }) {
   const step = () => props.step;
   const title = () =>
@@ -62,32 +63,53 @@ export function ZoomRuler(props: {
       ? props.lens.charAt(0).toUpperCase() + props.lens.slice(1) + ' zoom'
       : 'Step ' + (step().index + 1) + ' / ' + step().count;
   return (
-    <label
+    <div
       class="sd-ruler"
       title={
-        props.lens
-          ? 'Continuous zoom from Aurora through Tactical and Navigation to the outer planets'
-          : 'Drag to change zoom within this view'
+        props.fit
+          ? 'Wheel, pinch or drag to zoom. Smart zoom frames the next scale.'
+          : props.lens
+            ? 'Continuous zoom from Aurora through Tactical and Navigation to the outer planets'
+            : 'Drag to change zoom within this view'
       }
     >
-      <span>
-        <Show
-          when={props.hint}
-          fallback={
-            <>
-              <em>{title()}</em>
-              {step().label}
-            </>
-          }
-        >
-          {(hint) => (
-            <>
-              <em>{zoomPrompt(hint())}</em>
-              {hint().destination ?? step().label}
-            </>
-          )}
-        </Show>
-      </span>
+      <Show
+        when={props.fit && step().nextFit}
+        fallback={
+          <span>
+            <Show
+              when={props.hint}
+              fallback={
+                <>
+                  <em>{title()}</em>
+                  {step().label}
+                </>
+              }
+            >
+              {(hint) => (
+                <>
+                  <em>{zoomPrompt(hint())}</em>
+                  {hint().destination ?? step().label}
+                </>
+              )}
+            </Show>
+          </span>
+        }
+      >
+        {(fit) => (
+          <button
+            class="ad-step"
+            aria-label={'Smart zoom · ' + fit().name}
+            title={'Smart zoom · ' + fit().name}
+            onClick={() => props.fit?.()}
+          >
+            <em>
+              Smart zoom <Glyph name="forward" size={11} />
+            </em>
+            {step().label}
+          </button>
+        )}
+      </Show>
       <span class="vs-scale" style={props.lens ? boundaries : undefined}>
         <input
           type="range"
@@ -110,9 +132,13 @@ export function ZoomRuler(props: {
               props.zoom(inward ? 'in' : 'out', event.repeat);
             }
           }}
-          onInput={(event) => props.seek(event.currentTarget.valueAsNumber)}
+          onInput={(event) =>
+            props.seek(
+              step().landmarks?.[event.currentTarget.valueAsNumber]?.index ?? event.currentTarget.valueAsNumber,
+            )
+          }
         />
       </span>
-    </label>
+    </div>
   );
 }

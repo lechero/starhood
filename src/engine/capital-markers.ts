@@ -2,7 +2,8 @@ import { Group, Mesh, type PerspectiveCamera } from 'three';
 import { HullBuilder, auroraMaterial } from './aurora/mesh';
 import { TAU } from '../lib/astro/constants';
 import type { localFrame } from './ship-local';
-import type { Hull } from './capitals';
+import { isCanon, type Hull } from './capitals';
+import { canonFleet, type Station } from './canon-fleet';
 
 // The orbital chart exaggerates the ships to a few dozen pixels. Keep the
 // hull silhouettes but drop the individual windows, gun barrels and rails.
@@ -37,20 +38,27 @@ function symbol(hull: Hull) {
       if (hull === 'wayfarer') for (const x of [-4, 3, 10]) b.box(x, s * 6, 1, 6, 5, 5, color);
       else if (s === 1) b.box(0, 0, 5, 4, 22, 4, color, 1);
     }
-  } else if (hull === 'avendahl') {
-    const section = (x: number, w: number, h: number) =>
-      [
-        [x, -w, 0],
-        [x, 0, h],
-        [x, w, 0],
-        [x, 0, -h],
+  } else if (isCanon(hull)) {
+    // Trace the measured outline at every fourth station.
+    const { stations } = canonFleet[hull];
+    const ring = ([half, crown, keel]: Station, i: number) => {
+      const x = 20 - i * 4;
+      return [
+        [x, -half * 0.04, 0],
+        [x, 0, crown * 0.04],
+        [x, half * 0.04, 0],
+        [x, 0, keel * 0.04],
       ] as [number, number, number][];
-    b.loft([section(-19, 7, 3), section(-9, 9, 5), section(11, 5, 3), section(20, 0.8, 1)], 0xdfedff);
-    for (const s of [-1, 1]) {
-      b.box(-20, s * 5, 0, 3, 7, 5, 0x68eaff, 2);
-      b.box(-7, s * 7, 2, 19, 3, 2, 0x257aac);
-    }
-    b.box(-2, 0, 4, 25, 2.4, 1.3, 0xffc364, 0.78);
+    };
+    const rings = stations.filter((_, i) => i % 4 === 0).map(ring);
+    b.loft(rings, hull === 'intrepid' ? 0xb9c3d3 : 0xe6eef9);
+    if (hull === 'cruiser') for (const x of [5, -12]) b.box(x, 0, 0, x > 0 ? 5 : 3, 13.6, 5.4, 0x2c5cc4, 0.5);
+    if (hull === 'avendahl') for (const x of [13.8, -16.3]) b.box(x, 0, 0, x > 0 ? 7.4 : 2.6, 14, 4.6, 0x2c5cc4, 0.5);
+    // Blue faces on the four gun wings.
+    if (hull === 'battleship')
+      for (const x of [11.7, -15.1]) for (const s of [-1, 1]) b.box(x, s * 7.6, 0, 7.4, 1.8, 2.6, 0x2c5cc4, 0.5);
+    if (hull === 'scout') for (const x of [-3, -7.4, -11.8, -16]) b.box(x, 0, 5.4, 3, 3, 1, 0x79edff, 1);
+    for (const s of [-1, 1]) b.box(-20, s * 3, 0.6, 1.6, 3.6, 2.6, 0x68eaff, 2);
   } else {
     b.lathe(
       0,

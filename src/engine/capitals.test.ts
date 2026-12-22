@@ -1,15 +1,17 @@
 import { Box3, Mesh, Texture, Vector3, Raycaster } from 'three';
 import { expect, it } from 'vitest';
-import { arsenal, portTiming, portsFor, salvoDuration } from './fleet-arsenal';
+import { arsenal, isArmed, portTiming, portsFor, salvoDuration } from './fleet-arsenal';
 import { falconPose, slips } from './karuzara';
 import { capitals, details, fighters } from './capitals';
-import { armCount, avendahlGeometry, platformArm, platformCore } from './capital-hulls';
+import { armCount, platformArm, platformCore } from './capital-hulls';
+import { canonGeometry } from './canon-hulls';
 import { inspectionPose, makeCapital } from './capital-model';
+import { frigateGeometry } from './frigates';
 
 it('builds lit, bounded meshes and keeps the platform arms clear of one another', () => {
   const arm = platformArm();
   let triangles = 0;
-  for (const mesh of [arm, platformCore(), avendahlGeometry()]) {
+  for (const mesh of [arm, platformCore(), canonGeometry('avendahl')]) {
     const { position, normal, color, glow } = mesh.attributes;
     for (const a of [position, normal, color, glow]) {
       expect(a.count).toBe(position.count);
@@ -92,6 +94,77 @@ it.each(capitals)('compares $name and Aurora at the same scale without enlarging
   dot.dispose();
 });
 
+it('builds the base to its budget, with window bands on everything set into the rock', () => {
+  const dot = new Texture(),
+    model = makeCapital(capitals.find((c) => c.hull === 'karuzara')!, dot);
+  let triangles = 0;
+  model.root.traverse((node) => {
+    if (!(node instanceof Mesh)) return;
+    const g = node.geometry;
+    triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
+  });
+  expect(triangles).toBeLessThan(600000);
+  for (const name of [
+    'Approach collars',
+    'Antenna array',
+    'Excavation galleries',
+    'Repair slips',
+    'Falcon hangar',
+    'Hangar supports',
+    'Jump bank 01',
+  ]) {
+    const { position, normal, glow, cell } = (model.root.getObjectByName(name) as Mesh).geometry.attributes;
+    for (const a of [position, normal, glow, cell]) {
+      expect(a.count).toBe(position.count);
+      expect(a.array.every(Number.isFinite)).toBe(true);
+    }
+    // Negative glow marks a window wall. Its cells count the panes.
+    expect(glow.array.some((v) => v < 0)).toBe(true);
+    expect(cell.array.some((v) => v > 4)).toBe(true);
+  }
+  // The yard works stay over the slips, clear of the tallest hull in them.
+  const explorer = new Box3().setFromObject(model.root.getObjectByName('Explorer berth')!, true);
+  const yard = (model.root.getObjectByName('Repair slips') as Mesh).geometry.attributes.position;
+  for (let i = 0; i < yard.count; i++) {
+    const x = yard.getX(i),
+      y = yard.getY(i),
+      z = yard.getZ(i);
+    if (x > explorer.min.x && x < explorer.max.x && y > explorer.min.y && y < explorer.max.y)
+      expect(z < explorer.min.z || z > explorer.max.z).toBe(true);
+  }
+  model.dispose();
+  dot.dispose();
+});
+
+it.each(['vigil', 'wayfarer'] as const)('builds the %s frigate lit, mirrored and to its budget', (id) => {
+  const full = frigateGeometry(id),
+    half = frigateGeometry(id, 0.5);
+  const { position, normal, color, glow, cell } = full.attributes;
+  for (const a of [position, normal, color, glow, cell]) {
+    expect(a.count).toBe(position.count);
+    expect(a.array.every(Number.isFinite)).toBe(true);
+  }
+  expect(full.index!.array.every((i) => i < position.count)).toBe(true);
+  expect(full.index!.count / 3).toBeLessThan(80000);
+  // Running lights, and decks of windows whose cells count the panes.
+  expect(glow.array.some((v) => v > 1)).toBe(true);
+  expect(glow.array.some((v) => v < 0)).toBe(true);
+  expect(cell.array.some((v) => v > 20)).toBe(true);
+  // The copy for the repair slips is lighter and exactly as large.
+  expect(half.index!.count).toBeLessThan(full.index!.count * 0.65);
+  full.computeBoundingBox();
+  half.computeBoundingBox();
+  const a = full.boundingBox!,
+    b = half.boundingBox!;
+  expect(a.max.x - a.min.x).toBeCloseTo(b.max.x - b.min.x, 5);
+  // Drive exits lie on the stern plane and the hull is the same on both sides.
+  expect(a.min.x).toBeCloseTo(-200, 5);
+  expect(a.min.y).toBeCloseTo(-a.max.y, 5);
+  expect(b.min.y).toBeCloseTo(-b.max.y, 5);
+  full.dispose();
+  half.dispose();
+});
+
 it('turns the Falcon clear of the tunnel, then retraces the flight line nose first', () => {
   expect(falconPose(0)).toEqual(falconPose(18));
   for (let i = 0; i < 60; i++) {
@@ -133,10 +206,10 @@ it.each(fighters)('shows $name on its own and preserves physical sizes in the li
   dot.dispose();
 });
 
-it.each([...fighters, ...capitals.filter((c) => c.hull !== 'karuzara')])(
+it.each([...fighters, ...capitals].filter((c) => isArmed(c.hull)))(
   'starts each $name shot at a clear muzzle and stows the range',
   (ship) => {
-    if (ship.hull === 'karuzara') throw Error('No range on the base');
+    if (!isArmed(ship.hull)) throw Error('No range for this ship');
     const dot = new Texture(),
       model = makeCapital(ship, dot);
     const hulls = model.root.children.filter((c) => c instanceof Mesh);

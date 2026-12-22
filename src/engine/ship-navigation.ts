@@ -76,6 +76,7 @@ export function drawProximity(
   labels: boolean,
   tracks: ProximityMark[],
   vectors = false,
+  navigation = true,
 ) {
   const w = ctx.canvas.clientWidth,
     h = ctx.canvas.clientHeight;
@@ -155,7 +156,7 @@ export function drawProximity(
       line(bow, { x: bow.x - 10 * Math.cos(a + 0.48 * sign), y: bow.y - 10 * Math.sin(a + 0.48 * sign) }, ice, 2);
   }
   const hits: MapHit[] = [];
-  const contacts = proximityContacts(s);
+  const contacts = proximityContacts(s).filter((c) => navigation || !c.target);
   const busy: Omit<MapHit, 'id'>[] = [
     ...overlays,
     ...tracks.map((t) => ({ ...t, w: 18, h: 18 })),

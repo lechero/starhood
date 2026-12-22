@@ -1,12 +1,14 @@
 # Karuzara and the Earth support fleet
 
+The Defender, Intrepid, Takaran cruiser, Takaran battleship and FTL scout are covered in [CANON-FLEET.md](CANON-FLEET.md).
+
 Open **/ship → Flight deck → Karuzara**. The orbit map also has selectable markers for Karuzara, Vigil and Wayfarer. All three follow independent Earth orbits. They are inspection targets. The berths inside the rock show scale models and do not accept flight plans.
 
 ## Walk through the base
 
 1. **Rock** shows the mine entrance, its approach lights and the antenna ridge. Start **Test jump field** and rotate the model. Select **Isolate bank 01** to break synchronization, then reconnect it to restore the envelope. This local test leaves Aurora’s energy reserves and course alone.
 2. **Cutaway** removes the upper crust, masts and their associated emitter banks. The rows of workshops flank a central refit hall.
-3. **Docks** frames four crane-served slips. Count the amber bars on the sills. They mark a Vigil, an Explorer, a Wayfarer and a vacant berth in that order. The same geometry and physical dimensions feed the ship inspector and the repair hall.
+3. **Docks** frames four crane-served slips. Count the amber bars on the sills. They mark a Vigil, an Explorer, a Wayfarer and a vacant berth in that order. The same builders and physical dimensions feed the ship inspector and the repair hall, where the frigates are drawn at half detail.
 4. **Falcons** opens the fighter gallery. **Track Falcon** follows the duty craft off its pad, through the guide rings into the cavern and back along the recovery lane. **View hangar** returns to the gallery. With reduced motion enabled, the craft waits on its pad until you start tracking.
 5. **Scale** places a 1,477 m Aurora outside the entrance. The model spans 60 km. Zoom in to see how little of the cavern a single ship occupies.
 
@@ -27,15 +29,18 @@ The eight aircraft on B deck represent the larger wing. The hangar, lifts and fl
 
 ## Inspect a battery
 
-Choose **Weapons** on any fighter, frigate, Avendahl or Ton-Emora. The six-second range shows the selected battery firing at shielded practice drones. Use **Guns** to move alongside a mount, then **Range** to see the intercepts. Drag the playhead or use the play button to pause and replay. Space toggles playback when the model canvas has focus. Reduced motion starts on a paused frame.
+Choose **Weapons** on any armed ship in the fleet list. The FTL scout and Karuzara have no range. The six-second range shows the selected battery firing at shielded practice drones. Use **Guns** to move alongside a mount, then **Range** to see the intercepts. Drag the playhead or use the play button to pause and replay. Space toggles playback when the model canvas has focus. Reduced motion starts on a paused frame.
 
 | Model | Demonstration |
 | --- | --- |
 | Eagle and Corinari | Paired railguns and strike pods |
 | Takaran and Falcon | Paired plasma cannons and four pulse guns |
 | Vigil and Wayfarer | Forward point defense and two escort batteries |
-| Avendahl | Two forward twin plasma mounts |
+| Avendahl | Two twin plasma batteries at the bow, above and below the hull |
 | Ton-Emora | Sixteen rails firing around eight arms |
+| Defender and Intrepid | Two twin rail mounts at the waist |
+| Takaran cruiser | One twin plasma mount on the bow and two on the sponsons |
+| Takaran battleship | Six forward twin plasma turrets: spine, keel and both faces of each forward gun wing |
 
 The inspector demonstrates one selected battery per hull. Its timing, colors, weapons assignments and target lanes are Starhood simulation choices. It runs independently of Aurora’s live equipment grid. A shared table in `src/engine/fleet-arsenal.ts` sets the gun locations for the hull builders and the range.
 
