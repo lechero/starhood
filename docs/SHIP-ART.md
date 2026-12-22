@@ -74,6 +74,14 @@ Open **Ship → Flight deck → Launch shuttles** or **Recall fighters**. The fi
 
 The clock shows local flight seconds at every speed. A full fighter sequence takes 66 seconds in real time, including the 12-second stagger. Petrels take 78 seconds with a 15-second stagger. The default 6× playback covers the same paths in 11 and 13 seconds. Speed and acceleration use physical flight time. Deck exercises run independently of the Sol clock. Freight flights inherit the deck rate and can be adjusted separately for each Petrel.
 
+### Flying the unified view on `/vessel`
+
+Select **Vessel** from the Starhood menu on the bridge. It opens at the ship with the same locally saved Aurora flight and the destination list folded. Use **In Reach** to expand the list.
+
+The zoom ruler, wheel, pinch and **+** and **−** cover the range from a close hull inspection through Tactical, Navigation and Solar. The named buttons jump to those scales. A Navigation centre selected in the orbit menu stays fixed until you zoom inside its station ring or out to Solar. **Top down**, **Angled**, **Side** and **Chase** change the camera orientation. Dragging takes over from Chase.
+
+**Tracks** controls the local direction line and the plotted flight path. At hull scale, the chevrons point along Aurora’s velocity in the displayed frame. A ship docked at Meridian Yard travels with the yard around Earth, so its Earth track can show motion even when its speed relative to the yard is zero. Select the track or **Trip Δv left** to compare reference frames and inspect the burn profile over the scene. The remaining Δv includes braking. The destination reading fits the course and, while viewing Course, opens the arrival docking controls.
+
 ### Following a course
 
 Open **Course** on the bridge to see the transfer in the main view. Drag or use the arrow keys to orbit. Pinch, scroll or use **+** and **−** to zoom. **Route** fits the whole trip, **Aurora** follows the ship and **Arrival** centres the planned berth. **Chase** follows the bow as Aurora turns. Use **Top down** or **Angled** to leave Chase. **Orbits** and **Labels** switch independently.

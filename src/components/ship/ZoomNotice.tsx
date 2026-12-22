@@ -1,6 +1,7 @@
 import { Show } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import type { ZoomHint } from '~/engine/ship-zoom';
+import type { ZoomHint, ZoomSelection } from '~/engine/ship-zoom';
+import { vesselStops } from '~/engine/vessel-zoom';
 
 export function zoomPrompt(hint: ZoomHint) {
   if (!hint.destination) return hint.direction === 'out' ? 'Widest view' : 'Closest view';
@@ -38,5 +39,80 @@ export function ZoomNotice(props: { hint?: ZoomHint }) {
         )}
       </Show>
     </div>
+  );
+}
+
+const percent = (index: number, count: number) => (100 * index) / (count - 1) + '%';
+const boundaries = {
+  '--tactical': percent(vesselStops.tactical, vesselStops.count),
+  '--nav-step': percent(vesselStops.navigation, vesselStops.count),
+  '--solar': percent(vesselStops.solar, vesselStops.count),
+};
+
+export function ZoomRuler(props: {
+  step: ZoomSelection;
+  hint?: ZoomHint;
+  lens?: string;
+  zoom: (direction: 'in' | 'out', repeat: boolean) => void;
+  seek: (index: number) => void;
+}) {
+  const step = () => props.step;
+  const title = () =>
+    props.lens
+      ? props.lens.charAt(0).toUpperCase() + props.lens.slice(1) + ' zoom'
+      : 'Step ' + (step().index + 1) + ' / ' + step().count;
+  return (
+    <label
+      class="sd-ruler"
+      title={
+        props.lens
+          ? 'Continuous zoom from Aurora through Tactical and Navigation to the outer planets'
+          : 'Drag to change zoom within this view'
+      }
+    >
+      <span>
+        <Show
+          when={props.hint}
+          fallback={
+            <>
+              <em>{title()}</em>
+              {step().label}
+            </>
+          }
+        >
+          {(hint) => (
+            <>
+              <em>{zoomPrompt(hint())}</em>
+              {hint().destination ?? step().label}
+            </>
+          )}
+        </Show>
+      </span>
+      <span class="vs-scale" style={props.lens ? boundaries : undefined}>
+        <input
+          type="range"
+          aria-label="View zoom"
+          aria-valuetext={step().label + ' · ' + (step().index + 1) + ' of ' + step().count}
+          min="0"
+          max={step().count - 1}
+          step="1"
+          value={step().index}
+          style={{
+            '--progress': percent(step().index, step().count),
+            '--interval': percent(Math.ceil((step().count - 1) / 18), step().count),
+          }}
+          onKeyDown={(event) => {
+            // Arrow keys and the +/− controls use the same camera steps.
+            const inward = event.key === 'ArrowLeft' || event.key === 'ArrowDown';
+            const outward = event.key === 'ArrowRight' || event.key === 'ArrowUp';
+            if (inward || outward) {
+              event.preventDefault();
+              props.zoom(inward ? 'in' : 'out', event.repeat);
+            }
+          }}
+          onInput={(event) => props.seek(event.currentTarget.valueAsNumber)}
+        />
+      </span>
+    </label>
   );
 }

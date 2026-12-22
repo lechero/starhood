@@ -53,6 +53,8 @@ import {
   tacticalZoom,
   SOLAR_FIT,
 } from './ship-zoom';
+import { vesselTrack } from './vessel-track';
+import { vesselLens, vesselPosition, vesselStep, vesselStops } from './vessel-zoom';
 import { routeExtent } from './ship-tracks';
 import { capitalMarkers } from './capital-markers';
 import { drawLocal, localFrame, localHost, orbitScale } from './ship-local';
@@ -82,7 +84,16 @@ import { flightTracks } from './aurora/flight-tracks';
 import { metresPerUnit } from './aurora/shell';
 import { createSky } from './sky';
 import { makeGlowTexture } from './textures';
-import type { CourseFrame, CoursePoint } from './ship-course';
+import {
+  courseTracks,
+  courseFrame,
+  courseBearing,
+  courseTilt,
+  type CourseFrame,
+  type CoursePoint,
+  type CourseTarget,
+} from './ship-course';
+import { drawCourse } from './course-ink';
 import type { DeckStatus } from './ship-ports';
 
 // Both charts use the same camera offset, ship mesh and textured worlds.
@@ -101,7 +112,7 @@ function blendCharts(local: ReturnType<typeof localFrame>, solar: ReturnType<typ
   return { ship, planets, size: mix(local.size, solar.size) };
 }
 
-export type ShipPerspective = 'free' | 'top' | 'angled' | 'chase';
+export type ShipPerspective = 'free' | 'top' | 'angled' | 'side' | 'chase';
 
 /** Keep the camera near the mesh. Project each body along its actual bearing
  * from the ship with radius/distance preserved, even at interplanetary range. */
@@ -120,6 +131,7 @@ export function shipView(
   reportFormation: (close: boolean) => void,
   leaveSurface: () => void,
   board: (bays: boolean) => void,
+  unified = false,
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   const pixelRatio = Math.min(2, window.devicePixelRatio);
@@ -177,6 +189,9 @@ export function shipView(
   let orbitId = '';
   let orbitalScale: OrbitScale;
   let fitRequested = false;
+  let fitFactor = 1;
+  let chartPath: ReturnType<typeof courseTracks> | undefined;
+  let chartTarget: CourseTarget | undefined;
   let perspective: ShipPerspective = 'free';
   let rotation = 0;
   let chaseYaw = 0;
@@ -187,6 +202,7 @@ export function shipView(
     if (value !== 'free') autoFrame = false;
     if (value === 'top') input.turnTo(input.azimuth, 0);
     if (value === 'angled') input.turnTo(input.azimuth, 0.82);
+    if (value === 'side') input.turnTo(heading, Math.PI / 2);
     if (value === 'chase') {
       chaseYaw = heading;
       input.turnTo(heading - Math.PI / 2, 1.08);
@@ -211,10 +227,11 @@ export function shipView(
     const index = Math.round(stopPosition(rulerStops, distance));
     const stop = rulerStops[index];
     const exact = Math.abs(Math.log(distance / stop)) < 1e-6 ? stop : undefined;
+    const global = unified && scale !== 'surface' && scale !== 'cinematic';
     reportScale({
-      count: rulerStops.length,
+      count: global ? vesselStops.count : rulerStops.length,
       following,
-      index,
+      index: global ? Math.round(vesselPosition(scale, distance, orbitalScale)) : index,
       exact,
       label: stopLabel(scale, exact ?? distance, fitted ? overview : 0, orbitalScale),
     });
@@ -251,8 +268,39 @@ export function shipView(
     }
     fitDistance(distance);
   }
+  function unifiedZoom() {
+    return unified && mode !== 'cinematic' && !surfaceId && !!orbitalScale;
+  }
+  function seekVessel(position: number) {
+    const pose = vesselLens(
+      position,
+      zoomMode() === 'navigation' ? orbitalScale : undefined,
+      orbitReach(orbitalScale, overview),
+    );
+    if (mode !== pose.mode) {
+      switchCamera(pose.mode, true, pose);
+      changeCamera(pose.mode);
+    } else if (pose.following !== following) {
+      // A focused orbital chart and the Aurora-centred transfer chart use
+      // different units. Enter the latter at the requested physical range.
+      navigationDistance = input.distance;
+      following = pose.following;
+      moveLens(zoomMode(), pose.distance);
+    } else input.zoomTo(pose.distance);
+    wake();
+  }
   function requestZoom(delta: number, fresh: boolean, discrete: boolean) {
     const scale = zoomMode();
+    if (unifiedZoom()) {
+      const position = vesselPosition(scale, input.requestedDistance, orbitalScale);
+      let target = vesselStep(position, delta, discrete);
+      // The hull lens and kilometre ruler have different units. A tiny
+      // wheel event at their seam must still cross it in either direction.
+      if (position === vesselStops.tactical - 1 && delta > 0) target = Math.max(target, vesselStops.tactical);
+      if (position === vesselStops.tactical && delta < 0) target = Math.min(target, vesselStops.tactical - 1);
+      seekVessel(target);
+      return;
+    }
     const ruler = scale === rulerMode ? rulerStops : zoomStops(scale, overview);
     const stops = stationReturn && delta > 0 ? returnStops(ruler, stationReturn) : ruler;
     const target = zoomControl.request(stops, input.requestedDistance, delta, fresh, discrete);
@@ -262,7 +310,7 @@ export function shipView(
   }
   input.onZoom = requestZoom;
 
-  function switchCamera(next: ShipCamera, zoom = false) {
+  function switchCamera(next: ShipCamera, zoom = false, requested?: ZoomPose) {
     if (mode === next) return;
     if (!zoom) zoomControl.reset();
     restoreChart();
@@ -271,7 +319,7 @@ export function shipView(
     const previousScale = zoomMode();
     // A tab returns to the last deliberate framing. Crossing a boundary
     // with the wheel should not pin the tab to that boundary forever.
-    if (!zoom && !inspectingBays) {
+    if (!unified && !zoom && !inspectingBays) {
       remembered.set(previous, { distance: input.requestedDistance, following });
     }
     const saved = previous === 'cinematic' ? cinema : close;
@@ -283,7 +331,7 @@ export function shipView(
     if (previous === 'solar') solarDistance = input.distance;
     // The first deliberate Tactical shortcut opens a legible plan view.
     // Keep a pilot's chosen tilt, and never turn the camera on a zoom.
-    if (!zoom && autoFrame && previous === 'ship' && next === 'tactical' && !remembered.has(next)) {
+    if (!unified && !zoom && autoFrame && previous === 'ship' && next === 'tactical' && !remembered.has(next)) {
       setPerspective('top');
     }
     if (previous === 'ship' && next !== 'cinematic') autoFrame = false;
@@ -296,7 +344,13 @@ export function shipView(
       input.setAngles(close.azimuth, close.polar);
       setPerspective(perspective);
     }
-    const pose = zoom ? crossingPose(previousScale, next, input.requestedDistance, orbitalScale) : remembered.get(next);
+    const pose =
+      requested ??
+      (zoom
+        ? crossingPose(previousScale, next, input.requestedDistance, orbitalScale)
+        : unified
+          ? undefined
+          : remembered.get(next));
     const distance =
       pose?.distance ??
       {
@@ -363,6 +417,8 @@ export function shipView(
   const aurora = makeAurora(dot);
   const { ship, engines, craft, drill } = aurora;
   const history = flightTracks(dot);
+  const tangent = unified ? vesselTrack() : undefined;
+  if (tangent) scene.add(tangent.line);
   ship.add(history.root);
   const station = makeStation({ twinArms: true });
   const berthing = new Quaternion(),
@@ -488,6 +544,7 @@ export function shipView(
     sky.group.position.copy(camera.position);
     sky.setOpacity(0.84);
     grid.visible = false;
+    if (tangent) tangent.line.visible = false;
     fleet.root.visible = false;
     ship.visible = map.visible(map.ship, map.ship.r);
     place(map.ship, 6, ship.position);
@@ -564,7 +621,7 @@ export function shipView(
   function pick(event: MouseEvent) {
     const hit = hitAt(event);
     if (!hit) return;
-    if (hit.id !== 'aurora') return select(hit.id);
+    if (hit.id !== 'aurora' || chartTarget) return select(hit.id);
     const inward = zoomRange(mode).near;
     if (inward && inward !== 'board') changeCamera(inward);
   }
@@ -612,6 +669,7 @@ export function shipView(
       requestZoom(direction === 'in' ? -1 : 1, !repeat, true);
     },
     zoomStop(index: number) {
+      if (unifiedZoom()) return seekVessel(index);
       if (rulerMode !== zoomMode() || rulerStops[index] === undefined) return;
       const target = rulerStops[index];
       zoomControl.seek(rulerStops, index);
@@ -642,7 +700,8 @@ export function shipView(
     fitRange(km: number) {
       if (mode === 'tactical') fitDistance(km);
     },
-    fitRoute() {
+    fitRoute(factor = 1) {
+      fitFactor = factor;
       fitRequested = true;
       wake();
     },
@@ -674,6 +733,7 @@ export function shipView(
         strike?: ShieldView;
         interior?: InteriorFrame;
         course?: CourseFrame;
+        vesselTarget?: CourseTarget;
       },
     ) {
       const { linear, orbits, labels, watch } = layers;
@@ -683,6 +743,7 @@ export function shipView(
       if (canvas.width !== Math.floor(w * pixelRatio) || canvas.height !== Math.floor(h * pixelRatio))
         renderer.setSize(w, h, false);
       if (layers.interior) return layers.interior(renderer, dt, reduced.matches);
+      chartTarget = layers.vesselTarget;
       if (layers.course) {
         hits = [];
         renderCourse(s, layers.course, w, h, layers.systems, layers.flights);
@@ -715,9 +776,10 @@ export function shipView(
         overview = extent ? orbitZoom(orbitalScale, extent) : LOCAL_SYSTEM;
         rulerMode = undefined;
         if (changedCourse) remembered.delete('navigation');
-        if (changedCourse && cameraMode === 'navigation' && layers.rendezvous) fitRequested = true;
+        if (changedCourse && cameraMode === 'navigation' && (layers.rendezvous || chartTarget)) fitRequested = true;
       }
       const openingRoute =
+        !unified &&
         cameraMode === 'navigation' &&
         mode !== cameraMode &&
         !remembered.has('navigation') &&
@@ -725,10 +787,18 @@ export function shipView(
         s.state.elapsed < course.arrival;
       switchCamera(cameraMode);
       if ((openingRoute || fitRequested) && cameraMode === 'navigation' && !layers.surface) {
-        fitOrbit(overview);
+        if (chartTarget && course) {
+          const radius = orbitReach(orbitalScale, overview) * fitFactor;
+          fitOrbit(orbitZoom(orbitalScale, radius));
+          if (chartPath?.course !== course) chartPath = courseTracks(course);
+          if (perspective === 'free' && chartTarget === 'Route') {
+            input.turnTo(courseBearing(chartPath, scope.clientWidth, scope.clientHeight), courseTilt);
+          }
+        } else fitOrbit(overview);
       }
       if (following && layers.surface) fitOrbit(LOCAL_RING);
       fitRequested = false;
+      fitFactor = 1;
       const crossing = zoomControl.take(input.distance, input.requestedDistance);
       const handoffMode = crossing && zoomRange(zoomMode())[crossing];
       if (handoffMode === 'board') {
@@ -804,7 +874,7 @@ export function shipView(
       );
       const reach = next === 'solar' ? displayed : solarDistance;
       const local =
-        chartMix > 0 && systemMix < 1
+        !chartTarget && chartMix > 0 && systemMix < 1
           ? localFrame(
               s,
               scope.clientWidth,
@@ -836,6 +906,24 @@ export function shipView(
       updateRuler(zoomMode());
       const progress = stopPosition(rulerStops, input.distance) / (rulerStops.length - 1);
       modes.style.setProperty('--zoom', Math.round(progress * 100) + '%');
+      if (chartTarget && course && next === 'navigation' && !following) {
+        if (chartPath?.course !== course) chartPath = courseTracks(course);
+        const ratio = orbitReach(orbitalScale, displayed) / orbitReach(orbitalScale, overview);
+        const map = courseFrame(
+          s,
+          chartPath,
+          scope.clientWidth,
+          scope.clientHeight,
+          { azimuth, polar, distance: ratio },
+          chartTarget,
+        );
+        scope.style.opacity = '1';
+        hits = drawCourse(scopeContext(scope, pixelRatio), map, s, orbits, labels, true, layers.tracks);
+        renderCourse(s, map, w, h, layers.systems, layers.flights);
+        const label = (1 / ratio).toFixed(2) + '×';
+        if (readout.textContent !== label) readout.textContent = label;
+        return moving || motion.moving || transferMix !== transferGoal;
+      }
       const solar =
         systemMix > 0
           ? solarFrame(s, scope.clientWidth, scope.clientHeight, reach, dial.angle, layers.belt, polar)
@@ -904,10 +992,14 @@ export function shipView(
       // Wide, short displays leave little height above the controls.
       // Keep the entire docked pair visible at the standard zoom stop.
       const landscape = smooth(Math.max(0, Math.min(1, (600 - h) / 200))) * Math.min(1, fw / fh);
+      const overheadMargin = unified ? 0.55 * Math.cos(polar) ** 4 : 0;
       const stationFit = (frame: number) =>
-        fit * (1 + (0.14 + 0.13 * portrait) * approach + frame * (1.08 + 0.6 * portrait + 1.35 * landscape));
+        fit *
+        (1 + (0.14 + 0.13 * portrait) * approach + frame * (1.08 + overheadMargin + 0.6 * portrait + 1.35 * landscape));
       const zoom = berthZoom(distance, berthFrame) * (1 - film) + filmDistance * film;
-      const tilt = smooth(Math.min(1, polar / 0.9));
+      // The centre of a docked pair stays between the station and ship even
+      // when the pilot looks straight down. Fit both to the same pivot.
+      const tilt = unified ? 1 : smooth(Math.min(1, polar / 0.9));
       const compose = capture * (film + (1 - film) * tilt);
       r = mixScale(r, stationFit(berthFrame) * zoom, compose);
       const shiftX =
@@ -984,6 +1076,11 @@ export function shipView(
         trackingCraft = shieldCamera(camera, ship.quaternion, layers.strike, w, h, reduced.matches ? 10 : dt);
       sky.group.position.copy(camera.position);
       sky.setOpacity((layers.stars ? 1 - 0.48 * blend : blend * 0.52) + 0.32 * chartWeight);
+      tangent?.update(
+        s,
+        layers.tracks && !watch && !layers.exercise && !layers.strike && !layers.vectors ? (1 - blend) * (1 - film) : 0,
+        camera.position,
+      );
       grid.visible = layers.grid && blend < 1;
       grid.material.uniforms.opacity.value = 0.76 * (1 - blend);
       camera.updateMatrixWorld();
@@ -1079,8 +1176,8 @@ export function shipView(
             overlays,
           );
         else if (solar) {
-          hits = drawSolar(ctx, solar, s, orbits, labels, layers.belt, overlays).filter(({ id }) =>
-            canPlotContact(s, id),
+          hits = drawSolar(ctx, solar, s, orbits, labels, layers.belt, overlays, !unified || layers.tracks).filter(
+            ({ id }) => canPlotContact(s, id),
           );
         }
         if (motion.moving || detail) hits = [];
@@ -1264,6 +1361,7 @@ export function shipView(
       fleet.dispose();
       jets.dispose();
       history.dispose();
+      tangent?.dispose();
       aurora.dispose();
       grid.material.dispose();
       grid.geometry.dispose();
