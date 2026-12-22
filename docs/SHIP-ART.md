@@ -88,9 +88,9 @@ The wheel and pinch move continuously from the hull to the outer planets. Use **
 
 Open **Admiral** from the bridge menu. The gold pennant marks your flagship, UES Aurora. Select the pennant or the gold flag in the toolbar to return to Aurora from any distance. Following a fighter, escort or missile leaves your flag on Aurora.
 
-Use the wheel, pinch, slider or **+** and **−** for continuous zoom. **Smart zoom** frames the formation or active battle, then steps out through nearby contacts, the station ring, the local system and the planets. It skips local views that would leave Aurora outside the frame. From the outer planets it returns to the flagship. Select **Fit course** in the flight instruments to frame the planned route.
+Turn the wheel or pinch to zoom continuously. The slider and **+** and **−** step between named distances. Open the range readout to jump straight to any available level. The arrow beside it advances to the next major view, from the formation through point defense, station orbits, the local system and the planets. From Outer Sol it returns to Aurora. The ruler skips local views that would leave the flagship outside the frame. During battle, Engagement adjusts to the spread of the ships. Transfer appears for long courses between the local system and inner solar scales. On a phone, use the camera menu beside the ruler for Top down, Angled, Side and Chase.
 
-**Tactical** shows contact markers, range rings and battle tracks. **Navigation** shows the route, orbital paths and destinations. Use either switch independently, both together or neither. Both switches leave the camera and battle clock alone. **Battle** opens the same exercise described below.
+The switches follow zoom until you set them yourself. Switch on **Tactical** to frame the range rings and contacts, or the live engagement during battle. Switch on **Navigation** to frame the orbital chart with the fleet, stations and course. Both layers can stay on together. Switching one off hides its markings and holds the camera steady. Press **T** or **N** to frame either instrument again. Returning to Aurora restores automatic switching. The **Battle** exercise keeps running across all distances.
 
 ### Inspecting models on `/encyclopedia`
 
