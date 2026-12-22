@@ -1,6 +1,7 @@
 import {
   AdditiveBlending,
   Group,
+  Line,
   Mesh,
   MeshBasicMaterial,
   Raycaster,
@@ -13,7 +14,11 @@ import {
   type BufferGeometry,
   type ShaderMaterial,
 } from 'three';
-import { projectile } from './ordnance';
+import { roundGeometry } from './ordnance';
+import { burnTrack } from './flight-tracks';
+import { burnState, gravity, type Burn } from './flight-physics';
+import { lanes, rounds } from './ordnance-flight';
+import { metresPerUnit } from './profile';
 import { rangeEffects } from './range-effects';
 import { ramp } from './sortie';
 import { approaches, shieldReadout, type ShieldRun } from './shield-run';
@@ -41,7 +46,7 @@ function projectiles(parent: Group, hull: Mesh<BufferGeometry, ShaderMaterial>, 
       sites.map(({ x, bearing }) => contactPoint(hull, x, bearing)),
     ]),
   );
-  const shape = projectile(true),
+  const shape = roundGeometry('Missiles'),
     orb = new SphereGeometry(1, 16, 12);
   const pulse = new MeshBasicMaterial({ color: 0xc2ffff });
   const dart = new MeshBasicMaterial({ color: 0xffe6b1 });
@@ -52,7 +57,7 @@ function projectiles(parent: Group, hull: Mesh<BufferGeometry, ShaderMaterial>, 
     jam = 0x8c74ff;
   const point = new Vector3(),
     delta = new Vector3(),
-    deflected = new Vector3(-77, -67, 70);
+    divert = new Vector3(-1, -1, 0.65).setLength(rounds.Missiles.g * gravity);
   const slots = Array.from({ length: 5 }, (_, i) => {
     const lane = new Group(),
       body = new Group();
@@ -75,6 +80,7 @@ function projectiles(parent: Group, hull: Mesh<BufferGeometry, ShaderMaterial>, 
     );
     body.add(missile, plasma, slug, flare, trail, exhaust);
     lane.add(body);
+    const track = burnTrack(lane, dot);
     const flash = effects.target(lane, 3.8);
     const vent = effects.target(lane, 1.58);
     return (play: ShieldRun) => {
@@ -90,23 +96,42 @@ function projectiles(parent: Group, hull: Mesh<BufferGeometry, ShaderMaterial>, 
       }
       const plasmaHit = play.kind === 'Plasma hit',
         rail = play.kind === 'Rail strike';
-      const diverted = shot.intercepted && shot.counter === 'ecm';
+      const diverted = !!shot.intercepted && shot.counter === 'ecm';
       point.copy(shot.absorbed ? field : armor);
       if (shot.intercepted) interceptPoint(shot.x, shot.bearing, point);
       body.visible = t > -(rail ? 0.7 : 1.55) && t < (diverted ? 0.9 : 0);
+      let approach: Burn | undefined;
       if (body.visible) {
-        const travel = rail ? 206 : plasmaHit ? 90 : 80;
-        const turn = diverted ? ramp(t, -0.28, 0.6) : 0;
-        body.position.copy(point).addScaledVector(dir, Math.min(t, 0) * travel);
-        body.position.x += Math.min(0, t) * (rail ? 8 : plasmaHit ? -31 : 16 - i * 6);
-        body.position.z += turn * 70;
-        body.position.y -= turn * 67;
-        body.position.x -= turn * 77;
-        delta.copy(dir).multiplyScalar(travel);
-        delta.x = rail ? 8 : plasmaHit ? -31 : 16 - i * 6;
-        if (diverted) delta.lerp(deflected, ramp(t, -0.31, 0.1));
-        body.quaternion.setFromUnitVectors(up, delta.normalize());
         missile.visible = !plasmaHit && !rail;
+        let burning = false;
+        if (missile.visible) {
+          // Coast nose-first to the recorded contact. The ECM lane has
+          // a lower closing speed even if the countermeasure is offline.
+          const lane = lanes.Missiles[i % lanes.Missiles.length];
+          const speed = lane.speed * (shot.counter === 'ecm' ? 0.5 : 1);
+          approach = {
+            position: delta
+              .copy(point)
+              .multiplyScalar(metresPerUnit)
+              .addScaledVector(dir, -lane.spec.length / 2)
+              .toArray(),
+            velocity: delta.copy(dir).multiplyScalar(speed).toArray(),
+            acceleration: divert.toArray(),
+            ignition: 0,
+            duration: diverted ? 0.7 : 0,
+          };
+          const state = burnState(approach, t);
+          body.position.fromArray(state.position).divideScalar(metresPerUnit);
+          delta.fromArray(state.velocity);
+          burning = state.load > 0;
+        } else {
+          delta.copy(dir).multiplyScalar(rail ? 206 : 90);
+          delta.x = rail ? 8 : -31;
+          body.position.copy(point).addScaledVector(delta, t);
+        }
+        body.quaternion.setFromUnitVectors(up, delta.normalize());
+        trail.visible = exhaust.visible = !missile.visible || burning;
+        flare.visible = !missile.visible || (diverted && t >= 0);
         plasma.visible = plasmaHit;
         slug.visible = rail;
         slug.scale.set(0.4, 0.4, 6);
@@ -114,12 +139,14 @@ function projectiles(parent: Group, hull: Mesh<BufferGeometry, ShaderMaterial>, 
         flare.material.color.setHex(diverted ? jam : plasmaHit ? blue : fire);
         flare.scale.setScalar(diverted ? 13 : plasmaHit ? 27 : rail ? 12 : 5);
         trail.scale.setScalar(plasmaHit ? 14 : rail ? 4 : 9);
-        trail.position.z = plasmaHit ? -8 : -4.6;
+        const tail = -rounds.Missiles.length / (2 * metresPerUnit);
+        trail.position.z = missile.visible ? tail : plasmaHit ? -8 : -4.6;
         trail.material.color.setHex(plasmaHit ? blue : fire);
         exhaust.material.color.setHex(plasmaHit ? 0x3aaaff : 0xff8622);
         exhaust.scale.set(plasmaHit ? 1.57 : 0.41, plasmaHit ? 1.57 : 0.41, rail ? 21 : 10);
-        exhaust.position.z = rail ? -19 : -12;
+        exhaust.position.z = missile.visible ? tail - 10 : rail ? -19 : -12;
       }
+      track(play.camera === 'Impact' ? undefined : approach, t, diverted && t >= 0 ? jam : fire, -1.55);
       flash.root.position.copy(point);
       flash.root.scale.setScalar(shot.intercepted || shot.absorbed ? 2.36 : plasmaHit ? 5.3 : rail ? 3.5 : 3.14);
       flash.root.quaternion.setFromUnitVectors(forward, dir);
@@ -185,8 +212,9 @@ export function makeShields(hull: Mesh<BufferGeometry, ShaderMaterial>, dot: Tex
       const geometry = new Set<BufferGeometry>(),
         paints = new Set<Material>();
       root.traverse((p) => {
-        if (p instanceof Mesh) geometry.add(p.geometry);
-        if ((p instanceof Mesh || p instanceof Sprite) && p.material !== hull.material) paints.add(p.material);
+        if (p instanceof Mesh || p instanceof Line) geometry.add(p.geometry);
+        if ((p instanceof Mesh || p instanceof Line || p instanceof Sprite) && p.material !== hull.material)
+          paints.add(p.material);
       });
       geometry.forEach((g) => g.dispose());
       paints.forEach((m) => m.dispose());

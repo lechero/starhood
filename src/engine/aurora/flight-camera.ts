@@ -2,8 +2,8 @@ import { Vector3, type PerspectiveCamera, type Quaternion } from 'three';
 import type { OrbitInput } from '../camera';
 import type { ShieldRun } from './shield-run';
 import { fieldPoint } from './shield-field';
-import type { Exercise } from './exercise';
-import { trajectory, launchAt } from './ordnance';
+import { launchAt, type Exercise } from './exercise';
+import { lanes, roundState } from './ordnance-flight';
 import { shipOrbit } from '../ship-transit';
 import type { Wing } from '../../lib/flight/aurora/grid';
 import { apronY, fighterX, launchTubes, lengthM } from './airframes';
@@ -13,6 +13,7 @@ import { ramp, leadPose, localTime, type Craft, type Flight } from './sortie';
 export type Shot = 'Track' | 'Chase' | 'Deck' | 'Wide';
 export type Watch = { craft: Craft; shot: Shot; input: OrbitInput };
 const pivot = new Vector3();
+const focus = new Vector3();
 
 // Direct the shot in the moving carrier frame. Look down into the wells
 // during capture, then lower to the horizon as the lead ship clears the rim.
@@ -125,10 +126,10 @@ export function weaponCamera(
       polar = 1.02;
       distance = 169;
     } else if (weapon === 'Missiles') {
-      pivot.set(79, -39, 69);
+      pivot.set(90, -47, 66);
       azimuth = -1.14;
       polar = 1.19;
-      distance = 190;
+      distance = 218;
     } else {
       pivot.set(-58, -57, 8);
       azimuth = 0.07;
@@ -161,15 +162,25 @@ export function weaponCamera(
     polar = 0.74;
   } else {
     const vertical = weapon === 'Missiles';
+    const lane = lanes[weapon][0];
     const age = time - launchAt(0, vertical);
-    const follow = ramp(age, 0.14, 0.72) * (1 - ramp(time, 4.27, 5.93));
-    trajectory(vertical, 0, age, pivot);
-    pivot.x = (vertical ? 57 : -23) * (1 - follow) + pivot.x * follow;
-    pivot.y = (vertical ? 0 : -31) * (1 - follow) + pivot.y * follow;
-    pivot.z = (vertical ? 19 : 3) * (1 - follow) + pivot.z * follow;
-    azimuth = vertical ? -0.94 - 0.57 * follow : 0.5 - 0.97 * follow;
-    polar = (vertical ? 0.69 : 1.26) + follow * (vertical ? 0.56 : -0.3);
-    distance = (vertical ? 34 : 37) + (8 + 43 * ramp(time, 2.55, 3.74)) * follow;
+    const follow = ramp(age, 0, 0.42);
+    const impact = ramp(age, lane.impact - 0.32, lane.impact + 0.1);
+    const reset = ramp(age, lane.impact + 0.27, lane.impact + 1.48);
+    const state = roundState(lane, age);
+    // Keep the lens on the mouth until release, follow the actual centre
+    // of mass, then widen to show the impact and the remaining launches.
+    pivot
+      .fromArray(lane.mouth)
+      .lerp(focus.fromArray(state.position), follow)
+      .lerp(focus.fromArray(lane.target), impact)
+      .multiplyScalar((1 - reset) / metresPerUnit);
+    pivot.y -= 17 * reset;
+    azimuth = vertical ? -0.94 - 0.57 * follow : 0.55 - 0.92 * follow;
+    polar = (vertical ? 0.69 : 1.26) + follow * (vertical ? 0.56 : -0.12);
+    // The same lens distance lets the two different lengths read at scale.
+    const close = 132 / metresPerUnit;
+    distance = (close + 13 * (1 - follow) + 32 * impact) * (1 - reset) + 295 * reset;
   }
   shipOrbit(
     azimuth + input.azimuth,

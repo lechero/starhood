@@ -5,6 +5,7 @@ import {
   AdditiveBlending,
   DoubleSide,
   Group,
+  Line,
   MeshBasicMaterial,
   RingGeometry,
   Mesh,
@@ -21,12 +22,13 @@ import {
   plasmaStart,
   mini as point,
   railStart,
+  launchAt,
   miniStart,
   barrelDelay,
   type Pattern,
   type Exercise,
 } from './exercise';
-import { launchAt, makeOrdnance } from './ordnance';
+import { makeOrdnance } from './ordnance';
 import { ramp } from './sortie';
 
 // Moving hardware stays on the full-resolution hull between exercises.
@@ -216,15 +218,16 @@ export function makeDrill(dot: Texture, material: Material) {
       for (const gun of collars) gun(weapon === 'Plasma' ? t : -1, docked);
       for (const lid of covers) lid(weapon === 'Missiles' ? t : -1);
       const vertical = weapon === 'Missiles';
-      for (const round of rounds) round(vertical, vertical || weapon === 'Torpedoes' ? t : -1, docked, pattern);
+      for (const round of rounds)
+        round(vertical, vertical || weapon === 'Torpedoes' ? t : -1, docked, pattern, play?.camera !== 'Track');
     },
     dispose() {
       battery.removeFromParent();
       const materials = new Set<Material>(),
         geometries = new Set<import('three').BufferGeometry>();
       battery.traverse((part) => {
-        if (part instanceof Mesh) geometries.add(part.geometry);
-        if ((part instanceof Mesh || part instanceof Sprite) && part.material !== material)
+        if (part instanceof Mesh || part instanceof Line) geometries.add(part.geometry);
+        if ((part instanceof Mesh || part instanceof Line || part instanceof Sprite) && part.material !== material)
           materials.add(part.material);
       });
       materials.forEach((m) => m.dispose());

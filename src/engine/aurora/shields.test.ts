@@ -1,4 +1,4 @@
-import { Mesh, Texture, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
+import { Line, Mesh, Texture, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   advanceGrid,
@@ -13,6 +13,8 @@ import { makeDrill } from './drill';
 import { training } from './exercise';
 import { explorerGeometry } from './fittings';
 import { auroraMaterial } from './mesh';
+import { metresPerUnit } from './profile';
+import { rounds } from './ordnance-flight';
 import { illuminate } from './power-lights';
 import { interceptPoint } from './shield-field';
 import { approaches, shieldDuration, shieldReadout, shieldRun } from './shield-run';
@@ -103,6 +105,40 @@ describe('Aurora defenses', () => {
     display.update(100, false, undefined, 0, true);
     expect(u.damageVisible.value).toBe(false);
     expect(display.root.visible).toBe(false);
+    display.dispose();
+    hull.geometry.dispose();
+    hull.material.dispose();
+    dot.dispose();
+  });
+
+  it('carries the same incoming missile through a finite diversion without a velocity jump', () => {
+    const dot = new Texture();
+    const hull = new Mesh(explorerGeometry(true), auroraMaterial(dot));
+    const display = makeShields(hull, dot);
+    const play = shieldRun(distribute(initialGrid()), 'Missile salvo');
+    display.update(100, true, play, 0, true);
+    const shot = play.contacts[1];
+    const incoming = display.root.getObjectByName('Incoming 2')!;
+    const body = incoming.children[0];
+    const track = incoming.children.find((part) => part instanceof Line)!;
+    const sample = (dt: number) => {
+      display.update(100, true, { ...play, time: shot.time + dt }, 0, true);
+      return body.position.clone().multiplyScalar(metresPerUnit);
+    };
+    const contact = sample(0);
+    const missile = body.children[0] as Mesh;
+    const size = missile.geometry.boundingBox!.getSize(new Vector3()).z;
+    expect(size * metresPerUnit).toBeCloseTo(rounds.Missiles.length, 4);
+    const nose = new Vector3(0, 0, size / 2).applyQuaternion(body.quaternion).add(body.position);
+    expect(nose.distanceTo(interceptPoint(shot.x, shot.bearing))).toBeCloseTo(0);
+    const before = contact.clone().sub(sample(-0.001)).multiplyScalar(1000);
+    const after = sample(0.001).sub(contact).multiplyScalar(1000);
+    expect(before.distanceTo(after)).toBeLessThan(0.2);
+    expect(sample(0.75).lerp(sample(0.85), 0.5).distanceTo(sample(0.8))).toBeCloseTo(0);
+    expect(sample(0)).toEqual(contact);
+    expect(track.visible).toBe(true);
+    display.update(100, true, { ...play, time: shot.time, camera: 'Impact' }, 0, true);
+    expect(track.visible).toBe(false);
     display.dispose();
     hull.geometry.dispose();
     hull.material.dispose();

@@ -1,3 +1,5 @@
+import type { Vec3 } from '../../lib/astro/kepler';
+
 // One reel second represents six seconds in the flight model. Real time
 // advances a sixth of a reel second per second of visible playback.
 export const timeCompression = 6;
@@ -8,6 +10,45 @@ export const gravity = 9.80665;
 export function ramp(t: number, start: number, end: number) {
   const u = Math.min(1, Math.max(0, (t - start) / (end - start)));
   return u * u * (3 - 2 * u);
+}
+
+export interface Burn {
+  position: Vec3;
+  velocity: Vec3;
+  acceleration: Vec3;
+  ignition: number;
+  duration: number;
+}
+
+// Free flight in a local inertial frame, in metres and seconds. Integrate
+// the powered interval once, then carry its full impulse through the coast.
+// Sampling an absolute age keeps playback independent of frame rate and seeks.
+export function sampleBurn(burn: Burn, age: number, position: Vec3, velocity?: Vec3, drift?: Vec3) {
+  const elapsed = Math.max(0, age - burn.ignition);
+  const powered = Math.min(elapsed, burn.duration);
+  const displacementFactor = powered * (elapsed - powered / 2);
+  for (let i = 0; i < 3; i++) {
+    const initial = burn.velocity[i] + (drift?.[i] ?? 0);
+    if (velocity) velocity[i] = initial + burn.acceleration[i] * powered;
+    position[i] = burn.position[i] + initial * age + burn.acceleration[i] * displacementFactor;
+  }
+  return powered;
+}
+
+// Histories reuse buffers via sampleBurn. Instruments need the full state.
+export function burnState(burn: Burn, age: number, drift?: Vec3) {
+  const velocity: Vec3 = [0, 0, 0];
+  const position: Vec3 = [0, 0, 0];
+  const powered = sampleBurn(burn, age, position, velocity, drift);
+  const firing = age >= burn.ignition && age < burn.ignition + burn.duration;
+  const acceleration = Math.hypot(...burn.acceleration);
+  return {
+    position,
+    velocity,
+    speed: Math.hypot(...velocity),
+    load: firing ? acceleration / gravity : 0,
+    deltaV: powered * acceleration,
+  };
 }
 
 // Integrate paired, smooth thrust pulses analytically. Each axis accelerates,

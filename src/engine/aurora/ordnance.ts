@@ -13,29 +13,26 @@ import {
   type Texture,
 } from 'three';
 import type { rangeEffects } from './range-effects';
-import { flightTime, launchAt, type Pattern } from './exercise';
-export { flightTime, launchAt } from './exercise';
-import { cells, tubes } from './fittings';
+import { launchAt, type Pattern } from './exercise';
+import { droneRadius, lanes, rounds, roundState, type Lane, type Round } from './ordnance-flight';
+import { metresPerUnit } from './profile';
+import type { Vec3 } from '../../lib/astro/kepler';
+import { sampleBurn, ramp } from './flight-physics';
+import { burnTrack } from './flight-tracks';
 import { HullBuilder, navy, white, steel, ice, bronze, gold, silver, slate, red } from './mesh';
-import { ramp } from './sortie';
 
-// Positions are evaluated from the playhead, including the wake left by a
-// turning round. Seeking backwards never leaves particles from a later shot.
 const axis = new Vector3(0, 0, 1);
-export function trajectory(vertical: boolean, index: number, age: number, out: Vector3) {
-  const mount = (vertical ? cells : tubes)[index];
-  const { x, y, z, side } = mount;
-  const t = Math.max(0, Math.min(flightTime, age));
-  const boost = Math.max(0, t - 0.52);
-  const lead = boost * boost;
-  if (vertical) {
-    return out.set(x + (index % 2 ? 7 : 4) * lead, y - (11 - index * 1.1) * lead, z - 4 + 17 * t + 4.4 * lead);
-  }
-  const dir = z === 0 ? -1 : 1;
-  return out.set(
-    x + dir * (-2.6 + 16 * t + 8 * lead),
-    y + side * (4 + (index % 3) * 1.6) * lead,
-    z + (z < 0 ? -4.6 : 6) * lead,
+
+// The shared source mesh also serves the independent arcade renderer.
+// Bake physical dimensions into the two carrier meshes once, before use.
+export function roundGeometry(kind: Round) {
+  const shape = projectile(kind === 'Missiles').center();
+  const bounds = shape.boundingBox!.getSize(new Vector3());
+  const { span, length } = rounds[kind];
+  return shape.scale(
+    span / (metresPerUnit * bounds.x),
+    span / (metresPerUnit * bounds.y),
+    length / (metresPerUnit * bounds.z),
   );
 }
 
@@ -211,18 +208,26 @@ function plume(paint: MeshBasicMaterial) {
     tangent = new Vector3(),
     u = new Vector3(),
     v = new Vector3();
-  function update(vertical: boolean, index: number, age: number) {
+  const position: Vec3 = [0, 0, 0];
+  const velocity: Vec3 = [0, 0, 0];
+  function update(lane: Lane, age: number) {
+    // Only the powered part of the track contains exhaust. Keep the
+    // last plume behind at cutoff so it cannot follow a coasting round.
+    const end = Math.min(age, lane.cutoff);
+    const start = Math.max(lane.burn.ignition, age - 0.42);
+    const fade = 1 - ramp(age, lane.cutoff, lane.cutoff + 0.42);
     for (let i = 0; i <= segments; i++) {
-      const f = i / segments,
-        t = age - 0.59 * f;
-      trajectory(vertical, index, t, point);
-      trajectory(vertical, index, t - 0.008, tangent)
-        .sub(point)
-        .normalize();
-      point.addScaledVector(tangent, vertical ? 4 : 4.52);
+      const f = i / segments;
+      const t = end - (end - start) * f;
+      sampleBurn(lane.burn, t, position, velocity);
+      tangent.fromArray(velocity).normalize();
+      point
+        .fromArray(position)
+        .addScaledVector(tangent, -lane.spec.length / 2)
+        .divideScalar(metresPerUnit);
       u.set(0, 1, 0).cross(tangent).normalize();
       v.crossVectors(tangent, u);
-      const radius = (1 - f) * 0.78 * ramp(t, 0.47, 0.68) * (1 - ramp(age, flightTime, flightTime + 0.23));
+      const radius = (1 - f) * 0.35 * ramp(t, lane.burn.ignition, lane.burn.ignition + 0.08) * fade;
       for (let k = 0; k < 4; k++) {
         const n = k < 2 ? u : v,
           sign = k % 2 ? radius : -radius;
@@ -235,8 +240,8 @@ function plume(paint: MeshBasicMaterial) {
 }
 
 export function makeOrdnance(root: Group, dot: Texture, material: Material, effects: ReturnType<typeof rangeEffects>) {
-  const missile = projectile(true),
-    torpedo = projectile(false);
+  const missile = roundGeometry('Missiles'),
+    torpedo = roundGeometry('Torpedoes');
   const engine = new SpriteMaterial({ map: dot, color: 0x58ddff, blending: AdditiveBlending, depthWrite: false });
   const flame = engine.clone();
   flame.color.setHex(0xff9d3e);
@@ -249,57 +254,60 @@ export function makeOrdnance(root: Group, dot: Texture, material: Material, effe
     depthWrite: false,
   });
   const direction = new Vector3();
-  return tubes.map((_, i) => {
+  return lanes.Torpedoes.map((_, i) => {
     const round = new Group();
     const dart = new Mesh(missile, material),
       heavy = new Mesh(torpedo, material);
     round.add(dart, heavy);
     const thrust = new Sprite(engine);
-    thrust.position.z = -4.5;
     round.add(thrust);
     const wake = plume(trail);
     const flash = new Sprite(flame);
     const group = new Group();
     group.name = 'Ordnance ' + (i + 1);
     group.add(round, wake.mesh, flash);
-    const target = effects.target(group, 4.76);
+    const track = burnTrack(group, dot);
+    // The target field expands to 1.5 times its base radius at contact.
+    const target = effects.target(group, droneRadius / (1.5 * metresPerUnit));
     target.root.rotation.x = 0.58;
     target.root.rotation.z = Math.PI / 4;
     root.add(group);
     group.visible = false;
-    return (vertical: boolean, seconds: number, docked: boolean, pattern: Pattern) => {
-      const age = seconds - launchAt(i, vertical, pattern);
-      const mount = (vertical ? cells : tubes)[i];
-      group.visible = !!mount && (vertical || !docked || mount.side < 0) && age >= 0 && age < flightTime + 0.69;
+    return (vertical: boolean, seconds: number, docked: boolean, pattern: Pattern, tracks: boolean) => {
+      const start = launchAt(i, vertical, pattern);
+      const age = seconds - start;
+      const lane = (vertical ? lanes.Missiles : lanes.Torpedoes)[i];
+      group.visible = !!lane && (!docked || lane.allowedAtBerth) && age >= 0;
       if (!group.visible) return;
+      const elapsed = seconds - (start + lane.impact);
+      if (elapsed >= 0.52) {
+        group.visible = false;
+        return;
+      }
       dart.visible = vertical;
       heavy.visible = !vertical;
-      engine.color.setHex(vertical ? 0x58ddff : 0xff9d3e);
+      const color = vertical ? 0x58ddff : 0xff9d3e;
+      engine.color.setHex(color);
       trail.color.setHex(vertical ? 0x5cdfff : 0xff9a32);
-      round.visible = age < flightTime;
-      round.scale.setScalar(vertical ? 1 : 1.13);
+      round.visible = elapsed < 0;
       if (round.visible) {
-        trajectory(vertical, i, age, round.position);
-        trajectory(vertical, i, age + 0.008, direction)
-          .sub(round.position)
-          .normalize();
-        round.quaternion.setFromUnitVectors(axis, direction);
-        thrust.scale.setScalar(ramp(age, 0.46, 0.66) * (9 + Math.sin(age * 39)));
+        const state = roundState(lane, age);
+        round.position.fromArray(state.position).divideScalar(metresPerUnit);
+        round.quaternion.setFromUnitVectors(axis, direction.fromArray(state.velocity).normalize());
+        thrust.visible = state.load > 0;
+        thrust.position.z = -lane.spec.length / (2 * metresPerUnit);
+        thrust.scale.setScalar(ramp(age, lane.burn.ignition, lane.burn.ignition + 0.08) * (5 + Math.sin(age * 39)));
       }
-      wake.mesh.visible = age > 0.48 && age < flightTime + 0.23;
-      if (wake.mesh.visible) wake.update(vertical, i, age);
-      flash.visible = age < 0.6;
+      track(tracks && round.visible ? lane.burn : undefined, age, color);
+      wake.mesh.visible = age > lane.burn.ignition && age < lane.cutoff + 0.42;
+      if (wake.mesh.visible) wake.update(lane, age);
+      flash.visible = age < 0.4;
       if (flash.visible) {
-        flash.position.set(mount.x, mount.y, mount.z);
-        flash.scale.setScalar(12 * ramp(age, 0, 0.1) * (1 - ramp(age, 0.15, 0.6)));
+        flash.position.fromArray(lane.mouth).divideScalar(metresPerUnit);
+        flash.scale.setScalar(7 * ramp(age, 0, 0.1) * (1 - ramp(age, 0.15, 0.4)));
       }
-      const elapsed = age - flightTime;
       target.update(elapsed, 2.16);
-      if (target.root.visible) {
-        trajectory(vertical, i, flightTime, target.root.position);
-        target.root.position.x += Math.max(0, -elapsed) * 9 * mount.side;
-        target.root.position.z += Math.max(0, -elapsed) * 9;
-      }
+      if (target.root.visible) target.root.position.fromArray(lane.target).divideScalar(metresPerUnit);
     };
   });
 }

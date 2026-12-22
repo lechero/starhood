@@ -9,8 +9,10 @@ import {
   drillStage,
   drillDuration,
   exerciseTitle,
+  launchAt,
   type Exercise,
 } from '~/engine/aurora/exercise';
+import { lanes, roundState } from '~/engine/aurora/ordnance-flight';
 import { shieldDuration, shieldReadout, shieldRun, defenseCameras, type ShieldRun } from '~/engine/aurora/shield-run';
 import { strikes, type Strike } from '~/lib/flight/aurora/grid';
 import { battery } from '~/engine/aurora/systems';
@@ -303,6 +305,13 @@ export function WeaponsDrill(
   let surface!: HTMLDivElement;
   const reset = useCamera(props, () => surface, toggle);
   const report = createMemo(() => drillReport(props.play, props.docked));
+  const lead = createMemo(() => {
+    const { weapon, time } = props.play;
+    if (weapon !== 'Missiles' && weapon !== 'Torpedoes') return;
+    const lane = lanes[weapon][0];
+    const age = time - launchAt(0, weapon === 'Missiles');
+    return { ...roundState(lane, age), spec: lane.spec };
+  });
   const finished = () => props.play.time >= drillDuration;
   const running = () => !finished() && !props.play.paused;
   function toggle() {
@@ -369,6 +378,16 @@ export function WeaponsDrill(
               {props.play.weapon === 'Missiles' ? 'Foredeck' : props.docked ? 'Starboard' : 'Both sides'}
             </small>
             <strong aria-live="polite">{drillStage(props.play)}</strong>
+            <Show when={lead()}>
+              {(shot) => (
+                <div class="fo-tally fo-motion" aria-label="Lead round relative to Aurora">
+                  <span>{shot().spec.length} × {shot().spec.span} m</span>
+                  <span>{shot().speed.toFixed(0)} m/s</span>
+                  <span>{shot().load.toFixed(0)} g</span>
+                  <span>Δv {shot().deltaV.toFixed(0)} m/s</span>
+                </div>
+              )}
+            </Show>
             <div class="fo-tally">
               <span>{report().fired} fired</span>
               <span>
