@@ -121,3 +121,27 @@
     bottom:calc(var(--pad) + var(--bottom) + 145px - var(--frame-clearance,0px));
   }
 }
+
+/* Live free-fall coordinates, with the camera footprint over the contacts. */
+.sd[data-admiral] .ad-sector {
+  position:absolute;z-index:3;top:var(--battle-top);right:var(--battle-edge);
+  width:178px;overflow:hidden;border:1px solid #7ddffd55;border-radius:10px;
+  background:#061321e8;color:#adcee2;box-shadow:0 6px 26px #0003;
+}
+.sd[data-admiral] .ad-sector canvas {position:static;display:block;width:100%;height:auto;cursor:crosshair;touch-action:none;pointer-events:auto}
+.sd[data-admiral] .ad-sector :is(span,button) {
+  display:flex;align-items:center;justify-content:center;gap:6px;min-height:32px;width:100%;
+  color:inherit;border:0;border-top:1px solid #7ddffd2b;font:550 12px var(--font-sans);
+}
+.sd[data-admiral] .ad-sector button {background:#14374c;color:#8cecff;cursor:pointer;pointer-events:auto}
+.sd[data-admiral] .ad-sector button:is(:hover,:focus-visible) {background:#20536a;color:white}
+.sd[data-admiral][data-focus] .ad-sector {display:none}
+@media (max-width:1270px) {
+  .sd[data-admiral] .ad-sector {top:calc(var(--battle-top) + 77px);width:148px}
+  .sd[data-admiral]:has(.vb-drawer) .ad-sector {display:none}
+}
+@media (max-width:700px), (max-height:600px) {
+  .sd[data-admiral] .ad-sector {width:112px;top:calc(var(--battle-top) + 76px)}
+  .sd[data-admiral] .ad-sector span {display:none}
+  .sd[data-admiral] .ad-sector button {font-size:11px;padding:3px;gap:3px}
+}
