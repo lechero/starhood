@@ -45,7 +45,7 @@ body:has(.sd[data-menu]) .sh-header {
 @media (min-width:951px) and (max-width:1180px) and (min-height:601px) {
   .sd .sd-mark { display:none; }
   .sd-kicker { gap:5px; letter-spacing:.04em; }
-  .sd .sd-modes { left:46%; }
+  .sd .sd-modes { left:48%; }
   .sd .sd-shot { padding-inline:10px; font-size:11px; gap:8px; }
   .sd .sd-shot i { width:52px; }
 }
