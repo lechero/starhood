@@ -39,6 +39,18 @@ export const citadelGuns: Vec3[] = [
 ];
 export const citadelReach = 49;
 export const citadelSpacing = 5.3;
+// The Takaran battleship's ten twin turrets, each pivot at barrel height. The
+// first six cover the bow. The last four sit on the stern wings.
+export const bastionGuns: Vec3[] = [
+  [94.4, 0, 33.6],
+  [37.2, 0, -57.6],
+  ...pair(114, 0, -14.8, 61.6),
+  ...pair(114, 0, -47.6, 61.6),
+  ...pair(-155.2, 0, 32.8, 62.4),
+  ...pair(-155.2, 0, -0.4, 62.4),
+];
+export const bastionReach = 34.4;
+export const bastionSpacing = 5.4;
 export const cannonReach = 2.62;
 export const platformRails = pair(200.8, 0, 0, 11);
 
@@ -166,6 +178,17 @@ export const arsenal: Record<ArmedHull, Profile> = {
     range: 234,
     size: 1.16,
   },
+  battleship: {
+    name: 'Forward plasma turrets',
+    bolt: 'plasma',
+    color: 0x6f9dff,
+    cycle: 1.16,
+    volleys: 4,
+    gap: 0.075,
+    speed: 470,
+    range: 216,
+    size: 0.92,
+  },
   'ton-emora': {
     name: 'Radial rail batteries',
     bolt: 'rail',
@@ -188,6 +211,8 @@ export function portsFor(hull: ArmedHull) {
   let points: Vec3[];
   if (hull === 'avendahl') {
     points = citadelGuns.slice(0, 2).flatMap(([x, y, z]) => pair(x + citadelReach, y, z, citadelSpacing));
+  } else if (hull === 'battleship') {
+    points = bastionGuns.slice(0, 6).flatMap(([x, y, z]) => pair(x + bastionReach, y, z, bastionSpacing));
   } else if (hull === 'vigil' || hull === 'wayfarer') {
     points = frigateBows[hull].flatMap(([x, y, z]) => pair(x + frigateReach, y, z + 9, 3.1));
   } else if (hull === 'defender' || hull === 'intrepid' || hull === 'cruiser') {

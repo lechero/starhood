@@ -74,9 +74,13 @@ const plumes: Record<CanonHull, number[][]> = {
     [15, 4, 50],
     [40, -4, 42],
   ],
+  battleship: [
+    [17, 15, 44],
+    [13, -13, 34],
+  ],
 };
 // Two sterns overhang their drives, so the halos sit further forward.
-const nozzles: Partial<Record<Hull, number>> = { intrepid: -187.4, avendahl: -186 };
+const nozzles: Partial<Record<Hull, number>> = { intrepid: -187.4, avendahl: -186, battleship: -192 };
 
 // Hulls span about 400 modeling units. The display scales
 // the whole group to fit, preserving the scale of the reference ship.
@@ -272,6 +276,12 @@ const views: Record<Hull, Views> = {
     Bays: [62, -95, -4, -0.4, 1.26, 150],
     Scale: [0, -28, 0, 0, 0.06, 690],
   },
+  battleship: {
+    Hull: [0, 0, 0, 0.66, 0.98, 560],
+    Battery: [104, 0, 6, 0.6, 0.9, 214],
+    Bays: [176, 0, -10, 0.36, 1.32, 120],
+    Scale: [0, -48, 0, 0, 0.06, 760],
+  },
   'ton-emora': {
     Hull: [0, 0, 0, 0.42, 0.81, 665],
     Battery: [122, -3, 15, 0.88, 1.0, 198],
@@ -284,6 +294,7 @@ export function inspectionPose(hull: Hull, detail: Detail, close = false): Pose 
     if (close) {
       if (hull === 'ton-emora') return [185, 0, 0, 0.79, 1.15, 136];
       if (hull === 'avendahl') return [142, 0, 50, 0.66, 1.12, 150];
+      if (hull === 'battleship') return [116, -24, 8, 0.66, 1.1, 170];
       if (hull === 'vigil') return [118, 0, 24, 0.76, 1.23, 111];
       if (hull === 'wayfarer') return [153, -28, 33, 0.69, 1.19, 121];
       if (hull === 'corinari') return [117, -104, 6, 0.83, 1.18, 205];

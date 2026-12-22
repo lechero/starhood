@@ -78,6 +78,7 @@ it('keeps station and capital inspections on Tactical and transfer targets on Na
       .sort(),
   ).toEqual([
     'fleet/avendahl',
+    'fleet/battleship',
     'fleet/cruiser',
     'fleet/defender',
     'fleet/intrepid',

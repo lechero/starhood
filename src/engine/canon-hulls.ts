@@ -1,7 +1,16 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import { black, gold, HullBuilder, ice, navy, pearl, silver, slate, steel, white } from './aurora/mesh';
 import { sides } from './aurora/shell';
-import { canonGuns, citadelGuns, citadelReach, citadelSpacing, gunReach } from './fleet-arsenal';
+import {
+  bastionGuns,
+  bastionReach,
+  bastionSpacing,
+  canonGuns,
+  citadelGuns,
+  citadelReach,
+  citadelSpacing,
+  gunReach,
+} from './fleet-arsenal';
 import type { CanonHull } from './canon-fleet';
 
 // Hulls drawn on the author's concept sheets. Each is 400 units long, bow at
@@ -12,6 +21,7 @@ const at = (s: number) => 200 - s * U;
 const cobalt = 0x24489a,
   royal = 0x3865bd,
   bone = 0xdde4ec,
+  ink = 0x2b467c,
   gunmetal = 0x7f8b99,
   iron = 0x4c5968;
 
@@ -1310,16 +1320,690 @@ function avendahl(b: HullBuilder, barrels: boolean) {
   citadelGuns.forEach((gun, i) => battery(b, gun, i < 2 ? 1 : -1, barrels, i === 3 ? 0.75 : 1));
 }
 
+// A twin turret in a low house, on a deck (up = 1) or hung beneath one (-1).
+function bastion(b: HullBuilder, [x, y, z]: Vec3, up: number) {
+  const ring = (u: number, w: number, roof: number): Vec3[] =>
+    [
+      [-w, -9],
+      [w, -9],
+      [w, roof - 4],
+      [w * 0.8, roof],
+      [-w * 0.8, roof],
+      [-w, roof - 4],
+    ].map(([v, h]) => [x + u * U, y + v * U, z + up * h * U]);
+  b.loft([ring(-33, 20, 4), ring(-24, 29, 8.5), ring(26, 29, 8.5), ring(33, 27, 6)], white, steel);
+  const lid = (u: number, v: number, h: number, l: number, w: number, t: number, paint: number, glow = 0) =>
+    b.box(x + u * U, y + v * U, z + up * h * U, l * U, w * U, t * U, paint, glow);
+  for (const s of sides) {
+    lid(-6, s * 12, 9, 26, 3, 2.4, steel);
+    lid(33.4, s * 13.5, 0, 3, 13, 11, iron);
+    const tube = (from: number, to: number, r: number, paint: number, bore = 0) =>
+      b.lathe(
+        x + from * U,
+        y + s * bastionSpacing,
+        z,
+        [
+          [0, 0],
+          [r, 0],
+          [r, (to - from) * U],
+          [bore, (to - from) * U],
+          ...(bore
+            ? [
+                [bore, (to - from) * U - 1],
+                [0, (to - from) * U - 1],
+              ]
+            : []),
+        ],
+        paint,
+        0,
+        'x',
+        12,
+      );
+    tube(33, 52, 2, iron);
+    tube(52, bastionReach / U, 1.62, gunmetal, 1.05);
+  }
+  lid(-12, 0, 8.6, 9, 7, 2, ice, 1.3);
+  // Loading drum behind the house.
+  b.lathe(
+    x - 50 * U,
+    y - 14 * U,
+    z - up * 3 * U,
+    [
+      [0, 0],
+      [4.6 * U, 0],
+      [4.6 * U, 20 * U],
+      [0, 20 * U],
+    ],
+    gunmetal,
+    0,
+    'x',
+    10,
+  );
+}
+
+// A ball mount half sunk in the plating, facing up or outboard.
+function globe(b: HullBuilder, s: number, y: number, z: number, out = 0) {
+  const r = 13.7 * U,
+    lift = out ? 0 : 1;
+  const c: Vec3 = [at(s), (y - out * 6) * U, (z - lift * 6) * U];
+  const ball = (k: number, a0: number, a1: number, n: number) =>
+    Array.from({ length: n + 1 }, (_, i) => {
+      const a = a0 + ((a1 - a0) * i) / n;
+      return [k * r * Math.sin(a), -k * r * Math.cos(a)];
+    });
+  b.lathe(...c, ball(1, 0, Math.PI, 7), pearl, 0, 'x', 14);
+  b.lathe(...c, ball(1.03, 1.5, 1.72, 1), slate, 0, 'x', 14);
+  for (const v of sides)
+    b.box(
+      c[0] + 18 * U,
+      c[1] + (out * 8 + lift * v * 4) * U,
+      c[2] + (lift * 8 + (out ? v * 4 : 0)) * U,
+      12 * U,
+      2.2 * U,
+      2.2 * U,
+      iron,
+    );
+}
+
+// Takaran battleship: a narrow spine carrying four slab wings of guns. Boxed
+// casemates run beside the bow, and a second battery deck rides the stern.
+function battleship(b: HullBuilder, guns: boolean) {
+  // One side piece, listed from the inner foot round to the inner roof.
+  const side = (u: number, s: number, points: number[][]): Vec3[] =>
+    points.map(([y, z]): Vec3 => [at(u), s * y * U, z * U]);
+  const box = (u: number, half: number, top: number, foot: number, cut = 5) =>
+    frame(u, [
+      [half - cut, foot],
+      [half, foot + cut],
+      [half, top - cut],
+      [half - cut, top],
+    ]);
+
+  // Forward hull, tapering to a blunt nose.
+  b.loft(
+    [
+      box(0, 35, -2, -30),
+      box(39, 45, 15, -37),
+      box(64, 46, 18, -38),
+      box(104, 47, 20, -40),
+      box(356, 60, 26, -44),
+      box(392, 66, 34, -60),
+    ],
+    bone,
+    pearl,
+  );
+  block(b, 66, 73, 0, 84, 14, 20.4, ink);
+  block(b, 86, 93, 0, 88, 15, 21.6, steel);
+  block(b, -0, 2, 0, 44, -20, -16, ice, 1.8);
+  for (const s of sides) block(b, 8, 34, s * 41, 3, -20, -17, black);
+  // Chin launcher under the nose. The mouth is a dark recess in a blue frame.
+  b.loft([box(12, 27, -36, -72, 2), box(24, 28, -36, -75, 2), box(64, 29, -36, -76, 2)], ink, black);
+  for (const s of sides) block(b, 7, 14, s * 23, 8, -73, -36, ink);
+  block(b, 7, 14, 0, 50, -76, -70, ink);
+  block(b, 7, 14, 0, 50, -41, -35, ink);
+  for (let i = 0; i < 3; i++) block(b, 10.6, 13, 0, 26, -66 + i * 9, -64 + i * 9, i === 1 ? gold : ice, 1.3);
+  b.loft([box(64, 26, -36, -75, 3), box(180, 34, -36, -75, 3), box(330, 56, -36, -84, 3)], silver, slate);
+
+  // The long gun deck overhangs the hull. A dark gap keeps the two apart.
+  block(b, 118, 380, 0, 78, 16, 44, slate);
+  b.loft(
+    [
+      frame(99, [
+        [42, 30],
+        [42, 56],
+        [38, 59],
+      ]),
+      frame(110, [
+        [46, 30],
+        [46, 63],
+        [40, 69],
+      ]),
+      frame(376, [
+        [62, 40],
+        [62, 78],
+        [55, 84],
+      ]),
+      frame(420, [
+        [64, 44],
+        [64, 82],
+        [56, 88],
+      ]),
+    ],
+    pearl,
+    bone,
+  );
+  // Blast apron ahead of the dorsal turret, then the four blocks behind it.
+  b.quad(
+    [at(118), -34 * U, 70.4 * U],
+    [at(118), 34 * U, 70.4 * U],
+    [at(212), 38 * U, 75 * U],
+    [at(212), -38 * U, 75 * U],
+    silver,
+  );
+  for (const y of [-43, -14.5, 14.5, 43]) block(b, 370, 404, y, 25, 78, 89.5, Math.abs(y) > 20 ? ink : bone);
+  for (const s of sides) {
+    for (let i = 0; i < 6; i++)
+      block(b, 128 + i * 38, 158 + i * 38, s * (49 + i * 2.2), 5, 46, 51, i % 3 === 1 ? iron : silver);
+    ports(b, 300, 364, s * 60, 62, 9);
+  }
+
+  // Midships: the neck rises to the bridge, with blue armor hung either side.
+  const neck = (u: number, top: number, wide = 1) =>
+    frame(u, [
+      [66 * wide, -44],
+      [78 * wide, 6],
+      [75 * wide, 44],
+      [64 * wide, top - 5],
+      [57 * wide, top],
+    ]);
+  b.loft(
+    [
+      neck(376, 82, 0.8),
+      neck(384, 84, 0.96),
+      neck(410, 87),
+      neck(438, 96),
+      neck(466, 106),
+      neck(548, 106),
+      neck(562, 104),
+    ],
+    bone,
+    slate,
+  );
+  block(b, 466, 470, 0, 112, 104, 107, steel);
+  for (const s of sides) {
+    // Overhanging roof edge, a dark slot under it, then the panels.
+    b.loft(
+      [
+        side(424, s, [
+          [60, 58],
+          [82, 58],
+          [80, 72],
+          [60, 82],
+        ]),
+        side(446, s, [
+          [60, 58],
+          [90, 58],
+          [86, 80],
+          [60, 94],
+        ]),
+        side(560, s, [
+          [60, 58],
+          [92, 58],
+          [87, 84],
+          [60, 100],
+        ]),
+      ],
+      pearl,
+      steel,
+    );
+    block(b, 470, 542, s * 90, 3, 70, 73, black);
+    block(b, 430, 556, s * 82, 14, 52, 58, slate);
+    b.loft(
+      [
+        side(408, s, [
+          [70, 16],
+          [92, 16],
+          [92, 48],
+          [70, 50],
+        ]),
+        side(424, s, [
+          [70, 8],
+          [93, 8],
+          [93, 52],
+          [70, 54],
+        ]),
+        side(500, s, [
+          [70, 8],
+          [93, 8],
+          [93, 52],
+          [70, 54],
+        ]),
+        side(510, s, [
+          [70, 18],
+          [92, 18],
+          [92, 50],
+          [70, 52],
+        ]),
+      ],
+      ink,
+      navy,
+    );
+    block(b, 460, 502, s * 93.4, 1.6, 9, 20, pearl);
+    b.loft(
+      [
+        side(378, s, [
+          [64, -4],
+          [90, -4],
+          [90, 38],
+          [64, 40],
+        ]),
+        side(402, s, [
+          [64, -14],
+          [91, -14],
+          [91, 42],
+          [64, 44],
+        ]),
+      ],
+      ink,
+      navy,
+    );
+    block(b, 516, 536, s * 86, 12, -12, 50, silver);
+    for (let i = 0; i < 4; i++) block(b, 517 + i * 4.6, 519.4 + i * 4.6, s * 92, 2, -8, 46, iron);
+    block(b, 376, 508, s * 80, 26, -36, 6, bone);
+    ports(b, 420, 500, s * 93, -16, 11);
+    // Blue ledge stepping down to the lower hull.
+    b.loft(
+      [
+        side(376, s, [
+          [60, -72],
+          [88, -72],
+          [86, -54],
+          [60, -50],
+        ]),
+        side(414, s, [
+          [60, -72],
+          [92, -72],
+          [88, -52],
+          [60, -48],
+        ]),
+        side(440, s, [
+          [60, -56],
+          [93, -56],
+          [90, -40],
+          [60, -34],
+        ]),
+        side(520, s, [
+          [60, -52],
+          [93, -52],
+          [90, -38],
+          [60, -34],
+        ]),
+      ],
+      ink,
+      navy,
+    );
+    block(b, 382, 410, s * 84, 14, -98, -66, silver);
+  }
+  // Lower hull under the neck, curving up at the back, and the ventral mount.
+  const lower = (u: number, half: number, foot: number) =>
+    frame(u, [
+      [half * 0.8, foot],
+      [half, Math.min(-50, foot + 16)],
+      [half, -36],
+    ]);
+  b.loft(
+    [
+      lower(306, 56, -100),
+      lower(316, 58, -105),
+      lower(374, 60, -105),
+      lower(379, 74, -105),
+      lower(478, 74, -105),
+      lower(492, 74, -88),
+      lower(508, 72, -66),
+      lower(520, 70, -52),
+    ],
+    pearl,
+    silver,
+  );
+  const keel = (u: number, half: number, foot: number) =>
+    frame(u, [
+      [half - 6, foot],
+      [half, foot + 7],
+      [half, -98],
+    ]);
+  b.loft(
+    [keel(289, 50, -112), keel(300, 52, -127), keel(455, 53, -141), keel(472, 50, -124), keel(478, 46, -108)],
+    bone,
+    steel,
+  );
+  for (const s of sides) block(b, 310, 366, s * 53, 2, -118, -112, ink);
+
+  // Bow casemates: hollow blue frames with ball mounts along the roof.
+  for (const s of sides) {
+    const rail = (u: number, out: number, foot = -37, top = 8.5): Vec3[] =>
+      side(u, s, [
+        [50, foot],
+        [out, foot],
+        [out, top],
+        [50, top],
+      ]);
+    b.loft([rail(44, 85), rail(303, 107)], bone, black);
+    b.loft([rail(43.4, 86.6, -5, 9.4), rail(303.6, 108.6, -5, 9.4)], ink);
+    b.quad(
+      [at(58), s * 53 * U, 9.8 * U],
+      [at(58), s * 80 * U, 9.8 * U],
+      [at(298), s * 100 * U, 9.8 * U],
+      [at(298), s * 62 * U, 9.8 * U],
+      pearl,
+    );
+    for (const [y, w] of [
+      [54, 7],
+      [84.5, 5],
+    ])
+      block(b, 38, 46, s * y, w, -38, 9.4, ink);
+    for (const [z0, z1] of [
+      [-38, -32],
+      [4, 9.6],
+    ])
+      block(b, 38, 46, s * 69, 36, z0, z1, ink);
+    for (let i = 0; i < 4; i++)
+      block(b, 42.6, 45, s * 69, 22 - i * 3, -28 + i * 8, -26.4 + i * 8, i === 2 ? gold : ice, 1.3);
+    ports(b, 176, 284, s * 102, -20, 12);
+    // Hangers down to the wing below.
+    for (const u of [150, 262]) block(b, u - 20, u + 20, s * 84, 26, -48, -34, iron);
+
+    // Gun wings. The outer face is one blue plate, clipped at each corner.
+    const wing = (u: number, inner: number, out: number, foot: number, top: number, cut = 3) =>
+      side(u, s, [
+        [inner, foot],
+        [out - cut, foot],
+        [out, foot + cut],
+        [out, top - cut],
+        [out - cut, top],
+        [inner, top],
+      ]);
+    b.loft(
+      [
+        wing(86, 72, 190, -105, -54),
+        wing(101, 72, 197, -112, -44),
+        wing(122, 72, 203, -112, -44),
+        wing(292, 72, 203, -112, -44),
+        wing(303, 72, 199, -112, -44),
+        wing(334, 72, 188, -106, -68),
+      ],
+      bone,
+      silver,
+    );
+    b.loft(
+      [
+        wing(758, 78, 201, 8, 64),
+        wing(773, 78, 209, 6, 75),
+        wing(792, 78, 218, 6, 75),
+        wing(957, 78, 218, 6, 75),
+        wing(974, 78, 209, 6, 75),
+        wing(1000, 78, 196, 8, 48),
+      ],
+      bone,
+      silver,
+    );
+    const face = (u: number, out: number, foot: number, top: number) =>
+      side(u, s, [
+        [out - 9, foot],
+        [out, foot + 3],
+        [out, top - 3],
+        [out - 9, top],
+      ]);
+    b.loft(
+      [
+        face(108, 200, -112.6, -43.4),
+        face(122, 206, -112.6, -43.4),
+        face(292, 206, -112.6, -43.4),
+        face(330, 191, -107, -65),
+      ],
+      ink,
+      navy,
+    );
+    b.loft(
+      [face(778, 213, 5.4, 75.6), face(792, 221, 5.4, 75.6), face(957, 221, 5.4, 75.6), face(996, 200, 7.4, 51)],
+      ink,
+      navy,
+    );
+    // Blue edge along the front, a hatch line across the deck and a back plate.
+    block(b, 99, 108, s * 134, 122, -46, -43, ink);
+    block(b, 771, 780, s * 144, 128, 73, 76, ink);
+    for (const [u0, u1, y, z] of [
+      [126, 166, 116, -43],
+      [262, 296, 150, -43],
+      [806, 840, 116, 76],
+      [932, 962, 150, 76],
+    ])
+      block(b, u0, u1, s * y, 44, z - 2, z + 1.2, silver);
+    ports(b, 88, 98, s * 120, -78, 1);
+    for (const [u, z] of [
+      [84.4, -80],
+      [756.6, 36],
+    ]) {
+      block(b, u, u + 6, s * 128, 84, z - 9, z + 9, slate);
+      for (let i = 0; i < 6; i++)
+        block(b, u - 1, u + 3, s * (93 + i * 14), 7, z - 2, z + 2, i % 4 === 1 ? gold : ice, 1.5);
+    }
+    // Vents across the back of the stern wing.
+    for (let i = 0; i < 4; i++) block(b, 994, 1000, s * (100 + i * 26), 18, 16, 40, i % 2 ? iron : slate);
+    block(b, 996, 1000, s * 139, 88, 25, 29, 0xff6248, 1.6);
+  }
+
+  // Aft hull behind the bridge.
+  const hull = (u: number, wide = 1, top = 103) =>
+    frame(u, [
+      [72 * wide, -46],
+      [82 * wide, -20],
+      [82 * wide, 62],
+      [62 * wide, top],
+    ]);
+  b.loft([hull(546), hull(735), hull(760, 1.04, 100)], silver, slate);
+  // Bridge block, with one blue window slope facing forward.
+  const bridge = (u: number, half: number, top: number, base = 64) =>
+    frame(u, [
+      [base, 98],
+      [half + (base - half) * 0.3, 98 + (top - 98) * 0.7],
+      [half, top],
+    ]);
+  b.loft(
+    [bridge(527, 44, 105, 58), bridge(608, 46, 139.6), bridge(752, 46, 139.6), bridge(762, 50, 106)],
+    pearl,
+    silver,
+  );
+  const pane = (u: number, half: number, z: number): Vec3 => [at(u), half * U, z * U];
+  b.quad(pane(536, -40, 110), pane(536, 40, 110), pane(602, 43, 138.4), pane(602, -43, 138.4), ink);
+  for (let i = -4; i <= 4; i++) block(b, 558, 563, i * 8.6, 5.4, 119, 122.6, i % 3 ? ice : gold, 1.8);
+  block(b, 640, 644, 0, 90, 138, 140.4, steel);
+  for (const s of sides) {
+    block(b, 660, 736, s * 26, 18, 138, 141, bone);
+    ports(b, 640, 740, s * 55, 118, 14);
+    // Shoulder armor: blue along the top edge, one broad gray panel below.
+    const pod = (u: number, k: number, points: number[][]) =>
+      side(
+        u,
+        s,
+        points.map(([y, z]) => [70 + (y - 70) * k, z]),
+      );
+    const low = [
+        [70, -1],
+        [94, -1],
+        [103, 14],
+        [104, 80],
+        [70, 80],
+      ],
+      high = [
+        [70, 80],
+        [104.6, 79],
+        [86, 103.6],
+        [70, 103.6],
+      ];
+    b.loft([pod(545, 0.86, low), pod(552, 1, low), pod(672, 1, low), pod(698, 0.94, low)], pearl, silver);
+    b.loft([pod(543, 0.9, high), pod(690, 1, high), pod(698, 0.97, high)], ink, navy);
+    b.loft(
+      [
+        pod(
+          702,
+          0.86,
+          low.map(([y, z]) => [y, Math.max(z, 22)]),
+        ),
+        pod(
+          722,
+          0.78,
+          low.map(([y, z]) => [y, Math.max(z, 26)]),
+        ),
+      ],
+      bone,
+      slate,
+    );
+    b.loft([pod(700, 0.92, high), pod(726, 0.86, high)], ink, navy);
+    block(b, 700, 760, s * 74, 34, 86, 100, bone);
+    hatch(b, 566, 680, s * 74, 9, 102, 3, silver);
+    for (let i = 0; i < 5; i++) block(b, 728 + i * 6, 731 + i * 6, s * 83, 5, -14, 74, i % 2 ? iron : gunmetal);
+    // Lower shelf with the blue blister that covers its after half.
+    b.loft(
+      [
+        side(516, s, [
+          [60, -72],
+          [112, -72],
+          [112, -52],
+          [60, -42],
+        ]),
+        side(524, s, [
+          [60, -73],
+          [122, -73],
+          [122, -48],
+          [60, -42],
+        ]),
+        side(735, s, [
+          [60, -73],
+          [122, -73],
+          [122, -48],
+          [60, -42],
+        ]),
+        side(752, s, [
+          [60, -73],
+          [116, -73],
+          [114, -52],
+          [60, -42],
+        ]),
+      ],
+      bone,
+      steel,
+    );
+    b.loft(
+      [
+        side(596, s, [
+          [84, -70],
+          [122, -70],
+          [122, -52],
+          [84, -42],
+        ]),
+        side(610, s, [
+          [84, -72],
+          [128, -72],
+          [124, -48],
+          [84, -36],
+        ]),
+        side(700, s, [
+          [84, -72],
+          [128, -72],
+          [124, -48],
+          [84, -36],
+        ]),
+      ],
+      ink,
+      pearl,
+    );
+    b.loft(
+      [
+        side(706, s, [
+          [84, -70],
+          [127, -70],
+          [123, -50],
+          [84, -38],
+        ]),
+        side(746, s, [
+          [84, -68],
+          [118, -68],
+          [116, -54],
+          [84, -42],
+        ]),
+      ],
+      ink,
+      navy,
+    );
+    ports(b, 530, 590, s * 122, -61, 7);
+  }
+  // Ventral fin hanging from the shelf, raked at both ends.
+  const fin = (u: number, half: number, foot: number) =>
+    frame(u, [
+      [half, foot],
+      [half + (118 - half) * 0.55, foot + (-73 - foot) * 0.55],
+      [118, -71],
+    ]);
+  b.loft(
+    [fin(514, 112, -74), fin(544, 48, -123), fin(720, 52, -105), fin(733, 74, -92), fin(743, 110, -75)],
+    silver,
+    slate,
+  );
+  const strip = (u: number, z: number) => box(u, 27, -100, z, 2);
+  b.loft([strip(580, -122), strip(690, -110.5)], steel);
+  for (let i = 0; i < 5; i++)
+    block(b, 590 + i * 20, 602 + i * 20, 0, 40, -122.5 + i * 2.05, -112, i === 2 ? ink : slate);
+
+  // Stern: a root for the wings, ribbed engine decks and the battery on top.
+  b.loft([box(748, 88, 92, -4), box(770, 92, 92, 2), box(968, 92, 90, 4), box(976, 84, 84, 10)], silver, slate);
+  for (const [half, foot, top, paint, end] of [
+    [82, -17, 8, bone, 957],
+    [76, -20, -14, slate, 954],
+    [80, -36, -19, ink, 953],
+    [72, -42, -34, slate, 953],
+    [78, -59, -40, silver, 956],
+    [70, -63, -57, slate, 953],
+    [74, -80, -62, bone, 944],
+  ])
+    b.loft(
+      [box(744, half, top, foot, 1.5), box(end - 6, half, top, foot, 1.5), box(end, half - 4, top - 1, foot + 1, 1.5)],
+      paint,
+      slate,
+    );
+  for (const s of sides)
+    for (let i = 0; i < 8; i++)
+      block(b, 772 + i * 22, 782 + i * 22, s * 81, 3, -34, -22, i % 2 ? navy : ice, i % 2 ? 0 : 0.8);
+  const crest = (u: number, top: number) =>
+    frame(u, [
+      [78, 74],
+      [78, top - 4],
+      [75, top],
+    ]);
+  b.loft([crest(768, 130), crest(772, 145), crest(966, 145), crest(976, 124)], pearl, silver);
+  for (const s of sides) {
+    const skirt = (u: number, k = 1): Vec3[] =>
+      side(u, s, [
+        [70, 76],
+        [70 + 16 * k, 76],
+        [70 + 28 * k, 91],
+        [78.6, 137],
+        [70, 137],
+      ]);
+    b.loft([skirt(824, 0.7), skirt(832), skirt(972), skirt(984, 0.94)], ink, navy);
+    block(b, 780, 962, s * 39, 64, 144, 146, white);
+    block(b, 778, 824, s * 79, 4, 84, 94, steel);
+    block(b, 966, 979, s * 40, 60, 96, 124, navy);
+  }
+  block(b, 770, 968, 0, 7, 143, 147, ink);
+  block(b, 767.4, 770, 0, 130, 108, 126, ink);
+  for (const s of sides) {
+    drive(b, s * 42, 37, 27, 8, ice, 990);
+    drive(b, s * 32, -32, 20, 6, ice, 970);
+    block(b, 960, 978, s * 42, 66, 6, 70, iron);
+    block(b, 940, 962, s * 32, 50, -58, -8, iron);
+  }
+
+  if (!guns) return;
+  bastionGuns.forEach((gun, i) => bastion(b, gun, [1, -1, 1, 1, -1, -1, 1, 1, -1, -1][i]));
+  for (const s of sides) {
+    [287, 236, 184, 138].forEach((u) => globe(b, u, s * 206, -77, s));
+    [959, 909, 856, 810].forEach((u) => globe(b, u, s * 221, 41, s));
+    [264, 214, 161, 115].forEach((u, i) => globe(b, u, s * (81 - i * 2), 9));
+    [942, 892, 839, 793].forEach((u) => globe(b, u, s * 37.7, 146));
+  }
+}
+
 const builders: Record<CanonHull, (b: HullBuilder, barrels: boolean) => void> = {
   defender,
   intrepid,
   cruiser,
   scout,
   avendahl,
+  battleship,
 };
-// Leave the long citadel barrels off to compare a hull with its stations.
-export function canonGeometry(hull: CanonHull, barrels = true) {
+// Leave the largest guns off to compare a hull with its stations.
+export function canonGeometry(hull: CanonHull, guns = true) {
   const b = new HullBuilder();
-  builders[hull](b, barrels);
+  builders[hull](b, guns);
   return b.geometry();
 }
