@@ -50,6 +50,7 @@
 @media (min-width:951px) and (max-width:1380px) and (min-height:601px) {
   .sd .vf-contact .sd-name {flex-direction:column;align-items:flex-start;gap:3px}
   .sd .vf-contact .sd-status {margin:0;font-size:12px}
+  .sd[data-admiral][data-observing] .sd-radii {top:calc(var(--pad) + 136px)}
 }
 @media (min-width:951px) and (max-width:1180px) and (min-height:601px) {
   .sd .vf-contact h1 {font-size:28px}

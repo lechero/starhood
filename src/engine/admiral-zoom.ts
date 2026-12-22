@@ -65,13 +65,6 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
     );
     return index < 0 ? { name: 'Flagship', index: 1 } : { name: levels[index].name, index };
   }
-  function frameIndex(layer: 'tactical' | 'navigation') {
-    // When the flagship is in transit its nearest ring may be out of reach.
-    if (layer === 'navigation')
-      return levels.findIndex((level) => level.zone === 'navigation' || level.zone === 'solar');
-    const pd = levels.findIndex((level) => level.name === 'Point defense');
-    return pd >= 0 ? pd : levels.findLastIndex((level) => level.zone === 'tactical');
-  }
   function read(mode: ZoomMode, distance: number): AdmiralScale {
     const span = mode === 'ship' ? distance / SHIP_MAX : mode === 'navigation' ? orbitReach(orbit, distance) : distance;
     const position = stopPosition(spans, span);
@@ -112,7 +105,7 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
   function needsUpdate(distance: number, battleKm: number) {
     return engagementKm !== battleKm || boundaries.some((km) => hostDistance <= km !== distance <= km);
   }
-  return { levels, read, lens, needsUpdate, nextFit, frameIndex };
+  return { levels, read, lens, needsUpdate, nextFit };
 }
 
 // One mouse detent or key can cross at most one landmark. A trackpad can

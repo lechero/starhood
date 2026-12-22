@@ -211,29 +211,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [dynamics, setDynamics] = createSignal(false);
   const [formation, setFormation] = createSignal(false);
   const [tracks, setTracks] = createSignal(true);
-  // On Admiral, an untouched switch follows the camera. Explicit choices
-  // persist across scale changes until the pilot returns to the flagship.
+  // Start with scale-aware defaults. The first manual change pins the pair
+  // so zoom and follow commands can't silently change either switch.
   const [tacticalSetting, setTacticalInk] = createSignal<boolean>();
   const [navigationSetting, setNavigationInk] = createSignal<boolean>();
   const tacticalInk = () => tacticalSetting() ?? (!props.admiral || tactical() || encounter.enabled());
   const navigationInk = () => navigationSetting() ?? (!props.admiral || navigating() || solar());
-  function frameInstrument(layer: 'tactical' | 'navigation') {
-    setSurface(false);
-    setPanel(false);
-    setVesselTarget(undefined);
-    if (layer === 'tactical') setTacticalInk(true);
-    else setNavigationInk(true);
-    if (layer === 'tactical' && encounter.enabled() && !observer()) {
-      tacticalMode();
-    } else view?.frameOverlay(layer);
-    wake();
-  }
   function toggleOverlay(layer: 'tactical' | 'navigation') {
-    const next = layer === 'tactical' ? !tacticalInk() : !navigationInk();
-    if (props.admiral && next) return frameInstrument(layer);
-    if (layer === 'tactical') setTacticalInk(next);
-    else setNavigationInk(next);
-    setPanel(false);
+    setTacticalInk(layer === 'tactical' ? !tacticalInk() : tacticalInk());
+    setNavigationInk(layer === 'navigation' ? !navigationInk() : navigationInk());
+    if (!props.admiral) setPanel(false);
     wake();
   }
   const [followingShip, setFollowingShip] = createSignal<Capital>();
@@ -246,10 +233,6 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setOpen(false);
     setDetailsOpen(false);
     setFacility(undefined);
-    if (props.admiral) {
-      setTacticalInk(undefined);
-      setNavigationInk(undefined);
-    }
     setFolded(true);
     setDynamics(false);
     setHost(ship.id);
@@ -264,10 +247,6 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     view?.localScale(false);
   }
   function flagship() {
-    if (props.admiral) {
-      setTacticalInk(undefined);
-      setNavigationInk(undefined);
-    }
     setFollowingShip(undefined);
     setOpen(false);
     setDetailsOpen(false);
@@ -361,7 +340,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       encounter.hide();
     } else {
       setDynamics(false);
-      if (!encounter.enabled()) setTacticalInk(true);
+      if (!props.admiral && !encounter.enabled()) setTacticalInk(true);
       encounter.show();
       if (mode() !== 'ship') view?.frameBattle(true);
     }
@@ -1050,6 +1029,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     // Use visible elapsed time, independent of the voyage clock and camera easing.
     const engagement = encounter.tick(time, frameSeconds, engaged());
     const chart = !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
+    // Admiral fades chart annotations in the renderer. The underlying
+    // projection (including belt bodies) must not depend on either switch.
+    const chartLayers = props.admiral || navigationInk();
     const moving =
       active !== 'speed' &&
       !battleMap() &&
@@ -1064,9 +1046,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         host: host(),
         surface: surface(),
         linear: linear(),
-        orbits: navigationInk() && orbits(),
-        labels: tactical() ? layers.tactical.destination : navigationInk() && labels(),
-        belt: navigationInk() && belt(),
+        orbits: chartLayers && orbits(),
+        labels: tactical() ? layers.tactical.destination : chartLayers && labels(),
+        belt: chartLayers && belt(),
         distantPorts: distantPorts(),
         traffic:
           !observer() && showTraffic() && !preview() && tactical()
@@ -1519,7 +1501,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       ) {
         if (event.code === 'KeyN' || event.code === 'KeyT') {
           event.preventDefault();
-          frameInstrument(event.code === 'KeyN' ? 'navigation' : 'tactical');
+          toggleOverlay(event.code === 'KeyN' ? 'navigation' : 'tactical');
           return;
         }
       }
@@ -1624,6 +1606,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       data-route-lens={routeLens()}
       aria-label={props.admiral ? 'Admiral flight deck' : props.unified ? 'Vessel flight deck' : 'Ship flight deck'}
       onPointerDown={(event) => {
+        if (props.admiral && event.target.closest('.ad-overlay')) return;
         if (encounter.drawer() && !event.target.closest('.vb-drawer,.vb-list,.vb-target,.vb-plot'))
           encounter.open(undefined);
         if (
@@ -2247,7 +2230,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               aria-checked={tacticalInk() ? 'true' : 'false'}
               title={
                 props.admiral
-                  ? (tacticalInk() ? 'Hide tactical tracks' : 'Show tactical scope') + ' · T to frame'
+                  ? (tacticalInk() ? 'Hide tactical tracks' : 'Show tactical tracks') + ' · T to toggle'
                   : 'Contacts, sensor ranges and battle tracks'
               }
               onClick={() => toggleOverlay('tactical')}
@@ -2262,7 +2245,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               aria-checked={navigationInk() ? 'true' : 'false'}
               title={
                 props.admiral
-                  ? (navigationInk() ? 'Hide navigation tracks' : 'Show orbital chart') + ' · N to frame'
+                  ? (navigationInk() ? 'Hide navigation tracks' : 'Show navigation tracks') + ' · N to toggle'
                   : 'Course, orbital paths and destinations'
               }
               onClick={() => toggleOverlay('navigation')}
@@ -2867,18 +2850,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                     <Glyph name="down" size={11} />
                     <select
                       aria-label="Camera perspective"
+                      value={perspective()}
                       onChange={(event) => orient(event.currentTarget.value as ShipPerspective)}
                     >
-                      <option value="free" selected={perspective() === 'free'}>
-                        Free orbit
-                      </option>
-                      <For each={angles}>
-                        {(angle) => (
-                          <option value={angle.key} selected={angle.key === perspective()}>
-                            {angle.name}
-                          </option>
-                        )}
-                      </For>
+                      <option value="free">Free orbit</option>
+                      <For each={angles}>{(angle) => <option value={angle.key}>{angle.name}</option>}</For>
                     </select>
                   </label>
                 </Show>

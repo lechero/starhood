@@ -75,6 +75,10 @@ export function tacticalProjection(radius: number, reach: number, angle: number,
 }
 
 export type Projection = ReturnType<typeof tacticalProjection>;
+
+// Opacities are separate from the camera's blend between physical scales.
+// Ship and Vessel keep their combined tactical instrument.
+export type ScopeInk = { tactical: number; navigation: number; independent: boolean };
 type Point = ReturnType<Projection['project']>;
 
 // Fill the gap between the formation and point defence with actual range
@@ -202,7 +206,7 @@ function drawDial(
   transfer: number,
 ) {
   const { radius: r, angle } = dial;
-  const { tracks, vectors, reference } = layers;
+  const { vectors } = layers;
   const small = r < 200;
   const compass: { x: number; y: number; w: number; h: number }[] = [];
   const polar = (a: number, d: number) => {
@@ -272,7 +276,6 @@ function drawDial(
     for (let i = 0; i < 4; i++) line(angle + (i * Math.PI) / 2, d - 3, d + 3, ring.color);
   }
   ctx.restore();
-  if (tracks && !vectors) compass.push(...drawVelocity(ctx, dial, status, { x: 0, y: 0 }, dial.inner, reference));
 
   const nose = screenDirection(status.heading, status.motion.pitch, angle, dial.polar);
   const heading = Math.atan2(nose.x, -nose.y);
@@ -517,7 +520,7 @@ export function drawRangeScope(
   s: DeckStatus,
   overlays: Omit<MapHit, 'id'>[],
   distantPorts: boolean,
-  layers: TransferLayers & { navigation?: boolean },
+  layers: TransferLayers & ScopeInk,
   transfer: number,
   live?: ScopeTraffic,
   followed?: string,
@@ -535,14 +538,21 @@ export function drawRangeScope(
           const d = dial.toPixels(km);
           return d > dial.inner + 16 && d < dial.radius - 14;
         });
-  const instrument = drawDial(ctx, dial, s, guides, layers, transfer);
+  const opacity = ctx.globalAlpha;
+  const tactical = opacity * layers.tactical;
+  const navigation = opacity * layers.navigation;
+  ctx.globalAlpha = tactical;
+  const instrument = tactical ? drawDial(ctx, dial, s, guides, layers, transfer) : undefined;
+  ctx.globalAlpha = navigation;
+  const compass = instrument?.compass ?? [];
+  if (tracks && !layers.vectors)
+    compass.push(...drawVelocity(ctx, dial, s, { x: 0, y: 0 }, dial.inner, layers.reference));
   if (transfer && tracks) {
     ctx.save();
     ctx.globalAlpha *= transfer;
     orbitalGuides(ctx, dial, s);
     ctx.restore();
   }
-  const { heading, compass } = instrument;
   const future = tracks ? courseTrack(ctx, s, dial) : undefined;
   const milestones =
     tracks && s.course && s.state.elapsed < s.course.arrival
@@ -561,12 +571,14 @@ export function drawRangeScope(
   const r = dial.radius;
   const small = r < 200;
   const height = small ? 16 : 20;
-  const obstacles = [
-    ...overlays,
-    ...compass,
-    { x: 0, y: 0, w: 2 * dial.inner, h: 2 * dial.inner },
-    { x: Math.sin(heading) * dial.arrow, y: -Math.cos(heading) * dial.arrow, w: 10, h: 10 },
-  ];
+  const obstacles = [...overlays, ...compass, { x: 0, y: 0, w: 2 * dial.inner, h: 2 * dial.inner }];
+  if (instrument)
+    obstacles.push({
+      x: Math.sin(instrument.heading) * dial.arrow,
+      y: -Math.cos(instrument.heading) * dial.arrow,
+      w: 10,
+      h: 10,
+    });
   const badge = (text: string, x: number, y: number, color: string, id?: string, leader?: { x: number; y: number }) => {
     const width = ctx.measureText(text).width + 12;
     if (Math.abs(x) + width / 2 > w / 2 - 2 || Math.abs(y) > h / 2 - 12) return false;
@@ -593,7 +605,8 @@ export function drawRangeScope(
     ctx.fillText(text, x, y);
     return true;
   };
-  const lane = live && transfer < 0.5 ? trafficTracks(s, live) : undefined;
+  ctx.globalAlpha = tactical;
+  const lane = tactical && live && transfer < 0.5 ? trafficTracks(s, live) : undefined;
   if (lane?.approach) {
     ctx.save();
     ctx.beginPath();
@@ -616,10 +629,15 @@ export function drawRangeScope(
     }
     ctx.restore();
   }
+  // A station or a world belongs to navigation. Ships and live signals
+  // stay on Tactical, even with no course selected.
+  const contactAlpha = (kind: Track['kind']) =>
+    !layers.independent ? opacity : kind === 'body' || kind === 'moon' || kind === 'station' ? navigation : tactical;
   const contacts = tacticalContacts(dial, s, distantPorts, lane?.tracks).filter(
     (c) =>
       (!followed || c.id !== followed) &&
-      (layers.navigation !== false || !c.locked) &&
+      contactAlpha(c.kind) > 0 &&
+      (navigation > 0 || !c.locked) &&
       (transfer < 1 || (c.kind !== 'ship' && c.kind !== 'station')),
   );
   for (const { mark, size, visible, edge, inner } of contacts) {
@@ -651,6 +669,7 @@ export function drawRangeScope(
     }
     return false;
   }
+  ctx.globalAlpha = navigation;
   if (future && future.r <= r && future.r > dial.inner) {
     obstacles.push({ x: future.x, y: future.y, w: 24, h: 24 });
     const port = s.course && orbitalPort(s.course.target, s.course.slot);
@@ -661,6 +680,7 @@ export function drawRangeScope(
   for (const c of [...contacts].reverse()) {
     const { body, kind, p, mark, size, edge, inner, visible, id, locked, prominent } = c;
     if (!edge && !inner && !visible) continue;
+    ctx.globalAlpha = contactAlpha(kind);
     const { x, y } = mark;
     const color = locked ? '#ffc584' : kind !== 'body' && kind !== 'moon' ? body.color : id ? '#89e9ff' : '#b0c5d8';
     const radius = inner || edge ? 7 : size;
@@ -769,6 +789,7 @@ export function drawRangeScope(
   for (const c of contacts) {
     const { body, kind, p, mark, size, id, locked, visible, edge, inner, nearby, prominent } = c;
     if (!visible && !inner && !edge) continue;
+    ctx.globalAlpha = contactAlpha(kind);
     if (transfer >= 0.5 && (kind === 'ship' || kind === 'station')) continue;
     const { x, y } = mark;
     if (id) hits.push({ id, x, y, w: visible ? size * 2 : 16, h: visible ? size * 2 : 16 });
@@ -815,11 +836,13 @@ export function drawRangeScope(
     if (distance && place(name + '  ' + distance)) continue;
     if (!place(name)) labelAt(name, mark, 22, color, id);
   }
+  ctx.globalAlpha = navigation;
   for (const mark of milestones) {
     if (!small || mark.text === 'Flip') labelAt(mark.text, mark, 16, '#9bdeef');
   }
   // Stagger the labels and try alternate bearings as the planets cross them.
-  if (r < 91) return hits;
+  ctx.globalAlpha = tactical;
+  if (!tactical || r < 91) return hits;
   const bearings = [-30, 57, -125, 135, 180];
   ctx.save();
   ctx.globalAlpha *= 1 - transfer;

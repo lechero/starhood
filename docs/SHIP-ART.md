@@ -92,7 +92,9 @@ Select an orbital ship or battle contact to follow it. The ship stays centered a
 
 Turn the wheel or pinch to zoom continuously. The slider and **+** and **−** step between named distances. Open the range readout to jump straight to any available level. The arrow beside it advances to the next major view, from the formation through point defense, station orbits, the local system and the planets. From Outer Sol it returns to Aurora. The ruler skips local views that would leave the flagship outside the frame. During battle, Engagement adjusts to the spread of the ships. Transfer appears for long courses between the local system and inner solar scales. On a phone, use the camera menu beside the ruler for Top down, Angled, Side and Chase.
 
-The switches follow zoom until you set them yourself. Switch on **Tactical** to frame the range rings and contacts, or the live engagement during battle. Switch on **Navigation** to frame the orbital chart with the fleet, stations and course. Both layers can stay on together. Switching one off hides its markings and holds the camera steady. Press **T** or **N** to frame either instrument again. Returning to Aurora restores automatic switching. The **Battle** exercise keeps running across all distances.
+Use **Tactical** (**T**) and **Navigation** (**N**) separately or together at any distance. Each switch changes only the markings. Your zoom, viewing angle and follow target stay put. Until you touch a switch, the overlays adapt to zoom. Your first toggle locks in the pair of settings across zoom levels and ship changes, including the return to Aurora. Use the range readout to jump to **Stations** or **Engagement**.
+
+Near the hull, Tactical shows a compass and local contacts while Navigation shows bearings to worlds, stations and your destination. Farther out, Tactical adds weapon ranges and traffic to the orbital chart. When the fleet is too small to resolve, use the green bearings and distance labels to pick nearby contacts. During a live **Battle**, the battle tracks take their place. The exercise keeps running across all distances.
 
 ### Inspecting models on `/encyclopedia`
 
