@@ -188,6 +188,7 @@
 .as-record article {padding-block:15px;border-top:1px solid var(--edge)}
 .as-record a {font:12px var(--font-mono);color:var(--aqua)}
 .as-record a:hover {text-decoration:underline}
+.as-record .as-tier {display:block;margin-top:4px;color:var(--quiet)}
 .as-record h4 {margin-top:5px}
 .as-record article p:last-of-type {color:#ebc698}
 .as-record .as-links button {min-height:32px}

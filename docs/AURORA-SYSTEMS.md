@@ -4,15 +4,29 @@ Open **Systems** beside the fuel gauge, or **Decks → Bridge → Systems → Op
 
 ## Which Aurora?
 
-This is a composite Explorer in the Sol sandbox. The series changes the hardware over time. Starhood keeps the eight visible Eagles, utility shuttles and projectile armament of its existing model and uses the later field and shield concepts. The ship is not tied to a single episode. The working grid models 49 circuits. The bow plasma retrofit and flak canisters are Starhood additions.
+This is a composite Explorer in the Sol sandbox. The series changes the hardware over time. The hull, the fittings, the flight deck and decks A and B are as the author drew them, measured from the official sheets. The bridge and the hybrid shield come from the later refits. Eight of the forty Eagles fly, beside utility shuttles and the projectile armament of the plans. The ship is not tied to a single episode. The working grid models 49 circuits. The bow plasma retrofit and flak canisters are Starhood additions behind flush doors.
 
-| Evidence | Decision in Starhood |
+Every row below names its evidence tier. The letters are those of [`canon.ts`](../src/engine/aurora/canon.ts), which holds each measurement with its tier and source.
+
+| Tier | Meaning |
 | --- | --- |
-| The public synopsis of [episode 1, *Aurora: CV-01*](https://play.google.com/store/audiobooks/details/Ryk_Brown_Aurora_CV_01?id=AQAAAABriG-IFM) introduces the secret propulsion project. [Episode 7, *The Expanse*](https://books.google.com/books/about/Ep_7_The_Expanse.html?id=R5PHngEACAAJ) describes the repaired ship with additional technology. | The field manual separates the jump apparatus from the ordinary propellant drive. |
-| [Brown on Explorer refits and reactor assignments](https://frontierssaga.com/community/frontiers-saga-tech-talk/question-jump-drives-the-eapd-and-antimatter-power/) describes four antimatter plants, two backup fusion plants, paired jump systems and the charging constraint. The refit displaced the old linear FTL installation. | One active port and starboard pair. Each side needs storage and a generator. Only one bank can charge from a given main plant at once. Fusion supports ship services. The later double-pair capability discussed for Celestia is outside this fit. |
-| [Brown on jump geometry](https://frontierssaga.com/community/frontiers-saga-tech-talk/inconsistancy-that-bothers-me/) and the [tactical discussion](https://frontierssaga.com/community/general-discussion/military-tactics/paged/2/) describe velocity continuity and the hazard of intervening mass. | The test range checks the entire straight segment against a virtual planet, projects the displacement along the indicated heading and preserves entry speed. Both banks discharge together only after a clear test. |
-| [Brown on the origin of the hybrid shield](https://frontierssaga.com/community/frontiers-saga-tech-talk/jumping-inside-shields/) distinguishes the early Takaran energy defense from the later combination with captured Jung technology. | The hybrid layer stops more plasma than kinetic energy. Countermeasures and mini railguns intercept missiles before shields and armor absorb the remainder. |
-| [Official technical drawing](https://frontierssaga.com/aurora-technical-details/), [deck schematics](https://frontierssaga.com/aurora-ship-schematics/), [mount placement](https://frontierssaga.com/community/frontiers-saga-ship-designs/great-idea/) and [fighter alleys](https://frontierssaga.com/community/frontiers-saga-ship-designs/question-fighter-alleys/) | Four main quad mounts, sixteen mini railguns, torpedo tubes and a quad launcher have independent firing loads. Fighters and shuttles share a [flight model](SHIP-ART.md#watching-a-launch-or-landing) and keep their separate launch corridors and berth clearance rules. |
+| A | Official: the author's published drawings, spec sheet, renders and book descriptions |
+| B | The author's own forum answers |
+| C | Fan wiki, unverified. Nothing in Starhood rests on one |
+| D | Measured or inferred by Starhood from tier A |
+| E | Starhood invention |
+
+| Evidence | Tier | Decision in Starhood |
+| --- | --- | --- |
+| The public synopsis of [episode 1, *Aurora: CV-01*](https://play.google.com/store/audiobooks/details/Ryk_Brown_Aurora_CV_01?id=AQAAAABriG-IFM) introduces the secret propulsion project. [Episode 7, *The Expanse*](https://books.google.com/books/about/Ep_7_The_Expanse.html?id=R5PHngEACAAJ) describes the repaired ship with additional technology. | A | The field manual separates the jump apparatus from the ordinary propellant drive. |
+| [Brown on Explorer refits and reactor assignments](https://frontierssaga.com/community/frontiers-saga-tech-talk/question-jump-drives-the-eapd-and-antimatter-power/) describes four antimatter plants, two backup fusion plants, paired jump systems and the charging constraint. The refit displaced the old linear FTL installation. | B | One active port and starboard pair. Each side needs storage and a generator. Only one bank can charge from a given main plant at once. Fusion supports ship services. The later double-pair capability discussed for Celestia is outside this fit. |
+| [Brown on jump geometry](https://frontierssaga.com/community/frontiers-saga-tech-talk/inconsistancy-that-bothers-me/) and the [tactical discussion](https://frontierssaga.com/community/general-discussion/military-tactics/paged/2/) describe velocity continuity and the hazard of intervening mass. | B | The test range checks the entire straight segment against a virtual planet, projects the displacement along the indicated heading and preserves entry speed. Both banks discharge together only after a clear test. |
+| [Brown on the origin of the hybrid shield](https://frontierssaga.com/community/frontiers-saga-tech-talk/jumping-inside-shields/) distinguishes the early Takaran energy defense from the later combination with captured Jung technology. | B | The hybrid layer stops more plasma than kinetic energy. Countermeasures and mini railguns intercept missiles before shields and armor absorb the remainder. |
+| [Official technical drawing](https://frontierssaga.com/aurora-technical-details/) and [deck schematics](https://frontierssaga.com/aurora-ship-schematics/) | A, D | The spec block gives 1,477 × 500 m, the armament and the gunmetal finish. Starhood measured the hull every 20 m and each fixture from the six sheets: the reactor domes, quad rail gun tunnels, heat exchangers, missile doors, the apron, the main hangar, the two closed fighter bays and the bridge citadel. The deck heights are inferred from the waist level, and the rooms on decks C to H are Starhood's. |
+| [Mount placement](https://frontierssaga.com/community/frontiers-saga-ship-designs/great-idea/) and [fighter alleys](https://frontierssaga.com/community/frontiers-saga-ship-designs/question-fighter-alleys/) | B | Four main quad mounts, sixteen mini railguns, torpedo tubes and a quad launcher have independent firing loads. Fighters and shuttles share a [flight model](SHIP-ART.md#watching-a-launch-or-landing) and keep their separate launch corridors and berth clearance rules. |
+| The registry and the hull number | E | UES-AURORA-CV-01 runs along each aft shoulder and CV-01 stands on each shoulder of the forebody. The name and number are the ship's. The drawings do not place any lettering, so the positions and the stencil style are Starhood's. |
+| Bow plasma cannons and flak canisters | E | Kept for play as a later refit, behind flush doors. No drawing shows them and their positions are invented. |
+| The shield envelope | B, E | The author describes a field that hugs the hull. Its shape is Starhood's: two lobes, the aft one over the reactor domes where the hull is widest. |
 
 Author answers and the official plans establish the hardware. The public book descriptions establish context. Reader proposals in the forums are not specifications. Starhood supplies the compartment assignments, support functions, balancing values, damage outcomes and times. The flight model retains its existing trajectories and propellant budget. Power units (PU) are relative game units with no conversion to watts.
 
@@ -52,6 +66,7 @@ Absorption rounds down and cannot exceed available charge. The remaining energy 
 
 ## Where to edit
 
+- [Measured hull, fixtures and evidence tiers](../src/engine/aurora/canon.ts) and the [deviation test](../src/engine/aurora/canon.test.ts)
 - [Equipment, references and dependencies](../src/lib/flight/aurora/manifest.ts)
 - [Grid allocation, damage, repairs and jump tests](../src/lib/flight/aurora/grid.ts)
 - [Room, station, battery and flight assignments](../src/engine/aurora/systems.ts)
