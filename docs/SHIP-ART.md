@@ -86,7 +86,7 @@ The zoom ruler, wheel, pinch and **+** and **−** cover the range from a close 
 
 Select **Battle** to add the engagement to the current 3D scene. The exercise starts at Aurora’s location with the wing selected on the bridge. Disable both raiders or survive for 2 minutes 30 seconds. Vigil and the fighters fight alongside you. Exercise time, damage and stores are separate from your saved voyage.
 
-Zooming out to sensor ranges, Navigation, Course or Solar holds the engagement. Select **Battle** or **Tactical** to return to the same contacts. **Ship** follows Aurora. Hide the layer with **Battle** or Esc while in local space. The engagement stays in memory until a restart, a flight reset or a page reload. The older orbital **Battle Map** is available on `/ship`.
+Combat continues at the selected battle speed through sensor ranges, Navigation, Course and Solar, even when the voyage clock is stopped. The **Battle** button shows elapsed time, a manual pause or the result. A lost contact never pulls you out of an orbital view. Select **Battle** or **Tactical** to return to the fight. **Ship** follows Aurora. To hold the exercise, pause it or hide the layer with **Battle** or Esc in local space. The engagement stays in memory until a restart, a flight reset or a page reload. The older orbital **Battle Map** is available on `/ship`.
 
 Pick **Aurora target** to change the next firing order while keeping your camera on the action. **Missile** and **Torpedo** launch against that contact. Rounds already in flight keep their original targets. **Fighter** sends a reinforcement and **Evade** starts a four-second burn that interrupts enemy tracking. Aurora’s point defence fires automatically.
 

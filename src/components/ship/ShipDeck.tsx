@@ -945,8 +945,8 @@ export function ShipDeck(props: { unified?: boolean }) {
       if (checkpoint) commitFreight();
       else setTraffic(session.fleet);
     }
-    const fighting = engaged() && !interiorFrame && !instrument() && !jobsAt() && !systemsOpen();
-    const engagement = encounter.tick(time, dt, fighting);
+    // Use visible elapsed time, independent of the voyage clock and camera easing.
+    const engagement = encounter.tick(time, frameSeconds, engaged());
     const chart = !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
     const moving =
       active !== 'speed' &&
@@ -987,7 +987,7 @@ export function ShipDeck(props: { unified?: boolean }) {
       (play && !play.paused && play.time < drillDuration) ||
       flying ||
       runningShuttle ||
-      (fighting && encounter.running()) ||
+      encounter.running() ||
       chart?.moving ||
       moving ||
       current.previewPlaying ||
@@ -2094,13 +2094,19 @@ export function ShipDeck(props: { unified?: boolean }) {
               class="vb-open"
               aria-pressed={engaged() ? 'true' : 'false'}
               aria-label="Battle"
-              data-held={encounter.enabled() && !engaged()}
               title={
-                engaged() ? 'Hide battle' : encounter.enabled() ? 'Return to held battle' : 'Show battle in this view'
+                engaged()
+                  ? 'Hide battle'
+                  : encounter.enabled()
+                    ? (encounter.hud().result || 'Battle · ' + encounter.status()) + ' · Return to Tactical'
+                    : 'Show battle in this view'
               }
               onClick={toggleBattle}
             >
               <Glyph name="focus" size={16} /> <span>Battle</span>
+              <Show when={encounter.enabled() && !engaged()}>
+                <em data-live={encounter.running()}>{encounter.status()}</em>
+              </Show>
             </button>
           </Show>
           <button

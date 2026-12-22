@@ -58,8 +58,8 @@ function readings(game: VesselBattle, selection: number) {
   };
 }
 
-// The bridge owns the only frame loop. A hidden engagement keeps its
-// contacts, orders and manual pause state while the pilot checks a course.
+// The bridge owns the only frame loop. The camera can follow a contact
+// or look elsewhere without changing the simulation clock.
 export function createBattleControls(wake: () => void, frame: (wide: boolean) => void, wing: () => Wing) {
   let game: VesselBattle | undefined;
   let selected = 0,
@@ -67,7 +67,13 @@ export function createBattleControls(wake: () => void, frame: (wide: boolean) =>
   const [enabled, enable] = createSignal(false);
   const [data, setData] = createSignal<ReturnType<typeof readings>>();
   const hud = () => data()!;
-  const [running, run] = createSignal(false);
+  const [playing, run] = createSignal(false);
+  const running = () => enabled() && playing();
+  const status = () => {
+    const { result, time, health } = hud();
+    if (result) return health ? 'Won' : 'Lost';
+    return running() ? clock(time) : 'Paused';
+  };
   const [speed, setSpeed] = createSignal(1);
   const [drawer, open] = createSignal<'contacts' | 'target'>();
   const [filter, setFilter] = createSignal('All');
@@ -79,7 +85,7 @@ export function createBattleControls(wake: () => void, frame: (wide: boolean) =>
   }
   function toggle() {
     if (!game || game.result) return;
-    run(!running());
+    run(!playing());
     wake();
   }
   function focus(id: number, target = true) {
@@ -128,21 +134,21 @@ export function createBattleControls(wake: () => void, frame: (wide: boolean) =>
     setFilter('All');
     open(drawer() === mode ? undefined : mode);
   }
-  function tick(now: number, dt: number, local: boolean): BattleLayer | undefined {
+  function tick(now: number, seconds: number, canReframe: boolean): BattleLayer | undefined {
     if (!enabled() || !game) return;
-    if (local && running()) game.advance(dt * speed());
+    if (running()) game.advance(seconds * speed());
     let contact = game.get(selected);
     if (!contact) {
       contact = game.get(game.flag.id) ?? game.units[0] ?? game.flag;
       selected = contact.id;
-      if (local) frame(true);
+      if (canReframe) frame(true);
       publish();
     }
     if (game.result && running()) {
       run(false);
       open(undefined);
       publish();
-    } else if (local && running() && now - published > 70) {
+    } else if (running() && now - published > 70) {
       setData(readings(game, selected));
       published = now;
     }
@@ -154,6 +160,7 @@ export function createBattleControls(wake: () => void, frame: (wide: boolean) =>
     hide,
     tick,
     running,
+    status,
     toggle,
     setSpeed,
     speed,
