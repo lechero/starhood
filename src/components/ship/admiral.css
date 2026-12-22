@@ -1,41 +1,68 @@
-/* Admiral's two independent overlays share the flagship camera. */
-.sd[data-admiral] .sd-modes .ad-home {color:#ffd799;background:#3e3022;border:1px solid #ffc96d54;}
-.sd[data-vessel][data-admiral] .sd-modes button.ad-home svg {display:block;fill:#ffd799;}
-.sd[data-admiral] .sd-modes .ad-overlay {color:#a7bacd;gap:7px;}
-.sd[data-admiral] .sd-modes .ad-overlay[aria-checked=true] {color:var(--cyan);background:#102637;}
-.sd[data-admiral] .sd-modes .ad-overlay i {width:23px;height:13px;border-radius:12px;background:#344457;padding:2px;}
-.sd[data-admiral] .sd-modes .ad-overlay i::before {content:"";display:block;width:9px;height:9px;border-radius:50%;background:#a7bacd;}
-.sd[data-admiral] .sd-modes .ad-overlay[aria-checked=true] i {background:#216379;}
-.sd[data-admiral] .sd-modes .ad-overlay[aria-checked=true] i::before {background:#93efff;transform:translateX(10px);}
-.sd[data-admiral] .sd-modes .vb-open::after {display:none;}
-.sd[data-admiral] .sd-modes button:focus-visible {outline:1px solid var(--cyan)}
-.sd[data-admiral] .sd-kicker .sd-mark {background:#ffd799}
-.sd[data-admiral] .sd-ruler .vs-scale::after {display:none;}
-.sd[data-vessel][data-admiral] .sd-zoom .sd-perspectives .sd-ruler button.ad-step {
+/* The two independent overlays share a single camera on Vessel and Admiral. */
+.sd[data-vessel] .sd-modes .ad-home {color:#ffd799;background:#3e3022;border:1px solid #ffc96d54;}
+.sd[data-vessel] .sd-modes button.ad-home:not(.sd-expand) svg {display:block;fill:#ffd799;}
+.sd[data-vessel] .sd-modes .ad-overlay {color:#a7bacd;gap:7px;}
+.sd[data-vessel] .sd-modes .ad-overlay[aria-checked=true] {color:var(--cyan);background:#102637;}
+.sd[data-vessel] .sd-modes .ad-overlay i {width:23px;height:13px;border-radius:12px;background:#344457;padding:2px;}
+.sd[data-vessel] .sd-modes .ad-overlay i::before {content:"";display:block;width:9px;height:9px;border-radius:50%;background:#a7bacd;}
+.sd[data-vessel] .sd-modes .ad-overlay[aria-checked=true] i {background:#216379;}
+.sd[data-vessel] .sd-modes .ad-overlay[aria-checked=true] i::before {background:#93efff;transform:translateX(10px);}
+.sd[data-vessel] .sd-modes .vb-open::after {display:none;}
+.sd[data-vessel] .sd-modes button:focus-visible {outline:1px solid var(--cyan)}
+.sd[data-vessel] .sd-kicker .sd-mark {background:#ffd799}
+.sd[data-vessel] .sd-ruler .vs-scale::after {display:none;}
+.sd[data-vessel] .sd-zoom .sd-perspectives .sd-ruler button.ad-step {
   width:94px;min-width:94px;flex:0 0 94px;display:grid;justify-items:start;gap:1px;text-align:left;
   min-height:32px;padding:2px 6px;font:500 10px/1.2 var(--font-mono);background:#183448;color:#e3f7ff;
 }
-.sd[data-admiral] .sd-ruler .ad-step em {display:flex;align-items:center;gap:4px;}
-.sd[data-admiral] .sd-ruler .ad-step:hover {background:#23506c;}
-.sd[data-admiral] .sd-ruler .ad-step:focus-visible {outline:1px solid var(--cyan);}
-.sd[data-admiral] .sd-ruler .vs-scale {min-width:0;}
-.sd[data-admiral] .sd-ruler .ad-step svg {display:block;}
+.sd[data-vessel] .sd-ruler .ad-step em {display:flex;align-items:center;gap:4px;}
+.sd[data-vessel] .sd-ruler .ad-step:hover {background:#23506c;}
+.sd[data-vessel] .sd-ruler .ad-step:focus-visible {outline:1px solid var(--cyan);}
+.sd[data-vessel] .sd-ruler .vs-scale {min-width:0;}
+.sd[data-vessel] .sd-ruler .ad-step svg {display:block;}
 @media (max-width:950px) {
-  .sd[data-admiral] .sd-modes button.ad-overlay {gap:4px;}
+  .sd[data-vessel] .sd-modes button.ad-overlay {gap:4px;}
 }
 @media (max-width:580px), (min-width:951px) and (max-width:1140px), (max-height:600px) {
-  .sd[data-admiral] .sd-modes .ad-home span {display:none;}
-  .sd[data-admiral] .sd-modes button.ad-overlay {gap:3px;padding-inline:4px;}
-  .sd[data-admiral] .sd-modes .ad-overlay i {width:8px;height:8px;padding:0;}
-  .sd[data-admiral] .sd-modes .ad-overlay i::before {width:8px;height:8px;}
-  .sd[data-admiral] .sd-modes .ad-overlay[aria-checked=true] i::before {transform:none;box-shadow:0 0 7px #7ceeff99}
+  .sd[data-vessel] .sd-modes .ad-home span {display:none;}
+  .sd[data-vessel] .sd-modes button.ad-overlay {gap:3px;padding-inline:4px;}
+  .sd[data-vessel] .sd-modes .ad-overlay i {width:8px;height:8px;padding:0;}
+  .sd[data-vessel] .sd-modes .ad-overlay i::before {width:8px;height:8px;}
+  .sd[data-vessel] .sd-modes .ad-overlay[aria-checked=true] i::before {transform:none;box-shadow:0 0 7px #7ceeff99}
 }
 @media (max-width:450px) {
-  .sd[data-admiral] .sd-modes .ad-nav-long {display:none}
-  .sd[data-admiral] .sd-modes .sd-jobs span {display:none;}
-  .sd[data-admiral] .sd-modes button.sd-jobs svg {display:block;}
+  .sd[data-vessel] .sd-modes .ad-nav-long {display:none}
+  .sd[data-vessel] .sd-modes .sd-jobs span {display:none;}
+  .sd[data-vessel] .sd-modes button.sd-jobs svg {display:block;}
 }
 @media (max-width:370px) {
-  .sd[data-admiral] .sd-modes .ad-overlay i {display:none;}
-  .sd[data-admiral] .sd-modes button.ad-overlay {padding-inline:2px;}
+  .sd[data-vessel] .sd-modes .ad-overlay i {display:none;}
+  .sd[data-vessel] .sd-modes button.ad-overlay {padding-inline:2px;}
+}
+.sd[data-vessel]:not([data-admiral]) .ad-home {color:#8eecff;background:#18384b;border-color:#76dbfc47}
+.sd[data-vessel]:not([data-admiral]) .sd-modes button.ad-home svg {fill:#8eecff}
+.sd .sd-id[hidden],.sd[data-observing] :is(.sd-console,.sd-open) {display:none}
+.sd[data-observing] {--bottom:0px}
+.sd[data-observing] .sd-zoom {bottom:var(--pad)}
+.sd[data-observing] .sd-modes .ad-home {background:transparent}
+.sd .sd-flight-deck .vf-entry {min-height:42px;padding:0 10px;justify-content:start;font-size:14px}
+@media(min-width:951px) and (min-height:601px) {
+  /* Open up the middle of short, wide displays between the corner readouts. */
+  .sd[data-vessel][data-navigation]:not([data-following],[data-focus],[data-surface],[data-route-lens],[data-dynamics]):is([data-folded],:not([data-plan])) .sd-window .sd-scope {
+    top:52px;height:calc(100% - 88px);
+  }
+  .sd[data-vessel][data-navigation]:is([data-folded],:not([data-plan])) .so-frame {top:8px}
+}
+.sd .sd-zoom .vf-orbits {color:#92eaff;background:#173248;}
+.sd .vf-entry {color:#8eedff;display:flex;align-items:center;justify-content:center;gap:6px;flex:auto;font:540 12px var(--font-sans);border-radius:8px;text-decoration:none}
+.sd .vf-entry:hover {background:#143649}
+.sd .vf-fleet {grid-template-columns:auto 1fr auto;align-items:center;gap:16px;font:500 12px var(--font-mono);padding-inline:6px}
+.sd .vf-fleet select {font:inherit;background:#0d2032;color:var(--cyan);border:none;cursor:pointer;width:100%}
+.sd .vf-fleet small {display:block}
+@media (max-width:620px) {
+  .sd .so-frame:has(.vf-picker) {gap:3px}
+  .sd .so-frame:has(.vf-picker) :is(label,button) {padding-inline:5px;font-size:11px;gap:3px}
+  .sd .so-frame:has(.vf-picker) label svg:first-child {display:none}
+  .sd .vf-entry {font-size:11px}
+  .sd[data-vessel] .sd-zoom > .vf-orbits {width:27px}
 }

@@ -3,6 +3,7 @@ import { atWorld, type Site } from '~/engine/outposts/catalog';
 import { miningBerth, shiftAt, shiftSeconds, shiftViews, workboats, type ShiftView } from '~/engine/mining-shift';
 import { beltSite } from '~/lib/flight/ship-belt';
 import { extractionRate, type Survey, type Mining } from '~/lib/flight/ship-mining';
+import { inspectionLabel, inspectionViews } from '~/engine/fleet-inspection';
 import { arsenal, isArmed, portTiming, portsFor, salvoDuration } from '~/engine/fleet-arsenal';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
@@ -14,7 +15,6 @@ import type { Wing } from '~/lib/flight/aurora/grid';
 import {
   driveCount,
   type FieldTest,
-  details,
   fleetFor,
   fighters,
   isFighter,
@@ -176,24 +176,11 @@ export function StationInspector(props: {
     setPlaying(!playing());
     props.wake();
   }
-  const views = createMemo<readonly Detail[]>(() =>
-    base()
-      ? ['Hull', 'Section', 'Battery', 'Bays', 'Scale']
-      : battery()
-        ? [...details.slice(0, 3), 'Weapons', 'Scale']
-        : details,
-  );
-  function label(key: Detail) {
-    if (key === 'Weapons') return 'Weapons';
-    if (base()) return { Hull: 'Rock', Section: 'Cutaway', Battery: 'Docks', Bays: 'Falcons', Scale: 'Scale' }[key];
-    if (aircraft()) return { Hull: 'Hull', Section: '', Battery: 'Cockpit', Bays: 'Drives', Scale: 'Lineup' }[key];
-    if (key === 'Battery' && capital()?.hull === 'wayfarer') return 'Cranes';
-    if (key === 'Battery' && capital()?.hull === 'vigil') return 'Array';
-    if (key === 'Battery' && capital()?.hull === 'scout') return 'Crew pod';
-    if (key === 'Bays' && capital()?.hull === 'scout') return 'Generators';
-    if (key === 'Bays' && capital()?.hull === 'defender') return 'Drives';
-    return key;
-  }
+  const views = createMemo(() => {
+    const ship = capital();
+    return ship ? inspectionViews(ship) : [];
+  });
+  const label = (key: Detail) => inspectionLabel(capital()!, key);
   function fitWing(type: Wing) {
     if (props.secured && props.wing !== type) props.equip(type);
     else props.sortie();

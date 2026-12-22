@@ -132,7 +132,11 @@ export function ZoomRuler(props: {
               props.zoom(inward ? 'in' : 'out', event.repeat);
             }
           }}
-          onInput={(event) => props.seek(event.currentTarget.valueAsNumber)}
+          onInput={(event) =>
+            props.seek(
+              step().landmarks?.[event.currentTarget.valueAsNumber]?.index ?? event.currentTarget.valueAsNumber,
+            )
+          }
         />
       </span>
     </div>

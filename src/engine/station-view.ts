@@ -12,7 +12,7 @@ import { hasModule } from './facilities';
 import { mammothGeometry, binGeometry } from './mining-vessels';
 import { isFighter, type OrbitalContact, type Detail, type FieldTest } from './capitals';
 import { inspectionPose, lineupMetresPerUnit, makeCapital } from './capital-model';
-import type { DeckStatus } from './ship-ports';
+import type { ModelSky } from './ship-ports';
 import { shipOrbit } from './ship-transit';
 import { planet } from './ship-worlds';
 import { createSky } from './sky';
@@ -59,7 +59,7 @@ export function stationView(
   canvas: HTMLCanvasElement,
   read: () => {
     port: OrbitalContact;
-    status: DeckStatus;
+    status: ModelSky;
     detail: Detail;
     berth: Berth;
     approach: number;

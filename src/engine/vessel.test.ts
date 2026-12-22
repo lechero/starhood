@@ -6,7 +6,20 @@ import { planCourse } from '../lib/flight/navigation';
 import { Navigation } from './guidance';
 import { OrbitalPorts } from './ship-ports';
 import { orbitReach, orbitZoom, SOLAR_MAX, SOLAR_MIN, TACTICAL_MAX } from './ship-zoom';
-import { admiralLens, smartFit, vesselLens, vesselPosition, vesselStep, vesselStops } from './vessel-zoom';
+import { capitals, fleetPositions } from './capitals';
+import { fleetObserver } from './fleet-observer';
+import { localHost, orbitScale } from './ship-local';
+import { subtract } from '../lib/flight/propagator';
+import {
+  admiralLens,
+  landmarks,
+  stepToLandmark,
+  smartFit,
+  vesselLens,
+  vesselPosition,
+  vesselStep,
+  vesselStops,
+} from './vessel-zoom';
 import { vesselFlight } from './vessel-flight';
 
 const orbit = { stations: 26000, system: 505000, limit: 2e9 };
@@ -102,6 +115,57 @@ it('skips out-of-reach station fits and stays centred on Aurora until the host f
   expect(admiralLens(fit.index, small, 450)).toMatchObject({ mode: 'navigation', distance: 1 });
   expect(smartFit(fit.index, small, 450).name).toBe('System');
   expect(smartFit(vesselPosition('navigation', 2, small), small, 450).name).toBe('Inner planets');
+});
+
+it('visits the exact station view in either direction at every local system', () => {
+  const flight = new FlightSimulation(sol, 'earth', J2000);
+  const nav = new Navigation(flight, () => {}, false);
+  const status = new OrbitalPorts(J2000).snapshot(nav.snapshot());
+  for (const { body } of status.bodies) {
+    const scale = orbitScale(status, body.id);
+    const distance = status.orbitFor(body.id).radius;
+    const points = landmarks(scale, distance);
+    for (let i = 1; i < points.length; i++) {
+      const before = points[i - 1].index;
+      const after = points[i].index;
+      expect(stepToLandmark(points, before, 1)).toBe(after);
+      expect(stepToLandmark(points, after, -1)).toBe(before);
+    }
+    const stop = points.find((p) => p.name === 'Stations')!;
+    expect(admiralLens(stop.index, scale, distance)).toMatchObject({
+      mode: 'navigation',
+      distance: 1,
+      following: false,
+    });
+    expect(landmarks(scale, scale.stations + 1).some((p) => p.name === 'Stations')).toBe(false);
+  }
+});
+
+it('observes moving fleet hulls at their mapped fixes without moving the flagship', () => {
+  const flight = new FlightSimulation(sol, 'earth', J2000);
+  const nav = new Navigation(flight, () => {}, false);
+  const ports = new OrbitalPorts(J2000);
+  for (const t of [0, 5000]) {
+    flight.clock.elapsed = t;
+    flight.sync();
+    const status = ports.snapshot(nav.snapshot());
+    const ring = status.orbitFor('earth');
+    const before = [...status.state.position];
+    for (const ship of capitals) {
+      const fix = fleetPositions(status, ring).find((p) => p.ship.hull === ship.hull)!;
+      const contact = fleetObserver(status, ship)!;
+      expect(localHost(contact.status, '')).toBe(ship.id);
+      const offset = subtract(contact.status.state.position, ring.position);
+      const velocity = subtract(contact.status.state.velocity, ring.velocity);
+      for (let i = 0; i < 3; i++) expect(offset[i]).toBeCloseTo(fix.offset[i], 5);
+      expect(Math.hypot(...velocity)).toBeCloseTo(ring.speed / Math.sqrt(ship.orbit), 6);
+      expect(contact.altitude).toBeCloseTo(ship.orbit * ring.radius - ring.host.radiusKm, 5);
+      expect(contact.status.local).toBeNull();
+      expect(contact.status.course).toBeNull();
+    }
+    expect(status.state.position).toEqual(before);
+    expect(status.local).toBeTruthy();
+  }
 });
 
 it('shows orbital track while moored, and counts the remaining burn through braking and capture', () => {

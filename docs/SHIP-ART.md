@@ -78,7 +78,9 @@ The clock shows local flight seconds at every speed. A full fighter sequence tak
 
 Select **Vessel** from the Starhood menu on the bridge. It opens at the ship with the same locally saved Aurora flight and the destination list folded. Use **In Reach** to expand the list.
 
-The zoom ruler, wheel, pinch and **+** and **−** cover the range from a close hull inspection through Tactical, Navigation and Solar. The mode buttons move the same camera. **Tactical** opens on the 3D formation around Aurora and **Ranges** fits the wider sensor envelopes. **Navigation**, **Course** and **Solar** use the bridge’s orbit controls and zoom ruler. A Navigation centre selected in the orbit menu stays fixed until you zoom inside its station ring or out to Solar. **Top down**, **Angled**, **Side** and **Chase** change the camera orientation. Dragging takes over from Chase.
+The wheel and pinch move continuously from the hull to the outer planets. Use **+**, **−** or the slider for named stops, or **Smart zoom** for the next major scale. Zooming out past Sensors reaches **Stations** when Aurora is near a world. The orbit button beside the zoom controls frames the station ring directly. Use **Top down**, **Angled**, **Side** or **Chase** to change perspective. Dragging takes over from Chase.
+
+**Tactical** toggles contacts, equipment ranges and combat tracks. **Navigation** toggles course and orbit information. The two overlays work independently. Click an orbital ship or its callsign on the ring, or choose it from **Fleet**, to follow its motion in the main view. The camera reads the same position, attitude and velocity as its orbital track. The saved flight stays with Aurora. Choose **Aurora** to return.
 
 **Tracks** controls the local direction line and the plotted flight path. At hull scale, the chevrons point along Aurora’s velocity in the displayed frame. A ship docked at Meridian Yard travels with the yard around Earth, so its Earth track can show motion even when its speed relative to the yard is zero. Select the track or **Trip Δv left** to compare reference frames and inspect the burn profile over the scene. The remaining Δv includes braking. The destination reading fits the course and, while viewing Course, opens the arrival docking controls.
 
@@ -90,11 +92,17 @@ Use the wheel, pinch, slider or **+** and **−** for continuous zoom. **Smart z
 
 **Tactical** shows contact markers, range rings and battle tracks. **Navigation** shows the route, orbital paths and destinations. Use either switch independently, both together or neither. Both switches leave the camera and battle clock alone. **Battle** opens the same exercise described below.
 
+### Inspecting models on `/encyclopedia`
+
+Open **Encyclopedia** from the main menu, the flight deck or a followed ship. Search by name, class, world or faction and filter by category. On phones, tap **Browse** to open the index. Each selection has its own link, such as `/encyclopedia?object=avendahl`. Use **Follow in Vessel** on a ship in orbit to switch to its flight camera.
+
+Drag to orbit and use the wheel, pinch or zoom controls to inspect a model. Ships have detail views, scale comparisons and weapon playback where fitted. Stations include approach previews for each berth. The catalog is independent of the live voyage. Docking assignments, hangar refits and other orders remain on the bridge.
+
 ### Fighting in 3D on `/vessel`
 
 Select **Battle** to add the engagement to the current 3D scene. The exercise starts at Aurora’s location with the wing selected on the bridge. Disable both raiders or survive for 2 minutes 30 seconds. Vigil and the fighters fight alongside you. Exercise time, damage and stores are separate from your saved voyage.
 
-Combat continues at the selected battle speed through sensor ranges, Navigation, Course and Solar, even when the voyage clock is stopped. The **Battle** button shows elapsed time, a manual pause or the result. A lost contact never pulls you out of an orbital view. Select **Battle** or **Tactical** to return to the fight. **Ship** follows Aurora. To hold the exercise, pause it or hide the layer with **Battle** or Esc in local space. The engagement stays in memory until a restart, a flight reset or a page reload. The older orbital **Battle Map** is available on `/ship`.
+Combat continues at the selected battle speed through sensor ranges, Navigation, Course and Solar, even when the voyage clock is stopped. The **Battle** button shows elapsed time, a manual pause or the result. A lost contact never pulls you out of an orbital view. Select **Battle** to return to the fight. **Aurora** follows the flagship. To hold the exercise, pause it or hide the layer with **Battle** or Esc in local space. The engagement stays in memory until a restart, a flight reset or a page reload. The older orbital **Battle Map** is available on `/ship`.
 
 In Navigation, Course, Solar and at long sensor ranges, look for the coral brackets around Aurora. The **Battle tracks** label connects that position to a magnified view of the contacts with its own kilometre scale. It uses the current camera angle. Tap a symbol or callsign to follow it in 3D without changing Aurora’s target. For overlapping tracks, open **Battle tracks** and filter by ships, fighters or ordnance. Turning off **Tracks** keeps the location and contact list available.
 

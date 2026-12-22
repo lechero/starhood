@@ -251,6 +251,7 @@ export function stopLabel(mode: ZoomMode, distance: number, overview: number, sc
 }
 
 export type ZoomSelection = {
+  landmarks?: import('./vessel-zoom').Landmark[];
   nextFit?: { name: string; index: number };
   count: number;
   index: number;
