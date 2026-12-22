@@ -98,7 +98,8 @@ export function karuzaraRock() {
   const sites = [14, 31, 51, 74].flatMap((row) =>
     Array.from({ length: 8 }, (_, i) => outer[row][((i + 0.5) * columns) / 8]),
   );
-  return { sites, crown: crown.geometry(), keel: keel.geometry(), lip: lip.geometry() };
+  // The finished skin is returned too, for anything laid along the surface.
+  return { sites, grid: outer, crown: crown.geometry(), keel: keel.geometry(), lip: lip.geometry() };
 }
 
 // Mineral veins and fractured strata in object space. Combine face and

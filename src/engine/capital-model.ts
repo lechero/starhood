@@ -25,6 +25,7 @@ import { fleetRange } from './fleet-range';
 import { frigateGeometry } from './frigates';
 import { canonGeometry } from './canon-hulls';
 import { isArmed } from './fleet-arsenal';
+import { kitMaterial } from './station-kit';
 
 export const lineupMetresPerUnit = modelMetres.falcon / 400;
 
@@ -92,7 +93,8 @@ export function makeCapital(ship: Capital, dot: Texture) {
   const skin = auroraMaterial();
   const frigate = ship.hull === 'vigil' || ship.hull === 'wayfarer';
   const geometry = hullGeometry(ship.hull);
-  const body = geometry ? new Mesh(geometry, skin) : undefined;
+  // The frigates are kit-built, with window bands the hull material cannot light.
+  const body = geometry ? new Mesh(geometry, frigate ? kitMaterial(3, 0.55) : skin) : undefined;
   if (body) {
     body.name = ship.kind;
     root.add(body);

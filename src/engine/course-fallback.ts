@@ -105,7 +105,8 @@ export function courseFallback(wake: () => void) {
         if (station !== facilityKey(port)) {
           station = facilityKey(port);
           stationImage.clearRect(-128, -128, 256, 256);
-          const geometry = stationGeometry(port);
+          // A quarter of the triangles is plenty for a baked thumbnail.
+          const geometry = stationGeometry(port, false, true, 0.5);
           drawMesh(stationImage, geometry, new Quaternion().setFromEuler(new Euler(-0.65, 0.18, -0.36)), 125);
           geometry.dispose();
         }
