@@ -53,6 +53,10 @@ import {
   tacticalZoom,
   SOLAR_FIT,
 } from './ship-zoom';
+import { engagementRange, formationBlend, sceneUnitsPerMetre, vesselFraming } from './vessel-framing';
+import { battleFleet, chaseBearing, type BattleLayer } from './vessel-battle-view';
+import { battleOverlay } from './vessel-battle-overlay';
+import { ramp } from './aurora/flight-physics';
 import { vesselTrack } from './vessel-track';
 import { vesselLens, vesselPosition, vesselStep, vesselStops } from './vessel-zoom';
 import { routeExtent } from './ship-tracks';
@@ -76,7 +80,7 @@ import {
   type WeaponView,
   type Watch,
 } from './aurora/flight-camera';
-import type { Flights } from './aurora/sortie';
+import { securedFlights, type Flights } from './aurora/sortie';
 import { illuminate } from './aurora/power-lights';
 import type { Distribution } from '../lib/flight/aurora/grid';
 import { makeAurora } from './aurora';
@@ -195,7 +199,12 @@ export function shipView(
   let perspective: ShipPerspective = 'free';
   let rotation = 0;
   let chaseYaw = 0;
+  let chaseTilt = 1.08;
+  let fitEngagement = false;
+  let formationBearing = NaN;
+  let chasePitch = 1.08;
   function setPerspective(value: ShipPerspective) {
+    fitEngagement = false;
     perspective = value;
     reportPerspective(value);
     rotation = input.rotationGeneration;
@@ -205,7 +214,8 @@ export function shipView(
     if (value === 'side') input.turnTo(heading, Math.PI / 2);
     if (value === 'chase') {
       chaseYaw = heading;
-      input.turnTo(heading - Math.PI / 2, 1.08);
+      chasePitch = chaseTilt;
+      input.turnTo(heading - Math.PI / 2, chasePitch);
     }
     wake();
   }
@@ -237,6 +247,7 @@ export function shipView(
     });
   }
   function cancelZoom() {
+    fitEngagement = false;
     zoomControl.reset();
     reportZoomHint();
   }
@@ -272,6 +283,7 @@ export function shipView(
     return unified && mode !== 'cinematic' && !surfaceId && !!orbitalScale;
   }
   function seekVessel(position: number) {
+    fitEngagement = false;
     const pose = vesselLens(
       position,
       zoomMode() === 'navigation' ? orbitalScale : undefined,
@@ -287,6 +299,9 @@ export function shipView(
       following = pose.following;
       moveLens(zoomMode(), pose.distance);
     } else input.zoomTo(pose.distance);
+    // Commit slider input before the next animation frame. A mode change
+    // also updates the bound range element during this microtask.
+    updateRuler(zoomMode());
     wake();
   }
   function requestZoom(delta: number, fresh: boolean, discrete: boolean) {
@@ -356,7 +371,7 @@ export function shipView(
       {
         ship: 1,
         cinematic: cinema.distance,
-        tactical: TACTICAL_FIT,
+        tactical: unified ? 4 : TACTICAL_FIT,
         navigation: LOCAL_RING,
         solar: SOLAR_FIT,
       }[next];
@@ -417,6 +432,8 @@ export function shipView(
   const aurora = makeAurora(dot);
   const { ship, engines, craft, drill } = aurora;
   const history = flightTracks(dot);
+  let combat: ReturnType<typeof battleFleet> | undefined;
+  const frameVessel = unified ? vesselFraming() : undefined;
   const tangent = unified ? vesselTrack() : undefined;
   if (tangent) scene.add(tangent.line);
   ship.add(history.root);
@@ -678,6 +695,21 @@ export function shipView(
       stationReturn = undefined;
       input.zoomTo(target);
     },
+    frameBattle(wide: boolean) {
+      const next = wide ? 'tactical' : 'ship';
+      if (mode !== next) {
+        switchCamera(next);
+        changeCamera(next);
+      }
+      inspectingBays = autoFrame = false;
+      fitDistance(wide ? 10 : 1);
+      if (wide) {
+        setPerspective('top');
+        fitEngagement = true;
+        formationBearing = NaN;
+      }
+      wake();
+    },
     tacticalOverview() {
       if (mode !== 'tactical') return;
       setPerspective('top');
@@ -734,6 +766,7 @@ export function shipView(
         interior?: InteriorFrame;
         course?: CourseFrame;
         vesselTarget?: CourseTarget;
+        battle?: BattleLayer;
       },
     ) {
       const { linear, orbits, labels, watch } = layers;
@@ -743,6 +776,8 @@ export function shipView(
       if (canvas.width !== Math.floor(w * pixelRatio) || canvas.height !== Math.floor(h * pixelRatio))
         renderer.setSize(w, h, false);
       if (layers.interior) return layers.interior(renderer, dt, reduced.matches);
+      const battle = unified && layers.battle;
+      if (combat) combat.root.visible = false;
       chartTarget = layers.vesselTarget;
       if (layers.course) {
         hits = [];
@@ -750,11 +785,18 @@ export function shipView(
         return false;
       }
       heading = s.heading;
+      chaseTilt = 1.08;
+      if (battle && cameraMode === 'ship') {
+        ship.quaternion.copy(s.motion.pose);
+        const bearing = chaseBearing(battle, ship);
+        heading = bearing.yaw;
+        chaseTilt = Math.PI / 2 + bearing.pitch - 0.16;
+      }
       const berth = s.local;
       const dock = berth?.dock ?? 'arm-a';
       const mooring = berth && dockPose(berth.port, dock);
       const previousFit = dockFit;
-      dockFit = s.motion.dockFit;
+      dockFit = s.motion.dockFit * (battle ? 1 - ramp(battle.game.time, 0, 9) : 1);
       if (berth) {
         const [x, y, z] = berth.towardBody;
         dockAzimuth = Math.atan2(y, x) - 2.1;
@@ -818,11 +860,21 @@ export function shipView(
         switchCamera(next, true);
         changeCamera(next);
       }
+      if (fitEngagement && battle && next === 'tactical') {
+        const bearing = s.heading - (frame.clientWidth < frame.clientHeight ? Math.PI / 2 : 0);
+        if (bearing !== formationBearing) {
+          input.turnTo(bearing, 0);
+          formationBearing = bearing;
+        }
+        const radius = engagementRange(battle, frame.clientWidth, frame.clientHeight);
+        if (Math.abs(radius - input.requestedDistance) > 0.1) input.zoomTo(radius);
+      }
       if (next !== 'cinematic' && !surfaceId) {
         if (rotation !== input.rotationGeneration) setPerspective('free');
-        if (perspective === 'chase' && chaseYaw !== heading) {
+        if (perspective === 'chase' && (chaseYaw !== heading || chasePitch !== chaseTilt)) {
           chaseYaw = heading;
-          input.turnTo(heading - Math.PI / 2, 1.08);
+          chasePitch = chaseTilt;
+          input.turnTo(heading - Math.PI / 2, chasePitch);
         }
       }
       const moving = input.update(reduced.matches ? 10 : dt);
@@ -849,8 +901,12 @@ export function shipView(
       const { tactical: proximity, navigation: chartWeight, solar: solarWeight } = motion;
       const km = next === 'tactical' || following ? displayed : tacticalDistance;
       const formation = tacticalZoom(km);
+      // Keep local metre-scale contacts in the orbit scene through the
+      // engagement. At sensor ranges they resolve into Aurora's marker.
+      if (unified) formation.blend = formationBlend(km);
       const tacticalWeight = proximity - chartWeight;
       const blend = chartWeight + tacticalWeight * formation.blend;
+      const engagement = battle && blend < 1 && next !== 'cinematic' ? battle : undefined;
       reportFormation(next === 'tactical' && formation.blend < 0.5);
       // The normalized shares preserve a logarithmic dolly even when a
       // shortcut skips levels or the pilot reverses before settling.
@@ -941,14 +997,15 @@ export function shipView(
       const capture = dockFit * (1 - blend);
       ship.quaternion.copy(s.motion.pose);
       illuminate(aurora.hull.material, layers.systems);
-      craft.update(layers.flights, 1 - blend, layers.systems.wing);
-      const exterior = !watch && next === 'ship' && !layers.exercise && !layers.strike && !inspectingBays && !blend;
+      craft.update(engagement ? securedFlights : layers.flights, 1 - blend, layers.systems.wing);
+      const exterior =
+        !engagement && !watch && next === 'ship' && !layers.exercise && !layers.strike && !inspectingBays && !blend;
       const wide = watch?.shot === 'Deck' || watch?.shot === 'Wide';
       history.update(layers.flights, layers.systems.wing, wide ? watch.craft : exterior ? 'formation' : undefined);
       drill.update(layers.exercise?.play, dockFit > 0, layers.strike?.play);
       const shieldMoving = aurora.shields.update(
         layers.systems.shield,
-        layers.shield && blend < 0.25 && !watch && !layers.exercise,
+        !engagement && layers.shield && blend < 0.25 && !watch && !layers.exercise,
         layers.strike?.play,
         dt,
         reduced.matches,
@@ -1020,10 +1077,12 @@ export function shipView(
         h,
       );
       const focal = (h * camera.projectionMatrix.elements[5]) / 2;
-      if (proximityScale > 0) {
+      const localRig =
+        frameVessel && !watch && !layers.exercise && !layers.strike && !inspectingBays && !film && blend < 1;
+      const shipEdge = mixScale(fit * SHIP_MAX, stationFit(yardSize) * berthZoom(SHIP_MAX, yardSize), dockFit * tilt);
+      if (proximityScale > 0 && !localRig) {
         const dialSize = bearingDial(scope.clientWidth, scope.clientHeight, azimuth, polar).radius;
         const size = Math.max(0.78 * dial.radius, dialSize * (0.87 - 0.08 * dockFit));
-        const shipEdge = mixScale(fit * SHIP_MAX, stationFit(yardSize) * berthZoom(SHIP_MAX, yardSize), dockFit * tilt);
         const entry = Math.max(shipEdge, (focal * (236 / 360) * 0.8) / size);
         const limit = (focal * (236 / 360)) / dial.shipSize;
         r = mixScale(r, mixScale(entry, limit, formation.pullback), proximityScale);
@@ -1074,11 +1133,37 @@ export function shipView(
         trackingCraft = weaponCamera(camera, ship.quaternion, layers.exercise, w, h, reduced.matches ? 10 : dt);
       if (layers.strike)
         trackingCraft = shieldCamera(camera, ship.quaternion, layers.strike, w, h, reduced.matches ? 10 : dt);
+      const framing =
+        localRig && frameVessel
+          ? frameVessel(camera, ship, {
+              dt: reduced.matches ? 1 : dt,
+              radius: r,
+              shipEdge,
+              zoom: distance,
+              fit,
+              km,
+              proximity: proximityScale,
+              blend,
+              focal,
+              span: Math.min(fw, fh),
+              battle: engagement,
+            })
+          : undefined;
+      if (engagement) {
+        if (!combat) {
+          combat = battleFleet(dot);
+          ship.add(combat.root);
+        }
+        combat.update(engagement.game);
+        combat.root.visible = true;
+      }
       sky.group.position.copy(camera.position);
       sky.setOpacity((layers.stars ? 1 - 0.48 * blend : blend * 0.52) + 0.32 * chartWeight);
       tangent?.update(
         s,
-        layers.tracks && !watch && !layers.exercise && !layers.strike && !layers.vectors ? (1 - blend) * (1 - film) : 0,
+        layers.tracks && !engagement && !watch && !layers.exercise && !layers.strike && !layers.vectors
+          ? (1 - blend) * (1 - film)
+          : 0,
         camera.position,
       );
       grid.visible = layers.grid && blend < 1;
@@ -1099,7 +1184,7 @@ export function shipView(
         const scale =
           perspective.scale *
           (1 - blend) *
-          (1 - proximity * 0.48) *
+          (unified ? 1 : 1 - proximity * 0.48) *
           (1 - smooth(Math.max(0, Math.min(1, (berth.range - 4) / 2996))));
         const unit = 1 / (360 * metresPerUnit);
         station.mesh.scale.setScalar(scale * unit);
@@ -1119,6 +1204,18 @@ export function shipView(
           position.addScaledVector(direction, perspective.gap * unit);
         }
       }
+      if (framing && station.mesh.visible) {
+        if (engagement) {
+          // Keep the yard at the launch point as Aurora leaves it in the exercise.
+          const { origin, flag } = engagement.game;
+          station.mesh.position.addScaledVector(
+            from.fromArray(origin).sub(to.fromArray(flag.position)).applyQuaternion(ship.quaternion),
+            sceneUnitsPerMetre,
+          );
+        }
+        station.mesh.position.multiplyScalar(framing.scale);
+        station.mesh.scale.multiplyScalar(framing.scale);
+      }
       fleet.update(
         local,
         camera,
@@ -1136,8 +1233,22 @@ export function shipView(
       scope.style.opacity = String(vectors ? 1 : opacity);
       beacon.style.opacity = String(1 - smooth(Math.min(1, blend * 3)));
       hits = [];
-      const ctx = opacity > 0 || vectors ? scopeContext(scope, pixelRatio) : null;
-      if (ctx && opacity > 0) {
+      const plot = engagement && framing && combat && blend < 0.5;
+      const ctx = opacity > 0 || vectors || plot ? scopeContext(scope, pixelRatio) : null;
+      if (ctx && plot && combat && engagement && framing) {
+        scope.style.opacity = '1';
+        hits = battleOverlay(
+          ctx,
+          camera,
+          canvas,
+          scope,
+          combat.root,
+          engagement.game,
+          engagement.focus,
+          layers.tracks,
+          framing.overview,
+        );
+      } else if (ctx && opacity > 0) {
         const overlays = chartOverlays();
         ctx.save();
         if (vectors) ctx.globalAlpha = opacity;
@@ -1340,6 +1451,7 @@ export function shipView(
       renderer.render(scene, camera);
       return (
         traffic ||
+        framing?.moving ||
         shieldMoving ||
         trackingCraft ||
         moving ||
@@ -1361,6 +1473,7 @@ export function shipView(
       fleet.dispose();
       jets.dispose();
       history.dispose();
+      combat?.dispose();
       tangent?.dispose();
       aurora.dispose();
       grid.material.dispose();

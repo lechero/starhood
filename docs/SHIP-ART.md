@@ -78,9 +78,21 @@ The clock shows local flight seconds at every speed. A full fighter sequence tak
 
 Select **Vessel** from the Starhood menu on the bridge. It opens at the ship with the same locally saved Aurora flight and the destination list folded. Use **In Reach** to expand the list.
 
-The zoom ruler, wheel, pinch and **+** and **−** cover the range from a close hull inspection through Tactical, Navigation and Solar. The named buttons jump to those scales. A Navigation centre selected in the orbit menu stays fixed until you zoom inside its station ring or out to Solar. **Top down**, **Angled**, **Side** and **Chase** change the camera orientation. Dragging takes over from Chase.
+The zoom ruler, wheel, pinch and **+** and **−** cover the range from a close hull inspection through Tactical, Navigation and Solar. The mode buttons move the same camera. **Tactical** opens on the 3D formation around Aurora and **Ranges** fits the wider sensor envelopes. **Navigation**, **Course** and **Solar** use the bridge’s orbit controls and zoom ruler. A Navigation centre selected in the orbit menu stays fixed until you zoom inside its station ring or out to Solar. **Top down**, **Angled**, **Side** and **Chase** change the camera orientation. Dragging takes over from Chase.
 
 **Tracks** controls the local direction line and the plotted flight path. At hull scale, the chevrons point along Aurora’s velocity in the displayed frame. A ship docked at Meridian Yard travels with the yard around Earth, so its Earth track can show motion even when its speed relative to the yard is zero. Select the track or **Trip Δv left** to compare reference frames and inspect the burn profile over the scene. The remaining Δv includes braking. The destination reading fits the course and, while viewing Course, opens the arrival docking controls.
+
+### Fighting in 3D on `/vessel`
+
+Select **Battle** to add the engagement to the current 3D scene. The exercise starts at Aurora’s location with the wing selected on the bridge. Disable both raiders or survive for 2 minutes 30 seconds. Vigil and the fighters fight alongside you. Exercise time, damage and stores are separate from your saved voyage.
+
+Zooming out to sensor ranges, Navigation, Course or Solar holds the engagement. Select **Battle** or **Tactical** to return to the same contacts. **Ship** follows Aurora. Hide the layer with **Battle** or Esc while in local space. The engagement stays in memory until a restart, a flight reset or a page reload. The older orbital **Battle Map** is available on `/ship`.
+
+Pick **Aurora target** to change the next firing order while keeping your camera on the action. **Missile** and **Torpedo** launch against that contact. Rounds already in flight keep their original targets. **Fighter** sends a reinforcement and **Evade** starts a four-second burn that interrupts enemy tracking. Aurora’s point defence fires automatically.
+
+Use **Tactical** (T) to frame the engagement or zoom with the wheel, pinch or **+** and **−**. Solid tracks show past positions and dashed lines project current velocity. Tap a label or use **Contacts** to follow a ship, fighter, missile or torpedo on either side. Selecting a hostile craft also targets it. The launch shortcut follows your newest launch. Select the contact name above the orders or press F to close in. **Chase** looks along a ship’s bow, a fighter’s flight path or a round’s line to its target. When a contact disappears, the camera pulls back to Tactical.
+
+The view starts at 1× and supports pause and speeds from 0.25× through 12×. Motion uses 60 steps per simulated second in a common local free-fall frame. Each launch inherits its carrier’s velocity. Thrust spends the unit’s remaining Δv and the unit coasts when its drive cuts out. The models retain their metre scales at every zoom. Small contacts get pickable symbols. Impacts use swept hit envelopes, while fighter guns and point defence resolve instantly.
 
 ### Following a course
 

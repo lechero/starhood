@@ -30,6 +30,7 @@ import { assignment, posting, type Offer } from '~/lib/flight/ship-jobs';
 import { JobBoard } from './JobBoard';
 import { TrafficPanel } from './TrafficPanel';
 import { BattleMap } from './BattleMap';
+import { createBattleControls, VesselBattlePanel } from './VesselBattle';
 import { type Hub, localHub, manifest, rescued } from '~/lib/flight/ship-traffic';
 import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
@@ -247,7 +248,31 @@ export function ShipDeck(props: { unified?: boolean }) {
   const [jobsAt, setJobsAt] = createSignal<Port>();
   const [trafficTime, setTrafficTime] = createSignal(Date.now());
   const [showTraffic, setShowTraffic] = createSignal(true);
-  const [battle, setBattle] = createSignal(false);
+  const [battleMap, setBattleMap] = createSignal(false);
+  const encounter = createBattleControls(
+    wake,
+    (wide) => view?.frameBattle(wide),
+    () => plant().wing,
+  );
+  const engaged = () => encounter.enabled() && (mode() === 'ship' || (tactical() && formation()));
+  function toggleBattle() {
+    setOpen(false);
+    setDetailsOpen(false);
+    setPanel(false);
+    if (engaged()) {
+      view?.cancelZoom();
+      encounter.hide();
+    } else {
+      setDynamics(false);
+      encounter.show();
+      if (mode() !== 'ship') view?.frameBattle(true);
+    }
+    canvas.focus({ preventScroll: true });
+  }
+  function tacticalMode() {
+    if (encounter.enabled()) view?.frameBattle(true);
+    else camera('tactical');
+  }
   const hub = createMemo(() => localHub(snapshot()?.orbit?.host.id ?? ''));
   const ledger = createMemo(() => snapshot()?.jobs);
   const mission = createMemo(() => ledger() && assignment(ledger()!));
@@ -553,6 +578,7 @@ export function ShipDeck(props: { unified?: boolean }) {
   const [surface, setSurface] = createSignal(false);
   const [host, setHost] = createSignal('');
   const centerLabel = () => {
+    if (engaged()) return tactical() ? 'Fit engagement' : 'Follow selected contact';
     if (routeLens()) return 'Fit course';
     if (tactical()) return 'Tactical overview';
     if (surface()) return 'Fit globe';
@@ -560,6 +586,7 @@ export function ShipDeck(props: { unified?: boolean }) {
     return solar() ? 'Fit inner planets' : 'Recenter ship';
   };
   function recenter() {
+    if (engaged()) return tactical() ? tacticalMode() : encounter.refocus();
     if (routeLens()) return focusRoute('Route');
     if (tactical()) {
       setLinear(false);
@@ -571,6 +598,7 @@ export function ShipDeck(props: { unified?: boolean }) {
   const consoleClock = () => speedView() || courseView();
   const speedView = () => mode() === 'speed';
   const canShowDynamics = () =>
+    !engaged() &&
     !consoleClock() &&
     !routeLens() &&
     !focused() &&
@@ -917,12 +945,15 @@ export function ShipDeck(props: { unified?: boolean }) {
       if (checkpoint) commitFreight();
       else setTraffic(session.fleet);
     }
-    const chart = !battle() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
+    const fighting = engaged() && !interiorFrame && !instrument() && !jobsAt() && !systemsOpen();
+    const engagement = encounter.tick(time, dt, fighting);
+    const chart = !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
     const moving =
       active !== 'speed' &&
-      !battle() &&
+      !battleMap() &&
       view?.render(current, facility() && interiorFrame ? frameSeconds : dt, active === 'course' ? 'ship' : active, {
         course: chart?.frame,
+        battle: engagement,
         vesselTarget: routeLens() ? vesselTarget() : undefined,
         host: host(),
         surface: surface(),
@@ -956,6 +987,7 @@ export function ShipDeck(props: { unified?: boolean }) {
       (play && !play.paused && play.time < drillDuration) ||
       flying ||
       runningShuttle ||
+      (fighting && encounter.running()) ||
       chart?.moving ||
       moving ||
       current.previewPlaying ||
@@ -1036,6 +1068,7 @@ export function ShipDeck(props: { unified?: boolean }) {
     wake();
   }
   function pickContact(id: string) {
+    if (id.startsWith('battle/')) return encounter.focus(Number(id.slice(7)));
     if (routeLens() && id === 'aurora') return focusRoute('Aurora');
     if (id === 'distress') return showCall();
     if (id === 'freighter') return incoming();
@@ -1202,6 +1235,7 @@ export function ShipDeck(props: { unified?: boolean }) {
     if (!fresh) return;
     session.nav.stopWorker();
     session = fresh;
+    encounter.reset();
     setJobsAt(undefined);
     setTraffic(session.fleet);
     setRates([1, 1]);
@@ -1337,7 +1371,7 @@ export function ShipDeck(props: { unified?: boolean }) {
     const key = (event: KeyboardEvent) => {
       if (
         instrument() ||
-        battle() ||
+        battleMap() ||
         jobsAt() ||
         exchangeOpen() ||
         systemsOpen() ||
@@ -1351,6 +1385,23 @@ export function ShipDeck(props: { unified?: boolean }) {
         strike()
       )
         return;
+      if (engaged() && !focused()) {
+        if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+        const el = event.target instanceof HTMLElement ? event.target : undefined;
+        if (event.code === 'Escape') {
+          if (encounter.drawer()) encounter.open(undefined);
+          else toggleBattle();
+          return;
+        }
+        if (el?.closest('input,select,textarea')) return;
+        if (event.code === 'KeyT') tacticalMode();
+        else if (event.code === 'KeyF') encounter.refocus();
+        else if (event.code === 'Space' && !el?.closest('button,a')) {
+          event.preventDefault();
+          encounter.toggle();
+        }
+        return;
+      }
       if (
         (event.code === 'KeyF' || (event.code === 'KeyD' && canShowDynamics())) &&
         !event.repeat &&
@@ -1429,9 +1480,11 @@ export function ShipDeck(props: { unified?: boolean }) {
     <main
       class="sd"
       data-vessel={!!props.unified}
+      data-battle={engaged()}
       data-route-lens={routeLens()}
       aria-label={props.unified ? 'Vessel flight deck' : 'Ship flight deck'}
       onPointerDown={(event) => {
+        if (encounter.drawer() && !event.target.closest('.vb-drawer,.vb-list,.vb-target')) encounter.open(undefined);
         if (
           panel() &&
           !(panel() === 'assist' && event.target === canvas) &&
@@ -1462,16 +1515,19 @@ export function ShipDeck(props: { unified?: boolean }) {
       data-following={following()}
       data-rendezvous={inspecting()}
     >
-      <Show when={battle() && snapshot()}>
+      <Show when={engaged() && snapshot()}>
+        <VesselBattlePanel controls={encounter} tactical={tactical()} close={toggleBattle} />
+      </Show>
+      <Show when={!props.unified && battleMap() && snapshot()}>
         <BattleMap
           status={s()}
           traffic={{ exchange: traffic().exchange, now: trafficTime(), assigned: assignedCall() !== undefined }}
           close={() => {
-            setBattle(false);
+            setBattleMap(false);
             wake();
           }}
           inspect={(id) => {
-            setBattle(false);
+            setBattleMap(false);
             pickContact(id);
             wake();
           }}
@@ -1682,7 +1738,14 @@ export function ShipDeck(props: { unified?: boolean }) {
         />
       </Show>
       <Show when={snapshot() && instrument()}>
-        <VelocityPanel close={() => setInstrument(undefined)}>{speedInstrument()}</VelocityPanel>
+        <VelocityPanel
+          close={() => {
+            setInstrument(undefined);
+            wake();
+          }}
+        >
+          {speedInstrument()}
+        </VelocityPanel>
       </Show>
       <Show when={saveError()}>
         <p role="alert" class="sd-save-error">
@@ -1759,10 +1822,14 @@ export function ShipDeck(props: { unified?: boolean }) {
             />
           </Show>
         </Show>
-        <Show when={snapshot() && tactical() && formation()}>
+        <Show when={snapshot() && !engaged() && tactical() && formation()}>
           <NavigationTelemetry status={s()} />
         </Show>
-        <Show when={snapshot() && ((tactical() && formation()) || (mode() === 'ship' && (parked() || docked())))}>
+        <Show
+          when={
+            snapshot() && !engaged() && ((tactical() && formation()) || (mode() === 'ship' && (parked() || docked())))
+          }
+        >
           <StationOrbit status={s()} />
         </Show>
         <Show when={snapshot() && tactical() && !formation()}>
@@ -1813,6 +1880,7 @@ export function ShipDeck(props: { unified?: boolean }) {
           class="sd-beacon"
           hidden={
             !snapshot() ||
+            engaged() ||
             tactical() ||
             courseView() ||
             routeLens() ||
@@ -1968,14 +2036,14 @@ export function ShipDeck(props: { unified?: boolean }) {
             <button
               data-next={zoomHint()?.destination === 'Ship'}
               aria-pressed={mode() === 'ship' || cinematic() ? 'true' : 'false'}
-              onClick={() => camera('ship')}
+              onClick={() => (encounter.enabled() ? encounter.home() : camera('ship'))}
             >
               <Glyph name="ship" size={16} /> Ship
             </button>
             <button
               data-next={zoomHint()?.destination === 'Tactical'}
               aria-pressed={tactical() ? 'true' : 'false'}
-              onClick={() => camera('tactical')}
+              onClick={tacticalMode}
             >
               <Glyph name="radar" size={16} /> Tactical
             </button>
@@ -2021,6 +2089,20 @@ export function ShipDeck(props: { unified?: boolean }) {
           >
             <Glyph name="route" size={16} /> <span>Course</span>
           </button>
+          <Show when={props.unified && !fallback()}>
+            <button
+              class="vb-open"
+              aria-pressed={engaged() ? 'true' : 'false'}
+              aria-label="Battle"
+              data-held={encounter.enabled() && !engaged()}
+              title={
+                engaged() ? 'Hide battle' : encounter.enabled() ? 'Return to held battle' : 'Show battle in this view'
+              }
+              onClick={toggleBattle}
+            >
+              <Glyph name="focus" size={16} /> <span>Battle</span>
+            </button>
+          </Show>
           <button
             class="sd-jobs"
             aria-label="Station job board"
@@ -2069,7 +2151,7 @@ export function ShipDeck(props: { unified?: boolean }) {
             />
           </Show>
         </Show>
-        <Show when={!consoleClock()}>
+        <Show when={!engaged() && !consoleClock()}>
           <FlightTime
             status={s()}
             preview={preview()}
@@ -2199,7 +2281,7 @@ export function ShipDeck(props: { unified?: boolean }) {
                 </button>
               </div>
             </Show>
-            <Show when={!overhead()}>
+            <Show when={!engaged() && !overhead()}>
               <Show when={mode() === 'ship'}>
                 <button class="sd-range-button sd-interiors" onClick={() => board({ level: 'stack' })}>
                   <Glyph name="layers" size={16} /> Decks
@@ -2400,7 +2482,7 @@ export function ShipDeck(props: { unified?: boolean }) {
               </Show>
             </Show>
             <Show when={!cinematic() && !surface()}>
-              <Show when={props.unified}>
+              <Show when={props.unified && !engaged()}>
                 <VesselInstruments
                   status={s()}
                   tracks={tracks()}
@@ -2414,6 +2496,16 @@ export function ShipDeck(props: { unified?: boolean }) {
                   range={targetRange()}
                   docking={routeLens()}
                 />
+              </Show>
+              <Show when={engaged()}>
+                <button
+                  aria-pressed={tracks() ? 'true' : 'false'}
+                  class="vb-tracks"
+                  title="History and velocity"
+                  onClick={toggleTracks}
+                >
+                  <Glyph name="route" size={15} /> Tracks
+                </button>
               </Show>
               <div class="sd-perspectives" role="group" aria-label="Camera perspective">
                 <Show when={scale()}>
@@ -2467,22 +2559,24 @@ export function ShipDeck(props: { unified?: boolean }) {
                 />
               </Show>
             </Show>
-            <Show when={tactical()}>
-              <button
-                class="bm-open"
-                aria-label="Battle Map"
-                aria-haspopup="dialog"
-                title="Battle Map · 3D orbital grid and engagement drill"
-                onClick={() => {
-                  setPanel(false);
-                  setOpen(false);
-                  view?.cancelZoom();
-                  setBattle(true);
-                }}
-              >
-                <Glyph name="layers" size={16} />
-                Battle<span> Map</span>
-              </button>
+            <Show when={tactical() && !engaged()}>
+              <Show when={!props.unified}>
+                <button
+                  class="bm-open"
+                  aria-label="Battle Map"
+                  aria-haspopup="dialog"
+                  title="Battle Map · 3D orbital grid and engagement drill"
+                  onClick={() => {
+                    setPanel(false);
+                    setOpen(false);
+                    view?.cancelZoom();
+                    setBattleMap(true);
+                  }}
+                >
+                  <Glyph name="layers" size={16} />
+                  Battle<span> Map</span>
+                </button>
+              </Show>
               <Show when={!formation()}>
                 <button
                   class="sn-formation"
@@ -2953,7 +3047,10 @@ export function ShipDeck(props: { unified?: boolean }) {
               plot={jobCourse}
               fly={jobFlight}
               mine={jobMine}
-              close={() => setJobsAt(undefined)}
+              close={() => {
+                setJobsAt(undefined);
+                wake();
+              }}
             />
           )}
         </Show>
