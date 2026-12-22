@@ -1,7 +1,7 @@
 import { AU_KM } from '../lib/astro/constants';
 import { PD_RANGE } from '../lib/flight/defense';
 import { PULSE_RANGE } from '../lib/flight/sensors';
-import { HULL_RANGE, TACTICAL_MAX } from './ship-tactical';
+import { HULL_RANGE, TACTICAL_MAX, rings } from './ship-tactical';
 import {
   BELT_FIT,
   SHIP_MAX,
@@ -17,19 +17,20 @@ import {
 } from './ship-zoom';
 
 type Zone = 'ship' | 'tactical' | 'navigation' | 'solar';
+export const ADMIRAL_FORMATION = 4;
 type Level = { name: string; zone: Zone; range: string };
-export type AdmiralScale = { levels: Level[]; position: number; range: string };
+export type AdmiralScale = { levels: Level[]; position: number; current: Level };
 
 function rangeText(span: number) {
   if (span < 1) return (1 / (span * SHIP_MAX)).toFixed(2) + '×';
   if (span >= 0.0999 * AU_KM) return (span / AU_KM).toFixed(2) + ' AU';
-  return span.toLocaleString('en-US', { maximumFractionDigits: span < 10 ? 1 : 0 }) + ' km';
+  return span.toLocaleString('en-US', { maximumFractionDigits: span <= 32 ? 1 : 0 }) + ' km';
 }
 
 // Each useful framing gets the same amount of gesture travel. Interpolate
 // logarithmically *inside* a level so small movements still give fine control.
 // Hull magnification meets the kilometre scale at the edge of the ship lens.
-export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: number, battle = false) {
+export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: number, engagementKm = 0) {
   const levels: Level[] = [];
   const spans: number[] = [];
   function add(name: string, zone: Zone, span: number) {
@@ -38,8 +39,8 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
   }
   add('Hull', 'ship', 0.5 / SHIP_MAX);
   add('Ship', 'ship', 1 / SHIP_MAX);
-  add('Formation', 'tactical', 4);
-  if (battle) add('Engagement', 'tactical', 32);
+  if (engagementKm !== ADMIRAL_FORMATION) add('Formation', 'tactical', ADMIRAL_FORMATION);
+  if (engagementKm) add('Engagement', 'tactical', engagementKm);
   const local = Math.max(orbit.stations, hostDistance);
   if (local > HULL_RANGE * 1.25) add('Traffic', 'tactical', HULL_RANGE);
   if (local > PD_RANGE * 1.25) add('Point defense', 'tactical', PD_RANGE);
@@ -57,7 +58,10 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
   function nextFit(position: number) {
     const index = levels.findIndex(
       (level, i) =>
-        i > position + 0.01 && level.name !== 'Traffic' && level.name !== 'Engagement' && level.name !== 'Belt',
+        i > position + 0.01 &&
+        level.name !== 'Traffic' &&
+        !(engagementKm && level.name === 'Formation') &&
+        level.name !== 'Belt',
     );
     return index < 0 ? { name: 'Flagship', index: 1 } : { name: levels[index].name, index };
   }
@@ -70,7 +74,23 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
   }
   function read(mode: ZoomMode, distance: number): AdmiralScale {
     const span = mode === 'ship' ? distance / SHIP_MAX : mode === 'navigation' ? orbitReach(orbit, distance) : distance;
-    return { levels, position: stopPosition(spans, span), range: rangeText(span) };
+    const position = stopPosition(spans, span);
+    const zone = mode === 'transfer' ? 'navigation' : mode === 'surface' || mode === 'cinematic' ? 'ship' : mode;
+    const match = levels[position];
+    // The range panel can frame an equipment ring between two stops, or
+    // show it at a distance normally occupied by a planetary chart.
+    if (match?.zone === zone) return { levels, position, current: match };
+    const name =
+      zone === 'tactical'
+        ? (rings.find((r) => r.km === span)?.short ?? 'Tactical')
+        : zone === 'ship'
+          ? 'Ship'
+          : zone === 'solar'
+            ? 'Solar'
+            : mode === 'transfer'
+              ? 'Transfer'
+              : 'Orbit';
+    return { levels, position, current: { name, zone, range: rangeText(span) } };
   }
   function lens(position: number, distanceToHost: number) {
     const span = distanceAt(spans, position);
@@ -89,8 +109,8 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
     PULSE_RANGE * 1.25,
     routeKm / 1.35,
   ];
-  function needsUpdate(distance: number, inBattle: boolean) {
-    return battle !== inBattle || boundaries.some((km) => hostDistance <= km !== distance <= km);
+  function needsUpdate(distance: number, battleKm: number) {
+    return engagementKm !== battleKm || boundaries.some((km) => hostDistance <= km !== distance <= km);
   }
   return { levels, read, lens, needsUpdate, nextFit, frameIndex };
 }

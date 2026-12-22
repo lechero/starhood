@@ -1,4 +1,4 @@
-import { For } from 'solid-js';
+import { For, createMemo } from 'solid-js';
 import type { AdmiralScale } from '~/engine/admiral-zoom';
 import { Glyph } from '~/components/ui/icons';
 import './admiral-ruler.css';
@@ -11,20 +11,28 @@ export function AdmiralRuler(props: {
   step: (direction: 'in' | 'out', repeat: boolean) => void;
 }) {
   const scale = () => props.scale;
+  const bands = createMemo(() => {
+    const counts = { ship: 0, tactical: 0, navigation: 0, solar: 0 };
+    for (const level of scale().levels) counts[level.zone]++;
+    return counts;
+  });
   const max = () => scale().levels.length - 1;
-  const index = () => Math.round(scale().position);
-  const level = () => scale().levels[index()];
+  const index = () => scale().position;
+  const level = () => scale().current;
   const percent = (n: number) => (100 * n) / max() + '%';
   return (
     <div class="sd-ruler ad-ruler" data-zone={level().zone}>
       <label class="ad-reading" title="Choose a zoom level">
         <b>{level().name}</b>
-        <em>{scale().range}</em>
+        <em>{level().range}</em>
         <Glyph name="down" size={13} />
         <select aria-label="Zoom level" onChange={(event) => props.seek(Number(event.currentTarget.value))}>
+          <option value="" disabled hidden selected={level() !== scale().levels[index()]}>
+            {level().name} · {level().range}
+          </option>
           <For each={scale().levels} keyed={false}>
             {(item, i) => (
-              <option selected={i === index()} value={String(i)}>
+              <option selected={item() === level()} value={String(i)}>
                 {item().name} · {item().range}
               </option>
             )}
@@ -52,7 +60,7 @@ export function AdmiralRuler(props: {
           max={max()}
           step="1"
           value={scale().position}
-          aria-valuetext={level().name + ' · ' + scale().range}
+          aria-valuetext={level().name + ' · ' + level().range}
           onKeyDown={(event) => {
             const inward = event.key === 'ArrowLeft' || event.key === 'ArrowDown';
             if (inward || event.key === 'ArrowRight' || event.key === 'ArrowUp') {
@@ -63,9 +71,18 @@ export function AdmiralRuler(props: {
           onInput={(event) => props.seek(event.currentTarget.valueAsNumber)}
         />
         <div class="ad-captions" aria-hidden="true">
-          <b>Ship</b>
-          <b>Orbit</b>
-          <b>Sol</b>
+          <b data-zone="ship" style={{ flex: bands().ship }}>
+            Ship
+          </b>
+          <b data-zone="tactical" style={{ flex: bands().tactical }}>
+            Tac
+          </b>
+          <b data-zone="navigation" style={{ flex: bands().navigation }} hidden={!bands().navigation}>
+            Nav
+          </b>
+          <b data-zone="solar" style={{ flex: bands().solar }}>
+            Sol
+          </b>
         </div>
       </div>
     </div>

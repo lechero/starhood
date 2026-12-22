@@ -268,7 +268,7 @@ export function shipView(
         count: reading.levels.length,
         index: nearest,
         exact,
-        label: reading.levels[nearest].name,
+        label: reading.current.name,
       });
       return;
     }
@@ -346,6 +346,7 @@ export function shipView(
       following = pose.following;
       moveLens(zoomMode(), pose.distance);
     } else input.zoomTo(pose.distance);
+    if (scaleFits?.levels[position]?.name === 'Engagement') fitEngagement = true;
     // Commit slider input before the next animation frame. A mode change
     // also updates the bound range element during this microtask.
     updateRuler(zoomMode());
@@ -957,13 +958,14 @@ export function shipView(
         if (changedCourse) remembered.delete('navigation');
         if (changedCourse && cameraMode === 'navigation' && (layers.rendezvous || chartTarget)) fitRequested = true;
       }
+      const engagementKm = admiral && battle ? engagementRange(battle, frame.clientWidth, frame.clientHeight) : 0;
       if (unified) {
         const host = s.orbitFor(center);
         const distance = delta.fromArray(s.state.position).distanceTo(origin.fromArray(host.position));
         // A moving ship can enter or leave a local fit without any camera input.
         if (admiral) {
-          if (!scaleFits || scaleFits.needsUpdate(distance, !!battle)) {
-            scaleFits = admiralZoom(orbitalScale, distance, routeKm, !!battle);
+          if (!scaleFits || scaleFits.needsUpdate(distance, engagementKm)) {
+            scaleFits = admiralZoom(orbitalScale, distance, routeKm, engagementKm);
             rulerDistance = 0;
           }
         } else if (
@@ -1023,7 +1025,7 @@ export function shipView(
           input.turnTo(bearing, 0);
           formationBearing = bearing;
         }
-        const radius = engagementRange(battle, frame.clientWidth, frame.clientHeight);
+        const radius = engagementKm || engagementRange(battle, frame.clientWidth, frame.clientHeight);
         if (Math.abs(radius - input.requestedDistance) > 0.1) input.zoomTo(radius);
       }
       if (next !== 'cinematic' && !surfaceId) {
@@ -1487,8 +1489,9 @@ export function shipView(
               navigationInk,
             );
           }
-          if (rangeWeight > 0 && !tacticalInk && flightTracks) courseTrack(ctx, s, dial);
-          if (rangeWeight > 0 && tacticalInk) {
+          const showScope = tacticalInk || (admiral && following && navigationInk);
+          if (rangeWeight > 0 && !showScope && flightTracks) courseTrack(ctx, s, dial);
+          if (rangeWeight > 0 && showScope) {
             ctx.globalAlpha = formation.blend * (vectors ? opacity : 1);
             const markers = drawRangeScope(
               ctx,

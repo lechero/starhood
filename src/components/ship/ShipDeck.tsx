@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
+import { ADMIRAL_FORMATION } from '~/engine/admiral-zoom';
 import { AdmiralRuler } from './AdmiralRuler';
 import { away, onDeck, podKg, durationOf, type TradeRoute } from '~/lib/flight/ship-freight';
 import {
@@ -286,7 +287,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const fit = scale()?.nextFit;
     if (!fit) return;
     if (fit.name === 'Flagship') return flagship();
-    if (fit.name === 'Formation' && encounter.enabled() && !observer()) return tacticalMode();
+    if ((fit.name === 'Formation' || fit.name === 'Engagement') && encounter.enabled() && !observer())
+      return tacticalMode();
     setPanel(false);
     setVesselTarget(undefined);
     view?.zoomStop(fit.index);
@@ -302,6 +304,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   const [linear, setLinear] = createSignal(false);
   const [perspective, setPerspective] = createSignal<ShipPerspective>('free');
+  const angles = [
+    { key: 'top', name: 'Top down', icon: 'radar' },
+    { key: 'angled', name: 'Angled', icon: 'layers' },
+    { key: 'side', name: 'Side', icon: 'panel' },
+    { key: 'chase', name: 'Chase', icon: 'ship' },
+  ] as const;
+  function orient(key: ShipPerspective) {
+    if (routeLens() && key === 'chase') focusRoute('Aurora');
+    view?.setPerspective(key);
+  }
   const [orbits, setOrbits] = createSignal(true);
   const [labels, setLabels] = createSignal(true);
   const [distantPorts, setDistantPorts] = createSignal(false);
@@ -2849,25 +2861,34 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                     </Show>
                   )}
                 </Show>
-                <For
-                  each={
-                    [
-                      { key: 'top', name: 'Top down', icon: 'radar' },
-                      { key: 'angled', name: 'Angled', icon: 'layers' },
-                      ...(props.unified ? ([{ key: 'side', name: 'Side', icon: 'panel' }] as const) : []),
-                      { key: 'chase', name: 'Chase', icon: 'ship' },
-                    ] as const
-                  }
-                >
+                <Show when={scale()?.admiral}>
+                  <label class="ad-angle" title="Camera perspective">
+                    <Glyph name={angles.find((angle) => angle.key === perspective())?.icon ?? 'radar'} size={16} />
+                    <Glyph name="down" size={11} />
+                    <select
+                      aria-label="Camera perspective"
+                      onChange={(event) => orient(event.currentTarget.value as ShipPerspective)}
+                    >
+                      <option value="free" selected={perspective() === 'free'}>
+                        Free orbit
+                      </option>
+                      <For each={angles}>
+                        {(angle) => (
+                          <option value={angle.key} selected={angle.key === perspective()}>
+                            {angle.name}
+                          </option>
+                        )}
+                      </For>
+                    </select>
+                  </label>
+                </Show>
+                <For each={props.unified ? angles : angles.filter((angle) => angle.key !== 'side')}>
                   {(preset) => (
                     <button
                       aria-label={preset.name}
                       title={preset.key === 'chase' ? 'Follow the bow until you drag' : preset.name}
                       aria-pressed={perspective() === preset.key ? 'true' : 'false'}
-                      onClick={() => {
-                        if (routeLens() && preset.key === 'chase') focusRoute('Aurora');
-                        view?.setPerspective(preset.key);
-                      }}
+                      onClick={() => orient(preset.key)}
                     >
                       <Glyph name={preset.icon} size={15} />
                       <span>{preset.name}</span>
@@ -2912,7 +2933,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   class="sn-formation"
                   title="Zoom to formation"
                   aria-label="Zoom to formation"
-                  onClick={() => view?.fitRange(props.admiral ? 4 : FORMATION_FIT)}
+                  onClick={() => view?.fitRange(props.admiral ? ADMIRAL_FORMATION : FORMATION_FIT)}
                 >
                   <Glyph name="ship" size={16} />
                 </button>
@@ -2985,7 +3006,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   </button>
                   <button
                     onClick={() => {
-                      view?.fitRange(FORMATION_FIT);
+                      view?.fitRange(props.admiral ? ADMIRAL_FORMATION : FORMATION_FIT);
                       setPanel(false);
                     }}
                   >
