@@ -134,6 +134,18 @@ export const capitals: Capital[] = [
   },
   {
     id: 'earth',
+    hull: 'battleship',
+    name: 'Takaran battleship',
+    faction: 'Takaran',
+    kind: 'Battleship',
+    role: 'Built around her guns. Ten twin turrets and 32 ball mounts ride on four armored wings, the spine and the keel.',
+    color: 0x5fb8f5,
+    span: canonFleet.battleship.metres,
+    orbit: 1.8,
+    phase: -2.2,
+  },
+  {
+    id: 'earth',
     hull: 'scout',
     name: 'FTL scout',
     faction: 'EDF',

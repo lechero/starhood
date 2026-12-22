@@ -1,6 +1,6 @@
 # Karuzara and the Earth support fleet
 
-The Defender, Intrepid, Takaran cruiser and FTL scout are covered in [CANON-FLEET.md](CANON-FLEET.md).
+The Defender, Intrepid, Takaran cruiser, Takaran battleship and FTL scout are covered in [CANON-FLEET.md](CANON-FLEET.md).
 
 Open **/ship → Flight deck → Karuzara**. The orbit map also has selectable markers for Karuzara, Vigil and Wayfarer. All three follow independent Earth orbits. They are inspection targets. The berths inside the rock show scale models and do not accept flight plans.
 
@@ -40,6 +40,7 @@ Choose **Weapons** on any armed ship in the fleet list. The FTL scout and Karuza
 | Ton-Emora | Sixteen rails firing around eight arms |
 | Defender and Intrepid | Two twin rail mounts at the waist |
 | Takaran cruiser | One twin plasma mount on the bow and two on the sponsons |
+| Takaran battleship | Six forward twin plasma turrets: spine, keel and both faces of each forward gun wing |
 
 The inspector demonstrates one selected battery per hull. Its timing, colors, weapons assignments and target lanes are Starhood simulation choices. It runs independently of Aurora’s live equipment grid. A shared table in `src/engine/fleet-arsenal.ts` sets the gun locations for the hull builders and the range.
 

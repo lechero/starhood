@@ -54,6 +54,9 @@ function symbol(hull: Hull) {
     b.loft(rings, hull === 'intrepid' ? 0xb9c3d3 : 0xe6eef9);
     if (hull === 'cruiser') for (const x of [5, -12]) b.box(x, 0, 0, x > 0 ? 5 : 3, 13.6, 5.4, 0x2c5cc4, 0.5);
     if (hull === 'avendahl') for (const x of [13.8, -16.3]) b.box(x, 0, 0, x > 0 ? 7.4 : 2.6, 14, 4.6, 0x2c5cc4, 0.5);
+    // Blue faces on the four gun wings.
+    if (hull === 'battleship')
+      for (const x of [11.7, -15.1]) for (const s of [-1, 1]) b.box(x, s * 7.6, 0, 7.4, 1.8, 2.6, 0x2c5cc4, 0.5);
     if (hull === 'scout') for (const x of [-3, -7.4, -11.8, -16]) b.box(x, 0, 5.4, 3, 3, 1, 0x79edff, 1);
     for (const s of [-1, 1]) b.box(-20, s * 3, 0.6, 1.6, 3.6, 2.6, 0x68eaff, 2);
   } else {

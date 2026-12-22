@@ -3,7 +3,7 @@
 const sheets = 'https://frontierssaga.com/wp-content/uploads/2014/01/';
 export const auroraMetres = 1477;
 
-export type CanonHull = 'defender' | 'intrepid' | 'cruiser' | 'scout' | 'avendahl';
+export type CanonHull = 'defender' | 'intrepid' | 'cruiser' | 'scout' | 'avendahl' | 'battleship';
 // Half beam, crown and keel in thousandths of the length, at 41 even
 // stations from the bow. Masts and gun barrels are left out.
 export type Station = [half: number, crown: number, keel: number];
@@ -274,6 +274,58 @@ export const canonFleet: Record<CanonHull, Sheet> = {
       [150, 120, -10],
       [87, 113, 47],
       [25, 106, 88],
+    ],
+  },
+  // Takaran battleship. Her sheet has no scale. 3,250 m is the midpoint, by
+  // ratio, between the cruiser and the capital ship. Her twin turrets then also
+  // fall between theirs in size.
+  battleship: {
+    source: sheets + 'Takaran-Battleship-forwebsite.jpg',
+    metres: 3250,
+    pixels: 648,
+    scale: 'inferred',
+    stations: [
+      [35, -2, -30],
+      [40, 7, -73],
+      [83, 18, -76],
+      [89, 20, -76],
+      [193, 59, -113],
+      [205, 69, -113],
+      [206, 70, -113],
+      [206, 72, -113],
+      [206, 73, -112],
+      [206, 75, -112],
+      [206, 76, -112],
+      [205, 78, -112],
+      [201, 81, -123],
+      [190, 81, -130],
+      [62, 83, -133],
+      [62, 90, -137],
+      [91, 90, -137],
+      [93, 88, -140],
+      [93, 97, -141],
+      [93, 106, -116],
+      [93, 106, -86],
+      [122, 106, -87],
+      [122, 118, -123],
+      [122, 129, -121],
+      [122, 138, -119],
+      [128, 140, -117],
+      [128, 140, -113],
+      [128, 140, -111],
+      [128, 140, -109],
+      [120, 140, -103],
+      [119, 140, -79],
+      [212, 145, -80],
+      [221, 145, -80],
+      [221, 145, -80],
+      [221, 145, -80],
+      [221, 145, -80],
+      [221, 145, -80],
+      [221, 145, -80],
+      [221, 145, -63],
+      [211, 125, 6],
+      [198, 49, 8],
     ],
   },
 };

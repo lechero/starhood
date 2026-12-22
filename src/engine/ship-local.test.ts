@@ -200,6 +200,7 @@ it('tracks the fleet contacts independently around Earth without taking a berth 
     'Defender',
     'Intrepid',
     'Takaran cruiser',
+    'Takaran battleship',
     'FTL scout',
   ]);
   expect(start.facilities).toHaveLength(15);
