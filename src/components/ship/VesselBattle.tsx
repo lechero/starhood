@@ -1,0 +1,416 @@
+import { For, Show, createSignal } from 'solid-js';
+import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
+import type { Wing } from '~/lib/flight/aurora/grid';
+import { VesselBattle, battleLimit, isRound, rangeTo, type Order, type Unit } from '~/engine/vessel-battle';
+import type { BattleLayer } from '~/engine/vessel-battle-view';
+import './vessel-battle.css';
+
+const orders = [
+  { action: 'Missiles', name: 'Missile', icon: 'rocket' },
+  { action: 'Torpedoes', name: 'Torpedo', icon: 'forward' },
+  { action: 'Wing', name: 'Fighter', icon: 'ship' },
+  { action: 'Evade', name: 'Evade', icon: 'evade' },
+] as const;
+const battleDistance = (m: number) =>
+  m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + ' km' : Math.round(m) + ' m';
+const clock = (time: number) =>
+  [Math.floor(time / 60), Math.floor(time % 60)].map((n) => String(n).padStart(2, '0')).join(':');
+const health = (unit: Unit) => Math.ceil((100 * unit.hp) / unit.maxHp);
+const glyph = (u: Unit): 'rocket' | 'station' | 'ship' =>
+  isRound(u) ? 'rocket' : u.kind === 'Ship' ? 'station' : 'ship';
+const callSign = (u: Unit) => (isRound(u) ? u.kind + ' ' + u.name : u.name);
+
+// Publish immutable readings at instrument speed. The 3D view uses every tick.
+function readings(game: VesselBattle, selection: number) {
+  const focus = game.get(selection) ?? game.flag;
+  const target = game.get(game.lock);
+  const to = game.get(focus.target);
+  return {
+    result: game.result,
+    time: game.time,
+    message: game.message,
+    health: health(game.flag),
+    raiders: game.targets.filter((u) => u.kind === 'Ship').length,
+    target: target && { id: target.id, name: target.name, hp: health(target), range: rangeTo(game.flag, target) },
+    ammo: { ...game.ammo },
+    ready: { ...game.ready },
+    focus: {
+      id: focus.id,
+      name: callSign(focus),
+      friendly: focus.friendly,
+      kind: focus.kind,
+      hp: isRound(focus) ? undefined : health(focus),
+      to: to && to.name + ' · ' + battleDistance(rangeTo(focus, to)),
+      load: focus.load,
+      dv: focus.deltaV,
+      speed: Math.hypot(...focus.velocity),
+    },
+    contacts: game.units.map((u) => ({
+      id: u.id,
+      name: callSign(u),
+      friendly: u.friendly,
+      icon: glyph(u),
+      kind: u.kind,
+      hp: isRound(u) ? undefined : health(u),
+      target: game.get(u.target)?.name,
+      range: rangeTo(game.flag, u),
+    })),
+  };
+}
+
+// The bridge owns the only frame loop. The camera can follow a contact
+// or look elsewhere without changing the simulation clock.
+export function createBattleControls(wake: () => void, frame: (wide: boolean) => void, wing: () => Wing) {
+  let game: VesselBattle | undefined;
+  let selected = 0,
+    published = 0;
+  const [enabled, enable] = createSignal(false);
+  const [data, setData] = createSignal<ReturnType<typeof readings>>();
+  const hud = () => data()!;
+  const [playing, run] = createSignal(false);
+  const running = () => enabled() && playing();
+  const status = () => {
+    const { result, time, health } = hud();
+    if (result) return health ? 'Won' : 'Lost';
+    return running() ? clock(time) : 'Paused';
+  };
+  const [speed, setSpeed] = createSignal(1);
+  const [drawer, open] = createSignal<'contacts' | 'target'>();
+  const [filter, setFilter] = createSignal('All');
+  const [launch, setLaunch] = createSignal<number>();
+
+  function publish() {
+    if (game) setData(readings(game, selected));
+    wake();
+  }
+  function toggle() {
+    if (!game || game.result) return;
+    run(!playing());
+    wake();
+  }
+  function focus(id: number, target = true) {
+    const unit = game?.get(id);
+    if (!unit || !game) return;
+    selected = id;
+    if (target && !unit.friendly && !isRound(unit)) game.selectTarget(id);
+    open(undefined);
+    frame(false);
+    publish();
+  }
+  function lock(id: number) {
+    game?.selectTarget(id);
+    open(undefined);
+    publish();
+  }
+  function start() {
+    game = new VesselBattle(wing());
+    selected = game.flag.id;
+    setLaunch(undefined);
+    open(undefined);
+    run(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+    publish();
+  }
+  function show() {
+    if (!game) start();
+    enable(true);
+    wake();
+  }
+  function hide() {
+    enable(false);
+    open(undefined);
+    wake();
+  }
+  function restart() {
+    start();
+    frame(false);
+  }
+  function order(action: Order) {
+    const unit = game?.order(action);
+    if (!unit) return;
+    if (unit !== game?.flag) setLaunch(unit.id);
+    publish();
+  }
+  function panel(mode: 'contacts' | 'target') {
+    setFilter('All');
+    open(drawer() === mode ? undefined : mode);
+  }
+  function tick(now: number, seconds: number, canReframe: boolean): BattleLayer | undefined {
+    if (!enabled() || !game) return;
+    if (running()) game.advance(seconds * speed());
+    let contact = game.get(selected);
+    if (!contact) {
+      contact = game.get(game.flag.id) ?? game.units[0] ?? game.flag;
+      selected = contact.id;
+      if (canReframe) frame(true);
+      publish();
+    }
+    if (game.result && running()) {
+      run(false);
+      open(undefined);
+      publish();
+    } else if (running() && now - published > 70) {
+      setData(readings(game, selected));
+      published = now;
+    }
+    return { game, focus: contact };
+  }
+  return {
+    enabled,
+    show,
+    hide,
+    tick,
+    running,
+    status,
+    toggle,
+    setSpeed,
+    speed,
+    hud,
+    drawer,
+    panel,
+    open,
+    filter,
+    setFilter,
+    launch,
+    focus,
+    lock,
+    order,
+    restart,
+    home: () => game && focus(game.flag.id),
+    refocus: () => focus(selected, false),
+    reset() {
+      hide();
+      game = undefined;
+      setData(undefined);
+    },
+  };
+}
+
+export function VesselBattlePanel(props: {
+  controls: ReturnType<typeof createBattleControls>;
+  tactical: boolean;
+  close: () => void;
+}) {
+  const actions = () => props.controls;
+  const hud = () => actions().hud();
+  const contact = (id: number) => hud().contacts.find((c) => c.id === id);
+  const lastLaunch = () =>
+    hud().contacts.find((c) => c.id === actions().launch() && (c.id !== hud().focus.id || props.tactical));
+  const ids = () =>
+    hud()
+      .contacts.filter((c) => {
+        if (actions().drawer() === 'target') return !c.friendly && !!c.hp;
+        if (actions().filter() === 'Ships') return c.kind === 'Ship';
+        if (actions().filter() === 'Fighters') return c.kind === 'Fighter';
+        if (actions().filter() === 'Ordnance') return !c.hp;
+        return true;
+      })
+      .map((c) => c.id);
+
+  return (
+    <section class="vb" aria-label="Battle controls">
+      <header class="vb-bar">
+        <div class="vb-clock">
+          <button
+            aria-label={actions().running() ? 'Pause battle' : 'Resume battle'}
+            disabled={!!hud().result}
+            onClick={() => actions().toggle()}
+          >
+            <Show when={actions().running()} fallback={<PlayIcon />}>
+              <PauseIcon />
+            </Show>
+          </button>
+          <time>{clock(hud().time)}</time>
+          <select
+            aria-label="Battle speed"
+            value={actions().speed()}
+            onChange={(e) => {
+              actions().setSpeed(Number(e.currentTarget.value));
+            }}
+          >
+            <For each={[0.25, 1, 2, 4, 12]}>{(rate) => <option value={rate}>{rate}×</option>}</For>
+          </select>
+        </div>
+
+        <div class="vb-objective">
+          <button onClick={() => actions().home()} aria-label="Return to Aurora">
+            <Glyph name="shield" size={16} /> Aurora <b>{hud().health}%</b>
+            <i>
+              <em style={{ width: hud().health + '%' }} />
+            </i>
+          </button>
+          <span>
+            {hud().raiders} raider{hud().raiders === 1 ? '' : 's'}
+          </span>
+        </div>
+        <button
+          class="vb-list"
+          aria-expanded={actions().drawer() === 'contacts' ? 'true' : 'false'}
+          disabled={!!hud().result}
+          onClick={() => actions().panel('contacts')}
+        >
+          <Glyph name="panel" size={15} />
+          Contacts <b>{hud().contacts.length}</b>
+        </button>
+        <button class="vb-reset" aria-label="Restart battle" title="Restart battle" onClick={() => actions().restart()}>
+          <Glyph name="reset" />
+        </button>
+        <button class="vb-exit" aria-label="Hide battle" title="Hide battle" onClick={() => props.close()}>
+          <Glyph name="close" />
+        </button>
+      </header>
+
+      <div class="vb-event">
+        <span>Hold {clock(Math.ceil(battleLimit - hud().time))}</span>
+        {hud().message}
+      </div>
+      <div class="vb-desk">
+        <div class="vb-info">
+          <button
+            class="vb-current"
+            data-side={hud().focus.friendly ? 'ally' : 'enemy'}
+            onClick={() => actions().refocus()}
+            title="Centre and follow"
+          >
+            <small>
+              {props.tactical ? 'Selected' : 'Following'} · {hud().focus.friendly ? 'Allied' : 'Hostile'}
+            </small>
+            <strong>
+              {hud().focus.name} <Glyph name="focus" size={15} />
+            </strong>
+          </button>
+          <div class="vb-readout">
+            <span>
+              <small>Speed</small>
+              {hud().focus.speed.toFixed(0)} m/s
+            </span>
+            <span>
+              <small>Thrust</small>
+              {hud().focus.load.toFixed(1)} g
+            </span>
+            <span>
+              <small>Δv left</small>
+              {Math.round(hud().focus.dv)} m/s
+            </span>
+          </div>
+          <Show when={hud().focus.to}>
+            <span class="vb-pursuit">
+              <Glyph name="focus" size={14} />
+              {hud().focus.to}
+            </span>
+          </Show>
+          <Show when={!actions().drawer() && lastLaunch()}>
+            {(unit) => (
+              <button class="vb-watch" onClick={() => actions().focus(unit().id)}>
+                <Glyph name="camera" size={15} />
+                Follow {unit().name}
+              </button>
+            )}
+          </Show>
+        </div>
+        <div class="vb-command">
+          <button
+            class="vb-target"
+            aria-label="Choose battle target"
+            aria-expanded={actions().drawer() === 'target' ? 'true' : 'false'}
+            disabled={!!hud().result}
+            onClick={() => actions().panel('target')}
+          >
+            <Glyph name="focus" size={19} />
+            <span>
+              <small>Aurora target</small>
+              {hud().target?.name ?? 'None'} <em>{hud().target?.hp ?? 0}%</em>
+            </span>
+            <span>{battleDistance(hud().target?.range ?? 0)}</span>
+            <Glyph name="down" size={15} />
+          </button>
+          <For each={orders}>
+            {(item) => {
+              const remaining = () => Math.max(0, hud().ready[item.action] - hud().time);
+              const left = () => hud().ammo[item.action];
+              return (
+                <button
+                  class="vb-order"
+                  aria-label={item.action === 'Evade' ? 'Evade' : 'Launch ' + item.name.toLowerCase()}
+                  disabled={!left() || !!hud().result || remaining() > 0}
+                  onClick={() => actions().order(item.action)}
+                >
+                  <Glyph name={item.icon} size={16} />
+                  <span>{item.name}</span>
+                  <b>{remaining() > 0 ? remaining().toFixed(1) + 's' : left()}</b>
+                </button>
+              );
+            }}
+          </For>
+        </div>
+      </div>
+      <Show when={actions().drawer()}>
+        <aside class="vb-drawer" aria-label={actions().drawer() === 'target' ? 'Select target' : 'Battle contacts'}>
+          <header>
+            <strong>{actions().drawer() === 'target' ? 'Choose target' : 'Follow contact'}</strong>
+            <button aria-label="Close contacts" onClick={() => actions().open(undefined)}>
+              <Glyph name="close" />
+            </button>
+          </header>
+          <Show when={actions().drawer() === 'contacts'}>
+            <div class="vb-buttons">
+              <For each={['All', 'Ships', 'Fighters', 'Ordnance']}>
+                {(name) => (
+                  <button
+                    aria-pressed={actions().filter() === name ? 'true' : 'false'}
+                    onClick={() => actions().setFilter(name)}
+                  >
+                    {name}
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
+          <div class="vb-rows">
+            <For each={ids()} fallback={<p>No active tracks</p>}>
+              {(id) => (
+                <Show when={contact(id)}>
+                  {(c) => (
+                    <button
+                      aria-label={(actions().drawer() === 'target' ? 'Target ' : 'Follow ') + c().name}
+                      aria-pressed={
+                        id === (actions().drawer() === 'target' ? hud().target?.id : hud().focus.id) ? 'true' : 'false'
+                      }
+                      data-side={c().friendly ? 'ally' : 'enemy'}
+                      onClick={() => {
+                        if (actions().drawer() === 'target') {
+                          actions().lock(id);
+                        } else actions().focus(id);
+                      }}
+                    >
+                      <Glyph name={c().icon} size={16} />
+                      <span>
+                        {c().name}
+                        <small>
+                          {c().friendly ? 'Allied' : 'Hostile'} · {c().target ? '→ ' + c().target : c().kind}
+                        </small>
+                      </span>
+                      <span>
+                        {battleDistance(c().range)}
+                        <small>{c().hp ? c().hp + '% hull' : 'In flight'}</small>
+                      </span>
+                    </button>
+                  )}
+                </Show>
+              )}
+            </For>
+          </div>
+        </aside>
+      </Show>
+      <Show when={hud().result}>
+        <section class="vb-result" role="status">
+          <small>Battle · {clock(hud().time)}</small>
+          <h2>{hud().result}</h2>
+          <div>
+            <button onClick={() => actions().restart()}>Restart battle</button>
+            <button onClick={() => props.close()}>Hide battle</button>
+          </div>
+        </section>
+      </Show>
+    </section>
+  );
+}

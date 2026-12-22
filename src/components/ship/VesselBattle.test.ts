@@ -1,0 +1,82 @@
+import { flush } from 'solid-js';
+import { afterEach, expect, it, vi } from 'vitest';
+import { createBattleControls } from './VesselBattle';
+
+function startBattle() {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const frame = vi.fn();
+  const battle = createBattleControls(
+    () => {},
+    frame,
+    () => 'eagle',
+  );
+  battle.show();
+  flush();
+  return { battle, frame };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('advances the same physics at the selected speed across local and orbital camera changes', () => {
+  const { battle } = startBattle();
+  const local = startBattle().battle;
+  battle.setSpeed(2);
+  local.setSpeed(2);
+  flush();
+  for (let i = 1; i <= 80; i++) {
+    battle.tick(i * 125, 0.125, i <= 4 || i > 76);
+    local.tick(i * 125, 0.125, true);
+    flush();
+    if (i === 40) {
+      expect(battle.running()).toBe(true);
+      expect(battle.status()).toBe('00:10');
+    }
+  }
+  expect(battle.hud()).toEqual(local.hud());
+  expect(battle.hud().time).toBe(20);
+});
+
+it('keeps the orbital camera in place when a followed missile expires and the battle ends', () => {
+  const { battle, frame } = startBattle();
+  battle.order('Missiles');
+  flush();
+  const shot = battle.launch()!;
+  battle.focus(shot);
+  flush();
+  frame.mockClear();
+  const layer = battle.tick(20000, 20, false)!;
+  flush();
+  expect(layer.game.get(shot)).toBeUndefined();
+  expect(layer.focus).toBe(layer.game.flag);
+  expect(battle.hud().focus.id).toBe(layer.game.flag.id);
+  battle.tick(151000, 131, false);
+  flush();
+  expect(frame).not.toHaveBeenCalled();
+  expect(battle.hud().result).toBeTruthy();
+  expect(battle.running()).toBe(false);
+  expect(battle.status()).toBe(battle.hud().health ? 'Won' : 'Lost');
+});
+
+it('keeps explicit pause and hide independent of zoom, and resumes without catch-up', () => {
+  const { battle } = startBattle();
+  battle.tick(1000, 1, true);
+  battle.toggle();
+  flush();
+  battle.tick(11000, 10, false);
+  battle.tick(12000, 1, true);
+  flush();
+  expect(battle.hud().time).toBe(1);
+  expect(battle.status()).toBe('Paused');
+  battle.toggle();
+  flush();
+  battle.tick(13000, 1, false);
+  battle.hide();
+  flush();
+  expect(battle.running()).toBe(false);
+  expect(battle.tick(18000, 5, true)).toBeUndefined();
+  battle.show();
+  flush();
+  battle.tick(19000, 1, false);
+  flush();
+  expect(battle.hud().time).toBe(3);
+});

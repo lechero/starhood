@@ -1,0 +1,110 @@
+import { AdditiveBlending, Group, Mesh, Sprite, SpriteMaterial, Vector3, type Texture } from 'three';
+import { makeCapital } from './capital-model';
+import { capitals, fighters } from './capitals';
+import { auroraMaterial } from './aurora/mesh';
+import { metresPerUnit } from './aurora/profile';
+import { roundGeometry } from './aurora/ordnance';
+import { ramp } from './aurora/flight-physics';
+import { isRound, type VesselBattle, type Unit, type BattleModel } from './vessel-battle';
+
+export interface BattleLayer {
+  game: VesselBattle;
+  focus: Unit;
+}
+
+// The ship is the origin of the flight scene. Express the local free-fall
+// coordinates in its keel frame. Aurora itself is already in that scene.
+export function battleFleet(dot: Texture) {
+  const root = new Group();
+  root.name = 'Local engagement';
+  root.scale.setScalar(1 / metresPerUnit);
+  const bodies = new Map<Unit, ReturnType<typeof instance>>();
+  const paint = auroraMaterial();
+  const dart = new Mesh(roundGeometry('Missiles'), paint);
+  const heavy = new Mesh(roundGeometry('Torpedoes'), paint);
+  for (const shape of [dart, heavy]) {
+    shape.scale.setScalar(metresPerUnit);
+    shape.rotation.y = Math.PI / 2;
+  }
+  const fleet = new Map<BattleModel, ReturnType<typeof makeCapital>>();
+  const halos = [0x69daff, 0xff8945].map(
+    (color) =>
+      new SpriteMaterial({
+        color,
+        map: dot,
+        blending: AdditiveBlending,
+        depthWrite: false,
+      }),
+  );
+  function instance(u: Unit) {
+    const root = new Group();
+    if (isRound(u)) root.add((u.model === 'Missiles' ? dart : heavy).clone());
+    else {
+      let template = fleet.get(u.model);
+      if (!template) {
+        const definition = [...capitals, ...fighters].find((c) => c.hull === u.model)!;
+        template = makeCapital(definition, dot);
+        template.root.scale.setScalar(template.metresPerModelUnit);
+        fleet.set(u.model, template);
+      }
+      root.add(template.root.clone());
+    }
+    const drive = new Sprite(halos[u.friendly ? 0 : 1]);
+    drive.position.set(-u.length / 2, 0, 0);
+    drive.scale.setScalar(u.length * (isRound(u) ? 0.94 : u.kind === 'Fighter' ? 0.7 : 0.14));
+    root.add(drive);
+    return { root, drive };
+  }
+
+  function update(game: VesselBattle) {
+    root.position.fromArray(game.flag.position).multiplyScalar(-1 / metresPerUnit);
+    for (const [unit, b] of bodies)
+      if (!game.units.includes(unit)) {
+        root.remove(b.root);
+        bodies.delete(unit);
+      }
+    for (const u of game.units) {
+      if (u === game.flag) continue;
+      let body = bodies.get(u);
+      if (!body) {
+        body = instance(u);
+        root.add(body.root);
+        bodies.set(u, body);
+      }
+      body.root.position.fromArray(u.position);
+      // During ejection use the moving tube's frame. A carrier's
+      // sideways momentum must not rotate a missile through its door.
+      const drift = game.get(u.launcher)?.velocity;
+      const relative = 1 - ramp(u.age, u.ignition, u.ignition + 0.65);
+      const [x, y, z] = drift ? u.velocity.map((v, i) => v - drift[i] * relative) : u.velocity;
+      const capital = u.kind === 'Ship';
+      const yaw = capital ? (u.friendly ? 0 : Math.PI) : Math.atan2(y, x);
+      const pitch = capital ? 0 : -Math.atan2(z, Math.hypot(x, y));
+      body.root.rotation.set(0, pitch, yaw, 'ZYX');
+      body.drive.visible = u.load > 0.01;
+    }
+  }
+
+  return {
+    root,
+    update,
+    dispose() {
+      root.removeFromParent();
+      for (const model of fleet.values()) model.dispose();
+      for (const mesh of [dart, heavy]) mesh.geometry.dispose();
+      for (const mat of [paint, ...halos]) mat.dispose();
+      bodies.clear();
+    },
+  };
+}
+
+const axis = new Vector3(),
+  origin = new Vector3();
+export function chaseBearing({ game, focus }: BattleLayer, ship: Group) {
+  const target = isRound(focus) && game.get(focus.target);
+  if (target) axis.fromArray(target.position).sub(origin.fromArray(focus.position));
+  else if (focus.kind === 'Ship') axis.set(focus.friendly ? 1 : -1, 0, 0);
+  else axis.fromArray(focus.velocity);
+  axis.applyQuaternion(ship.quaternion);
+  return { yaw: Math.atan2(axis.y, axis.x), pitch: Math.atan2(axis.z, Math.hypot(axis.x, axis.y)) };
+}
