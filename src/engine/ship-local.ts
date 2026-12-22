@@ -9,6 +9,7 @@ import { subtract } from '../lib/flight/propagator';
 import { orbit } from './orbit-path';
 import { designFor, hasModule, facilityKey, facilityPositions, facilitiesFor, supportRadius } from './facilities';
 import type { DeckStatus } from './ship-ports';
+import type { ScopeInk } from './ship-tactical';
 import type { MapHit } from './ship-rendezvous';
 import { solarProjection } from './ship-solar';
 import { NAV_MAX, NAV_WIDE, orbitReach, type OrbitScale } from './ship-zoom';
@@ -162,6 +163,7 @@ export function localFrame(
     id,
     view,
     ring,
+    resolved: (radius * ring.radius) / reach > 45,
     angle,
     polar,
     wide,
@@ -201,11 +203,12 @@ export function drawLocal(
   ctx: CanvasRenderingContext2D,
   frame: LocalFrame,
   s: DeckStatus,
-  layers: TransferLayers & { navigation?: boolean; tactical?: boolean },
+  layers: TransferLayers & ScopeInk,
   overlays: Omit<MapHit, 'id'>[],
 ) {
   const { id, ring, radius, reach, planets, project, ship, size, arrival, edge } = frame;
-  const fleet = layers.tactical === false ? [] : frame.fleet;
+  const fleet = layers.tactical || layers.independent ? frame.fleet : [];
+  const opacity = ctx.globalAlpha;
   const width = ctx.canvas.clientWidth,
     height = ctx.canvas.clientHeight;
   const viewport = frame.view.centre;
@@ -263,7 +266,12 @@ export function drawLocal(
     }
   }
   function markFleet() {
+    // Shared names stay legible while either layer fades. The short
+    // chevrons follow each ship's projected orbital tangent.
+    ctx.save();
+    const names = opacity * Math.max(layers.navigation, layers.tactical);
     for (const p of fleet) {
+      ctx.globalAlpha = names;
       const key = fleetKey(p.ship);
       const color = '#' + p.ship.color.toString(16);
       ctx.save();
@@ -275,18 +283,35 @@ export function drawLocal(
       ctx.setLineDash([3, 5]);
       arc(p, p.size * 0.58, color + 'bc');
       ctx.setLineDash([]);
+      if (layers.independent && layers.tactical) {
+        ctx.save();
+        ctx.globalAlpha = opacity * layers.tactical;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(-p.bearing);
+        const tip = p.size * 0.58 + 5;
+        ctx.strokeStyle = mint;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(tip - 5, -4);
+        ctx.lineTo(tip, 0);
+        ctx.lineTo(tip - 5, 4);
+        ctx.stroke();
+        ctx.restore();
+      }
       hits.push({ id: key, x: p.x, y: p.y, w: p.size, h: p.size });
       labels.push({ x: p.x, y: p.y, w: p.size, h: p.size });
       const before = labels.length;
       label(p, p.ship.name, color, p.size * 0.61);
       if (labels.length > before) hits.push({ id: key, ...labels.at(-1)! });
     }
+    ctx.restore();
   }
   ctx.save();
+  ctx.globalAlpha = opacity * layers.navigation;
   const centre = { x: 0, y: 0 };
   const r = (radius * ring.radius) / reach;
-  const resolved = r > 45;
-  if (layers.navigation === false) {
+  const { resolved } = frame;
+  if (!layers.navigation) {
     if (resolved) markFleet();
     ctx.restore();
     return hits;

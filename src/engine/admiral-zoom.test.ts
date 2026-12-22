@@ -11,10 +11,10 @@ import { admiralZoom, stepAdmiral } from './admiral-zoom';
 const earth = { stations: 27121, system: 505000, limit: 12 * AU_KM };
 const altitude = 13700;
 
-it('gives both overlay shortcuts the same physical fits as ordinary Admiral zoom', () => {
+it('keeps point defense and station orbits on the distance ruler', () => {
   const zoom = admiralZoom(earth, altitude, 450000);
-  const scope = zoom.frameIndex('tactical');
-  const ring = zoom.frameIndex('navigation');
+  const scope = zoom.levels.findIndex((level) => level.name === 'Point defense');
+  const ring = zoom.levels.findIndex((level) => level.name === 'Stations');
   expect(zoom.lens(scope, altitude)).toEqual({ mode: 'tactical', following: false, distance: PD_RANGE });
   expect(zoom.lens(ring, altitude)).toEqual({ mode: 'navigation', following: false, distance: 1 });
   expect(zoom.lens(ring + 1, altitude)).toEqual({ mode: 'navigation', following: false, distance: 2 });
@@ -30,7 +30,7 @@ it('round trips every fractional level including the ship seam, stations and sol
     const orbit = orbitScale(status, body.id);
     const distance = status.orbitFor(body.id).radius;
     const zoom = admiralZoom(orbit, distance, 0);
-    const index = zoom.frameIndex('navigation');
+    const index = zoom.levels.findIndex((level) => level.name === 'Stations');
     expect(zoom.levels[index].name).toBe('Stations');
     expect(zoom.lens(index, distance)).toMatchObject({ mode: 'navigation', distance: 1 });
     for (let i = 0; i <= (zoom.levels.length - 1) * 8; i++) {
@@ -44,7 +44,7 @@ it('round trips every fractional level including the ship seam, stations and sol
 
 it('makes a detent visit a single level and reverses fractional gestures without skipping the fleet', () => {
   const zoom = admiralZoom(earth, altitude, 0);
-  const ring = zoom.frameIndex('navigation');
+  const ring = zoom.levels.findIndex((level) => level.name === 'Stations');
   const read = (index: number) => {
     const pose = zoom.lens(index, altitude);
     return zoom.read(pose.following ? 'transfer' : pose.mode, pose.distance);
@@ -80,6 +80,6 @@ it('adapts the ruler to an engagement, the route and whether the flagship fits',
   const transfer = fighting.levels.findIndex((l) => l.name === 'Transfer');
   expect(fighting.levels[transfer].range).toBe('0.50 AU');
   const transit = admiralZoom(earth, 1e8, 0);
-  expect(transit.levels[transit.frameIndex('navigation')].name).toBe('Inner Sol');
+  expect(transit.levels.find((level) => level.zone === 'navigation' || level.zone === 'solar')?.name).toBe('Inner Sol');
   expect(transit.levels.map((l) => l.name)).not.toContain('Stations');
 });

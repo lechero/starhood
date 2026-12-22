@@ -4,7 +4,7 @@ import { MISSILE_RANGE } from '../lib/flight/missile';
 import { subtract } from '../lib/flight/propagator';
 import type { DeckStatus } from './ship-ports';
 import { canPlotContact, type MapHit } from './ship-rendezvous';
-import { nearestStations } from './ship-tactical';
+import { nearestStations, type ScopeInk } from './ship-tactical';
 import { motionAt } from './ship-speed';
 import { screenDirection } from './ship-transit';
 
@@ -46,8 +46,10 @@ export function navigationContacts(s: DeckStatus) {
 
 // Keep distant destinations on the Navigation scope. The close instrument
 // carries the plotted course, worlds within missile range and two neighbouring stations.
-export function proximityContacts(s: DeckStatus) {
-  const worlds = navigationContacts(s).filter((b) => b.target || (b.id !== 'sun' && b.range <= MISSILE_RANGE));
+export function proximityContacts(s: DeckStatus, includeReference = false) {
+  const worlds = navigationContacts(s).filter(
+    (b) => b.target || (includeReference && b.priority === 1) || (b.id !== 'sun' && b.range <= MISSILE_RANGE),
+  );
   const ports = nearestStations(s).map(({ port, relative, range }) => ({
     id: 'station-' + port.slot,
     name: port.name,
@@ -75,8 +77,8 @@ export function drawProximity(
   overlays: Omit<MapHit, 'id'>[],
   labels: boolean,
   tracks: ProximityMark[],
-  vectors = false,
-  navigation = true,
+  vectors: boolean,
+  layers: ScopeInk & { tracks: boolean },
 ) {
   const w = ctx.canvas.clientWidth,
     h = ctx.canvas.clientHeight;
@@ -107,40 +109,54 @@ export function drawProximity(
   ctx.shadowColor = '#030916';
   ctx.shadowBlur = 4;
   const opacity = ctx.globalAlpha;
-  // Split front and rear arcs so depth remains legible even near edge-on.
-  for (const [offset, color, weight] of [
-    [-7, '#6adaff42', 1],
-    [0, '#83deffad', 1.4],
-    [6, '#a4e7ff36', 1],
-  ] as const) {
-    for (let i = 0; i < 2; i++) {
-      ctx.beginPath();
-      for (let j = 0; j <= 96; j++) {
-        const p = point(azimuth + Math.PI * (i + j / 96), r + offset);
-        ctx.lineTo(p.x, p.y);
+  const tactical = opacity * layers.tactical;
+  const navigation = opacity * layers.navigation;
+  // The unlayered flight decks retain the original combined instrument.
+  const combined = !layers.independent;
+  const bearingAlpha = combined ? opacity : navigation;
+  if (tactical) {
+    // Split front and rear arcs so depth remains legible even near edge-on.
+    for (const [offset, color, weight] of [
+      [-7, '#6adaff42', 1],
+      [0, '#83deffad', 1.4],
+      [6, '#a4e7ff36', 1],
+    ] as const) {
+      for (let i = 0; i < 2; i++) {
+        ctx.beginPath();
+        for (let j = 0; j <= 96; j++) {
+          const p = point(azimuth + Math.PI * (i + j / 96), r + offset);
+          ctx.lineTo(p.x, p.y);
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = weight;
+        ctx.globalAlpha = tactical * (i ? 0.98 : 0.56);
+        ctx.stroke();
       }
-      ctx.strokeStyle = color;
-      ctx.lineWidth = weight;
-      ctx.globalAlpha = opacity * (i ? 0.98 : 0.56);
-      ctx.stroke();
+    }
+    ctx.globalAlpha = tactical;
+    ctx.shadowBlur = 0;
+    for (let i = 0; i < 120; i++) {
+      const angle = (i * TAU) / 120;
+      const major = i % 15 === 0;
+      line(
+        point(angle, r - 6),
+        point(angle, r + (major ? 10 : i % 5 === 0 ? 5 : 0)),
+        major ? '#d8f6ff' : '#8adbff80',
+        major ? 1.5 : 1,
+      );
+      if (major) line(point(angle, r * 0.68), point(angle, r - 10), '#80dfff44');
+    }
+    if (!vectors) {
+      const nose = screenDirection(s.heading, s.motion.pitch, azimuth, polar);
+      const bow = { x: r * nose.x, y: r * nose.y };
+      line({ x: bow.x * 0.28, y: bow.y * 0.28 }, bow, ice, 1.8);
+      const a = Math.atan2(bow.y, bow.x);
+      for (const sign of [-1, 1])
+        line(bow, { x: bow.x - 10 * Math.cos(a + 0.48 * sign), y: bow.y - 10 * Math.sin(a + 0.48 * sign) }, ice, 2);
     }
   }
-  ctx.globalAlpha = opacity;
-  ctx.shadowBlur = 0;
-  for (let i = 0; i < 120; i++) {
-    const angle = (i * TAU) / 120;
-    const major = i % 15 === 0;
-    line(
-      point(angle, r - 6),
-      point(angle, r + (major ? 10 : i % 5 === 0 ? 5 : 0)),
-      major ? '#d8f6ff' : '#8adbff80',
-      major ? 1.5 : 1,
-    );
-    if (major) line(point(angle, r * 0.68), point(angle, r - 10), '#80dfff44');
-  }
-  if (!vectors) {
-    const nose = screenDirection(s.heading, s.motion.pitch, azimuth, polar);
-    const bow = { x: r * nose.x, y: r * nose.y };
+  ctx.globalAlpha = bearingAlpha;
+  if (!vectors && bearingAlpha && (combined || layers.tracks)) {
     const v = motionAt(s, s.motion.trackFrame).velocity;
     if (Math.hypot(...v) >= 1e-6) {
       const track = screenDirection(Math.atan2(v[1], v[0]), Math.atan2(v[2], Math.hypot(v[0], v[1])), azimuth, polar);
@@ -150,13 +166,14 @@ export function drawProximity(
       ctx.setLineDash([]);
       dot(along(0.93), 4, mint);
     }
-    line({ x: bow.x * 0.28, y: bow.y * 0.28 }, bow, ice, 1.8);
-    const a = Math.atan2(bow.y, bow.x);
-    for (const sign of [-1, 1])
-      line(bow, { x: bow.x - 10 * Math.cos(a + 0.48 * sign), y: bow.y - 10 * Math.sin(a + 0.48 * sign) }, ice, 2);
   }
   const hits: MapHit[] = [];
-  const contacts = proximityContacts(s).filter((c) => navigation || !c.target);
+  const contacts = navigation
+    ? proximityContacts(s, !combined)
+    : combined
+      ? proximityContacts(s).filter((c) => !c.target)
+      : [];
+  ctx.globalAlpha = tactical;
   const busy: Omit<MapHit, 'id'>[] = [
     ...overlays,
     ...tracks.map((t) => ({ ...t, w: 18, h: 18 })),
@@ -228,6 +245,7 @@ export function drawProximity(
   }
   const captions: { label: MapHit; name: string; tint: string; details: boolean; target: boolean; range: number }[] =
     [];
+  ctx.globalAlpha = bearingAlpha;
   for (const contact of contacts) {
     const { id, name, color, target, selectable, yaw, range } = contact;
     const mark = point(yaw);
@@ -257,6 +275,7 @@ export function drawProximity(
     if (selectable) hits.push(label);
   }
   // Draw all leader lines first, so crowded bearings cannot cross the text.
+  ctx.globalAlpha = tactical;
   for (const { box, title, distance, color } of callouts) {
     ctx.beginPath();
     ctx.roundRect(box.x - box.w / 2, box.y - 16, box.w, 32, 5);
@@ -265,6 +284,7 @@ export function drawProximity(
     text(title, { x: box.x, y: box.y - 6 }, color, compact ? 10 : 11);
     text(distance, { x: box.x, y: box.y + 7 }, '#b7d0e6', 10);
   }
+  ctx.globalAlpha = bearingAlpha;
   for (const { label, name, tint, details, target, range } of captions) {
     ctx.beginPath();
     ctx.roundRect(label.x - label.w / 2, label.y - label.h / 2, label.w, label.h, 6);
@@ -276,8 +296,13 @@ export function drawProximity(
     text(name, { x: label.x, y: label.y - (details ? 7 : 0) }, tint, compact ? 11 : 12);
     if (details) text(formatDistance(range / AU_KM), { x: label.x, y: label.y + 8 }, '#ccdeea', 10);
   }
+  if (!tactical) {
+    ctx.restore();
+    return hits;
+  }
   ctx.shadowColor = '#030610';
   ctx.shadowBlur = 5;
+  ctx.globalAlpha = tactical;
   for (let i = 0; i < 8; i++) {
     const yaw = (i * TAU) / 8;
     const p = { id: 'tick', ...point(yaw, r + 22), w: 34, h: 12 };

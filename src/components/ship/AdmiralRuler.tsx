@@ -26,13 +26,17 @@ export function AdmiralRuler(props: {
         <b>{level().name}</b>
         <em>{level().range}</em>
         <Glyph name="down" size={13} />
-        <select aria-label="Zoom level" onChange={(event) => props.seek(Number(event.currentTarget.value))}>
-          <option value="" disabled hidden selected={level() !== scale().levels[index()]}>
+        <select
+          aria-label="Zoom level"
+          value={level() === scale().levels[index()] ? String(index()) : ''}
+          onChange={(event) => props.seek(Number(event.currentTarget.value))}
+        >
+          <option value="" disabled hidden>
             {level().name} · {level().range}
           </option>
           <For each={scale().levels} keyed={false}>
             {(item, i) => (
-              <option selected={item() === level()} value={String(i)}>
+              <option value={String(i)}>
                 {item().name} · {item().range}
               </option>
             )}
