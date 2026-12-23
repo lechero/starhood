@@ -16,7 +16,7 @@ import { designFor, hasModule, facilityKey, facilityPositions, facilitiesFor, su
 import type { DeckStatus } from './ship-ports';
 import type { ScopeInk } from './ship-tactical';
 import type { MapHit } from './ship-rendezvous';
-import { solarProjection } from './ship-solar';
+import { chartDepth, solarProjection } from './ship-solar';
 import { NAV_MAX, NAV_WIDE, orbitReach, type OrbitScale } from './ship-zoom';
 import {
   drawVelocity,
@@ -33,6 +33,8 @@ import { berthTrail, bodyTrack, circularTrack, hostPath } from './ship-tracks';
 type Point = { x: number; y: number };
 // The magnification at which chart markers stop growing: the Vicinity stop.
 const CLOSEUP_GROWTH = 9;
+// How much of their ink the marks and the name of a hull behind the world keep.
+const GHOST_INK = 0.5;
 
 export function localHost(s: DeckStatus, selection: string) {
   if (selection) return selection;
@@ -177,10 +179,17 @@ export function localFrame(
     bottom: height / 2 - (fade?.bottom ?? 0),
   };
   const hull = Math.min(48, Math.max(28, radius * 0.14)) * growth;
+  // The host's own disc, at the scale of the orbits, and which way is away.
+  const world = { ...project([0, 0, 0]), size: (radius * ring.host.radiusKm) / reach };
+  const away = chartDepth(angle, polar);
   const fleet = ships.map((contact) => {
     const tangent = project(contact.tangent);
     const point = project(contact.offset);
     const [x, y] = [point.x - viewport.x, point.y - viewport.y];
+    // A hull on the far side of the world is behind it while the line of
+    // sight to her passes through it. Her marker thins as it crosses the limb.
+    const inward = world.size - Math.hypot(point.x - world.x, point.y - world.y);
+    const behind = away(contact.offset) > 0 ? Math.max(0, Math.min(1, 0.5 + inward / hull)) : 0;
     // A hull leaving the chart shrinks away at its edge: whole while she is
     // on it, gone once her marker is past it. Her model is drawn under the
     // chart, where nothing else would hide it.
@@ -192,6 +201,7 @@ export function localFrame(
       km: norm(subtract(contact.offset, offset)),
       bearing: Math.atan2(-tangent.y, tangent.x),
       shown,
+      behind,
       size: hull * shown,
     };
   });
@@ -392,8 +402,10 @@ export function drawLocal(
     ctx.save();
     const names = opacity * Math.max(layers.navigation, layers.tactical);
     const shown = fleet.filter((p) => p.shown > 0.2);
+    // A hull behind the world keeps her marks and her name, drawn thin.
+    const thin = (p: (typeof fleet)[number]) => 1 - (1 - GHOST_INK) * p.behind;
     for (const p of shown) {
-      ctx.globalAlpha = names;
+      ctx.globalAlpha = names * thin(p);
       const key = fleetKey(p.ship);
       const color = '#' + p.ship.color.toString(16);
       const vessel = roster.get(p.ship.hull);
@@ -428,7 +440,7 @@ export function drawLocal(
       }
       if (layers.independent && layers.tactical) {
         ctx.save();
-        ctx.globalAlpha = opacity * layers.tactical;
+        ctx.globalAlpha = opacity * layers.tactical * thin(p);
         ctx.translate(p.x, p.y);
         ctx.rotate(-p.bearing);
         const tip = p.size * 0.58 + 5;
@@ -451,8 +463,8 @@ export function drawLocal(
       const vessel = roster.get(hull);
       return hull === hand ? 0 : vessel && commandable(vessel) ? 1 : vessel?.authority === 'hostile' ? 2 : 3;
     };
-    ctx.globalAlpha = names;
     for (const p of shown.toSorted((a, b) => rank(a.ship.hull) - rank(b.ship.hull) || a.km - b.km)) {
+      ctx.globalAlpha = names * thin(p);
       const hull = sighted.get(p.ship.hull);
       const tag = hull && sensorTag(sensors!.picture, hull);
       const before = labels.length;
