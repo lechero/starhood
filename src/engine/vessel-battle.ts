@@ -1,17 +1,18 @@
+import { railState, releaseTime } from './aurora/catapult';
 import type { BattleField } from './battle-field';
 import { FleetOrders } from './fleet-orders';
 import type { Vec3 } from '../lib/astro/kepler';
 import type { Wing } from '../lib/flight/aurora/grid';
 import { subtract } from '../lib/flight/propagator';
 import { lengthM, launchTubes, slot } from './aurora/airframes';
-import { gravity, sampleBurn } from './aurora/flight-physics';
+import { craftDrive, drive, physicsStep } from './aurora/flight-physics';
 import { lanes, rounds, type Round } from './aurora/ordnance-flight';
 import { metresPerUnit } from './aurora/profile';
 import { modelMetres, wingName } from './capitals';
 
 // A short engagement in a common freely falling frame. All positions are
 // metres, velocities m/s, times seconds. No dependency on the voyage clock.
-export const battleStep = 1 / 60;
+export const battleStep = physicsStep;
 export const battleLimit = 150;
 export type BattleModel = 'aurora' | 'vigil' | 'wayfarer' | Wing | Round;
 export type BattleKind = 'Ship' | 'Fighter' | 'Missile' | 'Torpedo';
@@ -35,6 +36,7 @@ export interface Unit {
   target: number;
   nextFire: number;
   ignition: number;
+  lane?: number;
   launcher: number;
 }
 export interface BattleEffect {
@@ -70,25 +72,14 @@ export function crosses(a: Unit, b: Unit) {
 // Every pilot and drive requests a new velocity. Only a finite impulse can
 // change it. Integrate a partial last burn and coast for the rest of the tick.
 export function fly(unit: Unit, desired: Vec3, limitG: number) {
-  const change = subtract(desired, unit.velocity);
-  const demand = Math.hypot(...change);
-  const acceleration = limitG * gravity;
-  const dv = Math.min(demand, unit.deltaV, acceleration * battleStep);
-  const duration = acceleration ? dv / acceleration : 0;
-  const burn = {
-    position: unit.position,
-    velocity: unit.velocity,
-    acceleration: demand ? scaled(change, acceleration / demand) : change,
-    ignition: 0,
-    duration,
-  };
   unit.previous = [...unit.position];
-  sampleBurn(burn, battleStep, unit.position, unit.velocity);
-  unit.deltaV -= dv;
-  unit.load = dv / (battleStep * gravity);
+  drive(unit, desired, limitG);
   unit.age += battleStep;
 }
 
+// The exercise issues one salvo of missiles and six torpedoes. Only
+// forward tubes bear on the raiders at the start of this encounter.
+const forwardTubes = lanes.Torpedoes.filter((lane) => lane.burn.velocity[0] > 0);
 export class VesselBattle {
   units: Unit[] = [];
   effects: BattleEffect[] = [];
@@ -97,6 +88,7 @@ export class VesselBattle {
   lock: number;
   result = '';
   message = 'Defend Aurora · Disable both raiders';
+  readonly laneStart: number[] = [];
   readonly ammo = { Missiles: 12, Torpedoes: 6, Wing: 2, Evade: 4 };
   readonly ready = { Missiles: 0, Torpedoes: 0, Wing: 0, Evade: 0 };
   private sequence = 0;
@@ -105,6 +97,7 @@ export class VesselBattle {
   private dodge = 0;
   private screen = 0;
   private serial = { Missiles: 0, Torpedoes: 0 };
+  private nextTube = { Missiles: 0, Torpedoes: 0 };
   get time() {
     return this.ticks * battleStep;
   }
@@ -166,7 +159,7 @@ export class VesselBattle {
       launcher: 0,
       ignition: 0,
       nextFire: 0,
-      deltaV: kind === 'Ship' ? 1750 : 5000,
+      deltaV: kind === 'Ship' ? 1750 : craftDrive.eagles.deltaV,
     };
     this.units.push(unit);
     return unit;
@@ -180,7 +173,9 @@ export class VesselBattle {
     const missile = model === 'Missiles';
     const n = ++this.serial[model];
     const axis = parent.friendly ? 1 : -1;
-    const lane = lanes[model][(n - 1) % (missile ? 4 : 2)];
+    const bank = missile ? lanes.Missiles : forwardTubes;
+    // The enemy shares the numbering sequence, not Aurora’s magazines.
+    const lane = bank[parent === this.flag ? this.nextTube[model]++ % bank.length : 0];
     // Aurora uses the very same cells and forward tubes as its range.
     const offset: Vec3 =
       parent === this.flag
@@ -225,20 +220,26 @@ export class VesselBattle {
     if (action === 'Wing') {
       const index = 1 - this.ammo.Wing;
       const tube = launchTubes[index];
+      const rail = this.commands ? railState(-1, !!index, 0) : undefined;
       const craft = this.fighter(
         true,
         3 + index,
-        // The battle takes over at the end of the launch stroke, with the
-        // tail clear of the slot in the bow plating.
-        add(this.flag.position, [
-          slot.fore * metresPerUnit + lengthM[this.wing] / 2 + 14,
-          -tube.y * metresPerUnit,
-          tube.z * metresPerUnit,
-        ]),
-        add(this.flag.velocity, [128, 0, 0]),
+        add(
+          this.flag.position,
+          rail?.position ?? [
+            slot.fore * metresPerUnit + lengthM[this.wing] / 2 + 14,
+            -tube.y * metresPerUnit,
+            tube.z * metresPerUnit,
+          ],
+        ),
+        add(this.flag.velocity, rail?.velocity ?? [128, 0, 0]),
       );
       craft.launcher = this.flag.id;
-      craft.ignition = 1.5;
+      if (rail) {
+        craft.lane = index;
+        this.laneStart[index] = this.time;
+      }
+      craft.ignition = rail ? releaseTime : 1.5;
       this.message = craft.name + ' launched';
       return craft;
     }
@@ -262,7 +263,7 @@ export class VesselBattle {
   }
 
   private pilot(u: Unit): [Vec3, number] {
-    if (u.age < u.ignition) return [u.velocity, 0];
+    if (u.age + 1e-8 < u.ignition) return [u.velocity, 0];
     if (this.commands && (u !== this.flag || this.dodge <= this.time)) {
       const commanded = this.commands.pilot(u, battleStep);
       if (commanded) return commanded;
@@ -289,7 +290,10 @@ export class VesselBattle {
     const distance = Math.max(1, Math.hypot(...offset));
     if (fighter) {
       const arc = Math.atan2(offset[1], offset[0]) + (u.id % 2 ? 1 : -1) * Math.max(0, 1.8 - distance / 1100);
-      return [[260 * Math.cos(arc), 260 * Math.sin(arc), Math.max(-65, Math.min(65, offset[2] * 0.4))], 6];
+      return [
+        [260 * Math.cos(arc), 260 * Math.sin(arc), Math.max(-65, Math.min(65, offset[2] * 0.4))],
+        craftDrive.eagles.g,
+      ];
     }
     const missile = u.kind === 'Missile';
     const cruise = missile ? 1050 : 720;
@@ -367,10 +371,7 @@ export class VesselBattle {
 
   private gravityKick() {
     if (!this.field?.primary) return;
-    for (const unit of this.units) {
-      const tide = this.field.tide(unit.position, this.origin);
-      for (let i = 0; i < 3; i++) unit.velocity[i] += 0.5 * battleStep * tide[i];
-    }
+    for (const unit of this.units) this.field.kick(unit, this.origin, battleStep);
   }
 
   advance(seconds: number) {
@@ -382,16 +383,24 @@ export class VesselBattle {
       this.gravityKick();
       // All decisions see the same start-of-tick positions.
       const commands = this.units.map((u) => this.pilot(u));
-      this.units.forEach((unit, i) => {
-        fly(unit, ...commands[i]);
-        if (this.ticks % 10 === 0) {
-          unit.trail.push([...unit.position]);
-          if (unit.trail.length > 49) unit.trail.shift();
-        }
-      });
+      this.units.forEach((unit, i) => fly(unit, ...commands[i]));
       this.field?.advance(battleStep);
       this.gravityKick();
       this.ticks++;
+      // A latched craft shares the carrier's acceleration even during an evasive burn.
+      for (const unit of this.units) {
+        if (unit.lane !== undefined && unit.age <= releaseTime + 1e-8) {
+          const rail = railState(-1, !!unit.lane, unit.age);
+          unit.position = add(this.flag.position, rail.position);
+          unit.velocity = add(this.flag.velocity, rail.velocity);
+          unit.load = rail.load;
+          this.commands?.updateLaunch(unit);
+        }
+        if ((this.ticks - 1) % 10 === 0) {
+          unit.trail.push([...unit.position]);
+          if (unit.trail.length > 49) unit.trail.shift();
+        }
+      }
       this.resolve();
     }
   }

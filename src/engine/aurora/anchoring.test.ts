@@ -1,9 +1,11 @@
-import { Box3, Mesh, ShaderMaterial, Texture, Triangle, Vector3, type Object3D } from 'three';
+import { Box3, DoubleSide, Mesh, Raycaster, ShaderMaterial, Texture, Triangle, Vector3, type Object3D } from 'three';
 import { expect, it } from 'vitest';
 import type { Vec3 } from '../../lib/astro/kepler';
 import { bay } from './airframes';
 import { makeDrill } from './drill';
-import { outfit } from './fittings';
+import { mini, miniStart, training } from './exercise';
+import { plasmaPorts, tubeLip, tubeRadius, tubes } from './launchers';
+import { defenses, outfit } from './fittings';
 import { makeFlightDeck } from './flight-deck';
 import { HullBuilder } from './mesh';
 import { metresPerUnit, skin } from './shell';
@@ -184,4 +186,53 @@ it('stands the guns, lifts and parked craft on fittings that reach the armor', (
   expect(inspect([...fixed(true), ...moving.filter((p) => !stowed(p))])).toEqual({ adrift: [], swallowed: [] });
   drill.dispose();
   deck.dispose();
+});
+
+it('keeps the complete plasma barrels and torpedo mouths above the actual armor', () => {
+  const hull = armor();
+  const clearance = (p: Vector3) => p.z - Math.max(...hull.soundings(p.x, p.y));
+  const drill = makeDrill(new Texture(), new ShaderMaterial());
+  for (const time of [0, 0.3, 0.8, 1.24]) {
+    drill.update({ ...training('Plasma', false), time }, false);
+    for (const [i, port] of plasmaPorts.entries()) {
+      const turret = drill.battery.getObjectByName('Plasma turret ' + (i + 1))!;
+      const barrel = solids(turret.children[0])[0];
+      expect(Math.min(...barrel.points.map(clearance)), turret.name).toBeGreaterThan(0.05);
+      const nozzle = turret.getObjectByName('Plasma ' + (i + 1))!;
+      const origin = nozzle.getWorldPosition(new Vector3());
+      const axis = new Vector3(0, 1, 0).transformDirection(nozzle.matrixWorld);
+      const tip = Math.max(...barrel.points.map((p) => p.clone().sub(origin).dot(axis)));
+      expect(tip).toBeCloseTo(0.02, 3);
+      if (time > 0.7) expect(axis.y * port.side).toBeGreaterThan(0.1);
+    }
+  }
+  drill.dispose();
+  for (const { x, y, z, aft } of tubes) {
+    for (let i = 0; i < 32; i++) {
+      const a = (i * Math.PI) / 16;
+      const lip = new Vector3(x + (aft ? -tubeLip : tubeLip), y + tubeRadius * Math.cos(a), z + tubeRadius * Math.sin(a));
+      expect(clearance(lip)).toBeGreaterThan(0);
+    }
+  }
+});
+
+it('clears the hull on every bearing of the point defense drill', () => {
+  const b = new HullBuilder();
+  skin(b);
+  const hull = new Mesh(b.geometry(), new ShaderMaterial({ side: DoubleSide }));
+  const drill = makeDrill(new Texture(), new ShaderMaterial());
+  const ray = new Raycaster();
+  ray.far = mini.reach;
+  for (const i of defenses.keys()) {
+    const gun = drill.battery.getObjectByName('Mini ' + (i + 1))!;
+    for (let sweep = 0; sweep < mini.count; sweep++) {
+      const time = miniStart(i, 'Ripple') + sweep * mini.period + 0.02;
+      drill.update({ ...training('Defense', false), time }, false);
+      ray.set(gun.position, new Vector3(1, 0, 0).applyQuaternion(gun.quaternion));
+      expect(ray.intersectObject(hull).length, gun.name + ' sweep ' + sweep).toBe(0);
+    }
+  }
+  hull.geometry.dispose();
+  hull.material.dispose();
+  drill.dispose();
 });

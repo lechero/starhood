@@ -254,7 +254,10 @@ export function makeOrdnance(root: Group, dot: Texture, material: Material, effe
     depthWrite: false,
   });
   const direction = new Vector3();
-  return lanes.Torpedoes.map((_, i) => {
+  // Share each visual slot between the two drills, including the bow
+  // banks beyond the six torpedo tubes.
+  const slots = Math.max(lanes.Missiles.length, lanes.Torpedoes.length);
+  return Array.from({ length: slots }, (_, i) => {
     const round = new Group();
     const dart = new Mesh(missile, material),
       heavy = new Mesh(torpedo, material);

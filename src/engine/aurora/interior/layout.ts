@@ -1,5 +1,6 @@
 import { apron, apronDeck, bay, slot } from '../airframes';
 import { drawn, fixtures, placed, units } from '../canon';
+import { missileBanks } from '../launchers';
 import { driveOffsets } from '../profile';
 
 // Principal pressure levels share the exterior hull frame. Bow +X, port +Y, up +Z.
@@ -21,6 +22,7 @@ export const equipment = {
   torpedo: 'Torpedoes',
   mini: 'Point defense',
   quad: 'Ordnance',
+  missile: 'Ordnance',
   reactor: 'Power',
   garden: 'Biology',
   bench: 'Workshop',
@@ -114,12 +116,19 @@ export const decks: Deck[] = [
         'bridge',
         'An armored citadel 21 m long on the forward centerline seats the watch under the crown.',
       ]),
-      ...row(81.5, 86.5, 0, 7, [
+      ...row(72, 77, 0, 7, [
         ['Projection', 'dish', 'Drives the curved forward screen and its external camera mosaic.'],
       ]),
-      ...row(63.6, 71.2, 0, 7.2, [
-        ['Missile launcher', 'quad', 'Four launch cells connect to the dorsal doors.', 'tactical'],
-      ]),
+      ...missileBanks.map(({ x, y }, i) =>
+        space(x, y, 6.6, 5, [
+          i === 0 ? 'Missile launcher' : y > 0 ? 'Port missile bank' : 'Starboard missile bank',
+          'missile',
+          i === 0
+            ? 'The original four launch cells sit between the recovery lifts. Two additional banks feed the bow doors.'
+            : 'Four cold-launch cells share the ship’s 120-missile supply. Starhood fitted this bank ahead of the bridge.',
+          'tactical',
+        ]),
+      ),
       ...row(-102, -89, 0, 17, [
         ['Damage control', 'console', 'Directs repair parties and coordinates pressure isolation.'],
       ]),
@@ -157,7 +166,7 @@ export const decks: Deck[] = [
         [
           'Port fighter bay',
           'fighter',
-          'Twenty stands in two rows under the closed crown. Fighters taxi forward to the launch tubes and come home down the recovery lift in the inboard wall.',
+          'Two rows hold 24 folded Eagles or 20 larger interceptors. Fighters taxi forward to the launch tubes and come home down the recovery lift in the inboard wall.',
           'wing',
         ],
       ]),
@@ -165,7 +174,7 @@ export const decks: Deck[] = [
         [
           'Starboard fighter bay',
           'fighter',
-          'Twenty stands in two rows under the closed crown. Fighters taxi forward to the launch tubes and come home down the recovery lift in the inboard wall.',
+          'Two rows hold 24 folded Eagles or 20 larger interceptors. Fighters taxi forward to the launch tubes and come home down the recovery lift in the inboard wall.',
           'wing',
         ],
       ]),
@@ -388,11 +397,11 @@ export const decks: Deck[] = [
       ]),
       // The torpedo rooms lie under the forward tubes on the aft ramp.
       ...row(-35, -9, 18.6, 9, [
-        ['Port magazine', 'rack', 'Secured racks hold isolated torpedo reloads. Restraints lock before a maneuver.'],
+        ['Port magazine', 'rack', 'The magazines share a load of 60 torpedoes. Restraints lock before a maneuver.'],
         ['Port torpedoes', 'torpedo', 'Two forward tubes and one aft tube cover the port approach.', 'tactical'],
       ]),
       ...row(-35, -9, -18.6, 9, [
-        ['Stbd magazine', 'rack', 'Secured racks hold isolated torpedo reloads. Restraints lock before a maneuver.'],
+        ['Stbd magazine', 'rack', 'The magazines share a load of 60 torpedoes. Restraints lock before a maneuver.'],
         ['Stbd torpedoes', 'torpedo', 'Two forward tubes and one aft tube cover the starboard approach.', 'tactical'],
       ]),
       ...row(aftQuad.x - 9, foreQuad.x + 9, aftQuad.y + 0.6, 8.6, [
@@ -409,13 +418,13 @@ export const decks: Deck[] = [
         [
           'Missile racks',
           'rack',
-          'Secured racks hold reloads for the quad launcher. Restraints lock before a maneuver.',
+          'Three quad launchers draw on a common supply of 120 missiles. Restraints lock before a maneuver.',
         ],
         ['Missile ramp', 'airlock', 'Protected transfer passage to the dorsal missile bay.'],
       ]),
       ...row(-37, 28, -5, 7, [
         ['Stbd tracking', 'dish', 'Maintains a second independent tactical solution.', 'tactical'],
-        ['Plasma control', 'console', 'Coordinates the paired bow cannons and monitors the cooling loop.', 'tactical'],
+        ['Plasma control', 'console', 'Trains the paired bow turrets and monitors the plasma cooling loop.', 'tactical'],
         [
           'Arms locker',
           'rack',

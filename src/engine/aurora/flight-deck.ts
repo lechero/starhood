@@ -1,3 +1,4 @@
+import { lanePhase, releaseTime } from './catapult';
 import {
   AdditiveBlending,
   Group,
@@ -28,12 +29,11 @@ import {
   fighterFeet,
   petrelFeet,
   fighterPadZ,
-  fighterX,
+  parking,
   fighterY,
   launchTubes,
   lift as well,
   liftTop,
-  reserveX,
   slot,
 } from './airframes';
 import type { Maneuver } from './flight-physics';
@@ -196,14 +196,17 @@ export function makeFlightDeck(material: Material, dot: Texture) {
         return light;
       }),
     );
-    root.add(shade, ...markers, ...clamps, ...guide);
+    const lights = new Group();
+    lights.add(shade, ...markers, ...clamps, ...guide);
+    root.add(lights);
     return (
       p: Pick<Pose, 'x' | 'y' | 'z'>,
       local: number,
       outbound: boolean,
       time: number,
-      { offset = 0, absent = false, clamp: holds = true } = {},
+      { offset = 0, absent = false, clamp: holds = true, at = x } = {},
     ) => {
+      lights.position.x = at - x;
       const active = !absent && local > 0 && local < 1 && (outbound ? local < (shuttle ? 0.31 : 0.24) : local > 0.46);
       const lock = outbound ? 1 - ramp(local, 0, 0.052) : ramp(local, shuttle ? 0.904 : 0.956, 1);
       const scale = deckScale(shuttle ? 'petrel' : wing);
@@ -226,7 +229,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
         light.scale.setScalar(lock > 0.3 ? 1.06 : 0.34 + 1.23 * Math.max(0, 1 - 4 * Math.abs(wave - (i % 6) / 6)));
       }
       const gap = Math.max(0, p.z - shade.position.z - scale * (shuttle ? petrelFeet : fighterFeet));
-      const fade = 1 - ramp(gap + Math.abs(p.x - x) + Math.abs(p.y - y), 1, 10);
+      const fade = 1 - ramp(gap + Math.abs(p.x - at) + Math.abs(p.y - y), 1, 10);
       shade.visible = !absent && fade > 0;
       shade.material.opacity = 0.92 * fade;
       const shadow = scale * (1 + 0.13 * gap);
@@ -253,10 +256,10 @@ export function makeFlightDeck(material: Material, dot: Texture) {
       escort.root.name = 'Eagle ' + (lead ? 'Alpha' : 'Bravo') + (side < 0 ? ' 1' : ' 2');
       spare.root.name = 'Reserve ' + escort.root.name;
       spare.root.scale.setScalar(deckScale(wing));
-      spare.root.position.set(reserveX(lead), side * fighterY, fighterPadZ(wing));
+      spare.root.position.set(parking(wing).reserveX(lead), side * fighterY, fighterPadZ(wing));
       spare.rig(1, 0);
       const fire = engines(escort.root);
-      const lights = pad(fighterX(lead), side * fighterY, fighterDeck + 0.012, 4.7, 3.85);
+      const lights = pad(parking(wing).fighterX(lead), side * fighterY, fighterDeck + 0.012, 3.2, 3.4);
       const lift = lifts[side < 0 ? 0 : 1];
       const door = slidingDoor(material, side, lead);
       root.add(escort.root, spare.root, door.root);
@@ -272,6 +275,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
     return { ship, side, fire, lights, airborne: false };
   });
   const freight = new Map<number, ReturnType<typeof deckFreight>>();
+  let battleLanes = false;
   let previousEagles: Flights['eagles'] | undefined,
     previousPetrels: Flights['petrels'] | undefined,
     previousAway = 0,
@@ -280,7 +284,12 @@ export function makeFlightDeck(material: Material, dot: Texture) {
     root,
     fighters,
     shuttles,
-    update(flights: Flights, visibility: number, model: Wing = 'eagle') {
+    update(
+      flights: Flights,
+      visibility: number,
+      model: Wing = 'eagle',
+      battle?: { time: number; laneStart: readonly number[] },
+    ) {
       if (wing !== model) {
         wing = model;
         previousEagles = undefined;
@@ -288,7 +297,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
           escort.equip(model);
           spare.equip(model);
           spare.root.scale.setScalar(deckScale(wing));
-          spare.root.position.z = fighterPadZ(wing);
+          spare.root.position.set(parking(wing).reserveX(lead), side * fighterY, fighterPadZ(wing));
           escort.root.name = wingName[model] + ' ' + (lead ? 'Alpha' : 'Bravo') + (side < 0 ? ' 1' : ' 2');
           spare.root.name = 'Reserve ' + escort.root.name;
         }
@@ -304,13 +313,18 @@ export function makeFlightDeck(material: Material, dot: Texture) {
         }
         freight.get(side)?.show(count ?? 0);
       }
-      if (previousEagles !== eagles || previousVisibility !== visibility) {
+      if (previousEagles !== eagles || previousVisibility !== visibility || battleLanes || battle?.laneStart.length) {
+        battleLanes = !!battle?.laneStart.length;
         for (const lift of lifts) {
           // The lift serves whichever Eagle of its side is on it.
-          const pair = [false, true].map((second) => localTime(eagles, 'eagles', second));
+          const pair = [false, true].map(
+            (second) => eagles.live?.member(lift.side, second).phase ?? localTime(eagles, 'eagles', second),
+          );
           lift.update(Math.max(...pair.map((t) => liftDrop(t, eagles.outbound))));
           const t = pair[0] < 0.835 ? pair[0] : pair[1];
-          const p = eaglePose(lift.side, t === pair[0], t, eagles.outbound, wing);
+          const p =
+            eagles.live?.member(lift.side, t !== pair[0]).pose ??
+            eaglePose(lift.side, t === pair[0], t, eagles.outbound, wing);
           lift.beacon(p, t, false, eagles.time, {
             offset: lift.platform.position.z - liftTop,
             absent: eagles.outbound || t >= 0.835,
@@ -319,25 +333,35 @@ export function makeFlightDeck(material: Material, dot: Texture) {
         }
         for (const fighter of fighters) {
           const { escort, lead, side, fire, lights, door } = fighter;
-          const t = localTime(eagles, 'eagles', !lead);
-          const p = eaglePose(side, lead, t, eagles.outbound, wing);
-          door.update(eagles.outbound ? t : 0);
+          const live = eagles.live?.member(side, !lead);
+          const t = live?.phase ?? localTime(eagles, 'eagles', !lead);
+          const p = live?.pose ?? eaglePose(side, lead, t, eagles.outbound, wing);
+          const launch = side < 0 ? battle?.laneStart[Number(!lead)] : undefined;
+          const age = launch === undefined ? undefined : battle!.time - launch;
+          door.update(
+            age !== undefined
+              ? lanePhase(Math.min(age, releaseTime)) + Math.max(0, age - releaseTime) * 0.18
+              : eagles.outbound
+                ? t
+                : 0,
+          );
           const airborne = eagles.outbound ? ramp(t, 0.34, 0.5) : 1 - ramp(t, 0.55, 0.72);
-          fighter.airborne = airborne > 0;
+          fighter.airborne = live?.airborne ?? airborne > 0;
           place(escort.root, p, deckScale(wing));
-          escort.root.visible = !p.internal && (!fighter.airborne || visibility > 0);
+          escort.root.visible = launch === undefined && !p.internal && (!fighter.airborne || visibility > 0);
           escort.rig(p.gear, p.spread);
           fire(p, eagles.time);
-          lights(p, t, eagles.outbound, eagles.time);
+          lights(p, t, eagles.outbound, eagles.time, { at: parking(wing).fighterX(lead) });
         }
       }
       if (previousPetrels !== petrels || previousVisibility !== visibility || previousAway !== away)
         for (const shuttle of shuttles) {
           const { ship, side, fire, lights } = shuttle;
-          const t = localTime(petrels, 'petrels', side > 0);
-          const p = petrelPose(side, t, petrels.outbound);
+          const live = petrels.live?.member(side, side > 0);
+          const t = live?.phase ?? localTime(petrels, 'petrels', side > 0);
+          const p = live?.pose ?? petrelPose(side, t, petrels.outbound);
           const airborne = petrels.outbound ? ramp(t, 0.1, 0.36) : 1 - ramp(t, 0.56, 0.9);
-          shuttle.airborne = airborne > 0;
+          shuttle.airborne = live?.airborne ?? airborne > 0;
           place(ship.root, p, deckScale('petrel'));
           const absent = side < 0 ? flights.petrelAway : flights.secondAway;
           ship.root.visible = !absent && (!shuttle.airborne || visibility > 0);

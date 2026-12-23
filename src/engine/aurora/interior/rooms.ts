@@ -1,6 +1,7 @@
 import { DoubleSide, ShaderMaterial } from 'three';
 import type { Vec3 } from '../../../lib/astro/kepler';
 import { black, gold, HullBuilder, ice, navy, pearl, silver, slate, steel, white } from '../mesh';
+import { cellOffset } from '../launchers';
 import { plantLights, powerUniforms } from '../power-lights';
 import { halfBeam, sides } from '../shell';
 import { apron, bay, lift } from '../airframes';
@@ -54,7 +55,7 @@ export function cabinMaterial(plant = false, ceiling?: number) {
 
 // A deck forward is the short island around the citadel, run aft over the
 // hangar as far as the missile cells. The recovery lifts pass either side.
-export const crownDeck = { aft: 63, fore: 87.5, half: bay.inner - 0.2 };
+export const crownDeck = { aft: 63, fore: 88.5, half: bay.inner - 0.2 };
 const stairs = { x: well.fore + 3, y: 14.8 };
 const within = (x: number, zone: { aft: number; fore: number }) => x >= zone.aft && x < zone.fore;
 
@@ -414,6 +415,26 @@ function furnish(b: HullBuilder, r: Room, accent: number, close: boolean) {
         box(u, 0.31, 1.59, 0.16, 0.012, 0.33, r.fitting === 'med' ? 0x7affa8 : gold, 0.68);
       }
       break;
+    case 'missile':
+      // Vertical cold-launch cells on the same centres as the exterior doors.
+      for (const column of sides) {
+        for (const row of sides) {
+          const u = (column * cellOffset.x) / w, v = (row * cellOffset.y) / h;
+          round(u, v, 0.202, 0.2, 0.87, navy);
+          round(u, v, 0.19, 1.08, 0.14, gold, 0.6);
+          round(u, v, 0.165, 1.23, 0.06, black);
+          round(u, v, 0.117, 1.3, 0.12, steel);
+          round(u, v, 0.086, 1.43, 0.08, ice, 0.75);
+          if (close) {
+            for (const s of sides) {
+              box(u + s * 0.135, v, 0.68, 0.026, 0.09, 0.84, steel);
+              box(u + s * 0.15, v, 0.79, 0.01, 0.046, 0.44, ice, 0.94);
+              box(u, v + s * 0.15, 1.315, 0.085, 0.019, 0.032, gold, 0.9);
+            }
+          }
+        }
+      }
+      break;
     case 'plant':
     case 'torpedo':
     case 'mini':
@@ -562,11 +583,11 @@ function furnish(b: HullBuilder, r: Room, accent: number, close: boolean) {
       }
       break;
     case 'fighter':
-      // Two rows of ten stands either side of the taxi lane.
+      // Two rows of twelve stands either side of the taxi lane.
       box(0, 0, 0.2, 0.96, 0.05, 0.06, gold, 0.8);
       for (const row of sides)
-        for (let i = 0; i < 10; i++) {
-          const u = (i - 4.5) * 0.096,
+        for (let i = 0; i < 12; i++) {
+          const u = (i - 5.5) * 0.08,
             v = row * 0.27;
           box(u, v, 0.27, 0.078, 0.3, 0.16, black);
           box(u, v, 0.36, 0.072, 0.28, 0.04, steel);
@@ -652,7 +673,7 @@ export function deckPlan(deck: Deck, only?: Room) {
     const light =
       r.fitting === 'med' || r.fitting === 'garden'
         ? 0x71edbf
-        : r.fitting === 'quad' || r.fitting === 'torpedo'
+        : r.fitting === 'quad' || r.fitting === 'torpedo' || r.fitting === 'missile'
           ? 0xff8a58
           : r.fitting === 'rack' || r.fitting === 'bench'
             ? gold

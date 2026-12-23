@@ -18,8 +18,8 @@ import {
 } from './mesh';
 import { landingMark, laneDoor, liftPlatform } from './deck-markings';
 import { apron, apronDeck, apronX, launchTubes, lift, liftTop, locks, slot } from './airframes';
-import { fixtures, placed } from './canon';
-import { cells, tubes, tubeLip, tubeRadius, cellRadius, plasmaPorts } from './launchers';
+import { fixtures, placed, units } from './canon';
+import { cells, tubes, tubeLip, tubeRadius, cellRadius, missileBanks, plasmaFoot, plasmaPorts, plasmaReach } from './launchers';
 import { breadth, driveOffsets, plating, section, sides, skin } from './shell';
 export { cells, tubes, plasmaPorts } from './launchers';
 
@@ -203,12 +203,34 @@ function engineering(b: HullBuilder) {
   }
 }
 
+// A horizontal gun race has to clear the entire footprint. On the steep
+// quarters its downhill edge can be several metres above the plating.
+const ringSteps = 20;
+function perimeter(x: number, y: number, r: number, height: (x: number, y: number) => number) {
+  return Array.from({ length: ringSteps + 1 }, (_, i): Vec3 => {
+    const a = (i * 2 * Math.PI) / ringSteps;
+    const u = x + r * Math.cos(a), v = y + r * Math.sin(a);
+    return [u, v, height(u, v)];
+  });
+}
+function seat(x: number, y: number, radius: number, under = false) {
+  const rim = perimeter(x, y, radius, (u, v) => plating(u, v, under)).map((p) => p[2]);
+  return under ? Math.min(...rim) - 0.1 : Math.max(...rim) + 0.1;
+}
+function skirt(b: HullBuilder, x: number, y: number, z: number, r: number, under = false) {
+  const dir = under ? -1 : 1;
+  b.patch([
+    perimeter(x, y, r, (u, v) => plating(u, v, under) - dir * 0.25),
+    perimeter(x, y, r, () => z),
+  ], graphite);
+}
+
 // The four quad rail guns ride lifts in tunnels through the waist, forward
 // pair then aft. Each rises through an opening 13 m across.
 export const turrets = sides.flatMap((side) =>
   [...fixtures.quadRails].reverse().map((gun) => {
     const { x, y } = placed(gun);
-    return { x, y: side * y, z: plating(x, y), side };
+    return { x, y: side * y, z: seat(x, y, 1.34), keel: seat(x, y, 1.34, true), side };
   }),
 );
 export const quadScale = 0.27;
@@ -223,10 +245,13 @@ export const muzzles = bores.map(([dx, reach, h]) => [dx * quadScale, reach * qu
 // Sixteen mini rail guns at the doors in the plating, bow to stern a side.
 // At rest each lies along the keel, pointing away from the rising deck.
 export const miniScale = 0.6;
+const miniFoot = 1.04;
 export const defenses = sides.flatMap((side) =>
   fixtures.miniRails.map((gun) => {
     const { x, y } = placed(gun);
-    return { x, y: side * y, z: plating(x, y), side, rest: x < -100 ? Math.PI : 0 };
+    const rest = x < -100 ? side * Math.PI : 0;
+    const z = seat(x, y, miniFoot);
+    return { x, y: side * y, z, side, rest };
   }),
 );
 export const railSlope = 0.09;
@@ -314,8 +339,13 @@ function quad(b: HullBuilder, x: number, y: number, side: number) {
 // One leaf of the door over a gun tunnel. Two of them meet on the keel line
 // of the opening.
 function leaf(b: HullBuilder, x: number, y: number, z: number, side: number) {
-  b.box(x, y + side * 0.375, z, 1.5, 0.75, 0.07, graphite);
-  b.box(x, y + side * 0.07, z + 0.04, 1.3, 0.06, 0.03, gold, 0.5);
+  const arc = (u: number) => {
+    const a = (u / 10 - 0.5) * Math.PI;
+    return [x + Math.sin(a) * well, y + side * Math.cos(a) * well, z] as Vec3;
+  };
+  b.patch(Array.from({ length: 11 }, (_, i) => [arc(i), [arc(i)[0], y, z] as Vec3]), graphite);
+  b.box(x, y + side * 0.09, z + 0.018, 1.75, 0.065, 0.03, gold, 0.5);
+  b.box(x, y + side * 0.53, z + 0.025, 0.72, 0.24, 0.05, slate);
 }
 function defense(b: HullBuilder, x: number, y: number, z: number, rest = 0, k = miniScale) {
   const ahead = Math.cos(rest) * k;
@@ -377,12 +407,13 @@ function cap(b: HullBuilder, x: number, y: number, z: number) {
   );
   b.box(x + 0.12, y, z, 0.04, 1.5, 0.07, gold, 0.5);
 }
-export function mountGeometry(part: 'quad' | 'defense' | 'cover' | 'barrel' | 'leaf' | 'cap') {
+export function mountGeometry(part: 'quad' | 'defense' | 'cover' | 'barrel' | 'leaf' | 'cap' | 'plasma') {
   const b = new HullBuilder();
   if (part === 'quad') quad(b, 0, 0, 1);
   else if (part === 'barrel') barrel(b, 0, 0, 0, 1);
   else if (part === 'defense') defense(b, 0, 0, 0);
   else if (part === 'leaf') leaf(b, 0, 0, 0, 1);
+  else if (part === 'plasma') plasmaTurret(b, 0, 0, 0);
   else if (part === 'cap') cap(b, 0, 0, 0);
   else cover(b, 0, 0, 0);
   const geometry = b.geometry();
@@ -391,58 +422,52 @@ export function mountGeometry(part: 'quad' | 'defense' | 'cover' | 'barrel' | 'l
   if (part === 'quad' || part === 'barrel') geometry.scale(quadScale, quadScale, quadScale);
   return geometry;
 }
-function plasmaCannons(b: HullBuilder, detailed: boolean) {
-  for (const { x, y, z } of plasmaPorts) {
-    // A faired collar let into the bow plating, its bore closed by a cap.
-    b.lathe(
-      x,
-      y,
-      z,
-      [
-        [1.05, -4.2],
-        [1.3, -1.4],
-        [1.25, 0],
-        [0.98, 0.04],
-        [0.84, -0.7],
-        [0, -0.7],
-      ],
-      gunmetal,
-      0,
-      'x',
-      12,
-    );
-    b.lathe(
-      x,
-      y,
-      z,
-      [
-        [1.14, 0.05],
-        [1, 0.05],
-      ],
-      bronze,
-      0,
-      'x',
-      12,
-    );
-    b.lathe(
-      x,
-      y,
-      z,
-      [
-        [0.8, -0.66],
-        [0, -0.66],
-      ],
-      blue,
-      1.26,
-      'x',
-      12,
-    );
-    if (!detailed) cap(b, x, y, z);
+// The armored breech, paired induction rails and recessed emitter all
+// turn together. Build from the pivot, so the range can train the barrel.
+function plasmaTurret(b: HullBuilder, x: number, y: number, z: number) {
+  b.loft([
+    rim(x - 1.68, y, z, 1.08, 0.73),
+    rim(x - 1, y, z, 1.65, 1.17),
+    rim(x + 0.86, y, z, 1.65, 1.17),
+    rim(x + 1.68, y, z, 1.24, 0.93),
+  ], gunmetal, slate);
+  b.box(x, y, z + 1.2, 1.61, 1.26, 0.18, graphite);
+  for (let i = -2; i <= 2; i++) b.box(x + 0.29 * i, y, z + 1.31, 0.12, 1, 0.08, steel);
+  for (const side of sides) {
+    b.box(x, y + side * 1.59, z, 1.38, 0.3, 0.99, navy);
+    b.box(x, y + side * 1.76, z, 0.97, 0.07, 0.14, gold, 0.57);
+    b.box(x + 2.5, y + side * 0.88, z, 2.42, 0.25, 0.48, steel);
+    b.box(x + 2.55, y + side, z, 1.91, 0.05, 0.13, ice, 1.25);
+  }
+  const muzzle = x + plasmaReach;
+  const turn = (rows: number[][], paint: number, light = 0) => b.lathe(muzzle, y, z, rows, paint, light, 'x');
+  turn([[0.95, -3.2], [0.8, -0.75]], navy);
+  for (const d of [-2.84, -2.35, -1.86, -1.37])
+    turn([[0.98, d], [0.98, d + 0.18]], steel);
+  turn([[0.88, -1.1], [1.23, -0.86], [1.25, -0.22], [1.14, 0], [0.98, 0]], slate);
+  turn([[1.25, -0.69], [1.26, -0.54]], bronze);
+  turn([[1.15, 0.02], [0.98, 0.02]], gold, 0.55);
+  turn([[0.98, 0], [0.79, -0.58], [0, -0.58]], black);
+  turn([[0.87, -0.25], [0.79, -0.25]], ice, 1.8);
+  turn([[0.715, -0.54], [0, -0.54]], blue, 1.35);
+}
+
+function plasmaCannons(b: HullBuilder, articulated: boolean) {
+  for (const { x, pivot, y, z } of plasmaPorts) {
+    skirt(b, pivot, y, z - 1.32, plasmaFoot);
+    b.lathe(pivot, y, z, [[plasmaFoot, -1.32], [2.03, -1.16], [1.8, -1.16], [1.7, -0.82], [0, -0.82]], steel, 0, 'z', ringSteps);
+    b.lathe(pivot, y, z, [[1.82, -1.13], [1.82, -0.99]], bronze, 0, 'z', ringSteps);
+    if (!articulated) {
+      plasmaTurret(b, pivot, y, z);
+      cap(b, x, y, z);
+    }
   }
 }
 function armament(b: HullBuilder, articulated: boolean) {
   plasmaCannons(b, articulated);
-  for (const { x, y, z } of turrets) {
+  for (const { x, y, z, keel } of turrets) {
+    skirt(b, x, y, z, 1.34);
+    skirt(b, x, y, keel, 1.34, true);
     // The dorsal and ventral openings of the tunnel. The gun stays below
     // its doors until a drill or an alert raises it.
     b.lathe(
@@ -450,7 +475,7 @@ function armament(b: HullBuilder, articulated: boolean) {
       y,
       z,
       [
-        [1.34, -0.5],
+        [1.34, 0],
         [1.34, 0.1],
         [well, 0.1],
         [well, 0.03],
@@ -475,13 +500,12 @@ function armament(b: HullBuilder, articulated: boolean) {
       20,
     );
     if (!articulated) for (const side of sides) leaf(b, x, y, z + 0.1, side);
-    const keel = plating(x, y, true);
     b.lathe(
       x,
       y,
       keel,
       [
-        [1.34, 0.5],
+        [1.34, 0],
         [1.34, -0.1],
         [well, -0.1],
         [well, -0.03],
@@ -498,19 +522,20 @@ function armament(b: HullBuilder, articulated: boolean) {
     for (const { x, y, z, side, rest } of defenses) {
       if (s !== side) continue;
       const k = miniScale;
+      skirt(b, x, y, z, miniFoot);
       b.lathe(
         x,
         y,
         z,
         [
-          [2.1 * k, -1.5 * k],
-          [1.9 * k, 0.65 * k],
+          [miniFoot, 0],
+          [1.62 * k, 0.65 * k],
           [0, 0.65 * k],
         ],
         graphite,
         0,
         'z',
-        10,
+        ringSteps,
       );
       b.lathe(
         x,
@@ -518,13 +543,13 @@ function armament(b: HullBuilder, articulated: boolean) {
         z,
         [
           [1.6 * k, 0.65 * k],
-          [1.26 * k, 1.55 * k],
-          [0, 1.55 * k],
+          [1.26 * k, 1.03 * k],
+          [0, 1.03 * k],
         ],
         silver,
         0,
         'z',
-        10,
+        ringSteps,
       );
       if (!articulated) defense(b, x, y, z, rest);
     }
@@ -543,9 +568,26 @@ function armament(b: HullBuilder, articulated: boolean) {
           glow,
           'x',
         );
+      // Cradles carry the level barrel over the slope. The bottom
+      // follows the shoulder rather than leaving the outer edge in air.
+      for (const d of aft ? [-1.5] : [-3.1, -1.5]) {
+        const u = x + d * dir;
+        const saddle = (a: number) => {
+          const left = y - 1.47, right = y + 1.47;
+          return [
+            [a, left, z - 1.18],
+            [a, right, z - 1.18],
+            [a, right, Math.min(z - 1.4, plating(a, right) - 0.28)],
+            [a, left, Math.min(z - 1.4, plating(a, left) - 0.28)],
+          ] as Vec3[];
+        };
+        b.loft([saddle(u - 0.38), saddle(u + 0.38)], graphite, steel);
+      }
       tube(
         [
-          [1.4, -12],
+          // Stop short of the defensive turntable behind the ramp.
+          [0, -5.3],
+          [1.4, -5.3],
           [2.1, -4],
           [2.05, 1],
           [1.8, 1.2],
@@ -591,12 +633,18 @@ function armament(b: HullBuilder, articulated: boolean) {
         );
     }
   }
-  // A single four-cell missile launcher under the doors of the foredeck.
-  const deck = placed(fixtures.missileDoors),
-    [long, wide] = fixtures.missileDoors.size!.map((m) => m / 6.28);
-  const floor = Math.min(...cells.map((c) => c.z));
-  b.box(deck.x, 0, floor - 0.45, long, wide, 0.9, steel);
-  for (const { x, y, z, side } of cells) {
+  // Each cassette has a stepped sill. All three use the door footprint
+  // on the dorsal sheet, including the two refit banks.
+  const [long, wide] = fixtures.missileDoors.size!.map(units);
+  for (const bank of missileBanks) {
+    const floor = plating(bank.x, bank.y);
+    b.box(bank.x, bank.y, floor - 0.51, long, wide, 1.28, graphite);
+    for (const s of sides)
+      plate(b, [bank.x - long / 2, bank.x + long / 2],
+        [bank.y + s * (wide / 2 + 0.03), bank.y + s * (wide / 2 + 0.15)], bronze, 0.55, false, 0.2);
+  }
+  for (const { x, y, z, hinge } of cells) {
+    b.box(x, y, z - 0.66, 3.37, 2.38, 1.24, steel);
     b.lathe(
       x,
       y,
@@ -625,7 +673,7 @@ function armament(b: HullBuilder, articulated: boolean) {
       20,
     );
     if (!articulated) cover(b, x, y, z);
-    b.box(x, y + 1.13 * side, z + 0.03, 1.2, 0.1, 0.07, gold, 0.6);
+    b.box(x, y + 1.13 * hinge, z + 0.03, 1.2, 0.1, 0.07, gold, 0.6);
   }
   // The outline of the missile deck panel around them, and the deep space
   // array on the centreline astern of it.
@@ -748,15 +796,17 @@ export function explorerSymbol() {
 
 // Everything that stands on the skin, kept apart from it so the anchoring
 // test can ask each fitting whether it still touches the hull.
-export function outfit(b: HullBuilder, articulated = false, flying = articulated) {
+export function outfit(b: HullBuilder, articulated = false, flying: boolean | 'separate' = articulated) {
   engineering(b);
-  hangars(b, flying);
+  // The cutaway draws the apron separately so it can keep the locks
+  // above a B-deck cut without drawing a second coplanar apron.
+  if (flying !== 'separate') hangars(b, flying);
   armament(b, articulated);
 }
 
 // Pass articulated when a drill moves the guns, and flying when a flight
 // deck moves the lifts and lane doors.
-export function explorerGeometry(articulated = false, flying = articulated) {
+export function explorerGeometry(articulated = false, flying: boolean | 'separate' = articulated) {
   const b = new HullBuilder();
   skin(b);
   outfit(b, articulated, flying);

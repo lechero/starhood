@@ -4,13 +4,10 @@ import { formatDistance, formatJd } from '../../../lib/astro/format';
 import { AU_KM, LIGHT_SECOND_AU, SECONDS_PER_DAY } from '../../../lib/astro/constants';
 import { TANK_CAPACITY } from '../../../lib/flight/fuel';
 import type { DeckStatus } from '../../ship-ports';
-import { stands } from '../airframes';
+import { parking } from '../airframes';
 import type { DeckLoad } from '../sortie';
 import type { Action } from './layout';
 
-// Eight of the forty fighters fly. The rest keep their stands in the bays.
-const flying = stands.filter((stand) => stand.flying).length,
-  reserve = stands.length - flying;
 export function instruments(s: DeckStatus, load: DeckLoad, grid?: Distribution) {
   const name = (key: string) => s.bodies.find((b) => b.body.id === key)?.body.name ?? key;
   const destination = s.destination?.port.name ?? name(s.target);
@@ -21,6 +18,9 @@ export function instruments(s: DeckStatus, load: DeckLoad, grid?: Distribution) 
   const heading = (((((s.heading * 180) / Math.PI) % 360) + 360) % 360).toFixed(1) + '°';
   const phase = s.preview || s.phase;
   const utc = formatJd(s.jd);
+  const { stands, parked } = parking(grid?.wing ?? 'eagle');
+  const reserve = parked.length,
+    flying = stands.length - reserve;
   const fighter = grid?.wing && grid.wing !== 'eagle' ? ' ' + wingName[grid.wing] : ' Eagles';
   const metrics: Record<Action, [string, string][]> = {
     navigation: [

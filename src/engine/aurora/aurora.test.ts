@@ -27,10 +27,14 @@ import {
   lift,
   liftTop,
   shuttlePadZ,
-  stands,
+  parking,
 } from './airframes';
 import { eagleGeometry } from './eagles';
 import { plantLights } from './power-lights';
+import { BattleField } from '../battle-field';
+import { physicsStep } from './flight-physics';
+import { plasmaFoot, plasmaPorts } from './launchers';
+import { Sortie } from './live-sortie';
 import { makeFlightDeck } from './flight-deck';
 import { petrelGeometry } from './petrel';
 import {
@@ -157,6 +161,35 @@ it.each(['eagle', 'corinari', 'takaran'] as const)('clears the launch lane with 
   deck.dispose();
 });
 
+it.each(['eagle', 'corinari', 'takaran'] as const)(
+  'keeps live %s launches clear of the plasma mounts in all four lanes',
+  (wing) => {
+    const deck = makeFlightDeck(new ShaderMaterial(), new Texture());
+    const flight = new Sortie('eagles', wing, true, new BattleField());
+    const passed = new Set<string>();
+    let margin = Infinity;
+    // At release the nose is already alongside the turntable. Follow the
+    // rendered airframe through the first bank until its tail clears the gun.
+    while (flight.elapsed < 30 && passed.size < flight.members.length) {
+      const eagles = flight.advance(physicsStep);
+      deck.update({ ...securedFlights, eagles }, 1, wing);
+      for (const { escort, lead, side } of deck.fighters) {
+        const unit = flight.member(side, !lead);
+        if (unit.stage !== 'Clear bow' || passed.has(unit.name)) continue;
+        const gun = plasmaPorts.find((p) => p.side === side)!;
+        const box = airframeBounds(escort.root);
+        expect(box.isEmpty()).toBe(false);
+        if (box.min.x > gun.x) passed.add(unit.name);
+        const inboard = side > 0 ? box.min.y : -box.max.y;
+        margin = Math.min(margin, inboard - Math.abs(gun.y) - plasmaFoot);
+      }
+    }
+    deck.dispose();
+    expect(passed.size).toBe(4);
+    expect(margin * metresPerUnit).toBeGreaterThan(3);
+  },
+);
+
 it('opens the four lane doors before release and closes them behind the departing fighters', () => {
   const material = new MeshBasicMaterial({ side: DoubleSide });
   const vessel = new Mesh(explorerGeometry(false, true), material);
@@ -233,7 +266,8 @@ it('closes the fighter bays under the foredeck and opens a lift shaft down to B 
     probe.set(new Vector3(x, y, 40), new Vector3(0, 0, -1));
     return probe.intersectObjects(objects, false)[0].point.z;
   };
-  expect(stands).toHaveLength(40);
+  const { stands } = parking('eagle');
+  expect(stands).toHaveLength(48);
   expect(stands.filter((stand) => stand.flying)).toHaveLength(8);
   // Every stand is roofed, with at least 12 m between the deck and the plating.
   for (const { x, y } of stands) expect(sound(x, y, [armor])).toBeGreaterThan(fighterDeck + 2);
@@ -438,8 +472,8 @@ it('keeps the dock side cold, articulates the hardware and resets after a drill'
   play('Missiles', 2);
   expect(part('Ordnance 1').children[0].position).toEqual(first);
   drill.update(undefined, false);
-  for (let i = 1; i <= 4; i++) expect(part('Cell ' + i).rotation.x).toBeCloseTo(0);
-  for (let i = 1; i <= 6; i++) expect(part('Ordnance ' + i).visible).toBe(false);
+  for (let i = 1; i <= 12; i++) expect(part('Cell ' + i).rotation.x).toBeCloseTo(0);
+  for (let i = 1; i <= 12; i++) expect(part('Ordnance ' + i).visible).toBe(false);
   drill.dispose();
 });
 
@@ -458,7 +492,7 @@ it('tracks airborne escorts and shuttles without counting spares or recovered cr
 
 it('clears the tube before turning away and finishes every intercept inside the timeline', () => {
   for (const vertical of [true, false]) {
-    for (let i = 0; i < (vertical ? 4 : 6); i++) {
+    for (let i = 0; i < (vertical ? 12 : 6); i++) {
       const lane = (vertical ? lanes.Missiles : lanes.Torpedoes)[i];
       const a = roundState(lane, 0);
       const b = roundState(lane, 0.5);
@@ -507,7 +541,7 @@ it('counts only the simulated targets in the active sector, including when seeki
     Plasma: [3, 3],
     Railguns: [24, 6],
     Defense: [64, 64],
-    Missiles: [4, 4],
+    Missiles: [12, 12],
     Torpedoes: [3, 3],
   };
   for (const weapon of weapons)
@@ -532,9 +566,9 @@ it('uses distinct launch bodies and synchronizes every cell in a salvo', () => {
   const drill = makeDrill(new Texture(), new ShaderMaterial());
   for (const vertical of [true, false]) {
     drill.update({ ...training(vertical ? 'Missiles' : 'Torpedoes', false), time: 0.5, pattern: 'Salvo' }, true);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 12; i++) {
       const body = drill.battery.getObjectByName('Ordnance ' + (i + 1))!;
-      expect(body.visible).toBe(i < (vertical ? 4 : 3));
+      expect(body.visible).toBe(i < (vertical ? 12 : 3));
       if (body.visible) expect(body.children[0].children[vertical ? 0 : 1].visible).toBe(true);
     }
   }

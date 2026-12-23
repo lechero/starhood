@@ -1,3 +1,5 @@
+import { eagleParts, makeEagle } from './aurora/eagles';
+import { deckScale } from './aurora/airframes';
 import { AdditiveBlending, Group, Mesh, Sprite, SpriteMaterial, Vector3, type Texture } from 'three';
 import { makeCapital } from './capital-model';
 import { capitals, fighters } from './capitals';
@@ -33,6 +35,7 @@ export function battleFleet(dot: Texture) {
     shape.scale.setScalar(metresPerUnit);
     shape.rotation.y = Math.PI / 2;
   }
+  let parts: ReturnType<typeof eagleParts> | undefined;
   const fleet = new Map<BattleModel, ReturnType<typeof makeCapital>>();
   const halos = [0x69daff, 0xff8945].map(
     (color) =>
@@ -45,7 +48,13 @@ export function battleFleet(dot: Texture) {
   );
   function instance(u: Unit) {
     const root = new Group();
-    if (isRound(u)) root.add((u.model === 'Missiles' ? dart : heavy).clone());
+    let fighter: ReturnType<typeof makeEagle> | undefined;
+    if (u.lane !== undefined && (u.model === 'eagle' || u.model === 'corinari' || u.model === 'takaran')) {
+      fighter = makeEagle((parts ??= eagleParts()), paint);
+      fighter.equip(u.model);
+      fighter.root.scale.setScalar(deckScale(u.model) * metresPerUnit);
+      root.add(fighter.root);
+    } else if (isRound(u)) root.add((u.model === 'Missiles' ? dart : heavy).clone());
     else {
       let template = fleet.get(u.model);
       if (!template) {
@@ -60,7 +69,7 @@ export function battleFleet(dot: Texture) {
     drive.position.set(-u.length / 2, 0, 0);
     drive.scale.setScalar(u.length * (isRound(u) ? 0.94 : u.kind === 'Fighter' ? 0.7 : 0.14));
     root.add(drive);
-    return { root, drive };
+    return { root, drive, fighter };
   }
 
   function update(game: VesselBattle) {
@@ -89,7 +98,8 @@ export function battleFleet(dot: Texture) {
       const yaw = capital ? (u.friendly ? 0 : Math.PI) : Math.atan2(y, x);
       const pitch = capital ? 0 : -Math.atan2(z, Math.hypot(x, y));
       body.root.rotation.set(0, pitch, yaw, 'ZYX');
-      body.drive.visible = u.load > 0.01;
+      body.fighter?.rig(0, ramp(u.age, u.ignition, u.ignition + 3));
+      body.drive.visible = u.age > u.ignition && u.load > 0.01;
     }
   }
 
@@ -110,12 +120,15 @@ export function battleFleet(dot: Texture) {
       marker.visible = true;
       marked.root.quaternion.copy(source.root.quaternion);
       marked.drive.visible = source.drive.visible;
+      marked.fighter?.rig(0, ramp(unit.age, unit.ignition, unit.ignition + 3));
       marker.scale.setScalar(size / unit.length);
     },
     dispose() {
       root.removeFromParent();
       marker.removeFromParent();
       for (const model of fleet.values()) model.dispose();
+      if (parts)
+        for (const geometry of [...Object.values(parts.bodies), ...parts.wings, parts.struts]) geometry.dispose();
       for (const mesh of [dart, heavy]) mesh.geometry.dispose();
       for (const mat of [paint, ...halos]) mat.dispose();
       bodies.clear();

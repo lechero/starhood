@@ -4,7 +4,7 @@ import {
   apronX,
   apronY,
   fighterPadZ,
-  fighterX,
+  parking,
   fighterY,
   launchTubes,
   lift,
@@ -21,7 +21,7 @@ export { launchTubes, shuttlePadZ } from './airframes';
 // All motion is relative to Aurora. Sample the same paths for the meshes,
 // tracking camera, deck occupancy and timeline, including while scrubbing.
 export type Craft = 'eagles' | 'petrels';
-export type Flight = { outbound: boolean; time: number; paused: boolean };
+export type Flight = { outbound: boolean; time: number; paused: boolean; live?: import('./live-sortie').Sortie };
 export type Flights = Record<Craft, Flight> & {
   petrelAway?: boolean;
   pods?: number;
@@ -37,7 +37,8 @@ export function flightLabel(flights: Flights, craft: Craft) {
   if (craft === 'petrels' && (flights.petrelAway || flights.pods)) return 'Track Petrel 01';
   if (craft === 'petrels' && (flights.secondAway || flights.secondPods)) return 'Track Petrel 02';
   const flight = flights[craft];
-  const verb = flight.time < duration[craft] ? 'Watch' : flight.outbound ? 'Recall' : 'Launch';
+  const verb =
+    flight.time < duration[craft] ? (flight.live ? 'Track' : 'Watch') : flight.outbound ? 'Recall' : 'Launch';
   return verb + (craft === 'eagles' ? ' fighters' : ' shuttles');
 }
 // A repeated order rejoins an active flight. Only an endpoint can
@@ -53,6 +54,7 @@ export function advanceFlight(flight: Flight, craft: Craft, dt: number) {
 }
 const stagger = { eagles: 2, petrels: 2.5 };
 export function localTime(flight: Flight, craft: Craft, second = false) {
+  if (flight.live) return flight.live.members.find((u) => u.second === second)!.phase;
   const delay = stagger[craft];
   return Math.min(1, Math.max(0, (flight.time - (second ? delay : 0)) / (duration[craft] - delay)));
 }
@@ -74,7 +76,7 @@ const breech = slot.aft - 2,
   stroke = 73;
 
 export function eaglePose(side: number, lead: boolean, t: number, outbound: boolean, wing: Wing = 'eagle') {
-  const berth = fighterX(lead),
+  const berth = parking(wing).fighterX(lead),
     pad = fighterPadZ(wing),
     tube = launchTubes[lead ? 0 : 1];
   const x = lead ? 85 : 46,
@@ -196,6 +198,8 @@ const phases = {
 } as const;
 
 export function flightStage(craft: Craft, flight: Flight) {
+  if (flight.live)
+    return flight.live.members.find((u) => !u.done)?.stage ?? (flight.outbound ? 'On station' : 'Secured');
   if (flight.time >= duration[craft]) return flight.outbound ? 'On station' : 'Secured';
   const t = localTime(flight, craft);
   if (t >= 1) return 'Awaiting wingman';
@@ -204,21 +208,27 @@ export function flightStage(craft: Craft, flight: Flight) {
 }
 
 export function deckLoad(flights: Flights) {
-  const berthed = (craft: Craft, second: boolean) => {
-    const f = flights[craft],
-      t = localTime(f, craft, second);
+  const berthed = (craft: Craft, side: number, second: boolean) => {
+    const f = flights[craft];
+    if (f.live) {
+      const unit = f.live.member(side, second);
+      return f.outbound ? unit.stage === 'Standby' : unit.stage === 'Secured';
+    }
+    const t = localTime(f, craft, second);
     if (f.outbound) return t < (craft === 'eagles' ? 0.19 : 0.097);
     return t >= (craft === 'eagles' ? 0.97 : 0.903);
   };
-  const leadEagle = berthed('eagles', false),
-    secondEagle = berthed('eagles', true),
-    leadPetrel = !flights.petrelAway && berthed('petrels', false);
+  // The two lifts can finish on different ticks during a live recovery.
+  const pair = (second: boolean) => Number(berthed('eagles', -1, second)) + Number(berthed('eagles', 1, second));
+  const lead = pair(false),
+    second = pair(true),
+    leadPetrel = !flights.petrelAway && berthed('petrels', -1, false);
   return {
-    leadEagle,
-    secondEagle,
+    leadEagle: lead === 2,
+    secondEagle: second === 2,
     leadPetrel,
-    eagles: 4 + 2 * Number(leadEagle) + 2 * Number(secondEagle),
-    petrels: Number(leadPetrel) + Number(!flights.secondAway && berthed('petrels', true)),
+    eagles: 4 + lead + second,
+    petrels: Number(leadPetrel) + Number(!flights.secondAway && berthed('petrels', 1, true)),
   };
 }
 export type DeckLoad = ReturnType<typeof deckLoad>;

@@ -22,9 +22,8 @@ import {
   liftTop,
   locks,
   slot,
-  standPitch,
+  parking,
   standRows,
-  stands,
 } from '../airframes';
 import { eagleParts } from '../eagles';
 import { makeFlightDeck } from '../flight-deck';
@@ -40,14 +39,11 @@ const deck = decks[1].z,
 // Bay walls are drawn as low kerbs so the stands show over them.
 const kerb = 1;
 const plate = 0x152637;
-// The stands that keep their fighter. The flight deck flies the rest.
-export const berths = stands.filter((s) => !s.flying);
-
 // The plating the cutaway removes over the flight level and the plant. The
 // same figures stand in the CUTAWAY block of the hull shader in mesh.ts.
 export const opened = {
   flight: { aft: 40.6, fore: 80.2, half: 16.5 },
-  bridge: { fore: 82.6, half: 3 },
+  bridge: { fore: 81.4, half: 3 },
   plant: { aft: -114, fore: -40.5, half: 27.3 },
 };
 
@@ -58,11 +54,18 @@ export function highBay() {
   const span = hangar.fore - hangar.aft,
     mid = (hangar.fore + hangar.aft) / 2;
   const shaft = [lift.x - lift.half, lift.x + lift.half];
-  // B deck across the forebody, just under the plate a deck plan lays.
-  for (let x = 28; x < 106; x++) {
-    const w = Math.min(halfBeam(x, deck), halfBeam(x + 1, deck)) - 0.35;
-    if (w > 1) b.box(x + 0.5, 0, deck - 0.13, 1, 2 * w, 0.2, plate);
-  }
+  // One continuous B deck, just below the floor plan. Join adjacent
+  // waterlines so there are no internal faces or steps at the curved rim.
+  const floorRings = Array.from({ length: 79 }, (_, i): Vec3[] => {
+    const x = 28 + i, w = halfBeam(x, deck) - 0.15;
+    return [
+      [x, -w, deck - 0.23],
+      [x, w, deck - 0.23],
+      [x, w, deck - 0.03],
+      [x, -w, deck - 0.03],
+    ];
+  });
+  b.loft(floorRings, plate);
   // Three lanes run from the locks down the length of the hangar.
   for (const { y, w } of locks) {
     b.box(mid, y, deck + 0.02, span - 0.8, w - 0.3, 0.06, navy);
@@ -173,12 +176,17 @@ export function highBay() {
       }
     }
   }
-  // Twenty stands a side, in two rows either side of the taxi lane.
+  return b.geometry();
+}
+
+function standMarkings(type: Wing) {
+  const b = new HullBuilder();
+  const { pitch, stands } = parking(type);
   for (const { x, y } of stands) {
-    b.box(x, y, deck + 0.02, standPitch - 0.9, 2.1, 0.05, black);
-    b.box(x, y, deck + 0.04, standPitch - 1.1, 1.9, 0.05, slate);
-    for (const a of sides) b.box(x, y + a * 0.98, deck + 0.08, standPitch - 1.2, 0.05, 0.03, gold, 0.7);
-    b.box(x + standPitch / 2 - 0.62, y, deck + 0.08, 0.07, 1.2, 0.03, ice, 1.1);
+    b.box(x, y, deck + 0.02, pitch - 0.17, 2.1, 0.05, black);
+    b.box(x, y, deck + 0.04, pitch - 0.34, 1.9, 0.05, slate);
+    for (const a of sides) b.box(x, y + a * 0.98, deck + 0.08, pitch - 0.46, 0.05, 0.03, gold, 0.7);
+    b.box(x + pitch / 2 - 0.14, y, deck + 0.08, 0.07, 1.2, 0.03, ice, 1.1);
   }
   return b.geometry();
 }
@@ -191,11 +199,12 @@ export const wingFold = sides.map((s) =>
 export function parkedWing(material: Material) {
   const root = new Group();
   const parts = eagleParts();
-  const count = berths.length;
+  const count = parking('eagle').parked.length;
+  const marks = new Mesh(standMarkings('eagle'), material);
   const body = new InstancedMesh(parts.bodies.eagle, material, count),
     gear = new InstancedMesh(parts.struts, material, count),
     wings = parts.wings.map((panel) => new InstancedMesh(panel, material, count));
-  root.add(body, gear, ...wings);
+  root.add(marks, body, gear, ...wings);
   const stand = new Matrix4(),
     panel = new Matrix4(),
     level = new Quaternion(),
@@ -204,6 +213,11 @@ export function parkedWing(material: Material) {
   let wing: Wing | undefined;
   function equip(type: Wing) {
     if (wing === type) return;
+    if (wing && parking(wing) !== parking(type)) {
+      marks.geometry.dispose();
+      marks.geometry = standMarkings(type);
+    }
+    const berths = parking(type).parked;
     wing = type;
     body.geometry = parts.bodies[type];
     for (const mesh of wings) mesh.visible = type === 'eagle';
@@ -214,6 +228,7 @@ export function parkedWing(material: Material) {
       for (const [j, mesh] of wings.entries()) mesh.setMatrixAt(i, panel.multiplyMatrices(stand, wingFold[j]));
     }
     for (const mesh of [body, gear, ...wings]) {
+      mesh.count = berths.length;
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
     }
@@ -223,6 +238,7 @@ export function parkedWing(material: Material) {
     root,
     equip,
     dispose() {
+      marks.geometry.dispose();
       for (const geometry of [...Object.values(parts.bodies), parts.struts, ...parts.wings]) geometry.dispose();
       for (const mesh of [body, gear, ...wings]) mesh.dispose();
     },
@@ -315,7 +331,7 @@ export function cutaway(dot: Texture) {
     skin = cabinMaterial(),
     // Deck fixtures drawn under a cut lose whatever stands on the crown.
     low = cabinMaterial(false, decks[0].z - 0.2);
-  const hull = new Mesh(explorerGeometry(false, true), armor);
+  const hull = new Mesh(explorerGeometry(false, 'separate'), armor);
   const bay = new Mesh(highBay(), skin);
   const floor = new HullBuilder();
   hangars(floor, true);
@@ -346,12 +362,14 @@ export function cutaway(dot: Texture) {
       frames.visible = overview && open;
       tub.visible = hangar;
       bay.visible = parked.root.visible = flight || (overview && open);
-      apronDeck.visible = flight;
+      apronDeck.visible = overview || flight;
+      apronDeck.material = flight ? low : armor;
       craft.root.visible = overview || flight;
       for (const door of doors) door.visible = cut === undefined || cut === 0;
     },
     dispose() {
       craft.dispose();
+      parked.root.removeFromParent();
       parked.dispose();
       paint.dispose();
       armor.dispose();

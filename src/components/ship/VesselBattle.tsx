@@ -1,3 +1,5 @@
+import { orbitTrack } from '~/engine/orbit-track';
+import { OrbitPlot } from './OrbitPlot';
 import { For, Show, createSignal } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { Wing } from '~/lib/flight/aurora/grid';
@@ -28,6 +30,7 @@ function readings(game: VesselBattle, selection: number) {
   const target = game.get(game.lock);
   const to = game.get(focus.target);
   return {
+    orbit: game.field && orbitTrack(game.field, focus, game.origin),
     fleet: game.commands?.summary,
     result: game.result,
     time: game.time,
@@ -335,6 +338,7 @@ export function VesselBattlePanel(props: {
   tactical: boolean;
   admiral?: boolean;
   panning?: boolean;
+  tracks?: boolean;
   close: () => void;
 }) {
   const actions = () => props.controls;
@@ -434,6 +438,7 @@ export function VesselBattlePanel(props: {
               {Math.round(hud().focus.dv)} m/s
             </span>
           </div>
+          <Show when={props.tracks && hud().orbit}>{(orbit) => <OrbitPlot track={orbit()} />}</Show>
           <Show when={hud().focus.to}>
             <span class="vb-pursuit">
               <Glyph name="focus" size={14} />

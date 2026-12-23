@@ -20,7 +20,7 @@ import type { Distribution, Reading } from '~/lib/flight/aurora/grid';
 import { wingName } from '~/engine/capitals';
 import { OrbitInput } from '~/engine/camera';
 import type { Shot } from '~/engine/aurora/flight-camera';
-import { lengthM } from '~/engine/aurora/airframes';
+import { lengthM, parking } from '~/engine/aurora/airframes';
 import { flightRates, timeCompression } from '~/engine/aurora/flight-physics';
 import {
   duration,
@@ -154,6 +154,7 @@ export function FlightOperations(props: FlightProps) {
   const finished = () => flight().time >= seconds();
   const running = () => !finished() && !flight().paused;
   const load = createMemo(() => deckLoad(props.flights));
+  const wing = () => parking(props.grid.wing);
   const stage = createMemo(() => flightStage(props.craft, flight()));
   const pose = createMemo(() => leadPose(props.craft, flight(), props.grid.wing));
   const length = () => lengthM[props.craft === 'eagles' ? props.grid.wing : 'petrel'];
@@ -278,7 +279,7 @@ export function FlightOperations(props: FlightProps) {
                 {props.changingDock ? 'Docking hold' : 'Departure hold'} · {props.departing}
               </small>
               <b>
-                {load().eagles}/8 fighters · {load().petrels}/2 Petrels
+                {wing().parked.length + load().eagles}/{wing().stands.length} fighters · {load().petrels}/2 Petrels
               </b>
               <p>Aurora {props.changingDock ? 'changes berths' : 'departs'} when all craft are secured.</p>
               <button
@@ -375,7 +376,7 @@ export function WeaponsDrill(
             <small>
               <i data-active={running()} />
               {exerciseTitle[props.play.weapon]} ·{' '}
-              {props.play.weapon === 'Missiles' ? 'Foredeck' : props.docked ? 'Starboard' : 'Both sides'}
+              {props.play.weapon === 'Missiles' ? '12 cells' : props.docked ? 'Starboard' : 'Both sides'}
             </small>
             <strong aria-live="polite">{drillStage(props.play)}</strong>
             <Show when={lead()}>
