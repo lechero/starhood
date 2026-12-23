@@ -1,6 +1,6 @@
 # Karuzara and the Earth support fleet
 
-The Defender, Intrepid, Takaran cruiser, Takaran battleship and FTL scout are covered in [CANON-FLEET.md](CANON-FLEET.md).
+The Defender, Intrepid, Takaran cruiser, Takaran battleship, FTL scout and Jung fighter are covered in [CANON-FLEET.md](CANON-FLEET.md).
 
 Open **/ship → Flight deck → Karuzara**. The orbit map also has selectable markers for Karuzara, Vigil and Wayfarer. All three follow independent Earth orbits. They are inspection targets. The berths inside the rock show scale models and do not accept flight plans.
 
@@ -14,7 +14,7 @@ Open **/ship → Flight deck → Karuzara**. The orbit map also has selectable m
 
 ## Change Aurora’s wing
 
-Choose **Flight deck → Fighter hangar**. **Lineup** shows the four designs at a common scale. **Cockpit** and **Drives** zoom in on the selected aircraft.
+Choose **Flight deck → Fighter hangar**. **Lineup** shows the four designs at a common scale, with the Jung fighter and a Petrel beside them. **Cockpit** and **Drives** zoom in on the selected aircraft.
 
 | Airframe | Model length | Flight hardware |
 | --- | ---: | --- |
@@ -22,6 +22,7 @@ Choose **Flight deck → Fighter hangar**. **Lineup** shows the four designs at 
 | Corinari | 21 m | Forward-swept fixed wings, paired gun pods and carrier catapult |
 | Takaran | 23 m | Fixed delta, twin drives and carrier catapult |
 | Falcon | 39 m | Wide field spines and its own tunnel at Karuzara |
+| Jung fighter | 14 m | Hostile type, shown for recognition. It cannot be fitted |
 
 At berth, select a carrier fighter. If the patrol is out, choose **Recover wing to refit**, wait for **Secured**, then **Return to hangar**. Select **Equip on Aurora**. Both bays change together, including the reserves. **Launch fighters** runs the selected wing through the bow tubes. A power or equipment hold opens the relevant circuit. Saves from before this feature default to Eagles.
 

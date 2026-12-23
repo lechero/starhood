@@ -160,6 +160,11 @@ export function StationInspector(props: {
     const id = capital()?.hull;
     return id && isFighter(id) ? id : undefined;
   };
+  // A hostile type is shown for recognition only. It has no wing to fit.
+  const flown = () => {
+    const id = aircraft();
+    return id === 'jung' ? undefined : id;
+  };
   const base = () => capital()?.hull === 'karuzara';
   const battery = createMemo(() => {
     const hull = capital()?.hull;
@@ -664,7 +669,10 @@ export function StationInspector(props: {
                     </Show>
                   </div>
                 </Show>
-                <Show when={aircraft()}>
+                <Show when={aircraft() === 'jung' && detail() !== 'Scale'}>
+                  <p class="ai-scale">Hostile type · shown for recognition</p>
+                </Show>
+                <Show when={flown()}>
                   {(type) => (
                     <button
                       class="ai-action ai-outfit"

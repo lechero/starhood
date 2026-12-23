@@ -26,11 +26,13 @@ import { frigateGeometry } from './frigates';
 import { canonGeometry } from './canon-hulls';
 import { isArmed } from './fleet-arsenal';
 import { kitMaterial } from './station-kit';
+import { jungFighterGeometry } from './jung-fighter';
 
 export const lineupMetresPerUnit = modelMetres.falcon / 400;
 
 function aircraft(hull: Fighter) {
-  const geometry = hull === 'eagle' ? eagleGeometry() : interceptorGeometry(hull);
+  const geometry =
+    hull === 'eagle' ? eagleGeometry() : hull === 'jung' ? jungFighterGeometry() : interceptorGeometry(hull);
   geometry.computeBoundingBox();
   const bounds = geometry.boundingBox!;
   const scale = 400 / (bounds.max.x - bounds.min.x);
@@ -222,7 +224,7 @@ const fighterViews = (wide = false): Views => ({
   Hull: [0, 0, 8, 0.64, 0.85, wide ? 667 : 580],
   Battery: [55, 0, 24, 0.44, 1.02, 246],
   Bays: [-86, 0, 2, -1.02, 1.13, 392],
-  Scale: [0, 0, 0, 0, 0.03, 1550],
+  Scale: [0, 0, 0, 0, 0.03, 1760],
 });
 const views: Record<Hull, Views> = {
   karuzara: {
@@ -272,6 +274,7 @@ const views: Record<Hull, Views> = {
   corinari: fighterViews(),
   takaran: fighterViews(),
   falcon: fighterViews(true),
+  jung: fighterViews(true),
   avendahl: {
     Hull: [0, 0, 0, 0.66, 0.96, 560],
     Battery: [104, 0, 44, 0.62, 0.94, 226],
