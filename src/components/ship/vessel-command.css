@@ -234,6 +234,9 @@
 .vc-quote dt {color:#8fa6be;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;padding:2px 12px 0 0;}
 .vc-quote dd {margin:0;text-align:right;color:#f1f8ff;}
 .vc-quote em {display:block;font-style:normal;font-size:11px;color:#9db2c8;}
+.vc-quote em[data-seen=unseen] {color:var(--green);}
+.vc-quote em[data-seen=held] {color:var(--amber);}
+.vc-quote em[data-seen=seen] {color:#ff8d7a;}
 .vc-quote dt:last-of-type,.vc-quote dd:last-child {padding-top:7px;border-top:1px solid var(--line);}
 .vc-quote dd:last-child {color:var(--cyan);}
 .vc-card {

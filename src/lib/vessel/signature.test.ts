@@ -5,6 +5,7 @@ import {
   coolIn,
   cooling,
   emission,
+  exposure,
   heatAt,
   heatReach,
   heatWord,
@@ -14,6 +15,7 @@ import {
   signalReach,
   track,
   type Emitter,
+  type Mover,
 } from './signature';
 
 const earth = 6371;
@@ -134,5 +136,63 @@ describe('who holds whom', () => {
     expect(track([watcher, near, radar], contact, earth)).toMatchObject({ source: 'Radar', by: 'radar' });
     expect(track([hull('blind', [-20_000, 0, 0])], contact, earth)).toBeUndefined();
     expect(track([], contact, earth)).toBeUndefined();
+  });
+});
+
+describe('what a burn gives away', () => {
+  const burn = { at: 1000, seconds: 40 };
+  const still = (id: string, at: Vec3, over: Partial<Mover> = {}): Mover => ({
+    id,
+    metres: 700,
+    posture: 'silent',
+    ...over,
+    at: () => at,
+  });
+  const frigate = still('vigil', [20_000, 0, 0]);
+
+  it('finds a silent frigate by the burn she makes', () => {
+    const raider = still('raider', [20_000, 10_000, 0]);
+    expect(exposure(burn, frigate, [raider], earth)).toEqual({
+      state: 'seen',
+      by: 'raider',
+      source: 'Heat',
+      range: 10_000,
+      after: 0,
+    });
+    // Out of reach of a lit drive, or behind the world, the burn is hers alone.
+    expect(exposure(burn, frigate, [still('raider', [20_000, 19_000, 0])], earth)).toEqual({ state: 'unseen' });
+    expect(exposure(burn, frigate, [still('raider', [-20_000, 0, 0])], earth)).toEqual({ state: 'unseen' });
+    expect(exposure(burn, frigate, [], earth)).toEqual({ state: 'unseen' });
+  });
+
+  it('says so when she was held before she lit the drive', () => {
+    const near = still('raider', [20_000, 5000, 0]);
+    expect(exposure(burn, frigate, [near], earth)).toMatchObject({ state: 'held', source: 'Heat' });
+    const linked = { ...frigate, posture: 'link' as const };
+    expect(exposure(burn, linked, [still('raider', [20_000, 8000, 0])], earth)).toMatchObject({
+      state: 'held',
+      source: 'Signals',
+      by: 'raider',
+    });
+    const sweeping = still('raider', [20_000, 25_000, 0], { posture: 'radar' });
+    expect(exposure(burn, frigate, [sweeping], earth)).toMatchObject({ state: 'held', source: 'Radar' });
+  });
+
+  it('follows her heat until she is cold: a watcher that rounds the world in time finds her', () => {
+    const rounding = (after: number): Mover => ({
+      ...still('raider', [0, 0, 0]),
+      at: (time) => (time >= burn.at + after ? [20_000, 10_000, 0] : [-20_000, 0, 0]),
+    });
+    // Ten minutes on, her radiators still show at 10,000 km.
+    expect(exposure(burn, frigate, [rounding(600)], earth)).toMatchObject({ state: 'seen', after: 600 });
+    // Forty minutes on she has cooled below that range.
+    expect(exposure(burn, frigate, [rounding(2400)], earth)).toEqual({ state: 'unseen' });
+  });
+
+  it('looks where the ship will be, not where she was', () => {
+    // She burns behind the world and comes round into view four minutes later, still hot.
+    const moving: Mover = { ...frigate, at: (time) => (time >= burn.at + 240 ? [20_000, 0, 0] : [-20_000, 0, 0]) };
+    const raider = still('raider', [20_000, 10_000, 0]);
+    expect(exposure(burn, moving, [raider], earth)).toMatchObject({ state: 'seen', after: 240, range: 10_000 });
   });
 });

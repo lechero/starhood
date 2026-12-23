@@ -18,7 +18,7 @@ import {
   type StationKey,
   type Vessel,
 } from '~/engine/vessel-roster';
-import { sensorPicture, sourceTags } from '~/engine/vessel-signature';
+import { burnSeconds, habits, sensorPicture, sourceTags } from '~/engine/vessel-signature';
 import { SECONDS_PER_DAY, TAU } from '~/lib/astro/constants';
 import { unixMsFromJd } from '~/lib/astro/time';
 import { openFleetBook } from '~/lib/vessel/fleet-book';
@@ -33,6 +33,7 @@ import {
 } from '~/lib/vessel/sensor-layers';
 import {
   cold,
+  exposure,
   heatReach,
   heatWord,
   holds,
@@ -41,10 +42,12 @@ import {
   postures,
   radarReach,
   signalReach,
+  type Exposure,
+  type Mover,
   type Posture,
   type Source,
 } from '~/lib/vessel/signature';
-import { fix, lapsOf, type Circle } from '~/lib/vessel/track';
+import { fix, lapsOf, type Circle, type Fix } from '~/lib/vessel/track';
 import { rateLabel } from './FlightTime';
 import { OrderPlot } from './OrderPlot';
 import {
@@ -612,6 +615,76 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     if (meeting && !other) return { ok: false, reason: 'Nothing else in orbit' };
     return price(vessel, meeting ? { kind: 'rendezvous', target: other! } : { kind: 'orbit', radius: radiusOf(altitude()) });
   });
+  // Where a track has a hull, in km from the centre of the world.
+  const placeOf = (at: Fix): [number, number, number] => {
+    const reach = at.radius * ring().radius;
+    return [reach * Math.cos(at.angle), reach * Math.sin(at.angle), 0];
+  };
+  // The other side's hulls, each on the orbit she keeps.
+  const watchers = (): Mover[] =>
+    roster
+      .filter((vessel) => vessel.authority === 'hostile' && chart(vessel.id))
+      .map((vessel) => ({
+        id: vessel.id,
+        metres: vessel.metres,
+        posture: habits.hostile,
+        at: (time) => placeOf(book.fix(vessel.id, time, ring().period) ?? fix(chart(vessel.id)!, time, ring().period)),
+      }));
+  // Who would see each burn of an order, with every hull where she will be
+  // by then. A burn of nothing has no line.
+  const exposures = (vessel: Vessel, plan: Plan): (Exposure | undefined)[] => {
+    const others = watchers();
+    if (!vessel.drive || !others.length) return [];
+    const { g } = vessel.drive;
+    const leg = (time: number) => plan.legs[time <= plan.depart ? 0 : time < plan.arrive ? 1 : 2];
+    const hull: Mover = {
+      id: vessel.id,
+      metres: vessel.metres,
+      posture: book.posture(vessel.id) ?? habits[vessel.authority],
+      at: (time) => placeOf(fix(leg(time), time, ring().period)),
+    };
+    return [plan.depart, plan.arrive].map((at, i) =>
+      plan.deltaV[i] > 0
+        ? exposure({ at, seconds: burnSeconds(plan.deltaV[i], g) }, hull, others, ring().host.radiusKm)
+        : undefined,
+    );
+  };
+  // For the order being planned at Helm.
+  const forecast = createMemo(() => {
+    version();
+    const plan = quote();
+    return plan?.ok ? exposures(selected(), plan) : [];
+  });
+  // For the burns the standing order has still to make, as one line.
+  const ahead = createMemo(() => {
+    version();
+    const vessel = selected();
+    const order = standing(vessel);
+    if (!order || station() !== 'helm' || now() >= order.arrive) return;
+    const seen = exposures(vessel, order);
+    const burns: [name: string, burn: Exposure | undefined][] = [
+      ...(now() <= order.depart ? [['First', seen[0]] as [string, Exposure | undefined]] : []),
+      ['Second', seen[1]],
+    ];
+    const pending = burns.filter((line): line is [string, Exposure] => !!line[1]);
+    if (!pending.length) return;
+    const word = (burn: Exposure) =>
+      burn.state === 'unseen'
+        ? 'unseen'
+        : burn.state === 'held'
+          ? named(burn.by) + ' holds her already'
+          : 'seen by ' + named(burn.by);
+    return {
+      text: pending.map(([name, burn]) => name + ' burn: ' + word(burn)).join('. ') + '.',
+      clear: pending.every(([, burn]) => burn.state === 'unseen'),
+    };
+  });
+  const seenNote = (seen: Exposure) =>
+    seen.state === 'unseen'
+      ? 'Unseen by the other side'
+      : seen.state === 'held'
+        ? named(seen.by) + ' holds her already'
+        : 'Seen by ' + named(seen.by) + (seen.after >= 60 ? ' after ' + span(seen.after) : '');
   // What it takes a hull to reach a ship or a station, as a line to sort by arrival.
   const reach = (by: Vessel, to: string, there = 'In company') => {
     if (company(by) === to) return { by, to, range: -1, note: there };
@@ -1454,6 +1527,13 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                                 Planned again at {clock(order().revised!)} to follow {goal(order().order)}.
                               </p>
                             </Show>
+                            <Show when={ahead()}>
+                              {(line) => (
+                                <p class="vc-hint" data-good={line().clear}>
+                                  {line().text}
+                                </p>
+                              )}
+                            </Show>
                             <OrderPlot
                               plan={order()}
                               now={now()}
@@ -1597,6 +1677,9 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                                         ? 'now'
                                         : 'in ' + span(flight().depart - now()) + ' · ' + clock(flight().depart)}
                                     </em>
+                                    <Show when={forecast()[0]}>
+                                      {(seen) => <em data-seen={seen().state}>{seenNote(seen())}</em>}
+                                    </Show>
                                   </dd>
                                   <dt>Coast</dt>
                                   <dd>
@@ -1608,6 +1691,9 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                                   <dt>Burn 2</dt>
                                   <dd>
                                     {burn(flight().deltaV[1])} <em>{clock(flight().arrive)}</em>
+                                    <Show when={forecast()[1]}>
+                                      {(seen) => <em data-seen={seen().state}>{seenNote(seen())}</em>}
+                                    </Show>
                                   </dd>
                                   <dt>Total</dt>
                                   <dd>
