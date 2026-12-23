@@ -1037,7 +1037,23 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                 <Glyph name="close" size={15} />
               </button>
             </div>
-            <Show when={open().ready} fallback={<p class="vc-closed">{open().note}.</p>}>
+            <Show
+              when={open().ready}
+              fallback={
+                <>
+                  <p class="vc-closed">{open().advice ?? open().note + '.'}</p>
+                  <Show when={open().turn}>
+                    {(turn) => (
+                      <button class="vc-order" onClick={() => setStation(turn())}>
+                        <Glyph name={glyphs[turn()]} size={15} />
+                        <span>Who can reach her</span>
+                        <em>{stations().find((item) => item.key === turn())?.name}</em>
+                      </button>
+                    )}
+                  </Show>
+                </>
+              }
+            >
               <Show when={selected().authority === 'flagship'}>
                 <For each={props.deck.orders(open().key)} keyed={false}>
                   {(order) => (

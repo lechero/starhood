@@ -90,7 +90,7 @@ The column at the top left belongs to the vessel you have selected. It names her
 
 Select the name to open the fleet. **Vessels** lists every hull in Earth orbit under four headings: **Flagship**, **Under your flag**, **Allied** and **Hostile**. Each row gives the altitude and any order in flight. Pick a row to select that vessel and follow her. **Orders** lists every order given this flight with its Δv, both burn times and how it stands. Select an entry to open that vessel's Helm.
 
-Orders are grouped by bridge station. A dimmed station cannot act on the selected vessel, and opening it says why.
+Orders are grouped by bridge station. A dimmed station cannot act on the selected vessel, and opening it says why. It also says what you can do in its place. The closed Helm of an allied or hostile hull leads to her Tactical, which lists the ships you can send to her.
 
 - **Helm** plots, previews and executes Aurora's course, runs the orbit clock, refuels and opens flight dynamics. For a vessel under your flag it gives orbit orders.
 - **Tactical** opens the battle, raises or lowers shields and runs the shield and weapons drills.

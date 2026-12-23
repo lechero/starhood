@@ -36,7 +36,16 @@ export interface Vessel {
   drive?: { g: number; deltaV: number };
   capital?: Capital;
 }
-export type Readiness = { key: StationKey; name: string; ready: boolean; note: string };
+// A closed station says what to do in its place, and may name the open
+// station that does it.
+export type Readiness = {
+  key: StationKey;
+  name: string;
+  ready: boolean;
+  note: string;
+  advice?: string;
+  turn?: StationKey;
+};
 
 // The EDF and the Alliance sail under the flagship's flag. Their allies keep
 // their own chain of command. A Jung hull takes no orders at all.
@@ -163,5 +172,17 @@ export function readiness(vessel: Vessel): Readiness[] {
         ? [true, 'Call at a station for reaction mass']
         : [false, 'Holds orbit. No berth assigned'],
   };
-  return stationKeys.map((key) => ({ key, name: stationNames[key], ready: notes[key][0], note: notes[key][1] }));
+  // A closed station is not a dead end: it says what the commander can do.
+  const reach = 'You give her no orders, but a ship under your flag can be sent to her.';
+  const advice: Partial<Record<StationKey, [advice: string, turn?: StationKey]>> = {
+    helm: [reach, 'tactical'],
+    flight: ['She carries no craft of her own.'],
+    port: ['Only ships under your flag call at the stations of the ring. ' + reach, 'tactical'],
+  };
+  return stationKeys.map((key) => {
+    const [ready, note] = notes[key];
+    const station: Readiness = { key, name: stationNames[key], ready, note };
+    if (ready || !advice[key]) return station;
+    return { ...station, advice: advice[key][0], turn: advice[key][1] };
+  });
 }

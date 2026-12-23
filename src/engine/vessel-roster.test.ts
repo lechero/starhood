@@ -75,6 +75,23 @@ describe('vessel roster', () => {
     expect(note('Vigil', 'tactical')).toBe('Foredeck point defense');
   });
 
+  it('tells the commander what to do where a station is closed', () => {
+    const at = (name: string, key: string) => readiness(named(name)).find((station) => station.key === key)!;
+    // A hull that takes no orders can still be met: Tactical lists who can go.
+    expect(at('Avendahl', 'helm')).toMatchObject({ ready: false, turn: 'tactical' });
+    expect(at('Avendahl', 'helm').advice).toContain('a ship under your flag can be sent to her');
+    expect(at('Ton-Emora', 'port')).toMatchObject({ ready: false, turn: 'tactical' });
+    expect(at('Defender', 'flight')).toMatchObject({ ready: false, advice: 'She carries no craft of her own.' });
+    expect(at('Defender', 'flight').turn).toBeUndefined();
+    // An open station needs no advice, and the station it points to is open.
+    for (const vessel of roster)
+      for (const station of readiness(vessel)) {
+        if (station.ready) expect(station.advice).toBeUndefined();
+        else expect(station.advice).toBeTruthy();
+        if (station.turn) expect(readiness(vessel).find((other) => other.key === station.turn)!.ready).toBe(true);
+      }
+  });
+
   it('charts each hull on the orbit the fleet views draw', () => {
     const chart = charted('earth');
     expect(chart('vigil')).toEqual({ kind: 'circle', from: 0, radius: 1.13, angle: -1.84 });
