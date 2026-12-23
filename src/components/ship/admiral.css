@@ -1,12 +1,14 @@
 /* The two independent overlays share a single camera on Vessel and Admiral. */
 .sd[data-vessel] .sd-modes .ad-home {color:#ffd799;background:#3e3022;border:1px solid #ffc96d54;}
 .sd[data-vessel] .sd-modes button.ad-home:not(.sd-expand) svg {display:block;fill:#ffd799;}
-.sd[data-vessel] .sd-modes .ad-overlay {color:#a7bacd;gap:7px;}
-.sd[data-vessel] .sd-modes .ad-overlay[aria-checked=true] {color:var(--cyan);background:#102637;}
-.sd[data-vessel] .sd-modes .ad-overlay i {width:23px;height:13px;border-radius:12px;background:#344457;padding:2px;}
-.sd[data-vessel] .sd-modes .ad-overlay i::before {content:"";display:block;width:9px;height:9px;border-radius:50%;background:#a7bacd;}
-.sd[data-vessel] .sd-modes .ad-overlay[aria-checked=true] i {background:#216379;}
-.sd[data-vessel] .sd-modes .ad-overlay[aria-checked=true] i::before {background:#93efff;transform:translateX(10px);}
+/* Named for the ink they switch. Ad blockers hide a class that reads as an
+   advert's, and these switches with it: class-names.test.ts lists the names. */
+.sd[data-vessel] .sd-modes .ink-switch {color:#a7bacd;gap:7px;}
+.sd[data-vessel] .sd-modes .ink-switch[aria-checked=true] {color:var(--cyan);background:#102637;}
+.sd[data-vessel] .sd-modes .ink-switch i {width:23px;height:13px;border-radius:12px;background:#344457;padding:2px;}
+.sd[data-vessel] .sd-modes .ink-switch i::before {content:"";display:block;width:9px;height:9px;border-radius:50%;background:#a7bacd;}
+.sd[data-vessel] .sd-modes .ink-switch[aria-checked=true] i {background:#216379;}
+.sd[data-vessel] .sd-modes .ink-switch[aria-checked=true] i::before {background:#93efff;transform:translateX(10px);}
 .sd[data-vessel] .sd-modes .vb-open::after {display:none;}
 .sd[data-vessel] .sd-modes button:focus-visible {outline:1px solid var(--cyan)}
 .sd[data-vessel] .sd-kicker .sd-mark {background:#ffd799}
@@ -37,14 +39,14 @@
 .sd[data-vessel] .sd-ruler .vs-scale {min-width:0;}
 .sd[data-vessel] .sd-ruler .ad-step svg {display:block;}
 @media (max-width:950px) {
-  .sd[data-vessel] .sd-modes button.ad-overlay {gap:4px;}
+  .sd[data-vessel] .sd-modes button.ink-switch {gap:4px;}
 }
 @media (max-width:580px), (min-width:951px) and (max-width:1140px), (max-height:600px) {
   .sd[data-vessel] .sd-modes .ad-home span {display:none;}
-  .sd[data-vessel] .sd-modes button.ad-overlay {gap:3px;padding-inline:4px;}
-  .sd[data-vessel] .sd-modes .ad-overlay i {width:8px;height:8px;padding:0;}
-  .sd[data-vessel] .sd-modes .ad-overlay i::before {width:8px;height:8px;}
-  .sd[data-vessel] .sd-modes .ad-overlay[aria-checked=true] i::before {transform:none;box-shadow:0 0 7px #7ceeff99}
+  .sd[data-vessel] .sd-modes button.ink-switch {gap:3px;padding-inline:4px;}
+  .sd[data-vessel] .sd-modes .ink-switch i {width:8px;height:8px;padding:0;}
+  .sd[data-vessel] .sd-modes .ink-switch i::before {width:8px;height:8px;}
+  .sd[data-vessel] .sd-modes .ink-switch[aria-checked=true] i::before {transform:none;box-shadow:0 0 7px #7ceeff99}
 }
 @media (max-width:450px) {
   .sd[data-vessel] .sd-modes .ad-nav-long {display:none}
@@ -52,8 +54,8 @@
   .sd[data-vessel] .sd-modes button.sd-jobs svg {display:block;}
 }
 @media (max-width:370px) {
-  .sd[data-vessel] .sd-modes .ad-overlay i {display:none;}
-  .sd[data-vessel] .sd-modes button.ad-overlay {padding-inline:2px;}
+  .sd[data-vessel] .sd-modes .ink-switch i {display:none;}
+  .sd[data-vessel] .sd-modes button.ink-switch {padding-inline:2px;}
 }
 .sd[data-vessel]:not([data-admiral]) .ad-home {color:#8eecff;background:#18384b;border-color:#76dbfc47}
 .sd[data-vessel]:not([data-admiral]) .sd-modes button.ad-home svg {fill:#8eecff}
@@ -115,7 +117,9 @@
 /* A close-up of the orbital chart runs past the instrument band. Fade its
    orbits out at the band's edges, where the station fit never reached. */
 .sd[data-admiral][data-vessel][data-closeup]:not([data-focus]) .sd-window .sd-scope {
-  mask-image:linear-gradient(#0000,#000 40px,#000 calc(100% - 40px),#0000);
+  /* The chart reads these, and keeps its names and hulls inside them. */
+  --fade-top:40px;--fade-bottom:40px;
+  mask-image:linear-gradient(#0000,#000 var(--fade-top),#000 calc(100% - var(--fade-bottom)),#0000);
 }
 @media (max-width:950px) and (min-height:601px), (max-width:499px){
   .sd[data-admiral][data-vessel]:not([data-focus]):not([data-map],[data-aboard]) .sd-window {

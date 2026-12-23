@@ -168,14 +168,31 @@ export function localFrame(
     c?.target === id && s.state.elapsed < c.arrival
       ? project(subtract(c.samples.at(-1)!.position, c.targetPath.at(-1)!))
       : null;
+  // The part of the chart its stylesheet leaves clear, about the viewport.
+  const fade = follow?.fade;
+  const clear = {
+    left: (fade?.left ?? 0) - width / 2,
+    right: width / 2 - (fade?.right ?? 0),
+    top: (fade?.top ?? 0) - height / 2,
+    bottom: height / 2 - (fade?.bottom ?? 0),
+  };
+  const hull = Math.min(48, Math.max(28, radius * 0.14)) * growth;
   const fleet = ships.map((contact) => {
     const tangent = project(contact.tangent);
+    const point = project(contact.offset);
+    const [x, y] = [point.x - viewport.x, point.y - viewport.y];
+    // A hull leaving the chart shrinks away at its edge: whole while she is
+    // on it, gone once her marker is past it. Her model is drawn under the
+    // chart, where nothing else would hide it.
+    const inside = Math.min(x - clear.left, clear.right - x, y - clear.top, clear.bottom - y);
+    const shown = Math.max(0, Math.min(1, 1 + inside / (hull * 0.6)));
     return {
       ...contact,
-      ...project(contact.offset),
+      ...point,
       km: norm(subtract(contact.offset, offset)),
       bearing: Math.atan2(-tangent.y, tangent.x),
-      size: Math.min(48, Math.max(28, radius * 0.14)) * growth,
+      shown,
+      size: hull * shown,
     };
   });
   // The ring's own plane on the chart, a ring radius along each of its axes.
@@ -203,6 +220,7 @@ export function localFrame(
     orbitAt,
     planeAt,
     resolved: (radius * ring.radius) / reach > 45,
+    clear,
     angle,
     polar,
     wide,
@@ -256,7 +274,7 @@ export function drawLocal(
     },
   overlays: Omit<MapHit, 'id'>[],
 ) {
-  const { id, ring, radius, reach, planets, project, ship, size, arrival, edge } = frame;
+  const { id, ring, radius, reach, planets, project, ship, size, arrival } = frame;
   const fleet = layers.tactical || layers.independent ? frame.fleet : [];
   const opacity = ctx.globalAlpha;
   const width = ctx.canvas.clientWidth,
@@ -267,6 +285,11 @@ export function drawLocal(
   const onChart = (p: Point, gap: number) =>
     Math.abs(p.x - viewport.x) < width / 2 + gap && Math.abs(p.y - viewport.y) < height / 2 + gap;
   const small = radius < 195;
+  // Where the rim points at a world that is off the chart.
+  const onRim = (p: Point) => {
+    const bearing = Math.atan2(p.y - viewport.y, p.x - viewport.x);
+    return { x: viewport.x + Math.cos(bearing) * radius, y: viewport.y + Math.sin(bearing) * radius, bearing };
+  };
   const hits: MapHit[] = [];
   const mint = '#70ffcb',
     cyan = '#88e7ff',
@@ -312,12 +335,15 @@ export function drawLocal(
     }
     const w = ctx.measureText(text).width + 10 + extra,
       h = small ? 15 : 19;
-    const clamp = (n: number, bound: number) => Math.max(-bound, Math.min(bound, n));
+    // A name keeps to the clear part of the chart, where it can be read.
+    const within = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
+    const { clear } = frame;
     const outward = Math.hypot(p.x, p.y) < 1 ? -Math.PI / 2 : Math.atan2(p.y, p.x);
     const angles = [outward, -Math.PI / 2, Math.PI / 2, 0, Math.PI, 0.75 * Math.PI, -0.25 * Math.PI];
     place(key, angles, (a) => {
-      const x = viewport.x + clamp(p.x - viewport.x + Math.cos(a) * (gap + w / 2), width / 2 - w / 2 - 2);
-      const y = viewport.y + clamp(p.y - viewport.y + Math.sin(a) * (gap + h / 2), height / 2 - h / 2 - 2);
+      const away = { x: Math.cos(a) * (gap + w / 2), y: Math.sin(a) * (gap + h / 2) };
+      const x = viewport.x + within(p.x - viewport.x + away.x, clear.left + w / 2 + 2, clear.right - w / 2 - 2);
+      const y = viewport.y + within(p.y - viewport.y + away.y, clear.top + h / 2 + 2, clear.bottom - h / 2 - 2);
       // Clamping an edge label can push it back over the body it identifies.
       if (Math.abs(x - p.x) < w / 2 + gap * 0.65 && Math.abs(y - p.y) < h / 2 + gap * 0.65) return false;
       if (labels.some((o) => Math.abs(x - o.x) < (w + o.w) / 2 + 1 && Math.abs(y - o.y) < (h + o.h) / 2 + 1))
@@ -365,7 +391,7 @@ export function drawLocal(
     // chevrons follow each ship's projected orbital tangent.
     ctx.save();
     const names = opacity * Math.max(layers.navigation, layers.tactical);
-    const shown = fleet.filter((p) => onChart(p, p.size * 0.6));
+    const shown = fleet.filter((p) => p.shown > 0.2);
     for (const p of shown) {
       ctx.globalAlpha = names;
       const key = fleetKey(p.ship);
@@ -757,8 +783,9 @@ export function drawLocal(
       if (mine && mine.slot === p.slot) arc(p, 14, '#' + mine.color.toString(16));
       if (selected) arc(p, 10, mint);
     }
-    // Reserve room for the neighboring world's off-screen pointer.
-    if (neighbour && !neighbour.visible) labels.push({ ...edge(neighbour, 14), w: 16, h: 16 });
+    // Reserve room for the neighboring world's off-screen pointer, where the
+    // rim will carry it, before a hull's name can take the place.
+    if (neighbour && !neighbour.visible) labels.push({ ...onRim(neighbour), w: 20, h: 20 });
     markFleet();
     markDraft();
     if (arrival && layers.tracks) {
@@ -811,8 +838,8 @@ export function drawLocal(
       // scale. Only off-chart worlds belong on the bearing rim.
       if (body.km < reach && Math.hypot(body.x, body.y) < 24) continue;
       if (!target && body !== neighbour && (!frame.wide || !selectable || distant++ >= (small ? 2 : 4))) continue;
-      const bearing = Math.atan2(body.y - viewport.y, body.x - viewport.x);
-      point = { x: viewport.x + Math.cos(bearing) * radius, y: viewport.y + Math.sin(bearing) * radius };
+      const { bearing, ...at } = onRim(body);
+      point = at;
       ctx.save();
       ctx.translate(point.x, point.y);
       ctx.rotate(bearing);

@@ -90,7 +90,7 @@ import {
   vesselStops,
 } from './vessel-zoom';
 import { routeExtent } from './ship-tracks';
-import { capitalMarkers } from './capital-markers';
+import { capitalMarkers, DETAIL_BUDGET } from './capital-markers';
 import { fleetKey } from './capitals';
 import type { FleetObserver } from './fleet-observer';
 import { makeCapital } from './capital-model';
@@ -618,7 +618,14 @@ export function shipView(
   const berthing = new Quaternion(),
     portView = new Quaternion();
   const grid = eclipticGrid();
-  const fleet = capitalMarkers();
+  const fleet = capitalMarkers(dot, DETAIL_BUDGET[matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine']);
+  // The stylesheet fades the chart's edges under the instrument bands. Names
+  // and hulls keep to the part it leaves clear.
+  function scopeFade() {
+    const style = getComputedStyle(scope);
+    const px = (side: string) => parseFloat(style.getPropertyValue('--fade-' + side)) || 0;
+    return { left: px('left'), top: px('top'), right: px('right'), bottom: px('bottom') };
+  }
   let observed: ReturnType<typeof makeCapital> | undefined;
   scene.add(station.mesh, fleet.root);
   scene.add(grid);
@@ -1381,6 +1388,7 @@ export function shipView(
             name: observer?.ship.name ?? pinned?.name ?? layers.escort,
             hull: observer?.ship.hull,
             radius: held?.radius,
+            fade: scopeFade(),
           }
         : undefined;
       const engagement = battle && blend < 1 && next !== 'cinematic' ? battle : undefined;
@@ -1931,6 +1939,8 @@ export function shipView(
         camera,
         focal,
         detail > 0 ? 0 : smooth(Math.max(0, (chartMix - 0.6) / 0.4)) * Math.max(0, 1 - systemMix / 0.4),
+        dt,
+        reduced.matches,
       );
       // The same travel weights drive the 3D meshes and overlay handoff.
       const closeWeight = locked && !film ? 1 - blend : proximity - blend;

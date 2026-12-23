@@ -1,7 +1,9 @@
 import type { MapHit } from './ship-rendezvous';
 
 type Point = { x: number; y: number };
-export type ChartFocus = { name?: string; hull?: string; radius?: number };
+// How far a chart's stylesheet fades each edge under the instruments, in pixels.
+export type ChartFade = { left: number; top: number; right: number; bottom: number };
+export type ChartFocus = { name?: string; hull?: string; radius?: number; fade?: ChartFade };
 
 // Keep orbital calculations in the host's frame. Only the viewport moves,
 // so tangents, distance guides and projected velocity vectors stay linear.
