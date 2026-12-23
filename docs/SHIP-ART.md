@@ -65,7 +65,11 @@ See [Karuzara and the Earth support fleet](KARUZARA.md) for the asteroid cutaway
 
 In the main ship view on `/admiral`, `/ship` or `/vessel`, choose **Free view** beside Recenter. On small screens look for the cube icon. Click or tap a fitting to center it. Drag to orbit, hold Shift while dragging or choose **Pan** to move sideways. Scroll or pinch to zoom. Arrow keys and plus or minus also work. The closest views use optical zoom to keep the camera outside the hull.
 
-**Reset free view** brings the ship back to center. **Main view** or Escape returns to the previous flight camera and scale. The simulation keeps running. The Free view button is hidden during battle.
+**Reset free view** brings the ship back to center. **Main view** or Escape returns to the previous flight camera and scale. The simulation keeps running.
+
+In **Battle** on `/admiral` and `/vessel`, **Free view** follows the current ship or fighter. Admiral can enter from any battle scale, including the solar chart. Use the roster, the arrows beside the name or a label in the scene to follow a friendly or hostile hull. The radar button hides labels while keeping hits visible. The battle clock still controls pause and speed. If a watched contact is lost, the camera returns to Aurora or the first surviving hull.
+
+**Battle view** or Escape returns to the original battle camera. Watching an enemy does not lock weapons onto it. Watching a friendly unit leaves the command group intact. Dynamic battle fits and moving targets continue to update while you watch.
 
 ### Watching a launch or landing
 

@@ -47,7 +47,13 @@ export interface BattleEffect {
   time: number;
   friendly: boolean;
 }
-export const isRound = (unit: Unit) => unit.kind === 'Missile' || unit.kind === 'Torpedo';
+export const isRound = (unit: Pick<Unit, 'kind'>) => unit.kind === 'Missile' || unit.kind === 'Torpedo';
+// Only living hulls can carry the spectator camera. The flagship is first
+// in the roster. After a loss fall back to it, then to the first survivor.
+export function battleSubject<T extends Pick<Unit, 'kind' | 'id'>>(units: readonly T[], id: number) {
+  return units.find((u) => u.id === id && !isRound(u)) ?? units.find((u) => !isRound(u));
+}
+
 const lengths = {
   aurora: 1477,
   ...modelMetres,

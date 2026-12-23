@@ -3,7 +3,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { allTracks, noTracks, type TrackLayers } from './battle-tracks';
 import { mapHit } from './ship-rendezvous';
 import { VesselBattle } from './vessel-battle';
-import { drawContacts, drawHullMark, drawRanges, type PlotView } from './vessel-battle-overlay';
+import { drawContacts, drawHullMark, drawRanges, drawSpectator, type PlotView } from './vessel-battle-overlay';
 
 // Records what a frame asks of the canvas. Rasterisation is the browser's.
 function ink() {
@@ -198,4 +198,20 @@ it('points from the edge of the clear window to capitals beyond it', () => {
   const inset = ink();
   drawContacts(inset.ctx, { game, focus: game.flag }, { ...view, compact: true });
   expect(inset.text.some((label) => label.endsWith(' km'))).toBe(false);
+});
+
+it('offers only ships and fighters to the spectator and keeps impacts visible without labels', () => {
+  const game = new VesselBattle();
+  const view = plan(0.04, noTracks);
+  const page = ink();
+  const hits = drawSpectator(page.ctx, game, game.flag, view, true);
+  const contacts = game.units.filter((u) => u !== game.flag && (u.kind === 'Ship' || u.kind === 'Fighter'));
+  expect(hits.map((hit) => Number(hit.id))).toEqual(contacts.map((u) => u.id));
+  for (const hit of hits) expect(mapHit(hits, hit.x, hit.y)?.id).toBe(hit.id);
+  const clean = ink();
+  game.effects.push({ from: game.flag.position, position: game.units[2].position, size: 15, time: 0, friendly: true });
+  expect(drawSpectator(clean.ctx, game, game.flag, view, false)).toEqual([]);
+  expect(clean.text).toEqual([]);
+  expect(clean.calls.gradient).toBe(1);
+  expect(clean.calls.lineTo).toBe(1);
 });

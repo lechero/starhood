@@ -110,3 +110,30 @@ it('pans with two fingers and releases all input when returning to the main view
   send('pointermove', { pointerId: 2, clientX: 300, clientY: 200 });
   expect(wake).not.toHaveBeenCalled();
 });
+
+it('refits a newly watched fighter, keeping the angle and tracking its parent in portrait', () => {
+  const { controls, camera, ship, send } = fixture();
+  const fighter = new Group();
+  ship.add(fighter);
+  ship.rotation.z = 0.8;
+  controls.update(10, ship, 1, 200, undefined, 1);
+  send('keydown', { key: 'ArrowDown' });
+  for (let i = 0; i < 10; i++) controls.zoom('in');
+  controls.update(10, ship, 1, 200, undefined, 1);
+  expect(camera.zoom).toBeGreaterThan(1);
+  const direction = camera.quaternion.clone();
+  for (const aspect of [1.8, 0.5]) {
+    camera.aspect = aspect;
+    fighter.position.set(12, 7, aspect);
+    controls.update(10, fighter, 0.01, 200, undefined, 5);
+    camera.updateMatrixWorld();
+    const centre = fighter.getWorldPosition(new Vector3());
+    expect(camera.position.distanceTo(centre)).toBeCloseTo(0.0135 / Math.min(1, aspect), 6);
+    expect(camera.quaternion.angleTo(direction)).toBeCloseTo(0);
+    expect(centre.project(camera).x).toBeCloseTo(0);
+    expect(centre.y).toBeCloseTo(0);
+  }
+  for (let i = 0; i < 25; i++) controls.zoom('out');
+  controls.update(10, fighter, 0.01, 200, undefined, 5);
+  expect(camera.position.distanceTo(fighter.getWorldPosition(new Vector3()))).toBeGreaterThan(10);
+});

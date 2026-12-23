@@ -30,10 +30,28 @@ export function localDolly(km: number, shipEdge: number, perKm: number, nearKm =
 function railFocus(unit: BattleLayer['focus']) {
   return unit.lane === undefined ? 1 : ramp(unit.age, unit.ignition - 1.6, unit.ignition + 0.35);
 }
+export function focusLength(unit: BattleLayer['focus']) {
+  return unit.lane === undefined ? unit.length : 66 + (unit.length - 66) * railFocus(unit);
+}
+
+// In the carrier's metre frame, track the open muzzle until the Eagle
+// clears the plating. Both flight and spectator cameras use this handoff.
+export function railPivot(unit: BattleLayer['focus'], relative: Vector3) {
+  const follow = railFocus(unit);
+  if (unit.lane === undefined || follow >= 1) return false;
+  const tube = launchTubes[unit.lane];
+  const approach = (1 - follow) * metresPerUnit;
+  relative.multiplyScalar(follow);
+  relative.x += tube.x * approach;
+  relative.y -= tube.y * approach;
+  relative.z += (tube.z + 1) * approach;
+  return true;
+}
+
 export function contactFit(battle?: BattleLayer, escortLength?: number) {
   if (battle && battle.focus !== battle.game.flag) {
     const focus = battle.focus;
-    const length = focus.lane === undefined ? focus.length : 66 + (focus.length - 66) * railFocus(focus);
+    const length = focusLength(focus);
     return (length / battle.game.flag.length) * (focus.kind === 'Ship' ? 1.12 : 1.55);
   }
   return escortLength ? (escortLength * 1.55) / (236 * metresPerUnit) : 0;
@@ -150,10 +168,7 @@ export function vesselFraming() {
         if (options.mapCentre) pivot.copy(options.mapCentre);
         else pivot.fromArray(focus.position);
         pivot.sub(relative.fromArray(game.flag.position));
-        if (!options.mapCentre && focus.lane !== undefined && railFocus(focus) < 1) {
-          const tube = launchTubes[focus.lane];
-          pivot.lerp(relative.set(tube.x, -tube.y, tube.z + 1).multiplyScalar(metresPerUnit), 1 - railFocus(focus));
-        }
+        if (!options.mapCentre) railPivot(focus, pivot);
         pivot.applyQuaternion(ship.quaternion).multiplyScalar(sceneUnitsPerMetre);
       }
       if (pull > 0 && !options.locked) {

@@ -10,6 +10,7 @@ export function shipFreeView(
   camera: PerspectiveCamera,
   bearing: Pick<OrbitInput, 'azimuth' | 'polar'>,
   wake: () => void,
+  pickContact?: (x: number, y: number) => boolean,
 ) {
   const input = new OrbitInput(surface, wake);
   input.minPolar = 0;
@@ -25,6 +26,7 @@ export function shipFreeView(
   const back = new Vector3();
   let subject: Object3D | undefined;
   let home = 1;
+  let followed: number | undefined;
 
   function reset() {
     local.copy(center);
@@ -46,6 +48,7 @@ export function shipFreeView(
   function focus(event: MouseEvent) {
     if (!subject || event.defaultPrevented) return;
     const rect = surface.getBoundingClientRect();
+    if (pickContact?.(event.clientX - rect.left, event.clientY - rect.top)) return;
     const x = (2 * (event.clientX - rect.left)) / rect.width - 1;
     const y = 1 - (2 * (event.clientY - rect.top)) / rect.height;
     const hit = pickSurface([subject], camera, x, y, true);
@@ -63,20 +66,37 @@ export function shipFreeView(
     zoom(direction: 'in' | 'out') {
       input.zoomBy(direction === 'in' ? 0.7 : 1 / 0.7);
     },
-    update(dt: number, root: Object3D, length: number, depth: number, aperture?: Vector3) {
-      const fit = 1.35 / Math.min(1, camera.aspect);
-      input.maxDistance = Math.max(12, fit);
-      home = Math.min(fit, Math.max(0.7, depth / length));
+    update(
+      dt: number,
+      root: Object3D,
+      length: number,
+      depth: number,
+      aperture?: Vector3,
+      battleId?: number,
+    ) {
+      const portrait = 1 / Math.min(1, camera.aspect);
+      const battle = battleId !== undefined;
+      // Frame the new subject along the short edge, even after rotating a
+      // phone. A fighter can pull back far enough to see the whole fight.
+      const unit = battle ? length * portrait : length;
+      input.maxDistance = battle ? Math.max(1.35, 20 / unit) : Math.max(12, 1.35 * portrait);
+      home = battle ? 1.35 : Math.min(1.35 * portrait, Math.max(0.7, depth / length));
       // During catapult travel the focus moves along the carrier. Keep
       // the pilot's pan relative to that point until the fighter takes over.
       local.sub(center);
       if (aperture) center.copy(aperture);
       else center.setScalar(0);
       local.add(center);
-      if (root !== subject) {
+      if (root !== subject || followed !== battleId) {
         if (!subject) reset();
-        else local.copy(center);
+        else {
+          local.copy(center);
+          // Keep the chosen bearing across subjects. Fit a new contact
+          // after a macro close-up, but never jump on rail release.
+          if (followed !== battleId) input.setDistance(home);
+        }
         subject = root;
+        followed = battleId;
       }
       const moving = input.update(dt);
       shipOrbit(input.azimuth, input.polar, camera.quaternion);
@@ -88,7 +108,7 @@ export function shipFreeView(
       // optically. Keep exactly the same scale at the pivot through the
       // changeover, including when orbiting a fitting on the far side.
       const span = aperture ? 236 * root.scale.x : length;
-      const radius = input.distance * length;
+      const radius = input.distance * unit;
       const distance = Math.max(radius, span * 0.56 - offset.dot(back));
       camera.position.copy(pivot).addScaledVector(back, distance);
       camera.zoom = distance / radius;

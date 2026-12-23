@@ -108,6 +108,96 @@ export function battleOverlay(
   return hits;
 }
 
+function drawEffects(
+  ctx: CanvasRenderingContext2D,
+  game: BattleLayer['game'],
+  view: Pick<PlotView, 'w' | 'project' | 'size' | 'compact'>,
+) {
+  const { w, project, size, compact } = view;
+  const opacity = ctx.globalAlpha;
+  for (const effect of game.effects) {
+    const t = (game.time - effect.time) / 0.8;
+    const p = project(effect.position);
+    if (!p.visible) continue;
+    ctx.globalAlpha = opacity * (1 - t);
+    if (effect.from && t < 0.24) {
+      ctx.strokeStyle = effect.friendly ? cyan : red;
+      ctx.lineWidth = 1.6;
+      const start = project(effect.from);
+      if (start.visible) {
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
+    }
+    const r =
+      Math.min(w * 0.36, Math.max(compact ? 5 : 12, size(effect.position, effect.size))) * (0.55 + Math.sqrt(t));
+    const flare = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+    flare.addColorStop(0, '#fffada');
+    flare.addColorStop(0.18, '#ffb451');
+    flare.addColorStop(0.54, '#ff6e2b78');
+    flare.addColorStop(1, '#ff682000');
+    ctx.fillStyle = flare;
+    ctx.fillRect(p.x - r, p.y - r, 2 * r, 2 * r);
+    ctx.strokeStyle = '#ffce8b';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = opacity;
+  }
+}
+
+// Project directly into the inspection canvas, independent of the command
+// plot. Only these nameplates switch the camera. Hits still flash with
+// labels off, even when the pilot has hidden the tactical layer.
+export function drawSpectator(
+  ctx: CanvasRenderingContext2D,
+  game: BattleLayer['game'],
+  watched: Unit,
+  view: Pick<PlotView, 'w' | 'h' | 'project' | 'size'>,
+  labels: boolean,
+) {
+  const { w, h, project, size } = view;
+  const hits: MapHit[] = [];
+  ctx.save();
+  ctx.translate(-w / 2, -h / 2);
+  drawEffects(ctx, game, view);
+  if (labels) {
+    ctx.font = '550 12px ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const u of game.units) {
+      if (isRound(u) || (u === watched && size(u.position, u.length) > 18)) continue;
+      const p = project(u.position);
+      if (!p.visible || p.x < 0 || p.x > w || p.y < 0 || p.y > h) continue;
+      const width = Math.ceil(ctx.measureText(u.name).width) + 18;
+      const x = Math.max(width / 2 + 5, Math.min(w - width / 2 - 5, p.x));
+      const gap = Math.min(60, 19 + size(u.position, u.length) * 0.3);
+      let y = p.y < 96 ? p.y + gap : p.y - gap;
+      while (hits.some((a) => Math.abs(x - a.x) < (width + a.w) / 2 + 3 && Math.abs(y - a.y) < 25))
+        y += p.y < 96 ? 25 : -25;
+      if (y < 14 || y > h - 14) continue;
+      const color = u.friendly ? cyan : red;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.fillStyle = '#061222df';
+      ctx.beginPath();
+      ctx.roundRect(x - width / 2, y - 11, width, 22, 6);
+      ctx.fill();
+      ctx.fillStyle = color;
+      ctx.fillText(u.name, x, y);
+      hits.push({ id: String(u.id), x, y, w: width, h: 22 });
+    }
+  }
+  ctx.restore();
+  return hits;
+}
+
 // A square grid in the keel plane and labelled range rings around the
 // flagship. Both pick a round spacing for the current scale, from a hull
 // length across the window out to the edge of the theater.
@@ -500,31 +590,7 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     ctx.globalAlpha = opacity;
     ctx.lineWidth = 1;
   }
-  for (const effect of game.effects) {
-    const t = (game.time - effect.time) / 0.8;
-    const p = project(effect.position);
-    if (!p.visible) continue;
-    ctx.globalAlpha = opacity * (1 - t);
-    if (effect.from && t < 0.24) {
-      ctx.strokeStyle = effect.friendly ? cyan : red;
-      ctx.lineWidth = 1.6;
-      line(effect.from, effect.position);
-    }
-    const r =
-      Math.min(w * 0.36, Math.max(compact ? 5 : 12, size(effect.position, effect.size))) * (0.55 + Math.sqrt(t));
-    const flare = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-    flare.addColorStop(0, '#fffada');
-    flare.addColorStop(0.18, '#ffb451');
-    flare.addColorStop(0.54, '#ff6e2b78');
-    flare.addColorStop(1, '#ff682000');
-    ctx.fillStyle = flare;
-    ctx.fillRect(p.x - r, p.y - r, 2 * r, 2 * r);
-    ctx.strokeStyle = '#ffce8b';
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = opacity;
-  }
+  drawEffects(ctx, game, view);
   if (ink.heat) {
     // The plume as an infrared sensor sees it: larger and whiter with thrust.
     ctx.globalCompositeOperation = 'lighter';

@@ -342,6 +342,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     watching();
   let freeButton: HTMLButtonElement | undefined;
   function closeFreeView() {
+    encounter.watch(undefined);
     setFreeView(false);
     requestAnimationFrame(() => freeButton?.focus({ preventScroll: true }));
   }
@@ -1646,6 +1647,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       });
     const key = (event: KeyboardEvent) => {
       if (freeView()) {
+        if (event.code === 'Space' && engaged() && event.target instanceof HTMLCanvasElement) {
+          event.preventDefault();
+          if (!event.repeat) encounter.toggle();
+        }
         if (event.key === 'Escape') closeFreeView();
         return;
       }
@@ -2196,7 +2201,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         }
       />
       <Show when={freeView()}>
-        <FreeView mount={(surface) => view!.inspectShip(surface)} close={closeFreeView} />
+        <FreeView
+          mount={(surface) => view!.inspectShip(surface, encounter.watch)}
+          close={closeFreeView}
+          battle={engaged() ? encounter : undefined}
+        />
       </Show>
       <div class="sd-window" ref={(el) => (frame = el)}>
         <canvas
@@ -2683,17 +2692,21 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             <button aria-label={centerLabel()} title={centerLabel()} onClick={recenter}>
               <Glyph name="focus" />
             </button>
-            <Show when={mode() === 'ship' && !engaged()}>
+            <Show when={mode() === 'ship' || engaged()}>
               <button
                 ref={(el) => (freeButton = el)}
                 class="sd-free-button"
                 aria-label="Free view"
-                title="Free view · Orbit, pan and inspect the ship"
+                title={engaged() ? 'Free view · Follow any ship or fighter' : 'Free view · Orbit, pan and inspect the ship'}
                 onClick={() => {
                   if (!view) return;
                   setPanel(false);
                   setOpen(false);
                   setMenuOpen(false);
+                  if (engaged()) {
+                    view.map?.stop();
+                    encounter.watch(encounter.hud().focus.id);
+                  }
                   setFreeView(true);
                 }}
               >
