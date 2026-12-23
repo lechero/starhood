@@ -415,6 +415,10 @@ export function drawLocal(
     }
     if (id === 'earth') path(circularTrack([ring.radius, 0, 0], [0, ring.radius, 0], 1), '#6be3cc61');
     for (const contact of fleet) {
+      if (contact.live) {
+        if (contact.orbit) path(contact.orbit.points, '#7de2bd88', 1, [3, 5]);
+        continue;
+      }
       const color = '#' + contact.ship.color.toString(16);
       path(circularTrack(contact.offset, contact.tangent, 1), color + '45', 1, [2, 6]);
       path(circularTrack(contact.offset, contact.tangent, -0.064), color + 'ab', 1.8);

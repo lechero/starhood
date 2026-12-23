@@ -23,6 +23,7 @@ import {
 } from '~/engine/capitals';
 import type { DeckStatus, Port } from '~/engine/ship-ports';
 import type { stationView } from '~/engine/station-view';
+import { orderedPosition } from '~/engine/vessel-orders';
 import { type Hub, localHub, manifest, rescued, cycleAt, incident } from '~/lib/flight/ship-traffic';
 import type { Exchange } from '~/lib/flight/ship-economy';
 import type { Offer } from '~/lib/flight/ship-jobs';
@@ -206,10 +207,14 @@ export function StationInspector(props: {
   });
   const outer = () => (slot() ?? 0) >= 8;
   const body = () => props.status.bodies.find((site) => site.body.id === host())!.body;
-  const altitude = () =>
-    Math.round(
-      props.status.orbitFor(host()).radius * (capital()?.orbit ?? (outer() ? supportRadius : 1)) - body().radiusKm,
-    );
+  const altitude = () => {
+    const ring = props.status.orbitFor(host());
+    const ship = capital();
+    // A hull under orders is where the order book has her, not on her chart.
+    const ordered = ship && orderedPosition(ship.hull, props.status, ring);
+    const reach = ordered ? Math.hypot(...ordered.offset) : ring.radius * (ship?.orbit ?? (outer() ? supportRadius : 1));
+    return Math.round(reach - body().radiusKm);
+  };
   const exit = () => props.choose();
   onSettled(() => {
     let dead = false;

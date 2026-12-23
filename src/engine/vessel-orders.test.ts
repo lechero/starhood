@@ -37,6 +37,27 @@ function order(hull: string, plan: Parameters<typeof fleetBook.quote>[1], now: n
 afterEach(() => fleetBook.clear());
 
 describe('fleet placement with orders', () => {
+  it('gives a hull between burns the way she will fly, not a circle', () => {
+    const from = chart('vigil')!.radius;
+    const plan = order('vigil', { kind: 'orbit', radius: 1.8 }, 0);
+    const mid = (plan.depart + plan.arrive) / 2;
+    const flying = place('vigil', mid);
+    expect(flying.live).toBe(true);
+    const points = flying.orbit!.points;
+    expect(points).toHaveLength(97);
+    expect(length(points[0].map((x, i) => x - flying.offset[i]) as Vec3)).toBeLessThan(1e-6);
+    for (const point of points) {
+      expect(length(point) / radius).toBeGreaterThan(from - 1e-9);
+      expect(length(point) / radius).toBeLessThan(1.8 + 1e-9);
+    }
+    // The way ends on the orbit she is bound for.
+    expect(length(points.at(-1)!) / radius).toBeCloseTo(1.8, 9);
+    // On a circle a view can draw the circle through her.
+    expect(place('vigil', plan.arrive + 10).live).toBe(false);
+    expect(place('vigil', plan.arrive + 10).orbit).toBeUndefined();
+    expect(place('wayfarer', mid).live).toBeUndefined();
+  });
+
   it('does not move a ship at the moment she is ordered', () => {
     const before = place('vigil', 4000);
     order('vigil', { kind: 'orbit', radius: 1.6 }, 4000);

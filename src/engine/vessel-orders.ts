@@ -24,13 +24,22 @@ function chart(s: Clock, ring: Ring) {
 // Undefined leaves her on her charted circle.
 export function orderedPosition(hull: string, s: Clock, ring: Ring) {
   const { elapsed, epoch, at } = chart(s, ring);
-  const fix = openFleetBook().fix(hull, elapsed, ring.period, epoch);
+  const book = openFleetBook();
+  const fix = book.fix(hull, elapsed, ring.period, epoch);
   if (!fix) return;
   // The views take velocity as tangent × TAU / period.
   const turns = fix.period / TAU;
   const climb = at(fix.angle, fix.radial * turns);
   const tangent = at(fix.angle + Math.PI / 2, fix.along * turns).map((x, i) => x + climb[i]) as Vec3;
-  return { period: fix.period, offset: at(fix.angle, fix.radius), tangent };
+  // Between burns she is on no circle, and her tangent is not square to her
+  // offset. A view that would draw a circle through her takes `orbit`
+  // instead: the way she flies over the next period.
+  const live = book.phase(hull, elapsed) === 'transfer';
+  const ahead = (i: number) => book.fix(hull, elapsed + (fix.period * i) / 96, ring.period)!;
+  const orbit = live
+    ? { points: Array.from({ length: 97 }, (_, i) => at(ahead(i).angle, ahead(i).radius)) }
+    : undefined;
+  return { period: fix.period, offset: at(fix.angle, fix.radius), tangent, live, orbit };
 }
 
 // What is left of a hull's order, for a chart to draw: the transfer still to
