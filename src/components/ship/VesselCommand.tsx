@@ -340,10 +340,23 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       name: named,
     });
   });
+  // Giving the order she already waits on would only file a copy in the log.
+  const repeated = () => {
+    const order = standing(selected())?.order;
+    const plan = quote();
+    return (
+      phaseOf(selected()) === 'waiting' &&
+      plan?.ok &&
+      order?.kind === 'rendezvous' &&
+      plan.order.kind === 'rendezvous' &&
+      plan.order.target === order.target
+    );
+  };
   const blocked = () => (s().preview ? 'Leave the course preview to give orders' : undefined);
+  const barred = () => blocked() ?? (repeated() ? 'She already has this order' : undefined);
   function commit() {
     const plan = quote();
-    if (!plan?.ok || blocked()) return;
+    if (!plan?.ok || barred()) return;
     endRun();
     book.issue(selected().id, plan, now(), epoch());
     props.deck.refresh();
@@ -751,8 +764,8 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                           </Show>
                         )}
                       </Show>
-                      <button class="vc-commit" disabled={!quote()?.ok || !!blocked()} title={blocked()} onClick={commit}>
-                        {blocked() ?? (standing(selected()) && phaseOf(selected()) === 'waiting' ? 'Replace order' : 'Give order')}
+                      <button class="vc-commit" disabled={!quote()?.ok || !!barred()} title={barred()} onClick={commit}>
+                        {barred() ?? (standing(selected()) && phaseOf(selected()) === 'waiting' ? 'Replace order' : 'Give order')}
                         <Glyph name="right" size={16} />
                       </button>
                     </Show>
