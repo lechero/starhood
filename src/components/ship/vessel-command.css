@@ -242,6 +242,9 @@
   .vc-id {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:12px;min-height:42px;padding:0 3px;}
   /* An open sheet covers the flight clock and the zoom ruler until it closes. */
   .sd > .vc[data-open] {z-index:3;}
+  /* The flight clock owns the row under the stations. A notice goes below it. */
+  .sd > .vc:has(.vc-notices:not(:empty)) {z-index:3;}
+  .vc:not([data-open]) .vc-notices {margin-top:36px;}
   .vc-kicker,.vc-doing {display:none;}
   .sd .vc-pick {grid-area:1/1;margin:0;max-width:100%;}
   .sd .vc-pick h1,.sd .vc-pick[data-long] h1 {font-size:18px;letter-spacing:-.03em;line-height:1.3;}
