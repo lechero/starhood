@@ -5,7 +5,8 @@ import { modelNear } from './camera';
 import { shipOrbit } from './ship-transit';
 import { VesselBattle } from './vessel-battle';
 import { battleFleet, type BattleLayer } from './vessel-battle-view';
-import { engagementRange, formationBlend, localDolly, vesselFraming } from './vessel-framing';
+import { ADMIRAL_THEATER } from './admiral-zoom';
+import { engagementRange, formationBlend, localDolly, theaterBlend, vesselFraming } from './vessel-framing';
 
 it('resolves raised deck markings in a 24-bit depth buffer at orbit distances', () => {
   for (const distance of [30, 300, 600]) {
@@ -124,4 +125,45 @@ it('renders each contact once on the flight hull and keeps the selected missile 
   fleet.dispose();
   expect(ship.children).toHaveLength(0);
   dot.dispose();
+});
+
+it('flies the Admiral flagship to scale out to the theater and holds an escort at a readable size', () => {
+  // The flight scene carries every stop of the ladder up to the theater.
+  for (const km of [1, 32, 128, ADMIRAL_THEATER]) expect(theaterBlend(km)).toBe(0);
+  expect(theaterBlend(2 * ADMIRAL_THEATER)).toBeGreaterThan(0);
+  expect(theaterBlend(3 * ADMIRAL_THEATER)).toBe(1);
+  expect(formationBlend(ADMIRAL_THEATER)).toBe(1);
+
+  const hull = (km: number, trueScale: boolean) => {
+    const camera = new PerspectiveCamera(48, 1.65, 0.02, 100);
+    shipOrbit(0.75, 1.12, camera.quaternion);
+    camera.position.set(0, 0, 3.8).applyQuaternion(camera.quaternion);
+    const ship = new Group();
+    ship.scale.setScalar(1 / 360);
+    vesselFraming()(camera, ship, {
+      dt: 1,
+      radius: 3.8,
+      shipEdge: 6,
+      zoom: 1,
+      fit: 1,
+      km,
+      proximity: 1,
+      blend: theaterBlend(km),
+      focal: 900,
+      span: 550,
+      locked: true,
+      chartDistance: 40,
+      trueScale,
+    });
+    camera.updateMatrixWorld();
+    ship.updateMatrixWorld();
+    const [bow, stern] = [118, -118].map((x) => new Vector3(x, 0, 0).applyMatrix4(ship.matrixWorld).project(camera));
+    return bow.distanceTo(stern);
+  };
+  // Four times the range, a quarter of the hull: no floor under the dolly.
+  expect(hull(32, true) / hull(128, true)).toBeCloseTo(4, 1);
+  expect(hull(128, true) / hull(ADMIRAL_THEATER, true)).toBeCloseTo(4, 1);
+  // A followed ship stops shrinking at its chart silhouette instead.
+  expect(hull(ADMIRAL_THEATER, false)).toBeCloseTo(hull(128, false), 6);
+  expect(hull(ADMIRAL_THEATER, false)).toBeGreaterThan(8 * hull(ADMIRAL_THEATER, true));
 });

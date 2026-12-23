@@ -4,8 +4,9 @@ import { OrbitPlot } from './OrbitPlot';
 import { For, Show, createSignal } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { Wing } from '~/lib/flight/aurora/grid';
-import { VesselBattle, battleLimit, isRound, rangeTo, type Order, type Unit } from '~/engine/vessel-battle';
+import { VesselBattle, battleLimit, battleSubject, isRound, rangeTo, type Order, type Unit } from '~/engine/vessel-battle';
 import { BattleField } from '~/engine/battle-field';
+import { heatReach, type TrackLayers, type TrackSource } from '~/engine/battle-tracks';
 import { canCommand, type Formation, type Instruction } from '~/engine/fleet-orders';
 import type { BattleLayer } from '~/engine/vessel-battle-view';
 import './vessel-battle.css';
@@ -25,12 +26,27 @@ const health = (unit: Unit) => Math.ceil((100 * unit.hp) / unit.maxHp);
 const glyph = (u: Unit): 'rocket' | 'station' | 'ship' =>
   isRound(u) ? 'rocket' : u.kind === 'Ship' ? 'station' : 'ship';
 const callSign = (u: Unit) => (isRound(u) ? u.kind + ' ' + u.name : u.name);
+// How each track is held, in the words of the plot.
+const sources: Record<TrackSource, string> = {
+  Link: 'Fleet link',
+  Radar: 'Radar',
+  Heat: 'Heat only',
+  Lost: 'Extrapolated',
+};
+const trackKinds: { key: keyof TrackLayers; name: string; note: string }[] = [
+  { key: 'history', name: 'History', note: 'Where each contact has been' },
+  { key: 'forecast', name: 'Extrapolated', note: 'Its coast ahead, with time marks' },
+  { key: 'possible', name: 'Possible', note: 'Everything its drive can reach' },
+  { key: 'heat', name: 'Heat', note: 'Drive plumes, hot wakes, cold contacts' },
+];
 
 // Publish immutable readings at instrument speed. The 3D view uses every tick.
 function readings(game: VesselBattle, selection: number) {
   const focus = game.get(selection) ?? game.flag;
   const target = game.get(game.lock);
   const to = game.get(focus.target);
+  const track = game.tracks.of(focus);
+  const heat = Math.min(1.25, track?.heat ?? 0);
   return {
     orbit: game.field && orbitTrack(game.field, focus, game.origin),
     fleet: game.commands?.summary,
@@ -62,6 +78,10 @@ function readings(game: VesselBattle, selection: number) {
       load: focus.load,
       dv: focus.deltaV,
       speed: Math.hypot(...focus.velocity),
+      heat,
+      // Range at which this plume alone still gives a track.
+      seen: heatReach(focus.kind, focus.length, heat),
+      source: sources[track?.source ?? (focus.friendly ? 'Link' : 'Radar')],
     },
     contacts: game.units.map((u) => ({
       id: u.id,
@@ -72,6 +92,7 @@ function readings(game: VesselBattle, selection: number) {
       hp: isRound(u) ? undefined : health(u),
       target: game.get(u.target)?.name,
       range: rangeTo(game.flag, u),
+      source: u.friendly ? undefined : sources[game.tracks.of(u)?.source ?? 'Radar'],
     })),
   };
 }
@@ -107,6 +128,12 @@ export function createBattleControls(
   const [drawer, open] = createSignal<'contacts' | 'target'>();
   const [filter, setFilter] = createSignal('All');
   const [launch, setLaunch] = createSignal<number>();
+  const [spectator, setSpectator] = createSignal<number>();
+  function watch(id?: number) {
+    setSpectator(id);
+    wake();
+  }
+  const watched = () => battleSubject(hud().contacts, spectator() ?? hud().focus.id);
 
   function publish() {
     if (game) setData(readings(game, selected));
@@ -157,6 +184,7 @@ export function createBattleControls(
     if (previous && game.deck) game.deck.restore(previous);
     selected = game.flag.id;
     setLaunch(undefined);
+    setSpectator(undefined);
     open(undefined);
     run(!matchMedia('(prefers-reduced-motion: reduce)').matches);
     publish();
@@ -210,6 +238,7 @@ export function createBattleControls(
   function hide() {
     arm(undefined);
     enable(false);
+    setSpectator(undefined);
     open(undefined);
     wake();
   }
@@ -252,9 +281,11 @@ export function createBattleControls(
       published = now;
     }
     if (!enabled()) return;
+    const watching = spectator();
     return {
       game,
       focus: contact,
+      spectator: watching === undefined ? undefined : battleSubject(game.units, watching),
       control:
         game.commands && !game.result
           ? {
@@ -284,6 +315,8 @@ export function createBattleControls(
     },
     inBattle: () => (enabled() && !data()?.patrolling) || (!!data()?.shared && !!data()?.fighting),
     game: () => game,
+    watch,
+    watched,
     localBody,
     armed,
     arm: (value?: 'Move' | 'Attack') => {
@@ -403,6 +436,7 @@ export function BattleContacts(props: {
                       {c().name}
                       <small>
                         {c().friendly ? 'Allied' : 'Hostile'} · {c().target ? '→ ' + c().target : c().kind}
+                        {c().source ? ' · ' + c().source : ''}
                       </small>
                     </span>
                     <span>
@@ -420,12 +454,145 @@ export function BattleContacts(props: {
   );
 }
 
+// Each plot layer with the line it draws, so the menu doubles as the legend.
+export function TrackMenu(props: {
+  layers: TrackLayers;
+  toggle: (key: keyof TrackLayers) => void;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = createSignal(false);
+  const shown = () => trackKinds.filter((kind) => props.layers[kind.key]).length;
+  return (
+    <div
+      class="vb-layers"
+      onKeyDown={(event) => {
+        if (event.code !== 'Escape' || !open()) return;
+        event.stopPropagation();
+        setOpen(false);
+      }}
+    >
+      <button
+        class="vb-tracks"
+        aria-haspopup="true"
+        aria-expanded={open() ? 'true' : 'false'}
+        aria-label="Track layers"
+        title="History, extrapolated, possible and heat tracks"
+        disabled={props.disabled}
+        onClick={() => setOpen(!open())}
+      >
+        <Glyph name="route" size={15} /> Tracks <b>{shown()}</b>
+      </button>
+      <Show when={open() && !props.disabled}>
+        <div class="vb-layer-list" role="group" aria-label="Track layers">
+          <For each={trackKinds}>
+            {(kind) => (
+              <button
+                aria-pressed={props.layers[kind.key] ? 'true' : 'false'}
+                data-layer={kind.key}
+                onClick={() => props.toggle(kind.key)}
+              >
+                <i />
+                <span>
+                  {kind.name}
+                  <small>{kind.note}</small>
+                </span>
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+type Controls = ReturnType<typeof createBattleControls>;
+
+function BattleClock(props: { controls: Controls }) {
+  const actions = () => props.controls;
+  const hud = () => actions().hud();
+  return (
+    <div class="vb-clock">
+      <button
+        aria-label={actions().running() ? 'Pause battle' : 'Resume battle'}
+        disabled={!!hud().result && !hud().operating}
+        onClick={() => actions().toggle()}
+      >
+        <Show when={actions().running()} fallback={<PlayIcon />}>
+          <PauseIcon />
+        </Show>
+      </button>
+      <time>{clock(hud().time)}</time>
+      <select
+        aria-label="Battle speed"
+        value={actions().speed()}
+        onChange={(e) => {
+          actions().setSpeed(Number(e.currentTarget.value));
+        }}
+      >
+        <For each={hud().shared ? admiralRates : [0.25, 1, 2, 4, 12]}>
+          {(rate) => <option value={rate}>{rate}×</option>}
+        </For>
+      </select>
+    </div>
+  );
+}
+
+export function BattleFollow(props: { controls: Controls }) {
+  const ids = () => props.controls.hud().contacts.filter((u) => !isRound(u)).map((u) => u.id);
+  const contact = (id: number) => props.controls.hud().contacts.find((u) => u.id === id);
+  const selected = () => props.controls.watched();
+  function step(direction: number) {
+    const choices = ids();
+    const unit = selected();
+    if (!unit) return;
+    const index = choices.indexOf(unit.id);
+    props.controls.watch(choices[(index + direction + choices.length) % choices.length]);
+  }
+  return (
+    <>
+      <div class="sd-free-follow" role="group" aria-label="Follow in battle" data-enemy={!selected()?.friendly}>
+        <button aria-label="Previous ship or fighter" onClick={() => step(-1)}>
+          <Glyph name="left" size={16} />
+        </button>
+        <label>
+          <small>{selected()?.friendly ? 'Friendly' : 'Hostile'} · {selected()?.kind}</small>
+          <strong>{selected()?.name} <Glyph name="down" size={14} /></strong>
+          <select
+            aria-label="Follow ship or fighter"
+            value={selected()?.id}
+            onChange={(event) => props.controls.watch(Number(event.currentTarget.value))}
+          >
+            <For each={ids()}>
+              {(id) => (
+                <option value={id}>
+                  {contact(id)?.name} · {contact(id)?.friendly ? 'Friendly' : 'Hostile'} {contact(id)?.kind}
+                </option>
+              )}
+            </For>
+          </select>
+        </label>
+        <button aria-label="Next ship or fighter" onClick={() => step(1)}>
+          <Glyph name="right" size={16} />
+        </button>
+      </div>
+      <div class="sd-free-clock">
+        <BattleClock controls={props.controls} />
+        <Show when={props.controls.hud().result}>
+          <span role="status">{props.controls.hud().result}</span>
+        </Show>
+      </div>
+    </>
+  );
+}
+
 export function VesselBattlePanel(props: {
   controls: ReturnType<typeof createBattleControls>;
   tactical: boolean;
   admiral?: boolean;
   panning?: boolean;
   tracks?: boolean;
+  // On an orbital or solar chart the contacts are plotted at Aurora's fix.
+  chart?: boolean;
   close: () => void;
 }) {
   const actions = () => props.controls;
@@ -436,32 +603,9 @@ export function VesselBattlePanel(props: {
     );
 
   return (
-    <section class="vb" aria-label="Battle controls">
+    <section class="vb" aria-label="Battle controls" data-chart={!!props.chart}>
       <header class="vb-bar">
-        <div class="vb-clock">
-          <button
-            aria-label={actions().running() ? 'Pause battle' : 'Resume battle'}
-            disabled={!!hud().result && !hud().operating}
-            onClick={() => actions().toggle()}
-          >
-            <Show when={actions().running()} fallback={<PlayIcon />}>
-              <PauseIcon />
-            </Show>
-          </button>
-          <time>{clock(hud().time)}</time>
-          <select
-            aria-label="Battle speed"
-            value={actions().speed()}
-            onChange={(e) => {
-              actions().setSpeed(Number(e.currentTarget.value));
-            }}
-          >
-            <For each={hud().shared ? admiralRates : [0.25, 1, 2, 4, 12]}>
-              {(rate) => <option value={rate}>{rate}×</option>}
-            </For>
-          </select>
-        </div>
-
+        <BattleClock controls={actions()} />
         <div class="vb-objective">
           <button
             onClick={(event) => actions().home(!props.admiral || event.detail === 2)}
@@ -506,8 +650,8 @@ export function VesselBattlePanel(props: {
             title={props.admiral ? 'Close-up on selected contact' : 'Centre and follow'}
           >
             <small>
-              {props.panning || (props.tactical && !props.admiral) ? 'Selected' : 'Following'} ·{' '}
-              {hud().focus.friendly ? (hud().focus.stage ?? 'Allied') : 'Hostile'}
+              {props.chart ? 'Plotted' : props.panning || (props.tactical && !props.admiral) ? 'Selected' : 'Following'}{' '}
+              · {hud().focus.friendly ? (hud().focus.stage ?? 'Allied') : 'Hostile'}
             </small>
             <strong>
               {hud().focus.name} <Glyph name="focus" size={15} />
@@ -525,6 +669,16 @@ export function VesselBattlePanel(props: {
             <span>
               <small>Δv left</small>
               {Math.round(hud().focus.dv)} m/s
+            </span>
+            <span
+              class="vb-heat"
+              title={hud().focus.source + ' track · a plume this hot is seen from ' + battleDistance(hud().focus.seen)}
+            >
+              <small>Heat · {hud().focus.source}</small>
+              <i>
+                <em style={{ width: Math.min(100, Math.round(hud().focus.heat * 100)) + '%' }} />
+              </i>
+              {Math.round(hud().focus.heat * 100)}%
             </span>
           </div>
           <Show when={props.tracks && hud().orbit}>{(orbit) => <OrbitPlot track={orbit()} />}</Show>

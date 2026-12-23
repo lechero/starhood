@@ -4,6 +4,18 @@ import { TAU } from '../lib/astro/constants';
 import type { localFrame } from './ship-local';
 import { isCanon, type Hull } from './capitals';
 import { canonFleet, type Station } from './canon-fleet';
+import { isJungShip, jungFleet } from './jung-fleet';
+
+// One diamond section of a hull symbol, from the beam, crown and keel there.
+const ring = ([half, crown, keel]: Station, i: number) => {
+  const x = 20 - i * 4;
+  return [
+    [x, -half * 0.04, 0],
+    [x, 0, crown * 0.04],
+    [x, half * 0.04, 0],
+    [x, 0, keel * 0.04],
+  ] as [number, number, number][];
+};
 
 // The orbital chart exaggerates the ships to a few dozen pixels. Keep the
 // hull silhouettes but drop the individual windows, gun barrels and rails.
@@ -41,15 +53,6 @@ function symbol(hull: Hull) {
   } else if (isCanon(hull)) {
     // Trace the measured outline at every fourth station.
     const { stations } = canonFleet[hull];
-    const ring = ([half, crown, keel]: Station, i: number) => {
-      const x = 20 - i * 4;
-      return [
-        [x, -half * 0.04, 0],
-        [x, 0, crown * 0.04],
-        [x, half * 0.04, 0],
-        [x, 0, keel * 0.04],
-      ] as [number, number, number][];
-    };
     const rings = stations.filter((_, i) => i % 4 === 0).map(ring);
     b.loft(rings, hull === 'intrepid' ? 0xb9c3d3 : 0xe6eef9);
     if (hull === 'cruiser') for (const x of [5, -12]) b.box(x, 0, 0, x > 0 ? 5 : 3, 13.6, 5.4, 0x2c5cc4, 0.5);
@@ -59,6 +62,33 @@ function symbol(hull: Hull) {
       for (const x of [11.7, -15.1]) for (const s of [-1, 1]) b.box(x, s * 7.6, 0, 7.4, 1.8, 2.6, 0x2c5cc4, 0.5);
     if (hull === 'scout') for (const x of [-3, -7.4, -11.8, -16]) b.box(x, 0, 5.4, 3, 3, 1, 0x79edff, 1);
     for (const s of [-1, 1]) b.box(-20, s * 3, 0.6, 1.6, 3.6, 2.6, 0x68eaff, 2);
+  } else if (isJungShip(hull)) {
+    // Gunmetal with a crimson band and orange drives.
+    const { outline, hoop } = jungFleet[hull];
+    b.loft(outline.map(ring), 0x9aa0a8);
+    if (hoop) {
+      // An open octagon round the hull, outer face first.
+      const x = 20 - hoop[0] * 0.04;
+      const octagon = (at: number, r: number) =>
+        Array.from({ length: 9 }, (_, i): [number, number, number] => {
+          const a = ((i + 0.5) * Math.PI) / 4;
+          return [at, r * 0.04 * Math.cos(a), r * 0.04 * Math.sin(a)];
+        });
+      const [outer, inner] = [hoop[1], hoop[1] * 0.8];
+      b.patch(
+        [
+          octagon(x + 0.7, outer),
+          octagon(x - 0.7, outer),
+          octagon(x - 0.7, inner),
+          octagon(x + 0.7, inner),
+          octagon(x + 0.7, outer),
+        ],
+        0x9aa0a8,
+      );
+    }
+    const [half, crown] = outline[6];
+    b.box(-4, 0, crown * 0.02, 3, half * 0.084, crown * 0.044, 0xb83a22, 0.5);
+    for (const s of [-1, 1]) b.box(-20, s * 3, 0.6, 1.6, 3.6, 2.6, 0xff6a2a, 2);
   } else {
     b.lathe(
       0,

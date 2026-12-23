@@ -1,17 +1,87 @@
-import { Vector3, type PerspectiveCamera, type Group } from 'three';
+import { Vector3, type PerspectiveCamera, type Object3D } from 'three';
 import { labelSlots } from './label-slots';
 import type { MapHit } from './ship-rendezvous';
 import type { Vec3 } from '../lib/astro/kepler';
 import { isRound, type Unit } from './vessel-battle';
 import type { FleetPlot } from './fleet-plot';
 import type { BattleLayer } from './vessel-battle-view';
+import {
+  closestApproach,
+  driveReach,
+  forecastAt,
+  forecastHorizon,
+  forecastLabel,
+  forecastMarks,
+  type TrackLayers,
+} from './battle-tracks';
 
 type BattleHit = { id: number; x: number; y: number; w: number; h: number };
+type Projected = { x: number; y: number; visible: boolean; behind?: boolean };
+type Box = { left: number; top: number; right: number; bottom: number };
+export interface PlotView {
+  left: number;
+  top: number;
+  w: number;
+  h: number;
+  tracks: TrackLayers;
+  overview: number;
+  compact?: boolean;
+  // Clear of the surrounding controls, in the same coordinates as the view.
+  // Contacts beyond it are pointed to from its edge.
+  safe?: Box;
+  project: (position: Vec3) => Projected;
+  size: (position: Vec3, length: number) => number;
+}
 const cyan = '#74eaff',
   red = '#ff897c',
   gold = '#ffd282';
 const battleSlots = labelSlots<number>();
 const insetSlots = labelSlots<number>();
+const ramps = {
+  ally: [116, 234, 255],
+  enemy: [255, 137, 124],
+  amber: [255, 176, 72],
+  white: [255, 244, 214],
+};
+const levels = 6;
+// A cold track keeps its side's colour. A burning drive runs through amber
+// to white, the same order in which a plume brightens.
+function heatInk(level: number, friendly: boolean) {
+  const t = level / levels;
+  const base = friendly ? ramps.ally : ramps.enemy;
+  const [a, b, f] = t < 0.5 ? [base, ramps.amber, t / 0.5] : [ramps.amber, ramps.white, (t - 0.5) / 0.5];
+  return 'rgb(' + a.map((n, i) => Math.round(n + (b[i] - n) * f)).join(',') + ')';
+}
+const heatLevel = (heat: number) => Math.round(Math.min(1, Math.max(0, heat)) * levels);
+const kilometres = (m: number) => (m >= 10000 ? Math.round(m / 1000) : +(m / 1000).toFixed(1)) + ' km';
+
+// One projection for meshes and instrument ink: metres in the frame of
+// `root`, through the world camera, to scope pixels from its top-left.
+export function sceneProjector(
+  camera: PerspectiveCamera,
+  viewport: HTMLCanvasElement,
+  scope: HTMLCanvasElement,
+  root: Object3D,
+) {
+  const box = scope.getBoundingClientRect();
+  const base = viewport.getBoundingClientRect();
+  const scale = root.getWorldScale(new Vector3()).x;
+  const point = new Vector3();
+  const project = (position: Vec3): Projected => {
+    point.fromArray(position).applyMatrix4(root.matrixWorld).project(camera);
+    return {
+      x: ((1 + point.x) * base.width) / 2 + base.left - box.left,
+      y: ((1 - point.y) * base.height) / 2 + base.top - box.top,
+      visible: point.z > -1 && point.z < 1,
+      behind: point.z >= 1,
+    };
+  };
+  const focal = (base.height * camera.projectionMatrix.elements[5]) / 2;
+  const size = (p: Vec3, m: number) =>
+    (m * focal * scale) /
+    Math.max(scale, camera.position.distanceTo(point.fromArray(p).applyMatrix4(root.matrixWorld)));
+  return { box, w: scope.clientWidth, h: scope.clientHeight, project, size };
+}
 
 // Project the data from the same world camera as the meshes. Marker centres
 // and their decluttered labels are both pickable, even for subpixel fighters.
@@ -20,33 +90,17 @@ export function battleOverlay(
   camera: PerspectiveCamera,
   viewport: HTMLCanvasElement,
   scope: HTMLCanvasElement,
-  root: Group,
+  root: Object3D,
   battle: BattleLayer,
-  tracks: boolean,
+  tracks: TrackLayers,
   overview: number,
   orders?: FleetPlot,
+  safe?: Box,
 ): MapHit[] {
-  const box = scope.getBoundingClientRect();
-  const base = viewport.getBoundingClientRect();
-  const w = scope.clientWidth,
-    h = scope.clientHeight;
-  const scale = root.getWorldScale(new Vector3()).x;
-  const point = new Vector3();
-  const project = (position: Vec3) => {
-    point.fromArray(position).applyMatrix4(root.matrixWorld).project(camera);
-    return {
-      x: ((1 + point.x) * base.width) / 2 + base.left - box.left,
-      y: ((1 - point.y) * base.height) / 2 + base.top - box.top,
-      visible: point.z > -1 && point.z < 1,
-    };
-  };
-  const focal = (base.height * camera.projectionMatrix.elements[5]) / 2;
-  const size = (p: Vec3, m: number) =>
-    (m * focal * scale) /
-    Math.max(scale, camera.position.distanceTo(point.fromArray(p).applyMatrix4(root.matrixWorld)));
+  const { box, w, h, project, size } = sceneProjector(camera, viewport, scope, root);
   const hits =
     ctx.globalAlpha > 0
-      ? drawContacts(ctx, battle, { left: -w / 2, top: -h / 2, w, h, tracks, overview, project, size })
+      ? drawContacts(ctx, battle, { left: -w / 2, top: -h / 2, w, h, tracks, overview, project, size, safe })
       : [];
   if (orders) {
     ctx.save();
@@ -57,92 +111,13 @@ export function battleOverlay(
   return hits;
 }
 
-// Markers, selection, trails, lead vectors and picking share the same
-// projection, whether drawn over the hulls or magnified on an orbital chart.
-export function drawContacts(
+function drawEffects(
   ctx: CanvasRenderingContext2D,
-  { game, focus }: BattleLayer,
-  view: {
-    left: number;
-    top: number;
-    w: number;
-    h: number;
-    tracks: boolean;
-    overview: number;
-    compact?: boolean;
-    project: (position: Vec3) => { x: number; y: number; visible: boolean };
-    size: (position: Vec3, length: number) => number;
-  },
-): MapHit[] {
-  const { w, h, tracks, overview, project, size, compact } = view;
+  game: BattleLayer['game'],
+  view: Pick<PlotView, 'w' | 'project' | 'size' | 'compact'>,
+) {
+  const { w, project, size, compact } = view;
   const opacity = ctx.globalAlpha;
-  const hits: BattleHit[] = [];
-  const line = (from: Vec3, to: Vec3) => {
-    const a = project(from),
-      b = project(to);
-    if (!a.visible || !b.visible) return;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
-  };
-  ctx.save();
-  ctx.translate(view.left, view.top);
-  if (compact) {
-    ctx.beginPath();
-    ctx.rect(0, 0, w, h);
-    ctx.clip();
-  }
-  if (overview > 0) {
-    ctx.globalAlpha = opacity * overview;
-    ctx.strokeStyle = 'rgba(117,192,232,.16)';
-    const radius = 40000;
-    const step = size(game.flag.position, 2000) < 26 ? 5000 : 2000;
-    for (let i = -radius; i <= radius; i += step) {
-      line([i, -radius, 0], [i, radius, 0]);
-      line([-radius, i, 0], [radius, i, 0]);
-    }
-    ctx.strokeStyle = 'rgba(125,215,255,.25)';
-    const centre = project([0, 0, 0]);
-    if (centre.visible) {
-      ctx.beginPath();
-      ctx.moveTo(centre.x - 5, centre.y);
-      ctx.lineTo(centre.x + 5, centre.y);
-      ctx.moveTo(centre.x, centre.y - 5);
-      ctx.lineTo(centre.x, centre.y + 5);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = opacity;
-  }
-  ctx.lineJoin = 'round';
-  for (const u of game.units) {
-    const color = u.friendly ? cyan : red;
-    const pixels = size(u.position, u.length);
-    const shot = isRound(u);
-    if (tracks && pixels < 90) {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = shot ? 1.6 : 1.15;
-      ctx.globalAlpha = opacity * (shot ? 0.86 : 0.54);
-      let pen = false;
-      ctx.beginPath();
-      for (const location of [...u.trail, u.position]) {
-        const p = project(location);
-        if (p.visible) {
-          if (pen) ctx.lineTo(p.x, p.y);
-          else ctx.moveTo(p.x, p.y);
-        }
-        pen = p.visible;
-      }
-      ctx.stroke();
-      ctx.globalAlpha = opacity * 0.46;
-      ctx.setLineDash([3, 5]);
-      const lead = shot ? 1.6 : 5;
-      line(u.position, u.position.map((n, i) => n + lead * u.velocity[i]) as Vec3);
-      ctx.setLineDash([]);
-      ctx.globalAlpha = opacity;
-      ctx.lineWidth = 1;
-    }
-  }
   for (const effect of game.effects) {
     const t = (game.time - effect.time) / 0.8;
     const p = project(effect.position);
@@ -151,7 +126,13 @@ export function drawContacts(
     if (effect.from && t < 0.24) {
       ctx.strokeStyle = effect.friendly ? cyan : red;
       ctx.lineWidth = 1.6;
-      line(effect.from, effect.position);
+      const start = project(effect.from);
+      if (start.visible) {
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
     }
     const r =
       Math.min(w * 0.36, Math.max(compact ? 5 : 12, size(effect.position, effect.size))) * (0.55 + Math.sqrt(t));
@@ -168,16 +149,496 @@ export function drawContacts(
     ctx.stroke();
     ctx.globalAlpha = opacity;
   }
+}
+
+// Project directly into the inspection canvas, independent of the command
+// plot. Only these nameplates switch the camera. Hits still flash with
+// labels off, even when the pilot has hidden the tactical layer.
+export function drawSpectator(
+  ctx: CanvasRenderingContext2D,
+  game: BattleLayer['game'],
+  watched: Unit,
+  view: Pick<PlotView, 'w' | 'h' | 'project' | 'size'>,
+  labels: boolean,
+) {
+  const { w, h, project, size } = view;
+  const hits: MapHit[] = [];
+  ctx.save();
+  ctx.translate(-w / 2, -h / 2);
+  drawEffects(ctx, game, view);
+  if (labels) {
+    ctx.font = '550 12px ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const u of game.units) {
+      if (isRound(u) || (u === watched && size(u.position, u.length) > 18)) continue;
+      const p = project(u.position);
+      if (!p.visible || p.x < 0 || p.x > w || p.y < 0 || p.y > h) continue;
+      const width = Math.ceil(ctx.measureText(u.name).width) + 18;
+      const x = Math.max(width / 2 + 5, Math.min(w - width / 2 - 5, p.x));
+      const gap = Math.min(60, 19 + size(u.position, u.length) * 0.3);
+      let y = p.y < 96 ? p.y + gap : p.y - gap;
+      while (hits.some((a) => Math.abs(x - a.x) < (width + a.w) / 2 + 3 && Math.abs(y - a.y) < 25))
+        y += p.y < 96 ? 25 : -25;
+      if (y < 14 || y > h - 14) continue;
+      const color = u.friendly ? cyan : red;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.fillStyle = '#061222df';
+      ctx.beginPath();
+      ctx.roundRect(x - width / 2, y - 11, width, 22, 6);
+      ctx.fill();
+      ctx.fillStyle = color;
+      ctx.fillText(u.name, x, y);
+      hits.push({ id: String(u.id), x, y, w: width, h: 22 });
+    }
+  }
+  ctx.restore();
+  return hits;
+}
+
+// A square grid in the keel plane and labelled range rings around the
+// flagship. Both pick a round spacing for the current scale, from a hull
+// length across the window out to the edge of the theater.
+export function drawRanges(
+  ctx: CanvasRenderingContext2D,
+  view: Pick<PlotView, 'project' | 'size' | 'compact'>,
+  // Where the free-fall frame began. Without one only the rings are drawn.
+  origin: Vec3 | undefined,
+  centre: Vec3,
+  strength: number,
+) {
+  const { project, size } = view;
+  const opacity = ctx.globalAlpha;
+  const metresPerPixel = 1 / Math.max(1e-9, size(centre, 1));
+  const step = [500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000].find((s) => s >= 44 * metresPerPixel);
+  if (!step) return;
+  const line = (from: Vec3, to: Vec3) => {
+    const a = project(from),
+      b = project(to);
+    if (!a.visible || !b.visible) return;
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+  };
+  ctx.save();
+  ctx.lineWidth = 1;
+  const cells = step <= 2000 ? Math.round(40000 / step) : 12;
+  const radius = cells * step;
+  if (origin) {
+    const [ox, oy, oz] = origin;
+    for (const major of [false, true]) {
+      ctx.globalAlpha = opacity * strength;
+      ctx.strokeStyle = major ? 'rgba(125,205,240,.2)' : 'rgba(117,192,232,.12)';
+      ctx.beginPath();
+      for (let i = -cells; i <= cells; i++) {
+        if ((i % 5 === 0) !== major) continue;
+        line([ox + i * step, oy - radius, oz], [ox + i * step, oy + radius, oz]);
+        line([ox - radius, oy + i * step, oz], [ox + radius, oy + i * step, oz]);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(125,215,255,.25)';
+    const mark = project(origin);
+    if (mark.visible) {
+      ctx.beginPath();
+      ctx.moveTo(mark.x - 5, mark.y);
+      ctx.lineTo(mark.x + 5, mark.y);
+      ctx.moveTo(mark.x, mark.y - 5);
+      ctx.lineTo(mark.x, mark.y + 5);
+      ctx.stroke();
+    }
+  }
+  if (!view.compact) {
+    ctx.font = '500 10px ui-monospace, monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    // About a hundred pixels between rings, whatever the grid is doing.
+    const spacing = [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000].find(
+      (s) => s >= 96 * metresPerPixel,
+    );
+    for (let ring = 1; spacing && ring <= 4; ring++) {
+      const r = ring * spacing;
+      ctx.globalAlpha = opacity * strength * (ring === 1 ? 1 : 0.8);
+      ctx.strokeStyle = 'rgba(150,226,255,.4)';
+      ctx.setLineDash([2, 6]);
+      ctx.beginPath();
+      let pen = false;
+      for (let i = 0; i <= 72; i++) {
+        const a = (i * Math.PI) / 36;
+        const p = project([centre[0] + r * Math.cos(a), centre[1] + r * Math.sin(a), centre[2]]);
+        if (p.visible && pen) ctx.lineTo(p.x, p.y);
+        else if (p.visible) ctx.moveTo(p.x, p.y);
+        pen = p.visible;
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const p = project([centre[0] + r * Math.SQRT1_2, centre[1] + r * Math.SQRT1_2, centre[2]]);
+      if (p.visible) {
+        ctx.fillStyle = 'rgba(178,226,248,.78)';
+        ctx.fillText(kilometres(r), p.x + 5, p.y - 6);
+      }
+    }
+  }
+  ctx.restore();
+  ctx.globalAlpha = opacity;
+}
+
+// The same friendly symbol the battle plot uses, for a hull too small to
+// see: at the theater edge a capital ship is about a pixel long.
+export function drawHullMark(
+  ctx: CanvasRenderingContext2D,
+  view: Pick<PlotView, 'project'>,
+  position: Vec3,
+  forward: Vec3,
+  strength: number,
+) {
+  const p = view.project(position);
+  const ahead = view.project(position.map((n, i) => n + forward[i]) as Vec3);
+  if (!p.visible || strength <= 0) return;
+  const r = 10;
+  ctx.save();
+  ctx.globalAlpha *= strength;
+  ctx.translate(p.x, p.y);
+  ctx.rotate(Math.atan2(ahead.y - p.y, ahead.x - p.x));
+  ctx.strokeStyle = cyan;
+  ctx.fillStyle = '#061322f0';
+  ctx.lineWidth = 1.5;
+  ctx.lineJoin = 'round';
+  ctx.shadowColor = '#030812';
+  ctx.shadowBlur = 4;
+  ctx.beginPath();
+  ctx.moveTo(r, 0);
+  ctx.lineTo(-r, r * 0.82);
+  ctx.lineTo(-r * 0.5, 0);
+  ctx.lineTo(-r, -r * 0.82);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Markers, selection, trails, forecasts and picking share the same
+// projection, whether drawn over the hulls or magnified on an orbital chart.
+export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: BattleLayer, view: PlotView): MapHit[] {
+  const { w, h, tracks: ink, overview, project, size, compact } = view;
+  const opacity = ctx.globalAlpha;
+  const hits: BattleHit[] = [];
+  const line = (from: Vec3, to: Vec3) => {
+    const a = project(from),
+      b = project(to);
+    if (!a.visible || !b.visible) return;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  };
+  // The plot shows what the sensors hold. A resolved hull is seen directly.
+  const plot = new Map<Unit, ReturnType<typeof game.tracks.estimate>>();
+  for (const u of game.units) {
+    const held = game.tracks.estimate(u);
+    plot.set(
+      u,
+      held.lost && size(u.position, u.length) >= 24
+        ? { position: u.position, velocity: u.velocity, age: 0, spread: 0, lost: false }
+        : held,
+    );
+  }
+  const at = (u: Unit) => plot.get(u)!;
+  const viewMetres = Math.min(w, h) / Math.max(1e-9, size(game.flag.position, 1));
+  const horizon = forecastHorizon(viewMetres);
+  const marks = forecastMarks(horizon);
+  ctx.save();
+  ctx.translate(view.left, view.top);
+  if (compact) {
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    ctx.clip();
+  }
+  if (overview > 0) drawRanges(ctx, view, [0, 0, 0], game.flag.position, overview);
+  ctx.lineJoin = 'round';
+
+  // Everything a drive could do before the horizon, around the coast.
+  const coasts = new Map<Unit, ReturnType<typeof game.forecasts.get>>();
+  const coast = (u: Unit) => {
+    let path = coasts.get(u);
+    if (!path) {
+      path = game.forecasts.get(u.id, at(u), game.time, horizon);
+      coasts.set(u, path);
+    }
+    return path;
+  };
+  if (ink.possible) {
+    const lock = game.get(game.lock);
+    for (const u of new Set([focus, lock])) {
+      if (!u || isRound(u) || !game.units.includes(u)) continue;
+      const rated = game.tracks.of(u)?.rated ?? 0;
+      const state = at(u);
+      const pixelsPerMetre = size(state.position, 1);
+      const limit = (compact ? 0.42 : 0.3) * Math.min(w, h);
+      let end = horizon;
+      if (driveReach(end, rated, u.deltaV) * pixelsPerMetre > limit) {
+        let low = 0;
+        for (let i = 0; i < 14; i++) {
+          const mid = (low + end) / 2;
+          if (driveReach(mid, rated, u.deltaV) * pixelsPerMetre > limit) end = mid;
+          else low = mid;
+        }
+      }
+      if (end < 0.5 || !(rated > 0)) continue;
+      const path = coast(u);
+      const steps = 40;
+      const points: { x: number; y: number; r: number }[] = [];
+      let seen = true;
+      for (let i = 1; i <= steps && seen; i++) {
+        const t = (end * i) / steps;
+        const position = forecastAt(path, t);
+        const p = project(position);
+        seen = p.visible;
+        points.push({ x: p.x, y: p.y, r: driveReach(t, rated, u.deltaV) * size(position, 1) });
+      }
+      if (!seen) continue;
+      const color = u.friendly ? cyan : red;
+      // One sphere of reach for each instant along the coast. Filled as a
+      // single path, their union is the whole volume the drive can enter.
+      ctx.beginPath();
+      for (const p of points) {
+        if (p.r < 0.75) continue;
+        ctx.moveTo(p.x + p.r, p.y);
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      }
+      ctx.globalAlpha = opacity * (u === focus ? 0.1 : 0.075);
+      ctx.fillStyle = color;
+      ctx.fill();
+      const last = points[steps - 1];
+      ctx.globalAlpha = opacity * 0.5;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([1, 4]);
+      ctx.beginPath();
+      ctx.arc(last.x, last.y, last.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Isochrones: every position reachable at that instant lies inside.
+      ctx.font = '500 10px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const rings = forecastMarks(end);
+      // Three rings read as a cone. Six read as a target.
+      for (const t of rings.length > 3 ? rings.filter((_, i) => (rings.length - 1 - i) % 2 === 0) : rings) {
+        const position = forecastAt(path, t);
+        const p = project(position);
+        const r = driveReach(t, rated, u.deltaV) * size(position, 1);
+        if (!p.visible || r < 7) continue;
+        ctx.globalAlpha = opacity * 0.26;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        if (!compact && u === focus && r > 20) {
+          ctx.globalAlpha = opacity * 0.75;
+          ctx.fillStyle = color;
+          ctx.fillText(forecastLabel(t), p.x, p.y - r - 7);
+        }
+      }
+      ctx.textAlign = 'left';
+      ctx.globalAlpha = opacity;
+    }
+  }
+
+  const metresPerPixel = 1 / Math.max(1e-9, size(game.flag.position, 1));
+  for (const u of game.units) {
+    const color = u.friendly ? cyan : red;
+    const pixels = size(u.position, u.length);
+    const shot = isRound(u);
+    const track = game.tracks.of(u);
+    const state = at(u);
+    if (pixels >= 90) continue;
+    if (ink.history) {
+      // The plot only has the samples up to the last fix of a lost contact.
+      const hidden = state.lost ? Math.ceil(state.age * 6) : 0;
+      let points: Vec3[] = track ? track.recent : u.trail;
+      let heats = track?.recentHeat ?? [];
+      if (track && metresPerPixel >= 8 && !shot) {
+        const older = Math.max(0, track.wake.length - 9);
+        const from = u.kind === 'Fighter' ? Math.max(0, older - 36) : 0;
+        points = [...track.wake.slice(from, older), ...points];
+        heats = [...track.wakeHeat.slice(from, older), ...heats];
+      }
+      if (hidden) {
+        points = points.slice(0, Math.max(1, points.length - hidden));
+        heats = heats.slice(0, points.length);
+        points = [...points, track!.fix.position];
+        heats = [...heats, heats.at(-1) ?? 0];
+      } else {
+        points = [...points, u.position];
+        heats = [...heats, track?.heat ?? 0];
+      }
+      const count = points.length;
+      let level = -1;
+      let pen = false;
+      const style = (i: number) => {
+        const age = 0.3 + (0.7 * i) / count;
+        if (ink.heat) {
+          ctx.strokeStyle = heatInk(level, u.friendly);
+          ctx.lineWidth = (shot ? 1.5 : 1.1) + (1.7 * level) / levels;
+          ctx.globalAlpha = opacity * age * (0.5 + (0.5 * level) / levels);
+        } else {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = shot ? 1.6 : 1.15;
+          ctx.globalAlpha = opacity * (shot ? 0.86 : 0.54) * (count > 60 ? age : 1);
+        }
+      };
+      for (let i = 0; i < count; i++) {
+        const p = project(points[i]);
+        const next = ink.heat ? heatLevel(heats[i]) : 0;
+        if (!p.visible) {
+          if (pen) ctx.stroke();
+          pen = false;
+          continue;
+        }
+        if (pen && next === level) ctx.lineTo(p.x, p.y);
+        else {
+          if (pen) {
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+          }
+          level = next;
+          style(i);
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          pen = true;
+        }
+      }
+      if (pen) ctx.stroke();
+      if (state.lost) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = opacity * 0.5;
+        ctx.setLineDash([1, 4]);
+        line(track!.fix.position, state.position);
+        ctx.setLineDash([]);
+      }
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    const target = shot ? game.get(u.target) : undefined;
+    if (ink.forecast && shot && target && u.age >= u.ignition) {
+      // A round is flown onto its target. Show where this coast would pass.
+      const pass = closestApproach(state, at(target), Math.min(horizon, Math.max(0, 42 - u.age)));
+      const p = project(pass.point);
+      ctx.globalAlpha = opacity * (u.friendly ? 0.5 : 0.78);
+      ctx.setLineDash([4, 4]);
+      line(state.position, pass.point);
+      ctx.setLineDash([]);
+      if (p.visible && pass.time > 0.25) {
+        ctx.beginPath();
+        ctx.moveTo(p.x - 4, p.y - 4);
+        ctx.lineTo(p.x + 4, p.y + 4);
+        ctx.moveTo(p.x + 4, p.y - 4);
+        ctx.lineTo(p.x - 4, p.y + 4);
+        ctx.stroke();
+        if (!compact && !u.friendly) {
+          ctx.font = '600 10px ui-monospace, monospace';
+          ctx.fillStyle = color;
+          ctx.fillText(pass.time.toFixed(1) + 's', p.x + 7, p.y - 7);
+        }
+      }
+    } else if (ink.forecast && !shot) {
+      const path = coast(u);
+      // A fighter is always burning. Its coast is only good for seconds.
+      const span = u.kind === 'Fighter' ? 0.25 : 1;
+      const samples = Math.max(2, Math.round((path.path.length - 1) * span));
+      ctx.setLineDash([2, 5]);
+      ctx.lineWidth = u === focus ? 1.4 : 1;
+      // Fade the far half: the forecast is only as good as the coast holds.
+      const half = Math.floor(samples / 2);
+      for (const [from, to, alpha] of [
+        [0, half, 0.62],
+        [half, samples, 0.3],
+      ]) {
+        ctx.globalAlpha = opacity * alpha;
+        ctx.beginPath();
+        let pen = false;
+        for (let i = from; i <= to; i++) {
+          const p = project(path.path[i]);
+          if (p.visible && pen) ctx.lineTo(p.x, p.y);
+          else if (p.visible) ctx.moveTo(p.x, p.y);
+          pen = p.visible;
+        }
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.fillStyle = color;
+      ctx.font = '500 10px ui-monospace, monospace';
+      for (const t of marks) {
+        if (t > horizon * span + 1e-6) break;
+        const p = project(forecastAt(path, t));
+        if (!p.visible) continue;
+        ctx.globalAlpha = opacity * 0.7;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, u === focus ? 2.2 : 1.6, 0, Math.PI * 2);
+        ctx.fill();
+        if (u === focus && !compact && !ink.possible) ctx.fillText(forecastLabel(t), p.x + 6, p.y - 7);
+      }
+    } else if (ink.history) {
+      ctx.globalAlpha = opacity * 0.46;
+      ctx.setLineDash([3, 5]);
+      const lead = shot ? 1.6 : 5;
+      line(state.position, state.position.map((n, i) => n + lead * state.velocity[i]) as Vec3);
+      ctx.setLineDash([]);
+    }
+    ctx.globalAlpha = opacity;
+    ctx.lineWidth = 1;
+  }
+  drawEffects(ctx, game, view);
+  if (ink.heat) {
+    // The plume as an infrared sensor sees it: larger and whiter with thrust.
+    ctx.globalCompositeOperation = 'lighter';
+    for (const u of game.units) {
+      const heat = Math.min(1.25, game.tracks.of(u)?.heat ?? 0);
+      const state = at(u);
+      if (heat < 0.04 || state.lost) continue;
+      const pixels = size(u.position, u.length);
+      if (pixels > 160) continue;
+      // The plume leaves the stern. A capital holds its heading, small
+      // craft point where they fly.
+      const speed = Math.hypot(...state.velocity) || 1;
+      const aft = u.kind === 'Ship' ? [u.friendly ? -0.5 : 0.5, 0, 0] : state.velocity.map((v) => (-0.5 * v) / speed);
+      const p = project(state.position.map((n, i) => n + aft[i] * u.length) as Vec3);
+      if (!p.visible) continue;
+      const r =
+        ((u.kind === 'Ship' ? 17 : u.kind === 'Fighter' ? 10 : 8) * (0.55 + heat) + pixels * 0.16) *
+        (compact ? 0.62 : 1);
+      const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+      glow.addColorStop(0, 'rgba(255,246,222,' + (0.62 * Math.min(1, heat)).toFixed(3) + ')');
+      glow.addColorStop(0.3, 'rgba(255,170,74,' + (0.34 * Math.min(1, heat)).toFixed(3) + ')');
+      glow.addColorStop(1, 'rgba(255,96,32,0)');
+      ctx.globalAlpha = opacity;
+      ctx.fillStyle = glow;
+      ctx.fillRect(p.x - r, p.y - r, 2 * r, 2 * r);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
   const priority = (u: Unit) => (u === focus ? 0 : u.id === game.lock ? 1 : u.kind === 'Ship' ? 2 : isRound(u) ? 3 : 4);
   const ordered = [...game.units].sort((a, b) => priority(a) - priority(b));
   const labels: BattleHit[] = [];
   const place = (compact ? insetSlots : battleSlots)(ctx);
   const centers: BattleHit[] = [];
+  const beyond: { unit: Unit; x: number; y: number }[] = [];
   const top = 6,
     bottom = h - 6;
+  const safe = view.safe ?? { left: 0, top: 0, right: w, bottom: h };
   for (const unit of ordered) {
-    const { x, y, visible } = project(unit.position);
-    if (!visible || x < 6 || x > w - 6 || y < top - 12 || y > bottom + 14) continue;
+    const state = at(unit);
+    const { x, y, visible, behind } = project(state.position);
+    if (!visible || x < 6 || x > w - 6 || y < top - 12 || y > bottom + 14) {
+      // Behind the eye the projection is mirrored through the centre.
+      if (visible || behind) beyond.push({ unit, x: behind ? w - x : x, y: behind ? h - y : y });
+      continue;
+    }
     const pixels = size(unit.position, unit.length);
     const active = unit === focus,
       locked = unit.id === game.lock;
@@ -185,6 +646,7 @@ export function drawContacts(
     const color = locked ? gold : unit.friendly ? cyan : red;
     const id = unit.id;
     const shot = isRound(unit);
+    const source = game.tracks.of(unit)?.source;
     const r = (shot ? 5 : unit.kind === 'Fighter' ? 6 : 10) * (compact ? 0.74 : 1);
     const hitRadius = compact ? r + 2 : Math.max(14, Math.min(pixels / 2, 45));
     hits.push({ id, x: x - hitRadius, y: y - hitRadius, w: 2 * hitRadius, h: 2 * hitRadius });
@@ -196,9 +658,27 @@ export function drawContacts(
     ctx.shadowColor = '#030812';
     ctx.shadowBlur = 4;
     if (compact || pixels < 24) {
-      const next = project(unit.position.map((n, i) => n + unit.velocity[i] * 0.1) as Vec3);
+      if (state.lost) {
+        // Somewhere inside this ring, if its drive has been lit unseen.
+        const spread = Math.max(r + 5, Math.min(0.4 * Math.min(w, h), state.spread * size(state.position, 1)));
+        ctx.setLineDash([3, 4]);
+        ctx.globalAlpha = opacity * 0.7;
+        ctx.beginPath();
+        ctx.arc(0, 0, spread, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = opacity;
+      } else if (source === 'Heat' && ink.heat) {
+        ctx.save();
+        ctx.strokeStyle = '#ffb048';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const next = project(state.position.map((n, i) => n + state.velocity[i] * 0.1) as Vec3);
       ctx.rotate(Math.atan2(next.y - y, next.x - x));
-      ctx.fillStyle = '#061322f0';
+      ctx.fillStyle = state.lost ? '#06132270' : '#061322f0';
       ctx.beginPath();
       if (shot) {
         ctx.moveTo(r * 1.6, 0);
@@ -218,6 +698,7 @@ export function drawContacts(
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.setLineDash([]);
     }
     ctx.restore();
     if (locked || active) {
@@ -236,12 +717,18 @@ export function drawContacts(
   }
   ctx.font = compact ? '600 10px ui-monospace, monospace' : '600 11px ui-monospace, monospace';
   ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
   for (const box of centers) {
     const unit = game.get(box.id)!;
     const locked = game.lock === unit.id;
     const color = locked ? gold : unit.friendly ? cyan : red;
+    const state = at(unit);
+    const source = game.tracks.of(unit)?.source;
+    // Say how the track is held when it is not a firm return.
+    const note = state.lost ? 'EST' : source === 'Heat' && ink.heat ? 'IR' : '';
     const text = unit.name;
-    const width = Math.ceil(ctx.measureText(text).width) + (compact ? 8 : 14);
+    const noteWidth = note ? Math.ceil(ctx.measureText(note).width) + 7 : 0;
+    const width = Math.ceil(ctx.measureText(text).width) + (compact ? 8 : 14) + noteWidth;
     const gap = Math.max(box.w / 2 + 3, Math.min(size(unit.position, unit.length) / 2 + 4, overview >= 0.52 ? 90 : 56));
     const x = box.x + box.w / 2,
       y = box.y + box.h / 2;
@@ -289,11 +776,65 @@ export function drawContacts(
       ctx.fill();
       ctx.fillStyle = color;
       ctx.fillText(text, label.x + (compact ? 4 : 7), label.y + 10);
+      if (note) {
+        ctx.fillStyle = state.lost ? '#c9d6e4' : '#ffb048';
+        ctx.fillText(note, label.x + width - noteWidth - (compact ? 1 : 4), label.y + 10);
+      }
       if (!compact && !isRound(unit)) {
+        ctx.fillStyle = color;
         ctx.fillRect(label.x + 4, label.y + 19, ((width - 8) * unit.hp) / unit.maxHp, 2);
       }
       return true;
     });
+  }
+  if (!compact) {
+    // Point from the edge of the clear window to what matters beyond it.
+    const cx = (safe.left + safe.right) / 2,
+      cy = (safe.top + safe.bottom) / 2;
+    const halfW = (safe.right - safe.left) / 2 - 18,
+      halfH = (safe.bottom - safe.top) / 2 - 18;
+    const placed: BattleHit[] = [];
+    ctx.font = '600 10px ui-monospace, monospace';
+    for (const { unit, x, y } of beyond) {
+      const threat = isRound(unit) && !unit.friendly && game.get(unit.target)?.kind === 'Ship';
+      if (!(unit.kind === 'Ship' || unit === focus || unit.id === game.lock || threat)) continue;
+      const dx = x - cx,
+        dy = y - cy;
+      const reach = Math.max(Math.abs(dx) / Math.max(1, halfW), Math.abs(dy) / Math.max(1, halfH));
+      if (reach <= 1 || halfW < 40 || halfH < 40) continue;
+      const ex = cx + dx / reach,
+        ey = cy + dy / reach;
+      const color = unit.id === game.lock ? gold : unit.friendly ? cyan : red;
+      const text = unit.name + ' ' + kilometres(Math.hypot(...unit.position.map((n, i) => n - focus.position[i])));
+      const width = Math.ceil(ctx.measureText(text).width) + 10;
+      const angle = Math.atan2(dy, dx);
+      // Step the name inwards by its own extent, clear of the arrowhead.
+      const inward = 13 + Math.abs(Math.cos(angle)) * (width / 2) + Math.abs(Math.sin(angle)) * 9;
+      const lx = Math.min(safe.right - width - 4, Math.max(safe.left + 4, ex - Math.cos(angle) * inward - width / 2));
+      const ly = Math.min(safe.bottom - 22, Math.max(safe.top + 4, ey - Math.sin(angle) * inward - 9));
+      const label = { id: unit.id, x: Math.round(lx), y: Math.round(ly), w: width, h: 18 };
+      if (placed.some((b) => overlap(label, b)) || labels.some((b) => overlap(label, b))) continue;
+      placed.push(label);
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.rotate(angle);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(9, 0);
+      ctx.lineTo(-2, 6);
+      ctx.lineTo(1, 0);
+      ctx.lineTo(-2, -6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#031020c8';
+      ctx.beginPath();
+      ctx.roundRect(label.x, label.y, width, 18, 4);
+      ctx.fill();
+      ctx.fillStyle = color;
+      ctx.fillText(text, label.x + 5, label.y + 9);
+    }
+    labels.push(...placed);
   }
   ctx.restore();
   return [...labels, ...hits].map((hit) => ({

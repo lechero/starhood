@@ -340,3 +340,56 @@ it('returns from a successful patrol battle to the surviving ships without a fre
   expect(game.battleTime).toBe(0);
   expect(game.units.filter((u) => u.model === 'vigil' && u.friendly)).toEqual([vigil]);
 });
+
+it('watches either fleet without taking the main camera, weapons lock or command group', () => {
+  const { battle, frame, hold } = startBattle(() => new BattleField());
+  battle.toggle();
+  flush();
+  const { game } = battle.tick(0, 0, true)!;
+  const fighters = game.units.filter((u) => u.kind === 'Fighter' && u.friendly).map((u) => u.id);
+  battle.select(fighters);
+  battle.arm('Move');
+  flush();
+  const lock = game.lock;
+  for (const unit of game.units) {
+    battle.watch(unit.id);
+    flush();
+    const layer = battle.tick(1000, 1, true)!;
+    const watched = unit.kind === 'Ship' || unit.kind === 'Fighter' ? unit : game.flag;
+    expect(layer.spectator).toBe(watched);
+    expect(battle.watched()?.id).toBe(watched.id);
+    expect(layer.focus).toBe(game.flag);
+    expect(layer.control!.armed).toBe('Move');
+    expect(game.lock).toBe(lock);
+    expect(game.time).toBe(0);
+    expect([...game.commands!.selected]).toEqual(fighters);
+  }
+  battle.watch(undefined);
+  flush();
+  expect(battle.tick(1000, 0, true)!.spectator).toBeUndefined();
+  expect(frame).not.toHaveBeenCalled();
+  expect(hold).not.toHaveBeenCalled();
+});
+
+it('follows new fighters at battle speed and drops a destroyed subject without reframing the main view', () => {
+  const { battle, frame } = startBattle(() => new BattleField());
+  battle.order('Wing');
+  battle.setSpeed(2);
+  flush();
+  const id = battle.launch()!;
+  battle.watch(id);
+  flush();
+  const layer = battle.tick(250, 0.25, true)!;
+  // With a field the reinforcement is one of Aurora's own deck fighters.
+  expect(layer.spectator?.deck?.fighter).toBe(true);
+  expect(layer.spectator?.age).toBeCloseTo(0.5);
+  layer.spectator!.hp = 0;
+  battle.tick(500, 0.25, true);
+  flush();
+  expect(layer.game.get(id)).toBeUndefined();
+  expect(battle.watched()?.id).toBe(layer.game.flag.id);
+  expect(frame).not.toHaveBeenCalled();
+  battle.restart();
+  flush();
+  expect(battle.tick(750, 0, true)!.spectator).toBeUndefined();
+});

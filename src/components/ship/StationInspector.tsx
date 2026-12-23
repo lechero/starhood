@@ -16,19 +16,22 @@ import {
   driveCount,
   type FieldTest,
   fleetFor,
-  fighters,
+  craft,
+  isCraft,
   isFighter,
+  isHostile,
   type OrbitalContact,
   type Detail,
 } from '~/engine/capitals';
 import type { DeckStatus, Port } from '~/engine/ship-ports';
 import type { stationView } from '~/engine/station-view';
+import { orderedPosition } from '~/engine/vessel-orders';
 import { type Hub, localHub, manifest, rescued, cycleAt, incident } from '~/lib/flight/ship-traffic';
 import type { Exchange } from '~/lib/flight/ship-economy';
 import type { Offer } from '~/lib/flight/ship-jobs';
 import { suppliers } from '~/lib/flight/ship-freight';
 
-const lineup = [...fighters, { name: 'Petrel', span: lengthM.petrel }]
+const lineup = [...craft, { name: 'Petrel', span: lengthM.petrel }]
   .map((c) => c.name + ' ' + c.span + ' m')
   .join(' · ');
 
@@ -155,15 +158,16 @@ export function StationInspector(props: {
   const host = createMemo(() => props.port.id);
   const sites = createMemo(() => facilitiesFor(host()));
   const fleet = createMemo(() => fleetFor(host()));
-  const contacts = createMemo(() => (host() === 'earth' ? [...fleet(), ...fighters] : fleet()));
+  const contacts = createMemo(() => (host() === 'earth' ? [...fleet(), ...craft] : fleet()));
   const aircraft = () => {
     const id = capital()?.hull;
-    return id && isFighter(id) ? id : undefined;
+    return id && isCraft(id) ? id : undefined;
   };
-  // A hostile type is shown for recognition only. It has no wing to fit.
+  // A hostile type is shown for recognition only, and the yacht is no
+  // fighter. Neither has a wing to fit.
   const flown = () => {
     const id = aircraft();
-    return id === 'jung' ? undefined : id;
+    return id && isFighter(id) && !isHostile(id) ? id : undefined;
   };
   const base = () => capital()?.hull === 'karuzara';
   const battery = createMemo(() => {
@@ -206,10 +210,14 @@ export function StationInspector(props: {
   });
   const outer = () => (slot() ?? 0) >= 8;
   const body = () => props.status.bodies.find((site) => site.body.id === host())!.body;
-  const altitude = () =>
-    Math.round(
-      props.status.orbitFor(host()).radius * (capital()?.orbit ?? (outer() ? supportRadius : 1)) - body().radiusKm,
-    );
+  const altitude = () => {
+    const ring = props.status.orbitFor(host());
+    const ship = capital();
+    // A hull under orders is where the order book has her, not on her chart.
+    const ordered = ship && orderedPosition(ship.hull, props.status, ring);
+    const reach = ordered ? Math.hypot(...ordered.offset) : ring.radius * (ship?.orbit ?? (outer() ? supportRadius : 1));
+    return Math.round(reach - body().radiusKm);
+  };
   const exit = () => props.choose();
   onSettled(() => {
     let dead = false;
@@ -328,7 +336,8 @@ export function StationInspector(props: {
         <div class="ai-stamp">
           <i />
           {aircraft()
-            ? 'Fighter hangar · ' + (detail() === 'Scale' ? 'Same scale' : label(detail()))
+            ? (aircraft() === 'seiiki' ? 'Small craft · ' : 'Fighter hangar · ') +
+              (detail() === 'Scale' ? 'Same scale' : label(detail()))
             : body().name + ' · ' + altitude().toLocaleString('en-US') + ' km altitude'}
         </div>
         <Show when={failed()}>
@@ -669,8 +678,11 @@ export function StationInspector(props: {
                     </Show>
                   </div>
                 </Show>
-                <Show when={aircraft() === 'jung' && detail() !== 'Scale'}>
+                <Show when={aircraft() && isHostile(aircraft()!) && detail() !== 'Scale'}>
                   <p class="ai-scale">Hostile type · shown for recognition</p>
+                </Show>
+                <Show when={aircraft() === 'seiiki' && detail() !== 'Scale'}>
+                  <p class="ai-scale">Unarmed yacht · size from the author’s floor area</p>
                 </Show>
                 <Show when={flown()}>
                   {(type) => (
@@ -744,7 +756,7 @@ export function StationInspector(props: {
                     name={
                       ship.hull === 'karuzara'
                         ? 'layers'
-                        : isFighter(ship.hull)
+                        : isCraft(ship.hull)
                           ? 'rocket'
                           : ship.hull === 'ton-emora'
                             ? 'radar'

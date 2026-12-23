@@ -4,6 +4,7 @@ import { ramp } from './aurora/flight-physics';
 import { metresPerUnit } from './aurora/profile';
 import { modelNear } from './camera';
 import { SHIP_MAX } from './ship-zoom';
+import { ADMIRAL_THEATER } from './admiral-zoom';
 import { mixScale } from './map-scale';
 import type { BattleLayer } from './vessel-battle-view';
 
@@ -11,6 +12,9 @@ export type LocalLens = { nearKm: number; edge: number; close: number };
 
 export const sceneUnitsPerMetre = 1 / (360 * metresPerUnit);
 export const formationBlend = (km: number) => ramp(km, 32, 96);
+// Admiral flies the same scene out to the theater edge, where a capital
+// hull is about a pixel long. Only a range shortcut reaches the dial.
+export const theaterBlend = (km: number) => ramp(km, ADMIRAL_THEATER, 3 * ADMIRAL_THEATER);
 
 // The first Tactical stop touches the edge of the Ship lens, even with
 // a large dock in frame. Ease into true slant range over the first stops.
@@ -27,10 +31,32 @@ function railFocus(unit: BattleLayer['focus']) {
   if (unit.deck?.stage === 'Lift down') return 0;
   return unit.lane === undefined && !unit.deck?.fighter ? 1 : ramp(unit.age, unit.ignition - 1.6, unit.ignition + 0.35);
 }
+// A craft on the rail or the lift is framed as a 66 m detail of the carrier.
+export function focusLength(unit: BattleLayer['focus']) {
+  return 66 + (unit.length - 66) * railFocus(unit);
+}
+
+// In the carrier's metre frame, track the open muzzle until the Eagle
+// clears the plating, and the lift while a recovered craft rides it down.
+// Both flight and spectator cameras use this handoff.
+export function railPivot(unit: BattleLayer['focus'], relative: Vector3) {
+  const follow = railFocus(unit);
+  if (follow >= 1) return false;
+  const side = unit.deck?.side ?? -1;
+  const down = unit.deck?.stage === 'Lift down';
+  const tube = launchTubes[unit.lane ?? Number(unit.deck?.second)];
+  const approach = (1 - follow) * metresPerUnit;
+  relative.multiplyScalar(follow);
+  relative.x += (down ? lift.x : tube.x) * approach;
+  relative.y += side * (down ? lift.y : tube.y) * approach;
+  relative.z += (down ? liftTop : tube.z + 1) * approach;
+  return true;
+}
+
 export function contactFit(battle?: BattleLayer, escortLength?: number) {
   if (battle && battle.focus !== battle.game.flag) {
     const focus = battle.focus;
-    const length = 66 + (focus.length - 66) * railFocus(focus);
+    const length = focusLength(focus);
     return (length / battle.game.flag.length) * (focus.kind === 'Ship' ? 1.12 : 1.55);
   }
   return escortLength ? (escortLength * 1.55) / (236 * metresPerUnit) : 0;
@@ -112,6 +138,7 @@ export function vesselFraming() {
       hullLength?: number;
       locked?: boolean;
       chartDistance?: number;
+      trueScale?: boolean;
     },
   ) {
     const { battle, dt, radius, shipEdge, zoom, fit, km, proximity, blend, focal, span } = options;
@@ -146,13 +173,7 @@ export function vesselFraming() {
         if (options.mapCentre) pivot.copy(options.mapCentre);
         else pivot.fromArray(focus.position);
         pivot.sub(relative.fromArray(game.flag.position));
-        if (!options.mapCentre && railFocus(focus) < 1) {
-          const side = focus.deck?.side ?? -1;
-          const tube = launchTubes[focus.lane ?? Number(focus.deck?.second)];
-          if (focus.deck?.stage === 'Lift down') relative.set(lift.x, side * lift.y, liftTop);
-          else relative.set(tube.x, side * tube.y, tube.z + 1);
-          pivot.lerp(relative.multiplyScalar(metresPerUnit), 1 - railFocus(focus));
-        }
+        if (!options.mapCentre) railPivot(focus, pivot);
         pivot.applyQuaternion(ship.quaternion).multiplyScalar(sceneUnitsPerMetre);
       }
       if (pull > 0 && !options.locked) {
@@ -177,7 +198,13 @@ export function vesselFraming() {
     if (options.locked && options.chartDistance && !battle) {
       // A physical hull would otherwise shrink to a pixel before growing
       // back to its chart silhouette. Stop the dolly at the readable size.
-      distance = mixScale(Math.min(distance, options.chartDistance), options.chartDistance, blend);
+      // The flagship may instead keep true scale: range rings and a marker
+      // carry it once the hull is a few pixels long.
+      distance = mixScale(
+        options.trueScale ? distance : Math.min(distance, options.chartDistance),
+        options.chartDistance,
+        blend,
+      );
     }
     // Fleet models are normalised to Aurora's span. Undo that normalisation
     // when carrying a physical camera distance between two different hulls.

@@ -1,3 +1,4 @@
+import { capitals } from './capitals';
 import { Quaternion, Vector3 } from 'three';
 import { shipOrbit } from './ship-transit';
 import { solarFrame } from './ship-solar';
@@ -191,18 +192,7 @@ it('tracks the fleet contacts independently around Earth without taking a berth 
   const { at } = setup();
   const around = (t: number, id = 'earth') => localFrame(at(t), 390, 540, 1, 1, id);
   const start = around(0);
-  expect(start.fleet.map((c) => c.ship.name)).toEqual([
-    'Avendahl',
-    'Ton-Emora',
-    'Karuzara',
-    'Vigil',
-    'Wayfarer',
-    'Defender',
-    'Intrepid',
-    'Takaran cruiser',
-    'Takaran battleship',
-    'FTL scout',
-  ]);
+  expect(start.fleet.map((c) => c.ship.name)).toEqual(capitals.map((c) => c.name));
   expect(start.facilities).toHaveLength(15);
   expect(around(100, 'moon').fleet).toEqual([]);
   expect(around(100, 'mars').fleet).toEqual([]);

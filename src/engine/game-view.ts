@@ -96,7 +96,7 @@ export function gameView(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, zoom
     return model;
   });
   const registry = registryPaint();
-  const hull = new Mesh(explorerGeometry(), auroraMaterial(registry));
+  const hull = new Mesh(explorerGeometry(false, 'patrol'), auroraMaterial(registry));
   const ship = new Group();
   ship.add(hull);
   const dust = makeDust();
@@ -148,16 +148,6 @@ export function gameView(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, zoom
     ship.add(craft);
     return craft;
   });
-  const reserves: Mesh[] = [];
-  for (const y of [-15.4, 15.4]) {
-    for (const x of [42, 52, 62, 72]) {
-      const reserve = new Mesh(eagle, small);
-      reserve.position.set(x, y, 7.5);
-      reserve.scale.setScalar(0.49);
-      ship.add(reserve);
-      if (x === 52) reserves.push(reserve);
-    }
-  }
   const combat = gameCombat(ship, small);
   formation.add(combat.root);
   let last: Layout | undefined;
@@ -235,7 +225,6 @@ export function gameView(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, zoom
       );
     }
     combat.draw(p, overview, nav, still);
-    for (const reserve of reserves) reserve.visible = !p.wing.length;
     renderer.clear();
     renderer.render(space, chart);
     renderer.clearDepth();

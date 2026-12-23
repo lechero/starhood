@@ -6,6 +6,7 @@ import {
   Raycaster,
   ShaderMaterial,
   Texture,
+  Triangle,
   Vector3,
   type Object3D,
 } from 'three';
@@ -34,6 +35,7 @@ import { plantLights } from './power-lights';
 import { BattleField } from '../battle-field';
 import { physicsStep } from './flight-physics';
 import { plasmaFoot, plasmaPorts } from './launchers';
+import { railState, releaseTime } from './catapult';
 import { Sortie } from './live-sortie';
 import { makeFlightDeck } from './flight-deck';
 import { petrelGeometry } from './petrel';
@@ -160,6 +162,61 @@ it.each(['eagle', 'corinari', 'takaran'] as const)('clears the launch lane with 
   }
   deck.dispose();
 });
+
+// The attached craft travels in a straight line. Sweep the entire folded
+// bounding box, including the tail and wing tips, against actual triangles.
+// Sampling the centre of the slot alone misses both solid end walls.
+function obstruction(mesh: Mesh, box: Box3) {
+  mesh.updateWorldMatrix(true, false);
+  const { index, attributes } = mesh.geometry;
+  const triangle = new Triangle();
+  const point = (v: Vector3, i: number) =>
+    v.fromBufferAttribute(attributes.position, index!.getX(i)).applyMatrix4(mesh.matrixWorld);
+  for (let i = 0; i < index!.count; i += 3) {
+    point(triangle.a, i);
+    point(triangle.b, i + 1);
+    point(triangle.c, i + 2);
+    if (box.intersectsTriangle(triangle)) return triangle.getMidpoint(new Vector3());
+  }
+}
+
+it.each(['eagle', 'corinari', 'takaran'] as const)(
+  'has an unobstructed passage for the folded %s from breech to free flight',
+  (wing) => {
+    const material = new MeshBasicMaterial();
+    const vessel = new Mesh(explorerGeometry(false, true), material);
+    const deck = makeFlightDeck(material, new Texture());
+    const flight = new Sortie('eagles', wing, true, new BattleField());
+    for (const second of [false, true]) {
+      // The launch controller has just started the stroke. The other
+      // lane stays closed, including during individual Admiral launches.
+      const eagles = flight.advance((second ? 21 : 9) + 1.65 - flight.elapsed);
+      deck.update({ ...securedFlights, eagles }, 1, wing);
+      for (const { escort, side, lead, door } of deck.fighters) {
+        if (lead === second) continue;
+        const box = airframeBounds(escort.root).expandByScalar(0.02);
+        expect(box.isEmpty()).toBe(false);
+        const start = railState(side, second, 0).position[0] / metresPerUnit;
+        const end = railState(side, second, releaseTime).position[0] / metresPerUnit;
+        box.min.x += start - escort.root.position.x;
+        const waiting = box.clone();
+        box.max.x += end - escort.root.position.x;
+        expect(obstruction(vessel, box), escort.root.name).toBeUndefined();
+        for (const other of deck.fighters) {
+          other.door.update(other.door === door ? 0.32 : 0);
+          expect(obstruction(other.door.door, box), other.door.door.name).toBeUndefined();
+        }
+        for (let i = 0; i <= 16; i++) {
+          door.update(0.2 + i * 0.005);
+          expect(obstruction(door.door, waiting), door.door.name).toBeUndefined();
+        }
+      }
+    }
+    deck.dispose();
+    vessel.geometry.dispose();
+    material.dispose();
+  },
+);
 
 it.each(['eagle', 'corinari', 'takaran'] as const)(
   'keeps live %s launches clear of the plasma mounts in all four lanes',

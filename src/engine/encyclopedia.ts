@@ -1,7 +1,7 @@
 import type { Body } from '../lib/astro/types';
 import { livingSol } from '../lib/world/system';
 import { shipSite } from '../lib/flight/ship-belt';
-import { capitals, fighters, isFighter, type Capital } from './capitals';
+import { capitals, craft, isCraft, type Capital } from './capitals';
 import { lengthM } from './aurora/airframes';
 import { rounds, type Round } from './aurora/ordnance-flight';
 import { designs, designFor, facilitiesFor, facilityKey } from './facilities';
@@ -44,10 +44,10 @@ export const encyclopedia: Entry[] = [
     source: { model: 'aurora' },
     aliases: 'flagship carrier',
   },
-  ...[...capitals, ...fighters].map((c): Entry => ({
+  ...[...capitals, ...craft].map((c): Entry => ({
     id: c.hull,
     name: c.name,
-    category: isFighter(c.hull) ? 'Small craft' : 'Ships',
+    category: isCraft(c.hull) ? 'Small craft' : 'Ships',
     type: c.kind,
     origin: c.faction,
     description: c.role,

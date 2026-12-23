@@ -17,6 +17,11 @@ import {
 type Zone = 'ship' | 'tactical' | 'navigation' | 'solar';
 export const ADMIRAL_FORMATION = 4;
 export const ADMIRAL_SECTOR = 32;
+// The flight scene keeps true scale past the sector. Aurora is still six
+// pixels long at the approach and close to one pixel at the theater edge.
+// Beyond that, markers are all that is left to see, and the chart takes over.
+export const ADMIRAL_APPROACH = 128;
+export const ADMIRAL_THEATER = 512;
 type Level = { name: string; zone: Zone; range: string };
 type Preset = Level & { tick: number };
 export type AdmiralScale = { levels: Preset[]; position: number; current: Level };
@@ -31,7 +36,9 @@ export function admiralRange(span: number) {
 // each gap enough ticks to bound the change in scale, including when a
 // moving engagement or a different planet changes the available presets.
 function subdivisions(start: number, end: number) {
-  const ratio = start < ADMIRAL_SECTOR ? 1.18 : start >= SOLAR_MIN ? 1.25 : 1.5;
+  // Past the sector the hulls are a few pixels long. Take that decade in
+  // larger steps than the formation, where every notch changes the framing.
+  const ratio = start < ADMIRAL_SECTOR ? 1.18 : start < ADMIRAL_THEATER ? 1.32 : start >= SOLAR_MIN ? 1.25 : 1.5;
   return Math.max(3, Math.ceil(Math.log(end / start) / Math.log(ratio)));
 }
 
@@ -56,21 +63,33 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
   if (engagementKm !== ADMIRAL_FORMATION) add('Formation', 'tactical', ADMIRAL_FORMATION);
   if (engagementKm) add('Battle', 'tactical', engagementKm);
   if (engagementKm < ADMIRAL_SECTOR) add('Sector', 'tactical', ADMIRAL_SECTOR);
-  const sector = levels.length - 1;
   const local = Math.max(orbit.stations, hostDistance);
-  if (hostDistance <= orbit.stations) add('Stations', 'navigation', orbit.stations);
-  if (hostDistance <= orbit.system) add('Local system', 'navigation', orbit.system);
+  const charts: [string, Zone, number][] = [];
+  if (hostDistance <= orbit.stations) charts.push(['Stations', 'navigation', orbit.stations]);
+  if (hostDistance <= orbit.system) charts.push(['Local system', 'navigation', orbit.system]);
   // A transfer should frame actual course geometry when it spans systems.
   // Never insert a nearly identical stop next to a system or planet fit.
-  if (routeKm > Math.max(local, orbit.system) * 1.35 && routeKm < SOLAR_MIN) add('Transfer', 'navigation', routeKm);
-  add('Inner Sol', 'solar', SOLAR_FIT);
-  add('Belt', 'solar', BELT_FIT);
-  add('Giants', 'solar', 11 * AU_KM);
-  add('Outer Sol', 'solar', SOLAR_MAX);
+  if (routeKm > Math.max(local, orbit.system) * 1.35 && routeKm < SOLAR_MIN)
+    charts.push(['Transfer', 'navigation', routeKm]);
+  charts.push(['Inner Sol', 'solar', SOLAR_FIT], ['Belt', 'solar', BELT_FIT]);
+  charts.push(['Giants', 'solar', 11 * AU_KM], ['Outer Sol', 'solar', SOLAR_MAX]);
+  // The station ring of a small asteroid is closer than the theater edge.
+  // Its chart is then the next thing worth seeing, so stop the flight scene short.
+  for (const [name, span] of [
+    ['Approach', ADMIRAL_APPROACH],
+    ['Theater', ADMIRAL_THEATER],
+  ] as const)
+    if (span * 1.5 <= charts[0][2]) add(name, 'tactical', span);
+  const edge = levels.length - 1;
+  for (const chart of charts) add(...chart);
 
   function nextFit(position: number) {
     const index = levels.findIndex(
-      (level, i) => i > position + 0.01 && !(engagementKm && level.name === 'Formation') && level.name !== 'Belt',
+      (level, i) =>
+        i > position + 0.01 &&
+        !(engagementKm && level.name === 'Formation') &&
+        level.name !== 'Approach' &&
+        level.name !== 'Belt',
     );
     return index < 0 ? { name: 'Flagship', index: 1 } : { name: levels[index].name, index };
   }
@@ -78,12 +97,12 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
     const span =
       mode === 'ship' ? (distance * nearKm) / SHIP_MAX : mode === 'navigation' ? orbitReach(orbit, distance) : distance;
     // Equipment shortcuts may still request a specific instrument range.
-    const position = stopPosition(spans, mode === 'tactical' ? Math.min(span, ADMIRAL_SECTOR) : span);
+    const position = stopPosition(spans, mode === 'tactical' ? Math.min(span, spans[edge]) : span);
     const zone = mode === 'transfer' ? 'navigation' : mode === 'surface' || mode === 'cinematic' ? 'ship' : mode;
     const match = levels[position];
     // The range panel can frame an equipment ring between two stops, or
     // show it at a distance normally occupied by a planetary chart.
-    if (match?.zone === zone && (zone !== 'tactical' || span <= ADMIRAL_SECTOR + 1e-6))
+    if (match?.zone === zone && (zone !== 'tactical' || span <= spans[edge] + 1e-6))
       return { levels, position, current: match };
     const name =
       zone === 'tactical'
@@ -98,7 +117,7 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
     return { levels, position, current: { name, zone, range: rangeText(zone, span) } };
   }
   function lens(position: number, distanceToHost: number) {
-    const span = distanceAt(spans, position > sector && position < sector + 1 ? Math.round(position) : position);
+    const span = distanceAt(spans, position > edge && position < edge + 1 ? Math.round(position) : position);
     if (span < nearKm) return { mode: 'ship', distance: (span * SHIP_MAX) / nearKm, following: false } as const;
     if (span >= SOLAR_MIN) return { mode: 'solar', distance: span, following: false } as const;
     if (span >= Math.max(orbit.stations, distanceToHost))

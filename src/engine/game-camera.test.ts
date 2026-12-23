@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { Group, MeshBasicMaterial, Vector3 } from 'three';
+import { gameCombat } from './game-combat';
+import { deckScale, launchTubes } from './aurora/airframes';
 import { gameCamera, inFormation } from './game-camera';
 import { advance, ready, training } from '~/lib/game/patrol';
 import { command, launchTime } from '~/lib/game/combat';
@@ -63,6 +66,32 @@ describe('game camera', () => {
       expect(points.every(({ x, y, r }) => x > r && x + r < w && y > r && y + r < h)).toBe(true);
     }
     orbit.dispose();
+  });
+
+  it('opens the inner patrol doors and holds true scale until both Eagles clear the bow', () => {
+    const ship = new Group();
+    const material = new MeshBasicMaterial();
+    const combat = gameCombat(ship, material);
+    let p = command(training(ready()), 'fighters');
+    const seen = new Set<number>();
+    for (let i = 0; i < 140; i++) {
+      p = advance(p, 1 / 60);
+      combat.draw(p, 1, 0, false);
+      for (const [j, f] of p.wing.entries()) {
+        const craft = combat.root.getObjectByName('Patrol Eagle ' + (j + 1))!;
+        const centre = craft.getWorldPosition(new Vector3());
+        if (!craft.visible || Math.abs(centre.x - launchTubes[0].x) > 2) continue;
+        seen.add(f.side);
+        const door = ship.getObjectByName('Lane door A' + (f.side < 0 ? 1 : 2))!;
+        expect(door.position.x).toBeLessThan(-9);
+        expect(centre.y).toBeCloseTo(f.side * launchTubes[0].y);
+        expect(craft.getWorldScale(new Vector3()).x).toBeCloseTo(deckScale('eagle'));
+      }
+    }
+    expect(seen.size).toBe(2);
+    for (const i of [1, 2]) expect(ship.getObjectByName('Lane door A' + i)!.position.x).toBeCloseTo(0);
+    combat.dispose();
+    material.dispose();
   });
 
   it('keeps a launched Eagle in focus without restarting the sortie on scale changes', () => {

@@ -13,6 +13,7 @@ import {
 } from 'three';
 import {
   incoming,
+  launchPhase,
   launchPose,
   launchTime,
   raiderClass,
@@ -25,8 +26,10 @@ import { ports, type Patrol } from '~/lib/game/patrol';
 import { flak } from './aurora/exercise';
 import { flakTemplate } from './aurora/flak';
 import { eagleParts, makeEagle } from './aurora/eagles';
+import { deckScale } from './aurora/airframes';
+import { slidingDoor } from './aurora/flight-deck';
 import { tubeLip } from './aurora/launchers';
-import { cells, defenses, muzzles, plasmaPorts, tubes, turrets } from './aurora/fittings';
+import { cells, defenses, muzzles, quadRise, plasmaPorts, tubes, turrets } from './aurora/fittings';
 import { projectile } from './aurora/ordnance';
 import { combatGlow, rangeEffects } from './aurora/range-effects';
 import { fieldPoint, makeField } from './aurora/shield-field';
@@ -43,7 +46,7 @@ function muzzle(kind: Round['kind'], target: Point) {
     // A raised quad gun fires from the mouth of its tunnel.
     const gun = turrets.find((g) => g.side === side && g.x > 10 === forward)!;
     const [[, reach, height]] = muzzles;
-    return keel(gun.x, gun.y + side * reach, gun.z + height);
+    return keel(gun.x, gun.y + side * reach, gun.z + quadRise + height);
   }
   if (kind === 'torpedo') {
     const tube = tubes.find((p) => p.side === side && p.aft === !forward)!;
@@ -113,8 +116,16 @@ export function gameCombat(ship: Group, material: Material) {
     root.add(g);
     return g;
   }
-  const wing = [0, 1].map(() => {
+  // The reserves are inside the closed bays. Only the two live Eagles
+  // emerge through the inner shutters in the patrol simulation.
+  const doors = [-1, 1].map((side) => {
+    const door = slidingDoor(material, side, true);
+    ship.add(door.root);
+    return { ...door, side };
+  });
+  const wing = [0, 1].map((i) => {
     const { root: craft, rig } = makeEagle(parts, material);
+    craft.name = 'Patrol Eagle ' + (i + 1);
     root.add(craft);
     for (const y of [-1.72, 1.72]) {
       const lamp = new Sprite(jets);
@@ -222,6 +233,10 @@ export function gameCombat(ship: Group, material: Material) {
   function draw(p: Patrol, overview: number, navigation: number, still: boolean) {
     root.visible = navigation < 0.6 && p.phase === 'combat';
     field.mesh.visible = root.visible && p.shields > 0;
+    for (const door of doors) {
+      const eagle = p.wing.find((f) => f.side === door.side);
+      door.update(eagle ? launchPhase(eagle) : 0);
+    }
     if (!root.visible) return;
     const detail = 0.44 + 0.56 * overview;
     effectScale = 0.36 + 0.64 * overview;
@@ -257,7 +272,10 @@ export function gameCombat(ship: Group, material: Material) {
       if (!craft.visible) return;
       place(craft, f);
       rig(pose?.gear ?? 0, pose?.spread ?? 1);
-      const size = 0.049 + (detail * 0.44 - 0.049) * ramp(f.age / launchTime, 0.62, 1.07);
+      // Combat enlarges distant markers. Keep true scale through the
+      // complete stroke, including the tail passing the forward sill.
+      const scale = deckScale('eagle') / root.scale.x;
+      const size = scale + (detail * 0.44 - scale) * ramp(f.age / launchTime, 0.77, 1.07);
       craft.rotation.set(still ? 0 : f.bank, -f.pitch, -f.angle, 'ZYX');
       craft.scale.setScalar(size * (1 - ramp(p.recall, 1.1, 1.6)));
       if (trail.line.visible) trail.update(craft.position, f.age);
@@ -287,6 +305,10 @@ export function gameCombat(ship: Group, material: Material) {
     draw,
     root,
     dispose() {
+      for (const door of doors) {
+        door.root.removeFromParent();
+        door.dispose();
+      }
       const resources = new Set<BufferGeometry | Material>([
         missile,
         torpedo,

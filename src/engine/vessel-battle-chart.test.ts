@@ -2,6 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { mapHit } from './ship-rendezvous';
 import { hullPose, shipOrbit } from './ship-transit';
+import { noTracks } from './battle-tracks';
 import { VesselBattle } from './vessel-battle';
 import { battlePlacement, chartProjection, drawBattleChart } from './vessel-battle-chart';
 import { drawContacts } from './vessel-battle-overlay';
@@ -98,7 +99,7 @@ it.each([true, false])('keeps a battle contact on its free side as the camera zo
       top: 0,
       w: 360,
       h: 180,
-      tracks: false,
+      tracks: noTracks,
       overview: 0,
       compact,
       project: (p) => ({ x, y: 90, visible: p === focus.position }),

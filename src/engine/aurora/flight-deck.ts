@@ -18,7 +18,7 @@ import { eagleParts, makeEagle } from './eagles';
 import { deckFreight } from './pod-rack';
 import { laneDoor, liftPlatform } from './deck-markings';
 import { makePetrel } from './petrel';
-import { sides } from './shell';
+import { plating, sides } from './shell';
 import { gold, HullBuilder, ice, slate } from './mesh';
 import {
   apronDeck,
@@ -65,7 +65,7 @@ function recoveryLift(material: Material, side: number) {
 
 // The door over one launch lane lies flush in the bow plating. It draws
 // aft under the deck before a shot and closes behind the aircraft.
-function slidingDoor(material: Material, side: number, lead: boolean) {
+export function slidingDoor(material: Material, side: number, lead: boolean) {
   const root = new Group();
   const tube = launchTubes[lead ? 0 : 1],
     span = slot.fore - slot.aft;
@@ -74,6 +74,13 @@ function slidingDoor(material: Material, side: number, lead: boolean) {
   const door = new Mesh(b.geometry(), material);
   door.name = 'Lane door ' + (lead ? 'A' : 'B') + (side < 0 ? 1 : 2);
   root.add(door);
+  // A segmented shutter follows the rising crown into its pocket. A flat
+  // translation would put the low end through the fighter at the breech.
+  const panel = door.geometry.attributes.position;
+  const relief = Array.from({ length: panel.count }, (_, i) =>
+    panel.getZ(i) - plating(panel.getX(i), panel.getY(i)),
+  );
+  let previous = 0;
   // Capacitor banks light in sequence down the lane before the shot.
   const strip = new HullBuilder();
   strip.box(0, 0, 0, 0.6, 0.5, 0.05, ice, 2.4);
@@ -87,9 +94,21 @@ function slidingDoor(material: Material, side: number, lead: boolean) {
   return {
     root,
     door,
+    dispose() {
+      door.geometry.dispose();
+      indicator.dispose();
+    },
     update(t: number) {
       const open = ramp(t, 0.2, 0.28) * (1 - ramp(t, 0.42, 0.5));
-      door.position.set(-span * open, 0, -0.3 * ramp(open, 0, 0.15));
+      if (open !== previous) {
+        previous = open;
+        door.position.set(-span * open, 0, -0.17 * ramp(open, 0, 0.08));
+        for (let i = 0; i < panel.count; i++)
+          panel.setZ(i, plating(panel.getX(i) + door.position.x, panel.getY(i)) + relief[i]);
+        panel.needsUpdate = true;
+        door.geometry.computeVertexNormals();
+        door.geometry.computeBoundingSphere();
+      }
       for (const [i, lamp] of banks.entries()) {
         const start = 0.255 + i * 0.012;
         lamp.scale.x = ramp(t, start, start + 0.018) * (1 - ramp(t, start + 0.09, start + 0.114));
