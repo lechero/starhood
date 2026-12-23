@@ -62,7 +62,7 @@ export function localPicture(s: DeckStatus, traffic: ScopeTraffic): BattlePictur
       future: berth.length ? circularTrack(position, scale(velocity, ring.period / TAU), 0.18) : (route?.future ?? []),
     },
   ];
-  for (const { ship, period, offset, tangent } of fleetPositions(s, ring)) {
+  for (const { ship, period, offset, tangent, live, orbit } of fleetPositions(s, ring)) {
     const id = fleetKey(ship);
     contacts.push({
       id,
@@ -72,8 +72,8 @@ export function localPicture(s: DeckStatus, traffic: ScopeTraffic): BattlePictur
       kind: 'ship',
       position: offset,
       velocity: scale(tangent, TAU / period),
-      past: circularTrack(offset, tangent, -0.13).reverse(),
-      future: circularTrack(offset, tangent, 0.12),
+      past: live ? [] : circularTrack(offset, tangent, -0.13).reverse(),
+      future: live ? (orbit?.points.slice(0, 25) ?? []) : circularTrack(offset, tangent, 0.12),
     });
   }
   const lane = trafficTracks(s, traffic);

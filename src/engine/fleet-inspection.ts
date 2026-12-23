@@ -1,5 +1,6 @@
-import { isFighter, details, type Capital, type Detail } from './capitals';
+import { isCraft, details, type Capital, type Detail } from './capitals';
 import { isArmed } from './fleet-arsenal';
+import { isJungShip, jungFleet, jungSmall } from './jung-fleet';
 
 export function inspectionViews(ship: Capital): readonly Detail[] {
   return ship.hull === 'karuzara'
@@ -13,7 +14,16 @@ export function inspectionLabel(ship: Capital, key: Detail) {
   if (key === 'Weapons') return key;
   if (ship.hull === 'karuzara')
     return { Hull: 'Rock', Section: 'Cutaway', Battery: 'Docks', Bays: 'Falcons', Scale: 'Scale' }[key];
-  if (isFighter(ship.hull))
+  if (key === 'Battery' || key === 'Bays') {
+    const hull = ship.hull;
+    const named = isJungShip(hull)
+      ? jungFleet[hull].labels
+      : hull in jungSmall
+        ? jungSmall[hull as keyof typeof jungSmall].labels
+        : undefined;
+    if (named?.[key]) return named[key];
+  }
+  if (isCraft(ship.hull))
     return { Hull: 'Hull', Section: '', Battery: 'Cockpit', Bays: 'Drives', Scale: 'Lineup' }[key];
   if (key === 'Battery')
     return ({ wayfarer: 'Cranes', vigil: 'Array', scout: 'Crew pod' } as Record<string, string>)[ship.hull] ?? key;

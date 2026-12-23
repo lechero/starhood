@@ -1,6 +1,5 @@
 import { fighterCannons, canopyFrame } from './fighter-armament';
 import type { Vec3 } from '../../lib/astro/kepler';
-import type { Fighter } from '../capitals';
 import { black, blue, bronze, gold, HullBuilder, ice, navy, pearl, silver, slate, steel, white } from './mesh';
 import { sides } from './shell';
 
@@ -273,7 +272,7 @@ function falcon(b: HullBuilder) {
     b.box(5.65, s * 0.89, 0.45, 1.72, 0.31, 0.29, violet);
   }
 }
-export function interceptorGeometry(id: Exclude<Fighter, 'eagle' | 'jung'>) {
+export function interceptorGeometry(id: 'corinari' | 'takaran' | 'falcon') {
   const b = new HullBuilder();
   if (id === 'corinari') corinari(b);
   else if (id === 'takaran') takaran(b);

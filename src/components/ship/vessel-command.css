@@ -1,0 +1,336 @@
+/* The command column on /vessel: which vessel you command, what she is doing,
+   and the five bridge stations that give her orders. */
+.vc {
+  --amber:#ffc079;
+  --green:#6cf8c5;
+  --red:#ff9d8c;
+  --tone:var(--cyan);
+  left:var(--pad);top:var(--pad);width:320px;
+  max-height:calc(100% - var(--pad) - var(--bottom) - 166px);
+  display:flex;flex-direction:column;gap:8px;
+  pointer-events:none;
+}
+.vc[data-authority=command] {--tone:var(--green);}
+.vc[data-authority=allied] {--tone:#b9c9dc;}
+.vc[data-authority=hostile] {--tone:var(--red);}
+.vc > :not(.vc-id),.vc-id :is(button,a) {pointer-events:auto;}
+.vc-id {position:relative;isolation:isolate;text-shadow:0 0 2px #020a14,0 2px 8px #000;flex:none;}
+/* A soft shade behind the header, for when a sunlit world is in the view. */
+.vc-id::before {
+  content:"";position:absolute;z-index:-1;inset:-14px -28px -12px -14px;border-radius:22px;pointer-events:none;
+  background:radial-gradient(115% 115% at 12% 20%,#030c18d1,#030c189c 55%,#030c1800 100%);
+}
+.vc-kicker {
+  display:flex;align-items:center;gap:7px;min-height:15px;margin-left:55px;
+  font:500 10px/1.4 var(--font-mono);letter-spacing:.07em;text-transform:uppercase;color:#a4b7ce;white-space:nowrap;
+}
+.vc-kicker b {color:#dcecfa;font-weight:500;}
+.vc-kicker span:last-child {overflow:hidden;text-overflow:ellipsis;}
+.vc-flag {
+  padding:1px 6px;border:1px solid color-mix(in srgb,var(--tone) 55%,transparent);border-radius:4px;
+  color:var(--tone);background:color-mix(in srgb,var(--tone) 12%,transparent);
+}
+.sd .vc-pick {
+  display:flex;align-items:center;gap:9px;max-width:calc(100% - 55px);margin:1px 0 9px 55px;padding:0 6px 0 0;
+  border-radius:8px;color:inherit;text-align:left;
+}
+.sd .vc-pick:not(:disabled):hover {background:transparent;}
+/* The heading and the spoken notices are for screen readers. */
+.sd :is(.vc-heading,.vc-said) {position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+.sd .vc-pick strong {
+  margin:0;font-size:30px;font-weight:570;line-height:1.07;letter-spacing:-.055em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:2px;
+}
+.sd .vc-pick[data-long] strong {font-size:21px;letter-spacing:-.035em;line-height:1.5;}
+.vc-count {
+  flex:none;display:flex;align-items:center;gap:3px;padding:3px 7px 3px 5px;
+  font:500 11px var(--font-mono);color:var(--cyan);text-shadow:none;
+  border:1px solid #28516a;border-radius:7px;background:#081729e6;
+}
+.vc-pick:hover .vc-count,.vc-pick[aria-expanded=true] .vc-count {color:#baf9ff;background:#13435c;border-color:#76edff99;}
+.vc-where,.vc-doing {margin:0;font-size:13px;line-height:1.4;}
+.vc-where {display:flex;align-items:center;gap:8px;color:color-mix(in srgb,var(--tone) 30%,#eef6ff);}
+.vc-where::before {
+  content:'';flex:none;width:6px;height:6px;border-radius:50%;
+  background:var(--tone);box-shadow:0 0 10px var(--tone);
+}
+.vc-doing {margin-top:3px;color:#dbe8f6;font-size:12.5px;text-wrap:pretty;}
+.sd .vc-doing small {display:inline;margin-right:5px;color:#8fa6be;}
+.vc-doing[data-phase=waiting] {color:var(--amber);}
+.vc-doing[data-phase=transfer] {color:#9eeeff;}
+.vc-readings {display:flex;gap:10px;margin-top:10px;font:500 13.5px var(--font-mono);white-space:nowrap;}
+.vc-readings:empty {display:none;}
+.vc-readings > * {padding:0;text-align:left;color:inherit;border-radius:6px;}
+.vc-readings > * + * {padding-left:10px;border-left:1px solid var(--line);border-radius:0;}
+.vc-readings > :first-child {min-width:0;}
+.sd .vc-readings small {display:block;margin-bottom:4px;font-size:9.5px;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis;}
+.sd .vc-readings button small {color:var(--cyan);}
+.sd .vc-readings button:not(:disabled):hover {background:transparent;color:#baf9ff;}
+.vc-readings em {font-size:11px;color:#b3c5dc;font-style:normal;}
+.vc-readings [data-alert] {color:var(--amber);}
+
+.vc-stations {
+  flex:none;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding:3px;
+  background:var(--deck);border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 12px 40px #0003;backdrop-filter:blur(20px);
+}
+.sd .vc-stations button {
+  display:grid;justify-items:center;align-content:center;gap:3px;min-height:46px;padding:0 2px;
+  border-radius:9px;font:540 11px var(--font-sans);color:#d7e6f5;white-space:nowrap;
+}
+.sd .vc-stations button:not([data-ready]) {color:#7389a0;}
+.sd .vc-stations button[aria-pressed=true] {color:#baf9ff;background:#13435c;}
+.vc-stations svg {color:var(--cyan);}
+.vc-stations button:not([data-ready]) svg {color:inherit;}
+
+/* What another hull just did. Each line leads to her Helm. */
+.vc-notices {flex:none;display:grid;gap:4px;}
+.vc-notices:empty {display:none;}
+.sd .vc-notices button {
+  display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:5px 9px 5px 11px;
+  border:1px solid #2f6f62;border-left:2px solid var(--green);border-radius:0 9px 9px 0;
+  background:#0a2420f2;color:#dff8ee;font:500 12.5px var(--font-sans);text-align:left;
+  animation:vc-notice .28s ease-out;
+}
+.vc-notices span {flex:1;min-width:0;}
+.vc-notices svg {flex:none;color:var(--green);}
+@keyframes vc-notice {from {opacity:0;transform:translateY(-4px);}}
+@media (prefers-reduced-motion:reduce) {.sd .vc-notices button {animation:none;}}
+.vc-sheet {
+  flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  padding:7px;border:1px solid #395c74;border-radius:12px;
+  background:linear-gradient(125deg,#0d2136f7,#06101ff2);box-shadow:0 12px 40px #0006;
+  font-size:13px;
+}
+.sd .vc-roster small {padding:8px 9px 5px;color:#8fa6be;}
+.sd .vc-roster > :first-child > small {padding-top:1px;}
+.sd .vc-roster button,.sd .vc-order {
+  display:flex;align-items:center;gap:9px;width:100%;min-height:40px;padding:4px 9px;
+  border-radius:8px;font:500 13px var(--font-sans);color:#e8f2fc;text-align:left;text-decoration:none;
+}
+.sd a.vc-order:hover {background:#1c3045;color:white;}
+.vc-roster i {flex:none;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px #ffffff1c;}
+.vc-roster button > span:first-of-type {display:grid;min-width:0;}
+.vc-roster b {font-weight:560;}
+.vc-roster em,.vc-order em {font:500 11.5px var(--font-mono);font-style:normal;color:#9db2c8;}
+.vc-roster span em {font:11px var(--font-sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sd .vc-roster button[aria-selected=true] {background:#13435c;}
+.vc-roster [data-authority=hostile] b {color:var(--red);}
+.vc-roster .vc-row-state {
+  margin-left:auto;display:grid;justify-items:end;flex:none;
+  font:500 11.5px var(--font-mono);color:#c5d6e8;white-space:nowrap;
+}
+.vc-roster .vc-row-state em {color:var(--amber);font:500 10.5px var(--font-mono);}
+
+.vc-panel-head {display:flex;align-items:baseline;gap:8px;padding:2px 2px 7px 9px;}
+.vc-panel-head b {font-weight:600;font-size:14px;}
+.vc-panel-head span {flex:1;min-width:0;font-size:11.5px;color:#9db2c8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sd .vc-panel-head button {align-self:center;display:grid;place-items:center;width:28px;height:28px;border-radius:7px;color:var(--cyan);}
+.vc-order svg {flex:none;color:var(--cyan);}
+.vc-order > span {min-width:0;}
+.vc-order em {margin-left:auto;padding-left:6px;text-align:right;}
+.vc-order em[data-hold] {color:var(--amber);}
+.sd .vc-order:is([aria-pressed=true],[data-running]) {color:#baf9ff;background:#123a50;}
+.sd .vc-order:disabled {color:#8296ab;cursor:default;}
+.vc-order:disabled svg {color:inherit;}
+/* A hull's tactical picture: who is near her, or who can reach her. */
+.vc-picture {margin:0 0 6px;padding-top:6px;border-top:1px solid #20384d;}
+.sd .vc-picture small {display:block;padding:2px 9px 4px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#8fa6be;}
+.vc-picture i {flex:none;width:7px;height:7px;margin:0 4px;border-radius:50%;background:var(--flag,#8fa6be);}
+.vc-picture [data-flag=command] {--flag:var(--green);}
+.vc-picture [data-flag=allied] {--flag:var(--cyan);}
+.vc-picture [data-flag=hostile] {--flag:#ff8d7a;}
+.vc-picture [data-flag=station] i {border-radius:2px;background:none;box-shadow:inset 0 0 0 1.5px #8fa6be;}
+.vc-picture b {font:560 10px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:#ff8d7a;}
+.vc-picture em {white-space:nowrap;}
+/* A narrow column has no room for a name and a time on one line: the time
+   drops under the name, and neither breaks in the middle. */
+.sd .vc-picture .vc-order {flex-wrap:wrap;row-gap:0;height:auto;}
+.vc-picture .vc-order > span {white-space:nowrap;}
+/* Why a hull cannot go takes a line of its own under her name. */
+.sd .vc-picture .vc-order:has(em[data-hold]) {flex-wrap:wrap;row-gap:0;height:auto;padding-block:7px;}
+.vc-picture em[data-hold] {flex-basis:100%;margin:0;padding:1px 0 0 23px;text-align:left;white-space:normal;font-size:11px;line-height:1.35;}
+/* Emissions: the order, what she gives away, and the chart layers. */
+.vc-kinds.vc-postures {grid-template-columns:repeat(3,1fr);margin:0 9px 8px;}
+.vc-card.vc-senses {margin-bottom:8px;padding:8px 0;font-size:12px;}
+.vc-senses dd[data-alert] {color:#ff8d7a;}
+.vc-layers {display:flex;align-items:center;gap:6px;padding:0 9px 9px;}
+.vc-layers span {margin-right:auto;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#8fa6be;}
+.sd .vc-layers button {
+  min-height:32px;padding:0 13px;border:1px solid #28516a;border-radius:16px;
+  font:540 12px var(--font-sans);color:#c5d6e8;
+}
+.sd .vc-layers button[aria-pressed=true] {color:#06101f;background:var(--layer);border-color:var(--layer);}
+.vc-layers [data-layer=heat] {--layer:#ff9d5c;}
+.vc-layers [data-layer=signals] {--layer:#b8a6ff;}
+.vc-closed,.vc-role {margin:0;padding:2px 9px 9px;font-size:12.5px;line-height:1.45;color:#b5c7da;text-wrap:pretty;}
+/* A caution beside an order: what running the clock costs, or why she plans again. */
+.vc .vc-hint {margin:0 0 6px;padding:0 9px;font-size:11.5px;line-height:1.4;color:var(--amber);text-wrap:pretty;}
+.vc .vc-hint[data-good] {color:var(--green);}
+
+.vc-standing {
+  --phase:var(--green);
+  margin:0 0 8px;padding:8px 4px 4px;border-radius:9px;background:#0b1c2e;border-left:2px solid var(--phase);
+}
+.vc-standing[data-phase=waiting] {--phase:var(--amber);}
+.vc-standing[data-phase=transfer] {--phase:var(--cyan);}
+.sd .vc-standing small {padding:0 8px;color:var(--phase);}
+.vc-standing p {margin:3px 0 7px;padding:0 8px;font-size:12.5px;line-height:1.4;color:#dbe8f6;}
+.vc-standing > i {display:block;height:4px;margin:0 8px 6px;border-radius:4px;background:#223b50;overflow:hidden;}
+.vc-standing > i b {display:block;height:100%;border-radius:4px;background:var(--phase);}
+.vc-kinds {display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;margin-bottom:9px;border-radius:9px;background:#07121f;}
+.sd .vc-kinds button {
+  display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;
+  border-radius:7px;font:540 12.5px var(--font-sans);color:#c5d6e8;
+}
+.sd .vc-kinds button:is([aria-pressed=true],[aria-selected=true]) {color:#baf9ff;background:#13435c;}
+.vc-kinds em {font:500 11px var(--font-mono);font-style:normal;color:#9db2c8;}
+.vc-entry {display:flex;align-items:center;gap:4px;border-left:2px solid var(--state,#3d566c);border-radius:0 8px 8px 0;margin-bottom:5px;background:#0b1c2e;}
+.vc-entry[data-state=waiting] {--state:var(--amber);}
+.vc-entry[data-state=transfer] {--state:var(--cyan);}
+.vc-entry:is([data-state=arrived],[data-state=flown]) {--state:var(--green);}
+.sd .vc-entry > button:first-child {
+  flex:1;min-width:0;display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:2px 7px;
+  padding:7px 9px;border-radius:0 8px 8px 0;text-align:left;font:500 13px var(--font-sans);color:#e8f2fc;
+}
+.vc-entry b {font-weight:560;}
+.vc-entry span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#c5d6e8;}
+.vc-entry em {grid-column:1/-1;font:500 11.5px var(--font-mono);font-style:normal;color:var(--state,#9db2c8);white-space:nowrap;}
+.vc-entry:is([data-state=replaced],[data-state=withdrawn],[data-state=released]) :is(b,span) {color:#8fa6be;}
+.sd .vc-entry small {grid-column:1/-1;font-size:10px;letter-spacing:.04em;text-transform:none;color:#8fa6be;}
+.sd .vc-withdraw {flex:none;align-self:stretch;padding:0 10px;border-radius:8px;font:540 12px var(--font-sans);color:var(--amber);}
+.vc-field {display:block;padding:0 9px 9px;}
+.sd .vc-field small {justify-content:space-between;margin-bottom:5px;color:#8fa6be;}
+.vc-field small b {font-weight:500;color:#f1f8ff;letter-spacing:.02em;text-transform:none;font-size:12.5px;}
+.vc-field input {display:block;width:100%;margin:0;accent-color:var(--cyan);cursor:pointer;}
+.vc-field select {
+  width:100%;min-height:38px;padding:0 8px;border:1px solid #28516a;border-radius:8px;
+  background:#0d2032;color:var(--cyan);font:500 12.5px var(--font-mono);cursor:pointer;
+}
+.vc-plan {display:grid;grid-template-columns:118px minmax(0,1fr);align-items:center;gap:14px;margin:2px 9px 10px;}
+.vc-plan svg {display:block;width:118px;height:118px;overflow:visible;}
+.vc-plan svg * {vector-effect:non-scaling-stroke;fill:none;}
+.vc-plan svg .vc-plan-host {fill:#1d4f7c;stroke:#79bdf480;}
+.vc-plan-from {stroke:#9db2c8;}
+.vc-plan-to {stroke:#9db2c8;stroke-dasharray:2 4;}
+.vc-plan-arc {stroke:var(--tone);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.vc-plan svg .vc-plan-burn {fill:#f1f8ff;}
+.vc-plan-target {stroke:var(--amber);stroke-width:1.6;}
+.vc-plan svg .vc-plan-ship {fill:var(--tone);stroke:#041120;stroke-width:1.5;}
+.vc-plan figcaption {display:grid;gap:5px;font:500 11px var(--font-mono);color:#c5d6e8;}
+.vc-plan figcaption span {display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;}
+.vc-plan figcaption span::before {content:"";flex:none;width:14px;height:0;border-top:1px solid #9db2c8;}
+.vc-plan figcaption [data-key=to]::before {border-top-style:dashed;}
+.vc-plan figcaption :is([data-key=ship],[data-key=target],[data-key=burn])::before {
+  width:8px;height:8px;margin:0 3px;border:0;border-radius:50%;background:var(--tone);
+}
+.vc-plan figcaption [data-key=target]::before {width:7px;height:7px;background:none;border:1.6px solid var(--amber);}
+.vc-plan figcaption [data-key=burn]::before {width:5px;height:5px;margin:0 4.5px;background:#f1f8ff;}
+.vc-plan figcaption [data-key=burn] {color:#9db2c8;}
+.vc-quote {
+  display:grid;grid-template-columns:auto 1fr;row-gap:5px;margin:0 9px 10px;padding-top:9px;
+  border-top:1px solid var(--line);font:500 12.5px var(--font-mono);
+}
+.vc-quote dt {color:#8fa6be;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;padding:2px 12px 0 0;}
+.vc-quote dd {margin:0;text-align:right;color:#f1f8ff;}
+.vc-quote em {display:block;font-style:normal;font-size:11px;color:#9db2c8;}
+.vc-quote em[data-seen=unseen] {color:var(--green);}
+.vc-quote em[data-seen=held] {color:var(--amber);}
+.vc-quote em[data-seen=seen] {color:#ff8d7a;}
+.vc-quote dt:last-of-type,.vc-quote dd:last-child {padding-top:7px;border-top:1px solid var(--line);}
+.vc-quote dd:last-child {color:var(--cyan);}
+.vc-card {
+  display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 9px 9px;padding:9px 0;
+  border-block:1px solid var(--line);font:500 12.5px var(--font-mono);
+}
+.vc-card dt {padding-top:2px;color:#8fa6be;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;}
+.vc-card dd {margin:0;text-align:right;color:#f1f8ff;text-wrap:balance;}
+.vc-refused {
+  margin:0 9px 10px;padding:7px 9px;border-left:2px solid var(--amber);border-radius:0 7px 7px 0;
+  background:#2a1f1266;color:var(--amber);font-size:12.5px;line-height:1.4;text-wrap:pretty;
+}
+.sd .vc-commit {
+  display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;
+  border-radius:9px;background:var(--cyan);color:#041728;font:640 14px var(--font-sans);
+}
+.sd .vc-commit:not(:disabled):hover {background:#b6f3ff;color:#041728;}
+/* The order stays in reach when the quote is taller than the sheet. */
+.sd .vc-commit {position:sticky;bottom:0;box-shadow:0 -10px 12px 2px #08142296,0 7px 0 #071221;}
+/* Opaque, or the form it floats over shows through the reason. */
+.sd .vc-commit:disabled {opacity:1;background:#172a3b;color:#8296ab;font-weight:540;font-size:12.5px;cursor:default;}
+.vc :is(button,a,select,input):focus-visible {outline:2px solid var(--cyan);outline-offset:1px;}
+
+/* The column speaks for whichever hull is selected, so the older Aurora-only
+   chrome steps aside on /vessel. Every action it held is on a station. */
+.sd[data-vessel]:not([data-admiral]) > :is(.sd-id,.sd-vectors),
+.sd[data-vessel]:not([data-admiral]) .sd-zoom :is(.sd-interiors,.sd-deck-button,.sd-flight-deck),
+.sd[data-vessel]:not([data-admiral]) .vf-fleet label,
+.sd[data-focus] > .vc,.sd[data-vessel][data-battle] > .vc,
+.sd:not([data-focus],[data-battle]):has(.vc[data-open]) .sd-dynamics {display:none;}
+
+@media (min-width:951px) and (min-height:601px) {
+  .sd[data-vessel]:not([data-admiral]) .sd-dynamics {top:calc(var(--pad) + 236px);width:320px;}
+  .sd[data-vessel]:not([data-admiral]) .sd-radii {left:calc(var(--pad) + 336px);top:calc(var(--pad) + 62px);}
+  /* Keep the hull clear of an open sheet. */
+  .sd[data-vessel]:not([data-admiral],[data-focus],[data-map]):has(.vc[data-open]) .sd-window {left:calc(var(--pad) + 328px);}
+}
+@media (min-width:951px) and (max-height:860px) {
+  .vc[data-open] :is(.vc-readings,.vc-doing) {display:none;}
+}
+
+/* Phones and narrow windows: the header becomes one strip under the mode
+   bar and the stations a row beneath it. Sheets open over the view. */
+@media (max-width:950px) and (min-height:601px), (max-width:499px) {
+  .sd[data-vessel]:not([data-admiral]) {--strip:calc(var(--hud-top) + 136px);}
+  .vc {
+    left:var(--left);right:var(--right);top:calc(var(--hud-top) + 44px);width:auto;gap:5px;
+    max-height:calc(100% - var(--hud-top) - 44px - var(--tools) - 4px);
+  }
+  .vc-id {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:12px;min-height:42px;padding:0 3px;}
+  /* An open sheet covers the flight clock and the zoom ruler until it closes. */
+  .sd > .vc[data-open] {z-index:3;}
+  /* The flight clock owns the row under the stations. A notice goes below it. */
+  .sd > .vc:has(.vc-notices:not(:empty)) {z-index:3;}
+  .vc:not([data-open]) .vc-notices {margin-top:36px;}
+  .vc-kicker,.vc-doing {display:none;}
+  .sd .vc-pick {grid-area:1/1;margin:0;max-width:100%;}
+  .sd .vc-pick strong,.sd .vc-pick[data-long] strong {font-size:18px;letter-spacing:-.03em;line-height:1.3;}
+  .vc-count {padding:2px 5px 2px 3px;font-size:10px;}
+  .vc-where {grid-area:2/1;font-size:10.5px;gap:5px;white-space:nowrap;overflow:hidden;}
+  .vc-readings {grid-area:1/2/3/3;margin:0;gap:9px;font-size:12px;justify-content:flex-end;min-width:0;}
+  .vc-readings > * + * {padding-left:9px;flex:none;}
+  .sd .vc-readings small {font-size:8.5px;letter-spacing:.04em;margin-bottom:2px;}
+  .vc-readings em {font-size:10px;}
+  .vc-readings > :nth-child(n+4) {display:none;}
+  .sd .vc-stations button {grid-auto-flow:column;gap:5px;min-height:36px;font-size:11.5px;}
+  .vc-sheet {background:linear-gradient(125deg,#0d2136,#06101f);}
+}
+@media (max-width:420px) {
+  .vc-readings > :nth-child(n+3) {display:none;}
+  .sd .vc-stations button svg {display:none;}
+}
+/* Landscape phones: a slim column down the left edge. */
+@media (max-height:600px) and (min-width:500px) {
+  .vc {
+    left:var(--left);top:var(--hud-top);width:250px;gap:4px;
+    max-height:calc(100% - var(--hud-top) - var(--tools) - 96px);
+  }
+  .vc-kicker,.vc-doing {display:none;}
+  .sd .vc-pick {margin:0 0 2px 43px;max-width:calc(100% - 43px);min-height:38px;}
+  .sd .vc-pick strong,.sd .vc-pick[data-long] strong {font-size:18px;letter-spacing:-.03em;line-height:1.3;}
+  .vc-where {font-size:10.5px;}
+  .vc-readings {margin-top:4px;gap:9px;font-size:11.5px;}
+  .vc-readings > * + * {padding-left:8px;}
+  .sd .vc-readings small {font-size:8.5px;letter-spacing:.04em;margin-bottom:1px;}
+  .vc-readings > :nth-child(n+4),.vc[data-open] :is(.vc-readings,.vc-where) {display:none;}
+  .sd .vc-stations button {min-height:32px;font-size:10px;gap:1px;}
+  .vc-stations svg {width:13px;height:13px;}
+  /* An open sheet takes the whole left edge. The zoom tools return when it closes. */
+  /* Not while the column itself is put away: a sheet left open must not take the battle's tools. */
+  .sd:not([data-focus],[data-battle]):has(.vc[data-open]) > .sd-zoom {display:none;}
+  .sd > .vc[data-open] {z-index:3;max-height:calc(100% - var(--hud-top) - var(--hud-bottom));}
+  .vc-sheet {overflow-x:hidden;background:linear-gradient(125deg,#0d2136,#06101f);}
+  .vc-plan {grid-template-columns:84px minmax(0,1fr);gap:10px;}
+  .vc-plan svg {width:84px;height:84px;}
+  .vc-plan figcaption {gap:3px;font-size:10.5px;}
+}
