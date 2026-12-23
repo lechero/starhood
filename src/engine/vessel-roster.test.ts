@@ -75,6 +75,16 @@ describe('vessel roster', () => {
     expect(note('Vigil', 'tactical')).toBe('Foredeck point defense');
   });
 
+  it('knows the fleet tender', () => {
+    expect(roster.filter((vessel) => vessel.tender).map((vessel) => vessel.name)).toEqual(['Wayfarer']);
+    const card = Object.fromEntries(particulars(named('Wayfarer')));
+    expect(card.Stores).toBe('Reaction mass for ships in company');
+    expect(Object.fromEntries(particulars(named('Vigil'))).Stores).toBeUndefined();
+    const port = (name: string) => readiness(named(name)).find((station) => station.key === 'port')!;
+    expect(port('Wayfarer')).toMatchObject({ ready: true, note: 'Supply ships in company, and call at a station' });
+    expect(port('Vigil').note).toBe('Call at a station for reaction mass');
+  });
+
   it('tells the commander what to do where a station is closed', () => {
     const at = (name: string, key: string) => readiness(named(name)).find((station) => station.key === key)!;
     // A hull that takes no orders can still be met: Tactical lists who can go.

@@ -133,6 +133,8 @@ type Contact = {
   note: string;
   held?: boolean;
 };
+// Reaction mass a tender can give a ship in company, in km/s, or why not.
+type Supply = { giver: Vessel; taker: Vessel; amount: number; note: string };
 // How far astern of a station the first ship holds to take on reaction
 // mass, in km. Each hull has her own place in the line behind it.
 const berthGap = 6;
@@ -659,6 +661,42 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     settle();
     if (book.resupply(selected().id, now(), ring().period, chart) !== undefined) props.deck.refresh();
   }
+  // Reaction mass that can pass between the hull on screen and a ship in
+  // company with her. The tender gives, from the Δv she has left.
+  const room = (tender: Vessel) => Math.max(0, tender.drive!.deltaV - book.spent(tender.id));
+  const supply = createMemo((): Supply[] => {
+    version();
+    const here = selected();
+    if (!commandable(here) || station() !== 'port') return [];
+    return queue.flatMap((other) => {
+      // One of the two is a tender, and one flew a rendezvous to the other.
+      if (other === here || !other.tender === !here.tender) return [];
+      if (company(here) !== other.id && company(other) !== here.id) return [];
+      const [giver, taker] = here.tender ? [here, other] : [other, here];
+      const amount = book.offer(taker.id, giver.id, room(giver), now(), ring().period, chart);
+      const none = room(giver) > 0 ? 'reserve is full' : 'none left to give';
+      const name = here.tender ? taker.name : giver.name;
+      return [{ giver, taker, amount, note: name + ' · ' + (amount > 0 ? metres(amount) : none) }];
+    });
+  });
+  function replenish(line: Supply) {
+    if (blocked()) return;
+    settle();
+    const given = book.replenish(line.taker.id, line.giver.id, room(line.giver), now(), ring().period, chart);
+    if (given !== undefined) props.deck.refresh();
+  }
+  // The tenders that could come to the hull on screen, soonest first. One
+  // already in company has its own line above.
+  const tenders = createMemo((): Contact[] => {
+    version();
+    const here = selected();
+    if (!commandable(here) || here.tender || station() !== 'port') return [];
+    return queue
+      .filter((vessel) => vessel.tender && company(here) !== vessel.id)
+      .map((vessel) => ({ name: vessel.name, flag: vessel.authority, ...reach(vessel, here.id) }))
+      .filter((line) => line.range >= 0)
+      .sort((a, b) => a.range - b.range);
+  });
   // Ships under your flag that could go to the hull on screen now.
   const able = createMemo(() => {
     version();
@@ -1146,6 +1184,36 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                               </div>
                             )}
                           </Show>
+                          <Show when={supply().length}>
+                            <div
+                              class="vc-picture"
+                              role="group"
+                              aria-label={selected().tender ? 'Ships in company' : 'Tender in company'}
+                            >
+                              <small>{selected().tender ? 'Ships in company' : 'Tender in company'}</small>
+                              <For each={supply()} keyed={false}>
+                                {(line) => (
+                                  <button
+                                    class="vc-order"
+                                    disabled={!(line().amount > 0) || !!blocked()}
+                                    title={blocked() ?? 'From ' + line().giver.name + '’s own reserve, km/s for km/s'}
+                                    onClick={() => replenish(line())}
+                                  >
+                                    <Glyph name="station" size={16} />
+                                    <span>{selected().tender ? 'Give reaction mass' : 'Take on reaction mass'}</span>
+                                    <em>{line().note}</em>
+                                  </button>
+                                )}
+                              </For>
+                            </div>
+                          </Show>
+                          <Show when={selected().tender && !supply().length}>
+                            <p class="vc-closed">
+                              She is the fleet’s tender. A ship in company with her takes reaction mass from her
+                              reserve.
+                            </p>
+                          </Show>
+                          <Picture label="Fleet tender" lines={tenders()} />
                           <Picture label="Stations of the ring" lines={calls()} />
                         </Show>
                         <Show when={open().key === 'systems'}>

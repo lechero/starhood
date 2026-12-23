@@ -172,6 +172,44 @@ export class OrderBook {
     return taken;
   }
 
+  // What a tender in company can give a ship now, in km/s. The ship takes
+  // back what she has burned, as far as `room`, the Δv the tender has left,
+  // goes. Δv set aside for a burn she has yet to make is not burned. Neither
+  // ship is between burns, and one of them flew a rendezvous to the other.
+  offer(
+    hull: string,
+    tender: string,
+    room: number,
+    now: number,
+    ring: number,
+    chart: (hull: string) => Circle | undefined,
+  ) {
+    if (hull === tender) return 0;
+    if (this.phase(hull, now) === 'transfer' || this.phase(tender, now) === 'transfer') return 0;
+    if (this.company(hull, now, ring, chart) !== tender && this.company(tender, now, ring, chart) !== hull) return 0;
+    return Math.max(0, Math.min(this.spent(hull) - this.refund(hull, now), room));
+  }
+
+  // The tender gives it from her own reserve, km/s for km/s: a rule of the
+  // game, not of rocketry. Returns the Δv given.
+  replenish(
+    hull: string,
+    tender: string,
+    room: number,
+    now: number,
+    ring: number,
+    chart: (hull: string) => Circle | undefined,
+  ) {
+    const given = this.offer(hull, tender, room, now, ring, chart);
+    if (!(given > 0)) return;
+    this.used.set(hull, this.spent(hull) - given);
+    this.used.set(tender, this.spent(tender) + given);
+    const order = this.orders.get(hull);
+    if (order && now >= order.arrive) this.orders.set(hull, { ...order, supplied: now });
+    this.changed();
+    return given;
+  }
+
   // The next burn any hull has to make.
   next(now: number): { hull: string; time: number; burn: 'first' | 'second' } | undefined {
     return this.all()

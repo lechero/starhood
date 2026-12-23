@@ -34,6 +34,8 @@ export interface Vessel {
   bays?: string;
   // Sustained thrust in g and the engine Δv kept for orbit work, in km/s.
   drive?: { g: number; deltaV: number };
+  // A tender gives reaction mass from her own reserve to a ship in company.
+  tender?: boolean;
   capital?: Capital;
 }
 // A closed station says what to do in its place, and may name the open
@@ -69,6 +71,9 @@ const drives: Partial<Record<Hull, Vessel['drive']>> = {
   intrepid: { g: 0.4, deltaV: 16 },
 };
 
+// The hulls built to carry reaction mass for the others.
+const tenders: Hull[] = ['wayfarer'];
+
 export const aurora: Vessel = {
   id: 'aurora',
   name: 'Aurora',
@@ -100,6 +105,7 @@ function enlist(ship: Capital): Vessel {
     // Some hulls show drives or generators where others show bays.
     bays: bays === 'Bays' || bays === 'Falcons' ? bays : undefined,
     drive: flags[ship.faction] === 'command' ? drives[hull] : undefined,
+    tender: flags[ship.faction] === 'command' && !!drives[hull] && tenders.includes(hull),
     capital: ship,
   };
 }
@@ -119,6 +125,7 @@ export function particulars(vessel: Vessel): [name: string, value: string][] {
           ['Orbit reserve', vessel.drive.deltaV.toFixed(1) + ' km/s'],
         ] as [string, string][])
       : []),
+    ...(vessel.tender ? ([['Stores', 'Reaction mass for ships in company']] as [string, string][]) : []),
   ];
 }
 
@@ -169,7 +176,7 @@ export function readiness(vessel: Vessel): Readiness[] {
     port: flag
       ? [true, 'Berths, jobs, trade and fuel']
       : commandable(vessel)
-        ? [true, 'Call at a station for reaction mass']
+        ? [true, vessel.tender ? 'Supply ships in company, and call at a station' : 'Call at a station for reaction mass']
         : [false, 'Holds orbit. No berth assigned'],
   };
   // A closed station is not a dead end: it says what the commander can do.

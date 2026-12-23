@@ -487,6 +487,70 @@ describe('order book', () => {
     expect(again.spent('vigil')).toBe(0);
   });
 
+  it('lets a ship take reaction mass from a tender she met', () => {
+    const book = new OrderBook();
+    // Vigil burns some of her reserve on a change of orbit, then meets the tender.
+    const climb = accepted(book.quote('vigil', { kind: 'orbit', radius: 1.2 }, 1000, ring, chart));
+    book.issue('vigil', climb, 1000);
+    const meet = accepted(book.quote('vigil', { kind: 'rendezvous', target: 'wayfarer' }, climb.arrive + 10, ring, chart));
+    book.issue('vigil', meet, climb.arrive + 10);
+    const burned = book.spent('vigil');
+    expect(burned).toBeCloseTo(totalDeltaV(climb) + totalDeltaV(meet), 9);
+    // Nothing passes before she is there, or to a ship that is not the tender's company.
+    expect(book.offer('vigil', 'wayfarer', 36, meet.arrive - 60, ring.period, chart)).toBe(0);
+    const there = meet.arrive + 60;
+    expect(book.offer('karuzara', 'wayfarer', 36, there, ring.period, chart)).toBe(0);
+    expect(book.offer('vigil', 'vigil', 36, there, ring.period, chart)).toBe(0);
+    expect(book.offer('vigil', 'wayfarer', 36, there, ring.period, chart)).toBeCloseTo(burned, 9);
+    // A tender with little left gives what she has.
+    expect(book.offer('vigil', 'wayfarer', 0.05, there, ring.period, chart)).toBeCloseTo(0.05, 12);
+    expect(book.replenish('vigil', 'wayfarer', 0.05, there, ring.period, chart)).toBeCloseTo(0.05, 12);
+    expect(book.spent('vigil')).toBeCloseTo(burned - 0.05, 9);
+    expect(book.spent('wayfarer')).toBeCloseTo(0.05, 12);
+    let saves = 0;
+    book.subscribe(() => saves++);
+    expect(book.replenish('vigil', 'wayfarer', 36, there + 5, ring.period, chart)).toBeCloseTo(burned - 0.05, 9);
+    expect(saves).toBe(1);
+    expect(book.spent('vigil')).toBeCloseTo(0, 9);
+    // What the fleet has burned is the same: it only moved to the tender.
+    expect(book.spent('wayfarer')).toBeCloseTo(burned, 9);
+    expect(book.standing('vigil')!.supplied).toBe(there + 5);
+    // A full reserve takes nothing, and a dry tender gives nothing.
+    expect(book.replenish('vigil', 'wayfarer', 36, there + 9, ring.period, chart)).toBeUndefined();
+    expect(saves).toBe(1);
+    const again = new OrderBook();
+    again.restore(book.save());
+    expect(again.spent('wayfarer')).toBeCloseTo(burned, 9);
+  });
+
+  it('lets a tender bring reaction mass to a ship, but not for a burn she has yet to make', () => {
+    const book = new OrderBook();
+    // Vigil burns for a higher orbit and holds it. The tender comes to her.
+    const climb = accepted(book.quote('vigil', { kind: 'orbit', radius: 1.2 }, 1000, ring, chart));
+    book.issue('vigil', climb, 1000);
+    const burned = totalDeltaV(climb);
+    const come = accepted(book.quote('wayfarer', { kind: 'rendezvous', target: 'vigil' }, climb.arrive + 10, ring, chart));
+    book.issue('wayfarer', come, climb.arrive + 10);
+    // The tender is between burns: nothing passes.
+    expect(book.offer('vigil', 'wayfarer', 30, (come.depart + come.arrive) / 2, ring.period, chart)).toBe(0);
+    const there = come.arrive + 60;
+    expect(book.company('wayfarer', there, ring.period, chart)).toBe('vigil');
+    expect(book.offer('vigil', 'wayfarer', 30, there, ring.period, chart)).toBeCloseTo(burned, 9);
+    // Vigil is given a new order that waits for its window. Its Δv is set aside, not burned.
+    const next = accepted(book.quote('vigil', { kind: 'rendezvous', target: 'karuzara' }, there, ring, chart));
+    expect(next.depart).toBeGreaterThan(there + 600);
+    book.issue('vigil', next, there);
+    // The tender waited to meet Vigil where she was, and has arrived there: she stays in company until Vigil burns.
+    expect(book.offer('vigil', 'wayfarer', 30, there + 60, ring.period, chart)).toBeCloseTo(burned, 9);
+    expect(book.replenish('vigil', 'wayfarer', 30, there + 60, ring.period, chart)).toBeCloseTo(burned, 9);
+    // What is left on her account is the order she has yet to fly, and it can still be withdrawn in full.
+    expect(book.spent('vigil')).toBeCloseTo(totalDeltaV(next), 9);
+    expect(book.standing('vigil')!.supplied).toBeUndefined();
+    expect(book.cancel('vigil', there + 120)).toBe(true);
+    expect(book.spent('vigil')).toBeCloseTo(0, 9);
+    expect(book.spent('wayfarer')).toBeCloseTo(totalDeltaV(come) + burned, 9);
+  });
+
   it('gives no reaction mass to a ship that met another ship', () => {
     const book = new OrderBook();
     const plan = accepted(book.quote('vigil', { kind: 'rendezvous', target: 'wayfarer' }, 1000, ring, chart));
