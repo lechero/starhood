@@ -44,6 +44,8 @@ export class OrbitInput {
   private boxStart?: { x: number; y: number };
   /** A top-down map can translate the camera instead of orbiting. */
   onPan?: (dx: number, dy: number) => void;
+  /** Inspection views also pan with Shift, a secondary button or two fingers. */
+  onAlternatePan?: (dx: number, dy: number) => void;
   /** A multi-scale camera may supply its own limits and step sizes. */
   onZoom?: (deltaLog: number, fresh: boolean, discrete: boolean) => void;
   private readonly abort = new AbortController();
@@ -200,12 +202,14 @@ export class OrbitInput {
         this.el.setPointerCapture(e.pointerId);
       }
       if (this.boxStart) this.onBox?.(this.boxStart, e, 'drag');
+      else if (this.onAlternatePan && (e.shiftKey || (e.buttons & 6))) this.onAlternatePan(dx, dy);
       else if (this.onPan) this.onPan(dx, dy);
       else this.rotate(dx, dy);
     }
     p.x = e.clientX;
     p.y = e.clientY;
     if (this.pointers.size === 2) {
+      this.onAlternatePan?.(dx / 2, dy / 2);
       const d = this.pinchDistance();
       if (this.pinch > 0 && d > 0 && d !== this.pinch) {
         this.gesture(Math.log(this.pinch / d), this.pinchStart);
@@ -244,8 +248,15 @@ export class OrbitInput {
   };
 
   private onKey = (e: KeyboardEvent) => {
-    if (this.onPan && e.key.startsWith('Arrow')) return;
     const step = e.shiftKey ? 60 : 20;
+    if (this.onAlternatePan && (this.onPan || e.shiftKey) && e.key.startsWith('Arrow')) {
+      const dx = e.key === 'ArrowLeft' ? step : e.key === 'ArrowRight' ? -step : 0;
+      const dy = e.key === 'ArrowUp' ? step : e.key === 'ArrowDown' ? -step : 0;
+      this.onAlternatePan(dx, dy);
+      e.preventDefault();
+      return;
+    }
+    if (this.onPan && e.key.startsWith('Arrow')) return;
     switch (e.key) {
       case 'ArrowLeft':
         this.rotate(step, 0);

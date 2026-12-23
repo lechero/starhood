@@ -96,6 +96,7 @@ import { drawLocal, localFrame, localHost, orbitScale } from './ship-local';
 import { mixScale } from './map-scale';
 import { bearingDial, drawProximity, type ProximityMark } from './ship-navigation';
 import { OrbitInput } from './camera';
+import { shipFreeView } from './ship-free-view';
 import { canPlotContact, mapHit, type MapHit } from './ship-rendezvous';
 import { eclipticGrid, maneuverJets } from './ship-effects';
 import { drawFlightVectors } from './ship-vectors';
@@ -177,6 +178,7 @@ export function shipView(
   const scene = new Scene();
   const camera = new PerspectiveCamera(48, 1, 0.02, 100);
   const input = new OrbitInput(canvas, wake);
+  let freeView: ReturnType<typeof shipFreeView> | undefined;
   input.zoomFrequency = 14;
   input.minPolar = 0;
   // All four spatial scales share one free orbit. Only the units of zoom change.
@@ -895,6 +897,23 @@ export function shipView(
   return {
     map,
     reset,
+    inspectShip(surface: HTMLElement) {
+      cancelZoom();
+      const controls = shipFreeView(surface, camera, input, wake);
+      freeView = controls;
+      wake();
+      return {
+        reset: controls.reset,
+        pan: controls.pan,
+        zoom: controls.zoom,
+        dispose() {
+          controls.dispose();
+          freeView = undefined;
+          camera.zoom = 1;
+          wake();
+        },
+      };
+    },
     inspectDeck() {
       if (mode !== 'ship') return;
       autoFrame = false;
@@ -1503,6 +1522,7 @@ export function shipView(
         compose *
         Math.min(fw * (0.027 + 0.05 * portrait * approach), h * 0.085);
       const shiftY = (locked || mooring?.angle ? 0 : 1 - proximity) * compose * Math.min(fh * 0.009, fw * 0.018);
+      camera.zoom = 1;
       camera.near = watch || layers.exercise || layers.strike ? 0.001 : 0.02;
       camera.setViewOffset(
         w,
@@ -1703,6 +1723,16 @@ export function shipView(
         if (combat?.marker.visible && pinned) models.set(combat.marker, 'battle/' + pinned.id);
         if (escortMarker?.visible) models.set(escortMarker, 'craft/' + escortMarker.name);
       }
+      // Inspect the door or lift on the carrier while the selected Eagle
+      // is below deck. Use the same moving target as the flight camera.
+      const aperture = escort?.position === tubeFocus ? tubeFocus : undefined;
+      const inspectionMoving = freeView?.update(
+        reduced.matches ? 10 : dt,
+        aperture ? ship : aircraft?.root ?? observed?.root ?? ship,
+        (escort ? escort.length / metresPerUnit : 236) * ship.scale.x,
+        framing?.depth ?? r,
+        aperture,
+      );
       sky.group.position.copy(camera.position);
       sky.setOpacity((layers.stars ? 1 - 0.48 * blend : blend * 0.52) + 0.32 * chartWeight);
       // Attach the orbit to the selected mesh even when the map is panned.
@@ -1716,7 +1746,7 @@ export function shipView(
           .multiplyScalar(trackScale);
       else if (aircraft)
         trackOrigin.copy(aircraft.root.position).applyQuaternion(ship.quaternion).multiplyScalar(ship.scale.x);
-      const showTrack = layers.orbitTrack || (unified && !engagement && !aircraft);
+      const showTrack = !freeView && (layers.orbitTrack || (unified && !engagement && !aircraft));
       tangent.update(
         s,
         showTrack && flightTracks && !watch && !layers.exercise && !layers.strike && !layers.vectors && !inspectingBays
@@ -1727,7 +1757,7 @@ export function shipView(
         trackOrigin,
         trackScale,
       );
-      grid.visible = layers.grid && blend < 1;
+      grid.visible = !freeView && layers.grid && blend < 1;
       grid.material.uniforms.opacity.value = 0.76 * (1 - blend);
       camera.updateMatrixWorld();
       // Keep the full yard in Ship, compress its silhouette around the
@@ -2142,6 +2172,7 @@ export function shipView(
       renderer.render(scene, camera);
       return (
         traffic ||
+        inspectionMoving ||
         animatingHull ||
         framing?.moving ||
         map?.moving ||
@@ -2177,6 +2208,7 @@ export function shipView(
       aurora.dispose();
       grid.material.dispose();
       grid.geometry.dispose();
+      freeView?.dispose();
       input.dispose();
       sky.dispose();
       dot.dispose();

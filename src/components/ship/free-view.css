@@ -1,0 +1,71 @@
+.sd .sd-zoom .sd-free-button {
+  width:auto; padding-inline:7px; gap:5px; color:var(--cyan);
+}
+.sd .sd-zoom .sd-free-button svg {display:block;}
+@media (max-width:1230px) and (min-width:951px), (max-width:565px), (max-height:600px) {
+  .sd .sd-zoom .sd-free-button span {display:none;}
+  .sd .sd-zoom .sd-free-button {padding-inline:3px; min-width:28px;}
+}
+@media (max-width:435px), (min-width:951px) and (max-width:1140px) {
+  .sd .sd-zoom:has(.sd-free-button) .sd-cinema span {display:none;}
+  .sd .sd-zoom:has(.sd-free-button) .sd-cinema svg {display:block;}
+}
+@media (min-width:951px) and (min-height:601px) {
+  .sd .sd-zoom:has(.sd-free-button) > button:not(.sd-range-button,.sd-cinema) {min-width:28px;}
+  .sd .sd-zoom:has(.vf-orbits) .sd-free-button {padding-inline:3px;}
+  .sd .sd-zoom:has(.vf-orbits) .sd-free-button span {display:none;}
+}
+@media (max-width:395px) {
+  .sd .sd-zoom:has(.vf-orbits) .sd-deck-button span {display:none;}
+  .sd .sd-zoom:has(.vf-orbits) .sd-deck-button svg {display:block;}
+}
+@media (max-width:350px) {
+  .sd .sd-zoom:has(.sd-free-button) > button:not(.sd-range-button,.sd-cinema) {width:27px;}
+}
+@media (max-height:600px) and (min-width:500px) {
+  .sd .sd-zoom:has(.sd-free-button) > button:not(.sd-range-button,.sd-cinema) {width:26px; min-width:0;}
+  .sd .sd-zoom:has(.vf-orbits) > button:not(.sd-range-button,.sd-cinema) {width:22px;}
+}
+
+/* Keep the main framing rectangle laid out and the live scene running. */
+.sd[data-free-view] > :not(.sd-space,.sd-free) {visibility:hidden; pointer-events:none;}
+.sd[data-free-view]::before {display:none;}
+.sd > .sd-free {inset:0; z-index:10;}
+.sd-free-surface {position:absolute; inset:0; touch-action:none; cursor:grab; outline:none;}
+.sd-free-surface:active {cursor:grabbing;}
+.sd-free-surface[data-pan] {cursor:move;}
+.sd-free-tools, .sd-free-return {
+  position:absolute; display:flex; align-items:center;
+  border:1px solid #86d4ff47; border-radius:12px;
+  background:linear-gradient(180deg,#0d2134ed,#07111df2);
+  box-shadow:0 6px 25px #0005; backdrop-filter:blur(16px);
+}
+.sd-free button {
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  min-height:40px; min-width:40px; padding:0 10px;
+  color:#bed0e5; font:550 14px var(--font-sans); white-space:nowrap;
+}
+.sd-free button:focus-visible {outline:2px solid var(--cyan);}
+.sd-free .sd-free-return {
+  top:max(var(--pad),env(safe-area-inset-top)); left:max(var(--pad),env(safe-area-inset-left));
+  padding:0 13px; color:var(--cyan);
+}
+.sd-free-return kbd {font:11px var(--font-mono); border:1px solid var(--line); padding:2px 5px; border-radius:4px;}
+.sd-free-tools {
+  left:50%; transform:translateX(-50%); bottom:max(20px,env(safe-area-inset-bottom));
+  padding:5px; gap:3px;
+}
+.sd-free-tools button {border-radius:8px;}
+.sd-free-tools button[aria-pressed=true] {background:#193e52; color:var(--cyan);}
+.sd-free-tools button:nth-last-child(3) {margin-left:7px;}
+.sd-free-tools p {
+  position:absolute; bottom:calc(100% + 10px); left:50%; transform:translateX(-50%); pointer-events:none;
+  padding:5px 10px; border-radius:8px; background:#020b16c9; margin:0; white-space:nowrap;
+  font:500 12px var(--font-sans); color:#c6def2;
+}
+.sd-free-tools p span:last-child {display:none;}
+@media (pointer:coarse), (max-width:410px) {
+  .sd-free-tools p span:first-child, .sd-free-return kbd {display:none;}
+  .sd-free-tools p span:last-child {display:inline;}
+  .sd-free button {min-height:44px; padding-inline:7px;}
+}

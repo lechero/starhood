@@ -61,6 +61,12 @@ The 236-unit keel frame spans 1,477 m from the drive housings to the bow. The be
 
 See [Karuzara and the Earth support fleet](KARUZARA.md) for the asteroid cutaway, synchronized jump field test, frigate inspections and fighter refits.
 
+### Inspecting the hull
+
+In the main ship view on `/admiral`, `/ship` or `/vessel`, choose **Free view** beside Recenter. On small screens look for the cube icon. Click or tap a fitting to center it. Drag to orbit, hold Shift while dragging or choose **Pan** to move sideways. Scroll or pinch to zoom. Arrow keys and plus or minus also work. The closest views use optical zoom to keep the camera outside the hull.
+
+**Reset free view** brings the ship back to center. **Main view** or Escape returns to the previous flight camera and scale. The simulation keeps running. The Free view button is hidden during battle.
+
 ### Watching a launch or landing
 
 In `/ship` and `/admiral`, open **Flight deck** while berthed at an open arm. Choose **Launch fighters** or **Launch shuttles**. Four fighters start on the active stands, four remain in reserve and two Petrels start on the apron.
