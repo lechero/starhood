@@ -88,6 +88,18 @@ export class OrderBook {
     return leg && fix(leg, time, ring);
   }
 
+  // The next burn any hull has to make.
+  next(now: number): { hull: string; time: number; burn: 'first' | 'second' } | undefined {
+    return this.all()
+      .map((order) =>
+        now < order.depart
+          ? { hull: order.hull, time: order.depart, burn: 'first' as const }
+          : { hull: order.hull, time: order.arrive, burn: 'second' as const },
+      )
+      .filter((burn) => burn.time > now)
+      .sort((a, b) => a.time - b.time)[0];
+  }
+
   // What is left of an order: the transfer still to fly, the burns still to
   // make and the orbit she will hold. Undefined with no order in flight.
   course(hull: string, now: number, ring: number, steps = 48) {

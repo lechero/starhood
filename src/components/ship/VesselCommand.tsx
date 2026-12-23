@@ -320,15 +320,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   }
   const log = createMemo(() => (version(), book.log(now())));
   // The next burn any vessel has to make.
-  const nextBurn = createMemo(() => {
-    version();
-    const time = now();
-    return book
-      .all()
-      .map((order) => ({ hull: order.hull, time: time < order.depart ? order.depart : order.arrive }))
-      .filter((burn) => burn.time > time)
-      .sort((a, b) => a.time - b.time)[0];
-  });
+  const nextBurn = createMemo(() => (version(), book.next(now())));
 
   // Every standing order as "hull:issued:phase". It changes only when a hull
   // makes a burn or gets new orders, so the effect below runs only then.
@@ -590,7 +582,9 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                       onClick={() => (running() ? endRun() : runTo(next().hull, next().time))}
                     >
                       <Glyph name="clockwise" size={16} />
-                      <span>{running() ? 'Stop the clock run' : 'Run to ' + named(next().hull) + '’s burn'}</span>
+                      <span>
+                        {running() ? 'Stop the clock run' : 'Run to ' + named(next().hull) + '’s ' + next().burn + ' burn'}
+                      </span>
                       <em>{running() ? rateLabel(s().rate) : 'in ' + span(next().time - now())}</em>
                     </button>
                   )}

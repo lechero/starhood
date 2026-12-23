@@ -179,6 +179,25 @@ describe('order book', () => {
     expect(copy.log(next.arrive)).toEqual(book.log(next.arrive));
   });
 
+  it('names the next burn any hull has to make', () => {
+    const book = new OrderBook();
+    expect(book.next(0)).toBeUndefined();
+    const climb = accepted(book.quote('vigil', { kind: 'orbit', radius: 1.6 }, 1000, ring, chart));
+    book.issue('vigil', climb, 1000);
+    const meet = accepted(book.quote('wayfarer', { kind: 'rendezvous', target: 'karuzara' }, 1000, ring, chart));
+    book.issue('wayfarer', meet, 1000);
+    // Vigil burned at once, so her second burn and Wayfarer's first are left.
+    const first = [
+      { hull: 'vigil', time: climb.arrive, burn: 'second' },
+      { hull: 'wayfarer', time: meet.depart, burn: 'first' },
+    ].sort((a, b) => a.time - b.time);
+    expect(book.next(1000)).toEqual(first[0]);
+    expect(book.next(first[0].time)).toEqual(first[1]);
+    // Once Wayfarer has burned too, only second burns remain.
+    expect(book.next(meet.depart)?.burn).toBe('second');
+    expect(book.next(Math.max(climb.arrive, meet.arrive))).toBeUndefined();
+  });
+
   it('forgets the oldest orders once the log is full', () => {
     const book = new OrderBook();
     for (let i = 0; i < 30; i++) {
