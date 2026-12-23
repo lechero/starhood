@@ -209,6 +209,158 @@ describe('order book', () => {
     expect(book.log(30)[0].issued).toBe(29);
   });
 
+  it('lets an order be withdrawn until the clock moves past its first burn', () => {
+    const book = new OrderBook();
+    const plan = accepted(book.quote('vigil', { kind: 'orbit', radius: 1.6 }, 1000, ring, chart));
+    book.issue('vigil', plan, 1000);
+    // The clock is held: no burn has been made yet.
+    expect(book.phase('vigil', 1000)).toBe('waiting');
+    const budget = totalDeltaV(plan);
+    expect(book.quote('vigil', { kind: 'orbit', radius: 1.5 }, 1000, ring, chart, { budget }).ok).toBe(true);
+    expect(book.cancel('vigil', 1000)).toBe(true);
+    expect(book.spent('vigil')).toBeCloseTo(0, 12);
+    expect(book.fix('vigil', 5000, ring.period)!.radius).toBe(1.13);
+    book.issue('vigil', plan, 1000);
+    expect(book.phase('vigil', 1001)).toBe('transfer');
+    expect(book.cancel('vigil', 1001)).toBe(false);
+    expect(book.spent('vigil')).toBeCloseTo(budget, 12);
+  });
+
+  it('plans a waiting rendezvous again when the ship to meet gets new orders', () => {
+    const book = new OrderBook();
+    const meet = accepted(book.quote('vigil', { kind: 'rendezvous', target: 'wayfarer' }, 100, ring, chart, { trail: 0.001 }));
+    expect(meet.depart).toBeGreaterThan(150);
+    book.issue('vigil', meet, 100);
+    const move = accepted(book.quote('wayfarer', { kind: 'orbit', radius: 1.7 }, 150, ring, chart));
+    book.issue('wayfarer', move, 150);
+    const again = book.standing('vigil')!;
+    expect([again.issued, again.revised]).toEqual([100, 150]);
+    expect((again.legs[2] as Circle).radius).toBe(1.7);
+    expect(again.arrive).toBeGreaterThanOrEqual(move.arrive);
+    expect(book.spent('vigil')).toBeCloseTo(totalDeltaV(again), 12);
+    expect(book.log(150).filter((entry) => entry.hull === 'vigil')).toHaveLength(1);
+    for (const later of [10, 60_000]) {
+      const at = again.arrive + later;
+      expect(book.company('vigil', at, ring.period, chart)).toBe('wayfarer');
+      const gap = book.fix('wayfarer', at, ring.period)!.angle - book.fix('vigil', at, ring.period)!.angle;
+      expect(turn(gap + 1e-7)).toBeCloseTo(0.001, 6);
+    }
+  });
+
+  it('plans again when the ship to meet has her own order withdrawn', () => {
+    const book = new OrderBook();
+    const first = accepted(book.quote('wayfarer', { kind: 'rendezvous', target: 'karuzara' }, 100, ring, chart));
+    book.issue('wayfarer', first, 100);
+    // Vigil aims at the orbit Wayfarer is bound for.
+    const meet = accepted(book.quote('vigil', { kind: 'rendezvous', target: 'wayfarer' }, 100, ring, chart));
+    expect((meet.legs[2] as Circle).radius).toBe(1.55);
+    book.issue('vigil', meet, 100);
+    expect(book.cancel('wayfarer', 100)).toBe(true);
+    const again = book.standing('vigil')!;
+    expect((again.legs[2] as Circle).radius).toBe(1.32);
+    expect(book.company('vigil', again.arrive + 10, ring.period, chart)).toBe('wayfarer');
+  });
+
+  it('releases a rendezvous that can no longer be flown', () => {
+    const book = new OrderBook();
+    const cost = totalDeltaV(accepted(book.quote('vigil', { kind: 'rendezvous', target: 'wayfarer' }, 100, ring, chart)));
+    const meet = accepted(
+      book.quote('vigil', { kind: 'rendezvous', target: 'wayfarer' }, 100, ring, chart, { budget: cost + 0.01 }),
+    );
+    book.issue('vigil', meet, 100);
+    // Wayfarer climbs higher than Vigil has the Δv to follow.
+    book.issue('wayfarer', accepted(book.quote('wayfarer', { kind: 'orbit', radius: 1.9 }, 100, ring, chart)), 100);
+    expect(book.standing('vigil')).toBeUndefined();
+    expect(book.ended('vigil')?.state).toBe('released');
+    expect(book.spent('vigil')).toBeCloseTo(0, 12);
+    expect(book.fix('vigil', meet.arrive, ring.period)!.radius).toBe(1.13);
+  });
+
+  it('says whether two ships fly in company', () => {
+    const book = new OrderBook();
+    const meet = accepted(book.quote('vigil', { kind: 'rendezvous', target: 'karuzara' }, 100, ring, chart));
+    book.issue('vigil', meet, 100);
+    expect(book.company('vigil', meet.arrive - 1, ring.period, chart)).toBeUndefined();
+    expect(book.company('vigil', meet.arrive + 40_000, ring.period, chart)).toBe('karuzara');
+    expect(book.company('karuzara', meet.arrive, ring.period, chart)).toBeUndefined();
+    // Karuzara leaves after Vigil's first burn. Vigil cannot follow.
+    const later = meet.depart + 1;
+    const away = accepted(book.quote('karuzara', { kind: 'orbit', radius: 1.8 }, later, ring, chart));
+    book.issue('karuzara', away, later);
+    expect(book.standing('vigil')!.revised).toBeUndefined();
+    expect(book.company('vigil', Math.max(meet.arrive, away.arrive) + 10, ring.period, chart)).toBeUndefined();
+  });
+
+  it('keeps the standing order on top of ones it replaced at the same instant', () => {
+    const book = new OrderBook();
+    for (const target of ['karuzara', 'wayfarer', 'karuzara', 'wayfarer']) {
+      book.issue('vigil', accepted(book.quote('vigil', { kind: 'rendezvous', target }, 500, ring, chart)), 500);
+    }
+    expect(book.log(500).map((entry) => [(entry.order as { target: string }).target, entry.state])).toEqual([
+      ['wayfarer', 'waiting'],
+      ['karuzara', 'replaced'],
+      ['wayfarer', 'replaced'],
+      ['karuzara', 'replaced'],
+    ]);
+  });
+
+  it('leaves another flight’s orders alone', () => {
+    const [first, second] = [2_461_000.5, 2_461_003.25];
+    const give = (book: OrderBook, hull: string, epoch: number) =>
+      book.issue(hull, accepted(book.quote(hull, { kind: 'orbit', radius: 1.6 }, 0, ring, chart)), 0, epoch);
+    // Two tabs fly one flight, then tab A starts a new one.
+    const [a, b] = [new OrderBook(), new OrderBook()];
+    give(a, 'vigil', first);
+    b.restore(a.save());
+    expect(b.fix('vigil', 10, ring.period, first)).toBeDefined();
+    const saves: boolean[] = [];
+    b.subscribe((persist) => saves.push(persist));
+    expect(a.fix('vigil', 10, ring.period, second)).toBeUndefined();
+    b.restore(a.save(), true);
+    give(a, 'wayfarer', second);
+    b.restore(a.save(), true);
+    // Tab B still flies the flight it has, with the orders it had.
+    expect(b.all().map((order) => order.hull)).toEqual(['vigil']);
+    expect(b.fix('vigil', 10, ring.period, first)).toBeDefined();
+    expect(saves).toEqual([]);
+    // A fresh tab on the new flight that finds B's old save forgets it
+    // without writing over anything.
+    give(b, 'karuzara', first);
+    const c = new OrderBook();
+    c.restore(b.save());
+    c.subscribe((persist) => saves.push(persist));
+    expect(c.fix('vigil', 10, ring.period, second)).toBeUndefined();
+    expect(c.all()).toEqual([]);
+    expect(saves).toEqual([true, false]);
+  });
+
+  it('starts empty from a save it cannot fly', () => {
+    const book = new OrderBook();
+    const plan = accepted(book.quote('wayfarer', { kind: 'rendezvous', target: 'karuzara' }, 0, ring, chart));
+    book.issue('wayfarer', plan, 0);
+    book.cancel('wayfarer', 0);
+    book.issue('vigil', accepted(book.quote('vigil', { kind: 'orbit', radius: 1.6 }, 0, ring, chart)), 0);
+    const good = JSON.parse(book.save());
+    const broken = [
+      { ...good, orders: [{ hull: 'vigil' }] },
+      { ...good, past: {} },
+      { ...good, used: [['vigil', 'x']] },
+      { ...good, stations: [['wayfarer', { kind: 'circle', radius: 0 }]] },
+      { ...good, orders: [{ ...good.orders[0], legs: good.orders[0].legs.slice(0, 2) }] },
+      { ...good, epoch: 'yesterday' },
+    ];
+    for (const save of broken) {
+      const copy = new OrderBook();
+      copy.restore(book.save());
+      expect(copy.all()).toHaveLength(1);
+      copy.restore(JSON.stringify(save));
+      expect(copy.all()).toEqual([]);
+      expect(copy.log(0)).toEqual([]);
+      expect(copy.spent('vigil')).toBe(0);
+      expect(copy.fix('wayfarer', 10, ring.period)).toBeUndefined();
+    }
+  });
+
   it('drops every order when the flight starts over', () => {
     const book = new OrderBook();
     let changes = 0;

@@ -12,7 +12,8 @@ export function openFleetBook() {
   opened = true;
   try {
     fleetBook.restore(window.localStorage.getItem(key));
-    fleetBook.subscribe(() => {
+    fleetBook.subscribe((persist) => {
+      if (!persist) return;
       try {
         window.localStorage.setItem(key, fleetBook.save());
       } catch {
