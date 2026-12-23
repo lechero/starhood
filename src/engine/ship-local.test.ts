@@ -259,3 +259,32 @@ it('magnifies the fitted ring about the followed ship in a close-up and lets the
   expect(plain.closeup).toBe(1);
   expect(plain.view.centre).toEqual({ x: 0, y: 0 });
 });
+
+it('reads the orbit through a chart point back out of the tilted ring plane', () => {
+  const s = setup().at(0);
+  const scale = orbitScale(s, 'earth');
+  const follow = { name: 'Aurora' };
+  for (const [angle, polar] of [
+    [0, 0],
+    [0.9, 0.5],
+    [2.4, 0.2],
+    [-1.5, 0.89],
+  ]) {
+    for (const km of [scale.stations, scale.stations / 3]) {
+      const frame = localFrame(s, 700, 700, chartZoom(scale, km), angle, 'earth', polar, scale, follow);
+      const [along, across] = [frame.ring.slots[0], frame.ring.slots[2]];
+      // Any point of the ring's plane, at any height the fleet flies.
+      for (const [turn, radii] of [
+        [0, 1],
+        [0.7, 1.08],
+        [2.9, 1.5],
+        [4.4, 1.92],
+      ]) {
+        const point = along.map((x, i) => radii * (x * Math.cos(turn) + across[i] * Math.sin(turn))) as typeof along;
+        expect(frame.orbitAt(frame.project(point))).toBeCloseTo(radii, 9);
+      }
+      // The host itself is the centre of every orbit.
+      expect(frame.orbitAt(frame.project([0, 0, 0]))).toBeCloseTo(0, 9);
+    }
+  }
+});

@@ -22,6 +22,7 @@ import {
 import { burnSeconds, habits, sensorPicture, sourceTags } from '~/engine/vessel-signature';
 import { SECONDS_PER_DAY, TAU } from '~/lib/astro/constants';
 import { unixMsFromJd } from '~/lib/astro/time';
+import { aimedOrder, showDraft, type ChartAim } from '~/lib/vessel/draft';
 import { openFleetBook } from '~/lib/vessel/fleet-book';
 import { step as stepRun, type Run } from '~/lib/vessel/run';
 import {
@@ -108,6 +109,13 @@ export interface VesselDeck {
   // Leave the clock at this pace, held or not, and save it at once.
   handBack: (rate: number, held: boolean) => void;
   refresh: () => void;
+  // Hear what the commander points at on the fleet chart, for the order of
+  // the hull in hand. Called with nothing to stop listening.
+  onAim?: (hear?: (aim: ChartAim) => void) => void;
+  // Let the next click on the fleet chart be such an aim.
+  armAim?: (on: boolean) => void;
+  // Draw the charts again without touching the flight.
+  repaint?: () => void;
 }
 
 const glyphs: Record<StationKey, GlyphName> = {
@@ -141,7 +149,8 @@ type Draft = { kind: Order['kind']; altitude?: number; target?: string };
 // A burn made, an order completed or a track won or lost. `keep` holds a
 // notice about the hull on screen, which her header would otherwise speak
 // for. `station` is the one a click opens: her Helm when it is not given.
-type Notice = { id: number; hull: string; text: string; keep?: boolean; station?: StationKey };
+// `roster` makes the click open the list of vessels instead.
+type Notice = { id: number; hull: string; text: string; keep?: boolean; station?: StationKey; roster?: boolean };
 // What the column last knew of a standing order: when it was given, when the
 // book planned it again, its phase and whether she arrived in company.
 type Seen = [hull: string, issued: number, revised: number, phase: OrderPhase, met: boolean];
@@ -173,7 +182,7 @@ const berthGap = 6;
 // under your flag is three.
 const lineGap = 4.5;
 
-export function VesselCommand(props: { deck: VesselDeck }) {
+export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
   const book = openFleetBook();
   const roster = rosterFor(fleetHost);
   const chart = charted(fleetHost);
@@ -197,6 +206,10 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       if (event.defaultPrevented || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
       if (!shown() || document.querySelector('dialog[open]')) return;
       if (event.key === 'Escape') {
+        if (aiming()) {
+          event.stopImmediatePropagation();
+          return point(false);
+        }
         if (!station() && !listing()) return;
         event.stopImmediatePropagation();
         close();
@@ -218,12 +231,16 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     // racing: the deck saves the pace and catches up at it on return.
     const leave = () => endRun();
     const away = () => document.visibilityState === 'hidden' && endRun();
+    props.deck.onAim?.(take);
     window.addEventListener('keydown', key, true);
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', away);
     return () => {
       stop();
       closeSensorLayers();
+      showDraft();
+      props.deck.onAim?.();
+      props.deck.armAim?.(false);
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('pagehide', leave);
       document.removeEventListener('visibilitychange', away);
@@ -460,6 +477,12 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     setStation(at);
   }
   const log = createMemo(() => (version(), book.log(now())));
+  // The Admiral's board: the flagship and every hull that takes your orders.
+  const command = roster.filter((vessel) => vessel.authority === 'flagship' || commandable(vessel));
+  const left = (vessel: Vessel) =>
+    vessel.drive && commandable(vessel)
+      ? 'Δv ' + (vessel.drive.deltaV - (version(), book.spent(vessel.id))).toFixed(2)
+      : undefined;
   // The next burn any vessel has to make.
   const nextBurn = createMemo(() => (version(), book.next(now())));
 
@@ -1069,6 +1092,73 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     settle();
     if (book.cancel(hull, now())) props.deck.refresh();
   }
+  // The fleet chart draws the order being composed while her Helm is open,
+  // so it can be judged against every other orbit before it is given.
+  let drawn = '';
+  createEffect(
+    () => {
+      const hull = selected();
+      const plan = station() === 'helm' && commandable(hull) && phaseOf(hull) !== 'transfer' ? quote() : undefined;
+      const draft = plan?.ok && !repeated() ? { hull: hull.id, plan } : undefined;
+      const order = draft?.plan.order;
+      return {
+        draft,
+        key: !order ? '' : hull.id + '/' + (order.kind === 'orbit' ? order.radius.toFixed(5) : order.target),
+      };
+    },
+    ({ draft, key }) => {
+      showDraft(draft);
+      // A running clock repaints the chart by itself. A held one must be told.
+      if (key === drawn) return;
+      drawn = key;
+      props.deck.repaint?.();
+    },
+  );
+  // Waiting for the commander to point at the fleet chart.
+  const [aiming, setAiming] = createSignal(false);
+  function point(on: boolean) {
+    setAiming(on);
+    props.deck.armAim?.(on);
+    if (on && !props.deck.charting()) props.deck.chart();
+  }
+  // Pointing belongs to an open Helm. It ends when Helm is put away.
+  createEffect(
+    () => station() === 'helm',
+    (helm) => {
+      if (!helm) point(false);
+    },
+  );
+  const tell = (text: string) => {
+    const notice: Notice = { id: ++noticeCount, hull: selected().id, text, keep: true, roster: true };
+    setNotices((list) => [...list.filter((item) => !item.roster), notice].slice(-noticeRoom));
+    setSaid(text);
+    expire(notice.id, 7);
+  };
+  // An aim on the chart drafts the order at the Helm of the hull in hand: a
+  // ship or a station to meet, or the orbit through the point to hold.
+  function take(aim: ChartAim) {
+    setAiming(false);
+    const here = selected();
+    if (!commandable(here))
+      return tell(
+        here.authority === 'flagship'
+          ? 'Take a ship under your flag in hand to order her from the chart'
+          : here.name + ' takes no orders from you. Take a ship under your flag in hand',
+      );
+    setListing(false);
+    setStation('helm');
+    // Between burns she is committed. Her Helm says until when.
+    if (phaseOf(here) === 'transfer') return;
+    const order = aimedOrder(aim, here.id, (id) => !!chart(id));
+    if (!order) return tell('The orbits are edge-on from here. Tilt the chart to point at one');
+    setDrafts({
+      ...drafts(),
+      [here.id]:
+        order.kind === 'rendezvous'
+          ? { kind: 'rendezvous', target: order.target }
+          : { kind: 'orbit', altitude: Math.round(altitudeOf(order.radius) / 100) * 100 },
+    });
+  }
   // Her order on the chart of the whole orbit, or the hull herself again.
   function watch() {
     if (!props.deck.charting()) return props.deck.chart();
@@ -1098,12 +1188,15 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     <section
       ref={(el) => (column = el)}
       class="vc"
-      aria-label="Vessel command"
+      aria-label={props.admiral ? 'Fleet command' : 'Vessel command'}
       data-authority={selected().authority}
       data-open={!!station() || listing()}
+      data-aiming={aiming()}
     >
       {/* The tab names the vessel in hand. */}
-      <Title>{'Vessel · ' + (selected().capital ? selected().name : 'UES Aurora') + ' · Starhood'}</Title>
+      <Title>
+        {(props.admiral ? 'Admiral · ' : 'Vessel · ') + (selected().capital ? selected().name : 'UES Aurora') + ' · Starhood'}
+      </Title>
       <header class="vc-id">
         <div class="vc-kicker">
           <span class="vc-flag">{authorityNames[selected().authority]}</span>
@@ -1184,10 +1277,11 @@ export function VesselCommand(props: { deck: VesselDeck }) {
           {(notice) => (
             <button
               data-notice={notice.id}
-              title={'Open ' + named(notice.hull) + '’s ' + stationNames[notice.station ?? 'helm']}
+              title={notice.roster ? 'Choose a vessel' : 'Open ' + named(notice.hull) + '’s ' + stationNames[notice.station ?? 'helm']}
               onClick={() => {
                 dismiss(notice.id);
-                attend(notice.hull, notice.station);
+                if (notice.roster) list('vessels');
+                else attend(notice.hull, notice.station);
               }}
             >
               <span>{notice.text}</span>
@@ -1196,6 +1290,70 @@ export function VesselCommand(props: { deck: VesselDeck }) {
           )}
         </For>
       </div>
+
+      <Show when={aiming()}>
+        <button class="vc-aiming" title="Stop pointing (Esc)" onClick={() => point(false)}>
+          <Glyph name="focus" size={15} />
+          <span>Tap a ship or a station to meet, or open space for an orbit</span>
+          <em>Cancel</em>
+        </button>
+      </Show>
+
+      <Show when={props.admiral && !station() && !listing()}>
+        <div class="vc-board" role="group" aria-label="Your command">
+          <div class="vc-board-head">
+            <b>Your command</b>
+            <button aria-keyshortcuts="O" title="Orders given this flight (O)" onClick={() => list('orders')}>
+              Orders <em>{log().length}</em>
+            </button>
+          </div>
+          <For each={command}>
+            {(vessel) => (
+              <button
+                class="vc-board-row"
+                aria-pressed={selected() === vessel ? 'true' : 'false'}
+                data-phase={commandable(vessel) ? phaseOf(vessel) : undefined}
+                title={
+                  selected() === vessel
+                    ? vessel.name + ' is in hand'
+                    : 'Take ' + vessel.name + ' in hand. The chart follows her'
+                }
+                onClick={() => pick(vessel)}
+              >
+                <i style={{ background: '#' + vessel.color.toString(16).padStart(6, '0') }} />
+                <span>
+                  <b>{vessel.name}</b>
+                  <em>{doing(vessel)}</em>
+                </span>
+                <span class="vc-row-state">
+                  {brief(vessel)}
+                  <Show when={left(vessel)}>{(text) => <em>{text()}</em>}</Show>
+                </span>
+              </button>
+            )}
+          </For>
+          <Show when={nextBurn()}>
+            {(next) => (
+              <button
+                class="vc-order"
+                data-running={running()}
+                disabled={!!stalled()}
+                title={stalled() ?? 'The whole fleet shares this clock'}
+                onClick={() => (running() ? endRun() : runTo(next().hull, next().time))}
+              >
+                <Glyph name="clockwise" size={16} />
+                <span>{running() ? 'Stop the clock run' : 'Run to ' + named(next().hull) + '’s burn'}</span>
+                <em>{running() ? rateLabel(s().rate) : 'in ' + span(next().time - now())}</em>
+              </button>
+            )}
+          </Show>
+          <Show when={props.deck.charting() && commandable(selected()) && phaseOf(selected()) !== 'transfer'}>
+            <p class="vc-board-hint">
+              Right-click the chart to order {selected().name}: a ship or a station to meet, open space for an orbit.
+            </p>
+          </Show>
+        </div>
+      </Show>
 
       <Show when={listing()}>
         <div class="vc-sheet">
@@ -1673,6 +1831,20 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                           <Glyph name="focus" size={15} /> Rendezvous
                         </button>
                       </div>
+                      <Show when={props.deck.armAim}>
+                        <button
+                          class="vc-order vc-aim"
+                          aria-pressed={aiming() ? 'true' : 'false'}
+                          title="Point at a ship or a station to meet, or at open space for the orbit through it"
+                          onClick={() => point(!aiming())}
+                        >
+                          <Glyph name="focus" size={16} />
+                          <span>{aiming() ? 'Click the chart' : 'Point on the chart'}</span>
+                          <em>
+                            {aiming() ? 'Esc cancels' : props.deck.charting() ? 'or right-click it' : 'Opens it'}
+                          </em>
+                        </button>
+                      </Show>
                       <Show
                         when={draft().kind === 'orbit'}
                         fallback={

@@ -173,6 +173,8 @@ export function shipView(
   unified = false,
   admiral = false,
   reportPan?: (free: boolean) => void,
+  // A contact or a point of the fleet chart chosen for an order. True when taken.
+  aimChart?: (aim: { id?: string; radius?: number }) => boolean,
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   const pixelRatio = Math.min(2, window.devicePixelRatio);
@@ -805,6 +807,10 @@ export function shipView(
 
   let hits: MapHit[] = [];
   let trackHits: MapHit[] = [];
+  // The orbital chart on screen, while it is clear enough to point at.
+  let aimFrame: ReturnType<typeof localFrame> | undefined;
+  // The next click on that chart aims an order, for screens with one button.
+  let aimArmed = false;
   // Osculating orbits of the capitals in a battle, for the orbital chart.
   // They change with thrust alone, so a few fixes a second is plenty.
   type FleetOrbit = { id?: string; points: Vec3[]; friendly: boolean };
@@ -861,12 +867,32 @@ export function shipView(
       ) ?? id
     );
   }
+  // Point at the fleet chart: the contact under the pointer, and the orbit
+  // through that point of the ring's plane.
+  function aim(event: MouseEvent) {
+    const chart = aimFrame;
+    if (!chart || !aimChart) return false;
+    const box = scope.getBoundingClientRect();
+    const x = event.clientX - box.left - box.width / 2,
+      y = event.clientY - box.top - box.height / 2;
+    if (Math.abs(x) > box.width / 2 || Math.abs(y) > box.height / 2) return false;
+    const { centre } = chart.view;
+    return aimChart({ id: mapHit(hits, x, y)?.id, radius: chart.orbitAt({ x: x + centre.x, y: y + centre.y }) });
+  }
   function command(event: MouseEvent) {
+    if (aim(event)) {
+      aimArmed = false;
+      return event.preventDefault();
+    }
     if (!orders?.enabled) return;
     event.preventDefault();
     orders.click(event, pickedId(event, hitAt(event)?.id), canvas.getBoundingClientRect(), true);
   }
   function pick(event: MouseEvent) {
+    if (aimArmed) {
+      aimArmed = false;
+      if (aim(event)) return;
+    }
     const hit = hitAt(event);
     if (!unified && models.size) {
       const craft = pickedId(event, hit?.id);
@@ -886,7 +912,7 @@ export function shipView(
     if (inward && inward !== 'board') changeCamera(inward);
   }
   function hover(event: PointerEvent) {
-    canvas.style.cursor = orders?.armed
+    canvas.style.cursor = orders?.armed || (aimArmed && aimFrame)
       ? 'crosshair'
       : !event.buttons && hitAt(event)
         ? 'pointer'
@@ -903,8 +929,8 @@ export function shipView(
   function stopEdge() {
     map?.edge();
   }
+  if (map || aimChart) canvas.addEventListener('contextmenu', command);
   if (map) {
-    canvas.addEventListener('contextmenu', command);
     canvas.addEventListener('pointerleave', stopEdge);
     canvas.addEventListener('pointerdown', stopEdge);
   }
@@ -915,6 +941,10 @@ export function shipView(
   return {
     map,
     reset,
+    // Let the next click on the fleet chart aim an order instead of selecting.
+    armAim(on: boolean) {
+      aimArmed = on;
+    },
     inspectShip(surface: HTMLCanvasElement, follow: (id: number) => void) {
       // Preserve a battle fit, including a detached top-down map.
       zoomControl.reset();
@@ -1568,14 +1598,16 @@ export function shipView(
       const shiftY = (locked || mooring?.angle ? 0 : 1 - proximity) * compose * Math.min(fh * 0.009, fw * 0.018);
       camera.zoom = 1;
       camera.near = watch || layers.exercise || layers.strike ? 0.001 : 0.02;
+      // The Admiral's scene shares the chart's centre. That is the middle of
+      // the canvas until a command sheet moves the chart clear of itself.
       camera.setViewOffset(
         w,
         h,
         locked
-          ? 0
+          ? w / 2 - (frame.offsetLeft + scope.offsetLeft + scope.clientWidth / 2)
           : w / 2 - frame.offsetLeft - fw / 2 - shiftX - blend * chartMix * (1 - detail) * (chartFrame?.ship.x ?? 0),
         locked
-          ? 0
+          ? h / 2 - (frame.offsetTop + scope.offsetTop + scope.clientHeight / 2)
           : h / 2 -
               frame.offsetTop -
               fh / 2 -
@@ -1891,6 +1923,7 @@ export function shipView(
       scope.style.opacity = String(vectors ? 1 : opacity);
       beacon.style.opacity = String(1 - smooth(Math.min(1, blend * 3)));
       hits = [];
+      aimFrame = undefined;
       const plot = engagement && framing && combat && blend < (locked ? 0.8 : 0.5);
       let layout: ReturnType<typeof battlePlacement> | undefined;
       const showFlag =
@@ -2034,6 +2067,7 @@ export function shipView(
           }
         }
         if (localAlpha > 0 && local && (navigationInk || tacticalInk)) {
+          if (localAlpha > 0.6 && local.resolved) aimFrame = local;
           hits = local.view.paint(ctx, overlays, (blocked) => {
             ctx.globalAlpha = localAlpha * ink.tactical;
             if (admiral && tacticalInk) orbitalRanges(ctx, local, s);
@@ -2046,6 +2080,7 @@ export function shipView(
                 ...ink,
                 orbitTrack: layers.orbitTrack,
                 battleOrbits: battle && tacticalInk && trackInk.forecast ? battleOrbits(battle) : undefined,
+                engaged: admiral && !!battle,
                 assist: layers.assist,
                 vectors: !!vectors,
                 reference: layers.reference,

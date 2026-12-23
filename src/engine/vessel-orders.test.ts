@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
+import { showDraft } from '../lib/vessel/draft';
 import { fleetBook } from '../lib/vessel/fleet-book';
 import type { Plan, Ring } from '../lib/vessel/orders';
 import { fleetPositions } from './capitals';
-import { orderPlan } from './vessel-orders';
+import { draftCourse, orderPlan } from './vessel-orders';
 import { charted } from './vessel-roster';
 
 // A flat Earth ring: 13,700 km out, in the x–y plane, turning with the yard.
@@ -34,7 +35,10 @@ function order(hull: string, plan: Parameters<typeof fleetBook.quote>[1], now: n
   return quote as Plan;
 }
 
-afterEach(() => fleetBook.clear());
+afterEach(() => {
+  fleetBook.clear();
+  showDraft();
+});
 
 describe('fleet placement with orders', () => {
   it('gives a hull between burns the way she will fly, not a circle', () => {
@@ -137,5 +141,57 @@ describe('fleet placement with orders', () => {
     const reset = fleetPositions(fresh, ringAt(0)).find((p) => p.ship.hull === 'vigil')!;
     expect(length(reset.offset)).toBeCloseTo(1.13 * radius, 6);
     expect(fleetBook.all()).toEqual([]);
+  });
+});
+
+describe('an order drafted at a Helm', () => {
+  const quoted = (hull: string, plan: Parameters<typeof fleetBook.quote>[1], now: number) => {
+    const quote = fleetBook.quote(hull, plan, now, measure, chart);
+    if (!quote.ok) throw new Error(quote.reason);
+    return quote as Plan;
+  };
+
+  it('draws the whole transfer before anything is flown', () => {
+    expect(draftCourse(sky(4000), ringAt(4000))).toBeUndefined();
+    const before = place('vigil', 4000);
+    const plan = quoted('vigil', { kind: 'orbit', radius: 1.6 }, 4000);
+    showDraft({ hull: 'vigil', plan });
+    const drawn = draftCourse(sky(4000), ringAt(4000))!;
+    expect(drawn.hull).toBe('vigil');
+    expect(drawn.meets).toBe(false);
+    // Both burns are still to make: the first under the ship, the second on the new circle.
+    expect(drawn.burns).toHaveLength(2);
+    for (let i = 0; i < 3; i++) {
+      expect(drawn.burns[0][i]).toBeCloseTo(before.offset[i], 5);
+      expect(drawn.path[0][i]).toBeCloseTo(before.offset[i], 5);
+      expect(drawn.path.at(-1)![i]).toBeCloseTo(drawn.burns[1][i], 5);
+    }
+    expect(length(drawn.burns[1])).toBeCloseTo(1.6 * radius, 5);
+    expect(length(drawn.orbit[0])).toBeCloseTo(1.6 * radius, 5);
+    expect(length(drawn.orbit[1])).toBeCloseTo(1.6 * radius, 5);
+    // A draft is a picture. The ship flies on as she was and has no order.
+    expect(place('vigil', 4000)).toEqual(before);
+    expect(place('vigil', (plan.depart + plan.arrive) / 2).live).toBeUndefined();
+    expect(orderPlan('vigil', sky(4000), ringAt(4000))).toBeUndefined();
+  });
+
+  it('ends a rendezvous draft where the other ship will be', () => {
+    const plan = quoted('wayfarer', { kind: 'rendezvous', target: 'karuzara' }, 100);
+    showDraft({ hull: 'wayfarer', plan });
+    const drawn = draftCourse(sky(100), ringAt(100))!;
+    expect(drawn.meets).toBe(true);
+    // The chart turns with the yard, so read both at the arrival it was drawn for.
+    const end = draftCourse(sky(plan.arrive - 1e-6), ringAt(plan.arrive - 1e-6))!.burns.at(-1)!;
+    const theirs = place('karuzara', plan.arrive).offset;
+    expect(length(end.map((x, i) => x - theirs[i]) as Vec3)).toBeLessThan(1);
+  });
+
+  it('goes when it is put away or its arrival has passed', () => {
+    const plan = quoted('vigil', { kind: 'orbit', radius: 1.6 }, 4000);
+    showDraft({ hull: 'vigil', plan });
+    expect(draftCourse(sky(plan.arrive + 1), ringAt(plan.arrive + 1))).toBeUndefined();
+    expect(draftCourse(sky(4000), ringAt(4000))).toBeDefined();
+    showDraft();
+    expect(draftCourse(sky(4000), ringAt(4000))).toBeUndefined();
   });
 });
