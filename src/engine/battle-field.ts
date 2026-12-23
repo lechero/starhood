@@ -4,6 +4,8 @@ import type { Propagator } from '../lib/flight/propagator';
 import type { DeckStatus } from './ship-ports';
 
 interface Primary {
+  id?: string;
+  pose?: import('three').Quaternion;
   name: string;
   radius: number;
   mu: number;
@@ -29,6 +31,8 @@ export function localField(status: DeckStatus, gravity: Propagator) {
     if (gradient > strongest) {
       strongest = gradient;
       primary = {
+        id: body.id,
+        pose: status.motion.pose.clone(),
         name: body.name,
         radius: body.radiusKm * 1000,
         mu,
@@ -73,6 +77,14 @@ export class BattleField {
     const base = mu / Math.max(radius, Math.hypot(x, y, z)) ** 3;
     const local = mu / Math.max(radius, Math.hypot(a, b, c)) ** 3;
     return [x * base - a * local, y * base - b * local, z * base - c * local];
+  }
+
+  // Split each gravity impulse around the drive step, sampling both
+  // endpoints of the reference orbit. Only propulsion spends delta-v.
+  kick(unit: { position: Vec3; velocity: Vec3 }, origin: Vec3, dt: number) {
+    if (!this.primary) return;
+    const tide = this.tide(unit.position, origin);
+    for (let i = 0; i < 3; i++) unit.velocity[i] += 0.5 * dt * tide[i];
   }
 
   // Preview an unpowered contact on a private copy of the orbit. At this

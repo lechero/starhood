@@ -1,3 +1,4 @@
+import type { OrbitTrack } from './orbit-track';
 import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, Vector3 } from 'three';
 import type { DeckStatus } from './ship-ports';
 import { motionAt } from './ship-speed';
@@ -35,19 +36,45 @@ export function vesselTrack() {
   const direction = new Vector3(),
     across = new Vector3(),
     normal = new Vector3();
+  const positions = geometry.getAttribute('position');
+  const offset = new Vector3();
+  const cameraRay = new Vector3();
+  let curved = false;
+  line.frustumCulled = false;
   line.matrixAutoUpdate = false;
   line.visible = false;
   return {
     line,
-    update(s: DeckStatus, amount: number, eye: Vector3) {
+    update(s: DeckStatus, amount: number, eye: Vector3, orbit?: OrbitTrack, at?: Vector3, scale = 1) {
       line.visible = false;
       if (amount <= 0) return;
-      direction.fromArray(motionAt(s, s.motion.trackFrame).velocity);
-      if (direction.lengthSq() < 1e-12) return;
-      direction.normalize();
-      across.crossVectors(eye, direction).normalize();
-      normal.crossVectors(direction, across);
-      line.matrix.makeBasis(direction, across, normal);
+      if (orbit && at && scale > 0) {
+        const span = eye.distanceTo(at) * 0.46;
+        orbit.local(1, direction).normalize();
+        across.crossVectors(cameraRay.subVectors(eye, at), direction).normalize();
+        for (let i = 0; i < positions.count; i++) {
+          orbit.local((vertices[i * 3] * span) / scale, offset).multiplyScalar(scale);
+          offset.addScaledVector(across, vertices[i * 3 + 1] * span);
+          positions.setXYZ(i, offset.x, offset.y, offset.z);
+        }
+        positions.needsUpdate = true;
+        line.matrix.makeTranslation(at);
+        line.material.color.setRGB(2.7, 0.65, 1);
+        curved = true;
+      } else {
+        if (curved) {
+          geometry.getAttribute('position').array.set(vertices);
+          positions.needsUpdate = true;
+          line.material.color.setRGB(1, 1, 1);
+          curved = false;
+        }
+        direction.fromArray(motionAt(s, s.motion.trackFrame).velocity);
+        if (direction.lengthSq() < 1e-12) return;
+        direction.normalize();
+        across.crossVectors(eye, direction).normalize();
+        normal.crossVectors(direction, across);
+        line.matrix.identity().makeBasis(direction, across, normal);
+      }
       line.matrixWorldNeedsUpdate = true;
       line.material.opacity = amount;
       line.visible = true;
