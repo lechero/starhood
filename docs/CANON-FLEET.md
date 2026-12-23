@@ -29,6 +29,8 @@ Avendahl’s sheet is titled *Takaran Capitol Ship*. It does not label her ends.
 - The scout has no weapons range because its sheet shows no guns.
 - Defender and Intrepid stand for the two builds on one sheet: BV-01 and BV-02, then BV-03 to BV-06.
 
+The rest of the Jung fleet, sixteen ships and two small craft of our own design, is in [JUNG-FLEET.md](JUNG-FLEET.md).
+
 ## The Jung fighter
 
 The Jung fighter follows the author’s [five-view development drawing](https://frontierssaga.com/wp-content/uploads/2014/03/Development-Drawing-for-Website-Jung-Fighter-03-15-14.jpg). Open **/ship → Tactical** while Aurora is at Earth, tap a ship, then pick **Jung fighter** from the list. It is also under **Small craft** in the encyclopedia. It is a hostile type shown for recognition, so it has no **Equip on Aurora** button. **Lineup** sets it beside Aurora’s own fighters.

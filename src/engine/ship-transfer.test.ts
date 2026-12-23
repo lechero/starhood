@@ -1,3 +1,4 @@
+import { capitals, fleetKey } from './capitals';
 import { Quaternion, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { sol } from '../data/sol';
@@ -76,18 +77,7 @@ it('keeps station and capital inspections on Tactical and transfer targets on Na
       .filter((c) => c.kind === 'ship')
       .map((c) => c.id)
       .sort(),
-  ).toEqual([
-    'fleet/avendahl',
-    'fleet/battleship',
-    'fleet/cruiser',
-    'fleet/defender',
-    'fleet/intrepid',
-    'fleet/karuzara',
-    'fleet/scout',
-    'fleet/ton-emora',
-    'fleet/vigil',
-    'fleet/wayfarer',
-  ]);
+  ).toEqual(capitals.map(fleetKey).sort());
   const system = localFrame(s, 600, 600, 2, 0, 'earth');
   const transfer = localFrame(s, 600, 600, NAV_LIMIT, 0, 'earth');
   expect(system.planets.find((p) => p.body.id === 'moon')!.visible).toBe(true);

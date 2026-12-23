@@ -18,6 +18,7 @@ import {
   fleetFor,
   fighters,
   isFighter,
+  isHostile,
   type OrbitalContact,
   type Detail,
 } from '~/engine/capitals';
@@ -163,7 +164,7 @@ export function StationInspector(props: {
   // A hostile type is shown for recognition only. It has no wing to fit.
   const flown = () => {
     const id = aircraft();
-    return id === 'jung' ? undefined : id;
+    return id && isHostile(id) ? undefined : id;
   };
   const base = () => capital()?.hull === 'karuzara';
   const battery = createMemo(() => {
@@ -669,7 +670,7 @@ export function StationInspector(props: {
                     </Show>
                   </div>
                 </Show>
-                <Show when={aircraft() === 'jung' && detail() !== 'Scale'}>
+                <Show when={aircraft() && isHostile(aircraft()!) && detail() !== 'Scale'}>
                   <p class="ai-scale">Hostile type · shown for recognition</p>
                 </Show>
                 <Show when={flown()}>

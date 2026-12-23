@@ -1,15 +1,18 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import type { Fighter, Hull } from './capitals';
 import { TAU } from '../lib/astro/constants';
+import { isJung, jungWeapons, type JungArmed, type JungCraft, type JungHull } from './jung-fleet';
+import { jungMuzzles } from './jung/hulls';
 
-// The base has no range, and the scouts fly unarmed.
-export type ArmedHull = Exclude<Hull, 'karuzara' | 'scout'>;
-export const isArmed = (h: Hull): h is ArmedHull => h !== 'karuzara' && h !== 'scout';
+// The base has no range, and the scouts fly unarmed. So do three Jung hulls.
+export type ArmedHull = Exclude<Hull, 'karuzara' | 'scout' | Exclude<JungHull, JungArmed>>;
+export const isArmed = (h: Hull): h is ArmedHull =>
+  h !== 'karuzara' && h !== 'scout' && (!isJung(h) || h in jungWeapons);
 export type Bolt = 'rail' | 'plasma' | 'pulse';
 export const armCount = 8;
 const flanks = [-1, 1];
 const pair = (x: number, y: number, z: number, spacing: number): Vec3[] => flanks.map((s) => [x, y + s * spacing, z]);
-export const fighterGuns: Record<Fighter, Vec3[]> = {
+export const fighterGuns: Record<Exclude<Fighter, JungCraft>, Vec3[]> = {
   eagle: pair(2.24, 0, 0.03, 1.72),
   corinari: pair(3.37, 0, 0.08, 4),
   takaran: pair(2.51, 0, -0.04, 1.72),
@@ -69,7 +72,11 @@ type Profile = {
 };
 // Time and distance are presentation units for the inspector. Independent
 // cadences make a paired plasma volley read differently from a rail ripple.
+const rails = Object.fromEntries(
+  Object.entries(jungWeapons).map(([hull, weapon]) => [hull, { ...weapon, bolt: 'rail' }]),
+) as Record<JungArmed, Profile>;
 export const arsenal: Record<ArmedHull, Profile> = {
+  ...rails,
   eagle: {
     name: 'Twin railguns',
     bolt: 'rail',
@@ -222,7 +229,10 @@ export function portsFor(hull: ArmedHull) {
       platformRails.map((muzzle, i) => ({ muzzle, angle: (arm * TAU) / armCount, order: arm + i * 0.43 })),
     ).flat();
   let points: Vec3[];
-  if (hull === 'avendahl') {
+  // Jung muzzles are closed barrel tips, so each shot starts just ahead of one.
+  if (isJung(hull)) {
+    points = jungMuzzles(hull).map(([x, y, z]) => [x + 0.2, y, z]);
+  } else if (hull === 'avendahl') {
     points = citadelGuns.slice(0, 2).flatMap(([x, y, z]) => pair(x + citadelReach, y, z, citadelSpacing));
   } else if (hull === 'battleship') {
     points = bastionGuns.slice(0, 6).flatMap(([x, y, z]) => pair(x + bastionReach, y, z, bastionSpacing));
