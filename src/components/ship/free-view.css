@@ -70,6 +70,34 @@
   .sd-free button {min-height:44px; padding-inline:7px;}
 }
 
+.sd-free-tools .sd-free-take {margin-left:7px; color:var(--cyan);}
+.sd-free[data-pilot] .sd-free-surface {cursor:crosshair;}
+
+/* The pilot's instruments sit under the return button, clear of the fighter in the middle. */
+.sd-pilot {
+  position:absolute; left:max(var(--pad),env(safe-area-inset-left)); top:calc(max(var(--pad),env(safe-area-inset-top)) + 54px);
+  width:236px; padding:11px 12px 12px; display:grid; gap:9px;
+  border:1px solid #86d4ff47; border-radius:12px;
+  background:linear-gradient(180deg,#0d2134ed,#07111df2);
+  box-shadow:0 6px 25px #0005; backdrop-filter:blur(16px); color:#c6def2;
+}
+.sd-pilot header small {display:block; font:550 10px var(--font-mono); letter-spacing:.08em; text-transform:uppercase; color:var(--cyan);}
+.sd-pilot header strong {font-size:17px;}
+.sd-pilot dl {display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; margin:0;}
+.sd-pilot dt {font:550 10px var(--font-mono); letter-spacing:.08em; text-transform:uppercase; color:#8fa9c2;}
+.sd-pilot dd {margin:0; font:500 15px var(--font-mono); font-variant-numeric:tabular-nums; white-space:nowrap;}
+.sd-pilot [data-low] dd {color:#ffb37a;}
+.sd-pilot p {margin:0; font:500 11px var(--font-sans); color:#8fa9c2;}
+.sd-pilot ul {list-style:none; margin:0; padding:8px 0 0; display:grid; gap:4px; border-top:1px solid #86d4ff26; font:500 12px var(--font-sans);}
+.sd-pilot li {display:flex; align-items:center; gap:8px;}
+.sd-pilot li span {display:flex; gap:2px; min-width:86px;}
+.sd-pilot kbd {min-width:18px; padding:1px 4px; text-align:center; font:11px var(--font-mono); border:1px solid var(--line); border-radius:4px;}
+.sd-free .sd-pilot button {width:100%; border:1px solid #86d4ff47; border-radius:8px; color:var(--cyan);}
+@media (pointer:coarse), (max-width:560px), (max-height:520px) {
+  .sd-pilot ul, .sd-pilot p {display:none;}
+  .sd-pilot {width:200px;}
+}
+
 /* The watch controls float clear of the command HUD and the hull. */
 .sd-free-follow, .sd-free-clock {
   position:absolute; top:max(var(--pad),env(safe-area-inset-top));
