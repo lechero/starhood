@@ -74,8 +74,10 @@ export interface VesselDeck {
   setRate: (rate: number) => void;
   // A course preview is on screen, whether or not it has been scrubbed.
   previewing: () => boolean;
-  // Open the chart of the fleet's orbits. The deck returns to Aurora for it.
+  // Open the chart of the fleet's orbits. The hull in hand stays in hand.
   chart: () => void;
+  // Whether the deck shows that chart rather than a hull up close.
+  charting: () => boolean;
   // Leave the clock at this pace, held or not, and save it at once.
   handBack: (rate: number, held: boolean) => void;
   refresh: () => void;
@@ -768,6 +770,13 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     settle();
     if (book.cancel(hull, now())) props.deck.refresh();
   }
+  // Her order on the chart of the whole orbit, or the hull herself again.
+  function watch() {
+    if (!props.deck.charting()) return props.deck.chart();
+    const ship = selected().capital;
+    if (ship) props.deck.follow(ship);
+    else props.deck.flagship();
+  }
   // One button runs the clock to her next burn and stops it on the way.
   function chase(order: Standing) {
     if (running()) endRun();
@@ -940,15 +949,17 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                   </Show>
                   <button
                     class="vc-order"
-                    title="Every order in flight on the chart of Earth orbit. Select a hull there to command her"
+                    title="Every order in flight on the chart of Earth orbit. The vessel in hand stays in hand"
                     onClick={() => {
                       close();
-                      props.deck.chart();
+                      watch();
                     }}
                   >
-                    <Glyph name="orbit" size={16} />
-                    <span>Fleet chart</span>
-                    <em>{nextBurn() ? 'Orders in flight' : 'Earth orbit'}</em>
+                    <Glyph name={props.deck.charting() ? 'focus' : 'orbit'} size={16} />
+                    <span>{props.deck.charting() ? 'See ' + selected().name + ' up close' : 'Fleet chart'}</span>
+                    <em>
+                      {props.deck.charting() ? 'Leave the chart' : nextBurn() ? 'Orders in flight' : 'Earth orbit'}
+                    </em>
                   </button>
                   <Show
                     when={log().length}
@@ -1251,6 +1262,15 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                               </button>
                             </Show>
                           </Show>
+                          <button
+                            class="vc-order"
+                            title="Her way there among the rest of the fleet, or the hull herself up close"
+                            onClick={watch}
+                          >
+                            <Glyph name={props.deck.charting() ? 'focus' : 'orbit'} size={16} />
+                            <span>{props.deck.charting() ? 'See her up close' : 'Watch on the fleet chart'}</span>
+                            <em>{props.deck.charting() ? selected().name : 'Earth orbit'}</em>
+                          </button>
                         </div>
                       )}
                     </Show>
