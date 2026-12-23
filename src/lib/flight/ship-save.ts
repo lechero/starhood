@@ -16,6 +16,7 @@ import { terminalTime } from './terminal';
 import { shipRates, shipStep } from './ship-playback';
 import { advanceCourse } from './playback';
 import { FlightSimulation } from './simulation';
+import { passageCourse } from './passage';
 
 const finite = v.pipe(v.number(), v.finite());
 const seconds = v.pipe(finite, v.minValue(0), v.maxValue(1e11));
@@ -53,6 +54,41 @@ const transfer = v.pipe(
   ),
 );
 
+// A flight between two orbits of one world, as the things it is solved
+// again from: where she was, when she lit the drive and where each leg ends.
+const name = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
+const passage = v.pipe(
+  v.object({
+    to: name,
+    name,
+    world: site,
+    drive: v.picklist(DRIVE_SETTINGS),
+    // The station she docks at. Without one she holds the orbit she arrives on.
+    slot: v.optional(v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(7))),
+    separation: v.optional(v.pipe(finite, v.minValue(0), v.maxValue(1000))),
+    legs: v.pipe(
+      v.array(
+        v.object({
+          from: point,
+          startFuel: v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY)),
+          departure: seconds,
+          end: point,
+        }),
+      ),
+      v.minLength(1),
+      v.maxLength(4),
+    ),
+  }),
+  v.check((p) =>
+    p.legs.every(
+      (leg, i) =>
+        leg.from.elapsed <= leg.departure &&
+        leg.departure < leg.end.elapsed &&
+        (!i || leg.from.elapsed === p.legs[i - 1].end.elapsed),
+    ),
+  ),
+);
+
 const schema = v.pipe(
   v.object({
     version: v.literal(1),
@@ -77,18 +113,27 @@ const schema = v.pipe(
     orbit: v.optional(v.boolean()),
     refueled: v.boolean(),
     course: v.nullable(transfer),
+    passage: v.optional(passage),
     draft: v.nullable(v.object(settings)),
   }),
   v.check(
     (s) =>
       !(s.freight && s.fleet) &&
       (!s.fleet || account(s.fleet, s.mining ?? {}).balance >= 0) &&
+      // The shuttles fly from a berth. She is at one only once she has docked.
+      (!s.passage ||
+        (s.passage.slot !== undefined && s.elapsed >= s.passage.legs.at(-1)!.end.elapsed) ||
+        (!s.fleet?.shuttles.some(away) && (!s.freight || !away(s.freight)))) &&
       (!s.course ||
         s.elapsed >= s.course.arrival ||
         (!s.fleet?.shuttles.some(away) && (!s.freight || !away(s.freight)))),
   ),
   v.check((s) =>
-    s.course
+    s.passage
+      ? !s.course &&
+        s.elapsed >= s.passage.legs[0].from.elapsed &&
+        (!s.refueled || (s.passage.slot !== undefined && s.elapsed >= s.passage.legs.at(-1)!.end.elapsed))
+      : s.course
       ? s.draft === null &&
         s.elapsed >= s.course.wait[0].elapsed &&
         (s.orbit ? s.elapsed >= s.course.arrival : s.elapsed <= s.course.arrival) &&
@@ -128,6 +173,24 @@ function pack(course: Course) {
   };
 }
 
+const fix = ({ elapsed, position, velocity }: v.InferOutput<typeof point>) => ({ elapsed, position, velocity });
+function packPassage(legs: Course[]) {
+  const last = legs.at(-1)!;
+  return {
+    ...last.passage!,
+    world: last.target,
+    drive: last.drive,
+    slot: last.intercept ? undefined : last.slot,
+    separation: last.intercept?.separation,
+    legs: legs.map((c) => ({
+      from: fix(c.samples[0]),
+      startFuel: c.startFuel,
+      departure: c.departure,
+      end: fix(c.samples.at(-1)!),
+    })),
+  };
+}
+
 export function saveShip(
   ship: FlightSimulation,
   settings: { target: string; drive: number; longCoast: boolean; planning?: boolean },
@@ -141,6 +204,11 @@ export function saveShip(
 ) {
   const { target, drive, longCoast } = settings;
   const { elapsed, rate, paused } = ship.clock;
+  const legs = ship.route.map((leg) => leg.course);
+  const passage = legs[0]?.passage ? packPassage(legs) : undefined;
+  // The helm keeps its last destination through a passage. The world she
+  // circles is none.
+  const draft = { target: passage && target === passage.world ? (target === 'earth' ? 'moon' : 'earth') : target, drive, longCoast };
   return JSON.stringify({
     version: 1,
     docks,
@@ -158,8 +226,9 @@ export function saveShip(
       : !paused || settings.planning === false,
     paused,
     refueled: ship.phase === 'arrived' && ship.fuel === TANK_CAPACITY,
-    course: ship.course && pack(ship.course),
-    draft: ship.course ? null : { target, drive, longCoast },
+    course: passage ? null : ship.course && pack(ship.course),
+    passage,
+    draft: ship.course && !passage ? null : draft,
   });
 }
 
@@ -177,7 +246,9 @@ export function catchUpShip(ship: FlightSimulation, seconds: number, cinematic =
     ? Math.min(course.arrival, clock.elapsed + clock.rate * seconds)
     : advanceCourse(course, clock.elapsed, shipStep(course, clock.elapsed, seconds, cinematic));
   ship.sync();
-  clock.paused = clock.elapsed >= course.arrival;
+  // A passage runs on: its next leg follows at once, and at its end she
+  // keeps company or rides her berth round.
+  clock.paused = clock.elapsed >= course.arrival && !course.passage;
 }
 
 export function restoreShip(save: ShipSave, nowMs: number) {
@@ -186,6 +257,36 @@ export function restoreShip(save: ShipSave, nowMs: number) {
   ship.clock.elapsed = save.elapsed;
   ship.clock.rate = save.rate;
   ship.clock.paused = save.paused;
+  const p = save.passage;
+  if (p) {
+    const body = ship.gravity.layout.indexOf(p.world);
+    const solver = new Propagator(livingSol, save.epoch);
+    ship.route = p.legs.map((leg, i) => {
+      // Every leg but the last ends on a hold, where she turns for the next.
+      const holds = i < p.legs.length - 1 || p.slot === undefined;
+      const course = passageCourse(
+        solver,
+        {
+          to: p.to,
+          name: p.name,
+          body,
+          start: { ...leg.from, impact: null },
+          drive: p.drive,
+          fuel: leg.startFuel,
+          slot: holds ? undefined : p.slot,
+          separation: i < p.legs.length - 1 ? 0 : p.separation,
+        },
+        leg.departure,
+        { ...leg.end, impact: null },
+      );
+      if (typeof course === 'string') throw new Error('The saved passage no longer solves.');
+      return { course, refuel: false };
+    });
+    ship.sync();
+    if (save.refueled) ship.refuel();
+    catchUpShip(ship, (nowMs - save.atMs) / 1000, save.cinematic);
+    return ship;
+  }
   if (!c) {
     ship.sync();
     catchUpShip(ship, (nowMs - save.atMs) / 1000);

@@ -192,6 +192,25 @@ On a wide window the chart stands clear of the column, so nothing is aimed under
 
 The usual way to move a ship: select her on the board, right-click where she should go, read the quote and the white draft on the chart, and **Give order**. Then **Run to her burn** and watch her fly it.
 
+### Flying Aurora to a ship or a station on `/admiral`
+
+Aurora can fly to any ship round Earth and to any numbered station of the Meridian ring, and you can point at where.
+
+- **From the chart.** With Aurora in hand, right-click a ship or a numbered station. Helm opens with a **Fly to** card.
+- **From a ship’s card.** Take another vessel in hand and choose **Fly Aurora to her** under her status line. The chart stays as it is.
+
+The card quotes the flight before she moves: when the burn starts, what it burns in km/s and in kg of fuel, and when she is there. **Fly to *name*** commits it and **Put the flight away** drops it. The quote is taken again every few seconds while the card is open, since both ships keep moving. The card says why when there is no flight: she is already under way, her shuttles are out, the tank cannot pay for it, or the ship named is in the middle of a burn of her own.
+
+The flight is powered all the way, at up to 1 G: a burn, a turn, and a burn to stop. Earth is in the way of about half of all runs. Then the card reads **2 legs round Earth** (up to four), and she flies round in straight runs with a short stop to turn between them. A later start is the other answer, and the card then gives the wait and reads **Earth is in the way until then**.
+
+Under way her status reads **Bound for *name*** with the phase and the time left. On the chart a cyan dashed line is her course, an amber diamond marks where the leg ends (**Turn**, **Meet *name*** or **Dock fix**), and a dotted amber arc is the way her target still has to come, ringed where the target is now. **Pause** and the time scale work as on any flight.
+
+At a station she docks: the berth, **Refuel** and **Plot next course** are there as after any arrival. At a ship she takes station astern of her on the same orbit, three of that ship’s lengths back and never nearer than 5 km, and stays. Her status reads **Astern of *name*** and **In company with *name* · *n* km astern**, and the console gives the orbit she now holds. She has no berth there, so freight and the dock wait for a station. If the ship is ordered away, Aurora holds the orbit alone. From either place she can be sent on to another ship or station, or plot a course to another world.
+
+A flight under way, and company kept with a ship, survive a reload. The save holds each leg’s start, departure and end, and the planner solves the same legs again on the way back in.
+
+`src/lib/flight/passage.ts` plans it. `sketch` judges a run from its two burns alone, without touching the ephemeris: the thrust it needs and how near the world it passes. `planPassage` searches flight lengths from ten minutes to two hours with it, confirms the first that fits with the real solver (`interceptArcs`), and otherwise steps back round the target’s own circle or waits on hers, whichever arrives first. `ShipSession.quotePassage` and `flyTo` name the target (`fleet/<hull>` or `station/<host>/<slot>`), `FlightSimulation.embark` flies the legs, and `ship-save.ts` keeps them. `ship-passage.test.ts` flies every case through the deck’s own clock.
+
 ### Fleet orders on `/admiral`
 
 Open **Orders** on the bridge to assemble Aurora and Vigil without starting a fight. The panel shows all deployed fighters and Petrels. Launch more with **Fighter** or **Shuttle**. Use the crosshair next to a unit to follow it. Closing the panel keeps the formation flying. **Fleet** pauses or resumes the shared clock, including the voyage. Choose **Stand down** once the wing is aboard to end local manoeuvres and restore the voyage clock. Local orders use the orbital frame around your current route and leave the plotted voyage intact.

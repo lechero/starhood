@@ -617,6 +617,25 @@ export function drawLocal(
       arrivalLabel = arrival;
     }
   }
+  // A passage to a ship ends on a place that goes round the world with her.
+  // Show the way that place still has to come, as a target's track is shown,
+  // and ring where it is now: the ship she is flying to.
+  const meet = s.route.at(-1)?.course;
+  if (route && c?.passage && meet?.intercept && meet.passage?.to === c.passage.to && meet.target === id) {
+    const { radial, tangent, rate } = meet.intercept;
+    const back = Math.max(-TAU, rate * (s.state.elapsed - meet.arrival));
+    const wake = Array.from({ length: 49 }, (_, i) => {
+      const a = back * (1 - i / 48);
+      return radial.map((x, j) => x * Math.cos(a) + tangent[j] * Math.sin(a)) as Vec3;
+    });
+    path(wake, '#ffca80ba', 1.5, [2, 4]);
+    const now = project(wake[0]);
+    if (inView(now)) {
+      ctx.setLineDash([3, 3]);
+      arc(now, 11, amber);
+      ctx.setLineDash([]);
+    }
+  }
   const berth = id === s.local?.port.id;
   const trail = berth && layers.tracks ? berthTrail(s) : [];
   if (resolved) {
@@ -808,7 +827,9 @@ export function drawLocal(
       ctx.lineWidth = 2;
       ctx.strokeRect(-6, -6, 12, 12);
       ctx.restore();
-      label(arrival, 'Dock fix', amber, 12);
+      // A leg that ends on a hold ends at no dock: on a turn, or on the ship.
+      const last = s.legIndex >= s.route.length - 1;
+      label(arrival, c?.passage && c.intercept ? (last ? 'Meet ' + c.passage.name : 'Turn') : 'Dock fix', amber, 12);
     }
     for (const p of ports.sort((a, b) => Number(b.slot === active?.slot) - Number(a.slot === active?.slot))) {
       const name = p.port.name;

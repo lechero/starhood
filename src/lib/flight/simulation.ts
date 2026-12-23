@@ -3,8 +3,8 @@ import type { Body, StarSystem } from '../astro/types';
 import { advanceCourse } from './playback';
 import { holdAt } from './intercept';
 import { Attitude } from './attitude';
-import { afterStop, changeRefuel, legIndexAt, matchesDeparture, onwardOrder, type Leg } from './route';
-import { TANK_CAPACITY, fuelAt } from './fuel';
+import { afterStop, changeRefuel, legIndexAt, matchesDeparture, onwardOrder, reserve, type Leg } from './route';
+import { TANK_CAPACITY, availableDeltaV, fuelAt } from './fuel';
 import { thrustAt } from './terminal';
 import { coursePose } from './steering';
 import { G, launchable } from './controls';
@@ -260,6 +260,35 @@ export class FlightSimulation {
     this.route = [{ course, refuel: false }];
     this.clock.paused = hold;
     orient(this.attitude, course, this.state.elapsed);
+    return true;
+  }
+
+  /** Fly a passage planned from where she is now, in one leg or more. It
+   * leaves her berth, so the route she arrived on is done with. The clock
+   * may be running. */
+  embark(legs: readonly Course[]) {
+    const { elapsed } = this.state;
+    if (!legs.length || (this.course && this.phase !== 'arrived')) return false;
+    let from: Pick<State, 'position' | 'velocity' | 'elapsed'> = this.state;
+    let fuel = this.fuel;
+    for (const course of legs) {
+      const start = course.samples[0];
+      if (
+        !course.passage ||
+        course.origin !== this.reference.id ||
+        course.target !== this.reference.id ||
+        start.elapsed !== from.elapsed ||
+        course.startFuel !== fuel ||
+        course.deltaV > availableDeltaV(fuel) ||
+        !start.position.every((value, i) => value === from.position[i] && start.velocity[i] === from.velocity[i])
+      )
+        return false;
+      from = course.samples.at(-1)!;
+      fuel = reserve(course);
+    }
+    this.route = legs.map((course) => ({ course, refuel: false }));
+    this.clock.paused = false;
+    orient(this.attitude, legs[0], elapsed);
     return true;
   }
 

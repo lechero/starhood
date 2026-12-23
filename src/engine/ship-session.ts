@@ -27,7 +27,15 @@ import {
   type Jobs,
   type Offer,
 } from '../lib/flight/ship-jobs';
-import { OrbitalPorts, orbitalPort, type Port } from './ship-ports';
+import { OrbitalPorts, orbitalPort, type Passage, type Port } from './ship-ports';
+import { fleetKey, fleetPositions } from './capitals';
+import { TAU } from '../lib/astro/constants';
+import type { Vec3 } from '../lib/astro/kepler';
+import { norm, stationAt, type Course } from '../lib/flight/navigation';
+import { planPassage, type PassageOrder } from '../lib/flight/passage';
+import type { State } from '../lib/flight/propagator';
+import { Propagator, subtract } from '../lib/flight/propagator';
+import { reserve } from '../lib/flight/route';
 import { facilitiesFor, facilityKey } from './facilities';
 import { assignedDock, canReserve, dockingOptions } from './docking';
 import type { Berth, DockAssignments } from '../lib/flight/ship-docking';
@@ -35,6 +43,29 @@ import { initialGrid, type Grid } from '../lib/flight/aurora/grid';
 import { Navigation } from './guidance';
 
 export type ShipStatus = ReturnType<Navigation['snapshot']>;
+
+// How far astern of a ship Aurora arrives to keep company with her, in km,
+// and in the ship's own lengths where she is a big one.
+const COMPANY_KM = 5;
+const COMPANY_LENGTHS = 3;
+// Past this she has lost the ship she was keeping company with.
+const COMPANY_LOST_KM = 60;
+
+// What a flight to a ship or a station would take, or why she cannot fly it:
+// the wait on her orbit for a clear run, the time to get there from now, what
+// it burns, and whether she goes round the world in two legs.
+export type PassageQuote =
+  | {
+      ok: true;
+      to: string;
+      name: string;
+      legs: Course[];
+      wait: number;
+      seconds: number;
+      deltaV: number;
+      fuel: number;
+    }
+  | { ok: false; to: string; name?: string; reason: string };
 
 /** A single ship and a single clock. Guidance owns the worker, the frozen
  * departure and the separate preview ephemeris, just as on the fleet deck. */
@@ -69,8 +100,116 @@ export class ShipSession {
     }
   }
 
+  // A separate cursor for looking ahead. The flight's own stays on the clock.
+  private lookahead?: Propagator;
+
+  // The ship Aurora flew to and now holds station on, by chart key and name.
+  get company() {
+    return (!this.ship.course && this.ship.route.at(-1)?.course.passage) || undefined;
+  }
+
+  // Where a contact on the chart will be, and the order to fly there, or
+  // why Aurora cannot. A ship is met astern on her own circle. A station of
+  // the ring is docked at.
+  private passageTo(to: string): { order: PassageOrder; target: State; gravity: Propagator } | string {
+    const { ship } = this;
+    const host = ship.reference.id;
+    if (ship.course && ship.phase !== 'arrived') return 'Aurora is under way. Wait for her to arrive';
+    if (this.fleet.shuttles.some(away)) return 'Recover the cargo shuttles first';
+    const gravity = (this.lookahead ??= new Propagator(livingSol, ship.epoch));
+    const body = gravity.layout.indexOf(host);
+    const start = ship.state;
+    const order = { to, body, start, drive: this.nav.drive, fuel: ship.fuel };
+    const [kind, world, slot] = to.split('/');
+    if (kind === 'station' && world === host && /^[0-7]$/.test(slot ?? '')) {
+      const berth = Number(slot);
+      const name = orbitalPort(host, berth).name;
+      if (ship.phase === 'arrived' && ship.course?.slot === berth) return 'Aurora is docked at ' + name;
+      return {
+        gravity,
+        order: { ...order, name, slot: berth },
+        target: stationAt(gravity, host, start.elapsed, start.position, berth).state,
+      };
+    }
+    const ring = kind === 'fleet' ? this.ports.ringAt(host, start.elapsed, start.position) : undefined;
+    const contact = ring && fleetPositions({ state: start, jd: ship.jd }, ring).find((p) => fleetKey(p.ship) === to);
+    if (!contact) return 'Aurora can fly to a ship or a station of ' + ship.reference.name;
+    const { name, span } = contact.ship;
+    if (contact.live) return name + ' is between burns. Fly to her once she has settled';
+    if (this.company?.to === to && this.rangeTo(to) < COMPANY_LOST_KM) return 'Aurora already keeps company with ' + name;
+    // The place astern of her on her own circle, as it is now.
+    const { offset, tangent, period } = contact;
+    const rate = TAU / period;
+    const separation = Math.max(COMPANY_KM, (COMPANY_LENGTHS * span) / 1000);
+    const lag = separation / norm(offset),
+      c = Math.cos(lag),
+      s = -Math.sin(lag);
+    return {
+      gravity,
+      order: { ...order, name, separation },
+      target: {
+        elapsed: start.elapsed,
+        impact: null,
+        position: ring.position.map((x, i) => x + offset[i] * c + tangent[i] * s) as Vec3,
+        velocity: ring.velocity.map((v, i) => v + rate * (tangent[i] * c - offset[i] * s)) as Vec3,
+      },
+    };
+  }
+
+  // How far a ship on the chart is from Aurora now, in km.
+  private rangeTo(to: string) {
+    const { state, reference, jd } = this.ship;
+    const ring = this.ports.ringAt(reference.id, state.elapsed, state.position);
+    const contact = fleetPositions({ state, jd }, ring).find((p) => fleetKey(p.ship) === to);
+    if (!contact) return Infinity;
+    return norm(subtract(contact.offset.map((x, i) => x + ring.position[i]) as Vec3, state.position));
+  }
+
+  quotePassage(to: string): PassageQuote {
+    const plan = this.passageTo(to);
+    if (typeof plan === 'string') return { ok: false, to, reason: plan };
+    const { name } = plan.order;
+    const result = planPassage(plan.gravity, plan.order, plan.target);
+    if ('error' in result) return { ok: false, to, name, reason: result.error.replace(/\.$/, '') };
+    const { legs } = result;
+    const now = legs[0].samples[0].elapsed;
+    return {
+      ok: true,
+      to,
+      name,
+      legs,
+      wait: legs[0].departure - now,
+      seconds: legs.at(-1)!.arrival - now,
+      deltaV: legs.reduce((sum, leg) => sum + leg.deltaV, 0),
+      fuel: legs[0].startFuel - reserve(legs.at(-1)!),
+    };
+  }
+
+  // Fly there now. The course is solved from this instant, so the clock
+  // need not be held, and a course plotted elsewhere is dropped.
+  flyTo(to: string): PassageQuote {
+    const quote = this.quotePassage(to);
+    if (!quote.ok) return quote;
+    if (this.nav.planning) this.nav.discard();
+    if (this.ship.embark(quote.legs)) return quote;
+    return { ok: false, to, name: quote.name, reason: 'The helm did not take the course. Try again' };
+  }
+
+  // Her flight to a ship or a station, or the ship she keeps company with.
+  private passage(): Passage | undefined {
+    const { course, phase } = this.ship;
+    const last = this.ship.route.at(-1)?.course;
+    if (course?.passage && last && (phase !== 'arrived' || course !== last))
+      return { ...course.passage, state: 'underway', departure: course.departure, arrival: last.arrival };
+    const company = this.company;
+    if (!company) return;
+    const range = this.rangeTo(company.to);
+    // A ship that has gone on under orders leaves her holding the orbit alone.
+    return range < COMPANY_LOST_KM ? { ...company, state: 'keeping', range } : undefined;
+  }
+
   get berth() {
-    if (this.ship.phase === 'parked') return orbitalPort('earth', null);
+    if (this.ship.phase === 'parked') return this.company ? undefined : orbitalPort('earth', null);
     if (this.ship.phase === 'arrived' && this.ship.course)
       return orbitalPort(this.ship.reference.id, this.ship.course.slot);
   }
@@ -125,6 +264,8 @@ export class ShipSession {
 
   dispatchFreight(order: Request | TradeRoute, id: Petrel = 0) {
     if (this.ship.phase !== 'parked' && this.ship.phase !== 'arrived') return false;
+    // In company with a ship she is at no berth for a shuttle to fly from.
+    if (this.company) return false;
     const next =
       'mode' in order
         ? startRoute(this.fleet, id, order, this.mining, this.ship.clock.elapsed)
@@ -181,6 +322,7 @@ export class ShipSession {
         reserved: this.reservedRig(site.id),
       },
       ...this.ports.snapshot(this.nav.snapshot(), (port) => assignedDock(port, this.docks)),
+      passage: this.passage(),
       effectiveRate: this.effectiveRate,
       previewRate: this.previewRate,
     };
@@ -188,7 +330,10 @@ export class ShipSession {
 
   plot() {
     const { nav, ship } = this;
-    const target = ship.phase === 'arrived' ? (ship.reference.id === 'earth' ? 'moon' : 'earth') : nav.target;
+    // Docked, and on a passage round a world, the helm's last target is that
+    // world itself. Offer the nearest other one.
+    const here = ship.phase === 'arrived' || !!ship.course?.passage;
+    const target = here ? (ship.reference.id === 'earth' ? 'moon' : 'earth') : nav.target;
     nav.plan(target, nav.drive, nav.longCoast);
   }
 

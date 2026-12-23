@@ -917,8 +917,21 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       pending: all.pending.filter((body) => beltSite(body.id)),
     };
   });
+  // Her flight to a ship or a station of the world she circles, while it lasts.
+  const underway = () => (!s().planning && s().passage?.state === 'underway' ? s().passage : undefined);
+  // The circle she holds about a world, from how she moves: her berth's
+  // ring where she has one, and her own orbit in company with a ship.
+  const circled = () => {
+    const ring = s().orbit;
+    if (!ring) return;
+    const radius = Math.hypot(...s().state.position.map((x, i) => x - ring.position[i]));
+    const speed = Math.hypot(...s().state.velocity.map((v, i) => v - ring.velocity[i]));
+    return { host: ring.host, radius, speed, period: (2 * Math.PI * radius) / speed };
+  };
   const station = () => {
-    const { course, destination, drive } = s();
+    const { course, destination, drive, meeting } = s();
+    if (underway() && meeting)
+      return formatDistance(meeting.range / AU_KM) + ' to ' + (s().legIndex < s().route.length - 1 ? 'the turn' : 'her station');
     if (!course || !destination) return targetRange() + ' away';
     if (docked()) return 'Docked · ' + Math.round(course.altitude).toLocaleString('en-US') + ' km altitude';
     return destination.port.name + ' · ' + (courseView() ? targetRange() : drive + ' G');
@@ -2174,25 +2187,65 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     hearAim(aim);
     return true;
   }
+  // Aurora's own flight to a ship or a station of the world she circles.
+  // Why she cannot go just now, whatever the course.
+  function passageHold() {
+    if (preview()) return 'Leave the course preview first';
+    if (departure()) return 'Finish the recovery first';
+    if (onRun()) return 'Recover the cargo shuttles first';
+    if (encounter.sharedClock()) return 'Not while the battle clock runs';
+    return preflight(s().drive)?.reason;
+  }
+  function flyTo(to: string) {
+    const hold = passageHold();
+    if (hold) return hold;
+    settle();
+    carrierClock.release(session);
+    const quote = session.flyTo(to);
+    if (!quote.ok) return quote.reason;
+    if (props.admiral) encounter.reset();
+    setOrdersOpen(false);
+    setRendezvous(false);
+    setOpen(false);
+    setPreview(false);
+    refresh();
+  }
   const command: VesselDeck = {
+    passage: {
+      quote(to) {
+        const quote = session.quotePassage(to);
+        const hold = passageHold();
+        return hold && quote.ok ? { ok: false, to, name: quote.name, reason: hold } : quote;
+      },
+      fly: flyTo,
+    },
     onAim: (hear) => (hearAim = hear),
     armAim: (on) => view?.armAim(on),
     repaint: wake,
     status: s,
     followed: followingShip,
     follow: (ship) => followFleet(ship),
-    flagship: () => flagship(),
+    flagship: (close) => flagship(close),
     inspect: (ship) => inspect(ship),
     station() {
       const site = !preview() && s().berth;
       if (site) return site.name + ' · ' + berthNames[dockAt(site)];
+      const passage = !preview() && s().passage;
+      if (passage) return passage.state === 'keeping' ? 'Astern of ' + passage.name : 'Bound for ' + passage.name;
       return preview() ? 'Course preview' : phaseLabel() + (s().orbit && parked() ? ' · ' + s().orbit!.host.name : '');
     },
     doing() {
-      const goal = s().destination?.port.name;
+      const passage = !s().planning && s().passage;
+      const goal = s().destination?.port.name ?? (passage ? passage.name : undefined);
       const to = goal ? ' to ' + goal : '';
       if (preview()) return 'Previewing the course' + to;
       if (planning()) return s().course ? 'Course plotted' + to + '. Not yet executed' : 'Choosing a destination';
+      if (passage && passage.state === 'keeping')
+        return 'In company with ' + passage.name + ' · ' + passage.range!.toFixed(1) + ' km astern';
+      if (passage && s().state.elapsed < passage.departure!)
+        return 'Waiting for a clear run to ' + passage.name + ' · burn in ' + duration(passage.departure! - s().state.elapsed);
+      if (passage)
+        return phaseLabel() + ' to ' + passage.name + ' · ' + duration(passage.arrival! - s().state.elapsed) + ' left';
       if (docked()) return s().mine?.active ? 'Docked. Mining rig running' : 'Docked. Awaiting orders';
       if (parked()) return 'Holding orbit. Awaiting orders';
       const left = s().course ? ' · ' + duration(s().course!.arrival - s().state.elapsed) + ' left' : '';
@@ -4003,7 +4056,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   <span class="sd-origin">{name(s().course?.origin ?? s().reference)}</span>
                   <Glyph name="right" />
                 </Show>
-                {parked() ? s().local?.port.name : docked() ? s().destination?.port.name : name(s().target)}
+                {parked()
+                  ? (s().local?.port.name ?? (s().passage ? 'Astern of ' + s().passage!.name : 'Free orbit'))
+                  : docked()
+                    ? s().destination?.port.name
+                    : (underway()?.name ?? name(s().target))}
               </h2>
               <span class="sd-station">{parked() ? 'Velocity matched' : station()}</span>
             </div>
@@ -4020,7 +4077,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             when={s().course}
             fallback={
               <Show
-                when={parked() && s().orbit}
+                when={parked() && circled()}
                 fallback={
                   <p role="status" class="sd-error">
                     {s().error || 'Calculating transfer…'}

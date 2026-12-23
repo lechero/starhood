@@ -4,7 +4,8 @@ import { mines } from '../lib/flight/ship-belt';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { norm, stationOrbitAt, stationRadius, type Course } from '../lib/flight/navigation';
-import { Propagator, subtract } from '../lib/flight/propagator';
+import { Propagator, subtract, type State } from '../lib/flight/propagator';
+import { holdAt } from '../lib/flight/intercept';
 import type { ShipStatus } from './ship-session';
 import { shipMotion } from './ship-transit';
 import { berthState, departureSlot } from './ship-berth';
@@ -58,7 +59,20 @@ export class OrbitalPorts {
     return this.origins.get(course);
   }
 
-  private orbit(s: ShipStatus, id: string) {
+  // The ring of a world at an instant of the flight, whatever the deck is
+  // looking at. A planner reads a ship's orbit from it.
+  ringAt(id: string, elapsed: number, from: Vec3) {
+    const index = this.gravity.layout.indexOf(id);
+    this.gravity.seek(elapsed);
+    const host = {
+      body: this.gravity.layout.nodes[index].body,
+      position: this.gravity.position(3 * index),
+      velocity: this.gravity.velocity(3 * index, elapsed),
+    };
+    return this.orbit({ state: { elapsed, position: from }, bodies: [host] }, id);
+  }
+
+  private orbit(s: { state: Pick<State, 'elapsed' | 'position'>; bodies: ShipStatus['bodies'] }, id: string) {
     const host = s.bodies.find((b) => b.body.id === id)!;
     const radius = stationRadius(host.body);
     const index = this.gravity.layout.indexOf(id);
@@ -105,8 +119,19 @@ export class OrbitalPorts {
     return { port, position, ...relativeMotion(s.state, position, velocity) };
   }
 
+  // The point a passage to a ship was solved to, as it is now: a place on
+  // her circle, astern of her. It is no berth, so it has no port.
+  private meeting(s: ShipStatus, c: Course) {
+    const host = s.bodies.find((b) => b.body.id === c.target)!;
+    const { position, velocity } = holdAt(c, s.state.elapsed, host.position, host.velocity);
+    return { name: c.passage?.name ?? '', position, ...relativeMotion(s.state, position, velocity) };
+  }
+
   private local(s: ShipStatus, flight: Course | null | undefined, phase: ShipStatus['phase']): LocalStation | null {
     if (phase === 'coasting' || phase === 'flipping') return null;
+    // A passage is flown on the drive from one orbit to another. She is at
+    // a berth only once she has docked, and never while she keeps company.
+    if (flight?.passage ? phase !== 'arrived' : s.keeping) return null;
     const arriving = phase === 'braking' || phase === 'arrived';
     const port =
       phase === 'parked'
@@ -139,7 +164,9 @@ export class OrbitalPorts {
   snapshot(s: ShipStatus, dockFor?: (port: Port) => Berth) {
     // A proposed replan must not replace the berth that is actually nearby.
     const flight = s.planning && !s.preview ? s.route[s.legIndex]?.course : s.course;
-    const destination = s.course && this.station(s, s.course, orbitalPort(s.course.target, s.course.slot));
+    const meeting = s.course?.intercept ? this.meeting(s, s.course) : null;
+    const destination =
+      s.course && !meeting ? this.station(s, s.course, orbitalPort(s.course.target, s.course.slot)) : null;
     const local = this.local(s, flight, s.preview || s.phase);
     if (local && dockFor) local.dock = dockFor(local.port);
     const origin = s.course && this.origin(s.course);
@@ -154,7 +181,9 @@ export class OrbitalPorts {
             }
           : null;
     const motion = shipMotion(s, flight, local);
-    const orbit = local && this.orbit(s, local.port.id);
+    // On a passage, and in company, she circles a world at no berth of it.
+    const circled = local?.port.id ?? (flight?.passage ? flight.target : s.keeping ? s.reference : undefined);
+    const orbit = circled === undefined ? null : this.orbit(s, circled);
     // Inspect a remote station ring without changing the live reference.
     let inspected = orbit;
     const orbitFor = (id: string) => {
@@ -162,9 +191,24 @@ export class OrbitalPorts {
       if (inspected?.host.id !== id) inspected = this.orbit(s, id);
       return inspected;
     };
-    return { ...s, heading: motion.heading, motion, local, orbit, orbitFor, departure, destination };
+    return { ...s, heading: motion.heading, motion, local, orbit, orbitFor, departure, destination, meeting };
   }
 }
 
 export type ModelSky = Pick<DeckStatus, 'jd' | 'reference'> & { bodies: Pick<DeckStatus['bodies'][number], 'body'>[] };
-export type DeckStatus = ReturnType<OrbitalPorts['snapshot']> & { docks?: DockAssignments; berth?: Port };
+// Aurora's flight to a ship or a station of the world she circles, or the
+// ship she keeps company with: its chart key, its name, and how far off it is.
+export type Passage = {
+  to: string;
+  name: string;
+  state: 'underway' | 'keeping';
+  // Under way: when she lights the drive, and when she is there.
+  departure?: number;
+  arrival?: number;
+  range?: number;
+};
+export type DeckStatus = ReturnType<OrbitalPorts['snapshot']> & {
+  docks?: DockAssignments;
+  berth?: Port;
+  passage?: Passage;
+};
