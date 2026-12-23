@@ -1,6 +1,8 @@
 import { SECONDS_PER_DAY, TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
+import { draftPlan } from '../lib/vessel/draft';
 import { openFleetBook } from '../lib/vessel/fleet-book';
+import { courseOf } from '../lib/vessel/orders';
 import type { DeckStatus } from './ship-ports';
 
 type Ring = ReturnType<DeckStatus['orbitFor']>;
@@ -52,6 +54,23 @@ export function orderPlan(hull: string, s: Clock, ring: Ring) {
     path: course.path.map((point) => at(point.angle, point.radius)),
     burns: course.burns.map((point) => at(point.angle, point.radius)),
     // The destination circle as its radial and quarter-turn vectors.
+    orbit: [at(0, course.radius), at(Math.PI / 2, course.radius)] as [Vec3, Vec3],
+  };
+}
+
+// The order being composed at a Helm, as the same picture: the whole
+// transfer, both burns and the orbit she would hold. Nothing is flown yet.
+export function draftCourse(s: Clock, ring: Ring) {
+  const draft = draftPlan();
+  if (!draft) return;
+  const { elapsed, at } = chart(s, ring);
+  const course = courseOf(draft.plan, elapsed, ring.period);
+  if (!course) return;
+  return {
+    hull: draft.hull,
+    meets: draft.plan.order.kind === 'rendezvous',
+    path: course.path.map((point) => at(point.angle, point.radius)),
+    burns: course.burns.map((point) => at(point.angle, point.radius)),
     orbit: [at(0, course.radius), at(Math.PI / 2, course.radius)] as [Vec3, Vec3],
   };
 }

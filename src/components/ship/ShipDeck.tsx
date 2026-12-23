@@ -117,6 +117,7 @@ import { NavigationTelemetry, StationOrbit } from './NavigationTelemetry';
 import { SpeedView } from './SpeedView';
 import { VesselInstruments, VelocityPanel } from './VesselInstruments';
 import { VesselCommand, type DeckOrder, type VesselDeck } from './VesselCommand';
+import type { ChartAim } from '~/lib/vessel/draft';
 import type { StationKey } from '~/engine/vessel-roster';
 import { FlightTime, RateSelect } from './FlightTime';
 import { FlightDynamics } from './FlightDynamics';
@@ -1788,6 +1789,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           props.unified,
           props.admiral,
           setPanning,
+          props.unified ? aimOnChart : undefined,
         );
         const follow = new URLSearchParams(location.search).get('follow');
         const ship = props.unified && earthFleet.find((c) => c.hull === follow);
@@ -2164,7 +2166,18 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       ];
     },
   };
+  // A right-click on the fleet chart, for the command column to turn into an
+  // order. A battle and the local wing keep the right button for their moves.
+  let hearAim: ((aim: ChartAim) => void) | undefined;
+  function aimOnChart(aim: ChartAim) {
+    if (!hearAim || !navigating() || engaged() || showOrders() || focused() || preview()) return false;
+    hearAim(aim);
+    return true;
+  }
   const command: VesselDeck = {
+    onAim: (hear) => (hearAim = hear),
+    armAim: (on) => view?.armAim(on),
+    repaint: wake,
     status: s,
     followed: followingShip,
     follow: (ship) => followFleet(ship),
@@ -2827,8 +2840,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         Acquiring Earth orbit…
       </span>
       <Show when={snapshot()}>
-        <Show when={props.unified && !props.admiral}>
-          <VesselCommand deck={command} />
+        <Show when={props.unified}>
+          <VesselCommand deck={command} admiral={props.admiral} />
         </Show>
         <Show when={observer()}>
           {(contact) => (

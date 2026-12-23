@@ -70,6 +70,21 @@ const berthSlots = 32;
 export const berthSlot = (id: string) => (/^port:\d+$/.test(id) ? Number(id.slice(5)) : undefined);
 const refused = (reason: string): Quote => ({ ok: false, reason });
 
+// What is left of a plan to fly, standing or only drafted: the transfer, the
+// burns still to make and the orbit held afterwards. Undefined once flown.
+export function courseOf(plan: Plan, now: number, ring: number, steps = 48) {
+  if (now >= plan.arrive) return;
+  const from = Math.max(now, plan.depart);
+  const at = (time: number) => fix(plan.legs[1], time, ring);
+  // Laps of a phasing orbit retrace one ellipse. Draw it once.
+  const span = Math.min(plan.arrive - from, at(from).period);
+  return {
+    path: Array.from({ length: steps + 1 }, (_, i) => at(from + (span * i) / steps)),
+    burns: [...(now <= plan.depart ? [at(plan.depart)] : []), at(plan.arrive)],
+    radius: (plan.legs[2] as Circle).radius,
+  };
+}
+
 export class OrderBook {
   private orders = new Map<string, Standing>();
   // Orbits that withdrawn orders left ships on.
@@ -282,16 +297,7 @@ export class OrderBook {
   // make and the orbit she will hold. Undefined with no order in flight.
   course(hull: string, now: number, ring: number, steps = 48) {
     const order = this.orders.get(hull);
-    if (!order || now >= order.arrive) return;
-    const from = Math.max(now, order.depart);
-    const at = (time: number) => fix(order.legs[1], time, ring);
-    // Laps of a phasing orbit retrace one ellipse. Draw it once.
-    const span = Math.min(order.arrive - from, at(from).period);
-    return {
-      path: Array.from({ length: steps + 1 }, (_, i) => at(from + (span * i) / steps)),
-      burns: [...(now <= order.depart ? [at(order.depart)] : []), at(order.arrive)],
-      radius: (order.legs[2] as Circle).radius,
-    };
+    return order && courseOf(order, now, ring, steps);
   }
 
   // The orbit a ship holds now. Undefined between the two burns.

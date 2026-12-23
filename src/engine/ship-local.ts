@@ -1,7 +1,7 @@
 import { chartViewport, orbitRadius, type ChartFocus } from './chart-viewport';
 import { labelSlots } from './label-slots';
 import { fleetPositions, fleetKey, fleetFor } from './capitals';
-import { orderPlan } from './vessel-orders';
+import { draftCourse, orderPlan } from './vessel-orders';
 import { drawSensorTags, drawSensors, sensorPicture } from './vessel-signature';
 import { sensorFocus, sensorLayers } from '../lib/vessel/sensor-layers';
 import { fromBasis } from '../lib/astro/frames';
@@ -174,10 +174,21 @@ export function localFrame(
       size: Math.min(48, Math.max(28, radius * 0.14)) * growth,
     };
   });
+  // The ring's own plane on the chart, a ring radius along each of its axes.
+  const [along, across] = [project(ring.slots[0]), project(ring.slots[2])];
+  const plane = along.x * across.y - across.x * along.y;
+  const ringPixels = (radius * ring.radius) / reach;
+  // The orbit through a chart point, in ring radii: where the fleet's plane
+  // draws there. Undefined with the plane edge-on, when a point names none.
+  function orbitAt(p: Point) {
+    if (Math.abs(plane) < 0.06 * ringPixels ** 2) return;
+    return Math.hypot(p.x * across.y - across.x * p.y, along.x * p.y - p.x * along.y) / Math.abs(plane);
+  }
   return {
     id,
     view,
     ring,
+    orbitAt,
     resolved: (radius * ring.radius) / reach > 45,
     angle,
     polar,
@@ -226,6 +237,9 @@ export function drawLocal(
       orbitTrack?: import('./orbit-track').OrbitTrack;
       // Where each capital of a live engagement coasts around this world.
       battleOrbits?: { id?: string; points: Vec3[]; friendly: boolean }[];
+      // The Admiral's battle has its own tracks. Heat, signals and a drafted
+      // order stand back for them.
+      engaged?: boolean;
     },
   overlays: Omit<MapHit, 'id'>[],
 ) {
@@ -296,10 +310,10 @@ export function drawLocal(
     });
   }
   // Heat and signals belong to the tactical ink: reaches under the fleet's
-  // markers, tags over them. Only /vessel switches them on.
+  // markers, tags over them. The command column switches them on.
   const sensors = (() => {
     const shown = sensorLayers();
-    if (!fleet.length || (!shown.heat && !shown.signals)) return;
+    if (layers.engaged || !fleet.length || (!shown.heat && !shown.signals)) return;
     const marks = new Map(fleet.map((p) => [p.ship.hull as string, { x: p.x, y: p.y, size: p.size }]));
     return { shown, marks, focus: sensorFocus(), picture: sensorPicture(s, ring) };
   })();
@@ -358,6 +372,38 @@ export function drawLocal(
     }
     ctx.restore();
   }
+  // The order being composed at a Helm, before it is given: the transfer in
+  // full, a numbered mark at each burn and the orbit she would hold. It goes
+  // over the fleet's markers, so a crowded ring cannot hide the plan.
+  function markDraft() {
+    const draft = layers.engaged ? undefined : draftCourse(s, ring);
+    const hull = draft && fleetFor(id).find((ship) => ship.hull === draft.hull);
+    if (!draft || !hull) return;
+    const pale = '#f3fbff';
+    ctx.save();
+    ctx.globalAlpha = opacity * Math.max(layers.navigation, layers.tactical);
+    path(circularTrack(draft.orbit[0], draft.orbit[1], 1), pale + 'b0', 1.3, [2, 5]);
+    ctx.shadowColor = '#' + hull.color.toString(16).padStart(6, '0');
+    ctx.shadowBlur = 9;
+    path(draft.path, pale, 2.3, [9, 5]);
+    ctx.shadowBlur = 0;
+    ctx.font = '600 10px ui-monospace,monospace';
+    // A draft made after the first burn has only the second left to mark.
+    const first = 3 - draft.burns.length;
+    draft.burns.forEach((burn, i) => {
+      const p = project(burn);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 8, 0, TAU);
+      ctx.fillStyle = '#061426';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = pale;
+      ctx.stroke();
+      ctx.fillStyle = pale;
+      ctx.fillText(String(first + i), p.x, p.y + 0.5);
+    });
+    ctx.restore();
+  }
   ctx.save();
   ctx.globalAlpha = opacity * layers.navigation;
   const centre = { x: 0, y: 0 };
@@ -368,6 +414,7 @@ export function drawLocal(
       markSensors();
       markFleet();
       markSensors(true);
+      markDraft();
     }
     ctx.restore();
     return hits;
@@ -637,6 +684,7 @@ export function drawLocal(
     if (neighbour && !neighbour.visible) labels.push({ ...edge(neighbour, 14), w: 16, h: 16 });
     markFleet();
     markSensors(true);
+    markDraft();
     if (arrival && layers.tracks) {
       ctx.save();
       ctx.translate(arrival.x, arrival.y);
