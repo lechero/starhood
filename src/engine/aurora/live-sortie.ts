@@ -21,7 +21,7 @@ import { duration, eaglePose, petrelPose, type Craft, type Flight, securedFlight
 const zero: Vec3 = [0, 0, 0];
 const metres = (x: number, y: number, z: number): Vec3 => [x * m, y * m, z * m];
 const point = (p: { x: number; y: number; z: number }) => metres(p.x, p.y, p.z);
-const transfer = 9;
+export const transfer = 9;
 const returnLift = 0.72;
 type Stage =
   | 'Standby'
@@ -33,6 +33,8 @@ type Stage =
   | 'Approach'
   | 'Descent'
   | 'Lift down'
+  | 'Under orders'
+  | 'Holding'
   | 'On station'
   | 'Secured';
 
@@ -53,6 +55,7 @@ export class DeckCraft {
   readonly name: string;
   readonly fighter: boolean;
   readonly trail: Vec3[] = [];
+  lost = false;
   private elapsed = 0;
   private liftTime = 0;
   constructor(
@@ -60,8 +63,9 @@ export class DeckCraft {
     readonly side: number,
     readonly second: boolean,
     readonly wing: Wing,
-    readonly outbound: boolean,
+    public outbound: boolean,
     previous?: DeckCraft,
+    readonly delay = second ? (craft === 'eagles' ? 12 : 15) : 0,
   ) {
     this.fighter = craft === 'eagles';
     this.name = this.fighter
@@ -109,7 +113,7 @@ export class DeckCraft {
       ...p,
       gear: attached ? rig.gear : this.outbound ? 0 : gear,
       spread: attached ? 0 : this.outbound ? ramp(this.phase, 0.4, 0.49) : 1 - gear,
-      internal: this.stage === 'Transfer rail' || (attached && rig.internal),
+      internal: this.lost || this.stage === 'Transfer rail' || (attached && rig.internal),
       tilt: 0,
     };
   }
@@ -129,7 +133,7 @@ export class DeckCraft {
 
   tick(field: BattleField, liftFree: boolean) {
     if (this.done) return;
-    const age = (this.elapsed += dt) - (this.second ? (this.fighter ? 12 : 15) : 0);
+    const age = (this.elapsed += dt) - this.delay;
     if (age < 0) return;
     if (this.stage === 'Standby')
       this.stage = this.outbound ? (this.fighter ? 'Transfer rail' : 'Lift off') : 'Approach';

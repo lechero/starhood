@@ -12,6 +12,7 @@ export function LiveDeck(props: {
   setRate: (rate: number) => void;
   follow: (name?: string) => void;
   change: (craft: Craft, f: Flight) => void;
+  clock?: { toggle: () => void; rates: readonly number[] };
   tracks?: boolean;
   toggleTracks: () => void;
   dispatch: (craft: Craft) => void;
@@ -34,7 +35,15 @@ export function LiveDeck(props: {
       <button class="ld-title" aria-expanded={collapsed() ? 'false' : 'true'} onClick={() => setCollapsed((v) => !v)}>
         <span>
           {label[group()]} ·{' '}
-          {ready() ? 'On station' : flight().paused ? 'Paused' : flight().outbound ? 'Launch' : 'Recovery'}
+          {flight().paused
+            ? 'Paused'
+            : !flight().outbound
+              ? 'Recovery'
+              : ready()
+                ? 'On station'
+                : units().some((u) => u.stage === 'Under orders')
+                  ? 'In action'
+                  : 'Launch'}
         </span>
         <span>
           {Math.floor(flight().live?.elapsed ?? 0)} s {collapsed() ? '▾' : '▴'}
@@ -93,30 +102,47 @@ export function LiveDeck(props: {
             <span>Δv {Math.floor(member().deltaV)} m/s</span>
           </div>
         </Show>
+        <Show when={props.clock && !props.departing}>
+          <div class="ld-row">
+            <button disabled={!flight().outbound} onClick={() => props.dispatch(group())}>
+              {flight().outbound ? 'Recall ' + label[group()].toLowerCase() : 'Returning to Aurora'}
+            </button>
+          </div>
+        </Show>
         <div class="ld-row">
           <Show
-            when={props.departing}
+            when={props.clock}
             fallback={
               <Show
-                when={ready()}
+                when={props.departing}
                 fallback={
-                  <button onClick={() => props.change(group(), { ...flight(), paused: !flight().paused })}>
-                    {flight().paused ? 'Resume flight' : 'Pause flight'}
-                  </button>
+                  <Show
+                    when={ready()}
+                    fallback={
+                      <button onClick={() => props.change(group(), { ...flight(), paused: !flight().paused })}>
+                        {flight().paused ? 'Resume flight' : 'Pause flight'}
+                      </button>
+                    }
+                  >
+                    <button onClick={() => props.dispatch(group())}>Recall {label[group()].toLowerCase()}</button>
+                  </Show>
                 }
               >
-                <button onClick={() => props.dispatch(group())}>Recall {label[group()].toLowerCase()}</button>
+                <button onClick={() => props.cancel()}>Cancel departure</button>
               </Show>
             }
           >
-            <button onClick={() => props.cancel()}>Cancel departure</button>
+            <button onClick={() => props.clock?.toggle()}>{flight().paused ? 'Resume all' : 'Pause all'}</button>
+            <Show when={props.departing}>
+              <button onClick={() => props.cancel()}>Cancel</button>
+            </Show>
           </Show>
           <select
             aria-label="Flight speed"
             value={String(props.rate)}
             onChange={(e) => props.setRate(Number(e.currentTarget.value))}
           >
-            <For each={flightRates}>
+            <For each={props.clock?.rates ?? flightRates}>
               {(rate) => <option value={String(rate)}>{rate === 1 ? '1× real time' : rate + '×'}</option>}
             </For>
           </select>

@@ -144,10 +144,14 @@ it('follows ships, fighters and live rounds in place and only fits the model on 
 
 it('accepts fleet orders while paused without changing the followed contact or losing orders at chart scale', () => {
   const { battle, frame } = startBattle(() => new BattleField());
+  vi.stubGlobal('confirm', () => true);
+  expect(battle.hud().fleet!.roster.map((u) => u.name)).toEqual(['Aurora', 'Vigil']);
+  battle.deploy('eagles');
   battle.toggle();
   flush();
   const layer = battle.tick(100, 0.1, true)!;
   const fighters = layer.game.units.filter((u) => u.kind === 'Fighter' && u.friendly).map((u) => u.id);
+  expect(fighters).toHaveLength(4);
   layer.control!.select(fighters);
   battle.arm('Move');
   flush();
@@ -177,4 +181,57 @@ it('accepts fleet orders while paused without changing the followed contact or l
       .map((u) => u.name),
   ).toEqual(['Aurora']);
   expect(battle.hud().fleet!.roster.every((u) => u.action === 'Auto')).toBe(true);
+});
+
+it('carries deck focus, orders, clock and recovery through a hidden battle', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const controls = createBattleControls(
+    () => {},
+    () => {},
+    () => 'eagle',
+    undefined,
+    () => new BattleField(),
+  );
+  controls.deploy('petrels');
+  controls.setSpeed(2);
+  flush();
+  expect(controls.tick(2500, 2.5, false)).toBeUndefined();
+  const game = controls.game()!;
+  const shuttle = game.deck!.active[0].unit!;
+  expect(game.time).toBe(5);
+  controls.toggle();
+  flush();
+  controls.show(shuttle.name);
+  flush();
+  expect(controls.tick(3000, 0.5, true)!.focus).toBe(shuttle);
+  expect(controls.hud().elapsed).toBe(0);
+  expect(controls.hud().time).toBe(5);
+  controls.issue({ kind: 'Coast' });
+  controls.hide();
+  flush();
+  expect(controls.tick(4000, 1, false)).toBeUndefined();
+  expect(game.time).toBe(5);
+  controls.toggle();
+  flush();
+  controls.tick(13500, 9.5, false);
+  expect(game.time).toBe(24);
+  expect(shuttle.age).toBeCloseTo(game.time);
+  expect(game.commands!.tasks.get(shuttle.id)?.kind).toBe('Coast');
+  controls.show(shuttle.name);
+  flush();
+  expect(controls.hud().focus.name).toBe(shuttle.name);
+  controls.recall('selected');
+  controls.hide();
+  flush();
+  controls.tick(40000, 38, false);
+  expect(shuttle.deck!.stage).toBe('Secured');
+  expect(game.get(shuttle.id)).toBeUndefined();
+  expect(game.deck!.active).toHaveLength(1);
+  controls.recall();
+  flush();
+  controls.tick(165000, 125, false);
+  flush();
+  expect(game.deck!.active).toHaveLength(0);
+  expect(controls.running()).toBe(false);
+  expect(controls.sharedClock()).toBe(false);
 });

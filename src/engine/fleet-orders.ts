@@ -5,14 +5,16 @@ import { craftDrive, gravity } from './aurora/flight-physics';
 import type { BattleField } from './battle-field';
 import type { Unit, VesselBattle } from './vessel-battle';
 
-export const combatant = (u: Unit) => u.kind === 'Ship' || u.kind === 'Fighter';
+export const combatant = (u: Unit) => u.kind === 'Ship' || u.kind === 'Fighter' || u.kind === 'Shuttle';
 export const canCommand = (u: Unit) => u.friendly && u.hp > 0 && combatant(u);
 const fleetProfiles = {
+  shuttle: { g: craftDrive.petrels.g, speed: 120, standOff: 0 },
   flagship: { g: 0.48, speed: 210, standOff: 6500 },
   frigate: { g: 0.95, speed: 260, standOff: 4400 },
   fighter: { g: craftDrive.eagles.g, speed: 380, standOff: 850 },
 };
 export function profile(unit: Unit) {
+  if (unit.kind === 'Shuttle') return fleetProfiles.shuttle;
   return unit.kind === 'Fighter'
     ? fleetProfiles.fighter
     : unit.model === 'aurora'
@@ -106,7 +108,8 @@ function offsets(members: Unit[], point: Vec3, formation: Formation, attack: boo
   const yaw = Math.atan2(axis[1], axis[0]);
   const c = Math.cos(yaw),
     s = Math.sin(yaw);
-  const mixed = members.some((u) => u.kind === 'Ship');
+  const hasShip = members.some((u) => u.kind === 'Ship');
+  const mixed = hasShip || members.some((u) => u.kind === 'Shuttle');
   const lineSlots = new Set<number>();
   const wingSlots = new Set<number>();
   return members.map((u, i) => {
@@ -124,8 +127,9 @@ function offsets(members: Unit[], point: Vec3, formation: Formation, attack: boo
       if (taken.has(slot)) slot = -slot;
       taken.add(slot);
     }
-    const ahead = attack ? -profile(u).standOff : screen ? 1450 : 0;
-    const spread = slot * (wing ? (attack ? 210 : 520) : mixed ? 1550 : 300);
+    const rear = u.kind === 'Shuttle' && hasShip && formation === 'Screen';
+    const ahead = attack ? -profile(u).standOff : screen ? 1450 : rear ? -1150 : 0;
+    const spread = slot * (wing ? (attack ? 210 : 520) : hasShip ? 1550 : 300);
     return [c * ahead - s * spread, s * ahead + c * spread, Math.sign(slot) * (fighter ? 100 : 240)] as Vec3;
   });
 }
@@ -177,7 +181,10 @@ export class FleetOrders {
       return false;
     };
     if (game.result) return false;
-    if (!members.length) return reject('Select allied ships or fighters');
+    if (!members.length) return reject('Select allied units');
+    if (members.some((u) => game.deck?.returning(u))) return reject('Deselect returning craft before giving orders');
+    if (order.kind === 'Attack' && members.some((u) => u.kind === 'Shuttle'))
+      return reject('Petrels are unarmed. Select ships or fighters to attack.');
     const target = order.kind === 'Attack' ? game.targets.find((u) => u.id === order.target) : undefined;
     if (order.kind === 'Attack' && !target?.hp) return reject('Choose a hostile ship or fighter');
     const point = order.kind === 'Move' ? order.point : target?.position;
@@ -254,20 +261,26 @@ export class FleetOrders {
       const task = this.tasks.get(u.id);
       const plan = task?.kind === 'Move' ? task.plan : undefined;
       const eta = plan ? Math.max(0, plan.start + plan.duration - game.time) : undefined;
-      const action =
-        task?.kind === 'Move' && eta === 0
+      const returning = !!game.deck?.returning(u);
+      const action = returning
+        ? u.deck?.outbound
+          ? 'Recall queued'
+          : u.deck!.stage
+        : task?.kind === 'Move' && eta === 0
           ? Math.hypot(...subtract(task.goal, u.position)) < 5
             ? 'Holding'
             : 'Braking'
           : task?.kind === 'Attack'
             ? 'Attack ' + game.get(task.target)?.name
-            : (task?.kind ?? 'Auto');
+            : (task?.kind ?? u.deck?.stage ?? 'Auto');
       return {
         id: u.id,
         name: u.name,
         kind: u.kind,
         selected: this.selected.has(u.id),
         action,
+        deck: !!u.deck,
+        returning,
         eta,
         dv: u.deltaV,
         g: profile(u).g,

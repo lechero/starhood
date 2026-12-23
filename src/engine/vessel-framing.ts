@@ -1,4 +1,4 @@
-import { launchTubes } from './aurora/airframes';
+import { launchTubes, lift, liftTop } from './aurora/airframes';
 import { Vector3, type PerspectiveCamera, type Group } from 'three';
 import { ramp } from './aurora/flight-physics';
 import { metresPerUnit } from './aurora/profile';
@@ -24,12 +24,13 @@ export function localDolly(km: number, shipEdge: number, perKm: number, nearKm =
 // Relative magnification for the close-up on a launched craft or a live
 // battle contact. Aurora and single fleet models use the standard hull lens.
 function railFocus(unit: BattleLayer['focus']) {
-  return unit.lane === undefined ? 1 : ramp(unit.age, unit.ignition - 1.6, unit.ignition + 0.35);
+  if (unit.deck?.stage === 'Lift down') return 0;
+  return unit.lane === undefined && !unit.deck?.fighter ? 1 : ramp(unit.age, unit.ignition - 1.6, unit.ignition + 0.35);
 }
 export function contactFit(battle?: BattleLayer, escortLength?: number) {
   if (battle && battle.focus !== battle.game.flag) {
     const focus = battle.focus;
-    const length = focus.lane === undefined ? focus.length : 66 + (focus.length - 66) * railFocus(focus);
+    const length = 66 + (focus.length - 66) * railFocus(focus);
     return (length / battle.game.flag.length) * (focus.kind === 'Ship' ? 1.12 : 1.55);
   }
   return escortLength ? (escortLength * 1.55) / (236 * metresPerUnit) : 0;
@@ -145,9 +146,12 @@ export function vesselFraming() {
         if (options.mapCentre) pivot.copy(options.mapCentre);
         else pivot.fromArray(focus.position);
         pivot.sub(relative.fromArray(game.flag.position));
-        if (!options.mapCentre && focus.lane !== undefined && railFocus(focus) < 1) {
-          const tube = launchTubes[focus.lane];
-          pivot.lerp(relative.set(tube.x, -tube.y, tube.z + 1).multiplyScalar(metresPerUnit), 1 - railFocus(focus));
+        if (!options.mapCentre && railFocus(focus) < 1) {
+          const side = focus.deck?.side ?? -1;
+          const tube = launchTubes[focus.lane ?? Number(focus.deck?.second)];
+          if (focus.deck?.stage === 'Lift down') relative.set(lift.x, side * lift.y, liftTop);
+          else relative.set(tube.x, side * tube.y, tube.z + 1);
+          pivot.lerp(relative.multiplyScalar(metresPerUnit), 1 - railFocus(focus));
         }
         pivot.applyQuaternion(ship.quaternion).multiplyScalar(sceneUnitsPerMetre);
       }

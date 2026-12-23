@@ -27,7 +27,9 @@ export function AdmiralOrders(props: { controls: ReturnType<typeof createBattleC
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   });
-  const late = () => selected().some((unit) => unit.eta && unit.eta + actions().hud().time > battleLimit);
+  const late = () => selected().some((unit) => unit.eta && unit.eta + actions().hud().elapsed > battleLimit);
+  const commandable = () => selected().length > 0 && !selected().some((u) => u.returning);
+  const canRecall = () => selected().some((u) => u.deck && !u.returning);
   const coasting = () => selected().some((unit) => unit.drift !== undefined);
   const moving = () => selected().some((unit) => unit.eta);
   const open = () => toggle() ?? !compact();
@@ -44,8 +46,8 @@ export function AdmiralOrders(props: { controls: ReturnType<typeof createBattleC
       </button>
       <Show when={open()}>
         <div class="ao-body">
-          <div class="ao-split">
-            <For each={['All', 'Ships', 'Fighters']}>
+          <div class="ao-split ao-groups">
+            <For each={['All', 'Ships', 'Fighters', 'Shuttles']}>
               {(name) => (
                 <button
                   aria-label={'Select ' + name.toLowerCase()}
@@ -61,6 +63,20 @@ export function AdmiralOrders(props: { controls: ReturnType<typeof createBattleC
                 </button>
               )}
             </For>
+          </div>
+          <div class="ao-deck">
+            <button disabled={!actions().hud().shuttles} onClick={() => actions().deploy('petrels', false)}>
+              <Glyph name="rocket" size={14} />
+              Launch shuttle · {actions().hud().shuttles}
+            </button>
+            <Show when={actions().hud().deployed}>
+              <button disabled={!canRecall()} onClick={() => actions().recall('selected')}>
+                Recall selected
+              </button>
+              <button disabled={!fleet().roster.some((u) => u.deck && !u.returning)} onClick={() => actions().recall()}>
+                Recall all
+              </button>
+            </Show>
           </div>
           <div class="ao-label">
             Allies <span>Δv left · m/s</span>
@@ -112,10 +128,14 @@ export function AdmiralOrders(props: { controls: ReturnType<typeof createBattleC
               )}
             </For>
           </div>
-          <p>{fleet().formation === 'Line' ? 'Move abreast. Arrive together.' : 'Fighters lead on the flanks.'}</p>
+          <p>
+            {fleet().formation === 'Line'
+              ? 'Move abreast. Arrive together.'
+              : 'Fighters screen the flanks. Petrels trail the ships.'}
+          </p>
           <div class="ao-split ao-actions">
             <button
-              disabled={!selected().length}
+              disabled={!commandable()}
               aria-pressed={actions().armed() === 'Move' ? 'true' : 'false'}
               onClick={() => arm('Move')}
             >
@@ -123,7 +143,8 @@ export function AdmiralOrders(props: { controls: ReturnType<typeof createBattleC
               Move
             </button>
             <button
-              disabled={!selected().length}
+              disabled={!commandable() || selected().some((u) => u.kind === 'Shuttle')}
+              title="Petrels are unarmed"
               aria-pressed={actions().armed() === 'Attack' ? 'true' : 'false'}
               onClick={() => arm('Attack')}
             >
@@ -131,14 +152,14 @@ export function AdmiralOrders(props: { controls: ReturnType<typeof createBattleC
               Attack
             </button>
             <button
-              disabled={!selected().length}
+              disabled={!commandable()}
               title="Cut thrust and show 30 s of drift"
               onClick={() => actions().issue({ kind: 'Coast' })}
             >
               Coast
             </button>
             <button
-              disabled={!selected().length}
+              disabled={!commandable()}
               title="Resume autonomous flight"
               aria-label="Resume autonomous flight"
               onClick={() => actions().issue({ kind: 'Auto' })}

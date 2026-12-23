@@ -23,6 +23,12 @@
 .ao-body {padding:8px}
 .ao-split {display:flex;gap:4px}
 .ao-split button {flex:1}
+.ao-groups {display:grid;grid-template-columns:1fr 1fr}
+.ao-deck {display:grid;grid-template-columns:auto 1fr;gap:4px;margin-top:8px}
+.ad-orders .ao-deck button {font-size:11px;color:#ffda99;background:#312a25}
+.ad-orders .ao-deck button:first-child {grid-column:1/-1;color:#92e7ff;background:#15394a}
+.ad-orders .ao-unit span {overflow:hidden;text-overflow:ellipsis}
+.ad-orders .ao-unit small {white-space:normal}
 .ao-label {display:flex;justify-content:space-between;margin:12px 2px 6px;font:500 10px var(--font-mono);text-transform:uppercase;letter-spacing:.05em;color:#9eb8ce}
 .ad-orders .ao-unit {background:transparent;justify-content:start;text-align:left;width:100%;margin:2px 0;padding:5px 6px;gap:8px}
 .ao-unit span {flex:1;min-width:0}

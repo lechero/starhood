@@ -1,3 +1,5 @@
+import { AdmiralDeck } from './admiral-deck';
+import type { DeckCraft } from './aurora/live-sortie';
 import { railState, releaseTime } from './aurora/catapult';
 import type { BattleField } from './battle-field';
 import { FleetOrders } from './fleet-orders';
@@ -11,11 +13,11 @@ import { metresPerUnit } from './aurora/profile';
 import { modelMetres, wingName } from './capitals';
 
 // A short engagement in a common freely falling frame. All positions are
-// metres, velocities m/s, times seconds. No dependency on the voyage clock.
+// metres, velocities m/s, times seconds. The bridge consumes completed ticks.
 export const battleStep = physicsStep;
 export const battleLimit = 150;
-export type BattleModel = 'aurora' | 'vigil' | 'wayfarer' | Wing | Round;
-export type BattleKind = 'Ship' | 'Fighter' | 'Missile' | 'Torpedo';
+export type BattleModel = 'aurora' | 'vigil' | 'wayfarer' | 'petrel' | Wing | Round;
+export type BattleKind = 'Ship' | 'Fighter' | 'Shuttle' | 'Missile' | 'Torpedo';
 export type Order = Round | 'Wing' | 'Evade';
 export interface Unit {
   id: number;
@@ -37,6 +39,7 @@ export interface Unit {
   nextFire: number;
   ignition: number;
   lane?: number;
+  deck?: DeckCraft;
   launcher: number;
 }
 export interface BattleEffect {
@@ -73,7 +76,11 @@ export function crosses(a: Unit, b: Unit) {
 // change it. Integrate a partial last burn and coast for the rest of the tick.
 export function fly(unit: Unit, desired: Vec3, limitG: number) {
   unit.previous = [...unit.position];
+  // Engines respond only to the drive impulse. Aurora's acceleration and
+  // differential gravity also change the carrier-relative velocity.
+  const before = unit.deck ? ([...unit.velocity] as Vec3) : undefined;
   drive(unit, desired, limitG);
+  if (before && unit.deck) unit.deck.acceleration = subtract(unit.velocity, before).map((x) => x / battleStep) as Vec3;
   unit.age += battleStep;
 }
 
@@ -85,7 +92,17 @@ export class VesselBattle {
   effects: BattleEffect[] = [];
   readonly flag: Unit;
   readonly origin: Vec3;
-  lock: number;
+  lock = 0;
+  readonly deck?: AdmiralDeck;
+  fighting = false;
+  started = 0;
+  get battleTime() {
+    return (this.finished ?? this.time) - this.started;
+  }
+  private finished?: number;
+  get operating() {
+    return this.fighting || !!this.deck?.active.length;
+  }
   result = '';
   message = 'Defend Aurora · Disable both raiders';
   readonly laneStart: number[] = [];
@@ -106,23 +123,35 @@ export class VesselBattle {
   constructor(
     readonly wing: Wing = 'eagle',
     readonly field?: BattleField,
+    carrier = false,
   ) {
     this.flag = this.create('Aurora', 'aurora', 'Ship', true, [-6800, -500, 0], [86, 18, 0], 100);
     this.origin = [...this.flag.position];
+    if (field) this.commands = new FleetOrders(this, field);
+    if (carrier && field) {
+      this.flag.velocity = [0, 0, 0];
+      this.deck = new AdmiralDeck(this);
+      this.ammo.Wing = this.deck.available('eagles').length;
+    } else this.engage();
+  }
+  engage() {
+    if (this.fighting || this.result) return;
+    this.fighting = true;
+    this.started = this.time;
     const vigil = this.create('Vigil', 'vigil', 'Ship', true, [-4750, 1420, 430], [65, -28, -8], 64);
     const rook = this.create('Rook', 'wayfarer', 'Ship', false, [5850, 1480, 420], [-76, -34, 0], 80);
     const talon = this.create('Talon', 'vigil', 'Ship', false, [7360, -2370, -520], [-105, 21, 5], 70);
     this.lock = rook.id;
-    vigil.nextFire = 9;
-    rook.nextFire = 7;
-    talon.nextFire = 12;
-    this.fighter(true, 1, [-6570, 170, 155], [240, 60, 8]);
-    this.fighter(true, 2, [-7350, -1050, 90], [215, -40, 30]);
+    vigil.nextFire = this.time + 9;
+    rook.nextFire = this.time + 7;
+    talon.nextFire = this.time + 12;
+    if (!this.deck) this.fighter(true, 1, [-6570, 170, 155], [240, 60, 8]);
+    if (!this.deck) this.fighter(true, 2, [-7350, -1050, 90], [215, -40, 30]);
     this.fighter(false, 1, [3530, 960, 250], [-190, 40, -10]);
     this.fighter(false, 2, [4660, -1680, -220], [-200, 70, 0]);
     this.launch(rook, this.flag, 'Missiles');
     this.launch(vigil, rook, 'Torpedoes');
-    if (field) this.commands = new FleetOrders(this, field);
+    this.message = 'Defend Aurora · Disable both raiders';
   }
 
   get(id: number) {
@@ -131,7 +160,7 @@ export class VesselBattle {
   get targets() {
     return this.units.filter((u) => !u.friendly && !isRound(u));
   }
-  private create(
+  create(
     name: string,
     model: BattleModel,
     kind: BattleKind,
@@ -204,6 +233,12 @@ export class VesselBattle {
     if (this.targets.some((u) => u.id === id)) this.lock = id;
   }
   order(action: Order) {
+    if (this.deck && action === 'Wing') {
+      if (!this.fighting || this.ready.Wing > this.time) return;
+      const launched = this.deck.launch('eagles', false);
+      if (launched) this.ready.Wing = this.time + 6;
+      return launched;
+    }
     return this.fire(action, this.get(this.lock));
   }
 
@@ -252,7 +287,8 @@ export class VesselBattle {
     let pick: Unit | undefined;
     let best = Infinity;
     for (const other of this.units) {
-      if (!other.hp || other.friendly === unit.friendly || other.kind !== kind) continue;
+      // The carrier screens craft in the tubes and on a latched lift.
+      if (!other.hp || other.friendly === unit.friendly || other.kind !== kind || other.deck?.mechanical) continue;
       const d = rangeTo(unit, other);
       if (d < best) {
         best = d;
@@ -263,11 +299,16 @@ export class VesselBattle {
   }
 
   private pilot(u: Unit): [Vec3, number] {
+    if (u.deck) {
+      const guidance = this.deck!.pilot(u);
+      if (guidance) return guidance;
+    } else if (!this.fighting) return [u.velocity, 0];
     if (u.age + 1e-8 < u.ignition) return [u.velocity, 0];
     if (this.commands && (u !== this.flag || this.dodge <= this.time)) {
       const commanded = this.commands.pilot(u, battleStep);
       if (commanded) return commanded;
     }
+    if (u.kind === 'Shuttle') return [u.velocity, 0];
     if (u.kind === 'Ship') {
       // Hold two moving lines in the local orbital frame. The flag can
       // break formation without teleporting back when the order expires.
@@ -328,9 +369,16 @@ export class VesselBattle {
           this.hit(target, unit.kind === 'Missile' ? 18 : 32, unit);
           unit.hp = 0;
         }
-      } else if (unit.kind === 'Fighter') {
+      } else if (unit.kind === 'Shuttle' || unit.deck?.mechanical || this.deck?.returning(unit)) continue;
+      else if (unit.kind === 'Fighter') {
         const target = this.get(unit.target);
-        if (target?.hp && unit.age >= unit.ignition && this.time >= unit.nextFire && rangeTo(unit, target) < 1600) {
+        if (
+          target?.hp &&
+          !target.deck?.mechanical &&
+          unit.age >= unit.ignition &&
+          this.time >= unit.nextFire &&
+          rangeTo(unit, target) < 1600
+        ) {
           this.hit(target, target.kind === 'Ship' ? 2 : 4, unit);
           unit.nextFire = this.time + 2.8;
         }
@@ -361,10 +409,9 @@ export class VesselBattle {
       }
     }
     this.units = this.units.filter((u) => u.hp);
-    this.commands?.prune();
     if (!this.flag.hp) this.result = 'Aurora disabled';
     else if (!this.targets.some((u) => u.kind === 'Ship')) this.result = 'Sector clear';
-    else if (this.time >= battleLimit) this.result = 'Aurora defended';
+    else if (this.battleTime >= battleLimit) this.result = 'Aurora defended';
     if (!this.get(this.lock)) this.lock = this.targets[0]?.id ?? 0;
     this.effects = this.effects.filter((e) => this.time - e.time < 0.8);
   }
@@ -376,7 +423,7 @@ export class VesselBattle {
 
   advance(seconds: number) {
     this.carry += seconds;
-    while (!this.result && this.carry + 1e-10 >= battleStep) {
+    while ((this.deck ? this.operating : !this.result) && this.carry + 1e-10 >= battleStep) {
       this.carry -= battleStep;
       // Split the tidal kick around the common thrust/coast integrator.
       // Gravity never debits the drive's remaining delta-v.
@@ -387,6 +434,7 @@ export class VesselBattle {
       this.field?.advance(battleStep);
       this.gravityKick();
       this.ticks++;
+      this.deck?.finishStep();
       // A latched craft shares the carrier's acceleration even during an evasive burn.
       for (const unit of this.units) {
         if (unit.lane !== undefined && unit.age <= releaseTime + 1e-8) {
@@ -401,7 +449,18 @@ export class VesselBattle {
           if (unit.trail.length > 49) unit.trail.shift();
         }
       }
-      this.resolve();
+      if (this.fighting) this.resolve();
+      if (this.result && this.deck && this.fighting) {
+        this.fighting = false;
+        this.finished = this.time;
+        // A disabled carrier still coasts and can receive surviving craft.
+        this.units = [this.flag, ...this.units.filter((u) => u.deck)];
+        this.commands?.tasks.clear();
+        this.deck.recall(this.units);
+      }
+      this.deck?.prune();
+      this.commands?.prune();
     }
+    if (this.deck && !this.operating) this.carry = 0;
   }
 }

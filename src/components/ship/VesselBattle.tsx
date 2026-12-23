@@ -1,3 +1,4 @@
+import type { Craft } from '~/engine/aurora/sortie';
 import { orbitTrack } from '~/engine/orbit-track';
 import { OrbitPlot } from './OrbitPlot';
 import { For, Show, createSignal } from 'solid-js';
@@ -9,6 +10,7 @@ import { canCommand, type Formation, type Instruction } from '~/engine/fleet-ord
 import type { BattleLayer } from '~/engine/vessel-battle-view';
 import './vessel-battle.css';
 
+export const admiralRates = [0.25, 1, 1.5, 2, 3, 4, 6, 12];
 const orders = [
   { action: 'Missiles', name: 'Missile', icon: 'rocket' },
   { action: 'Torpedoes', name: 'Torpedo', icon: 'forward' },
@@ -34,6 +36,12 @@ function readings(game: VesselBattle, selection: number) {
     fleet: game.commands?.summary,
     result: game.result,
     time: game.time,
+    elapsed: game.battleTime,
+    shared: !!game.deck,
+    operating: !!game.deck && game.operating,
+    fighting: game.fighting,
+    deployed: game.deck?.active.length ?? 0,
+    shuttles: game.deck?.available('petrels').length ?? 0,
     message: game.message,
     health: health(game.flag),
     raiders: game.targets.filter((u) => u.kind === 'Ship').length,
@@ -42,6 +50,9 @@ function readings(game: VesselBattle, selection: number) {
     ready: { ...game.ready },
     focus: {
       id: focus.id,
+      deck: !!focus.deck,
+      returning: game.deck?.returning(focus),
+      stage: focus.deck?.stage,
       name: callSign(focus),
       friendly: focus.friendly,
       kind: focus.kind,
@@ -72,6 +83,7 @@ export function createBattleControls(
   wing: () => Wing,
   holdView?: () => void,
   field?: () => BattleField | undefined,
+  launchHold?: (craft: Craft) => string | undefined,
 ) {
   let game: VesselBattle | undefined;
   let deepSpace = false;
@@ -83,7 +95,8 @@ export function createBattleControls(
   const [data, setData] = createSignal<ReturnType<typeof readings>>();
   const hud = () => data()!;
   const [playing, run] = createSignal(false);
-  const running = () => enabled() && playing();
+  const sharedClock = () => !!data()?.operating;
+  const running = () => (enabled() || sharedClock()) && playing();
   const status = () => {
     const { result, time, health } = hud();
     if (result) return health ? 'Won' : 'Lost';
@@ -113,7 +126,7 @@ export function createBattleControls(
     publish();
   }
   function toggle() {
-    if (!game || game.result) return;
+    if (!game || (game.result && !(game.deck && game.operating))) return;
     run(!playing());
     wake();
   }
@@ -134,21 +147,62 @@ export function createBattleControls(
     open(undefined);
     publish();
   }
-  function start() {
+  function start(keepInventory = false) {
     const local = field?.();
     setLocalBody(local?.primary?.name);
     arm(undefined);
-    game = new VesselBattle(wing(), deepSpace ? new BattleField() : local);
+    const previous = keepInventory ? game?.deck : undefined;
+    game = new VesselBattle(wing(), deepSpace ? new BattleField() : local, !!local);
+    if (previous && game.deck) game.deck.restore(previous);
     selected = game.flag.id;
     setLaunch(undefined);
     open(undefined);
     run(!matchMedia('(prefers-reduced-motion: reduce)').matches);
     publish();
   }
-  function show() {
-    if (!game) start();
+  function show(escort?: string) {
+    if (!game || (game.deck && !game.operating && !game.result)) start(true);
+    if (game?.deck) {
+      game.engage();
+      const tracked = game.units.find((u) => u.deck && u.name === escort);
+      if (tracked) {
+        selected = tracked.id;
+        game.commands?.select([selected]);
+      }
+    }
     enable(true);
-    wake();
+    publish();
+  }
+  function held(craft: Craft) {
+    const reason = launchHold?.(craft);
+    if (reason && game) {
+      game.message = reason;
+      if (game.commands) game.commands.warning = reason;
+      publish();
+    }
+    return !!reason;
+  }
+  function deploy(craft: Craft, group = true) {
+    if (held(craft)) return;
+    if (!game || (!game.operating && !enabled())) start(true);
+    if (!game?.deck || game.result) return;
+    const next = game.deck.launch(craft, group);
+    if (next) {
+      if (enabled()) setLaunch(next.id);
+      if (game.commands) game.commands.warning = '';
+    }
+    publish();
+  }
+  function recall(which: Craft | 'selected' | 'all' | 'focus' = 'all') {
+    if (!game?.deck) return;
+    const units =
+      which === 'focus'
+        ? game.units.filter((u) => u.id === selected)
+        : which === 'selected'
+          ? game.commands!.members
+          : game.units.filter((u) => which === 'all' || u.deck?.craft === which);
+    if (game.deck.recall(units)) arm(undefined);
+    publish();
   }
   function hide() {
     arm(undefined);
@@ -157,11 +211,15 @@ export function createBattleControls(
     wake();
   }
   function restart(switchField = false) {
+    if (game?.deck?.active.length && !globalThis.confirm('Restart the exercise and reset all deployed craft?')) return;
     if (switchField) deepSpace = !deepSpace;
     start();
+    game?.engage();
+    publish();
     frame(!!game?.commands);
   }
   function order(action: Order) {
+    if (action === 'Wing' && game?.deck && held('eagles')) return;
     const unit = game?.order(action);
     if (!unit) return;
     if (unit !== game?.flag) setLaunch(unit.id);
@@ -172,16 +230,16 @@ export function createBattleControls(
     open(drawer() === mode ? undefined : mode);
   }
   function tick(now: number, seconds: number, canReframe: boolean): BattleLayer | undefined {
-    if (!enabled() || !game) return;
+    if (!game || (!enabled() && !(game.deck && game.operating))) return;
     if (running()) game.advance(seconds * speed());
     let contact = game.get(selected);
     if (!contact) {
       contact = game.get(game.flag.id) ?? game.units[0] ?? game.flag;
       selected = contact.id;
-      if (canReframe) frame(true);
+      if (enabled() && canReframe) frame(true);
       publish();
     }
-    if (game.result && running()) {
+    if (running() && (game.deck ? !game.operating : !!game.result)) {
       arm(undefined);
       run(false);
       open(undefined);
@@ -190,6 +248,7 @@ export function createBattleControls(
       setData(readings(game, selected));
       published = now;
     }
+    if (!enabled()) return;
     return {
       game,
       focus: contact,
@@ -207,6 +266,15 @@ export function createBattleControls(
   }
   return {
     enabled,
+    deploy,
+    refuelDeck() {
+      game?.deck?.refuel();
+      publish();
+    },
+    recall,
+    sharedClock,
+    inBattle: () => enabled() || (!!data()?.shared && !!data()?.fighting),
+    game: () => game,
     localBody,
     armed,
     arm: (value?: 'Move' | 'Attack') => {
@@ -239,6 +307,7 @@ export function createBattleControls(
     refocus: () => focus(selected, false),
     reset() {
       hide();
+      run(false);
       game = undefined;
       deepSpace = false;
       setData(undefined);
@@ -260,6 +329,7 @@ export function BattleContacts(props: {
         if (actions().drawer() === 'target') return !c.friendly && !!c.hp;
         if (actions().filter() === 'Ships') return c.kind === 'Ship';
         if (actions().filter() === 'Fighters') return c.kind === 'Fighter';
+        if (actions().filter() === 'Shuttles') return c.kind === 'Shuttle';
         if (actions().filter() === 'Ordnance') return !c.hp;
         return true;
       })
@@ -276,7 +346,7 @@ export function BattleContacts(props: {
         </header>
         <Show when={actions().drawer() === 'contacts'}>
           <div class="vb-buttons">
-            <For each={['All', 'Ships', 'Fighters', 'Ordnance']}>
+            <For each={['All', 'Ships', 'Fighters', ...(hud().shared ? ['Shuttles'] : []), 'Ordnance']}>
               {(name) => (
                 <button
                   aria-pressed={actions().filter() === name ? 'true' : 'false'}
@@ -354,7 +424,7 @@ export function VesselBattlePanel(props: {
         <div class="vb-clock">
           <button
             aria-label={actions().running() ? 'Pause battle' : 'Resume battle'}
-            disabled={!!hud().result}
+            disabled={!!hud().result && !hud().operating}
             onClick={() => actions().toggle()}
           >
             <Show when={actions().running()} fallback={<PlayIcon />}>
@@ -369,7 +439,9 @@ export function VesselBattlePanel(props: {
               actions().setSpeed(Number(e.currentTarget.value));
             }}
           >
-            <For each={[0.25, 1, 2, 4, 12]}>{(rate) => <option value={rate}>{rate}×</option>}</For>
+            <For each={hud().shared ? admiralRates : [0.25, 1, 2, 4, 12]}>
+              {(rate) => <option value={rate}>{rate}×</option>}
+            </For>
           </select>
         </div>
 
@@ -405,7 +477,7 @@ export function VesselBattlePanel(props: {
       </header>
 
       <div class="vb-event">
-        <span>Hold {clock(Math.ceil(battleLimit - hud().time))}</span>
+        <span>Hold {clock(Math.ceil(Math.max(0, battleLimit - hud().elapsed)))}</span>
         {hud().message}
       </div>
       <div class="vb-desk">
@@ -418,7 +490,7 @@ export function VesselBattlePanel(props: {
           >
             <small>
               {props.panning || (props.tactical && !props.admiral) ? 'Selected' : 'Following'} ·{' '}
-              {hud().focus.friendly ? 'Allied' : 'Hostile'}
+              {hud().focus.friendly ? (hud().focus.stage ?? 'Allied') : 'Hostile'}
             </small>
             <strong>
               {hud().focus.name} <Glyph name="focus" size={15} />
@@ -445,7 +517,21 @@ export function VesselBattlePanel(props: {
               {hud().focus.to}
             </span>
           </Show>
-          <Show when={!actions().drawer() && lastLaunch()}>
+          <Show when={hud().focus.deck && !hud().result}>
+            <button
+              class="vb-recall"
+              disabled={hud().focus.returning}
+              title={'Return ' + hud().focus.name + ' to Aurora'}
+              aria-label={'Recall ' + hud().focus.name}
+              onClick={() => actions().recall('focus')}
+            >
+              <Glyph name="reset" size={14} />
+              {hud().focus.returning ? 'Returning' : 'Recall'}
+            </button>
+          </Show>
+          <Show
+            when={!actions().drawer() && (!hud().focus.deck || actions().launch() !== hud().focus.id) && lastLaunch()}
+          >
             {(unit) => (
               <button
                 class="vb-watch"
@@ -498,8 +584,11 @@ export function VesselBattlePanel(props: {
       <BattleContacts controls={props.controls} admiral={props.admiral} />
       <Show when={hud().result}>
         <section class="vb-result" role="status">
-          <small>Battle · {clock(hud().time)}</small>
+          <small>Battle · {clock(hud().elapsed)}</small>
           <h2>{hud().result}</h2>
+          <Show when={hud().deployed}>
+            <p>Recovering {hud().deployed} · Hide battle to follow landings</p>
+          </Show>
           <div>
             <button onClick={() => actions().restart()}>Restart battle</button>
             <button onClick={() => props.close()}>Hide battle</button>

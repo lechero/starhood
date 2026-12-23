@@ -303,6 +303,8 @@ export function makeFlightDeck(material: Material, dot: Texture) {
         }
       }
       const { eagles, petrels } = flights;
+      const fighterTime = eagles.shared && eagles.live ? eagles.live.elapsed : eagles.time;
+      const shuttleTime = petrels.shared && petrels.live ? petrels.live.elapsed : petrels.time;
       const away = Number(!!flights.petrelAway) + 2 * Number(!!flights.secondAway);
       for (const { side, ship } of shuttles) {
         const count = side < 0 ? flights.pods : flights.secondPods;
@@ -320,54 +322,65 @@ export function makeFlightDeck(material: Material, dot: Texture) {
           const pair = [false, true].map(
             (second) => eagles.live?.member(lift.side, second).phase ?? localTime(eagles, 'eagles', second),
           );
-          lift.update(Math.max(...pair.map((t) => liftDrop(t, eagles.outbound))));
+          lift.update(
+            Math.max(
+              ...pair.map((t, i) => liftDrop(t, eagles.live?.member(lift.side, !!i).outbound ?? eagles.outbound)),
+            ),
+          );
           const t = pair[0] < 0.835 ? pair[0] : pair[1];
           const p =
             eagles.live?.member(lift.side, t !== pair[0]).pose ??
             eaglePose(lift.side, t === pair[0], t, eagles.outbound, wing);
-          lift.beacon(p, t, false, eagles.time, {
+          lift.beacon(p, t, false, fighterTime, {
             offset: lift.platform.position.z - liftTop,
-            absent: eagles.outbound || t >= 0.835,
+            absent: (eagles.live?.member(lift.side, t !== pair[0]).outbound ?? eagles.outbound) || t >= 0.835,
             clamp: false,
           });
         }
         for (const fighter of fighters) {
           const { escort, lead, side, fire, lights, door } = fighter;
           const live = eagles.live?.member(side, !lead);
+          const outbound = live?.outbound ?? eagles.outbound;
           const t = live?.phase ?? localTime(eagles, 'eagles', !lead);
-          const p = live?.pose ?? eaglePose(side, lead, t, eagles.outbound, wing);
+          const p = live?.pose ?? eaglePose(side, lead, t, outbound, wing);
           const launch = side < 0 ? battle?.laneStart[Number(!lead)] : undefined;
           const age = launch === undefined ? undefined : battle!.time - launch;
           door.update(
             age !== undefined
               ? lanePhase(Math.min(age, releaseTime)) + Math.max(0, age - releaseTime) * 0.18
-              : eagles.outbound
+              : outbound
                 ? t
                 : 0,
           );
-          const airborne = eagles.outbound ? ramp(t, 0.34, 0.5) : 1 - ramp(t, 0.55, 0.72);
+          const airborne = outbound ? ramp(t, 0.34, 0.5) : 1 - ramp(t, 0.55, 0.72);
           fighter.airborne = live?.airborne ?? airborne > 0;
           place(escort.root, p, deckScale(wing));
-          escort.root.visible = launch === undefined && !p.internal && (!fighter.airborne || visibility > 0);
+          escort.root.visible =
+            !eagles.lost?.includes(escort.root.name) &&
+            launch === undefined &&
+            !p.internal &&
+            (!fighter.airborne || visibility > 0);
           escort.rig(p.gear, p.spread);
-          fire(p, eagles.time);
-          lights(p, t, eagles.outbound, eagles.time, { at: parking(wing).fighterX(lead) });
+          fire(p, fighterTime);
+          lights(p, t, outbound, fighterTime, { at: parking(wing).fighterX(lead) });
         }
       }
       if (previousPetrels !== petrels || previousVisibility !== visibility || previousAway !== away)
         for (const shuttle of shuttles) {
           const { ship, side, fire, lights } = shuttle;
           const live = petrels.live?.member(side, side > 0);
+          const outbound = live?.outbound ?? petrels.outbound;
           const t = live?.phase ?? localTime(petrels, 'petrels', side > 0);
-          const p = live?.pose ?? petrelPose(side, t, petrels.outbound);
-          const airborne = petrels.outbound ? ramp(t, 0.1, 0.36) : 1 - ramp(t, 0.56, 0.9);
+          const p = live?.pose ?? petrelPose(side, t, outbound);
+          const airborne = outbound ? ramp(t, 0.1, 0.36) : 1 - ramp(t, 0.56, 0.9);
           shuttle.airborne = live?.airborne ?? airborne > 0;
           place(ship.root, p, deckScale('petrel'));
           const absent = side < 0 ? flights.petrelAway : flights.secondAway;
-          ship.root.visible = !absent && (!shuttle.airborne || visibility > 0);
+          ship.root.visible =
+            !petrels.lost?.includes(ship.root.name) && !absent && (!shuttle.airborne || visibility > 0);
           ship.rig(p.gear, p.tilt);
-          fire(p, petrels.time);
-          lights(p, t, petrels.outbound, petrels.time, { absent });
+          fire(p, shuttleTime);
+          lights(p, t, outbound, shuttleTime, { absent });
         }
       previousEagles = eagles;
       previousPetrels = petrels;

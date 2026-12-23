@@ -1363,7 +1363,7 @@ export function shipView(
       ship.quaternion.copy(s.motion.pose);
       illuminate(aurora.hull.material, layers.systems);
       craft.update(
-        engagement ? securedFlights : layers.flights,
+        engagement && !engagement.game.deck ? securedFlights : layers.flights,
         1 - blend,
         engagement?.game.wing ?? layers.systems.wing,
         admiral ? engagement?.game : undefined,
@@ -1600,10 +1600,12 @@ export function shipView(
         root.scale.setScalar((ship.scale.x * 236 * metresPerModelUnit) / observer.ship.span);
         animatingHull = observed.update('Hull', dt, reduced.matches);
       }
-      if (aircraft && escort && blend > 0) {
+      const chartCraft = pinned?.deck ? escorts.find((e) => e.root.name === pinned.name) : aircraft;
+      const markerLength = pinned?.deck ? pinned.length : escort?.length;
+      if (chartCraft && markerLength && blend > 0) {
         // The wing shares Aurora's local transform. Give the followed craft
         // its own readable silhouette once that transform becomes a chart icon.
-        const { root } = aircraft;
+        const { root } = chartCraft;
         if (!escortMarker || escortMarker.name !== root.name) {
           escortMarker?.removeFromParent();
           escortMarker = root.clone();
@@ -1615,7 +1617,7 @@ export function shipView(
         escortMarker.quaternion.copy(ship.quaternion).multiply(root.quaternion);
         escortMarker.scale
           .copy(root.scale)
-          .multiplyScalar((markerPixels * blend * depth * metresPerUnit) / (focal * escort.length));
+          .multiplyScalar((markerPixels * blend * depth * metresPerUnit) / (focal * markerLength));
         if (blend === 1) ship.visible = false;
       }
       if (battle && (engagement || pinned)) {
@@ -1626,7 +1628,7 @@ export function shipView(
         }
         combat.update(battle.game);
         combat.root.visible = !!engagement;
-        if (pinned && blend > 0) {
+        if (pinned && !pinned.deck && blend > 0) {
           // Carry the actual contact's geometry and orientation through
           // chart magnification. Aurora remains the simulation origin.
           // Use the compressed camera depth even on a direct jump from
@@ -1650,8 +1652,8 @@ export function shipView(
           if (!battle || battle.game.flag.hp > 0) models.set(aurora.hull, 'flagship');
           if (engagement && combat) {
             for (const unit of engagement.game.units) {
-              const model = combat.model(unit);
-              if (model) models.set(model, 'battle/' + unit.id);
+              const model = unit.deck ? escorts.find((e) => e.root.name === unit.name)?.root : combat.model(unit);
+              if (model?.visible) models.set(model, 'battle/' + unit.id);
             }
           } else if (!battle && craft.root.visible) {
             for (const { root, flight } of escorts)
@@ -1659,7 +1661,8 @@ export function shipView(
           }
         }
         if (combat?.marker.visible && pinned) models.set(combat.marker, 'battle/' + pinned.id);
-        if (escortMarker?.visible) models.set(escortMarker, 'craft/' + escortMarker.name);
+        if (escortMarker?.visible)
+          models.set(escortMarker, pinned?.deck ? 'battle/' + pinned.id : 'craft/' + escortMarker.name);
       }
       sky.group.position.copy(camera.position);
       sky.setOpacity((layers.stars ? 1 - 0.48 * blend : blend * 0.52) + 0.32 * chartWeight);
