@@ -1,3 +1,5 @@
+import type { BattleField } from './battle-field';
+import { FleetOrders } from './fleet-orders';
 import type { Vec3 } from '../lib/astro/kepler';
 import type { Wing } from '../lib/flight/aurora/grid';
 import { subtract } from '../lib/flight/propagator';
@@ -107,7 +109,11 @@ export class VesselBattle {
     return this.ticks * battleStep;
   }
 
-  constructor(readonly wing: Wing = 'eagle') {
+  readonly commands?: FleetOrders;
+  constructor(
+    readonly wing: Wing = 'eagle',
+    readonly field?: BattleField,
+  ) {
     this.flag = this.create('Aurora', 'aurora', 'Ship', true, [-6800, -500, 0], [86, 18, 0], 100);
     this.origin = [...this.flag.position];
     const vigil = this.create('Vigil', 'vigil', 'Ship', true, [-4750, 1420, 430], [65, -28, -8], 64);
@@ -123,6 +129,7 @@ export class VesselBattle {
     this.fighter(false, 2, [4660, -1680, -220], [-200, 70, 0]);
     this.launch(rook, this.flag, 'Missiles');
     this.launch(vigil, rook, 'Torpedoes');
+    if (field) this.commands = new FleetOrders(this, field);
   }
 
   get(id: number) {
@@ -202,9 +209,12 @@ export class VesselBattle {
     if (this.targets.some((u) => u.id === id)) this.lock = id;
   }
   order(action: Order) {
+    return this.fire(action, this.get(this.lock));
+  }
+
+  private fire(action: Order, target?: Unit) {
     if (this.result || !this.ammo[action] || this.ready[action] > this.time) return;
-    const target = this.get(this.lock);
-    if (!target) return;
+    if (!target?.hp || target.friendly) return;
     this.ammo[action]--;
     this.ready[action] = this.time + { Missiles: 2.5, Torpedoes: 5, Wing: 6, Evade: 10 }[action];
     if (action === 'Evade') {
@@ -253,6 +263,10 @@ export class VesselBattle {
 
   private pilot(u: Unit): [Vec3, number] {
     if (u.age < u.ignition) return [u.velocity, 0];
+    if (this.commands && (u !== this.flag || this.dodge <= this.time)) {
+      const commanded = this.commands.pilot(u, battleStep);
+      if (commanded) return commanded;
+    }
     if (u.kind === 'Ship') {
       // Hold two moving lines in the local orbital frame. The flag can
       // break formation without teleporting back when the order expires.
@@ -312,13 +326,23 @@ export class VesselBattle {
         }
       } else if (unit.kind === 'Fighter') {
         const target = this.get(unit.target);
-        if (target?.hp && this.time >= unit.nextFire && rangeTo(unit, target) < 1600) {
+        if (target?.hp && unit.age >= unit.ignition && this.time >= unit.nextFire && rangeTo(unit, target) < 1600) {
           this.hit(target, target.kind === 'Ship' ? 2 : 4, unit);
           unit.nextFire = this.time + 2.8;
         }
-      } else if (unit !== this.flag && this.time >= unit.nextFire) {
-        const target = unit.friendly ? this.get(this.lock) : this.nearest(unit, 'Ship');
-        if (target?.hp) {
+      } else if (unit === this.flag) {
+        // Directed fire uses Aurora's own magazine and normal tube cooldowns.
+        const task = this.commands?.tasks.get(unit.id);
+        const enemy = task?.kind === 'Attack' && this.get(task.target);
+        if (enemy && enemy.hp && this.time >= unit.nextFire && rangeTo(unit, enemy) < 16000) {
+          const fired = this.fire('Missiles', enemy) ?? (enemy.kind === 'Ship' && this.fire('Torpedoes', enemy));
+          if (fired) unit.nextFire = this.time + 6;
+        }
+      } else if (this.time >= unit.nextFire) {
+        const task = this.commands?.tasks.get(unit.id);
+        if (task && task.kind !== 'Attack') continue;
+        const target = unit.friendly ? this.get(task?.target ?? this.lock) : this.nearest(unit, 'Ship');
+        if (target?.hp && (!task || rangeTo(unit, target) < 16000)) {
           this.launch(unit, target, (this.ticks + unit.id) % 3 ? 'Missiles' : 'Torpedoes');
           unit.nextFire = this.time + (unit.friendly ? 17 : 15) + unit.id * 0.6;
         }
@@ -333,6 +357,7 @@ export class VesselBattle {
       }
     }
     this.units = this.units.filter((u) => u.hp);
+    this.commands?.prune();
     if (!this.flag.hp) this.result = 'Aurora disabled';
     else if (!this.targets.some((u) => u.kind === 'Ship')) this.result = 'Sector clear';
     else if (this.time >= battleLimit) this.result = 'Aurora defended';
@@ -340,10 +365,21 @@ export class VesselBattle {
     this.effects = this.effects.filter((e) => this.time - e.time < 0.8);
   }
 
+  private gravityKick() {
+    if (!this.field?.primary) return;
+    for (const unit of this.units) {
+      const tide = this.field.tide(unit.position, this.origin);
+      for (let i = 0; i < 3; i++) unit.velocity[i] += 0.5 * battleStep * tide[i];
+    }
+  }
+
   advance(seconds: number) {
     this.carry += seconds;
     while (!this.result && this.carry + 1e-10 >= battleStep) {
       this.carry -= battleStep;
+      // Split the tidal kick around the common thrust/coast integrator.
+      // Gravity never debits the drive's remaining delta-v.
+      this.gravityKick();
       // All decisions see the same start-of-tick positions.
       const commands = this.units.map((u) => this.pilot(u));
       this.units.forEach((unit, i) => {
@@ -353,6 +389,8 @@ export class VesselBattle {
           if (unit.trail.length > 49) unit.trail.shift();
         }
       });
+      this.field?.advance(battleStep);
+      this.gravityKick();
       this.ticks++;
       this.resolve();
     }

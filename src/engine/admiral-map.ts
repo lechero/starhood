@@ -127,6 +127,15 @@ export class AdmiralMap {
     this.move(-dx * this.metresPerPixel, -dy * this.metresPerPixel);
   };
 
+  // Inverse projection on the visible focal plane, in encounter metres.
+  destination(dx: number, dy: number) {
+    return this.centre
+      .clone()
+      .addScaledVector(this.right, dx * this.metresPerPixel)
+      .addScaledVector(this.down, dy * this.metresPerPixel)
+      .toArray();
+  }
+
   locate(x: number, y: number) {
     // Normalised inset coordinates. Retain the depth of the focal plane.
     this.move(

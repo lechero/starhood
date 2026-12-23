@@ -94,9 +94,22 @@ Turn the wheel, pinch or drag the ruler for fine zoom. Short ticks divide the sp
 
 Use **Tactical** (**T**) and **Navigation** (**N**) separately or together at any distance. Each switch changes only the markings. Your zoom, viewing angle and follow target stay put. Until you touch a switch, the overlays adapt to zoom. Your first toggle locks in the pair of settings across zoom levels and ship changes, including the return to Aurora. Use the range readout to jump to **Stations** or **Battle**.
 
-**Battle** opens in **Top down**. Drag the scene with a mouse or finger, hold WASD or the arrow keys, or move the mouse to the edge of the screen to pan. Click or drag the minimap to look across the battlefield. Its outline shows the area in view. You can pan and zoom while the simulation is paused. The selected contact stays selected as you move the camera. Press **F**, use **Follow** on the minimap, or click a contact to resume following at the current zoom. Switch to **Angled**, **Side** or **Chase** to orbit the contact again.
+**Battle** opens in **Top down**. Pan with Alt-drag, the middle mouse button, one finger, WASD, arrow keys or the screen edges. Click or drag the minimap to look across the battlefield. Its outline shows the area in view. You can pan and zoom while the simulation is paused. The selected contact stays selected as you move the camera. Press **F**, use **Follow** on the minimap, or click a contact to resume following at the current zoom. Switch to **Angled**, **Side** or **Chase** to orbit the contact again.
 
 Near the hull, Tactical shows a compass and local contacts while Navigation shows bearings to worlds, stations and your destination. Farther out, Tactical adds weapon ranges and traffic to the orbital chart. When the fleet is too small to resolve, use the green bearings and distance labels to pick nearby contacts. During a live **Battle**, the battle tracks take their place. The exercise keeps running across all distances.
+
+### Fleet orders on `/admiral`
+
+In **Battle → Top down**, drag a box around friendly ships and fighters. Shift-click or tap a roster entry to toggle individual units. **All**, **Ships** and **Fighters** replace the group. Green brackets show who will take orders. The camera can keep following a different contact. Pause to plan, then resume to fly the manoeuvre. Orders continue while you pan, change perspective or zoom out to the charts.
+
+- **Right-click space** to move. The point lies on the plane through the camera focus. The largest hull takes that position. **Screen** sends fighters ahead on the flanks, with each craft using its own acceleration and speed. **Line** spreads the group abreast and times the move to the slowest member. Pick the formation before issuing the move.
+- **Right-click a hostile ship or fighter** to attack. Fighters close to gun range while Aurora and Vigil seek separate firing positions farther back. Aurora uses its own magazines and launcher cooldowns. Groups can engage separate targets. When a target is destroyed its attackers return to Auto.
+- On touch screens, open **Orders**, choose the group, tap **Move** or **Attack**, then tap the map. Use the × or Escape to cancel a pending pick.
+- **Coast** cuts thrust and plots 30 seconds of drift. The roster shows how far gravity takes each coasting craft from a straight path over those 30 seconds. **Auto** hands the group back to its pilots. Aurora retains point defence and manual weapon controls.
+
+The roster gives remaining Δv in m/s. A move shows the planned burn cost and time to arrival, including launch delay and braking. The dashed curve shows the plan. A warning flags an arrival beyond the hold timer. If anyone lacks the planned Δv, the whole group keeps its previous orders. Split the group or pick a closer point. Corrections, station keeping and evasive burns can change the final cost.
+
+Open the gravity readout in **Orders** to inspect the local orbit or restart the exercise in open space. At battle start the reference frame inherits the flagship's position and velocity relative to the body with the strongest tidal effect. The reference follows a two-body orbit. Ships, fighters and rounds share its free fall and feel the difference in gravity at their own positions. Gravity costs no Δv. In open space an unpowered craft keeps its velocity. This comparison changes the local exercise only. The flight deck's route and sky remain tied to the voyage.
 
 ### Inspecting models on `/encyclopedia`
 

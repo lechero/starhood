@@ -2,6 +2,8 @@ import { For, Show, createSignal } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { Wing } from '~/lib/flight/aurora/grid';
 import { VesselBattle, battleLimit, isRound, rangeTo, type Order, type Unit } from '~/engine/vessel-battle';
+import { BattleField } from '~/engine/battle-field';
+import { canCommand, type Formation, type Instruction } from '~/engine/fleet-orders';
 import type { BattleLayer } from '~/engine/vessel-battle-view';
 import './vessel-battle.css';
 
@@ -26,6 +28,7 @@ function readings(game: VesselBattle, selection: number) {
   const target = game.get(game.lock);
   const to = game.get(focus.target);
   return {
+    fleet: game.commands?.summary,
     result: game.result,
     time: game.time,
     message: game.message,
@@ -65,8 +68,12 @@ export function createBattleControls(
   frame: (wide: boolean) => void,
   wing: () => Wing,
   holdView?: () => void,
+  field?: () => BattleField | undefined,
 ) {
   let game: VesselBattle | undefined;
+  let deepSpace = false;
+  const [armed, arm] = createSignal<'Move' | 'Attack'>();
+  const [localBody, setLocalBody] = createSignal<string>();
   let selected = 0,
     published = 0;
   const [enabled, enable] = createSignal(false);
@@ -88,6 +95,20 @@ export function createBattleControls(
     if (game) setData(readings(game, selected));
     wake();
   }
+  function select(ids: number[], additive = false) {
+    game?.commands?.select(ids, additive);
+    arm(undefined);
+    publish();
+  }
+  function formation(value: Formation) {
+    if (game?.commands) game.commands.formation = value;
+    publish();
+  }
+  function issue(order: Instruction) {
+    if (!game?.commands) return;
+    if (game.commands.issue(order) || !game.commands.members.length) arm(undefined);
+    publish();
+  }
   function toggle() {
     if (!game || game.result) return;
     run(!playing());
@@ -97,6 +118,8 @@ export function createBattleControls(
     const unit = game?.get(id);
     if (!unit || !game) return;
     selected = id;
+    if (game.commands && canCommand(unit)) game.commands.select([id]);
+    arm(undefined);
     if (target && !unit.friendly && !isRound(unit)) game.selectTarget(id);
     if (action !== 'browse') open(undefined);
     if (action === 'close') frame(false);
@@ -109,7 +132,10 @@ export function createBattleControls(
     publish();
   }
   function start() {
-    game = new VesselBattle(wing());
+    const local = field?.();
+    setLocalBody(local?.primary?.name);
+    arm(undefined);
+    game = new VesselBattle(wing(), deepSpace ? new BattleField() : local);
     selected = game.flag.id;
     setLaunch(undefined);
     open(undefined);
@@ -122,13 +148,15 @@ export function createBattleControls(
     wake();
   }
   function hide() {
+    arm(undefined);
     enable(false);
     open(undefined);
     wake();
   }
-  function restart() {
+  function restart(switchField = false) {
+    if (switchField) deepSpace = !deepSpace;
     start();
-    frame(false);
+    frame(!!game?.commands);
   }
   function order(action: Order) {
     const unit = game?.order(action);
@@ -151,6 +179,7 @@ export function createBattleControls(
       publish();
     }
     if (game.result && running()) {
+      arm(undefined);
       run(false);
       open(undefined);
       publish();
@@ -158,10 +187,32 @@ export function createBattleControls(
       setData(readings(game, selected));
       published = now;
     }
-    return { game, focus: contact };
+    return {
+      game,
+      focus: contact,
+      control:
+        game.commands && !game.result
+          ? {
+              get armed() {
+                return armed();
+              },
+              select,
+              issue,
+            }
+          : undefined,
+    };
   }
   return {
     enabled,
+    localBody,
+    armed,
+    arm: (value?: 'Move' | 'Attack') => {
+      arm(value);
+      wake();
+    },
+    select,
+    formation,
+    issue,
     show,
     hide,
     tick,
@@ -186,6 +237,7 @@ export function createBattleControls(
     reset() {
       hide();
       game = undefined;
+      deepSpace = false;
       setData(undefined);
     },
   };

@@ -74,7 +74,11 @@ it('pans by screen pixels in a rotated battle, holds a world point through motio
   expect(y).toBeCloseTo(-55);
   const pivot = map.pivot!.clone();
   game.advance(3);
-  const after = draw(32)(pivot);
+  const project = draw(32);
+  const after = project(pivot);
+  const [dx, dy] = project(new Vector3(...map.destination(-155, 85)));
+  expect(dx).toBeCloseTo(-155);
+  expect(dy).toBeCloseTo(85);
   expect(after[0]).toBeCloseTo(0);
   expect(after[1]).toBeCloseTo(0);
   expect(report).toHaveBeenCalledExactlyOnceWith(true);

@@ -5,9 +5,11 @@ import { auroraMaterial } from './aurora/mesh';
 import { metresPerUnit } from './aurora/profile';
 import { roundGeometry } from './aurora/ordnance';
 import { ramp } from './aurora/flight-physics';
+import type { CommandInput } from './fleet-orders';
 import { isRound, type VesselBattle, type Unit, type BattleModel } from './vessel-battle';
 
 export interface BattleLayer {
+  control?: CommandInput;
   game: VesselBattle;
   focus: Unit;
 }
