@@ -582,9 +582,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                       onClick={() => (running() ? endRun() : runTo(next().hull, next().time))}
                     >
                       <Glyph name="clockwise" size={16} />
-                      <span>
-                        {running() ? 'Stop the clock run' : 'Run to ' + named(next().hull) + '’s ' + next().burn + ' burn'}
-                      </span>
+                      <span>{running() ? 'Stop the clock run' : 'Run to ' + named(next().hull) + '’s burn'}</span>
                       <em>{running() ? rateLabel(s().rate) : 'in ' + span(next().time - now())}</em>
                     </button>
                   )}
