@@ -36,7 +36,8 @@ const cellPaint = [0x29508e, 0x244481],
 // depending on the station's scale.
 const decks = { u: 1.5, v: 1.05 };
 
-const rimRadius = (port: Port) => (designFor(port) === 'habitat' ? 119 : designFor(port) === 'terminal' ? 144 : 100);
+export const rimRadius = (port: Port) =>
+  designFor(port) === 'habitat' ? 119 : designFor(port) === 'terminal' ? 144 : 100;
 
 // Metres in the ship's local frame. The berth is at the origin, the docking
 // arm runs outboard from the port rail, and the wheel turns around +Y.

@@ -184,6 +184,18 @@ export function orbitQuarter(ring: Ring, [x, y, z]: Vec3): Vec3 {
   return ring.slots[2].map((n, i) => u * n - v * ring.slots[0][i]) as Vec3;
 }
 
+// Earth's yard circles in the ecliptic at the ring's own radius and rate,
+// or lies wherever the ship parked at it holds her orbit.
+export function yardOffset(
+  s: Pick<DeckStatus, 'state' | 'departure'>,
+  ring: Pick<Ring, 'period' | 'radius' | 'position'> & { host: { id: string } },
+): Vec3 {
+  const theta = Math.PI / 3 + (TAU * (s.state.elapsed % ring.period)) / ring.period;
+  return s.departure?.port.id === ring.host.id && s.departure.port.slot === null
+    ? subtract(s.departure.position, ring.position)
+    : [ring.radius * Math.sin(theta), -ring.radius * Math.cos(theta), 0];
+}
+
 export function facilityPositions(s: DeckStatus, ring: Ring) {
   const id = ring.host.id;
   const ports = facilitiesFor(id);
@@ -195,13 +207,8 @@ export function facilityPositions(s: DeckStatus, ring: Ring) {
   return ports.map((port) => {
     const slot = port.slot;
     let offset: Vec3;
-    if (slot === null) {
-      const theta = Math.PI / 3 + angle;
-      offset =
-        s.departure?.port.id === id && s.departure.port.slot === null
-          ? subtract(s.departure.position, ring.position)
-          : [ring.radius * Math.sin(theta), -ring.radius * Math.cos(theta), 0];
-    } else if (slot < 8) offset = ring.slots[slot];
+    if (slot === null) offset = yardOffset(s, ring);
+    else if (slot < 8) offset = ring.slots[slot];
     else {
       const phase = drift + 0.4 + (TAU * (slot - 8)) / networks[id].support!.length;
       offset = ring.slots[0].map(

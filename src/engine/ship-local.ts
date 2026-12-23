@@ -29,6 +29,8 @@ import {
 import { canPlotContact } from './ship-rendezvous';
 import { beltSite } from '../lib/flight/ship-belt';
 import { berthTrail, bodyTrack, circularTrack, hostPath } from './ship-tracks';
+import type { Harbour } from './harbour';
+import { chartHarbour } from './harbour-chart';
 
 type Point = { x: number; y: number };
 // The magnification at which chart markers stop growing: the Vicinity stop.
@@ -281,6 +283,8 @@ export function drawLocal(
       // The Admiral's battle has its own tracks. Heat, signals and a drafted
       // order stand back for them.
       engaged?: boolean;
+      // The worlds' working traffic, for the charts that show it.
+      harbour?: Harbour;
     },
   overlays: Omit<MapHit, 'id'>[],
 ) {
@@ -734,6 +738,29 @@ export function drawLocal(
 
   const active =
     s.destination?.port.id === id ? s.destination.port : s.departure?.port.id === id ? s.departure.port : null;
+  // Ships on their own business: under the fleet's markers, and named last.
+  const traffic =
+    layers.harbour &&
+    chartHarbour(ctx, layers.harbour, {
+      host: id,
+      project,
+      onChart,
+      path,
+      label(p, text, color, gap, key, tag) {
+        const before = labels.length;
+        label(p, text, color, gap, key, tag);
+        return labels.length > before;
+      },
+      marker(place) {
+        const hull = fleet.find((p) => fleetKey(p.ship) === place);
+        if (hull) return hull.size * 0.6 + 5;
+        return s.local?.range === 0 && facilityKey(s.local.port) === place ? size * 0.7 + 5 : 13;
+      },
+      resolved,
+      close: frame.closeup > 1.5,
+      ringKm: ring.radius,
+    });
+  traffic?.marks();
   if (resolved) {
     const mine = beltSite(id);
     // A picket of workboats runs between the transfer ring and the
@@ -895,6 +922,7 @@ export function drawLocal(
     if (labels.length > before) hits.push({ id: key, ...labels.at(-1)! });
   }
   if (arrivalLabel) label(arrivalLabel, 'Arrival', amber, 14);
+  traffic?.names();
   if (route && c) {
     const marks = transferMilestones(
       ctx,
