@@ -560,10 +560,15 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     const other = order.kind === 'rendezvous' ? roster.find((item) => item.id === order.target) : undefined;
     const theirs = other && fixes().get(other.id);
     const gap = other ? 2 + (0.75 * other.metres) / 1000 + lineGap * (1 + queue.indexOf(vessel)) : 0;
+    // The line forms on the orbit she is bound for, which may not be the one she is on.
+    const bound = other && standing(other);
+    const out = bound
+      ? (bound.legs.at(-1) as Circle).radius * ring().radius
+      : theirs && theirs.altitude + ring().host.radiusKm;
     return book.quote(vessel.id, order, now(), measure(), chart, {
       budget: vessel.drive!.deltaV,
-      trail: theirs
-        ? gap / (theirs.altitude + ring().host.radiusKm)
+      trail: out
+        ? gap / out
         : docking(order)
           ? (berthGap * (1 + queue.indexOf(vessel))) / ring().radius
           : 0,
@@ -582,6 +587,15 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   // What it takes a hull to reach a ship or a station, as a line to sort by arrival.
   const reach = (by: Vessel, to: string, there = 'In company') => {
     if (company(by) === to) return { by, to, range: -1, note: there };
+    // She has the order already. The line says so, not what it would cost to give again.
+    const order = standing(by);
+    if (order?.order.kind === 'rendezvous' && order.order.target === to && phaseOf(by) !== 'arrived')
+      return {
+        by,
+        to,
+        range: order.arrive,
+        note: (phaseOf(by) === 'waiting' ? 'Ordered' : 'Under way') + ' · in ' + span(order.arrive - now()),
+      };
     const plan = price(by, { kind: 'rendezvous', target: to });
     return {
       by,
@@ -623,25 +637,31 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   });
   // Her call at a station: on the way there, or alongside with what her
   // reserve would take on.
+  // The station she lies alongside, wherever her orders stand.
+  const berthed = (vessel: Vessel) => (version(), book.alongside(vessel.id, now(), ring().period, chart));
   const call = () => {
     const vessel = selected();
     const order = standing(vessel);
-    if (!order || !docking(order.order)) return;
-    const name = goal(order.order);
     const phase = phaseOf(vessel);
-    if (phase !== 'arrived')
+    // Where she is comes first: she can fill her reserve while she waits to leave.
+    const berth = berthed(vessel);
+    if (berth)
       return {
-        order,
-        label: 'Bound for ' + name,
-        note:
-          phase === 'transfer'
-            ? 'Second burn at ' + clock(order.arrive) + '.'
-            : now() < order.depart
-              ? 'First burn at ' + clock(order.depart) + '. Helm has the order.'
-              : 'First burn due. She makes it when the clock runs.',
+        label: 'Alongside ' + named(berth),
+        alongside: true,
+        short: book.burned(vessel.id, now()),
+        supplied: phase === 'arrived' ? order?.supplied : undefined,
       };
-    if (!company(vessel)) return;
-    return { order, label: 'Alongside ' + name, alongside: true, short: (version(), book.spent(vessel.id)) };
+    if (!order || !docking(order.order) || phase === 'arrived') return;
+    return {
+      label: 'Bound for ' + goal(order.order),
+      note:
+        phase === 'transfer'
+          ? 'Second burn at ' + clock(order.arrive) + '.'
+          : now() < order.depart
+            ? 'First burn at ' + clock(order.depart) + '. Helm has the order.'
+            : 'First burn due. She makes it when the clock runs.',
+    };
   };
   // The stations of the ring a ship under your flag can call at, soonest first.
   const calls = createMemo((): Contact[] => {
@@ -650,9 +670,11 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     if (!commandable(here) || station() !== 'port') return [];
     // Between burns she can go nowhere else.
     if (phaseOf(here) === 'transfer') return [];
+    const at = berthed(here);
     return berths
-      .map((berth) => ({ name: berth.name, ...reach(here, berth.id, 'Alongside') }))
       // The station she is at has its own line above.
+      .filter((berth) => berth.id !== at)
+      .map((berth) => ({ name: berth.name, ...reach(here, berth.id, 'Alongside') }))
       .filter((line) => line.range >= 0)
       .sort((a, b) => a.range - b.range);
   });
@@ -702,10 +724,16 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     version();
     const here = selected();
     if (!here.capital || station() !== 'tactical') return [];
+    // A ship already ordered to her, waiting or on her way, is not asked again.
+    const bound = (vessel: Vessel) => {
+      const order = standing(vessel);
+      return order?.order.kind === 'rendezvous' && order.order.target === here.id && phaseOf(vessel) !== 'arrived';
+    };
     return queue.filter(
       (vessel) =>
         vessel.id !== here.id &&
         company(vessel) !== here.id &&
+        !bound(vessel) &&
         price(vessel, { kind: 'rendezvous', target: here.id }).ok,
     );
   });
@@ -1175,9 +1203,9 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                                     <span>Take on reaction mass</span>
                                     <em>{berth().short! > 0 ? 'Restores ' + metres(berth().short!) : 'Reserve is full'}</em>
                                   </button>
-                                  <Show when={berth().order.supplied !== undefined}>
+                                  <Show when={berth().supplied !== undefined}>
                                     <p class="vc-hint" data-good>
-                                      Took on reaction mass at {clock(berth().order.supplied!)}.
+                                      Took on reaction mass at {clock(berth().supplied!)}.
                                     </p>
                                   </Show>
                                 </Show>

@@ -43,6 +43,10 @@ export type QuoteOptions = Omit<Terms, 'ring'> & { name?: (hull: string) => stri
 export const orbitLimits = { min: 1.08, max: 1.92 };
 // Closer than this two orbits count as one, about 40 km at Earth.
 const sameOrbit = 0.003;
+// Two ships truly share an orbit only when one was sent onto the other's.
+// Laps of a phasing orbit bring a ship back to her own, so they close a gap
+// along a shared orbit and no other.
+const shared = 1e-9;
 // Two ships on one orbit fly in company within this angle, about 140 km.
 const nearby = 0.01;
 // A ship this close to her place astern of another is there, about 3 km.
@@ -60,6 +64,8 @@ export const totalDeltaV = (plan: Pick<Plan, 'deltaV'>) => plan.deltaV[0] + plan
 // A station of the ring as the target of a rendezvous. The chart places it,
 // as it places a hull. A ship alongside one can take on reaction mass.
 export const berthId = (slot: number) => 'port:' + slot;
+// More slots than any ring has. A chart leaves out the ones it does not draw.
+const berthSlots = 32;
 export const berthSlot = (id: string) => (/^port:\d+$/.test(id) ? Number(id.slice(5)) : undefined);
 const refused = (reason: string): Quote => ({ ok: false, reason });
 
@@ -158,16 +164,41 @@ export class OrderBook {
     return Math.abs(Math.atan2(Math.sin(gap), Math.cos(gap))) < nearby ? order.order.target : undefined;
   }
 
-  // Alongside the station she was sent to, a ship takes on reaction mass and
-  // her orbit reserve is whole again. Returns the Δv restored, in km/s.
+  // The station of the ring a ship lies alongside. It is judged from where
+  // she is, not from the order that brought her: an order given and withdrawn
+  // since does not move her.
+  alongside(hull: string, now: number, ring: number, chart: (hull: string) => Circle | undefined) {
+    if (this.phase(hull, now) === 'transfer') return;
+    const leg = this.leg(hull, now) ?? chart(hull);
+    if (!leg) return;
+    const mine = fix(leg, now, ring);
+    for (let slot = 0; slot < berthSlots; slot++) {
+      const berth = chart(berthId(slot));
+      if (!berth) continue;
+      const theirs = fix(berth, now, ring);
+      if (Math.abs(mine.radius - theirs.radius) > shared) continue;
+      const gap = theirs.angle - mine.angle;
+      if (Math.abs(Math.atan2(Math.sin(gap), Math.cos(gap))) < nearby) return berthId(slot);
+    }
+  }
+
+  // Δv this ship has burned. What an order sets aside for a burn she has yet
+  // to make comes back if the order is withdrawn, so it is not burned.
+  burned(hull: string, now: number) {
+    return this.spent(hull) - this.refund(hull, now);
+  }
+
+  // Alongside a station, a ship takes on reaction mass and her orbit reserve
+  // is whole again. Returns the Δv restored, in km/s.
   resupply(hull: string, now: number, ring: number, chart: (hull: string) => Circle | undefined) {
-    const order = this.orders.get(hull);
-    if (order?.order.kind !== 'rendezvous' || berthSlot(order.order.target) === undefined) return;
-    if (this.company(hull, now, ring, chart) !== order.order.target) return;
-    const taken = this.spent(hull);
+    if (!this.alongside(hull, now, ring, chart)) return;
+    const taken = this.burned(hull, now);
     if (!(taken > 0)) return;
-    this.used.delete(hull);
-    this.orders.set(hull, { ...order, supplied: now });
+    const kept = this.refund(hull, now);
+    if (kept > 0) this.used.set(hull, kept);
+    else this.used.delete(hull);
+    const order = this.orders.get(hull);
+    if (order && now >= order.arrive) this.orders.set(hull, { ...order, supplied: now });
     this.changed();
     return taken;
   }
@@ -187,7 +218,7 @@ export class OrderBook {
     if (hull === tender) return 0;
     if (this.phase(hull, now) === 'transfer' || this.phase(tender, now) === 'transfer') return 0;
     if (this.company(hull, now, ring, chart) !== tender && this.company(tender, now, ring, chart) !== hull) return 0;
-    return Math.max(0, Math.min(this.spent(hull) - this.refund(hull, now), room));
+    return Math.max(0, Math.min(this.burned(hull, now), room));
   }
 
   // The tender gives it from her own reserve, km/s for km/s: a rule of the
@@ -279,7 +310,11 @@ export class OrderBook {
       const moving = this.orders.get(order.target);
       const target = moving ? (moving.legs.at(-1) as Circle) : (this.stations.get(order.target) ?? theirs);
       radius = target.radius;
-      if (Math.abs(radius - from.radius) < sameOrbit) {
+      // Nearly the same orbit turns at nearly the same rate: the window to
+      // cross is months off, and phasing would leave her on her own orbit.
+      if (Math.abs(radius - from.radius) < sameOrbit && Math.abs(radius - from.radius) > shared)
+        return refused('Too near ' + name(order.target) + '’s orbit for a window. Change orbit first');
+      if (Math.abs(radius - from.radius) <= shared) {
         // She is on that orbit already. Laps of a phasing orbit close the gap along it.
         const ahead = fix(target, now, ring.period).angle - (options.trail ?? 0) - fix(from, now, ring.period).angle;
         const gap = ((ahead % TAU) + TAU) % TAU;
@@ -299,7 +334,9 @@ export class OrderBook {
           // The ship to meet may still be on her way to this orbit.
           .filter(([ellipse]) => ellipse.until >= (moving?.arrive ?? 0))
           .map((legs) => ({ legs, burn: burns(legs[0].r1, legs[0].r2)[0] * ring.speed }))
-          .sort((a, b) => a.legs[0].until - b.legs[0].until);
+          // A shorter lap one more time round arrives with a longer lap: to
+          // the second the two are one arrival, and the cheaper burn flies it.
+          .sort((a, b) => Math.round(a.legs[0].until) - Math.round(b.legs[0].until) || a.burn - b.burn);
         if (!ways.length) return refused('No transfer window to ' + name(order.target));
         const way = ways.find((item) => 2 * item.burn <= left);
         if (!way) {

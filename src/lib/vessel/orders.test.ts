@@ -487,6 +487,71 @@ describe('order book', () => {
     expect(again.spent('vigil')).toBe(0);
   });
 
+  it('still resupplies a ship alongside a station after an order given and withdrawn there', () => {
+    const book = new OrderBook();
+    const berth = berthId(4);
+    const ports = (hull: string): Circle | undefined =>
+      hull === berth ? { kind: 'circle', from: 0, radius: 1, angle: Math.PI } : chart(hull);
+    const plan = accepted(book.quote('vigil', { kind: 'rendezvous', target: berth }, 1000, ring, ports, { trail: 6 / ring.radius }));
+    book.issue('vigil', plan, 1000);
+    expect(book.alongside('vigil', plan.arrive - 60, ring.period, ports)).toBeUndefined();
+    const there = plan.arrive + 60;
+    expect(book.alongside('vigil', there, ring.period, ports)).toBe(berth);
+    // A new order on a held clock, then second thoughts. She has not moved.
+    const away = accepted(book.quote('vigil', { kind: 'orbit', radius: 1.5 }, there, ring, ports));
+    book.issue('vigil', away, there);
+    // What the new order sets aside is not hers to refill, and stays on her account.
+    expect(book.burned('vigil', there)).toBeCloseTo(totalDeltaV(plan), 9);
+    expect(book.resupply('vigil', there, ring.period, ports)).toBeCloseTo(totalDeltaV(plan), 9);
+    expect(book.spent('vigil')).toBeCloseTo(totalDeltaV(away), 9);
+    expect(book.cancel('vigil', there)).toBe(true);
+    expect(book.spent('vigil')).toBeCloseTo(0, 9);
+    expect(book.standing('vigil')).toBeUndefined();
+    // No order names the station now, and she is alongside it all the same.
+    expect(book.alongside('vigil', there + 600, ring.period, ports)).toBe(berth);
+    // A ship that only crosses near a station on another orbit is not alongside.
+    expect(book.alongside('wayfarer', there, ring.period, ports)).toBeUndefined();
+    // Between burns she is nowhere to take anything on.
+    book.issue('vigil', accepted(book.quote('vigil', { kind: 'orbit', radius: 1.5 }, there + 600, ring, ports)), there + 600);
+    expect(book.alongside('vigil', there + 900, ring.period, ports)).toBeUndefined();
+  });
+
+  it('refuses to phase onto an orbit that is near hers but not hers', () => {
+    const book = new OrderBook();
+    const near: Record<string, Circle> = {
+      scout: { kind: 'circle', from: 0, radius: 1.4915, angle: 0.3 },
+      defender: { kind: 'circle', from: 0, radius: 1.49, angle: 1.9 },
+    };
+    const meet = book.quote('scout', { kind: 'rendezvous', target: 'defender' }, 1000, ring, (hull) => near[hull], {
+      name: (id) => id.toUpperCase(),
+    });
+    expect(meet).toEqual({ ok: false, reason: 'Too near DEFENDER’s orbit for a window. Change orbit first' });
+    // On the very same orbit the phasing orbit flies, and she ends in company.
+    near.scout = { ...near.scout, radius: 1.49 };
+    const plan = accepted(book.quote('scout', { kind: 'rendezvous', target: 'defender' }, 1000, ring, (hull) => near[hull]));
+    book.issue('scout', plan, 1000);
+    expect(book.company('scout', plan.arrive + 3600, ring.period, (hull) => near[hull])).toBe('defender');
+  });
+
+  it('flies the cheaper of two phasing orbits that arrive together', () => {
+    const book = new OrderBook();
+    // The target is 0.8 of a turn ahead: two short laps and one long lap arrive at the same second.
+    const pair: Record<string, Circle> = {
+      scout: { kind: 'circle', from: 0, radius: 1.63, angle: 0 },
+      defender: { kind: 'circle', from: 0, radius: 1.63, angle: 0.8 * TAU },
+    };
+    const plan = accepted(book.quote('scout', { kind: 'rendezvous', target: 'defender' }, 1000, ring, (hull) => pair[hull]));
+    // One lap that swings out, not two that dip toward the planet.
+    expect(lapsOf(plan.legs, ring.period)).toBe(1);
+    expect((plan.legs[1] as { r2: number }).r2).toBeGreaterThan(1.63);
+    expect(totalDeltaV(plan)).toBeLessThan(0.6);
+    // The choice holds from one frame to the next.
+    for (let frame = 1; frame < 200; frame++) {
+      const next = accepted(book.quote('scout', { kind: 'rendezvous', target: 'defender' }, 1000 + frame / 60, ring, (hull) => pair[hull]));
+      expect(lapsOf(next.legs, ring.period)).toBe(1);
+    }
+  });
+
   it('lets a ship take reaction mass from a tender she met', () => {
     const book = new OrderBook();
     // Vigil burns some of her reserve on a change of orbit, then meets the tender.
