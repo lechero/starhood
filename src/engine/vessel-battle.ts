@@ -1,6 +1,7 @@
 import { railState, releaseTime } from './aurora/catapult';
 import type { BattleField } from './battle-field';
-import { FleetOrders } from './fleet-orders';
+import { BattleTracks, Forecasts } from './battle-tracks';
+import { FleetOrders, profile } from './fleet-orders';
 import type { Vec3 } from '../lib/astro/kepler';
 import type { Wing } from '../lib/flight/aurora/grid';
 import { subtract } from '../lib/flight/propagator';
@@ -58,6 +59,9 @@ const scaled = (v: Vec3, n: number): Vec3 => [v[0] * n, v[1] * n, v[2] * n];
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const rangeTo = (a: Unit, b: Unit) => Math.hypot(...subtract(a.position, b.position));
+// The sustained burn each drive is built for. An evasive burn runs hotter.
+export const ratedG = (unit: Unit) =>
+  unit.kind === 'Missile' ? rounds.Missiles.g : unit.kind === 'Torpedo' ? rounds.Torpedoes.g : profile(unit).g;
 
 // Closest point of the relative segment against a moving impact envelope.
 // A fast round can cross a small fighter in less than one simulation tick.
@@ -103,12 +107,16 @@ export class VesselBattle {
   }
 
   readonly commands?: FleetOrders;
+  // The sensor picture: heat, track sources and history for every contact.
+  readonly tracks = new BattleTracks();
+  readonly forecasts: Forecasts;
   constructor(
     readonly wing: Wing = 'eagle',
     readonly field?: BattleField,
   ) {
     this.flag = this.create('Aurora', 'aurora', 'Ship', true, [-6800, -500, 0], [86, 18, 0], 100);
     this.origin = [...this.flag.position];
+    this.forecasts = new Forecasts(field, this.origin);
     const vigil = this.create('Vigil', 'vigil', 'Ship', true, [-4750, 1420, 430], [65, -28, -8], 64);
     const rook = this.create('Rook', 'wayfarer', 'Ship', false, [5850, 1480, 420], [-76, -34, 0], 80);
     const talon = this.create('Talon', 'vigil', 'Ship', false, [7360, -2370, -520], [-105, 21, 5], 70);
@@ -123,6 +131,7 @@ export class VesselBattle {
     this.launch(rook, this.flag, 'Missiles');
     this.launch(vigil, rook, 'Torpedoes');
     if (field) this.commands = new FleetOrders(this, field);
+    this.tracks.observe(this.units, 0, ratedG);
   }
 
   get(id: number) {
@@ -401,6 +410,7 @@ export class VesselBattle {
           if (unit.trail.length > 49) unit.trail.shift();
         }
       }
+      this.tracks.observe(this.units, battleStep, ratedG);
       this.resolve();
     }
   }

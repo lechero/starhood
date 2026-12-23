@@ -89,25 +89,26 @@ export class BattleField {
 
   // Preview an unpowered contact on a private copy of the orbit. At this
   // scale the tidal offset is often smaller than a single pixel on the map.
-  coast(position: Vec3, velocity: Vec3, origin: Vec3) {
+  // A longer forecast takes larger steps: the reference orbit turns through
+  // a fraction of a degree in each, even across half an hour.
+  coast(position: Vec3, velocity: Vec3, origin: Vec3, seconds = 30, step = 2) {
     const body = this.primary;
     const orbit = new BattleField(body && { ...body, position: [...body.position], velocity: [...body.velocity] });
     const p: Vec3 = [...position],
       v: Vec3 = [...velocity];
     const path: Vec3[] = [];
-    const step = 2;
     const kick = () => {
       const a = orbit.tide(p, origin);
       for (let i = 0; i < 3; i++) v[i] += (a[i] * step) / 2;
     };
-    for (let t = 0; t < 30; t += step) {
+    for (let n = Math.round(seconds / step); n > 0; n--) {
       kick();
       for (let i = 0; i < 3; i++) p[i] += v[i] * step;
       orbit.advance(step);
       kick();
       path.push([...p]);
     }
-    const offset = Math.hypot(...p.map((x, i) => x - position[i] - 30 * velocity[i]));
+    const offset = Math.hypot(...p.map((x, i) => x - position[i] - seconds * velocity[i]));
     return { path, offset };
   }
 

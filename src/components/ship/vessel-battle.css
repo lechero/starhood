@@ -32,7 +32,32 @@
 }
 .sd[data-battle] .sd-zoom .sd-perspectives {position:static;width:auto;flex:1;min-width:0;padding:0;border:0}
 .sd[data-battle] .sd-zoom .vb-tracks {width:auto;gap:6px;padding:0 10px;font-size:12px}
-.sd[data-battle] .sd-zoom .vb-tracks[aria-pressed=true] {background:#193449;color:var(--cyan)}
+.sd[data-battle] .sd-zoom .vb-tracks:is([aria-pressed=true],[aria-expanded=true]) {background:#193449;color:var(--cyan)}
+/* Track layers open upwards from the zoom bar. Each row carries the line it draws. */
+.sd .sd-zoom .vb-layers {position:relative;display:flex}
+/* The open list covers the weapon desk above the bar. */
+.sd[data-battle] .sd-zoom:has(.vb-layer-list) {z-index:5}
+.sd .sd-zoom .vb-layers .vb-tracks b {font:600 11px var(--font-mono);color:var(--cyan);background:#193247;padding:2px 5px;border-radius:5px}
+.sd .sd-zoom .vb-layer-list {
+  position:absolute;z-index:5;left:0;bottom:calc(100% + 10px);width:max-content;max-width:min(280px,calc(100vw - 24px));
+  display:grid;gap:2px;padding:6px;border-radius:11px;border:1px solid #86cdf33b;background:#06111ff7;box-shadow:0 6px 26px #0006;
+}
+.sd .sd-zoom .vb-layer-list button {
+  display:flex;align-items:center;justify-content:start;gap:11px;width:100%;height:auto;min-height:42px;padding:5px 9px;
+  border:0;border-radius:7px;background:transparent;color:#c2d3e4;font:550 13px/1.25 var(--font-sans);text-align:left;cursor:pointer;
+}
+.sd .sd-zoom .vb-layer-list button:hover {background:#10263a}
+.sd .sd-zoom .vb-layer-list button[aria-pressed=true] {background:#143049;color:#eaf6ff}
+.sd .sd-zoom .vb-layer-list button[aria-pressed=false] i {opacity:.38;filter:saturate(.3)}
+.sd .sd-zoom .vb-layer-list small {display:block;font:500 11px/1.35 var(--font-sans);color:#9db7cf;white-space:normal;text-transform:none;letter-spacing:0}
+.sd .sd-zoom .vb-layer-list i {flex:none;width:34px;height:14px;border-radius:3px}
+.sd .sd-zoom .vb-layer-list [data-layer=history] i {background:linear-gradient(90deg,#74eaff00,#74eaff) center/100% 2px no-repeat}
+.sd .sd-zoom .vb-layer-list [data-layer=forecast] i {background:repeating-linear-gradient(90deg,#74eaff 0 3px,#0000 3px 8px) center/100% 2px no-repeat}
+.sd .sd-zoom .vb-layer-list [data-layer=possible] i {
+  background:linear-gradient(90deg,#ff897c14,#ff897c55);border:1px dotted #ff897cb0;border-left:0;
+  clip-path:polygon(0 50%,100% 0,100% 100%);
+}
+.sd .sd-zoom .vb-layer-list [data-layer=heat] i {background:linear-gradient(90deg,#74eaff66,#ffb048,#fff4d6) center/100% 4px no-repeat;border-radius:2px}
 .sd .vb-plot:not([hidden]) {
   position:absolute;left:0;top:0;display:flex;align-items:center;justify-content:center;gap:6px;pointer-events:auto;
   width:156px;height:33px;padding:0 6px;border-radius:9px;
@@ -89,7 +114,10 @@
 .sd .vb [data-side=enemy] small,.vb [data-side=enemy] svg {color:#ffa593}
 .vb-readout {font:500 14px/1.6 var(--font-mono);gap:22px}
 .vb-readout span {min-width:7ch}
-.vb-readout span:last-child {color:var(--cyan)}
+.vb-readout span:nth-child(3) {color:var(--cyan)}
+.vb-readout .vb-heat {color:#ffcf9a;min-width:9ch}
+.vb-heat i {display:inline-block;vertical-align:middle;width:44px;height:5px;margin-right:7px;border-radius:2px;background:#a0cee53b;overflow:hidden}
+.vb-heat em {display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ff8a3c,#ffd27a,#fff4d6)}
 .vb-pursuit {display:flex;align-items:center;gap:6px;color:#ffcb86;font:500 12px var(--font-mono);white-space:nowrap}
 .vb-info .vb-watch {margin-left:auto;background:#143850ed;color:var(--cyan);border:1px solid var(--stroke)}
 .vb-command {padding:7px;gap:6px}
@@ -116,6 +144,7 @@
 .vb-result div {justify-content:center;gap:7px}
 .vb-result button {background:#153348;color:var(--cyan);margin:4px auto}
 @media (max-width:850px) {
+  .vb-heat i {display:none}
   .vb-pursuit {position:absolute;left:5px;bottom:calc(100% + 10px);font-size:11px}
   .vb-command .vb-order {gap:5px;padding:5px;font-size:12px}
   .vb-command .vb-target {gap:6px}
@@ -152,6 +181,7 @@
   .sd[data-battle] .sd-zoom .vb-tracks {margin-left:auto;flex:1}
 }
 @media (max-width:520px) {
+  .vb-readout .vb-heat {display:none}
   .vb-command .vb-order svg {display:none}
   .vb-command .vb-order {font-size:11px;padding:3px;gap:4px}
   .vb-command .vb-order b {font-size:10px}
@@ -164,7 +194,7 @@
   .vb-desk .vb-watch {bottom:calc(100% + 8px)}
 }
 @media (max-width:380px) {
-  .vb-objective svg,.vb-readout span:last-child,.vb-command .vb-target small {display:none}
+  .vb-objective svg,.vb-readout span:nth-child(3),.vb-command .vb-target small {display:none}
   .vb-clock select {max-width:60px}
   .vb-event {font-size:10px}
 }
