@@ -112,6 +112,11 @@
   height:calc(100% - 2 * var(--scope-clearance));
   transition:none;
 }
+/* A close-up of the orbital chart runs past the instrument band. Fade its
+   orbits out at the band's edges, where the station fit never reached. */
+.sd[data-admiral][data-vessel][data-closeup]:not([data-focus]) .sd-window .sd-scope {
+  mask-image:linear-gradient(#0000,#000 40px,#000 calc(100% - 40px),#0000);
+}
 @media (max-width:950px) and (min-height:601px), (max-width:499px){
   .sd[data-admiral][data-vessel]:not([data-focus]):not([data-map],[data-aboard]) .sd-window {
     --frame-clearance:min(16dvh,135px);

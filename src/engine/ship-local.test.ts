@@ -2,7 +2,7 @@ import { capitals } from './capitals';
 import { Quaternion, Vector3 } from 'three';
 import { shipOrbit } from './ship-transit';
 import { solarFrame } from './ship-solar';
-import { NAV_WIDE, LOCAL_SYSTEM, SOLAR_FIT } from './ship-zoom';
+import { NAV_WIDE, LOCAL_SYSTEM, SOLAR_FIT, chartZoom } from './ship-zoom';
 import { expect, it } from 'vitest';
 import { livingSol } from '../lib/world/system';
 import { sol } from '../data/sol';
@@ -207,4 +207,55 @@ it('tracks the fleet contacts independently around Earth without taking a berth 
     const neighbor = (index + 1) % start.fleet.length;
     expect(norm(subtract(around(c.period).fleet[neighbor].offset, start.fleet[neighbor].offset))).toBeGreaterThan(100);
   }
+});
+
+it('magnifies the fitted ring about the followed ship in a close-up and lets the hulls grow into the room', () => {
+  const s = setup().at(0);
+  const scale = orbitScale(s, 'earth');
+  const follow = { name: 'Aurora' };
+  for (const [angle, polar] of [
+    [0, 0],
+    [0.9, 0.5],
+    [2.4, 0.2],
+  ]) {
+    const frame = (km: number) => localFrame(s, 700, 700, chartZoom(scale, km), angle, 'earth', polar, scale, follow);
+    const fit = frame(scale.stations);
+    const quadrant = frame(scale.stations / 3);
+    const vicinity = frame(scale.stations / 9);
+    expect(fit.closeup).toBe(1);
+    for (const [close, times] of [
+      [quadrant, 3],
+      [vicinity, 9],
+    ] as const) {
+      // The rim stays put and now reads the range from the ship at its centre.
+      expect(close.radius).toBeCloseTo(fit.radius, 9);
+      expect(close.reach).toBeCloseTo(scale.stations / times, 6);
+      expect(close.closeup).toBeCloseTo(times, 9);
+      expect(close.view.centre.x).toBeCloseTo(close.ship.x, 9);
+      expect(close.view.centre.y).toBeCloseTo(close.ship.y, 9);
+      // Every fix keeps its bearing from the host and moves out in step.
+      expect(close.fix.x).toBeCloseTo(fit.fix.x * times, 6);
+      expect(close.fix.y).toBeCloseTo(fit.fix.y * times, 6);
+      expect(close.size).toBeGreaterThan(fit.size * times ** 0.3);
+      for (const [i, contact] of close.fleet.entries()) {
+        expect(contact.x).toBeCloseTo(fit.fleet[i].x * times, 6);
+        expect(contact.size).toBeCloseTo(fit.fleet[i].size * times ** 0.4, 9);
+        // Hulls grow slower than the gaps between them.
+        expect(contact.size / fit.fleet[i].size).toBeLessThan(times);
+        expect(contact.km).toBeCloseTo(norm(subtract(contact.offset, subtract(s.state.position, close.ring.position))));
+      }
+    }
+    // A third of the fit leaves Earth's centre off this chart and her limb on it.
+    const earth = quadrant.planets.find((p) => p.body.id === 'earth')!;
+    const from = Math.hypot(earth.x - quadrant.view.centre.x, earth.y - quadrant.view.centre.y);
+    expect(from - earth.size).toBeLessThan(350);
+    expect(from + earth.size).toBeGreaterThan(Math.hypot(350, 350));
+    expect(earth.size).toBeCloseTo((quadrant.radius * earth.body.radiusKm) / quadrant.reach, 9);
+    expect(earth.visible).toBe(true);
+    expect(fit.planets.find((p) => p.body.id === 'earth')!.visible).toBe(true);
+  }
+  // The station fit itself is the chart every deck already draws.
+  const plain = localFrame(s, 700, 700, 1, 0.9, 'earth', 0.5, scale);
+  expect(plain.closeup).toBe(1);
+  expect(plain.view.centre).toEqual({ x: 0, y: 0 });
 });

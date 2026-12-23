@@ -225,7 +225,7 @@ export function shipView(
   function restoreChart() {
     if (!surfaceId) return;
     surfaceId = '';
-    input.minDistance = LOCAL_RING;
+    input.minDistance = Math.min(LOCAL_RING, scaleFits?.chartNear ?? LOCAL_RING);
     input.maxDistance = NAV_LIMIT;
     input.setAngles(chartPose.azimuth, chartPose.polar);
     input.setDistance(chartPose.distance);
@@ -348,7 +348,14 @@ export function shipView(
   // limits, so allow the lens to ease in from the last rendered radius.
   function moveLens(scale: ZoomMode, distance: number, start = distance) {
     const bounds = zoomRange(scale);
-    input.minDistance = Math.min(start, scale === 'tactical' && scaleFits ? scaleFits.nearKm : bounds.min);
+    // Admiral's ruler reaches metres on the scope and a close-up on the chart.
+    const near =
+      scale === 'tactical' && scaleFits
+        ? scaleFits.nearKm
+        : scale === 'navigation' && scaleFits
+          ? Math.min(bounds.min, scaleFits.chartNear)
+          : bounds.min;
+    input.minDistance = Math.min(start, near);
     input.maxDistance = Math.max(start, bounds.max);
     input.setDistance(start);
     if (start !== distance) input.zoomTo(distance);
@@ -399,6 +406,8 @@ export function shipView(
       moveLens(zoomMode(), pose.distance);
     } else {
       if (mode === 'tactical' && scaleFits) input.minDistance = Math.min(input.distance, scaleFits.nearKm);
+      if (mode === 'navigation' && !following && scaleFits)
+        input.minDistance = Math.min(input.minDistance, scaleFits.chartNear);
       input.zoomTo(pose.distance);
     }
     held = carry;
