@@ -153,7 +153,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     run = undefined;
     setRunning(false);
   }
-  function runTo(time: number) {
+  function runTo(hull: string, time: number) {
     if (blocked()) return;
     const back = run?.back ?? s().rate;
     if (run) clearInterval(run.timer);
@@ -161,8 +161,11 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     const step = () => {
       const status = props.deck.status();
       const left = time - status.state.elapsed;
-      // She is there, or the clock was held.
+      const order = book.standing(hull);
+      // She is there, the clock was held, or the order is gone: withdrawn,
+      // replaced or lost with a reset flight.
       if (left <= 0 || status.paused || status.preview) return endRun();
+      if (order?.depart !== time && order?.arrive !== time) return endRun();
       // Someone picked another pace. It is theirs now.
       if (run!.asked !== undefined && status.rate !== run!.asked) return endRun(false);
       // Slow down on the way in, so the clock stops close to the burn.
@@ -382,7 +385,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   // One button runs the clock to her next burn and stops it on the way.
   function chase(order: Standing) {
     if (running()) endRun();
-    else runTo(now() < order.depart ? order.depart : order.arrive);
+    else runTo(order.hull, now() < order.depart ? order.depart : order.arrive);
   }
   const burn = (deltaV: number) => metres(deltaV) + ' · ' + span(deltaV / (selected().drive!.g * g0));
   // Where the vessel she is to meet is now, on her own orders or her chart.
