@@ -33,6 +33,7 @@ export function FlightTime(props: {
   status: ReturnType<ShipSession['snapshot']>;
   rates?: readonly number[];
   cinematic: boolean;
+  fleet?: boolean;
   preview: boolean;
   setRate: (value: number) => void;
   toggleOrbit: () => void;
@@ -72,13 +73,19 @@ export function FlightTime(props: {
         </span>
         <RateSelect rates={props.rates} preview={props.preview} value={rate()} change={props.setRate} />
       </div>
-      <Show when={atPort()}>
+      <Show when={atPort() || props.fleet}>
         <button
           onClick={() => props.toggleOrbit()}
-          aria-label={running() ? 'Pause orbit' : 'Run orbit'}
-          title="Follow the station around its host. Plot a new course to freeze the departure."
+          aria-label={
+            props.fleet ? (running() ? 'Pause fleet' : 'Resume fleet') : running() ? 'Pause orbit' : 'Run orbit'
+          }
+          title={
+            props.fleet
+              ? 'Pause or resume the fleet and voyage together'
+              : 'Follow the station around its host. Plot a new course to freeze the departure.'
+          }
         >
-          {running() ? <PauseIcon /> : <PlayIcon />} Orbit
+          {running() ? <PauseIcon /> : <PlayIcon />} {props.fleet ? 'Fleet' : 'Orbit'}
         </button>
       </Show>
     </div>

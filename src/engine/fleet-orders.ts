@@ -144,6 +144,8 @@ function approach(unit: Unit, goal: Vec3, drift: Vec3): Vec3 {
   return distance < 0.05 ? drift : add(drift, scale(dp, closing / distance));
 }
 
+export const escortOffset: Vec3 = [2050, 1920, 430];
+
 export class FleetOrders {
   readonly selected = new Set<number>();
   readonly tasks = new Map<number, Task>();
@@ -181,6 +183,7 @@ export class FleetOrders {
       return false;
     };
     if (game.result) return false;
+    if (order.kind === 'Attack' && !game.fighting) return reject('No hostiles in range');
     if (!members.length) return reject('Select allied units');
     if (members.some((u) => game.deck?.returning(u))) return reject('Deselect returning craft before giving orders');
     if (order.kind === 'Attack' && members.some((u) => u.kind === 'Shuttle'))
@@ -233,6 +236,12 @@ export class FleetOrders {
 
   pilot(u: Unit, step: number): [Vec3, number] | undefined {
     const task = this.tasks.get(u.id);
+    if (!task && this.game.patrolling && u.kind === 'Ship') {
+      // Auto brakes the flagship to rest in the local orbital frame. The
+      // escort matches its motion, spending its own propellant to keep up.
+      const { flag } = this.game;
+      return [u === flag ? zero : approach(u, add(flag.position, escortOffset), flag.velocity), profile(u).g];
+    }
     if (!task) return;
     if (task.kind === 'Coast') return [u.velocity, 0];
     const { g } = profile(u);

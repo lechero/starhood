@@ -813,7 +813,7 @@ export function shipView(
     );
   }
   function command(event: MouseEvent) {
-    if (!map?.active || !orders) return;
+    if (!orders?.enabled) return;
     event.preventDefault();
     orders.click(event, pickedId(event, hitAt(event)?.id), canvas.getBoundingClientRect(), true);
   }
@@ -825,7 +825,7 @@ export function shipView(
     }
     if (admiral) {
       const id = pickedId(event, hit?.id);
-      if (map?.active && orders?.click(event, id, canvas.getBoundingClientRect())) return;
+      if (orders?.click(event, id, canvas.getBoundingClientRect())) return;
       const contact = pickAdmiral(event, id);
       if (contact) select(contact.id, contact.close);
       return;
@@ -1083,7 +1083,13 @@ export function shipView(
       const dock = berth?.dock ?? 'arm-a';
       const mooring = berth && dockPose(berth.port, dock);
       const previousFit = dockFit;
-      dockFit = s.motion.dockFit * (battle ? 1 - ramp(battle.game.time, 0, 9) : 1);
+      // In an untimed formation the berth stays in place until Aurora actually burns away.
+      dockFit = s.motion.dockFit;
+      if (battle) {
+        const { game } = battle;
+        const displacement = game.deck ? from.fromArray(game.origin).distanceTo(to.fromArray(game.flag.position)) : 0;
+        dockFit *= 1 - Math.max(ramp(displacement, 0, 4000), game.patrolling ? 0 : ramp(game.battleTime, 0, 9));
+      }
       if (berth) {
         const [x, y, z] = berth.towardBody;
         dockAzimuth = Math.atan2(y, x) - 2.1;
@@ -1539,19 +1545,21 @@ export function shipView(
       if (layers.strike)
         trackingCraft = shieldCamera(camera, ship.quaternion, layers.strike, w, h, reduced.matches ? 10 : dt);
       if (map) {
-        const active = !!(
+        const localOrders = !!(
           localRig &&
           locked &&
           engagement &&
-          perspective === 'top' &&
           (next === 'ship' || (next === 'tactical' && formation.blend < 0.5))
         );
+        const active = localOrders && perspective === 'top';
         if (active !== map.active) {
           map.enable(active);
           input.onPan = active ? map.drag : undefined;
           canvas.style.cursor = active ? 'crosshair' : '';
         }
-        orders?.bind(active ? engagement : undefined);
+        // A right-click projects onto the camera's focal plane. Only the
+        // top-down map takes over the usual orbit drag for box selection.
+        orders?.bind(localOrders && (active || engagement?.game.patrolling) ? engagement : undefined);
         input.onBox = active && engagement?.control ? orders?.drag : undefined;
         map.tick(dt);
       }
@@ -1577,7 +1585,7 @@ export function shipView(
             chartDistance,
           })
         : undefined;
-      if (map?.active && engagement && framing) {
+      if (map && (map.active || orders?.enabled) && engagement && framing) {
         const metresPerPixel = framing.depth / (focal * framing.scale * sceneUnitsPerMetre);
         map.update(
           engagement.game,
@@ -1772,7 +1780,7 @@ export function shipView(
       const ctx = opacity > 0 || vectors || plot || showFlag || closeScope ? scopeContext(scope, pixelRatio) : null;
       if (ctx && plot && combat && engagement && framing) {
         scope.style.opacity = locked ? String(1 - ramp(blend, 0.3, 0.8)) : '1';
-        if (tacticalInk || map?.active) {
+        if (tacticalInk || orders?.enabled) {
           ctx.save();
           ctx.globalAlpha = ink.tactical;
           hits = battleOverlay(
@@ -1784,7 +1792,7 @@ export function shipView(
             engagement,
             layers.tracks,
             framing.overview,
-            map?.active ? orders : undefined,
+            orders?.enabled ? orders : undefined,
           );
           ctx.restore();
         }

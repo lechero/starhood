@@ -2,7 +2,7 @@ import { AdmiralDeck } from './admiral-deck';
 import type { DeckCraft } from './aurora/live-sortie';
 import { railState, releaseTime } from './aurora/catapult';
 import type { BattleField } from './battle-field';
-import { FleetOrders } from './fleet-orders';
+import { FleetOrders, escortOffset } from './fleet-orders';
 import type { Vec3 } from '../lib/astro/kepler';
 import type { Wing } from '../lib/flight/aurora/grid';
 import { subtract } from '../lib/flight/propagator';
@@ -95,13 +95,18 @@ export class VesselBattle {
   lock = 0;
   readonly deck?: AdmiralDeck;
   fighting = false;
+  private mustered = false;
+  get patrolling() {
+    return this.mustered && !this.fighting && !this.result;
+  }
+  private battleOffset: Vec3 = [0, 0, 0];
   started = 0;
   get battleTime() {
     return (this.finished ?? this.time) - this.started;
   }
   private finished?: number;
   get operating() {
-    return this.fighting || !!this.deck?.active.length;
+    return this.mustered || this.fighting || !!this.deck?.active.length;
   }
   result = '';
   message = 'Defend Aurora · Disable both raiders';
@@ -134,23 +139,49 @@ export class VesselBattle {
       this.ammo.Wing = this.deck.available('eagles').length;
     } else this.engage();
   }
+  // A local formation can fly indefinitely, including with the entire wing aboard.
+  // Joining a fight only adds the opposing force and starts its objective timer.
+  assemble() {
+    if (!this.deck || this.fighting || this.patrolling || !this.flag.hp) return;
+    if (!this.mustered) {
+      this.mustered = true;
+      this.create('Vigil', 'vigil', 'Ship', true, add(this.flag.position, escortOffset), [...this.flag.velocity], 64);
+    }
+    this.result = '';
+    this.finished = undefined;
+    this.lock = 0;
+    this.effects = [];
+    this.message = 'Formation ready';
+  }
+  standDown() {
+    if (!this.patrolling || this.deck?.active.length) return false;
+    this.mustered = false;
+    this.units = [this.flag];
+    this.commands?.tasks.clear();
+    this.commands?.select([this.flag.id]);
+    return true;
+  }
   engage() {
     if (this.fighting || this.result) return;
     this.fighting = true;
     this.started = this.time;
-    const vigil = this.create('Vigil', 'vigil', 'Ship', true, [-4750, 1420, 430], [65, -28, -8], 64);
-    const rook = this.create('Rook', 'wayfarer', 'Ship', false, [5850, 1480, 420], [-76, -34, 0], 80);
-    const talon = this.create('Talon', 'vigil', 'Ship', false, [7360, -2370, -520], [-105, 21, 5], 70);
+    const offset = subtract(this.flag.position, this.origin);
+    this.battleOffset = offset;
+    const vigil = this.mustered
+      ? this.units.find((u) => u.friendly && u.model === 'vigil')
+      : this.create('Vigil', 'vigil', 'Ship', true, add(offset, [-4750, 1420, 430]), [65, -28, -8], 64);
+    const rook = this.create('Rook', 'wayfarer', 'Ship', false, add(offset, [5850, 1480, 420]), [-76, -34, 0], 80);
+    const talon = this.create('Talon', 'vigil', 'Ship', false, add(offset, [7360, -2370, -520]), [-105, 21, 5], 70);
     this.lock = rook.id;
-    vigil.nextFire = this.time + 9;
+    if (vigil) vigil.nextFire = this.time + 9;
     rook.nextFire = this.time + 7;
     talon.nextFire = this.time + 12;
     if (!this.deck) this.fighter(true, 1, [-6570, 170, 155], [240, 60, 8]);
     if (!this.deck) this.fighter(true, 2, [-7350, -1050, 90], [215, -40, 30]);
-    this.fighter(false, 1, [3530, 960, 250], [-190, 40, -10]);
-    this.fighter(false, 2, [4660, -1680, -220], [-200, 70, 0]);
+    this.fighter(false, 1, add(offset, [3530, 960, 250]), [-190, 40, -10]);
+    this.fighter(false, 2, add(offset, [4660, -1680, -220]), [-200, 70, 0]);
     this.launch(rook, this.flag, 'Missiles');
-    this.launch(vigil, rook, 'Torpedoes');
+    if (vigil && !this.commands?.tasks.has(vigil.id)) this.launch(vigil, rook, 'Torpedoes');
     this.message = 'Defend Aurora · Disable both raiders';
   }
 
@@ -302,13 +333,13 @@ export class VesselBattle {
     if (u.deck) {
       const guidance = this.deck!.pilot(u);
       if (guidance) return guidance;
-    } else if (!this.fighting) return [u.velocity, 0];
+    }
     if (u.age + 1e-8 < u.ignition) return [u.velocity, 0];
     if (this.commands && (u !== this.flag || this.dodge <= this.time)) {
       const commanded = this.commands.pilot(u, battleStep);
       if (commanded) return commanded;
     }
-    if (u.kind === 'Shuttle') return [u.velocity, 0];
+    if (!this.fighting || u.kind === 'Shuttle') return [u.velocity, 0];
     if (u.kind === 'Ship') {
       // Hold two moving lines in the local orbital frame. The flag can
       // break formation without teleporting back when the order expires.
@@ -316,7 +347,7 @@ export class VesselBattle {
       const dodge = u === this.flag && this.dodge > this.time;
       return [
         [
-          side * Math.min(90, Math.max(-55, (-side * u.position[0] - 3250) * 0.04)),
+          side * Math.min(90, Math.max(-55, (-side * (u.position[0] - this.battleOffset[0]) - 3250) * 0.04)),
           dodge ? (this.ammo.Evade % 2 ? -210 : 210) : 53 * Math.sin(this.time / 14 + u.id * 2),
           dodge ? 80 : 21 * Math.cos(this.time / 9 + u.id),
         ],
@@ -454,8 +485,14 @@ export class VesselBattle {
         this.fighting = false;
         this.finished = this.time;
         // A disabled carrier still coasts and can receive surviving craft.
-        this.units = [this.flag, ...this.units.filter((u) => u.deck)];
-        this.commands?.tasks.clear();
+        if (!this.flag.hp) this.mustered = false;
+        this.units = [
+          this.flag,
+          ...this.units.filter((u) => u.deck || (this.mustered && u.friendly && u.kind === 'Ship' && u !== this.flag)),
+        ];
+        // Pruning drops attack orders along with the hostiles. A surviving
+        // patrol keeps its ship manoeuvres, even during automatic recovery.
+        if (!this.mustered) this.commands?.tasks.clear();
         this.deck.recall(this.units);
       }
       this.deck?.prune();

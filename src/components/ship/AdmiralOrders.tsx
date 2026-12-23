@@ -4,8 +4,14 @@ import { Glyph } from '~/components/ui/icons';
 import type { createBattleControls } from './VesselBattle';
 import './admiral-orders.css';
 
-export function AdmiralOrders(props: { controls: ReturnType<typeof createBattleControls> }) {
+export function AdmiralOrders(props: {
+  controls: ReturnType<typeof createBattleControls>;
+  local?: boolean;
+  fit?: () => void;
+  standDown?: () => void;
+}) {
   const actions = () => props.controls;
+  const patrol = () => actions().patrol();
   const fleet = () => actions().hud().fleet!;
   const field = () => fleet().field;
   const selected = createMemo(() => fleet().roster.filter((unit) => unit.selected));
@@ -27,25 +33,38 @@ export function AdmiralOrders(props: { controls: ReturnType<typeof createBattleC
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   });
-  const late = () => selected().some((unit) => unit.eta && unit.eta + actions().hud().elapsed > battleLimit);
+  const late = () =>
+    !patrol() && selected().some((unit) => unit.eta && unit.eta + actions().hud().elapsed > battleLimit);
   const commandable = () => selected().length > 0 && !selected().some((u) => u.returning);
   const canRecall = () => selected().some((u) => u.deck && !u.returning);
   const coasting = () => selected().some((unit) => unit.drift !== undefined);
   const moving = () => selected().some((unit) => unit.eta);
-  const open = () => toggle() ?? !compact();
+  const open = () => toggle() ?? (patrol() || !compact());
+  function fit() {
+    props.fit?.();
+    if (matchMedia('(max-width: 700px)').matches) setToggle(false);
+  }
   function arm(kind: 'Move' | 'Attack') {
-    actions().arm(actions().armed() === kind ? undefined : kind);
-    if (compact()) setToggle(false);
+    const next = actions().armed() === kind ? undefined : kind;
+    if (next && patrol() && !props.local) props.fit?.();
+    actions().arm(next);
+    if (next && (patrol() ? matchMedia('(max-width: 700px)').matches : compact())) setToggle(false);
   }
   return (
     <aside aria-label="Fleet orders" class="ad-orders" data-open={open()}>
       <button class="ao-title" aria-expanded={open() ? 'true' : 'false'} onClick={() => setToggle(!open())}>
-        <Glyph name="layers" size={16} /> <strong>Orders</strong>
+        <Glyph name="layers" size={16} /> <strong>{patrol() ? 'Fleet orders' : 'Orders'}</strong>
         <b>{selected().length}</b>
         <Glyph name="down" size={13} />
       </button>
       <Show when={open()}>
         <div class="ao-body">
+          <Show when={patrol()}>
+            <button class="ao-fit" onClick={fit} title="Top down · Frame all units">
+              <Glyph name="radar" size={15} /> Fit fleet
+              <span>Top down</span>
+            </button>
+          </Show>
           <div class="ao-split ao-groups">
             <For each={['All', 'Ships', 'Fighters', 'Shuttles']}>
               {(name) => (
@@ -65,9 +84,22 @@ export function AdmiralOrders(props: { controls: ReturnType<typeof createBattleC
             </For>
           </div>
           <div class="ao-deck">
-            <button disabled={!actions().hud().shuttles} onClick={() => actions().deploy('petrels', false)}>
-              <Glyph name="rocket" size={14} />
-              Launch shuttle · {actions().hud().shuttles}
+            <Show when={patrol()}>
+              <button
+                aria-label="Launch fighter"
+                disabled={!actions().hud().ammo.Wing}
+                onClick={() => actions().deploy('eagles', false)}
+              >
+                <Glyph name="rocket" size={14} /> Fighter · {actions().hud().ammo.Wing}
+              </button>
+            </Show>
+            <button
+              aria-label={patrol() ? 'Launch shuttle' : undefined}
+              disabled={!actions().hud().shuttles}
+              onClick={() => actions().deploy('petrels', false)}
+            >
+              <Glyph name={patrol() ? 'ship' : 'rocket'} size={14} />
+              {patrol() ? 'Shuttle' : 'Launch shuttle'} · {actions().hud().shuttles}
             </button>
             <Show when={actions().hud().deployed}>
               <button disabled={!canRecall()} onClick={() => actions().recall('selected')}>
@@ -83,30 +115,43 @@ export function AdmiralOrders(props: { controls: ReturnType<typeof createBattleC
           </div>
           <For each={fleet().roster} keyed={false}>
             {(u) => (
-              <button
-                class="ao-unit"
-                aria-label={'Select ' + u().name}
-                aria-pressed={u().selected ? 'true' : 'false'}
-                title={
-                  u().name +
-                  ' · ' +
-                  u().g +
-                  ' g · ' +
-                  u().action +
-                  (u().cost !== undefined ? ' · Planned Δv ' + Math.round(u().cost!) + ' m/s' : '')
-                }
-                onClick={() => actions().select([u().id], true)}
-              >
-                <Glyph name={u().kind === 'Fighter' ? 'rocket' : u().name === 'Aurora' ? 'flag' : 'ship'} size={15} />
-                <span>
-                  {u().name}
-                  <b>{Math.round(u().dv)}</b>
-                  <small data-warning={!u().dv}>
-                    {u().dv === 0 ? 'Drift · Δv spent' : u().eta ? 'Move · Δv ' + Math.round(u().cost!) : u().action}
-                    <em>{readout(u())}</em>
-                  </small>
-                </span>
-              </button>
+              <div class="ao-row">
+                <button
+                  class="ao-unit"
+                  aria-label={'Select ' + u().name}
+                  aria-pressed={u().selected ? 'true' : 'false'}
+                  title={
+                    u().name +
+                    ' · ' +
+                    u().g +
+                    ' g · ' +
+                    u().action +
+                    (u().cost !== undefined ? ' · Planned Δv ' + Math.round(u().cost!) + ' m/s' : '')
+                  }
+                  onClick={() => actions().select([u().id], true)}
+                >
+                  <Glyph name={u().kind === 'Fighter' ? 'rocket' : u().name === 'Aurora' ? 'flag' : 'ship'} size={15} />
+                  <span>
+                    {u().name}
+                    <b>{Math.round(u().dv)}</b>
+                    <small data-warning={!u().dv}>
+                      {u().dv === 0 ? 'Drift · Δv spent' : u().eta ? 'Move · Δv ' + Math.round(u().cost!) : u().action}
+                      <em>{readout(u())}</em>
+                    </small>
+                  </span>
+                </button>
+                <Show when={patrol()}>
+                  <button
+                    class="ao-follow"
+                    aria-label={'Follow ' + u().name}
+                    aria-pressed={actions().hud().focus.id === u().id ? 'true' : 'false'}
+                    title={'Follow ' + u().name}
+                    onClick={() => actions().focus(u().id, false, 'follow')}
+                  >
+                    <Glyph name="focus" size={15} />
+                  </button>
+                </Show>
+              </div>
             )}
           </For>
           <Show when={moving()}>
@@ -142,15 +187,17 @@ export function AdmiralOrders(props: { controls: ReturnType<typeof createBattleC
               <Glyph name="compass" size={14} />
               Move
             </button>
-            <button
-              disabled={!commandable() || selected().some((u) => u.kind === 'Shuttle')}
-              title="Petrels are unarmed"
-              aria-pressed={actions().armed() === 'Attack' ? 'true' : 'false'}
-              onClick={() => arm('Attack')}
-            >
-              <Glyph name="focus" size={14} />
-              Attack
-            </button>
+            <Show when={!patrol()}>
+              <button
+                disabled={!commandable() || selected().some((u) => u.kind === 'Shuttle')}
+                title="Petrels are unarmed"
+                aria-pressed={actions().armed() === 'Attack' ? 'true' : 'false'}
+                onClick={() => arm('Attack')}
+              >
+                <Glyph name="focus" size={14} />
+                Attack
+              </button>
+            </Show>
             <button
               disabled={!commandable()}
               title="Cut thrust and show 30 s of drift"
@@ -168,9 +215,13 @@ export function AdmiralOrders(props: { controls: ReturnType<typeof createBattleC
             </button>
           </div>
           <Show when={!actions().armed()}>
-            <p class="ao-tip">Drag to select. Shift-click to toggle. Right-click to move or attack.</p>
+            <p class="ao-tip">
+              {patrol()
+                ? 'Right-click to move. Drag in Top down to select a group.'
+                : 'Drag to select. Shift-click to toggle. Right-click to move or attack.'}
+            </p>
           </Show>
-          <Show when={fleet().warning}>
+          <Show when={!patrol() && fleet().warning}>
             <p data-warning role="status">
               {fleet().warning}
             </p>
@@ -189,15 +240,25 @@ export function AdmiralOrders(props: { controls: ReturnType<typeof createBattleC
               </p>
               <p>Shared free fall. Only the difference in gravity changes relative motion.</p>
             </Show>
-            <Show when={actions().localBody()}>
+            <Show when={!patrol() && actions().localBody()}>
               <button class="ao-restart" onClick={() => actions().restart(true)}>
                 Restart in {field().gravity ? 'open space' : actions().localBody() + ' orbit'}
               </button>
             </Show>
           </Show>
+          <Show when={patrol()}>
+            <button
+              class="ao-end"
+              disabled={!!actions().hud().deployed}
+              title="End local maneuvers and return to voyage time"
+              onClick={() => props.standDown?.()}
+            >
+              {actions().hud().deployed ? 'Recover craft to stand down' : 'Stand down'}
+            </button>
+          </Show>
         </div>
       </Show>
-      <Show when={!open() && fleet().warning}>
+      <Show when={(patrol() || !open()) && fleet().warning}>
         <p class="ao-warning" role="status">
           {fleet().warning}
         </p>

@@ -23,6 +23,81 @@ function exercise() {
   return { game, deck: game.deck!, fleet: game.commands! };
 }
 describe('Admiral carrier operations', () => {
+  it('flies the ships indefinitely without hostiles and coasts under orbital gravity without spending fuel', () => {
+    const { game, fleet } = exercise();
+    game.assemble();
+    game.assemble();
+    expect(game.units.map((u) => u.name)).toEqual(['Aurora', 'Vigil']);
+    expect(game.operating).toBe(true);
+    expect(game.targets).toHaveLength(0);
+    expect(fleet.issue({ kind: 'Attack', target: game.flag.id })).toBe(false);
+    expect(game.order('Missiles')).toBeUndefined();
+    const escort = game.units[1];
+    fleet.select([escort.id]);
+    expect(fleet.issue({ kind: 'Coast' })).toBe(true);
+    const initial = escort.deltaV;
+    fleet.select([game.flag.id]);
+    expect(fleet.issue({ kind: 'Move', point: [-3000, -500, 0] })).toBe(true);
+    const budget = game.flag.deltaV;
+    game.advance(1);
+    expect(game.flag.velocity[0]).toBeGreaterThan(0);
+    expect(game.flag.velocity[0]).toBeLessThan(5);
+    expect(game.flag.deltaV).toBeLessThan(budget);
+    game.advance(180);
+    expect(game.time).toBe(181);
+    expect(game.result).toBe('');
+    expect(game.targets).toHaveLength(0);
+    expect(game.flag.position[0]).toBeCloseTo(-3000, 0);
+    expect(escort.deltaV).toBe(initial);
+    expect(Math.hypot(...escort.velocity)).toBeGreaterThan(0.1);
+    fleet.select([escort.id]);
+    fleet.issue({ kind: 'Auto' });
+    game.advance(1);
+    expect(escort.deltaV).toBeLessThan(initial);
+  });
+
+  it('commands a mixed formation from launch and retains every order, hull and fuel state when combat begins', () => {
+    const { game, deck, fleet } = exercise();
+    const fighter = deck.launch('eagles', false)!;
+    game.advance(4);
+    game.assemble();
+    const shuttle = deck.launch('petrels', false)!;
+    const allies = [...game.units];
+    fleet.select(allies.map((u) => u.id));
+    fleet.formation = 'Line';
+    expect(fleet.issue({ kind: 'Move', point: [-3500, 200, 0] })).toBe(true);
+    game.advance(48);
+    expect(fighter.deck!.stage).toBe('Under orders');
+    expect(shuttle.deck!.stage).toBe('Under orders');
+    const before = allies.map((u) => [...u.position, ...u.velocity, u.deltaV]);
+    const plans = [...fleet.tasks];
+    const epoch = game.time;
+    game.engage();
+    expect(game.patrolling).toBe(false);
+    expect(game.battleTime).toBe(0);
+    expect(game.time).toBe(epoch);
+    expect(game.units.filter((u) => u.friendly && u.kind === 'Ship')).toHaveLength(2);
+    expect([...fleet.tasks]).toEqual(plans);
+    for (const u of allies) expect(game.get(u.id)).toBe(u);
+    expect(allies.map((u) => [...u.position, ...u.velocity, u.deltaV])).toEqual(before);
+    expect(subtract(game.targets[0].position, game.flag.position)[0]).toBeCloseTo(12650);
+  });
+
+  it('recovers the commanded wing without stopping a peaceful formation', () => {
+    const { game, deck, fleet } = exercise();
+    game.assemble();
+    const craft = [deck.launch('eagles', false)!, deck.launch('petrels', false)!];
+    fleet.select(craft.map((u) => u.id));
+    fleet.issue({ kind: 'Move', point: [-4500, 600, 0] });
+    game.advance(50);
+    expect(deck.recall(fleet.members)).toBe(true);
+    game.advance(240);
+    expect(deck.active).toHaveLength(0);
+    expect(game.operating).toBe(true);
+    expect(game.time).toBe(290);
+    expect(fleet.summary.roster.map((u) => u.name)).toEqual(['Aurora', 'Vigil']);
+  });
+
   it('passes the live wing and shuttles into combat without a second roster or clock', () => {
     const { game, deck, fleet } = exercise();
     const fighter = deck.launch('eagles', true)!;

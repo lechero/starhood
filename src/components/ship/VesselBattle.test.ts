@@ -235,3 +235,108 @@ it('carries deck focus, orders, clock and recovery through a hidden battle', () 
   expect(controls.running()).toBe(false);
   expect(controls.sharedClock()).toBe(false);
 });
+
+it('opens Orders on a live shuttle without starting battle, changing view or resetting the clock', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const frame = vi.fn();
+  const controls = createBattleControls(
+    () => {},
+    frame,
+    () => 'eagle',
+    undefined,
+    () => new BattleField(),
+  );
+  controls.deploy('petrels', false);
+  controls.setSpeed(2);
+  flush();
+  controls.tick(2000, 2, false);
+  const game = controls.game()!;
+  const shuttle = game.deck!.active[0].unit!;
+  controls.toggle();
+  flush();
+  controls.command(shuttle.name);
+  flush();
+  expect(controls.patrol()).toBe(true);
+  expect(controls.inBattle()).toBe(false);
+  expect(controls.sharedClock()).toBe(true);
+  expect(controls.running()).toBe(false);
+  const layer = controls.tick(4000, 2, true)!;
+  expect(layer.focus).toBe(shuttle);
+  expect(game.time).toBe(4);
+  expect(controls.standDown()).toBe(false);
+  layer.control!.issue({ kind: 'Move', point: [-2300, 1600, 0] });
+  controls.toggle();
+  flush();
+  controls.tick(5000, 1, true);
+  controls.command();
+  flush();
+  expect(controls.hud().raiders).toBe(0);
+  expect(controls.hud().time).toBe(6);
+  controls.show();
+  flush();
+  expect(controls.tick(5000, 0, true)!.focus).toBe(shuttle);
+  expect(controls.hud().raiders).toBe(2);
+  expect(game.commands!.tasks.get(shuttle.id)?.kind).toBe('Move');
+  expect(frame).not.toHaveBeenCalled();
+});
+
+it('can stand down with the deck secured and release voyage time', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const controls = createBattleControls(
+    () => {},
+    vi.fn(),
+    () => 'eagle',
+    undefined,
+    () => new BattleField(),
+  );
+  controls.command();
+  flush();
+  expect(controls.tick(1000, 1, true)!.game.time).toBe(1);
+  expect(controls.standDown()).toBe(true);
+  flush();
+  expect(controls.running()).toBe(false);
+  expect(controls.sharedClock()).toBe(false);
+  expect(controls.enabled()).toBe(false);
+  expect(controls.tick(2000, 1, false)).toBeUndefined();
+});
+
+it('returns from a successful patrol battle to the surviving ships without a fresh clock or fuel load', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const controls = createBattleControls(
+    () => {},
+    vi.fn(),
+    () => 'eagle',
+    undefined,
+    () => new BattleField(),
+  );
+  controls.command();
+  flush();
+  const game = controls.game()!;
+  const vigil = game.units[1];
+  controls.select([vigil.id]);
+  controls.issue({ kind: 'Move', point: [-3000, 300, 0] });
+  controls.tick(5000, 5, true);
+  controls.show();
+  flush();
+  expect(controls.canMuster()).toBe(false);
+  for (const enemy of game.targets) enemy.hp = 0;
+  controls.tick(5200, 0.2, true);
+  flush();
+  expect(controls.hud().result).toBe('Sector clear');
+  expect(controls.canMuster()).toBe(true);
+  const state = [game.time, ...vigil.position, ...vigil.velocity, vigil.deltaV];
+  controls.command();
+  flush();
+  expect(controls.patrol()).toBe(true);
+  expect(controls.hud().result).toBe('');
+  expect(controls.game()).toBe(game);
+  expect(game.get(vigil.id)).toBe(vigil);
+  expect(game.commands!.tasks.get(vigil.id)?.kind).toBe('Move');
+  expect([game.time, ...vigil.position, ...vigil.velocity, vigil.deltaV]).toEqual(state);
+  controls.issue({ kind: 'Coast' });
+  expect(game.commands!.tasks.get(vigil.id)?.kind).toBe('Coast');
+  controls.show();
+  flush();
+  expect(game.battleTime).toBe(0);
+  expect(game.units.filter((u) => u.model === 'vigil' && u.friendly)).toEqual([vigil]);
+});

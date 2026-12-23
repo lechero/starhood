@@ -31,6 +31,10 @@ export class FleetPlot {
     }
   }
 
+  get enabled() {
+    return !!this.layer && (this.map.active || this.layer.game.patrolling);
+  }
+
   get armed() {
     return this.layer?.control?.armed;
   }
@@ -57,7 +61,7 @@ export class FleetPlot {
 
   click(e: MouseEvent, id: string | undefined, rect: DOMRect, context = false) {
     const control = this.layer?.control;
-    if (!this.map.active || !control || !this.layer) return false;
+    if (!this.enabled || !control || !this.layer) return false;
     const { game } = this.layer;
     let unit = id?.startsWith('battle/')
       ? game.get(Number(id.slice(7)))

@@ -55,3 +55,78 @@
   .ad-orders .ao-body p {font-size:12px}
   .ad-orders .ao-body .ao-tip {display:none}
 }
+
+/* Local fleet orders share the bridge with the voyage clock and camera. */
+.sd[data-admiral] .sd-modes .ad-fleet {color:#98efd4;background:#123033}
+.sd[data-admiral] .sd-modes .ad-fleet[aria-pressed=true] {color:#a7ffe3;background:#17413c;box-shadow:inset 0 -2px #73f5c5}
+.sd[data-admiral][data-orders] {
+  --orders-width:clamp(224px,19vw,268px);
+  --battle-top:calc(var(--hud-top,var(--pad)) + 53px);
+  --battle-edge:max(var(--pad),env(safe-area-inset-left),env(safe-area-inset-right));
+}
+.sd[data-admiral][data-orders] .ad-orders {
+  top:var(--battle-top);width:var(--orders-width);
+  max-height:calc(100% - var(--battle-top) - var(--hud-bottom,var(--pad)) - var(--bottom) - 20px);
+}
+.sd[data-admiral][data-orders] .ad-orders:not([data-open]) {width:160px}
+.sd[data-admiral][data-orders] > :is(.sd-id,.sd-radii) {display:none}
+.sd[data-admiral][data-orders] .ad-sector {top:var(--battle-top)}
+.sd[data-orders] .ad-orders .ao-fit {
+  width:100%;margin-bottom:6px;justify-content:start;padding-inline:8px;
+  color:#90e8ff;background:#123247;
+}
+.ao-fit span {margin-left:auto;font:500 10px var(--font-mono);text-transform:uppercase}
+.sd[data-orders] .ao-row {display:flex;align-items:center;gap:3px}
+.sd[data-orders] .ao-unit {min-width:0}
+.sd[data-orders] .ao-follow {flex:0 0 30px;color:#99c6dd}
+.sd[data-orders] .ao-title {position:sticky;top:0;z-index:1;flex-shrink:0}
+.sd[data-orders] .ao-actions {
+  grid-template-columns:repeat(3,1fr);position:sticky;bottom:0;
+  background:#061321;padding-block:6px;box-shadow:0 -4px 10px #061321aa;
+}
+.sd[data-orders] .ao-prompt {flex-shrink:0}
+.sd[data-orders] .ad-orders:has(.ao-prompt) .ao-actions {bottom:32px}
+.sd[data-orders] .ao-warning {position:sticky;bottom:0;background:#35291d;margin:0;padding:8px;z-index:1}
+.sd[data-orders] .ad-orders:has(.ao-prompt) .ao-warning {bottom:32px}
+.sd[data-orders] .ao-body p {margin-block:5px;line-height:1.35}
+.sd[data-orders] .ao-end {min-height:28px}
+.sd[data-orders] .ao-body {min-width:0}
+.sd[data-orders] .ao-actions button:nth-child(2) {color:inherit;background:#14283d}
+.sd[data-orders] .ao-deck {grid-template-columns:1fr 1fr;gap:4px;margin-top:5px}
+.sd[data-orders] .ao-deck button:first-child {grid-column:auto}
+.sd[data-orders] .ao-deck button:nth-child(2) {color:#92e7ff;background:#15394a}
+.sd[data-orders] .ao-end {width:100%;margin-top:5px;background:transparent;color:#bad3e6}
+@media(min-width:701px) {
+  .sd[data-orders] .ao-groups {display:flex;gap:2px}
+  .sd[data-orders] .ao-groups button {font-size:11px;padding-inline:3px}
+}
+@media(min-width:951px) and (min-height:601px) {
+  .sd[data-admiral][data-orders] .sd-zoom:has(.vs-data) {
+    left:calc(var(--battle-edge) + var(--orders-width) + 10px);
+    width:min(560px,100% - var(--orders-width) - 375px);
+  }
+}
+@media(min-width:951px) and (max-width:1159px) and (min-height:601px) {
+  .sd[data-admiral][data-orders] .sd-zoom:has(.vs-data) {width:calc(100% - var(--orders-width) - 310px)}
+}
+@media(max-width:950px) and (min-height:601px), (max-width:499px) {
+  .sd[data-admiral][data-orders] {--battle-top:calc(var(--hud-top) + 92px);--orders-width:213px}
+  .sd[data-admiral][data-orders] .sd-time {top:calc(var(--hud-top) + 47px);left:var(--battle-edge)}
+  .sd[data-admiral][data-orders] .ad-orders {max-height:calc(100% - var(--battle-top) - var(--tools) - 148px)}
+  .sd[data-admiral][data-orders] .sd-zoom > .orbit-plot {left:auto;right:0}
+  .sd[data-admiral][data-orders] .sd-zoom > .orbit-plot svg {width:27px;height:27px}
+}
+@media(max-height:600px) and (min-width:500px) {
+  .sd[data-admiral][data-orders] .ad-sector {top:calc(var(--battle-top) + 115px)}
+  .sd[data-admiral][data-orders] .ad-orders {max-height:calc(100% - var(--battle-top) - 68px)}
+}
+@media(max-width:410px) {
+  .sd[data-admiral][data-orders] .sd-zoom > .orbit-plot div {display:none}
+}
+@media(max-width:700px), (max-height:600px) {
+  .sd[data-orders] .ao-groups button,.sd[data-orders] .ao-deck button {padding-inline:1px}
+}
+@media(max-width:580px), (max-height:600px), (min-width:951px) and (max-width:1180px) {
+  .sd[data-admiral] .sd-modes button.ad-fleet span {display:none}
+  .sd[data-admiral] .sd-modes button.ad-fleet svg {display:block}
+}

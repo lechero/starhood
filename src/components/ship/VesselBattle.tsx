@@ -40,6 +40,7 @@ function readings(game: VesselBattle, selection: number) {
     shared: !!game.deck,
     operating: !!game.deck && game.operating,
     fighting: game.fighting,
+    patrolling: game.patrolling,
     deployed: game.deck?.active.length ?? 0,
     shuttles: game.deck?.available('petrels').length ?? 0,
     message: game.message,
@@ -160,16 +161,18 @@ export function createBattleControls(
     run(!matchMedia('(prefers-reduced-motion: reduce)').matches);
     publish();
   }
-  function show(escort?: string) {
-    if (!game || (game.deck && !game.operating && !game.result)) start(true);
+  function join(combat: boolean, escort?: string) {
+    if (!game || (game.deck && !game.operating && (!game.result || !combat))) start(true);
     if (game?.deck) {
-      game.engage();
+      if (combat) game.engage();
+      else game.assemble();
       const tracked = game.units.find((u) => u.deck && u.name === escort);
       if (tracked) {
         selected = tracked.id;
         game.commands?.select([selected]);
       }
     }
+    arm(undefined);
     enable(true);
     publish();
   }
@@ -273,7 +276,13 @@ export function createBattleControls(
     },
     recall,
     sharedClock,
-    inBattle: () => enabled() || (!!data()?.shared && !!data()?.fighting),
+    patrol: () => !!data()?.patrolling,
+    canMuster: () => {
+      const current = data();
+      if (current?.result) return !!current.health || !current.operating;
+      return !current?.fighting;
+    },
+    inBattle: () => (enabled() && !data()?.patrolling) || (!!data()?.shared && !!data()?.fighting),
     game: () => game,
     localBody,
     armed,
@@ -284,7 +293,15 @@ export function createBattleControls(
     select,
     formation,
     issue,
-    show,
+    show: (escort?: string) => join(true, escort),
+    command: (escort?: string) => join(false, escort),
+    standDown() {
+      if (!game?.standDown()) return false;
+      hide();
+      run(false);
+      publish();
+      return true;
+    },
     hide,
     tick,
     running,
