@@ -3,6 +3,7 @@ import {
   apronDeck,
   apronX,
   apronY,
+  breech,
   fighterPadZ,
   parking,
   fighterY,
@@ -10,7 +11,6 @@ import {
   lift,
   liftPadZ,
   shuttlePadZ,
-  slot,
 } from './airframes';
 import { Maneuver, ramp, vectorPods } from './flight-physics';
 import { metresPerUnit } from './profile';
@@ -72,8 +72,7 @@ export function liftDrop(t: number, outbound: boolean) {
 }
 // The catapult stroke starts at the breech, inside the hull astern of the
 // launch slot, and both lanes share it until the aircraft are clear.
-const breech = slot.aft - 2,
-  stroke = 73;
+const stroke = 73;
 
 export function eaglePose(side: number, lead: boolean, t: number, outbound: boolean, wing: Wing = 'eagle') {
   const berth = parking(wing).fighterX(lead),
@@ -99,10 +98,9 @@ export function eaglePose(side: number, lead: boolean, t: number, outbound: bool
       ...p,
       // The rail carries the folded aircraft unpowered.
       ...(t <= 0.3 && still),
-      // Out of sight on the rail. The mesh returns at the breech, behind
-      // the aft wall of the slot, and the open door then reveals it.
+      // The mesh returns inside the tube before the nose reaches the slot.
       internal: t >= 0.19 && t < 0.3,
-      spread: ramp(t, 0.385, 0.49),
+      spread: ramp(t, 0.4, 0.49),
       gear: 1 - ramp(t, 0.19, 0.29),
     };
   }

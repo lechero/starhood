@@ -1421,10 +1421,16 @@ export function shipView(
       // while a craft is behind the plating, then track its actual mesh.
       if (escort && live?.fighter && (live.mechanical || live.stage === 'Secured')) {
         const tube = launchTubes[Number(live.second)];
-        escort.position = live.outbound
-          ? tubeFocus.set(tube.x, live.side * tube.y, tube.z + 1)
-          : tubeFocus.set(lift.x, live.side * lift.y, liftTop);
-        escort.length = live.outbound ? 66 : 46;
+        if (live.outbound) {
+          // Follow the last part of the stroke so the camera is already
+          // travelling with the fighter when the catapult releases it.
+          const follow = ramp(live.phase, 0.35, 0.4);
+          escort.position = tubeFocus.set(tube.x, live.side * tube.y, tube.z + 1).lerp(escort.position, follow);
+          escort.length = 66 + (escort.length - 66) * follow;
+        } else {
+          escort.position = tubeFocus.set(lift.x, live.side * lift.y, liftTop);
+          escort.length = 46;
+        }
       }
       if (layers.escort && canFollow && !battle && !observer && !aircraft) select('flagship', next === 'ship');
       const exterior =

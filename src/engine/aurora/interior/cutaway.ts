@@ -17,7 +17,6 @@ import {
   bay,
   deckScale,
   fighterPadZ,
-  launchTubes,
   lift,
   liftTop,
   locks,
@@ -146,12 +145,9 @@ export function highBay() {
     b.box(x, y, deck + headroom - 1.8, 0.18, 0.2, 1.2, black);
     b.box(x, y, deck + headroom - 2.5, 1.5, 0.7, 0.45, gold, 0.8);
   }
-  const [{ floor }] = launchTubes;
   const length = bay.fore - bay.aft,
     middle = (bay.fore + bay.aft) / 2,
-    taxi = (standRows[0] + standRows[1]) / 2,
-    run = slot.aft - bay.fore,
-    tubeMid = (slot.aft + bay.fore) / 2;
+    taxi = (standRows[0] + standRows[1]) / 2;
   for (const s of sides) {
     const wall = (x: number, y: number, l: number, w: number) => {
       b.box(x, s * y, deck + kerb / 2, l, w, kerb, navy);
@@ -165,16 +161,6 @@ export function highBay() {
     wall(bay.fore + 0.1, (bay.inner - 0.2 + slot.inner) / 2, 0.2, slot.inner - bay.inner + 0.2);
     wall(bay.fore + 0.1, (bay.outer + 0.2 + slot.outer) / 2, 0.2, bay.outer - slot.outer + 0.2);
     for (let x = bay.aft + 1; x < bay.fore - 0.5; x += 2) b.box(x, s * taxi, deck + 0.04, 1, 0.1, 0.04, gold, 0.6);
-    // Each tube runs level from the bay to its door in the bow plating.
-    for (const { y, z } of launchTubes) {
-      const hoop = z + 0.95;
-      b.box(tubeMid, s * y, (deck + floor) / 2, run, 2.06, floor - deck, navy);
-      for (const a of sides) b.box(tubeMid, s * y + a * 0.9, floor + 0.03, run, 0.1, 0.05, ice, 1.24);
-      for (let x = bay.fore + 0.5; x < slot.aft; x += 1.25) {
-        b.box(x, s * y, hoop, 0.16, 2.3, 0.12, steel);
-        for (const a of sides) b.box(x, s * y + a * 1.09, (deck + hoop) / 2, 0.16, 0.12, hoop - deck, steel);
-      }
-    }
   }
   return b.geometry();
 }

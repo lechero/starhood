@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../lib/astro/kepler';
-import { apron, lift, liftTop, slot } from './airframes';
+import { fixtures, placed } from './canon';
+import { apron, bay, lift, liftTop, slot } from './airframes';
 import { black, graphite, gunmetal, HullBuilder, iron, navy, slate, zinc } from './mesh';
 
 import { bands, halfBeam, section, stations, surface } from './profile';
@@ -9,6 +10,15 @@ export { driveOffsets, halfBeam, metresPerUnit, section, surface } from './profi
 const tones = [zinc, gunmetal, gunmetal, graphite, graphite, iron];
 export const sides = [-1, 1];
 export { launchTubes } from './airframes';
+
+// Both the skin cut and the moving guns use the drawn tunnel centres.
+export const railWells = sides.flatMap((side) =>
+  [...fixtures.quadRails].reverse().map((gun) => {
+    const { x, y } = placed(gun);
+    return { x, y: side * y, side };
+  }),
+);
+export const wellRadius = 1.05;
 
 // Wells let into the crown plating, each over a span of the keel and of one
 // side: the apron, the recovery lift and the launch slot. A well without a
@@ -76,6 +86,8 @@ export function skin(b: HullBuilder, symbol = false) {
         );
     }
   }
+  // The cut sits behind the circular collar, clear of the keel below.
+  if (!symbol) for (const { x, y } of railWells) b.cutShaft(x, y, wellRadius + 0.04, plating(x, y) - 2);
 }
 
 // The crown band of one side, crown to shoulder at every frame, with the
@@ -131,9 +143,23 @@ function crown(b: HullBuilder, frames: Frame[], rows: Vec3[][], s: number) {
     for (const y of well.inner ? [well.inner, well.outer] : [well.outer])
       wall(cut.map((row) => [row[0][0], s * y, height(row, y)]));
     const sill = across(cut[0], well.inner, well.outer);
-    wall(across(cut.at(-1)!, well.inner, well.outer));
-    if (base !== undefined) wall(sill);
-    b.patch(cut.map((row) => sill.map(([, y]): Vec3 => [row[0][0], y, floor(s * y)])), paint);
+    if (well.level) {
+      // Continue the open channel under the crown to the bay. A wall at
+      // the aft edge of the door would slice through every departing wing.
+      const back = bay.fore + 0.24;
+      const roof = sill.map(([, y, z]): Vec3 => [back, y, z]);
+      wall(roof);
+      b.patch([roof, sill], navy);
+      for (const i of [0, sill.length - 1]) wall([roof[i], sill[i]]);
+      // The floor rises to meet the complete curved lip without a step.
+      const lip = across(cut.at(-1)!, well.inner, well.outer);
+      const bed = (x: number) => lip.map(([, y]): Vec3 => [x, y, floor(s * y)]);
+      b.patch([bed(back), bed(well.to - 2.6), lip], paint);
+    } else {
+      wall(across(cut.at(-1)!, well.inner, well.outer));
+      if (base !== undefined) wall(sill);
+      b.patch(cut.map((row) => sill.map(([, y]): Vec3 => [row[0][0], y, floor(s * y)])), paint);
+    }
   }
   b.patch(rows.slice(start), tones[0]);
 }

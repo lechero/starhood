@@ -8,6 +8,7 @@ import { shipOrbit } from '../ship-transit';
 import type { Wing } from '../../lib/flight/aurora/grid';
 import { apronX, apronY, launchTubes, lengthM, lift, liftTop } from './airframes';
 import { metresPerUnit } from './profile';
+import { turrets } from './fittings';
 import { ramp, leadPose, localTime, type Craft, type Flight } from './sortie';
 
 export type Shot = 'Track' | 'Chase' | 'Deck' | 'Wide';
@@ -160,9 +161,14 @@ export function weaponCamera(
     polar = 0.83;
     distance = 113;
   } else if (weapon === 'Railguns') {
-    pivot.set(11, -23, 8);
-    distance = 48;
-    azimuth = -0.81 + 0.28 * ramp(time, 0, 6);
+    // Open on the starboard lift. Pull back to include its partner as
+    // the second volley starts, then return to the hatch as it closes.
+    const [aft, fore] = turrets;
+    const pair = ramp(time, 1.15, 2.45) * (1 - ramp(time, 4.65, 5.85));
+    pivot.set(aft.x + (fore.x - aft.x) * pair / 2, aft.y - 1.6, aft.z + 1);
+    distance = 10.5 + 15.5 * pair;
+    polar = 0.82 + 0.19 * pair;
+    azimuth = -0.68 + 0.7 * ramp(time, 0, 6);
   } else if (weapon === 'Defense') {
     pivot.set(70 - 140 * ramp(time, 0.25, 5.75), -36, 9);
     distance = 94;

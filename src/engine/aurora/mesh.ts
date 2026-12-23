@@ -147,13 +147,71 @@ export class HullBuilder {
     );
   }
 
+  // The cut vertices inherit the normals of the unbroken plate. Computing
+  // new normals from the clipped faces would leave a bright polygon around
+  // each gun where the same surface suddenly has different smoothing.
+  private cuts?: { original: number[]; end: number; first: number; mix: [number, number, number][] };
+
+  // Cut an octagonal shaft into already laid plating. Keep the outside
+  // fragments of each triangle, so the surrounding camber is unchanged.
+  // Patches use one paint and glow throughout each triangle.
+  cutShaft(x: number, y: number, radius: number, bottom: number) {
+    const source = this.indices;
+    const cuts = (this.cuts ??= { original: source, end: 0, first: this.light.length, mix: [] });
+    this.indices = [];
+    const pos = this.positions;
+    const planes = Array.from({ length: 8 }, (_, j) => {
+      const a = (j * Math.PI) / 4, u = Math.cos(a), v = Math.sin(a);
+      return (i: number) => (pos[3 * i] - x) * u + (pos[3 * i + 1] - y) * v - radius;
+    });
+    for (let t = 0; t < source.length; t += 3) {
+      let face = source.slice(t, t + 3);
+      if (face.every((i) => pos[3 * i + 2] < bottom) || planes.some((d) => face.every((i) => d(i) >= 0))) {
+        this.indices.push(...face);
+        continue;
+      }
+      for (const distance of planes) {
+        const inside: number[] = [], outside: number[] = [];
+        for (let j = 0; j < face.length; j++) {
+          const a = face[j], b = face[(j + 1) % face.length];
+          const da = distance(a), db = distance(b);
+          if (da <= 0) inside.push(a);
+          if (da >= 0) outside.push(a);
+          if (da * db >= 0) continue;
+          const i = this.light.length, u = da / (da - db);
+          for (let k = 0; k < 3; k++) {
+            pos.push(pos[3 * a + k] * (1 - u) + pos[3 * b + k] * u);
+            this.colors.push(this.colors[3 * a + k]);
+          }
+          cuts.mix.push([a, b, u]);
+          this.light.push(this.light[a]);
+          inside.push(i);
+          outside.push(i);
+        }
+        for (let j = 2; j < outside.length; j++) this.indices.push(outside[0], outside[j - 1], outside[j]);
+        face = inside;
+        if (face.length < 3) break;
+      }
+    }
+    cuts.end = this.indices.length;
+  }
+
   geometry() {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3));
     geometry.setAttribute('color', new Float32BufferAttribute(this.colors, 3));
     geometry.setAttribute('glow', new Float32BufferAttribute(this.light, 1));
-    geometry.setIndex(this.indices);
+    const cuts = this.cuts;
+    geometry.setIndex(cuts ? cuts.original.concat(this.indices.slice(cuts.end)) : this.indices);
     geometry.computeVertexNormals();
+    if (cuts) {
+      const normal = geometry.attributes.normal.array;
+      cuts.mix.forEach(([a, b, u], i) => {
+        for (let k = 0; k < 3; k++)
+          normal[(cuts.first + i) * 3 + k] = normal[a * 3 + k] * (1 - u) + normal[b * 3 + k] * u;
+      });
+      geometry.setIndex(this.indices);
+    }
     return geometry;
   }
 }

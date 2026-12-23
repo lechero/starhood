@@ -1,11 +1,10 @@
 import type { Vec3 } from '../../lib/astro/kepler';
-import { launchTubes, slot } from './airframes';
+import { breech, launchTubes, slot } from './airframes';
 import { metresPerUnit } from './profile';
 import { burnState } from './flight-physics';
 
 // Carrier-powered stroke from the hidden breech through the crown slot.
 // Even the longest folded fighter clears the lip before it can steer.
-const breech = slot.aft - 2;
 const doorTime = 1.2;
 const strokeTime = 4.2;
 export const releaseTime = doorTime + strokeTime;
