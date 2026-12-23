@@ -1,11 +1,10 @@
-import type { Fighter } from '../capitals';
 import { fighterGuns, gunLength } from '../fleet-arsenal';
 import { black, bronze, gold, HullBuilder, ice, navy, silver, slate, steel } from './mesh';
 import { sides } from './shell';
 
 // Muzzle positions in the range inspector are derived from these same
 // breech points. Short trunnions keep the receiver fixed to the airframe.
-export function fighterCannons(b: HullBuilder, id: Fighter, trim: number) {
+export function fighterCannons(b: HullBuilder, id: keyof typeof fighterGuns, trim: number) {
   for (const [x, y, z] of fighterGuns[id]) {
     const end = x + gunLength;
     b.box(x - 0.68, y, z, 1.96, 0.48, 0.51, slate);

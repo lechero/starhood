@@ -19,6 +19,7 @@ import {
   craft,
   isCraft,
   isFighter,
+  isHostile,
   type OrbitalContact,
   type Detail,
 } from '~/engine/capitals';
@@ -165,7 +166,7 @@ export function StationInspector(props: {
   // fighter. Neither has a wing to fit.
   const flown = () => {
     const id = aircraft();
-    return id && isFighter(id) && id !== 'jung' ? id : undefined;
+    return id && isFighter(id) && !isHostile(id) ? id : undefined;
   };
   const base = () => capital()?.hull === 'karuzara';
   const battery = createMemo(() => {
@@ -672,7 +673,7 @@ export function StationInspector(props: {
                     </Show>
                   </div>
                 </Show>
-                <Show when={aircraft() === 'jung' && detail() !== 'Scale'}>
+                <Show when={aircraft() && isHostile(aircraft()!) && detail() !== 'Scale'}>
                   <p class="ai-scale">Hostile type · shown for recognition</p>
                 </Show>
                 <Show when={aircraft() === 'seiiki' && detail() !== 'Scale'}>
