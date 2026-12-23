@@ -63,8 +63,14 @@ describe('fleet placement with orders', () => {
     order('vigil', { kind: 'orbit', radius: 1.6 }, 4000);
     const after = place('vigil', 4000);
     for (let i = 0; i < 3; i++) expect(after.offset[i]).toBeCloseTo(before.offset[i], 5);
-    // She has already made the first burn, so she is faster along the same line.
-    expect(length(after.tangent) / after.period).toBeGreaterThan(length(before.tangent) / before.period);
+    // The burn is due and not yet made: she still flies her circle, and no
+    // view draws her between burns.
+    expect(length(after.tangent) / after.period).toBeCloseTo(length(before.tangent) / before.period, 9);
+    expect(after.live).toBe(false);
+    // The clock moves on and she has burned: faster along the same line.
+    const burned = place('vigil', 4001);
+    expect(burned.live).toBe(true);
+    expect(length(burned.tangent) / burned.period).toBeGreaterThan(length(before.tangent) / before.period);
   });
 
   it('leaves every other ship on her charted orbit', () => {

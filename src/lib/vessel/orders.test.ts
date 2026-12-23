@@ -495,4 +495,61 @@ describe('order book', () => {
     expect(book.resupply('vigil', plan.arrive + 60, ring.period, chart)).toBeUndefined();
     expect(book.spent('vigil')).toBeGreaterThan(0);
   });
+  it('keeps a ship on her orbit at the instant of a first burn that is due', () => {
+    const book = new OrderBook();
+    const plan = accepted(book.quote('vigil', { kind: 'orbit', radius: 1.6 }, 4000, ring, chart));
+    book.issue('vigil', plan, 4000);
+    expect(book.phase('vigil', 4000)).toBe('waiting');
+    const held = book.fix('vigil', 4000, ring.period)!;
+    const before = fix(charted.vigil, 4000, ring.period);
+    // The speed and period of the circle, not of the ellipse she has yet to enter.
+    expect(held.radial).toBe(0);
+    expect(held.along).toBeCloseTo(before.along, 12);
+    expect(held.period).toBeCloseTo(before.period, 6);
+    expect(book.fix('vigil', 4001, ring.period)!.period).toBeGreaterThan(before.period * 1.2);
+    // Both burns are still to make.
+    expect(book.course('vigil', 4000, ring.period)!.burns).toHaveLength(2);
+    expect(book.course('vigil', 4001, ring.period)!.burns).toHaveLength(1);
+  });
+
+  it('will not send two ships to meet each other', () => {
+    const book = new OrderBook();
+    const meet = (hull: string, target: string, now: number) =>
+      book.quote(hull, { kind: 'rendezvous', target }, now, ring, chart, { name: (id) => id.toUpperCase() });
+    book.issue('wayfarer', accepted(meet('wayfarer', 'vigil', 100)), 100);
+    expect(meet('vigil', 'wayfarer', 100)).toEqual({
+      ok: false,
+      reason: 'WAYFARER is waiting to meet her. Withdraw that order first',
+    });
+    // Nor through a third ship: Karuzara waits on Wayfarer, who waits on Vigil.
+    charted.tender = { kind: 'circle', from: 0, radius: 1.75, angle: 0.2 };
+    book.issue('tender', accepted(meet('tender', 'wayfarer', 100)), 100);
+    expect(meet('vigil', 'tender', 100)).toEqual({
+      ok: false,
+      reason: 'TENDER is waiting to meet her. Withdraw that order first',
+    });
+    // Once Wayfarer has made her first burn she no longer plans again. She
+    // is bound for the place Vigil would take, so there is nowhere to go.
+    const flying = book.standing('wayfarer')!.depart + 1;
+    expect(meet('vigil', 'wayfarer', flying)).toEqual({ ok: false, reason: 'WAYFARER is already coming to her' });
+    expect(meet('vigil', 'karuzara', flying).ok).toBe(true);
+    delete charted.tender;
+  });
+
+  it('keeps an old order in the log when it ends after many newer ones', () => {
+    const book = new OrderBook();
+    book.issue('vigil', accepted(book.quote('vigil', { kind: 'rendezvous', target: 'karuzara' }, 100, ring, chart)), 100);
+    // Wayfarer's order is replaced thirty times while Vigil waits.
+    for (let i = 0; i < 30; i++) {
+      const radius = 1.5 + (i % 2) * 0.1;
+      book.issue('wayfarer', accepted(book.quote('wayfarer', { kind: 'orbit', radius }, 200 + i, ring, chart)), 200 + i);
+      book.cancel('wayfarer', 200 + i);
+    }
+    expect(book.cancel('vigil', 300)).toBe(true);
+    expect(book.ended('vigil')?.state).toBe('withdrawn');
+    const log = book.log(300);
+    expect(log.some((entry) => entry.hull === 'vigil' && entry.state === 'withdrawn')).toBe(true);
+    expect(log).toHaveLength(24);
+  });
+
 });

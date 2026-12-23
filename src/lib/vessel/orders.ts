@@ -91,8 +91,10 @@ export class OrderBook {
     return [...standing, ...this.past].sort((a, b) => b.issued - a.issued);
   }
 
+  // The cap drops the order that ended longest ago, not the one given
+  // longest ago: an old order that ends now must still be in the log.
   private file(order: Standing, state: Ending) {
-    this.past = [{ ...order, state }, ...this.past].sort((a, b) => b.issued - a.issued).slice(0, remembered);
+    this.past = [{ ...order, state }, ...this.past].slice(0, remembered);
   }
 
   // How a hull's latest ended order ended.
@@ -111,9 +113,12 @@ export class OrderBook {
     return now <= order.depart ? 'waiting' : now < order.arrive ? 'transfer' : 'arrived';
   }
 
+  // Until the clock moves past her first burn she is still on the orbit she
+  // held, at the instant of the burn included.
   private leg(hull: string, time: number) {
     const order = this.orders.get(hull);
-    return order ? legAt(order.legs, time) : this.stations.get(hull);
+    if (!order) return this.stations.get(hull);
+    return time <= order.depart ? order.legs[0] : legAt(order.legs, time);
   }
 
   // Where an ordered ship is. Undefined leaves it on its charted orbit. A
@@ -128,7 +133,7 @@ export class OrderBook {
   // this tab takes them out of the save as well. Orders that were only loaded
   // from another flight are forgotten here and left in the save, because the
   // tab that gave them may still be flying them.
-  private sight(epoch?: number) {
+  sight(epoch?: number) {
     if (epoch === undefined) return;
     const reset = this.flight !== undefined && apart(epoch, this.flight);
     this.flight = epoch;
@@ -190,7 +195,7 @@ export class OrderBook {
     const span = Math.min(order.arrive - from, at(from).period);
     return {
       path: Array.from({ length: steps + 1 }, (_, i) => at(from + (span * i) / steps)),
-      burns: [...(now < order.depart ? [at(order.depart)] : []), at(order.arrive)],
+      burns: [...(now <= order.depart ? [at(order.depart)] : []), at(order.arrive)],
       radius: (order.legs[2] as Circle).radius,
     };
   }
@@ -231,6 +236,8 @@ export class OrderBook {
     } else {
       const theirs = order.target === hull ? undefined : chart(order.target);
       if (!theirs) return refused(order.target === hull ? 'Cannot meet herself' : 'Target is not in orbit here');
+      if (this.awaits(order.target, hull, now))
+        return refused(name(order.target) + ' is waiting to meet her. Withdraw that order first');
       const moving = this.orders.get(order.target);
       const target = moving ? (moving.legs.at(-1) as Circle) : (this.stations.get(order.target) ?? theirs);
       radius = target.radius;
@@ -238,7 +245,12 @@ export class OrderBook {
         // She is on that orbit already. Laps of a phasing orbit close the gap along it.
         const ahead = fix(target, now, ring.period).angle - (options.trail ?? 0) - fix(from, now, ring.period).angle;
         const gap = ((ahead % TAU) + TAU) % TAU;
-        if (Math.min(gap, TAU - gap) < inPlace) return refused('Already in company with ' + name(order.target));
+        if (Math.min(gap, TAU - gap) < inPlace)
+          return refused(
+            moving && now < moving.arrive
+              ? name(order.target) + ' is already coming to her'
+              : 'Already in company with ' + name(order.target),
+          );
         const here: Circle = { kind: 'circle', from: now, radius: from.radius, angle: fix(from, now, ring.period).angle };
         const left = (options.budget ?? Infinity) - this.spent(hull) + this.refund(hull, now);
         // Gain the gap on a shorter lap or lose the rest of the turn on a
@@ -284,6 +296,21 @@ export class OrderBook {
     if (options.budget !== undefined) terms.budget = options.budget;
     if (options.trail !== undefined) terms.trail = options.trail;
     return terms;
+  }
+
+  // Whether a ship's waiting rendezvous leads to this hull, directly or
+  // through the ships she waits on. Two ships sent to meet each other would
+  // each plan again for where the other is going and meet nowhere.
+  private awaits(from: string, hull: string, now: number) {
+    const seen = new Set<string>();
+    for (let id = from; !seen.has(id); ) {
+      seen.add(id);
+      const order = this.orders.get(id);
+      if (order?.order.kind !== 'rendezvous' || now > order.depart) return false;
+      if (order.order.target === hull) return true;
+      id = order.order.target;
+    }
+    return false;
   }
 
   issue(hull: string, plan: Plan, now: number, epoch?: number) {

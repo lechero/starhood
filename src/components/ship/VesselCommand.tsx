@@ -1,5 +1,5 @@
 import { Title } from '@solidjs/meta';
-import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, flush, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { fleetPositions, type Capital } from '~/engine/capitals';
 import type { DeckStatus } from '~/engine/ship-ports';
@@ -109,7 +109,9 @@ const g0 = 0.00980665;
 
 type Draft = { kind: Order['kind']; altitude?: number; target?: string };
 // A burn made or an order completed by a hull the captain is not looking at.
-type Notice = { id: number; hull: string; text: string };
+// `keep` holds a notice about the hull on screen, which her header would
+// otherwise speak for.
+type Notice = { id: number; hull: string; text: string; keep?: boolean };
 // What the column last knew of a standing order: when it was given, when the
 // book planned it again, its phase and whether she arrived in company.
 type Seen = [hull: string, issued: number, revised: number, phase: OrderPhase, met: boolean];
@@ -448,6 +450,12 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   // A course preview shows the fleet at the previewed hour. Nothing in it has happened.
   const previewing = createMemo(() => props.deck.previewing() || !!s().preview);
   const known = new Map<string, Seen>();
+  // Tell the book which flight this is. Orders loaded from another flight
+  // are not this one's to list, run to or report.
+  createEffect(
+    () => epoch(),
+    (flight) => book.sight(flight),
+  );
   const fading = new Set<ReturnType<typeof setTimeout>>();
   let primed = false;
   let noticeCount = 0;
@@ -472,7 +480,8 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       const fresh: Notice[] = [];
       // Her own header speaks for the hull on screen, unless she lost her order.
       const say = (hull: string, text: string, always = false) => {
-        if (primed && (always || hull !== watched)) fresh.push({ id: ++noticeCount, hull, text: named(hull) + text });
+        if (primed && (always || hull !== watched))
+          fresh.push({ id: ++noticeCount, hull, text: named(hull) + text, keep: always });
       };
       const current = new Map((JSON.parse(key) as Seen[]).map((row) => [row[0], row] as const));
       for (const [hull, [, issued, revised, phase, met]] of current) {
@@ -504,7 +513,9 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       primed = true;
       const told = new Set(fresh.map((notice) => notice.hull));
       setNotices((list) =>
-        [...list.filter((notice) => notice.hull !== watched || told.has(notice.hull)), ...fresh].slice(-noticeRoom),
+        [...list.filter((notice) => notice.hull !== watched || notice.keep || told.has(notice.hull)), ...fresh].slice(
+          -noticeRoom,
+        ),
       );
       for (const { id } of fresh) expire(id);
       if (fresh.length) setSaid(fresh.map((notice) => notice.text).join('. '));
@@ -646,6 +657,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   });
   function resupply() {
     if (blocked()) return;
+    settle();
     if (book.resupply(selected().id, now(), ring().period, chart) !== undefined) props.deck.refresh();
   }
   // Ships under your flag that could go to the hull on screen now.
@@ -665,7 +677,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   function muster() {
     if (blocked()) return;
     const here = selected();
-    endRun();
+    settle();
     let sent = 0;
     for (const vessel of able()) {
       const plan = price(vessel, { kind: 'rendezvous', target: here.id });
@@ -718,10 +730,11 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     return (
       phaseOf(selected()) === 'waiting' &&
       plan?.ok &&
-      order?.order.kind === 'rendezvous' &&
-      plan.order.kind === 'rendezvous' &&
-      plan.order.target === order.order.target &&
-      // The same flight, not only the same ship to meet.
+      !!order &&
+      (plan.order.kind === 'rendezvous'
+        ? order.order.kind === 'rendezvous' && plan.order.target === order.order.target
+        : order.order.kind === 'orbit' && Math.abs(plan.order.radius - order.order.radius) < 1e-9) &&
+      // The same flight, not only the same place to go.
       Math.abs(plan.depart - order.depart) < 1 &&
       Math.abs(plan.arrive - order.arrive) < 1
     );
@@ -738,15 +751,24 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   // Starting a held clock at a berth discards a course that is plotted and not yet executed.
   const forfeits = () => s().paused && s().planning && moored() && !!s().course;
   const barred = () => blocked() ?? (repeated() ? 'She already has this order' : undefined);
+  // Ending a run settles the clock a little past the last frame. An order
+  // given on the frame's time would start behind the clock, so read the
+  // settled time before planning.
+  function settle() {
+    if (!run) return;
+    endRun();
+    flush();
+  }
   function commit() {
+    if (barred()) return;
+    settle();
     const plan = quote();
     if (!plan?.ok || barred()) return;
-    endRun();
     book.issue(selected().id, plan, now(), epoch());
     props.deck.refresh();
   }
   function withdraw(hull: string) {
-    endRun();
+    settle();
     if (book.cancel(hull, now())) props.deck.refresh();
   }
   // One button runs the clock to her next burn and stops it on the way.
