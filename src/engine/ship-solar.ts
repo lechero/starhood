@@ -35,6 +35,13 @@ export function solarProjection(radius: number, reach: number, angle: number, po
   return ([x, y, z]: Vec3) => ({ x: x * cos + y * sin, y: (x * sin - y * cos) * tilt - z * height });
 }
 
+// How far a point lies beyond the plane of that chart through its origin, in
+// its own units. Past zero it is on the far side from the eye.
+export function chartDepth(angle: number, polar = 0) {
+  const toEye: Vec3 = [Math.sin(angle) * Math.sin(polar), -Math.cos(angle) * Math.sin(polar), Math.cos(polar)];
+  return ([x, y, z]: Vec3) => -(x * toEye[0] + y * toEye[1] + z * toEye[2]);
+}
+
 // The short side defines the scale, but every pixel of the long side can
 // show a world or course. A single scale keeps bearings and orbits intact.
 export function solarFrame(

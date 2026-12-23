@@ -1,4 +1,16 @@
-import { Box3, Group, Mesh, Vector3, type Object3D, type PerspectiveCamera, type Texture } from 'three';
+import {
+  Box3,
+  ConstantAlphaFactor,
+  CustomBlending,
+  Group,
+  Mesh,
+  OneMinusConstantAlphaFactor,
+  Vector3,
+  type Material,
+  type Object3D,
+  type PerspectiveCamera,
+  type Texture,
+} from 'three';
 import { HullBuilder, auroraMaterial } from './aurora/mesh';
 import { TAU } from '../lib/astro/constants';
 import type { localFrame } from './ship-local';
@@ -139,7 +151,42 @@ export const DETAIL_BUDGET = { fine: 1_200_000, coarse: 320_000 };
 // The cost of a model nobody has built and counted yet.
 const ESTIMATE = 60_000;
 
+// How much of a hull behind the world is still drawn. The world shows through the rest.
+export const GHOST = 0.34;
+
 type Marked = Pick<ReturnType<typeof localFrame>['fleet'][number], 'ship' | 'size'>;
+type Drawn = Object3D & { material?: Material | Material[] };
+
+// Let a marker be drawn thin. A solid skin blends by a constant of the draw,
+// so no shader of any hull has to know of it and one material serves hulls of
+// different weights in a frame. A glow that already blends fades by its opacity.
+function thinned(root: Object3D, weight: () => number) {
+  root.traverse((node: Drawn) => {
+    if (!node.material) return;
+    for (const material of [node.material].flat()) {
+      if (material.userData.solid !== undefined) continue;
+      material.userData.solid = !material.transparent;
+      if (material.transparent) continue;
+      material.transparent = true;
+      material.blending = CustomBlending;
+      material.blendSrc = ConstantAlphaFactor;
+      material.blendDst = OneMinusConstantAlphaFactor;
+    }
+    node.onBeforeRender = (_renderer, _scene, _camera, _geometry, material) => {
+      const w = weight();
+      const { userData: kept } = material;
+      if (kept.solid) material.blendAlpha = w;
+      else if (w < 1) {
+        // Her own flicker goes on underneath: keep what it last set.
+        if (kept.lit === undefined || material.opacity !== kept.dimmed) kept.lit = material.opacity;
+        material.opacity = kept.dimmed = kept.lit * w;
+      } else if (kept.lit !== undefined) {
+        if (material.opacity === kept.dimmed) material.opacity = kept.lit;
+        kept.lit = kept.dimmed = undefined;
+      }
+    };
+  });
+}
 
 // Which hulls get their own model this frame: those with room for it, the
 // largest first and the lightest of equals, for as long as the budget lasts.
@@ -205,6 +252,9 @@ function build(ship: Marked['ship'], dot: Texture) {
   return { model, pivot, triangles, length: Math.max(size.x, size.y, 1) };
 }
 
+// How much of each marker is drawn, read when it is.
+const weightOf = (icon: Object3D) => (icon.userData.weight as number | undefined) ?? 1;
+
 export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
   const root = new Group();
   const skin = auroraMaterial();
@@ -237,20 +287,24 @@ export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
         let built = full.has(hull) ? models.get(hull) : undefined;
         if (!built && full.has(hull) && building) {
           building = false;
-          built = build(p.ship, dot);
-          models.set(hull, built);
-          root.add(built.pivot);
+          const made = (built = build(p.ship, dot));
+          thinned(made.pivot, () => weightOf(made.pivot));
+          models.set(hull, made);
+          root.add(made.pivot);
         }
         if (built) {
           this.shown.add(hull);
           built.model.update('Hull', dt, reduced);
         } else if (!icons.has(hull)) {
           const mesh = new Mesh(symbol(hull), skin);
+          thinned(mesh, () => weightOf(mesh));
           icons.set(hull, mesh);
           root.add(mesh);
         }
         const icon: Object3D = built?.pivot ?? icons.get(hull)!;
         icon.visible = true;
+        // Behind the world she is a ghost: the world shows through her.
+        icon.userData.weight = 1 - (1 - GHOST) * p.behind;
         const depth = 12;
         icon.position
           .set((p.x - local.ship.x) / focal, (local.ship.y - p.y) / focal, -1)

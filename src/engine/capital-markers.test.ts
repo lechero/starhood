@@ -1,9 +1,22 @@
 import { expect, it } from 'vitest';
-import { Box3, Mesh, PerspectiveCamera, Texture, Vector3, type Object3D } from 'three';
+import {
+  Box3,
+  ConstantAlphaFactor,
+  CustomBlending,
+  Mesh,
+  OneMinusConstantAlphaFactor,
+  PerspectiveCamera,
+  Texture,
+  Vector3,
+  type Material,
+  type Object3D,
+  type Scene,
+  type WebGLRenderer,
+} from 'three';
 import { J2000 } from '../lib/astro/constants';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { livingSol } from '../lib/world/system';
-import { DETAIL_BUDGET, DETAIL_PX, capitalMarkers, detailed } from './capital-markers';
+import { DETAIL_BUDGET, DETAIL_PX, GHOST, capitalMarkers, detailed } from './capital-markers';
 import { capitals, type Hull } from './capitals';
 import { fleetObserver } from './fleet-observer';
 import { Navigation } from './guidance';
@@ -125,4 +138,68 @@ it('draws the hulls on a close-up from their own models, one new model a frame, 
   expect(markers.root.visible).toBe(false);
   markers.dispose();
   frugal.dispose();
+});
+
+it('draws a hull behind the world thin, model or symbol, and whole again when she comes round', () => {
+  const frame = closeup();
+  const camera = new PerspectiveCamera(48, 1200 / 680, 0.02, 100);
+  const on = frame.fleet.filter((p) => p.size >= DETAIL_PX);
+  const [ghost, half, clear] = on;
+  const small = frame.fleet.find((p) => p.size >= 1 && p.size < DETAIL_PX) ?? on[3];
+  const staged = {
+    ...frame,
+    fleet: frame.fleet.map((p) => ({
+      ...p,
+      behind: p === ghost || p === small ? 1 : p === half ? 0.5 : 0,
+      // The small one keeps her symbol.
+      size: p === small ? DETAIL_PX - 4 : p.size,
+    })),
+  };
+  const markers = capitalMarkers(new Texture());
+  for (let i = 0; i <= frame.fleet.length; i++) markers.update(staged, camera, 760, 1);
+  expect(markers.shown.has(small.ship.hull)).toBe(false);
+  const at = (p: { x: number; y: number }) =>
+    new Vector3((p.x - frame.ship.x) / 760, (frame.ship.y - p.y) / 760, -1).multiplyScalar(12);
+  const icon = (p: { x: number; y: number }) =>
+    markers.root.children.find((child) => child.visible && child.position.distanceTo(at(p)) < 1e-9)!;
+  // What a draw of the marker blends with, as the renderer would ask for it.
+  const drawn = (root: Object3D) => {
+    const weights: number[] = [];
+    root.traverse((node) => {
+      const mesh = node as Mesh;
+      if (!(mesh instanceof Mesh)) return;
+      for (const material of [mesh.material].flat() as Material[]) {
+        if (!material.userData.solid) continue;
+        mesh.onBeforeRender(
+          undefined as unknown as WebGLRenderer,
+          undefined as unknown as Scene,
+          camera,
+          mesh.geometry,
+          material,
+          undefined as never,
+        );
+        // The solid skin keeps writing depth and blends by the constant alone.
+        expect(material.transparent).toBe(true);
+        expect(material.depthWrite).toBe(true);
+        expect([material.blending, material.blendSrc, material.blendDst]).toEqual([
+          CustomBlending,
+          ConstantAlphaFactor,
+          OneMinusConstantAlphaFactor,
+        ]);
+        weights.push(material.blendAlpha);
+      }
+    });
+    expect(weights.length).toBeGreaterThan(0);
+    return weights;
+  };
+  for (const weight of drawn(icon(ghost))) expect(weight).toBeCloseTo(GHOST, 9);
+  for (const weight of drawn(icon(half))) expect(weight).toBeCloseTo((1 + GHOST) / 2, 9);
+  for (const weight of drawn(icon(clear))) expect(weight).toBe(1);
+  // A symbol shares its skin with every other symbol and is still thinned alone.
+  expect(icon(small)).toBeInstanceOf(Mesh);
+  for (const weight of drawn(icon(small))) expect(weight).toBeCloseTo(GHOST, 9);
+  // Round the limb again, the same model is whole.
+  markers.update(frame, camera, 760, 1);
+  for (const p of [ghost, half, clear]) for (const weight of drawn(icon(p))) expect(weight).toBe(1 - (1 - GHOST) * p.behind);
+  markers.dispose();
 });

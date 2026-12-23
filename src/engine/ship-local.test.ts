@@ -1,7 +1,7 @@
 import { capitals } from './capitals';
 import { Quaternion, Vector3 } from 'three';
 import { shipOrbit } from './ship-transit';
-import { solarFrame } from './ship-solar';
+import { chartDepth, solarFrame, solarProjection } from './ship-solar';
 import { NAV_WIDE, LOCAL_SYSTEM, SOLAR_FIT, chartZoom } from './ship-zoom';
 import { expect, it } from 'vitest';
 import { livingSol } from '../lib/world/system';
@@ -294,4 +294,80 @@ it('reads the orbit through a chart point back out of the tilted ring plane', ()
       expect(frame.orbitAt(frame.project([0, 0, 0]))).toBeCloseTo(0, 9);
     }
   }
+});
+
+it('measures depth on a chart along the line of sight of the camera that draws under it', () => {
+  for (const [angle, polar] of [
+    [0, 0],
+    [0.4, 0.6],
+    [2.4, 1.1],
+    [-1.9, 0.25],
+  ]) {
+    const camera = shipOrbit(angle, polar, new Quaternion());
+    const seen = camera.clone().invert();
+    const project = solarProjection(1, 1, angle, polar);
+    const away = chartDepth(angle, polar);
+    for (const v of [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+      [0.3, -0.8, 0.5],
+      [-0.6, 0.2, -0.7],
+    ] as [number, number, number][]) {
+      // In the camera's own axes x is right, y is up and it looks along -z.
+      const eye = new Vector3(...v).applyQuaternion(seen);
+      expect(project(v).x).toBeCloseTo(eye.x, 9);
+      expect(project(v).y).toBeCloseTo(-eye.y, 9);
+      expect(away(v)).toBeCloseTo(-eye.z, 9);
+    }
+  }
+});
+
+it('marks a hull as behind the world only while the world is in front of her', () => {
+  const sim = new FlightSimulation(livingSol, 'earth', J2000);
+  const nav = new Navigation(sim, () => {}, false, undefined, true);
+  const s = new OrbitalPorts(J2000).snapshot(nav.snapshot());
+  const scale = orbitScale(s, 'earth');
+  let hidden = 0;
+  let crossing = 0;
+  for (const [angle, polar] of [
+    [0, 0],
+    [0.4, 0.6],
+    [0.4, 1.2],
+    [2.4, 1.45],
+    [-1.2, 1.35],
+  ]) {
+    const frame = localFrame(s, 1200, 800, 1, angle, 'earth', polar, scale);
+    const disc = (frame.radius * frame.ring.host.radiusKm) / frame.reach;
+    const away = chartDepth(angle, polar);
+    // From straight above, nothing in the ring's plane is behind the world.
+    if (polar === 0) expect(frame.fleet.every((p) => p.behind === 0)).toBe(true);
+    for (const p of frame.fleet) {
+      const lateral = Math.hypot(p.x, p.y);
+      const whole = Math.max(...frame.fleet.map((other) => other.size));
+      expect(p.behind).toBeGreaterThanOrEqual(0);
+      expect(p.behind).toBeLessThanOrEqual(1);
+      // On the near side she is in front of it, wherever she is drawn.
+      if (away(p.offset) <= 0) expect(p.behind).toBe(0);
+      // Clear of the limb she is in the open.
+      else if (lateral >= disc + whole / 2) expect(p.behind).toBe(0);
+      // Wholly over the disc she is wholly behind it.
+      else if (lateral <= disc - whole / 2) {
+        expect(p.behind).toBe(1);
+        hidden++;
+      } else {
+        expect(p.behind).toBeCloseTo(0.5 + (disc - lateral) / whole, 9);
+        crossing++;
+      }
+      // The line of sight to a hidden hull does pass through the world.
+      if (p.behind === 1) {
+        const depth = away(p.offset);
+        const across = Math.sqrt(Math.max(0, norm(p.offset) ** 2 - depth ** 2));
+        expect(across).toBeLessThan(frame.ring.host.radiusKm);
+        expect(depth).toBeGreaterThan(0);
+      }
+    }
+  }
+  expect(hidden).toBeGreaterThan(0);
+  expect(crossing).toBeGreaterThanOrEqual(0);
 });
