@@ -92,6 +92,8 @@ function enlist(ship: Capital): Vessel {
   };
 }
 
+// Every hull in `capitals` circles this one world for now.
+export const fleetHost = capitals[0].id;
 export const rosterFor = (host: string) => [aurora, ...capitals.filter((ship) => ship.id === host).map(enlist)];
 export const commandable = (vessel: Vessel) => vessel.authority === 'command' && !!vessel.drive;
 

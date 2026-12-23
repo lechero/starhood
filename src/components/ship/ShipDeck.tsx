@@ -114,6 +114,8 @@ import { CoursePlot, type CourseOverlay } from './CoursePlot';
 import { NavigationTelemetry, StationOrbit } from './NavigationTelemetry';
 import { SpeedView } from './SpeedView';
 import { VesselInstruments, VelocityPanel } from './VesselInstruments';
+import { VesselCommand, type DeckOrder, type VesselDeck } from './VesselCommand';
+import type { StationKey } from '~/engine/vessel-roster';
 import { FlightTime, RateSelect } from './FlightTime';
 import { FlightDynamics } from './FlightDynamics';
 import { beltSite } from '~/lib/flight/ship-belt';
@@ -1772,6 +1774,255 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       seek={seekPreview}
     />
   );
+  // What the command column on /vessel may ask of the deck. The column decides
+  // what to offer. The deck keeps the session, the camera and Aurora's actions.
+  const some = (when: unknown, ...orders: DeckOrder[]) => (when ? orders : []);
+  const stationOrders: Record<StationKey, () => DeckOrder[]> = {
+    helm() {
+      const course = s().course;
+      const goal = s().destination?.port.name;
+      const atPort = s().phase === 'parked' || s().phase === 'arrived';
+      const go: DeckOrder = {
+        name: onRun() ? 'Recover Petrel' : 'Execute course',
+        glyph: 'right',
+        state: goal,
+        hold: course ? undefined : s().error || 'Calculating transfer',
+        run: execute,
+      };
+      return [
+        ...some(
+          planning(),
+          go,
+          { name: 'Preview course', glyph: 'forward', hold: course ? undefined : 'No course yet', leaves: true, run: pause },
+          { name: 'Choose destination', glyph: 'radar', state: goal, run: () => navigation(true) },
+          ...some(s().phase !== 'parked', { name: 'Cancel plan', glyph: 'close', run: cancel }),
+        ),
+        ...some(preview(), go, { name: 'Exit preview', glyph: 'close', run: cancel }),
+        ...some(!s().planning, {
+          name: docked() ? 'Plot next course' : atPort ? 'Plot course' : 'Replan',
+          glyph: 'route',
+          state: atPort ? undefined : goal,
+          run: plot,
+        }),
+        ...some(atPort && !preview(), {
+          name: 'Orbit clock',
+          glyph: 'clockwise',
+          state: s().paused ? 'Held' : 'Running',
+          on: !s().paused,
+          run: toggleOrbit,
+        }),
+        ...some(!atPort && !s().planning, {
+          name: s().paused ? 'Resume flight' : 'Pause flight',
+          glyph: 'clockwise',
+          state: s().paused ? 'Paused' : phaseLabel(),
+          run: pause,
+        }),
+        ...some(docked(), {
+          name: 'Refuel',
+          glyph: 'industry',
+          state: percent(s().fuel),
+          hold: canRefuel() ? undefined : 'Tank full',
+          run: refuel,
+        }),
+        {
+          name: 'Flight dynamics',
+          glyph: 'evade',
+          state: 'Bow, thrust, velocity',
+          on: vectors(),
+          hold: canShowDynamics() ? undefined : 'Ship view only',
+          leaves: true,
+          run: toggleDynamics,
+        },
+        { name: 'Velocity frames', glyph: 'trends', state: speed().value + ' ' + speed().unit, run: () => camera('speed') },
+        { name: 'Course chart', glyph: 'route', hold: course ? undefined : 'No course', run: () => camera('course') },
+        { name: 'Reset flight', glyph: 'reset', state: 'Start over', run: () => resetDialog.showModal() },
+      ];
+    },
+    tactical: () => [
+      {
+        name: engaged() ? 'Hide battle' : encounter.enabled() ? 'Return to battle' : 'Battle stations',
+        glyph: 'focus',
+        state: encounter.enabled() ? encounter.hud().result || encounter.status() : 'Drill',
+        on: engaged(),
+        leaves: true,
+        run: toggleBattle,
+      },
+      {
+        name: plant().off.includes('shield') ? 'Raise shields' : 'Lower shields',
+        glyph: 'shield',
+        state: grid().rows.shield.online
+          ? Math.floor(grid().shield) + '% · ' + grid().rows.shield.power + ' PU'
+          : grid().rows.shield.status,
+        hold: preview() ? 'Course preview' : loads().eagles || loads().petrels ? 'Flight in progress' : undefined,
+        run: toggleField,
+      },
+      { name: 'Shield drill', glyph: 'shield', state: 'Simulation', run: () => showStrike('Plasma hit', grid()) },
+      { name: 'Weapons drill', glyph: 'radar', state: 'Simulation', run: () => drill() },
+      {
+        name: 'Fleet in orbit',
+        glyph: 'orbit',
+        state: earthFleet.length + ' contacts',
+        leaves: true,
+        run() {
+          setHost('earth');
+          showOrbits();
+        },
+      },
+    ],
+    flight() {
+      const hold = canFly()
+        ? undefined
+        : inYard()
+          ? 'Move to Arm A or Arm B'
+          : preview()
+            ? 'Course preview'
+            : 'Secured for transit';
+      return [
+        {
+          name: flightLabel(flights(), 'eagles'),
+          glyph: 'ship',
+          state: plant().wing === 'eagle' ? '4 Eagles' : '4 ' + wingName[plant().wing],
+          hold,
+          run: () => dispatch('eagles'),
+        },
+        ...some(!assigned(), {
+          name: flightLabel(flights(), 'petrels'),
+          glyph: 'rocket',
+          state: '2 Petrels',
+          hold,
+          run: () => dispatch('petrels'),
+        }),
+        {
+          name: onRun() ? 'Track ' + callSign(firstActive()) : 'Cargo shuttle',
+          glyph: 'rocket',
+          state: onRun() ? traffic().shuttles.filter(away).length + ' active' : 'Trade',
+          hold,
+          run: openShuttle,
+        },
+        {
+          name: 'Cargo hold',
+          glyph: 'layers',
+          state: traffic().hold.filter(Boolean).length * podKg + ' kg',
+          hold,
+          run: () => watchShuttle(true),
+        },
+        {
+          name: 'Real-time flights',
+          glyph: 'clockwise',
+          state: flightRate() === 1 ? 'On · 1×' : 'Off · ' + flightRate() + '×',
+          on: flightRate() === 1,
+          run: () => setSortieSpeed(flightRate() === 1 ? timeCompression : 1),
+        },
+        { name: 'Inspect bays', glyph: 'focus', state: 'B deck', run: () => view?.inspectDeck() },
+        {
+          name: 'Fighter hangar',
+          glyph: 'rocket',
+          state: wingName[plant().wing],
+          run: () => inspect(fighters.find((f) => f.hull === plant().wing)),
+        },
+      ];
+    },
+    systems: () => [
+      {
+        name: 'Ship systems',
+        glyph: 'layers',
+        state: grid().faults.length
+          ? grid().faults.length + (grid().faults.length === 1 ? ' alert' : ' alerts')
+          : grid().used + ' / ' + grid().capacity + ' PU',
+        run: () => showSystems(grid().faults[0] ?? 'r1'),
+      },
+      { name: 'Enter bridge', glyph: 'compass', state: 'A deck', run: () => board({ level: 'bridge' }) },
+      { name: 'Walk the decks', glyph: 'layers', state: 'Interior', run: () => board({ level: 'stack' }) },
+      { name: 'Encyclopedia', glyph: 'book', state: '3D models', href: '/encyclopedia?object=aurora' },
+    ],
+    port() {
+      const belt = () => beltSite(s().reference) ?? beltSite('vesta')!;
+      return [
+        ...some(s().berth, {
+          name: 'Docking berth',
+          glyph: 'ship',
+          state: s().berth && berthNames[dockAt(s().berth!)],
+          run: () => inspect(s().berth, 'Yard', true),
+        }),
+        ...some(destinationPort(), {
+          name: 'Arrival berth',
+          glyph: 'orbit',
+          state: destinationPort() && destinationPort()!.name + ' · ' + berthNames[dockAt(destinationPort()!)],
+          run: () => inspect(destinationPort(), 'Yard', true),
+        }),
+        {
+          name: 'Trade & upgrades',
+          glyph: 'orbit',
+          state: cr(account(traffic(), session.mining).balance),
+          run: () => openTrade(),
+        },
+        {
+          name: !mission() ? 'Job board' : !mission()!.next ? 'Claim reward' : 'Current mission',
+          glyph: 'jobs',
+          state: mission() ? 'Active' : undefined,
+          run: () => showJobs(),
+        },
+        ...some(docked() && s().mine, {
+          name: 'Mining rig',
+          glyph: 'industry',
+          state: s().mine?.active ? 'Running' : 'Idle',
+          run: () => setMineOpen(true),
+        }),
+        { name: 'Bases & ports', glyph: 'radar', state: sites.length + ' sites', run: () => visit(sites[0]) },
+        {
+          name: 'Orbital facilities',
+          glyph: 'station',
+          state: '3D',
+          run: () => inspect(s().local?.port ?? facilitiesFor(s().reference)[0]),
+        },
+        {
+          name: 'Mining fleet',
+          glyph: 'industry',
+          state: belt().name,
+          run: () => inspect(orbitalPort(belt().id, belt().slot)),
+        },
+      ];
+    },
+  };
+  const command: VesselDeck = {
+    status: s,
+    followed: followingShip,
+    follow: (ship) => followFleet(ship),
+    flagship: () => flagship(),
+    inspect: (ship) => inspect(ship),
+    station() {
+      const site = !preview() && s().berth;
+      if (site) return site.name + ' · ' + berthNames[dockAt(site)];
+      return preview() ? 'Course preview' : phaseLabel() + (s().orbit && parked() ? ' · ' + s().orbit!.host.name : '');
+    },
+    doing() {
+      const goal = s().destination?.port.name;
+      const to = goal ? ' to ' + goal : '';
+      if (preview()) return 'Previewing the course' + to;
+      if (planning()) return s().course ? 'Course plotted' + to + '. Not yet executed' : 'Choosing a destination';
+      if (docked()) return s().mine?.active ? 'Docked. Mining rig running' : 'Docked. Awaiting orders';
+      if (parked()) return 'Holding orbit. Awaiting orders';
+      const left = s().course ? ' · ' + duration(s().course!.arrival - s().state.elapsed) + ' left' : '';
+      return phaseLabel() + to + left;
+    },
+    readings: () => [
+      { name: 'Speed vs ' + frameName(), value: speed().value, unit: speed().unit, run: () => camera('speed') },
+      { name: 'Fuel', value: percent(s().fuel) },
+      {
+        name: 'Systems',
+        value: grid().faults.length ? String(grid().faults.length) : String(grid().used),
+        unit: grid().faults.length ? (grid().faults.length === 1 ? 'alert' : 'alerts') : 'PU',
+        alert: !!grid().faults.length || !grid().air,
+        run: () => showSystems(grid().faults[0] ?? 'r1'),
+      },
+    ],
+    orders: (key) => stationOrders[key](),
+    toggleClock() {
+      if (s().phase === 'parked' || s().phase === 'arrived') toggleOrbit();
+      else if (!s().planning) pause();
+    },
+    refresh: () => refresh(false),
+  };
   return (
     <main
       class="sd"
@@ -2366,6 +2617,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         Acquiring Earth orbit…
       </span>
       <Show when={snapshot()}>
+        <Show when={props.unified && !props.admiral}>
+          <VesselCommand deck={command} />
+        </Show>
         <Show when={observer()}>
           {(contact) => (
             <header class="sd-id vf-contact">

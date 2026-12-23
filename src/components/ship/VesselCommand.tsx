@@ -1,0 +1,553 @@
+import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import { Glyph } from '~/components/ui/icons';
+import { fleetPositions, type Capital } from '~/engine/capitals';
+import type { DeckStatus } from '~/engine/ship-ports';
+import {
+  aurora,
+  authorityNames,
+  charted,
+  commandable,
+  fleetHost,
+  readiness,
+  rosterFor,
+  type Authority,
+  type StationKey,
+  type Vessel,
+} from '~/engine/vessel-roster';
+import { SECONDS_PER_DAY, TAU } from '~/lib/astro/constants';
+import { unixMsFromJd } from '~/lib/astro/time';
+import { openFleetBook } from '~/lib/vessel/fleet-book';
+import {
+  orbitLimits,
+  totalDeltaV,
+  type Order,
+  type Plan,
+  type Quote,
+  type Ring,
+  type Standing,
+} from '~/lib/vessel/orders';
+import './vessel-command.css';
+
+type GlyphName = Parameters<typeof Glyph>[0]['name'];
+// One thing the flagship can be told to do from a station.
+export type DeckOrder = {
+  name: string;
+  glyph: GlyphName;
+  // The present state, shown beside the name.
+  state?: string;
+  // Why the order cannot be given now.
+  hold?: string;
+  on?: boolean;
+  // The order opens something in the column's place, so the sheet closes.
+  leaves?: boolean;
+  // A page to open instead of something to run.
+  href?: string;
+  run?: () => void;
+};
+export type DeckReading = { name: string; value: string; unit?: string; alert?: boolean; run?: () => void };
+// What the flight deck lends the command column. The deck keeps the session,
+// the camera and Aurora's own actions. The column decides what to offer.
+export interface VesselDeck {
+  status: () => DeckStatus;
+  followed: () => Capital | undefined;
+  follow: (ship: Capital) => void;
+  flagship: () => void;
+  inspect: (ship: Capital) => void;
+  // Aurora's own lines: where she is, what she is doing, her instruments.
+  station: () => string;
+  doing: () => string;
+  readings: () => DeckReading[];
+  orders: (station: StationKey) => DeckOrder[];
+  toggleClock: () => void;
+  refresh: () => void;
+}
+
+const glyphs: Record<StationKey, GlyphName> = {
+  helm: 'compass',
+  tactical: 'radar',
+  flight: 'rocket',
+  systems: 'layers',
+  port: 'station',
+};
+const groups: Authority[] = ['flagship', 'command', 'allied', 'hostile'];
+const km = (value: number) => Math.round(value).toLocaleString('en-US');
+// Round to what a captain would say aloud.
+export function span(seconds: number) {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return s + ' s';
+  if (s < 3600) return Math.round(s / 60) + ' min';
+  if (s < 86_400) return Math.floor(s / 3600) + ' h ' + String(Math.floor((s % 3600) / 60)).padStart(2, '0') + ' min';
+  return Math.floor(s / 86_400) + ' d ' + Math.floor((s % 86_400) / 3600) + ' h';
+}
+const metres = (kmPerSecond: number) =>
+  kmPerSecond < 1 ? Math.round(kmPerSecond * 1000) + ' m/s' : kmPerSecond.toFixed(2) + ' km/s';
+// Standard gravity in km/s².
+const g0 = 0.00980665;
+
+type Draft = { kind: Order['kind']; altitude?: number; target?: string };
+
+export function VesselCommand(props: { deck: VesselDeck }) {
+  const book = openFleetBook();
+  const roster = rosterFor(fleetHost);
+  const chart = charted(fleetHost);
+  const named = (id: string) => roster.find((vessel) => vessel.id === id)?.name ?? id;
+  const [version, setVersion] = createSignal(0);
+  onSettled(() => {
+    const stop = book.subscribe(() => setVersion((n) => n + 1));
+    return () => void stop();
+  });
+  const [station, setStation] = createSignal<StationKey>();
+  const [listing, setListing] = createSignal(false);
+  const [drafts, setDrafts] = createSignal<Record<string, Draft>>({});
+
+  const s = () => props.deck.status();
+  const now = () => s().state.elapsed;
+  const epoch = () => s().jd - now() / SECONDS_PER_DAY;
+  const ring = createMemo(() => s().orbitFor(fleetHost));
+  const measure = (): Ring => ({ period: ring().period, speed: ring().speed, radius: ring().radius });
+  const altitudeOf = (radius: number) => radius * ring().radius - ring().host.radiusKm;
+  const radiusOf = (altitude: number) => (altitude + ring().host.radiusKm) / ring().radius;
+  const selected = createMemo(() => {
+    const ship = props.deck.followed();
+    return roster.find((vessel) => vessel.capital === ship) ?? aurora;
+  });
+  const stations = createMemo(() => readiness(selected()));
+  // Height, speed and period of every hull, from the same fix the views draw.
+  const fixes = createMemo(() => {
+    version();
+    const host = ring();
+    return new Map(
+      fleetPositions(s(), host).map(({ ship, offset, tangent, period }) => [
+        ship.hull as string,
+        {
+          altitude: Math.hypot(...offset) - host.host.radiusKm,
+          speed: (Math.hypot(...tangent) * TAU) / period,
+          period,
+        },
+      ]),
+    );
+  });
+  const clock = (time: number) => {
+    const at = new Date(unixMsFromJd(epoch() + time / SECONDS_PER_DAY)).toISOString();
+    const today = new Date(unixMsFromJd(s().jd)).toISOString().slice(0, 10);
+    return (at.slice(0, 10) === today ? '' : at.slice(5, 10) + ' ') + at.slice(11, 16) + ' UTC';
+  };
+  const standing = (vessel: Vessel) => (version(), book.standing(vessel.id));
+  const phaseOf = (vessel: Vessel) => (version(), book.phase(vessel.id, now()));
+  const goal = (order: Order) =>
+    order.kind === 'orbit' ? km(altitudeOf(order.radius)) + ' km' : named(order.target);
+
+  // One line that says what the vessel is doing now.
+  function doing(vessel: Vessel) {
+    if (vessel.authority === 'flagship') return props.deck.doing();
+    const order = standing(vessel);
+    if (!order) return commandable(vessel) ? 'Holding orbit. Awaiting orders' : stations()[0].note;
+    const phase = phaseOf(vessel);
+    const meeting = order.order.kind === 'rendezvous';
+    if (phase === 'waiting')
+      return (meeting ? 'Rendezvous with ' : 'Orbit ') + goal(order.order) + ' · first burn in ' + span(order.depart - now());
+    if (phase === 'transfer') {
+      const climbing = (order.legs.at(-1) as { radius: number }).radius > (order.legs[0] as { radius: number }).radius;
+      return (
+        (meeting ? 'Closing on ' : climbing ? 'Climbing to ' : 'Descending to ') +
+        goal(order.order) +
+        ' · second burn in ' +
+        span(order.arrive - now())
+      );
+    }
+    return meeting ? 'In company with ' + goal(order.order) : 'Holding ' + goal(order.order);
+  }
+  const brief = (vessel: Vessel) => {
+    if (vessel.authority === 'flagship') return props.deck.station();
+    const fix = fixes().get(vessel.id);
+    return fix ? km(fix.altitude) + ' km' : 'Out of range';
+  };
+  const chip = (vessel: Vessel) => {
+    const order = vessel.capital && standing(vessel);
+    if (!order) return;
+    const phase = phaseOf(vessel);
+    return phase === 'waiting' ? 'Window ' + span(order.depart - now()) : phase === 'transfer' ? '→ ' + goal(order.order) : undefined;
+  };
+  const readings = (): DeckReading[] => {
+    const vessel = selected();
+    if (vessel.authority === 'flagship') return props.deck.readings();
+    const fix = fixes().get(vessel.id);
+    if (!fix) return [];
+    return [
+      { name: 'Altitude', value: km(fix.altitude), unit: 'km' },
+      { name: 'Speed', value: fix.speed.toFixed(2), unit: 'km/s' },
+      { name: 'Period', value: (fix.period / 3600).toFixed(2), unit: 'h' },
+      ...(commandable(vessel)
+        ? [{ name: 'Δv left', value: (vessel.drive!.deltaV - (version(), book.spent(vessel.id))).toFixed(2), unit: 'km/s' }]
+        : []),
+    ];
+  };
+
+  let picker!: HTMLButtonElement;
+  function pick(vessel: Vessel) {
+    setListing(false);
+    if (vessel.capital) props.deck.follow(vessel.capital);
+    else props.deck.flagship();
+    // The deck hands focus to the view. Keep it on the column for the next order.
+    picker.focus({ preventScroll: true });
+  }
+  function give(order: DeckOrder) {
+    if (order.leaves) setStation(undefined);
+    order.run?.();
+  }
+  function open(key: StationKey) {
+    setListing(false);
+    setStation(station() === key ? undefined : key);
+  }
+
+  // The order being composed for the selected hull.
+  const draft = () => drafts()[selected().id] ?? { kind: 'orbit' };
+  const compose = (change: Partial<Draft>) => setDrafts({ ...drafts(), [selected().id]: { ...draft(), ...change } });
+  const heights = () => ({
+    min: Math.ceil(altitudeOf(orbitLimits.min) / 100) * 100,
+    max: Math.floor(altitudeOf(orbitLimits.max) / 100) * 100,
+  });
+  const altitude = () => {
+    const { min, max } = heights();
+    const here = fixes().get(selected().id)?.altitude ?? min;
+    // Start the slider one step away from where she is, toward the middle.
+    const start = here + (here > (min + max) / 2 ? -1500 : 1500);
+    return Math.min(max, Math.max(min, draft().altitude ?? Math.round(start / 100) * 100));
+  };
+  const targets = () => roster.filter((vessel) => vessel.capital && vessel.id !== selected().id);
+  const target = () => draft().target ?? targets()[0]?.id;
+  const quote = createMemo((): Quote | undefined => {
+    version();
+    const vessel = selected();
+    if (!commandable(vessel)) return;
+    const meeting = draft().kind === 'rendezvous';
+    const other = roster.find((item) => item.id === target());
+    if (meeting && !other) return { ok: false, reason: 'No other vessel in orbit' };
+    const order: Order = meeting ? { kind: 'rendezvous', target: other!.id } : { kind: 'orbit', radius: radiusOf(altitude()) };
+    const theirs = other && fixes().get(other.id);
+    // Arrive astern, clear of both hulls.
+    const gap = other ? 2 + (0.75 * (vessel.metres + other.metres)) / 1000 : 0;
+    return book.quote(vessel.id, order, now(), measure(), chart, {
+      budget: vessel.drive!.deltaV,
+      trail: theirs ? gap / (theirs.altitude + ring().host.radiusKm) : 0,
+      name: named,
+    });
+  });
+  const blocked = () => (s().preview ? 'Leave the course preview to give orders' : undefined);
+  function commit() {
+    const plan = quote();
+    if (!plan?.ok || blocked()) return;
+    book.issue(selected().id, plan, now(), epoch());
+    props.deck.refresh();
+  }
+  function withdraw() {
+    if (book.cancel(selected().id, now())) props.deck.refresh();
+  }
+  const burn = (deltaV: number) => metres(deltaV) + ' · ' + span(deltaV / (selected().drive!.g * g0));
+  const progress = (order: Standing) =>
+    Math.min(1, Math.max(0, (now() - order.depart) / Math.max(1, order.arrive - order.depart)));
+
+  return (
+    <section
+      class="vc"
+      aria-label="Vessel command"
+      data-authority={selected().authority}
+      data-open={!!station() || listing()}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !(station() || listing())) return;
+        event.stopPropagation();
+        setStation(undefined);
+        setListing(false);
+      }}
+    >
+      <header class="vc-id">
+        <div class="vc-kicker">
+          <span class="vc-flag">{authorityNames[selected().authority]}</span>
+          <Show when={selected().registry}>{(code) => <b>{code()}</b>}</Show>
+          <span>{selected().kind}</span>
+        </div>
+        <button
+          ref={(el) => (picker = el)}
+          class="vc-pick"
+          data-long={selected().name.length > 9}
+          aria-haspopup="listbox"
+          aria-expanded={listing() ? 'true' : 'false'}
+          aria-label={'Vessel · ' + selected().name + ' · Choose vessel'}
+          title="Choose the vessel you command"
+          onClick={() => {
+            setStation(undefined);
+            setListing(!listing());
+          }}
+        >
+          <h1>{selected().name}</h1>
+          <span class="vc-count">
+            <Glyph name="down" size={14} /> {roster.length}
+          </span>
+        </button>
+        <p class="vc-where">
+          <Show when={selected().capital} fallback={brief(selected())}>
+            {ring().host.name} orbit · {brief(selected())}
+          </Show>
+        </p>
+        <p class="vc-doing" data-phase={phaseOf(selected())}>
+          <small>Order</small> {doing(selected())}
+        </p>
+        <div class="vc-readings">
+          <For each={readings()} keyed={false}>
+            {(reading) => (
+              <Show
+                when={reading().run}
+                fallback={
+                  <div data-alert={reading().alert}>
+                    <small>{reading().name}</small>
+                    {reading().value} <em>{reading().unit}</em>
+                  </div>
+                }
+              >
+                <button data-alert={reading().alert} onClick={() => reading().run?.()}>
+                  <small>{reading().name}</small>
+                  {reading().value} <em>{reading().unit}</em>
+                </button>
+              </Show>
+            )}
+          </For>
+        </div>
+      </header>
+
+      <nav class="vc-stations" aria-label="Bridge stations">
+        <For each={stations()} keyed={false}>
+          {(item) => (
+            <button
+              aria-pressed={station() === item().key ? 'true' : 'false'}
+              data-ready={item().ready}
+              title={item().name + ' · ' + item().note}
+              onClick={() => open(item().key)}
+            >
+              <Glyph name={glyphs[item().key]} size={16} />
+              <span>{item().name}</span>
+            </button>
+          )}
+        </For>
+      </nav>
+
+      <Show when={listing()}>
+        <div class="vc-sheet vc-roster" role="listbox" aria-label="Vessels">
+          <For each={groups}>
+            {(authority) => (
+              <Show when={roster.some((vessel) => vessel.authority === authority)}>
+                <small>{authorityNames[authority]}</small>
+                <For each={roster.filter((vessel) => vessel.authority === authority)}>
+                  {(vessel) => (
+                    <button
+                      role="option"
+                      aria-selected={selected() === vessel ? 'true' : 'false'}
+                      data-authority={vessel.authority}
+                      onClick={() => pick(vessel)}
+                    >
+                      <i style={{ background: '#' + vessel.color.toString(16).padStart(6, '0') }} />
+                      <span>
+                        <b>{vessel.name}</b>
+                        <em>{vessel.kind}</em>
+                      </span>
+                      <span class="vc-row-state">
+                        {brief(vessel)}
+                        <Show when={chip(vessel)}>{(text) => <em>{text()}</em>}</Show>
+                      </span>
+                    </button>
+                  )}
+                </For>
+              </Show>
+            )}
+          </For>
+        </div>
+      </Show>
+
+      <Show when={stations().find((item) => item.key === station())}>
+        {(open) => (
+          <div class="vc-sheet vc-panel" role="group" aria-label={open().name + ' orders'}>
+            <div class="vc-panel-head">
+              <b>{open().name}</b>
+              <span>{open().note}</span>
+              <button aria-label={'Close ' + open().name} onClick={() => setStation(undefined)}>
+                <Glyph name="close" size={15} />
+              </button>
+            </div>
+            <Show when={open().ready} fallback={<p class="vc-closed">{open().note}.</p>}>
+              <Show when={selected().authority === 'flagship'}>
+                <For each={props.deck.orders(open().key)} keyed={false}>
+                  {(order) => (
+                    <Show
+                      when={order().href}
+                      fallback={
+                        <button
+                          class="vc-order"
+                          disabled={!!order().hold}
+                          aria-pressed={order().on === undefined ? undefined : order().on ? 'true' : 'false'}
+                          onClick={() => give(order())}
+                        >
+                          <Glyph name={order().glyph} size={16} />
+                          <span>{order().name}</span>
+                          <em data-hold={!!order().hold}>{order().hold ?? order().state}</em>
+                        </button>
+                      }
+                    >
+                      {(href) => (
+                        <a class="vc-order" href={href()} target="_blank" rel="noopener">
+                          <Glyph name={order().glyph} size={16} />
+                          <span>{order().name}</span>
+                          <em>{order().state}</em>
+                        </a>
+                      )}
+                    </Show>
+                  )}
+                </For>
+              </Show>
+              <Show when={selected().capital}>
+                {(ship) => (
+                  <Show
+                    when={open().key === 'helm'}
+                    fallback={
+                      <>
+                        <p class="vc-role">{selected().role}</p>
+                        <button class="vc-order" onClick={() => props.deck.inspect(ship())}>
+                          <Glyph name="focus" size={16} />
+                          <span>{open().key === 'tactical' ? 'Inspect her battery' : 'Inspect her bays'}</span>
+                          <em>3D</em>
+                        </button>
+                        <a class="vc-order" href={'/encyclopedia?object=' + ship().hull} target="_blank" rel="noopener">
+                          <Glyph name="book" size={16} />
+                          <span>Encyclopedia</span>
+                          <em>{km(selected().metres)} m</em>
+                        </a>
+                      </>
+                    }
+                  >
+                    <Show when={standing(selected())}>
+                      {(order) => (
+                        <div class="vc-standing" data-phase={phaseOf(selected())}>
+                          <small>
+                            {order().order.kind === 'orbit' ? 'Change orbit' : 'Rendezvous'} · {goal(order().order)}
+                          </small>
+                          <Show when={phaseOf(selected()) !== 'arrived'} fallback={<p>Done at {clock(order().arrive)}.</p>}>
+                            <p>
+                              <Show
+                                when={phaseOf(selected()) === 'waiting'}
+                                fallback={'Between burns. Second burn at ' + clock(order().arrive)}
+                              >
+                                Waiting for the window. First burn at {clock(order().depart)}
+                              </Show>
+                            </p>
+                            <i>
+                              <b style={{ width: 100 * progress(order()) + '%' }} />
+                            </i>
+                            <Show when={s().paused}>
+                              <button class="vc-order" onClick={() => props.deck.toggleClock()}>
+                                <Glyph name="clockwise" size={16} />
+                                <span>Run the clock</span>
+                                <em data-hold="true">Clock held</em>
+                              </button>
+                            </Show>
+                            <Show when={phaseOf(selected()) === 'waiting'}>
+                              <button class="vc-order" onClick={withdraw}>
+                                <Glyph name="close" size={16} />
+                                <span>Withdraw order</span>
+                                <em>Refunds {metres(totalDeltaV(order()))}</em>
+                              </button>
+                            </Show>
+                          </Show>
+                        </div>
+                      )}
+                    </Show>
+                    <Show when={phaseOf(selected()) !== 'transfer'}>
+                      <div class="vc-kinds" role="group" aria-label="Order">
+                        <button
+                          aria-pressed={draft().kind === 'orbit' ? 'true' : 'false'}
+                          onClick={() => compose({ kind: 'orbit' })}
+                        >
+                          <Glyph name="orbit" size={15} /> Change orbit
+                        </button>
+                        <button
+                          aria-pressed={draft().kind === 'rendezvous' ? 'true' : 'false'}
+                          onClick={() => compose({ kind: 'rendezvous' })}
+                        >
+                          <Glyph name="focus" size={15} /> Rendezvous
+                        </button>
+                      </div>
+                      <Show
+                        when={draft().kind === 'orbit'}
+                        fallback={
+                          <label class="vc-field">
+                            <small>Meet</small>
+                            <select value={target()} onChange={(event) => compose({ target: event.currentTarget.value })}>
+                              <For each={targets()}>
+                                {(vessel) => (
+                                  <option value={vessel.id}>
+                                    {vessel.name} · {brief(vessel)}
+                                  </option>
+                                )}
+                              </For>
+                            </select>
+                          </label>
+                        }
+                      >
+                        <label class="vc-field">
+                          <small>
+                            Altitude <b>{km(altitude())} km</b>
+                          </small>
+                          <input
+                            type="range"
+                            min={heights().min}
+                            max={heights().max}
+                            step="100"
+                            value={altitude()}
+                            onInput={(event) => compose({ altitude: Number(event.currentTarget.value) })}
+                          />
+                        </label>
+                      </Show>
+                      <Show when={quote()}>
+                        {(plan) => (
+                          <Show
+                            when={plan().ok && (plan() as Plan)}
+                            fallback={<p class="vc-refused">{(plan() as { reason: string }).reason}.</p>}
+                          >
+                            {(flight) => (
+                              <dl class="vc-quote">
+                                <dt>Burn 1</dt>
+                                <dd>
+                                  {burn(flight().deltaV[0])}
+                                  <em>
+                                    {flight().depart - now() < 1
+                                      ? 'now'
+                                      : 'in ' + span(flight().depart - now()) + ' · ' + clock(flight().depart)}
+                                  </em>
+                                </dd>
+                                <dt>Coast</dt>
+                                <dd>{span(flight().arrive - flight().depart)}</dd>
+                                <dt>Burn 2</dt>
+                                <dd>
+                                  {burn(flight().deltaV[1])} <em>{clock(flight().arrive)}</em>
+                                </dd>
+                                <dt>Total</dt>
+                                <dd>
+                                  {metres(totalDeltaV(flight()))} <em>arrives in {span(flight().arrive - now())}</em>
+                                </dd>
+                              </dl>
+                            )}
+                          </Show>
+                        )}
+                      </Show>
+                      <button class="vc-commit" disabled={!quote()?.ok || !!blocked()} title={blocked()} onClick={commit}>
+                        {blocked() ?? (standing(selected()) && phaseOf(selected()) === 'waiting' ? 'Replace order' : 'Give order')}
+                        <Glyph name="right" size={16} />
+                      </button>
+                    </Show>
+                  </Show>
+                )}
+              </Show>
+            </Show>
+          </div>
+        )}
+      </Show>
+    </section>
+  );
+}
