@@ -71,6 +71,8 @@ export interface VesselDeck {
   setRate: (rate: number) => void;
   // A course preview is on screen, whether or not it has been scrubbed.
   previewing: () => boolean;
+  // Open the chart of the fleet's orbits. The deck returns to Aurora for it.
+  chart: () => void;
   // Leave the clock at this pace, held or not, and save it at once.
   handBack: (rate: number, held: boolean) => void;
   refresh: () => void;
@@ -107,8 +109,9 @@ type Seen = [hull: string, issued: number, revised: number, phase: OrderPhase, m
 // Seconds a notice stays up, and how many the column shows at once.
 const noticeTime = 14;
 const noticeRoom = 3;
-// Paces the clock takes on its way to a burn, in seconds of flight per second.
-const paces = [60, 600, 3600, 18000];
+// Paces the clock takes on its way to a burn, in seconds of flight per
+// second. A wait of days runs at a day a second until the last half day.
+const paces = [60, 600, 3600, 18000, 86400];
 
 export function VesselCommand(props: { deck: VesselDeck }) {
   const book = openFleetBook();
@@ -191,9 +194,19 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     const held = run?.held ?? s().paused;
     if (run) clearInterval(run.timer);
     if (s().paused) props.deck.toggleClock();
+    // The deck tells the time once a frame, and a frame can be slow. The
+    // flight moves by the wall clock all the same, so count it on from the
+    // last frame, or a slow one carries the clock past the burn.
+    let seen: DeckStatus | undefined;
+    let seenAt = 0;
     const step = () => {
       const status = props.deck.status();
-      const left = time - status.state.elapsed;
+      if (status !== seen) {
+        seen = status;
+        seenAt = Date.now();
+      }
+      const since = status.paused || status.rate !== run!.asked ? 0 : ((Date.now() - seenAt) / 1000) * status.rate;
+      const left = time - status.state.elapsed - since;
       const order = book.standing(hull);
       // A reset flight has its own clock. Nothing of this run belongs to it.
       if (Math.abs(flightOf(status) - run!.flight) > 1 / SECONDS_PER_DAY) return endRun(false);
@@ -722,6 +735,18 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                       </>
                     )}
                   </Show>
+                  <button
+                    class="vc-order"
+                    title="Every order in flight on the chart of Earth orbit. Select a hull there to command her"
+                    onClick={() => {
+                      close();
+                      props.deck.chart();
+                    }}
+                  >
+                    <Glyph name="orbit" size={16} />
+                    <span>Fleet chart</span>
+                    <em>{nextBurn() ? 'Orders in flight' : 'Earth orbit'}</em>
+                  </button>
                   <Show
                     when={log().length}
                     fallback={<p class="vc-closed">No orders yet. Pick a vessel under your flag and open Helm.</p>}
