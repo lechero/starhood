@@ -19,6 +19,7 @@ import { SECONDS_PER_DAY, TAU } from '~/lib/astro/constants';
 import { unixMsFromJd } from '~/lib/astro/time';
 import { openFleetBook } from '~/lib/vessel/fleet-book';
 import { fix } from '~/lib/vessel/track';
+import { rateLabel } from './FlightTime';
 import { OrderPlot } from './OrderPlot';
 import {
   orbitLimits,
@@ -63,6 +64,8 @@ export interface VesselDeck {
   readings: () => DeckReading[];
   orders: (station: StationKey) => DeckOrder[];
   toggleClock: () => void;
+  // Seconds of flight per second. Zero is the deck's own pace.
+  setRate: (rate: number) => void;
   refresh: () => void;
 }
 
@@ -89,6 +92,8 @@ const metres = (kmPerSecond: number) =>
 const g0 = 0.00980665;
 
 type Draft = { kind: Order['kind']; altitude?: number; target?: string };
+// Paces the clock takes on its way to a burn, in seconds of flight per second.
+const paces = [60, 600, 3600, 18000];
 
 export function VesselCommand(props: { deck: VesselDeck }) {
   const book = openFleetBook();
@@ -128,8 +133,46 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     return () => {
       stop();
       window.removeEventListener('keydown', key, true);
+      if (!run) return;
+      // Leaving mid-run must not leave the flight racing in the save.
+      clearInterval(run.timer);
+      const { back } = run;
+      const restore = props.deck.setRate;
+      queueMicrotask(() => restore(back));
     };
   });
+  // The clock running fast toward a burn. `back` is the pace to return to and
+  // `asked` the pace this run last set. `running` tells the column about it.
+  let run: { back: number; asked?: number; timer: ReturnType<typeof setInterval> } | undefined;
+  const [running, setRunning] = createSignal(false);
+  function endRun(restore = true) {
+    if (!run) return;
+    clearInterval(run.timer);
+    if (restore) props.deck.setRate(run.back);
+    run = undefined;
+    setRunning(false);
+  }
+  function runTo(time: number) {
+    if (blocked()) return;
+    const back = run?.back ?? s().rate;
+    if (run) clearInterval(run.timer);
+    if (s().paused) props.deck.toggleClock();
+    const step = () => {
+      const status = props.deck.status();
+      const left = time - status.state.elapsed;
+      // She is there, or the clock was held.
+      if (left <= 0 || status.paused || status.preview) return endRun();
+      // Someone picked another pace. It is theirs now.
+      if (run!.asked !== undefined && status.rate !== run!.asked) return endRun(false);
+      // Slow down on the way in, so the clock stops close to the burn.
+      const pace = paces.findLast((rate) => left / rate >= 0.5) ?? paces[0];
+      if (pace === run!.asked) return;
+      run!.asked = pace;
+      props.deck.setRate(pace);
+    };
+    run = { back, timer: setInterval(step, 60) };
+    setRunning(true);
+  }
   const [drafts, setDrafts] = createSignal<Record<string, Draft>>({});
 
   const s = () => props.deck.status();
@@ -301,11 +344,18 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   function commit() {
     const plan = quote();
     if (!plan?.ok || blocked()) return;
+    endRun();
     book.issue(selected().id, plan, now(), epoch());
     props.deck.refresh();
   }
   function withdraw(hull: string) {
+    endRun();
     if (book.cancel(hull, now())) props.deck.refresh();
+  }
+  // One button runs the clock to her next burn and stops it on the way.
+  function chase(order: Standing) {
+    if (running()) endRun();
+    else runTo(now() < order.depart ? order.depart : order.arrive);
   }
   const burn = (deltaV: number) => metres(deltaV) + ' · ' + span(deltaV / (selected().drive!.g * g0));
   // Where the vessel she is to meet is now, on her own orders or her chart.
@@ -567,13 +617,38 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                             <i>
                               <b style={{ width: 100 * progress(order()) + '%' }} />
                             </i>
-                            <Show when={s().paused}>
-                              <button class="vc-order" onClick={() => props.deck.toggleClock()}>
-                                <Glyph name="clockwise" size={16} />
-                                <span>Run the clock</span>
+                            <button
+                              class="vc-order"
+                              aria-pressed={running() ? 'true' : 'false'}
+                              disabled={!!blocked()}
+                              title={blocked() ?? 'The whole fleet shares this clock'}
+                              onClick={() => chase(order())}
+                            >
+                              <Glyph name="clockwise" size={16} />
+                              <span>
+                                <Show
+                                  when={running()}
+                                  fallback={
+                                    'Run to ' + (phaseOf(selected()) === 'waiting' ? 'first burn' : 'second burn')
+                                  }
+                                >
+                                  Stop the clock run
+                                </Show>
+                              </span>
+                              <Show
+                                when={!running() && s().paused}
+                                fallback={
+                                  <em>
+                                    {running()
+                                      ? rateLabel(s().rate)
+                                      : 'in ' +
+                                        span((phaseOf(selected()) === 'waiting' ? order().depart : order().arrive) - now())}
+                                  </em>
+                                }
+                              >
                                 <em data-hold="true">Clock held</em>
-                              </button>
-                            </Show>
+                              </Show>
+                            </button>
                             <Show when={phaseOf(selected()) === 'waiting'}>
                               <button class="vc-order" onClick={() => withdraw(selected().id)}>
                                 <Glyph name="close" size={16} />

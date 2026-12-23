@@ -2021,6 +2021,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (s().phase === 'parked' || s().phase === 'arrived') toggleOrbit();
       else if (!s().planning) pause();
     },
+    setRate,
     refresh: () => refresh(false),
   };
   return (
