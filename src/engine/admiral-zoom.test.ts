@@ -6,12 +6,19 @@ import { Navigation } from './guidance';
 import { orbitScale } from './ship-local';
 import { OrbitalPorts } from './ship-ports';
 import { orbitReach, SHIP_MAX, SOLAR_MIN } from './ship-zoom';
-import { admiralPosition, admiralTick, admiralZoom, stepAdmiral } from './admiral-zoom';
+import {
+  ADMIRAL_APPROACH,
+  ADMIRAL_THEATER,
+  admiralPosition,
+  admiralTick,
+  admiralZoom,
+  stepAdmiral,
+} from './admiral-zoom';
 
 const earth = { stations: 27121, system: 505000, limit: 12 * AU_KM };
 const altitude = 13700;
 
-it('moves directly between the local 3D sector and the first available chart in both directions', () => {
+it('moves directly between the edge of the flight scene and the first available chart in both directions', () => {
   for (const [distance, chart] of [
     [altitude, 'Stations'],
     [earth.stations + 1, 'Local system'],
@@ -21,14 +28,16 @@ it('moves directly between the local 3D sector and the first available chart in 
       const zoom = admiralZoom(earth, distance, 0, fit);
       const i = zoom.levels.findIndex((level) => level.name === chart);
       const sector = i - 1;
-      expect(zoom.levels[sector].name).toBe(fit === 32 ? 'Battle' : 'Sector');
-      expect(zoom.lens(sector, distance)).toEqual({ mode: 'tactical', distance: 32, following: false });
+      expect(zoom.levels[sector].name).toBe('Theater');
+      expect(zoom.levels[sector - 1].name).toBe('Approach');
+      expect(zoom.levels[sector - 2].name).toBe(fit === 32 ? 'Battle' : 'Sector');
+      expect(zoom.lens(sector, distance)).toEqual({ mode: 'tactical', distance: ADMIRAL_THEATER, following: false });
       expect(zoom.levels[i].tick).toBe(zoom.levels[sector].tick + 1);
       expect(zoom.nextFit(sector)).toEqual({ name: chart, index: i });
       expect(zoom.nextFit(zoom.levels.length - 1)).toEqual({ name: 'Flagship', index: 1 });
       const pose = zoom.lens(i, distance);
       for (const delta of [0.001, 0.16, 1]) {
-        expect(stepAdmiral(zoom.read('tactical', 32), delta, false)).toBe(i);
+        expect(stepAdmiral(zoom.read('tactical', ADMIRAL_THEATER), delta, false)).toBe(i);
         expect(stepAdmiral(zoom.read(pose.mode, pose.distance), -delta, false)).toBe(sector);
       }
       for (const fraction of [0.2, 0.49, 0.5, 0.8]) {
@@ -113,13 +122,15 @@ it('reserves more travel across wide gaps and limits each step at hull, tactical
             ? orbitReach(earth, pose.distance)
             : pose.distance;
       expect(span).toBeGreaterThan(previous);
-      if (previous && !(Math.abs(previous - 32) < 1e-6 && pose.mode !== 'tactical'))
+      if (previous && !(Math.abs(previous - ADMIRAL_THEATER) < 1e-6 && pose.mode !== 'tactical'))
         expect(span / previous).toBeLessThanOrEqual(
           (previous < 32
             ? 1.18
-            : previous >= SOLAR_MIN && reading.position > levels.findIndex((l) => l.name === 'Inner Sol')
-              ? 1.25
-              : 1.5) + 1e-6,
+            : previous < ADMIRAL_THEATER
+              ? 1.32
+              : previous >= SOLAR_MIN && reading.position > levels.findIndex((l) => l.name === 'Inner Sol')
+                ? 1.25
+                : 1.5) + 1e-6,
         );
       previous = span;
       for (const sign of [-1, 1]) {
@@ -146,20 +157,56 @@ it('adapts the ruler to an engagement, the route and whether the flagship fits',
   const close = admiralZoom(earth, altitude, 0, 4);
   expect(close.levels[2].name).toBe('Battle');
   expect(close.levels[3].name).toBe('Sector');
-  expect(fighting.levels.slice(0, 7).map((l) => l.name)).toEqual([
+  expect(fighting.levels.slice(0, 9).map((l) => l.name)).toEqual([
     'Hull',
     'Ship',
     'Formation',
     'Battle',
     'Sector',
+    'Approach',
+    'Theater',
     'Stations',
     'Local system',
   ]);
+  expect(fighting.nextFit(4).name).toBe('Theater');
   const transfer = fighting.levels.findIndex((l) => l.name === 'Transfer');
   expect(fighting.levels[transfer].range).toBe('0.50 AU');
   const transit = admiralZoom(earth, 1e8, 0);
   expect(transit.levels.find((level) => level.zone === 'navigation' || level.zone === 'solar')?.name).toBe('Inner Sol');
   expect(transit.levels.map((l) => l.name)).not.toContain('Stations');
+});
+
+it('keeps the flight scene to scale out to the theater and stops short where a small world is closer', () => {
+  const wide = admiralZoom(earth, altitude, 0, 12);
+  const theater = wide.levels.findIndex((l) => l.name === 'Theater');
+  expect(wide.levels[theater].range).toBe('512 km');
+  expect(wide.levels[theater - 1].range).toBe('128 km');
+  for (const km of [48, ADMIRAL_APPROACH, 300, ADMIRAL_THEATER]) {
+    const reading = wide.read('tactical', km);
+    expect(reading.current.zone).toBe('tactical');
+    expect(wide.lens(reading.position, altitude)).toMatchObject({ mode: 'tactical', following: false });
+    expect(wide.lens(reading.position, altitude).distance).toBeCloseTo(km, 6);
+  }
+  expect(wide.read('tactical', 300).position).toBeGreaterThan(theater - 1);
+  expect(wide.read('tactical', 300).position).toBeLessThan(theater);
+  // Psyche keeps its stations 410 km out: the chart follows the approach.
+  const psyche = admiralZoom({ stations: 410, system: 4100, limit: AU_KM }, 180, 0, 12);
+  const names = psyche.levels.map((l) => l.name);
+  expect(names).toContain('Approach');
+  expect(names).not.toContain('Theater');
+  expect(names[names.indexOf('Approach') + 1]).toBe('Stations');
+  let previous = 0;
+  for (let i = 0; i < psyche.levels.length; i++) {
+    const pose = psyche.lens(i, 180);
+    const span =
+      pose.mode === 'ship'
+        ? pose.distance / SHIP_MAX
+        : pose.mode === 'navigation'
+          ? orbitReach({ stations: 410, system: 4100, limit: AU_KM }, pose.distance)
+          : pose.distance;
+    expect(span, names[i]).toBeGreaterThan(previous);
+    previous = span;
+  }
 });
 
 it('exposes metre distances for small craft without changing the hull and formation presets', () => {

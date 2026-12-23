@@ -1,4 +1,4 @@
-import { isFighter, details, type Capital, type Detail } from './capitals';
+import { isCraft, details, type Capital, type Detail } from './capitals';
 import { isArmed } from './fleet-arsenal';
 import { isJungShip, jungFleet, jungSmall } from './jung-fleet';
 
@@ -23,7 +23,7 @@ export function inspectionLabel(ship: Capital, key: Detail) {
         : undefined;
     if (named?.[key]) return named[key];
   }
-  if (isFighter(ship.hull))
+  if (isCraft(ship.hull))
     return { Hull: 'Hull', Section: '', Battery: 'Cockpit', Bays: 'Drives', Scale: 'Lineup' }[key];
   if (key === 'Battery')
     return ({ wayfarer: 'Cranes', vigil: 'Array', scout: 'Crew pod' } as Record<string, string>)[ship.hull] ?? key;

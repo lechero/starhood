@@ -4,6 +4,7 @@ import { ramp } from './aurora/flight-physics';
 import { metresPerUnit } from './aurora/profile';
 import { modelNear } from './camera';
 import { SHIP_MAX } from './ship-zoom';
+import { ADMIRAL_THEATER } from './admiral-zoom';
 import { mixScale } from './map-scale';
 import type { BattleLayer } from './vessel-battle-view';
 
@@ -11,6 +12,9 @@ export type LocalLens = { nearKm: number; edge: number; close: number };
 
 export const sceneUnitsPerMetre = 1 / (360 * metresPerUnit);
 export const formationBlend = (km: number) => ramp(km, 32, 96);
+// Admiral flies the same scene out to the theater edge, where a capital
+// hull is about a pixel long. Only a range shortcut reaches the dial.
+export const theaterBlend = (km: number) => ramp(km, ADMIRAL_THEATER, 3 * ADMIRAL_THEATER);
 
 // The first Tactical stop touches the edge of the Ship lens, even with
 // a large dock in frame. Ease into true slant range over the first stops.
@@ -111,6 +115,7 @@ export function vesselFraming() {
       hullLength?: number;
       locked?: boolean;
       chartDistance?: number;
+      trueScale?: boolean;
     },
   ) {
     const { battle, dt, radius, shipEdge, zoom, fit, km, proximity, blend, focal, span } = options;
@@ -173,7 +178,13 @@ export function vesselFraming() {
     if (options.locked && options.chartDistance && !battle) {
       // A physical hull would otherwise shrink to a pixel before growing
       // back to its chart silhouette. Stop the dolly at the readable size.
-      distance = mixScale(Math.min(distance, options.chartDistance), options.chartDistance, blend);
+      // The flagship may instead keep true scale: range rings and a marker
+      // carry it once the hull is a few pixels long.
+      distance = mixScale(
+        options.trueScale ? distance : Math.min(distance, options.chartDistance),
+        options.chartDistance,
+        blend,
+      );
     }
     // Fleet models are normalised to Aurora's span. Undo that normalisation
     // when carrying a physical camera distance between two different hulls.

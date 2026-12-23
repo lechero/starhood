@@ -5,7 +5,7 @@ import { Glyph, SearchIcon, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { categories, encyclopedia, searchEntries, type Category, type Entry } from '~/engine/encyclopedia';
 import { inspectionLabel, inspectionViews } from '~/engine/fleet-inspection';
 import type { Inspection, encyclopediaView } from '~/engine/encyclopedia-view';
-import { fighters, isFighter, type Detail } from '~/engine/capitals';
+import { craft, isCraft, type Detail } from '~/engine/capitals';
 import { dockingOptions } from '~/engine/docking';
 import { berthNames } from '~/lib/flight/ship-docking';
 import { arsenal, isArmed, portsFor, salvoDuration } from '~/engine/fleet-arsenal';
@@ -20,7 +20,7 @@ const icons = {
   Worlds: 'orbit',
 } as const;
 const angles = ['Angled', 'Top down', 'Side'];
-const lineup = fighters.map((c) => c.name).join(', ') + ' and Petrel at matching scale.';
+const lineup = craft.map((c) => c.name).join(', ') + ' and Petrel at matching scale.';
 
 export default function Encyclopedia() {
   const location = useLocation();
@@ -316,7 +316,7 @@ export default function Encyclopedia() {
             {inspection().detail === 'Weapons'
               ? weapon()
               : inspection().detail === 'Scale' && capital()
-                ? isFighter(capital()!.hull)
+                ? isCraft(capital()!.hull)
                   ? lineup
                   : 'UES Aurora shown alongside at the same scale.'
                 : entry().description}

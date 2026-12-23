@@ -147,3 +147,18 @@
   .sd[data-admiral] .ad-sector span {display:none}
   .sd[data-admiral] .ad-sector button {font-size:11px;padding:3px;gap:3px}
 }
+
+/* The battle stays on at every scale. On a chart its bar sits above the
+   chart's own frame picker, and the camera presets fold into their menu so
+   the ruler keeps its length beside the chart switches. */
+.sd[data-admiral][data-vessel][data-battle][data-overhead] .sd-window .so-frame {
+  top:calc(var(--battle-top) + 76px - var(--frame-clearance,0px));
+}
+.sd[data-admiral][data-vessel][data-battle][data-overhead] .sd-zoom .sd-perspectives:has(.ad-ruler) > button {display:none}
+.sd[data-admiral][data-vessel][data-battle][data-overhead] .sd-zoom .ad-angle {display:flex}
+.sd[data-admiral][data-vessel][data-battle][data-overhead] .sd-zoom .sd-projection {flex:0 1 auto;flex-wrap:nowrap}
+.sd[data-admiral][data-vessel][data-battle][data-overhead] .sd-zoom .sd-projection button {flex:0 1 auto;padding-inline:8px;font-size:12px}
+/* The battle desk needs the room the route legend and velocity card use. */
+@media(max-width:1100px), (max-height:700px){
+  .sd[data-admiral][data-vessel][data-battle][data-overhead] .sd-window :is(.sn-vector,.sn-legend) {display:none}
+}

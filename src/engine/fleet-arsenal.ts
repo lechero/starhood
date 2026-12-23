@@ -4,10 +4,10 @@ import { TAU } from '../lib/astro/constants';
 import { isJung, jungWeapons, type JungArmed, type JungCraft, type JungHull } from './jung-fleet';
 import { jungMuzzles } from './jung/hulls';
 
-// The base has no range, and the scouts fly unarmed. So do three Jung hulls.
-export type ArmedHull = Exclude<Hull, 'karuzara' | 'scout' | Exclude<JungHull, JungArmed>>;
+// The base has no range, and the scouts and the yacht fly unarmed. So do three Jung hulls.
+export type ArmedHull = Exclude<Hull, 'karuzara' | 'scout' | 'seiiki' | Exclude<JungHull, JungArmed>>;
 export const isArmed = (h: Hull): h is ArmedHull =>
-  h !== 'karuzara' && h !== 'scout' && (!isJung(h) || h in jungWeapons);
+  h !== 'karuzara' && h !== 'scout' && h !== 'seiiki' && (!isJung(h) || h in jungWeapons);
 export type Bolt = 'rail' | 'plasma' | 'pulse';
 export const armCount = 8;
 const flanks = [-1, 1];
