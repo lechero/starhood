@@ -167,7 +167,7 @@ describe('what a burn gives away', () => {
 
   it('says so when she was held before she lit the drive', () => {
     const near = still('raider', [20_000, 5000, 0]);
-    expect(exposure(burn, frigate, [near], earth)).toMatchObject({ state: 'held', source: 'Heat' });
+    expect(exposure(burn, frigate, [near], earth)).toMatchObject({ state: 'held', source: 'Heat', after: 0 });
     const linked = { ...frigate, posture: 'link' as const };
     expect(exposure(burn, linked, [still('raider', [20_000, 8000, 0])], earth)).toMatchObject({
       state: 'held',
@@ -187,6 +187,18 @@ describe('what a burn gives away', () => {
     expect(exposure(burn, frigate, [rounding(600)], earth)).toMatchObject({ state: 'seen', after: 600 });
     // Forty minutes on she has cooled below that range.
     expect(exposure(burn, frigate, [rounding(2400)], earth)).toEqual({ state: 'unseen' });
+  });
+
+  it('does not blame the burn for a link the watcher comes to hear', () => {
+    // Half an hour on the raider closes inside the range of her link. Cold or hot, she is held.
+    const linked = { ...frigate, posture: 'link' as const };
+    const closing: Mover = {
+      ...still('raider', [0, 0, 0]),
+      at: (time) => (time >= burn.at + 1800 ? [20_000, 8000, 0] : [20_000, 30_000, 0]),
+    };
+    expect(exposure(burn, linked, [closing], earth)).toMatchObject({ state: 'held', source: 'Signals', after: 1800 });
+    // Silent, the same pass is seen only because she is still warm: 8,000 km is past a cold frigate.
+    expect(exposure(burn, frigate, [closing], earth)).toMatchObject({ state: 'seen', source: 'Heat', after: 1800 });
   });
 
   it('looks where the ship will be, not where she was', () => {

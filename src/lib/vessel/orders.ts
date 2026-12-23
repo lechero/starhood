@@ -75,6 +75,8 @@ export class OrderBook {
   // Orbits that withdrawn orders left ships on.
   private stations = new Map<string, Circle>();
   private used = new Map<string, number>();
+  // Where the book is saved, when it is: read before a flight change wipes it.
+  source?: () => string | null;
   // What each hull was told to send. A hull without an entry keeps the habit of her flag.
   private emits = new Map<string, Posture>();
   // Orders that ended, newest first.
@@ -102,8 +104,15 @@ export class OrderBook {
 
   // The cap drops the order that ended longest ago, not the one given
   // longest ago: an old order that ends now must still be in the log.
+  // A ship's heat and her company are read from the last order she flew, so
+  // that one is kept however many orders have ended since.
   private file(order: Standing, state: Ending) {
-    this.past = [{ ...order, state }, ...this.past].slice(0, remembered);
+    const flown = new Set<string>();
+    this.past = [{ ...order, state }, ...this.past].filter((entry, i) => {
+      const last = entry.state === 'flown' && !flown.has(entry.hull);
+      if (last) flown.add(entry.hull);
+      return i < remembered || last;
+    });
   }
 
   // How a hull's latest ended order ended.
@@ -147,6 +156,11 @@ export class OrderBook {
     const reset = this.flight !== undefined && apart(epoch, this.flight);
     this.flight = epoch;
     if (this.epoch === undefined || !apart(epoch, this.epoch)) return;
+    // Another tab may have started this flight and given it orders already.
+    // They are this tab's to fly, not to overwrite with an empty book.
+    const stored = reset ? this.source?.() : undefined;
+    const theirs = stored ? parseBook(stored)?.epoch : undefined;
+    if (stored && theirs !== undefined && !apart(theirs, epoch)) return this.restore(stored, true);
     this.empty();
     if (reset) this.epoch = epoch;
     this.changed(reset);
@@ -155,8 +169,16 @@ export class OrderBook {
   // The ship a hull flies in company with: her rendezvous is flown and the
   // other ship is still where the order expected her.
   company(hull: string, now: number, ring: number, chart: (hull: string) => Circle | undefined) {
-    const order = this.orders.get(hull);
-    if (order?.order.kind !== 'rendezvous' || now < order.arrive) return;
+    if (this.phase(hull, now) === 'transfer') return;
+    // The order that brought her where she is: the standing one once it is
+    // flown, else the last she flew. An order that still waits, or one given
+    // and withdrawn since, has not moved her.
+    const standing = this.orders.get(hull);
+    const order =
+      standing && now >= standing.arrive
+        ? standing
+        : this.past.find((entry) => entry.hull === hull && entry.state === 'flown');
+    if (order?.order.kind !== 'rendezvous') return;
     const place = (id: string) => {
       const leg = this.leg(id, now) ?? chart(id);
       return leg && fix(leg, now, ring);

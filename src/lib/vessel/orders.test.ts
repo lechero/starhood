@@ -739,4 +739,80 @@ describe('order book', () => {
     book.cancel('vigil', later);
     expect(times()).toEqual([climb.depart, climb.arrive]);
   });
+
+  it('keeps a ship in company through an order given and withdrawn', () => {
+    const book = new OrderBook();
+    const meet = accepted(book.quote('vigil', { kind: 'rendezvous', target: 'wayfarer' }, 0, ring, chart));
+    book.issue('vigil', meet, 0);
+    const there = meet.arrive + 100;
+    expect(book.company('vigil', there, ring.period, chart)).toBe('wayfarer');
+    expect(book.offer('vigil', 'wayfarer', 30, there, ring.period, chart)).toBeGreaterThan(0);
+    // A new order that still waits has not moved her. Nor has one withdrawn.
+    const climb = accepted(book.quote('vigil', { kind: 'orbit', radius: 1.6 }, there, ring, chart));
+    book.issue('vigil', climb, there);
+    expect(book.company('vigil', there, ring.period, chart)).toBe('wayfarer');
+    book.cancel('vigil', there);
+    expect(book.company('vigil', there, ring.period, chart)).toBe('wayfarer');
+    expect(book.offer('vigil', 'wayfarer', 30, there, ring.period, chart)).toBeGreaterThan(0);
+    // Once she flies the climb she is with nobody: between the burns, and after.
+    book.issue('vigil', climb, there);
+    expect(book.company('vigil', there + 60, ring.period, chart)).toBeUndefined();
+    expect(book.company('vigil', climb.arrive + 60, ring.period, chart)).toBeUndefined();
+    expect(book.offer('vigil', 'wayfarer', 30, climb.arrive + 60, ring.period, chart)).toBe(0);
+  });
+
+  it('remembers the last order a ship flew however many end after it', () => {
+    const book = new OrderBook();
+    const climb = accepted(book.quote('vigil', { kind: 'orbit', radius: 1.6 }, 0, ring, chart));
+    book.issue('vigil', climb, 0);
+    const later = climb.arrive + 60;
+    // Forty orders given and withdrawn with the clock held: far past what the log keeps.
+    for (let i = 0; i < 40; i++) {
+      const next = accepted(book.quote('vigil', { kind: 'orbit', radius: 1.2 + i * 0.001 }, later, ring, chart));
+      book.issue('vigil', next, later);
+      book.cancel('vigil', later);
+    }
+    expect(book.burnsOf('vigil').map((burn) => burn.at)).toEqual([climb.depart, climb.arrive]);
+    // The log holds what it always held, and that one order more.
+    expect(book.log(later).filter((entry) => entry.state === 'flown')).toHaveLength(1);
+    expect(book.log(later)).toHaveLength(25);
+    const copy = new OrderBook();
+    copy.restore(book.save());
+    expect(copy.burnsOf('vigil').map((burn) => burn.at)).toEqual([climb.depart, climb.arrive]);
+  });
+
+  it('takes up the orders another tab gave a new flight instead of wiping them', () => {
+    // One save, as two tabs share it.
+    let saved: string | null = null;
+    const tab = () => {
+      const book = new OrderBook();
+      book.source = () => saved;
+      book.subscribe((persist) => {
+        if (persist) saved = book.save();
+      });
+      return book;
+    };
+    const [a, b] = [tab(), tab()];
+    const first = 2_460_000;
+    const second = 2_460_010;
+    const plan = (book: OrderBook) => accepted(book.quote('vigil', { kind: 'orbit', radius: 1.6 }, 0, ring, chart));
+    a.issue('vigil', plan(a), 0, first);
+    b.restore(saved);
+    b.sight(first);
+    // Tab B resets the flight and gives the new one an order.
+    b.sight(second);
+    expect(b.standing('vigil')).toBeUndefined();
+    b.issue('wayfarer', accepted(b.quote('wayfarer', { kind: 'orbit', radius: 1.5 }, 0, ring, chart)), 0, second);
+    // Tab A still shows the old flight, then opens the new one.
+    a.restore(saved, true);
+    expect(a.standing('vigil')).toBeDefined();
+    a.sight(second);
+    expect(a.standing('vigil')).toBeUndefined();
+    expect(a.standing('wayfarer')).toBeDefined();
+    expect(JSON.parse(saved!).orders).toHaveLength(1);
+    // A flight this tab resets itself still starts with an empty book, in the save too.
+    a.sight(2_460_020);
+    expect(a.all()).toEqual([]);
+    expect(JSON.parse(saved!).orders).toEqual([]);
+  });
 });

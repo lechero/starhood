@@ -26,6 +26,7 @@ import { openFleetBook } from '~/lib/vessel/fleet-book';
 import { step as stepRun, type Run } from '~/lib/vessel/run';
 import {
   closeSensorLayers,
+  focusSensors,
   openSensorLayers,
   sensorLayerNames,
   sensorLayers,
@@ -556,6 +557,11 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   );
   // Heat and signals of every hull in orbit, and who holds whom.
   const sensors = createMemo(() => (version(), sensorPicture(s(), ring())));
+  // The chart draws the reaches of the hull in hand in full.
+  createEffect(
+    () => selected().capital?.hull,
+    (hull) => focusSensors(hull),
+  );
   // Who holds each of your ships and each hostile hull, as text that changes
   // only when a track is won or lost.
   const tracks = createMemo(() =>
@@ -571,12 +577,22 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   // At a fast clock ships round the world every few seconds. Tracks won and
   // lost at that pace are not news.
   const racing = createMemo(() => !s().paused && s().rate > 600);
+  // The flight, to the nearest ten seconds of its epoch: steady from frame
+  // to frame, and different after a reset.
+  const flight = createMemo(() => Math.round(epoch() * 8640));
   const holders = new Map<string, string>();
   let sighted = false;
+  let flown: number | undefined;
   createEffect(
-    () => ({ key: tracks(), preview: previewing(), racing: racing() }),
-    ({ key, preview, racing }) => {
+    () => ({ key: tracks(), preview: previewing(), racing: racing(), flight: flight() }),
+    ({ key, preview, racing, flight }) => {
       if (preview) return;
+      // What one flight held is not news in the next.
+      if (flight !== flown) {
+        holders.clear();
+        sighted = false;
+        flown = flight;
+      }
       const current = JSON.parse(key) as [hull: string, by: string, source: Source | ''][];
       const fresh: Notice[] = [];
       for (const [hull, by, source] of current) {
@@ -721,7 +737,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       burn.state === 'unseen'
         ? 'unseen'
         : burn.state === 'held'
-          ? named(burn.by) + ' holds her already'
+          ? named(burn.by) + (burn.after >= 60 ? ' holds her anyway by then' : ' holds her already')
           : 'seen by ' + named(burn.by);
     return {
       text: pending.map(([name, burn]) => name + ' burn: ' + word(burn)).join('. ') + '.',
@@ -732,7 +748,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     seen.state === 'unseen'
       ? 'Unseen by the other side'
       : seen.state === 'held'
-        ? named(seen.by) + ' holds her already'
+        ? named(seen.by) + (seen.after >= 60 ? ' holds her anyway after ' + span(seen.after) : ' holds her already')
         : 'Seen by ' + named(seen.by) + (seen.after >= 60 ? ' after ' + span(seen.after) : '');
   // What it takes a hull to reach a ship or a station, as a line to sort by arrival.
   const reach = (by: Vessel, to: string, there = 'In company') => {

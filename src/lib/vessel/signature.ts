@@ -107,12 +107,12 @@ export function track(observers: Emitter[], contact: Emitter, radius: number) {
 // A hull along her track: where she is at a flight time, in km from the
 // centre of the world.
 export type Mover = Omit<Emitter, 'at' | 'heat'> & { at: (time: number) => Vec3 };
-// What a burn gives away. `held`: a watcher has her before she lights the
-// drive, so the burn changes nothing. `seen`: the burn or the heat it leaves
-// is what finds her, `after` seconds from its start.
+// What a burn gives away, `after` seconds from its start. `seen`: the burn or
+// the heat it leaves is what finds her. `held`: a watcher has her by then
+// whatever she does, cold as she would be, so the burn changes nothing.
 export type Exposure =
   | { state: 'unseen' }
-  | { state: 'held'; by: string; source: Source; range: number }
+  | { state: 'held'; by: string; source: Source; range: number; after: number }
   | { state: 'seen'; by: string; source: Source; range: number; after: number };
 
 // Follow one burn until she is cold again, with every hull where her track
@@ -125,13 +125,15 @@ export function exposure(burn: Burn, hull: Mover, watchers: Mover[], radius: num
       { ...hull, heat, at: hull.at(time) },
       radius,
     );
-  const before = look(burn.at, 0);
-  if (before) return { state: 'held', ...before };
   const end = burn.at + burn.seconds;
   const until = end - cooling * Math.log(cold);
   for (let time = burn.at; time <= until; time += step) {
+    const after = time - burn.at;
+    // A watcher that has her cold has her without the burn.
+    const anyway = look(time, 0);
+    if (anyway) return { state: 'held', ...anyway, after };
     const found = look(time, time <= end ? 1 : heatAt([burn], time));
-    if (found) return { state: 'seen', ...found, after: time - burn.at };
+    if (found) return { state: 'seen', ...found, after };
   }
   return { state: 'unseen' };
 }

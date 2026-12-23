@@ -12,6 +12,13 @@ export function openFleetBook() {
   opened = true;
   try {
     fleetBook.restore(window.localStorage.getItem(key));
+    fleetBook.source = () => {
+      try {
+        return window.localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    };
     fleetBook.subscribe((persist) => {
       if (!persist) return;
       try {

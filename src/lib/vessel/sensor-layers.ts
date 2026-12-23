@@ -6,7 +6,13 @@ export const sensorLayerNames: Record<SensorLayer, string> = { heat: 'Heat', sig
 const key = 'starhood:vessel-sensors';
 const shown: Record<SensorLayer, boolean> = { heat: false, signals: false };
 let opened = false;
+// The hull in hand on /vessel. Her reaches are drawn in full.
+let focus: string | undefined;
 
+export const sensorFocus = () => focus;
+export function focusSensors(hull?: string) {
+  focus = hull;
+}
 export const sensorLayers = (): Readonly<Record<SensorLayer, boolean>> => shown;
 
 // Storage can be missing, full or blocked. The choice then lasts for the visit.
@@ -38,5 +44,6 @@ export function showSensorLayer(layer: SensorLayer, on: boolean) {
 // views goes back to what they draw. The saved choice is kept for next time.
 export function closeSensorLayers() {
   opened = false;
+  focus = undefined;
   for (const layer of Object.keys(shown) as SensorLayer[]) shown[layer] = false;
 }

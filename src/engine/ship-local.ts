@@ -2,7 +2,7 @@ import { chartViewport, orbitRadius, type ChartFocus } from './chart-viewport';
 import { fleetPositions, fleetKey, fleetFor } from './capitals';
 import { orderPlan } from './vessel-orders';
 import { drawSensorTags, drawSensors, sensorPicture } from './vessel-signature';
-import { sensorLayers } from '../lib/vessel/sensor-layers';
+import { sensorFocus, sensorLayers } from '../lib/vessel/sensor-layers';
 import { fromBasis } from '../lib/astro/frames';
 import { AU_KM, TAU } from '../lib/astro/constants';
 import { formatDistance } from '../lib/astro/format';
@@ -279,10 +279,7 @@ export function drawLocal(
     const shown = sensorLayers();
     if (!fleet.length || (!shown.heat && !shown.signals)) return;
     const marks = new Map(fleet.map((p) => [p.ship.hull as string, { x: p.x, y: p.y, size: p.size }]));
-    // The hull the chart follows is not among the others. She is its own marker.
-    const followed = fleetFor(id).find((other) => !marks.has(other.hull));
-    if (followed) marks.set(followed.hull, { x: ship.x, y: ship.y, size });
-    return { shown, marks, focus: followed?.hull, picture: sensorPicture(s, ring) };
+    return { shown, marks, focus: sensorFocus(), picture: sensorPicture(s, ring) };
   })();
   function markSensors(tags = false) {
     if (!sensors) return;
