@@ -69,6 +69,10 @@ export interface VesselDeck {
   toggleClock: () => void;
   // Seconds of flight per second. Zero is the deck's own pace.
   setRate: (rate: number) => void;
+  // A course preview is on screen, whether or not it has been scrubbed.
+  previewing: () => boolean;
+  // Leave the clock at this pace, held or not, and save it at once.
+  handBack: (rate: number, held: boolean) => void;
   refresh: () => void;
 }
 
@@ -155,17 +159,20 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       document.removeEventListener('visibilitychange', away);
       for (const timer of fading) clearTimeout(timer);
       if (!run) return;
-      // Leaving mid-run must not leave the flight racing in the save.
+      // Leaving mid-run must not leave the flight racing in the save. The
+      // next deck reads the save as soon as this one is gone.
       clearInterval(run.timer);
-      const { back } = run;
-      const restore = props.deck.setRate;
-      queueMicrotask(() => restore(back));
+      props.deck.handBack(run.back, run.held);
+      run = undefined;
     };
   });
   // The clock running fast toward a burn. `back` is the pace to return to,
   // `held` whether the clock stood still before and `asked` the pace this run
   // last set. `running` tells the column about it.
-  let run: { back: number; held: boolean; asked?: number; timer: ReturnType<typeof setInterval> } | undefined;
+  let run:
+    | { back: number; held: boolean; flight: number; asked?: number; timer: ReturnType<typeof setInterval> }
+    | undefined;
+  const flightOf = (status: DeckStatus) => status.jd - status.state.elapsed / SECONDS_PER_DAY;
   const [running, setRunning] = createSignal(false);
   function endRun(restore = true) {
     if (!run) return;
@@ -188,6 +195,8 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       const status = props.deck.status();
       const left = time - status.state.elapsed;
       const order = book.standing(hull);
+      // A reset flight has its own clock. Nothing of this run belongs to it.
+      if (Math.abs(flightOf(status) - run!.flight) > 1 / SECONDS_PER_DAY) return endRun(false);
       // She is there, the clock was held, or the order is gone: withdrawn,
       // replaced or lost with a reset flight.
       if (left <= 0 || status.paused || status.preview) return endRun();
@@ -200,14 +209,14 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       run!.asked = pace;
       props.deck.setRate(pace);
     };
-    run = { back, held, timer: setInterval(step, 60) };
+    run = { back, held, flight: run?.flight ?? flightOf(s()), timer: setInterval(step, 60) };
     setRunning(true);
   }
   const [drafts, setDrafts] = createSignal<Record<string, Draft>>({});
 
   const s = () => props.deck.status();
   const now = () => s().state.elapsed;
-  const epoch = () => s().jd - now() / SECONDS_PER_DAY;
+  const epoch = () => flightOf(s());
   const ring = createMemo(() => s().orbitFor(fleetHost));
   const measure = (): Ring => ({ period: ring().period, speed: ring().speed, radius: ring().radius });
   const altitudeOf = (radius: number) => radius * ring().radius - ring().host.radiusKm;
@@ -389,6 +398,11 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     ),
   );
   const [notices, setNotices] = createSignal<Notice[]>([]);
+  // The latest notices as one line, for a screen reader.
+  const [said, setSaid] = createSignal('');
+  const ranks: Record<OrderPhase, number> = { holding: 0, waiting: 1, transfer: 2, arrived: 3 };
+  // A course preview shows the fleet at the previewed hour. Nothing in it has happened.
+  const previewing = createMemo(() => props.deck.previewing() || !!s().preview);
   const known = new Map<string, Seen>();
   const fading = new Set<ReturnType<typeof setTimeout>>();
   let primed = false;
@@ -397,9 +411,20 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   // The ring's two lengths as plain numbers, so the effect does not wake each frame.
   const ringKm = createMemo(() => ring().radius);
   const hostKm = createMemo(() => ring().host.radiusKm);
+  // A notice stays while the pointer or the keyboard is on it.
+  const expire = (id: number, after = noticeTime) => {
+    const timer = setTimeout(() => {
+      fading.delete(timer);
+      if (column.querySelector('[data-notice="' + id + '"]')?.matches(':hover,:focus')) expire(id, 4);
+      else dismiss(id);
+    }, after * 1000);
+    fading.add(timer);
+  };
   createEffect(
-    () => ({ key: phases(), watched: selected().id, ringKm: ringKm(), hostKm: hostKm() }),
-    ({ key, watched, ringKm, hostKm }) => {
+    () => ({ key: phases(), watched: selected().id, ringKm: ringKm(), hostKm: hostKm(), preview: previewing() }),
+    ({ key, watched, ringKm, hostKm, preview }) => {
+      // What the column knew stays as it was until the preview is over.
+      if (preview) return;
       const fresh: Notice[] = [];
       // Her own header speaks for the hull on screen, unless she lost her order.
       const say = (hull: string, text: string, always = false) => {
@@ -413,7 +438,8 @@ export function VesselCommand(props: { deck: VesselDeck }) {
         if (!before || before[1] !== issued || !order) continue;
         const target = order.order.kind === 'rendezvous' ? named(order.order.target) : '';
         if (before[2] !== revised) say(hull, ' planned again to follow ' + target);
-        else if (before[3] === phase) continue;
+        // Only what moved forward. A reset clock is not news.
+        else if (ranks[phase] <= ranks[before[3]]) continue;
         else if (phase === 'transfer') say(hull, ' made her first burn');
         else if (phase === 'arrived')
           say(
@@ -436,13 +462,8 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       setNotices((list) =>
         [...list.filter((notice) => notice.hull !== watched || told.has(notice.hull)), ...fresh].slice(-noticeRoom),
       );
-      for (const { id } of fresh) {
-        const timer = setTimeout(() => {
-          fading.delete(timer);
-          dismiss(id);
-        }, noticeTime * 1000);
-        fading.add(timer);
-      }
+      for (const { id } of fresh) expire(id);
+      if (fresh.length) setSaid(fresh.map((notice) => notice.text).join('. '));
     },
   );
   const outcome = (entry: Logged) =>
@@ -495,21 +516,24 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   });
   // Giving the order she already waits on would only file a copy in the log.
   const repeated = () => {
-    const order = standing(selected())?.order;
+    const order = standing(selected());
     const plan = quote();
     return (
       phaseOf(selected()) === 'waiting' &&
       plan?.ok &&
-      order?.kind === 'rendezvous' &&
+      order?.order.kind === 'rendezvous' &&
       plan.order.kind === 'rendezvous' &&
-      plan.order.target === order.target
+      plan.order.target === order.order.target &&
+      // The same flight, not only the same ship to meet.
+      Math.abs(plan.depart - order.depart) < 1 &&
+      Math.abs(plan.arrive - order.arrive) < 1
     );
   };
-  const blocked = () => (s().preview ? 'Leave the course preview to give orders' : undefined);
+  const blocked = () => (previewing() ? 'Leave the course preview to give orders' : undefined);
   const moored = () => s().phase === 'parked' || s().phase === 'arrived';
   // Why the deck would not start the clock for a run.
   const stalled = () =>
-    s().preview
+    previewing()
       ? 'Leave the course preview to run the clock'
       : s().paused && s().planning && !moored()
         ? 'Close Aurora’s course plan to run the clock'
@@ -627,10 +651,15 @@ export function VesselCommand(props: { deck: VesselDeck }) {
         </For>
       </div>
 
-      <div class="vc-notices" role="status" aria-live="polite">
+      {/* Always in the page, so a screen reader hears the first notice too. */}
+      <p class="vc-said" role="status">
+        {said()}
+      </p>
+      <div class="vc-notices">
         <For each={notices()}>
           {(notice) => (
             <button
+              data-notice={notice.id}
               title={'Open ' + named(notice.hull) + '’s Helm'}
               onClick={() => {
                 dismiss(notice.id);
@@ -672,13 +701,13 @@ export function VesselCommand(props: { deck: VesselDeck }) {
             <Show
               when={tab() === 'vessels'}
               fallback={
-                <div class="vc-log" role="list" aria-label="Orders given this flight">
+                <div class="vc-log">
                   <Show when={nextBurn()}>
                     {(next) => (
                       <>
                         <button
                           class="vc-order"
-                          aria-pressed={running() ? 'true' : 'false'}
+                          data-running={running()}
                           disabled={!!stalled()}
                           title={stalled() ?? 'The whole fleet shares this clock'}
                           onClick={() => (running() ? endRun() : runTo(next().hull, next().time))}
@@ -697,32 +726,34 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                     when={log().length}
                     fallback={<p class="vc-closed">No orders yet. Pick a vessel under your flag and open Helm.</p>}
                   >
-                    <For each={log()} keyed={false}>
-                      {(entry) => (
-                        <div class="vc-entry" role="listitem" data-state={entry().state}>
-                          <button title={'Open ' + named(entry().hull) + '’s Helm'} onClick={() => attend(entry().hull)}>
-                            <b>{named(entry().hull)}</b>
-                            <span>
-                              {entry().order.kind === 'orbit' ? 'Orbit ' : 'Meet '}
-                              {goal(entry().order)}
-                            </span>
-                            <em>{outcome(entry())}</em>
-                            <small>
-                              {metres(totalDeltaV(entry()))} · {between(entry().depart, entry().arrive)}
-                            </small>
-                          </button>
-                          <Show when={entry().state === 'waiting'}>
-                            <button
-                              class="vc-withdraw"
-                              aria-label={'Withdraw ' + named(entry().hull) + '’s order'}
-                              onClick={() => withdraw(entry().hull)}
-                            >
-                              Withdraw
+                    <div role="list" aria-label="Orders given this flight">
+                      <For each={log()} keyed={false}>
+                        {(entry) => (
+                          <div class="vc-entry" role="listitem" data-state={entry().state}>
+                            <button title={'Open ' + named(entry().hull) + '’s Helm'} onClick={() => attend(entry().hull)}>
+                              <b>{named(entry().hull)}</b>
+                              <span>
+                                {entry().order.kind === 'orbit' ? 'Orbit ' : 'Meet '}
+                                {goal(entry().order)}
+                              </span>
+                              <em>{outcome(entry())}</em>
+                              <small>
+                                {metres(totalDeltaV(entry()))} · {between(entry().depart, entry().arrive)}
+                              </small>
                             </button>
-                          </Show>
-                        </div>
-                      )}
-                    </For>
+                            <Show when={entry().state === 'waiting'}>
+                              <button
+                                class="vc-withdraw"
+                                aria-label={'Withdraw ' + named(entry().hull) + '’s order'}
+                                onClick={() => withdraw(entry().hull)}
+                              >
+                                Withdraw
+                              </button>
+                            </Show>
+                          </div>
+                        )}
+                      </For>
+                    </div>
                   </Show>
                 </div>
               }
@@ -885,7 +916,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                             </i>
                             <button
                               class="vc-order"
-                              aria-pressed={running() ? 'true' : 'false'}
+                              data-running={running()}
                               disabled={!!stalled()}
                               title={stalled() ?? 'The whole fleet shares this clock'}
                               onClick={() => chase(order())}

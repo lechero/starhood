@@ -2022,6 +2022,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       else if (!s().planning) pause();
     },
     setRate,
+    previewing: preview,
+    // The column goes away mid-run. Put the captain's clock in the save now,
+    // before the next deck opens it, and publish nothing on the way out.
+    handBack(rate, held) {
+      settle();
+      session.ship.clock.rate = rate;
+      if (held) session.ship.clock.paused = true;
+      store.write(session, atMs);
+    },
     refresh: () => refresh(false),
   };
   return (

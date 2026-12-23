@@ -35,8 +35,8 @@
   border-radius:8px;color:inherit;text-align:left;
 }
 .sd .vc-pick:not(:disabled):hover {background:transparent;}
-/* The heading is for screen readers. The picker shows the name. */
-.sd .vc-heading {position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+/* The heading and the spoken notices are for screen readers. */
+.sd :is(.vc-heading,.vc-said) {position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 .sd .vc-pick strong {
   margin:0;font-size:30px;font-weight:570;line-height:1.07;letter-spacing:-.055em;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:2px;
@@ -130,7 +130,7 @@
 .vc-order > span {min-width:0;}
 .vc-order em {margin-left:auto;padding-left:6px;text-align:right;}
 .vc-order em[data-hold] {color:var(--amber);}
-.sd .vc-order[aria-pressed=true] {color:#baf9ff;background:#123a50;}
+.sd .vc-order:is([aria-pressed=true],[data-running]) {color:#baf9ff;background:#123a50;}
 .sd .vc-order:disabled {color:#8296ab;cursor:default;}
 .vc-order:disabled svg {color:inherit;}
 .vc-closed,.vc-role {margin:0;padding:2px 9px 9px;font-size:12.5px;line-height:1.45;color:#b5c7da;text-wrap:pretty;}
@@ -231,7 +231,7 @@
 .sd[data-vessel]:not([data-admiral]) .sd-zoom :is(.sd-interiors,.sd-deck-button,.sd-flight-deck),
 .sd[data-vessel]:not([data-admiral]) .vf-fleet label,
 .sd[data-focus] > .vc,.sd[data-vessel][data-battle] > .vc,
-.sd:has(.vc[data-open]) .sd-dynamics {display:none;}
+.sd:not([data-focus],[data-battle]):has(.vc[data-open]) .sd-dynamics {display:none;}
 
 @media (min-width:951px) and (min-height:601px) {
   .sd[data-vessel]:not([data-admiral]) .sd-dynamics {top:calc(var(--pad) + 236px);width:320px;}
@@ -291,7 +291,8 @@
   .sd .vc-stations button {min-height:32px;font-size:10px;gap:1px;}
   .vc-stations svg {width:13px;height:13px;}
   /* An open sheet takes the whole left edge. The zoom tools return when it closes. */
-  .sd:has(.vc[data-open]) > .sd-zoom {display:none;}
+  /* Not while the column itself is put away: a sheet left open must not take the battle's tools. */
+  .sd:not([data-focus],[data-battle]):has(.vc[data-open]) > .sd-zoom {display:none;}
   .sd > .vc[data-open] {z-index:3;max-height:calc(100% - var(--hud-top) - var(--hud-bottom));}
   .vc-sheet {overflow-x:hidden;background:linear-gradient(125deg,#0d2136,#06101f);}
   .vc-plan {grid-template-columns:84px minmax(0,1fr);gap:10px;}
