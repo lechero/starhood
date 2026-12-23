@@ -64,8 +64,8 @@ import { formatDistance, formatJd } from '~/lib/astro/format';
 import { DRIVE_SETTINGS } from '~/lib/flight/controls';
 import { burnDeltaV, TANK_CAPACITY } from '~/lib/flight/fuel';
 import type { Course } from '~/lib/flight/navigation';
-import { playhead } from '~/lib/flight/playback';
-import { destinations } from '~/lib/flight/reach';
+import { routePlayhead } from '~/lib/flight/playback';
+import { destinations, passagesInReach } from '~/lib/flight/reach';
 import { reserve } from '~/lib/flight/route';
 import { phaseAt, type Phase } from '~/lib/flight/simulation';
 import type { InteriorFrame } from '~/engine/aurora/interior/view';
@@ -176,7 +176,7 @@ function duration(seconds: number) {
   return m ? m + 'm ' + (t % 60) + 's' : t + 's';
 }
 
-function nextEvent(course: Course, phase: Phase, now: number) {
+function nextEvent(course: Course, phase: Phase, now: number, last = true) {
   if (phase === 'arrived') return 'Velocity matched';
   const event = {
     parked: ['Departure', course.departure],
@@ -184,7 +184,8 @@ function nextEvent(course: Course, phase: Phase, now: number) {
     accelerating: ['Coast', course.cutoff],
     coasting: ['Flip', course.flip],
     flipping: ['Brake', course.brake],
-    braking: ['Dock', course.arrival],
+    // A leg that ends on a hold ends at no dock: on a turn, or on station.
+    braking: [course.intercept ? (last ? 'On station' : 'Turn') : 'Dock', course.arrival],
   } as const;
   const [name, time] = event[phase];
   return name + ' in ' + duration(time - now);
@@ -193,6 +194,21 @@ function nextEvent(course: Course, phase: Phase, now: number) {
 function Planet(props: { id: string }) {
   return <i class="sd-planet" data-id={props.id} aria-hidden="true" />;
 }
+// A ship or a station where a world's disc would stand, in her own colour.
+function Mark(props: { to: string; color?: number }) {
+  return (
+    <i
+      class="sd-craft"
+      aria-hidden="true"
+      style={{ '--tint': props.color === undefined ? undefined : '#' + props.color.toString(16).padStart(6, '0') }}
+    >
+      <Glyph name={props.to.startsWith('station/') ? 'station' : 'ship'} size={15} />
+    </i>
+  );
+}
+// Standing off a station, astern of a ship.
+const beside = (passage: { to: string; name: string }) =>
+  (passage.to.startsWith('station/') ? 'Off ' : 'Astern of ') + passage.name;
 
 export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   let canvas!: HTMLCanvasElement;
@@ -843,10 +859,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const tactical = () => mode() === 'tactical' && !fallback();
   const navigating = () => mode() === 'navigation' && !fallback();
   const following = () => navigating() && !!scale()?.following;
-  const routeLens = () => navigating() && !!snapshot()?.course && !!vesselTarget();
+  // The course lens charts a transfer between worlds, from one dock to the
+  // next. A passage never leaves her world: the orbital chart is its chart.
+  const transfer = () => {
+    const course = snapshot()?.course;
+    return !!course && !course.passage;
+  };
+  const routeLens = () => navigating() && transfer() && !!vesselTarget();
   const inspecting = () => navigating() && !routeLens() && rendezvous() && !!snapshot()?.planning;
   const radial = createMemo(() => snapshot()?.destination?.radial ?? 0);
-  const targetRange = () => formatDistance((s().destination?.range ?? s().range) / AU_KM);
+  const targetRange = () => formatDistance((s().destination?.range ?? s().meeting?.range ?? s().range) / AU_KM);
   const solar = () => mode() === 'solar' && !fallback();
   const [surface, setSurface] = createSignal(false);
   const [host, setHost] = createSignal('');
@@ -899,7 +921,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const speedReference = () => referenceFrame(s(), reference());
   const frameName = () => referenceName(s(), speedReference());
   const speed = () => speedReading(motionAt(s(), speedReference()).speed);
-  const courseView = () => (mode() === 'course' || (fallback() && !speedView())) && !!s().course;
+  const courseView = () => (mode() === 'course' || (fallback() && !speedView())) && transfer();
   const name = (id: string) => s().bodies.find((item) => item.body.id === id)?.body.name;
   const list = createMemo(() => {
     const status = snapshot();
@@ -908,15 +930,68 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const targets = () => list()!.reachable;
   const [minesOnly, setMinesOnly] = createSignal(false);
   const [mineOpen, setMineOpen] = createSignal(false);
+  // Which of the list shows: everything, or the stations or the ships of
+  // the world she circles alone. Mining keeps its own switch.
+  const [kinds, setKinds] = createSignal<'all' | 'stations' | 'ships'>('all');
   const visibleList = createMemo(() => {
     const all = list();
-    if (!all || !minesOnly()) return all;
+    if (!all) return all;
+    if (kinds() !== 'all' && !minesOnly()) return { reachable: [], blocked: [], pending: [] };
+    if (!minesOnly()) return all;
     return {
       reachable: all.reachable.filter((row) => beltSite(row.body.id)),
       blocked: all.blocked.filter((row) => beltSite(row.body.id)),
       pending: all.pending.filter((body) => beltSite(body.id)),
     };
   });
+  // The ships and stations round that world, ranked like the transfers.
+  const fleetList = createMemo(() => {
+    const status = snapshot();
+    if (!props.unified || !status?.planning || preview() || !status.offers.length) return undefined;
+    return passagesInReach(status.offers, status.flights);
+  });
+  // The ship or station a course is plotted to, and how far off she is now.
+  const plotted = () => {
+    const plot = s().plot;
+    return plot ? s().offers.find((offer) => offer.to === plot.to) : undefined;
+  };
+  const plotRange = () => {
+    const offer = plotted();
+    return offer && 'order' in offer
+      ? Math.hypot(...offer.target.position.map((x, i) => x - offer.order.start.position[i]))
+      : (s().meeting?.range ?? 0);
+  };
+  const shows = (kind: 'station' | 'ship') => !minesOnly() && (kinds() === 'all' || kinds() === kind + 's');
+  const nearby = (kind: 'station' | 'ship') =>
+    (shows(kind) && fleetList()?.reachable.filter((row) => row.offer.kind === kind)) || [];
+  const nearbyBlocked = () => fleetList()?.blocked.filter((row) => shows(row.offer.kind)) ?? [];
+  const nearbyPending = () => fleetList()?.pending.filter((offer) => shows(offer.kind)) ?? [];
+  const inReach = () => (visibleList()?.reachable.length ?? 0) + nearby('station').length + nearby('ship').length;
+  function showKinds(kind: 'all' | 'stations' | 'ships') {
+    setMinesOnly(false);
+    setKinds(kind);
+  }
+  // Every leg of the flight a course belongs to: a passage plotted or under
+  // way has several, and its numbers are those of them all.
+  const tripLegs = (course: Course) => {
+    const plot = s().plot;
+    if (plot?.legs.includes(course)) return plot.legs;
+    const flown = course.passage ? s().route.map((leg) => leg.course).filter((c) => c.passage?.to === course.passage!.to) : [];
+    return flown.includes(course) ? flown : [course];
+  };
+  const trip = (course: Course) => {
+    const legs = tripLegs(course);
+    const last = legs.at(-1)!;
+    return {
+      legs,
+      start: legs[0].samples[0].elapsed,
+      departure: legs[0].departure,
+      arrival: last.arrival,
+      deltaV: legs.reduce((sum, leg) => sum + leg.deltaV, 0),
+      fuelUsed: legs[0].startFuel - reserve(last),
+      left: reserve(last),
+    };
+  };
   // Her flight to a ship or a station of the world she circles, while it lasts.
   const underway = () => (!s().planning && s().passage?.state === 'underway' ? s().passage : undefined);
   // The circle she holds about a world, from how she moves: her berth's
@@ -929,7 +1004,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     return { host: ring.host, radius, speed, period: (2 * Math.PI * radius) / speed };
   };
   const station = () => {
-    const { course, destination, drive, meeting } = s();
+    const { course, destination, drive, meeting, plot } = s();
+    // A plotted passage says how she gets there: straight, or round the world.
+    if (plot) {
+      const how = plot.legs.length > 1 ? plot.legs.length + ' legs round ' + name(s().reference) : plotted()?.note;
+      return (how ? how + ' · ' : '') + drive + ' G';
+    }
     if (underway() && meeting)
       return formatDistance(meeting.range / AU_KM) + ' to ' + (s().legIndex < s().route.length - 1 ? 'the turn' : 'her station');
     if (!course || !destination) return targetRange() + ' away';
@@ -946,7 +1026,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   let atMs = 0;
   let updated = false;
   const trim = () => Math.hypot(s().motion.yawTorque, s().motion.pitchTorque) > 0.005;
-  const phaseLabel = () => (s().motion.jets ? (phase() === 'accelerating' ? 'Undocking' : 'Docking') : phases[phase()]);
+  const phaseLabel = () => {
+    if (s().motion.jets) return phase() === 'accelerating' ? 'Undocking' : 'Docking';
+    // She docks at a berth. Off a ship or a named station she holds station.
+    const held = phase() === 'arrived' && s().course?.intercept ? s().course!.passage : undefined;
+    return held ? (held.to.startsWith('station/') ? 'Standing off' : 'In company') : phases[phase()];
+  };
   const maneuver = createMemo(() => {
     const status = snapshot();
     const c = status?.course;
@@ -1196,7 +1281,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         if (!navigating()) camera('navigation');
         setOpen(false);
         setDetailsOpen(false);
-        focusRoute('Route');
+        if (transfer()) focusRoute('Route');
+        else {
+          // A passage round her world is fitted on the orbital chart itself.
+          setVesselTarget(undefined);
+          setRendezvous(true);
+          fitCourse();
+        }
         return;
       }
     }
@@ -1303,7 +1394,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         setEscort(undefined);
     }
     if (hold) {
-      if ('course' in hold && hold.course !== session.nav.course) exitWatch();
+      if ('course' in hold && !session.nav.holds(hold.course)) exitWatch();
       else if (readyToDepart(fleet)) {
         finishRecovery(hold, fleet);
         return;
@@ -1377,6 +1468,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         watch: craft && tracker ? { craft, shot: shot(), input: tracker } : undefined,
         interior: interiorFrame,
       });
+    // After the frame is drawn, so the camera this asks for is the one the
+    // next frame is given.
+    showCompany(current);
     if (
       (defense && !defense.paused && defense.time < shieldDuration) ||
       (play && !play.paused && play.time < drillDuration) ||
@@ -1426,6 +1520,27 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     session.nav.plan(target, drive, coast);
     refresh();
   }
+  // Plot a ship or a station of the world she circles, as a world is plotted.
+  function plotTo(to: string, drive = s().drive) {
+    if (encounter.sharedClock() && encounter.running()) encounter.toggle();
+    setFocused(false);
+    settle();
+    if (!session.plotPassage(to, drive)) return;
+    if (navigating()) {
+      setRendezvous(true);
+      fitCourse();
+    }
+    setOpen(false);
+    setDetailsOpen(false);
+    refresh();
+  }
+  // The drive setting belongs to whatever is plotted.
+  function redrive(drive: number) {
+    const plot = s().plot;
+    if (!plot) return plan(s().target, drive);
+    session.plotPassage(plot.to, drive);
+    refresh();
+  }
   function toggleTracks() {
     setTracks(!tracks());
     wake();
@@ -1467,6 +1582,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   function pickContact(id: string, close = !props.admiral) {
     if (id === 'flagship' || (!props.admiral && id === 'aurora' && observer())) return flagship(close);
+    // While a course is being plotted, a ship or a station picked on the
+    // chart is the destination, as a world picked there is.
+    if (props.unified && planning() && s().offers.some((offer) => offer.to === id)) return plotTo(id);
     if (liveDeck() && id.startsWith('craft/')) {
       if (!props.admiral) return followCraft(id.slice(6));
       if (encounter.enabled()) {
@@ -1549,7 +1667,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   function execute() {
     if (onRun()) return openShuttle();
     const course = s().course;
-    if (departure() || !course || course !== session.nav.course) return;
+    if (departure() || !course || !session.nav.holds(course)) return;
     if (blocked(preflight(course.drive))) return;
     if (
       readyToDepart(flights()) ||
@@ -1592,7 +1710,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setFlights(fleet);
     if (departure()) exitWatch();
     // Never execute a different worker solution after a recovery.
-    if (course !== session.nav.course) return;
+    if (!session.nav.holds(course)) return;
     carrierClock.release(session);
     if (!session.nav.execute()) return;
     if (props.admiral) encounter.reset();
@@ -1678,6 +1796,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     session.nav.stopWorker();
     carrierClock = new AdmiralClock();
     session = fresh;
+    if (!props.unified) session.nav.offers = undefined;
     encounter.reset();
     setJobsAt(undefined);
     setTraffic(session.fleet);
@@ -1722,6 +1841,25 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     updated = true;
     wake();
   }
+  // What Aurora last came to rest beside. The view pulls back once to show
+  // it with her: a ship she has closed with, or a station she stands off.
+  // Nothing is known on the first status, so a reload leaves the view alone.
+  let restedLive: string | null | undefined;
+  let restedPreview = false;
+  function showCompany(status: DeckStatus) {
+    if (!props.unified) return;
+    const plot = status.plot;
+    const shown = status.preview === 'arrived' && !!plot?.legs.at(-1)?.intercept;
+    if (shown && !restedPreview) {
+      const offer = status.offers.find((item) => item.to === plot!.to);
+      view?.frameCompany((offer && 'order' in offer && offer.order.separation) || 0);
+    }
+    restedPreview = shown;
+    if (status.preview) return;
+    const kept = status.passage?.state === 'keeping' ? status.passage : undefined;
+    if (restedLive !== undefined && kept && kept.to !== restedLive) view?.frameCompany(kept.range ?? 0);
+    restedLive = kept?.to ?? null;
+  }
   const resetButton = () => (
     <button class="sd-reset" aria-haspopup="dialog" onClick={() => resetDialog.showModal()}>
       <Glyph name="reset" size={14} /> Reset flight
@@ -1731,6 +1869,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   onSettled(() => {
     atMs = Date.now();
     session = store.open(navigationUpdated, atMs);
+    // Ships and stations are plotted from the command decks only.
+    if (!props.unified) session.nav.offers = undefined;
     setTraffic(session.fleet);
     setPlant(session.systems);
     // The local physics step owns equipment time during Admiral operations.
@@ -2231,17 +2371,19 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       const site = !preview() && s().berth;
       if (site) return site.name + ' · ' + berthNames[dockAt(site)];
       const passage = !preview() && s().passage;
-      if (passage) return passage.state === 'keeping' ? 'Astern of ' + passage.name : 'Bound for ' + passage.name;
+      if (passage) return passage.state === 'keeping' ? beside(passage) : 'Bound for ' + passage.name;
       return preview() ? 'Course preview' : phaseLabel() + (s().orbit && parked() ? ' · ' + s().orbit!.host.name : '');
     },
     doing() {
       const passage = !s().planning && s().passage;
-      const goal = s().destination?.port.name ?? (passage ? passage.name : undefined);
+      const goal = s().plot?.name || (s().destination?.port.name ?? (passage ? passage.name : undefined));
       const to = goal ? ' to ' + goal : '';
       if (preview()) return 'Previewing the course' + to;
       if (planning()) return s().course ? 'Course plotted' + to + '. Not yet executed' : 'Choosing a destination';
       if (passage && passage.state === 'keeping')
-        return 'In company with ' + passage.name + ' · ' + passage.range!.toFixed(1) + ' km astern';
+        return passage.to.startsWith('station/')
+          ? 'Standing off ' + passage.name + ' · ' + passage.range!.toFixed(1) + ' km'
+          : 'In company with ' + passage.name + ' · ' + passage.range!.toFixed(1) + ' km astern';
       if (passage && s().state.elapsed < passage.departure!)
         return 'Waiting for a clear run to ' + passage.name + ' · burn in ' + duration(passage.departure! - s().state.elapsed);
       if (passage)
@@ -3878,11 +4020,17 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         <Show when={inspecting()}>
           <aside class="sd-rendezvous" aria-label="Rendezvous">
             <header>
-              <Planet id={s().target} />
+              <Show when={plotted()} fallback={<Planet id={s().target} />}>
+                {(offer) => <Mark to={offer().to} color={offer().color} />}
+              </Show>
               <div>
-                <h2>{name(s().target)}</h2>
-                <b>{s().destination?.port.name}</b>
-                <span>{targetRange()}</span>
+                <h2>{s().plot?.name || name(s().target)}</h2>
+                <b>{plotted() ? undefined : s().destination?.port.name}</b>
+                <span>
+                  {plotted()
+                    ? (plotted()!.kind === 'ship' ? 'Ship · ' : 'Station · ') + formatDistance(plotRange() / AU_KM)
+                    : targetRange()}
+                </span>
               </div>
               <button
                 class="sd-rehearse"
@@ -3897,20 +4045,33 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 <Glyph name="close" size={16} />
               </button>
             </header>
-            <Show when={s().course} fallback={<p role="status">{s().error || 'Calculating transfer…'}</p>}>
+            <Show
+              when={s().course}
+              fallback={<p role="status">{s().error || (s().plot ? 'Calculating passage…' : 'Calculating transfer…')}</p>}
+            >
               {(course) => (
                 <div class="sd-prediction">
-                  <div>
-                    <small>{Math.abs(radial()) < 0.005 ? 'Steady' : radial() < 0 ? 'Closing' : 'Opening'}</small>
-                    {Math.abs(radial()).toFixed(2)} km/s
-                  </div>
+                  <Show
+                    when={s().plot}
+                    fallback={
+                      <div>
+                        <small>{Math.abs(radial()) < 0.005 ? 'Steady' : radial() < 0 ? 'Closing' : 'Opening'}</small>
+                        {Math.abs(radial()).toFixed(2)} km/s
+                      </div>
+                    }
+                  >
+                    <div>
+                      <small>Travel time</small>
+                      {duration(trip(course()).arrival - trip(course()).start)}
+                    </div>
+                  </Show>
                   <div>
                     <small>Arrival · UTC</small>
-                    {formatJd(session.ship.epoch + course().arrival / SECONDS_PER_DAY).slice(2, 16)}
+                    {formatJd(session.ship.epoch + trip(course()).arrival / SECONDS_PER_DAY).slice(2, 16)}
                   </div>
                   <div>
                     <small>Fuel left</small>
-                    {fuel(reserve(course()))}
+                    {fuel(trip(course()).left)}
                   </div>
                 </div>
               )}
@@ -3921,14 +4082,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <button
             class="sd-open"
             title="In Reach"
-            aria-label={'In Reach · ' + targets().length + ' destinations'}
+            aria-label={'In Reach · ' + (targets().length + (fleetList()?.reachable.length ?? 0)) + ' destinations'}
             aria-expanded={open() ? 'true' : 'false'}
             onClick={() => {
               setPanel(false);
               navigation(true);
             }}
           >
-            <Glyph name="radar" /> <b class="sd-open-label">In Reach</b> <span>{targets().length}</span>
+            <Glyph name="radar" /> <b class="sd-open-label">In Reach</b>{' '}
+            <span>{targets().length + (fleetList()?.reachable.length ?? 0)}</span>
           </button>
           <Show when={open()}>
             <button class="sd-shade" aria-label="Dismiss navigation" onClick={() => setOpen(false)} />
@@ -3937,20 +4099,34 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             <div class="sd-nav-head">
               <Glyph name="radar" size={23} />
               <h2>In Reach</h2>
-              <span>{visibleList()!.reachable.length}</span>
+              <span>{inReach()}</span>
               <button aria-label="Close navigation" title="Collapse In Reach" onClick={() => navigation(false)}>
                 <Glyph name="close" />
               </button>
             </div>
             <div class="sd-filters">
-              <button aria-pressed={minesOnly() ? 'false' : 'true'} onClick={() => setMinesOnly(false)}>
-                All ports
+              <button aria-pressed={!minesOnly() && kinds() === 'all' ? 'true' : 'false'} onClick={() => showKinds('all')}>
+                {fleetList() ? 'All' : 'All ports'}
               </button>
+              <Show when={fleetList()}>
+                <button
+                  aria-pressed={!minesOnly() && kinds() === 'stations' ? 'true' : 'false'}
+                  onClick={() => showKinds('stations')}
+                >
+                  Stations
+                </button>
+                <button
+                  aria-pressed={!minesOnly() && kinds() === 'ships' ? 'true' : 'false'}
+                  onClick={() => showKinds('ships')}
+                >
+                  Ships
+                </button>
+              </Show>
               <button aria-pressed={minesOnly() ? 'true' : 'false'} onClick={() => setMinesOnly(true)}>
                 Mining
               </button>
-              <a href="/worlds/credits.txt" target="_blank" rel="noopener">
-                Map credits ↗
+              <a href="/worlds/credits.txt" target="_blank" rel="noopener" title="Map credits">
+                {fleetList() ? 'Credits ↗' : 'Map credits ↗'}
               </a>
             </div>
             <div class="sd-columns">
@@ -3991,16 +4167,66 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   Checking {visibleList()!.pending.length} more…
                 </p>
               </Show>
-              <Show when={!visibleList()!.reachable.length && !visibleList()!.pending.length}>
+              <Show
+                when={
+                  !visibleList()!.reachable.length && !visibleList()!.pending.length && (minesOnly() || kinds() === 'all')
+                }
+              >
                 <p class="sd-pending">No transfers in reach. Try a different drive setting or a long coast.</p>
               </Show>
-              <Show when={visibleList()!.blocked.length}>
+              {/* The stations and the ships of the world she circles: flown to on the drive, never leaving it. */}
+              <For each={['station', 'ship'] as const}>
+                {(kind) => (
+                  <Show when={nearby(kind).length}>
+                    <h3 class="sd-group">
+                      {kind === 'station' ? 'Stations' : 'Ships'} · {name(s().reference)} orbit
+                      <span>{nearby(kind).length}</span>
+                    </h3>
+                    <For each={nearby(kind)} keyed={(row) => row.offer.to}>
+                      {(row) => (
+                        <button
+                          class="sd-site"
+                          data-kind={kind}
+                          aria-pressed={s().plot?.to === row().offer.to ? 'true' : 'false'}
+                          onClick={() => plotTo(row().offer.to)}
+                        >
+                          <strong>
+                            <Mark to={row().offer.to} color={row().offer.color} />
+                            <span class="sd-site-name">
+                              {row().offer.name}
+                              <small>
+                                {row().offer.note}
+                                {row().legs.length > 1 ? ' · ' + row().legs.length + ' legs' : ''}
+                              </small>
+                            </span>
+                          </strong>
+                          <span>{duration(row().arrival - s().now)}</span>
+                          <span>{percent(row().fuelUsed)}</span>
+                        </button>
+                      )}
+                    </For>
+                  </Show>
+                )}
+              </For>
+              <Show when={nearbyPending().length}>
+                <p class="sd-pending" role="status">
+                  Checking {nearbyPending().length} ships and stations…
+                </p>
+              </Show>
+              <Show when={visibleList()!.blocked.length + nearbyBlocked().length}>
                 <details class="sd-blocked">
-                  <summary>Out of reach ({visibleList()!.blocked.length})</summary>
+                  <summary>Out of reach ({visibleList()!.blocked.length + nearbyBlocked().length})</summary>
                   <For each={visibleList()!.blocked} keyed={(row) => row.body.id}>
                     {(row) => (
                       <p>
                         <b>{row().body.name}</b> {row().reason}
+                      </p>
+                    )}
+                  </For>
+                  <For each={nearbyBlocked()} keyed={(row) => row.offer.to}>
+                    {(row) => (
+                      <p>
+                        <b>{row().offer.name}</b> {row().reason}
                       </p>
                     )}
                   </For>
@@ -4013,7 +4239,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 <select
                   id="sd-drive"
                   value={s().drive}
-                  onChange={(e) => plan(s().target, Number(e.currentTarget.value))}
+                  onChange={(e) => redrive(Number(e.currentTarget.value))}
                 >
                   <For each={DRIVE_SETTINGS}>{(g) => <option value={g}>{g} G</option>}</For>
                 </select>
@@ -4023,7 +4249,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 <input
                   type="checkbox"
                   role="switch"
-                  checked={s().longCoast}
+                  checked={s().longCoast && !s().plot}
+                  disabled={!!s().plot}
                   onChange={(e) => plan(s().target, s().drive, e.currentTarget.checked)}
                 />
               </label>
@@ -4038,7 +4265,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
 
         <section class="sd-console" aria-label="Course controls" data-expanded={detailsOpen()} data-docked={docked()}>
           <div class="sd-route">
-            <Planet id={parked() ? s().reference : s().target} />
+            <Show
+              when={s().plot ?? underway() ?? (parked() ? s().passage : undefined)}
+              fallback={<Planet id={parked() ? s().reference : s().target} />}
+            >
+              {(mark) => <Mark to={mark().to} color={s().offers.find((offer) => offer.to === mark().to)?.color} />}
+            </Show>
             <div>
               <small>
                 {planning()
@@ -4053,14 +4285,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               </small>
               <h2>
                 <Show when={!docked() && !parked()}>
-                  <span class="sd-origin">{name(s().course?.origin ?? s().reference)}</span>
+                  <span class="sd-origin">
+                    {(s().course?.passage && s().departure?.port.name) || name(s().course?.origin ?? s().reference)}
+                  </span>
                   <Glyph name="right" />
                 </Show>
                 {parked()
-                  ? (s().local?.port.name ?? (s().passage ? 'Astern of ' + s().passage!.name : 'Free orbit'))
+                  ? (s().local?.port.name ?? (s().passage ? beside(s().passage!) : 'Free orbit'))
                   : docked()
                     ? s().destination?.port.name
-                    : (underway()?.name ?? name(s().target))}
+                    : s().plot?.name || (underway()?.name ?? name(s().target))}
               </h2>
               <span class="sd-station">{parked() ? 'Velocity matched' : station()}</span>
             </div>
@@ -4107,10 +4341,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               <Show
                 when={planning() || docked()}
                 fallback={
-                  <div class="sd-progress" style={{ '--percent': playhead(course(), s().state.elapsed) * 100 + '%' }}>
+                  <div
+                    class="sd-progress"
+                    style={{ '--percent': routePlayhead(tripLegs(course()), s().state.elapsed) * 100 + '%' }}
+                  >
                     <div>
-                      <strong>{phaseLabel()}</strong> {nextEvent(course(), phase(), s().state.elapsed)}
-                      <b>{duration(course().arrival - s().state.elapsed)} left</b>
+                      <strong>{phaseLabel()}</strong>{' '}
+                      {nextEvent(course(), phase(), s().state.elapsed, course() === tripLegs(course()).at(-1))}
+                      <b>{duration(trip(course()).arrival - s().state.elapsed)} left</b>
                     </div>
                     <input
                       type="range"
@@ -4119,7 +4357,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                       step=".001"
                       aria-label="Flight progress"
                       disabled={!preview()}
-                      value={playhead(course(), s().state.elapsed)}
+                      value={routePlayhead(tripLegs(course()), s().state.elapsed)}
                       onInput={(e) => {
                         session.seek(e.currentTarget.valueAsNumber);
                         refresh(false);
@@ -4131,22 +4369,22 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 <div class="sd-numbers">
                   <div>
                     <small>Travel time</small>
-                    {duration(course().arrival - course().samples[0].elapsed)}
-                    <Show when={course().departure > course().samples[0].elapsed}>
-                      <em>Incl. {duration(course().departure - course().samples[0].elapsed)} wait</em>
+                    {duration(trip(course()).arrival - trip(course()).start)}
+                    <Show when={trip(course()).departure > trip(course()).start}>
+                      <em>Incl. {duration(trip(course()).departure - trip(course()).start)} wait</em>
                     </Show>
                   </div>
                   <div>
                     <small>{docked() ? 'Arrived' : 'Arrival'} · UTC</small>
-                    {formatJd(session.ship.epoch + course().arrival / SECONDS_PER_DAY).slice(2, 16)}
+                    {formatJd(session.ship.epoch + trip(course()).arrival / SECONDS_PER_DAY).slice(2, 16)}
                   </div>
                   <div>
                     <small>Δv</small>
-                    {course().deltaV.toFixed(1)} km/s
+                    {trip(course()).deltaV.toFixed(1)} km/s
                   </div>
                   <div>
                     <small>{docked() ? 'Fuel used' : 'Fuel left'}</small>
-                    {fuel(docked() ? course().fuelUsed : reserve(course()))}
+                    {fuel(docked() ? trip(course()).fuelUsed : trip(course()).left)}
                   </div>
                 </div>
               </Show>

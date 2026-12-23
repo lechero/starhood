@@ -30,6 +30,19 @@ export interface PassageOrder {
   separation?: number;
 }
 
+// A ship or a station she could fly to from where she is, as the helm lists
+// it: the order to plan, and where the target is now, or why she cannot.
+export type PassageOffer = { to: string; name: string; kind: 'ship' | 'station'; note: string; color: number } & (
+  | { order: PassageOrder; target: State }
+  | { error: string }
+);
+// What a planner is asked for one of them.
+export interface PassageAsk {
+  passage: PassageOrder;
+  target: State;
+  epoch: number;
+}
+
 // The solver cuts a flight into a burn, a turn and a burn. The turn takes
 // this share of it, and never less than this long.
 const TURN_SHARE = 0.18;

@@ -194,6 +194,33 @@
 .sd-planet[data-id=sun] { background: url(/worlds/sun-small.webp) center/220% 110%; }
 .sd-planet[data-id=saturn]::after { content:''; position:absolute; inset:32% -30%; transform: rotate(-24deg); border: .17em solid #e8c999ad; border-top-color: transparent; border-radius: 50%; }
 .sd-blocked, .sd-pending { padding: 10px 12px; color: #a4b7ce; font-size: 13px; }
+/* A ship or a station in the list, where a world shows its disc. */
+.sd-craft {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: var(--tint, #9fd8ff);
+  background: color-mix(in srgb, var(--tint, #9fd8ff) 16%, #07131f);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint, #9fd8ff) 55%, transparent);
+}
+.sd-group {
+  display: flex;
+  justify-content: space-between;
+  margin: 10px 0 2px;
+  padding: 9px 13px 5px;
+  border-top: 1px solid #a8cdf022;
+  font: 500 10px var(--font-mono);
+  letter-spacing: .085em;
+  text-transform: uppercase;
+  color: #8fa9c4;
+}
+.sd-group span { color: #6f879f; }
+/* Their names run longer than a world's and their flights are short. */
+.sd-site[data-kind] { grid-template-columns: minmax(0, 1fr) 68px 62px; }
+.sd-site[data-kind] strong { gap: 10px; font-size: 13px; }
 .sd-blocked summary { cursor:pointer; }
 .sd-blocked p { margin-top: 9px; }
 .sd-blocked b { color:#e4eefe; font-weight: 550; }
@@ -307,6 +334,7 @@
   .sd-nav-head { padding: 12px 17px; }
   .sd-site { min-height: 45px; }
   .sd-columns,.sd-site { grid-template-columns: minmax(0,1fr) 78px 52px; }
+  .sd-site[data-kind] { grid-template-columns: minmax(0,1fr) 62px 52px; }
 }
 @media (max-width: 375px) {
   .sd-actions button:not([aria-label]) svg { display: none; }

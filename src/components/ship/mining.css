@@ -3,7 +3,8 @@
 .sd-filters button[aria-pressed=true] { background:#173346; color:var(--cyan); }
 .sd-filters button:last-of-type { color:#ffd18c; }
 .sd-filters button:last-of-type[aria-pressed=true] { background:#433327; }
-.sd-filters a { margin-left:auto; padding:6px; font:11px var(--font-mono); color:#a0b7ce; }
+.sd-filters a { margin-left:auto; padding:6px; font:11px var(--font-mono); color:#a0b7ce; white-space:nowrap; }
+.sd-filters:has(button:nth-of-type(4)) button { padding-inline:9px; }
 .sd-site[data-mine] .sd-site-name small { color:#ffd18c; }
 .sd-actions .sd-mine { color:#ffda99; background:#392b1c; border-color:#ffbb5859; }
 .sd-actions .sd-mine[data-running]::before { content:''; width:6px; height:6px; background:#85f7b7; border-radius:50%; }

@@ -89,7 +89,8 @@ import {
   vesselStep,
   vesselStops,
 } from './vessel-zoom';
-import { routeExtent } from './ship-tracks';
+import { flightLegs, routeExtent } from './ship-tracks';
+import { hullInSight, stationInSight } from './ship-company';
 import { capitalMarkers, DETAIL_BUDGET } from './capital-markers';
 import { harbour } from './harbour';
 import { dialHarbour } from './harbour-chart';
@@ -633,6 +634,9 @@ export function shipView(
     return { left: px('left'), top: px('top'), right: px('right'), bottom: px('bottom') };
   }
   let observed: ReturnType<typeof makeCapital> | undefined;
+  // The ship Aurora has closed with, at her true size and range.
+  let beside: ReturnType<typeof makeCapital> | undefined;
+  let sightFar = 100;
   scene.add(station.mesh, fleet.root);
   scene.add(grid);
   ship.scale.setScalar(1 / 360);
@@ -1104,6 +1108,22 @@ export function shipView(
       moveLens('transfer', distance, travel.visible('tactical') ? tacticalDistance : distance);
       wake();
     },
+    // Pull back until what she has come to rest beside, this far off, is in
+    // the frame with her. A chart shows it already, and so does a wider view.
+    frameCompany(km: number) {
+      if (!unifiedZoom() || !(km > 0) || (mode !== 'ship' && mode !== 'tactical')) return;
+      // The range ring is drawn at this radius: she lies well inside it.
+      const distance = km * 1.3;
+      if (mode === 'tactical' && input.requestedDistance >= distance) return;
+      fitEngagement = false;
+      held = undefined;
+      if (mode === 'tactical') input.zoomTo(distance);
+      else {
+        switchCamera('tactical', true, { distance, following: false });
+        changeCamera('tactical');
+      }
+      wake();
+    },
     fitRange(km: number) {
       if (mode === 'tactical') fitDistance(km);
     },
@@ -1230,6 +1250,11 @@ export function shipView(
       const berth = s.local;
       const dock = berth?.dock ?? 'arm-a';
       const mooring = berth && dockPose(berth.port, dock);
+      // What lies close by is there to be seen: the ship she keeps company
+      // with, and a station she stands off or passes with no berth at it.
+      const alone = unified && !battle && !observer && !watch && !layers.exercise && !layers.strike;
+      const company = alone ? hullInSight(s) : undefined;
+      const standoff = alone && !berth ? stationInSight(s) : null;
       // A battle, a drill and another ship's deck have the charts to themselves.
       const working =
         admiral && !battle && !observer && !watch && !layers.exercise && !layers.strike ? harbour(s) : undefined;
@@ -1251,13 +1276,16 @@ export function shipView(
       if (first) recenterShip();
       // Fit a course once, leaving manual zoom intact as the ship flies.
       // Tactical limits never depend on the length of an interplanetary leg.
-      const course = s.course ?? undefined;
+      // A flight of several legs is fitted whole, on its first leg, so the
+      // chart does not jump as she passes from one leg to the next.
+      const flown = flightLegs(s);
+      const course = flown[0];
       const center = localHost(s, layers.host);
       const changedCourse = fitted !== course;
       if (changedCourse || center !== orbitId) {
         fitted = course;
         orbitId = center;
-        const extent = course ? routeExtent(course, center) : 0;
+        const extent = Math.max(0, ...flown.map((leg) => routeExtent(leg, center)));
         routeKm = extent;
         orbitalScale = orbitScale(s, center, extent);
         points = [];
@@ -1634,6 +1662,7 @@ export function shipView(
       const shiftY = (locked || mooring?.angle ? 0 : 1 - proximity) * compose * Math.min(fh * 0.009, fw * 0.018);
       camera.zoom = 1;
       camera.near = watch || layers.exercise || layers.strike ? 0.001 : 0.02;
+      camera.far = sightFar;
       // The Admiral's scene shares the chart's centre. That is the middle of
       // the canvas until a command sheet moves the chart clear of itself.
       camera.setViewOffset(
@@ -1833,6 +1862,7 @@ export function shipView(
       }
       if (locked && !detail) {
         if (observer && observed) models.set(observed.root, fleetKey(observer.ship));
+        if (beside && company) models.set(beside.root, fleetKey(company.ship));
         if (ship.visible) {
           if (!battle || battle.game.flag.hp > 0) models.set(aurora.hull, 'flagship');
           if (engagement && combat) {
@@ -1900,29 +1930,36 @@ export function shipView(
       // docking arm in formation, then hand off to instrument contacts.
       let traffic = false;
       let harboured = false;
-      station.mesh.visible = !!berth && blend < 1 && !layers.strike;
-      if (berth && mooring && station.mesh.visible) {
-        station.show(berth.port, dock);
-        if (berth.range < 12 && !watch && !layers.exercise) traffic = station.advance(dt, reduced.matches);
+      // A station she stands off is drawn where it lies, about its own
+      // middle. At a berth it is drawn about the arm she is moored to.
+      const sited = berth ?? standoff;
+      station.mesh.visible = !!sited && blend < 1 && !layers.strike;
+      if (sited && station.mesh.visible) {
+        station.show(sited.port, dock);
+        if (sited.range < 12 && !watch && !layers.exercise) traffic = station.advance(dt, reduced.matches);
         station.sunlight.copy(origin).negate().transformDirection(camera.matrixWorldInverse);
-        station.mesh.quaternion.copy(berthing);
-        if (mooring.angle) station.mesh.rotateZ(Math.PI);
-        const metres = berth.range * 1000;
+        if (berth) station.mesh.quaternion.copy(berthing);
+        else {
+          const [x, y, z] = sited.tangent;
+          hullPose(Math.atan2(y, x), Math.atan2(z, Math.hypot(x, y)), station.mesh.quaternion);
+        }
+        if (mooring?.angle) station.mesh.rotateZ(Math.PI);
+        const metres = sited.range * 1000;
         const perspective = stationPerspective(metres);
         const scale =
           perspective.scale *
           (1 - blend) *
           (unified ? 1 : 1 - proximity * 0.48) *
-          (1 - smooth(Math.max(0, Math.min(1, (berth.range - 4) / 2996))));
+          (1 - smooth(Math.max(0, Math.min(1, (sited.range - 4) / 2996))));
         const unit = 1 / (360 * metresPerUnit);
         station.mesh.scale.setScalar(scale * unit);
         const position = station.mesh.position
-          .set(-mooring.x, -mooring.y, -mooring.z)
+          .set(-(mooring?.x ?? 0), -(mooring?.y ?? 0), -(mooring?.z ?? 0))
           .applyQuaternion(station.mesh.quaternion)
           .multiplyScalar(scale * unit);
         if (metres > 0) {
-          const direction = to.fromArray(berth.offset).normalize();
-          if (!flight?.ports && berth.range < 9) {
+          const direction = to.fromArray(sited.offset).normalize();
+          if (berth && !flight?.ports && berth.range < 9) {
             const normal = from.set(0, 1, 0).applyQuaternion(berthing);
             turn.setFromUnitVectors(normal, direction);
             direction
@@ -1931,7 +1968,7 @@ export function shipView(
           }
           position.addScaledVector(direction, perspective.gap * unit);
         }
-        if (boats && working && berth.range < 12) {
+        if (berth && mooring && boats && working && berth.range < 12) {
           // The station's frame at true scale, whatever the model is drawn at.
           boats.root.quaternion.copy(station.mesh.quaternion);
           boats.root.scale.setScalar(unit);
@@ -1958,6 +1995,29 @@ export function shipView(
         }
         station.mesh.position.multiplyScalar(framing?.scale ?? 1);
         station.mesh.scale.multiplyScalar(framing?.scale ?? 1);
+      }
+      // The ship beside her, in the frame the station is drawn in: metres
+      // from Aurora, her bow along her own track.
+      if (beside && (beside.root.name !== company?.ship.name || blend >= 1)) {
+        beside.dispose();
+        beside = undefined;
+      }
+      sightFar = 100;
+      if (company && blend < 1) {
+        if (!beside) {
+          beside = makeCapital(company.ship, dot);
+          scene.add(beside.root);
+        }
+        const { root, metresPerModelUnit } = beside;
+        const perMetre = sceneUnitsPerMetre * (framing?.scale ?? 1);
+        const [x, y, z] = company.tangent;
+        hullPose(Math.atan2(y, x), Math.atan2(z, Math.hypot(x, y)), root.quaternion);
+        root.position.fromArray(company.offset).multiplyScalar(1000 * perMetre).add(ship.position);
+        root.scale.setScalar(metresPerModelUnit * perMetre * (1 - blend));
+        if (beside.update('Hull', dt, reduced.matches)) wake();
+        // A large hull a long way off still has to be inside the view.
+        const reach = (company.range * 1000 + company.ship.span) * perMetre;
+        sightFar = Math.max(100, 1.5 * reach + camera.position.length());
       }
       fleet.update(
         local,
@@ -2388,6 +2448,7 @@ export function shipView(
       station.dispose();
       fleet.dispose();
       observed?.dispose();
+      beside?.dispose();
       jets.dispose();
       history.dispose();
       combat?.dispose();
