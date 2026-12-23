@@ -44,6 +44,7 @@ export type OrbitScale = { stations: number; system: number; limit: number };
 // The remaining travel spans interplanetary space without an extra camera.
 export function orbitReach(scale: OrbitScale, zoom: number) {
   const { stations, system, limit } = scale;
+  if (zoom < LOCAL_RING) return stations * zoom ** Math.log(system / stations);
   if (zoom <= LOCAL_SYSTEM) return stations * (system / stations) ** (zoom - LOCAL_RING);
   if (zoom <= NAV_WIDE) return system * 4 ** (zoom - LOCAL_SYSTEM);
   return 2 * system * (limit / (2 * system)) ** ((zoom - NAV_WIDE) / (NAV_LIMIT - NAV_WIDE));
@@ -57,12 +58,14 @@ export function orbitZoom(scale: OrbitScale, km: number) {
   return NAV_WIDE + (NAV_LIMIT - NAV_WIDE) * Math.min(1, Math.log(km / (2 * system)) / Math.log(limit / (2 * system)));
 }
 
-// Admiral closes on the followed ship inside the station ring. The orbit
-// ruler continues below its first stop on the same logarithmic scale.
+// Admiral closes on the followed ship inside the station ring. Below its
+// first stop the orbit ruler is a power of the range: it meets the ruler
+// above with the same slope and stays positive however close the chart
+// gets, so the camera's logarithmic easing is an even zoom all the way in.
 export function chartZoom(scale: OrbitScale, km: number) {
   const { stations, system } = scale;
   if (km >= stations) return orbitZoom(scale, km);
-  return LOCAL_RING + Math.log(km / stations) / Math.log(system / stations);
+  return (km / stations) ** (1 / Math.log(system / stations));
 }
 
 const levels = { ship: 0, cinematic: 0, tactical: 1, navigation: 2, solar: 3 };

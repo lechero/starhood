@@ -2,7 +2,8 @@ import { chartViewport, orbitRadius, type ChartFocus } from './chart-viewport';
 import { labelSlots } from './label-slots';
 import { fleetPositions, fleetKey, fleetFor } from './capitals';
 import { draftCourse, orderPlan } from './vessel-orders';
-import { drawSensorTags, drawSensors, sensorPicture } from './vessel-signature';
+import { drawSensors, sensorPicture, sensorTag } from './vessel-signature';
+import { commandable, rosterFor } from './vessel-roster';
 import { sensorFocus, sensorLayers } from '../lib/vessel/sensor-layers';
 import { fromBasis } from '../lib/astro/frames';
 import { AU_KM, TAU } from '../lib/astro/constants';
@@ -30,6 +31,8 @@ import { beltSite } from '../lib/flight/ship-belt';
 import { berthTrail, bodyTrack, circularTrack, hostPath } from './ship-tracks';
 
 type Point = { x: number; y: number };
+// The magnification at which chart markers stop growing: the Vicinity stop.
+const CLOSEUP_GROWTH = 9;
 
 export function localHost(s: DeckStatus, selection: string) {
   if (selection) return selection;
@@ -96,8 +99,9 @@ export function localFrame(
     const fix = orbitProjection(radius, Math.max(reach, scale.stations), scale.system, angle, polar)(offset);
     radius = follow.radius ?? orbitRadius(width, height, radius, fix, 0.84);
   }
-  // Closing on the ring opens room between the hulls. Let them grow into it.
-  const growth = closeup ** 0.4;
+  // Closing on the ring opens room between the hulls. Let them grow into it,
+  // as far as the nearest named close-up. Closer than that is open space.
+  const growth = Math.min(closeup, CLOSEUP_GROWTH) ** 0.4;
   const facilities = facilityPositions(s, ring);
   const outer = facilities.some(({ port }) => (port.slot ?? 0) >= 8);
   const ships = fleetPositions(s, ring).filter((p) => p.ship.hull !== follow?.hull);
@@ -184,11 +188,20 @@ export function localFrame(
     if (Math.abs(plane) < 0.06 * ringPixels ** 2) return;
     return Math.hypot(p.x * across.y - across.x * p.y, along.x * p.y - p.x * along.y) / Math.abs(plane);
   }
+  // The same point as a place: km from the centre of the world, in that plane.
+  function planeAt(p: Point) {
+    if (Math.abs(plane) < 0.06 * ringPixels ** 2) return;
+    const a = (p.x * across.y - across.x * p.y) / plane;
+    const b = (along.x * p.y - p.x * along.y) / plane;
+    return ring.slots[0].map((v, i) => a * v + b * ring.slots[2][i]) as Vec3;
+  }
   return {
     id,
     view,
     ring,
+    offset,
     orbitAt,
+    planeAt,
     resolved: (radius * ring.radius) / reach > 45,
     angle,
     polar,
@@ -257,7 +270,8 @@ export function drawLocal(
   const hits: MapHit[] = [];
   const mint = '#70ffcb',
     cyan = '#88e7ff',
-    amber = '#ffc078';
+    amber = '#ffc078',
+    hostileInk = '#ff8287';
   const labels: (Point & { w: number; h: number })[] = [
     ...overlays,
     { ...ship, w: size, h: size },
@@ -286,8 +300,17 @@ export function drawLocal(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const place = localAngles(ctx);
-  function label(p: Point, text: string, color: string, gap: number, key = text) {
-    const w = ctx.measureText(text).width + 10,
+  const tagFont = '600 9px ui-monospace,monospace';
+  // A tag rides in the name's own plate, so it can never cover a neighbour.
+  function label(p: Point, text: string, color: string, gap: number, key = text, tag?: { text: string; color: string }) {
+    let extra = 0;
+    if (tag) {
+      const font = ctx.font;
+      ctx.font = tagFont;
+      extra = ctx.measureText(tag.text).width + 9;
+      ctx.font = font;
+    }
+    const w = ctx.measureText(text).width + 10 + extra,
       h = small ? 15 : 19;
     const clamp = (n: number, bound: number) => Math.max(-bound, Math.min(bound, n));
     const outward = Math.hypot(p.x, p.y) < 1 ? -Math.PI / 2 : Math.atan2(p.y, p.x);
@@ -305,7 +328,17 @@ export function drawLocal(
       ctx.roundRect(x - w / 2, y - h / 2, w, h, 4);
       ctx.fill();
       ctx.fillStyle = color;
-      ctx.fillText(text, x, y);
+      ctx.fillText(text, x - extra / 2, y);
+      if (tag) {
+        const edge = x + w / 2 - extra;
+        const font = ctx.font;
+        ctx.font = tagFont;
+        ctx.fillStyle = tag.color;
+        ctx.fillText(tag.text, edge + extra / 2 - 0.5, y + 0.5);
+        ctx.font = font;
+        ctx.fillStyle = tag.color + '66';
+        ctx.fillRect(edge - 0.5, y - h / 2 + 4, 1, h - 8);
+      }
       return true;
     });
   }
@@ -317,36 +350,56 @@ export function drawLocal(
     const marks = new Map(fleet.map((p) => [p.ship.hull as string, { x: p.x, y: p.y, size: p.size }]));
     return { shown, marks, focus: sensorFocus(), picture: sensorPicture(s, ring) };
   })();
-  function markSensors(tags = false) {
+  function markSensors() {
     if (!sensors) return;
     ctx.save();
     ctx.globalAlpha = opacity * Math.max(layers.navigation, layers.tactical);
-    if (tags) drawSensorTags(ctx, sensors.picture, sensors.marks);
-    else {
-      const basis: [Vec3, Vec3] = [ring.slots[0], ring.slots[2]];
-      drawSensors(ctx, sensors.picture, sensors.shown, project, basis, sensors.marks, sensors.focus);
-    }
+    const basis: [Vec3, Vec3] = [ring.slots[0], ring.slots[2]];
+    drawSensors(ctx, sensors.picture, sensors.shown, project, basis, sensors.marks, sensors.focus);
     ctx.restore();
   }
+  const roster = new Map(rosterFor(id).map((vessel) => [vessel.id as string, vessel]));
+  const sighted = new Map(sensors?.picture.all.map((hull) => [hull.id, hull]));
   function markFleet() {
     // Shared names stay legible while either layer fades. The short
     // chevrons follow each ship's projected orbital tangent.
     ctx.save();
     const names = opacity * Math.max(layers.navigation, layers.tactical);
-    for (const p of fleet) {
-      if (!onChart(p, p.size * 0.6)) continue;
+    const shown = fleet.filter((p) => onChart(p, p.size * 0.6));
+    for (const p of shown) {
       ctx.globalAlpha = names;
       const key = fleetKey(p.ship);
       const color = '#' + p.ship.color.toString(16);
+      const vessel = roster.get(p.ship.hull);
       ctx.save();
       ctx.globalCompositeOperation = 'destination-out';
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size * 0.53, 0, TAU);
       ctx.fill();
       ctx.restore();
-      ctx.setLineDash([3, 5]);
+      // Whose she is, before her name is read: a whole ring under your flag,
+      // a broken one for anyone else and the corners of a diamond on a raider.
+      ctx.setLineDash(vessel && commandable(vessel) ? [] : [3, 5]);
       arc(p, p.size * 0.58, color + 'bc');
       ctx.setLineDash([]);
+      if (vessel?.authority === 'hostile') {
+        const corner = p.size * 0.58 + 5;
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const a = (i * TAU) / 4;
+          const x = p.x + Math.cos(a) * corner,
+            y = p.y + Math.sin(a) * corner;
+          for (const side of [-1, 1]) {
+            const along = a + Math.PI - (side * Math.PI) / 4;
+            ctx.moveTo(x + Math.cos(along) * 6, y + Math.sin(along) * 6);
+            ctx.lineTo(x, y);
+          }
+        }
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = hostileInk;
+        ctx.stroke();
+        ctx.lineWidth = 1;
+      }
       if (layers.independent && layers.tactical) {
         ctx.save();
         ctx.globalAlpha = opacity * layers.tactical;
@@ -364,11 +417,36 @@ export function drawLocal(
       }
       hits.push({ id: key, x: p.x, y: p.y, w: p.size, h: p.size });
       labels.push({ x: p.x, y: p.y, w: p.size, h: p.size });
+    }
+    // Names go on once every marker holds its place, so none lands on a
+    // neighbour: the ship in hand first, then your own, then the other side.
+    const hand = sensorFocus();
+    const rank = (hull: string) => {
+      const vessel = roster.get(hull);
+      return hull === hand ? 0 : vessel && commandable(vessel) ? 1 : vessel?.authority === 'hostile' ? 2 : 3;
+    };
+    ctx.globalAlpha = names;
+    for (const p of shown.toSorted((a, b) => rank(a.ship.hull) - rank(b.ship.hull) || a.km - b.km)) {
+      const hull = sighted.get(p.ship.hull);
+      const tag = hull && sensorTag(sensors!.picture, hull);
       const before = labels.length;
       // Up close the gaps are worth reading. Whole tens keep a running clock calm.
       const range = frame.closeup > 1.5 ? ' · ' + (Math.round(p.km / 10) * 10).toLocaleString('en-US') + ' km' : '';
-      label(p, p.ship.name + range, color, p.size * 0.61, p.ship.name);
-      if (labels.length > before) hits.push({ id: key, ...labels.at(-1)! });
+      label(p, p.ship.name + range, '#' + p.ship.color.toString(16), p.size * 0.61, p.ship.name, tag);
+      if (labels.length > before) hits.push({ id: fleetKey(p.ship), ...labels.at(-1)! });
+      else if (tag) {
+        // No room for her name: a pip on her marker still says how she is held.
+        const inward = Math.hypot(p.x, p.y) < 1 ? Math.PI / 2 : Math.atan2(-p.y, -p.x);
+        const at = { x: p.x + Math.cos(inward) * p.size * 0.58, y: p.y + Math.sin(inward) * p.size * 0.58 };
+        ctx.beginPath();
+        ctx.arc(at.x, at.y, 5, 0, TAU);
+        ctx.fillStyle = '#041120';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(at.x, at.y, 3, 0, TAU);
+        ctx.fillStyle = tag.color;
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -413,7 +491,6 @@ export function drawLocal(
     if (resolved) {
       markSensors();
       markFleet();
-      markSensors(true);
       markDraft();
     }
     ctx.restore();
@@ -683,7 +760,6 @@ export function drawLocal(
     // Reserve room for the neighboring world's off-screen pointer.
     if (neighbour && !neighbour.visible) labels.push({ ...edge(neighbour, 14), w: 16, h: 16 });
     markFleet();
-    markSensors(true);
     markDraft();
     if (arrival && layers.tracks) {
       ctx.save();

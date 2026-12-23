@@ -41,22 +41,28 @@ export function admiralRange(span: number) {
   return span.toLocaleString('en-US', { maximumFractionDigits: span < 10 ? 2 : span <= 32 ? 1 : 0 }) + ' km';
 }
 
+// Between the flight scene's last range and the chart's first close-up there
+// is open space around the ship. It is crossed at the pace of the theater.
+const SEAM_STEP = 1.32;
+
 // Keep preset indices stable for the menu and Smart zoom. The ruler gives
 // each gap enough ticks to bound the change in scale, including when a
 // moving engagement or a different planet changes the available presets.
-function subdivisions(start: number, end: number, closeup = false) {
+function subdivisions(start: number, end: number, closeup = false, seam = false) {
   // Past the sector the hulls are a few pixels long. Take that decade in
   // larger steps than the formation, where every notch changes the framing.
   // Closing on the ring moves every marker, so those notches stay small too.
-  const ratio = closeup
-    ? 1.2
-    : start < ADMIRAL_SECTOR
-      ? 1.18
-      : start < ADMIRAL_THEATER
-        ? 1.32
-        : start >= SOLAR_MIN
-          ? 1.25
-          : 1.5;
+  const ratio = seam
+    ? SEAM_STEP
+    : closeup
+      ? 1.2
+      : start < ADMIRAL_SECTOR
+        ? 1.18
+        : start < ADMIRAL_THEATER
+          ? 1.32
+          : start >= SOLAR_MIN
+            ? 1.25
+            : 1.5;
   return Math.max(3, Math.ceil(Math.log(end / start) / Math.log(ratio)));
 }
 
@@ -67,13 +73,21 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
     zone === 'ship' ? (nearKm / (span * SHIP_MAX)).toFixed(2) + '×' : admiralRange(span);
   const levels: Preset[] = [];
   const spans: number[] = [];
+  // Set once the flight scene's stops are known: true where the chart can
+  // take over at the very range the flight scene ends on.
+  let seamless = false;
   function add(name: string, zone: Zone, span: number) {
     const previous = levels.at(-1);
     // The last physical battle range and the first chart are adjacent.
-    // CameraTravel handles the handoff, with no empty sensor views in between.
+    // Around a ring the chart closes all the way in to that range, so the
+    // ruler runs on through the handoff and only the ink changes there.
+    // Anywhere else CameraTravel crosses it in one tick, with no empty
+    // sensor views in between.
     const handoff = previous?.zone === 'tactical' && zone !== 'tactical';
     const closeup = zone === 'navigation' && span <= orbit.stations;
-    const tick = previous ? previous.tick + (handoff ? 1 : subdivisions(spans.at(-1)!, span, closeup)) : 0;
+    const tick = previous
+      ? previous.tick + (handoff && !seamless ? 1 : subdivisions(spans.at(-1)!, span, closeup, handoff))
+      : 0;
     levels.push({ name, zone, range: rangeText(zone, span), tick });
     spans.push(span);
   }
@@ -104,6 +118,7 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
   ] as const)
     if (span * 1.5 <= charts[0][2]) add(name, 'tactical', span);
   const edge = levels.length - 1;
+  seamless = hostDistance <= orbit.stations && spans[edge] < charts[0][2];
   for (const chart of charts) add(...chart);
 
   function nextFit(position: number) {
@@ -126,24 +141,27 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
     const match = levels[position];
     // The range panel can frame an equipment ring between two stops, or
     // show it at a distance normally occupied by a planetary chart.
-    if (match?.zone === zone && (zone !== 'tactical' || span <= spans[edge] + 1e-6))
-      return { levels, position, current: match };
+    const beyond = zone === 'tactical' && span > spans[edge] + 1e-6;
+    if (match?.zone === zone && !beyond) return { levels, position, current: match };
+    // Between two stops the ruler keeps the name of the nearer one in the
+    // same instrument, so every notch says where it is and how far out.
+    const band = (fallback: string) =>
+      levels.reduce<{ name: string; gap: number } | undefined>((best, level, i) => {
+        const gap = Math.abs(i - position);
+        return level.zone === zone && (!best || gap < best.gap) ? { name: level.name, gap } : best;
+      }, undefined)?.name ?? fallback;
     const name =
       zone === 'tactical'
-        ? (rings.find((r) => r.km === span)?.short ?? 'Tactical')
-        : zone === 'ship'
-          ? 'Ship'
-          : zone === 'solar'
-            ? 'Solar'
-            : mode === 'transfer'
-              ? 'Transfer'
-              : 'Orbit';
+        ? (rings.find((r) => r.km === span)?.short ?? (beyond ? 'Tactical' : band('Tactical')))
+        : mode === 'transfer'
+          ? 'Transfer'
+          : band(zone === 'ship' ? 'Ship' : zone === 'solar' ? 'Solar' : 'Orbit');
     return { levels, position, current: { name, zone, range: rangeText(zone, span) } };
   }
   // The orbit ruler's reading at the closest chart, for the camera's limit.
-  const chartNear = chartZoom(orbit, Math.min(orbit.stations, charts[0][2]));
+  const chartNear = chartZoom(orbit, seamless ? spans[edge] : Math.min(orbit.stations, charts[0][2]));
   function lens(position: number, distanceToHost: number) {
-    const stop = position > edge && position < edge + 1 ? Math.round(position) : position;
+    const stop = !seamless && position > edge && position < edge + 1 ? Math.round(position) : position;
     const span = distanceAt(spans, stop);
     if (span < nearKm) return { mode: 'ship', distance: (span * SHIP_MAX) / nearKm, following: false } as const;
     if (span >= SOLAR_MIN) return { mode: 'solar', distance: span, following: false } as const;
@@ -159,7 +177,7 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
   function needsUpdate(distance: number, battleKm: number) {
     return engagementKm !== battleKm || boundaries.some((km) => hostDistance <= km !== distance <= km);
   }
-  return { levels, nearKm, chartNear, read, lens, needsUpdate, nextFit };
+  return { levels, nearKm, chartNear, edge, seamless, read, lens, needsUpdate, nextFit };
 }
 
 // True while the orbital chart is drawn closer than its station fit.

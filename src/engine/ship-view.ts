@@ -76,7 +76,7 @@ import { FleetPlot } from './fleet-plot';
 import { AdmiralMap } from './admiral-map';
 import { admiralPicker, pickModel } from './admiral-pick';
 import { ADMIRAL_FORMATION, ADMIRAL_SECTOR, admiralRange, admiralZoom, stepAdmiral } from './admiral-zoom';
-import { flagshipMark, fleetBearings, orbitalRanges } from './admiral-mark';
+import { flagshipMark, fleetBearings, orbitalRanges, rangeProbe, rangeScale } from './admiral-mark';
 import { battlePlacement, drawBattleChart } from './vessel-battle-chart';
 import { ramp } from './aurora/flight-physics';
 import { vesselTrack } from './vessel-track';
@@ -429,11 +429,15 @@ export function shipView(
         const target = stepAdmiral(reading, delta, discrete);
         if (!discrete && !fresh && Math.sign(delta) === chartDirection && performance.now() < chartHoldUntil) return;
         // Let a trackpad settle on either side of the battle-to-chart handoff.
+        // Where the ruler runs through it, only the crossing itself is held.
         const level = reading.levels[target];
+        const { edge, seamless } = scaleFits;
         if (
           !discrete &&
-          ((level && level.zone !== 'tactical' && reading.levels[target - 1]?.zone === 'tactical') ||
-            (level?.zone === 'tactical' && reading.levels[target + 1]?.zone !== 'tactical'))
+          (seamless
+            ? reading.position > edge !== target > edge
+            : (level && level.zone !== 'tactical' && reading.levels[target - 1]?.zone === 'tactical') ||
+              (level?.zone === 'tactical' && reading.levels[target + 1]?.zone !== 'tactical'))
         ) {
           chartDirection = Math.sign(delta);
           chartHoldUntil = performance.now() + 380;
@@ -911,7 +915,19 @@ export function shipView(
     const inward = zoomRange(mode).near;
     if (inward && inward !== 'board') changeCamera(inward);
   }
+  // Where the mouse rests on the Admiral's chart, from the middle of the scope.
+  let probe: { x: number; y: number } | undefined;
   function hover(event: PointerEvent) {
+    if (admiral && event.pointerType === 'mouse') {
+      const box = scope.getBoundingClientRect();
+      const x = event.clientX - box.left - box.width / 2,
+        y = event.clientY - box.top - box.height / 2;
+      const on = !event.buttons && Math.abs(x) < box.width / 2 && Math.abs(y) < box.height / 2;
+      if (on || probe) {
+        probe = on ? { x, y } : undefined;
+        if (aimFrame) wake();
+      }
+    }
     canvas.style.cursor = orders?.armed || (aimArmed && aimFrame)
       ? 'crosshair'
       : !event.buttons && hitAt(event)
@@ -928,6 +944,9 @@ export function shipView(
   }
   function stopEdge() {
     map?.edge();
+    if (!probe) return;
+    probe = undefined;
+    wake();
   }
   if (map || aimChart) canvas.addEventListener('contextmenu', command);
   if (map) {
@@ -2071,8 +2090,13 @@ export function shipView(
           hits = local.view.paint(ctx, overlays, (blocked) => {
             ctx.globalAlpha = localAlpha * ink.tactical;
             if (admiral && tacticalInk) orbitalRanges(ctx, local, s);
+            // The Admiral reads open space by its ranges: with the tactical
+            // ink, and in any close-up, where little else gives the scale.
+            const scale = admiral && !battle ? Math.max(ink.tactical, local.closeup > 1 ? ink.navigation : 0) : 0;
+            ctx.globalAlpha = localAlpha * scale;
+            if (scale > 0 && local.resolved) blocked.push(...rangeScale(ctx, local, blocked));
             ctx.globalAlpha = localAlpha;
-            return drawLocal(
+            const marks = drawLocal(
               ctx,
               local,
               s,
@@ -2087,6 +2111,12 @@ export function shipView(
               },
               blocked,
             );
+            if (probe && admiral && tacticalInk && !battle && local.resolved && localAlpha > 0.6) {
+              const { centre } = local.view;
+              ctx.globalAlpha = localAlpha * ink.tactical;
+              rangeProbe(ctx, local, { x: probe.x + centre.x, y: probe.y + centre.y });
+            }
+            return marks;
           });
         }
         if (solarAlpha > 0 && solar && navigationInk) {

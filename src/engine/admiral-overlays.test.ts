@@ -3,17 +3,21 @@ import { J2000 } from '../lib/astro/constants';
 import { PD_RANGE } from '../lib/flight/defense';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { livingSol } from '../lib/world/system';
-import { flagshipMark, fleetBearings } from './admiral-mark';
+import { norm } from '../lib/flight/navigation';
+import { subtract } from '../lib/flight/propagator';
+import { closeSensorLayers, showSensorLayer } from '../lib/vessel/sensor-layers';
+import { flagshipMark, fleetBearings, rangeProbe, rangeScale } from './admiral-mark';
 import { capitals, fleetKey } from './capitals';
 import { fleetObserver } from './fleet-observer';
 import { Navigation } from './guidance';
-import { drawLocal, localFrame } from './ship-local';
+import { drawLocal, localFrame, orbitScale } from './ship-local';
 import { drawProximity } from './ship-navigation';
 import { OrbitalPorts } from './ship-ports';
 import { mapHit } from './ship-rendezvous';
 import { drawSolar, solarFrame } from './ship-solar';
 import { drawRangeScope, tacticalContacts, tacticalProjection } from './ship-tactical';
-import { SOLAR_FIT } from './ship-zoom';
+import { SOLAR_FIT, chartZoom } from './ship-zoom';
+import { commandable, rosterFor } from './vessel-roster';
 
 function follow() {
   const sim = new FlightSimulation(livingSol, 'earth', J2000);
@@ -229,4 +233,126 @@ it('retains pickable bearings for local contacts beyond the resolved station rin
   expect(hits.some((h) => h.id === fleetKey(ship))).toBe(false);
   const label = hits.find((h) => h.id.startsWith('fleet/') && h.w > 16)!;
   expect(mapHit(hits, label.x, label.y)?.id).toBe(label.id);
+});
+
+it('rings the followed ship with round ranges that grow with the zoom and keep clear of every marker', () => {
+  const { ship, status } = follow();
+  const scale = orbitScale(status, 'earth');
+  const drawn = (km: number) => {
+    const frame = localFrame(status, 1200, 680, chartZoom(scale, km), dial.angle, 'earth', dial.polar, scale, ship);
+    const { ctx, labels } = scope();
+    const boxes = rangeScale(ctx, frame, []);
+    return { frame, boxes, labels };
+  };
+  const seen = new Set<string>();
+  for (const km of [660, 1410, 3013, scale.stations / 3, scale.stations]) {
+    const { frame, boxes, labels } = drawn(km);
+    expect(boxes.length, km + ' km').toBeGreaterThanOrEqual(2);
+    expect(labels.size).toBe(boxes.length);
+    for (const [text, alpha] of labels) {
+      seen.add(text);
+      // 1, 2 or 5 of a decade, far enough out to clear her own marker.
+      expect(text).toMatch(/^[125](0|,0{3})* km$/);
+      const range = Number(text.replace(/[^\d]/g, ''));
+      expect((range * frame.radius) / frame.reach).toBeGreaterThan(frame.size * 0.66 + 12);
+      expect(alpha).toBeGreaterThanOrEqual(0.5);
+    }
+    for (const box of boxes) {
+      for (const p of frame.fleet)
+        expect(Math.abs(box.x - p.x) < (box.w + p.size) / 2 && Math.abs(box.y - p.y) < (box.h + p.size) / 2).toBe(false);
+      expect(Math.abs(box.x - frame.view.centre.x)).toBeLessThan(600);
+      expect(Math.abs(box.y - frame.view.centre.y)).toBeLessThan(340);
+    }
+  }
+  // Closing in trades far rings for near ones, so every notch reads a distance.
+  expect(seen.has('500 km')).toBe(true);
+  expect(seen.has('20,000 km')).toBe(true);
+  expect([...drawn(660).labels.keys()]).not.toContain('20,000 km');
+  // A figure gives way to whatever already holds its place.
+  const { frame } = drawn(scale.stations);
+  const open = rangeScale(scope().ctx, frame, []);
+  const held = rangeScale(scope().ctx, frame, [{ ...open[0], w: 60, h: 30 }]);
+  expect(held.some((box) => box.x === open[0].x && box.y === open[0].y)).toBe(false);
+  // The interplanetary chart is not measured from her.
+  const wide = localFrame(status, 1200, 680, 3, dial.angle, 'earth', dial.polar, scale, ship);
+  expect(rangeScale(scope().ctx, wide, [])).toEqual([]);
+});
+
+it('reads range and bearing from the followed ship to a hull, a station or a point of open space', () => {
+  const { ship, status } = follow();
+  const frame = localFrame(status, 1200, 680, 1, dial.angle, 'earth', dial.polar, undefined, ship);
+  const { ctx, labels } = scope();
+  const apart = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y);
+  const own = frame.ship;
+  const contact = frame.fleet.find((p) => apart(p, own) > 80)!;
+  const onHull = rangeProbe(ctx, frame, { x: contact.x + 3, y: contact.y - 2 })!;
+  expect(onHull.target).toBe(contact.ship.name);
+  expect(onHull.km).toBeCloseTo(contact.km, 6);
+  expect(onHull.text).toMatch(/^[\d,]+ km {2}\d{3}°$/);
+  expect(labels.has(onHull.text)).toBe(true);
+  const ports = frame.facilities.map((site) => ({ ...frame.project(site.offset), site }));
+  const port = ports.find((p) => apart(p, own) > 80 && frame.fleet.every((hull) => apart(hull, p) > hull.size))!;
+  const onPort = rangeProbe(ctx, frame, port)!;
+  expect(onPort.target).toBe(port.site.port.name);
+  expect(onPort.km).toBeCloseTo(norm(subtract(port.site.offset, frame.offset)), 6);
+  // Open space is read in the plane the fleet circles in.
+  const [along, across] = [frame.ring.slots[0], frame.ring.slots[2]];
+  const places = [1.5, 2.3].flatMap((radii) =>
+    [0.4, 1.3, 2.2, 3.1, 4, 4.9, 5.8].map(
+      (turn) => along.map((x, i) => radii * (x * Math.cos(turn) + across[i] * Math.sin(turn))) as typeof along,
+    ),
+  );
+  const place = places.find((at) => {
+    const p = frame.project(at);
+    return apart(p, own) > 80 && frame.fleet.every((hull) => apart(hull, p) > hull.size) && ports.every((q) => apart(q, p) > 24);
+  })!;
+  const onSpace = rangeProbe(ctx, frame, frame.project(place))!;
+  expect(onSpace.target).toBeUndefined();
+  expect(onSpace.km).toBeCloseTo(norm(subtract(place, frame.offset)), 4);
+  for (let i = 0; i < 3; i++) expect(frame.planeAt(frame.project(place))![i]).toBeCloseTo(place[i], 4);
+  // Her own marker has no range to read.
+  expect(rangeProbe(ctx, frame, own)).toBeUndefined();
+});
+
+it('writes each sensor tag in its hull’s own name plate and none without the layers', () => {
+  const { ship, status } = follow();
+  const frame = localFrame(status, 1200, 680, 1, dial.angle, 'earth', dial.polar, undefined, ship);
+  const tags = ['IR', 'SIG', 'RADAR', 'NO TRACK', 'HELD · IR', 'HELD · SIG', 'HELD · RADAR'];
+  const draw = () => {
+    const { ctx, labels } = scope();
+    const hits = frame.view.paint(ctx, [], (blocked) =>
+      drawLocal(ctx, frame, status, { ...options, tactical: 1, navigation: 1 }, blocked),
+    );
+    return { hits, texts: [...labels.keys()] };
+  };
+  const plain = draw();
+  expect(plain.texts.filter((text) => tags.includes(text))).toEqual([]);
+  showSensorLayer('heat', true);
+  showSensorLayer('signals', true);
+  try {
+    const { hits, texts } = draw();
+    const written = texts.filter((text) => tags.includes(text));
+    expect(written.length).toBeGreaterThan(0);
+    // A name plate is a second, wider pick target on its hull. A tag only
+    // ever rides in one, so there are no more kinds of tag than plates.
+    const plates = frame.fleet.filter((p) => hits.filter((hit) => hit.id === fleetKey(p.ship)).length > 1);
+    expect(plates.length).toBeGreaterThan(0);
+    expect(written.length).toBeLessThanOrEqual(plates.length);
+    // Names take their places in order of who matters: every marker first,
+    // then the plates of your own ships, the other side's and the rest.
+    const roster = new Map(rosterFor('earth').map((vessel) => [vessel.id as string, vessel]));
+    const rank = (hull: string) => {
+      const vessel = roster.get(hull)!;
+      return commandable(vessel) ? 1 : vessel.authority === 'hostile' ? 2 : 3;
+    };
+    const marked = new Set<string>();
+    const order: number[] = [];
+    for (const hit of hits.filter((one) => one.id.startsWith('fleet/')))
+      if (marked.has(hit.id)) order.push(rank(hit.id.slice(6)));
+      else marked.add(hit.id);
+    expect(order).toEqual(order.toSorted((a, b) => a - b));
+    expect(new Set(order).size).toBeGreaterThan(1);
+  } finally {
+    closeSensorLayers();
+  }
 });
