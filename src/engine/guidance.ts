@@ -78,7 +78,7 @@ export class Navigation {
 
   append() {
     const stop = this.sim.route.at(-1);
-    if (!stop || stop.course.intercept || this.sim.phase === 'arrived' || this.planning) return;
+    if (!stop || stop.course.intercept || stop.course.passage || this.sim.phase === 'arrived' || this.planning) return;
     this.stop = stop;
     this.plan(stop.course.target === 'earth' ? 'moon' : 'earth', stop.course.drive, stop.course.longCoast);
   }
@@ -274,6 +274,8 @@ export class Navigation {
             ? [...this.sim.route.slice(0, -1), this.stop, ...(course ? [{ course, refuel: false }] : [])]
             : this.sim.route,
       legIndex: this.stop ? this.sim.route.length : this.sim.legIndex,
+      // The ship she flew to and now holds station on, clear of every berth.
+      keeping: (!this.sim.course && this.sim.route.at(-1)?.course.passage) || null,
       paused,
       rate,
       burn,

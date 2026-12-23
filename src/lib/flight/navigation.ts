@@ -71,6 +71,8 @@ export interface Course {
   slot: number;
   longitude: number;
   peakSpeed: number;
+  /** A flight between two orbits of one world, and what it flies to: its chart key and its name. */
+  passage?: { to: string; name: string };
   intercept?: {
     number: number;
     separation: number;

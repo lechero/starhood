@@ -26,8 +26,10 @@ export function berthState(
   hostPosition: Vec3,
   hostVelocity: Vec3,
 ) {
-  // The pre-burn waypoints already follow this berth through any wait.
-  if (id === c.origin && elapsed <= c.departure) return sampleCourse(c, elapsed);
+  // The pre-burn waypoints already follow this berth through any wait. A
+  // passage leaves and arrives round one world, so the world alone does not
+  // say which berth is meant: the one she is bound for is not the one she waits at.
+  if (id === c.origin && elapsed <= c.departure && !(c.passage && slot === c.slot)) return sampleCourse(c, elapsed);
   const contact = id === c.origin ? c.ports?.release : c.ports?.capture;
   if (
     contact &&

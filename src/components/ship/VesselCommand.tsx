@@ -1,7 +1,8 @@
 import { Title } from '@solidjs/meta';
 import { For, Show, createEffect, createMemo, createSignal, flush, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { fleetPositions, type Capital } from '~/engine/capitals';
+import { fleetKey, fleetPositions, type Capital } from '~/engine/capitals';
+import type { PassageQuote } from '~/engine/ship-session';
 import type { DeckStatus } from '~/engine/ship-ports';
 import {
   aurora,
@@ -90,7 +91,8 @@ export interface VesselDeck {
   status: () => DeckStatus;
   followed: () => Capital | undefined;
   follow: (ship: Capital) => void;
-  flagship: () => void;
+  // Take Aurora in hand. `close` frames her up close, which is the default.
+  flagship: (close?: boolean) => void;
   inspect: (ship: Capital) => void;
   // Aurora's own lines: where she is, what she is doing, her instruments.
   station: () => string;
@@ -116,6 +118,10 @@ export interface VesselDeck {
   armAim?: (on: boolean) => void;
   // Draw the charts again without touching the flight.
   repaint?: () => void;
+  // Aurora's own flight to a ship or a station of the world she circles, by
+  // its chart key: what it would take now, and the order to fly it. `fly`
+  // answers with why not, or with nothing once she is away.
+  passage?: { quote: (to: string) => PassageQuote; fly: (to: string) => string | undefined };
 }
 
 const glyphs: Record<StationKey, GlyphName> = {
@@ -1128,6 +1134,47 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
       if (!helm) point(false);
     },
   );
+  // Where the commander would send Aurora herself: a ship or a station of
+  // the ring, by its chart key. Her Helm quotes the flight and flies it.
+  const [bound, setBound] = createSignal<string>();
+  const [passage, setPassage] = createSignal<PassageQuote>();
+  // The quote is for a flight that leaves now, and solving it is real work.
+  // It is asked when she is pointed somewhere, and again as the clock runs,
+  // never as a part of drawing the column.
+  const sound = (to: string) => setPassage(props.deck.passage?.quote(to));
+  createEffect(
+    () => bound(),
+    (to) => {
+      if (!to) return;
+      const timer = setInterval(() => sound(to), 5000);
+      return () => clearInterval(timer);
+    },
+  );
+  function send(to: string) {
+    setBound(to);
+    sound(to);
+    setListing(false);
+    // Taking her in hand shows her up close. The flight is judged on the
+    // chart, so a chart that is open stays as it is.
+    if (selected().authority !== 'flagship') props.deck.flagship(!props.deck.charting());
+    setStation('helm');
+  }
+  function belay() {
+    setBound(undefined);
+    setPassage(undefined);
+  }
+  function fly() {
+    const to = bound();
+    if (!to || !props.deck.passage) return;
+    const refused = props.deck.passage.fly(to);
+    if (refused) {
+      sound(to);
+      return tell(refused);
+    }
+    const name = passage()?.name;
+    belay();
+    tell('Aurora is away' + (name ? ' to ' + name : ''));
+  }
   const tell = (text: string) => {
     const notice: Notice = { id: ++noticeCount, hull: selected().id, text, keep: true, roster: true };
     setNotices((list) => [...list.filter((item) => !item.roster), notice].slice(-noticeRoom));
@@ -1139,6 +1186,11 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
   function take(aim: ChartAim) {
     setAiming(false);
     const here = selected();
+    // Aurora flies herself: to a ship or a station, on her own drive.
+    if (here.authority === 'flagship' && props.deck.passage) {
+      if (aim.id && /^(fleet|station)\//.test(aim.id)) return send(aim.id);
+      return tell('Point at a ship or a station for Aurora to fly to');
+    }
     if (!commandable(here))
       return tell(
         here.authority === 'flagship'
@@ -1229,6 +1281,19 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
         <p class="vc-doing" data-phase={phaseOf(selected())}>
           <small>Order</small> {doing(selected())}
         </p>
+        <Show when={props.deck.passage && selected().capital}>
+          {(ship) => (
+            <button
+              class="vc-order vc-send"
+              title={'Aurora flies to ' + selected().name + ' on her own drive and keeps company astern of her'}
+              onClick={() => send(fleetKey(ship()))}
+            >
+              <Glyph name="rocket" size={15} />
+              <span>Fly Aurora to her</span>
+              <em>{s().passage?.to === fleetKey(ship()) ? (s().passage!.state === 'keeping' ? 'In company' : 'Under way') : 'Quote'}</em>
+            </button>
+          )}
+        </Show>
         <div class="vc-readings">
           <For each={readings()} keyed={false}>
             {(reading) => (
@@ -1294,7 +1359,11 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
       <Show when={aiming()}>
         <button class="vc-aiming" title="Stop pointing (Esc)" onClick={() => point(false)}>
           <Glyph name="focus" size={15} />
-          <span>Tap a ship or a station to meet, or open space for an orbit</span>
+          <span>
+            {selected().authority === 'flagship'
+              ? 'Tap a ship or a station for Aurora to fly to'
+              : 'Tap a ship or a station to meet, or open space for an orbit'}
+          </span>
           <em>Cancel</em>
         </button>
       </Show>
@@ -1351,6 +1420,9 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
             <p class="vc-board-hint">
               Right-click the chart to order {selected().name}: a ship or a station to meet, open space for an orbit.
             </p>
+          </Show>
+          <Show when={props.deck.charting() && selected().authority === 'flagship' && props.deck.passage}>
+            <p class="vc-board-hint">Right-click a ship or a station on the chart to fly Aurora there.</p>
           </Show>
         </div>
       </Show>
@@ -1517,6 +1589,54 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
                 </>
               }
             >
+              <Show when={selected().authority === 'flagship' && open().key === 'helm' && passage()}>
+                {(quote) => (
+                  <div class="vc-picture vc-passage" role="group" aria-label={'Fly to ' + (quote().name ?? 'the contact')}>
+                    <small>Fly to · {quote().name ?? 'the contact'}</small>
+                    <Show
+                      when={quote().ok && (quote() as PassageQuote & { ok: true })}
+                      fallback={<p class="vc-refused">{(quote() as { reason: string }).reason}.</p>}
+                    >
+                      {(flight) => (
+                        <dl class="vc-quote">
+                          <dt>Burn</dt>
+                          <dd>
+                            {flight().wait < 1 ? 'Now' : 'In ' + span(flight().wait)}
+                            <Show when={flight().wait >= 1}>
+                              <em>{ring().host.name} is in the way until then</em>
+                            </Show>
+                            <Show when={flight().legs.length > 1}>
+                              <em>
+                                {flight().legs.length} legs round {ring().host.name}
+                              </em>
+                            </Show>
+                          </dd>
+                          <dt>Burns</dt>
+                          <dd>
+                            {metres(flight().deltaV)}
+                            <em>
+                              {km(flight().fuel)} kg of fuel · up to {flight().legs[0].drive} G
+                            </em>
+                          </dd>
+                          <dt>There</dt>
+                          <dd>
+                            In {span(flight().seconds)} <em>{clock(now() + flight().seconds)}</em>
+                          </dd>
+                        </dl>
+                      )}
+                    </Show>
+                    <button class="vc-commit" disabled={!quote().ok} onClick={fly}>
+                      {quote().ok ? 'Fly to ' + quote().name : 'No flight'}
+                      <Glyph name="right" size={16} />
+                    </button>
+                    <button class="vc-order" onClick={belay}>
+                      <Glyph name="close" size={15} />
+                      <span>Put the flight away</span>
+                      <em>Belay</em>
+                    </button>
+                  </div>
+                )}
+              </Show>
               <Show when={selected().authority === 'flagship'}>
                 <For each={props.deck.orders(open().key)} keyed={false}>
                   {(order) => (

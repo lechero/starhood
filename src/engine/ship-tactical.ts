@@ -679,8 +679,11 @@ export function drawRangeScope(
   ctx.globalAlpha = navigation;
   if (future && future.r <= r && future.r > dial.inner) {
     obstacles.push({ x: future.x, y: future.y, w: 24, h: 24 });
-    const port = s.course && orbitalPort(s.course.target, s.course.slot);
-    const title = port ? (small ? port.name : 'Arrival · ' + port.name) : 'Arrival';
+    // A passage to a ship ends at no berth: on her, or on a turn on the way.
+    const c = s.course;
+    const stop = c?.intercept && c.passage ? (s.legIndex < s.route.length - 1 ? 'Turn' : c.passage.name) : undefined;
+    const port = c && !stop ? orbitalPort(c.target, c.slot) : undefined;
+    const title = stop ?? (port ? (small ? port.name : 'Arrival · ' + port.name) : 'Arrival');
     if (!labelAt(title, future, small ? 23 : 28, '#ffce88')) labelAt('Arrival', future, 23, '#ffce88');
   }
   // Paint markers back to front so a farther object cannot cover the target.
