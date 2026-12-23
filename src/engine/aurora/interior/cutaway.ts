@@ -184,7 +184,8 @@ export const wingFold = sides.map((s) =>
 // One folded airframe drawn on every stand that keeps its fighter.
 export function parkedWing(material: Material) {
   const root = new Group();
-  const parts = eagleParts();
+  // Forty stands of one airframe: built coarser than the craft that fly.
+  const parts = eagleParts(0.45);
   const count = parking('eagle').parked.length;
   const marks = new Mesh(standMarkings('eagle'), material);
   const body = new InstancedMesh(parts.bodies.eagle, material, count),

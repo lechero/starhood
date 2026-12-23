@@ -1,8 +1,10 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import { HullBuilder, ice, red, white } from './aurora/mesh';
 import { sides } from './aurora/shell';
+import { block as fitting, spin, wing as foil, type Rib } from './aurora/surfaces';
 import { jungFighter, type Corner } from './canon-craft';
 import { fighterGuns, gunLength } from './fleet-arsenal';
+import { ease, fillet, stops } from './jung/kit';
 
 // The Jung fighter from the author's five-view sheet. Positions are typed in
 // thousandths of the length, as measured in canon-craft.ts: station from the
@@ -23,6 +25,7 @@ const ash = 0x858a92,
   ember = 0xff6a2a,
   belt = -12;
 
+type P2 = [y: number, z: number];
 // Station, half width, top and bottom, then the offset from the centreline,
 // the half width of the flat deck, the height of the shoulder, the half width
 // of the flat keel and the height of the bilge.
@@ -37,109 +40,213 @@ type Knot = [
   keel?: number,
   bilge?: number,
 ];
-function outline([s, half, top, bottom, y = 0, deck, shoulder, keel, bilge]: Knot) {
+const fill = ([s, half, top, bottom, y = 0, deck, shoulder, keel, bilge]: Knot) => {
   const quarter = 0.25 * (top - bottom);
-  return {
+  return [
     s,
-    y,
     half,
     top,
     bottom,
-    deck: deck ?? 0.6 * half,
-    shoulder: shoulder ?? top - quarter,
-    keel: keel ?? 0.6 * half,
-    bilge: bilge ?? bottom + quarter,
+    y,
+    deck ?? 0.6 * half,
+    shoulder ?? top - quarter,
+    keel ?? 0.6 * half,
+    bilge ?? bottom + quarter,
+  ];
+};
+
+// Cells round each corner of a section.
+const K = 3;
+const between = (a: P2, b: P2, t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+// A corner drawn as a curve that leaves one edge and joins the next, taking
+// the given share of each.
+const turn = (a: P2, p: P2, c: P2, before: number, after: number): P2[] => {
+  const start = between(p, a, before),
+    end = between(p, c, after);
+  return Array.from({ length: K + 1 }, (_, i) => {
+    const t = i / K;
+    return between(between(start, p, t), between(p, end, t), t);
+  });
+};
+// Plating as drawn: flat keel, bilge, upright side, chamfered shoulder and
+// flat deck, with every corner turned. The flats still touch the measured
+// width, crown and keel. The side carries a point at the split, where the
+// belly paint ends. The ring starts on the keel and runs up the port side.
+function section(k: number[], split: number | undefined, soft: number): P2[] {
+  const [, half, top, bottom, , deck, shoulder, keel, bilge] = k;
+  const mid = split ?? (bilge + shoulder) / 2,
+    low = Math.min(mid, bilge),
+    high = Math.max(mid, shoulder);
+  const path: P2[] = [
+    [0, bottom],
+    [keel, bottom],
+    [half, low],
+    [half, mid],
+    [half, high],
+    [deck, top],
+    [0, top],
+  ];
+  const port = [
+    path[0],
+    ...turn(path[0], path[1], path[2], soft, soft / 2),
+    ...turn(path[1], path[2], path[3], soft / 2, soft),
+    path[3],
+    ...turn(path[3], path[4], path[5], soft, soft / 2),
+    ...turn(path[4], path[5], path[6], soft / 2, soft),
+    path[6],
+  ];
+  return [
+    ...port,
+    ...port
+      .slice(1, -1)
+      .reverse()
+      .map(([y, z]): P2 => [-y, z]),
+  ];
+}
+// Cells from the keel to the crown on one side, and the first cell of each
+// part of the section.
+const H = 4 * K + 6,
+  zone = { side: 2 * K + 2, shoulder: 3 * K + 3, deck: 3 * K + 6 };
+
+const cap = (b: HullBuilder, ring: Vec3[], paint: number, glow = 0) => {
+  for (let i = 1; i < ring.length - 1; i += 2)
+    b.quad(ring[0], ring[i], ring[i + 1], ring[(i + 2) % ring.length], paint, glow);
+};
+
+// The paint of one cell: its station, how far round from the keel it is, and
+// which side it is on. Nothing returned leaves the cell its plain paint.
+type Coat = (s: number, cell: number, side: number) => number | undefined;
+type Plating = {
+  belly?: number;
+  cap?: number;
+  // The share of each edge that goes into its corners.
+  soft?: number;
+  step?: number;
+  // More stations to cut the shell at.
+  marks?: number[];
+  coat?: Coat;
+  bevel?: number;
+};
+// A plated body as one shell, with its ends bevelled and closed.
+function body(b: HullBuilder, knots: Knot[], paint: number, o: Plating = {}) {
+  const full = knots.map(fill),
+    soft = o.soft ?? 0.62,
+    e = o.bevel ?? 3,
+    first = full[0][0],
+    last = full.at(-1)![0];
+  const ring = (s: number, inset = 0): Vec3[] => {
+    const k = ease(full, s),
+      centre = (k[2] + k[3]) / 2,
+      wide = Math.max(0.05, 1 - inset / k[1]),
+      deep = Math.max(0.05, 1 - (2 * inset) / (k[2] - k[3]));
+    return section(k, o.belly === undefined ? undefined : belt, soft).map(([y, z]) =>
+      P(s, k[4] + y * wide, centre + (z - centre) * deep),
+    );
+  };
+  const marks = [...new Set([...stops(full, o.step ?? 24), ...(o.marks ?? [])])]
+    .filter((s) => s > first + e + 0.5 && s < last - e - 0.5)
+    .sort((a, c) => a - c);
+  const ends: [number, number][] = [
+    [0, e],
+    [e, 0],
+  ];
+  const at = [...ends.map(([d]) => first + d), ...marks, ...ends.map(([d]) => last - d).reverse()];
+  const rings = [
+    ...ends.map(([d, inset]) => ring(first + d, inset)),
+    ...marks.map((s) => ring(s)),
+    ...ends.map(([d, inset]) => ring(last - d, inset)).reverse(),
+  ];
+  b.shell(rings, (j, i) => {
+    const cell = i < H ? i : 2 * H - 1 - i;
+    return (
+      o.coat?.((at[j] + at[j + 1]) / 2, cell, i < H ? 1 : -1) ??
+      (o.belly !== undefined && cell < H / 2 ? o.belly : paint)
+    );
+  });
+  cap(b, rings[0], o.cap ?? paint);
+  cap(b, rings.at(-1)!, o.cap ?? paint);
+  return {
+    half: (s: number) => ease(full, s)[1],
+    // The height of the upper plating at a distance from the centreline.
+    top(s: number, y: number) {
+      const k = ease(full, s),
+        down = section(k, undefined, soft)
+          .slice(0, H + 1)
+          .reverse(),
+        out = Math.abs(y - k[4]);
+      for (let i = 1; i < down.length; i++)
+        if (down[i][0] >= out) {
+          const [a, c] = [down[i - 1], down[i]];
+          return a[1] + (c[1] - a[1]) * ((out - a[0]) / (c[0] - a[0] || 1));
+        }
+      return down.at(-1)![1];
+    },
   };
 }
-// Faceted plating: flat keel, bilge, upright side, chamfered shoulder, flat
-// deck. With a belly paint the section is split at the belt.
-function body(b: HullBuilder, knots: Knot[], paint: number, belly?: number, cap = paint) {
-  const frames = knots.map(outline);
-  const loft = (shape: (k: (typeof frames)[number]) => number[][], color: number) =>
-    b.loft(
-      frames.map((k) => shape(k).map(([v, z]) => P(k.s, k.y + v, z))),
-      color,
-      cap,
-    );
-  if (belly === undefined) {
-    loft(
-      (k) => [
-        [-k.keel, k.bottom],
-        [k.keel, k.bottom],
-        [k.half, k.bilge],
-        [k.half, k.shoulder],
-        [k.deck, k.top],
-        [-k.deck, k.top],
-        [-k.half, k.shoulder],
-        [-k.half, k.bilge],
-      ],
-      paint,
-    );
-    return;
-  }
-  loft(
-    (k) => [
-      [-k.half, belt],
-      [k.half, belt],
-      [k.half, Math.max(belt, k.shoulder)],
-      [k.deck, k.top],
-      [-k.deck, k.top],
-      [-k.half, Math.max(belt, k.shoulder)],
-    ],
-    paint,
-  );
-  loft(
-    (k) => [
-      [-k.keel, k.bottom],
-      [k.keel, k.bottom],
-      [k.half, Math.min(belt, k.bilge)],
-      [k.half, belt],
-      [-k.half, belt],
-      [-k.half, Math.min(belt, k.bilge)],
-    ],
-    belly,
-  );
+// A fitting between two stations, two distances out and two heights. Slivers
+// stay plain boxes.
+function block(b: HullBuilder, [s0, s1]: number[], [y0, y1]: number[], [z0, z1]: number[], paint: number, glow = 0) {
+  const [x, y, z] = P((s0 + s1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
+    l = Math.abs(s1 - s0) * U,
+    w = Math.abs(y1 - y0) * U,
+    h = Math.abs(z1 - z0) * U;
+  if (Math.min(w, h) < 0.06) b.box(x, y, z, l, w, h, paint, glow);
+  else fitting(b, x, y, z, l, w, h, paint, { glow, n: 8 });
 }
-// A box between two stations, two distances out and two heights.
-function block(
+// An open duct: a wall with a rolled lip round a rectangular mouth, and the
+// dark throat inside it down to a floor.
+function duct(
   b: HullBuilder,
-  [s0, s1]: number[],
-  [y0, y1]: number[],
+  [mouth, back, floor]: number[],
+  y: number,
   [z0, z1]: number[],
+  w: number,
+  wall: number,
   paint: number,
-  glow = 0,
+  radius = 10,
 ) {
-  const [x, y, z] = P((s0 + s1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-  b.box(x, y, z, Math.abs(s1 - s0) * U, Math.abs(y1 - y0) * U, Math.abs(z1 - z0) * U, paint, glow);
+  const aft = Math.sign(back - mouth),
+    r = wall / 2;
+  const ring = (depth: number, inset: number) =>
+    fillet(
+      [
+        [y - w + inset, z0 + inset],
+        [y + w - inset, z0 + inset],
+        [y + w - inset, z1 - inset],
+        [y - w + inset, z1 - inset],
+      ],
+      Math.max(1, radius - inset),
+      4,
+    ).map(([v, z]) => P(mouth + aft * depth, v, z));
+  const rings = [
+    ring(Math.abs(back - mouth), 0),
+    ring(r, 0),
+    ring(0.29 * r, 0.29 * r),
+    ring(0, r),
+    ring(0.29 * r, 1.71 * r),
+    ring(r, wall),
+    ring(Math.abs(floor - mouth), wall),
+  ];
+  b.shell(rings, (j) => (j < 4 ? paint : soot));
+  cap(b, rings.at(-1)!, soot);
 }
 
-// A wing, canard or fin as flat slabs between chords. Each chord runs from a
-// leading to a trailing corner. Thickness lies across the span: up for a
-// wing, outboard for a fin. A second paint covers the lower or inner half.
-type Chord = { le: Corner; te: Corner; t: number };
-function slab(b: HullBuilder, side: number, chords: Chord[], axis: 1 | 2, paint: number, under = paint) {
-  const shift = ([s, y, z]: Corner, d: number): Vec3 =>
-    axis === 2 ? P(s, side * y, z + d) : P(s, side * (y + d), z);
-  const layer = (from: number, to: number, color: number) =>
-    b.loft(
-      chords.map(({ le, te, t }) => [shift(le, from * t), shift(te, from * t), shift(te, to * t), shift(le, to * t)]),
-      color,
-    );
-  if (under === paint) layer(-1, 1, paint);
-  else {
-    layer(0, 1, paint);
-    layer(-1, 0, under);
-  }
-}
 const mix = (a: Corner, b: Corner, t: number): Corner => [
   a[0] + (b[0] - a[0]) * t,
   a[1] + (b[1] - a[1]) * t,
   a[2] + (b[2] - a[2]) * t,
 ];
+// A rib of a wing, canard or fin from its drawn corners. The thickness is
+// the whole depth of the section at its fullest.
+const rib = (side: number, le: Corner, te: Corner, t: number): Rib => ({
+  le: P(le[0], side * le[1], le[2]),
+  te: P(te[0], side * te[1], te[2]),
+  t: t * U,
+});
 
 function fuselage(b: HullBuilder) {
   // Gun block behind an open shroud, with the chin fairing under it.
-  body(
+  const guns = body(
     b,
     [
       [10, 26, 14, -37],
@@ -147,68 +254,56 @@ function fuselage(b: HullBuilder) {
       [143, 38, 23, -50],
     ],
     ash,
-    rust,
-    soot,
+    { belly: rust, cap: soot },
   );
-  for (const [y0, y1, z0, z1] of [
-    [-26, 26, 6, 15],
-    [-26, 26, -38, -29],
-    [18, 26, -29, 6],
-    [-26, -18, -29, 6],
-  ])
-    block(b, [0, 12], [y0, y1], [z0, z1], rust);
+  duct(b, [0, 15, 12], 0, [-38, 15], 26, 8.5, rust, 9);
   for (const [x, y, z] of fighterGuns.jung) {
-    const muzzle = x + gunLength;
-    b.lathe(
-      muzzle - 0.19,
-      y,
-      z,
+    // Barrel, muzzle ring and the lit bore.
+    spin(
+      b,
+      [x + gunLength - 0.19, y, z],
       [
-        [0.105, 0],
-        [0.105, 0.17],
-        [0.085, 0.17],
+        [0.098, 0],
+        [0.098, 0.115],
+        [0.098, 0.115],
+        [0.114, 0.125],
+        [0.114, 0.17],
+        [0.114, 0.17],
+        [0.084, 0.17],
+        [0.084, 0.17],
+        [0.08, 0.145],
+        [0, 0.145],
       ],
-      cinder,
-      0,
-      'x',
-      10,
-    );
-    b.lathe(
-      muzzle - 0.045,
-      y,
-      z,
-      [
-        [0.085, 0],
-        [0, 0],
-      ],
-      ember,
-      1.8,
-      'x',
-      10,
+      (k) => (k >= 7 ? ember : cinder),
+      { n: 14, glow: (k) => (k >= 7 ? 1.8 : 0) },
     );
   }
-  b.loft(
-    [
-      [40, 14, -44, -46],
-      [95, 18, -44, -73],
-      [128, 18, -44, -73],
-      [150, 14, -44, -50],
-    ].map(([s, w, top, bottom]) => [P(s, -w, top), P(s, w, top), P(s, w * 0.6, bottom), P(s, -w * 0.6, bottom)]),
-    rust,
-  );
-  // Sight on the gun block, and the slots drawn along both flanks.
-  block(b, [70, 92], [-3, 3], [20, 25], cinder);
-  block(b, [70, 76], [-9, 9], [20, 25], cinder);
-  for (const s of sides) {
-    for (const [from, to, y] of [
-      [62, 84, 32.6],
-      [95, 112, 34.3],
-      [258, 282, 35.4],
-      [292, 312, 40.4],
-      [322, 348, 45.6],
-    ])
-      block(b, [from, to], [s * (y - 2), s * (y + 1.2)], [-8, -2], soot);
-  }
+  // Chin fairing, deepest under the gun block.
+  const chin = [
+    [40, 14, -46],
+    [95, 18, -73],
+    [128, 18, -73],
+    [150, 14, -50],
+  ];
+  const keel = stops(chin, 14).map((s) => {
+    const [, w, bottom] = ease(chin, s);
+    return fillet(
+      [
+        [-w * 0.6, bottom],
+        [w * 0.6, bottom],
+        [w, -36],
+        [-w, -36],
+      ],
+      5,
+      K,
+    ).map(([y, z]) => P(s, y, z));
+  });
+  b.shell(keel, rust);
+  cap(b, keel[0], rust);
+  cap(b, keel.at(-1)!, rust);
+  // Sight on the gun block.
+  block(b, [70, 92], [-3, 3], [17, 25], cinder);
+  block(b, [70, 76], [-9, 9], [17, 25], cinder);
 
   body(
     b,
@@ -217,9 +312,10 @@ function fuselage(b: HullBuilder) {
       [157, 28, 22, -47],
     ],
     cinder,
+    { bevel: 1 },
   );
   // Collar that carries the canards, under a grey chevron.
-  body(
+  const collar = body(
     b,
     [
       [157, 52, 27, -48],
@@ -229,10 +325,18 @@ function fuselage(b: HullBuilder) {
     rust,
   );
   for (const s of sides)
-    b.quad(P(165, 0, 28.6), P(165, s * 9, 28.6), P(212, s * 30, 33.6), P(196, s * 30, 32), ash);
+    for (let i = 0; i < 6; i++) {
+      // The arm sweeps back and out from the centreline, laid on the deck.
+      const edge = (u: number, aft: boolean): Vec3 => {
+        const at = aft ? 165 + 47 * u : 165 + 31 * u,
+          out = aft ? 9 + 21 * u : 30 * u;
+        return P(at, s * out, collar.top(at, out) + 0.7);
+      };
+      b.quad(edge(i / 6, false), edge(i / 6, true), edge((i + 1) / 6, true), edge((i + 1) / 6, false), ash);
+    }
 
   // Wedge forebody, widening aft to the shoulders.
-  body(
+  const wedge = body(
     b,
     [
       [236, 33, 38, -45],
@@ -241,22 +345,23 @@ function fuselage(b: HullBuilder) {
       [645, 77, 40, -50],
     ],
     ash,
-    rust,
+    { belly: rust },
   );
-  // Canopy: a raked windscreen and a long hood, on a grey sill.
+  // The slots drawn along both flanks.
+  for (const s of sides)
+    for (const [from, to, on] of [
+      [62, 84, guns],
+      [95, 112, guns],
+      [258, 282, wedge],
+      [292, 312, wedge],
+      [322, 348, wedge],
+    ] as const) {
+      const y = on.half((from + to) / 2);
+      block(b, [from, to], [s * (y - 2.4), s * (y + 0.8)], [-8, -2], soot);
+    }
+
+  // Canopy: a raked windscreen and a long hood in two frames, on a grey sill.
   const { fore, aft } = jungFighter.canopy;
-  const arch = (s: number, w: number, top: number, grow = 0): Vec3[] => {
-    const sill = 49 + ((s - fore) / (aft - fore)) * 13 - 1,
-      rise = top - sill + grow;
-    return [
-      [-w - grow, sill],
-      [w + grow, sill],
-      [w * 0.94 + grow, sill + rise * 0.55],
-      [w * 0.52, sill + rise],
-      [-w * 0.52, sill + rise],
-      [-w * 0.94 - grow, sill + rise * 0.55],
-    ].map(([y, z]) => P(s, y, z));
-  };
   const hood = [
     [fore, 3, 52],
     [350, 14, 63],
@@ -268,13 +373,47 @@ function fuselage(b: HullBuilder) {
     [500, 36, 113],
     [aft, 37, 115],
   ];
-  b.loft(
-    hood.map(([s, w, top]) => arch(s, w, top)),
-    glass,
+  const frames = [
+    [398, 405],
+    [aft - 7, aft],
+  ];
+  const marks = [...new Set([...stops(hood, 13), ...frames.flat()])].sort((a, c) => a - c),
+    round = 16,
+    bow = (v: number) => Math.sign(v) * Math.abs(v) ** 0.8;
+  const arches = marks.map((s) => {
+    const [, w, top] = ease(hood, s),
+      sill = 48 + ((s - fore) / (aft - fore)) * 13;
+    return Array.from({ length: round + 1 }, (_, i) => {
+      const a = (Math.PI * i) / round;
+      return P(s, w * bow(Math.cos(a)), sill + (top - sill) * bow(Math.sin(a)));
+    });
+  });
+  b.shell(
+    [arches[0].map(() => P(fore - 6, 0, 48)), ...arches],
+    (j, i) => {
+      const s = j ? (marks[j - 1] + marks[j]) / 2 : fore;
+      return i === 0 || i === round - 1 || frames.some(([from, to]) => s > from && s < to) ? ash : glass;
+    },
+    { open: true },
   );
-  b.loft([arch(398, 24.6, 91, 1.4), arch(405, 25.8, 95, 1.4)], ash);
-  b.loft([arch(aft - 6, 36.8, 114.6, 1.4), arch(aft + 2, 37, 115, 1.4)], ash);
-  for (const s of sides) block(b, [362, aft], [s * 37, s * 41], [57, 62], rust);
+  // A rail along each side of the hood, on the deck.
+  for (const s of sides) {
+    const rail = stops([[362], [aft]], 28).map((at) => {
+      const deck = wedge.top(at, 39);
+      return fillet(
+        [
+          [37, deck - 2],
+          [41, deck - 2],
+          [41, deck + 3],
+          [37, deck + 3],
+        ],
+        1.6,
+        2,
+      ).map(([y, z]) => P(at, s * y, z));
+    });
+    b.shell(rail, rust);
+    cap(b, rail[0], rust);
+  }
 
   // Spine behind the canopy, between the two side pods.
   body(
@@ -295,11 +434,13 @@ function fuselage(b: HullBuilder) {
         [645, 36, 38, -47, s * 86],
       ],
       ash,
-      rust,
+      { belly: rust },
     );
 
   // Centre section. Its raked front carries the two intake grilles, set into
-  // the shoulders that slope from the spine to the pods.
+  // the shoulders that slope from the spine to the pods: four slats under a
+  // red lintel.
+  const slats = [0.12, 0.2, 0.29, 0.4, 0.49, 0.6, 0.69, 0.8, 0.89, 0.94].map((v) => 640 + 24 * v);
   body(
     b,
     [
@@ -310,23 +451,17 @@ function fuselage(b: HullBuilder) {
       [778, 113, 122, -62, 0, 40, 40, 78, -34],
     ],
     ash,
-    rust,
+    {
+      belly: rust,
+      marks: [...slats, 668],
+      bevel: 2,
+      coat(s, cell) {
+        if (cell < zone.shoulder - 1 || cell > zone.shoulder + 2 || s < slats[0] || s > 668) return;
+        if (s > slats.at(-1)!) return rust;
+        return slats.findIndex((v) => v > s) % 2 ? soot : cinder;
+      },
+    },
   );
-  for (const s of sides) {
-    // Corners of the raked shoulder panel: low at the front, high at the back.
-    const face = (u: number, v: number, lift = 0): Vec3 => {
-      const out = 46 + u * 62,
-        low = 39,
-        high = 124 - ((out - 40) / 80) * 84;
-      return P(640 + v * 24 - lift * 0.9, s * out, low + v * (high - low) + lift * 0.3);
-    };
-    b.quad(face(0, 0.12, 1.2), face(1, 0.12, 1.2), face(1, 0.94, 1.2), face(0, 0.94, 1.2), soot);
-    for (let i = 0; i < 4; i++) {
-      const v = 0.2 + i * 0.2;
-      b.quad(face(0.04, v, 2.4), face(0.96, v, 2.4), face(0.96, v + 0.09, 2.4), face(0.04, v + 0.09, 2.4), cinder);
-    }
-    b.quad(face(-0.06, 0.94, 1.6), face(1.06, 0.94, 1.6), face(1.06, 1.06, 1.6), face(-0.06, 1.06, 1.6), rust);
-  }
 
   body(
     b,
@@ -336,8 +471,10 @@ function fuselage(b: HullBuilder) {
       [805, 98, 78, -56, 0, 60, 40, 70, -34],
     ],
     cinder,
+    { bevel: 1.5, step: 9 },
   );
-  // Three boxed drives. The outer pair flare towards their nozzles.
+  // Three boxed drives. The outer pair flare towards their nozzles and wear
+  // a red band over the top and down the outer side.
   body(
     b,
     [
@@ -345,8 +482,9 @@ function fuselage(b: HullBuilder) {
       [925, 63, 77, -45, 0, 55, 66, 55, -34],
     ],
     ash,
+    { step: 40 },
   );
-  for (const s of sides) {
+  for (const s of sides)
     body(
       b,
       [
@@ -355,34 +493,33 @@ function fuselage(b: HullBuilder) {
         [925, 49, 68, -40, s * 107, 40, 56, 40, -30],
       ],
       ash,
+      {
+        step: 40,
+        marks: [826],
+        coat: (at, cell, side) =>
+          at < 826 && (cell >= zone.shoulder || (side === s && cell >= zone.side - K)) ? rust : undefined,
+      },
     );
-    block(b, [806, 826], [s * 57, s * 149.5], [56, 69.2], rust);
-    block(b, [806, 826], [s * 144, s * 149.5], [-28, 56], rust);
-  }
   const nozzle = (y: number, w: number, top: number, bottom: number, core: number[]) => {
-    const rim = 9;
-    block(b, [925, 937], [y - w, y + w], [top - rim, top], ash);
-    block(b, [925, 937], [y - w, y + w], [bottom, bottom + rim], ash);
-    for (const s of sides) block(b, [925, 937], [y + s * w, y + s * (w - rim)], [bottom + rim, top - rim], ash);
-    block(b, [924.6, 925.4], [y - w + rim, y + w - rim], [bottom + rim, top - rim], soot);
-    block(b, [925.4, 927], [y - core[0], y + core[0]], [core[1], core[2]], ember, 1.8);
-    block(b, [927, 929], [y - core[0] * 0.5, y + core[0] * 0.5], [core[1] + 8, core[2] - 8], white, 2.2);
+    duct(b, [937, 920, 926.5], y, [bottom, top], w, 9, ash, 12);
+    block(b, [925.5, 929], [y - core[0], y + core[0]], [core[1], core[2]], ember, 1.8);
+    block(b, [927.5, 931], [y - core[0] * 0.5, y + core[0] * 0.5], [core[1] + 8, core[2] - 8], white, 2.2);
   };
   nozzle(0, 63, 75, -45, [30, -8, 52]);
   for (const s of sides) nozzle(s * 107, 49, 68, -40, [24, -18, 30]);
 
-  // Keel strakes, canted outboard and deepest under the drives.
+  // Keel strakes, canted outboard and deepest under the drives. Each is a
+  // blade with its round edge in the hull and its fine edge along the foot.
   for (const s of sides)
-    b.loft(
+    foil(
+      b,
       [
         [730, -56],
         [900, -88],
         [928, -46],
-      ].map(([at, foot]) => {
-        const lean = (-40 - foot) * 0.55;
-        return [P(at, s * 77, -40), P(at, s * 83, -40), P(at, s * (83 + lean), foot), P(at, s * (79 + lean), foot)];
-      }),
+      ].map(([at, foot]) => rib(s, [at, 80, -32], [at, 81 + (-40 - foot) * 0.55, foot], 7)),
       rust,
+      { tip: 0, root: rust, end: rust, m: 6, cut: 0.7 },
     );
 }
 
@@ -390,45 +527,41 @@ function surfaces(b: HullBuilder) {
   const { wing, kink, canard, fin } = jungFighter;
   for (const s of sides) {
     // Gull wing: the root panel droops to the break, the outer panel rises.
+    // Grey above and red below, with the tip cut square as drawn.
     const [rootLe, rootTe, tipLe, tipTe] = wing;
-    const along = (out: number, up: number, t: number): Chord => ({
-      le: [...mix(rootLe, tipLe, (out - rootLe[1]) / (tipLe[1] - rootLe[1])).slice(0, 2), up] as Corner,
-      te: [...mix(rootTe, tipTe, (out - rootTe[1]) / (tipTe[1] - rootTe[1])).slice(0, 2), up] as Corner,
-      t,
-    });
-    slab(
+    const along = (out: number, up: number, t: number) => {
+      const share = (out - rootLe[1]) / (tipLe[1] - rootLe[1]),
+        le = mix(rootLe, tipLe, share),
+        te = mix(rootTe, tipTe, (out - rootTe[1]) / (tipTe[1] - rootTe[1]));
+      return rib(s, [le[0], le[1], up], [te[0], te[1], up], t);
+    };
+    foil(
       b,
-      s,
-      [along(118, rootLe[2], 8), along(kink[0], kink[1], 6), { le: tipLe, te: tipTe, t: 2.5 }],
-      2,
-      ash,
-      rust,
+      [along(118, rootLe[2], 16), along(kink[0], kink[1], 12), rib(s, tipLe, tipTe, 5)],
+      (_span, _chord, upper) => (upper ? ash : rust),
+      { tip: 0, end: ash, m: 9, cut: 0.5 },
     );
     const lamp = mix(tipLe, tipTe, 0.3);
     block(b, [lamp[0] - 10, lamp[0] + 10], [s * (lamp[1] - 3), s * (lamp[1] + 2)], [13, 19.5], s > 0 ? red : ice, 2);
 
-    slab(
+    foil(
       b,
-      s,
-      [
-        { le: mix(canard[0], canard[2], -0.05), te: mix(canard[1], canard[3], -0.05), t: 3 },
-        { le: canard[2], te: canard[3], t: 1.5 },
-      ],
-      2,
+      [rib(s, mix(canard[0], canard[2], -0.05), mix(canard[1], canard[3], -0.05), 6), rib(s, canard[2], canard[3], 3)],
       ash,
+      { tip: 0, end: ash, m: 7, cut: 0.5 },
     );
 
-    // Tail fin, canted outboard, with a red leading edge.
-    const foot: Chord = { le: [fin[0][0], fin[0][1] - 4, 88], te: [fin[1][0], fin[1][1] - 4, 44], t: 4 };
-    const root: Chord = { le: fin[0], te: fin[1], t: 4 },
-      tip: Chord = { le: fin[2], te: fin[3], t: 2.5 };
-    slab(b, s, [foot, root, tip], 1, ash);
-    slab(
+    // Tail fin, canted outboard, with a red leading edge. Its foot stands in
+    // the hull.
+    foil(
       b,
-      s,
-      [root, tip].map(({ le, te, t }) => ({ le, te: mix(le, te, 0.2), t: t + 0.8 })),
-      1,
-      rust,
+      [
+        rib(s, [fin[0][0], fin[0][1] - 4, 88], [fin[1][0], fin[1][1] - 4, 44], 8),
+        rib(s, fin[0], fin[1], 8),
+        rib(s, fin[2], fin[3], 5),
+      ],
+      (_span, chord) => (chord < 0.2 ? rust : ash),
+      { tip: 0, end: ash, m: 10, cut: 0.6 },
     );
     block(b, [fin[3][0] - 14, fin[3][0] - 4], [s * (fin[3][1] - 1.5), s * (fin[3][1] + 1.5)], [238, 247], white, 1.6);
   }

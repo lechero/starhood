@@ -140,7 +140,7 @@ export function gameView(canvas: HTMLCanvasElement, sky: HTMLCanvasElement, zoom
   }
   for (const y of driveOffsets) engine(ship, -120, y, 1);
   const small = auroraMaterial();
-  const eagle = eagleGeometry();
+  const eagle = eagleGeometry(false, 0.5);
   const wing = [0, 1].map(() => {
     const craft = new Group();
     craft.add(new Mesh(eagle, small));
