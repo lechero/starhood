@@ -1,6 +1,7 @@
+import { railState, releaseTime } from './aurora/catapult';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
-import { gravity } from './aurora/flight-physics';
+import { craftDrive, gravity } from './aurora/flight-physics';
 import type { BattleField } from './battle-field';
 import type { Unit, VesselBattle } from './vessel-battle';
 
@@ -9,7 +10,7 @@ export const canCommand = (u: Unit) => u.friendly && u.hp > 0 && combatant(u);
 const fleetProfiles = {
   flagship: { g: 0.48, speed: 210, standOff: 6500 },
   frigate: { g: 0.95, speed: 260, standOff: 4400 },
-  fighter: { g: 6, speed: 380, standOff: 850 },
+  fighter: { g: craftDrive.eagles.g, speed: 380, standOff: 850 },
 };
 export function profile(unit: Unit) {
   return unit.kind === 'Fighter'
@@ -27,7 +28,7 @@ export interface CommandInput {
 export type Formation = 'Screen' | 'Line';
 export type Instruction =
   { kind: 'Move'; point: Vec3 } | { kind: 'Attack'; target: number } | { kind: 'Coast' | 'Auto' };
-type Plan = { start: number; duration: number; origin: Vec3; first: Vec3; mid: Vec3; dv: number };
+type Plan = { lane?: number; start: number; duration: number; origin: Vec3; first: Vec3; mid: Vec3; dv: number };
 type Task =
   { kind: 'Move'; goal: Vec3; plan: Plan } | { kind: 'Attack'; target: number; offset: Vec3 } | { kind: 'Coast' };
 
@@ -39,9 +40,16 @@ const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 // velocity from displacement and the current drift. The final velocity is
 // zero in the encounter frame. Both burns must fit the actual drive.
 export function planMove(u: Unit, goal: Vec3, now: number, earliest = 0): Plan {
-  const wait = Math.max(0, u.ignition - u.age);
-  const first: Vec3 = [...u.velocity];
-  const origin = add(u.position, scale(first, wait));
+  const wait = u.age + 1e-8 < u.ignition ? u.ignition - u.age : 0;
+  let first: Vec3 = [...u.velocity];
+  let origin = add(u.position, scale(first, wait));
+  if (wait > 0 && u.lane !== undefined) {
+    const current = railState(-1, !!u.lane, u.age);
+    const release = railState(-1, !!u.lane, u.ignition);
+    const drift = subtract(first, current.velocity);
+    origin = add(add(subtract(u.position, current.position), scale(drift, wait)), release.position);
+    first = add(drift, release.velocity);
+  }
   const distance = subtract(goal, origin);
   const { g, speed } = profile(u);
   const peak = Math.max(speed, Math.hypot(...first));
@@ -62,7 +70,15 @@ export function planMove(u: Unit, goal: Vec3, now: number, earliest = 0): Plan {
   const start = now + wait;
   const duration = Math.max(1, Math.ceil(high * 30) / 30, earliest - start);
   const mid = midpoint(duration);
-  return { start, duration, origin, first, mid, dv: Math.hypot(...subtract(mid, first)) + Math.hypot(...mid) };
+  return {
+    lane: wait > 0 ? u.lane : undefined,
+    start,
+    duration,
+    origin,
+    first,
+    mid,
+    dv: Math.hypot(...subtract(mid, first)) + Math.hypot(...mid),
+  };
 }
 
 // Integrate the same two velocity ramps for the plotted path. Show the
@@ -71,6 +87,11 @@ export function plannedPosition(plan: Plan, time: number) {
   const { start, duration, origin, first, mid } = plan;
   const half = duration / 2;
   const t = Math.min(duration, time - start);
+  if (t <= 0 && plan.lane !== undefined) {
+    const stroke = railState(-1, !!plan.lane, releaseTime + t);
+    const release = railState(-1, !!plan.lane, releaseTime);
+    return add(add(origin, subtract(stroke.position, release.position)), scale(subtract(first, release.velocity), t));
+  }
   if (t <= 0) return add(origin, scale(first, t));
   const burn = Math.min(t, half);
   const brake = t - burn;
@@ -192,6 +213,15 @@ export class FleetOrders {
       order.kind +
       (target ? ' ' + target.name : '');
     return true;
+  }
+
+  // Aurora may accelerate after the order is issued. Update the prediction
+  // until release, retaining the formation's planned arrival where feasible.
+  updateLaunch(u: Unit) {
+    const task = this.tasks.get(u.id);
+    if (task?.kind !== 'Move') return;
+    const earliest = this.formation === 'Line' ? task.plan.start + task.plan.duration : 0;
+    task.plan = planMove(u, task.goal, this.game.time, earliest);
   }
 
   pilot(u: Unit, step: number): [Vec3, number] | undefined {

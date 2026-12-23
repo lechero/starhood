@@ -90,19 +90,27 @@ export function flightTracks(dot: Texture) {
       update(flights: Flights, wing: Wing, selected: View) {
         const flight = flights[craft];
         const away = !fighter && (second ? flights.secondAway : flights.petrelAway);
-        const t = localTime(flight, craft, second);
+        const live = flight.live?.member(side, second);
+        const t = live?.phase ?? localTime(flight, craft, second);
         // A fighter's trail ends as it settles on the recovery lift.
         const air = flight.outbound
           ? ramp(t, fighter ? 0.354 : 0.1, 0.44)
           : 1 - ramp(t, fighter ? 0.55 : 0.61, fighter ? 0.72 : 0.82);
         light.visible = !away && air > 0;
-        line.visible = selected !== 'formation' && light.visible && t > 0 && t < 1;
+        line.visible = (selected !== 'formation' || !!live) && light.visible && t > 0 && t < 1;
         if (!light.visible) return;
         const prominence = selected === 'formation' ? 0.64 : selected === craft ? 1 : 0.51;
         light.scale.setScalar((second ? 7 : 10) * prominence);
         light.material.opacity = air * 0.9;
         line.material.opacity = air * prominence;
         for (let i = 0; i < (line.visible ? count : 1); i++) {
+          if (live) {
+            const samples = live.trail;
+            const [x, y, z] = i ? (samples[Math.max(0, samples.length - i)] ?? live.position) : live.position;
+            points.setXYZ(i, x / metresPerUnit, y / metresPerUnit, z / metresPerUnit);
+            if (!i) light.position.fromBufferAttribute(points, 0);
+            continue;
+          }
           const u = Math.max(flight.outbound && fighter ? 0.35 : 0, t - (i * 0.16) / count);
           const p = fighter ? eaglePose(side, !second, u, flight.outbound, wing) : petrelPose(side, u, flight.outbound);
           points.setXYZ(i, p.x, p.y, p.z);

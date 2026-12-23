@@ -203,7 +203,7 @@ export function drawLocal(
   ctx: CanvasRenderingContext2D,
   frame: LocalFrame,
   s: DeckStatus,
-  layers: TransferLayers & ScopeInk,
+  layers: TransferLayers & ScopeInk & { orbitTrack?: import('./orbit-track').OrbitTrack },
   overlays: Omit<MapHit, 'id'>[],
 ) {
   const { id, ring, radius, reach, planets, project, ship, size, arrival, edge } = frame;
@@ -413,6 +413,11 @@ export function drawLocal(
       path(circularTrack(contact.offset, contact.tangent, 1), color + '45', 1, [2, 6]);
       path(circularTrack(contact.offset, contact.tangent, -0.064), color + 'ab', 1.8);
     }
+  }
+  const coast = layers.orbitTrack;
+  if (layers.tracks && coast && coast.id === id) {
+    path(coast.points, '#c6a7ffcf', 1.8, [7, 4]);
+    path(coast.points.slice(0, 10), '#dfccff', 2.2);
   }
   path(future, cyan, 1.7, [5, 5]);
   ctx.shadowColor = '#45ffd2';
