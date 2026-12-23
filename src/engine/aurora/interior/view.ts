@@ -17,7 +17,7 @@ import { metresPerUnit, section } from '../shell';
 import { roomSystem, seatSystem } from '../systems';
 import type { SystemId } from '../../../lib/flight/aurora/manifest';
 import { subdivideStops, ZoomGesture, zoomHint, type ZoomHint } from '../../ship-zoom';
-import { OrbitInput } from '../../camera';
+import { modelNear, OrbitInput } from '../../camera';
 import { shipOrbit } from '../../ship-transit';
 import { makeGlowTexture } from '../../textures';
 import { createSky } from '../../sky';
@@ -146,7 +146,8 @@ export function interiorView(
   const start = new Vector3(),
     prior = new Quaternion(),
     pivot = new Vector3();
-  let travel = 1,
+  let startNear = camera.near,
+    travel = 1,
     entering = false;
   function clearPlans() {
     for (const mesh of [plan, plate])
@@ -174,6 +175,7 @@ export function interiorView(
     travel = !reduced && from && !(from.level === 'station' && next.level === 'station') ? 0 : 1;
     previousSection = entering && from?.level === 'deck' && travel === 0 ? from.deck : undefined;
     if (previousSection === undefined) clearPlans();
+    startNear = camera.near;
     start.copy(camera.position);
     prior.copy(camera.quaternion);
     if (next.level === 'stack') {
@@ -344,8 +346,8 @@ export function interiorView(
     const seatFov = Math.max(66, (Math.atan(1.05 / aspect) * 360) / Math.PI);
     camera.fov = seat ? Math.min(112, seatFov * distance) : 38;
     camera.aspect = aspect;
-    camera.updateProjectionMatrix();
     shipOrbit(azimuth, polar, camera.quaternion);
+    let near = 0.019;
     if (seat) {
       const st = stations[f.station],
         back = f.station === 0 ? 0.19 : 0.36;
@@ -382,8 +384,10 @@ export function interiorView(
         pivot.set(room.x, room.y, decks[f.deck].z + 0.87);
         span = Math.max(room.h + room.w * 0.61 + 5, (room.w + room.h * 0.72 + 4) / aspect);
       } else span = 100;
+      const radius = (span * distance) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+      near = Math.max(near, modelNear(seated(f) ? radius / metresPerUnit : radius));
       camera.position
-        .set(0, 0, (span * distance) / (2 * Math.tan((camera.fov * Math.PI) / 360)))
+        .set(0, 0, radius)
         .applyQuaternion(camera.quaternion)
         .add(pivot);
     }
@@ -396,7 +400,11 @@ export function interiorView(
       const ease = 1 - (1 - travel) ** 3;
       camera.position.lerp(start, 1 - ease);
       camera.quaternion.slerp(prior, 1 - ease);
+      near = startNear + (near - startNear) * ease;
     }
+    camera.near = near;
+    camera.far = Math.max(2000, camera.position.length() + 150);
+    camera.updateProjectionMatrix();
     const enteringHull = entering && travel < 0.51;
     if (previousSection !== undefined && !enteringHull) {
       previousSection = undefined;

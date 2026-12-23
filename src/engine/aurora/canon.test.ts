@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { apronX, launchTubes, lift } from './airframes';
 import { aftSection, drawn, fitted, fixtures, outline, placed, spec, stationX, units } from './canon';
-import { cells, defenses, domes, turrets } from './fittings';
+import { cells, defenses, domes, tubes, turrets } from './fittings';
 import { metresPerUnit, section, stations } from './profile';
 import { driveOffsets, halfBeam } from './shell';
 
@@ -28,6 +28,12 @@ it('reads drawn metres into the keel frame at the published fixture targets', ()
   expect(placed(rail).x).toBeCloseTo(-114.5, 1);
   expect(placed(rail).y).toBeCloseTo(2.55, 1);
   expect(fixtures.miniRails).toHaveLength(spec.miniRailGuns / 2);
+});
+
+it('preserves the published tube directions and original quad launcher', () => {
+  expect(tubes.filter((t) => t.aft)).toHaveLength(spec.torpedoTubesAft);
+  expect(tubes.filter((t) => !t.aft)).toHaveLength(spec.torpedoTubesForward);
+  expect(cells.filter((c) => c.bank === 0)).toHaveLength(4 * spec.quadMissileLaunchers);
 });
 
 it('keeps the fitted stations on the traced mould line at the spec length and beam', () => {
@@ -72,7 +78,7 @@ it('puts every fixture the drawing locates within 3 m of its place', () => {
     ['mini rail', starboard(defenses), fixtures.miniRails],
     ['apron', [{ x: apronX, y: 0 }], [fixtures.apron]],
     ['recovery lift', [lift], [fixtures.elevators]],
-    ['missile doors', [centre(cells)], [fixtures.missileDoors]],
+    ['missile doors', [centre(cells.filter((cell) => cell.bank === 0))], [fixtures.missileDoors]],
     ['launch tubes', [centre(launchTubes)], [fixtures.launchTubes]],
   ];
   const off = pairs.flatMap(([name, built, drawing]) => [

@@ -25,6 +25,7 @@ import { ports, type Patrol } from '~/lib/game/patrol';
 import { flak } from './aurora/exercise';
 import { flakTemplate } from './aurora/flak';
 import { eagleParts, makeEagle } from './aurora/eagles';
+import { tubeLip } from './aurora/launchers';
 import { cells, defenses, muzzles, plasmaPorts, tubes, turrets } from './aurora/fittings';
 import { projectile } from './aurora/ordnance';
 import { combatGlow, rangeEffects } from './aurora/range-effects';
@@ -44,7 +45,11 @@ function muzzle(kind: Round['kind'], target: Point) {
     const [[, reach, height]] = muzzles;
     return keel(gun.x, gun.y + side * reach, gun.z + height);
   }
-  const bank = kind === 'plasma' ? plasmaPorts : kind === 'missile' ? cells : kind === 'torpedo' ? tubes : defenses;
+  if (kind === 'torpedo') {
+    const tube = tubes.find((p) => p.side === side && p.aft === !forward)!;
+    return keel(tube.x + (forward ? tubeLip : -tubeLip), tube.y, tube.z);
+  }
+  const bank = kind === 'plasma' ? plasmaPorts : kind === 'missile' ? cells : defenses;
   const port = bank.find((p) => p.side === side)!;
   return keel(port.x, port.y, port.z);
 }

@@ -239,7 +239,7 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
           // Remove the plating over the plant down to the reactor hall and
           // the drive deck, and over the flight level down to B deck.
           if(x>-114.&&x<-40.5&&w<27.3&&local.z>(x<-91.?-5.05:-12.2))discard;
-          if(x>40.6&&local.z>.2&&((x<80.2&&w<16.5)||(x<82.6&&w<3.)))discard;
+          if(x>40.6&&local.z>.2&&((x<80.2&&w<16.5)||(x<81.4&&w<3.)))discard;
         }
         #endif
         vec3 v=normalize(eye), n=normalize(N);

@@ -29,12 +29,11 @@ import {
   fighterFeet,
   petrelFeet,
   fighterPadZ,
-  fighterX,
+  parking,
   fighterY,
   launchTubes,
   lift as well,
   liftTop,
-  reserveX,
   slot,
 } from './airframes';
 import type { Maneuver } from './flight-physics';
@@ -197,14 +196,17 @@ export function makeFlightDeck(material: Material, dot: Texture) {
         return light;
       }),
     );
-    root.add(shade, ...markers, ...clamps, ...guide);
+    const lights = new Group();
+    lights.add(shade, ...markers, ...clamps, ...guide);
+    root.add(lights);
     return (
       p: Pick<Pose, 'x' | 'y' | 'z'>,
       local: number,
       outbound: boolean,
       time: number,
-      { offset = 0, absent = false, clamp: holds = true } = {},
+      { offset = 0, absent = false, clamp: holds = true, at = x } = {},
     ) => {
+      lights.position.x = at - x;
       const active = !absent && local > 0 && local < 1 && (outbound ? local < (shuttle ? 0.31 : 0.24) : local > 0.46);
       const lock = outbound ? 1 - ramp(local, 0, 0.052) : ramp(local, shuttle ? 0.904 : 0.956, 1);
       const scale = deckScale(shuttle ? 'petrel' : wing);
@@ -227,7 +229,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
         light.scale.setScalar(lock > 0.3 ? 1.06 : 0.34 + 1.23 * Math.max(0, 1 - 4 * Math.abs(wave - (i % 6) / 6)));
       }
       const gap = Math.max(0, p.z - shade.position.z - scale * (shuttle ? petrelFeet : fighterFeet));
-      const fade = 1 - ramp(gap + Math.abs(p.x - x) + Math.abs(p.y - y), 1, 10);
+      const fade = 1 - ramp(gap + Math.abs(p.x - at) + Math.abs(p.y - y), 1, 10);
       shade.visible = !absent && fade > 0;
       shade.material.opacity = 0.92 * fade;
       const shadow = scale * (1 + 0.13 * gap);
@@ -254,10 +256,10 @@ export function makeFlightDeck(material: Material, dot: Texture) {
       escort.root.name = 'Eagle ' + (lead ? 'Alpha' : 'Bravo') + (side < 0 ? ' 1' : ' 2');
       spare.root.name = 'Reserve ' + escort.root.name;
       spare.root.scale.setScalar(deckScale(wing));
-      spare.root.position.set(reserveX(lead), side * fighterY, fighterPadZ(wing));
+      spare.root.position.set(parking(wing).reserveX(lead), side * fighterY, fighterPadZ(wing));
       spare.rig(1, 0);
       const fire = engines(escort.root);
-      const lights = pad(fighterX(lead), side * fighterY, fighterDeck + 0.012, 4.7, 3.85);
+      const lights = pad(parking(wing).fighterX(lead), side * fighterY, fighterDeck + 0.012, 3.2, 3.4);
       const lift = lifts[side < 0 ? 0 : 1];
       const door = slidingDoor(material, side, lead);
       root.add(escort.root, spare.root, door.root);
@@ -295,7 +297,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
           escort.equip(model);
           spare.equip(model);
           spare.root.scale.setScalar(deckScale(wing));
-          spare.root.position.z = fighterPadZ(wing);
+          spare.root.position.set(parking(wing).reserveX(lead), side * fighterY, fighterPadZ(wing));
           escort.root.name = wingName[model] + ' ' + (lead ? 'Alpha' : 'Bravo') + (side < 0 ? ' 1' : ' 2');
           spare.root.name = 'Reserve ' + escort.root.name;
         }
@@ -349,7 +351,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
           escort.root.visible = launch === undefined && !p.internal && (!fighter.airborne || visibility > 0);
           escort.rig(p.gear, p.spread);
           fire(p, eagles.time);
-          lights(p, t, eagles.outbound, eagles.time);
+          lights(p, t, eagles.outbound, eagles.time, { at: parking(wing).fighterX(lead) });
         }
       }
       if (previousPetrels !== petrels || previousVisibility !== visibility || previousAway !== away)

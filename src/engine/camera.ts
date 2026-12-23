@@ -1,3 +1,8 @@
+// Keep the near plane proportional to the orbit radius. At the pivot a
+// 24-bit depth buffer can then resolve details ~2.4 millionths of that
+// radius, even when switching from a cockpit to a kilometre-long ship.
+export const modelNear = (distance: number) => distance * 0.025;
+
 /**
  * Pointer, wheel, touch and keyboard input for an orbiting camera.
  *

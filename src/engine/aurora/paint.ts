@@ -11,7 +11,7 @@ export const registry = 'UES-AURORA-CV-01',
 // places are ours. Paint takes only above the given height, so the keel
 // under each run stays bare.
 export const lettering = {
-  registry: { x: -68, y: 27.6, length: 54, above: 4 },
+  registry: { x: -65, y: 30.6, length: 46, above: 4 },
   number: { x: 58, y: 20, length: 9.5, above: 0 },
 };
 // One cell a letter, twice as tall as it is wide.

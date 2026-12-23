@@ -30,6 +30,7 @@ import { berthNames, enclosed, type Berth } from '~/lib/flight/ship-docking';
 import { facilityKey, facilitiesFor } from '~/engine/facilities';
 import { localHost } from '~/engine/ship-local';
 import { fleetObserver } from '~/engine/fleet-observer';
+import { parking } from '~/engine/aurora/airframes';
 import { capitals, fighters, wingName, fleetKey, fleetFor, type Capital, type OrbitalContact } from '~/engine/capitals';
 import { orbitalPort, type Port } from '~/engine/ship-ports';
 import { assignment, posting, type Offer } from '~/lib/flight/ship-jobs';
@@ -2836,7 +2837,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                         <p role="status">
                           {inYard()
                             ? 'Move to Arm A or Arm B to launch.'
-                            : 'Launch locked · 8 fighters and 2 Petrels secured for transit'}
+                            : 'Launch locked · ' + parking(plant().wing).stands.length + ' fighters and 2 Petrels secured for transit'}
                         </p>
                       }
                     >
@@ -2944,8 +2945,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                     </button>
                     <p>
                       4 quad railguns · 16 mini railguns
-                      <br />6 torpedo tubes · 1 quad missile launcher
-                      <br />2 bow plasma cannons
+                      <br />Torpedo tubes · 4 forward · 2 aft
+                      <br />3 missile banks · 2 bow plasma turrets
+                      <br />{parking(plant().wing).stands.length} fighters · 2 Petrels
                     </p>
                   </div>
                 </Show>

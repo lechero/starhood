@@ -31,9 +31,15 @@ function lane(kind: Round, mount: (typeof tubes)[number] | (typeof cells)[number
 
   // Separate lanes at the practice range. Thrust adds to the ejection
   // velocity instead of replacing it when a round pitches away.
+  // Fan away from the berth. The centre quad pitches aft, the two bow
+  // quads pitch forward, preserving the order of the cells in a salvo.
   const aim: Vec3 = vertical
-    ? [i % 2 ? 0.69 : 0.3, -1 + i * 0.14, 0.62]
+    ? [i < 4 ? -0.58 : 0.19, i < 4 ? -0.82 : -1.02, 0.72]
     : [sign, mount.side * (0.32 + (i % 3) * 0.13), i % 3 === 1 ? -0.38 : 0.43];
+  if (vertical) {
+    aim[0] += (i % 2) * 0.32;
+    aim[1] += Math.floor((i < 4 ? i : i - 4) / 2) * 0.28;
+  }
   const scale = (spec.g * gravity) / Math.hypot(...aim);
   const burn: Burn = {
     position,

@@ -1,10 +1,19 @@
 import { Group, PerspectiveCamera, Texture, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { metresPerUnit } from './aurora/profile';
+import { modelNear } from './camera';
 import { shipOrbit } from './ship-transit';
 import { VesselBattle } from './vessel-battle';
 import { battleFleet, type BattleLayer } from './vessel-battle-view';
 import { engagementRange, formationBlend, localDolly, vesselFraming } from './vessel-framing';
+
+it('resolves raised deck markings in a 24-bit depth buffer at orbit distances', () => {
+  for (const distance of [30, 300, 600]) {
+    const lens = new PerspectiveCamera(38, 1, modelNear(distance), 2000);
+    const depth = (d: number) => Math.round((new Vector3(0, 0, -d).project(lens).z + 1) * (2 ** 23 - 1));
+    expect(depth(distance) - depth(distance - 0.006)).toBeGreaterThanOrEqual(3);
+  }
+});
 
 it('keeps the hull and station in the same 3D range when tactical layers change', () => {
   for (const edge of [2.8, 8]) {

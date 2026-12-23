@@ -1,5 +1,5 @@
 import { Mesh, Sphere, PerspectiveCamera, type BufferGeometry, type ShaderMaterial, Scene, Vector3 } from 'three';
-import { OrbitInput } from './camera';
+import { modelNear, OrbitInput } from './camera';
 import { metresPerUnit } from './aurora/shell';
 import { explorerGeometry } from './aurora/fittings';
 import { registryPaint } from './aurora/paint';
@@ -235,7 +235,7 @@ export function stationView(
     }
     const moving = input.update(reduced ? 10 : dt);
     distance *= input.distance;
-    camera.near = Math.min(0.1, distance * 0.003);
+    camera.near = modelNear(distance);
     const horizon = Math.max(1, distance / 9);
     camera.far = 100 * horizon;
     camera.updateProjectionMatrix();

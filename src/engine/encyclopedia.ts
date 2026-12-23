@@ -95,7 +95,7 @@ export const encyclopedia: Entry[] = [
       size: metres(rounds[kind].length),
       sizeLabel: 'Model length',
       description:
-        (missile ? 'Leaves the dorsal launcher' : 'Clears a bow or stern tube') +
+        (missile ? 'Leaves one of three dorsal launchers' : 'Clears a forward or aft tube') +
         ' at ' +
         rounds[kind].eject +
         ' m/s before ignition. The model spans ' +

@@ -29,7 +29,7 @@ export const plantLights = `
      level=p.y>0. ? (p.y>${lip} ? drives.x : drives.y)
                   : (p.y< -${lip} ? drives.w : drives.z);
    }
-   else if(p.x>${f(port.x - 5)} && p.x<=${f(port.x + 0.5)} && abs(abs(p.y)-${f(port.y)})<1.8 && abs(p.z-(${f(port.z)}))<1.8){
+   else if(p.x>${f(port.pivot - 1)} && p.x<=${f(port.x + 0.5)} && abs(abs(p.y)-${f(port.y)})<1.8 && abs(p.z-(${f(port.z)}))<1.8){
      level=plasmaPower;
    }
    if(level<.01){paint=vec3(.014,.028,.052); light=0.;}

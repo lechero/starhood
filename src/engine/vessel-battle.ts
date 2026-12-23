@@ -77,6 +77,9 @@ export function fly(unit: Unit, desired: Vec3, limitG: number) {
   unit.age += battleStep;
 }
 
+// The exercise issues one salvo of missiles and six torpedoes. Only
+// forward tubes bear on the raiders at the start of this encounter.
+const forwardTubes = lanes.Torpedoes.filter((lane) => lane.burn.velocity[0] > 0);
 export class VesselBattle {
   units: Unit[] = [];
   effects: BattleEffect[] = [];
@@ -94,6 +97,7 @@ export class VesselBattle {
   private dodge = 0;
   private screen = 0;
   private serial = { Missiles: 0, Torpedoes: 0 };
+  private nextTube = { Missiles: 0, Torpedoes: 0 };
   get time() {
     return this.ticks * battleStep;
   }
@@ -169,7 +173,9 @@ export class VesselBattle {
     const missile = model === 'Missiles';
     const n = ++this.serial[model];
     const axis = parent.friendly ? 1 : -1;
-    const lane = lanes[model][(n - 1) % (missile ? 4 : 2)];
+    const bank = missile ? lanes.Missiles : forwardTubes;
+    // The enemy shares the numbering sequence, not Aurora’s magazines.
+    const lane = bank[parent === this.flag ? this.nextTube[model]++ % bank.length : 0];
     // Aurora uses the very same cells and forward tubes as its range.
     const offset: Vec3 =
       parent === this.flag

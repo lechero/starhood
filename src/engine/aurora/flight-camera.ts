@@ -1,5 +1,5 @@
 import { Vector3, type PerspectiveCamera, type Quaternion } from 'three';
-import type { OrbitInput } from '../camera';
+import { modelNear, type OrbitInput } from '../camera';
 import type { ShieldRun } from './shield-run';
 import { fieldPoint } from './shield-field';
 import { launchAt, type Exercise } from './exercise';
@@ -89,9 +89,11 @@ export function flightCamera(
   camera.quaternion.premultiply(hull);
   // Fit the action in portrait and keep clear of the transport controls.
   const fit = Math.max(1, ((shot === 'Track' || shot === 'Chase' ? 0.71 : 1.15) * h) / w, h < 540 ? 1.32 : 1);
+  const radius = (distance * fit * input.distance) / 360;
+  camera.near = modelNear(radius);
   camera.setViewOffset(w, h, 0, Math.min(h * 0.065, 58), w, h);
   camera.position
-    .set(0, 0, (distance * fit * input.distance) / 360)
+    .set(0, 0, radius)
     .applyQuaternion(camera.quaternion)
     .addScaledVector(pivot.applyQuaternion(hull), 1 / 360);
   return moving;
@@ -132,7 +134,7 @@ export function weaponCamera(
       polar = 1.02;
       distance = 169;
     } else if (weapon === 'Missiles') {
-      pivot.set(90, -47, 66);
+      pivot.set(65, -44, 58);
       azimuth = -1.14;
       polar = 1.19;
       distance = 218;
@@ -148,10 +150,10 @@ export function weaponCamera(
     azimuth = -0.41;
     polar = 0.8;
   } else if (weapon === 'Plasma') {
-    pivot.set(111, -14, 3.2);
+    pivot.set(108, -5, 2.5);
     azimuth = 0.89 - 0.52 * ramp(time, 0, 6);
     polar = 1.13;
-    distance = 45;
+    distance = 34;
   } else if (weapon === 'Flak') {
     pivot.set(16, -94, 15);
     azimuth = -0.88 + 0.53 * ramp(time, 0, 6);
@@ -181,6 +183,9 @@ export function weaponCamera(
       .lerp(focus.fromArray(state.position), follow)
       .lerp(focus.fromArray(lane.target), impact)
       .multiplyScalar((1 - reset) / metresPerUnit);
+    // Centre the opening shot between the three banks before following
+    // the lead round, keeping the bow pair below the drill controls.
+    if (vertical) pivot.x += 8 * (1 - follow);
     pivot.y -= 17 * reset;
     azimuth = vertical ? -0.94 - 0.57 * follow : 0.55 - 0.92 * follow;
     polar = (vertical ? 0.69 : 1.26) + follow * (vertical ? 0.56 : -0.12);
@@ -195,9 +200,11 @@ export function weaponCamera(
   );
   camera.quaternion.premultiply(hull);
   const fit = Math.max(1, ((shot === 'Range' ? 1.32 : wide ? 1.14 : 0.76) * h) / w, h < 540 ? 1.27 : 1);
+  const radius = (distance * fit * input.distance) / 360;
+  camera.near = modelNear(radius);
   camera.setViewOffset(w, h, 0, Math.min(h * 0.065, 58), w, h);
   camera.position
-    .set(0, 0, (distance * fit * input.distance) / 360)
+    .set(0, 0, radius)
     .applyQuaternion(camera.quaternion)
     .addScaledVector(pivot.applyQuaternion(hull), 1 / 360);
   return moving;
@@ -240,9 +247,11 @@ export function shieldCamera(
   );
   camera.quaternion.premultiply(hull);
   const fit = Math.max(1, ((close ? 0.9 : 1.27) * h) / w, h < 540 ? 1.27 : 1);
+  const radius = (distance * fit * input.distance) / 360;
+  camera.near = modelNear(radius);
   camera.setViewOffset(w, h, 0, Math.min(h * 0.053, 48), w, h);
   camera.position
-    .set(0, 0, (distance * fit * input.distance) / 360)
+    .set(0, 0, radius)
     .applyQuaternion(camera.quaternion)
     .addScaledVector(pivot.applyQuaternion(hull), 1 / 360);
   return moving;

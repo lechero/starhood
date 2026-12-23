@@ -10,8 +10,8 @@ export const exerciseTitle: Record<Weapon, string> = {
   Railguns: 'Quad railguns',
   Defense: 'Mini railguns',
   Torpedoes: 'Torpedo tubes',
-  Missiles: 'Quad missile launcher',
-  Plasma: 'Bow plasma cannons',
+  Missiles: 'Missile banks',
+  Plasma: 'Bow plasma turrets',
   Flak: 'Railgun canisters',
 };
 const previewTime: Partial<Record<Weapon, number>> = { Railguns: 0.83, Plasma: 0.8, Flak: 1.04 };
@@ -53,7 +53,7 @@ export const miniStart = (i: number, p: Pattern) => 0.4 + (p === 'Salvo' ? 0 : (
 export const plasma = { period: 1.74, travel: 0.74, reach: 138, count: 3 };
 export const plasmaStart = (i: number, p: Pattern) => 0.72 + (p === 'Salvo' ? 0 : i * 0.44);
 export const launchAt = (index: number, vertical: boolean, p: Pattern = 'Ripple') =>
-  0.44 + (p === 'Salvo' ? 0 : vertical ? index * 0.45 : (index % 3) * 0.65);
+  0.44 + (p === 'Salvo' ? 0 : vertical ? index * 0.16 : (index % 3) * 0.65);
 
 // The final barrel of each quad burst breaks one target. A launch or
 // point-defense shot has one target of its own. Replay is a pure seek.
