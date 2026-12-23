@@ -8,7 +8,6 @@ import { fleetPositions } from './capitals';
 import { charted, commandable } from './vessel-roster';
 import {
   burnSeconds,
-  drawSensorTags,
   drawSensors,
   emitters,
   sensorPicture,
@@ -187,8 +186,6 @@ describe('heat and signals on the chart', () => {
     const marks = new Map<string, SensorMark>(picture.all.map((one) => [one.id, { ...project(one.at), size: 30 }]));
     const paper = canvas();
     drawSensors(paper.ctx, picture, shown, project, basis, marks, focus);
-    // The chart writes tags only when a layer is on.
-    if (shown.heat || shown.signals) drawSensorTags(paper.ctx, picture, marks);
     return { ...paper, picture };
   };
 
@@ -225,9 +222,10 @@ describe('heat and signals on the chart', () => {
 
   it('tags the raider with the fleet’s track and your ships with hers', () => {
     const { text, picture } = draw({ heat: true, signals: true });
-    const expected = picture.all.flatMap((one) => sensorTag(picture, one)?.text ?? []);
-    expect(text).toEqual(expected);
-    expect(text.some((tag) => tag === 'IR' || tag === 'NO TRACK')).toBe(true);
+    // The chart writes each tag in its hull's name plate. The reaches write nothing.
+    expect(text).toEqual([]);
+    const tags = picture.all.flatMap((one) => sensorTag(picture, one)?.text ?? []);
+    expect(tags.some((tag) => tag === 'IR' || tag === 'NO TRACK')).toBe(true);
     // An ally the raider holds answers for herself.
     const allies = picture.all.filter((one) => one.side === 'ours' && one.vessel.authority === 'allied');
     for (const ally of allies) expect(sensorTag(picture, ally)).toBeUndefined();

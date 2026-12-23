@@ -1,15 +1,157 @@
 import { AU_KM, TAU } from '../lib/astro/constants';
 import { formatDistance } from '../lib/astro/format';
+import type { Vec3 } from '../lib/astro/kepler';
+import { norm } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
+import { admiralRange } from './admiral-zoom';
 import { labelSlots } from './label-slots';
+import { bearing } from './scope';
 import type { localFrame } from './ship-local';
 import type { DeckStatus } from './ship-ports';
 import { rings, tacticalContacts, type Projection } from './ship-tactical';
 import type { MapHit } from './ship-rendezvous';
 
 type Point = { x: number; y: number };
+type Box = Omit<MapHit, 'id'>;
 const fleetSlots = labelSlots<[number, number]>();
 const flagSlots = labelSlots<number>();
+const scaleSlots = labelSlots<number>();
+
+// The width a ring fades in over once it clears the ship's marker, in pixels.
+const SCALE_FADE = 30;
+const overlaps = (a: Box, b: Box, gap = 2) =>
+  Math.abs(a.x - b.x) < (a.w + b.w) / 2 + gap && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + gap;
+
+// Round ranges from the ship the chart is about: 1, 2 and 5 of every decade,
+// in the plane the fleet circles in. A ring grows with the zoom, fades in as
+// it clears her marker and leaves by the edge of the chart, so open space
+// reads as a distance at every notch. Returns the room its figures took.
+export function rangeScale(ctx: CanvasRenderingContext2D, frame: ReturnType<typeof localFrame>, blocked: Box[]) {
+  const taken: Box[] = [];
+  if (frame.ship.outside || frame.wide) return taken;
+  const { ring, offset, project, fix } = frame;
+  const unit = (v: Vec3) => v.map((x) => x / norm(v)) as Vec3;
+  const [u, v] = [unit(ring.slots[0]), unit(ring.slots[2])];
+  const around = (km: number, a: number) =>
+    project(offset.map((x, i) => x + km * (u[i] * Math.cos(a) + v[i] * Math.sin(a))) as Vec3);
+  const perKm = frame.radius / frame.reach;
+  const width = ctx.canvas.clientWidth,
+    height = ctx.canvas.clientHeight;
+  const { centre } = frame.view;
+  // A ring starts clear of her own marker. Its figure keeps off every other.
+  const near = frame.size * 0.66 + 12;
+  const marks: Box[] = [
+    ...blocked,
+    ...frame.fleet.map((p) => ({ x: p.x, y: p.y, w: p.size * 1.2, h: p.size * 1.2 })),
+    ...frame.facilities.map((site) => ({ ...project(site.offset), w: 26, h: 26 })),
+    ...frame.planets.filter((p) => p.visible).map((p) => ({ x: p.x, y: p.y, w: p.size * 2, h: p.size * 2 })),
+    { ...frame.ship, w: frame.size * 1.4, h: frame.size * 1.4 },
+  ];
+  const inside = (p: Point, w: number, h: number) =>
+    Math.abs(p.x - centre.x) < width / 2 - w / 2 - 4 && Math.abs(p.y - centre.y) < height / 2 - h / 2 - 4;
+  // Past the farthest corner a ring cannot show.
+  const far = (Math.hypot(width, height) / 2 + Math.hypot(fix.x - centre.x, fix.y - centre.y)) / perKm;
+  const place = scaleSlots(ctx);
+  const opacity = ctx.globalAlpha;
+  ctx.save();
+  ctx.font = '500 9px ui-monospace,monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 1;
+  for (let decade = Math.floor(Math.log10(near / perKm)); 10 ** decade <= far; decade++)
+    for (const step of [1, 2, 5]) {
+      const km = step * 10 ** decade;
+      const pixels = km * perKm;
+      if (pixels <= near || km > far) continue;
+      const fade = Math.min(1, (pixels - near) / SCALE_FADE);
+      ctx.globalAlpha = opacity * fade;
+      ctx.beginPath();
+      for (let i = 0; i <= 96; i++) {
+        const p = around(km, (i * TAU) / 96);
+        ctx.lineTo(p.x, p.y);
+      }
+      ctx.setLineDash([1, 4]);
+      ctx.strokeStyle = '#a4d6ffa6';
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (fade < 0.5) continue;
+      const text = admiralRange(km);
+      const w = ctx.measureText(text).width + 8,
+        h = 13;
+      // The figure sits on the line, at whichever side of the ring is free.
+      place(km, [0.25, 0, 0.5, 0.75, 0.125, 0.375, 0.625, 0.875], (turn) => {
+        const p = around(km, turn * TAU);
+        const box = { x: p.x, y: p.y, w, h };
+        if (!inside(p, w, h) || [...marks, ...taken].some((other) => overlaps(box, other))) return false;
+        taken.push(box);
+        ctx.fillStyle = '#041120e0';
+        ctx.beginPath();
+        ctx.roundRect(p.x - w / 2, p.y - h / 2, w, h, 3);
+        ctx.fill();
+        ctx.fillStyle = '#b4d6f2';
+        ctx.fillText(text, p.x, p.y + 0.5);
+        return true;
+      });
+    }
+  ctx.restore();
+  return taken;
+}
+
+// What the pointer is on, read from the ship the chart is about: a line to
+// it, its range and its bearing. Over a hull or a station the line ends on
+// her and the range is hers. Over open space the point is taken in the
+// plane the fleet circles in. Returns the reading it drew.
+export function rangeProbe(ctx: CanvasRenderingContext2D, frame: ReturnType<typeof localFrame>, pointer: Point) {
+  const { offset, fix } = frame;
+  const near = (p: Point, reach: number) => Math.hypot(p.x - pointer.x, p.y - pointer.y) < reach;
+  const hull = frame.fleet.find((p) => near(p, p.size * 0.6));
+  const port = hull
+    ? undefined
+    : frame.facilities.map((site) => ({ ...frame.project(site.offset), site })).find((p) => near(p, 12));
+  const place = hull?.offset ?? port?.site.offset ?? frame.planeAt(pointer);
+  if (!place || frame.ship.outside) return;
+  const to: Point = hull ?? port ?? pointer;
+  // On her own marker there is nothing to measure.
+  if (Math.hypot(to.x - frame.ship.x, to.y - frame.ship.y) < frame.size * 0.7) return;
+  const km = norm(subtract(place, offset));
+  const text = admiralRange(km) + '  ' + bearing(offset, place);
+  const width = ctx.canvas.clientWidth,
+    height = ctx.canvas.clientHeight;
+  const { centre } = frame.view;
+  ctx.save();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#f3fbffb8';
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.moveTo(fix.x, fix.y);
+  ctx.lineTo(to.x, to.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (!hull && !port) {
+    ctx.beginPath();
+    ctx.arc(to.x, to.y, 3, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.font = '600 11px ui-monospace,monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const w = ctx.measureText(text).width + 14,
+    h = 20;
+  // Below and right of the pointer, and back inside the chart at its edges.
+  const clamp = (n: number, mid: number, half: number) => Math.max(mid - half, Math.min(mid + half, n));
+  const x = clamp(pointer.x + 16 + w / 2, centre.x, width / 2 - w / 2 - 4);
+  const y = clamp(pointer.y + 22, centre.y, height / 2 - h / 2 - 4);
+  ctx.fillStyle = '#041120f2';
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y - h / 2, w, h, 5);
+  ctx.fill();
+  ctx.strokeStyle = '#f3fbff66';
+  ctx.stroke();
+  ctx.fillStyle = '#f3fbff';
+  ctx.fillText(text, x, y + 0.5);
+  ctx.restore();
+  return { km, text, target: hull ? hull.ship.name : port?.site.port.name };
+}
 
 // Sample the ship's actual range circles through the same projection as
 // the orbital tracks. The screen marker can be displaced from this fix.

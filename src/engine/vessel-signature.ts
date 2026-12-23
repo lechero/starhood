@@ -214,32 +214,3 @@ export function drawSensors(
   }
   ctx.restore();
 }
-
-// The tags, over the fleet's markers. Names go outward from the centre of
-// the chart, so a tag sits on the inward edge of its hull's marker.
-export function drawSensorTags(ctx: CanvasRenderingContext2D, picture: SensorPicture, marks: Marks) {
-  ctx.save();
-  ctx.font = '600 9px ui-monospace,monospace';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  for (const hull of picture.all) {
-    const tag = sensorTag(picture, hull);
-    const mark = marks.get(hull.id);
-    if (!tag || !mark) continue;
-    const inward = Math.hypot(mark.x, mark.y) < 1 ? Math.PI / 2 : Math.atan2(-mark.y, -mark.x);
-    const w = ctx.measureText(tag.text).width + 8;
-    const h = 13;
-    const x = mark.x + Math.cos(inward) * mark.size * 0.52;
-    const y = mark.y + Math.sin(inward) * mark.size * 0.52;
-    ctx.fillStyle = '#041120f2';
-    ctx.beginPath();
-    ctx.roundRect(x - w / 2, y - h / 2, w, h, 3);
-    ctx.fill();
-    ctx.strokeStyle = tag.color + '90';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = tag.color;
-    ctx.fillText(tag.text, x, y + 0.5);
-  }
-  ctx.restore();
-}

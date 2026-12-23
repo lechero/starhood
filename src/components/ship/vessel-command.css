@@ -346,6 +346,9 @@
   .sd[data-admiral]:not([data-focus],[data-battle]) {--strip:calc(var(--hud-top) + 136px);}
   /* The readings own the corner the orbit radius used. It goes beside the flight clock. */
   .sd[data-admiral]:not([data-focus],[data-battle]) .sd-radii {top:calc(var(--strip) + 1px);}
+  /* The Admiral's chart starts under the stations, where the flight clock has
+     the first row. The chart's own controls go below it. */
+  .sd[data-admiral][data-navigation]:not([data-focus],[data-battle],[data-rendezvous]) .so-frame {top:54px;}
   .vc {
     left:var(--left);right:var(--right);top:calc(var(--hud-top) + 44px);width:auto;gap:5px;
     max-height:calc(100% - var(--hud-top) - 44px - var(--tools) - 4px);
