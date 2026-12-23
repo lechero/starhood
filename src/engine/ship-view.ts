@@ -999,6 +999,8 @@ export function shipView(
         reset: controls.reset,
         pan: controls.pan,
         zoom: controls.zoom,
+        fly: controls.fly,
+        chase: controls.chase,
         dispose() {
           controls.dispose();
           freeView = undefined;
@@ -1868,6 +1870,7 @@ export function shipView(
         framing?.depth ?? r,
         aperture,
         spectator?.id,
+        dt,
       );
       sky.group.position.copy(camera.position);
       sky.setOpacity((layers.stars ? 1 - 0.48 * blend : blend * 0.52) + 0.32 * chartWeight);

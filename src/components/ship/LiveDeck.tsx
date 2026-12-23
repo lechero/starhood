@@ -11,6 +11,8 @@ export function LiveDeck(props: {
   rate: number;
   setRate: (rate: number) => void;
   follow: (name?: string) => void;
+  /** Fly a fighter by hand. Left out where the deck cannot hand one over. */
+  pilot?: (name: string) => void;
   change: (craft: Craft, f: Flight) => void;
   clock?: { toggle: () => void; rates: readonly number[] };
   tracks?: boolean;
@@ -101,6 +103,19 @@ export function LiveDeck(props: {
             <span>{member().load.toFixed(1)} g</span>
             <span>Δv {Math.floor(member().deltaV)} m/s</span>
           </div>
+          <Show when={props.pilot && member().fighter}>
+            <div class="ld-row">
+              <button
+                disabled={!member().takeable}
+                title={
+                  member().takeable ? 'Fly her yourself with W A S D' : 'Free of the deck gear only, with fuel in hand'
+                }
+                onClick={() => props.pilot?.(member().name)}
+              >
+                Take control
+              </button>
+            </div>
+          </Show>
         </Show>
         <Show when={props.clock && !props.departing}>
           <div class="ld-row">
