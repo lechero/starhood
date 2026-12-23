@@ -5,7 +5,7 @@ import { For, Show, createMemo, createSignal, createStore, onSettled } from 'sol
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
 import { localField } from '~/engine/battle-field';
-import { ADMIRAL_FORMATION } from '~/engine/admiral-zoom';
+import { ADMIRAL_FORMATION, chartCloseup } from '~/engine/admiral-zoom';
 import { AdmiralRuler } from './AdmiralRuler';
 import { away, onDeck, podKg, durationOf, type TradeRoute } from '~/lib/flight/ship-freight';
 import {
@@ -331,6 +331,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [zoomHint, setZoomHint] = createSignal<ZoomHint>();
   const [scale, setScale] = createSignal<ZoomSelection>();
   const selectedStop = () => scale()?.exact;
+  const closeup = () => {
+    const reading = scale()?.admiral;
+    return !!reading && chartCloseup(reading);
+  };
   const [belt, setBelt] = createSignal(true);
   const [focused, setFocused] = createSignal(false);
   const [freeView, setFreeView] = createSignal(false);
@@ -2255,6 +2259,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       data-course-fallback={!!snapshot() && courseView() && fallback()}
       data-speed={speedView()}
       data-overhead={overhead()}
+      data-closeup={closeup()}
       data-solar={solar()}
       data-surface={surface()}
       data-cinematic={cinematic()}

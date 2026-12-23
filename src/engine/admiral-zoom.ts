@@ -6,6 +6,7 @@ import {
   SOLAR_FIT,
   SOLAR_MAX,
   SOLAR_MIN,
+  chartZoom,
   distanceAt,
   orbitReach,
   orbitZoom,
@@ -22,6 +23,14 @@ export const ADMIRAL_SECTOR = 32;
 // Beyond that, markers are all that is left to see, and the chart takes over.
 export const ADMIRAL_APPROACH = 128;
 export const ADMIRAL_THEATER = 512;
+// Inside the station ring the chart keeps closing on the followed ship:
+// first a stretch of the ring, then the hulls and yards beside her. Each
+// stop is a share of the station fit, and is left out where a small world
+// would put it inside the flight scene.
+export const CHART_CLOSEUPS = [
+  ['Vicinity', 1 / 9],
+  ['Quadrant', 1 / 3],
+] as const;
 type Level = { name: string; zone: Zone; range: string };
 type Preset = Level & { tick: number };
 export type AdmiralScale = { levels: Preset[]; position: number; current: Level };
@@ -35,10 +44,19 @@ export function admiralRange(span: number) {
 // Keep preset indices stable for the menu and Smart zoom. The ruler gives
 // each gap enough ticks to bound the change in scale, including when a
 // moving engagement or a different planet changes the available presets.
-function subdivisions(start: number, end: number) {
+function subdivisions(start: number, end: number, closeup = false) {
   // Past the sector the hulls are a few pixels long. Take that decade in
   // larger steps than the formation, where every notch changes the framing.
-  const ratio = start < ADMIRAL_SECTOR ? 1.18 : start < ADMIRAL_THEATER ? 1.32 : start >= SOLAR_MIN ? 1.25 : 1.5;
+  // Closing on the ring moves every marker, so those notches stay small too.
+  const ratio = closeup
+    ? 1.2
+    : start < ADMIRAL_SECTOR
+      ? 1.18
+      : start < ADMIRAL_THEATER
+        ? 1.32
+        : start >= SOLAR_MIN
+          ? 1.25
+          : 1.5;
   return Math.max(3, Math.ceil(Math.log(end / start) / Math.log(ratio)));
 }
 
@@ -54,7 +72,8 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
     // The last physical battle range and the first chart are adjacent.
     // CameraTravel handles the handoff, with no empty sensor views in between.
     const handoff = previous?.zone === 'tactical' && zone !== 'tactical';
-    const tick = previous ? previous.tick + (handoff ? 1 : subdivisions(spans.at(-1)!, span)) : 0;
+    const closeup = zone === 'navigation' && span <= orbit.stations;
+    const tick = previous ? previous.tick + (handoff ? 1 : subdivisions(spans.at(-1)!, span, closeup)) : 0;
     levels.push({ name, zone, range: rangeText(zone, span), tick });
     spans.push(span);
   }
@@ -65,7 +84,11 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
   if (engagementKm < ADMIRAL_SECTOR) add('Sector', 'tactical', ADMIRAL_SECTOR);
   const local = Math.max(orbit.stations, hostDistance);
   const charts: [string, Zone, number][] = [];
-  if (hostDistance <= orbit.stations) charts.push(['Stations', 'navigation', orbit.stations]);
+  if (hostDistance <= orbit.stations) {
+    for (const [name, share] of CHART_CLOSEUPS)
+      if (orbit.stations * share >= 2 * ADMIRAL_THEATER) charts.push([name, 'navigation', orbit.stations * share]);
+    charts.push(['Stations', 'navigation', orbit.stations]);
+  }
   if (hostDistance <= orbit.system) charts.push(['Local system', 'navigation', orbit.system]);
   // A transfer should frame actual course geometry when it spans systems.
   // Never insert a nearly identical stop next to a system or planet fit.
@@ -89,6 +112,7 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
         i > position + 0.01 &&
         !(engagementKm && level.name === 'Formation') &&
         level.name !== 'Approach' &&
+        level.name !== 'Quadrant' &&
         level.name !== 'Belt',
     );
     return index < 0 ? { name: 'Flagship', index: 1 } : { name: levels[index].name, index };
@@ -116,12 +140,18 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
               : 'Orbit';
     return { levels, position, current: { name, zone, range: rangeText(zone, span) } };
   }
+  // The orbit ruler's reading at the closest chart, for the camera's limit.
+  const chartNear = chartZoom(orbit, Math.min(orbit.stations, charts[0][2]));
   function lens(position: number, distanceToHost: number) {
-    const span = distanceAt(spans, position > edge && position < edge + 1 ? Math.round(position) : position);
+    const stop = position > edge && position < edge + 1 ? Math.round(position) : position;
+    const span = distanceAt(spans, stop);
     if (span < nearKm) return { mode: 'ship', distance: (span * SHIP_MAX) / nearKm, following: false } as const;
     if (span >= SOLAR_MIN) return { mode: 'solar', distance: span, following: false } as const;
     if (span >= Math.max(orbit.stations, distanceToHost))
       return { mode: 'navigation', distance: orbitZoom(orbit, span), following: false } as const;
+    // Past the flight scene and inside the ring: a close-up of the same chart.
+    if (stop > edge && span < orbit.stations)
+      return { mode: 'navigation', distance: chartZoom(orbit, span), following: false } as const;
     if (span >= TACTICAL_MAX) return { mode: 'navigation', distance: span, following: true } as const;
     return { mode: 'tactical', distance: span, following: false } as const;
   }
@@ -129,7 +159,13 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
   function needsUpdate(distance: number, battleKm: number) {
     return engagementKm !== battleKm || boundaries.some((km) => hostDistance <= km !== distance <= km);
   }
-  return { levels, nearKm, read, lens, needsUpdate, nextFit };
+  return { levels, nearKm, chartNear, read, lens, needsUpdate, nextFit };
+}
+
+// True while the orbital chart is drawn closer than its station fit.
+export function chartCloseup({ levels, position, current }: AdmiralScale) {
+  const ring = levels.findIndex((level) => level.name === 'Stations');
+  return current.zone === 'navigation' && ring > 0 && position < ring - 1e-6;
 }
 
 // Interpolation in preset space is logarithmic in distance. Keep fractional

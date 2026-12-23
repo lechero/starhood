@@ -57,6 +57,14 @@ export function orbitZoom(scale: OrbitScale, km: number) {
   return NAV_WIDE + (NAV_LIMIT - NAV_WIDE) * Math.min(1, Math.log(km / (2 * system)) / Math.log(limit / (2 * system)));
 }
 
+// Admiral closes on the followed ship inside the station ring. The orbit
+// ruler continues below its first stop on the same logarithmic scale.
+export function chartZoom(scale: OrbitScale, km: number) {
+  const { stations, system } = scale;
+  if (km >= stations) return orbitZoom(scale, km);
+  return LOCAL_RING + Math.log(km / stations) / Math.log(system / stations);
+}
+
 const levels = { ship: 0, cinematic: 0, tactical: 1, navigation: 2, solar: 3 };
 
 // Each value is the share of the frame at this scale or farther out.

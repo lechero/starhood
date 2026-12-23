@@ -88,10 +88,16 @@ export function localFrame(
   const reach = orbitReach(scale, zoom);
   const offset = subtract(s.state.position, ring.position);
   let radius = Math.max(30, Math.min(width, height) / 2 - 12);
+  // Inside the station fit the chart is a close-up around the followed ship.
+  const closeup = Math.max(1, scale.stations / reach);
   if (follow) {
-    const fix = orbitProjection(radius, reach, scale.system, angle, polar)(offset);
+    // Fit the whole ring once. A close-up magnifies that chart about the
+    // ship, so the rim keeps its place and reads the range from her.
+    const fix = orbitProjection(radius, Math.max(reach, scale.stations), scale.system, angle, polar)(offset);
     radius = follow.radius ?? orbitRadius(width, height, radius, fix, 0.84);
   }
+  // Closing on the ring opens room between the hulls. Let them grow into it.
+  const growth = closeup ** 0.4;
   const facilities = facilityPositions(s, ring);
   const outer = facilities.some(({ port }) => (port.slot ?? 0) >= 8);
   const ships = fleetPositions(s, ring).filter((p) => p.ship.hull !== follow?.hull);
@@ -102,6 +108,8 @@ export function localFrame(
   const { centre: viewport } = view;
   const inFrame = (p: Point, gap: number) =>
     Math.abs(p.x - viewport.x) < width / 2 - gap && Math.abs(p.y - viewport.y) < height / 2 - gap;
+  // A close-up leaves the host's limb across a corner of the chart.
+  const shown = (p: Point, size: number, host: boolean) => inFrame(p, host && closeup > 1 ? -size : size);
   const planets = sites.map(({ body, position }) => {
     const offset = subtract(position, ring.position);
     const km = norm(offset);
@@ -116,7 +124,9 @@ export function localFrame(
       ...point,
       size,
       visible:
-        (!wide || km <= reach) && inFrame(point, size) && (body.id === id || Math.hypot(point.x, point.y) > size + 13),
+        (!wide || km <= reach) &&
+        shown(point, size, body.id === id) &&
+        (body.id === id || Math.hypot(point.x, point.y) > size + 13),
     };
   });
   const edge = (p: Point, gap: number) => {
@@ -131,7 +141,7 @@ export function localFrame(
       outside: factor > 1,
     };
   };
-  const size = Math.max(19, Math.min(46, radius * (0.14 - 0.026 * (zoom - 1))));
+  const size = Math.max(19, Math.min(46, radius * (0.14 - 0.026 * (zoom - 1)))) * growth;
   const ship = edge(fix, size * 0.7 + 3);
   for (const p of planets) {
     if (!p.visible) continue;
@@ -148,7 +158,7 @@ export function localFrame(
     }
   }
   view.lock(ship);
-  if (follow) for (const p of planets) p.visible = p.visible && inFrame(p, p.size);
+  if (follow) for (const p of planets) p.visible = p.visible && shown(p, p.size, p.body.id === id);
   const c = s.course;
   const arrival =
     c?.target === id && s.state.elapsed < c.arrival
@@ -159,8 +169,9 @@ export function localFrame(
     return {
       ...contact,
       ...project(contact.offset),
+      km: norm(subtract(contact.offset, offset)),
       bearing: Math.atan2(-tangent.y, tangent.x),
-      size: Math.min(48, Math.max(28, radius * 0.14)),
+      size: Math.min(48, Math.max(28, radius * 0.14)) * growth,
     };
   });
   return {
@@ -180,6 +191,7 @@ export function localFrame(
     moons,
     radius,
     reach,
+    closeup,
     fix,
     edge,
     ship,
@@ -223,6 +235,10 @@ export function drawLocal(
   const width = ctx.canvas.clientWidth,
     height = ctx.canvas.clientHeight;
   const viewport = frame.view.centre;
+  // A close-up leaves most of the ring off the chart. Ink only what is on it,
+  // or the frame's edge would collect every absent name.
+  const onChart = (p: Point, gap: number) =>
+    Math.abs(p.x - viewport.x) < width / 2 + gap && Math.abs(p.y - viewport.y) < height / 2 + gap;
   const small = radius < 195;
   const hits: MapHit[] = [];
   const mint = '#70ffcb',
@@ -304,6 +320,7 @@ export function drawLocal(
     ctx.save();
     const names = opacity * Math.max(layers.navigation, layers.tactical);
     for (const p of fleet) {
+      if (!onChart(p, p.size * 0.6)) continue;
       ctx.globalAlpha = names;
       const key = fleetKey(p.ship);
       const color = '#' + p.ship.color.toString(16);
@@ -334,7 +351,9 @@ export function drawLocal(
       hits.push({ id: key, x: p.x, y: p.y, w: p.size, h: p.size });
       labels.push({ x: p.x, y: p.y, w: p.size, h: p.size });
       const before = labels.length;
-      label(p, p.ship.name, color, p.size * 0.61);
+      // Up close the gaps are worth reading. Whole tens keep a running clock calm.
+      const range = frame.closeup > 1.5 ? ' · ' + (Math.round(p.km / 10) * 10).toLocaleString('en-US') + ' km' : '';
+      label(p, p.ship.name + range, color, p.size * 0.61, p.ship.name);
       if (labels.length > before) hits.push({ id: key, ...labels.at(-1)! });
     }
     ctx.restore();
@@ -513,11 +532,23 @@ export function drawLocal(
   }
   const host = planets.find((p) => p.body.id === id)!;
   if (host.size > 24) {
-    ctx.fillStyle = '#ecf8ff';
-    ctx.shadowColor = '#001023';
-    ctx.shadowBlur = 5;
-    ctx.fillText(ring.host.name.toUpperCase(), 0, 0);
-    ctx.shadowBlur = 0;
+    // A close-up leaves the centre far off the chart. Name the limb that shows.
+    let at: Point | undefined = { x: 0, y: 0 };
+    if (!onChart(at, -24)) {
+      const inset = (host.size - 24) / (Math.hypot(viewport.x, viewport.y) || 1);
+      const limb = { x: viewport.x * inset, y: viewport.y * inset };
+      const clear = !overlays.some(
+        (o) => Math.abs(limb.x - o.x) < o.w / 2 + 34 && Math.abs(limb.y - o.y) < o.h / 2 + 12,
+      );
+      at = host.visible && onChart(limb, -24) && clear ? limb : undefined;
+    }
+    if (at) {
+      ctx.fillStyle = '#ecf8ff';
+      ctx.shadowColor = '#001023';
+      ctx.shadowBlur = 5;
+      ctx.fillText(ring.host.name.toUpperCase(), at.x, at.y);
+      ctx.shadowBlur = 0;
+    }
   } else label(host, ring.host.name, '#d7eaff', host.size + 5);
 
   const active =
@@ -560,7 +591,9 @@ export function drawLocal(
         }
       }
     }
-    const ports = frame.facilities.map(({ port, offset }) => ({ ...project(offset), port, slot: port.slot }));
+    const ports = frame.facilities
+      .map(({ port, offset }) => ({ ...project(offset), port, slot: port.slot }))
+      .filter((p) => onChart(p, 14));
     for (const p of ports) {
       const selected = p.slot === active?.slot;
       const design = designFor(p.port);
