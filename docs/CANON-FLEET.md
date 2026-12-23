@@ -60,6 +60,37 @@ What is drawn and what is ours:
 
 `node --import tsx scripts/craft-views.ts <output directory>` draws the model from above, from port, from the bow and from the stern, with the measured lines in red.
 
+## The Seiiki
+
+The Seiiki is Captain Navarro’s yacht *Mirai*, flown by Connor Tuplo. Open **/ship → Tactical** while Aurora is at Earth, tap a ship, then pick **Seiiki** from the list. She is also under **Small craft** in the encyclopedia. She carries no guns, so she has no **Weapons** view and no **Equip on Aurora** button. **Lineup** sets her beside the fighters.
+
+| | Model | In thousandths of the length |
+| --- | ---: | ---: |
+| Length, nose to the ends of the wing drums | 24 m | 1,000 |
+| Hull, nose to transom | 20.6 m | 860 |
+| Beam at the chine | 11.1 m | 464 |
+| Span across the wing drums | 22.0 m | 915 |
+| Hull depth, keel to roof | 5.8 m | 242 |
+| Door | 1.7 m wide, 2.4 m high | 72 and 101 |
+| Cargo bay, and the suite above it | 6.1 m square | 254 |
+| Main deck and suite | 187 m², 2,015 sq ft | |
+
+**There is no sheet.** The only published picture is the [cover of *Rescue*](https://frontierssaga.com/pt02-02/), Part 2 Episode 2. It shows her from off the port bow and from above. No picture shows her stern, her starboard side or her belly.
+
+**The size is the author’s floor area.** In [a forum thread on her size](https://frontierssaga.com/community/general-discussion/approximate-size-of-seiiki-mirai/) he gives no dimensions. He describes a cockpit, a galley and a salon, with stairs up to a master suite. Under the suite is a cargo bay the size of a two-car garage, with two crew cabins on each side of it. He puts the whole at about 2,000 square feet. At 24 m the model’s main deck and suite come to 2,015. A door 2 m high on the cover would make her about 18 m long, which is too small for those decks, so the floor area governs and the door stands 2.4 m. If the author ever publishes a length, change `metres` in `canon-craft.ts` and everything else follows.
+
+**The cover is a painting with perspective, read as a parallel view.** The edges of the roof give the angle: 27° off the port beam and 19° above the deck. From that come the breadth of the roof, the height of the flank and the door, and where the door, the round hatch and the roof pod stand along the deck. The nose reads large, so the breadths and heights are good to about a fifth.
+
+What is drawn and what is ours:
+
+- **Drawn:** the blunt domed nose and its three dark panes, the wedge that is widest at the stern, the flat roof with its round hatch, square hatch, gridded panel and dark skylights, the pod on the roof with a grille on its brow, the pale band along the flank with its door, the blue stripe along the chine, the three vents on the quarter, and the swept wing that droops to a dark drum with a grille and a round cap.
+- **Ours:** the length, the whole starboard side as a mirror of the port side, the belly, the stern with its cargo ramp and two drives, the lamps and the exact paint.
+- The pod on the roof is our reading. The cover shows a long pod above the deck. It does not fit as a mirror of the wing drum, so it stands on the centreline.
+
+`src/engine/canon-craft.ts` holds the landmarks as pixels of the cover and works out the view from them. `src/engine/seiiki.ts` builds the model in thousandths of the length. `src/engine/canon-craft.test.ts` holds the model to the cover’s proportions within a fifth, to the positions along the deck within a twentieth of its length, and to the author’s floor area within a twentieth.
+
+`node --import tsx scripts/craft-views.ts <output directory>` draws her from above, from port, from the bow, from the stern and from the cover’s angle. The main deck, the cargo bay and the floor line are in red.
+
 ## How the models are built
 
 `src/engine/canon-fleet.ts` holds the measurements: half beam, crown and keel at 41 even stations from the bow, in thousandths of the length. `src/engine/canon-hulls.ts` builds the hulls in the same unit, so a number read off a sheet can be typed straight in. Turret positions live in `src/engine/fleet-arsenal.ts` and feed both the hull and the weapons range.

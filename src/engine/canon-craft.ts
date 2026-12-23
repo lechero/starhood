@@ -1,6 +1,6 @@
 // Small craft drawn by Ryk Brown's artists, measured from the published
-// sheets. This file holds our own measurements. The drawings stay on the
-// author's site.
+// sheets, or from a cover where no sheet exists. This file holds our own
+// measurements. The drawings stay on the author's site.
 import type { Station } from './canon-fleet';
 
 // A corner of a wing, canard or fin: station from the nose, distance from
@@ -105,3 +105,81 @@ export const jungFighter: CraftSheet = {
   ],
   canopy: { fore: 318, aft: 529, half: 37 },
 };
+
+type Pixel = [x: number, y: number];
+// A craft known from one painting: where its landmarks fall on the picture,
+// and the one size the author has given in words.
+export type CoverRead = {
+  source: string;
+  statement: string;
+  metres: number;
+  scale: 'drawn' | 'inferred';
+  squareFeet: number;
+  nose: Pixel;
+  // The top deck: the front of the glazing on the port edge, the port corner
+  // at the stern, and the starboard corner at the stern.
+  deck: { fore: Pixel; aft: Pixel; far: Pixel };
+  // The chine straight below the port stern corner of the deck.
+  chine: Pixel;
+  door: { top: Pixel; bottom: Pixel };
+  hatch: Pixel;
+  // Where the pod on the roof starts and ends across the picture.
+  dorsal: [fore: number, aft: number];
+  pod: Pixel;
+};
+
+// The Seiiki has no sheet. She is on the cover of Part 2 Episode 2, seen from
+// off her port bow and from above, and in no other published picture. These
+// are pixels of the 1600 by 2560 original.
+// The size is the author's: about 2,000 square feet for the main deck and the
+// suite above the cargo bay. At 24 m the model's decks come to that. A door
+// 2 m high on the cover would make her a quarter shorter, so the floor area
+// governs and the door stands 2.4 m.
+export const seiiki: CoverRead = {
+  source: 'https://frontierssaga.com/wp-content/uploads/2016/09/Rescue-2560x1600-300dpi.jpg',
+  statement: 'https://frontierssaga.com/community/general-discussion/approximate-size-of-seiiki-mirai/',
+  metres: 24,
+  scale: 'inferred',
+  squareFeet: 2000,
+  nose: [38, 1050],
+  deck: { fore: [289, 868], aft: [1169, 1016], far: [874, 821] },
+  chine: [1169, 1251],
+  door: { top: [665, 1036], bottom: [665, 1180] },
+  hatch: [675, 887],
+  dorsal: [356, 712],
+  pod: [1465, 1433],
+};
+
+// Reads the painting as a parallel view. The port edge of the deck runs fore
+// and aft, its stern edge runs across the beam, and the flank stands upright.
+// Their slopes give the angle of the view off the beam and above the deck,
+// and from those the true lengths, in pixels. The painting has perspective,
+// so the nose reads large and these are good to about a fifth.
+export function coverView({ deck, chine, door, hatch, dorsal }: CoverRead) {
+  const aft = [deck.aft[0] - deck.fore[0], deck.aft[1] - deck.fore[1]],
+    port = [deck.aft[0] - deck.far[0], deck.aft[1] - deck.far[1]];
+  const run = aft[1] / aft[0],
+    cross = port[1] / port[0];
+  const elevation = Math.asin(Math.sqrt(run * cross)),
+    azimuth = Math.atan(Math.sqrt(run / cross));
+  const length = aft[0] / Math.cos(azimuth);
+  // A point on the deck, as fractions along it and across it from port.
+  const place = ([x, y]: Pixel) => {
+    const u = x - deck.fore[0],
+      v = y - deck.fore[1],
+      det = aft[1] * port[0] - aft[0] * port[1];
+    return [(v * port[0] - u * port[1]) / det, (v * aft[0] - u * aft[1]) / det];
+  };
+  // The pod stands on the centreline, half the beam further from the eye.
+  const along = (x: number) => (x + port[0] / 2 - deck.fore[0]) / aft[0];
+  return {
+    azimuth,
+    elevation,
+    beam: port[0] / Math.sin(azimuth) / length,
+    side: (chine[1] - deck.aft[1]) / Math.cos(elevation) / length,
+    door: (door.bottom[1] - door.top[1]) / Math.cos(elevation) / length,
+    doorway: (door.top[0] - deck.fore[0]) / aft[0],
+    hatch: place(hatch),
+    dorsal: dorsal.map(along),
+  };
+}

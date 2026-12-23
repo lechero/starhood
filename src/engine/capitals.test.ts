@@ -2,7 +2,7 @@ import { Box3, Mesh, Texture, Vector3, Raycaster } from 'three';
 import { expect, it } from 'vitest';
 import { arsenal, isArmed, portTiming, portsFor, salvoDuration } from './fleet-arsenal';
 import { falconPose, slips } from './karuzara';
-import { capitals, details, fighters } from './capitals';
+import { capitals, craft, details, fighters } from './capitals';
 import { armCount, platformArm, platformCore } from './capital-hulls';
 import { canonGeometry } from './canon-hulls';
 import { inspectionPose, makeCapital } from './capital-model';
@@ -180,7 +180,7 @@ it('turns the Falcon clear of the tunnel, then retraces the flight line nose fir
   expect(falconPose(8).y).toBeLessThan(-6);
 });
 
-it.each(fighters)('shows $name on its own and preserves physical sizes in the lineup', (ship) => {
+it.each(craft)('shows $name on its own and preserves physical sizes in the lineup', (ship) => {
   const dot = new Texture(),
     model = makeCapital(ship, dot);
   const body = model.root.children[0] as Mesh;
@@ -192,7 +192,7 @@ it.each(fighters)('shows $name on its own and preserves physical sizes in the li
   model.compare(true);
   expect(body.visible).toBe(false);
   let edge = -Infinity;
-  for (const item of [...fighters, { name: 'Petrel', span: 42 }]) {
+  for (const item of [...craft, { name: 'Petrel', span: 42 }]) {
     const mesh = model.root.children[1].getObjectByName(item.name)!;
     const bounds = new Box3().setFromObject(mesh, true);
     expect(bounds.min.x).toBeGreaterThan(edge);

@@ -7,13 +7,14 @@ import { armCount, platformArm, platformCore } from './capital-hulls';
 import {
   modelMetres,
   isCanon,
+  isCraft,
   isFighter,
-  fighters,
+  craft,
   type Capital,
   type Hull,
   type Detail,
   type FieldTest,
-  type Fighter,
+  type Craft,
 } from './capitals';
 import { makePetrel } from './aurora/petrel';
 import { petrelMetres } from './aurora/airframes';
@@ -27,12 +28,19 @@ import { canonGeometry } from './canon-hulls';
 import { isArmed } from './fleet-arsenal';
 import { kitMaterial } from './station-kit';
 import { jungFighterGeometry } from './jung-fighter';
+import { seiikiGeometry } from './seiiki';
 
 export const lineupMetresPerUnit = modelMetres.falcon / 400;
 
-function aircraft(hull: Fighter) {
+function aircraft(hull: Craft) {
   const geometry =
-    hull === 'eagle' ? eagleGeometry() : hull === 'jung' ? jungFighterGeometry() : interceptorGeometry(hull);
+    hull === 'eagle'
+      ? eagleGeometry()
+      : hull === 'jung'
+        ? jungFighterGeometry()
+        : hull === 'seiiki'
+          ? seiikiGeometry()
+          : interceptorGeometry(hull);
   geometry.computeBoundingBox();
   const bounds = geometry.boundingBox!;
   const scale = 400 / (bounds.max.x - bounds.min.x);
@@ -41,7 +49,7 @@ function aircraft(hull: Fighter) {
 }
 
 function hullGeometry(hull: Hull) {
-  if (isFighter(hull)) return aircraft(hull);
+  if (isCraft(hull)) return aircraft(hull);
   switch (hull) {
     case 'karuzara':
       return undefined; // the rock is already a composite model
@@ -153,12 +161,12 @@ export function makeCapital(ship: Capital, dot: Texture) {
       return base?.update(detail, dt, reduced, test) ?? false;
     },
     compare(enabled: boolean) {
-      if (body && isFighter(ship.hull)) {
+      if (body && isCraft(ship.hull)) {
         body.visible = !enabled;
         if (enabled && !lineup) {
           lineup = new Group();
-          for (const c of fighters) {
-            if (!isFighter(c.hull)) continue;
+          for (const c of craft) {
+            if (!isCraft(c.hull)) continue;
             const m = new Mesh(aircraft(c.hull), skin);
             m.scale.setScalar(c.span / modelMetres.falcon);
             m.rotation.z = Math.PI / 2;
@@ -224,7 +232,7 @@ const fighterViews = (wide = false): Views => ({
   Hull: [0, 0, 8, 0.64, 0.85, wide ? 667 : 580],
   Battery: [55, 0, 24, 0.44, 1.02, 246],
   Bays: [-86, 0, 2, -1.02, 1.13, 392],
-  Scale: [0, 0, 0, 0, 0.03, 1760],
+  Scale: [0, 0, 0, 0, 0.03, 2200],
 });
 const views: Record<Hull, Views> = {
   karuzara: {
@@ -275,6 +283,8 @@ const views: Record<Hull, Views> = {
   takaran: fighterViews(),
   falcon: fighterViews(true),
   jung: fighterViews(true),
+  // Her glazing is on the nose and her drives are in the stern.
+  seiiki: { ...fighterViews(true), Battery: [128, 0, 30, 0.5, 1.0, 300], Bays: [-150, 0, 6, -2.5, 1.16, 520] },
   avendahl: {
     Hull: [0, 0, 0, 0.66, 0.96, 560],
     Battery: [104, 0, 44, 0.62, 0.94, 226],

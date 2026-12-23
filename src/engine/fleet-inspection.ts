@@ -1,4 +1,4 @@
-import { isFighter, details, type Capital, type Detail } from './capitals';
+import { isCraft, details, type Capital, type Detail } from './capitals';
 import { isArmed } from './fleet-arsenal';
 
 export function inspectionViews(ship: Capital): readonly Detail[] {
@@ -13,7 +13,7 @@ export function inspectionLabel(ship: Capital, key: Detail) {
   if (key === 'Weapons') return key;
   if (ship.hull === 'karuzara')
     return { Hull: 'Rock', Section: 'Cutaway', Battery: 'Docks', Bays: 'Falcons', Scale: 'Scale' }[key];
-  if (isFighter(ship.hull))
+  if (isCraft(ship.hull))
     return { Hull: 'Hull', Section: '', Battery: 'Cockpit', Bays: 'Drives', Scale: 'Lineup' }[key];
   if (key === 'Battery')
     return ({ wayfarer: 'Cranes', vigil: 'Array', scout: 'Crew pod' } as Record<string, string>)[ship.hull] ?? key;
