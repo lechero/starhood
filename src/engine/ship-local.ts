@@ -203,7 +203,12 @@ export function drawLocal(
   ctx: CanvasRenderingContext2D,
   frame: LocalFrame,
   s: DeckStatus,
-  layers: TransferLayers & ScopeInk & { orbitTrack?: import('./orbit-track').OrbitTrack },
+  layers: TransferLayers &
+    ScopeInk & {
+      orbitTrack?: import('./orbit-track').OrbitTrack;
+      // Where each capital of a live engagement coasts around this world.
+      battleOrbits?: { id?: string; points: Vec3[]; friendly: boolean }[];
+    },
   overlays: Omit<MapHit, 'id'>[],
 ) {
   const { id, ring, radius, reach, planets, project, ship, size, arrival, edge } = frame;
@@ -414,6 +419,10 @@ export function drawLocal(
       path(circularTrack(contact.offset, contact.tangent, -0.064), color + 'ab', 1.8);
     }
   }
+  // At this scale the raiders and the flagship share almost one orbit.
+  // The gap between their lines is the whole engagement.
+  for (const orbit of layers.battleOrbits ?? [])
+    if (orbit.id === id) path(orbit.points, orbit.friendly ? '#74eaff8c' : '#ff897cb0', 1.1, [2, 5]);
   const coast = layers.orbitTrack;
   if (layers.tracks && coast && coast.id === id) {
     path(coast.points, '#c6a7ffcf', 1.8, [7, 4]);

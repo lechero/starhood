@@ -38,7 +38,7 @@ import { JobBoard } from './JobBoard';
 import { TrafficPanel } from './TrafficPanel';
 import { BattleMap } from './BattleMap';
 import { AdmiralOrders } from './AdmiralOrders';
-import { BattleContacts, createBattleControls, VesselBattlePanel } from './VesselBattle';
+import { BattleContacts, createBattleControls, TrackMenu, VesselBattlePanel } from './VesselBattle';
 import { type Hub, localHub, manifest, rescued } from '~/lib/flight/ship-traffic';
 import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
@@ -220,6 +220,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [dynamics, setDynamics] = createSignal(false);
   const [formation, setFormation] = createSignal(false);
   const [tracks, setTracks] = createSignal(true);
+  // Battle plot layers beyond the history that `tracks` already switches.
+  const [plotLayers, setPlotLayers] = createSignal({ forecast: true, possible: true, heat: true });
+  const trackInk = () => ({ history: tracks(), ...plotLayers() });
   // Start with scale-aware defaults. The first manual change pins the pair
   // so zoom and follow commands can't silently change either switch.
   const [tacticalSetting, setTacticalInk] = createSignal<boolean>();
@@ -356,7 +359,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     () => aimAtContact(false),
     () => (props.admiral ? localField(current, session.ship.gravity) : undefined),
   );
-  const engaged = () => !followingShip() && encounter.enabled() && (mode() === 'ship' || (tactical() && formation()));
+  // The engagement as meshes in the flight scene, from the hull out to the theater.
+  const localBattle = () =>
+    !followingShip() && encounter.enabled() && (mode() === 'ship' || (tactical() && formation()));
+  // Admiral keeps the battle and its controls at every scale. On a chart
+  // the same contacts are plotted at the flagship's fix.
+  const engaged = () =>
+    localBattle() || (!!props.admiral && !followingShip() && encounter.enabled() && overhead() && !surface());
   const liveDeck = () => !props.unified || !!props.admiral;
   const [flights, setFlights] = createSignal(initialFlights());
   const currentOrbit = createMemo(() => {
@@ -373,7 +382,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     }
     return orbitTrack(localField(contact?.status ?? status, session.ship.gravity));
   });
-  const topMap = () => props.admiral && engaged() && perspective() === 'top';
+  const topMap = () => props.admiral && localBattle() && perspective() === 'top';
   function moveOnMap(event: PointerEvent & { currentTarget: HTMLCanvasElement }) {
     const inset = event.currentTarget;
     if (event.type === 'pointerdown') inset.setPointerCapture(event.pointerId);
@@ -415,8 +424,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       setDynamics(false);
       if (!props.admiral && !encounter.enabled()) setTacticalInk(true);
       encounter.show();
-      if (props.admiral) view?.setPerspective('top');
-      if (props.admiral || mode() !== 'ship') view?.frameContact(true);
+      // Admiral joins the battle where the camera already is: the same
+      // perspective over the hulls, or the tracks at Aurora's fix on a chart.
+      if (props.admiral ? !overhead() : mode() !== 'ship') view?.frameContact(true);
     }
     canvas.focus({ preventScroll: true });
   }
@@ -729,7 +739,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [host, setHost] = createSignal('');
   const centerLabel = () => {
     if (panning()) return 'Resume following ' + followedContact();
-    if (engaged()) return tactical() ? 'Fit engagement' : 'Follow selected contact';
+    if (localBattle()) return tactical() ? 'Fit engagement' : 'Follow selected contact';
     if (routeLens()) return 'Fit course';
     if (tactical()) return 'Tactical overview';
     if (surface()) return 'Fit globe';
@@ -738,7 +748,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   };
   function recenter() {
     if (panning()) return view?.map?.follow();
-    if (engaged()) return tactical() ? tacticalMode() : encounter.refocus();
+    if (localBattle()) return tactical() ? tacticalMode() : encounter.refocus();
     if (routeLens()) return focusRoute('Route');
     if (tactical()) {
       setLinear(false);
@@ -1144,7 +1154,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       else setTraffic(session.fleet);
     }
     // Use visible elapsed time, independent of the voyage clock and camera easing.
-    const engagement = encounter.tick(time, frameSeconds, engaged() && !panning());
+    const engagement = encounter.tick(time, frameSeconds, localBattle() && !panning());
     const chart = !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
     // Admiral fades chart annotations in the renderer. The underlying
     // projection (including belt bodies) must not depend on either switch.
@@ -1178,6 +1188,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         stars: layers[closeMode()].stars,
         rendezvous: inspecting(),
         tracks: tracks(),
+        trackInk: props.admiral ? trackInk() : undefined,
         reference: followingShip()?.id ?? referenceFrame(current, reference()),
         vectors: vectors(),
         assist: panel() === 'assist' ? assist() : undefined,
@@ -1297,7 +1308,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (ship) inspect(ship);
       return;
     }
-    if (id.startsWith('battle/')) return encounter.focus(Number(id.slice(7)), engaged(), close ? 'close' : 'follow');
+    if (id.startsWith('battle/'))
+      return encounter.focus(Number(id.slice(7)), localBattle(), close ? 'close' : 'follow');
     if (routeLens() && id === 'aurora') return focusRoute('Aurora');
     if (id === 'distress') return showCall();
     if (id === 'freighter') return incoming();
@@ -1841,6 +1853,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           tactical={tactical()}
           admiral={props.admiral}
           panning={panning()}
+          chart={overhead()}
           close={toggleBattle}
         />
         <Show when={topMap()}>
@@ -1876,7 +1889,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           </aside>
         </Show>
       </Show>
-      <Show when={chartBattle() && encounter.drawer() === 'contacts'}>
+      <Show when={chartBattle() && !engaged() && encounter.drawer() === 'contacts'}>
         <section class="vb vb-orbital" aria-label="Orbital battle controls">
           <BattleContacts controls={encounter} orbital admiral={props.admiral} />
         </section>
@@ -3058,15 +3071,30 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 />
               </Show>
               <Show when={engaged()}>
-                <button
-                  aria-pressed={tracks() ? 'true' : 'false'}
-                  disabled={!tacticalInk()}
-                  class="vb-tracks"
-                  title="History and velocity"
-                  onClick={toggleTracks}
+                <Show
+                  when={props.admiral}
+                  fallback={
+                    <button
+                      aria-pressed={tracks() ? 'true' : 'false'}
+                      disabled={!tacticalInk()}
+                      class="vb-tracks"
+                      title="History and velocity"
+                      onClick={toggleTracks}
+                    >
+                      <Glyph name="route" size={15} /> Tracks
+                    </button>
+                  }
                 >
-                  <Glyph name="route" size={15} /> Tracks
-                </button>
+                  <TrackMenu
+                    layers={trackInk()}
+                    disabled={!tacticalInk()}
+                    toggle={(key) => {
+                      if (key === 'history') return toggleTracks();
+                      setPlotLayers((now) => ({ ...now, [key]: !now[key] }));
+                      wake();
+                    }}
+                  />
+                </Show>
               </Show>
               <div class="sd-perspectives" role="group" aria-label="Camera perspective">
                 <Show when={scale()}>

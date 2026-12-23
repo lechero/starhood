@@ -17,7 +17,9 @@
 .sd[data-admiral] .ad-reading b {font:560 12px/1.2 var(--font-sans);letter-spacing:-.01em}
 .sd[data-admiral] .ad-reading em {font:500 10px/1.2 var(--font-mono);color:#c6d9e7}
 .sd[data-admiral] .ad-reading svg {position:absolute;right:6px;top:11px;color:inherit}
-.sd[data-admiral] :is(.ad-reading,.ad-angle) select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+/* Deck selects have a minimum width. This invisible one must not outgrow
+   its label, or the whole deck scrolls sideways. */
+.sd[data-admiral] :is(.ad-reading,.ad-angle) select {position:absolute;inset:0;width:100%;min-width:0;height:100%;opacity:0;cursor:pointer}
 .sd[data-admiral] :is(.ad-reading,.ad-angle):is(:hover,:focus-within) {outline:1px solid var(--scale)}
 .sd[data-admiral] .ad-ruler button.ad-advance {
   width:24px;min-width:24px;min-height:34px;flex:0 0 24px;padding:0;

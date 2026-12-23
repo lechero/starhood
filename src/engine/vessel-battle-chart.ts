@@ -3,6 +3,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import type { MapHit } from './ship-rendezvous';
 import type { BattleLayer } from './vessel-battle-view';
 import { drawContacts } from './vessel-battle-overlay';
+import type { TrackLayers } from './battle-tracks';
 
 type Point = { x: number; y: number };
 type Box = Omit<MapHit, 'id'>;
@@ -86,6 +87,7 @@ export function drawBattleChart(
   layout: ReturnType<typeof battlePlacement>,
   attitude: Quaternion,
   eye: Quaternion,
+  tracks: TrackLayers = { history: true, forecast: false, possible: false, heat: false },
 ): MapHit[] {
   const { x, y, w, h, anchor, expanded, outside, tagX, tagY, above } = layout;
   ctx.save();
@@ -158,7 +160,8 @@ export function drawBattleChart(
     w,
     h: height,
     compact: true,
-    tracks: true,
+    // The inset exists to show tracks. Keep the history whatever else is on.
+    tracks: { ...tracks, history: true },
     overview: 0,
     project,
     size: (_, metres) => metres * scale,
