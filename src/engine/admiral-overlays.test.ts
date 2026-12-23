@@ -32,6 +32,7 @@ function follow() {
 // Record visible labels and opacity, leaving rasterisation to the browser.
 function scope(clientWidth = 1200, clientHeight = 680) {
   const labels = new Map<string, number>();
+  const plates: { x: number; y: number; w: number; h: number }[] = [];
   const stack: number[] = [];
   const noop = () => {};
   const ctx = {
@@ -60,12 +61,14 @@ function scope(clientWidth = 1200, clientHeight = 680) {
     setLineDash: noop,
     fillRect: noop,
     strokeRect: noop,
-    roundRect: noop,
+    roundRect(x: number, y: number, w: number, h: number) {
+      plates.push({ x, y, w, h });
+    },
     translate: noop,
     rotate: noop,
     clip: noop,
   };
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, labels };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, labels, plates };
 }
 
 const options = { independent: true, reference: 'earth', tracks: false, vectors: false };
@@ -354,5 +357,64 @@ it('writes each sensor tag in its hull’s own name plate and none without the l
     expect(new Set(order).size).toBeGreaterThan(1);
   } finally {
     closeSensorLayers();
+  }
+});
+
+it('shrinks a hull away at the edge of the clear chart and keeps every name inside it', () => {
+  const { ship, status } = follow();
+  const scale = orbitScale(status, 'earth');
+  const [width, height] = [1200, 680];
+  const fade = { left: 44, top: 40, right: 0, bottom: 40 };
+  const chart = (focus: object) =>
+    localFrame(status, width, height, chartZoom(scale, 9040), dial.angle, 'earth', dial.polar, scale, focus);
+  const frame = chart({ ...ship, fade });
+  expect(frame.clear).toEqual({ left: 44 - width / 2, right: width / 2, top: 40 - height / 2, bottom: height / 2 - 40 });
+  const { centre } = frame.view;
+  const { clear } = frame;
+  const whole = Math.max(...frame.fleet.map((p) => p.size));
+  const inside = (p: { x: number; y: number }) =>
+    Math.min(p.x - centre.x - clear.left, clear.right - p.x + centre.x, p.y - centre.y - clear.top, clear.bottom - p.y + centre.y);
+  // Whole while she is on the clear chart, gone once her marker is past its edge.
+  const kept = frame.fleet.filter((p) => inside(p) >= 0);
+  const gone = frame.fleet.filter((p) => inside(p) <= -whole * 0.6);
+  expect(kept.length).toBeGreaterThan(0);
+  expect(gone.length).toBeGreaterThan(0);
+  for (const p of kept) expect(p.size).toBe(whole);
+  for (const p of gone) expect(p.size).toBe(0);
+  for (const p of frame.fleet) {
+    expect(p.size).toBeCloseTo(whole * p.shown, 9);
+    if (!kept.includes(p) && !gone.includes(p)) expect(p.shown).toBeCloseTo(1 + inside(p) / (whole * 0.6), 9);
+  }
+  // The same hulls with no faded band keep their size up to the edge itself.
+  const plain = chart(ship);
+  expect(plain.clear).toEqual({ left: -width / 2, right: width / 2, top: -height / 2, bottom: height / 2 });
+  for (const [i, p] of frame.fleet.entries()) expect(plain.fleet[i].size).toBeGreaterThanOrEqual(p.size);
+  // A hull that is gone has no marker to pick and no name. Every name that is
+  // written sits on the clear part of the chart.
+  const { ctx, plates, labels } = scope(width, height);
+  const hits = frame.view.paint(ctx, [], (blocked) =>
+    drawLocal(ctx, frame, status, { ...options, tactical: 1, navigation: 1 }, blocked),
+  );
+  for (const p of gone) {
+    expect(hits.some((hit) => hit.id === fleetKey(p.ship))).toBe(false);
+    expect([...labels.keys()].some((text) => text.startsWith(p.ship.name))).toBe(false);
+  }
+  for (const p of kept) expect(hits.some((hit) => hit.id === fleetKey(p.ship))).toBe(true);
+  expect(plates.length).toBeGreaterThan(kept.length);
+  for (const plate of plates) {
+    expect(plate.x - centre.x).toBeGreaterThanOrEqual(clear.left);
+    expect(plate.x + plate.w - centre.x).toBeLessThanOrEqual(clear.right);
+    expect(plate.y - centre.y).toBeGreaterThanOrEqual(clear.top);
+    expect(plate.y + plate.h - centre.y).toBeLessThanOrEqual(clear.bottom);
+  }
+  // A range figure keeps to it as well.
+  const figures = frame.view.paint(scope(width, height).ctx, [], () =>
+    rangeScale(scope(width, height).ctx, frame, []).map((box, i) => ({ id: String(i), ...box })),
+  );
+  expect(figures.length).toBeGreaterThan(0);
+  for (const box of figures) {
+    expect(box.x - box.w / 2).toBeGreaterThan(clear.left);
+    expect(box.y - box.h / 2).toBeGreaterThan(clear.top);
+    expect(box.y + box.h / 2).toBeLessThan(clear.bottom);
   }
 });

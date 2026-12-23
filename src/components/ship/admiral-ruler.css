@@ -52,9 +52,9 @@
 .sd[data-admiral] .ad-captions b {font:500 9px var(--font-mono);color:var(--scale);opacity:.88;letter-spacing:.06em;text-align:center;text-transform:uppercase}
 .sd[data-admiral] .sd-zoom .sd-perspectives:has(.ad-ruler) > button {min-width:32px;flex:0 0 36px}
 .sd[data-admiral] .sd-zoom .sd-perspectives:has(.ad-ruler) > button span {display:none}
-.sd[data-admiral] .sd-modes .ad-overlay[aria-label="Tactical overlay"][aria-checked=true]{color:#87f3cd;background:#12322f}
-.sd[data-admiral] .sd-modes .ad-overlay[aria-label="Tactical overlay"][aria-checked=true] i {background:#216653}
-.sd[data-admiral] .sd-modes .ad-overlay[aria-label="Tactical overlay"][aria-checked=true] i:before {background:#91ffde}
+.sd[data-admiral] .sd-modes .ink-switch[aria-label="Tactical overlay"][aria-checked=true]{color:#87f3cd;background:#12322f}
+.sd[data-admiral] .sd-modes .ink-switch[aria-label="Tactical overlay"][aria-checked=true] i {background:#216653}
+.sd[data-admiral] .sd-modes .ink-switch[aria-label="Tactical overlay"][aria-checked=true] i:before {background:#91ffde}
 @media(min-width:1200px) and (min-height:601px){
   .sd[data-admiral][data-battle] .sd-zoom .sd-perspectives:has(.ad-ruler) > button {flex-basis:auto}
   .sd[data-admiral][data-battle] .sd-zoom .sd-perspectives:has(.ad-ruler) > button span {display:inline}
