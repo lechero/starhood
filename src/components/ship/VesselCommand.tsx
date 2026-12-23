@@ -21,6 +21,7 @@ import {
 import { SECONDS_PER_DAY, TAU } from '~/lib/astro/constants';
 import { unixMsFromJd } from '~/lib/astro/time';
 import { openFleetBook } from '~/lib/vessel/fleet-book';
+import { step as stepRun, type Run } from '~/lib/vessel/run';
 import { fix, lapsOf, type Circle } from '~/lib/vessel/track';
 import { rateLabel } from './FlightTime';
 import { OrderPlot } from './OrderPlot';
@@ -136,9 +137,6 @@ const berthGap = 6;
 // Ships astern of another ship keep this far apart, in km. The longest hull
 // under your flag is three.
 const lineGap = 4.5;
-// Paces the clock takes on its way to a burn, in seconds of flight per
-// second. A wait of days runs at a day a second until the last half day.
-const paces = [60, 600, 3600, 18000, 86400];
 
 export function VesselCommand(props: { deck: VesselDeck }) {
   const book = openFleetBook();
@@ -204,9 +202,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   // The clock running fast toward a burn. `back` is the pace to return to,
   // `held` whether the clock stood still before and `asked` the pace this run
   // last set. `running` tells the column about it.
-  let run:
-    | { back: number; held: boolean; flight: number; asked?: number; timer: ReturnType<typeof setInterval> }
-    | undefined;
+  let run: (Run & { back: number; held: boolean; timer: ReturnType<typeof setInterval> }) | undefined;
   const flightOf = (status: DeckStatus) => status.jd - status.state.elapsed / SECONDS_PER_DAY;
   const [running, setRunning] = createSignal(false);
   function endRun(restore = true) {
@@ -237,24 +233,25 @@ export function VesselCommand(props: { deck: VesselDeck }) {
         seen = status;
         seenAt = Date.now();
       }
-      const since = status.paused || status.rate !== run!.asked ? 0 : ((Date.now() - seenAt) / 1000) * status.rate;
-      const left = time - status.state.elapsed - since;
       const order = book.standing(hull);
-      // A reset flight has its own clock. Nothing of this run belongs to it.
-      if (Math.abs(flightOf(status) - run!.flight) > 1 / SECONDS_PER_DAY) return endRun(false);
-      // She is there, the clock was held, or the order is gone: withdrawn,
-      // replaced or lost with a reset flight.
-      if (left <= 0 || status.paused || status.preview) return endRun();
-      if (order?.depart !== time && order?.arrive !== time) return endRun();
-      // Someone picked another pace. It is theirs now.
-      if (run!.asked !== undefined && status.rate !== run!.asked) return endRun(false);
-      // Slow down on the way in, so the clock stops close to the burn.
-      const pace = paces.findLast((rate) => left / rate >= 0.5) ?? paces[0];
-      if (pace === run!.asked) return;
-      run!.asked = pace;
-      props.deck.setRate(pace);
+      const next = stepRun(
+        run!,
+        {
+          elapsed: status.state.elapsed,
+          rate: status.rate,
+          paused: status.paused,
+          preview: !!status.preview,
+          flight: flightOf(status),
+          stale: (Date.now() - seenAt) / 1000,
+        },
+        order?.depart === time || order?.arrive === time,
+      );
+      if (!next) return;
+      if ('end' in next) return endRun(next.end === 'restore');
+      run!.asked = next.pace;
+      props.deck.setRate(next.pace);
     };
-    run = { back, held, flight: run?.flight ?? flightOf(s()), timer: setInterval(step, 60) };
+    run = { back, held, time, flight: run?.flight ?? flightOf(s()), timer: setInterval(step, 60) };
     setRunning(true);
   }
   const [drafts, setDrafts] = createSignal<Record<string, Draft>>({});
