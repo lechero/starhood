@@ -14,6 +14,7 @@ import {
   readiness,
   rosterFor,
   stationKeys,
+  stationNames,
   type Authority,
   type StationKey,
   type Vessel,
@@ -136,10 +137,10 @@ const metres = (kmPerSecond: number) =>
 const g0 = 0.00980665;
 
 type Draft = { kind: Order['kind']; altitude?: number; target?: string };
-// A burn made or an order completed by a hull the captain is not looking at.
-// `keep` holds a notice about the hull on screen, which her header would
-// otherwise speak for.
-type Notice = { id: number; hull: string; text: string; keep?: boolean };
+// A burn made, an order completed or a track won or lost. `keep` holds a
+// notice about the hull on screen, which her header would otherwise speak
+// for. `station` is the one a click opens: her Helm when it is not given.
+type Notice = { id: number; hull: string; text: string; keep?: boolean; station?: StationKey };
 // What the column last knew of a standing order: when it was given, when the
 // book planned it again, its phase and whether she arrived in company.
 type Seen = [hull: string, issued: number, revised: number, phase: OrderPhase, met: boolean];
@@ -451,11 +452,11 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     pick(roster[(roster.indexOf(selected()) + step + roster.length) % roster.length]);
   }
   // Go to the hull an order belongs to, with her Helm open.
-  function attend(id: string) {
+  function attend(id: string, at: StationKey = 'helm') {
     const vessel = roster.find((item) => item.id === id);
     if (!vessel) return;
     pick(vessel);
-    setStation('helm');
+    setStation(at);
   }
   const log = createMemo(() => (version(), book.log(now())));
   // The next burn any vessel has to make.
@@ -551,6 +552,54 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       );
       for (const { id } of fresh) expire(id);
       if (fresh.length) setSaid(fresh.map((notice) => notice.text).join('. '));
+    },
+  );
+  // Heat and signals of every hull in orbit, and who holds whom.
+  const sensors = createMemo(() => (version(), sensorPicture(s(), ring())));
+  // Who holds each of your ships and each hostile hull, as text that changes
+  // only when a track is won or lost.
+  const tracks = createMemo(() =>
+    JSON.stringify(
+      sensors()
+        .all.filter((hull) => hull.side === 'theirs' || commandable(hull.vessel))
+        .map((hull) => {
+          const track = sensors().held.get(hull.id);
+          return [hull.id, track?.by ?? '', track?.source ?? ''];
+        }),
+    ),
+  );
+  // At a fast clock ships round the world every few seconds. Tracks won and
+  // lost at that pace are not news.
+  const racing = createMemo(() => !s().paused && s().rate > 600);
+  const holders = new Map<string, string>();
+  let sighted = false;
+  createEffect(
+    () => ({ key: tracks(), preview: previewing(), racing: racing() }),
+    ({ key, preview, racing }) => {
+      if (preview) return;
+      const current = JSON.parse(key) as [hull: string, by: string, source: Source | ''][];
+      const fresh: Notice[] = [];
+      for (const [hull, by, source] of current) {
+        const before = holders.get(hull);
+        if (!sighted || racing || before === undefined || !!before === !!by) continue;
+        const text = !source
+          ? roster.find((vessel) => vessel.id === hull)?.authority === 'hostile'
+            ? 'No ship holds ' + named(hull) + ' now'
+            : named(hull) + ' is hidden from ' + named(before)
+          : source === 'Radar'
+            ? named(by) + ' has ' + named(hull) + ' on radar'
+            : source === 'Signals'
+              ? named(by) + ' hears ' + named(hull)
+              : named(by) + ' sees ' + named(hull) + '’s heat';
+        fresh.push({ id: ++noticeCount, hull, text, keep: true, station: 'tactical' });
+      }
+      holders.clear();
+      for (const [hull, by] of current) holders.set(hull, by);
+      sighted = true;
+      if (!fresh.length) return;
+      setNotices((list) => [...list, ...fresh].slice(-noticeRoom));
+      for (const { id } of fresh) expire(id);
+      setSaid(fresh.map((notice) => notice.text).join('. '));
     },
   );
   const outcome = (entry: Logged) =>
@@ -706,17 +755,12 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       held: !plan.ok,
     };
   };
-  // Heat and signals of every hull in orbit, and who holds whom. Only the
-  // Tactical station reads it.
-  const sensors = createMemo(() => {
-    version();
-    return station() === 'tactical' ? sensorPicture(s(), ring()) : undefined;
-  });
-  // What the hull on screen gives away, and to whom.
+  // What the hull on screen gives away, and to whom. Tactical shows it.
   const sensed = createMemo((): Reading[] => {
+    if (station() !== 'tactical') return [];
     const all = sensors();
-    const hull = all?.all.find((one) => one.id === selected().id);
-    if (!all || !hull) return [];
+    const hull = all.all.find((one) => one.id === selected().id);
+    if (!hull) return [];
     const track = all.held.get(hull.id);
     const cooling = hull.heat > cold && hull.heat < 0.999;
     const lines: Reading[] = [
@@ -755,7 +799,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       { name: 'She holds', value: has.join(', ') || 'None of yours', alert: has.length > 0 },
     ];
   });
-  const posture = () => sensors()?.all.find((one) => one.id === selected().id)?.posture;
+  const posture = () => sensors().all.find((one) => one.id === selected().id)?.posture;
   // An emissions order takes effect at once and stands until the next.
   function emit(order: Posture) {
     const here = selected();
@@ -787,8 +831,8 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     const others = roster.filter((vessel) => vessel.capital && vessel.id !== here.id);
     // How the fleet holds a hostile contact, or that it does not.
     const trackNote = (vessel: Vessel) => {
-      if (vessel.authority !== 'hostile' || !sensors()) return '';
-      const track = sensors()!.held.get(vessel.id);
+      if (vessel.authority !== 'hostile') return '';
+      const track = sensors().held.get(vessel.id);
       return ' · ' + (track ? sourceTags[track.source] : 'no track');
     };
     if (commandable(here))
@@ -1124,10 +1168,10 @@ export function VesselCommand(props: { deck: VesselDeck }) {
           {(notice) => (
             <button
               data-notice={notice.id}
-              title={'Open ' + named(notice.hull) + '’s Helm'}
+              title={'Open ' + named(notice.hull) + '’s ' + stationNames[notice.station ?? 'helm']}
               onClick={() => {
                 dismiss(notice.id);
-                attend(notice.hull);
+                attend(notice.hull, notice.station);
               }}
             >
               <span>{notice.text}</span>
