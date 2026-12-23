@@ -80,9 +80,46 @@ Select **Vessel** from the Starhood menu on the bridge. It opens at the ship wit
 
 The wheel and pinch move continuously from the hull to the outer planets. Use **+**, **−** or the slider for named stops, or **Smart zoom** for the next major scale. Zooming out past Sensors reaches **Stations** when Aurora is near a world. The orbit button beside the zoom controls frames the station ring directly. Use **Top down**, **Angled**, **Side** or **Chase** to change perspective. Dragging takes over from Chase.
 
-**Tactical** toggles contacts, equipment ranges and combat tracks. **Navigation** toggles course and orbit information. The two overlays work independently. Click an orbital ship or its callsign on the ring, or choose it from **Fleet**, to follow its motion in the main view. The camera reads the same position, attitude and velocity as its orbital track. The saved flight stays with Aurora. Choose **Aurora** to return.
+**Tactical** toggles contacts, equipment ranges and combat tracks. **Navigation** toggles course and orbit information. The two overlays work independently. Click an orbital ship or its callsign on the ring, or pick it from the roster under the vessel name, to follow its motion in the main view. The camera reads the same position, attitude and velocity as its orbital track. The saved flight stays with Aurora. Choose **Aurora** to return.
 
 **Tracks** controls the local direction line and the plotted flight path. At hull scale, the chevrons point along Aurora’s velocity in the displayed frame. A ship docked at Meridian Yard travels with the yard around Earth, so its Earth track can show motion even when its speed relative to the yard is zero. Select the track or **Trip Δv left** to compare reference frames and inspect the burn profile over the scene. The remaining Δv includes braking. The destination reading fits the course and, while viewing Course, opens the arrival docking controls.
+
+### Commanding vessels on `/vessel`
+
+The column at the top left belongs to the vessel you have selected. It names her, says where she is, and shows her current order on the **Order** line. Aurora shows speed, fuel and systems. Every other hull shows altitude, speed, orbit period and, if she takes your orders, the Δv she has left.
+
+Select the name to open the fleet. **Vessels** lists every hull in Earth orbit under four headings: **Flagship**, **Under your flag**, **Allied** and **Hostile**. Each row gives the altitude and any order in flight. Pick a row to select that vessel and follow her. **Orders** lists every order given this flight with its Δv, both burn times and how it stands. Select an entry to open that vessel's Helm.
+
+Orders are grouped by bridge station. A dimmed station cannot act on the selected vessel, and opening it says why.
+
+- **Helm** plots, previews and executes Aurora's course, runs the orbit clock, refuels and opens flight dynamics. For a vessel under your flag it gives orbit orders.
+- **Tactical** opens the battle, raises or lowers shields and runs the shield and weapons drills.
+- **Flight ops** launches and recalls fighters and Petrels, runs the cargo shuttle and inspects the bays. A locked launch shows the reason on the order.
+- **Systems** opens the power grid, the bridge and the decks.
+- **Port** covers docking berths, trade, the job board, the mining rig and visits to bases and yards.
+
+For every hull but Aurora, Tactical and Flight ops describe her and open a close inspection. Only her Helm takes orders, and only if she sails under your flag.
+
+Vigil, Wayfarer, Defender, Intrepid and the FTL scout take two orders at Helm.
+
+- **Change orbit** moves her to the altitude on the slider. The first burn happens as soon as you give the order.
+- **Rendezvous** meets another vessel. She waits for the transfer window, climbs or descends, and arrives a little astern of the target. A target in the same orbit is refused, so change orbit first to open a gap.
+
+Before you commit, the quote shows both burns, the coast between them, the total Δv and the arrival time. A plan she cannot afford is refused with the shortfall. **Give order** commits it. While she waits for a window you can **Replace order** or **Withdraw order**, and the unburned Δv comes back. Between the two burns she is committed.
+
+Ordered ships move only while the flight clock runs. If the clock is held, the order card offers **Run the clock**. Use the time scale beside the clock to pass a long coast. Every Earth view draws the ordered ship at her new position: the flight scene, the tactical ring, the fleet observer and the battle map.
+
+Orders are saved in this browser beside the flight. **Reset flight** at Helm clears them.
+
+| Key | Action |
+| --- | --- |
+| **1** to **5** | Open Helm, Tactical, Flight ops, Systems or Port |
+| **[** and **]** | Select the previous or next vessel |
+| **V** | Open the vessel roster |
+| **O** | Open the orders log |
+| **Esc** | Close the open sheet, then return to Aurora |
+
+The orbit model lives in `src/lib/vessel/track.ts` and `orders.ts`. The roster, authority and station readiness are in `src/engine/vessel-roster.ts`. `fleetPositions` in `src/engine/capitals.ts` asks the order book first, which is why every view agrees. The column is `src/components/ship/VesselCommand.tsx`. `/ship` and `/admiral` keep their own controls.
 
 ### Commanding Aurora on `/admiral`
 

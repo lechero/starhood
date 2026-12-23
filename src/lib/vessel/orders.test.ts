@@ -155,6 +155,41 @@ describe('order book', () => {
     expect(copy.all()).toEqual([]);
   });
 
+  it('logs every order with how it stands or how it ended', () => {
+    const book = new OrderBook();
+    expect(book.log(0)).toEqual([]);
+    const meet = accepted(book.quote('wayfarer', { kind: 'rendezvous', target: 'karuzara' }, 100, ring, chart));
+    book.issue('wayfarer', meet, 100);
+    expect(book.log(100).map((entry) => entry.state)).toEqual(['waiting']);
+    const climb = accepted(book.quote('wayfarer', { kind: 'orbit', radius: 1.5 }, 120, ring, chart));
+    book.issue('wayfarer', climb, 120);
+    const first = accepted(book.quote('vigil', { kind: 'rendezvous', target: 'karuzara' }, 130, ring, chart));
+    book.issue('vigil', first, 130);
+    expect(book.cancel('vigil', 130)).toBe(true);
+    expect(book.log(climb.depart + 1).map((entry) => [entry.hull, entry.state])).toEqual([
+      ['vigil', 'withdrawn'],
+      ['wayfarer', 'transfer'],
+      ['wayfarer', 'replaced'],
+    ]);
+    const next = accepted(book.quote('wayfarer', { kind: 'orbit', radius: 1.2 }, climb.arrive + 5, ring, chart));
+    book.issue('wayfarer', next, climb.arrive + 5);
+    const copy = new OrderBook();
+    copy.restore(book.save());
+    expect(copy.log(next.arrive).map((entry) => entry.state)).toEqual(['arrived', 'withdrawn', 'flown', 'replaced']);
+    expect(copy.log(next.arrive)).toEqual(book.log(next.arrive));
+  });
+
+  it('forgets the oldest orders once the log is full', () => {
+    const book = new OrderBook();
+    for (let i = 0; i < 30; i++) {
+      const plan = accepted(book.quote('vigil', { kind: 'rendezvous', target: 'karuzara' }, i, ring, chart));
+      book.issue('vigil', plan, i);
+      expect(book.cancel('vigil', i)).toBe(true);
+    }
+    expect(book.log(30)).toHaveLength(24);
+    expect(book.log(30)[0].issued).toBe(29);
+  });
+
   it('drops every order when the flight starts over', () => {
     const book = new OrderBook();
     let changes = 0;
@@ -164,6 +199,7 @@ describe('order book', () => {
     expect(book.fix('vigil', 10, ring.period, 2_461_000.5)).toBeDefined();
     expect(book.fix('vigil', 10, ring.period, 2_461_003.25)).toBeUndefined();
     expect(book.all()).toEqual([]);
+    expect(book.log(10)).toEqual([]);
     expect(book.spent('vigil')).toBe(0);
     expect(changes).toBe(2);
   });

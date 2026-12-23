@@ -10,6 +10,7 @@ import {
   fleetHost,
   readiness,
   rosterFor,
+  stationKeys,
   type Authority,
   type StationKey,
   type Vessel,
@@ -20,6 +21,7 @@ import { openFleetBook } from '~/lib/vessel/fleet-book';
 import {
   orbitLimits,
   totalDeltaV,
+  type Logged,
   type Order,
   type Plan,
   type Quote,
@@ -92,12 +94,40 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   const chart = charted(fleetHost);
   const named = (id: string) => roster.find((vessel) => vessel.id === id)?.name ?? id;
   const [version, setVersion] = createSignal(0);
-  onSettled(() => {
-    const stop = book.subscribe(() => setVersion((n) => n + 1));
-    return () => void stop();
-  });
   const [station, setStation] = createSignal<StationKey>();
   const [listing, setListing] = createSignal(false);
+  const [tab, setTab] = createSignal<'vessels' | 'orders'>('vessels');
+  let column!: HTMLElement;
+  onSettled(() => {
+    // The book can change while a view reads it. Tell the column afterwards.
+    const stop = book.subscribe(() => queueMicrotask(() => setVersion((n) => n + 1)));
+    // Ahead of the deck's own keys, so Escape closes a sheet before it leaves the vessel.
+    const key = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (column.checkVisibility?.({ visibilityProperty: true }) === false || document.querySelector('dialog[open]'))
+        return;
+      if (event.key === 'Escape') {
+        if (!station() && !listing()) return;
+        event.stopImmediatePropagation();
+        setStation(undefined);
+        setListing(false);
+        return;
+      }
+      if (event.target instanceof HTMLElement && event.target.closest('input,select,textarea,[contenteditable]')) return;
+      const place = stationKeys[Number(event.key) - 1];
+      if (place) open(place);
+      else if (event.key === '[' || event.key === ']') cycle(event.key === ']' ? 1 : -1);
+      else if (event.code === 'KeyV') list('vessels');
+      else if (event.code === 'KeyO') list('orders');
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener('keydown', key, true);
+    return () => {
+      stop();
+      window.removeEventListener('keydown', key, true);
+    };
+  });
   const [drafts, setDrafts] = createSignal<Record<string, Draft>>({});
 
   const s = () => props.deck.status();
@@ -131,6 +161,12 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     const at = new Date(unixMsFromJd(epoch() + time / SECONDS_PER_DAY)).toISOString();
     const today = new Date(unixMsFromJd(s().jd)).toISOString().slice(0, 10);
     return (at.slice(0, 10) === today ? '' : at.slice(5, 10) + ' ') + at.slice(11, 16) + ' UTC';
+  };
+  // First burn to second, naming the day once when they share it.
+  const between = (from: number, to: number) => {
+    const [start, end] = [clock(from), clock(to)];
+    const day = start.length > 9 ? start.slice(0, 6) : '';
+    return start.replace(' UTC', '') + ' → ' + (day && end.startsWith(day) ? end.slice(6) : end);
   };
   const standing = (vessel: Vessel) => (version(), book.standing(vessel.id));
   const phaseOf = (vessel: Vessel) => (version(), book.phase(vessel.id, now()));
@@ -199,6 +235,32 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     setListing(false);
     setStation(station() === key ? undefined : key);
   }
+  function list(which: 'vessels' | 'orders') {
+    setStation(undefined);
+    setListing(!listing() || tab() !== which);
+    setTab(which);
+  }
+  function cycle(step: number) {
+    pick(roster[(roster.indexOf(selected()) + step + roster.length) % roster.length]);
+  }
+  // Go to the hull an order belongs to, with her Helm open.
+  function attend(id: string) {
+    const vessel = roster.find((item) => item.id === id);
+    if (!vessel) return;
+    pick(vessel);
+    setStation('helm');
+  }
+  const log = createMemo(() => (version(), book.log(now())));
+  const outcome = (entry: Logged) =>
+    entry.state === 'waiting'
+      ? 'Burn in ' + span(entry.depart - now())
+      : entry.state === 'transfer'
+        ? 'Arrives in ' + span(entry.arrive - now())
+        : entry.state === 'replaced'
+          ? 'Replaced'
+          : entry.state === 'withdrawn'
+            ? 'Withdrawn'
+            : 'Done';
 
   // The order being composed for the selected hull.
   const draft = () => drafts()[selected().id] ?? { kind: 'orbit' };
@@ -240,8 +302,8 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     book.issue(selected().id, plan, now(), epoch());
     props.deck.refresh();
   }
-  function withdraw() {
-    if (book.cancel(selected().id, now())) props.deck.refresh();
+  function withdraw(hull: string) {
+    if (book.cancel(hull, now())) props.deck.refresh();
   }
   const burn = (deltaV: number) => metres(deltaV) + ' · ' + span(deltaV / (selected().drive!.g * g0));
   const progress = (order: Standing) =>
@@ -249,16 +311,11 @@ export function VesselCommand(props: { deck: VesselDeck }) {
 
   return (
     <section
+      ref={(el) => (column = el)}
       class="vc"
       aria-label="Vessel command"
       data-authority={selected().authority}
       data-open={!!station() || listing()}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape' || !(station() || listing())) return;
-        event.stopPropagation();
-        setStation(undefined);
-        setListing(false);
-      }}
     >
       <header class="vc-id">
         <div class="vc-kicker">
@@ -273,11 +330,9 @@ export function VesselCommand(props: { deck: VesselDeck }) {
           aria-haspopup="listbox"
           aria-expanded={listing() ? 'true' : 'false'}
           aria-label={'Vessel · ' + selected().name + ' · Choose vessel'}
-          title="Choose the vessel you command"
-          onClick={() => {
-            setStation(undefined);
-            setListing(!listing());
-          }}
+          aria-keyshortcuts="V"
+          title="Choose the vessel you command (V) · [ and ] step through the fleet"
+          onClick={() => list(tab())}
         >
           <h1>{selected().name}</h1>
           <span class="vc-count">
@@ -316,11 +371,12 @@ export function VesselCommand(props: { deck: VesselDeck }) {
 
       <nav class="vc-stations" aria-label="Bridge stations">
         <For each={stations()} keyed={false}>
-          {(item) => (
+          {(item, index) => (
             <button
               aria-pressed={station() === item().key ? 'true' : 'false'}
+              aria-keyshortcuts={String(index + 1)}
               data-ready={item().ready}
-              title={item().name + ' · ' + item().note}
+              title={item().name + ' · ' + item().note + ' (' + (index + 1) + ')'}
               onClick={() => open(item().key)}
             >
               <Glyph name={glyphs[item().key]} size={16} />
@@ -331,34 +387,85 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       </nav>
 
       <Show when={listing()}>
-        <div class="vc-sheet vc-roster" role="listbox" aria-label="Vessels">
-          <For each={groups}>
-            {(authority) => (
-              <Show when={roster.some((vessel) => vessel.authority === authority)}>
-                <small>{authorityNames[authority]}</small>
-                <For each={roster.filter((vessel) => vessel.authority === authority)}>
-                  {(vessel) => (
-                    <button
-                      role="option"
-                      aria-selected={selected() === vessel ? 'true' : 'false'}
-                      data-authority={vessel.authority}
-                      onClick={() => pick(vessel)}
-                    >
-                      <i style={{ background: '#' + vessel.color.toString(16).padStart(6, '0') }} />
-                      <span>
-                        <b>{vessel.name}</b>
-                        <em>{vessel.kind}</em>
-                      </span>
-                      <span class="vc-row-state">
-                        {brief(vessel)}
-                        <Show when={chip(vessel)}>{(text) => <em>{text()}</em>}</Show>
-                      </span>
-                    </button>
-                  )}
-                </For>
-              </Show>
-            )}
-          </For>
+        <div class="vc-sheet">
+          <div class="vc-kinds" role="tablist" aria-label="Fleet">
+            <button role="tab" aria-selected={tab() === 'vessels' ? 'true' : 'false'} onClick={() => setTab('vessels')}>
+              Vessels <em>{roster.length}</em>
+            </button>
+            <button
+              role="tab"
+              aria-selected={tab() === 'orders' ? 'true' : 'false'}
+              aria-keyshortcuts="O"
+              title="Orders given this flight (O)"
+              onClick={() => setTab('orders')}
+            >
+              Orders <em>{log().length}</em>
+            </button>
+          </div>
+          <Show
+            when={tab() === 'vessels'}
+            fallback={
+              <div class="vc-log" role="list" aria-label="Orders given this flight">
+                <Show
+                  when={log().length}
+                  fallback={<p class="vc-closed">No orders yet. Pick a vessel under your flag and open Helm.</p>}
+                >
+                  <For each={log()} keyed={false}>
+                    {(entry) => (
+                      <div class="vc-entry" role="listitem" data-state={entry().state}>
+                        <button title={'Open ' + named(entry().hull) + '’s Helm'} onClick={() => attend(entry().hull)}>
+                          <b>{named(entry().hull)}</b>
+                          <span>
+                            {entry().order.kind === 'orbit' ? 'Orbit ' : 'Meet '}
+                            {goal(entry().order)}
+                          </span>
+                          <em>{outcome(entry())}</em>
+                          <small>
+                            {metres(totalDeltaV(entry()))} · {between(entry().depart, entry().arrive)}
+                          </small>
+                        </button>
+                        <Show when={entry().state === 'waiting'}>
+                          <button class="vc-withdraw" onClick={() => withdraw(entry().hull)}>
+                            Withdraw
+                          </button>
+                        </Show>
+                      </div>
+                    )}
+                  </For>
+                </Show>
+              </div>
+            }
+          >
+            <div class="vc-roster" role="listbox" aria-label="Vessels">
+              <For each={groups}>
+                {(authority) => (
+                  <Show when={roster.some((vessel) => vessel.authority === authority)}>
+                    <small>{authorityNames[authority]}</small>
+                    <For each={roster.filter((vessel) => vessel.authority === authority)}>
+                      {(vessel) => (
+                        <button
+                          role="option"
+                          aria-selected={selected() === vessel ? 'true' : 'false'}
+                          data-authority={vessel.authority}
+                          onClick={() => pick(vessel)}
+                        >
+                          <i style={{ background: '#' + vessel.color.toString(16).padStart(6, '0') }} />
+                          <span>
+                            <b>{vessel.name}</b>
+                            <em>{vessel.kind}</em>
+                          </span>
+                          <span class="vc-row-state">
+                            {brief(vessel)}
+                            <Show when={chip(vessel)}>{(text) => <em>{text()}</em>}</Show>
+                          </span>
+                        </button>
+                      )}
+                    </For>
+                  </Show>
+                )}
+              </For>
+            </div>
+          </Show>
         </div>
       </Show>
 
@@ -448,7 +555,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                               </button>
                             </Show>
                             <Show when={phaseOf(selected()) === 'waiting'}>
-                              <button class="vc-order" onClick={withdraw}>
+                              <button class="vc-order" onClick={() => withdraw(selected().id)}>
                                 <Glyph name="close" size={16} />
                                 <span>Withdraw order</span>
                                 <em>Refunds {metres(totalDeltaV(order()))}</em>

@@ -3940,8 +3940,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <h2 id="sd-reset-title">Reset Aurora’s flight?</h2>
           <p id="sd-reset-description">
             This replaces your saved course, position, fuel, systems, mining progress, cargo, credits, missions,
-            contracts and upgrades in this browser. Aurora will start in Earth orbit with a full tank and a new course
-            plotted to the Moon. This can’t be undone.
+            contracts, upgrades and fleet orders in this browser. Aurora will start in Earth orbit with a full tank and
+            a new course plotted to the Moon. This can’t be undone.
           </p>
           <div>
             <button class="sd-secondary" onClick={() => resetDialog.close()}>

@@ -16,6 +16,9 @@ export type Plan = {
 export type Quote = ({ ok: true } & Plan) | { ok: false; reason: string };
 export type Standing = Plan & { hull: string; issued: number };
 export type OrderPhase = 'holding' | 'waiting' | 'transfer' | 'arrived';
+// How an order that no longer stands ended.
+export type Ending = 'flown' | 'replaced' | 'withdrawn';
+export type Logged = Standing & { state: Exclude<OrderPhase, 'holding'> | Ending };
 export type QuoteOptions = {
   // Engine Δv the class carries for orbit work, in km/s.
   budget?: number;
@@ -31,6 +34,8 @@ export const orbitLimits = { min: 1.08, max: 1.92 };
 const sameOrbit = 0.003;
 // One second in days. A flight that was reset starts a new epoch.
 const epochSlack = 1 / 86400;
+// Orders the log remembers after they end.
+const remembered = 24;
 
 export const totalDeltaV = (plan: Pick<Plan, 'deltaV'>) => plan.deltaV[0] + plan.deltaV[1];
 const refused = (reason: string): Quote => ({ ok: false, reason });
@@ -40,6 +45,8 @@ export class OrderBook {
   // Orbits that withdrawn orders left ships on.
   private stations = new Map<string, Circle>();
   private used = new Map<string, number>();
+  // Orders that ended, newest first.
+  private past: (Standing & { state: Ending })[] = [];
   private epoch?: number;
   private readonly listeners = new Set<() => void>();
 
@@ -49,6 +56,16 @@ export class OrderBook {
 
   all() {
     return [...this.orders.values()];
+  }
+
+  // Every order given this flight, newest first.
+  log(now: number): Logged[] {
+    const standing = this.all().map((order) => ({ ...order, state: this.phase(order.hull, now) as Logged['state'] }));
+    return [...standing, ...this.past].sort((a, b) => b.issued - a.issued || b.arrive - a.arrive);
+  }
+
+  private file(order: Standing, state: Ending) {
+    this.past = [{ ...order, state }, ...this.past].slice(0, remembered);
   }
 
   // Engine Δv this ship has committed to orders, in km/s.
@@ -127,6 +144,8 @@ export class OrderBook {
 
   issue(hull: string, plan: Plan, now: number, epoch?: number) {
     if (this.phase(hull, now) === 'transfer') return false;
+    const before = this.orders.get(hull);
+    if (before) this.file(before, now < before.depart ? 'replaced' : 'flown');
     this.used.set(hull, this.spent(hull) - this.refund(hull, now) + totalDeltaV(plan));
     const { order, depart, arrive, deltaV, legs } = plan;
     this.orders.set(hull, { hull, issued: now, order, depart, arrive, deltaV, legs });
@@ -142,15 +161,17 @@ export class OrderBook {
     this.used.set(hull, this.spent(hull) - totalDeltaV(order));
     this.stations.set(hull, order.legs[0] as Circle);
     this.orders.delete(hull);
+    this.file(order, 'withdrawn');
     this.changed();
     return true;
   }
 
   clear() {
-    if (!this.orders.size && !this.stations.size && !this.used.size) return;
+    if (!this.orders.size && !this.stations.size && !this.used.size && !this.past.length) return;
     this.orders = new Map();
     this.stations = new Map();
     this.used = new Map();
+    this.past = [];
     this.epoch = undefined;
     this.changed();
   }
@@ -171,6 +192,7 @@ export class OrderBook {
       orders: this.all(),
       stations: [...this.stations],
       used: [...this.used],
+      past: this.past,
     });
   }
 
@@ -185,6 +207,7 @@ export class OrderBook {
     this.orders = new Map();
     this.stations = new Map();
     this.used = new Map();
+    this.past = [];
     this.epoch = undefined;
     try {
       const data = raw && JSON.parse(raw);
@@ -192,6 +215,7 @@ export class OrderBook {
       this.orders = new Map(data.orders.map((order: Standing) => [order.hull, order]));
       this.stations = new Map(data.stations);
       this.used = new Map(data.used);
+      this.past = data.past ?? [];
       this.epoch = data.epoch;
     } catch {
       this.orders = new Map();
