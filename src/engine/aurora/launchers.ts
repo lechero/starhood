@@ -1,4 +1,5 @@
-import { fixtures, placed } from './canon';
+import { slot } from './airframes';
+import { fixtures, placed, units } from './canon';
 import { surface } from './profile';
 
 // Brown's four forward tubes and two aft tubes sit on the lateral
@@ -37,9 +38,12 @@ export const cells = missileBanks.flatMap((bank, index) =>
 
 // Starhood refit. Both the static and working turrets pivot on the same
 // turntable. The firing origin is at the forward end of the accelerator.
+export const plasmaFoot = 2.23;
 export const plasmaReach = 4.65;
 export const plasmaPorts = sides.map((side) => {
   const pivot = 103;
-  const y = side * 6;
+  // Keep the whole turntable four metres inboard of the inner launch
+  // lane. Live fighters start banking as they pass the gun after release.
+  const y = side * (slot.inner - plasmaFoot - units(4));
   return { x: pivot + plasmaReach, pivot, y, z: surface(pivot, y) + 2.4, side };
 });

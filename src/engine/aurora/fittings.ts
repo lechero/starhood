@@ -19,7 +19,7 @@ import {
 import { landingMark, laneDoor, liftPlatform } from './deck-markings';
 import { apron, apronDeck, apronX, launchTubes, lift, liftTop, locks, slot } from './airframes';
 import { fixtures, placed, units } from './canon';
-import { cells, tubes, tubeLip, tubeRadius, cellRadius, missileBanks, plasmaPorts, plasmaReach } from './launchers';
+import { cells, tubes, tubeLip, tubeRadius, cellRadius, missileBanks, plasmaFoot, plasmaPorts, plasmaReach } from './launchers';
 import { breadth, driveOffsets, plating, section, sides, skin } from './shell';
 export { cells, tubes, plasmaPorts } from './launchers';
 
@@ -454,8 +454,8 @@ function plasmaTurret(b: HullBuilder, x: number, y: number, z: number) {
 
 function plasmaCannons(b: HullBuilder, articulated: boolean) {
   for (const { x, pivot, y, z } of plasmaPorts) {
-    skirt(b, pivot, y, z - 1.32, 2.23);
-    b.lathe(pivot, y, z, [[2.23, -1.32], [2.03, -1.16], [1.8, -1.16], [1.7, -0.82], [0, -0.82]], steel, 0, 'z', ringSteps);
+    skirt(b, pivot, y, z - 1.32, plasmaFoot);
+    b.lathe(pivot, y, z, [[plasmaFoot, -1.32], [2.03, -1.16], [1.8, -1.16], [1.7, -0.82], [0, -0.82]], steel, 0, 'z', ringSteps);
     b.lathe(pivot, y, z, [[1.82, -1.13], [1.82, -0.99]], bronze, 0, 'z', ringSteps);
     if (!articulated) {
       plasmaTurret(b, pivot, y, z);

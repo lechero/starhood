@@ -208,25 +208,27 @@ export function flightStage(craft: Craft, flight: Flight) {
 }
 
 export function deckLoad(flights: Flights) {
-  const berthed = (craft: Craft, second: boolean) => {
-    const f = flights[craft],
-      t = localTime(f, craft, second);
+  const berthed = (craft: Craft, side: number, second: boolean) => {
+    const f = flights[craft];
     if (f.live) {
-      const unit = f.live.members.find((u) => u.second === second)!;
+      const unit = f.live.member(side, second);
       return f.outbound ? unit.stage === 'Standby' : unit.stage === 'Secured';
     }
+    const t = localTime(f, craft, second);
     if (f.outbound) return t < (craft === 'eagles' ? 0.19 : 0.097);
     return t >= (craft === 'eagles' ? 0.97 : 0.903);
   };
-  const leadEagle = berthed('eagles', false),
-    secondEagle = berthed('eagles', true),
-    leadPetrel = !flights.petrelAway && berthed('petrels', false);
+  // The two lifts can finish on different ticks during a live recovery.
+  const pair = (second: boolean) => Number(berthed('eagles', -1, second)) + Number(berthed('eagles', 1, second));
+  const lead = pair(false),
+    second = pair(true),
+    leadPetrel = !flights.petrelAway && berthed('petrels', -1, false);
   return {
-    leadEagle,
-    secondEagle,
+    leadEagle: lead === 2,
+    secondEagle: second === 2,
     leadPetrel,
-    eagles: 4 + 2 * Number(leadEagle) + 2 * Number(secondEagle),
-    petrels: Number(leadPetrel) + Number(!flights.secondAway && berthed('petrels', true)),
+    eagles: 4 + lead + second,
+    petrels: Number(leadPetrel) + Number(!flights.secondAway && berthed('petrels', 1, true)),
   };
 }
 export type DeckLoad = ReturnType<typeof deckLoad>;

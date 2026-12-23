@@ -4,10 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { BattleField } from '../battle-field';
 import { subtract } from '../../lib/flight/propagator';
 import { Sortie } from './live-sortie';
-import { lengthM, slot } from './airframes';
+import { lengthM, parking, slot } from './airframes';
 import { metresPerUnit } from './profile';
 import { railState, releaseTime } from './catapult';
-import { securedFlights } from './sortie';
+import { physicsStep } from './flight-physics';
+import { deckLoad, securedFlights } from './sortie';
 
 describe('live flight deck', () => {
   it.each(['eagle', 'corinari', 'takaran'] as const)(
@@ -60,6 +61,22 @@ describe('live flight deck', () => {
       expect(unit.deltaV).toBeLessThan(flight.member(unit.side, unit.second).deltaV);
     }
   });
+  it.each(['eagle', 'corinari', 'takaran'] as const)(
+    'counts each returning %s as its own lift delivers it to its stand',
+    (wing) => {
+      const home = new Sortie('eagles', wing, false, new BattleField());
+      const { parked, stands } = parking(wing);
+      let berthed = 0;
+      for (let tick = 0; tick < 150 / physicsStep; tick++) {
+        const eagles = home.advance(physicsStep);
+        berthed = parked.length + deckLoad({ ...securedFlights, eagles }).eagles;
+        const away = home.members.filter((unit) => unit.stage !== 'Secured').length;
+        expect(berthed).toBe(stands.length - away);
+        if (!eagles.live) break;
+      }
+      expect(berthed).toBe(stands.length);
+    },
+  );
   it('moves only the selected battle door and restores it when the drill ends', () => {
     const deck = makeFlightDeck(new MeshBasicMaterial(), new Texture());
     const launched = deck.fighters.find((f) => f.lead && f.side < 0)!;

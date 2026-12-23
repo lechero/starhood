@@ -31,6 +31,10 @@ import {
 } from './airframes';
 import { eagleGeometry } from './eagles';
 import { plantLights } from './power-lights';
+import { BattleField } from '../battle-field';
+import { physicsStep } from './flight-physics';
+import { plasmaFoot, plasmaPorts } from './launchers';
+import { Sortie } from './live-sortie';
 import { makeFlightDeck } from './flight-deck';
 import { petrelGeometry } from './petrel';
 import {
@@ -156,6 +160,35 @@ it.each(['eagle', 'corinari', 'takaran'] as const)('clears the launch lane with 
   }
   deck.dispose();
 });
+
+it.each(['eagle', 'corinari', 'takaran'] as const)(
+  'keeps live %s launches clear of the plasma mounts in all four lanes',
+  (wing) => {
+    const deck = makeFlightDeck(new ShaderMaterial(), new Texture());
+    const flight = new Sortie('eagles', wing, true, new BattleField());
+    const passed = new Set<string>();
+    let margin = Infinity;
+    // At release the nose is already alongside the turntable. Follow the
+    // rendered airframe through the first bank until its tail clears the gun.
+    while (flight.elapsed < 30 && passed.size < flight.members.length) {
+      const eagles = flight.advance(physicsStep);
+      deck.update({ ...securedFlights, eagles }, 1, wing);
+      for (const { escort, lead, side } of deck.fighters) {
+        const unit = flight.member(side, !lead);
+        if (unit.stage !== 'Clear bow' || passed.has(unit.name)) continue;
+        const gun = plasmaPorts.find((p) => p.side === side)!;
+        const box = airframeBounds(escort.root);
+        expect(box.isEmpty()).toBe(false);
+        if (box.min.x > gun.x) passed.add(unit.name);
+        const inboard = side > 0 ? box.min.y : -box.max.y;
+        margin = Math.min(margin, inboard - Math.abs(gun.y) - plasmaFoot);
+      }
+    }
+    deck.dispose();
+    expect(passed.size).toBe(4);
+    expect(margin * metresPerUnit).toBeGreaterThan(3);
+  },
+);
 
 it('opens the four lane doors before release and closes them behind the departing fighters', () => {
   const material = new MeshBasicMaterial({ side: DoubleSide });
