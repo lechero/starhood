@@ -14,6 +14,8 @@ export const fighterGuns: Record<Fighter, Vec3[]> = {
   corinari: pair(3.37, 0, 0.08, 4),
   takaran: pair(2.51, 0, -0.04, 1.72),
   falcon: flanks.flatMap((s) => pair(4.94, 3.92 * s, 0.21, 0.43)),
+  // Two bores inside the one shrouded muzzle on the sheet.
+  jung: pair(5.558, 0, -0.588, 0.13),
 };
 export const gunLength = 2.24;
 export const frigateBows: Record<'vigil' | 'wayfarer', Vec3[]> = {
@@ -111,6 +113,17 @@ export const arsenal: Record<ArmedHull, Profile> = {
     speed: 537,
     range: 280,
     size: 1.02,
+  },
+  jung: {
+    name: 'Nose rail cannon',
+    bolt: 'rail',
+    color: 0xff6a3c,
+    cycle: 0.9,
+    volleys: 6,
+    gap: 0.11,
+    speed: 540,
+    range: 262,
+    size: 0.98,
   },
   vigil: {
     name: 'Foredeck point defense',

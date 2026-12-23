@@ -273,7 +273,7 @@ function falcon(b: HullBuilder) {
     b.box(5.65, s * 0.89, 0.45, 1.72, 0.31, 0.29, violet);
   }
 }
-export function interceptorGeometry(id: Exclude<Fighter, 'eagle'>) {
+export function interceptorGeometry(id: Exclude<Fighter, 'eagle' | 'jung'>) {
   const b = new HullBuilder();
   if (id === 'corinari') corinari(b);
   else if (id === 'takaran') takaran(b);

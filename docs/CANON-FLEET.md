@@ -29,6 +29,37 @@ Avendahl’s sheet is titled *Takaran Capitol Ship*. It does not label her ends.
 - The scout has no weapons range because its sheet shows no guns.
 - Defender and Intrepid stand for the two builds on one sheet: BV-01 and BV-02, then BV-03 to BV-06.
 
+## The Jung fighter
+
+The Jung fighter follows the author’s [five-view development drawing](https://frontierssaga.com/wp-content/uploads/2014/03/Development-Drawing-for-Website-Jung-Fighter-03-15-14.jpg). Open **/ship → Tactical** while Aurora is at Earth, tap a ship, then pick **Jung fighter** from the list. It is also under **Small craft** in the encyclopedia. It is a hostile type shown for recognition, so it has no **Equip on Aurora** button. **Lineup** sets it beside Aurora’s own fighters.
+
+| | Model | In thousandths of the length |
+| --- | ---: | ---: |
+| Length, muzzle to fin tips | 14 m | 1,000 |
+| Wingspan | 12.1 m | 864 |
+| Canard span | 3.9 m | 282 |
+| Body at its widest, across the drives | 4.4 m | 312 |
+| Height, keel strakes to fin tips | 4.7 m | 337 |
+| Canopy | 1.0 m wide, 3.0 m long | 74 and 211 |
+
+**The length is our choice.** The sheet has no scale, no figure and no other craft on it. At 14 m the canopy seats one pilot. Matching the canopy width of the Eagle instead would make the fighter about 24 m long. If the author ever publishes a length, change `metres` in `canon-craft.ts` and everything else follows.
+
+**The views are perspective renders, not true projections.** They disagree with each other by 10% to 35%. In the side view the near wing reaches a third of a length behind the tail, and the body is 35% deeper for its span than in the rear view. So each figure is read from the view where it lies flat in the picture:
+
+- The outline from above, the wings and the canards come from the top view.
+- The profile of everything on the centreline comes from the side view.
+- The front and rear views give only the gull break of the wing, the cant of the fins and the layout of the three drives.
+- The fins stand off the centreline, towards the side view’s camera. Their height is the side view’s, cut by 13%. The rear view makes them 26% lower.
+
+What is drawn and what is ours:
+
+- **Drawn:** the gun block and its chin fairing, the collar that carries the canards, the wedge forebody and canopy, the two side pods, the raked intake grilles, the gull wings, the twin canted fins, the keel strakes, the three boxed drives, and grey upper works over a red belly.
+- **Ours:** the length, the second bore inside the one shrouded muzzle on the sheet, the rail gun and its timing, the wingtip and fin lamps, the drive glow and the exact paint.
+
+`src/engine/canon-craft.ts` holds the measurements: 38 body stations every 25 thousandths, and the corners of the wing, canard and fin. `src/engine/jung-fighter.ts` builds the model in the same unit. `src/engine/canon-craft.test.ts` slices the bare body at the stations. The typical error is 1 to 3 thousandths and must stay under 10, which is 1% of the length. It also checks the wingspan, the canard span, the fin height and cant, and the gull break.
+
+`node --import tsx scripts/craft-views.ts <output directory>` draws the model from above, from port, from the bow and from the stern, with the measured lines in red.
+
 ## How the models are built
 
 `src/engine/canon-fleet.ts` holds the measurements: half beam, crown and keel at 41 even stations from the bow, in thousandths of the length. `src/engine/canon-hulls.ts` builds the hulls in the same unit, so a number read off a sheet can be typed straight in. Turret positions live in `src/engine/fleet-arsenal.ts` and feed both the hull and the weapons range.
