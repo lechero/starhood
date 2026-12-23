@@ -5,10 +5,10 @@ import { bay } from './airframes';
 import { makeDrill } from './drill';
 import { mini, miniStart, training } from './exercise';
 import { plasmaPorts, tubeLip, tubeRadius, tubes } from './launchers';
-import { defenses, outfit } from './fittings';
+import { defenses, explorerGeometry, outfit, shutterHeight, turrets } from './fittings';
 import { makeFlightDeck } from './flight-deck';
 import { HullBuilder } from './mesh';
-import { metresPerUnit, skin } from './shell';
+import { metresPerUnit, skin, wellRadius } from './shell';
 import { securedFlights } from './sortie';
 
 // Play allowed between a fitting and whatever carries it: 3 m, as far as
@@ -214,6 +214,53 @@ it('keeps the complete plasma barrels and torpedo mouths above the actual armor'
       expect(clearance(lip)).toBeGreaterThan(0);
     }
   }
+});
+
+it('opens real quad wells before lifting and keeps the guns inside the rims until raised', () => {
+  const material = new ShaderMaterial({ side: DoubleSide });
+  const hull = new Mesh(explorerGeometry(true), material);
+  const drill = makeDrill(new Texture(), material);
+  const probe = new Raycaster();
+  for (const [i, { x, y, z }] of turrets.entries()) {
+    const bank = drill.battery.getObjectByName('Quad ' + (i + 1))!;
+    const doors = drill.battery.children.filter((o) => o.name === 'Hatch ' + (i + 1));
+    expect(doors).toHaveLength(2);
+    // Probe through the collar and the original armor across the lift path.
+    for (let j = 0; j < 20; j++) {
+      const a = (2 * Math.PI * j) / 20;
+      probe.set(new Vector3(x + Math.cos(a), y + Math.sin(a), z + 2), new Vector3(0, 0, -1));
+      expect(probe.intersectObject(hull)[0].point.z).toBeLessThan(z - 2);
+    }
+    const play = training('Railguns', false);
+    for (const time of [0, 0.06, 0.12, 0.16, 0.2, 0.24, 0.28, 0.32, 0.48, 1.77, 5.62, 5.73, 5.87, 6]) {
+      drill.update({ ...play, time }, false);
+      const shutter = doors.flatMap(solids).flatMap((p) => p.points);
+      const gap = Math.min(...shutter.map((p) => Math.abs(p.y - y)));
+      expect(Math.max(...shutter.map((p) => Math.hypot(p.x - x, p.y - y)))).toBeLessThan(1.34);
+      const parts = solids(bank);
+      for (const { points, box } of parts) {
+        if (box.max.z >= z + shutterHeight) expect(gap).toBeGreaterThan(wellRadius);
+        for (const p of points) {
+          if (p.z > z + shutterHeight) continue;
+          if (Math.hypot(p.x - x, p.y - y) >= wellRadius * Math.cos(Math.PI / 20))
+            throw Error(bank.name + ' crosses the well at ' + time);
+        }
+      }
+      if (time === 0.48) {
+        expect(parts).toHaveLength(5);
+        for (let j = 1; j <= 4; j++) {
+          const label = (i + 1) + ' · ' + j;
+          const muzzle = bank.getObjectByName('Muzzle ' + label)!;
+          const tube = bank.getObjectByName('Rail ' + label)!;
+          expect(muzzle.position.distanceTo(tube.position)).toBeLessThan(1e-6);
+          expect(solids(tube)[0].box.min.z).toBeGreaterThan(z + shutterHeight);
+        }
+      }
+    }
+  }
+  hull.geometry.dispose();
+  drill.dispose();
+  material.dispose();
 });
 
 it('clears the hull on every bearing of the point defense drill', () => {

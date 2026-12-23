@@ -62,12 +62,19 @@ export const parking = (wing: Wing) => wing === 'eagle' ? standard : wide;
 // One recovery lift a side, a 25 m square set into the foredeck.
 export const lift = { x: 66.2, y: 5.7, half: 2 };
 export const liftTop = surface(lift.x + lift.half, lift.y + lift.half);
-// Each side has two launch lanes in one slot through the bow plating. A
-// lane is level, so its door is as long as the deck takes to fall away.
-// The slot stays on the crown plating, which is 12 units wide at its fore end.
-export const slot = { aft: 86.76, fore: 96.18, inner: 7.3, outer: 11.9 };
-const laneFloor = surface(slot.fore, slot.outer);
-export const launchTubes = [8.45, 10.75].map((y) => ({ x: 91.5, y, z: laneFloor + 0.6, floor: laneFloor }));
+// The two folded Takaran wings need 2.36 units each. Keep the outer
+// jamb inside the crown band (12.049 at the lip) and the centre of the
+// pair within 3 m of the drawing. The bore heights follow the camber.
+export const slot = { aft: 86.76, fore: 96.18, inner: 7, outer: 12.04 };
+export const laneHalf = (slot.outer - slot.inner) / 4;
+export const breech = slot.aft - 2.4;
+export const launchTubes = [1, 3].map((lane) => {
+  const y = slot.inner + lane * laneHalf;
+  // A level shot must clear the highest corner of its own exit, even
+  // with the belly of a Takaran 0.36 units below the firing axis.
+  const rail = surface(slot.fore, y - laneHalf);
+  return { x: 91.5, y, rail, z: rail + 0.56, floor: surface(slot.fore, slot.outer) };
+});
 
 // The decks the gear stands on: the plating of B deck inside, and the
 // plate laid over the cambered waist outside the locks.

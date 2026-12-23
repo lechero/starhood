@@ -200,7 +200,8 @@ function flyWing(b: Battle, dt: number) {
   }
 }
 
-export const launchPose = (f: Fighter) => eaglePose(f.side, true, (Math.max(0, f.age) * 0.55) / launchTime, true);
+export const launchPhase = (f: Fighter) => (Math.max(0, f.age) * 0.55) / launchTime;
+export const launchPose = (f: Fighter) => eaglePose(f.side, true, launchPhase(f), true);
 export const fighterScale = (f: Fighter, b: Battle) =>
   ramp(f.age / launchTime, 0.53, 1.05) * (1 - ramp(b.recall, 1.1, 1.6));
 

@@ -14,6 +14,8 @@ export interface BattleLayer {
   control?: CommandInput;
   game: VesselBattle;
   focus: Unit;
+  // A spectator can watch a different hull without changing fleet orders.
+  spectator?: Unit;
 }
 
 // The ship is the origin of the flight scene. Express the local free-fall

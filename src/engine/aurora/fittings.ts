@@ -17,10 +17,10 @@ import {
   white,
 } from './mesh';
 import { landingMark, laneDoor, liftPlatform } from './deck-markings';
-import { apron, apronDeck, apronX, launchTubes, lift, liftTop, locks, slot } from './airframes';
+import { apron, apronDeck, apronX, bay, laneHalf, launchTubes, lift, liftTop, locks, slot } from './airframes';
 import { fixtures, placed, units } from './canon';
 import { cells, tubes, tubeLip, tubeRadius, cellRadius, missileBanks, plasmaFoot, plasmaPorts, plasmaReach } from './launchers';
-import { breadth, driveOffsets, plating, section, sides, skin } from './shell';
+import { breadth, driveOffsets, plating, railWells, section, sides, skin, wellRadius as well } from './shell';
 export { cells, tubes, plasmaPorts } from './launchers';
 
 // Octagonal transverse sections of the armored fittings.
@@ -227,15 +227,14 @@ function skirt(b: HullBuilder, x: number, y: number, z: number, r: number, under
 
 // The four quad rail guns ride lifts in tunnels through the waist, forward
 // pair then aft. Each rises through an opening 13 m across.
-export const turrets = sides.flatMap((side) =>
-  [...fixtures.quadRails].reverse().map((gun) => {
-    const { x, y } = placed(gun);
-    return { x, y: side * y, z: seat(x, y, 1.34), keel: seat(x, y, 1.34, true), side };
-  }),
-);
-export const quadScale = 0.27;
+export const turrets = railWells.map(({ x, y, side }) => ({
+  x, y, z: seat(x, y, 1.34), keel: seat(x, y, 1.34, true), side,
+}));
+// Allow for the corners of the rotating breech, not just its width.
+export const quadScale = 0.215;
+export const quadRise = 0.34;
+export const shutterHeight = 0.15;
 const breech = 4.95;
-const well = 1.05;
 // The gun is built at the size of the old deck turret and scaled to fit
 // the tunnel. Bores are in its own frame, muzzles in the ship's.
 const bores = sides.flatMap((row) => sides.map((column) => [row * 0.99, 14, 9.25 + column * 0.78] as const));
@@ -246,6 +245,7 @@ export const muzzles = bores.map(([dx, reach, h]) => [dx * quadScale, reach * qu
 // At rest each lies along the keel, pointing away from the rising deck.
 export const miniScale = 0.6;
 const miniFoot = 1.04;
+export const miniRise = 0.29;
 export const defenses = sides.flatMap((side) =>
   fixtures.miniRails.map((gun) => {
     const { x, y } = placed(gun);
@@ -288,6 +288,9 @@ function barrel(b: HullBuilder, x: number, y: number, h: number, side: number, d
   b.patch([ring(0.354), ring(0.289)], gold, 1.64);
 }
 function quad(b: HullBuilder, x: number, y: number, side: number) {
+  // A piston carries a bronze-banded turntable through the open well.
+  b.lathe(x, y, breech, [[3.2, -3.1], [3.2, -1.02], [4.55, -0.85], [4.55, -0.24], [3.75, 0.18], [0, 0.18]], graphite, 0, 'z', 24);
+  b.lathe(x, y, breech, [[4.58, -0.72], [4.58, -0.44]], bronze, 0.6, 'z', 24);
   b.loft(
     [
       rim(x - 3.5, y, 7.5, 2.5, 1.9),
@@ -478,8 +481,8 @@ function armament(b: HullBuilder, articulated: boolean) {
         [1.34, 0],
         [1.34, 0.1],
         [well, 0.1],
-        [well, 0.03],
-        [0, 0.03],
+        [well, -2.25],
+        [0, -2.25],
       ],
       steel,
       0,
@@ -499,7 +502,7 @@ function armament(b: HullBuilder, articulated: boolean) {
       'z',
       20,
     );
-    if (!articulated) for (const side of sides) leaf(b, x, y, z + 0.1, side);
+    if (!articulated) for (const side of sides) leaf(b, x, y, z + shutterHeight, side);
     b.lathe(
       x,
       y,
@@ -551,7 +554,10 @@ function armament(b: HullBuilder, articulated: boolean) {
         'z',
         ringSteps,
       );
-      if (!articulated) defense(b, x, y, z, rest);
+      // A bearing under the receiver keeps the recoiling barrel above
+      // the fixed silver collar throughout the sweep.
+      b.lathe(x, y, z, [[0.59, 0.61], [0.59, 0.69], [0, 0.69]], bronze, 0, 'z', ringSteps);
+      if (!articulated) defense(b, x, y, z + miniRise, rest);
     }
     // Two forward tubes on each shoulder of the aft ramp, one aft tube on
     // each quarter above the outer drive.
@@ -721,7 +727,9 @@ function armament(b: HullBuilder, articulated: boolean) {
 
 // A ship without a moving flight deck gets its lifts raised and its lane
 // doors shut.
-export function hangars(b: HullBuilder, flying = false) {
+// Patrol uses the two inner lanes and keeps the lifts and outer lanes shut.
+type FlightDeck = boolean | 'patrol';
+export function hangars(b: HullBuilder, flying: FlightDeck = false) {
   // The flight apron: a plate laid in the notch, three stands and the
   // three pressure locks of the main hangar in its forward wall.
   const x = apron.fore,
@@ -748,22 +756,33 @@ export function hangars(b: HullBuilder, flying = false) {
     for (const at of [aft - 0.2, fore + 0.2]) plate(b, [at - 0.1, at + 0.1], [s * inner, s * outer], gold, 0.6);
     for (const at of [aft - 0.2, fore + 0.2])
       for (const y of [inner - 0.2, outer + 0.2]) b.box(at, s * y, plating(at, y) + 0.12, 0.3, 0.3, 0.2, ice, 1.8);
-    // Two launch lanes in the slot: a tube mouth each in the aft wall, a
-    // rail down the floor and a kerb between them.
-    if (!flying) {
+    // The bay and the exterior share the same open tubes and launch rails.
+    if (flying !== true) {
       liftPlatform(b, s, lift.x, s * lift.y, liftTop);
-      for (const lead of [true, false]) laneDoor(b, s, lead);
+      if (!flying) laneDoor(b, s, true);
+      laneDoor(b, s, false);
     }
     const [{ floor }] = launchTubes,
       middle = (slot.inner + slot.outer) / 2;
-    b.box(slot.aft + 3.4, s * middle, floor + 0.12, 6.6, 0.14, 0.24, steel);
-    for (const { y, z } of launchTubes) {
-      b.box(slot.aft + 0.04, s * y, z + 0.1, 0.1, 2.06, 1.5, black);
+    const end = slot.aft + 5.3;
+    const run = end - bay.fore, centre = end - run / 2;
+    b.box(centre, s * middle, floor + 0.12, run, 0.1, 0.24, steel);
+    for (const { y, z, rail } of launchTubes) {
+      // Recessed guideways at each lane's own launch height. End them
+      // before the sliding armor runs out of headroom on the downhill side.
       for (const edge of sides) {
-        b.box(slot.aft + 0.08, s * y + edge * 1.07, z + 0.1, 0.12, 0.08, 1.6, bronze, 0.5);
-        b.box(slot.aft + 3.3, s * y + edge * 0.9, floor + 0.03, 6.2, 0.1, 0.05, ice, 1.24);
+        const v = s * (y + edge * 0.81);
+        b.box(centre, v, (rail + floor) / 2, run, 0.18, rail - floor, slate);
+        b.box(centre, v, rail + 0.024, run, 0.1, 0.05, ice, 1.24);
       }
-      b.box(slot.aft + 0.08, s * y, z + 0.92, 0.12, 2.2, 0.1, ice, 1.7);
+      // Ribbed portal frames, with a clear span wider than a folded wing.
+      for (let x = slot.aft; x > bay.fore; x -= 1.48) {
+        const top = z + 0.87;
+        for (const edge of sides)
+          b.box(x, s * (y + edge * (laneHalf - 0.025)), (top + floor) / 2, 0.12, 0.05, top - floor, bronze, 0.5);
+        b.box(x, s * y, top, 0.12, 2 * laneHalf, 0.1, steel);
+        b.box(x + 0.07, s * y, top, 0.03, 1.72, 0.05, ice, 1.6);
+      }
     }
   }
 }
@@ -796,7 +815,7 @@ export function explorerSymbol() {
 
 // Everything that stands on the skin, kept apart from it so the anchoring
 // test can ask each fitting whether it still touches the hull.
-export function outfit(b: HullBuilder, articulated = false, flying: boolean | 'separate' = articulated) {
+export function outfit(b: HullBuilder, articulated = false, flying: FlightDeck | 'separate' = articulated) {
   engineering(b);
   // The cutaway draws the apron separately so it can keep the locks
   // above a B-deck cut without drawing a second coplanar apron.
@@ -806,7 +825,7 @@ export function outfit(b: HullBuilder, articulated = false, flying: boolean | 's
 
 // Pass articulated when a drill moves the guns, and flying when a flight
 // deck moves the lifts and lane doors.
-export function explorerGeometry(articulated = false, flying: boolean | 'separate' = articulated) {
+export function explorerGeometry(articulated = false, flying: FlightDeck | 'separate' = articulated) {
   const b = new HullBuilder();
   skin(b);
   outfit(b, articulated, flying);

@@ -17,6 +17,9 @@ import {
   cells,
   defenses,
   miniScale,
+  miniRise,
+  quadRise,
+  shutterHeight,
   mountGeometry,
   muzzles,
   quadScale,
@@ -56,7 +59,7 @@ export function makeDrill(dot: Texture, material: Material) {
   // the practice target rides.
   const reach = muzzles[0][1],
     axis = muzzles.reduce((sum, m) => sum + m[2], 0) / muzzles.length,
-    stowed = -1.65;
+    stowed = -1.35;
   const bore = { reach: 4.06 * miniScale, height: 1.36 * miniScale };
   const effects = rangeEffects(dot, material);
   const createSpray = flakTemplate();
@@ -82,6 +85,7 @@ export function makeDrill(dot: Texture, material: Material) {
       const muzzle = new Group(),
         slider = new Mesh(tube, material);
       slider.name = 'Rail ' + (index + 1) + ' · ' + (i + 1);
+      muzzle.name = 'Muzzle ' + (index + 1) + ' · ' + (i + 1);
       muzzle.position.set(dx, reach, h);
       muzzle.rotation.x = Math.atan(railSlope);
       bank.add(muzzle, slider);
@@ -90,11 +94,15 @@ export function makeDrill(dot: Texture, material: Material) {
       return (age: number, extension: number) => {
         const kick = 1.28 * quadScale * ramp(age, 0, 0.026) * (1 - ramp(age, 0.026, 0.257));
         slider.visible = extension > 0;
+        // The muzzle rides the inclined guides during extension and recoil.
         slider.scale.y = extension || 1;
-        slider.position.set(dx, reach * slider.scale.y - kick, h - kick * railSlope);
+        const travel = (slider.scale.y - 1) * reach - kick;
+        slider.position.set(dx, reach + travel, h + travel * railSlope);
+        muzzle.position.copy(slider.position);
+        muzzle.visible = slider.visible;
         if (flak && !fan) fan = canister(muzzle, effects, dx, h - axis, createSpray);
         fan?.(flak ? age : -2);
-        fire(flak ? -1 : age, rail.travel, rail.reach, 0.46);
+        fire(flak ? -1 : age, rail.travel, rail.reach, 0.27);
         return kick;
       };
     });
@@ -108,16 +116,19 @@ export function makeDrill(dot: Texture, material: Material) {
       const angle =
         0.29 *
         (ramp(time, 0, 0.4) - 2 * ramp(clock, 1.08, 1.54) + 2 * ramp(clock, 2.66, 3.12) - ramp(clock, 4.24, 4.72));
-      bank.rotation.z = enabled ? angle : 0;
-      // The doors part, then the lift brings the gun up through the plating.
+      // Telescope the shutters into the rim before lifting. The cradle
+      // stays on its guides until the turntable is clear of the sill.
       const raise = enabled ? ramp(time, 0, 0.36) * (1 - ramp(time, 5.5, 5.95)) : 0;
+      const open = ramp(raise, 0, 0.24);
       const lift = ramp(raise, 0.24, 0.75);
-      bank.visible = lift > 0;
-      bank.position.z = z + stowed * (1 - lift);
-      // Extend the accelerators only once the breech is above the sill.
+      bank.visible = open > 0;
+      bank.position.z = z + stowed + (quadRise - stowed) * lift;
       const extension = ramp(raise, 0.75, 1);
-      for (const [i, door] of doors.entries())
-        door.position.set(x, y + sides[i] * 1.18 * ramp(raise, 0, 0.24), z + 0.1);
+      bank.rotation.z = angle * extension;
+      for (const [i, door] of doors.entries()) {
+        door.position.set(x, y + sides[i] * 1.1 * open, z + shutterHeight);
+        door.scale.set(1 - 0.4 * open, sides[i] * (1 - 0.93 * open), 1);
+      }
       let kick = 0;
       shots.forEach((fire, i) => {
         kick = Math.max(kick, fire(enabled ? local - barrelDelay(i, pattern) : -1, extension));
@@ -133,7 +144,7 @@ export function makeDrill(dot: Texture, material: Material) {
       target.root.position.set(
         x - d * Math.sin(bearing) + drift * 18,
         y + d * Math.cos(bearing),
-        z + axis + rail.reach * railSlope + drift * 8,
+        bank.position.z + axis + rail.reach * railSlope + drift * 8,
       );
       target.root.rotation.z = bearing;
     };
@@ -142,7 +153,7 @@ export function makeDrill(dot: Texture, material: Material) {
   const minis = defenses.map(({ x, y, z, side, rest }, index) => {
     const base = new Group();
     base.name = 'Mini ' + (index + 1);
-    base.position.set(x, y, z + bore.height);
+    base.position.set(x, y, z + miniRise + bore.height);
     base.rotation.z = rest;
     battery.add(base);
     const gun = new Mesh(mini, material);
@@ -164,6 +175,7 @@ export function makeDrill(dot: Texture, material: Material) {
         const pitch = Math.atan2(aimPoint.z, Math.hypot(aimPoint.x, aimPoint.y));
         base.rotation.set(0, -pitch * turn, yaw * turn, 'ZYX');
         gun.position.x = age >= 0 ? -0.35 * miniScale * (1 - ramp(age, 0, 0.13)) : 0;
+        nozzle.position.x = bore.reach + gun.position.x;
         fire(age, point.travel, aimPoint.length() - nozzle.position.x, 0.63);
         target.update(-10, 0);
         return;
@@ -180,6 +192,7 @@ export function makeDrill(dot: Texture, material: Material) {
       const swing = enabled ? ramp(time, 0, 0.37) * (1 - ramp(time, 5.61, 5.98)) : 0;
       base.rotation.z = rest + (side * aim - rest) * swing;
       gun.position.x = enabled && age >= 0 ? -0.35 * miniScale * (1 - ramp(age, 0, 0.13)) : 0;
+      nozzle.position.x = bore.reach + gun.position.x;
       fire(enabled ? age : -1, point.travel, point.reach, 0.47);
       const impact = age - point.travel;
       const next = impact > 0.18 && sweep < point.count - 1;
@@ -188,7 +201,7 @@ export function makeDrill(dot: Texture, material: Material) {
       if (!target.root.visible) return;
       const a = side * bearing(sweep + (next ? 1 : 0));
       const d = bore.reach + point.reach + Math.max(0, -t) * 76;
-      target.root.position.set(x + d * Math.cos(a), y + d * Math.sin(a), z + bore.height + Math.max(0, -t) * 12);
+      target.root.position.set(x + d * Math.cos(a), y + d * Math.sin(a), base.position.z + Math.max(0, -t) * 12);
       target.root.rotation.z = a - Math.PI / 2;
     };
   });

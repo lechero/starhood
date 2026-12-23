@@ -1,5 +1,6 @@
 import { orbitTrack } from '~/engine/orbit-track';
 import { OrbitPlot } from './OrbitPlot';
+import { FreeView } from './FreeView';
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
@@ -138,6 +139,7 @@ import './admiral.css';
 import './dynamics.css';
 import './freight.css';
 import './jobs.css';
+import './free-view.css';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
@@ -330,6 +332,22 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const selectedStop = () => scale()?.exact;
   const [belt, setBelt] = createSignal(true);
   const [focused, setFocused] = createSignal(false);
+  const [freeView, setFreeView] = createSignal(false);
+  const inactiveCanvas = () =>
+    freeView() ||
+    (!!snapshot() && courseView()) ||
+    strike() ||
+    exercise() ||
+    outpost() ||
+    facility() ||
+    inside() ||
+    watching();
+  let freeButton: HTMLButtonElement | undefined;
+  function closeFreeView() {
+    encounter.watch(undefined);
+    setFreeView(false);
+    requestAnimationFrame(() => freeButton?.focus({ preventScroll: true }));
+  }
   const [folded, setFolded] = createSignal(false);
   const [panel, setPanel] = createSignal<false | 'view' | 'deck' | 'assist' | 'ranges'>(false);
   const earthFleet = fleetFor('earth');
@@ -1630,6 +1648,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         }
       });
     const key = (event: KeyboardEvent) => {
+      if (freeView()) {
+        if (event.code === 'Space' && engaged() && event.target instanceof HTMLCanvasElement) {
+          event.preventDefault();
+          if (!event.repeat) encounter.toggle();
+        }
+        if (event.key === 'Escape') closeFreeView();
+        return;
+      }
       if (
         instrument() ||
         battleMap() ||
@@ -2070,6 +2096,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       data-menu={menuOpen()}
       data-dynamics={vectors()}
       data-focus={focused()}
+      data-free-view={freeView()}
       data-folded={folded()}
       data-plan={!!snapshot() && planning()}
       data-map={speedView()}
@@ -2416,16 +2443,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       <canvas
         ref={(el) => (canvas = el)}
         class="sd-space"
-        tabindex={
-          (!!snapshot() && courseView()) || strike() || exercise() || outpost() || facility() || inside() || watching()
-            ? -1
-            : 0
-        }
-        aria-hidden={
-          (!!snapshot() && courseView()) || strike() || exercise() || outpost() || facility() || inside() || watching()
-            ? 'true'
-            : undefined
-        }
+        tabindex={inactiveCanvas() ? -1 : 0}
+        aria-hidden={inactiveCanvas() ? 'true' : undefined}
         aria-label={
           props.admiral && !surface()
             ? (panning() ? 'Free camera. Press F to follow ' : 'Following ') +
@@ -2451,6 +2470,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                           : 'Aurora in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Tactical.'
         }
       />
+      <Show when={freeView()}>
+        <FreeView
+          mount={(surface) => view!.inspectShip(surface, encounter.watch)}
+          close={closeFreeView}
+          battle={engaged() ? encounter : undefined}
+        />
+      </Show>
       <div class="sd-window" ref={(el) => (frame = el)}>
         <canvas
           class="sd-scope"
@@ -2939,6 +2965,27 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             <button aria-label={centerLabel()} title={centerLabel()} onClick={recenter}>
               <Glyph name="focus" />
             </button>
+            <Show when={mode() === 'ship' || engaged()}>
+              <button
+                ref={(el) => (freeButton = el)}
+                class="sd-free-button"
+                aria-label="Free view"
+                title={engaged() ? 'Free view · Follow any ship or fighter' : 'Free view · Orbit, pan and inspect the ship'}
+                onClick={() => {
+                  if (!view) return;
+                  setPanel(false);
+                  setOpen(false);
+                  setMenuOpen(false);
+                  if (engaged()) {
+                    view.map?.stop();
+                    encounter.watch(encounter.hud().focus.id);
+                  }
+                  setFreeView(true);
+                }}
+              >
+                <Glyph name="cube" size={18} /> <span>Free view</span>
+              </button>
+            </Show>
             <Show when={routeLens() && navigationInk()}>
               <div class="sd-projection vs-targets" role="group" aria-label="Course focus">
                 <For each={['Route', 'Aurora', 'Arrival'] as const}>

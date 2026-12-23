@@ -3,7 +3,7 @@ import { OrbitPlot } from './OrbitPlot';
 import { For, Show, createSignal } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { Wing } from '~/lib/flight/aurora/grid';
-import { VesselBattle, battleLimit, isRound, rangeTo, type Order, type Unit } from '~/engine/vessel-battle';
+import { VesselBattle, battleLimit, battleSubject, isRound, rangeTo, type Order, type Unit } from '~/engine/vessel-battle';
 import { BattleField } from '~/engine/battle-field';
 import { heatReach, type TrackLayers, type TrackSource } from '~/engine/battle-tracks';
 import { canCommand, type Formation, type Instruction } from '~/engine/fleet-orders';
@@ -114,6 +114,12 @@ export function createBattleControls(
   const [drawer, open] = createSignal<'contacts' | 'target'>();
   const [filter, setFilter] = createSignal('All');
   const [launch, setLaunch] = createSignal<number>();
+  const [spectator, setSpectator] = createSignal<number>();
+  function watch(id?: number) {
+    setSpectator(id);
+    wake();
+  }
+  const watched = () => battleSubject(hud().contacts, spectator() ?? hud().focus.id);
 
   function publish() {
     if (game) setData(readings(game, selected));
@@ -162,6 +168,7 @@ export function createBattleControls(
     game = new VesselBattle(wing(), deepSpace ? new BattleField() : local);
     selected = game.flag.id;
     setLaunch(undefined);
+    setSpectator(undefined);
     open(undefined);
     run(!matchMedia('(prefers-reduced-motion: reduce)').matches);
     publish();
@@ -174,6 +181,7 @@ export function createBattleControls(
   function hide() {
     arm(undefined);
     enable(false);
+    setSpectator(undefined);
     open(undefined);
     wake();
   }
@@ -211,9 +219,11 @@ export function createBattleControls(
       setData(readings(game, selected));
       published = now;
     }
+    const watching = spectator();
     return {
       game,
       focus: contact,
+      spectator: watching === undefined ? undefined : battleSubject(game.units, watching),
       control:
         game.commands && !game.result
           ? {
@@ -228,6 +238,8 @@ export function createBattleControls(
   }
   return {
     enabled,
+    watch,
+    watched,
     localBody,
     armed,
     arm: (value?: 'Move' | 'Attack') => {
@@ -406,6 +418,84 @@ export function TrackMenu(props: {
   );
 }
 
+type Controls = ReturnType<typeof createBattleControls>;
+
+function BattleClock(props: { controls: Controls }) {
+  const actions = () => props.controls;
+  const hud = () => actions().hud();
+  return (
+    <div class="vb-clock">
+      <button
+        aria-label={actions().running() ? 'Pause battle' : 'Resume battle'}
+        disabled={!!hud().result}
+        onClick={() => actions().toggle()}
+      >
+        <Show when={actions().running()} fallback={<PlayIcon />}>
+          <PauseIcon />
+        </Show>
+      </button>
+      <time>{clock(hud().time)}</time>
+      <select
+        aria-label="Battle speed"
+        value={actions().speed()}
+        onChange={(e) => {
+          actions().setSpeed(Number(e.currentTarget.value));
+        }}
+      >
+        <For each={[0.25, 1, 2, 4, 12]}>{(rate) => <option value={rate}>{rate}×</option>}</For>
+      </select>
+    </div>
+  );
+}
+
+export function BattleFollow(props: { controls: Controls }) {
+  const ids = () => props.controls.hud().contacts.filter((u) => !isRound(u)).map((u) => u.id);
+  const contact = (id: number) => props.controls.hud().contacts.find((u) => u.id === id);
+  const selected = () => props.controls.watched();
+  function step(direction: number) {
+    const choices = ids();
+    const unit = selected();
+    if (!unit) return;
+    const index = choices.indexOf(unit.id);
+    props.controls.watch(choices[(index + direction + choices.length) % choices.length]);
+  }
+  return (
+    <>
+      <div class="sd-free-follow" role="group" aria-label="Follow in battle" data-enemy={!selected()?.friendly}>
+        <button aria-label="Previous ship or fighter" onClick={() => step(-1)}>
+          <Glyph name="left" size={16} />
+        </button>
+        <label>
+          <small>{selected()?.friendly ? 'Friendly' : 'Hostile'} · {selected()?.kind}</small>
+          <strong>{selected()?.name} <Glyph name="down" size={14} /></strong>
+          <select
+            aria-label="Follow ship or fighter"
+            value={selected()?.id}
+            onChange={(event) => props.controls.watch(Number(event.currentTarget.value))}
+          >
+            <For each={ids()}>
+              {(id) => (
+                <option value={id}>
+                  {contact(id)?.name} · {contact(id)?.friendly ? 'Friendly' : 'Hostile'} {contact(id)?.kind}
+                </option>
+              )}
+            </For>
+          </select>
+        </label>
+        <button aria-label="Next ship or fighter" onClick={() => step(1)}>
+          <Glyph name="right" size={16} />
+        </button>
+      </div>
+      <div class="sd-free-clock">
+        <BattleClock controls={props.controls} />
+        <Show when={props.controls.hud().result}>
+          <span role="status">{props.controls.hud().result}</span>
+        </Show>
+      </div>
+    </>
+  );
+}
+
 export function VesselBattlePanel(props: {
   controls: ReturnType<typeof createBattleControls>;
   tactical: boolean;
@@ -426,28 +516,7 @@ export function VesselBattlePanel(props: {
   return (
     <section class="vb" aria-label="Battle controls" data-chart={!!props.chart}>
       <header class="vb-bar">
-        <div class="vb-clock">
-          <button
-            aria-label={actions().running() ? 'Pause battle' : 'Resume battle'}
-            disabled={!!hud().result}
-            onClick={() => actions().toggle()}
-          >
-            <Show when={actions().running()} fallback={<PlayIcon />}>
-              <PauseIcon />
-            </Show>
-          </button>
-          <time>{clock(hud().time)}</time>
-          <select
-            aria-label="Battle speed"
-            value={actions().speed()}
-            onChange={(e) => {
-              actions().setSpeed(Number(e.currentTarget.value));
-            }}
-          >
-            <For each={[0.25, 1, 2, 4, 12]}>{(rate) => <option value={rate}>{rate}×</option>}</For>
-          </select>
-        </div>
-
+        <BattleClock controls={actions()} />
         <div class="vb-objective">
           <button
             onClick={(event) => actions().home(!props.admiral || event.detail === 2)}
