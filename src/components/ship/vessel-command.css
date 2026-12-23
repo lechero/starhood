@@ -180,6 +180,12 @@
 .vc-quote em {display:block;font-style:normal;font-size:11px;color:#9db2c8;}
 .vc-quote dt:last-of-type,.vc-quote dd:last-child {padding-top:7px;border-top:1px solid var(--line);}
 .vc-quote dd:last-child {color:var(--cyan);}
+.vc-card {
+  display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 9px 9px;padding:9px 0;
+  border-block:1px solid var(--line);font:500 12.5px var(--font-mono);
+}
+.vc-card dt {padding-top:2px;color:#8fa6be;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;}
+.vc-card dd {margin:0;text-align:right;color:#f1f8ff;text-wrap:balance;}
 .vc-refused {
   margin:0 9px 10px;padding:7px 9px;border-left:2px solid var(--amber);border-radius:0 7px 7px 0;
   background:#2a1f1266;color:var(--amber);font-size:12.5px;line-height:1.4;text-wrap:pretty;

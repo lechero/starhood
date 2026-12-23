@@ -8,6 +8,7 @@ import {
   charted,
   commandable,
   fleetHost,
+  particulars,
   readiness,
   rosterFor,
   stationKeys,
@@ -261,6 +262,19 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       ...(commandable(vessel)
         ? [{ name: 'Δv left', value: (vessel.drive!.deltaV - (version(), book.spent(vessel.id))).toFixed(2), unit: 'km/s' }]
         : []),
+    ];
+  };
+
+  // Her card: what the roster knows, then what she has left and where she is.
+  const card = () => {
+    const vessel = selected();
+    const fix = fixes().get(vessel.id);
+    return [
+      ...particulars(vessel),
+      ...(vessel.drive
+        ? [['Δv left', (vessel.drive.deltaV - (version(), book.spent(vessel.id))).toFixed(2) + ' km/s']]
+        : []),
+      ...(fix ? [['Orbit', km(fix.altitude) + ' km · ' + (fix.period / 3600).toFixed(2) + ' h']] : []),
     ];
   };
 
@@ -590,9 +604,23 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                     fallback={
                       <>
                         <p class="vc-role">{selected().role}</p>
+                        <Show when={open().key === 'systems'}>
+                          <dl class="vc-card">
+                            <For each={card()} keyed={false}>
+                              {(row) => (
+                                <>
+                                  <dt>{row()[0]}</dt>
+                                  <dd>{row()[1]}</dd>
+                                </>
+                              )}
+                            </For>
+                          </dl>
+                        </Show>
                         <button class="vc-order" onClick={() => props.deck.inspect(ship())}>
                           <Glyph name="focus" size={16} />
-                          <span>{open().key === 'tactical' ? 'Inspect her battery' : 'Inspect her bays'}</span>
+                          <span>
+                            Inspect her {open().key === 'tactical' ? 'battery' : open().key === 'flight' ? 'bays' : 'hull'}
+                          </span>
                           <em>3D</em>
                         </button>
                         <a class="vc-order" href={'/encyclopedia?object=' + ship().hull} target="_blank" rel="noopener">

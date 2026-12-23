@@ -92,6 +92,24 @@ function enlist(ship: Capital): Vessel {
   };
 }
 
+// The lines of a ship's card: what she is, whose she is and what she carries.
+// A drive is listed only for hulls that report theirs to the flagship.
+export function particulars(vessel: Vessel): [name: string, value: string][] {
+  return [
+    ['Class', vessel.kind],
+    ['Flag', vessel.faction + ' · ' + authorityNames[vessel.authority]],
+    ['Length', Math.round(vessel.metres).toLocaleString('en-US') + ' m'],
+    ['Battery', vessel.battery ?? 'Unarmed'],
+    ['Flight deck', vessel.bays ? (vessel.bays === 'Bays' ? 'Yes' : vessel.bays) : 'None'],
+    ...(vessel.drive
+      ? ([
+          ['Thrust', vessel.drive.g.toFixed(2) + ' g'],
+          ['Orbit reserve', vessel.drive.deltaV.toFixed(1) + ' km/s'],
+        ] as [string, string][])
+      : []),
+  ];
+}
+
 // Every hull in `capitals` circles this one world for now.
 export const fleetHost = capitals[0].id;
 export const rosterFor = (host: string) => [aurora, ...capitals.filter((ship) => ship.id === host).map(enlist)];
@@ -125,7 +143,9 @@ export function readiness(vessel: Vessel): Readiness[] {
         ? [true, vessel.battery]
         : [false, 'Unarmed'],
     flight: flag ? [true, vessel.bays!] : vessel.bays ? [true, 'Inspect her bays'] : [false, 'No flight deck'],
-    systems: flag ? [true, 'Power, shields and damage control'] : [false, 'No engineering link to this hull'],
+    systems: flag
+      ? [true, 'Power, shields and damage control']
+      : [true, vessel.drive ? 'Class, drive and reserves' : 'What the fleet knows of her'],
     port: flag ? [true, 'Berths, jobs, trade and fuel'] : [false, 'Holds orbit. No berth assigned'],
   };
   return stationKeys.map((key) => ({ key, name: stationNames[key], ready: notes[key][0], note: notes[key][1] }));

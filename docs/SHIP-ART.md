@@ -98,7 +98,7 @@ Orders are grouped by bridge station. A dimmed station cannot act on the selecte
 - **Systems** opens the power grid, the bridge and the decks.
 - **Port** covers docking berths, trade, the job board, the mining rig and visits to bases and yards.
 
-For every hull but Aurora, Tactical and Flight ops describe her and open a close inspection. Only her Helm takes orders, and only if she sails under your flag.
+For every hull but Aurora, Tactical and Flight ops describe her and open a close inspection. Systems shows her card: class, flag, length, battery, flight deck and present orbit. A hull under your flag also lists her thrust, her orbit reserve and the Δv she has left. Only her Helm takes orders, and only if she sails under your flag.
 
 Vigil, Wayfarer, Defender, Intrepid and the FTL scout take two orders at Helm.
 

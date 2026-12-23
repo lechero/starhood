@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { capitals } from './capitals';
-import { aurora, charted, commandable, readiness, rosterFor, stationKeys } from './vessel-roster';
+import { aurora, charted, commandable, particulars, readiness, rosterFor, stationKeys } from './vessel-roster';
 
 const roster = rosterFor('earth');
 const named = (name: string) => roster.find((vessel) => vessel.name === name)!;
@@ -39,11 +39,30 @@ describe('vessel roster', () => {
   });
 
   it('opens only what another hull can do', () => {
-    expect(open('Vigil')).toEqual(['helm', 'tactical', 'flight']);
-    expect(open('FTL scout')).toEqual(['helm']);
-    expect(open('Avendahl')).toEqual(['tactical', 'flight']);
-    expect(open('Karuzara')).toEqual(['flight']);
-    expect(open('Ton-Emora')).toEqual(['tactical', 'flight']);
+    expect(open('Vigil')).toEqual(['helm', 'tactical', 'flight', 'systems']);
+    expect(open('FTL scout')).toEqual(['helm', 'systems']);
+    expect(open('Avendahl')).toEqual(['tactical', 'flight', 'systems']);
+    expect(open('Karuzara')).toEqual(['flight', 'systems']);
+    expect(open('Ton-Emora')).toEqual(['tactical', 'flight', 'systems']);
+  });
+
+  it('writes a card for every hull, with a drive only where she reports one', () => {
+    const card = (name: string) => Object.fromEntries(particulars(named(name)));
+    expect(card('Vigil')).toEqual({
+      Class: 'Screen frigate',
+      Flag: 'Alliance · Under your flag',
+      Length: '720 m',
+      Battery: 'Foredeck point defense',
+      'Flight deck': 'Yes',
+      Thrust: '0.95 g',
+      'Orbit reserve': '24.0 km/s',
+    });
+    expect(card('FTL scout').Battery).toBe('Unarmed');
+    expect(card('FTL scout')['Flight deck']).toBe('None');
+    expect(card('Karuzara')['Flight deck']).toBe('Falcons');
+    expect(card('Ton-Emora').Flag).toBe('Jung · Hostile');
+    expect(card('Avendahl').Thrust).toBeUndefined();
+    for (const vessel of roster) expect(particulars(vessel).every(([, value]) => value.length > 0)).toBe(true);
   });
 
   it('says why a station is closed', () => {
