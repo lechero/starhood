@@ -9,6 +9,8 @@ import { orbit } from './orbit-path';
 import { regionParticles } from './regions';
 import type { MapHit } from './ship-rendezvous';
 import type { ShipStatus } from './ship-session';
+import type { Harbour } from './harbour';
+import { solarHarbour } from './harbour-chart';
 
 export type ShipCamera = 'ship' | 'cinematic' | 'navigation' | 'tactical' | 'solar';
 
@@ -237,6 +239,8 @@ export function drawSolar(
   belt: boolean,
   overlays: (Point & { w: number; h: number })[],
   tracks = true,
+  // The runs between worlds, for the charts that show the working traffic.
+  harbour?: Harbour,
 ) {
   const { radius: r, planets, ship, fix, size } = frame;
   const small = r < 175;
@@ -268,6 +272,7 @@ export function drawSolar(
     ctx.shadowBlur = 0;
   }
   const berth = tracks ? route(ctx, frame, s) : undefined;
+  const runs = harbour ? solarHarbour(ctx, harbour, frame.project, (p) => frame.boundary(p) <= 1) : [];
   ctx.restore();
   const blocked = [...overlays, { ...origin, w: r * 0.16, h: r * 0.16 }, { ...ship, w: size, h: size }];
   const target = s.target === 'moon' ? 'earth' : s.target;
@@ -397,6 +402,7 @@ export function drawSolar(
         label(p, p.size + 2, p.body.name, p.color, '', p.body.id);
     }
     if (!small) label(origin, r * 0.07, 'Sun', '#ffd38d');
+    for (const run of runs) label(run.p, 8, run.seen.name, run.color, small ? '' : run.seen.label);
   }
   return hits;
 }

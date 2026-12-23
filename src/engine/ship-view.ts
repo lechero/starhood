@@ -91,6 +91,9 @@ import {
 } from './vessel-zoom';
 import { routeExtent } from './ship-tracks';
 import { capitalMarkers } from './capital-markers';
+import { harbour } from './harbour';
+import { dialHarbour } from './harbour-chart';
+import { harbourCraft } from './harbour-craft';
 import { fleetKey } from './capitals';
 import type { FleetObserver } from './fleet-observer';
 import { makeCapital } from './capital-model';
@@ -615,6 +618,9 @@ export function shipView(
   scene.add(tangent.line);
   ship.add(history.root);
   const station = makeStation({ twinArms: true });
+  // The Admiral's worlds keep working while the fleet holds orbit.
+  const boats = admiral ? harbourCraft(dot) : undefined;
+  if (boats) scene.add(boats.root);
   const berthing = new Quaternion(),
     portView = new Quaternion();
   const grid = eclipticGrid();
@@ -1217,6 +1223,9 @@ export function shipView(
       const berth = s.local;
       const dock = berth?.dock ?? 'arm-a';
       const mooring = berth && dockPose(berth.port, dock);
+      // A battle, a drill and another ship's deck have the charts to themselves.
+      const working =
+        admiral && !battle && !observer && !watch && !layers.exercise && !layers.strike ? harbour(s) : undefined;
       const previousFit = dockFit;
       // In an untimed formation the berth stays in place until Aurora actually burns away.
       dockFit = s.motion.dockFit;
@@ -1882,6 +1891,7 @@ export function shipView(
       // Keep the full yard in Ship, compress its silhouette around the
       // docking arm in formation, then hand off to instrument contacts.
       let traffic = false;
+      let harboured = false;
       station.mesh.visible = !!berth && blend < 1 && !layers.strike;
       if (berth && mooring && station.mesh.visible) {
         station.show(berth.port, dock);
@@ -1913,7 +1923,22 @@ export function shipView(
           }
           position.addScaledVector(direction, perspective.gap * unit);
         }
+        if (boats && working && berth.range < 12) {
+          // The station's frame at true scale, whatever the model is drawn at.
+          boats.root.quaternion.copy(station.mesh.quaternion);
+          boats.root.scale.setScalar(unit);
+          boats.root.position
+            .set(-mooring.x, -mooring.y, -mooring.z)
+            .applyQuaternion(station.mesh.quaternion)
+            .multiplyScalar(unit);
+          if (metres > 0) boats.root.position.addScaledVector(to.fromArray(berth.offset).normalize(), metres * unit);
+          boats.root.position.multiplyScalar(framing?.scale ?? 1);
+          boats.root.scale.multiplyScalar(framing?.scale ?? 1);
+          if (boats.update(working, berth.port)) traffic = true;
+          harboured = true;
+        }
       }
+      if (!harboured) boats?.update(undefined, undefined);
       if ((framing || spectator) && station.mesh.visible) {
         if (engagement) {
           // Keep the yard at the launch point as Aurora leaves it in the exercise.
@@ -2072,6 +2097,7 @@ export function shipView(
               observer ? fleetKey(observer.ship) : undefined,
             );
             if (formation.blend >= 0.5) hits = markers;
+            if (working) dialHarbour(ctx, working, dial, s, overlays);
           }
         }
         // Reserve space for the local contacts before placing chart labels.
@@ -2105,6 +2131,7 @@ export function shipView(
                 orbitTrack: layers.orbitTrack,
                 battleOrbits: battle && tacticalInk && trackInk.forecast ? battleOrbits(battle) : undefined,
                 engaged: admiral && !!battle,
+                harbour: working,
                 assist: layers.assist,
                 vectors: !!vectors,
                 reference: layers.reference,
@@ -2123,7 +2150,7 @@ export function shipView(
           ctx.globalAlpha = solarAlpha * ink.navigation;
           hits = solar.view
             .paint(ctx, overlays, (blocked) =>
-              drawSolar(ctx, solar, s, orbits, labels, layers.belt, blocked, !unified || flightTracks),
+              drawSolar(ctx, solar, s, orbits, labels, layers.belt, blocked, !unified || flightTracks, working),
             )
             .filter(({ id }) => canPlotContact(s, id));
         }
@@ -2153,6 +2180,16 @@ export function shipView(
           const pin = flagshipMark(ctx, fix, radius, tacticalInk && next === 'ship' && !battle && !navigationInk);
           if (pin) hits.unshift(pin);
         }
+        // The station's traffic is named while the station itself is in sight.
+        if (boats && working)
+          boats.ink(ctx, (world) => {
+            const q = anchor.copy(world).project(camera);
+            if (q.z <= -1 || q.z >= 1) return;
+            return {
+              x: ((q.x + 1) * w) / 2 - frame.offsetLeft - scope.offsetLeft - scope.clientWidth / 2,
+              y: ((1 - q.y) * h) / 2 - frame.offsetTop - scope.offsetTop - scope.clientHeight / 2,
+            };
+          });
       }
       if (ctx && vectors && layers.vectors) {
         const origin = ship.position.clone().project(camera);
@@ -2337,6 +2374,7 @@ export function shipView(
       canvas.removeEventListener('pointermove', hover);
       observer.disconnect();
       star?.dispose();
+      boats?.dispose();
       station.dispose();
       fleet.dispose();
       observed?.dispose();
