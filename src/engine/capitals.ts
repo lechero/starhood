@@ -5,6 +5,7 @@ import { TAU } from '../lib/astro/constants';
 import type { DeckStatus, Port } from './ship-ports';
 import { canonFleet, type CanonHull } from './canon-fleet';
 import { jungFighter, seiiki } from './canon-craft';
+import { orderedPosition } from './vessel-orders';
 import {
   isJungCraft,
   jungCraft,
@@ -255,7 +256,12 @@ export const fleetFor = (id: string) => capitals.filter((ship) => ship.id === id
 
 // The equatorial basis in the station ring already turns once per inner
 // period. Subtract that phase to propagate each ship at its own angular rate.
-export function fleetPositions(s: Pick<DeckStatus, 'state'>, ring: ReturnType<DeckStatus['orbitFor']>) {
+// A ship with orders flies the track in the order book instead. Every Earth
+// view reads this one function, so all of them show the same transfer.
+export function fleetPositions(
+  s: Pick<DeckStatus, 'state'> & { jd?: number },
+  ring: ReturnType<DeckStatus['orbitFor']>,
+) {
   const elapsed = s.state.elapsed;
   const angle = (period: number) => (TAU * (elapsed % period)) / period;
   return fleetFor(ring.host.id).map((ship) => {
@@ -263,6 +269,7 @@ export function fleetPositions(s: Pick<DeckStatus, 'state'>, ring: ReturnType<De
     const theta = ship.phase + angle(period) - angle(ring.period);
     const at = (t: number) =>
       ring.slots[0].map((x, i) => ship.orbit * (x * Math.cos(t) + ring.slots[2][i] * Math.sin(t))) as Vec3;
-    return { ship, period, offset: at(theta), tangent: at(theta + Math.PI / 2) };
+    const charted = { ship, period, offset: at(theta), tangent: at(theta + Math.PI / 2) };
+    return { ...charted, ...orderedPosition(ship.hull, s, ring) };
   });
 }

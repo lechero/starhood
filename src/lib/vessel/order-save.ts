@@ -1,0 +1,102 @@
+import type { Circle, Leg } from './track';
+import type { Ending, Order, Standing, Terms } from './orders';
+import { postures, type Posture } from './signature';
+
+// The order book as it is written to storage.
+export type Saved = {
+  epoch?: number;
+  orders: Standing[];
+  stations: [string, Circle][];
+  used: [string, number][];
+  emits: [string, Posture][];
+  past: (Standing & { state: Ending })[];
+};
+
+const posture = (value: unknown): value is Posture => postures.includes(value as Posture);
+const endings: Ending[] = ['flown', 'replaced', 'withdrawn', 'released'];
+const record = (value: unknown) => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {});
+const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const optional = (value: unknown) => value === undefined || value === null || finite(value);
+const list = (value: unknown): unknown[] | undefined => (Array.isArray(value) ? value : undefined);
+
+function circle(value: unknown): value is Circle {
+  const leg = record(value);
+  return leg.kind === 'circle' && finite(leg.from) && finite(leg.radius) && leg.radius > 0 && finite(leg.angle);
+}
+
+function legs(value: unknown): value is Leg[] {
+  const [from, across, to, ...rest] = list(value) ?? [];
+  const ellipse = record(across);
+  return (
+    !rest.length &&
+    circle(from) &&
+    circle(to) &&
+    ellipse.kind === 'transfer' &&
+    [ellipse.from, ellipse.until, ellipse.r1, ellipse.r2, ellipse.angle].every(finite) &&
+    (ellipse.r1 as number) > 0 &&
+    (ellipse.r2 as number) > 0
+  );
+}
+
+function order(value: unknown): value is Order {
+  const item = record(value);
+  return item.kind === 'orbit' ? finite(item.radius) : item.kind === 'rendezvous' && typeof item.target === 'string';
+}
+
+function terms(value: unknown): value is Terms | undefined {
+  if (value === undefined) return true;
+  const ring = record(record(value).ring);
+  return [ring.period, ring.speed, ring.radius].every(finite) && optional(record(value).budget) && optional(record(value).trail);
+}
+
+function standing(value: unknown): value is Standing {
+  const item = record(value);
+  const deltaV = list(item.deltaV);
+  return (
+    typeof item.hull === 'string' &&
+    [item.issued, item.depart, item.arrive].every(finite) &&
+    deltaV?.length === 2 &&
+    deltaV.every(finite) &&
+    order(item.order) &&
+    legs(item.legs) &&
+    optional(item.revised) &&
+    optional(item.supplied) &&
+    terms(item.terms)
+  );
+}
+
+const pair = <T>(value: unknown, second: (value: unknown) => value is T): value is [string, T] => {
+  const [name, item, ...rest] = list(value) ?? [];
+  return !rest.length && typeof name === 'string' && second(item);
+};
+
+// Storage can hold anything: an older build's save, a hand edit, half a
+// write. One entry the book could not fly spoils the save, and the caller
+// starts from an empty book.
+export function parseBook(raw: string | null): Saved | undefined {
+  try {
+    const data = record(raw ? JSON.parse(raw) : undefined);
+    const orders = list(data.orders);
+    const stations = list(data.stations);
+    const used = list(data.used);
+    const past = list(data.past ?? []);
+    // A save from before ships had emissions orders has none.
+    const emits = list(data.emits ?? []);
+    if (data.v !== 1 || !orders || !stations || !used || !past || !emits || !optional(data.epoch)) return;
+    if (!orders.every(standing)) return;
+    if (!stations.every((item) => pair(item, circle))) return;
+    if (!used.every((item) => pair(item, finite))) return;
+    if (!emits.every((item) => pair(item, posture))) return;
+    if (!past.every((item) => standing(item) && endings.includes(record(item).state as Ending))) return;
+    return {
+      epoch: finite(data.epoch) ? data.epoch : undefined,
+      orders,
+      stations: stations as [string, Circle][],
+      used: used as [string, number][],
+      emits: emits as [string, Posture][],
+      past: past as Saved['past'],
+    };
+  } catch {
+    return;
+  }
+}
