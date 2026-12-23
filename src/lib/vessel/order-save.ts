@@ -57,6 +57,7 @@ function standing(value: unknown): value is Standing {
     order(item.order) &&
     legs(item.legs) &&
     optional(item.revised) &&
+    optional(item.supplied) &&
     terms(item.terms)
   );
 }

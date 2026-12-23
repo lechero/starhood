@@ -140,6 +140,7 @@
 .vc-picture [data-flag=command] {--flag:var(--green);}
 .vc-picture [data-flag=allied] {--flag:var(--cyan);}
 .vc-picture [data-flag=hostile] {--flag:#ff8d7a;}
+.vc-picture [data-flag=station] i {border-radius:2px;background:none;box-shadow:inset 0 0 0 1.5px #8fa6be;}
 .vc-picture b {font:560 10px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:#ff8d7a;}
 .vc-picture em {white-space:nowrap;}
 /* Why a hull cannot go takes a line of its own under her name. */
@@ -148,6 +149,7 @@
 .vc-closed,.vc-role {margin:0;padding:2px 9px 9px;font-size:12.5px;line-height:1.45;color:#b5c7da;text-wrap:pretty;}
 /* A caution beside an order: what running the clock costs, or why she plans again. */
 .vc .vc-hint {margin:0 0 6px;padding:0 9px;font-size:11.5px;line-height:1.4;color:var(--amber);text-wrap:pretty;}
+.vc .vc-hint[data-good] {color:var(--green);}
 
 .vc-standing {
   --phase:var(--green);

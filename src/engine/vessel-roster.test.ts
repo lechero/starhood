@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { capitals } from './capitals';
-import { aurora, charted, commandable, particulars, readiness, rosterFor, stationKeys } from './vessel-roster';
+import { aurora, berthsFor, charted, commandable, particulars, readiness, rosterFor, stationKeys } from './vessel-roster';
 
 const roster = rosterFor('earth');
 const named = (name: string) => roster.find((vessel) => vessel.name === name)!;
@@ -39,8 +39,8 @@ describe('vessel roster', () => {
   });
 
   it('opens only what another hull can do', () => {
-    expect(open('Vigil')).toEqual(['helm', 'tactical', 'flight', 'systems']);
-    expect(open('FTL scout')).toEqual(['helm', 'tactical', 'systems']);
+    expect(open('Vigil')).toEqual([...stationKeys]);
+    expect(open('FTL scout')).toEqual(['helm', 'tactical', 'systems', 'port']);
     expect(open('Avendahl')).toEqual(['tactical', 'flight', 'systems']);
     expect(open('Karuzara')).toEqual(['tactical', 'flight', 'systems']);
     expect(open('Ton-Emora')).toEqual(['tactical', 'flight', 'systems']);
@@ -70,7 +70,8 @@ describe('vessel roster', () => {
     expect(note('Avendahl', 'helm')).toBe('Takaran command holds her helm');
     expect(note('Ton-Emora', 'helm')).toBe('Hostile. Track her, she takes no orders');
     expect(note('FTL scout', 'tactical')).toBe('Unarmed. Contacts only');
-    expect(note('Vigil', 'port')).toBe('Holds orbit. No berth assigned');
+    expect(note('Vigil', 'port')).toBe('Call at a station for reaction mass');
+    expect(note('Avendahl', 'port')).toBe('Holds orbit. No berth assigned');
     expect(note('Vigil', 'tactical')).toBe('Foredeck point defense');
   });
 
@@ -79,5 +80,14 @@ describe('vessel roster', () => {
     expect(chart('vigil')).toEqual({ kind: 'circle', from: 0, radius: 1.13, angle: -1.84 });
     expect(chart('aurora')).toBeUndefined();
     expect(charted('mars')('vigil')).toBeUndefined();
+  });
+
+  it('charts the eight stations of the ring, an eighth of a turn apart', () => {
+    const chart = charted('earth');
+    const berths = berthsFor('earth');
+    expect(berths.map((berth) => berth.name)).toEqual(Array.from({ length: 8 }, (_, i) => 'Meridian 0' + (i + 1)));
+    expect(chart(berths[0].id)).toEqual({ kind: 'circle', from: 0, radius: 1, angle: 0 });
+    expect(chart(berths[2].id)).toEqual({ kind: 'circle', from: 0, radius: 1, angle: Math.PI / 2 });
+    expect(chart('port:8')).toBeUndefined();
   });
 });

@@ -1,8 +1,11 @@
+import { TAU } from '../lib/astro/constants';
+import { berthId, berthSlot } from '../lib/vessel/orders';
 import type { Circle } from '../lib/vessel/track';
 import { auroraMetres } from './canon-fleet';
 import { capitals, type Capital, type Hull } from './capitals';
 import { arsenal, isArmed } from './fleet-arsenal';
 import { inspectionLabel } from './fleet-inspection';
+import { orbitalPort } from './ship-ports';
 
 // One shape for every vessel a captain can pick on /vessel: the flagship and
 // the hulls that circle a world. It is read from the tables that already draw
@@ -115,10 +118,21 @@ export const fleetHost = capitals[0].id;
 export const rosterFor = (host: string) => [aurora, ...capitals.filter((ship) => ship.id === host).map(enlist)];
 export const commandable = (vessel: Vessel) => vessel.authority === 'command' && !!vessel.drive;
 
-// The orbit the charts draw for a hull that has no orders.
+// The eight stations of a world's ring, where a ship under your flag can
+// call for reaction mass. The first one leads the ring's own basis, and the
+// rest follow an eighth of a turn apart.
+const ringStations = 8;
+export const berthsFor = (host: string) =>
+  Array.from({ length: ringStations }, (_, slot) => ({ id: berthId(slot), name: orbitalPort(host, slot).name }));
+
+// The orbit the charts draw for a hull that has no orders, or for a station
+// of the ring. The ring is one unit out and turns once in its own period.
 export function charted(host: string) {
   const fleet = capitals.filter((ship) => ship.id === host);
   return (hull: string): Circle | undefined => {
+    const slot = berthSlot(hull);
+    if (slot !== undefined)
+      return slot < ringStations ? { kind: 'circle', from: 0, radius: 1, angle: (TAU * slot) / ringStations } : undefined;
     const ship = fleet.find((item) => item.hull === hull);
     return ship && { kind: 'circle', from: 0, radius: ship.orbit, angle: ship.phase };
   };
@@ -143,7 +157,11 @@ export function readiness(vessel: Vessel): Readiness[] {
     systems: flag
       ? [true, 'Power, shields and damage control']
       : [true, vessel.drive ? 'Class, drive and reserves' : 'What the fleet knows of her'],
-    port: flag ? [true, 'Berths, jobs, trade and fuel'] : [false, 'Holds orbit. No berth assigned'],
+    port: flag
+      ? [true, 'Berths, jobs, trade and fuel']
+      : commandable(vessel)
+        ? [true, 'Call at a station for reaction mass']
+        : [false, 'Holds orbit. No berth assigned'],
   };
   return stationKeys.map((key) => ({ key, name: stationNames[key], ready: notes[key][0], note: notes[key][1] }));
 }

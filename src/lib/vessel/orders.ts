@@ -25,8 +25,9 @@ export type Plan = {
   terms?: Terms;
 };
 export type Quote = ({ ok: true } & Plan) | { ok: false; reason: string };
-// `revised` is when the book last planned her rendezvous again.
-export type Standing = Plan & { hull: string; issued: number; revised?: number };
+// `revised` is when the book last planned her rendezvous again. `supplied`
+// is when she took on reaction mass at the station she was sent to.
+export type Standing = Plan & { hull: string; issued: number; revised?: number; supplied?: number };
 // The first burn is made when the clock moves past `depart`. Until then the
 // order waits and can still be withdrawn.
 export type OrderPhase = 'holding' | 'waiting' | 'transfer' | 'arrived';
@@ -50,6 +51,10 @@ const apart = (a: number, b: number) => Math.abs(a - b) > epochSlack;
 const remembered = 24;
 
 export const totalDeltaV = (plan: Pick<Plan, 'deltaV'>) => plan.deltaV[0] + plan.deltaV[1];
+// A station of the ring as the target of a rendezvous. The chart places it,
+// as it places a hull. A ship alongside one can take on reaction mass.
+export const berthId = (slot: number) => 'port:' + slot;
+export const berthSlot = (id: string) => (/^port:\d+$/.test(id) ? Number(id.slice(5)) : undefined);
 const refused = (reason: string): Quote => ({ ok: false, reason });
 
 export class OrderBook {
@@ -140,6 +145,20 @@ export class OrderBook {
     if (!mine || !theirs || Math.abs(mine.radius - theirs.radius) > sameOrbit) return;
     const gap = theirs.angle - mine.angle;
     return Math.abs(Math.atan2(Math.sin(gap), Math.cos(gap))) < nearby ? order.order.target : undefined;
+  }
+
+  // Alongside the station she was sent to, a ship takes on reaction mass and
+  // her orbit reserve is whole again. Returns the Δv restored, in km/s.
+  resupply(hull: string, now: number, ring: number, chart: (hull: string) => Circle | undefined) {
+    const order = this.orders.get(hull);
+    if (order?.order.kind !== 'rendezvous' || berthSlot(order.order.target) === undefined) return;
+    if (this.company(hull, now, ring, chart) !== order.order.target) return;
+    const taken = this.spent(hull);
+    if (!(taken > 0)) return;
+    this.used.delete(hull);
+    this.orders.set(hull, { ...order, supplied: now });
+    this.changed();
+    return taken;
   }
 
   // The next burn any hull has to make.

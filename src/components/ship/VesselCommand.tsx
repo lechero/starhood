@@ -6,6 +6,7 @@ import type { DeckStatus } from '~/engine/ship-ports';
 import {
   aurora,
   authorityNames,
+  berthsFor,
   charted,
   commandable,
   fleetHost,
@@ -24,6 +25,7 @@ import { fix, type Circle } from '~/lib/vessel/track';
 import { rateLabel } from './FlightTime';
 import { OrderPlot } from './OrderPlot';
 import {
+  berthSlot,
   orbitLimits,
   totalDeltaV,
   type Logged,
@@ -111,8 +113,19 @@ const noticeTime = 14;
 const noticeRoom = 3;
 // How many contacts a hull's tactical picture lists.
 const contactRoom = 5;
-// A line of a tactical picture: the hull named, and the rendezvous it offers.
-type Contact = { vessel: Vessel; by: Vessel; to: Vessel; range: number; note: string; held?: boolean };
+// A line of a picture: who or what it names, and the rendezvous it offers.
+type Contact = {
+  name: string;
+  flag?: Vessel['authority'];
+  by: Vessel;
+  to: string;
+  range: number;
+  note: string;
+  held?: boolean;
+};
+// How far astern of a station the first ship holds to take on reaction
+// mass, in km. Each hull has her own place in the line behind it.
+const berthGap = 6;
 // Paces the clock takes on its way to a burn, in seconds of flight per
 // second. A wait of days runs at a day a second until the last half day.
 const paces = [60, 600, 3600, 18000, 86400];
@@ -121,7 +134,12 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   const book = openFleetBook();
   const roster = rosterFor(fleetHost);
   const chart = charted(fleetHost);
-  const named = (id: string) => roster.find((vessel) => vessel.id === id)?.name ?? id;
+  const berths = berthsFor(fleetHost);
+  // The order ships line up in astern of a station.
+  const queue = roster.filter(commandable);
+  const named = (id: string) =>
+    roster.find((vessel) => vessel.id === id)?.name ?? berths.find((berth) => berth.id === id)?.name ?? id;
+  const docking = (order?: Order) => order?.kind === 'rendezvous' && berthSlot(order.target) !== undefined;
   const [version, setVersion] = createSignal(0);
   const [station, setStation] = createSignal<StationKey>();
   const [listing, setListing] = createSignal(false);
@@ -300,7 +318,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       );
     }
     if (!meeting) return 'Holding ' + goal(order.order);
-    if (company(vessel)) return 'In company with ' + goal(order.order);
+    if (company(vessel)) return (docking(order.order) ? 'Alongside ' : 'In company with ') + goal(order.order);
     return 'Holding ' + height((order.legs.at(-1) as Circle).radius) + ' · ' + goal(order.order) + ' has moved on';
   }
   const brief = (vessel: Vessel) => {
@@ -463,7 +481,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
           say(
             hull,
             met
-              ? ' is in company with ' + target
+              ? (docking(order.order) ? ' is alongside ' : ' is in company with ') + target
               : ' holds ' + km((order.legs.at(-1) as Circle).radius * ringKm - hostKm) + ' km',
           );
       }
@@ -523,7 +541,11 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     const gap = other ? 2 + (0.75 * (vessel.metres + other.metres)) / 1000 : 0;
     return book.quote(vessel.id, order, now(), measure(), chart, {
       budget: vessel.drive!.deltaV,
-      trail: theirs ? gap / (theirs.altitude + ring().host.radiusKm) : 0,
+      trail: theirs
+        ? gap / (theirs.altitude + ring().host.radiusKm)
+        : docking(order)
+          ? (berthGap * (1 + queue.indexOf(vessel))) / ring().radius
+          : 0,
       name: named,
     });
   };
@@ -532,10 +554,22 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     const vessel = selected();
     if (!commandable(vessel)) return;
     const meeting = draft().kind === 'rendezvous';
-    const other = roster.find((item) => item.id === target());
-    if (meeting && !other) return { ok: false, reason: 'No other vessel in orbit' };
-    return price(vessel, meeting ? { kind: 'rendezvous', target: other!.id } : { kind: 'orbit', radius: radiusOf(altitude()) });
+    const other = target();
+    if (meeting && !other) return { ok: false, reason: 'Nothing else in orbit' };
+    return price(vessel, meeting ? { kind: 'rendezvous', target: other! } : { kind: 'orbit', radius: radiusOf(altitude()) });
   });
+  // What it takes a hull to reach a ship or a station, as a line to sort by arrival.
+  const reach = (by: Vessel, to: string, there = 'In company') => {
+    if (company(by) === to) return { by, to, range: -1, note: there };
+    const plan = price(by, { kind: 'rendezvous', target: to });
+    return {
+      by,
+      to,
+      range: plan.ok ? plan.arrive : Infinity,
+      note: plan.ok ? 'in ' + span(plan.arrive - now()) + ' · ' + metres(totalDeltaV(plan)) : plan.reason,
+      held: !plan.ok,
+    };
+  };
   // The tactical picture of a hull in orbit. For one of yours: what is
   // around her, nearest first. For any other: which of yours can reach her,
   // soonest first. Either line leads to a rendezvous order at a Helm.
@@ -551,32 +585,91 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     const others = roster.filter((vessel) => vessel.capital && vessel.id !== here.id);
     if (commandable(here))
       return others
-        .map((vessel) => ({ vessel, by: here, to: vessel, range: range(vessel), note: km(range(vessel)) + ' km' }))
+        .map((vessel) => ({
+          name: vessel.name,
+          flag: vessel.authority,
+          by: here,
+          to: vessel.id,
+          range: range(vessel),
+          note: km(range(vessel)) + ' km',
+        }))
         .sort((a, b) => a.range - b.range)
         .slice(0, contactRoom);
     return others
       .filter(commandable)
-      .map((vessel) => {
-        // She is there already.
-        if (company(vessel) === here.id) return { vessel, by: vessel, to: here, range: -1, note: 'In company' };
-        const plan = price(vessel, { kind: 'rendezvous', target: here.id });
-        return {
-          vessel,
-          by: vessel,
-          to: here,
-          range: plan.ok ? plan.arrive : Infinity,
-          note: plan.ok ? 'in ' + span(plan.arrive - now()) + ' · ' + metres(totalDeltaV(plan)) : plan.reason,
-          held: !plan.ok,
-        };
-      })
+      .map((vessel) => ({ name: vessel.name, flag: vessel.authority, ...reach(vessel, here.id) }))
       .sort((a, b) => a.range - b.range);
   });
+  // Her call at a station: on the way there, or alongside with what her
+  // reserve would take on.
+  const call = () => {
+    const vessel = selected();
+    const order = standing(vessel);
+    if (!order || !docking(order.order)) return;
+    const name = goal(order.order);
+    const phase = phaseOf(vessel);
+    if (phase !== 'arrived')
+      return {
+        order,
+        label: 'Bound for ' + name,
+        note:
+          phase === 'transfer'
+            ? 'Second burn at ' + clock(order.arrive) + '.'
+            : now() < order.depart
+              ? 'First burn at ' + clock(order.depart) + '. Helm has the order.'
+              : 'First burn due. She makes it when the clock runs.',
+      };
+    if (!company(vessel)) return;
+    return { order, label: 'Alongside ' + name, alongside: true, short: (version(), book.spent(vessel.id)) };
+  };
+  // The stations of the ring a ship under your flag can call at, soonest first.
+  const calls = createMemo((): Contact[] => {
+    version();
+    const here = selected();
+    if (!commandable(here) || station() !== 'port') return [];
+    // Between burns she can go nowhere else, and alongside she is there.
+    if (phaseOf(here) === 'transfer' || call()?.alongside) return [];
+    return berths
+      .map((berth) => ({ name: berth.name, ...reach(here, berth.id, 'Alongside') }))
+      .sort((a, b) => a.range - b.range);
+  });
+  function resupply() {
+    if (blocked()) return;
+    if (book.resupply(selected().id, now(), ring().period, chart) !== undefined) props.deck.refresh();
+  }
   // Open the Helm of the hull that would fly, with the rendezvous drafted.
   function intercept(contact: Contact) {
-    setDrafts({ ...drafts(), [contact.by.id]: { kind: 'rendezvous', target: contact.to.id } });
+    setDrafts({ ...drafts(), [contact.by.id]: { kind: 'rendezvous', target: contact.to } });
     if (contact.by !== selected()) pick(contact.by);
     setStation('helm');
   }
+  // The lines of a picture, each a way into a rendezvous order.
+  const Picture = (props: { label: string; lines: Contact[] }) => (
+    <Show when={props.lines.length}>
+      <div class="vc-picture" role="group" aria-label={props.label}>
+        <small>{props.label}</small>
+        <For each={props.lines} keyed={false}>
+          {(contact) => (
+            <button
+              class="vc-order"
+              data-flag={contact().flag ?? 'station'}
+              title={'Plan ' + contact().by.name + '’s rendezvous with ' + named(contact().to) + ' at her Helm'}
+              onClick={() => intercept(contact())}
+            >
+              <i aria-hidden="true" />
+              <span>
+                {contact().name}
+                <Show when={contact().flag === 'hostile'}>
+                  <b> Hostile</b>
+                </Show>
+              </span>
+              <em data-hold={contact().held}>{contact().note}</em>
+            </button>
+          )}
+        </For>
+      </div>
+    </Show>
+  );
   // Giving the order she already waits on would only file a copy in the log.
   const repeated = () => {
     const order = standing(selected());
@@ -814,6 +907,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                               <em>{outcome(entry())}</em>
                               <small>
                                 {metres(totalDeltaV(entry()))} · {between(entry().depart, entry().arrive)}
+                                <Show when={entry().supplied !== undefined}> · resupplied</Show>
                               </small>
                             </button>
                             <Show when={entry().state === 'waiting'}>
@@ -917,33 +1011,38 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                     fallback={
                       <>
                         <p class="vc-role">{selected().role}</p>
-                        <Show when={open().key === 'tactical' && picture().length}>
-                          <div class="vc-picture" role="group" aria-labelledby="vc-picture">
-                            <small id="vc-picture">
-                              {commandable(selected()) ? 'Nearest contacts' : 'Who can reach her'}
-                            </small>
-                            <For each={picture()} keyed={false}>
-                              {(contact) => (
-                                <button
-                                  class="vc-order"
-                                  data-flag={contact().vessel.authority}
-                                  title={
-                                    'Plan ' + contact().by.name + '’s rendezvous with ' + contact().to.name + ' at her Helm'
-                                  }
-                                  onClick={() => intercept(contact())}
-                                >
-                                  <i aria-hidden="true" />
-                                  <span>
-                                    {contact().vessel.name}
-                                    <Show when={contact().vessel.authority === 'hostile'}>
-                                      <b> Hostile</b>
-                                    </Show>
-                                  </span>
-                                  <em data-hold={contact().held}>{contact().note}</em>
-                                </button>
-                              )}
-                            </For>
-                          </div>
+                        <Show when={open().key === 'tactical'}>
+                          <Picture
+                            label={commandable(selected()) ? 'Nearest contacts' : 'Who can reach her'}
+                            lines={picture()}
+                          />
+                        </Show>
+                        <Show when={open().key === 'port'}>
+                          <Show when={call()}>
+                            {(berth) => (
+                              <div class="vc-picture" role="group" aria-label={berth().label}>
+                                <small>{berth().label}</small>
+                                <Show when={berth().alongside} fallback={<p class="vc-closed">{berth().note}</p>}>
+                                  <button
+                                    class="vc-order"
+                                    disabled={!(berth().short! > 0) || !!blocked()}
+                                    title={blocked() ?? 'Fill her orbit reserve at the station'}
+                                    onClick={resupply}
+                                  >
+                                    <Glyph name="station" size={16} />
+                                    <span>Take on reaction mass</span>
+                                    <em>{berth().short! > 0 ? 'Restores ' + metres(berth().short!) : 'Reserve is full'}</em>
+                                  </button>
+                                  <Show when={berth().order.supplied !== undefined}>
+                                    <p class="vc-hint" data-good>
+                                      Took on reaction mass at {clock(berth().order.supplied!)}.
+                                    </p>
+                                  </Show>
+                                </Show>
+                              </div>
+                            )}
+                          </Show>
+                          <Picture label="Stations of the ring" lines={calls()} />
                         </Show>
                         <Show when={open().key === 'systems'}>
                           <dl class="vc-card">
@@ -1081,13 +1180,18 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                           <label class="vc-field">
                             <small>Meet</small>
                             <select value={target()} onChange={(event) => compose({ target: event.currentTarget.value })}>
-                              <For each={targets()}>
-                                {(vessel) => (
-                                  <option value={vessel.id}>
-                                    {vessel.name} · {brief(vessel)}
-                                  </option>
-                                )}
-                              </For>
+                              <optgroup label="Ships">
+                                <For each={targets()}>
+                                  {(vessel) => (
+                                    <option value={vessel.id}>
+                                      {vessel.name} · {brief(vessel)}
+                                    </option>
+                                  )}
+                                </For>
+                              </optgroup>
+                              <optgroup label="Stations of the ring">
+                                <For each={berths}>{(berth) => <option value={berth.id}>{berth.name}</option>}</For>
+                              </optgroup>
                             </select>
                           </label>
                         }

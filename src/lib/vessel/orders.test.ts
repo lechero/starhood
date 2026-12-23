@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TAU } from '../astro/constants';
-import { OrderBook, totalDeltaV, type Plan, type Quote, type Ring } from './orders';
+import { OrderBook, berthId, berthSlot, totalDeltaV, type Plan, type Quote, type Ring } from './orders';
 import { fix, type Circle } from './track';
 
 const ring: Ring = { period: 15_950, speed: 5.39, radius: 13_700 };
@@ -373,5 +373,47 @@ describe('order book', () => {
     expect(book.log(10)).toEqual([]);
     expect(book.spent('vigil')).toBe(0);
     expect(changes).toBe(2);
+  });
+  it('lets a ship call at a station of the ring and take on reaction mass', () => {
+    const book = new OrderBook();
+    const berth = berthId(2);
+    expect(berthSlot(berth)).toBe(2);
+    expect(berthSlot('vigil')).toBeUndefined();
+    const ports = (hull: string): Circle | undefined =>
+      hull === berth ? { kind: 'circle', from: 0, radius: 1, angle: Math.PI / 2 } : chart(hull);
+    const trail = 6 / ring.radius;
+    const plan = accepted(book.quote('vigil', { kind: 'rendezvous', target: berth }, 1000, ring, ports, { budget: 24, trail }));
+    book.issue('vigil', plan, 1000);
+    const spent = book.spent('vigil');
+    expect(spent).toBeCloseTo(totalDeltaV(plan), 9);
+    // Nothing to take on before she is alongside.
+    expect(book.resupply('vigil', plan.arrive - 60, ring.period, ports)).toBeUndefined();
+    const there = plan.arrive + 60;
+    expect(book.company('vigil', there, ring.period, ports)).toBe(berth);
+    const station = fix(ports(berth)!, there, ring.period);
+    const ship = book.fix('vigil', there, ring.period)!;
+    // Astern of the station by the gap she was told to keep.
+    expect(turn(station.angle - ship.angle)).toBeCloseTo(trail, 6);
+    let saves = 0;
+    book.subscribe(() => saves++);
+    expect(book.resupply('vigil', there, ring.period, ports)).toBeCloseTo(spent, 9);
+    expect(saves).toBe(1);
+    expect(book.spent('vigil')).toBe(0);
+    expect(book.standing('vigil')!.supplied).toBe(there);
+    // A full reserve has nothing to take on.
+    expect(book.resupply('vigil', there + 10, ring.period, ports)).toBeUndefined();
+    const again = new OrderBook();
+    again.restore(book.save());
+    expect(again.standing('vigil')!.supplied).toBe(there);
+    expect(again.spent('vigil')).toBe(0);
+  });
+
+  it('gives no reaction mass to a ship that met another ship', () => {
+    const book = new OrderBook();
+    const plan = accepted(book.quote('vigil', { kind: 'rendezvous', target: 'wayfarer' }, 1000, ring, chart));
+    book.issue('vigil', plan, 1000);
+    expect(book.company('vigil', plan.arrive + 60, ring.period, chart)).toBe('wayfarer');
+    expect(book.resupply('vigil', plan.arrive + 60, ring.period, chart)).toBeUndefined();
+    expect(book.spent('vigil')).toBeGreaterThan(0);
   });
 });
