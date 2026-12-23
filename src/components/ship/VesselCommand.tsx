@@ -131,6 +131,9 @@ type Contact = {
 // How far astern of a station the first ship holds to take on reaction
 // mass, in km. Each hull has her own place in the line behind it.
 const berthGap = 6;
+// Ships astern of another ship keep this far apart, in km. The longest hull
+// under your flag is three.
+const lineGap = 4.5;
 // Paces the clock takes on its way to a burn, in seconds of flight per
 // second. A wait of days runs at a day a second until the last half day.
 const paces = [60, 600, 3600, 18000, 86400];
@@ -539,11 +542,12 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   const targets = () => roster.filter((vessel) => vessel.capital && vessel.id !== selected().id);
   const target = () => draft().target ?? targets()[0]?.id;
   // What an order would cost this hull now. A rendezvous arrives astern,
-  // clear of both hulls.
+  // clear of the ship she meets, each hull in her own place in the line so
+  // that a fleet sent to one ship does not arrive on one spot.
   const price = (vessel: Vessel, order: Order) => {
     const other = order.kind === 'rendezvous' ? roster.find((item) => item.id === order.target) : undefined;
     const theirs = other && fixes().get(other.id);
-    const gap = other ? 2 + (0.75 * (vessel.metres + other.metres)) / 1000 : 0;
+    const gap = other ? 2 + (0.75 * other.metres) / 1000 + lineGap * (1 + queue.indexOf(vessel)) : 0;
     return book.quote(vessel.id, order, now(), measure(), chart, {
       budget: vessel.drive!.deltaV,
       trail: theirs
@@ -643,6 +647,36 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   function resupply() {
     if (blocked()) return;
     if (book.resupply(selected().id, now(), ring().period, chart) !== undefined) props.deck.refresh();
+  }
+  // Ships under your flag that could go to the hull on screen now.
+  const able = createMemo(() => {
+    version();
+    const here = selected();
+    if (!here.capital || station() !== 'tactical') return [];
+    return queue.filter(
+      (vessel) =>
+        vessel.id !== here.id &&
+        company(vessel) !== here.id &&
+        price(vessel, { kind: 'rendezvous', target: here.id }).ok,
+    );
+  });
+  // One order for the fleet: every ship that can go meets the hull on
+  // screen. Each order stands on its own and can be withdrawn in the log.
+  function muster() {
+    if (blocked()) return;
+    const here = selected();
+    endRun();
+    let sent = 0;
+    for (const vessel of able()) {
+      const plan = price(vessel, { kind: 'rendezvous', target: here.id });
+      if (plan.ok && book.issue(vessel.id, plan, now(), epoch())) sent++;
+    }
+    if (!sent) return;
+    props.deck.refresh();
+    // The log shows what was ordered, with a way to withdraw each.
+    setStation(undefined);
+    setTab('orders');
+    setListing(true);
   }
   // Open the Helm of the hull that would fly, with the rendezvous drafted.
   function intercept(contact: Contact) {
@@ -913,7 +947,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                               </span>
                               <em>{outcome(entry())}</em>
                               <small>
-                                {metres(totalDeltaV(entry()))} · {between(entry().depart, entry().arrive)}
+                                {metres(totalDeltaV(entry()))} · {between(entry().depart, entry().arrive).replace(' UTC', '')}
                                 <Show when={entry().supplied !== undefined}> · resupplied</Show>
                               </small>
                             </button>
@@ -1023,6 +1057,25 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                             label={commandable(selected()) ? 'Nearest contacts' : 'Who can reach her'}
                             lines={picture()}
                           />
+                          <button
+                            class="vc-order"
+                            disabled={!able().length || !!blocked()}
+                            title={
+                              blocked() ??
+                              'Order every ship under your flag that can go to meet ' +
+                                selected().name +
+                                '. Each order can be withdrawn until its first burn'
+                            }
+                            onClick={muster}
+                          >
+                            <Glyph name="flag" size={16} />
+                            <span>Form the fleet on her</span>
+                            <em>
+                              {able().length
+                                ? able().length + (able().length === 1 ? ' ship can go' : ' ships can go')
+                                : 'No ship can go'}
+                            </em>
+                          </button>
                         </Show>
                         <Show when={open().key === 'port'}>
                           <Show when={call()}>
