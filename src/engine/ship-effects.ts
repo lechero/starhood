@@ -165,12 +165,12 @@ export function maneuverJets(ship: Group, engines: number[]) {
     outlets.length,
   );
   const lip = new InstancedMesh(
-    new CylinderGeometry(1.32, 1.32, 0.6, 12),
-    new MeshBasicMaterial({ color: 0xe1eaf2 }),
+    new CylinderGeometry(1.16, 1.32, 0.6, 16),
+    new MeshBasicMaterial({ color: 0x8296ae }),
     outlets.length,
   );
   const bore = new InstancedMesh(
-    new CylinderGeometry(1, 1, 0.2, 12),
+    new CylinderGeometry(0.9, 0.95, 0.2, 16),
     new MeshBasicMaterial({ color: 0x09121e }),
     outlets.length,
   );

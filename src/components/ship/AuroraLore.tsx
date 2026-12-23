@@ -74,6 +74,16 @@ const entries = [
     tier: 'B',
   },
   {
+    era: 'Starhood refit · Weapons',
+    title: 'Twelve missiles off the foredeck',
+    url: sources.hull[1],
+    story:
+      'Brown’s technical poster lists one quad launcher, 120 missiles and 60 torpedoes. Starhood keeps those stores, adds two quad banks ahead of the bridge and mounts two plasma turrets on the bow.',
+    try: 'Compare Ripple and Salvo in the missile drill. Then watch the plasma turrets train before the collars fire.',
+    ids: ['missiles', 'plasma', 'tubes'],
+    tier: 'E',
+  },
+  {
     era: 'Flight operations · Ship plans',
     title: 'Protect the apron',
     url: 'https://frontierssaga.com/aurora-ship-schematics/',

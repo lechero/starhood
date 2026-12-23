@@ -19,7 +19,7 @@ const circuits: Partial<Record<SystemId, string>> = {
   fab: 'Machine shop',
   rails: 'Quad mount 2|Quad mount 3|Quad mount 4',
   tubes: 'Stbd torpedoes|Port magazine|Stbd magazine',
-  missiles: 'Missile racks|Missile ramp|Port ordnance|Starboard ordnance',
+  missiles: 'Port missile bank|Starboard missile bank|Missile racks|Missile ramp|Port ordnance|Starboard ordnance',
   tracking: 'Tactical projection|Combat control|Port tracking|Stbd tracking|Arms locker|Dispatch',
   pd: 'Stbd mini rails',
   armor: 'Security office|Security chief|Marines|Port shelter|Stbd shelter|Safe haven|Escape lock|Rescue lock',

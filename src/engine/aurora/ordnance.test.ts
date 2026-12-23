@@ -1,15 +1,48 @@
-import { Line, Mesh, ShaderMaterial, Texture, Vector3 } from 'three';
+import { Box3, Line, Mesh, ShaderMaterial, Texture, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { modelMetres } from '../capitals';
-import { lengthM } from './airframes';
+import { lengthM, slot } from './airframes';
 import { makeDrill } from './drill';
 import { drillReport, launchAt, training } from './exercise';
 import { burnState, gravity } from './flight-physics';
 import { interceptorGeometry } from './interceptors';
-import { cellRadius, tubeRadius } from './launchers';
+import { cellRadius, cells, missileBanks, tubeRadius } from './launchers';
 import { roundGeometry } from './ordnance';
 import { droneRadius, lanes, rounds, roundState, type Round } from './ordnance-flight';
 import { metresPerUnit } from './profile';
+
+it('opens every missile cover clear of its neighbours and the fighter lanes', () => {
+  const drill = makeDrill(new Texture(), new ShaderMaterial());
+  const frame = { ...training('Missiles', false), pattern: 'Salvo' as const };
+  for (const time of [0, 0.12, 0.24, 0.32, 0.45]) {
+    drill.update({ ...frame, time }, false);
+    const lids = cells.map((_, i) => new Box3().setFromObject(drill.battery.getObjectByName('Cell ' + (i + 1))!, true));
+    for (const [i, lid] of lids.entries()) {
+      expect(Math.max(-lid.min.y, lid.max.y)).toBeLessThan(slot.inner);
+      for (const other of lids.slice(0, i)) expect(lid.intersectsBox(other), 'lid ' + (i + 1)).toBe(false);
+    }
+  }
+  drill.dispose();
+});
+
+it('separates all twelve rounds and range targets in a simultaneous three-bank salvo', () => {
+  expect(missileBanks).toHaveLength(3);
+  for (const index of missileBanks.keys()) expect(cells.filter((c) => c.bank === index)).toHaveLength(4);
+  const salvo = lanes.Missiles;
+  expect(salvo).toHaveLength(12);
+  for (const [i, a] of salvo.entries()) {
+    for (const b of salvo.slice(0, i)) {
+      expect(new Vector3(...a.target).distanceTo(new Vector3(...b.target))).toBeGreaterThan(2 * droneRadius);
+      let gap = Infinity;
+      for (let t = 0; t < Math.min(a.impact, b.impact); t += 0.04) {
+        const pa = new Vector3(...roundState(a, t).position);
+        const pb = new Vector3(...roundState(b, t).position);
+        gap = Math.min(gap, pa.distanceTo(pb));
+      }
+      expect(gap).toBeGreaterThan(rounds.Missiles.span);
+    }
+  }
+});
 
 it('fits the actual openings, in the stowage order given by Brown', () => {
   function fighter(type: 'corinari' | 'takaran' | 'falcon') {

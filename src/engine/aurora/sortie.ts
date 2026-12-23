@@ -4,7 +4,7 @@ import {
   apronX,
   apronY,
   fighterPadZ,
-  fighterX,
+  parking,
   fighterY,
   launchTubes,
   lift,
@@ -74,7 +74,7 @@ const breech = slot.aft - 2,
   stroke = 73;
 
 export function eaglePose(side: number, lead: boolean, t: number, outbound: boolean, wing: Wing = 'eagle') {
-  const berth = fighterX(lead),
+  const berth = parking(wing).fighterX(lead),
     pad = fighterPadZ(wing),
     tube = launchTubes[lead ? 0 : 1];
   const x = lead ? 85 : 46,

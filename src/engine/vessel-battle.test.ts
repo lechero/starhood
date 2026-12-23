@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gravity } from './aurora/flight-physics';
 import { launchTubes, slot } from './aurora/airframes';
-import { rounds } from './aurora/ordnance-flight';
+import { lanes, rounds } from './aurora/ordnance-flight';
 import { metresPerUnit } from './aurora/profile';
 import { battleStep, crosses, fly, isRound, rangeTo, VesselBattle } from './vessel-battle';
 
@@ -55,6 +55,18 @@ describe('Vessel battle', () => {
     battle.advance(7);
     expect(battle.order('Wing')).toBeUndefined();
     expect(battle.ammo.Wing).toBe(0);
+  });
+
+  it('fires from every missile cell and cycles through the four forward tubes', () => {
+    const battle = new VesselBattle();
+    for (const model of ['Missiles', 'Torpedoes'] as const) {
+      const bank = lanes[model].filter((lane) => lane.burn.velocity[0] >= 0);
+      for (const lane of bank) {
+        battle.ready[model] = 0;
+        const shot = battle.order(model)!;
+        expect(shot.position).toEqual(lane.burn.position.map((n, i) => n + battle.flag.position[i]));
+      }
+    }
   });
 
   it('keeps individual targets after relocking and gives every contact a distinct identity', () => {

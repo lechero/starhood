@@ -21,12 +21,12 @@ export const sources = {
   hull: [
     'Aurora technical details',
     site + 'aurora-technical-details/',
-    'The Explorer carries four quad rail guns behind doors in the hull, sixteen mini rail guns, six torpedo tubes and a quad missile launcher. Starhood adds two plasma cannons in the bow as a refit.',
+    'Brown lists four quad railguns, sixteen mini railguns, four forward and two aft torpedo tubes, and one quad missile launcher. Starhood adds two quad launchers and two bow plasma turrets.',
   ],
   flight: [
     'Fighter alleys',
     site + 'community/frontiers-saga-ship-designs/question-fighter-alleys/',
-    'Eagles fold their wings for handling. The two closed bays hold forty stands. Starhood flies eight of the wing and adds two Petrel utility shuttles.',
+    'Retractable wings let 48 Eagles fit in the two closed bays. The larger interceptors fit 40. Starhood assigns four to escort and four to ready reserve.',
   ],
   deck: [
     'Aurora plans',
@@ -276,12 +276,12 @@ export const manifest = {
   ),
   plasma: spec(
     'Weapons',
-    'Bow plasma cannons',
+    'Bow plasma turrets',
     'Plasma control',
     4,
     3,
     'sim',
-    'A pair of magnetic collars releases charged plasma forward. Each firing cycle reserves 62 extra PU and requires cooling and fire control.',
+    'Two Starhood turrets train outboard and open their bore caps before firing. Each firing cycle reserves 62 extra PU and requires cooling and fire control.',
   ),
   tubes: spec(
     'Weapons',
@@ -290,7 +290,7 @@ export const manifest = {
     4,
     3,
     'hull',
-    'Four forward and two aft tubes eject a training spread before the motors light. Firing adds 19 PU.',
+    'Four forward and two aft tubes share 60 torpedoes. The motors light after ejection. Firing adds 19 PU.',
   ),
   missiles: spec(
     'Weapons',
@@ -299,7 +299,7 @@ export const manifest = {
     4,
     3,
     'hull',
-    'The quad launcher opens its dorsal doors for a cold launch. A salvo adds 16 PU.',
+    'Three quad banks cold-launch up to 12 of the 120 missiles. The two bow banks are a Starhood refit. A salvo adds 16 PU.',
   ),
   ops: spec(
     'Flight',

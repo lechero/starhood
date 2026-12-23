@@ -90,10 +90,12 @@ function crown(b: HullBuilder, frames: Frame[], rows: Vec3[][], s: number) {
     }
     return row.at(-1)![2];
   };
-  const across = (row: Vec3[], from: number, to: number, n: number, z?: (y: number) => number) =>
-    Array.from({ length: n + 1 }, (_, i): Vec3 => {
-      const y = from + ((to - from) * i) / n;
-      return [row[0][0], s * y, z ? z(y) : height(row, y)];
+  // Clip the original cross-section at each well. Resampling it at
+  // equal intervals bridged the bends and left cracks at the end frames.
+  const across = (row: Vec3[], from: number, to: number) =>
+    row.map(([, v]): Vec3 => {
+      const y = Math.max(from, Math.min(to, s * v));
+      return [row[0][0], s * y, height(row, y)];
     });
   let start = 0;
   for (const well of wells) {
@@ -105,11 +107,11 @@ function crown(b: HullBuilder, frames: Frame[], rows: Vec3[][], s: number) {
     const edge = (row: Vec3[]) => s * row.at(-1)![1];
     if (well.inner)
       b.patch(
-        cut.map((row) => across(row, 0, well.inner, 2)),
+        cut.map((row) => across(row, 0, well.inner)),
         tones[0],
       );
     b.patch(
-      cut.map((row) => across(row, well.outer, edge(row), 3)),
+      cut.map((row) => across(row, well.outer, edge(row))),
       tones[0],
     );
     // A level floor lies where the plating is lowest at the fore end, so
@@ -126,13 +128,12 @@ function crown(b: HullBuilder, frames: Frame[], rows: Vec3[][], s: number) {
         rim.map((p): Vec3[] => [p, [p[0], p[1], floor(s * p[1])]]),
         well.paint ? graphite : navy,
       );
-    for (const y of well.inner ? [well.inner, well.outer] : [well.outer]) wall(cut.map((row) => across(row, y, y, 1)[0]));
-    wall(across(cut.at(-1)!, well.inner, well.outer, 4));
-    if (base !== undefined) wall(across(cut[0], well.inner, well.outer, 4));
-    b.patch(
-      cut.map((row) => across(row, well.inner, well.outer, 4, floor)),
-      paint,
-    );
+    for (const y of well.inner ? [well.inner, well.outer] : [well.outer])
+      wall(cut.map((row) => [row[0][0], s * y, height(row, y)]));
+    const sill = across(cut[0], well.inner, well.outer);
+    wall(across(cut.at(-1)!, well.inner, well.outer));
+    if (base !== undefined) wall(sill);
+    b.patch(cut.map((row) => sill.map(([, y]): Vec3 => [row[0][0], y, floor(s * y)])), paint);
   }
   b.patch(rows.slice(start), tones[0]);
 }

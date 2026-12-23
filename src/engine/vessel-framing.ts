@@ -1,6 +1,7 @@
 import { Vector3, type PerspectiveCamera, type Group } from 'three';
 import { ramp } from './aurora/flight-physics';
 import { metresPerUnit } from './aurora/profile';
+import { modelNear } from './camera';
 import { SHIP_MAX } from './ship-zoom';
 import { mixScale } from './map-scale';
 import type { BattleLayer } from './vessel-battle-view';
@@ -192,7 +193,7 @@ export function vesselFraming() {
       .applyQuaternion(camera.quaternion)
       .addScaledVector(previous, pinned ? scale : compression);
     camera.position.lerp(relative, weight);
-    camera.near = Math.min(camera.near, Math.max(0.00002, previousDistance * compression * 0.003));
+    camera.near = Math.min(camera.near, Math.max(0.00002, modelNear(previousDistance * compression)));
     camera.updateProjectionMatrix();
     return {
       pivot: previous,
