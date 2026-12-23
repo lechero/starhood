@@ -29,6 +29,9 @@ export const pearl = 0xc3cfdd,
   graphite = 0x474f5b,
   iron = 0x2d343e;
 
+// The paint or the glow of one cell of a shell.
+export type Tone = (j: number, i: number) => number;
+
 // Each patch shares normals internally. Separate patches give the edges
 // of the armor, deck and gun housings a hard crease in the same draw.
 export class HullBuilder {
@@ -101,6 +104,53 @@ export class HullBuilder {
     for (const ring of [rings[0], rings.at(-1)!])
       for (let i = 1; i < ring.length - 1; i += 2)
         this.quad(ring[0], ring[i], ring[i + 1], ring[(i + 2) % ring.length], cap, glow);
+  }
+
+  // Vertices that stand at one point of one smooth surface, where the paint
+  // changes or a ring closes to a tip. They take one normal between them, so
+  // the paint has an edge and the shading has none.
+  private welds: number[][] = [];
+
+  // A smooth surface through rings of equal length, painted cell by cell. A
+  // cell lies between ring j and the next, and between point i and the next.
+  // A closed ring joins its last point to its first. Two rings at the same
+  // place leave a crease between them.
+  shell(rings: Vec3[][], paint: number | Tone, o: { open?: boolean; glow?: number | Tone } = {}) {
+    const stride = rings[0].length,
+      cells = o.open ? stride - 1 : stride;
+    const made = new Map<string, number>();
+    const corners = Array.from({ length: rings.length * stride }, (): number[] => []);
+    const vertex = (j: number, i: number, hex: number, glow: number) => {
+      const id = `${j * stride + i}:${hex}:${glow}`;
+      let n = made.get(id);
+      if (n === undefined) {
+        n = this.light.length;
+        this.color.setHex(hex);
+        this.positions.push(...rings[j][i]);
+        this.colors.push(this.color.r, this.color.g, this.color.b);
+        this.light.push(glow);
+        made.set(id, n);
+        corners[j * stride + i].push(n);
+      }
+      return n;
+    };
+    for (let j = 0; j + 1 < rings.length; j++)
+      for (let i = 0; i < cells; i++) {
+        const hex = typeof paint === 'number' ? paint : paint(j, i),
+          glow = typeof o.glow === 'function' ? o.glow(j, i) : (o.glow ?? 0),
+          k = (i + 1) % stride;
+        const a = vertex(j, i, hex, glow),
+          b = vertex(j, k, hex, glow),
+          c = vertex(j + 1, k, hex, glow),
+          d = vertex(j + 1, i, hex, glow);
+        this.indices.push(a, b, c, a, c, d);
+      }
+    rings.forEach((ring, j) => {
+      const all = corners.slice(j * stride, (j + 1) * stride);
+      const tip = ring.every((p) => Math.hypot(p[0] - ring[0][0], p[1] - ring[0][1], p[2] - ring[0][2]) < 1e-6);
+      if (tip) this.welds.push(all.flat());
+      else for (const group of all) if (group.length > 1) this.welds.push(group);
+    });
   }
 
   box(x: number, y: number, z: number, l: number, w: number, h: number, paint: number, glow = 0) {
@@ -204,6 +254,13 @@ export class HullBuilder {
     const cuts = this.cuts;
     geometry.setIndex(cuts ? cuts.original.concat(this.indices.slice(cuts.end)) : this.indices);
     geometry.computeVertexNormals();
+    const shared = geometry.attributes.normal.array;
+    for (const group of this.welds) {
+      const sum = [0, 0, 0];
+      for (const i of group) for (let k = 0; k < 3; k++) sum[k] += shared[i * 3 + k];
+      const length = Math.hypot(...sum) || 1;
+      for (const i of group) for (let k = 0; k < 3; k++) shared[i * 3 + k] = sum[k] / length;
+    }
     if (cuts) {
       const normal = geometry.attributes.normal.array;
       cuts.mix.forEach(([a, b, u], i) => {

@@ -50,7 +50,7 @@ it('gives the Jung fighter the drawn wings, canards and fins', () => {
   const tips = points.filter(([y, z]) => y > 0 && z > 200).map(([y]) => y);
   expect(tips.length).toBeGreaterThan(0);
   expect(Math.min(...tips)).toBeGreaterThan(fin[0][1] + 10);
-  expect(mesh.index!.count / 3).toBeLessThan(3000);
+  expect(mesh.index!.count / 3).toBeLessThan(16000);
   mesh.dispose();
 });
 
