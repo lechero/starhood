@@ -956,10 +956,8 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                     }}
                   >
                     <Glyph name={props.deck.charting() ? 'focus' : 'orbit'} size={16} />
-                    <span>{props.deck.charting() ? 'See ' + selected().name + ' up close' : 'Fleet chart'}</span>
-                    <em>
-                      {props.deck.charting() ? 'Leave the chart' : nextBurn() ? 'Orders in flight' : 'Earth orbit'}
-                    </em>
+                    <span>{props.deck.charting() ? 'See her up close' : 'Fleet chart'}</span>
+                    <em>{props.deck.charting() ? selected().name : nextBurn() ? 'Orders in flight' : 'Earth orbit'}</em>
                   </button>
                   <Show
                     when={log().length}
