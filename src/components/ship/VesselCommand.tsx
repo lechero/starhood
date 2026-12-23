@@ -1,3 +1,4 @@
+import { Title } from '@solidjs/meta';
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { fleetPositions, type Capital } from '~/engine/capitals';
@@ -466,6 +467,8 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       data-authority={selected().authority}
       data-open={!!station() || listing()}
     >
+      {/* The tab names the vessel in hand. */}
+      <Title>{'Vessel · ' + (selected().capital ? selected().name : 'UES Aurora') + ' · Starhood'}</Title>
       <header class="vc-id">
         <div class="vc-kicker">
           <span class="vc-flag">{authorityNames[selected().authority]}</span>
