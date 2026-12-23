@@ -15,6 +15,7 @@ import {
   timeCompression,
   vectorPods,
 } from './flight-physics';
+import { Helm, pilotReserve } from './helm';
 import { metresPerUnit as m } from './profile';
 import { duration, eaglePose, petrelPose, type Craft, type Flight, securedFlights } from './sortie';
 
@@ -34,6 +35,7 @@ type Stage =
   | 'Descent'
   | 'Lift down'
   | 'Under orders'
+  | 'Manual'
   | 'Holding'
   | 'On station'
   | 'Secured';
@@ -56,6 +58,8 @@ export class DeckCraft {
   readonly fighter: boolean;
   readonly trail: Vec3[] = [];
   lost = false;
+  /** Set while the pilot flies her by hand. */
+  helm?: Helm;
   private elapsed = 0;
   private liftTime = 0;
   constructor(
@@ -97,10 +101,43 @@ export class DeckCraft {
   get airborne() {
     return !this.mechanical && this.stage !== 'Secured';
   }
+  /** A fighter flying free of the deck gear can be taken by hand. */
+  get takeable() {
+    return (
+      this.fighter &&
+      !this.lost &&
+      !this.helm &&
+      this.deltaV > pilotReserve(Math.hypot(...this.velocity)) &&
+      ['Clear bow', 'Form up', 'On station', 'Approach'].includes(this.stage)
+    );
+  }
+  /** Hand her to the pilot, on the attitude she holds now. */
+  take() {
+    if (!this.takeable) return false;
+    this.helm = new Helm(this.pose);
+    this.stage = 'Manual';
+    return true;
+  }
+  /** Give her back to the autopilot, which flies to her station or to the lift. */
+  release() {
+    if (!this.helm) return;
+    this.helm = undefined;
+    this.stage = this.outbound ? 'Form up' : 'Approach';
+  }
   get pose() {
     const base = new Maneuver(0, 1, m, ...(this.position.map((x) => x / m) as Vec3));
     [base.vx, base.vy, base.vz] = this.velocity;
     if (!this.mechanical) [base.ax, base.ay, base.az] = this.acceleration;
+    if (this.helm)
+      return {
+        ...base.pose(),
+        ...this.helm.angles(),
+        ...this.helm.plumes(this.acceleration),
+        gear: 0,
+        spread: 1,
+        internal: false,
+        tilt: 0,
+      };
     const docking =
       this.stage === 'Descent' || this.stage === 'Lift off' || this.mechanical || this.stage === 'Secured';
     const p = base.pose(docking ? 0 : 1);
@@ -174,6 +211,13 @@ export class DeckCraft {
       const height = (this.position[2] - this.pad[2]) / (this.gate[2] - this.pad[2]);
       this.phase = 0.63 + 0.09 * (1 - height);
       if (this.flyTo(this.pad, this.fighter ? 12 : 8, field)) this.stage = this.fighter ? 'Lift down' : 'Secured';
+    } else if (this.stage === 'Manual') {
+      // The same split gravity step and the same drive as the autopilot.
+      field.kick(this, zero, dt);
+      const initial = [...this.velocity];
+      this.helm!.fly(this, craftDrive[this.craft].g);
+      for (let i = 0; i < 3; i++) this.acceleration[i] = (this.velocity[i] - initial[i]) / dt;
+      if (this.deltaV <= pilotReserve(Math.hypot(...this.velocity))) this.release();
     } else if (this.stage === 'Lift down') {
       this.phase = Math.min(1, returnLift + (this.liftTime += dt) / 54);
       const p = eaglePose(this.side, !this.second, this.phase, false, this.wing);

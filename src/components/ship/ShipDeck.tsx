@@ -86,6 +86,7 @@ import {
   type Flight,
 } from '~/engine/aurora/sortie';
 import { Sortie } from '~/engine/aurora/live-sortie';
+import { pilotReserve, type Stick } from '~/engine/aurora/helm';
 import { LiveDeck } from './LiveDeck';
 import { reelSeconds, timeCompression } from '~/engine/aurora/flight-physics';
 import type { Shot } from '~/engine/aurora/flight-camera';
@@ -350,6 +351,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     watching();
   let freeButton: HTMLButtonElement | undefined;
   function closeFreeView() {
+    if (flown()) releaseControl();
     encounter.watch(undefined);
     setFreeView(false);
     requestAnimationFrame(() => freeButton?.focus({ preventScroll: true }));
@@ -1072,6 +1074,52 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     canvas.focus({ preventScroll: true });
     wake();
   }
+  // A fighter the player flies by hand, by name. Her helm lives on the craft.
+  const [flown, setFlown] = createSignal<string>();
+  const fighter = (name?: string) =>
+    name ? flights().eagles.live?.members.find((unit) => unit.name === name) : undefined;
+  const canTake = () => !props.admiral && !!fighter(escort())?.takeable;
+  function takeControl(name: string) {
+    const live = flights().eagles.live;
+    const unit = fighter(name);
+    if (!view || props.admiral || !(live instanceof Sortie) || !unit?.take()) return;
+    if (escort() !== name) followCraft(name);
+    // The stick is flown in real time, whatever the reel was running at.
+    setSortieSpeed(1);
+    setFlown(name);
+    // With all four on station the sortie had stopped. Start it again.
+    changeFlight('eagles', live.advance(0));
+    setPanel(false);
+    setOpen(false);
+    setMenuOpen(false);
+    setFreeView(true);
+  }
+  function releaseControl() {
+    fighter(flown())?.release();
+    setFlown(undefined);
+    wake();
+  }
+  // What her instruments show, read on every frame she flies.
+  function telemetry() {
+    const unit = fighter(flown());
+    const speed = unit ? Math.hypot(...unit.velocity) : 0;
+    return {
+      speed,
+      range: unit ? Math.hypot(...unit.position) : 0,
+      load: unit?.load ?? 0,
+      deltaV: unit?.deltaV ?? 0,
+      reserve: pilotReserve(speed),
+    };
+  }
+  function steer(stick: Stick) {
+    const helm = fighter(flown())?.helm;
+    if (helm) helm.stick = stick;
+    wake();
+  }
+  const seat = createMemo(() => {
+    const name = flown();
+    return name ? { name, telemetry, steer, release: releaseControl } : undefined;
+  });
   function complement(craft: Craft) {
     const flight = flights()[craft];
     if (flight.live && flight.shared) return flight.live.members.length + ' out';
@@ -1293,6 +1341,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const petrels = deck?.petrels ?? advance(old.petrels, 'petrels', delta);
     const flying = eagles !== old.eagles || petrels !== old.petrels;
     const fleet = flying ? { eagles, petrels } : old;
+    // The autopilot takes her back on the fuel reserve, and a recall replaces the sortie.
+    const hers = flown();
+    if (hers && !eagles.live?.members.find((unit) => unit.name === hers)?.helm) setFlown(undefined);
     if (flying) {
       setFlights(fleet);
       if (
@@ -2360,6 +2411,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           rate={flightRate()}
           setRate={setSortieSpeed}
           follow={followCraft}
+          pilot={props.admiral ? undefined : takeControl}
           change={changeFlight}
           dispatch={dispatch}
           departing={recoveryTarget()}
@@ -2706,6 +2758,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           mount={(surface) => view!.inspectShip(surface, encounter.watch)}
           close={closeFreeView}
           battle={engaged() ? encounter : undefined}
+          pilot={seat()}
+          take={canTake() ? () => takeControl(escort()!) : undefined}
         />
       </Show>
       <div class="sd-window" ref={(el) => (frame = el)}>
