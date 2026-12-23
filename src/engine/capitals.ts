@@ -4,7 +4,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { TAU } from '../lib/astro/constants';
 import type { DeckStatus, Port } from './ship-ports';
 import { canonFleet, type CanonHull } from './canon-fleet';
-import { jungFighter } from './canon-craft';
+import { jungFighter, seiiki } from './canon-craft';
 
 export const details = ['Hull', 'Battery', 'Bays', 'Scale'] as const;
 // Starhood reconstructs the mobile base before its jump systems were salvaged.
@@ -14,10 +14,14 @@ export const modelMetres = { vigil: 720, wayfarer: 630, falcon: 39, karuzara: 60
 export type FieldTest = 'idle' | 'linked' | 'isolated';
 export type Detail = (typeof details)[number] | 'Section' | 'Weapons';
 export type Fighter = Wing | 'falcon' | 'jung';
-export type Hull = 'ton-emora' | 'vigil' | 'wayfarer' | 'karuzara' | CanonHull | Fighter;
+// Every small craft shown in the hangar. The yacht carries no guns and fits
+// no wing, so she is not a fighter.
+export type Craft = Fighter | 'seiiki';
+export type Hull = 'ton-emora' | 'vigil' | 'wayfarer' | 'karuzara' | CanonHull | Craft;
 export const isCanon = (h: Hull): h is CanonHull => h in canonFleet;
 export const isFighter = (h: Hull): h is Fighter =>
   h === 'eagle' || h === 'corinari' || h === 'takaran' || h === 'falcon' || h === 'jung';
+export const isCraft = (h: Hull): h is Craft => h === 'seiiki' || isFighter(h);
 export const wingName: Record<Wing, string> = { eagle: 'Eagle', corinari: 'Corinari', takaran: 'Takaran' };
 export type Capital = {
   id: string;
@@ -210,6 +214,19 @@ export const fighters: Capital[] = [
     role: 'A long gun block ahead of a single seat. Gull wings, canards and twin canted fins trail three boxed drives.',
     color: 0xff7a52,
     span: jungFighter.metres,
+  },
+];
+export const craft: Capital[] = [
+  ...fighters,
+  {
+    ...hangar,
+    hull: 'seiiki',
+    name: 'Seiiki',
+    faction: 'Independent',
+    kind: 'Yacht',
+    role: 'Captain Navarro’s yacht Mirai, flown as the Seiiki by Connor Tuplo. A blunt lifting body with a pod on her roof and a drum on each drooping wing.',
+    color: 0x9dbdd2,
+    span: seiiki.metres,
   },
 ];
 export const fleetKey = (ship: Capital) => 'fleet/' + ship.hull;

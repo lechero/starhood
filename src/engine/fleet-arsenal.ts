@@ -2,9 +2,9 @@ import type { Vec3 } from '../lib/astro/kepler';
 import type { Fighter, Hull } from './capitals';
 import { TAU } from '../lib/astro/constants';
 
-// The base has no range, and the scouts fly unarmed.
-export type ArmedHull = Exclude<Hull, 'karuzara' | 'scout'>;
-export const isArmed = (h: Hull): h is ArmedHull => h !== 'karuzara' && h !== 'scout';
+// The base has no range, and the scouts and the yacht fly unarmed.
+export type ArmedHull = Exclude<Hull, 'karuzara' | 'scout' | 'seiiki'>;
+export const isArmed = (h: Hull): h is ArmedHull => h !== 'karuzara' && h !== 'scout' && h !== 'seiiki';
 export type Bolt = 'rail' | 'plasma' | 'pulse';
 export const armCount = 8;
 const flanks = [-1, 1];
