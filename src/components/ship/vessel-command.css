@@ -73,6 +73,19 @@
 .vc-stations svg {color:var(--cyan);}
 .vc-stations button:not([data-ready]) svg {color:inherit;}
 
+/* What another hull just did. Each line leads to her Helm. */
+.vc-notices {flex:none;display:grid;gap:4px;}
+.vc-notices:empty {display:none;}
+.sd .vc-notices button {
+  display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:5px 9px 5px 11px;
+  border:1px solid #2f6f62;border-left:2px solid var(--green);border-radius:0 9px 9px 0;
+  background:#0a2420f2;color:#dff8ee;font:500 12.5px var(--font-sans);text-align:left;
+  animation:vc-notice .28s ease-out;
+}
+.vc-notices span {flex:1;min-width:0;}
+.vc-notices svg {flex:none;color:var(--green);}
+@keyframes vc-notice {from {opacity:0;transform:translateY(-4px);}}
+@media (prefers-reduced-motion:reduce) {.sd .vc-notices button {animation:none;}}
 .vc-sheet {
   flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
   padding:7px;border:1px solid #395c74;border-radius:12px;

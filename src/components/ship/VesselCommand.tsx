@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { fleetPositions, type Capital } from '~/engine/capitals';
 import type { DeckStatus } from '~/engine/ship-ports';
@@ -93,6 +93,11 @@ const metres = (kmPerSecond: number) =>
 const g0 = 0.00980665;
 
 type Draft = { kind: Order['kind']; altitude?: number; target?: string };
+// A burn made or an order completed by a hull the captain is not looking at.
+type Notice = { id: number; hull: string; text: string };
+// Seconds a notice stays up, and how many the column shows at once.
+const noticeTime = 14;
+const noticeRoom = 3;
 // Paces the clock takes on its way to a burn, in seconds of flight per second.
 const paces = [60, 600, 3600, 18000];
 
@@ -134,6 +139,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     return () => {
       stop();
       window.removeEventListener('keydown', key, true);
+      for (const timer of fading) clearTimeout(timer);
       if (!run) return;
       // Leaving mid-run must not leave the flight racing in the save.
       clearInterval(run.timer);
@@ -313,6 +319,66 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     setStation('helm');
   }
   const log = createMemo(() => (version(), book.log(now())));
+  // The next burn any vessel has to make.
+  const nextBurn = createMemo(() => {
+    version();
+    const time = now();
+    return book
+      .all()
+      .map((order) => ({ hull: order.hull, time: time < order.depart ? order.depart : order.arrive }))
+      .filter((burn) => burn.time > time)
+      .sort((a, b) => a.time - b.time)[0];
+  });
+
+  // Every standing order as "hull:issued:phase". It changes only when a hull
+  // makes a burn or gets new orders, so the effect below runs only then.
+  const phases = createMemo(
+    () => (version(), book.all().map((order) => [order.hull, order.issued, book.phase(order.hull, now())].join(':')).join('|')),
+  );
+  const [notices, setNotices] = createSignal<Notice[]>([]);
+  const known = new Map<string, string>();
+  const fading = new Set<ReturnType<typeof setTimeout>>();
+  let primed = false;
+  let noticeCount = 0;
+  const dismiss = (id: number) => setNotices((list) => list.filter((notice) => notice.id !== id));
+  // The ring's two lengths as plain numbers, so the effect does not wake each frame.
+  const ringKm = createMemo(() => ring().radius);
+  const hostKm = createMemo(() => ring().host.radiusKm);
+  createEffect(
+    () => ({ key: phases(), watched: selected().id, ringKm: ringKm(), hostKm: hostKm() }),
+    ({ key, watched, ringKm, hostKm }) => {
+      const fresh: Notice[] = [];
+      const current = new Map(key ? key.split('|').map((item) => [item.split(':')[0], item] as const) : []);
+      for (const [hull, state] of current) {
+        const before = known.get(hull);
+        const [, issued, phase] = state.split(':');
+        // Report what happened to an order the column already knew, on a hull
+        // whose own header is not on screen to say so.
+        if (!primed || hull === watched || !before || before === state || before.split(':')[1] !== issued) continue;
+        const order = book.standing(hull);
+        if (!order || phase === 'waiting') continue;
+        const text =
+          phase === 'transfer'
+            ? ' made her first burn'
+            : order.order.kind === 'orbit'
+              ? ' holds ' + km(order.order.radius * ringKm - hostKm) + ' km'
+              : ' is in company with ' + named(order.order.target);
+        fresh.push({ id: ++noticeCount, hull, text: named(hull) + text });
+      }
+      known.clear();
+      for (const [hull, state] of current) known.set(hull, state);
+      primed = true;
+      // Her own header speaks for the hull on screen.
+      setNotices((list) => [...list.filter((notice) => notice.hull !== watched), ...fresh].slice(-noticeRoom));
+      for (const { id } of fresh) {
+        const timer = setTimeout(() => {
+          fading.delete(timer);
+          dismiss(id);
+        }, noticeTime * 1000);
+        fading.add(timer);
+      }
+    },
+  );
   const outcome = (entry: Logged) =>
     entry.state === 'waiting'
       ? 'Burn in ' + span(entry.depart - now())
@@ -477,6 +543,23 @@ export function VesselCommand(props: { deck: VesselDeck }) {
         </For>
       </nav>
 
+      <div class="vc-notices" role="status" aria-live="polite">
+        <For each={notices()}>
+          {(notice) => (
+            <button
+              title={'Open ' + named(notice.hull) + '’s Helm'}
+              onClick={() => {
+                dismiss(notice.id);
+                attend(notice.hull);
+              }}
+            >
+              <span>{notice.text}</span>
+              <Glyph name="right" size={14} />
+            </button>
+          )}
+        </For>
+      </div>
+
       <Show when={listing()}>
         <div class="vc-sheet">
           <div class="vc-kinds" role="tablist" aria-label="Fleet">
@@ -497,6 +580,21 @@ export function VesselCommand(props: { deck: VesselDeck }) {
             when={tab() === 'vessels'}
             fallback={
               <div class="vc-log" role="list" aria-label="Orders given this flight">
+                <Show when={nextBurn()}>
+                  {(next) => (
+                    <button
+                      class="vc-order"
+                      aria-pressed={running() ? 'true' : 'false'}
+                      disabled={!!blocked()}
+                      title={blocked() ?? 'The whole fleet shares this clock'}
+                      onClick={() => (running() ? endRun() : runTo(next().hull, next().time))}
+                    >
+                      <Glyph name="clockwise" size={16} />
+                      <span>{running() ? 'Stop the clock run' : 'Run to ' + named(next().hull) + '’s burn'}</span>
+                      <em>{running() ? rateLabel(s().rate) : 'in ' + span(next().time - now())}</em>
+                    </button>
+                  )}
+                </Show>
                 <Show
                   when={log().length}
                   fallback={<p class="vc-closed">No orders yet. Pick a vessel under your flag and open Helm.</p>}
