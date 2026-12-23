@@ -4,6 +4,7 @@ import { formatNumber } from '../lib/astro/format';
 import { PD_RANGE } from '../lib/flight/defense';
 import { add, battleProjection, origin, type Blip, type BattlePicture, type ViewAngle } from './battle-map';
 import type { MapHit } from './ship-rendezvous';
+import { labelSlots } from './label-slots';
 
 export const ink = {
   flag: '#90f7ff',
@@ -172,6 +173,8 @@ function symbol(ctx: Brush, p: Point, kind: Blip['kind'], angle: number, color: 
   if (kind === 'enemy' || kind === 'freight') ctx.fillRect(-2, -2, 4, 4);
   ctx.restore();
 }
+
+const battleSlots = labelSlots<[number, number]>();
 
 export function paintBattle(
   ctx: Brush,
@@ -346,6 +349,19 @@ export function paintBattle(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = compact ? 'bold 10px monospace' : 'bold 12px monospace';
+  const place = battleSlots(ctx);
+  const offsets: [number, number][] = [
+    [1, -1],
+    [-1, -1],
+    [1, 1],
+    [-1, 1],
+    [0, -1],
+    [0, 1],
+    [1, -2],
+    [-1, 2],
+    [1, 2],
+    [-1, -2],
+  ];
   for (const m of marks) {
     const { c, p, color, chosen, locked } = m;
     if (!chosen && !locked && (!layers.labels || (c.kind === 'station' && (compact || view.zoom < 1.6)))) continue;
@@ -353,22 +369,11 @@ export function paintBattle(
     const text = (locked ? '◎ ' : '') + c.name + (chosen && !compact ? '   Z ' + signed(c.position[2]) : '');
     const bw = ctx.measureText(text).width + 14,
       bh = compact ? 18 : 22;
-    for (const [dx, dy] of [
-      [1, -1],
-      [-1, -1],
-      [1, 1],
-      [-1, 1],
-      [0, -1],
-      [0, 1],
-      [1, -2],
-      [-1, 2],
-      [1, 2],
-      [-1, -2],
-    ]) {
+    place(c.id, offsets, ([dx, dy]) => {
       const x = p.x + dx * (17 + bw / 2),
         y = p.y + dy * (bh + 5);
-      if (x < bw / 2 + 4 || x > w - bw / 2 - 4 || y < bh / 2 + 3 || y > h - bh / 2 - 3) continue;
-      if (collides(x, y, bw, bh)) continue;
+      if (x < bw / 2 + 4 || x > w - bw / 2 - 4 || y < bh / 2 + 3 || y > h - bh / 2 - 3) return false;
+      if (collides(x, y, bw, bh)) return false;
       ctx.strokeStyle = color + '85';
       ctx.lineWidth = 1;
       line(ctx, { x: p.x + dx * 8, y: p.y + Math.sign(dy) * 9 }, { x: x - (dx * bw) / 2, y });
@@ -382,8 +387,8 @@ export function paintBattle(
       const box = { x, y, w: bw, h: bh, id: c.id };
       hits.push(box);
       occupied.push(box);
-      break;
-    }
+      return true;
+    });
   }
   // Orientation key stays tied to the same basis as the projected grid.
   const anchor = { x: 34, y: h - 30 };

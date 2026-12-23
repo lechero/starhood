@@ -2,6 +2,7 @@ import { AU_KM, TAU } from '../lib/astro/constants';
 import { formatDistance } from '../lib/astro/format';
 import { MISSILE_RANGE } from '../lib/flight/missile';
 import { subtract } from '../lib/flight/propagator';
+import { labelSlots } from './label-slots';
 import type { DeckStatus } from './ship-ports';
 import { canPlotContact, type MapHit } from './ship-rendezvous';
 import { nearestStations, type ScopeInk } from './ship-tactical';
@@ -68,6 +69,25 @@ type Point = { x: number; y: number };
 const ice = '#80eaff',
   gold = '#ffc584',
   mint = '#7affcc';
+
+type TrackSlot = [angle: number, extra: number];
+const trackSlots = labelSlots<TrackSlot>();
+const bearingSlots = labelSlots<[number, number]>();
+
+function* trackChoices(angle: number, last?: TrackSlot): Generator<TrackSlot> {
+  // When a marker moves under a label, first try a small step around it.
+  if (last)
+    for (const step of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6])
+      yield [last[0] + (step * Math.PI) / 36, last[1]];
+  // Longer leaders can clear a panel or another callsign at the screen edge.
+  for (const extra of [0, 40, 80])
+    for (const step of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6]) yield [angle + (step * Math.PI) / 6, extra];
+}
+
+function* bearingChoices(side: number): Generator<[number, number]> {
+  for (const row of [0, 1, -1, 2, -2, 3, -3])
+    for (const scale of [1.19, 1.36, 1.52, 1.75, 2]) yield [scale, side * row];
+}
 
 export function drawProximity(
   ctx: CanvasRenderingContext2D,
@@ -186,6 +206,7 @@ export function drawProximity(
     !busy.some((p) => Math.abs(p.x - b.x) < (p.w + b.w) / 2 + 5 && Math.abs(p.y - b.y) < (p.h + b.h) / 2 + 5);
   // The anchors are the projected 3D meshes, including the station arm.
   // Place the leader ends in free space around the moving formation.
+  const placeTrack = trackSlots(ctx);
   const callouts: { box: MapHit; title: string; distance: string; color: string }[] = [];
   for (const mark of tracks) {
     const { x, y, name, distance, station } = mark;
@@ -202,48 +223,44 @@ export function drawProximity(
     if (!labels) continue;
     const title = compact ? name.replace('Eagle Alpha ', 'Eagle A').replace('Eagle Bravo ', 'Eagle B') : name;
     const width = Math.max(title.length, distance.length) * 7 + 12;
-    const angle = Math.atan2(y, x);
-    for (const delta of [0, 0.44, -0.44, 0.88, -0.88, 1.32, -1.32, 1.76, -1.76]) {
-      const a = angle + delta;
-      const xLimit = w / 2 - width / 2 - 7;
-      const d = Math.max(Math.hypot(x, y) + 42, r * 0.63) + 32;
+    // At the camera pivot even subpixel noise can reverse atan2. Start
+    // above-right there, then keep the leader direction relative to the mesh.
+    const radial = Math.hypot(x, y);
+    const angle = radial < 12 ? -Math.PI / 4 : Math.atan2(y, x);
+    const xLimit = w / 2 - width / 2 - 7;
+    const choices = (last?: TrackSlot) => trackChoices(angle, last);
+    placeTrack(mark.id ?? name, choices, ([a, extra]) => {
+      const d = Math.max(74, r * 0.63 + 32 - radial) + extra;
       const box = {
         id: name,
-        x: Math.max(-xLimit, Math.min(xLimit, Math.cos(a) * d)),
-        y: Math.sin(a) * d,
+        x: Math.max(-xLimit, Math.min(xLimit, x + Math.cos(a) * d)),
+        y: y + Math.sin(a) * d,
         w: width,
         h: 32,
       };
-      if (!legal(box)) continue;
+      if (!legal(box)) return false;
       if (mark.id) hits.push({ ...box, id: mark.id });
       busy.push(box);
       const dir = Math.atan2(box.y - y, box.x - x);
       line({ x: x + Math.cos(dir) * size, y: y + Math.sin(dir) * size }, box, color + '93');
       callouts.push({ box, title, distance, color });
-      break;
-    }
+      return true;
+    });
   }
+  const placeBearing = bearingSlots(ctx);
   function place(id: string, yaw: number, width: number, height: number) {
     // At the horizon the ring collapses into a line. Keep the true
     // anchors on it and use leader lines to separate the text.
     const mark = point(yaw);
-    for (const offset of [0, 1, -1, 2, -2, 3, -3]) {
-      for (const scale of [1.19, 1.36, 1.52, 1.75, 2]) {
-        const { x, y } = point(yaw, scale * r);
-        const limit = w / 2 - 9 - width / 2;
-        const b = {
-          id,
-          x: Math.max(-limit, Math.min(limit, x)),
-          y: y + offset * (height + 8) * (mark.y < 0 ? -1 : 1),
-          w: width,
-          h: height,
-        };
-        if (legal(b)) {
-          busy.push(b);
-          return b;
-        }
-      }
-    }
+    const limit = w / 2 - 9 - width / 2;
+    return placeBearing(id, bearingChoices(mark.y < 0 ? -1 : 1), ([scale, row]) => {
+      const x = Math.max(-limit, Math.min(limit, mark.x * scale));
+      const y = mark.y * scale + row * (height + 8);
+      const box = { id, x, y, w: width, h: height };
+      if (!legal(box)) return;
+      busy.push(box);
+      return box;
+    });
   }
   const captions: { label: MapHit; name: string; tint: string; details: boolean; target: boolean; range: number }[] =
     [];

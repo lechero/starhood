@@ -4,7 +4,7 @@ import { subtract } from '../lib/flight/propagator';
 
 // Negative keys are public H numbers. No patrol IDs enter the scene.
 export class OrbitLabels {
-  private readonly tags = new Map<number, HTMLButtonElement>();
+  private readonly tags = new Map<number, { button: HTMLButtonElement; offset: number }>();
   private readonly occupied: [number, number][] = [];
   private readonly visible = new Set<number>();
   private readonly p = new Vector3();
@@ -17,10 +17,10 @@ export class OrbitLabels {
     this.occupied.length = 0;
   }
   finish() {
-    for (const [id, tag] of this.tags) tag.hidden = !this.visible.has(id);
+    for (const [id, tag] of this.tags) tag.button.hidden = !this.visible.has(id);
   }
   clear() {
-    for (const tag of this.tags.values()) tag.remove();
+    for (const tag of this.tags.values()) tag.button.remove();
     this.tags.clear();
   }
   place(
@@ -44,6 +44,8 @@ export class OrbitLabels {
     if (px < 32 || px > w - 32 || py < 65 || py > h - 50) return;
     if ((py < 200 && px < 248) || (py < 155 && px > w - 244)) return;
     const offsets = [32, -34, 61, -63, 91, -93];
+    const previous = this.tags.get(id);
+    if (previous && !previous.button.hidden) offsets.unshift(previous.offset);
     const off = offsets.find(
       (d) =>
         py + d > 68 &&
@@ -53,7 +55,7 @@ export class OrbitLabels {
     if (off === undefined) return;
     this.visible.add(id);
     this.occupied.push([px, py + off]);
-    let tag = this.tags.get(id);
+    let tag = previous?.button;
     if (!tag) {
       tag = document.createElement('button');
       tag.type = 'button';
@@ -61,8 +63,9 @@ export class OrbitLabels {
       tag.addEventListener('pointerdown', (e) => e.stopPropagation());
       tag.addEventListener('click', () => this.pick(id));
       this.host.append(tag);
-      this.tags.set(id, tag);
+      this.tags.set(id, { button: tag, offset: off });
     }
+    if (previous) previous.offset = off;
     if (tag.textContent !== name) {
       tag.textContent = name;
       tag.setAttribute('aria-label', (id > 0 ? 'Command ' : 'Lock ') + name);

@@ -615,19 +615,24 @@ export function shipView(
 
   const navPoint = new Vector3();
   const anchor = new Vector3();
-  function closeContacts(s: DeckStatus) {
+  function closeContacts(s: DeckStatus, followed?: string) {
     const tracks: ProximityMark[] = [];
-    const screen = (position: Vector3) => {
+    const project = (position: Vector3, mark: Omit<ProximityMark, 'x' | 'y'>) => {
       position.project(camera);
-      return {
+      // Objects behind the camera would project to mirrored screen positions.
+      if (!(position.z > -1 && position.z < 1)) return;
+      const track = {
+        ...mark,
         x: ((1 + position.x) * canvas.clientWidth - scope.clientWidth) / 2 - frame.offsetLeft - scope.offsetLeft,
         y: ((1 - position.y) * canvas.clientHeight - scope.clientHeight) / 2 - frame.offsetTop - scope.offsetTop,
       };
+      // Reserve the followed craft's callout before placing the rest of the wing.
+      if (mark.name === followed) tracks.unshift(track);
+      else tracks.push(track);
     };
     if (s.local && station.mesh.visible) {
       const { range, port } = s.local;
-      tracks.push({
-        ...screen(anchor.copy(station.mesh.position)),
+      project(anchor.copy(station.mesh.position), {
         name: port.name,
         station: true,
         distance: range === 0 ? 'Docked' : range < 1 ? Math.round(range * 1000) + ' m' : range.toFixed(2) + ' km',
@@ -637,8 +642,7 @@ export function shipView(
       if (!root.visible) return;
       // Flight-deck poses are local to the hull, in Aurora model units.
       anchor.copy(root.position).applyMatrix4(ship.matrixWorld);
-      tracks.push({
-        ...screen(anchor),
+      project(anchor, {
         id: admiral ? 'craft/' + root.name : undefined,
         name: root.name,
         station: false,
@@ -1843,7 +1847,7 @@ export function shipView(
             polar,
             overlays,
             next === 'ship' || labels,
-            tacticalInk && !observer ? closeContacts(s) : [],
+            tacticalInk && !observer ? closeContacts(s, aircraft?.root.name) : [],
             !!vectors,
             ink,
           );

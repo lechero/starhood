@@ -1,4 +1,5 @@
 import { chartViewport, orbitRadius, type ChartFocus } from './chart-viewport';
+import { labelSlots } from './label-slots';
 import { fleetPositions, fleetKey, fleetFor } from './capitals';
 import { fromBasis } from '../lib/astro/frames';
 import { AU_KM, TAU } from '../lib/astro/constants';
@@ -199,6 +200,8 @@ function satellitePath(moon: LocalFrame['moons'][number], jd: number) {
   return points;
 }
 
+const localAngles = labelSlots<number>();
+
 export function drawLocal(
   ctx: CanvasRenderingContext2D,
   frame: LocalFrame,
@@ -244,17 +247,20 @@ export function drawLocal(
   ctx.font = (small ? '10' : '12') + 'px ui-monospace,monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  function label(p: Point, text: string, color: string, gap: number) {
+  const place = localAngles(ctx);
+  function label(p: Point, text: string, color: string, gap: number, key = text) {
     const w = ctx.measureText(text).width + 10,
       h = small ? 15 : 19;
     const clamp = (n: number, bound: number) => Math.max(-bound, Math.min(bound, n));
-    const outward = Math.atan2(p.y, p.x);
-    for (const a of [outward, -Math.PI / 2, Math.PI / 2, 0, Math.PI, 0.75 * Math.PI, -0.25 * Math.PI]) {
+    const outward = Math.hypot(p.x, p.y) < 1 ? -Math.PI / 2 : Math.atan2(p.y, p.x);
+    const angles = [outward, -Math.PI / 2, Math.PI / 2, 0, Math.PI, 0.75 * Math.PI, -0.25 * Math.PI];
+    place(key, angles, (a) => {
       const x = viewport.x + clamp(p.x - viewport.x + Math.cos(a) * (gap + w / 2), width / 2 - w / 2 - 2);
       const y = viewport.y + clamp(p.y - viewport.y + Math.sin(a) * (gap + h / 2), height / 2 - h / 2 - 2);
       // Clamping an edge label can push it back over the body it identifies.
-      if (Math.abs(x - p.x) < w / 2 + gap * 0.65 && Math.abs(y - p.y) < h / 2 + gap * 0.65) continue;
-      if (labels.some((o) => Math.abs(x - o.x) < (w + o.w) / 2 + 1 && Math.abs(y - o.y) < (h + o.h) / 2 + 1)) continue;
+      if (Math.abs(x - p.x) < w / 2 + gap * 0.65 && Math.abs(y - p.y) < h / 2 + gap * 0.65) return false;
+      if (labels.some((o) => Math.abs(x - o.x) < (w + o.w) / 2 + 1 && Math.abs(y - o.y) < (h + o.h) / 2 + 1))
+        return false;
       labels.push({ x, y, w, h });
       ctx.fillStyle = '#041120eb';
       ctx.beginPath();
@@ -262,8 +268,8 @@ export function drawLocal(
       ctx.fill();
       ctx.fillStyle = color;
       ctx.fillText(text, x, y);
-      return;
-    }
+      return true;
+    });
   }
   function markFleet() {
     // Shared names stay legible while either layer fades. The short
@@ -608,7 +614,7 @@ export function drawLocal(
     const title = body.body.name;
     const gap = body.size + 6;
     if (!small && (target || body === neighbour))
-      label(point, title + ' · ' + formatDistance(body.km / AU_KM), color, gap);
+      label(point, title + ' · ' + formatDistance(body.km / AU_KM), color, gap, title);
     if (labels.length === before) label(point, title, color, gap);
     const key = selectable ? body.body.id : 'host/' + body.body.id;
     hits.push({ id: key, ...point, w: 30, h: 30 });
@@ -642,7 +648,7 @@ export function drawLocal(
       : ship.outside
         ? 'AURORA · ' + formatDistance(norm(subtract(s.state.position, ring.position)) / AU_KM)
         : 'AURORA';
-  label(ship, frame.view.follow?.name ?? tag, cyan, size * 0.68 + 2);
+  label(ship, frame.view.follow?.name ?? tag, cyan, size * 0.68 + 2, frame.view.follow?.name ?? 'aurora');
   ctx.restore();
   return hits;
 }

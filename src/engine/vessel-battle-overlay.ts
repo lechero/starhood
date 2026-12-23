@@ -1,4 +1,5 @@
 import { Vector3, type PerspectiveCamera, type Group } from 'three';
+import { labelSlots } from './label-slots';
 import type { MapHit } from './ship-rendezvous';
 import type { Vec3 } from '../lib/astro/kepler';
 import { isRound, type Unit } from './vessel-battle';
@@ -9,6 +10,8 @@ type BattleHit = { id: number; x: number; y: number; w: number; h: number };
 const cyan = '#74eaff',
   red = '#ff897c',
   gold = '#ffd282';
+const battleSlots = labelSlots<number>();
+const insetSlots = labelSlots<number>();
 
 // Project the data from the same world camera as the meshes. Marker centres
 // and their decluttered labels are both pickable, even for subpixel fighters.
@@ -168,6 +171,7 @@ export function drawContacts(
   const priority = (u: Unit) => (u === focus ? 0 : u.id === game.lock ? 1 : u.kind === 'Ship' ? 2 : isRound(u) ? 3 : 4);
   const ordered = [...game.units].sort((a, b) => priority(a) - priority(b));
   const labels: BattleHit[] = [];
+  const place = (compact ? insetSlots : battleSlots)(ctx);
   const centers: BattleHit[] = [];
   const top = 6,
     bottom = h - 6;
@@ -241,7 +245,8 @@ export function drawContacts(
     const gap = Math.max(box.w / 2 + 3, Math.min(size(unit.position, unit.length) / 2 + 4, overview >= 0.52 ? 90 : 56));
     const x = box.x + box.w / 2,
       y = box.y + box.h / 2;
-    for (const [dx, dy] of [
+    // Keep the side, but recalculate its clearance as the hull grows.
+    const offsets = [
       [gap, -10],
       [-gap - width, -10],
       [-width / 2, -gap - 20],
@@ -256,7 +261,9 @@ export function drawContacts(
             [-width / 2, -gap - 40],
           ]
         : []),
-    ]) {
+    ];
+    place(unit.id, offsets.keys(), (index) => {
+      const [dx, dy] = offsets[index];
       const label = { id: box.id, x: Math.round(x + dx), y: Math.round(y + dy), w: width, h: 20 };
       if (
         label.x < 5 ||
@@ -266,7 +273,7 @@ export function drawContacts(
         centers.some((b) => overlap(label, b)) ||
         labels.some((b) => overlap(label, b))
       )
-        continue;
+        return false;
       labels.push(label);
       if (compact) {
         ctx.beginPath();
@@ -285,8 +292,8 @@ export function drawContacts(
       if (!compact && !isRound(unit)) {
         ctx.fillRect(label.x + 4, label.y + 19, ((width - 8) * unit.hp) / unit.maxHp, 2);
       }
-      break;
-    }
+      return true;
+    });
   }
   ctx.restore();
   return [...labels, ...hits].map((hit) => ({

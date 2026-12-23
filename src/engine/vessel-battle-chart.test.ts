@@ -4,6 +4,7 @@ import { mapHit } from './ship-rendezvous';
 import { hullPose, shipOrbit } from './ship-transit';
 import { VesselBattle } from './vessel-battle';
 import { battlePlacement, chartProjection, drawBattleChart } from './vessel-battle-chart';
+import { drawContacts } from './vessel-battle-overlay';
 
 it('keeps the battle at the ship fix and the track selector inside the chart', () => {
   for (const [width, height] of [
@@ -85,6 +86,34 @@ function ink() {
     measureText: (s: string) => ({ width: s.length * 6 }),
   } as unknown as CanvasRenderingContext2D;
 }
+
+it.each([true, false])('keeps a battle contact on its free side as the camera zooms (compact=%s)', (compact) => {
+  const ctx = ink();
+  const game = new VesselBattle();
+  const focus = game.units.find((unit) => unit.kind === 'Fighter')!;
+  const id = 'battle/' + focus.id;
+  const draw = (x: number, pixels: number) => {
+    const hits = drawContacts(ctx, { game, focus }, {
+      left: 0,
+      top: 0,
+      w: 360,
+      h: 180,
+      tracks: false,
+      overview: 0,
+      compact,
+      project: (p) => ({ x, y: 90, visible: p === focus.position }),
+      size: () => pixels,
+    });
+    const label = hits.find((hit) => hit.id === id && hit.h === 20)!;
+    expect(mapHit(hits, label.x, label.y)?.id).toBe(id);
+    return label.x + label.w / 2 - x;
+  };
+  const nearEdge = draw(330, 12);
+  expect(nearEdge).toBeLessThan(0);
+  expect(draw(180, 12)).toBe(nearEdge);
+  expect(draw(180, 60)).toBeLessThan(nearEdge);
+  expect(draw(22, 12)).toBeGreaterThan(0);
+});
 
 it('picks the current ship, fighter and ordnance symbols at chart coordinates and drops expired missiles', () => {
   const game = new VesselBattle();
