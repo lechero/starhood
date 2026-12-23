@@ -1,4 +1,5 @@
 import { chartViewport, orbitRadius, type ChartFocus } from './chart-viewport';
+import { labelSlots } from './label-slots';
 import { sol } from '../data/sol';
 import { AU_KM, TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
@@ -225,6 +226,8 @@ function route(ctx: CanvasRenderingContext2D, frame: SolarFrame, s: ShipStatus) 
   return frame.project(end);
 }
 
+const solarSlots = labelSlots<[number, number]>();
+
 export function drawSolar(
   ctx: CanvasRenderingContext2D,
   frame: SolarFrame,
@@ -288,13 +291,14 @@ export function drawSolar(
 
   const halfW = ctx.canvas.clientWidth / 2,
     halfH = ctx.canvas.clientHeight / 2;
+  const place = solarSlots(ctx);
   const label = (p: Point, offset: number, name: string, color: string, detail = '', id = '') => {
     const font = (small ? 10 : 12) + 'px "Geist Mono Variable",monospace';
     ctx.font = font;
     const w = Math.max(ctx.measureText(name).width, ctx.measureText(detail).width) + 10;
     const h = detail ? 33 : 18;
     const side = p.x < 0 ? -1 : 1;
-    for (const [dx, dy] of [
+    const offsets: [number, number][] = [
       [side, -1],
       [side, 1],
       [-side, -1],
@@ -303,15 +307,17 @@ export function drawSolar(
       [0, -1],
       [side, 0],
       [-side, 0],
-    ]) {
+    ];
+    return place(id || name, offsets, ([dx, dy]) => {
       const x = p.x + dx * (offset + w / 2 + 5),
         y = p.y + dy * (offset + h / 2);
       if (
         Math.abs(x - frame.view.centre.x) + w / 2 > halfW - 2 ||
         Math.abs(y - frame.view.centre.y) + h / 2 > halfH - 2
       )
-        continue;
-      if (blocked.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 + 2 && Math.abs(b.y - y) < (b.h + h) / 2 + 2)) continue;
+        return false;
+      if (blocked.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 + 2 && Math.abs(b.y - y) < (b.h + h) / 2 + 2))
+        return false;
       const rect = { x, y, w, h };
       blocked.push(rect);
       if (id) hits.push({ ...rect, id });
@@ -335,8 +341,7 @@ export function drawSolar(
         ctx.fillText(detail, x, y + 8);
       }
       return true;
-    }
-    return false;
+    });
   };
   if ((ship.x !== fix.x || ship.y !== fix.y) && !frame.outside) {
     ctx.beginPath();

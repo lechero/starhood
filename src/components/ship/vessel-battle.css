@@ -119,6 +119,7 @@
 .vb-heat i {display:inline-block;vertical-align:middle;width:44px;height:5px;margin-right:7px;border-radius:2px;background:#a0cee53b;overflow:hidden}
 .vb-heat em {display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ff8a3c,#ffd27a,#fff4d6)}
 .vb-pursuit {display:flex;align-items:center;gap:6px;color:#ffcb86;font:500 12px var(--font-mono);white-space:nowrap}
+.vb-info .vb-recall {position:absolute;left:5px;bottom:calc(100% + 6px);min-height:30px;font-size:12px;padding:4px 10px;color:#ffda99;background:#312a25;border:1px solid #ffca753d}
 .vb-info .vb-watch {margin-left:auto;background:#143850ed;color:var(--cyan);border:1px solid var(--stroke)}
 .vb-command {padding:7px;gap:6px}
 .vb-command button {min-height:47px;flex:1;background:#12243a;}
@@ -132,7 +133,7 @@
 .vb-target em {font-size:11px}
 .sd .vb .vb-drawer {z-index:3;top:calc(var(--battle-top) + 48px);right:max(var(--battle-edge),50% - 427px);width:min(343px,100% - var(--battle-edge)*2);max-height:calc(100% - var(--battle-top) - 65px);display:flex;flex-direction:column;padding:10px;background:#06111ff7}
 .vb-drawer header {justify-content:space-between;padding-left:7px}
-.vb-drawer .vb-buttons {margin:5px 0;background:#0e1e2d;border-radius:7px}
+.vb-drawer .vb-buttons {flex-wrap:wrap;margin:5px 0;background:#0e1e2d;border-radius:7px}
 .vb-drawer .vb-buttons button {flex:1;font-size:12px;padding:4px}
 .vb-rows {overflow:auto;overscroll-behavior:contain}
 .vb-rows button {width:100%;justify-content:start;gap:12px;text-align:left;min-height:51px;border-bottom:1px solid #759eca23}

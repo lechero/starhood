@@ -52,3 +52,25 @@ it('selects by projected position and routes right-click, shift and armed taps i
   plot.bind();
   expect(plot.click(event(500, 350), undefined, rect, true)).toBe(false);
 });
+
+it('projects local patrol orders onto an angled focal plane without enabling map panning', () => {
+  const map = new AdmiralMap(vi.fn(), vi.fn());
+  const plot = new FleetPlot(map, vi.fn());
+  const game = new VesselBattle('eagle', new BattleField(), true);
+  game.assemble();
+  const fleet = game.commands!;
+  const camera = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 4);
+  map.update(game, new Quaternion(), camera, new Vector3(), 10, 500);
+  plot.bind({ game, control: { select: fleet.select.bind(fleet), issue: fleet.issue.bind(fleet) }, focus: game.flag });
+  const click = { clientX: 450, clientY: 200 } as MouseEvent;
+  const rect = { left: 0, top: 0, width: 800, height: 600 } as DOMRect;
+  expect(map.active).toBe(false);
+  expect(plot.click(click, undefined, rect, true)).toBe(true);
+  const task = fleet.tasks.get(game.flag.id);
+  if (task?.kind !== 'Move') throw Error('Expected movement');
+  expect(task.goal[0]).toBe(game.flag.position[0] + 500);
+  expect(task.goal[1]).toBeCloseTo(game.flag.position[1] + Math.SQRT1_2 * 1000);
+  expect(task.goal[2]).toBeCloseTo(Math.SQRT1_2 * 1000);
+  game.engage();
+  expect(plot.click(click, undefined, rect, true)).toBe(false);
+});

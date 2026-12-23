@@ -21,7 +21,15 @@ export { launchTubes, shuttlePadZ } from './airframes';
 // All motion is relative to Aurora. Sample the same paths for the meshes,
 // tracking camera, deck occupancy and timeline, including while scrubbing.
 export type Craft = 'eagles' | 'petrels';
-export type Flight = { outbound: boolean; time: number; paused: boolean; live?: import('./live-sortie').Sortie };
+export type Flight = {
+  outbound: boolean;
+  time: number;
+  paused: boolean;
+  shared?: boolean;
+  ready?: number;
+  lost?: string[];
+  live?: Pick<import('./live-sortie').Sortie, 'members' | 'member' | 'elapsed' | 'field'>;
+};
 export type Flights = Record<Craft, Flight> & {
   petrelAway?: boolean;
   pods?: number;
@@ -37,6 +45,8 @@ export function flightLabel(flights: Flights, craft: Craft) {
   if (craft === 'petrels' && (flights.petrelAway || flights.pods)) return 'Track Petrel 01';
   if (craft === 'petrels' && (flights.secondAway || flights.secondPods)) return 'Track Petrel 02';
   const flight = flights[craft];
+  if (flight.shared && flight.live)
+    return (flight.outbound ? 'Recall ' : 'Recovering ') + (craft === 'eagles' ? 'fighters' : 'shuttles');
   const verb =
     flight.time < duration[craft] ? (flight.live ? 'Track' : 'Watch') : flight.outbound ? 'Recall' : 'Launch';
   return verb + (craft === 'eagles' ? ' fighters' : ' shuttles');
@@ -54,7 +64,7 @@ export function advanceFlight(flight: Flight, craft: Craft, dt: number) {
 }
 const stagger = { eagles: 2, petrels: 2.5 };
 export function localTime(flight: Flight, craft: Craft, second = false) {
-  if (flight.live) return flight.live.members.find((u) => u.second === second)!.phase;
+  if (flight.live) return flight.live.members.find((u) => u.second === second)?.phase ?? 1;
   const delay = stagger[craft];
   return Math.min(1, Math.max(0, (flight.time - (second ? delay : 0)) / (duration[craft] - delay)));
 }
@@ -210,7 +220,7 @@ export function deckLoad(flights: Flights) {
     const f = flights[craft];
     if (f.live) {
       const unit = f.live.member(side, second);
-      return f.outbound ? unit.stage === 'Standby' : unit.stage === 'Secured';
+      return !unit.lost && (unit.stage === 'Secured' || (unit.outbound && unit.stage === 'Standby'));
     }
     const t = localTime(f, craft, second);
     if (f.outbound) return t < (craft === 'eagles' ? 0.19 : 0.097);
@@ -225,7 +235,7 @@ export function deckLoad(flights: Flights) {
     leadEagle: lead === 2,
     secondEagle: second === 2,
     leadPetrel,
-    eagles: 4 + lead + second,
+    eagles: 4 + lead + second - (flights.eagles.live ? 0 : (flights.eagles.lost?.length ?? 0)),
     petrels: Number(leadPetrel) + Number(!flights.secondAway && berthed('petrels', 1, true)),
   };
 }

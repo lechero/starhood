@@ -82,7 +82,8 @@ export function battleFleet(dot: Texture) {
         bodies.delete(unit);
       }
     for (const u of game.units) {
-      if (u === game.flag) continue;
+      // Carrier contacts already have an articulated flight-deck mesh.
+      if (u === game.flag || u.deck) continue;
       let body = bodies.get(u);
       if (!body) {
         body = instance(u);

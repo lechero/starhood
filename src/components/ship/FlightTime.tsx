@@ -12,21 +12,28 @@ export function rateLabel(value: number) {
   return Number(amount.toPrecision(3)) + (unit === 1 ? '×' : unit === 60 ? ' min/s' : unit === 3600 ? ' h/s' : ' d/s');
 }
 
-export function RateSelect(props: { value: number; change: (rate: number) => void; preview?: boolean }) {
+export function RateSelect(props: {
+  value: number;
+  change: (rate: number) => void;
+  rates?: readonly number[];
+  preview?: boolean;
+}) {
   return (
     <select
       aria-label={props.preview ? 'Preview time scale' : 'Time acceleration'}
       value={props.value}
       onChange={(e) => props.change(Number(e.currentTarget.value))}
     >
-      <For each={shipRates}>{(rate) => <option value={rate}>{rateLabel(rate)}</option>}</For>
+      <For each={props.rates ?? shipRates}>{(rate) => <option value={rate}>{rateLabel(rate)}</option>}</For>
     </select>
   );
 }
 
 export function FlightTime(props: {
   status: ReturnType<ShipSession['snapshot']>;
+  rates?: readonly number[];
   cinematic: boolean;
+  fleet?: boolean;
   preview: boolean;
   setRate: (value: number) => void;
   toggleOrbit: () => void;
@@ -64,15 +71,21 @@ export function FlightTime(props: {
         <span>
           {scale()} <Glyph name="down" size={12} />
         </span>
-        <RateSelect preview={props.preview} value={rate()} change={props.setRate} />
+        <RateSelect rates={props.rates} preview={props.preview} value={rate()} change={props.setRate} />
       </div>
-      <Show when={atPort()}>
+      <Show when={atPort() || props.fleet}>
         <button
           onClick={() => props.toggleOrbit()}
-          aria-label={running() ? 'Pause orbit' : 'Run orbit'}
-          title="Follow the station around its host. Plot a new course to freeze the departure."
+          aria-label={
+            props.fleet ? (running() ? 'Pause fleet' : 'Resume fleet') : running() ? 'Pause orbit' : 'Run orbit'
+          }
+          title={
+            props.fleet
+              ? 'Pause or resume the fleet and voyage together'
+              : 'Follow the station around its host. Plot a new course to freeze the departure.'
+          }
         >
-          {running() ? <PauseIcon /> : <PlayIcon />} Orbit
+          {running() ? <PauseIcon /> : <PlayIcon />} {props.fleet ? 'Fleet' : 'Orbit'}
         </button>
       </Show>
     </div>

@@ -1,6 +1,7 @@
 import { AU_KM, TAU } from '../lib/astro/constants';
 import { formatDistance } from '../lib/astro/format';
 import { canPlotContact, type MapHit } from './ship-rendezvous';
+import { labelSlots } from './label-slots';
 import type { DeckStatus } from './ship-ports';
 import { orbitArc, transferMilestones } from './ship-transfer';
 import { motionAt, thrustCue, velocityAngles } from './ship-speed';
@@ -13,6 +14,7 @@ import { berthNames } from '../lib/flight/ship-docking';
 type Mark = CoursePoint & { r: number };
 const ice = '#88efff';
 const amber = '#ffcb8c';
+const captionSlots = labelSlots<[number, number]>();
 
 export function drawCourse(
   ctx: CanvasRenderingContext2D,
@@ -28,6 +30,7 @@ export function drawCourse(
   const { course } = path;
   const hits: MapHit[] = [];
   const busy = [...overlays];
+  const placeCaption = captionSlots(ctx);
   const xLimit = w / 2 - 9,
     yLimit = h / 2 - 8;
   const font = Math.max(11, Math.min(14, Math.round(w / 43)));
@@ -62,7 +65,7 @@ export function drawCourse(
     const height = small ? 11 : font;
     ctx.font = (small ? '500 ' : '600 ') + height + 'px system-ui, sans-serif';
     const width = ctx.measureText(text).width + 14;
-    for (const [u, v] of [
+    const offsets: [number, number][] = [
       [0, -1],
       [0, 1],
       [1, 0],
@@ -71,14 +74,15 @@ export function drawCourse(
       [-1, 1],
       [1, 1],
       [-1, -1],
-    ]) {
+    ];
+    placeCaption(id ?? text, offsets, ([u, v]) => {
       const x = Math.max(width / 2 - xLimit, Math.min(xLimit - width / 2, p.x + (p.r + width / 2 + 4) * u));
       const y = p.y + v * (p.r + height + 6);
       if (
         Math.abs(y) + height > yLimit ||
         busy.some((b) => Math.abs(x - b.x) < (width + b.w) / 2 && Math.abs(y - b.y) < (height + 6 + b.h) / 2)
       )
-        continue;
+        return false;
       const rect = { x, y, w: width, h: height + 9 };
       busy.push(rect);
       if (id) hits.push({ id, ...rect });
@@ -87,8 +91,8 @@ export function drawCourse(
       ctx.strokeText(text, x, y);
       ctx.fillStyle = color;
       ctx.fillText(text, x, y);
-      break;
-    }
+      return true;
+    });
   }
 
   // Draw full orbital planes through the live ephemeris fixes. A lunar

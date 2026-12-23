@@ -631,19 +631,24 @@ export function shipView(
 
   const navPoint = new Vector3();
   const anchor = new Vector3();
-  function closeContacts(s: DeckStatus) {
+  function closeContacts(s: DeckStatus, followed?: string) {
     const tracks: ProximityMark[] = [];
-    const screen = (position: Vector3) => {
+    const project = (position: Vector3, mark: Omit<ProximityMark, 'x' | 'y'>) => {
       position.project(camera);
-      return {
+      // Objects behind the camera would project to mirrored screen positions.
+      if (!(position.z > -1 && position.z < 1)) return;
+      const track = {
+        ...mark,
         x: ((1 + position.x) * canvas.clientWidth - scope.clientWidth) / 2 - frame.offsetLeft - scope.offsetLeft,
         y: ((1 - position.y) * canvas.clientHeight - scope.clientHeight) / 2 - frame.offsetTop - scope.offsetTop,
       };
+      // Reserve the followed craft's callout before placing the rest of the wing.
+      if (mark.name === followed) tracks.unshift(track);
+      else tracks.push(track);
     };
     if (s.local && station.mesh.visible) {
       const { range, port } = s.local;
-      tracks.push({
-        ...screen(anchor.copy(station.mesh.position)),
+      project(anchor.copy(station.mesh.position), {
         name: port.name,
         station: true,
         distance: range === 0 ? 'Docked' : range < 1 ? Math.round(range * 1000) + ' m' : range.toFixed(2) + ' km',
@@ -653,8 +658,7 @@ export function shipView(
       if (!root.visible) return;
       // Flight-deck poses are local to the hull, in Aurora model units.
       anchor.copy(root.position).applyMatrix4(ship.matrixWorld);
-      tracks.push({
-        ...screen(anchor),
+      project(anchor, {
         id: admiral ? 'craft/' + root.name : undefined,
         name: root.name,
         station: false,
@@ -849,7 +853,7 @@ export function shipView(
     );
   }
   function command(event: MouseEvent) {
-    if (!map?.active || !orders) return;
+    if (!orders?.enabled) return;
     event.preventDefault();
     orders.click(event, pickedId(event, hitAt(event)?.id), canvas.getBoundingClientRect(), true);
   }
@@ -861,7 +865,7 @@ export function shipView(
     }
     if (admiral) {
       const id = pickedId(event, hit?.id);
-      if (map?.active && orders?.click(event, id, canvas.getBoundingClientRect())) return;
+      if (orders?.click(event, id, canvas.getBoundingClientRect())) return;
       const contact = pickAdmiral(event, id);
       if (contact) select(contact.id, contact.close);
       return;
@@ -1156,7 +1160,13 @@ export function shipView(
       const dock = berth?.dock ?? 'arm-a';
       const mooring = berth && dockPose(berth.port, dock);
       const previousFit = dockFit;
-      dockFit = s.motion.dockFit * (battle ? 1 - ramp(battle.game.time, 0, 9) : 1);
+      // In an untimed formation the berth stays in place until Aurora actually burns away.
+      dockFit = s.motion.dockFit;
+      if (battle) {
+        const { game } = battle;
+        const displacement = game.deck ? from.fromArray(game.origin).distanceTo(to.fromArray(game.flag.position)) : 0;
+        dockFit *= 1 - Math.max(ramp(displacement, 0, 4000), game.patrolling ? 0 : ramp(game.battleTime, 0, 9));
+      }
       if (berth) {
         const [x, y, z] = berth.towardBody;
         dockAzimuth = Math.atan2(y, x) - 2.1;
@@ -1440,7 +1450,7 @@ export function shipView(
       ship.quaternion.copy(s.motion.pose);
       illuminate(aurora.hull.material, layers.systems);
       craft.update(
-        engagement ? securedFlights : layers.flights,
+        engagement && !engagement.game.deck ? securedFlights : layers.flights,
         1 - blend,
         engagement?.game.wing ?? layers.systems.wing,
         admiral ? engagement?.game : undefined,
@@ -1630,19 +1640,21 @@ export function shipView(
       if (layers.strike)
         trackingCraft = shieldCamera(camera, ship.quaternion, layers.strike, w, h, reduced.matches ? 10 : dt);
       if (map && !spectator) {
-        const active = !!(
+        const localOrders = !!(
           localRig &&
           locked &&
           engagement &&
-          perspective === 'top' &&
           (next === 'ship' || (next === 'tactical' && formation.blend < 0.5))
         );
+        const active = localOrders && perspective === 'top';
         if (active !== map.active) {
           map.enable(active);
           input.onPan = active ? map.drag : undefined;
           canvas.style.cursor = active ? 'crosshair' : '';
         }
-        orders?.bind(active ? engagement : undefined);
+        // A right-click projects onto the camera's focal plane. Only the
+        // top-down map takes over the usual orbit drag for box selection.
+        orders?.bind(localOrders && (active || engagement?.game.patrolling) ? engagement : undefined);
         input.onBox = active && engagement?.control ? orders?.drag : undefined;
         map.tick(dt);
       }
@@ -1671,7 +1683,7 @@ export function shipView(
             trueScale: admiral && !observer && !escort,
           })
         : undefined;
-      if (map?.active && engagement && framing) {
+      if (map && (map.active || orders?.enabled) && engagement && framing) {
         const metresPerPixel = framing.depth / (focal * framing.scale * sceneUnitsPerMetre);
         map.update(
           engagement.game,
@@ -1696,10 +1708,12 @@ export function shipView(
         root.scale.setScalar((ship.scale.x * 236 * metresPerModelUnit) / observer.ship.span);
         animatingHull = observed.update('Hull', dt, reduced.matches);
       }
-      if (aircraft && escort && blend > 0) {
+      const chartCraft = pinned?.deck ? escorts.find((e) => e.root.name === pinned.name) : aircraft;
+      const markerLength = pinned?.deck ? pinned.length : escort?.length;
+      if (chartCraft && markerLength && blend > 0) {
         // The wing shares Aurora's local transform. Give the followed craft
         // its own readable silhouette once that transform becomes a chart icon.
-        const { root } = aircraft;
+        const { root } = chartCraft;
         if (!escortMarker || escortMarker.name !== root.name) {
           escortMarker?.removeFromParent();
           escortMarker = root.clone();
@@ -1711,7 +1725,7 @@ export function shipView(
         escortMarker.quaternion.copy(ship.quaternion).multiply(root.quaternion);
         escortMarker.scale
           .copy(root.scale)
-          .multiplyScalar((markerPixels * blend * depth * metresPerUnit) / (focal * escort.length));
+          .multiplyScalar((markerPixels * blend * depth * metresPerUnit) / (focal * markerLength));
         if (blend === 1) ship.visible = false;
       }
       if (battle && (engagement || pinned)) {
@@ -1722,7 +1736,7 @@ export function shipView(
         }
         combat.update(battle.game);
         combat.root.visible = !!engagement;
-        if (pinned && blend > 0) {
+        if (pinned && !pinned.deck && blend > 0) {
           // Carry the actual contact's geometry and orientation through
           // chart magnification. Aurora remains the simulation origin.
           // Use the compressed camera depth even on a direct jump from
@@ -1746,8 +1760,8 @@ export function shipView(
           if (!battle || battle.game.flag.hp > 0) models.set(aurora.hull, 'flagship');
           if (engagement && combat) {
             for (const unit of engagement.game.units) {
-              const model = combat.model(unit);
-              if (model) models.set(model, 'battle/' + unit.id);
+              const model = unit.deck ? escorts.find((e) => e.root.name === unit.name)?.root : combat.model(unit);
+              if (model?.visible) models.set(model, 'battle/' + unit.id);
             }
           } else if (!battle && craft.root.visible) {
             for (const { root, flight } of escorts)
@@ -1755,16 +1769,20 @@ export function shipView(
           }
         }
         if (combat?.marker.visible && pinned) models.set(combat.marker, 'battle/' + pinned.id);
-        if (escortMarker?.visible) models.set(escortMarker, 'craft/' + escortMarker.name);
+        if (escortMarker?.visible)
+          models.set(escortMarker, pinned?.deck ? 'battle/' + pinned.id : 'craft/' + escortMarker.name);
       }
       // Inspect the door or lift on the carrier while the selected Eagle
       // is below deck. Use the same moving target as the flight camera.
       let aperture = escort?.position === tubeFocus ? tubeFocus : undefined;
-      if (spectator && battle && spectator.lane !== undefined) {
+      if (spectator && battle && (spectator.lane !== undefined || spectator.deck)) {
         tubeFocus.fromArray(spectator.position).sub(delta.fromArray(battle.game.flag.position));
         if (railPivot(spectator, tubeFocus)) aperture = tubeFocus.multiplyScalar(1 / metresPerUnit);
       }
-      const watched = spectator && combat?.model(spectator);
+      // A craft from Aurora's own deck is drawn by the flight deck, not the battle.
+      const watched =
+        spectator &&
+        (spectator.deck ? escorts.find((e) => e.root.name === spectator.name)?.root : combat?.model(spectator));
       const span = spectator ? focusLength(spectator) : escort?.length;
       const inspectionMoving = freeView?.update(
         reduced.matches ? 10 : dt,
@@ -1888,7 +1906,7 @@ export function shipView(
       }
       if (ctx && plot && combat && engagement && framing) {
         scope.style.opacity = locked ? String(1 - ramp(blend, 0.3, 0.8)) : '1';
-        if (tacticalInk || map?.active) {
+        if (tacticalInk || orders?.enabled) {
           ctx.save();
           ctx.globalAlpha = ink.tactical;
           // The meshes move with this frame's camera. So must their ink.
@@ -1902,7 +1920,7 @@ export function shipView(
             engagement,
             trackInk,
             framing.overview,
-            map?.active ? orders : undefined,
+            orders?.enabled ? orders : undefined,
           );
           ctx.restore();
         }
@@ -1966,7 +1984,7 @@ export function shipView(
             polar,
             overlays,
             next === 'ship' || labels,
-            tacticalInk && !observer ? closeContacts(s) : [],
+            tacticalInk && !observer ? closeContacts(s, aircraft?.root.name) : [],
             !!vectors,
             ink,
           );

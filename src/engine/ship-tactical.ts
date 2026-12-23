@@ -1,4 +1,5 @@
 import { fleetKey, fleetPositions } from './capitals';
+import { labelSlots } from './label-slots';
 import { orbit } from './orbit-path';
 import { facilityKey, facilityPositions, orbitQuarter } from './facilities';
 import type { Exchange } from '../lib/flight/ship-economy';
@@ -514,6 +515,25 @@ function orbitalGuides(ctx: CanvasRenderingContext2D, dial: Projection, s: DeckS
   ctx.restore();
 }
 
+const contactSlots = labelSlots<[number, number]>();
+const rimOffsets = labelSlots<[number, number]>();
+
+function* contactChoices(side: number): Generator<[number, number]> {
+  yield [0, 1];
+  yield [0, -1];
+  for (const dx of [side, -side]) yield [dx, 0];
+  for (const dx of [side, -side]) {
+    yield [dx, -1];
+    yield [dx, 1];
+  }
+  for (const row of [2, 3]) {
+    for (const dx of [0, side, -side]) {
+      yield [dx, row];
+      yield [dx, -row];
+    }
+  }
+}
+
 export function drawRangeScope(
   ctx: CanvasRenderingContext2D,
   dial: Projection,
@@ -645,29 +665,16 @@ export function drawRangeScope(
     if (visible) obstacles.push({ ...mark, w: 2 * size, h: 2 * size });
   }
 
-  function labelAt(text: string, p: { x: number; y: number }, offset: number, color: string, id?: string) {
-    const side = (p.x > 0 ? -1 : 1) * (ctx.measureText(text).width / 2 + offset);
-    for (const [dx, dy] of [
-      [0, offset],
-      [0, -offset],
-      [side, 0],
-      [-side, 0],
-      [side, -offset],
-      [side, offset],
-      [-side, -offset],
-      [-side, offset],
-    ]) {
-      if (badge(text, p.x + dx, p.y + dy, color, id)) return true;
-    }
-    // Near a conjunction, look farther out and connect the displaced label
-    // to the correct marker rather than letting it float between two worlds.
-    for (const shift of [offset + height + 4, offset + 2 * height + 8]) {
-      for (const dx of [0, side, -side]) {
-        if (badge(text, p.x + dx, p.y + shift, color, id, p) || badge(text, p.x + dx, p.y - shift, color, id, p))
-          return true;
-      }
-    }
-    return false;
+  const placeContact = contactSlots(ctx);
+  const placeRim = rimOffsets(ctx);
+  function labelAt(text: string, p: { x: number; y: number }, offset: number, color: string, id?: string, key = text) {
+    const gap = ctx.measureText(text).width / 2 + offset;
+    return placeContact(key, contactChoices(p.x > 0 ? -1 : 1), ([side, row]) => {
+      const extra = Math.max(0, Math.abs(row) - 1) * (height + 4);
+      const y = p.y + Math.sign(row) * (offset + extra);
+      // Displaced rows need a leader back to the correct marker at conjunction.
+      return badge(text, p.x + side * gap, y, color, id, extra ? p : undefined);
+    });
   }
   ctx.globalAlpha = navigation;
   if (future && future.r <= r && future.r > dial.inner) {
@@ -807,8 +814,8 @@ export function drawRangeScope(
     if (!edge) {
       const offset = inner ? 23 : size + 17;
       const full = name + '  ' + range;
-      if ((!small || inner) && labelAt(full, mark, offset, color, id)) continue;
-      labelAt(name, mark, offset, color, id);
+      if ((!small || inner) && labelAt(full, mark, offset, color, id, body.id)) continue;
+      labelAt(name, mark, offset, color, id, body.id);
       continue;
     }
     if (r < 82) continue;
@@ -818,23 +825,26 @@ export function drawRangeScope(
     // Prefer free space outside the compass, then try the inside of the
     // ring. Keep leaders anchored on the real bearing at every camera tilt.
     const stride = height + 10;
-    const place = (caption: string) => {
-      const half = ctx.measureText(caption).width / 2 + 8;
+    function* rimChoices(half: number): Generator<[number, number]> {
       const limit = w / 2 - half - 4;
-      if (limit < 0) return false;
+      if (limit < 0) return;
       for (const shift of [0, 1, -1, 2, -2, 3, -3]) {
         const a = p.bearing + (shift * stride) / r;
         for (const d of [r + 38, r + 64, r - 22 - half * Math.abs(Math.sin(a)), r + 87]) {
           const pos = dial.point(a, d);
           const lx = Math.max(-limit, Math.min(limit, pos.x));
           const ly = pos.y + (Math.abs(dial.flatten) < 0.35 ? Math.sign(y || 1) * shift * stride : 0);
-          if (badge(caption, lx, ly, color, id, edge)) return true;
+          yield [lx - x, ly - y];
         }
       }
-      return false;
-    };
+    }
+    // Keep the screen offset when the projected rim collapses through zero.
+    const place = (caption: string) =>
+      placeRim(body.id, rimChoices(ctx.measureText(caption).width / 2 + 8), ([dx, dy]) =>
+        badge(caption, x + dx, y + dy, color, id, edge),
+      );
     if (distance && place(name + '  ' + distance)) continue;
-    if (!place(name)) labelAt(name, mark, 22, color, id);
+    if (!place(name)) labelAt(name, mark, 22, color, id, body.id);
   }
   ctx.globalAlpha = navigation;
   for (const mark of milestones) {

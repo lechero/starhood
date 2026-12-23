@@ -1,4 +1,4 @@
-import { launchTubes } from './aurora/airframes';
+import { launchTubes, lift, liftTop } from './aurora/airframes';
 import { Vector3, type PerspectiveCamera, type Group } from 'three';
 import { ramp } from './aurora/flight-physics';
 import { metresPerUnit } from './aurora/profile';
@@ -28,23 +28,28 @@ export function localDolly(km: number, shipEdge: number, perKm: number, nearKm =
 // Relative magnification for the close-up on a launched craft or a live
 // battle contact. Aurora and single fleet models use the standard hull lens.
 function railFocus(unit: BattleLayer['focus']) {
-  return unit.lane === undefined ? 1 : ramp(unit.age, unit.ignition - 1.6, unit.ignition + 0.35);
+  if (unit.deck?.stage === 'Lift down') return 0;
+  return unit.lane === undefined && !unit.deck?.fighter ? 1 : ramp(unit.age, unit.ignition - 1.6, unit.ignition + 0.35);
 }
+// A craft on the rail or the lift is framed as a 66 m detail of the carrier.
 export function focusLength(unit: BattleLayer['focus']) {
-  return unit.lane === undefined ? unit.length : 66 + (unit.length - 66) * railFocus(unit);
+  return 66 + (unit.length - 66) * railFocus(unit);
 }
 
 // In the carrier's metre frame, track the open muzzle until the Eagle
-// clears the plating. Both flight and spectator cameras use this handoff.
+// clears the plating, and the lift while a recovered craft rides it down.
+// Both flight and spectator cameras use this handoff.
 export function railPivot(unit: BattleLayer['focus'], relative: Vector3) {
   const follow = railFocus(unit);
-  if (unit.lane === undefined || follow >= 1) return false;
-  const tube = launchTubes[unit.lane];
+  if (follow >= 1) return false;
+  const side = unit.deck?.side ?? -1;
+  const down = unit.deck?.stage === 'Lift down';
+  const tube = launchTubes[unit.lane ?? Number(unit.deck?.second)];
   const approach = (1 - follow) * metresPerUnit;
   relative.multiplyScalar(follow);
-  relative.x += tube.x * approach;
-  relative.y -= tube.y * approach;
-  relative.z += (tube.z + 1) * approach;
+  relative.x += (down ? lift.x : tube.x) * approach;
+  relative.y += side * (down ? lift.y : tube.y) * approach;
+  relative.z += (down ? liftTop : tube.z + 1) * approach;
   return true;
 }
 

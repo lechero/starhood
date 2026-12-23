@@ -6,7 +6,7 @@ import type { BattleField } from './battle-field';
 // The simulation stays exact. This module derives the picture a sensor
 // officer would hold: thermal signature, the source of each track, where a
 // lost contact should be by now, and how far its drive could have moved it.
-export type TrackKind = 'Ship' | 'Fighter' | 'Missile' | 'Torpedo';
+export type TrackKind = 'Ship' | 'Fighter' | 'Shuttle' | 'Missile' | 'Torpedo';
 export type TrackSource = 'Link' | 'Radar' | 'Heat' | 'Lost';
 export interface Emitter {
   id: number;
@@ -49,14 +49,19 @@ const round = (kind: TrackKind) => kind === 'Missile' || kind === 'Torpedo';
 const thermal: Record<TrackKind, { rise: number; fall: number; idle: number; plume: number }> = {
   Ship: { rise: 1.6, fall: 16, idle: 1, plume: 8 },
   Fighter: { rise: 0.45, fall: 5, idle: 0.018, plume: 0.9 },
+  // A Petrel is a larger airframe on a quarter of a fighter's thrust.
+  Shuttle: { rise: 0.6, fall: 6, idle: 0.03, plume: 0.45 },
   Missile: { rise: 0.2, fall: 2.6, idle: 0.0016, plume: 0.62 },
   Torpedo: { rise: 0.3, fall: 3.4, idle: 0.0026, plume: 0.4 },
 };
 // An idle frigate's radiators are visible across the sector.
 const infraredReach = 42000;
-const radarReach = {
-  Ship: { Ship: 90000, Fighter: 9000, Missile: 5500, Torpedo: 6500 },
-  Fighter: { Ship: 24000, Fighter: 4200, Missile: 2400, Torpedo: 2800 },
+const craftRadar = { Ship: 24000, Fighter: 4200, Shuttle: 4200, Missile: 2400, Torpedo: 2800 };
+// A shuttle carries a fighter's set and returns a fighter's echo.
+const radarReach: Record<'Ship' | 'Fighter' | 'Shuttle', Record<TrackKind, number>> = {
+  Ship: { Ship: 90000, Fighter: 9000, Shuttle: 9000, Missile: 5500, Torpedo: 6500 },
+  Fighter: craftRadar,
+  Shuttle: craftRadar,
 };
 export const recentSamples = 49;
 export const wakeSamples = 180;
@@ -190,7 +195,7 @@ export class BattleTracks {
         unit.position[1] - w.position[1],
         unit.position[2] - w.position[2],
       );
-      if (range <= radarReach[w.kind as 'Ship' | 'Fighter'][unit.kind]) return 'Radar';
+      if (range <= radarReach[w.kind as 'Ship' | 'Fighter' | 'Shuttle'][unit.kind]) return 'Radar';
       if (w.kind === 'Ship') nearest = Math.min(nearest, range);
     }
     if (unit.kind === 'Ship') return 'Radar';

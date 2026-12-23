@@ -93,10 +93,11 @@ export function flightTracks(dot: Texture) {
         const live = flight.live?.member(side, second);
         const t = live?.phase ?? localTime(flight, craft, second);
         // A fighter's trail ends as it settles on the recovery lift.
-        const air = flight.outbound
-          ? ramp(t, fighter ? 0.354 : 0.1, 0.44)
-          : 1 - ramp(t, fighter ? 0.55 : 0.61, fighter ? 0.72 : 0.82);
-        light.visible = !away && air > 0;
+        const air =
+          (live?.outbound ?? flight.outbound)
+            ? ramp(t, fighter ? 0.354 : 0.1, 0.44)
+            : 1 - ramp(t, fighter ? 0.55 : 0.61, fighter ? 0.72 : 0.82);
+        light.visible = (!live || (live.airborne && !live.lost)) && !away && air > 0;
         line.visible = (selected !== 'formation' || !!live) && light.visible && t > 0 && t < 1;
         if (!light.visible) return;
         const prominence = selected === 'formation' ? 0.64 : selected === craft ? 1 : 0.51;
