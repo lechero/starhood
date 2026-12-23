@@ -1,4 +1,5 @@
 import { parseBook } from './order-save';
+import type { Posture } from './signature';
 import { burns, fix, legAt, phasing, phasingWait, transfer, type Circle, type Fix, type Leg } from './track';
 import { TAU } from '../astro/constants';
 
@@ -74,6 +75,8 @@ export class OrderBook {
   // Orbits that withdrawn orders left ships on.
   private stations = new Map<string, Circle>();
   private used = new Map<string, number>();
+  // What each hull was told to send. A hull without an entry keeps the habit of her flag.
+  private emits = new Map<string, Posture>();
   // Orders that ended, newest first.
   private past: (Standing & { state: Ending })[] = [];
   private epoch?: number;
@@ -445,12 +448,44 @@ export class OrderBook {
     this.orders = new Map();
     this.stations = new Map();
     this.used = new Map();
+    this.emits = new Map();
     this.past = [];
     this.epoch = undefined;
   }
 
+  // What she was told to send. Undefined when she was told nothing.
+  posture(hull: string, epoch?: number) {
+    this.sight(epoch);
+    return this.emits.get(hull);
+  }
+
+  // An emissions order stands until the next one. It costs nothing and
+  // takes effect at once.
+  emit(hull: string, posture: Posture, epoch?: number) {
+    this.sight(epoch);
+    if (this.emits.get(hull) === posture) return false;
+    this.emits.set(hull, posture);
+    if (epoch !== undefined) this.epoch = epoch;
+    this.changed();
+    return true;
+  }
+
+  // Every burn the book has for her, made or still to make: when, and how
+  // many km/s. An order replaced or withdrawn before its first burn made none.
+  burnsOf(hull: string, epoch?: number) {
+    this.sight(epoch);
+    const flown = this.past.filter((order) => order.hull === hull && order.state === 'flown');
+    const standing = this.orders.get(hull);
+    return [...flown, ...(standing ? [standing] : [])]
+      .flatMap((order) => [
+        { at: order.depart, deltaV: order.deltaV[0] },
+        { at: order.arrive, deltaV: order.deltaV[1] },
+      ])
+      .filter((burn) => burn.deltaV > 0);
+  }
+
   clear() {
-    if (!this.orders.size && !this.stations.size && !this.used.size && !this.past.length) return;
+    if (!this.orders.size && !this.stations.size && !this.used.size && !this.emits.size && !this.past.length) return;
     this.empty();
     this.changed();
   }
@@ -472,6 +507,7 @@ export class OrderBook {
       orders: this.all(),
       stations: [...this.stations],
       used: [...this.used],
+      emits: [...this.emits],
       past: this.past,
     });
   }
@@ -487,6 +523,7 @@ export class OrderBook {
       this.orders = new Map(saved.orders.map((order) => [order.hull, order]));
       this.stations = new Map(saved.stations);
       this.used = new Map(saved.used);
+      this.emits = new Map(saved.emits);
       this.past = saved.past;
       this.epoch = saved.epoch;
     }

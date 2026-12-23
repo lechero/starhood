@@ -680,5 +680,63 @@ describe('order book', () => {
     expect(log.some((entry) => entry.hull === 'vigil' && entry.state === 'withdrawn')).toBe(true);
     expect(log).toHaveLength(24);
   });
+  it('keeps an emissions order until the next one, and saves it', () => {
+    const book = new OrderBook();
+    let heard = 0;
+    book.subscribe(() => heard++);
+    expect(book.posture('vigil')).toBeUndefined();
+    expect(book.emit('vigil', 'silent')).toBe(true);
+    expect(book.emit('vigil', 'silent')).toBe(false);
+    expect(heard).toBe(1);
+    expect(book.posture('vigil')).toBe('silent');
+    expect(book.posture('wayfarer')).toBeUndefined();
+    const copy = new OrderBook();
+    copy.restore(book.save());
+    expect(copy.posture('vigil')).toBe('silent');
+    book.emit('vigil', 'radar');
+    expect(book.posture('vigil')).toBe('radar');
+    // A save from before emissions orders still opens. One that names a posture no ship has does not.
+    const old = JSON.parse(book.save());
+    delete old.emits;
+    copy.restore(JSON.stringify(old));
+    expect(copy.posture('vigil')).toBeUndefined();
+    copy.restore(book.save());
+    copy.restore(JSON.stringify({ ...old, emits: [['vigil', 'loud']] }));
+    expect(copy.posture('vigil')).toBeUndefined();
+    expect(copy.all()).toEqual([]);
+  });
 
+  it('forgets emissions orders with the flight they were given in', () => {
+    const book = new OrderBook();
+    book.emit('vigil', 'silent', 2_460_000);
+    expect(book.posture('vigil', 2_460_000)).toBe('silent');
+    expect(book.posture('vigil', 2_460_010)).toBeUndefined();
+    book.emit('vigil', 'radar', 2_460_010);
+    book.clear();
+    expect(book.posture('vigil')).toBeUndefined();
+  });
+
+  it('lists the burns of an order only once they are hers to make', () => {
+    const book = new OrderBook();
+    expect(book.burnsOf('vigil')).toEqual([]);
+    const climb = accepted(book.quote('vigil', { kind: 'orbit', radius: 1.6 }, 1000, ring, chart));
+    book.issue('vigil', climb, 1000);
+    expect(book.burnsOf('vigil')).toEqual([
+      { at: climb.depart, deltaV: climb.deltaV[0] },
+      { at: climb.arrive, deltaV: climb.deltaV[1] },
+    ]);
+    expect(book.burnsOf('wayfarer')).toEqual([]);
+    // A second order after she arrived: the flown one keeps its burns.
+    const later = climb.arrive + 500;
+    const back = accepted(book.quote('vigil', { kind: 'orbit', radius: 1.2 }, later, ring, chart));
+    book.issue('vigil', back, later);
+    const times = () => book.burnsOf('vigil').map((burn) => burn.at);
+    expect(times()).toEqual([climb.depart, climb.arrive, back.depart, back.arrive]);
+    // Replaced before its first burn, the order made none.
+    const again = accepted(book.quote('vigil', { kind: 'orbit', radius: 1.3 }, later, ring, chart));
+    book.issue('vigil', again, later);
+    expect(times()).toEqual([climb.depart, climb.arrive, again.depart, again.arrive]);
+    book.cancel('vigil', later);
+    expect(times()).toEqual([climb.depart, climb.arrive]);
+  });
 });

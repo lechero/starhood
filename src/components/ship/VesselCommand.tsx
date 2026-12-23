@@ -18,10 +18,32 @@ import {
   type StationKey,
   type Vessel,
 } from '~/engine/vessel-roster';
+import { sensorPicture, sourceTags } from '~/engine/vessel-signature';
 import { SECONDS_PER_DAY, TAU } from '~/lib/astro/constants';
 import { unixMsFromJd } from '~/lib/astro/time';
 import { openFleetBook } from '~/lib/vessel/fleet-book';
 import { step as stepRun, type Run } from '~/lib/vessel/run';
+import {
+  closeSensorLayers,
+  openSensorLayers,
+  sensorLayerNames,
+  sensorLayers,
+  showSensorLayer,
+  type SensorLayer,
+} from '~/lib/vessel/sensor-layers';
+import {
+  cold,
+  heatReach,
+  heatWord,
+  holds,
+  postureNames,
+  postureNotes,
+  postures,
+  radarReach,
+  signalReach,
+  type Posture,
+  type Source,
+} from '~/lib/vessel/signature';
 import { fix, lapsOf, type Circle } from '~/lib/vessel/track';
 import { rateLabel } from './FlightTime';
 import { OrderPlot } from './OrderPlot';
@@ -123,6 +145,10 @@ const noticeTime = 14;
 const noticeRoom = 3;
 // How many contacts a hull's tactical picture lists.
 const contactRoom = 5;
+// A line of a hull's sensor readings. `alert` marks the one that should worry her captain.
+type Reading = { name: string; value: string; alert?: boolean };
+const sourceWords: Record<Source, string> = { Radar: 'radar', Signals: 'signals', Heat: 'heat' };
+const layerKeys = Object.keys(sensorLayerNames) as SensorLayer[];
 // A line of a picture: who or what it names, and the rendezvous it offers.
 type Contact = {
   name: string;
@@ -160,6 +186,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   onSettled(() => {
     // The book can change while a view reads it. Tell the column afterwards.
     const stop = book.subscribe(() => queueMicrotask(() => setVersion((n) => n + 1)));
+    setLayers({ ...openSensorLayers() });
     // Ahead of the deck's own keys, so Escape closes a sheet before it leaves the vessel.
     const key = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -191,6 +218,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     document.addEventListener('visibilitychange', away);
     return () => {
       stop();
+      closeSensorLayers();
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('pagehide', leave);
       document.removeEventListener('visibilitychange', away);
@@ -605,6 +633,72 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       held: !plan.ok,
     };
   };
+  // Heat and signals of every hull in orbit, and who holds whom. Only the
+  // Tactical station reads it.
+  const sensors = createMemo(() => {
+    version();
+    return station() === 'tactical' ? sensorPicture(s(), ring()) : undefined;
+  });
+  // What the hull on screen gives away, and to whom.
+  const sensed = createMemo((): Reading[] => {
+    const all = sensors();
+    const hull = all?.all.find((one) => one.id === selected().id);
+    if (!all || !hull) return [];
+    const track = all.held.get(hull.id);
+    const cooling = hull.heat > cold && hull.heat < 0.999;
+    const lines: Reading[] = [
+      {
+        name: 'Heat',
+        value:
+          heatWord(hull.heat) +
+          (cooling ? ', cold in ' + span(hull.cool) : '') +
+          ' · seen to ' +
+          km(heatReach(hull.metres, hull.heat)) +
+          ' km',
+      },
+      {
+        name: 'Signals',
+        value:
+          hull.posture === 'silent'
+            ? 'Silent · sends nothing'
+            : postureNames[hull.posture] + ' · heard to ' + km(signalReach[hull.posture]) + ' km',
+      },
+    ];
+    if (hull.posture === 'radar')
+      lines.push({ name: 'Radar', value: 'Finds a frigate at ' + km(radarReach(700)) + ' km' });
+    const fix = track && named(track.by) + ' by ' + sourceWords[track.source] + ', ' + km(track.range) + ' km';
+    if (hull.side === 'ours')
+      return [...lines, { name: 'Held by', value: fix ?? 'No hostile holds her', alert: !!fix }];
+    // A hostile hull: the fleet's track on her, and which of yours she has.
+    const has = all.all
+      .filter((one) => commandable(one.vessel))
+      .flatMap((one) => {
+        const source = holds(hull, one, all.radius);
+        return source ? [one.vessel.name + ' (' + sourceWords[source] + ')'] : [];
+      });
+    return [
+      ...lines,
+      { name: 'Track', value: fix ?? 'No ship of the fleet holds her', alert: !fix },
+      { name: 'She holds', value: has.join(', ') || 'None of yours', alert: has.length > 0 },
+    ];
+  });
+  const posture = () => sensors()?.all.find((one) => one.id === selected().id)?.posture;
+  // An emissions order takes effect at once and stands until the next.
+  function emit(order: Posture) {
+    const here = selected();
+    if (blocked() || !commandable(here)) return;
+    if (book.emit(here.id, order, epoch())) props.deck.refresh();
+  }
+  // Heat and signals on the fleet chart. Turning one on opens the chart,
+  // where it is drawn. The hull in hand stays in hand.
+  const [layers, setLayers] = createSignal<Record<SensorLayer, boolean>>({ heat: false, signals: false });
+  function show(layer: SensorLayer) {
+    const on = !layers()[layer];
+    showSensorLayer(layer, on);
+    setLayers({ ...sensorLayers() });
+    if (on && !props.deck.charting()) props.deck.chart();
+    else props.deck.refresh();
+  }
   // The tactical picture of a hull in orbit. For one of yours: what is
   // around her, nearest first. For any other: which of yours can reach her,
   // soonest first. Either line leads to a rendezvous order at a Helm.
@@ -618,6 +712,12 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       return theirs ? Math.hypot(...theirs.map((x, i) => x - at[i])) : Infinity;
     };
     const others = roster.filter((vessel) => vessel.capital && vessel.id !== here.id);
+    // How the fleet holds a hostile contact, or that it does not.
+    const trackNote = (vessel: Vessel) => {
+      if (vessel.authority !== 'hostile' || !sensors()) return '';
+      const track = sensors()!.held.get(vessel.id);
+      return ' · ' + (track ? sourceTags[track.source] : 'no track');
+    };
     if (commandable(here))
       return others
         .map((vessel) => ({
@@ -626,7 +726,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
           by: here,
           to: vessel.id,
           range: range(vessel),
-          note: km(range(vessel)) + ' km',
+          note: km(range(vessel)) + ' km' + trackNote(vessel),
         }))
         .sort((a, b) => a.range - b.range)
         .slice(0, contactRoom);
@@ -1163,6 +1263,56 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                       <>
                         <p class="vc-role">{selected().role}</p>
                         <Show when={open().key === 'tactical'}>
+                          <Show when={sensed().length}>
+                            <div
+                              class="vc-picture"
+                              role="group"
+                              aria-label={commandable(selected()) ? 'Emissions' : 'Sensor picture'}
+                            >
+                              <small>{commandable(selected()) ? 'Emissions' : 'Sensor picture'}</small>
+                              <Show when={commandable(selected())}>
+                                <div class="vc-kinds vc-postures" role="group" aria-label="Emissions order">
+                                  <For each={postures}>
+                                    {(order) => (
+                                      <button
+                                        aria-pressed={posture() === order ? 'true' : 'false'}
+                                        disabled={!!blocked()}
+                                        title={blocked() ?? postureNotes[order]}
+                                        onClick={() => emit(order)}
+                                      >
+                                        {postureNames[order]}
+                                      </button>
+                                    )}
+                                  </For>
+                                </div>
+                              </Show>
+                              <dl class="vc-card vc-senses">
+                                <For each={sensed()} keyed={false}>
+                                  {(row) => (
+                                    <>
+                                      <dt>{row().name}</dt>
+                                      <dd data-alert={row().alert}>{row().value}</dd>
+                                    </>
+                                  )}
+                                </For>
+                              </dl>
+                              <div class="vc-layers" role="group" aria-label="Show on the fleet chart">
+                                <span>On the chart</span>
+                                <For each={layerKeys}>
+                                  {(layer) => (
+                                    <button
+                                      data-layer={layer}
+                                      aria-pressed={layers()[layer] ? 'true' : 'false'}
+                                      title={'Draw ' + sensorLayerNames[layer].toLowerCase() + ' on the fleet chart'}
+                                      onClick={() => show(layer)}
+                                    >
+                                      {sensorLayerNames[layer]}
+                                    </button>
+                                  )}
+                                </For>
+                              </div>
+                            </div>
+                          </Show>
                           <Picture
                             label={commandable(selected()) ? 'Nearest contacts' : 'Who can reach her'}
                             lines={picture()}

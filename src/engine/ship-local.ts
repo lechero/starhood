@@ -1,6 +1,8 @@
 import { chartViewport, orbitRadius, type ChartFocus } from './chart-viewport';
 import { fleetPositions, fleetKey, fleetFor } from './capitals';
 import { orderPlan } from './vessel-orders';
+import { drawSensorTags, drawSensors, sensorPicture } from './vessel-signature';
+import { sensorLayers } from '../lib/vessel/sensor-layers';
 import { fromBasis } from '../lib/astro/frames';
 import { AU_KM, TAU } from '../lib/astro/constants';
 import { formatDistance } from '../lib/astro/format';
@@ -271,6 +273,28 @@ export function drawLocal(
       return;
     }
   }
+  // Heat and signals belong to the tactical ink: reaches under the fleet's
+  // markers, tags over them. Only /vessel switches them on.
+  const sensors = (() => {
+    const shown = sensorLayers();
+    if (!fleet.length || (!shown.heat && !shown.signals)) return;
+    const marks = new Map(fleet.map((p) => [p.ship.hull as string, { x: p.x, y: p.y, size: p.size }]));
+    // The hull the chart follows is not among the others. She is its own marker.
+    const followed = fleetFor(id).find((other) => !marks.has(other.hull));
+    if (followed) marks.set(followed.hull, { x: ship.x, y: ship.y, size });
+    return { shown, marks, focus: followed?.hull, picture: sensorPicture(s, ring) };
+  })();
+  function markSensors(tags = false) {
+    if (!sensors) return;
+    ctx.save();
+    ctx.globalAlpha = opacity * Math.max(layers.navigation, layers.tactical);
+    if (tags) drawSensorTags(ctx, sensors.picture, sensors.marks);
+    else {
+      const basis: [Vec3, Vec3] = [ring.slots[0], ring.slots[2]];
+      drawSensors(ctx, sensors.picture, sensors.shown, project, basis, sensors.marks, sensors.focus);
+    }
+    ctx.restore();
+  }
   function markFleet() {
     // Shared names stay legible while either layer fades. The short
     // chevrons follow each ship's projected orbital tangent.
@@ -318,7 +342,11 @@ export function drawLocal(
   const r = (radius * ring.radius) / reach;
   const { resolved } = frame;
   if (!layers.navigation) {
-    if (resolved) markFleet();
+    if (resolved) {
+      markSensors();
+      markFleet();
+      markSensors(true);
+    }
     ctx.restore();
     return hits;
   }
@@ -439,6 +467,7 @@ export function drawLocal(
         ctx.fill();
       }
     }
+    markSensors();
   }
   // At this scale the raiders and the flagship share almost one orbit.
   // The gap between their lines is the whole engagement.
@@ -571,6 +600,7 @@ export function drawLocal(
     // Reserve room for the neighboring world's off-screen pointer.
     if (neighbour && !neighbour.visible) labels.push({ ...edge(neighbour, 14), w: 16, h: 16 });
     markFleet();
+    markSensors(true);
     if (arrival && layers.tracks) {
       ctx.save();
       ctx.translate(arrival.x, arrival.y);

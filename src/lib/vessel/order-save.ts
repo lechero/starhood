@@ -1,5 +1,6 @@
 import type { Circle, Leg } from './track';
 import type { Ending, Order, Standing, Terms } from './orders';
+import { postures, type Posture } from './signature';
 
 // The order book as it is written to storage.
 export type Saved = {
@@ -7,9 +8,11 @@ export type Saved = {
   orders: Standing[];
   stations: [string, Circle][];
   used: [string, number][];
+  emits: [string, Posture][];
   past: (Standing & { state: Ending })[];
 };
 
+const posture = (value: unknown): value is Posture => postures.includes(value as Posture);
 const endings: Ending[] = ['flown', 'replaced', 'withdrawn', 'released'];
 const record = (value: unknown) => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {});
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
@@ -77,16 +80,20 @@ export function parseBook(raw: string | null): Saved | undefined {
     const stations = list(data.stations);
     const used = list(data.used);
     const past = list(data.past ?? []);
-    if (data.v !== 1 || !orders || !stations || !used || !past || !optional(data.epoch)) return;
+    // A save from before ships had emissions orders has none.
+    const emits = list(data.emits ?? []);
+    if (data.v !== 1 || !orders || !stations || !used || !past || !emits || !optional(data.epoch)) return;
     if (!orders.every(standing)) return;
     if (!stations.every((item) => pair(item, circle))) return;
     if (!used.every((item) => pair(item, finite))) return;
+    if (!emits.every((item) => pair(item, posture))) return;
     if (!past.every((item) => standing(item) && endings.includes(record(item).state as Ending))) return;
     return {
       epoch: finite(data.epoch) ? data.epoch : undefined,
       orders,
       stations: stations as [string, Circle][],
       used: used as [string, number][],
+      emits: emits as [string, Posture][],
       past: past as Saved['past'],
     };
   } catch {
