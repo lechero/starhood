@@ -51,6 +51,36 @@ export function burnState(burn: Burn, age: number, drift?: Vec3) {
   };
 }
 
+// One SI clock and impulse budget for battle contacts and live deck craft.
+// Gravity and mechanical rail loads never consume the craft's propellant.
+export const physicsStep = 1 / 60;
+export const craftDrive = {
+  eagles: { g: 6, deltaV: 5000 },
+  petrels: { g: 1.5, deltaV: 1800 },
+} as const;
+export interface DriveState {
+  position: Vec3;
+  velocity: Vec3;
+  deltaV: number;
+  load: number;
+}
+export function drive(body: DriveState, desired: Vec3, limitG: number) {
+  const change = desired.map((v, i) => v - body.velocity[i]) as Vec3;
+  const demand = Math.hypot(...change);
+  const acceleration = limitG * gravity;
+  const dv = Math.min(demand, body.deltaV, acceleration * physicsStep);
+  const burn: Burn = {
+    position: body.position,
+    velocity: body.velocity,
+    acceleration: demand ? (change.map((v) => (v * acceleration) / demand) as Vec3) : change,
+    ignition: 0,
+    duration: acceleration ? dv / acceleration : 0,
+  };
+  sampleBurn(burn, physicsStep, body.position, body.velocity);
+  body.deltaV -= dv;
+  body.load = dv / (physicsStep * gravity);
+}
+
 // Integrate paired, smooth thrust pulses analytically. Each axis accelerates,
 // coasts, then brakes to rest. Overlapping burns add vectorially so momentum
 // carries through a turn. Positions use scene units, derivatives use SI.

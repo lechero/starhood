@@ -1,3 +1,5 @@
+import { orbitTrack } from '~/engine/orbit-track';
+import { OrbitPlot } from './OrbitPlot';
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
@@ -81,6 +83,8 @@ import {
   type Craft,
   type Flight,
 } from '~/engine/aurora/sortie';
+import { Sortie } from '~/engine/aurora/live-sortie';
+import { LiveDeck } from './LiveDeck';
 import { reelSeconds, timeCompression } from '~/engine/aurora/flight-physics';
 import type { Shot } from '~/engine/aurora/flight-camera';
 import type { OrbitInput } from '~/engine/camera';
@@ -353,6 +357,22 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     () => (props.admiral ? localField(current, session.ship.gravity) : undefined),
   );
   const engaged = () => !followingShip() && encounter.enabled() && (mode() === 'ship' || (tactical() && formation()));
+  const liveDeck = () => !props.unified || !!props.admiral;
+  const [flights, setFlights] = createSignal(initialFlights());
+  const currentOrbit = createMemo(() => {
+    const status = snapshot();
+    if (!liveDeck() || !status || !tracks()) return;
+    const contact = observer();
+    if (!contact && encounter.enabled()) return encounter.hud()?.orbit;
+    if (!contact && escort()) {
+      for (const craft of ['eagles', 'petrels'] as const) {
+        const flight = flights()[craft].live;
+        const unit = flight?.members.find((u) => u.name === escort());
+        if (flight && unit) return orbitTrack(flight.field, unit.airborne ? unit : undefined);
+      }
+    }
+    return orbitTrack(localField(contact?.status ?? status, session.ship.gravity));
+  });
   const topMap = () => props.admiral && engaged() && perspective() === 'top';
   function moveOnMap(event: PointerEvent & { currentTarget: HTMLCanvasElement }) {
     const inset = event.currentTarget;
@@ -367,14 +387,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   const followedContact = () =>
     followingShip()?.name ?? (encounter.enabled() ? encounter.hud().focus.name : escort()) ?? 'Aurora';
-  const followingAuxiliary = () => props.admiral && !observer() && followedContact() !== 'Aurora';
+  const followingAuxiliary = () =>
+    (props.admiral || (!!escort() && liveDeck())) && !observer() && followedContact() !== 'Aurora';
   function contactHeading() {
     return (
       <button
         class="ad-contact"
         aria-label={'Close-up on ' + followedContact()}
         title="Zoom to followed contact"
-        onClick={() => aimAtContact(true)}
+        onClick={() => (!props.admiral && escort() ? followCraft(escort()) : aimAtContact(true))}
       >
         <span>{followedContact()}</span>
         <Glyph name="focus" size={15} />
@@ -514,7 +535,6 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     wake();
   }
   const [inside, setInside] = createSignal<InteriorFocus>();
-  const [flights, setFlights] = createSignal(initialFlights());
   type Recovery = { course: Course } | { port: Port; dock: Berth };
   const [departure, setDeparture] = createSignal<Recovery & { view: ReturnType<typeof mode> }>();
   const recoveryTarget = () => {
@@ -865,7 +885,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const here = currentPort && facilityKey(port) === facilityKey(currentPort);
     if (here && dockHold()) return;
     if (here && enclosed(berth) && !readyToDepart(flights())) {
-      if (!fallback() && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!fallback() && (liveDeck() || !matchMedia('(prefers-reduced-motion: reduce)').matches)) {
         inspect();
         beginRecovery({ port, dock: berth });
         return;
@@ -887,13 +907,41 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setFlights((previous) => ({ ...previous, [craft]: flight }));
     wake();
   }
+  function beginSortie(craft: Craft, outbound: boolean, previous?: Sortie) {
+    return new Sortie(
+      craft,
+      plant().wing,
+      outbound,
+      previous?.field ?? localField(current, session.ship.gravity),
+      previous,
+    ).advance(0);
+  }
+  function followCraft(name?: string) {
+    setPanel(false);
+    navigation(false);
+    setEscort(name);
+    if (name) view?.setPerspective('angled');
+    view?.frameContact(false);
+    canvas.focus({ preventScroll: true });
+    wake();
+  }
   function dispatch(craft: Craft) {
     if (!canFly()) return;
     if (craft === 'petrels' && assigned()) return openShuttle();
     if (blocked(flightHold(plant(), loads(), craft))) return;
     const flight = flights()[craft];
-    setEscort(undefined);
     setPanel(false);
+    if (liveDeck()) {
+      if (flight.time < flightDuration[craft]) {
+        const unit = flight.live?.members.find((u) => !u.done);
+        if (unit) followCraft(unit.name);
+        return;
+      }
+      navigation(false);
+      changeFlight(craft, beginSortie(craft, !flight.outbound, flight.live));
+      return;
+    }
+    setEscort(undefined);
     if (!watching()) setShot('Track');
     setWatching(craft);
     changeFlight(craft, dispatchFlight(flight, craft, matchMedia('(prefers-reduced-motion: reduce)').matches));
@@ -1054,12 +1102,25 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     // Account for long frames at real speed. Visibility changes reset last.
     const delta = reelSeconds(frameSeconds, flightRate());
     const hold = departure();
-    const advance = hold ? recoverFlight : advanceFlight;
+    const advance = (f: Flight, c: Craft, elapsed: number) => {
+      if (!f.live) return (hold ? recoverFlight : advanceFlight)(f, c, elapsed);
+      if (f.paused && !hold) return f;
+      if (f.time >= flightDuration[c]) return hold && f.outbound ? beginSortie(c, false, f.live) : f;
+      return f.live.advance(frameSeconds * flightRate());
+    };
     const eagles = advance(old.eagles, 'eagles', delta);
     const petrels = advance(old.petrels, 'petrels', delta);
     const flying = eagles !== old.eagles || petrels !== old.petrels;
     const fleet = flying ? { eagles, petrels } : old;
-    if (flying) setFlights(fleet);
+    if (flying) {
+      setFlights(fleet);
+      if (
+        escort() &&
+        !eagles.live?.members.some((u) => u.name === escort()) &&
+        !petrels.live?.members.some((u) => u.name === escort())
+      )
+        setEscort(undefined);
+    }
     if (hold) {
       if ('course' in hold && hold.course !== session.nav.course) exitWatch();
       else if (readyToDepart(fleet)) {
@@ -1094,6 +1155,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       view?.render(current, facility() && interiorFrame ? frameSeconds : dt, active === 'course' ? 'ship' : active, {
         course: chart?.frame,
         battle: engagement,
+        orbitTrack: currentOrbit(),
         mapInset: topMap() ? mapInset : undefined,
         observer: observer(),
         escort: escort(),
@@ -1215,7 +1277,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   function pickContact(id: string, close = !props.admiral) {
     if (id === 'flagship' || (!props.admiral && id === 'aurora' && observer())) return flagship(close);
-    if (props.admiral && id.startsWith('craft/')) {
+    if (liveDeck() && id.startsWith('craft/')) {
+      if (!props.admiral) return followCraft(id.slice(6));
       setEscort(id.slice(6));
       return aimAtContact(close);
     }
@@ -1292,7 +1355,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const course = s().course;
     if (departure() || !course || course !== session.nav.course) return;
     if (blocked(preflight(course.drive))) return;
-    if (readyToDepart(flights()) || fallback() || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (
+      readyToDepart(flights()) ||
+      fallback() ||
+      (!liveDeck() && matchMedia('(prefers-reduced-motion: reduce)').matches)
+    ) {
       depart(course, securedFlights);
       return;
     }
@@ -1305,9 +1372,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setOpen(false);
     setPanel(false);
     setDetailsOpen(false);
+    if (liveDeck()) navigation(false);
     setDeparture({ ...order, view: mode() });
     setMode('ship');
-    setWatching(secured(flights(), 'eagles') ? 'petrels' : 'eagles');
+    if (!liveDeck()) setWatching(secured(flights(), 'eagles') ? 'petrels' : 'eagles');
     setShot('Track');
     refresh(false);
   }
@@ -1406,7 +1474,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setJobsAt(undefined);
     setTraffic(session.fleet);
     setRates([1, 1]);
-    setSortieSpeed(timeCompression);
+    setSortieSpeed(liveDeck() ? 1 : timeCompression);
     selectPetrel(0);
     setPlant(session.systems);
     atMs = now;
@@ -1429,7 +1497,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setFolded(!!props.unified);
     setVesselTarget(undefined);
     setFocused(false);
-    setFlights(initialFlights());
+    setFlights(liveDeck() ? securedFlights : initialFlights());
     setLayers((draft) => {
       const defaults = initialLayers();
       Object.assign(draft.ship, defaults.ship);
@@ -1492,7 +1560,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             Math.floor(old.oxygen / 10) !== Math.floor(next.oxygen / 10),
         );
     }, 250);
-    if (session.ship.phase !== 'parked' || (session.berth && enclosed(assignedDock(session.berth, session.docks))))
+    if (liveDeck()) setFlightRate(1);
+    if (
+      liveDeck() ||
+      session.ship.phase !== 'parked' ||
+      (session.berth && enclosed(assignedDock(session.berth, session.docks)))
+    )
       setFlights(securedFlights);
     if (props.unified) {
       session.cinematic = false;
@@ -1730,9 +1803,41 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       data-following={following()}
       data-rendezvous={inspecting()}
     >
+      <Show
+        when={
+          liveDeck() &&
+          snapshot() &&
+          !encounter.enabled() &&
+          !followingShip() &&
+          !inside() &&
+          !facility() &&
+          !outpost() &&
+          !exercise() &&
+          !strike() &&
+          !preview() &&
+          !focused() &&
+          mode() === 'ship' &&
+          (flights().eagles.live || flights().petrels.live)
+        }
+      >
+        <LiveDeck
+          tracks={props.admiral ? undefined : tracks()}
+          toggleTracks={toggleTracks}
+          flights={flights()}
+          escort={escort()}
+          rate={flightRate()}
+          setRate={setSortieSpeed}
+          follow={followCraft}
+          change={changeFlight}
+          dispatch={dispatch}
+          departing={recoveryTarget()}
+          cancel={exitWatch}
+        />
+      </Show>
       <Show when={engaged() && snapshot()}>
         <VesselBattlePanel
           controls={encounter}
+          tracks={tracks()}
           tactical={tactical()}
           admiral={props.admiral}
           panning={panning()}
@@ -1960,7 +2065,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             inspect();
             camera('ship');
             if (!canFly() || blocked(flightHold(plant(), loads(), 'eagles'))) return;
-            if (!secured(flights(), 'eagles')) setRefit(hangar);
+            if (!liveDeck() && !secured(flights(), 'eagles')) setRefit(hangar);
             dispatch('eagles');
           }}
           mine={s().mine}
@@ -2046,19 +2151,21 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 ? '. Drag to select. Shift-click to toggle a unit. Right-click to move or attack. Alt-drag or use WASD or arrow keys to pan'
                 : '') +
               '. Click a contact to follow. Double-click for close-up.'
-            : followingShip()
-              ? 'Following ' + followingShip()!.name + ' in orbit. Drag to rotate and scroll to zoom.'
-              : props.unified && !surface()
-                ? 'Aurora in Sol. Drag to orbit. Zoom from Ship through Tactical and Navigation to the outer Solar System.'
-                : solar()
-                  ? 'Inner Solar view. Drag to orbit, zoom in for Navigation, or select a reachable port.'
-                  : surface()
-                    ? 'Surface inspection. Drag to orbit, pinch or scroll to zoom, zoom out to return to stations.'
-                    : navigating()
-                      ? 'Navigation. Inspect orbital facilities and moons, plot a rendezvous, or compare slingshot passes. Zoom in for Tactical or out for Inner Solar.'
-                      : tactical()
-                        ? 'Tactical. Zoom from formation flying to sensor and weapon ranges. Triangles mark contacts beyond the dial. Tap a station or ship to inspect, or a destination to plot in Navigation.'
-                        : 'Aurora in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Tactical.'
+            : escort()
+              ? 'Following ' + escort() + ' in formation. Drag to orbit, scroll to zoom.'
+              : followingShip()
+                ? 'Following ' + followingShip()!.name + ' in orbit. Drag to rotate and scroll to zoom.'
+                : props.unified && !surface()
+                  ? 'Aurora in Sol. Drag to orbit. Zoom from Ship through Tactical and Navigation to the outer Solar System.'
+                  : solar()
+                    ? 'Inner Solar view. Drag to orbit, zoom in for Navigation, or select a reachable port.'
+                    : surface()
+                      ? 'Surface inspection. Drag to orbit, pinch or scroll to zoom, zoom out to return to stations.'
+                      : navigating()
+                        ? 'Navigation. Inspect orbital facilities and moons, plot a rendezvous, or compare slingshot passes. Zoom in for Tactical or out for Inner Solar.'
+                        : tactical()
+                          ? 'Tactical. Zoom from formation flying to sensor and weapon ranges. Triangles mark contacts beyond the dial. Tap a station or ship to inspect, or a destination to plot in Navigation.'
+                          : 'Aurora in Sol. Drag to orbit, scroll or pinch to zoom, or use arrows and plus or minus. Zoom out for Tactical.'
         }
       />
       <div class="sd-window" ref={(el) => (frame = el)}>
@@ -2318,7 +2425,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 title={'Velocity relative to ' + frameName() + ' · Compare frames and Δv'}
               >
                 <small>
-                  <span>Speed</span> vs {frameName()} <Glyph name="trends" size={12} />
+                  <span>{escort() ? 'Aurora' : 'Speed'}</span> vs {frameName()} <Glyph name="trends" size={12} />
                 </small>
                 {speed().value} <em>{speed().unit}</em>
               </button>
@@ -2933,6 +3040,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   </div>
                 )}
               </Show>
+              <Show when={!engaged() && currentOrbit()}>{(track) => <OrbitPlot track={track()} />}</Show>
               <Show when={props.unified && !observer() && !engaged()}>
                 <VesselInstruments
                   admiral={props.unified}

@@ -21,7 +21,7 @@ export { launchTubes, shuttlePadZ } from './airframes';
 // All motion is relative to Aurora. Sample the same paths for the meshes,
 // tracking camera, deck occupancy and timeline, including while scrubbing.
 export type Craft = 'eagles' | 'petrels';
-export type Flight = { outbound: boolean; time: number; paused: boolean };
+export type Flight = { outbound: boolean; time: number; paused: boolean; live?: import('./live-sortie').Sortie };
 export type Flights = Record<Craft, Flight> & {
   petrelAway?: boolean;
   pods?: number;
@@ -37,7 +37,8 @@ export function flightLabel(flights: Flights, craft: Craft) {
   if (craft === 'petrels' && (flights.petrelAway || flights.pods)) return 'Track Petrel 01';
   if (craft === 'petrels' && (flights.secondAway || flights.secondPods)) return 'Track Petrel 02';
   const flight = flights[craft];
-  const verb = flight.time < duration[craft] ? 'Watch' : flight.outbound ? 'Recall' : 'Launch';
+  const verb =
+    flight.time < duration[craft] ? (flight.live ? 'Track' : 'Watch') : flight.outbound ? 'Recall' : 'Launch';
   return verb + (craft === 'eagles' ? ' fighters' : ' shuttles');
 }
 // A repeated order rejoins an active flight. Only an endpoint can
@@ -53,6 +54,7 @@ export function advanceFlight(flight: Flight, craft: Craft, dt: number) {
 }
 const stagger = { eagles: 2, petrels: 2.5 };
 export function localTime(flight: Flight, craft: Craft, second = false) {
+  if (flight.live) return flight.live.members.find((u) => u.second === second)!.phase;
   const delay = stagger[craft];
   return Math.min(1, Math.max(0, (flight.time - (second ? delay : 0)) / (duration[craft] - delay)));
 }
@@ -196,6 +198,8 @@ const phases = {
 } as const;
 
 export function flightStage(craft: Craft, flight: Flight) {
+  if (flight.live)
+    return flight.live.members.find((u) => !u.done)?.stage ?? (flight.outbound ? 'On station' : 'Secured');
   if (flight.time >= duration[craft]) return flight.outbound ? 'On station' : 'Secured';
   const t = localTime(flight, craft);
   if (t >= 1) return 'Awaiting wingman';
@@ -207,6 +211,10 @@ export function deckLoad(flights: Flights) {
   const berthed = (craft: Craft, second: boolean) => {
     const f = flights[craft],
       t = localTime(f, craft, second);
+    if (f.live) {
+      const unit = f.live.members.find((u) => u.second === second)!;
+      return f.outbound ? unit.stage === 'Standby' : unit.stage === 'Secured';
+    }
     if (f.outbound) return t < (craft === 'eagles' ? 0.19 : 0.097);
     return t >= (craft === 'eagles' ? 0.97 : 0.903);
   };

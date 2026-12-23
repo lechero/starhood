@@ -1,3 +1,4 @@
+import { railState } from './aurora/catapult';
 import { describe, expect, it } from 'vitest';
 import { subtract } from '../lib/flight/propagator';
 import { gravity } from './aurora/flight-physics';
@@ -108,7 +109,19 @@ describe('Admiral orders', () => {
     expect(fleet.issue({ kind: 'Move', point: goal })).toBe(true);
     game.advance(1);
     expect(wing.deltaV).toBe(5000);
-    expect(Math.hypot(...subtract(plannedPosition(plan, 1), wing.position))).toBeLessThan(1e-7);
+    const task = fleet.tasks.get(wing.id)!;
+    if (task.kind !== 'Move') throw new Error('Missing wing rendezvous');
+    expect(Math.hypot(...subtract(plannedPosition(task.plan, 1), wing.position))).toBeLessThan(1e-7);
+    expect(
+      Math.hypot(...subtract(subtract(wing.position, flag.position), railState(-1, false, 1).position)),
+    ).toBeLessThan(1e-7);
+    game.advance(wing.ignition - 1);
+    expect(task.plan.origin).toEqual(wing.position);
+    expect(task.plan.first).toEqual(wing.velocity);
+    expect(wing.deltaV).toBe(5000);
+    expect(
+      Math.hypot(...subtract(subtract(wing.velocity, flag.velocity), railState(-1, false, wing.ignition).velocity)),
+    ).toBeLessThan(1e-7);
     game.advance(1);
     expect(wing.deltaV).toBeLessThan(5000);
   });

@@ -68,7 +68,6 @@ import { battleOverlay } from './vessel-battle-overlay';
 import { FleetPlot } from './fleet-plot';
 import { AdmiralMap } from './admiral-map';
 import { admiralPicker, pickModel } from './admiral-pick';
-import { lengthM } from './aurora/airframes';
 import { ADMIRAL_FORMATION, ADMIRAL_SECTOR, admiralRange, admiralZoom, stepAdmiral } from './admiral-zoom';
 import { flagshipMark, fleetBearings, orbitalRanges } from './admiral-mark';
 import { battlePlacement, drawBattleChart } from './vessel-battle-chart';
@@ -111,7 +110,7 @@ import { securedFlights, type Flights } from './aurora/sortie';
 import { illuminate } from './aurora/power-lights';
 import type { Distribution } from '../lib/flight/aurora/grid';
 import { makeAurora } from './aurora';
-import { apron, liftTop, slot } from './aurora/airframes';
+import { lengthM, apron, liftTop, slot, lift, launchTubes } from './aurora/airframes';
 import { flightTracks } from './aurora/flight-tracks';
 import { metresPerUnit } from './aurora/shell';
 import { createSky } from './sky';
@@ -578,9 +577,11 @@ export function shipView(
   const models = new Map<Object3D, string>();
   const history = flightTracks(dot);
   let combat: ReturnType<typeof battleFleet> | undefined;
-  const frameVessel = unified ? vesselFraming() : undefined;
-  const tangent = unified ? vesselTrack() : undefined;
-  if (tangent) scene.add(tangent.line);
+  const frameVessel = vesselFraming();
+  const tubeFocus = new Vector3();
+  const trackOrigin = new Vector3();
+  const tangent = vesselTrack();
+  scene.add(tangent.line);
   ship.add(history.root);
   const station = makeStation({ twinArms: true });
   const berthing = new Quaternion(),
@@ -707,7 +708,7 @@ export function shipView(
     sky.group.position.copy(camera.position);
     sky.setOpacity(0.84);
     grid.visible = false;
-    if (tangent) tangent.line.visible = false;
+    tangent.line.visible = false;
     fleet.root.visible = false;
     ship.visible = map.visible(map.ship, map.ship.r);
     place(map.ship, 6, ship.position);
@@ -818,6 +819,10 @@ export function shipView(
   }
   function pick(event: MouseEvent) {
     const hit = hitAt(event);
+    if (!unified && models.size) {
+      const craft = pickedId(event, hit?.id);
+      if (craft?.startsWith('craft/')) return select(craft, true);
+    }
     if (admiral) {
       const id = pickedId(event, hit?.id);
       if (map?.active && orders?.click(event, id, canvas.getBoundingClientRect())) return;
@@ -982,6 +987,7 @@ export function shipView(
         rendezvous: boolean;
         systems: Distribution;
         tracks: boolean;
+        orbitTrack?: import('./orbit-track').OrbitTrack;
         reference: string;
         vectors: boolean;
         assist?: AssistSettings;
@@ -1356,17 +1362,46 @@ export function shipView(
       const capture = dockFit * (1 - blend);
       ship.quaternion.copy(s.motion.pose);
       illuminate(aurora.hull.material, layers.systems);
-      craft.update(engagement ? securedFlights : layers.flights, 1 - blend, layers.systems.wing);
+      craft.update(
+        engagement ? securedFlights : layers.flights,
+        1 - blend,
+        engagement?.game.wing ?? layers.systems.wing,
+        admiral ? engagement?.game : undefined,
+      );
+      const live =
+        selectedCraft &&
+        layers.flights[selectedCraft.fighter ? 'eagles' : 'petrels'].live?.members.find(
+          (u) => u.name === layers.escort,
+        );
+      const canFollow = locked || (!unified && next === 'ship' && !watch && !layers.exercise && !layers.strike);
       const aircraft =
-        locked && !battle && !observer && selectedCraft?.flight.airborne && (selectedCraft.root.visible || blend === 1)
+        canFollow &&
+        !battle &&
+        !observer &&
+        selectedCraft &&
+        (live || selectedCraft.flight.airborne) &&
+        (live || selectedCraft.root.visible || blend === 1)
           ? selectedCraft
           : undefined;
       const escort = aircraft && escortLength ? { position: aircraft.root.position, length: escortLength } : undefined;
-      if (layers.escort && locked && !battle && !observer && !aircraft) select('flagship', next === 'ship');
+      // The closed B-deck bays are opaque. Hold on the selected aperture
+      // while a craft is behind the plating, then track its actual mesh.
+      if (escort && live?.fighter && (live.mechanical || live.stage === 'Secured')) {
+        const tube = launchTubes[Number(live.second)];
+        escort.position = live.outbound
+          ? tubeFocus.set(tube.x, live.side * tube.y, tube.z + 1)
+          : tubeFocus.set(lift.x, live.side * lift.y, liftTop);
+        escort.length = live.outbound ? 66 : 46;
+      }
+      if (layers.escort && canFollow && !battle && !observer && !aircraft) select('flagship', next === 'ship');
       const exterior =
         !engagement && !watch && next === 'ship' && !layers.exercise && !layers.strike && !inspectingBays && !blend;
       const wide = watch?.shot === 'Deck' || watch?.shot === 'Wide';
-      history.update(layers.flights, layers.systems.wing, wide ? watch.craft : exterior ? 'formation' : undefined);
+      history.update(
+        engagement ? securedFlights : layers.flights,
+        layers.systems.wing,
+        wide ? watch.craft : exterior && ((unified && !admiral) || layers.tracks) ? 'formation' : undefined,
+      );
       drill.update(layers.exercise?.play, dockFit > 0, layers.strike?.play);
       const shieldMoving = aurora.shields.update(
         layers.systems.shield,
@@ -1449,7 +1484,7 @@ export function shipView(
       );
       const focal = (h * camera.projectionMatrix.elements[5]) / 2;
       const localRig =
-        frameVessel && !watch && !layers.exercise && !layers.strike && !inspectingBays && !film && blend < 1;
+        (unified || !!escort) && !watch && !layers.exercise && !layers.strike && !inspectingBays && !film && blend < 1;
       const shipEdge = mixScale(fit * SHIP_MAX, stationFit(yardSize) * berthZoom(SHIP_MAX, yardSize), dockFit * tilt);
       if (proximityScale > 0 && !localRig) {
         const dialSize = bearingDial(scope.clientWidth, scope.clientHeight, azimuth, polar).radius;
@@ -1520,29 +1555,28 @@ export function shipView(
         input.onBox = active && engagement?.control ? orders?.drag : undefined;
         map.tick(dt);
       }
-      const framing =
-        localRig && frameVessel
-          ? frameVessel(camera, ship, {
-              dt: reduced.matches ? 1 : dt,
-              radius: r,
-              shipEdge,
-              zoom: distance,
-              fit,
-              km,
-              proximity: proximityScale,
-              blend,
-              focal,
-              span: Math.min(fw, fh),
-              battle: engagement,
-              mapCentre: map?.pivot,
-              heldDistance: held?.distance,
-              heldLens: held?.lens,
-              escort,
-              hullLength: observer?.ship.span,
-              locked,
-              chartDistance,
-            })
-          : undefined;
+      const framing = localRig
+        ? frameVessel(camera, ship, {
+            dt: reduced.matches ? 1 : dt,
+            radius: r,
+            shipEdge,
+            zoom: distance,
+            fit,
+            km,
+            proximity: proximityScale,
+            blend,
+            focal,
+            span: Math.min(fw, fh),
+            battle: engagement,
+            mapCentre: map?.pivot,
+            heldDistance: held?.distance,
+            heldLens: held?.lens,
+            escort,
+            hullLength: observer?.ship.span,
+            locked,
+            chartDistance,
+          })
+        : undefined;
       if (map?.active && engagement && framing) {
         const metresPerPixel = framing.depth / (focal * framing.scale * sceneUnitsPerMetre);
         map.update(
@@ -1606,6 +1640,10 @@ export function shipView(
           if (!engagement) ship.visible = false;
         }
       }
+      if (!unified && next === 'ship' && !watch && !detail) {
+        for (const { root, flight } of escorts)
+          if (flight.airborne && root.visible) models.set(root, 'craft/' + root.name);
+      }
       if (locked && !detail) {
         if (observer && observed) models.set(observed.root, fleetKey(observer.ship));
         if (ship.visible) {
@@ -1625,12 +1663,27 @@ export function shipView(
       }
       sky.group.position.copy(camera.position);
       sky.setOpacity((layers.stars ? 1 - 0.48 * blend : blend * 0.52) + 0.32 * chartWeight);
-      tangent?.update(
+      // Attach the orbit to the selected mesh even when the map is panned.
+      const trackScale = ship.scale.x / metresPerUnit;
+      trackOrigin.set(0, 0, 0);
+      if (engagement)
+        trackOrigin
+          .fromArray(engagement.focus.position)
+          .sub(delta.fromArray(engagement.game.flag.position))
+          .applyQuaternion(ship.quaternion)
+          .multiplyScalar(trackScale);
+      else if (aircraft)
+        trackOrigin.copy(aircraft.root.position).applyQuaternion(ship.quaternion).multiplyScalar(ship.scale.x);
+      const showTrack = layers.orbitTrack || (unified && !engagement && !aircraft);
+      tangent.update(
         s,
-        flightTracks && !engagement && !watch && !layers.exercise && !layers.strike && !layers.vectors
+        showTrack && flightTracks && !watch && !layers.exercise && !layers.strike && !layers.vectors && !inspectingBays
           ? (1 - blend) * (1 - film)
           : 0,
         camera.position,
+        layers.orbitTrack,
+        trackOrigin,
+        trackScale,
       );
       grid.visible = layers.grid && blend < 1;
       grid.material.uniforms.opacity.value = 0.76 * (1 - blend);
@@ -1830,6 +1883,7 @@ export function shipView(
               s,
               {
                 ...ink,
+                orbitTrack: layers.orbitTrack,
                 assist: layers.assist,
                 vectors: !!vectors,
                 reference: layers.reference,
@@ -2061,7 +2115,7 @@ export function shipView(
       jets.dispose();
       history.dispose();
       combat?.dispose();
-      tangent?.dispose();
+      tangent.dispose();
       aurora.dispose();
       grid.material.dispose();
       grid.geometry.dispose();
