@@ -1,10 +1,11 @@
 import { lengthM } from './aurora/airframes';
 import type { Wing } from '../lib/flight/aurora/grid';
 import type { Vec3 } from '../lib/astro/kepler';
-import { TAU } from '../lib/astro/constants';
+import { SECONDS_PER_DAY, TAU } from '../lib/astro/constants';
 import type { DeckStatus, Port } from './ship-ports';
 import { canonFleet, type CanonHull } from './canon-fleet';
 import { jungFighter } from './canon-craft';
+import { openFleetBook } from '../lib/vessel/fleet-book';
 
 export const details = ['Hull', 'Battery', 'Bays', 'Scale'] as const;
 // Starhood reconstructs the mobile base before its jump systems were salvaged.
@@ -217,14 +218,31 @@ export const fleetFor = (id: string) => capitals.filter((ship) => ship.id === id
 
 // The equatorial basis in the station ring already turns once per inner
 // period. Subtract that phase to propagate each ship at its own angular rate.
-export function fleetPositions(s: Pick<DeckStatus, 'state'>, ring: ReturnType<DeckStatus['orbitFor']>) {
+// A ship with orders flies the track in the order book instead of its
+// charted circle. Every Earth view reads this one function, so all of them
+// show the same transfer.
+export function fleetPositions(
+  s: Pick<DeckStatus, 'state'> & { jd?: number },
+  ring: ReturnType<DeckStatus['orbitFor']>,
+) {
   const elapsed = s.state.elapsed;
+  const epoch = s.jd === undefined ? undefined : s.jd - elapsed / SECONDS_PER_DAY;
+  const book = openFleetBook();
   const angle = (period: number) => (TAU * (elapsed % period)) / period;
+  const at = (t: number, reach: number) =>
+    ring.slots[0].map((x, i) => reach * (x * Math.cos(t) + ring.slots[2][i] * Math.sin(t))) as Vec3;
   return fleetFor(ring.host.id).map((ship) => {
+    const ordered = book.fix(ship.hull, elapsed, ring.period, epoch);
+    if (ordered) {
+      const theta = ordered.angle - angle(ring.period);
+      // The views take velocity as tangent × TAU / period.
+      const turns = ordered.period / TAU;
+      const climb = at(theta, ordered.radial * turns);
+      const tangent = at(theta + Math.PI / 2, ordered.along * turns).map((x, i) => x + climb[i]) as Vec3;
+      return { ship, period: ordered.period, offset: at(theta, ordered.radius), tangent };
+    }
     const period = ring.period * ship.orbit ** 1.5;
     const theta = ship.phase + angle(period) - angle(ring.period);
-    const at = (t: number) =>
-      ring.slots[0].map((x, i) => ship.orbit * (x * Math.cos(t) + ring.slots[2][i] * Math.sin(t))) as Vec3;
-    return { ship, period, offset: at(theta), tangent: at(theta + Math.PI / 2) };
+    return { ship, period, offset: at(theta, ship.orbit), tangent: at(theta + Math.PI / 2, ship.orbit) };
   });
 }
