@@ -46,6 +46,9 @@ export class OrbitInput {
   onPan?: (dx: number, dy: number) => void;
   /** Inspection views also pan with Shift, a secondary button or two fingers. */
   onAlternatePan?: (dx: number, dy: number) => void;
+  /** Shift turns a drag into a pan at any bearing. The owner pans on Shift with the arrow keys. */
+  onShiftPan?: (dx: number, dy: number) => void;
+  private shiftDrag = false;
   /** A multi-scale camera may supply its own limits and step sizes. */
   onZoom?: (deltaLog: number, fresh: boolean, discrete: boolean) => void;
   private readonly abort = new AbortController();
@@ -176,8 +179,9 @@ export class OrbitInput {
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.pointers.size === 1) {
       this.dragging = false;
+      this.shiftDrag = !!this.onShiftPan && e.shiftKey;
       this.boxStart =
-        this.onBox && e.pointerType !== 'touch' && e.button === 0 && !e.altKey
+        this.onBox && e.pointerType !== 'touch' && e.button === 0 && !e.altKey && !this.shiftDrag
           ? { x: e.clientX, y: e.clientY }
           : undefined;
     }
@@ -201,7 +205,10 @@ export class OrbitInput {
         this.dragging = true;
         this.el.setPointerCapture(e.pointerId);
       }
+      // Letting go of Shift before the button must not end a pan in a turn.
+      if (e.shiftKey) this.shiftDrag = true;
       if (this.boxStart) this.onBox?.(this.boxStart, e, 'drag');
+      else if (this.onShiftPan && this.shiftDrag) this.onShiftPan(dx, dy);
       else if (this.onAlternatePan && (e.shiftKey || (e.buttons & 6))) this.onAlternatePan(dx, dy);
       else if (this.onPan) this.onPan(dx, dy);
       else this.rotate(dx, dy);
@@ -256,7 +263,7 @@ export class OrbitInput {
       e.preventDefault();
       return;
     }
-    if (this.onPan && e.key.startsWith('Arrow')) return;
+    if ((this.onPan || (this.onShiftPan && e.shiftKey)) && e.key.startsWith('Arrow')) return;
     switch (e.key) {
       case 'ArrowLeft':
         this.rotate(step, 0);

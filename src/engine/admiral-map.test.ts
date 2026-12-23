@@ -1,6 +1,7 @@
 import { Group, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { expect, it, vi } from 'vitest';
 import { AdmiralMap } from './admiral-map';
+import { shipOrbit } from './ship-transit';
 import { VesselBattle } from './vessel-battle';
 import { sceneUnitsPerMetre, vesselFraming } from './vessel-framing';
 
@@ -112,5 +113,67 @@ it('moves from the inset, keyboard and screen edges even when paused and release
   expect(map.moving).toBe(false);
   map.drag(100, 50);
   map.tick(1 / 60);
+  expect(map.pivot).toBeUndefined();
+});
+
+it('pans a tilted battle over the plane Top down looks at, keeping the pointer on its place and the height', () => {
+  const game = new VesselBattle();
+  const map = new AdmiralMap(vi.fn(), vi.fn());
+  const ship = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.7);
+  const camera = new Quaternion();
+  const look = (polar: number) =>
+    map.update(game, ship, shipOrbit(-0.9, polar, camera), new Vector3(300, -200, 90), 10, 500);
+  // Where a place in the battle stands on the screen, in pixels from the middle.
+  const screen = (at: Vector3) => {
+    const p = at.clone().sub(map.pivot!).applyQuaternion(ship).applyQuaternion(camera.clone().invert());
+    return [p.x / 10, -p.y / 10];
+  };
+  map.enable(false, true);
+  for (const polar of [0, 0.82, 1.05, 2.2]) {
+    map.follow();
+    look(polar);
+    map.drag(0, 0);
+    const start = map.pivot!.clone();
+    map.drag(64, -38);
+    const [x, y] = screen(start);
+    expect(x).toBeCloseTo(64);
+    expect(y).toBeCloseTo(-38);
+    expect(map.pivot!.z).toBeCloseTo(start.z);
+  }
+  // Edge on, a small drag must not cross the whole battlefield.
+  map.follow();
+  look(Math.PI / 2);
+  map.drag(0, 0);
+  const start = map.pivot!.clone();
+  map.drag(0, 10);
+  expect(map.pivot!.distanceTo(start)).toBeLessThan(300);
+  expect(map.pivot!.z).toBeCloseTo(start.z);
+});
+
+it('takes only Shift with the arrows away from Top down and holds the panned place across bearings', () => {
+  const game = new VesselBattle();
+  const report = vi.fn();
+  const map = new AdmiralMap(vi.fn(), report);
+  map.enable(false, true);
+  map.update(game, new Quaternion(), new Quaternion(), new Vector3(), 10, 500);
+  expect(map.key('ArrowRight', true)).toBe(false);
+  expect(map.key('KeyD', true, true)).toBe(false);
+  map.edge(1, 0);
+  expect(map.moving).toBe(false);
+  expect(map.key('ArrowRight', true, true)).toBe(true);
+  const tapped = map.pivot!.x;
+  // The key repeats while it is held. Only the frame clock moves the map.
+  expect(map.key('ArrowRight', true, true)).toBe(true);
+  expect(map.pivot!.x).toBe(tapped);
+  map.tick(1 / 60);
+  expect(map.pivot!.x).toBeGreaterThan(tapped);
+  map.key('ShiftLeft', false);
+  expect(map.moving).toBe(false);
+  const place = map.pivot!.clone();
+  map.enable(true, true);
+  map.enable(false, true);
+  expect(map.pivot).toEqual(place);
+  expect(report).toHaveBeenCalledExactlyOnceWith(true);
+  map.enable(false);
   expect(map.pivot).toBeUndefined();
 });
