@@ -88,6 +88,20 @@ export class OrderBook {
     return leg && fix(leg, time, ring);
   }
 
+  // What is left of an order: the transfer still to fly, the burns still to
+  // make and the orbit she will hold. Undefined with no order in flight.
+  course(hull: string, now: number, ring: number, steps = 48) {
+    const order = this.orders.get(hull);
+    if (!order || now >= order.arrive) return;
+    const from = Math.max(now, order.depart);
+    const at = (time: number) => fix(order.legs[1], time, ring);
+    return {
+      path: Array.from({ length: steps + 1 }, (_, i) => at(from + ((order.arrive - from) * i) / steps)),
+      burns: [...(now < order.depart ? [at(order.depart)] : []), at(order.arrive)],
+      radius: (order.legs[2] as Circle).radius,
+    };
+  }
+
   // The orbit a ship holds now. Undefined between the two burns.
   private holding(hull: string, charted: Circle, now: number) {
     const order = this.orders.get(hull);

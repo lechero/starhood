@@ -18,6 +18,8 @@ import {
 import { SECONDS_PER_DAY, TAU } from '~/lib/astro/constants';
 import { unixMsFromJd } from '~/lib/astro/time';
 import { openFleetBook } from '~/lib/vessel/fleet-book';
+import { fix } from '~/lib/vessel/track';
+import { OrderPlot } from './OrderPlot';
 import {
   orbitLimits,
   totalDeltaV,
@@ -306,6 +308,15 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     if (book.cancel(hull, now())) props.deck.refresh();
   }
   const burn = (deltaV: number) => metres(deltaV) + ' · ' + span(deltaV / (selected().drive!.g * g0));
+  // Where the vessel she is to meet is now, on her own orders or her chart.
+  const meeting = (order: Order) => {
+    if (order.kind !== 'rendezvous') return;
+    version();
+    const track = chart(order.target);
+    const place = book.fix(order.target, now(), ring().period) ?? (track && fix(track, now(), ring().period));
+    return place && { name: named(order.target), radius: place.radius, angle: place.angle };
+  };
+  const height = (radius: number) => km(altitudeOf(radius)) + ' km';
   const progress = (order: Standing) =>
     Math.min(1, Math.max(0, (now() - order.depart) / Math.max(1, order.arrive - order.depart)));
 
@@ -544,6 +555,15 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                                 Waiting for the window. First burn at {clock(order().depart)}
                               </Show>
                             </p>
+                            <OrderPlot
+                              plan={order()}
+                              now={now()}
+                              ring={ring().period}
+                              host={ring().host.radiusKm / ring().radius}
+                              name={selected().name}
+                              height={height}
+                              target={meeting(order().order)}
+                            />
                             <i>
                               <b style={{ width: 100 * progress(order()) + '%' }} />
                             </i>
@@ -618,27 +638,40 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                             fallback={<p class="vc-refused">{(plan() as { reason: string }).reason}.</p>}
                           >
                             {(flight) => (
-                              <dl class="vc-quote">
-                                <dt>Burn 1</dt>
-                                <dd>
-                                  {burn(flight().deltaV[0])}
-                                  <em>
-                                    {flight().depart - now() < 1
-                                      ? 'now'
-                                      : 'in ' + span(flight().depart - now()) + ' · ' + clock(flight().depart)}
-                                  </em>
-                                </dd>
-                                <dt>Coast</dt>
-                                <dd>{span(flight().arrive - flight().depart)}</dd>
-                                <dt>Burn 2</dt>
-                                <dd>
-                                  {burn(flight().deltaV[1])} <em>{clock(flight().arrive)}</em>
-                                </dd>
-                                <dt>Total</dt>
-                                <dd>
-                                  {metres(totalDeltaV(flight()))} <em>arrives in {span(flight().arrive - now())}</em>
-                                </dd>
-                              </dl>
+                              <>
+                                <Show when={phaseOf(selected()) !== 'waiting'}>
+                                  <OrderPlot
+                                    plan={flight()}
+                                    now={now()}
+                                    ring={ring().period}
+                                    host={ring().host.radiusKm / ring().radius}
+                                    name={selected().name}
+                                    height={height}
+                                    target={meeting(flight().order)}
+                                  />
+                                </Show>
+                                <dl class="vc-quote">
+                                  <dt>Burn 1</dt>
+                                  <dd>
+                                    {burn(flight().deltaV[0])}
+                                    <em>
+                                      {flight().depart - now() < 1
+                                        ? 'now'
+                                        : 'in ' + span(flight().depart - now()) + ' · ' + clock(flight().depart)}
+                                    </em>
+                                  </dd>
+                                  <dt>Coast</dt>
+                                  <dd>{span(flight().arrive - flight().depart)}</dd>
+                                  <dt>Burn 2</dt>
+                                  <dd>
+                                    {burn(flight().deltaV[1])} <em>{clock(flight().arrive)}</em>
+                                  </dd>
+                                  <dt>Total</dt>
+                                  <dd>
+                                    {metres(totalDeltaV(flight()))} <em>arrives in {span(flight().arrive - now())}</em>
+                                  </dd>
+                                </dl>
+                              </>
                             )}
                           </Show>
                         )}

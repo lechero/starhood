@@ -151,6 +151,26 @@
   width:100%;min-height:38px;padding:0 8px;border:1px solid #28516a;border-radius:8px;
   background:#0d2032;color:var(--cyan);font:500 12.5px var(--font-mono);cursor:pointer;
 }
+.vc-plan {display:grid;grid-template-columns:118px minmax(0,1fr);align-items:center;gap:14px;margin:2px 9px 10px;}
+.vc-plan svg {display:block;width:118px;height:118px;overflow:visible;}
+.vc-plan svg * {vector-effect:non-scaling-stroke;fill:none;}
+.vc-plan svg .vc-plan-host {fill:#1d4f7c;stroke:#79bdf480;}
+.vc-plan-from {stroke:#9db2c8;}
+.vc-plan-to {stroke:#9db2c8;stroke-dasharray:2 4;}
+.vc-plan-arc {stroke:var(--tone);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.vc-plan svg .vc-plan-burn {fill:#f1f8ff;}
+.vc-plan-target {stroke:var(--amber);stroke-width:1.6;}
+.vc-plan svg .vc-plan-ship {fill:var(--tone);stroke:#041120;stroke-width:1.5;}
+.vc-plan figcaption {display:grid;gap:5px;font:500 11px var(--font-mono);color:#c5d6e8;}
+.vc-plan figcaption span {display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;}
+.vc-plan figcaption span::before {content:"";flex:none;width:14px;height:0;border-top:1px solid #9db2c8;}
+.vc-plan figcaption [data-key=to]::before {border-top-style:dashed;}
+.vc-plan figcaption :is([data-key=ship],[data-key=target],[data-key=burn])::before {
+  width:8px;height:8px;margin:0 3px;border:0;border-radius:50%;background:var(--tone);
+}
+.vc-plan figcaption [data-key=target]::before {width:7px;height:7px;background:none;border:1.6px solid var(--amber);}
+.vc-plan figcaption [data-key=burn]::before {width:5px;height:5px;margin:0 4.5px;background:#f1f8ff;}
+.vc-plan figcaption [data-key=burn] {color:#9db2c8;}
 .vc-quote {
   display:grid;grid-template-columns:auto 1fr;row-gap:5px;margin:0 9px 10px;padding-top:9px;
   border-top:1px solid var(--line);font:500 12.5px var(--font-mono);
@@ -169,6 +189,8 @@
   border-radius:9px;background:var(--cyan);color:#041728;font:640 14px var(--font-sans);
 }
 .sd .vc-commit:not(:disabled):hover {background:#b6f3ff;color:#041728;}
+/* The order stays in reach when the quote is taller than the sheet. */
+.sd .vc-commit {position:sticky;bottom:0;box-shadow:0 -10px 12px 2px #08142296,0 7px 0 #071221;}
 .sd .vc-commit:disabled {background:#172a3b;color:#8296ab;font-weight:540;font-size:12.5px;cursor:default;}
 .vc :is(button,a,select,input):focus-visible {outline:2px solid var(--cyan);outline-offset:1px;}
 

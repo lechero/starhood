@@ -4,6 +4,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { fleetBook } from '../lib/vessel/fleet-book';
 import type { Plan, Ring } from '../lib/vessel/orders';
 import { fleetPositions } from './capitals';
+import { orderPlan } from './vessel-orders';
 import { charted } from './vessel-roster';
 
 // A flat Earth ring: 13,700 km out, in the x–y plane, turning with the yard.
@@ -69,6 +70,38 @@ describe('fleet placement with orders', () => {
     const ours = place('wayfarer', plan.arrive + 30);
     const theirs = place('karuzara', plan.arrive + 30);
     expect(length(ours.offset.map((x, i) => x - theirs.offset[i]) as Vec3)).toBeLessThan(1);
+  });
+
+  it('draws the plan from where she is to the orbit she will hold', () => {
+    expect(orderPlan('vigil', sky(4000), ringAt(4000))).toBeUndefined();
+    const plan = order('vigil', { kind: 'orbit', radius: 1.6 }, 4000);
+    const half = (plan.depart + plan.arrive) / 2;
+    const drawn = orderPlan('vigil', sky(half), ringAt(half))!;
+    const here = place('vigil', half).offset;
+    // The path starts under the ship and ends on the new circle, half a turn from the first burn.
+    for (let i = 0; i < 3; i++) expect(drawn.path[0][i]).toBeCloseTo(here[i], 5);
+    expect(length(drawn.path.at(-1)!)).toBeCloseTo(1.6 * radius, 5);
+    expect(drawn.burns).toHaveLength(1);
+    expect(drawn.burns[0]).toEqual(drawn.path.at(-1));
+    expect(length(drawn.orbit[0])).toBeCloseTo(1.6 * radius, 6);
+    // She meets the last drawn point when the transfer ends.
+    const end = orderPlan('vigil', sky(plan.arrive - 1), ringAt(plan.arrive - 1))!.path.at(-1)!;
+    const arrived = place('vigil', plan.arrive - 1).offset;
+    expect(length(end.map((x, i) => x - arrived[i]) as Vec3)).toBeLessThan(10);
+    expect(orderPlan('vigil', sky(plan.arrive), ringAt(plan.arrive))).toBeUndefined();
+  });
+
+  it('marks both burns while she waits for her window', () => {
+    const plan = order('wayfarer', { kind: 'rendezvous', target: 'karuzara' }, 100);
+    expect(plan.depart).toBeGreaterThan(200);
+    const drawn = orderPlan('wayfarer', sky(200), ringAt(200))!;
+    expect(drawn.burns).toHaveLength(2);
+    expect(length(drawn.burns[0])).toBeCloseTo(1.32 * radius, 5);
+    expect(length(drawn.burns[1])).toBeCloseTo(1.55 * radius, 5);
+    // The first burn is drawn where she will be when the window opens.
+    const leaving = place('wayfarer', plan.depart).offset;
+    const mark = orderPlan('wayfarer', sky(plan.depart), ringAt(plan.depart))!.path[0];
+    for (let i = 0; i < 3; i++) expect(mark[i]).toBeCloseTo(leaving[i], 4);
   });
 
   it('returns the fleet to the chart when the flight is reset', () => {

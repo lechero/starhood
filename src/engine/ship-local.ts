@@ -1,5 +1,6 @@
 import { chartViewport, orbitRadius, type ChartFocus } from './chart-viewport';
 import { fleetPositions, fleetKey, fleetFor } from './capitals';
+import { orderPlan } from './vessel-orders';
 import { fromBasis } from '../lib/astro/frames';
 import { AU_KM, TAU } from '../lib/astro/constants';
 import { formatDistance } from '../lib/astro/format';
@@ -417,6 +418,22 @@ export function drawLocal(
       const color = '#' + contact.ship.color.toString(16);
       path(circularTrack(contact.offset, contact.tangent, 1), color + '45', 1, [2, 6]);
       path(circularTrack(contact.offset, contact.tangent, -0.064), color + 'ab', 1.8);
+    }
+    // Orders still in flight: the orbit she is bound for, the transfer left
+    // to fly and a dot at each burn still to make.
+    for (const ship of layers.tactical || layers.independent ? fleetFor(id) : []) {
+      const plan = orderPlan(ship.hull, s, ring);
+      if (!plan) continue;
+      const color = '#' + ship.color.toString(16);
+      path(circularTrack(plan.orbit[0], plan.orbit[1], 1), color + '8a', 1, [1, 4]);
+      path(plan.path, color, 1.9, [7, 4]);
+      ctx.fillStyle = color;
+      for (const burn of plan.burns) {
+        const p = project(burn);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.2, 0, TAU);
+        ctx.fill();
+      }
     }
   }
   // At this scale the raiders and the flagship share almost one orbit.

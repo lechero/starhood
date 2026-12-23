@@ -105,7 +105,7 @@ Vigil, Wayfarer, Defender, Intrepid and the FTL scout take two orders at Helm.
 - **Change orbit** moves her to the altitude on the slider. The first burn happens as soon as you give the order.
 - **Rendezvous** meets another vessel. She waits for the transfer window, climbs or descends, and arrives a little astern of the target. A target in the same orbit is refused, so change orbit first to open a gap.
 
-Before you commit, the quote shows both burns, the coast between them, the total Δv and the arrival time. A plan she cannot afford is refused with the shortfall. **Give order** commits it. While she waits for a window you can **Replace order** or **Withdraw order**, and the unburned Δv comes back. Between the two burns she is committed.
+Before you commit, the quote shows both burns, the coast between them, the total Δv and the arrival time. A small plot above it draws the plan from over the pole: the orbit she holds, the orbit she is bound for, the half ellipse between the two burns and, for a rendezvous, where the other vessel is now. The first burn sits at three o’clock, so the picture holds still while she flies it. A plan she cannot afford is refused with the shortfall. **Give order** commits it. While she waits for a window you can **Replace order** or **Withdraw order**, and the unburned Δv comes back. Between the two burns she is committed. The Stations chart (**Tactical → Fleet in orbit**) draws every order still in flight in the ship’s own colour: a dashed transfer, a dot at each burn left to make and a dotted ring for the orbit she will hold.
 
 Ordered ships move only while the flight clock runs. If the clock is held, the order card offers **Run the clock**. Use the time scale beside the clock to pass a long coast. Every Earth view draws the ordered ship at her new position: the flight scene, the tactical ring, the fleet observer and the battle map.
 
@@ -119,7 +119,7 @@ Orders are saved in this browser beside the flight. **Reset flight** at Helm cle
 | **O** | Open the orders log |
 | **Esc** | Close the open sheet, then return to Aurora |
 
-The orbit model lives in `src/lib/vessel/track.ts` and `orders.ts`. The roster, authority and station readiness are in `src/engine/vessel-roster.ts`. `fleetPositions` in `src/engine/capitals.ts` asks the order book first, which is why every view agrees. The column is `src/components/ship/VesselCommand.tsx`. `/ship` and `/admiral` keep their own controls.
+The orbit model lives in `src/lib/vessel/track.ts` and `orders.ts`. The roster, authority and station readiness are in `src/engine/vessel-roster.ts`. `fleetPositions` in `src/engine/capitals.ts` asks the order book first, through `src/engine/vessel-orders.ts`, which is why every view agrees. The same file hands the charts the path left to fly. The column is `src/components/ship/VesselCommand.tsx` and the plan plot is `OrderPlot.tsx` beside it. `/ship` and `/admiral` keep their own controls.
 
 ### Commanding Aurora on `/admiral`
 
