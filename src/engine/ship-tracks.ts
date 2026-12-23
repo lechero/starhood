@@ -26,6 +26,18 @@ export function berthTrail(s: DeckStatus) {
   return circularTrack(radial, quarter, -turns);
 }
 
+// Every leg of the flight she is plotting or flying. A passage to a ship or
+// a station of her own world may go round it in two or three, and the chart
+// draws them as the one flight they are.
+export function flightLegs(s: DeckStatus): readonly Course[] {
+  if (s.plot?.legs.length) return s.plot.legs;
+  const c = s.course;
+  if (!c) return [];
+  if (!c.passage) return [c];
+  const legs = s.route.map((leg) => leg.course).filter((leg) => leg.passage?.to === c.passage!.to);
+  return legs.includes(c) ? legs : [c];
+}
+
 export function hostPath(c: Course, id: string) {
   return id === c.origin ? c.originPath : id === c.target ? c.targetPath : id === 'earth' ? c.earthPath : null;
 }
@@ -49,23 +61,30 @@ export function routeExtent(c: Course, id: string) {
 // Subtract the host at *each waypoint*. Subtracting today's host from a
 // day-old heliocentric position smears a lunar transit by millions of km.
 export function bodyTrack(s: DeckStatus, id: string) {
-  const c = s.course;
+  const legs = flightLegs(s);
+  const end = legs.at(-1)?.arrival;
   const past: Vec3[] = [],
     future: Vec3[] = [];
-  if (c && (s.state.elapsed <= c.arrival || (s.orbit && s.state.elapsed - c.arrival < s.orbit.period * 0.75))) {
-    const path = hostPath(c, id);
-    if (path) {
-      const host = s.bodies.find((site) => site.body.id === id)!;
-      const fix = subtract(s.state.position, host.position);
+  if (
+    end !== undefined &&
+    (s.state.elapsed <= end || (s.orbit && s.state.elapsed - end < s.orbit.period * 0.75))
+  ) {
+    let drawn = false;
+    for (const c of legs) {
+      const path = hostPath(c, id);
+      if (!path) continue;
+      drawn = true;
       for (let i = 0; i < c.samples.length; i++) {
         const point = c.samples[i];
         if (point.elapsed === s.state.elapsed) continue;
         (point.elapsed < s.state.elapsed ? past : future).push(subtract(point.position, path[i]));
       }
-      if (s.state.elapsed <= c.arrival) {
-        past.push(fix);
-        future.unshift(fix);
-      }
+    }
+    if (drawn && s.state.elapsed <= end) {
+      const host = s.bodies.find((site) => site.body.id === id)!;
+      const fix = subtract(s.state.position, host.position);
+      past.push(fix);
+      future.unshift(fix);
     }
   }
   return { past, future };

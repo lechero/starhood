@@ -78,6 +78,28 @@ export function playhead(course: Course, elapsed: number) {
   return secondsAt(course, elapsed) / playback(course).total;
 }
 
+// A flight of several legs plays as one, each leg on its own time map and
+// the legs end to end. A flight of one leg reads as that course alone.
+export function routePlayhead(legs: readonly Course[], elapsed: number) {
+  let played = 0,
+    total = 0;
+  for (const leg of legs) {
+    played += secondsAt(leg, elapsed);
+    total += playback(leg).total;
+  }
+  return total ? played / total : 0;
+}
+
+export function routeElapsedAt(legs: readonly Course[], fraction: number) {
+  let seconds = fraction * legs.reduce((sum, leg) => sum + playback(leg).total, 0);
+  for (const leg of legs) {
+    const length = playback(leg).total;
+    if (seconds <= length || leg === legs.at(-1)) return elapsedAt(leg, seconds);
+    seconds -= length;
+  }
+  return legs.at(-1)?.arrival ?? 0;
+}
+
 export function advanceCourse(course: Course, elapsed: number, dt: number) {
   if (dt <= 0) return elapsed;
   const seconds = secondsAt(course, elapsed) + dt;

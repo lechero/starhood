@@ -194,10 +194,11 @@ The usual way to move a ship: select her on the board, right-click where she sho
 
 ### Flying Aurora to a ship or a station on `/admiral`
 
-Aurora can fly to any ship round Earth and to any numbered station of the Meridian ring, and you can point at where.
+Aurora can fly to any ship round Earth and to any station there: the numbered berths of the Meridian ring, the yard, and the named stations of the outer ring. You can point at where, or plot it as you plot a course to another world.
 
 - **From the chart.** With Aurora in hand, right-click a ship or a numbered station. Helm opens with a **Fly to** card.
 - **From a ship’s card.** Take another vessel in hand and choose **Fly Aurora to her** under her status line. The chart stays as it is.
+- **From Plot course.** **Helm → Plot course** lists them under the worlds, as **Stations · Earth orbit** and **Ships · Earth orbit**, each with its travel time and the fuel it burns. **All**, **Stations**, **Ships** and **Mining** filter the list. A row that takes more than one run reads **2 legs**. While a course is being plotted, a click on a ship or a station on the chart picks it too.
 
 The card quotes the flight before she moves: when the burn starts, what it burns in km/s and in kg of fuel, and when she is there. **Fly to *name*** commits it and **Put the flight away** drops it. The quote is taken again every few seconds while the card is open, since both ships keep moving. The card says why when there is no flight: she is already under way, her shuttles are out, the tank cannot pay for it, or the ship named is in the middle of a burn of her own.
 
@@ -208,6 +209,16 @@ Under way her status reads **Bound for *name*** with the phase and the time left
 At a station she docks: the berth, **Refuel** and **Plot next course** are there as after any arrival. At a ship she takes station astern of her on the same orbit, three of that ship’s lengths back and never nearer than 5 km, and stays. Her status reads **Astern of *name*** and **In company with *name* · *n* km astern**, and the console gives the orbit she now holds. She has no berth there, so freight and the dock wait for a station. If the ship is ordered away, Aurora holds the orbit alone. From either place she can be sent on to another ship or station, or plot a course to another world.
 
 A flight under way, and company kept with a ship, survive a reload. The save holds each leg’s start, departure and end, and the planner solves the same legs again on the way back in.
+
+A plotted ship or station is a planned course like any other. The clock is held, the console reads **Planned course · Earth → *name*** with the whole flight’s travel time, arrival, Δv and fuel left, and **Drive thrust** plots it again at another setting. **Long coast** is for transfers between worlds and is switched off. **Preview** runs the playhead through every leg to the end, and **Execute course** flies it. The place she is at now is left out of the list, and nothing is offered while she is under way.
+
+In **Navigation** the orbital chart is the chart of such a flight. **Course** fits it there and does not open the course lens, which charts a transfer from one world’s dock to another’s. Every leg is drawn as one track, each leg’s end has its diamond (**Turn**, then **Meet *name***, **Off *name*** for a station she stands off, or **Dock fix**), and the name of the end is inked over the hulls round it. The card beside the chart names the ship or station, says how far off it is now and gives the flight’s time, arrival and fuel.
+
+What she comes to rest beside is there to be seen. A ship inside 60 km, or inside five of her own lengths, is drawn with her own model at her true size and range, bow along her own track; the nearest is the one shown. A station she has no berth at is drawn the same way inside 40 km. When she arrives, in a flight or at the end of a preview, the view pulls back once until both are in the frame, unless a chart or a wider view shows them already. A reload does not move the view.
+
+She stands off a named station 3 km astern of it on its own circle. Her status reads **Off *name*** and **Standing off *name* · 3.0 km**. The yard is the berth she started from: she goes back into it, and a transfer to another world leaves from it as before.
+
+`Navigation.plot` in `src/engine/guidance.ts` plots a passage in the planner that plans transfers. The session hands it `passageOffers()`, one offer for every ship and station with the order to fly there or the reason there is none. The workers solve the selected flight first, then one fills in the worlds and the others the passages (`src/lib/flight/solve.ts`); results are kept apart in `flights`, and `passagesInReach` in `reach.ts` ranks them for the list. `flightLegs` in `ship-tracks.ts` gives the chart every leg of the flight plotted or flown. `src/engine/ship-company.ts` finds the hull and the station in sight, and `ship-view.ts` draws them in the frame the docked station is drawn in.
 
 `src/lib/flight/passage.ts` plans it. `sketch` judges a run from its two burns alone, without touching the ephemeris: the thrust it needs and how near the world it passes. `planPassage` searches flight lengths from ten minutes to two hours with it, confirms the first that fits with the real solver (`interceptArcs`), and otherwise steps back round the target’s own circle or waits on hers, whichever arrives first. `ShipSession.quotePassage` and `flyTo` name the target (`fleet/<hull>` or `station/<host>/<slot>`), `FlightSimulation.embark` flies the legs, and `ship-save.ts` keeps them. `ship-passage.test.ts` flies every case through the deck’s own clock.
 

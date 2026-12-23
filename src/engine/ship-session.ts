@@ -1,7 +1,7 @@
 import { livingSol } from '../lib/world/system';
 import { jdFromUnixMs } from '../lib/astro/time';
 import { FlightSimulation } from '../lib/flight/simulation';
-import { elapsedAt, playback } from '../lib/flight/playback';
+import { routeElapsedAt } from '../lib/flight/playback';
 import { shipStep } from '../lib/flight/ship-playback';
 import { catchUpShip, restoreShip, type ShipSave } from '../lib/flight/ship-save';
 import { account, recordEntry, rollMarkets } from '../lib/flight/ship-economy';
@@ -32,11 +32,11 @@ import { fleetKey, fleetPositions } from './capitals';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { norm, stationAt, type Course } from '../lib/flight/navigation';
-import { planPassage, type PassageOrder } from '../lib/flight/passage';
+import { planPassage, type PassageOffer, type PassageOrder } from '../lib/flight/passage';
 import type { State } from '../lib/flight/propagator';
 import { Propagator, subtract } from '../lib/flight/propagator';
 import { reserve } from '../lib/flight/route';
-import { facilitiesFor, facilityKey } from './facilities';
+import { designFor, designs, facilitiesFor, facilityKey, supportContact, yardOffset } from './facilities';
 import { assignedDock, canReserve, dockingOptions } from './docking';
 import type { Berth, DockAssignments } from '../lib/flight/ship-docking';
 import { initialGrid, type Grid } from '../lib/flight/aurora/grid';
@@ -48,8 +48,12 @@ export type ShipStatus = ReturnType<Navigation['snapshot']>;
 // and in the ship's own lengths where she is a big one.
 const COMPANY_KM = 5;
 const COMPANY_LENGTHS = 3;
+// A named station is stood off at this range, astern of it on its circle.
+const STATION_KM = 3;
 // Past this she has lost the ship she was keeping company with.
 const COMPANY_LOST_KM = 60;
+// The yard is a berth she goes back to. She keeps company with nobody there.
+export const atYard = (to: string) => to.endsWith('/yard');
 
 // What a flight to a ship or a station would take, or why she cannot fly it:
 // the wait on her orbit for a clear run, the time to get there from now, what
@@ -95,6 +99,7 @@ export class ShipSession {
     const draft = typeof start === 'number' ? null : start.draft;
     this.cinematic = typeof start !== 'number' && !!start.cinematic;
     this.nav = new Navigation(this.ship, wake, false, draft ?? undefined, true, () => !this.fleet.shuttles.some(away));
+    this.nav.offers = () => this.passageOffers();
     if (!this.ship.course && (typeof start === 'number' || !start.orbit)) {
       this.nav.plan(draft?.target ?? 'moon', draft?.drive ?? 1, draft?.longCoast);
     }
@@ -105,12 +110,38 @@ export class ShipSession {
 
   // The ship Aurora flew to and now holds station on, by chart key and name.
   get company() {
-    return (!this.ship.course && this.ship.route.at(-1)?.course.passage) || undefined;
+    const met = !this.ship.course && this.ship.route.at(-1)?.course.passage;
+    return met && !atYard(met.to) ? met : undefined;
+  }
+
+  // A ship or a station of this world that is no numbered berth, as a point
+  // on a circle: where it is from the world, the same a quarter turn on, and
+  // how long it takes round. The yard and the named stations are met as a
+  // ship is, on the circle they keep.
+  private contact(to: string, ring: ReturnType<OrbitalPorts['ringAt']>, state: State) {
+    const [kind, world, slot] = to.split('/');
+    if (world !== undefined && kind === 'station') {
+      if (world !== ring.host.id) return;
+      const port = facilitiesFor(world).find((item) => facilityKey(item) === to);
+      if (!port) return;
+      if (port.slot === null) {
+        const offset = yardOffset({ state, departure: null }, ring);
+        const tangent: Vec3 = [-offset[1], offset[0], 0];
+        return { name: port.name, note: designs[designFor(port)].name, span: 0, offset, tangent, period: ring.period };
+      }
+      const site = supportContact(ring, Number(slot), state.elapsed);
+      return site && { name: port.name, note: designs[designFor(port)].name, span: 0, ...site };
+    }
+    const hull = fleetPositions({ state, jd: this.ship.jd }, ring).find((p) => fleetKey(p.ship) === to);
+    if (!hull) return;
+    const { name, span, kind: type, faction } = hull.ship;
+    return { ...hull, name, span, note: faction + ' ' + type };
   }
 
   // Where a contact on the chart will be, and the order to fly there, or
-  // why Aurora cannot. A ship is met astern on her own circle. A station of
-  // the ring is docked at.
+  // why Aurora cannot. A station of the ring is docked at. A ship, the yard
+  // and a named station are met on their own circle: the ship and the
+  // station from astern, the yard where it is.
   private passageTo(to: string): { order: PassageOrder; target: State; gravity: Propagator } | string {
     const { ship } = this;
     const host = ship.reference.id;
@@ -131,16 +162,19 @@ export class ShipSession {
         target: stationAt(gravity, host, start.elapsed, start.position, berth).state,
       };
     }
-    const ring = kind === 'fleet' ? this.ports.ringAt(host, start.elapsed, start.position) : undefined;
-    const contact = ring && fleetPositions({ state: start, jd: ship.jd }, ring).find((p) => fleetKey(p.ship) === to);
+    const ring = this.ports.ringAt(host, start.elapsed, start.position);
+    const contact = this.contact(to, ring, start);
     if (!contact) return 'Aurora can fly to a ship or a station of ' + ship.reference.name;
-    const { name, span } = contact.ship;
-    if (contact.live) return name + ' is between burns. Fly to her once she has settled';
-    if (this.company?.to === to && this.rangeTo(to) < COMPANY_LOST_KM) return 'Aurora already keeps company with ' + name;
+    const { name, span } = contact;
+    const yard = atYard(to);
+    if (yard && ship.phase === 'parked' && !this.company) return 'Aurora is at ' + name;
+    if ('live' in contact && contact.live) return name + ' is between burns. Fly to her once she has settled';
+    if (this.company?.to === to && this.rangeTo(to) < COMPANY_LOST_KM)
+      return 'Aurora already ' + (kind === 'station' ? 'stands off ' : 'keeps company with ') + name;
     // The place astern of her on her own circle, as it is now.
     const { offset, tangent, period } = contact;
     const rate = TAU / period;
-    const separation = Math.max(COMPANY_KM, (COMPANY_LENGTHS * span) / 1000);
+    const separation = yard ? 0 : kind === 'station' ? STATION_KM : Math.max(COMPANY_KM, (COMPANY_LENGTHS * span) / 1000);
     const lag = separation / norm(offset),
       c = Math.cos(lag),
       s = -Math.sin(lag);
@@ -156,13 +190,53 @@ export class ShipSession {
     };
   }
 
-  // How far a ship on the chart is from Aurora now, in km.
+  // How far a ship or a station on the chart is from Aurora now, in km.
   private rangeTo(to: string) {
-    const { state, reference, jd } = this.ship;
+    const { state, reference } = this.ship;
     const ring = this.ports.ringAt(reference.id, state.elapsed, state.position);
-    const contact = fleetPositions({ state, jd }, ring).find((p) => fleetKey(p.ship) === to);
+    const contact = this.contact(to, ring, state);
     if (!contact) return Infinity;
     return norm(subtract(contact.offset.map((x, i) => x + ring.position[i]) as Vec3, state.position));
+  }
+
+  /** Every ship and station Aurora could fly to from where she is: the list
+   * the helm plots from. Each comes with its order, or with why not. */
+  passageOffers(): PassageOffer[] {
+    const { ship } = this;
+    const host = ship.reference.id;
+    if (ship.course && ship.phase !== 'arrived') return [];
+    const ring = this.ports.ringAt(host, ship.state.elapsed, ship.state.position);
+    const offer = (item: Pick<PassageOffer, 'to' | 'name' | 'kind' | 'note' | 'color'>): PassageOffer => {
+      const plan = this.passageTo(item.to);
+      return typeof plan === 'string' ? { ...item, error: plan } : { ...item, order: plan.order, target: plan.target };
+    };
+    // Where she is now is no destination.
+    const here = this.berth ? facilityKey(this.berth) : this.company?.to;
+    return [
+      ...facilitiesFor(host).map((port) =>
+        offer({
+          to: facilityKey(port),
+          name: port.name,
+          kind: 'station',
+          note: designs[designFor(port)].name,
+          color: port.color,
+        }),
+      ),
+      ...fleetPositions({ state: ship.state, jd: ship.jd }, ring).map(({ ship: hull }) =>
+        offer({
+          to: fleetKey(hull),
+          name: hull.name,
+          kind: 'ship',
+          note: hull.faction + ' ' + hull.kind,
+          color: hull.color,
+        }),
+      ),
+    ].filter((item) => item.to !== here);
+  }
+
+  /** Plot a flight to one of them, beside the transfers to other worlds. */
+  plotPassage(to: string, drive = this.nav.drive) {
+    return this.nav.plot(to, drive);
   }
 
   quotePassage(to: string): PassageQuote {
@@ -347,11 +421,10 @@ export class ShipSession {
   }
 
   seek(fraction: number) {
-    const course = this.nav.course;
-    if (!course || !this.nav.planning) return;
-    const start = course.samples[0].elapsed;
-    const elapsed = elapsedAt(course, playback(course).total * fraction);
-    this.nav.scrub((elapsed - start) / (course.arrival - start));
+    const legs = this.nav.flown;
+    if (!legs || !this.nav.planning) return;
+    const start = legs[0].samples[0].elapsed;
+    this.nav.scrub((routeElapsedAt(legs, fraction) - start) / (legs.at(-1)!.arrival - start));
   }
 
   advance(seconds: number) {

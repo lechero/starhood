@@ -131,7 +131,8 @@ export class OrbitalPorts {
     if (phase === 'coasting' || phase === 'flipping') return null;
     // A passage is flown on the drive from one orbit to another. She is at
     // a berth only once she has docked, and never while she keeps company.
-    if (flight?.passage ? phase !== 'arrived' : s.keeping) return null;
+    // A leg that ends on a hold ends at no berth either.
+    if (flight?.passage ? phase !== 'arrived' || !!flight.intercept : s.keeping) return null;
     const arriving = phase === 'braking' || phase === 'arrived';
     const port =
       phase === 'parked'

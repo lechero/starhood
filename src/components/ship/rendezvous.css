@@ -8,6 +8,7 @@
   display: flex; align-items: center; gap: 8px;
 }
 .sd-rendezvous .sd-planet { width: 30px; font-size: 15px; }
+.sd-rendezvous .sd-craft { width: 30px; }
 .sd-rendezvous header { gap: 6px; }
 .sd-rendezvous header > div {
   display:grid; grid-template-columns:auto 1fr; align-items:center; gap:3px 6px;

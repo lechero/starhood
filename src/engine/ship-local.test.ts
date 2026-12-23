@@ -93,12 +93,14 @@ it('joins the executed and future tracks at the live fix and docks at the predic
   const frame = localFrame(mid, 800, 540, 1, 0.3, 'moon');
   const track = bodyTrack(mid, 'moon');
   expect(track.past.at(-1)).toEqual(track.future[0]);
-  expect(frame.project(track.future.at(-1)!)).toEqual(frame.arrival);
+  expect(frame.stops).toHaveLength(1);
+  expect(frame.stops[0]).toMatchObject({ ...frame.project(track.future.at(-1)!), name: 'Dock fix' });
   const docked = at(c.arrival);
   const dock = localFrame(docked, 800, 540, 1, 0.3, '');
   expect(dock.id).toBe('moon');
-  expect(dock.fix.x).toBeCloseTo(frame.arrival!.x);
-  expect(dock.fix.y).toBeCloseTo(frame.arrival!.y);
+  expect(dock.stops).toEqual([]);
+  expect(dock.fix.x).toBeCloseTo(frame.stops[0].x);
+  expect(dock.fix.y).toBeCloseTo(frame.stops[0].y);
   const next = at(c.arrival + dock.ring.period / 4);
   expect(norm(subtract(berthTrail(next).at(-1)!, berthTrail(docked)[0]))).toBeLessThan(1e-4);
   expect(bodyTrack(next, 'moon').future).toHaveLength(0);

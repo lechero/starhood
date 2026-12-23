@@ -266,7 +266,7 @@ export class FlightSimulation {
   /** Fly a passage planned from where she is now, in one leg or more. It
    * leaves her berth, so the route she arrived on is done with. The clock
    * may be running. */
-  embark(legs: readonly Course[]) {
+  embark(legs: readonly Course[], hold = false) {
     const { elapsed } = this.state;
     if (!legs.length || (this.course && this.phase !== 'arrived')) return false;
     let from: Pick<State, 'position' | 'velocity' | 'elapsed'> = this.state;
@@ -287,7 +287,7 @@ export class FlightSimulation {
       fuel = reserve(course);
     }
     this.route = legs.map((course) => ({ course, refuel: false }));
-    this.clock.paused = false;
+    this.clock.paused = hold;
     orient(this.attitude, legs[0], elapsed);
     return true;
   }

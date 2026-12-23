@@ -196,25 +196,30 @@ export function yardOffset(
     : [ring.radius * Math.sin(theta), -ring.radius * Math.cos(theta), 0];
 }
 
+// A support site on its outer circle, as a ship on hers: where it is from
+// the world, the same a quarter turn on, and how long it takes to go round.
+// Slot zero and two form the rotating basis of the local equator.
+export function supportContact(ring: Pick<Ring, 'period' | 'slots'> & { host: { id: string } }, slot: number, seconds: number) {
+  const sites = networks[ring.host.id]?.support;
+  if (!sites || slot < 8 || slot >= 8 + sites.length) return;
+  const period = ring.period * supportRadius ** 1.5;
+  const turn = (span: number) => (TAU * (seconds % span)) / span;
+  const phase = turn(period) - turn(ring.period) + 0.4 + (TAU * (slot - 8)) / sites.length;
+  const at = (t: number) =>
+    ring.slots[0].map((x, i) => supportRadius * (x * Math.cos(t) + ring.slots[2][i] * Math.sin(t))) as Vec3;
+  return { offset: at(phase), tangent: at(phase + Math.PI / 2), period };
+}
+
 export function facilityPositions(s: DeckStatus, ring: Ring) {
   const id = ring.host.id;
   const ports = facilitiesFor(id);
-  const seconds = s.state.elapsed,
-    angle = (TAU * (seconds % ring.period)) / ring.period;
-  const outerPeriod = ring.period * supportRadius ** 1.5;
-  // Slot zero and two form the rotating basis of the local equator.
-  const drift = (TAU * (seconds % outerPeriod)) / outerPeriod - angle;
+  const seconds = s.state.elapsed;
   return ports.map((port) => {
     const slot = port.slot;
     let offset: Vec3;
     if (slot === null) offset = yardOffset(s, ring);
     else if (slot < 8) offset = ring.slots[slot];
-    else {
-      const phase = drift + 0.4 + (TAU * (slot - 8)) / networks[id].support!.length;
-      offset = ring.slots[0].map(
-        (x, i) => supportRadius * (x * Math.cos(phase) + ring.slots[2][i] * Math.sin(phase)),
-      ) as Vec3;
-    }
+    else offset = supportContact(ring, slot, seconds)!.offset;
     return { port, offset };
   });
 }

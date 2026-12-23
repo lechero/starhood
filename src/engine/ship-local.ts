@@ -28,7 +28,7 @@ import {
 } from './ship-transfer';
 import { canPlotContact } from './ship-rendezvous';
 import { beltSite } from '../lib/flight/ship-belt';
-import { berthTrail, bodyTrack, circularTrack, hostPath } from './ship-tracks';
+import { berthTrail, bodyTrack, circularTrack, flightLegs, hostPath } from './ship-tracks';
 import type { Harbour } from './harbour';
 import { chartHarbour } from './harbour-chart';
 
@@ -167,11 +167,20 @@ export function localFrame(
   }
   view.lock(ship);
   if (follow) for (const p of planets) p.visible = p.visible && shown(p, p.size, p.body.id === id);
-  const c = s.course;
-  const arrival =
-    c?.target === id && s.state.elapsed < c.arrival
-      ? project(subtract(c.samples.at(-1)!.position, c.targetPath.at(-1)!))
-      : null;
+  // Where each leg still to fly ends about this world. A leg that ends on a
+  // hold ends at no dock: on a turn, or on the ship or station she is bound for.
+  const legs = flightLegs(s);
+  const stops = legs
+    .filter((leg) => leg.target === id && s.state.elapsed < leg.arrival)
+    .map((leg) => ({
+      ...project(subtract(leg.samples.at(-1)!.position, leg.targetPath.at(-1)!)),
+      name:
+        !leg.passage || !leg.intercept
+          ? 'Dock fix'
+          : leg !== legs.at(-1)
+            ? 'Turn'
+            : (leg.passage.to.startsWith('station/') ? 'Off ' : 'Meet ') + leg.passage.name,
+    }));
   // The part of the chart its stylesheet leaves clear, about the viewport.
   const fade = follow?.fade;
   const clear = {
@@ -250,7 +259,7 @@ export function localFrame(
     edge,
     ship,
     size,
-    arrival,
+    stops,
   };
 }
 
@@ -288,7 +297,7 @@ export function drawLocal(
     },
   overlays: Omit<MapHit, 'id'>[],
 ) {
-  const { id, ring, radius, reach, planets, project, ship, size, arrival } = frame;
+  const { id, ring, radius, reach, planets, project, ship, size, stops } = frame;
   const fleet = layers.tactical || layers.independent ? frame.fleet : [];
   const opacity = ctx.globalAlpha;
   const width = ctx.canvas.clientWidth,
@@ -624,8 +633,8 @@ export function drawLocal(
   // A passage to a ship ends on a place that goes round the world with her.
   // Show the way that place still has to come, as a target's track is shown,
   // and ring where it is now: the ship she is flying to.
-  const meet = s.route.at(-1)?.course;
-  if (route && c?.passage && meet?.intercept && meet.passage?.to === c.passage.to && meet.target === id) {
+  const meet = flightLegs(s).at(-1);
+  if (layers.tracks && meet?.passage && meet.intercept && meet.target === id && s.state.elapsed < meet.arrival) {
     const { radial, tangent, rate } = meet.intercept;
     const back = Math.max(-TAU, rate * (s.state.elapsed - meet.arrival));
     const wake = Array.from({ length: 49 }, (_, i) => {
@@ -844,19 +853,31 @@ export function drawLocal(
     // Reserve room for the neighboring world's off-screen pointer, where the
     // rim will carry it, before a hull's name can take the place.
     if (neighbour && !neighbour.visible) labels.push({ ...onRim(neighbour), w: 20, h: 20 });
+    // Where the flight ends is named before the hulls round it, and before
+    // its own turns, so that name is the one a crowded chart keeps. The
+    // hulls are drawn over the place it took, so it is inked again on top.
+    const marks = (layers.tracks ? stops.toReversed() : []).map((stop) => {
+      const before = labels.length;
+      label(stop, stop.name, amber, 12);
+      return { stop, plate: labels.length > before ? labels.at(-1) : undefined };
+    });
     markFleet();
     markDraft();
-    if (arrival && layers.tracks) {
+    for (const { stop, plate } of marks) {
       ctx.save();
-      ctx.translate(arrival.x, arrival.y);
+      ctx.translate(stop.x, stop.y);
       ctx.rotate(Math.PI / 4);
       ctx.strokeStyle = amber;
       ctx.lineWidth = 2;
       ctx.strokeRect(-6, -6, 12, 12);
       ctx.restore();
-      // A leg that ends on a hold ends at no dock: on a turn, or on the ship.
-      const last = s.legIndex >= s.route.length - 1;
-      label(arrival, c?.passage && c.intercept ? (last ? 'Meet ' + c.passage.name : 'Turn') : 'Dock fix', amber, 12);
+      if (!plate) continue;
+      ctx.fillStyle = '#041120eb';
+      ctx.beginPath();
+      ctx.roundRect(plate.x - plate.w / 2, plate.y - plate.h / 2, plate.w, plate.h, 4);
+      ctx.fill();
+      ctx.fillStyle = amber;
+      ctx.fillText(stop.name, plate.x, plate.y);
     }
     for (const p of ports.sort((a, b) => Number(b.slot === active?.slot) - Number(a.slot === active?.slot))) {
       const name = p.port.name;
