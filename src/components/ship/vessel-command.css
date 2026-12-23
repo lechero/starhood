@@ -14,7 +14,12 @@
 .vc[data-authority=allied] {--tone:#b9c9dc;}
 .vc[data-authority=hostile] {--tone:var(--red);}
 .vc > :not(.vc-id),.vc-id :is(button,a) {pointer-events:auto;}
-.vc-id {text-shadow:0 2px 8px #000;flex:none;}
+.vc-id {position:relative;isolation:isolate;text-shadow:0 0 2px #020a14,0 2px 8px #000;flex:none;}
+/* A soft shade behind the header, for when a sunlit world is in the view. */
+.vc-id::before {
+  content:"";position:absolute;z-index:-1;inset:-14px -28px -12px -14px;border-radius:22px;pointer-events:none;
+  background:radial-gradient(115% 115% at 12% 20%,#030c18d1,#030c189c 55%,#030c1800 100%);
+}
 .vc-kicker {
   display:flex;align-items:center;gap:7px;min-height:15px;margin-left:55px;
   font:500 10px/1.4 var(--font-mono);letter-spacing:.07em;text-transform:uppercase;color:#a4b7ce;white-space:nowrap;
