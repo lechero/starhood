@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TAU } from '../astro/constants';
 import { OrderBook, berthId, berthSlot, totalDeltaV, type Plan, type Quote, type Ring } from './orders';
-import { fix, type Circle } from './track';
+import { fix, lapsOf, type Circle } from './track';
 
 const ring: Ring = { period: 15_950, speed: 5.39, radius: 13_700 };
 const charted: Record<string, Circle> = {
@@ -111,11 +111,90 @@ describe('order book', () => {
     expect(reason('vigil', { kind: 'rendezvous', target: 'ghost' })).toBe('Target is not in orbit here');
     expect(reason('ghost', { kind: 'orbit', radius: 1.5 })).toBe('Not in orbit here');
     expect(reason('vigil', { kind: 'orbit', radius: 1.6 }, 0.1)).toMatch(/^Needs \d\.\d\d km\/s, 0\.10 left$/);
+    charted.twin = { ...charted.karuzara, angle: charted.karuzara.angle - 0.0001 };
+    expect(reason('twin', { kind: 'rendezvous', target: 'karuzara' })).toBe('Already in company with KARUZARA');
     charted.twin = { ...charted.karuzara, angle: 2 };
-    expect(reason('twin', { kind: 'rendezvous', target: 'karuzara' })).toBe(
-      'Shares KARUZARA’s orbit. Change orbit first to close the gap',
-    );
+    expect(reason('twin', { kind: 'rendezvous', target: 'karuzara' }, 0.01)).toMatch(/^Needs \d\.\d\d km\/s, 0\.01 left$/);
     delete charted.twin;
+  });
+
+  it('closes on a ship that shares her orbit with laps of a phasing orbit', () => {
+    const trail = 0.002;
+    for (const angle of [charted.karuzara.angle - 0.8, charted.karuzara.angle + 0.8, charted.karuzara.angle + 3]) {
+      const book = new OrderBook();
+      charted.twin = { ...charted.karuzara, angle };
+      const plan = accepted(book.quote('twin', { kind: 'rendezvous', target: 'karuzara' }, 700, ring, chart, { trail }));
+      // She leaves at once: there is no window to wait for on one orbit.
+      expect(plan.depart).toBe(700);
+      expect(plan.deltaV[0]).toBeCloseTo(plan.deltaV[1], 12);
+      expect(plan.deltaV[0]).toBeGreaterThan(0);
+      expect(lapsOf(plan.legs, ring.period)).toBeGreaterThan(0);
+      book.issue('twin', plan, 700);
+      expect(book.phase('twin', 701)).toBe('transfer');
+      const there = plan.arrive + 5;
+      expect(book.company('twin', there, ring.period, chart)).toBe('karuzara');
+      const mine = book.fix('twin', there, ring.period)!;
+      const theirs = fix(charted.karuzara, there, ring.period);
+      expect(mine.radius).toBeCloseTo(1.55, 7);
+      expect(turn(theirs.angle - mine.angle)).toBeCloseTo(trail, 6);
+      // Every point of the way stays inside the limits.
+      for (let i = 0; i <= 200; i++) {
+        const { radius } = book.fix('twin', 700 + ((plan.arrive - 700) * i) / 200, ring.period)!;
+        expect(radius).toBeGreaterThan(0.62 - 1e-9);
+        expect(radius).toBeLessThan(2.2 + 1e-9);
+      }
+    }
+    delete charted.twin;
+  });
+
+  it('takes more laps when the reserve will not pay for fewer', () => {
+    const book = new OrderBook();
+    charted.twin = { ...charted.karuzara, angle: charted.karuzara.angle - 0.8 };
+    const meet = { kind: 'rendezvous', target: 'karuzara' } as const;
+    const quick = accepted(book.quote('twin', meet, 0, ring, chart));
+    const thrifty = accepted(book.quote('twin', meet, 0, ring, chart, { budget: totalDeltaV(quick) * 0.6 }));
+    expect(lapsOf(thrifty.legs, ring.period)).toBeGreaterThan(lapsOf(quick.legs, ring.period));
+    expect(totalDeltaV(thrifty)).toBeLessThan(totalDeltaV(quick) * 0.6);
+    expect(thrifty.arrive).toBeGreaterThan(quick.arrive);
+    delete charted.twin;
+  });
+
+  it('follows a ship that moves onto her own orbit, where it once stood her down', () => {
+    const book = new OrderBook();
+    const meet = accepted(book.quote('vigil', { kind: 'rendezvous', target: 'wayfarer' }, 100, ring, chart));
+    book.issue('vigil', meet, 100);
+    // Wayfarer comes down to the orbit Vigil holds.
+    const down = accepted(book.quote('wayfarer', { kind: 'orbit', radius: 1.13 }, 100, ring, chart));
+    book.issue('wayfarer', down, 100);
+    const again = book.standing('vigil')!;
+    expect(again.revised).toBe(100);
+    expect(lapsOf(again.legs, ring.period)).toBeGreaterThan(0);
+    // She is not there before Wayfarer is.
+    expect(again.arrive).toBeGreaterThanOrEqual(down.arrive);
+    expect(book.company('vigil', again.arrive + 5, ring.period, chart)).toBe('wayfarer');
+  });
+
+  it('moves a ship along the ring from one station to the next', () => {
+    const book = new OrderBook();
+    const ports = (hull: string): Circle | undefined => {
+      const slot = berthSlot(hull);
+      return slot === undefined ? chart(hull) : { kind: 'circle', from: 0, radius: 1, angle: (TAU * slot) / 8 };
+    };
+    const trail = 6 / ring.radius;
+    const call = accepted(book.quote('vigil', { kind: 'rendezvous', target: berthId(2) }, 0, ring, ports, { trail }));
+    book.issue('vigil', call, 0);
+    const docked = call.arrive + 10;
+    const next = accepted(book.quote('vigil', { kind: 'rendezvous', target: berthId(3) }, docked, ring, ports, { trail }));
+    expect(lapsOf(next.legs, ring.period)).toBe(1);
+    // An eighth of a turn ahead: one short lap that dips under the ring.
+    expect(next.arrive - docked).toBeCloseTo(ring.period * (1 - 1 / 8), 3);
+    expect((next.legs[1] as { r2: number }).r2).toBeLessThan(1);
+    book.issue('vigil', next, docked);
+    expect(book.company('vigil', next.arrive + 10, ring.period, ports)).toBe(berthId(3));
+    expect(book.quote('vigil', { kind: 'rendezvous', target: berthId(3) }, next.arrive + 10, ring, ports, { trail })).toEqual({
+      ok: false,
+      reason: 'Already in company with ' + berthId(3),
+    });
   });
 
   it('withdraws an order before the first burn and refunds it', () => {

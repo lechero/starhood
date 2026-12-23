@@ -5,7 +5,9 @@ import { TAU } from '../astro/constants';
 // inertial and lie in the ring plane. Times are seconds on the voyage clock.
 export type Circle = { kind: 'circle'; from: number; radius: number; angle: number };
 // Half an ellipse between two circular orbits. One burn leaves the first
-// orbit, a second one a half turn later stays on the other.
+// orbit, a second one a half turn later stays on the other. Between two
+// places on one orbit it is whole laps of an ellipse instead: `r2` is its far
+// point, and it ends where it began. See `phasing`.
 export type Transfer = { kind: 'transfer'; from: number; until: number; r1: number; r2: number; angle: number };
 export type Leg = Circle | Transfer;
 // Radial and along-track speed are in ring radii per second.
@@ -69,6 +71,27 @@ export function transfer(from: Circle, radius: number, depart: number, ring: num
     { kind: 'circle', from: until, radius, angle: angle + Math.PI },
   ];
 }
+
+// Whole laps of an ellipse that leaves a circular orbit and comes back to it
+// at the same point. A shorter lap than the circle's gains ground along the
+// orbit and a longer one loses it: she ends `shift` radians ahead of where
+// she would have been. Both burns are `burns(r1, r2)[0]`.
+export function phasing(from: Circle, shift: number, laps: number, depart: number, ring: number): [Transfer, Circle] {
+  const scale = 1 - shift / (TAU * laps);
+  const until = depart + (laps * scale * TAU) / turnRate(from.radius, ring);
+  const angle = fix(from, depart, ring).angle;
+  return [
+    { kind: 'transfer', from: depart, until, r1: from.radius, r2: from.radius * (2 * scale ** (2 / 3) - 1), angle },
+    { kind: 'circle', from: until, radius: from.radius, angle },
+  ];
+}
+// How many laps a leg flies when it ends on the orbit it left. Zero for the
+// half ellipse between two orbits.
+export const lapsOf = (legs: Leg[], ring: number) => {
+  const [from, across, to] = legs;
+  if (across?.kind !== 'transfer' || from?.kind !== 'circle' || to?.kind !== 'circle' || from.radius !== to.radius) return 0;
+  return Math.max(1, Math.round((across.until - across.from) / fix(across, across.from, ring).period));
+};
 
 const turn = (angle: number) => ((angle % TAU) + TAU) % TAU;
 

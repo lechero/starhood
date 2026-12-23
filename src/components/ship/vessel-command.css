@@ -236,7 +236,8 @@
 .sd .vc-commit:not(:disabled):hover {background:#b6f3ff;color:#041728;}
 /* The order stays in reach when the quote is taller than the sheet. */
 .sd .vc-commit {position:sticky;bottom:0;box-shadow:0 -10px 12px 2px #08142296,0 7px 0 #071221;}
-.sd .vc-commit:disabled {background:#172a3b;color:#8296ab;font-weight:540;font-size:12.5px;cursor:default;}
+/* Opaque, or the form it floats over shows through the reason. */
+.sd .vc-commit:disabled {opacity:1;background:#172a3b;color:#8296ab;font-weight:540;font-size:12.5px;cursor:default;}
 .vc :is(button,a,select,input):focus-visible {outline:2px solid var(--cyan);outline-offset:1px;}
 
 /* The column speaks for whichever hull is selected, so the older Aurora-only

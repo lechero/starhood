@@ -1,5 +1,6 @@
 import { parseBook } from './order-save';
-import { burns, fix, legAt, phasingWait, transfer, type Circle, type Fix, type Leg } from './track';
+import { burns, fix, legAt, phasing, phasingWait, transfer, type Circle, type Fix, type Leg } from './track';
+import { TAU } from '../astro/constants';
 
 // Standing orders for ships that circle one host. A ship without an entry
 // stays on its charted orbit, so the book only ever holds the exceptions.
@@ -44,6 +45,11 @@ export const orbitLimits = { min: 1.08, max: 1.92 };
 const sameOrbit = 0.003;
 // Two ships on one orbit fly in company within this angle, about 140 km.
 const nearby = 0.01;
+// A ship this close to her place astern of another is there, about 3 km.
+const inPlace = 0.0002;
+// A phasing orbit may dip this low or swing this high, and take this many
+// laps. Lower than the ring by a third still clears the air of the world.
+const phasingLimits = { min: 0.62, max: 2.2, laps: 8 };
 // One second in days. A flight that was reset starts a new epoch.
 const epochSlack = 1 / 86400;
 const apart = (a: number, b: number) => Math.abs(a - b) > epochSlack;
@@ -180,8 +186,10 @@ export class OrderBook {
     if (!order || now >= order.arrive) return;
     const from = Math.max(now, order.depart);
     const at = (time: number) => fix(order.legs[1], time, ring);
+    // Laps of a phasing orbit retrace one ellipse. Draw it once.
+    const span = Math.min(order.arrive - from, at(from).period);
     return {
-      path: Array.from({ length: steps + 1 }, (_, i) => at(from + ((order.arrive - from) * i) / steps)),
+      path: Array.from({ length: steps + 1 }, (_, i) => at(from + (span * i) / steps)),
       burns: [...(now < order.depart ? [at(order.depart)] : []), at(order.arrive)],
       radius: (order.legs[2] as Circle).radius,
     };
@@ -226,8 +234,38 @@ export class OrderBook {
       const moving = this.orders.get(order.target);
       const target = moving ? (moving.legs.at(-1) as Circle) : (this.stations.get(order.target) ?? theirs);
       radius = target.radius;
-      if (Math.abs(radius - from.radius) < sameOrbit)
-        return refused('Shares ' + name(order.target) + '’s orbit. Change orbit first to close the gap');
+      if (Math.abs(radius - from.radius) < sameOrbit) {
+        // She is on that orbit already. Laps of a phasing orbit close the gap along it.
+        const ahead = fix(target, now, ring.period).angle - (options.trail ?? 0) - fix(from, now, ring.period).angle;
+        const gap = ((ahead % TAU) + TAU) % TAU;
+        if (Math.min(gap, TAU - gap) < inPlace) return refused('Already in company with ' + name(order.target));
+        const here: Circle = { kind: 'circle', from: now, radius: from.radius, angle: fix(from, now, ring.period).angle };
+        const left = (options.budget ?? Infinity) - this.spent(hull) + this.refund(hull, now);
+        // Gain the gap on a shorter lap or lose the rest of the turn on a
+        // longer one, in as many laps as it takes to stay inside the limits.
+        const ways = [gap, gap - TAU]
+          .flatMap((shift) => Array.from({ length: phasingLimits.laps }, (_, i) => phasing(here, shift, i + 1, now, ring.period)))
+          .filter(([ellipse]) => ellipse.r2 >= phasingLimits.min && ellipse.r2 <= phasingLimits.max)
+          // The ship to meet may still be on her way to this orbit.
+          .filter(([ellipse]) => ellipse.until >= (moving?.arrive ?? 0))
+          .map((legs) => ({ legs, burn: burns(legs[0].r1, legs[0].r2)[0] * ring.speed }))
+          .sort((a, b) => a.legs[0].until - b.legs[0].until);
+        if (!ways.length) return refused('No transfer window to ' + name(order.target));
+        const way = ways.find((item) => 2 * item.burn <= left);
+        if (!way) {
+          const least = Math.min(...ways.map((item) => 2 * item.burn));
+          return refused('Needs ' + least.toFixed(2) + ' km/s, ' + Math.max(0, left).toFixed(2) + ' left');
+        }
+        return {
+          ok: true,
+          order,
+          depart: now,
+          arrive: way.legs[0].until,
+          deltaV: [way.burn, way.burn],
+          legs: [here, ...way.legs],
+          terms: this.terms(ring, options),
+        };
+      }
       const wait = phasingWait(from, target, now, ring.period, options.trail, moving?.arrive);
       if (wait === undefined) return refused('No transfer window to ' + name(order.target));
       depart = now + wait;
@@ -238,10 +276,14 @@ export class OrderBook {
       return refused('Needs ' + totalDeltaV({ deltaV }).toFixed(2) + ' km/s, ' + Math.max(0, left).toFixed(2) + ' left');
     const here: Circle = { kind: 'circle', from: now, radius: from.radius, angle: fix(from, now, ring.period).angle };
     const [ellipse, circle] = transfer(here, radius, depart, ring.period);
+    return { ok: true, order, depart, arrive: ellipse.until, deltaV, legs: [here, ellipse, circle], terms: this.terms(ring, options) };
+  }
+
+  private terms(ring: Ring, options: QuoteOptions) {
     const terms: Terms = { ring: { period: ring.period, speed: ring.speed, radius: ring.radius } };
     if (options.budget !== undefined) terms.budget = options.budget;
     if (options.trail !== undefined) terms.trail = options.trail;
-    return { ok: true, order, depart, arrive: ellipse.until, deltaV, legs: [here, ellipse, circle], terms };
+    return terms;
   }
 
   issue(hull: string, plan: Plan, now: number, epoch?: number) {

@@ -1,9 +1,10 @@
 import { Show, createMemo } from 'solid-js';
 import type { Plan } from '~/lib/vessel/orders';
-import { fix, legAt } from '~/lib/vessel/track';
+import { fix, lapsOf, legAt, type Transfer } from '~/lib/vessel/track';
 
 // A plan seen from above the pole: the orbit she holds, the half ellipse
-// between the two burns and the orbit beyond. The first burn sits at three
+// between the two burns and the orbit beyond. A plan along one orbit shows
+// the phasing ellipse she laps instead. The first burn sits at three
 // o'clock, so the picture holds still while she flies it.
 export function OrderPlot(props: {
   plan: Pick<Plan, 'legs' | 'depart' | 'arrive'>;
@@ -20,7 +21,10 @@ export function OrderPlot(props: {
   const zero = () => fix(props.plan.legs[1], props.plan.depart, props.ring).angle;
   const from = () => fix(props.plan.legs[0], props.plan.depart, props.ring).radius;
   const to = () => fix(props.plan.legs.at(-1)!, props.plan.arrive, props.ring).radius;
-  const reach = () => 1.12 * Math.max(from(), to(), props.target?.radius ?? 0);
+  const laps = () => lapsOf(props.plan.legs, props.ring);
+  // The far point of a phasing ellipse.
+  const far = () => (props.plan.legs[1] as Transfer).r2;
+  const reach = () => 1.12 * Math.max(from(), to(), laps() ? far() : 0, props.target?.radius ?? 0);
   const place = (radius: number, angle: number) =>
     [radius * Math.cos(angle - zero()), -radius * Math.sin(angle - zero())] as const;
   const at = (time: number) => {
@@ -29,8 +33,11 @@ export function OrderPlot(props: {
   };
   const arc = createMemo(() => {
     const { depart, arrive } = props.plan;
-    return Array.from({ length: 41 }, (_, i) =>
-      at(depart + ((arrive - depart) * i) / 40)
+    // Every lap retraces the first.
+    const span = (arrive - depart) / (laps() || 1);
+    const steps = laps() ? 72 : 40;
+    return Array.from({ length: steps + 1 }, (_, i) =>
+      at(depart + (span * i) / steps)
         .map((n) => n.toFixed(4))
         .join(','),
     ).join(' ');
@@ -44,11 +51,20 @@ export function OrderPlot(props: {
         role="img"
         aria-label={
           props.name +
-          (to() > from() ? ' climbs from ' : ' descends from ') +
-          props.height(from()) +
-          ' to ' +
-          props.height(to()) +
-          ' over half a turn' +
+          (laps()
+            ? ' stays on the orbit at ' +
+              props.height(from()) +
+              ' and flies ' +
+              laps() +
+              (laps() === 1 ? ' lap' : ' laps') +
+              ' of an ellipse that ' +
+              (far() < from() ? 'dips to ' : 'swings out to ') +
+              props.height(far())
+            : (to() > from() ? ' climbs from ' : ' descends from ') +
+              props.height(from()) +
+              ' to ' +
+              props.height(to()) +
+              ' over half a turn') +
           (props.target ? ' to meet ' + props.target.name : '')
         }
       >
@@ -67,7 +83,9 @@ export function OrderPlot(props: {
         <span data-key="ship">{props.name}</span>
         <Show when={props.target}>{(target) => <span data-key="target">{target().name}</span>}</Show>
         <span data-key="from">Now {props.height(from())}</span>
-        <span data-key="to">After {props.height(to())}</span>
+        <span data-key="to">
+          {laps() ? (far() < from() ? 'Dips to ' : 'Out to ') + props.height(far()) : 'After ' + props.height(to())}
+        </span>
         <span data-key="burn">Burn points</span>
       </figcaption>
     </figure>

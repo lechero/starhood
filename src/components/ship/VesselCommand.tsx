@@ -21,7 +21,7 @@ import {
 import { SECONDS_PER_DAY, TAU } from '~/lib/astro/constants';
 import { unixMsFromJd } from '~/lib/astro/time';
 import { openFleetBook } from '~/lib/vessel/fleet-book';
-import { fix, type Circle } from '~/lib/vessel/track';
+import { fix, lapsOf, type Circle } from '~/lib/vessel/track';
 import { rateLabel } from './FlightTime';
 import { OrderPlot } from './OrderPlot';
 import {
@@ -97,8 +97,13 @@ export function span(seconds: number) {
   if (s < 86_400) return Math.floor(s / 3600) + ' h ' + String(Math.floor((s % 3600) / 60)).padStart(2, '0') + ' min';
   return Math.floor(s / 86_400) + ' d ' + Math.floor((s % 86_400) / 3600) + ' h';
 }
+// A nudge between two ships that are nearly together is less than a metre a second.
 const metres = (kmPerSecond: number) =>
-  kmPerSecond < 1 ? Math.round(kmPerSecond * 1000) + ' m/s' : kmPerSecond.toFixed(2) + ' km/s';
+  kmPerSecond < 0.0095
+    ? (kmPerSecond * 1000).toFixed(1) + ' m/s'
+    : kmPerSecond < 1
+      ? Math.round(kmPerSecond * 1000) + ' m/s'
+      : kmPerSecond.toFixed(2) + ' km/s';
 // Standard gravity in km/s².
 const g0 = 0.00980665;
 
@@ -627,10 +632,12 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     version();
     const here = selected();
     if (!commandable(here) || station() !== 'port') return [];
-    // Between burns she can go nowhere else, and alongside she is there.
-    if (phaseOf(here) === 'transfer' || call()?.alongside) return [];
+    // Between burns she can go nowhere else.
+    if (phaseOf(here) === 'transfer') return [];
     return berths
       .map((berth) => ({ name: berth.name, ...reach(here, berth.id, 'Alongside') }))
+      // The station she is at has its own line above.
+      .filter((line) => line.range >= 0)
       .sort((a, b) => a.range - b.range);
   });
   function resupply() {
@@ -1240,7 +1247,12 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                                     </em>
                                   </dd>
                                   <dt>Coast</dt>
-                                  <dd>{span(flight().arrive - flight().depart)}</dd>
+                                  <dd>
+                                    {span(flight().arrive - flight().depart)}
+                                    <Show when={lapsOf(flight().legs, ring().period)}>
+                                      {(laps) => <em>{laps() === 1 ? '1 lap' : laps() + ' laps'} to close the gap</em>}
+                                    </Show>
+                                  </dd>
                                   <dt>Burn 2</dt>
                                   <dd>
                                     {burn(flight().deltaV[1])} <em>{clock(flight().arrive)}</em>

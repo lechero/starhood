@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TAU } from '../astro/constants';
-import { burns, fix, locate, phasingWait, transfer, transferTime, turnRate, type Circle } from './track';
+import { burns, fix, lapsOf, locate, phasing, phasingWait, transfer, transferTime, turnRate, type Circle } from './track';
 
 // Earth's station ring: about 13,700 km out, one turn in 4.43 hours.
 const ring = 15_950;
@@ -104,5 +104,38 @@ describe('waiting for a rendezvous window', () => {
 
   it('has no window between orbits that turn in step', () => {
     expect(phasingWait(circle(1.4), circle(1.4, 2), 0, ring)).toBeUndefined();
+  });
+});
+
+describe('phasing orbits', () => {
+  const home = circle(1.4, 0.3);
+  it.each([
+    ['gains ground on shorter laps', 0.9, 2],
+    ['loses ground on longer laps', -1.2, 3],
+  ])('%s and comes back to the orbit she left', (_, shift, laps) => {
+    const [ellipse, after] = phasing(home, shift, laps, 500, ring);
+    const legs = [home, ellipse, after];
+    // No jump at either burn.
+    const leaving = fix(ellipse, 500, ring);
+    expect(leaving.radius).toBeCloseTo(1.4, 9);
+    expect(leaving.radial).toBeCloseTo(0, 9);
+    expect(turn(leaving.angle - fix(home, 500, ring).angle)).toBeCloseTo(0, 9);
+    const back = fix(ellipse, ellipse.until, ring);
+    expect(back.radius).toBeCloseTo(1.4, 7);
+    expect(turn(back.angle - after.angle + 1) - 1).toBeCloseTo(0, 7);
+    // She ends `shift` ahead of a twin that never burned.
+    const twin = fix(home, ellipse.until, ring).angle;
+    expect(turn(locate(legs, ellipse.until, ring).angle - twin - shift + 1) - 1).toBeCloseTo(0, 7);
+    // Shorter laps dip below the orbit, longer ones swing above it.
+    expect(Math.sign(ellipse.r2 - 1.4)).toBe(-Math.sign(shift));
+    expect(ellipse.until - 500).toBeCloseTo((laps - shift / TAU) * ring * 1.4 ** 1.5, 5);
+    expect(lapsOf(legs, ring)).toBe(laps);
+    // Energy holds along the way.
+    const mid = fix(ellipse, 500 + (ellipse.until - 500) * 0.37, ring);
+    expect(speed(mid) ** 2 / 2 - gravity / mid.radius).toBeCloseTo(-gravity / (1.4 + ellipse.r2), 12);
+  });
+
+  it('counts no laps on the half ellipse between two orbits', () => {
+    expect(lapsOf([circle(1.13), ...transfer(circle(1.13), 1.55, 0, ring)], ring)).toBe(0);
   });
 });
