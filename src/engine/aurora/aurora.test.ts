@@ -73,8 +73,10 @@ it('keeps the Explorer silhouette and scale across the flight and chart meshes',
   for (const [geometry, limit] of [
     [explorerGeometry(), 45000],
     [explorerSymbol(), 2500],
-    [eagleGeometry(), 2200],
-    [petrelGeometry(), 3000],
+    [eagleGeometry(), 16000],
+    // A parked row draws the same airframe through fewer points.
+    [eagleGeometry(false, 0.45), 6500],
+    [petrelGeometry(), 15000],
   ] as const) {
     const { position, normal, color, glow } = geometry.attributes;
     expect(geometry.index!.count / 3).toBeLessThan(limit);

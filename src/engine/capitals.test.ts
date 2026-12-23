@@ -103,7 +103,8 @@ it('builds the base to its budget, with window bands on everything set into the 
     const g = node.geometry;
     triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
   });
-  expect(triangles).toBeLessThan(600000);
+  // Thirty-seven smooth Falcons stand in the hangar rows, built coarse.
+  expect(triangles).toBeLessThan(650000);
   for (const name of [
     'Approach collars',
     'Antenna array',

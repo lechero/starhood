@@ -52,7 +52,7 @@ export function battleFleet(dot: Texture) {
     const root = new Group();
     let fighter: ReturnType<typeof makeEagle> | undefined;
     if (u.lane !== undefined && (u.model === 'eagle' || u.model === 'corinari' || u.model === 'takaran')) {
-      fighter = makeEagle((parts ??= eagleParts()), paint);
+      fighter = makeEagle((parts ??= eagleParts(0.5)), paint);
       fighter.equip(u.model);
       fighter.root.scale.setScalar(deckScale(u.model) * metresPerUnit);
       root.add(fighter.root);

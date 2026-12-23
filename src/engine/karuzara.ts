@@ -82,11 +82,14 @@ export function karuzara() {
   const terminal = add('Falcon hangar', flightLine());
   terminal.position.set(...bay);
   add('Hangar supports', hangarSupports(bay, floor));
-  const falcon = interceptorGeometry('falcon');
+  // The rows stand deep in the rock, so they are built coarser than the
+  // Falcon on duty, which flies out past the camera.
+  const falcon = interceptorGeometry('falcon', 0.4),
+    lead = interceptorGeometry('falcon');
   falcon.computeBoundingBox();
   const scale = modelMetres.falcon / (unit * (falcon.boundingBox!.max.x - falcon.boundingBox!.min.x));
-  function craft(x: number, y: number, angle: number) {
-    const f = add('Falcon', falcon, skin);
+  function craft(x: number, y: number, angle: number, airframe = falcon) {
+    const f = add('Falcon', airframe, skin);
     f.rotation.z = angle;
     f.position.set(bay[0] + x, bay[1] + y, bay[2] + 0.16);
     f.scale.setScalar(scale);
@@ -94,7 +97,7 @@ export function karuzara() {
   }
   for (const s of sides)
     for (let j = 0; j < 9; j++) for (const r of [0.97, 1.41]) craft(s * r, -2.56 + j * 0.64, s > 0 ? Math.PI : 0);
-  const duty = craft(0, 1.52, -Math.PI / 2);
+  const duty = craft(0, 1.52, -Math.PI / 2, lead);
   duty.name = 'Duty Falcon';
   const jets = new HullBuilder();
   for (const s of sides)

@@ -1,299 +1,640 @@
 import { Group, Mesh, type Material } from 'three';
 import type { Vec3 } from '../../lib/astro/kepler';
-import { black, gold, HullBuilder, ice, navy, pearl, red, silver, slate, steel, white } from './mesh';
+import { ease } from '../jung/kit';
+import { black, blue, gold, HullBuilder, ice, navy, pearl, red, silver, slate, steel, white } from './mesh';
 import { sides } from './shell';
+import { block, body, coarse, spin, wing, type P2, type Rib } from './surfaces';
 
 const rescue = 0xff6728,
   glass = 0x128cbc,
-  deep = 0x063650;
-const frame = (x: number, w: number, bottom: number, top: number): Vec3[] => {
-  const h = top - bottom;
-  return [
-    [x, -w * 0.61, top],
-    [x, w * 0.61, top],
-    [x, w * 0.9, top - h * 0.14],
-    [x, w, top - h * 0.31],
-    [x, w, bottom + h * 0.2],
-    [x, 0.68 * w, bottom],
-    [x, -0.68 * w, bottom],
-    [x, -w, bottom + h * 0.2],
-    [x, -w, top - h * 0.31],
-    [x, -w * 0.9, top - h * 0.14],
-  ];
+  deep = 0x063650,
+  warm = 0xffcc79;
+
+const bend = (v: number, power: number) => (Math.abs(v) < 1e-9 ? 0 : Math.sign(v) * Math.abs(v) ** (2 / power));
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const smooth = (t: number) => {
+  const u = Math.min(1, Math.max(0, t));
+  return u * u * (3 - 2 * u);
+};
+const along = (line: number[][], x: number) => ease(line, x)[1];
+// The same knots with a station at each of the given places, so that paint
+// and fittings can begin and end exactly there.
+const refine = (knots: number[][], xs: number[]) =>
+  [...knots, ...xs.filter((x) => knots.every((k) => Math.abs(k[0] - x) > 1e-6)).map((x) => ease(knots, x))].sort(
+    (a, b) => a[0] - b[0],
+  );
+
+// The pressure cabin from the rear hatch to the nose: station, half beam,
+// roof, keel, the powers of the crown and the belly, and the height of the
+// widest line. The cockpit roof stands above the cabin and the nose droops
+// away under the windscreen.
+const cabin = [
+  [-5.45, 1.03, 0.97, -0.85, 3.8, 3.8, 0.46],
+  [-5.2, 1.17, 1.1, -0.94, 3.8, 3.8, 0.46],
+  [-4.85, 1.36, 1.27, -1.05, 3.9, 3.9, 0.45],
+  [-4.36, 1.5, 1.4, -1.13, 4, 4, 0.45],
+  [1.75, 1.5, 1.4, -1.13, 4, 4, 0.45],
+  [2.3, 1.47, 1.6, -1.11, 3.2, 3.9, 0.42],
+  [3.08, 1.39, 1.5, -1.04, 3, 3.6, 0.42],
+  [4, 1.2, 1.05, -0.89, 2.8, 3.2, 0.42],
+  [4.9, 0.98, 0.6, -0.7, 2.6, 2.8, 0.44],
+  [5.3, 0.82, 0.4, -0.6, 2.4, 2.5, 0.47],
+  [5.6, 0.66, 0.24, -0.5, 2.2, 2.2, 0.5],
+  [5.8, 0.49, 0.11, -0.41, 2.2, 2.2, 0.5],
+  [5.92, 0.33, 0.01, -0.33, 2.2, 2.2, 0.5],
+  [5.985, 0.16, -0.075, -0.245, 2.2, 2.2, 0.5],
+  [6.004, 0.07, -0.124, -0.196, 2.2, 2.2, 0.5],
+  [6.01, 0.004, -0.158, -0.162, 2.2, 2.2, 0.5],
+];
+const [, , roofLine, keelLine, , , waist] = cabin[3],
+  widest = keelLine + (roofLine - keelLine) * waist;
+// A height on the cabin side, as a share of the rise from the widest line to the roof.
+const share = (z: number) => (z - widest) / (roofLine - widest);
+
+// The paint lines that run the length of the hull. Each ring of the skin has
+// a point on every one of them, so the livery has clean edges. On the side
+// they are shares of the height above or below the widest line, and on the
+// roof shares of the half beam. Aft of the cockpit they are level. Forward of
+// it the same lines carry the glazing: the foot of the window ribbon becomes
+// the foot of the black surround, the foot of the windows the sill of the
+// glass, the cargo rail the corner post, and the roof stripe draws in to the
+// centre post of the windscreen.
+const beltLine = [
+  [-5.45, 0.45],
+  [-4.36, 0.4],
+  [1.75, 0.4],
+  [3.08, 0.42],
+  [4.9, 0.3],
+  [5.3, 0.25],
+  [6.01, 0.2],
+];
+const bandLine = [
+  [1.75, share(0.22)],
+  [3.08, 0.145],
+  [4, 0.253],
+  [4.9, 0.396],
+  [5.3, 0.6],
+  [5.6, 0.5],
+];
+const glassLine = [
+  [1.75, share(0.34)],
+  [2.3, 0.27],
+  [3.08, 0.28],
+  [4, 0.42],
+  [4.9, 0.64],
+  [5.3, 0.8],
+  [5.6, 0.72],
+];
+const stripeLine = [
+  [1.75, 0.62 / 1.5],
+  [2.2, 0.35],
+  [2.65, 0.21],
+  [3.08, 0.033],
+  [4.9, 0.04],
+  [6.01, 0.06],
+];
+const railLine = [
+  [1.75, 0.62],
+  [3.08, 0.56],
+];
+const railInnerLine = [
+  [1.75, 0.54],
+  [3.08, 0.5],
+];
+// Six cabin windows a side. The belly vents stand under the first five.
+const pitch = 0.672,
+  pane = 0.456,
+  firstWindow = -4.058;
+const windowAt = (x: number) => {
+  const n = (x - firstWindow) / pitch;
+  return n > 0 && n < 6 && n % 1 < pane / pitch ? Math.floor(n) : -1;
 };
 
-// Petrel utility launch. High cockpit, faceted pressure cabin, an armored
-// belly and a pair of articulated drive pods clear of the cargo ramp.
-export function petrelGeometry() {
+// Petrel utility launch. A high cockpit over a drooped nose, a soft-cornered
+// pressure cabin on an armored belly, twin canted fins, and a pair of drive
+// pods that swivel on stub pylons clear of the cargo ramp.
+export function petrelGeometry(detail = 1) {
+  return coarse(detail, () => hull(detail));
+}
+function hull(detail: number) {
   const b = new HullBuilder();
-  b.loft(
-    [
-      frame(-5.3, 1.05, -0.86, 1),
-      frame(-4.3, 1.48, -1.03, 1.36),
-      frame(1.7, 1.48, -1.03, 1.36),
-      frame(3.55, 1.31, -0.92, 1.04),
-      frame(5.2, 0.96, -0.63, 0.37),
-      frame(5.9, 0.59, -0.34, 0.13),
-    ],
-    pearl,
-    slate,
-  );
-  b.loft(
-    [
-      frame(-5.22, 1.03, -0.94, -0.46),
-      frame(-4.22, 1.51, -1.13, -0.41),
-      frame(1.88, 1.51, -1.13, -0.41),
-      frame(3.8, 1.29, -0.95, -0.35),
-      frame(5.6, 0.79, -0.56, -0.11),
-    ],
-    navy,
-  );
-  b.loft(
-    [
-      frame(1.45, 1.28, 0.88, 1.38),
-      frame(2.29, 1.37, 0.68, 1.63),
-      frame(3.15, 1.36, 0.27, 1.49),
-      frame(4.92, 1.12, 0.18, 0.6),
-      frame(5.28, 0.98, 0.12, 0.32),
-    ],
-    black,
-  );
-  b.loft([frame(-2.87, 0.62, 1.21, 1.48), frame(1.46, 0.65, 1.19, 1.5), frame(2.6, 0.61, 1.39, 1.66)], white);
-  // Recessed rear hatch, docking collar and ramp hinges.
-  b.box(-5.32, 0, -0.04, 0.09, 1.82, 1.45, black);
-  b.box(-5.38, 0, -0.08, 0.08, 1.48, 1.24, steel);
-  for (let j = 0; j < 5; j++) b.box(-5.43, 0, 0.32 - j * 0.195, 0.04, 1.41, 0.039, navy);
-  b.box(-5.4, 0, 0.79, 0.08, 1.18, 0.082, ice, 1.8);
-  for (const [r, z, c] of [
-    [0.65, 1.53, slate],
-    [0.53, 1.585, rescue],
-    [0.44, 1.64, navy],
-    [0.37, 1.69, steel],
-  ]) {
-    b.lathe(
-      -1.61,
-      0,
-      z,
-      [
-        [r, -0.15],
-        [r, 0],
-        [0, 0],
-      ],
-      c,
-      0,
-      'z',
-      20,
-    );
-  }
-  for (const s of sides) {
-    // Multi-pane glazing, with a central mullion and a blue horizon reflection.
-    const pane = (a: Vec3, b1: Vec3, c: Vec3, d: Vec3, col: number, glow = 0.24) => {
-      const mirror = ([x, y, z]: Vec3): Vec3 => [x, y * s, z];
-      b.quad(mirror(a), mirror(b1), mirror(c), mirror(d), col, glow);
-    };
-    pane([3.08, 0.06, 1.516], [3.08, 0.8, 1.516], [4.91, 0.655, 0.623], [4.91, 0.06, 0.623], glass);
-    pane([3.48, 0.06, 1.322], [3.48, 0.77, 1.322], [3.63, 0.76, 1.249], [3.63, 0.06, 1.249], ice, 0.48);
-    pane([3.12, 0.87, 1.493], [3.12, 1.235, 1.322], [4.91, 1.018, 0.54], [4.91, 0.708, 0.611], deep);
-    pane([3.15, 1.253, 1.305], [3.15, 1.385, 1.101], [4.78, 1.16, 0.362], [4.78, 1.05, 0.598], glass);
-    pane([2.31, 1.398, 1.25], [3, 1.392, 1.09], [3, 1.395, 0.603], [2.31, 1.403, 0.74], glass);
-    b.box(5.48, s * 0.52, 0.14, 0.49, 0.21, 0.115, ice, 1.34);
-    b.box(5.94, s * 0.24, -0.064, 0.14, 0.24, 0.086, white, 1.4);
-    // Window ribbon, cabin entry, sill stripes and rescue-orange bands.
-    b.box(-1.46, s * 1.491, 0.49, 5.51, 0.05, 0.535, navy);
-    for (let i = 0; i < 6; i++) {
-      const x = -3.83 + i * 0.672;
-      b.box(x, s * 1.527, 0.5, 0.456, 0.034, 0.316, i % 3 === 0 ? 0xffcc79 : ice, 1);
-      b.box(x, s * 1.548, 0.591, 0.456, 0.02, 0.055, white, 1.3);
+  // Points of a ring, from the keel up the port side to the crown.
+  const cells = (n: number) => Math.max(1, Math.round(n * detail));
+  const bilge = cells(6),
+    shoulder = cells(4),
+    panes = cells(2);
+  const belt = bilge,
+    sill = belt + 1,
+    sillTop = belt + 2,
+    band = belt + 3,
+    glazing = belt + 4,
+    head = belt + 5,
+    bandTop = belt + 6,
+    rail = bandTop + shoulder,
+    railInner = rail + 1,
+    stripe = railInner + panes,
+    crown = stripe + 1;
+  // The section of the toolkit's oval, with its points on the paint lines.
+  const outline = (k: number[]): P2[] => {
+    const [x, half, top, bottom, crownPower, bellyPower, w] = k,
+      mid = bottom + (top - bottom) * w;
+    const level = (z: number) =>
+      z < mid
+        ? -Math.asin(((mid - z) / (mid - bottom)) ** (bellyPower / 2))
+        : Math.asin(((z - mid) / (top - mid)) ** (crownPower / 2));
+    const above = (f: number) => level(mid + f * (top - mid)),
+      across = (g: number) => Math.acos(g ** (crownPower / 2));
+    const beltZ = mid - along(beltLine, x) * (mid - bottom),
+      bandZ = mid + along(bandLine, x) * (top - mid);
+    const a: number[] = [];
+    a[0] = -Math.PI / 2;
+    a[belt] = level(beltZ);
+    a[sill] = level(mix(beltZ, bandZ, 0.134));
+    a[sillTop] = level(mix(beltZ, bandZ, 0.373));
+    a[band] = level(bandZ);
+    a[glazing] = above(along(glassLine, x));
+    a[rail] = across(along(railLine, x));
+    a[railInner] = across(along(railInnerLine, x));
+    a[stripe] = across(along(stripeLine, x));
+    a[crown] = Math.PI / 2;
+    for (let j = 1; j < bilge; j++) a[j] = mix(a[0], a[belt], j / bilge);
+    // Aft, the window head and the top of the ribbon are level lines under an
+    // evenly cut shoulder. Round the cockpit the same points are spread evenly
+    // from the sill of the glass to the corner post.
+    const nose = smooth((x - 1.75) / 0.55),
+      top0 = above(share(0.76));
+    for (let i = head; i < rail; i++) {
+      const aft = i === head ? above(share(0.66)) : i === bandTop ? top0 : mix(top0, a[rail], (i - bandTop) / shoulder);
+      a[i] = mix(aft, mix(a[glazing], a[rail], (i - glazing) / (rail - glazing)), nose);
     }
-    b.box(0.78, s * 1.51, 0.201, 1.12, 0.103, 1.28, slate);
-    b.box(0.78, s * 1.571, 0.187, 1, 0.035, 1.15, silver);
-    b.box(0.78, s * 1.599, 0.46, 0.49, 0.041, 0.35, deep);
-    b.box(0.78, s * 1.629, 0.45, 0.385, 0.012, 0.26, ice, 0.65);
-    b.box(1.09, s * 1.611, 0.008, 0.134, 0.05, 0.068, navy);
-    b.box(-1.28, s * 1.521, -0.29, 6.12, 0.051, 0.164, rescue);
-    for (const [x, w] of [
-      [-3.99, 0.23],
-      [-3.29, 0.934],
-      [1.61, 0.274],
-    ]) {
-      const ring = (u: number): Vec3[] =>
-        frame(u, 1.512, -0.38, 1.398)
-          .slice(0, 5)
-          .map(([a, y, z]) => [a, s * y, z]);
-      b.patch([ring(x - w / 2), ring(x + w / 2)], rescue);
-    }
-    b.box(-0.67, s * 0.865, 1.368, 2.77, 0.122, 0.054, slate);
-    for (let i = 0; i < 6; i++) b.box(-0.61 + 0.221 * i, s * 0.423, 1.512, 0.11, 0.265, 0.042, navy);
-    // Wing root with a swept tail vane and contrasting cap.
-    const fin = (z: number, x: number, w: number, y: number): Vec3[] => [
-      [x - w, s * y - 0.073, z],
-      [x + w, s * y - 0.073, z],
-      [x + w, s * y + 0.073, z],
-      [x - w, s * y + 0.073, z],
+    for (let j = 1; j < panes; j++)
+      a[railInner + j] = across(mix(along(railInnerLine, x), along(stripeLine, x), j / panes));
+    const port = a.map((t): P2 => {
+      const s = Math.sin(t),
+        power = s < 0 ? bellyPower : crownPower;
+      return [half * bend(Math.cos(t), power), mid + (s < 0 ? mid - bottom : top - mid) * bend(s, power)];
+    });
+    return [
+      ...port,
+      ...port
+        .slice(1, -1)
+        .reverse()
+        .map(([y, z]): P2 => [-y, z]),
     ];
-    // Outboard shoulders leave the entire dorsal cargo rail clear.
-    b.loft([fin(0.59, -3.96, 1.29, 1.22), fin(1.46, -4.74, 0.98, 1.73), fin(2.15, -5.24, 0.631, 1.93)], slate);
-    b.loft([fin(2.15, -5.24, 0.631, 1.93), fin(2.427, -5.54, 0.48, 2.02)], rescue);
-    b.box(-5.43, s * 2.02, 2.45, 0.51, 0.168, 0.058, s < 0 ? ice : red, 1.65);
-    b.box(-3.87, s * 1.28, 0.78, 1.88, 0.46, 0.44, steel);
-    // Recessed belly vents, handrails and cargo tie-downs.
-    for (let j = 0; j < 5; j++) {
-      const x = -3.76 + 0.49 * j;
-      b.box(x, s * 1.5, -0.63, 0.38, 0.08, 0.42, slate);
-      b.box(x, s * 1.55, -0.63, 0.22, 0.06, 0.31, navy);
+  };
+  const windows = Array.from({ length: 6 }, (_, n) => firstWindow + n * pitch);
+  const frames = refine(cabin, [
+    -5.3,
+    -4.14,
+    ...windows.flatMap((x) => [x, x + pane]),
+    0.22,
+    0.29,
+    0.56,
+    1,
+    1.27,
+    1.34,
+    1.47,
+    2,
+    2.65,
+    2.95,
+    3.2,
+    3.45,
+    3.62,
+    4.45,
+  ]);
+  const hoopAft = windows[0] + pane,
+    hoopFore = windows[2];
+  // The livery: the paint and the glow of the cell at x, between ring points
+  // h and h + 1 of either side.
+  const tone = (x: number, i: number): [number, number] => {
+    const h = i < crown ? i : 2 * crown - 1 - i;
+    if (h < belt) return [h === belt - 1 && windowAt(x) >= 0 && windowAt(x) < 5 ? slate : navy, 0];
+    if (x > 1.75 && x < 5.3 && h >= band) {
+      // Glazing in its black surround, with the roof stripe run out to a point.
+      if (h >= stripe) return [x < 3.08 ? white : black, 0];
+      if (x > 3.08 && x < 4.9) {
+        if (h >= railInner) return x > 3.45 && x < 3.62 ? [ice, 0.48] : [glass, 0.24];
+        if (h >= glazing && h < rail && x > 3.2) return [deep, 0.24];
+      }
+      if (x > 2.3 && x < 2.95 && h >= glazing && h < glazing + Math.ceil((shoulder + 2) / 2)) return [glass, 0.24];
+      return [black, 0];
     }
+    if (x > 0.22 && x < 1.34 && h >= sill && h < bandTop) {
+      // Entry door: a silver leaf in a slate frame over its threshold.
+      if (x < 0.29 || x > 1.27 || h === sill) return [slate, 0];
+      return h === glazing && x > 0.56 && x < 1 ? [ice, 0.65] : [silver, 0];
+    }
+    if (x > -4.14 && x < 0.22 && h >= band && h < bandTop) {
+      const n = windowAt(x);
+      return h === glazing && n >= 0 ? [n % 3 ? ice : warm, 1] : [navy, 0];
+    }
+    if (h === sill && x > -4.36 && x < 1.75) return [rescue, 0];
+    if (h >= sill && ((x > -4.36 && x < -4.14) || (x > hoopAft && x < hoopFore))) return [rescue, 0];
+    if (h >= sill && h < stripe && x > 1.47 && x < 1.75) return [rescue, 0];
+    if (h >= stripe && x > hoopFore && x < 1.75) return [white, 0];
+    if (h === rail && x > hoopFore && x < 1.47) return [slate, 0];
+    return [x < -5.3 ? slate : pearl, 0];
+  };
+  const skin = body(b, frames, (x, _, i) => tone(x, i)[0], {
+    shape: outline,
+    step: 0.5,
+    glow: (x, _, i) => tone(x, i)[1],
+    capFore: pearl,
+  });
+  // Where the skin lies, for setting fittings on it.
+  const at = (x: number) => {
+    const [, half, top, bottom, crownPower, bellyPower, w] = ease(frames, x);
+    return { half, top, bottom, crownPower, bellyPower, mid: bottom + (top - bottom) * w };
+  };
+  const roof = (x: number, y: number) => {
+    const k = at(x);
+    return k.mid + (k.top - k.mid) * (1 - (Math.abs(y) / k.half) ** k.crownPower) ** (1 / k.crownPower);
+  };
+  const under = (x: number, y: number) => {
+    const k = at(x);
+    return k.mid - (k.mid - k.bottom) * (1 - (Math.abs(y) / k.half) ** k.bellyPower) ** (1 / k.bellyPower);
+  };
+  const flank = (x: number, z: number) => {
+    const k = at(x),
+      [depth, power] = z < k.mid ? [k.mid - k.bottom, k.bellyPower] : [k.top - k.mid, k.crownPower];
+    return k.half * (1 - (Math.abs(z - k.mid) / depth) ** power) ** (1 / power);
+  };
+
+  // Rear hatch: a rounded lip, a recess, and the ramp with its slats under a light bar.
+  const rim = skin.rings[0],
+    heights = rim.map((p) => p[2]),
+    centre = (Math.min(...heights) + Math.max(...heights)) / 2;
+  const inset = (scale: number, x: number) =>
+    rim.map(([, y, z]): Vec3 => [x, y * scale, centre + (z - centre) * scale]);
+  b.shell(
+    [rim, inset(0.965, -5.485), inset(0.92, -5.49), inset(0.885, -5.47), inset(0.87, -5.44), inset(0.86, -5.33)],
+    (j) => (j < 4 ? slate : black),
+  );
+  b.shell([inset(0.86, -5.33), inset(0, -5.33)], black);
+  block(b, -5.345, 0, -0.08, 0.05, 1.5, 1.16, steel, { n: 16, round: 6 });
+  for (let j = 0; j < 5; j++) block(b, -5.385, 0, 0.3 - j * 0.19, 0.04, 1.36, 0.05, navy, { n: 6 });
+  block(b, -5.37, 0, 0.68, 0.06, 1.1, 0.07, ice, { n: 6, glow: 1.8 });
+
+  // Docking collar: a flange, the rescue ring, a seal and the hatch dome.
+  spin(
+    b,
+    [-1.61, 0, 1.3],
+    [
+      [0.7, 0],
+      [0.7, 0.14],
+      [0.68, 0.17],
+      [0.6, 0.17],
+      [0.6, 0.17],
+      [0.6, 0.22],
+      [0.58, 0.245],
+      [0.5, 0.245],
+      [0.5, 0.245],
+      [0.5, 0.29],
+      [0.48, 0.315],
+      [0.41, 0.315],
+      [0.41, 0.315],
+      [0.41, 0.35],
+      [0.38, 0.38],
+      [0.22, 0.4],
+      [0, 0.405],
+    ],
+    (k) => (k < 4 ? slate : k < 8 ? rescue : k < 12 ? navy : steel),
+    { axis: 'z', n: 20 },
+  );
+  // Blade antenna, and intake slots let into the roof stripe.
+  wing(
+    b,
+    [
+      { le: [-2.3, 0, 1.36], te: [-2.64, 0, 1.36], t: 0.05 },
+      { le: [-2.47, 0, 1.63], te: [-2.64, 0, 1.63], t: 0.03 },
+    ],
+    slate,
+    { m: 4, tip: 0.03 },
+  );
+  const ridge = outline(ease(frames, 0));
+  for (const s of sides)
+    for (let i = 0; i < 6; i++) {
+      const x = -0.61 + 0.221 * i;
+      const mark = (u: number, y: number): Vec3 => [
+        x + u,
+        s * y,
+        mix(ridge[crown][1], ridge[stripe][1], y / ridge[stripe][0]) + 0.012,
+      ];
+      b.quad(mark(-0.055, 0.25), mark(0.055, 0.25), mark(0.055, 0.51), mark(-0.055, 0.51), navy);
+    }
+  // Skid strakes along the armored belly, and a ventral beacon.
+  for (const s of sides) block(b, -1.3, s * 0.42, under(-1.3, 0.42) - 0.01, 5.6, 0.12, 0.07, slate, { n: 8 });
+  spin(
+    b,
+    [0.5, 0, under(0.5, 0) + 0.02],
+    [
+      [0.09, 0],
+      [0.08, -0.045],
+      [0.045, -0.07],
+      [0, -0.08],
+    ],
+    red,
+    { axis: 'z', n: 8, glow: 1.5 },
+  );
+
+  for (const s of sides) {
+    // Canted fin from the rear shoulder, with a rescue cap and a running light.
+    // Its plane is toed in to follow the tail as the tail draws in.
+    const lean = (x: number, z: number) => s * (1.39 + 0.5623 * (z - 1) + 0.0947 * (x + 3.25));
+    const fin = [
+      [-2.35, -5, 0.3, 0.2],
+      [-3.25, -5.47, 1, 0.16],
+      [-4.03, -5.75, 1.6, 0.13],
+      [-4.745, -5.9, 2.15, 0.1],
+      [-5.07, -6.02, 2.4, 0.08],
+    ].map(([le, te, z, t]): Rib => ({ le: [le, lean(le, z), z], te: [te, lean(te, z), z], t }));
+    const reach = 0.07,
+      runs = fin
+        .slice(1)
+        .map((r, n) => Math.hypot(...r.le.map((v, k) => (v + r.te[k] - fin[n].le[k] - fin[n].te[k]) / 2))),
+      height = runs.reduce((sum, v) => sum + v, reach),
+      cap = (height - reach - runs.at(-1)!) / height;
+    wing(b, fin, (span, chord) => (span > cap ? rescue : chord < 0.08 ? navy : slate), { m: 7, cut: 0.45, tip: reach });
+    body(
+      b,
+      [
+        [-5.72, 0.045, 2.468, 2.4],
+        [-5.32, 0.055, 2.474, 2.39],
+      ],
+      s > 0 ? red : ice,
+      { y: lean(-5.52, 2.4), n: 8, aft: 0.07, fore: 0.07, glow: 1.65 },
+    );
+
+    // Stub pylon for the drive pod: a fairing on the flank and the boss the pod turns on.
+    body(
+      b,
+      [
+        [-2.45, 0.08, 0.06, -0.08],
+        [-1.9, 0.32, 0.18, -0.3],
+        [-0.86, 0.36, 0.2, -0.34],
+        [0.05, 0.32, 0.18, -0.3],
+        [0.6, 0.08, 0.06, -0.08],
+      ],
+      (_, up) => (up < 0.3 ? slate : steel),
+      { y: s * 1.2, n: 14, crown: 3.2, step: 0.45, aft: 0.08, fore: 0.08 },
+    );
+    spin(
+      b,
+      [-0.86, s * 1.25, 0.03],
+      [
+        [0.3, 0],
+        [0.3, s * 0.3],
+        [0.27, s * 0.325],
+        [0.27, s * 0.325],
+        [0, s * 0.325],
+      ],
+      (k) => (k === 1 ? gold : slate),
+      { axis: 'y', n: 20 },
+    );
+
+    // Braking ports on the forward cheek: the retro jet fires from the blunt
+    // fore end and the side jets from the slots.
+    const ports = [2.01, 2.13, 2.24, 2.36, 2.47, 2.59];
+    body(
+      b,
+      refine(
+        [
+          [1.8, 0.04, 0.06, -0.1],
+          [2.01, 0.105, 0.2, -0.24],
+          [2.59, 0.105, 0.2, -0.24],
+          [2.72, 0.09, 0.16, -0.2],
+        ],
+        ports,
+      ),
+      (x, up) =>
+        up > 0.3 && up < 0.7 && ports.some((p, n) => n % 2 === 0 && x > p && x < ports[n + 1]) ? black : slate,
+      { y: s * 1.44, n: 12, crown: 3.4, step: 0.3, aft: 0.05, capFore: black },
+    );
+
+    // Belly vent louvres on the slate panels of the lower flank.
+    for (let n = 0; n < 5; n++)
+      for (const t of [0.27, 0.5, 0.73]) {
+        const lo = ridge[belt - 1],
+          hi = ridge[belt];
+        const slat = (x: number, u: number): Vec3 => [x, s * (mix(lo[0], hi[0], u) + 0.012), mix(lo[1], hi[1], u)];
+        const x0 = windows[n] + 0.06,
+          x1 = windows[n] + pane - 0.06;
+        b.quad(slat(x0, t - 0.08), slat(x1, t - 0.08), slat(x1, t + 0.08), slat(x0, t + 0.08), black);
+      }
+
+    // Cargo tie-downs with their lamps along the roof rail, and the lift jet between them.
     for (let j = 0; j < 4; j++) {
-      const x = -3.26 + 1.54 * j;
-      b.box(x, s * 0.94, 1.33, 0.41, 0.39, 0.16, steel);
-      b.box(x, s * 0.94, 1.42, 0.24, 0.11, 0.058, gold, 0.55);
+      const x = -3.26 + 1.54 * j,
+        z = roof(x, 0.87);
+      block(b, x, s * 0.87, z + 0.025, 0.36, 0.28, 0.11, steel, { n: 8 });
+      block(b, x, s * 0.87, z + 0.095, 0.2, 0.1, 0.05, gold, { n: 6, glow: 0.55 });
     }
-    for (const edge of [-1, 1]) {
-      b.box(0.78 + edge * 0.59, s * 1.617, 0.08, 0.055, 0.074, 1.31, gold);
-      b.box(0.78 + edge * 0.59, s * 1.617, 0.73, 0.085, 0.1, 0.13, ice, 1.5);
+    spin(
+      b,
+      [-1, s * 0.87, roof(-1, 0.87) - 0.02],
+      [
+        [0.1, 0],
+        [0.1, 0.05],
+        [0.085, 0.062],
+        [0.07, 0.062],
+        [0.07, 0.062],
+        [0.06, 0.02],
+      ],
+      (k) => (k < 4 ? steel : black),
+      { axis: 'z', n: 10 },
+    );
+
+    // Entry door furniture: a step, a lintel lamp, a handle and gold
+    // handrails topped by lamps.
+    block(b, 0.78, s * (flank(0.78, -0.4) + 0.05), -0.4, 1, 0.14, 0.05, steel, { n: 8 });
+    block(b, 0.78, s * (flank(0.78, 0.84) + 0.005), 0.84, 0.5, 0.06, 0.05, ice, { n: 6, glow: 1.2 });
+    block(b, 1.12, s * (flank(1.12, 0.02) + 0.01), 0.02, 0.13, 0.05, 0.07, navy, { n: 6 });
+    for (const x of [0.14, 1.42]) {
+      spin(
+        b,
+        [x, s * 1.57, -0.52],
+        [
+          [0, 0],
+          [0.028, 0.012],
+          [0.028, 1.25],
+        ],
+        gold,
+        { axis: 'z', n: 8 },
+      );
+      for (const z of [-0.4, 0.62]) b.box(x, s * 1.53, z, 0.05, 0.1, 0.04, gold);
+      spin(
+        b,
+        [x, s * 1.57, 0.73],
+        [
+          [0.05, 0],
+          [0.05, 0.04],
+          [0.03, 0.07],
+          [0, 0.08],
+        ],
+        ice,
+        { axis: 'z', n: 8, glow: 1.5 },
+      );
     }
-    b.box(-1.06, s * 1.6, 0.043, 2.67, 0.536, 0.42, steel);
-    b.box(-0.87, s * 1.74, 0.307, 0.81, 0.39, 0.123, gold);
-    b.box(-4.85, s * 0.92, -0.716, 0.77, 0.13, 0.148, gold);
-    // Auxiliary braking ports on the forward cheek.
-    b.box(2.31, s * 1.421, -0.021, 0.739, 0.184, 0.441, slate);
-    for (let j = 0; j < 3; j++) b.box(2.07 + j * 0.23, s * 1.529, -0.03, 0.12, 0.05, 0.25, black);
+
+    // Ramp hinges, landing lamps on the nose and marker lamps on its tip.
+    block(b, -5.4, s * 0.48, -0.69, 0.1, 0.24, 0.07, gold, { n: 6 });
+    body(
+      b,
+      [
+        [5.4, 0.075, roof(5.4, 0.48) + 0.04, roof(5.4, 0.48) - 0.06],
+        [5.7, 0.06, roof(5.7, 0.48) + 0.035, roof(5.7, 0.48) - 0.06],
+      ],
+      ice,
+      { y: s * 0.48, n: 8, aft: 0.06, fore: 0.06, glow: 1.34 },
+    );
+    spin(
+      b,
+      [5.93, s * 0.24, -0.16],
+      [
+        [0.07, 0],
+        [0.07, 0.03],
+        [0.05, 0.05],
+        [0, 0.06],
+      ],
+      white,
+      { n: 8, glow: 1.4 },
+    );
+
+    // Sockets in the belly that the landing legs draw up into.
+    for (const x of [-3.34, 2.45])
+      spin(
+        b,
+        [x, s * 0.882, under(x, 0.882) + 0.03],
+        [
+          [0.27, 0],
+          [0.27, -0.07],
+          [0.23, -0.1],
+          [0.23, -0.1],
+          [0.2, -0.05],
+        ],
+        (k) => (k < 3 ? slate : black),
+        { axis: 'z', n: 12 },
+      );
   }
   return b.geometry();
 }
+
+// One drive pod, about its pivot, nose towards +X. Both sides carry a trunnion
+// collar, so the same pod serves to port and to starboard.
 function podGeometry() {
   const b = new HullBuilder();
-  b.lathe(
-    0,
-    0,
-    0,
+  // Barrel from the exhaust to the nose: a coolant ring, rescue rings either
+  // side of the raised silver band, and a pearl nose.
+  spin(
+    b,
+    [0, 0, 0],
     [
-      [0, -1.66],
-      [0.445, -1.66],
-      [0.536, -1.43],
-      [0.566, -0.99],
-      [0.61, -0.77],
-      [0.61, 0.86],
+      [0.5, -1.52],
+      [0.552, -1.3],
+      [0.572, -1.18],
+      [0.61, -0.9],
+      [0.625, -0.66],
+      [0.625, -0.66],
+      [0.655, -0.6],
+      [0.655, 0.58],
+      [0.625, 0.64],
+      [0.625, 0.64],
+      [0.615, 0.86],
+      [0.59, 1.02],
       [0.53, 1.22],
-      [0.314, 1.48],
-      [0, 1.59],
+      [0.43, 1.38],
+      [0.3, 1.5],
+      [0.15, 1.573],
+      [0, 1.598],
     ],
-    navy,
-    0,
-    'x',
-    20,
+    (k) => (k === 1 ? ice : k === 3 || k === 9 ? rescue : k > 3 && k < 9 ? silver : k > 10 ? pearl : navy),
+    { n: 24, glow: (k) => (k === 1 ? 1.7 : 0) },
   );
-  b.lathe(
-    0,
-    0,
-    0,
+  // Exhaust collar, then the plasma: a blue throat round a pale core.
+  spin(
+    b,
+    [0, 0, 0],
     [
-      [0.621, -0.654],
-      [0.655, -0.55],
-      [0.655, 0.534],
-      [0.618, 0.66],
+      [0.565, -1.36],
+      [0.55, -1.5],
+      [0.51, -1.64],
+      [0.475, -1.695],
+      [0.475, -1.695],
+      [0.43, -1.68],
+      [0.41, -1.5],
     ],
-    silver,
-    0,
-    'x',
-    20,
+    (k, i) => (k > 3 || i % 4 === 0 ? slate : steel),
+    { n: 24 },
   );
-  for (const k of [-0.78, 0.74])
-    b.lathe(
-      0,
-      0,
-      0,
-      [
-        [0.628, k - 0.114],
-        [0.633, k + 0.114],
-      ],
-      rescue,
-      0,
-      'x',
-      20,
-    );
-  b.lathe(
-    0,
-    0,
-    0,
+  spin(
+    b,
+    [0, 0, 0],
     [
-      [0.558, 0.98],
-      [0.56, 1.22],
-      [0.316, 1.52],
-      [0.174, 1.57],
+      [0.42, -1.52],
+      [0.4, -1.68],
+      [0.32, -1.7],
     ],
-    pearl,
-    0,
-    'x',
-    20,
+    blue,
+    { n: 24, glow: 1 },
   );
-  b.lathe(
-    0,
-    0,
-    0,
+  spin(
+    b,
+    [0, 0, 0],
     [
-      [0.516, -1.53],
-      [0.48, -1.69],
-      [0.329, -1.69],
-    ],
-    steel,
-    0,
-    'x',
-    20,
-  );
-  b.lathe(
-    0,
-    0,
-    0,
-    [
-      [0.314, -1.695],
-      [0.311, -1.71],
+      [0.32, -1.7],
+      [0.18, -1.708],
       [0, -1.71],
     ],
     ice,
-    1.4,
-    'x',
-    20,
-  );
-  b.lathe(
-    0,
-    0,
-    0,
-    [
-      [0.545, -1.295],
-      [0.554, -1.17],
-    ],
-    ice,
-    1.72,
-    'x',
-    20,
+    { n: 24, glow: 1.6 },
   );
   for (const s of sides) {
-    b.box(0, s * 0.619, 0, 0.869, 0.134, 0.36, slate);
-    b.box(0, s * 0.697, 0, 0.62, 0.046, 0.091, ice, 1.2);
+    // Trunnion: a saddle on the barrel and the pivot collar, capped by a lamp.
+    block(b, 0, s * 0.595, 0, 0.9, 0.12, 0.46, slate, { n: 10 });
+    spin(
+      b,
+      [0, s * 0.5, 0],
+      [
+        [0.2, 0],
+        [0.2, s * 0.165],
+        [0.18, s * 0.19],
+        [0.18, s * 0.19],
+        [0.1, s * 0.19],
+        [0.1, s * 0.19],
+        [0.08, s * 0.215],
+        [0, s * 0.215],
+      ],
+      (k) => (k < 2 ? steel : k < 4 ? gold : ice),
+      { axis: 'y', n: 16, glow: (k) => (k < 4 ? 0 : 1.2) },
+    );
   }
-  for (let i = 0; i < 4; i++) b.box(-0.366 + i * 0.218, 0, 0.656, 0.122, 0.32, 0.034, black);
+  for (let i = 0; i < 4; i++) block(b, -0.33 + i * 0.22, 0, 0.652, 0.12, 0.3, 0.03, black, { n: 6 });
   return b.geometry();
 }
+
+// Four oleo legs on rounded shoes. The feet stand at z = -1.868.
 function gearGeometry() {
   const b = new HullBuilder();
   for (const s of sides)
     for (const x of [-3.34, 2.45]) {
       const y = s * 0.882;
-      b.lathe(
-        x,
-        y,
-        -1.74,
+      spin(
+        b,
+        [x, y, -1.74],
         [
-          [0.084, 0],
-          [0.09, 0.46],
-          [0.178, 0.51],
-          [0.18, 0.96],
+          [0.085, 0],
+          [0.085, 0.44],
+          [0.125, 0.47],
+          [0.125, 0.53],
+          [0.18, 0.56],
+          [0.18, 0.98],
         ],
-        silver,
+        (k) => (k === 2 ? gold : silver),
+        { axis: 'z', n: 10 },
       );
-      b.box(x, y, -1.538, 0.222, 0.222, 0.097, gold);
-      b.box(x, y, -1.783, 0.922, 0.392, 0.17, black);
-      b.box(x, y, -1.677, 0.705, 0.324, 0.09, steel);
+      b.box(x - 0.13, y, -1.42, 0.05, 0.05, 0.3, steel);
+      block(b, x, y, -1.783, 0.92, 0.39, 0.17, black, { n: 12, round: 5, bevel: 0.05 });
+      block(b, x, y, -1.68, 0.7, 0.32, 0.09, steel, { n: 8 });
     }
   return b.geometry();
 }
