@@ -262,4 +262,11 @@
   .vc-readings > :nth-child(n+4),.vc[data-open] :is(.vc-readings,.vc-where) {display:none;}
   .sd .vc-stations button {min-height:32px;font-size:10px;gap:1px;}
   .vc-stations svg {width:13px;height:13px;}
+  /* An open sheet takes the whole left edge. The zoom tools return when it closes. */
+  .sd:has(.vc[data-open]) > .sd-zoom {display:none;}
+  .sd > .vc[data-open] {z-index:3;max-height:calc(100% - var(--hud-top) - var(--hud-bottom));}
+  .vc-sheet {overflow-x:hidden;background:linear-gradient(125deg,#0d2136,#06101f);}
+  .vc-plan {grid-template-columns:84px minmax(0,1fr);gap:10px;}
+  .vc-plan svg {width:84px;height:84px;}
+  .vc-plan figcaption {gap:3px;font-size:10.5px;}
 }
