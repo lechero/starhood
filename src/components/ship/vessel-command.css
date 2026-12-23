@@ -327,7 +327,8 @@
   /* The chart ends at the column now, and heat and signal reaches run past
      its band. Fade it out at those edges instead of cutting it. */
   .sd[data-admiral][data-vessel]:not([data-focus]):not([data-battle]):not([data-surface],[data-cinematic],[data-route-lens],[data-watching],[data-map],[data-aboard]) .sd-window .sd-scope {
-    mask-image:linear-gradient(90deg,#0000,#000 44px),linear-gradient(#0000,#000 40px,#000 calc(100% - 40px),#0000);
+    --fade-left:44px;--fade-top:40px;--fade-bottom:40px;
+    mask-image:linear-gradient(90deg,#0000,#000 var(--fade-left)),linear-gradient(#0000,#000 var(--fade-top),#000 calc(100% - var(--fade-bottom)),#0000);
     mask-composite:intersect;
   }
   /* The column reaches down to the zoom bar. The board and Helm give the orbit. */

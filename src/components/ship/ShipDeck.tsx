@@ -2246,7 +2246,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       data-route-lens={routeLens()}
       aria-label={props.admiral ? 'Admiral flight deck' : props.unified ? 'Vessel flight deck' : 'Ship flight deck'}
       onPointerDown={(event) => {
-        if (props.admiral && event.target.closest('.ad-overlay')) return;
+        if (props.admiral && event.target.closest('.ink-switch')) return;
         if (encounter.drawer() && !event.target.closest('.vb-drawer,.vb-list,.vb-target,.vb-plot'))
           encounter.open(undefined);
         if (
@@ -2963,7 +2963,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               <Glyph name={props.admiral ? 'flag' : 'ship'} size={16} /> <span>Aurora</span>
             </button>
             <button
-              class="ad-overlay"
+              class="ink-switch"
               role="switch"
               aria-label="Tactical overlay"
               aria-keyshortcuts={props.admiral ? 'T' : undefined}
@@ -2978,7 +2978,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               <Glyph name="radar" size={15} /> Tactical <i />
             </button>
             <button
-              class="ad-overlay"
+              class="ink-switch"
               role="switch"
               aria-label="Navigation overlay"
               aria-keyshortcuts={props.admiral ? 'N' : undefined}

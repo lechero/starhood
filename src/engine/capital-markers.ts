@@ -1,10 +1,12 @@
-import { Group, Mesh, type PerspectiveCamera } from 'three';
+import { Box3, Group, Mesh, Vector3, type Object3D, type PerspectiveCamera, type Texture } from 'three';
 import { HullBuilder, auroraMaterial } from './aurora/mesh';
 import { TAU } from '../lib/astro/constants';
 import type { localFrame } from './ship-local';
 import { isCanon, type Hull } from './capitals';
 import { canonFleet, type Station } from './canon-fleet';
 import { isJungShip, jungFleet } from './jung-fleet';
+import { makeCapital } from './capital-model';
+import { karuzaraRock, stoneMaterial } from './karuzara-rock';
 
 // One diamond section of a hull symbol, from the beam, crown and keel there.
 const ring = ([half, crown, keel]: Station, i: number) => {
@@ -17,8 +19,9 @@ const ring = ([half, crown, keel]: Station, i: number) => {
   ] as [number, number, number][];
 };
 
-// The orbital chart exaggerates the ships to a few dozen pixels. Keep the
-// hull silhouettes but drop the individual windows, gun barrels and rails.
+// The orbital chart exaggerates the ships to a few dozen pixels. A symbol keeps
+// the hull silhouette but drops the individual windows, gun barrels and rails.
+// It stands in for a marker too small to show more, and until her model is built.
 function symbol(hull: Hull) {
   const b = new HullBuilder();
   if (hull === 'karuzara') {
@@ -127,23 +130,126 @@ function symbol(hull: Hull) {
   }
   return b.geometry();
 }
-export function capitalMarkers() {
+// A marker this many pixels long has room for the hull's own model.
+export const DETAIL_PX = 24;
+// What the models on one chart may cost together, in triangles. The largest
+// markers are served first, so a crowded ring on a phone keeps symbols for
+// the rest and a close-up shows every hull in full.
+export const DETAIL_BUDGET = { fine: 1_200_000, coarse: 320_000 };
+// The cost of a model nobody has built and counted yet.
+const ESTIMATE = 60_000;
+
+type Marked = Pick<ReturnType<typeof localFrame>['fleet'][number], 'ship' | 'size'>;
+
+// Which hulls get their own model this frame: those with room for it, the
+// largest first and the lightest of equals, for as long as the budget lasts.
+export function detailed(fleet: Marked[], visibility: number, budget: number, cost: (hull: Hull) => number) {
+  const chosen = new Set<Hull>();
+  let spent = 0;
+  const wanted = fleet
+    .map((p) => ({ hull: p.ship.hull, px: p.size * visibility, cost: cost(p.ship.hull) }))
+    .filter((p) => p.px >= DETAIL_PX)
+    .sort((a, b) => b.px - a.px || a.cost - b.cost);
+  for (const p of wanted) {
+    if (spent + p.cost > budget) continue;
+    spent += p.cost;
+    chosen.add(p.hull);
+  }
+  return chosen;
+}
+
+// The asteroid base is drawn as her rock alone. Her slips, arrays and flight
+// line are finer than a marker can show and cost as much as ten hulls.
+function rock(): Pick<ReturnType<typeof makeCapital>, 'root' | 'update' | 'dispose'> {
+  const { crown, keel, lip } = karuzaraRock();
+  lip.dispose();
+  const stone = stoneMaterial();
   const root = new Group();
-  const skin = auroraMaterial();
-  const icons = new Map<string, Mesh>();
+  root.add(new Mesh(crown, stone), new Mesh(keel, stone));
   return {
     root,
-    update(local: ReturnType<typeof localFrame> | null, camera: PerspectiveCamera, focal: number, visibility: number) {
+    update: () => false,
+    dispose() {
+      root.removeFromParent();
+      crown.dispose();
+      keel.dispose();
+      stone.dispose();
+    },
+  };
+}
+
+// The model of a hull, centred on a pivot and measured, so that one length
+// of it fills her marker whatever she is built from.
+function build(ship: Marked['ship'], dot: Texture) {
+  const model = ship.hull === 'karuzara' ? rock() : makeCapital(ship, dot);
+  model.update('Hull', 0, true);
+  const pivot = new Group();
+  pivot.add(model.root);
+  pivot.updateMatrixWorld(true);
+  // Measure the hull alone. A drive halo is light, not structure.
+  const bounds = new Box3();
+  const part = new Box3();
+  let triangles = 0;
+  model.root.traverse((node) => {
+    if (!(node instanceof Mesh)) return;
+    const g = node.geometry;
+    triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    let seen = true;
+    for (let up: Object3D | null = node; up; up = up.parent) seen &&= up.visible;
+    if (!seen) return;
+    if (!g.boundingBox) g.computeBoundingBox();
+    bounds.union(part.copy(g.boundingBox!).applyMatrix4(node.matrixWorld));
+  });
+  const size = bounds.getSize(new Vector3());
+  model.root.position.sub(bounds.getCenter(new Vector3()));
+  return { model, pivot, triangles, length: Math.max(size.x, size.y, 1) };
+}
+
+export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
+  const root = new Group();
+  const skin = auroraMaterial();
+  const icons = new Map<Hull, Mesh>();
+  const models = new Map<Hull, ReturnType<typeof build>>();
+  return {
+    root,
+    // The hulls drawn from their own models in the last frame.
+    shown: new Set<Hull>(),
+    update(
+      local: ReturnType<typeof localFrame> | null,
+      camera: PerspectiveCamera,
+      focal: number,
+      visibility: number,
+      dt = 0,
+      reduced = true,
+    ) {
       root.visible = !!local && visibility > 0 && (local.radius * local.ring.radius) / local.reach > 45;
+      this.shown.clear();
       if (!root.visible || !local) return;
       for (const icon of icons.values()) icon.visible = false;
+      for (const { pivot } of models.values()) pivot.visible = false;
+      const full = detailed(local.fleet, visibility, budget, (hull) => models.get(hull)?.triangles ?? ESTIMATE);
+      // One new model a frame, so a chart full of strangers opens without a stall.
+      let building = true;
       for (const p of local.fleet) {
-        let icon = icons.get(p.ship.hull);
-        if (!icon) {
-          icon = new Mesh(symbol(p.ship.hull), skin);
-          icons.set(p.ship.hull, icon);
-          root.add(icon);
+        const { hull } = p.ship;
+        const px = visibility * p.size;
+        if (px < 1) continue;
+        let built = full.has(hull) ? models.get(hull) : undefined;
+        if (!built && full.has(hull) && building) {
+          building = false;
+          built = build(p.ship, dot);
+          models.set(hull, built);
+          root.add(built.pivot);
         }
+        if (built) {
+          this.shown.add(hull);
+          built.model.update('Hull', dt, reduced);
+        } else if (!icons.has(hull)) {
+          const mesh = new Mesh(symbol(hull), skin);
+          icons.set(hull, mesh);
+          root.add(mesh);
+        }
+        const icon: Object3D = built?.pivot ?? icons.get(hull)!;
         icon.visible = true;
         const depth = 12;
         icon.position
@@ -154,11 +260,15 @@ export function capitalMarkers() {
         icon.quaternion.copy(camera.quaternion);
         icon.rotateZ(p.bearing);
         icon.rotateX(0.25);
-        icon.scale.setScalar((visibility * p.size * depth) / (40 * focal));
+        icon.scale.setScalar((px * depth) / ((built?.length ?? 40) * focal));
       }
     },
     dispose() {
       for (const m of icons.values()) m.geometry.dispose();
+      for (const { model, pivot } of models.values()) {
+        model.dispose();
+        pivot.removeFromParent();
+      }
       skin.dispose();
     },
   };

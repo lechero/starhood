@@ -237,9 +237,16 @@ it('magnifies the fitted ring about the followed ship in a close-up and lets the
       expect(close.fix.x).toBeCloseTo(fit.fix.x * times, 6);
       expect(close.fix.y).toBeCloseTo(fit.fix.y * times, 6);
       expect(close.size).toBeGreaterThan(fit.size * times ** 0.3);
+      // The whole ring fits, so every hull of the fit is drawn at full size.
+      const whole = Math.max(...fit.fleet.map((contact) => contact.size));
+      for (const contact of fit.fleet) expect(contact.shown).toBe(1);
+      expect(close.fleet.some((contact) => contact.shown === 1)).toBe(true);
       for (const [i, contact] of close.fleet.entries()) {
         expect(contact.x).toBeCloseTo(fit.fleet[i].x * times, 6);
-        expect(contact.size).toBeCloseTo(fit.fleet[i].size * times ** 0.4, 9);
+        expect(fit.fleet[i].size).toBe(whole);
+        // A hull on the chart grows into the room. One the close-up has left
+        // behind shrinks away at its edge.
+        expect(contact.size).toBeCloseTo(whole * times ** 0.4 * contact.shown, 9);
         // Hulls grow slower than the gaps between them.
         expect(contact.size / fit.fleet[i].size).toBeLessThan(times);
         expect(contact.km).toBeCloseTo(norm(subtract(contact.offset, subtract(s.state.position, close.ring.position))));

@@ -47,8 +47,13 @@ export function rangeScale(ctx: CanvasRenderingContext2D, frame: ReturnType<type
     ...frame.planets.filter((p) => p.visible).map((p) => ({ x: p.x, y: p.y, w: p.size * 2, h: p.size * 2 })),
     { ...frame.ship, w: frame.size * 1.4, h: frame.size * 1.4 },
   ];
-  const inside = (p: Point, w: number, h: number) =>
-    Math.abs(p.x - centre.x) < width / 2 - w / 2 - 4 && Math.abs(p.y - centre.y) < height / 2 - h / 2 - 4;
+  // A figure keeps to the part of the chart that is clear to read.
+  const { clear } = frame;
+  const inside = (p: Point, w: number, h: number) => {
+    const [x, y] = [p.x - centre.x, p.y - centre.y];
+    const [dx, dy] = [w / 2 + 4, h / 2 + 4];
+    return x > clear.left + dx && x < clear.right - dx && y > clear.top + dy && y < clear.bottom - dy;
+  };
   // Past the farthest corner a ring cannot show.
   const far = (Math.hypot(width, height) / 2 + Math.hypot(fix.x - centre.x, fix.y - centre.y)) / perKm;
   const place = scaleSlots(ctx);
