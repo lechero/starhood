@@ -40,9 +40,9 @@ describe('vessel roster', () => {
 
   it('opens only what another hull can do', () => {
     expect(open('Vigil')).toEqual(['helm', 'tactical', 'flight', 'systems']);
-    expect(open('FTL scout')).toEqual(['helm', 'systems']);
+    expect(open('FTL scout')).toEqual(['helm', 'tactical', 'systems']);
     expect(open('Avendahl')).toEqual(['tactical', 'flight', 'systems']);
-    expect(open('Karuzara')).toEqual(['flight', 'systems']);
+    expect(open('Karuzara')).toEqual(['tactical', 'flight', 'systems']);
     expect(open('Ton-Emora')).toEqual(['tactical', 'flight', 'systems']);
   });
 
@@ -69,7 +69,7 @@ describe('vessel roster', () => {
     const note = (name: string, key: string) => readiness(named(name)).find((station) => station.key === key)!.note;
     expect(note('Avendahl', 'helm')).toBe('Takaran command holds her helm');
     expect(note('Ton-Emora', 'helm')).toBe('Hostile. Track her, she takes no orders');
-    expect(note('FTL scout', 'tactical')).toBe('Unarmed');
+    expect(note('FTL scout', 'tactical')).toBe('Unarmed. Contacts only');
     expect(note('Vigil', 'port')).toBe('Holds orbit. No berth assigned');
     expect(note('Vigil', 'tactical')).toBe('Foredeck point defense');
   });

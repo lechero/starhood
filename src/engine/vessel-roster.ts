@@ -137,11 +137,8 @@ export function readiness(vessel: Vessel): Readiness[] {
         : vessel.authority === 'hostile'
           ? [false, 'Hostile. Track her, she takes no orders']
           : [false, theirs + ' holds her helm'],
-    tactical: flag
-      ? [true, 'Battle stations and weapons']
-      : vessel.battery
-        ? [true, vessel.battery]
-        : [false, 'Unarmed'],
+    // Every hull in orbit has a picture of what is around her, armed or not.
+    tactical: flag ? [true, 'Battle stations and weapons'] : [true, vessel.battery ?? 'Unarmed. Contacts only'],
     flight: flag ? [true, vessel.bays!] : vessel.bays ? [true, 'Inspect her bays'] : [false, 'No flight deck'],
     systems: flag
       ? [true, 'Power, shields and damage control']

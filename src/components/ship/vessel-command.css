@@ -133,6 +133,18 @@
 .sd .vc-order:is([aria-pressed=true],[data-running]) {color:#baf9ff;background:#123a50;}
 .sd .vc-order:disabled {color:#8296ab;cursor:default;}
 .vc-order:disabled svg {color:inherit;}
+/* A hull's tactical picture: who is near her, or who can reach her. */
+.vc-picture {margin:0 0 6px;padding-top:6px;border-top:1px solid #20384d;}
+.sd .vc-picture small {display:block;padding:2px 9px 4px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#8fa6be;}
+.vc-picture i {flex:none;width:7px;height:7px;margin:0 4px;border-radius:50%;background:var(--flag,#8fa6be);}
+.vc-picture [data-flag=command] {--flag:var(--green);}
+.vc-picture [data-flag=allied] {--flag:var(--cyan);}
+.vc-picture [data-flag=hostile] {--flag:#ff8d7a;}
+.vc-picture b {font:560 10px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:#ff8d7a;}
+.vc-picture em {white-space:nowrap;}
+/* Why a hull cannot go takes a line of its own under her name. */
+.sd .vc-picture .vc-order:has(em[data-hold]) {flex-wrap:wrap;row-gap:0;height:auto;padding-block:7px;}
+.vc-picture em[data-hold] {flex-basis:100%;margin:0;padding:1px 0 0 23px;text-align:left;white-space:normal;font-size:11px;line-height:1.35;}
 .vc-closed,.vc-role {margin:0;padding:2px 9px 9px;font-size:12.5px;line-height:1.45;color:#b5c7da;text-wrap:pretty;}
 /* A caution beside an order: what running the clock costs, or why she plans again. */
 .vc .vc-hint {margin:0 0 6px;padding:0 9px;font-size:11.5px;line-height:1.4;color:var(--amber);text-wrap:pretty;}

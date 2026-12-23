@@ -109,6 +109,10 @@ type Seen = [hull: string, issued: number, revised: number, phase: OrderPhase, m
 // Seconds a notice stays up, and how many the column shows at once.
 const noticeTime = 14;
 const noticeRoom = 3;
+// How many contacts a hull's tactical picture lists.
+const contactRoom = 5;
+// A line of a tactical picture: the hull named, and the rendezvous it offers.
+type Contact = { vessel: Vessel; by: Vessel; to: Vessel; range: number; note: string; held?: boolean };
 // Paces the clock takes on its way to a burn, in seconds of flight per
 // second. A wait of days runs at a day a second until the last half day.
 const paces = [60, 600, 3600, 18000, 86400];
@@ -247,6 +251,7 @@ export function VesselCommand(props: { deck: VesselDeck }) {
       fleetPositions(s(), host).map(({ ship, offset, tangent, period }) => [
         ship.hull as string,
         {
+          offset,
           altitude: Math.hypot(...offset) - host.host.radiusKm,
           speed: (Math.hypot(...tangent) * TAU) / period,
           period,
@@ -510,6 +515,18 @@ export function VesselCommand(props: { deck: VesselDeck }) {
   };
   const targets = () => roster.filter((vessel) => vessel.capital && vessel.id !== selected().id);
   const target = () => draft().target ?? targets()[0]?.id;
+  // What an order would cost this hull now. A rendezvous arrives astern,
+  // clear of both hulls.
+  const price = (vessel: Vessel, order: Order) => {
+    const other = order.kind === 'rendezvous' ? roster.find((item) => item.id === order.target) : undefined;
+    const theirs = other && fixes().get(other.id);
+    const gap = other ? 2 + (0.75 * (vessel.metres + other.metres)) / 1000 : 0;
+    return book.quote(vessel.id, order, now(), measure(), chart, {
+      budget: vessel.drive!.deltaV,
+      trail: theirs ? gap / (theirs.altitude + ring().host.radiusKm) : 0,
+      name: named,
+    });
+  };
   const quote = createMemo((): Quote | undefined => {
     version();
     const vessel = selected();
@@ -517,16 +534,49 @@ export function VesselCommand(props: { deck: VesselDeck }) {
     const meeting = draft().kind === 'rendezvous';
     const other = roster.find((item) => item.id === target());
     if (meeting && !other) return { ok: false, reason: 'No other vessel in orbit' };
-    const order: Order = meeting ? { kind: 'rendezvous', target: other!.id } : { kind: 'orbit', radius: radiusOf(altitude()) };
-    const theirs = other && fixes().get(other.id);
-    // Arrive astern, clear of both hulls.
-    const gap = other ? 2 + (0.75 * (vessel.metres + other.metres)) / 1000 : 0;
-    return book.quote(vessel.id, order, now(), measure(), chart, {
-      budget: vessel.drive!.deltaV,
-      trail: theirs ? gap / (theirs.altitude + ring().host.radiusKm) : 0,
-      name: named,
-    });
+    return price(vessel, meeting ? { kind: 'rendezvous', target: other!.id } : { kind: 'orbit', radius: radiusOf(altitude()) });
   });
+  // The tactical picture of a hull in orbit. For one of yours: what is
+  // around her, nearest first. For any other: which of yours can reach her,
+  // soonest first. Either line leads to a rendezvous order at a Helm.
+  const picture = createMemo((): Contact[] => {
+    version();
+    const here = selected();
+    const at = fixes().get(here.id)?.offset;
+    if (!here.capital || station() !== 'tactical' || !at) return [];
+    const range = (other: Vessel) => {
+      const theirs = fixes().get(other.id)?.offset;
+      return theirs ? Math.hypot(...theirs.map((x, i) => x - at[i])) : Infinity;
+    };
+    const others = roster.filter((vessel) => vessel.capital && vessel.id !== here.id);
+    if (commandable(here))
+      return others
+        .map((vessel) => ({ vessel, by: here, to: vessel, range: range(vessel), note: km(range(vessel)) + ' km' }))
+        .sort((a, b) => a.range - b.range)
+        .slice(0, contactRoom);
+    return others
+      .filter(commandable)
+      .map((vessel) => {
+        // She is there already.
+        if (company(vessel) === here.id) return { vessel, by: vessel, to: here, range: -1, note: 'In company' };
+        const plan = price(vessel, { kind: 'rendezvous', target: here.id });
+        return {
+          vessel,
+          by: vessel,
+          to: here,
+          range: plan.ok ? plan.arrive : Infinity,
+          note: plan.ok ? 'in ' + span(plan.arrive - now()) + ' · ' + metres(totalDeltaV(plan)) : plan.reason,
+          held: !plan.ok,
+        };
+      })
+      .sort((a, b) => a.range - b.range);
+  });
+  // Open the Helm of the hull that would fly, with the rendezvous drafted.
+  function intercept(contact: Contact) {
+    setDrafts({ ...drafts(), [contact.by.id]: { kind: 'rendezvous', target: contact.to.id } });
+    if (contact.by !== selected()) pick(contact.by);
+    setStation('helm');
+  }
   // Giving the order she already waits on would only file a copy in the log.
   const repeated = () => {
     const order = standing(selected());
@@ -867,6 +917,34 @@ export function VesselCommand(props: { deck: VesselDeck }) {
                     fallback={
                       <>
                         <p class="vc-role">{selected().role}</p>
+                        <Show when={open().key === 'tactical' && picture().length}>
+                          <div class="vc-picture" role="group" aria-labelledby="vc-picture">
+                            <small id="vc-picture">
+                              {commandable(selected()) ? 'Nearest contacts' : 'Who can reach her'}
+                            </small>
+                            <For each={picture()} keyed={false}>
+                              {(contact) => (
+                                <button
+                                  class="vc-order"
+                                  data-flag={contact().vessel.authority}
+                                  title={
+                                    'Plan ' + contact().by.name + '’s rendezvous with ' + contact().to.name + ' at her Helm'
+                                  }
+                                  onClick={() => intercept(contact())}
+                                >
+                                  <i aria-hidden="true" />
+                                  <span>
+                                    {contact().vessel.name}
+                                    <Show when={contact().vessel.authority === 'hostile'}>
+                                      <b> Hostile</b>
+                                    </Show>
+                                  </span>
+                                  <em data-hold={contact().held}>{contact().note}</em>
+                                </button>
+                              )}
+                            </For>
+                          </div>
+                        </Show>
                         <Show when={open().key === 'systems'}>
                           <dl class="vc-card">
                             <For each={card()} keyed={false}>
