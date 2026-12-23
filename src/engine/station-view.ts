@@ -10,7 +10,7 @@ import { approachPose, stationScale, workboatMetresPerUnit } from './docking';
 import type { Berth } from '../lib/flight/ship-docking';
 import { hasModule } from './facilities';
 import { mammothGeometry, binGeometry } from './mining-vessels';
-import { isFighter, type OrbitalContact, type Detail, type FieldTest } from './capitals';
+import { isCraft, type OrbitalContact, type Detail, type FieldTest } from './capitals';
 import { inspectionPose, lineupMetresPerUnit, makeCapital } from './capital-model';
 import type { ModelSky } from './ship-ports';
 import { shipOrbit } from './ship-transit';
@@ -142,7 +142,7 @@ export function stationView(
         capital = makeCapital(port, dot);
         scene.add(capital.root);
       }
-      unit = 0.001 * (detail === 'Scale' && isFighter(port.hull) ? lineupMetresPerUnit : capital.metresPerModelUnit);
+      unit = 0.001 * (detail === 'Scale' && isCraft(port.hull) ? lineupMetresPerUnit : capital.metresPerModelUnit);
       capital.root.scale.setScalar(unit);
       const follow = track && detail === 'Bays' ? capital.duty : undefined;
       const key = follow ? 'Track' : detail === 'Weapons' && close ? 'Hardpoint' : detail;

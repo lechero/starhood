@@ -5,7 +5,7 @@ import { fleetBook } from '../lib/vessel/fleet-book';
 import type { Plan, Ring } from '../lib/vessel/orders';
 import { cooling, heatReach, holds, rangeOf, shadowed } from '../lib/vessel/signature';
 import { fleetPositions } from './capitals';
-import { charted } from './vessel-roster';
+import { charted, commandable } from './vessel-roster';
 import {
   burnSeconds,
   drawSensorTags,
@@ -200,9 +200,15 @@ describe('heat and signals on the chart', () => {
 
   it('rings the hulls a captain decides about, each layer in its own ink', () => {
     const heat = draw({ heat: true, signals: false }, 'vigil');
-    // Five ships under your flag. The raider's reach is wider than the chart.
+    // Five ships under your flag, and every hostile hull whose reach fits the
+    // chart: 100 km to the pixel, and a ring is dropped past 1,200 pixels. The
+    // raider's reach is wider than that.
+    const flagged = heat.picture.all.filter((one) => one.side === 'ours' && commandable(one.vessel));
+    const fitting = heat.picture.all.filter((one) => one.side === 'theirs' && heatReach(one.metres, 0) < 120_000);
+    expect(flagged).toHaveLength(5);
+    expect(fitting.some((one) => one.id === 'ton-emora')).toBe(false);
     const cold = heat.strokes.filter((line) => line.color.startsWith('#ff9d5c') && line.dash[0] === 2);
-    expect(cold).toHaveLength(5);
+    expect(cold).toHaveLength(flagged.length + fitting.length);
     expect(heat.strokes.some((line) => line.color.startsWith('#b8a6ff') && line.dash[0] === 6)).toBe(false);
     // Every hull has a halo, and no gradient runs backwards.
     expect(heat.gradients.length).toBeGreaterThanOrEqual(heat.picture.all.length);

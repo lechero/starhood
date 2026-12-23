@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { livingSol } from '../lib/world/system';
 import { shipSite } from '../lib/flight/ship-belt';
-import { capitals, fighters } from './capitals';
+import { capitals, craft } from './capitals';
 import { encyclopedia, categories, searchEntries } from './encyclopedia';
 import { facilitiesFor } from './facilities';
 import { inspectionLabel, inspectionViews } from './fleet-inspection';
@@ -15,7 +15,7 @@ it('gives each model a unique shareable entry, including every port and outpost'
   const counts = categories.map((category) => searchEntries('', category).length);
   expect(counts).toEqual([
     capitals.length + 1,
-    fighters.length + 1 + Object.keys(workboats).length,
+    craft.length + 1 + Object.keys(workboats).length,
     2,
     livingSol.bodies.filter(shipSite).flatMap((b) => facilitiesFor(b.id)).length,
     sites.length,
@@ -32,7 +32,7 @@ it('matches search terms in any order, including class, aliases, and world', () 
 });
 
 it('offers the correct inspector controls on every fleet and fighter model', () => {
-  for (const ship of [...capitals, ...fighters]) {
+  for (const ship of [...capitals, ...craft]) {
     const record = encyclopedia.find((item) => item.id === ship.hull);
     expect(record?.source).toEqual({ capital: ship });
     const views = inspectionViews(ship);

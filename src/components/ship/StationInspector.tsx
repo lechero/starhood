@@ -16,8 +16,10 @@ import {
   driveCount,
   type FieldTest,
   fleetFor,
-  fighters,
+  craft,
+  isCraft,
   isFighter,
+  isHostile,
   type OrbitalContact,
   type Detail,
 } from '~/engine/capitals';
@@ -29,7 +31,7 @@ import type { Exchange } from '~/lib/flight/ship-economy';
 import type { Offer } from '~/lib/flight/ship-jobs';
 import { suppliers } from '~/lib/flight/ship-freight';
 
-const lineup = [...fighters, { name: 'Petrel', span: lengthM.petrel }]
+const lineup = [...craft, { name: 'Petrel', span: lengthM.petrel }]
   .map((c) => c.name + ' ' + c.span + ' m')
   .join(' · ');
 
@@ -156,15 +158,16 @@ export function StationInspector(props: {
   const host = createMemo(() => props.port.id);
   const sites = createMemo(() => facilitiesFor(host()));
   const fleet = createMemo(() => fleetFor(host()));
-  const contacts = createMemo(() => (host() === 'earth' ? [...fleet(), ...fighters] : fleet()));
+  const contacts = createMemo(() => (host() === 'earth' ? [...fleet(), ...craft] : fleet()));
   const aircraft = () => {
     const id = capital()?.hull;
-    return id && isFighter(id) ? id : undefined;
+    return id && isCraft(id) ? id : undefined;
   };
-  // A hostile type is shown for recognition only. It has no wing to fit.
+  // A hostile type is shown for recognition only, and the yacht is no
+  // fighter. Neither has a wing to fit.
   const flown = () => {
     const id = aircraft();
-    return id === 'jung' ? undefined : id;
+    return id && isFighter(id) && !isHostile(id) ? id : undefined;
   };
   const base = () => capital()?.hull === 'karuzara';
   const battery = createMemo(() => {
@@ -333,7 +336,8 @@ export function StationInspector(props: {
         <div class="ai-stamp">
           <i />
           {aircraft()
-            ? 'Fighter hangar · ' + (detail() === 'Scale' ? 'Same scale' : label(detail()))
+            ? (aircraft() === 'seiiki' ? 'Small craft · ' : 'Fighter hangar · ') +
+              (detail() === 'Scale' ? 'Same scale' : label(detail()))
             : body().name + ' · ' + altitude().toLocaleString('en-US') + ' km altitude'}
         </div>
         <Show when={failed()}>
@@ -674,8 +678,11 @@ export function StationInspector(props: {
                     </Show>
                   </div>
                 </Show>
-                <Show when={aircraft() === 'jung' && detail() !== 'Scale'}>
+                <Show when={aircraft() && isHostile(aircraft()!) && detail() !== 'Scale'}>
                   <p class="ai-scale">Hostile type · shown for recognition</p>
+                </Show>
+                <Show when={aircraft() === 'seiiki' && detail() !== 'Scale'}>
+                  <p class="ai-scale">Unarmed yacht · size from the author’s floor area</p>
                 </Show>
                 <Show when={flown()}>
                   {(type) => (
@@ -749,7 +756,7 @@ export function StationInspector(props: {
                     name={
                       ship.hull === 'karuzara'
                         ? 'layers'
-                        : isFighter(ship.hull)
+                        : isCraft(ship.hull)
                           ? 'rocket'
                           : ship.hull === 'ton-emora'
                             ? 'radar'

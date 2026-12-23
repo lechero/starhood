@@ -7,13 +7,14 @@ import { armCount, platformArm, platformCore } from './capital-hulls';
 import {
   modelMetres,
   isCanon,
+  isCraft,
   isFighter,
-  fighters,
+  craft,
   type Capital,
   type Hull,
   type Detail,
   type FieldTest,
-  type Fighter,
+  type Craft,
 } from './capitals';
 import { makePetrel } from './aurora/petrel';
 import { petrelMetres } from './aurora/airframes';
@@ -27,12 +28,33 @@ import { canonGeometry } from './canon-hulls';
 import { isArmed } from './fleet-arsenal';
 import { kitMaterial } from './station-kit';
 import { jungFighterGeometry } from './jung-fighter';
+import {
+  isJung,
+  isJungArmed,
+  isJungCraft,
+  isJungShip,
+  jungCraft,
+  jungFleet,
+  jungMetres,
+  jungShips,
+  jungSmall,
+} from './jung-fleet';
+import { jungGeometry, jungMuzzles } from './jung/hulls';
+import { seiikiGeometry } from './seiiki';
 
 export const lineupMetresPerUnit = modelMetres.falcon / 400;
 
-function aircraft(hull: Fighter) {
+function aircraft(hull: Craft) {
   const geometry =
-    hull === 'eagle' ? eagleGeometry() : hull === 'jung' ? jungFighterGeometry() : interceptorGeometry(hull);
+    hull === 'eagle'
+      ? eagleGeometry()
+      : hull === 'jung'
+        ? jungFighterGeometry()
+        : hull === 'seiiki'
+          ? seiikiGeometry()
+          : isJungCraft(hull)
+            ? jungGeometry(hull)
+            : interceptorGeometry(hull);
   geometry.computeBoundingBox();
   const bounds = geometry.boundingBox!;
   const scale = 400 / (bounds.max.x - bounds.min.x);
@@ -41,7 +63,8 @@ function aircraft(hull: Fighter) {
 }
 
 function hullGeometry(hull: Hull) {
-  if (isFighter(hull)) return aircraft(hull);
+  if (isCraft(hull)) return aircraft(hull);
+  if (isJungShip(hull)) return jungGeometry(hull);
   switch (hull) {
     case 'karuzara':
       return undefined; // the rock is already a composite model
@@ -101,9 +124,10 @@ export function makeCapital(ship: Capital, dot: Texture) {
     body.name = ship.kind;
     root.add(body);
   }
+  const jung = isJungShip(ship.hull) ? jungFleet[ship.hull] : undefined;
   const glow = new SpriteMaterial({
     map: dot,
-    color: platform ? 0xff5420 : 0x5bddff,
+    color: platform || jung ? 0xff5420 : 0x5bddff,
     blending: AdditiveBlending,
     depthWrite: false,
   });
@@ -131,6 +155,9 @@ export function makeCapital(ship: Capital, dot: Texture) {
   } else if (body && isCanon(ship.hull)) {
     const x = nozzles[ship.hull] ?? -201;
     for (const [y, z, r] of plumes[ship.hull]) for (const s of [-1, 1]) light(body, x, s * y, z, r);
+  } else if (body && jung) {
+    // A drive on the keel line has one halo. The others are mirrored.
+    for (const [y, z, r, x = jung.lips] of jung.drives) for (const s of y ? [-1, 1] : [1]) light(body, x, s * y, z, r);
   }
   let reference: Mesh | undefined;
   // Scale from the actual mesh bounds, excluding the drive halos.
@@ -153,12 +180,12 @@ export function makeCapital(ship: Capital, dot: Texture) {
       return base?.update(detail, dt, reduced, test) ?? false;
     },
     compare(enabled: boolean) {
-      if (body && isFighter(ship.hull)) {
+      if (body && isCraft(ship.hull)) {
         body.visible = !enabled;
         if (enabled && !lineup) {
           lineup = new Group();
-          for (const c of fighters) {
-            if (!isFighter(c.hull)) continue;
+          for (const c of craft) {
+            if (!isCraft(c.hull)) continue;
             const m = new Mesh(aircraft(c.hull), skin);
             m.scale.setScalar(c.span / modelMetres.falcon);
             m.rotation.z = Math.PI / 2;
@@ -190,8 +217,13 @@ export function makeCapital(ship: Capital, dot: Texture) {
         reference = new Mesh(explorerGeometry(), skin);
         reference.name = 'UES Aurora';
         reference.scale.setScalar(metresPerUnit / metresPerModelUnit);
-        const canon = isCanon(ship.hull) ? abeam(ship.hull, metresPerModelUnit) : undefined;
-        reference.position.set(0, canon ?? (base ? -211 : platform ? -245 : frigate ? -317 : -151), 0);
+        const beam = isCanon(ship.hull)
+          ? Math.max(...canonFleet[ship.hull].stations.map(([half]) => half)) * 0.4
+          : jung && bounds
+            ? bounds.max.y
+            : undefined;
+        const clear = beam === undefined ? undefined : abeam(beam, metresPerModelUnit);
+        reference.position.set(0, clear ?? (base ? -211 : platform ? -245 : frigate ? -317 : -151), 0);
         root.add(reference);
       }
       if (reference) reference.visible = enabled;
@@ -212,8 +244,7 @@ export function makeCapital(ship: Capital, dot: Texture) {
 }
 
 // Park Aurora alongside with a gap that suits the larger of the two ships.
-function abeam(hull: CanonHull, metres: number) {
-  const beam = Math.max(...canonFleet[hull].stations.map(([half]) => half)) * 0.4;
+function abeam(beam: number, metres: number) {
   const other = 250 / metres;
   return -(beam + other + 0.16 * Math.max(beam, other));
 }
@@ -224,8 +255,32 @@ const fighterViews = (wide = false): Views => ({
   Hull: [0, 0, 8, 0.64, 0.85, wide ? 667 : 580],
   Battery: [55, 0, 24, 0.44, 1.02, 246],
   Bays: [-86, 0, 2, -1.02, 1.13, 392],
-  Scale: [0, 0, 0, 0, 0.03, 1760],
+  Scale: [0, 0, 0, 0, 0.03, 2840],
 });
+// Aurora stands abeam of a Jung ship, so the wide view is centred between the
+// two and stands back far enough for the longer of them.
+const jungBeam = (hull: (typeof jungShips)[number]) => {
+  const { outline, hoop } = jungFleet[hull];
+  return Math.max(hoop?.[1] ?? 0, ...outline.map(([half]) => half)) * 0.4;
+};
+function jungScale(hull: (typeof jungShips)[number]): Pose {
+  const beam = jungBeam(hull);
+  const unit = jungMetres[hull] / 400;
+  const other = 1477 / unit;
+  return [0, (abeam(beam, unit) * other) / (other + 400), 0, 0, 0.06, 1.85 * Math.max(400, other) + 60];
+}
+const jungViews = Object.fromEntries([
+  ...jungShips.map((hull) => {
+    const { battery, bays } = jungFleet[hull];
+    // The camera stands further back from a broad hull.
+    const stand = 600 + Math.max(0, jungBeam(hull) - 60) * 2.2;
+    return [hull, { Hull: [0, 0, 5, 0.62, 0.96, stand], Battery: battery, Bays: bays, Scale: jungScale(hull) }];
+  }),
+  ...jungCraft.map((hull) => {
+    const { battery, bays } = jungSmall[hull];
+    return [hull, { ...fighterViews(true), Battery: battery, Bays: bays }];
+  }),
+]) as Record<(typeof jungShips)[number] | (typeof jungCraft)[number], Views>;
 const views: Record<Hull, Views> = {
   karuzara: {
     Hull: [-15, -16, 0, 0.49, 1.18, 685],
@@ -275,6 +330,8 @@ const views: Record<Hull, Views> = {
   takaran: fighterViews(),
   falcon: fighterViews(true),
   jung: fighterViews(true),
+  // Her glazing is on the nose and her drives are in the stern.
+  seiiki: { ...fighterViews(true), Battery: [128, 0, 30, 0.5, 1.0, 300], Bays: [-150, 0, 6, -2.5, 1.16, 520] },
   avendahl: {
     Hull: [0, 0, 0, 0.66, 0.96, 560],
     Battery: [104, 0, 44, 0.62, 0.94, 226],
@@ -287,6 +344,7 @@ const views: Record<Hull, Views> = {
     Bays: [176, 0, -10, 0.36, 1.32, 120],
     Scale: [0, -48, 0, 0, 0.06, 760],
   },
+  ...jungViews,
   'ton-emora': {
     Hull: [0, 0, 0, 0.42, 0.81, 665],
     Battery: [122, -3, 15, 0.88, 1.0, 198],
@@ -296,6 +354,11 @@ const views: Record<Hull, Views> = {
 };
 export function inspectionPose(hull: Hull, detail: Detail, close = false): Pose {
   if (detail === 'Weapons') {
+    if (close && isJung(hull) && isJungArmed(hull)) {
+      // Stand off the first muzzle, by more on the small hulls with big guns.
+      const [x, y, z] = jungMuzzles(hull)[0];
+      return [x - 14, -Math.abs(y), z, 0.66, 1.14, jungMetres[hull] > 500 ? 120 : 210];
+    }
     if (close) {
       if (hull === 'ton-emora') return [185, 0, 0, 0.79, 1.15, 136];
       if (hull === 'avendahl') return [142, 0, 50, 0.66, 1.12, 150];

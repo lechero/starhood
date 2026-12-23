@@ -4,8 +4,18 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { TAU } from '../lib/astro/constants';
 import type { DeckStatus, Port } from './ship-ports';
 import { canonFleet, type CanonHull } from './canon-fleet';
-import { jungFighter } from './canon-craft';
+import { jungFighter, seiiki } from './canon-craft';
 import { orderedPosition } from './vessel-orders';
+import {
+  isJungCraft,
+  jungCraft,
+  jungFleet,
+  jungMetres,
+  jungShips,
+  jungSmall,
+  type JungCraft,
+  type JungShip,
+} from './jung-fleet';
 
 export const details = ['Hull', 'Battery', 'Bays', 'Scale'] as const;
 // Starhood reconstructs the mobile base before its jump systems were salvaged.
@@ -14,11 +24,17 @@ export const driveCount = 32;
 export const modelMetres = { vigil: 720, wayfarer: 630, falcon: 39, karuzara: 60000 };
 export type FieldTest = 'idle' | 'linked' | 'isolated';
 export type Detail = (typeof details)[number] | 'Section' | 'Weapons';
-export type Fighter = Wing | 'falcon' | 'jung';
-export type Hull = 'ton-emora' | 'vigil' | 'wayfarer' | 'karuzara' | CanonHull | Fighter;
+export type Fighter = Wing | 'falcon' | 'jung' | JungCraft;
+// Every small craft shown in the hangar. The yacht carries no guns and fits
+// no wing, so she is not a fighter.
+export type Craft = Fighter | 'seiiki';
+export type Hull = 'ton-emora' | 'vigil' | 'wayfarer' | 'karuzara' | CanonHull | JungShip | Craft;
 export const isCanon = (h: Hull): h is CanonHull => h in canonFleet;
 export const isFighter = (h: Hull): h is Fighter =>
-  h === 'eagle' || h === 'corinari' || h === 'takaran' || h === 'falcon' || h === 'jung';
+  h === 'eagle' || h === 'corinari' || h === 'takaran' || h === 'falcon' || h === 'jung' || isJungCraft(h);
+// Hostile small craft are shown for recognition. Aurora has no wing of them to fit.
+export const isHostile = (h: Hull): h is 'jung' | JungCraft => h === 'jung' || isJungCraft(h);
+export const isCraft = (h: Hull): h is Craft => h === 'seiiki' || isFighter(h);
 export const wingName: Record<Wing, string> = { eagle: 'Eagle', corinari: 'Corinari', takaran: 'Takaran' };
 export type Capital = {
   id: string;
@@ -158,6 +174,11 @@ export const capitals: Capital[] = [
     orbit: 1.18,
     phase: 0.22,
   },
+  // The Jung line. These hulls are Starhood's own designs: see jung-fleet.ts.
+  ...jungShips.map((hull): Capital => {
+    const { name, kind, role, color, orbit, phase } = jungFleet[hull];
+    return { id: 'earth', hull, name, faction: 'Jung', kind, role, color, span: jungMetres[hull], orbit, phase };
+  }),
 ];
 // Display the embarked aircraft separately. They do not occupy orbital slots.
 const hangar = { id: 'earth', orbit: 0, phase: 0 };
@@ -211,6 +232,23 @@ export const fighters: Capital[] = [
     role: 'A long gun block ahead of a single seat. Gull wings, canards and twin canted fins trail three boxed drives.',
     color: 0xff7a52,
     span: jungFighter.metres,
+  },
+  ...jungCraft.map((hull): Capital => {
+    const { name, kind, role, color } = jungSmall[hull];
+    return { ...hangar, hull, name, faction: 'Jung', kind, role, color, span: jungMetres[hull] };
+  }),
+];
+export const craft: Capital[] = [
+  ...fighters,
+  {
+    ...hangar,
+    hull: 'seiiki',
+    name: 'Seiiki',
+    faction: 'Independent',
+    kind: 'Yacht',
+    role: 'Captain Navarro’s yacht Mirai, flown as the Seiiki by Connor Tuplo. A blunt lifting body with a pod on her roof and a drum on each drooping wing.',
+    color: 0x9dbdd2,
+    span: seiiki.metres,
   },
 ];
 export const fleetKey = (ship: Capital) => 'fleet/' + ship.hull;

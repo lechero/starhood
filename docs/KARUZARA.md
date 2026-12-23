@@ -1,6 +1,6 @@
 # Karuzara and the Earth support fleet
 
-The Defender, Intrepid, Takaran cruiser, Takaran battleship, FTL scout and Jung fighter are covered in [CANON-FLEET.md](CANON-FLEET.md).
+The Defender, Intrepid, Takaran cruiser, Takaran battleship, FTL scout and Jung fighter are covered in [CANON-FLEET.md](CANON-FLEET.md), and the rest of the Jung fleet in [JUNG-FLEET.md](JUNG-FLEET.md).
 
 Open **/ship → Flight deck → Karuzara**. The orbit map also has selectable markers for Karuzara, Vigil and Wayfarer. All three follow independent Earth orbits. They are inspection targets. The berths inside the rock show scale models and do not accept flight plans.
 
