@@ -306,10 +306,14 @@ export function battleFleet(dot: Texture) {
     };
   }
 
-  // Draw the fight as it stands. True while a wreck or a blast still has
-  // somewhere to go after the battle's own clock has stopped. A deployed
-  // flagship is drawn here at the chart's scale.
-  function update(game: VesselBattle, dt = 0, viewport = 800, still = false, flagshipScale = 1) {
+  // The frame's time step, the viewport height and whether motion is
+  // reduced, for the sparks, blasts and wrecks. Set with frame() before
+  // update, so update keeps one signature for every caller.
+  let dt = 0,
+    viewport = 800,
+    still = false,
+    moving = false;
+  function update(game: VesselBattle, flagshipScale = 1, metresPerPixel = 0) {
     root.position.fromArray(game.flag.position).multiplyScalar(-1 / metresPerUnit);
     effects.position.copy(root.position);
     if (!still) clock += dt;
@@ -370,6 +374,7 @@ export function battleFleet(dot: Texture) {
       }
       body.root.visible = true;
       if (u === game.flag) body.root.scale.setScalar(flagshipScale);
+      else if (u.rack) body.root.scale.setScalar(Math.max(1, (28 * metresPerPixel) / u.length));
       body.root.position.fromArray(u.position);
       // During ejection use the moving tube's frame. A carrier's
       // sideways momentum must not rotate a missile through its door.
@@ -390,7 +395,9 @@ export function battleFleet(dot: Texture) {
         body.embers?.tick(clock, viewport);
       }
     }
-    return !still && (flashing || (drifting && !!game.result));
+    // True while a wreck or a blast still has somewhere to go after the
+    // battle's own clock has stopped.
+    moving = !still && (flashing || (drifting && !!game.result));
   }
 
   return {
@@ -398,6 +405,14 @@ export function battleFleet(dot: Texture) {
     effects,
     marker,
     update,
+    frame(seconds: number, height: number, reduced: boolean) {
+      dt = seconds;
+      viewport = height;
+      still = reduced;
+    },
+    get moving() {
+      return moving;
+    },
     model: (unit: Unit) => bodies.get(unit)?.root,
     mark(unit: Unit, size: number) {
       const source = bodies.get(unit);

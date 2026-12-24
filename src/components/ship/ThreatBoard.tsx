@@ -253,7 +253,7 @@ export function ThreatBoard(props: {
   // The chart where interceptors are sent, when it can be opened.
   intercepts?: () => void;
   // Battle stations: what the call would be here, and whether one is on.
-  battle?: { title: string; on: boolean; hold?: string; run: () => void };
+  battle?: { join?: string; title: string; on: boolean; hold?: string; run: () => void };
   close: () => void;
 }) {
   const [picked, setPicked] = createSignal<string>();
@@ -425,7 +425,7 @@ export function ThreatBoard(props: {
                 data-on={battle().on}
                 onClick={() => battle().run()}
               >
-                <Glyph name="shield" size={15} /> {battle().on ? 'Return to battle' : 'Battle stations'}
+                <Glyph name="shield" size={15} /> {battle().join ? 'Join battle' : battle().on ? 'Return to battle' : 'Battle stations'}
               </button>
             )}
           </Show>

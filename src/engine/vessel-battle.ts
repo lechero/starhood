@@ -12,14 +12,21 @@ import { lengthM, launchTubes, slot } from './aurora/airframes';
 import { craftDrive, drive, physicsStep } from './aurora/flight-physics';
 import { lanes, rounds, type Round } from './aurora/ordnance-flight';
 import { metresPerUnit } from './aurora/profile';
-import { modelMetres, wingName, type Capital, type Hull } from './capitals';
+import { capitals, fighters, modelMetres, wingName, type Capital, type Hull } from './capitals';
 import type { InterceptCommand } from './fleet-intercepts';
-import type { InterceptOutcome } from '../lib/vessel/orders';
+import { deploymentId, type InterceptOutcome } from '../lib/vessel/orders';
 
 // A short engagement in a common freely falling frame. All positions are
 // metres, velocities m/s, times seconds. The bridge consumes completed ticks.
 export const battleStep = physicsStep;
 export const battleLimit = 150;
+export const weaponRange = { Missiles: 16000, Torpedoes: 12000 };
+export const fighterRange = 1600;
+export const defenseRange = 1350;
+const rack = () => ({
+  ammo: { Missiles: 12, Torpedoes: 6, Wing: 0, Evade: 4 },
+  ready: { Missiles: 0, Torpedoes: 0, Wing: 0, Evade: 0 },
+});
 export type BattleModel = 'aurora' | 'petrel' | Hull | Round;
 export type BattleKind = 'Ship' | 'Fighter' | 'Shuttle' | 'Missile' | 'Torpedo';
 export type Order = Round | 'Wing' | 'Evade';
@@ -31,6 +38,10 @@ export interface Unit {
   friendly: boolean;
   length: number;
   driveG?: number;
+  deployment?: string;
+  rack?: ReturnType<typeof rack>;
+  defenseReady?: number;
+  evadeUntil?: number;
   hp: number;
   maxHp: number;
   position: Vec3;
@@ -148,7 +159,14 @@ export class VesselBattle {
   // What the flagship's circuits allow at this instant: her launchers, her
   // close defense, and the share of her rated thrust the drives still give.
   readonly readiness = { missiles: true, tubes: true, pointDefense: true, thrust: 1 };
-  readonly flag: Unit;
+  flag: Unit;
+  lost: string[] = [];
+  // The objective clock starts when the fleets reach weapons range.
+  closing = false;
+  private approachStart = 0;
+  get staged() {
+    return !!(this.intercept || this.orbit);
+  }
   readonly origin: Vec3;
   lock = 0;
   readonly deck?: AdmiralDeck;
@@ -181,8 +199,7 @@ export class VesselBattle {
   private sequence = 0;
   private ticks = 0;
   private carry = 0;
-  private dodge = 0;
-  private screen = 0;
+
   private serial = { Missiles: 0, Torpedoes: 0 };
   private nextTube = { Missiles: 0, Torpedoes: 0 };
   get time() {
@@ -198,7 +215,7 @@ export class VesselBattle {
     readonly wing: Wing = 'eagle',
     readonly field?: BattleField,
     carrier = false,
-    readonly intercept?: InterceptCommand,
+    public intercept?: InterceptCommand,
   ) {
     const ship = intercept?.observer.ship;
     this.flag = this.create(ship?.name ?? 'Aurora', ship ?? 'aurora', 'Ship', true, [-6800, -500, 0], [86, 18, 0], 100);
@@ -206,11 +223,13 @@ export class VesselBattle {
     this.forecasts = new Forecasts(field, this.origin);
     if (field) this.commands = new FleetOrders(this, field);
     if (intercept) {
-      this.flag.velocity = [0, 0, 0];
+      this.flag.velocity = [210, 0, 0];
+      this.flag.deployment = deploymentId(intercept.order);
       this.flag.driveG = intercept.drive.g;
       this.flag.deltaV = intercept.drive.deltaV * 1000;
       this.ammo.Wing = 0;
       this.fighting = true;
+      this.reinforce(intercept);
       // Model the final approach in the interceptor's local orbital frame.
       // Traffic raiders have no catalogued hull, so use a frigate for them.
       const { order, target } = intercept;
@@ -228,7 +247,7 @@ export class VesselBattle {
       enemy.nextFire = 6;
       this.fighter(false, 1, [2400, 3400, -300], [-165, -35, 18]);
       this.fighter(false, 2, [3300, -3200, 350], [-170, 45, -15]);
-      this.message = 'Disable ' + order.name;
+      this.formApproach();
     } else if (carrier && field) {
       if (field instanceof AdmiralOrbit) {
         this.orbit = field;
@@ -239,6 +258,7 @@ export class VesselBattle {
       // On a carrier deck the Wing count is squadrons ready to launch.
       this.ammo.Wing = this.deck.readySquadrons;
     } else this.engage();
+    if (this.staged) this.tracks.masked = (a, b) => !!this.field?.occluded(a, b, this.origin);
     this.tracks.observe(this.units, 0, ratedG);
   }
   // A formation can fly indefinitely, including with the entire wing aboard.
@@ -305,12 +325,268 @@ export class VesselBattle {
         this.fighter(false, group * wingmen.length + i + 1, add(offset, add(from, slot)), [...velocity]),
       ),
     );
+    if (this.orbit) {
+      this.formApproach();
+      this.tracks.observe(this.units, 0, ratedG);
+      return;
+    }
     this.launch(rook, this.flag, 'Missiles');
     if (vigil && !this.commands?.tasks.has(vigil.id) && (!this.orbit || rangeTo(vigil, rook) < 16000))
       this.launch(vigil, rook, 'Torpedoes');
     this.message = 'Defend Aurora · Disable both raiders';
   }
 
+  // Only dynamics and instrument history travel with the save. Recreate
+  // controllers, meshes, mission authority and the ephemeris from the live flight.
+  checkpoint() {
+    const {
+      sequence,
+      ticks,
+      carry,
+      serial,
+      nextTube,
+      battleOffset,
+      closing,
+      approachStart,
+      started,
+      lock,
+      message,
+      lost,
+      ammo,
+      ready,
+      effects,
+      mustered,
+    } = this;
+    const commands = this.commands!;
+    const primary = !this.orbit && this.field?.primary;
+    return {
+      version: 1,
+      wing: this.wing,
+      flag: this.flag.id,
+      sequence,
+      ticks,
+      carry: Math.max(0, carry),
+      serial,
+      nextTube,
+      battleOffset,
+      closing,
+      approachStart,
+      started,
+      lock,
+      message,
+      lost,
+      ammo,
+      ready,
+      effects,
+      mustered,
+      units: this.units.map((unit) => ({ ...unit, deck: undefined })),
+      tracks: this.tracks.checkpoint(),
+      selected: [...commands.selected],
+      tasks: [...commands.tasks],
+      formation: commands.formation,
+      deck: this.deck?.checkpoint(),
+      orbit: this.orbit?.checkpoint(),
+      primary: primary && { id: primary.id, position: primary.position, velocity: primary.velocity },
+    };
+  }
+
+  resume(s: ReturnType<VesselBattle['checkpoint']>) {
+    if (
+      s.version !== 1 ||
+      !this.commands ||
+      !!this.deck !== !!s.deck ||
+      !!this.orbit !== !!s.orbit ||
+      (this.deck && this.wing !== s.wing) ||
+      !Array.isArray(s.units) ||
+      s.units.length > 256 ||
+      !Number.isSafeInteger(s.ticks) ||
+      s.ticks < 0 ||
+      !Number.isFinite(s.carry) ||
+      s.carry < 0 ||
+      s.carry > 1
+    )
+      throw new Error('Invalid engagement');
+    const vector = (v: Vec3) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+    const known = new Set<string>([
+      'aurora',
+      'petrel',
+      'Missiles',
+      'Torpedoes',
+      ...capitals.map((c) => c.hull),
+      ...fighters.map((c) => c.hull),
+    ]);
+    const ids = new Set<number>();
+    for (const unit of s.units) {
+      if (
+        !known.has(unit.model) ||
+        !vector(unit.position) ||
+        !vector(unit.velocity) ||
+        !Number.isFinite(unit.hp) ||
+        !Number.isFinite(unit.deltaV) ||
+        !Number.isFinite(unit.length) ||
+        !Array.isArray(unit.trail) ||
+        !Number.isSafeInteger(unit.id) ||
+        ids.has(unit.id) ||
+        unit.deck
+      )
+        throw new Error('Invalid battle contact');
+      ids.add(unit.id);
+    }
+    const flag = s.units.find((u) => u.id === s.flag);
+    if (
+      !flag?.friendly ||
+      flag.kind !== 'Ship' ||
+      !!this.intercept !== !!flag.deployment ||
+      !s.units.some((u) => !u.friendly && u.kind === 'Ship')
+    )
+      throw new Error('Incomplete engagement');
+    for (const action of Object.keys(this.ammo) as Order[]) {
+      if (!Number.isFinite(s.ammo[action]) || !Number.isFinite(s.ready[action])) throw new Error('Invalid magazine');
+      this.ammo[action] = s.ammo[action];
+      this.ready[action] = s.ready[action];
+    }
+    if (
+      !Number.isSafeInteger(s.sequence) ||
+      !Array.isArray(s.lost) ||
+      !Array.isArray(s.effects) ||
+      !vector(s.battleOffset) ||
+      !Number.isFinite(s.started) ||
+      !Number.isFinite(s.approachStart) ||
+      (s.primary && (!vector(s.primary.position) || !vector(s.primary.velocity)))
+    )
+      throw new Error('Invalid battle frame');
+    this.flag = flag;
+    this.units = s.units;
+    this.fighting = true;
+    this.sequence = s.sequence;
+    this.ticks = s.ticks;
+    this.carry = s.carry;
+    this.serial = s.serial;
+    this.nextTube = s.nextTube;
+    this.battleOffset = s.battleOffset;
+    this.closing = s.closing;
+    this.approachStart = s.approachStart;
+    this.started = s.started;
+    this.lock = s.lock;
+    this.message = s.message;
+    this.lost = s.lost;
+    this.effects = s.effects;
+    this.mustered = s.mustered;
+    this.tracks.restore(s.tracks);
+    this.commands.select(s.selected);
+    this.commands.formation = s.formation;
+    this.commands.tasks.clear();
+    for (const [id, task] of s.tasks) {
+      if (
+        !this.get(id)?.friendly ||
+        (task.kind === 'Move' && (!task.plan || !vector(task.goal))) ||
+        (task.kind === 'Attack' && !vector(task.offset))
+      )
+        throw new Error('Invalid order');
+      this.commands.tasks.set(id, task);
+    }
+    if (s.deck) this.deck!.resume(s.deck);
+    if (s.orbit) this.orbit!.resume(s.orbit);
+    const body = this.field?.primary;
+    if (s.primary && body && s.primary.id === body.id) {
+      body.position = s.primary.position;
+      body.velocity = s.primary.velocity;
+    }
+    if (this.intercept) this.reinforce(this.intercept);
+  }
+
+  private formApproach() {
+    this.closing = true;
+    this.approachStart = this.time;
+    const range = this.tracks.shipRange;
+    // Keep the distant fleet astride the local flight path. A large
+    // platform's near edge must clear the initial picket line too.
+    const hostiles = this.targets;
+    const hull = Math.max(...hostiles.map((u) => u.length));
+    const gap = range * 1.12 + hull / 2;
+    // A low orbit can put the nominal approach inside the primary.
+    // Turn the whole line toward the local horizon with enough outward
+    // clearance for both flanks, preserving its shape and closing speed.
+    let yaw = 0;
+    const body = this.field?.primaryFor(this.flag.position, this.origin);
+    if (body) {
+      const [x, y, z] = add(body.position, subtract(this.flag.position, this.origin));
+      if (Math.hypot(x, y, z) - body.radius < gap * 1.5) {
+        const outward = Math.atan2(y, x);
+        yaw = outward - Math.sign(outward) * Math.min(Math.abs(outward), Math.PI / 4);
+      }
+    }
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw);
+    const ships = hostiles.filter((u) => u.kind === 'Ship');
+    const wing = hostiles.filter((u) => u.kind === 'Fighter');
+    for (const unit of hostiles) {
+      const fighter = unit.kind === 'Fighter';
+      const line = fighter ? wing : ships;
+      const slot = line.indexOf(unit) - (line.length - 1) / 2;
+      const side = slot * (fighter ? (wing.length === 2 ? 68000 : 31000) : 48000);
+      const ahead = gap - (fighter ? 6200 + hull / 2 : 0);
+      unit.position = add(this.flag.position, [ahead * c - side * s, ahead * s + side * c, side * 0.06]);
+      unit.previous = [...unit.position];
+      unit.trail = [[...unit.position]];
+      unit.velocity = unit.length > 8000 ? [0, 0, 0] : [-260 * c, -260 * s, 0];
+    }
+    this.message = 'Approach · Awaiting radar contact';
+  }
+
+  // A patrol arriving during a suspended fight joins the existing formation.
+  // Withdrawn ships and casualties must never respawn on reload.
+  reinforce(mission: InterceptCommand) {
+    this.intercept = mission;
+    const present = new Set(mission.members.map((m) => deploymentId(m.order)));
+    this.units = this.units.filter((u) => !u.deployment || present.has(u.deployment));
+    let added = false;
+    for (const m of mission.members) {
+      const id = deploymentId(m.order);
+      if (this.lost.includes(id) || this.units.some((u) => u.deployment === id)) continue;
+      const side = this.units.some((u) => u.deployment && u.position[1] > this.flag.position[1]) ? -1 : 1;
+      const target = this.get(this.lock);
+      const spacing = target ? Math.max(4800, Math.min(30000, rangeTo(this.flag, target) * 0.3)) : 30000;
+      const unit = this.create(
+        m.ship.name,
+        m.ship,
+        'Ship',
+        true,
+        add(this.flag.position, [-spacing / 3, side * spacing, 0]),
+        [...this.flag.velocity],
+        100,
+      );
+      unit.deployment = id;
+      unit.driveG = m.drive.g;
+      unit.deltaV = m.drive.deltaV * 1000;
+      unit.rack = rack();
+      added = true;
+    }
+    this.promote();
+    this.commands?.prune();
+    if (added) this.commands?.select(this.units.filter((u) => u.deployment).map((u) => u.id));
+    this.tracks.observe(this.units, 0, ratedG);
+  }
+  private promote() {
+    if (this.units.includes(this.flag)) return;
+    const next = this.units.find((u) => u.deployment && u.hp);
+    if (!next?.rack) return;
+    this.flag = next;
+    Object.assign(this.ammo, next.rack.ammo);
+    Object.assign(this.ready, next.rack.ready);
+    next.rack = undefined;
+    if (!this.commands?.members.length) this.commands?.select([next.id]);
+  }
+  get shooters() {
+    return this.intercept ? (this.commands?.members.filter((u) => !!u.deployment) ?? []) : [this.flag];
+  }
+  solution(unit: Unit, target: Unit, round: Round) {
+    if (!this.staged) return true;
+    if (!unit.hp || !target.hp || target.friendly === unit.friendly) return false;
+    if (rangeTo(unit, target) - (target.length > 8000 ? target.length / 2 : 0) > weaponRange[round]) return false;
+    if (this.field?.occluded(unit.position, target.position, this.origin)) return false;
+    return !unit.friendly || this.tracks.of(target)?.source === 'Radar';
+  }
   get(id: number) {
     return this.units.find((u) => u.id === id);
   }
@@ -411,11 +687,14 @@ export class VesselBattle {
           : action === 'Evade' && this.readiness.thrust <= 0
             ? 'Drives offline'
             : '';
-    if (held && !this.result && this.ammo[action]) {
-      this.message = 'Aurora · ' + held;
-      return;
+    let launched: Unit | undefined;
+    for (const unit of this.shooters) {
+      const fired = this.fire(action, this.get(this.lock), unit);
+      if (fired) launched ??= fired;
     }
-    return this.fire(action, this.get(this.lock));
+    // A launcher the flagship's circuits have lost says so on the bar.
+    if (!launched && held && !this.result && this.ammo[action]) this.message = this.flag.name + ' · ' + held;
+    return launched;
   }
   // The flagship's integrity as her own damage control reports it, between
   // hits: a fire or an open hull goes on costing her after the round lands.
@@ -424,19 +703,23 @@ export class VesselBattle {
     this.flag.hp = (this.flag.maxHp * Math.min(100, Math.max(0, percent))) / 100;
   }
 
-  private fire(action: Order, target?: Unit) {
-    if (this.result || !this.ammo[action] || this.ready[action] > this.time) return;
+  private fire(action: Order, target?: Unit, unit = this.flag) {
+    const { ammo, ready } = unit.rack ?? this;
+    if (!unit.hp || this.result || !ammo[action] || ready[action] > this.time) return;
     if (!target?.hp || target.friendly) return;
-    if ((action === 'Missiles' && !this.readiness.missiles) || (action === 'Torpedoes' && !this.readiness.tubes))
-      return;
-    if (action === 'Evade' && this.readiness.thrust <= 0) return;
-    this.ammo[action]--;
+    if (unit === this.flag) {
+      if ((action === 'Missiles' && !this.readiness.missiles) || (action === 'Torpedoes' && !this.readiness.tubes))
+        return;
+      if (action === 'Evade' && this.readiness.thrust <= 0) return;
+    }
+    if ((action === 'Missiles' || action === 'Torpedoes') && !this.solution(unit, target, action)) return;
+    ammo[action]--;
     if (action === 'Missiles' || action === 'Torpedoes') this.onFire?.(action);
-    this.ready[action] = this.time + { Missiles: 2.5, Torpedoes: 5, Wing: 6, Evade: 10 }[action];
+    ready[action] = this.time + { Missiles: 2.5, Torpedoes: 5, Wing: 6, Evade: 10 }[action];
     if (action === 'Evade') {
-      this.dodge = this.time + 4;
-      this.message = this.flag.name + ' · Evasive burn';
-      return this.flag;
+      unit.evadeUntil = this.time + 4;
+      this.message = unit.name + ' · Evasive burn';
+      return unit;
     }
     if (action === 'Wing') {
       const index = 1 - this.ammo.Wing;
@@ -464,7 +747,7 @@ export class VesselBattle {
       this.message = craft.name + ' launched';
       return craft;
     }
-    const shot = this.launch(this.flag, target, action);
+    const shot = this.launch(unit, target, action);
     this.message = shot.name + ' launched → ' + target.name;
     return shot;
   }
@@ -496,7 +779,7 @@ export class VesselBattle {
       }
     }
     if (u.age + 1e-8 < u.ignition) return [u.velocity, 0];
-    if (this.commands && (u !== this.flag || this.dodge <= this.time)) {
+    if (this.commands && (u.evadeUntil ?? 0) <= this.time) {
       const commanded = this.commands.pilot(u, battleStep);
       if (commanded) return commanded;
     }
@@ -506,7 +789,18 @@ export class VesselBattle {
       // Hold two moving lines in the local orbital frame. The flag can
       // break formation without teleporting back when the order expires.
       const side = u.friendly ? 1 : -1;
-      const dodge = u === this.flag && this.dodge > this.time;
+      const dodge = (u.evadeUntil ?? 0) > this.time;
+      if (this.staged && !dodge) {
+        const enemy = this.nearest(u, 'Ship');
+        if (enemy) {
+          const offset = subtract(enemy.position, u.position);
+          if (u.rack) offset[1] += u.position[1] > this.flag.position[1] ? 4800 : -4800;
+          const range = Math.max(1, Math.hypot(...offset));
+          const desired = 6600 + enemy.length / 2;
+          const speed = Math.max(-100, Math.min(260, (range - desired) * 0.016));
+          return [scaled(offset, speed / range), profile(u).g];
+        }
+      }
       return [
         [
           side * Math.min(90, Math.max(-55, (-side * (u.position[0] - this.battleOffset[0]) - 3250) * 0.04)),
@@ -539,8 +833,7 @@ export class VesselBattle {
     const goal = add(target.velocity, scaled(offset, cruise / distance));
     // Coast between corrections. An evasive burn breaks the track for
     // the duration of the manoeuvre, but a crossing can still hit.
-    if ((target === this.flag && this.dodge > this.time) || Math.hypot(...subtract(goal, u.velocity)) < 12)
-      return [u.velocity, 0];
+    if ((target.evadeUntil ?? 0) > this.time || Math.hypot(...subtract(goal, u.velocity)) < 12) return [u.velocity, 0];
     return [goal, missile ? rounds.Missiles.g : rounds.Torpedoes.g];
   }
 
@@ -617,12 +910,13 @@ export class VesselBattle {
           !target.deck?.mechanical &&
           unit.age >= unit.ignition &&
           this.time >= unit.nextFire &&
-          rangeTo(unit, target) < 1600
+          rangeTo(unit, target) < fighterRange &&
+          (!this.staged || !this.field?.occluded(unit.position, target.position, this.origin))
         ) {
           this.hit(target, target.kind === 'Ship' ? 2 : 4, unit);
           unit.nextFire = this.time + 2.8;
         }
-      } else if (unit === this.flag) {
+      } else if (unit === this.flag || unit.deployment) {
         // Directed fire shares the command ship's magazine and cooldowns.
         // On a platform intercept measure range to the near side.
         const task = this.commands?.tasks.get(unit.id);
@@ -631,17 +925,20 @@ export class VesselBattle {
           enemy &&
           enemy.hp &&
           this.time >= unit.nextFire &&
-          rangeTo(unit, enemy) < 16000 + (this.intercept ? enemy.length / 2 : 0)
+          this.solution(unit, enemy, 'Missiles') &&
+          (this.staged || rangeTo(unit, enemy) < 16000)
         ) {
-          const fired = this.fire('Missiles', enemy) ?? (enemy.kind === 'Ship' && this.fire('Torpedoes', enemy));
+          const fired =
+            this.fire('Missiles', enemy, unit) ?? (enemy.kind === 'Ship' && this.fire('Torpedoes', enemy, unit));
           if (fired) unit.nextFire = this.time + 6;
         }
       } else if (this.time >= unit.nextFire) {
         const task = this.commands?.tasks.get(unit.id);
         if (task && task.kind !== 'Attack') continue;
         const target = unit.friendly ? this.get(task?.target ?? this.lock) : this.nearest(unit, 'Ship');
-        if (target?.hp && (!task || rangeTo(unit, target) < 16000)) {
-          this.launch(unit, target, (this.ticks + unit.id) % 3 ? 'Missiles' : 'Torpedoes');
+        const round = (this.ticks + unit.id) % 3 ? 'Missiles' : 'Torpedoes';
+        if (target?.hp && (this.staged ? this.solution(unit, target, round) : !task || rangeTo(unit, target) < 16000)) {
+          this.launch(unit, target, round);
           // A damaged battery takes longer to bring the next round up. The
           // sum keeps its order: a whole battery adds exactly nothing.
           const reload = (unit.friendly ? 17 : 15) + unit.id * 0.6;
@@ -651,20 +948,26 @@ export class VesselBattle {
       }
     }
     // Automatic point defense can break a single incoming track per cycle.
-    if (this.time >= this.screen && this.flag.hp && this.readiness.pointDefense) {
-      const threat = this.units.find((u) => isRound(u) && u.hp && !u.friendly && rangeTo(u, this.flag) < 1350);
+    for (const ship of this.units) {
+      if (!ship.hp || (ship !== this.flag && !ship.rack)) continue;
+      // The flagship's own close defense answers to her circuits.
+      if (ship === this.flag && !this.readiness.pointDefense) continue;
+      if (this.time < (ship.defenseReady ?? 0)) continue;
+      const threat = this.units.find((u) => isRound(u) && u.hp && !u.friendly && rangeTo(u, ship) < defenseRange);
       if (threat) {
-        this.hit(threat, 1, this.flag);
-        this.screen = this.time + 21;
+        this.hit(threat, 1, ship);
+        ship.defenseReady = this.time + 21;
       }
     }
     for (const unit of this.units)
       if (!unit.hp && !isRound(unit) && unit !== this.flag) this.wrecks.push({ unit, time: this.time });
+    for (const u of this.units) if (!u.hp && u.deployment) this.lost.push(u.deployment);
     this.units = this.units.filter((u) => u.hp);
     if (this.intercept) {
-      if (!this.flag.hp) this.outcome = 'disabled';
+      this.promote();
+      if (!this.flag.hp || !this.units.includes(this.flag)) this.outcome = 'disabled';
       else if (!this.targets.some((u) => u.kind === 'Ship')) this.outcome = 'cleared';
-      else if (this.battleTime >= battleLimit) this.outcome = 'escaped';
+      else if (!this.closing && this.battleTime >= battleLimit) this.outcome = 'escaped';
       if (this.outcome) {
         this.fighting = false;
         this.result =
@@ -676,7 +979,7 @@ export class VesselBattle {
       }
     } else if (!this.flag.hp) this.result = 'Aurora disabled';
     else if (!this.targets.some((u) => u.kind === 'Ship')) this.result = 'Sector clear';
-    else if (this.battleTime >= battleLimit) this.result = 'Aurora defended';
+    else if (!this.closing && this.battleTime >= battleLimit) this.result = 'Aurora defended';
     if (!this.get(this.lock)) this.lock = this.targets[0]?.id ?? 0;
     this.effects = this.effects.filter((e) => this.time - e.time < 0.8);
   }
@@ -687,7 +990,7 @@ export class VesselBattle {
     for (const { unit } of this.wrecks) this.field.kick(unit, this.origin, battleStep);
   }
 
-  advance(seconds: number) {
+  advance(seconds: number, stopAtRange = false) {
     const before = this.ticks;
     this.carry += seconds;
     while ((this.deck ? this.operating : !this.result) && this.carry + 1e-10 >= battleStep) {
@@ -728,6 +1031,22 @@ export class VesselBattle {
         }
       }
       this.tracks.observe(this.units, battleStep, ratedG);
+      if (this.fighting && this.closing) {
+        const enemies = this.targets.filter((v) => v.kind === 'Ship');
+        const first = this.units.find(
+          (u) => u.friendly && u.kind === 'Ship' && enemies.some((v) => this.solution(u, v, 'Missiles')),
+        );
+        if (first || this.time - this.approachStart > 900) {
+          this.closing = false;
+          this.started = this.time;
+          this.message = first ? first.name + ' in range' : 'Contact breaking away';
+          // Leave the first salvo to the player when fast-forwarding.
+          if (stopAtRange) {
+            this.carry = 0;
+            break;
+          }
+        }
+      }
       if (this.fighting) this.resolve();
       if (this.result && this.deck && this.fighting) {
         this.fighting = false;
@@ -745,6 +1064,10 @@ export class VesselBattle {
       }
       this.deck?.prune();
       this.commands?.prune();
+      if (stopAtRange && this.result) {
+        this.carry = 0;
+        break;
+      }
     }
     if (this.ticks !== before) this.orbit?.publish(this);
     if (this.deck && !this.operating) this.carry = 0;

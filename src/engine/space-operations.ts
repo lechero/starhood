@@ -67,8 +67,7 @@ export function threatWorlds(s: Status) {
           .filter((v) => v.host === body.id && v.kind === 'pirate')
           .map((v) => ({ id: v.id, name: v.name, detail: v.label, ship: undefined }));
     for (const ship of ships) {
-      const patrol = patrols.find((p) => p.order.target === ship.id);
-      if (patrol?.order.returnLeg?.outcome === 'cleared') ship.detail = 'Neutralized';
+      if (patrols.some((p) => p.order.target === ship.id && p.order.returnLeg?.outcome === 'cleared')) ship.detail = 'Neutralized';
     }
     return [
       {
@@ -106,8 +105,9 @@ export function operationsLayer(s: Status, mode: SpaceMode, key?: string, select
     current?.ships.find((v) => v.id === current.patrols.find((p) => p.station)?.order.target) ??
     current?.ships.find((v) => v.id === current.patrols[0]?.order.target) ??
     current?.ships[0];
-  const patrol = current?.patrols.find((p) => p.order.target === contact?.id);
-  return { mode, items, current, contact, patrol, choosing };
+  const group = current?.patrols.filter((p) => p.order.target === contact?.id) ?? [];
+  const patrol = group.find((p) => p.station) ?? group.find((p) => !p.order.returnLeg) ?? group[0];
+  return { mode, items, current, contact, patrol, group, choosing };
 }
 
 export type OperationsLayer = ReturnType<typeof operationsLayer>;

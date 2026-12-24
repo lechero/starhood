@@ -95,6 +95,50 @@ export class AdmiralDeck {
     rig.position = [...rig.stand];
     return rig;
   }
+  checkpoint() {
+    return {
+      combat: this.combat,
+      tubes: [...this.tubes],
+      slots: this.slots.map(({ hp, fuel, unit, held, returning, rig }) => ({
+        hp,
+        fuel,
+        held,
+        returning,
+        flight: unit && {
+          id: unit.id,
+          rig: rig.checkpoint(),
+          spot: rig.spot && this.apron.spots.indexOf(rig.spot),
+          towing: this.towing.has(unit),
+          lift: this.lifts.get(rig.side) === unit,
+          following: this.following.get(rig.side) === unit,
+        },
+      })),
+    };
+  }
+
+  resume(save: ReturnType<AdmiralDeck['checkpoint']>) {
+    if (save.slots.length !== this.slots.length) throw new Error('Wing changed');
+    this.combat = save.combat;
+    this.tubes = new Map(save.tubes);
+    save.slots.forEach(({ hp, fuel, held, returning, flight }, i) => {
+      const slot = this.slots[i];
+      Object.assign(slot, { hp, fuel, held, returning });
+      const rig = slot.rig;
+      rig.lost = !hp;
+      if (!flight) return;
+      const unit = this.game.get(flight.id);
+      if (!unit || unit.name !== rig.name) throw new Error('Unknown flight');
+      rig.resume(flight.rig);
+      unit.deck = rig;
+      slot.unit = unit;
+      if (flight.spot !== undefined) rig.spot = this.apron.restore(unit, flight.spot, flight.towing);
+      if (flight.towing) this.towing.add(unit);
+      if (flight.lift) this.lifts.set(rig.side, unit);
+      if (flight.following) this.following.set(rig.side, unit);
+    });
+    this.count();
+  }
+
   saveReserves() {
     if (this.game.orbit) this.game.orbit.deckReserves = this.slots.map((slot) => slot.unit?.deltaV ?? slot.fuel);
   }

@@ -93,6 +93,9 @@ const passage = v.pipe(
 const schema = v.pipe(
   v.object({
     version: v.literal(1),
+    // Tactical records have their own version and validation. A damaged
+    // checkpoint cannot invalidate the voyage or its inventory.
+    battles: v.optional(v.unknown()),
     docks: v.optional(v.record(v.string(), v.picklist(berths))),
     mining: v.optional(miningSchema),
     // The original single-Petrel save has no shared hold.
@@ -232,6 +235,7 @@ export function saveShip(
   jobs?: Jobs,
   docks?: DockAssignments,
   industry?: Industry,
+  battles?: unknown,
 ) {
   const { target, drive, longCoast } = settings;
   const { elapsed, rate, paused } = ship.clock;
@@ -242,6 +246,7 @@ export function saveShip(
   const draft = { target: passage && target === passage.world ? (target === 'earth' ? 'moon' : 'earth') : target, drive, longCoast };
   return JSON.stringify({
     version: 1,
+    battles,
     docks,
     mining,
     systems,

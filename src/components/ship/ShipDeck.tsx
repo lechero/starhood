@@ -287,7 +287,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [formation, setFormation] = createSignal(false);
   const [tracks, setTracks] = createSignal(true);
   // Battle plot layers beyond the history that `tracks` already switches.
-  const [plotLayers, setPlotLayers] = createSignal({ forecast: true, possible: true, heat: true });
+  const [plotLayers, setPlotLayers] = createSignal({ forecast: true, possible: true, heat: true, ranges: true });
   const trackInk = () => ({ history: tracks(), ...plotLayers() });
   // Start with scale-aware defaults. The first manual change pins the pair
   // so zoom and follow commands can't silently change either switch.
@@ -737,17 +737,23 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setPanel(false);
     if (engaged()) {
       view?.cancelZoom();
+      if (props.admiral && encounter.running()) encounter.toggle();
       encounter.hide();
+      if (props.admiral) store.write(session, atMs);
     } else {
       setDynamics(false);
       if (!props.admiral && !encounter.enabled()) setTacticalInk(true);
       if (props.admiral && preview()) cancel();
       // Start a phone engagement with the combatants in frame, even from
       // a system chart. Keep following a craft the user is already watching.
-      const fitOnEntry = props.admiral && smallScreen() && !encounter.inBattle();
+      const fitOnEntry = props.admiral && !tracked;
       encounter.show(tracked);
       const local = !encounter.patrol() && (props.admiral ? !overhead() : mode() !== 'ship');
-      if (!tracked && (fitOnEntry || local)) view?.frameContact(true);
+      if (fitOnEntry) {
+        setTacticalInk(true);
+        setNavigationInk(false);
+        fitFleet();
+      } else if (!tracked && local) view?.frameContact(true);
     }
     canvas.focus({ preventScroll: true });
   }
@@ -1332,7 +1338,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   // and its destination alone while inspecting an orbit.
   function interceptAt(ship: Capital) {
     const key = fleetKey(ship);
-    const assigned = s().patrols.find((p) => p.order.target === key || fleetKey(p.ship) === key);
+    const matches = s().patrols.filter((p) => p.order.target === key || fleetKey(p.ship) === key);
+    const assigned = matches.find((p) => p.station) ?? matches[0];
     if (assigned) return { order: assigned.order, assigned: true, ready: !!assigned.station, patrol: assigned };
     if (authorityFor(ship) === 'hostile')
       return { order: { world: ship.id, target: key }, assigned: false };
@@ -1461,7 +1468,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     });
     wake();
   }
-  function dispatchShip(hull: string) {
+  function dispatchShip(hull: string[]) {
     const layer = spaceLayer();
     if (layer?.mode !== 'threats' || !layer.contact || !layer.choosing) return false;
     settle();
@@ -1523,7 +1530,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (sol) frameView(sol);
     else camera('solar');
     previous?.restoreAngle?.();
-    refresh(false);
+    refresh();
     canvas.focus({ preventScroll: true });
   }
   function recallShip(patrol: Patrol) {
@@ -2112,7 +2119,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const resolving = mission && !game.result;
     const engagement = encounter.tick(time, frameSeconds, localFleet() && !panning());
     if (resolving && game.outcome) {
-      openFleetBook().finishIntercept(mission.order, clock.elapsed, game.outcome);
+      openFleetBook().finishIntercept(mission.order, clock.elapsed, game.outcome, game.lost);
       refresh();
     }
     const elapsed = shared ? game!.time - before : 0;
@@ -2121,7 +2128,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       const layer = spaceLayer();
       if (
         !shared && canRunPatrol() && spaceMap()?.tab === 'threats' &&
-        layer?.mode === 'threats' && layer.patrol?.order === run.order &&
+        layer?.mode === 'threats' && layer.group.some((p) => p.order === run.order) &&
         openFleetBook().intercept(run.order.hull, session.ship.clock.elapsed) === run.order
       ) {
         const elapsed = Math.max(0, time - run.startedAt) / 1000;
@@ -2135,6 +2142,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (mission) {
       // Remote tactical seconds never spend Aurora's voyage time or fuel.
       atMs = Date.now();
+      if (!game.result && atMs >= fleetSave) {
+        store.write(session, atMs);
+        fleetSave = atMs + 2000;
+      }
     } else if (shared && !preview()) {
       carrierClock.step(session, elapsed);
       advanceEquipment(elapsed);
@@ -2690,6 +2701,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     session.nav.stopWorker();
     carrierClock = new AdmiralClock();
     session = fresh;
+    encounter.clearBattles();
     if (!props.unified) session.nav.offers = undefined;
     encounter.reset();
     setJobsAt(undefined);
@@ -2821,6 +2833,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       setFolded(true);
     } else if (session.cinematic) setMode('cinematic');
     publish();
+    if (props.admiral) {
+      store.checkpointBattles = () => encounter.checkpoint(openFleetBook().intercepts(session.ship.clock.elapsed));
+      // Let the restored grid and wing settle before rebuilding flight rigs.
+      queueMicrotask(() => {
+        if (!dead) encounter.restore(store.battles);
+      });
+    }
     wake();
     const checkpoint = () => {
       if (patrolRun()) endPatrolRun();
@@ -3780,7 +3799,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           compact={compactBattle()}
           tools={showBattleTools()}
           toggleTools={() => setBattlePane('view')}
-          fit={() => view?.frameContact(true)}
+          fit={fitFleet}
           tracks={tracks()}
           tactical={tactical()}
           admiral={props.admiral}
@@ -4313,6 +4332,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           when={
             props.admiral &&
             snapshot() &&
+            !compactBattle() &&
             !routeLens() &&
             ((navigating() && navigationInk() && observer()) ||
               (tactical() && formation() && tacticalInk() && !localFleet() && !escort()))
@@ -4327,7 +4347,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             />
           </div>
         </Show>
-        <Show when={snapshot() && !observer() && navigating() && !routeLens() && (navigationInk() || surface())}>
+        <Show when={snapshot() && !compactBattle() && !observer() && navigating() && !routeLens() && (navigationInk() || surface())}>
           <LocalOrbits
             followShip={props.unified ? followFleet : undefined}
             following={following()}
@@ -4617,10 +4637,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 system={systemWatch}
                 intercepts={canMap(true) ? () => showMap('threats') : undefined}
                 battle={{
-                  title: encounters[watch()?.zone ?? 'core'].title,
+                  title: readyPatrol() ? 'Command ' + readyPatrol()!.ship.name : encounters[watch()?.zone ?? 'core'].title,
+                  join: readyPatrol()?.ship.name,
                   on: encounter.inBattle(),
                   hold: s().state.impact ? 'Aurora is lost.' : undefined,
-                  run: toggleBattle,
+                  run: () => {
+                    const patrol = readyPatrol();
+                    if (patrol) joinIntercept(patrol);
+                    else toggleBattle();
+                  },
                 }}
                 close={() => changeSheet()}
               />
@@ -4773,7 +4798,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <Show when={props.unified && !fallback() && (!hasDock() || observer() || followingAuxiliary())}>
             <button
               class="ad-home"
-              aria-label={'Return to flagship ' + (encounter.remote()?.observer.ship.name ?? 'Aurora')}
+              aria-label={'Return to flagship ' + (encounter.remote() ? encounter.hud().flagship : 'Aurora')}
               title={
                 encounter.remote()
                   ? 'Follow interceptor'
@@ -4781,7 +4806,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               }
               onClick={(event) => flagship(!props.admiral || event.detail === 2)}
             >
-              <Glyph name={props.admiral ? 'flag' : 'ship'} size={16} /> <span>{encounter.remote()?.observer.ship.name ?? 'Aurora'}</span>
+              <Glyph name={props.admiral ? 'flag' : 'ship'} size={16} /> <span>{encounter.remote() ? encounter.hud().flagship : 'Aurora'}</span>
             </button>
             <Show when={!hasDock()}>{overlaySwitches()}</Show>
           </Show>

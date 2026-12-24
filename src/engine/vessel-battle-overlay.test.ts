@@ -2,6 +2,9 @@ import { expect, it } from 'vitest';
 import type { Vec3 } from '../lib/astro/kepler';
 import { allTracks, noTracks, type TrackLayers } from './battle-tracks';
 import { mapHit } from './ship-rendezvous';
+import { ShipSession } from './ship-session';
+import { AdmiralOrbit } from './admiral-orbit';
+import { J2000 } from '../lib/astro/constants';
 import { VesselBattle } from './vessel-battle';
 import { drawContacts, drawRanges, drawSpectator, type PlotView } from './vessel-battle-overlay';
 
@@ -225,4 +228,19 @@ it('offers only ships and fighters to the spectator and keeps impacts visible wi
   expect(clean.text).toEqual([]);
   expect(clean.calls.gradient).toBe(1);
   expect(clean.calls.lineTo).toBe(1);
+});
+
+it('switches the sensor and weapon layer independently of the tactical grid', () => {
+  const session = new ShipSession(() => {}, J2000);
+  const game = new VesselBattle('eagle', new AdmiralOrbit(session.snapshot(), session.ship), true);
+  game.engage();
+  const plot = (zoom: number, ranges: boolean) => {
+    const frame = ink();
+    drawContacts(frame.ctx, { game, focus: game.flag }, plan(zoom, { ...noTracks, ranges }, game.flag.position));
+    return frame.text;
+  };
+  expect(plot(0.003, true)).toContain('RADAR 90 km');
+  expect(plot(0.015, true)).toEqual(expect.arrayContaining(['MSL 16 km', 'TORP 12 km']));
+  expect(plot(0.08, true)).toContain('PD 1.35 km');
+  expect(plot(0.015, false)).not.toContain('MSL 16 km');
 });

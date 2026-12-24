@@ -131,7 +131,7 @@ function offsets(members: Unit[], point: Vec3, formation: Formation, target?: Un
     const rear = u.kind === 'Shuttle' && hasShip && formation === 'Screen';
     // Keep an approach outside the hull even for a 20 km platform.
     const ahead = target ? -Math.max(profile(u).standOff, target.length * 0.6) : screen ? 1450 : rear ? -1150 : 0;
-    const spread = slot * (wing ? (target ? 210 : 520) : hasShip ? 1550 : 300);
+    const spread = slot * (wing ? (target ? 210 : 520) : u.deployment ? 4800 : hasShip ? 1550 : 300);
     return [c * ahead - s * spread, s * ahead + c * spread, Math.sign(slot) * (fighter ? 100 : 240)] as Vec3;
   });
 }
@@ -163,7 +163,7 @@ export class FleetOrders {
   get members() {
     return this.game.units
       .filter((u) => this.selected.has(u.id) && canCommand(u))
-      .sort((a, b) => b.length - a.length || a.id - b.id);
+      .sort((a, b) => (this.game.intercept ? a.id - b.id : b.length - a.length || a.id - b.id));
   }
 
   select(ids: number[], additive = false) {

@@ -2,7 +2,7 @@ import { SECONDS_PER_DAY, TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
 import { openFleetBook } from '../lib/vessel/fleet-book';
-import { interceptPhase, type Intercept } from '../lib/vessel/orders';
+import { engagementId, interceptPhase, type Intercept } from '../lib/vessel/orders';
 import { runShare } from '../lib/vessel/traffic';
 import { burnSeconds, flightSeconds } from '../lib/world/forces';
 import { fleetKey, fleetPositions, shipOf, type Capital } from './capitals';
@@ -67,29 +67,37 @@ function contactAt(s: DeckStatus, world: string, id: string) {
 
 // Resolve the actual contact again when the order is committed. A selection
 // made before the clock moved or another tab dispatched a ship can be stale.
-export function dispatchIntercept(s: DeckStatus, world: string, target: string, hull: string) {
+export function dispatchIntercept(s: DeckStatus, world: string, target: string, hull: string | string[]) {
   if (s.preview) return false;
   const book = openFleetBook();
   const issued = s.state.elapsed;
   const epoch = s.jd - issued / SECONDS_PER_DAY;
   book.sight(epoch);
-  const option = interceptOptions(s).find((v) => v.ship.hull === hull);
-  if (!option || option.hold) return false;
+  const options = interceptOptions(s);
   const name = contactAt(s, world, target)?.name;
   if (!name || !s.bodies.some((b) => b.body.id === world)) return false;
-  const { seconds, burn } = interceptTime(s, world, option.drive);
-  return book.dispatch({ hull, world, target, name, issued, arrive: issued + seconds, burn }, epoch);
+  const orders: Intercept[] = [];
+  for (const id of typeof hull === 'string' ? [hull] : hull) {
+    const option = options.find((v) => v.ship.hull === id);
+    if (!option || option.hold) return false;
+    const { seconds, burn } = interceptTime(s, world, option.drive);
+    orders.push({ hull: id, world, target, name, issued, arrive: issued + seconds, burn });
+  }
+  return book.dispatchGroup(orders, epoch);
 }
 
 // Keep station just outside the contact's track. Pirate fixes come from
 // the moving traffic schedule, Jung fixes from their orbital elements.
 function shadow(s: DeckStatus, order: Intercept) {
+  // Adjacent patrol slots share the orbit without stacking hulls on the chart.
+  const slot = responders.findIndex((v) => v.id === order.hull);
+  const bearing = 0.13 + slot * 0.055;
   const ring = s.orbitFor(order.world);
   const target = shipOf(order.target);
   if (target) {
     const fix = fleetPositions(s, ring).find((p) => fleetKey(p.ship) === order.target);
     if (!fix) return;
-    const turn = (a: Vec3, b: Vec3) => a.map((v, i) => v * Math.cos(0.13) - b[i] * Math.sin(0.13)) as Vec3;
+    const turn = (a: Vec3, b: Vec3) => a.map((v, i) => v * Math.cos(bearing) - b[i] * Math.sin(bearing)) as Vec3;
     const offset = turn(fix.offset, fix.tangent);
     return {
       period: fix.period,
@@ -102,7 +110,7 @@ function shadow(s: DeckStatus, order: Intercept) {
   const seen = traffic.sightings.find((v) => v.id === order.target && v.host === order.world);
   if (!seen) return;
   const [a, b] = traffic.making(seen, order.world);
-  const outside = (v: Vec3) => v.map((x) => 1.07 * x) as Vec3;
+  const outside = (v: Vec3) => v.map((x) => (1.07 + 0.04 * slot) * x) as Vec3;
   const offset = outside(a);
   const tangent = subtract(outside(b), offset).map((v) => (v * ring.period) / (TAU * lookAhead)) as Vec3;
   return { period: ring.period, offset, tangent, separation: Math.hypot(...subtract(offset, a)) };
@@ -152,6 +160,17 @@ export function interceptCommand(s: DeckStatus, order: Intercept) {
   if (!observer || !drive || observer.ship.id !== order.world) return;
   const contact = contactAt(s, order.world, order.target);
   if (!contact) return;
-  return { order, observer, drive, target: contact.ship, world: s.orbitFor(order.world).host.name };
+  const members = (s.patrols ?? []).flatMap((p) => {
+    if (
+      !p.station ||
+      p.phase !== 'shadowing' ||
+      engagementId(p.order) !== engagementId(order) ||
+      openFleetBook().intercept(p.order.hull, s.state.elapsed) !== p.order
+    )
+      return [];
+    const engine = responders.find((v) => v.id === p.ship.hull)?.drive;
+    return engine ? [{ order: p.order, ship: p.ship, drive: engine }] : [];
+  });
+  return { order, observer, drive, members, target: contact.ship, world: s.orbitFor(order.world).host.name };
 }
 export type InterceptCommand = NonNullable<ReturnType<typeof interceptCommand>>;

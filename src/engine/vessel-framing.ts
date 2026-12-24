@@ -88,7 +88,8 @@ export function engagementRange({ game, focus }: BattleLayer, width: number, hei
       reach = Math.max(reach, Math.hypot(a - x, b - y, c - z) + unit.length / 2);
     }
     const short = Math.min(width, height);
-    return Math.min(32, Math.max(4, Math.ceil((reach * short) / Math.max(1, short - 82) / 500) / 2));
+    const fit = Math.ceil((reach * short) / Math.max(1, short - 82) / 500) / 2;
+    return Math.min(game.staged ? ADMIRAL_THEATER : 32, Math.max(4, fit));
   }
   let left = Infinity,
     right = -Infinity,

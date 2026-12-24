@@ -20,7 +20,7 @@ export class AdmiralOrbit extends BattleField {
   private readonly inverse: Quaternion;
   private readonly scratch = new Vector3();
   private readonly hosts = new Map<number, Primary>();
-  private readonly start: number;
+  private start: number;
   private acceleration: Vec3;
   private tank: number;
   private fromSlot?: number | null;
@@ -42,6 +42,31 @@ export class AdmiralOrbit extends BattleField {
     this.tank = ship.fuel;
     this.manual = !!ship.freeFlight;
     this.fromSlot = ship.freeFlight ? ship.freeFlight.fromSlot : status.berth?.slot;
+  }
+
+  checkpoint() {
+    return {
+      frame: this.frame,
+      pose: this.pose.toArray(),
+      tank: this.tank,
+      fromSlot: this.fromSlot,
+      manual: this.manual,
+    };
+  }
+
+  resume(saved: ReturnType<AdmiralOrbit['checkpoint']>) {
+    if (Math.abs(saved.frame.elapsed - this.ship.clock.elapsed) > 0.001) throw new Error('Flight has moved');
+    this.frame.position = saved.frame.position;
+    this.frame.velocity = saved.frame.velocity;
+    this.frame.elapsed = saved.frame.elapsed;
+    this.start = this.frame.elapsed;
+    this.pose.fromArray(saved.pose);
+    this.inverse.copy(this.pose).invert();
+    this.acceleration = this.gravity.accelerationAt(this.frame.position, this.start);
+    this.hosts.clear();
+    this.tank = saved.tank;
+    this.manual = saved.manual;
+    this.fromSlot = saved.fromSlot;
   }
 
   get deckReserves() {
