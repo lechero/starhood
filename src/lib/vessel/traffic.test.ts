@@ -382,6 +382,61 @@ describe('the traffic schedule', () => {
   });
 });
 
+describe('a ship of the fleet on the timetable', () => {
+  // She keeps a station in orbit at each world: one of two points half a turn apart, with no berth to come alongside.
+  const roads = (id: string, radius: number, angle: number) =>
+    [0, 1].map((half) => place(id + '-' + half, radius, angle + half * Math.PI, { berth: 0 }));
+  const fleetWorld: TrafficWorld = {
+    ...world,
+    hosts: [
+      { ...home, places: [...home.places, ...roads('roads', 1.71, 0.4)] },
+      { ...moon, places: [...moon.places, ...roads('hold', 1.28, 2.2)] },
+    ],
+  };
+  const tender: Runner = {
+    id: 'fleet/tender',
+    name: 'Tender',
+    kind: 'capital',
+    hull: 'wayfarer',
+    home: ['home', 'roads-0'],
+    calls: { home: ['roads-0', 'roads-1'], moon: ['hold-0', 'hold-1'] },
+    dwell: [3 * 3600, 7 * 3600],
+    drive: 1,
+    age: 12 * 3600,
+  };
+
+  it('takes and keeps a station where a workboat docks and berths, and carries her class with her', () => {
+    const schedule = new TrafficSchedule(fleetWorld, [...runners, tender]);
+    const words = new Set<string>();
+    const hosts = new Set<string>();
+    let under = 0,
+      steps = 0;
+    for (let time = 0; time < 6 * day; time += 240, steps++) {
+      const seen = schedule.sighting('fleet/tender', time);
+      expect(seen.hull).toBe('wayfarer');
+      words.add(seen.label.split(' · ')[0]);
+      if (seen.stage === 'berthed') {
+        hosts.add(seen.host);
+        expect(seen.label).toMatch(/^On station · (ROADS|HOLD)-[01]$/);
+        // On station she is on her orbit, and nowhere near a pier.
+        const out = seen.host === 'home' ? 1.71 : 1.28;
+        expect(Math.hypot(...seen.offset) / ringKm[seen.host as 'home' | 'moon']).toBeCloseTo(out, 3);
+      }
+      if (seen.between) under++;
+    }
+    expect([...hosts].sort()).toEqual(['home', 'moon']);
+    expect([...words].sort()).toEqual(
+      ['Approaching', 'Departing', 'En route', 'Leaving station', 'On station', 'Taking station'].sort(),
+    );
+    // She spends most of her time under way between the two.
+    expect(under / steps).toBeGreaterThan(0.5);
+    // A workboat's words are her own still, and she has no class to carry.
+    const ferry = schedule.sightings(0).find((s) => s.id === 'ferry')!;
+    expect(ferry.hull).toBeUndefined();
+    expect(ferry.label.split(' · ')[0]).not.toMatch(/station/);
+  });
+});
+
 describe('the share of a run made good', () => {
   it('builds, holds and sheds speed between the ends', () => {
     expect(runShare(0, 0.1)).toBe(0);

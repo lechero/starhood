@@ -16,7 +16,7 @@ import {
   type Source,
 } from '../lib/vessel/signature';
 import { fleetPositions } from './capitals';
-import { commandable, vesselOf, type Authority, type Vessel } from './vessel-roster';
+import { commandable, vesselFor, type Authority, type Vessel } from './vessel-roster';
 
 type Sky = Parameters<typeof fleetPositions>[0];
 type Ring = Parameters<typeof fleetPositions>[1];
@@ -46,8 +46,7 @@ export function emitters(s: Sky, ring: Ring): Sighted[] {
   const { elapsed } = s.state;
   const epoch = s.jd === undefined ? undefined : s.jd - elapsed / SECONDS_PER_DAY;
   return fleetPositions(s, ring).flatMap(({ ship, offset: at }) => {
-    const vessel = vesselOf(ship.hull);
-    if (!vessel) return [];
+    const vessel = vesselFor(ship);
     const { drive } = vessel;
     const burns = drive
       ? book.burnsOf(vessel.id, epoch).map((burn) => ({ at: burn.at, seconds: burnSeconds(burn.deltaV, drive.g) }))

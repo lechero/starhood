@@ -2,7 +2,19 @@ import { Box3, Mesh, Texture, Vector3, Raycaster } from 'three';
 import { expect, it } from 'vitest';
 import { arsenal, isArmed, portTiming, portsFor, salvoDuration } from './fleet-arsenal';
 import { falconPose, slips } from './karuzara';
-import { capitals, craft, details, fighters } from './capitals';
+import {
+  capitals,
+  craft,
+  details,
+  fighters,
+  fleetFor,
+  fleetKey,
+  fleetRuns,
+  plies,
+  shipOf,
+  squadrons,
+  unitOf,
+} from './capitals';
 import { armCount, platformArm, platformCore } from './capital-hulls';
 import { canonGeometry } from './canon-hulls';
 import { inspectionPose, makeCapital } from './capital-model';
@@ -246,3 +258,68 @@ it.each([...fighters, ...capitals].filter((c) => isArmed(c.hull)))(
     dot.dispose();
   },
 );
+
+it('keeps a squadron at the Moon from the classes of the fleet, each ship under a name of her own', () => {
+  const lunar = fleetFor('moon');
+  expect(lunar).toEqual(squadrons);
+  expect(lunar.length).toBeGreaterThanOrEqual(4);
+  for (const ship of lunar) {
+    const lead = capitals.find((one) => one.hull === ship.hull)!;
+    // A sister is her leader's hull at her leader's length, so one model serves them both.
+    expect(lead.unit).toBeUndefined();
+    expect([ship.span, ship.faction]).toEqual([lead.span, lead.faction]);
+    expect(ship.unit).toBeTruthy();
+    expect(ship.name).not.toBe(lead.name);
+    expect(fleetKey(ship)).toBe('fleet/' + ship.unit);
+    expect(shipOf(fleetKey(ship))).toBe(ship);
+  }
+  // A class leader keeps the key she always had, and Earth keeps every ship she had.
+  for (const ship of capitals) {
+    expect(fleetKey(ship)).toBe('fleet/' + ship.hull);
+    expect(shipOf(fleetKey(ship))).toBe(ship);
+  }
+  expect(fleetFor('earth')).toEqual(capitals.filter((ship) => ship.id === 'earth'));
+  const all = [...capitals, ...squadrons, ...fleetRuns];
+  expect(new Set(all.map(unitOf)).size).toBe(all.length);
+  expect(new Set(all.map((ship) => ship.name)).size).toBe(all.length);
+});
+
+it('never lays two ships of one class at one world, where a chart tells its hulls apart by class', () => {
+  const worlds = new Set([...capitals, ...squadrons].map((ship) => ship.id));
+  expect(worlds).toContain('moon');
+  for (const id of worlds) {
+    const hulls = fleetFor(id).map((ship) => ship.hull);
+    expect(new Set(hulls).size, id).toBe(hulls.length);
+  }
+});
+
+it('gives every ship on a run a station of her own at each end, clear of the orbits held there', () => {
+  expect(fleetRuns.length).toBeGreaterThanOrEqual(3);
+  const stations = fleetRuns.flatMap((ship) => [
+    { ship, host: ship.id, orbit: ship.orbit, phase: ship.phase },
+    { ship, host: ship.run.to, orbit: ship.run.orbit, phase: ship.run.phase },
+  ]);
+  for (const ship of fleetRuns) {
+    expect([ship.id, ship.run.to].sort()).toEqual(['earth', 'moon']);
+    expect(capitals.some((lead) => lead.hull === ship.hull && !lead.unit)).toBe(true);
+    // She holds no orbit for long, so no ring's roster lists her. Her chart key still finds her.
+    expect(fleetFor(ship.id)).not.toContain(ship);
+    expect(fleetFor(ship.run.to)).not.toContain(ship);
+    expect(shipOf(fleetKey(ship))).toBe(ship);
+    expect(plies(ship)).toBe(true);
+    expect(ship.run.dwell[0]).toBeLessThanOrEqual(ship.run.dwell[1]);
+    expect(ship.run.drive).toBeGreaterThan(0);
+  }
+  // Outbound and inbound traffic at once: a run starts from each world.
+  expect(new Set(fleetRuns.map((ship) => ship.id))).toEqual(new Set(['earth', 'moon']));
+  for (const at of stations) {
+    for (const held of fleetFor(at.host))
+      expect(Math.abs(held.orbit - at.orbit), at.ship.name + ' and ' + held.name).toBeGreaterThan(0.03);
+    // A station is one of two points half a turn apart. Two ships sharing an orbit never share one.
+    for (const other of stations) {
+      if (other.ship === at.ship || other.host !== at.host || other.orbit !== at.orbit) continue;
+      const turn = (((at.phase - other.phase) % Math.PI) + Math.PI) % Math.PI;
+      expect(Math.min(turn, Math.PI - turn), at.ship.name + ' and ' + other.ship.name).toBeGreaterThan(0.5);
+    }
+  }
+});

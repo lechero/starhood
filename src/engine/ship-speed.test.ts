@@ -9,6 +9,7 @@ import { driveAt, FlightSimulation } from '../lib/flight/simulation';
 import { Navigation } from './guidance';
 import { OrbitalPorts } from './ship-ports';
 import {
+  arrowFrame,
   comparisonIds,
   motionAt,
   referenceFrame,
@@ -63,6 +64,70 @@ it('shows orbital speed and zero range rate beside the solar and lunar speeds', 
   expect(comparisonIds(s, 'sun')).toEqual(['earth', 'moon', 'sun']);
   expect(comparisonIds(s, 'mars')).toEqual(['earth', 'moon', 'sun', 'mars']);
   expect(ship.gravity.layout.jd).toBe(jd);
+});
+
+it('measures the chart’s arrow against the world the chart is drawn about, so it turns smoothly for the whole run', () => {
+  const sim = new FlightSimulation(sol, 'earth', J2000);
+  const nav = new Navigation(sim, () => {}, false);
+  const ports = new OrbitalPorts(J2000);
+  const snapshot = () => ports.snapshot(nav.snapshot());
+  const course = planCourse(sol, sim.order('moon', 1));
+  // Lying at her berth the arrow is the berth's, as the readout is: she has no way on, and none is drawn.
+  const parked = snapshot();
+  expect(arrowFrame(parked, undefined, 'earth')).toBe('departure');
+  expect(motionAt(parked, arrowFrame(parked, undefined, 'earth')).speed).toBe(0);
+  expect(sim.execute(course, true)).toBe(true);
+  const turn = (a: number, b: number) =>
+    Math.abs(((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI);
+  const steps = 240;
+  const worst = { earth: 0, station: 0 };
+  const swept = { earth: 0, station: 0 };
+  let before: { earth: number; station: number } | undefined;
+  let first: { earth: number; station: number } | undefined;
+  for (let i = 0; i <= steps; i++) {
+    sim.clock.elapsed = course.cutoff + ((course.brake - course.cutoff) * i) / steps;
+    sim.sync();
+    const state = snapshot();
+    // The pilot's own frame under way is the station she is bound for.
+    expect(referenceFrame(state)).toBe('station');
+    // The chart's arrow takes the chart's world, whichever of the two it is drawn about.
+    expect(arrowFrame(state, undefined, 'earth')).toBe('earth');
+    expect(arrowFrame(state, undefined, 'moon')).toBe('moon');
+    // A frame the pilot chose stands, and so does a chart of nowhere she can be measured from.
+    expect(arrowFrame(state, 'sun', 'earth')).toBe('sun');
+    expect(arrowFrame(state, 'station', 'earth')).toBe('station');
+    expect(arrowFrame(state, 'departure', 'earth')).toBe('departure');
+    expect(arrowFrame(state, undefined, 'aurora')).toBe('station');
+    const track = (frame: string) => {
+      const [x, y] = motionAt(state, frame).velocity;
+      return Math.atan2(y, x);
+    };
+    const now = { earth: track('earth'), station: track('station') };
+    if (before)
+      for (const frame of ['earth', 'station'] as const) {
+        const by = turn(before[frame], now[frame]);
+        worst[frame] = Math.max(worst[frame], by);
+        swept[frame] += by;
+      }
+    first ??= now;
+    before = now;
+  }
+  // Against Earth her track bends one way through the coast, a few degrees at the most between looks:
+  // the curve of the course on Earth's chart, and next to nothing else.
+  expect(swept.earth).toBeLessThan(0.7);
+  expect(worst.earth).toBeLessThan(0.1);
+  expect(turn(first!.earth, before!.earth)).toBeGreaterThan(swept.earth * 0.98);
+  // Against the station she is bound for it swings with every lap the station makes of the Moon:
+  // most of a full turn in all, there and back, which is what the arrow used to show.
+  expect(swept.station).toBeGreaterThan(5);
+  expect(turn(first!.station, before!.station)).toBeLessThan(swept.station / 2);
+  // Arrived, the frame is her station's again, where she lies still.
+  sim.clock.elapsed = course.arrival;
+  sim.sync();
+  const arrived = snapshot();
+  expect(arrived.phase).toBe('arrived');
+  expect(arrowFrame(arrived, undefined, 'moon')).toBe('station');
+  expect(motionAt(arrived, 'station').speed).toBeCloseTo(0, 6);
 });
 
 describe.each(['moon', 'mars'])('2D speed profile to %s', (target) => {

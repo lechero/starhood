@@ -49,18 +49,20 @@ import { shiftViews, type ShiftView } from '~/engine/mining-shift';
 import { assignedDock } from '~/engine/docking';
 import { berthNames, enclosed, type Berth } from '~/lib/flight/ship-docking';
 import { facilityKey, facilitiesFor } from '~/engine/facilities';
-import { localHost } from '~/engine/ship-local';
+import { localHost, pinLapsed } from '~/engine/ship-local';
 import { fleetObserver } from '~/engine/fleet-observer';
 import { harbour } from '~/engine/harbour';
 import { parking } from '~/engine/aurora/airframes';
 import { inferredLength } from '~/engine/canon-fleet';
 import {
-  capitals,
   fighters,
   wingName,
   fleetKey,
   fleetFor,
   orbitalFleet,
+  plies,
+  shipOf,
+  unitOf,
   type Capital,
   type OrbitalContact,
 } from '~/engine/capitals';
@@ -75,7 +77,7 @@ import { admiralRates, BattleContacts, createBattleControls, TrackMenu, VesselBa
 import { type Hub, localHub, manifest, rescued } from '~/lib/flight/ship-traffic';
 import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
-import { motionAt, referenceFrame, referenceName, speedReading } from '~/engine/ship-speed';
+import { arrowFrame, motionAt, referenceFrame, referenceName, speedReading } from '~/engine/ship-speed';
 import { rings } from '~/engine/ship-tactical';
 import { defaultAssist, type AssistSettings } from '~/engine/ship-assist';
 import {
@@ -293,6 +295,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const status = snapshot();
     return ship && status && fleetObserver(status, ship);
   });
+  // A ship followed on a run of her own lies at one world, then at the other.
+  // The traffic's timetable says which, and her chart and her arrow go by it.
+  const sailingFrom = () => {
+    const contact = observer();
+    return contact && plies(contact.ship) ? contact.ship.id : undefined;
+  };
   // The ship picked on the Admiral's chart. Picking her leaves the chart where
   // it is; her card offers to fly to her or to follow her.
   const [pickedShip, setPickedShip] = createSignal<Capital>();
@@ -329,7 +337,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setFacility(undefined);
     setFolded(true);
     setDynamics(false);
-    setHost(ship.hull === 'vigil' ? (snapshot()?.escortHost ?? ship.id) : ship.id);
+    const status = snapshot();
+    const found = status && plies(ship) ? fleetObserver(status, ship) : undefined;
+    setHost(ship.hull === 'vigil' ? (status?.escortHost ?? ship.id) : (found?.ship.id ?? ship.id));
     aimAtContact(close);
     setFollowingShip(ship);
     canvas.focus({ preventScroll: true });
@@ -435,6 +445,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [folded, setFolded] = createSignal(false);
   const [panel, setPanel] = createSignal<false | 'view' | 'deck' | 'assist' | 'ranges'>(false);
   const earthFleet = fleetFor('earth');
+  // The ships a followed hull lies with. The escort keeps the Earth list wherever she goes.
+  const squadronOf = (ship: Capital) => {
+    const here = fleetFor(ship.id);
+    // A ship on a run is no world's own. She is listed with the ships she lies among.
+    if (plies(ship)) return [...here, shipOf(fleetKey(ship)) ?? ship];
+    return here.some((c) => c.hull === ship.hull) ? here : earthFleet;
+  };
   const [refit, setRefit] = createSignal<OrbitalContact>();
   const [facility, setFacility] = createSignal<OrbitalContact>();
   const [outpost, setOutpost] = createSignal<Site>();
@@ -505,7 +522,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const picked = createMemo(() => {
     const ship = pickedShip();
     const status = snapshot();
-    if (!props.admiral || !ship || !status || engaged() || followingShip()?.hull === ship.hull) return;
+    const following = followingShip();
+    if (!props.admiral || !ship || !status || engaged() || (following && fleetKey(following) === fleetKey(ship)))
+      return;
     return fleetObserver(status, ship);
   });
   const [flights, setFlights] = createSignal(initialFlights());
@@ -513,6 +532,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const status = snapshot();
     if (!liveDeck() || !status || !tracks()) return;
     const contact = observer();
+    // A ship under way on her run is under drive: the orbit she would coast on is not her track.
+    if (contact?.underWay) return;
     if (status.preview) return orbitTrack(localField(status, session.ship.gravity));
     if (!contact && encounter.enabled() && encounter.sharedClock()) return encounter.hud()?.orbit;
     if (!contact && encounter.sharedClock()) {
@@ -1087,7 +1108,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const targetRange = () => formatDistance((s().destination?.range ?? s().meeting?.range ?? s().range) / AU_KM);
   const solar = () => mode() === 'solar' && !fallback();
   const [surface, setSurface] = createSignal(false);
-  const [host, setHost] = createSignal('');
+  const [host, pinHost] = createSignal('');
+  // The world Aurora lay at when the chart was pinned: `publish` lets the pin go once she has left it behind.
+  let pinnedAt = '';
+  function setHost(id: string) {
+    pinnedAt = id ? (snapshot()?.reference ?? '') : '';
+    pinHost(id);
+  }
   const centerLabel = () => {
     if (panning()) return 'Resume following ' + followedContact();
     if (localFleet())
@@ -1135,6 +1162,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   // The chosen velocity frame belongs to the pilot, independently of map
   // projection, camera centre, track visibility and the Dynamics panel.
   const speedReference = () => referenceFrame(s(), reference());
+  // The frame of the arrow on the chart, and of the reading beside it.
+  const arrowReference = () => arrowFrame(s(), reference(), localHost(s(), host()));
   const frameName = () => referenceName(s(), speedReference());
   const speed = () => speedReading(motionAt(s(), speedReference()).speed);
   const courseView = () => (mode() === 'course' || (fallback() && !speedView())) && transfer();
@@ -1303,6 +1332,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       current = { ...current, paused: !encounter.running(), rate: encounter.speed(), effectiveRate: encounter.speed() };
     }
     setSnapshot(current);
+    if (pinLapsed(current, host(), pinnedAt)) setHost('');
     updated = false;
   }
   function wake() {
@@ -1747,7 +1777,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         navigationInk: navigationInk(),
         inkChosen: tacticalSetting() !== undefined,
         vesselTarget: routeLens() ? vesselTarget() : undefined,
-        host: host(),
+        host: sailingFrom() ?? host(),
         surface: surface(),
         linear: linear(),
         orbits: chartLayers && orbits(),
@@ -1763,7 +1793,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         rendezvous: inspecting(),
         tracks: tracks(),
         trackInk: props.admiral ? trackInk() : undefined,
-        reference: followingShip()?.id ?? referenceFrame(current, reference()),
+        reference: sailingFrom() ?? followingShip()?.id ?? arrowFrame(current, reference(), localHost(current, host())),
         vectors: vectors(),
         assist: panel() === 'assist' ? assist() : undefined,
         // The rehearsal uses a clear range without changing the live deck.
@@ -1945,7 +1975,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       return;
     }
     if (id.startsWith('fleet/')) {
-      const ship = capitals.find((c) => fleetKey(c) === id);
+      const ship = shipOf(id);
       if (ship && props.admiral && !close && !engaged()) {
         setPickedShip(ship);
         return wake();
@@ -3614,7 +3644,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               <OrbitalPicker
                 status={s()}
                 world={tracked().ship.id}
-                current={tracked().ship.hull}
+                current={plies(tracked().ship) ? undefined : tracked().ship.hull}
                 follow={followFleet}
               />
             </div>
@@ -3638,7 +3668,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <Show when={!surface()}>
             <TransferTelemetry
               status={s()}
-              reference={speedReference()}
+              reference={arrowReference()}
               tracks={tracks()}
               velocity={() => camera('speed')}
             />
@@ -3833,7 +3863,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                     {contactHeading()}
                   </Show>
                 </h1>
-                <span class="sd-status">{name(contact().ship.id)} orbit</span>
+                <span class="sd-status">{contact().doing ?? name(contact().ship.id) + ' orbit'}</span>
               </div>
               <div class="sd-data">
                 <div>
@@ -3841,7 +3871,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   {Math.round(contact().altitude).toLocaleString('en-US')} <em>km</em>
                 </div>
                 <div>
-                  <small>Orbital speed</small>
+                  <small>{contact().underWay ? 'Speed' : 'Orbital speed'}</small>
                   {contact().speed.toFixed(2)} <em>km/s</em>
                 </div>
               </div>
@@ -4514,10 +4544,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                       <small>Following</small>
                       <select
                         aria-label="Follow ship"
-                        value={contact().ship.hull}
-                        onChange={(e) => followFleet(earthFleet.find((c) => c.hull === e.currentTarget.value)!)}
+                        value={unitOf(contact().ship)}
+                        onChange={(e) => {
+                          const ship = squadronOf(contact().ship).find((c) => unitOf(c) === e.currentTarget.value);
+                          if (ship) followFleet(ship);
+                        }}
                       >
-                        <For each={earthFleet}>{(ship) => <option value={ship.hull}>{ship.name}</option>}</For>
+                        <For each={squadronOf(contact().ship)}>
+                          {(ship) => <option value={unitOf(ship)}>{ship.name}</option>}
+                        </For>
                       </select>
                     </label>
                     <div>

@@ -43,6 +43,9 @@ export const wingName: Record<Wing, string> = { eagle: 'Eagle', corinari: 'Corin
 export type Capital = {
   id: string;
   hull: Hull;
+  // A sister of a class already in the table flies the leader's hull model
+  // under a name and a chart key of her own.
+  unit?: string;
   name: string;
   faction: string;
   kind: string;
@@ -269,8 +272,129 @@ export const craft: Capital[] = [
     span: seiiki.metres,
   },
 ];
-export const fleetKey = (ship: Capital) => 'fleet/' + ship.hull;
-export const fleetFor = (id: string) => capitals.filter((ship) => ship.id === id);
+
+// A second ship of a class in the table: the leader's hull, flag and size
+// under her own name. No two ships of one class may lie at the same world,
+// because a world's chart tells its hulls apart by class.
+type Sister = Pick<Capital, 'id' | 'name' | 'kind' | 'role' | 'orbit' | 'phase'> & { unit: string; color?: number };
+function sister(of: Hull, own: Sister): Capital {
+  const { faction, color, span } = capitals.find((ship) => ship.hull === of)!;
+  return { hull: of, faction, color, span, ...own };
+}
+// The lunar squadron, on orbits of the Moon's own ring. Every name is Starhood's own.
+export const squadrons: Capital[] = [
+  sister('defender', {
+    id: 'moon',
+    unit: 'shackleton',
+    name: 'Shackleton',
+    kind: 'Battleship',
+    role: 'A Defender-class battleship on the lunar station. She holds the high orbit, over the yards and the far-side array.',
+    color: 0xd9c9a4,
+    orbit: 1.78,
+    phase: -2.7,
+  }),
+  sister('cruiser', {
+    id: 'moon',
+    unit: 'takaran-picket',
+    name: 'Takaran picket',
+    kind: 'Cruiser',
+    role: 'A Takaran cruiser detached to the Moon. She keeps the watch on the approaches from Earth.',
+    color: 0x8fb4ff,
+    orbit: 1.55,
+    phase: -1.4,
+  }),
+  sister('wayfarer', {
+    id: 'moon',
+    unit: 'tranquility',
+    name: 'Tranquility',
+    kind: 'Support frigate',
+    role: 'A fleet tender of the Wayfarer class. She keeps reaction mass for the ships that work the lunar ring.',
+    color: 0xffc98a,
+    orbit: 1.16,
+    phase: 2.6,
+  }),
+  sister('scout', {
+    id: 'moon',
+    unit: 'clavius',
+    name: 'Clavius',
+    kind: 'Scout ship',
+    role: 'An unarmed scout in a low lunar orbit, inside the station ring. She surveys the surface between jumps.',
+    color: 0xe6f0a0,
+    orbit: 0.74,
+    phase: 0.9,
+  }),
+];
+// A ship of the fleet with a run of her own between two worlds. `id`, `orbit`
+// and `phase` give the station she keeps at her home world, and `run` the one
+// she keeps at the other, her drive in g and how long she lies at each end.
+// `harbour.ts` times her runs, so she moves with the rest of the traffic.
+export type FleetRun = Capital & {
+  unit: string;
+  run: {
+    to: string;
+    orbit: number;
+    phase: number;
+    drive: number;
+    // Seconds on station between runs, least and most.
+    dwell: [least: number, most: number];
+    // Seconds before clock zero that she first took her home station.
+    age: number;
+  };
+};
+const hour = 3600;
+export const fleetRuns: FleetRun[] = [
+  {
+    ...sister('wayfarer', {
+      id: 'earth',
+      unit: 'hadley',
+      name: 'Hadley',
+      kind: 'Support frigate',
+      role: 'A fleet tender on the Earth–Moon run. She carries reaction mass out to the lunar squadron and comes home light.',
+      color: 0xffb37a,
+      orbit: 1.71,
+      phase: 0.4,
+    }),
+    unit: 'hadley',
+    run: { to: 'moon', orbit: 1.28, phase: 2.2, drive: 1, dwell: [3 * hour, 7 * hour], age: 12 * hour },
+  },
+  {
+    ...sister('intrepid', {
+      id: 'moon',
+      unit: 'aristarchus',
+      name: 'Aristarchus',
+      kind: 'Heavy battleship',
+      role: 'A heavy battleship of the later Defender build. She relieves the guard at the Moon and at Earth by turns.',
+      color: 0xb9e3a8,
+      orbit: 1.28,
+      phase: 0.6,
+    }),
+    unit: 'aristarchus',
+    run: { to: 'earth', orbit: 1.71, phase: 1.15, drive: 1, dwell: [4 * hour, 8 * hour], age: 23 * hour },
+  },
+  {
+    ...sister('scout', {
+      id: 'earth',
+      unit: 'messier',
+      name: 'Messier',
+      kind: 'Scout ship',
+      role: 'A dispatch scout. She runs orders and survey plates between the Earth fleet and the lunar squadron.',
+      color: 0xf3f7c2,
+      orbit: 1.71,
+      phase: 1.9,
+    }),
+    unit: 'messier',
+    run: { to: 'moon', orbit: 1.28, phase: 1.4, drive: 2, dwell: [1 * hour, 3 * hour], age: 8 * hour },
+  },
+];
+// A ship's own name on the books: her unit, or her class when she leads it.
+export const unitOf = (ship: Capital) => ship.unit ?? ship.hull;
+export const fleetKey = (ship: Capital) => 'fleet/' + unitOf(ship);
+// The hulls that hold an orbit of a world. A ship on a run holds none for long.
+export const fleetFor = (id: string) => [...capitals, ...squadrons].filter((ship) => ship.id === id);
+// Whether a ship plies a run of her own between two worlds.
+export const plies = (ship: Capital): ship is FleetRun => 'run' in ship;
+// The ship a chart key names, wherever she lies or sails.
+export const shipOf = (key: string) => [...capitals, ...squadrons, ...fleetRuns].find((ship) => fleetKey(ship) === key);
 
 // The picker, the chart and Sol's fleet count share one census. Vigil
 // can leave her home orbit permanently after an Admiral manoeuvre.
@@ -307,6 +431,7 @@ export function fleetPositions(
     const at = (t: number) =>
       ring.slots[0].map((x, i) => ship.orbit * (x * Math.cos(t) + ring.slots[2][i] * Math.sin(t))) as Vec3;
     const charted = { ship, period, offset: at(theta), tangent: at(theta + Math.PI / 2) };
-    return { ...charted, ...orderedPosition(ship.hull, s, ring) };
+    // The order book is kept by class, for the ships of the command roster. A sister has no page in it.
+    return { ...charted, ...(ship.unit ? undefined : orderedPosition(ship.hull, s, ring)) };
   });
 }

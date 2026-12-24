@@ -1355,9 +1355,9 @@ export function shipView(
       const alone = unified && !battle && !observer && !watch && !layers.exercise && !layers.strike;
       const company = alone ? hullInSight(s) : undefined;
       const standoff = alone && !berth ? stationInSight(s) : null;
-      // A battle, a drill and another ship's deck have the charts to themselves.
-      const working =
-        admiral && !battle && !observer && !watch && !layers.exercise && !layers.strike ? harbour(s) : undefined;
+      // A battle and a drill have the charts to themselves. A followed ship's chart
+      // is the Admiral's own about another middle, and the worlds keep working on it.
+      const working = admiral && !battle && !watch && !layers.exercise && !layers.strike ? harbour(s) : undefined;
       const previousFit = dockFit;
       // In an untimed formation the berth stays in place until Aurora actually burns away.
       dockFit = s.motion.dockFit;
@@ -1571,6 +1571,7 @@ export function shipView(
         ? {
             name: observer?.ship.name ?? pinned?.name ?? layers.escort,
             hull: observer?.ship.hull,
+            unit: observer?.ship.unit,
             admiral,
             picked,
             hullSize,
@@ -1616,6 +1617,7 @@ export function shipView(
               polar,
               orbitalScale,
               focus,
+              working,
             )
           : null;
       const inspect = next === 'navigation' && !motion.moving && local && layers.surface && !exitSurface ? local : null;
@@ -2213,9 +2215,7 @@ export function shipView(
         local,
         camera,
         focal,
-        detail > 0
-          ? 0
-          : smooth(Math.max(0, (chartMix - 0.6) / 0.4)) * Math.max(0, 1 - systemMix / 0.4) * (local?.resolve ?? 1),
+        detail > 0 ? 0 : smooth(Math.max(0, (chartMix - 0.6) / 0.4)) * Math.max(0, 1 - systemMix / 0.4),
         dt,
         reduced.matches,
       );
@@ -2465,12 +2465,17 @@ export function shipView(
           // Picking the hull steps inward from its actual position, which
           // moves away from the screen centre on the orbital charts.
           const center = (!locked && chartFrame?.ship) || middle;
-          if (!showScope && local && orbital > 0.5 && fleet.root.visible) {
+          if (!showScope && local && orbital > 0.5 && fleet.ringed) {
             for (const p of local.fleet) {
               if (p.shown <= 0.2) continue;
               hits.push(local.view.screen({ id: fleetKey(p.ship), x: p.x, y: p.y, w: p.size, h: p.size }));
             }
           }
+          // A ship on a run is drawn clear of the ring too, and is picked as its hulls are.
+          if (!showScope && local && orbital > 0.5 && admiral)
+            for (const p of local.runs)
+              if (p.shown > 0.2 && p.ink >= 0.5)
+                hits.push(local.view.screen({ id: fleetKey(p.ship), x: p.x, y: p.y, w: p.size, h: p.size }));
           hits.push({ id: 'aurora', x: center.x, y: center.y, w: 44, h: 44 });
         }
         ctx.restore();

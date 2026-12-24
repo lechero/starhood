@@ -3,8 +3,8 @@ import { AU_KM, J2000, SECONDS_PER_DAY } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { standing, zoneAt, zones, type Force } from '../lib/vessel/security';
 import { fix } from '../lib/vessel/track';
-import { callStages, type Stage } from '../lib/vessel/traffic';
-import { fleetKey, fleetPositions } from './capitals';
+import { callStages, type Sighting, type Stage } from '../lib/vessel/traffic';
+import { fleetKey, fleetPositions, fleetRuns } from './capitals';
 import { facilityKey, facilityPositions } from './facilities';
 import { Harbour } from './harbour';
 import { chartHarbour } from './harbour-chart';
@@ -143,6 +143,150 @@ describe('the harbour of the deck', () => {
     }
     const run = harbour.sightings.find((ship) => ship.between && ship.kind !== 'escort')!;
     expect(harbour.solarTrack(run)!.points).toHaveLength(73);
+  });
+});
+
+describe('the ships of the fleet on the Earth–Moon run', () => {
+  const keys = fleetRuns.map(fleetKey);
+  const named = (seen: Sighting) => fleetRuns.find((ship) => fleetKey(ship) === seen.id);
+
+  it('sails each of them on the timetable, from a station at one world to a station at the other', () => {
+    const harbour = deck().open();
+    const ringKm = (host: string) => Math.hypot(...harbour.world.ringPoint(host, 0, 1));
+    const met = new Map(keys.map((key) => [key, new Set<string>()]));
+    let under = 0,
+      steps = 0;
+    // A step that shares no rhythm with an hour, so every stage of a call comes up.
+    for (let time = 0; time < 8 * SECONDS_PER_DAY; time += 1_700, steps++) {
+      const now = harbour.schedule.sightings(time).filter((seen) => keys.includes(seen.id));
+      // Every one of them is somewhere at every moment, and in one place only.
+      expect(now.map((seen) => seen.id).sort()).toEqual([...keys].sort());
+      for (const seen of now) {
+        const ship = named(seen)!;
+        expect(seen).toMatchObject({ kind: 'capital', hull: ship.hull, name: ship.name });
+        // She comes alongside nothing, so no word of hers is a berth's.
+        expect(['Berthed', 'Docking', 'Undocking', 'Lining up']).not.toContain(seen.label.split(' · ')[0]);
+        if (seen.between) {
+          under++;
+          met.get(seen.id)!.add('run');
+          expect([...seen.between].sort()).toEqual(['earth', 'moon']);
+        }
+        if (seen.stage !== 'berthed') continue;
+        met.get(seen.id)!.add('station/' + seen.host);
+        expect(seen.label).toBe('On station · ' + (seen.host === 'earth' ? 'Earth' : 'Moon') + ' orbit');
+        // The orbit her table gives her at that world, and no station of the port.
+        const orbit = seen.host === ship.id ? ship.orbit : ship.run.orbit;
+        expect(Math.hypot(...seen.offset) / ringKm(seen.host), ship.name).toBeCloseTo(orbit, 2);
+        expect(seen.place).toMatch(new RegExp('^roads/' + seen.host + '/' + ship.unit + '/[01]$'));
+      }
+    }
+    for (const [key, saw] of met) expect([...saw].sort(), key).toEqual(['run', 'station/earth', 'station/moon']);
+    // There is nearly always one of them under way to look at: more than one, on the average.
+    expect(under / steps).toBeGreaterThan(1.5);
+  });
+
+  it('shows a chart of either world the ships on station there or under way, and the way each is making', () => {
+    const { session, open } = deck();
+    const harbour = open();
+    let under = 0,
+      held = 0;
+    for (let step = 0; step < 120; step++) {
+      session.advance(1_500);
+      const s = session.snapshot();
+      harbour.update(s);
+      const runs = harbour.sightings.filter((seen) => keys.includes(seen.id));
+      for (const host of ['earth', 'moon']) {
+        const seenFrom = harbour.fleet(host);
+        // On station at the other world she is on that world's chart alone. Under way she is on both.
+        expect(seenFrom.map((contact) => contact.seen.id).sort()).toEqual(
+          runs
+            .filter((seen) => seen.between || seen.host === host)
+            .map((seen) => seen.id)
+            .sort(),
+        );
+        const ring = s.orbitFor(host);
+        for (const { ship, seen, offset, ahead } of seenFrom) {
+          expect(fleetKey(ship)).toBe(seen.id);
+          expect(gap(offset, harbour.from(seen, host))).toBe(0);
+          const speed = Math.hypot(...ahead) / 20;
+          if (seen.stage === 'berthed') {
+            held++;
+            // On station she circles the world at her orbit's own speed, and heads along it.
+            const orbit = seen.host === ship.id ? ship.orbit : ship.run.orbit;
+            const round = (2 * Math.PI * ring.radius) / ring.period / Math.sqrt(orbit);
+            expect(speed / round, ship.name).toBeCloseTo(1, 1);
+            const along = offset[0] * ahead[0] + offset[1] * ahead[1] + offset[2] * ahead[2];
+            expect(Math.abs(along) / (Math.hypot(...offset) * Math.hypot(...ahead))).toBeLessThan(0.05);
+          } else if (seen.between) {
+            under++;
+            expect(speed).toBeGreaterThan(0);
+          }
+        }
+      }
+      // No ship of the fleet is charted twice at a world, once from the ring and once from her run.
+      for (const host of ['earth', 'moon']) {
+        const ringed = fleetPositions(s, s.orbitFor(host)).map((p) => fleetKey(p.ship));
+        for (const contact of harbour.fleet(host)) expect(ringed).not.toContain(contact.seen.id);
+      }
+    }
+    expect(under).toBeGreaterThan(20);
+    expect(held).toBeGreaterThan(20);
+  });
+
+  it('leaves a ship of the fleet to her hull’s model: a track and a name in her colour, clear of it, and no glyph', () => {
+    const { session, open } = deck();
+    const harbour = open();
+    let run: Sighting | undefined;
+    for (let step = 0; step < 200 && !run; step++) {
+      session.advance(900);
+      run = harbour.update(session.snapshot()).sightings.find((seen) => seen.hull && seen.between);
+    }
+    expect(run).toBeDefined();
+    const project = ([x, y]: Vec3) => ({ x: x / 400, y: -y / 400 });
+    const at = project(harbour.from(run!, 'earth'));
+    const drawn = (hulls?: Map<string, { size: number; color: string }>, near = false) => {
+      const names = new Map<string, { gap: number; color: string }>();
+      const paths: string[] = [];
+      const glyphs: { x: number; y: number }[] = [];
+      const noop = () => {};
+      // The glyph of a ship is drawn about her own position.
+      const ctx = new Proxy({ translate: (x: number, y: number) => glyphs.push({ x, y }) } as Record<string, unknown>, {
+        get: (target, key: string) => target[key] ?? noop,
+      }) as unknown as CanvasRenderingContext2D;
+      const chart = chartHarbour(ctx, harbour, {
+        host: 'earth',
+        project,
+        onChart: () => true,
+        path(_points, color) {
+          paths.push(color);
+        },
+        label(_p, _text, color, gap, key) {
+          names.set(key, { gap, color });
+          return true;
+        },
+        // Too wide a chart to show the ring, unless it is a near one: only what is clear of it is drawn.
+        resolved: near,
+        close: near,
+        ringKm: 13_700,
+        hulls,
+      });
+      chart.marks();
+      chart.names();
+      return { names, paths, glyphs };
+    };
+    const key = 'traffic/' + run!.id;
+    const marked = drawn(new Map([[run!.id, { size: 40, color: '#abcdef' }]]));
+    expect(marked.names.get(key)).toEqual({ gap: 40 * 0.61 + 6, color: '#abcdef' });
+    expect(marked.paths).toContain('#abcdef5c');
+    expect(marked.glyphs).not.toContainEqual(at);
+    // The chart has a marker for her alone. The rest of the fleet's runs are left off it.
+    for (const seen of harbour.sightings)
+      if (seen.hull && seen.id !== run!.id) expect(marked.names.has('traffic/' + seen.id), seen.name).toBe(false);
+    expect([...drawn(new Map()).names.keys()].filter((name) => name.startsWith('traffic/fleet/'))).toEqual([]);
+    // A chart that draws no models gives her the glyph of a ship of the fleet.
+    const flat = drawn(undefined, true);
+    expect(flat.names.get(key)?.gap).toBe(9);
+    expect(flat.glyphs).toContainEqual(at);
   });
 });
 
