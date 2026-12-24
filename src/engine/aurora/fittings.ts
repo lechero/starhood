@@ -16,23 +16,40 @@ import {
   steel,
   white,
 } from './mesh';
-import { landingMark, laneDoor, liftPlatform, lockDoor, spotMark, towLine } from './deck-markings';
+import { deckNumber, doorEdge, landingMark, laneDoor, liftPlatform, lockDoor, spotMark, towLine } from './deck-markings';
 import {
   apron,
   apronDeck,
   apronRows,
   apronX,
-  bay,
+  breech as catapultBreech,
   laneHalf,
   launchTubes,
   lift,
   liftTop,
   locks,
   slot,
+  tubeBore,
+  tubeNumber,
+  type LaunchTube,
 } from './airframes';
 import { fixtures, placed, units } from './canon';
-import { cells, tubes, tubeLip, tubeRadius, cellRadius, missileBanks, plasmaFoot, plasmaPorts, plasmaReach } from './launchers';
-import { breadth, driveOffsets, plating, railWells, section, sides, skin, wellRadius as well } from './shell';
+import {
+  boreDepth,
+  boreStation,
+  cells,
+  tubes,
+  tubeMouth,
+  tubeNormal,
+  tubeRadius,
+  cellRadius,
+  missileBanks,
+  plasmaFoot,
+  plasmaPorts,
+  plasmaReach,
+  type Tube,
+} from './launchers';
+import { breadth, driveOffsets, plating, railWells, section, sides, skin, tubeBack, wellRadius as well } from './shell';
 export { cells, tubes, plasmaPorts } from './launchers';
 
 // Octagonal transverse sections of the armored fittings.
@@ -467,6 +484,79 @@ function plasmaTurret(b: HullBuilder, x: number, y: number, z: number) {
   turn([[0.715, -0.54], [0, -0.54]], blue, 1.35);
 }
 
+// A ring on the plating about a torpedo bore, raised along the normal.
+const doorSteps = 24;
+function doorRing(tube: Tube, radius: number, proud: number): Vec3[] {
+  const n = tubeNormal(tube);
+  return tubeMouth(tube, radius, doorSteps).map(([x, y, z]): Vec3 => [x + n[0] * proud, y + n[1] * proud, z + n[2] * proud]);
+}
+// The door parts along the long axis of its oval: the step of the ring
+// that lies furthest down the bore.
+function seam(tube: Tube) {
+  const lip = tubeMouth(tube, tubeRadius, doorSteps).slice(0, doorSteps).map((p) => (tube.aft ? -p[0] : p[0]));
+  return lip.indexOf(Math.max(...lip));
+}
+// One leaf of the two that close a torpedo door, flush under the coaming.
+function doorLeaf(b: HullBuilder, tube: Tube, half: number) {
+  const first = seam(tube) + (half * doorSteps) / 2;
+  b.patch(
+    [1, 0.7, 0.36, 0].map((f) => {
+      const ring = doorRing(tube, (tubeRadius + 0.1) * f, 0.035);
+      return Array.from({ length: doorSteps / 2 + 1 }, (_, i) => ring[(first + i) % doorSteps]);
+    }),
+    half ? graphite : gunmetal,
+  );
+}
+// Each leaf drops under the plating and slides across the short axis.
+export function tubeLeaf(tube: Tube, half: number) {
+  const b = new HullBuilder();
+  doorLeaf(b, tube, half);
+  const ring = tubeMouth(tube, tubeRadius, doorSteps),
+    k = seam(tube) + (half * doorSteps) / 2 + doorSteps / 4;
+  const out = ring[k % doorSteps], back = ring[(k + doorSteps / 2) % doorSteps];
+  const chord = out.map((v, i) => v - back[i]),
+    reach = 0.5 + 0.12 / Math.hypot(...chord);
+  return {
+    geometry: b.geometry(),
+    slide: chord.map((v) => v * reach) as Vec3,
+    sink: tubeNormal(tube).map((v) => -0.2 * v) as Vec3,
+  };
+}
+// Brown's torpedo doors lie flush in the plating. Ours keep his places and
+// add a coaming, launch rails down the bore and a lamp at each end.
+function torpedoDoor(b: HullBuilder, tube: Tube, articulated: boolean) {
+  const { y, z, aft } = tube,
+    dir = aft ? -1 : 1,
+    r = tubeRadius;
+  b.patch([doorRing(tube, r + 0.42, 0.01), doorRing(tube, r + 0.34, 0.06), doorRing(tube, r + 0.07, 0.06)], steel);
+  b.patch([doorRing(tube, r + 0.13, 0.07), doorRing(tube, r + 0.07, 0.07)], gold, 0.6);
+  // The throat steps down from the coaming to the bore inside the liner.
+  const throat = tubeMouth(tube, r - 0.015, doorSteps).map(([x, v, w]): Vec3 => [x - dir * 0.2, v, w]);
+  b.patch([doorRing(tube, r + 0.07, 0.06), throat], bronze);
+  // Four rails carry the round. Each stops short of its own part of the lip.
+  const back = tube.x - dir * (boreDepth - 0.04);
+  for (let k = 0; k < 4; k++) {
+    const edges = [-0.07, 0.07].map((da) => {
+      const a = Math.PI / 4 + (k * Math.PI) / 2 + da,
+        v = y + (r - 0.03) * Math.cos(a),
+        w = z + (r - 0.03) * Math.sin(a);
+      return [back, boreStation(aft, v, w) - dir * 0.4].map((x): Vec3 => [x, v, w]);
+    });
+    b.patch([[edges[0][0], edges[1][0]], [edges[0][1], edges[1][1]]], ice, 1.1);
+  }
+  // The rammer and its lit collar on the breech.
+  b.lathe(back, y, z, [[0.66, 0], [0.52, 0]], gold, 0.5, 'x', doorSteps);
+  b.lathe(back, y, z, [[0.34, 0], [0.3, dir * 0.14], [0, dir * 0.14]], steel, 0, 'x', 12);
+  // A lamp past each end of the oval: red to port, green to starboard.
+  const lamps = doorRing(tube, r + 0.62, 0.06), end = seam(tube);
+  for (const k of [end, end + doorSteps / 2]) {
+    const [u, v, w] = lamps[k % doorSteps];
+    b.box(u, v, w, 0.24, 0.24, 0.12, tube.side > 0 ? red : ice, 1.5);
+  }
+  if (articulated) return;
+  for (const half of [0, 1]) doorLeaf(b, tube, half);
+}
+
 function plasmaCannons(b: HullBuilder, articulated: boolean) {
   for (const { x, pivot, y, z } of plasmaPorts) {
     skirt(b, pivot, y, z - 1.32, plasmaFoot);
@@ -571,86 +661,22 @@ function armament(b: HullBuilder, articulated: boolean) {
       b.lathe(x, y, z, [[0.59, 0.61], [0.59, 0.69], [0, 0.69]], bronze, 0, 'z', ringSteps);
       if (!articulated) defense(b, x, y, z + miniRise, rest);
     }
-    // Two forward tubes on each shoulder of the aft ramp, one aft tube on
-    // each quarter above the outer drive.
-    for (const { x, y, z, side, aft } of tubes) {
-      if (side !== s) continue;
-      const dir = aft ? -1 : 1;
-      const tube = (p: number[][], color: number, glow = 0) =>
-        b.lathe(
-          x,
-          y,
-          z,
-          p.map(([r, d]) => [r, d * dir]),
-          color,
-          glow,
-          'x',
-        );
-      // Cradles carry the level barrel over the slope. The bottom
-      // follows the shoulder rather than leaving the outer edge in air.
-      for (const d of aft ? [-1.5] : [-3.1, -1.5]) {
-        const u = x + d * dir;
-        const saddle = (a: number) => {
-          const left = y - 1.47, right = y + 1.47;
-          return [
-            [a, left, z - 1.18],
-            [a, right, z - 1.18],
-            [a, right, Math.min(z - 1.4, plating(a, right) - 0.28)],
-            [a, left, Math.min(z - 1.4, plating(a, left) - 0.28)],
-          ] as Vec3[];
-        };
-        b.loft([saddle(u - 0.38), saddle(u + 0.38)], graphite, steel);
-      }
-      tube(
-        [
-          // Stop short of the defensive turntable behind the ramp.
-          [0, -5.3],
-          [1.4, -5.3],
-          [2.1, -4],
-          [2.05, 1],
-          [1.8, 1.2],
-        ],
-        gunmetal,
-      );
-      tube(
-        [
-          [1.82, 1],
-          [1.8, 1.26],
-          [0, 1.26],
-        ],
-        black,
-      );
-      tube(
-        [
-          [1.7, 1.3],
-          [1.4, 1.3],
-        ],
-        gold,
-        0.76,
-      );
-      // Recessed launch throat and four alignment marks.
-      tube(
-        [
-          [1.38, 1.29],
-          [1.27, tubeLip],
-          [tubeRadius, tubeLip],
-        ],
-        navy,
-      );
-      for (let j = 0; j < 4; j++) {
-        const a = (j * Math.PI) / 2;
-        b.box(x + dir * 1.41, y + 1.55 * Math.cos(a), z + 1.55 * Math.sin(a), 0.18, 0.28, 0.28, ice, 1.42);
-      }
-      for (const d of [-3.3, -1.7])
-        tube(
-          [
-            [2.14, d],
-            [2.14, d + 0.41],
-          ],
-          d === -3.3 ? bronze : slate,
-        );
-    }
   }
+  for (const tube of tubes) torpedoDoor(b, tube, articulated);
+  // The author has the torpedo storage built to blow outward, away from
+  // main propulsion. Three vent panels lie in the shoulder outboard of each
+  // forward pair of doors, hinged on their inboard edge. Their place and
+  // size are ours.
+  for (const s of sides)
+    for (let i = 0; i < 3; i++) {
+      const aft = -24.5 + 1.55 * i,
+        fore = aft + 1.3;
+      plate(b, [aft, fore], [s * 25.4, s * 26.9], iron, 0, false, 0.04);
+      plate(b, [aft + 0.08, fore - 0.08], [s * 25.4, s * 25.54], bronze, 0.5, false, 0.07);
+      for (const x of [aft + 0.25, fore - 0.25])
+        plate(b, [x - 0.07, x + 0.07], [s * 26.72, s * 26.84], steel, 0, false, 0.07);
+      plate(b, [aft + 0.2, fore - 0.2], [s * 26.1, s * 26.18], red, 0.9, false, 0.06);
+    }
   // Each cassette has a stepped sill. All three use the door footprint
   // on the dorsal sheet, including the two refit banks.
   const [long, wide] = fixtures.missileDoors.size!.map(units);
@@ -754,6 +780,17 @@ export function hangars(b: HullBuilder, flying: FlightDeck = false) {
     towLine(b, y, apronDeck, apronRows.aft + 1.9, x - 0.4, apronX);
   }
   for (let i = 0; i < 9; i++) b.box(apron.aft + 0.3, (i - 4) * 1.3, apronDeck + 0.01, 0.32, 0.7, 0.03, white, 0.7);
+  // A deck tractor stands in each forward corner, clear of the three tow
+  // lines and of the Petrel stands. They are ours.
+  for (const s of sides) {
+    const at = x - 0.75,
+      y = s * (apron.half - 0.5);
+    b.box(at, y, apronDeck + 0.09, 0.56, 0.3, 0.12, slate);
+    b.box(at - 0.1, y, apronDeck + 0.2, 0.26, 0.26, 0.12, gold, 0.35);
+    b.box(at + 0.3, y, apronDeck + 0.07, 0.1, 0.34, 0.08, steel);
+    b.box(at - 0.4, y, apronDeck + 0.05, 0.28, 0.05, 0.04, white, 0.5);
+    b.box(at - 0.1, y, apronDeck + 0.275, 0.08, 0.08, 0.03, red, 1.4);
+  }
   for (const lock of locks) {
     const { y, w, h } = lock;
     const z = apronDeck + h / 2;
@@ -786,29 +823,99 @@ export function hangars(b: HullBuilder, flying: FlightDeck = false) {
       if (!flying) laneDoor(b, s, true);
       laneDoor(b, s, false);
     }
-    const [{ floor }] = launchTubes,
-      middle = (slot.inner + slot.outer) / 2;
-    const end = slot.aft + 5.3;
-    const run = end - bay.fore, centre = end - run / 2;
-    b.box(centre, s * middle, floor + 0.12, run, 0.1, 0.24, steel);
-    for (const { y, z, rail } of launchTubes) {
-      // Recessed guideways at each lane's own launch height. End them
-      // before the sliding armor runs out of headroom on the downhill side.
-      for (const edge of sides) {
-        const v = s * (y + edge * 0.81);
-        b.box(centre, v, (rail + floor) / 2, run, 0.18, rail - floor, slate);
-        b.box(centre, v, rail + 0.024, run, 0.1, 0.05, ice, 1.24);
-      }
-      // Ribbed portal frames, with a clear span wider than a folded wing.
-      for (let x = slot.aft; x > bay.fore; x -= 1.48) {
-        const top = z + 0.87;
-        for (const edge of sides)
-          b.box(x, s * (y + edge * (laneHalf - 0.025)), (top + floor) / 2, 0.12, 0.05, top - floor, bronze, 0.5);
-        b.box(x, s * y, top, 0.12, 2 * laneHalf, 0.1, steel);
-        b.box(x + 0.07, s * y, top, 0.03, 1.72, 0.05, ice, 1.6);
-      }
+    for (const [n, tube] of launchTubes.entries()) launchTube(b, s, tube, !n);
+    // One coaming strip down each wall of the pair, from the after edge of
+    // the door beside it to the forward one. The outer two lie clear of
+    // the mouths and the middle one is no wider than the wall under it.
+    const [inboard, outboard] = launchTubes;
+    for (const [tube, wall, out, width] of [
+      [inboard, 0, -0.08, 0.14],
+      [inboard, 1, 0, 0.08],
+      [outboard, 1, 0.08, 0.14],
+    ] as const) {
+      const y = tube.walls[wall] + out;
+      deckStrip(b, [tube.door.aft[wall], s * y], [tube.door.fore[wall], s * y], width, gold, 0.6);
     }
   }
+}
+
+// A strip painted on the cambered plating between two points of the plan.
+function deckStrip(b: HullBuilder, from: number[], to: number[], width: number, paint: number, glow = 0, proud = 0.07) {
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]),
+    n = Math.max(1, Math.ceil(length)),
+    across = [((to[1] - from[1]) / length) * (width / 2), (-(to[0] - from[0]) / length) * (width / 2)];
+  b.patch(
+    Array.from({ length: n + 1 }, (_, i) =>
+      [-1, 1].map((k): Vec3 => {
+        const x = from[0] + ((to[0] - from[0]) * i) / n + k * across[0],
+          y = from[1] + ((to[1] - from[1]) * i) / n + k * across[1];
+        return [x, y, plating(x, y) + proud];
+      }),
+    ),
+    paint,
+    glow,
+  );
+}
+
+// One launch tube of sheet six. In the bore: the catapult rails, an
+// induction frame every nine metres and the two doors of the launch airlock.
+// On deck: the coaming across each end of the door, a lamp at each corner
+// and the tube's number ahead of it. The frames, lamps and number are ours.
+function launchTube(b: HullBuilder, s: number, tube: LaunchTube, lead: boolean) {
+  const { y, rail, floor, walls, door } = tube,
+    lid = tubeBore.roof - 0.04;
+  // The catapult rails stop where the plating comes down to them.
+  for (const edge of sides) {
+    const v = y + edge * 0.81,
+      end = doorEdge(tube, 'fore', v) - 1.15;
+    const run = end - tubeBack,
+      centre = (end + tubeBack) / 2;
+    b.box(centre, s * v, (rail + floor) / 2, run, 0.18, rail - floor, slate);
+    b.box(centre, s * v, rail + 0.024, run, 0.1, 0.05, ice, 1.24);
+  }
+  // Frames with a clear span wider than a folded wing. In the mouth each
+  // post stops under the plating, and the lintel goes when either does.
+  const frame = (x: number, long: number, paint: number, glow: number) => {
+    const fore = x + long / 2;
+    const tops = walls.map((v) => (fore <= doorEdge(tube, 'aft', v) ? lid : Math.min(lid, plating(fore, v) - 0.04)));
+    for (const [i, v] of walls.entries()) {
+      if (tops[i] - floor < 0.3) continue;
+      b.box(x, s * (v + (i ? -0.02 : 0.02)), (tops[i] + floor) / 2, long, 0.04, tops[i] - floor, paint, glow);
+    }
+    return tops.every((top) => top === lid);
+  };
+  for (let x = tubeBack + 1.1; x < Math.max(...door.fore) - 0.4; x += 1.48) {
+    if (!frame(x, 0.12, bronze, 0.5)) continue;
+    b.box(x, s * y, lid - 0.05, 0.12, 2 * laneHalf, 0.1, steel);
+    b.box(x + 0.07, s * y, lid - 0.05, 0.03, 1.72, 0.05, ice, 1.6);
+  }
+  // The launch airlock holds one fighter on the catapult: a ribbed door
+  // to the bay behind her and a heavy frame for the door ahead.
+  const height = lid - floor;
+  b.box(tubeBack + 0.03, s * y, floor + height / 2, 0.05, 2 * laneHalf - 0.1, height - 0.1, slate);
+  for (let i = 0; i < 5; i++) {
+    const z = floor + (height * (i + 0.6)) / 5.4;
+    b.box(tubeBack + 0.07, s * y, z, 0.04, (2 * laneHalf - 0.1) * 0.84, height / 9, i === 4 ? steel : navy);
+  }
+  b.box(tubeBack + 0.1, s * y, lid - 0.16, 0.04, 1.5, 0.1, ice, 1.6);
+  const lock = catapultBreech + 2.2;
+  frame(lock, 0.36, steel, 0);
+  b.box(lock, s * y, lid - 0.06, 0.36, 2 * laneHalf, 0.12, steel);
+  b.box(lock + 0.19, s * y, lid - 0.07, 0.03, 2 * laneHalf - 0.3, 0.07, gold, 0.9);
+  for (const [i, v] of walls.entries())
+    b.box(lock + 0.19, s * (v + (i ? -0.02 : 0.02)), floor + height / 2, 0.03, 0.03, height * 0.8, gold, 0.9);
+  // On deck.
+  for (const edge of ['aft', 'fore'] as const) {
+    const out = edge === 'aft' ? -0.04 : 0.04;
+    deckStrip(b, [door[edge][0] + out, s * walls[0]], [door[edge][1] + out, s * walls[1]], 0.14, gold, 0.6);
+    // A lamp at each outer corner of the pair: red to port, as at sea.
+    const i = lead ? 0 : 1,
+      x = door[edge][i] + out * 6,
+      w = walls[i] + (i ? 0.26 : -0.26);
+    b.box(x, s * w, plating(x, w) + 0.1, 0.3, 0.3, 0.2, s > 0 ? red : ice, 1.8);
+  }
+  const ahead = doorEdge(tube, 'fore', y) + 1.5;
+  deckNumber(b, ahead, s * y, tubeNumber(s, lead), 1.7);
 }
 
 // Keep the actual silhouette and reactor domes on the small chart marker.

@@ -3,7 +3,7 @@ import type { Vec3 } from '../../lib/astro/kepler';
 import { BattleField } from '../battle-field';
 import { craftDrive, gravity, physicsStep, type DriveState } from './flight-physics';
 import { cruise, Helm, idle, isPilotKey, pilotReserve, stickFrom, trim, turnRates } from './helm';
-import { Sortie } from './live-sortie';
+import { Sortie, transfer } from './live-sortie';
 import { duration } from './sortie';
 
 const limit = craftDrive.eagles.g;
@@ -192,7 +192,7 @@ describe('taking a fighter from the autopilot', () => {
 
   it('cannot take a fighter on the rail, or a shuttle', () => {
     const flight = new Sortie('eagles', 'eagle', true, new BattleField());
-    flight.advance(3);
+    flight.advance(transfer / 2);
     const [lead] = flight.members;
     expect(lead.stage).toBe('Transfer rail');
     expect(lead.takeable).toBe(false);
@@ -233,8 +233,11 @@ describe('taking a fighter from the autopilot', () => {
     const flight = station();
     const [mine] = flight.members;
     mine.take();
+    // Run off whatever part of a second the launch left over, stick idle,
+    // so the turn below lasts exactly as long as it says.
+    flight.advance(0);
     mine.helm!.stick = { ...idle(), yaw: -1, pitch: 1 };
-    flight.advance(1);
+    flight.advance(1.5);
     // She turned in place: no velocity to follow.
     expect(Math.hypot(...mine.velocity)).toBeLessThan(1e-6);
     expect(mine.pose.yaw).toBeGreaterThan(0.5);

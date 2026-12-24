@@ -3,10 +3,13 @@ import { breech, launchTubes, slot } from './airframes';
 import { metresPerUnit } from './profile';
 import { burnState } from './flight-physics';
 
-// Carrier-powered stroke from the hidden breech through the crown slot.
-// Even the longest folded fighter clears the lip before it can steer.
-const doorTime = 1.2;
-const strokeTime = 4.2;
+// Carrier-powered stroke from the launch airlock down the tube and out of
+// its door. Even the longest folded fighter clears the lip before it can
+// steer. The books have a fighter away within seconds of the order, so the
+// stroke is a hard one: 7 g over 124 m leaves the door at 130 m/s. The
+// figures are ours. The door draws back and the coils charge first.
+const doorTime = 0.9;
+const strokeTime = 1.9;
 export const releaseTime = doorTime + strokeTime;
 export const lanePhase = (age: number) =>
   age < doorTime ? 0.2 + (0.09 * age) / doorTime : 0.29 + (0.11 * (age - doorTime)) / strokeTime;

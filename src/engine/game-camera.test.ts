@@ -83,7 +83,9 @@ describe('game camera', () => {
         if (!craft.visible || Math.abs(centre.x - launchTubes[0].x) > 2) continue;
         seen.add(f.side);
         const door = ship.getObjectByName('Lane door A' + (f.side < 0 ? 1 : 2))!;
-        expect(door.position.x).toBeLessThan(-9);
+        // Drawn back by more than its own length.
+        const { aft, fore } = launchTubes[0].door;
+        expect(door.position.x).toBeLessThan(-Math.max(...fore.map((x, i) => x - aft[i])));
         expect(centre.y).toBeCloseTo(f.side * launchTubes[0].y);
         expect(craft.getWorldScale(new Vector3()).x).toBeCloseTo(deckScale('eagle'));
       }

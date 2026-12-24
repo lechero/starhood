@@ -10,6 +10,10 @@ import { craftDrive } from './aurora/flight-physics';
 import { apron, lengthM } from './aurora/airframes';
 import { metresPerUnit } from './aurora/profile';
 import { laneStagger, musterRoll, spotName, tubeCycle } from './aurora/squadrons';
+import { liftClear, transfer } from './aurora/live-sortie';
+import { makeFlightDeck } from './aurora/flight-deck';
+import { MeshBasicMaterial, Texture } from 'three';
+import { releaseTime } from './aurora/catapult';
 import { squadronPlates } from './vessel-battle-overlay';
 import type { AdmiralDeck } from './admiral-deck';
 
@@ -246,7 +250,7 @@ describe('Admiral carrier operations', () => {
     game.advance(battleStep);
     expect(fighter.hp).toBe(fighter.maxHp);
     expect(viper.target).toBe(game.flag.id);
-    game.advance(20);
+    game.advance(transfer + releaseTime + 1);
     // Clear of the bow she is a target, and she shoots back before she is free to hunt.
     expect(fighter.deck!.stage).toBe('Clear bow');
     expect(viper.hp).toBeLessThan(viper.maxHp);
@@ -435,8 +439,87 @@ describe('Admiral squadron operations', () => {
     deck.recall(game.units);
     expect(deck.pattern).toBe(4);
     expect(deck.apronOpen()).toBe(false);
-    const routes = recover(game, deck);
+    // The lock doors stay up: this is no combat recovery.
+    const routes = recover(game, deck, 600, () => expect(deck.combat).toBe(false));
     expect([...routes.values()]).toEqual(['lift', 'lift', 'lift', 'lift']);
+  });
+
+  const loading = ['Standby', 'Transfer rail', 'Catapult'];
+  it('has a squadron away inside twenty seconds and back aboard inside ninety', () => {
+    const { game, deck } = exercise();
+    deck.launch('eagles', true);
+    let away = 0,
+      hardest = 0;
+    watch(game, 200, () => {
+      for (const { rig } of deck.active) if (rig.stage === 'Catapult') hardest = Math.max(hardest, rig.load);
+      if (!away && deck.active.every((s) => !loading.includes(s.rig.stage))) away = game.time;
+      return !onStation(deck);
+    });
+    expect(away).toBeGreaterThan(tubeCycle * 2);
+    expect(away).toBeLessThan(20);
+    // A hard stroke, but one a pilot rides: under nine g.
+    expect(hardest).toBeGreaterThan(5);
+    expect(hardest).toBeLessThan(9);
+    deck.recall(deck.squadron(0));
+    const recalled = game.time;
+    let followed = false,
+      doors = false;
+    const routes = recover(game, deck, 600, () => {
+      doors ||= deck.combat;
+      for (const side of [-1, 1]) {
+        const users = deck.active.filter((s) => s.rig.fighter && s.rig.route === 'lift' && s.rig.side === side);
+        const below = users.find((s) => s.rig.stage === 'Lift down');
+        const coming = users.filter((s) => s.rig.stage === 'Descent');
+        if (coming.length > 1) throw Error('Two fighters coming down over one lift');
+        if (!below || !coming.length) continue;
+        // The next starts down only once the lift has taken the first below.
+        if (below.rig.phase < liftClear) throw Error(coming[0].rig.name + ' came down over a lift still at the deck');
+        followed = true;
+      }
+    });
+    expect(routes.size).toBe(12);
+    expect(game.time - recalled).toBeLessThan(90);
+    expect(followed).toBe(true);
+    // More than a flight came home, so the lock doors went down, and came up after.
+    expect(doors).toBe(true);
+    expect(deck.combat).toBe(false);
+    expect(deck.flights(false).eagles.wing!.combat).toBe(false);
+  });
+
+  it('holds each tube door back through a salvo and lowers the lock doors for a combat recovery', () => {
+    const { game, deck } = exercise();
+    const view = makeFlightDeck(new MeshBasicMaterial(), new Texture());
+    const leaves = [1, 2, 3].map((n) => view.root.getObjectByName('Lock door ' + n)!);
+    deck.launch('eagles', true);
+    let held = 0;
+    watch(game, 200, () => {
+      view.update(deck.flights(false), 1, 'eagle');
+      for (const { door, side, lead } of view.fighters) {
+        const lane = deck.active.filter((s) => s.rig.side === side && s.rig.second === !lead);
+        const due = lane.filter((s) => loading.includes(s.rig.stage)).length;
+        // Between a tube's first shot and its last the door never starts to close.
+        if (!due || due === lane.length) continue;
+        held++;
+        expect(door.door.position.x).toBeLessThan(-6);
+      }
+      return !onStation(deck);
+    });
+    expect(held).toBeGreaterThan(4 * 2 * tubeCycle * 30);
+    view.update(deck.flights(false), 1, 'eagle');
+    for (const { door } of view.fighters) expect(door.door.position.x).toBeCloseTo(0);
+    for (const leaf of leaves) expect(leaf.scale.z).toBe(1);
+    deck.recall(deck.squadron(0));
+    let lowered = 0;
+    recover(game, deck, 600, () => {
+      view.update(deck.flights(false), 1, 'eagle');
+      if (!deck.combat) return;
+      lowered++;
+      for (const leaf of leaves) expect(leaf.scale.z).toBeLessThan(0.1);
+    });
+    expect(lowered).toBeGreaterThan(0);
+    view.update(deck.flights(false), 1, 'eagle');
+    for (const leaf of leaves) expect(leaf.scale.z).toBe(1);
+    view.dispose();
   });
 
   it('lets a damaged fighter take the apron at once, ahead of the queue for her lift', () => {

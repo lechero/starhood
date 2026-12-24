@@ -16,7 +16,7 @@ import type { Wing } from '../../lib/flight/aurora/grid';
 import { wingName } from '../capitals';
 import { eagleParts, makeEagle } from './eagles';
 import { deckFreight } from './pod-rack';
-import { laneDoor, liftPlatform, lockDoor } from './deck-markings';
+import { doorEdge, laneDoor, liftPlatform, lockDoor } from './deck-markings';
 import { makePetrel } from './petrel';
 import { plating, sides } from './shell';
 import { gold, HullBuilder, ice, slate } from './mesh';
@@ -37,7 +37,6 @@ import {
   launchTubes,
   lift as well,
   liftTop,
-  slot,
 } from './airframes';
 import type { Maneuver } from './flight-physics';
 import type { DeckCraft } from './live-sortie';
@@ -68,7 +67,8 @@ function recoveryLift(material: Material, side: number) {
   };
 }
 
-// The leaf of one spacecraft lock rolls up into its lintel for a tow.
+// The leaf of one spacecraft lock lowers into its sill for a tow, as sheet
+// six has the doors do, and stays down through a combat recovery.
 function lockLeaf(material: Material, n: number) {
   const lock = locks[n];
   const b = new HullBuilder();
@@ -80,16 +80,19 @@ function lockLeaf(material: Material, n: number) {
     leaf,
     update(open: number) {
       leaf.scale.z = 1 - 0.95 * open;
+      leaf.position.z = apronDeck + lock.h * leaf.scale.z;
     },
   };
 }
 
-// The door over one launch lane lies flush in the bow plating. It draws
-// aft under the deck before a shot and closes behind the aircraft.
+// The door over one launch tube lies flush in the bow plating. It draws
+// aft under the deck before a shot and closes behind the aircraft, or
+// stays back between the shots of a salvo.
 export function slidingDoor(material: Material, side: number, lead: boolean) {
   const root = new Group();
   const tube = launchTubes[lead ? 0 : 1],
-    span = slot.fore - slot.aft;
+    // Far enough to draw the forward edge clear of the after one.
+    span = Math.max(...tube.door.fore.map((x, i) => x - tube.door.aft[i])) + 0.15;
   const b = new HullBuilder();
   laneDoor(b, side, lead);
   const door = new Mesh(b.geometry(), material);
@@ -108,7 +111,7 @@ export function slidingDoor(material: Material, side: number, lead: boolean) {
   const indicator = strip.geometry();
   const banks = Array.from({ length: 4 }, (_, i) => {
     const light = new Mesh(indicator, material);
-    light.position.set(slot.aft + 1.4 + 1.7 * i, side * tube.y, tube.floor + 0.05);
+    light.position.set(doorEdge(tube, 'aft', tube.y) + 0.9 + 1.5 * i, side * tube.y, tube.floor + 0.05);
     root.add(light);
     return light;
   });
@@ -119,11 +122,11 @@ export function slidingDoor(material: Material, side: number, lead: boolean) {
       door.geometry.dispose();
       indicator.dispose();
     },
-    update(t: number) {
-      const open = ramp(t, 0.2, 0.28) * (1 - ramp(t, 0.42, 0.5));
+    update(t: number, held = false) {
+      const open = held ? 1 : ramp(t, 0.2, 0.28) * (1 - ramp(t, 0.42, 0.5));
       if (open !== previous) {
         previous = open;
-        door.position.set(-span * open, 0, -0.17 * ramp(open, 0, 0.08));
+        door.position.set(-span * open, 0, -0.1 * ramp(open, 0, 0.08));
         for (let i = 0; i < panel.count; i++)
           panel.setZ(i, plating(panel.getX(i) + door.position.x, panel.getY(i)) + relief[i]);
         panel.needsUpdate = true;
@@ -303,7 +306,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
       const lift = lifts[side < 0 ? 0 : 1];
       const door = slidingDoor(material, side, lead);
       root.add(escort.root, spare.root, door.root);
-      return { escort, spare, lead, side, fire, lights, lift, door, airborne: false };
+      return { escort, spare, lead, side, fire, lights, lift, door, airborne: false, salvo: false };
     }),
   );
   const shuttles = sides.map((side) => {
@@ -352,7 +355,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
   });
   let squadron = false;
   // Lifts, lane doors, apron pads and locks follow whoever is using them.
-  function fly(members: readonly DeckCraft[], visibility: number, time: number) {
+  function fly(members: readonly DeckCraft[], visibility: number, time: number, combat = false) {
     for (const lift of lifts) {
       const users = members.filter((m) => m.side === lift.side && m.route === 'lift' && !m.outbound);
       lift.update(Math.max(0, ...users.filter((m) => m.stage === 'Lift down').map((m) => liftDrop(m.phase, false))));
@@ -368,13 +371,18 @@ export function makeFlightDeck(material: Material, dot: Texture) {
     for (const duty of fighters) {
       const { door, lead, side, lights, escort, spare } = duty;
       duty.airborne = false;
-      // The fighter nearest the middle of her stroke owns the shutter.
-      const user = members
-        .filter(
-          (m) => m.side === side && m.second === !lead && ['Transfer rail', 'Catapult', 'Clear bow'].includes(m.stage),
-        )
-        .sort((a, b) => Math.abs(a.phase - 0.35) - Math.abs(b.phase - 0.35))[0];
-      door.update(user?.phase ?? 0);
+      // The fighter on the catapult owns the shutter, then the one who has
+      // just left. Once a shot is away it stays back for as long as another
+      // fighter is on her way to the same tube.
+      const lane = members.filter((m) => m.side === side && m.second === !lead && m.outbound);
+      const shot = lane.find((m) => m.stage === 'Catapult');
+      const gone = lane
+        .filter((m) => (m.stage === 'Clear bow' || m.stage === 'Form up') && m.phase < 0.5)
+        .sort((a, b) => a.phase - b.phase)[0];
+      const due = !!shot || lane.some((m) => m.stage === 'Standby' || m.stage === 'Transfer rail');
+      if (!due) duty.salvo = false;
+      else if (gone) duty.salvo = true;
+      door.update((shot ?? gone)?.phase ?? 0, duty.salvo);
       lights(rest, 0, false, time, { absent: true });
       escort.root.visible = spare.root.visible = false;
     }
@@ -383,7 +391,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
       lights(user?.pose ?? rest, user?.phase ?? 0, false, time, { absent: !user, clamp: false });
     }
     for (const [n, gate] of gates.entries())
-      gate.update(Math.max(0, ...members.filter((m) => m.spot?.lane === n).map((m) => m.doorway)));
+      gate.update(Math.max(Number(combat), ...members.filter((m) => m.spot?.lane === n).map((m) => m.doorway)));
     for (let i = 0; i < Math.max(members.length, wingPool.length); i++) {
       const live = members[i];
       if (!live) {
@@ -447,7 +455,8 @@ export function makeFlightDeck(material: Material, dot: Texture) {
       }
       const flown = eagles.wing ? (eagles.live?.members.filter((m) => m.fighter) ?? []) : undefined;
       if (flown) {
-        if (previousEagles !== eagles || previousVisibility !== visibility) fly(flown, visibility, fighterTime);
+        if (previousEagles !== eagles || previousVisibility !== visibility)
+          fly(flown, visibility, fighterTime, eagles.wing!.combat);
         squadron = true;
       } else if (
         squadron ||

@@ -18,16 +18,33 @@ import {
 import { Helm, pilotReserve } from './helm';
 import { metresPerUnit as m } from './profile';
 import { duration, eaglePose, petrelPose, type Craft, type Flight, securedFlights } from './sortie';
-import { station, type Seat } from './squadrons';
+import { laneStagger, station, type Seat } from './squadrons';
 
 const zero: Vec3 = [0, 0, 0];
+/** How near the gate over her lift or spot a fighter must be to start down, in metres. */
+export const gateFix = 2;
+/** A fighter's rate of descent onto the deck, in m/s. */
+export const landSpeed = 20;
 const metres = (x: number, y: number, z: number): Vec3 => [x * m, y * m, z * m];
 const point = (p: { x: number; y: number; z: number }) => metres(p.x, p.y, p.z);
-export const transfer = 9;
+// A fighter rolls from her stand into the launch airlock of her tube while
+// the one ahead of her is on the catapult.
+export const transfer = 2;
 const returnLift = 0.72;
+/** The lift is down and its shaft clear for the next fighter to come over it. */
+export const liftClear = 0.82;
+// Seconds for the lift to take a fighter below and for the rail to stow her.
+const liftCycle = 7.6;
 // The deck tractor takes a fighter from her spot through the lock at a
 // walking pace. The lock then cycles before the next one may follow.
 const tow = { speed: 4, push: 0.7, inside: 2.6, cycle: 8 };
+// Sheet six: the spacecraft airlock doors lower to maximize combat
+// operations. With the doors down a fighter is run straight through to the
+// bay and no lock cycles behind her. The speeds are ours.
+const combatTow = { speed: 14, push: 3.5, inside: 2.6, cycle: 0 };
+// A fighter leaves the tube at catapult speed and holds it through this
+// gate ahead of the bow, where she turns for her station.
+export const bowGate = { x: 150, z: 26, speed: 135, radius: 40 };
 type Stage =
   | 'Standby'
   | 'Transfer rail'
@@ -67,6 +84,8 @@ export class DeckCraft {
   spot?: ApronSpot;
   /** The deck clears a tow once the lane ahead and the lock are empty. */
   cleared = true;
+  /** The lock doors are down for a combat recovery: see combatTow. */
+  combat = false;
   private locked = 0;
   readonly fighter: boolean;
   readonly trail: Vec3[] = [];
@@ -82,7 +101,9 @@ export class DeckCraft {
     readonly wing: Wing,
     public outbound: boolean,
     previous?: DeckCraft,
-    readonly delay = second ? (craft === 'eagles' ? 12 : 15) : 0,
+    // The outboard tube fires a moment after the inboard one. Coming home,
+    // the second fighter of a side follows the first down the same lift.
+    readonly delay = second ? (craft === 'eagles' ? (outbound ? laneStagger : 6) : 15) : 0,
     /** Her place in a squadron: her own stand, tube, station and call sign. */
     readonly seat?: Seat,
   ) {
@@ -130,6 +151,7 @@ export class DeckCraft {
   /** How far the lock ahead of her stands open while she is under tow. */
   get doorway() {
     if (this.stage !== 'Strike below' || !this.cleared) return 0;
+    if (this.combat) return 1;
     const x = this.position[0] / m;
     return ramp(x, (this.spot?.x ?? apron.fore) + 0.4, apron.fore - 3.2) * (1 - ramp(this.locked, 0.4, 3.4));
   }
@@ -147,6 +169,14 @@ export class DeckCraft {
   }
   get airborne() {
     return !this.mechanical && this.stage !== 'Secured';
+  }
+  /** Where she is steered on leaving her tube, and whether she has passed it. */
+  get bowGate() {
+    return metres(bowGate.x, this.side * (this.second ? 27 : 16), bowGate.z);
+  }
+  get pastBow() {
+    const gate = this.bowGate;
+    return this.position[0] >= gate[0] || Math.hypot(...subtract(gate, this.position)) < bowGate.radius;
   }
   /** A fighter flying free of the deck gear can be taken by hand. */
   get takeable() {
@@ -199,25 +229,29 @@ export class DeckCraft {
       ...p,
       gear: attached ? rig.gear : this.outbound ? 0 : gear,
       spread: attached ? 0 : this.outbound ? ramp(this.phase, 0.4, 0.49) : 1 - gear,
-      internal: this.lost || this.stage === 'Transfer rail' || (attached && rig.internal),
+      // On the catapult she is in plain sight down the open tube.
+      internal: this.lost || this.stage === 'Transfer rail' || (attached && this.stage !== 'Catapult' && rig.internal),
       tilt: 0,
     };
   }
 
-  private flyTo(goal: Vec3, speed: number, field: BattleField) {
+  // Within a distance in metres she has arrived, at any speed that would
+  // carry her across it in under a second. Without one she must stop there.
+  private flyTo(goal: Vec3, speed: number, field: BattleField, within = 0.015, through = false) {
     const offset = subtract(goal, this.position);
     const distance = Math.hypot(...offset);
     const limit = craftDrive[this.craft].g;
-    const closing = Math.min(speed, Math.sqrt(1.32 * gravity * limit * distance), distance * 1.45);
+    const closing = through ? speed : Math.min(speed, Math.sqrt(1.32 * gravity * limit * distance), distance * 1.45);
     const desired = offset.map((x) => (x * closing) / Math.max(distance, 1e-8)) as Vec3;
     field.kick(this, zero, dt);
     const initial = [...this.velocity];
     drive(this, desired, limit);
     for (let i = 0; i < 3; i++) this.acceleration[i] = (this.velocity[i] - initial[i]) / dt;
-    return distance < 0.015 && Math.hypot(...this.velocity) < 0.025;
+    return distance < within && Math.hypot(...this.velocity) < within * 1.7;
   }
 
-  tick(field: BattleField, liftFree: boolean) {
+  // The shaft is free for her to come down, and the lift itself to take her.
+  tick(field: BattleField, liftFree: boolean, padFree = true) {
     if (this.done) return;
     const age = (this.elapsed += dt) - this.delay;
     if (age < 0) return;
@@ -245,7 +279,8 @@ export class DeckCraft {
     }
     if (this.stage === 'Clear bow') {
       this.phase = Math.min(0.55, this.phase + dt / 36);
-      if (this.flyTo(metres(145, this.side * (this.second ? 27 : 16), 34), 72, field)) this.stage = 'Form up';
+      this.flyTo(this.bowGate, bowGate.speed, field, 0, true);
+      if (this.pastBow) this.stage = 'Form up';
     } else if (this.stage === 'Lift off') {
       this.phase = Math.min(0.32, this.phase + dt / 27);
       if (this.flyTo(this.gate, 18, field)) this.stage = 'Form up';
@@ -255,23 +290,27 @@ export class DeckCraft {
     } else if (this.stage === 'Approach') {
       this.phase = Math.min(0.63, this.phase + dt / 42);
       const point = liftFree ? this.gate : metres(lift.x - 12, this.side * (lift.y + 15), liftPadZ(this.wing) + 22);
-      if (this.flyTo(point, this.fighter ? 52 : 32, field) && liftFree) this.stage = 'Descent';
+      // A fighter need not stop over the lift: the descent centres her.
+      if (this.flyTo(point, this.fighter ? 52 : 32, field, this.fighter ? gateFix : undefined) && liftFree)
+        this.stage = 'Descent';
     } else if (this.stage === 'Descent') {
       const height = (this.position[2] - this.pad[2]) / (this.gate[2] - this.pad[2]);
       this.phase = 0.63 + 0.09 * (1 - height);
-      if (this.flyTo(this.pad, this.fighter ? 12 : 8, field)) this.stage = this.fighter ? 'Lift down' : 'Secured';
+      if (this.flyTo(this.pad, this.fighter ? landSpeed : 8, field) && padFree)
+        this.stage = this.fighter ? 'Lift down' : 'Secured';
     } else if (this.stage === 'Strike below') {
       // The tractor holds her on the spot until the deck clears the lane.
-      const end = (apron.fore + tow.inside) * m;
+      const gear = this.combat ? combatTow : tow;
+      const end = (apron.fore + gear.inside) * m;
       const left = end - this.position[0];
       const speed =
         !this.cleared || left <= 0
           ? 0
-          : Math.min(tow.speed, this.velocity[0] + tow.push * dt, Math.sqrt(2 * tow.push * left) + 0.05);
+          : Math.min(gear.speed, this.velocity[0] + gear.push * dt, Math.sqrt(2 * gear.push * left) + 0.05);
       this.velocity = [speed, 0, 0];
       this.acceleration = [0, 0, 0];
       this.position = [Math.min(end, this.position[0] + speed * dt), this.pad[1], this.pad[2]];
-      if (left <= 0 && (this.locked += dt) >= tow.cycle) this.stage = 'Secured';
+      if (left <= 0 && (this.locked += dt) >= gear.cycle) this.stage = 'Secured';
     } else if (this.stage === 'Manual') {
       // The same split gravity step and the same drive as the autopilot.
       field.kick(this, zero, dt);
@@ -280,7 +319,7 @@ export class DeckCraft {
       for (let i = 0; i < 3; i++) this.acceleration[i] = (this.velocity[i] - initial[i]) / dt;
       if (this.deltaV <= pilotReserve(Math.hypot(...this.velocity))) this.release();
     } else if (this.stage === 'Lift down') {
-      this.phase = Math.min(1, returnLift + (this.liftTime += dt) / 54);
+      this.phase = Math.min(1, returnLift + ((this.liftTime += dt) / liftCycle) * (1 - returnLift));
       const p = this.rail(this.phase, false);
       this.position = point(p);
       this.velocity = [p.vx, p.vy, p.vz];
@@ -327,8 +366,13 @@ export class Sortie {
       this.remainder -= dt;
       this.free.length = 0;
       for (const unit of this.members) {
-        const liftFree = !unit.fighter || !unit.second || this.member(unit.side, false).done;
-        if (unit.tick(this.field, liftFree)) this.free.push(unit);
+        const lead = this.member(unit.side, false);
+        const liftFree =
+          !unit.fighter || !unit.second || lead.done || (lead.stage === 'Lift down' && lead.phase >= liftClear);
+        // She follows her leader down as soon as the lift has taken him
+        // below, and lands on it once he is stowed.
+        if (unit.tick(this.field, liftFree, !unit.fighter || !unit.second || lead.stage !== 'Lift down'))
+          this.free.push(unit);
         if (this.ticks % 6 === 0 && unit.airborne) {
           unit.trail.push([...unit.position]);
           if (unit.trail.length > 60) unit.trail.shift();

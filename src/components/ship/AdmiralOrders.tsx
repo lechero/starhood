@@ -97,7 +97,8 @@ export function AdmiralOrders(props: {
   const landing = () => {
     const r = recovery();
     if (!r?.pattern) return r?.spots.length ? 'Striking below · ' + r.spots.length + ' on the apron' : '';
-    return r.hold ?? 'Recovering ' + r.pattern + ' · ' + (r.apron ? 'Lifts and apron' : 'Lifts');
+    const ways = r.combat ? 'Combat recovery · Lock doors down' : r.apron ? 'Lifts and apron' : 'Lifts';
+    return r.hold ?? 'Recovering ' + r.pattern + ' · ' + ways;
   };
   const [toggle, setToggle] = createSignal<boolean>();
   const [details, setDetails] = createSignal(false);
