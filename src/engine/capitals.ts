@@ -398,8 +398,11 @@ export const shipOf = (key: string) => [...capitals, ...squadrons, ...fleetRuns]
 
 // The picker, the chart and Sol's fleet count share one census. Vigil
 // can leave her home orbit permanently after an Admiral manoeuvre.
-export function orbitalFleet(id: string, s: Pick<DeckStatus, 'escortFix' | 'escortHost'>) {
-  const ships = fleetFor(id);
+export function orbitalFleet(id: string, s: Pick<DeckStatus, 'escortFix' | 'escortHost' | 'patrols'>) {
+  const ships = fleetFor(id).filter((ship) => ship.unit || !s.patrols?.some((p) => p.ship.hull === ship.hull));
+  for (const patrol of s.patrols ?? []) {
+    if (patrol.station && patrol.order.world === id) ships.push({ ...patrol.ship, id });
+  }
   if (!s.escortFix) return ships;
   const host = s.escortHost ?? 'earth';
   if (s.escortFix.impact || host !== id) return ships.filter((ship) => ship.hull !== 'vigil');
@@ -412,12 +415,14 @@ export function orbitalFleet(id: string, s: Pick<DeckStatus, 'escortFix' | 'esco
 // A ship with orders flies the track in the order book instead. Every Earth
 // view reads this one function, so all of them show the same transfer.
 export function fleetPositions(
-  s: Pick<DeckStatus, 'state' | 'escortFix' | 'escortHost'> & { jd?: number },
+  s: Pick<DeckStatus, 'state' | 'escortFix' | 'escortHost' | 'patrols'> & { jd?: number },
   ring: ReturnType<DeckStatus['orbitFor']>,
 ) {
   const elapsed = s.state.elapsed;
   const angle = (period: number) => (TAU * (elapsed % period)) / period;
   return orbitalFleet(ring.host.id, s).map((ship) => {
+    const station = !ship.unit && s.patrols?.find((p) => p.ship.hull === ship.hull)?.station;
+    if (station) return { ship, ...station, live: true, orbit: undefined };
     if (ship.hull === 'vigil' && s.escortFix) {
       const offset = subtract(s.escortFix.position, ring.position);
       const velocity = subtract(s.escortFix.velocity, ring.velocity);

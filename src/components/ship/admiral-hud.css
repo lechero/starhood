@@ -612,6 +612,9 @@
 .sd[data-hud] .am-pick-does button.am-pick-go {background:#14506b;border-color:#6fd8ffa0;color:#effaff}
 .sd[data-hud] .am-pick-does button:hover {background:#1b3c54}
 .sd[data-hud] .am-pick-does button.am-pick-go:hover {background:#1a6586}
+.sd[data-hud] .am-pick-does[data-intercept=true] > * {min-width:0;padding:0 3px;font-size:12px}
+.am-pick-does[data-intercept=true] svg {display:none}
+.sd[data-hud] .am-pick-does button.am-pick-intercept {background:#75f3d9;color:#041424;font-weight:620}
 .sd[data-hud] .am-pick-does span.am-pick-go {color:#8ff0cf;background:none}
 .sd[data-hud] .am-pick-close {
   width:44px;height:44px;margin:-10px -10px 0 0;display:grid;place-items:center;flex-shrink:0;
@@ -630,6 +633,12 @@
   .am-pick p,.am-pick dt {display:none}
   .am-pick dd {margin:0;font-size:12px}
 }
+@media(max-width:379px) and (orientation:portrait) {
+  .sd[data-hud]:has(> .am-pick) .ad-views {display:none}
+  .sd[data-hud][data-vessel] .sd-window .so-frame:has(.vf-picker) {top:0}
+}
 @media(max-height:600px) and (orientation:landscape) {
   .sd[data-hud] > .am-pick {top:calc(var(--am-top) + 4px)}
+  .sd[data-hud] > .am-pick:has(.am-pick-intercept) {width:min(252px,46vw);padding-inline:10px}
+  .sd[data-hud]:has(.am-pick-intercept) .vc-watch {display:none}
 }

@@ -92,3 +92,27 @@
   .am-field-panel {left:var(--edge-x);translate:none;width:clamp(288px,38vw,366px);bottom:max(var(--foot),50% - 122px);
     max-height:calc(100% - var(--am-field-top) - var(--foot));overflow:auto}
 }
+
+.am-dispatch,.am-threat-actions {--accent:#75f3d9}
+.am-dispatch .am-field-row button {
+  padding:0 6px 0 0;min-width:0;color:#ebf8ff;font-size:15px;justify-content:start;
+}
+.am-dispatch .am-field-row button svg {flex:none;color:var(--cyan)}
+.am-dispatch strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.am-dispatch .am-field-row span {color:var(--accent);font-size:11px}
+.am-responders {display:flex;gap:6px}
+.am-responders button {
+  flex:1;min-width:0;flex-direction:column;gap:3px;padding:3px 1px;height:54px;
+  background:#102439db;border:1px solid #8cc9ef42;
+}
+.am-responders small {font:500 11px/1.1 var(--font-mono);color:#abcee7}
+.am-responders button:disabled small {font:500 10px/1.1 var(--font-sans)}
+.am-responders button[aria-pressed=true] {border-color:var(--accent);background:#164044;color:white}
+.am-responders button[aria-pressed=true] small,.am-field-actions .am-recall {color:var(--accent)}
+.am-dispatch .am-field-actions > span {flex:1;color:#c0d9eb}
+.am-mission {
+  display:flex;position:relative;justify-content:space-between;font:500 12px/18px var(--font-mono);
+  padding-bottom:4px;background:linear-gradient(#8cc9ef42,#8cc9ef42) bottom/100% 2px no-repeat;
+}
+.am-mission b {color:#75f3d9}
+.am-mission i {position:absolute;height:2px;bottom:0;background:#75f3d9;box-shadow:0 0 6px #75f3d960}
