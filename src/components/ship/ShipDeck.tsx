@@ -2042,17 +2042,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (
         props.admiral &&
         !fallback() &&
-        !event.repeat &&
         !event.altKey &&
         !event.metaKey &&
         !event.ctrlKey &&
         !(event.target instanceof HTMLElement && event.target.closest('input,select,textarea,[contenteditable]'))
       ) {
-        if (topMap() && !encounter.drawer() && view?.map?.key(event.code, true)) {
+        if (localFleet() && !encounter.drawer() && view?.map?.key(event.code, true, event.shiftKey)) {
           event.preventDefault();
           return;
         }
-        if (event.code === 'KeyN' || event.code === 'KeyT') {
+        if (!event.repeat && (event.code === 'KeyN' || event.code === 'KeyT')) {
           event.preventDefault();
           toggleOverlay(event.code === 'KeyN' ? 'navigation' : 'tactical');
           return;
@@ -2598,7 +2597,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             when={panning()}
             fallback={
               <span>
-                <Glyph name="radar" size={14} /> Pan · Alt-drag / WASD
+                <Glyph name="radar" size={14} /> Pan · Shift-drag
               </span>
             }
           >
@@ -2871,7 +2870,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           props.admiral && !surface()
             ? (panning() ? 'Free camera. Press F to follow ' : 'Following ') +
               followedContact() +
-              (topMap() ? '. Drag to select. Alt-drag or use WASD or arrow keys to pan' : '') +
+              (topMap()
+                ? '. Drag to select. Shift-drag or use WASD or arrow keys to pan'
+                : localFleet()
+                  ? '. Drag to orbit. Shift-drag or hold Shift with the arrow keys to pan'
+                  : '') +
               (localFleet() && encounter.patrol()
                 ? '. Shift-click to toggle a unit. Right-click to move'
                 : topMap()

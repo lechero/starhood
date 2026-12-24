@@ -14,11 +14,18 @@ const directions: Record<string, [number, number]> = {
   KeyS: [0, 1],
 };
 
+// Looking along the plane, a pixel up the screen covers more and more of it.
+// Past about 70 degrees of tilt, stop chasing the pointer.
+const grazing = 0.35;
+
 // The camera and inset share one screen basis in the encounter's free-fall
 // frame. Moving the map must not steer a ship or follow Aurora's drift.
+// Every bearing pans over the plane that Top down looks straight at.
 export class AdmiralMap {
   private right = new Vector3();
   private down = new Vector3();
+  private along = new Vector3();
+  private slope = 1;
   private rotation = new Quaternion();
   private point = new Vector3();
   private centre = new Vector3();
@@ -29,7 +36,10 @@ export class AdmiralMap {
   private detached = false;
   private edgeX = 0;
   private edgeY = 0;
+  /** Top down: the plain keys, the screen edges and the inset steer too. */
   active = false;
+  /** Any bearing over a local battle: Shift pans. */
+  ready = false;
 
   constructor(
     private wake: () => void,
@@ -57,9 +67,11 @@ export class AdmiralMap {
     this.wake();
   }
 
-  enable(active: boolean) {
+  enable(active: boolean, ready = active) {
+    if (active !== this.active) this.stop();
     this.active = active;
-    if (!active) {
+    this.ready = ready;
+    if (!ready) {
       this.follow();
       this.extent = 12000;
     }
@@ -96,9 +108,14 @@ export class AdmiralMap {
     this.rotation.copy(ship).invert();
     if (!this.detached)
       this.centre.copy(centreMetres).applyQuaternion(this.rotation).add(this.point.fromArray(game.flag.position));
+    const up = this.point.set(0, 0, 1).applyQuaternion(this.rotation);
     this.rotation.multiply(camera);
     this.right.set(1, 0, 0).applyQuaternion(this.rotation);
     this.down.set(0, -1, 0).applyQuaternion(this.rotation);
+    this.along.crossVectors(this.right, up).normalize();
+    // Negative from beneath the plane, where down the screen is away.
+    const slope = this.along.dot(this.down);
+    this.slope = slope < 0 ? Math.min(-grazing, slope) : Math.max(grazing, slope);
     this.metresPerPixel = metresPerPixel;
     this.speed = span * 0.9;
     // Keep the overview stable as rounds cross the screen. Expand only
@@ -109,13 +126,13 @@ export class AdmiralMap {
   }
 
   private move(x: number, y: number) {
-    if (!this.active) return;
+    if (!this.ready) return;
     const limit = (axis: Vector3, delta: number, radius: number) => {
       const current = this.centre.dot(axis);
       return Math.max(-radius, Math.min(radius, current + delta)) - current;
     };
     this.centre.addScaledVector(this.right, limit(this.right, x, this.extent * aspect));
-    this.centre.addScaledVector(this.down, limit(this.down, y, this.extent));
+    this.centre.addScaledVector(this.along, limit(this.along, y / this.slope, this.extent));
     if (!this.detached) {
       this.detached = true;
       this.report(true);
@@ -144,9 +161,13 @@ export class AdmiralMap {
     );
   }
 
-  key(code: string, down: boolean) {
-    if (!this.active || !Object.hasOwn(directions, code)) return false;
+  key(code: string, down: boolean, shift = false) {
+    // Away from Top down an arrow on its own turns the camera.
+    if (!down && !this.active && code.startsWith('Shift')) this.keys.clear();
+    if (!this.ready || !Object.hasOwn(directions, code)) return false;
     if (down) {
+      if (!this.active && !(shift && code.startsWith('Arrow'))) return false;
+      if (this.keys.has(code)) return true;
       this.keys.add(code);
       // A quick key tap can begin and end between two rendered frames.
       this.tick(1 / 60);

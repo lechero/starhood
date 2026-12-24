@@ -271,7 +271,8 @@ export function shipView(
   let formationBearing = NaN;
   let chasePitch = 1.08;
   function setPerspective(value: ShipPerspective) {
-    if (value !== 'top') map?.follow();
+    // Chase rides behind the ship. The other bearings keep a panned view.
+    if (value === 'chase') map?.follow();
     fitEngagement = false;
     perspective = value;
     rebaseChase = false;
@@ -949,11 +950,13 @@ export function shipView(
       ? 'crosshair'
       : !event.buttons && hitAt(event)
         ? 'pointer'
-        : map?.active
-          ? event.altKey || event.buttons === 4
-            ? 'grab'
-            : 'crosshair'
-          : '';
+        : map?.ready && event.shiftKey
+          ? 'grab'
+          : map?.active
+            ? event.altKey || event.buttons === 4
+              ? 'grab'
+              : 'crosshair'
+            : '';
     if (!map?.active || event.pointerType !== 'mouse') return;
     if (event.buttons) return map.edge();
     const edge = (v: number, size: number) => (v < 16 ? v / 16 - 1 : v > size - 16 ? 1 - (size - v) / 16 : 0);
@@ -1231,7 +1234,7 @@ export function shipView(
         map.enable(false);
         orders?.bind();
         input.onBox = undefined;
-        input.onPan = undefined;
+        input.onPan = input.onShiftPan = undefined;
       }
       if (layers.interior) return layers.interior(renderer, dt, reduced.matches);
       if (combat) combat.root.visible = combat.marker.visible = false;
@@ -1755,9 +1758,10 @@ export function shipView(
           (next === 'ship' || (next === 'tactical' && formation.blend < 0.5))
         );
         const active = localOrders && perspective === 'top';
-        if (active !== map.active) {
-          map.enable(active);
+        if (active !== map.active || localOrders !== map.ready) {
+          map.enable(active, localOrders);
           input.onPan = active ? map.drag : undefined;
+          input.onShiftPan = localOrders ? map.drag : undefined;
           canvas.style.cursor = active ? 'crosshair' : '';
         }
         // A right-click projects onto the camera's focal plane. Only the
@@ -1791,7 +1795,7 @@ export function shipView(
             trueScale: admiral && !observer && !escort,
           })
         : undefined;
-      if (map && (map.active || orders?.enabled) && engagement && framing) {
+      if (map && (map.ready || orders?.enabled) && engagement && framing) {
         const metresPerPixel = framing.depth / (focal * framing.scale * sceneUnitsPerMetre);
         map.update(
           engagement.game,
