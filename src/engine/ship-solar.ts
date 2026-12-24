@@ -1,7 +1,15 @@
-import { crosses, reserveTraffic } from './chart-layout';
+import { reserveTraffic } from './chart-layout';
 import { orbitalFleet } from './capitals';
 import type { DeckStatus } from './ship-ports';
-import { chartHull, chartViewport, orbitRadius, type ChartFocus } from './chart-viewport';
+import {
+  chartHull,
+  chartViewport,
+  clearBounds,
+  orbitRadius,
+  SHOWN,
+  shareInView,
+  type ChartFocus,
+} from './chart-viewport';
 import { labelSlots } from './label-slots';
 import { sol } from '../data/sol';
 import { AU_KM, TAU } from '../lib/astro/constants';
@@ -12,7 +20,7 @@ import type { ProspectPicture } from '../lib/flight/ship-industry';
 import { subtract } from '../lib/flight/propagator';
 import { norm } from '../lib/flight/navigation';
 import { formatDistance } from '../lib/astro/format';
-import { farther } from './chart-outskirts';
+import { edgeArrow, takeTurns, worldMarks } from './chart-outskirts';
 import { orbit } from './orbit-path';
 import { drawProspects } from './prospect-chart';
 import { drawSecurity } from './security-chart';
@@ -110,12 +118,11 @@ export function solarFrame(
   const project = projection(radius, reach, angle, polar);
   const fix = project(s.state.position);
   view.lock(fix);
-  // The worlds this scale leaves off the canvas wait at its edge.
-  const { outskirts } = follow ?? {};
+  const clear = clearBounds(width, height, follow?.fade);
   const planets = s.bodies
     .filter(({ body }) => {
       if (overview && body.id === s.escortHost && s.escortFix && !s.escortFix.impact) return true;
-      if (!outskirts && body.id in outerThreshold) return reach > outerThreshold[body.id] * AU_KM;
+      if (!overview && body.id in outerThreshold) return reach > outerThreshold[body.id] * AU_KM;
       return colors[body.id] || (belt && beltSite(body.id));
     })
     .map(({ body, position }) => {
@@ -132,21 +139,17 @@ export function solarFrame(
         au: Math.hypot(...position) / AU_KM,
         km: norm(subtract(position, s.state.position)),
         size,
-        held: false,
-        slack: 0,
-        bearing: 0,
       };
-      if (outskirts) {
-        const at = outskirts.place(body.id, { x: point.x - centre.x, y: point.y - centre.y }, 0, size + 14);
-        const shrunk = size * (1 - 0.35 * at.slack);
-        return { ...site, ...at, x: at.x + centre.x, y: at.y + centre.y, size: shrunk, visible: true };
+      if (overview) {
+        // Every world stays on her own orbit, and shrinks away as she leaves the view.
+        const share = shareInView({ x: point.x - centre.x, y: point.y - centre.y }, clear, size);
+        return { ...site, size: size * share, visible: share > SHOWN };
       }
       return {
         ...site,
         visible: Math.abs(point.x - centre.x) <= width / 2 - 8 && Math.abs(point.y - centre.y) <= height / 2 - 8,
       };
     });
-  outskirts?.spread(planets, centre, 0);
   const outside = boundary(fix) > 1;
   const ship = edge(fix);
   // An orbiting ship and its host can be less than a pixel apart. A chart
@@ -172,8 +175,18 @@ export function solarFrame(
     }
     break;
   }
-  const sunSize = Math.max(overview ? 9 : 6, Math.min(26, radius * 0.068) * iconScale);
+  const fullSun = Math.max(overview ? 9 : 6, Math.min(26, radius * 0.068) * iconScale);
+  const sunShare = overview ? shareInView({ x: -centre.x, y: -centre.y }, clear, fullSun) : 1;
+  const sunSize = fullSun * sunShare;
   const sun = { x: 0, y: 0 };
+  // A world off the view has a mark at its edge, and so has the Sun.
+  const past = planets
+    .filter((p) => !p.visible)
+    .map(({ body, x, y, km, color }) => ({ id: body.id, name: body.name, x, y, km, color }));
+  if (sunShare <= SHOWN)
+    past.push({ id: 'sun', name: 'Sun', ...sun, km: norm(s.state.position), color: '#ffd38d' });
+  const showing = [...planets.filter((p) => p.visible), ...(sunShare > SHOWN ? [{ ...sun, size: sunSize }] : [])];
+  const edges = overview ? worldMarks(past, centre, clear, follow?.controls ?? [], showing) : [];
   return {
     radius,
     reach,
@@ -182,11 +195,14 @@ export function solarFrame(
     project,
     planets,
     sun,
+    edges,
+    clear,
     overview,
     fix,
     ship,
     size,
     sunSize,
+    sunShown: sunShare > SHOWN,
     outside,
     edge,
     boundary,
@@ -306,7 +322,33 @@ function route(ctx: CanvasRenderingContext2D, frame: SolarFrame, s: ShipStatus) 
   return frame.project(end);
 }
 
-const solarSlots = labelSlots<[number, number, number, boolean]>();
+type Slot = [dx: number, dy: number, slide: number, step: number];
+const solarSlots = labelSlots<Slot>();
+const corners = [
+  [1, -1],
+  [1, 1],
+  [-1, -1],
+  [-1, 1],
+  [0, 1],
+  [0, -1],
+  [1, 0],
+  [-1, 0],
+];
+// On the Admiral's chart a name stands right beside what it names, with no line
+// to it: on one of its four sides, slid along that side when the middle of it is
+// taken. It gives a few pixels of room, and no more.
+const beside = [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9].flatMap((slide) => [
+  [1, 0, slide],
+  [-1, 0, slide],
+  [0, 1, slide],
+  [0, -1, slide],
+]);
+const besideSteps = [3, 8, 14];
+// A fleet's plate says whose orbit it opens, so it can stand off a little more.
+const fleetSteps = [...besideSteps, 22, 30, 38];
+// A world's rings reach past her disc, and her name keeps off them.
+const rim = ({ body, size }: { body: Body; size: number }) =>
+  body.rings ? (size * body.rings.outerKm) / body.radiusKm : size;
 
 export function drawSolar(
   ctx: CanvasRenderingContext2D,
@@ -361,9 +403,11 @@ export function drawSolar(
   const blocked = [...overlays, { ...origin, w: disc, h: disc }, { ...ship, w: room, h: room }];
   const worlds = planets.filter((p) => p.visible);
   for (const p of worlds) {
-    const d = p.size + 5;
+    // On the Admiral's chart a name may come close to a body of the belt.
+    const d = p.size + (frame.overview && beltSite(p.body.id) ? 1 : 5);
     blocked.push({ x: p.x, y: p.y, w: 2 * d, h: 2 * d });
   }
+  for (const { x, y } of frame.edges) blocked.push({ x, y, w: 24, h: 24 });
   const runs = harbour
     ? solarHarbour(ctx, harbour, frame.project, onChart, frame.overview ? reserveTraffic(blocked) : undefined)
     : [];
@@ -406,15 +450,17 @@ export function drawSolar(
     const hit = Math.max(frame.overview ? 14 : 32, d * 2);
     hits.push({ x: p.x, y: p.y, id: p.body.id, w: hit, h: hit });
     if (p.body.id === target) circle(ctx, p, d, '#9deeff');
-    if (p.held) farther(ctx, p, p.color);
+  }
+  for (const mark of frame.edges) {
+    const { lead, bearing, next } = takeTurns(mark, target);
+    edgeArrow(ctx, { ...mark, bearing }, lead.color);
+    if (lead.id === target) circle(ctx, mark, 13, '#9deeff');
+    for (const id of next) hits.push({ x: mark.x, y: mark.y, id, w: 30, h: 30 });
   }
   if (prospecting) hits.push(...prospecting.hits);
 
   const halfW = ctx.canvas.clientWidth / 2,
     halfH = ctx.canvas.clientHeight / 2;
-  const firstLabel = blocked.length;
-  const discs = [...worlds, { ...origin, size: frame.sunSize }].map((p) => ({ x: p.x, y: p.y, w: 2 * p.size, h: 2 * p.size }));
-  const hull = { ...ship, w: size, h: size * 0.7 };
   const place = solarSlots(ctx);
   const label = (p: Point, offset: number, name: string, color: string, detail = '', id = '') => {
     const group = id.startsWith('fleet-at/');
@@ -424,48 +470,35 @@ export function drawSolar(
     ctx.font = font;
     const w =
       Math.max(ctx.measureText(name).width, ctx.measureText(detail).width, detail.length * 6) + (group ? 20 : 10);
-    const h = group ? 40 : detail ? 33 : 18;
+    const h = group ? (detail ? 40 : 26) : detail ? 33 : 18;
     const side = p.x < 0 ? -1 : 1;
-    const offsets: [number, number][] = [
-      [side, -1],
-      [side, 1],
-      [-side, -1],
-      [-side, 1],
-      [0, 1],
-      [0, -1],
-      [side, 0],
-      [-side, 0],
-    ];
-    const choices = frame.overview ? [0, 16, 36, 60, 90] : [0];
-    // A name whose line would run over a world or the Sun is the last choice.
-    const slots = (frame.overview ? [true, false] : [false]).flatMap((clean) =>
-      choices.flatMap((step) => offsets.map(([x, y]): [number, number, number, boolean] => [x, y, step, clean])),
-    );
-    return place(id || name, slots, ([dx, dy, step, clean]) => {
-      const x = p.x + dx * (offset + step + w / 2 + 5),
-        y = p.y + dy * (offset + step + h / 2);
-      if (
-        Math.abs(x - frame.view.centre.x) + w / 2 > halfW - 2 ||
-        Math.abs(y - frame.view.centre.y) + h / 2 > halfH - 2
-      )
-        return false;
+    const slots = frame.overview
+      ? (group ? fleetSteps : besideSteps).flatMap((step) => beside.map(([dx, dy, slide]): Slot => [dx * side, dy, slide, step]))
+      : corners.map(([dx, dy]): Slot => [dx * side, dy, 0, 0]);
+    return place(id || name, slots, ([dx, dy, slide, step]) => {
+      const out = offset + step;
+      const x = p.x + dx * (out + w / 2 + (frame.overview ? 0 : 5)) + (dx ? 0 : (slide * w) / 2),
+        y = p.y + dy * (out + h / 2) + (dy ? 0 : (slide * h) / 2);
+      const [fromX, fromY] = [x - frame.view.centre.x, y - frame.view.centre.y];
+      if (frame.overview) {
+        const { clear } = frame;
+        if (fromX - w / 2 < clear.left + 2 || fromX + w / 2 > clear.right - 2) return false;
+        if (fromY - h / 2 < clear.top + 2 || fromY + h / 2 > clear.bottom - 2) return false;
+      } else if (Math.abs(fromX) + w / 2 > halfW - 2 || Math.abs(fromY) + h / 2 > halfH - 2) return false;
       if (blocked.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 + 2 && Math.abs(b.y - y) < (b.h + h) / 2 + 2))
         return false;
-      const end = { x: x - dx * (w / 2 - 4), y: y - dy * (h / 2 - 3) };
-      if (frame.overview) {
-        if (p !== ship && !group && crosses(p, end, hull)) return false;
-        if (blocked.some((b, i) => i >= firstLabel && crosses(p, end, b))) return false;
-        if (clean && discs.some((d) => (d.x !== p.x || d.y !== p.y) && crosses(p, end, d))) return false;
-      }
       const rect = { x, y, w, h };
       blocked.push(rect);
       if (id) hits.push({ ...rect, id });
-      const a = Math.atan2(end.y - p.y, end.x - p.x);
-      ctx.beginPath();
-      ctx.moveTo(p.x + offset * Math.cos(a), p.y + offset * Math.sin(a));
-      ctx.lineTo(end.x, end.y);
-      ctx.strokeStyle = color + 'aa';
-      ctx.stroke();
+      if (!frame.overview) {
+        const end = { x: x - dx * (w / 2 - 4), y: y - dy * (h / 2 - 3) };
+        const a = Math.atan2(end.y - p.y, end.x - p.x);
+        ctx.beginPath();
+        ctx.moveTo(p.x + offset * Math.cos(a), p.y + offset * Math.sin(a));
+        ctx.lineTo(end.x, end.y);
+        ctx.strokeStyle = color + 'aa';
+        ctx.stroke();
+      }
       ctx.fillStyle = group ? '#0a2439ef' : '#060e19dc';
       ctx.beginPath();
       ctx.roundRect(x - w / 2, y - h / 2, w, h, group ? 9 : 4);
@@ -504,25 +537,44 @@ export function drawSolar(
       ctx.lineTo(ship.x + x * d * 0.62, ship.y + y * d);
       ctx.stroke();
     }
+  // How far from a world her name starts on the Admiral's chart: past her rings
+  // and the mark of a world to be wary of, and past Aurora's marker when it
+  // covers her. One beside that marker has her name on her other side.
+  const berthOf = (p: (typeof worlds)[number]) => {
+    const own = Math.max(rim(p), p.size + (watched?.lines.has(p.body.id) ? 9 : 5));
+    const over = Math.hypot(ship.x - p.x, ship.y - p.y);
+    return over < room * 0.3 ? Math.max(own, over + room / 2) : own;
+  };
   if (labels && frame.overview) {
     for (const p of worlds) {
       if (!p.ships) continue;
       // A fleet to be wary of says whose it is, in the ink of its standing.
       const wary = watched?.lines.get(p.body.id);
       const title = (wary?.text ?? p.ships + (p.ships === 1 ? ' ship' : ' ships')) + '  ›';
-      label(p, p.size + 10, p.body.name + ' orbit', wary?.color ?? '#ebfaff', title, 'fleet-at/' + p.body.id);
+      const color = wary?.color ?? '#ebfaff';
+      const id = 'fleet-at/' + p.body.id;
+      // In a crowd the plate closes up to one line.
+      if (!label(p, berthOf(p), p.body.name + ' orbit', color, title, id))
+        label(p, berthOf(p), (wary?.text ?? p.body.name + ' · ' + p.ships) + '  ›', color, '', id);
     }
-    label(origin, frame.sunSize + 4, 'Sun', '#ffd38d');
+    for (const mark of frame.edges) {
+      const { lead, next, more } = takeTurns(mark, target);
+      const name = lead.name + (more ? ' +' + more : '');
+      const away = small ? '' : formatDistance(lead.km / AU_KM) + ' away';
+      const [first = '', ...others] = next;
+      if (label(mark, 12, name, lead.color, away, first) || label(mark, 12, name, lead.color, '', first))
+        for (const id of others) hits.push({ ...blocked.at(-1)!, id });
+    }
   }
   if (labels || frame.outside)
     label(
       ship,
-      d,
+      frame.overview ? room / 2 : d,
       frame.view.follow?.name ?? 'AURORA',
       '#8beaff',
       frame.outside ? (Math.hypot(...s.state.position) / AU_KM).toFixed(2) + ' AU' : '',
     );
-  if (berth && frame.boundary(berth) > 1 && frame.view.follow?.outskirts) {
+  if (berth && frame.boundary(berth) > 1 && frame.overview) {
     // The world she is bound for is already at the edge, on the same bearing.
   } else if (berth && frame.boundary(berth) > 1) {
     const p = frame.edge(berth);
@@ -564,20 +616,16 @@ export function drawSolar(
           ? ''
           : wary
             ? wary
-            : p.held
-              ? formatDistance(p.km / AU_KM) + ' away'
-              : p.au.toFixed(2) + ' AU';
+            : p.au.toFixed(2) + ' AU';
       // A ship over her world covers it. Its name goes clear of her marker.
       const off = Math.hypot(ship.x - p.x, ship.y - p.y) + size * 0.56;
-      const room = p.held
-        ? p.size + 9
-        : !frame.overview && frame.view.follow && off < p.size + size * 1.12
-          ? Math.max(p.size, off)
-          : p.size;
-      if (!label(p, room + 5, name, p.color, detail, p.body.id))
-        label(p, room + 2, p.body.name, p.color, '', p.body.id);
+      const near = !frame.overview && frame.view.follow && off < p.size + size * 1.12 ? Math.max(p.size, off) : p.size;
+      if (!label(p, frame.overview ? berthOf(p) : near + 5, name, p.color, detail, p.body.id))
+        label(p, frame.overview ? berthOf(p) : near + 2, p.body.name, p.color, '', p.body.id);
     }
-    if (!small && !frame.overview) label(origin, r * 0.07, 'Sun', '#ffd38d');
+    if (frame.overview) {
+      if (frame.sunShown) label(origin, frame.sunSize + 4, 'Sun', '#ffd38d');
+    } else if (!small) label(origin, r * 0.07, 'Sun', '#ffd38d');
     watched?.names(label);
     for (const run of runs) label(run.p, 8, run.seen.name, run.color, small ? '' : run.seen.label);
     // The belt's names take the room the chart's own have left.
