@@ -1,4 +1,19 @@
+import { mapHit, type MapHit } from './ship-rendezvous';
 import { Mesh, Raycaster, Vector2, type Object3D, type PerspectiveCamera } from 'three';
+
+// Ships on their true places can cover each other, and several can share one
+// mark at the edge of the view. Another click on the ship picked there goes on
+// to the next one under the pointer.
+export function pickShip(hits: MapHit[], x: number, y: number, picked?: string) {
+  const top = mapHit(hits, x, y);
+  if (!picked || !top?.id.startsWith('fleet/')) return top;
+  const under = hits.filter(
+    (hit) => hit.id.startsWith('fleet/') && Math.abs(x - hit.x) <= hit.w / 2 && Math.abs(y - hit.y) <= hit.h / 2,
+  );
+  const ids = [...new Set([top.id, ...under.map((hit) => hit.id)])];
+  const next = ids[(ids.indexOf(picked) + 1) % ids.length];
+  return ids.includes(picked) ? { ...top, id: next } : top;
+}
 
 // The first click recentres the scene. The next click in a double-click
 // can land on empty space or a different callsign, so keep the original ID.
