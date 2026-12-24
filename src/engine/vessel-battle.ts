@@ -122,6 +122,8 @@ export class VesselBattle {
   message = 'Defend Aurora · Disable both raiders';
   readonly laneStart: number[] = [];
   readonly ammo = { Missiles: 12, Torpedoes: 6, Wing: 2, Evade: 4 };
+  // Told of every round that leaves a tube, for whoever keeps the magazines.
+  onFire?: (round: 'Missiles' | 'Torpedoes') => void;
   readonly ready = { Missiles: 0, Torpedoes: 0, Wing: 0, Evade: 0 };
   private sequence = 0;
   private ticks = 0;
@@ -292,6 +294,7 @@ export class VesselBattle {
     if (this.result || !this.ammo[action] || this.ready[action] > this.time) return;
     if (!target?.hp || target.friendly) return;
     this.ammo[action]--;
+    if (action === 'Missiles' || action === 'Torpedoes') this.onFire?.(action);
     this.ready[action] = this.time + { Missiles: 2.5, Torpedoes: 5, Wing: 6, Evade: 10 }[action];
     if (action === 'Evade') {
       this.dodge = this.time + 4;

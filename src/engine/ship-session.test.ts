@@ -335,3 +335,74 @@ it('catches up a docked rig on the flight clock and restores a completed sale ex
   expect(restored.mine('sell')).toBe(false);
   expect(restored.ship.fuel).toBeCloseTo(ship.fuel);
 });
+
+it('works the bays and flies a scout on the voyage clock, and stands the bays down with their circuit', () => {
+  vi.stubGlobal('Worker', Solver);
+  const session = new ShipSession(() => {}, J2000);
+  const { clock } = session.ship;
+  expect(session.fabricate('missiles')).toBe(true);
+  expect(session.prospect({ craft: 'scout', field: 3 })).toBe(true);
+  const run = session.industry.sorties[0];
+  // She lay at Earth when the scout left.
+  expect(Math.hypot(...run.from) / 149_597_870.7).toBeCloseTo(1, 1);
+  clock.paused = false;
+  clock.rate = 3600;
+  // The fabrication circuit is dark for the first two hours.
+  session.baysLive = false;
+  session.advance(2);
+  expect(session.snapshot().industry.bays[0]!.left).toBe(3 * 3600);
+  session.baysLive = undefined;
+  session.advance(3);
+  const worked = session.snapshot();
+  expect(worked.industry.magazine.missiles).toBe(108);
+  expect(worked.voyage.elapsed).toBe(5 * 3600);
+  expect(worked.industry.surveyed).toEqual([]);
+  // A jump past the whole run: surveyed, and the scout back aboard.
+  clock.rate = 4320000;
+  session.advance((2 * run.leg + run.work) / 4320000 + 1);
+  const home = session.snapshot().industry;
+  expect(home.surveyed).toEqual([3]);
+  expect(home.sorties).toEqual([]);
+  // A round fired in battle comes out of the magazine she saves.
+  expect(session.expendRound('missiles')).toBe(true);
+  expect(session.industry.magazine.missiles).toBe(107);
+  const saved = parseShipSave(
+    saveShip(
+      session.ship,
+      session.nav,
+      0,
+      false,
+      {},
+      session.systems,
+      session.fleet,
+      session.jobs,
+      {},
+      session.industry,
+    ),
+  );
+  expect(saved.industry).toEqual(session.industry);
+});
+
+it('strikes her own ore down from the hold into the bunkers, and leaves consignment where it is', () => {
+  vi.stubGlobal('Worker', Solver);
+  const session = new ShipSession(() => {}, J2000);
+  const hold = [...session.fleet.hold];
+  hold[0] = { source: 'driver', own: true };
+  hold[1] = { source: 'driver', own: false };
+  hold[2] = { source: 'driver', own: true };
+  hold[3] = { source: 'tranquility', own: false };
+  session.fleet = { ...session.fleet, hold };
+  const metal = session.industry.stores.metal;
+  // More than she owns, and goods that are not ore.
+  expect(session.bunker('driver', 3)).toBe(false);
+  expect(session.bunker('tranquility', 1)).toBe(false);
+  expect(session.industry.stores.metal).toBe(metal);
+  expect(session.bunker('driver', 2)).toBe(true);
+  expect(session.industry.stores.metal).toBe(metal + 100);
+  expect(session.fleet.hold.slice(0, 4)).toEqual([
+    null,
+    { source: 'driver', own: false },
+    null,
+    { source: 'tranquility', own: false },
+  ]);
+});

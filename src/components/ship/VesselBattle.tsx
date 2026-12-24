@@ -106,6 +106,12 @@ export function createBattleControls(
   holdView?: () => void,
   field?: () => BattleField | undefined,
   launchHold?: (craft: Craft) => string | undefined,
+  // Aurora's magazines: what her ready racks hold as a fight opens, how far
+  // her sensors reach, and where each round fired is struck off.
+  magazine?: {
+    kit: () => { Missiles: number; Torpedoes: number; reach: number };
+    spend: (round: 'Missiles' | 'Torpedoes') => void;
+  },
 ) {
   let game: VesselBattle | undefined;
   let deepSpace = false;
@@ -182,6 +188,13 @@ export function createBattleControls(
     const previous = keepInventory ? game?.deck : undefined;
     game = new VesselBattle(wing(), deepSpace ? new BattleField() : local, !!local);
     if (previous && game.deck) game.deck.restore(previous);
+    const kit = magazine?.kit();
+    if (kit) {
+      game.ammo.Missiles = kit.Missiles;
+      game.ammo.Torpedoes = kit.Torpedoes;
+      game.tracks.reach = kit.reach;
+      game.onFire = magazine!.spend;
+    }
     selected = game.flag.id;
     setLaunch(undefined);
     setSpectator(undefined);

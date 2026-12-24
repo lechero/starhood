@@ -66,6 +66,15 @@ Absorption rounds down and cannot exceed available charge. The remaining energy 
 
 **Ship systems → Damage control → Run drill** at berth applies the incident once and saves it. The recorded review plays the original readings while the equipment clock continues. Replaying never applies another hit. **Damage control** returns to the affected circuit for repairs. Hull integrity can be repaired separately.
 
+## Industry
+
+**Industry** in the mode bar opens her prospecting, fabricator bays and stores. Flight ops, Systems and Port each carry a row that opens it on its own tab. All of it is a gameplay choice (tier E), saved with the flight and run on the voyage clock, so nothing moves while the clock is held.
+
+- **Prospecting.** Each flight charts its own eighteen fields in the main belt. A field’s spectral class shows from afar and hints at what it holds. Only a scout on station finds out, and about a quarter are barren. A harvester can be sent only to a deposit a scout has found. Each run brings home one lift of rock, less the waste of a lean grade, and a standing order repeats the run until the deposit is worked out or the bunkers are full. Craft keep the planner’s own flight times, so a carrier lying in the belt turns weeks into days. Fields and craft show on the solar chart, where a field can be picked.
+- **Fabrication.** A job is paid for from the bunkers when it is ordered and worked by the first free bay. The bays stand idle while the Fabrication circuit is offline. They build missile and torpedo reloads, more scouts, harvesters and bays, and six refits of three tiers each. Each tier costs and takes as many times more as its number.
+- **Stores.** Five materials: the four her rigs mine, and platinum group, which comes only from the fields. Ore from her own rigs in the cargo hold can be struck down into the bunkers.
+- **Battle.** The ready racks are filled from the magazines as a fight opens, and every round fired leaves them until a bay builds another. Ready racks and Sensor array refits raise the ready load and the reach of radar and infrared.
+
 ## Where to edit
 
 - [Measured hull, fixtures and evidence tiers](../src/engine/aurora/canon.ts) and the [deviation test](../src/engine/aurora/canon.test.ts)
@@ -75,3 +84,4 @@ Absorption rounds down and cannot exceed available charge. The remaining energy 
 - [Control console](../src/components/ship/SystemsConsole.tsx) and [hull map](../src/components/ship/SystemsMap.tsx)
 - [Shield timeline](../src/engine/aurora/shield-run.ts), [field shader](../src/engine/aurora/shield-field.ts) and [impact tests](../src/engine/aurora/shields.test.ts)
 - [Operating tests](../src/engine/aurora/systems.test.ts) and [save tests](../src/components/ship/ship-store.test.ts)
+- [Industry rules, fields, recipes and refits](../src/lib/flight/ship-industry.ts), its [tests](../src/lib/flight/ship-industry.test.ts), the [board](../src/components/ship/IndustryBoard.tsx) and the [chart layer](../src/engine/prospect-chart.ts)

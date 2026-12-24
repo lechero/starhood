@@ -57,6 +57,21 @@ describe('Vessel battle', () => {
     expect(battle.ammo.Wing).toBe(0);
   });
 
+  it('tells the magazines of every round that leaves a tube, and of nothing else', () => {
+    const battle = new VesselBattle('eagle');
+    const fired: string[] = [];
+    battle.onFire = (round) => fired.push(round);
+    battle.ammo.Missiles = 1;
+    battle.advance(3);
+    expect(battle.order('Missiles')).toBeDefined();
+    battle.advance(6);
+    // The rack is empty. Nothing leaves and nothing is struck off.
+    expect(battle.order('Missiles')).toBeUndefined();
+    expect(battle.order('Torpedoes')).toBeDefined();
+    battle.order('Evade');
+    expect(fired).toEqual(['Missiles', 'Torpedoes']);
+  });
+
   it('fires from every missile cell and cycles through the four forward tubes', () => {
     const battle = new VesselBattle();
     for (const model of ['Missiles', 'Torpedoes'] as const) {

@@ -11,6 +11,7 @@ import { away, onDeck, podKg, durationOf, type TradeRoute } from '~/lib/flight/s
 import {
   callSign,
   emptyFleet,
+  inventory,
   petrels as shuttleIds,
   replaceShuttle,
   type Petrel,
@@ -20,6 +21,17 @@ import {
 import { account, shieldRate, signContract, type Contract } from '~/lib/flight/ship-economy';
 import { purchase, type Asset, type Purchase } from '~/lib/flight/ship-upgrades';
 import { TradeExchange } from './TradeExchange';
+import { IndustryBoard, type IndustryTab } from './IndustryBoard';
+import {
+  battleKit,
+  fieldOf,
+  holdOre,
+  prospectPicture,
+  ready,
+  stored,
+  type LaunchOrder,
+  type RecipeId,
+} from '~/lib/flight/ship-industry';
 import { cr, type ShuttleControls } from './FreightPanel';
 import { stopSite } from '~/engine/outposts/route';
 import { OutpostExplorer } from './OutpostExplorer';
@@ -393,6 +405,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (craft === 'petrels' && assigned()) return 'Recover cargo shuttles first.';
       return flightHold(plant(), loads(), craft)?.reason;
     },
+    {
+      kit: () => battleKit(session.industry),
+      spend: (round) => session.expendRound(round === 'Missiles' ? 'missiles' : 'torpedoes'),
+    },
   );
   const [ordersOpen, setOrdersOpen] = createSignal(false);
   // The fleet as meshes in the flight scene, from the hull out to the
@@ -707,6 +723,34 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setMineOpen(false);
     setExchangeOpen({ asset, bid });
   }
+  // Prospecting, the fabricator bays and the bunkers, as one board.
+  const [industryOpen, setIndustryOpen] = createSignal<{ tab?: IndustryTab; field?: number }>();
+  function openIndustry(tab?: IndustryTab, field?: number) {
+    setPanel(false);
+    setMineOpen(false);
+    setIndustryOpen({ tab, field });
+  }
+  function industryOrder(run: () => boolean) {
+    settle();
+    if (!run()) return false;
+    commitFreight();
+    return true;
+  }
+  // Craft launch through the freight locks, and the bays need their circuit.
+  function launchCraft(order: LaunchOrder) {
+    if (check(grid(), ['cargo'])) return false;
+    return industryOrder(() => session.prospect(order));
+  }
+  function orderJob(id: RecipeId) {
+    if (check(grid(), ['fab'])) return false;
+    return industryOrder(() => session.fabricate(id));
+  }
+  // Her own rigs' ore in the hold that no shuttle has booked.
+  const ownOre = createMemo(() =>
+    inventory(traffic())
+      .filter((lot) => lot.own && holdOre[lot.source] && lot.available > 0)
+      .map((lot) => ({ source: lot.source, pods: lot.available })),
+  );
   function tradeAction(action: (fleet: Fleet) => Fleet) {
     settle();
     session.syncMarkets(Date.now());
@@ -992,6 +1036,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     return burn > 0 ? burn.toFixed(2) + ' G' : nextEvent(course, phase(), state.elapsed);
   }
   function publish() {
+    // The deck's grid carries the loads of the moment. Its reading of the
+    // fabrication circuit is the one the bays work by.
+    session.baysLive = grid().rows.fab.online;
     current = session.snapshot();
     if (carrierClock.active && !preview()) {
       current = { ...current, paused: !encounter.running(), rate: encounter.speed(), effectiveRate: encounter.speed() };
@@ -1376,6 +1423,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         exercise: play && tracker ? { play, input: tracker } : undefined,
         watch: craft && tracker ? { craft, shot: shot(), input: tracker } : undefined,
         interior: interiorFrame,
+        // The belt's fields and her craft working them, for the solar chart.
+        prospects: prospectPicture(
+          current.industry,
+          current.voyage.epoch,
+          current.voyage.elapsed,
+          current.voyage.position,
+        ),
       });
     if (
       (defense && !defense.paused && defense.time < shieldDuration) ||
@@ -1466,6 +1520,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     wake();
   }
   function pickContact(id: string, close = !props.admiral) {
+    const field = fieldOf(id);
+    if (field !== undefined) return openIndustry('Prospecting', field);
     if (id === 'flagship' || (!props.admiral && id === 'aurora' && observer())) return flagship(close);
     if (liveDeck() && id.startsWith('craft/')) {
       if (!props.admiral) return followCraft(id.slice(6));
@@ -1714,6 +1770,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     });
     setOpen(false);
     setPreview(false);
+    setIndustryOpen(undefined);
     camera('ship');
     view?.resetFlight();
     publish();
@@ -1829,6 +1886,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         battleMap() ||
         jobsAt() ||
         exchangeOpen() ||
+        industryOpen() ||
         systemsOpen() ||
         resetDialog?.open ||
         mineOpen() ||
@@ -2102,6 +2160,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           run: () => watchShuttle(true),
         },
         {
+          name: 'Belt prospecting',
+          glyph: 'radar',
+          state: s().industry.sorties.length
+            ? s().industry.sorties.length + ' away'
+            : ready(s().industry, 'scout') + ready(s().industry, 'harvester') + ' craft ready',
+          run: () => openIndustry('Prospecting'),
+        },
+        {
           name: 'Real-time flights',
           glyph: 'clockwise',
           state: flightRate() === 1 ? 'On · 1×' : 'Off · ' + flightRate() + '×',
@@ -2125,6 +2191,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           ? grid().faults.length + (grid().faults.length === 1 ? ' alert' : ' alerts')
           : grid().used + ' / ' + grid().capacity + ' PU',
         run: () => showSystems(grid().faults[0] ?? 'r1'),
+      },
+      {
+        name: 'Fabricator bays',
+        glyph: 'industry',
+        state: s().industry.bays.filter(Boolean).length + ' of ' + s().industry.bays.length + ' working',
+        run: () => openIndustry('Fabrication'),
       },
       { name: 'Enter bridge', glyph: 'compass', state: 'A deck', run: () => board({ level: 'bridge' }) },
       { name: 'Walk the decks', glyph: 'layers', state: 'Interior', run: () => board({ level: 'stack' }) },
@@ -2150,6 +2222,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           glyph: 'orbit',
           state: cr(account(traffic(), session.mining).balance),
           run: () => openTrade(),
+        },
+        {
+          name: 'Material stores',
+          glyph: 'cube',
+          state: stored(s().industry).toLocaleString('en-US') + ' kg',
+          run: () => openIndustry('Stores'),
         },
         {
           name: !mission() ? 'Job board' : !mission()!.next ? 'Claim reward' : 'Current mission',
@@ -2433,6 +2511,29 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             wake();
           }}
         />
+      </Show>
+      <Show when={industryOpen()}>
+        {(request) => (
+          <IndustryBoard
+            industry={s().industry}
+            epoch={s().voyage.epoch}
+            elapsed={s().voyage.elapsed}
+            aurora={s().voyage.position}
+            hold={ownOre()}
+            launchHold={check(grid(), ['cargo'])?.reason}
+            bayHold={check(grid(), ['fab'])?.reason}
+            clock={{ held: s().paused, rate: s().rate, moored: s().phase === 'parked' || s().phase === 'arrived' }}
+            start={request()}
+            launch={launchCraft}
+            order={orderJob}
+            cancel={(queued) => industryOrder(() => session.strike(queued))}
+            repeat={(sortie, on) => industryOrder(() => session.standing(sortie, on))}
+            bunker={(source, pods) => industryOrder(() => session.bunker(source, pods))}
+            setRate={setRate}
+            toggleClock={toggleOrbit}
+            close={() => setIndustryOpen(undefined)}
+          />
+        )}
       </Show>
       <Show when={exchangeOpen()}>
         {(request) => (
@@ -3140,6 +3241,17 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               </Show>
             </button>
           </Show>
+          <button
+            class="sd-industry"
+            aria-label="Industry"
+            aria-haspopup="dialog"
+            title="Industry · prospecting, fabricator bays and stores"
+            data-active={s().industry.sorties.length > 0 || s().industry.bays.some(Boolean)}
+            onClick={() => openIndustry()}
+          >
+            <Glyph name="industry" size={16} />
+            <span>Industry</span>
+          </button>
           <button
             class="sd-jobs"
             aria-label="Station job board"
@@ -4281,7 +4393,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <h2 id="sd-reset-title">Reset Aurora’s flight?</h2>
           <p id="sd-reset-description">
             This replaces your saved course, position, fuel, systems, mining progress, cargo, credits, missions,
-            contracts, upgrades and fleet orders in this browser. Aurora will start in Earth orbit with a full tank and
+            contracts, upgrades, bunkers, fabricator work, surveys and fleet orders in this browser. Aurora will start in Earth orbit with a full tank and
             a new course plotted to the Moon. This can’t be undone.
           </p>
           <div>
