@@ -110,7 +110,6 @@ import { fleetKey } from './capitals';
 import type { FleetObserver } from './fleet-observer';
 import { makeCapital } from './capital-model';
 import { drawLocal, localFrame, localHost, orbitScale } from './ship-local';
-import { Outskirts } from './chart-outskirts';
 import { chartRuler, lensRange, lensAt, morphCharts, near } from './chart-glide';
 import { mixScale } from './map-scale';
 import { bearingDial, drawProximity, type ProximityMark } from './ship-navigation';
@@ -163,7 +162,9 @@ function blendCharts(local: ReturnType<typeof localFrame>, solar: ReturnType<typ
   const ship = { x: mix(local.ship.x, solar.ship.x), y: mix(local.ship.y, solar.ship.y) };
   const planets = solar.planets.map((p) => {
     const start = local.planets.find((q) => q.body === p.body && q.visible);
-    return { ...p, x: mix(start?.x ?? p.x, p.x), y: mix(start?.y ?? p.y, p.y), size: mix(start?.size ?? 0, p.size) };
+    const at = { x: mix(start?.x ?? p.x, p.x), y: mix(start?.y ?? p.y, p.y), size: mix(start?.size ?? 0, p.size) };
+    // A world that one of them leaves off its view goes as the other comes.
+    return { ...p, ...at, visible: p.visible || !!start };
   });
   for (const p of local.planets) {
     if (p.visible && !solar.planets.some((q) => q.body === p.body))
@@ -282,8 +283,6 @@ export function shipView(
       })
     : undefined;
   const orders = map ? new FleetPlot(map, wake) : undefined;
-  // The worlds past the range of each chart, in the room around it.
-  const outskirts = admiral ? { local: new Outskirts(), solar: new Outskirts() } : undefined;
   const zoomAnchor = new ChartAnchor();
   // The Admiral zooms in kilometres on every instrument. While one hands
   // over to the next both show the same range, at the pace it already had.
@@ -1583,12 +1582,8 @@ export function shipView(
             controls: blend > 0 ? chartOverlays() : [],
           }
         : undefined;
-      if (focus && outskirts && blend > 0) {
-        const boxes = focus.controls;
-        if (!observer && !pinned && !layers.escort) boxes.push(flagshipBadge(zoomAnchor.offset, chartHull(hullSize)));
-        for (const chart of [outskirts.local, outskirts.solar])
-          chart.begin(scope.clientWidth, scope.clientHeight, boxes, dt, reduced.matches);
-      }
+      if (admiral && focus && blend > 0 && !observer && !pinned && !layers.escort)
+        focus.controls.push(flagshipBadge(zoomAnchor.offset, chartHull(hullSize)));
       const engagement = battle && blend < 1 && next !== 'cinematic' ? battle : undefined;
       reportFormation(next === 'tactical' && formation.blend < 0.5);
       // The normalized shares preserve a logarithmic dolly even when a
@@ -1623,7 +1618,7 @@ export function shipView(
               layers.host,
               polar,
               orbitalScale,
-              focus && { ...focus, outskirts: outskirts?.local },
+              focus,
               working,
             )
           : null;
@@ -1715,7 +1710,7 @@ export function shipView(
               dial.angle,
               layers.belt,
               polar,
-              focus && { ...focus, outskirts: outskirts?.solar },
+              focus,
             )
           : null;
       if (focus && local && solar) morphCharts(local, solar, systemMix);
@@ -2577,7 +2572,7 @@ export function shipView(
           prepared = true;
         }
         const { sun } = star;
-        sun.visible = true;
+        sun.visible = solar.sunSize > 0;
         const about = locked ? solar : chartFrame;
         const at = solar.sun;
         sun.position
@@ -2682,8 +2677,6 @@ export function shipView(
         moving ||
         zoomControl.moving ||
         motion.moving ||
-        outskirts?.local.moving ||
-        outskirts?.solar.moving ||
         tacticalFade !== tacticalGoal ||
         navigationFade !== navigationGoal ||
         transferMix !== transferGoal ||

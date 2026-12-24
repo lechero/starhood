@@ -12,7 +12,7 @@ import { DETAIL_PX } from './capital-markers';
 import { capitals, fleetFor, fleetKey, type Hull } from './capitals';
 import { pickShip } from './admiral-pick';
 import { reserveTraffic } from './chart-layout';
-import { edgeMarks, Outskirts } from './chart-outskirts';
+import { edgeMarks } from './chart-outskirts';
 import { fleetObserver } from './fleet-observer';
 import { Navigation } from './guidance';
 import { Harbour } from './harbour';
@@ -24,6 +24,7 @@ import { drawSolar, solarFrame } from './ship-solar';
 import { drawRangeScope, tacticalContacts, tacticalProjection } from './ship-tactical';
 import { LOCAL_SYSTEM, SOLAR_FIT, chartZoom } from './ship-zoom';
 import { commandable, rosterFor } from './vessel-roster';
+import { beltSite } from '../lib/flight/ship-belt';
 
 function flagship() {
   const sim = new FlightSimulation(livingSol, 'earth', J2000);
@@ -241,22 +242,24 @@ it('keeps the fleet visible while navigation fades and preserves the locked orbi
 it('names each world past the chart’s range with its distance and how fast that changes', () => {
   const { ship, status } = follow();
   const scale = orbitScale(status, 'earth');
-  const outskirts = new Outskirts();
-  outskirts.begin(1720, 788, [], 1 / 60, true);
   const zoom = chartZoom(scale, 0.36 * 149597870.7);
-  const frame = localFrame(status, 1720, 788, zoom, dial.angle, 'earth', dial.polar, scale, { ...ship, outskirts });
+  const frame = localFrame(status, 1720, 788, zoom, dial.angle, 'earth', dial.polar, scale, { ...ship, admiral: true });
   const { ctx, labels } = scope(1720, 788);
   const hits = frame.view.paint(ctx, [], (blocked) =>
     drawLocal(ctx, frame, status, { ...options, tactical: 0, navigation: 1 }, blocked),
   );
-  const past = frame.planets.filter((p) => p.away && p.visible);
+  const past = frame.planets.filter((p) => p.away && p.body.id !== 'earth');
+  const marked = frame.beyond.flatMap((mark) => mark.members.map((p) => p.id));
   expect(past.length).toBeGreaterThan(5);
   for (const p of past) {
+    // On the view, or marked at its edge. A mark shared by two names the first.
+    expect(p.visible, p.body.id).toBe(!marked.includes(p.body.id));
+    expect(hits.some((hit) => hit.id.endsWith(p.body.id))).toBe(true);
+    if (!p.visible && !frame.beyond.some((mark) => mark.members[0].id === p.body.id)) continue;
     const distance = formatDistance(p.km / AU_KM).toUpperCase();
     const says = [...labels.keys()].find((text) => text.startsWith(distance + ' · '));
-    expect(labels.has(p.body.name), p.body.id).toBe(true);
+    expect([...labels.keys()].some((text) => text.startsWith(p.body.name)), p.body.id).toBe(true);
     if (says) expect(says).toMatch(p.rate < 0 ? / · CLOSING [\d.]+ KM\/S$/ : / · OPENING [\d.]+ KM\/S$/);
-    expect(hits.some((hit) => hit.id.endsWith(p.body.id))).toBe(true);
   }
   expect([...labels.keys()].filter((text) => / · (CLOSING|OPENING) /.test(text)).length).toBeGreaterThan(5);
 });
@@ -481,9 +484,7 @@ function overviewFocus(w: number, h: number) {
     { x: w / 2 - 85, y: 20, w: 64, h: 225 },
     { x: 0, y: 20 - h / 2, w: 286, h: 32 },
   ];
-  const outskirts = new Outskirts();
-  outskirts.begin(w, h, controls, 1 / 60, true);
-  return { controls, outskirts, admiral: true, hullSize };
+  return { controls, admiral: true, hullSize };
 }
 
 function checkPlates(plates: ReturnType<typeof scope>['plates'], markers: { x: number; y: number; size: number }[]) {
@@ -520,7 +521,7 @@ it.each(overviewSizes)('keeps every Orbit hull on her true place and in reach of
     for (const p of frame.fleet) expect({ x: p.x, y: p.y }).toEqual(frame.project(p.offset));
     // She is drawn there, marked at the edge, or named with the ship that covers her.
     const drawn = frame.fleet.filter((p) => p.shown > 0.2);
-    const marked = frame.edges.flatMap((mark) => mark.ships);
+    const marked = frame.edges.flatMap((mark) => mark.members);
     expect(drawn.length + marked.length + frame.company.length).toBe(earthFleet.length);
     expect(drawn.length).toBeGreaterThan(earthFleet.length * 0.6);
     for (const p of drawn) expect(reach(hits, frame.view.screen(p), fleetKey(p.ship))).toBe(fleetKey(p.ship));
@@ -546,7 +547,7 @@ it.each(overviewSizes)('marks the ships off a close-up at the edge of the view a
       const inside = (p: { x: number; y: number }) =>
         Math.min(p.x - clear.left, clear.right - p.x, p.y - clear.top, clear.bottom - p.y);
       const off = frame.fleet.filter((p) => p.off);
-      expect(frame.edges.flatMap((mark) => mark.ships.map((p) => p.ship.hull)).sort()).toEqual(
+      expect(frame.edges.flatMap((mark) => mark.members.map((p) => p.ship.hull)).sort()).toEqual(
         off.map((p) => p.ship.hull).sort(),
       );
       for (const mark of frame.edges) {
@@ -554,14 +555,14 @@ it.each(overviewSizes)('marks the ships off a close-up at the edge of the view a
         expect(inside(at)).toBeCloseTo(11);
         for (const b of focus.controls)
           expect(Math.abs(at.x - b.x) > b.w / 2 + 10.9 || Math.abs(at.y - b.y) > b.h / 2 + 10.9).toBe(true);
-        for (const p of mark.ships) {
+        for (const p of mark.members) {
           const place = frame.view.screen(frame.project(p.offset));
           expect(inside(place)).toBeLessThan(0);
           expect(reach(hits, at, fleetKey(p.ship))).toBe(fleetKey(p.ship));
           // Nothing of hers is left where the view cuts her off.
           expect(p.shown).toBeLessThanOrEqual(0.2);
         }
-        const [first] = mark.ships;
+        const [first] = mark.members;
         const place = frame.view.screen(frame.project(first.offset));
         expect(mark.bearing).toBeCloseTo(Math.atan2(place.y - at.y, place.x - at.x));
         seen++;
@@ -587,7 +588,7 @@ it('slides a covered edge mark along the edge, never into the view', () => {
   expect([round.x, round.y]).toEqual([-190, 290]);
   // Ships that leave together share a mark, the nearest first.
   const [shared, other] = edgeMarks([ship(900, 20, 9), ship(900, 0, 2), ship(0, -900, 4)], clear, [], 10);
-  expect(shared.ships.map((p) => p.km)).toEqual([2, 9]);
+  expect(shared.members.map((p) => p.km)).toEqual([2, 9]);
   expect([other.x, other.y]).toEqual([0, -290]);
   expect(edgeMarks([ship(900, 0)], clear, [{ x: 0, y: 0, w: 900, h: 700 }], 10)).toEqual([]);
 });
@@ -625,12 +626,10 @@ it.each(overviewSizes)('offers a pickable fleet count in Sol with every world on
     const worlds = [...frame.planets, { ...frame.sun, size: frame.sunSize }];
     expect(frame.sun).toEqual({ x: 0, y: 0 });
     for (const p of frame.planets) {
-      if (p.slack) continue;
       const at = frame.project(status.bodies.find(({ body }) => body.id === p.body.id)!.position);
-      expect(p.x).toBeCloseTo(at.x);
-      expect(p.y).toBeCloseTo(at.y);
+      expect({ x: p.x, y: p.y }).toEqual({ x: at.x, y: at.y });
     }
-    checkPlates(plates, [...worlds, { ...frame.ship, size: frame.size }]);
+    checkPlates(plates, [...worlds.filter((p) => p.size > 0), { ...frame.ship, size: frame.size }]);
   }
 });
 
@@ -659,6 +658,183 @@ it.each(overviewSizes)('says whose fleet lies at a world to be wary of in Sol at
   // The names of the zone rings take only the room the plates have left.
   const worlds = [...frame.planets.filter((p) => p.visible), { ...frame.sun, size: frame.sunSize }];
   checkPlates(plates, [...worlds, { ...frame.ship, size: frame.size }]);
+});
+
+// The pilot's zoom from the whole system down to the inner worlds, in AU.
+const solRanges = [34, 11, 3.6, 2.3, 1.72, 1.48];
+it.each(overviewSizes)('keeps every world in her place on the wide Orbit chart, or marks her, at %i × %i', (w, h) => {
+  const status = flagship();
+  const scale = orbitScale(status, 'earth');
+  const focus = { ...overviewFocus(w, h), fade: { left: 0, top: 20, right: 0, bottom: 20 } };
+  let seen = 0;
+  for (const au of [0.02, 0.07, 0.12, 0.4, 0.9])
+    for (const turn of [0.8, 2.6, 5])
+      for (const polar of [0.4, 1.3]) {
+        const zoom = chartZoom(scale, au * AU_KM);
+        const frame = localFrame(status, w, h, zoom, turn, 'earth', polar, scale, focus);
+        const { ctx } = scope(w, h);
+        const hits = frame.view.paint(ctx, focus.controls, (blocked) =>
+          drawLocal(ctx, frame, status, { ...options, tactical: 1, navigation: 1 }, blocked),
+        );
+        const { clear } = frame;
+        const inside = (p: { x: number; y: number }) =>
+          Math.min(p.x - clear.left, clear.right - p.x, p.y - clear.top, clear.bottom - p.y);
+        const marked = frame.beyond.flatMap((mark) => mark.members.map((p) => p.id));
+        for (const p of frame.planets) {
+          const site = status.bodies.find(({ body }) => body.id === p.body.id)!;
+          const at = frame.project(subtract(site.position, frame.ring.position));
+          expect({ x: p.x, y: p.y }, p.body.id).toEqual({ x: at.x, y: at.y });
+          if (p.body.id === 'earth' || p.ink <= 0.05) continue;
+          expect(marked.includes(p.body.id), p.body.id).toBe(!p.visible);
+          if (!p.visible) expect(inside(frame.view.screen(p))).toBeLessThan(0);
+        }
+        const sun = frame.project(subtract([0, 0, 0], frame.ring.position));
+        expect(frame.sun).toMatchObject({ x: sun.x, y: sun.y });
+        expect(marked.includes('sun')).toBe(!frame.sun!.visible);
+        const taken = [
+          ...focus.controls,
+          ...frame.edges.map((mark) => ({ ...frame.view.screen(mark), w: 26, h: 26 })),
+          ...frame.planets
+            .filter((p) => p.visible && p.body.id !== 'earth')
+            .map((p) => ({ ...frame.view.screen(p), w: 2 * p.size, h: 2 * p.size })),
+        ];
+        for (const mark of frame.beyond) {
+          const place = frame.view.screen(mark);
+          expect(inside(place)).toBeCloseTo(11);
+          for (const b of taken)
+            expect(Math.abs(place.x - b.x) > b.w / 2 + 10.9 || Math.abs(place.y - b.y) > b.h / 2 + 10.9).toBe(true);
+          const ids = mark.members.map((p) => p.id);
+          if (ids.some((id) => id !== 'sun'))
+            expect(ids).toContain(mapHit(hits, place.x, place.y)?.id.replace('host/', ''));
+          seen++;
+        }
+      }
+  expect(seen).toBeGreaterThan(60);
+});
+
+it.each(overviewSizes)('keeps every world on her orbit, or marks her at the edge of Sol, at %i × %i', (w, h) => {
+  const status = flagship();
+  const focus = { ...overviewFocus(w, h), fade: { left: 0, top: 20, right: 0, bottom: 20 } };
+  let seen = 0;
+  for (const au of solRanges)
+    for (const turn of [0.8, 2.6, 5]) {
+      const frame = solarFrame(status, w, h, au * AU_KM, turn, true, 0.4, focus);
+      const { ctx, plates } = scope(w, h);
+      const drawn: { x: number; y: number }[] = [];
+      const arc = ctx.arc.bind(ctx);
+      ctx.arc = (x: number, y: number, ...rest: [number, number, number]) => {
+        drawn.push({ x, y });
+        arc(x, y, ...rest);
+      };
+      const hits = frame.view.paint(ctx, focus.controls, (blocked) =>
+        drawSolar(ctx, frame, status, true, true, false, blocked, false, undefined, undefined, true),
+      );
+      const { clear } = frame;
+      const inside = (p: { x: number; y: number }) =>
+        Math.min(p.x - clear.left, clear.right - p.x, p.y - clear.top, clear.bottom - p.y);
+      for (const p of frame.planets) {
+        const at = frame.project(status.bodies.find(({ body }) => body.id === p.body.id)!.position);
+        expect({ x: p.x, y: p.y }, p.body.id).toEqual({ x: at.x, y: at.y });
+        // Never drawn anywhere but there, and never left at the edge in full.
+        if (p.visible) expect(drawn).toContainEqual({ x: at.x, y: at.y });
+        else expect(inside(frame.view.screen(p))).toBeLessThan(0);
+      }
+      const off = frame.planets.filter((p) => !p.visible).map((p) => p.body.id);
+      if (!frame.sunShown) off.push('sun');
+      expect(frame.edges.flatMap((mark) => mark.members.map((p) => p.id)).sort()).toEqual(off.sort());
+      for (const mark of frame.edges) {
+        const at = frame.view.screen(mark);
+        expect(inside(at)).toBeCloseTo(11);
+        for (const b of focus.controls)
+          expect(Math.abs(at.x - b.x) > b.w / 2 + 10.9 || Math.abs(at.y - b.y) > b.h / 2 + 10.9).toBe(true);
+        for (const p of mark.members) {
+          const place = frame.planets.find((q) => q.body.id === p.id) ?? frame.sun;
+          expect([p.x, p.y]).toEqual([expect.closeTo(place.x), expect.closeTo(place.y)]);
+        }
+        const ids = mark.members.map((p) => p.id);
+        if (ids.some((id) => id !== 'sun')) expect(ids).toContain(mapHit(hits, at.x, at.y)?.id);
+        // A planet speaks for the mark before an asteroid does.
+        const planet = ids.findIndex((id) => id === 'sun' || !beltSite(id));
+        expect(planet).toBeLessThanOrEqual(0);
+        seen++;
+      }
+      // Every name stands on the clear chart, and beside something it can name.
+      const { centre } = frame.view;
+      for (const plate of plates) {
+        expect(plate.x - centre.x).toBeGreaterThanOrEqual(clear.left);
+        expect(plate.x + plate.w - centre.x).toBeLessThanOrEqual(clear.right);
+        expect(plate.y - centre.y).toBeGreaterThanOrEqual(clear.top);
+        expect(plate.y + plate.h - centre.y).toBeLessThanOrEqual(clear.bottom);
+      }
+      const shown = frame.planets.filter((p) => p.visible);
+      checkPlates(plates, [...shown, { ...frame.ship, size: frame.size }]);
+    }
+  expect(seen).toBeGreaterThan(20);
+});
+
+it('names a world in Sol right beside her, with no line to her', () => {
+  const status = flagship();
+  const [w, h] = [1360, 608];
+  const focus = overviewFocus(w, h);
+  for (const au of solRanges) {
+    const frame = solarFrame(status, w, h, au * AU_KM, 0.8, true, 0.4, focus);
+    const { ctx, plates } = scope(w, h);
+    const lines: { x: number; y: number }[] = [];
+    ctx.lineTo = (x: number, y: number) => void lines.push({ x, y });
+    // The plate each text is written on.
+    const said = new Map<string, (typeof plates)[number]>();
+    ctx.fillText = (text: string) => void said.set(text, plates.at(-1)!);
+    // Without the orbits, only the brackets round Aurora and the arrows are ruled.
+    frame.view.paint(ctx, focus.controls, (blocked) =>
+      drawSolar(ctx, frame, status, false, true, false, blocked, false),
+    );
+    expect(lines).toHaveLength(8 + 3 * frame.edges.length);
+    const gap = (a: (typeof plates)[number], p: { x: number; y: number }) =>
+      Math.hypot(Math.max(a.x - p.x, p.x - a.x - a.w, 0), Math.max(a.y - p.y, p.y - a.y - a.h, 0));
+    let named = 0;
+    for (const p of frame.planets.filter((p) => p.visible)) {
+      const plate = said.get(p.body.name);
+      if (!plate) continue;
+      // Saturn's name keeps off her rings.
+      const rim = (p.size * (p.body.rings?.outerKm ?? p.body.radiusKm)) / p.body.radiusKm;
+      // One that Aurora covers has her name beside Aurora's marker.
+      const covered = Math.hypot(p.x - frame.ship.x, p.y - frame.ship.y) < frame.size * 0.45;
+      expect(gap(plate, p) - rim, p.body.name + ' at ' + au).toBeLessThan(covered ? 28 + frame.size : 28);
+      named++;
+    }
+    expect(named).toBeGreaterThan(5);
+    for (const mark of frame.edges) {
+      const [lead, ...rest] = mark.members;
+      const plate = said.get(lead.name + (rest.length ? ' +' + rest.length : ''));
+      if (plate) expect(gap(plate, mark)).toBeLessThan(28);
+    }
+  }
+});
+
+it('goes on to the next world of a shared mark with each click', () => {
+  const status = flagship();
+  const [w, h] = [390, 604];
+  const focus = overviewFocus(w, h);
+  const marks = (target: string, closed = '') => {
+    const deck = { ...status, target };
+    for (let turn = 0; turn < 6; turn += 0.1) {
+      const frame = solarFrame(deck, w, h, 1.48 * AU_KM, turn, true, 0.4, focus);
+      const mark = frame.edges.find((m) => m.members.length > 1 && m.members.every((p) => p.id !== 'sun'));
+      if (!mark) continue;
+      const hits = frame.view.paint(scope(w, h).ctx, focus.controls, (blocked) =>
+        drawSolar(scope(w, h).ctx, frame, deck, false, true, false, blocked, false),
+      );
+      const at = frame.view.screen(mark);
+      const open = hits.filter((hit) => hit.id !== closed);
+      return { ids: mark.members.map((p) => p.id), next: mapHit(open, at.x, at.y)!.id };
+    }
+  };
+  const { ids, next } = marks('')!;
+  expect(next).toBe(ids[0]);
+  const visited = ids.map((id) => marks(id)!.next);
+  expect(visited).toEqual([...ids.slice(1), ids[0]]);
+  // One that no course can be plotted for is passed over.
+  expect(marks(ids[0], ids[1])!.next).toBe([...ids.slice(2), ids[0]][0]);
 });
 
 it('keeps the Sol fleet counts in sync when Vigil leaves Earth or is lost', () => {
@@ -737,7 +913,6 @@ it('compresses the outer system without changing distances inside 1 AU or moving
   for (const p of frame.planets) {
     const position = status.bodies.find((body) => body.body.id === p.body.id)!.position;
     expect(p.au).toBeCloseTo(norm(position) / AU_KM);
-    if (p.slack) continue;
     expect(p.x).toBeCloseTo(frame.project(position).x);
     expect(p.y).toBeCloseTo(frame.project(position).y);
   }
