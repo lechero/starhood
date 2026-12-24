@@ -8,6 +8,7 @@
 .sd[data-admiral] [data-zone=tactical] {--scale:#71efc7}
 .sd[data-admiral] [data-zone=navigation] {--scale:#7ddffd}
 .sd[data-admiral] [data-zone=solar] {--scale:#c0b5ff}
+.ad-presets {display:contents}
 .sd[data-admiral] .ad-reading {
   position:relative;display:grid;align-content:center;gap:1px;
   min-height:34px;width:119px;flex-shrink:0;
