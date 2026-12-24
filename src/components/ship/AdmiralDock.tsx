@@ -49,6 +49,7 @@ export function AdmiralDock(props: {
         {([key, icon, label]) => (
           <button
             data-tool={key}
+            aria-label={key === 'operations' ? label : undefined}
             data-live={
               (key === 'operations' && (props.orders || props.activity)) ||
               (key === 'course' && props.preview) ||
@@ -68,7 +69,10 @@ export function AdmiralDock(props: {
             }}
           >
             <Glyph name={icon} size={21} />
-            <span>{label}</span>
+            <span class={key === 'operations' ? 'am-long' : undefined}>{label}</span>
+            <Show when={key === 'operations'}>
+              <span class="am-short" aria-hidden="true">Ops</span>
+            </Show>
             <Show when={key === 'fleet' && (props.signals || props.logged)}>
               <em data-quiet={!props.signals} title="Signals you have not read">
                 {props.signals || ''}

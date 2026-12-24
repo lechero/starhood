@@ -197,6 +197,16 @@ export function createBattleControls(
     open(undefined);
     publish();
   }
+  // Cycle live ships before fighters. Changing the fire-control lock
+  // leaves the camera and fleet selection alone.
+  function nextTarget() {
+    if (!game || game.result) return;
+    const contacts = game.targets.filter((u) => u.hp > 0);
+    const targets = [...contacts.filter((u) => u.kind === 'Ship'), ...contacts.filter((u) => u.kind !== 'Ship')];
+    if (!targets.length) return;
+    const current = targets.findIndex((u) => u.id === game!.lock);
+    lock(targets[(current + 1) % targets.length].id);
+  }
   function start(keepInventory = false) {
     const local = field?.();
     arm(undefined);
@@ -382,6 +392,7 @@ export function createBattleControls(
     launch,
     focus,
     lock,
+    nextTarget,
     order,
     restart,
     home: (close = true) => game && focus(game.flag.id, false, close ? 'close' : 'follow'),
@@ -398,6 +409,7 @@ export function createBattleControls(
 export function BattleContacts(props: {
   controls: ReturnType<typeof createBattleControls>;
   orbital?: boolean;
+  compact?: boolean;
   admiral?: boolean;
 }) {
   const actions = () => props.controls;
@@ -466,7 +478,11 @@ export function BattleContacts(props: {
                       if (actions().drawer() === 'target') {
                         actions().lock(id);
                       } else
-                        actions().focus(id, !props.orbital, props.admiral && event.detail < 2 ? 'browse' : 'close');
+                        actions().focus(
+                          id,
+                          !props.orbital,
+                          props.admiral && event.detail < 2 ? (props.compact ? 'follow' : 'browse') : 'close',
+                        );
                     }}
                   >
                     <Glyph name={c().icon} size={16} />
@@ -633,6 +649,10 @@ export function VesselBattlePanel(props: {
   tactical: boolean;
   admiral?: boolean;
   panning?: boolean;
+  compact?: boolean;
+  tools?: boolean;
+  toggleTools?: () => void;
+  fit?: () => void;
   tracks?: boolean;
   // On an orbital or solar chart the contacts are plotted at Aurora's fix.
   chart?: boolean;
@@ -670,12 +690,13 @@ export function VesselBattlePanel(props: {
         </div>
         <button
           class="vb-list"
+          aria-label={props.compact ? 'Battle contacts' : undefined}
           aria-expanded={actions().drawer() === 'contacts' ? 'true' : 'false'}
           disabled={!!hud().result}
           onClick={() => actions().panel('contacts')}
         >
-          <Glyph name="panel" size={15} />
-          Contacts <b>{hud().contacts.length}</b>
+          <Glyph name={props.compact ? 'radar' : 'panel'} size={16} />
+          <span>Contacts</span> <b>{hud().contacts.length}</b>
         </button>
         <button class="vb-reset" aria-label="Restart battle" title="Restart battle" onClick={() => actions().restart()}>
           <Glyph name="reset" />
@@ -685,12 +706,12 @@ export function VesselBattlePanel(props: {
         </button>
       </header>
 
-      <div class="vb-event">
-        <span>Hold {clock(Math.ceil(Math.max(0, battleLimit - hud().elapsed)))}</span>
-        {hud().message}
+      <div class="vb-event" role="status">
+        <span aria-live="off">Hold {clock(Math.ceil(Math.max(0, battleLimit - hud().elapsed)))}</span>
+        <div>{hud().message}</div>
       </div>
       <div class="vb-desk">
-        <div class="vb-info">
+        <div class="vb-info" data-home={hud().focus.flagship && !props.panning}>
           <button
             class="vb-current"
             data-side={hud().focus.friendly ? 'ally' : 'enemy'}
@@ -775,13 +796,27 @@ export function VesselBattlePanel(props: {
             onClick={() => actions().panel('target')}
           >
             <Glyph name="focus" size={19} />
-            <span>
+            <span class="vb-lock">
               <small>Aurora target</small>
               {hud().target?.name ?? 'None'} <em>{hud().target?.hp ?? 0}%</em>
             </span>
             <span>{battleDistance(hud().target?.range ?? 0)}</span>
+            <Show when={props.compact}>
+              <i style={{ width: (hud().target?.hp ?? 0) + '%' }} />
+            </Show>
             <Glyph name="down" size={15} />
           </button>
+          <Show when={props.compact}>
+            <button
+              class="vb-next"
+              aria-label="Next hostile target"
+              title="Next hostile target"
+              disabled={!!hud().result || hud().contacts.filter((c) => !c.friendly && !!c.hp).length < 2}
+              onClick={() => actions().nextTarget()}
+            >
+              <Glyph name="forward" size={18} />
+            </button>
+          </Show>
           <For each={orders}>
             {(item) => {
               const remaining = () => Math.max(0, hud().ready[item.action] - hud().time);
@@ -791,6 +826,8 @@ export function VesselBattlePanel(props: {
               return (
                 <button
                   class="vb-order"
+                  data-action={item.action}
+                  data-reloading={remaining() > 0}
                   aria-label={item.action === 'Evade' ? 'Evade' : 'Launch ' + name().toLowerCase()}
                   title={item.action === 'Wing' && hud().squadrons ? 'Launch the next ready squadron' : undefined}
                   disabled={!left() || !!hud().result || remaining() > 0}
@@ -803,9 +840,24 @@ export function VesselBattlePanel(props: {
               );
             }}
           </For>
+          <Show when={props.compact}>
+            <button class="vb-fit" aria-label="Fit battle" title="Frame the engagement" onClick={() => props.fit?.()}>
+              <Glyph name="focus" size={18} />
+              <span>Fit</span>
+            </button>
+            <button
+              class="vb-view"
+              aria-label="Battle view"
+              aria-expanded={props.tools ? 'true' : 'false'}
+              onClick={() => props.toggleTools?.()}
+            >
+              <Glyph name="cube" size={18} />
+              <span>View</span>
+            </button>
+          </Show>
         </div>
       </div>
-      <BattleContacts controls={props.controls} admiral={props.admiral} />
+      <BattleContacts controls={props.controls} admiral={props.admiral} compact={props.compact} />
       <Show when={hud().result}>
         <section class="vb-result" role="status">
           <small>Battle · {clock(hud().elapsed)}</small>

@@ -1295,6 +1295,7 @@ export function shipView(
         battle?: BattleLayer;
         battleTag?: HTMLButtonElement;
         mapInset?: HTMLCanvasElement;
+        compactBattle?: boolean;
         tacticalInk: boolean;
         navigationInk: boolean;
         // Either switch has been set by hand, and no longer follows the zoom.
@@ -1452,8 +1453,8 @@ export function shipView(
       const escortLength = selectedCraft && lengthM[selectedCraft.fighter ? layers.systems.wing : 'petrel'];
       const engagementKm =
         map && battle
-          ? perspective === 'top'
-            ? map.fit(battle, ship.quaternion, input.azimuth, scope.clientWidth, scope.clientHeight)
+          ? perspective === 'top' || layers.compactBattle
+            ? map.fit(battle, s.motion.pose, input.azimuth, scope.clientWidth, scope.clientHeight, input.polar)
             : engagementRange(battle, scope.clientWidth, scope.clientHeight, true)
           : 0;
       if (unified) {

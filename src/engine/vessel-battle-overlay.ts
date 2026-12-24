@@ -658,7 +658,13 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     const r = (shot ? 5 : unit.kind === 'Fighter' ? 6 : 10) * (compact ? 0.74 : 1);
     const hitRadius = compact ? r + 2 : Math.max(14, Math.min(pixels / 2, 45));
     hits.push({ id, x: x - hitRadius, y: y - hitRadius, w: 2 * hitRadius, h: 2 * hitRadius });
-    centers.push({ id, x: x - r - 3, y: y - r - 3, w: 2 * r + 6, h: 2 * r + 6 });
+    // Labels must clear the displayed flagship, even when her true size
+    // is subpixel. Keep hit testing tied to the hull, not the label gap.
+    const clearance =
+      unit === game.flag && !compact && view.flagshipPixels
+        ? Math.max(r + 3, Math.min(90, pixels * 0.57))
+        : r + 3;
+    centers.push({ id, x: x - clearance, y: y - clearance, w: 2 * clearance, h: 2 * clearance });
     ctx.save();
     ctx.translate(x, y);
     ctx.strokeStyle = color;

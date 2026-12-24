@@ -1,0 +1,252 @@
+/* A single clock and a single weapons desk leave the space between them
+   to the camera. The chart and the hit targets measure this same window. */
+.sd[data-compact-battle] {
+  --battle-edge:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));
+  --battle-top:max(9px,env(safe-area-inset-top));
+  --battle-bottom:max(9px,env(safe-area-inset-bottom));
+  --battle-width:min(580px,100% - 2 * var(--battle-edge));
+  --ab-head:calc(var(--battle-top) + 82px);
+  --ab-foot:calc(var(--battle-bottom) + 126px);
+  --chart-padding:0px;
+  --ab-sheet:min(clamp(300px,47dvh,385px),100dvh - var(--ab-head) - 72px);
+  --ab-side:min(340px,53vw);
+  --ab-line:1px solid #91c9ef42;
+  --ab-panel:linear-gradient(130deg,#112439f5,#06101ff5 76%);
+  --ab-mint:#78f3d7;
+}
+.sd[data-admiral][data-compact-battle]:not([data-focus]) > :is(.sd-menu,.sd-modes,.sd-zoom) {display:none!important}
+.sd[data-vessel][data-admiral][data-compact-battle]:not([data-focus]) .sd-window {
+  inset:var(--ab-head) var(--ab-right,var(--battle-edge)) var(--ab-foot) var(--ab-left,var(--battle-edge));
+}
+.sd[data-compact-battle] .vb {--glass:var(--ab-panel)}
+.sd[data-compact-battle] :is(.vb,.ab-tools,.ad-orders) :is(button,select) {
+  touch-action:manipulation;min-height:44px;
+}
+.sd[data-compact-battle] .vb-bar {
+  height:56px;padding:5px;gap:4px;border-radius:20px;
+}
+.sd[data-compact-battle] .vb-clock {gap:0;border-radius:14px;background:#061322b8}
+.sd[data-compact-battle] .vb-clock button {
+  width:44px;border-radius:14px;background:#16445a;color:#87edff;border:1px solid #68e4ff52;
+}
+.sd[data-compact-battle] .vb-clock svg {width:18px;height:18px}
+.sd[data-compact-battle] .vb-clock select {
+  min-width:0;width:62px;padding:0 3px;color:#c7e9ff;font:550 12px var(--font-mono);
+}
+.sd[data-compact-battle] .vb-clock time {display:none}
+.sd[data-compact-battle] .vb-objective {gap:10px}
+.sd[data-compact-battle] .vb-objective button {
+  display:grid;grid-template-columns:auto auto auto;gap:5px;align-content:center;
+  padding:0 5px;font:580 13px var(--font-sans);text-align:left;
+}
+.sd[data-compact-battle] .vb-objective button svg {display:block}
+.sd[data-compact-battle] .vb-objective i {display:block;grid-column:1/-1;width:100%;height:4px;background:#7decc226}
+.sd[data-compact-battle] .vb-objective em {background:var(--ab-mint)}
+.sd[data-compact-battle] .vb-objective span,.sd[data-compact-battle] .vb-reset {display:none}
+.sd[data-compact-battle] .vb-list,.sd[data-compact-battle] .vb-exit {
+  padding:0 9px;border-radius:13px;background:#132840;color:#d4eafa;gap:4px;
+}
+.sd[data-compact-battle] .vb-exit {width:44px;padding:0;background:#9fcffa0d}
+.sd[data-compact-battle] .vb-list svg {display:block;color:var(--cyan)}
+.sd[data-compact-battle] .vb-list b {display:block;background:none;padding:0}
+.sd[data-compact-battle] .vb-event {
+  top:calc(var(--battle-top) + 62px);padding:0 3px;display:flex;align-items:center;gap:8px;
+  font:500 11px/1.35 var(--font-sans);color:#c3d7eb;
+}
+.sd[data-compact-battle] .vb-event span {order:1;flex:none;margin-left:auto;font:550 11px var(--font-mono)}
+.sd[data-compact-battle] .vb-event div {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sd[data-compact-battle] .vb-command {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:5px;gap:5px;
+  border-radius:20px;box-shadow:0 9px 26px #0006,inset 0 1px #ffffff0a;
+}
+.sd[data-compact-battle] .vb-command button {border-radius:11px;padding:0 5px;gap:5px;min-width:0}
+.sd[data-compact-battle] .vb-command .vb-target {
+  position:relative;grid-column:1/-1;margin-right:147px;overflow:hidden;
+  color:#ffb39e;background:linear-gradient(110deg,#3b232a,#271e2b);padding:0 10px;
+}
+.sd[data-compact-battle] .vb-target .vb-lock {min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.sd[data-compact-battle] .vb-target small {display:none}
+.sd[data-compact-battle] .vb-target span:nth-of-type(2) {color:#ffd2c5;font-size:11px}
+.sd[data-compact-battle] .vb-target i {position:absolute;bottom:0;left:0;height:2px;background:#ff9179}
+.sd[data-compact-battle] .vb-command :is(.vb-next,.vb-fit,.vb-view) {
+  position:absolute;top:6px;right:6px;width:44px;height:44px;display:flex;flex-direction:column;gap:2px;
+  font:550 10px/1.1 var(--font-sans);color:#cce9fa;background:#172e44;
+}
+.sd[data-compact-battle] .vb-command .vb-next {right:104px;color:#ffbfa9;background:#382734}
+.sd[data-compact-battle] .vb-command .vb-fit {right:55px}
+.sd[data-compact-battle] .vb-command .vb-view[aria-expanded=true] {background:#20546a;color:white}
+.sd[data-compact-battle] .vb-command .vb-order {
+  --weapon:#87e8ff;
+  height:56px;display:grid;grid-template-columns:auto auto;align-content:center;justify-content:center;
+  gap:4px 6px;font:560 12px/1.1 var(--font-sans);color:#eef8ff;
+  border:1px solid color-mix(in srgb,var(--weapon) 25%,transparent);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--weapon) 14%,#081629),#0b182a);
+}
+.sd[data-compact-battle] .vb-order[data-action=Torpedoes] {--weapon:#ffc184}
+.sd[data-compact-battle] .vb-order[data-action=Wing] {--weapon:#bbaaff}
+.sd[data-compact-battle] .vb-order[data-action=Evade] {--weapon:var(--ab-mint)}
+.sd[data-compact-battle] .vb-order svg {display:block;justify-self:end;color:var(--weapon);width:18px;height:18px}
+.sd[data-compact-battle] .vb-order b {
+  background:none;color:var(--weapon);justify-self:start;font:600 14px/1.2 var(--font-mono);
+}
+.sd[data-compact-battle] .vb-order span {grid-row:2;grid-column:1/-1}
+.sd[data-compact-battle] .vb-order:disabled {opacity:.46}
+.sd[data-compact-battle] .vb-order[data-reloading]:disabled {opacity:.78;background:#101e31}
+.sd[data-compact-battle] .vb-order:not(:disabled):active {box-shadow:inset 0 0 0 2px var(--weapon)}
+.sd[data-compact-battle] .vb-info {
+  position:absolute;bottom:100%;width:100%;margin:0 0 7px;gap:6px;justify-content:flex-start;
+}
+.sd[data-compact-battle] .vb-info :is(.vb-readout,.orbit-plot,.vb-pursuit),
+.sd[data-compact-battle] .vb-info[data-home] .vb-current {display:none}
+.sd[data-compact-battle] .vb-info :is(.vb-current,.vb-recall,.vb-watch) {
+  position:static;min-width:0;max-width:60%;padding:0 10px;border-radius:13px;
+  background:#0a1c30eb;border:var(--ab-line);font-size:12px;white-space:nowrap;overflow:hidden;
+}
+.sd[data-compact-battle] .vb-info .vb-current strong {font-size:14px}
+.sd[data-compact-battle] .vb-info .vb-current small {font-size:9px}
+.sd[data-compact-battle] .vb-info .vb-recall {flex:none}
+.sd[data-compact-battle] .vb-info:has(.vb-recall) .vb-watch {display:none}
+
+@media(max-width:455px) {
+  .sd[data-compact-battle] .vb-list span {display:none}
+  .sd[data-compact-battle] .vb-clock select {width:59px;font-size:11px}
+}
+@media(max-width:370px) {
+  .sd[data-compact-battle] {--battle-edge:max(6px,env(safe-area-inset-left),env(safe-area-inset-right))}
+  .sd[data-compact-battle] .vb-bar {gap:2px}
+  .sd[data-compact-battle] .vb-objective button {grid-template-columns:auto auto;font-size:12px;gap:4px;padding:0 2px}
+  .sd[data-compact-battle] .vb-objective button svg,.sd[data-compact-battle] .vb-target svg:last-child {display:none}
+  .sd[data-compact-battle] .vb-list {padding-inline:6px}
+  .sd[data-compact-battle] .vb-command .vb-target {padding-inline:6px}
+  .sd[data-compact-battle] .vb-target .vb-lock {font-size:12px}
+  .sd[data-compact-battle] .vb-command .vb-order {font-size:11px;gap:4px}
+  .sd[data-compact-battle] .vb-order[data-reloading] b {font-size:12px}
+}
+@media(max-height:600px) and (min-width:540px) {
+  .sd[data-compact-battle] {
+    --battle-width:min(790px,100% - 2 * var(--battle-edge));
+    --battle-top:max(5px,env(safe-area-inset-top));
+    --battle-bottom:max(5px,env(safe-area-inset-bottom));
+    --ab-foot:calc(var(--battle-bottom) + 72px);
+  }
+  .sd[data-compact-battle] .vb-clock time {display:block;padding:0 5px}
+  .sd[data-compact-battle] .vb-objective span {display:block}
+  .sd[data-compact-battle] .vb-command {grid-template-columns:minmax(128px,2.2fr) 44px repeat(4,minmax(0,1fr)) 44px 44px}
+  .sd[data-compact-battle] .vb-command .vb-target {grid-column:auto;margin:0;height:54px}
+  .sd[data-compact-battle] .vb-command :is(.vb-next,.vb-fit,.vb-view) {position:static;height:54px}
+  .sd[data-compact-battle] .vb-command .vb-order {height:54px;font-size:11px}
+  .sd[data-compact-battle] .vb-target .vb-lock {font-size:12px}
+  .sd[data-compact-battle] .vb-target svg:last-child {display:none}
+}
+
+/* Target selection, contact browsing and camera options share one surface.
+   The clock and exit remain usable even on a short landscape screen. */
+.sd[data-compact-battle] .vb .vb-drawer,.sd[data-compact-battle] > .ab-tools,
+.sd[data-compact-battle] .ad-orders[data-open] {
+  position:absolute;z-index:5;inset:auto auto var(--battle-bottom) 50%;translate:-50% 0;
+  display:flex;flex-direction:column;gap:6px;max-height:var(--ab-sheet);
+  width:min(415px,var(--battle-width));background:linear-gradient(140deg,#12273d,#071322 80%);
+  color:#e4f6ff;border:var(--ab-line);border-radius:19px;box-shadow:0 10px 38px #0009;
+  padding:6px 10px 10px;overflow:auto;overscroll-behavior:contain;pointer-events:auto;
+}
+/* Free the same part of the view for every tray. Orders have their own
+   pinned actions, so the weapons do not compete for the bottom edge. */
+.sd[data-compact-battle]:has(.vb-drawer,.ab-tools,.ad-orders[data-open]) {
+  --ab-foot:calc(var(--battle-bottom) + var(--ab-sheet) + 6px);
+}
+.sd[data-compact-battle]:has(.vb-drawer,.ab-tools,.ad-orders[data-open]) :is(.vb-desk,.ad-sector),
+.sd[data-compact-battle]:has(.vb-drawer,.ab-tools) .ad-orders {display:none}
+.sd[data-compact-battle] :is(.ad-orders:not([data-open]),.ad-sector) {top:var(--ab-head)}
+.sd[data-compact-battle] .ad-orders[data-open] {padding:0;gap:0}
+.sd[data-compact-battle] .ao-title {position:sticky;top:0;flex:none;z-index:1}
+.sd[data-compact-battle] .ao-body {flex:none;min-width:0}
+.sd[data-compact-battle] :is(.ao-actions,.ao-groups) {grid-template-columns:repeat(4,1fr)}
+.sd[data-compact-battle] .ao-actions {
+  position:sticky;bottom:0;padding:6px 0;background:#071322;box-shadow:0 -4px 10px #061321aa;
+}
+.sd[data-compact-battle] .ad-orders .ao-follow {flex-basis:44px}
+.sd[data-compact-battle] .ad-orders:has(.ao-prompt) .ao-title {display:none}
+.sd[data-compact-battle] .ad-orders .ao-prompt {flex:none}
+.sd[data-compact-battle] .ab-tools header {position:sticky;top:-6px;z-index:1;background:#102338}
+
+.sd[data-compact-battle] :is(.ab-tools,.vb-drawer) header {
+  display:flex;justify-content:space-between;align-items:center;padding:0 0 0 5px;
+  min-height:44px;font:600 16px var(--font-sans);letter-spacing:-.02em;
+}
+.sd[data-compact-battle] :is(.ab-tools,.vb-drawer) header button {width:44px;background:transparent}
+.sd[data-compact-battle] .vb-drawer .vb-buttons {margin:0;gap:2px;display:grid;grid-template-columns:repeat(5,auto)}
+.sd[data-compact-battle] .vb-drawer .vb-buttons button {padding:2px;min-width:44px;font-size:12px}
+.sd[data-compact-battle] .vb-rows {min-height:0;overflow:auto}
+.sd[data-compact-battle] .vb-rows button {gap:8px;min-height:54px;padding-inline:8px}
+.sd[data-compact-battle] .vb-rows button span:first-of-type {min-width:0;text-overflow:ellipsis;overflow:hidden}
+.sd[data-compact-battle] .vb-rows button[data-side=enemy][aria-pressed=true] {background:#3a2733;color:#ffbeac}
+.sd[data-compact-battle] .vb-rows span:last-child {flex-shrink:0}
+.sd[data-compact-battle] .vb:has(.vb-result) :is(.vb-desk,.vb-event) {display:none}
+/* Let the player watch the squadron return after the fight. */
+.sd[data-compact-battle]:has(.vb-result) {--ab-foot:calc(var(--battle-bottom) + 188px)}
+.sd[data-compact-battle] .vb .vb-result {
+  top:auto;bottom:var(--battle-bottom);transform:translateX(-50%);width:min(380px,var(--battle-width));
+  border-radius:20px;padding:14px;max-height:calc(100% - var(--ab-head) - var(--battle-bottom));overflow:auto;
+}
+.sd[data-compact-battle] .vb-result h2 {margin:3px 0 8px;font-size:23px}
+.sd[data-compact-battle] .vb-result p {color:#b4cadf;font-size:13px;margin:6px 0 10px}
+.sd[data-compact-battle] .vb-result button {flex:1;font-size:13px;border-radius:12px;margin:0}
+.sd[data-compact-battle] .vb-result button:last-child {color:#98f4cd;background:#113738}
+.sd[data-compact-battle] .ab-tools > * {flex:none}
+.ab-tools :is(button,.ink-switch) {
+  display:flex;align-items:center;justify-content:center;gap:5px;border:var(--ab-line);
+  border-radius:11px;background:#102338;color:#d9ebfb;font:550 12px var(--font-sans);padding:0 4px;
+}
+.ab-tools :is(button,select):focus-visible {outline:1px solid var(--cyan)}
+.ab-tools :is(.ab-zoom,.ab-switches,.ab-extras,.ab-cameras,.ab-telemetry) {display:flex;align-items:center;gap:5px}
+.ab-tools .ab-telemetry {
+  font:500 11px/1.35 var(--font-mono);justify-content:space-between;margin:0 3px 4px;color:#b1c9de;white-space:nowrap;
+}
+.ab-telemetry strong {color:var(--ab-mint);min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ab-tools :is(.ab-cameras,.ab-switches,.ab-extras) > * {flex:1}
+.ab-tools .ab-cameras button {flex-direction:column;gap:3px;height:53px;white-space:nowrap}
+.ab-tools button svg {color:var(--cyan)}
+.ab-tools button:is([aria-pressed=true],[aria-expanded=true],[aria-checked=true]) {background:#15444a;border-color:#76ead486;color:#affeef}
+.ab-tools .ab-zoom > button {width:44px;flex:none}
+.sd[data-compact-battle] .ab-tools .ad-ruler {gap:5px;padding:0}
+.sd[data-compact-battle] .ab-tools .ad-reading {width:87px;min-height:44px}
+.sd[data-compact-battle] .ab-tools .ad-reading b {font-size:11px}
+.sd[data-compact-battle] .ab-tools .ad-ruler .ad-advance {min-height:44px;flex-basis:40px;margin-left:0}
+.sd[data-compact-battle] .ab-tools .ad-track {height:44px}
+.ab-tools .vb-tracks {width:100%}
+.ab-tools .vb-tracks b {font:500 11px var(--font-mono);color:var(--cyan)}
+.ab-tools .vb-layer-list {display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
+.ab-tools .vb-layer-list button {min-width:0;text-align:left;padding:6px;justify-content:flex-start}
+.sd .ab-tools .vb-layer-list small {display:block;letter-spacing:0;text-transform:none;font:450 11px/1.2 var(--font-sans);color:#bfcede}
+.ab-tools .ab-switches:has(.vb-layer-list) {display:grid;grid-template-columns:1fr 1fr}
+.ab-tools .ab-switches:has(.vb-layer-list) .vb-layers {grid-column:1/-1}
+.ab-tools .ab-extras button:last-child {color:#ffb19b}
+@media(max-width:415px),(max-height:600px) {
+  .ab-tools .ab-extras svg {display:none}
+}
+@media(max-width:370px) {
+  .sd[data-compact-battle] .vb-drawer .vb-buttons button,.ab-tools button {font-size:11px}
+  .sd[data-compact-battle] .ab-tools .ad-advance {display:none}
+  .ab-tools .ab-telemetry {font-size:10px}
+}
+@media(max-height:600px) and (min-width:540px) {
+  .sd[data-compact-battle]:has(.vb-drawer,.ab-tools,.ad-orders[data-open]) {
+    --ab-foot:var(--battle-bottom);
+    --ab-head:calc(var(--battle-top) + 60px);
+  }
+  .sd[data-compact-battle]:has(.vb-drawer,.ab-tools,.vb-result) {--ab-right:calc(var(--battle-edge) + var(--ab-side))}
+  .sd[data-compact-battle]:has(.vb-result) {--ab-foot:var(--battle-bottom)}
+  .sd[data-compact-battle] .vb .vb-result {left:auto;right:var(--battle-edge);transform:none;width:var(--ab-side)}
+  .sd[data-compact-battle]:has(.ad-orders[data-open]) {--ab-left:calc(var(--battle-edge) + var(--ab-side))}
+  .sd[data-compact-battle] .vb .vb-drawer,.sd[data-compact-battle] > .ab-tools,
+  .sd[data-compact-battle] .ad-orders[data-open] {
+    inset:var(--ab-head) var(--battle-edge) auto auto;
+    translate:none;width:var(--ab-side);max-height:calc(100% - var(--ab-head) - var(--battle-bottom));
+  }
+  .sd[data-compact-battle] .ad-orders[data-open] {left:var(--battle-edge);right:auto}
+  .sd[data-compact-battle]:has(.vb-drawer,.ab-tools,.ad-orders[data-open]) .vb-event {display:none}
+  .sd[data-compact-battle] .vb-event {font-size:10px}
+  .sd[data-compact-battle] .vb-target em {display:none}
+  .sd[data-compact-battle] .vb-drawer .vb-buttons button {font-size:11px}
+  .sd[data-compact-battle] .vb-rows {min-height:70px}
+}

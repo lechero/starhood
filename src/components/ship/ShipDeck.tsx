@@ -186,6 +186,7 @@ import './freight.css';
 import './jobs.css';
 import './free-view.css';
 import './admiral-hud.css';
+import './admiral-battle.css';
 import './smart-transit.css';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
@@ -441,6 +442,18 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     inside() ||
     watching();
   let freeButton: HTMLButtonElement | undefined;
+  function openFreeView() {
+    if (!view) return;
+    setBattlePane(undefined);
+    setPanel(false);
+    setOpen(false);
+    setMenuOpen(false);
+    if (engaged()) {
+      view.map?.stop();
+      encounter.watch(encounter.hud().focus.id);
+    }
+    setFreeView(true);
+  }
   function closeFreeView() {
     if (flown()) releaseControl();
     encounter.watch(undefined);
@@ -498,6 +511,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       spend: (round) => session.expendRound(round === 'Missiles' ? 'missiles' : 'torpedoes'),
     },
   );
+  const [smallScreen, setSmallScreen] = createSignal(false);
+  const [battlePane, setBattlePane] = createSignal<'view' | 'orders'>();
+  const compactBattle = () => props.admiral && smallScreen() && engaged();
+  const showBattleTools = () =>
+    compactBattle() && battlePane() === 'view' && !focused() && !encounter.drawer() && !encounter.hud().result;
+  function closeBattleTools(action: () => void) {
+    setBattlePane(undefined);
+    action();
+  }
   const [ordersOpen, setOrdersOpen] = createSignal(false);
   // The fleet as meshes in the flight scene, from the hull out to the
   // theater: fighting, or under local orders outside a battle.
@@ -620,6 +642,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   function toggleBattle() {
     if (session.ship.state.impact) return;
+    setBattlePane(undefined);
     setSheet(undefined);
     setOrdersOpen(false);
     const tracked = escort();
@@ -636,12 +659,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       setDynamics(false);
       if (!props.admiral && !encounter.enabled()) setTacticalInk(true);
       if (props.admiral && preview()) cancel();
+      // Start a phone engagement with the combatants in frame, even from
+      // a system chart. Keep following a craft the user is already watching.
+      const fitOnEntry = props.admiral && smallScreen() && !encounter.inBattle();
       encounter.show(tracked);
-      // Admiral joins the battle where the camera already is: the same
-      // perspective over the hulls, or the tracks at Aurora's fix on a chart.
-      // A followed craft and a fleet already under orders keep their framing.
-      if (!tracked && !encounter.patrol() && (props.admiral ? !overhead() : mode() !== 'ship'))
-        view?.frameContact(true);
+      const local = !encounter.patrol() && (props.admiral ? !overhead() : mode() !== 'ship');
+      if (!tracked && (fitOnEntry || local)) view?.frameContact(true);
     }
     canvas.focus({ preventScroll: true });
   }
@@ -1956,6 +1979,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         battle: engagement,
         orbitTrack: currentOrbit(),
         mapInset: showInset() ? mapInset : undefined,
+        compactBattle: compactBattle(),
         observer: observer(),
         picked: picked() && fleetKey(picked()!.ship),
         escort: escort(),
@@ -2504,6 +2528,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       updateMarkets();
       if (!carrierClock.active) advanceEquipment(0.25);
     }, 250);
+    const compact = matchMedia('(max-width: 950px), (max-height: 600px)');
+    const updateSize = () => {
+      setSmallScreen(compact.matches);
+      setBattlePane(undefined);
+    };
+    updateSize();
+    compact.addEventListener('change', updateSize);
     if (liveDeck()) setSortieSpeed(1);
     if (
       liveDeck() ||
@@ -2612,6 +2643,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         wake();
         return;
       }
+      if (event.code === 'Escape' && battlePane()) {
+        setBattlePane(undefined);
+        return;
+      }
       if (event.code === 'Escape' && encounter.armed()) {
         encounter.arm();
         return;
@@ -2718,6 +2753,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('pagehide', checkpoint);
       window.removeEventListener('pageshow', wake);
+      compact.removeEventListener('change', updateSize);
       checkpoint();
       window.removeEventListener('keyup', release);
       window.removeEventListener('blur', stopMap);
@@ -3284,6 +3320,17 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       </button>
     </>
   );
+  const trackMenu = () => (
+    <TrackMenu
+      layers={trackInk()}
+      disabled={!tacticalInk()}
+      toggle={(key) => {
+        if (key === 'history') return toggleTracks();
+        setPlotLayers((now) => ({ ...now, [key]: !now[key] }));
+        wake();
+      }}
+    />
+  );
   const zoomControls = () => (
     <>
       <ZoomButton direction="in" zoom={(direction) => view?.zoom(direction)} />
@@ -3327,10 +3374,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       data-submenu={hasDock() ? panel() || undefined : undefined}
       data-observing={!!observer()}
       data-battle={engaged()}
+      data-compact-battle={compactBattle()}
       data-orders={showOrders()}
       data-route-lens={routeLens()}
       aria-label={props.admiral ? 'Admiral flight deck' : props.unified ? 'Vessel flight deck' : 'Ship flight deck'}
       onPointerDown={(event) => {
+        if (battlePane() && !event.target.closest('.ab-tools,.vb-view,.ad-orders')) setBattlePane(undefined);
         if (props.admiral && event.target.closest('.ink-switch')) return;
         // Keep the chart stationary when aiming or giving an order from the bridge.
         if (hasDock() && event.target === canvas && sheet() && !commandSection() && event.button === 0) {
@@ -3409,6 +3458,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       <Show when={engaged() && snapshot()}>
         <VesselBattlePanel
           controls={encounter}
+          compact={compactBattle()}
+          tools={showBattleTools()}
+          toggleTools={() => setBattlePane('view')}
+          fit={() => view?.frameContact(true)}
           tracks={tracks()}
           tactical={tactical()}
           admiral={props.admiral}
@@ -3417,9 +3470,73 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           encounter={encounters[watch()?.zone ?? 'core'].title}
           close={toggleBattle}
         />
+        <Show when={showBattleTools()}>
+          <section class="ab-tools" aria-label="Battle view controls">
+            <header>
+              <strong>Battle view</strong>
+              <button aria-label="Close battle view" onClick={() => setBattlePane(undefined)}>
+                <Glyph name="close" size={18} />
+              </button>
+            </header>
+            <div class="ab-telemetry">
+              <strong>{encounter.hud().focus.name}</strong>
+              <span>
+                {encounter.hud().focus.track
+                  ? encounter.hud().focus.track!.speed.toFixed(2) + ' km/s'
+                  : Math.round(encounter.hud().focus.speed) + ' m/s'}
+              </span>
+              <span>{encounter.hud().focus.load.toFixed(1)} g</span>
+              <span>Heat {Math.round(encounter.hud().focus.heat * 100)}%</span>
+            </div>
+            <div class="ab-cameras">
+              <For each={angles}>
+                {(preset) => (
+                  <button
+                    aria-pressed={perspective() === preset.key ? 'true' : 'false'}
+                    onClick={() => {
+                      if (preset.key === 'top') fitFleet();
+                      else orient(preset.key);
+                      setBattlePane(undefined);
+                    }}
+                  >
+                    <Glyph name={preset.icon} size={17} />
+                    {preset.name}
+                  </button>
+                )}
+              </For>
+            </div>
+            <div class="ab-zoom">
+              <ZoomButton direction="in" zoom={(direction) => view?.zoom(direction)} />
+              <Show when={scale()?.admiral}>{admiralRuler()}</Show>
+              <ZoomButton direction="out" zoom={(direction) => view?.zoom(direction)} />
+            </div>
+            <div class="ab-switches">
+              {overlaySwitches()}
+              {trackMenu()}
+            </div>
+            <div class="ab-extras">
+              <button onClick={() => closeBattleTools(encounter.refocus)}>
+                <Glyph name="camera" size={16} /> Close-up
+              </button>
+              <button onClick={openFreeView}>
+                <Glyph name="cube" size={16} /> Free view
+              </button>
+              <button onClick={() => closeBattleTools(toggleFocus)}>
+                <Glyph name="expand" size={16} /> Focus
+              </button>
+              <button aria-label="Restart battle" onClick={() => closeBattleTools(encounter.restart)}>
+                <Glyph name="reset" size={16} /> Restart
+              </button>
+            </div>
+          </section>
+        </Show>
         <Show when={topMap()}>
           <Show when={encounter.hud().fleet && !encounter.hud().result}>
-            <AdmiralOrders controls={encounter} />
+            <AdmiralOrders
+              controls={encounter}
+              expanded={compactBattle() ? battlePane() === 'orders' : undefined}
+              onExpand={(open) => setBattlePane(open ? 'orders' : undefined)}
+            />
           </Show>
         </Show>
       </Show>
@@ -4058,6 +4175,25 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             )}
           </Show>
           <Show when={hasDock() && !focused()}>
+            <Show
+              when={
+                smallScreen() && !sheet() && !panel() && !showOrders() && !preview() && !observer() &&
+                !spaceLayer() && !inTransit() && !surface() && !inside() && !departure() && !cinematic() &&
+                !inactiveCanvas() && !s().state.impact
+              }
+            >
+              <button
+                class="am-battle"
+                aria-label={encounter.inBattle() ? 'Return to battle' : 'Open battle'}
+                data-active={encounter.inBattle()}
+                onClick={toggleBattle}
+              >
+                <Glyph name="focus" size={19} />
+                <span>
+                  Battle<small>{encounter.inBattle() ? encounter.status() : 'Exercise'}</small>
+                </span>
+              </button>
+            </Show>
             <AdmiralDock
               transit={canTransit() && !docked() ? enterTransit : undefined}
               manage={
@@ -4410,17 +4546,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 class="sd-free-button"
                 aria-label="Free view"
                 title={engaged() ? 'Free view · Follow any ship or fighter' : 'Free view · Orbit, pan and inspect the ship'}
-                onClick={() => {
-                  if (!view) return;
-                  setPanel(false);
-                  setOpen(false);
-                  setMenuOpen(false);
-                  if (engaged()) {
-                    view.map?.stop();
-                    encounter.watch(encounter.hud().focus.id);
-                  }
-                  setFreeView(true);
-                }}
+                onClick={openFreeView}
               >
                 <Glyph name="cube" size={18} /> <span>Free view</span>
               </button>
@@ -4890,15 +5016,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                     </button>
                   }
                 >
-                  <TrackMenu
-                    layers={trackInk()}
-                    disabled={!tacticalInk()}
-                    toggle={(key) => {
-                      if (key === 'history') return toggleTracks();
-                      setPlotLayers((now) => ({ ...now, [key]: !now[key] }));
-                      wake();
-                    }}
-                  />
+                  {trackMenu()}
                 </Show>
               </Show>
               <div class="sd-perspectives" role="group" aria-label="Camera perspective">
