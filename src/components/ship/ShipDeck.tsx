@@ -968,6 +968,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     hasDock() && transfer() && !!snapshot()?.destination && !observer() && !escort() &&
     !departure() && !encounter.sharedClock();
   const inTransit = () => !!transit() && canTransit();
+  // Admiral opens close up without navigation tracks, and her open space
+  // plots no worlds. Under way she still shows the port she is bound for.
+  const boundForPort = () => !!props.admiral && !planning() && !!snapshot()?.destination;
   const routeLens = () => navigating() && transfer() && !!vesselTarget();
   const inspecting = () => navigating() && !routeLens() && rendezvous() && !!snapshot()?.planning;
   const radial = createMemo(() => snapshot()?.destination?.radial ?? 0);
@@ -3412,18 +3415,17 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         </Show>
         <button
           ref={(el) => (beacon = el)}
-          tabindex={overhead() ? -1 : 0}
-          aria-hidden={overhead() ? 'true' : undefined}
+          tabindex={navigating() || solar() ? -1 : 0}
+          aria-hidden={navigating() || solar() ? 'true' : undefined}
           class="sd-beacon"
           hidden={
             !snapshot() ||
             !!observer() ||
             engaged() ||
-            tactical() ||
             courseView() ||
             routeLens() ||
             speedView() ||
-            !navigationInk() ||
+            (!boundForPort() && (tactical() || !navigationInk())) ||
             !layers[closeMode()].destination ||
             !s().course ||
             (!planning() && (phase() === 'arrived' || (s().destination?.range ?? Infinity) < 10))

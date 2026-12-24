@@ -2477,7 +2477,9 @@ export function shipView(
         .transformDirection(camera.matrixWorldInverse);
       const dx = shiftX + (v.x * focal) / Math.max(1e-6, -v.z),
         dy = shiftY - (v.y * focal) / Math.max(1e-6, -v.z);
-      const edge = Math.max(Math.abs(dx) / (fw * 0.38), Math.abs(dy) / (fh * 0.32), 1);
+      // Admiral's zoom rail runs down the right edge. Turn back before it.
+      const side = admiral && dx > 0 ? Math.min(fw * 0.38, fw / 2 - 130) : fw * 0.38;
+      const edge = Math.max(Math.abs(dx) / side, Math.abs(dy) / (fh * 0.32), 1);
       const px = fw / 2 + dx / edge,
         py = fh / 2 + dy / edge;
       beacon.style.left = Math.max(58, Math.min(fw - 58, px)) + 'px';

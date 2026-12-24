@@ -109,7 +109,7 @@ export class NavigationChart {
       this.earthGlobe = createGlobe(this.earth, 240);
       this.draw();
     };
-    this.earth.src = '/bluemarble-2048.png';
+    this.earth.src = '/bluemarble-2048.webp';
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas);
     const opts = { signal: this.abort.signal };
