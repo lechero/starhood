@@ -5,7 +5,8 @@ import { For, Show, createSignal } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { Wing } from '~/lib/flight/aurora/grid';
 import { VesselBattle, battleLimit, battleSubject, isRound, rangeTo, type Order, type Unit } from '~/engine/vessel-battle';
-import { BattleField } from '~/engine/battle-field';
+import { AdmiralOrbit } from '~/engine/admiral-orbit';
+import type { BattleField } from '~/engine/battle-field';
 import { heatReach, type TrackLayers, type TrackSource } from '~/engine/battle-tracks';
 import { canCommand, type Formation, type Instruction } from '~/engine/fleet-orders';
 import { spotName } from '~/engine/aurora/squadrons';
@@ -95,6 +96,8 @@ function readings(game: VesselBattle, selection: number) {
       // Range at which this plume alone still gives a track.
       seen: heatReach(focus.kind, focus.length, heat),
       source: sources[track?.source ?? (focus.friendly ? 'Link' : 'Radar')],
+      track: game.orbit?.track(focus, game.origin),
+      flagship: focus === game.flag,
     },
     contacts: game.units.map((u) => ({
       id: u.id,
@@ -128,9 +131,7 @@ export function createBattleControls(
   },
 ) {
   let game: VesselBattle | undefined;
-  let deepSpace = false;
   const [armed, arm] = createSignal<'Move' | 'Attack'>();
-  const [localBody, setLocalBody] = createSignal<string>();
   let selected = 0,
     published = 0;
   const [enabled, enable] = createSignal(false);
@@ -197,10 +198,9 @@ export function createBattleControls(
   }
   function start(keepInventory = false) {
     const local = field?.();
-    setLocalBody(local?.primary?.name);
     arm(undefined);
-    const previous = keepInventory ? game?.deck : undefined;
-    game = new VesselBattle(wing(), deepSpace ? new BattleField() : local, !!local);
+    const previous = keepInventory || local instanceof AdmiralOrbit ? game?.deck : undefined;
+    game = new VesselBattle(wing(), local, !!local);
     if (previous && game.deck) game.deck.restore(previous);
     const kit = magazine?.kit();
     if (kit) {
@@ -273,9 +273,8 @@ export function createBattleControls(
     open(undefined);
     wake();
   }
-  function restart(switchField = false) {
+  function restart() {
     if (game?.deck?.active.length && !globalThis.confirm('Restart the exercise and reset all deployed craft?')) return;
-    if (switchField) deepSpace = !deepSpace;
     start();
     game?.engage();
     publish();
@@ -333,6 +332,7 @@ export function createBattleControls(
     enabled,
     deploy,
     refuelDeck() {
+      if (!game) start(true);
       game?.deck?.refuel();
       publish();
     },
@@ -348,7 +348,6 @@ export function createBattleControls(
     game: () => game,
     watch,
     watched,
-    localBody,
     armed,
     arm: (value?: 'Move' | 'Attack') => {
       arm(value);
@@ -390,7 +389,6 @@ export function createBattleControls(
       hide();
       run(false);
       game = undefined;
-      deepSpace = false;
       setData(undefined);
     },
   };
@@ -703,8 +701,10 @@ export function VesselBattlePanel(props: {
           </button>
           <div class="vb-readout">
             <span>
-              <small>Speed</small>
-              {hud().focus.speed.toFixed(0)} m/s
+              <small>{hud().focus.track?.frame ?? 'Speed'}</small>
+              {hud().focus.track
+                ? hud().focus.track!.speed.toFixed(3) + ' km/s'
+                : hud().focus.speed.toFixed(0) + ' m/s'}
             </span>
             <span>
               <small>Thrust</small>

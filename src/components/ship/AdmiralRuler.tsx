@@ -1,11 +1,30 @@
-import { For, createMemo, createSignal } from 'solid-js';
-import { admiralPosition, admiralTick, type AdmiralScale } from '~/engine/admiral-zoom';
+import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import {
+  admiralPosition,
+  admiralTick,
+  fitLabels,
+  nextSmartFit,
+  smartBand,
+  type AdmiralScale,
+  type SmartFit,
+} from '~/engine/admiral-zoom';
 import { Glyph } from '~/components/ui/icons';
 import './admiral-ruler.css';
+
+const views = {
+  Ship: { icon: 'ship', zone: 'ship', title: 'Follow the selected ship' },
+  Fleet: { icon: 'fleet', zone: 'tactical', title: 'Frame the formation or engagement' },
+  Orbit: { icon: 'orbit', zone: 'navigation', title: 'Show the station ring or local system' },
+  Route: { icon: 'route', zone: 'route', title: 'Fit departure and arrival' },
+  Sol: { icon: 'stars', zone: 'solar', title: 'See the whole solar system' },
+} as const;
 
 export function AdmiralRuler(props: {
   scale: AdmiralScale;
   vertical?: boolean;
+  canRoute: boolean;
+  route: boolean;
+  frame: (view: SmartFit) => void;
   fit: () => void;
   next?: string;
   seek: (position: number) => void;
@@ -26,58 +45,108 @@ export function AdmiralRuler(props: {
     }
     return counts;
   });
-  const max = () => scale().levels.at(-1)!.tick;
-  const tick = () => admiralTick(scale());
+  const axis = () => (props.vertical ? 'log' : 'tick');
+  const max = () => scale().levels.at(-1)![axis()];
+  const tick = () => admiralTick(scale(), axis());
+  let track!: HTMLDivElement;
+  const [height, setHeight] = createSignal(220);
+  onSettled(() => {
+    const observer = new ResizeObserver(([entry]) => setHeight(entry.contentRect.height));
+    observer.observe(track);
+    return () => observer.disconnect();
+  });
+  const fits = createMemo(() => scale().fits.filter((fit) => fit.name !== 'Route' || props.canRoute));
+  const labels = createMemo(() => fitLabels(fits(), height()));
   const index = () => scale().position;
   const level = () => scale().current;
-  const reading = () => level().name + ' · ' + level().range;
+  const active = () => smartBand(scale(), props.route);
+  const fitted = () => fits().find((fit) => fit.name === active() && Math.abs(fit.position - index()) < 1e-6);
+  const nextView = () => nextSmartFit(fits(), index(), props.route);
+  const advance = () => 'Smart zoom · ' + (props.vertical ? nextView().name : props.next);
+  const name = () => (props.vertical ? active() : level().name);
+  const selection = () => {
+    const fit = props.vertical && fitted();
+    if (fit) return fit.name;
+    return !props.route && level() === scale().levels[index()] ? String(index()) : '';
+  };
+  const reading = () => name() + ' · ' + level().range;
   const percent = (n: number) => (100 * n) / max() + '%';
   return (
-    <div class="sd-ruler ad-ruler" data-zone={level().zone}>
+    <div class="sd-ruler ad-ruler" data-zone={props.route ? 'route' : level().zone}>
       <div class="ad-presets">
         <label class="ad-reading" title="Choose a zoom level">
-          <b>{level().name}</b>
+          <b>{name()}</b>
           <em>{level().range}</em>
           <Glyph name="down" size={13} />
           <select
             aria-label="Zoom level"
-            value={level() === scale().levels[index()] ? String(index()) : ''}
-            onChange={(event) => props.seek(Number(event.currentTarget.value))}
+            value={selection()}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              const fit = fits().find((item) => item.name === value);
+              if (fit) props.frame(fit);
+              else props.seek(Number(value));
+            }}
           >
             <option value="" disabled hidden>
-              {level().name} · {level().range}
+              {reading()}
             </option>
-            <For each={scale().levels} keyed={false}>
-              {(item, i) => (
-                <option value={String(i)}>
-                  {item().name} · {item().range}
-                </option>
-              )}
-            </For>
+            <Show when={props.vertical}>
+              <optgroup label="Smart zoom">
+                <For each={fits()} keyed={false}>
+                  {(fit) => (
+                    <option value={fit().name}>
+                      {fit().name} · {fit().range}
+                    </option>
+                  )}
+                </For>
+              </optgroup>
+            </Show>
+            <optgroup label="Detailed ranges">
+              <For each={scale().levels} keyed={false}>
+                {(item, i) => (
+                  <option value={String(i)}>
+                    {item().name} · {item().range}
+                  </option>
+                )}
+              </For>
+            </optgroup>
           </select>
         </label>
         <button
           class="ad-advance"
-          aria-label={'Smart zoom · ' + props.next}
-          title={'Smart zoom · ' + props.next}
-          onClick={() => props.fit()}
+          aria-label={advance()}
+          title={advance()}
+          onClick={() => (props.vertical ? props.frame(nextView()) : props.fit())}
         >
           <Glyph name="forward" size={16} />
         </button>
       </div>
-      <div class="ad-track">
+      <div class="ad-track" ref={(el) => (track = el)}>
         <div
           class="ad-ticks"
           aria-hidden="true"
           data-reading={props.vertical ? reading() : undefined}
-          style={{ '--progress': percent(tick()), '--tick': percent(1) }}
+          style={{ '--progress': percent(tick()), '--tick': percent(props.vertical ? Math.LN2 / 2 : 1) }}
         >
+          <Show when={props.vertical}>
+            <For each={fits()} keyed={false}>
+              {(fit) => (
+                <i
+                  class="ad-fit"
+                  data-zone={views[fit().name].zone}
+                  data-current={fit().name === fitted()?.name}
+                  style={{ 'inset-inline-start': percent(fit().log) }}
+                />
+              )}
+            </For>
+          </Show>
           <For each={scale().levels} keyed={false}>
             {(item, i) => (
               <i
                 data-zone={item().zone}
                 data-current={i === index()}
-                style={{ 'inset-inline-start': percent(item().tick) }}
+                style={{ 'inset-inline-start': percent(item()[axis()]) }}
               />
             )}
           </For>
@@ -106,25 +175,64 @@ export function AdmiralRuler(props: {
           }}
           onInput={(event) => {
             const value = event.currentTarget.valueAsNumber;
-            // Keep a narrow snap area so all named marks remain pickable.
+            if (props.vertical) return props.seek(admiralPosition(scale().levels, value, 'log'));
+            // The compact battle ruler keeps its snap targets.
             const preset = scale().levels.findIndex((level) => Math.abs(level.tick - value) < 0.4);
             props.seek(preset < 0 ? admiralPosition(scale().levels, value) : preset);
           }}
         />
-        <div class="ad-captions" aria-hidden="true">
-          <b data-zone="ship" style={{ flex: bands().ship }}>
-            Ship
-          </b>
-          <b data-zone="tactical" style={{ flex: bands().tactical }}>
-            Tac
-          </b>
-          <b data-zone="navigation" style={{ flex: bands().navigation }} hidden={!bands().navigation}>
-            Nav
-          </b>
-          <b data-zone="solar" style={{ flex: bands().solar }}>
-            Sol
-          </b>
-        </div>
+        <Show
+          when={props.vertical}
+          fallback={
+            <div class="ad-captions" aria-hidden="true">
+              <b data-zone="ship" style={{ flex: bands().ship }}>
+                Ship
+              </b>
+              <b data-zone="tactical" style={{ flex: bands().tactical }}>
+                Tac
+              </b>
+              <b data-zone="navigation" style={{ flex: bands().navigation }} hidden={!bands().navigation}>
+                Nav
+              </b>
+              <b data-zone="solar" style={{ flex: bands().solar }}>
+                Sol
+              </b>
+            </div>
+          }
+        >
+          <div class="ad-views" role="group" aria-label="Smart zoom">
+            <svg class="ad-guides" width="18" aria-hidden="true">
+              <For each={fits()} keyed={false}>
+                {(fit, i) => (
+                  <line
+                    data-zone={views[fit().name].zone}
+                    x1="0"
+                    x2="16"
+                    y1={labels()[i].center}
+                    y2={labels()[i].mark}
+                  />
+                )}
+              </For>
+            </svg>
+            <For each={fits()} keyed={false}>
+              {(fit, i) => (
+                <button
+                  title={views[fit().name].title + ' · ' + fit().range}
+                  aria-label={'Zoom to ' + fit().name}
+                  aria-pressed={fitted()?.name === fit().name ? 'true' : 'false'}
+                  data-zone={views[fit().name].zone}
+                  style={{ top: labels()[i].center + 'px', height: labels()[i].gap + 'px' }}
+                  onClick={() => props.frame(fit())}
+                >
+                  <span>
+                    {fit().name}
+                    <Glyph name={views[fit().name].icon} size={15} />
+                  </span>
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
       </div>
     </div>
   );

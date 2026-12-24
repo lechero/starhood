@@ -12,9 +12,22 @@ export type LocalLens = { nearKm: number; edge: number; close: number };
 
 export const sceneUnitsPerMetre = 1 / (360 * metresPerUnit);
 export const formationBlend = (km: number) => ramp(km, 32, 96);
-// Admiral flies the same scene out to the theater edge, where a capital
-// hull is about a pixel long. Only a range shortcut reaches the dial.
+// The Admiral camera keeps the same metre frame out to the theater edge.
+// Only a range shortcut reaches the dial.
 export const theaterBlend = (km: number) => ramp(km, ADMIRAL_THEATER, 3 * ADMIRAL_THEATER);
+
+// Minimum length in CSS pixels. Magnify the hull independently of the
+// camera so contacts, station geometry and range rings keep receding.
+export function admiralHullSize(span: number) {
+  return Math.max(56, Math.min(84, span * 0.14));
+}
+
+export function hullMagnification(pixels: number, minimum: number) {
+  if (pixels <= 0 || pixels >= minimum * 1.25) return 1;
+  // Match the slopes of true size and the chart silhouette at each end.
+  const t = Math.max(0, (pixels / minimum - 0.75) * 2);
+  return (minimum * (1 + t * t * 0.25)) / pixels;
+}
 
 // The first Tactical stop touches the edge of the Ship lens, even with
 // a large dock in frame. Ease into true slant range over the first stops.
@@ -198,8 +211,7 @@ export function vesselFraming() {
     if (options.locked && options.chartDistance && !battle) {
       // A physical hull would otherwise shrink to a pixel before growing
       // back to its chart silhouette. Stop the dolly at the readable size.
-      // The flagship may instead keep true scale: range rings and a marker
-      // carry it once the hull is a few pixels long.
+      // The flagship keeps true camera scale. Its hull alone is magnified.
       distance = mixScale(
         options.trueScale ? distance : Math.min(distance, options.chartDistance),
         options.chartDistance,

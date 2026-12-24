@@ -3,10 +3,16 @@ import type { JSX } from '@solidjs/web';
 import { Glyph } from '~/components/ui/icons';
 import type { DeckStatus } from '~/engine/ship-ports';
 import { vesselFlight } from '~/engine/vessel-flight';
-import { speedReading } from '~/engine/ship-speed';
+import { speedReading, velocityAngles } from '~/engine/ship-speed';
 
 export function VesselInstruments(props: {
   status: DeckStatus;
+  contact?: {
+    name: string;
+    dv: number;
+    load: number;
+    track?: Pick<ReturnType<typeof vesselFlight>, 'velocity' | 'speed' | 'frame'>;
+  };
   admiral?: boolean;
   tracks: boolean;
   toggle: () => void;
@@ -16,9 +22,20 @@ export function VesselInstruments(props: {
   range: string;
   docking: boolean;
 }) {
-  const flight = createMemo(() => vesselFlight(props.status));
+  const flight = createMemo(() => {
+    const contact = props.contact;
+    if (!contact?.track) return vesselFlight(props.status);
+    const { track } = velocityAngles(contact.track.velocity);
+    return {
+      ...contact.track,
+      bearing: track === null ? null : (Math.round((track * 180) / Math.PI) + 360) % 360,
+      tank: contact.dv / 1000,
+      used: 0,
+      left: 0,
+    };
+  });
   const speed = createMemo(() => speedReading(flight().speed));
-  const leg = () => props.status.course;
+  const leg = () => (props.contact ? null : props.status.course);
   return (
     <div class="vs-data" role="group" aria-label="Flight instruments">
       <button
@@ -44,11 +61,18 @@ export function VesselInstruments(props: {
       </button>
       <button
         onClick={() => props.deltaV()}
-        title={'Engine Δv used ' + flight().used.toFixed(2) + ' km/s · Available ' + flight().tank.toFixed(2) + ' km/s'}
+        title={
+          props.contact
+            ? props.contact.name + ' · ' + Math.round(props.contact.dv) + ' m/s remaining'
+            : 'Engine Δv used ' + flight().used.toFixed(2) + ' km/s · Available ' + flight().tank.toFixed(2) + ' km/s'
+        }
       >
-        <small>{leg() ? 'Trip Δv left' : 'Tank Δv'}</small>
+        <small>{props.contact ? props.contact.name + ' Δv' : leg() ? 'Trip Δv left' : 'Tank Δv'}</small>
         <span>
-          {(leg() ? flight().left : flight().tank).toFixed(2)} <em>km/s</em>
+          {props.contact
+            ? Math.round(props.contact.dv)
+            : (leg() ? flight().left : flight().tank).toFixed(props.status.freeFlight ? 3 : 2)}{' '}
+          <em>{props.contact ? 'm/s' : 'km/s'}</em>
         </span>
         <Show when={leg()}>
           {(c) => <i style={{ width: 100 * Math.min(1, flight().left / Math.max(0.000001, c().deltaV)) + '%' }} />}
@@ -60,13 +84,15 @@ export function VesselInstruments(props: {
         title={props.docking ? 'Inspect arrival docking' : 'Fit course in Navigation'}
       >
         <small>
-          {props.admiral && leg()
-            ? props.docking
-              ? 'Arrival dock'
-              : 'Fit course'
-            : (props.status.destination?.port.name ?? 'Range')}
+          {props.contact
+            ? 'Thrust'
+            : props.admiral && leg()
+              ? props.docking
+                ? 'Arrival dock'
+                : 'Fit course'
+              : (props.status.destination?.port.name ?? 'Range')}
         </small>
-        <span>{leg() ? props.range : '—'}</span>
+        <span>{props.contact ? props.contact.load.toFixed(2) + ' g' : leg() ? props.range : '—'}</span>
       </button>
     </div>
   );

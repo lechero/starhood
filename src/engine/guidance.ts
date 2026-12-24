@@ -386,6 +386,9 @@ export class Navigation {
       previewPlaying: this.previewPlaying,
       now,
       fleetTime: this.sim.state.elapsed,
+      freeFlight: preview
+        ? undefined
+        : this.sim.freeFlight && { ...this.sim.freeFlight, pose: attitude.orientation.clone() },
       appending: this.appending,
       plannedRefuel: this.stop?.refuel ?? false,
       route:

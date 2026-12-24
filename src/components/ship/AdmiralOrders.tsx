@@ -372,7 +372,7 @@ export function AdmiralOrders(props: {
           <Show when={!actions().armed()}>
             <p class="ao-tip">
               {patrol()
-                ? 'Right-click to move. Drag in Top down to select a group.'
+                ? 'Right-click to move. Burns change your orbit. Coast to cut thrust.'
                 : 'Drag to select. Shift-click to toggle. Right-click to move or attack.'}
             </p>
           </Show>
@@ -388,24 +388,19 @@ export function AdmiralOrders(props: {
             <Glyph name="down" size={12} />
           </button>
           <Show when={details()}>
-            <Show when={field().gravity} fallback={<p>Inertial flight. No local gravity.</p>}>
+            <Show when={field().gravity} fallback={<p>Deep space · Coasting under system gravity.</p>}>
               <p>
                 {Math.round(field().altitude).toLocaleString('en-US')} km altitude · {field().speed.toFixed(2)} km/s{' '}
                 {field().period ? ' · ' + (field().period / 3600).toFixed(2) + ' h orbit' : ''}
               </p>
-              <p>Shared free fall. Only the difference in gravity changes relative motion.</p>
-            </Show>
-            <Show when={!patrol() && actions().localBody()}>
-              <button class="ao-restart" onClick={() => actions().restart(true)}>
-                Restart in {field().gravity ? 'open space' : actions().localBody() + ' orbit'}
-              </button>
+              <p>{selected().length === 1 ? selected()[0].name : 'Aurora'} · Burns change the orbit and spend Δv.</p>
             </Show>
           </Show>
           <Show when={patrol()}>
             <button
               class="ao-end"
               disabled={!!actions().hud().deployed}
-              title="End local maneuvers and return to voyage time"
+              title="Return to voyage time and coast from the current orbit"
               onClick={() => props.standDown?.()}
             >
               {actions().hud().deployed ? 'Recover craft to stand down' : 'Stand down'}

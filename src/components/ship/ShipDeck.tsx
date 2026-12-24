@@ -4,8 +4,9 @@ import { FreeView } from './FreeView';
 import { For, Show, createMemo, createSignal, createStore, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
+import { AdmiralOrbit } from '~/engine/admiral-orbit';
 import { localField } from '~/engine/battle-field';
-import { ADMIRAL_FORMATION, chartCloseup } from '~/engine/admiral-zoom';
+import { ADMIRAL_FORMATION, chartCloseup, type SmartFit } from '~/engine/admiral-zoom';
 import { AdmiralDock, type AdmiralSheet } from './AdmiralDock';
 import { AdmiralRuler } from './AdmiralRuler';
 import { away, onDeck, podKg, durationOf, type Freight, type TradeRoute } from '~/lib/flight/ship-freight';
@@ -80,7 +81,7 @@ import type { shipView, ShipPerspective } from '~/engine/ship-view';
 import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { formatDistance, formatJd } from '~/lib/astro/format';
 import { DRIVE_SETTINGS } from '~/lib/flight/controls';
-import { burnDeltaV, TANK_CAPACITY } from '~/lib/flight/fuel';
+import { availableDeltaV, burnDeltaV, TANK_CAPACITY } from '~/lib/flight/fuel';
 import type { Course } from '~/lib/flight/navigation';
 import { routePlayhead } from '~/lib/flight/playback';
 import { destinations, passagesInReach } from '~/lib/flight/reach';
@@ -107,7 +108,7 @@ import { Sortie } from '~/engine/aurora/live-sortie';
 import { musterRoll } from '~/engine/aurora/squadrons';
 import { pilotReserve, type Stick } from '~/engine/aurora/helm';
 import { LiveDeck } from './LiveDeck';
-import { reelSeconds, timeCompression } from '~/engine/aurora/flight-physics';
+import { craftDrive, reelSeconds, timeCompression } from '~/engine/aurora/flight-physics';
 import type { Shot } from '~/engine/aurora/flight-camera';
 import type { OrbitInput } from '~/engine/camera';
 import { training, drillDuration, type Exercise } from '~/engine/aurora/exercise';
@@ -289,13 +290,24 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   function followFleet(ship: Capital, close = false) {
     if (sheet() === 'course') setSheet(undefined);
+    const live =
+      props.admiral &&
+      encounter.enabled() &&
+      ship.hull === 'vigil' &&
+      encounter.game()?.units.find((u) => u.model === 'vigil' && u.friendly);
+    if (live) {
+      setFollowingShip(undefined);
+      setPanel(false);
+      encounter.focus(live.id, false, close ? 'close' : 'follow');
+      return;
+    }
     setEscort(undefined);
     setOpen(false);
     setDetailsOpen(false);
     setFacility(undefined);
     setFolded(true);
     setDynamics(false);
-    setHost(ship.id);
+    setHost(ship.hull === 'vigil' ? (snapshot()?.escortHost ?? ship.id) : ship.id);
     aimAtContact(close);
     setFollowingShip(ship);
     canvas.focus({ preventScroll: true });
@@ -321,6 +333,18 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       aimAtContact(close);
     }
     canvas.focus({ preventScroll: true });
+  }
+  const canFrameRoute = () => !!canTransit() && !docked();
+  function frameView(target: SmartFit) {
+    view?.map?.follow();
+    if (target.name === 'Route') {
+      if (canFrameRoute()) camera('course');
+      return;
+    }
+    setPanel(false);
+    setVesselTarget(undefined);
+    setRendezvous(false);
+    view?.zoomStop(target.position, false);
   }
   function smartZoom() {
     const fit = scale()?.nextFit;
@@ -418,7 +442,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     (wide) => view?.frameContact(wide),
     () => plant().wing,
     () => aimAtContact(false),
-    () => (props.admiral ? localField(current, session.ship.gravity) : undefined),
+    () => (props.admiral ? new AdmiralOrbit(current, session.ship) : undefined),
     (craft) => {
       if (!props.admiral) return;
       if (inYard() || departure() || preview()) return 'Clear the hangar and finish manoeuvres before launching.';
@@ -461,7 +485,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const status = snapshot();
     if (!liveDeck() || !status || !tracks()) return;
     const contact = observer();
-    if (!contact && encounter.enabled()) return encounter.hud()?.orbit;
+    if (status.preview) return orbitTrack(localField(status, session.ship.gravity));
+    if (!contact && encounter.enabled() && encounter.sharedClock()) return encounter.hud()?.orbit;
     if (!contact && encounter.sharedClock()) {
       const game = encounter.game();
       if (game?.field)
@@ -507,6 +532,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     );
   }
   function toggleOrders() {
+    if (session.ship.state.impact) return;
     setSheet(undefined);
     if (showOrders()) {
       encounter.arm();
@@ -539,6 +565,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     refresh();
   }
   function toggleBattle() {
+    if (session.ship.state.impact) return;
     setSheet(undefined);
     setOrdersOpen(false);
     const tracked = escort();
@@ -734,7 +761,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const canLaunch = () => !preview() && !departure() && atBerth(s().phase);
   const dockAt = (port: Port) => assignedDock(port, s().docks);
   const inYard = () => !!s().berth && enclosed(dockAt(s().berth!));
-  const canFly = () => canLaunch() && !inYard();
+  const canFly = () =>
+    (canLaunch() || (!!props.admiral && !!s().freeFlight && !s().state.impact && !preview() && !departure())) &&
+    !inYard();
   const destinationPort = () => {
     const target = s().destination?.port;
     if (target && (!s().berth || facilityKey(target) !== facilityKey(s().berth!))) return target;
@@ -996,6 +1025,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   const planning = () => s().planning && !preview();
   const docked = () => !s().planning && s().phase === 'arrived';
+  const free = () => !s().planning && !!s().freeFlight;
+  const flightPath = createMemo(() => {
+    const status = snapshot();
+    if (!status?.freeFlight || status.planning) return;
+    const field = localField(status, session.ship.gravity);
+    return { ...field.reading, orbit: orbitTrack(field) };
+  });
   const parked = () => !s().planning && s().phase === 'parked';
   const tactical = () => mode() === 'tactical' && !fallback();
   const navigating = () => mode() === 'navigation' && !fallback();
@@ -1173,9 +1209,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     dead = false;
   let current: DeckStatus;
   let atMs = 0;
+  let fleetSave = 0;
   let updated = false;
   const trim = () => Math.hypot(s().motion.yawTorque, s().motion.pitchTorque) > 0.005;
   const phaseLabel = () => {
+    if (free()) return s().state.impact ? 'Impact' : s().burn > 0 ? 'Under thrust' : 'Coasting';
     if (s().motion.jets) return phase() === 'accelerating' ? 'Undocking' : 'Docking';
     // She docks at a berth. Off a ship or a named station she holds station.
     const held = phase() === 'arrived' && s().course?.intercept ? s().course!.passage : undefined;
@@ -1229,7 +1267,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     // The deck's grid carries the loads of the moment. Its reading of the
     // fabrication circuit is the one the bays work by.
     session.baysLive = grid().rows.fab.online;
-    current = session.snapshot();
+    current = session.snapshot(props.admiral);
     if (carrierClock.active && !preview()) {
       current = { ...current, paused: !encounter.running(), rate: encounter.speed(), effectiveRate: encounter.speed() };
     }
@@ -1489,7 +1527,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       }
       if (next === 'course') {
         setSheet(undefined);
-        setNavigationInk(true);
+        // The default already draws the chart. Don't pin the overlay on
+        // the close-up camera just because the pilot inspected a transfer.
+        if (navigationSetting() === false) setNavigationInk(true);
         if (!navigating()) camera('navigation');
         setOpen(false);
         setDetailsOpen(false);
@@ -1569,7 +1609,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       carrierClock.step(session, elapsed);
       advanceEquipment(elapsed);
       if (!game!.operating) carrierClock.release(session);
+      if (session.ship.state.impact) {
+        encounter.reset();
+        setOrdersOpen(false);
+      }
       atMs = Date.now();
+      if (elapsed && (atMs >= fleetSave || (!!current.course && !session.ship.course) || !game!.operating)) {
+        store.write(session, atMs);
+        fleetSave = atMs + 2000;
+      }
       if (elapsed || updated || current.paused === encounter.running() || current.rate !== encounter.speed()) publish();
     } else if (updated || current.previewPlaying || !current.paused) {
       // Only camera easing and previews use frame time. A suspended tab
@@ -2383,13 +2431,50 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     };
   });
 
+  const focusedUnit = () =>
+    props.admiral && encounter.enabled() && encounter.sharedClock() && !encounter.hud().focus.flagship && !s().planning
+      ? encounter.hud().focus
+      : undefined;
+  const instrumentState = createMemo(() => {
+    const status = snapshot();
+    if (!status || !instrument()) return status;
+    const unit = focusedUnit();
+    if (!unit?.track) return status;
+    const { state, reference, acceleration } = unit.track;
+    return {
+      ...status,
+      state,
+      reference,
+      burn: unit.load,
+      phase: 'coasting' as const,
+      motion: { ...status.motion, acceleration },
+      freeFlight: undefined,
+      course: null,
+      local: null,
+      departure: null,
+      destination: null,
+    };
+  });
+  const instrumentFrame = () => referenceFrame(instrumentState()!, reference());
   const speedInstrument = () => (
     <SpeedView
       initialMode={instrument()}
-      status={s()}
+      status={instrumentState()!}
+      live={
+        focusedUnit()
+          ? { name: focusedUnit()!.name, remaining: focusedUnit()!.dv / 1000, orbit: encounter.hud().orbit }
+          : free()
+            ? {
+                name: 'Aurora',
+                remaining: availableDeltaV(s().fuel),
+                orbit: flightPath()?.orbit,
+                spent: availableDeltaV(s().freeFlight!.startFuel) - availableDeltaV(s().fuel),
+              }
+            : undefined
+      }
       epoch={session.ship.epoch}
-      reference={speedReference()}
-      automatic={!reference() || reference() === 'auto' || reference() !== speedReference()}
+      reference={instrumentFrame()}
+      automatic={!reference() || reference() === 'auto' || reference() !== instrumentFrame()}
       select={(id) => {
         setReference(id);
         wake();
@@ -2818,6 +2903,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <button
             class="ad-fleet"
             aria-label="Fleet orders"
+            disabled={!!s().state.impact}
             aria-pressed={showOrders() ? 'true' : 'false'}
             title="Command the local fleet"
             onClick={toggleOrders}
@@ -2829,6 +2915,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           class="vb-open"
           aria-pressed={engaged() ? 'true' : 'false'}
           aria-label="Battle"
+          disabled={!!s().state.impact}
           title={
             engaged()
               ? 'Hide battle'
@@ -2896,6 +2983,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     <AdmiralRuler
       scale={scale()!.admiral!}
       vertical={hasDock()}
+      canRoute={canFrameRoute()}
+      route={routeLens()}
+      frame={frameView}
       fit={smartZoom}
       next={scale()?.nextFit?.name}
       seek={(position) => view?.zoomStop(position)}
@@ -4101,13 +4191,22 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                       <Show
                         when={
                           props.admiral &&
+                          canLaunch() &&
                           !encounter.sharedClock() &&
-                          ((flights().eagles.ready ?? 4) + (flights().eagles.lost?.length ?? 0) <
-                            (flights().eagles.wing?.aboard.length ?? 4) ||
+                          (s().deckReserves?.some(
+                            (v, i, slots) => v < craftDrive[i < slots.length - 2 ? 'eagles' : 'petrels'].deltaV,
+                          ) ||
+                            (flights().eagles.ready ?? 4) + (flights().eagles.lost?.length ?? 0) <
+                              (flights().eagles.wing?.aboard.length ?? 4) ||
                             (flights().petrels.ready ?? 2) < 2)
                         }
                       >
-                        <button onClick={encounter.refuelDeck}>
+                        <button
+                          onClick={() => {
+                            encounter.refuelDeck();
+                            refresh();
+                          }}
+                        >
                           <Glyph name="reset" size={16} />
                           Refuel deck craft<span>At berth</span>
                         </button>
@@ -4329,6 +4428,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               <Show when={!engaged() && currentOrbit()}>{(track) => <OrbitPlot track={track()} />}</Show>
               <Show when={props.unified && !observer() && !engaged()}>
                 <VesselInstruments
+                  contact={focusedUnit()}
                   admiral={props.unified}
                   status={s()}
                   tracks={tracks()}
@@ -4806,7 +4906,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <div class="sd-route">
             <Show
               when={s().plot ?? underway() ?? (parked() ? s().passage : undefined)}
-              fallback={<Planet id={parked() ? s().reference : s().target} />}
+              fallback={<Planet id={parked() || free() ? s().reference : s().target} />}
             >
               {(mark) => <Mark to={mark().to} color={s().offers.find((offer) => offer.to === mark().to)?.color} />}
             </Show>
@@ -4814,28 +4914,42 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               <small>
                 {planning()
                   ? 'Planned course'
-                  : parked()
-                    ? 'Earth orbit'
-                    : docked()
-                      ? name(s().target) + ' station'
-                      : preview()
-                        ? 'Preview'
-                        : 'In flight'}
+                  : free()
+                    ? 'Free flight'
+                    : parked()
+                      ? 'Earth orbit'
+                      : docked()
+                        ? name(s().target) + ' station'
+                        : preview()
+                          ? 'Preview'
+                          : 'In flight'}
               </small>
               <h2>
-                <Show when={!docked() && !parked()}>
+                <Show when={!docked() && !parked() && !free()}>
                   <span class="sd-origin">
                     {(s().course?.passage && s().departure?.port.name) || name(s().course?.origin ?? s().reference)}
                   </span>
                   <Glyph name="right" />
                 </Show>
-                {parked()
-                  ? (s().local?.port.name ?? (s().passage ? beside(s().passage!) : 'Free orbit'))
-                  : docked()
-                    ? s().destination?.port.name
-                    : s().plot?.name || (underway()?.name ?? name(s().target))}
+                {free()
+                  ? (flightPath()?.name ?? name(s().reference))
+                  : parked()
+                    ? (s().local?.port.name ?? (s().passage ? beside(s().passage!) : 'Free orbit'))
+                    : docked()
+                      ? s().destination?.port.name
+                      : s().plot?.name || (underway()?.name ?? name(s().target))}
               </h2>
-              <span class="sd-station">{parked() ? 'Velocity matched' : station()}</span>
+              <span class="sd-station">
+                {free()
+                  ? s().burn > 0
+                    ? s().burn.toFixed(2) + ' g · Under thrust'
+                    : s().state.impact
+                      ? 'Impact · ' + s().state.impact
+                      : 'Coasting'
+                  : parked()
+                    ? 'Velocity matched'
+                    : station()}
+              </span>
             </div>
             <button
               class="sd-details"
@@ -4855,9 +4969,48 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               <Show
                 when={parked() && circled()}
                 fallback={
-                  <p role="status" class="sd-error">
-                    {s().error || 'Calculating transfer…'}
-                  </p>
+                  <Show
+                    when={flightPath()}
+                    fallback={
+                      <p role="status" class="sd-error">
+                        {s().error || 'Calculating transfer…'}
+                      </p>
+                    }
+                  >
+                    {(path) => (
+                      <div class="sd-numbers">
+                        <Show
+                          when={path().orbit}
+                          fallback={
+                            <div>
+                              <small>Trajectory</small>Open
+                            </div>
+                          }
+                        >
+                          {(orbit) => (
+                            <>
+                              <div>
+                                <small>Periapsis</small>
+                                {Math.round(orbit().peri).toLocaleString('en-US')} km
+                              </div>
+                              <div>
+                                <small>Apoapsis</small>
+                                {Math.round(orbit().apo).toLocaleString('en-US')} km
+                              </div>
+                              <div>
+                                <small>Period</small>
+                                {duration(orbit().period)}
+                              </div>
+                            </>
+                          )}
+                        </Show>
+                        <div>
+                          <small>Tank Δv</small>
+                          {availableDeltaV(s().fuel).toFixed(3)} km/s
+                        </div>
+                      </div>
+                    )}
+                  </Show>
                 }
               >
                 {(orbit) => (
@@ -4973,7 +5126,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 {onRun() ? 'Recover Petrel' : 'Execute course'} <Glyph name="right" />
               </button>
             </Show>
-            <Show when={!s().planning && !docked() && !parked()}>
+            <Show when={s().state.impact}>
+              <button class="sd-primary" aria-haspopup="dialog" onClick={() => resetDialog.showModal()}>
+                Reset flight
+              </button>
+            </Show>
+            <Show when={!s().planning && !docked() && !parked() && !s().state.impact}>
               <Show when={consoleClock()}>
                 <RateSelect
                   rates={encounter.sharedClock() ? admiralRates : undefined}
@@ -4993,7 +5151,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 )}
               </button>
               <button class="sd-primary" onClick={plot}>
-                <Glyph name="radar" /> Replan
+                <Glyph name="radar" /> {free() ? 'Plot course' : 'Replan'}
               </button>
             </Show>
             <Show when={parked()}>

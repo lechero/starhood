@@ -17,6 +17,20 @@
 }
 .sd[data-hud] :is(button,a,select):focus-visible {outline:2px solid var(--cyan);outline-offset:-2px}
 .sd[data-hud] .sd-window {--chart-padding:0px}
+/* Frame the transfer inside the available sky. In portrait the rail sits
+   below the destination, so let the flight use the whole width. */
+.sd[data-hud][data-vessel][data-route-lens]:not([data-focus],[data-transit]) .sd-window {
+  inset:var(--am-top) calc(var(--edge-x) + 122px) var(--shelf) var(--chart-left,0px);
+  transition:none;
+}
+@media (orientation:portrait) {
+  .sd[data-hud][data-vessel][data-route-lens]:not([data-focus],[data-transit]) .sd-window {
+    right:0;bottom:calc(var(--shelf) + 50px);
+  }
+  .sd[data-hud][data-vessel][data-route-lens][data-sheet]:not([data-focus],[data-transit]) .sd-window {
+    bottom:var(--sheet-edge,min(51dvh,430px));
+  }
+}
 .sd[data-hud][data-vessel] .sd-window :is(.sn-vector,.sn-legend) {
   bottom:12px;background:none;border:0;text-shadow:0 1px 5px #000;
 }
@@ -155,13 +169,18 @@
 .sd[data-hud] .am-zoom {
   --key:44px;
   --rail-top:calc(var(--edge-y) + 108px);
-  /* Reserve the course legend even before zooming out, so the scale
-     stays still when a drag crosses from ship to chart. */
-  --rail-bottom:calc(var(--chart-inset) + 68px);
+  /* Reserve the instrument space across views so the scale stays still
+     when a drag crosses from ship to chart. */
+  --rail-bottom:calc(var(--chart-inset) + 112px);
   position:absolute;right:var(--edge-x);top:var(--rail-top);bottom:var(--rail-bottom);
-  margin-block:auto;width:var(--key);height:clamp(336px,50dvh,520px);
+  margin-block:auto;width:var(--key);height:clamp(364px,50dvh,520px);
   max-height:calc(100% - var(--rail-top) - var(--rail-bottom));
   display:flex;flex-direction:column;align-items:center;
+}
+@media(min-width:951px) and (min-height:601px) {
+  .sd[data-hud] .am-zoom {--rail-top:calc(var(--chart-inset) + 92px)}
+  .sd[data-hud][data-vessel] .sd-window :is(.sn-contact,.sn-heading) {bottom:8px}
+  .sd[data-hud] .sn-orbit svg {width:64px;height:64px}
 }
 /* Surface and cinematic cameras have local zoom buttons only. */
 .sd[data-hud] .am-zoom:not(:has(.ad-ruler)) {height:calc(3 * var(--key) + 10px)}
@@ -210,12 +229,15 @@
   background:linear-gradient(#8eb7ce66 1px,transparent 1px) top / 100% var(--tick) repeat-y;
 }
 .sd[data-hud] .am-zoom .ad-ticks i {
-  top:auto;left:50%;height:2px;width:13px;opacity:.85;
+  top:auto;left:50%;height:1px;width:8px;opacity:.6;
+}
+.sd[data-hud] .am-zoom .ad-ticks .ad-fit {
+  height:2px;width:16px;opacity:1;z-index:1;
 }
 .sd[data-hud] .am-zoom .ad-ticks i[data-current] {width:20px;opacity:1}
-/* Keep the live distance beside a dragging finger or a keyboard adjustment. */
-.sd[data-hud] .am-zoom .ad-track:has(input:is(:active,:focus-visible,[data-touching])) .ad-captions {visibility:hidden}
-.am-zoom .ad-track:has(input:is(:active,:focus-visible,[data-touching])) .ad-ticks::after {
+/* Only hide the fits while dragging. Tab must reach them from the slider. */
+.sd[data-hud] .am-zoom .ad-track:has(input:is(:active,[data-touching])) .ad-views {visibility:hidden}
+.am-zoom .ad-track:has(input:is(:active,[data-touching])) .ad-ticks::after {
   content:attr(data-reading);position:absolute;right:34px;top:var(--progress);translate:0 -50%;
   writing-mode:horizontal-tb;white-space:nowrap;pointer-events:none;
   padding:7px 10px;border:var(--rim);border-radius:8px;
@@ -227,27 +249,74 @@
 .sd[data-hud] .am-zoom .ad-track input::-moz-range-thumb {
   width:12px;height:12px;background:var(--scale);border:2px solid #07182b;
 }
-.sd[data-hud] .am-zoom .ad-captions {
-  display:flex;flex-direction:column;inset:8px calc(100% + 9px) 8px auto;
-  text-shadow:0 1px 5px #000,0 1px 12px #02090e;
+.sd[data-admiral] [data-zone=route] {--scale:#92bcff}
+/* Link each tap target to its physical mark, including when a small
+   screen needs to move adjacent labels apart. */
+.sd[data-hud] .ad-views {
+  position:absolute;right:calc(100% + 6px);top:0;bottom:0;width:74px;
+  pointer-events:none;
 }
-.sd[data-hud] .am-zoom .ad-captions b:not([hidden]) {
-  display:flex;align-items:center;justify-content:flex-end;font-size:10px;letter-spacing:.08em;
+.sd[data-hud] .ad-guides {
+  position:absolute;left:100%;height:100%;overflow:visible;
+}
+.sd[data-hud] .ad-guides line {stroke:var(--scale);opacity:.45}
+.sd[data-hud] .ad-views button {
+  position:absolute;right:0;translate:0 -50%;
+  display:flex;align-items:center;justify-content:flex-end;pointer-events:auto;
+  min-height:0;min-width:64px;padding:0;background:none;
+  color:#bed1e3;font:560 12px/1 var(--font-sans);touch-action:manipulation;
+}
+.sd[data-hud] .ad-views button span {
+  display:flex;align-items:center;gap:6px;min-width:0;padding:7px 8px;border-radius:10px;
+  text-shadow:0 1px 5px #000;background:linear-gradient(90deg,transparent,#061020cf 35%);
+}
+.sd[data-hud] .ad-views button svg {color:var(--scale)}
+.sd[data-hud] .ad-views button[aria-pressed=true] span,
+.sd[data-hud] .ad-views button:focus-visible span {
+  color:var(--scale);background:color-mix(in srgb,var(--scale) 14%,#061424ee);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--scale) 44%,transparent),0 2px 10px #0003;
+}
+@media(hover:hover) {
+  .sd[data-hud] .ad-views button:hover span {color:white;background:#193854}
 }
 @container (height < 220px) {
   .sd[data-hud] .am-zoom .ad-ticks::before {background-size:100% calc(2 * var(--tick))}
 }
 @container (height < 130px) {
-  .sd[data-hud] .am-zoom .ad-ticks::before,.sd[data-hud] .am-zoom .ad-captions {display:none}
+  .sd[data-hud] .am-zoom .ad-ticks::before {display:none}
 }
 .sd[data-hud]:is([data-sheet=view],[data-sheet=operations],[data-submenu=assist]) .am-zoom {display:none}
+/* Let the docked pair clear the fits on compact portrait displays. */
+@media(max-width:420px) and (max-height:730px) and (orientation:portrait) {
+  .sd[data-hud][data-admiral][data-vessel]:not([data-overhead],[data-focus],[data-sheet],[data-surface],[data-cinematic],[data-map],[data-watching],[data-aboard]) .sd-window {
+    right:52px;
+  }
+}
 @media(max-width:950px),(max-height:600px) {
-  .sd[data-hud] .am-zoom {--rail-bottom:var(--shelf);height:clamp(285px,42dvh,405px);margin-bottom:0}
-  .sd[data-hud] .am-zoom .ad-captions {display:none}
+  .sd[data-hud] .am-zoom {--rail-bottom:var(--shelf);height:clamp(350px,43dvh,405px);margin-bottom:0}
+  .sd[data-hud] .ad-views {width:62px}
+  .sd[data-hud] .ad-views button {min-width:54px;font-size:11px}
+  .sd[data-hud] .ad-views button span {gap:4px;padding-inline:6px}
+  .sd[data-hud] .ad-views button svg {width:13px;height:13px}
   .sd[data-hud] .am-zoom .ad-reading {width:98px}
   .sd[data-hud] .am-zoom .ad-reading b {font-size:12px}
+  .sd[data-hud] .sn-contact {right:calc(var(--edge-x) + 120px)}
+  .sd[data-hud] :is(.sn-contact,.sn-heading) {bottom:max(8px,var(--shelf) + 52px - var(--frame-clearance))}
+}
+@media(max-width:499px) {
+  /* Split the bearings and target between the two free left corners. */
+  .sd[data-hud] .sn-contact {left:var(--edge-x);right:auto;text-align:left}
+  .sd[data-hud] .sn-contact small {justify-content:flex-start}
+  .sd[data-hud] .sn-heading {left:var(--edge-x);top:6px;bottom:auto}
+  .sd[data-hud] .sn-orbit {right:var(--edge-x)}
+}
+@media(max-width:375px), (max-width:499px) and (max-height:730px) {
+  .sd[data-hud] .sn-heading small,.sd[data-hud] .sn-orbit div {display:none}
+  .sd[data-hud] .sn-orbit {padding:0}
 }
 @media(max-height:600px) and (min-width:500px) {
+  .sd[data-hud] .sn-orbit {left:var(--edge-x);top:12px}
+  .sd[data-hud] :is(.sn-contact,.sn-heading) {bottom:max(10px,var(--foot) + 62px - var(--frame-clearance))}
   .sd[data-hud] .am-zoom {--rail-bottom:var(--foot);--rail-top:calc(var(--edge-y) + 64px);height:80dvh}
   .sd[data-hud]:has(.ad-home) .am-zoom {--rail-top:calc(var(--edge-y) + 100px)}
 }

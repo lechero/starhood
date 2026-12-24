@@ -19,7 +19,7 @@ export function departureSlot(gravity: Propagator, c: Course) {
 // the moving port, including the motion of the body it orbits.
 export function berthState(
   gravity: Propagator,
-  c: Course,
+  c: Course | undefined,
   id: string,
   slot: number | null,
   elapsed: number,
@@ -29,9 +29,11 @@ export function berthState(
   // The pre-burn waypoints already follow this berth through any wait. A
   // passage leaves and arrives round one world, so the world alone does not
   // say which berth is meant: the one she is bound for is not the one she waits at.
-  if (id === c.origin && elapsed <= c.departure && !(c.passage && slot === c.slot)) return sampleCourse(c, elapsed);
-  const contact = id === c.origin ? c.ports?.release : c.ports?.capture;
+  if (c && id === c.origin && elapsed <= c.departure && !(c.passage && slot === c.slot))
+    return sampleCourse(c, elapsed);
+  const contact = c && (id === c.origin ? c.ports?.release : c.ports?.capture);
   if (
+    c &&
     contact &&
     elapsed >= c.departure &&
     elapsed <= c.arrival &&
@@ -45,9 +47,13 @@ export function berthState(
     const index = gravity.layout.indexOf(id);
     const radius = stationRadius(gravity.layout.nodes[index].body);
     const rate = Math.sqrt(gravity.mu[index] / radius ** 3);
-    const i = c.samples.findIndex((sample) => sample.elapsed === c.departure);
-    const start = subtract(c.samples[i].position, c.originPath[i]);
-    const angle = Math.atan2(start[1], start[0]) + (elapsed - c.departure) * rate;
+    // The launch yard starts at heading π/3 in the ecliptic.
+    let angle = -Math.PI / 6 + elapsed * rate;
+    if (c) {
+      const i = c.samples.findIndex((sample) => sample.elapsed === c.departure);
+      const start = subtract(c.samples[i].position, c.originPath[i]);
+      angle = Math.atan2(start[1], start[0]) + (elapsed - c.departure) * rate;
+    }
     const x = radius * Math.cos(angle),
       y = radius * Math.sin(angle);
     position = [hostPosition[0] + x, hostPosition[1] + y, hostPosition[2]];

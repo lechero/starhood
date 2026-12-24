@@ -140,6 +140,55 @@ export class Propagator {
     return positions;
   }
 
+  /** Test a high-frequency physics tick against the same surfaces as step(). */
+  impactAt(position: Vec3) {
+    for (const { body, index } of this.layout.nodes) {
+      const o = index * 3;
+      const x = position[0] - this.layout.abs[o] * AU_KM;
+      const y = position[1] - this.layout.abs[o + 1] * AU_KM;
+      const z = position[2] - this.layout.abs[o + 2] * AU_KM;
+      if (x * x + y * y + z * z <= body.radiusKm ** 2) return body.name;
+    }
+    return null;
+  }
+
+  /** Pick an orbital reference for instruments, never a cutoff for physics.
+   * Keep the ephemeris cursor at the time of the supplied position. */
+  orbitalHost(position: Vec3, sites: readonly number[]) {
+    let strongest = 1e-12;
+    let host: number | undefined;
+    for (const i of sites) {
+      const r = subtract(position, this.position(3 * i));
+      const gradient = this.mu[i] / Math.hypot(...r) ** 3;
+      if (gradient > strongest) {
+        strongest = gradient;
+        host = i;
+      }
+    }
+    return host;
+  }
+
+  /** Coast a live state to a later simulation time, including after reload.
+   * Resolve close approaches on a fraction of the local dynamical time.
+   * A fixed large warp step could cut straight through a parking orbit. */
+  coast(state: State, until: number) {
+    this.seek(state.elapsed);
+    while (!state.impact && state.elapsed < until) {
+      let dt = Math.min(until - state.elapsed, 3600);
+      for (let i = 0; i < this.mu.length; i++) {
+        if (!this.mu[i]) continue;
+        const r = Math.hypot(
+          this.layout.abs[i * 3] * AU_KM - state.position[0],
+          this.layout.abs[i * 3 + 1] * AU_KM - state.position[1],
+          this.layout.abs[i * 3 + 2] * AU_KM - state.position[2],
+        );
+        dt = Math.min(dt, Math.max(1, Math.sqrt(r ** 3 / this.mu[i]) * 0.06));
+      }
+      this.step(state, dt);
+    }
+    return state;
+  }
+
   /** Sixth-order step with a constant applied acceleration.
    * Position-only forces converge two powers of h per correction. */
   step(state: State, seconds: number, thrustX = 0, thrustY = 0, thrustZ = 0, cache?: StepCache) {

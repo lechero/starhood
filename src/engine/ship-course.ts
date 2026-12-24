@@ -2,6 +2,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { earthFrame, type Course } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import { solarProjection } from './ship-solar';
+import type { ChartAnchor } from './chart-viewport';
 import type { DeckStatus } from './ship-ports';
 
 export type CourseTarget = 'Route' | 'Aurora' | 'Arrival';
@@ -24,6 +25,7 @@ export function courseTracks(course: Course) {
 }
 
 export const courseTilt = 0.6;
+export const transitTilt = 0.58;
 export function courseBearing(path: ReturnType<typeof courseTracks>, w: number, h: number, polar = courseTilt) {
   // Put the transfer along the long diagonal, even in a portrait cockpit.
   return path.bearing - Math.atan2(Math.max(50, h - 180), Math.max(50, w - 180) * Math.cos(polar));
@@ -64,7 +66,7 @@ function courseFit(
 // Find the heading that spreads departure and arrival farthest apart while
 // fitting both tracks. Solve only on resize, keeping a steady bearing in flight.
 export function transitBearing(path: ReturnType<typeof courseTracks>, width: number, height: number) {
-  const polar = 0.58;
+  const polar = transitTilt;
   const diagonal = courseBearing(path, width, height, polar);
   let bearing = diagonal;
   let best = 0;
@@ -113,6 +115,7 @@ export function courseFrame(
   // Hold the ship and the worlds on their fixes. She is drawn over a world,
   // and only the station gives way to her.
   exact = false,
+  anchor?: ChartAnchor,
 ) {
   const { azimuth, polar, distance } = eye;
   const { project, size, fit, midpoint } = courseFit(path, width, height, azimuth, polar);
@@ -121,10 +124,14 @@ export function courseFrame(
   const relative = (p: Vec3) => (base ? subtract(p, base) : p);
   const position = relative(s.state.position);
   const pixels = fit / distance;
+  anchor?.project(pixels, width, height);
   const center = focus === 'Route' ? midpoint : project(focus === 'Aurora' ? position : path.end);
   const place = (p: Vec3) => {
     const { x, y } = project(p);
-    return { x: (x - center.x) * pixels, y: (y - center.y) * pixels };
+    return {
+      x: (x - center.x) * pixels + (anchor?.offset.x ?? 0),
+      y: (y - center.y) * pixels + (anchor?.offset.y ?? 0),
+    };
   };
   const visible = (p: CoursePoint, r = 0) => Math.abs(p.x) < width / 2 + r && Math.abs(p.y) < height / 2 + r;
   const fix = place(position);

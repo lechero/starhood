@@ -23,9 +23,12 @@ export function makeAurora(dot: Texture) {
   return {
     ship,
     hull,
-    chart(small: boolean) {
-      hull.visible = craft.root.visible = drill.battery.visible = !small;
-      symbol.visible = small;
+    chart(small: boolean, magnification = 1, keepHull = false) {
+      craft.root.visible = drill.battery.visible = !small;
+      symbol.visible = small && !keepHull;
+      hull.visible = !symbol.visible;
+      hull.scale.setScalar(magnification);
+      return symbol.visible ? symbol : hull;
     },
     engines: driveOffsets,
     craft,

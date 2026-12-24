@@ -1,3 +1,4 @@
+import { AdmiralOrbit } from './admiral-orbit';
 import { AdmiralDeck } from './admiral-deck';
 import type { DeckCraft } from './aurora/live-sortie';
 import { railState, releaseTime } from './aurora/catapult';
@@ -32,6 +33,7 @@ export interface Unit {
   position: Vec3;
   previous: Vec3;
   velocity: Vec3;
+  acceleration?: Vec3;
   trail: Vec3[];
   age: number;
   load: number;
@@ -88,9 +90,10 @@ export function fly(unit: Unit, desired: Vec3, limitG: number) {
   unit.previous = [...unit.position];
   // Engines respond only to the drive impulse. Aurora's acceleration and
   // differential gravity also change the carrier-relative velocity.
-  const before = unit.deck ? ([...unit.velocity] as Vec3) : undefined;
+  const before: Vec3 = [...unit.velocity];
   drive(unit, desired, limitG);
-  if (before && unit.deck) unit.deck.acceleration = subtract(unit.velocity, before).map((x) => x / battleStep) as Vec3;
+  unit.acceleration = subtract(unit.velocity, before).map((x) => x / battleStep) as Vec3;
+  if (unit.deck) unit.deck.acceleration = unit.acceleration;
   unit.age += battleStep;
 }
 
@@ -116,7 +119,7 @@ export class VesselBattle {
   }
   private finished?: number;
   get operating() {
-    return this.mustered || this.fighting || !!this.deck?.active.length;
+    return !this.orbit?.impact && (this.mustered || this.fighting || !!this.deck?.active.length);
   }
   result = '';
   // Vipers that fly with each raider against a carrier deck: a flight of
@@ -140,6 +143,7 @@ export class VesselBattle {
     return this.ticks * battleStep;
   }
 
+  readonly orbit?: AdmiralOrbit;
   readonly commands?: FleetOrders;
   // The sensor picture: heat, track sources and history for every contact.
   readonly tracks = new BattleTracks();
@@ -154,6 +158,10 @@ export class VesselBattle {
     this.forecasts = new Forecasts(field, this.origin);
     if (field) this.commands = new FleetOrders(this, field);
     if (carrier && field) {
+      if (field instanceof AdmiralOrbit) {
+        this.orbit = field;
+        this.flag.deltaV = field.deltaV;
+      }
       this.flag.velocity = [0, 0, 0];
       this.deck = new AdmiralDeck(this);
       // On a carrier deck the Wing count is squadrons ready to launch.
@@ -161,7 +169,7 @@ export class VesselBattle {
     } else this.engage();
     this.tracks.observe(this.units, 0, ratedG);
   }
-  // A local formation can fly indefinitely, including with the entire wing aboard.
+  // A formation can fly indefinitely, including with the entire wing aboard.
   // Joining a fight only adds the opposing force and starts its objective timer.
   assemble() {
     if (!this.deck || this.fighting || this.patrolling || !this.flag.hp) return;
@@ -226,7 +234,8 @@ export class VesselBattle {
       ),
     );
     this.launch(rook, this.flag, 'Missiles');
-    if (vigil && !this.commands?.tasks.has(vigil.id)) this.launch(vigil, rook, 'Torpedoes');
+    if (vigil && !this.commands?.tasks.has(vigil.id) && (!this.orbit || rangeTo(vigil, rook) < 16000))
+      this.launch(vigil, rook, 'Torpedoes');
     this.message = 'Defend Aurora · Disable both raiders';
   }
 
@@ -266,6 +275,12 @@ export class VesselBattle {
       nextFire: 0,
       deltaV: kind === 'Ship' ? 1750 : craftDrive.eagles.deltaV,
     };
+    if (model === 'vigil' && friendly && this.orbit) {
+      this.orbit.restoreEscort(unit, this.origin);
+      // A detached escort should not spend its reserve trying to rejoin a
+      // flagship that has since made an interplanetary transfer.
+      if (rangeTo(unit, this.flag) > 32000) this.commands?.tasks.set(unit.id, { kind: 'Coast' });
+    }
     this.units.push(unit);
     return unit;
   }
@@ -506,14 +521,16 @@ export class VesselBattle {
   }
 
   private gravityKick() {
-    if (!this.field?.primary) return;
+    if (!this.field) return;
     for (const unit of this.units) this.field.kick(unit, this.origin, battleStep);
   }
 
   advance(seconds: number) {
+    const before = this.ticks;
     this.carry += seconds;
     while ((this.deck ? this.operating : !this.result) && this.carry + 1e-10 >= battleStep) {
       this.carry -= battleStep;
+      this.orbit?.begin(this);
       // Split the tidal kick around the common thrust/coast integrator.
       // Gravity never debits the drive's remaining delta-v.
       this.gravityKick();
@@ -525,6 +542,7 @@ export class VesselBattle {
       this.field?.advance(battleStep);
       this.gravityKick();
       this.ticks++;
+      this.orbit?.guide(this);
       this.deck?.finishStep();
       // A latched craft shares the carrier's acceleration even during an evasive burn.
       for (const unit of this.units) {
@@ -559,6 +577,7 @@ export class VesselBattle {
       this.deck?.prune();
       this.commands?.prune();
     }
+    if (this.ticks !== before) this.orbit?.publish(this);
     if (this.deck && !this.operating) this.carry = 0;
   }
 }

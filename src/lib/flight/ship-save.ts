@@ -115,6 +115,31 @@ const schema = v.pipe(
     cinematic: v.optional(v.boolean()),
     orbit: v.optional(v.boolean()),
     refueled: v.boolean(),
+    // Forty interceptors or forty-eight Eagles, then the two Petrels.
+    deckReserves: v.optional(
+      v.pipe(
+        v.array(v.pipe(finite, v.minValue(0), v.maxValue(5000))),
+        v.check((tanks) => tanks.length === 42 || tanks.length === 50),
+      ),
+    ),
+    escort: v.optional(
+      v.object({
+        state: v.object({ ...point.entries, impact: v.nullable(v.string()) }),
+        deltaV: v.pipe(finite, v.minValue(0)),
+      }),
+    ),
+    flight: v.optional(
+      v.object({
+        reference: site,
+        position: vector,
+        velocity: vector,
+        fuel: v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY)),
+        startFuel: v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY)),
+        attitude: v.tuple([finite, finite, finite, finite]),
+        fromSlot: v.optional(v.nullable(v.pipe(finite, v.integer(), v.minValue(0), v.maxValue(7)))),
+        impact: v.nullable(v.string()),
+      }),
+    ),
     course: v.nullable(transfer),
     passage: v.optional(passage),
     draft: v.nullable(v.object(settings)),
@@ -132,16 +157,18 @@ const schema = v.pipe(
         (!s.fleet?.shuttles.some(away) && (!s.freight || !away(s.freight)))),
   ),
   v.check((s) =>
-    s.passage
-      ? !s.course &&
-        s.elapsed >= s.passage.legs[0].from.elapsed &&
-        (!s.refueled || (s.passage.slot !== undefined && s.elapsed >= s.passage.legs.at(-1)!.end.elapsed))
-      : s.course
-      ? s.draft === null &&
-        s.elapsed >= s.course.wait[0].elapsed &&
-        (s.orbit ? s.elapsed >= s.course.arrival : s.elapsed <= s.course.arrival) &&
-        (!s.refueled || s.elapsed >= s.course.arrival)
-      : (s.orbit || s.paused) && !s.refueled && s.draft !== null && s.draft.target !== 'earth',
+    s.flight
+      ? !s.course && !s.passage && !s.refueled && s.draft !== null && (s.paused || s.orbit === true)
+      : s.passage
+        ? !s.course &&
+          s.elapsed >= s.passage.legs[0].from.elapsed &&
+          (!s.refueled || (s.passage.slot !== undefined && s.elapsed >= s.passage.legs.at(-1)!.end.elapsed))
+        : s.course
+          ? s.draft === null &&
+            s.elapsed >= s.course.wait[0].elapsed &&
+            (s.orbit ? s.elapsed >= s.course.arrival : s.elapsed <= s.course.arrival) &&
+            (!s.refueled || s.elapsed >= s.course.arrival)
+          : (s.orbit || s.paused) && !s.refueled && s.draft !== null && s.draft.target !== 'earth',
   ),
 );
 
@@ -230,6 +257,18 @@ export function saveShip(
       ? elapsed > ship.course.arrival || (elapsed === ship.course.arrival && !paused)
       : !paused || settings.planning === false,
     paused,
+    deckReserves: ship.deckReserves,
+    escort: ship.escort,
+    flight: ship.freeFlight && {
+      reference: ship.reference.id,
+      position: ship.state.position,
+      velocity: ship.state.velocity,
+      fuel: ship.fuel,
+      startFuel: ship.freeFlight.startFuel,
+      attitude: ship.attitude.orientation.toArray(),
+      fromSlot: ship.freeFlight.fromSlot,
+      impact: ship.state.impact,
+    },
     refueled: ship.phase === 'arrived' && ship.fuel === TANK_CAPACITY,
     course: passage ? null : ship.course && pack(ship.course),
     passage,
@@ -262,6 +301,22 @@ export function restoreShip(save: ShipSave, nowMs: number) {
   ship.clock.elapsed = save.elapsed;
   ship.clock.rate = save.rate;
   ship.clock.paused = save.paused;
+  ship.deckReserves = save.deckReserves;
+  ship.escort = save.escort;
+  if (save.flight) {
+    const { position, velocity, impact, reference, fuel, attitude, fromSlot } = save.flight;
+    ship.reference = ship.gravity.layout.nodes[ship.gravity.layout.indexOf(reference)].body;
+    ship.attitude.orientation.fromArray(attitude).normalize();
+    ship.setFlight(
+      { position: [...position], velocity: [...velocity], elapsed: save.elapsed, impact },
+      fuel,
+      fromSlot,
+      [0, 0, 0],
+      save.flight.startFuel,
+    );
+    catchUpShip(ship, (nowMs - save.atMs) / 1000);
+    return ship;
+  }
   const p = save.passage;
   if (p) {
     const body = ship.gravity.layout.indexOf(p.world);

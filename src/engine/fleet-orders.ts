@@ -237,6 +237,7 @@ export class FleetOrders {
   pilot(u: Unit, step: number): [Vec3, number] | undefined {
     const task = this.tasks.get(u.id);
     if (!task && this.game.patrolling && u.kind === 'Ship') {
+      if (this.game.orbit && u === this.game.flag) return [u.velocity, 0];
       // Auto brakes the flagship to rest in the local orbital frame. The
       // escort matches its motion, spending its own propellant to keep up.
       const { flag } = this.game;
@@ -298,7 +299,12 @@ export class FleetOrders {
         drift: task?.kind === 'Coast' ? this.coast(u).offset : undefined,
       };
     });
-    return { roster, warning: this.warning, formation: this.formation, field: this.field.reading };
+    return {
+      roster,
+      warning: this.warning,
+      formation: this.formation,
+      field: this.field.readingAt(this.members.length === 1 ? this.members[0] : game.flag, game.origin),
+    };
   }
 
   prune() {

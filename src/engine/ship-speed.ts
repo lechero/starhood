@@ -106,8 +106,11 @@ export function explainMotion(s: DeckStatus, id: string) {
       ' km/s. Their relative speed is zero.'
     );
   }
-  if (s.course && s.burn > 0) {
-    const contribution = thrustEffect(motionAt(s, id).velocity, thrustAt(s.course, s.state.elapsed));
+  if ((s.course || s.freeFlight) && s.burn > 0) {
+    const contribution = thrustEffect(
+      motionAt(s, id).velocity,
+      s.freeFlight?.acceleration ?? thrustAt(s.course!, s.state.elapsed),
+    );
     if (Math.abs(contribution) < 0.01) return 'Thrust mainly changes direction relative to ' + name + '.';
     return (
       'Thrust alone ' +

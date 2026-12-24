@@ -109,12 +109,15 @@ export function shipMotion(s: ShipStatus, flight: Course | null | undefined, ber
       phase === 'flipping'
         ? flipProgress(flight, t) * 10
         : ((t - flight.cutoff) * 24) / Math.max(1, flight.flip - flight.cutoff);
-  } else hullPose(heading, pitch, pose);
+  } else if (s.freeFlight) pose.copy(s.freeFlight.pose);
+  else hullPose(heading, pitch, pose);
   if (berth) {
     const [x, y, z] = berth.tangent;
     berthYaw = Math.atan2(y, x);
     berthPitch = Math.atan2(z, Math.hypot(x, y));
-    if (!maneuvering) {
+    if (s.freeFlight) {
+      dockFit = 1 - unit(berth.range / 4);
+    } else if (!maneuvering) {
       dockFit = 1;
       heading = berthYaw;
       pitch = berthPitch;
@@ -155,7 +158,7 @@ export function shipMotion(s: ShipStatus, flight: Course | null | undefined, ber
   }
   // A transfer arm takes the port rail. A slip or repair cradle needs
   // a stern-first approach along the same solved translation axis.
-  if (berth?.dock && enclosed(berth.dock) && dockFit > 0) {
+  if (!s.freeFlight && berth?.dock && enclosed(berth.dock) && dockFit > 0) {
     const leaving = phase === 'accelerating';
     const frame = leaving ? flight?.ports?.release : flight?.ports?.capture;
     if (maneuvering && frame) {
@@ -187,8 +190,15 @@ export function shipMotion(s: ShipStatus, flight: Course | null | undefined, ber
     heading = Math.atan2(nose.y, nose.x);
     pitch = Math.atan2(nose.z, Math.hypot(nose.x, nose.y));
   }
-  const acceleration = flight && s.burn > 0 ? thrustAt(flight, t) : ([0, 0, 0] as [number, number, number]);
-  if (flight && s.burn > 0) {
+  const acceleration =
+    s.freeFlight?.acceleration ??
+    (flight && s.burn > 0 ? thrustAt(flight, t) : ([0, 0, 0] as [number, number, number]));
+  if (s.freeFlight && s.burn > 0) {
+    const local = new Vector3(...acceleration).normalize().applyQuaternion(pose.clone().invert());
+    drive = Math.max(0, local.x);
+    translation = Math.min(1, s.burn);
+    jets = local.negate().toArray();
+  } else if (flight && s.burn > 0) {
     const braking = phase === 'braking';
     // Legacy saves have no separate port arcs. Resolve their original
     // impulse through the packs while the bow is still off-axis.

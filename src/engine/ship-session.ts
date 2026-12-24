@@ -541,16 +541,21 @@ export class ShipSession {
     return true;
   }
 
-  snapshot() {
+  snapshot(admiral = false) {
     const site = this.dockedMine();
     const balance = account(this.fleet, this.mining).balance;
     this.settleIndustry();
+    const escortFix = admiral && !this.nav.forecasting ? this.ship.escort?.state : undefined;
+    const host = escortFix && this.ship.gravity.orbitalHost(escortFix.position, this.ship.references);
     return {
       jobs: this.jobs,
       industry: this.industry,
       // The live clock and where she is on it, whatever a preview shows.
       voyage: { epoch: this.ship.epoch, elapsed: this.ship.clock.elapsed, position: this.ship.state.position },
       berth: this.berth,
+      deckReserves: admiral ? this.ship.deckReserves : undefined,
+      escortFix,
+      escortHost: host === undefined ? undefined : this.ship.gravity.layout.nodes[host].body.id,
       here: this.here,
       docks: this.docks,
       credits: balance,
@@ -570,7 +575,7 @@ export class ShipSession {
     const { nav, ship } = this;
     // Docked, and on a passage round a world, the helm's last target is that
     // world itself. Offer the nearest other one.
-    const here = ship.phase === 'arrived' || !!ship.course?.passage;
+    const here = ship.phase === 'arrived' || !!ship.course?.passage || nav.target === ship.reference.id;
     const target = here ? (ship.reference.id === 'earth' ? 'moon' : 'earth') : nav.target;
     nav.plan(target, nav.drive, nav.longCoast);
   }
@@ -579,7 +584,12 @@ export class ShipSession {
   // draft before moving the berth. Plotting again requests a fresh solution.
   toggleOrbit() {
     const { ship, nav } = this;
-    if ((ship.phase !== 'parked' && ship.phase !== 'arrived') || nav.forecasting) return;
+    if (
+      (!ship.freeFlight && ship.phase !== 'parked' && ship.phase !== 'arrived') ||
+      ship.state.impact ||
+      nav.forecasting
+    )
+      return;
     if (nav.planning) nav.discard();
     ship.clock.paused = !ship.clock.paused;
   }
