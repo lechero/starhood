@@ -327,6 +327,16 @@ export class Navigation {
     return true;
   }
 
+  // The departure time hasn't changed but a dispatched hull is no longer
+  // a local destination, or has come back. Keep the solved world transfers.
+  refreshPassages() {
+    if (!this.planning || this.forecasting) return;
+    this.stopWorker();
+    this.flights = {};
+    this.asked = undefined;
+    this.solve();
+  }
+
   refuel() {
     if (!this.sim.refuel() || !this.planning) return;
     this.resetResults();

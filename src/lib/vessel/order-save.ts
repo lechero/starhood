@@ -1,11 +1,12 @@
 import type { Circle, Leg } from './track';
-import type { Ending, Order, Standing, Terms } from './orders';
+import type { Ending, Intercept, Order, Standing, Terms } from './orders';
 import { postures, type Posture } from './signature';
 
 // The order book as it is written to storage.
 export type Saved = {
   epoch?: number;
   orders: Standing[];
+  intercepts: Intercept[];
   stations: [string, Circle][];
   used: [string, number][];
   emits: [string, Posture][];
@@ -14,7 +15,8 @@ export type Saved = {
 
 const posture = (value: unknown): value is Posture => postures.includes(value as Posture);
 const endings: Ending[] = ['flown', 'replaced', 'withdrawn', 'released'];
-const record = (value: unknown) => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {});
+const record = (value: unknown) =>
+  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const optional = (value: unknown) => value === undefined || value === null || finite(value);
 const list = (value: unknown): unknown[] | undefined => (Array.isArray(value) ? value : undefined);
@@ -46,7 +48,31 @@ function order(value: unknown): value is Order {
 function terms(value: unknown): value is Terms | undefined {
   if (value === undefined) return true;
   const ring = record(record(value).ring);
-  return [ring.period, ring.speed, ring.radius].every(finite) && optional(record(value).budget) && optional(record(value).trail);
+  return (
+    [ring.period, ring.speed, ring.radius].every(finite) &&
+    optional(record(value).budget) &&
+    optional(record(value).trail)
+  );
+}
+
+function intercept(value: unknown): value is Intercept {
+  const item = record(value);
+  if (
+    typeof item.hull !== 'string' ||
+    typeof item.world !== 'string' ||
+    typeof item.target !== 'string' ||
+    typeof item.name !== 'string' ||
+    !finite(item.burn) ||
+    item.burn <= 0 ||
+    !finite(item.issued) ||
+    !finite(item.arrive) ||
+    item.issued < 0 ||
+    item.arrive <= item.issued
+  )
+    return false;
+  if (item.returnLeg === undefined) return true;
+  const back = record(item.returnLeg);
+  return finite(back.depart) && finite(back.home) && back.depart >= item.issued && back.home > back.depart;
 }
 
 function standing(value: unknown): value is Standing {
@@ -77,13 +103,14 @@ export function parseBook(raw: string | null): Saved | undefined {
   try {
     const data = record(raw ? JSON.parse(raw) : undefined);
     const orders = list(data.orders);
+    const intercepts = list(data.intercepts ?? []);
     const stations = list(data.stations);
     const used = list(data.used);
     const past = list(data.past ?? []);
     // A save from before ships had emissions orders has none.
     const emits = list(data.emits ?? []);
     if (data.v !== 1 || !orders || !stations || !used || !past || !emits || !optional(data.epoch)) return;
-    if (!orders.every(standing)) return;
+    if (!orders.every(standing) || !intercepts?.every(intercept)) return;
     if (!stations.every((item) => pair(item, circle))) return;
     if (!used.every((item) => pair(item, finite))) return;
     if (!emits.every((item) => pair(item, posture))) return;
@@ -91,6 +118,7 @@ export function parseBook(raw: string | null): Saved | undefined {
     return {
       epoch: finite(data.epoch) ? data.epoch : undefined,
       orders,
+      intercepts,
       stations: stations as [string, Circle][],
       used: used as [string, number][],
       emits: emits as [string, Posture][],

@@ -53,6 +53,8 @@ import {
   type Offer,
 } from '../lib/flight/ship-jobs';
 import { OrbitalPorts, orbitalPort, type Passage, type Port } from './ship-ports';
+import { openFleetBook } from '../lib/vessel/fleet-book';
+import { patrolPicture } from './fleet-intercepts';
 import { fleetKey, fleetPositions } from './capitals';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
@@ -165,7 +167,7 @@ export class ShipSession {
       return site && { name: port.name, note: designs[designFor(port)].name, span: 0, ...site };
     }
     const hull = fleetPositions({ state, jd: this.ship.jd }, ring).find((p) => fleetKey(p.ship) === to);
-    if (!hull) return;
+    if (!hull || (!hull.ship.unit && openFleetBook().intercept(hull.ship.hull, state.elapsed))) return;
     const { name, span, kind: type, faction } = hull.ship;
     return { ...hull, name, span, note: faction + ' ' + type };
   }
@@ -254,15 +256,17 @@ export class ShipSession {
           color: port.color,
         }),
       ),
-      ...fleetPositions({ state: ship.state, jd: ship.jd }, ring).map(({ ship: hull }) =>
-        offer({
-          to: fleetKey(hull),
-          name: hull.name,
-          kind: 'ship',
-          note: hull.faction + ' ' + hull.kind,
-          color: hull.color,
-        }),
-      ),
+      ...fleetPositions({ state: ship.state, jd: ship.jd }, ring)
+        .filter(({ ship: hull }) => hull.unit || !openFleetBook().intercept(hull.hull, ship.state.elapsed))
+        .map(({ ship: hull }) =>
+          offer({
+            to: fleetKey(hull),
+            name: hull.name,
+            kind: 'ship',
+            note: hull.faction + ' ' + hull.kind,
+            color: hull.color,
+          }),
+        ),
     ].filter((item) => item.to !== here);
   }
 
@@ -541,13 +545,22 @@ export class ShipSession {
     return true;
   }
 
+  private awayHulls = '';
   snapshot(admiral = false) {
+    const book = openFleetBook();
+    book.sight(this.ship.epoch);
+    const intercepts = book.intercepts(this.ship.clock.elapsed);
+    const away = intercepts.map((order) => order.hull).join('/');
+    if (away !== this.awayHulls && !this.nav.forecasting) {
+      this.awayHulls = away;
+      this.nav.refreshPassages();
+    }
     const site = this.dockedMine();
     const balance = account(this.fleet, this.mining).balance;
     this.settleIndustry();
     const escortFix = admiral && !this.nav.forecasting ? this.ship.escort?.state : undefined;
     const host = escortFix && this.ship.gravity.orbitalHost(escortFix.position, this.ship.references);
-    return {
+    const status = {
       jobs: this.jobs,
       industry: this.industry,
       // The live clock and where she is on it, whatever a preview shows.
@@ -569,6 +582,7 @@ export class ShipSession {
       effectiveRate: this.effectiveRate,
       previewRate: this.previewRate,
     };
+    return { ...status, patrols: patrolPicture(status, intercepts) };
   }
 
   plot() {

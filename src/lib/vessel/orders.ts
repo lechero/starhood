@@ -3,6 +3,26 @@ import type { Posture } from './signature';
 import { burns, fix, legAt, phasing, phasingWait, transfer, type Circle, type Fix, type Leg } from './track';
 import { TAU } from '../astro/constants';
 
+// Interplanetary intercepts are timed on the voyage clock. An interceptor
+// shadows one contact until recalled. The old local orbit is its home berth.
+export type Intercept = {
+  hull: string;
+  world: string;
+  target: string;
+  name: string;
+  issued: number;
+  arrive: number;
+  burn: number;
+  returnLeg?: { depart: number; home: number };
+};
+
+export function interceptPhase(order: Intercept, now: number) {
+  if (now < order.issued) return 'home';
+  const back = order.returnLeg;
+  if (back && now >= back.depart) return now >= back.home ? 'home' : 'returning';
+  return now < order.arrive ? 'outbound' : 'shadowing';
+}
+
 // Standing orders for ships that circle one host. A ship without an entry
 // stays on its charted orbit, so the book only ever holds the exceptions.
 export type Order = { kind: 'orbit'; radius: number } | { kind: 'rendezvous'; target: string };
@@ -87,6 +107,8 @@ export function courseOf(plan: Plan, now: number, ring: number, steps = 48) {
 
 export class OrderBook {
   private orders = new Map<string, Standing>();
+  private patrols = new Map<string, Intercept>();
+
   // Orbits that withdrawn orders left ships on.
   private stations = new Map<string, Circle>();
   private used = new Map<string, number>();
@@ -100,6 +122,51 @@ export class OrderBook {
   // The flight this tab is on, as its views last reported it. Never saved.
   private flight?: number;
   private readonly listeners = new Set<(persist: boolean) => void>();
+
+  intercept(hull: string, now: number) {
+    const order = this.patrols.get(hull);
+    return order && interceptPhase(order, now) !== 'home' ? order : undefined;
+  }
+
+  intercepts(now: number) {
+    return [...this.patrols.values()].filter((order) => interceptPhase(order, now) !== 'home');
+  }
+
+  dispatchHold(hull: string, now: number) {
+    if (this.intercept(hull, now)) return 'On intercept duty';
+    const phase = this.phase(hull, now);
+    if (phase === 'waiting' || phase === 'transfer') return 'Committed to a burn';
+    if (this.all().some(({ order, arrive }) => order.kind === 'rendezvous' && order.target === hull && arrive > now))
+      return 'Awaiting rendezvous';
+  }
+
+  dispatch(order: Intercept, epoch: number) {
+    this.sight(epoch);
+    const { hull, issued, target } = order;
+    if (!Number.isFinite(issued) || !Number.isFinite(order.arrive) || !Number.isFinite(order.burn)) return false;
+    if (issued < 0 || order.arrive <= issued || order.burn <= 0 || order.returnLeg) return false;
+    if (this.dispatchHold(hull, issued)) return false;
+    if (this.intercepts(issued).some((o) => o.target === target)) return false;
+    this.epoch = epoch;
+    this.patrols.set(hull, order);
+    this.changed();
+    return true;
+  }
+
+  recall(hull: string, now: number) {
+    const order = this.intercept(hull, now);
+    if (!order || order.returnLeg) return false;
+    // Before departure the order can simply be withdrawn. A ship that
+    // turned early flies back only as far as she has gone.
+    if (now === order.issued) this.patrols.delete(hull);
+    else
+      this.patrols.set(hull, {
+        ...order,
+        returnLeg: { depart: now, home: now + Math.min(now, order.arrive) - order.issued },
+      });
+    this.changed();
+    return true;
+  }
 
   standing(hull: string) {
     return this.orders.get(hull);
@@ -184,7 +251,7 @@ export class OrderBook {
   // The ship a hull flies in company with: her rendezvous is flown and the
   // other ship is still where the order expected her.
   company(hull: string, now: number, ring: number, chart: (hull: string) => Circle | undefined) {
-    if (this.phase(hull, now) === 'transfer') return;
+    if (this.intercept(hull, now) || this.phase(hull, now) === 'transfer') return;
     // The order that brought her where she is: the standing one once it is
     // flown, else the last she flew. An order that still waits, or one given
     // and withdrawn since, has not moved her.
@@ -193,7 +260,7 @@ export class OrderBook {
       standing && now >= standing.arrive
         ? standing
         : this.past.find((entry) => entry.hull === hull && entry.state === 'flown');
-    if (order?.order.kind !== 'rendezvous') return;
+    if (order?.order.kind !== 'rendezvous' || this.intercept(order.order.target, now)) return;
     const place = (id: string) => {
       const leg = this.leg(id, now) ?? chart(id);
       return leg && fix(leg, now, ring);
@@ -208,7 +275,7 @@ export class OrderBook {
   // she is, not from the order that brought her: an order given and withdrawn
   // since does not move her.
   alongside(hull: string, now: number, ring: number, chart: (hull: string) => Circle | undefined) {
-    if (this.phase(hull, now) === 'transfer') return;
+    if (this.intercept(hull, now) || this.phase(hull, now) === 'transfer') return;
     const leg = this.leg(hull, now) ?? chart(hull);
     if (!leg) return;
     const mine = fix(leg, now, ring);
@@ -322,6 +389,8 @@ export class OrderBook {
     chart: (hull: string) => Circle | undefined,
     options: QuoteOptions = {},
   ): Quote {
+    if (this.intercept(hull, now)) return refused('On intercept duty');
+    if (order.kind === 'rendezvous' && this.intercept(order.target, now)) return refused('Target on intercept duty');
     const name = options.name ?? ((id: string) => id);
     const charted = chart(hull);
     if (!charted) return refused('Not in orbit here');
@@ -421,7 +490,8 @@ export class OrderBook {
 
   issue(hull: string, plan: Plan, now: number, epoch?: number) {
     this.sight(epoch);
-    if (this.phase(hull, now) === 'transfer') return false;
+    if (this.intercept(hull, now) || this.phase(hull, now) === 'transfer') return false;
+    if (plan.order.kind === 'rendezvous' && this.intercept(plan.order.target, now)) return false;
     const before = this.orders.get(hull);
     if (before) this.file(before, now <= before.depart ? 'replaced' : 'flown');
     this.used.set(hull, this.spent(hull) - this.refund(hull, now) + totalDeltaV(plan));
@@ -474,6 +544,7 @@ export class OrderBook {
 
   private empty() {
     this.orders = new Map();
+    this.patrols.clear();
     this.stations = new Map();
     this.used = new Map();
     this.emits = new Map();
@@ -513,7 +584,15 @@ export class OrderBook {
   }
 
   clear() {
-    if (!this.orders.size && !this.stations.size && !this.used.size && !this.emits.size && !this.past.length) return;
+    if (
+      !this.patrols.size &&
+      !this.orders.size &&
+      !this.stations.size &&
+      !this.used.size &&
+      !this.emits.size &&
+      !this.past.length
+    )
+      return;
     this.empty();
     this.changed();
   }
@@ -533,6 +612,7 @@ export class OrderBook {
       v: 1,
       epoch: this.epoch,
       orders: this.all(),
+      intercepts: [...this.patrols.values()],
       stations: [...this.stations],
       used: [...this.used],
       emits: [...this.emits],
@@ -548,6 +628,7 @@ export class OrderBook {
     if (saved?.epoch !== undefined && this.flight !== undefined && apart(saved.epoch, this.flight)) return;
     this.empty();
     if (saved) {
+      this.patrols = new Map(saved.intercepts.map((order) => [order.hull, order]));
       this.orders = new Map(saved.orders.map((order) => [order.hull, order]));
       this.stations = new Map(saved.stations);
       this.used = new Map(saved.used);

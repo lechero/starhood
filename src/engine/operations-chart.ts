@@ -1,3 +1,4 @@
+import { duration } from '../lib/astro/format';
 import { TAU } from '../lib/astro/constants';
 import type { localFrame } from './ship-local';
 import type { DeckStatus } from './ship-ports';
@@ -83,6 +84,54 @@ function stationRing(ctx: Context, local: Local, radius: number) {
   return centre;
 }
 
+// Sol compresses the inner system. Bow the link away from Aurora so the
+// moving fix remains visible even on short projected Earth–Jupiter legs.
+function interceptLink(ctx: Context, a: Point, b: Point, progress: number[], selected: boolean) {
+  const dx = b.x - a.x,
+    dy = b.y - a.y;
+  const length = Math.max(1, Math.hypot(dx, dy));
+  const bow = Math.min(115, Math.max(58, length * 0.56)) * (dy > 0 ? 1 : -1);
+  const x = (-dy / length) * bow,
+    y = (dx / length) * bow;
+  const point = (t: number) => ({
+    x: a.x + dx * t + 2 * t * (1 - t) * x,
+    y: a.y + dy * t + 2 * t * (1 - t) * y,
+  });
+  const ink = '#75f3d9';
+  ctx.save();
+  ctx.globalAlpha = selected ? 1 : 0.64;
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = ink;
+  ctx.shadowColor = ink;
+  ctx.shadowBlur = 6;
+  ctx.setLineDash(progress.length ? [5, 3] : [2, 4]);
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.quadraticCurveTo(a.x + dx / 2 + x, a.y + dy / 2 + y, b.x, b.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = ink;
+  for (const t of progress.length ? progress : [0.55]) {
+    const p = point(t);
+    if (!progress.length) {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(Math.atan2(dy + 2 * (1 - 2 * t) * y, dx + 2 * (1 - 2 * t) * x));
+      ctx.beginPath();
+      ctx.moveTo(-4, -5);
+      ctx.lineTo(2, 0);
+      ctx.lineTo(-4, 5);
+      ctx.stroke();
+    } else {
+      circle(ctx, p, 6);
+      ctx.stroke();
+      ctx.fillStyle = '#edfffc';
+      circle(ctx, p, 3);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 export function drawOperations(
   ctx: Context,
   layer: OperationsLayer,
@@ -108,6 +157,22 @@ export function drawOperations(
         return [{ item, p: solar.view.screen(planet), radius: planet.size + 6 }];
       })
       .sort((a, b) => a.p.y - b.p.y);
+    const earth = solar.planets.find((p) => p.body.id === 'earth');
+    if (earth) {
+      const start = solar.view.screen(earth);
+      for (const { item, p } of worlds) {
+        const selected = item.id === layer.current.id;
+        const moving = item.patrols.filter((v) => !v.station);
+        if (moving.length || (selected && layer.choosing))
+          interceptLink(
+            ctx,
+            start,
+            p,
+            moving.map((v) => v.progress),
+            selected,
+          );
+      }
+    }
     for (let row = 0; row < 2; row++) {
       worlds
         .slice(row * 2, row * 2 + 2)
@@ -170,6 +235,16 @@ export function drawOperations(
       ctx.stroke();
       ctx.setLineDash([]);
     }
+    if ('patrols' in item && item.patrols.some((v) => v.station)) {
+      // A mint orbital arc marks an interceptor that has made contact.
+      ctx.strokeStyle = ctx.fillStyle = '#75f3d9';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, radius + 3, Math.PI, 1.5 * Math.PI);
+      ctx.stroke();
+      circle(ctx, { x: p.x, y: p.y - radius - 3 }, 3);
+      ctx.fill();
+    }
     hits.push({ id: 'ops/' + item.id, ...p, w: 36, h: 36 });
   }
   for (const { item, slot } of marks) {
@@ -205,8 +280,18 @@ export function drawOperations(
     ctx.fill();
     ctx.fillText(item.title, x + 6, y - 3, w - 32);
     ctx.font = '11px "Geist Mono Variable",monospace';
-    ctx.fillStyle = '#e3f2ff';
-    ctx.fillText(item.detail, x, y + 13, w - 12);
+    const patrols = 'patrols' in item ? item.patrols : [];
+    const lead = patrols[0];
+    const label =
+      patrols.length > 1
+        ? patrols.length + ' deployed'
+        : lead
+          ? lead.ship.name +
+            ' · ' +
+            (lead.station ? 'On site' : lead.phase === 'returning' ? 'RTB' : duration(lead.remaining))
+          : item.detail;
+    ctx.fillStyle = lead ? '#75f3d9' : '#e3f2ff';
+    ctx.fillText(label, x, y + 13, w - 12);
     hits.unshift({ id: 'ops/' + item.id, ...slot });
   }
   ctx.restore();

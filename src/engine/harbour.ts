@@ -553,7 +553,7 @@ export interface Track {
 }
 const trackSteps = 72;
 // Seconds ahead that tell which way a ship is making.
-const lookAhead = 20;
+export const lookAhead = 20;
 const runsByKey = new Map(fleetRuns.map((ship) => [fleetKey(ship), ship]));
 // A ship of the fleet on her run, as the chart of one world sees her: where
 // she is from its centre, in km, and that far again along the way she makes.

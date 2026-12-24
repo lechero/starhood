@@ -3,16 +3,18 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { TAU } from '../lib/astro/constants';
 import { hullPose } from '../lib/flight/steering';
 import type { DeckStatus } from './ship-ports';
-import { fleetPositions, plies, type Capital, type FleetRun } from './capitals';
+import { fleetKey, fleetPositions, plies, type Capital, type FleetRun } from './capitals';
 import { harbour } from './harbour';
 
 // Reuse the exact orbital fix drawn by the station map. This snapshot only
 // goes to the renderer. The player's orders, clock and stores stay on Aurora.
 export function fleetObserver(s: DeckStatus, ship: Capital) {
   if (plies(ship)) return runObserver(s, ship);
+  const patrol = !ship.unit && s.patrols?.find((p) => p.ship.hull === ship.hull);
+  if (patrol && patrol.station) ship = { ...ship, id: patrol.order.world };
   if (ship.hull === 'vigil' && s.escortHost && s.escortHost !== ship.id) ship = { ...ship, id: s.escortHost };
   const ring = s.orbitFor(ship.id);
-  const contact = fleetPositions(s, ring).find((p) => p.ship.hull === ship.hull);
+  const contact = fleetPositions(s, ring).find((p) => fleetKey(p.ship) === fleetKey(ship));
   if (!contact) return;
   const { offset, tangent, period } = contact;
   return observed(s, ship, offset, tangent.map((v) => (v * TAU) / period) as Vec3);

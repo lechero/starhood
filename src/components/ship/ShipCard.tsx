@@ -2,6 +2,8 @@ import { Show } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import type { FleetObserver } from '~/engine/fleet-observer';
 import { authorityFor, authorityNames } from '~/engine/vessel-roster';
+import { AU_KM } from '~/lib/astro/constants';
+import { formatDistance } from '~/lib/astro/format';
 import type { Vec3 } from '~/lib/astro/kepler';
 import { norm } from '~/lib/flight/navigation';
 import { subtract } from '~/lib/flight/propagator';
@@ -16,6 +18,8 @@ export function ShipCard(props: {
   from: Vec3;
   // Aurora's own flight to her, if she is on one.
   passage?: 'flying' | 'keeping';
+  intercept?: { assigned: boolean };
+  openIntercept: () => void;
   navigate: () => void;
   follow: () => void;
   close: () => void;
@@ -44,7 +48,9 @@ export function ShipCard(props: {
         <div>
           <dt>Range</dt>
           <dd>
-            {range() < 100 ? range().toFixed(1) : km(range())} <em>km</em>
+            <Show when={range() < 1e6} fallback={formatDistance(range() / AU_KM)}>
+              {range() < 100 ? range().toFixed(1) : km(range())} <em>km</em>
+            </Show>
           </dd>
         </div>
         <div>
@@ -60,7 +66,14 @@ export function ShipCard(props: {
           </dd>
         </div>
       </dl>
-      <div class="am-pick-does">
+      <div class="am-pick-does" data-intercept={props.intercept ? 'true' : undefined}>
+        <Show when={props.intercept}>
+          {(intercept) => (
+            <button class="am-pick-intercept" onClick={() => props.openIntercept()}>
+              {intercept().assigned ? 'Orders' : 'Intercept'}
+            </button>
+          )}
+        </Show>
         <Show
           when={props.passage ?? props.contact.doing}
           fallback={
