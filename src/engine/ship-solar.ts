@@ -99,9 +99,10 @@ export function solarFrame(
     });
   const outside = boundary(fix) > 1;
   const ship = edge(fix);
-  // An orbiting ship and its host can be less than a pixel apart.
-  // Offset only the hull icon, keeping the route and leader on the true fix.
-  for (const p of planets) {
+  // An orbiting ship and its host can be less than a pixel apart. A chart
+  // about the ship draws her there, over her world. On the others, offset
+  // only the hull icon, keeping the route and leader on the true fix.
+  for (const p of follow ? [] : planets) {
     if (!p.visible || outside) continue;
     const dx = ship.x - p.x,
       dy = ship.y - p.y;
@@ -121,7 +122,6 @@ export function solarFrame(
     }
     break;
   }
-  view.lock(ship);
   const sunSize = Math.max(6, Math.min(26, radius * 0.068) * iconScale);
   return { radius, reach, angle, polar, project, planets, fix, ship, size, sunSize, outside, edge, boundary, view };
 }
@@ -405,8 +405,11 @@ export function drawSolar(
         p.body.id === 'earth' && (s.target === 'moon' || s.reference === 'moon') ? 'Earth · Moon' : p.body.name;
       const detail =
         small || (r < 240 && p.au < 2 && frame.reach > beltRegion.outerAu * AU_KM) ? '' : p.au.toFixed(2) + ' AU';
-      if (!label(p, p.size + 5, name, p.color, detail, p.body.id))
-        label(p, p.size + 2, p.body.name, p.color, '', p.body.id);
+      // A ship over her world covers it. Its name goes clear of her marker.
+      const off = Math.hypot(ship.x - p.x, ship.y - p.y) + size * 0.56;
+      const room = frame.view.follow && off < p.size + size * 1.12 ? Math.max(p.size, off) : p.size;
+      if (!label(p, room + 5, name, p.color, detail, p.body.id))
+        label(p, room + 2, p.body.name, p.color, '', p.body.id);
     }
     if (!small) label(origin, r * 0.07, 'Sun', '#ffd38d');
     for (const run of runs) label(run.p, 8, run.seen.name, run.color, small ? '' : run.seen.label);

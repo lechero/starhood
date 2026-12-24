@@ -159,7 +159,7 @@ export function rangeProbe(ctx: CanvasRenderingContext2D, frame: ReturnType<type
 }
 
 // Sample the ship's actual range circles through the same projection as
-// the orbital tracks. The screen marker can be displaced from this fix.
+// the orbital tracks, about her true fix.
 export function orbitalRanges(ctx: CanvasRenderingContext2D, frame: ReturnType<typeof localFrame>, status: DeckStatus) {
   if (frame.ship.outside) return;
   const [x, y, z] = subtract(status.state.position, frame.ring.position);

@@ -49,6 +49,36 @@ it('keeps the selected orbital hull at the origin on a round trip without a dupl
   expect(localFrame(status, 1280, 500, 1, 0, 'earth').view.centre).toEqual({ x: 0, y: 0 });
 });
 
+it('draws the ship the chart is about where she is, over her world and far side alike', () => {
+  const status = deck();
+  const scale = orbitScale(status, 'earth');
+  const vigil = capitals.find((c) => c.hull === 'vigil')!;
+  const other = fleetObserver(status, vigil)!;
+  let over = 0;
+  const behind = new Set<number>();
+  for (const [s, focus] of [
+    [status, {}],
+    [other.status, vigil],
+  ] as const) {
+    for (const tilt of [0, 0.92, 1.3, 1.57])
+      for (let turn = 0; turn < 8; turn++) {
+        const angle = (turn * Math.PI) / 4;
+        for (const zoom of [0.1, 0.5, 1, 1.3, 2]) {
+          const chart = localFrame(s, 1280, 580, zoom, angle, 'earth', tilt, scale, focus);
+          expect(chart.ship).toMatchObject(chart.project(chart.offset));
+          const world = chart.planets.find((p) => p.body.id === 'earth')!;
+          if (Math.hypot(chart.ship.x - world.x, chart.ship.y - world.y) < world.size) over++;
+          behind.add(Math.round(chart.behind));
+        }
+        const solar = solarFrame(s, 1280, 580, SOLAR_FIT, angle, true, tilt, focus);
+        expect(solar.ship).toEqual(solar.project(s.state.position));
+      }
+  }
+  // The angles above do take her across the disc, before it and behind it.
+  expect(over).toBeGreaterThan(20);
+  expect(behind).toEqual(new Set([0, 1]));
+});
+
 it('uses the same displacement for the orbital canvas, control collisions and hit tests', () => {
   const status = deck();
   const chart = localFrame(status, 1280, 580, 1, 0.5, 'earth', 0.6, undefined, {});

@@ -1501,6 +1501,7 @@ export function shipView(
           scope.clientHeight,
           { azimuth, polar, distance: ratio },
           chartTarget,
+          admiral,
         );
         scope.style.opacity = '1';
         const ctx = scopeContext(scope, pixelRatio);

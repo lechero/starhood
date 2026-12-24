@@ -6,6 +6,7 @@ import { callStages, type Stage } from '../lib/vessel/traffic';
 import { fleetKey, fleetPositions } from './capitals';
 import { facilityKey, facilityPositions } from './facilities';
 import { Harbour } from './harbour';
+import { chartHarbour } from './harbour-chart';
 import { ShipSession } from './ship-session';
 
 // The session starts a course solver. Nothing here asks it for a course.
@@ -86,6 +87,29 @@ describe('the harbour of the deck', () => {
       }
     }
     expect(alongside).toBeGreaterThan(0);
+  });
+
+  it('names every ship on the orbital chart at her own position, on a call too', () => {
+    const { open } = deck();
+    const harbour = open();
+    const project = ([x, y]: Vec3) => ({ x: x / 40, y: -y / 40 });
+    const named = new Map<string, { x: number; y: number }>();
+    chartHarbour({} as CanvasRenderingContext2D, harbour, {
+      host: 'earth',
+      project,
+      onChart: () => true,
+      path() {},
+      label(p, _text, _color, _gap, key) {
+        named.set(key, p);
+        return true;
+      },
+      resolved: true,
+      close: true,
+      ringKm: 7327,
+    }).names();
+    const calls = harbour.sightings.filter((seen) => seen.host === 'earth');
+    expect(calls.some((seen) => seen.place)).toBe(true);
+    for (const seen of calls) expect(named.get('traffic/' + seen.id)).toEqual(project(harbour.from(seen, 'earth')));
   });
 
   it('plans the same traffic whenever the deck is opened', () => {
