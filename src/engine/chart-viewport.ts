@@ -1,10 +1,13 @@
 import type { MapHit } from './ship-rendezvous';
+import type { ChartLayout } from './chart-layout';
 import type { Outskirts } from './chart-outskirts';
 
 type Point = { x: number; y: number };
 // How far a chart's stylesheet fades each edge under the instruments, in pixels.
 export type ChartFade = { left: number; top: number; right: number; bottom: number };
 export type ChartFocus = {
+  layout?: ChartLayout;
+  controls?: Omit<MapHit, 'id'>[];
   name?: string;
   hull?: string;
   radius?: number;

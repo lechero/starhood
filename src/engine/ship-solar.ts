@@ -1,3 +1,6 @@
+import { crosses, pin, reserveTraffic } from './chart-layout';
+import { orbitalFleet } from './capitals';
+import type { DeckStatus } from './ship-ports';
 import { chartViewport, orbitRadius, type ChartFocus } from './chart-viewport';
 import { labelSlots } from './label-slots';
 import { sol } from '../data/sol';
@@ -51,10 +54,26 @@ export function chartDepth(angle: number, polar = 0) {
   return ([x, y, z]: Vec3) => -(x * toEye[0] + y * toEye[1] + z * toEye[2]);
 }
 
-// The short side defines the scale, but every pixel of the long side can
-// show a world or course. A single scale keeps bearings and orbits intact.
+// In Admiral a light logarithmic scale outside Earth's orbit gives the
+// inner worlds room at Neptune's range. Apply the same transform to the
+// ship, bodies, flight, orbit paths and belt, before the camera tilt.
+function solarRadius(km: number) {
+  return km <= AU_KM ? km : AU_KM * (1 + Math.log(km / AU_KM));
+}
+
+function overviewProjection(radius: number, reach: number, angle: number, polar: number) {
+  const plane = solarProjection(radius, solarRadius(reach), angle, polar);
+  return (v: Vec3) => {
+    const p = plane(v);
+    const km = Math.hypot(...v);
+    if (km <= AU_KM) return p;
+    const k = solarRadius(km) / km;
+    return { x: p.x * k, y: p.y * k };
+  };
+}
+
 export function solarFrame(
-  s: ShipStatus,
+  s: ShipStatus & Pick<DeckStatus, 'escortFix' | 'escortHost'>,
   width: number,
   height: number,
   reach: number,
@@ -64,14 +83,16 @@ export function solarFrame(
   follow?: ChartFocus,
 ) {
   const view = chartViewport(follow);
+  const overview = !!follow?.layout;
+  const projection = overview ? overviewProjection : solarProjection;
   let radius = Math.max(40, Math.min(width, height) / 2 - 12);
   if (follow) {
-    const fix = solarProjection(radius, reach, angle, polar)(s.state.position);
+    const fix = projection(radius, reach, angle, polar)(s.state.position);
     radius = follow.radius ?? orbitRadius(width, height, radius, fix, 0.94);
   }
   // Give the four inner planets room to separate as Jupiter comes into
   // view. Pick targets below keep their touch padding at every scale.
-  const iconScale = Math.min(1, ((beltRegion.outerAu * AU_KM) / reach) ** 0.7);
+  const iconScale = Math.max(overview ? 0.53 : 0, Math.min(1, ((beltRegion.outerAu * AU_KM) / reach) ** 0.7));
   const size = follow?.hullSize ?? Math.min(38, Math.max(16, radius * 0.108 * (AU_KM / reach) ** 0.18));
   const margin = size * 0.6 + 4;
   const limitX = Math.max(1, width / 2 - margin);
@@ -82,13 +103,14 @@ export function solarFrame(
     const scale = 1 / Math.max(1, boundary(p));
     return { x: centre.x + (p.x - centre.x) * scale, y: centre.y + (p.y - centre.y) * scale };
   };
-  const project = solarProjection(radius, reach, angle, polar);
+  const project = projection(radius, reach, angle, polar);
   const fix = project(s.state.position);
-  view.lock(fix, radius / reach, width, height);
+  view.lock(fix, radius / (overview ? solarRadius(reach) : reach), width, height);
   // The worlds this scale leaves off the canvas wait at its edge.
   const { outskirts } = follow ?? {};
   const planets = s.bodies
     .filter(({ body }) => {
+      if (overview && body.id === s.escortHost && s.escortFix && !s.escortFix.impact) return true;
       if (!outskirts && body.id in outerThreshold) return reach > outerThreshold[body.id] * AU_KM;
       return colors[body.id] || (belt && beltSite(body.id));
     })
@@ -101,6 +123,8 @@ export function solarFrame(
       const site = {
         body,
         ...point,
+        fix: point,
+        ships: overview ? orbitalFleet(body.id, s).length : 0,
         color: colors[body.id] ?? '#ffcd85',
         au: Math.hypot(...position) / AU_KM,
         km: norm(subtract(position, s.state.position)),
@@ -145,7 +169,35 @@ export function solarFrame(
     }
     break;
   }
-  const sunSize = Math.max(6, Math.min(26, radius * 0.068) * iconScale);
+  const sunSize = Math.max(overview ? 9 : 6, Math.min(26, radius * 0.068) * iconScale);
+  const sun = { x: 0, y: 0 };
+  if (follow?.layout) {
+    // At a mooring the ship and world share a pixel. Separate only the
+    // visual icons, leaving the course and physical measurements intact.
+    const marks = planets
+      .filter((p) => p.visible)
+      .sort((a, b) => b.ships - a.ships)
+      .map((p) => ({
+        key: p.body.id,
+        point: { x: p.x, y: p.y },
+        x: p.x,
+        y: p.y,
+        r: p.size + 8,
+        marker: p as Point,
+      }));
+    if (boundary(sun) <= 1) marks.unshift({ key: 'sun', point: { ...sun }, ...sun, r: sunSize + 5, marker: sun });
+    const omitted = follow.layout.arrange(marks, [{ ...ship, r: size * 0.67 + 5 }], follow.controls ?? [], centre, {
+      left: -width / 2,
+      right: width / 2,
+      top: -height / 2,
+      bottom: height / 2,
+    });
+    for (const p of planets) if (omitted.has(p.body.id)) p.visible = false;
+    for (const p of marks) {
+      p.marker.x = p.x;
+      p.marker.y = p.y;
+    }
+  }
   return {
     radius,
     reach,
@@ -153,7 +205,8 @@ export function solarFrame(
     polar,
     project,
     planets,
-    sun: { x: 0, y: 0 },
+    sun,
+    overview,
     fix,
     ship,
     size,
@@ -172,17 +225,20 @@ let particles: Float32Array | undefined;
 
 // Unnamed dust is statistical. Only individual bodies have flight solutions.
 function drawBelt(ctx: CanvasRenderingContext2D, frame: SolarFrame) {
-  const px = (frame.radius * AU_KM) / frame.reach;
+  const px = (frame.radius * AU_KM) / (frame.overview ? solarRadius(frame.reach) : frame.reach);
+  const scale = (au: number) => (frame.overview ? (px * solarRadius(au * AU_KM)) / AU_KM : px * au);
   const { centre } = frame.view;
   const halfW = ctx.canvas.clientWidth / 2;
   const halfH = ctx.canvas.clientHeight / 2;
-  if (!frame.polar && px * beltRegion.innerAu > Math.hypot(halfW, halfH)) return;
+  if (!frame.polar && scale(beltRegion.innerAu) > Math.hypot(halfW, halfH)) return;
   particles ??= regionParticles(beltRegion, 0x5eed);
-  const project = solarProjection(px, 1, frame.angle, frame.polar);
+  const project = frame.overview
+    ? (v: Vec3) => frame.project([v[0] * AU_KM, v[1] * AU_KM, v[2] * AU_KM])
+    : solarProjection(px, 1, frame.angle, frame.polar);
   ctx.save();
   const squash = Math.max(0.08, Math.abs(Math.cos(frame.polar)));
   ctx.scale(1, squash);
-  const wash = ctx.createRadialGradient(0, 0, px * beltRegion.innerAu, 0, 0, px * beltRegion.outerAu);
+  const wash = ctx.createRadialGradient(0, 0, scale(beltRegion.innerAu), 0, 0, scale(beltRegion.outerAu));
   wash.addColorStop(0, '#a3997700');
   wash.addColorStop(0.5, '#bda88313');
   wash.addColorStop(1, '#a3997700');
@@ -274,7 +330,7 @@ function route(ctx: CanvasRenderingContext2D, frame: SolarFrame, s: ShipStatus) 
   return frame.project(end);
 }
 
-const solarSlots = labelSlots<[number, number]>();
+const solarSlots = labelSlots<[number, number, number]>();
 
 export function drawSolar(
   ctx: CanvasRenderingContext2D,
@@ -308,6 +364,7 @@ export function drawSolar(
   ctx.fillRect(origin.x - r, origin.y - r, r * 2, r * 2);
   if (orbits) {
     for (const p of planets) {
+      if (p.body.id === 'moon') continue;
       if (beltSite(p.body.id) && p.body.id !== s.target && p.body.id !== s.reference) continue;
       const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 0.9);
       glow.addColorStop(0, p.color + 'db');
@@ -323,7 +380,17 @@ export function drawSolar(
   }
   const berth = tracks ? route(ctx, frame, s) : undefined;
   const onChart = (p: Point) => frame.boundary(p) <= 1;
-  const runs = harbour ? solarHarbour(ctx, harbour, frame.project, onChart) : [];
+  const disc = frame.overview ? frame.sunSize * 2 + 8 : r * 0.16;
+  const room = frame.overview ? size * 1.32 + 6 : size;
+  const blocked = [...overlays, { ...origin, w: disc, h: disc }, { ...ship, w: room, h: room }];
+  const worlds = planets.filter((p) => p.visible);
+  for (const p of worlds) {
+    const d = p.size + 5;
+    blocked.push({ x: p.x, y: p.y, w: 2 * d, h: 2 * d });
+  }
+  const runs = harbour
+    ? solarHarbour(ctx, harbour, frame.project, onChart, frame.overview ? reserveTraffic(blocked) : undefined)
+    : [];
   // Over the dust, the orbits and the runs, and under the worlds, the hull
   // and every name, which are all still to come. The belt closes up as the
   // chart widens, so its marks shrink with it, as the worlds' do.
@@ -347,9 +414,11 @@ export function drawSolar(
       )
     : undefined;
   ctx.restore();
-  const blocked = [...overlays, { ...origin, w: r * 0.16, h: r * 0.16 }, { ...ship, w: size, h: size }];
   const target = s.target === 'moon' ? 'earth' : s.target;
-  const worlds = planets.filter((p) => p.visible);
+  if (frame.overview) {
+    if (onChart(origin)) pin(ctx, { x: 0, y: 0 }, origin, frame.sunSize, '#ffc477');
+    for (const p of worlds) if (!p.held) pin(ctx, p.fix, p, p.size, p.color);
+  }
   // The paths sit behind the Three.js meshes, even where an orbit crosses a planet.
   ctx.save();
   ctx.globalAlpha = 1;
@@ -362,8 +431,8 @@ export function drawSolar(
   ctx.restore();
   for (const p of worlds) {
     const d = p.size + 5;
-    blocked.push({ x: p.x, y: p.y, w: 2 * d, h: 2 * d });
-    hits.push({ x: p.x, y: p.y, id: p.body.id, w: Math.max(32, d * 2), h: Math.max(32, d * 2) });
+    const hit = Math.max(frame.overview ? 14 : 32, d * 2);
+    hits.push({ x: p.x, y: p.y, id: p.body.id, w: hit, h: hit });
     if (p.body.id === target) circle(ctx, p, d, '#9deeff');
     if (p.held) farther(ctx, p, p.color);
   }
@@ -371,12 +440,18 @@ export function drawSolar(
 
   const halfW = ctx.canvas.clientWidth / 2,
     halfH = ctx.canvas.clientHeight / 2;
+  const firstLabel = blocked.length;
+  const hull = { ...ship, w: size, h: size * 0.7 };
   const place = solarSlots(ctx);
   const label = (p: Point, offset: number, name: string, color: string, detail = '', id = '') => {
-    const font = (small ? 10 : 12) + 'px "Geist Mono Variable",monospace';
+    const group = id.startsWith('fleet-at/');
+    const font = frame.overview
+      ? '550 ' + (small ? 11 : 13) + 'px "Geist Variable",sans-serif'
+      : (small ? 10 : 12) + 'px "Geist Mono Variable",monospace';
     ctx.font = font;
-    const w = Math.max(ctx.measureText(name).width, ctx.measureText(detail).width) + 10;
-    const h = detail ? 33 : 18;
+    const w =
+      Math.max(ctx.measureText(name).width, ctx.measureText(detail).width, detail.length * 6) + (group ? 20 : 10);
+    const h = group ? 40 : detail ? 33 : 18;
     const side = p.x < 0 ? -1 : 1;
     const offsets: [number, number][] = [
       [side, -1],
@@ -388,9 +463,11 @@ export function drawSolar(
       [side, 0],
       [-side, 0],
     ];
-    return place(id || name, offsets, ([dx, dy]) => {
-      const x = p.x + dx * (offset + w / 2 + 5),
-        y = p.y + dy * (offset + h / 2);
+    const choices = frame.overview ? [0, 16, 36, 60, 90] : [0];
+    const slots = choices.flatMap((step) => offsets.map(([x, y]): [number, number, number] => [x, y, step]));
+    return place(id || name, slots, ([dx, dy, step]) => {
+      const x = p.x + dx * (offset + step + w / 2 + 5),
+        y = p.y + dy * (offset + step + h / 2);
       if (
         Math.abs(x - frame.view.centre.x) + w / 2 > halfW - 2 ||
         Math.abs(y - frame.view.centre.y) + h / 2 > halfH - 2
@@ -398,25 +475,34 @@ export function drawSolar(
         return false;
       if (blocked.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 + 2 && Math.abs(b.y - y) < (b.h + h) / 2 + 2))
         return false;
+      const end = { x: x - dx * (w / 2 - 4), y: y - dy * (h / 2 - 3) };
+      if (frame.overview) {
+        if (p !== ship && !group && crosses(p, end, hull)) return false;
+        if (blocked.some((b, i) => i >= firstLabel && crosses(p, end, b))) return false;
+      }
       const rect = { x, y, w, h };
       blocked.push(rect);
       if (id) hits.push({ ...rect, id });
-      const a = Math.atan2(y - p.y, x - p.x);
+      const a = Math.atan2(end.y - p.y, end.x - p.x);
       ctx.beginPath();
       ctx.moveTo(p.x + offset * Math.cos(a), p.y + offset * Math.sin(a));
-      ctx.lineTo(x - (dx * w) / 2, y);
+      ctx.lineTo(end.x, end.y);
       ctx.strokeStyle = color + 'aa';
       ctx.stroke();
-      ctx.fillStyle = '#060e19dc';
+      ctx.fillStyle = group ? '#0a2439ef' : '#060e19dc';
       ctx.beginPath();
-      ctx.roundRect(x - w / 2, y - h / 2, w, h, 4);
+      ctx.roundRect(x - w / 2, y - h / 2, w, h, group ? 9 : 4);
       ctx.fill();
+      if (group) {
+        ctx.strokeStyle = '#65d9ffac';
+        ctx.stroke();
+      }
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = color;
       ctx.fillText(name, x, y - (detail ? 7 : 0));
       if (detail) {
-        ctx.fillStyle = '#aec1d6';
+        ctx.fillStyle = group ? '#77ebff' : '#aec1d6';
         ctx.font = '10px "Geist Mono Variable",monospace';
         ctx.fillText(detail, x, y + 8);
       }
@@ -441,6 +527,16 @@ export function drawSolar(
       ctx.lineTo(ship.x + x * d * 0.62, ship.y + y * d);
       ctx.stroke();
     }
+  if (labels && frame.overview) {
+    for (const p of worlds) {
+      if (!p.ships) continue;
+      // A fleet to be wary of says whose it is, in the ink of its standing.
+      const wary = watched?.lines.get(p.body.id);
+      const title = (wary?.text ?? p.ships + (p.ships === 1 ? ' ship' : ' ships')) + '  ›';
+      label(p, p.size + 10, p.body.name + ' orbit', wary?.color ?? '#ebfaff', title, 'fleet-at/' + p.body.id);
+    }
+    label(origin, frame.sunSize + 4, 'Sun', '#ffd38d');
+  }
   if (labels || frame.outside)
     label(
       ship,
@@ -467,16 +563,27 @@ export function drawSolar(
     if (labels) label(p, 6, s.bodies.find((b) => b.body.id === s.target)!.body.name, '#8beaff');
   } else if (berth && !worlds.some((p) => Math.hypot(berth.x - p.x, berth.y - p.y) < p.size + 8)) {
     circle(ctx, berth, 5, '#a2f6ff');
-    if (labels && !small) label(berth, 6, 'Arrival', '#a2f6ff');
+    if (labels && !small && (!frame.overview || halfW >= 300)) label(berth, 6, 'Arrival', '#a2f6ff');
   }
   if (labels) {
-    for (const p of worlds.sort((a, b) => Number(b.body.id === target) - Number(a.body.id === target))) {
+    const priority = (p: (typeof worlds)[number]) =>
+      p.body.id === target ? 0 : frame.overview && beltSite(p.body.id) ? 2 : 1;
+    for (const p of worlds.sort((a, b) => priority(a) - priority(b))) {
+      if (p.ships && hits.some((h) => h.id === 'fleet-at/' + p.body.id)) continue;
+      if (
+        frame.overview &&
+        (small || halfW < 300) &&
+        beltSite(p.body.id) &&
+        p.body.id !== target &&
+        p.body.id !== s.reference
+      )
+        continue;
       const name =
         p.body.id === 'earth' && (s.target === 'moon' || s.reference === 'moon') ? 'Earth · Moon' : p.body.name;
       // A world to be wary of says why, in place of its distance.
       const wary = watched?.lines.get(p.body.id)?.text;
       const detail =
-        small || (r < 240 && p.au < 2 && frame.reach > beltRegion.outerAu * AU_KM)
+        small || (frame.overview && halfW < 300) || (r < 240 && p.au < 2 && frame.reach > beltRegion.outerAu * AU_KM)
           ? ''
           : wary
             ? wary
@@ -487,13 +594,13 @@ export function drawSolar(
       const off = Math.hypot(ship.x - p.x, ship.y - p.y) + size * 0.56;
       const room = p.held
         ? p.size + 9
-        : frame.view.follow && off < p.size + size * 1.12
+        : !frame.overview && frame.view.follow && off < p.size + size * 1.12
           ? Math.max(p.size, off)
           : p.size;
       if (!label(p, room + 5, name, p.color, detail, p.body.id))
         label(p, room + 2, p.body.name, p.color, '', p.body.id);
     }
-    if (!small) label(origin, r * 0.07, 'Sun', '#ffd38d');
+    if (!small && !frame.overview) label(origin, r * 0.07, 'Sun', '#ffd38d');
     watched?.names(label);
     for (const run of runs) label(run.p, 8, run.seen.name, run.color, small ? '' : run.seen.label);
     // The belt's names take the room the chart's own have left.
