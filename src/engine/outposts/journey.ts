@@ -186,7 +186,8 @@ export function createJourney(dot: Texture) {
       paired = ships[peer],
       near = routePose(other, peer);
     const { group } = ships[id];
-    group.visible = true;
+    // On a local cargo job she is off the apron, and has no route to show.
+    group.visible = !f.haul;
     group.position.setScalar(0);
     const { at, x, y, altitude, cruise, t, clear } = pose;
     const order = f.job?.order;
@@ -219,7 +220,7 @@ export function createJourney(dot: Texture) {
           z: (base.z + gearHeight + route.altitude) / metresPerUnit,
         };
         ships[k].lead.lights(point, route.landing ? 1 - route.u : route.u, !route.landing, route.t, {
-          absent: route.at !== 'aurora' || route.cruise,
+          absent: !!fleet.shuttles[k].haul || route.at !== 'aurora' || route.cruise,
         });
       }
     }
@@ -232,7 +233,7 @@ export function createJourney(dot: Texture) {
     dust.update(t, contact, current && !atPort(at) ? pose.thrust * (1 - ramp(altitude, 0, 23)) : 0);
     const slip = ramp(t, liftSeconds, approachAt);
     animate(ships[id], f, pose);
-    paired.group.visible = !cruise && !near.cruise && at === near.at;
+    paired.group.visible = !other.haul && !cruise && !near.cruise && at === near.at;
     if (paired.group.visible) {
       const base = berth(near.at, peer);
       paired.group.position.set(base.x + near.x, base.y + near.y, base.z + gearHeight + near.altitude).add(offset);

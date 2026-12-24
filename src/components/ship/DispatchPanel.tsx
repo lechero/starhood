@@ -1,12 +1,13 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { stopName, routePose, stopSite } from '~/engine/outposts/route';
+import { stopName, routePose, stopSite, whereabouts } from '~/engine/outposts/route';
 import { callSign, freeSlots, inventory, petrels, type Petrel, type Request } from '~/lib/flight/ship-dispatch';
 import {
   buyers,
   capacity,
   durationOf,
   holdCapacity,
+  idle,
   isSource,
   isTransfer,
   podKg,
@@ -178,7 +179,7 @@ function Hold(props: Controls) {
   const f = () => props.shuttle.state;
   const stored = () => fleet().hold.filter(Boolean).length;
   const free = () => freeSlots(fleet());
-  const ready = () => f().at === 'aurora' && !f().job && !props.shuttle.hold;
+  const ready = () => f().at === 'aurora' && !f().job && !f().haul && !props.shuttle.hold;
   const [amount, choose] = createSignal(capacity);
   const slots = () => fleet().shuttles.flatMap((s) => (isTransfer(s.job?.order) ? s.job.order.slots : []));
   return (
@@ -265,7 +266,7 @@ export function TrafficBoard(props: { shuttle: ShuttleControls }) {
           const leg = () => {
             const state = f(),
               o = state.job?.order;
-            if (!o) return stopName(state.at);
+            if (!o) return whereabouts(state);
             if (o.kind === 'fly') return stopName(state.at) + ' → ' + stopName(o.to);
             return stopName(state.at) + ' · ' + mass(o.pods);
           };
@@ -303,7 +304,7 @@ export function PetrelTabs(props: { shuttle: ShuttleControls; select: (id: Petre
           const f = () => props.shuttle.fleet.shuttles[id];
           const dest = () => {
             const o = f().job?.order;
-            return o?.kind === 'fly' ? o.to : f().at;
+            return o?.kind === 'fly' ? stopName(o.to) : whereabouts(f());
           };
           return (
             <button
@@ -316,7 +317,7 @@ export function PetrelTabs(props: { shuttle: ShuttleControls; select: (id: Petre
               </strong>
               <span>
                 {f().job?.paused ? 'Paused · ' : f().job?.order.kind === 'fly' ? '→ ' : ''}
-                {stopName(dest())}
+                {dest()}
               </span>
               <progress max={1} value={f().job ? f().job!.time / durationOf(f().job!.order) : 0} />
             </button>
@@ -336,13 +337,7 @@ export function DispatchPanel(props: {
 }) {
   const flight = () => props.shuttle.state;
   const [choice, setTab] = createSignal<string>();
-  const tab = () =>
-    choice() ??
-    (props.startHold
-      ? 'Cargo hold'
-      : props.bridge && !flight().job && !flight().cargo && flight().at === 'aurora'
-        ? 'Routes'
-        : 'Flight');
+  const tab = () => choice() ?? (props.startHold ? 'Cargo hold' : props.bridge && idle(flight()) ? 'Routes' : 'Flight');
   function send(order: Request | TradeRoute) {
     props.shuttle.order(order);
     setTab('Flight');
@@ -418,7 +413,7 @@ export function DispatchPanel(props: {
             when={tab() === 'Cargo hold'}
             fallback={
               <Show
-                when={flight().at === 'aurora' && !flight().cargo}
+                when={idle(flight())}
                 fallback={<p>Return to Aurora and empty the shuttle before assigning a new route.</p>}
               >
                 <Routes shuttle={props.shuttle} initial={props.initial} send={send} />

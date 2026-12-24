@@ -9,6 +9,7 @@ const tools = [
   ['helm', 'compass', 'Bridge'],
   ['course', 'route', 'Course'],
   ['transit', 'orbit', 'Transit'],
+  ['manage', 'station', 'Manage'],
   ['view', 'cube', 'View'],
   ['operations', 'apps', 'Operations'],
 ] as const;
@@ -21,6 +22,9 @@ export function AdmiralDock(props: {
   activity: boolean;
   preview: boolean;
   transit?: () => void;
+  // Opens the board for the world she circles, or a field close by.
+  manage?: () => void;
+  working: boolean;
 }) {
   const selected = () => {
     switch (props.sheet) {
@@ -41,10 +45,23 @@ export function AdmiralDock(props: {
         {([key, icon, label]) => (
           <button
             data-tool={key}
-            data-live={(key === 'operations' && (props.orders || props.activity)) || (key === 'course' && props.preview)}
-            hidden={(key === 'course' && props.observing) || (key === 'transit' && !props.transit)}
-            aria-expanded={key === 'transit' ? undefined : selected() === key ? 'true' : 'false'}
-            onClick={() => key === 'transit' ? props.transit?.() : props.change(selected() === key ? undefined : key)}
+            data-live={
+              (key === 'operations' && (props.orders || props.activity)) ||
+              (key === 'course' && props.preview) ||
+              (key === 'manage' && props.working)
+            }
+            hidden={
+              (key === 'course' && props.observing) ||
+              (key === 'transit' && !props.transit) ||
+              (key === 'manage' && !props.manage)
+            }
+            aria-haspopup={key === 'manage' ? 'dialog' : undefined}
+            aria-expanded={key === 'transit' || key === 'manage' ? undefined : selected() === key ? 'true' : 'false'}
+            onClick={() => {
+              if (key === 'transit') props.transit?.();
+              else if (key === 'manage') props.manage?.();
+              else props.change(selected() === key ? undefined : key);
+            }}
           >
             <Glyph name={icon} size={21} />
             <span>{label}</span>

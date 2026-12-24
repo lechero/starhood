@@ -22,6 +22,7 @@ import {
   type Transfer,
 } from './ship-freight';
 import { exchangeSchema, openExchange, marketAt, settleDelivery, serviceSpeed } from './ship-economy';
+import { haulageSchema, openHaulage } from './ship-hauls';
 import type { Mining } from './ship-mining';
 
 export const petrels = [0, 1] as const;
@@ -31,6 +32,7 @@ export const callSign = (id: Petrel) => (id === 0 ? 'Petrel 01' : 'Petrel 02');
 
 const fleetState = v.object({
   exchange: v.optional(exchangeSchema, openExchange),
+  haulage: v.optional(v.fallback(haulageSchema, openHaulage), openHaulage),
   shuttles: v.tuple([freightSchema, freightSchema]),
   hold: v.pipe(
     v.array(
@@ -48,6 +50,7 @@ export type Fleet = v.InferOutput<typeof fleetState>;
 export const emptyFleet = (lead = emptyFreight()): Fleet => ({
   shuttles: [lead, emptyFreight()],
   exchange: openExchange(),
+  haulage: openHaulage(),
   hold: Array(holdCapacity).fill(null),
 });
 export type Request = Exclude<Order, Transfer> | (({ kind: 'stow' } | { kind: 'withdraw' }) & { pods: number } & Lot);
@@ -110,7 +113,7 @@ export function replaceShuttle(fleet: Fleet, id: Petrel, flight: Freight): Fleet
 export function dispatch(fleet: Fleet, id: Petrel, request: Request, mining: Mining, elapsed: number): Fleet {
   const f = fleet.shuttles[id],
     other = fleet.shuttles[sister(id)];
-  if (f.job) return fleet;
+  if (f.job || f.haul) return fleet;
   let order: Order;
   if (request.kind === 'stow' || request.kind === 'withdraw') {
     const booked = slotsFor(other);

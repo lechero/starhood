@@ -15,7 +15,7 @@ import {
 } from '../../lib/flight/ship-freight';
 import { deckLoad, readyToDepart, securedFlights } from '../aurora/sortie';
 import { sites } from './catalog';
-import { berth, podPosition, routePose, gearHeight } from './route';
+import { berth, podPosition, routePose, gearHeight, whereabouts } from './route';
 
 it.each(sites)('clears the departure deck and brings the gear down at $name', (site) => {
   const f = orderFreight(emptyFreight(), { kind: 'fly', to: site.id }, {}, 0);
@@ -104,4 +104,10 @@ it('reserves only the lead Petrel and blocks main drive departure', () => {
   expect(deckLoad(away)).toMatchObject({ petrels: 1, leadPetrel: false });
   expect(readyToDepart(away)).toBe(false);
   expect(readyToDepart({ ...securedFlights, pods: 3 })).toBe(true);
+});
+
+it('says a Petrel on a local cargo job is away, not on the apron', () => {
+  const hauling = { ...emptyFreight(), haul: true };
+  expect([routePose(emptyFreight()).phase, whereabouts(emptyFreight())]).toEqual(['On the apron', 'Aurora']);
+  expect([routePose(hauling).phase, whereabouts(hauling)]).toEqual(['On a cargo job', 'Local cargo job']);
 });

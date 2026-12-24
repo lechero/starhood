@@ -15,6 +15,8 @@ import { ramp, sites, inOrbit } from './catalog';
 
 export const stopSite = (id: Stop) => sites.find((site) => site.id === id);
 export const stopName = (id: Stop) => stopSite(id)?.name ?? 'Aurora';
+/** Where a shuttle is, for a line of text. A local cargo job has no stop. */
+export const whereabouts = (f: Freight) => (f.haul ? 'Local cargo job' : stopName(f.at));
 export const atPort = (id: Stop) => {
   const s = stopSite(id);
   return !!s && inOrbit(s);
@@ -76,6 +78,7 @@ export function routePose(f: Freight, id: Petrel = 0) {
   const gear = 1 - ramp(u, 0.22, 0.46);
   function label() {
     if (!job) {
+      if (f.haul) return 'On a cargo job';
       if (at === 'aurora') return 'On the apron';
       return atPort(at) ? 'Docked' : 'Landed';
     }

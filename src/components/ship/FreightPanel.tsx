@@ -26,6 +26,8 @@ import {
 
 export type ShuttleControls = {
   jobs: (site?: Site) => void;
+  // The local cargo jobs, where a view of them is at hand.
+  cargo?: () => void;
   mission?: string;
   fleet: Fleet;
   exchange: (asset?: Asset) => void;
@@ -129,10 +131,21 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
       <Show when={props.shuttle.hold}>
         <p role="status">{props.shuttle.hold} Close this view to manage Aurora.</p>
       </Show>
+      <Show when={f().haul}>
+        <p role="status">
+          {callSign(props.shuttle.id)} is moving cargo between the stations of this world. It comes home when the job is
+          done.
+        </p>
+        <Show when={props.shuttle.cargo}>
+          <button class="pf-action" onClick={() => props.shuttle.cargo?.()}>
+            Local cargo jobs <Glyph name="right" size={16} />
+          </button>
+        </Show>
+      </Show>
       <Show
         when={f().job}
         fallback={
-          <>
+          <Show when={!f().haul}>
             <Show when={receipt() && receipt()!.port === f().at}>
               <p role="status" class="pf-paid">
                 Sold {receipt()!.pods * podKg} kg of {suppliers[receipt()!.source].goods.toLowerCase()} · +
@@ -266,7 +279,7 @@ export function FreightPanel(props: { shuttle: ShuttleControls; elapsed: number;
             <Show when={f().at === 'aurora'}>
               <p>Use Routes for automatic runs or Cargo hold to move pods between shuttles.</p>
             </Show>
-          </>
+          </Show>
         }
       >
         {(job) => (
