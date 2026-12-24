@@ -243,3 +243,17 @@ it('follows every contact of a live engagement from its first tick', () => {
   plain.advance(6);
   expect(plain.units.map((u) => u.position)).toEqual(game.units.map((u) => u.position));
 });
+
+it('holds a contact on radar farther out once the sensor array is refitted', () => {
+  const held = (reach: number) => {
+    const tracks = new BattleTracks();
+    tracks.reach = reach;
+    const flag = emitter(1, 'Ship', true, [0, 0, 0]);
+    // Just past a ship's radar reach on a fighter.
+    const fighter = emitter(2, 'Fighter', false, [9900, 0, 0]);
+    for (let i = 0; i < 4; i++) tracks.observe([flag, fighter], battleStep, () => 6);
+    return tracks.of(fighter)!.source;
+  };
+  expect(held(1)).not.toBe('Radar');
+  expect(held(1.15)).toBe('Radar');
+});

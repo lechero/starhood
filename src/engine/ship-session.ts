@@ -6,7 +6,23 @@ import { shipStep } from '../lib/flight/ship-playback';
 import { catchUpShip, restoreShip, type ShipSave } from '../lib/flight/ship-save';
 import { account, recordEntry, rollMarkets } from '../lib/flight/ship-economy';
 import { beltSite } from '../lib/flight/ship-belt';
-import { isSource, claimFor, away, type TradeRoute } from '../lib/flight/ship-freight';
+import { isSource, isTransfer, claimFor, away, podKg, type Source, type TradeRoute } from '../lib/flight/ship-freight';
+import {
+  cancel,
+  expend,
+  holdOre,
+  launch,
+  openIndustry,
+  order,
+  setRepeat,
+  settle,
+  stock,
+  validIndustry,
+  type Industry,
+  type LaunchOrder,
+  type RecipeId,
+  type Round,
+} from '../lib/flight/ship-industry';
 import {
   advanceMission,
   dispatch,
@@ -39,7 +55,7 @@ import { reserve } from '../lib/flight/route';
 import { designFor, designs, facilitiesFor, facilityKey, supportContact, yardOffset } from './facilities';
 import { assignedDock, canReserve, dockingOptions } from './docking';
 import type { Berth, DockAssignments } from '../lib/flight/ship-docking';
-import { initialGrid, type Grid } from '../lib/flight/aurora/grid';
+import { distribute, initialGrid, type Grid } from '../lib/flight/aurora/grid';
 import { Navigation } from './guidance';
 
 export type ShipStatus = ReturnType<Navigation['snapshot']>;
@@ -81,6 +97,7 @@ export class ShipSession {
   readonly mining: Mining;
   fleet: Fleet;
   jobs: Jobs;
+  industry: Industry;
   systems: Grid;
   docks: DockAssignments;
   readonly nav: Navigation;
@@ -92,6 +109,11 @@ export class ShipSession {
     this.fleet = typeof start === 'number' ? emptyFleet() : structuredClone(start.fleet ?? emptyFleet(start.freight));
     this.jobs = typeof start === 'number' || !start.jobs ? emptyJobs() : structuredClone(start.jobs);
     this.docks = typeof start === 'number' ? {} : { ...start.docks };
+    // A flight saved before she had bays and bunkers opens them now.
+    this.industry =
+      typeof start !== 'number' && start.industry && validIndustry(start.industry, start.epoch)
+        ? structuredClone(start.industry)
+        : openIndustry(this.ship.clock.elapsed);
     this.checkArrival();
     this.syncMarkets(nowMs);
     this.systems = typeof start === 'number' || !start.systems ? initialGrid() : structuredClone(start.systems);
@@ -382,11 +404,79 @@ export class ShipSession {
     return true;
   }
 
+  // The bays work only while the fabrication circuit is live. The grid is
+  // replaced whenever it changes, so one reading serves until it does.
+  private metered?: Grid;
+  private live = true;
+  // A deck that meters its own loads says so here.
+  baysLive?: boolean;
+  get fabricating() {
+    if (this.baysLive !== undefined) return this.baysLive;
+    if (this.metered !== this.systems) {
+      this.metered = this.systems;
+      this.live = distribute(this.systems).rows.fab.online;
+    }
+    return this.live;
+  }
+
+  /** Bring her craft and bays up to the voyage clock. */
+  settleIndustry() {
+    this.industry = settle(this.industry, this.ship.epoch, this.ship.clock.elapsed, this.fabricating);
+  }
+
+  private work(change: (industry: Industry) => Industry) {
+    this.settleIndustry();
+    const next = change(this.industry);
+    if (next === this.industry) return false;
+    this.industry = next;
+    return true;
+  }
+
+  /** Send a scout or a harvester to the belt, from wherever she lies. */
+  prospect(order: LaunchOrder) {
+    const { epoch, clock, state } = this.ship;
+    return this.work((industry) => launch(industry, order, epoch, clock.elapsed, state.position));
+  }
+
+  fabricate(recipe: RecipeId) {
+    return this.work((industry) => order(industry, recipe));
+  }
+
+  strike(queued: number) {
+    return this.work((industry) => cancel(industry, queued));
+  }
+
+  standing(sortie: number, repeat: boolean) {
+    return this.work((industry) => setRepeat(industry, sortie, repeat));
+  }
+
+  expendRound(round: Round) {
+    return this.work((industry) => expend(industry, round));
+  }
+
+  /** Strike her own rigs' ore down from the cargo hold into the bunkers. */
+  bunker(source: Source, pods: number) {
+    const material = holdOre[source];
+    if (!material || pods < 1) return false;
+    const booked = this.fleet.shuttles.flatMap((f) => (isTransfer(f.job?.order) ? f.job.order.slots : []));
+    const slots = this.fleet.hold
+      .map((item, slot) => (item?.own && item.source === source && !booked.includes(slot) ? slot : -1))
+      .filter((slot) => slot >= 0)
+      .slice(0, pods);
+    if (slots.length < pods || !this.work((industry) => stock(industry, material, pods * podKg))) return false;
+    this.fleet = { ...this.fleet, hold: this.fleet.hold.map((item, slot) => (slots.includes(slot) ? null : item)) };
+    return true;
+  }
+
   snapshot() {
     const site = this.dockedMine();
     const balance = account(this.fleet, this.mining).balance;
+    this.settleIndustry();
     return {
       jobs: this.jobs,
+      industry: this.industry,
+      // The live clock and where she is on it, whatever a preview shows.
+      voyage: { epoch: this.ship.epoch, elapsed: this.ship.clock.elapsed, position: this.ship.state.position },
       berth: this.berth,
       docks: this.docks,
       credits: balance,

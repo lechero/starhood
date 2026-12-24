@@ -17,6 +17,7 @@ import { orbitTrack } from './orbit-track';
 import { planet, makeSun } from './ship-worlds';
 import type { AssistSettings } from './ship-assist';
 import type { Course } from '../lib/flight/navigation';
+import type { ProspectPicture } from '../lib/flight/ship-industry';
 import {
   courseTrack,
   dialRadius,
@@ -1150,6 +1151,8 @@ export function shipView(
         belt: boolean;
         distantPorts: boolean;
         traffic?: ScopeTraffic;
+        // The belt's fields and Aurora's craft among them, for the solar chart.
+        prospects?: ProspectPicture;
         grid: boolean;
         stars: boolean;
         rendezvous: boolean;
@@ -2227,9 +2230,21 @@ export function shipView(
           ctx.globalAlpha = solarAlpha * ink.navigation;
           hits = solar.view
             .paint(ctx, overlays, (blocked) =>
-              drawSolar(ctx, solar, s, orbits, labels, layers.belt, blocked, !unified || flightTracks, working),
+              drawSolar(
+                ctx,
+                solar,
+                s,
+                orbits,
+                labels,
+                layers.belt,
+                blocked,
+                !unified || flightTracks,
+                working,
+                layers.prospects,
+              ),
             )
-            .filter(({ id }) => canPlotContact(s, id));
+            // A belt field is nothing to plot a course for. It stays pickable moored, under way and planning alike.
+            .filter(({ id }) => id.startsWith('field/') || canPlotContact(s, id));
         }
         hits.push(...bearings);
         if (motion.moving || detail) hits = [];

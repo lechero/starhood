@@ -5,7 +5,9 @@ import { AU_KM, TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import type { Body } from '../lib/astro/types';
 import { beltSite } from '../lib/flight/ship-belt';
+import type { ProspectPicture } from '../lib/flight/ship-industry';
 import { orbit } from './orbit-path';
+import { drawProspects } from './prospect-chart';
 import { regionParticles } from './regions';
 import type { MapHit } from './ship-rendezvous';
 import type { ShipStatus } from './ship-session';
@@ -248,6 +250,8 @@ export function drawSolar(
   tracks = true,
   // The runs between worlds, for the charts that show the working traffic.
   harbour?: Harbour,
+  // The fields of the belt and the craft Aurora has out among them.
+  prospects?: ProspectPicture,
 ) {
   const { radius: r, planets, ship, fix, size } = frame;
   const small = r < 175;
@@ -279,7 +283,13 @@ export function drawSolar(
     ctx.shadowBlur = 0;
   }
   const berth = tracks ? route(ctx, frame, s) : undefined;
-  const runs = harbour ? solarHarbour(ctx, harbour, frame.project, (p) => frame.boundary(p) <= 1) : [];
+  const onChart = (p: Point) => frame.boundary(p) <= 1;
+  const runs = harbour ? solarHarbour(ctx, harbour, frame.project, onChart) : [];
+  // Over the dust, the orbits and the runs, and under the worlds, the hull
+  // and every name, which are all still to come. The belt closes up as the
+  // chart widens, so its marks shrink with it, as the worlds' do.
+  const beltScale = Math.min(1, Math.max(0.5, (r * AU_KM) / frame.reach / 30));
+  const prospecting = prospects && drawProspects(ctx, prospects, frame.project, onChart, beltScale);
   ctx.restore();
   const blocked = [...overlays, { ...origin, w: r * 0.16, h: r * 0.16 }, { ...ship, w: size, h: size }];
   const target = s.target === 'moon' ? 'earth' : s.target;
@@ -300,6 +310,7 @@ export function drawSolar(
     hits.push({ x: p.x, y: p.y, id: p.body.id, w: Math.max(32, d * 2), h: Math.max(32, d * 2) });
     if (p.body.id === target) circle(ctx, p, d, '#9deeff');
   }
+  if (prospecting) hits.push(...prospecting.hits);
 
   const halfW = ctx.canvas.clientWidth / 2,
     halfH = ctx.canvas.clientHeight / 2;
@@ -410,6 +421,8 @@ export function drawSolar(
     }
     if (!small) label(origin, r * 0.07, 'Sun', '#ffd38d');
     for (const run of runs) label(run.p, 8, run.seen.name, run.color, small ? '' : run.seen.label);
+    // The belt's names take the room the chart's own have left.
+    prospecting?.names(label, blocked, small);
   }
   return hits;
 }

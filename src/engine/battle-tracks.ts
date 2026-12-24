@@ -122,6 +122,8 @@ export class BattleTracks {
   private readonly book = new Map<number, ContactTrack>();
   private ticks = 0;
   time = 0;
+  // How much farther the ships' sets see than the ones they sailed with.
+  reach = 1;
 
   of(unit: { id: number }) {
     return this.book.get(unit.id);
@@ -195,11 +197,12 @@ export class BattleTracks {
         unit.position[1] - w.position[1],
         unit.position[2] - w.position[2],
       );
-      if (range <= radarReach[w.kind as 'Ship' | 'Fighter' | 'Shuttle'][unit.kind]) return 'Radar';
+      const gain = w.kind === 'Ship' ? this.reach : 1;
+      if (range <= radarReach[w.kind as 'Ship' | 'Fighter' | 'Shuttle'][unit.kind] * gain) return 'Radar';
       if (w.kind === 'Ship') nearest = Math.min(nearest, range);
     }
     if (unit.kind === 'Ship') return 'Radar';
-    return nearest <= heatReach(unit.kind, unit.length, heat) ? 'Heat' : 'Lost';
+    return nearest <= heatReach(unit.kind, unit.length, heat) * this.reach ? 'Heat' : 'Lost';
   }
 
   // Where the plot puts the contact. A lost track coasts from its last fix,

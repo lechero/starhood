@@ -8,6 +8,7 @@ import { fleetSchema, type Fleet } from './ship-dispatch';
 import { jobsSchema, type Jobs } from './ship-jobs';
 import { freightSchema, away, isTransfer } from './ship-freight';
 import { miningSchema, type Mining } from './ship-mining';
+import { industrySchema, type Industry } from './ship-industry';
 import { Propagator } from './propagator';
 import { DRIVE_SETTINGS, G } from './controls';
 import { TANK_CAPACITY } from './fuel';
@@ -103,6 +104,8 @@ const schema = v.pipe(
     ),
     fleet: v.optional(fleetSchema),
     jobs: v.optional(jobsSchema),
+    // Bays and bunkers that do not read back are opened afresh, not the flight lost.
+    industry: v.optional(v.fallback(v.nullable(industrySchema), null)),
     systems: v.optional(v.fallback(v.nullable(gridSchema), null)),
     epoch: v.pipe(finite, v.minValue(2400000), v.maxValue(2600000)),
     atMs: v.pipe(finite, v.minValue(0)),
@@ -201,6 +204,7 @@ export function saveShip(
   fleet?: Fleet,
   jobs?: Jobs,
   docks?: DockAssignments,
+  industry?: Industry,
 ) {
   const { target, drive, longCoast } = settings;
   const { elapsed, rate, paused } = ship.clock;
@@ -216,6 +220,7 @@ export function saveShip(
     systems,
     fleet,
     jobs,
+    industry,
     epoch: ship.epoch,
     atMs,
     elapsed,

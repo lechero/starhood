@@ -64,6 +64,7 @@ export class ShipStore {
         session.fleet,
         session.jobs,
         session.docks,
+        session.industry,
       );
       storage.setItem(key, raw);
       this.last = raw;

@@ -342,3 +342,32 @@ it('migrates a two-shuttle save, keeps purchases and partial contracts through m
   expect(account(reset.fleet, reset.mining).balance).toBe(0);
   expect(reset.mining).toEqual({});
 });
+
+it('keeps the bunkers, a scout on its way and a job in a bay across a reload, and opens them for an older save', () => {
+  const { store, storage } = setup();
+  const first = store();
+  const session = first.open(() => {}, 1000);
+  expect(session.fabricate('missiles')).toBe(true);
+  expect(session.prospect({ craft: 'scout', field: 0 })).toBe(true);
+  // She sailed with the one scout.
+  expect(session.prospect({ craft: 'scout', field: 1 })).toBe(false);
+  expect(session.snapshot().industry.sorties).toHaveLength(1);
+  first.write(session, 2000);
+  const again = store().open(() => {}, 3000);
+  expect(again.industry).toEqual(session.industry);
+  expect(again.industry.bays[0]?.recipe).toBe('missiles');
+  const original = JSON.parse(storage.getItem()!);
+  for (const industry of [
+    undefined,
+    { ...original.industry, bays: [] },
+    { ...original.industry, taken: { '0/2': 50 } },
+  ]) {
+    const log = setup(JSON.stringify({ ...original, industry }));
+    const old = log.store().open(() => {}, 4000);
+    expect(old.industry.bays).toEqual([null, null]);
+    expect(old.industry.sorties).toEqual([]);
+    expect(old.ship.epoch).toEqual(session.ship.epoch);
+    expect(log.report).not.toHaveBeenCalled();
+  }
+  expect(first.reset(() => {}, 6000)?.industry.sorties).toEqual([]);
+});
