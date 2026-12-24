@@ -29,28 +29,14 @@ export function courseBearing(path: ReturnType<typeof courseTracks>, w: number, 
   return path.bearing - Math.atan2(Math.max(50, h - 180), Math.max(50, w - 180) * Math.cos(polar));
 }
 
-const gap = (p: CoursePoint, q: CoursePoint) => Math.hypot(p.x - q.x, p.y - q.y);
-const clamp = (x: number, n: number) => Math.min(n, Math.max(-n, x));
-
-// One physical projection feeds the course ink, WebGL models, and tap targets.
-// Displaced model centres have a leader back to the exact navigation fix. On
-// the Admiral's chart only the station can be displaced.
-export function courseFrame(
-  s: DeckStatus,
+function courseFit(
   path: ReturnType<typeof courseTracks>,
   width: number,
   height: number,
-  eye: CourseOrbit,
-  focus: CourseTarget,
-  // Hold the ship and the worlds on their fixes. She is drawn over a world,
-  // and only the station gives way to her.
-  exact = false,
+  azimuth: number,
+  polar: number,
 ) {
-  const { azimuth, polar, distance } = eye;
   const project = solarProjection(1, 1, azimuth, polar);
-  const base = path.local ? s.bodies.find((site) => site.body.id === 'earth')!.position : null;
-  const relative = (p: Vec3) => (base ? subtract(p, base) : p);
-  const position = relative(s.state.position);
   let minX = Infinity,
     maxX = -Infinity,
     minY = Infinity,
@@ -71,11 +57,71 @@ export function courseFrame(
     innerH / Math.max(1, maxY - minY),
     Math.hypot(innerW, innerH) / Math.max(1, path.span * 0.74),
   );
+  return { project, size, fit, midpoint: { x: (minX + maxX) / 2, y: (minY + maxY) / 2 } };
+}
+
+// The destination's orbital sweep can use most of the width in portrait.
+// Find the heading that spreads departure and arrival farthest apart while
+// fitting both tracks. Solve only on resize, keeping a steady bearing in flight.
+export function transitBearing(path: ReturnType<typeof courseTracks>, width: number, height: number) {
+  const polar = 0.58;
+  const diagonal = courseBearing(path, width, height, polar);
+  let bearing = diagonal;
+  let best = 0;
+  for (let i = -15; i <= 15; i++) {
+    const angle = diagonal + (i * Math.PI) / 90;
+    const { project, fit } = courseFit(path, width, height, angle, polar);
+    const start = project(path.route[0]);
+    const end = project(path.end);
+    if (end.x < start.x || end.y > start.y) continue;
+    const length = Math.hypot(end.x - start.x, end.y - start.y) * fit;
+    if (length > best) {
+      best = length;
+      bearing = angle;
+    }
+  }
+  return bearing;
+}
+
+// Let the route fill the screen at cruise, pulling back a little to show
+// both orbital environments during departure and capture. The distance is
+// relative to courseFrame's fit of all three tracks, never a fixed km scale.
+export function transitEye(azimuth: number, progress: number, opening: number, reduced: boolean): CourseOrbit {
+  const cruise = reduced ? 1 : Math.sin(Math.PI * progress);
+  const approach = reduced ? 0 : (1 - opening) ** 3;
+  const polar = 0.32 + 0.26 * cruise + 0.25 * approach;
+  return {
+    azimuth,
+    polar,
+    distance: 1 + 0.12 * (1 - cruise) + 0.44 * approach,
+  };
+}
+
+const gap = (p: CoursePoint, q: CoursePoint) => Math.hypot(p.x - q.x, p.y - q.y);
+const clamp = (x: number, n: number) => Math.min(n, Math.max(-n, x));
+
+// One physical projection feeds the course ink, WebGL models, and tap targets.
+// Displaced model centres have a leader back to the exact navigation fix. On
+// the Admiral's chart only the station can be displaced.
+export function courseFrame(
+  s: DeckStatus,
+  path: ReturnType<typeof courseTracks>,
+  width: number,
+  height: number,
+  eye: CourseOrbit,
+  focus: CourseTarget,
+  // Hold the ship and the worlds on their fixes. She is drawn over a world,
+  // and only the station gives way to her.
+  exact = false,
+) {
+  const { azimuth, polar, distance } = eye;
+  const { project, size, fit, midpoint } = courseFit(path, width, height, azimuth, polar);
+  const short = Math.min(width, height);
+  const base = path.local ? s.bodies.find((site) => site.body.id === 'earth')!.position : null;
+  const relative = (p: Vec3) => (base ? subtract(p, base) : p);
+  const position = relative(s.state.position);
   const pixels = fit / distance;
-  const center =
-    focus === 'Route'
-      ? { x: (minX + maxX) / 2, y: (minY + maxY) / 2 }
-      : project(focus === 'Aurora' ? position : path.end);
+  const center = focus === 'Route' ? midpoint : project(focus === 'Aurora' ? position : path.end);
   const place = (p: Vec3) => {
     const { x, y } = project(p);
     return { x: (x - center.x) * pixels, y: (y - center.y) * pixels };

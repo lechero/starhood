@@ -814,6 +814,8 @@ export function shipView(
     grid.visible = false;
     tangent.line.visible = false;
     fleet.root.visible = false;
+    // Harbour craft are in the berth camera's coordinates, not chart space.
+    boats?.update(undefined, undefined);
     ship.visible = map.visible(map.ship, map.ship.r);
     place(map.ship, 6, ship.position);
     ship.scale.setScalar((6 * map.ship.r) / (118 * focal));
@@ -1593,7 +1595,9 @@ export function shipView(
         }
         ctx.save();
         ctx.globalAlpha = ink.navigation;
-        hits = navigationInk ? drawCourse(ctx, map, s, orbits, labels, true, flightTracks, layout ? [layout] : []) : [];
+        hits = navigationInk
+          ? drawCourse(ctx, map, s, orbits, labels, true, { tracks: flightTracks, overlays: layout ? [layout] : [] })
+          : [];
         if (admiral && tacticalInk && !battle) {
           ctx.globalAlpha = ink.tactical;
           hits.push(...fleetBearings(ctx, dial, s, [...chartOverlays(), ...hits], undefined, map.ship));

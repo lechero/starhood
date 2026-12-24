@@ -6,7 +6,7 @@ import { planCourse } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { Navigation } from './guidance';
-import { courseBearing, courseFrame, courseTracks } from './ship-course';
+import { courseBearing, courseFrame, courseTracks, transitBearing, transitEye } from './ship-course';
 import { OrbitalPorts } from './ship-ports';
 import { orbitArc } from './ship-transfer';
 import { shipOrbit } from './ship-transit';
@@ -42,6 +42,34 @@ for (const id of ['moon', 'mars']) {
       for (const planet of f.planets) {
         expect(Math.hypot(planet.x - f.ship.x, planet.y - f.ship.y)).toBeGreaterThan(planet.r + f.ship.r);
         expect(Math.hypot(planet.x - f.station.x, planet.y - f.station.y)).toBeGreaterThan(planet.r + f.station.r);
+      }
+    }
+  });
+
+  it('frames both ends of a ' + id + ' transit during the opening, cruise and approach', () => {
+    const { c, path, at } = transfer(id);
+    for (const [w, h] of [[320, 410], [1250, 650], [700, 220]]) {
+      const bearing = transitBearing(path, w, h);
+      const opening = transitEye(bearing, 0, 0, false);
+      const cruise = transitEye(bearing, 0.5, 1, false);
+      const arrival = transitEye(bearing, 1, 1, false);
+      const s = at(0);
+      const fitted = courseFrame(s, path, w, h, cruise, 'Route');
+      const diagonal = courseFrame(s, path, w, h, {
+        ...cruise, azimuth: courseBearing(path, w, h, cruise.polar),
+      }, 'Route');
+      const span = (f: typeof fitted) => Math.hypot(f.fix.x - f.end.x, f.fix.y - f.end.y);
+      expect(span(fitted)).toBeGreaterThanOrEqual(span(diagonal) - 0.01);
+      expect(opening.distance).toBeGreaterThan(arrival.distance);
+      expect(arrival.distance).toBeGreaterThan(cruise.distance);
+      expect(transitEye(bearing, 0, 0, true)).toEqual(transitEye(bearing, 1, 1, true));
+      for (const [i, eye] of [opening, cruise, arrival].entries()) {
+        const sample = Math.floor(((c.samples.length - 1) * i) / 2);
+        const frame = courseFrame(at(sample), path, w, h, eye, 'Route');
+        expect(path.bounds.every((p) => frame.visible(frame.place(p)))).toBe(true);
+        expect(frame.planets.filter((p) => p.primary)).toHaveLength(2);
+        const ship = frame.place(path.route[sample]);
+        expect(Math.hypot(ship.x - frame.fix.x, ship.y - frame.fix.y)).toBeLessThan(0.01);
       }
     }
   });
