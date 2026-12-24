@@ -341,7 +341,7 @@
 .sd[data-hud] > .am-ops,
 .sd[data-hud]:is([data-sheet=view],[data-submenu=deck],[data-submenu=assist]) > .sd-zoom,
 .sd[data-hud] > .sd-console[data-expanded] {
-  inset:auto auto var(--shelf) 50%;translate:-50% 0;transform:none;
+  inset:auto auto var(--shelf) 50%;translate:-50% 0;
   width:min(415px,100% - 2 * var(--edge-x));min-width:0;max-width:none;
   max-height:calc(100% - var(--shelf) - var(--am-top));z-index:4;
   overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
