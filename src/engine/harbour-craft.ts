@@ -42,6 +42,10 @@ const models: Record<CraftKind, () => Model> = {
   shuttle: () => fitted(petrelGeometry(coarse), lengthM.petrel),
   escort: () => fitted(eagleGeometry(false, coarse), lengthM.eagle),
   patrol: () => fitted(eagleGeometry(false, coarse), lengthM.eagle),
+  // Neither has a hull of her own yet. Both fly the courier's, told apart by
+  // the colour of their running lights.
+  police: () => ({ geometry: kestrelGeometry(), metres: workboatMetresPerUnit }),
+  pirate: () => ({ geometry: kestrelGeometry(), metres: workboatMetresPerUnit }),
 };
 // Scale an airframe to its published length, nose to tail.
 function fitted(geometry: BufferGeometry, metres: number): Model {

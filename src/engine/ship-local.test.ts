@@ -1,4 +1,4 @@
-import { capitals } from './capitals';
+import { fleetFor } from './capitals';
 import { Quaternion, Vector3 } from 'three';
 import { shipOrbit } from './ship-transit';
 import { chartDepth, solarFrame, solarProjection } from './ship-solar';
@@ -190,26 +190,35 @@ it.each([
   expect(norm(subtract(first.ring.slots[0], later.ring.slots[0]))).toBeGreaterThan(100);
 });
 
-it('tracks the fleet contacts independently around Earth without taking a berth or following Aurora', () => {
-  const { at } = setup();
-  const around = (t: number, id = 'earth') => localFrame(at(t), 390, 540, 1, 1, id);
-  const start = around(0);
-  expect(start.fleet.map((c) => c.ship.name)).toEqual(capitals.map((c) => c.name));
-  expect(start.facilities).toHaveLength(15);
-  expect(around(100, 'moon').fleet).toEqual([]);
-  expect(around(100, 'mars').fleet).toEqual([]);
-  for (const [index, c] of start.fleet.entries()) {
-    expect(norm(c.offset)).toBeCloseTo(c.ship.orbit * start.ring.radius, 3);
-    expect(Math.hypot(c.x, c.y) + c.size / 2).toBeLessThan(start.radius);
-    expect(c.period).toBeGreaterThan(start.ring.period);
-    const quarter = around(c.period / 4).fleet[index];
-    expect(norm(subtract(quarter.offset, c.tangent))).toBeLessThan(0.001);
-    const next = around(c.period).fleet[index];
-    expect(norm(subtract(next.offset, c.offset))).toBeLessThan(0.001);
-    const neighbor = (index + 1) % start.fleet.length;
-    expect(norm(subtract(around(c.period).fleet[neighbor].offset, start.fleet[neighbor].offset))).toBeGreaterThan(100);
-  }
-});
+// Earth keeps her own fleet and her allies. The Jung line circles Neptune and
+// its pickets Uranus, and each is tracked round the world it lies at.
+it.each(['earth', 'neptune', 'uranus'])(
+  'tracks the fleet contacts independently around %s without taking a berth or following Aurora',
+  (host) => {
+    const { at } = setup();
+    const around = (t: number, id = host) => localFrame(at(t), 390, 540, 1, 1, id);
+    const start = around(0);
+    expect(start.fleet.length).toBeGreaterThan(0);
+    expect(start.fleet.map((c) => c.ship.name)).toEqual(fleetFor(host).map((c) => c.name));
+    expect(start.fleet.some((c) => c.ship.faction === 'Jung')).toBe(host !== 'earth');
+    expect(start.facilities).toHaveLength(host === 'earth' ? 15 : 10);
+    expect(around(100, 'moon').fleet).toEqual([]);
+    expect(around(100, 'mars').fleet).toEqual([]);
+    for (const [index, c] of start.fleet.entries()) {
+      expect(norm(c.offset)).toBeCloseTo(c.ship.orbit * start.ring.radius, 3);
+      expect(Math.hypot(c.x, c.y) + c.size / 2).toBeLessThan(start.radius);
+      expect(c.period).toBeGreaterThan(start.ring.period);
+      const quarter = around(c.period / 4).fleet[index];
+      expect(norm(subtract(quarter.offset, c.tangent))).toBeLessThan(0.001);
+      const next = around(c.period).fleet[index];
+      expect(norm(subtract(next.offset, c.offset))).toBeLessThan(0.001);
+      const neighbor = (index + 1) % start.fleet.length;
+      expect(norm(subtract(around(c.period).fleet[neighbor].offset, start.fleet[neighbor].offset))).toBeGreaterThan(
+        100,
+      );
+    }
+  },
+);
 
 it('magnifies the fitted ring about the followed ship in a close-up and lets the hulls grow into the room', () => {
   const s = setup().at(0);

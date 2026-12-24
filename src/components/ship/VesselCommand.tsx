@@ -26,6 +26,7 @@ import { unixMsFromJd } from '~/lib/astro/time';
 import { aimedOrder, showDraft, type ChartAim } from '~/lib/vessel/draft';
 import { openFleetBook } from '~/lib/vessel/fleet-book';
 import { step as stepRun, type Run } from '~/lib/vessel/run';
+import { standings, type Watch } from '~/lib/vessel/security';
 import {
   closeSensorLayers,
   focusSensors,
@@ -122,6 +123,8 @@ export interface VesselDeck {
   // its chart key: what it would take now, and the order to fly it. `fly`
   // answers with why not, or with nothing once she is away.
   passage?: { quote: (to: string) => PassageQuote; fly: (to: string) => string | undefined };
+  // What Aurora should be ready for where she lies: the zone, and who holds the world she circles.
+  watch?: () => Watch | undefined;
 }
 
 const glyphs: Record<StationKey, GlyphName> = {
@@ -1421,8 +1424,19 @@ export function VesselCommand(props: {
           </span>
         </button>
         <p class="vc-where">
-          <Show when={selected().capital} fallback={brief(selected())}>
-            {ring().host.name} orbit · {brief(selected())}
+          <span class="vc-berth">
+            <Show when={selected().capital} fallback={brief(selected())}>
+              {ring().host.name} orbit · {brief(selected())}
+            </Show>
+          </span>
+          {/* The watch is Aurora's own. Another hull in hand says nothing of it. */}
+          <Show when={!selected().capital && props.deck.watch?.()}>
+            {(watch) => (
+              <span class="vc-watch" data-threat={watch().threat} title={watch().detail}>
+                {watch().title}
+                <Show when={watch().standing}>{(state) => <em>{standings[state()].name}</em>}</Show>
+              </span>
+            )}
           </Show>
         </p>
         {/* A signal takes the line for a moment. The log keeps it. */}

@@ -17,7 +17,7 @@ import { J2000 } from '../lib/astro/constants';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { livingSol } from '../lib/world/system';
 import { DETAIL_BUDGET, DETAIL_PX, GHOST, capitalMarkers, detailed } from './capital-markers';
-import { capitals, type Hull } from './capitals';
+import { capitals, fleetFor, type Hull } from './capitals';
 import { fleetObserver } from './fleet-observer';
 import { Navigation } from './guidance';
 import { localFrame, orbitScale } from './ship-local';
@@ -42,9 +42,19 @@ it('gives a hull her own model when her marker has room, the largest first and t
   expect(DETAIL_BUDGET.coarse).toBeLessThan(DETAIL_BUDGET.fine);
 });
 
-it('fits the model of every hull at Earth into a desk’s budget at once', () => {
+// Earth keeps her own fleet and her allies. The Jung line lies off Neptune, and
+// it is the heavier of the two charts.
+it.each([
+  ['earth', 'avendahl', 250_000],
+  ['neptune', 'ton-emora', 500_000],
+] as const)('fits the model of every hull at %s into a desk’s budget at once', (host, followed, least) => {
   const markers = capitalMarkers(new Texture());
-  const frame = closeup();
+  const frame = closeup(followed);
+  expect(frame.fleet.map((p) => p.ship.hull)).toEqual(
+    fleetFor(host)
+      .map((ship) => ship.hull)
+      .filter((hull) => hull !== followed),
+  );
   const camera = new PerspectiveCamera(48, 1200 / 680, 0.02, 100);
   // Every hull on the chart at once, each with room for her model.
   const all = { ...frame, fleet: frame.fleet.map((p) => ({ ...p, size: 48, shown: 1 })) };
@@ -56,18 +66,21 @@ it('fits the model of every hull at Earth into a desk’s budget at once', () =>
     const g = node.geometry;
     triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
   });
-  expect(triangles).toBeGreaterThan(500_000);
+  expect(triangles).toBeGreaterThan(least);
   expect(triangles).toBeLessThan(DETAIL_BUDGET.fine);
   markers.dispose();
 });
 
-function closeup() {
+// A close-up of a world's chart on one of the hulls that circle it. Round the
+// Takaran cruiser, Earth's ring is crowded enough to hold several hulls large
+// and lose the rest.
+function closeup(followed: Hull = 'cruiser') {
   const sim = new FlightSimulation(livingSol, 'earth', J2000);
   const nav = new Navigation(sim, () => {}, false, undefined, true);
   const deck = new OrbitalPorts(J2000).snapshot(nav.snapshot());
-  const { ship, status } = fleetObserver(deck, capitals.find((one) => one.hull === 'avendahl')!)!;
-  const scale = orbitScale(status, 'earth');
-  return localFrame(status, 1200, 680, chartZoom(scale, 9040), 0.4, 'earth', 0.6, scale, ship);
+  const { ship, status } = fleetObserver(deck, capitals.find((one) => one.hull === followed)!)!;
+  const scale = orbitScale(status, ship.id);
+  return localFrame(status, 1200, 680, chartZoom(scale, 9040), 0.4, ship.id, 0.6, scale, ship);
 }
 
 // The hull alone, without her drive halos, as the chart measures her.

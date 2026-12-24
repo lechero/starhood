@@ -8,7 +8,7 @@ import { norm } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import { closeSensorLayers, showSensorLayer } from '../lib/vessel/sensor-layers';
 import { flagshipMark, fleetBearings, rangeProbe, rangeScale } from './admiral-mark';
-import { capitals, fleetKey } from './capitals';
+import { capitals, fleetKey, type Hull } from './capitals';
 import { Outskirts } from './chart-outskirts';
 import { fleetObserver } from './fleet-observer';
 import { Navigation } from './guidance';
@@ -21,13 +21,14 @@ import { drawRangeScope, tacticalContacts, tacticalProjection } from './ship-tac
 import { SOLAR_FIT, chartZoom } from './ship-zoom';
 import { commandable, rosterFor } from './vessel-roster';
 
-function follow() {
+// The deck as a hull of the fleet sees it, round the world she circles.
+function follow(hull: Hull = 'avendahl') {
   const sim = new FlightSimulation(livingSol, 'earth', J2000);
   const nav = new Navigation(sim, () => {}, false, undefined, true);
   const deck = new OrbitalPorts(J2000).snapshot(nav.snapshot());
   return fleetObserver(
     deck,
-    capitals.find((ship) => ship.hull === 'avendahl')!,
+    capitals.find((ship) => ship.hull === hull)!,
   )!;
 }
 
@@ -343,43 +344,53 @@ it('reads range and bearing from the followed ship to a hull, a station or a poi
 });
 
 it('writes each sensor tag in its hull’s own name plate and none without the layers', () => {
-  const { ship, status } = follow();
-  const frame = localFrame(status, 1200, 680, 1, dial.angle, 'earth', dial.polar, undefined, ship);
   const tags = ['IR', 'SIG', 'RADAR', 'NO TRACK', 'HELD · IR', 'HELD · SIG', 'HELD · RADAR'];
-  const draw = () => {
-    const { ctx, labels } = scope();
-    const hits = frame.view.paint(ctx, [], (blocked) =>
-      drawLocal(ctx, frame, status, { ...options, tactical: 1, navigation: 1 }, blocked),
-    );
-    return { hits, texts: [...labels.keys()] };
+  // The chart of a world, from one of the hulls that circle it.
+  const chart = (hull: Hull) => {
+    const { ship, status } = follow(hull);
+    const frame = localFrame(status, 1200, 680, 1, dial.angle, ship.id, dial.polar, undefined, ship);
+    const ink = { ...options, reference: ship.id, tactical: 1, navigation: 1 };
+    const draw = () => {
+      const { ctx, labels } = scope();
+      const hits = frame.view.paint(ctx, [], (blocked) => drawLocal(ctx, frame, status, ink, blocked));
+      return { hits, texts: [...labels.keys()] };
+    };
+    return { host: ship.id, frame, draw };
   };
-  const plain = draw();
-  expect(plain.texts.filter((text) => tags.includes(text))).toEqual([]);
+  // Your own ships and your allies circle Earth. The other side lies off
+  // Neptune, and a tag is written where a raider is.
+  const charts = [chart('avendahl'), chart('ton-emora')];
+  expect(charts.map((one) => one.host)).toEqual(['earth', 'neptune']);
+  for (const { draw } of charts) expect(draw().texts.filter((text) => tags.includes(text))).toEqual([]);
   showSensorLayer('heat', true);
   showSensorLayer('signals', true);
   try {
-    const { hits, texts } = draw();
-    const written = texts.filter((text) => tags.includes(text));
-    expect(written.length).toBeGreaterThan(0);
-    // A name plate is a second, wider pick target on its hull. A tag only
-    // ever rides in one, so there are no more kinds of tag than plates.
-    const plates = frame.fleet.filter((p) => hits.filter((hit) => hit.id === fleetKey(p.ship)).length > 1);
-    expect(plates.length).toBeGreaterThan(0);
-    expect(written.length).toBeLessThanOrEqual(plates.length);
-    // Names take their places in order of who matters: every marker first,
-    // then the plates of your own ships, the other side's and the rest.
-    const roster = new Map(rosterFor('earth').map((vessel) => [vessel.id as string, vessel]));
-    const rank = (hull: string) => {
-      const vessel = roster.get(hull)!;
-      return commandable(vessel) ? 1 : vessel.authority === 'hostile' ? 2 : 3;
-    };
-    const marked = new Set<string>();
-    const order: number[] = [];
-    for (const hit of hits.filter((one) => one.id.startsWith('fleet/')))
-      if (marked.has(hit.id)) order.push(rank(hit.id.slice(6)));
-      else marked.add(hit.id);
-    expect(order).toEqual(order.toSorted((a, b) => a - b));
-    expect(new Set(order).size).toBeGreaterThan(1);
+    for (const { host, frame, draw } of charts) {
+      const { hits, texts } = draw();
+      const written = texts.filter((text) => tags.includes(text));
+      if (host === 'neptune') expect(written.length).toBeGreaterThan(0);
+      // A name plate is a second, wider pick target on its hull. A tag only
+      // ever rides in one, so there are no more kinds of tag than plates.
+      const plates = frame.fleet.filter((p) => hits.filter((hit) => hit.id === fleetKey(p.ship)).length > 1);
+      expect(plates.length).toBeGreaterThan(0);
+      expect(written.length).toBeLessThanOrEqual(plates.length);
+      // Names take their places in order of who matters: every marker first,
+      // then the plates of your own ships, the other side's and the rest.
+      const roster = new Map(rosterFor(host).map((vessel) => [vessel.id as string, vessel]));
+      const rank = (hull: string) => {
+        const vessel = roster.get(hull)!;
+        return commandable(vessel) ? 1 : vessel.authority === 'hostile' ? 2 : 3;
+      };
+      const marked = new Set<string>();
+      const order: number[] = [];
+      for (const hit of hits.filter((one) => one.id.startsWith('fleet/')))
+        if (marked.has(hit.id)) order.push(rank(hit.id.slice(6)));
+        else marked.add(hit.id);
+      expect(order).toEqual(order.toSorted((a, b) => a - b));
+      // Round Earth your own ships come before your allies. Off Neptune every plate is the other side's.
+      if (host === 'earth') expect(new Set(order).size).toBeGreaterThan(1);
+      else expect(new Set(order)).toEqual(new Set([2]));
+    }
   } finally {
     closeSensorLayers();
   }

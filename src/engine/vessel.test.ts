@@ -149,9 +149,10 @@ it('observes moving fleet hulls at their mapped fixes without moving the flagshi
     flight.clock.elapsed = t;
     flight.sync();
     const status = ports.snapshot(nav.snapshot());
-    const ring = status.orbitFor('earth');
     const before = [...status.state.position];
     for (const ship of capitals) {
+      // Each hull is measured round the world she circles: Earth, or Neptune and Uranus for the Jung line.
+      const ring = status.orbitFor(ship.id);
       const fix = fleetPositions(status, ring).find((p) => p.ship.hull === ship.hull)!;
       const contact = fleetObserver(status, ship)!;
       expect(localHost(contact.status, '')).toBe(ship.id);

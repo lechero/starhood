@@ -131,9 +131,15 @@ export function particulars(vessel: Vessel): [name: string, value: string][] {
   ];
 }
 
-// Every hull in `capitals` circles this one world for now.
+// The world whose fleet the flagship commands. The Jung line lies at its own
+// worlds in the deep system and is on no roster of this one.
 export const fleetHost = capitals[0].id;
 export const rosterFor = (host: string) => [aurora, ...capitals.filter((ship) => ship.id === host).map(enlist)];
+// A hull's own entry, whatever world she lies at. The escort follows Aurora and is on no roster where she goes.
+export function vesselOf(hull: string) {
+  const ship = capitals.find((item) => item.hull === hull);
+  return ship && enlist(ship);
+}
 export const commandable = (vessel: Vessel) => vessel.authority === 'command' && !!vessel.drive;
 
 // The eight stations of a world's ring, where a ship under your flag can

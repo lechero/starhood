@@ -3,7 +3,7 @@ import { J2000 } from '../lib/astro/constants';
 import { passagesInReach } from '../lib/flight/reach';
 import { routePlayhead } from '../lib/flight/playback';
 import { solve, type Ask } from '../lib/flight/solve';
-import { capitals } from './capitals';
+import { fleetFor } from './capitals';
 import { hullInSight, stationInSight } from './ship-company';
 import { localFrame } from './ship-local';
 import { ShipSession } from './ship-session';
@@ -51,7 +51,7 @@ function fly(session: ShipSession, until: number) {
   for (let frame = 0; frame < 20_000 && session.ship.clock.elapsed < until; frame++) session.advance(1 / 30);
 }
 // A session holding its orbit at the yard, with no transfer being planned.
-// The real solver takes a tenth of a second a flight and there are forty
+// The real solver takes a tenth of a second a flight and there are two dozen
 // round Earth, so a test that does not check the whole list names the few
 // ships and stations it flies to, and the planner is asked for those alone.
 function atYard(...only: string[]) {
@@ -97,7 +97,7 @@ it('plots a ship beside the transfers, previews the flight and executes it', () 
   const names = reach.reachable.map((row) => row.offer.name);
   expect(names).toEqual(expect.arrayContaining(['Meridian 01', 'Meridian 08', 'Kepler Array', 'Helix Haven', 'Vigil']));
   expect(names).not.toContain('Meridian Yard');
-  expect(reach.reachable.filter((row) => row.offer.kind === 'ship')).toHaveLength(capitals.length);
+  expect(reach.reachable.filter((row) => row.offer.kind === 'ship')).toHaveLength(fleetFor('earth').length);
   expect(reach.reachable.map((row) => row.arrival)).toEqual(reach.reachable.map((row) => row.arrival).sort((a, b) => a - b));
   const row = reach.reachable.find((item) => item.offer.to === 'fleet/intrepid')!;
   expect(row.legs).toBe(legs);
