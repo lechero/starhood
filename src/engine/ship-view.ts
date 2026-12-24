@@ -1624,6 +1624,7 @@ export function shipView(
               polar,
               orbitalScale,
               focus && { ...focus, outskirts: outskirts?.local },
+              working,
             )
           : null;
       const inspect = next === 'navigation' && !motion.moving && local && layers.surface && !exitSurface ? local : null;
@@ -2224,9 +2225,7 @@ export function shipView(
         local,
         camera,
         focal,
-        detail > 0
-          ? 0
-          : smooth(Math.max(0, (chartMix - 0.6) / 0.4)) * Math.max(0, 1 - systemMix / 0.4) * (local?.resolve ?? 1),
+        detail > 0 ? 0 : smooth(Math.max(0, (chartMix - 0.6) / 0.4)) * Math.max(0, 1 - systemMix / 0.4),
         dt,
         reduced.matches,
       );
@@ -2475,7 +2474,7 @@ export function shipView(
           // Picking the hull steps inward from its actual position, which
           // moves away from the screen centre on the orbital charts.
           const center = (!locked && chartFrame?.ship) || pan;
-          if (!showScope && local && orbital > 0.5 && fleet.root.visible) {
+          if (!showScope && local && orbital > 0.5 && fleet.ringed) {
             for (const p of local.fleet) {
               if (p.shown <= 0.2) continue;
               hits.push(local.view.screen({ id: fleetKey(p.ship), x: p.x, y: p.y, w: p.size, h: p.size }));

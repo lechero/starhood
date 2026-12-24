@@ -13,8 +13,8 @@ import {
 } from 'three';
 import { HullBuilder, auroraMaterial } from './aurora/mesh';
 import { TAU } from '../lib/astro/constants';
-import type { localFrame } from './ship-local';
-import { isCanon, type Hull } from './capitals';
+import { MARKED_RING, type localFrame } from './ship-local';
+import { isCanon, unitOf, type Capital, type Hull } from './capitals';
 import { canonFleet, type Station } from './canon-fleet';
 import { isJungShip, jungFleet } from './jung-fleet';
 import { makeCapital } from './capital-model';
@@ -154,7 +154,7 @@ const ESTIMATE = 60_000;
 // How much of a hull behind the world is still drawn. The world shows through the rest.
 export const GHOST = 0.34;
 
-type Marked = Pick<ReturnType<typeof localFrame>['fleet'][number], 'ship' | 'size'>;
+type Marked = { ship: Capital; size: number };
 type Drawn = Object3D & { material?: Material | Material[] };
 
 // Let a marker be drawn thin. A solid skin blends by a constant of the draw,
@@ -188,19 +188,20 @@ function thinned(root: Object3D, weight: () => number) {
   });
 }
 
-// Which hulls get their own model this frame: those with room for it, the
+// Which ships get their own model this frame: those with room for it, the
 // largest first and the lightest of equals, for as long as the budget lasts.
+// Each is named by her unit, so two sisters of a class are told apart.
 export function detailed(fleet: Marked[], visibility: number, budget: number, cost: (hull: Hull) => number) {
-  const chosen = new Set<Hull>();
+  const chosen = new Set<string>();
   let spent = 0;
   const wanted = fleet
-    .map((p) => ({ hull: p.ship.hull, px: p.size * visibility, cost: cost(p.ship.hull) }))
+    .map((p) => ({ unit: unitOf(p.ship), px: p.size * visibility, cost: cost(p.ship.hull) }))
     .filter((p) => p.px >= DETAIL_PX)
     .sort((a, b) => b.px - a.px || a.cost - b.cost);
   for (const p of wanted) {
     if (spent + p.cost > budget) continue;
     spent += p.cost;
-    chosen.add(p.hull);
+    chosen.add(p.unit);
   }
   return chosen;
 }
@@ -258,12 +259,18 @@ const weightOf = (icon: Object3D) => (icon.userData.weight as number | undefined
 export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
   const root = new Group();
   const skin = auroraMaterial();
-  const icons = new Map<Hull, Mesh>();
-  const models = new Map<Hull, ReturnType<typeof build>>();
+  // One symbol and one model a ship, by her unit: a sister flies her class
+  // leader's hull, and both may be on one chart.
+  const icons = new Map<string, Mesh>();
+  const models = new Map<string, ReturnType<typeof build>>();
+  // What a class costs to draw, once one of her has been built and counted.
+  const counted = new Map<Hull, number>();
   return {
     root,
-    // The hulls drawn from their own models in the last frame.
-    shown: new Set<Hull>(),
+    // The ships drawn from their own models in the last frame, by unit.
+    shown: new Set<string>(),
+    // The hulls of the ring were drawn in the last frame, and can be pointed at.
+    ringed: false,
     update(
       local: ReturnType<typeof localFrame> | null,
       camera: PerspectiveCamera,
@@ -272,42 +279,60 @@ export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
       dt = 0,
       reduced = true,
     ) {
-      root.visible = !!local && visibility > 0 && (local.radius * local.ring.radius) / local.reach > 45;
       this.shown.clear();
+      // The hulls of the ring are drawn while the ring is, and thin out with
+      // it. A ship on a run in open space is drawn on any chart of her world.
+      const ringed =
+        !!local && visibility * local.resolve > 0 && (local.radius * local.ring.radius) / local.reach > MARKED_RING;
+      this.ringed = ringed;
+      const marked = !local
+        ? []
+        : [
+            ...(ringed ? local.fleet.map((p) => ({ p, px: visibility * local.resolve * p.size })) : []),
+            ...local.runs.map((p) => ({ p, px: visibility * p.ink * p.size })),
+          ];
+      root.visible = visibility > 0 && marked.length > 0;
       if (!root.visible || !local) return;
       for (const icon of icons.values()) icon.visible = false;
       for (const { pivot } of models.values()) pivot.visible = false;
-      const full = detailed(local.fleet, visibility, budget, (hull) => models.get(hull)?.triangles ?? ESTIMATE);
+      const full = detailed(
+        marked.map(({ p, px }) => ({ ship: p.ship, size: px })),
+        1,
+        budget,
+        (hull) => counted.get(hull) ?? ESTIMATE,
+      );
       // One new model a frame, so a chart full of strangers opens without a stall.
       let building = true;
       // Where the Admiral's ships cross, the nearer hull hides the other.
-      const order = local.view.follow?.admiral ? local.fleet.toSorted((a, b) => a.depth - b.depth) : undefined;
-      for (const p of local.fleet) {
+      const order = local.view.follow?.admiral ? marked.toSorted((a, b) => a.p.depth - b.p.depth) : undefined;
+      for (const mark of marked) {
+        const { p, px } = mark;
         const { hull } = p.ship;
-        const px = visibility * p.size;
+        const unit = unitOf(p.ship);
         if (px < 1) continue;
-        let built = full.has(hull) ? models.get(hull) : undefined;
-        if (!built && full.has(hull) && building) {
+        let built = full.has(unit) ? models.get(unit) : undefined;
+        if (!built && full.has(unit) && building) {
           building = false;
           const made = (built = build(p.ship, dot));
           thinned(made.pivot, () => weightOf(made.pivot));
-          models.set(hull, made);
+          models.set(unit, made);
+          counted.set(hull, made.triangles);
           root.add(made.pivot);
         }
         if (built) {
-          this.shown.add(hull);
+          this.shown.add(unit);
           built.model.update('Hull', dt, reduced);
-        } else if (!icons.has(hull)) {
+        } else if (!icons.has(unit)) {
           const mesh = new Mesh(symbol(hull), skin);
           thinned(mesh, () => weightOf(mesh));
-          icons.set(hull, mesh);
+          icons.set(unit, mesh);
           root.add(mesh);
         }
-        const icon: Object3D = built?.pivot ?? icons.get(hull)!;
+        const icon: Object3D = built?.pivot ?? icons.get(unit)!;
         icon.visible = true;
         // Behind the world she is a ghost: the world shows through her.
         icon.userData.weight = 1 - (1 - GHOST) * p.behind;
-        const depth = 12 + (order ? order.indexOf(p) * 0.35 : 0);
+        const depth = 12 + (order ? order.indexOf(mark) * 0.35 : 0);
         icon.position
           .set((p.x - local.ship.x) / focal, (local.ship.y - p.y) / focal, -1)
           .applyQuaternion(camera.quaternion)

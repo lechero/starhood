@@ -1,4 +1,6 @@
-import { fleetFor } from './capitals';
+import { fleetFor, fleetKey, fleetRuns } from './capitals';
+import type { Harbour } from './harbour';
+import type { Vec3 } from '../lib/astro/kepler';
 import { Quaternion, Vector3 } from 'three';
 import { shipOrbit } from './ship-transit';
 import { chartDepth, solarFrame, solarProjection } from './ship-solar';
@@ -12,7 +14,7 @@ import { Propagator, subtract } from '../lib/flight/propagator';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { Navigation } from './guidance';
 import { supportRadius } from './facilities';
-import { localFrame, orbitScale } from './ship-local';
+import { MARKED_RING, localFrame, orbitScale, pinLapsed } from './ship-local';
 import { OrbitalPorts } from './ship-ports';
 import { berthTrail, bodyTrack } from './ship-tracks';
 import { tacticalContacts, tacticalProjection, trafficTracks } from './ship-tactical';
@@ -202,7 +204,8 @@ it.each(['earth', 'neptune', 'uranus'])(
     expect(start.fleet.map((c) => c.ship.name)).toEqual(fleetFor(host).map((c) => c.name));
     expect(start.fleet.some((c) => c.ship.faction === 'Jung')).toBe(host !== 'earth');
     expect(start.facilities).toHaveLength(host === 'earth' ? 15 : 10);
-    expect(around(100, 'moon').fleet).toEqual([]);
+    // The Moon keeps a squadron of her own, and none of these hulls is in it.
+    expect(around(100, 'moon').fleet.map((c) => c.ship.name)).toEqual(fleetFor('moon').map((c) => c.name));
     expect(around(100, 'mars').fleet).toEqual([]);
     for (const [index, c] of start.fleet.entries()) {
       expect(norm(c.offset)).toBeCloseTo(c.ship.orbit * start.ring.radius, 3);
@@ -219,6 +222,108 @@ it.each(['earth', 'neptune', 'uranus'])(
     }
   },
 );
+
+it('charts the lunar squadron round the Moon, each ship on an orbit of her own', () => {
+  const { at } = setup();
+  const around = (t: number) => localFrame(at(t), 390, 540, 1, 1, 'moon');
+  const start = around(0);
+  expect(start.id).toBe('moon');
+  expect(start.fleet.map((c) => c.ship.name)).toEqual(['Shackleton', 'Takaran picket', 'Tranquility', 'Clavius']);
+  expect(start.resolved).toBe(true);
+  for (const [index, c] of start.fleet.entries()) {
+    expect(norm(c.offset)).toBeCloseTo(c.ship.orbit * start.ring.radius, 3);
+    // Inside the station ring a ship laps it, and outside she falls behind.
+    expect(c.period).toBeCloseTo(start.ring.period * c.ship.orbit ** 1.5, 6);
+    expect(norm(subtract(around(c.period).fleet[index].offset, c.offset))).toBeLessThan(0.001);
+    // Every one of them is on the chart the Orbit level opens with, at a marker's full size.
+    expect(Math.hypot(c.x, c.y) + c.size / 2).toBeLessThan(start.radius);
+    expect(c.shown).toBe(1);
+    expect(c.size).toBeGreaterThan(10);
+  }
+  // That fit is the squadron's own: a little wider than the ring of a world with no ships.
+  expect(orbitScale(at(0), 'moon').stations).toBeCloseTo(start.ring.radius * 1.98, 3);
+  expect(start.reach).toBeLessThan(10_000);
+});
+
+it('draws a ship of the fleet on a run as a hull: ring-sized on station, and alone in open space on a chart too wide for the ring', () => {
+  const s = setup().at(0);
+  const ring = s.orbitFor('earth');
+  const [ship] = fleetRuns;
+  const out = (radii: number) => ring.slots[0].map((x) => x * radii) as Vec3;
+  const contacts = [1.71, 12].map((radii) => ({
+    ship,
+    seen: { id: fleetKey(ship) },
+    offset: out(radii),
+    ahead: ring.slots[2],
+  }));
+  const traffic = { fleet: (host: string) => (host === 'earth' ? contacts : []) } as unknown as Harbour;
+  const frame = (zoom: number, id = 'earth', working: Harbour | null = traffic) =>
+    localFrame(s, 1200, 680, zoom, 0.4, id, 0.6, orbitScale(s, id), undefined, working ?? undefined);
+  // A chart with no working traffic, and a chart of a world she is not at, draw none.
+  expect(frame(1, 'earth', null).runs).toEqual([]);
+  expect(frame(1, 'moon').runs).toEqual([]);
+
+  // At the station fit she is drawn as the hulls of the ring beside her are.
+  const near = frame(1);
+  const station = near.runs[0];
+  const beside = near.fleet.find((p) => p.shown === 1)!;
+  const ringPixels = (view: typeof near) => (view.radius * view.ring.radius) / view.reach;
+  expect(ringPixels(near)).toBeGreaterThan(MARKED_RING);
+  expect(station).toMatchObject({ ...near.project(out(1.71)), ink: 1, shown: 1, ship });
+  expect(station.size).toBeCloseTo(beside.size, 6);
+  expect(station.km).toBeCloseTo(norm(subtract(out(1.71), subtract(s.state.position, ring.position))), 3);
+  const along = near.project(ring.slots[2]);
+  expect(station.bearing).toBeCloseTo(Math.atan2(-along.y, along.x), 9);
+
+  // Wide enough for the Moon the ring is a few pixels across. The hulls on it are gone, and so is a ship
+  // on station beside them. The one in open space is still drawn, and large enough for her own model.
+  const wide = frame(LOCAL_SYSTEM);
+  expect(ringPixels(wide)).toBeLessThan(MARKED_RING);
+  const [held, lone] = wide.runs;
+  expect(held.ink).toBe(0);
+  expect(lone).toMatchObject({ ...wide.project(out(12)), ink: 1, shown: 1 });
+  expect(lone.size).toBeGreaterThanOrEqual(30);
+  expect(lone.size).toBeGreaterThanOrEqual(station.size);
+  // Between the two she grows as she clears the ring, and never jumps.
+  let before = frame(1.2).runs[0].size;
+  for (let radii = 1.8; radii <= 2.6; radii += 0.05) {
+    const one = { ...contacts[0], offset: out(radii) };
+    const leaving = { fleet: () => [one] } as unknown as Harbour;
+    const { size, ink } = frame(1.2, 'earth', leaving).runs[0];
+    expect(size).toBeGreaterThanOrEqual(before - 1e-9);
+    expect(size - before).toBeLessThan(4);
+    expect(ink).toBe(1);
+    before = size;
+  }
+});
+
+it('lets go of a pinned chart once the ship lies at a world the pin was not made for', () => {
+  type Lying = Parameters<typeof pinLapsed>[0];
+  const course = {} as NonNullable<Lying['course']>;
+  const at = (reference: string, over: Partial<Lying> = {}): Lying => ({
+    planning: false,
+    course: null,
+    phase: 'parked',
+    reference,
+    ...over,
+  });
+  // Nothing pinned: nothing to release.
+  expect(pinLapsed(at('moon'), '', '')).toBe(false);
+  // A course planned at Earth pins her chart to Earth, and holds it for the whole flight.
+  expect(pinLapsed(at('earth', { planning: true }), 'earth', 'earth')).toBe(false);
+  expect(pinLapsed(at('moon', { planning: true, course }), 'earth', 'earth')).toBe(false);
+  for (const phase of ['waiting', 'accelerating', 'coasting', 'flipping', 'braking'] as const)
+    for (const reference of ['earth', 'moon'])
+      expect(pinLapsed(at(reference, { course, phase }), 'earth', 'earth'), phase + ' at ' + reference).toBe(false);
+  // Arrived at the Moon, the Orbit level is the Moon's again.
+  expect(pinLapsed(at('moon', { course, phase: 'arrived' }), 'earth', 'earth')).toBe(true);
+  expect(pinLapsed(at('moon'), 'earth', 'earth')).toBe(true);
+  // A chart she chose to look at from where she lies stays until she goes somewhere else.
+  expect(pinLapsed(at('earth'), 'mars', 'earth')).toBe(false);
+  expect(pinLapsed(at('moon'), 'mars', 'earth')).toBe(true);
+  // And the chart of the world she has come to is no pin to drop.
+  expect(pinLapsed(at('mars'), 'mars', 'earth')).toBe(false);
+});
 
 it('magnifies the fitted ring about the followed ship in a close-up and lets the hulls grow into the room', () => {
   const s = setup().at(0);

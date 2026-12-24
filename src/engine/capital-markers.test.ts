@@ -17,7 +17,7 @@ import { J2000 } from '../lib/astro/constants';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { livingSol } from '../lib/world/system';
 import { DETAIL_BUDGET, DETAIL_PX, GHOST, capitalMarkers, detailed } from './capital-markers';
-import { capitals, fleetFor, type Hull } from './capitals';
+import { capitals, fleetFor, fleetKey, fleetRuns, squadrons, type Hull } from './capitals';
 import { fleetObserver } from './fleet-observer';
 import { Navigation } from './guidance';
 import { localFrame, orbitScale } from './ship-local';
@@ -151,6 +151,81 @@ it('draws the hulls on a close-up from their own models, one new model a frame, 
   expect(markers.root.visible).toBe(false);
   markers.dispose();
   frugal.dispose();
+});
+
+it('tells two ships of one class apart by name, and gives each a model of her own', () => {
+  const lead = capitals.find((ship) => ship.hull === 'wayfarer')!;
+  const sister = squadrons.find((ship) => ship.hull === 'wayfarer')!;
+  const cost = () => 40;
+  const fleet = [
+    { ship: lead, size: 48 },
+    { ship: sister, size: 48 },
+  ];
+  expect([...detailed(fleet, 1, 10_000, cost)].sort()).toEqual(['tranquility', 'wayfarer']);
+  // Each of them is paid for: two hulls are two models to draw.
+  expect([...detailed(fleet, 1, 50, cost)]).toHaveLength(1);
+});
+
+it('draws a ship on a run from her class’s model beside her class leader, and still when the ring is too small to show', () => {
+  const frame = closeup();
+  const camera = new PerspectiveCamera(48, 1200 / 680, 0.02, 100);
+  const hadley = fleetRuns.find((ship) => ship.hull === 'wayfarer')!;
+  const lead = frame.fleet.find((p) => p.ship.hull === 'wayfarer')!;
+  // Under way a little off her class leader, with all of a marker to herself.
+  const run = {
+    ...lead,
+    ship: hadley,
+    seen: { id: fleetKey(hadley) },
+    ahead: lead.tangent,
+    x: lead.x + 90,
+    y: lead.y - 60,
+    behind: 0,
+    ink: 1,
+    shown: 1,
+    size: 48,
+  } as unknown as (typeof frame.runs)[number];
+  const staged = {
+    ...frame,
+    fleet: frame.fleet.map((p) => (p === lead ? { ...p, behind: 0, shown: 1, size: 48 } : p)),
+    runs: [run],
+  };
+  const beside = staged.fleet.find((p) => p.ship.hull === 'wayfarer')!;
+  const markers = capitalMarkers(new Texture());
+  for (let i = 0; i <= frame.fleet.length + 1; i++) markers.update(staged, camera, 760, 1);
+  expect(markers.ringed).toBe(true);
+  expect(markers.shown.has('wayfarer')).toBe(true);
+  expect(markers.shown.has('hadley')).toBe(true);
+  const at = (p: { x: number; y: number }) =>
+    new Vector3((p.x - frame.ship.x) / 760, (frame.ship.y - p.y) / 760, -1).multiplyScalar(12);
+  const drawn = (p: { x: number; y: number }) =>
+    markers.root.children.filter((child) => child.visible && child.position.distanceTo(at(p)) < 1e-9);
+  // One model each, of the same hull at the same size.
+  expect(drawn(beside)).toHaveLength(1);
+  expect(drawn(run)).toHaveLength(1);
+  expect(drawn(run)[0]).not.toBe(drawn(beside)[0]);
+  expect(drawn(run)[0]).not.toBeInstanceOf(Mesh);
+  expect(drawn(run)[0].scale.x).toBeCloseTo(drawn(beside)[0].scale.x, 9);
+  const length = (root: Object3D) => Math.max(...hullBox(root).getSize(new Vector3()).toArray());
+  expect(length(drawn(run)[0])).toBeCloseTo(length(drawn(beside)[0]), 6);
+
+  // Drawn faint beside a ring that is fading, she goes back to her symbol with the hulls of the ring.
+  markers.update({ ...staged, runs: [{ ...run, ink: 0.4 }] }, camera, 760, 1);
+  expect(markers.shown.has('hadley')).toBe(false);
+  expect(drawn(run)[0]).toBeInstanceOf(Mesh);
+
+  // A chart too wide to show the ring draws none of its hulls, and has none to point at.
+  // The ship in open space is still there, from her own model.
+  const wide = { ...staged, reach: frame.reach * 40 };
+  markers.update(wide, camera, 760, 1);
+  expect(markers.ringed).toBe(false);
+  expect(markers.root.visible).toBe(true);
+  expect([...markers.shown]).toEqual(['hadley']);
+  expect(markers.root.children.filter((child) => child.visible)).toEqual(drawn(run));
+  // With no ship on a run there is nothing to draw on it.
+  markers.update({ ...wide, runs: [] }, camera, 760, 1);
+  expect(markers.root.visible).toBe(false);
+  expect(markers.ringed).toBe(false);
+  markers.dispose();
 });
 
 it('draws a hull behind the world thin, model or symbol, and whole again when she comes round', () => {
