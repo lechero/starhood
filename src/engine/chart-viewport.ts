@@ -1,12 +1,15 @@
 import type { MapHit } from './ship-rendezvous';
-import type { ChartLayout } from './chart-layout';
 import type { Outskirts } from './chart-outskirts';
 
 type Point = { x: number; y: number };
 // How far a chart's stylesheet fades each edge under the instruments, in pixels.
 export type ChartFade = { left: number; top: number; right: number; bottom: number };
 export type ChartFocus = {
-  layout?: ChartLayout;
+  /** One of the Admiral's charts: every ship on her true fix, and the ones off
+   * the view marked at its edge. */
+  admiral?: boolean;
+  /** The chart key of the ship picked on it. */
+  picked?: string;
   controls?: Omit<MapHit, 'id'>[];
   name?: string;
   hull?: string;
@@ -17,6 +20,13 @@ export type ChartFocus = {
   /** Lays out the worlds past the chart's range, in the room around its ring. */
   outskirts?: Outskirts;
 };
+
+// The followed ship's marker on the Admiral's charts. It covers whatever is
+// near her true fix, so it is small on the wide charts and whole in a close-up.
+export function chartHull(hullSize: number, closeup = 1) {
+  const t = Math.max(0, Math.min(1, closeup - 1));
+  return hullSize * (0.62 + 0.38 * t * t * (3 - 2 * t));
+}
 
 // Measure from the last painted frame, not the zoom target, so reversing
 // a pinch during the dolly keeps the same fix under the fingers.

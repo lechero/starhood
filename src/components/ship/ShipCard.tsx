@@ -1,0 +1,84 @@
+import { Show } from 'solid-js';
+import { Glyph } from '~/components/ui/icons';
+import type { FleetObserver } from '~/engine/fleet-observer';
+import { authorityFor, authorityNames } from '~/engine/vessel-roster';
+import type { Vec3 } from '~/lib/astro/kepler';
+import { norm } from '~/lib/flight/navigation';
+import { subtract } from '~/lib/flight/propagator';
+
+const km = (value: number) => Math.round(value).toLocaleString('en-US');
+
+// The ship picked on the Admiral's chart: who she is, how far off she is, and
+// what can be done about her. The chart itself stays where it is.
+export function ShipCard(props: {
+  contact: FleetObserver;
+  // Where Aurora is, for the range.
+  from: Vec3;
+  // Aurora's own flight to her, if she is on one.
+  passage?: 'flying' | 'keeping';
+  navigate: () => void;
+  follow: () => void;
+  close: () => void;
+}) {
+  const ship = () => props.contact.ship;
+  const range = () => norm(subtract(props.contact.status.state.position, props.from));
+  return (
+    <section
+      class="am-pick"
+      aria-label={'Picked ship · ' + ship().name}
+      style={{ '--ship': '#' + ship().color.toString(16).padStart(6, '0') }}
+    >
+      <header>
+        <div>
+          <small>
+            {authorityNames[authorityFor(ship())]} <b>/</b> {ship().faction}
+          </small>
+          <h2>{ship().name}</h2>
+          <p>{ship().kind}</p>
+        </div>
+        <button class="am-pick-close" aria-label={'Let go of ' + ship().name} title="Let go (Esc)" onClick={() => props.close()}>
+          <Glyph name="close" size={15} />
+        </button>
+      </header>
+      <dl>
+        <div>
+          <dt>Range</dt>
+          <dd>
+            {range() < 100 ? range().toFixed(1) : km(range())} <em>km</em>
+          </dd>
+        </div>
+        <div>
+          <dt>Altitude</dt>
+          <dd>
+            {km(props.contact.altitude)} <em>km</em>
+          </dd>
+        </div>
+        <div>
+          <dt>Speed</dt>
+          <dd>
+            {props.contact.speed.toFixed(2)} <em>km/s</em>
+          </dd>
+        </div>
+      </dl>
+      <div class="am-pick-does">
+        <Show
+          when={props.passage}
+          fallback={
+            <button
+              class="am-pick-go"
+              title={'See what the flight to ' + ship().name + ' would take, and fly it'}
+              onClick={() => props.navigate()}
+            >
+              <Glyph name="rocket" size={15} /> Navigate
+            </button>
+          }
+        >
+          <span class="am-pick-go">{props.passage === 'keeping' ? 'In company' : 'Under way to her'}</span>
+        </Show>
+        <button title={'Centre the chart on ' + ship().name} onClick={() => props.follow()}>
+          <Glyph name="focus" size={15} /> Follow
+        </button>
+      </div>
+    </section>
+  );
+}
