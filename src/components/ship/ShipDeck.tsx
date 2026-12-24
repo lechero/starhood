@@ -730,6 +730,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   let tracker: OrbitInput | undefined;
   const [detailsOpen, setDetailsOpen] = createSignal(false);
   const [sheet, setSheet] = createSignal<AdmiralSheet>();
+  // Signals in the fleet's log that nobody has read, for the dock: how many
+  // count, and whether there is anything new at all.
+  const [unreadSignals, setUnreadSignals] = createSignal({ count: 0, any: false });
   const hasDock = () => props.admiral && !fallback() && !engaged() && !consoleClock();
   const commandSection = () => {
     const current = sheet();
@@ -3696,6 +3699,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             admiral={props.admiral}
             section={commandSection()}
             onSection={hasDock() ? changeSheet : undefined}
+            onSignals={(count, any) => setUnreadSignals({ count, any })}
           />
           <Show when={hasDock() && !focused()}>
             <AdmiralDock
@@ -3710,6 +3714,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 !!mission() || encounter.inBattle() || s().industry.sorties.length > 0 || s().industry.bays.some(Boolean)
               }
               preview={preview()}
+              signals={unreadSignals().count}
+              logged={unreadSignals().any}
             />
           </Show>
         </Show>
