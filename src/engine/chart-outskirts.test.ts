@@ -7,7 +7,6 @@ import { livingSol } from '../lib/world/system';
 import { capitals } from './capitals';
 import { OrbitInput } from './camera';
 import { chartRuler, lensAt, lensRange, morphCharts, near } from './chart-glide';
-import { Outskirts, outskirt, spread } from './chart-outskirts';
 import { fleetObserver } from './fleet-observer';
 import { Navigation } from './guidance';
 import { localFrame, orbitScale } from './ship-local';
@@ -16,7 +15,6 @@ import { solarFrame } from './ship-solar';
 import { LOCAL_SYSTEM, NAV_WIDE, SOLAR_FIT, chartZoom, orbitReach } from './ship-zoom';
 
 const [width, height] = [1720, 788];
-const canvas = { width, height };
 
 function status() {
   const nav = new Navigation(new FlightSimulation(livingSol, 'earth', J2000), () => {}, false, undefined, true);
@@ -27,139 +25,38 @@ function status() {
   )!;
 }
 
-function charts(km: number, polar = 0.4, blocked: Parameters<Outskirts['begin']>[2] = [], size = canvas) {
+function charts(km: number, polar = 0.4) {
   const { ship, status: s } = status();
   const scale = orbitScale(s, 'earth');
-  const outskirts = () => {
-    const chart = new Outskirts();
-    chart.begin(size.width, size.height, blocked, 1 / 60, true);
-    return chart;
-  };
   const draw = (follow: object) =>
-    localFrame(s, size.width, size.height, chartZoom(scale, km), 0.4, 'earth', polar, scale, { ...ship, ...follow });
+    localFrame(s, width, height, chartZoom(scale, km), 0.4, 'earth', polar, scale, { ...ship, ...follow });
   return {
     s,
     bare: draw({}),
-    local: draw({ outskirts: outskirts() }),
-    solar: solarFrame(s, size.width, size.height, km, 0.4, false, polar, { ...ship, outskirts: outskirts() }),
+    local: draw({ admiral: true }),
+    solar: solarFrame(s, width, height, km, 0.4, false, polar, { ...ship, admiral: true }),
   };
 }
 
-it('keeps a world where the scale puts it until the edge of the canvas slows it to a stop', () => {
-  const bearing = 0.3;
-  let last = 0;
-  for (let r = 0; r < 6000; r += 4) {
-    const { open, clear } = outskirt(r, bearing, canvas, [], 340, 20);
-    expect(clear).toBe(open);
-    if (r < 700) expect(open).toBe(r);
-    // Never a jump, and never back towards the middle.
-    expect(open).toBeGreaterThanOrEqual(last);
-    expect(open - last).toBeLessThanOrEqual(4 + 1e-9);
-    expect(Math.cos(bearing) * open).toBeLessThanOrEqual(width / 2 - 20);
-    expect(Math.sin(bearing) * open).toBeLessThanOrEqual(height / 2 - 20);
-    last = open;
-  }
-});
-
-it('steps in from under an instrument and passes one that is only on the way', () => {
-  const panel = { x: 700, y: 0, w: 200, h: 120 };
-  expect(outskirt(690, 0, canvas, [panel], 340, 20).clear).toBe(580);
-  expect(outskirt(5000, 0, canvas, [{ ...panel, x: 500 }], 340, 20).clear).toBeGreaterThan(830);
-  // The ring itself is as far in as a world outside it goes.
-  expect(outskirt(400, 0, canvas, [{ ...panel, x: 300, w: 400 }], 340, 20).clear).toBe(340);
-});
-
-it('eases round an instrument that opens, and jumps there for reduced motion', () => {
-  const panel = { x: 700, y: 0, w: 200, h: 120 };
-  const chart = new Outskirts();
-  const place = (blocked: (typeof panel)[], still = false) => {
-    chart.begin(width, height, blocked, 1 / 60, still);
-    return chart.place('mars', { x: 690, y: 0 }, 340, 20).x;
-  };
-  expect(place([])).toBe(690);
-  const path = Array.from({ length: 90 }, () => place([panel]));
-  expect(path[0]).toBeLessThan(690);
-  expect(path[0]).toBeGreaterThan(660);
-  expect(path).toEqual([...path].sort((a, b) => b - a));
-  expect(path.at(-1)).toBe(580);
-  expect(chart.moving).toBe(false);
-  expect(place([], true)).toBe(690);
-});
-
-it('draws two worlds on one bearing apart, and lets them change places without a jump', () => {
-  const world = (bearing: number, km: number) => {
-    const chart = new Outskirts();
-    chart.begin(width, height, [], 1 / 60, true);
-    const at = chart.place('w', { x: Math.cos(bearing) * 4000, y: Math.sin(bearing) * 4000 }, 340, 26);
-    return { ...at, size: 12, km };
-  };
-  let last: number[] | undefined;
-  for (let turn = -0.1; turn <= 0.1; turn += 0.0005) {
-    const [a, b] = [world(0.02, 9), world(0.02 + turn, 30)];
-    spread([a, b], { x: 0, y: 0 }, canvas, 340);
-    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(24);
-    for (const w of [a, b]) expect(Math.abs(w.x) + w.size).toBeLessThanOrEqual(width / 2);
-    const now = [a.x, a.y, b.x, b.y];
-    if (last) for (const [i, v] of now.entries()) expect(Math.abs(v - last[i])).toBeLessThan(9);
-    last = now;
-  }
-});
-
-it('eases a world aside when another comes to its place', () => {
-  const chart = new Outskirts();
-  const draw = (other: number) => {
-    chart.begin(width, height, [], 1 / 60, false);
-    const near = { ...chart.place('mars', { x: 0, y: 0 }, 340, 26), x: 400, y: 0, size: 12, km: 9 };
-    const far = { ...chart.place('ceres', { x: 4000, y: 4000 * other }, 340, 26), size: 12, km: 30 };
-    const wait = { ...chart.place('psyche', { x: 4000, y: 0 }, 340, 26), size: 12, km: 20 };
-    chart.spread([near, far, wait], { x: 0, y: 0 }, 340);
-    expect([near.x, near.y]).toEqual([400, 0]);
-    return [wait.x, wait.y];
-  };
-  const [x] = draw(0.4);
-  expect(chart.moving).toBe(false);
-  const path = Array.from({ length: 80 }, () => draw(0.005));
-  expect(path[0][0]).toBeGreaterThan(x - 12);
-  expect(path[0][0]).toBeLessThan(x);
-  expect(Math.hypot(path[79][0] - x, path[79][1])).toBeGreaterThan(12);
-  expect(chart.moving).toBe(false);
-});
-
-it('shows the worlds past the range of the chart outside its ring, with how far they are', () => {
+it('shows every world with the Admiral, however far past the range of the chart', () => {
   for (const km of [0.31, 0.65].map((au) => au * 149597870.7)) {
     const { s, bare, local } = charts(km);
     const past = local.planets.filter((p) => p.km > local.reach);
     expect(past.map((p) => p.body.id)).toEqual(expect.arrayContaining(['mars', 'jupiter', 'neptune']));
+    const marked = new Map(local.beyond.flatMap((mark) => mark.members.map((p) => [p.id, p] as const)));
     for (const p of past) {
       expect(bare.planets.find((q) => q.body === p.body)!.visible).toBe(false);
-      expect(p.visible, p.body.id).toBe(true);
-      const [x, y] = [p.x - local.view.centre.x, p.y - local.view.centre.y];
-      expect(Math.hypot(x, y), p.body.id).toBeGreaterThanOrEqual(local.radius - 1);
-      expect(Math.abs(x) + p.size).toBeLessThanOrEqual(width / 2);
-      expect(Math.abs(y) + p.size).toBeLessThanOrEqual(height / 2);
+      expect(p.away).toBe(true);
+      // On the view in her own place, or marked at its edge. Never both.
+      expect(p.visible, p.body.id).toBe(!marked.has(p.body.id));
       const there = s.bodies.find((b) => b.body === p.body)!.position;
-      expect(p.km).toBeCloseTo(norm(subtract(there, local.ring.position)), 0);
+      const offset = subtract(there, local.ring.position);
+      expect(p.km).toBeCloseTo(norm(offset), 0);
+      const at = local.project(offset);
+      expect([p.x, p.y]).toEqual([at.x, at.y]);
+      expect(marked.get(p.body.id)?.km ?? p.km).toBe(p.km);
     }
     expect(local.sun!.km).toBeCloseTo(norm(local.ring.position), 0);
-  }
-});
-
-it('keeps every world on a phone, tilted flat, and clear of its neighbours', () => {
-  for (const polar of [0.05, 0.6, 1.5]) {
-    const phone = { width: 390, height: 604 };
-    const { local, solar } = charts(0.36 * 149597870.7, polar, [], phone);
-    for (const chart of [local, solar]) {
-      const worlds = chart.planets.filter((p) => p.visible && p.body.id !== 'earth' && p.body.id !== 'moon');
-      for (const p of worlds) {
-        expect(Math.abs(p.x - chart.view.centre.x), p.body.id).toBeLessThanOrEqual(195);
-        expect(Math.abs(p.y - chart.view.centre.y), p.body.id).toBeLessThanOrEqual(302);
-      }
-    }
-    const past = local.planets.filter((p) => p.visible && p.away);
-    expect(past.length).toBeGreaterThan(5);
-    for (const [i, a] of past.entries())
-      for (const b of past.slice(i + 1))
-        expect(Math.hypot(a.x - b.x, a.y - b.y), a.body.id + ' ' + b.body.id).toBeGreaterThan(a.size + b.size);
   }
 });
 
