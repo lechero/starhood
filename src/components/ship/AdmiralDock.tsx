@@ -1,4 +1,4 @@
-import { For } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import type { CommandSection } from './VesselCommand';
 
@@ -25,6 +25,10 @@ export function AdmiralDock(props: {
   // Opens the board for the world she circles, or a field close by.
   manage?: () => void;
   working: boolean;
+  // Signals nobody has read: how many count, and whether the log holds
+  // anything new at all. A track won or lost is logged without a count.
+  signals: number;
+  logged: boolean;
 }) {
   const selected = () => {
     switch (props.sheet) {
@@ -65,6 +69,11 @@ export function AdmiralDock(props: {
           >
             <Glyph name={icon} size={21} />
             <span>{label}</span>
+            <Show when={key === 'fleet' && (props.signals || props.logged)}>
+              <em data-quiet={!props.signals} title="Signals you have not read">
+                {props.signals || ''}
+              </em>
+            </Show>
           </button>
         )}
       </For>

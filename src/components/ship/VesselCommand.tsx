@@ -155,14 +155,29 @@ type Draft = { kind: Order['kind']; altitude?: number; target?: string };
 // A burn made, an order completed or a track won or lost. `keep` holds a
 // notice about the hull on screen, which her header would otherwise speak
 // for. `station` is the one a click opens: her Helm when it is not given.
-// `roster` makes the click open the list of vessels instead.
-type Notice = { id: number; hull: string; text: string; keep?: boolean; station?: StationKey; roster?: boolean };
+// `roster` makes the click open the list of vessels instead. `quiet` marks
+// one that is only for the record where the Admiral has a signals log, and
+// `alert` one of those that says the other side holds a ship of yours.
+type Notice = {
+  id: number;
+  hull: string;
+  text: string;
+  keep?: boolean;
+  station?: StationKey;
+  roster?: boolean;
+  quiet?: boolean;
+  alert?: boolean;
+};
+// A notice in the signals log, with the flight second it was made.
+type Signal = Notice & { at: number };
 // What the column last knew of a standing order: when it was given, when the
 // book planned it again, its phase and whether she arrived in company.
 type Seen = [hull: string, issued: number, revised: number, phase: OrderPhase, met: boolean];
 // Seconds a notice stays up, and how many the column shows at once.
 const noticeTime = 14;
 const noticeRoom = 3;
+// How many signals the log keeps.
+const signalRoom = 40;
 // How many contacts a hull's tactical picture lists.
 const contactRoom = 5;
 // A line of a hull's sensor readings. `alert` marks the one that should worry her captain.
@@ -189,12 +204,16 @@ const berthGap = 6;
 const lineGap = 4.5;
 
 export type CommandSection = StationKey | 'fleet' | 'listing';
+type FleetTab = 'vessels' | 'orders' | 'signals';
 
 export function VesselCommand(props: {
   deck: VesselDeck;
   admiral?: boolean;
   section?: CommandSection;
   onSection?: (section?: CommandSection) => void;
+  // Told how many signals nobody has read, and whether the log holds anything
+  // unread at all: a track won or lost is logged without being counted.
+  onSignals?: (unread: number, any: boolean) => void;
 }) {
   const book = openFleetBook();
   const roster = rosterFor(fleetHost);
@@ -219,7 +238,7 @@ export function VesselCommand(props: {
     return current === 'fleet' || current === 'listing' ? undefined : current;
   };
   const listing = () => section() === 'listing';
-  const [tab, setTab] = createSignal<'vessels' | 'orders'>('vessels');
+  const [tab, setTab] = createSignal<FleetTab>('vessels');
   let column!: HTMLElement;
   onSettled(() => {
     // The book can change while a view reads it. Tell the column afterwards.
@@ -483,7 +502,7 @@ export function VesselCommand(props: {
     event.preventDefault();
     event.stopPropagation();
   }
-  function list(which: 'vessels' | 'orders') {
+  function list(which: FleetTab) {
     showSection(!listing() || tab() !== which ? 'listing' : undefined);
     setTab(which);
   }
@@ -524,6 +543,50 @@ export function VesselCommand(props: {
   const [notices, setNotices] = createSignal<Notice[]>([]);
   // The latest notices as one line, for a screen reader.
   const [said, setSaid] = createSignal('');
+  // Every notice of this flight, oldest first, for the signals log.
+  const [signals, setSignals] = createSignal<Signal[]>([]);
+  // The newest signal the log has shown. Later ones are unread, and the
+  // count is of those that are more than a track won or lost.
+  const [heard, setHeard] = createSignal(0);
+  const unheard = createMemo(() => signals().filter((signal) => signal.id > heard()));
+  const unread = createMemo(() => unheard().filter((signal) => !signal.quiet).length);
+  // The flight clock as the column last saw it. The effects that report
+  // stamp a signal with it, and so need not wake each frame themselves.
+  let stamp = 0;
+  createEffect(
+    () => now(),
+    (time) => {
+      stamp = time;
+    },
+  );
+  const record = (fresh: Notice[]) => {
+    if (!fresh.length) return;
+    const logged = fresh.map((notice) => ({ ...notice, at: stamp }));
+    setSignals((list) => [...list, ...logged].slice(-signalRoom));
+  };
+  // An open log has read all it shows.
+  createEffect(
+    () => (listing() && tab() === 'signals' ? (signals().at(-1)?.id ?? 0) : 0),
+    (newest) => {
+      if (newest) setHeard(newest);
+    },
+  );
+  createEffect(
+    () => ({ count: unread(), any: unheard().length > 0, told: props.onSignals }),
+    ({ count, any, told }) => {
+      told?.(count, any);
+    },
+  );
+  // What the line under her name says for a moment, where the Admiral has a log for the rest.
+  const word = createMemo(() => (props.onSection ? notices().findLast((notice) => !notice.quiet) : undefined));
+  // Where a click on one leads.
+  const leads = (notice: Notice) =>
+    notice.roster ? 'Choose a vessel' : 'Open ' + named(notice.hull) + '’s ' + stationNames[notice.station ?? 'helm'];
+  const answer = (notice: Notice) => {
+    dismiss(notice.id);
+    if (notice.roster) list('vessels');
+    else attend(notice.hull, notice.station);
+  };
   const ranks: Record<OrderPhase, number> = { holding: 0, waiting: 1, transfer: 2, arrived: 3 };
   // A course preview shows the fleet at the previewed hour. Nothing in it has happened.
   const previewing = createMemo(() => props.deck.previewing() || !!s().preview);
@@ -538,6 +601,13 @@ export function VesselCommand(props: {
   let primed = false;
   let noticeCount = 0;
   const dismiss = (id: number) => setNotices((list) => list.filter((notice) => notice.id !== id));
+  // The newest few. Tracks coming and going must not push the last report
+  // off the line the Admiral reads it on.
+  const newest = (list: Notice[]) => {
+    const kept = list.slice(-noticeRoom);
+    const report = list.findLast((notice) => !notice.quiet);
+    return !report || kept.includes(report) ? kept : [report, ...kept];
+  };
   // The ring's two lengths as plain numbers, so the effect does not wake each frame.
   const ringKm = createMemo(() => ring().radius);
   const hostKm = createMemo(() => ring().host.radiusKm);
@@ -591,11 +661,10 @@ export function VesselCommand(props: {
       primed = true;
       const told = new Set(fresh.map((notice) => notice.hull));
       setNotices((list) =>
-        [...list.filter((notice) => notice.hull !== watched || notice.keep || told.has(notice.hull)), ...fresh].slice(
-          -noticeRoom,
-        ),
+        newest([...list.filter((notice) => notice.hull !== watched || notice.keep || told.has(notice.hull)), ...fresh]),
       );
       for (const { id } of fresh) expire(id);
+      record(fresh);
       if (fresh.length) setSaid(fresh.map((notice) => notice.text).join('. '));
     },
   );
@@ -631,10 +700,14 @@ export function VesselCommand(props: {
     () => ({ key: tracks(), preview: previewing(), racing: racing(), flight: flight() }),
     ({ key, preview, racing, flight }) => {
       if (preview) return;
-      // What one flight held is not news in the next.
+      // What one flight held is not news in the next, and nor is its log.
       if (flight !== flown) {
         holders.clear();
         sighted = false;
+        if (flown !== undefined) {
+          setSignals([]);
+          setHeard(0);
+        }
         flown = flight;
       }
       const current = JSON.parse(key) as [hull: string, by: string, source: Source | ''][];
@@ -642,8 +715,9 @@ export function VesselCommand(props: {
       for (const [hull, by, source] of current) {
         const before = holders.get(hull);
         if (!sighted || racing || before === undefined || !!before === !!by) continue;
+        const theirs = roster.find((vessel) => vessel.id === hull)?.authority === 'hostile';
         const text = !source
-          ? roster.find((vessel) => vessel.id === hull)?.authority === 'hostile'
+          ? theirs
             ? 'No ship holds ' + named(hull) + ' now'
             : named(hull) + ' is hidden from ' + named(before)
           : source === 'Radar'
@@ -651,14 +725,23 @@ export function VesselCommand(props: {
             : source === 'Signals'
               ? named(by) + ' hears ' + named(hull)
               : named(by) + ' sees ' + named(hull) + '’s heat';
-        fresh.push({ id: ++noticeCount, hull, text, keep: true, station: 'tactical' });
+        fresh.push({
+          id: ++noticeCount,
+          hull,
+          text,
+          keep: true,
+          station: 'tactical',
+          quiet: true,
+          alert: !!source && !theirs,
+        });
       }
       holders.clear();
       for (const [hull, by] of current) holders.set(hull, by);
       sighted = true;
       if (!fresh.length) return;
-      setNotices((list) => [...list, ...fresh].slice(-noticeRoom));
+      setNotices((list) => newest([...list, ...fresh]));
       for (const { id } of fresh) expire(id);
+      record(fresh);
       setSaid(fresh.map((notice) => notice.text).join('. '));
     },
   );
@@ -1186,12 +1269,14 @@ export function VesselCommand(props: {
     }
     const name = passage()?.name;
     belay();
-    tell('Aurora is away' + (name ? ' to ' + name : ''));
+    tell('Aurora is away' + (name ? ' to ' + name : ''), true);
   }
-  const tell = (text: string) => {
+  // A reply to your own hand. `logged` puts one that is news on record too.
+  const tell = (text: string, logged = false) => {
     const notice: Notice = { id: ++noticeCount, hull: selected().id, text, keep: true, roster: true };
-    setNotices((list) => [...list.filter((item) => !item.roster), notice].slice(-noticeRoom));
+    setNotices((list) => newest([...list.filter((item) => !item.roster), notice]));
     setSaid(text);
+    if (logged) record([{ ...notice, roster: false }]);
     expire(notice.id, 7);
   };
   // An aim on the chart drafts the order at the Helm of the hull in hand: a
@@ -1340,6 +1425,19 @@ export function VesselCommand(props: {
             {ring().host.name} orbit · {brief(selected())}
           </Show>
         </p>
+        {/* A signal takes the line for a moment. The log keeps it. */}
+        <Show when={word()}>
+          {(notice) => (
+            <button
+              class="vc-word"
+              data-notice={notice().id}
+              title={leads(notice())}
+              onClick={() => answer(notice())}
+            >
+              <span>{notice().text}</span>
+            </button>
+          )}
+        </Show>
         <Show when={!props.onSection}>{briefing()}</Show>
       </header>
 
@@ -1364,24 +1462,23 @@ export function VesselCommand(props: {
       <p class="vc-said" role="status">
         {said()}
       </p>
-      <div class="vc-notices">
-        <For each={notices()}>
-          {(notice) => (
-            <button
-              data-notice={notice.id}
-              title={notice.roster ? 'Choose a vessel' : 'Open ' + named(notice.hull) + '’s ' + stationNames[notice.station ?? 'helm']}
-              onClick={() => {
-                dismiss(notice.id);
-                if (notice.roster) list('vessels');
-                else attend(notice.hull, notice.station);
-              }}
-            >
-              <span>{notice.text}</span>
-              <Glyph name="right" size={14} />
-            </button>
-          )}
-        </For>
-      </div>
+      {/* The Admiral reads these on the line under her name and in the signals log. */}
+      <Show when={!props.onSection}>
+        <div class="vc-notices">
+          <For each={notices().slice(-noticeRoom)}>
+            {(notice) => (
+              <button
+                data-notice={notice.id}
+                title={leads(notice)}
+                onClick={() => answer(notice)}
+              >
+                <span>{notice.text}</span>
+                <Glyph name="right" size={14} />
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
 
       <Show when={aiming()}>
         <button class="vc-aiming" title="Stop pointing (Esc)" onClick={() => point(false)}>
@@ -1400,10 +1497,17 @@ export function VesselCommand(props: {
           <div class="vc-board-head">
             <b>Your command</b>
             <Show when={props.onSection}>
-              <button onClick={() => list('vessels')}>All vessels <em>{roster.length}</em></button>
+              <button onClick={() => list('vessels')}>Vessels <em>{roster.length}</em></button>
             </Show>
             <button aria-keyshortcuts="O" title="Orders given this flight (O)" onClick={() => list('orders')}>
               Orders <em>{log().length}</em>
+            </button>
+            <button
+              data-unread={unread() > 0}
+              title="What the fleet reported this flight"
+              onClick={() => list('signals')}
+            >
+              Signals <em>{unread() || signals().length}</em>
             </button>
             <Show when={props.onSection}>
               <button aria-label="Close fleet" onClick={close}><Glyph name="close" /></button>
@@ -1490,8 +1594,19 @@ export function VesselCommand(props: {
             >
               Orders <em>{log().length}</em>
             </button>
+            <button
+              id="vc-tab-signals"
+              role="tab"
+              aria-controls="vc-signals"
+              aria-selected={tab() === 'signals' ? 'true' : 'false'}
+              data-unread={unread() > 0}
+              title="What the fleet reported this flight"
+              onClick={() => setTab('signals')}
+            >
+              Signals <em>{unread() || signals().length}</em>
+            </button>
           </div>
-          <div id="vc-fleet" role="tabpanel" aria-labelledby={'vc-tab-' + tab()}>
+          <div id="vc-fleet" role="tabpanel" aria-labelledby={'vc-tab-' + tab()} hidden={tab() === 'signals'}>
             <Show
               when={tab() === 'vessels'}
               fallback={
@@ -1599,6 +1714,36 @@ export function VesselCommand(props: {
               </div>
             </Show>
           </div>
+          <Show when={tab() === 'signals'}>
+            <div id="vc-signals" class="vc-log" role="tabpanel" aria-labelledby="vc-tab-signals">
+              <Show
+                when={signals().length}
+                fallback={
+                  <p class="vc-closed">
+                    No signals yet. Burns made, orders completed and tracks won or lost are logged here.
+                  </p>
+                }
+              >
+                <div role="list" aria-label="Signals this flight">
+                  <For each={signals().toReversed()}>
+                    {(signal) => (
+                      <div
+                        class="vc-entry vc-signal"
+                        role="listitem"
+                        data-quiet={signal.quiet}
+                        data-alert={signal.alert}
+                      >
+                        <button title={leads(signal)} onClick={() => attend(signal.hull, signal.station)}>
+                          <small>{clock(signal.at).replace(' UTC', '')}</small>
+                          <span>{signal.text}</span>
+                        </button>
+                      </div>
+                    )}
+                  </For>
+                </div>
+              </Show>
+            </div>
+          </Show>
         </div>
       </Show>
 

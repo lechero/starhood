@@ -89,8 +89,8 @@
   border:1px solid var(--stroke);border-radius:12px;background:#07111fd9;backdrop-filter:blur(8px);
 }
 .vc-board-head {display:flex;align-items:center;justify-content:space-between;padding:1px 3px 4px 8px;}
-.vc-board-head b {font:500 10px var(--font-mono);letter-spacing:.07em;text-transform:uppercase;color:#8fa6be;}
-.sd .vc-board-head button {padding:3px 7px;border-radius:6px;font:500 11.5px var(--font-sans);color:var(--cyan);}
+.vc-board-head b {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 10px var(--font-mono);letter-spacing:.07em;text-transform:uppercase;color:#8fa6be;}
+.sd .vc-board-head button {flex:none;padding:3px 7px;border-radius:6px;font:500 11.5px var(--font-sans);color:var(--cyan);white-space:nowrap;}
 .vc-board-head em {font:500 11px var(--font-mono);font-style:normal;color:#9db2c8;}
 .sd .vc-board-row {
   display:flex;align-items:center;gap:9px;width:100%;min-height:38px;padding:3px 8px;
@@ -123,7 +123,7 @@
 .vc-notices span {flex:1;min-width:0;}
 .vc-notices svg {flex:none;color:var(--green);}
 @keyframes vc-notice {from {opacity:0;transform:translateY(-4px);}}
-@media (prefers-reduced-motion:reduce) {.sd .vc-notices button {animation:none;}}
+@media (prefers-reduced-motion:reduce) {.sd :is(.vc-notices button,.vc-word) {animation:none;}}
 .vc-sheet {
   flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
   padding:7px;border:1px solid #395c74;border-radius:12px;
@@ -226,6 +226,9 @@
 }
 .sd .vc-kinds button:is([aria-pressed=true],[aria-selected=true]) {color:#baf9ff;background:#13435c;}
 .vc-kinds em {font:500 11px var(--font-mono);font-style:normal;color:#9db2c8;}
+.vc-kinds[role=tablist] {grid-template-columns:repeat(3,1fr);}
+/* Signals nobody has read yet. */
+.sd :is(.vc-kinds,.vc-board-head) [data-unread] em {color:var(--green);}
 .vc-entry {display:flex;align-items:center;gap:4px;border-left:2px solid var(--state,#3d566c);border-radius:0 8px 8px 0;margin-bottom:5px;background:#0b1c2e;}
 .vc-entry[data-state=waiting] {--state:var(--amber);}
 .vc-entry[data-state=transfer] {--state:var(--cyan);}
@@ -239,6 +242,14 @@
 .vc-entry em {grid-column:1/-1;font:500 11.5px var(--font-mono);font-style:normal;color:var(--state,#9db2c8);white-space:nowrap;}
 .vc-entry:is([data-state=replaced],[data-state=withdrawn],[data-state=released]) :is(b,span) {color:#8fa6be;}
 .sd .vc-entry small {grid-column:1/-1;font-size:10px;letter-spacing:.04em;text-transform:none;color:#8fa6be;}
+/* The signals log: when it was said, then what. A track won or lost is the
+   quieter kind, and amber when it is the other side that holds your ship. */
+.vc-signal {--state:var(--green);}
+.vc-signal[data-quiet] {--state:#3d566c;}
+.vc-signal[data-alert] {--state:var(--amber);}
+.sd .vc-signal small {grid-column:auto;font:500 11px var(--font-mono);letter-spacing:0;color:#8fa6be;}
+.vc-signal span {white-space:normal;text-wrap:pretty;}
+.vc-signal[data-quiet] span {color:#b5c7da;}
 .sd .vc-withdraw {flex:none;align-self:stretch;padding:0 10px;border-radius:8px;font:540 12px var(--font-sans);color:var(--amber);}
 .vc-field {display:block;padding:0 9px 9px;}
 .sd .vc-field small {justify-content:space-between;margin-bottom:5px;color:#8fa6be;}
