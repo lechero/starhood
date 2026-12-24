@@ -6,6 +6,7 @@ import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
 import { localField } from '~/engine/battle-field';
 import { ADMIRAL_FORMATION, chartCloseup } from '~/engine/admiral-zoom';
+import { AdmiralDock, type AdmiralSheet } from './AdmiralDock';
 import { AdmiralRuler } from './AdmiralRuler';
 import { away, onDeck, podKg, durationOf, type TradeRoute } from '~/lib/flight/ship-freight';
 import {
@@ -156,6 +157,7 @@ import './dynamics.css';
 import './freight.css';
 import './jobs.css';
 import './free-view.css';
+import './admiral-hud.css';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
@@ -288,6 +290,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     wake();
   }
   function followFleet(ship: Capital, close = false) {
+    if (sheet() === 'course') setSheet(undefined);
     setEscort(undefined);
     setOpen(false);
     setDetailsOpen(false);
@@ -506,6 +509,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     );
   }
   function toggleOrders() {
+    setSheet(undefined);
     if (showOrders()) {
       encounter.arm();
       setOrdersOpen(false);
@@ -537,6 +541,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     refresh();
   }
   function toggleBattle() {
+    setSheet(undefined);
     setOrdersOpen(false);
     const tracked = escort();
     const focus = encounter.enabled() ? encounter.hud().focus : undefined;
@@ -691,6 +696,26 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [rate, setPlaybackRate] = createSignal(1);
   let tracker: OrbitInput | undefined;
   const [detailsOpen, setDetailsOpen] = createSignal(false);
+  const [sheet, setSheet] = createSignal<AdmiralSheet>();
+  const hasDock = () => props.admiral && !fallback() && !engaged() && !consoleClock();
+  const commandSection = () => {
+    const current = sheet();
+    return current === 'view' || current === 'operations' || current === 'course' ? undefined : current;
+  };
+  function changeSheet(next?: AdmiralSheet) {
+    setOpen(false);
+    setPanel(false);
+    if (next) {
+      setDynamics(false);
+      if (showOrders()) {
+        encounter.arm();
+        if (next !== 'operations') setOrdersOpen(false);
+      }
+    }
+    setSheet(next);
+    wake();
+  }
+  const expandedCourse = () => (hasDock() ? sheet() === 'course' : detailsOpen());
   const [menuOpen, setMenuOpen] = createSignal(false);
   const [rendezvous, setRendezvous] = createSignal(false);
   const [layers, setLayers] = createStore(initialLayers());
@@ -1405,6 +1430,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         return;
       }
       if (next === 'course') {
+        setSheet(undefined);
         setNavigationInk(true);
         if (!navigating()) camera('navigation');
         setOpen(false);
@@ -1445,6 +1471,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     wake();
   }
   function toggleFocus() {
+    setSheet(undefined);
     setOpen(false);
     setMenuOpen(false);
     setDetailsOpen(false);
@@ -1453,6 +1480,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     wake();
   }
   function navigation(show: boolean) {
+    if (hasDock()) {
+      if (show) changeSheet('course');
+      setOpen(show);
+      return;
+    }
     const inline = !speedView() && window.matchMedia('(min-width:951px) and (min-height:601px)').matches;
     if (inline) setFolded(!show);
     setOpen(!inline && show);
@@ -1705,6 +1737,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   function toggleAssist() {
     const show = panel() !== 'assist';
+    if (show) setSheet(undefined);
     setPanel(show ? 'assist' : false);
     if (show) {
       const body = localHost(s(), host());
@@ -1829,6 +1862,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     beginRecovery({ course });
   }
   function beginRecovery(order: Recovery) {
+    setSheet(undefined);
     setOpen(false);
     setPanel(false);
     setDetailsOpen(false);
@@ -1864,12 +1898,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setRendezvous(false);
     setOpen(false);
     setPreview(false);
+    setSheet(undefined);
     refresh();
   }
   function pause() {
     if (encounter.sharedClock() && !s().planning) return encounter.toggle();
     if (s().planning) {
-      if (!preview()) session.previewRate = s().rate;
+      if (!preview()) {
+        session.previewRate = s().rate;
+        setSheet(undefined);
+      }
       setOpen(false);
       setPreview(true);
       session.nav.togglePreview();
@@ -1968,6 +2006,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setDistantPorts(false);
     setMinesOnly(false);
     setFolded(!!props.unified);
+    setSheet(undefined);
     setVesselTarget(undefined);
     setFocused(false);
     setFlights(liveDeck() ? securedFlights : initialFlights());
@@ -2128,6 +2167,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         strike()
       )
         return;
+      if (hasDock() && event.code === 'Escape' && (open() || sheet() || panel())) {
+        if (open()) setOpen(false);
+        else if (panel()) setPanel(false);
+        else {
+          frame.parentElement?.querySelector<HTMLButtonElement>('.am-dock [aria-expanded=true], .sd-details')?.focus();
+          changeSheet();
+        }
+        wake();
+        return;
+      }
       if (event.code === 'Escape' && encounter.armed()) {
         encounter.arm();
         return;
@@ -2611,11 +2660,151 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     },
     refresh: () => refresh(false),
   };
+  const overlaySwitches = () => (
+    <>
+      <button
+        class="ink-switch"
+        role="switch"
+        aria-label="Tactical overlay"
+        aria-keyshortcuts={props.admiral ? 'T' : undefined}
+        aria-checked={tacticalInk() ? 'true' : 'false'}
+        title={
+          props.admiral
+            ? (tacticalInk() ? 'Hide tactical tracks' : 'Show tactical tracks') + ' · T to toggle'
+            : 'Contacts, sensor ranges and battle tracks'
+        }
+        onClick={() => toggleOverlay('tactical')}
+      >
+        <Glyph name="radar" size={15} /> Tactical <i />
+      </button>
+      <button
+        class="ink-switch"
+        role="switch"
+        aria-label="Navigation overlay"
+        aria-keyshortcuts={props.admiral ? 'N' : undefined}
+        aria-checked={navigationInk() ? 'true' : 'false'}
+        title={
+          props.admiral
+            ? (navigationInk() ? 'Hide navigation tracks' : 'Show navigation tracks') + ' · N to toggle'
+            : 'Course, orbital paths and destinations'
+        }
+        onClick={() => toggleOverlay('navigation')}
+      >
+        <Glyph name="compass" size={15} />{' '}
+        <span>
+          Nav<span class="ad-nav-long">igation</span>
+        </span>{' '}
+        <i />
+      </button>
+    </>
+  );
+  const deckButtons = () => (
+    <>
+      <button class="sd-range-button sd-interiors" onClick={() => board({ level: 'stack' })}>
+        <Glyph name="layers" size={16} /> Decks
+      </button>
+      <button
+        class="sd-range-button sd-deck-button"
+        aria-expanded={panel() === 'deck' ? 'true' : 'false'}
+        aria-label="Flight deck"
+        onClick={() => setPanel(panel() === 'deck' ? false : 'deck')}
+      >
+        <Glyph name="ship" size={16} /> <span>Flight deck</span>
+      </button>
+    </>
+  );
+  const operations = () => (
+    <>
+      <Show when={props.unified && !fallback()}>
+        <Show when={props.admiral && encounter.canMuster()}>
+          <button
+            class="ad-fleet"
+            aria-label="Fleet orders"
+            aria-pressed={showOrders() ? 'true' : 'false'}
+            title="Command the local fleet"
+            onClick={toggleOrders}
+          >
+            <Glyph name="layers" size={16} /> <span>Orders</span>
+          </button>
+        </Show>
+        <button
+          class="vb-open"
+          aria-pressed={engaged() ? 'true' : 'false'}
+          aria-label="Battle"
+          title={
+            engaged()
+              ? 'Hide battle'
+              : encounter.inBattle()
+                ? (encounter.hud().result || 'Battle · ' + encounter.status()) + ' · Return to battle'
+                : 'Show battle in this view'
+          }
+          onClick={toggleBattle}
+        >
+          <Glyph name="focus" size={16} /> <span>Battle</span>
+          <Show when={encounter.inBattle() && !engaged()}>
+            <em data-live={encounter.running()}>{encounter.status()}</em>
+          </Show>
+        </button>
+      </Show>
+      <button
+        class="sd-industry"
+        aria-label="Industry"
+        aria-haspopup="dialog"
+        title="Industry · prospecting, fabricator bays and stores"
+        data-active={s().industry.sorties.length > 0 || s().industry.bays.some(Boolean)}
+        onClick={() => openIndustry()}
+      >
+        <Glyph name="industry" size={16} />
+        <span>Industry</span>
+      </button>
+      <button
+        class="sd-jobs"
+        aria-label="Station job board"
+        aria-haspopup="dialog"
+        title={mission() ? 'View current mission' : 'Station job board'}
+        data-active={!!mission()}
+        data-ready={!!mission() && !mission()!.next}
+        onClick={() => showJobs()}
+      >
+        <Glyph name="jobs" size={16} />
+        <span>{jobLabel()}</span>
+      </button>
+    </>
+  );
+  const zoomButtons = () => (
+    <>
+      <ZoomButton direction="in" zoom={(direction) => view?.zoom(direction)} />
+      <ZoomButton direction="out" zoom={(direction) => view?.zoom(direction)} />
+      <button aria-label={centerLabel()} title={centerLabel()} onClick={recenter}>
+        <Glyph name="focus" />
+      </button>
+    </>
+  );
+  const admiralRuler = () => (
+    <AdmiralRuler
+      scale={scale()!.admiral!}
+      fit={smartZoom}
+      next={scale()?.nextFit?.name}
+      seek={(position) => view?.zoomStop(position)}
+      step={(direction, repeat) => view?.zoom(direction, repeat)}
+    />
+  );
+  const sheetHeader = (title: string) => (
+    <header class="am-heading">
+      <b>{title}</b>
+      <button aria-label={'Close ' + title} onClick={() => changeSheet()}>
+        <Glyph name="close" />
+      </button>
+    </header>
+  );
   return (
     <main
       class="sd"
       data-vessel={!!props.unified}
       data-admiral={!!props.admiral}
+      data-hud={hasDock()}
+      data-sheet={hasDock() ? sheet() : undefined}
+      data-submenu={hasDock() ? panel() || undefined : undefined}
       data-observing={!!observer()}
       data-battle={engaged()}
       data-orders={showOrders()}
@@ -2623,12 +2812,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       aria-label={props.admiral ? 'Admiral flight deck' : props.unified ? 'Vessel flight deck' : 'Ship flight deck'}
       onPointerDown={(event) => {
         if (props.admiral && event.target.closest('.ink-switch')) return;
+        // Keep the chart stationary when aiming or giving an order from the bridge.
+        if (hasDock() && event.target === canvas && sheet() && !commandSection() && event.button === 0) {
+          changeSheet();
+        }
         if (encounter.drawer() && !event.target.closest('.vb-drawer,.vb-list,.vb-target,.vb-plot'))
           encounter.open(undefined);
         if (
           panel() &&
           !(panel() === 'assist' && event.target === canvas) &&
-          !event.target.closest('.sd-ranges, .sd-range-button, .sn-assist, .sd-projection, .so-tools')
+          !event.target.closest('.am-heading, .sd-ranges, .sd-range-button, .sn-assist, .sd-projection, .so-tools')
         ) {
           setPanel(false);
           wake();
@@ -3247,7 +3440,24 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       </span>
       <Show when={snapshot()}>
         <Show when={props.unified}>
-          <VesselCommand deck={command} admiral={props.admiral} />
+          <VesselCommand
+            deck={command}
+            admiral={props.admiral}
+            section={commandSection()}
+            onSection={hasDock() ? changeSheet : undefined}
+          />
+          <Show when={hasDock() && !focused()}>
+            <AdmiralDock
+              sheet={sheet()}
+              change={changeSheet}
+              observing={!!observer()}
+              orders={encounter.patrol()}
+              activity={
+                !!mission() || encounter.inBattle() || s().industry.sorties.length > 0 || s().industry.bays.some(Boolean)
+              }
+              preview={preview()}
+            />
+          </Show>
         </Show>
         <Show when={observer()}>
           {(contact) => (
@@ -3359,7 +3569,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           </div>
         </header>
         <div class="sd-modes" role="group" aria-label={props.unified ? 'Flagship and overlays' : 'Camera'}>
-          <Show when={props.unified && !fallback()}>
+          <Show when={props.unified && !fallback() && (!hasDock() || observer() || followingAuxiliary())}>
             <button
               class="ad-home"
               aria-label="Return to flagship Aurora"
@@ -3368,40 +3578,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             >
               <Glyph name={props.admiral ? 'flag' : 'ship'} size={16} /> <span>Aurora</span>
             </button>
-            <button
-              class="ink-switch"
-              role="switch"
-              aria-label="Tactical overlay"
-              aria-keyshortcuts={props.admiral ? 'T' : undefined}
-              aria-checked={tacticalInk() ? 'true' : 'false'}
-              title={
-                props.admiral
-                  ? (tacticalInk() ? 'Hide tactical tracks' : 'Show tactical tracks') + ' · T to toggle'
-                  : 'Contacts, sensor ranges and battle tracks'
-              }
-              onClick={() => toggleOverlay('tactical')}
-            >
-              <Glyph name="radar" size={15} /> Tactical <i />
-            </button>
-            <button
-              class="ink-switch"
-              role="switch"
-              aria-label="Navigation overlay"
-              aria-keyshortcuts={props.admiral ? 'N' : undefined}
-              aria-checked={navigationInk() ? 'true' : 'false'}
-              title={
-                props.admiral
-                  ? (navigationInk() ? 'Hide navigation tracks' : 'Show navigation tracks') + ' · N to toggle'
-                  : 'Course, orbital paths and destinations'
-              }
-              onClick={() => toggleOverlay('navigation')}
-            >
-              <Glyph name="compass" size={15} />{' '}
-              <span>
-                Nav<span class="ad-nav-long">igation</span>
-              </span>{' '}
-              <i />
-            </button>
+            <Show when={!hasDock()}>{overlaySwitches()}</Show>
           </Show>
           <Show when={!fallback() && !props.unified}>
             <button
@@ -3462,60 +3639,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               <Glyph name="route" size={16} /> <span>Course</span>
             </button>
           </Show>
-          <Show when={props.unified && !fallback()}>
-            <Show when={props.admiral && encounter.canMuster()}>
-              <button
-                class="ad-fleet"
-                aria-label="Fleet orders"
-                aria-pressed={showOrders() ? 'true' : 'false'}
-                title="Command the local fleet"
-                onClick={toggleOrders}
-              >
-                <Glyph name="layers" size={16} /> <span>Orders</span>
-              </button>
-            </Show>
-            <button
-              class="vb-open"
-              aria-pressed={engaged() ? 'true' : 'false'}
-              aria-label="Battle"
-              title={
-                engaged()
-                  ? 'Hide battle'
-                  : encounter.inBattle()
-                    ? (encounter.hud().result || 'Battle · ' + encounter.status()) + ' · Return to battle'
-                    : 'Show battle in this view'
-              }
-              onClick={toggleBattle}
-            >
-              <Glyph name="focus" size={16} /> <span>Battle</span>
-              <Show when={encounter.inBattle() && !engaged()}>
-                <em data-live={encounter.running()}>{encounter.status()}</em>
-              </Show>
-            </button>
-          </Show>
-          <button
-            class="sd-industry"
-            aria-label="Industry"
-            aria-haspopup="dialog"
-            title="Industry · prospecting, fabricator bays and stores"
-            data-active={s().industry.sorties.length > 0 || s().industry.bays.some(Boolean)}
-            onClick={() => openIndustry()}
-          >
-            <Glyph name="industry" size={16} />
-            <span>Industry</span>
-          </button>
-          <button
-            class="sd-jobs"
-            aria-label="Station job board"
-            aria-haspopup="dialog"
-            title={mission() ? 'View current mission' : 'Station job board'}
-            data-active={!!mission()}
-            data-ready={!!mission() && !mission()!.next}
-            onClick={() => showJobs()}
-          >
-            <Glyph name="jobs" size={16} />
-            <span>{jobLabel()}</span>
-          </button>
+          <Show when={!hasDock()}>{operations()}</Show>
           <button
             class="sd-expand"
             aria-label={focused() ? 'Restore controls' : 'Focus view'}
@@ -3526,6 +3650,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             <Glyph name={focused() ? 'collapse' : 'expand'} size={17} />
           </button>
         </div>
+        <Show when={hasDock() && sheet() === 'operations'}>
+          <section class="am-ops" aria-label="Operations">
+            {sheetHeader('Operations')}
+            <Show when={!observer() && mode() === 'ship'}>{deckButtons()}</Show>
+            {operations()}
+          </section>
+        </Show>
         <Show when={canShowDynamics()}>
           <button
             type="button"
@@ -3561,18 +3692,25 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             cinematic={cinematic()}
             setRate={setRate}
             toggleOrbit={toggleOrbit}
+            toggleFlight={hasDock() && (preview() || !s().planning) ? pause : undefined}
           />
         </Show>
         <Show when={courseView()}>
           <CoursePlot scope={() => scope} mount={mountCourse} fallback={fallback()} select={pickContact} wake={wake} />
         </Show>
         <Show when={!fallback() && !courseView() && !speedView()}>
+          <Show when={hasDock() && !focused()}>
+            <div class="am-zoom" role="group" aria-label="Zoom and center">
+              <Show when={scale()?.admiral}>{admiralRuler()}</Show>
+              {zoomButtons()}
+            </div>
+          </Show>
           <div class="sd-zoom" data-stop={zoomHint()?.stopped ? zoomHint()?.direction : undefined}>
-            <ZoomButton direction="in" zoom={(direction) => view?.zoom(direction)} />
-            <ZoomButton direction="out" zoom={(direction) => view?.zoom(direction)} />
-            <button aria-label={centerLabel()} title={centerLabel()} onClick={recenter}>
-              <Glyph name="focus" />
-            </button>
+            <Show when={!hasDock()}>{zoomButtons()}</Show>
+            <Show when={hasDock()}>
+              {sheetHeader(panel() === 'deck' ? 'Flight deck' : 'View')}
+              <div class="am-overlays">{overlaySwitches()}</div>
+            </Show>
             <Show when={mode() === 'ship' || engaged()}>
               <button
                 ref={(el) => (freeButton = el)}
@@ -3735,17 +3873,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             </Show>
             <Show when={!observer() && !engaged() && !overhead()}>
               <Show when={mode() === 'ship'}>
-                <button class="sd-range-button sd-interiors" onClick={() => board({ level: 'stack' })}>
-                  <Glyph name="layers" size={16} /> Decks
-                </button>
-                <button
-                  class="sd-range-button sd-deck-button"
-                  aria-expanded={panel() === 'deck' ? 'true' : 'false'}
-                  aria-label="Flight deck"
-                  onClick={() => setPanel(panel() === 'deck' ? false : 'deck')}
-                >
-                  <Glyph name="ship" size={16} /> <span>Flight deck</span>
-                </button>
+                <Show when={!hasDock()}>{deckButtons()}</Show>
                 <Show when={panel() === 'deck'}>
                   <div class="sd-ranges sd-flight-deck" role="group" aria-label="Aurora flight deck">
                     <small>
@@ -3935,7 +4063,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   aria-label="Cinematic"
                   title={cinematic() ? 'Return to manual orbit' : 'Enable cinematic tracking'}
                   aria-pressed={cinematic() ? 'true' : 'false'}
-                  onClick={() => camera(cinematic() ? 'ship' : 'cinematic')}
+                  onClick={() => {
+                    camera(cinematic() ? 'ship' : 'cinematic');
+                    if (hasDock()) changeSheet();
+                  }}
                 >
                   <Glyph name="camera" size={16} /> <span>Cinematic</span>
                 </button>
@@ -4061,7 +4192,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 </Show>
               </Show>
               <div class="sd-perspectives" role="group" aria-label="Camera perspective">
-                <Show when={scale()}>
+                <Show when={!hasDock() && scale()}>
                   {(step) => (
                     <Show
                       when={step().admiral}
@@ -4076,15 +4207,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                         />
                       }
                     >
-                      {(reading) => (
-                        <AdmiralRuler
-                          scale={reading()}
-                          fit={smartZoom}
-                          next={step().nextFit?.name}
-                          seek={(position) => view?.zoomStop(position)}
-                          step={(direction, repeat) => view?.zoom(direction, repeat)}
-                        />
-                      )}
+                      {admiralRuler()}
                     </Show>
                   )}
                 </Show>
@@ -4108,7 +4231,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                       aria-label={preset.name}
                       title={preset.key === 'chase' ? 'Follow the bow until you drag' : preset.name}
                       aria-pressed={perspective() === preset.key ? 'true' : 'false'}
-                      onClick={() => orient(preset.key)}
+                      onClick={() => {
+                        orient(preset.key);
+                        if (hasDock()) changeSheet();
+                      }}
                     >
                       <Glyph name={preset.icon} size={15} />
                       <span>{preset.name}</span>
@@ -4498,7 +4624,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           </aside>
         </Show>
 
-        <section class="sd-console" aria-label="Course controls" data-expanded={detailsOpen()} data-docked={docked()}>
+        <section class="sd-console" aria-label="Course controls" data-expanded={expandedCourse()} data-docked={docked()}>
           <div class="sd-route">
             <Show
               when={s().plot ?? underway() ?? (parked() ? s().passage : undefined)}
@@ -4535,11 +4661,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             </div>
             <button
               class="sd-details"
-              aria-label={detailsOpen() ? 'Collapse course details' : 'Expand course details'}
-              aria-expanded={detailsOpen() ? 'true' : 'false'}
-              onClick={() => setDetailsOpen(!detailsOpen())}
+              aria-label={expandedCourse() ? 'Collapse course details' : 'Expand course details'}
+              aria-expanded={expandedCourse() ? 'true' : 'false'}
+              onClick={() => {
+                if (hasDock()) changeSheet(expandedCourse() ? undefined : 'course');
+                else setDetailsOpen(!detailsOpen());
+              }}
             >
-              <Glyph name={detailsOpen() ? 'down' : 'up'} size={16} />
+              <Glyph name={expandedCourse() ? 'down' : 'up'} size={16} />
             </button>
           </div>
           <Show
@@ -4625,6 +4754,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               </Show>
             )}
           </Show>
+          <Show when={hasDock() && planning() && expandedCourse()}>
+            <button class="am-destinations" onClick={() => navigation(true)}>
+              <Glyph name="radar" /> Choose destination
+              <span>{targets().length + (fleetList()?.reachable.length ?? 0)} in reach</span>
+              <Glyph name="right" size={16} />
+            </button>
+          </Show>
           <div class="sd-actions">
             <Show when={(parked() || docked()) && consoleClock()}>
               <button class="sd-secondary" aria-label={s().paused ? 'Run orbit' : 'Pause orbit'} onClick={toggleOrbit}>
@@ -4706,7 +4842,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               </button>
             </Show>
           </div>
-          {resetButton()}
+          <Show when={!hasDock()}>{resetButton()}</Show>
         </section>
         <Show when={jobsAt()}>
           {(port) => (

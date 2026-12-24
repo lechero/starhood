@@ -53,6 +53,8 @@ export const ArrowRightIcon = () => (
 );
 
 const paths = {
+  fleet: 'M12 2 7 13l5-3 5 3-5-11ZM5 12l-4 9 6-3 3 2-1-4m10-4 4 9-6-3-3 2 1-4',
+  apps: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   book: 'M12 6C9 3 6 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-4-1-7-1-10 2v15',
   flag: 'M5 22V3m0 1 4-1c4-1 6 3 12 0v11c-6 3-8-1-12 0l-4 1Z',
   signal:

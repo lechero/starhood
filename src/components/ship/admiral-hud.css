@@ -1,0 +1,432 @@
+/* The flight camera and orbital charts measure .sd-window. Keep that window
+   centred on the ship, with only the edge controls outside the chart. */
+.sd[data-hud] {
+  --edge-x:max(clamp(16px,2.1vw,36px),env(safe-area-inset-left),env(safe-area-inset-right));
+  --edge-y:max(clamp(14px,2.6dvh,30px),env(safe-area-inset-top));
+  --foot:max(clamp(16px,3.2dvh,36px),env(safe-area-inset-bottom));
+  --dock:66px;
+  --shelf:calc(var(--foot) + var(--dock) + 12px);
+  --glass:linear-gradient(130deg,#102235fa,#060f1cf7 78%);
+  --rim:1px solid #a7d6ff36;
+  --shade:0 12px 42px #0005,inset 0 1px #e0f6ff08;
+  --am-top:calc(var(--edge-y) + 70px);
+}
+.sd[data-hud]::before {
+  background:linear-gradient(#010611a6,transparent 19%,transparent 75%,#010611c9);
+}
+.sd[data-hud] :is(button,a,select):focus-visible {outline:2px solid var(--cyan);outline-offset:-2px}
+.sd[data-hud] .sd-window {
+  --chart-inset:min(13dvh,106px);
+  --chart-padding:0px;
+}
+.sd[data-hud][data-vessel] .sd-window :is(.sn-vector,.sn-legend) {
+  bottom:12px;background:none;border:0;text-shadow:0 1px 5px #000;
+}
+.sd[data-hud][data-vessel] .sd-window .so-frame {top:4px}
+.sd[data-hud]:not([data-focus]) .sd-radii {
+  left:var(--edge-x);right:auto;top:calc(var(--am-top) + 10px);align-items:flex-start;
+}
+.sd[data-hud]:not([data-focus]):has(.vc[data-open]) .sd-radii {display:none}
+
+/* Ship identity and the clock stay outside the instrument sheets. */
+.sd[data-hud] .sd-menu {
+  left:var(--edge-x);top:calc(var(--edge-y) + 5px);
+  width:46px;height:46px;border-radius:50%;border:1px solid #90defd60;
+  background:radial-gradient(circle,#154361cc,#081524d9);box-shadow:0 0 30px #4bd7ff1c;
+}
+.sd[data-hud] .sd-menu svg {width:29px;height:29px;rotate:-12deg}
+.sd[data-hud][data-focus] .sd-modes {
+  inset:var(--edge-y) var(--edge-x) auto auto;padding:0;border:0;background:none;
+}
+.sd[data-hud] > .vc {
+  left:var(--edge-x);right:auto;top:var(--edge-y);width:min(330px,100% - 2 * var(--edge-x));
+  gap:7px;max-height:calc(100% - var(--edge-y) - var(--shelf));
+}
+.sd[data-hud] .vc-id {
+  display:block;position:relative;min-height:0;padding:0 0 0 60px;isolation:auto;
+}
+.sd[data-hud] .vc-id::before,
+.sd[data-hud] .vc:not([data-station]) .vc-stations {display:none}
+.sd[data-hud] .vc-pick {
+  display:grid;grid-template-columns:minmax(0,auto) 20px;justify-content:start;
+  gap:1px 9px;margin:0;padding:0;max-width:100%;min-height:42px;
+}
+.am-registry {
+  grid-column:1/-1;min-width:0;width:max-content;max-width:100%;overflow:hidden;color:var(--tone);font:550 10px/1.35 var(--font-mono);
+  letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;
+}
+.am-registry b {margin:0 3px;color:#8aa2b8}
+.sd[data-hud] .vc-pick strong {font:580 27px/1.15 var(--font-sans);letter-spacing:-.04em}
+.sd[data-hud] .vc-count {width:20px;justify-content:center;background:none;border:0;color:#a8c9da;padding:3px}
+.sd[data-hud] .vc-pick:is(:hover,[aria-expanded=true]) .vc-count {color:var(--cyan);background:#193248}
+.sd[data-hud] .vc-where {
+  color:#c1d2e3;font:450 12px/1.45 var(--font-sans);margin-top:3px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;gap:7px;
+}
+.sd[data-hud] .vc-where::before {width:5px;height:5px}
+.sd[data-hud] .vc-notices {margin-top:0}
+.sd[data-hud] .vc-board {display:flex;flex-direction:column;background:var(--glass);border:var(--rim)}
+.sd[data-hud] .vc-board-head {padding:0 0 4px 8px;gap:1px}
+.sd[data-hud] .vc-board-head button,.sd[data-hud] .vc-panel-head button {min-height:38px;min-width:34px;padding:0 5px}
+.sd[data-hud] .vc-board-row {min-height:46px}
+.sd[data-hud] .vc-board-row[aria-pressed=true] {border-left-color:var(--cyan);background:#12354a}
+.sd[data-hud] .vc-board-row .vc-row-state {max-width:47%;overflow:hidden}
+.sd[data-hud] .vc-stations button {grid-auto-flow:row;min-height:47px;font-size:11px}
+.sd[data-hud] .vc-stations button svg {display:block}
+.sd[data-hud] .am-briefing {border-block:1px solid var(--line);margin-bottom:5px;padding:8px}
+.sd[data-hud] .am-briefing .vc-kicker {display:flex;margin:0 0 7px;font-size:9px}
+.sd[data-hud] .am-briefing .vc-doing {display:block;margin:0}
+.sd[data-hud] .am-briefing .vc-readings {display:flex;justify-content:start;margin:10px 0 2px;font-size:12px}
+.sd[data-hud] .am-briefing .vc-readings > * {display:block;min-width:0;flex-shrink:1}
+.sd[data-hud] .am-briefing .vc-send {margin-top:7px;background:#132f43}
+.sd[data-hud] .vc-sheet {background:var(--glass);border:var(--rim)}
+.sd[data-hud] .vc-panel-head {align-items:center;padding-block:0 4px}
+
+.sd[data-hud]:not([data-focus]) > .sd-modes {
+  inset:var(--edge-y) var(--edge-x) auto auto;
+  transform:none;gap:6px;border:0;background:none;backdrop-filter:none;padding:0;
+  box-shadow:none;height:auto;
+}
+.sd[data-hud] .sd-modes .sd-expand::before {display:none}
+.sd[data-hud] .sd-modes button.sd-expand {
+  width:44px;min-height:44px;background:#081729b8;color:#cae2f6;
+  border:var(--rim);border-radius:12px;
+}
+.sd[data-hud] .sd-modes button.sd-expand svg {width:20px;height:20px}
+.sd[data-hud] .sd-modes .ad-home {position:absolute;right:0;top:54px;height:40px;padding-inline:12px}
+.sd[data-hud]:not([data-focus]) > .sd-time {
+  inset:var(--edge-y) calc(var(--edge-x) + 56px) auto auto;
+  height:44px;display:flex;flex-direction:row;align-items:center;width:auto;margin:0;
+  padding:0;gap:16px;font-size:13px;border:0;background:none;box-shadow:none;
+  text-shadow:0 1px 6px #000;
+}
+.sd[data-hud] .sd-time time {display:block}
+.sd[data-hud] .sd-time small {font-size:9px;color:#9eb4ca;margin-bottom:3px}
+.sd[data-hud] .sd-time button {
+  flex:none;justify-content:center;width:42px;height:42px;padding:0;
+  background:#102a3eda;color:var(--cyan);border:1px solid #72d9ff40;border-radius:50%;
+}
+.sd[data-hud] .sd-time button span {display:none}
+.sd[data-hud] .sd-rate {display:block;min-width:103px;padding-left:16px}
+.sd[data-hud] .sd-rate span {gap:6px}
+
+/* Primary controls sit at the thumb edge. The course summary doubles as
+   its opener on a wide display. */
+.sd[data-hud] .am-dock {
+  bottom:var(--foot);left:50%;translate:-50% 0;display:flex;padding:5px;gap:3px;
+  background:linear-gradient(155deg,#102336dd,#081423e6);
+  border:var(--rim);border-radius:19px;box-shadow:var(--shade);backdrop-filter:blur(20px);
+}
+.am-dock button {
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;
+  position:relative;height:calc(var(--dock) - 12px);min-width:78px;
+  font:530 12px/1.15 var(--font-sans);letter-spacing:.01em;color:#d4e4f2;border-radius:13px;
+}
+.am-dock button[hidden],.am-dock button[data-tool=course] {display:none}
+.am-dock svg {color:#91dfff}
+.am-dock [aria-expanded=true] {background:#153853;color:white;box-shadow:inset 0 0 0 1px #74dfff38}
+.am-dock [aria-expanded=true] svg {color:#a7f4ff;filter:drop-shadow(0 0 6px #50daff80)}
+.am-dock [data-live]::after {
+  content:"";position:absolute;top:5px;left:calc(50% + 11px);
+  width:6px;height:6px;border-radius:50%;background:#ffcb83;box-shadow:0 0 8px #ffbd5799;
+}
+.sd[data-hud] .am-zoom {
+  display:flex;align-items:center;gap:3px;bottom:calc(var(--foot) + 9px);right:var(--edge-x);
+  width:clamp(345px,calc(50% - 214px),460px);min-height:48px;
+}
+.sd[data-hud] .am-zoom .ad-ruler {position:static;width:auto;gap:8px;padding:0 10px 0 0;background:none;border:0;border-right:var(--rim)}
+.sd[data-hud] .am-zoom .ad-reading {width:108px;padding-left:7px;min-height:40px;background:#0e1e2bbd}
+.sd[data-hud] .am-zoom .ad-advance {margin:0;width:30px;flex-basis:30px;border-radius:7px}
+.sd[data-hud] .am-zoom button {display:grid;place-items:center;min-height:40px;border-radius:10px}
+.sd[data-hud] .am-zoom > button {color:#c3ddee;width:36px}
+.sd[data-hud] .am-zoom > button:last-child {color:var(--cyan)}
+.sd[data-hud] .am-zoom .ad-ticks {background:linear-gradient(to right,var(--scale) var(--progress),#69849f var(--progress))}
+
+.sd[data-hud] > .sd-open,.sd[data-hud] > .sd-zoom,
+.sd[data-hud][data-submenu=deck] .am-ops,
+.sd[data-hud][data-sheet=operations] .ad-orders {display:none}
+.sd[data-hud] .sd-route {position:relative;padding-right:32px;gap:14px;min-width:0}
+.sd[data-hud] .sd-route > div {min-width:0}
+.sd[data-hud] .sd-route h2 {white-space:nowrap;overflow:hidden;font-size:19px}
+.sd[data-hud] .sd-route .sd-details {
+  position:absolute;display:flex;align-items:center;justify-content:flex-end;inset:0;color:var(--cyan);
+}
+.sd[data-hud] .sd-details:not(:disabled):hover {background:transparent}
+.sd[data-hud] .sd-console:not([data-expanded]) {
+  inset:auto auto var(--foot) var(--edge-x);width:fit-content;max-width:calc(50vw - 225px);
+  min-height:var(--dock);padding:0;background:none;backdrop-filter:none;border:0;box-shadow:none;
+}
+.sd[data-hud] .sd-console:not([data-expanded]) > :not(.sd-route),
+.sd[data-hud] .sd-console:not([data-expanded]) .sd-station {display:none}
+.sd[data-hud] .sd-console:not([data-expanded]) .sd-route {min-height:54px}
+.sd[data-hud] .sd-console:not([data-expanded]) .sd-route small {font-size:10px;margin-bottom:4px}
+.sd[data-hud] .sd-console:not([data-expanded]) .sd-route:hover h2 {color:var(--cyan)}
+.sd[data-hud] .sd-route > i {display:block;width:40px;flex-shrink:0}
+.sd[data-hud] .sd-route .sd-details svg {width:18px}
+
+/* A single open sheet, above the dock and below the flight clock. */
+.sd[data-hud] > .am-ops,
+.sd[data-hud]:is([data-sheet=view],[data-submenu=deck],[data-submenu=assist]) > .sd-zoom,
+.sd[data-hud] > .sd-console[data-expanded] {
+  inset:auto auto var(--shelf) 50%;translate:-50% 0;transform:none;
+  width:min(415px,100% - 2 * var(--edge-x));min-width:0;max-width:none;
+  max-height:calc(100% - var(--shelf) - var(--am-top));z-index:4;
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  background:var(--glass);border:var(--rim);border-radius:16px;box-shadow:var(--shade);
+  padding:10px;display:flex;flex-flow:row wrap;align-items:center;gap:6px;
+}
+.sd[data-hud] > .sd-console[data-expanded] {
+  left:var(--edge-x);translate:none;display:grid;grid-template-columns:minmax(0,1fr);
+  gap:14px;padding:16px;
+}
+.sd[data-hud] .sd-console[data-expanded] .sd-actions {display:flex;flex-wrap:wrap;gap:7px}
+.sd[data-hud] .sd-console[data-expanded] .sd-actions button {flex:auto;padding:0 9px;font-size:13px}
+.sd[data-hud] .sd-console[data-expanded] .sd-numbers {justify-content:space-between;font-size:12px;gap:6px;padding:0}
+.sd[data-hud] .sd-console[data-expanded] small {font-size:9px;white-space:normal}
+.sd[data-hud] .sd-console[data-expanded] .sd-progress div {flex-wrap:wrap;font-size:12px}
+.sd[data-hud] .am-destinations {
+  display:flex;align-items:center;gap:9px;text-align:left;min-height:46px;padding:0 10px;
+  border:var(--rim);border-radius:9px;color:var(--cyan);background:#102536;font:550 13px var(--font-sans);
+}
+.am-destinations span {margin-left:auto;font:11px var(--font-mono);color:#aac9dc}
+.sd[data-hud] .sd-nav[data-open] {
+  display:flex;inset:auto auto var(--shelf) var(--edge-x);width:min(415px,100% - 2 * var(--edge-x));
+  background:var(--glass);z-index:5;max-height:calc(100% - var(--shelf) - var(--am-top));
+}
+.sd[data-hud]:has(.sd-nav[data-open]) .sd-console {display:none}
+.sd[data-hud] .sd-shade,.sd[data-hud] .sd-shade:not(:disabled):hover {display:block;inset:0;z-index:4;background:transparent}
+.sd[data-hud] .am-heading {
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  font:560 16px var(--font-sans);padding-left:6px;
+}
+.am-heading b {font-weight:inherit}
+.sd[data-hud] .am-heading button {display:grid;place-items:center;width:38px;height:38px;color:#b5cfe3;border-radius:9px}
+.sd[data-hud] .am-ops > button,.sd[data-hud][data-sheet=view] .sd-zoom > button,
+.sd[data-hud] .am-overlays button {
+  flex:1 1 43%;display:flex;justify-content:start;align-items:center;gap:10px;min-height:45px;padding:0 10px;
+  border:1px solid #a6d7f315;border-radius:9px;color:#e3eff8;background:#11263b;font:540 13px var(--font-sans);
+}
+.sd[data-hud][data-sheet=view] .sd-zoom > button :is(svg,span) {display:block}
+.sd[data-hud] .am-ops svg,.sd[data-hud][data-sheet=view] .sd-zoom > button svg {color:var(--cyan)}
+.sd[data-hud] .am-ops .vb-open svg {color:#ffa799}
+.sd[data-hud] .am-ops .ad-fleet svg {color:#73efbd}
+.sd[data-hud] .am-ops > button[data-active] {color:#ffdc94}
+.sd[data-hud] .am-ops em {margin-left:auto;font:10px var(--font-mono)}
+.sd[data-hud] .am-overlays {display:flex;gap:6px;width:100%}
+.sd[data-hud] .am-overlays i {flex:none;margin-left:auto;width:24px;padding:3px;background:#31465a;border-radius:20px}
+.sd[data-hud] .am-overlays i::before {content:"";display:block;width:9px;height:9px;border-radius:100%;background:#97b1c6}
+.sd[data-hud] .am-overlays [aria-checked=true] i {background:#276078}
+.sd[data-hud] .am-overlays [aria-checked=true] i::before {translate:9px;color:var(--cyan);background:currentColor}
+.sd[data-hud] .sd-zoom .ad-angle {display:none}
+.sd[data-hud][data-sheet=view] .sd-zoom .sd-perspectives,
+.sd[data-hud][data-sheet=view] .sd-zoom .sd-projection {
+  position:static;inset:auto;width:100%;flex:1 0 100%;padding:0;gap:3px;border:0;
+}
+.sd[data-hud][data-sheet=view] .sd-zoom :is(.sd-perspectives,.sd-projection) button {
+  flex:1;min-height:44px;gap:4px;padding-inline:3px;font-size:12px;
+}
+.sd[data-hud] .sd-perspectives button span {display:inline}
+.sd[data-hud] .sd-zoom .vs-data {
+  position:static;width:100%;order:4;gap:4px;height:auto;padding:4px 0 0;border:0;border-top:var(--rim);
+}
+.sd[data-hud] .sd-zoom .vs-data button {font-size:11px;padding:3px}
+.sd[data-hud][data-sheet=view] .sd-zoom > .orbit-plot {position:static;display:flex;order:5;background:transparent;border:0}
+.sd[data-hud] .sd-zoom .sd-ranges {
+  position:static;translate:none;width:100%;max-height:none;overflow:visible;
+}
+.sd[data-hud][data-submenu] .sd-zoom > :not(.am-heading,.sd-ranges,.sn-assist,[aria-expanded=true]),
+.sd[data-hud][data-submenu=assist] .sd-zoom .am-heading {display:none}
+.sd[data-hud] .sd-zoom .sn-assist {
+  position:static;translate:none;width:100%;max-height:none;overflow:visible;
+  background:none;border:0;box-shadow:none;padding:6px;
+}
+.sd[data-hud][data-submenu=deck] .sd-zoom .sd-ranges {border:0;background:none;box-shadow:none;padding:0}
+.sd[data-hud] .sd-zoom:has(.vs-data) > button.sd-range-button {flex:1 1 43%;padding:0 10px}
+.sd[data-hud] .sd-zoom > .sd-range-button:is([aria-expanded=true],[aria-pressed=true]),
+.sd[data-hud] .am-ops > [aria-pressed=true] {color:var(--cyan);background:#193e51}
+.sd[data-hud] .sd-zoom > button:not(:disabled):hover,
+.sd[data-hud] .am-ops button:not(:disabled):hover {background:#1b3d56;color:white}
+@media(min-width:951px) and (min-height:601px){
+  .sd[data-hud] > .am-ops,
+  .sd[data-hud]:is([data-sheet=view],[data-submenu=deck],[data-submenu=assist]) > .sd-zoom {
+    left:auto;right:var(--edge-x);translate:none;width:min(385px,38%);
+  }
+}
+.sd[data-admiral][data-battle] .sd-modes button:is(.sd-jobs,.sd-industry) svg {display:block}
+@media(min-width:951px) and (max-width:1200px) {
+  .sd[data-admiral][data-battle] .sd-modes :is(.sd-jobs,.sd-industry) span {display:none}
+}
+.sd[data-admiral][data-battle] .sd-modes .vb-open span {display:inline}
+.sd[data-hud][data-orders] .ad-orders {
+  top:calc(var(--am-top) + 10px);max-height:calc(100% - var(--am-top) - var(--shelf) - 12px);
+}
+
+/* Narrow displays keep all five tools within reach. Move instrument sheets
+   down to meet the dock, leaving the upper part of the chart interactive. */
+@media(max-width:1100px) {
+  .sd[data-hud] .am-zoom {width:calc(50% - 205px)}
+  .sd[data-hud] .am-zoom .ad-advance {display:none}
+  .sd[data-hud] .am-zoom .ad-reading {width:95px}
+  .sd[data-hud] .am-zoom > button {width:32px}
+}
+@media(max-width:950px),(max-height:600px) {
+  .sd[data-hud] {
+    --edge-x:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));
+    --edge-y:max(10px,env(safe-area-inset-top));
+    --foot:max(10px,env(safe-area-inset-bottom));
+    --dock:62px;
+    --am-top:calc(var(--edge-y) + 60px);
+  }
+  .sd[data-hud] .sd-window {--chart-inset:min(15dvh,120px)}
+  /* Keep the ship above a phone sheet. A chart aim always uses the
+     unaltered chart and its full hit area. */
+  @media (orientation:portrait) {
+    .sd[data-hud][data-sheet]:not([data-overhead],[data-focus],[data-cinematic],[data-tactical]) .sd-window {
+      --chart-inset:min(16dvh,125px);
+      --chart-bottom:var(--sheet-edge,min(51dvh,430px));
+    }
+    .sd[data-hud][data-sheet=operations] {--sheet-edge:min(55dvh,var(--shelf) + 210px)}
+    .sd[data-hud][data-sheet=course] {--sheet-edge:min(60dvh,var(--shelf) + 255px)}
+    .sd[data-hud][data-submenu] {--sheet-edge:calc(var(--shelf) + 46dvh)}
+    .sd[data-hud]:is([data-sheet=view],[data-submenu]) > .sd-zoom {max-height:46dvh}
+    .sd[data-hud]:has(.vc[data-station]) {--sheet-edge:min(61dvh,510px)}
+  }
+  .sd[data-hud] .sd-radii:not([hidden]) {display:none}
+  .sd[data-hud][data-vessel] .sd-window .so-frame {top:-24px}
+  .sd[data-hud][data-vessel] .sd-window :is(.sn-vector,.sn-legend) {padding:2px;bottom:8px}
+  .sd[data-hud][data-orders] .ad-orders {max-height:calc(100% - var(--am-top) - var(--shelf) - 66px)}
+  .sd[data-hud] .sd-menu {top:var(--edge-y);width:42px;height:42px}
+  .sd[data-hud] .sd-menu svg {width:25px;height:25px}
+  .sd[data-hud] .vc-id {padding-left:50px}
+  .sd[data-hud] .vc-pick {min-height:40px;gap:0 3px;max-width:min(100%,calc(100vw - 250px))}
+  .sd[data-hud] .vc-pick strong {font-size:21px}
+  .sd[data-hud] .am-registry {font-size:9px;letter-spacing:.08em}
+  .sd[data-hud] .vc-where {margin-top:0;font-size:11px;max-width:calc(100vw - 155px)}
+  .sd[data-hud] > .vc {width:min(390px,100% - var(--edge-x) * 2);max-height:none}
+  .sd[data-hud] .vc:not([data-open]) .vc-notices {margin-top:0}
+  .sd[data-hud] .vc[data-open] {z-index:4}
+  .sd[data-hud] .vc[data-open] .vc-id {position:static}
+  .sd[data-hud] .vc[data-open] :is(.vc-sheet,.vc-board,.vc-stations,.vc-aiming) {
+    position:fixed;inset:auto var(--edge-x) var(--shelf);margin:auto;
+    width:min(430px,100% - 2 * var(--edge-x));
+    max-height:min(56dvh,100% - var(--am-top) - var(--shelf));
+  }
+  .sd[data-hud] .vc[data-open] .vc-stations {padding:2px}
+  .sd[data-hud] .vc[data-open] .vc-panel {
+    bottom:calc(var(--shelf) + 60px);max-height:min(47dvh,100% - var(--am-top) - var(--shelf) - 62px);
+  }
+  .sd[data-hud] .vc[data-aiming] :is(.vc-stations,.vc-sheet) {display:none}
+  .sd[data-hud] .vc[data-aiming] .vc-aiming {display:flex;min-height:48px}
+  .sd[data-hud] .vc-board-head b {font-size:9px}
+  @media (orientation:portrait) {
+    .sd[data-hud][data-orders] .ad-orders[data-open] {
+      inset:auto auto var(--shelf) 50%;translate:-50% 0;
+      width:min(430px,100% - 2 * var(--edge-x));max-height:46dvh;
+      background:var(--glass);border-radius:16px;
+    }
+    .sd[data-hud][data-orders] .ad-orders button {min-height:40px}
+    .sd[data-hud][data-orders] .ao-groups {display:flex}
+    .sd[data-hud][data-orders]:has(.ad-orders[data-open]) .am-zoom {display:none}
+    .sd[data-hud][data-orders]:not([data-sheet],[data-overhead],[data-focus]):has(.ad-orders[data-open]) .sd-window {
+      --chart-bottom:calc(46dvh + var(--shelf));
+    }
+    .sd[data-hud] .vc[data-open] .vc-panel {max-height:clamp(195px,70dvh - 195px,47dvh)}
+  }
+  .sd[data-hud] .vc-stations button {font-size:10.5px}
+  .sd[data-hud]:not([data-focus]) > .sd-time {gap:8px;right:calc(var(--edge-x) + 50px);height:42px;font-size:12px}
+  .sd[data-hud] .sd-rate {min-width:0;padding:0;border:0}
+  .sd[data-hud] .sd-rate select {height:44px;top:50%;translate:0 -50%}
+  .sd[data-hud] .sd-time time {display:flex}
+  .sd[data-hud] .sd-time small {font-size:8px;margin:0}
+  .sd[data-hud] .sd-modes button.sd-expand {width:42px;min-height:42px}
+  .sd[data-hud] .am-dock {width:min(430px,100% - var(--edge-x) * 2);gap:0}
+  .sd[data-hud] .am-dock button:not([hidden]) {display:flex;min-width:0;flex:1;font-size:11px}
+  .sd[data-hud] .am-dock button[data-tool=operations] {flex:1.26}
+  .sd[data-hud] .am-zoom {
+    bottom:calc(var(--shelf) - 8px);width:min(430px,100% - var(--edge-x) * 2);
+    right:50%;translate:50% 0;
+  }
+  .sd[data-hud] .am-zoom .ad-ruler {padding-right:7px;gap:4px}
+  .sd[data-hud] .am-zoom .ad-reading {background:none}
+  .sd[data-hud] .am-zoom .ad-advance {display:grid}
+  .sd[data-hud] .am-zoom > button {width:40px;min-height:44px}
+  .sd[data-hud][data-sheet] .am-zoom,.sd[data-hud] > .sd-console:not([data-expanded]) {display:none}
+  .sd[data-hud] > .sd-console[data-expanded],.sd[data-hud] .sd-nav[data-open] {left:50%;translate:-50% 0}
+  .sd[data-hud] > .sd-console[data-expanded] {padding:12px}
+  .sd[data-hud] .sd-nav[data-open] {max-height:calc(100% - var(--shelf) - var(--edge-y))}
+  .sd[data-hud] .sd-console[data-expanded] .sd-numbers {font-size:11px}
+  .sd[data-hud] .sd-zoom .sd-perspectives button {flex-direction:column}
+  .sd[data-hud] .sd-zoom .sd-perspectives button span {font-size:11px}
+}
+@media(max-width:590px) {
+  .sd[data-hud] .sd-time time {
+    position:absolute;top:6px;left:0;display:flex;gap:4px;pointer-events:none;
+    font-size:10px;color:#c5d6e5;
+  }
+  .sd[data-hud] .sd-time[data-running] time {color:#82f6c6}
+  .sd[data-hud] .sd-rate span {font-size:11px;gap:2px}
+  .sd[data-hud] .sd-rate {min-width:72px;max-width:76px;padding-top:14px}
+  .sd[data-hud] .vc-pick {max-width:calc(100vw - 266px)}
+  .sd[data-hud] .vc-pick[data-long] strong {font-size:16px}
+  .sd[data-hud] .vc-where {max-width:calc(100vw - 95px)}
+  .sd[data-hud] .vc-id .am-registry {font-size:8.5px;letter-spacing:.06em}
+  .sd[data-hud] .am-zoom > button {width:42px}
+  .sd[data-hud] .am-zoom .ad-reading {padding-left:3px;width:90px}
+  .sd[data-hud] .am-zoom .ad-ruler .ad-advance {min-height:42px;width:36px;flex-basis:36px;margin:0}
+  .sd[data-hud] .am-zoom .ad-captions b {font-size:8px;letter-spacing:0}
+  .sd[data-hud] .am-dock button {gap:4px}
+  .sd[data-hud] .vc-panel .vc-order,.sd[data-hud] .sd-ranges button {min-height:44px}
+  .sd[data-hud] .vc-panel-head button {min-width:40px;min-height:40px}
+  .sd[data-hud] .sd-time .sd-rate small {display:none}
+  .sd[data-hud] .am-overlays button {font-size:12px;gap:6px;padding:0 7px}
+}
+@container (min-width:86px) and (max-width:112px) {
+  .sd[data-hud] .am-zoom .ad-captions {display:flex}
+  .sd[data-hud] .am-zoom .ad-ticks {top:11px}
+  .sd[data-hud] .am-zoom .ad-track input {padding-bottom:12px}
+}
+@media(max-width:370px) {
+  .sd[data-hud] {--edge-x:max(7px,env(safe-area-inset-left),env(safe-area-inset-right))}
+  .sd[data-hud] .vc-id .am-registry {font-size:8px}
+  .sd[data-hud] .vc-id .am-registry span {display:none}
+  .sd[data-hud] .sd-rate span {font-size:10px}
+  .sd[data-hud]:not([data-focus]) > .sd-time {gap:4px;right:calc(var(--edge-x) + 46px)}
+  .sd[data-hud] .vc-id {padding-left:46px}
+  .sd[data-hud] .vc-count {padding:0}
+  .sd[data-hud] .am-zoom .ad-advance {display:none}
+  .sd[data-hud] .vc-pick {max-width:calc(100vw - 224px);gap:0}
+  .sd[data-hud] .am-dock button:not([hidden]) {font-size:10px}
+  .sd[data-hud] .am-overlays button > svg {display:none}
+  .sd[data-hud] .vc-pick strong {font-size:18px}
+  .sd[data-hud] .sn-legend {display:none}
+  .sd[data-hud] .sd-console[data-expanded] .sd-numbers {font-size:10px}
+}
+@media(min-width:740px) and (max-width:950px), (min-width:740px) and (max-height:600px) {
+  .sd[data-hud] .am-dock {left:var(--edge-x);translate:none;width:345px}
+  .sd[data-hud] .am-zoom {right:var(--edge-x);translate:none;bottom:calc(var(--foot) + 6px);width:calc(100% - 390px - 2 * var(--edge-x))}
+}
+@media(max-height:500px) {
+  .sd[data-hud] {--edge-y:max(5px,env(safe-area-inset-top));--dock:55px;--foot:max(5px,env(safe-area-inset-bottom));--shelf:calc(var(--foot) + 61px)}
+  .sd[data-hud] .vc[data-open] .vc-panel {max-height:calc(100% - var(--am-top) - var(--shelf) - 59px)}
+  .sd[data-hud][data-vessel] .sd-window .so-frame {top:3px;right:var(--edge-x)}
+  .sd[data-hud][data-vessel] .sd-window :is(.sn-vector,.sn-legend) {display:none}
+  .sd[data-hud] .sd-nav[data-open] {overflow:auto}
+  .sd[data-hud] .sd-nav .sd-sites {min-height:105px}
+}
+
+/* In landscape a centred sheet would cover the ship. Keep a clear
+   viewport beside the tools, including on short phones and tablets. */
+@media(min-width:560px) and (max-height:600px), (min-width:700px) and (max-width:950px) and (orientation:landscape) {
+  .sd[data-hud] {--side-width:clamp(298px,45vw,382px)}
+  .sd[data-hud] .vc[data-open] :is(.vc-sheet,.vc-board,.vc-stations,.vc-aiming),
+  .sd[data-hud] > .am-ops,
+  .sd[data-hud]:is([data-sheet=view],[data-submenu=deck],[data-submenu=assist]) > .sd-zoom,
+  .sd[data-hud] > .sd-console[data-expanded],.sd[data-hud] .sd-nav[data-open] {
+    left:var(--edge-x);right:auto;translate:none;width:var(--side-width);
+  }
+  .sd[data-hud] .am-overlays button {padding:0 6px;gap:6px}
+  .sd[data-hud] .am-overlays button svg {flex:none}
+  .sd[data-hud][data-sheet]:not(:has(.vc[data-aiming])) .sd-window {
+    --chart-left:calc(var(--side-width) + var(--edge-x));
+  }
+}

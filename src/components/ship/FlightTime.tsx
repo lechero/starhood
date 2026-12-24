@@ -37,9 +37,16 @@ export function FlightTime(props: {
   preview: boolean;
   setRate: (value: number) => void;
   toggleOrbit: () => void;
+  toggleFlight?: () => void;
 }) {
   const atPort = () => !props.preview && (props.status.phase === 'parked' || props.status.phase === 'arrived');
   const running = () => (props.preview ? props.status.previewPlaying : !props.status.paused);
+  const flight = () => !atPort() && !props.fleet && props.toggleFlight;
+  const controlLabel = () => {
+    if (flight()) return (running() ? 'Pause ' : 'Resume ') + (props.preview ? 'preview' : 'flight');
+    if (props.fleet) return running() ? 'Pause fleet' : 'Resume fleet';
+    return running() ? 'Pause orbit' : 'Run orbit';
+  };
   const rate = () => (props.preview ? props.status.previewRate : props.status.rate);
   const second = createMemo(() => Math.floor(unixMsFromJd(props.status.jd) / 1000));
   const utc = createMemo(() => new Date(second() * 1000).toISOString());
@@ -73,19 +80,19 @@ export function FlightTime(props: {
         </span>
         <RateSelect rates={props.rates} preview={props.preview} value={rate()} change={props.setRate} />
       </div>
-      <Show when={atPort() || props.fleet}>
+      <Show when={atPort() || props.fleet || flight()}>
         <button
-          onClick={() => props.toggleOrbit()}
-          aria-label={
-            props.fleet ? (running() ? 'Pause fleet' : 'Resume fleet') : running() ? 'Pause orbit' : 'Run orbit'
-          }
+          onClick={() => (flight() || props.toggleOrbit)()}
+          aria-label={controlLabel()}
           title={
-            props.fleet
-              ? 'Pause or resume the fleet and voyage together'
-              : 'Follow the station around its host. Plot a new course to freeze the departure.'
+            flight()
+              ? controlLabel()
+              : props.fleet
+                ? 'Pause or resume the fleet and voyage together'
+                : 'Follow the station around its host. Plot a new course to freeze the departure.'
           }
         >
-          {running() ? <PauseIcon /> : <PlayIcon />} {props.fleet ? 'Fleet' : 'Orbit'}
+          {running() ? <PauseIcon /> : <PlayIcon />} <span>{flight() ? controlLabel() : props.fleet ? 'Fleet' : 'Orbit'}</span>
         </button>
       </Show>
     </div>

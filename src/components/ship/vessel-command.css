@@ -320,13 +320,11 @@
   .sd[data-admiral]:not([data-focus],[data-battle]) .sd-radii {left:calc(var(--pad) + 336px);top:calc(var(--pad) + 62px);}
   /* Keep the hull clear of an open sheet. */
   .sd[data-vessel]:not([data-admiral],[data-focus],[data-map]):has(.vc[data-open]) .sd-window {left:calc(var(--pad) + 328px);}
-  /* The Admiral's chart is where orders are aimed, and the board stands
-     beside it. The chart keeps clear of the whole column. The selector
-     outweighs the one in admiral.css that centres the window. */
-  .sd[data-admiral][data-vessel]:not([data-focus]):not([data-battle]):not([data-surface],[data-cinematic],[data-route-lens],[data-watching],[data-map],[data-aboard]) .sd-window {left:calc(var(--pad) + 328px);}
+  /* Only reserve the command column while a sheet is being used. */
+  .sd[data-admiral][data-vessel]:has(.vc[data-open]):not([data-focus],[data-battle]):not([data-surface],[data-cinematic],[data-route-lens],[data-watching],[data-map],[data-aboard]) .sd-window {left:calc(var(--pad) + 328px);}
   /* The chart ends at the column now, and heat and signal reaches run past
      its band. Fade it out at those edges instead of cutting it. */
-  .sd[data-admiral][data-vessel]:not([data-focus]):not([data-battle]):not([data-surface],[data-cinematic],[data-route-lens],[data-watching],[data-map],[data-aboard]) .sd-window .sd-scope {
+  .sd[data-admiral][data-vessel]:has(.vc[data-open]):not([data-focus],[data-battle]):not([data-surface],[data-cinematic],[data-route-lens],[data-watching],[data-map],[data-aboard]) .sd-window .sd-scope {
     --fade-left:44px;--fade-top:40px;--fade-bottom:40px;
     mask-image:linear-gradient(90deg,#0000,#000 var(--fade-left)),linear-gradient(#0000,#000 var(--fade-top),#000 calc(100% - var(--fade-bottom)),#0000);
     mask-composite:intersect;
@@ -335,6 +333,12 @@
   .sd[data-admiral]:not([data-focus],[data-battle]) .sd-zoom > .orbit-plot {display:none;}
   /* The mode bar starts where the column ends. */
   .sd[data-admiral] .vc-kicker {margin-right:14px;}
+}
+/* Centred on the window, the mode bar runs over the vessel's class here. It
+   starts where the column ends instead. A battle and a focused view put the
+   column away and keep their own place for the bar. */
+@media (min-width:951px) and (max-width:1340px) and (min-height:601px) {
+  .sd[data-vessel]:not([data-focus],[data-battle]) .sd-modes {left:calc(var(--pad) + 328px);transform:none;}
 }
 @media (min-width:951px) and (max-height:860px) {
   .vc[data-open] :is(.vc-readings,.vc-doing) {display:none;}
