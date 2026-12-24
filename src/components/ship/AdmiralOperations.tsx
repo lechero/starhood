@@ -153,7 +153,7 @@ export function AdmiralOperations(props: {
         </section>
       </Show>
       <Show when={props.page === 'Threats'}>
-        <section class="am-report" aria-label="Threat board">
+        <section class="am-report" aria-label="Threat report">
           <ol class="am-watch">
             <li style={{ '--risk': color[props.watch.threat] }}>
               <b>

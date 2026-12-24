@@ -158,7 +158,7 @@ export function SpaceOperations(props: {
   const localRisk = () => (props.watch.standing ? standings[props.watch.standing].name : zones[props.watch.zone].watch);
   const heading = () =>
     props.tab === 'threats'
-      ? 'Threat board'
+      ? 'Threat map'
       : props.tab === 'build'
         ? 'Fabrication'
         : (props.status.orbit?.host.name ?? 'Aurora');
