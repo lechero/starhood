@@ -164,3 +164,8 @@
   .sd .sd-modes button.sd-industry svg {display:block}
   .sd .sd-modes .sd-industry {padding-inline:6px}
 }
+/* The bar on /ship carries two more views, and its header is wider. */
+@media (min-width:951px) and (max-width:1640px) {
+  .sd:not([data-vessel]) .sd-modes .sd-industry span {display:none}
+  .sd:not([data-vessel]) .sd-modes button.sd-industry svg {display:block}
+}
