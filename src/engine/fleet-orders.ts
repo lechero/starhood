@@ -14,6 +14,7 @@ const fleetProfiles = {
   fighter: { g: craftDrive.eagles.g, speed: 380, standOff: 850 },
 };
 export function profile(unit: Unit) {
+  if (unit.driveG) return { ...fleetProfiles.frigate, g: unit.driveG };
   if (unit.kind === 'Shuttle') return fleetProfiles.shuttle;
   return unit.kind === 'Fighter'
     ? fleetProfiles.fighter
@@ -103,7 +104,7 @@ export function plannedPosition(plan: Plan, time: number) {
 
 // The longest hull anchors the order. The screen places the wing ahead
 // on separated flanks. A line forms abeam with one common arrival time.
-function offsets(members: Unit[], point: Vec3, formation: Formation, attack: boolean) {
+function offsets(members: Unit[], point: Vec3, formation: Formation, target?: Unit) {
   const axis = subtract(point, members[0].position);
   const yaw = Math.atan2(axis[1], axis[0]);
   const c = Math.cos(yaw),
@@ -115,7 +116,7 @@ function offsets(members: Unit[], point: Vec3, formation: Formation, attack: boo
   return members.map((u, i) => {
     const fighter = u.kind === 'Fighter';
     const screen = fighter && mixed && formation === 'Screen';
-    const wing = fighter && (screen || attack);
+    const wing = fighter && (screen || !!target);
     const taken = wing ? wingSlots : lineSlots;
     // Fill each pair from the nearer side of the course. On a reversal
     // the escort should not have to cross the carrier to find its slot.
@@ -128,8 +129,9 @@ function offsets(members: Unit[], point: Vec3, formation: Formation, attack: boo
       taken.add(slot);
     }
     const rear = u.kind === 'Shuttle' && hasShip && formation === 'Screen';
-    const ahead = attack ? -profile(u).standOff : screen ? 1450 : rear ? -1150 : 0;
-    const spread = slot * (wing ? (attack ? 210 : 520) : hasShip ? 1550 : 300);
+    // Keep an approach outside the hull even for a 20 km platform.
+    const ahead = target ? -Math.max(profile(u).standOff, target.length * 0.6) : screen ? 1450 : rear ? -1150 : 0;
+    const spread = slot * (wing ? (target ? 210 : 520) : hasShip ? 1550 : 300);
     return [c * ahead - s * spread, s * ahead + c * spread, Math.sign(slot) * (fighter ? 100 : 240)] as Vec3;
   });
 }
@@ -192,7 +194,7 @@ export class FleetOrders {
     if (order.kind === 'Attack' && !target?.hp) return reject('Choose a hostile ship or fighter');
     const point = order.kind === 'Move' ? order.point : target?.position;
     if (point && !point.every(Number.isFinite)) return reject('Choose a point on the map');
-    const slots = point ? offsets(members, point, this.formation, !!target) : [];
+    const slots = point ? offsets(members, point, this.formation, target) : [];
     const goals = order.kind === 'Move' ? slots.map((slot) => add(order.point, slot)) : [];
     const plans = goals.map((goal, i) => planMove(members[i], goal, game.time));
     if (this.formation === 'Line' && plans.length > 1) {

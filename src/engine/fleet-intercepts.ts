@@ -6,6 +6,7 @@ import { interceptPhase, type Intercept } from '../lib/vessel/orders';
 import { runShare } from '../lib/vessel/traffic';
 import { burnSeconds, flightSeconds } from '../lib/world/forces';
 import { fleetKey, fleetPositions, shipOf, type Capital } from './capitals';
+import { fleetObserver } from './fleet-observer';
 import { harbour, lookAhead } from './harbour';
 import type { DeckStatus } from './ship-ports';
 import { commandable, fleetHost, rosterFor } from './vessel-roster';
@@ -54,6 +55,16 @@ export function interceptTime(s: DeckStatus, world: string, drive: number) {
   return { seconds: Math.ceil(seconds), burn: burnSeconds(range, drive) };
 }
 
+function contactAt(s: DeckStatus, world: string, id: string) {
+  if (id.startsWith('fleet/')) {
+    const hull = rosterFor(world).find((v) => v.authority === 'hostile' && v.capital && fleetKey(v.capital) === id);
+    if (hull?.capital) return { name: hull.name, ship: hull.capital };
+  } else {
+    const pirate = harbour(s).sightings.find((v) => v.kind === 'pirate' && v.host === world && v.id === id);
+    if (pirate) return { name: pirate.name, ship: undefined };
+  }
+}
+
 // Resolve the actual contact again when the order is committed. A selection
 // made before the clock moved or another tab dispatched a ship can be stale.
 export function dispatchIntercept(s: DeckStatus, world: string, target: string, hull: string) {
@@ -64,9 +75,7 @@ export function dispatchIntercept(s: DeckStatus, world: string, target: string, 
   book.sight(epoch);
   const option = interceptOptions(s).find((v) => v.ship.hull === hull);
   if (!option || option.hold) return false;
-  const name = target.startsWith('fleet/')
-    ? rosterFor(world).find((v) => v.authority === 'hostile' && v.capital && fleetKey(v.capital) === target)?.name
-    : harbour(s).sightings.find((v) => v.kind === 'pirate' && v.host === world && v.id === target)?.name;
+  const name = contactAt(s, world, target)?.name;
   if (!name || !s.bodies.some((b) => b.body.id === world)) return false;
   const { seconds, burn } = interceptTime(s, world, option.drive);
   return book.dispatch({ hull, world, target, name, issued, arrive: issued + seconds, burn }, epoch);
@@ -124,3 +133,25 @@ export function patrolPicture(s: DeckStatus, orders: Intercept[]): Patrol[] {
     ];
   });
 }
+
+// Arrival alone does not provide a firing solution. Reacquire
+// the assigned contact and the responder's orbital frame at handoff.
+export function interceptCommand(s: DeckStatus, order: Intercept) {
+  if (
+    s.preview ||
+    s.state.impact ||
+    order.returnLeg ||
+    s.state.elapsed < order.arrive ||
+    openFleetBook().intercept(order.hull, s.state.elapsed) !== order
+  )
+    return;
+  const patrol = s.patrols?.find((p) => p.order === order);
+  if (!patrol?.station || patrol.phase !== 'shadowing') return;
+  const observer = fleetObserver(s, patrol.ship);
+  const drive = responders.find((v) => v.id === order.hull)?.drive;
+  if (!observer || !drive || observer.ship.id !== order.world) return;
+  const contact = contactAt(s, order.world, order.target);
+  if (!contact) return;
+  return { order, observer, drive, target: contact.ship, world: s.orbitFor(order.world).host.name };
+}
+export type InterceptCommand = NonNullable<ReturnType<typeof interceptCommand>>;

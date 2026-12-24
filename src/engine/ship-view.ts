@@ -1165,6 +1165,14 @@ export function shipView(
       wake();
     },
     setPerspective,
+    saveAngle() {
+      const { azimuth, polar } = input;
+      const previous = perspective;
+      return () => {
+        setPerspective(previous);
+        input.turnTo(azimuth, polar);
+      };
+    },
     cancelZoom,
     zoom(direction: 'in' | 'out', repeat = false) {
       requestZoom(direction === 'in' ? -1 : 1, !repeat, true);
@@ -1271,6 +1279,8 @@ export function shipView(
         prospects?: ProspectPicture;
         // The rings where patrolled space ends and worse begins, and a mark on each world to be wary of.
         security?: boolean;
+        // The Manage board's books, inked over the stations of the orbital chart.
+        economy?: import('./economy-chart').EconomyInk;
         grid: boolean;
         stars: boolean;
         rendezvous: boolean;
@@ -1340,6 +1350,10 @@ export function shipView(
       if (!tacticalInk && layers.battleTag && !layers.battleTag.hidden) layers.battleTag.hidden = true;
       const observer = layers.observer;
       const battle = unified && !observer && layers.battle;
+      // The remote hull and its opponent share a metre-scale battle frame
+      // at the actual patrol fix. Keep Aurora's flight and berth untouched.
+      const remote = battle ? battle.game.intercept?.observer : undefined;
+      if (remote) s = remote.status;
       const spectator = freeView && battle ? battle.spectator : undefined;
       if (observed && observed.root.name !== observer?.ship.name) {
         observed.dispose();
@@ -1428,7 +1442,7 @@ export function shipView(
       // chart does not jump as she passes from one leg to the next.
       const flown = flightLegs(s);
       const course = flown[0];
-      const center = localHost(s, layers.host);
+      const center = localHost(s, remote?.ship.id ?? layers.host);
       const changedCourse = fitted !== course;
       if (changedCourse || center !== orbitId) {
         fitted = course;
@@ -1549,8 +1563,11 @@ export function shipView(
         changeCamera(next);
       }
       if (fitEngagement && battle && next === 'tactical') {
-        const bearing = s.heading - (frame.clientWidth < frame.clientHeight ? Math.PI / 2 : 0);
-        if (!admiral && bearing !== formationBearing) {
+        // Aim the approach along the long screen axis. Opening a drawer
+        // changes the clear window but must not spin the tactical map.
+        const portrait = remote ? w < h : frame.clientWidth < frame.clientHeight;
+        const bearing = s.heading - (portrait ? Math.PI / 2 : 0);
+        if ((!admiral || (remote && perspective === 'top')) && bearing !== formationBearing) {
           input.turnTo(bearing, 0);
           formationBearing = bearing;
         }
@@ -1637,9 +1654,9 @@ export function shipView(
       const hullSize = admiralHullSize(Math.min(fw, fh));
       const focus = locked
         ? {
-            name: observer?.ship.name ?? pinned?.name ?? layers.escort,
-            hull: observer?.ship.hull,
-            unit: observer?.ship.unit,
+            name: observer?.ship.name ?? pinned?.name ?? remote?.ship.name ?? layers.escort,
+            hull: observer?.ship.hull ?? remote?.ship.hull,
+            unit: observer?.ship.unit ?? remote?.ship.unit,
             admiral,
             picked,
             hullSize,
@@ -2088,12 +2105,14 @@ export function shipView(
       // Change only Aurora's visible geometry. The ship group also owns
       // the metre-scale tracks and battle, so its transform must stay exact.
       const flagship = locked && !observer && !escort && !pinned && !spectator && !freeView && !detail;
-      const pixels = (236 * ship.scale.x * focal) / (framing?.depth ?? r);
+      const hullUnits = remote ? remote.ship.span / metresPerUnit : 236;
+      const pixels = (hullUnits * ship.scale.x * focal) / (framing?.depth ?? r);
       // The charts draw her smaller, for the ships about her.
       const least = chartFrame ? mixScale(hullSize, chartFrame.size, blend * chartMix) : hullSize;
       const magnification = flagship ? hullMagnification(pixels, least) : 1;
       const small = !watch && !layers.exercise && !layers.strike && (blend > 0.5 || flagship) && pixels < 108;
       const hull = aurora.chart(small && blend > 0.5, magnification, flagship);
+      if (remote) hull.visible = craft.root.visible = drill.battery.visible = aurora.shields.root.visible = false;
       let animatingHull = false;
       let wrecking = false;
       if (observed && observer) {
@@ -2124,14 +2143,20 @@ export function shipView(
           .multiplyScalar((markerPixels * blend * depth * metresPerUnit) / (focal * markerLength));
         if (blend === 1) ship.visible = false;
       }
-      if (battle && (engagement || pinned)) {
+      if (battle && (engagement || pinned || remote)) {
         if (!combat) {
           combat = battleFleet(dot);
           ship.add(combat.root, combat.effects);
           scene.add(combat.marker);
         }
-        wrecking = combat.update(battle.game, dt, canvas.height, reduced.matches);
-        combat.root.visible = combat.effects.visible = !!engagement;
+        wrecking = combat.update(battle.game, dt, canvas.height, reduced.matches, magnification);
+        combat.root.visible = combat.effects.visible = !!engagement || !!remote;
+        if (remote && blend === 1 && !pinned) {
+          combat.mark(battle.game.flag, (least * 1.15) / focal);
+          combat.marker.quaternion.copy(ship.quaternion);
+          combat.marker.position.set(0, 0, -1.15).applyQuaternion(camera.quaternion).add(camera.position);
+          combat.root.visible = combat.effects.visible = false;
+        }
         if (pinned && !pinned.deck && blend > 0) {
           // Carry the actual contact's geometry and orientation through
           // chart magnification. Aurora remains the simulation origin.
@@ -2154,7 +2179,7 @@ export function shipView(
         if (observer && observed) models.set(observed.root, fleetKey(observer.ship));
         if (beside && company) models.set(beside.root, fleetKey(company.ship));
         if (ship.visible) {
-          if (!battle || battle.game.flag.hp > 0) models.set(hull, 'flagship');
+          if (!remote && (!battle || battle.game.flag.hp > 0)) models.set(hull, 'flagship');
           if (engagement && combat) {
             for (const unit of engagement.game.units) {
               const model = unit.deck ? escorts.find((e) => e.root.name === unit.name)?.root : combat.model(unit);
@@ -2165,7 +2190,7 @@ export function shipView(
               if (flight.airborne && root.visible) models.set(root, 'craft/' + root.name);
           }
         }
-        if (combat?.marker.visible && pinned) models.set(combat.marker, 'battle/' + pinned.id);
+        if (combat?.marker.visible && battle) models.set(combat.marker, 'battle/' + battle.focus.id);
         if (escortMarker?.visible)
           models.set(escortMarker, pinned?.deck ? 'battle/' + pinned.id : 'craft/' + escortMarker.name);
       }
@@ -2565,6 +2590,7 @@ export function shipView(
                 battleOrbits: battle && tacticalInk && trackInk.forecast ? battleOrbits(battle) : undefined,
                 engaged: admiral && !!battle,
                 harbour: working,
+                economy: layers.economy,
                 assist: layers.assist,
                 vectors: !!vectors,
                 reference: layers.reference,

@@ -72,7 +72,19 @@ function intercept(value: unknown): value is Intercept {
     return false;
   if (item.returnLeg === undefined) return true;
   const back = record(item.returnLeg);
-  return finite(back.depart) && finite(back.home) && back.depart >= item.issued && back.home > back.depart;
+  if (
+    back.outcome !== undefined &&
+    back.outcome !== 'cleared' &&
+    back.outcome !== 'disabled' &&
+    back.outcome !== 'escaped'
+  )
+    return false;
+  return (
+    finite(back.depart) &&
+    finite(back.home) &&
+    back.depart >= (back.outcome ? item.arrive : item.issued) &&
+    back.home > back.depart
+  );
 }
 
 function standing(value: unknown): value is Standing {

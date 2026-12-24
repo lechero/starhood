@@ -16,7 +16,7 @@
 }
 .sd[data-admiral][data-compact-battle]:not([data-focus]) > :is(.sd-menu,.sd-modes,.sd-zoom) {display:none!important}
 .sd[data-vessel][data-admiral][data-compact-battle]:not([data-focus]) .sd-window {
-  inset:var(--ab-head) var(--ab-right,var(--battle-edge)) var(--ab-foot) var(--ab-left,var(--battle-edge));
+  inset:calc(var(--ab-head) + var(--intercept-inset,0px)) var(--ab-right,var(--battle-edge)) var(--ab-foot) var(--ab-left,var(--battle-edge));
 }
 .sd[data-compact-battle] .vb {--glass:var(--ab-panel)}
 .sd[data-compact-battle] :is(.vb,.ab-tools,.ad-orders) :is(button,select) {
@@ -249,4 +249,52 @@
   .sd[data-compact-battle] .vb-target em {display:none}
   .sd[data-compact-battle] .vb-drawer .vb-buttons button {font-size:11px}
   .sd[data-compact-battle] .vb-rows {min-height:70px}
+}
+
+/* The deployed hull owns the local battle. Keep its one-tap attack
+   alongside the manual weapons and identify the distant world. */
+.vb[data-intercept] .vb-event b {color:#81eee0;font-weight:600}
+.vb[data-intercept] .vb-objective strong {font-weight:600}
+.vb[data-intercept] .vb-command .vb-order[data-action=Attack] {
+  --weapon:#ffac91;
+  color:#ffc3b1;background:linear-gradient(145deg,#502b37,#301e2b);border:1px solid #ff996657;
+}
+.vb[data-intercept] .vb-command .vb-order[data-action=Attack][aria-pressed=true] {
+  color:#b5ffe6;background:#123d3e;border-color:#78f3d7aa;--weapon:#78f3d7;
+}
+.sd[data-compact-battle] .vb[data-intercept] .vb-order[data-action=Attack] {grid-template-columns:1fr}
+.sd[data-compact-battle] .vb[data-intercept] .vb-order[data-action=Attack] svg {justify-self:center}
+.sd[data-compact-battle] .vb[data-intercept] .vb-lock em {display:none}
+.sd[data-compact-battle] .vb[data-intercept] .vb-lock {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sd[data-compact-battle] .vb[data-intercept] .vb-event {font-size:12px}
+.sd[data-compact-battle] .vb[data-intercept] .vb-objective strong {overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sd[data-compact-battle] .vb[data-intercept] .vb-objective {min-width:0}
+.sd[data-intercept-battle] .sd-modes :is(.sd-jobs,.sd-industry,.sd-manage) {display:none}
+@media(max-width:370px) {
+  .sd[data-compact-battle] .vb[data-intercept] .vb-command .vb-target > svg {display:none}
+  .sd[data-compact-battle] .vb[data-intercept] .vb-target .vb-lock {font-size:11px}
+}
+
+/* The contact approaches from above in portrait. Reserve the minimap
+   row in the same window that positions both models and touch targets. */
+@media(orientation:portrait) {
+  .sd[data-compact-battle][data-intercept-battle]:has(.ad-sector):not(:has(.vb-result,.vb-drawer,.ab-tools,.ad-orders[data-open])) {
+    --intercept-inset:76px;
+  }
+  .sd[data-compact-battle][data-intercept-battle]:has(.ad-orders[data-open]) {
+    --ab-sheet:min(270px,100dvh - var(--ab-head) - 72px);
+  }
+}
+@media(orientation:landscape) and (min-width:540px) and (max-height:600px) {
+  .sd[data-compact-battle][data-intercept-battle] .ad-sector {
+    top:calc(var(--ab-head) + 51px);left:var(--battle-edge);right:auto;
+  }
+}
+.sd[data-intercept-battle]:has(.vb-result) .ad-sector {display:none}
+.sd[data-compact-battle] .vb[data-intercept] .vb-buttons {grid-template-columns:repeat(4,1fr)}
+@media(max-height:600px) and (max-width:680px) {
+  .sd[data-compact-battle] .vb[data-intercept] .vb-list span,
+  .sd[data-compact-battle] .vb[data-intercept] .vb-command .vb-target > svg {display:none}
+  .sd[data-compact-battle] .vb[data-intercept] .vb-objective span {display:none}
+  .sd[data-compact-battle] .vb[data-intercept] .vb-command .vb-target {padding-inline:6px}
 }

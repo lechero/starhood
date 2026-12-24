@@ -116,3 +116,13 @@
 }
 .am-mission b {color:#75f3d9}
 .am-mission i {position:absolute;height:2px;bottom:0;background:#75f3d9;box-shadow:0 0 6px #75f3d960}
+.sd[data-hud] .am-field-actions button.am-engage {
+  background:linear-gradient(118deg,#ffc6a3,#ff9981);color:#281623;gap:5px;flex:1.55;
+}
+.sd[data-hud] .am-battle[data-ready] {
+  color:#ffd2bf;background:linear-gradient(125deg,#562d36,#271728);
+  box-shadow:0 0 16px #fc845124,inset 0 1px #ffded321;border-color:#ff967cbd;
+}
+@media(max-width:370px) {
+  .sd[data-hud] .am-battle[data-ready] {gap:5px;padding-inline:7px}
+}

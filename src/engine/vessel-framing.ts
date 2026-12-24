@@ -67,10 +67,10 @@ export function railPivot(unit: BattleLayer['focus'], relative: Vector3) {
 }
 
 export function contactFit(battle?: BattleLayer, escortLength?: number) {
-  if (battle && battle.focus !== battle.game.flag) {
+  if (battle && (battle.game.intercept || battle.focus !== battle.game.flag)) {
     const focus = battle.focus;
     const length = focusLength(focus);
-    return (length / battle.game.flag.length) * (focus.kind === 'Ship' ? 1.12 : 1.55);
+    return (length / (236 * metresPerUnit)) * (focus.kind === 'Ship' ? 1.12 : 1.55);
   }
   return escortLength ? (escortLength * 1.55) / (236 * metresPerUnit) : 0;
 }

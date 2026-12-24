@@ -307,8 +307,9 @@ export function battleFleet(dot: Texture) {
   }
 
   // Draw the fight as it stands. True while a wreck or a blast still has
-  // somewhere to go after the battle's own clock has stopped.
-  function update(game: VesselBattle, dt = 0, viewport = 800, still = false) {
+  // somewhere to go after the battle's own clock has stopped. A deployed
+  // flagship is drawn here at the chart's scale.
+  function update(game: VesselBattle, dt = 0, viewport = 800, still = false, flagshipScale = 1) {
     root.position.fromArray(game.flag.position).multiplyScalar(-1 / metresPerUnit);
     effects.position.copy(root.position);
     if (!still) clock += dt;
@@ -360,7 +361,7 @@ export function battleFleet(dot: Texture) {
       }
     for (const u of game.units) {
       // Carrier contacts already have an articulated flight-deck mesh.
-      if (u === game.flag || u.deck) continue;
+      if ((u === game.flag && !game.intercept) || u.deck) continue;
       let body = bodies.get(u);
       if (!body) {
         body = instance(u);
@@ -368,6 +369,7 @@ export function battleFleet(dot: Texture) {
         bodies.set(u, body);
       }
       body.root.visible = true;
+      if (u === game.flag) body.root.scale.setScalar(flagshipScale);
       body.root.position.fromArray(u.position);
       // During ejection use the moving tube's frame. A carrier's
       // sideways momentum must not rotate a missile through its door.

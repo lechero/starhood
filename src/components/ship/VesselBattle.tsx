@@ -17,6 +17,8 @@ import {
   type Wreck,
 } from '~/engine/vessel-battle';
 import { AdmiralOrbit } from '~/engine/admiral-orbit';
+import type { Intercept } from '~/lib/vessel/orders';
+import type { InterceptCommand } from '~/engine/fleet-intercepts';
 import type { BattleField } from '~/engine/battle-field';
 import { heatReach, type TrackLayers, type TrackSource } from '~/engine/battle-tracks';
 import { canCommand, type Formation, type Instruction } from '~/engine/fleet-orders';
@@ -65,6 +67,10 @@ function readings(game: VesselBattle, selection: number) {
     orbit: game.field && orbitTrack(game.field, focus, game.origin),
     fleet: game.commands?.summary,
     result: game.result,
+    flagship: game.flag.name,
+    intercept: game.intercept,
+    outcome: game.outcome,
+    attacking: game.commands?.tasks.get(game.flag.id)?.kind === 'Attack',
     time: game.time,
     elapsed: game.battleTime,
     shared: !!game.deck,
@@ -157,8 +163,9 @@ export function createBattleControls(
 ) {
   let game: VesselBattle | undefined;
   // Tell the battle what her circuits allow and how much hull she has left.
+  // A deployed ship fights under her own flag, and Aurora's state is not hers.
   function brief() {
-    if (!game || !damage) return;
+    if (!game || !damage || game.intercept) return;
     const { hull, ...ready } = damage.status();
     Object.assign(game.readiness, ready);
     game.setHull(hull);
@@ -212,20 +219,27 @@ export function createBattleControls(
     run(!playing());
     wake();
   }
+  function setLock(id: number) {
+    // The interceptor's quick Attack follows the same lock as its weapons.
+    if (game?.intercept && game.commands?.tasks.get(game.flag.id)?.kind === 'Attack' && game.lock !== id) {
+      game.commands.select([game.flag.id]);
+      game.commands.issue({ kind: 'Attack', target: id });
+    } else game?.selectTarget(id);
+  }
   function focus(id: number, target = true, action: 'follow' | 'browse' | 'close' = 'close') {
     const unit = game?.get(id);
     if (!unit || !game) return;
     selected = id;
     if (game.commands && canCommand(unit)) game.commands.select([id]);
     arm(undefined);
-    if (target && !unit.friendly && !isRound(unit)) game.selectTarget(id);
+    if (target && !unit.friendly && !isRound(unit)) setLock(id);
     if (action !== 'browse') open(undefined);
     if (action === 'close') frame(false);
     else holdView?.();
     publish();
   }
   function lock(id: number) {
-    game?.selectTarget(id);
+    setLock(id);
     open(undefined);
     publish();
   }
@@ -279,6 +293,54 @@ export function createBattleControls(
     enable(true);
     publish();
   }
+  // A deployed ship has a separate battle clock, magazine and command
+  // queue. Park the local controller intact while the bridge is linked.
+  const links = new WeakMap<Intercept, { game: VesselBattle; selected: number; speed: number }>();
+  function parkLocal() {
+    return { game, selected, running: playing(), enabled: enabled(), speed: speed(), launch: launch() };
+  }
+  let local: ReturnType<typeof parkLocal> | undefined;
+  function takeCommand(mission: InterceptCommand, field: BattleField) {
+    if (local) return;
+    local = parkLocal();
+    const saved = links.get(mission.order);
+    game = saved?.game ?? new VesselBattle(wing(), field, false, mission);
+    selected = saved?.selected ?? game.flag.id;
+    setSpeed(saved?.speed ?? 1);
+    setLaunch(undefined);
+    setSpectator(undefined);
+    arm(undefined);
+    open(undefined);
+    run(false);
+    enable(true);
+    publish();
+  }
+  function leaveCommand() {
+    if (!local || !game?.intercept) return;
+    if (!game.result) links.set(game.intercept.order, { game, selected, speed: speed() });
+    else links.delete(game.intercept.order);
+    game = local.game;
+    selected = local.selected;
+    setSpeed(local.speed);
+    setLaunch(local.launch);
+    setSpectator(undefined);
+    arm(undefined);
+    open(undefined);
+    enable(local.enabled);
+    run(local.running);
+    local = undefined;
+    if (!game) setData(undefined);
+    publish();
+  }
+  function directAttack() {
+    if (!game?.intercept || !game.commands || game.result) return;
+    game.commands.select([game.flag.id]);
+    if (game.commands.tasks.get(game.flag.id)?.kind === 'Attack') issue({ kind: 'Auto' });
+    else if (game.get(game.lock)?.hp) {
+      issue({ kind: 'Attack', target: game.lock });
+      run(true);
+    }
+  }
   function held(craft: Craft) {
     const reason = launchHold?.(craft);
     if (reason && game) {
@@ -322,6 +384,7 @@ export function createBattleControls(
     wake();
   }
   function restart() {
+    if (game?.intercept) return;
     if (game?.deck?.active.length && !globalThis.confirm('Restart the exercise and reset all deployed craft?')) return;
     damage?.refit?.();
     start();
@@ -394,6 +457,11 @@ export function createBattleControls(
   }
   return {
     enabled,
+    takeCommand,
+    leaveCommand,
+    directAttack,
+    remote: () => data()?.intercept,
+    canResume: (order: Intercept) => links.has(order),
     deploy,
     refuelDeck() {
       if (!game) start(true);
@@ -405,12 +473,13 @@ export function createBattleControls(
     patrol: () => !!data()?.patrolling,
     canMuster: () => {
       const current = data();
+      if (current?.intercept) return false;
       if (current?.result) return !!current.health || !current.operating;
       return !current?.fighting;
     },
     inBattle: () => (enabled() && !data()?.patrolling) || (!!data()?.shared && !!data()?.fighting),
     // An exercise held on its own clock: her damage control holds with it.
-    held: () => enabled() && !sharedClock() && !!game && !game.result && !playing(),
+    held: () => enabled() && !sharedClock() && !!game && !game.intercept && !game.result && !playing(),
     game: () => game,
     watch,
     watched,
@@ -453,6 +522,7 @@ export function createBattleControls(
     home: (close = true) => game && focus(game.flag.id, false, close ? 'close' : 'follow'),
     refocus: () => focus(selected, false),
     reset() {
+      local = undefined;
       hide();
       run(false);
       game = undefined;
@@ -652,7 +722,11 @@ function BattleClock(props: { controls: Controls }) {
 }
 
 export function BattleFollow(props: { controls: Controls }) {
-  const ids = () => props.controls.hud().contacts.filter((u) => !isRound(u)).map((u) => u.id);
+  const ids = () =>
+    props.controls
+      .hud()
+      .contacts.filter((u) => !isRound(u))
+      .map((u) => u.id);
   const contact = (id: number) => props.controls.hud().contacts.find((u) => u.id === id);
   const selected = () => props.controls.watched();
   function step(direction: number) {
@@ -669,8 +743,12 @@ export function BattleFollow(props: { controls: Controls }) {
           <Glyph name="left" size={16} />
         </button>
         <label>
-          <small>{selected()?.friendly ? 'Friendly' : 'Hostile'} · {selected()?.kind}</small>
-          <strong>{selected()?.name} <Glyph name="down" size={14} /></strong>
+          <small>
+            {selected()?.friendly ? 'Friendly' : 'Hostile'} · {selected()?.kind}
+          </small>
+          <strong>
+            {selected()?.name} <Glyph name="down" size={14} />
+          </strong>
           <select
             aria-label="Follow ship or fighter"
             value={selected()?.id}
@@ -719,30 +797,46 @@ export function VesselBattlePanel(props: {
 }) {
   const actions = () => props.controls;
   const hud = () => actions().hud();
+  const mission = () => hud().intercept;
+  const exitLabel = () => (mission() ? 'Back to threats' : 'Hide battle');
   const lastLaunch = () =>
     hud().contacts.find(
       (c) => c.id === actions().launch() && (c.id !== hud().focus.id || props.tactical || props.admiral),
     );
 
   return (
-    <section class="vb" aria-label="Battle controls" data-chart={!!props.chart}>
+    <section class="vb" aria-label="Battle controls" data-chart={!!props.chart} data-intercept={!!mission()}>
       <header class="vb-bar">
         <BattleClock controls={actions()} />
         <div class="vb-objective">
           <button
             onClick={(event) => actions().home(!props.admiral || event.detail === 2)}
-            aria-label="Return to Aurora"
+            aria-label={'Return to ' + hud().flagship}
           >
-            <Glyph name="shield" size={16} /> Aurora <b>{hud().health}%</b>
+            <Glyph name="shield" size={16} /> <strong>{hud().flagship}</strong> <b>{hud().health}%</b>
             <i>
               <em style={{ width: hud().health + '%' }} />
             </i>
           </button>
           <span>
-            <Show when={props.encounter}>
-              <small>{props.encounter}</small>
+            <Show
+              when={mission()}
+              fallback={
+                <>
+                  <Show when={props.encounter}>
+                    <small>{props.encounter}</small>
+                  </Show>
+                  {hud().raiders} raider{hud().raiders === 1 ? '' : 's'}
+                </>
+              }
+            >
+              {(link) => (
+                <>
+                  <small>{link().world} · Intercept</small>
+                  {link().order.name}
+                </>
+              )}
             </Show>
-            {hud().raiders} raider{hud().raiders === 1 ? '' : 's'}
           </span>
         </div>
         <Show when={props.damage}>
@@ -779,17 +873,29 @@ export function VesselBattlePanel(props: {
           <Glyph name={props.compact ? 'radar' : 'panel'} size={16} />
           <span>Contacts</span> <b>{hud().contacts.length}</b>
         </button>
-        <button class="vb-reset" aria-label="Restart battle" title="Restart battle" onClick={() => actions().restart()}>
-          <Glyph name="reset" />
-        </button>
-        <button class="vb-exit" aria-label="Hide battle" title="Hide battle" onClick={() => props.close()}>
-          <Glyph name="close" />
+        <Show when={!mission()}>
+          <button
+            class="vb-reset"
+            aria-label="Restart battle"
+            title="Restart battle"
+            onClick={() => actions().restart()}
+          >
+            <Glyph name="reset" />
+          </button>
+        </Show>
+        <button class="vb-exit" aria-label={exitLabel()} title={exitLabel()} onClick={() => props.close()}>
+          <Glyph name={mission() ? 'left' : 'close'} />
         </button>
       </header>
 
       <div class="vb-event" role="status">
-        <span aria-live="off">Hold {clock(Math.ceil(Math.max(0, battleLimit - hud().elapsed)))}</span>
-        <div>{hud().message}</div>
+        <span aria-live="off">
+          {mission() ? 'Time' : 'Hold'} {clock(Math.ceil(Math.max(0, battleLimit - hud().elapsed)))}
+        </span>
+        <div>
+          <Show when={mission()}>{(link) => <b>{link().world} · </b>}</Show>
+          {hud().message}
+        </div>
       </div>
       <div class="vb-desk">
         <div class="vb-info" data-home={hud().focus.flagship && !props.panning}>
@@ -878,7 +984,7 @@ export function VesselBattlePanel(props: {
           >
             <Glyph name="focus" size={19} />
             <span class="vb-lock">
-              <small>Aurora target</small>
+              <small>{hud().flagship} target</small>
               {hud().target?.name ?? 'None'} <em>{hud().target?.hp ?? 0}%</em>
             </span>
             <span>{battleDistance(hud().target?.range ?? 0)}</span>
@@ -905,19 +1011,37 @@ export function VesselBattlePanel(props: {
               // The carrier sends her fighters a squadron at a time, and counts the squadrons left.
               const name = () => (item.action === 'Wing' && hud().squadrons ? 'Squadron' : item.name);
               return (
-                <button
-                  class="vb-order"
-                  data-action={item.action}
-                  data-reloading={remaining() > 0}
-                  aria-label={item.action === 'Evade' ? 'Evade' : 'Launch ' + name().toLowerCase()}
-                  title={item.action === 'Wing' && hud().squadrons ? 'Launch the next ready squadron' : undefined}
-                  disabled={!left() || !!hud().result || remaining() > 0}
-                  onClick={() => actions().order(item.action)}
+                <Show
+                  when={item.action === 'Wing' && mission()}
+                  fallback={
+                    <button
+                      class="vb-order"
+                      data-action={item.action}
+                      data-reloading={remaining() > 0}
+                      aria-label={item.action === 'Evade' ? 'Evade' : 'Launch ' + name().toLowerCase()}
+                      title={item.action === 'Wing' && hud().squadrons ? 'Launch the next ready squadron' : undefined}
+                      disabled={!left() || !!hud().result || remaining() > 0}
+                      onClick={() => actions().order(item.action)}
+                    >
+                      <Glyph name={item.icon} size={16} />
+                      <span>{name()}</span>
+                      <b>{remaining() > 0 ? remaining().toFixed(1) + 's' : left()}</b>
+                    </button>
+                  }
                 >
-                  <Glyph name={item.icon} size={16} />
-                  <span>{name()}</span>
-                  <b>{remaining() > 0 ? remaining().toFixed(1) + 's' : left()}</b>
-                </button>
+                  <button
+                    class="vb-order"
+                    data-action="Attack"
+                    aria-pressed={hud().attacking ? 'true' : 'false'}
+                    aria-label={hud().attacking ? 'Stop attack' : 'Attack target'}
+                    title={hud().attacking ? 'Stop automatic attack' : 'Approach and fire on the selected target'}
+                    disabled={!!hud().result || !hud().target}
+                    onClick={() => actions().directAttack()}
+                  >
+                    <Glyph name="focus" size={16} />
+                    <span>{hud().attacking ? 'Stop' : 'Attack'}</span>
+                  </button>
+                </Show>
               );
             }}
           </For>
@@ -943,12 +1067,23 @@ export function VesselBattlePanel(props: {
         <section class="vb-result" role="status">
           <small>Battle · {clock(hud().elapsed)}</small>
           <h2>{hud().result}</h2>
+          <Show when={mission()}>
+            {(link) => (
+              <p>
+                {link().order.name} · {link().world}
+                <br />
+                {hud().flagship} {hud().outcome === 'disabled' ? 'under tow' : 'returning to Earth'}
+              </p>
+            )}
+          </Show>
           <Show when={hud().deployed}>
             <p>Recovering {hud().deployed} · Hide battle to follow landings</p>
           </Show>
           <div>
-            <button onClick={() => actions().restart()}>Restart battle</button>
-            <button onClick={() => props.close()}>Hide battle</button>
+            <Show when={!mission()}>
+              <button onClick={() => actions().restart()}>Restart battle</button>
+            </Show>
+            <button onClick={() => props.close()}>{exitLabel()}</button>
           </div>
         </section>
       </Show>
