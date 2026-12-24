@@ -2,7 +2,7 @@ import { AU_KM, TAU } from '../lib/astro/constants';
 import { formatDistance } from '../lib/astro/format';
 import { MISSILE_RANGE } from '../lib/flight/missile';
 import { subtract } from '../lib/flight/propagator';
-import { pin } from './chart-layout';
+import { pickedMark } from './chart-layout';
 import { labelSlots } from './label-slots';
 import type { DeckStatus } from './ship-ports';
 import { canPlotContact, type MapHit } from './ship-rendezvous';
@@ -71,7 +71,7 @@ export type ProximityMark = {
   name: string;
   distance: string;
   station: boolean;
-  orbital?: { opacity: number; size: number; color: string; fix: Point };
+  orbital?: { opacity: number; picked: boolean; size: number; color: string; fix: Point };
 };
 
 type Point = { x: number; y: number };
@@ -234,7 +234,13 @@ export function drawProximity(
     const covered = radial < hullRadius;
     const size = orbital ? orbital.size * 0.58 : covered ? hullRadius - radial : station ? 10 : 6;
     if (orbital) {
-      pin(ctx, orbital.fix, mark, size, color);
+      const dx = orbital.fix.x - x,
+        dy = orbital.fix.y - y;
+      const gap = Math.hypot(dx, dy);
+      if (gap > size + 3) {
+        line(orbital.fix, { x: x + (dx * size) / gap, y: y + (dy * size) / gap }, color + '85');
+        dot(orbital.fix, 1.6, color);
+      }
       // Clear any dial ticks behind the model on the WebGL canvas.
       ctx.save();
       ctx.globalCompositeOperation = 'destination-out';
@@ -251,6 +257,7 @@ export function drawProximity(
       ctx.strokeStyle = color;
       ctx.lineWidth = 1.3;
       ctx.stroke();
+      if (orbital.picked) pickedMark(ctx, mark, size + 5);
     } else if (!covered)
       for (const dx of [-1, 1])
         for (const dy of [-1, 1]) {

@@ -280,6 +280,8 @@ export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
       const full = detailed(local.fleet, visibility, budget, (hull) => models.get(hull)?.triangles ?? ESTIMATE);
       // One new model a frame, so a chart full of strangers opens without a stall.
       let building = true;
+      // Where the Admiral's ships cross, the nearer hull hides the other.
+      const order = local.view?.follow?.admiral ? local.fleet.toSorted((a, b) => a.depth - b.depth) : undefined;
       for (const p of local.fleet) {
         const { hull } = p.ship;
         const px = visibility * p.size;
@@ -305,7 +307,7 @@ export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
         icon.visible = true;
         // Behind the world she is a ghost: the world shows through her.
         icon.userData.weight = 1 - (1 - GHOST) * p.behind;
-        const depth = 12;
+        const depth = 12 + (order ? order.indexOf(p) * 0.35 : 0);
         icon.position
           .set((p.x - local.ship.x) / focal, (local.ship.y - p.y) / focal, -1)
           .applyQuaternion(camera.quaternion)

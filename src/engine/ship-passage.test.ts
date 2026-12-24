@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest';
 import { J2000 } from '../lib/astro/constants';
 import { TANK_CAPACITY } from '../lib/flight/fuel';
-import { norm } from '../lib/flight/navigation';
+import { norm, planCourse } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import { parseShipSave, saveShip } from '../lib/flight/ship-save';
-import { capitals, fleetKey, fleetPositions } from './capitals';
+import { livingSol } from '../lib/world/system';
+import { capitals, fleetFor, fleetKey, fleetPositions } from './capitals';
 import { ShipSession } from './ship-session';
 
 // Run the deck's own clock until she is there, as frames would.
@@ -17,6 +18,19 @@ function fly(session: ShipSession, until: number) {
     if (ship.clock.paused) throw new Error('The clock stopped at ' + ship.clock.elapsed + ' in ' + ship.phase);
   }
   return phases;
+}
+// Aurora off Neptune, where the Jung line lies: flown out from the yard on the
+// one course every such session shares, docked at the ring and refuelled.
+let outbound: ReturnType<typeof planCourse> | undefined;
+function atNeptune() {
+  const session = new ShipSession(() => {}, J2000);
+  const { ship } = session;
+  outbound ??= planCourse(livingSol, { ...ship.order('neptune', 1), constantDrive: true });
+  if (!ship.execute(outbound)) throw new Error('Aurora has no course to Neptune');
+  ship.clock.elapsed = outbound.arrival + 10;
+  ship.sync();
+  if (ship.reference.id !== 'neptune' || !ship.refuel()) throw new Error('Aurora is not docked at Neptune');
+  return session;
 }
 // Where a hull is from Aurora, and how fast she moves against it.
 function against(session: ShipSession, key: string) {
@@ -84,32 +98,43 @@ it('flies Aurora from the yard to a ship and keeps company astern of her', () =>
   expect(resumed.ship.fuel).toBeCloseTo(ship.fuel, 6);
 });
 
-it('flies on from a ship to a station of the ring and docks there', () => {
-  const session = new ShipSession(() => {}, J2000);
-  const out = session.flyTo('fleet/jung-destroyer');
-  if (!out.ok) throw new Error(out.reason);
-  fly(session, out.legs.at(-1)!.arrival + 60);
-  const back = session.flyTo('station/earth/3');
-  if (!back.ok) throw new Error(back.reason);
-  expect(back.name).toBe('Meridian 04');
-  fly(session, back.legs.at(-1)!.arrival + 1);
-  const docked = session.snapshot();
-  expect(session.ship.phase).toBe('arrived');
-  expect(docked.passage).toBeUndefined();
-  expect(docked.berth?.name).toBe('Meridian 04');
-  expect(docked.local?.port.name).toBe('Meridian 04');
-  expect(docked.local?.range).toBe(0);
-  expect(session.flyTo('station/earth/3')).toMatchObject({ ok: false, reason: 'Aurora is docked at Meridian 04' });
-  expect(session.ship.refuel()).toBe(true);
-  // Docked and refuelled survives the save, and she can plot on from the berth.
-  const saved = parseShipSave(saveShip(session.ship, session.nav, 1000));
-  expect(saved.refueled).toBe(true);
-  const resumed = new ShipSession(() => {}, saved, 1000);
-  expect(resumed.ship.phase).toBe('arrived');
-  expect(resumed.ship.fuel).toBe(TANK_CAPACITY);
-  expect(resumed.snapshot().berth?.name).toBe('Meridian 04');
-  expect(resumed.ship.order('moon', 1).stationSlot).toBe(3);
-});
+// Round Earth she meets a ship of her own fleet. The Jung destroyer lies off
+// Neptune now, and is met there the same way.
+it.each([
+  ['earth', 'Defender', 'fleet/defender', 'Meridian 04'],
+  ['neptune', 'Jung destroyer', 'fleet/jung-destroyer', 'Triton 04'],
+])(
+  'flies on from a ship round %s to a station of the ring and docks there',
+  (world, name, hull, berth) => {
+    const session = world === 'earth' ? new ShipSession(() => {}, J2000) : atNeptune();
+    const out = session.flyTo(hull);
+    if (!out.ok) throw new Error(out.reason);
+    fly(session, out.legs.at(-1)!.arrival + 60);
+    expect(session.snapshot().keeping).toEqual({ to: hull, name });
+    const station = 'station/' + world + '/3';
+    const back = session.flyTo(station);
+    if (!back.ok) throw new Error(back.reason);
+    expect(back.name).toBe(berth);
+    fly(session, back.legs.at(-1)!.arrival + 1);
+    const docked = session.snapshot();
+    expect(session.ship.phase).toBe('arrived');
+    expect(docked.passage).toBeUndefined();
+    expect(docked.berth?.name).toBe(berth);
+    expect(docked.local?.port.name).toBe(berth);
+    expect(docked.local?.range).toBe(0);
+    expect(session.flyTo(station)).toMatchObject({ ok: false, reason: 'Aurora is docked at ' + berth });
+    expect(session.ship.refuel()).toBe(true);
+    // Docked and refuelled survives the save, and she can plot on from the berth.
+    const saved = parseShipSave(saveShip(session.ship, session.nav, 1000));
+    expect(saved.refueled).toBe(true);
+    const resumed = new ShipSession(() => {}, saved, 1000);
+    expect(resumed.ship.phase).toBe('arrived');
+    expect(resumed.ship.fuel).toBe(TANK_CAPACITY);
+    expect(resumed.snapshot().berth?.name).toBe(berth);
+    expect(resumed.ship.order('moon', 1).stationSlot).toBe(3);
+  },
+  60_000,
+);
 
 it('goes round the world in legs without stopping the clock, and picks the flight up from a save', () => {
   const session = new ShipSession(() => {}, J2000);
@@ -137,7 +162,9 @@ it('goes round the world in legs without stopping the clock, and picks the fligh
 
 it('finds a flight from the yard to every ship round Earth', () => {
   const session = new ShipSession(() => {}, J2000);
-  for (const ship of capitals) {
+  const round = fleetFor('earth');
+  expect(round.length).toBeGreaterThan(0);
+  for (const ship of round) {
     const quote = session.quotePassage(fleetKey(ship));
     if (!quote.ok) throw new Error(ship.name + ': ' + quote.reason);
     expect(quote.seconds).toBeLessThan(5 * 3600);
@@ -145,5 +172,27 @@ it('finds a flight from the yard to every ship round Earth', () => {
   }
   expect(session.quotePassage('station/earth/yard')).toMatchObject({ ok: false });
   expect(session.quotePassage('station/moon/2')).toMatchObject({ ok: false });
-  expect(session.quotePassage('fleet/nobody')).toMatchObject({ ok: false, reason: 'Aurora can fly to a ship or a station of Earth' });
+  const elsewhere = { ok: false, reason: 'Aurora can fly to a ship or a station of Earth' };
+  expect(session.quotePassage('fleet/nobody')).toMatchObject(elsewhere);
+  // A hull that circles another world is out of a passage's reach, and no Jung hull circles this one.
+  const away = capitals.filter((ship) => !round.includes(ship));
+  expect(away.filter((ship) => ship.faction === 'Jung')).toEqual(capitals.filter((ship) => ship.faction === 'Jung'));
+  for (const ship of away) expect(session.quotePassage(fleetKey(ship)), ship.name).toMatchObject(elsewhere);
 }, 30_000);
+
+it('finds a flight from a berth at Neptune to every ship of the Jung line there', () => {
+  const session = atNeptune();
+  const line = fleetFor('neptune');
+  expect(line.map((ship) => ship.hull)).toContain('ton-emora');
+  // The ring is four times as wide as Earth's, so a flight is longer. One tank still makes it.
+  for (const ship of line) {
+    const quote = session.quotePassage(fleetKey(ship));
+    if (!quote.ok) throw new Error(ship.name + ': ' + quote.reason);
+    expect(quote.seconds).toBeLessThan(12 * 3600);
+    expect(quote.fuel).toBeLessThan(TANK_CAPACITY);
+  }
+  const elsewhere = { ok: false, reason: 'Aurora can fly to a ship or a station of Neptune' };
+  // The pickets lie off Uranus and the fleet off Earth.
+  expect(session.quotePassage('fleet/jung-frigate')).toMatchObject(elsewhere);
+  expect(session.quotePassage('fleet/vigil')).toMatchObject(elsewhere);
+}, 60_000);

@@ -1,6 +1,6 @@
 import { BoxGeometry, Group, Mesh, PerspectiveCamera } from 'three';
 import { expect, it } from 'vitest';
-import { admiralPicker, pickModel } from './admiral-pick';
+import { admiralPicker, pickModel, pickShip } from './admiral-pick';
 
 const click = { clientX: 327, clientY: 210, timeStamp: 10, detail: 1 };
 
@@ -52,4 +52,18 @@ it('can pick a mesh off centre with both overlays hidden and ignores invisible g
   wing.visible = false;
   expect(pickModel(models, camera, 0.55, 0)).toBe('flagship');
   expect(pickModel(models, camera, 0.9, 0.95)).toBeUndefined();
+});
+
+it('goes through the ships under one place, a click at a time', () => {
+  const at = (id: string, x: number, w = 20) => ({ id, x, y: 0, w, h: 20 });
+  const hits = [at('fleet/vigil', 0), at('fleet/karuzara', 4), at('fleet/defender', 90), at('moon', 2, 60)];
+  // The nearest first, whoever is drawn on top.
+  expect(pickShip(hits, 1, 0)?.id).toBe('fleet/vigil');
+  expect(pickShip(hits, 1, 0, 'fleet/vigil')?.id).toBe('fleet/karuzara');
+  expect(pickShip(hits, 1, 0, 'fleet/karuzara')?.id).toBe('fleet/vigil');
+  // A ship picked somewhere else has no turn here, and one alone stays picked.
+  expect(pickShip(hits, 1, 0, 'fleet/defender')?.id).toBe('fleet/vigil');
+  expect(pickShip(hits, 90, 0, 'fleet/defender')?.id).toBe('fleet/defender');
+  expect(pickShip(hits, 28, 0, 'fleet/vigil')?.id).toBe('moon');
+  expect(pickShip(hits, 300, 0, 'fleet/vigil')).toBeUndefined();
 });

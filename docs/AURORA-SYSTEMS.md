@@ -86,6 +86,24 @@ Two clocks run here. Gathering keeps the voyage clock, like the rest of her indu
 - **Stations.** Buy any share of a station, up to the whole of it. A share pays its part of the takings every shift, for up to three hours while the save is closed. Selling gives back 85% of what it is worth. **51%** gives control, which upgrades need. The third level of an upgrade needs sole ownership.
 - **Upgrades.** Docking arms raise the takings by 30% a level. A lighter bay adds one lighter a level. An ore line works local ground every shift and stores up to 500 kg a level for her to load. Each costs credits and material, and what the station has in store goes in first.
 
+## The watch
+
+The system is cut into four zones by distance from the Sun. The inner worlds are safe to trade and explore from, and every threat lies further out. All of it is a gameplay choice (tier E).
+
+| Zone | Reaches to | Who is there |
+| --- | --- | --- |
+| Patrolled space | 1.9 AU | Police cutters, at Venus, Earth, the Moon and Mars |
+| The frontier | 4.5 AU | Nobody. The belt, and every field a scout can prospect |
+| The outer reaches | 14 AU | Raiders at Jupiter and Saturn, and one cutter at Jupiter |
+| Jung-held space | Beyond | The Jung fleet, at Uranus and Neptune |
+
+- **Police.** Ten cutters. Seven keep a beat: two round Earth, two round Mars, and one each round the Moon, Venus and Jupiter. Three run the lines from Earth to Mars, Venus and the Moon.
+- **Pirates.** Five raiders lie up at two havens, Carme Roost at Jupiter and Phoebe Deep at Saturn, and prowl the orbits of those worlds. None comes inside the belt.
+- **The Jung.** [Where the fleet lies](JUNG-FLEET.md). No Jung hull comes inside the reaches.
+- **On the charts.** The solar chart draws a ring where each zone ends, and marks every contested, lawless or Jung-held world with who is there. The `/admiral` header names the zone Aurora is in and the standing of the world she circles. The battle bar calls battle stations a fleet exercise in patrolled space, and a raid or a Jung patrol beyond it.
+
+Cutters and raiders are part of the working traffic. They show on the charts and in the view. They do not yet stop, chase or attack anyone, and the battle is the same two raiders wherever it is fought.
+
 ## Where to edit
 
 - [Measured hull, fixtures and evidence tiers](../src/engine/aurora/canon.ts) and the [deviation test](../src/engine/aurora/canon.test.ts)
@@ -96,4 +114,5 @@ Two clocks run here. Gathering keeps the voyage clock, like the rest of her indu
 - [Shield timeline](../src/engine/aurora/shield-run.ts), [field shader](../src/engine/aurora/shield-field.ts) and [impact tests](../src/engine/aurora/shields.test.ts)
 - [Operating tests](../src/engine/aurora/systems.test.ts) and [save tests](../src/components/ship/ship-store.test.ts)
 - [Industry rules, fields, recipes and refits](../src/lib/flight/ship-industry.ts), its [tests](../src/lib/flight/ship-industry.test.ts), the [board](../src/components/ship/IndustryBoard.tsx) and the [chart layer](../src/engine/prospect-chart.ts)
+- The watch: [zones and standings](../src/lib/vessel/security.ts), the [cutters, raiders and havens](../src/engine/harbour.ts) in the traffic roster, and the [chart layer](../src/engine/security-chart.ts)
 - Local work: [sites](../src/lib/flight/ship-sites.ts), [cargo jobs](../src/lib/flight/ship-hauls.ts), [station prices, takings and upgrades](../src/lib/flight/ship-holdings.ts), [buying and building](../src/lib/flight/ship-estate.ts), the [station catalogue](../src/lib/flight/ship-stations.ts), the [board](../src/components/ship/ManageBoard.tsx) and its [plot](../src/components/ship/ManagePlot.tsx)

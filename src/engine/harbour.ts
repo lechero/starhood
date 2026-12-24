@@ -17,6 +17,7 @@ import {
   type TrafficWorld,
 } from '../lib/vessel/traffic';
 import type { Circle } from '../lib/vessel/track';
+import type { Force, Muster } from '../lib/vessel/security';
 import { livingSol } from '../lib/world/system';
 import { capitals, fleetKey } from './capitals';
 import { stationScale } from './docking';
@@ -35,6 +36,8 @@ export const kindInk: Record<CraftKind, string> = {
   tug: '#ffe27a',
   escort: '#7dffcf',
   patrol: '#7dffcf',
+  police: '#8fb0ff',
+  pirate: '#ff6b6b',
 };
 export const kindNames: Record<CraftKind, string> = {
   freighter: 'Freighter',
@@ -43,7 +46,11 @@ export const kindNames: Record<CraftKind, string> = {
   tug: 'Tug',
   escort: 'Escort',
   patrol: 'Patrol',
+  police: 'Police',
+  pirate: 'Pirate',
 };
+// The kinds that keep the peace or break it, as `security.ts` counts them.
+export const kindForce: Partial<Record<CraftKind, Force>> = { police: 'police', pirate: 'pirate' };
 // A call in hand reads before a ship that is only on her way.
 const urgency: Record<Stage, number> = {
   docking: 0,
@@ -67,6 +74,13 @@ const worlds = ['earth', 'moon', 'venus', 'mars', 'jupiter', 'saturn'];
 const portReach = 22.4;
 const standOff = 40;
 const freight = ['depot', 'terminal', 'logistics', 'foundry', 'drydock', 'shipyard', 'mining'];
+// Where the raiders of the outer reaches lie up: a berth on no chart of the
+// port, well outside its ring. The names are Starhood's own.
+const havens: Record<string, [name: string, angle: number]> = {
+  jupiter: ['Carme Roost', 2.2],
+  saturn: ['Phoebe Deep', -1.3],
+};
+const havenRadius = 1.7;
 
 const circle = (radius: number, angle: number): Circle => ({ kind: 'circle', from: 0, radius, angle });
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -83,6 +97,7 @@ interface Sites {
   cargo: string[];
   hulls: string[];
   yard?: string;
+  haven?: string;
 }
 
 class World implements TrafficWorld {
@@ -157,6 +172,11 @@ class World implements TrafficWorld {
         const key = fleetKey(ship);
         sites.hulls.push(key);
         places.push({ id: key, name: ship.name, circle: circle(ship.orbit, ship.phase), berth: ship.span / 2 + 220 });
+      }
+      const haven = havens[id];
+      if (haven) {
+        sites.haven = 'haven/' + id;
+        places.push({ id: sites.haven, name: haven[0], circle: circle(havenRadius, haven[1]), berth: 600 });
       }
       this.sites.set(id, sites);
       this.hosts.push({ id, name: ring.host.name, period: ring.period, places });
@@ -412,7 +432,73 @@ function roster(world: World): Runner[] {
   line('Vesper Mail', 'courier', 'venus', 'earth', 2, [2 * hour, 5 * hour], 11 * 24 * hour);
   line('Long Haul Ione', 'freighter', 'mars', 'jupiter', 1, [4 * hour, 12 * hour], 90 * 24 * hour);
   line('Cassini Light', 'freighter', 'jupiter', 'saturn', 1.2, [4 * hour, 12 * hour], 120 * 24 * hour);
+
+  // The police. Cutters keep a beat at every inner port and on the lanes
+  // between them, so patrolled space is patrolled. One lone cutter answers
+  // for Jupiter, and nobody for Saturn.
+  const beat = (host: string, name: string, berth: number, sweep: number) =>
+    local(
+      host,
+      'police',
+      [name],
+      (s) => s.ring[berth],
+      (s) => [s.ring[berth], s.ring[(berth + 1) % s.ring.length]],
+      [20 * 60, 50 * 60],
+      { sweep },
+    );
+  beat('earth', 'Steadfast', 3, 2);
+  beat('earth', 'Resolute', 7, 3);
+  beat('moon', 'Wakeful', 1, 2);
+  beat('mars', 'Forthright', 2, 2);
+  beat('mars', 'Diligent', 6, 3);
+  beat('venus', 'Candour', 4, 2);
+  beat('jupiter', 'Outrider', 0, 2);
+  line('Constant', 'police', 'earth', 'mars', 2, [2 * hour, 5 * hour], 21 * 24 * hour);
+  line('Vigilant', 'police', 'earth', 'venus', 2, [2 * hour, 5 * hour], 8 * 24 * hour);
+  line('Watchful', 'police', 'earth', 'moon', 2, [20 * 60, 50 * 60], 14 * hour);
+
+  // The raiders. Each lies up at a haven of her own and prowls the world it
+  // circles. None runs between worlds: a run between the giants is a straight
+  // line here, and in most years that line cuts through the belt.
+  const raider = (host: string, name: string, sweep: number) => {
+    const haven = sites(host)?.haven;
+    if (!haven) return;
+    runners.push({
+      id: 'raider/' + name.toLowerCase().replaceAll(' ', '-'),
+      name,
+      kind: 'pirate',
+      home: [host, haven],
+      calls: { [host]: [haven] },
+      dwell: [2 * hour, 7 * hour],
+      sweep,
+      age: age(14 * hour),
+    });
+  };
+  raider('jupiter', 'Black Kestrel', 3);
+  raider('jupiter', 'Cinder Jack', 2);
+  raider('saturn', 'Ragged Sal', 3);
+  raider('saturn', 'Grinning Moon', 2);
+  raider('saturn', 'Long Knife', 4);
   return runners;
+}
+
+// Who keeps the peace at a world and who breaks it: the cutters and raiders
+// that work from it, and the hostile hulls that hold its orbit.
+const hostileAt = new Map<string, number>();
+export function musterAt(host: string, runners: readonly Runner[]): Muster {
+  const muster: Muster = {};
+  for (const runner of runners) {
+    const force = kindForce[runner.kind];
+    if (force && host in runner.calls) muster[force] = (muster[force] ?? 0) + (runner.count ?? 1);
+  }
+  // The fleet table never changes, so each world is counted once.
+  let hostile = hostileAt.get(host);
+  if (hostile === undefined) {
+    hostile = rosterFor(host).filter((vessel) => vessel.authority === 'hostile').length;
+    hostileAt.set(host, hostile);
+  }
+  if (hostile) muster.hostile = hostile;
+  return muster;
 }
 
 // A leg of a run, sampled once: where the ship is at each of its times, in
@@ -449,6 +535,14 @@ export class Harbour {
 
   place(id: string) {
     return this.placeById.get(id);
+  }
+
+  private readonly musters = new Map<string, Muster>();
+  // The roster is fixed for the voyage, so a world's muster is too.
+  muster(host: string) {
+    let muster = this.musters.get(host);
+    if (!muster) this.musters.set(host, (muster = musterAt(host, this.schedule.runners)));
+    return muster;
   }
 
   // Every ship at the deck's clock time. One frame asks several times.

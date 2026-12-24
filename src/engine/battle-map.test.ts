@@ -1,4 +1,4 @@
-import { capitals } from './capitals';
+import { fleetFor } from './capitals';
 import { expect, it } from 'vitest';
 import { sol } from '../data/sol';
 import { J2000 } from '../lib/astro/constants';
@@ -66,7 +66,7 @@ it('matches live orbital velocity and keeps ship, rescue and freight tracks link
   const { contacts } = at(0);
   const later = at(1).contacts;
   expect(new Set(contacts.map((c) => c.id)).size).toBe(contacts.length);
-  expect(contacts.filter((c) => c.kind === 'ship')).toHaveLength(capitals.length);
+  expect(contacts.filter((c) => c.kind === 'ship')).toHaveLength(fleetFor('earth').length);
   expect(contacts.find((c) => c.kind === 'rescue')?.inspect).toBe('distress');
   const dock = contacts.find((c) => c.name === 'Crown Pier')!.position;
   expect(norm(subtract(contacts.find((c) => c.id === 'freighter')!.future.at(-1)!, dock))).toBeLessThan(1e-6);

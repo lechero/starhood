@@ -635,6 +635,8 @@ export function VesselBattlePanel(props: {
   tracks?: boolean;
   // On an orbital or solar chart the contacts are plotted at Aurora's fix.
   chart?: boolean;
+  // What this call to battle stations is, by where it was sounded.
+  encounter?: string;
   close: () => void;
 }) {
   const actions = () => props.controls;
@@ -659,6 +661,9 @@ export function VesselBattlePanel(props: {
             </i>
           </button>
           <span>
+            <Show when={props.encounter}>
+              <small>{props.encounter}</small>
+            </Show>
             {hud().raiders} raider{hud().raiders === 1 ? '' : 's'}
           </span>
         </div>

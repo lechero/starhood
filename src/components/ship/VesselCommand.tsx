@@ -26,6 +26,7 @@ import { unixMsFromJd } from '~/lib/astro/time';
 import { aimedOrder, showDraft, type ChartAim } from '~/lib/vessel/draft';
 import { openFleetBook } from '~/lib/vessel/fleet-book';
 import { step as stepRun, type Run } from '~/lib/vessel/run';
+import { standings, type Watch } from '~/lib/vessel/security';
 import {
   closeSensorLayers,
   focusSensors,
@@ -114,6 +115,8 @@ export interface VesselDeck {
   // Hear what the commander points at on the fleet chart, for the order of
   // the hull in hand. Called with nothing to stop listening.
   onAim?: (hear?: (aim: ChartAim) => void) => void;
+  // Hear which ship on the chart Aurora is to fly to, by its chart key.
+  onCourse?: (hear?: (to: string) => void) => void;
   // Let the next click on the fleet chart be such an aim.
   armAim?: (on: boolean) => void;
   // Draw the charts again without touching the flight.
@@ -122,6 +125,8 @@ export interface VesselDeck {
   // its chart key: what it would take now, and the order to fly it. `fly`
   // answers with why not, or with nothing once she is away.
   passage?: { quote: (to: string) => PassageQuote; fly: (to: string) => string | undefined };
+  // What Aurora should be ready for where she lies: the zone, and who holds the world she circles.
+  watch?: () => Watch | undefined;
 }
 
 const glyphs: Record<StationKey, GlyphName> = {
@@ -275,6 +280,7 @@ export function VesselCommand(props: {
     const leave = () => endRun();
     const away = () => document.visibilityState === 'hidden' && endRun();
     props.deck.onAim?.(take);
+    props.deck.onCourse?.(send);
     window.addEventListener('keydown', key, true);
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', away);
@@ -283,6 +289,7 @@ export function VesselCommand(props: {
       closeSensorLayers();
       showDraft();
       props.deck.onAim?.();
+      props.deck.onCourse?.();
       props.deck.armAim?.(false);
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('pagehide', leave);
@@ -1421,8 +1428,19 @@ export function VesselCommand(props: {
           </span>
         </button>
         <p class="vc-where">
-          <Show when={selected().capital} fallback={brief(selected())}>
-            {ring().host.name} orbit · {brief(selected())}
+          <span class="vc-berth">
+            <Show when={selected().capital} fallback={brief(selected())}>
+              {ring().host.name} orbit · {brief(selected())}
+            </Show>
+          </span>
+          {/* The watch is Aurora's own. Another hull in hand says nothing of it. */}
+          <Show when={!selected().capital && props.deck.watch?.()}>
+            {(watch) => (
+              <span class="vc-watch" data-threat={watch().threat} title={watch().detail}>
+                {watch().title}
+                <Show when={watch().standing}>{(state) => <em>{standings[state()].name}</em>}</Show>
+              </span>
+            )}
           </Show>
         </p>
         {/* A signal takes the line for a moment. The log keeps it. */}

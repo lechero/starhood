@@ -1,12 +1,14 @@
 import type { MapHit } from './ship-rendezvous';
-import type { ChartLayout } from './chart-layout';
-import type { Outskirts } from './chart-outskirts';
 
 type Point = { x: number; y: number };
 // How far a chart's stylesheet fades each edge under the instruments, in pixels.
 export type ChartFade = { left: number; top: number; right: number; bottom: number };
 export type ChartFocus = {
-  layout?: ChartLayout;
+  /** One of the Admiral's charts: every ship on her true fix, and the ones off
+   * the view marked at its edge. */
+  admiral?: boolean;
+  /** The chart key of the ship picked on it. */
+  picked?: string;
   controls?: Omit<MapHit, 'id'>[];
   name?: string;
   hull?: string;
@@ -14,9 +16,32 @@ export type ChartFocus = {
   hullSize?: number;
   anchor?: ChartAnchor;
   fade?: ChartFade;
-  /** Lays out the worlds past the chart's range, in the room around its ring. */
-  outskirts?: Outskirts;
 };
+
+// The part of a chart its stylesheet leaves clear, about the middle of the view.
+export const clearBounds = (width: number, height: number, fade?: ChartFade) => ({
+  left: (fade?.left ?? 0) - width / 2,
+  right: width / 2 - (fade?.right ?? 0),
+  top: (fade?.top ?? 0) - height / 2,
+  bottom: height / 2 - (fade?.bottom ?? 0),
+});
+
+// How much of a marker to draw as it leaves the clear part: all of it while its
+// middle is there, and nothing once the marker is past the edge. The models are
+// drawn under the chart, where nothing else would hide them.
+export function shareInView({ x, y }: Point, clear: ReturnType<typeof clearBounds>, size: number) {
+  const inside = Math.min(x - clear.left, clear.right - x, y - clear.top, clear.bottom - y);
+  return Math.max(0, Math.min(1, 1 + inside / (size * 0.6)));
+}
+// Less of a marker than this is not worth drawing. It is off the view.
+export const SHOWN = 0.2;
+
+// The followed ship's marker on the Admiral's charts. It covers whatever is
+// near her true fix, so it is small on the wide charts and whole in a close-up.
+export function chartHull(hullSize: number, closeup = 1) {
+  const t = Math.max(0, Math.min(1, closeup - 1));
+  return hullSize * (0.62 + 0.38 * t * t * (3 - 2 * t));
+}
 
 // Measure from the last painted frame, not the zoom target, so reversing
 // a pinch during the dolly keeps the same fix under the fingers.

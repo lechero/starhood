@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { J2000, SECONDS_PER_DAY } from '../lib/astro/constants';
+import { AU_KM, J2000, SECONDS_PER_DAY } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
+import { standing, zoneAt, zones, type Force } from '../lib/vessel/security';
 import { fix } from '../lib/vessel/track';
 import { callStages, type Stage } from '../lib/vessel/traffic';
 import { fleetKey, fleetPositions } from './capitals';
@@ -21,8 +22,8 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const gap = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-function deck() {
-  const session = new ShipSession(() => {}, J2000);
+function deck(epoch = J2000) {
+  const session = new ShipSession(() => {}, epoch);
   // Parked at the yard with the clock held. Let it run.
   session.toggleOrbit();
   const open = (s = session.snapshot()) => new Harbour(s.jd - s.state.elapsed / SECONDS_PER_DAY, s).update(s);
@@ -142,5 +143,76 @@ describe('the harbour of the deck', () => {
     }
     const run = harbour.sightings.find((ship) => ship.between && ship.kind !== 'escort')!;
     expect(harbour.solarTrack(run)!.points).toHaveLength(73);
+  });
+});
+
+describe('who keeps the peace, and where', () => {
+  const forces: Record<string, Force> = { police: 'police', pirate: 'pirate' };
+
+  // In 2000 Jupiter and Saturn lay on one side of the Sun. By 2027 they lie
+  // far apart, and a straight run between them would cut through the belt.
+  it.each([J2000, J2000 + 9860])(
+    'keeps every cutter and raider inside the zones that allow her, from JD %d',
+    (epoch) => {
+      const { open } = deck(epoch);
+      const harbour = open();
+      const met = new Set<string>();
+      // A step that shares no rhythm with a day, so every stage of a call comes up.
+      for (let time = 0; time < 730 * SECONDS_PER_DAY; time += 5.37 * SECONDS_PER_DAY) {
+        for (const seen of harbour.schedule.sightings(time)) {
+          const force = forces[seen.kind];
+          if (!force) continue;
+          const centre = harbour.world.centre(seen.host, time);
+          const au = Math.hypot(...seen.offset.map((x, i) => x + centre[i])) / AU_KM;
+          expect(Number.isFinite(au), seen.name).toBe(true);
+          const zone = zoneAt(au);
+          expect(zones[zone].forces, seen.name + ' in ' + zone + ' at ' + au.toFixed(2) + ' AU').toContain(force);
+          // No raider ever comes inside the belt, or leaves the world she prowls.
+          if (force === 'pirate') {
+            expect(au, seen.name).toBeGreaterThan(zones.frontier.reach);
+            expect(seen.between, seen.name).toBeUndefined();
+          }
+          met.add(seen.kind + '/' + zone);
+        }
+      }
+      expect([...met].sort()).toEqual(['pirate/reaches', 'police/core', 'police/reaches']);
+    },
+  );
+
+  it('musters police at the inner worlds, raiders at the giants and the Jung in the deep', () => {
+    const harbour = deck().open();
+    const state = (id: string) => standing(harbour.muster(id));
+    for (const id of ['earth', 'moon', 'mars', 'venus']) {
+      expect(harbour.muster(id).pirate, id).toBeUndefined();
+      expect(harbour.muster(id).hostile, id).toBeUndefined();
+      expect(state(id), id).toBe('secure');
+    }
+    expect(harbour.muster('earth')).toEqual({ police: 5 });
+    expect(harbour.muster('jupiter')).toEqual({ police: 1, pirate: 2 });
+    expect(state('jupiter')).toBe('contested');
+    expect(harbour.muster('saturn')).toEqual({ pirate: 3 });
+    expect(state('saturn')).toBe('lawless');
+    expect(state('mercury')).toBe('unwatched');
+    // The battle line and its platform off Neptune, the pickets at Uranus.
+    expect(harbour.muster('neptune')).toEqual({ hostile: 13 });
+    expect(harbour.muster('uranus')).toEqual({ hostile: 4 });
+    expect(state('neptune')).toBe('hostile');
+  });
+
+  it('says a raider prowls and lies up, where a cutter patrols and berths', () => {
+    const harbour = deck().open();
+    const said = { police: new Set<string>(), pirate: new Set<string>() };
+    for (let time = 0; time < 12 * SECONDS_PER_DAY; time += 1700)
+      for (const seen of harbour.schedule.sightings(time))
+        if (seen.kind === 'police' || seen.kind === 'pirate') said[seen.kind].add(seen.label.split(' · ')[0]);
+    expect(said.pirate).toContain('Prowling');
+    expect(said.pirate).toContain('Lying up');
+    expect(said.pirate).not.toContain('Patrol');
+    expect(said.pirate).not.toContain('Berthed');
+    expect(said.police).toContain('Patrol');
+    expect(said.police).toContain('Berthed');
+    // A raider lies up only at a haven, never at a station of the port.
+    for (const seen of harbour.schedule.sightings(3 * SECONDS_PER_DAY))
+      if (seen.kind === 'pirate' && seen.place) expect(seen.place).toMatch(/^haven\//);
   });
 });

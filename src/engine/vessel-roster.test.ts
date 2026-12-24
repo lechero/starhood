@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { capitals } from './capitals';
+import { capitals, fleetFor } from './capitals';
 import { aurora, berthsFor, charted, commandable, particulars, readiness, rosterFor, stationKeys } from './vessel-roster';
 
 const roster = rosterFor('earth');
-const named = (name: string) => roster.find((vessel) => vessel.name === name)!;
+// The Jung line lies off Neptune and its pickets off Uranus. A hostile hull is
+// on the roster of the world she circles, and on no roster of Earth's.
+const line = rosterFor('neptune');
+const pickets = rosterFor('uranus');
+const afloat = [...roster, ...line.slice(1), ...pickets.slice(1)];
+const named = (name: string) => afloat.find((vessel) => vessel.name === name)!;
 const open = (name: string) =>
   readiness(named(name))
     .filter((station) => station.ready)
@@ -11,10 +16,27 @@ const open = (name: string) =>
 
 describe('vessel roster', () => {
   it('lists the flagship first, then every hull at the host', () => {
-    expect(roster[0]).toBe(aurora);
-    expect(roster.slice(1).map((vessel) => vessel.id)).toEqual(capitals.map((ship) => ship.hull));
+    const hosts = { earth: roster, neptune: line, uranus: pickets };
+    for (const [host, listed] of Object.entries(hosts)) {
+      expect(listed[0]).toBe(aurora);
+      expect(listed.length).toBeGreaterThan(1);
+      expect(listed.slice(1).map((vessel) => vessel.id)).toEqual(fleetFor(host).map((ship) => ship.hull));
+    }
     expect(rosterFor('mars')).toEqual([aurora]);
-    expect(new Set(roster.map((vessel) => vessel.id)).size).toBe(roster.length);
+    // Every hull in `capitals` is on the roster of one world, and of one only.
+    const listed = afloat.slice(1).map((vessel) => vessel.id);
+    expect(listed.toSorted()).toEqual(capitals.map((ship) => ship.hull).toSorted());
+    expect(new Set(afloat.map((vessel) => vessel.id)).size).toBe(afloat.length);
+  });
+
+  it('keeps every hostile hull away from Earth, out at Neptune and Uranus', () => {
+    expect(roster.filter((vessel) => vessel.authority === 'hostile')).toEqual([]);
+    const jung = capitals.filter((ship) => ship.faction === 'Jung');
+    expect(jung.length).toBeGreaterThan(0);
+    for (const ship of jung) expect(['neptune', 'uranus'], ship.name).toContain(ship.id);
+    const hostile = line.filter((vessel) => vessel.authority === 'hostile');
+    expect(hostile.length).toBeGreaterThan(0);
+    expect(hostile.map((vessel) => vessel.name)).toContain('Ton-Emora');
   });
 
   it('puts EDF and Alliance hulls under the flag and leaves the rest alone', () => {
@@ -22,6 +44,7 @@ describe('vessel roster', () => {
     expect(under).toEqual(['Vigil', 'Wayfarer', 'Defender', 'Intrepid', 'FTL scout', 'Aurora EV-01']);
     expect(named('Avendahl').authority).toBe('allied');
     expect(named('Karuzara').authority).toBe('allied');
+    expect(line).toContain(named('Ton-Emora'));
     expect(named('Ton-Emora').authority).toBe('hostile');
     expect(commandable(aurora)).toBe(false);
   });
@@ -66,7 +89,7 @@ describe('vessel roster', () => {
     expect(card('Karuzara')['Flight deck']).toBe('Falcons');
     expect(card('Ton-Emora').Flag).toBe('Jung · Hostile');
     expect(card('Avendahl').Thrust).toBeUndefined();
-    for (const vessel of roster) expect(particulars(vessel).every(([, value]) => value.length > 0)).toBe(true);
+    for (const vessel of afloat) expect(particulars(vessel).every(([, value]) => value.length > 0)).toBe(true);
   });
 
   it('says why a station is closed', () => {
@@ -98,7 +121,7 @@ describe('vessel roster', () => {
     expect(at('Defender', 'flight')).toMatchObject({ ready: false, advice: 'She carries no craft of her own.' });
     expect(at('Defender', 'flight').turn).toBeUndefined();
     // An open station needs no advice, and the station it points to is open.
-    for (const vessel of roster)
+    for (const vessel of afloat)
       for (const station of readiness(vessel)) {
         if (station.ready) expect(station.advice).toBeUndefined();
         else expect(station.advice).toBeTruthy();
@@ -111,6 +134,10 @@ describe('vessel roster', () => {
     expect(chart('vigil')).toEqual({ kind: 'circle', from: 0, radius: 1.13, angle: -1.84 });
     expect(chart('aurora')).toBeUndefined();
     expect(charted('mars')('vigil')).toBeUndefined();
+    // A hull is charted round the world she circles, and round no other.
+    expect(charted('neptune')('ton-emora')).toEqual({ kind: 'circle', from: 0, radius: 1.71, angle: -0.71 });
+    expect(chart('ton-emora')).toBeUndefined();
+    expect(charted('neptune')('vigil')).toBeUndefined();
   });
 
   it('charts the eight stations of the ring, an eighth of a turn apart', () => {

@@ -78,7 +78,7 @@ import { battleOverlay, drawRanges, drawSpectator, sceneProjector } from './vess
 import type { TrackLayers } from './battle-tracks';
 import { FleetPlot } from './fleet-plot';
 import { AdmiralMap } from './admiral-map';
-import { admiralPicker, pickModel } from './admiral-pick';
+import { admiralPicker, pickModel, pickShip } from './admiral-pick';
 import {
   ADMIRAL_FORMATION,
   ADMIRAL_SECTOR,
@@ -112,12 +112,10 @@ import { fleetKey } from './capitals';
 import type { FleetObserver } from './fleet-observer';
 import { makeCapital } from './capital-model';
 import { drawLocal, localFrame, localHost, orbitScale } from './ship-local';
-import { ChartLayout } from './chart-layout';
-import { Outskirts } from './chart-outskirts';
 import { chartFlight, chartRuler, lensRange, lensAt, morphCharts, near } from './chart-glide';
 import { mixScale } from './map-scale';
 import { bearingDial, drawProximity, type ProximityMark } from './ship-navigation';
-import { ChartAnchor } from './chart-viewport';
+import { ChartAnchor, chartHull } from './chart-viewport';
 import { OrbitInput } from './camera';
 import { shipFreeView } from './ship-free-view';
 import { canPlotContact, mapHit, type MapHit } from './ship-rendezvous';
@@ -166,11 +164,13 @@ function blendCharts(local: ReturnType<typeof localFrame>, solar: ReturnType<typ
   const ship = { x: mix(local.ship.x, solar.ship.x), y: mix(local.ship.y, solar.ship.y) };
   const planets = solar.planets.map((p) => {
     const start = local.planets.find((q) => q.body === p.body && q.visible);
-    return { ...p, x: mix(start?.x ?? p.x, p.x), y: mix(start?.y ?? p.y, p.y), size: mix(start?.size ?? 0, p.size) };
+    const at = { x: mix(start?.x ?? p.x, p.x), y: mix(start?.y ?? p.y, p.y), size: mix(start?.size ?? 0, p.size) };
+    // A world that one of them leaves off its view goes as the other comes.
+    return { ...p, ...at, visible: p.visible || !!start };
   });
   for (const p of local.planets) {
     if (p.visible && !solar.planets.some((q) => q.body === p.body))
-      planets.push({ ...p, size: p.size * (1 - t), color: p.body.color, au: 0, ships: 0, fix: p });
+      planets.push({ ...p, size: p.size * (1 - t), color: p.body.color, au: 0, ships: 0 });
   }
   return { ship, planets, size: mix(local.size, solar.size) };
 }
@@ -285,11 +285,7 @@ export function shipView(
       })
     : undefined;
   const orders = map ? new FleetPlot(map, wake) : undefined;
-  // The worlds past the range of each chart, in the room around it.
-  const markerLayout = admiral
-    ? { fleet: new ChartLayout(), local: new ChartLayout(), solar: new ChartLayout() }
-    : undefined;
-  const outskirts = admiral ? { local: new Outskirts(), solar: new Outskirts() } : undefined;
+  const compassOffsets = new Map<string, { x: number; y: number }>();
   const zoomAnchor = new ChartAnchor();
   // The Admiral zooms in kilometres on every instrument. While one hands
   // over to the next both show the same range, at the pace it already had.
@@ -811,7 +807,7 @@ export function shipView(
   // are CSS pixels relative to the centre, just like the tap targets.
   function measureOverlays(
     within: HTMLElement = scope,
-    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-ops, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel',
+    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-ops, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick',
   ) {
     const box = within.getBoundingClientRect();
     const controls = frame.parentElement!.querySelectorAll(selector);
@@ -970,8 +966,10 @@ export function shipView(
     const x = event.clientX - box.left - box.width / 2,
       y = event.clientY - box.top - box.height / 2;
     // Prioritise visible tracks over orbital targets beneath them.
-    return mapHit(trackHits, x, y) ?? mapHit(hits, x, y);
+    return mapHit(trackHits, x, y) ?? pickShip(hits, x, y, picked);
   }
+  // The ship picked on the Admiral's charts, by her chart key.
+  let picked: string | undefined;
   const pickAdmiral = admiralPicker();
   function pickedId(event: MouseEvent, id?: string) {
     if ((id && id !== 'aurora') || !models.size) return id;
@@ -1020,7 +1018,8 @@ export function shipView(
       const id = pickedId(event, hit?.id);
       if (orders?.click(event, id, canvas.getBoundingClientRect())) return;
       const contact = pickAdmiral(event, id);
-      if (contact) select(contact.id, contact.close);
+      // Open space lets go of the ship picked before.
+      if (contact || picked) select(contact?.id ?? '', contact?.close);
       return;
     }
     if (!hit) return;
@@ -1250,6 +1249,8 @@ export function shipView(
         traffic?: ScopeTraffic;
         // The belt's fields and Aurora's craft among them, for the solar chart.
         prospects?: ProspectPicture;
+        // The rings where patrolled space ends and worse begins, and a mark on each world to be wary of.
+        security?: boolean;
         grid: boolean;
         stars: boolean;
         rendezvous: boolean;
@@ -1270,6 +1271,8 @@ export function shipView(
         course?: CourseFrame;
         vesselTarget?: CourseTarget;
         observer?: FleetObserver;
+        // The ship picked on the Admiral's charts, by her chart key.
+        picked?: string;
         escort?: string;
         battle?: BattleLayer;
         battleTag?: HTMLButtonElement;
@@ -1281,6 +1284,7 @@ export function shipView(
     ) {
       const { linear, orbits, labels, watch } = layers;
       controlBoxes = beaconBlock = undefined;
+      picked = layers.picked;
       const w = canvas.clientWidth,
         h = canvas.clientHeight;
       if (!w || !h) return false;
@@ -1591,6 +1595,8 @@ export function shipView(
         ? {
             name: observer?.ship.name ?? pinned?.name ?? layers.escort,
             hull: observer?.ship.hull,
+            admiral,
+            picked,
             hullSize,
             radius: held?.radius,
             anchor: zoomAnchor,
@@ -1598,12 +1604,8 @@ export function shipView(
             controls: blend > 0 ? chartOverlays() : [],
           }
         : undefined;
-      if (focus && outskirts && blend > 0) {
-        const boxes = focus.controls;
-        if (!observer && !pinned && !layers.escort) boxes.push(flagshipBadge(zoomAnchor.offset, hullSize));
-        for (const chart of [outskirts.local, outskirts.solar])
-          chart.begin(scope.clientWidth, scope.clientHeight, boxes, dt, reduced.matches);
-      }
+      if (admiral && focus && blend > 0 && !observer && !pinned && !layers.escort)
+        focus.controls.push(flagshipBadge(zoomAnchor.offset, chartHull(hullSize)));
       const engagement = battle && blend < 1 && next !== 'cinematic' ? battle : undefined;
       reportFormation(next === 'tactical' && formation.blend < 0.5);
       // The normalized shares preserve a logarithmic dolly even when a
@@ -1641,7 +1643,7 @@ export function shipView(
               layers.host,
               polar,
               orbitalScale,
-              focus && { ...focus, outskirts: outskirts?.local, layout: markerLayout?.local },
+              focus,
             )
           : null;
       const inspect = next === 'navigation' && !motion.moving && local && layers.surface && !exitSurface ? local : null;
@@ -1732,7 +1734,7 @@ export function shipView(
               dial.angle,
               layers.belt,
               polar,
-              focus && { ...focus, outskirts: outskirts?.solar, layout: markerLayout?.solar },
+              focus,
             )
           : null;
       if (focus && local && solar) morphCharts(local, solar, systemMix);
@@ -2018,7 +2020,9 @@ export function shipView(
       // the metre-scale tracks and battle, so its transform must stay exact.
       const flagship = locked && !observer && !escort && !pinned && !spectator && !freeView && !detail;
       const pixels = (236 * ship.scale.x * focal) / (framing?.depth ?? r);
-      const magnification = flagship ? hullMagnification(pixels, hullSize) : 1;
+      // The charts draw her smaller, for the ships about her.
+      const least = chartFrame ? mixScale(hullSize, chartFrame.size, blend * chartMix) : hullSize;
+      const magnification = flagship ? hullMagnification(pixels, least) : 1;
       const small = !watch && !layers.exercise && !layers.strike && (blend > 0.5 || flagship) && pixels < 108;
       const hull = aurora.chart(small && blend > 0.5, magnification, flagship);
       let animatingHull = false;
@@ -2304,7 +2308,7 @@ export function shipView(
       // before its docking arms can displace an entire side of the dial.
       if (compassStrength && proximity > 0.92 && station.mesh.visible) rim.push(yardBlock());
       const compass =
-        markerLayout && compassStrength > 0
+        compassStrength > 0
           ? fleetCompass(
               s,
               center,
@@ -2312,7 +2316,7 @@ export function shipView(
               scope.clientHeight,
               azimuth,
               polar,
-              markerLayout.fleet,
+              compassOffsets,
               rim,
               nearby,
               observer?.ship.hull,
@@ -2366,7 +2370,7 @@ export function shipView(
       } else if (ctx && (opacity > 0 || closeScope)) {
         if (closeScope) scope.style.opacity = '1';
         const overlays = chartOverlays();
-        if (chartFrame && focus && showFlag) overlays.push(flagshipBadge(pan, hullSize));
+        if (chartFrame && focus && showFlag) overlays.push(flagshipBadge(pan, chartFrame.size));
         if (battle && tag && !detail && !motion.moving) {
           const anchor = (!locked && chartFrame?.ship) || pan;
           const r = (chartFrame?.size ?? dial.shipSize) * 0.72 + 4;
@@ -2418,11 +2422,11 @@ export function shipView(
             compass.length ? rim : overlays,
             next === 'ship' || labels,
             compassStrength > 0
-              ? [...nearby, ...compass.map((p) => fleetCallout(p, compassFade))]
+              ? [...nearby, ...compass.map((p) => fleetCallout(p, compassFade, picked))]
               : tacticalInk && !observer ? closeContacts(s, aircraft?.root.name) : [],
             !!vectors,
             closeInk,
-            flagship && small ? hullSize * 0.56 : 0,
+            flagship && small ? least * 0.56 : 0,
             compass.length ? reserved : undefined,
           );
         }
@@ -2516,6 +2520,7 @@ export function shipView(
                 !unified || flightTracks,
                 working,
                 layers.prospects,
+                layers.security,
               ),
             )
             // A belt field is nothing to plot a course for. It stays pickable moored, under way and planning alike.
@@ -2634,7 +2639,7 @@ export function shipView(
           prepared = true;
         }
         const { sun } = star;
-        sun.visible = true;
+        sun.visible = solar.sunSize > 0;
         const about = locked ? solar : chartFrame;
         const at = solar.sun;
         sun.position
@@ -2741,8 +2746,6 @@ export function shipView(
         moving ||
         zoomControl.moving ||
         motion.moving ||
-        outskirts?.local.moving ||
-        outskirts?.solar.moving ||
         tacticalFade !== tacticalGoal ||
         navigationFade !== navigationGoal ||
         transferMix !== transferGoal ||

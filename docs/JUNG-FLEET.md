@@ -1,6 +1,8 @@
 # The Jung fleet
 
-Sixteen Jung ships and two Jung small craft stand in the Earth fleet beside the Jung fighter and the battle platform Ton-Emora. Open **/ship → Tactical** while Aurora is at Earth, tap a ship, then pick one from the fleet list. Each is also in the encyclopedia: the sixteen ships under **Ships**, the bomber and the comm drone under **Small craft**.
+Sixteen Jung ships, two Jung small craft, the Jung fighter and the battle platform Ton-Emora are built. Each is in the encyclopedia: the sixteen ships under **Ships**, the bomber and the comm drone under **Small craft**.
+
+**No Jung hull lies at Earth.** The battle line, its train and Ton-Emora stand off Neptune, the system’s outermost port. The frigate, the picket, the corvette and the gunboat keep a picket line at Uranus. To meet them, take Aurora out to either world, open **Tactical** and tap a contact. [The watch](AURORA-SYSTEMS.md#the-watch) says who holds the rest of the system. The anchorage and the picket line are set in [jung-fleet.ts](../src/engine/jung-fleet.ts).
 
 **Every hull on this page is Starhood’s own design.** Ryk Brown’s Frontiers Saga names some of these classes and draws almost none of them. The battleship is drawn: the author has published a painting and renders of his own model. That design is his artwork, so we did not copy it. Our battleship is a different ship.
 

@@ -54,6 +54,17 @@
   content:'';flex:none;width:6px;height:6px;border-radius:50%;
   background:var(--tone);box-shadow:0 0 10px var(--tone);
 }
+/* Her berth gives way first. The watch beside it is always read whole. */
+.vc-berth {min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.vc-watch {
+  --watch:#7dffcf;flex:none;display:flex;align-items:baseline;gap:6px;padding-left:8px;
+  border-left:1px solid #ffffff2e;color:var(--watch);white-space:nowrap;
+}
+.vc-watch[data-threat="1"] {--watch:#ffd277;}
+.vc-watch[data-threat="2"] {--watch:#ff9d6c;}
+.vc-watch[data-threat="3"] {--watch:#ff6f61;}
+.vc-watch em {font-style:normal;color:color-mix(in srgb,var(--watch) 45%,#dbe8f6);}
+.vc-watch em::before {content:'· ';}
 .vc-doing {margin-top:3px;color:#dbe8f6;font-size:12.5px;text-wrap:pretty;}
 .sd .vc-doing small {display:inline;margin-right:5px;color:#8fa6be;}
 .vc-doing[data-phase=waiting] {color:var(--amber);}
@@ -394,6 +405,7 @@
   .vc-aim:not([aria-pressed=true]) em {display:none;}
 }
 @media (max-width:420px) {
+  .vc-watch em {display:none;}
   .vc-readings > :nth-child(n+3) {display:none;}
   .sd .vc-stations button svg {display:none;}
 }

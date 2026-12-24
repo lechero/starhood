@@ -10,8 +10,10 @@ import { jungFighter, seiiki } from './canon-craft';
 import { orderedPosition } from './vessel-orders';
 import {
   isJungCraft,
+  jungAnchorage,
   jungCraft,
   jungFleet,
+  jungHost,
   jungMetres,
   jungShips,
   jungSmall,
@@ -54,6 +56,8 @@ export type OrbitalContact = Port | Capital;
 
 // These are showcase placements and approximate model spans in metres.
 // Capital ships have independent orbits. They never occupy a transfer slot.
+// `id` is the world a hull circles. Earth keeps her own fleet and her allies.
+// Every hostile hull lies in the deep system, far from the inner lanes.
 export const capitals: Capital[] = [
   {
     id: 'earth',
@@ -68,7 +72,7 @@ export const capitals: Capital[] = [
     phase: 2.55,
   },
   {
-    id: 'earth',
+    id: jungAnchorage,
     hull: 'ton-emora',
     name: 'Ton-Emora',
     faction: 'Jung',
@@ -191,7 +195,7 @@ export const capitals: Capital[] = [
   // The Jung line. These hulls are Starhood's own designs: see jung-fleet.ts.
   ...jungShips.map((hull): Capital => {
     const { name, kind, role, color, orbit, phase } = jungFleet[hull];
-    return { id: 'earth', hull, name, faction: 'Jung', kind, role, color, span: jungMetres[hull], orbit, phase };
+    return { id: jungHost(hull), hull, name, faction: 'Jung', kind, role, color, span: jungMetres[hull], orbit, phase };
   }),
 ];
 // Display the embarked aircraft separately. They do not occupy orbital slots.

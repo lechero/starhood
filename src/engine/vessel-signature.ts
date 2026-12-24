@@ -16,7 +16,7 @@ import {
   type Source,
 } from '../lib/vessel/signature';
 import { fleetPositions } from './capitals';
-import { commandable, rosterFor, type Authority, type Vessel } from './vessel-roster';
+import { commandable, vesselOf, type Authority, type Vessel } from './vessel-roster';
 
 type Sky = Parameters<typeof fleetPositions>[0];
 type Ring = Parameters<typeof fleetPositions>[1];
@@ -38,16 +38,16 @@ export type Side = 'ours' | 'theirs';
 export type Sighted = Emitter & { vessel: Vessel; side: Side; ordered: boolean; cool: number };
 export type Held = ReturnType<typeof track>;
 
-// Every hull that circles this world, as a sensor sees her. The flagship has
+// Every hull that circles this world, as a sensor sees her: the ones that lie
+// here, and Aurora's escort when she has followed her out. The flagship has
 // her own instruments and is left out.
 export function emitters(s: Sky, ring: Ring): Sighted[] {
   const book = openFleetBook();
   const { elapsed } = s.state;
   const epoch = s.jd === undefined ? undefined : s.jd - elapsed / SECONDS_PER_DAY;
-  const places = new Map(fleetPositions(s, ring).map((p) => [p.ship.hull as string, p.offset]));
-  return rosterFor(ring.host.id).flatMap((vessel) => {
-    const at = places.get(vessel.id);
-    if (!at) return [];
+  return fleetPositions(s, ring).flatMap(({ ship, offset: at }) => {
+    const vessel = vesselOf(ship.hull);
+    if (!vessel) return [];
     const { drive } = vessel;
     const burns = drive
       ? book.burnsOf(vessel.id, epoch).map((burn) => ({ at: burn.at, seconds: burnSeconds(burn.deltaV, drive.g) }))

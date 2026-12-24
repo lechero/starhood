@@ -9,6 +9,7 @@ import { localField } from '~/engine/battle-field';
 import { ADMIRAL_FORMATION, chartCloseup, type SmartFit } from '~/engine/admiral-zoom';
 import { AdmiralDock, type AdmiralSheet } from './AdmiralDock';
 import { AdmiralRuler } from './AdmiralRuler';
+import { ShipCard } from './ShipCard';
 import { away, onDeck, podKg, durationOf, type Freight, type TradeRoute } from '~/lib/flight/ship-freight';
 import type { HaulOrder } from '~/lib/flight/ship-hauls';
 import {
@@ -50,6 +51,7 @@ import { berthNames, enclosed, type Berth } from '~/lib/flight/ship-docking';
 import { facilityKey, facilitiesFor } from '~/engine/facilities';
 import { localHost } from '~/engine/ship-local';
 import { fleetObserver } from '~/engine/fleet-observer';
+import { harbour } from '~/engine/harbour';
 import { parking } from '~/engine/aurora/airframes';
 import { inferredLength } from '~/engine/canon-fleet';
 import {
@@ -150,6 +152,7 @@ import { SpeedView } from './SpeedView';
 import { VesselInstruments, VelocityPanel } from './VesselInstruments';
 import { VesselCommand, type DeckOrder, type VesselDeck } from './VesselCommand';
 import type { ChartAim } from '~/lib/vessel/draft';
+import { encounters, watchAt } from '~/lib/vessel/security';
 import type { StationKey } from '~/engine/vessel-roster';
 import { duration, FlightTime, RateSelect } from './FlightTime';
 import { SmartTransit } from './SmartTransit';
@@ -290,6 +293,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const status = snapshot();
     return ship && status && fleetObserver(status, ship);
   });
+  // The ship picked on the Admiral's chart. Picking her leaves the chart where
+  // it is; her card offers to fly to her or to follow her.
+  const [pickedShip, setPickedShip] = createSignal<Capital>();
+  function letGo() {
+    setPickedShip(undefined);
+    wake();
+  }
   function aimAtContact(close: boolean) {
     if (!props.admiral) return camera('ship');
     setVesselTarget(undefined);
@@ -300,6 +310,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     wake();
   }
   function followFleet(ship: Capital, close = false) {
+    setPickedShip(undefined);
     if (sheet() === 'course') setSheet(undefined);
     const live =
       props.admiral &&
@@ -491,6 +502,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     !consoleClock() &&
     !preview();
   const liveDeck = () => !props.unified || !!props.admiral;
+  const picked = createMemo(() => {
+    const ship = pickedShip();
+    const status = snapshot();
+    if (!props.admiral || !ship || !status || engaged() || followingShip()?.hull === ship.hull) return;
+    return fleetObserver(status, ship);
+  });
   const [flights, setFlights] = createSignal(initialFlights());
   const currentOrbit = createMemo(() => {
     const status = snapshot();
@@ -1723,6 +1740,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         orbitTrack: currentOrbit(),
         mapInset: showInset() ? mapInset : undefined,
         observer: observer(),
+        picked: picked() && fleetKey(picked()!.ship),
         escort: escort(),
         battleTag,
         tacticalInk: tacticalInk(),
@@ -1764,6 +1782,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           current.voyage.elapsed,
           current.voyage.position,
         ),
+        security: true,
       });
     // After the frame is drawn, so the camera this asks for is the one the
     // next frame is given.
@@ -1879,13 +1898,17 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     wake();
   }
   function pickContact(id: string, close = !props.admiral) {
+    if (!id.startsWith('fleet/')) letGo();
+    if (!id) return;
     const field = fieldOf(id);
     if (field !== undefined) return openIndustry('Prospecting', field);
     if (id === 'flagship' || (!props.admiral && id === 'aurora' && observer())) return flagship(close);
-    // A docked ship is often in planning state even with Course closed.
-    // In Fleet and Orbit a tap follows the hull unless plotting explicitly.
-    const follow = props.admiral && id.startsWith('fleet/') && !expandedCourse() && !inspecting() && !routeLens();
-    if (!follow && props.unified && planning() && s().offers.some((offer) => offer.to === id)) return plotTo(id);
+    // While a course is being plotted, a ship or a station picked on the
+    // chart is the destination, as a world picked there is. At a berth the
+    // Admiral is always planning, so there a ship is only picked, and her
+    // card offers the flight, unless the course itself is open.
+    const plots = !props.admiral || !id.startsWith('fleet/') || sheet() === 'course';
+    if (props.unified && plots && planning() && s().offers.some((offer) => offer.to === id)) return plotTo(id);
     if (liveDeck() && id.startsWith('craft/')) {
       if (!props.admiral) return followCraft(id.slice(6));
       if (encounter.enabled()) {
@@ -1923,6 +1946,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     }
     if (id.startsWith('fleet/')) {
       const ship = capitals.find((c) => fleetKey(c) === id);
+      if (ship && props.admiral && !close && !engaged()) {
+        setPickedShip(ship);
+        return wake();
+      }
       if (ship && props.unified) return followFleet(ship, close);
       if (ship) inspect(ship);
       return;
@@ -2407,7 +2434,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         else toggleFocus();
       }
       if (event.key === 'Escape') {
-        if (focused()) toggleFocus();
+        if (picked()) letGo();
+        else if (focused()) toggleFocus();
         else if (menuOpen()) setMenuOpen(false);
         else if (open()) setOpen(false);
         else if (panel()) {
@@ -2767,6 +2795,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   // A right-click on the fleet chart, for the command column to turn into an
   // order. A battle and the local wing keep the right button for their moves.
   let hearAim: ((aim: ChartAim) => void) | undefined;
+  // A ship on the chart for Aurora to fly to. Her Helm quotes the flight.
+  let hearCourse: ((to: string) => void) | undefined;
   function aimOnChart(aim: ChartAim) {
     if (!hearAim || !navigating() || engaged() || showOrders() || focused() || preview()) return false;
     hearAim(aim);
@@ -2795,7 +2825,22 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setPreview(false);
     refresh();
   }
+  // What Aurora should be ready for where she lies. The zone is read from her
+  // distance from the Sun, and the standing from who works the world she circles.
+  const watch = createMemo(
+    () => {
+      const now = snapshot();
+      if (!now) return;
+      const host = now.orbit?.host;
+      return watchAt(
+        Math.hypot(...now.state.position) / AU_KM,
+        host && { name: host.name, muster: harbour(now).muster(host.id) },
+      );
+    },
+    { equals: (a, b) => a?.title === b?.title && a?.detail === b?.detail && a?.threat === b?.threat },
+  );
   const command: VesselDeck = {
+    watch,
     passage: {
       quote(to) {
         const quote = session.quotePassage(to);
@@ -2805,6 +2850,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       fly: flyTo,
     },
     onAim: (hear) => (hearAim = hear),
+    onCourse: (hear) => (hearCourse = hear),
     armAim: (on) => view?.armAim(on),
     repaint: wake,
     status: s,
@@ -3130,6 +3176,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           admiral={props.admiral}
           panning={panning()}
           chart={overhead()}
+          encounter={encounters[watch()?.zone ?? 'core'].title}
           close={toggleBattle}
         />
         <Show when={topMap()}>
@@ -3751,6 +3798,18 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             onSection={hasDock() ? changeSheet : undefined}
             onSignals={(count, any) => setUnreadSignals({ count, any })}
           />
+          <Show when={hasDock() && !focused() && !sheet() && !panel() && !preview() && picked()}>
+            {(contact) => (
+              <ShipCard
+                contact={contact()}
+                from={s().state.position}
+                passage={s().passage?.to === fleetKey(contact().ship) ? (s().passage!.state === 'keeping' ? 'keeping' : 'flying') : undefined}
+                navigate={() => hearCourse?.(fleetKey(contact().ship))}
+                follow={() => followFleet(contact().ship)}
+                close={letGo}
+              />
+            )}
+          </Show>
           <Show when={hasDock() && !focused()}>
             <AdmiralDock
               transit={canTransit() && !docked() ? enterTransit : undefined}

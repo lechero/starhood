@@ -27,7 +27,7 @@
 .sd[data-vessel][data-battle] > :is(.sd-id,.sd-nav,.sd-open,.sd-console,.sd-radii) {display:none}
 .sd[data-vessel][data-battle][data-focus] :is(.vb,.sd-zoom:has(.sd-ruler)) {display:none}
 .sd[data-vessel][data-battle] .sd-zoom:has(.sd-ruler) {
-  bottom:var(--hud-bottom,var(--pad));left:50%;right:auto;translate:none;transform:translateX(-50%);
+  bottom:var(--hud-bottom,var(--pad));left:50%;right:auto;translate:-50% 0;
   min-width:0;width:var(--battle-width);flex-flow:row nowrap;padding:4px;
 }
 .sd[data-battle] .sd-zoom .sd-perspectives {position:static;width:auto;flex:1;min-width:0;padding:0;border:0}
@@ -103,7 +103,9 @@
 .vb-objective :is(b,svg) {color:#81efc5}
 .vb-objective i {width:65px;height:5px;border-radius:2px;background:#a0cee53b}
 .vb-objective em {display:block;background:#7decc2;height:100%;border-radius:inherit}
-.vb-objective span {color:#ff9484;font:550 12px var(--font-mono)}
+.vb-objective span {color:#ff9484;font:550 12px var(--font-mono);white-space:nowrap}
+/* What the call to battle stations is: an exercise in patrolled space, a raid beyond it. */
+.vb-objective small {margin-right:8px;color:#c6d6e6;font:inherit;font-weight:450}
 .vb-event {top:calc(var(--battle-top) + 51px);font:500 12px var(--font-mono);color:#d7e5f4;text-shadow:0 1px 5px #000}
 .vb-event span {color:#81efc5;float:right}
 .vb-desk {bottom:var(--battle-bottom)}
@@ -154,6 +156,7 @@
   .vb-readout {font-size:12px;gap:12px}
 }
 @media (max-width:950px) {
+  .vb-objective small {display:none}
   .sd[data-vessel][data-battle]:not([data-focus]) .sd-modes {right:var(--right)}
   .sd[data-battle] {--battle-top:calc(var(--hud-top) + 44px)}
 }

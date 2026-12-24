@@ -45,7 +45,9 @@ export function rangeScale(ctx: CanvasRenderingContext2D, frame: ReturnType<type
     ...frame.fleet.map((p) => ({ x: p.x, y: p.y, w: p.size * 1.2, h: p.size * 1.2 })),
     ...frame.facilities.map((site) => ({ ...project(site.offset), w: 26, h: 26 })),
     ...frame.planets.filter((p) => p.visible).map((p) => ({ x: p.x, y: p.y, w: p.size * 2, h: p.size * 2 })),
-    { ...frame.ship, w: frame.size * 1.4, h: frame.size * 1.4 },
+    ...frame.edges.map((p) => ({ x: p.x, y: p.y, w: 26, h: 26 })),
+    // Her name goes beside her.
+    { ...frame.ship, w: frame.size * 1.4 + 240, h: frame.size * 1.4 },
   ];
   // A figure keeps to the part of the chart that is clear to read.
   const { clear } = frame;
@@ -108,8 +110,10 @@ export function rangeScale(ctx: CanvasRenderingContext2D, frame: ReturnType<type
 // plane the fleet circles in. Returns the reading it drew.
 export function rangeProbe(ctx: CanvasRenderingContext2D, frame: ReturnType<typeof localFrame>, pointer: Point) {
   const { offset, fix } = frame;
-  const near = (p: Point, reach: number) => Math.hypot(p.x - pointer.x, p.y - pointer.y) < reach;
-  const hull = frame.fleet.find((p) => near(p, p.size * 0.6));
+  const from = (p: Point) => Math.hypot(p.x - pointer.x, p.y - pointer.y);
+  const near = (p: Point, reach: number) => from(p) < reach;
+  // Where hulls cross, the one the pointer is most squarely on.
+  const [hull] = frame.fleet.filter((p) => near(p, p.size * 0.6)).sort((a, b) => from(a) - from(b));
   const port = hull
     ? undefined
     : frame.facilities.map((site) => ({ ...frame.project(site.offset), site })).find((p) => near(p, 12));
@@ -119,7 +123,9 @@ export function rangeProbe(ctx: CanvasRenderingContext2D, frame: ReturnType<type
   // On her own marker there is nothing to measure.
   if (Math.hypot(to.x - frame.ship.x, to.y - frame.ship.y) < frame.size * 0.7) return;
   const km = norm(subtract(place, offset));
-  const text = admiralRange(km) + '  ' + bearing(offset, place);
+  const target = hull?.ship.name ?? port?.site.port.name;
+  // A crowded chart cannot name every hull. The one pointed at is.
+  const text = (target ? target + '  ' : '') + admiralRange(km) + '  ' + bearing(offset, place);
   const width = ctx.canvas.clientWidth,
     height = ctx.canvas.clientHeight;
   const { centre } = frame.view;
@@ -155,7 +161,7 @@ export function rangeProbe(ctx: CanvasRenderingContext2D, frame: ReturnType<type
   ctx.fillStyle = '#f3fbff';
   ctx.fillText(text, x, y + 0.5);
   ctx.restore();
-  return { km, text, target: hull ? hull.ship.name : port?.site.port.name };
+  return { km, text, target };
 }
 
 // Sample the ship's actual range circles through the same projection as

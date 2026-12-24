@@ -2,7 +2,7 @@ import { subtract } from '../lib/flight/propagator';
 import { admiralRange } from './admiral-zoom';
 import { ramp } from './aurora/flight-physics';
 import { fleetKey, fleetPositions } from './capitals';
-import type { ChartLayout } from './chart-layout';
+import { SHOWN } from './chart-viewport';
 import type { localFrame } from './ship-local';
 import { bearingDial, type ProximityMark } from './ship-navigation';
 import type { DeckStatus } from './ship-ports';
@@ -22,7 +22,7 @@ export function fleetCompass(
   height: number,
   angle: number,
   polar: number,
-  layout: ChartLayout,
+  offsets: Map<string, Point>,
   controls: Omit<MapHit, 'id'>[],
   nearby: ProximityMark[],
   followed?: string,
@@ -50,7 +50,6 @@ export function fleetCompass(
       };
       return {
         ...point,
-        point,
         fix,
         km,
         ship,
@@ -65,24 +64,42 @@ export function fleetCompass(
     { x: 0, y: 0, r: dial.radius * 0.75 },
     ...nearby.map((p) => ({ x: p.x, y: p.y, r: p.station ? dial.radius * 0.32 : 12 })),
   ];
-  const hidden = layout.arrange(
-    marks,
-    fixed,
-    controls,
-    { x: 0, y: 0 },
-    {
-      left: 5 - width / 2,
-      right: width / 2 - 5,
-      top: 5 - height / 2,
-      bottom: height / 2 - 5,
-    },
-  );
-  return marks.filter((p) => !hidden.has(p.key));
+  // Only the callouts on the close-range dial can move. Keep the true
+  // orbital fixes untouched and remember each displacement through a turn.
+  return marks.filter((mark) => {
+    const { x, y, r, key } = mark;
+    const free = (px: number, py: number) =>
+      Math.abs(px) + r <= width / 2 - 5 &&
+      Math.abs(py) + r <= height / 2 - 5 &&
+      !controls.some((b) => Math.abs(px - b.x) < b.w / 2 + r && Math.abs(py - b.y) < b.h / 2 + r) &&
+      !fixed.some((p) => (px - p.x) ** 2 + (py - p.y) ** 2 < (p.r + r) ** 2);
+    const place = (dx: number, dy: number) => {
+      if (!free(x + dx, y + dy)) return false;
+      mark.x = x + dx;
+      mark.y = y + dy;
+      offsets.set(key, { x: dx, y: dy });
+      fixed.push(mark);
+      return true;
+    };
+    const last = offsets.get(key);
+    if (last && (place(last.x * 0.85, last.y * 0.85) || place(last.x, last.y))) return true;
+    if (place(0, 0)) return true;
+    // Search outwards from the bearing, nearest clear spot first.
+    for (let ring = 1; ring <= 28; ring++) {
+      const d = ring * r * 0.5;
+      for (let i = 0; i < ring * 8; i++) {
+        const a = (i * Math.PI) / (4 * ring);
+        if (place(d * Math.cos(a), d * Math.sin(a))) return true;
+      }
+    }
+    offsets.delete(key);
+    return false;
+  });
 }
 
 type Contact = ReturnType<typeof fleetCompass>[number];
 
-export function fleetCallout(p: Contact, opacity = 1): ProximityMark {
+export function fleetCallout(p: Contact, opacity = 1, picked?: string): ProximityMark {
   return {
     id: fleetKey(p.ship),
     x: p.x,
@@ -90,14 +107,21 @@ export function fleetCallout(p: Contact, opacity = 1): ProximityMark {
     name: p.ship.name,
     station: false,
     distance: admiralRange(p.km),
-    orbital: { opacity, size: p.size, color: '#' + p.ship.color.toString(16).padStart(6, '0'), fix: p.fix },
+    orbital: {
+      opacity,
+      picked: picked === fleetKey(p.ship),
+      size: p.size,
+      color: '#' + p.ship.color.toString(16).padStart(6, '0'),
+      fix: p.fix,
+    },
   };
 }
 
 export type MarkerFrame = {
   ship: Point;
   resolved: boolean;
-  fleet: (Point & Pick<Local['fleet'][number], 'ship' | 'size' | 'behind' | 'bearing'>)[];
+  view?: Local['view'];
+  fleet: (Point & Pick<Local['fleet'][number], 'ship' | 'size' | 'behind' | 'bearing' | 'depth'>)[];
 };
 
 // Each hull owns just one mesh, including on an interrupted zoom. Move
@@ -113,18 +137,27 @@ export function fleetMarkers(contacts: Contact[], local: Local | null, strength:
       const x = p.x - local.ship.x,
         y = p.y - local.ship.y;
       if (at) {
-        const t = p.shown > 0.2 ? ramp(orbital, 0.06, 0.76) : 0;
+        const t = p.shown > SHOWN ? ramp(orbital, 0.06, 0.76) : 0;
         // Move this frame's pin and name with the model. The bearing fix stays put.
         at.x += (x - at.x) * t;
         at.y += (y - at.y) * t;
         const size = at.size * strength + p.size * orbital * local.resolve;
-        fleet.push({ ...at, size, behind: p.behind * t });
+        fleet.push({ ...at, size, behind: p.behind * t, depth: p.depth });
         onRim.delete(p.ship.hull);
-      } else if (reveal > 0 && p.size > 0) {
-        fleet.push({ x, y, ship: p.ship, bearing: p.bearing, behind: p.behind, size: p.size * reveal * local.resolve });
+      } else if (reveal > 0) {
+        // Keep even fully occluded hulls in Orbit's depth ordering.
+        fleet.push({
+          x,
+          y,
+          ship: p.ship,
+          bearing: p.bearing,
+          behind: p.behind,
+          depth: p.depth,
+          size: p.size * reveal * local.resolve,
+        });
       }
     }
   }
-  for (const p of onRim.values()) fleet.push({ ...p, size: p.size * strength, behind: 0 });
-  return { ship: { x: 0, y: 0 }, fleet, resolved: fleet.length > 0 };
+  for (const p of onRim.values()) fleet.push({ ...p, size: p.size * strength, behind: 0, depth: 0 });
+  return { ship: { x: 0, y: 0 }, view: local?.view, fleet, resolved: fleet.length > 0 };
 }
