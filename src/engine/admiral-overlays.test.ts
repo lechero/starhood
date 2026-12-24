@@ -9,8 +9,9 @@ import { subtract } from '../lib/flight/propagator';
 import { closeSensorLayers, showSensorLayer } from '../lib/vessel/sensor-layers';
 import { flagshipBadge, flagshipMark, fleetBearings, rangeProbe, rangeScale } from './admiral-mark';
 import { capitals, fleetKey, type Hull } from './capitals';
-import { ChartLayout, reserveTraffic } from './chart-layout';
-import { Outskirts } from './chart-outskirts';
+import { pickShip } from './admiral-pick';
+import { reserveTraffic } from './chart-layout';
+import { edgeMarks, Outskirts } from './chart-outskirts';
 import { fleetObserver } from './fleet-observer';
 import { Navigation } from './guidance';
 import { drawLocal, localFrame, orbitScale } from './ship-local';
@@ -322,7 +323,8 @@ it('reads range and bearing from the followed ship to a hull, a station or a poi
   const onHull = rangeProbe(ctx, frame, { x: contact.x + 3, y: contact.y - 2 })!;
   expect(onHull.target).toBe(contact.ship.name);
   expect(onHull.km).toBeCloseTo(contact.km, 6);
-  expect(onHull.text).toMatch(/^[\d,]+ km {2}\d{3}°$/);
+  expect(onHull.text).toMatch(/^\S.* {2}[\d,]+ km {2}\d{3}°$/);
+  expect(onHull.text.startsWith(contact.ship.name + '  ')).toBe(true);
   expect(labels.has(onHull.text)).toBe(true);
   const ports = frame.facilities.map((site) => ({ ...frame.project(site.offset), site }));
   const port = ports.find((p) => apart(p, own) > 80 && frame.fleet.every((hull) => apart(hull, p) > hull.size))!;
@@ -478,7 +480,7 @@ function overviewFocus(w: number, h: number) {
   ];
   const outskirts = new Outskirts();
   outskirts.begin(w, h, controls, 1 / 60, true);
-  return { controls, outskirts, layout: new ChartLayout(), hullSize };
+  return { controls, outskirts, admiral: true, hullSize };
 }
 
 function checkPlates(plates: ReturnType<typeof scope>['plates'], markers: { x: number; y: number; size: number }[]) {
@@ -494,7 +496,14 @@ function checkPlates(plates: ReturnType<typeof scope>['plates'], markers: { x: n
   }
 }
 
-it.each(overviewSizes)('separates Orbit hulls, labels and tap targets at %i × %i even edge-on', (w, h) => {
+// Click where a ship is until she is the one picked, as a hand would.
+function reach(hits: ReturnType<typeof drawLocal>, at: { x: number; y: number }, key: string) {
+  let picked: string | undefined;
+  for (let i = 0; i <= earthFleet.length && picked !== key; i++) picked = pickShip(hits, at.x, at.y, picked)?.id;
+  return picked;
+}
+
+it.each(overviewSizes)('keeps every Orbit hull on her true place and in reach of a click at %i × %i', (w, h) => {
   const status = flagship();
   const focus = overviewFocus(w, h);
   for (const polar of [0.4, 1.3, Math.PI / 2]) {
@@ -504,23 +513,99 @@ it.each(overviewSizes)('separates Orbit hulls, labels and tap targets at %i × %
     const hits = frame.view.paint(ctx, focus.controls, (blocked) =>
       drawLocal(ctx, frame, status, { ...options, tactical: 1, navigation: 1 }, blocked),
     );
-    const ships = frame.fleet.filter((p) => p.shown > 0.2);
-    expect(ships).toHaveLength(earthFleet.length);
-    for (const [i, a] of ships.entries()) {
-      expect(a.fix).toEqual(frame.project(a.offset));
-      const { x, y } = frame.view.screen(a);
-      expect(mapHit(hits, x, y)?.id).toBe(fleetKey(a.ship));
-      expect(Math.hypot(x, y)).toBeGreaterThan((a.size + frame.size) / 2);
-      for (const b of ships.slice(0, i))
-        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.58 * (a.size + b.size) + 3);
-      for (const b of focus.controls)
-        expect(Math.abs(x - b.x) > (a.size + b.w) / 2 || Math.abs(y - b.y) > (a.size + b.h) / 2).toBe(true);
-    }
-    checkPlates(plates, [...ships, { ...frame.ship, size: frame.size }]);
+    expect(frame.fleet).toHaveLength(earthFleet.length);
+    for (const p of frame.fleet) expect({ x: p.x, y: p.y }).toEqual(frame.project(p.offset));
+    // She is drawn there, marked at the edge, or named with the ship that covers her.
+    const drawn = frame.fleet.filter((p) => p.shown > 0.2);
+    const marked = frame.edges.flatMap((mark) => mark.ships);
+    expect(drawn.length + marked.length + frame.company.length).toBe(earthFleet.length);
+    expect(drawn.length).toBeGreaterThan(earthFleet.length * 0.6);
+    for (const p of drawn) expect(reach(hits, frame.view.screen(p), fleetKey(p.ship))).toBe(fleetKey(p.ship));
+    // Small enough to sit side by side on a crowded orbit.
+    expect(Math.max(...drawn.map((p) => p.size))).toBeLessThanOrEqual(24);
+    checkPlates(plates, [...drawn, { ...frame.ship, size: frame.size }]);
   }
 });
 
-it.each(overviewSizes)('offers a pickable fleet count in Sol without covering the inner worlds at %i × %i', (w, h) => {
+it.each(overviewSizes)('marks the ships off a close-up at the edge of the view at %i × %i', (w, h) => {
+  const status = flagship();
+  const scale = orbitScale(status, 'earth');
+  const focus = { ...overviewFocus(w, h), fade: { left: 0, top: 20, right: 0, bottom: 20 } };
+  let seen = 0;
+  for (const km of [3013, 9040])
+    for (const turn of [0.8, 2.6, 5]) {
+      const frame = localFrame(status, w, h, chartZoom(scale, km), turn, 'earth', 0.9, scale, focus);
+      const { ctx } = scope(w, h);
+      const hits = frame.view.paint(ctx, focus.controls, (blocked) =>
+        drawLocal(ctx, frame, status, { ...options, tactical: 1, navigation: 1 }, blocked),
+      );
+      const { clear } = frame;
+      const inside = (p: { x: number; y: number }) =>
+        Math.min(p.x - clear.left, clear.right - p.x, p.y - clear.top, clear.bottom - p.y);
+      const off = frame.fleet.filter((p) => p.off);
+      expect(frame.edges.flatMap((mark) => mark.ships.map((p) => p.ship.hull)).sort()).toEqual(
+        off.map((p) => p.ship.hull).sort(),
+      );
+      for (const mark of frame.edges) {
+        const at = frame.view.screen(mark);
+        expect(inside(at)).toBeCloseTo(11);
+        for (const b of focus.controls)
+          expect(Math.abs(at.x - b.x) > b.w / 2 + 10.9 || Math.abs(at.y - b.y) > b.h / 2 + 10.9).toBe(true);
+        for (const p of mark.ships) {
+          const place = frame.view.screen(frame.project(p.offset));
+          expect(inside(place)).toBeLessThan(0);
+          expect(reach(hits, at, fleetKey(p.ship))).toBe(fleetKey(p.ship));
+          // Nothing of hers is left where the view cuts her off.
+          expect(p.shown).toBeLessThanOrEqual(0.2);
+        }
+        const [first] = mark.ships;
+        const place = frame.view.screen(frame.project(first.offset));
+        expect(mark.bearing).toBeCloseTo(Math.atan2(place.y - at.y, place.x - at.x));
+        seen++;
+      }
+    }
+  expect(seen).toBeGreaterThan(6);
+});
+
+it('slides a covered edge mark along the edge, never into the view', () => {
+  const clear = { left: -400, right: 400, top: -300, bottom: 300 };
+  const ship = (x: number, y: number, km = 1) => ({ x, y, km });
+  const [free] = edgeMarks([ship(-900, 0)], clear, [], 10);
+  expect([free.x, free.y]).toEqual([-390, 0]);
+  expect(Math.abs(free.bearing)).toBeCloseTo(Math.PI);
+  // A card on that side leaves her the nearest open place beside it.
+  const card = { x: -330, y: -20, w: 140, h: 200 };
+  const [moved] = edgeMarks([ship(-900, 0)], clear, [card], 10);
+  expect([moved.x, moved.y]).toEqual([-390, 90]);
+  expect(moved.bearing).toBeCloseTo(Math.atan2(-90, -510));
+  // One that covers the corner sends her round it.
+  const corner = { x: -300, y: 200, w: 200, h: 240 };
+  const [round] = edgeMarks([ship(-900, 660)], clear, [corner], 10);
+  expect([round.x, round.y]).toEqual([-190, 290]);
+  // Ships that leave together share a mark, the nearest first.
+  const [shared, other] = edgeMarks([ship(900, 20, 9), ship(900, 0, 2), ship(0, -900, 4)], clear, [], 10);
+  expect(shared.ships.map((p) => p.km)).toEqual([2, 9]);
+  expect([other.x, other.y]).toEqual([0, -290]);
+  expect(edgeMarks([ship(900, 0)], clear, [{ x: 0, y: 0, w: 900, h: 700 }], 10)).toEqual([]);
+});
+
+it('rings the ship picked and draws the whole of her orbit', () => {
+  const status = flagship();
+  const focus = overviewFocus(1360, 608);
+  const strokes = (picked?: string) => {
+    const frame = localFrame(status, 1360, 608, 1, 0.8, 'earth', 0.9, undefined, { ...focus, picked });
+    const { ctx } = scope(1360, 608);
+    let points = 0;
+    ctx.lineTo = () => void points++;
+    frame.view.paint(ctx, focus.controls, (blocked) =>
+      drawLocal(ctx, frame, status, { ...options, tactical: 1, navigation: 1 }, blocked),
+    );
+    return points;
+  };
+  expect(strokes('fleet/defender')).toBeGreaterThan(strokes() + 40);
+});
+
+it.each(overviewSizes)('offers a pickable fleet count in Sol with every world on her orbit at %i × %i', (w, h) => {
   const status = flagship();
   const focus = overviewFocus(w, h);
   for (const polar of [0.4, 1.3, Math.PI / 2]) {
@@ -535,10 +620,12 @@ it.each(overviewSizes)('offers a pickable fleet count in Sol without covering th
     expect(labels.has('Earth orbit')).toBe(true);
     expect([...labels.keys()].some((s) => s.startsWith(earthFleet.length + ' ships'))).toBe(true);
     const worlds = [...frame.planets, { ...frame.sun, size: frame.sunSize }];
-    for (const [i, a] of worlds.entries()) {
-      expect(Math.hypot(a.x - frame.ship.x, a.y - frame.ship.y)).toBeGreaterThan(a.size + frame.size / 2);
-      for (const b of worlds.slice(0, i))
-        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.size + b.size + 5);
+    expect(frame.sun).toEqual({ x: 0, y: 0 });
+    for (const p of frame.planets) {
+      if (p.slack) continue;
+      const at = frame.project(status.bodies.find(({ body }) => body.id === p.body.id)!.position);
+      expect(p.x).toBeCloseTo(at.x);
+      expect(p.y).toBeCloseTo(at.y);
     }
     checkPlates(plates, [...worlds, { ...frame.ship, size: frame.size }]);
   }
@@ -599,7 +686,9 @@ it('compresses the outer system without changing distances inside 1 AU or moving
   for (const p of frame.planets) {
     const position = status.bodies.find((body) => body.body.id === p.body.id)!.position;
     expect(p.au).toBeCloseTo(norm(position) / AU_KM);
-    expect(p.fix).toEqual(frame.project(position));
+    if (p.slack) continue;
+    expect(p.x).toBeCloseTo(frame.project(position).x);
+    expect(p.y).toBeCloseTo(frame.project(position).y);
   }
 });
 

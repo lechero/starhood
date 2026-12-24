@@ -115,6 +115,8 @@ export interface VesselDeck {
   // Hear what the commander points at on the fleet chart, for the order of
   // the hull in hand. Called with nothing to stop listening.
   onAim?: (hear?: (aim: ChartAim) => void) => void;
+  // Hear which ship on the chart Aurora is to fly to, by its chart key.
+  onCourse?: (hear?: (to: string) => void) => void;
   // Let the next click on the fleet chart be such an aim.
   armAim?: (on: boolean) => void;
   // Draw the charts again without touching the flight.
@@ -278,6 +280,7 @@ export function VesselCommand(props: {
     const leave = () => endRun();
     const away = () => document.visibilityState === 'hidden' && endRun();
     props.deck.onAim?.(take);
+    props.deck.onCourse?.(send);
     window.addEventListener('keydown', key, true);
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', away);
@@ -286,6 +289,7 @@ export function VesselCommand(props: {
       closeSensorLayers();
       showDraft();
       props.deck.onAim?.();
+      props.deck.onCourse?.();
       props.deck.armAim?.(false);
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('pagehide', leave);

@@ -1,7 +1,7 @@
-import { crosses, pin, reserveTraffic } from './chart-layout';
+import { crosses, reserveTraffic } from './chart-layout';
 import { orbitalFleet } from './capitals';
 import type { DeckStatus } from './ship-ports';
-import { chartViewport, orbitRadius, type ChartFocus } from './chart-viewport';
+import { chartHull, chartViewport, orbitRadius, type ChartFocus } from './chart-viewport';
 import { labelSlots } from './label-slots';
 import { sol } from '../data/sol';
 import { AU_KM, TAU } from '../lib/astro/constants';
@@ -83,7 +83,7 @@ export function solarFrame(
   follow?: ChartFocus,
 ) {
   const view = chartViewport(follow);
-  const overview = !!follow?.layout;
+  const overview = !!follow?.admiral;
   const projection = overview ? overviewProjection : solarProjection;
   let radius = Math.max(40, Math.min(width, height) / 2 - 12);
   if (follow) {
@@ -93,7 +93,11 @@ export function solarFrame(
   // Give the four inner planets room to separate as Jupiter comes into
   // view. Pick targets below keep their touch padding at every scale.
   const iconScale = Math.max(overview ? 0.53 : 0, Math.min(1, ((beltRegion.outerAu * AU_KM) / reach) ** 0.7));
-  const size = follow?.hullSize ?? Math.min(38, Math.max(16, radius * 0.108 * (AU_KM / reach) ** 0.18));
+  const size = follow?.hullSize
+    ? overview
+      ? chartHull(follow.hullSize)
+      : follow.hullSize
+    : Math.min(38, Math.max(16, radius * 0.108 * (AU_KM / reach) ** 0.18));
   const margin = size * 0.6 + 4;
   const limitX = Math.max(1, width / 2 - margin);
   const limitY = Math.max(1, height / 2 - margin);
@@ -123,7 +127,6 @@ export function solarFrame(
       const site = {
         body,
         ...point,
-        fix: point,
         ships: overview ? orbitalFleet(body.id, s).length : 0,
         color: colors[body.id] ?? '#ffcd85',
         au: Math.hypot(...position) / AU_KM,
@@ -171,33 +174,6 @@ export function solarFrame(
   }
   const sunSize = Math.max(overview ? 9 : 6, Math.min(26, radius * 0.068) * iconScale);
   const sun = { x: 0, y: 0 };
-  if (follow?.layout) {
-    // At a mooring the ship and world share a pixel. Separate only the
-    // visual icons, leaving the course and physical measurements intact.
-    const marks = planets
-      .filter((p) => p.visible)
-      .sort((a, b) => b.ships - a.ships)
-      .map((p) => ({
-        key: p.body.id,
-        point: { x: p.x, y: p.y },
-        x: p.x,
-        y: p.y,
-        r: p.size + 8,
-        marker: p as Point,
-      }));
-    if (boundary(sun) <= 1) marks.unshift({ key: 'sun', point: { ...sun }, ...sun, r: sunSize + 5, marker: sun });
-    const omitted = follow.layout.arrange(marks, [{ ...ship, r: size * 0.67 + 5 }], follow.controls ?? [], centre, {
-      left: -width / 2,
-      right: width / 2,
-      top: -height / 2,
-      bottom: height / 2,
-    });
-    for (const p of planets) if (omitted.has(p.body.id)) p.visible = false;
-    for (const p of marks) {
-      p.marker.x = p.x;
-      p.marker.y = p.y;
-    }
-  }
   return {
     radius,
     reach,
@@ -330,7 +306,7 @@ function route(ctx: CanvasRenderingContext2D, frame: SolarFrame, s: ShipStatus) 
   return frame.project(end);
 }
 
-const solarSlots = labelSlots<[number, number, number]>();
+const solarSlots = labelSlots<[number, number, number, boolean]>();
 
 export function drawSolar(
   ctx: CanvasRenderingContext2D,
@@ -415,10 +391,6 @@ export function drawSolar(
     : undefined;
   ctx.restore();
   const target = s.target === 'moon' ? 'earth' : s.target;
-  if (frame.overview) {
-    if (onChart(origin)) pin(ctx, { x: 0, y: 0 }, origin, frame.sunSize, '#ffc477');
-    for (const p of worlds) if (!p.held) pin(ctx, p.fix, p, p.size, p.color);
-  }
   // The paths sit behind the Three.js meshes, even where an orbit crosses a planet.
   ctx.save();
   ctx.globalAlpha = 1;
@@ -441,6 +413,7 @@ export function drawSolar(
   const halfW = ctx.canvas.clientWidth / 2,
     halfH = ctx.canvas.clientHeight / 2;
   const firstLabel = blocked.length;
+  const discs = [...worlds, { ...origin, size: frame.sunSize }].map((p) => ({ x: p.x, y: p.y, w: 2 * p.size, h: 2 * p.size }));
   const hull = { ...ship, w: size, h: size * 0.7 };
   const place = solarSlots(ctx);
   const label = (p: Point, offset: number, name: string, color: string, detail = '', id = '') => {
@@ -464,8 +437,11 @@ export function drawSolar(
       [-side, 0],
     ];
     const choices = frame.overview ? [0, 16, 36, 60, 90] : [0];
-    const slots = choices.flatMap((step) => offsets.map(([x, y]): [number, number, number] => [x, y, step]));
-    return place(id || name, slots, ([dx, dy, step]) => {
+    // A name whose line would run over a world or the Sun is the last choice.
+    const slots = (frame.overview ? [true, false] : [false]).flatMap((clean) =>
+      choices.flatMap((step) => offsets.map(([x, y]): [number, number, number, boolean] => [x, y, step, clean])),
+    );
+    return place(id || name, slots, ([dx, dy, step, clean]) => {
       const x = p.x + dx * (offset + step + w / 2 + 5),
         y = p.y + dy * (offset + step + h / 2);
       if (
@@ -479,6 +455,7 @@ export function drawSolar(
       if (frame.overview) {
         if (p !== ship && !group && crosses(p, end, hull)) return false;
         if (blocked.some((b, i) => i >= firstLabel && crosses(p, end, b))) return false;
+        if (clean && discs.some((d) => (d.x !== p.x || d.y !== p.y) && crosses(p, end, d))) return false;
       }
       const rect = { x, y, w, h };
       blocked.push(rect);
