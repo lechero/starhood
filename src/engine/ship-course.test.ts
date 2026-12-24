@@ -64,6 +64,13 @@ for (const id of ['moon', 'mars']) {
       expect(close.station).toMatchObject(close.end);
       expect(f.ship).toMatchObject(f.fix);
       expect(Math.hypot(close.ship.x, close.ship.y)).toBeGreaterThan(close.station.r + close.ship.r);
+      // The Admiral's chart holds the ship and the worlds on their fixes instead.
+      for (const focus of ['Route', 'Aurora', 'Arrival'] as const)
+        for (const distance of [1, 0.25]) {
+          const exact = courseFrame(s, path, 650, 505, { ...eye, distance }, focus, true);
+          expect(exact.ship).toMatchObject(exact.fix);
+          for (const p of exact.planets) expect(p).toMatchObject(p.site.point);
+        }
       expect(close.pixels).toBeCloseTo(f.pixels * 4, 10);
       expect(close.fix.x).toBeCloseTo(-4 * f.end.x, 6);
       expect(close.fix.y).toBeCloseTo(-4 * f.end.y, 6);

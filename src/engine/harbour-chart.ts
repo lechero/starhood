@@ -2,13 +2,12 @@
 // left to fly, a short wake, and a name that says what she is doing.
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
-import { gate, stageNames, type CraftKind, type Sighting, type Stage } from '../lib/vessel/traffic';
+import { stageNames, type CraftKind, type Sighting, type Stage } from '../lib/vessel/traffic';
 import { kindInk, stageRank, type Harbour } from './harbour';
 
 type Point = { x: number; y: number };
 
-// What the orbital chart lends: its projection, its label plates and the
-// pixels each place's own marker takes.
+// What the orbital chart lends: its projection and its label plates.
 export interface HarbourTools {
   host: string;
   project(v: Vec3): Point;
@@ -16,7 +15,6 @@ export interface HarbourTools {
   path(points: Vec3[], color: string, weight?: number, dash?: number[]): void;
   // True when the name found room.
   label(p: Point, text: string, color: string, gap: number, key: string, tag: { text: string; color: string }): boolean;
-  marker(place: string): number;
   // The ring is drawn, with its stations. Otherwise only deep-space runs show.
   resolved: boolean;
   // Close enough to name every ship, the ones alongside too.
@@ -37,8 +35,6 @@ const stageInk: Record<Stage, string> = {
   working: '#ffe27a',
   berthed: '#8fa5ba',
 };
-// Pixels over which a call spreads out from a place's marker.
-const approachPixels = 18;
 // A wake is this long on any chart, however long the run.
 const wakePixels = 46;
 
@@ -137,7 +133,9 @@ interface Contact {
   deep: boolean;
 }
 
-// Where a chart of one world puts every ship it can see.
+// Where a chart of one world puts every ship it can see: where she is. A call
+// is fought out within a few km of the berth, so she stands on her station's
+// own mark there and her name says what she is doing.
 function contacts(harbour: Harbour, tools: HarbourTools): Contact[] {
   const { host, project } = tools;
   const list: Contact[] = [];
@@ -146,43 +144,22 @@ function contacts(harbour: Harbour, tools: HarbourTools): Contact[] {
     const offset = harbour.from(seen, host);
     const deep = Math.hypot(...offset) > 2.4 * tools.ringKm;
     if (!tools.resolved && !deep) continue;
-    let p = project(offset);
+    const p = project(offset);
     let heading = 0;
     const legs = harbour.legs(seen, host);
     if (legs) {
       const [a, b] = legs.heading.map(project);
       heading = Math.atan2(b.y - a.y, b.x - a.x);
-    }
-    if (seen.host === host && tools.resolved) {
-      // A call is fought out within a few km of the berth, far under a pixel
-      // here. Spread it out from the place's marker by the log of its range,
-      // so a ship can be seen to close, lie alongside and draw away.
-      const place = harbour.place(seen.anchor.place);
-      const q = project(seen.anchor.offset);
-      const km = Math.hypot(...seen.offset.map((x, i) => x - seen.anchor.offset[i]));
-      const pixels = Math.hypot(p.x - q.x, p.y - q.y);
-      const base = tools.marker(seen.anchor.place);
-      const far = ((place?.berth ?? 600) + gate.rho) / 1000;
-      const shown =
-        km <= far
-          ? base + (approachPixels * Math.log1p(km / 0.25)) / Math.log1p(far / 0.25)
-          : Math.max(pixels, base + approachPixels);
-      if (shown > pixels) {
-        const lane = seen.berth?.phi ?? 0;
-        const dir =
-          pixels > 1e-9
-            ? { x: (p.x - q.x) / pixels, y: (p.y - q.y) / pixels }
-            : { x: Math.cos(lane), y: Math.sin(lane) };
-        p = { x: q.x + dir.x * shown, y: q.y + dir.y * shown };
-        const out = Math.atan2(dir.y, dir.x);
-        if (seen.place)
-          heading =
-            seen.stage === 'departing'
-              ? out
-              : seen.stage === 'holding' || seen.stage === 'working'
-                ? out + Math.PI / 2
-                : out + Math.PI;
-      }
+    } else if (seen.host === host) {
+      // On a call she heads for the berth, or away from it.
+      const berth = project(seen.anchor.offset);
+      const inward = Math.atan2(berth.y - p.y, berth.x - p.x);
+      heading =
+        seen.stage === 'departing'
+          ? inward + Math.PI
+          : seen.stage === 'holding' || seen.stage === 'working'
+            ? inward + Math.PI / 2
+            : inward;
     }
     list.push({ seen, p, heading, legs, deep });
   }

@@ -33,7 +33,8 @@ const gap = (p: CoursePoint, q: CoursePoint) => Math.hypot(p.x - q.x, p.y - q.y)
 const clamp = (x: number, n: number) => Math.min(n, Math.max(-n, x));
 
 // One physical projection feeds the course ink, WebGL models, and tap targets.
-// Displaced model centres have a leader back to the exact navigation fix.
+// Displaced model centres have a leader back to the exact navigation fix. On
+// the Admiral's chart only the station can be displaced.
 export function courseFrame(
   s: DeckStatus,
   path: ReturnType<typeof courseTracks>,
@@ -41,6 +42,9 @@ export function courseFrame(
   height: number,
   eye: CourseOrbit,
   focus: CourseTarget,
+  // Hold the ship and the worlds on their fixes. She is drawn over a world,
+  // and only the station gives way to her.
+  exact = false,
 ) {
   const { azimuth, polar, distance } = eye;
   const project = solarProjection(1, 1, azimuth, polar);
@@ -112,18 +116,26 @@ export function courseFrame(
     occupied.push(result);
     return result;
   }
+  function fixed(p: CoursePoint, r: number) {
+    const mark = { ...p, r };
+    if (visible(p, r)) occupied.push(mark);
+    return mark;
+  }
+  const globe: typeof marker = exact ? fixed : marker;
 
   const zoom = Math.min(1.8, Math.max(0.75, 1 / Math.sqrt(distance)));
   // At capture both fixes coincide. The selected subject stays centred.
+  const hull = size * zoom * (focus === 'Aurora' ? 65 : 47);
+  const held = exact ? fixed(fix, hull) : null;
   const arrival = focus === 'Arrival' ? marker(end, size * zoom * 57, -1) : null;
-  const ship = marker(fix, size * zoom * (focus === 'Aurora' ? 65 : 47), 1);
+  const ship = held ?? marker(fix, hull, 1);
   const station = arrival ?? marker(end, size * zoom * 31, -1);
   const sites = s.bodies.map((site) => ({ ...site, point: place(relative(site.position)) }));
   const sunlight = !base ? place([0, 0, 0]) : null;
   let sun;
   const planets = [];
   for (const primary of [true, false]) {
-    if (!primary && sunlight && visible(sunlight, 24)) sun = { ...marker(sunlight, 24 * size, 1), point: sunlight };
+    if (!primary && sunlight && visible(sunlight, 24)) sun = { ...globe(sunlight, 24 * size, 1), point: sunlight };
     for (const site of sites) {
       const { body, point } = site;
       if (primary !== (body.id === path.course.origin || body.id === path.course.target)) continue;
@@ -134,7 +146,7 @@ export function courseFrame(
       );
       if (!visible(point, r)) continue;
       if (!primary && occupied.some((p) => gap(p, point) < p.r + r + 28)) continue;
-      planets.push({ ...marker(point, r, point.x < 0 ? -1 : 1), site, primary });
+      planets.push({ ...globe(point, r, point.x < 0 ? -1 : 1), site, primary });
     }
   }
   return {
