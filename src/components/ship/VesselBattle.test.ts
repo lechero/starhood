@@ -151,7 +151,8 @@ it('accepts fleet orders while paused without changing the followed contact or l
   flush();
   const layer = battle.tick(100, 0.1, true)!;
   const fighters = layer.game.units.filter((u) => u.kind === 'Fighter' && u.friendly).map((u) => u.id);
-  expect(fighters).toHaveLength(4);
+  // A fighter order sends a squadron: twelve Eagles.
+  expect(fighters).toHaveLength(12);
   layer.control!.select(fighters);
   battle.arm('Move');
   flush();
@@ -373,6 +374,8 @@ it('watches either fleet without taking the main camera, weapons lock or command
 
 it('follows new fighters at battle speed and drops a destroyed subject without reframing the main view', () => {
   const { battle, frame } = startBattle(() => new BattleField());
+  // The rest of her squadron is still out when the exercise restarts.
+  vi.stubGlobal('confirm', () => true);
   battle.order('Wing');
   battle.setSpeed(2);
   flush();

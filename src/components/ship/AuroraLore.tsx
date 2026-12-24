@@ -93,6 +93,16 @@ const entries = [
     ids: ['rails', 'eagles', 'petrels'],
     tier: 'D',
   },
+  {
+    era: 'Flight operations · Starhood',
+    title: 'Four squadrons of twelve',
+    url: 'https://frontierssaga.com/community/frontiers-saga-ship-designs/question-fighter-alleys/',
+    story:
+      'The technical poster gives the wing as 48 fighters and stops there. On Brown’s forum a reader counts two ready and twenty-four stowed in each alley, and Brown adds that Eagles fold their wings to fit. No source names a squadron, so Starhood flies one fighter a tube to a flight and three flights to a squadron.',
+    try: 'In Admiral, launch a squadron and recall it whole. The lifts take one fighter a side, so the rest land on the centre lane of the apron and are towed through the lock, clear of a standing Petrel.',
+    ids: ['eagles', 'petrels', 'ops'],
+    tier: 'E',
+  },
 ] as const;
 export function AuroraLore(props: { pick: (id: SystemId) => void }) {
   return (

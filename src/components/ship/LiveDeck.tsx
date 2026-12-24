@@ -1,6 +1,7 @@
 import { For, Show, createSignal } from 'solid-js';
 import { flightRates } from '~/engine/aurora/flight-physics';
 import type { Craft, Flight, Flights } from '~/engine/aurora/sortie';
+import { spotName } from '~/engine/aurora/squadrons';
 import './live-deck.css';
 
 const groups = ['eagles', 'petrels'] as const;
@@ -32,6 +33,19 @@ export function LiveDeck(props: {
   const units = () => flight().live?.members ?? [];
   const member = () => units().find((u) => u.name === props.escort) ?? units().find((u) => !u.done) ?? units()[0];
   const ready = () => units().every((u) => u.done);
+  // A whole wing in the air is listed by squadron, the way Flight ops launches it.
+  const squads = () =>
+    (flight().wing?.squadrons ?? []).flatMap((sq) => {
+      const names = units()
+        .filter((u) => u.seat?.squadron === sq.index)
+        .map((u) => u.name);
+      return names.length ? [{ name: sq.name, names }] : [];
+    });
+  const where = () => {
+    const u = member();
+    if (u.stage === 'Catapult') return ' · ' + (u.second ? 'B' : 'A') + (u.side < 0 ? '1' : '2');
+    return u.route === 'apron' && u.spot && !u.outbound ? ' · ' + spotName(u.spot) : '';
+  };
   return (
     <aside class="live-deck" aria-label="Flight operations">
       <button class="ld-title" aria-expanded={collapsed() ? 'false' : 'true'} onClick={() => setCollapsed((v) => !v)}>
@@ -79,13 +93,32 @@ export function LiveDeck(props: {
             <option value="" selected={!props.escort}>
               Aurora
             </option>
-            <For each={units().map((u) => u.name)}>
-              {(name) => (
-                <option value={name} selected={name === props.escort}>
-                  {name}
-                </option>
-              )}
-            </For>
+            <Show
+              when={squads().length}
+              fallback={
+                <For each={units().map((u) => u.name)}>
+                  {(name) => (
+                    <option value={name} selected={name === props.escort}>
+                      {name}
+                    </option>
+                  )}
+                </For>
+              }
+            >
+              <For each={squads()} keyed={false}>
+                {(squad) => (
+                  <optgroup label={squad().name}>
+                    <For each={squad().names}>
+                      {(name) => (
+                        <option value={name} selected={name === props.escort}>
+                          {name}
+                        </option>
+                      )}
+                    </For>
+                  </optgroup>
+                )}
+              </For>
+            </Show>
           </select>
         </label>
         <Show when={member()}>
@@ -93,9 +126,7 @@ export function LiveDeck(props: {
             <span>{member().name}</span>
             <strong>
               {member().stage}
-              {member().stage === 'Catapult'
-                ? ' · ' + (member().second ? 'B' : 'A') + (member().side < 0 ? '1' : '2')
-                : ''}
+              {where()}
             </strong>
           </div>
           <div class="ld-row ld-data">

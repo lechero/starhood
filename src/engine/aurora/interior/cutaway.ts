@@ -184,9 +184,9 @@ export const wingFold = sides.map((s) =>
 // One folded airframe drawn on every stand that keeps its fighter.
 export function parkedWing(material: Material) {
   const root = new Group();
-  // Forty stands of one airframe: built coarser than the craft that fly.
+  // Up to a stand each of one airframe: built coarser than the craft that fly.
   const parts = eagleParts(0.45);
-  const count = parking('eagle').parked.length;
+  const count = parking('eagle').stands.length;
   const marks = new Mesh(standMarkings('eagle'), material);
   const body = new InstancedMesh(parts.bodies.eagle, material, count),
     gear = new InstancedMesh(parts.struts, material, count),
@@ -198,13 +198,18 @@ export function parkedWing(material: Material) {
     at = new Vector3(),
     size = new Vector3();
   let wing: Wing | undefined;
-  function equip(type: Wing) {
-    if (wing === type) return;
+  let muster: readonly boolean[] | undefined;
+  // A replay keeps the eight duty stands for the fighters that fly. A deck
+  // that flies squadrons says, stand by stand, which fighters are aboard.
+  function equip(type: Wing, aboard?: readonly boolean[]) {
+    if (wing === type && muster === aboard) return;
     if (wing && parking(wing) !== parking(type)) {
       marks.geometry.dispose();
       marks.geometry = standMarkings(type);
     }
-    const berths = parking(type).parked;
+    const { stands, parked } = parking(type);
+    const berths = aboard ? stands.filter((_, i) => aboard[i]) : parked;
+    muster = aboard;
     wing = type;
     body.geometry = parts.bodies[type];
     for (const mesh of wings) mesh.visible = type === 'eagle';

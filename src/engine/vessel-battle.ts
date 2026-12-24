@@ -119,6 +119,10 @@ export class VesselBattle {
     return this.mustered || this.fighting || !!this.deck?.active.length;
   }
   result = '';
+  // Vipers that fly with each raider against a carrier deck: a flight of
+  // four between them. A Starhood choice. Four a raider downed a whole
+  // squadron as it left the tubes a pair at a time.
+  escortFlight = 2;
   message = 'Defend Aurora · Disable both raiders';
   readonly laneStart: number[] = [];
   readonly ammo = { Missiles: 12, Torpedoes: 6, Wing: 2, Evade: 4 };
@@ -152,7 +156,8 @@ export class VesselBattle {
     if (carrier && field) {
       this.flag.velocity = [0, 0, 0];
       this.deck = new AdmiralDeck(this);
-      this.ammo.Wing = this.deck.available('eagles').length;
+      // On a carrier deck the Wing count is squadrons ready to launch.
+      this.ammo.Wing = this.deck.readySquadrons;
     } else this.engage();
     this.tracks.observe(this.units, 0, ratedG);
   }
@@ -195,8 +200,31 @@ export class VesselBattle {
     talon.nextFire = this.time + 12;
     if (!this.deck) this.fighter(true, 1, [-6570, 170, 155], [240, 60, 8]);
     if (!this.deck) this.fighter(true, 2, [-7350, -1050, 90], [215, -40, 30]);
-    this.fighter(false, 1, add(offset, [3530, 960, 250]), [-190, 40, -10]);
-    this.fighter(false, 2, add(offset, [4660, -1680, -220]), [-200, 70, 0]);
+    // A carrier that flies squadrons meets raiders with a pair of Vipers
+    // each. The plain exercise keeps its two fighters a side.
+    const escorts: [Vec3, Vec3][] = [
+      [
+        [3530, 960, 250],
+        [-190, 40, -10],
+      ],
+      [
+        [4660, -1680, -220],
+        [-200, 70, 0],
+      ],
+    ];
+    const wingmen = (
+      [
+        [0, 0, 0],
+        [-160, 210, 60],
+        [-190, -200, -70],
+        [-360, 30, 120],
+      ] as Vec3[]
+    ).slice(0, this.deck ? this.escortFlight : 1);
+    escorts.forEach(([from, velocity], group) =>
+      wingmen.forEach((slot, i) =>
+        this.fighter(false, group * wingmen.length + i + 1, add(offset, add(from, slot)), [...velocity]),
+      ),
+    );
     this.launch(rook, this.flag, 'Missiles');
     if (vigil && !this.commands?.tasks.has(vigil.id)) this.launch(vigil, rook, 'Torpedoes');
     this.message = 'Defend Aurora · Disable both raiders';
@@ -283,7 +311,8 @@ export class VesselBattle {
   order(action: Order) {
     if (this.deck && action === 'Wing') {
       if (!this.fighting || this.ready.Wing > this.time) return;
-      const launched = this.deck.launch('eagles', false);
+      // The next ready squadron, a flight at a time through all four tubes.
+      const launched = this.deck.launch('eagles', true);
       if (launched) this.ready.Wing = this.time + 6;
       return launched;
     }
@@ -350,7 +379,13 @@ export class VesselBattle {
   private pilot(u: Unit): [Vec3, number] {
     if (u.deck) {
       const guidance = this.deck!.pilot(u);
-      if (guidance) return guidance;
+      if (guidance) {
+        // Clear of the ship she defends herself, before she is free to hunt:
+        // the tubes send a squadron out a pair at a time.
+        if (u.kind === 'Fighter' && this.fighting && !u.deck.mechanical && !this.deck!.returning(u))
+          u.target = this.nearest(u, 'Fighter')?.id ?? 0;
+        return guidance;
+      }
     }
     if (u.age + 1e-8 < u.ignition) return [u.velocity, 0];
     if (this.commands && (u !== this.flag || this.dodge <= this.time)) {
@@ -373,7 +408,12 @@ export class VesselBattle {
       ];
     }
     const fighter = u.kind === 'Fighter';
-    const target = fighter ? (this.nearest(u, 'Fighter') ?? this.nearest(u, 'Ship')) : this.get(u.target);
+    // A flight fights as one: the wingmen take their leader's target while it lives.
+    const lead = fighter && u.deck ? this.deck!.leader(u) : u;
+    const called = lead !== u ? this.get(lead.target) : undefined;
+    const target = fighter
+      ? ((called?.hp && !called.friendly ? called : undefined) ?? this.nearest(u, 'Fighter') ?? this.nearest(u, 'Ship'))
+      : this.get(u.target);
     if (!target) return [u.velocity, 0];
     if (fighter) u.target = target.id;
     const offset = subtract(target.position, u.position);
@@ -477,6 +517,8 @@ export class VesselBattle {
       // Split the tidal kick around the common thrust/coast integrator.
       // Gravity never debits the drive's remaining delta-v.
       this.gravityKick();
+      // The deck hands out lifts and apron spots before anyone steers.
+      this.deck?.marshal();
       // All decisions see the same start-of-tick positions.
       const commands = this.units.map((u) => this.pilot(u));
       this.units.forEach((unit, i) => fly(unit, ...commands[i]));

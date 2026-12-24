@@ -8,6 +8,7 @@ import { VesselBattle, battleLimit, battleSubject, isRound, rangeTo, type Order,
 import { BattleField } from '~/engine/battle-field';
 import { heatReach, type TrackLayers, type TrackSource } from '~/engine/battle-tracks';
 import { canCommand, type Formation, type Instruction } from '~/engine/fleet-orders';
+import { spotName } from '~/engine/aurora/squadrons';
 import type { BattleLayer } from '~/engine/vessel-battle-view';
 import './vessel-battle.css';
 
@@ -59,6 +60,18 @@ function readings(game: VesselBattle, selection: number) {
     patrolling: game.patrolling,
     deployed: game.deck?.active.length ?? 0,
     shuttles: game.deck?.available('petrels').length ?? 0,
+    squadrons: game.deck?.squadrons,
+    // How the wing is coming home: who is still in the pattern, whether the
+    // apron is taking fighters, and who stands on it waiting for a lock.
+    recovery: game.deck && {
+      pattern: game.deck.pattern,
+      apron: game.deck.apronOpen(),
+      hold: game.deck.recoveryHold,
+      spots: game.deck.apron.spots.flatMap((spot) => {
+        const craft = game.deck!.apron.holder(spot);
+        return craft ? [spotName(spot) + ' · ' + craft.name] : [];
+      }),
+    },
     message: game.message,
     health: health(game.flag),
     raiders: game.targets.filter((u) => u.kind === 'Ship').length,
@@ -89,6 +102,7 @@ function readings(game: VesselBattle, selection: number) {
       friendly: u.friendly,
       icon: glyph(u),
       kind: u.kind,
+      squadron: u.deck?.seat?.squadron,
       hp: isRound(u) ? undefined : health(u),
       target: game.get(u.target)?.name,
       range: rangeTo(game.flag, u),
@@ -226,25 +240,29 @@ export function createBattleControls(
     }
     return !!reason;
   }
-  function deploy(craft: Craft, group = true) {
+  // A fighter order sends a squadron, or one flight of it when group is
+  // false. Without a squadron named, the next one fit to fly goes.
+  function deploy(craft: Craft, group = true, squadron?: number) {
     if (held(craft)) return;
     if (!game || (!game.operating && !enabled())) start(true);
     if (!game?.deck || game.result) return;
-    const next = game.deck.launch(craft, group);
+    const next = game.deck.launch(craft, group, squadron);
     if (next) {
       if (enabled()) setLaunch(next.id);
       if (game.commands) game.commands.warning = '';
     }
     publish();
   }
-  function recall(which: Craft | 'selected' | 'all' | 'focus' = 'all') {
+  function recall(which: Craft | 'selected' | 'all' | 'focus' | { squadron: number } = 'all') {
     if (!game?.deck) return;
     const units =
-      which === 'focus'
-        ? game.units.filter((u) => u.id === selected)
-        : which === 'selected'
-          ? game.commands!.members
-          : game.units.filter((u) => which === 'all' || u.deck?.craft === which);
+      typeof which === 'object'
+        ? game.deck.squadron(which.squadron)
+        : which === 'focus'
+          ? game.units.filter((u) => u.id === selected)
+          : which === 'selected'
+            ? game.commands!.members
+            : game.units.filter((u) => which === 'all' || u.deck?.craft === which);
     if (game.deck.recall(units)) arm(undefined);
     publish();
   }
@@ -386,9 +404,14 @@ export function BattleContacts(props: {
   const actions = () => props.controls;
   const hud = () => actions().hud();
   const contact = (id: number) => hud().contacts.find((c) => c.id === id);
+  // With every contact listed, a squadron is one row that follows her lead.
+  // The Fighters filter still lists each of them.
+  const grouped = () => actions().drawer() === 'contacts' && actions().filter() === 'All';
+  const wingOf = (squadron?: number) => (grouped() && squadron !== undefined ? hud().squadrons?.[squadron] : undefined);
   const ids = () =>
     hud()
       .contacts.filter((c) => {
+        if (wingOf(c.squadron)) return hud().contacts.find((o) => o.squadron === c.squadron) === c;
         if (actions().drawer() === 'target') return !c.friendly && !!c.hp;
         if (actions().filter() === 'Ships') return c.kind === 'Ship';
         if (actions().filter() === 'Fighters') return c.kind === 'Fighter';
@@ -427,7 +450,10 @@ export function BattleContacts(props: {
               <Show when={contact(id)}>
                 {(c) => (
                   <button
-                    aria-label={(actions().drawer() === 'target' ? 'Target ' : 'Follow ') + c().name}
+                    aria-label={
+                      (actions().drawer() === 'target' ? 'Target ' : 'Follow ') +
+                      (wingOf(c().squadron)?.name ?? c().name)
+                    }
                     aria-pressed={
                       id === (actions().drawer() === 'target' ? hud().target?.id : hud().focus.id) ? 'true' : 'false'
                     }
@@ -446,9 +472,14 @@ export function BattleContacts(props: {
                   >
                     <Glyph name={c().icon} size={16} />
                     <span>
-                      {c().name}
+                      {wingOf(c().squadron)?.name ?? c().name}
                       <small>
-                        {c().friendly ? 'Allied' : 'Hostile'} · {c().target ? '→ ' + c().target : c().kind}
+                        {c().friendly ? 'Allied' : 'Hostile'} ·{' '}
+                        {wingOf(c().squadron)
+                          ? wingOf(c().squadron)!.stage + ' · ' + wingOf(c().squadron)!.out + ' out'
+                          : c().target
+                            ? '→ ' + c().target
+                            : c().kind}
                         {c().source ? ' · ' + c().source : ''}
                       </small>
                     </span>
@@ -749,15 +780,18 @@ export function VesselBattlePanel(props: {
             {(item) => {
               const remaining = () => Math.max(0, hud().ready[item.action] - hud().time);
               const left = () => hud().ammo[item.action];
+              // The carrier sends her fighters a squadron at a time, and counts the squadrons left.
+              const name = () => (item.action === 'Wing' && hud().squadrons ? 'Squadron' : item.name);
               return (
                 <button
                   class="vb-order"
-                  aria-label={item.action === 'Evade' ? 'Evade' : 'Launch ' + item.name.toLowerCase()}
+                  aria-label={item.action === 'Evade' ? 'Evade' : 'Launch ' + name().toLowerCase()}
+                  title={item.action === 'Wing' && hud().squadrons ? 'Launch the next ready squadron' : undefined}
                   disabled={!left() || !!hud().result || remaining() > 0}
                   onClick={() => actions().order(item.action)}
                 >
                   <Glyph name={item.icon} size={16} />
-                  <span>{item.name}</span>
+                  <span>{name()}</span>
                   <b>{remaining() > 0 ? remaining().toFixed(1) + 's' : left()}</b>
                 </button>
               );

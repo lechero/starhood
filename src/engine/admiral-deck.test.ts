@@ -7,6 +7,11 @@ import { BattleField } from './battle-field';
 import { VesselBattle, battleStep } from './vessel-battle';
 import { subtract } from '../lib/flight/propagator';
 import { craftDrive } from './aurora/flight-physics';
+import { apron, lengthM } from './aurora/airframes';
+import { metresPerUnit } from './aurora/profile';
+import { laneStagger, musterRoll, spotName, tubeCycle } from './aurora/squadrons';
+import { squadronPlates } from './vessel-battle-overlay';
+import type { AdmiralDeck } from './admiral-deck';
 
 function exercise() {
   const game = new VesselBattle(
@@ -90,7 +95,8 @@ describe('Admiral carrier operations', () => {
     fleet.select(craft.map((u) => u.id));
     fleet.issue({ kind: 'Move', point: [-4500, 600, 0] });
     game.advance(50);
-    expect(deck.recall(fleet.members)).toBe(true);
+    // The order went to the flight leader and the shuttle. All four come home.
+    expect(deck.recall(game.units)).toBe(true);
     game.advance(240);
     expect(deck.active).toHaveLength(0);
     expect(game.operating).toBe(true);
@@ -108,8 +114,8 @@ describe('Admiral carrier operations', () => {
     game.engage();
     expect(game.get(fighter.id)).toBe(fighter);
     expect([fighter.position, fighter.velocity, fighter.deltaV]).toEqual(snapshot);
-    expect(game.units.filter((u) => u.friendly && u.kind === 'Fighter')).toHaveLength(4);
-    expect(game.order('Wing')).toBeUndefined();
+    expect(game.units.filter((u) => u.friendly && u.kind === 'Fighter')).toHaveLength(12);
+    expect(game.ammo.Wing).toBe(3);
     expect(deck.flights(false).petrels.live!.members[0]).toBe(transport.deck);
     expect(game.battleTime).toBe(0);
     fleet.select([fighter.id, transport.id]);
@@ -134,7 +140,7 @@ describe('Admiral carrier operations', () => {
   it('queues recalls through launch and serializes each lift while the carrier coasts', () => {
     const { game, deck } = exercise();
     game.flag.velocity = [76, -35, 15];
-    const fighter = deck.launch('eagles', true)!;
+    const fighter = deck.launch('eagles', false)!;
     deck.launch('petrels', true);
     fighter.hp = 14;
     game.advance(4);
@@ -198,7 +204,8 @@ describe('Admiral carrier operations', () => {
     game.engage();
     const first = deck.launch('eagles', false)!;
     game.advance(5);
-    expect(deckLoad(deck.flights(false)).eagles).toBe(7);
+    // One flight of four is off its stands, counted against the eight duty stands.
+    expect(deckLoad(deck.flights(false)).eagles).toBe(4);
     deck.launch('eagles', true);
     deck.launch('petrels', true);
     game.flag.hp = 1000;
@@ -240,10 +247,14 @@ describe('Admiral carrier operations', () => {
     expect(fighter.hp).toBe(fighter.maxHp);
     expect(viper.target).toBe(game.flag.id);
     game.advance(20);
-    viper.position = [...fighter.position];
-    viper.nextFire = 0;
+    // Clear of the bow she is a target, and she shoots back before she is free to hunt.
+    expect(fighter.deck!.stage).toBe('Clear bow');
+    expect(viper.hp).toBeLessThan(viper.maxHp);
+    const next = game.units.find((u) => !u.friendly && u.kind === 'Fighter' && u.hp === u.maxHp)!;
+    next.position = [...fighter.position];
+    next.nextFire = 0;
     game.advance(battleStep);
-    expect(viper.target).toBe(fighter.id);
+    expect(next.target).toBe(fighter.id);
     expect(fighter.hp).toBeLessThan(fighter.maxHp);
   });
 
@@ -281,5 +292,404 @@ describe('Admiral carrier operations', () => {
     fleet.formation = 'Line';
     expect(fleet.issue({ kind: 'Move', point })).toBe(true);
     expect(new Set(fleet.summary.roster.filter((u) => u.selected).map((u) => u.eta)).size).toBe(1);
+  });
+});
+
+// Step the encounter and look at the deck after every tick.
+function watch(game: VesselBattle, seconds: number, each: () => void | boolean) {
+  for (let i = 0; i < seconds / battleStep; i++) {
+    game.advance(battleStep);
+    if (each() === false) return;
+  }
+}
+const call = (name: string) => name.replace('Eagle ', '');
+const onStation = (deck: AdmiralDeck) => deck.active.every((s) => s.rig.stage === 'On station');
+// Launch one squadron, let it form up, then order it home.
+function sortie(prepare?: (deck: AdmiralDeck, game: VesselBattle) => void) {
+  const { game, deck } = exercise();
+  prepare?.(deck, game);
+  deck.launch('eagles', true);
+  watch(game, 200, () => !onStation(deck));
+  expect(onStation(deck)).toBe(true);
+  deck.recall(deck.squadron(0));
+  return { game, deck };
+}
+// Follow a recovery to the end and record how each fighter came down.
+function recover(game: VesselBattle, deck: AdmiralDeck, seconds = 600, each?: () => void) {
+  const routes = new Map<string, string>();
+  watch(game, seconds, () => {
+    const fighters = deck.active.filter((s) => s.rig.fighter);
+    for (const { rig } of fighters) {
+      if (rig.stage === 'Lift down') routes.set(call(rig.name), 'lift');
+      if (rig.stage === 'Strike below') routes.set(call(rig.name), 'apron ' + rig.spot!.lane + rig.spot!.row);
+    }
+    // One fighter on a lift at a time, and never two within a hull length on the apron.
+    const lowering = fighters.filter((s) => s.rig.stage === 'Lift down').map((s) => s.rig.side);
+    if (new Set(lowering).size !== lowering.length) throw Error('Lift conflict');
+    const parked = deck.active.filter(
+      (s) =>
+        (s.rig.fighter &&
+          s.rig.route === 'apron' &&
+          ['Descent', 'Strike below'].includes(s.rig.stage) &&
+          !s.rig.below) ||
+        (!s.rig.fighter && ['Standby', 'Lift off', 'Descent'].includes(s.rig.stage)),
+    );
+    for (const [i, a] of parked.entries())
+      for (const b of parked.slice(i + 1)) {
+        const gap = Math.hypot(...subtract(a.rig.position, b.rig.position));
+        if (gap < lengthM.eagle) throw Error(a.rig.name + ' fouls ' + b.rig.name + ' on the apron');
+      }
+    each?.();
+    return fighters.length > 0;
+  });
+  return routes;
+}
+const count = (routes: Map<string, string>, prefix: string) =>
+  [...routes.values()].filter((r) => r.startsWith(prefix)).length;
+
+describe('Admiral squadron operations', () => {
+  it('launches a squadron a flight at a time, one fighter to each of the four tubes', () => {
+    const { game, deck } = exercise();
+    const leader = deck.launch('eagles', true)!;
+    expect(leader.name).toBe('Eagle Alpha 1');
+    expect(deck.active).toHaveLength(12);
+    expect(game.ammo.Wing).toBe(3);
+    expect(deck.squadrons[0]).toMatchObject({ name: 'Alpha Squadron', out: 12, ready: 0, stage: 'Launching' });
+    const shots = new Map<string, number>();
+    watch(game, 200, () => {
+      const tubes = new Set<string>();
+      for (const { rig } of deck.active) {
+        if (rig.stage !== 'Transfer rail' && rig.stage !== 'Catapult') continue;
+        const tube = rig.side + ':' + rig.second;
+        if (tubes.has(tube)) throw Error('Two fighters in tube ' + tube);
+        tubes.add(tube);
+        if (rig.stage === 'Catapult' && !shots.has(rig.name)) shots.set(rig.name, game.time);
+      }
+      return !onStation(deck);
+    });
+    const order = [...shots].sort((a, b) => a[1] - b[1]);
+    // Flights leave in order: 1 to 4, then 5 to 8, then 9 to 12.
+    expect(order.map(([name]) => Math.ceil(Number(name.split(' ')[2]) / 4))).toEqual([
+      1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3,
+    ]);
+    const at = (n: number) => shots.get('Eagle Alpha ' + n)!;
+    // The pair on the inner lanes goes together, the outer pair half a cycle later.
+    expect(at(2)).toBeCloseTo(at(1), 5);
+    expect(at(3) - at(1)).toBeCloseTo(laneStagger, 1);
+    expect(at(5) - at(1)).toBeCloseTo(tubeCycle, 1);
+    expect(at(12) - at(4)).toBeCloseTo(2 * tubeCycle, 1);
+    expect(onStation(deck)).toBe(true);
+    expect(deck.squadrons[0].stage).toBe('On station');
+    expect(deck.flights(false).eagles.wing!.aboard.filter(Boolean)).toHaveLength(36);
+    expect(deckLoad(deck.flights(false)).eagles + 40).toBe(36);
+  });
+
+  it('queues a second squadron behind the first on every tube', () => {
+    const { game, deck } = exercise();
+    deck.launch('eagles', true);
+    expect(deck.launch('eagles', true)!.name).toBe('Eagle Bravo 1');
+    expect(deck.active).toHaveLength(24);
+    expect(game.ammo.Wing).toBe(2);
+    const delays = (squadron: number) =>
+      deck.active.filter((s) => s.seat!.squadron === squadron).map((s) => s.rig.delay);
+    expect(Math.min(...delays(1))).toBeGreaterThanOrEqual(Math.max(...delays(0)) - laneStagger + tubeCycle);
+    const tubes = new Map<string, number[]>();
+    for (const { rig } of deck.active) {
+      const key = rig.side + ':' + rig.second;
+      tubes.set(key, [...(tubes.get(key) ?? []), rig.delay]);
+    }
+    expect(tubes.size).toBe(4);
+    for (const times of tubes.values())
+      expect(times.sort((a, b) => a - b).map((t, i) => t - times[0] - i * tubeCycle)).toEqual(Array(6).fill(0));
+  });
+
+  it('launches a single flight on request and leaves the rest of the squadron ready', () => {
+    const { game, deck } = exercise();
+    deck.launch('eagles', false);
+    expect(deck.active.map((s) => call(s.rig.name))).toEqual(['Alpha 1', 'Alpha 2', 'Alpha 3', 'Alpha 4']);
+    expect(game.ammo.Wing).toBe(4);
+    expect(deck.squadrons[0]).toMatchObject({ out: 4, ready: 8 });
+    // A named squadron can be sent while Alpha is still partly aboard.
+    expect(deck.launch('eagles', true, 2)!.name).toBe('Eagle Charlie 1');
+    expect(deck.squadrons[2]).toMatchObject({ out: 12, ready: 0 });
+  });
+
+  it('brings a squadron home on both lifts and the centre lane, never onto a standing Petrel', () => {
+    const { game, deck } = sortie();
+    expect(deck.lanes).toEqual(['standing', 'open', 'standing']);
+    expect(deck.apronOpen()).toBe(true);
+    const routes = recover(game, deck);
+    expect(deck.active).toHaveLength(0);
+    expect(routes.size).toBe(12);
+    expect(count(routes, 'lift')).toBeGreaterThanOrEqual(6);
+    expect(count(routes, 'apron')).toBeGreaterThanOrEqual(2);
+    expect(count(routes, 'apron 1')).toBe(count(routes, 'apron'));
+    expect(deck.squadrons[0]).toMatchObject({ out: 0, ready: 12, stage: 'Ready' });
+    expect(game.ammo.Wing).toBe(4);
+  });
+
+  it('keeps the apron for the shuttles while one flight can come down on the lifts', () => {
+    const { game, deck } = exercise();
+    deck.launch('eagles', false);
+    watch(game, 200, () => !onStation(deck));
+    deck.recall(game.units);
+    expect(deck.pattern).toBe(4);
+    expect(deck.apronOpen()).toBe(false);
+    const routes = recover(game, deck);
+    expect([...routes.values()]).toEqual(['lift', 'lift', 'lift', 'lift']);
+  });
+
+  it('lets a damaged fighter take the apron at once, ahead of the queue for her lift', () => {
+    const { game, deck } = exercise();
+    deck.launch('eagles', false);
+    watch(game, 200, () => !onStation(deck));
+    const hurt = deck.active[2].unit!;
+    hurt.hp = 6;
+    deck.recall(game.units);
+    const routes = recover(game, deck);
+    expect(routes.get(call(hurt.name))).toBe('apron 1fore');
+    expect(count(routes, 'lift')).toBe(3);
+  });
+
+  it('opens a Petrel lane only while she is away, and holds her off until the fighters have left it', () => {
+    const { game, deck } = sortie((deck) => deck.launch('petrels', false));
+    const petrel = deck.active.find((s) => !s.rig.fighter)!;
+    expect(petrel.rig.name).toBe('Petrel 01');
+    expect(deck.lanes).toEqual(['open', 'open', 'standing']);
+    let called = false,
+      waited = 0;
+    const late: string[] = [];
+    const routes = recover(game, deck, 600, () => {
+      if (!called && deck.apron.busy(0)) {
+        // A fighter is on her stand. Call the shuttle home now.
+        called = deck.recall([petrel.unit!]);
+        expect(deck.lanes[0]).toBe('inbound');
+        for (const s of deck.active) if (s.rig.spot?.lane === 0) late.push(s.rig.name);
+      } else if (called && petrel.unit) {
+        if (deck.apron.busy(0)) {
+          waited++;
+          if (petrel.rig.stage === 'Descent') throw Error('Petrel 01 came down onto a fighter');
+        }
+        // Once she is due back no other fighter is sent to her lane.
+        for (const s of deck.active)
+          if (s.rig.fighter && s.rig.spot?.lane === 0 && !late.includes(s.rig.name)) throw Error('Lane given away');
+      }
+    });
+    expect(called).toBe(true);
+    expect(waited).toBeGreaterThan(0);
+    expect(count(routes, 'apron 0')).toBeGreaterThanOrEqual(1);
+    expect(count(routes, 'apron 2')).toBe(0);
+    watch(game, 200, () => deck.active.length > 0);
+    expect(deck.active).toHaveLength(0);
+    expect(deck.available('petrels')).toHaveLength(2);
+  });
+
+  it('never gives fighters a stand the freight desk holds for a shuttle or a cargo rig', () => {
+    const { game, deck } = sortie((deck) => {
+      // Both Petrels are off the deck, but freight keeps both stands.
+      deck.launch('petrels', true);
+      deck.freight = [true, true];
+    });
+    expect(deck.lanes).toEqual(['held', 'open', 'held']);
+    const routes = recover(game, deck);
+    expect(routes.size).toBe(12);
+    expect(count(routes, 'apron 1')).toBe(count(routes, 'apron'));
+  });
+});
+
+describe('Admiral recovery power', () => {
+  it('recovers the whole squadron on the apron when the fighter lifts are dark', () => {
+    const { game, deck } = sortie((deck) => (deck.power.lifts = false));
+    expect(deck.recoveryHold).toContain('Recovering on the apron');
+    const routes = recover(game, deck, 900);
+    expect(deck.active).toHaveLength(0);
+    expect(count(routes, 'apron')).toBe(12);
+  });
+
+  it('keeps fighters off the apron while the shuttle locks are dark', () => {
+    const { game, deck } = sortie((deck) => (deck.power.locks = false));
+    expect(deck.apronOpen()).toBe(false);
+    expect(deck.recoveryHold).toBeUndefined();
+    const routes = recover(game, deck, 900);
+    expect(deck.active).toHaveLength(0);
+    expect(count(routes, 'lift')).toBe(12);
+  });
+
+  it('holds the wing in the stack with neither circuit, and lands it when one returns', () => {
+    const { game, deck } = sortie((deck) => (deck.power = { lifts: false, locks: false }));
+    expect(deck.recoveryHold).toContain('Wing holding');
+    const routes = recover(game, deck, 150);
+    expect(routes.size).toBe(0);
+    expect(deck.active).toHaveLength(12);
+    expect(deck.active.every((s) => s.rig.stage === 'Holding')).toBe(true);
+    deck.power.lifts = true;
+    recover(game, deck, 900).forEach((route, name) => routes.set(name, route));
+    expect(deck.active).toHaveLength(0);
+    expect(count(routes, 'lift')).toBe(12);
+  });
+
+  it('waves a fighter off a lift that loses power and brings her down on the apron', () => {
+    const { game, deck } = exercise();
+    deck.launch('eagles', false);
+    watch(game, 200, () => !onStation(deck));
+    deck.recall(game.units);
+    let waved: string | undefined;
+    const routes = recover(game, deck, 600, () => {
+      const bound = deck.active.find((s) => s.rig.stage === 'Descent');
+      if (!waved && bound) {
+        waved = call(bound.rig.name);
+        deck.power.lifts = false;
+        game.advance(battleStep);
+        expect(bound.rig.stage).toBe('Holding');
+      }
+    });
+    expect(waved).toBeDefined();
+    expect(routes.get(waved!)).toContain('apron');
+    expect(count(routes, 'apron')).toBe(4);
+  });
+
+  it('leaves a fighter on her spot while the locks are dark and tows her below when they return', () => {
+    const { game, deck } = sortie((deck) => (deck.power.lifts = false));
+    let down: (typeof deck.active)[number] | undefined;
+    watch(game, 300, () => !(down = deck.active.find((s) => s.rig.stage === 'Strike below')));
+    deck.power.locks = false;
+    const at = [...down!.rig.position];
+    game.advance(40);
+    expect(down!.rig.stage).toBe('Strike below');
+    expect(down!.rig.position[0]).toBeCloseTo(at[0], 0);
+    expect(down!.rig.below).toBe(false);
+    deck.power.locks = true;
+    watch(game, 60, () => down!.rig.stage !== 'Secured');
+    expect(down!.rig.stage).toBe('Secured');
+    expect(down!.rig.position[0]).toBeGreaterThan(apron.fore * metresPerUnit);
+  });
+});
+
+describe('Admiral squadrons in battle', () => {
+  it('launches the next ready squadron on a Wing order and counts squadrons, not fighters', () => {
+    const { game, deck } = exercise();
+    game.engage();
+    expect(game.ammo.Wing).toBe(4);
+    // The raiders bring a flight of four Vipers between them against a carrier deck.
+    expect(game.units.filter((u) => !u.friendly && u.kind === 'Fighter')).toHaveLength(2 * game.escortFlight);
+    expect(game.escortFlight).toBe(2);
+    expect(game.order('Wing')!.name).toBe('Eagle Alpha 1');
+    expect(game.ammo.Wing).toBe(3);
+    expect(game.order('Wing')).toBeUndefined();
+    game.advance(7);
+    expect(game.order('Wing')!.name).toBe('Eagle Bravo 1');
+    expect(deck.active).toHaveLength(24);
+  });
+
+  it('wins the sector with a squadron launched as the raiders close, and brings most of it home', () => {
+    const { game, deck } = exercise();
+    game.engage();
+    game.order('Wing');
+    watch(game, 200, () => !game.result);
+    expect(game.result).toBe('Sector clear');
+    expect(deck.squadrons[0].lost).toBeLessThan(6);
+    deck.recall(game.units);
+    recover(game, deck);
+    expect(deck.active).toHaveLength(0);
+    expect(deck.squadrons[0].ready + deck.squadrons[0].lost).toBeLessThanOrEqual(12);
+  });
+
+  it('sends a flight after one target at a time, behind its leader', () => {
+    const { game, deck } = exercise();
+    game.engage();
+    game.order('Wing');
+    game.flag.hp = 1000;
+    let together = 0,
+      checked = 0;
+    watch(game, 70, () => {
+      for (const flight of [0, 1, 2]) {
+        const mates = deck.active.filter(
+          (s) => s.seat?.flight === flight && s.rig.stage === 'Under orders' && s.unit!.hp,
+        );
+        if (mates.length < 2 || !game.fighting) continue;
+        checked++;
+        if (new Set(mates.map((s) => s.unit!.target)).size === 1) together++;
+      }
+    });
+    expect(checked).toBeGreaterThan(100);
+    expect(together / checked).toBeGreaterThan(0.95);
+  });
+
+  it('carries losses, damage and fuel into the next exercise by call sign', () => {
+    const { game, deck } = exercise();
+    deck.launch('eagles', false);
+    game.advance(30);
+    const [lost, hurt] = deck.active.map((s) => s.unit!);
+    lost.hp = 0;
+    hurt.hp = 9;
+    game.engage();
+    // Clear the raiders' escort so nothing else is lost on the way home.
+    for (const viper of game.units) if (!viper.friendly && viper.kind === 'Fighter') viper.hp = 0;
+    game.advance(battleStep);
+    deck.recall(game.units);
+    game.flag.hp = 1000;
+    watch(game, 500, () => deck.active.length > 0);
+    expect(deck.squadrons[0]).toMatchObject({ lost: 1, out: 0 });
+    const next = exercise();
+    next.deck.restore(deck);
+    expect(next.deck.squadrons[0]).toMatchObject({ lost: 1, ready: 11 });
+    expect(next.deck.flights(false).eagles.lost).toEqual([lost.name]);
+    expect(next.deck.flights(false).eagles.wing!.aboard.filter(Boolean)).toHaveLength(47);
+    const relaunched = next.deck.launch('eagles', false)!;
+    expect(relaunched.name).toBe(hurt.name);
+    expect(relaunched.hp).toBeLessThanOrEqual(9);
+  });
+});
+
+describe('Admiral squadrons on the bridge', () => {
+  it('reads an unlaunched wing the same from the muster roll and from the deck', () => {
+    const { deck } = exercise();
+    expect(deck.squadrons).toEqual(musterRoll('eagle'));
+    expect(deck.flights(false).eagles.wing!.squadrons).toEqual(musterRoll('eagle'));
+    expect(musterRoll('takaran').map((s) => s.total)).toEqual([12, 12, 8, 8]);
+  });
+
+  it('reports each squadron as she launches, fights, comes home and stands down', () => {
+    const { game, deck } = exercise();
+    deck.launch('eagles', false, 1);
+    expect(deck.squadrons[1]).toMatchObject({ name: 'Bravo Squadron', stage: 'Launching', out: 4, ready: 8 });
+    expect(deck.squadrons[0]).toMatchObject({ stage: 'Ready', out: 0, ready: 12 });
+    watch(game, 200, () => !onStation(deck));
+    expect(deck.squadrons[1]).toMatchObject({ stage: 'On station', leader: 'Eagle Bravo 1' });
+    deck.recall(deck.squadron(1));
+    expect(deck.squadrons[1]).toMatchObject({ stage: 'Recovering', returning: 4 });
+    recover(game, deck);
+    expect(deck.squadrons[1]).toMatchObject({ stage: 'Ready', out: 0, lost: 0 });
+  });
+
+  it('draws a squadron as one plate on her lowest number in sight, and names the fighter followed', () => {
+    const { game, deck } = exercise();
+    deck.launch('eagles', true);
+    deck.launch('petrels', false);
+    const alpha = deck.squadron(0);
+    const all = squadronPlates(game.units, game.units);
+    expect([...all.text]).toEqual([[alpha[0].id, 'Alpha × 12']]);
+    expect(all.marks.size).toBe(11);
+    // Her leader out of the frame: the next number carries the plate.
+    const part = squadronPlates(game.units, alpha.slice(3, 6));
+    expect([...part.text]).toEqual([[alpha[3].id, 'Alpha × 12']]);
+    expect([...part.marks]).toEqual([alpha[4].id, alpha[5].id]);
+    // The one the camera follows keeps her own name beside the squadron's plate.
+    const followed = squadronPlates(game.units, game.units, alpha[5]);
+    expect(followed.marks.has(alpha[5].id)).toBe(false);
+    expect(followed.text.has(alpha[5].id)).toBe(false);
+    expect(followed.marks.size).toBe(10);
+  });
+
+  it('names the apron spots the way flight control calls them', () => {
+    const { deck } = exercise();
+    expect(deck.apron.spots.map(spotName)).toEqual([
+      'Apron port fore',
+      'Apron port aft',
+      'Apron centre fore',
+      'Apron centre aft',
+      'Apron starboard fore',
+      'Apron starboard aft',
+    ]);
   });
 });

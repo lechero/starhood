@@ -16,8 +16,20 @@ import {
   steel,
   white,
 } from './mesh';
-import { landingMark, laneDoor, liftPlatform } from './deck-markings';
-import { apron, apronDeck, apronX, bay, laneHalf, launchTubes, lift, liftTop, locks, slot } from './airframes';
+import { landingMark, laneDoor, liftPlatform, lockDoor, spotMark, towLine } from './deck-markings';
+import {
+  apron,
+  apronDeck,
+  apronRows,
+  apronX,
+  bay,
+  laneHalf,
+  launchTubes,
+  lift,
+  liftTop,
+  locks,
+  slot,
+} from './airframes';
 import { fixtures, placed, units } from './canon';
 import { cells, tubes, tubeLip, tubeRadius, cellRadius, missileBanks, plasmaFoot, plasmaPorts, plasmaReach } from './launchers';
 import { breadth, driveOffsets, plating, railWells, section, sides, skin, wellRadius as well } from './shell';
@@ -735,18 +747,30 @@ export function hangars(b: HullBuilder, flying: FlightDeck = false) {
   const x = apron.fore,
     length = apron.fore - apron.aft;
   b.box(apronX, 0, apronDeck - 0.35, length - 0.2, 2 * apron.half - 0.2, 0.7, slate);
-  for (const [n, { y }] of locks.entries()) landingMark(b, apronX, y, apronDeck, n + 1, true);
-  for (let i = 0; i < 9; i++) b.box(apron.aft + 0.9, (i - 4) * 1.3, apronDeck + 0.01, 0.5, 0.7, 0.03, white, 0.7);
-  for (const { y, w, h } of locks) {
+  for (const [n, { y }] of locks.entries()) {
+    landingMark(b, apronX, y, apronDeck, n + 1, true);
+    // A fighter spot behind each stand, and the tow line through both to the lock.
+    spotMark(b, apronRows.aft, y, apronDeck);
+    towLine(b, y, apronDeck, apronRows.aft + 1.9, x - 0.4, apronX);
+  }
+  for (let i = 0; i < 9; i++) b.box(apron.aft + 0.3, (i - 4) * 1.3, apronDeck + 0.01, 0.32, 0.7, 0.03, white, 0.7);
+  for (const lock of locks) {
+    const { y, w, h } = lock;
     const z = apronDeck + h / 2;
-    b.box(x - 0.05, y, z + 0.12, 0.5, w + 0.5, h + 0.45, steel);
-    b.box(x - 0.32, y, z, 0.1, w, h, black);
+    if (flying === true) {
+      // A moving deck rolls the leaf up, so the frame is open on a dark lock.
+      b.box(x - 0.05, y, apronDeck + h + 0.17, 0.5, w + 0.5, 0.35, steel);
+      for (const s of sides) b.box(x - 0.05, y + s * (w / 2 + 0.125), z + 0.12, 0.5, 0.25, h + 0.45, steel);
+      b.box(x - 0.02, y, z, 0.44, w, h, black);
+    } else {
+      b.box(x - 0.05, y, z + 0.12, 0.5, w + 0.5, h + 0.45, steel);
+      lockDoor(b, lock, x - 0.32, y, apronDeck + h);
+    }
     b.box(x - 0.36, y, z + h / 2 + 0.16, 0.12, w, 0.14, ice, 2);
     for (const s of sides) {
       b.box(x - 0.36, y + s * (w / 2 + 0.1), z, 0.12, 0.12, h, bronze);
       b.box(x - 0.4, y + s * (w / 2 - 0.22), z, 0.05, 0.08, h * 0.92, gold, 0.65);
     }
-    for (let i = 0; i < 5; i++) b.box(x - 0.385, y, apronDeck + (h * (i + 0.6)) / 5.4, 0.05, w * 0.84, h / 9, i === 4 ? steel : navy);
   }
   for (const s of sides) {
     // Coaming and corner lights around the recovery lift.

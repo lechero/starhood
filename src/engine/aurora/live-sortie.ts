@@ -3,7 +3,7 @@ import type { Wing } from '../../lib/flight/aurora/grid';
 import { subtract } from '../../lib/flight/propagator';
 import type { BattleField } from '../battle-field';
 import { wingName } from '../capitals';
-import { apronX, apronY, lift, liftPadZ, shuttlePadZ } from './airframes';
+import { apron, apronPadZ, apronX, apronY, lift, liftPadZ, shuttlePadZ, type ApronSpot } from './airframes';
 import { lanePhase, railState, releaseTime } from './catapult';
 import {
   craftDrive,
@@ -18,12 +18,16 @@ import {
 import { Helm, pilotReserve } from './helm';
 import { metresPerUnit as m } from './profile';
 import { duration, eaglePose, petrelPose, type Craft, type Flight, securedFlights } from './sortie';
+import { station, type Seat } from './squadrons';
 
 const zero: Vec3 = [0, 0, 0];
 const metres = (x: number, y: number, z: number): Vec3 => [x * m, y * m, z * m];
 const point = (p: { x: number; y: number; z: number }) => metres(p.x, p.y, p.z);
 export const transfer = 9;
 const returnLift = 0.72;
+// The deck tractor takes a fighter from her spot through the lock at a
+// walking pace. The lock then cycles before the next one may follow.
+const tow = { speed: 4, push: 0.7, inside: 2.6, cycle: 8 };
 type Stage =
   | 'Standby'
   | 'Transfer rail'
@@ -34,6 +38,7 @@ type Stage =
   | 'Approach'
   | 'Descent'
   | 'Lift down'
+  | 'Strike below'
   | 'Under orders'
   | 'Manual'
   | 'Holding'
@@ -52,9 +57,17 @@ export class DeckCraft {
   deltaV: number;
   readonly stand: Vec3;
   readonly station: Vec3;
-  readonly pad: Vec3;
-  readonly gate: Vec3;
+  pad: Vec3;
+  gate: Vec3;
+  /** The gate over her own lift or stand, wherever she is sent to land. */
+  readonly home: Vec3;
   readonly name: string;
+  /** How she comes home: down her bay's lift, or onto the shuttle apron. */
+  route: 'lift' | 'apron' = 'lift';
+  spot?: ApronSpot;
+  /** The deck clears a tow once the lane ahead and the lock are empty. */
+  cleared = true;
+  private locked = 0;
   readonly fighter: boolean;
   readonly trail: Vec3[] = [];
   lost = false;
@@ -70,22 +83,55 @@ export class DeckCraft {
     public outbound: boolean,
     previous?: DeckCraft,
     readonly delay = second ? (craft === 'eagles' ? 12 : 15) : 0,
+    /** Her place in a squadron: her own stand, tube, station and call sign. */
+    readonly seat?: Seat,
   ) {
     this.fighter = craft === 'eagles';
-    this.name = this.fighter
-      ? wingName[wing] + (second ? ' Bravo' : ' Alpha') + (side < 0 ? ' 1' : ' 2')
-      : 'Petrel 0' + (side < 0 ? 1 : 2);
-    this.station = point(this.fighter ? eaglePose(side, !second, 1, true, wing) : petrelPose(side, 1, true));
-    this.pad = this.fighter
-      ? metres(lift.x, side * lift.y, liftPadZ(wing))
-      : metres(apronX, side * apronY, shuttlePadZ);
-    this.gate = this.fighter
-      ? metres(lift.x, side * lift.y, liftPadZ(wing) + 16)
-      : metres(apronX, side * apronY, shuttlePadZ + 18);
-    this.stand = this.fighter ? point(eaglePose(side, !second, 0, true, wing)) : [...this.pad];
+    this.name =
+      seat?.name ??
+      (this.fighter
+        ? wingName[wing] + (second ? ' Bravo' : ' Alpha') + (side < 0 ? ' 1' : ' 2')
+        : 'Petrel 0' + (side < 0 ? 1 : 2));
+    this.station = point(
+      seat ? station(seat) : this.fighter ? eaglePose(side, !second, 1, true, wing) : petrelPose(side, 1, true),
+    );
+    [this.pad, this.gate] = this.liftPoints();
+    this.home = [...this.gate];
+    this.stand = this.fighter ? point(this.rail(0, true)) : [...this.pad];
     this.position = [...(previous?.position ?? (outbound ? this.stand : this.station))];
     this.velocity = previous ? [...previous.velocity] : [0, 0, 0];
     this.deltaV = previous?.deltaV ?? craftDrive[craft].deltaV;
+  }
+  private liftPoints(): [Vec3, Vec3] {
+    const { side, wing } = this;
+    return this.fighter
+      ? [metres(lift.x, side * lift.y, liftPadZ(wing)), metres(lift.x, side * lift.y, liftPadZ(wing) + 16)]
+      : [metres(apronX, side * apronY, shuttlePadZ), metres(apronX, side * apronY, shuttlePadZ + 18)];
+  }
+  // The deck gear's own path for her: stand, rail, tube, lift.
+  private rail(phase: number, outbound: boolean) {
+    return eaglePose(this.side, !this.second, phase, outbound, this.wing, this.seat);
+  }
+  /** Send her to a spot on the shuttle apron, or back to her lift with none. */
+  assign(spot?: ApronSpot) {
+    this.spot = spot;
+    this.route = spot ? 'apron' : 'lift';
+    if (!spot) [this.pad, this.gate] = this.liftPoints();
+    else {
+      const z = apronPadZ(this.wing);
+      this.pad = metres(spot.x, spot.y, z);
+      this.gate = metres(spot.x, spot.y, z + 16);
+    }
+  }
+  /** Through the lock door with her tail clear, where the plating hides her. */
+  get below() {
+    return this.stage === 'Strike below' && this.position[0] > (apron.fore + 1.7) * m;
+  }
+  /** How far the lock ahead of her stands open while she is under tow. */
+  get doorway() {
+    if (this.stage !== 'Strike below' || !this.cleared) return 0;
+    const x = this.position[0] / m;
+    return ramp(x, (this.spot?.x ?? apron.fore) + 0.4, apron.fore - 3.2) * (1 - ramp(this.locked, 0.4, 3.4));
   }
   get done() {
     return this.stage === 'On station' || this.stage === 'Secured';
@@ -95,6 +141,7 @@ export class DeckCraft {
       this.stage === 'Transfer rail' ||
       this.stage === 'Catapult' ||
       this.stage === 'Lift down' ||
+      this.stage === 'Strike below' ||
       (this.stage === 'Standby' && this.outbound)
     );
   }
@@ -144,7 +191,9 @@ export class DeckCraft {
     const height = (this.position[2] - this.pad[2]) / m;
     const gear = this.mechanical || this.stage === 'Secured' ? 1 : docking ? 1 - ramp(height, 9, 15) : 0;
     if (!this.fighter) return { ...vectorPods(p, docking ? 1 : 0), gear, spread: 0, internal: false };
-    const rig = eaglePose(this.side, !this.second, this.phase, this.outbound, this.wing);
+    // Under tow she is folded on her gear, and gone once the door shuts.
+    if (this.stage === 'Strike below') return { ...p, gear: 1, spread: 0, internal: this.lost || this.below, tilt: 0 };
+    const rig = this.rail(this.phase, this.outbound);
     const attached = this.mechanical || this.stage === 'Secured';
     return {
       ...p,
@@ -211,6 +260,18 @@ export class DeckCraft {
       const height = (this.position[2] - this.pad[2]) / (this.gate[2] - this.pad[2]);
       this.phase = 0.63 + 0.09 * (1 - height);
       if (this.flyTo(this.pad, this.fighter ? 12 : 8, field)) this.stage = this.fighter ? 'Lift down' : 'Secured';
+    } else if (this.stage === 'Strike below') {
+      // The tractor holds her on the spot until the deck clears the lane.
+      const end = (apron.fore + tow.inside) * m;
+      const left = end - this.position[0];
+      const speed =
+        !this.cleared || left <= 0
+          ? 0
+          : Math.min(tow.speed, this.velocity[0] + tow.push * dt, Math.sqrt(2 * tow.push * left) + 0.05);
+      this.velocity = [speed, 0, 0];
+      this.acceleration = [0, 0, 0];
+      this.position = [Math.min(end, this.position[0] + speed * dt), this.pad[1], this.pad[2]];
+      if (left <= 0 && (this.locked += dt) >= tow.cycle) this.stage = 'Secured';
     } else if (this.stage === 'Manual') {
       // The same split gravity step and the same drive as the autopilot.
       field.kick(this, zero, dt);
@@ -220,7 +281,7 @@ export class DeckCraft {
       if (this.deltaV <= pilotReserve(Math.hypot(...this.velocity))) this.release();
     } else if (this.stage === 'Lift down') {
       this.phase = Math.min(1, returnLift + (this.liftTime += dt) / 54);
-      const p = eaglePose(this.side, !this.second, this.phase, false, this.wing);
+      const p = this.rail(this.phase, false);
       this.position = point(p);
       this.velocity = [p.vx, p.vy, p.vz];
       if (this.phase >= 1) this.stage = 'Secured';

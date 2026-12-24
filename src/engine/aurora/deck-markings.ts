@@ -1,6 +1,6 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import { launchTubes, lift, slot } from './airframes';
-import { gold, graphite, ice, navy, silver, steel, white, type HullBuilder } from './mesh';
+import { black, gold, graphite, ice, navy, silver, steel, white, type HullBuilder } from './mesh';
 import { plating } from './shell';
 
 // Flush paint on each berth. Keep the centre bare for the landing shoes.
@@ -78,4 +78,34 @@ export function laneDoor(b: HullBuilder, side: number, lead: boolean) {
     });
   b.patch(rows(inner + 0.02, outer - 0.02, 0.04), graphite);
   b.patch(rows(tube.y - 0.05, tube.y + 0.05, 0.06), gold, 0.5);
+}
+
+// The leaf of one spacecraft lock, hung from its top edge so a moving deck
+// can roll it up into the lintel. Drawn in place for a ship that stands still.
+export function lockDoor(b: HullBuilder, lock: { w: number; h: number }, x = 0, y = 0, top = 0) {
+  const { w, h } = lock;
+  b.box(x, y, top - h / 2, 0.1, w, h, black);
+  for (let i = 0; i < 5; i++)
+    b.box(x - 0.065, y, top - h + (h * (i + 0.6)) / 5.4, 0.05, w * 0.84, h / 9, i === 4 ? steel : navy);
+}
+
+// The tow line of one apron lane: dashes from the aft spot to the fore
+// stand and on to the lock sill, with a stop bar short of the door.
+export function towLine(b: HullBuilder, y: number, z: number, from: number, to: number, stand: number) {
+  for (let x = from; x < to - 0.5; x += 0.9) {
+    // Leave the painted stand clear for the landing shoes.
+    if (Math.abs(x + 0.25 - stand) < 2.3) continue;
+    b.box(x + 0.25, y, z + 0.012, 0.5, 0.07, 0.02, gold, 0.55);
+  }
+  b.box(to - 0.35, y, z + 0.012, 0.09, 1.5, 0.02, white, 0.6);
+}
+
+// Corner brackets for a fighter's touchdown spot behind a shuttle stand.
+// The stand's own number lies inside them.
+export function spotMark(b: HullBuilder, x: number, y: number, z: number, length = 3.5, width = 2.5) {
+  for (const a of [-1, 1])
+    for (const s of [-1, 1]) {
+      b.box(x + a * (length / 2 - 0.3), y + s * (width / 2), z + 0.012, 0.6, 0.07, 0.02, ice, 0.9);
+      b.box(x + a * (length / 2), y + s * (width / 2 - 0.25), z + 0.012, 0.07, 0.5, 0.02, ice, 0.9);
+    }
 }

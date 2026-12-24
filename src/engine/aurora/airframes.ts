@@ -27,6 +27,16 @@ export const locks = [-apronY, 0, apronY].map((y, n) => ({
   w: units(drawn.bDeck.airlocks[n]),
   h: n === 1 ? 2.7 : 2.1,
 }));
+// Where a fighter may put down on the apron: a fore spot on each painted
+// stand and an aft spot behind it, in line with a lock. The side lanes are
+// the Petrels' own stands. A folded Eagle is 17 m against a Petrel's 42 m,
+// so two fit nose to tail in a lane the shuttle fills alone. The lanes and
+// the door widths are the sheet's. The spots and their spacing are ours.
+export const apronRows = { fore: apronX, aft: 27.9 };
+export const apronSpots = locks.flatMap((lock, lane) =>
+  (['fore', 'aft'] as const).map((row) => ({ lane, row, x: apronRows[row], y: lock.y, door: lock })),
+);
+export type ApronSpot = (typeof apronSpots)[number];
 // A folded Eagle fits twelve to a row. The longer, fixed-wing interceptors
 // still need the wider ten-place spacing. All four rows share one pitch.
 export const bay = { aft: 40.8, fore: 80, inner: 6.5, outer: 16.3 };
@@ -41,15 +51,22 @@ function arrangeWing(columns: number) {
   const escorts = [columns - 2, columns / 2];
   const spares = [columns / 2 - 3, 0];
   const active = [...escorts, ...spares];
+  // One stand per airframe: side, then row, then column from aft to fore.
   const stands = [-1, 1].flatMap((side) =>
-    standRows.flatMap((y) =>
-      Array.from({ length: columns }, (_, i) => ({
-        x: at(i), y: side * y, flying: y === fighterY && active.includes(i),
+    standRows.flatMap((y, row) =>
+      Array.from({ length: columns }, (_, column) => ({
+        x: at(column),
+        y: side * y,
+        side,
+        row,
+        column,
+        flying: y === fighterY && active.includes(column),
       })),
     ),
   );
   return {
     pitch,
+    columns,
     stands,
     parked: stands.filter((s) => !s.flying),
     fighterX: (lead: boolean) => at(escorts[lead ? 0 : 1]),
@@ -83,3 +100,4 @@ export const apronDeck = 0.06;
 export const fighterPadZ = (type: Wing) => fighterDeck + fighterFeet * deckScale(type);
 export const liftPadZ = (type: Wing) => liftTop + fighterFeet * deckScale(type);
 export const shuttlePadZ = apronDeck + petrelFeet * deckScale('petrel');
+export const apronPadZ = (type: Wing) => apronDeck + fighterFeet * deckScale(type);

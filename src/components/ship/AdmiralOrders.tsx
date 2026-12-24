@@ -4,6 +4,81 @@ import { Glyph } from '~/components/ui/icons';
 import type { createBattleControls } from './VesselBattle';
 import './admiral-orders.css';
 
+type Controls = ReturnType<typeof createBattleControls>;
+type Row = NonNullable<ReturnType<Controls['hud']>['fleet']>['roster'][number];
+type Squadron = NonNullable<ReturnType<Controls['hud']>['squadrons']>[number];
+
+function readout(unit: Row) {
+  if (unit.drift !== undefined) return unit.drift.toFixed(2) + ' m';
+  if (!unit.dv) return '';
+  return unit.eta ? Math.ceil(unit.eta) + ' s' : unit.g + ' g';
+}
+// One line for a squadron: where she is, and how many of her.
+function muster(sq: Squadron) {
+  if (!sq.out) {
+    const gone = sq.lost ? ' · ' + sq.lost + ' lost' : '';
+    return sq.stage === 'Ready' ? 'Aboard' + gone : sq.stage === 'Lost' ? 'Lost' : 'Refuel at berth' + gone;
+  }
+  return (
+    sq.stage +
+    ' · ' +
+    sq.out +
+    ' out' +
+    (sq.returning && sq.returning < sq.out ? ' · ' + sq.returning + ' inbound' : '') +
+    (sq.lost ? ' · ' + sq.lost + ' lost' : '')
+  );
+}
+
+// A ship, a Petrel or one fighter of an opened squadron.
+function UnitRow(props: { unit: Row; controls: Controls; patrol: boolean; following: boolean }) {
+  return (
+    <div class="ao-row">
+      <button
+        class="ao-unit"
+        aria-label={'Select ' + props.unit.name}
+        aria-pressed={props.unit.selected ? 'true' : 'false'}
+        title={
+          props.unit.name +
+          ' · ' +
+          props.unit.g +
+          ' g · ' +
+          props.unit.action +
+          (props.unit.cost !== undefined ? ' · Planned Δv ' + Math.round(props.unit.cost) + ' m/s' : '')
+        }
+        onClick={() => props.controls.select([props.unit.id], true)}
+      >
+        <Glyph
+          name={props.unit.kind === 'Fighter' ? 'rocket' : props.unit.name === 'Aurora' ? 'flag' : 'ship'}
+          size={15}
+        />
+        <span>
+          {props.unit.name}
+          <b>{Math.round(props.unit.dv)}</b>
+          <small data-warning={!props.unit.dv}>
+            {props.unit.dv === 0
+              ? 'Drift · Δv spent'
+              : props.unit.eta
+                ? 'Move · Δv ' + Math.round(props.unit.cost!)
+                : props.unit.action}
+            <em>{readout(props.unit)}</em>
+          </small>
+        </span>
+      </button>
+      <Show when={props.patrol}>
+        <button
+          class="ao-follow"
+          aria-label={'Follow ' + props.unit.name}
+          aria-pressed={props.following ? 'true' : 'false'}
+          title={'Follow ' + props.unit.name}
+          onClick={() => props.controls.focus(props.unit.id, false, 'follow')}
+        >
+          <Glyph name="focus" size={15} />
+        </button>
+      </Show>
+    </div>
+  );
+}
+
 export function AdmiralOrders(props: {
   controls: ReturnType<typeof createBattleControls>;
   local?: boolean;
@@ -15,11 +90,15 @@ export function AdmiralOrders(props: {
   const fleet = () => actions().hud().fleet!;
   const field = () => fleet().field;
   const selected = createMemo(() => fleet().roster.filter((unit) => unit.selected));
-  function readout(unit: ReturnType<typeof fleet>['roster'][number]) {
-    if (unit.drift !== undefined) return unit.drift.toFixed(2) + ' m';
-    if (!unit.dv) return '';
-    return unit.eta ? Math.ceil(unit.eta) + ' s' : unit.g + ' g';
-  }
+  // Fighters are listed under their squadron, so forty-eight of them stay four rows.
+  const singles = createMemo(() => fleet().roster.filter((unit) => unit.squadron === undefined));
+  const [opened, setOpened] = createSignal<number>();
+  const recovery = () => actions().hud().recovery;
+  const landing = () => {
+    const r = recovery();
+    if (!r?.pattern) return r?.spots.length ? 'Striking below · ' + r.spots.length + ' on the apron' : '';
+    return r.hold ?? 'Recovering ' + r.pattern + ' · ' + (r.apron ? 'Lifts and apron' : 'Lifts');
+  };
   const [toggle, setToggle] = createSignal<boolean>();
   const [details, setDetails] = createSignal(false);
   const [compact, setCompact] = createSignal(true);
@@ -86,11 +165,12 @@ export function AdmiralOrders(props: {
           <div class="ao-deck">
             <Show when={patrol()}>
               <button
-                aria-label="Launch fighter"
+                aria-label="Launch squadron"
+                title="Launch the next ready squadron"
                 disabled={!actions().hud().ammo.Wing}
-                onClick={() => actions().deploy('eagles', false)}
+                onClick={() => actions().deploy('eagles')}
               >
-                <Glyph name="rocket" size={14} /> Fighter · {actions().hud().ammo.Wing}
+                <Glyph name="rocket" size={14} /> Squadron · {actions().hud().ammo.Wing}
               </button>
             </Show>
             <button
@@ -110,48 +190,123 @@ export function AdmiralOrders(props: {
               </button>
             </Show>
           </div>
+          <Show when={actions().hud().squadrons}>
+            <div class="ao-label">
+              Squadrons <span>Fit to launch</span>
+            </div>
+            <For each={actions().hud().squadrons} keyed={false}>
+              {(sq) => {
+                const members = () => fleet().roster.filter((unit) => unit.squadron === sq().index);
+                const lead = () => members()[0];
+                return (
+                  <div class="ao-squadron">
+                    <div class="ao-row">
+                      <button
+                        class="ao-unit"
+                        aria-label={'Select ' + sq().name}
+                        aria-pressed={members().length && members().every((u) => u.selected) ? 'true' : 'false'}
+                        disabled={!members().length}
+                        title={sq().name + ' · ' + muster(sq())}
+                        onClick={() =>
+                          actions().select(
+                            members().map((u) => u.id),
+                            true,
+                          )
+                        }
+                      >
+                        <Glyph name="rocket" size={15} />
+                        <span>
+                          {sq().call}
+                          <b>
+                            {sq().ready}/{sq().total}
+                          </b>
+                          <small data-warning={sq().stage === 'Refuel' || sq().stage === 'Lost'}>
+                            {muster(sq())}
+                            <em>{sq().fuel === undefined ? '' : Math.round(sq().fuel!)}</em>
+                          </small>
+                        </span>
+                      </button>
+                      <Show when={members().length}>
+                        <button
+                          class="ao-follow"
+                          aria-label={(opened() === sq().index ? 'Hide ' : 'List ') + sq().name}
+                          aria-expanded={opened() === sq().index ? 'true' : 'false'}
+                          title={'Fighters of ' + sq().name}
+                          onClick={() => setOpened(opened() === sq().index ? undefined : sq().index)}
+                        >
+                          <Glyph name="down" size={13} />
+                        </button>
+                      </Show>
+                    </div>
+                    <div class="ao-split ao-wing">
+                      <button
+                        aria-label={'Launch ' + sq().name}
+                        title={'Launch every ready fighter of ' + sq().name}
+                        disabled={!sq().ready}
+                        onClick={() => actions().deploy('eagles', true, sq().index)}
+                      >
+                        Launch {sq().ready || ''}
+                      </button>
+                      <button
+                        aria-label={'Launch a flight of ' + sq().name}
+                        title="Launch her next flight of four"
+                        disabled={!sq().ready}
+                        onClick={() => actions().deploy('eagles', false, sq().index)}
+                      >
+                        Flight
+                      </button>
+                      <button
+                        aria-label={'Recall ' + sq().name}
+                        disabled={sq().out === sq().returning}
+                        onClick={() => actions().recall({ squadron: sq().index })}
+                      >
+                        Recall
+                      </button>
+                    </div>
+                    <Show when={opened() === sq().index}>
+                      <For each={members()} keyed={false}>
+                        {(u) => (
+                          <UnitRow
+                            unit={u()}
+                            controls={actions()}
+                            patrol={patrol()}
+                            following={actions().hud().focus.id === u().id}
+                          />
+                        )}
+                      </For>
+                    </Show>
+                    <Show when={patrol() && lead() && opened() !== sq().index}>
+                      <button
+                        class="ao-lead"
+                        aria-label={'Follow ' + sq().name}
+                        aria-pressed={members().some((u) => u.id === actions().hud().focus.id) ? 'true' : 'false'}
+                        onClick={() => actions().focus(lead().id, false, 'follow')}
+                      >
+                        <Glyph name="focus" size={13} /> Follow {lead().name}
+                      </button>
+                    </Show>
+                  </div>
+                );
+              }}
+            </For>
+            <Show when={landing()}>
+              <p class="ao-landing" data-warning={!!recovery()?.hold} role="status">
+                {landing()}
+              </p>
+            </Show>
+            <For each={recovery()?.spots ?? []}>{(line) => <p class="ao-landing">{line}</p>}</For>
+          </Show>
           <div class="ao-label">
             Allies <span>Δv left · m/s</span>
           </div>
-          <For each={fleet().roster} keyed={false}>
+          <For each={singles()} keyed={false}>
             {(u) => (
-              <div class="ao-row">
-                <button
-                  class="ao-unit"
-                  aria-label={'Select ' + u().name}
-                  aria-pressed={u().selected ? 'true' : 'false'}
-                  title={
-                    u().name +
-                    ' · ' +
-                    u().g +
-                    ' g · ' +
-                    u().action +
-                    (u().cost !== undefined ? ' · Planned Δv ' + Math.round(u().cost!) + ' m/s' : '')
-                  }
-                  onClick={() => actions().select([u().id], true)}
-                >
-                  <Glyph name={u().kind === 'Fighter' ? 'rocket' : u().name === 'Aurora' ? 'flag' : 'ship'} size={15} />
-                  <span>
-                    {u().name}
-                    <b>{Math.round(u().dv)}</b>
-                    <small data-warning={!u().dv}>
-                      {u().dv === 0 ? 'Drift · Δv spent' : u().eta ? 'Move · Δv ' + Math.round(u().cost!) : u().action}
-                      <em>{readout(u())}</em>
-                    </small>
-                  </span>
-                </button>
-                <Show when={patrol()}>
-                  <button
-                    class="ao-follow"
-                    aria-label={'Follow ' + u().name}
-                    aria-pressed={actions().hud().focus.id === u().id ? 'true' : 'false'}
-                    title={'Follow ' + u().name}
-                    onClick={() => actions().focus(u().id, false, 'follow')}
-                  >
-                    <Glyph name="focus" size={15} />
-                  </button>
-                </Show>
-              </div>
+              <UnitRow
+                unit={u()}
+                controls={actions()}
+                patrol={patrol()}
+                following={actions().hud().focus.id === u().id}
+              />
             )}
           </For>
           <Show when={moving()}>

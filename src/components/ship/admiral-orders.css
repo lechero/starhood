@@ -29,6 +29,15 @@
 .ad-orders .ao-deck button:first-child {grid-column:1/-1;color:#92e7ff;background:#15394a}
 .ad-orders .ao-unit span {overflow:hidden;text-overflow:ellipsis}
 .ad-orders .ao-unit small {white-space:normal}
+.ao-squadron {margin-bottom:5px;border-radius:7px;background:#0b1d2f}
+.ao-squadron .ao-row {display:flex;align-items:center;gap:3px}
+.ad-orders .ao-squadron .ao-follow {flex:0 0 30px;color:#99c6dd;background:transparent}
+.ao-squadron .ao-follow[aria-expanded=true] svg {transform:rotate(180deg)}
+.ad-orders .ao-wing button {min-height:26px;font-size:11px;padding-inline:2px}
+.ad-orders .ao-wing button:first-child {color:#92e7ff;background:#15394a}
+.ad-orders .ao-wing button:last-child {color:#ffda99;background:#312a25}
+.ad-orders .ao-lead {width:100%;min-height:24px;margin-top:3px;justify-content:start;padding-inline:8px;color:#99c6dd;background:transparent;font-size:11px}
+.ao-body .ao-landing {margin-block:3px;font:500 10px/1.4 var(--font-mono)}
 .ao-label {display:flex;justify-content:space-between;margin:12px 2px 6px;font:500 10px var(--font-mono);text-transform:uppercase;letter-spacing:.05em;color:#9eb8ce}
 .ad-orders .ao-unit {background:transparent;justify-content:start;text-align:left;width:100%;margin:2px 0;padding:5px 6px;gap:8px}
 .ao-unit span {flex:1;min-width:0}
