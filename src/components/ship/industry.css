@@ -161,7 +161,9 @@
 .sd .sd-modes .sd-industry[data-active] {color:#83f4c6;background:#104136}
 @media (max-width:860px) {
   .sd .sd-modes .sd-industry span {display:none}
-  .sd .sd-modes button.sd-industry svg {display:block}
+  /* The deck's own sheets load after this one and hide the bar's icons.
+     The :not() outranks them, so the button is never left blank. */
+  .sd .sd-modes button.sd-industry:not(.sd-expand) svg {display:block}
   .sd .sd-modes .sd-industry {padding-inline:6px}
 }
 /* The bar on /ship carries two more views, and its header is wider. */
