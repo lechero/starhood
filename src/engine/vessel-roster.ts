@@ -52,6 +52,7 @@ export type Readiness = {
 // The EDF and the Alliance sail under the flagship's flag. Their allies keep
 // their own chain of command. A Jung hull takes no orders at all.
 const flags: Record<string, Authority> = { EDF: 'command', Alliance: 'command', Jung: 'hostile' };
+export const authorityFor = (ship: Capital) => flags[ship.faction] ?? 'allied';
 export const authorityNames: Record<Authority, string> = {
   flagship: 'Flagship',
   command: 'Under your flag',
@@ -102,7 +103,7 @@ function enlist(ship: Capital): Vessel {
     role: ship.role,
     metres: ship.span,
     color: ship.color,
-    authority: flags[ship.faction] ?? 'allied',
+    authority: authorityFor(ship),
     battery: isArmed(hull) ? arsenal[hull].name : undefined,
     // Some hulls show drives or generators where others show bays.
     bays: bays === 'Bays' || bays === 'Falcons' ? bays : undefined,

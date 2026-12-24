@@ -52,7 +52,16 @@ import { localHost } from '~/engine/ship-local';
 import { fleetObserver } from '~/engine/fleet-observer';
 import { parking } from '~/engine/aurora/airframes';
 import { inferredLength } from '~/engine/canon-fleet';
-import { capitals, fighters, wingName, fleetKey, fleetFor, type Capital, type OrbitalContact } from '~/engine/capitals';
+import {
+  capitals,
+  fighters,
+  wingName,
+  fleetKey,
+  fleetFor,
+  orbitalFleet,
+  type Capital,
+  type OrbitalContact,
+} from '~/engine/capitals';
 import { orbitalPort, type Port } from '~/engine/ship-ports';
 import { assignment, posting, type Offer } from '~/lib/flight/ship-jobs';
 import { JobBoard } from './JobBoard';
@@ -83,7 +92,8 @@ import { AU_KM, SECONDS_PER_DAY } from '~/lib/astro/constants';
 import { formatDistance, formatJd } from '~/lib/astro/format';
 import { DRIVE_SETTINGS } from '~/lib/flight/controls';
 import { availableDeltaV, burnDeltaV, TANK_CAPACITY } from '~/lib/flight/fuel';
-import type { Course } from '~/lib/flight/navigation';
+import { norm, type Course } from '~/lib/flight/navigation';
+import { subtract } from '~/lib/flight/propagator';
 import { routePlayhead } from '~/lib/flight/playback';
 import { destinations, passagesInReach } from '~/lib/flight/reach';
 import { reserve } from '~/lib/flight/route';
@@ -133,7 +143,7 @@ import { type Weapon } from '~/engine/aurora/exercise';
 import { shieldDuration, shieldRun, type ShieldRun } from '~/engine/aurora/shield-run';
 import { FlightOperations, WeaponsDrill, ShieldDrill } from './FlightOperations';
 import { InteriorExplorer } from './InteriorExplorer';
-import { LocalOrbits } from './LocalOrbits';
+import { LocalOrbits, OrbitalPicker } from './LocalOrbits';
 import { CoursePlot, type CourseOverlay } from './CoursePlot';
 import { NavigationTelemetry, StationOrbit } from './NavigationTelemetry';
 import { SpeedView } from './SpeedView';
@@ -1893,6 +1903,22 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       } else if (close) aimAtContact(true);
       return;
     }
+    if (id.startsWith('fleet-at/')) {
+      const world = id.slice('fleet-at/'.length);
+      // The group opens the station ring, even if a different world is
+      // currently being followed or a voyage is being plotted.
+      const ships = orbitalFleet(world, s());
+      if (!ships.length) return;
+      const status = observer()?.status ?? s();
+      const ring = status.orbitFor(world);
+      if (norm(subtract(status.state.position, ring.position)) > 2 * ring.radius)
+        followFleet(ships.find((ship) => ship.hull !== 'vigil') ?? ships[0]);
+      setHost(world);
+      setNavigationInk(true);
+      const orbit = scale()?.admiral?.fits.find((fit) => fit.name === 'Orbit');
+      if (orbit) frameView(orbit);
+      return;
+    }
     if (id.startsWith('fleet/')) {
       const ship = capitals.find((c) => fleetKey(c) === id);
       if (ship && props.unified) return followFleet(ship, close);
@@ -3533,6 +3559,18 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           </button>
         </Show>
         <ZoomNotice hint={panel() || courseView() || speedView() ? undefined : zoomHint()} />
+        <Show when={props.admiral && navigating() && !routeLens() && navigationInk() && observer()}>
+          {(tracked) => (
+            <div class="so-frame">
+              <OrbitalPicker
+                status={s()}
+                world={tracked().ship.id}
+                current={tracked().ship.hull}
+                follow={followFleet}
+              />
+            </div>
+          )}
+        </Show>
         <Show when={snapshot() && !observer() && navigating() && !routeLens() && (navigationInk() || surface())}>
           <LocalOrbits
             followShip={props.unified ? followFleet : undefined}
@@ -3685,7 +3723,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               : tactical() || following()
                 ? 'Dial radius'
                 : solar()
-                  ? 'Solar radius'
+                  ? props.admiral
+                    ? 'Sol · log scale'
+                    : 'Solar radius'
                   : 'Orbit radius'}
         </small>
         <span ref={(el) => (readout = el)} />

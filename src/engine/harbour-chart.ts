@@ -12,6 +12,7 @@ export interface HarbourTools {
   host: string;
   project(v: Vec3): Point;
   onChart(p: Point, gap: number): boolean;
+  reserve?(p: Point): boolean;
   path(points: Vec3[], color: string, weight?: number, dash?: number[]): void;
   // True when the name found room.
   label(p: Point, text: string, color: string, gap: number, key: string, tag: { text: string; color: string }): boolean;
@@ -169,7 +170,9 @@ function contacts(harbour: Harbour, tools: HarbourTools): Contact[] {
 // Draws the traffic of one world's chart in two passes: the ships and their
 // tracks first, then, once the chart's own names are down, theirs.
 export function chartHarbour(ctx: CanvasRenderingContext2D, harbour: Harbour, tools: HarbourTools) {
-  const seenHere = contacts(harbour, tools);
+  const seenHere = contacts(harbour, tools).filter(
+    ({ p }) => !tools.reserve || !tools.onChart(p, 10) || tools.reserve(p),
+  );
   return {
     marks() {
       for (const { seen, legs, p } of seenHere) {
@@ -210,6 +213,7 @@ export function solarHarbour(
   harbour: Harbour,
   project: (v: Vec3) => Point,
   onChart: (p: Point) => boolean,
+  reserve?: (p: Point) => boolean,
 ) {
   const runs = harbour.sightings
     .filter((seen) => seen.between && seen.kind !== 'escort')
@@ -220,7 +224,8 @@ export function solarHarbour(
       const a = project(track.points[0]),
         b = project(track.points.at(-1)!);
       return Math.hypot(a.x - b.x, a.y - b.y) > 24;
-    });
+    })
+    .filter(({ p }) => !reserve || !onChart(p) || reserve(p));
   ctx.save();
   for (const { seen, p, track } of runs) {
     const color = kindInk[seen.kind];
