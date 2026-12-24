@@ -3638,17 +3638,23 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           </button>
         </Show>
         <ZoomNotice hint={panel() || courseView() || speedView() ? undefined : zoomHint()} />
-        <Show when={props.admiral && navigating() && !routeLens() && navigationInk() && observer()}>
-          {(tracked) => (
-            <div class="so-frame">
-              <OrbitalPicker
-                status={s()}
-                world={tracked().ship.id}
-                current={plies(tracked().ship) ? undefined : tracked().ship.hull}
-                follow={followFleet}
-              />
-            </div>
-          )}
+        <Show
+          when={
+            props.admiral &&
+            snapshot() &&
+            !routeLens() &&
+            ((navigating() && navigationInk() && observer()) ||
+              (tactical() && formation() && tacticalInk() && !localFleet() && !escort()))
+          }
+        >
+          <div class="so-frame">
+            <OrbitalPicker
+              status={s()}
+              world={observer()?.ship.id ?? localHost(s(), host())}
+              current={sailingFrom() ? undefined : observer()?.ship.hull}
+              follow={followFleet}
+            />
+          </div>
         </Show>
         <Show when={snapshot() && !observer() && navigating() && !routeLens() && (navigationInk() || surface())}>
           <LocalOrbits
@@ -3741,6 +3747,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             courseView() ||
             routeLens() ||
             speedView() ||
+            (props.admiral && (navigating() || solar())) ||
             (!boundForPort() && (tactical() || !navigationInk())) ||
             !layers[closeMode()].destination ||
             !s().course ||

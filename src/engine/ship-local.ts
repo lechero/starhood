@@ -1,4 +1,4 @@
-import { reserveTraffic } from './chart-layout';
+import { pickedMark, reserveTraffic } from './chart-layout';
 import {
   chartHull,
   chartViewport,
@@ -694,19 +694,6 @@ export function drawLocal(
   }
   const roster = new Map(rosterFor(id).map((vessel) => [vessel.id as string, vessel]));
   const sighted = new Map(sensors?.picture.all.map((hull) => [hull.id, hull]));
-  // The ship picked on the chart, whole or at its edge.
-  function pickedMark(p: Point, r: number) {
-    ctx.save();
-    ctx.lineWidth = 1.8;
-    ctx.setLineDash([]);
-    for (let i = 0; i < 4; i++) {
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, r, (i * TAU) / 4 + 0.35, ((i + 1) * TAU) / 4 - 0.35);
-      ctx.strokeStyle = '#f3fbff';
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
   // The ships off the view, each where the way to her crosses its edge.
   function markEdges(ink: number) {
     ctx.save();
@@ -716,7 +703,7 @@ export function drawLocal(
       const lead = picked ?? mark.members[0];
       const color = '#' + lead.ship.color.toString(16);
       edgeArrow(ctx, mark, color);
-      if (picked) pickedMark(mark, 14);
+      if (picked) pickedMark(ctx, mark, 14);
       for (const p of mark.members) hits.push({ id: fleetKey(p.ship), x: mark.x, y: mark.y, w: 30, h: 30 });
       const before = labels.length;
       const more = mark.members.length - 1;
@@ -818,7 +805,7 @@ export function drawLocal(
       }
       hits.push({ id: key, x: p.x, y: p.y, w: p.size, h: p.size });
       if (!admiral) labels.push({ x: p.x, y: p.y, w: p.size, h: p.size });
-      if (key === follow?.picked) pickedMark(p, p.size * 0.58 + 5);
+      if (key === follow?.picked) pickedMark(ctx, p, p.size * 0.58 + 5);
     }
     markEdges(names);
     // Names go on once every marker holds its place, so none lands on a
@@ -882,7 +869,7 @@ export function drawLocal(
       // She is picked as a hull of the ring is: by her marker.
       if (!admiral || p.shown <= SHOWN || p.ink < 0.5) continue;
       hits.push({ id: fleetKey(p.ship), x: p.x, y: p.y, w: p.size, h: p.size });
-      if (fleetKey(p.ship) === follow?.picked) pickedMark(p, p.size * 0.58 + 5);
+      if (fleetKey(p.ship) === follow?.picked) pickedMark(ctx, p, p.size * 0.58 + 5);
     }
     ctx.restore();
   }

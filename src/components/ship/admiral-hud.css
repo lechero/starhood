@@ -302,9 +302,13 @@
   .sd[data-hud] .am-zoom .ad-ticks::before {display:none}
 }
 .sd[data-hud]:is([data-sheet=view],[data-sheet=operations],[data-submenu=assist]) :is(.am-zoom,.sn-contact) {display:none}
-/* Let the docked pair clear the fits on compact portrait displays. */
+/* Keep the compact picker, with a larger touch area above the chart. */
+@media (pointer:coarse) {
+  .sd[data-hud] .so-frame .vf-picker select {top:50%;height:max(100%,40px);translate:0 -50%}
+}
+/* Only Ship shifts for the dock. Fleet, Orbit and Sol share one centre. */
 @media(max-width:420px) and (max-height:730px) and (orientation:portrait) {
-  .sd[data-hud][data-admiral][data-vessel]:not([data-overhead],[data-focus],[data-sheet],[data-surface],[data-cinematic],[data-map],[data-watching],[data-aboard]) .sd-window {
+  .sd[data-hud][data-admiral][data-vessel]:not([data-overhead],[data-tactical],[data-focus],[data-sheet],[data-surface],[data-cinematic],[data-map],[data-watching],[data-aboard]) .sd-window {
     right:52px;
   }
 }

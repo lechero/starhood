@@ -13,6 +13,7 @@ import {
 } from 'three';
 import { HullBuilder, auroraMaterial } from './aurora/mesh';
 import { TAU } from '../lib/astro/constants';
+import type { MarkerFrame } from './admiral-fleet';
 import { MARKED_RING, type localFrame } from './ship-local';
 import { isCanon, unitOf, type Capital, type Hull } from './capitals';
 import { canonFleet, type Station } from './canon-fleet';
@@ -272,7 +273,7 @@ export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
     // The hulls of the ring were drawn in the last frame, and can be pointed at.
     ringed: false,
     update(
-      local: ReturnType<typeof localFrame> | null,
+      local: ReturnType<typeof localFrame> | MarkerFrame | null,
       camera: PerspectiveCamera,
       focal: number,
       visibility: number,
@@ -282,15 +283,21 @@ export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
       this.shown.clear();
       // The hulls of the ring are drawn while the ring is, and thin out with
       // it. A ship on a run in open space is drawn on any chart of her world.
+      const blended = local && !('ring' in local);
       const ringed =
-        !!local && visibility * local.resolve > 0 && (local.radius * local.ring.radius) / local.reach > MARKED_RING;
+        !!local &&
+        (blended
+          ? local.resolved
+          : visibility * local.resolve > 0 && (local.radius * local.ring.radius) / local.reach > MARKED_RING);
       this.ringed = ringed;
       const marked = !local
         ? []
-        : [
-            ...(ringed ? local.fleet.map((p) => ({ p, px: visibility * local.resolve * p.size })) : []),
-            ...local.runs.map((p) => ({ p, px: visibility * p.ink * p.size })),
-          ];
+        : blended
+          ? local.fleet.map((p) => ({ p, px: p.size * visibility }))
+          : [
+              ...(ringed ? local.fleet.map((p) => ({ p, px: visibility * local.resolve * p.size })) : []),
+              ...local.runs.map((p) => ({ p, px: visibility * p.ink * p.size })),
+            ];
       root.visible = visibility > 0 && marked.length > 0;
       if (!root.visible || !local) return;
       for (const icon of icons.values()) icon.visible = false;
@@ -304,7 +311,7 @@ export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
       // One new model a frame, so a chart full of strangers opens without a stall.
       let building = true;
       // Where the Admiral's ships cross, the nearer hull hides the other.
-      const order = local.view.follow?.admiral ? marked.toSorted((a, b) => a.p.depth - b.p.depth) : undefined;
+      const order = local.view?.follow?.admiral ? marked.toSorted((a, b) => a.p.depth - b.p.depth) : undefined;
       for (const mark of marked) {
         const { p, px } = mark;
         const { hull } = p.ship;
