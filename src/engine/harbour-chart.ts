@@ -2,8 +2,8 @@
 // left to fly, a short wake, and a name that says what she is doing.
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
-import { stageNames, type CraftKind, type Sighting, type Stage } from '../lib/vessel/traffic';
-import { kindInk, stageRank, type Harbour } from './harbour';
+import { stageSaid, type CraftKind, type Sighting, type Stage } from '../lib/vessel/traffic';
+import { kindForce, kindInk, stageRank, type Harbour } from './harbour';
 
 type Point = { x: number; y: number };
 
@@ -38,6 +38,8 @@ const stageInk: Record<Stage, string> = {
 };
 // A wake is this long on any chart, however long the run.
 const wakePixels = 46;
+// A cutter on her beat and a raider on the prowl.
+const watched = (kind: Sighting['kind']) => !!kindForce[kind];
 
 // The last of a track before the ship, newest point last, cut to a wake's length.
 function wake(ctx: CanvasRenderingContext2D, points: Point[], color: string) {
@@ -80,6 +82,25 @@ function hull(ctx: CanvasRenderingContext2D, kind: CraftKind, count: number) {
     ctx.lineTo(-4, -3.6);
     ctx.lineTo(-2.4, 0);
     ctx.lineTo(-4, 3.6);
+  } else if (kind === 'police') {
+    // A cutter: a sharp bow on a square stern, with a notch for her boat bay.
+    ctx.moveTo(8, 0);
+    ctx.lineTo(1, -3.4);
+    ctx.lineTo(-6, -3.4);
+    ctx.lineTo(-6, -1.2);
+    ctx.lineTo(-3.5, -1.2);
+    ctx.lineTo(-3.5, 1.2);
+    ctx.lineTo(-6, 1.2);
+    ctx.lineTo(-6, 3.4);
+    ctx.lineTo(1, 3.4);
+  } else if (kind === 'pirate') {
+    // A raider: a barbed head, swept wider than any honest ship.
+    ctx.moveTo(8, 0);
+    ctx.lineTo(-6, -5.2);
+    ctx.lineTo(-1.5, -1.4);
+    ctx.lineTo(-4.5, 0);
+    ctx.lineTo(-1.5, 1.4);
+    ctx.lineTo(-6, 5.2);
   } else {
     for (let i = 0; i < Math.max(1, count); i++) {
       const y = (i - (count - 1) / 2) * 7,
@@ -188,9 +209,11 @@ export function chartHarbour(ctx: CanvasRenderingContext2D, harbour: Harbour, to
         .filter(({ seen, p, deep }) => {
           if (!tools.onChart(p, -4)) return false;
           if (tools.close) return true;
-          // Further out only the calls in hand and the long runs are named.
+          // Further out only the calls in hand and the long runs are named,
+          // and whoever keeps the peace or breaks it: a captain wants to know.
           return (
-            seen.stage !== 'berthed' && (deep || !!seen.between || stageRank(seen.stage) <= stageRank('departing'))
+            seen.stage !== 'berthed' &&
+            (deep || !!seen.between || watched(seen.kind) || stageRank(seen.stage) <= stageRank('departing'))
           );
         })
         .sort((a, b) => stageRank(a.seen.stage) - stageRank(b.seen.stage));
@@ -200,7 +223,10 @@ export function chartHarbour(ctx: CanvasRenderingContext2D, harbour: Harbour, to
         if (!tools.close && named >= 7) break;
         const color = stageInk[seen.stage];
         // Say where she is bound if there is room, and at least what she is doing.
-        const says = [seen.label, stageNames[seen.stage]].map((text) => ({ text: text.toUpperCase(), color }));
+        const says = [seen.label, stageSaid(seen.kind, seen.stage)].map((text) => ({
+          text: text.toUpperCase(),
+          color,
+        }));
         if (says.some((tag) => tools.label(p, seen.name, kindInk[seen.kind], 9, 'traffic/' + seen.id, tag))) named++;
       }
     },

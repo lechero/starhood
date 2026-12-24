@@ -1229,6 +1229,8 @@ export function shipView(
         traffic?: ScopeTraffic;
         // The belt's fields and Aurora's craft among them, for the solar chart.
         prospects?: ProspectPicture;
+        // The rings where patrolled space ends and worse begins, and a mark on each world to be wary of.
+        security?: boolean;
         grid: boolean;
         stars: boolean;
         rendezvous: boolean;
@@ -2461,6 +2463,7 @@ export function shipView(
                 !unified || flightTracks,
                 working,
                 layers.prospects,
+                layers.security,
               ),
             )
             // A belt field is nothing to plot a course for. It stays pickable moored, under way and planning alike.

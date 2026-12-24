@@ -51,6 +51,7 @@ import { berthNames, enclosed, type Berth } from '~/lib/flight/ship-docking';
 import { facilityKey, facilitiesFor } from '~/engine/facilities';
 import { localHost } from '~/engine/ship-local';
 import { fleetObserver } from '~/engine/fleet-observer';
+import { harbour } from '~/engine/harbour';
 import { parking } from '~/engine/aurora/airframes';
 import { inferredLength } from '~/engine/canon-fleet';
 import {
@@ -151,6 +152,7 @@ import { SpeedView } from './SpeedView';
 import { VesselInstruments, VelocityPanel } from './VesselInstruments';
 import { VesselCommand, type DeckOrder, type VesselDeck } from './VesselCommand';
 import type { ChartAim } from '~/lib/vessel/draft';
+import { encounters, watchAt } from '~/lib/vessel/security';
 import type { StationKey } from '~/engine/vessel-roster';
 import { duration, FlightTime, RateSelect } from './FlightTime';
 import { SmartTransit } from './SmartTransit';
@@ -1779,6 +1781,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           current.voyage.elapsed,
           current.voyage.position,
         ),
+        security: true,
       });
     // After the frame is drawn, so the camera this asks for is the one the
     // next frame is given.
@@ -2821,7 +2824,22 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setPreview(false);
     refresh();
   }
+  // What Aurora should be ready for where she lies. The zone is read from her
+  // distance from the Sun, and the standing from who works the world she circles.
+  const watch = createMemo(
+    () => {
+      const now = snapshot();
+      if (!now) return;
+      const host = now.orbit?.host;
+      return watchAt(
+        Math.hypot(...now.state.position) / AU_KM,
+        host && { name: host.name, muster: harbour(now).muster(host.id) },
+      );
+    },
+    { equals: (a, b) => a?.title === b?.title && a?.detail === b?.detail && a?.threat === b?.threat },
+  );
   const command: VesselDeck = {
+    watch,
     passage: {
       quote(to) {
         const quote = session.quotePassage(to);
@@ -3157,6 +3175,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           admiral={props.admiral}
           panning={panning()}
           chart={overhead()}
+          encounter={encounters[watch()?.zone ?? 'core'].title}
           close={toggleBattle}
         />
         <Show when={topMap()}>

@@ -15,10 +15,11 @@ import { formatDistance } from '../lib/astro/format';
 import { farther } from './chart-outskirts';
 import { orbit } from './orbit-path';
 import { drawProspects } from './prospect-chart';
+import { drawSecurity } from './security-chart';
 import { regionParticles } from './regions';
 import type { MapHit } from './ship-rendezvous';
 import type { ShipStatus } from './ship-session';
-import type { Harbour } from './harbour';
+import { musterAt, type Harbour } from './harbour';
 import { solarHarbour } from './harbour-chart';
 
 export type ShipCamera = 'ship' | 'cinematic' | 'navigation' | 'tactical' | 'solar';
@@ -320,6 +321,8 @@ export function drawSolar(
   harbour?: Harbour,
   // The fields of the belt and the craft Aurora has out among them.
   prospects?: ProspectPicture,
+  // The rings between the zones of the system, and who holds each world.
+  watch = false,
 ) {
   const { radius: r, planets, ship, fix, size } = frame;
   const small = r < 175;
@@ -369,6 +372,23 @@ export function drawSolar(
   // chart widens, so its marks shrink with it, as the worlds' do.
   const beltScale = Math.min(1, Math.max(0.5, (r * AU_KM) / frame.reach / 30));
   const prospecting = prospects && drawProspects(ctx, prospects, frame.project, onChart, beltScale);
+  // The cutters and raiders are counted from the traffic when the chart has
+  // it. Without it, only the hulls that hold an orbit are known.
+  const watched = watch
+    ? drawSecurity(
+        ctx,
+        frame.project,
+        onChart,
+        planets
+          .filter((p) => p.visible)
+          .map((p) => ({
+            id: p.body.id,
+            p,
+            size: p.size,
+            muster: harbour ? harbour.muster(p.body.id) : musterAt(p.body.id, []),
+          })),
+      )
+    : undefined;
   ctx.restore();
   const target = s.target === 'moon' ? 'earth' : s.target;
   // The paths sit behind the Three.js meshes, even where an orbit crosses a planet.
@@ -487,8 +507,10 @@ export function drawSolar(
   if (labels && frame.overview) {
     for (const p of worlds) {
       if (!p.ships) continue;
-      const title = p.ships + (p.ships === 1 ? ' ship' : ' ships') + '  ›';
-      label(p, p.size + 10, p.body.name + ' orbit', '#ebfaff', title, 'fleet-at/' + p.body.id);
+      // A fleet to be wary of says whose it is, in the ink of its standing.
+      const wary = watched?.lines.get(p.body.id);
+      const title = (wary?.text ?? p.ships + (p.ships === 1 ? ' ship' : ' ships')) + '  ›';
+      label(p, p.size + 10, p.body.name + ' orbit', wary?.color ?? '#ebfaff', title, 'fleet-at/' + p.body.id);
     }
     label(origin, frame.sunSize + 4, 'Sun', '#ffd38d');
   }
@@ -535,12 +557,16 @@ export function drawSolar(
         continue;
       const name =
         p.body.id === 'earth' && (s.target === 'moon' || s.reference === 'moon') ? 'Earth · Moon' : p.body.name;
+      // A world to be wary of says why, in place of its distance.
+      const wary = watched?.lines.get(p.body.id)?.text;
       const detail =
         small || (frame.overview && halfW < 300) || (r < 240 && p.au < 2 && frame.reach > beltRegion.outerAu * AU_KM)
           ? ''
-          : p.held
-            ? formatDistance(p.km / AU_KM) + ' away'
-            : p.au.toFixed(2) + ' AU';
+          : wary
+            ? wary
+            : p.held
+              ? formatDistance(p.km / AU_KM) + ' away'
+              : p.au.toFixed(2) + ' AU';
       // A ship over her world covers it. Its name goes clear of her marker.
       const off = Math.hypot(ship.x - p.x, ship.y - p.y) + size * 0.56;
       const room = p.held
@@ -552,6 +578,7 @@ export function drawSolar(
         label(p, room + 2, p.body.name, p.color, '', p.body.id);
     }
     if (!small && !frame.overview) label(origin, r * 0.07, 'Sun', '#ffd38d');
+    watched?.names(label);
     for (const run of runs) label(run.p, 8, run.seen.name, run.color, small ? '' : run.seen.label);
     // The belt's names take the room the chart's own have left.
     prospecting?.names(label, blocked, small);

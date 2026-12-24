@@ -37,6 +37,14 @@ export const isJungCraft = among(jungCraft);
 export const isJung = (hull: string): hull is JungHull => isJungShip(hull) || isJungCraft(hull);
 export const isJungArmed = (hull: JungHull): hull is JungArmed => hull in jungWeapons;
 
+// Where the fleet lies. The battle line and its train stand off Neptune, the
+// system's outermost port, and the light ships keep a picket line at Uranus.
+// No Jung hull comes further in: lib/vessel/security.ts draws the line.
+export const jungAnchorage = 'neptune';
+export const jungPicketLine = 'uranus';
+const pickets: readonly JungShip[] = ['jung-frigate', 'jung-picket', 'jung-corvette', 'jung-gunboat'];
+export const jungHost = (hull: JungShip) => (pickets.includes(hull) ? jungPicketLine : jungAnchorage);
+
 export const jungMetres: Record<JungHull, number> = {
   'jung-battleship': 2600,
   'jung-carrier': 1900,

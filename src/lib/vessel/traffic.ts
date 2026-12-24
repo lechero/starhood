@@ -13,7 +13,9 @@ import { burnSeconds, flightSeconds } from '../world/forces';
 import { random } from '../world/random';
 import { fix, phasing, phasingWait, transfer, turnRate, type Circle, type Leg } from './track';
 
-export type CraftKind = 'freighter' | 'shuttle' | 'courier' | 'tug' | 'escort' | 'patrol';
+// A police cutter keeps a beat. A pirate is a raider, and works only where
+// `security.ts` lets her.
+export type CraftKind = 'freighter' | 'shuttle' | 'courier' | 'tug' | 'escort' | 'patrol' | 'police' | 'pirate';
 // A call at a berth runs through these in order: approaching (still on the
 // transfer), lining up, docking, berthed, undocking, departing.
 export type Stage =
@@ -41,6 +43,10 @@ export const stageNames: Record<Stage, string> = {
   holding: 'Holding',
   working: 'Working',
 };
+// A raider's lap of a world is a prowl, and her berth is where she lies up.
+const raiderWords: Partial<Record<Stage, string>> = { patrol: 'Prowling', berthed: 'Lying up', 'en-route': 'Running' };
+export const stageSaid = (kind: CraftKind, stage: Stage) =>
+  (kind === 'pirate' ? raiderWords[stage] : undefined) ?? stageNames[stage];
 // The stages of one call, as a ship passes through them.
 export const callStages: Stage[] = ['approaching', 'lining-up', 'docking', 'berthed', 'undocking', 'departing'];
 
@@ -532,7 +538,7 @@ export class TrafficSchedule {
       return {
         ...base,
         stage,
-        label: stageNames[stage] + ' · ' + label,
+        label: stageSaid(runner.kind, stage) + ' · ' + label,
         host: move.host,
         offset,
         bound: { host: move.host, place: move.target },
@@ -587,7 +593,7 @@ export class TrafficSchedule {
     return {
       ...base,
       stage,
-      label: stageNames[stage] + ' · ' + label,
+      label: stageSaid(runner.kind, stage) + ' · ' + label,
       host: near ? hostId : otherId,
       offset: near ? fromOrigin : add(fromOrigin, line, -1),
       bound: { host: otherId, place: targetId },
@@ -615,7 +621,7 @@ export class TrafficSchedule {
       kind: runner.kind,
       count: runner.count ?? 1,
       stage,
-      label: stageNames[stage] + ' · ' + spot.place.name,
+      label: stageSaid(runner.kind, stage) + ' · ' + spot.place.name,
       host: leg.host,
       offset: add(spot.point, this.about(leg.host, spot.angle, at)),
       place: leg.place,
