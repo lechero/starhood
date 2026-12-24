@@ -31,6 +31,8 @@ import {
   type ScopeTraffic,
   toward,
 } from './ship-tactical';
+import { drawOperations, operationBounds } from './operations-chart';
+import type { OperationsLayer } from './space-operations';
 import { drawSolar, solarFrame, type ShipCamera } from './ship-solar';
 import {
   ZoomGesture,
@@ -493,7 +495,9 @@ export function shipView(
   }
   let chartHoldUntil = 0;
   let chartDirection = 0;
+  let operations = false;
   function requestZoom(delta: number, fresh: boolean, discrete: boolean) {
+    if (operations) return;
     const scale = zoomMode();
     if (unifiedZoom()) {
       if (scaleFits) {
@@ -1020,6 +1024,10 @@ export function shipView(
       if (aim(event)) return;
     }
     const hit = hitAt(event);
+    if (operations) {
+      if (hit?.id.startsWith('ops/')) select(hit.id);
+      return;
+    }
     if (!unified && models.size) {
       const craft = pickedId(event, hit?.id);
       if (craft?.startsWith('craft/')) return select(craft, true);
@@ -1248,6 +1256,7 @@ export function shipView(
       dt: number,
       cameraMode: ShipCamera,
       layers: {
+        operations?: OperationsLayer;
         host: string;
         surface: boolean;
         linear: boolean;
@@ -1293,6 +1302,7 @@ export function shipView(
       },
     ) {
       const { linear, orbits, labels, watch } = layers;
+      operations = !!layers.operations;
       controlBoxes = beaconBlock = undefined;
       picked = layers.picked;
       const w = canvas.clientWidth,
@@ -1629,6 +1639,7 @@ export function shipView(
             picked,
             hullSize,
             radius: held?.radius,
+            workArea: operations ? operationBounds(scope.clientWidth, scope.clientHeight) : undefined,
             fade: scopeFade(),
             controls: blend > 0 ? chartOverlays() : [],
           }
@@ -2382,16 +2393,19 @@ export function shipView(
         markers !== local
           ? 1
           : smooth(Math.max(0, (chartMix - 0.6) / 0.4)) * Math.max(0, 1 - systemMix / 0.4);
-      fleet.update(markers, camera, focal, detail > 0 ? 0 : visibility * chartInk, dt, reduced.matches);
+      fleet.update(markers, camera, focal, operations || detail > 0 ? 0 : visibility * chartInk, dt, reduced.matches);
       const closeScope = locked && !film && closeWeight > 0 && showScope;
-      const drawScope = !freeView && (opacity > 0 || vectors || plot || showFlag || closeScope);
+      const drawScope = !freeView && (operations || opacity > 0 || vectors || plot || showFlag || closeScope);
       const ctx = drawScope ? scopeContext(scope, pixelRatio) : null;
       if (spectator && battle && combat && freeCanvas) {
         const overlay = scopeContext(freeCanvas, pixelRatio);
         const projection = sceneProjector(camera, canvas, freeCanvas, combat.root);
         freeHits = drawSpectator(overlay, battle.game, spectator, projection, freeLabels);
       }
-      if (ctx && plot && combat && engagement && framing) {
+      if (ctx && layers.operations) {
+        scope.style.opacity = '1';
+        if (!motion.moving && !detail) hits = drawOperations(ctx, layers.operations, s, local, solar);
+      } else if (ctx && plot && combat && engagement && framing) {
         scope.style.opacity = locked ? String(1 - ramp(blend, 0.3, 0.8)) : '1';
         if (tacticalInk || orders?.enabled) {
           ctx.save();
@@ -2632,7 +2646,7 @@ export function shipView(
         }
         // Traffic keeps flying with both overlays off. Its labels belong
         // to the overlays so an unobstructed hull view stays possible.
-        if (boats && working && (tacticalInk || navigationInk))
+        if (!operations && boats && working && (tacticalInk || navigationInk))
           boats.ink(
             ctx,
             (world) => {
@@ -2646,7 +2660,7 @@ export function shipView(
             reserved,
           );
       }
-      if (ctx && vectors && layers.vectors) {
+      if (ctx && !operations && vectors && layers.vectors) {
         const origin = ship.position.clone().project(camera);
         const x = ((origin.x + 1) * w) / 2 - frame.offsetLeft - scope.offsetLeft - scope.clientWidth / 2;
         const y = ((1 - origin.y) * h) / 2 - frame.offsetTop - scope.offsetTop - scope.clientHeight / 2;

@@ -73,7 +73,7 @@ import './manage.css';
 
 export const manageTabs = ['Resources', 'Cargo jobs', 'Stations'] as const;
 export type ManageTab = (typeof manageTabs)[number];
-export type ManageStart = { tab?: ManageTab; station?: string };
+export type ManageStart = { tab?: ManageTab; station?: string; site?: string };
 export type ManageDesk = {
   status: ReturnType<ShipSession['snapshot']>;
   fleet: Fleet;
@@ -905,7 +905,7 @@ export function ManageBoard(props: ManageDesk) {
   let content!: HTMLDivElement;
   const [tab, go] = createSignal<ManageTab>(() => props.start?.tab ?? 'Resources');
   const [picked, pick] = createSignal<string | undefined>(() => props.start?.station);
-  const [site, pickSite] = createSignal<string>();
+  const [site, pickSite] = createSignal<string | undefined>(() => props.start?.site);
   const [draft, setDraft] = createSignal<Draft>();
   const [now, setNow] = createSignal(Date.now());
   const [notice, setNotice] = createSignal('');
