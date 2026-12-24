@@ -75,6 +75,17 @@ Absorption rounds down and cannot exceed available charge. The remaining energy 
 - **Stores.** Five materials: the four her rigs mine, and platinum group, which comes only from the fields. Ore from her own rigs in the cargo hold can be struck down into the bunkers.
 - **Battle.** The ready racks are filled from the magazines as a fight opens, and every round fired leaves them until a bay builds another. Ready racks and Sensor array refits raise the ready load and the reach of radar and infrared.
 
+## Local work
+
+**Manage** in the `/admiral` dock opens the work of the world she circles: what can be gathered, what can be carried and what can be owned. It shows while she is in orbit or within a quarter of an AU of a belt field. Operations and the Port station always carry it. All of it is a gameplay choice (tier E), saved with the flight.
+
+Two clocks run here. Gathering keeps the voyage clock, like the rest of her industry. Cargo jobs and stations keep the market clock, a shift every two minutes of real time, so running the voyage fast earns nothing.
+
+- **Resources.** Every world has three or four sites. They are leaner than a belt lode, but close, and each renews by about a fortieth of its reserve a day. The last site of each world has to be proven by a scout. Harvesters repeat a run until she leaves the world, the site is worked out or the bunkers are full. The same craft fly to the belt.
+- **Cargo jobs.** Six postings stand at each world. Four move goods from one station to another, and two ask for material out of her bunkers. Give each job its own craft: a Petrel, a lighter from a station she controls, or the charter lighter, which keeps 35% of what it carries. Several craft share a load trip by trip, and any number of jobs run at once. She can’t depart while a Petrel is on a job. Lighters and charters finish without her.
+- **Stations.** Buy any share of a station, up to the whole of it. A share pays its part of the takings every shift, for up to three hours while the save is closed. Selling gives back 85% of what it is worth. **51%** gives control, which upgrades need. The third level of an upgrade needs sole ownership.
+- **Upgrades.** Docking arms raise the takings by 30% a level. A lighter bay adds one lighter a level. An ore line works local ground every shift and stores up to 500 kg a level for her to load. Each costs credits and material, and what the station has in store goes in first.
+
 ## Where to edit
 
 - [Measured hull, fixtures and evidence tiers](../src/engine/aurora/canon.ts) and the [deviation test](../src/engine/aurora/canon.test.ts)
@@ -85,3 +96,4 @@ Absorption rounds down and cannot exceed available charge. The remaining energy 
 - [Shield timeline](../src/engine/aurora/shield-run.ts), [field shader](../src/engine/aurora/shield-field.ts) and [impact tests](../src/engine/aurora/shields.test.ts)
 - [Operating tests](../src/engine/aurora/systems.test.ts) and [save tests](../src/components/ship/ship-store.test.ts)
 - [Industry rules, fields, recipes and refits](../src/lib/flight/ship-industry.ts), its [tests](../src/lib/flight/ship-industry.test.ts), the [board](../src/components/ship/IndustryBoard.tsx) and the [chart layer](../src/engine/prospect-chart.ts)
+- Local work: [sites](../src/lib/flight/ship-sites.ts), [cargo jobs](../src/lib/flight/ship-hauls.ts), [station prices, takings and upgrades](../src/lib/flight/ship-holdings.ts), [buying and building](../src/lib/flight/ship-estate.ts), the [station catalogue](../src/lib/flight/ship-stations.ts), the [board](../src/components/ship/ManageBoard.tsx) and its [plot](../src/components/ship/ManagePlot.tsx)

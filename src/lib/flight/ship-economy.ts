@@ -12,6 +12,7 @@ import {
   type Freight,
   type Order,
 } from './ship-freight';
+import { holdingsSchema, shiftHoldings } from './ship-holdings';
 import { miningCredits, tier, type Mining } from './ship-mining';
 import { cycleAt, incident, manifest, rescued, shiftMs } from './ship-traffic';
 
@@ -21,7 +22,7 @@ const port = v.picklist(buyers),
 const offer = v.object({ source, port, pods: v.picklist([4, 6, 8]), delivered: amount, bonus: amount });
 export type Contract = v.InferOutput<typeof offer>;
 const entry = v.object({
-  kind: v.picklist(['Sale', 'Bonus', 'Mining', 'Upgrade']),
+  kind: v.picklist(['Sale', 'Bonus', 'Mining', 'Upgrade', 'Haul', 'Station', 'Dividend']),
   text: v.pipe(v.string(), v.maxLength(160)),
   change: v.pipe(v.number(), v.safeInteger()),
 });
@@ -45,6 +46,11 @@ export const exchangeSchema = v.object({
   upgrades: ranks,
   history: v.pipe(v.array(entry), v.maxLength(24)),
   aided: v.optional(v.record(port, amount)),
+  // Shares that do not read back are lost, and not the whole flight with them.
+  holdings: v.optional(
+    v.fallback(holdingsSchema, () => ({})),
+    () => ({}),
+  ),
 });
 export type Exchange = v.InferOutput<typeof exchangeSchema>;
 export const openExchange = (): Exchange => ({
@@ -57,6 +63,7 @@ export const openExchange = (): Exchange => ({
   spent: 0,
   upgrades: {},
   history: [],
+  holdings: {},
 });
 export { shiftMs };
 export function account(fleet: Fleet, mining: Mining) {
@@ -66,6 +73,11 @@ export function account(fleet: Fleet, mining: Mining) {
   return { freight, ore, rewards, spent, balance: freight + ore + rewards - spent };
 }
 export function recordEntry(e: Exchange, row: v.InferOutput<typeof entry>): Exchange {
+  // Dividends come every shift. One line of the ledger adds them up until
+  // something else is written, so they never push the trades off it.
+  const [last, ...rest] = e.history;
+  if (row.kind === 'Dividend' && last?.kind === 'Dividend')
+    return { ...e, history: [{ ...row, change: last.change + row.change }, ...rest] };
   return { ...e, history: [row, ...e.history].slice(0, 24) };
 }
 
@@ -86,7 +98,13 @@ export function rollMarkets(e: Exchange, now: number): Exchange {
       const left = (e.stock[p]?.[id] ?? 0) - turns * usage(id, p);
       if (left > 0) (stock[p] ??= {})[id] = left;
     }
-  return { ...e, stock, shift: e.shift + turns, nextMs: e.nextMs + turns * shiftMs };
+  const { holdings, paid } = shiftHoldings(e.holdings, turns);
+  const next = { ...e, stock, holdings, shift: e.shift + turns, nextMs: e.nextMs + turns * shiftMs };
+  if (!paid) return next;
+  return recordEntry(
+    { ...next, rewards: next.rewards + paid },
+    { kind: 'Dividend', text: 'Station dividends', change: paid },
+  );
 }
 
 const demandWave = [1, -2, 0, 3, -1, 0];

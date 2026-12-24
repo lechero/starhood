@@ -184,14 +184,18 @@ export function OutpostExplorer(props: {
         <Show when={pilot() && !hold()}>
           <div class="pf-telemetry">
             <span>PT–0{1 + props.shuttle.id}</span>{' '}
-            {pose().cruise
-              ? 'IN TRANSFER'
-              : pose().altitude > 0
-                ? Math.round(pose().altitude) + ' M AGL'
-                : flight().at === 'aurora' && !target()
-                  ? 'ON DECK'
-                  : 'CONTACT'}{' '}
-            <span>{pose().gear > 0.99 ? 'GEAR DOWN' : pose().gear < 0.01 ? 'GEAR UP' : 'GEAR MOVING'}</span>
+            {flight().haul
+              ? 'AWAY'
+              : pose().cruise
+                ? 'IN TRANSFER'
+                : pose().altitude > 0
+                  ? Math.round(pose().altitude) + ' M AGL'
+                  : flight().at === 'aurora' && !target()
+                    ? 'ON DECK'
+                    : 'CONTACT'}{' '}
+            <Show when={!flight().haul}>
+              <span>{pose().gear > 0.99 ? 'GEAR DOWN' : pose().gear < 0.01 ? 'GEAR UP' : 'GEAR MOVING'}</span>
+            </Show>
           </div>
         </Show>
         <Show when={failed()}>

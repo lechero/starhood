@@ -31,10 +31,10 @@ const categories = {
   mining: { name: 'Mining', icon: 'industry' },
 } as const;
 const world = (id: string) => id[0].toUpperCase() + id.slice(1);
-const terrain = (id: string) =>
-  'url(' +
-  (id === 'earth' ? '/bluemarble-2048.webp' : id === 'moon' ? '/moon-overview.webp' : '/worlds/' + id + '-small.webp') +
-  ')';
+/** A small map of a world, for a board to show. */
+export const worldMap = (id: string) =>
+  id === 'earth' ? '/bluemarble-2048.webp' : id === 'moon' ? '/moon-overview.webp' : '/worlds/' + id + '-small.webp';
+const terrain = (id: string) => 'url(' + worldMap(id) + ')';
 function instruction(step: Objective) {
   if (step.kind === 'dock') return 'Dock Aurora in ' + world(step.world) + ' orbit';
   if (step.kind === 'mine')

@@ -10,14 +10,18 @@ import { isSource, isTransfer, claimFor, away, podKg, type Source, type TradeRou
 import {
   cancel,
   expend,
+  gather,
   holdOre,
   launch,
   openIndustry,
   order,
+  setGatherRepeat,
   setRepeat,
   settle,
+  standDown,
   stock,
   validIndustry,
+  type GatherOrder,
   type Industry,
   type LaunchOrder,
   type RecipeId,
@@ -33,7 +37,12 @@ import {
   type Petrel,
   type Request,
 } from '../lib/flight/ship-dispatch';
+import { buildPart, buyShare, loadStock, sellShare, type Books } from '../lib/flight/ship-estate';
+import { alignHauls, dropHaul, sendHaul, settleHauls, worldOf, type HaulOrder } from '../lib/flight/ship-hauls';
+import type { StationPart } from '../lib/flight/ship-holdings';
 import { operate, survey, type Mining, type MiningAction } from '../lib/flight/ship-mining';
+import { siteOf } from '../lib/flight/ship-sites';
+import { stationOf } from '../lib/flight/ship-stations';
 import {
   acceptJob,
   assignment,
@@ -106,7 +115,8 @@ export class ShipSession {
   constructor(wake: () => void, start: number | ShipSave = jdFromUnixMs(Date.now()), nowMs = Date.now()) {
     this.ship = typeof start === 'number' ? new FlightSimulation(livingSol, 'earth', start) : restoreShip(start, nowMs);
     this.mining = typeof start === 'number' ? {} : structuredClone(start.mining ?? {});
-    this.fleet = typeof start === 'number' ? emptyFleet() : structuredClone(start.fleet ?? emptyFleet(start.freight));
+    this.fleet =
+      typeof start === 'number' ? emptyFleet() : alignHauls(structuredClone(start.fleet ?? emptyFleet(start.freight)));
     this.jobs = typeof start === 'number' || !start.jobs ? emptyJobs() : structuredClone(start.jobs);
     this.docks = typeof start === 'number' ? {} : { ...start.docks };
     // A flight saved before she had bays and bunkers opens them now.
@@ -310,6 +320,14 @@ export class ShipSession {
       return orbitalPort(this.ship.reference.id, this.ship.course.slot);
   }
 
+  /** The world whose sites and stations her craft can work: the one she
+   * circles, at a berth or not. Under way to another there is none. */
+  get here() {
+    const { course, phase, reference } = this.ship;
+    if (phase === 'parked' || phase === 'arrived') return reference.id;
+    return course?.passage ? course.target : undefined;
+  }
+
   reserveDock(port: Port, berth: Berth) {
     if (!canReserve(port) || !dockingOptions(port).includes(berth)) return false;
     const key = facilityKey(port);
@@ -346,10 +364,12 @@ export class ShipSession {
   }
 
   syncMarkets(now: number) {
-    const exchange = rollMarkets(this.fleet.exchange, now);
-    if (exchange === this.fleet.exchange) return false;
-    this.fleet = { ...this.fleet, exchange };
-    return true;
+    // Jobs first: what they pay was earned on the shift they ended in.
+    const before = this.fleet;
+    const settled = settleHauls(before, now);
+    const exchange = rollMarkets(settled.exchange, now);
+    this.fleet = exchange === settled.exchange ? settled : { ...settled, exchange };
+    return this.fleet !== before;
   }
 
   private dockedMine() {
@@ -421,7 +441,9 @@ export class ShipSession {
 
   /** Bring her craft and bays up to the voyage clock. */
   settleIndustry() {
-    this.industry = settle(this.industry, this.ship.epoch, this.ship.clock.elapsed, this.fabricating);
+    // Craft at a world she has left finish their run and come home for good.
+    const industry = standDown(this.industry, this.here);
+    this.industry = settle(industry, this.ship.epoch, this.ship.clock.elapsed, this.fabricating);
   }
 
   private work(change: (industry: Industry) => Industry) {
@@ -436,6 +458,57 @@ export class ShipSession {
   prospect(order: LaunchOrder) {
     const { epoch, clock, state } = this.ship;
     return this.work((industry) => launch(industry, order, epoch, clock.elapsed, state.position));
+  }
+
+  /** Send a craft to a site of the world she circles. */
+  collect(order: GatherOrder) {
+    if (siteOf(order.site)?.world !== this.here) return false;
+    return this.work((industry) => gather(industry, order, this.ship.clock.elapsed));
+  }
+
+  keepCollecting(run: number, repeat: boolean) {
+    return this.work((industry) => setGatherRepeat(industry, run, repeat));
+  }
+
+  // An order that may touch the account, the shuttles and the bunkers at once.
+  private trade(change: (books: Books) => Books | undefined) {
+    this.settleIndustry();
+    const next = change({ fleet: this.fleet, industry: this.industry });
+    if (!next || (next.fleet === this.fleet && next.industry === this.industry)) return false;
+    this.fleet = next.fleet;
+    this.industry = next.industry;
+    return true;
+  }
+
+  /** Give a local cargo job to the craft named for it. */
+  sendCargo(order: HaulOrder, now: number) {
+    if (worldOf(order.offer.id) !== this.here) return false;
+    // In company with a ship she is at no berth for a shuttle to fly from.
+    if (this.company && order.crew.some((id) => id.startsWith('petrel/'))) return false;
+    return this.trade((books) => sendHaul(books, order, now));
+  }
+
+  dropCargo(id: string) {
+    return this.trade((books) => dropHaul(books, id));
+  }
+
+  /** Buy into a station of the world she circles, or sell out of one. */
+  tradeShare(key: string, points: number) {
+    if (stationOf(key)?.id !== this.here) return false;
+    return this.trade(({ fleet, industry }) => ({
+      industry,
+      fleet: points > 0 ? buyShare(fleet, this.mining, key, points) : sellShare(fleet, key, -points),
+    }));
+  }
+
+  buildStation(key: string, part: StationPart) {
+    if (stationOf(key)?.id !== this.here) return false;
+    return this.trade((books) => buildPart(books, this.mining, key, part));
+  }
+
+  loadStation(key: string) {
+    if (stationOf(key)?.id !== this.here) return false;
+    return this.trade((books) => loadStock(books, key));
   }
 
   fabricate(recipe: RecipeId) {
@@ -483,6 +556,7 @@ export class ShipSession {
       deckReserves: admiral ? this.ship.deckReserves : undefined,
       escortFix,
       escortHost: host === undefined ? undefined : this.ship.gravity.layout.nodes[host].body.id,
+      here: this.here,
       docks: this.docks,
       credits: balance,
       mine: site && {
