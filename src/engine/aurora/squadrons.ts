@@ -140,6 +140,17 @@ export class ApronControl<T> {
   private readonly towing = new Map<number, Set<T>>();
   readonly spots = apronSpots;
 
+  restore(craft: T, index: number, towing: boolean) {
+    const spot = this.spots[index];
+    if (!spot) throw new Error('Unknown apron spot');
+    if (!towing) this.holds.set(spot, craft);
+    else {
+      const set = this.towing.get(spot.lane) ?? new Set<T>();
+      set.add(craft);
+      this.towing.set(spot.lane, set);
+    }
+    return spot;
+  }
   spotOf(craft: T) {
     for (const [spot, holder] of this.holds) if (holder === craft) return spot;
   }

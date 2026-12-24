@@ -1342,8 +1342,8 @@ export function shipView(
       };
       const trackInk = layers.trackInk ?? { history: layers.tracks, forecast: false, possible: false, heat: false };
       const anyTracks = trackInk.history || trackInk.forecast || trackInk.possible || trackInk.heat;
-      const tag = tacticalInk ? layers.battleTag : undefined;
-      if (!tacticalInk && layers.battleTag && !layers.battleTag.hidden) layers.battleTag.hidden = true;
+      const tag = tacticalInk && !layers.compactBattle ? layers.battleTag : undefined;
+      if (!tag && layers.battleTag && !layers.battleTag.hidden) layers.battleTag.hidden = true;
       const observer = layers.observer;
       const battle = unified && !observer && layers.battle;
       // The remote hull and its opponent share a metre-scale battle frame
@@ -1465,10 +1465,21 @@ export function shipView(
       }
       const selectedCraft = layers.escort ? escorts.find(({ root }) => root.name === layers.escort) : undefined;
       const escortLength = selectedCraft && lengthM[selectedCraft.fighter ? layers.systems.wing : 'petrel'];
+      const sidePanels = battle && battle.game.staged && !layers.compactBattle;
       const engagementKm =
         map && battle
           ? perspective === 'top' || layers.compactBattle
-            ? map.fit(battle, s.motion.pose, input.azimuth, scope.clientWidth, scope.clientHeight, input.polar)
+            ? map.fit(
+                battle,
+                s.motion.pose,
+                input.azimuth,
+                // On desktop the orders panel and the sector plot flank
+                // the scope. The lens itself spans the full camera frame.
+                scope.clientWidth - (sidePanels ? Math.min(484, scope.clientWidth * 0.34) : 0),
+                scope.clientHeight - (sidePanels ? 92 : 0),
+                input.polar,
+                Math.min(frame.clientWidth, frame.clientHeight),
+              )
             : engagementRange(battle, scope.clientWidth, scope.clientHeight, true)
           : 0;
       if (unified) {
@@ -1561,9 +1572,9 @@ export function shipView(
       if (fitEngagement && battle && next === 'tactical') {
         // Aim the approach along the long screen axis. Opening a drawer
         // changes the clear window but must not spin the tactical map.
-        const portrait = remote ? w < h : frame.clientWidth < frame.clientHeight;
+        const portrait = battle.game.staged ? w < h : frame.clientWidth < frame.clientHeight;
         const bearing = s.heading - (portrait ? Math.PI / 2 : 0);
-        if ((!admiral || (remote && perspective === 'top')) && bearing !== formationBearing) {
+        if ((!admiral || (battle.game.staged && perspective === 'top')) && bearing !== formationBearing) {
           input.turnTo(bearing, 0);
           formationBearing = bearing;
         }
@@ -2100,7 +2111,7 @@ export function shipView(
       // Change only Aurora's visible geometry. The ship group also owns
       // the metre-scale tracks and battle, so its transform must stay exact.
       const flagship = locked && !observer && !escort && !pinned && !spectator && !freeView && !detail;
-      const hullUnits = remote ? remote.ship.span / metresPerUnit : 236;
+      const hullUnits = remote && battle ? battle.game.flag.length / metresPerUnit : 236;
       const pixels = (hullUnits * ship.scale.x * focal) / (framing?.depth ?? r);
       // The charts draw her smaller, for the ships about her.
       const least = chartFrame ? mixScale(hullSize, chartFrame.size, blend * chartMix) : hullSize;
@@ -2143,7 +2154,7 @@ export function shipView(
           ship.add(combat.root);
           scene.add(combat.marker);
         }
-        combat.update(battle.game, magnification);
+        combat.update(battle.game, magnification, (hullUnits * metresPerUnit) / pixels);
         combat.root.visible = !!engagement || !!remote;
         if (remote && blend === 1 && !pinned) {
           combat.mark(battle.game.flag, (least * 1.15) / focal);
@@ -2452,7 +2463,7 @@ export function shipView(
           );
           ctx.restore();
         }
-        if (locked && navigationInk) {
+        if (locked && navigationInk && !layers.compactBattle) {
           const bearings = drawProximity(ctx, s, azimuth, polar, [...chartOverlays(), ...hits], true, [], !!vectors, {
             ...ink,
             tactical: 0,

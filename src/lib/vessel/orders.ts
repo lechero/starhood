@@ -7,6 +7,7 @@ import { TAU } from '../astro/constants';
 // shadows one contact until recalled or the battle ends, then flies home.
 export type InterceptOutcome = 'cleared' | 'disabled' | 'escaped';
 export type Intercept = {
+  engagement?: string;
   hull: string;
   world: string;
   target: string;
@@ -16,6 +17,10 @@ export type Intercept = {
   burn: number;
   returnLeg?: { depart: number; home: number; outcome?: InterceptOutcome };
 };
+
+// Shared by reinforcements, unique across repeat visits to the same contact.
+export const engagementId = (o: Intercept) => o.engagement ?? [o.world, o.target, o.issued, o.hull].join(':');
+export const deploymentId = (o: Intercept) => [o.hull, o.issued].join(':');
 
 export function interceptPhase(order: Intercept, now: number) {
   if (now < order.issued) return 'home';
@@ -142,30 +147,53 @@ export class OrderBook {
   }
 
   dispatch(order: Intercept, epoch: number) {
+    return this.dispatchGroup([order], epoch);
+  }
+
+  dispatchGroup(orders: Intercept[], epoch: number) {
+    if (!orders.length || new Set(orders.map((o) => o.hull)).size !== orders.length) return false;
     this.sight(epoch);
-    const { hull, issued, target } = order;
-    if (!Number.isFinite(issued) || !Number.isFinite(order.arrive) || !Number.isFinite(order.burn)) return false;
-    if (issued < 0 || order.arrive <= issued || order.burn <= 0 || order.returnLeg) return false;
-    if (this.dispatchHold(hull, issued)) return false;
-    if (this.intercepts(issued).some((o) => o.target === target)) return false;
+    const { world, issued, target } = orders[0];
+    const existing = this.intercepts(issued).filter((o) => o.target === target && o.world === world);
+    if (existing.some((o) => o.returnLeg?.outcome === 'cleared')) return false;
+    for (const o of orders) {
+      if (o.world !== world || o.target !== target || o.issued !== issued || o.returnLeg) return false;
+      if (![issued, o.arrive, o.burn].every(Number.isFinite) || issued < 0 || o.arrive <= issued || o.burn <= 0)
+        return false;
+      if (this.dispatchHold(o.hull, issued)) return false;
+    }
+    const group = existing.find((o) => !o.returnLeg) ?? orders[0];
+    const engagement = engagementId(group);
     this.epoch = epoch;
-    this.patrols.set(hull, order);
+    for (const order of orders) {
+      order.engagement = engagement;
+      this.patrols.set(order.hull, order);
+    }
     this.changed();
     return true;
   }
 
   // The outcome belongs to this deployment. A delayed battle result may
   // never turn around a new assignment for the same hull.
-  finishIntercept(order: Intercept, now: number, outcome: InterceptOutcome) {
+  finishIntercept(order: Intercept, now: number, outcome: InterceptOutcome, lost: readonly string[] = []) {
     if (!Number.isFinite(now) || this.intercept(order.hull, now) !== order || order.returnLeg || now < order.arrive)
       return false;
-    return this.returnHome(order, now, outcome);
+    for (const member of this.intercepts(now)) {
+      if (member.returnLeg || engagementId(member) !== engagementId(order)) continue;
+      // Recall reinforcements still in transit without awarding them a kill.
+      const result = now < member.arrive ? undefined : lost.includes(deploymentId(member)) ? 'disabled' : outcome;
+      this.returnHome(member, now, result);
+    }
+    this.changed();
+    return true;
   }
 
   recall(hull: string, now: number) {
     const order = this.intercept(hull, now);
     if (!order || order.returnLeg) return false;
-    return this.returnHome(order, now);
+    this.returnHome(order, now);
+    this.changed();
+    return true;
   }
 
   private returnHome(order: Intercept, now: number, outcome?: InterceptOutcome) {
@@ -178,8 +206,6 @@ export class OrderBook {
         ...order,
         returnLeg: { depart: now, home: now + Math.min(now, order.arrive) - order.issued, outcome },
       });
-    this.changed();
-    return true;
   }
 
   standing(hull: string) {

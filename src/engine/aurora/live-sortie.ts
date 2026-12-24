@@ -123,6 +123,21 @@ export class DeckCraft {
     this.velocity = previous ? [...previous.velocity] : [0, 0, 0];
     this.deltaV = previous?.deltaV ?? craftDrive[craft].deltaV;
   }
+  checkpoint() {
+    const { stage, phase, position, velocity, acceleration, load, deltaV, pad, gate, route,
+      cleared, combat, locked, trail, lost, elapsed, liftTime, outbound, delay } = this;
+    return { stage, phase, position, velocity, acceleration, load, deltaV, pad, gate, route,
+      cleared, combat, locked, trail, lost, elapsed, liftTime, outbound, delay };
+  }
+
+  resume(data: ReturnType<DeckCraft['checkpoint']>) {
+    // Restore only the moving parts. Keep the actual aircraft, seat and rig.
+    for (const key of Object.keys(this.checkpoint())) {
+      if (!Object.hasOwn(data, key)) throw new Error('Incomplete flight deck');
+      Reflect.set(this, key, Reflect.get(data, key));
+    }
+  }
+
   private liftPoints(): [Vec3, Vec3] {
     const { side, wing } = this;
     return this.fighter

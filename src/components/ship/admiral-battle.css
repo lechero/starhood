@@ -275,21 +275,6 @@
   .sd[data-compact-battle] .vb[data-intercept] .vb-target .vb-lock {font-size:11px}
 }
 
-/* The contact approaches from above in portrait. Reserve the minimap
-   row in the same window that positions both models and touch targets. */
-@media(orientation:portrait) {
-  .sd[data-compact-battle][data-intercept-battle]:has(.ad-sector):not(:has(.vb-result,.vb-drawer,.ab-tools,.ad-orders[data-open])) {
-    --intercept-inset:76px;
-  }
-  .sd[data-compact-battle][data-intercept-battle]:has(.ad-orders[data-open]) {
-    --ab-sheet:min(270px,100dvh - var(--ab-head) - 72px);
-  }
-}
-@media(orientation:landscape) and (min-width:540px) and (max-height:600px) {
-  .sd[data-compact-battle][data-intercept-battle] .ad-sector {
-    top:calc(var(--ab-head) + 51px);left:var(--battle-edge);right:auto;
-  }
-}
 .sd[data-intercept-battle]:has(.vb-result) .ad-sector {display:none}
 .sd[data-compact-battle] .vb[data-intercept] .vb-buttons {grid-template-columns:repeat(4,1fr)}
 @media(max-height:600px) and (max-width:680px) {
@@ -298,3 +283,62 @@
   .sd[data-compact-battle] .vb[data-intercept] .vb-objective span {display:none}
   .sd[data-compact-battle] .vb[data-intercept] .vb-command .vb-target {padding-inline:6px}
 }
+
+/* A narrow chart already has a contacts button and camera sheet. The
+   orbit picker, zoom notices and second plot button obscure battle taps. */
+.sd[data-admiral][data-compact-battle] {
+  height:100dvh;bottom:auto;
+}
+.sd[data-compact-battle] .sd-window :is(.vb-plot,.sd-zoom-notice,.so-frame,.sn-vector,.sn-legend) {display:none!important}
+.sd[data-compact-battle] .vb-event b {color:#81eee0;font-weight:600}
+.sd .vb .vb-approach {
+  position:absolute;right:0;bottom:calc(100% + 6px);min-height:44px;
+  padding:0 12px;gap:7px;border-radius:14px;background:#0d2b37ed;
+  border:1px solid #6be4ed70;color:#a6f6f0;font-weight:600;
+}
+.sd .vb .vb-approach b {font:600 11px var(--font-mono);color:#89daff}
+.sd .vb .vb-approach[aria-pressed=true] {background:#123d3e;border-color:#76ead486}
+.sd[data-admiral] .vb-order[data-out-of-range]:disabled {opacity:.76;background:#0b1521;color:#9eb8cc}
+.sd[data-admiral] .vb-order[data-out-of-range] b {font:550 11px var(--font-mono);color:var(--weapon,#9eb8cc)}
+.sd[data-admiral] .vb-layer-list [data-layer=ranges] i {background:linear-gradient(#66dfff 0 2px,transparent 2px 6px,#ffad70 6px 8px,transparent 8px 12px,#ffe29b 12px)}
+.sd[data-admiral] .ad-orders .ao-fleet {grid-template-columns:repeat(2,1fr)}
+.sd[data-compact-battle] .ad-orders .ao-unit {min-height:44px}
+.sd[data-compact-battle] .vb[data-intercept] .vb-order[data-action=Attack] span {white-space:nowrap}
+@media (orientation:portrait) {
+  .sd[data-compact-battle]:has(.ad-sector):not(:has(.vb-result,.vb-drawer,.ab-tools,.ad-orders[data-open])) {--intercept-inset:76px}
+  .sd[data-compact-battle]:has(.vb-approach,.vb-info:not([data-home]),.vb-watch):not(:has(.vb-drawer,.ab-tools,.ad-orders[data-open])) {
+    --ab-foot:calc(var(--battle-bottom) + 175px);
+  }
+  .sd[data-compact-battle][data-intercept-battle]:has(.ad-orders[data-open] .ao-fleet) {--ab-sheet:min(390px,100dvh - var(--ab-head) - 120px)}
+}
+@media(orientation:landscape) and (min-width:540px) and (max-height:600px) {
+  .sd[data-admiral][data-compact-battle] .ad-sector {
+    top:calc(var(--ab-head) + 51px);left:var(--battle-edge);right:auto;
+  }
+  .sd[data-compact-battle]:has(.vb-approach):not(:has(.vb-drawer,.ab-tools,.ad-orders[data-open])) {
+    --ab-left:calc(var(--battle-edge) + 152px);
+  }
+  .sd[data-compact-battle] .vb-desk .vb-approach {left:0;right:auto;padding:0 6px;font-size:12px}
+  .sd[data-compact-battle] .vb-desk .vb-info[data-home]:has(+ .vb-approach) .vb-watch {margin-left:auto;margin-right:0}
+  @media(max-height:350px) {
+    .sd[data-admiral][data-compact-battle] .ad-sector {display:none}
+  }
+}
+.sd[data-compact-battle] .vb-info[data-home]:has(+ .vb-approach) .vb-watch {
+  margin-left:0;margin-right:auto;max-width:49%;font-size:11px;padding:0 6px;
+}
+@media(max-width:370px) {
+  .sd[data-compact-battle] .vb-approach {font-size:11px;gap:4px;padding:0 8px}
+  .sd[data-compact-battle] .vb-info[data-home] .vb-watch svg {display:none}
+}
+
+@media(orientation:portrait) {
+  .sd[data-compact-battle] .vb-info:not([data-home]):has(+ .vb-approach) {width:calc(100% - 68px)}
+  .sd[data-compact-battle] .vb-info:not([data-home]) + .vb-approach {padding:0 6px;gap:4px}
+  .sd[data-compact-battle] .vb-info:not([data-home]) + .vb-approach span {display:none}
+}
+@media(orientation:landscape) and (max-height:600px) and (min-width:540px) {
+  .sd[data-compact-battle] .vb-info:not([data-home]):has(+ .vb-approach) {padding-left:150px}
+}
+.sd[data-admiral]:not([data-compact-battle]) .vb-info:has(+ .vb-approach) .vb-watch {margin-right:0}
+.sd[data-admiral]:not([data-compact-battle]) .vb-info:has(.vb-watch) + .vb-approach {right:50%;transform:translateX(50%)}

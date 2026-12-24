@@ -144,7 +144,7 @@ export function admiralZoom(
     ['Approach', ADMIRAL_APPROACH],
     ['Theater', ADMIRAL_THEATER],
   ] as const)
-    if (span * 1.5 <= charts[0][2]) add(name, 'tactical', span);
+    if (span > engagementKm && span * 1.5 <= charts[0][2]) add(name, 'tactical', span);
   const edge = levels.length - 1;
   for (const chart of charts) add(...chart);
 

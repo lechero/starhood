@@ -2,7 +2,7 @@ import { Vector3, type PerspectiveCamera, type Object3D } from 'three';
 import { labelSlots } from './label-slots';
 import type { MapHit } from './ship-rendezvous';
 import type { Vec3 } from '../lib/astro/kepler';
-import { isRound, type Unit } from './vessel-battle';
+import { defenseRange, isRound, weaponRange, type Unit } from './vessel-battle';
 import type { FleetPlot } from './fleet-plot';
 import type { BattleLayer } from './vessel-battle-view';
 import { callSigns } from './aurora/squadrons';
@@ -327,6 +327,95 @@ export function drawRanges(
   ctx.globalAlpha = opacity;
 }
 
+// These are physical distances in the battle plane. Project every arc
+// through the same camera as the hulls, including oblique and chase views.
+function drawEnvelopes(ctx: CanvasRenderingContext2D, view: PlotView, game: BattleLayer['game']) {
+  const { w, h, size, project } = view;
+  const ship = game.shooters[0] ?? game.flag;
+  const p = ship.position;
+  const center = project(p);
+  const primary = game.field?.primaryFor(p, game.origin);
+  const rings = [
+    [game.tracks.shipRange, 'RADAR', '#66dfff'],
+    [weaponRange.Missiles, 'MSL', '#ffad70'],
+    [weaponRange.Torpedoes, 'TORP', '#ffe29b'],
+    [defenseRange, 'PD', '#84fadb'],
+  ] as const;
+  const opacity = ctx.globalAlpha;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, w, h);
+  ctx.clip();
+  ctx.font = '550 10px ui-monospace, monospace';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  const labels: BattleHit[] = [];
+  const hulls = game.units.filter((u) => u.kind === 'Ship').map((u) => project(u.position));
+  for (const [radius, name, color] of rings) {
+    const pixels = size(p, radius);
+    if (pixels < 9 || pixels > 3 * Math.hypot(w, h)) continue;
+    const point = (angle: number) => project([p[0] + radius * Math.cos(angle), p[1] + radius * Math.sin(angle), p[2]]);
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = opacity * 0.62;
+    ctx.lineWidth = 1;
+    ctx.setLineDash(name === 'RADAR' ? [10, 5] : name === 'TORP' ? [2, 4] : [5, 3]);
+    ctx.beginPath();
+    let pen = false;
+    for (let i = 0; i <= 144; i++) {
+      const q = point((i * Math.PI) / 72);
+      if (q.visible && pen) ctx.lineTo(q.x, q.y);
+      else if (q.visible) ctx.moveTo(q.x, q.y);
+      pen = q.visible;
+    }
+    ctx.stroke();
+    if (pixels < 52 || h < 180) continue;
+    // Leave the inbound side for the opposing fleet and orders.
+    const label = name + ' ' + +(radius / 1000).toFixed(2) + ' km';
+    const width = ctx.measureText(label).width + 10;
+    for (const angle of [2.28, 3.92, 3.14, 1.76, 4.52, 1.23, 5.14]) {
+      const q = point(angle);
+      if (
+        !q.visible ||
+        q.x < width / 2 + 5 ||
+        q.x > w - width / 2 - 5 ||
+        q.y < 16 ||
+        q.y > h - (w > 950 ? 92 : 24) ||
+        hulls.some((b) => b.visible && Math.abs(b.x - q.x) < width / 2 + 25 && Math.abs(b.y - q.y) < 32) ||
+        labels.some((b) => Math.abs(b.x + b.w / 2 - q.x) < (width + b.w) / 2 && Math.abs(b.y + b.h / 2 - q.y) < 20)
+      )
+        continue;
+      ctx.globalAlpha = opacity;
+      ctx.fillStyle = '#04111ef0';
+      ctx.fillRect(q.x - width / 2, q.y - 8, width, 16);
+      ctx.fillStyle = color;
+      ctx.fillText(label, q.x, q.y);
+      labels.push({ id: -1, x: q.x - width / 2, y: q.y - 9, w: width, h: 18 });
+      break;
+    }
+  }
+  if (primary && center.visible && h > 180 && w <= 950) {
+    const body = primary.position.map((x, i) => game.origin[i] - x - p[i]);
+    const length = Math.hypot(...body);
+    const step = 36 / Math.max(1e-8, size(p, 1));
+    const near = project(p.map((x, i) => x + (body[i] * step) / length) as Vec3);
+    const altitude = Math.round((length - primary.radius) / 1000);
+    ctx.globalAlpha = opacity * 0.9;
+    ctx.fillStyle = '#a4c9ef';
+    ctx.textAlign = 'left';
+    ctx.fillText(primary.name + ' · ' + altitude.toLocaleString('en-US') + ' km alt', 24, h - 12);
+    ctx.translate(12, h - 12);
+    ctx.rotate(Math.atan2(near.y - center.y, near.x - center.x));
+    ctx.beginPath();
+    ctx.moveTo(6, 0);
+    ctx.lineTo(-5, -4);
+    ctx.lineTo(-3, 0);
+    ctx.lineTo(-5, 4);
+    ctx.fill();
+  }
+  ctx.restore();
+  return labels;
+}
+
 // Markers, selection, trails, forecasts and picking share the same
 // projection, whether drawn over the hulls or magnified on an orbital chart.
 export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: BattleLayer, view: PlotView): MapHit[] {
@@ -364,7 +453,9 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     ctx.rect(0, 0, w, h);
     ctx.clip();
   }
-  if (overview > 0) drawRanges(ctx, view, [0, 0, 0], game.flag.position, overview);
+  if (overview > 0)
+    drawRanges(ctx, game.staged ? { ...view, compact: true } : view, [0, 0, 0], game.flag.position, overview);
+  const rangeLabels = !compact && game.staged && ink.ranges ? drawEnvelopes(ctx, view, game) : [];
   ctx.lineJoin = 'round';
 
   // Everything a drive could do before the horizon, around the coast.
@@ -377,7 +468,7 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     }
     return path;
   };
-  if (ink.possible) {
+  if (ink.possible && !game.closing) {
     const lock = game.get(game.lock);
     for (const u of new Set([focus, lock])) {
       if (!u || isRound(u) || !game.units.includes(u)) continue;
@@ -661,9 +752,7 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     // Labels must clear the displayed flagship, even when her true size
     // is subpixel. Keep hit testing tied to the hull, not the label gap.
     const clearance =
-      unit === game.flag && !compact && view.flagshipPixels
-        ? Math.max(r + 3, Math.min(90, pixels * 0.57))
-        : r + 3;
+      unit === game.flag && !compact && view.flagshipPixels ? Math.max(r + 3, Math.min(90, pixels * 0.57)) : r + 3;
     centers.push({ id, x: x - clearance, y: y - clearance, w: 2 * clearance, h: 2 * clearance });
     ctx.save();
     ctx.translate(x, y);
@@ -671,8 +760,8 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     ctx.lineWidth = 1.5;
     ctx.shadowColor = '#030812';
     ctx.shadowBlur = 4;
-    if (compact || pixels < 24) {
-      if (state.lost) {
+    if (compact || (!unit.rack && pixels < 24)) {
+      if (state.lost && (!game.staged || locked || active)) {
         // Somewhere inside this ring, if its drive has been lit unseen.
         const spread = Math.max(r + 5, Math.min(0.4 * Math.min(w, h), state.spread * size(state.position, 1)));
         ctx.setLineDash([3, 4]);
@@ -777,6 +866,7 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
         label.x + width > w - 5 ||
         label.y < top ||
         label.y + 20 > bottom ||
+        rangeLabels.some((b) => overlap(label, b)) ||
         centers.some((b) => overlap(label, b)) ||
         labels.some((b) => overlap(label, b))
       )

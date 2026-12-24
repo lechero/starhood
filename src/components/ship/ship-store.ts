@@ -11,6 +11,8 @@ export class ShipStore {
   private last: string | null = null;
   private unreadable = false;
   private stopped = false;
+  battles?: unknown;
+  checkpointBattles?: () => unknown;
 
   constructor(
     private readonly report: (message: string) => void,
@@ -20,7 +22,11 @@ export class ShipStore {
   open(wake: () => void, nowMs: number) {
     try {
       this.last = this.storage().getItem(key);
-      if (this.last !== null) return new ShipSession(wake, parseShipSave(this.last), nowMs);
+      if (this.last !== null) {
+        const save = parseShipSave(this.last);
+        this.battles = save.battles;
+        return new ShipSession(wake, save, nowMs);
+      }
     } catch {
       this.unreadable = this.last !== null;
       this.report(
@@ -41,11 +47,14 @@ export class ShipStore {
   // until the fresh Earth departure is safely stored.
   reset(wake: () => void, atMs: number) {
     const fresh = new ShipSession(wake, jdFromUnixMs(atMs), atMs);
-    if (this.commit(fresh, atMs)) return fresh;
+    if (this.commit(fresh, atMs, true)) {
+      this.battles = undefined;
+      return fresh;
+    }
     fresh.nav.stopWorker();
   }
 
-  private commit(session: ShipSession, atMs: number) {
+  private commit(session: ShipSession, atMs: number, reset = false) {
     if (this.stopped) return false;
     try {
       const storage = this.storage();
@@ -65,6 +74,7 @@ export class ShipStore {
         session.jobs,
         session.docks,
         session.industry,
+        reset ? undefined : this.checkpointBattles ? this.checkpointBattles() : this.battles,
       );
       storage.setItem(key, raw);
       this.last = raw;

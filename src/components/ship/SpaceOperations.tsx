@@ -35,9 +35,9 @@ function InterceptPicker(props: {
   destination: string;
   target: string;
   back: () => void;
-  dispatch: (hull: string) => boolean;
+  dispatch: (hulls: string[]) => boolean;
 }) {
-  const [picked, setPicked] = createSignal('');
+  const [picked, setPicked] = createSignal<string[]>([]);
   const [failed, setFailed] = createSignal(false);
   const ships = createMemo(() =>
     interceptOptions(props.status).map((v) => ({
@@ -45,13 +45,9 @@ function InterceptPicker(props: {
       eta: v.hold ? undefined : interceptTime(props.status, props.world, v.drive).seconds,
     })),
   );
-  const selected = () => ships().find((v) => v.ship.hull === picked()) ?? ships().find((v) => !v.hold);
-  const hint = () => {
-    if (failed()) return 'Order unavailable';
-    const ship = selected();
-    if (!ship) return 'No ship ready';
-    return ship.hold ?? 'Shadow on arrival';
-  };
+  const available = () => ships().filter((v) => !v.hold);
+  const selected = () => available().filter((v) => picked().includes(v.ship.hull));
+  const all = () => available().length > 0 && selected().length === available().length;
   return (
     <div class="am-dispatch">
       <div class="am-field-row">
@@ -61,15 +57,16 @@ function InterceptPicker(props: {
         </button>
         <span>Earth → {props.destination}</span>
       </div>
-      <div class="am-responders" role="group" aria-label="Choose interceptor">
+      <div class="am-responders" role="group" aria-label="Choose interceptors">
         <For each={ships()} keyed={false}>
           {(v) => (
             <button
               disabled={!!v().hold}
               title={v().hold ?? v().ship.kind}
-              aria-pressed={selected()?.ship.hull === v().ship.hull ? 'true' : 'false'}
+              aria-pressed={picked().includes(v().ship.hull) ? 'true' : 'false'}
               onClick={() => {
-                setPicked(v().ship.hull);
+                const id = v().ship.hull;
+                setPicked((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
                 setFailed(false);
               }}
             >
@@ -80,16 +77,23 @@ function InterceptPicker(props: {
         </For>
       </div>
       <div class="am-field-actions">
-        <span role="status">{hint()}</span>
+        <Show
+          when={!failed() && available().length}
+          fallback={<span role="status">{failed() ? 'Order changed' : 'No ship ready'}</span>}
+        >
+          <button onClick={() => setPicked(all() ? [] : available().map((v) => v.ship.hull))}>
+            {all() ? 'Clear' : 'Select all'}
+          </button>
+        </Show>
         <button
           class="am-field-primary"
-          disabled={!selected() || !!selected()!.hold}
+          disabled={!selected().length}
           onClick={() => {
-            const ship = selected();
-            if (ship && !ship.hold && !props.dispatch(ship.ship.hull)) setFailed(true);
+            if (!props.dispatch(selected().map((v) => v.ship.hull))) setFailed(true);
           }}
         >
-          <Glyph name="radar" size={16} /> Dispatch {selected()?.ship.name}
+          <Glyph name="radar" size={16} /> Dispatch{' '}
+          {selected().length === 1 ? selected()[0].ship.name : selected().length ? selected().length + ' ships' : ''}
         </button>
       </div>
     </div>
@@ -107,7 +111,7 @@ export function SpaceOperations(props: {
   manage: () => void;
   report: () => void;
   selectContact: (id: string, choosing: boolean) => void;
-  dispatch: (hull: string) => boolean;
+  dispatch: (hulls: string[]) => boolean;
   recall: (patrol: Patrol) => void;
   engage: (patrol: Patrol) => boolean;
   resume: boolean;
@@ -132,7 +136,17 @@ export function SpaceOperations(props: {
   };
   const threat = () => threats()?.current;
   const contact = () => threats()?.contact;
-  const patrol = () => threats()?.patrol;
+  const [chosenHull, setChosenHull] = createSignal('');
+  const group = () => threats()?.group ?? [];
+  const patrol = () => group().find((p) => p.order.hull === chosenHull()) ?? threats()?.patrol;
+  const arrived = () => group().filter((p) => p.station);
+  const inbound = () => group().filter((p) => p.phase === 'outbound');
+  const last = (ships: Patrol[]) =>
+    ships.reduce<Patrol | undefined>((last, p) => (!last || p.remaining > last.remaining ? p : last), undefined);
+  const lastArrival = () => last(inbound());
+  const runTarget = () => lastArrival() ?? (arrived().length ? patrol() : last(group()));
+  const canSend = () =>
+    !props.running && contact()?.detail !== 'Neutralized' && interceptOptions(props.status).some((o) => !o.hold);
   function progress(p: Patrol) {
     const result = p.order.returnLeg?.outcome;
     if (result) {
@@ -143,7 +157,7 @@ export function SpaceOperations(props: {
     if (p.phase === 'shadowing') return 'Seeking contact';
     return (p.phase === 'returning' ? 'Home in ' : 'Contact in ') + duration(p.remaining);
   }
-  const choosing = () => threats()?.choosing && !!contact() && !patrol();
+  const choosing = () => threats()?.choosing && !!contact();
   const [recipe, setRecipe] = createSignal<RecipeId>('missiles');
   const [notice, setNotice] = createSignal('');
   let timeout: ReturnType<typeof setTimeout>;
@@ -397,7 +411,33 @@ export function SpaceOperations(props: {
               >
                 {(mission) => (
                   <div class="am-mission" role="status">
-                    <b>{mission().ship.name}</b>
+                    <Show when={mission().station && canSend()}>
+                      <button
+                        class="am-track-ally"
+                        aria-label="Track ally"
+                        onClick={() => props.track({ ...mission().ship, id: world().id })}
+                      >
+                        <Glyph name="focus" size={16} />
+                      </button>
+                    </Show>
+                    <Show when={group().length > 1} fallback={<b>{mission().ship.name}</b>}>
+                      <label class="am-group">
+                        {mission().ship.name} · {group().length} <Glyph name="down" size={12} />
+                        <select
+                          aria-label="Deployed ships"
+                          value={mission().order.hull}
+                          onChange={(e) => setChosenHull(e.currentTarget.value)}
+                        >
+                          <For each={group()} keyed={false}>
+                            {(p) => (
+                              <option value={p().order.hull}>
+                                {p().ship.name} · {progress(p())}
+                              </option>
+                            )}
+                          </For>
+                        </select>
+                      </label>
+                    </Show>
                     <span>{progress(mission())}</span>
                     <i style={{ width: 100 * mission().progress + '%' }} />
                   </div>
@@ -429,28 +469,20 @@ export function SpaceOperations(props: {
               </Show>
               <div class="am-field-actions am-threat-actions">
                 <Show
-                  when={props.run && patrol()?.remaining}
+                  when={props.run && runTarget()?.remaining && (!arrived().length || props.running || !!lastArrival())}
                   fallback={
                     <>
-                      <Show when={!patrol()?.station}>
+                      <Show when={!patrol()?.station && !arrived().length}>
                         <button aria-label="Threat report" onClick={() => props.report()}>
                           Report
                         </button>
                       </Show>
-                      <Show when={patrol()?.station}>
-                        <button
-                          class="am-field-primary am-engage"
-                          onClick={() => {
-                            if (!props.engage(patrol()!)) announce('Contact changed. Check the current intercept.');
-                          }}
-                        >
-                          <Glyph name="focus" size={17} /> {props.resume ? 'Resume' : 'Join battle'}
-                        </button>
+                      <Show when={patrol()?.station && !canSend()}>
                         <button
                           aria-label="Track ally"
                           onClick={() => props.track({ ...patrol()!.ship, id: world().id })}
                         >
-                          Track ally
+                          Track
                         </button>
                       </Show>
                       <Show when={!patrol()?.station && contact()?.ship}>
@@ -478,10 +510,33 @@ export function SpaceOperations(props: {
                   <button
                     class="am-field-primary"
                     title="Advance the voyage clock and pause on arrival"
-                    onClick={() => props.run?.(patrol()!)}
+                    onClick={() => props.run?.(runTarget()!)}
                   >
                     <Glyph name="clockwise" size={16} />
-                    {props.running ? 'Pause clock' : patrol()?.phase === 'returning' ? 'Run home' : 'Run to contact'}
+                    {props.running
+                      ? 'Pause clock'
+                      : runTarget()?.phase === 'returning'
+                        ? 'Run home'
+                        : group().length > 1
+                          ? 'Rally fleet'
+                          : 'Run to contact'}
+                  </button>
+                </Show>
+                <Show when={arrived().length && !props.running}>
+                  <button
+                    class="am-field-primary am-engage"
+                    onClick={() => {
+                      if (!props.engage(patrol()?.station ? patrol()! : arrived()[0]))
+                        announce('Contact changed. Check the current intercept.');
+                    }}
+                  >
+                    <Glyph name="focus" size={16} /> {props.resume ? 'Resume' : 'Join battle'}
+                    {arrived().length > 1 ? ' · ' + arrived().length : ''}
+                  </button>
+                </Show>
+                <Show when={patrol() && canSend()}>
+                  <button onClick={() => props.selectContact(contact()!.id, true)} aria-label="Send reinforcements">
+                    + Ship
                   </button>
                 </Show>
                 <Show
@@ -498,8 +553,9 @@ export function SpaceOperations(props: {
                 >
                   {(mission) => (
                     <button
+                      aria-label={mission().phase === 'returning' ? 'Returning' : 'Recall ' + mission().ship.name}
                       class="am-recall"
-                      disabled={mission().phase === 'returning'}
+                      disabled={props.running || mission().phase === 'returning'}
                       onClick={() => props.recall(mission())}
                     >
                       {mission().phase === 'returning'
