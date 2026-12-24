@@ -21,6 +21,31 @@ export { launchTubes, shuttlePadZ } from './airframes';
 // All motion is relative to Aurora. Sample the same paths for the meshes,
 // tracking camera, deck occupancy and timeline, including while scrubbing.
 export type Craft = 'eagles' | 'petrels';
+// The whole wing as a carrier deck flies it: every stand, each squadron and
+// the state of the two ways home. Set only where squadrons are the unit.
+export interface WingState {
+  /** By stand: whether her fighter is on it. */
+  aboard: boolean[];
+  squadrons: {
+    index: number;
+    name: string;
+    call: string;
+    total: number;
+    ready: number;
+    out: number;
+    returning: number;
+    lost: number;
+    stage: 'Ready' | 'Refuel' | 'Lost' | 'Launching' | 'On station' | 'In action' | 'Recovering';
+    leader?: string;
+    fuel?: number;
+  }[];
+  lifts: boolean;
+  locks: boolean;
+  apronOpen: boolean;
+  /** Returning fighters still in the air. */
+  pattern: number;
+  spots: { lane: number; row: 'fore' | 'aft'; state: 'open' | 'standing' | 'inbound' | 'held'; craft?: string }[];
+}
 export type Flight = {
   outbound: boolean;
   time: number;
@@ -28,6 +53,7 @@ export type Flight = {
   shared?: boolean;
   ready?: number;
   lost?: string[];
+  wing?: WingState;
   live?: Pick<import('./live-sortie').Sortie, 'members' | 'member' | 'elapsed' | 'field'>;
 };
 export type Flights = Record<Craft, Flight> & {
@@ -84,8 +110,18 @@ export function liftDrop(t: number, outbound: boolean) {
 // launch slot, and both lanes share it until the aircraft are clear.
 const stroke = 73;
 
-export function eaglePose(side: number, lead: boolean, t: number, outbound: boolean, wing: Wing = 'eagle') {
-  const berth = parking(wing).fighterX(lead),
+// A squadron seat names its own stand. The four duty fighters of the
+// replay keep theirs on the inner row.
+export function eaglePose(
+  side: number,
+  lead: boolean,
+  t: number,
+  outbound: boolean,
+  wing: Wing = 'eagle',
+  stand?: { x: number; y: number },
+) {
+  const berth = stand?.x ?? parking(wing).fighterX(lead),
+    row = stand ? Math.abs(stand.y) : fighterY,
     pad = fighterPadZ(wing),
     tube = launchTubes[lead ? 0 : 1];
   const x = lead ? 85 : 46,
@@ -95,9 +131,9 @@ export function eaglePose(side: number, lead: boolean, t: number, outbound: bool
   const still = { yaw: 0, pitch: 0, bank: 0, thrust: 0, lift: 0, brake: 0, down: 0, lateral: 0 };
   if (outbound) {
     const apex = breech + stroke;
-    const motion = new Maneuver(t, seconds, metresPerUnit, berth, side * fighterY, pad)
+    const motion = new Maneuver(t, seconds, metresPerUnit, berth, side * row, pad)
       // The transfer rail runs forward through the closed bay to the breech.
-      .burn(0.19, 0.3, breech - berth, side * (tube.y - fighterY), tube.z - pad)
+      .burn(0.19, 0.3, breech - berth, side * (tube.y - row), tube.z - pad)
       .burn(0.29, 0.62, stroke, 0, 0)
       .burn(0.377, 0.68, 0, 0, z + 15 - tube.z)
       .burn(0.418, 1, 0, y - side * tube.y, 0)
@@ -125,7 +161,7 @@ export function eaglePose(side: number, lead: boolean, t: number, outbound: bool
     .burn(0.58, 0.72, 0, 0, -10)
     // Down the shaft on the lift, then along the rail to the stand.
     .burn(descent[0], descent[1], 0, 0, pad - deck)
-    .burn(0.82, 0.97, berth - lift.x, side * (fighterY - lift.y), 0)
+    .burn(0.82, 0.97, berth - lift.x, side * (row - lift.y), 0)
     .pose(alignment(t));
   return {
     ...p,
@@ -228,14 +264,19 @@ export function deckLoad(flights: Flights) {
   };
   // The two lifts can finish on different ticks during a live recovery.
   const pair = (second: boolean) => Number(berthed('eagles', -1, second)) + Number(berthed('eagles', 1, second));
-  const lead = pair(false),
-    second = pair(true),
-    leadPetrel = !flights.petrelAway && berthed('petrels', -1, false);
+  const leadPetrel = !flights.petrelAway && berthed('petrels', -1, false);
+  // A squadron deck counts every stand. Keep the figure relative to the
+  // eight duty stands, which is what the bay boards add their reserve to.
+  const wing = flights.eagles.wing;
+  const lead = wing ? 2 : pair(false),
+    second = wing ? 2 : pair(true);
   return {
     leadEagle: lead === 2,
     secondEagle: second === 2,
     leadPetrel,
-    eagles: 4 + lead + second - (flights.eagles.live ? 0 : (flights.eagles.lost?.length ?? 0)),
+    eagles: wing
+      ? wing.aboard.filter(Boolean).length - (wing.aboard.length - 8)
+      : 4 + lead + second - (flights.eagles.live ? 0 : (flights.eagles.lost?.length ?? 0)),
     petrels: Number(leadPetrel) + Number(!flights.secondAway && berthed('petrels', 1, true)),
   };
 }

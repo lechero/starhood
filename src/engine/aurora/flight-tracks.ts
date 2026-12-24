@@ -119,6 +119,9 @@ export function flightTracks(dot: Texture) {
         }
         points.needsUpdate = true;
       },
+      hide() {
+        line.visible = light.visible = false;
+      },
       dispose() {
         line.geometry.dispose();
         line.material.dispose();
@@ -131,14 +134,56 @@ export function flightTracks(dot: Texture) {
     track('eagles', side, true),
     track('petrels', side, side > 0),
   ]);
+  // A squadron is drawn one track per fighter in the air. The pool grows
+  // to the largest number ever aloft and is hidden again as they land.
+  const pool: ReturnType<typeof trackMarker>[] = [];
+  function squadron(flights: Flights, selected: View) {
+    const aloft = flights.eagles.wing
+      ? (flights.eagles.live?.members.filter((m) => m.fighter && m.airborne && !m.lost) ?? [])
+      : [];
+    const prominence = selected === 'formation' ? 0.64 : selected === 'eagles' ? 1 : 0.51;
+    for (let n = 0; n < Math.max(aloft.length, pool.length); n++) {
+      const live = aloft[n];
+      if (!pool[n]) {
+        pool[n] = trackMarker(dot, 0x52deff);
+        root.add(pool[n].line, pool[n].light);
+      }
+      const { line, light, points } = pool[n];
+      line.visible = light.visible = !!live;
+      if (!live) continue;
+      // The flight leader carries the brighter light.
+      light.scale.setScalar((live.seat && live.seat.number % 4 !== 1 ? 6 : 9) * prominence);
+      light.material.opacity = 0.9;
+      line.material.opacity = prominence;
+      const samples = live.trail;
+      for (let i = 0; i < points.count; i++) {
+        const [x, y, z] = i ? (samples[Math.max(0, samples.length - i)] ?? live.position) : live.position;
+        points.setXYZ(i, x / metresPerUnit, y / metresPerUnit, z / metresPerUnit);
+      }
+      light.position.fromBufferAttribute(points, 0);
+      points.needsUpdate = true;
+    }
+  }
   return {
     root,
     update(flights: Flights, wing: Wing, selected?: View) {
       root.visible = !!selected;
-      if (selected) for (const t of tracks) t.update(flights, wing, selected);
+      if (!selected) return;
+      const all = !!flights.eagles.wing;
+      for (const [i, t] of tracks.entries()) {
+        // Slots 2 and 5 are the Petrels; the rest are the four duty fighters.
+        if (all && i % 3 !== 2) t.hide();
+        else t.update(flights, wing, selected);
+      }
+      squadron(flights, selected);
     },
     dispose() {
       for (const t of tracks) t.dispose();
+      for (const t of pool) {
+        t.line.geometry.dispose();
+        t.line.material.dispose();
+        t.light.material.dispose();
+      }
     },
   };
 }

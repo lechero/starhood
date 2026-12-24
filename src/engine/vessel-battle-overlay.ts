@@ -5,6 +5,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { isRound, type Unit } from './vessel-battle';
 import type { FleetPlot } from './fleet-plot';
 import type { BattleLayer } from './vessel-battle-view';
+import { callSigns } from './aurora/squadrons';
 import {
   closestApproach,
   driveReach,
@@ -36,6 +37,26 @@ const cyan = '#74eaff',
   red = '#ff897c',
   gold = '#ffd282';
 const battleSlots = labelSlots<number>();
+// A squadron reads as one contact. Her lowest number in sight carries the
+// plate, with how many of her are out, and the rest fly as marks. The
+// fighter being followed keeps her own name.
+export function squadronPlates(units: readonly Unit[], shown: readonly Unit[], keep?: Unit) {
+  const text = new Map<number, string>(),
+    marks = new Set<number>();
+  const wings = new Map<number, Unit[]>();
+  for (const u of shown) {
+    const seat = u.deck?.seat;
+    if (seat) wings.set(seat.squadron, [...(wings.get(seat.squadron) ?? []), u]);
+  }
+  for (const [index, members] of wings) {
+    const out = units.filter((u) => u.deck?.seat?.squadron === index).length;
+    if (out < 2) continue;
+    const lead = members.reduce((a, b) => (b.deck!.seat!.number < a.deck!.seat!.number ? b : a));
+    if (lead !== keep) text.set(lead.id, callSigns[index] + ' × ' + out);
+    for (const u of members) if (u !== lead && u !== keep) marks.add(u.id);
+  }
+  return { text, marks };
+}
 const insetSlots = labelSlots<number>();
 const ramps = {
   ally: [116, 234, 255],
@@ -170,11 +191,17 @@ export function drawSpectator(
     ctx.font = '550 12px ui-monospace, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    const inView = (u: Unit) => {
+      const p = project(u.position);
+      return p.visible && p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h;
+    };
+    const plates = squadronPlates(game.units, game.units.filter(inView), watched);
     for (const u of game.units) {
-      if (isRound(u) || (u === watched && size(u.position, u.length) > 18)) continue;
+      if (isRound(u) || plates.marks.has(u.id) || (u === watched && size(u.position, u.length) > 18)) continue;
       const p = project(u.position);
       if (!p.visible || p.x < 0 || p.x > w || p.y < 0 || p.y > h) continue;
-      const width = Math.ceil(ctx.measureText(u.name).width) + 18;
+      const name = plates.text.get(u.id) ?? u.name;
+      const width = Math.ceil(ctx.measureText(name).width) + 18;
       const x = Math.max(width / 2 + 5, Math.min(w - width / 2 - 5, p.x));
       const gap = Math.min(60, 19 + size(u.position, u.length) * 0.3);
       let y = p.y < 96 ? p.y + gap : p.y - gap;
@@ -193,7 +220,7 @@ export function drawSpectator(
       ctx.roundRect(x - width / 2, y - 11, width, 22, 6);
       ctx.fill();
       ctx.fillStyle = color;
-      ctx.fillText(u.name, x, y);
+      ctx.fillText(name, x, y);
       hits.push({ id: String(u.id), x, y, w: width, h: 22 });
     }
   }
@@ -718,7 +745,13 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
   ctx.font = compact ? '600 10px ui-monospace, monospace' : '600 11px ui-monospace, monospace';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
+  const plates = squadronPlates(
+    game.units,
+    centers.map((box) => game.get(box.id)!),
+    focus,
+  );
   for (const box of centers) {
+    if (plates.marks.has(box.id)) continue;
     const unit = game.get(box.id)!;
     const locked = game.lock === unit.id;
     const color = locked ? gold : unit.friendly ? cyan : red;
@@ -726,7 +759,7 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     const source = game.tracks.of(unit)?.source;
     // Say how the track is held when it is not a firm return.
     const note = state.lost ? 'EST' : source === 'Heat' && ink.heat ? 'IR' : '';
-    const text = unit.name;
+    const text = plates.text.get(unit.id) ?? unit.name;
     const noteWidth = note ? Math.ceil(ctx.measureText(note).width) + 7 : 0;
     const width = Math.ceil(ctx.measureText(text).width) + (compact ? 8 : 14) + noteWidth;
     const gap = Math.max(box.w / 2 + 3, Math.min(size(unit.position, unit.length) / 2 + 4, overview >= 0.52 ? 90 : 56));

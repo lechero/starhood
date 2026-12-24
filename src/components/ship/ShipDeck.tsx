@@ -99,6 +99,7 @@ import {
   type Flight,
 } from '~/engine/aurora/sortie';
 import { Sortie } from '~/engine/aurora/live-sortie';
+import { musterRoll } from '~/engine/aurora/squadrons';
 import { pilotReserve, type Stick } from '~/engine/aurora/helm';
 import { LiveDeck } from './LiveDeck';
 import { reelSeconds, timeCompression } from '~/engine/aurora/flight-physics';
@@ -739,7 +740,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         snapshot()?.preview ? 0 : (snapshot()?.burn ?? 0),
         exercise() && exercise()!.time < drillDuration ? exercise()!.weapon : undefined,
       ),
-      ...(traffic().shuttles.some((f) => !!f.job) ? { petrels: true } : {}),
+      // The locks also work while a fighter on the apron is struck below.
+      ...(traffic().shuttles.some((f) => !!f.job) || flights().eagles.wing?.spots.some((spot) => spot.craft)
+        ? { petrels: true }
+        : {}),
     }),
     {
       equals: (a, b) => a.burn === b.burn && a.weapon === b.weapon && a.eagles === b.eagles && a.petrels === b.petrels,
@@ -889,6 +893,22 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     },
   });
   const grid = createMemo(() => distribute(plant(), loads()));
+  // What the fighter lifts and the shuttle locks would get if the wing came
+  // home now. The Admiral deck recovers on whichever of them has power.
+  const recoveryPower = createMemo(
+    () => {
+      const rows = distribute(plant(), { ...loads(), eagles: true, petrels: true }).rows;
+      return { lifts: rows.eagles.online, locks: rows.petrels.online };
+    },
+    { equals: (a, b) => a.lifts === b.lifts && a.locks === b.locks },
+  );
+  // Each squadron as Flight ops lists it, before and after the first launch.
+  const squadronRoll = () => flights().eagles.wing?.squadrons ?? musterRoll(plant().wing);
+  type SquadronRow = ReturnType<typeof squadronRoll>[number];
+  const squadronOrder = (sq: SquadronRow) =>
+    (sq.out > sq.returning ? 'Recall ' : sq.out ? 'Recovering ' : 'Launch ') + sq.name;
+  const squadronNote = (sq: SquadronRow) =>
+    sq.out ? sq.out + ' out' : sq.ready ? sq.ready + ' ready' : sq.lost === sq.total ? 'Lost' : 'Refuel required';
   function showSystems(id: SystemId = 'r1', notice?: string) {
     setPanel(false);
     setMineOpen(false);
@@ -1281,7 +1301,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const flight = flights()[craft];
     if (flight.live && flight.shared) return flight.live.members.length + ' out';
     const fighters = craft === 'eagles';
-    const count = flight.ready ?? (fighters ? 4 : 2);
+    const count = flight.ready ?? (fighters ? (props.admiral ? parking(plant().wing).stands.length : 4) : 2);
     if (!count) return flight.lost?.length ? flight.lost.length + ' lost' : 'Refuel required';
     return (
       count +
@@ -1290,11 +1310,24 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       (count !== 1 && (!fighters || plant().wing === 'eagle') ? 's' : '')
     );
   }
+  // One squadron of the Admiral's wing: recall her if she is out, else launch her.
+  function dispatchSquadron(index: number) {
+    if (!canFly()) return;
+    const squadron = squadronRoll()[index];
+    const recalling = squadron.out > squadron.returning;
+    if (!recalling && blocked(flightHold(plant(), loads(), 'eagles'))) return;
+    setPanel(false);
+    navigation(false);
+    if (recalling) encounter.recall({ squadron: index });
+    else encounter.deploy('eagles', true, index);
+  }
   function dispatch(craft: Craft) {
     if (!canFly()) return;
     if (craft === 'petrels' && assigned()) return openShuttle();
-    if (blocked(flightHold(plant(), loads(), craft))) return;
     const flight = flights()[craft];
+    // A squadron can come home with her lifts dark: the apron takes her.
+    const apronRecall = props.admiral && craft === 'eagles' && !!flight.live;
+    if (!apronRecall && blocked(flightHold(plant(), loads(), craft))) return;
     setPanel(false);
     if (props.admiral) {
       navigation(false);
@@ -1466,6 +1499,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const game = encounter.game();
     const shared = !!game?.deck && game.operating;
     const before = game?.time ?? 0;
+    if (game?.deck) {
+      // The deck recovers on what the grid can power, and keeps fighters
+      // off a Petrel stand the freight desk is using.
+      game.deck.power = recoveryPower();
+      game.deck.freight = traffic().shuttles.map((f) => away(f) || !!f.cargo);
+    }
     const engagement = encounter.tick(time, frameSeconds, localFleet() && !panning());
     const elapsed = shared ? game!.time - before : 0;
     if (shared && !preview()) {
@@ -2370,13 +2409,27 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             ? 'Course preview'
             : 'Secured for transit';
       return [
-        {
+        // The Admiral flies the wing by squadron. The pilot's deck keeps its four duty fighters.
+        ...(props.admiral
+          ? squadronRoll().map((sq): DeckOrder => ({
+              name: squadronOrder(sq),
+              glyph: 'ship',
+              state: squadronNote(sq),
+              hold,
+              run: () => dispatchSquadron(sq.index),
+            }))
+          : []),
+        ...some(!props.admiral || !!flights().eagles.live, {
           name: flightLabel(flights(), 'eagles'),
           glyph: 'ship',
-          state: plant().wing === 'eagle' ? '4 Eagles' : '4 ' + wingName[plant().wing],
+          state: props.admiral
+            ? complement('eagles')
+            : plant().wing === 'eagle'
+              ? '4 Eagles'
+              : '4 ' + wingName[plant().wing],
           hold,
           run: () => dispatch('eagles'),
-        },
+        }),
         ...some(!assigned(), {
           name: flightLabel(flights(), 'petrels'),
           glyph: 'rocket',
@@ -3872,7 +3925,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                         when={
                           props.admiral &&
                           !encounter.sharedClock() &&
-                          ((flights().eagles.ready ?? 4) + (flights().eagles.lost?.length ?? 0) < 4 ||
+                          ((flights().eagles.ready ?? 4) + (flights().eagles.lost?.length ?? 0) <
+                            (flights().eagles.wing?.aboard.length ?? 4) ||
                             (flights().petrels.ready ?? 2) < 2)
                         }
                       >
@@ -3881,13 +3935,25 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                           Refuel deck craft<span>At berth</span>
                         </button>
                       </Show>
-                      <button
-                        disabled={!flights().eagles.live && flights().eagles.ready === 0}
-                        onClick={() => dispatch('eagles')}
-                      >
-                        <Glyph name="ship" size={16} /> {flightLabel(flights(), 'eagles')}
-                        <span>{complement('eagles')}</span>
-                      </button>
+                      <Show when={props.admiral}>
+                        <For each={squadronRoll()} keyed={false}>
+                          {(sq) => (
+                            <button disabled={!sq().out && !sq().ready} onClick={() => dispatchSquadron(sq().index)}>
+                              <Glyph name="ship" size={16} /> {squadronOrder(sq())}
+                              <span>{squadronNote(sq())}</span>
+                            </button>
+                          )}
+                        </For>
+                      </Show>
+                      <Show when={!props.admiral || flights().eagles.live}>
+                        <button
+                          disabled={!flights().eagles.live && flights().eagles.ready === 0}
+                          onClick={() => dispatch('eagles')}
+                        >
+                          <Glyph name="ship" size={16} /> {flightLabel(flights(), 'eagles')}
+                          <span>{complement('eagles')}</span>
+                        </button>
+                      </Show>
                       <button onClick={openShuttle} class="sd-freight-button">
                         <Glyph name="rocket" size={16} />{' '}
                         {onRun() ? 'Track ' + callSign(firstActive()) : 'Cargo shuttle'}{' '}

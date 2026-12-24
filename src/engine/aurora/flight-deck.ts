@@ -16,14 +16,17 @@ import type { Wing } from '../../lib/flight/aurora/grid';
 import { wingName } from '../capitals';
 import { eagleParts, makeEagle } from './eagles';
 import { deckFreight } from './pod-rack';
-import { laneDoor, liftPlatform } from './deck-markings';
+import { laneDoor, liftPlatform, lockDoor } from './deck-markings';
 import { makePetrel } from './petrel';
 import { plating, sides } from './shell';
 import { gold, HullBuilder, ice, slate } from './mesh';
 import {
+  apron,
   apronDeck,
+  apronSpots,
   apronX,
   apronY,
+  locks,
   deckScale,
   fighterDeck,
   fighterFeet,
@@ -37,6 +40,8 @@ import {
   slot,
 } from './airframes';
 import type { Maneuver } from './flight-physics';
+import type { DeckCraft } from './live-sortie';
+import type { Seat } from './squadrons';
 import { eaglePose, liftDrop, localTime, petrelPose, ramp, type Flights } from './sortie';
 
 type Pose = Pick<ReturnType<Maneuver['pose']>, 'x' | 'y' | 'z' | 'yaw' | 'pitch' | 'bank'>;
@@ -59,6 +64,22 @@ function recoveryLift(material: Material, side: number) {
     // The fraction of the way down to B deck.
     update(lower: number) {
       platform.position.z = liftTop - lower * (liftTop - fighterDeck);
+    },
+  };
+}
+
+// The leaf of one spacecraft lock rolls up into its lintel for a tow.
+function lockLeaf(material: Material, n: number) {
+  const lock = locks[n];
+  const b = new HullBuilder();
+  lockDoor(b, lock);
+  const leaf = new Mesh(b.geometry(), material);
+  leaf.name = 'Lock door ' + (n + 1);
+  leaf.position.set(apron.fore - 0.32, lock.y, apronDeck + lock.h);
+  return {
+    leaf,
+    update(open: number) {
+      leaf.scale.z = 1 - 0.95 * open;
     },
   };
 }
@@ -293,6 +314,94 @@ export function makeFlightDeck(material: Material, dot: Texture) {
     root.add(ship.root);
     return { ship, side, fire, lights, airborne: false };
   });
+  // A carrier deck that flies squadrons draws each deployed fighter from
+  // this pool, made as it is needed. The wing on its stands is the cutaway's.
+  const wingPool: {
+    escort: ReturnType<typeof makeEagle>;
+    fire: ReturnType<typeof engines>;
+    airborne: boolean;
+    seat?: Seat;
+  }[] = [];
+  // Every airframe the camera or a chart may follow, by the name on its root.
+  const tracked: { flight: { airborne: boolean; seat?: Seat }; root: Group; fighter: boolean }[] = [
+    ...fighters.map((flight) => ({ flight, root: flight.escort.root, fighter: true })),
+    ...shuttles.map((flight) => ({ flight, root: flight.ship.root, fighter: false })),
+  ];
+  function seat(i: number) {
+    if (!wingPool[i]) {
+      const escort = makeEagle(parts, material);
+      escort.equip(wing);
+      escort.root.visible = false;
+      root.add(escort.root);
+      wingPool[i] = { escort, fire: engines(escort.root), airborne: false };
+      tracked.push({ flight: wingPool[i], root: escort.root, fighter: true });
+    }
+    return wingPool[i];
+  }
+  const rest = { x: 0, y: 0, z: 0 };
+  const spots = apronSpots.map((spot) => {
+    const lights = pad(spot.x, spot.y, apronDeck + 0.016, 3, 2.9);
+    // Dark and stowed on its own spot until a fighter is sent to it.
+    lights(rest, 0, false, 0, { absent: true });
+    return { spot, lights };
+  });
+  const gates = locks.map((_, n) => {
+    const gate = lockLeaf(material, n);
+    root.add(gate.leaf);
+    return gate;
+  });
+  let squadron = false;
+  // Lifts, lane doors, apron pads and locks follow whoever is using them.
+  function fly(members: readonly DeckCraft[], visibility: number, time: number) {
+    for (const lift of lifts) {
+      const users = members.filter((m) => m.side === lift.side && m.route === 'lift' && !m.outbound);
+      lift.update(Math.max(0, ...users.filter((m) => m.stage === 'Lift down').map((m) => liftDrop(m.phase, false))));
+      const next = users
+        .filter((m) => (m.stage === 'Descent' || m.stage === 'Lift down') && m.phase < 0.835)
+        .sort((a, b) => b.phase - a.phase)[0];
+      lift.beacon(next?.pose ?? rest, next?.phase ?? 0, false, time, {
+        offset: lift.platform.position.z - liftTop,
+        absent: !next,
+        clamp: false,
+      });
+    }
+    for (const duty of fighters) {
+      const { door, lead, side, lights, escort, spare } = duty;
+      duty.airborne = false;
+      // The fighter nearest the middle of her stroke owns the shutter.
+      const user = members
+        .filter(
+          (m) => m.side === side && m.second === !lead && ['Transfer rail', 'Catapult', 'Clear bow'].includes(m.stage),
+        )
+        .sort((a, b) => Math.abs(a.phase - 0.35) - Math.abs(b.phase - 0.35))[0];
+      door.update(user?.phase ?? 0);
+      lights(rest, 0, false, time, { absent: true });
+      escort.root.visible = spare.root.visible = false;
+    }
+    for (const { spot, lights } of spots) {
+      const user = members.find((m) => m.spot === spot && m.route === 'apron' && !m.outbound && !m.below);
+      lights(user?.pose ?? rest, user?.phase ?? 0, false, time, { absent: !user, clamp: false });
+    }
+    for (const [n, gate] of gates.entries())
+      gate.update(Math.max(0, ...members.filter((m) => m.spot?.lane === n).map((m) => m.doorway)));
+    for (let i = 0; i < Math.max(members.length, wingPool.length); i++) {
+      const live = members[i];
+      if (!live) {
+        wingPool[i].escort.root.visible = wingPool[i].airborne = false;
+        wingPool[i].escort.root.name = '';
+        continue;
+      }
+      const rig = seat(i);
+      const p = live.pose;
+      rig.airborne = live.airborne;
+      rig.seat = live.seat;
+      rig.escort.root.name = live.name;
+      place(rig.escort.root, p, deckScale(wing));
+      rig.escort.root.visible = !live.lost && !p.internal && (!live.airborne || visibility > 0);
+      rig.escort.rig(p.gear, p.spread);
+      rig.fire(p, time);
+    }
+  }
   const freight = new Map<number, ReturnType<typeof deckFreight>>();
   let battleLanes = false;
   let previousEagles: Flights['eagles'] | undefined,
@@ -303,6 +412,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
     root,
     fighters,
     shuttles,
+    tracked,
     update(
       flights: Flights,
       visibility: number,
@@ -312,6 +422,7 @@ export function makeFlightDeck(material: Material, dot: Texture) {
       if (wing !== model) {
         wing = model;
         previousEagles = undefined;
+        for (const { escort } of wingPool) escort.equip(model);
         for (const { escort, spare, lead, side } of fighters) {
           escort.equip(model);
           spare.equip(model);
@@ -334,7 +445,23 @@ export function makeFlightDeck(material: Material, dot: Texture) {
         }
         freight.get(side)?.show(count ?? 0);
       }
-      if (previousEagles !== eagles || previousVisibility !== visibility || battleLanes || battle?.laneStart.length) {
+      const flown = eagles.wing ? (eagles.live?.members.filter((m) => m.fighter) ?? []) : undefined;
+      if (flown) {
+        if (previousEagles !== eagles || previousVisibility !== visibility) fly(flown, visibility, fighterTime);
+        squadron = true;
+      } else if (
+        squadron ||
+        previousEagles !== eagles ||
+        previousVisibility !== visibility ||
+        battleLanes ||
+        battle?.laneStart.length
+      ) {
+        if (squadron) {
+          // Back to the four duty fighters of a replay: stow the pool and its gear.
+          squadron = false;
+          fly([], visibility, fighterTime);
+          for (const { spare } of fighters) spare.root.visible = true;
+        }
         battleLanes = !!battle?.laneStart.length;
         for (const lift of lifts) {
           // The lift serves whichever Eagle of its side is on it.

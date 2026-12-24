@@ -134,6 +134,7 @@ import type { Distribution } from '../lib/flight/aurora/grid';
 import { makeAurora } from './aurora';
 import { lengthM, apron, liftTop, slot, lift, launchTubes } from './aurora/airframes';
 import { flightTracks } from './aurora/flight-tracks';
+import { callSigns } from './aurora/squadrons';
 import { metresPerUnit } from './aurora/shell';
 import { createSky } from './sky';
 import { makeGlowTexture } from './textures';
@@ -627,10 +628,8 @@ export function shipView(
   scene.add(sky.group);
   const aurora = makeAurora(dot);
   const { ship, engines, craft, drill } = aurora;
-  const escorts = [
-    ...craft.fighters.map((flight) => ({ flight, root: flight.escort.root, fighter: true })),
-    ...craft.shuttles.map((flight) => ({ flight, root: flight.ship.root, fighter: false })),
-  ];
+  // The deck adds a squadron's fighters to this list as it first draws them.
+  const escorts = craft.tracked;
   let escortMarker: Object3D | undefined;
   const models = new Map<Object3D, string>();
   const history = flightTracks(dot);
@@ -713,19 +712,39 @@ export function shipView(
         distance: range === 0 ? 'Docked' : range < 1 ? Math.round(range * 1000) + ' m' : range.toFixed(2) + ' km',
       });
     }
-    const mark = (root: { name: string; position: Vector3; visible: boolean }) => {
+    const mark = (root: { name: string; position: Vector3; visible: boolean }, title = root.name) => {
       if (!root.visible) return;
       // Flight-deck poses are local to the hull, in Aurora model units.
       anchor.copy(root.position).applyMatrix4(ship.matrixWorld);
       project(anchor, {
         id: admiral ? 'craft/' + root.name : undefined,
-        name: root.name,
+        name: title,
         station: false,
         distance: Math.round(root.position.length() * metresPerUnit) + ' m',
       });
     };
     ship.updateWorldMatrix(true, false);
-    for (const { flight, root } of escorts) if (flight.airborne) mark(root);
+    // A squadron in the air is one callout, on her lowest number aloft.
+    // The fighter the camera follows keeps her own.
+    const wings = new Map<number, { root: Group; number: number; count: number }>();
+    for (const { flight, root } of escorts) {
+      if (!flight.airborne || !root.visible) continue;
+      const seat = flight.seat;
+      if (!seat) {
+        mark(root);
+        continue;
+      }
+      const wing = wings.get(seat.squadron) ?? { root, number: Infinity, count: 0 };
+      wings.set(seat.squadron, wing);
+      wing.count++;
+      if (root.name === followed) mark(root);
+      else if (seat.number < wing.number) {
+        wing.root = root;
+        wing.number = seat.number;
+      }
+    }
+    for (const [index, { root, number, count }] of wings)
+      if (number < Infinity) mark(root, count > 1 ? callSigns[index] + ' × ' + count : root.name);
     return tracks;
   }
   const delta = new Vector3();
@@ -1648,7 +1667,8 @@ export function shipView(
       const escort = aircraft && escortLength ? { position: aircraft.root.position, length: escortLength } : undefined;
       // The closed B-deck bays are opaque. Hold on the selected aperture
       // while a craft is behind the plating, then track its actual mesh.
-      if (escort && live?.fighter && (live.mechanical || live.stage === 'Secured')) {
+      // A fighter under tow on the apron is in the open: follow her own mesh.
+      if (escort && live?.fighter && live.stage !== 'Strike below' && (live.mechanical || live.stage === 'Secured')) {
         const tube = launchTubes[Number(live.second)];
         if (live.outbound) {
           // Follow the last part of the stroke so the camera is already

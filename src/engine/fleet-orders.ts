@@ -289,6 +289,7 @@ export class FleetOrders {
         selected: this.selected.has(u.id),
         action,
         deck: !!u.deck,
+        squadron: u.deck?.seat?.squadron,
         returning,
         eta,
         dv: u.deltaV,
