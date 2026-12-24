@@ -296,10 +296,17 @@ export function drawCourse(
       '#b7d1ed',
       1.25,
     );
-    ctx.textAlign = 'right';
-    ctx.fillText(path.local ? 'Earth frame' : 'Sun frame', xLimit - 10, y - 4);
+    const legend = { x: xLimit - 46, y: y - 4, w: 100, h: 26 };
+    const covered = overlays.some(
+      (b) => Math.abs(b.x - legend.x) < (b.w + legend.w) / 2 && Math.abs(b.y - legend.y) < (b.h + legend.h) / 2,
+    );
+    if (!covered) {
+      ctx.textAlign = 'right';
+      ctx.fillText(path.local ? 'Earth frame' : 'Sun frame', xLimit - 10, y - 4);
+      busy.push(legend);
+    }
     ctx.textAlign = 'center';
-    busy.push({ x: x + 50, y: y - 6, w: 125, h: 36 }, { x: xLimit - 46, y: y - 4, w: 100, h: 26 });
+    busy.push({ x: x + 50, y: y - 6, w: 125, h: 36 });
   }
   if (assist) {
     const body = f.planets.find((p) => p.site.body.id === assist.body);

@@ -5,7 +5,7 @@ import { For, Show, createMemo, createSignal, createStore, onSettled } from 'sol
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
 import { localField } from '~/engine/battle-field';
-import { ADMIRAL_FORMATION, chartCloseup } from '~/engine/admiral-zoom';
+import { ADMIRAL_FORMATION, chartCloseup, smartFits, type SmartView } from '~/engine/admiral-zoom';
 import { AdmiralDock, type AdmiralSheet } from './AdmiralDock';
 import { AdmiralRuler } from './AdmiralRuler';
 import { away, onDeck, podKg, durationOf, type TradeRoute } from '~/lib/flight/ship-freight';
@@ -316,6 +316,20 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       aimAtContact(close);
     }
     canvas.focus({ preventScroll: true });
+  }
+  const canFrameRoute = () => !!canTransit() && !docked();
+  function frameView(target: SmartView) {
+    const reading = scale()?.admiral;
+    if (!reading) return;
+    view?.map?.follow();
+    if (target === 'Route') {
+      if (canFrameRoute()) camera('course');
+      return;
+    }
+    setPanel(false);
+    setVesselTarget(undefined);
+    setRendezvous(false);
+    view?.zoomStop(smartFits(reading)[target], false);
   }
   function smartZoom() {
     const fit = scale()?.nextFit;
@@ -1429,7 +1443,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       }
       if (next === 'course') {
         setSheet(undefined);
-        setNavigationInk(true);
+        // The default already draws the chart. Don't pin the overlay on
+        // the close-up camera just because the pilot inspected a transfer.
+        if (navigationSetting() === false) setNavigationInk(true);
         if (!navigating()) camera('navigation');
         setOpen(false);
         setDetailsOpen(false);
@@ -2815,6 +2831,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     <AdmiralRuler
       scale={scale()!.admiral!}
       vertical={hasDock()}
+      canRoute={canFrameRoute()}
+      route={routeLens()}
+      frame={frameView}
       fit={smartZoom}
       next={scale()?.nextFit?.name}
       seek={(position) => view?.zoomStop(position)}

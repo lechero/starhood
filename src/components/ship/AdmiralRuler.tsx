@@ -1,11 +1,29 @@
-import { For, createMemo, createSignal } from 'solid-js';
-import { admiralPosition, admiralTick, type AdmiralScale } from '~/engine/admiral-zoom';
+import { For, Show, createMemo, createSignal } from 'solid-js';
+import {
+  admiralPosition,
+  admiralTick,
+  SMART_VIEWS,
+  smartBand,
+  type AdmiralScale,
+  type SmartView,
+} from '~/engine/admiral-zoom';
 import { Glyph } from '~/components/ui/icons';
 import './admiral-ruler.css';
+
+const views = {
+  Ship: { icon: 'ship', zone: 'ship', title: 'Follow the selected ship' },
+  Fleet: { icon: 'fleet', zone: 'tactical', title: 'Frame the formation or engagement' },
+  Orbit: { icon: 'orbit', zone: 'navigation', title: 'Show the station ring or local system' },
+  Route: { icon: 'route', zone: 'route', title: 'Fit departure and arrival' },
+  Sol: { icon: 'stars', zone: 'solar', title: 'See the whole solar system' },
+} as const;
 
 export function AdmiralRuler(props: {
   scale: AdmiralScale;
   vertical?: boolean;
+  canRoute: boolean;
+  route: boolean;
+  frame: (view: SmartView) => void;
   fit: () => void;
   next?: string;
   seek: (position: number) => void;
@@ -26,26 +44,34 @@ export function AdmiralRuler(props: {
     }
     return counts;
   });
-  const max = () => scale().levels.at(-1)!.tick;
-  const tick = () => admiralTick(scale());
+  const axis = () => (props.vertical ? 'log' : 'tick');
+  const max = () => scale().levels.at(-1)![axis()];
+  const tick = () => admiralTick(scale(), axis());
+  const active = () => smartBand(scale(), props.route);
+  const nextView = () => {
+    const next = SMART_VIEWS[(SMART_VIEWS.indexOf(active()) + 1) % SMART_VIEWS.length];
+    return next === 'Route' && !props.canRoute ? 'Sol' : next;
+  };
+  const advance = () => 'Smart zoom · ' + (props.vertical ? nextView() : props.next);
   const index = () => scale().position;
   const level = () => scale().current;
-  const reading = () => level().name + ' · ' + level().range;
+  const name = () => (props.route ? 'Route' : level().name);
+  const reading = () => name() + ' · ' + level().range;
   const percent = (n: number) => (100 * n) / max() + '%';
   return (
-    <div class="sd-ruler ad-ruler" data-zone={level().zone}>
+    <div class="sd-ruler ad-ruler" data-zone={props.route ? 'route' : level().zone}>
       <div class="ad-presets">
         <label class="ad-reading" title="Choose a zoom level">
-          <b>{level().name}</b>
+          <b>{name()}</b>
           <em>{level().range}</em>
           <Glyph name="down" size={13} />
           <select
             aria-label="Zoom level"
-            value={level() === scale().levels[index()] ? String(index()) : ''}
+            value={!props.route && level() === scale().levels[index()] ? String(index()) : ''}
             onChange={(event) => props.seek(Number(event.currentTarget.value))}
           >
             <option value="" disabled hidden>
-              {level().name} · {level().range}
+              {reading()}
             </option>
             <For each={scale().levels} keyed={false}>
               {(item, i) => (
@@ -58,9 +84,9 @@ export function AdmiralRuler(props: {
         </label>
         <button
           class="ad-advance"
-          aria-label={'Smart zoom · ' + props.next}
-          title={'Smart zoom · ' + props.next}
-          onClick={() => props.fit()}
+          aria-label={advance()}
+          title={advance()}
+          onClick={() => (props.vertical ? props.frame(nextView()) : props.fit())}
         >
           <Glyph name="forward" size={16} />
         </button>
@@ -70,14 +96,14 @@ export function AdmiralRuler(props: {
           class="ad-ticks"
           aria-hidden="true"
           data-reading={props.vertical ? reading() : undefined}
-          style={{ '--progress': percent(tick()), '--tick': percent(1) }}
+          style={{ '--progress': percent(tick()), '--tick': percent(props.vertical ? Math.LN2 / 2 : 1) }}
         >
           <For each={scale().levels} keyed={false}>
             {(item, i) => (
               <i
                 data-zone={item().zone}
                 data-current={i === index()}
-                style={{ 'inset-inline-start': percent(item().tick) }}
+                style={{ 'inset-inline-start': percent(item()[axis()]) }}
               />
             )}
           </For>
@@ -106,25 +132,51 @@ export function AdmiralRuler(props: {
           }}
           onInput={(event) => {
             const value = event.currentTarget.valueAsNumber;
-            // Keep a narrow snap area so all named marks remain pickable.
+            if (props.vertical) return props.seek(admiralPosition(scale().levels, value, 'log'));
+            // The compact battle ruler keeps its snap targets.
             const preset = scale().levels.findIndex((level) => Math.abs(level.tick - value) < 0.4);
             props.seek(preset < 0 ? admiralPosition(scale().levels, value) : preset);
           }}
         />
-        <div class="ad-captions" aria-hidden="true">
-          <b data-zone="ship" style={{ flex: bands().ship }}>
-            Ship
-          </b>
-          <b data-zone="tactical" style={{ flex: bands().tactical }}>
-            Tac
-          </b>
-          <b data-zone="navigation" style={{ flex: bands().navigation }} hidden={!bands().navigation}>
-            Nav
-          </b>
-          <b data-zone="solar" style={{ flex: bands().solar }}>
-            Sol
-          </b>
-        </div>
+        <Show
+          when={props.vertical}
+          fallback={
+            <div class="ad-captions" aria-hidden="true">
+              <b data-zone="ship" style={{ flex: bands().ship }}>
+                Ship
+              </b>
+              <b data-zone="tactical" style={{ flex: bands().tactical }}>
+                Tac
+              </b>
+              <b data-zone="navigation" style={{ flex: bands().navigation }} hidden={!bands().navigation}>
+                Nav
+              </b>
+              <b data-zone="solar" style={{ flex: bands().solar }}>
+                Sol
+              </b>
+            </div>
+          }
+        >
+          <div class="ad-views" role="group" aria-label="Smart zoom">
+            <For each={SMART_VIEWS}>
+              {(view) => (
+                <button
+                  hidden={view === 'Route' && !props.canRoute}
+                  title={views[view].title}
+                  aria-label={'Zoom to ' + view}
+                  aria-pressed={active() === view ? 'true' : 'false'}
+                  data-zone={views[view].zone}
+                  onClick={() => props.frame(view)}
+                >
+                  <span>
+                    {view}
+                    <Glyph name={views[view].icon} size={15} />
+                  </span>
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
       </div>
     </div>
   );

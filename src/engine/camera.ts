@@ -45,6 +45,7 @@ export class OrbitInput {
   private dragging = false;
   private pinch = 0;
   private pinchStart = false;
+  private pinchCenter?: { x: number; y: number };
   private wheelTime = -Infinity;
   onBox?: (start: { x: number; y: number }, event: PointerEvent, phase: 'drag' | 'end' | 'cancel') => void;
   private boxStart?: { x: number; y: number };
@@ -56,7 +57,7 @@ export class OrbitInput {
   onShiftPan?: (dx: number, dy: number) => void;
   private shiftDrag = false;
   /** A multi-scale camera may supply its own limits and step sizes. */
-  onZoom?: (deltaLog: number, fresh: boolean, discrete: boolean) => void;
+  onZoom?: (deltaLog: number, fresh: boolean, discrete: boolean, focus?: { x: number; y: number }) => void;
   private readonly abort = new AbortController();
 
   constructor(
@@ -174,10 +175,10 @@ export class OrbitInput {
     this.wake();
   }
 
-  private gesture(deltaLog: number, fresh: boolean, discrete = false) {
+  private gesture(deltaLog: number, fresh: boolean, discrete = false, focus?: { x: number; y: number }) {
     if (!this.onZoom) return this.zoom(deltaLog);
     this.zoomGeneration++;
-    this.onZoom(deltaLog, fresh, discrete);
+    this.onZoom(deltaLog, fresh, discrete, focus);
   }
 
   private zoom(deltaLog: number, speed = this.zoomSpeed): void {
@@ -204,6 +205,8 @@ export class OrbitInput {
       if (this.boxStart) this.onBox?.(this.boxStart, e, 'cancel');
       this.boxStart = undefined;
       this.dragging = true;
+      const [a, b] = this.pointers.values();
+      this.pinchCenter = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       this.pinch = this.pinchDistance();
       this.pinchStart = true;
     }
@@ -234,7 +237,7 @@ export class OrbitInput {
       this.onAlternatePan?.(dx / 2, dy / 2);
       const d = this.pinchDistance();
       if (this.pinch > 0 && d > 0 && d !== this.pinch) {
-        this.gesture(Math.log(this.pinch / d), this.pinchStart);
+        this.gesture(Math.log(this.pinch / d), this.pinchStart, false, this.pinchCenter);
         this.pinchStart = false;
       }
       this.pinch = d;
@@ -265,7 +268,10 @@ export class OrbitInput {
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
     // ctrlKey is how browsers report a trackpad pinch.
     if (!e.deltaY) return;
-    this.gesture(e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0016), e.timeStamp - this.wheelTime > 250);
+    this.gesture(e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0016), e.timeStamp - this.wheelTime > 250, false, {
+      x: e.clientX,
+      y: e.clientY,
+    });
     this.wheelTime = e.timeStamp;
   };
 

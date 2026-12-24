@@ -83,7 +83,7 @@ export function solarFrame(
   };
   const project = solarProjection(radius, reach, angle, polar);
   const fix = project(s.state.position);
-  view.lock(fix);
+  view.lock(fix, radius / reach, width, height);
   // The worlds this scale leaves off the canvas wait at its edge.
   const { outskirts } = follow ?? {};
   const planets = s.bodies

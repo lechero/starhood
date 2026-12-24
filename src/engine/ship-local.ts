@@ -68,18 +68,21 @@ export function orbitScale(s: DeckStatus, id: string, fit = 0): OrbitScale {
 // Station and satellite geometry is linear. Soften the outer scale only
 // after the full moon system fits, using the same function for every fix,
 // mesh, flight sample and hit target. Inclined tracks keep their true bearing.
+function orbitalDistance(km: number, knee: number) {
+  return km <= knee ? km : knee * (1 + Math.log(km / knee));
+}
+
 export function orbitProjection(radius: number, reach: number, system: number, angle: number, polar: number) {
   // The same radial function applies on both sides of the limb.
   // Normalizing by its value at reach makes every zoom step monotone.
   const knee = 2 * system;
   if (reach <= knee) return solarProjection(radius, reach, angle, polar);
-  const radial = (km: number) => (km <= knee ? km : knee * (1 + Math.log(km / knee)));
-  const plane = solarProjection(radius, radial(reach), angle, polar);
+  const plane = solarProjection(radius, orbitalDistance(reach, knee), angle, polar);
   return (v: Vec3) => {
     const km = norm(v);
     const p = plane(v);
     if (km <= knee) return p;
-    const weight = radial(km) / km;
+    const weight = orbitalDistance(km, knee) / km;
     return { x: p.x * weight, y: p.y * weight };
   };
 }
@@ -127,7 +130,7 @@ export function localFrame(
   const moons = ring.moons.filter((m) => m.body.id !== 'moon');
   const project = orbitProjection(radius, reach, scale.system, angle, polar);
   const fix = project(offset);
-  view.lock(fix);
+  view.lock(fix, radius / orbitalDistance(reach, 2 * scale.system), width, height);
   const { centre: viewport } = view;
   const inFrame = (p: Point, gap: number) =>
     Math.abs(p.x - viewport.x) < width / 2 - gap && Math.abs(p.y - viewport.y) < height / 2 - gap;

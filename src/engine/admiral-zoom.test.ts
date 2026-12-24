@@ -14,6 +14,8 @@ import {
   admiralTick,
   admiralZoom,
   stepAdmiral,
+  smartFits,
+  smartBand,
 } from './admiral-zoom';
 
 const earth = { stations: 27121, system: 505000, limit: 12 * AU_KM };
@@ -24,10 +26,9 @@ it('runs the ruler through the handoff around a ring: the chart picks up at the 
     const zoom = admiralZoom(earth, altitude, 0, fit);
     const first = zoom.levels.findIndex((level) => level.name === 'Vicinity');
     const edge = first - 1;
-    expect(zoom.seamless).toBe(true);
     expect(zoom.edge).toBe(edge);
     expect(zoom.levels[edge].name).toBe('Theater');
-    expect(zoom.lens(edge, altitude)).toEqual({ mode: 'tactical', distance: ADMIRAL_THEATER, following: false });
+    expect(zoom.lens(edge)).toEqual({ mode: 'tactical', distance: ADMIRAL_THEATER, following: false });
     expect(zoom.nextFit(edge)).toEqual({ name: 'Vicinity', index: first });
     // Open space, crossed at the pace of the theater: seven even notches.
     const notches = zoom.levels[first].tick - zoom.levels[edge].tick;
@@ -37,7 +38,7 @@ it('runs the ruler through the handoff around a ring: the chart picks up at the 
     let previous = ADMIRAL_THEATER;
     let reading = zoom.read('tactical', ADMIRAL_THEATER);
     for (let i = 0; i < notches; i++) {
-      const pose = zoom.lens(stepAdmiral(reading, 0.16, false), altitude);
+      const pose = zoom.lens(stepAdmiral(reading, 1, true));
       expect(pose).toMatchObject({ mode: 'navigation', following: false });
       const reach = orbitReach(earth, pose.distance);
       expect(reach / previous).toBeGreaterThan(1.2);
@@ -50,52 +51,49 @@ it('runs the ruler through the handoff around a ring: the chart picks up at the 
     expect(reading.position).toBeCloseTo(first, 9);
     // The same notches lead back, and the last one is the flight scene again.
     for (let i = 1; i < notches; i++) {
-      const pose = zoom.lens(stepAdmiral(reading, -0.16, false), altitude);
+      const pose = zoom.lens(stepAdmiral(reading, -1, true));
       expect(pose.mode).toBe('navigation');
       reading = zoom.read(pose.mode, pose.distance);
     }
-    expect(zoom.lens(stepAdmiral(reading, -0.16, false), altitude)).toEqual({
+    expect(zoom.lens(stepAdmiral(reading, -1, true))).toEqual({
       mode: 'tactical',
       distance: ADMIRAL_THEATER,
       following: false,
     });
     // The lightest pinch changes the ink and hardly the scale.
-    const nudge = zoom.lens(stepAdmiral(zoom.read('tactical', ADMIRAL_THEATER), 0.001, false), altitude);
+    const nudge = zoom.lens(stepAdmiral(zoom.read('tactical', ADMIRAL_THEATER), 0.001, false));
     expect(nudge.mode).toBe('navigation');
     expect(orbitReach(earth, nudge.distance) / ADMIRAL_THEATER).toBeLessThan(1.01);
     // On the chart at the theater's own range the ruler still reads on inward.
     const seam = zoom.read('navigation', zoom.chartNear);
     expect(seam.position).toBeCloseTo(edge, 9);
-    expect(zoom.lens(stepAdmiral(seam, -1, true), altitude).mode).toBe('tactical');
+    expect(zoom.lens(stepAdmiral(seam, -1, true)).mode).toBe('tactical');
   }
 });
 
-it('moves directly between the edge of the flight scene and the first chart where no ring chart closes the gap', () => {
+it('keeps gestures and fine steps continuous when a distant ship loses its local stops', () => {
   for (const [distance, chart] of [
     [earth.stations + 1, 'Local system'],
     [1e8, 'Inner Sol'],
   ] as const) {
     for (const fit of [0, 4, 17.5, 32]) {
       const zoom = admiralZoom(earth, distance, 0, fit);
-      expect(zoom.seamless).toBe(false);
       const i = zoom.levels.findIndex((level) => level.name === chart);
       const sector = i - 1;
       expect(zoom.levels[sector].name).toBe('Theater');
       expect(zoom.levels[sector - 1].name).toBe('Approach');
       expect(zoom.levels[sector - 2].name).toBe(fit === 32 ? 'Battle' : 'Sector');
-      expect(zoom.lens(sector, distance)).toEqual({ mode: 'tactical', distance: ADMIRAL_THEATER, following: false });
-      expect(zoom.levels[i].tick).toBe(zoom.levels[sector].tick + 1);
+      expect(zoom.lens(sector)).toEqual({ mode: 'tactical', distance: ADMIRAL_THEATER, following: false });
+      expect(zoom.levels[i].tick - zoom.levels[sector].tick).toBeGreaterThan(1);
       expect(zoom.nextFit(sector)).toEqual({ name: chart, index: i });
       expect(zoom.nextFit(zoom.levels.length - 1)).toEqual({ name: 'Flagship', index: 1 });
-      const pose = zoom.lens(i, distance);
-      for (const delta of [0.001, 0.16, 1]) {
-        expect(stepAdmiral(zoom.read('tactical', ADMIRAL_THEATER), delta, false)).toBe(i);
-        expect(stepAdmiral(zoom.read(pose.mode, pose.distance), -delta, false)).toBe(sector);
-      }
+      const pose = zoom.lens(i);
+      expect(stepAdmiral(zoom.read('tactical', ADMIRAL_THEATER), 1, true)).toBeLessThan(i);
+      expect(stepAdmiral(zoom.read(pose.mode, pose.distance), -1, true)).toBeGreaterThan(sector);
       for (const fraction of [0.2, 0.49, 0.5, 0.8]) {
-        const index = Math.round(sector + fraction);
-        expect(zoom.lens(sector + fraction, distance)).toEqual(zoom.lens(index, distance));
-        expect(admiralPosition(zoom.levels, zoom.levels[sector].tick + fraction)).toBe(index);
+        const between = zoom.lens(sector + fraction);
+        expect(between.mode).toBe('navigation');
+        expect(zoom.read(between.mode, between.distance).position).toBeCloseTo(sector + fraction, 8);
       }
     }
   }
@@ -111,41 +109,69 @@ it('round trips every fractional level including the ship seam, stations and sol
     const zoom = admiralZoom(orbit, distance, 0);
     const index = zoom.levels.findIndex((level) => level.name === 'Stations');
     expect(zoom.levels[index].name).toBe('Stations');
-    expect(zoom.lens(index, distance)).toMatchObject({ mode: 'navigation', distance: 1 });
+    expect(zoom.lens(index)).toMatchObject({ mode: 'navigation', distance: 1 });
     // Around its ring every world's ruler runs through the handoff.
-    expect(zoom.seamless, body.id).toBe(true);
     for (let i = 0; i <= (zoom.levels.length - 1) * 8; i++) {
       const n = i / 8;
-      const pose = zoom.lens(n, distance);
+      const pose = zoom.lens(n);
       const reading = zoom.read(pose.following ? 'transfer' : pose.mode, pose.distance);
       expect(reading.position, body.id + ' at ' + n).toBeCloseTo(n, 6);
       expect(admiralPosition(zoom.levels, admiralTick(reading))).toBeCloseTo(n, 6);
+      expect(admiralPosition(zoom.levels, admiralTick(reading, 'log'), 'log')).toBeCloseTo(n, 6);
     }
   }
 });
 
-it('moves one fine tick per notch or key, reverses pinches and still lands on the station chart', () => {
-  const zoom = admiralZoom(earth, altitude, 0);
-  const ring = zoom.levels.findIndex((level) => level.name === 'Stations');
-  const read = (index: number) => {
-    const pose = zoom.lens(index, altitude);
-    return zoom.read(pose.following ? 'transfer' : pose.mode, pose.distance);
-  };
-  const partial = stepAdmiral(read(ring), 0.04, false);
-  expect(admiralTick(read(partial))).toBeCloseTo(zoom.levels[ring].tick + 0.25);
-  expect(stepAdmiral(read(partial), -0.04, false)).toBeCloseTo(ring);
-  for (const sign of [-1, 1]) {
-    const start = sign < 0 ? ring - 1 : ring;
-    const one = stepAdmiral(read(start), sign * 0.16, false);
-    expect(stepAdmiral(read(start), sign, true)).toBe(one);
-    expect(stepAdmiral(read(start), sign * 2, false)).toBe(one);
-    expect(Math.abs(one - start)).toBeLessThan(0.5);
-    expect(stepAdmiral(read(one), -sign, true)).toBe(start);
-    expect(stepAdmiral(read((one + start) / 2), -sign * 2, false)).toBe(start);
+it('uses the same travel per doubling across presets, handoffs and large gaps, even on reversal', () => {
+  for (const host of [altitude, 1e8]) {
+    const zoom = admiralZoom(earth, host, 0);
+    const read = (index: number) => {
+      const pose = zoom.lens(index);
+      return zoom.read(pose.mode, pose.distance);
+    };
+    for (const km of [0.25, 0.8, 3.9, 8, 300, 19000, 480000, 1e6, AU_KM, 8 * AU_KM]) {
+      const start = admiralPosition(zoom.levels, Math.log(km * SHIP_MAX * 2), 'log');
+      for (const delta of [0.04, 0.16, Math.LN2]) {
+        const end = stepAdmiral(read(start), delta, false);
+        const pose = zoom.lens(end);
+        const range =
+          pose.mode === 'ship'
+            ? pose.distance / SHIP_MAX
+            : pose.mode === 'navigation'
+              ? orbitReach(earth, pose.distance)
+              : pose.distance;
+        expect(range / km).toBeCloseTo(Math.exp(delta), 8);
+        expect(admiralTick(read(end), 'log') - admiralTick(read(start), 'log')).toBeCloseTo(delta, 8);
+        expect(stepAdmiral(read(end), -delta, false)).toBeCloseTo(start, 8);
+      }
+    }
+    const last = zoom.levels.length - 1;
+    expect(stepAdmiral(read(0), -1, false)).toBe(0);
+    expect(stepAdmiral(read(last), 1, false)).toBe(last);
   }
-  expect(stepAdmiral(read(0), -1, true)).toBe(0);
-  const last = zoom.levels.length - 1;
-  expect(stepAdmiral(read(last), 1, false)).toBe(last);
+});
+
+it('frames the live formation, orbit and system without assuming preset indices', () => {
+  for (const [body, distance, battle] of [
+    [earth, altitude, 0],
+    [earth, altitude, 4],
+    [earth, 1e8, 17.5],
+    [{ stations: 410, system: 4100, limit: AU_KM }, 180, 0],
+  ] as const) {
+    const zoom = admiralZoom(body, distance, 0, battle);
+    const ship = zoom.read('ship', 1);
+    const fits = smartFits(ship);
+    expect(zoom.lens(fits.Ship)).toMatchObject({ mode: 'ship', distance: 1 });
+    expect(zoom.lens(fits.Fleet)).toMatchObject({ mode: 'tactical', distance: battle || 4 });
+    expect(zoom.lens(fits.Orbit).mode).toBe('navigation');
+    expect(zoom.lens(fits.Orbit).distance).toBeCloseTo(distance > body.stations ? 2 : 1);
+    expect(zoom.lens(fits.Sol)).toMatchObject({ mode: 'solar', distance: 34 * AU_KM });
+    for (const [name, position] of Object.entries(fits)) {
+      const pose = zoom.lens(position);
+      expect(smartBand(zoom.read(pose.mode, pose.distance), false)).toBe(name);
+    }
+    expect(smartBand(zoom.read('navigation', 2), true)).toBe('Route');
+  }
 });
 
 it('reserves more travel across wide gaps and limits each step at hull, tactical, orbital and solar distances', () => {
@@ -165,7 +191,7 @@ it('reserves more travel across wide gaps and limits each step at hull, tactical
     const end = levels.at(-1)!.tick;
     for (let tick = 0; tick <= end; tick++) {
       const level = admiralPosition(levels, tick);
-      const pose = zoom.lens(level, distance);
+      const pose = zoom.lens(level);
       const reading = zoom.read(pose.following ? 'transfer' : pose.mode, pose.distance);
       expect(admiralTick(reading)).toBeCloseTo(tick, 6);
       const span =
@@ -175,7 +201,7 @@ it('reserves more travel across wide gaps and limits each step at hull, tactical
             ? orbitReach(earth, pose.distance)
             : pose.distance;
       expect(span).toBeGreaterThan(previous);
-      if (previous && !(Math.abs(previous - ADMIRAL_THEATER) < 1e-6 && pose.mode !== 'tactical'))
+      if (previous)
         expect(span / previous).toBeLessThanOrEqual(
           (previous < 32
             ? 1.18
@@ -239,8 +265,8 @@ it('keeps the flight scene to scale out to the theater and stops short where a s
   for (const km of [48, ADMIRAL_APPROACH, 300, ADMIRAL_THEATER]) {
     const reading = wide.read('tactical', km);
     expect(reading.current.zone).toBe('tactical');
-    expect(wide.lens(reading.position, altitude)).toMatchObject({ mode: 'tactical', following: false });
-    expect(wide.lens(reading.position, altitude).distance).toBeCloseTo(km, 6);
+    expect(wide.lens(reading.position)).toMatchObject({ mode: 'tactical', following: false });
+    expect(wide.lens(reading.position).distance).toBeCloseTo(km, 6);
   }
   expect(wide.read('tactical', 300).position).toBeGreaterThan(theater - 1);
   expect(wide.read('tactical', 300).position).toBeLessThan(theater);
@@ -252,7 +278,7 @@ it('keeps the flight scene to scale out to the theater and stops short where a s
   expect(names[names.indexOf('Approach') + 1]).toBe('Stations');
   let previous = 0;
   for (let i = 0; i < psyche.levels.length; i++) {
-    const pose = psyche.lens(i, 180);
+    const pose = psyche.lens(i);
     const span =
       pose.mode === 'ship'
         ? pose.distance / SHIP_MAX
@@ -268,15 +294,15 @@ it('exposes metre distances for small craft without changing the hull and format
   for (const near of [0.006, 0.018, 0.25]) {
     const zoom = admiralZoom(earth, altitude, 0, 18, near);
     expect(zoom.levels[1].range).toBe('1.00×');
-    expect(zoom.lens(1, altitude)).toMatchObject({ mode: 'ship', distance: 1 });
-    expect(zoom.lens(2, altitude)).toMatchObject({ mode: 'tactical', distance: 4 });
+    expect(zoom.lens(1)).toMatchObject({ mode: 'ship', distance: 1 });
+    expect(zoom.lens(2)).toMatchObject({ mode: 'tactical', distance: 4 });
     const metres = zoom.read('tactical', 0.5);
     expect(metres.current.range).toBe('500 m');
-    expect(zoom.lens(metres.position, altitude).distance).toBeCloseTo(0.5);
+    expect(zoom.lens(metres.position).distance).toBeCloseTo(0.5);
     const nearEdge = zoom.read('ship', SHIP_MAX);
     const tacticalEdge = zoom.read('tactical', near);
     expect(nearEdge.position).toBeCloseTo(tacticalEdge.position, 9);
-    const first = zoom.lens(stepAdmiral(nearEdge, 0.16, false), altitude);
+    const first = zoom.lens(stepAdmiral(nearEdge, 0.16, false));
     expect(first.mode).toBe('tactical');
     expect(first.distance / near).toBeLessThanOrEqual(1.22);
   }
@@ -295,7 +321,7 @@ it('closes on the followed ship through Quadrant and Vicinity before the chart g
   let previous = earth.stations;
   let notches = 0;
   for (let reading = zoom.read('navigation', 1); reading.position > ring - 2; notches++) {
-    const pose = zoom.lens(stepAdmiral(reading, -0.16, false), altitude);
+    const pose = zoom.lens(stepAdmiral(reading, -1, true));
     expect(pose).toMatchObject({ mode: 'navigation', following: false });
     expect(pose.distance).toBeGreaterThanOrEqual(zoom.chartNear - 1e-9);
     const reach = orbitReach(earth, pose.distance);
@@ -309,10 +335,10 @@ it('closes on the followed ship through Quadrant and Vicinity before the chart g
   expect(previous).toBeCloseTo(earth.stations / 9, 6);
   expect(zoom.read('navigation', zoom.chartNear).current.name).toBe('Vicinity');
   // One more notch stays on the chart, closer than any named stop.
-  const closer = zoom.lens(stepAdmiral(zoom.read('navigation', chartZoom(earth, earth.stations / 9)), -0.16, false), altitude);
+  const closer = zoom.lens(stepAdmiral(zoom.read('navigation', chartZoom(earth, earth.stations / 9)), -0.16, false));
   expect(closer.mode).toBe('navigation');
   expect(orbitReach(earth, closer.distance)).toBeLessThan(earth.stations / 9);
-  expect(stepAdmiral(zoom.read('tactical', ADMIRAL_THEATER), 0.16, false)).toBeCloseTo(ring - 3 + 1 / 7, 9);
+  expect(stepAdmiral(zoom.read('tactical', ADMIRAL_THEATER), 1, true)).toBeCloseTo(ring - 3 + 1 / 7, 9);
   // The ruler above the station fit is the one every deck already uses.
   for (const km of [earth.stations, 60000, earth.system, 4e6]) expect(chartZoom(earth, km)).toBe(orbitZoom(earth, km));
   // Below it the ruler stays positive at any range, reads back exactly and
@@ -340,7 +366,10 @@ it('names every notch after the nearest stop of its own instrument', () => {
   expect(name('tactical', 97)).toBe('Approach');
   expect(name('tactical', 388)).toBe('Theater');
   expect(name('navigation', chartZoom(earth, 660))).toBe('Vicinity');
-  expect(zoom.read('navigation', chartZoom(earth, 5000)).current).toMatchObject({ name: 'Vicinity', range: '5,000 km' });
+  expect(zoom.read('navigation', chartZoom(earth, 5000)).current).toMatchObject({
+    name: 'Vicinity',
+    range: '5,000 km',
+  });
   expect(name('navigation', chartZoom(earth, 7000))).toBe('Quadrant');
   expect(name('navigation', orbitZoom(earth, 39089))).toBe('Stations');
   expect(name('navigation', orbitZoom(earth, 350384))).toBe('Local system');
@@ -355,11 +384,15 @@ it('names every notch after the nearest stop of its own instrument', () => {
 it('offers a close-up only inside the ring and only where it stays clear of the flight scene', () => {
   const outside = admiralZoom(earth, earth.stations + 1, 0);
   expect(outside.levels.map((l) => l.name)).not.toEqual(expect.arrayContaining(['Vicinity', 'Quadrant', 'Stations']));
-  expect(outside.chartNear).toBe(1);
+  expect(outside.chartNear).toBeCloseTo(chartZoom(earth, ADMIRAL_THEATER));
   // Luna's ring is tight: a third of it clears the theater, a ninth would not.
   const luna = { stations: 4800, system: 505000, limit: 12 * AU_KM };
   const moon = admiralZoom(luna, 2400, 0).levels.map((l) => l.name);
-  expect(moon.slice(moon.indexOf('Theater'), moon.indexOf('Stations') + 1)).toEqual(['Theater', 'Quadrant', 'Stations']);
+  expect(moon.slice(moon.indexOf('Theater'), moon.indexOf('Stations') + 1)).toEqual([
+    'Theater',
+    'Quadrant',
+    'Stations',
+  ]);
   const rock = { stations: 410, system: 4100, limit: AU_KM };
   const psyche = admiralZoom(rock, 180, 0);
   expect(psyche.levels.map((l) => l.name)).not.toEqual(expect.arrayContaining(['Vicinity', 'Quadrant']));
@@ -373,7 +406,7 @@ it('offers a close-up only inside the ring and only where it stays clear of the 
     const fit = admiralZoom(scale, stations / 2, 0, 12);
     let last = 0;
     for (let i = 0; i < fit.levels.length; i++) {
-      const pose = fit.lens(i, stations / 2);
+      const pose = fit.lens(i);
       const span =
         pose.mode === 'ship'
           ? pose.distance / SHIP_MAX
