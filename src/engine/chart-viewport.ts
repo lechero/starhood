@@ -8,6 +8,7 @@ export type ChartFocus = {
   name?: string;
   hull?: string;
   radius?: number;
+  hullSize?: number;
   anchor?: ChartAnchor;
   fade?: ChartFade;
   /** Lays out the worlds past the chart's range, in the room around its ring. */

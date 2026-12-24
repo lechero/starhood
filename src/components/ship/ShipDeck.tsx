@@ -5,7 +5,7 @@ import { For, Show, createMemo, createSignal, createStore, onSettled } from 'sol
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
 import { localField } from '~/engine/battle-field';
-import { ADMIRAL_FORMATION, chartCloseup, smartFits, type SmartView } from '~/engine/admiral-zoom';
+import { ADMIRAL_FORMATION, chartCloseup, type SmartFit } from '~/engine/admiral-zoom';
 import { AdmiralDock, type AdmiralSheet } from './AdmiralDock';
 import { AdmiralRuler } from './AdmiralRuler';
 import { away, onDeck, podKg, durationOf, type TradeRoute } from '~/lib/flight/ship-freight';
@@ -318,18 +318,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     canvas.focus({ preventScroll: true });
   }
   const canFrameRoute = () => !!canTransit() && !docked();
-  function frameView(target: SmartView) {
-    const reading = scale()?.admiral;
-    if (!reading) return;
+  function frameView(target: SmartFit) {
     view?.map?.follow();
-    if (target === 'Route') {
+    if (target.name === 'Route') {
       if (canFrameRoute()) camera('course');
       return;
     }
     setPanel(false);
     setVesselTarget(undefined);
     setRendezvous(false);
-    view?.zoomStop(smartFits(reading)[target], false);
+    view?.zoomStop(target.position, false);
   }
   function smartZoom() {
     const fit = scale()?.nextFit;

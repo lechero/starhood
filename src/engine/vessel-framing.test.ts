@@ -6,7 +6,15 @@ import { shipOrbit } from './ship-transit';
 import { VesselBattle } from './vessel-battle';
 import { battleFleet, type BattleLayer } from './vessel-battle-view';
 import { ADMIRAL_THEATER } from './admiral-zoom';
-import { engagementRange, formationBlend, localDolly, theaterBlend, vesselFraming } from './vessel-framing';
+import {
+  admiralHullSize,
+  hullMagnification,
+  engagementRange,
+  formationBlend,
+  localDolly,
+  theaterBlend,
+  vesselFraming,
+} from './vessel-framing';
 
 it('resolves raised deck markings in a 24-bit depth buffer at orbit distances', () => {
   for (const distance of [30, 300, 600]) {
@@ -166,4 +174,20 @@ it('flies the Admiral flagship to scale out to the theater and holds an escort a
   // A followed ship stops shrinking at its chart silhouette instead.
   expect(hull(ADMIRAL_THEATER, false)).toBeCloseTo(hull(128, false), 6);
   expect(hull(ADMIRAL_THEATER, false)).toBeGreaterThan(8 * hull(ADMIRAL_THEATER, true));
+});
+
+it('holds a readable ship silhouette through the theater while the camera keeps pulling back', () => {
+  for (const span of [320, 390, 768, 1080]) {
+    const floor = admiralHullSize(span);
+    let previous = Infinity;
+    for (const km of [1, 2, 4, 6, 8, 12, 32, 128, 341, ADMIRAL_THEATER]) {
+      const px = (1.477 * span) / (2 * km);
+      const displayed = px * hullMagnification(px, floor);
+      expect(displayed).toBeGreaterThanOrEqual(floor - 1e-8);
+      expect(displayed).toBeLessThanOrEqual(previous + 1e-8);
+      if (km === 1) expect(displayed).toBe(px);
+      if (km === 341) expect(displayed).toBeCloseTo(floor, 6);
+      previous = displayed;
+    }
+  }
 });

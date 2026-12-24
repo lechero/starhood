@@ -3,7 +3,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { allTracks, noTracks, type TrackLayers } from './battle-tracks';
 import { mapHit } from './ship-rendezvous';
 import { VesselBattle } from './vessel-battle';
-import { drawContacts, drawHullMark, drawRanges, drawSpectator, type PlotView } from './vessel-battle-overlay';
+import { drawContacts, drawRanges, drawSpectator, type PlotView } from './vessel-battle-overlay';
 
 // Records what a frame asks of the canvas. Rasterisation is the browser's.
 function ink() {
@@ -91,13 +91,16 @@ it('rules round range rings for every scale from a formation to the theater', ()
   expect(system.text).toEqual([]);
 });
 
-it('marks a hull too small to see and leaves a resolved one alone', () => {
-  const far = ink();
-  drawHullMark(far.ctx, plan(0.001, noTracks), [0, 0, 0], [100, 0, 0], 1);
-  expect(far.calls.fill).toBe(1);
-  const near = ink();
-  drawHullMark(near.ctx, plan(0.001, noTracks), [0, 0, 0], [100, 0, 0], 0);
-  expect(near.calls.fill).toBeUndefined();
+it('leaves the magnified flagship visible and pickable without drawing a second symbol over it', () => {
+  const game = new VesselBattle();
+  const battle = { game, focus: game.flag };
+  const page = ink();
+  const view = plan(0.001, noTracks, game.flag.position);
+  drawContacts(page.ctx, battle, view);
+  const magnified = ink();
+  const hits = drawContacts(magnified.ctx, battle, { ...view, flagshipPixels: 60 });
+  expect(magnified.calls.rotate ?? 0).toBe(page.calls.rotate - 1);
+  expect(hits).toContainEqual(expect.objectContaining({ id: 'battle/' + game.flag.id, w: 60, h: 60 }));
 });
 
 it('keeps every contact pickable at its plotted position whichever track layers are drawn', () => {

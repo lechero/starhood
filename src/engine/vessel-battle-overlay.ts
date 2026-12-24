@@ -27,6 +27,7 @@ export interface PlotView {
   tracks: TrackLayers;
   overview: number;
   compact?: boolean;
+  flagshipPixels?: number;
   // Clear of the surrounding controls, in the same coordinates as the view.
   // Contacts beyond it are pointed to from its edge.
   safe?: Box;
@@ -116,12 +117,24 @@ export function battleOverlay(
   tracks: TrackLayers,
   overview: number,
   orders?: FleetPlot,
+  flagshipPixels?: number,
   safe?: Box,
 ): MapHit[] {
   const { box, w, h, project, size } = sceneProjector(camera, viewport, scope, root);
   const hits =
     ctx.globalAlpha > 0
-      ? drawContacts(ctx, battle, { left: -w / 2, top: -h / 2, w, h, tracks, overview, project, size, safe })
+      ? drawContacts(ctx, battle, {
+          left: -w / 2,
+          top: -h / 2,
+          w,
+          h,
+          tracks,
+          overview,
+          project,
+          size,
+          safe,
+          flagshipPixels,
+        })
       : [];
   if (orders) {
     ctx.save();
@@ -312,40 +325,6 @@ export function drawRanges(
   }
   ctx.restore();
   ctx.globalAlpha = opacity;
-}
-
-// The same friendly symbol the battle plot uses, for a hull too small to
-// see: at the theater edge a capital ship is about a pixel long.
-export function drawHullMark(
-  ctx: CanvasRenderingContext2D,
-  view: Pick<PlotView, 'project'>,
-  position: Vec3,
-  forward: Vec3,
-  strength: number,
-) {
-  const p = view.project(position);
-  const ahead = view.project(position.map((n, i) => n + forward[i]) as Vec3);
-  if (!p.visible || strength <= 0) return;
-  const r = 10;
-  ctx.save();
-  ctx.globalAlpha *= strength;
-  ctx.translate(p.x, p.y);
-  ctx.rotate(Math.atan2(ahead.y - p.y, ahead.x - p.x));
-  ctx.strokeStyle = cyan;
-  ctx.fillStyle = '#061322f0';
-  ctx.lineWidth = 1.5;
-  ctx.lineJoin = 'round';
-  ctx.shadowColor = '#030812';
-  ctx.shadowBlur = 4;
-  ctx.beginPath();
-  ctx.moveTo(r, 0);
-  ctx.lineTo(-r, r * 0.82);
-  ctx.lineTo(-r * 0.5, 0);
-  ctx.lineTo(-r, -r * 0.82);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
 }
 
 // Markers, selection, trails, forecasts and picking share the same
@@ -666,7 +645,9 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
       if (visible || behind) beyond.push({ unit, x: behind ? w - x : x, y: behind ? h - y : y });
       continue;
     }
-    const pixels = size(unit.position, unit.length);
+    // A visible flagship mesh already shows the heading. Keep the focus
+    // ring and hit area around it, leaving the other sensor symbols alone.
+    const pixels = unit === game.flag && view.flagshipPixels ? view.flagshipPixels : size(unit.position, unit.length);
     const active = unit === focus,
       locked = unit.id === game.lock;
     if (active && pixels > 95 && overview < 0.52) continue;

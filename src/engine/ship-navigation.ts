@@ -99,6 +99,7 @@ export function drawProximity(
   tracks: ProximityMark[],
   vectors: boolean,
   layers: ScopeInk & { tracks: boolean },
+  hullRadius = 0,
 ) {
   const w = ctx.canvas.clientWidth,
     h = ctx.canvas.clientHeight;
@@ -213,19 +214,21 @@ export function drawProximity(
     if (Math.abs(x) > w / 2 || Math.abs(y) > h / 2) continue;
     if (mark.id) hits.push({ id: mark.id, x, y, w: 14, h: 14 });
     const color = station ? mint : ice;
-    const size = station ? 10 : 6;
-    for (const dx of [-1, 1])
-      for (const dy of [-1, 1]) {
-        const corner = { x: x + size * dx, y: y + size * dy };
-        line(corner, { x: x + size * dx * 0.42, y: corner.y }, color, 1.3);
-        line(corner, { x: corner.x, y: y + size * dy * 0.42 }, color, 1.3);
-      }
+    const radial = Math.hypot(x, y);
+    const covered = radial < hullRadius;
+    const size = covered ? hullRadius - radial : station ? 10 : 6;
+    if (!covered)
+      for (const dx of [-1, 1])
+        for (const dy of [-1, 1]) {
+          const corner = { x: x + size * dx, y: y + size * dy };
+          line(corner, { x: x + size * dx * 0.42, y: corner.y }, color, 1.3);
+          line(corner, { x: corner.x, y: y + size * dy * 0.42 }, color, 1.3);
+        }
     if (!labels) continue;
     const title = compact ? name.replace('Eagle Alpha ', 'Eagle A').replace('Eagle Bravo ', 'Eagle B') : name;
     const width = Math.max(title.length, distance.length) * 7 + 12;
     // At the camera pivot even subpixel noise can reverse atan2. Start
     // above-right there, then keep the leader direction relative to the mesh.
-    const radial = Math.hypot(x, y);
     const angle = radial < 12 ? -Math.PI / 4 : Math.atan2(y, x);
     const xLimit = w / 2 - width / 2 - 7;
     const choices = (last?: TrackSlot) => trackChoices(angle, last);

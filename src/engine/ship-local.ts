@@ -208,7 +208,7 @@ export function localFrame(
       outside: factor > 1,
     };
   };
-  const size = Math.max(19, Math.min(46, radius * (0.14 - 0.026 * (zoom - 1)))) * growth;
+  const size = follow?.hullSize ?? Math.max(19, Math.min(46, radius * (0.14 - 0.026 * (zoom - 1)))) * growth;
   const ship = edge(fix, size * 0.7 + 3);
   // A chart about a ship draws her where she is, over her world if she is
   // there. Only the host's own chart moves her marker clear of its disc.
@@ -267,7 +267,11 @@ export function localFrame(
     // on it, gone once her marker is past it. Her model is drawn under the
     // chart, where nothing else would hide it.
     const inside = Math.min(x - clear.left, clear.right - x, y - clear.top, clear.bottom - y);
-    const shown = Math.max(0, Math.min(1, 1 + inside / (hull * 0.6)));
+    // Leave room for the followed ship when the ring is crowded.
+    const clearance = follow?.hullSize
+      ? ramp(Math.hypot(point.x - ship.x, point.y - ship.y), size * 0.42, size * 0.8)
+      : 1;
+    const shown = clearance * Math.max(0, Math.min(1, 1 + inside / (hull * 0.6)));
     return {
       ...contact,
       ...point,

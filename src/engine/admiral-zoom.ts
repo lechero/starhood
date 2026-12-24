@@ -17,9 +17,8 @@ import {
 type Zone = 'ship' | 'tactical' | 'navigation' | 'solar';
 export const ADMIRAL_FORMATION = 4;
 export const ADMIRAL_SECTOR = 32;
-// The flight scene keeps true scale past the sector. Aurora is still six
-// pixels long at the approach and close to one pixel at the theater edge.
-// Beyond that, markers are all that is left to see, and the chart takes over.
+// The flight scene keeps true ranges through the theater. Only the
+// selected hull is magnified before the orbital chart takes over.
 export const ADMIRAL_APPROACH = 128;
 export const ADMIRAL_THEATER = 512;
 // Inside the station ring the chart keeps closing on the followed ship:
@@ -32,22 +31,32 @@ export const CHART_CLOSEUPS = [
 ] as const;
 type Level = { name: string; zone: Zone; range: string };
 type Preset = Level & { tick: number; log: number };
-export type AdmiralScale = { levels: Preset[]; position: number; current: Level; orbit: number };
+export type SmartView = 'Ship' | 'Fleet' | 'Orbit' | 'Route' | 'Sol';
+export type SmartFit = { name: SmartView; position: number; log: number; range: string };
+export type AdmiralScale = { levels: Preset[]; position: number; current: Level; fits: SmartFit[] };
 
-export const SMART_VIEWS = ['Ship', 'Fleet', 'Orbit', 'Route', 'Sol'] as const;
-export type SmartView = (typeof SMART_VIEWS)[number];
+// The physical position, not the current instrument, determines the next
+// wider fit. For example, a 1 km tactical view still has Fleet ahead of it.
+export function nextSmartFit(fits: SmartFit[], position: number, route: boolean) {
+  if (route) return fits[fits.length - 1];
+  return fits.find((fit) => fit.position > position + 1e-6) ?? fits[0];
+}
 
-// Use the live fits. A battle may replace Formation, and small worlds or
-// a ship between worlds may have no named station stop on this ruler.
-export function smartFits({ levels, orbit }: AdmiralScale) {
-  const index = (name: string) => levels.findIndex((level) => level.name === name);
-  const battle = index('Battle');
-  return {
-    Ship: index('Ship'),
-    Fleet: battle >= 0 ? battle : index('Formation'),
-    Orbit: orbit,
-    Sol: index('Outer Sol'),
-  };
+// Align labels with the logarithmic marks, moving them just enough to
+// preserve thumb space. On short screens borrow the space beside + and −.
+export function fitLabels(fits: SmartFit[], height: number) {
+  const count = fits.length;
+  const gap = Math.min(44, (height + 84) / count);
+  const reach = Math.max(0, height - 16);
+  const spare = Math.max(0, (gap * (count - 1) - reach) / 2);
+  let previous = 8 - spare - gap;
+  return fits.map((fit, i) => {
+    const mark = 8 + (reach * fit.log) / fits[count - 1].log;
+    const last = 8 + reach + spare - (count - 1 - i) * gap;
+    const center = Math.min(last, Math.max(mark, previous + gap));
+    previous = center;
+    return { mark, center, gap };
+  });
 }
 
 export function smartBand(scale: AdmiralScale, route: boolean): SmartView {
@@ -87,7 +96,14 @@ function subdivisions(start: number, end: number, closeup = false, seam = false)
   return Math.max(3, Math.ceil(Math.log(end / start) / Math.log(ratio)));
 }
 
-export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: number, engagementKm = 0, nearKm = 1) {
+export function admiralZoom(
+  orbit: OrbitScale,
+  hostDistance: number,
+  routeKm: number,
+  engagementKm = 0,
+  nearKm = 1,
+  courseKm = routeKm,
+) {
   // At fighter and round scale the far side of the hull lens is measured
   // in metres. The ruler and the camera use the same physical seam.
   const rangeText = (zone: Zone, span: number) =>
@@ -132,9 +148,23 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
   const edge = levels.length - 1;
   for (const chart of charts) add(...chart);
 
-  // During a transfer keep a way back to the local system even after
-  // its stops have left the menu. The chart remains locked to the ship.
-  const orbitFit = stopPosition(spans, hostDistance <= orbit.stations ? orbit.stations : orbit.system);
+  // The ruler, menu and cycle all use these same live ranges. In a short
+  // transfer (e.g. Earth–Moon), keep Orbit inside the fitted course even
+  // after the ship has left the station ring.
+  const orbitKm =
+    hostDistance <= orbit.stations || (courseKm > 0 && courseKm <= orbit.system) ? orbit.stations : orbit.system;
+  const fits: SmartFit[] = [];
+  function fit(name: SmartView, km: number) {
+    const position = stopPosition(spans, km);
+    const log = Math.log(Math.min(km, SOLAR_MAX) / spans[0]);
+    const range = name === 'Ship' ? levels[1].range : admiralRange(km);
+    fits.push({ name, position, log, range });
+  }
+  fit('Ship', spans[1]);
+  fit('Fleet', engagementKm || ADMIRAL_FORMATION);
+  fit('Orbit', orbitKm);
+  if (courseKm > 0) fit('Route', Math.max(orbit.stations, courseKm));
+  fit('Sol', SOLAR_MAX);
 
   function nextFit(position: number) {
     const index = levels.findIndex(
@@ -157,7 +187,7 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
     // The range panel can frame an equipment ring between two stops, or
     // show it at a distance normally occupied by a planetary chart.
     const beyond = zone === 'tactical' && span > spans[edge] + 1e-6;
-    if (match?.zone === zone && !beyond) return { levels, position, orbit: orbitFit, current: match };
+    if (match?.zone === zone && !beyond) return { levels, position, fits, current: match };
     // Between two stops the ruler keeps the name of the nearer one in the
     // same instrument, so every notch says where it is and how far out.
     const band = (fallback: string) =>
@@ -171,7 +201,7 @@ export function admiralZoom(orbit: OrbitScale, hostDistance: number, routeKm: nu
         : mode === 'transfer'
           ? 'Transfer'
           : band(zone === 'ship' ? 'Ship' : zone === 'solar' ? 'Solar' : 'Orbit');
-    return { levels, position, orbit: orbitFit, current: { name, zone, range: rangeText(zone, span) } };
+    return { levels, position, fits, current: { name, zone, range: rangeText(zone, span) } };
   }
   // The orbit ruler's reading at the closest chart, for the camera's limit.
   const chartNear = chartZoom(orbit, spans[edge]);

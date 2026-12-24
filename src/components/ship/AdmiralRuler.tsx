@@ -1,11 +1,12 @@
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import {
   admiralPosition,
   admiralTick,
-  SMART_VIEWS,
+  fitLabels,
+  nextSmartFit,
   smartBand,
   type AdmiralScale,
-  type SmartView,
+  type SmartFit,
 } from '~/engine/admiral-zoom';
 import { Glyph } from '~/components/ui/icons';
 import './admiral-ruler.css';
@@ -23,7 +24,7 @@ export function AdmiralRuler(props: {
   vertical?: boolean;
   canRoute: boolean;
   route: boolean;
-  frame: (view: SmartView) => void;
+  frame: (view: SmartFit) => void;
   fit: () => void;
   next?: string;
   seek: (position: number) => void;
@@ -47,15 +48,27 @@ export function AdmiralRuler(props: {
   const axis = () => (props.vertical ? 'log' : 'tick');
   const max = () => scale().levels.at(-1)![axis()];
   const tick = () => admiralTick(scale(), axis());
-  const active = () => smartBand(scale(), props.route);
-  const nextView = () => {
-    const next = SMART_VIEWS[(SMART_VIEWS.indexOf(active()) + 1) % SMART_VIEWS.length];
-    return next === 'Route' && !props.canRoute ? 'Sol' : next;
-  };
-  const advance = () => 'Smart zoom · ' + (props.vertical ? nextView() : props.next);
+  let track!: HTMLDivElement;
+  const [height, setHeight] = createSignal(220);
+  onSettled(() => {
+    const observer = new ResizeObserver(([entry]) => setHeight(entry.contentRect.height));
+    observer.observe(track);
+    return () => observer.disconnect();
+  });
+  const fits = createMemo(() => scale().fits.filter((fit) => fit.name !== 'Route' || props.canRoute));
+  const labels = createMemo(() => fitLabels(fits(), height()));
   const index = () => scale().position;
   const level = () => scale().current;
-  const name = () => (props.route ? 'Route' : level().name);
+  const active = () => smartBand(scale(), props.route);
+  const fitted = () => fits().find((fit) => fit.name === active() && Math.abs(fit.position - index()) < 1e-6);
+  const nextView = () => nextSmartFit(fits(), index(), props.route);
+  const advance = () => 'Smart zoom · ' + (props.vertical ? nextView().name : props.next);
+  const name = () => (props.vertical ? active() : level().name);
+  const selection = () => {
+    const fit = props.vertical && fitted();
+    if (fit) return fit.name;
+    return !props.route && level() === scale().levels[index()] ? String(index()) : '';
+  };
   const reading = () => name() + ' · ' + level().range;
   const percent = (n: number) => (100 * n) / max() + '%';
   return (
@@ -67,19 +80,37 @@ export function AdmiralRuler(props: {
           <Glyph name="down" size={13} />
           <select
             aria-label="Zoom level"
-            value={!props.route && level() === scale().levels[index()] ? String(index()) : ''}
-            onChange={(event) => props.seek(Number(event.currentTarget.value))}
+            value={selection()}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              const fit = fits().find((item) => item.name === value);
+              if (fit) props.frame(fit);
+              else props.seek(Number(value));
+            }}
           >
             <option value="" disabled hidden>
               {reading()}
             </option>
-            <For each={scale().levels} keyed={false}>
-              {(item, i) => (
-                <option value={String(i)}>
-                  {item().name} · {item().range}
-                </option>
-              )}
-            </For>
+            <Show when={props.vertical}>
+              <optgroup label="Smart zoom">
+                <For each={fits()} keyed={false}>
+                  {(fit) => (
+                    <option value={fit().name}>
+                      {fit().name} · {fit().range}
+                    </option>
+                  )}
+                </For>
+              </optgroup>
+            </Show>
+            <optgroup label="Detailed ranges">
+              <For each={scale().levels} keyed={false}>
+                {(item, i) => (
+                  <option value={String(i)}>
+                    {item().name} · {item().range}
+                  </option>
+                )}
+              </For>
+            </optgroup>
           </select>
         </label>
         <button
@@ -91,13 +122,25 @@ export function AdmiralRuler(props: {
           <Glyph name="forward" size={16} />
         </button>
       </div>
-      <div class="ad-track">
+      <div class="ad-track" ref={(el) => (track = el)}>
         <div
           class="ad-ticks"
           aria-hidden="true"
           data-reading={props.vertical ? reading() : undefined}
           style={{ '--progress': percent(tick()), '--tick': percent(props.vertical ? Math.LN2 / 2 : 1) }}
         >
+          <Show when={props.vertical}>
+            <For each={fits()} keyed={false}>
+              {(fit) => (
+                <i
+                  class="ad-fit"
+                  data-zone={views[fit().name].zone}
+                  data-current={fit().name === fitted()?.name}
+                  style={{ 'inset-inline-start': percent(fit().log) }}
+                />
+              )}
+            </For>
+          </Show>
           <For each={scale().levels} keyed={false}>
             {(item, i) => (
               <i
@@ -158,19 +201,32 @@ export function AdmiralRuler(props: {
           }
         >
           <div class="ad-views" role="group" aria-label="Smart zoom">
-            <For each={SMART_VIEWS}>
-              {(view) => (
+            <svg class="ad-guides" width="18" aria-hidden="true">
+              <For each={fits()} keyed={false}>
+                {(fit, i) => (
+                  <line
+                    data-zone={views[fit().name].zone}
+                    x1="0"
+                    x2="16"
+                    y1={labels()[i].center}
+                    y2={labels()[i].mark}
+                  />
+                )}
+              </For>
+            </svg>
+            <For each={fits()} keyed={false}>
+              {(fit, i) => (
                 <button
-                  hidden={view === 'Route' && !props.canRoute}
-                  title={views[view].title}
-                  aria-label={'Zoom to ' + view}
-                  aria-pressed={active() === view ? 'true' : 'false'}
-                  data-zone={views[view].zone}
-                  onClick={() => props.frame(view)}
+                  title={views[fit().name].title + ' · ' + fit().range}
+                  aria-label={'Zoom to ' + fit().name}
+                  aria-pressed={fitted()?.name === fit().name ? 'true' : 'false'}
+                  data-zone={views[fit().name].zone}
+                  style={{ top: labels()[i].center + 'px', height: labels()[i].gap + 'px' }}
+                  onClick={() => props.frame(fit())}
                 >
                   <span>
-                    {view}
-                    <Glyph name={views[view].icon} size={15} />
+                    {fit().name}
+                    <Glyph name={views[fit().name].icon} size={15} />
                   </span>
                 </button>
               )}

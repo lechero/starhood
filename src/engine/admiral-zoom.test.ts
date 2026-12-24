@@ -14,7 +14,8 @@ import {
   admiralTick,
   admiralZoom,
   stepAdmiral,
-  smartFits,
+  fitLabels,
+  nextSmartFit,
   smartBand,
 } from './admiral-zoom';
 
@@ -160,17 +161,63 @@ it('frames the live formation, orbit and system without assuming preset indices'
   ] as const) {
     const zoom = admiralZoom(body, distance, 0, battle);
     const ship = zoom.read('ship', 1);
-    const fits = smartFits(ship);
+    expect(ship.fits.map((f) => f.name)).toEqual(['Ship', 'Fleet', 'Orbit', 'Sol']);
+    const fits = Object.fromEntries(ship.fits.map((f) => [f.name, f.position]));
     expect(zoom.lens(fits.Ship)).toMatchObject({ mode: 'ship', distance: 1 });
     expect(zoom.lens(fits.Fleet)).toMatchObject({ mode: 'tactical', distance: battle || 4 });
     expect(zoom.lens(fits.Orbit).mode).toBe('navigation');
     expect(zoom.lens(fits.Orbit).distance).toBeCloseTo(distance > body.stations ? 2 : 1);
     expect(zoom.lens(fits.Sol)).toMatchObject({ mode: 'solar', distance: 34 * AU_KM });
-    for (const [name, position] of Object.entries(fits)) {
+    for (const { name, position } of ship.fits) {
       const pose = zoom.lens(position);
       expect(smartBand(zoom.read(pose.mode, pose.distance), false)).toBe(name);
     }
     expect(smartBand(zoom.read('navigation', 2), true)).toBe('Route');
+  }
+});
+
+it('moves to the next physical fit after a manual zoom and never backs up for a shorter route', () => {
+  const zoom = admiralZoom(earth, altitude, 451000);
+  const { fits } = zoom.read('ship', 1);
+  expect(fits.map((f) => f.name)).toEqual(['Ship', 'Fleet', 'Orbit', 'Route', 'Sol']);
+  for (const [km, expected] of [
+    [0.2, 'Ship'],
+    [1.5, 'Fleet'],
+    [4, 'Orbit'],
+    [341, 'Orbit'],
+    [10000, 'Orbit'],
+    [earth.stations, 'Route'],
+    [480000, 'Sol'],
+    [10 * AU_KM, 'Sol'],
+    [34 * AU_KM, 'Ship'],
+  ] as const) {
+    const position = admiralPosition(zoom.levels, Math.log(2 * SHIP_MAX * km), 'log');
+    expect(nextSmartFit(fits, position, false).name, String(km)).toBe(expected);
+  }
+  expect(nextSmartFit(fits, fits[3].position - 0.1, true).name).toBe('Sol');
+  expect(
+    nextSmartFit(
+      fits.filter((f) => f.name !== 'Route'),
+      fits[2].position,
+      false,
+    ).name,
+  ).toBe('Sol');
+});
+
+it('aligns the ruler to each live range and keeps labels separate on short and tall screens', () => {
+  for (const course of [0, 451000, 1.21 * AU_KM, 32 * AU_KM]) {
+    const zoom = admiralZoom(earth, 100000, course);
+    const { fits } = zoom.read('ship', 1);
+    for (const height of [106, 170, 221, 370]) {
+      const labels = fitLabels(fits, height);
+      labels.forEach(({ center, mark, gap }, i) => {
+        expect(center - gap / 2).toBeGreaterThanOrEqual(-42.01);
+        expect(center + gap / 2).toBeLessThanOrEqual(height + 42.01);
+        if (i) expect(center - labels[i - 1].center).toBeGreaterThanOrEqual(gap - 1e-8);
+        const log = ((mark - 8) * zoom.levels.at(-1)!.log) / (height - 16);
+        expect(admiralPosition(zoom.levels, log, 'log')).toBeCloseTo(fits[i].position, 6);
+      });
+    }
   }
 });
 

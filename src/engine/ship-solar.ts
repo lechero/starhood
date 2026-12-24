@@ -71,7 +71,7 @@ export function solarFrame(
   // Give the four inner planets room to separate as Jupiter comes into
   // view. Pick targets below keep their touch padding at every scale.
   const iconScale = Math.min(1, ((beltRegion.outerAu * AU_KM) / reach) ** 0.7);
-  const size = Math.min(38, Math.max(16, radius * 0.108 * (AU_KM / reach) ** 0.18));
+  const size = follow?.hullSize ?? Math.min(38, Math.max(16, radius * 0.108 * (AU_KM / reach) ** 0.18));
   const margin = size * 0.6 + 4;
   const limitX = Math.max(1, width / 2 - margin);
   const limitY = Math.max(1, height / 2 - margin);
