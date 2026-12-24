@@ -100,6 +100,7 @@ import {
   vesselStops,
 } from './vessel-zoom';
 import { flightLegs, routeExtent } from './ship-tracks';
+import { beaconBand, beaconBlockAt, beaconEdge, type Block } from './ship-beacon';
 import { hullInSight, stationInSight } from './ship-company';
 import { capitalMarkers, DETAIL_BUDGET } from './capital-markers';
 import { harbour } from './harbour';
@@ -776,18 +777,20 @@ export function shipView(
   observer.observe(scope);
   const modes = frame.parentElement!.querySelector<HTMLElement>('.sd-modes')!;
   let controlBoxes: ReturnType<typeof measureOverlays> | undefined;
+  let beaconBlock: Block | undefined;
   // Read the layout once a frame, before the frame writes any styles.
   function chartOverlays() {
     controlBoxes ??= measureOverlays();
-    return controlBoxes.slice();
+    return beaconBlock ? [...controlBoxes, beaconBlock] : controlBoxes.slice();
   }
   // Measure only the controls that overlap the map. Canvas coordinates
   // are CSS pixels relative to the centre, just like the tap targets.
-  function measureOverlays() {
-    const box = scope.getBoundingClientRect();
-    const controls = frame.parentElement!.querySelectorAll(
-      '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .am-dock, .am-ops, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel',
-    );
+  function measureOverlays(
+    within: HTMLElement = scope,
+    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .am-dock, .am-ops, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel',
+  ) {
+    const box = within.getBoundingClientRect();
+    const controls = frame.parentElement!.querySelectorAll(selector);
     return Array.from(controls, (control) => {
       const rect = control.getBoundingClientRect();
       return {
@@ -1252,7 +1255,7 @@ export function shipView(
       },
     ) {
       const { linear, orbits, labels, watch } = layers;
-      controlBoxes = undefined;
+      controlBoxes = beaconBlock = undefined;
       const w = canvas.clientWidth,
         h = canvas.clientHeight;
       if (!w || !h) return false;
@@ -1524,6 +1527,12 @@ export function shipView(
       const fw = frame.clientWidth,
         fh = frame.clientHeight;
       if (!fw || !fh) return false;
+      // Admiral's rail and bearings share the window with the destination marker.
+      const beaconBox = admiral && !beacon.hidden ? beacon.getBoundingClientRect() : undefined;
+      const beaconSize = { w: beaconBox?.width ?? 0, h: beaconBox?.height ?? 0 };
+      const beaconBlocks = beaconSize.w
+        ? measureOverlays(frame, '.am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .ad-views button, .sn-heading, .sn-contact, .sn-orbit')
+        : [];
       // A focused orbital fit blends into the same local camera as its range crosses the ring.
       const motion = travel.update(following ? 'tactical' : next, dt, reduced.matches);
       const transferGoal = following ? 1 : 0;
@@ -2207,6 +2216,30 @@ export function shipView(
         dt,
         reduced.matches,
       );
+      // Project the bearing, including targets behind us. Keep the off-screen
+      // pointer inside the unobstructed part of the window as the camera turns.
+      const target = s.bodies.find(({ body }) => body.id === s.target)!;
+      const v = navPoint
+        .fromArray(s.destination?.position ?? target.position)
+        .sub(origin)
+        .transformDirection(camera.matrixWorldInverse);
+      const dx = shiftX + (v.x * focal) / Math.max(1e-6, -v.z),
+        dy = shiftY - (v.y * focal) / Math.max(1e-6, -v.z);
+      // Admiral's zoom rail runs down the right edge. Turn back before it.
+      const side = admiral && dx > 0 ? Math.min(fw * 0.38, fw / 2 - 130) : fw * 0.38;
+      let edge = Math.max(Math.abs(dx) / side, Math.abs(dy) / (fh * 0.32), 1);
+      // On narrow screens the hull occupies almost the entire width.
+      // Keep off-screen bearings above or below the flight deck.
+      const clearHull = edge > 1 && (fw < fh * 1.55 || distance < 0.9);
+      if (!clearHull) edge = beaconEdge(dx, dy, edge, beaconBlocks, beaconSize);
+      const px = Math.max(58, Math.min(fw - 58, fw / 2 + dx / edge)),
+        py = fh / 2 + dy / edge;
+      const below = inspectingBays ? 0 : smooth(Math.max(0, Math.min(1, (py / fh - 0.51) / 0.22)));
+      const offset = clearHull ? fh * (0.12 + 0.7 * below) : py;
+      const top = Math.max(px < 270 && fw >= fh ? 135 : 52, Math.min(fh - 92, offset));
+      const marker = beaconBand(px - fw / 2, top - fh / 2, beaconBlocks, beaconSize);
+      // The chart's own names keep clear of the marker where it is about to be.
+      if (beaconSize.w) beaconBlock = beaconBlockAt(marker.x, marker.y, beaconSize);
       // The same travel weights drive the 3D meshes and overlay handoff.
       const closeWeight = locked && !film ? 1 - blend : proximity - blend;
       const rangeWeight = tacticalWeight * formation.blend;
@@ -2509,27 +2542,8 @@ export function shipView(
         if (readout.textContent !== scale) readout.textContent = scale;
       }
 
-      // Project the bearing, including targets behind us. Keep the off-screen
-      // pointer inside the unobstructed part of the window as the camera turns.
-      const target = s.bodies.find(({ body }) => body.id === s.target)!;
-      const v = navPoint
-        .fromArray(s.destination?.position ?? target.position)
-        .sub(origin)
-        .transformDirection(camera.matrixWorldInverse);
-      const dx = shiftX + (v.x * focal) / Math.max(1e-6, -v.z),
-        dy = shiftY - (v.y * focal) / Math.max(1e-6, -v.z);
-      // Admiral's zoom rail runs down the right edge. Turn back before it.
-      const side = admiral && dx > 0 ? Math.min(fw * 0.38, fw / 2 - 130) : fw * 0.38;
-      const edge = Math.max(Math.abs(dx) / side, Math.abs(dy) / (fh * 0.32), 1);
-      const px = fw / 2 + dx / edge,
-        py = fh / 2 + dy / edge;
-      beacon.style.left = Math.max(58, Math.min(fw - 58, px)) + 'px';
-      // On narrow screens the hull occupies almost the entire width.
-      // Keep off-screen bearings above or below the flight deck.
-      const clearHull = edge > 1 && (fw < fh * 1.55 || distance < 0.9);
-      const below = inspectingBays ? 0 : smooth(Math.max(0, Math.min(1, (py / fh - 0.51) / 0.22)));
-      const offset = clearHull ? fh * (0.12 + 0.7 * below) : py;
-      beacon.style.top = Math.max(px < 270 && fw >= fh ? 135 : 52, Math.min(fh - 92, offset)) + 'px';
+      beacon.style.left = fw / 2 + marker.x + 'px';
+      beacon.style.top = fh / 2 + marker.y + 'px';
       beacon.style.setProperty('--bearing', Math.atan2(dy, dx) + 'rad');
       beacon.toggleAttribute('data-edge', edge > 1);
       // Spread the first generation of distant textures across the early

@@ -285,7 +285,7 @@
 @container (height < 130px) {
   .sd[data-hud] .am-zoom .ad-ticks::before {display:none}
 }
-.sd[data-hud]:is([data-sheet=view],[data-sheet=operations],[data-submenu=assist]) .am-zoom {display:none}
+.sd[data-hud]:is([data-sheet=view],[data-sheet=operations],[data-submenu=assist]) :is(.am-zoom,.sn-contact) {display:none}
 /* Let the docked pair clear the fits on compact portrait displays. */
 @media(max-width:420px) and (max-height:730px) and (orientation:portrait) {
   .sd[data-hud][data-admiral][data-vessel]:not([data-overhead],[data-focus],[data-sheet],[data-surface],[data-cinematic],[data-map],[data-watching],[data-aboard]) .sd-window {
@@ -496,7 +496,7 @@
   .sd[data-hud] .am-dock {width:min(430px,100% - var(--edge-x) * 2);gap:0}
   .sd[data-hud] .am-dock button:not([hidden]) {display:flex;min-width:0;flex:1;font-size:11px}
   .sd[data-hud] .am-dock button[data-tool=operations] {flex:1.26}
-  .sd[data-hud][data-sheet] .am-zoom,.sd[data-hud] > .sd-console:not([data-expanded]) {display:none}
+  .sd[data-hud][data-sheet] :is(.am-zoom,.sn-contact),.sd[data-hud] > .sd-console:not([data-expanded]) {display:none}
   .sd[data-hud] > .sd-console[data-expanded],.sd[data-hud] .sd-nav[data-open] {left:50%;translate:-50% 0}
   .sd[data-hud] > .sd-console[data-expanded] {padding:12px}
   .sd[data-hud] .sd-nav[data-open] {max-height:calc(100% - var(--shelf) - var(--edge-y))}
