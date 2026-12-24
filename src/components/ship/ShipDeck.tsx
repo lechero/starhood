@@ -1726,6 +1726,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         escort: escort(),
         battleTag,
         tacticalInk: tacticalInk(),
+        autoInk: tacticalSetting() === undefined,
         navigationInk: navigationInk(),
         vesselTarget: routeLens() ? vesselTarget() : undefined,
         host: host(),
@@ -1881,9 +1882,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const field = fieldOf(id);
     if (field !== undefined) return openIndustry('Prospecting', field);
     if (id === 'flagship' || (!props.admiral && id === 'aurora' && observer())) return flagship(close);
-    // While a course is being plotted, a ship or a station picked on the
-    // chart is the destination, as a world picked there is.
-    if (props.unified && planning() && s().offers.some((offer) => offer.to === id)) return plotTo(id);
+    // A docked ship is often in planning state even with Course closed.
+    // In Fleet and Orbit a tap follows the hull unless plotting explicitly.
+    const follow = props.admiral && id.startsWith('fleet/') && !expandedCourse() && !inspecting() && !routeLens();
+    if (!follow && props.unified && planning() && s().offers.some((offer) => offer.to === id)) return plotTo(id);
     if (liveDeck() && id.startsWith('craft/')) {
       if (!props.admiral) return followCraft(id.slice(6));
       if (encounter.enabled()) {
@@ -3559,17 +3561,23 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           </button>
         </Show>
         <ZoomNotice hint={panel() || courseView() || speedView() ? undefined : zoomHint()} />
-        <Show when={props.admiral && navigating() && !routeLens() && navigationInk() && observer()}>
-          {(tracked) => (
-            <div class="so-frame">
-              <OrbitalPicker
-                status={s()}
-                world={tracked().ship.id}
-                current={tracked().ship.hull}
-                follow={followFleet}
-              />
-            </div>
-          )}
+        <Show
+          when={
+            props.admiral &&
+            snapshot() &&
+            !routeLens() &&
+            ((navigating() && navigationInk() && observer()) ||
+              (tactical() && formation() && tacticalInk() && !localFleet() && !escort()))
+          }
+        >
+          <div class="so-frame">
+            <OrbitalPicker
+              status={s()}
+              world={observer()?.ship.id ?? localHost(s(), host())}
+              current={observer()?.ship.hull}
+              follow={followFleet}
+            />
+          </div>
         </Show>
         <Show when={snapshot() && !observer() && navigating() && !routeLens() && (navigationInk() || surface())}>
           <LocalOrbits
@@ -3662,6 +3670,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             courseView() ||
             routeLens() ||
             speedView() ||
+            (props.admiral && (navigating() || solar())) ||
             (!boundForPort() && (tactical() || !navigationInk())) ||
             !layers[closeMode()].destination ||
             !s().course ||

@@ -7,6 +7,7 @@ import { livingSol } from '../lib/world/system';
 import { norm } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import { closeSensorLayers, showSensorLayer } from '../lib/vessel/sensor-layers';
+import { fleetCallout, fleetCompass, fleetMarkers } from './admiral-fleet';
 import { flagshipBadge, flagshipMark, fleetBearings, rangeProbe, rangeScale } from './admiral-mark';
 import { capitals, fleetKey } from './capitals';
 import { ChartLayout, reserveTraffic } from './chart-layout';
@@ -20,7 +21,7 @@ import { mapHit } from './ship-rendezvous';
 import { drawSolar, solarFrame } from './ship-solar';
 import { drawRangeScope, tacticalContacts, tacticalProjection } from './ship-tactical';
 import { SOLAR_FIT, chartZoom } from './ship-zoom';
-import { commandable, rosterFor } from './vessel-roster';
+import { authorityFor, commandable, rosterFor } from './vessel-roster';
 
 function flagship() {
   const sim = new FlightSimulation(livingSol, 'earth', J2000);
@@ -482,6 +483,72 @@ function checkPlates(plates: ReturnType<typeof scope>['plates'], markers: { x: n
     }
   }
 }
+
+it.each(overviewSizes)('keeps command ships and their names selectable around Fleet at %i × %i', (w, h) => {
+  const status = flagship();
+  const focus = overviewFocus(w, h);
+  const ships = earthFleet.filter((ship) => authorityFor(ship) === 'command');
+  const yard = { x: -18, y: -56, w: 118, h: 90 };
+  focus.controls.push(yard);
+  const layout = new ChartLayout();
+  for (const polar of [0.4, 1.3, Math.PI / 2]) {
+    const contacts = fleetCompass(status, 'earth', w, h, 0.8, polar, layout, focus.controls, []);
+    expect(contacts).toHaveLength(ships.length);
+    const { ctx, plates } = scope(w, h);
+    const hits = drawProximity(
+      ctx,
+      status,
+      0.8,
+      polar,
+      focus.controls,
+      true,
+      contacts.map((p) => fleetCallout(p)),
+      false,
+      { ...options, tactical: 1, navigation: 0 },
+      32,
+    );
+    for (const [i, a] of contacts.entries()) {
+      expect(mapHit(hits, a.x, a.y)?.id).toBe(fleetKey(a.ship));
+      for (const b of contacts.slice(0, i))
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan((a.size + b.size) / 2);
+      for (const b of focus.controls)
+        expect(Math.abs(a.x - b.x) > (a.size + b.w) / 2 || Math.abs(a.y - b.y) > (a.size + b.h) / 2).toBe(true);
+    }
+    for (const hit of hits) expect(mapHit(hits, hit.x, hit.y)?.id).toBe(hit.id);
+    checkPlates(plates, contacts);
+    for (const { x, y, w, h } of plates) {
+      expect(Math.abs(x + w / 2 - yard.x) >= (w + yard.w) / 2 || Math.abs(y + h / 2 - yard.y) >= (h + yard.h) / 2).toBe(true);
+    }
+  }
+});
+
+it('carries each command hull once from its compass bearing to its Orbit slot', () => {
+  const s = flagship();
+  const focus = overviewFocus(390, 604);
+  const frame = localFrame(s, 390, 604, 1, 0.8, 'earth', 0.6, undefined, focus);
+  const compass = (followed?: string, alongside?: string) =>
+    fleetCompass(s, 'earth', 390, 604, 0.8, 0.6, new ChartLayout(), focus.controls, [], followed, alongside);
+  const [a, b] = compass();
+  expect(compass(a.key, b.key).map((p) => p.key)).not.toContain(a.key);
+  expect(compass(a.key, b.key).map((p) => p.key)).not.toContain(b.key);
+  const end = frame.fleet.find((p) => p.ship.hull === a.key)!;
+  expect(a.km).toBeCloseTo(end.km);
+  const x = end.x - frame.ship.x;
+  const y = end.y - frame.ship.y;
+  for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+    const { fleet } = fleetMarkers(compass(), frame, 1 - t, t);
+    expect(new Set(fleet.map((p) => p.ship.hull)).size).toBe(fleet.length);
+    const hull = fleet.find((p) => p.ship.hull === a.key)!;
+    expect(hull.size).toBeCloseTo(a.size * (1 - t) + end.size * t);
+    if (t === 0) expect(hull).toMatchObject({ x: a.x, y: a.y });
+    if (t === 1) {
+      expect(hull.x).toBeCloseTo(x);
+      expect(hull.y).toBeCloseTo(y);
+      expect(fleet).toHaveLength(frame.fleet.length);
+    }
+    if (t > 0 && t < 1) expect(Math.hypot(hull.x - a.x, hull.y - a.y)).toBeLessThan(Math.hypot(x - a.x, y - a.y));
+  }
+});
 
 it.each(overviewSizes)('separates Orbit hulls, labels and tap targets at %i × %i even edge-on', (w, h) => {
   const status = flagship();

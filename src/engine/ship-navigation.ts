@@ -2,6 +2,7 @@ import { AU_KM, TAU } from '../lib/astro/constants';
 import { formatDistance } from '../lib/astro/format';
 import { MISSILE_RANGE } from '../lib/flight/missile';
 import { subtract } from '../lib/flight/propagator';
+import { pin } from './chart-layout';
 import { labelSlots } from './label-slots';
 import type { DeckStatus } from './ship-ports';
 import { canPlotContact, type MapHit } from './ship-rendezvous';
@@ -63,7 +64,15 @@ export function proximityContacts(s: DeckStatus, includeReference = false) {
   return [...ports, ...worlds];
 }
 
-export type ProximityMark = { id?: string; x: number; y: number; name: string; distance: string; station: boolean };
+export type ProximityMark = {
+  id?: string;
+  x: number;
+  y: number;
+  name: string;
+  distance: string;
+  station: boolean;
+  orbital?: { opacity: number; size: number; color: string; fix: Point };
+};
 
 type Point = { x: number; y: number };
 const ice = '#80eaff',
@@ -77,8 +86,7 @@ const bearingSlots = labelSlots<[number, number]>();
 function* trackChoices(angle: number, last?: TrackSlot): Generator<TrackSlot> {
   // When a marker moves under a label, first try a small step around it.
   if (last)
-    for (const step of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6])
-      yield [last[0] + (step * Math.PI) / 36, last[1]];
+    for (const step of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) yield [last[0] + (step * Math.PI) / 36, last[1]];
   // Longer leaders can clear a panel or another callsign at the screen edge.
   for (const extra of [0, 40, 80])
     for (const step of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6]) yield [angle + (step * Math.PI) / 6, extra];
@@ -100,6 +108,7 @@ export function drawProximity(
   vectors: boolean,
   layers: ScopeInk & { tracks: boolean },
   hullRadius = 0,
+  reserved?: Omit<MapHit, 'id'>[],
 ) {
   const w = ctx.canvas.clientWidth,
     h = ctx.canvas.clientHeight;
@@ -197,7 +206,10 @@ export function drawProximity(
   ctx.globalAlpha = tactical;
   const busy: Omit<MapHit, 'id'>[] = [
     ...overlays,
-    ...tracks.map((t) => ({ ...t, w: 18, h: 18 })),
+    ...tracks.map((t) => {
+      const d = t.orbital ? t.orbital.size * 1.2 + 4 : 18;
+      return { x: t.x, y: t.y, w: d, h: d };
+    }),
     { x: 0, y: 0, w: r * 0.77, h: r * 0.59 },
     ...contacts.map((c) => ({ ...point(c.yaw), w: c.target ? 21 : 10, h: c.target ? 21 : 10 })),
   ];
@@ -208,16 +220,38 @@ export function drawProximity(
   // The anchors are the projected 3D meshes, including the station arm.
   // Place the leader ends in free space around the moving formation.
   const placeTrack = trackSlots(ctx);
-  const callouts: { box: MapHit; title: string; distance: string; color: string }[] = [];
+  const fleetFont = '550 ' + (compact ? 11 : 12) + 'px "Geist Variable",sans-serif';
+  const callouts: { box: MapHit; title: string; distance: string; color: string; alpha: number; fleet: boolean }[] = [];
   for (const mark of tracks) {
-    const { x, y, name, distance, station } = mark;
+    const { x, y, name, distance, station, orbital } = mark;
     if (Math.abs(x) > w / 2 || Math.abs(y) > h / 2) continue;
-    if (mark.id) hits.push({ id: mark.id, x, y, w: 14, h: 14 });
-    const color = station ? mint : ice;
+    const alpha = orbital?.opacity ?? 1;
+    ctx.globalAlpha = tactical * alpha;
+    const hit = orbital ? Math.max(36, orbital.size + 6) : 14;
+    if (mark.id && alpha > 0.5) hits.push({ id: mark.id, x, y, w: hit, h: hit });
+    const color = orbital?.color ?? (station ? mint : ice);
     const radial = Math.hypot(x, y);
     const covered = radial < hullRadius;
-    const size = covered ? hullRadius - radial : station ? 10 : 6;
-    if (!covered)
+    const size = orbital ? orbital.size * 0.58 : covered ? hullRadius - radial : station ? 10 : 6;
+    if (orbital) {
+      pin(ctx, orbital.fix, mark, size, color);
+      // Clear any dial ticks behind the model on the WebGL canvas.
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc(x, y, size - 1, 0, TAU);
+      ctx.fillStyle = '#000';
+      ctx.fill();
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(x, y, size, 0, TAU);
+      ctx.strokeStyle = '#010915aa';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    } else if (!covered)
       for (const dx of [-1, 1])
         for (const dy of [-1, 1]) {
           const corner = { x: x + size * dx, y: y + size * dy };
@@ -226,29 +260,38 @@ export function drawProximity(
         }
     if (!labels) continue;
     const title = compact ? name.replace('Eagle Alpha ', 'Eagle A').replace('Eagle Bravo ', 'Eagle B') : name;
-    const width = Math.max(title.length, distance.length) * 7 + 12;
+    if (orbital) ctx.font = fleetFont;
+    const nameWidth = orbital ? Math.ceil(ctx.measureText(title).width) : title.length * 7;
     // At the camera pivot even subpixel noise can reverse atan2. Start
     // above-right there, then keep the leader direction relative to the mesh.
     const angle = radial < 12 ? -Math.PI / 4 : Math.atan2(y, x);
-    const xLimit = w / 2 - width / 2 - 7;
     const choices = (last?: TrackSlot) => trackChoices(angle, last);
-    placeTrack(mark.id ?? name, choices, ([a, extra]) => {
-      const d = Math.max(74, r * 0.63 + 32 - radial) + extra;
-      const box = {
-        id: name,
-        x: Math.max(-xLimit, Math.min(xLimit, x + Math.cos(a) * d)),
-        y: y + Math.sin(a) * d,
-        w: width,
-        h: 32,
-      };
-      if (!legal(box)) return false;
-      if (mark.id) hits.push({ ...box, id: mark.id });
-      busy.push(box);
-      const dir = Math.atan2(box.y - y, box.x - x);
-      line({ x: x + Math.cos(dir) * size, y: y + Math.sin(dir) * size }, box, color + '93');
-      callouts.push({ box, title, distance, color });
-      return true;
-    });
+    // Keep a short, pickable name when two lines won't clear the dock.
+    const place = (range: string) => {
+      const width = Math.max(nameWidth, range.length * (orbital ? 6.2 : 7)) + 12;
+      const height = range ? 32 : 20;
+      const xLimit = w / 2 - width / 2 - 7;
+      return placeTrack(mark.id ?? name, choices, ([a, extra]) => {
+        const d = orbital
+          ? size + 8 + (Math.abs(Math.cos(a)) * width) / 2 + (Math.abs(Math.sin(a)) * height) / 2 + extra
+          : Math.max(74, r * 0.63 + 32 - radial) + extra;
+        const box = {
+          id: name,
+          x: Math.max(-xLimit, Math.min(xLimit, x + Math.cos(a) * d)),
+          y: y + Math.sin(a) * d,
+          w: width,
+          h: height,
+        };
+        if (!legal(box)) return false;
+        if (mark.id && alpha > 0.5) hits.push({ ...box, id: mark.id });
+        busy.push(box);
+        const dir = Math.atan2(box.y - y, box.x - x);
+        line({ x: x + Math.cos(dir) * size, y: y + Math.sin(dir) * size }, box, color + '93');
+        callouts.push({ box, title, distance: range, color, alpha, fleet: !!orbital });
+        return true;
+      });
+    };
+    if (!place(distance) && orbital) place('');
   }
   const placeBearing = bearingSlots(ctx);
   function place(id: string, yaw: number, width: number, height: number) {
@@ -297,14 +340,18 @@ export function drawProximity(
     if (selectable) hits.push(label);
   }
   // Draw all leader lines first, so crowded bearings cannot cross the text.
-  ctx.globalAlpha = tactical;
-  for (const { box, title, distance, color } of callouts) {
+  for (const { box, title, distance, color, alpha, fleet } of callouts) {
+    ctx.globalAlpha = tactical * alpha;
     ctx.beginPath();
-    ctx.roundRect(box.x - box.w / 2, box.y - 16, box.w, 32, 5);
+    ctx.roundRect(box.x - box.w / 2, box.y - box.h / 2, box.w, box.h, 5);
     ctx.fillStyle = '#041220fa';
     ctx.fill();
-    text(title, { x: box.x, y: box.y - 6 }, color, compact ? 10 : 11);
-    text(distance, { x: box.x, y: box.y + 7 }, '#b7d0e6', 10);
+    if (fleet) {
+      ctx.font = fleetFont;
+      ctx.fillStyle = color;
+      ctx.fillText(title, box.x, box.y - (distance ? 6 : 0));
+    } else text(title, { x: box.x, y: box.y - 6 }, color, compact ? 10 : 11);
+    if (distance) text(distance, { x: box.x, y: box.y + 7 }, '#b7d0e6', 10);
   }
   ctx.globalAlpha = bearingAlpha;
   for (const { label, name, tint, details, target, range } of captions) {
@@ -318,6 +365,7 @@ export function drawProximity(
     text(name, { x: label.x, y: label.y - (details ? 7 : 0) }, tint, compact ? 11 : 12);
     if (details) text(formatDistance(range / AU_KM), { x: label.x, y: label.y + 8 }, '#ccdeea', 10);
   }
+  if (reserved) reserved.push(...busy);
   if (!tactical) {
     ctx.restore();
     return hits;

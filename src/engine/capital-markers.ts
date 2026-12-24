@@ -13,7 +13,7 @@ import {
 } from 'three';
 import { HullBuilder, auroraMaterial } from './aurora/mesh';
 import { TAU } from '../lib/astro/constants';
-import type { localFrame } from './ship-local';
+import type { MarkerFrame } from './admiral-fleet';
 import { isCanon, type Hull } from './capitals';
 import { canonFleet, type Station } from './canon-fleet';
 import { isJungShip, jungFleet } from './jung-fleet';
@@ -154,7 +154,7 @@ const ESTIMATE = 60_000;
 // How much of a hull behind the world is still drawn. The world shows through the rest.
 export const GHOST = 0.34;
 
-type Marked = Pick<ReturnType<typeof localFrame>['fleet'][number], 'ship' | 'size'>;
+type Marked = Pick<MarkerFrame['fleet'][number], 'ship' | 'size'>;
 type Drawn = Object3D & { material?: Material | Material[] };
 
 // Let a marker be drawn thin. A solid skin blends by a constant of the draw,
@@ -265,14 +265,14 @@ export function capitalMarkers(dot: Texture, budget = DETAIL_BUDGET.fine) {
     // The hulls drawn from their own models in the last frame.
     shown: new Set<Hull>(),
     update(
-      local: ReturnType<typeof localFrame> | null,
+      local: MarkerFrame | null,
       camera: PerspectiveCamera,
       focal: number,
       visibility: number,
       dt = 0,
       reduced = true,
     ) {
-      root.visible = !!local && visibility > 0 && (local.radius * local.ring.radius) / local.reach > 45;
+      root.visible = !!local?.resolved && visibility > 0;
       this.shown.clear();
       if (!root.visible || !local) return;
       for (const icon of icons.values()) icon.visible = false;

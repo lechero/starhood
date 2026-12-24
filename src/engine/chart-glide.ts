@@ -5,7 +5,9 @@ import type { ZoomRuler } from './camera';
 import type { Vec3 } from '../lib/astro/kepler';
 import type { localFrame } from './ship-local';
 import type { solarFrame } from './ship-solar';
-import { SHIP_MAX, chartZoom, orbitReach, type OrbitScale, type ZoomMode } from './ship-zoom';
+import { mixScale } from './map-scale';
+import { smooth } from './ship-tactical';
+import { SHIP_MAX, SOLAR_MIN, chartZoom, orbitReach, type OrbitScale, type ZoomMode } from './ship-zoom';
 
 // The orbit chart's zoom counts named fits, not kilometres. Ease it in the
 // logarithm of its range, or its pace would jump at every fit it passes.
@@ -31,11 +33,20 @@ export function lensAt(lens: ZoomMode, km: number, scale: OrbitScale, nearKm: nu
 const chart = (lens: ZoomMode) => lens === 'navigation' || lens === 'solar';
 
 // Whether one lens can take a zoom over from the other at the range it is on.
-// The two charts can at any range. The flight scene has nothing to show far
-// from its own, so a long jump from it still cuts to the new view.
-export function near(from: ZoomMode, to: ZoomMode, range: number, target: number) {
+// Wheel and pinch carry their velocity across chart boundaries. A long
+// preset keeps both endpoints so the range and the charts share one clock.
+export function near(from: ZoomMode, to: ZoomMode, range: number, target: number, preset = false) {
   if (!range || !target) return false;
-  return (chart(from) && chart(to)) || Math.abs(Math.log(target / range)) < Math.log(9);
+  return (!preset && chart(from) && chart(to)) || Math.abs(Math.log(target / range)) < Math.log(9);
+}
+
+// Use the current mix in either direction, including when a preset is
+// interrupted. Each chart stops at the limit of its own projection.
+export function chartFlight(scale: OrbitScale, orbit: number, solar: number, mix: number) {
+  // Ease away from the station ring before spanning the empty space
+  // between worlds. Give the fleet time to shrink into the host marker.
+  const km = mixScale(orbitReach(scale, orbit), solar, smooth(mix));
+  return { orbit: chartZoom(scale, km), solar: Math.max(SOLAR_MIN, km) };
 }
 
 // Draw both charts about the same ship from positions part of the way from
@@ -63,7 +74,7 @@ export function morphCharts(local: ReturnType<typeof localFrame>, solar: ReturnT
   }
   // The Sun of the one chart may wait at its edge. On the other it is the middle.
   const sun = local.sun;
-  const middle = to([0, 0, 0]);
+  const middle = solar.sun;
   const sunAt = sun ? between(sun, middle) : at([0, 0, 0]);
   if (sun) Object.assign(sun, { x: sunAt.x + a.x, y: sunAt.y + a.y });
   solar.sun = { x: sunAt.x + b.x, y: sunAt.y + b.y };
