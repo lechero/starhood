@@ -1745,6 +1745,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         battleTag,
         tacticalInk: tacticalInk(),
         navigationInk: navigationInk(),
+        inkChosen: tacticalSetting() !== undefined,
         vesselTarget: routeLens() ? vesselTarget() : undefined,
         host: host(),
         surface: surface(),

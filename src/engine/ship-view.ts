@@ -86,7 +86,15 @@ import {
   admiralZoom,
   stepAdmiral,
 } from './admiral-zoom';
-import { flagshipBadge, flagshipMark, fleetBearings, orbitalRanges, rangeProbe, rangeScale } from './admiral-mark';
+import {
+  flagshipBadge,
+  flagshipMark,
+  fleetBearings,
+  orbitalRanges,
+  rangeInk,
+  rangeProbe,
+  rangeScale,
+} from './admiral-mark';
 import { battlePlacement, drawBattleChart } from './vessel-battle-chart';
 import { ramp } from './aurora/flight-physics';
 import { vesselTrack } from './vessel-track';
@@ -1251,6 +1259,8 @@ export function shipView(
         mapInset?: HTMLCanvasElement;
         tacticalInk: boolean;
         navigationInk: boolean;
+        // Either switch has been set by hand, and no longer follows the zoom.
+        inkChosen?: boolean;
       },
     ) {
       const { linear, orbits, labels, watch } = layers;
@@ -2395,8 +2405,9 @@ export function shipView(
         if (localAlpha > 0 && local && (navigationInk || tacticalInk)) {
           if (localAlpha > 0.6 && local.resolved) aimFrame = local;
           hits = local.view.paint(ctx, overlays, (blocked) => {
-            ctx.globalAlpha = localAlpha * ink.tactical;
-            if (admiral && tacticalInk) orbitalRanges(ctx, local, s);
+            const ranges = admiral ? rangeInk(ink.tactical, ink.navigation, !!layers.inkChosen) : 0;
+            ctx.globalAlpha = localAlpha * ranges;
+            if (ranges > 0) blocked.push(...orbitalRanges(ctx, local, s, blocked));
             // The Admiral reads open space by its ranges: with the tactical
             // ink, and in any close-up, where little else gives the scale.
             const scale = admiral && !battle ? Math.max(ink.tactical, local.closeup > 1 ? ink.navigation : 0) : 0;
