@@ -89,6 +89,7 @@ export function AdmiralOrders(props: {
 }) {
   const actions = () => props.controls;
   const patrol = () => actions().patrol();
+  const remote = () => !!actions().remote();
   const fleet = () => actions().hud().fleet!;
   const field = () => fleet().field;
   const selected = createMemo(() => fleet().roster.filter((unit) => unit.selected));
@@ -151,52 +152,54 @@ export function AdmiralOrders(props: {
               <span>Top down</span>
             </button>
           </Show>
-          <div class="ao-split ao-groups">
-            <For each={['All', 'Ships', 'Fighters', 'Shuttles']}>
-              {(name) => (
+          <Show when={!remote()}>
+            <div class="ao-split ao-groups">
+              <For each={['All', 'Ships', 'Fighters', 'Shuttles']}>
+                {(name) => (
+                  <button
+                    aria-label={'Select ' + name.toLowerCase()}
+                    onClick={() =>
+                      actions().select(
+                        fleet()
+                          .roster.filter((u) => name === 'All' || u.kind + 's' === name)
+                          .map((u) => u.id),
+                      )
+                    }
+                  >
+                    {name}
+                  </button>
+                )}
+              </For>
+            </div>
+            <div class="ao-deck">
+              <Show when={patrol()}>
                 <button
-                  aria-label={'Select ' + name.toLowerCase()}
-                  onClick={() =>
-                    actions().select(
-                      fleet()
-                        .roster.filter((u) => name === 'All' || u.kind + 's' === name)
-                        .map((u) => u.id),
-                    )
-                  }
+                  aria-label="Launch squadron"
+                  title="Launch the next ready squadron"
+                  disabled={!actions().hud().ammo.Wing}
+                  onClick={() => actions().deploy('eagles')}
                 >
-                  {name}
+                  <Glyph name="rocket" size={14} /> Squadron · {actions().hud().ammo.Wing}
                 </button>
-              )}
-            </For>
-          </div>
-          <div class="ao-deck">
-            <Show when={patrol()}>
+              </Show>
               <button
-                aria-label="Launch squadron"
-                title="Launch the next ready squadron"
-                disabled={!actions().hud().ammo.Wing}
-                onClick={() => actions().deploy('eagles')}
+                aria-label={patrol() ? 'Launch shuttle' : undefined}
+                disabled={!actions().hud().shuttles}
+                onClick={() => actions().deploy('petrels', false)}
               >
-                <Glyph name="rocket" size={14} /> Squadron · {actions().hud().ammo.Wing}
+                <Glyph name={patrol() ? 'ship' : 'rocket'} size={14} />
+                {patrol() ? 'Shuttle' : 'Launch shuttle'} · {actions().hud().shuttles}
               </button>
-            </Show>
-            <button
-              aria-label={patrol() ? 'Launch shuttle' : undefined}
-              disabled={!actions().hud().shuttles}
-              onClick={() => actions().deploy('petrels', false)}
-            >
-              <Glyph name={patrol() ? 'ship' : 'rocket'} size={14} />
-              {patrol() ? 'Shuttle' : 'Launch shuttle'} · {actions().hud().shuttles}
-            </button>
-            <Show when={actions().hud().deployed}>
-              <button disabled={!canRecall()} onClick={() => actions().recall('selected')}>
-                Recall selected
-              </button>
-              <button disabled={!fleet().roster.some((u) => u.deck && !u.returning)} onClick={() => actions().recall()}>
-                Recall all
-              </button>
-            </Show>
-          </div>
+              <Show when={actions().hud().deployed}>
+                <button disabled={!canRecall()} onClick={() => actions().recall('selected')}>
+                  Recall selected
+                </button>
+                <button disabled={!fleet().roster.some((u) => u.deck && !u.returning)} onClick={() => actions().recall()}>
+                  Recall all
+                </button>
+              </Show>
+            </div>
+          </Show>
           <Show when={actions().hud().squadrons}>
             <div class="ao-label">
               Squadrons <span>Fit to launch</span>
@@ -304,7 +307,7 @@ export function AdmiralOrders(props: {
             <For each={recovery()?.spots ?? []}>{(line) => <p class="ao-landing">{line}</p>}</For>
           </Show>
           <div class="ao-label">
-            Allies <span>Δv left · m/s</span>
+            {remote() ? 'Interceptor' : 'Allies'} <span>Δv left · m/s</span>
           </div>
           <For each={singles()} keyed={false}>
             {(u) => (
@@ -322,24 +325,26 @@ export function AdmiralOrders(props: {
           <Show when={coasting()}>
             <p>Coast shows the offset from straight flight after 30 s under local gravity.</p>
           </Show>
-          <div class="ao-label">Move formation</div>
-          <div class="ao-split">
-            <For each={['Screen', 'Line'] as const}>
-              {(name) => (
-                <button
-                  aria-pressed={fleet().formation === name ? 'true' : 'false'}
-                  onClick={() => actions().formation(name)}
-                >
-                  {name}
-                </button>
-              )}
-            </For>
-          </div>
-          <p>
-            {fleet().formation === 'Line'
-              ? 'Move abreast. Arrive together.'
-              : 'Fighters screen the flanks. Petrels trail the ships.'}
-          </p>
+          <Show when={!remote()}>
+            <div class="ao-label">Move formation</div>
+            <div class="ao-split">
+              <For each={['Screen', 'Line'] as const}>
+                {(name) => (
+                  <button
+                    aria-pressed={fleet().formation === name ? 'true' : 'false'}
+                    onClick={() => actions().formation(name)}
+                  >
+                    {name}
+                  </button>
+                )}
+              </For>
+            </div>
+            <p>
+              {fleet().formation === 'Line'
+                ? 'Move abreast. Arrive together.'
+                : 'Fighters screen the flanks. Petrels trail the ships.'}
+            </p>
+          </Show>
           <div class="ao-split ao-actions">
             <button
               disabled={!commandable()}
@@ -376,7 +381,7 @@ export function AdmiralOrders(props: {
               Auto
             </button>
           </div>
-          <Show when={!actions().armed()}>
+          <Show when={!actions().armed() && !remote()}>
             <p class="ao-tip">
               {patrol()
                 ? 'Right-click to move. Burns change your orbit. Coast to cut thrust.'
@@ -400,7 +405,7 @@ export function AdmiralOrders(props: {
                 {Math.round(field().altitude).toLocaleString('en-US')} km altitude · {field().speed.toFixed(2)} km/s{' '}
                 {field().period ? ' · ' + (field().period / 3600).toFixed(2) + ' h orbit' : ''}
               </p>
-              <p>{selected().length === 1 ? selected()[0].name : 'Aurora'} · Burns change the orbit and spend Δv.</p>
+              <p>{selected().length === 1 ? selected()[0].name : actions().hud().flagship} · Burns change the orbit and spend Δv.</p>
             </Show>
           </Show>
           <Show when={patrol()}>

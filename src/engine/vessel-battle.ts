@@ -12,13 +12,15 @@ import { lengthM, launchTubes, slot } from './aurora/airframes';
 import { craftDrive, drive, physicsStep } from './aurora/flight-physics';
 import { lanes, rounds, type Round } from './aurora/ordnance-flight';
 import { metresPerUnit } from './aurora/profile';
-import { modelMetres, wingName } from './capitals';
+import { modelMetres, wingName, type Capital, type Hull } from './capitals';
+import type { InterceptCommand } from './fleet-intercepts';
+import type { InterceptOutcome } from '../lib/vessel/orders';
 
 // A short engagement in a common freely falling frame. All positions are
 // metres, velocities m/s, times seconds. The bridge consumes completed ticks.
 export const battleStep = physicsStep;
 export const battleLimit = 150;
-export type BattleModel = 'aurora' | 'vigil' | 'wayfarer' | 'petrel' | Wing | Round;
+export type BattleModel = 'aurora' | 'petrel' | Hull | Round;
 export type BattleKind = 'Ship' | 'Fighter' | 'Shuttle' | 'Missile' | 'Torpedo';
 export type Order = Round | 'Wing' | 'Evade';
 export interface Unit {
@@ -28,6 +30,7 @@ export interface Unit {
   kind: BattleKind;
   friendly: boolean;
   length: number;
+  driveG?: number;
   hp: number;
   maxHp: number;
   position: Vec3;
@@ -122,6 +125,7 @@ export class VesselBattle {
     return !this.orbit?.impact && (this.mustered || this.fighting || !!this.deck?.active.length);
   }
   result = '';
+  outcome?: InterceptOutcome;
   // Vipers that fly with each raider against a carrier deck: a flight of
   // four between them. A Starhood choice. Four a raider downed a whole
   // squadron as it left the tubes a pair at a time.
@@ -152,12 +156,38 @@ export class VesselBattle {
     readonly wing: Wing = 'eagle',
     readonly field?: BattleField,
     carrier = false,
+    readonly intercept?: InterceptCommand,
   ) {
-    this.flag = this.create('Aurora', 'aurora', 'Ship', true, [-6800, -500, 0], [86, 18, 0], 100);
+    const ship = intercept?.observer.ship;
+    this.flag = this.create(ship?.name ?? 'Aurora', ship ?? 'aurora', 'Ship', true, [-6800, -500, 0], [86, 18, 0], 100);
     this.origin = [...this.flag.position];
     this.forecasts = new Forecasts(field, this.origin);
     if (field) this.commands = new FleetOrders(this, field);
-    if (carrier && field) {
+    if (intercept) {
+      this.flag.velocity = [0, 0, 0];
+      this.flag.driveG = intercept.drive.g;
+      this.flag.deltaV = intercept.drive.deltaV * 1000;
+      this.ammo.Wing = 0;
+      this.fighting = true;
+      // Model the final approach in the interceptor's local orbital frame.
+      // Traffic raiders have no catalogued hull, so use a frigate for them.
+      const { order, target } = intercept;
+      const standOff = 5600 + (target?.span ?? modelMetres.vigil) / 2;
+      const enemy = this.create(
+        order.name,
+        target ?? 'vigil',
+        'Ship',
+        false,
+        [standOff, 950, 240],
+        (target?.span ?? 0) > 8000 ? [0, 0, 0] : [-64, -18, 0],
+        target ? 112 : 80,
+      );
+      this.lock = enemy.id;
+      enemy.nextFire = 6;
+      this.fighter(false, 1, [2400, 3400, -300], [-165, -35, 18]);
+      this.fighter(false, 2, [3300, -3200, 350], [-170, 45, -15]);
+      this.message = 'Disable ' + order.name;
+    } else if (carrier && field) {
       if (field instanceof AdmiralOrbit) {
         this.orbit = field;
         this.flag.deltaV = field.deltaV;
@@ -247,7 +277,7 @@ export class VesselBattle {
   }
   create(
     name: string,
-    model: BattleModel,
+    model: keyof typeof lengths | Capital,
     kind: BattleKind,
     friendly: boolean,
     position: Vec3,
@@ -257,7 +287,7 @@ export class VesselBattle {
     const unit: Unit = {
       id: ++this.sequence,
       name,
-      model,
+      model: typeof model === 'string' ? model : model.hull,
       kind,
       friendly,
       position,
@@ -265,7 +295,7 @@ export class VesselBattle {
       velocity,
       hp,
       maxHp: hp,
-      length: lengths[model],
+      length: typeof model === 'string' ? lengths[model] : model.span,
       age: 0,
       load: 0,
       trail: [[...position]],
@@ -298,7 +328,7 @@ export class VesselBattle {
     const lane = bank[parent === this.flag ? this.nextTube[model]++ % bank.length : 0];
     // Aurora uses the very same cells and forward tubes as its range.
     const offset: Vec3 =
-      parent === this.flag
+      parent === this.flag && !this.intercept
         ? lane.burn.position
         : missile
           ? [0, 0, parent.length * 0.15]
@@ -342,7 +372,7 @@ export class VesselBattle {
     this.ready[action] = this.time + { Missiles: 2.5, Torpedoes: 5, Wing: 6, Evade: 10 }[action];
     if (action === 'Evade') {
       this.dodge = this.time + 4;
-      this.message = 'Aurora · Evasive burn';
+      this.message = this.flag.name + ' · Evasive burn';
       return this.flag;
     }
     if (action === 'Wing') {
@@ -409,6 +439,7 @@ export class VesselBattle {
     }
     if (!this.fighting || u.kind === 'Shuttle') return [u.velocity, 0];
     if (u.kind === 'Ship') {
+      if (this.intercept && u.length > 8000) return [u.velocity, 0];
       // Hold two moving lines in the local orbital frame. The flag can
       // break formation without teleporting back when the order expires.
       const side = u.friendly ? 1 : -1;
@@ -419,7 +450,7 @@ export class VesselBattle {
           dodge ? (this.ammo.Evade % 2 ? -210 : 210) : 53 * Math.sin(this.time / 14 + u.id * 2),
           dodge ? 80 : 21 * Math.cos(this.time / 9 + u.id),
         ],
-        dodge ? 3.6 : 0.48,
+        dodge ? 3.6 : (u.driveG ?? 0.48),
       ];
     }
     const fighter = u.kind === 'Fighter';
@@ -487,10 +518,16 @@ export class VesselBattle {
           unit.nextFire = this.time + 2.8;
         }
       } else if (unit === this.flag) {
-        // Directed fire uses Aurora's own magazine and normal tube cooldowns.
+        // Directed fire shares the command ship's magazine and cooldowns.
+        // On a platform intercept measure range to the near side.
         const task = this.commands?.tasks.get(unit.id);
         const enemy = task?.kind === 'Attack' && this.get(task.target);
-        if (enemy && enemy.hp && this.time >= unit.nextFire && rangeTo(unit, enemy) < 16000) {
+        if (
+          enemy &&
+          enemy.hp &&
+          this.time >= unit.nextFire &&
+          rangeTo(unit, enemy) < 16000 + (this.intercept ? enemy.length / 2 : 0)
+        ) {
           const fired = this.fire('Missiles', enemy) ?? (enemy.kind === 'Ship' && this.fire('Torpedoes', enemy));
           if (fired) unit.nextFire = this.time + 6;
         }
@@ -513,7 +550,20 @@ export class VesselBattle {
       }
     }
     this.units = this.units.filter((u) => u.hp);
-    if (!this.flag.hp) this.result = 'Aurora disabled';
+    if (this.intercept) {
+      if (!this.flag.hp) this.outcome = 'disabled';
+      else if (!this.targets.some((u) => u.kind === 'Ship')) this.outcome = 'cleared';
+      else if (this.battleTime >= battleLimit) this.outcome = 'escaped';
+      if (this.outcome) {
+        this.fighting = false;
+        this.result =
+          this.outcome === 'cleared'
+            ? 'Threat neutralized'
+            : this.outcome === 'disabled'
+              ? this.flag.name + ' disabled'
+              : 'Contact escaped';
+      }
+    } else if (!this.flag.hp) this.result = 'Aurora disabled';
     else if (!this.targets.some((u) => u.kind === 'Ship')) this.result = 'Sector clear';
     else if (this.battleTime >= battleLimit) this.result = 'Aurora defended';
     if (!this.get(this.lock)) this.lock = this.targets[0]?.id ?? 0;

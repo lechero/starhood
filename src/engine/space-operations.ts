@@ -58,6 +58,7 @@ export function threatWorlds(s: Status) {
   return s.bodies.flatMap(({ body, position }) => {
     const muster = traffic.muster(body.id);
     if (!muster.hostile && !muster.pirate) return [];
+    const patrols = s.patrols.filter((p) => p.order.world === body.id);
     const ships = muster.hostile
       ? rosterFor(body.id)
           .filter((v) => v.authority === 'hostile')
@@ -65,6 +66,10 @@ export function threatWorlds(s: Status) {
       : traffic.sightings
           .filter((v) => v.host === body.id && v.kind === 'pirate')
           .map((v) => ({ id: v.id, name: v.name, detail: v.label, ship: undefined }));
+    for (const ship of ships) {
+      const patrol = patrols.find((p) => p.order.target === ship.id);
+      if (patrol?.order.returnLeg?.outcome === 'cleared') ship.detail = 'Neutralized';
+    }
     return [
       {
         id: body.id,
@@ -74,7 +79,7 @@ export function threatWorlds(s: Status) {
         color: muster.hostile ? zones.deep.ink : zones.reaches.ink,
         state: standings[standing(muster)].name,
         roster: musterLine(muster),
-        patrols: s.patrols.filter((p) => p.order.world === body.id),
+        patrols,
         ships,
         distance: formatDistance(norm(subtract(position, s.state.position)) / AU_KM),
       },
@@ -91,12 +96,14 @@ export function operationsLayer(s: Status, mode: SpaceMode, key?: string, select
   const items = threatWorlds(s);
   const current =
     items.find((item) => item.id === key) ??
+    items.find((item) => item.patrols.some((p) => p.station)) ??
     items.find((item) => item.patrols.length) ??
     items.find((item) => item.id === s.here) ??
     items.find((item) => item.id === s.course?.target) ??
     items[0];
   const contact =
     current?.ships.find((v) => v.id === selection) ??
+    current?.ships.find((v) => v.id === current.patrols.find((p) => p.station)?.order.target) ??
     current?.ships.find((v) => v.id === current.patrols[0]?.order.target) ??
     current?.ships[0];
   const patrol = current?.patrols.find((p) => p.order.target === contact?.id);

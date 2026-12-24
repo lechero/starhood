@@ -4,7 +4,8 @@ import { burns, fix, legAt, phasing, phasingWait, transfer, type Circle, type Fi
 import { TAU } from '../astro/constants';
 
 // Interplanetary intercepts are timed on the voyage clock. An interceptor
-// shadows one contact until recalled. The old local orbit is its home berth.
+// shadows one contact until recalled or the battle ends, then flies home.
+export type InterceptOutcome = 'cleared' | 'disabled' | 'escaped';
 export type Intercept = {
   hull: string;
   world: string;
@@ -13,7 +14,7 @@ export type Intercept = {
   issued: number;
   arrive: number;
   burn: number;
-  returnLeg?: { depart: number; home: number };
+  returnLeg?: { depart: number; home: number; outcome?: InterceptOutcome };
 };
 
 export function interceptPhase(order: Intercept, now: number) {
@@ -153,16 +154,29 @@ export class OrderBook {
     return true;
   }
 
+  // The outcome belongs to this deployment. A delayed battle result may
+  // never turn around a new assignment for the same hull.
+  finishIntercept(order: Intercept, now: number, outcome: InterceptOutcome) {
+    if (!Number.isFinite(now) || this.intercept(order.hull, now) !== order || order.returnLeg || now < order.arrive)
+      return false;
+    return this.returnHome(order, now, outcome);
+  }
+
   recall(hull: string, now: number) {
     const order = this.intercept(hull, now);
     if (!order || order.returnLeg) return false;
+    return this.returnHome(order, now);
+  }
+
+  private returnHome(order: Intercept, now: number, outcome?: InterceptOutcome) {
+    const { hull } = order;
     // Before departure the order can simply be withdrawn. A ship that
     // turned early flies back only as far as she has gone.
     if (now === order.issued) this.patrols.delete(hull);
     else
       this.patrols.set(hull, {
         ...order,
-        returnLeg: { depart: now, home: now + Math.min(now, order.arrive) - order.issued },
+        returnLeg: { depart: now, home: now + Math.min(now, order.arrive) - order.issued, outcome },
       });
     this.changed();
     return true;

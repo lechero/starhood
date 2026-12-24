@@ -420,6 +420,10 @@ export function VesselCommand(props: {
     if (vessel.authority === 'flagship') return props.deck.doing();
     const patrol = patrolOf(vessel);
     if (patrol) {
+      const result = patrol.order.returnLeg?.outcome;
+      if (result === 'cleared') return patrol.order.name + ' neutralized';
+      if (result === 'disabled') return 'Disabled · Under tow';
+      if (result === 'escaped') return 'Contact escaped · Returning';
       if (patrol.phase === 'returning') return 'Returning to Earth';
       return (patrol.phase === 'shadowing' ? 'Shadowing ' : 'Intercepting ') + patrol.order.name;
     }
@@ -449,7 +453,7 @@ export function VesselCommand(props: {
   const brief = (vessel: Vessel) => {
     if (vessel.authority === 'flagship') return props.deck.station();
     const patrol = patrolOf(vessel);
-    if (patrol) return patrol.remaining ? span(patrol.remaining) : 'On station';
+    if (patrol) return patrol.station ? 'Join battle' : patrol.remaining ? span(patrol.remaining) : 'Seeking';
     const fix = fixes().get(vessel.id);
     return fix ? km(fix.altitude) + ' km' : 'Out of range';
   };
@@ -1704,7 +1708,7 @@ export function VesselCommand(props: {
                             <button disabled={!props.onIntercept} onClick={() => props.onIntercept?.(mission())}>
                               <b>{mission().ship.name}</b>
                               <span>Intercept {mission().order.name}</span>
-                              <em>{mission().phase}</em>
+                              <em>{mission().station ? 'Join battle' : mission().phase}</em>
                               <small>
                                 {s().orbitFor(mission().order.world).host.name}
                                 {mission().remaining ? ' · ' + span(mission().remaining) : ' · On station'}

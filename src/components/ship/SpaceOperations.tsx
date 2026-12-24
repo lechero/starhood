@@ -109,6 +109,8 @@ export function SpaceOperations(props: {
   selectContact: (id: string, choosing: boolean) => void;
   dispatch: (hull: string) => boolean;
   recall: (patrol: Patrol) => void;
+  engage: (patrol: Patrol) => boolean;
+  resume: boolean;
   run?: (patrol: Patrol) => void;
   running: boolean;
   track: (ship: Capital) => void;
@@ -132,7 +134,12 @@ export function SpaceOperations(props: {
   const contact = () => threats()?.contact;
   const patrol = () => threats()?.patrol;
   function progress(p: Patrol) {
-    if (p.station) return 'Shadowing · ' + Math.round(p.station.separation).toLocaleString('en-US') + ' km';
+    const result = p.order.returnLeg?.outcome;
+    if (result) {
+      const label = { cleared: 'Cleared', disabled: 'Under tow', escaped: 'Escaped' }[result];
+      return label + ' · Home in ' + duration(p.remaining);
+    }
+    if (p.station) return 'In contact · ' + Math.round(p.station.separation).toLocaleString('en-US') + ' km';
     if (p.phase === 'shadowing') return 'Seeking contact';
     return (p.phase === 'returning' ? 'Home in ' : 'Contact in ') + duration(p.remaining);
   }
@@ -425,15 +432,25 @@ export function SpaceOperations(props: {
                   when={props.run && patrol()?.remaining}
                   fallback={
                     <>
-                      <button aria-label="Threat report" onClick={() => props.report()}>
-                        Report
-                      </button>
+                      <Show when={!patrol()?.station}>
+                        <button aria-label="Threat report" onClick={() => props.report()}>
+                          Report
+                        </button>
+                      </Show>
                       <Show when={patrol()?.station}>
                         <button
-                          class="am-field-primary"
+                          class="am-field-primary am-engage"
+                          onClick={() => {
+                            if (!props.engage(patrol()!)) announce('Contact changed. Check the current intercept.');
+                          }}
+                        >
+                          <Glyph name="focus" size={17} /> {props.resume ? 'Resume' : 'Join battle'}
+                        </button>
+                        <button
+                          aria-label="Track ally"
                           onClick={() => props.track({ ...patrol()!.ship, id: world().id })}
                         >
-                          <Glyph name="focus" size={16} /> Track ally
+                          Track ally
                         </button>
                       </Show>
                       <Show when={!patrol()?.station && contact()?.ship}>
