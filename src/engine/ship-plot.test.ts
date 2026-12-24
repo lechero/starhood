@@ -51,9 +51,14 @@ function fly(session: ShipSession, until: number) {
   for (let frame = 0; frame < 20_000 && session.ship.clock.elapsed < until; frame++) session.advance(1 / 30);
 }
 // A session holding its orbit at the yard, with no transfer being planned.
-function atYard() {
+// The real solver takes a tenth of a second a flight and there are forty
+// round Earth, so a test that does not check the whole list names the few
+// ships and stations it flies to, and the planner is asked for those alone.
+function atYard(...only: string[]) {
   const session = new ShipSession(() => {}, J2000);
   session.nav.discard();
+  const all = session.nav.offers!;
+  if (only.length) session.nav.offers = () => all().filter((offer) => only.includes(offer.to));
   return session;
 }
 
@@ -130,10 +135,11 @@ it('plots a ship beside the transfers, previews the flight and executes it', () 
   expect(session.snapshot().plot).toBeNull();
   fly(session, last.arrival + 1);
   expect(session.snapshot().passage).toMatchObject({ name: 'Intrepid', state: 'keeping' });
-});
+  // This test alone solves every flight round Earth: 4 s on an idle machine.
+}, 60_000);
 
 it('plots back to the yard and berths her there again', () => {
-  const session = atYard();
+  const session = atYard('station/earth/yard', 'fleet/vigil');
   const out = session.flyTo('fleet/vigil');
   if (!out.ok) throw new Error(out.reason);
   fly(session, out.legs.at(-1)!.arrival + 60);
@@ -163,7 +169,7 @@ it('plots back to the yard and berths her there again', () => {
 });
 
 it('stands off a named station and docks at a numbered one', () => {
-  const session = atYard();
+  const session = atYard('station/earth/9', 'station/earth/2');
   expect(session.plotPassage('station/earth/9')).toBe(true);
   Planner.answer();
   const legs = session.snapshot().plot!.legs;
@@ -189,7 +195,7 @@ it('stands off a named station and docks at a numbered one', () => {
 });
 
 it('plots again at another drive setting, and goes back to a world', () => {
-  const session = atYard();
+  const session = atYard('fleet/wayfarer', 'fleet/vigil');
   const { nav } = session;
   session.plotPassage('fleet/wayfarer');
   Planner.answer();
@@ -233,7 +239,7 @@ it('refuses a plot she cannot fly and says why', () => {
 });
 
 it('charts every leg of a plotted passage and names where each one ends', () => {
-  const session = atYard();
+  const session = atYard('fleet/vigil', 'station/earth/9', 'station/earth/2');
   session.plotPassage('fleet/vigil');
   Planner.answer();
   const plotted = session.snapshot();
@@ -272,7 +278,7 @@ it('charts every leg of a plotted passage and names where each one ends', () => 
 });
 
 it('has the ship she meets and the station she stands off in sight at the end', () => {
-  const session = atYard();
+  const session = atYard('fleet/vigil', 'station/earth/9', 'station/earth/2');
   const berthed = session.snapshot();
   // At her own berth the yard is drawn as her berth, and no ship is near.
   expect(stationInSight(berthed)).toBeNull();
