@@ -16,7 +16,7 @@ const views = {
   Fleet: { icon: 'fleet', zone: 'tactical', title: 'Frame the formation or engagement' },
   Orbit: { icon: 'orbit', zone: 'navigation', title: 'Show the station ring or local system' },
   Route: { icon: 'route', zone: 'route', title: 'Fit departure and arrival' },
-  Sol: { icon: 'stars', zone: 'solar', title: 'See the whole solar system' },
+  Sol: { icon: 'stars', zone: 'solar', title: 'See the solar system on a logarithmic scale beyond 1 AU' },
 } as const;
 
 export function AdmiralRuler(props: {
@@ -75,7 +75,10 @@ export function AdmiralRuler(props: {
     <div class="sd-ruler ad-ruler" data-zone={props.route ? 'route' : level().zone}>
       <div class="ad-presets">
         <label class="ad-reading" title="Choose a zoom level">
-          <b>{name()}</b>
+          <b>
+            {name()}
+            {props.vertical && level().zone === 'solar' && !props.route ? ' · log' : ''}
+          </b>
           <em>{level().range}</em>
           <Glyph name="down" size={13} />
           <select

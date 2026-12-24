@@ -1,6 +1,7 @@
 import { For, Show, createMemo } from 'solid-js';
 import { atWorld, type Site } from '~/engine/outposts/catalog';
-import { fleetFor, type Capital } from '~/engine/capitals';
+import { orbitalFleet, type Capital } from '~/engine/capitals';
+import { authorityFor, authorityNames } from '~/engine/vessel-roster';
 import { localHost } from '~/engine/ship-local';
 import type { DeckStatus } from '~/engine/ship-ports';
 import { beltSite } from '~/lib/flight/ship-belt';
@@ -23,7 +24,6 @@ export function LocalOrbits(props: {
 }) {
   const s = () => props.status;
   const ring = createMemo(() => s().orbitFor(localHost(s(), props.host)));
-  const fleet = createMemo(() => fleetFor(ring().host.id));
   return (
     <>
       <div class="so-frame">
@@ -55,23 +55,8 @@ export function LocalOrbits(props: {
             {ring().speed.toFixed(2)} km/s · {formatPeriod(ring().period / 86400)}
           </span>
         </Show>
-        <Show when={props.followShip && !props.following && !props.surface && fleet().length}>
-          <label class="vf-picker">
-            <Glyph name="ship" size={15} /> Fleet <Glyph name="down" size={12} />
-            <select
-              aria-label="Follow orbital ship"
-              value=""
-              onChange={(event) => {
-                const ship = fleet().find((c) => c.hull === event.currentTarget.value);
-                if (ship) props.followShip?.(ship);
-              }}
-            >
-              <option value="" disabled>
-                Follow ship
-              </option>
-              <For each={fleet()}>{(ship) => <option value={ship.hull}>{ship.name}</option>}</For>
-            </select>
-          </label>
+        <Show when={props.followShip && !props.following && !props.surface}>
+          <OrbitalPicker status={s()} world={ring().host.id} follow={(ship) => props.followShip?.(ship)} />
         </Show>
         <Show when={!props.surface}>
           <div class="so-tools" role="group" aria-label="Navigation tools">
@@ -112,5 +97,51 @@ export function LocalOrbits(props: {
         </div>
       </Show>
     </>
+  );
+}
+
+export function OrbitalPicker(props: {
+  status: DeckStatus;
+  world: string;
+  follow: (ship: Capital) => void;
+  current?: string;
+}) {
+  const fleet = createMemo(() => orbitalFleet(props.world, props.status));
+  const groups = createMemo(() =>
+    (['command', 'allied', 'hostile'] as const)
+      .map((flag) => ({ name: authorityNames[flag], ships: fleet().filter((ship) => authorityFor(ship) === flag) }))
+      .filter((group) => group.ships.length),
+  );
+  return (
+    <Show when={fleet().length}>
+      <label class="vf-picker">
+        <Glyph name="ship" size={15} /> Fleet {fleet().length} <Glyph name="down" size={12} />
+        <select
+          aria-label="Follow orbital ship"
+          value={props.current ?? ''}
+          onChange={(event) => {
+            const ship = fleet().find((c) => c.hull === event.currentTarget.value);
+            if (ship) props.follow(ship);
+          }}
+        >
+          <option value="" disabled>
+            Follow ship
+          </option>
+          <For each={groups()} keyed={false}>
+            {(group) => (
+              <optgroup label={group().name + ' · ' + group().ships.length}>
+                <For each={group().ships}>
+                  {(ship) => (
+                    <option value={ship.hull} selected={props.current === ship.hull}>
+                      {ship.name}
+                    </option>
+                  )}
+                </For>
+              </optgroup>
+            )}
+          </For>
+        </select>
+      </label>
+    </Show>
   );
 }

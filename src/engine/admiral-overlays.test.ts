@@ -7,8 +7,9 @@ import { livingSol } from '../lib/world/system';
 import { norm } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import { closeSensorLayers, showSensorLayer } from '../lib/vessel/sensor-layers';
-import { flagshipMark, fleetBearings, rangeProbe, rangeScale } from './admiral-mark';
+import { flagshipBadge, flagshipMark, fleetBearings, rangeProbe, rangeScale } from './admiral-mark';
 import { capitals, fleetKey } from './capitals';
+import { ChartLayout, reserveTraffic } from './chart-layout';
 import { Outskirts } from './chart-outskirts';
 import { fleetObserver } from './fleet-observer';
 import { Navigation } from './guidance';
@@ -21,10 +22,14 @@ import { drawRangeScope, tacticalContacts, tacticalProjection } from './ship-tac
 import { SOLAR_FIT, chartZoom } from './ship-zoom';
 import { commandable, rosterFor } from './vessel-roster';
 
-function follow() {
+function flagship() {
   const sim = new FlightSimulation(livingSol, 'earth', J2000);
   const nav = new Navigation(sim, () => {}, false, undefined, true);
-  const deck = new OrbitalPorts(J2000).snapshot(nav.snapshot());
+  return new OrbitalPorts(J2000).snapshot(nav.snapshot());
+}
+
+function follow() {
+  const deck = flagship();
   return fleetObserver(
     deck,
     capitals.find((ship) => ship.hull === 'avendahl')!,
@@ -442,4 +447,129 @@ it('shrinks a hull away at the edge of the clear chart and keeps every name insi
     expect(box.y - box.h / 2).toBeGreaterThan(clear.top);
     expect(box.y + box.h / 2).toBeLessThan(clear.bottom);
   }
+});
+
+const earthFleet = capitals.filter((ship) => ship.id === 'earth');
+const overviewSizes = [
+  [320, 398],
+  [390, 604],
+  [844, 273],
+  [1360, 608],
+];
+
+function overviewFocus(w: number, h: number) {
+  const hullSize = w > 900 ? 84 : 56;
+  const controls = [
+    flagshipBadge({ x: 0, y: 0 }, hullSize),
+    { x: w / 2 - 30, y: 20, w: 44, h: 310 },
+    { x: w / 2 - 85, y: 20, w: 64, h: 225 },
+    { x: 0, y: 20 - h / 2, w: 286, h: 32 },
+  ];
+  const outskirts = new Outskirts();
+  outskirts.begin(w, h, controls, 1 / 60, true);
+  return { controls, outskirts, layout: new ChartLayout(), hullSize };
+}
+
+function checkPlates(plates: ReturnType<typeof scope>['plates'], markers: { x: number; y: number; size: number }[]) {
+  expect(plates.length).toBeGreaterThan(1);
+  for (const [i, a] of plates.entries()) {
+    for (const b of plates.slice(0, i))
+      expect(a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h).toBe(true);
+    for (const p of markers) {
+      const dx = Math.max(a.x - p.x, p.x - a.x - a.w, 0);
+      const dy = Math.max(a.y - p.y, p.y - a.y - a.h, 0);
+      expect(Math.hypot(dx, dy)).toBeGreaterThan(p.size * 0.5);
+    }
+  }
+}
+
+it.each(overviewSizes)('separates Orbit hulls, labels and tap targets at %i × %i even edge-on', (w, h) => {
+  const status = flagship();
+  const focus = overviewFocus(w, h);
+  for (const polar of [0.4, 1.3, Math.PI / 2]) {
+    const frame = localFrame(status, w, h, 1, 0.8, 'earth', polar, undefined, focus);
+    expect(frame.resolve).toBeCloseTo(1);
+    const { ctx, plates } = scope(w, h);
+    const hits = frame.view.paint(ctx, focus.controls, (blocked) =>
+      drawLocal(ctx, frame, status, { ...options, tactical: 1, navigation: 1 }, blocked),
+    );
+    const ships = frame.fleet.filter((p) => p.shown > 0.2);
+    expect(ships).toHaveLength(earthFleet.length);
+    for (const [i, a] of ships.entries()) {
+      expect(a.fix).toEqual(frame.project(a.offset));
+      const { x, y } = frame.view.screen(a);
+      expect(mapHit(hits, x, y)?.id).toBe(fleetKey(a.ship));
+      expect(Math.hypot(x, y)).toBeGreaterThan((a.size + frame.size) / 2);
+      for (const b of ships.slice(0, i))
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.58 * (a.size + b.size) + 3);
+      for (const b of focus.controls)
+        expect(Math.abs(x - b.x) > (a.size + b.w) / 2 || Math.abs(y - b.y) > (a.size + b.h) / 2).toBe(true);
+    }
+    checkPlates(plates, [...ships, { ...frame.ship, size: frame.size }]);
+  }
+});
+
+it.each(overviewSizes)('offers a pickable fleet count in Sol without covering the inner worlds at %i × %i', (w, h) => {
+  const status = flagship();
+  const focus = overviewFocus(w, h);
+  for (const polar of [0.4, 1.3, Math.PI / 2]) {
+    const frame = solarFrame(status, w, h, 34 * AU_KM, 0.8, true, polar, focus);
+    const { ctx, plates, labels } = scope(w, h);
+    const hits = frame.view.paint(ctx, focus.controls, (blocked) =>
+      drawSolar(ctx, frame, status, false, true, false, blocked, false),
+    );
+    const fleet = hits.find((p) => p.id === 'fleet-at/earth')!;
+    expect(fleet).toBeDefined();
+    expect(mapHit(hits, fleet.x, fleet.y)?.id).toBe('fleet-at/earth');
+    expect(labels.has('Earth orbit')).toBe(true);
+    expect([...labels.keys()].some((s) => s.startsWith(earthFleet.length + ' ships'))).toBe(true);
+    const worlds = [...frame.planets, { ...frame.sun, size: frame.sunSize }];
+    for (const [i, a] of worlds.entries()) {
+      expect(Math.hypot(a.x - frame.ship.x, a.y - frame.ship.y)).toBeGreaterThan(a.size + frame.size / 2);
+      for (const b of worlds.slice(0, i))
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.size + b.size + 5);
+    }
+    checkPlates(plates, [...worlds, { ...frame.ship, size: frame.size }]);
+  }
+});
+
+it('keeps the Sol fleet counts in sync when Vigil leaves Earth or is lost', () => {
+  const status = flagship();
+  const focus = overviewFocus(390, 604);
+  const ships = (impact: string | null) => {
+    const moved = { ...status, escortHost: 'moon', escortFix: { ...status.state, impact } };
+    const chart = solarFrame(moved, 390, 604, 34 * AU_KM, 0.8, false, 0.4, focus);
+    return chart.planets.filter((p) => p.ships).map((p) => [p.body.id, p.ships]);
+  };
+  const remaining = earthFleet.length - 1;
+  expect(ships(null)).toEqual([
+    ['earth', remaining],
+    ['moon', 1],
+  ]);
+  expect(ships('moon')).toEqual([['earth', remaining]]);
+});
+
+it('compresses the outer system without changing distances inside 1 AU or moving the flight fix', () => {
+  const status = flagship();
+  const frame = solarFrame(status, 390, 604, 34 * AU_KM, 0, true, 0, overviewFocus(390, 604));
+  const radius = (au: number) => frame.project([au * AU_KM, 0, 0]).x;
+  expect(radius(34)).toBeCloseTo(frame.radius);
+  expect(radius(0.5)).toBeCloseTo(radius(1) / 2);
+  expect(radius(1)).toBeGreaterThan(frame.radius / 5);
+  expect(radius(30)).toBeGreaterThan(radius(20));
+  expect(frame.fix).toEqual(frame.project(status.state.position));
+  for (const p of frame.planets) {
+    const position = status.bodies.find((body) => body.body.id === p.body.id)!.position;
+    expect(p.au).toBeCloseTo(norm(position) / AU_KM);
+    expect(p.fix).toEqual(frame.project(position));
+  }
+});
+
+it('protects fleet markers and visible traffic from later glyphs', () => {
+  const blocked = [{ x: 0, y: 0, w: 42, h: 42 }];
+  const reserve = reserveTraffic(blocked);
+  expect(reserve({ x: 24, y: 0 })).toBe(false);
+  expect(reserve({ x: 40, y: 0 })).toBe(true);
+  expect(reserve({ x: 44, y: 4 })).toBe(false);
+  expect(blocked).toHaveLength(2);
 });

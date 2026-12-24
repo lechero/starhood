@@ -268,6 +268,10 @@ export function fleetBearings(
 
 // Attach the pennant to Aurora, independently of the current follow target.
 // A short leader keeps the hull clear when the ship fills the screen.
+export function flagshipBadge(ship: Point, radius: number) {
+  return { x: ship.x + Math.min(radius * 0.65, 28) + 10, y: ship.y - Math.min(radius * 0.8, 41), w: 20, h: 26 };
+}
+
 export function flagshipMark(
   ctx: CanvasRenderingContext2D,
   ship: Point,
@@ -277,9 +281,10 @@ export function flagshipMark(
   const halfW = ctx.canvas.clientWidth / 2;
   const halfH = ctx.canvas.clientHeight / 2;
   if (Math.abs(ship.x) > halfW || Math.abs(ship.y) > halfH) return;
-  const dx = identify ? Math.min(115, halfW * 0.38) : Math.min(radius * 0.65, 28);
-  const dy = identify ? Math.min(126, halfH * 0.58) : Math.min(radius * 0.8, 41);
-  const width = identify ? 108 : 20;
+  const compact = flagshipBadge({ x: 0, y: 0 }, radius);
+  const dx = identify ? Math.min(115, halfW * 0.38) : compact.x - compact.w / 2;
+  const dy = identify ? Math.min(126, halfH * 0.58) : -compact.y;
+  const width = identify ? 108 : compact.w;
   const place = flagSlots(ctx);
   // Keep the two axes independent so reaching a corner only moves the
   // pennant along the edge that ran out of space.
