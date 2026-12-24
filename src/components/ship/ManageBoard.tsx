@@ -1,11 +1,11 @@
-import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { designFor, designs, facilitiesFor, facilityKey, stationOf } from '~/engine/facilities';
 import { stopName } from '~/engine/outposts/route';
 import type { ShipSession } from '~/engine/ship-session';
 import { AU_KM } from '~/lib/astro/constants';
 import { callSign, petrels, type Fleet, type Petrel } from '~/lib/flight/ship-dispatch';
-import { account } from '~/lib/flight/ship-economy';
+import { account, shiftMs } from '~/lib/flight/ship-economy';
 import { buyIssue, loadable, materialAt, partIssue, sellIssue } from '~/lib/flight/ship-estate';
 import { idle, podKg, suppliers, type TradeRoute } from '~/lib/flight/ship-freight';
 import {
@@ -71,14 +71,24 @@ import { Meter, statusNames, stretch, Swatch, type IndustryTab } from './Industr
 import { ManagePlot } from './ManagePlot';
 import './manage.css';
 
-export const manageTabs = ['Resources', 'Cargo jobs', 'Stations'] as const;
+export const manageTabs = ['Ledger', 'Resources', 'Cargo jobs', 'Stations'] as const;
 export type ManageTab = (typeof manageTabs)[number];
 export type ManageStart = { tab?: ManageTab; station?: string };
+// What the board has in hand, for the chart that draws it: the view it is
+// on, the station picked and the two ends of the posting on the table.
+export type ManagePick = { tab: ManageTab; station?: string; route?: { from?: string; to: string } };
 export type ManageDesk = {
   status: ReturnType<ShipSession['snapshot']>;
   fleet: Fleet;
   mining: Mining;
   start?: ManageStart;
+  // Docked in the deck beside the chart, not a dialog over it.
+  docked?: boolean;
+  // The deck's chart shows the stations of this world, so the board draws no plot of its own for them.
+  charted?: boolean;
+  onPick?: (pick: ManagePick) => void;
+  // Put the stations of this world on the deck's chart.
+  showChart?: () => void;
   // Why no craft can launch, and why no Petrel can.
   launchHold?: string;
   shuttleHold?: string;
@@ -899,11 +909,178 @@ function Stations(props: View & { station: string; pickStation: (key: string) =>
   );
 }
 
+// ── Ledger ──────────────────────────────────────────────────────────────
+const signed = (n: number) => (n < 0 ? '−' : '+') + cr(Math.abs(n));
+function Ledger(props: { desk: ManageDesk; now: number; turn: (tab: ManageTab, station?: string) => void }) {
+  const exchange = () => props.desk.fleet.exchange;
+  const industry = () => props.desk.status.industry;
+  const books = () => account(props.desk.fleet, props.desk.mining);
+  const held = createMemo(() =>
+    Object.entries(exchange().holdings)
+      .filter(([, holding]) => holding.share > 0)
+      .map(([key, holding]) => ({
+        key,
+        holding,
+        port: stationOf(key)!,
+        pays: dividendOf(key, holding),
+        value: Math.round((worthOf(key, holding) * holding.share) / 100),
+      }))
+      .sort((a, b) => b.pays - a.pays || b.value - a.value),
+  );
+  const estate = () => held().reduce((sum, row) => sum + row.value, 0);
+  const income = () => incomeOf(exchange().holdings);
+  const shiftMinutes = shiftMs / 60_000;
+  // Where the money came from and went, each against the largest of them.
+  const lines = createMemo(() => {
+    const { freight, ore, rewards, spent } = books();
+    const rows = [
+      { name: 'Freight carried', change: freight },
+      { name: 'Ore sold', change: ore },
+      { name: 'Contracts, jobs and dividends', change: rewards },
+      { name: 'Spent', change: -spent },
+    ];
+    const most = Math.max(1, ...rows.map((row) => Math.abs(row.change)));
+    return rows.map((row) => ({ ...row, part: Math.abs(row.change) / most }));
+  });
+  const work = createMemo(() => [
+    { name: 'Collection runs', count: industry().local.runs.length, tab: 'Resources' as const },
+    { name: 'Cargo jobs', count: props.desk.fleet.haulage.runs.length, tab: 'Cargo jobs' as const },
+    { name: 'Belt sorties', count: industry().sorties.length },
+    { name: 'Bays working', count: industry().bays.filter(Boolean).length },
+  ]);
+  return (
+    <>
+      <section class="mg-worth">
+        <small>Net worth</small>
+        <strong>{cr(books().balance + estate())}</strong>
+        <dl>
+          <div>
+            <dt>Account</dt>
+            <dd>{cr(books().balance)}</dd>
+          </div>
+          <div>
+            <dt>Stations</dt>
+            <dd>{cr(estate())}</dd>
+          </div>
+          <div>
+            <dt>Dividends</dt>
+            <dd>
+              {signed(income())} <em>every {shiftMinutes} min</em>
+            </dd>
+          </div>
+        </dl>
+      </section>
+      <section>
+        <h4>
+          The account <span>{cr(books().balance)}</span>
+        </h4>
+        <For each={lines()} keyed={false}>
+          {(row) => (
+            <div class="mg-flow" data-out={row().change < 0}>
+              <span>{row().name}</span>
+              <b>{row().change ? signed(row().change) : cr(0)}</b>
+              <i>
+                <u style={{ width: (100 * row().part).toFixed(1) + '%' }} />
+              </i>
+            </div>
+          )}
+        </For>
+      </section>
+      <section>
+        <h4>
+          Holdings <span>{held().length ? held().length + ' · ' + cr(income()) + ' a shift' : 'None yet'}</span>
+        </h4>
+        <Show
+          when={held().length}
+          fallback={
+            <>
+              <p>
+                A share of a station pays a dividend every shift, wherever Aurora is. {CONTROL}% gives you control of
+                it, and its yard gangs.
+              </p>
+              <button class="mg-link" onClick={() => props.turn('Stations')}>
+                <Glyph name="station" size={14} /> See the stations here
+              </button>
+            </>
+          }
+        >
+          <For each={held()} keyed={false}>
+            {(row) => (
+              <button
+                class="mg-holding"
+                data-control={inControl(row().holding)}
+                disabled={row().port.id !== props.desk.status.here}
+                title={
+                  row().port.id === props.desk.status.here
+                    ? 'Open ' + row().port.name
+                    : 'Aurora is not at ' + title(row().port.id)
+                }
+                onClick={() => props.turn('Stations', row().key)}
+              >
+                <span>
+                  <strong>{row().port.name}</strong>
+                  <small>
+                    {title(row().port.id)} · {inControl(row().holding) ? 'In control' : 'Partner'}
+                  </small>
+                </span>
+                <span class="mg-share">
+                  <i style={{ width: row().holding.share + '%' }} />
+                  <b style={{ left: CONTROL + '%' }} />
+                </span>
+                <em>{row().holding.share}%</em>
+                <b>{signed(row().pays)}</b>
+              </button>
+            )}
+          </For>
+        </Show>
+      </section>
+      <section>
+        <h4>At work</h4>
+        <div class="mg-work">
+          <For each={work()} keyed={false}>
+            {(row) => (
+              <button
+                disabled={!row().tab}
+                data-busy={row().count > 0}
+                onClick={() => row().tab && props.turn(row().tab!)}
+              >
+                <b>{row().count}</b>
+                <span>{row().name}</span>
+              </button>
+            )}
+          </For>
+        </div>
+        <button class="mg-link" onClick={() => props.desk.industry('Prospecting')}>
+          <Glyph name="industry" size={14} /> Open the industry board
+        </button>
+      </section>
+      <section>
+        <h4>
+          Day book <span>Last {Math.min(exchange().history.length, 8) || 'entries'}</span>
+        </h4>
+        <Show when={exchange().history.length} fallback={<p>Nothing has gone through the account yet.</p>}>
+          <ul class="mg-book">
+            <For each={exchange().history.slice(0, 8)} keyed={false}>
+              {(entry) => (
+                <li data-out={entry().change < 0}>
+                  <code>{entry().kind}</code>
+                  <span>{entry().text}</span>
+                  <b>{signed(entry().change)}</b>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+      </section>
+    </>
+  );
+}
+
 // ── The board ───────────────────────────────────────────────────────────
 export function ManageBoard(props: ManageDesk) {
-  let dialog!: HTMLDialogElement;
+  let dialog: HTMLDialogElement | undefined;
   let content!: HTMLDivElement;
-  const [tab, go] = createSignal<ManageTab>(() => props.start?.tab ?? 'Resources');
+  const [tab, go] = createSignal<ManageTab>(() => props.start?.tab ?? (props.docked ? 'Ledger' : 'Resources'));
   const [picked, pick] = createSignal<string | undefined>(() => props.start?.station);
   const [site, pickSite] = createSignal<string>();
   const [draft, setDraft] = createSignal<Draft>();
@@ -931,6 +1108,9 @@ export function ManageBoard(props: ManageDesk) {
     return open ? { from: open.terms.from, to: open.terms.to } : undefined;
   };
   const income = () => incomeOf(exchange().holdings);
+  // A dialog covers the chart and draws its own. Docked, the deck's chart
+  // has the stations. The sites are on no chart, so their view keeps the plot.
+  const plotted = () => !props.docked || (tab() !== 'Ledger' && (tab() === 'Resources' || !props.charted));
   const jobsOut = () => props.fleet.haulage.runs.length;
   const clock = () => ({
     held: props.status.paused,
@@ -942,24 +1122,35 @@ export function ManageBoard(props: ManageDesk) {
     content.scrollTop = 0;
   }
   onSettled(() => {
-    dialog.showModal();
+    dialog?.showModal();
     const tick = setInterval(() => setNow(Date.now()), 250);
     return () => {
       clearInterval(tick);
       clearTimeout(fade);
     };
   });
-  return (
-    <dialog
-      ref={(el) => (dialog = el)}
-      aria-labelledby="mg-title"
-      class="ib-board mg-board"
-      onClose={() => props.close()}
-    >
+  // The chart beside a docked board draws what the board has in hand.
+  createEffect(
+    () => ({
+      report: props.onPick,
+      tab: tab(),
+      station: here() && tab() === 'Stations' ? station() : undefined,
+      route: route(),
+    }),
+    ({ report, ...pick }) => {
+      report?.(pick);
+    },
+  );
+  function openStation(next: ManageTab, key?: string) {
+    if (key) pick(key);
+    turn(next);
+  }
+  const body = () => (
+    <>
       <header>
         <div>
           <small>{here() ? 'In orbit of ' + title(here()!) : 'Under way'}</small>
-          <h2 id="mg-title">Manage</h2>
+          <h2 id="mg-title">{props.docked ? 'Economy' : 'Manage'}</h2>
         </div>
         <div class="ib-gauges">
           <div>
@@ -976,7 +1167,7 @@ export function ManageBoard(props: ManageDesk) {
             {kg(stored(industry()))} <span>/ {kg(capacity(industry()))}</span>
           </div>
         </div>
-        <button aria-label="Close manage" onClick={() => dialog.close()}>
+        <button aria-label="Close manage" onClick={() => (dialog ? dialog.close() : props.close())}>
           <Glyph name="close" />
         </button>
       </header>
@@ -1013,6 +1204,9 @@ export function ManageBoard(props: ManageDesk) {
                   own goes on paying while you fly.
                 </p>
               </section>
+              <Show when={tab() === 'Ledger'}>
+                <Ledger desk={props} now={now()} turn={openStation} />
+              </Show>
               <Show when={tab() === 'Resources'}>
                 <CraftAway desk={props} />
                 <BeltFields desk={props} />
@@ -1028,25 +1222,40 @@ export function ManageBoard(props: ManageDesk) {
           }
         >
           {(world) => (
-            <div class="ib-prospect mg-view">
-              <ManagePlot
-                world={world()}
-                status={props.status}
-                fleet={props.fleet}
-                now={now()}
-                station={tab() === 'Stations' ? station() : undefined}
-                site={tab() === 'Resources' ? site() : undefined}
-                route={route()}
-                pickStation={(key) => {
-                  pick(key);
-                  if (tab() !== 'Stations') turn('Stations');
-                }}
-                pickSite={(id) => {
-                  if (tab() !== 'Resources') turn('Resources');
-                  pickSite(id);
-                }}
-              />
+            <div class="ib-prospect mg-view" data-view={tab()}>
+              <Show when={plotted()}>
+                <ManagePlot
+                  world={world()}
+                  status={props.status}
+                  fleet={props.fleet}
+                  now={now()}
+                  station={tab() === 'Stations' ? station() : undefined}
+                  site={tab() === 'Resources' ? site() : undefined}
+                  route={route()}
+                  pickStation={(key) => {
+                    pick(key);
+                    if (tab() !== 'Stations') turn('Stations');
+                  }}
+                  pickSite={(id) => {
+                    if (tab() !== 'Resources') turn('Resources');
+                    pickSite(id);
+                  }}
+                />
+              </Show>
+              <Show when={props.docked && !plotted() && tab() !== 'Ledger'}>
+                <p class="mg-charted">
+                  <Glyph name="orbit" size={14} /> The stations are on the chart. Pick one there, or below.
+                </p>
+              </Show>
+              <Show when={props.docked && !props.charted && props.showChart && tab() !== 'Ledger'}>
+                <button class="mg-link mg-tochart" onClick={() => props.showChart!()}>
+                  <Glyph name="orbit" size={14} /> Show {title(world())}'s stations on the chart
+                </button>
+              </Show>
               <div class="ib-side">
+                <Show when={tab() === 'Ledger'}>
+                  <Ledger desk={props} now={now()} turn={openStation} />
+                </Show>
                 <Show when={tab() === 'Resources'}>
                   <Resources desk={props} world={world()} now={now()} say={say} site={site()} pickSite={pickSite} />
                 </Show>
@@ -1072,16 +1281,37 @@ export function ManageBoard(props: ManageDesk) {
       <footer>
         <span role="status">
           {notice() ||
-            (tab() === 'Resources'
-              ? clock().held && industry().local.runs.length
-                ? 'Clock held. Craft wait until it runs.'
-                : 'Collection keeps the voyage clock. Run it fast and craft come home sooner.'
-              : tab() === 'Cargo jobs'
-                ? 'Cargo jobs keep the market clock. Give each its own craft and run several at once.'
-                : CONTROL +
-                  '% gives you control and the yard gangs. The last level of an upgrade needs sole ownership.')}
+            (tab() === 'Ledger'
+              ? 'Dividends are paid every shift, wherever Aurora is. Everything else is earned from an orbit.'
+              : tab() === 'Resources'
+                ? clock().held && industry().local.runs.length
+                  ? 'Clock held. Craft wait until it runs.'
+                  : 'Collection keeps the voyage clock. Run it fast and craft come home sooner.'
+                : tab() === 'Cargo jobs'
+                  ? 'Cargo jobs keep the market clock. Give each its own craft and run several at once.'
+                  : CONTROL +
+                    '% gives you control and the yard gangs. The last level of an upgrade needs sole ownership.')}
         </span>
       </footer>
-    </dialog>
+    </>
+  );
+  return (
+    <Show
+      when={props.docked}
+      fallback={
+        <dialog
+          ref={(el) => (dialog = el)}
+          aria-labelledby="mg-title"
+          class="ib-board mg-board"
+          onClose={() => props.close()}
+        >
+          {body()}
+        </dialog>
+      }
+    >
+      <section aria-labelledby="mg-title" class="am-board ib-board mg-board mg-dock">
+        {body()}
+      </section>
+    </Show>
   );
 }

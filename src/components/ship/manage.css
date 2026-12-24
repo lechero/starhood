@@ -93,6 +93,72 @@
 .mg-list strong {min-width:112px!important}
 .mg-held {padding:6px 0}
 
+/* The ledger: what she is worth, where it came from and what pays. */
+.mg-worth>strong {display:block;margin:2px 0 14px;font:580 34px/1.1 var(--font-mono);letter-spacing:-.03em;color:var(--mint)}
+.mg-worth dl {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;margin:0}
+.mg-worth dt {font:500 10.5px var(--font-mono);text-transform:uppercase;letter-spacing:.08em;color:var(--quiet)}
+.mg-worth dd {margin:3px 0 0;font:15px var(--font-mono);color:#ebf6ff;white-space:nowrap}
+.mg-worth dd em {display:block;margin-top:1px;font-size:10.5px;font-style:normal;color:var(--quiet)}
+.mg-flow {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding:7px 0;font-size:13px;color:#cfe3f6}
+.mg-flow b {font:13px var(--font-mono);color:var(--mint)}
+.mg-flow[data-out] b {color:var(--gold)}
+.mg-flow i {grid-column:1/-1;display:block;height:4px;border-radius:2px;background:#12283a;overflow:hidden}
+.mg-flow u {display:block;height:100%;border-radius:2px;background:var(--mint);text-decoration:none}
+.mg-flow[data-out] u {background:var(--gold)}
+.sd .ib-board .mg-holding {display:grid;grid-template-columns:minmax(0,1fr) 62px 38px auto;align-items:center;gap:10px;width:100%;margin-top:6px;padding:8px 11px;text-align:left}
+.sd .ib-board .mg-holding:disabled {opacity:1;cursor:default}
+.mg-holding strong {display:block;font-weight:580;color:#ebf6ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sd .ib-board .mg-holding small {font:11.5px/1.4 var(--font-mono);letter-spacing:0;text-transform:none}
+.mg-holding .mg-share {height:6px;margin:0}
+.mg-holding em {font:12.5px var(--font-mono);font-style:normal;color:var(--gold);text-align:right}
+.mg-holding[data-control] em {color:var(--mint)}
+.mg-holding>b {font:12.5px var(--font-mono);font-weight:500;color:var(--mint);white-space:nowrap}
+.mg-work {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sd .ib-board .mg-work button {flex-direction:column;gap:2px;min-height:58px;padding:8px 4px;text-align:center}
+.sd .ib-board .mg-work button:disabled {opacity:1;cursor:default}
+.mg-work b {font:580 19px var(--font-mono);color:var(--quiet)}
+.mg-work [data-busy] b {color:var(--mint)}
+.mg-work span {font-size:11.5px;line-height:1.25;color:var(--quiet)}
+.mg-book {list-style:none;margin:0;padding:0}
+.mg-book li {display:grid;grid-template-columns:70px minmax(0,1fr) auto;align-items:baseline;gap:10px;padding:7px 0;border-top:1px solid var(--edge);font-size:12.5px;color:#cfe3f6}
+.mg-book li:first-child {border-top:none}
+.mg-book code {font:500 10.5px var(--font-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--quiet)}
+.mg-book span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mg-book b {font:12.5px var(--font-mono);font-weight:500;color:var(--mint);white-space:nowrap}
+.mg-book [data-out] b {color:var(--gold)}
+
+/* Docked beside the chart. The board is one column wide, the deck keeps
+   the clock, and the chart behind it is the plot of the stations. */
+.sd[data-hud] > .ib-board.mg-dock {
+  --edge:#253c4e;--quiet:#a3b8cd;--mint:#77e9c2;--gold:#ffbf7c;--warn:#ff9e92;
+  font-size:13.5px;color-scheme:dark;
+}
+.mg-dock :is(header,nav,footer) {padding-inline:16px;background:none}
+.mg-dock header {flex-wrap:wrap;gap:10px 12px;padding-block:13px 11px;border-bottom:1px solid #a7d6ff24}
+.mg-dock header>div:first-child {flex:1;min-width:0}
+.mg-dock h2 {font-size:23px}
+.sd .mg-dock header>button {order:2;margin:0;border:none;background:none;color:#a9c4d8}
+.sd .mg-dock header>button:hover {color:#fff;background:#193248}
+.mg-dock .ib-gauges {order:3;flex-basis:100%;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;text-align:left;font-size:15px}
+.mg-dock .ib-gauges span {display:block;font-size:11px}
+.mg-dock nav {gap:14px;border-bottom-color:#a7d6ff24;overflow-x:auto;scrollbar-width:none}
+.sd .mg-dock nav>button {flex:none;padding:10px 2px 11px;font-size:13px;white-space:nowrap}
+.mg-dock .ib-clock {display:none}
+.mg-dock .ib-content {padding:12px 16px 16px}
+.mg-dock .mg-view {grid-template-columns:minmax(0,1fr);gap:12px}
+.mg-dock .ib-plot {position:static}
+.mg-dock .mg-chart {max-height:min(28dvh,250px)}
+.mg-dock .ib-plot figcaption {gap:4px 12px;margin-top:6px;font-size:10.5px}
+.mg-dock footer {min-height:40px;padding-block:8px;font-size:12px;border-top-color:#a7d6ff24;background:#06111e8f}
+.mg-dock .ib-side section {padding:14px}
+.mg-dock .mg-ground[data-picked]::before {left:-14px}
+.mg-dock .mg-worth>strong {font-size:29px}
+.mg-dock .mg-station-detail dl {grid-template-columns:repeat(2,auto)}
+.mg-charted {display:flex;align-items:center;gap:8px;margin:0!important;padding:8px 11px;border:1px dashed #3a566e;border-radius:8px;font-size:12px!important;color:#b9cfe2!important}
+.mg-charted svg {flex:none;color:var(--cyan)}
+.sd .ib-board .mg-tochart {margin:0;min-height:30px}
+.sd[data-hud] .am-chip.mg-chip {--ink:#77e9c2}
+
 @media (max-width:860px) {
   .mg-view {grid-template-columns:minmax(0,1fr)}
   .mg-chart {max-height:31dvh}

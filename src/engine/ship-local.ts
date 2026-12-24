@@ -40,6 +40,7 @@ import { beltSite } from '../lib/flight/ship-belt';
 import { berthTrail, bodyTrack, circularTrack, flightLegs, hostPath } from './ship-tracks';
 import type { Harbour } from './harbour';
 import { chartHarbour } from './harbour-chart';
+import { economyInks, holdingTag, lane, type EconomyInk } from './economy-chart';
 import { edgeArrow, edgeMarks, takeTurns, worldMarks } from './chart-outskirts';
 
 type Point = { x: number; y: number };
@@ -408,6 +409,8 @@ export function drawLocal(
       engaged?: boolean;
       // The worlds' working traffic, for the charts that show it.
       harbour?: Harbour;
+      // Whose the stations are and the cargo runs between them, for the Manage board.
+      economy?: EconomyInk;
     },
   overlays: Omit<MapHit, 'id'>[],
 ) {
@@ -1206,6 +1209,47 @@ export function drawLocal(
       if (mine && mine.slot === p.slot) arc(p, 14, '#' + mine.color.toString(16));
       if (selected) arc(p, 10, mint);
     }
+    // The books, over the stations they are kept for: a cargo run is a line
+    // round the world with the craft on it, a holding is a ring in its own
+    // ink, and the station on the board is ringed in white.
+    const economy = layers.economy;
+    if (economy) {
+      const basis: [Vec3, Vec3] = [ring.slots[0], ring.slots[2]];
+      const berthOf = (key?: string) =>
+        key
+          ? frame.facilities.find(({ port }) => facilityKey(port) === key)?.offset
+          : subtract(s.state.position, ring.position);
+      const way = (from?: string, to?: string) => {
+        const a = berthOf(from),
+          b = berthOf(to);
+        return a && b ? lane(a, b, basis) : undefined;
+      };
+      for (const haul of economy.hauls) {
+        if (haul.world !== id) continue;
+        const run = way(haul.from, haul.to);
+        if (!run) continue;
+        path(run.points, economyInks.lane + 'd9', 1.8, [3, 5]);
+        const at = project(run.at(haul.at));
+        if (!onChart(at, 6)) continue;
+        ctx.beginPath();
+        ctx.arc(at.x, at.y, 4, 0, TAU);
+        ctx.fillStyle = haul.loaded ? economyInks.lane : '#06111e';
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        arc(at, 4, economyInks.lane);
+      }
+      const posting = economy.route && way(economy.route.from, economy.route.to);
+      if (posting) path(posting.points, economyInks.pick + 'c0', 1.4, [5, 4]);
+      ctx.lineWidth = 1.6;
+      for (const p of ports) {
+        const key = facilityKey(p.port);
+        const tag = holdingTag(economy.holdings, key);
+        if (tag) arc(p, tag.control ? 12 : 11, tag.color + (tag.control ? 'e6' : 'b8'));
+        if (key === economy.station) arc(p, 16, economyInks.pick);
+        else if (key === economy.route?.to || key === economy.route?.from) arc(p, 15, economyInks.pick + '99');
+      }
+      ctx.lineWidth = 1;
+    }
     // Reserve room for the neighboring world's off-screen pointer, where the
     // rim will carry it, before a hull's name can take the place.
     if (neighbour && !neighbour.visible && !admiral) labels.push({ ...onRim(neighbour), w: 20, h: 20 });
@@ -1243,20 +1287,37 @@ export function drawLocal(
     for (const p of ports.sort((a, b) => Number(b.slot === active?.slot) - Number(a.slot === active?.slot))) {
       const name = p.port.name;
       const selected = p.slot === active?.slot;
-      if (selected && berth && s.local?.range === 0) continue;
-      if (selected || (!frame.overview && r > 80)) {
+      const key = facilityKey(p.port);
+      // With the books open, a holding is named with her share of it and
+      // what it pays, and so is the station on the board.
+      const share = economy && holdingTag(economy.holdings, key);
+      const inHand = !!economy && (key === economy.station || key === economy.route?.to || key === economy.route?.from);
+      const alongside = selected && berth && s.local?.range === 0;
+      if (alongside && !share && !inHand) continue;
+      if (selected || (!frame.overview && r > 80) || share || inHand) {
         const before = labels.length;
-        label(
-          p,
-          mine && mine.slot === p.slot
-            ? name + ' · ' + mine.ore
-            : selected || p.slot === null || p.slot >= 8
-              ? name
-              : name.split(' ').at(-1)!,
-          selected ? mint : '#c8ddf5',
-          selected ? 13 : 10,
-        );
-        if (labels.length > before) hits.push({ id: facilityKey(p.port), ...labels.at(-1)! });
+        // The station she lies at is under her own mark, so its name stands
+        // clear of that, and steps out until it finds room.
+        const gaps = alongside
+          ? [0, 14, 28].map((step) => size * 0.68 + 7 + step)
+          : [selected ? 13 : share || inHand ? 15 : 10];
+        for (const gap of gaps)
+          if (labels.length === before)
+            label(
+              p,
+              mine && mine.slot === p.slot
+                ? name + ' · ' + mine.ore
+                : selected || share || inHand || p.slot === null || p.slot >= 8
+                  ? name
+                  : name.split(' ').at(-1)!,
+              inHand ? '#ffffff' : selected ? mint : '#c8ddf5',
+              gap,
+              economy ? key : undefined,
+              share || undefined,
+              // Her own station is named even where it crosses the world's disc.
+              !!share || inHand,
+            );
+        if (labels.length > before) hits.push({ id: key, ...labels.at(-1)! });
       }
     }
     ctx.restore();

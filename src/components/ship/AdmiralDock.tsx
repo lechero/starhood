@@ -2,14 +2,18 @@ import { For, Show } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import type { CommandSection } from './VesselCommand';
 
-export type AdmiralSheet = CommandSection | 'course' | 'view' | 'operations';
+// The two boards are docked in the view beside the chart. The other sheets
+// lie over a corner of it.
+export type AdmiralBoard = 'threats' | 'economy';
+export type AdmiralSheet = CommandSection | AdmiralBoard | 'course' | 'view' | 'operations';
 
 const tools = [
   ['fleet', 'fleet', 'Fleet'],
   ['helm', 'compass', 'Bridge'],
   ['course', 'route', 'Course'],
   ['transit', 'orbit', 'Transit'],
-  ['manage', 'station', 'Manage'],
+  ['threats', 'shield', 'Threats'],
+  ['economy', 'trends', 'Economy'],
   ['view', 'cube', 'View'],
   ['operations', 'apps', 'Operations'],
 ] as const;
@@ -22,9 +26,11 @@ export function AdmiralDock(props: {
   activity: boolean;
   preview: boolean;
   transit?: () => void;
-  // Opens the board for the world she circles, or a field close by.
-  manage?: () => void;
+  // Opens the books: the ledger, and the sites, cargo and stations of the world she circles.
+  economy: () => void;
   working: boolean;
+  // What the threat board reads, as the colour of its lamp, and whether it calls for attention.
+  threat: { ink: string; alarm: boolean };
   // Signals nobody has read: how many count, and whether the log holds
   // anything new at all. A track won or lost is logged without a count.
   signals: number;
@@ -52,18 +58,15 @@ export function AdmiralDock(props: {
             data-live={
               (key === 'operations' && (props.orders || props.activity)) ||
               (key === 'course' && props.preview) ||
-              (key === 'manage' && props.working)
+              (key === 'economy' && props.working)
             }
-            hidden={
-              (key === 'course' && props.observing) ||
-              (key === 'transit' && !props.transit) ||
-              (key === 'manage' && !props.manage)
-            }
-            aria-haspopup={key === 'manage' ? 'dialog' : undefined}
-            aria-expanded={key === 'transit' || key === 'manage' ? undefined : selected() === key ? 'true' : 'false'}
+            data-alarm={key === 'threats' && props.threat.alarm}
+            hidden={(key === 'course' && props.observing) || (key === 'transit' && !props.transit)}
+            aria-keyshortcuts={key === 'threats' ? 'B' : key === 'economy' ? 'E' : undefined}
+            aria-expanded={key === 'transit' ? undefined : selected() === key ? 'true' : 'false'}
             onClick={() => {
               if (key === 'transit') props.transit?.();
-              else if (key === 'manage') props.manage?.();
+              else if (key === 'economy' && selected() !== key) props.economy();
               else props.change(selected() === key ? undefined : key);
             }}
           >
@@ -73,6 +76,9 @@ export function AdmiralDock(props: {
               <em data-quiet={!props.signals} title="Signals you have not read">
                 {props.signals || ''}
               </em>
+            </Show>
+            <Show when={key === 'threats'}>
+              <u style={{ '--ink': props.threat.ink }} />
             </Show>
           </button>
         )}

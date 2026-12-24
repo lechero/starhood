@@ -7,11 +7,11 @@ import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
 import { AdmiralOrbit } from '~/engine/admiral-orbit';
 import { localField } from '~/engine/battle-field';
 import { ADMIRAL_FORMATION, chartCloseup, type SmartFit } from '~/engine/admiral-zoom';
-import { AdmiralDock, type AdmiralSheet } from './AdmiralDock';
+import { AdmiralDock, type AdmiralBoard, type AdmiralSheet } from './AdmiralDock';
 import { AdmiralRuler } from './AdmiralRuler';
 import { ShipCard } from './ShipCard';
 import { away, onDeck, podKg, durationOf, type Freight, type TradeRoute } from '~/lib/flight/ship-freight';
-import type { HaulOrder } from '~/lib/flight/ship-hauls';
+import { haulFix, worldOf, type HaulOrder } from '~/lib/flight/ship-hauls';
 import {
   callSign,
   emptyFleet,
@@ -26,12 +26,15 @@ import { account, shieldRate, signContract, type Contract } from '~/lib/flight/s
 import { purchase, type Asset, type Purchase } from '~/lib/flight/ship-upgrades';
 import { TradeExchange } from './TradeExchange';
 import { IndustryBoard, type IndustryTab } from './IndustryBoard';
-import { ManageBoard, type ManageStart } from './ManageBoard';
+import { ManageBoard, type ManagePick, type ManageStart } from './ManageBoard';
+import { ThreatBoard, ThreatChip } from './ThreatBoard';
+import { threatPicture, threatShip, type ThreatPicture } from '~/engine/threat-picture';
+import type { EconomyInk } from '~/engine/economy-chart';
+import { conditions, type ThreatGroup } from '~/lib/vessel/threat';
+import { incomeOf } from '~/lib/flight/ship-holdings';
 import {
   battleKit,
-  beltFields,
   fieldOf,
-  fieldPosition,
   holdOre,
   prospectPicture,
   ready,
@@ -48,7 +51,7 @@ import { StationInspector } from './StationInspector';
 import { shiftViews, type ShiftView } from '~/engine/mining-shift';
 import { assignedDock } from '~/engine/docking';
 import { berthNames, enclosed, type Berth } from '~/lib/flight/ship-docking';
-import { facilityKey, facilitiesFor } from '~/engine/facilities';
+import { facilityKey, facilitiesFor, stationOf } from '~/engine/facilities';
 import { localHost } from '~/engine/ship-local';
 import { fleetObserver } from '~/engine/fleet-observer';
 import { harbour } from '~/engine/harbour';
@@ -762,10 +765,24 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   // count, and whether there is anything new at all.
   const [unreadSignals, setUnreadSignals] = createSignal({ count: 0, any: false });
   const hasDock = () => props.admiral && !fallback() && !engaged() && !consoleClock();
+  // A board is docked beside the chart and stays while the chart is worked.
+  const deckBoard = (): AdmiralBoard | undefined => {
+    const current = sheet();
+    return hasDock() && (current === 'threats' || current === 'economy') ? current : undefined;
+  };
   const commandSection = () => {
     const current = sheet();
-    return current === 'view' || current === 'operations' || current === 'course' ? undefined : current;
+    return current === 'view' ||
+      current === 'operations' ||
+      current === 'course' ||
+      current === 'threats' ||
+      current === 'economy'
+      ? undefined
+      : current;
   };
+  // Every armed party that is no friend of hers, by how soon it could arrive.
+  const [threats, setThreats] = createSignal<ThreatPicture>();
+  let threatsDue = 0;
   function changeSheet(next?: AdmiralSheet) {
     setOpen(false);
     setPanel(false);
@@ -845,23 +862,95 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   // Sites, local cargo jobs and stations of the world she circles.
   const [manageOpen, setManageOpen] = createSignal<ManageStart>();
+  // The same board docked beside the chart: where it opens, and what it has
+  // in hand for the chart to draw.
+  const [manageStart, setManageStart] = createSignal<ManageStart>({});
+  const [managePick, setManagePick] = createSignal<ManagePick>();
+  // The books on the chart without the board: a switch among the overlays.
+  const [economyPinned, setEconomyPinned] = createSignal(false);
+  const economyInk = () => hasDock() && (deckBoard() === 'economy' || economyPinned());
+  // The chart shows the stations of the world she circles.
+  const economyCharted = () =>
+    !!snapshot()?.here && navigating() && !routeLens() && localHost(s(), host()) === s().here;
+  function chartEconomy() {
+    if (!s().here || economyCharted()) return;
+    setHost('');
+    setNavigationInk(true);
+    const orbit = scale()?.admiral?.fits.find((fit) => fit.name === 'Orbit');
+    if (orbit) frameView(orbit);
+    else showOrbits();
+  }
   function openManage(start: ManageStart = {}) {
     setPanel(false);
     setMineOpen(false);
+    if (hasDock()) {
+      setManageStart(start);
+      changeSheet('economy');
+      // The board is read against the stations, so bring them into view.
+      // A hull being followed keeps the chart: the link on the board turns it.
+      if (!followingShip()) chartEconomy();
+      else setNavigationInk(true);
+      return;
+    }
     setSheet(undefined);
     setManageOpen(start);
     wake();
   }
-  // Under way there is no orbit to work from, but a belt field may be close.
-  const nearField = createMemo(() => {
-    const voyage = snapshot()?.voyage;
-    if (!props.admiral || !voyage) return false;
-    const [x, y, z] = voyage.position;
-    return beltFields(voyage.epoch).some((field) => {
-      const [a, b, c] = fieldPosition(field, voyage.epoch, voyage.elapsed);
-      return Math.hypot(a - x, b - y, c - z) < AU_KM / 4;
-    });
-  });
+  function toggleBoard(next: AdmiralBoard) {
+    if (deckBoard() === next) return changeSheet();
+    if (next === 'economy') return openManage();
+    changeSheet(next);
+  }
+  function showThreat(group: ThreatGroup) {
+    if (group.engaged) return toggleBattle();
+    if (!group.world) return;
+    letGo();
+    // The chart is drawn round a hull. One of the formation's own gives it
+    // a place to stand at her world. Raiders show only on the system chart
+    // until a ship of the fleet is there to see them.
+    const ships = orbitalFleet(group.world, s());
+    const status = observer()?.status ?? s();
+    const ring = status.orbitFor(group.world);
+    const there = norm(subtract(status.state.position, ring.position)) <= 2 * ring.radius;
+    if (!there && !ships.length) return systemWatch();
+    if (!there) followFleet(ships.find((ship) => ship.hull !== 'vigil') ?? ships[0]);
+    setHost(group.world);
+    setNavigationInk(true);
+    setTacticalInk(true);
+    const orbit = scale()?.admiral?.fits.find((fit) => fit.name === 'Orbit');
+    if (orbit) frameView(orbit);
+    else showOrbits();
+  }
+  function systemWatch() {
+    letGo();
+    // The picture is Aurora's own: ranges and reach are read from her.
+    if (followingShip()) flagship(false);
+    setNavigationInk(true);
+    const sol = scale()?.admiral?.fits.find((fit) => fit.name === 'Sol');
+    if (sol) frameView(sol);
+    else camera('solar');
+  }
+  // What the chart inks for the books: her holdings, and the cargo runs out.
+  const economyPicture = (): EconomyInk | undefined => {
+    if (!economyInk()) return;
+    const now = Date.now();
+    const pick = deckBoard() === 'economy' ? managePick() : undefined;
+    return {
+      holdings: traffic().exchange.holdings,
+      hauls: traffic().haulage.runs.map((run) => {
+        const fix = haulFix(run, now);
+        return {
+          world: worldOf(run.id),
+          from: run.terms.from,
+          to: run.terms.to,
+          at: fix.at,
+          loaded: fix.phase === 'Carrying',
+        };
+      }),
+      station: pick?.station,
+      route: pick?.route,
+    };
+  };
   const localWork = () => s().industry.local.runs.length + traffic().haulage.runs.length;
   function industryOrder(run: () => boolean) {
     settle();
@@ -1304,6 +1393,24 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     }
     setSnapshot(current);
     updated = false;
+    if (props.admiral && Date.now() >= threatsDue) {
+      threatsDue = Date.now() + 400;
+      const game = encounter.game();
+      const zone = encounters[watchAt(Math.hypot(...current.state.position) / AU_KM).zone];
+      setThreats(
+        threatPicture(
+          current,
+          game && game.fighting && !game.result
+            ? {
+                ...zone,
+                flag: game.flag,
+                units: game.units,
+                source: (unit) => game.tracks.of(unit)?.source,
+              }
+            : undefined,
+        ),
+      );
+    }
   }
   function wake() {
     if (!request && !dead) request = requestAnimationFrame(tick);
@@ -1782,6 +1889,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           current.voyage.position,
         ),
         security: true,
+        economy: economyPicture(),
       });
     // After the frame is drawn, so the camera this asks for is the one the
     // next frame is given.
@@ -1794,6 +1902,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       encounter.running() ||
       chart?.moving ||
       moving ||
+      // A cargo run inked on the chart moves on the market's clock.
+      (economyInk() && traffic().haulage.runs.length > 0) ||
       current.previewPlaying ||
       !current.paused
     )
@@ -1899,6 +2009,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   function pickContact(id: string, close = !props.admiral) {
     if (!id.startsWith('fleet/')) letGo();
     if (!id) return;
+    // With the books open, a station of her world picked on the chart is the
+    // one the board turns to. It plots no course and opens no inspector.
+    if (deckBoard() === 'economy' && id.startsWith('station/') && stationOf(id)?.id === s().here) {
+      setManageStart({ tab: 'Stations', station: id });
+      return wake();
+    }
     const field = fieldOf(id);
     if (field !== undefined) return openIndustry('Prospecting', field);
     if (id === 'flagship' || (!props.admiral && id === 'aurora' && observer())) return flagship(close);
@@ -2398,6 +2514,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         if (!event.repeat && (event.code === 'KeyN' || event.code === 'KeyT')) {
           event.preventDefault();
           toggleOverlay(event.code === 'KeyN' ? 'navigation' : 'tactical');
+          return;
+        }
+        if (!event.repeat && hasDock() && !focused() && (event.code === 'KeyB' || event.code === 'KeyE')) {
+          event.preventDefault();
+          toggleBoard(event.code === 'KeyB' ? 'threats' : 'economy');
           return;
         }
       }
@@ -2956,6 +3077,27 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         </span>{' '}
         <i />
       </button>
+      <Show when={hasDock()}>
+        <button
+          class="ink-switch am-economy-ink"
+          role="switch"
+          aria-label="Economy overlay"
+          aria-checked={economyInk() ? 'true' : 'false'}
+          disabled={deckBoard() === 'economy'}
+          title={
+            deckBoard() === 'economy'
+              ? 'The Economy board keeps its ink on the chart'
+              : 'Station holdings and cargo runs on the orbital chart'
+          }
+          onClick={() => {
+            setEconomyPinned(!economyPinned());
+            if (economyPinned()) setNavigationInk(true);
+            wake();
+          }}
+        >
+          <Glyph name="trends" size={15} /> Economy <i />
+        </button>
+      </Show>
     </>
   );
   const deckButtons = () => (
@@ -3085,6 +3227,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       data-hud={hasDock()}
       data-transit={inTransit()}
       data-sheet={hasDock() ? sheet() : undefined}
+      data-board={deckBoard()}
+      data-economy={economyInk()}
       data-submenu={hasDock() ? panel() || undefined : undefined}
       data-observing={!!observer()}
       data-battle={engaged()}
@@ -3094,7 +3238,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       onPointerDown={(event) => {
         if (props.admiral && event.target.closest('.ink-switch')) return;
         // Keep the chart stationary when aiming or giving an order from the bridge.
-        if (hasDock() && event.target === canvas && sheet() && !commandSection() && event.button === 0) {
+        if (
+          hasDock() &&
+          event.target === canvas &&
+          sheet() &&
+          !commandSection() &&
+          !deckBoard() &&
+          event.button === 0
+        ) {
           changeSheet();
         }
         if (encounter.drawer() && !event.target.closest('.vb-drawer,.vb-list,.vb-target,.vb-plot'))
@@ -3805,8 +3956,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <Show when={hasDock() && !focused()}>
             <AdmiralDock
               transit={canTransit() && !docked() ? enterTransit : undefined}
-              manage={s().here || nearField() ? () => openManage() : undefined}
+              economy={() => openManage()}
               working={localWork() > 0}
+              threat={{
+                ink: conditions[threats()?.condition ?? 'clear'].ink,
+                alarm: (threats()?.condition ?? 'clear') !== 'clear',
+              }}
               sheet={sheet()}
               change={changeSheet}
               observing={!!observer()}
@@ -3817,6 +3972,87 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               preview={preview()}
               signals={unreadSignals().count}
               logged={unreadSignals().any}
+            />
+            <Show when={threats()}>
+              {(picture) => (
+                <div class="am-strip" role="group" aria-label="Boards">
+                  <ThreatChip
+                    board={picture()}
+                    open={deckBoard() === 'threats'}
+                    toggle={() => toggleBoard('threats')}
+                  />
+                  <button
+                    class="am-chip mg-chip"
+                    aria-pressed={deckBoard() === 'economy' ? 'true' : 'false'}
+                    aria-keyshortcuts="E"
+                    title="Economy · the ledger, sites, cargo jobs and stations · E to toggle"
+                    onClick={() => toggleBoard('economy')}
+                  >
+                    <Glyph name="trends" size={18} />
+                    <span>
+                      <small>Economy</small>
+                      <b>{cr(account(traffic(), session.mining).balance)}</b>
+                    </span>
+                    <span class="am-chip-more">
+                      <small>A shift</small>
+                      <b>+{cr(incomeOf(traffic().exchange.holdings))}</b>
+                    </span>
+                  </button>
+                </div>
+              )}
+            </Show>
+          </Show>
+          <Show when={deckBoard() === 'threats' && !focused() && threats()}>
+            {(picture) => (
+              <ThreatBoard
+                board={picture()}
+                watch={watch()}
+                show={showThreat}
+                follow={(id) => {
+                  const ship = threatShip(id);
+                  if (ship) followFleet(ship);
+                }}
+                system={systemWatch}
+                battle={{
+                  title: encounters[watch()?.zone ?? 'core'].title,
+                  on: encounter.inBattle(),
+                  hold: s().state.impact ? 'Aurora is lost.' : undefined,
+                  run: toggleBattle,
+                }}
+                close={() => changeSheet()}
+              />
+            )}
+          </Show>
+          <Show when={deckBoard() === 'economy' && !focused()}>
+            <ManageBoard
+              docked
+              charted={economyCharted()}
+              onPick={(pick) => {
+                // The chart is drawn on demand, and this changes what it inks.
+                setManagePick(pick);
+                wake();
+              }}
+              showChart={chartEconomy}
+              status={s()}
+              fleet={traffic()}
+              mining={session.mining}
+              start={manageStart()}
+              launchHold={check(grid(), ['cargo'])?.reason}
+              shuttleHold={shuttleHold()}
+              collect={collect}
+              keep={(run, on) => industryOrder(() => session.keepCollecting(run, on))}
+              haul={sendCargo}
+              drop={(id) => estateOrder(() => session.dropCargo(id))}
+              trade={(station, points) => estateOrder(() => session.tradeShare(station, points))}
+              build={(station, part) => estateOrder(() => session.buildStation(station, part))}
+              load={(station) => estateOrder(() => session.loadStation(station))}
+              send={(id, route) => sendShuttle(route, id)}
+              rig={() => setMineOpen(true)}
+              jobs={() => showJobs()}
+              industry={(tab, field) => openIndustry(tab, field)}
+              setRate={setRate}
+              toggleClock={toggleOrbit}
+              close={() => changeSheet()}
             />
           </Show>
         </Show>
