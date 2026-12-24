@@ -59,7 +59,7 @@ export function AdmiralDock(props: {
               (key === 'transit' && !props.transit) ||
               (key === 'manage' && !props.manage)
             }
-            aria-haspopup={key === 'manage' ? 'dialog' : undefined}
+            title={key === 'manage' ? 'Manage local resources and craft' : undefined}
             aria-expanded={key === 'transit' || key === 'manage' ? undefined : selected() === key ? 'true' : 'false'}
             onClick={() => {
               if (key === 'transit') props.transit?.();

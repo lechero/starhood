@@ -15,6 +15,8 @@ export type ChartFocus = {
   /** Her own name on the books, when she is not the leader of her class. */
   unit?: string;
   radius?: number;
+  /** Clear half-width and half-height inside the resource and threat labels. */
+  workArea?: Point;
   hullSize?: number;
   fade?: ChartFade;
 };

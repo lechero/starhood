@@ -26,6 +26,8 @@ import { account, shieldRate, signContract, type Contract } from '~/lib/flight/s
 import { purchase, type Asset, type Purchase } from '~/lib/flight/ship-upgrades';
 import { TradeExchange } from './TradeExchange';
 import { IndustryBoard, type IndustryTab } from './IndustryBoard';
+import { operationsLayer, type SpaceMode } from '~/engine/space-operations';
+import { SpaceOperations, type SpaceTab } from './SpaceOperations';
 import { AdmiralOperations, type OperationsPage } from './AdmiralOperations';
 import { ManageBoard, type ManageStart } from './ManageBoard';
 import {
@@ -780,6 +782,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   let tracker: OrbitInput | undefined;
   const [detailsOpen, setDetailsOpen] = createSignal(false);
   const [sheet, setSheet] = createSignal<AdmiralSheet>();
+  const [spaceMap, setSpaceMap] = createSignal<{
+    tab: SpaceTab;
+    mode: SpaceMode;
+    resources?: string;
+    threats?: string;
+  }>();
   const [opsPage, setOpsPage] = createSignal<OperationsPage>('Actions');
   // Signals in the fleet's log that nobody has read, for the dock: how many
   // count, and whether there is anything new at all.
@@ -1117,6 +1125,65 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   function setHost(id: string) {
     pinnedAt = id ? (snapshot()?.reference ?? '') : '';
     pinHost(id);
+  }
+  // Field controls share the existing camera and clock. Leave the course
+  // and its destination alone while inspecting an orbit.
+  const canMap = () =>
+    hasDock() && !!scale()?.admiral && !observer() && !escort() && !preview() && !focused() &&
+    !inTransit() && !surface() && !cinematic() && !showOrders() && !inside() && !departure();
+  const spaceLayer = createMemo(() => {
+    const map = spaceMap();
+    if (!map || !canMap()) return;
+    return operationsLayer(s(), map.mode, map[map.mode]);
+  });
+  let beforeMap: { position: number; host: string; route?: CourseTarget; opener: Element | null } | undefined;
+  function showMap(tab: SpaceTab) {
+    const ruler = scale()?.admiral;
+    if (!canMap() || !ruler) return;
+    const map = spaceMap();
+    // Fabrication works over either chart. Keep the point of interest
+    // selected while the order is placed and when changing maps.
+    const mode = tab === 'build' && map ? map.mode : tab === 'resources' && s().here ? 'resources' : 'threats';
+    const fit = ruler.fits.find((f) => f.name === (mode === 'resources' ? 'Orbit' : 'Sol'));
+    if (!fit) return;
+    if (!map) {
+      beforeMap = { position: ruler.position, host: host(), route: vesselTarget(), opener: document.activeElement };
+      changeSheet();
+      setDynamics(false);
+      letGo();
+      canvas.focus({ preventScroll: true });
+    }
+    if (map?.mode !== mode) {
+      setHost(mode === 'resources' ? s().here! : '');
+      frameView(fit);
+    }
+    setSpaceMap({ ...map, mode, tab });
+    wake();
+  }
+  function closeMap(restore = true) {
+    setSpaceMap(undefined);
+    const previous = beforeMap;
+    beforeMap = undefined;
+    if (previous && restore) {
+      setHost(previous.host);
+      if (previous.route && canFrameRoute()) {
+        camera('navigation');
+        focusRoute(previous.route);
+      } else view?.zoomStop(previous.position, false);
+      const opener = previous.opener;
+      if (opener instanceof HTMLElement) queueMicrotask(() => opener.focus({ preventScroll: true }));
+    }
+    wake();
+  }
+  function threatReport() {
+    if (spaceMap()) closeMap();
+    changeSheet('operations');
+    setOpsPage('Threats');
+  }
+  function selectPin(id: string) {
+    const map = spaceMap();
+    if (map) setSpaceMap({ ...map, [map.mode]: id, tab: map.mode });
+    wake();
   }
   const centerLabel = () => {
     if (panning()) return 'Resume following ' + followedContact();
@@ -1768,6 +1835,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       active !== 'speed' &&
       !battleMap() &&
       view?.render(current, facility() && interiorFrame ? frameSeconds : dt, active === 'course' ? 'ship' : active, {
+        operations: spaceLayer(),
         course: chart?.frame,
         battle: engagement,
         orbitTrack: currentOrbit(),
@@ -1931,6 +1999,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     wake();
   }
   function pickContact(id: string, close = !props.admiral) {
+    if (id.startsWith('ops/')) {
+      if (spaceLayer()) selectPin(id.slice(4));
+      return;
+    }
+    if (spaceLayer()) return;
     if (!id.startsWith('fleet/')) letGo();
     if (!id) return;
     const field = fieldOf(id);
@@ -2399,6 +2472,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         strike()
       )
         return;
+      if (spaceLayer()) {
+        if (event.code === 'Escape') closeMap();
+        return;
+      }
       if (hasDock() && event.code === 'Escape' && (open() || sheet() || panel())) {
         if (open()) setOpen(false);
         else if (panel()) setPanel(false);
@@ -3118,6 +3195,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       data-admiral={!!props.admiral}
       data-hud={hasDock()}
       data-transit={inTransit()}
+      data-space-layer={spaceLayer()?.mode}
       data-sheet={hasDock() ? sheet() : undefined}
       data-submenu={hasDock() ? panel() || undefined : undefined}
       data-observing={!!observer()}
@@ -3576,7 +3654,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         tabindex={inactiveCanvas() ? -1 : 0}
         aria-hidden={inactiveCanvas() ? 'true' : undefined}
         aria-label={
-          props.admiral && !surface()
+          spaceLayer()
+            ? 'Drag to rotate. Select a marker or use the space operations controls.'
+            : props.admiral && !surface()
             ? (panning() ? 'Free camera. Press F to follow ' : 'Following ') +
               followedContact() +
               (topMap()
@@ -3829,14 +3909,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             admiral={props.admiral}
             section={commandSection()}
             onSection={hasDock() ? changeSheet : undefined}
-            onWatch={
-              hasDock()
-                ? () => {
-                    changeSheet('operations');
-                    setOpsPage('Threats');
-                  }
-                : undefined
-            }
+            onWatch={hasDock() ? () => (canMap() ? showMap('threats') : threatReport()) : undefined}
             onSignals={(count, any) => setUnreadSignals({ count, any })}
           />
           <Show when={hasDock() && !focused() && !sheet() && !panel() && !preview() && picked()}>
@@ -3854,7 +3927,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <Show when={hasDock() && !focused()}>
             <AdmiralDock
               transit={canTransit() && !docked() ? enterTransit : undefined}
-              manage={s().here || nearField() ? () => openManage() : undefined}
+              manage={
+                s().here || nearField()
+                  ? () => (canMap() && s().here ? showMap('resources') : openManage())
+                  : undefined
+              }
               working={localWork() > 0}
               sheet={sheet()}
               change={changeSheet}
@@ -4060,11 +4137,46 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             <Glyph name={focused() ? 'collapse' : 'expand'} size={17} />
           </button>
         </div>
+        <Show when={spaceLayer()}>
+          {(layer) => (
+            <SpaceOperations
+              layer={layer()}
+              tab={spaceMap()!.tab}
+              status={s()}
+              watch={watch()!}
+              switchTo={showMap}
+              pick={selectPin}
+              close={() => closeMap()}
+              manage={() => {
+                const build = spaceMap()?.tab === 'build';
+                const site = layer().mode === 'resources' ? layer().current?.id : undefined;
+                closeMap();
+                if (build) openIndustry('Fabrication');
+                else openManage({ tab: 'Resources', site });
+              }}
+              report={threatReport}
+              track={(ship) => {
+                closeMap(false);
+                followFleet(ship);
+                const orbit = scale()?.admiral?.fits.find((f) => f.name === 'Orbit');
+                if (orbit) frameView(orbit);
+              }}
+              launchHold={check(grid(), ['cargo'])?.reason}
+              bayHold={check(grid(), ['fab'])?.reason}
+              collect={collect}
+              repeat={(run) =>
+                industryOrder(() => session.keepCollecting(session.industry.local.runs.indexOf(run), !run.repeat))
+              }
+              build={orderJob}
+            />
+          )}
+        </Show>
         <Show when={hasDock() && sheet() === 'operations'}>
           <section class="am-ops" aria-label="Operations">
             <AdmiralOperations
               page={opsPage()}
               choose={setOpsPage}
+              map={canMap() ? showMap : undefined}
               close={() => changeSheet()}
               status={s()}
               watch={watch()!}

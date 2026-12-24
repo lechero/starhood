@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web';
 import { For, Show, createMemo } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { legWatch, musterLine, resourceReport } from '~/engine/admiral-operations';
+import { legWatch, musterLine, resourceReport, riskNames } from '~/engine/admiral-operations';
 import { harbour } from '~/engine/harbour';
 import type { ShipSession } from '~/engine/ship-session';
 import { AU_KM } from '~/lib/astro/constants';
@@ -16,7 +16,6 @@ const pages = ['Actions', 'Resources', 'Threats'] as const;
 export type OperationsPage = (typeof pages)[number];
 const kg = (value: number) => Math.round(value).toLocaleString('en-US') + ' kg';
 const percent = (fuel: number) => Math.round((fuel / TANK_CAPACITY) * 100) + '%';
-const risk = ['Secure', 'Caution', 'High', 'Hostile'];
 const color = [zones.core.ink, zones.frontier.ink, zones.reaches.ink, zones.deep.ink];
 
 export function AdmiralOperations(props: {
@@ -27,6 +26,7 @@ export function AdmiralOperations(props: {
   watch: Watch;
   refuel?: () => void;
   manage: () => void;
+  map?: (mode: 'resources' | 'threats') => void;
   industry: (tab: IndustryTab) => void;
   route?: () => void;
   battle: () => void;
@@ -76,7 +76,7 @@ export function AdmiralOperations(props: {
                   ? 'Aurora'
                   : key === 'Resources'
                     ? percent(props.status.liveFuel) + ' fuel'
-                    : risk[severity()]}
+                    : riskNames[severity()]}
               </small>
             </button>
           )}
@@ -141,7 +141,9 @@ export function AdmiralOperations(props: {
             </span>
           </div>
           <div class="am-links">
-            <button onClick={() => props.manage()}>Gather</button>
+            <button onClick={() => props.map && props.status.here ? props.map('resources') : props.manage()}>
+              {props.map && props.status.here ? 'Map sites' : 'Gather'}
+            </button>
             <button onClick={() => props.industry('Stores')}>Stores</button>
             <button onClick={() => props.industry('Fabrication')}>Fabricate</button>
             <Show when={props.refuel}>
@@ -188,6 +190,9 @@ export function AdmiralOperations(props: {
             <span>{kit().Torpedoes} torpedoes</span>
           </div>
           <div class="am-links">
+            <Show when={props.map}>
+              <button onClick={() => props.map?.('threats')}>Threat map</button>
+            </Show>
             <Show when={props.route}>
               <button onClick={() => props.route?.()}>
                 <Glyph name="route" size={15} />

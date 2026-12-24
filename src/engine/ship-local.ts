@@ -150,7 +150,16 @@ export function localFrame(
     // Fit the whole ring once. A close-up magnifies that chart about the
     // ship, so the rim keeps its place and reads the range from her.
     const fix = orbitProjection(radius, Math.max(reach, scale.stations), scale.system, angle, polar)(offset);
-    radius = follow.radius ?? orbitRadius(width, height, radius, fix, 0.84);
+    // A site map frames the globe and Aurora. The wider fleet formation
+    // can lie outside the labels, but the host must clear them at every tilt.
+    if (follow.workArea) {
+      const extent = ring.host.radiusKm / reach + 0.09;
+      radius = Math.min(
+        radius * 1.55,
+        follow.workArea.x / (Math.abs(fix.x) / radius + extent),
+        follow.workArea.y / (Math.abs(fix.y) / radius + extent),
+      );
+    } else radius = follow.radius ?? orbitRadius(width, height, radius, fix, 0.84);
   }
   // Closing on the ring opens room between the hulls. Let them grow into it,
   // as far as the nearest named close-up. Closer than that is open space.

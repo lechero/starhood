@@ -62,7 +62,8 @@
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;gap:7px;
 }
 .sd[data-hud] .vc-watch-link {
-  min-height:24px;color:inherit;font:inherit;text-decoration:underline dotted #a7e7e666;text-underline-offset:3px;
+  display:inline-flex;align-items:center;gap:4px;min-height:28px;color:inherit;font:inherit;
+  text-decoration:underline dotted #a7e7e666;text-underline-offset:3px;
 }
 .sd[data-hud] .vc-where::before {width:5px;height:5px}
 /* A signal takes the line under her name for a moment. The log keeps it. */

@@ -4,6 +4,8 @@ import { reserve } from '../lib/flight/route';
 import { capacity, inbound, ready, room, stored, type Industry } from '../lib/flight/ship-industry';
 import { watchAt, zoneAt, zones, type Muster } from '../lib/vessel/security';
 
+export const riskNames = ['Secure', 'Caution', 'High', 'Hostile'] as const;
+
 export function musterLine(muster: Muster) {
   function count(n: number | undefined, type: string) {
     return n ? n + ' ' + type + (n === 1 ? '' : 's') : '';

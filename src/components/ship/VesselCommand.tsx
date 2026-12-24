@@ -1,6 +1,7 @@
 import { Title } from '@solidjs/meta';
 import { For, Show, createEffect, createMemo, createSignal, flush, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
+import { riskNames } from '~/engine/admiral-operations';
 import { fleetKey, fleetPositions, type Capital } from '~/engine/capitals';
 import type { PassageQuote } from '~/engine/ship-session';
 import type { DeckStatus } from '~/engine/ship-ports';
@@ -1441,13 +1442,13 @@ export function VesselCommand(props: {
                 <Show when={props.onWatch} fallback={watch().title}>
                   <button
                     class="vc-watch-link"
-                    aria-label={'Threat board · ' + watch().title}
+                    aria-label={'Threats · ' + riskNames[watch().threat] + ' · ' + watch().title}
                     onClick={() => props.onWatch?.()}
                   >
-                    {watch().title}
+                    <Glyph name="radar" size={14} /> Threats · {riskNames[watch().threat]}
                   </button>
                 </Show>
-                <Show when={watch().standing}>{(state) => <em>{standings[state()].name}</em>}</Show>
+                <Show when={!props.onWatch && watch().standing}>{(state) => <em>{standings[state()].name}</em>}</Show>
               </span>
             )}
           </Show>
