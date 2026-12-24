@@ -30,6 +30,30 @@ export function courseBearing(path: ReturnType<typeof courseTracks>, w: number, 
   return path.bearing - Math.atan2(Math.max(50, h - 180), Math.max(50, w - 180) * Math.cos(polar));
 }
 
+// The other Admiral charts and the course share a canvas. Fit the flight
+// inside its clear area without moving that canvas when the lens changes.
+export function routeViewport(
+  width: number,
+  height: number,
+  controls: { x: number; y: number; w: number; h: number }[],
+) {
+  let right = 0;
+  let bottom = 0;
+  for (const box of controls) {
+    const left = box.x - box.w / 2;
+    const top = box.y - box.h / 2;
+    // In portrait a low rail leaves the arrival end of the sky clear.
+    // Allow the Moon's sweep to pass above it on a tall screen.
+    if (box.h > 60 && left > 0) {
+      const room = height / 2 + top;
+      const inset = room > height * 0.38 && height > width ? 0 : width / 2 - left;
+      right = Math.max(right, inset);
+    }
+    if (box.y > 0 && box.w > 90 && box.h < 55 && height > width) bottom = Math.max(bottom, height / 2 - top);
+  }
+  return { width: Math.max(width * 0.65, width - right), height: Math.max(height * 0.75, height - bottom) };
+}
+
 function courseFit(
   path: ReturnType<typeof courseTracks>,
   width: number,
@@ -114,18 +138,21 @@ export function courseFrame(
   // Hold the ship and the worlds on their fixes. She is drawn over a world,
   // and only the station gives way to her.
   exact = false,
+  viewport = { width, height },
 ) {
   const { azimuth, polar, distance } = eye;
-  const { project, size, fit, midpoint } = courseFit(path, width, height, azimuth, polar);
+  const { project, size, fit, midpoint } = courseFit(path, viewport.width, viewport.height, azimuth, polar);
   const short = Math.min(width, height);
   const base = path.local ? s.bodies.find((site) => site.body.id === 'earth')!.position : null;
   const relative = (p: Vec3) => (base ? subtract(p, base) : p);
   const position = relative(s.state.position);
   const pixels = fit / distance;
   const center = focus === 'Route' ? midpoint : project(focus === 'Aurora' ? position : path.end);
+  const dx = focus === 'Route' ? (viewport.width - width) / 2 : 0;
+  const dy = focus === 'Route' ? (viewport.height - height) / 2 : 0;
   const place = (p: Vec3) => {
     const { x, y } = project(p);
-    return { x: (x - center.x) * pixels, y: (y - center.y) * pixels };
+    return { x: (x - center.x) * pixels + dx, y: (y - center.y) * pixels + dy };
   };
   const visible = (p: CoursePoint, r = 0) => Math.abs(p.x) < width / 2 + r && Math.abs(p.y) < height / 2 + r;
   const fix = place(position);
