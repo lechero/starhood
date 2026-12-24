@@ -2718,9 +2718,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       </button>
     </>
   );
-  const zoomButtons = () => (
+  const zoomControls = () => (
     <>
       <ZoomButton direction="in" zoom={(direction) => view?.zoom(direction)} />
+      <Show when={hasDock() && scale()?.admiral}>{admiralRuler()}</Show>
       <ZoomButton direction="out" zoom={(direction) => view?.zoom(direction)} />
       <button aria-label={centerLabel()} title={centerLabel()} onClick={recenter}>
         <Glyph name="focus" />
@@ -2730,6 +2731,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const admiralRuler = () => (
     <AdmiralRuler
       scale={scale()!.admiral!}
+      vertical={hasDock()}
       fit={smartZoom}
       next={scale()?.nextFit?.name}
       seek={(position) => view?.zoomStop(position)}
@@ -3648,12 +3650,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         <Show when={!fallback() && !courseView() && !speedView()}>
           <Show when={hasDock() && !focused()}>
             <div class="am-zoom" role="group" aria-label="Zoom and center">
-              <Show when={scale()?.admiral}>{admiralRuler()}</Show>
-              {zoomButtons()}
+              {zoomControls()}
             </div>
           </Show>
           <div class="sd-zoom" data-stop={zoomHint()?.stopped ? zoomHint()?.direction : undefined}>
-            <Show when={!hasDock()}>{zoomButtons()}</Show>
+            <Show when={!hasDock()}>{zoomControls()}</Show>
             <Show when={hasDock()}>
               {sheetHeader(panel() === 'deck' ? 'Flight deck' : 'View')}
               <div class="am-overlays">{overlaySwitches()}</div>

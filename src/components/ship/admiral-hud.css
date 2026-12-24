@@ -10,15 +10,13 @@
   --rim:1px solid #a7d6ff36;
   --shade:0 12px 42px #0005,inset 0 1px #e0f6ff08;
   --am-top:calc(var(--edge-y) + 70px);
+  --chart-inset:min(13dvh,106px);
 }
 .sd[data-hud]::before {
   background:linear-gradient(#010611a6,transparent 19%,transparent 75%,#010611c9);
 }
 .sd[data-hud] :is(button,a,select):focus-visible {outline:2px solid var(--cyan);outline-offset:-2px}
-.sd[data-hud] .sd-window {
-  --chart-inset:min(13dvh,106px);
-  --chart-padding:0px;
-}
+.sd[data-hud] .sd-window {--chart-padding:0px}
 .sd[data-hud][data-vessel] .sd-window :is(.sn-vector,.sn-legend) {
   bottom:12px;background:none;border:0;text-shadow:0 1px 5px #000;
 }
@@ -130,18 +128,6 @@
   content:"";position:absolute;top:5px;left:calc(50% + 11px);
   width:6px;height:6px;border-radius:50%;background:#ffcb83;box-shadow:0 0 8px #ffbd5799;
 }
-.sd[data-hud] .am-zoom {
-  display:flex;align-items:center;gap:3px;bottom:calc(var(--foot) + 9px);right:var(--edge-x);
-  width:clamp(345px,calc(50% - 214px),460px);min-height:48px;
-}
-.sd[data-hud] .am-zoom .ad-ruler {position:static;width:auto;gap:8px;padding:0 10px 0 0;background:none;border:0;border-right:var(--rim)}
-.sd[data-hud] .am-zoom .ad-reading {width:108px;padding-left:7px;min-height:40px;background:#0e1e2bbd}
-.sd[data-hud] .am-zoom .ad-advance {margin:0;width:30px;flex-basis:30px;border-radius:7px}
-.sd[data-hud] .am-zoom button {display:grid;place-items:center;min-height:40px;border-radius:10px}
-.sd[data-hud] .am-zoom > button {color:#c3ddee;width:36px}
-.sd[data-hud] .am-zoom > button:last-child {color:var(--cyan)}
-.sd[data-hud] .am-zoom .ad-ticks {background:linear-gradient(to right,var(--scale) var(--progress),#69849f var(--progress))}
-
 .sd[data-hud] > .sd-open,.sd[data-hud] > .sd-zoom,
 .sd[data-hud][data-submenu=deck] .am-ops,
 .sd[data-hud][data-sheet=operations] .ad-orders {display:none}
@@ -163,6 +149,108 @@
 .sd[data-hud] .sd-console:not([data-expanded]) .sd-route:hover h2 {color:var(--cyan)}
 .sd[data-hud] .sd-route > i {display:block;width:40px;flex-shrink:0}
 .sd[data-hud] .sd-route .sd-details svg {width:18px}
+
+/* Only the rail and preset strip own hit areas. The space beside the
+   scale stays available for orbiting, selecting contacts and aiming. */
+.sd[data-hud] .am-zoom {
+  --key:44px;
+  --rail-top:calc(var(--edge-y) + 108px);
+  /* Reserve the course legend even before zooming out, so the scale
+     stays still when a drag crosses from ship to chart. */
+  --rail-bottom:calc(var(--chart-inset) + 68px);
+  position:absolute;right:var(--edge-x);top:var(--rail-top);bottom:var(--rail-bottom);
+  margin-block:auto;width:var(--key);height:clamp(336px,50dvh,520px);
+  max-height:calc(100% - var(--rail-top) - var(--rail-bottom));
+  display:flex;flex-direction:column;align-items:center;
+}
+/* Surface and cinematic cameras have local zoom buttons only. */
+.sd[data-hud] .am-zoom:not(:has(.ad-ruler)) {height:calc(3 * var(--key) + 10px)}
+.am-zoom::before {
+  content:"";position:absolute;z-index:-1;inset:0 0 calc(var(--key) + 10px);
+  border:var(--rim);border-radius:24px;
+  background:linear-gradient(180deg,#0d2136d9,#061224a8 40%,#09182bd1);
+  box-shadow:0 4px 20px #0003;pointer-events:none;
+}
+.sd[data-hud] .am-zoom > button {
+  position:relative;display:grid;place-items:center;flex:none;
+  width:var(--key);height:var(--key);border-radius:50%;color:#c6e7fb;
+}
+.sd[data-hud] .am-zoom > button:last-of-type {
+  margin-top:10px;color:var(--cyan);border:var(--rim);border-radius:14px;background:#0b1c2ecc;
+}
+.sd[data-hud] .am-zoom > button:not(:disabled):hover {color:white;background:#193854}
+.sd[data-hud] .am-zoom > button svg {width:19px;height:19px}
+.sd[data-hud] .am-zoom .ad-ruler {display:contents}
+.am-zoom .ad-presets {
+  display:flex;align-items:stretch;position:absolute;bottom:0;right:calc(100% + 7px);
+  height:var(--key);background:#091b2dd9;border-radius:13px;border:var(--rim);
+}
+.sd[data-hud] .am-zoom .ad-reading {
+  width:109px;gap:2px;border-radius:12px 0 0 12px;padding:0 20px 0 11px;background:none;
+}
+.sd[data-hud] .am-zoom .ad-reading svg {top:50%;translate:0 -50%}
+.sd[data-hud] .am-zoom .ad-reading em {color:#b4cadf}
+.sd[data-hud] .am-zoom .ad-ruler .ad-advance {
+  display:grid;place-items:center;width:var(--key);flex:none;
+  margin:0;background:none;color:var(--scale);border-radius:0 12px 12px 0;border-left:var(--rim);
+}
+.sd[data-hud] .am-zoom .ad-presets > :is(button,label):hover {background:#193854}
+.sd[data-hud] .am-zoom .ad-track {
+  flex:1;min-height:0;width:100%;height:auto;container-type:size;
+}
+.sd[data-hud] .am-zoom .ad-track input {
+  writing-mode:vertical-lr;direction:ltr;cursor:ns-resize;padding:0;
+}
+.sd[data-hud] .am-zoom .ad-ticks {
+  writing-mode:vertical-lr;inset:8px auto 8px 50%;translate:-50% 0;width:2px;height:auto;
+  background:linear-gradient(var(--scale) var(--progress),#46617c var(--progress));border-radius:1px;
+}
+.sd[data-hud] .am-zoom .ad-ticks::before {
+  display:block;inset:0 -2px;
+  background:linear-gradient(#8eb7ce66 1px,transparent 1px) top / 100% var(--tick) repeat-y;
+}
+.sd[data-hud] .am-zoom .ad-ticks i {
+  top:auto;left:50%;height:2px;width:13px;opacity:.85;
+}
+.sd[data-hud] .am-zoom .ad-ticks i[data-current] {width:20px;opacity:1}
+/* Keep the live distance beside a dragging finger or a keyboard adjustment. */
+.sd[data-hud] .am-zoom .ad-track:has(input:is(:active,:focus-visible,[data-touching])) .ad-captions {visibility:hidden}
+.am-zoom .ad-track:has(input:is(:active,:focus-visible,[data-touching])) .ad-ticks::after {
+  content:attr(data-reading);position:absolute;right:34px;top:var(--progress);translate:0 -50%;
+  writing-mode:horizontal-tb;white-space:nowrap;pointer-events:none;
+  padding:7px 10px;border:var(--rim);border-radius:8px;
+  color:var(--scale);background:#081627f5;font:550 12px var(--font-mono);
+}
+.sd[data-hud] .am-zoom .ad-track input::-webkit-slider-thumb {
+  width:16px;height:16px;background:var(--scale);border:2px solid #07182b;
+}
+.sd[data-hud] .am-zoom .ad-track input::-moz-range-thumb {
+  width:12px;height:12px;background:var(--scale);border:2px solid #07182b;
+}
+.sd[data-hud] .am-zoom .ad-captions {
+  display:flex;flex-direction:column;inset:8px calc(100% + 9px) 8px auto;
+  text-shadow:0 1px 5px #000,0 1px 12px #02090e;
+}
+.sd[data-hud] .am-zoom .ad-captions b:not([hidden]) {
+  display:flex;align-items:center;justify-content:flex-end;font-size:10px;letter-spacing:.08em;
+}
+@container (height < 220px) {
+  .sd[data-hud] .am-zoom .ad-ticks::before {background-size:100% calc(2 * var(--tick))}
+}
+@container (height < 130px) {
+  .sd[data-hud] .am-zoom .ad-ticks::before,.sd[data-hud] .am-zoom .ad-captions {display:none}
+}
+.sd[data-hud]:is([data-sheet=view],[data-sheet=operations],[data-submenu=assist]) .am-zoom {display:none}
+@media(max-width:950px),(max-height:600px) {
+  .sd[data-hud] .am-zoom {--rail-bottom:var(--shelf);height:clamp(285px,42dvh,405px);margin-bottom:0}
+  .sd[data-hud] .am-zoom .ad-captions {display:none}
+  .sd[data-hud] .am-zoom .ad-reading {width:98px}
+  .sd[data-hud] .am-zoom .ad-reading b {font-size:12px}
+}
+@media(max-height:600px) and (min-width:500px) {
+  .sd[data-hud] .am-zoom {--rail-bottom:var(--foot);--rail-top:calc(var(--edge-y) + 64px);height:80dvh}
+  .sd[data-hud]:has(.ad-home) .am-zoom {--rail-top:calc(var(--edge-y) + 100px)}
+}
 
 /* A single open sheet, above the dock and below the flight clock. */
 .sd[data-hud] > .am-ops,
@@ -263,12 +351,6 @@
 
 /* Narrow displays keep all five tools within reach. Move instrument sheets
    down to meet the dock, leaving the upper part of the chart interactive. */
-@media(max-width:1100px) {
-  .sd[data-hud] .am-zoom {width:calc(50% - 205px)}
-  .sd[data-hud] .am-zoom .ad-advance {display:none}
-  .sd[data-hud] .am-zoom .ad-reading {width:95px}
-  .sd[data-hud] .am-zoom > button {width:32px}
-}
 @media(max-width:950px),(max-height:600px) {
   .sd[data-hud] {
     --edge-x:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));
@@ -293,7 +375,10 @@
   }
   .sd[data-hud] .sd-radii:not([hidden]) {display:none}
   .sd[data-hud][data-vessel] .sd-window .so-frame {top:-24px}
-  .sd[data-hud][data-vessel] .sd-window :is(.sn-vector,.sn-legend) {padding:2px;bottom:8px}
+  .sd[data-hud][data-vessel] .sd-window :is(.sn-vector,.sn-legend) {
+    padding:2px;bottom:max(8px,var(--shelf) + 52px - var(--frame-clearance,0px));
+  }
+  .sd[data-hud][data-vessel] .sd-window .sn-legend {right:calc(var(--edge-x) + 54px)}
   .sd[data-hud][data-orders] .ad-orders {max-height:calc(100% - var(--am-top) - var(--shelf) - 66px)}
   .sd[data-hud] .sd-menu {top:var(--edge-y);width:42px;height:42px}
   .sd[data-hud] .sd-menu svg {width:25px;height:25px}
@@ -342,14 +427,6 @@
   .sd[data-hud] .am-dock {width:min(430px,100% - var(--edge-x) * 2);gap:0}
   .sd[data-hud] .am-dock button:not([hidden]) {display:flex;min-width:0;flex:1;font-size:11px}
   .sd[data-hud] .am-dock button[data-tool=operations] {flex:1.26}
-  .sd[data-hud] .am-zoom {
-    bottom:calc(var(--shelf) - 8px);width:min(430px,100% - var(--edge-x) * 2);
-    right:50%;translate:50% 0;
-  }
-  .sd[data-hud] .am-zoom .ad-ruler {padding-right:7px;gap:4px}
-  .sd[data-hud] .am-zoom .ad-reading {background:none}
-  .sd[data-hud] .am-zoom .ad-advance {display:grid}
-  .sd[data-hud] .am-zoom > button {width:40px;min-height:44px}
   .sd[data-hud][data-sheet] .am-zoom,.sd[data-hud] > .sd-console:not([data-expanded]) {display:none}
   .sd[data-hud] > .sd-console[data-expanded],.sd[data-hud] .sd-nav[data-open] {left:50%;translate:-50% 0}
   .sd[data-hud] > .sd-console[data-expanded] {padding:12px}
@@ -370,20 +447,12 @@
   .sd[data-hud] .vc-pick[data-long] strong {font-size:16px}
   .sd[data-hud] .vc-where {max-width:calc(100vw - 95px)}
   .sd[data-hud] .vc-id .am-registry {font-size:8.5px;letter-spacing:.06em}
-  .sd[data-hud] .am-zoom > button {width:42px}
-  .sd[data-hud] .am-zoom .ad-reading {padding-left:3px;width:90px}
-  .sd[data-hud] .am-zoom .ad-ruler .ad-advance {min-height:42px;width:36px;flex-basis:36px;margin:0}
-  .sd[data-hud] .am-zoom .ad-captions b {font-size:8px;letter-spacing:0}
   .sd[data-hud] .am-dock button {gap:4px}
+  .sd[data-hud] .sn-legend .sn-lines {display:none}
   .sd[data-hud] .vc-panel .vc-order,.sd[data-hud] .sd-ranges button {min-height:44px}
   .sd[data-hud] .vc-panel-head button {min-width:40px;min-height:40px}
   .sd[data-hud] .sd-time .sd-rate small {display:none}
   .sd[data-hud] .am-overlays button {font-size:12px;gap:6px;padding:0 7px}
-}
-@container (min-width:86px) and (max-width:112px) {
-  .sd[data-hud] .am-zoom .ad-captions {display:flex}
-  .sd[data-hud] .am-zoom .ad-ticks {top:11px}
-  .sd[data-hud] .am-zoom .ad-track input {padding-bottom:12px}
 }
 @media(max-width:370px) {
   .sd[data-hud] {--edge-x:max(7px,env(safe-area-inset-left),env(safe-area-inset-right))}
@@ -393,7 +462,6 @@
   .sd[data-hud]:not([data-focus]) > .sd-time {gap:4px;right:calc(var(--edge-x) + 46px)}
   .sd[data-hud] .vc-id {padding-left:46px}
   .sd[data-hud] .vc-count {padding:0}
-  .sd[data-hud] .am-zoom .ad-advance {display:none}
   .sd[data-hud] .vc-pick {max-width:calc(100vw - 224px);gap:0}
   .sd[data-hud] .am-dock button:not([hidden]) {font-size:10px}
   .sd[data-hud] .am-overlays button > svg {display:none}
@@ -401,17 +469,25 @@
   .sd[data-hud] .sn-legend {display:none}
   .sd[data-hud] .sd-console[data-expanded] .sd-numbers {font-size:10px}
 }
-@media(min-width:740px) and (max-width:950px), (min-width:740px) and (max-height:600px) {
-  .sd[data-hud] .am-dock {left:var(--edge-x);translate:none;width:345px}
-  .sd[data-hud] .am-zoom {right:var(--edge-x);translate:none;bottom:calc(var(--foot) + 6px);width:calc(100% - 390px - 2 * var(--edge-x))}
-}
 @media(max-height:500px) {
   .sd[data-hud] {--edge-y:max(5px,env(safe-area-inset-top));--dock:55px;--foot:max(5px,env(safe-area-inset-bottom));--shelf:calc(var(--foot) + 61px)}
   .sd[data-hud] .vc[data-open] .vc-panel {max-height:calc(100% - var(--am-top) - var(--shelf) - 59px)}
-  .sd[data-hud][data-vessel] .sd-window .so-frame {top:3px;right:var(--edge-x)}
+  .sd[data-hud][data-vessel] .sd-window .so-frame {top:3px}
   .sd[data-hud][data-vessel] .sd-window :is(.sn-vector,.sn-legend) {display:none}
   .sd[data-hud] .sd-nav[data-open] {overflow:auto}
   .sd[data-hud] .sd-nav .sd-sites {min-height:105px}
+}
+
+/* The minimap and orbit actions must stay clear of a full slider drag. */
+@media(min-width:500px) and (max-height:600px) {
+  .sd[data-hud] .am-dock {left:var(--edge-x);translate:none;width:min(345px,100% - 2 * var(--edge-x) - 205px)}
+  .sd[data-hud][data-vessel] .sd-window .so-frame {top:3px;right:calc(var(--edge-x) + 56px)}
+}
+@media(min-width:500px) {
+  .sd[data-hud][data-orders] .ad-sector {top:calc(var(--edge-y) + 58px);right:calc(var(--edge-x) + 56px)}
+}
+@media(min-width:500px) and (max-width:555px) and (max-height:600px) {
+  .sd[data-hud] .am-dock button:not([hidden]) {font-size:10px}
 }
 
 /* In landscape a centred sheet would cover the ship. Keep a clear
