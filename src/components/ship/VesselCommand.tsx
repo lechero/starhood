@@ -216,6 +216,7 @@ export function VesselCommand(props: {
   admiral?: boolean;
   section?: CommandSection;
   onSection?: (section?: CommandSection) => void;
+  onWatch?: () => void;
   // Told how many signals nobody has read, and whether the log holds anything
   // unread at all: a track won or lost is logged without being counted.
   onSignals?: (unread: number, any: boolean) => void;
@@ -1437,7 +1438,15 @@ export function VesselCommand(props: {
           <Show when={!selected().capital && props.deck.watch?.()}>
             {(watch) => (
               <span class="vc-watch" data-threat={watch().threat} title={watch().detail}>
-                {watch().title}
+                <Show when={props.onWatch} fallback={watch().title}>
+                  <button
+                    class="vc-watch-link"
+                    aria-label={'Threat board · ' + watch().title}
+                    onClick={() => props.onWatch?.()}
+                  >
+                    {watch().title}
+                  </button>
+                </Show>
                 <Show when={watch().standing}>{(state) => <em>{standings[state()].name}</em>}</Show>
               </span>
             )}

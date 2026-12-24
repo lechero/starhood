@@ -26,6 +26,7 @@ import { account, shieldRate, signContract, type Contract } from '~/lib/flight/s
 import { purchase, type Asset, type Purchase } from '~/lib/flight/ship-upgrades';
 import { TradeExchange } from './TradeExchange';
 import { IndustryBoard, type IndustryTab } from './IndustryBoard';
+import { AdmiralOperations, type OperationsPage } from './AdmiralOperations';
 import { ManageBoard, type ManageStart } from './ManageBoard';
 import {
   battleKit,
@@ -779,6 +780,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   let tracker: OrbitInput | undefined;
   const [detailsOpen, setDetailsOpen] = createSignal(false);
   const [sheet, setSheet] = createSignal<AdmiralSheet>();
+  const [opsPage, setOpsPage] = createSignal<OperationsPage>('Actions');
   // Signals in the fleet's log that nobody has read, for the dock: how many
   // count, and whether there is anything new at all.
   const [unreadSignals, setUnreadSignals] = createSignal({ count: 0, any: false });
@@ -788,6 +790,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     return current === 'view' || current === 'operations' || current === 'course' ? undefined : current;
   };
   function changeSheet(next?: AdmiralSheet) {
+    if (next === 'operations') setOpsPage('Actions');
     setOpen(false);
     setPanel(false);
     if (next) {
@@ -3826,6 +3829,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             admiral={props.admiral}
             section={commandSection()}
             onSection={hasDock() ? changeSheet : undefined}
+            onWatch={
+              hasDock()
+                ? () => {
+                    changeSheet('operations');
+                    setOpsPage('Threats');
+                  }
+                : undefined
+            }
             onSignals={(count, any) => setUnreadSignals({ count, any })}
           />
           <Show when={hasDock() && !focused() && !sheet() && !panel() && !preview() && picked()}>
@@ -4051,9 +4062,25 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         </div>
         <Show when={hasDock() && sheet() === 'operations'}>
           <section class="am-ops" aria-label="Operations">
-            {sheetHeader('Operations')}
-            <Show when={!observer() && mode() === 'ship'}>{deckButtons()}</Show>
-            {operations()}
+            <AdmiralOperations
+              page={opsPage()}
+              choose={setOpsPage}
+              close={() => changeSheet()}
+              status={s()}
+              watch={watch()!}
+              refuel={canRefuel() && !preview() ? refuel : undefined}
+              manage={() => openManage({ tab: 'Resources' })}
+              industry={(tab) => {
+                changeSheet();
+                openIndustry(tab);
+              }}
+              route={canFrameRoute() ? () => camera('course') : undefined}
+              battle={toggleBattle}
+              battleStatus={encounter.inBattle() ? 'Battle · ' + encounter.status() : undefined}
+            >
+              <Show when={!observer() && mode() === 'ship'}>{deckButtons()}</Show>
+              {operations()}
+            </AdmiralOperations>
           </section>
         </Show>
         <Show when={canShowDynamics()}>

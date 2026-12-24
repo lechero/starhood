@@ -1,5 +1,5 @@
 import { AU_KM, TAU } from '../lib/astro/constants';
-import { formatDistance } from '../lib/astro/format';
+import { duration, formatDistance } from '../lib/astro/format';
 import { canPlotContact, type MapHit } from './ship-rendezvous';
 import { labelSlots } from './label-slots';
 import type { DeckStatus } from './ship-ports';
@@ -17,6 +17,33 @@ const ice = '#88efff';
 const amber = '#ffcb8c';
 const captionSlots = labelSlots<[number, number]>();
 
+// Unroll the remaining flight from the moving ship to the moving gate.
+// When the charts meet, this trace lies on the full course stroke.
+export function drawRouteTrace(ctx: CanvasRenderingContext2D, f: CourseFrame, elapsed: number, t: number) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(f.ship.x, f.ship.y);
+  for (const [i, point] of f.path.route.entries()) {
+    if (f.path.course.samples[i].elapsed < elapsed) continue;
+    const p = f.place(point);
+    ctx.lineTo(f.ship.x + (p.x - f.fix.x) * t, f.ship.y + (p.y - f.fix.y) * t);
+  }
+  ctx.shadowBlur = 9;
+  ctx.shadowColor = '#28bcff';
+  ctx.strokeStyle = ice;
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+  for (const m of [f.ship, f.station, ...f.planets]) {
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.r, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawCourse(
   ctx: CanvasRenderingContext2D,
   f: CourseFrame,
@@ -28,6 +55,7 @@ export function drawCourse(
     tracks?: boolean;
     overlays?: Omit<MapHit, 'id'>[];
     transit?: boolean;
+    route?: boolean;
     assist?: AssistSettings;
   } = {},
 ) {
@@ -81,9 +109,16 @@ export function drawCourse(
       [1, 1],
       [-1, -1],
     ];
-    placeCaption(id ?? text, offsets, ([u, v]) => {
+    // A second line clears the first caption when a ship and a world
+    // share a fix, even at the smallest phone type size.
+    if (options.route) offsets.push([0, -2.5], [0, 2.5]);
+    // Keep successful slots while flying. A resize or an open sheet
+    // changes the clear area, so try the positions nearest the model again.
+    const key = p === timing ? 'route-time' : (id ?? text);
+    return placeCaption(options.route ? [w, h, key].join('/') : key, offsets, ([u, v]) => {
       const x = Math.max(width / 2 - xLimit, Math.min(xLimit - width / 2, p.x + (p.r + width / 2 + 4) * u));
-      const y = p.y + v * (p.r + height + 6);
+      const target = p.y + Math.sign(v) * p.r + v * (height + 6);
+      const y = options.route ? Math.max(height - yLimit, Math.min(yLimit - height, target)) : target;
       if (
         Math.abs(y) + height > yLimit ||
         busy.some((b) => Math.abs(x - b.x) < (width + b.w) / 2 && Math.abs(y - b.y) < (height + 6 + b.h) / 2)
@@ -136,6 +171,7 @@ export function drawCourse(
   }
 
   let departure: Mark | undefined;
+  let timing: Mark | undefined;
   function drawTracks() {
     const route = path.route.map(place);
     const cut = course.samples.findIndex((sample) => sample.elapsed >= s.state.elapsed);
@@ -153,7 +189,9 @@ export function drawCourse(
     // position. Keep the start of the flown track marked at the original fix.
     const start = route[0];
     if (
-      transit && s.state.elapsed > course.departure && f.visible(start) &&
+      (transit || options.route) &&
+      s.state.elapsed > course.departure &&
+      f.visible(start) &&
       modelsOnMap.every((m) => Math.hypot(m.x - start.x, m.y - start.y) > m.r + 18)
     ) {
       departure = { ...start, r: 6 };
@@ -161,6 +199,48 @@ export function drawCourse(
       dot(start, 4, '#091828');
       dot(start, 2, '#c0edff');
       reserve(departure);
+    }
+    // Locate the direction cues by screen distance. The simulator samples
+    // much more densely near the two ports than in the middle of the leg.
+    if (options.route && future.length > 1) {
+      const lengths = future.map((q, i) => (i ? Math.hypot(q.x - future[i - 1].x, q.y - future[i - 1].y) : 0));
+      const span = lengths.reduce((n, d) => n + d, 0);
+      const fractions = span > 375 ? [0.27, 0.53, 0.79] : [0.53];
+      let at = 0,
+        nextBlock = 0;
+      for (let i = 1; i < future.length; i++) {
+        const a = future[i - 1],
+          b = future[i];
+        const d = lengths[i];
+        if (!d) continue;
+        // Reserve a narrow corridor for the line, including on diagonals.
+        // Leave the rest of the sky available for captions and tap targets.
+        for (; labels && nextBlock <= at + d; nextBlock += 10) {
+          const u = (nextBlock - at) / d;
+          const point = { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u };
+          if (f.visible(point)) busy.push({ ...point, w: 8, h: 8 });
+        }
+        for (const fraction of fractions) {
+          const along = span * fraction - at;
+          if (along <= 0 || along > d) continue;
+          const x = a.x + ((b.x - a.x) * along) / d,
+            y = a.y + ((b.y - a.y) * along) / d;
+          if (!f.visible({ x, y }) || modelsOnMap.some((p) => Math.hypot(p.x - x, p.y - y) < p.r + 15)) continue;
+          if (fraction === 0.53) timing = { x, y, r: 5 };
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+          const arrow = [
+            { x: -5, y: -4 },
+            { x: 2, y: 0 },
+            { x: -5, y: 4 },
+          ];
+          line(arrow, '#051826', 4);
+          line(arrow, '#b7f7ff', 1.8);
+          ctx.restore();
+        }
+        at += d;
+      }
     }
     return transferMilestones(
       ctx,
@@ -315,7 +395,8 @@ export function drawCourse(
       drawAssist(ctx, dial, s, assist, body, body.r);
     }
   }
-  caption(station, port.name + ' · ' + berthNames[assignedDock(port, s.docks)], amber, arrivalId);
+  const berth = port.name + ' · ' + berthNames[assignedDock(port, s.docks)];
+  if (!caption(station, berth, amber, arrivalId) && options.route) caption(station, port.name, amber, arrivalId);
   caption(ship, 'Aurora', ice, 'aurora');
   for (const p of f.planets) {
     const b = p.site.body;
@@ -323,6 +404,11 @@ export function drawCourse(
   }
   if (departure) caption(departure, 'Departure', '#a8d7f6', undefined, true);
   if (f.sun) caption(f.sun, 'Sun', amber);
+  if (timing) {
+    const planned = s.state.elapsed <= course.departure;
+    const time = duration(course.arrival - Math.max(course.departure, s.state.elapsed));
+    caption(timing, time + (planned ? ' flight' : ' left'), ice, undefined, true);
+  }
   // At overview scale a short coast and a flip can share one pixel.
   for (let i = 0; i < marks.length; i++) {
     const mark = marks[i];

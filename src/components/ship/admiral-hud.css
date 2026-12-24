@@ -17,20 +17,6 @@
 }
 .sd[data-hud] :is(button,a,select):focus-visible {outline:2px solid var(--cyan);outline-offset:-2px}
 .sd[data-hud] .sd-window {--chart-padding:0px}
-/* Frame the transfer inside the available sky. In portrait the rail sits
-   below the destination, so let the flight use the whole width. */
-.sd[data-hud][data-vessel][data-route-lens]:not([data-focus],[data-transit]) .sd-window {
-  inset:var(--am-top) calc(var(--edge-x) + 122px) var(--shelf) var(--chart-left,0px);
-  transition:none;
-}
-@media (orientation:portrait) {
-  .sd[data-hud][data-vessel][data-route-lens]:not([data-focus],[data-transit]) .sd-window {
-    right:0;bottom:calc(var(--shelf) + 50px);
-  }
-  .sd[data-hud][data-vessel][data-route-lens][data-sheet]:not([data-focus],[data-transit]) .sd-window {
-    bottom:var(--sheet-edge,min(51dvh,430px));
-  }
-}
 .sd[data-hud][data-vessel] .sd-window :is(.sn-vector,.sn-legend) {
   bottom:12px;background:none;border:0;text-shadow:0 1px 5px #000;
 }
@@ -74,6 +60,9 @@
 .sd[data-hud] .vc-where {
   color:#c1d2e3;font:450 12px/1.45 var(--font-sans);margin-top:3px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;gap:7px;
+}
+.sd[data-hud] .vc-watch-link {
+  min-height:24px;color:inherit;font:inherit;text-decoration:underline dotted #a7e7e666;text-underline-offset:3px;
 }
 .sd[data-hud] .vc-where::before {width:5px;height:5px}
 /* A signal takes the line under her name for a moment. The log keeps it. */
@@ -306,7 +295,7 @@
 @media (pointer:coarse) {
   .sd[data-hud] .so-frame .vf-picker select {top:50%;height:max(100%,40px);translate:0 -50%}
 }
-/* Only Ship shifts for the dock. Fleet, Orbit and Sol share one centre. */
+/* Only Ship shifts for the dock. Fleet, Orbit, Route and Sol share one centre. */
 @media(max-width:420px) and (max-height:730px) and (orientation:portrait) {
   .sd[data-hud][data-admiral][data-vessel]:not([data-overhead],[data-tactical],[data-focus],[data-sheet],[data-surface],[data-cinematic],[data-map],[data-watching],[data-aboard]) .sd-window {
     right:52px;
@@ -456,7 +445,8 @@
       --chart-inset:min(16dvh,125px);
       --chart-bottom:var(--sheet-edge,min(51dvh,430px));
     }
-    .sd[data-hud][data-sheet=operations] {--sheet-edge:min(55dvh,var(--shelf) + 210px)}
+    .sd[data-hud][data-sheet=operations] {--sheet-edge:min(60dvh,var(--shelf) + 330px)}
+    .sd[data-hud][data-sheet=operations][data-route-lens] .sd-window {--chart-bottom:var(--sheet-edge)}
     .sd[data-hud][data-sheet=course] {--sheet-edge:min(60dvh,var(--shelf) + 255px)}
     .sd[data-hud][data-submenu] {--sheet-edge:calc(var(--shelf) + 46dvh)}
     .sd[data-hud]:is([data-sheet=view],[data-submenu]) > .sd-zoom {max-height:46dvh}
