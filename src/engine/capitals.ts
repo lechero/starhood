@@ -1,6 +1,8 @@
 import { lengthM } from './aurora/airframes';
 import type { Wing } from '../lib/flight/aurora/grid';
 import type { Vec3 } from '../lib/astro/kepler';
+import { subtract } from '../lib/flight/propagator';
+import { relativeOrbit } from './orbit-track';
 import { TAU } from '../lib/astro/constants';
 import type { DeckStatus, Port } from './ship-ports';
 import { canonFleet, type CanonHull } from './canon-fleet';
@@ -259,17 +261,34 @@ export const fleetFor = (id: string) => capitals.filter((ship) => ship.id === id
 // A ship with orders flies the track in the order book instead. Every Earth
 // view reads this one function, so all of them show the same transfer.
 export function fleetPositions(
-  s: Pick<DeckStatus, 'state'> & { jd?: number },
+  s: Pick<DeckStatus, 'state' | 'escortFix' | 'escortHost'> & { jd?: number },
   ring: ReturnType<DeckStatus['orbitFor']>,
 ) {
   const elapsed = s.state.elapsed;
   const angle = (period: number) => (TAU * (elapsed % period)) / period;
-  return fleetFor(ring.host.id).map((ship) => {
-    const period = ring.period * ship.orbit ** 1.5;
-    const theta = ship.phase + angle(period) - angle(ring.period);
-    const at = (t: number) =>
-      ring.slots[0].map((x, i) => ship.orbit * (x * Math.cos(t) + ring.slots[2][i] * Math.sin(t))) as Vec3;
-    const charted = { ship, period, offset: at(theta), tangent: at(theta + Math.PI / 2) };
-    return { ...charted, ...orderedPosition(ship.hull, s, ring) };
-  });
+  const ships = fleetFor(ring.host.id);
+  if (s.escortFix && s.escortHost === ring.host.id && ring.host.id !== 'earth') {
+    ships.push({ ...capitals.find((c) => c.hull === 'vigil')!, id: ring.host.id });
+  }
+  return ships
+    .filter(
+      (ship) =>
+        ship.hull !== 'vigil' || !s.escortFix || (!s.escortFix.impact && (s.escortHost ?? 'earth') === ring.host.id),
+    )
+    .map((ship) => {
+      if (ship.hull === 'vigil' && s.escortFix) {
+        const offset = subtract(s.escortFix.position, ring.position);
+        const velocity = subtract(s.escortFix.velocity, ring.velocity);
+        const orbit = relativeOrbit(ring, offset, velocity);
+        const period = orbit?.period ?? ring.period;
+        const tangent = velocity.map((v) => (v * period) / TAU) as Vec3;
+        return { ship, period, offset, tangent, live: true, orbit };
+      }
+      const period = ring.period * ship.orbit ** 1.5;
+      const theta = ship.phase + angle(period) - angle(ring.period);
+      const at = (t: number) =>
+        ring.slots[0].map((x, i) => ship.orbit * (x * Math.cos(t) + ring.slots[2][i] * Math.sin(t))) as Vec3;
+      const charted = { ship, period, offset: at(theta), tangent: at(theta + Math.PI / 2) };
+      return { ...charted, ...orderedPosition(ship.hull, s, ring) };
+    });
 }

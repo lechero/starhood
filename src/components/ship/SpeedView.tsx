@@ -18,6 +18,8 @@ import { playhead } from '~/lib/flight/playback';
 import { availableDeltaV, burnDeltaV } from '~/lib/flight/fuel';
 import { norm } from '~/lib/flight/navigation';
 import { subtract } from '~/lib/flight/propagator';
+import type { OrbitTrack } from '~/engine/orbit-track';
+import { OrbitDiagram } from './OrbitPlot';
 import { VelocityCompass } from './VelocityCompass';
 import { VelocityDetails } from './VelocityDetails';
 
@@ -35,6 +37,7 @@ function Speed(props: { value: number }) {
 }
 
 export function SpeedView(props: {
+  live?: { name: string; remaining: number; spent?: number; orbit?: OrbitTrack };
   initialMode?: 'Speed' | 'Δv';
   status: DeckStatus;
   epoch: number;
@@ -110,7 +113,14 @@ export function SpeedView(props: {
       <div class="sp-summary">
         <p>
           <Glyph name="info" size={16} />
-          {explainMotion(s(), props.reference)}
+          {props.live
+            ? props.live.name +
+              ' · ' +
+              (s().burn > 0 ? 'Under thrust' : 'Coasting') +
+              ' · ' +
+              s().burn.toFixed(2) +
+              ' g'
+            : explainMotion(s(), props.reference)}
         </p>
       </div>
       <div class="sp-frames" role="group" aria-label="Compare reference frames">
@@ -182,20 +192,72 @@ export function SpeedView(props: {
             fallback={
               <div class="sp-empty">
                 <Show
-                  when={s().orbit && s().local?.range === 0}
+                  when={props.live}
                   fallback={
-                    <>
-                      <h2>Flight paused</h2>
-                      <p>{s().error || 'Checking transfers from Aurora’s current position and velocity.'}</p>
-                    </>
+                    <Show
+                      when={s().orbit && s().local?.range === 0}
+                      fallback={
+                        <>
+                          <h2>Flight paused</h2>
+                          <p>{s().error || 'Checking transfers from Aurora’s current position and velocity.'}</p>
+                        </>
+                      }
+                    >
+                      <small>Station keeping</small>
+                      <h2>
+                        {s().local?.port.name} · {s().orbit?.host.name}
+                      </h2>
+                      <p>
+                        Aurora follows the station. Select a different reference to see how fast they travel together.
+                      </p>
+                      <span>Orbital period {((s().orbit?.period ?? 0) / 3600).toFixed(2)} h · Engine burn 0 G</span>
+                    </Show>
                   }
                 >
-                  <small>Station keeping</small>
-                  <h2>
-                    {s().local?.port.name} · {s().orbit?.host.name}
-                  </h2>
-                  <p>Aurora follows the station. Select a different reference to see how fast they travel together.</p>
-                  <span>Orbital period {((s().orbit?.period ?? 0) / 3600).toFixed(2)} h · Engine burn 0 G</span>
+                  {(unit) => (
+                    <div class="sp-live">
+                      <Show when={unit().orbit} fallback={<h2>{unit().name} · Free flight</h2>}>
+                        {(orbit) => (
+                          <>
+                            <div class="sp-live-track">
+                              <OrbitDiagram track={orbit()} />
+                              <div>
+                                <small>
+                                  {unit().name} · {orbit().name} orbit
+                                </small>
+                                <h2>{Math.round(orbit().altitude).toLocaleString('en-US')} km</h2>
+                                <span>
+                                  {orbit().speed.toFixed(3)} km/s · {(orbit().period / 3600).toFixed(2)} h
+                                </span>
+                              </div>
+                            </div>
+                            <div class="sp-budget">
+                              <div>
+                                <small>Periapsis</small>
+                                {Math.round(orbit().peri).toLocaleString('en-US')} km
+                              </div>
+                              <div>
+                                <small>Apoapsis</small>
+                                {Math.round(orbit().apo).toLocaleString('en-US')} km
+                              </div>
+                            </div>
+                          </>
+                        )}
+                      </Show>
+                      <div class="sp-budget">
+                        <Show when={unit().spent !== undefined}>
+                          <div>
+                            <small>Burn Δv used</small>
+                            {(1000 * unit().spent!).toFixed(1)} m/s
+                          </div>
+                        </Show>
+                        <div>
+                          <small>Δv left</small>
+                          {(1000 * unit().remaining).toLocaleString('en-US', { maximumFractionDigits: 1 })} m/s
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </Show>
                 {math()}
               </div>
@@ -381,7 +443,16 @@ export function SpeedView(props: {
             )}
           </Show>
           <div class="sp-foot">
-            <Show when={course()} fallback={<span>Plot a course to compare the burns.</span>}>
+            <Show
+              when={course()}
+              fallback={
+                <span>
+                  {props.live
+                    ? 'The orbit shows where the current velocity leads if thrust stops now.'
+                    : 'Plot a course to compare the burns.'}
+                </span>
+              }
+            >
               <span>
                 {shaded()
                   ? 'Shading spans all station orbital phases. The dot shows the exact value.'
@@ -392,7 +463,9 @@ export function SpeedView(props: {
                       : 'Net change compares velocity vectors since the trip began.'}
               </span>
             </Show>
-            <span>Tank Δv {availableDeltaV(s().fuel, course()?.mass).toFixed(1)} km/s</span>
+            <Show when={!props.live}>
+              <span>Tank Δv {availableDeltaV(s().fuel, course()?.mass).toFixed(1)} km/s</span>
+            </Show>
           </div>
         </div>
       </div>

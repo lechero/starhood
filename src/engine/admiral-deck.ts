@@ -70,6 +70,20 @@ export class AdmiralDeck {
       const rig = new DeckCraft('petrels', side, side > 0, game.wing, false);
       this.slots.push({ rig: this.stow(rig), returning: false, hp: 32, fuel: rig.deltaV });
     }
+    const reserves = game.orbit?.deckReserves;
+    if (reserves) {
+      // The last two tanks belong to the Petrels, even when the new wing
+      // has a different number of fighter stands.
+      this.slots.forEach((slot, i) => {
+        const saved = slot.seat
+          ? i < reserves.length - 2
+            ? reserves[i]
+            : undefined
+          : reserves.at(i - this.slots.length);
+        if (saved !== undefined) slot.fuel = Math.min(slot.fuel, saved);
+      });
+      this.count();
+    }
   }
   private stow(rig: DeckCraft) {
     rig.stage = 'Secured';
@@ -77,12 +91,15 @@ export class AdmiralDeck {
     rig.position = [...rig.stand];
     return rig;
   }
+  saveReserves() {
+    if (this.game.orbit) this.game.orbit.deckReserves = this.slots.map((slot) => slot.unit?.deltaV ?? slot.fuel);
+  }
   // A new local frame at the berth does not repair or refuel the wing.
   restore(previous: AdmiralDeck) {
     for (const slot of this.slots) {
       const saved = previous.slots.find((s) => s.rig.name === slot.rig.name);
       if (!saved) continue;
-      slot.fuel = saved.fuel;
+      slot.fuel = saved.unit?.deltaV ?? saved.fuel;
       slot.hp = saved.hp;
       slot.rig.lost = !saved.hp;
     }
@@ -108,6 +125,7 @@ export class AdmiralDeck {
     if (this.game.operating) return;
     for (const slot of this.slots) if (slot.hp) slot.fuel = craftDrive[slot.rig.craft].deltaV;
     this.count();
+    this.saveReserves();
   }
   // A fighter order launches the next ready squadron, or its next flight:
   // one craft per tube, each tube firing again a cycle later. A shuttle

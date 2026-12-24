@@ -1,3 +1,4 @@
+import type { Vec3 } from '../astro/kepler';
 import { SECONDS_PER_DAY, TAU } from '../astro/constants';
 import type { Body, StarSystem } from '../astro/types';
 import { advanceCourse } from './playback';
@@ -89,6 +90,7 @@ export class FlightSimulation {
   readonly period: number;
   readonly attitude: Attitude;
   readonly gravity: Propagator;
+  readonly references: number[];
   route: readonly Leg[] = [];
   get legIndex() {
     return legIndexAt(this.route, this.state.elapsed);
@@ -103,6 +105,30 @@ export class FlightSimulation {
     return this.route[legIndexAt(this.route, elapsed)]?.course ?? null;
   }
   private remainingFuel = TANK_CAPACITY;
+  deckReserves?: number[];
+  escort?: { state: State; deltaV: number };
+  // In free flight, sync advances the last inertial state under gravity.
+  freeFlight?: { acceleration: Vec3; fromSlot?: number | null; startFuel: number };
+  setFlight(
+    state: State,
+    fuel: number,
+    fromSlot?: number | null,
+    acceleration: Vec3 = [0, 0, 0],
+    startFuel = this.freeFlight?.startFuel ?? this.fuel,
+  ) {
+    this.route = [];
+    this.freeFlight = { acceleration, fromSlot, startFuel };
+    this.clock.elapsed = state.elapsed;
+    this.state = state;
+    this.remainingFuel = fuel;
+    this.gravity.seek(state.elapsed);
+    const host = this.gravity.orbitalHost(state.position, this.references);
+    if (host !== undefined && this.reference.id !== this.gravity.layout.nodes[host].body.id) {
+      this.reference = this.gravity.layout.nodes[host].body;
+      this.freeFlight.fromSlot = undefined;
+    }
+    if (state.impact) this.clock.paused = true;
+  }
 
   constructor(
     system: StarSystem,
@@ -112,6 +138,7 @@ export class FlightSimulation {
     private readonly initialHeading = Math.PI / 3,
   ) {
     this.gravity = new Propagator(system, epoch);
+    this.references = this.gravity.layout.nodes.filter((n) => launchable(n.body)).map((n) => n.index);
     const index = this.gravity.layout.indexOf(launchSite);
     this.reference = this.gravity.layout.nodes[index]?.body;
     if (!this.reference || !launchable(this.reference)) throw new Error('Choose a planet or the Moon');
@@ -128,6 +155,7 @@ export class FlightSimulation {
   /** Sensor sweeps at high warp only need positions. Avoid three extra
    * ephemeris evaluations per parked ship to derive its velocity. */
   positionAt(elapsed: number, gravity: Propagator) {
+    if (this.freeFlight) return this.stateAt(elapsed, gravity).position;
     const c = this.courseAt(elapsed);
     if (c) {
       if (elapsed <= c.arrival) return sampleCourse(c, elapsed).position;
@@ -147,6 +175,7 @@ export class FlightSimulation {
 
   /** Also used with a separate ephemeris for non-mutating fleet previews. */
   stateAt(elapsed: number, gravity: Propagator): State {
+    if (this.freeFlight) return gravity.coast(structuredClone(this.state), elapsed);
     const c = this.courseAt(elapsed);
     if (c) {
       if (elapsed <= c.arrival) return sampleCourse(c, elapsed);
@@ -170,6 +199,15 @@ export class FlightSimulation {
 
   sync() {
     const { elapsed } = this.clock;
+    // Once released from formation the escort coasts independently, even
+    // when Aurora executes a transfer or the player advances voyage time.
+    if (this.escort && this.escort.state.elapsed < elapsed) {
+      this.escort.state = this.gravity.coast(structuredClone(this.escort.state), elapsed);
+    }
+    if (this.freeFlight) {
+      this.setFlight(this.stateAt(elapsed, this.gravity), this.fuel, this.freeFlight.fromSlot);
+      return;
+    }
     const last = this.route.at(-1);
     // Warp can cross several stops in a single frame. Each departure already
     // includes the exact remaining fuel and any scheduled refill.
@@ -212,6 +250,18 @@ export class FlightSimulation {
       this.initialHeading,
     );
     copy.route = this.route.slice();
+    if (this.freeFlight) {
+      copy.setFlight(
+        structuredClone(this.state),
+        this.fuel,
+        this.freeFlight.fromSlot,
+        [...this.freeFlight.acceleration],
+        this.freeFlight.startFuel,
+      );
+      copy.reference = this.reference;
+      copy.attitude.orientation.copy(this.attitude.orientation);
+      return copy;
+    }
     copy.remainingFuel = this.remainingFuel;
     copy.sync();
     return copy;
@@ -228,10 +278,12 @@ export class FlightSimulation {
   }
 
   get phase(): Phase {
+    if (this.freeFlight) return 'coasting';
     return this.course ? phaseAt(this.course, this.state.elapsed) : 'parked';
   }
 
   get burn() {
+    if (this.freeFlight) return norm(this.freeFlight.acceleration) / G;
     if (!this.course || (this.clock.paused && this.state.elapsed === this.course.samples[0].elapsed)) return 0;
     return driveAt(this.course, this.state.elapsed);
   }
@@ -250,13 +302,14 @@ export class FlightSimulation {
       drive,
       longCoast,
       fuel: this.fuel,
-      parkingPeriod: this.route.length ? undefined : this.period,
+      parkingPeriod: this.route.length || this.freeFlight ? undefined : this.period,
       stationSlot: this.phase === 'arrived' ? this.course?.slot : undefined,
     };
   }
 
   execute(course: Course, hold = false) {
     if (!this.clock.paused || !matchesDeparture(course, this.order(course.target, course.drive))) return false;
+    this.freeFlight = undefined;
     this.route = [{ course, refuel: false }];
     this.clock.paused = hold;
     orient(this.attitude, course, this.state.elapsed);
@@ -286,6 +339,7 @@ export class FlightSimulation {
       from = course.samples.at(-1)!;
       fuel = reserve(course);
     }
+    this.freeFlight = undefined;
     this.route = legs.map((course) => ({ course, refuel: false }));
     this.clock.paused = hold;
     orient(this.attitude, legs[0], elapsed);

@@ -1,6 +1,21 @@
 import { Vector3 } from 'three';
 import type { Vec3 } from '../lib/astro/kepler';
-import type { BattleField } from './battle-field';
+import { BattleField } from './battle-field';
+import type { DeckStatus } from './ship-ports';
+
+export function relativeOrbit(ring: ReturnType<DeckStatus['orbitFor']>, offset: Vec3, velocity: Vec3) {
+  const metres = (v: Vec3): Vec3 => [v[0] * 1000, v[1] * 1000, v[2] * 1000];
+  return orbitTrack(
+    new BattleField({
+      id: ring.host.id,
+      name: ring.host.name,
+      radius: ring.host.radiusKm * 1000,
+      mu: ring.mu * 1e9,
+      position: metres(offset),
+      velocity: metres(velocity),
+    }),
+  );
+}
 
 const origin: Vec3 = [0, 0, 0];
 const turn = 2 * Math.PI;
@@ -10,7 +25,7 @@ export type OrbitTrack = NonNullable<ReturnType<typeof orbitTrack>>;
 // Osculating two-body orbit at this instant. Recover the inertial state by
 // adding the translating frame exactly once. Thrust changes the next fix.
 export function orbitTrack(field: BattleField, contact?: Contact, zero = origin) {
-  const host = field.primary;
+  const host = field.primaryFor(contact?.position, zero);
   if (!host) return;
   const r = new Vector3().fromArray(host.position);
   const v = new Vector3().fromArray(host.velocity);

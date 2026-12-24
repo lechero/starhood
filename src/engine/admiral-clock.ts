@@ -22,11 +22,24 @@ export class AdmiralClock {
       this.draft = { target, drive, longCoast };
       nav.discard();
     }
+    // The fleet integrator already advanced the live navigation state.
+    if (ship.freeFlight) {
+      this.draft = undefined;
+      return;
+    }
     const saved = clock.rate;
     try {
       clock.rate = 1;
       clock.paused = false;
+      const end = clock.elapsed + elapsed;
       session.advance(elapsed);
+      if (ship.phase === 'arrived' && clock.paused) {
+        // The voyage player stops exactly at docking. The fleet still owns
+        // the rest of this tick and continues with the moving berth.
+        this.wasPaused = true;
+        clock.paused = false;
+        session.advance(end - clock.elapsed);
+      }
     } finally {
       clock.paused = true;
       clock.rate = saved;
@@ -36,7 +49,8 @@ export class AdmiralClock {
   release(session: ShipSession) {
     if (!this.active) return;
     const { ship, nav } = session;
-    if (!nav.planning) {
+    if (ship.freeFlight) ship.freeFlight.acceleration = [0, 0, 0];
+    if (!nav.planning && !ship.state.impact) {
       ship.clock.paused = this.wasPaused!;
       if (this.draft) nav.plan(this.draft.target, this.draft.drive, this.draft.longCoast);
     }

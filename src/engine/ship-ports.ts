@@ -128,23 +128,31 @@ export class OrbitalPorts {
   }
 
   private local(s: ShipStatus, flight: Course | null | undefined, phase: ShipStatus['phase']): LocalStation | null {
-    if (phase === 'coasting' || phase === 'flipping') return null;
+    const from = s.freeFlight?.fromSlot;
+    if (from === undefined && (phase === 'coasting' || phase === 'flipping')) return null;
     // A passage is flown on the drive from one orbit to another. She is at
     // a berth only once she has docked, and never while she keeps company.
     // A leg that ends on a hold ends at no berth either.
     if (flight?.passage ? phase !== 'arrived' || !!flight.intercept : s.keeping) return null;
     const arriving = phase === 'braking' || phase === 'arrived';
     const port =
-      phase === 'parked'
-        ? orbitalPort('earth', null)
-        : flight && (arriving ? orbitalPort(flight.target, flight.slot) : this.origin(flight));
+      from !== undefined
+        ? orbitalPort(s.reference, from)
+        : phase === 'parked'
+          ? orbitalPort('earth', null)
+          : flight && (arriving ? orbitalPort(flight.target, flight.slot) : this.origin(flight));
     if (!port) return null;
     const host = s.bodies.find((b) => b.body.id === port.id)!;
     const { state } = s;
     let offset: Vec3 = [0, 0, 0];
     let tangent = subtract(state.velocity, host.velocity);
     let speed = 0;
-    if (flight && (phase === 'braking' || phase === 'accelerating')) {
+    if (from !== undefined) {
+      const station = berthState(this.gravity, undefined, port.id, from, state.elapsed, host.position, host.velocity);
+      offset = subtract(station.position, state.position);
+      tangent = subtract(station.velocity, host.velocity);
+      speed = norm(subtract(station.velocity, state.velocity));
+    } else if (flight && (phase === 'braking' || phase === 'accelerating')) {
       const station = this.station(s, flight, port);
       offset = subtract(station.position, state.position);
       tangent = subtract(tangent, station.velocity);
@@ -212,4 +220,6 @@ export type DeckStatus = ReturnType<OrbitalPorts['snapshot']> & {
   docks?: DockAssignments;
   berth?: Port;
   passage?: Passage;
+  escortFix?: State;
+  escortHost?: string;
 };

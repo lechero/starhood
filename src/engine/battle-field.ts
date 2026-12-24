@@ -3,7 +3,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import type { Propagator } from '../lib/flight/propagator';
 import type { DeckStatus } from './ship-ports';
 
-interface Primary {
+export interface Primary {
   id?: string;
   pose?: import('three').Quaternion;
   name: string;
@@ -45,13 +45,25 @@ export function localField(status: DeckStatus, gravity: Propagator) {
 }
 
 export class BattleField {
-  constructor(readonly primary?: Primary) {}
+  constructor(private readonly source?: Primary) {}
+
+  get primary() {
+    return this.primaryFor();
+  }
+
+  primaryFor(_position?: Vec3, _origin?: Vec3) {
+    return this.source;
+  }
 
   get reading() {
-    const body = this.primary;
+    return this.readingAt();
+  }
+
+  readingAt(unit?: { position: Vec3; velocity: Vec3 }, origin: Vec3 = [0, 0, 0]) {
+    const body = this.primaryFor(unit?.position, origin);
     if (!body) return { name: 'Open space', altitude: 0, speed: 0, gravity: 0, period: 0 };
-    const r = Math.hypot(...body.position);
-    const speed = Math.hypot(...body.velocity);
+    const r = Math.hypot(...body.position.map((x, i) => (unit ? x + (unit.position[i] - origin[i]) : x)));
+    const speed = Math.hypot(...body.velocity.map((x, i) => x + (unit?.velocity[i] ?? 0)));
     const inverseAxis = 2 / r - speed ** 2 / body.mu;
     return {
       name: body.name,
@@ -82,7 +94,6 @@ export class BattleField {
   // Split each gravity impulse around the drive step, sampling both
   // endpoints of the reference orbit. Only propulsion spends delta-v.
   kick(unit: { position: Vec3; velocity: Vec3 }, origin: Vec3, dt: number) {
-    if (!this.primary) return;
     const tide = this.tide(unit.position, origin);
     for (let i = 0; i < 3; i++) unit.velocity[i] += 0.5 * dt * tide[i];
   }

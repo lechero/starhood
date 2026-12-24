@@ -5,6 +5,7 @@ import { subtract } from '../lib/flight/propagator';
 import { facilityKey, facilityPositions, orbitQuarter, supportRadius } from './facilities';
 import { localHub } from '../lib/flight/ship-traffic';
 import { fleetKey, fleetPositions } from './capitals';
+import { relativeOrbit } from './orbit-track';
 import { berthTrail, bodyTrack, circularTrack } from './ship-tracks';
 import { trafficTracks, type ScopeTraffic } from './ship-tactical';
 import type { DeckStatus } from './ship-ports';
@@ -49,6 +50,7 @@ export function localPicture(s: DeckStatus, traffic: ScopeTraffic): BattlePictur
   const position = subtract(s.state.position, ring.position);
   const velocity = subtract(s.state.velocity, ring.velocity);
   const berth = berthTrail(s);
+  const track = s.freeFlight && !s.planning ? relativeOrbit(ring, position, velocity) : undefined;
   const route = berth.length ? undefined : bodyTrack(s, ring.host.id);
   const contacts: Blip[] = [
     {
@@ -59,7 +61,11 @@ export function localPicture(s: DeckStatus, traffic: ScopeTraffic): BattlePictur
       position,
       velocity,
       past: berth.length ? berth.reverse() : (route?.past ?? []),
-      future: berth.length ? circularTrack(position, scale(velocity, ring.period / TAU), 0.18) : (route?.future ?? []),
+      future: track
+        ? track.points.slice(0, 25)
+        : berth.length
+          ? circularTrack(position, scale(velocity, ring.period / TAU), 0.18)
+          : (route?.future ?? []),
     },
   ];
   for (const { ship, period, offset, tangent, live, orbit } of fleetPositions(s, ring)) {

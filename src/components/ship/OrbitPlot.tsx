@@ -20,12 +20,7 @@ export function OrbitPlot(props: { track: OrbitTrack }) {
         ' km/s'
       }
     >
-      <svg viewBox="-32 -32 64 64" aria-hidden="true">
-        <circle r={orbit().radius} fill="#214565" stroke="#688daa" />
-        <polyline fill="none" stroke="#bfa3ff" stroke-width="1.7" points={orbit().trace} />
-        <polyline fill="none" stroke="#fff" stroke-width="2.6" points={orbit().ahead} />
-        <circle cx={orbit().x} cy={orbit().y} r="4" fill="#ecddff" stroke="#5d3d9b" />
-      </svg>
+      <OrbitDiagram track={orbit()} />
       <div>
         <b>{orbit().name} orbit</b>
         <span>
@@ -33,5 +28,17 @@ export function OrbitPlot(props: { track: OrbitTrack }) {
         </span>
       </div>
     </div>
+  );
+}
+
+export function OrbitDiagram(props: { track: OrbitTrack }) {
+  const orbit = () => props.track;
+  return (
+    <svg viewBox="-32 -32 64 64" aria-hidden="true">
+      <circle r={orbit().radius} fill="#214565" stroke="#688daa" />
+      <polyline fill="none" stroke="#bfa3ff" stroke-width="1.7" points={orbit().trace} />
+      <polyline fill="none" stroke="#fff" stroke-width="2.6" points={orbit().ahead} />
+      <circle cx={orbit().x} cy={orbit().y} r="4" fill="#ecddff" stroke="#5d3d9b" />
+    </svg>
   );
 }

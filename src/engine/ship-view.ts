@@ -1348,7 +1348,7 @@ export function shipView(
       const previousFit = dockFit;
       // In an untimed formation the berth stays in place until Aurora actually burns away.
       dockFit = s.motion.dockFit;
-      if (battle) {
+      if (battle && !s.freeFlight) {
         const { game } = battle;
         const displacement = game.deck ? from.fromArray(game.origin).distanceTo(to.fromArray(game.flag.position)) : 0;
         dockFit *= 1 - Math.max(ramp(displacement, 0, 4000), game.patrolling ? 0 : ramp(game.battleTime, 0, 9));
@@ -2123,7 +2123,7 @@ export function shipView(
         }
         if (mooring?.angle) station.mesh.rotateZ(Math.PI);
         const metres = sited.range * 1000;
-        const perspective = stationPerspective(metres);
+        const perspective = s.freeFlight ? { scale: 1, gap: metres } : stationPerspective(metres);
         const scale =
           perspective.scale *
           (1 - blend) *
@@ -2137,7 +2137,7 @@ export function shipView(
           .multiplyScalar(scale * unit);
         if (metres > 0) {
           const direction = to.fromArray(sited.offset).normalize();
-          if (berth && !flight?.ports && berth.range < 9) {
+          if (berth && !s.freeFlight && !flight?.ports && berth.range < 9) {
             const normal = from.set(0, 1, 0).applyQuaternion(berthing);
             turn.setFromUnitVectors(normal, direction);
             direction
@@ -2163,7 +2163,7 @@ export function shipView(
       }
       if (!harboured) boats?.update(undefined, undefined);
       if ((framing || spectator) && station.mesh.visible) {
-        if (engagement) {
+        if (engagement && !s.freeFlight) {
           // Keep the yard at the launch point as Aurora leaves it in the exercise.
           const { origin, flag } = engagement.game;
           station.mesh.position.addScaledVector(

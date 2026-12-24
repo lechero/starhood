@@ -9,7 +9,11 @@ export function vesselFlight(s: DeckStatus) {
   const motion = motionAt(s, frame);
   const { track } = velocityAngles(motion.velocity);
   const leg = s.course;
-  const used = leg ? burnDeltaV(leg, s.state.elapsed) : 0;
+  const used = leg
+    ? burnDeltaV(leg, s.state.elapsed)
+    : s.freeFlight
+      ? availableDeltaV(s.freeFlight.startFuel) - availableDeltaV(s.fuel)
+      : 0;
   return {
     frame: referenceName(s, frame),
     velocity: motion.velocity,

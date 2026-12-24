@@ -8,6 +8,7 @@ import { fleetPositions, type Capital } from './capitals';
 // Reuse the exact orbital fix drawn by the station map. This snapshot only
 // goes to the renderer. The player's orders, clock and stores stay on Aurora.
 export function fleetObserver(s: DeckStatus, ship: Capital) {
+  if (ship.hull === 'vigil' && s.escortHost && s.escortHost !== ship.id) ship = { ...ship, id: s.escortHost };
   const ring = s.orbitFor(ship.id);
   const contact = fleetPositions(s, ring).find((p) => p.ship.hull === ship.hull);
   if (!contact) return;
@@ -28,6 +29,7 @@ export function fleetObserver(s: DeckStatus, ship: Capital) {
     local: null,
     berth: undefined,
     planning: false,
+    freeFlight: undefined,
     course: null,
     destination: null,
     departure: null,
