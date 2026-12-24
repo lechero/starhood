@@ -51,6 +51,7 @@ import { facilityKey, facilitiesFor } from '~/engine/facilities';
 import { localHost } from '~/engine/ship-local';
 import { fleetObserver } from '~/engine/fleet-observer';
 import { parking } from '~/engine/aurora/airframes';
+import { inferredLength } from '~/engine/canon-fleet';
 import { capitals, fighters, wingName, fleetKey, fleetFor, type Capital, type OrbitalContact } from '~/engine/capitals';
 import { orbitalPort, type Port } from '~/engine/ship-ports';
 import { assignment, posting, type Offer } from '~/lib/flight/ship-jobs';
@@ -4424,7 +4425,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                           ? 'Span'
                           : contact().ship.hull === 'ton-emora'
                             ? 'Diameter'
-                            : 'Length'}
+                            : inferredLength(contact().ship.hull)
+                              ? 'Inferred length'
+                              : 'Length'}
                       </small>
                       {contact().ship.span.toLocaleString('en-US')} m
                     </div>

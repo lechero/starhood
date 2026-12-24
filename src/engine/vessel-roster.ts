@@ -1,7 +1,7 @@
 import { TAU } from '../lib/astro/constants';
 import { berthId, berthSlot } from '../lib/vessel/orders';
 import type { Circle } from '../lib/vessel/track';
-import { auroraMetres } from './canon-fleet';
+import { auroraMetres, inferredLength } from './canon-fleet';
 import { capitals, type Capital, type Hull } from './capitals';
 import { arsenal, isArmed } from './fleet-arsenal';
 import { inspectionLabel } from './fleet-inspection';
@@ -59,14 +59,16 @@ export const authorityNames: Record<Authority, string> = {
   hostile: 'Hostile',
 };
 
-// The published numbers of the class leaders, from the canon sheets.
-const registries: Partial<Record<Hull, string>> = { defender: 'BV-01', intrepid: 'BV-03' };
+// The published numbers of the class leaders, from the canon sheets, and the
+// number in the title of the later Aurora's first book.
+const registries: Partial<Record<Hull, string>> = { defender: 'BV-01', intrepid: 'BV-03', 'ev-01': 'EV-01' };
 // Starhood's own figures. Nothing published gives these hulls a thrust or a
 // reserve. The frigates match their battle drives in `fleet-orders.ts`.
 const drives: Partial<Record<Hull, Vessel['drive']>> = {
   vigil: { g: 0.95, deltaV: 24 },
   wayfarer: { g: 0.95, deltaV: 36 },
   scout: { g: 1.5, deltaV: 30 },
+  'ev-01': { g: 1.1, deltaV: 32 },
   defender: { g: 0.48, deltaV: 18 },
   intrepid: { g: 0.4, deltaV: 16 },
 };
@@ -116,7 +118,7 @@ export function particulars(vessel: Vessel): [name: string, value: string][] {
   return [
     ['Class', vessel.kind],
     ['Flag', vessel.faction + ' · ' + authorityNames[vessel.authority]],
-    ['Length', Math.round(vessel.metres).toLocaleString('en-US') + ' m'],
+    ['Length', Math.round(vessel.metres).toLocaleString('en-US') + ' m' + (inferredLength(vessel.id) ? ' · inferred' : '')],
     ['Battery', vessel.battery ?? 'Unarmed'],
     ['Flight deck', vessel.bays ? (vessel.bays === 'Bays' ? 'Yes' : vessel.bays) : 'None'],
     ...(vessel.drive

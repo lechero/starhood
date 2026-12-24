@@ -1,9 +1,10 @@
 // Vessels drawn by Ryk Brown's artists, measured from the published sheets.
 // This file holds our own measurements. The drawings stay on the author's site.
+// Aurora EV-01 has no sheet. She is read from the covers of Part 3.
 const sheets = 'https://frontierssaga.com/wp-content/uploads/2014/01/';
 export const auroraMetres = 1477;
 
-export type CanonHull = 'defender' | 'intrepid' | 'cruiser' | 'scout' | 'avendahl' | 'battleship';
+export type CanonHull = 'defender' | 'intrepid' | 'cruiser' | 'scout' | 'avendahl' | 'battleship' | 'ev-01';
 // Half beam, crown and keel in thousandths of the length, at 41 even
 // stations from the bow. Masts and gun barrels are left out.
 export type Station = [half: number, crown: number, keel: number];
@@ -328,4 +329,129 @@ export const canonFleet: Record<CanonHull, Sheet> = {
       [198, 49, 8],
     ],
   },
+  // Aurora EV-01, the ship of Part 3. The author has published no length, no
+  // sheet and no plan. One reader's review calls her about a third the size of
+  // the first Aurora, and a third of 1,477 m is about 490 m.
+  // The stations are the lines that lay her on the outline in ev01Patch. The
+  // cabin on the raised deck is left out. No picture shows her from straight
+  // ahead, abeam or above, so breadth against depth is good to about a tenth.
+  'ev-01': {
+    source: 'https://frontierssaga.com/wp-content/uploads/2022/05/Liberty-and-Truth-500x800-1.jpg',
+    metres: 490,
+    pixels: 416,
+    scale: 'inferred',
+    stations: [
+      [1, 1, -3],
+      [38, 16, -19],
+      [60, 24, -34],
+      [78, 30, -44],
+      [93, 35, -52],
+      [107, 40, -59],
+      [120, 44, -65],
+      [132, 46, -71],
+      [142, 52, -76],
+      [148, 54, -81],
+      [155, 56, -84],
+      [158, 58, -88],
+      [159, 59, -90],
+      [159, 61, -92],
+      [159, 63, -93],
+      [157, 67, -95],
+      [149, 70, -95],
+      [145, 73, -95],
+      [149, 78, -94],
+      [154, 84, -92],
+      [157, 89, -91],
+      [158, 94, -88],
+      [158, 98, -85],
+      [159, 101, -81],
+      [159, 103, -75],
+      [158, 104, -64],
+      [155, 105, -51],
+      [151, 106, -51],
+      [147, 106, -51],
+      [143, 100, -51],
+      [138, 98, -51],
+      [132, 97, -51],
+      [126, 95, -51],
+      [119, 93, -51],
+      [112, 89, -51],
+      [103, 85, -50],
+      [93, 79, -49],
+      [80, 71, -47],
+      [66, 61, -42],
+      [50, 48, -37],
+      [2, 3, -2],
+    ],
+  },
 };
+// True where the author published no length and ours is worked out.
+export const inferredLength = (hull: string) => canonFleet[hull as CanonHull]?.scale === 'inferred';
+
+type Pixel = [x: number, y: number];
+// The patch on the cover of Part 3 Episode 3, our one view of the whole hull:
+// her outline in pixels of the 500 by 800 picture, traced by eye, and the view
+// that fits it. She is seen from port, abaft the beam and from above.
+export const ev01Patch: {
+  far: Pixel[];
+  near: Pixel[];
+  bow: number;
+  stern: number;
+  view: { abaft: number; above: number; roll: number; distance: number; scale: number; centre: Pixel };
+} = {
+  // The upper edge of the hull across the picture, then the lower edge.
+  far: [
+    [52.2, 345.4],
+    [69.4, 341.2],
+    [93.4, 340.2],
+    [114.1, 338.5],
+    [138.1, 336.4],
+    [162.2, 337.1],
+    [182.8, 340.2],
+    [200, 345.4],
+    [220.6, 352.6],
+    [241.2, 359.1],
+    [275.6, 363.9],
+    [310, 372.2],
+    [344.4, 385.2],
+    [378.8, 401.4],
+    [406.2, 418.6],
+    [430.3, 437.5],
+    [447.5, 454.7],
+  ],
+  near: [
+    [60.8, 399.7],
+    [72.8, 411.7],
+    [90, 425.5],
+    [114.1, 439.2],
+    [145, 451.2],
+    [172.5, 461.6],
+    [200, 468.4],
+    [220.6, 474.3],
+    [248.1, 477.7],
+    [275.6, 483.9],
+    [310, 492.5],
+    [344.4, 502.1],
+    [371.9, 508],
+    [395.9, 510.7],
+    [420, 510],
+    [440.6, 505.6],
+  ],
+  bow: 42.6,
+  stern: 458.2,
+  // Angles in degrees. The eye stands this many ship lengths away, and the
+  // scale is the length of the ship in pixels at that distance.
+  view: { abaft: 37.2, above: 28.5, roll: 1.1, distance: 2.71, scale: 502, centre: [228.9, 414.0] },
+};
+// Where a point of the ship falls on the patch: station from the bow, distance
+// to port and height, all as fractions of the length.
+export function onPatch(s: number, port: number, up: number): Pixel {
+  const { abaft, above, roll, distance, scale, centre } = ev01Patch.view;
+  const [a, e, r] = [abaft, above, roll].map((v) => (v * Math.PI) / 180);
+  const aft = s - 0.5,
+    out = aft * Math.sin(a) + port * Math.cos(a);
+  const near = (scale * distance) / (distance - out * Math.cos(e) - up * Math.sin(e));
+  const x = near * (aft * Math.cos(a) - port * Math.sin(a)),
+    y = near * (up * Math.cos(e) - out * Math.sin(e));
+  return [centre[0] + x * Math.cos(r) - y * Math.sin(r), centre[1] - y * Math.cos(r) - x * Math.sin(r)];
+}

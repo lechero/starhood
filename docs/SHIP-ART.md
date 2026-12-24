@@ -113,7 +113,7 @@ Orders are grouped by bridge station. A dimmed station cannot act on the selecte
 
 For every hull but Aurora, Flight ops describes her and opens her model for a close inspection. The inspector reads her altitude from her orders, so it agrees with the column. Systems shows her card: class, flag, length, battery, flight deck and present orbit. A hull under your flag also lists her thrust, her orbit reserve and the Δv she has left. Tactical and Port, described below, lead to orders. The orders themselves are given at her Helm, and only if she sails under your flag.
 
-Vigil, Wayfarer, Defender, Intrepid and the FTL scout take two orders at Helm.
+Vigil, Wayfarer, Defender, Intrepid, the FTL scout and Aurora EV-01 take two orders at Helm.
 
 - **Change orbit** moves her to the altitude on the slider. She makes the first burn as soon as the clock moves. With the clock held you can still replace or withdraw the order.
 - **Rendezvous** meets another vessel or a station of the ring. She waits for the transfer window, climbs or descends, and arrives astern of the target. A target on her own orbit is reached by a phasing orbit, described below. The book refuses a rendezvous with a ship that is itself waiting to meet her, and names the order to withdraw first.

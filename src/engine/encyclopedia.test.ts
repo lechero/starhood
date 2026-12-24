@@ -41,3 +41,11 @@ it('offers the correct inspector controls on every fleet and fighter model', () 
     for (const key of views) expect(inspectionLabel(ship, key)).toBeTruthy();
   }
 });
+
+it('says so where a length is inferred', () => {
+  const label = (id: string) => encyclopedia.find((e) => e.id === id)!.sizeLabel;
+  expect(encyclopedia.find((e) => e.id === 'ev-01')).toMatchObject({ name: 'Aurora EV-01', size: '490 m' });
+  expect(label('ev-01')).toBe('Inferred length');
+  expect(label('battleship')).toBe('Inferred length');
+  expect(label('defender')).toBe('Length');
+});
