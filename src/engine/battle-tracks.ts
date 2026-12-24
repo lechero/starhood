@@ -25,9 +25,10 @@ export interface TrackLayers {
   forecast: boolean;
   possible: boolean;
   heat: boolean;
+  ranges?: boolean;
 }
-export const allTracks: TrackLayers = { history: true, forecast: true, possible: true, heat: true };
-export const noTracks: TrackLayers = { history: false, forecast: false, possible: false, heat: false };
+export const allTracks: TrackLayers = { history: true, forecast: true, possible: true, heat: true, ranges: true };
+export const noTracks: TrackLayers = { history: false, forecast: false, possible: false, heat: false, ranges: false };
 
 type Fix = { position: Vec3; velocity: Vec3; time: number; deltaV: number };
 export interface ContactTrack {
@@ -58,7 +59,7 @@ const thermal: Record<TrackKind, { rise: number; fall: number; idle: number; plu
 const infraredReach = 42000;
 const craftRadar = { Ship: 24000, Fighter: 4200, Shuttle: 4200, Missile: 2400, Torpedo: 2800 };
 // A shuttle carries a fighter's set and returns a fighter's echo.
-const radarReach: Record<'Ship' | 'Fighter' | 'Shuttle', Record<TrackKind, number>> = {
+export const radarReach: Record<'Ship' | 'Fighter' | 'Shuttle', Record<TrackKind, number>> = {
   Ship: { Ship: 90000, Fighter: 9000, Shuttle: 9000, Missile: 5500, Torpedo: 6500 },
   Fighter: craftRadar,
   Shuttle: craftRadar,
@@ -124,6 +125,21 @@ export class BattleTracks {
   time = 0;
   // How much farther the ships' sets see than the ones they sailed with.
   reach = 1;
+  masked?: (from: Vec3, to: Vec3) => boolean;
+  get shipRange() {
+    return radarReach.Ship.Ship * this.reach;
+  }
+
+  checkpoint() {
+    return { ticks: this.ticks, time: this.time, reach: this.reach, entries: [...this.book] };
+  }
+  restore(save: ReturnType<BattleTracks['checkpoint']>) {
+    this.book.clear();
+    for (const [id, track] of save.entries) this.book.set(id, track);
+    this.ticks = save.ticks;
+    this.time = save.time;
+    this.reach = save.reach;
+  }
 
   of(unit: { id: number }) {
     return this.book.get(unit.id);
@@ -188,9 +204,10 @@ export class BattleTracks {
     }
   }
 
-  // A hull is always held optically. Small craft need a return or a plume.
+  // In a live engagement even a capital needs a clear line of sight.
   private detect(unit: Emitter, heat: number, watchers: Emitter[]): TrackSource {
-    let nearest = Infinity;
+    let warm = false;
+    const thermalRange = unit.kind === 'Ship' ? 0 : heatReach(unit.kind, unit.length, heat) * this.reach;
     for (const w of watchers) {
       const range = Math.hypot(
         unit.position[0] - w.position[0],
@@ -198,11 +215,15 @@ export class BattleTracks {
         unit.position[2] - w.position[2],
       );
       const gain = w.kind === 'Ship' ? this.reach : 1;
-      if (range <= radarReach[w.kind as 'Ship' | 'Fighter' | 'Shuttle'][unit.kind] * gain) return 'Radar';
-      if (w.kind === 'Ship') nearest = Math.min(nearest, range);
+      const radar = range <= radarReach[w.kind as 'Ship' | 'Fighter' | 'Shuttle'][unit.kind] * gain;
+      // Avoid an ephemeris lookup for every out-of-range pair at 24×.
+      if (!radar && (warm || w.kind !== 'Ship' || range > thermalRange)) continue;
+      if (this.masked?.(w.position, unit.position)) continue;
+      if (radar) return 'Radar';
+      warm = true;
     }
-    if (unit.kind === 'Ship') return 'Radar';
-    return nearest <= heatReach(unit.kind, unit.length, heat) * this.reach ? 'Heat' : 'Lost';
+    if (unit.kind === 'Ship') return this.masked ? 'Lost' : 'Radar';
+    return warm ? 'Heat' : 'Lost';
   }
 
   // Where the plot puts the contact. A lost track coasts from its last fix,

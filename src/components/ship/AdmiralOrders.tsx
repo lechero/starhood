@@ -117,7 +117,9 @@ export function AdmiralOrders(props: {
     return () => media.removeEventListener('change', update);
   });
   const late = () =>
-    !patrol() && selected().some((unit) => unit.eta && unit.eta + actions().hud().elapsed > battleLimit);
+    !patrol() &&
+    !actions().hud().closing &&
+    selected().some((unit) => unit.eta && unit.eta + actions().hud().elapsed > battleLimit);
   const commandable = () => selected().length > 0 && !selected().some((u) => u.returning);
   const canRecall = () => selected().some((u) => u.deck && !u.returning);
   const coasting = () => selected().some((unit) => unit.drift !== undefined);
@@ -194,7 +196,10 @@ export function AdmiralOrders(props: {
                 <button disabled={!canRecall()} onClick={() => actions().recall('selected')}>
                   Recall selected
                 </button>
-                <button disabled={!fleet().roster.some((u) => u.deck && !u.returning)} onClick={() => actions().recall()}>
+                <button
+                  disabled={!fleet().roster.some((u) => u.deck && !u.returning)}
+                  onClick={() => actions().recall()}
+                >
                   Recall all
                 </button>
               </Show>
@@ -306,8 +311,14 @@ export function AdmiralOrders(props: {
             </Show>
             <For each={recovery()?.spots ?? []}>{(line) => <p class="ao-landing">{line}</p>}</For>
           </Show>
+          <Show when={remote() && singles().length > 1}>
+            <div class="ao-split ao-fleet">
+              <button onClick={() => actions().select(singles().map((unit) => unit.id))}>Select all</button>
+              <button onClick={() => actions().select([])}>Clear</button>
+            </div>
+          </Show>
           <div class="ao-label">
-            {remote() ? 'Interceptor' : 'Allies'} <span>Δv left · m/s</span>
+            {remote() ? 'Interceptors' : 'Allies'} <span>Δv left · m/s</span>
           </div>
           <For each={singles()} keyed={false}>
             {(u) => (
@@ -325,7 +336,7 @@ export function AdmiralOrders(props: {
           <Show when={coasting()}>
             <p>Coast shows the offset from straight flight after 30 s under local gravity.</p>
           </Show>
-          <Show when={!remote()}>
+          <Show when={!remote() || selected().length > 1}>
             <div class="ao-label">Move formation</div>
             <div class="ao-split">
               <For each={['Screen', 'Line'] as const}>
@@ -339,11 +350,13 @@ export function AdmiralOrders(props: {
                 )}
               </For>
             </div>
-            <p>
-              {fleet().formation === 'Line'
-                ? 'Move abreast. Arrive together.'
-                : 'Fighters screen the flanks. Petrels trail the ships.'}
-            </p>
+            <Show when={!remote()}>
+              <p>
+                {fleet().formation === 'Line'
+                  ? 'Move abreast. Arrive together.'
+                  : 'Fighters screen the flanks. Petrels trail the ships.'}
+              </p>
+            </Show>
           </Show>
           <div class="ao-split ao-actions">
             <button
@@ -405,7 +418,10 @@ export function AdmiralOrders(props: {
                 {Math.round(field().altitude).toLocaleString('en-US')} km altitude · {field().speed.toFixed(2)} km/s{' '}
                 {field().period ? ' · ' + (field().period / 3600).toFixed(2) + ' h orbit' : ''}
               </p>
-              <p>{selected().length === 1 ? selected()[0].name : actions().hud().flagship} · Burns change the orbit and spend Δv.</p>
+              <p>
+                {selected().length === 1 ? selected()[0].name : actions().hud().flagship} · Burns change the orbit and
+                spend Δv.
+              </p>
             </Show>
           </Show>
           <Show when={patrol()}>

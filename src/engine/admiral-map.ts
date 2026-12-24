@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { ADMIRAL_FORMATION, ADMIRAL_SECTOR } from './admiral-zoom';
+import { ADMIRAL_FORMATION, ADMIRAL_SECTOR, ADMIRAL_THEATER } from './admiral-zoom';
 import { shipOrbit } from './ship-transit';
 import type { BattleLayer } from './vessel-battle-view';
 
@@ -80,14 +80,28 @@ export class AdmiralMap {
 
   // Use the available width on a landscape screen (height on a phone).
   // Only a deliberate Battle fit uses this range. Panning releases it.
-  fit({ game, focus }: BattleLayer, ship: Quaternion, azimuth: number, width: number, height: number, polar = 0) {
+  fit(
+    { game, focus }: BattleLayer,
+    ship: Quaternion,
+    azimuth: number,
+    width: number,
+    height: number,
+    polar = 0,
+    span = Math.min(width, height),
+  ) {
     // Measure both axes in the camera plane. A phone in landscape can fit
     // a long formation across the screen even with very little headroom.
     shipOrbit(azimuth, polar, this.rotation).invert().multiply(ship);
-    const span = Math.min(width, height);
     let reach = 0;
     const [x, y, z] = focus.position;
     for (const unit of game.units) {
+      if (
+        game.staged &&
+        unit !== focus &&
+        unit.friendly &&
+        Math.hypot(unit.position[0] - x, unit.position[1] - y, unit.position[2] - z) > ADMIRAL_THEATER * 1000
+      )
+        continue;
       const [a, b, c] = unit.position;
       const p = this.point.set(a - x, b - y, c - z).applyQuaternion(this.rotation);
       const r = unit.length / 2;
@@ -97,7 +111,10 @@ export class AdmiralMap {
       );
       reach = Math.max(reach, span * extent + Math.max(0, p.z) / 2);
     }
-    return Math.max(ADMIRAL_FORMATION, Math.min(ADMIRAL_SECTOR, Math.ceil(reach / 500) / 2));
+    return Math.max(
+      ADMIRAL_FORMATION,
+      Math.min(game.staged ? ADMIRAL_THEATER : ADMIRAL_SECTOR, Math.ceil(reach / 500) / 2),
+    );
   }
 
   update(

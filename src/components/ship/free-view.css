@@ -134,7 +134,7 @@
 /* Solar and navigation add a row of switches on the narrowest screens.
    Reserve its height below the weapons desk so Free view stays clickable. */
 @media (max-width:499px), (max-width:540px) and (min-height:601px) {
-  .sd[data-admiral][data-battle]:has(.sd-zoom .sd-projection) {--battle-bottom:calc(var(--hud-bottom) + 128px);}
+  .sd[data-admiral][data-battle]:not([data-compact-battle]):has(.sd-zoom .sd-projection) {--battle-bottom:calc(var(--hud-bottom) + 128px);}
   .sd[data-admiral][data-vessel][data-battle][data-overhead] .sd-zoom .sd-projection {
     flex-basis:100%; order:1; justify-content:space-evenly; padding:0; border:none;
   }

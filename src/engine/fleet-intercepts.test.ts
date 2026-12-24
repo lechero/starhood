@@ -21,13 +21,14 @@ function launch(world = 'jupiter') {
 afterEach(() => fleetBook.clear());
 
 describe('Admiral intercepts', () => {
-  it('uses the selected ship’s drive, rejects stale contacts and reserves both sides of the order', () => {
+  it('uses the selected ship’s drive, rejects stale contacts and permits reinforcements from free ships', () => {
     const { session, order, other, target, s } = launch();
     const options = interceptOptions(s);
     expect(options.map((v) => v.ship.hull)).toEqual(['wayfarer', 'defender', 'intrepid']);
     expect(options[0].hold).toBeTruthy();
     expect(interceptTime(s, 'jupiter', options[1].drive).seconds).toBeGreaterThan(order.arrive);
-    expect(dispatchIntercept(s, 'jupiter', target.id, 'defender')).toBe(false);
+    expect(dispatchIntercept(s, 'jupiter', target.id, 'defender')).toBe(true);
+    expect(fleetBook.recall('defender', 0)).toBe(true);
     expect(dispatchIntercept(s, 'jupiter', other.id, 'wayfarer')).toBe(false);
     expect(dispatchIntercept(s, 'jupiter', other.id, 'vigil')).toBe(false);
     expect(dispatchIntercept(s, 'jupiter', other.id, 'karuzara')).toBe(false);

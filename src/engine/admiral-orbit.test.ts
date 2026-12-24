@@ -150,7 +150,8 @@ describe('Admiral orbital orders', () => {
     expect(ship.fuel).toBeLessThan(previous);
     expect(ship.clock.elapsed).toBeCloseTo(5);
     expect(availableDeltaV(ship.fuel) * 1000).toBeCloseTo(flag.deltaV, 6);
-    expect(game.units.some((u) => u.kind === 'Torpedo')).toBe(true);
+    expect(game.closing).toBe(true);
+    expect(game.units.some((u) => u.kind === 'Torpedo')).toBe(false);
   });
 
   it('keeps the Petrel reserves separate when a saved interceptor wing is replaced with Eagles', () => {

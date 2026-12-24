@@ -74,6 +74,18 @@ export class BattleField {
     };
   }
 
+  // Test the whole sensor / fire-control ray against the moving primary.
+  // Position is the free-fall origin relative to the planet, in metres.
+  occluded(from: Vec3, to: Vec3, origin: Vec3) {
+    const body = this.primaryFor(from, origin);
+    if (!body) return false;
+    const a = from.map((x, i) => body.position[i] + x - origin[i]);
+    const d = to.map((x, i) => x - from[i]);
+    const dot = (v: number[]) => d.reduce((sum, x, i) => sum + x * v[i], 0);
+    const t = Math.max(0, Math.min(1, -dot(a) / Math.max(1, dot(d))));
+    return Math.hypot(...a.map((x, i) => x + t * d[i])) < body.radius;
+  }
+
   // Differential gravity, not the full surface acceleration. A co-located
   // contact feels zero relative acceleration and burns no propellant.
   tide(position: Vec3, origin: Vec3): Vec3 {

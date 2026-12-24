@@ -74,7 +74,7 @@ export function battleFleet(dot: Texture) {
     return { root, drive, fighter };
   }
 
-  function update(game: VesselBattle, flagshipScale = 1) {
+  function update(game: VesselBattle, flagshipScale = 1, metresPerPixel = 0) {
     root.position.fromArray(game.flag.position).multiplyScalar(-1 / metresPerUnit);
     for (const [unit, b] of bodies)
       if (!game.units.includes(unit)) {
@@ -92,6 +92,7 @@ export function battleFleet(dot: Texture) {
       }
       body.root.visible = true;
       if (u === game.flag) body.root.scale.setScalar(flagshipScale);
+      else if (u.rack) body.root.scale.setScalar(Math.max(1, (28 * metresPerPixel) / u.length));
       body.root.position.fromArray(u.position);
       // During ejection use the moving tube's frame. A carrier's
       // sideways momentum must not rotate a missile through its door.

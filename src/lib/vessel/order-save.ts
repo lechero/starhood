@@ -58,6 +58,7 @@ function terms(value: unknown): value is Terms | undefined {
 function intercept(value: unknown): value is Intercept {
   const item = record(value);
   if (
+    (item.engagement !== undefined && typeof item.engagement !== 'string') ||
     typeof item.hull !== 'string' ||
     typeof item.world !== 'string' ||
     typeof item.target !== 'string' ||

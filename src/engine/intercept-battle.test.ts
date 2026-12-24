@@ -8,12 +8,18 @@ import { BattleField, localField } from './battle-field';
 import { dispatchIntercept, interceptCommand } from './fleet-intercepts';
 import { ShipSession } from './ship-session';
 import { operationsLayer, threatWorlds } from './space-operations';
-import { battleLimit, VesselBattle } from './vessel-battle';
+import { battleLimit, ratedG, VesselBattle } from './vessel-battle';
 
 afterEach(() => {
   fleetBook.clear();
   vi.unstubAllGlobals();
 });
+
+function closeContact(game: VesselBattle) {
+  const [x, y, z] = game.flag.position;
+  game.get(game.lock)!.position = [x + 10000, y, z];
+  game.tracks.observe(game.units, 0, ratedG);
+}
 
 function intercept(world = 'jupiter', hull = 'defender') {
   const session = new ShipSession(() => {}, J2000);
@@ -50,6 +56,15 @@ it.each([
   expect(battle.order('Wing')).toBeUndefined();
   expect(battle.commands!.issue({ kind: 'Move', point: [300, 500, 60] })).toBe(true);
   expect(battle.commands!.issue({ kind: 'Attack', target: battle.lock })).toBe(true);
+  expect(battle.tracks.of(battle.get(battle.lock)!)?.source).toBe('Lost');
+  expect(battle.order('Missiles')).toBeUndefined();
+  battle.advance(1);
+  expect(battle.ammo.Missiles).toBe(12);
+  battle.advance(910, true);
+  expect(battle.closing).toBe(false);
+  expect(battle.battleTime).toBeCloseTo(0);
+  expect(battle.tracks.of(battle.get(battle.lock)!)?.source).toBe('Radar');
+  expect(battle.units.some((u) => u.kind === 'Missile' || u.kind === 'Torpedo')).toBe(false);
   battle.advance(1);
   expect(battle.ammo.Missiles).toBe(11);
   expect(battle.units.find((u) => u.kind === 'Missile' && u.friendly)?.launcher).toBe(battle.flag.id);
@@ -92,6 +107,7 @@ it('keeps the home fleet and magazines intact, pauses on entry and resumes the s
   expect(controls.running()).toBe(false);
   expect(controls.speed()).toBe(1);
   expect(controls.hud().flagship).toBe('Defender');
+  closeContact(battle);
   controls.order('Torpedoes');
   controls.directAttack();
   flush();
@@ -141,6 +157,7 @@ it('keeps orders and ammunition independent when switching between two engagemen
     flush();
   }
   join(order);
+  closeContact(controls.game()!);
   controls.order('Missiles');
   controls.directAttack();
   flush();
@@ -167,7 +184,10 @@ it.each(['cleared', 'disabled', 'escaped'] as const)(
     const battle = new VesselBattle('eagle', field, false, mission);
     if (result === 'cleared') battle.get(battle.lock)!.hp = 0;
     if (result === 'disabled') battle.flag.hp = 0;
-    if (result === 'escaped') battle.started = -battleLimit;
+    if (result === 'escaped') {
+      battle.closing = false;
+      battle.started = -battleLimit;
+    }
     battle.advance(0.1);
     expect(battle.outcome).toBe(result);
     expect(fleetBook.finishIntercept(order, order.arrive, result)).toBe(true);
