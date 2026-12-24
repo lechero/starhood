@@ -33,7 +33,7 @@ const categories = {
 const world = (id: string) => id[0].toUpperCase() + id.slice(1);
 const terrain = (id: string) =>
   'url(' +
-  (id === 'earth' ? '/bluemarble-2048.png' : id === 'moon' ? '/moon-overview.webp' : '/worlds/' + id + '-small.webp') +
+  (id === 'earth' ? '/bluemarble-2048.webp' : id === 'moon' ? '/moon-overview.webp' : '/worlds/' + id + '-small.webp') +
   ')';
 function instruction(step: Objective) {
   if (step.kind === 'dock') return 'Dock Aurora in ' + world(step.world) + ' orbit';

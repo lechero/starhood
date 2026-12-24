@@ -178,7 +178,7 @@
   background: #ab9a8b;
 }
 .sd-planet[data-id=moon] { background:#888 url(/moon-overview.webp) 50% center/250% 130%; }
-.sd-planet[data-id=earth] { background: #2a84d2 url(/bluemarble-2048.png) 58% center/240% 100%; }
+.sd-planet[data-id=earth] { background: #2a84d2 url(/bluemarble-2048.webp) 58% center/240% 100%; }
 .sd-planet:is([data-id=vesta],[data-id=pallas],[data-id=psyche]) { border-radius: 48% 55% 40% 58% / 50% 42% 60% 51%; transform: rotate(-24deg) scaleY(.83); }
 .sd-planet[data-id=mercury] { background: url(/worlds/mercury-small.webp) center/220% 110%; }
 .sd-planet[data-id=venus] { background: url(/worlds/venus-small.webp) center/220% 110%; }
@@ -428,7 +428,7 @@
 /* The scope uses the same optical centre as the Three.js camera. */
 .sd-scope { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
 .sd[data-map] .sd-scope { display: none; }
-.sd[data-overhead] .sd-beacon { pointer-events: none; }
+.sd[data-overhead]:not([data-tactical]) .sd-beacon { pointer-events: none; }
 .sd-projection { display: flex; gap: 3px; padding-left: 5px; border-left: 1px solid var(--line); }
 .sd-projection button[aria-pressed=true] { color: var(--cyan); background: #193449; }
 .sd-zoom .sd-projection button, .sd-zoom .sd-range-button { width: auto; padding: 0 11px; }

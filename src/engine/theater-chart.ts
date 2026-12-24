@@ -64,7 +64,7 @@ export class TheaterChart {
       this.planet = createGlobe(this.texture, 640)();
       this.draw();
     };
-    this.texture.src = '/bluemarble-2048.png';
+    this.texture.src = '/bluemarble-2048.webp';
     this.resize = new ResizeObserver(() => this.draw());
     this.resize.observe(canvas);
     const opts = { signal: this.events.signal };

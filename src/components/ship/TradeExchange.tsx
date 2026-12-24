@@ -60,7 +60,7 @@ type Orders = {
 function World(props: { name: string }) {
   const image = () =>
     props.name === 'Earth'
-      ? '/bluemarble-2048.png'
+      ? '/bluemarble-2048.webp'
       : props.name === 'Moon'
         ? '/moon-overview.webp'
         : '/worlds/' + props.name.toLowerCase() + '-small.webp';
