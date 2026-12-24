@@ -23,6 +23,7 @@ import {
   type OrbitalContact,
   type Detail,
 } from '~/engine/capitals';
+import { inferredLength } from '~/engine/canon-fleet';
 import type { DeckStatus, Port } from '~/engine/ship-ports';
 import type { stationView } from '~/engine/station-view';
 import { orderedPosition } from '~/engine/vessel-orders';
@@ -656,7 +657,11 @@ export function StationInspector(props: {
             {(ship) => (
               <>
                 <div class="ai-dimensions">
-                  <span>Model {base() ? 'span' : ship().hull === 'ton-emora' ? 'diameter' : 'length'}</span>
+                  <span>
+                    {inferredLength(ship().hull)
+                      ? 'Inferred length'
+                      : 'Model ' + (base() ? 'span' : ship().hull === 'ton-emora' ? 'diameter' : 'length')}
+                  </span>
                   <b>
                     {ship().span < 1000 ? ship().span + ' m' : ship().span / 1000 + ' km'} ·{' '}
                     {aircraft() ? ship().kind : (ship().span / 1477).toFixed(2) + '× Aurora'}

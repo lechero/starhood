@@ -176,6 +176,18 @@ export const capitals: Capital[] = [
     orbit: 1.18,
     phase: 0.22,
   },
+  {
+    id: 'earth',
+    hull: 'ev-01',
+    name: 'Aurora EV-01',
+    faction: 'Alliance',
+    kind: 'Expedition ship',
+    role: 'The later Aurora, a third the length of the first. A long smooth hull carries a raised deck with the bridge on it. Her shape is read from book covers and her length is inferred.',
+    color: 0xcfc4ff,
+    span: canonFleet['ev-01'].metres,
+    orbit: 1.4,
+    phase: -1.9,
+  },
   // The Jung line. These hulls are Starhood's own designs: see jung-fleet.ts.
   ...jungShips.map((hull): Capital => {
     const { name, kind, role, color, orbit, phase } = jungFleet[hull];

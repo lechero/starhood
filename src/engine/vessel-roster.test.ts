@@ -19,7 +19,7 @@ describe('vessel roster', () => {
 
   it('puts EDF and Alliance hulls under the flag and leaves the rest alone', () => {
     const under = roster.filter(commandable).map((vessel) => vessel.name);
-    expect(under).toEqual(['Vigil', 'Wayfarer', 'Defender', 'Intrepid', 'FTL scout']);
+    expect(under).toEqual(['Vigil', 'Wayfarer', 'Defender', 'Intrepid', 'FTL scout', 'Aurora EV-01']);
     expect(named('Avendahl').authority).toBe('allied');
     expect(named('Karuzara').authority).toBe('allied');
     expect(named('Ton-Emora').authority).toBe('hostile');
@@ -59,6 +59,10 @@ describe('vessel roster', () => {
     });
     expect(card('FTL scout').Battery).toBe('Unarmed');
     expect(card('FTL scout')['Flight deck']).toBe('None');
+    // Three hulls have no published length. Their cards say so.
+    expect(card('Aurora EV-01')).toMatchObject({ Length: '490 m · inferred', Battery: 'Unarmed', 'Flight deck': 'None' });
+    expect(card('FTL scout').Length).toBe('90 m · inferred');
+    expect(card('Defender').Length).toBe('2,954 m');
     expect(card('Karuzara')['Flight deck']).toBe('Falcons');
     expect(card('Ton-Emora').Flag).toBe('Jung · Hostile');
     expect(card('Avendahl').Thrust).toBeUndefined();

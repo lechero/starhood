@@ -26,8 +26,13 @@ export function inspectionLabel(ship: Capital, key: Detail) {
   if (isCraft(ship.hull))
     return { Hull: 'Hull', Section: '', Battery: 'Cockpit', Bays: 'Drives', Scale: 'Lineup' }[key];
   if (key === 'Battery')
-    return ({ wayfarer: 'Cranes', vigil: 'Array', scout: 'Crew pod' } as Record<string, string>)[ship.hull] ?? key;
+    return (
+      ({ wayfarer: 'Cranes', vigil: 'Array', scout: 'Crew pod', 'ev-01': 'Bridge' } as Record<string, string>)[
+        ship.hull
+      ] ?? key
+    );
   if (key === 'Bays' && ship.hull === 'scout') return 'Generators';
   if (key === 'Bays' && ship.hull === 'defender') return 'Drives';
+  if (key === 'Bays' && ship.hull === 'ev-01') return 'Intakes';
   return key;
 }

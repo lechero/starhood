@@ -1,6 +1,7 @@
 import type { Body } from '../lib/astro/types';
 import { livingSol } from '../lib/world/system';
 import { shipSite } from '../lib/flight/ship-belt';
+import { inferredLength } from './canon-fleet';
 import { capitals, craft, isCraft, type Capital } from './capitals';
 import { lengthM } from './aurora/airframes';
 import { rounds, type Round } from './aurora/ordnance-flight';
@@ -53,7 +54,14 @@ export const encyclopedia: Entry[] = [
     description: c.role,
     color: hex(c.color),
     size: metres(c.span),
-    sizeLabel: c.hull === 'karuzara' ? 'Model span' : c.hull === 'ton-emora' ? 'Diameter' : 'Length',
+    sizeLabel:
+      c.hull === 'karuzara'
+        ? 'Model span'
+        : c.hull === 'ton-emora'
+          ? 'Diameter'
+          : inferredLength(c.hull)
+            ? 'Inferred length'
+            : 'Length',
     aliases: c.hull === 'vigil' ? 'Talon' : c.hull === 'wayfarer' ? 'Rook' : undefined,
     source: { capital: c },
   })),

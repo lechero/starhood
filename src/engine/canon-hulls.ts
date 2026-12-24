@@ -13,7 +13,8 @@ import {
 } from './fleet-arsenal';
 import type { CanonHull } from './canon-fleet';
 
-// Hulls drawn on the author's concept sheets. Each is 400 units long, bow at
+// Hulls drawn on the author's concept sheets, and Aurora EV-01, who is known
+// only from book covers. Each is 400 units long, bow at
 // x = 200, with +Y to port. Positions below are thousandths of the length, so
 // they read straight off the stations in canon-fleet.ts.
 const U = 0.4;
@@ -1993,6 +1994,517 @@ function battleship(b: HullBuilder, guns: boolean) {
   }
 }
 
+// Aurora EV-01: a long lens of a hull over a shorter keel shell. The lines are
+// ours, fitted to her patch: half beam, crown, chine and belly of the upper
+// hull by station.
+const lens = [
+  [0, 0.5, 1, -2, -3],
+  [3, 9, 5, -3, -8],
+  [8, 18, 9, -2, -11],
+  [16, 29, 13, 0, -13],
+  [30, 43, 18, 2, -15],
+  [50, 60, 24, 5, -16],
+  [80, 81, 31, 11, -17],
+  [115, 102, 38, 17, -18],
+  [150, 120, 44, 23, -18],
+  [220, 147, 54, 32, -18],
+  [300, 154, 57, 33, -18],
+  [350, 151, 59, 31, -19],
+  [418, 145, 66, 27, -24],
+  [500, 157, 83, 23, -39],
+  [600, 159, 97, 18, -51],
+  [700, 147, 100, 13, -51],
+  [800, 126, 95, 9, -51],
+  [880, 101, 84, 6, -50],
+  [940, 72, 65, 3, -45],
+  [970, 51, 51, 1, -30],
+  [985, 35, 39, 0, -18],
+  [994, 20, 26, 0, -10],
+  [998.5, 9, 13, 0, -5],
+  [1000, 0.5, 1, 0, -1],
+];
+// The edge that runs aft from the forward trough and becomes the shoulder.
+const shoulder = [
+  [0, 0.2],
+  [16, 13],
+  [80, 40],
+  [168, 66],
+  [240, 85],
+  [290, 82],
+  [350, 72],
+  [400, 68],
+  [450, 74],
+  [580, 102],
+  [720, 111],
+  [825, 97],
+  [890, 79],
+  [945, 57],
+  [972, 38],
+  [985, 25],
+  [994, 14],
+  [998.5, 6],
+  [1000, 0.2],
+];
+const keelShell = [
+  [30, 4, -10, -16, -13],
+  [40, 34, -7, -27, -15],
+  [56, 56, -5, -37, -16],
+  [90, 84, -2, -49, -16],
+  [150, 116, 2, -65, -15],
+  [220, 138, 4, -80, -13],
+  [300, 147, 3, -90, -13],
+  [400, 146, 0, -95, -15],
+  [480, 143, -5, -92, -18],
+  [560, 128, -14, -84, -25],
+  [605, 104, -24, -73, -34],
+  [630, 56, -38, -61, -46],
+  [636, 6, -46, -52, -49],
+];
+function ev01(b: HullBuilder) {
+  const round = 2.3,
+    lilac = 0xbcc3d8,
+    flank = 0xd3d9e6,
+    violet = 0x4b4f6c,
+    basin = 0x3d4560,
+    lamp = 0xffe3ee;
+  const line = (s: number) => ease(lens, s);
+  const edge = (s: number) => ease(shoulder, s)[1];
+  const range = (from: number, to: number, step: number) => {
+    const n = Math.max(1, Math.ceil((to - from) / step));
+    return Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n);
+  };
+  // A surface through points given in thousandths, over stations and across.
+  const sheet = (
+    rows: number[],
+    across: number,
+    point: (row: number, t: number) => number[],
+    paint: number,
+    glow = 0,
+  ) =>
+    b.patch(
+      rows.map((row) =>
+        Array.from({ length: across + 1 }, (_, i): Vec3 => {
+          const [s, y, z] = point(row, i / across);
+          return [at(s), y * U, z * U];
+        }),
+      ),
+      paint,
+      glow,
+    );
+  // The long slot opens at the neck and ends square on the quarter.
+  const [slotFore, slotAft] = [352, 922];
+  const slot = (s: number) => (s < slotFore || s > slotAft ? 0 : Math.min(1, (s - slotFore) / 90));
+  const roof = (s: number, y: number) => {
+    const [, half, crown, chine] = line(s);
+    return chine + (crown - chine) * Math.max(0, 1 - Math.abs(y / half) ** round) ** (1 / round);
+  };
+  // Out from the centreline at a height between the chine and the shoulder.
+  // Aft of the neck the flank flattens, which draws the shoulder as an edge.
+  const flat = (s: number) =>
+    ease(
+      [
+        [0, 0],
+        [400, 0],
+        [570, 0.45],
+        [880, 0.45],
+        [960, 0.2],
+        [1000, 0],
+      ],
+      s,
+    )[1];
+  const side = (s: number, z: number) => {
+    const [, half, crown, chine] = line(s),
+      y = edge(s),
+      t = (z - chine) / (roof(s, y) - chine);
+    const bow = half * Math.max(0, 1 - Math.max(0, (z - chine) / (crown - chine)) ** round) ** (1 / round);
+    return bow + (half + (y - half) * t - bow) * flat(s);
+  };
+  const aft = [...range(0, 0.86, 0.017), ...range(0.86, 0.96, 0.012).slice(1), 0.972, 0.984, 0.993, 1];
+  const long = [
+    0,
+    3,
+    8,
+    16,
+    24,
+    ...range(34, 350, 14),
+    ...range(352, 922, 14),
+    922.1,
+    932,
+    940,
+    948,
+    956,
+    963,
+    970,
+    976,
+    981,
+    985,
+    989,
+    992,
+    994,
+    996,
+    997.5,
+    998.7,
+    999.6,
+    1000,
+  ];
+  // The cap over the stern starts at a chevron seam.
+  const seam = (v: number) => 966 - 24 * v * v;
+  // The trough ends in a point where the raised deck begins.
+  const [troughFore, troughAft] = [168, 354];
+  const vee = (v: number) => troughAft - 108 * Math.abs(v) ** 1.55;
+  const top = (s: number, v: number, lift = 0) => [s, v * edge(s), roof(s, v * edge(s)) + lift];
+  sheet([0, 3, 8, 16, 24, ...range(34, troughFore, 12)], 20, (s, t) => top(s, 2 * t - 1), flank);
+  sheet(aft, 28, (u, t) => top(vee(2 * t - 1) + u * (seam(2 * t - 1) - vee(2 * t - 1)), 2 * t - 1), lilac);
+  sheet(
+    [0, 0.2, 0.4, 0.55, 0.68, 0.79, 0.87, 0.93, 0.97, 0.99, 1],
+    28,
+    (u, t) => top(seam(2 * t - 1) + u * (1000 - seam(2 * t - 1)), 2 * t - 1),
+    bone,
+  );
+  sheet([0, 1], 28, (u, t) => top(seam(2 * t - 1) - 0.8 + u * 1.6, 2 * t - 1, 0.35), iron);
+  // Trough: a flat floor, its fore wall and the wall that runs round the vee.
+  const floor = (s: number) =>
+    ease(
+      [
+        [troughFore, 32],
+        [240, 38],
+        [troughAft, 45],
+      ],
+      s,
+    )[1];
+  const well = (u: number, t: number) => {
+    const v = 2 * t - 1,
+      s = troughFore + u * (vee(v) - troughFore);
+    return [s, v * edge(s), floor(s)];
+  };
+  sheet(range(0, 1, 0.05), 24, well, basin);
+  sheet([0, 1], 24, (u, t) => (u ? top(troughFore, 2 * t - 1) : well(0, t)), slate);
+  sheet([0, 1], 28, (u, t) => (u ? top(vee(2 * t - 1), 2 * t - 1) : well(1, t)), steel);
+  for (const t of [0, 1])
+    sheet(
+      range(0, 1, 0.1),
+      1,
+      (u, up) => {
+        const at = well(u, t);
+        return up ? top(at[0], 2 * t - 1) : at;
+      },
+      slate,
+    );
+  for (const u of [0.2, 0.42, 0.64])
+    sheet(
+      [u, u + 0.012],
+      12,
+      (r, t) => {
+        const [s, y, z] = well(r, 0.12 + 0.76 * t);
+        return [s, y, z + 0.5];
+      },
+      steel,
+    );
+
+  // Belly, from the lip under the slot round to the other side.
+  sheet(
+    long,
+    24,
+    (s, t) => {
+      const [, half, , chine, belly] = line(s),
+        foot = chine - 11 * slot(s),
+        a = Math.PI * t,
+        c = Math.cos(a);
+      return [s, half * Math.sign(c) * Math.abs(c) ** (2 / 2.5), foot - (foot - belly) * Math.sin(a) ** (2 / 2.5)];
+    },
+    silver,
+  );
+  // The keel shell: pale below, dark in the joint where the two hulls meet.
+  const shell = (s: number, z: number) => {
+    const [, half, crown, foot, chine] = ease(keelShell, s);
+    const h = z > chine ? (z - chine) / (crown - chine) : (chine - z) / (chine - foot);
+    return half * Math.max(0, 1 - h ** 2.35) ** (1 / 2.35);
+  };
+  const shellRows = [30, 34, 40, 48, ...range(56, 600, 14), 612, 622, 630, 634, 636];
+  for (const low of [true, false])
+    sheet(
+      shellRows,
+      low ? 24 : 12,
+      (s, t) => {
+        const [, half, crown, foot, chine] = ease(keelShell, s),
+          c = Math.cos(Math.PI * t);
+        const reach = (low ? foot - chine : crown - chine) * Math.sin(Math.PI * t) ** (2 / 2.35);
+        return [s, half * Math.sign(c) * Math.abs(c) ** (2 / 2.35), chine + reach];
+      },
+      low ? pearl : navy,
+    );
+
+  // A bent rod through points in thousandths, for lips and rails.
+  const rod = (path: number[][], paint: number) =>
+    b.patch(
+      path.map(([s, y, z, r], i) => {
+        const p = path[Math.max(0, i - 1)],
+          q = path[Math.min(path.length - 1, i + 1)];
+        const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1,
+          n = [(p[1] - q[1]) / l, (q[0] - p[0]) / l];
+        return Array.from({ length: 11 }, (_, k): Vec3 => {
+          const c = r * Math.cos((k * Math.PI) / 5),
+            v = r * Math.sin((k * Math.PI) / 5);
+          return [at(s + n[0] * c), (y + n[1] * c) * U, (z + v) * U];
+        });
+      }),
+      paint,
+    );
+  const cheek = [
+    [206, 8, 42, 6, 22],
+    [226, 24, 47, -6, 20],
+    [262, 34, 49, -11, 19],
+    [310, 36, 50, -12, 19],
+    [360, 33, 49, -10, 20],
+    [402, 24, 48, -5, 22],
+    [436, 8, 44, 8, 24],
+  ];
+  const pod = 122;
+  const swell = (s: number, z: number) => {
+    const [, half, crown, foot, chine] = ease(cheek, s);
+    const h = z > chine ? (z - chine) / (crown - chine) : (chine - z) / (chine - foot);
+    return pod + half * Math.max(0, 1 - h ** 2.6) ** (1 / 2.6);
+  };
+  for (const m of sides) {
+    const wall = (from: number[], paint: number) =>
+      sheet(
+        from,
+        12,
+        (s, t) => {
+          const [, , , chine] = line(s),
+            foot = chine + 6 * slot(s),
+            z = foot + (roof(s, edge(s)) - foot) * Math.sin((t * Math.PI) / 2);
+          return [s, m * (t === 1 ? edge(s) : side(s, z)), z];
+        },
+        paint,
+      );
+    wall(long.filter((s) => s < 942).concat(942), flank);
+    wall([942, ...long.filter((s) => s > 942)], bone);
+    // Backing under the shoulder, where the flank and the crown meet.
+    sheet(
+      long.filter((s) => s > 8 && s < 992),
+      2,
+      (s, t) => {
+        const y = edge(s) + 1.6 * (1 - 2 * t);
+        return [s, m * y, roof(s, y) - 0.7];
+      },
+      flank,
+    );
+    // The slot is a dark step under the flank with a bright rail below it.
+    const groove = (
+      from: number,
+      to: number,
+      z0: number,
+      z1: number,
+      i0: number,
+      i1: number,
+      paint: number,
+      glow = 0,
+    ) =>
+      sheet(
+        range(from, to, 12),
+        1,
+        (s, t) => {
+          const [, half, , chine] = line(s),
+            open = slot(s);
+          return [s, m * half * (1 - 0.045 * open * (t ? i1 : i0)), chine + open * (t ? z1 : z0)];
+        },
+        paint,
+        glow,
+      );
+    groove(slotFore, slotAft, 6, 6, 0, 1, iron);
+    groove(slotFore, slotAft, 6, -5, 1, 1, black);
+    groove(slotFore, slotAft, -5, -6, 1, 0, steel);
+    groove(slotFore, slotAft, -6, -11, 0, 0, white);
+    const [, end, , level] = line(slotAft);
+    sheet([level - 11, level + 6], 1, (z, t) => [slotAft, m * end * (1 - 0.045 * t), z], iron);
+    // A grey machinery box and a blue lit opening fill its aft end.
+    groove(846, 878, 4, -4, 0.7, 0.7, gunmetal);
+    groove(886, 916, 4, -4, 0.7, 0.7, 0x4aa8ff, 1.7);
+
+    // Cheek pod with its long intake, a rolled lip and a chin.
+    skin(b, cheek, 206, 436, flank, 2.6, m * pod);
+    const mouth = (s0: number, s1: number, z0: number, z1: number, lift: number, paint: number) =>
+      sheet(
+        range(s0, s1, 9),
+        6,
+        (s, t) => {
+          const z = z0 + (z1 - z0) * t;
+          return [s, m * (swell(s, z) + lift), z];
+        },
+        paint,
+      );
+    mouth(244, 330, 3, 33, 0.7, black);
+    for (let i = 0; i < 9; i++) mouth(251 + i * 9, 253 + i * 9, 4, 32, 1.3, iron);
+    const lip = (z: number, r: number, path: number[]) =>
+      rod(
+        path.map((s) => [s, m * (swell(s, z) + 0.6), z, r]),
+        white,
+      );
+    lip(35, 3, range(238, 334, 12));
+    lip(1, 2.6, range(238, 334, 12));
+    rod(
+      range(330, 424, 9).map((s) => {
+        const t = (s - 330) / 94;
+        return [s, m * (swell(s, 32 - 8 * t) - 1), 32 - 8 * t, 5.5 * Math.sin(Math.PI * (0.25 + 0.72 * t))];
+      }),
+      pearl,
+    );
+    // Rolled rails round the aft rim of the trough.
+    const rim = (from: number, r: number, drop: number, pull: number) =>
+      rod(
+        range(from, 0.12, 0.08).map((v) => {
+          const [s, y, z] = top(vee(v), v * m);
+          return [s - pull, y * (1 - pull / 90), z - drop, r * Math.sin(Math.PI * (0.16 + (0.78 * (from - v)) / from))];
+        }),
+        pull ? steel : pearl,
+      );
+    rim(1, 4.6, -1.5, 0);
+    rim(0.94, 3.4, 8, 6);
+    rod(
+      range(176, 246, 10).map((s) => [s, m * edge(s), roof(s, edge(s)) + 0.6, 1.5 + (s - 176) / 60]),
+      pearl,
+    );
+
+    // Three rows of windows above the slot, the top row with larger panes.
+    [0.3, 0.52, 0.78].forEach((h, row) => {
+      const step = row === 2 ? 11 : 7.5,
+        tall = row === 2 ? 2.6 : 1.4;
+      for (let s = 436 + row * 10, i = 0; s < 650 - row * 18; s += step, i++) {
+        if ((i * 7 + row * 3) % 11 === 4) continue;
+        const [, , , chine] = line(s),
+          z = chine + 6 + h * (roof(s, edge(s)) - chine - 6);
+        sheet(
+          [s, s + step * 0.56],
+          1,
+          (u, t) => {
+            const v = z + tall * (2 * t - 1);
+            return [u, m * (side(u, v) + 0.6), v + 0.3];
+          },
+          (i + row) % 6 === 1 ? gold : lamp,
+          1.35,
+        );
+      }
+    });
+    // Dark ports on the keel shell: three abreast of the neck, two by the bow.
+    const port = (s0: number, s1: number, z0: number, z1: number, paint: number, lift: number, glow = 0) =>
+      sheet(
+        [s0, (s0 + s1) / 2, s1],
+        2,
+        (s, t) => {
+          const z = z0 + (z1 - z0) * t;
+          return [s, m * (shell(s, z) + lift), z];
+        },
+        paint,
+        glow,
+      );
+    for (const s of [470, 496, 522]) {
+      port(s, s + 18, -37, -31, black, 0.8);
+      port(s + 3, s + 15, -32.6, -31.6, ice, 1.2, 1.2);
+    }
+    sheet(
+      range(60, 600, 14),
+      1,
+      (s, t) => {
+        const z = ease(keelShell, s)[4] - 12 + 2 * t;
+        return [s, m * (shell(s, z) + 0.5), z];
+      },
+      white,
+    );
+    port(112, 136, -36, -28, black, 0.8);
+    port(150, 157, -35, -28.5, iron, 0.8);
+    // Four drives sit under the overhang of the stern.
+    for (const y of [12, 36]) drive(b, m * y, -22, 8.6, 9, ice, 991);
+  }
+  skin(
+    b,
+    [
+      [900, 40, -14, -44, -28],
+      [935, 52, -6, -42, -22],
+      [985, 50, -9, -35, -22],
+    ],
+    900,
+    985,
+    iron,
+    5,
+  );
+
+  // The raised deck: a long oval with a bright edge, and the bridge on it.
+  const plan = [
+    [352, 1],
+    [400, 17],
+    [455, 33],
+    [555, 51],
+    [625, 57],
+    [670, 52],
+    [698, 38],
+    [712, 21],
+    [718, 1],
+  ];
+  const rows = [...range(352, 690, 13), 697, 704, 709, 713, 716, 718];
+  const oblong = (s: number) => ease(plan, s)[1];
+  const deck = (s: number, y: number, lift = 0) => [s, y, roof(s, y) + 6 + lift];
+  sheet(rows, 14, (s, t) => deck(s, (2 * t - 1) * oblong(s)), violet);
+  for (const m of sides)
+    sheet(
+      rows,
+      2,
+      (s, t) => {
+        const y = m * (oblong(s) + 3.4 * t);
+        return [s, y, roof(s, y) + 6 - 6.6 * t * t];
+      },
+      pearl,
+    );
+  const decal = (s0: number, s1: number, y0: number, y1: number, lift: number, paint: number, glow = 0) =>
+    sheet([s0, (s0 + s1) / 2, s1], 4, (s, t) => deck(s, y0 + (y1 - y0) * t, lift), paint, glow);
+  decal(506, 562, -11, 11, 0.5, black);
+  for (const m of sides) decal(506, 562, m * 13, m * 14.6, 0.6, ice, 0.9);
+  const cabin = [
+    [574, 1, 102, 92, 100],
+    [577, 6, 105, 92, 101],
+    [583, 11, 109, 92, 102],
+    [594, 16, 113, 92, 103],
+    [612, 20, 117, 92, 104],
+    [650, 19, 118, 92, 105],
+    [680, 12, 113, 92, 105],
+    [696, 4, 107, 92, 104],
+  ];
+  skin(b, cabin, 574, 696, bone, 2.8);
+  const pane = (s: number) => {
+    const [, half, crown, , chine] = ease(cabin, s);
+    return (z: number) => half * Math.max(0, 1 - ((z - chine) / (crown - chine)) ** 2.8) ** (1 / 2.8);
+  };
+  for (const m of sides)
+    for (let s = 577; s < 664; s += 9)
+      sheet(
+        [s, s + 6.4],
+        2,
+        (u, t) => {
+          const [, , crown, , chine] = ease(cabin, u),
+            z = chine + (crown - chine) * (0.3 + 0.36 * t);
+          return [u, m * (pane(u)(z) + 0.5), z + 0.2];
+        },
+        lamp,
+        1.7,
+      );
+  // A square notch abaft the deck, to starboard only.
+  const notch = (inset: number, lift: number, paint: number) =>
+    sheet(
+      [728 + inset, 766 - inset],
+      4,
+      (s, t) => {
+        const y = -30 - inset - (34 - 2 * inset) * t;
+        return [s, y, roof(s, y) + lift];
+      },
+      paint,
+    );
+  notch(0, 0.5, steel);
+  notch(3, 0.9, black);
+  // A dark wedge under the tip of the bow, with a red lamp in it.
+  block(b, 14, 34, 0, 34, -19, -13, black);
+  block(b, 13, 15, 0, 12, -17.4, -14.6, 0xff6248, 1.8);
+}
+
 const builders: Record<CanonHull, (b: HullBuilder, barrels: boolean) => void> = {
   defender,
   intrepid,
@@ -2000,6 +2512,7 @@ const builders: Record<CanonHull, (b: HullBuilder, barrels: boolean) => void> = 
   scout,
   avendahl,
   battleship,
+  'ev-01': ev01,
 };
 // Leave the largest guns off to compare a hull with its stations.
 export function canonGeometry(hull: CanonHull, guns = true) {

@@ -1,6 +1,6 @@
 # Ships from the author’s concept sheets
 
-Six ships in the Earth fleet follow the concept art Ryk Brown publishes on [frontierssaga.com](https://frontierssaga.com/concept-art/). Open **/ship → Tactical**, tap a ship, then pick one from the fleet list.
+Six ships in the Earth fleet follow the concept art Ryk Brown publishes on [frontierssaga.com](https://frontierssaga.com/concept-art/). A seventh, Aurora EV-01, has no concept sheet and follows his book covers. Open **/ship → Tactical**, tap a ship, then pick one from the fleet list.
 
 | Ship | Model length | Against Aurora | Where the length comes from |
 | --- | ---: | ---: | --- |
@@ -10,10 +10,11 @@ Six ships in the Earth fleet follow the concept art Ryk Brown publishes on [fron
 | Takaran cruiser | 2,183 m | 1.48× | Aurora’s outline on the same sheet, bow guns included |
 | Takaran battleship | 3,250 m | 2.20× | Inferred. Her sheet has no scale |
 | FTL scout | 90 m | 0.06× | Inferred. Its sheet has no scale |
+| Aurora EV-01 | 490 m | 0.33× | Inferred. She has no sheet. See [Aurora EV-01](#aurora-ev-01) |
 
 Aurora is 1,477 m long. The author gives no written lengths for these ships. One pixel on a sheet is 2.4 to 5.8 m, so treat the drawn lengths as good to about 10 m, or 20 m for Avendahl.
 
-Two ships are exceptions. Their proportions come from the sheets, but the lengths are our choice.
+Three ships are exceptions: their lengths are our choice. The encyclopedia, the fleet list and the ship cards mark those lengths as inferred. The battleship and the scout take their proportions from their sheets.
 
 **Takaran battleship:** 3,250 m is the midpoint, by ratio, between the cruiser and Avendahl. Two things support a length between them. The books call the capital ships the largest Takaran ships, according to a reader on the author’s forum. And at 3,250 m her twin barrels sit 87 m apart, between the cruiser’s 27 m and Avendahl’s 127 m. If the author ever publishes a length, change `metres` in `canon-fleet.ts` and the `Model length` follows.
 
@@ -30,6 +31,35 @@ Avendahl’s sheet is titled *Takaran Capitol Ship*. It does not label her ends.
 - Defender and Intrepid stand for the two builds on one sheet: BV-01 and BV-02, then BV-03 to BV-06.
 
 The rest of the Jung fleet, sixteen ships and two small craft of our own design, is in [JUNG-FLEET.md](JUNG-FLEET.md).
+
+## Aurora EV-01
+
+Aurora EV-01 is the ship of Part 3, *Fringe Worlds*. She is a new ship, not a refit of CV-01. Open **/ship → Tactical** while Aurora is at Earth, tap a ship, then pick **Aurora EV-01** from the list. She is also under **Ships** in the encyclopedia. **Scale** sets her beside the first Aurora.
+
+| | Model | In thousandths of the length |
+| --- | ---: | ---: |
+| Length | 490 m, inferred | 1,000 |
+| Beam across the cheeks | 156 m | 318 |
+| Depth, keel shell to raised deck | 98 m | 201 |
+
+**The length is inferred.** The author has published no length, sheet or plan for her. [A reader’s review](https://www.goodreads.com/book/show/59697608-aurora) calls her about a third the size of the first Aurora. A third of 1,477 m is about 490 m. A third by volume instead would make her about 1,020 m. If the author ever publishes a length, change `metres` in `canon-fleet.ts` and everything else follows.
+
+**The covers disagree on her shape.** Episode 1 shows a stubby hull. Episodes 3 and 5 show a long one. The model follows the long hull.
+
+- [Episode 3](https://frontierssaga.com/wp-content/uploads/2022/05/Liberty-and-Truth-500x800-1.jpg) carries the ship’s patch, the only view of the whole hull. It sets the outline.
+- [Episode 5](https://frontierssaga.com/wp-content/uploads/2022/11/0_03_05-Escape-500x800-Cover-Reveal-and-Promotional.jpg) shows a sister ship, EV04, from below, and two more in the distance. It gives the stacked shells, the dark joint between them, the red lamp under the bow and the lit opening on the quarter.
+- [Episode 1](https://frontierssaga.com/wp-content/uploads/2021/11/Aurora-EV01-500x800-Cover-Reveal-and-Promotional.jpg) gives detail only: the color, the grille in the intake, the three rows of windows, the violet deck with its lit bridge and the notch behind it.
+
+**The patch is one picture, so the view had to be worked out with the shape.** The best fit looks at her from port, 37° abaft the beam and 29° above. In that view the model’s outline stays within half a percent of her length of the traced one. No picture shows her from straight ahead, abeam or above, so her breadth against her depth is good to about a tenth.
+
+What is drawn and what is ours:
+
+- **Drawn:** the pointed bow, the cheek intakes with their rolled lips, the neck behind them, the sunken trough with its curled rails, the long oval deck with the cabin on it, the shoulder line, the long dark slot and the rail under it, the shorter keel shell with its ports, and the seam round the stern.
+- **Ours:** the length, the starboard side as a mirror of the port side, most of the belly, the four drives under the stern, the glow, the exact paint, her orbit, her thrust and her reserve. No cover shows a drive nozzle. Episode 1 shows four trails from under the hull, so she has four drives there.
+- She has no weapons range because no picture shows a gun.
+- The fleet list calls her an *Expedition ship*. The author’s blurb for Episode 12 speaks of Expedition-class ships, but no page says that EV stands for it.
+
+`ev01Patch` in `src/engine/canon-fleet.ts` holds the traced outline and the view. `src/engine/canon-fleet.test.ts` lays the model on it.
 
 ## The Jung fighter
 

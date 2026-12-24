@@ -104,9 +104,13 @@ const plumes: Record<CanonHull, number[][]> = {
     [17, 15, 44],
     [13, -13, 34],
   ],
+  'ev-01': [
+    [4.8, -8.8, 22],
+    [14.4, -8.8, 22],
+  ],
 };
-// Two sterns overhang their drives, so the halos sit further forward.
-const nozzles: Partial<Record<Hull, number>> = { intrepid: -187.4, avendahl: -186, battleship: -192 };
+// Some sterns overhang their drives, so the halos sit further forward.
+const nozzles: Partial<Record<Hull, number>> = { intrepid: -187.4, avendahl: -186, battleship: -192, 'ev-01': -197.6 };
 
 // Hulls span about 400 modeling units. The display scales
 // the whole group to fit, preserving the scale of the reference ship.
@@ -343,6 +347,12 @@ const views: Record<Hull, Views> = {
     Battery: [104, 0, 6, 0.6, 0.9, 214],
     Bays: [176, 0, -10, 0.36, 1.32, 120],
     Scale: [0, -48, 0, 0, 0.06, 760],
+  },
+  'ev-01': {
+    Hull: [0, 0, 0, 0.64, 0.92, 545],
+    Battery: [-44, 0, 38, 0.6, 0.98, 190],
+    Bays: [84, -60, 2, -0.5, 1.2, 170],
+    Scale: [0, -260, 0, 0, 0.06, 1560],
   },
   ...jungViews,
   'ton-emora': {
