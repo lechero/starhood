@@ -5,7 +5,7 @@ export const registry = 'UES-AURORA-CV-01',
   hullNumber = 'CV-01';
 // Where the lettering lies on the crown plating, in hull units: the middle
 // of each run, how far off the centreline it stands and how long it is. The
-// registry runs along each aft shoulder, between the forward torpedo tubes
+// registry runs along each aft shoulder, between the forward torpedo doors
 // and the aft ones. The hull number stands alone on each shoulder of the
 // forebody, outboard of the recovery lifts. Neither is on the drawings: the
 // places are ours. Paint takes only above the given height, so the keel

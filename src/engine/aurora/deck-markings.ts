@@ -1,5 +1,5 @@
 import type { Vec3 } from '../../lib/astro/kepler';
-import { launchTubes, lift, slot } from './airframes';
+import { laneHalf, launchTubes, lift } from './airframes';
 import { black, gold, graphite, ice, navy, silver, steel, white, type HullBuilder } from './mesh';
 import { plating } from './shell';
 
@@ -33,24 +33,37 @@ export function landingMark(b: HullBuilder, x: number, y: number, z: number, n: 
     }
   }
   // Stencilled stand number at the aft end, facing the approach.
-  const strokes = [
-    [0, 0.68, 0.46, 0.09],
-    [0.37, 0.38, 0.09, 0.38],
-    [0.37, 0, 0.09, 0.39],
-    [0, 0, 0.46, 0.09],
-    [0, 0, 0.09, 0.39],
-    [0, 0.38, 0.09, 0.38],
-    [0, 0.34, 0.46, 0.09],
-  ];
-  for (const i of [
-    [1, 2],
-    [0, 1, 6, 4, 3],
-    [0, 1, 6, 2, 3],
-    [5, 6, 1, 2],
-  ][n - 1]) {
-    const [u, v, w, h] = strokes[i];
-    bar(-2.9 + u, v - 0.38, w, h, white, 0.48);
-  }
+  for (const [u, v, w, h] of stencil(n)) bar(-2.9 + u, v - 0.38, w, h, white, 0.48);
+}
+
+// The seven strokes of a stencilled digit, and those that make 1 to 4.
+const strokes = [
+  [0, 0.68, 0.46, 0.09],
+  [0.37, 0.38, 0.09, 0.38],
+  [0.37, 0, 0.09, 0.39],
+  [0, 0, 0.46, 0.09],
+  [0, 0, 0.09, 0.39],
+  [0, 0.38, 0.09, 0.38],
+  [0, 0.34, 0.46, 0.09],
+];
+const digits = [
+  [1, 2],
+  [0, 1, 6, 4, 3],
+  [0, 1, 6, 2, 3],
+  [5, 6, 1, 2],
+];
+const stencil = (n: number) => digits[n - 1].map((i) => strokes[i]);
+
+// A stencilled number painted on cambered plating about a point, each
+// stroke laid on the plating under it.
+export function deckNumber(b: HullBuilder, x: number, y: number, n: number, k = 1) {
+  const point = (u: number, v: number): Vec3 => {
+    const p = x + (u - 0.23) * k,
+      q = y + (v - 0.385) * k;
+    return [p, q, plating(p, q) + 0.05];
+  };
+  for (const [u, v, w, h] of stencil(n))
+    b.quad(point(u, v), point(u + w, v), point(u + w, v + h), point(u, v + h), white, 0.48);
 }
 
 // The recovery lift's platform, drawn about its own centre for the moving
@@ -66,18 +79,26 @@ export function liftPlatform(b: HullBuilder, side: number, x = 0, y = 0, z = 0) 
   landingMark(b, x + 0.15, y, z + 0.006, side < 0 ? 1 : 2, false, 0.6);
 }
 
-// The door over one launch lane, flush in the bow plating.
+// The station of the after or forward edge of a tube door, a distance
+// off the centreline.
+export const doorEdge = (tube: (typeof launchTubes)[number], edge: 'aft' | 'fore', y: number) =>
+  tube.door[edge][0] + ((tube.door[edge][1] - tube.door[edge][0]) * (y - tube.walls[0])) / (tube.walls[1] - tube.walls[0]);
+
+// The door over one launch tube, flush in the bow plating: a parallelogram
+// from the after edge of the mouth to the forward one.
 export function laneDoor(b: HullBuilder, side: number, lead: boolean) {
-  const tube = launchTubes[lead ? 0 : 1],
-    middle = (slot.inner + slot.outer) / 2,
-    [inner, outer] = lead ? [slot.inner, middle] : [middle, slot.outer];
-  const rows = (lo: number, hi: number, proud: number) =>
-    Array.from({ length: 7 }, (_, i) => {
-      const x = slot.aft + ((slot.fore - slot.aft) * i) / 6;
-      return [lo, (lo + hi) / 2, hi].map((y): Vec3 => [x, side * y, plating(x, y) + proud]);
-    });
-  b.patch(rows(inner + 0.02, outer - 0.02, 0.04), graphite);
-  b.patch(rows(tube.y - 0.05, tube.y + 0.05, 0.06), gold, 0.5);
+  const tube = launchTubes[lead ? 0 : 1];
+  const rows = (half: number, proud: number, across: number[]) =>
+    Array.from({ length: 7 }, (_, i) =>
+      across.map((f): Vec3 => {
+        const y = tube.y + f * half,
+          aft = doorEdge(tube, 'aft', y);
+        const x = aft + ((doorEdge(tube, 'fore', y) - aft) * i) / 6;
+        return [x, side * y, plating(x, y) + proud];
+      }),
+    );
+  b.patch(rows(laneHalf - 0.02, 0.04, [-1, 0, 1]), graphite);
+  b.patch(rows(0.05, 0.06, [-1, 1]), gold, 0.5);
 }
 
 // The leaf of one spacecraft lock, hung from its top edge so a moving deck

@@ -21,6 +21,8 @@ import {
   quadRise,
   shutterHeight,
   mountGeometry,
+  tubeLeaf,
+  tubes,
   muzzles,
   quadScale,
   turrets,
@@ -284,6 +286,22 @@ export function makeDrill(dot: Texture, material: Material) {
       cover.rotation.x = -hinge * 1.65 * ramp(age, -0.44, -0.06) * (1 - ramp(age, 0.68, 1.1));
     };
   });
+  // Both leaves of a torpedo door drop and part just before its round goes,
+  // and close behind it.
+  const hatches = tubes.flatMap((tube, index) =>
+    [0, 1].map((half) => {
+      const { geometry, slide, sink } = tubeLeaf(tube, half);
+      const door = new Mesh(geometry, material);
+      door.name = 'Tube door ' + (index + 1);
+      battery.add(door);
+      return (time: number, docked: boolean) => {
+        const age = time - launchAt(index, false, pattern);
+        const open = time >= 0 && (!docked || tube.side < 0) ? ramp(age, -0.42, -0.08) * (1 - ramp(age, 1.15, 1.6)) : 0;
+        const drop = ramp(open, 0, 0.3), part = ramp(open, 0.3, 1);
+        door.position.set(sink[0] * drop + slide[0] * part, sink[1] * drop + slide[1] * part, sink[2] * drop + slide[2] * part);
+      };
+    }),
+  );
   const rounds = makeOrdnance(battery, dot, material, effects);
   let active = true;
   return {
@@ -300,6 +318,7 @@ export function makeDrill(dot: Texture, material: Material) {
       for (const gun of collars) gun(weapon === 'Plasma' ? t : -1, docked);
       for (const lid of covers) lid(weapon === 'Missiles' ? t : -1);
       const vertical = weapon === 'Missiles';
+      for (const door of hatches) door(weapon === 'Torpedoes' ? t : -1, docked);
       for (const round of rounds)
         round(vertical, vertical || weapon === 'Torpedoes' ? t : -1, docked, pattern, play?.camera !== 'Track');
     },

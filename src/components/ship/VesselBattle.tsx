@@ -67,6 +67,7 @@ function readings(game: VesselBattle, selection: number) {
     recovery: game.deck && {
       pattern: game.deck.pattern,
       apron: game.deck.apronOpen(),
+      combat: game.deck.combat,
       hold: game.deck.recoveryHold,
       spots: game.deck.apron.spots.flatMap((spot) => {
         const craft = game.deck!.apron.holder(spot);

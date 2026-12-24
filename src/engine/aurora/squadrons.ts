@@ -119,10 +119,13 @@ export function station(seat: Seat) {
   };
 }
 
-// The catapult cycle of one tube, and the gap between its inner and outer
-// lane, in seconds. A flight is away in one cycle and a squadron in three.
-export const tubeCycle = 18;
-export const laneStagger = 9;
+// The catapult cycle of one tube, and the gap between the inboard and
+// outboard tube of a side, in seconds. The next fighter rolls into the
+// launch airlock while the one ahead is on the catapult, so a tube fires as
+// fast as its airlock cycles: a flight is away in one cycle, a squadron in
+// three and the whole wing inside a minute. The figures are ours.
+export const tubeCycle = 5;
+export const laneStagger = 1.5;
 
 // The shuttle apron as the recovery deck sees it. The centre lane is always
 // the fighters'. A side lane is a Petrel's stand: it opens to fighters only
