@@ -117,7 +117,7 @@ export function solarFrame(
   };
   const project = projection(radius, reach, angle, polar);
   const fix = project(s.state.position);
-  view.lock(fix, radius / (overview ? solarRadius(reach) : reach), width, height);
+  view.lock(fix);
   const clear = clearBounds(width, height, follow?.fade);
   const planets = s.bodies
     .filter(({ body }) => {

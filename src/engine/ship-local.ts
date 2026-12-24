@@ -163,7 +163,7 @@ export function localFrame(
   const moons = ring.moons.filter((m) => m.body.id !== 'moon');
   const project = orbitProjection(radius, reach, scale.system, angle, polar);
   const fix = project(offset);
-  view.lock(fix, radius / orbitalDistance(reach, 2 * scale.system), width, height);
+  view.lock(fix);
   const { centre: viewport } = view;
   const clear = clearBounds(width, height, follow?.fade);
   const inFrame = (p: Point, gap: number) =>
