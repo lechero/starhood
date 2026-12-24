@@ -63,7 +63,7 @@ See [Karuzara and the Earth support fleet](KARUZARA.md) for the asteroid cutaway
 
 ### Inspecting the hull
 
-In the main ship view on `/admiral`, `/ship` or `/vessel`, choose **Free view** beside Recenter. On small screens look for the cube icon. Click or tap a fitting to center it. Drag to orbit, hold Shift while dragging or choose **Pan** to move sideways. Scroll or pinch to zoom. Arrow keys and plus or minus also work. The closest views use optical zoom to keep the camera outside the hull.
+In the main ship view on `/admiral`, choose **View → Free view**. On `/ship` and `/vessel`, **Free view** is beside Recenter. Look for the cube icon on a small screen. Click or tap a fitting to center it. Drag to orbit, hold Shift while dragging or choose **Pan** to move sideways. Scroll or pinch to zoom. Arrow keys and plus or minus also work. The closest views use optical zoom to keep the camera outside the hull.
 
 **Reset free view** brings the ship back to center. **Main view** or Escape returns to the previous flight camera and scale. The simulation keeps running.
 
@@ -73,7 +73,7 @@ In **Battle** on `/admiral` and `/vessel`, **Free view** follows the current shi
 
 ### Watching a launch or landing
 
-In `/ship` and `/admiral`, open **Flight deck** while berthed at an open arm. Choose **Launch fighters** or **Launch shuttles**. Four fighters start on the active stands, four remain in reserve and two Petrels start on the apron.
+While berthed at an open arm, choose **Operations → Flight deck** in the ship view on `/admiral` or **Flight deck** on `/ship`. Choose **Launch fighters** or **Launch shuttles**. Four fighters start on the active stands, four remain in reserve and two Petrels start on the apron.
 
 - Stay with Aurora or use **Follow** to pick an individual craft. Choose **Aurora** to return. The camera watches the selected lane while a fighter is inside the closed bay, then follows the airframe. Use the normal perspective, drag and zoom controls throughout.
 - Flights start at **1× real time**. The panel shows elapsed time, speed relative to Aurora, acceleration and remaining Δv. In `/ship` you can pause each flight separately. In `/admiral`, **Pause all** and speed changes apply to both groups, the battle and orbital time.
@@ -156,17 +156,25 @@ The orbit model lives in `src/lib/vessel/track.ts` and `orders.ts`, and `order-s
 
 ### Commanding Aurora on `/admiral`
 
-Open **Admiral** from the bridge menu. The gold pennant marks your flagship, UES Aurora. Select the pennant or the gold flag in the toolbar to return to Aurora from any distance. Following a fighter, escort or missile leaves your flag on Aurora.
+Open **Admiral** from the bridge menu. The gold pennant marks your flagship, UES Aurora. When following another ship or craft, select the gold flag to return to Aurora.
+
+Drag to orbit and pinch to zoom. The bottom controls open one panel at a time. Tap the active button again to close it. **Focus view** in the upper right hides the controls. Tap it again or press **F** to bring them back.
+
+- **Fleet** shows the ships you command. Tap the vessel name at the top left to browse the full roster.
+- **Bridge** opens Helm and the other four stations for the selected vessel.
+- **Course** on a phone opens Aurora’s flight plan. On a wide screen select the route at bottom left. Choose a destination, preview the trip or execute the course. The clock at the top can pause or resume a preview or flight with the plan closed.
+- **View** holds the camera angles, scene layers and the Tactical and Navigation switches. Turn both switches off for a clear view of traffic around the yard.
+- **Operations** opens local fleet orders, Battle, Industry and jobs. At ship scale it also offers **Decks** and **Flight deck** for Aurora.
 
 Click a ship, airborne fighter, shuttle or live round to follow it at your current zoom and camera angle. Double-click the model, track or entry in **Contacts** for a close-up. The list stays open after a single click so you can switch between contacts. You can also use the focus icon beside the followed name to zoom in. The selected hull stays centered as you zoom out and back, with its model enlarged for visibility at long range. If a battle contact disappears, the camera follows Aurora or a surviving contact.
 
 Turn the wheel, pinch or drag the ruler for fine zoom. Short ticks divide the space between named distances, with extra steps across large gaps. **+** and **−** move one small step at a time. Open the range readout to jump straight to any named level. The arrow beside it advances to the next major view. **Formation** shows the local group at 4 km. **Battle** fits the live contacts around the selected ship. **Sector** pulls back to 32 km, the edge of the 3D battlefield. **Approach** and **Theater** keep the flight scene to scale out to 512 km. If two levels coincide, the ruler shows one tick. Between two named levels the readout keeps the name of the nearer one, so every notch reads as a place and a range: **Sector · 42 km**, **Vicinity · 1,410 km**.
 
-Inside a station ring the ruler runs on without a break. One notch past **Theater** the orbital chart takes over at almost the same range, centred on the ship you follow, and seven even notches of open space lead out to **Vicinity**. Only the markings change at that notch, not the scale. In a close-up the hulls are drawn larger and each label gives the range from her. Zoom out through **Quadrant** to **Stations**, where the whole ring fits, or click another ship to centre the close-up on it. A small world whose ring is too tight for a named close-up still closes in the same way, from **Stations** down to where its flight scene ends. Away from a ring the next step after the flight scene goes straight to the nearest chart that includes the flagship. From there you can zoom through the local system and planets. From Outer Sol the arrow returns to Aurora. Transfer appears for long courses between the local system and inner solar scales. On a phone, use the camera menu beside the ruler for Top down, Angled, Side and Chase.
+Inside a station ring the ruler runs on without a break. One notch past **Theater** the orbital chart takes over at almost the same range, centred on the ship you follow, and seven even notches of open space lead out to **Vicinity**. Only the markings change at that notch, not the scale. In a close-up the hulls are drawn larger and each label gives the range from her. Zoom out through **Quadrant** to **Stations**, where the whole ring fits, or click another ship to centre the close-up on it. A small world whose ring is too tight for a named close-up still closes in the same way, from **Stations** down to where its flight scene ends. Away from a ring the next step after the flight scene goes straight to the nearest chart that includes the flagship. From there you can zoom through the local system and planets. From Outer Sol the arrow returns to Aurora. Transfer appears for long courses between the local system and inner solar scales. Choose **View** for Top down, Angled, Side and Chase.
 
 Use **Tactical** (**T**) and **Navigation** (**N**) separately or together at any distance. Each switch changes only the markings. Your zoom, viewing angle and follow target stay put. Until you touch a switch, the overlays adapt to zoom. Your first toggle locks in the pair of settings across zoom levels and ship changes, including the return to Aurora. Use the range readout to jump to **Stations** or **Battle**.
 
-**Battle** opens at the camera angle you already have. Hiding Battle keeps the exercise running. Use the clock to pause it. Hold **Shift** and drag, or hold **Shift** with the arrow keys, to move across the battlefield at any camera angle. The view slides over the plane that **Top down** looks straight at and keeps its height, tilt and zoom. **Top down** also pans with the arrow keys alone, WASD, Alt-drag, the middle mouse button, one finger or the screen edges. A drag without Shift selects a group there. Press Shift before you let go to add the group to the selection. Click or drag the minimap to look across the battlefield. Its outline shows the area in view. You can pan and zoom while the simulation is paused. The selected contact stays selected as you move the camera. Press **F**, use **Follow** on the minimap, or click a contact to resume following at the current zoom. **Angled** and **Side** keep the place you panned to. **Chase** returns to the contact.
+**Operations → Battle** opens at the camera angle you already have. Hiding Battle keeps the exercise running. Use the clock to pause it. Hold **Shift** and drag, or hold **Shift** with the arrow keys, to move across the battlefield at any camera angle. The view slides over the plane that **Top down** looks straight at and keeps its height, tilt and zoom. **Top down** also pans with the arrow keys alone, WASD, Alt-drag, the middle mouse button, one finger or the screen edges. A drag without Shift selects a group there. Press Shift before you let go to add the group to the selection. Click or drag the minimap to look across the battlefield. Its outline shows the area in view. You can pan and zoom while the simulation is paused. The selected contact stays selected as you move the camera. Press **F**, use **Follow** on the minimap, or click a contact to resume following at the current zoom. **Angled** and **Side** keep the place you panned to. **Chase** returns to the contact.
 
 Near the hull, Tactical shows a compass and local contacts while Navigation shows bearings to worlds, stations and your destination. Farther out, Tactical adds weapon ranges and traffic to the orbital chart.
 
@@ -185,21 +193,19 @@ Switch **Navigation** off to leave the plot alone on the chart: the fleet, the t
 
 ### Commanding the fleet on `/admiral`
 
-`/admiral` carries the command column of `/vessel` at the top left, with the same header, stations, roster, orders log and keys. Everything in **Commanding vessels on `/vessel`** applies. The Admiral’s own Aurora header gives way to it. A battle and a focused view put the column away and bring that header back.
+**Fleet** opens **Your command** on both desktop and mobile. Each row gives the ship’s current task, altitude and remaining Δv. An amber edge marks a ship waiting for her first burn and a cyan edge marks one between burns. Select a row to follow her at your current zoom.
 
-Under the stations the column keeps a board, **Your command**: Aurora and every ship under your flag, each with what she is doing now, her altitude and the Δv she has left. A ship waiting on her first burn has an amber edge and one between her burns a cyan one. Select a row to take that ship in hand. The chart follows her at the zoom you are at. **Orders** opens the log. When any hull has a burn to make, **Run to *vessel*’s burn** below the rows runs the clock to it, as in the log. With a ship that takes orders in hand, the last line of the board reminds you that a right-click on the chart orders her. The board gives way to an open station or list, and to **Dynamics**. Narrow and short windows leave it out and use the roster (**V**).
+**All vessels** (**V**) opens the roster. **Orders** (**O**) shows the orders log. When a ship has a burn coming up, **Run to *vessel*’s burn** below the rows advances the clock to it. The station keys and roster shortcuts from **Commanding vessels on `/vessel`** work here too.
 
-On a wide window the chart stands clear of the column, so nothing is aimed underneath it, and fades out where it meets the column. The hulls keep to the chart’s centre.
-
-The usual way to move a ship: select her on the board, right-click where she should go, read the quote and the white draft on the chart, and **Give order**. Then **Run to her burn** and watch her fly it.
+For a ship that takes orders, right-click a destination on the chart or open **Bridge → Helm** and aim by touch. Check the quote and the white draft on the chart, then choose **Give order**. Select **Run to her burn** to watch her fly it.
 
 ### Flying Aurora to a ship or a station on `/admiral`
 
 Aurora can fly to any ship round Earth and to any station there: the numbered berths of the Meridian ring, the yard, and the named stations of the outer ring. You can point at where, or plot it as you plot a course to another world.
 
 - **From the chart.** With Aurora in hand, right-click a ship or a numbered station. Helm opens with a **Fly to** card.
-- **From a ship’s card.** Take another vessel in hand and choose **Fly Aurora to her** under her status line. The chart stays as it is.
-- **From Plot course.** **Helm → Plot course** lists them under the worlds, as **Stations · Earth orbit** and **Ships · Earth orbit**, each with its travel time and the fuel it burns. **All**, **Stations**, **Ships** and **Mining** filter the list. A row that takes more than one run reads **2 legs**. While a course is being plotted, a click on a ship or a station on the chart picks it too.
+- **From a ship’s card.** Select another vessel and choose **Bridge → Helm → Fly Aurora to her**. The chart stays as it is.
+- **From Plot course.** **Bridge → Helm → Plot course** lists them under the worlds, as **Stations · Earth orbit** and **Ships · Earth orbit**, each with its travel time and the fuel it burns. **All**, **Stations**, **Ships** and **Mining** filter the list. A row that takes more than one run reads **2 legs**. While a course is being plotted, a click on a ship or a station on the chart picks it too.
 
 The card quotes the flight before she moves: when the burn starts, what it burns in km/s and in kg of fuel, and when she is there. **Fly to *name*** commits it and **Put the flight away** drops it. The quote is taken again every few seconds while the card is open, since both ships keep moving. The card says why when there is no flight: she is already under way, her shuttles are out, the tank cannot pay for it, or the ship named is in the middle of a burn of her own.
 
@@ -225,7 +231,7 @@ She stands off a named station 3 km astern of it on its own circle. Her status r
 
 ### Fleet orders on `/admiral`
 
-Open **Orders** on the bridge to assemble Aurora and Vigil without starting a fight. The panel shows all deployed fighters and Petrels. Launch more with **Fighter** or **Shuttle**. Use the crosshair next to a unit to follow it. Closing the panel keeps the formation flying. **Fleet** pauses or resumes the shared clock, including the voyage. Choose **Stand down** once the wing is aboard to end local manoeuvres and restore the voyage clock. Local orders use the orbital frame around your current route and leave the plotted voyage intact.
+Open **Operations → Orders** to assemble Aurora and Vigil without starting a fight. The panel shows all deployed fighters and Petrels. Launch more with **Fighter** or **Shuttle**. Use the crosshair next to a unit to follow it. Closing the panel keeps the formation flying. The play button beside the clock pauses or resumes the fleet and voyage together. Choose **Stand down** once the wing is aboard to end local manoeuvres and restore the voyage clock. Local orders use the orbital frame around your current route and leave the plotted voyage intact.
 
 Right-click in any local perspective to order a move. **Fit fleet** frames the formation from above. In **Top down**, drag a box around friendly ships, fighters and shuttles. Shift-click or tap a roster entry to toggle individual units. **All**, **Ships**, **Fighters** and **Shuttles** replace the group. Unarmed Petrels accept movement and coast orders. Deselect them before issuing an attack. Green brackets show who will take orders. The camera can keep following a different contact. Pause to plan, then resume to fly the manoeuvre. Orders continue while you pan, change perspective or zoom out to the charts.
 

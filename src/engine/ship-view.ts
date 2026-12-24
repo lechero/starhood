@@ -720,7 +720,7 @@ export function shipView(
   function chartOverlays() {
     const box = scope.getBoundingClientRect();
     const controls = frame.parentElement!.querySelectorAll(
-      '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel',
+      '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-zoom, .am-dock, .am-ops, [data-hud] :is(.vc-sheet,.vc-board,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel',
     );
     return Array.from(controls, (control) => {
       const rect = control.getBoundingClientRect();
@@ -1276,7 +1276,10 @@ export function shipView(
       }
       if (berth) {
         const [x, y, z] = berth.towardBody;
-        dockAzimuth = Math.atan2(y, x) - 2.1;
+        // On a phone, look along the docking arm so the far end of the
+        // yard and the planet both fit behind the selected ship.
+        const portraitTurn = admiral ? 0.34 * ramp(h / w, 1, 1.65) : 0;
+        dockAzimuth = Math.atan2(y, x) - 2.1 + portraitTurn;
         dockPolar = Math.min(1.04, Math.max(0.76, 0.84 + Math.atan2(z, Math.hypot(x, y)) * 0.36));
         shipOrbit(dockAzimuth, dockPolar, portView);
         hullPose(s.motion.berthYaw, s.motion.berthPitch, berthing);
@@ -1655,9 +1658,12 @@ export function shipView(
       // Keep the entire docked pair visible at the standard zoom stop.
       const landscape = smooth(Math.max(0, Math.min(1, (600 - h) / 200))) * Math.min(1, fw / fh);
       const overheadMargin = unified ? 0.55 * Math.cos(polar) ** 4 : 0;
+      // The end-on portrait view needs less horizontal room than the
+      // oblique view. Keep the same hull scale when clear of the berth.
+      const yardMargin = admiral ? 1.08 - 0.18 * portrait : 1.08 + 0.6 * portrait;
       const stationFit = (frame: number) =>
         fit *
-        (1 + (0.14 + 0.13 * portrait) * approach + frame * (1.08 + overheadMargin + 0.6 * portrait + 1.35 * landscape));
+        (1 + (0.14 + 0.13 * portrait) * approach + frame * (yardMargin + overheadMargin + 1.35 * landscape));
       const zoom = berthZoom(distance, berthFrame) * (1 - film) + filmDistance * film;
       // Keep the docked pair in frame. Admiral stays over the selected
       // keel while the other decks can shift towards the docking arm.
@@ -2273,8 +2279,9 @@ export function shipView(
           const pin = flagshipMark(ctx, fix, radius, tacticalInk && next === 'ship' && !battle && !navigationInk);
           if (pin) hits.unshift(pin);
         }
-        // The station's traffic is named while the station itself is in sight.
-        if (boats && working)
+        // Traffic keeps flying with both overlays off. Its labels belong
+        // to the overlays so an unobstructed hull view stays possible.
+        if (boats && working && (tacticalInk || navigationInk))
           boats.ink(ctx, (world) => {
             const q = anchor.copy(world).project(camera);
             if (q.z <= -1 || q.z >= 1) return;

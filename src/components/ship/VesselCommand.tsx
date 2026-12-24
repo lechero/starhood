@@ -188,7 +188,14 @@ const berthGap = 6;
 // under your flag is three.
 const lineGap = 4.5;
 
-export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
+export type CommandSection = StationKey | 'fleet' | 'listing';
+
+export function VesselCommand(props: {
+  deck: VesselDeck;
+  admiral?: boolean;
+  section?: CommandSection;
+  onSection?: (section?: CommandSection) => void;
+}) {
   const book = openFleetBook();
   const roster = rosterFor(fleetHost);
   const chart = charted(fleetHost);
@@ -199,8 +206,19 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
     roster.find((vessel) => vessel.id === id)?.name ?? berths.find((berth) => berth.id === id)?.name ?? id;
   const docking = (order?: Order) => order?.kind === 'rendezvous' && berthSlot(order.target) !== undefined;
   const [version, setVersion] = createSignal(0);
-  const [station, setStation] = createSignal<StationKey>();
-  const [listing, setListing] = createSignal(false);
+  // Admiral shares the open sheet with the other dock tools. Vessel has
+  // its own column, with the same keyboard and chart interactions.
+  const [localSection, setLocalSection] = createSignal<CommandSection>();
+  const section = () => (props.onSection ? props.section : localSection());
+  function showSection(next?: CommandSection) {
+    if (props.onSection) props.onSection(next);
+    else setLocalSection(next);
+  }
+  const station = () => {
+    const current = section();
+    return current === 'fleet' || current === 'listing' ? undefined : current;
+  };
+  const listing = () => section() === 'listing';
   const [tab, setTab] = createSignal<'vessels' | 'orders'>('vessels');
   let column!: HTMLElement;
   onSettled(() => {
@@ -216,7 +234,7 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
           event.stopImmediatePropagation();
           return point(false);
         }
-        if (!station() && !listing()) return;
+        if (!section()) return;
         event.stopImmediatePropagation();
         close();
         return;
@@ -430,19 +448,18 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
 
   let picker!: HTMLButtonElement;
   function pick(vessel: Vessel) {
-    setListing(false);
+    if (!station()) showSection();
     if (vessel.capital) props.deck.follow(vessel.capital);
     else props.deck.flagship();
     // The deck hands focus to the view. Keep it on the column for the next order.
     picker.focus({ preventScroll: true });
   }
   function give(order: DeckOrder) {
-    if (order.leaves) setStation(undefined);
+    if (order.leaves) showSection();
     order.run?.();
   }
   function open(key: StationKey) {
-    setListing(false);
-    setStation(station() === key ? undefined : key);
+    showSection(station() === key ? undefined : key);
   }
   // Hidden while the deck shows something else in the column's place.
   const shown = () =>
@@ -451,11 +468,10 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
       : column.getClientRects().length > 0 && getComputedStyle(column).visibility !== 'hidden';
   // Close the open sheet. Focus that was inside it goes back to what opened it.
   function close() {
-    const inside = column.querySelector('.vc-sheet')?.contains(document.activeElement);
+    const inside = column.contains(document.activeElement);
     const opener = station() ? column.querySelector<HTMLElement>('.vc-stations [aria-pressed="true"]') : picker;
-    setStation(undefined);
-    setListing(false);
-    if (inside) (opener ?? picker).focus({ preventScroll: true });
+    showSection();
+    if (inside) (props.onSection ? picker : opener ?? picker).focus({ preventScroll: true });
   }
   // Arrow keys walk the roster, as in any list box.
   function rove(event: KeyboardEvent & { currentTarget: HTMLElement }) {
@@ -468,8 +484,7 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
     event.stopPropagation();
   }
   function list(which: 'vessels' | 'orders') {
-    setStation(undefined);
-    setListing(!listing() || tab() !== which);
+    showSection(!listing() || tab() !== which ? 'listing' : undefined);
     setTab(which);
   }
   function cycle(step: number) {
@@ -480,7 +495,7 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
     const vessel = roster.find((item) => item.id === id);
     if (!vessel) return;
     pick(vessel);
-    setStation(at);
+    showSection(at);
   }
   const log = createMemo(() => (version(), book.log(now())));
   // The Admiral's board: the flagship and every hull that takes your orders.
@@ -1013,15 +1028,14 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
     if (!sent) return;
     props.deck.refresh();
     // The log shows what was ordered, with a way to withdraw each.
-    setStation(undefined);
+    showSection('listing');
     setTab('orders');
-    setListing(true);
   }
   // Open the Helm of the hull that would fly, with the rendezvous drafted.
   function intercept(contact: Contact) {
     setDrafts({ ...drafts(), [contact.by.id]: { kind: 'rendezvous', target: contact.to } });
     if (contact.by !== selected()) pick(contact.by);
-    setStation('helm');
+    showSection('helm');
   }
   // The lines of a picture, each a way into a rendezvous order.
   const Picture = (props: { label: string; lines: Contact[] }) => (
@@ -1153,11 +1167,10 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
   function send(to: string) {
     setBound(to);
     sound(to);
-    setListing(false);
     // Taking her in hand shows her up close. The flight is judged on the
     // chart, so a chart that is open stays as it is.
     if (selected().authority !== 'flagship') props.deck.flagship(!props.deck.charting());
-    setStation('helm');
+    showSection('helm');
   }
   function belay() {
     setBound(undefined);
@@ -1197,8 +1210,7 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
           ? 'Take a ship under your flag in hand to order her from the chart'
           : here.name + ' takes no orders from you. Take a ship under your flag in hand',
       );
-    setListing(false);
-    setStation('helm');
+    showSection('helm');
     // Between burns she is committed. Her Helm says until when.
     if (phaseOf(here) === 'transfer') return;
     const order = aimedOrder(aim, here.id, (id) => !!chart(id));
@@ -1236,13 +1248,61 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
   const progress = (order: Standing) =>
     Math.min(1, Math.max(0, (now() - order.depart) / Math.max(1, order.arrive - order.depart)));
 
+  const identity = () => (
+    <div class="vc-kicker">
+      <span class="vc-flag">{authorityNames[selected().authority]}</span>
+      <Show when={selected().registry}>{(code) => <b>{code()}</b>}</Show>
+      <span>{selected().kind}</span>
+    </div>
+  );
+  const briefing = () => (
+    <>
+      <p class="vc-doing" data-phase={phaseOf(selected())}>
+        <small>Order</small> {doing(selected())}
+      </p>
+      <Show when={props.deck.passage && selected().capital}>
+        {(ship) => (
+          <button
+            class="vc-order vc-send"
+            title={'Aurora flies to ' + selected().name + ' on her own drive and keeps company astern of her'}
+            onClick={() => send(fleetKey(ship()))}
+          >
+            <Glyph name="rocket" size={15} />
+            <span>Fly Aurora to her</span>
+            <em>{s().passage?.to === fleetKey(ship()) ? (s().passage!.state === 'keeping' ? 'In company' : 'Under way') : 'Quote'}</em>
+          </button>
+        )}
+      </Show>
+      <div class="vc-readings">
+        <For each={readings()} keyed={false}>
+          {(reading) => (
+            <Show
+              when={reading().run}
+              fallback={
+                <div data-alert={reading().alert}>
+                  <small>{reading().name}</small>
+                  {reading().value} <em>{reading().unit}</em>
+                </div>
+              }
+            >
+              <button data-alert={reading().alert} onClick={() => reading().run?.()}>
+                <small>{reading().name}</small>
+                {reading().value} <em>{reading().unit}</em>
+              </button>
+            </Show>
+          )}
+        </For>
+      </div>
+    </>
+  );
   return (
     <section
       ref={(el) => (column = el)}
       class="vc"
       aria-label={props.admiral ? 'Fleet command' : 'Vessel command'}
       data-authority={selected().authority}
-      data-open={!!station() || listing()}
+      data-open={!!section()}
+      data-station={station()}
       data-aiming={aiming()}
     >
       {/* The tab names the vessel in hand. */}
@@ -1250,11 +1310,7 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
         {(props.admiral ? 'Admiral · ' : 'Vessel · ') + (selected().capital ? selected().name : 'UES Aurora') + ' · Starhood'}
       </Title>
       <header class="vc-id">
-        <div class="vc-kicker">
-          <span class="vc-flag">{authorityNames[selected().authority]}</span>
-          <Show when={selected().registry}>{(code) => <b>{code()}</b>}</Show>
-          <span>{selected().kind}</span>
-        </div>
+        <Show when={!props.onSection}>{identity()}</Show>
         {/* A button's contents are not headings to a screen reader. */}
         <h1 class="vc-heading">{selected().name}</h1>
         <button
@@ -1268,9 +1324,15 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
           title="Choose the vessel you command (V) · [ and ] step through the fleet"
           onClick={() => list(tab())}
         >
+          <Show when={props.onSection}>
+            <span class="am-registry">
+              Admiral
+              <Show when={selected().registry}>{(code) => <span> <b>/</b> {code()}</span>}</Show>
+            </span>
+          </Show>
           <strong>{selected().name}</strong>
           <span class="vc-count">
-            <Glyph name="down" size={14} /> {roster.length}
+            <Glyph name="down" size={14} /> <Show when={!props.onSection}>{roster.length}</Show>
           </span>
         </button>
         <p class="vc-where">
@@ -1278,42 +1340,7 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
             {ring().host.name} orbit · {brief(selected())}
           </Show>
         </p>
-        <p class="vc-doing" data-phase={phaseOf(selected())}>
-          <small>Order</small> {doing(selected())}
-        </p>
-        <Show when={props.deck.passage && selected().capital}>
-          {(ship) => (
-            <button
-              class="vc-order vc-send"
-              title={'Aurora flies to ' + selected().name + ' on her own drive and keeps company astern of her'}
-              onClick={() => send(fleetKey(ship()))}
-            >
-              <Glyph name="rocket" size={15} />
-              <span>Fly Aurora to her</span>
-              <em>{s().passage?.to === fleetKey(ship()) ? (s().passage!.state === 'keeping' ? 'In company' : 'Under way') : 'Quote'}</em>
-            </button>
-          )}
-        </Show>
-        <div class="vc-readings">
-          <For each={readings()} keyed={false}>
-            {(reading) => (
-              <Show
-                when={reading().run}
-                fallback={
-                  <div data-alert={reading().alert}>
-                    <small>{reading().name}</small>
-                    {reading().value} <em>{reading().unit}</em>
-                  </div>
-                }
-              >
-                <button data-alert={reading().alert} onClick={() => reading().run?.()}>
-                  <small>{reading().name}</small>
-                  {reading().value} <em>{reading().unit}</em>
-                </button>
-              </Show>
-            )}
-          </For>
-        </div>
+        <Show when={!props.onSection}>{briefing()}</Show>
       </header>
 
       <div class="vc-stations" role="group" aria-label="Bridge stations">
@@ -1368,13 +1395,19 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
         </button>
       </Show>
 
-      <Show when={props.admiral && !station() && !listing()}>
+      <Show when={props.admiral && (props.onSection ? section() === 'fleet' : !section())}>
         <div class="vc-board" role="group" aria-label="Your command">
           <div class="vc-board-head">
             <b>Your command</b>
+            <Show when={props.onSection}>
+              <button onClick={() => list('vessels')}>All vessels <em>{roster.length}</em></button>
+            </Show>
             <button aria-keyshortcuts="O" title="Orders given this flight (O)" onClick={() => list('orders')}>
               Orders <em>{log().length}</em>
             </button>
+            <Show when={props.onSection}>
+              <button aria-label="Close fleet" onClick={close}><Glyph name="close" /></button>
+            </Show>
           </div>
           <For each={command}>
             {(vessel) => (
@@ -1429,6 +1462,13 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
 
       <Show when={listing()}>
         <div class="vc-sheet">
+          <Show when={props.onSection}>
+            <div class="vc-panel-head">
+              <button aria-label="Your command" onClick={() => showSection('fleet')}><Glyph name="left" /></button>
+              <b>Fleet</b><span />
+              <button aria-label="Close fleet" onClick={close}><Glyph name="close" /></button>
+            </div>
+          </Show>
           <div class="vc-kinds" role="tablist" aria-label="Fleet">
             <button
               id="vc-tab-vessels"
@@ -1572,6 +1612,12 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
                 <Glyph name="close" size={15} />
               </button>
             </div>
+            <Show when={props.onSection && station() === 'helm'}>
+              <div class="am-briefing">
+                {identity()}
+                {briefing()}
+              </div>
+            </Show>
             <Show
               when={open().ready}
               fallback={
@@ -1579,7 +1625,7 @@ export function VesselCommand(props: { deck: VesselDeck; admiral?: boolean }) {
                   <p class="vc-closed">{open().advice ?? open().note + '.'}</p>
                   <Show when={open().turn}>
                     {(turn) => (
-                      <button class="vc-order" onClick={() => setStation(turn())}>
+                      <button class="vc-order" onClick={() => showSection(turn())}>
                         <Glyph name={glyphs[turn()]} size={15} />
                         <span>Who can reach her</span>
                         <em>{stations().find((item) => item.key === turn())?.name}</em>
