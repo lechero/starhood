@@ -894,8 +894,36 @@ it('marks and names a ship of the fleet under way between Earth and the Moon on 
     // On a phone there may be no room to say where she is bound. Her name is there all the same.
     expect(labels.get(contact.ship.name)).toBeGreaterThan(0.9);
     if (w > 900) expect([...labels.keys()]).toContain(contact.seen.label.toUpperCase());
-    // She keeps to her own run, as the traffic does: she is not a ship to pick and follow.
+    // On the vessel's own chart she is traffic, and nothing to pick.
     expect(hits.some((hit) => hit.id === fleetKey(contact.ship))).toBe(false);
+    // The Admiral picks her by her marker, as a hull of the ring.
+    const focus = overviewFocus(w, h);
+    const charted = localFrame(status, w, h, LOCAL_SYSTEM, 0.4, 'earth', 0.6, scale, focus, harbour);
+    const marked = charted.runs.find((p) => p.seen.id === contact.seen.id)!;
+    expect(marked).toMatchObject({ off: false, ink: 1 });
+    const pick = (view: typeof charted) => {
+      const drawn = scope(w, h);
+      const picks = view.view.paint(drawn.ctx, focus.controls, (blocked) =>
+        drawLocal(drawn.ctx, view, status, ink, blocked),
+      );
+      return { picks: picks.filter((hit) => hit.id === fleetKey(contact.ship)), labels: drawn.labels };
+    };
+    const onChart = pick(charted).picks;
+    expect(onChart.length).toBeGreaterThan(0);
+    expect(onChart[0].w).toBeCloseTo(marked.size, 6);
+    // At the station fit she is far off the view: her mark is at its edge, with her name and her range.
+    const close = localFrame(status, w, h, 1, 0.4, 'earth', 0.6, scale, focus, harbour);
+    const gone = close.runs.find((p) => p.seen.id === contact.seen.id)!;
+    expect(gone).toMatchObject({ off: true, size: 0 });
+    const edge = close.edges.find((mark) => mark.members.some((p) => p.ship === contact.ship))!;
+    expect(edge).toBeDefined();
+    const atEdge = pick(close);
+    expect(atEdge.picks.some((hit) => hit.w === 30 && hit.h === 30)).toBe(true);
+    const lead = edge.members[0];
+    const said = [...atEdge.labels.keys()];
+    expect(said.some((text) => text.startsWith(lead.ship.name))).toBe(true);
+    if (lead.ship === contact.ship)
+      expect(said).toContain((Math.round(gone.km / 10) * 10).toLocaleString('en-US') + ' km');
     // Without the working traffic there is no run to draw, and no name for her.
     expect(localFrame(status, w, h, LOCAL_SYSTEM, 0.4, 'earth', 0.6, scale).runs).toEqual([]);
   }

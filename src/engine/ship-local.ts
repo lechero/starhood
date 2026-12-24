@@ -9,7 +9,7 @@ import {
   type ChartFocus,
 } from './chart-viewport';
 import { labelSlots } from './label-slots';
-import { fleetPositions, fleetKey, fleetFor, type Capital } from './capitals';
+import { fleetPositions, fleetKey, fleetFor, unitOf, type Capital } from './capitals';
 import { draftCourse, orderPlan } from './vessel-orders';
 import { drawSensors, sensorPicture, sensorTag } from './vessel-signature';
 import { commandable, fleetHost, rosterFor } from './vessel-roster';
@@ -43,6 +43,7 @@ import { chartHarbour } from './harbour-chart';
 import { edgeArrow, edgeMarks, takeTurns, worldMarks } from './chart-outskirts';
 
 type Point = { x: number; y: number };
+const inkOf = (color: number) => '#' + color.toString(16).padStart(6, '0');
 // The magnification at which chart markers stop growing: the Vicinity stop.
 const CLOSEUP_GROWTH = 9;
 // Round distances for the room outside an Admiral chart's ring.
@@ -156,7 +157,9 @@ export function localFrame(
   const growth = Math.min(closeup, CLOSEUP_GROWTH) ** 0.4;
   const facilities = facilityPositions(s, ring);
   const outer = facilities.some(({ port }) => (port.slot ?? 0) >= 8);
-  const ships = fleetPositions(s, ring).filter((p) => p.ship.hull !== follow?.hull);
+  // The followed ship is the chart's own. A sister of her class is another ship.
+  const followed = follow?.unit ?? follow?.hull;
+  const ships = fleetPositions(s, ring).filter((p) => unitOf(p.ship) !== followed);
   const moons = ring.moons.filter((m) => m.body.id !== 'moon');
   const project = orbitProjection(radius, reach, scale.system, angle, polar);
   const fix = project(offset);
@@ -326,32 +329,40 @@ export function localFrame(
   // room for her model there, and stays on a chart too small to show the ring.
   const ringInk = resolved && ringPixels > MARKED_RING ? resolve : 0;
   const lone = Math.max(LONE_HULL, full);
-  const runs = (traffic?.fleet(id) ?? []).map((contact) => {
-    const point = project(contact.offset);
-    const heading = project(contact.ahead);
-    const open = ramp(norm(contact.offset) / ring.radius, 2, 2.4);
-    const marker = hull + (lone - hull) * open;
-    const { shown } = room(point, marker);
-    return {
-      ...contact,
-      ...point,
-      depth: away(contact.offset),
-      km: norm(subtract(contact.offset, offset)),
-      bearing: Math.atan2(-heading.y, heading.x),
-      behind: hidden(contact.offset, point, marker),
-      // How much of her is drawn: all of her in open space, and as much as the ring beside it.
-      ink: ringInk + (1 - ringInk) * open,
-      shown,
-      size: marker * shown,
-    };
-  });
+  const sailing = traffic?.fleet(id) ?? [];
+  // The followed ship's own run. The chart draws her track, and she is its middle.
+  const own = sailing.find((contact) => unitOf(contact.ship) === followed);
+  const runs = sailing
+    .filter((contact) => contact !== own)
+    .map((contact) => {
+      const point = project(contact.offset);
+      const heading = project(contact.ahead);
+      const open = ramp(norm(contact.offset) / ring.radius, 2, 2.4);
+      const marker = hull + (lone - hull) * open;
+      const { within, shown } = room(point, marker);
+      return {
+        ...contact,
+        ...point,
+        depth: away(contact.offset),
+        off: within <= SHOWN,
+        km: norm(subtract(contact.offset, offset)),
+        bearing: Math.atan2(-heading.y, heading.x),
+        behind: hidden(contact.offset, point, marker),
+        // How much of her is drawn: all of her in open space, and as much as the ring beside it.
+        ink: ringInk + (1 - ringInk) * open,
+        shown,
+        size: marker * shown,
+      };
+    });
   // The Admiral's ships keep to their true places. One off the view has a mark
   // at its edge, and one under the followed ship's marker keeps her company.
+  // A ship on a run is one of them: far off on her way, she is marked there too.
   const listed = follow?.admiral && resolved;
   const fromView = <T extends Point>(p: T) => ({ ...p, x: p.x - viewport.x, y: p.y - viewport.y });
+  const absent = [...fleet.filter((p) => p.off), ...runs.filter((p) => p.off && p.ink > 0.05)];
   const edges = listed
     ? edgeMarks(
-        fleet.filter((p) => p.off).map(fromView),
+        absent.map(fromView),
         clear,
         follow.controls ?? [],
         11,
@@ -408,6 +419,7 @@ export function localFrame(
     facilities,
     fleet,
     runs,
+    ownRun: own && { id: own.seen.id, color: own.ship.color },
     edges,
     beyond,
     company,
@@ -710,7 +722,7 @@ export function drawLocal(
       const more = mark.members.length - 1;
       const name = lead.ship.name + (more ? ' +' + more : '');
       const away = (Math.round(lead.km / 10) * 10).toLocaleString('en-US') + ' km';
-      const key = 'edge/' + mark.members[0].ship.hull;
+      const key = 'edge/' + unitOf(mark.members[0].ship);
       label(mark, name, color, 15, key, { text: away, color: '#c3d8ea' }, true);
       if (labels.length === before) label(mark, name, color, 15, key + '/short', undefined, true);
       if (labels.length > before)
@@ -867,6 +879,10 @@ export function drawLocal(
       ctx.setLineDash([3, 5]);
       arc(p, p.size * 0.58, '#' + p.ship.color.toString(16) + 'bc');
       ctx.setLineDash([]);
+      // She is picked as a hull of the ring is: by her marker.
+      if (!admiral || p.shown <= SHOWN || p.ink < 0.5) continue;
+      hits.push({ id: fleetKey(p.ship), x: p.x, y: p.y, w: p.size, h: p.size });
+      if (fleetKey(p.ship) === follow?.picked) pickedMark(p, p.size * 0.58 + 5);
     }
     ctx.restore();
   }
@@ -1189,9 +1205,11 @@ export function drawLocal(
       resolved,
       close: frame.closeup > 1.5,
       ringKm: ring.radius,
-      hulls: new Map(
-        runs.map((p) => [p.seen.id, { size: p.size, color: '#' + p.ship.color.toString(16).padStart(6, '0') }]),
-      ),
+      hulls: new Map<string, { size: number; color: string; own?: boolean }>([
+        ...runs.map((p) => [p.seen.id, { size: p.size, color: inkOf(p.ship.color) }] as const),
+        // The followed ship's run is drawn, and the chart names her itself.
+        ...(frame.ownRun ? [[frame.ownRun.id, { size: 0, color: inkOf(frame.ownRun.color), own: true }] as const] : []),
+      ]),
     });
   traffic?.marks();
   if (follow) clearShip();

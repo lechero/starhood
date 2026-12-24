@@ -391,8 +391,10 @@ export const unitOf = (ship: Capital) => ship.unit ?? ship.hull;
 export const fleetKey = (ship: Capital) => 'fleet/' + unitOf(ship);
 // The hulls that hold an orbit of a world. A ship on a run holds none for long.
 export const fleetFor = (id: string) => [...capitals, ...squadrons].filter((ship) => ship.id === id);
-// The ship a chart key names, wherever she lies.
-export const shipOf = (key: string) => [...capitals, ...squadrons].find((ship) => fleetKey(ship) === key);
+// Whether a ship plies a run of her own between two worlds.
+export const plies = (ship: Capital): ship is FleetRun => 'run' in ship;
+// The ship a chart key names, wherever she lies or sails.
+export const shipOf = (key: string) => [...capitals, ...squadrons, ...fleetRuns].find((ship) => fleetKey(ship) === key);
 
 // The picker, the chart and Sol's fleet count share one census. Vigil
 // can leave her home orbit permanently after an Admiral manoeuvre.

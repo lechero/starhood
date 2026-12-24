@@ -10,6 +10,7 @@ import {
   fleetFor,
   fleetKey,
   fleetRuns,
+  plies,
   shipOf,
   squadrons,
   unitOf,
@@ -301,8 +302,11 @@ it('gives every ship on a run a station of her own at each end, clear of the orb
   for (const ship of fleetRuns) {
     expect([ship.id, ship.run.to].sort()).toEqual(['earth', 'moon']);
     expect(capitals.some((lead) => lead.hull === ship.hull && !lead.unit)).toBe(true);
-    // She holds no orbit for long, so no ring's roster lists her.
-    expect(shipOf(fleetKey(ship))).toBeUndefined();
+    // She holds no orbit for long, so no ring's roster lists her. Her chart key still finds her.
+    expect(fleetFor(ship.id)).not.toContain(ship);
+    expect(fleetFor(ship.run.to)).not.toContain(ship);
+    expect(shipOf(fleetKey(ship))).toBe(ship);
+    expect(plies(ship)).toBe(true);
     expect(ship.run.dwell[0]).toBeLessThanOrEqual(ship.run.dwell[1]);
     expect(ship.run.drive).toBeGreaterThan(0);
   }

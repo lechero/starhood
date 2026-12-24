@@ -32,7 +32,9 @@ export interface HarbourTools {
   // runner: the marker's size and the ship's colour. One of them gets no
   // glyph, a track in her colour and a name clear of her marker, and a ship
   // of the fleet that is not among them is not drawn at all.
-  hulls?: Map<string, { size: number; color: string }>;
+  // `own` marks the ship the chart follows: her run is drawn, and the chart
+  // names her itself.
+  hulls?: Map<string, { size: number; color: string; own?: boolean }>;
 }
 
 const stageInk: Record<Stage, string> = {
@@ -174,7 +176,7 @@ interface Contact {
   legs?: ReturnType<Harbour['legs']>;
   deep: boolean;
   // Her marker, when the chart draws her from her hull's model.
-  hulled?: { size: number; color: string };
+  hulled?: { size: number; color: string; own?: boolean };
 }
 
 // Where a chart of one world puts every ship it can see: where she is. A call
@@ -236,7 +238,7 @@ export function chartHarbour(ctx: CanvasRenderingContext2D, harbour: Harbour, to
     names() {
       const shown = seenHere
         .filter(({ seen, p, deep, hulled }) => {
-          if (!tools.onChart(p, -4)) return false;
+          if (hulled?.own || !tools.onChart(p, -4)) return false;
           if (tools.close || hulled) return true;
           // Further out only the calls in hand and the long runs are named,
           // and whoever keeps the peace or breaks it: a captain wants to know.

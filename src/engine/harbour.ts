@@ -625,6 +625,15 @@ export class Harbour {
     ];
   }
 
+  // Where one of those ships is and the way she is making, from the world she
+  // is at: the nearer of the two while she is under way between them.
+  fix(ship: FleetRun) {
+    const seen = this.schedule.sighting(fleetKey(ship), this.time);
+    const [offset, next] = this.making(seen, seen.host);
+    const velocity = next.map((x, i) => (x - offset[i]) / lookAhead) as Vec3;
+    return { seen, host: seen.host, offset, velocity };
+  }
+
   // The ships of the fleet that a chart of `host` can see on their runs: on
   // station there, or under way to it or from it.
   fleet(host: string): FleetContact[] {

@@ -12,6 +12,8 @@ export type ChartFocus = {
   controls?: Omit<MapHit, 'id'>[];
   name?: string;
   hull?: string;
+  /** Her own name on the books, when she is not the leader of her class. */
+  unit?: string;
   radius?: number;
   hullSize?: number;
   anchor?: ChartAnchor;

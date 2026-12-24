@@ -297,6 +297,57 @@ it('draws a ship of the fleet on a run as a hull: ring-sized on station, and alo
   }
 });
 
+it("marks a ship on a run at the edge of the Admiral's chart when she is off it, as it does a hull of the ring", () => {
+  const s = setup().at(0);
+  const ring = s.orbitFor('earth');
+  const [ship] = fleetRuns;
+  const out = (radii: number) => ring.slots[0].map((x) => x * radii) as Vec3;
+  const contact = (radii: number) => ({ ship, seen: { id: fleetKey(ship) }, offset: out(radii), ahead: ring.slots[2] });
+  const chart = (radii: number, follow?: Parameters<typeof localFrame>[8]) =>
+    localFrame(s, 1200, 680, 1, 0.4, 'earth', 0.6, orbitScale(s, 'earth'), follow, {
+      fleet: () => [contact(radii)],
+    } as unknown as Harbour);
+  const admiral = { admiral: true, hullSize: 84, controls: [] };
+  // On the chart she is no mark at its edge.
+  const near = chart(1.71, admiral);
+  expect(near.runs[0]).toMatchObject({ off: false, shown: 1 });
+  expect(near.edges.flatMap((mark) => mark.members).some((p) => p.ship === ship)).toBe(false);
+
+  // Well out toward the Moon she is far off the station fit. Her mark is at the edge, on her bearing.
+  const far = chart(40, admiral);
+  const [run] = far.runs;
+  expect(run).toMatchObject({ off: true, shown: 0, size: 0 });
+  const mark = far.edges.find((edge) => edge.members.some((p) => p.ship === ship))!;
+  expect(mark).toBeDefined();
+  expect(mark.members.find((p) => p.ship === ship)!.km).toBeCloseTo(run.km, 6);
+  // Its arrow points at her true place, well beyond it.
+  expect(Math.hypot(run.x - mark.x, run.y - mark.y)).toBeGreaterThan(680);
+  expect(Math.sin(mark.bearing - Math.atan2(run.y - mark.y, run.x - mark.x))).toBeCloseTo(0, 6);
+  // The vessel's own chart keeps no such marks.
+  expect(chart(40).edges).toEqual([]);
+
+  // Followed, she is the chart's own ship: not one of its runs, and her run is still hers to draw.
+  const own = chart(1.71, { ...admiral, name: ship.name, hull: ship.hull, unit: ship.unit });
+  expect(own.runs).toEqual([]);
+  expect(own.ownRun).toEqual({ id: fleetKey(ship), color: ship.color });
+  expect(near.ownRun).toBeUndefined();
+});
+
+it('leaves out of a chart only the ship it follows, not a sister of her class', () => {
+  const s = setup().at(0);
+  const moon = fleetFor('moon');
+  const names = (follow?: Parameters<typeof localFrame>[8]) =>
+    localFrame(s, 1200, 680, 1, 0.4, 'moon', 0.6, orbitScale(s, 'moon'), follow).fleet.map((p) => p.ship.name);
+  const all = moon.map((ship) => ship.name);
+  expect(names()).toEqual(all);
+  const sister = moon.find((ship) => ship.unit)!;
+  expect(names({ hull: sister.hull, unit: sister.unit })).toEqual(all.filter((name) => name !== sister.name));
+  // A ship on a run who shares that class lies beside her, and takes nobody's place.
+  const visitor = fleetRuns.find((ship) => moon.some((held) => held.hull === ship.hull))!;
+  expect(visitor).toBeDefined();
+  expect(names({ hull: visitor.hull, unit: visitor.unit })).toEqual(all);
+});
+
 it('lets go of a pinned chart once the ship lies at a world the pin was not made for', () => {
   type Lying = Parameters<typeof pinLapsed>[0];
   const course = {} as NonNullable<Lying['course']>;
