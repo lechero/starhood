@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { J2000 } from '../lib/astro/constants';
+import { AU_KM, J2000 } from '../lib/astro/constants';
+import { formatDistance } from '../lib/astro/format';
 import { PD_RANGE } from '../lib/flight/defense';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { livingSol } from '../lib/world/system';
@@ -8,6 +9,7 @@ import { subtract } from '../lib/flight/propagator';
 import { closeSensorLayers, showSensorLayer } from '../lib/vessel/sensor-layers';
 import { flagshipMark, fleetBearings, rangeProbe, rangeScale } from './admiral-mark';
 import { capitals, fleetKey } from './capitals';
+import { Outskirts } from './chart-outskirts';
 import { fleetObserver } from './fleet-observer';
 import { Navigation } from './guidance';
 import { drawLocal, localFrame, orbitScale } from './ship-local';
@@ -224,6 +226,29 @@ it('keeps the fleet visible while navigation fades and preserves the locked orbi
     );
     expect(frame.view.screen(frame.ship)).toMatchObject({ x: 0, y: 0 });
   }
+});
+
+it('names each world past the chart’s range with its distance and how fast that changes', () => {
+  const { ship, status } = follow();
+  const scale = orbitScale(status, 'earth');
+  const outskirts = new Outskirts();
+  outskirts.begin(1720, 788, [], 1 / 60, true);
+  const zoom = chartZoom(scale, 0.36 * 149597870.7);
+  const frame = localFrame(status, 1720, 788, zoom, dial.angle, 'earth', dial.polar, scale, { ...ship, outskirts });
+  const { ctx, labels } = scope(1720, 788);
+  const hits = frame.view.paint(ctx, [], (blocked) =>
+    drawLocal(ctx, frame, status, { ...options, tactical: 0, navigation: 1 }, blocked),
+  );
+  const past = frame.planets.filter((p) => p.away && p.visible);
+  expect(past.length).toBeGreaterThan(5);
+  for (const p of past) {
+    const distance = formatDistance(p.km / AU_KM).toUpperCase();
+    const says = [...labels.keys()].find((text) => text.startsWith(distance + ' · '));
+    expect(labels.has(p.body.name), p.body.id).toBe(true);
+    if (says) expect(says).toMatch(p.rate < 0 ? / · CLOSING [\d.]+ KM\/S$/ : / · OPENING [\d.]+ KM\/S$/);
+    expect(hits.some((hit) => hit.id.endsWith(p.body.id))).toBe(true);
+  }
+  expect([...labels.keys()].filter((text) => / · (CLOSING|OPENING) /.test(text)).length).toBeGreaterThan(5);
 });
 
 it('retains pickable bearings for local contacts beyond the resolved station ring', () => {

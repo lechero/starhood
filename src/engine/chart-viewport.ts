@@ -1,9 +1,17 @@
 import type { MapHit } from './ship-rendezvous';
+import type { Outskirts } from './chart-outskirts';
 
 type Point = { x: number; y: number };
 // How far a chart's stylesheet fades each edge under the instruments, in pixels.
 export type ChartFade = { left: number; top: number; right: number; bottom: number };
-export type ChartFocus = { name?: string; hull?: string; radius?: number; fade?: ChartFade };
+export type ChartFocus = {
+  name?: string;
+  hull?: string;
+  radius?: number;
+  fade?: ChartFade;
+  /** Lays out the worlds past the chart's range, in the room around its ring. */
+  outskirts?: Outskirts;
+};
 
 // Keep orbital calculations in the host's frame. Only the viewport moves,
 // so tangents, distance guides and projected velocity vectors stay linear.
