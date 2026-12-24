@@ -58,3 +58,42 @@ it('pans with Shift over a box selection, but still adds to one when Shift follo
     ['end', true],
   ]);
 });
+
+it('reports a wheel turn or a pinch as the same zoom wherever on the view it happens', () => {
+  const gestures = (x: number, y: number) => {
+    const { input, send } = fixture();
+    const zoom = vi.fn();
+    input.onZoom = zoom;
+    // A mouse wheel, its momentum, then a trackpad pinch.
+    send('wheel', { deltaY: 100, deltaMode: 0, clientX: x, clientY: y });
+    send('wheel', { deltaY: -100, deltaMode: 0, clientX: x, clientY: y });
+    send('wheel', { deltaY: 40, deltaMode: 0, ctrlKey: true, clientX: x, clientY: y });
+    // Two fingers open about the same place, then close again.
+    send('pointerdown', { pointerId: 1, button: 0, pointerType: 'touch', clientX: x - 40, clientY: y });
+    send('pointerdown', { pointerId: 2, button: 0, pointerType: 'touch', clientX: x + 40, clientY: y });
+    send('pointermove', { pointerId: 2, clientX: x + 120, clientY: y });
+    send('pointermove', { pointerId: 2, clientX: x + 40, clientY: y });
+    send('pointerup', { pointerId: 2, clientX: x + 40, clientY: y });
+    send('pointerup', { pointerId: 1, clientX: x - 40, clientY: y });
+    return zoom.mock.calls;
+  };
+  const middle = gestures(640, 400);
+  // A change of scale, whether it starts a gesture, and whether it is a
+  // step. Nothing says where it happened, so no view can depend on that.
+  expect(middle).toEqual([
+    [0.16, true, false],
+    [-0.16, false, false],
+    [0.4, false, false],
+    [Math.log(80 / 160), true, false],
+    [Math.log(160 / 80), false, false],
+  ]);
+  for (const [x, y] of [
+    [8, 8],
+    [1272, 8],
+    [8, 792],
+    [1272, 792],
+    [640, 8],
+    [200, 180],
+  ])
+    expect(gestures(x, y)).toEqual(middle);
+});
