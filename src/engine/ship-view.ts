@@ -1277,6 +1277,8 @@ export function shipView(
         prospects?: ProspectPicture;
         // The rings where patrolled space ends and worse begins, and a mark on each world to be wary of.
         security?: boolean;
+        // The Manage board's books, inked over the stations of the orbital chart.
+        economy?: import('./economy-chart').EconomyInk;
         grid: boolean;
         stars: boolean;
         rendezvous: boolean;
@@ -2582,6 +2584,7 @@ export function shipView(
                 battleOrbits: battle && tacticalInk && trackInk.forecast ? battleOrbits(battle) : undefined,
                 engaged: admiral && !!battle,
                 harbour: working,
+                economy: layers.economy,
                 assist: layers.assist,
                 vectors: !!vectors,
                 reference: layers.reference,
