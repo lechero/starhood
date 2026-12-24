@@ -172,7 +172,7 @@ export function portrait(canvas: HTMLCanvasElement) {
   function invalidate() {
     if (!dead && !frame) frame = requestAnimationFrame(draw);
   }
-  const world = new TextureLoader().load('/bluemarble-2048.png', () => {
+  const world = new TextureLoader().load('/bluemarble-2048.webp', () => {
     if (dead) return;
     skyMaterial.uniforms.loaded.value = 1;
     invalidate();

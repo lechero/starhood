@@ -15,7 +15,7 @@ const atlas = new Set([
   'psyche',
 ]);
 export function planetMap(id: string, overview = false) {
-  if (id === 'earth') return '/bluemarble-2048.png';
+  if (id === 'earth') return '/bluemarble-2048.webp';
   if (id === 'moon') return overview ? '/moon-overview.webp' : '/moon-lroc.webp';
   return atlas.has(id) ? '/worlds/' + id + (overview ? '-small' : '') + '.webp' : undefined;
 }
