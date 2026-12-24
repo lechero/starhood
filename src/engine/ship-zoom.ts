@@ -87,13 +87,16 @@ export class CameraTravel {
     return (this.mix[index - 1] ?? 1) > (this.mix[index] ?? 0);
   }
 
-  update(mode: ShipCamera, dt: number, reduced: boolean) {
+  update(mode: ShipCamera, dt: number, reduced: boolean, preset = false) {
     const goal = levels[mode];
     if (goal !== this.goal) {
       this.goal = goal;
       this.start = this.mix.slice();
       const gap = this.start.reduce((sum, weight, i) => sum + Math.abs(Number(i < goal) - weight), 0);
-      this.duration = 0.27 + 0.26 * Math.sqrt(gap);
+      // Let a long Admiral preset carry the hulls across the screen.
+      // Short gestures and mid-flight reversals stay responsive.
+      const charts = preset && goal >= 1 && (goal >= 2 || this.start[1] > 0);
+      this.duration = 0.27 + 0.26 * Math.sqrt(gap) + (charts ? 0.22 * Math.min(1, gap) : 0);
       this.elapsed = 0;
     }
     this.elapsed = reduced ? this.duration : Math.min(this.duration, this.elapsed + dt);

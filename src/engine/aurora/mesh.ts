@@ -206,17 +206,62 @@ export class HullBuilder {
   // fragments of each triangle, so the surrounding camber is unchanged.
   // Patches use one paint and glow throughout each triangle.
   cutShaft(x: number, y: number, radius: number, bottom: number) {
+    const pos = this.positions;
+    this.carve(
+      Array.from({ length: 8 }, (_, j) => {
+        const a = (j * Math.PI) / 4, u = Math.cos(a), v = Math.sin(a);
+        return (i: number) => (pos[3 * i] - x) * u + (pos[3 * i + 1] - y) * v - radius;
+      }),
+      (face) => face.every((i) => pos[3 * i + 2] < bottom),
+    );
+  }
+
+  // Cut a level bore along the keel through the plating between two
+  // stations: a prism of so many sides about the axis at y and z.
+  cutBore(y: number, z: number, radius: number, from: number, to: number, steps = 16) {
+    const pos = this.positions;
+    this.carve(
+      Array.from({ length: steps }, (_, j) => {
+        const a = (j * 2 * Math.PI) / steps, u = Math.cos(a), v = Math.sin(a);
+        return (i: number) => (pos[3 * i + 1] - y) * u + (pos[3 * i + 2] - z) * v - radius;
+      }),
+      (face) => face.every((i) => pos[3 * i] < from) || face.every((i) => pos[3 * i] > to),
+    );
+  }
+
+  // Cut an upright shaft of any convex plan through the plating above a
+  // height. The corners run round the plan in either direction.
+  cutWell(plan: [number, number][], bottom: number) {
+    const pos = this.positions;
+    const turn = Math.sign(
+      plan.reduce((sum, [x, y], i) => {
+        const [u, v] = plan[(i + 1) % plan.length];
+        return sum + x * v - u * y;
+      }, 0),
+    );
+    this.carve(
+      plan.map(([x, y], j) => {
+        const [u, v] = plan[(j + 1) % plan.length];
+        const length = Math.hypot(u - x, v - y),
+          nx = (turn * (v - y)) / length,
+          ny = (-turn * (u - x)) / length;
+        return (i: number) => (pos[3 * i] - x) * nx + (pos[3 * i + 1] - y) * ny;
+      }),
+      (face) => face.every((i) => pos[3 * i + 2] < bottom),
+    );
+  }
+
+  // Remove what lies inside every plane from the faces laid so far, apart
+  // from the faces spared. All cuts must come before any later geometry:
+  // their new vertices are numbered in one run from the first.
+  private carve(planes: ((i: number) => number)[], spared: (face: number[]) => boolean) {
     const source = this.indices;
     const cuts = (this.cuts ??= { original: source, end: 0, first: this.light.length, mix: [] });
     this.indices = [];
     const pos = this.positions;
-    const planes = Array.from({ length: 8 }, (_, j) => {
-      const a = (j * Math.PI) / 4, u = Math.cos(a), v = Math.sin(a);
-      return (i: number) => (pos[3 * i] - x) * u + (pos[3 * i + 1] - y) * v - radius;
-    });
     for (let t = 0; t < source.length; t += 3) {
       let face = source.slice(t, t + 3);
-      if (face.every((i) => pos[3 * i + 2] < bottom) || planes.some((d) => face.every((i) => d(i) >= 0))) {
+      if (spared(face) || planes.some((d) => face.every((i) => d(i) >= 0))) {
         this.indices.push(...face);
         continue;
       }

@@ -3,8 +3,9 @@ import { makeFlightDeck } from './flight-deck';
 import { describe, expect, it } from 'vitest';
 import { BattleField } from '../battle-field';
 import { subtract } from '../../lib/flight/propagator';
-import { Sortie } from './live-sortie';
-import { lengthM, parking, slot } from './airframes';
+import { liftClear, Sortie, transfer } from './live-sortie';
+import { launchTubes, lengthM, parking, slot } from './airframes';
+import { laneStagger } from './squadrons';
 import { metresPerUnit } from './profile';
 import { railState, releaseTime } from './catapult';
 import { physicsStep } from './flight-physics';
@@ -15,7 +16,7 @@ describe('live flight deck', () => {
     'uses the four lanes and clears the bow before unfolding %s',
     (wing) => {
       const flight = new Sortie('eagles', wing, true, new BattleField());
-      flight.advance(9 + releaseTime);
+      flight.advance(transfer + releaseTime);
       for (const unit of flight.members) {
         expect(unit.deltaV).toBe(5000);
         if (unit.second) continue;
@@ -24,7 +25,8 @@ describe('live flight deck', () => {
         expect(unit.pose.spread).toBeCloseTo(0);
         expect(unit.velocity[0]).toBeCloseTo(railState(unit.side, false, releaseTime).velocity[0]);
       }
-      flight.advance(12);
+      // The outboard tube of each side fires a moment after the inboard one.
+      flight.advance(laneStagger);
       for (const unit of flight.members.filter((u) => u.second)) {
         expect(unit.position[1]).toBeCloseTo(railState(unit.side, true, releaseTime).position[1]);
         expect(unit.stage).toBe('Clear bow');
@@ -51,8 +53,13 @@ describe('live flight deck', () => {
     let collision = false;
     for (let i = 0; i < 1500; i++) {
       home.advance(0.1);
-      const occupying = home.members.filter((u) => u.side < 0 && ['Descent', 'Lift down'].includes(u.stage));
-      if (occupying.length > 1) collision = true;
+      // One fighter on a lift at a time. The next starts down over it only
+      // once it has taken the first below.
+      const port = home.members.filter((u) => u.side < 0);
+      const lowering = port.filter((u) => u.stage === 'Lift down');
+      const coming = port.filter((u) => u.stage === 'Descent');
+      if (lowering.length > 1 || coming.length > 1) collision = true;
+      if (coming.length && lowering.some((u) => u.phase < liftClear)) collision = true;
     }
     expect(collision).toBe(false);
     expect(home.advance(0)).toBe(securedFlights[craft]);
@@ -81,7 +88,9 @@ describe('live flight deck', () => {
     const deck = makeFlightDeck(new MeshBasicMaterial(), new Texture());
     const launched = deck.fighters.find((f) => f.lead && f.side < 0)!;
     deck.update(securedFlights, 1, 'eagle', { time: 2, laneStart: [0] });
-    expect(launched.door.door.position.x).toBeLessThan(-9);
+    // Drawn back by more than its own length, so the whole mouth is open.
+    const { door } = launchTubes[0];
+    expect(launched.door.door.position.x).toBeLessThan(-Math.max(...door.fore.map((x, i) => x - door.aft[i])));
     expect(launched.escort.root.visible).toBe(false);
     for (const other of deck.fighters.filter((f) => f !== launched)) expect(other.door.door.position.x).toBeCloseTo(0);
     deck.update(securedFlights, 1, 'eagle', { time: 6, laneStart: [0] });
@@ -95,7 +104,7 @@ describe('live flight deck', () => {
     const flight = new Sortie('eagles', 'eagle', true, new BattleField());
     const unit = flight.members[0];
     unit.deltaV = 0;
-    flight.advance(9 + releaseTime);
+    flight.advance(transfer + releaseTime);
     const x = unit.position[0];
     const v = unit.velocity[0];
     flight.advance(60);

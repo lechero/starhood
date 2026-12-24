@@ -16,6 +16,51 @@ const accepted = (quote: Quote) => {
 };
 const turn = (angle: number) => ((angle % TAU) + TAU) % TAU;
 
+describe('intercept reservations', () => {
+  const dispatch = {
+    hull: 'wayfarer',
+    world: 'jupiter',
+    name: 'Raider',
+    target: 'pirate',
+    issued: 0,
+    arrive: 1e7,
+    burn: 600,
+  };
+  const meet = { kind: 'rendezvous', target: 'wayfarer' } as const;
+
+  it('respects pending rendezvous and burns in both directions, including old quotes', () => {
+    const book = new OrderBook();
+    const climb = { kind: 'orbit', radius: 1.8 } as const;
+    const move = accepted(book.quote('wayfarer', climb, 0, ring, chart));
+    const chase = accepted(book.quote('vigil', meet, 0, ring, chart));
+    expect(book.dispatch(dispatch, 0)).toBe(true);
+    expect(book.issue('wayfarer', move, 0)).toBe(false);
+    expect(book.issue('vigil', chase, 0)).toBe(false);
+    expect(book.quote('wayfarer', climb, 0, ring, chart).ok).toBe(false);
+    expect(book.quote('vigil', meet, 0, ring, chart).ok).toBe(false);
+    expect(book.recall('wayfarer', 0)).toBe(true);
+    expect(book.issue('vigil', chase, 0)).toBe(true);
+    expect(book.dispatch(dispatch, 0)).toBe(false);
+    book.clear();
+    expect(book.issue('wayfarer', move, 0)).toBe(true);
+    expect(book.dispatch(dispatch, 0)).toBe(false);
+  });
+
+  it('accepts earlier saves and rejects invalid patrol times', () => {
+    const book = new OrderBook();
+    const order = accepted(book.quote('vigil', meet, 0, ring, chart));
+    book.issue('vigil', order, 0);
+    const old = JSON.parse(book.save());
+    delete old.intercepts;
+    book.restore(JSON.stringify(old));
+    expect(book.standing('vigil')?.order).toEqual(meet);
+    expect(book.intercepts(0)).toEqual([]);
+    book.restore(JSON.stringify({ ...old, intercepts: [{ ...dispatch, arrive: -1 }] }));
+    expect(book.intercepts(0)).toEqual([]);
+    expect(book.standing('vigil')).toBeUndefined();
+  });
+});
+
 describe('order book', () => {
   it('leaves a ship without orders on its charted orbit', () => {
     const book = new OrderBook();

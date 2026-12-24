@@ -4,14 +4,7 @@ import type { ShipSession } from '~/engine/ship-session';
 import { unixMsFromJd } from '~/lib/astro/time';
 import { shipRates } from '~/lib/flight/ship-playback';
 
-export function duration(seconds: number) {
-  const t = Math.max(0, Math.round(seconds));
-  const m = Math.floor(t / 60),
-    h = Math.floor(m / 60);
-  if (h >= 48) return Math.floor(h / 24) + 'd ' + (h % 24) + 'h';
-  if (h) return h + 'h ' + (m % 60) + 'm';
-  return m ? m + 'm ' + (t % 60) + 's' : t + 's';
-}
+export { duration } from '~/lib/astro/format';
 
 export function rateLabel(value: number) {
   if (!value) return 'Auto';

@@ -1,5 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { ADMIRAL_FORMATION, ADMIRAL_SECTOR } from './admiral-zoom';
+import { shipOrbit } from './ship-transit';
 import type { BattleLayer } from './vessel-battle-view';
 
 const aspect = 176 / 112;
@@ -79,8 +80,10 @@ export class AdmiralMap {
 
   // Use the available width on a landscape screen (height on a phone).
   // Only a deliberate Battle fit uses this range. Panning releases it.
-  fit({ game, focus }: BattleLayer, ship: Quaternion, azimuth: number, width: number, height: number) {
-    this.rotation.setFromAxisAngle(this.point.set(0, 0, 1), -azimuth).multiply(ship);
+  fit({ game, focus }: BattleLayer, ship: Quaternion, azimuth: number, width: number, height: number, polar = 0) {
+    // Measure both axes in the camera plane. A phone in landscape can fit
+    // a long formation across the screen even with very little headroom.
+    shipOrbit(azimuth, polar, this.rotation).invert().multiply(ship);
     const span = Math.min(width, height);
     let reach = 0;
     const [x, y, z] = focus.position;

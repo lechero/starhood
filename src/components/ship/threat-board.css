@@ -128,8 +128,11 @@
 .tb-foot p[data-threat="1"] b {color:#ffd277}
 .tb-foot p[data-threat="2"] b {color:#ff9d6c}
 .tb-foot p[data-threat="3"] b {color:#ff6f61}
-.tb-does {display:flex;gap:8px;margin-top:3px}
-.tb-does button {flex:1}
+.tb-does {display:flex;flex-wrap:wrap;gap:8px;margin-top:3px}
+.tb-does button {flex:1 1 auto}
+/* Three calls share the row without their glyphs. */
+.sd[data-hud] .tb-does:has(> button:nth-child(3)) button {padding-inline:8px}
+.tb-does:has(> button:nth-child(3)) svg {display:none}
 .sd[data-hud] .tb-does .tb-battle {border-color:#ff8f7a80;color:#ffd9d0;background:#3a1a1cc7}
 .sd[data-hud] .tb-does .tb-battle:not(:disabled):hover {background:#5a2326}
 .sd[data-hud] .tb-does .tb-battle[data-on] {border-color:#ff6f61;background:#5a2326}

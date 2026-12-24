@@ -42,6 +42,8 @@ export interface WingState {
   lifts: boolean;
   locks: boolean;
   apronOpen: boolean;
+  /** A combat recovery: the lock doors are down and fighters run straight through. */
+  combat: boolean;
   /** Returning fighters still in the air. */
   pattern: number;
   spots: { lane: number; row: 'fore' | 'aft'; state: 'open' | 'standing' | 'inbound' | 'held'; craft?: string }[];

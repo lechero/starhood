@@ -6,7 +6,11 @@ import { planCourse } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import { FlightSimulation } from '../lib/flight/simulation';
 import { Navigation } from './guidance';
-import { courseBearing, courseFrame, courseTracks, transitBearing, transitEye } from './ship-course';
+import { courseBearing, courseFrame, courseTracks, routeViewport, transitBearing, transitEye } from './ship-course';
+import { morphCourse, routeBlend } from './chart-glide';
+import { localFrame } from './ship-local';
+import { solarFrame } from './ship-solar';
+import { SOLAR_MAX } from './ship-zoom';
 import { OrbitalPorts } from './ship-ports';
 import { orbitArc } from './ship-transfer';
 import { shipOrbit } from './ship-transit';
@@ -115,3 +119,78 @@ for (const id of ['moon', 'mars']) {
     expect(Math.hypot(...subtract(full[0], full.at(-1)!))).toBeLessThan(0.00001);
   });
 }
+
+it('holds the same frame through reversals and respects reduced motion', () => {
+  const opening = routeBlend(0, true, 0.39, false);
+  expect(opening.models).toBeGreaterThan(0);
+  expect(opening.models).toBeLessThan(1);
+  expect(opening.chartInk + opening.courseInk).toBe(0);
+  expect(routeBlend(opening.phase, false, 0, false)).toEqual(opening);
+  const leaving = routeBlend(opening.phase, false, 0.08, false);
+  expect(leaving.models).toBeLessThan(opening.models);
+  expect(routeBlend(leaving.phase, true, 0.08, false).models).toBeCloseTo(opening.models);
+  expect(routeBlend(opening.phase, true, 0, true)).toMatchObject({
+    models: 1,
+    courseInk: 1,
+    chartInk: 0,
+    moving: false,
+  });
+  expect(routeBlend(opening.phase, false, 0, true)).toMatchObject({
+    models: 0,
+    courseInk: 0,
+    chartInk: 1,
+    moving: false,
+  });
+});
+
+it('carries Aurora, the station and Earth between both charts and the fitted flight', () => {
+  const { path, at } = transfer('moon');
+  const status = at(0);
+  const viewport = routeViewport(390, 604, []);
+  const eye = { azimuth: transitBearing(path, 390, 604), polar: 0.58, distance: 1 };
+  const frame = () => courseFrame(status, path, 390, 604, eye, 'Route', true, viewport);
+  const end = frame();
+  const earth = end.planets.find((p) => p.site.body.id === 'earth')!;
+  const origin = { azimuth: eye.azimuth + 2 * Math.PI - 0.6, polar: 0.1 };
+  const focus = { admiral: true, hullSize: 42 };
+  const local = localFrame(status, 390, 604, 1, origin.azimuth, 'earth', origin.polar, undefined, focus);
+  const sol = solarFrame(status, 390, 604, SOLAR_MAX, origin.azimuth, true, origin.polar, focus);
+  for (const chart of [local, sol]) {
+    const start = chart.planets.find((p) => p.body.id === 'earth' && p.visible)!;
+    for (const t of [0, 0.2, 0.5, 0.85, 1]) {
+      const current = frame();
+      morphCourse(current, chart, t, origin, chart === sol ? { ...sol.sun, r: sol.sunSize } : undefined);
+      const globe = current.planets.find((p) => p.site.body.id === 'earth')!;
+      expect(current.azimuth - origin.azimuth).toBeCloseTo(0.6 * t);
+      expect(current.ship.x).toBeCloseTo(end.ship.x * t);
+      expect(current.ship.y).toBeCloseTo(end.ship.y * t);
+      expect(current.ship.r).toBeCloseTo((chart.size / 2) * (1 - t) + end.ship.r * t);
+      expect(current.station.r).toBeCloseTo(end.station.r * t);
+      expect(globe.x).toBeCloseTo((start.x - chart.ship.x) * (1 - t) + earth.x * t);
+      expect(globe.y).toBeCloseTo((start.y - chart.ship.y) * (1 - t) + earth.y * t);
+      expect(globe.r).toBeCloseTo(start.size * (1 - t) + earth.r * t);
+    }
+  }
+});
+
+it('keeps the fitted flight clear of a short phone rail and uses the sky above a low one', () => {
+  const dims = routeViewport(320, 398, [
+    { x: 131, y: 0, w: 44, h: 335 },
+    { x: 70, y: 0, w: 62, h: 165 },
+    { x: 28, y: 175, w: 144, h: 44 },
+  ]);
+  expect(dims).toEqual({ width: 208, height: 352 });
+  const tall = routeViewport(390, 604, [{ x: 160, y: 150, w: 44, h: 348 }]);
+  expect(tall.width).toBe(390);
+  for (const id of ['moon', 'mars']) {
+    const { path, at } = transfer(id);
+    const eye = { azimuth: transitBearing(path, dims.width, dims.height), polar: 0.58, distance: 1 };
+    const map = courseFrame(at(0), path, 320, 398, eye, 'Route', true, dims);
+    for (const p of [map.ship, map.station, ...map.planets.filter((p) => p.primary)]) {
+      expect(p.x + p.r).toBeLessThan(39);
+      expect(p.y + p.r).toBeLessThan(153);
+      expect(map.visible(p)).toBe(true);
+    }
+    expect(map.ship).toMatchObject(map.place(path.route[0]));
+  }
+});

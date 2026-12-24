@@ -396,3 +396,22 @@ it('follows new fighters at battle speed and drops a destroyed subject without r
   flush();
   expect(battle.tick(750, 0, true)!.spectator).toBeUndefined();
 });
+
+it('cycles battle locks without moving the camera or losing the selected unit', () => {
+  const { battle, frame, hold } = startBattle();
+  const game = battle.game()!;
+  const [first, second] = game.targets.filter((u) => u.kind === 'Ship');
+  const focus = battle.hud().focus.id;
+  battle.lock(first.id);
+  flush();
+  battle.nextTarget();
+  flush();
+  expect(battle.hud().target?.id).toBe(second.id);
+  expect(battle.hud().focus.id).toBe(focus);
+  expect(frame).not.toHaveBeenCalled();
+  expect(hold).not.toHaveBeenCalled();
+  second.hp = 0;
+  battle.nextTarget();
+  flush();
+  expect(battle.hud().target?.id).toBe(first.id);
+});

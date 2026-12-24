@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { AU_KM, J2000 } from '../lib/astro/constants';
+import { AU_KM, J2000, SECONDS_PER_DAY } from '../lib/astro/constants';
 import { formatDistance } from '../lib/astro/format';
 import { PD_RANGE } from '../lib/flight/defense';
 import { FlightSimulation } from '../lib/flight/simulation';
@@ -7,21 +7,33 @@ import { livingSol } from '../lib/world/system';
 import { norm } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import { closeSensorLayers, showSensorLayer } from '../lib/vessel/sensor-layers';
-import { flagshipBadge, flagshipMark, fleetBearings, rangeProbe, rangeScale } from './admiral-mark';
-import { capitals, fleetKey, type Hull } from './capitals';
+import { fleetCallout, fleetCompass, fleetMarkers } from './admiral-fleet';
+import {
+  flagshipBadge,
+  flagshipMark,
+  fleetBearings,
+  orbitalRanges,
+  rangeInk,
+  rangeProbe,
+  rangeScale,
+} from './admiral-mark';
+import { ADMIRAL_THEATER } from './admiral-zoom';
+import { DETAIL_PX } from './capital-markers';
+import { capitals, fleetFor, fleetKey, type Hull } from './capitals';
 import { pickShip } from './admiral-pick';
 import { reserveTraffic } from './chart-layout';
 import { edgeMarks } from './chart-outskirts';
 import { fleetObserver } from './fleet-observer';
 import { Navigation } from './guidance';
-import { drawLocal, localFrame, orbitScale } from './ship-local';
+import { Harbour } from './harbour';
+import { MARKED_RING, drawLocal, localFrame, orbitScale } from './ship-local';
 import { drawProximity } from './ship-navigation';
 import { OrbitalPorts } from './ship-ports';
 import { mapHit } from './ship-rendezvous';
 import { drawSolar, solarFrame } from './ship-solar';
-import { drawRangeScope, tacticalContacts, tacticalProjection } from './ship-tactical';
-import { SOLAR_FIT, chartZoom } from './ship-zoom';
-import { commandable, rosterFor } from './vessel-roster';
+import { drawRangeScope, rings, tacticalContacts, tacticalProjection } from './ship-tactical';
+import { LOCAL_SYSTEM, SOLAR_FIT, chartZoom } from './ship-zoom';
+import { authorityFor, commandable, rosterFor } from './vessel-roster';
 import { beltSite } from '../lib/flight/ship-belt';
 
 function flagship() {
@@ -76,6 +88,7 @@ function scope(clientWidth = 1200, clientHeight = 680) {
     },
     translate: noop,
     rotate: noop,
+    scale: noop,
     clip: noop,
   };
   return { ctx: ctx as unknown as CanvasRenderingContext2D, labels, plates };
@@ -316,6 +329,90 @@ it('rings the followed ship with round ranges that grow with the zoom and keep c
   expect(rangeScale(scope().ctx, wide, [])).toEqual([]);
 });
 
+it('draws each of her range rings on the Admiral chart as a zoom out brings it into view, and names it', () => {
+  const status = flagship();
+  const scale = orbitScale(status, 'earth');
+  const focus = { admiral: true, hullSize: 44, name: 'Aurora' };
+  type Room = { x: number; y: number; w: number; h: number };
+  const drawn = (km: number, width = 1200, height = 680, blocked: Room[] = [], deck = status) => {
+    const zoom = chartZoom(scale, km);
+    const frame = localFrame(deck, width, height, zoom, dial.angle, 'earth', dial.polar, scale, focus);
+    const { ctx, labels } = scope(width, height);
+    let strokes = 0;
+    ctx.stroke = () => void strokes++;
+    const boxes = orbitalRanges(ctx, frame, deck, blocked);
+    return { frame, ctx, boxes, names: [...labels.keys()], strokes: () => strokes };
+  };
+  const named = (short: string) =>
+    short + ' ' + rings.find((ring) => ring.short === short)!.km.toLocaleString('en-US') + ' km';
+  const touching = (a: Room, b: Room) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
+  // The flight scene ends at the theater. Just past it none of them reaches the chart yet.
+  expect(drawn(1.5 * ADMIRAL_THEATER).names).toEqual([]);
+  for (const [width, height] of [
+    [1200, 680],
+    [390, 422],
+  ])
+    for (const [km, shorts] of [
+      [scale.stations / 9, ['PD']],
+      [scale.stations / 3, ['PD']],
+      [60_000, ['Railguns', 'Passive']],
+      [scale.system, ['Missiles']],
+      [3_000_000, ['Pulse']],
+    ] as const) {
+      const { frame, ctx, boxes, names } = drawn(km, width, height);
+      const at = `${Math.round(km)} km on ${width} × ${height}`;
+      expect(names, at).toEqual(expect.arrayContaining(shorts.map(named)));
+      // No other name is written, and each has its own room.
+      expect(names.every((name) => rings.some((ring) => name === named(ring.short)))).toBe(true);
+      expect(boxes.length).toBe(names.length);
+      const { centre } = frame.view;
+      for (const box of boxes) {
+        // On the part of the chart that is clear to read, and off every hull.
+        expect(Math.abs(box.x - centre.x) + box.w / 2, at).toBeLessThan(width / 2);
+        expect(Math.abs(box.y - centre.y) + box.h / 2, at).toBeLessThan(height / 2);
+        for (const p of frame.fleet) expect(touching(box, { x: p.x, y: p.y, w: p.size, h: p.size }), at).toBe(false);
+      }
+      // The round ranges write their figures round the names.
+      for (const figure of rangeScale(ctx, frame, boxes))
+        for (const box of boxes) expect(touching(figure, box), at).toBe(false);
+    }
+  // A name gives way to whatever already holds its place, and the ring is still drawn.
+  const open = drawn(scale.stations / 3);
+  const held = drawn(scale.stations / 3, 1200, 680, [{ ...open.boxes[0], w: 90, h: 30 }]);
+  expect(held.boxes.some((box) => box.x === open.boxes[0].x && box.y === open.boxes[0].y)).toBe(false);
+  expect(held.strokes()).toBe(open.strokes());
+  // In free flight the chart is fitted small about her world, and the view reaches
+  // far past its rim. A ring is drawn wherever it is on the view, and no further.
+  const host = status.orbitFor('earth').position;
+  const out = subtract(status.state.position, host);
+  const position = host.map((v, i) => v + (out[i] * 160_000) / norm(out));
+  const away = { ...status, state: { ...status.state, position } } as typeof status;
+  for (const [km, shorts, rounds] of [
+    [1100, ['PD'], 1],
+    [20_000, ['Railguns', 'Passive'], 3],
+    // By now the point defense ring is a few pixels across, and is left out.
+    [250_000, ['Railguns', 'Passive', 'Missiles'], 3],
+  ] as const) {
+    const flight = drawn(km, 1200, 680, [], away);
+    // The rim is a small part of the view, and each of these rings lies beyond it.
+    expect(flight.frame.radius).toBeLessThan(680 / 2 - 60);
+    expect(rings.find((ring) => ring.short === shorts.at(-1))!.km).toBeGreaterThan(1.6 * km);
+    expect(flight.names, `${km} km in flight`).toEqual(expect.arrayContaining(shorts.map(named)));
+    expect(flight.strokes(), `${km} km in flight`).toBe(rounds);
+  }
+});
+
+it('draws her range rings with the navigation ink until the layers are chosen by hand', () => {
+  // On the Orbit chart the tactical ink is off by default. The rings still show.
+  expect(rangeInk(0, 1, false)).toBe(1);
+  // They fade with whichever ink is stronger while the view crosses from the fleet.
+  expect(rangeInk(0.4, 0.7, false)).toBe(0.7);
+  expect(rangeInk(1, 0, false)).toBe(1);
+  // Once either switch is set by hand, they follow the tactical switch alone.
+  expect(rangeInk(0, 1, true)).toBe(0);
+  expect(rangeInk(1, 1, true)).toBe(1);
+});
+
 it('reads range and bearing from the followed ship to a hull, a station or a point of open space', () => {
   const { ship, status } = follow();
   const frame = localFrame(status, 1200, 680, 1, dial.angle, 'earth', dial.polar, undefined, ship);
@@ -496,6 +593,83 @@ function checkPlates(plates: ReturnType<typeof scope>['plates'], markers: { x: n
     }
   }
 }
+
+it.each(overviewSizes)('keeps command ships and their names selectable around Fleet at %i × %i', (w, h) => {
+  const status = flagship();
+  const focus = overviewFocus(w, h);
+  const ships = earthFleet.filter((ship) => authorityFor(ship) === 'command');
+  const yard = { x: -18, y: -56, w: 118, h: 90 };
+  focus.controls.push(yard);
+  const layout = new Map();
+  for (const polar of [0.4, 1.3, Math.PI / 2]) {
+    const contacts = fleetCompass(status, 'earth', w, h, 0.8, polar, layout, focus.controls, []);
+    expect(contacts).toHaveLength(ships.length);
+    const { ctx, plates } = scope(w, h);
+    const hits = drawProximity(
+      ctx,
+      status,
+      0.8,
+      polar,
+      focus.controls,
+      true,
+      contacts.map((p) => fleetCallout(p)),
+      false,
+      { ...options, tactical: 1, navigation: 0 },
+      32,
+    );
+    for (const [i, a] of contacts.entries()) {
+      expect(mapHit(hits, a.x, a.y)?.id).toBe(fleetKey(a.ship));
+      for (const b of contacts.slice(0, i))
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan((a.size + b.size) / 2);
+      for (const b of focus.controls)
+        expect(Math.abs(a.x - b.x) > (a.size + b.w) / 2 || Math.abs(a.y - b.y) > (a.size + b.h) / 2).toBe(true);
+    }
+    for (const hit of hits) expect(mapHit(hits, hit.x, hit.y)?.id).toBe(hit.id);
+    checkPlates(plates, contacts);
+    for (const { x, y, w, h } of plates) {
+      expect(Math.abs(x + w / 2 - yard.x) >= (w + yard.w) / 2 || Math.abs(y + h / 2 - yard.y) >= (h + yard.h) / 2).toBe(true);
+    }
+  }
+});
+
+it('keeps the lunar squadron distinct from ships of the same class at Earth', () => {
+  const status = flagship();
+  const focus = overviewFocus(390, 604);
+  const contacts = fleetCompass(status, 'moon', 390, 604, 0.8, 0.6, new Map(), focus.controls, [], 'defender');
+  const ships = contacts.map((p) => fleetCallout(p).id);
+  expect(ships).toContain('fleet/shackleton');
+  expect(ships).not.toContain('fleet/defender');
+});
+
+it('carries each command hull once from its compass bearing to its Orbit slot', () => {
+  const s = flagship();
+  const focus = overviewFocus(390, 604);
+  const frame = localFrame(s, 390, 604, 1, 0.8, 'earth', 0.6, undefined, focus);
+  const compass = (followed?: string, alongside?: string) =>
+    fleetCompass(s, 'earth', 390, 604, 0.8, 0.6, new Map(), focus.controls, [], followed, alongside);
+  const [a, b] = compass();
+  expect(compass(a.key, b.key).map((p) => p.key)).not.toContain(a.key);
+  expect(compass(a.key, b.key).map((p) => p.key)).not.toContain(b.key);
+  const end = frame.fleet.find((p) => p.ship.hull === a.key)!;
+  expect(a.km).toBeCloseTo(end.km);
+  const x = end.x - frame.ship.x;
+  const y = end.y - frame.ship.y;
+  for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+    const { fleet } = fleetMarkers(compass(), frame, 1 - t, t);
+    expect(new Set(fleet.map((p) => p.ship.hull)).size).toBe(fleet.length);
+    const hull = fleet.find((p) => p.ship.hull === a.key)!;
+    expect(hull.size).toBeCloseTo(a.size * (1 - t) + end.size * t);
+    if (t === 0) expect(hull).toMatchObject({ x: a.x, y: a.y });
+    if (t === 1) {
+      expect(hull.x).toBeCloseTo(x);
+      expect(hull.y).toBeCloseTo(y);
+      expect(fleet.map((p) => [p.ship.hull, p.depth, p.size])).toEqual(
+        frame.fleet.map((p) => [p.ship.hull, p.depth, p.size]),
+      );
+    }
+    if (t > 0 && t < 1) expect(Math.hypot(hull.x - a.x, hull.y - a.y)).toBeLessThan(Math.hypot(x - a.x, y - a.y));
+  }
+});
 
 // Click where a ship is until she is the one picked, as a hand would.
 function reach(hits: ReturnType<typeof drawLocal>, at: { x: number; y: number }, key: string) {
@@ -846,8 +1020,91 @@ it('keeps the Sol fleet counts in sync when Vigil leaves Earth or is lost', () =
   // The Jung line off Neptune and its pickets off Uranus are counted where they lie.
   const jung = ['uranus', 'neptune'].map((id) => [id, capitals.filter((ship) => ship.id === id).length]);
   expect(jung.every(([, count]) => (count as number) > 0)).toBe(true);
-  expect(ships(null)).toEqual([['earth', remaining], ['moon', 1], ...jung]);
+  // The Moon keeps a squadron of her own, and Vigil is counted with it while she lies there.
+  const lunar = fleetFor('moon').length;
+  expect(lunar).toBeGreaterThan(0);
+  expect(ships(null)).toEqual([['earth', remaining], ['moon', lunar + 1], ...jung]);
+  // With Vigil lost the Moon is too close to Earth to have a place of her own on this chart.
   expect(ships('moon')).toEqual([['earth', remaining], ...jung]);
+});
+
+it('marks and names a ship of the fleet under way between Earth and the Moon on a chart wide enough for both', () => {
+  const sim = new FlightSimulation(livingSol, 'earth', J2000);
+  const nav = new Navigation(sim, () => {}, false, undefined, true);
+  const ports = new OrbitalPorts(J2000);
+  const at = (elapsed: number) => {
+    sim.clock.elapsed = elapsed;
+    sim.sync();
+    return ports.snapshot(nav.snapshot());
+  };
+  const harbour = new Harbour(J2000, at(0));
+  // Wait for one of them to be well out in the gap, clear of both worlds.
+  let status = at(0);
+  const out = () =>
+    harbour
+      .update(status)
+      .fleet('earth')
+      .find(({ seen, offset }) => seen.between && norm(offset) > 90_000 && norm(offset) < 300_000);
+  for (let elapsed = 0; elapsed < 4 * SECONDS_PER_DAY && !out(); elapsed += 900) status = at(elapsed);
+  const contact = out()!;
+  expect(contact).toBeDefined();
+  const scale = orbitScale(status, 'earth');
+  for (const [w, h] of [
+    [1200, 680],
+    [375, 600],
+  ]) {
+    const frame = localFrame(status, w, h, LOCAL_SYSTEM, 0.4, 'earth', 0.6, scale, undefined, harbour);
+    const run = frame.runs.find((p) => p.seen.id === contact.seen.id)!;
+    // Her marker has room for her own model, on a chart far too wide to show the ring's hulls.
+    expect(run).toMatchObject({ ink: 1, shown: 1 });
+    expect(run.size).toBeGreaterThanOrEqual(DETAIL_PX);
+    expect((frame.radius * frame.ring.radius) / frame.reach).toBeLessThan(MARKED_RING);
+    const { ctx, labels } = scope(w, h);
+    const ink = { ...options, tactical: 0, navigation: 1, harbour };
+    const hits = frame.view.paint(ctx, [], (blocked) => drawLocal(ctx, frame, status, ink, blocked));
+    // On a phone there may be no room to say where she is bound. Her name is there all the same.
+    expect(labels.get(contact.ship.name)).toBeGreaterThan(0.9);
+    if (w > 900) expect([...labels.keys()]).toContain(contact.seen.label.toUpperCase());
+    // On the vessel's own chart she is traffic, and nothing to pick.
+    expect(hits.some((hit) => hit.id === fleetKey(contact.ship))).toBe(false);
+    // The Admiral picks her by her marker, as a hull of the ring.
+    const focus = overviewFocus(w, h);
+    const charted = localFrame(status, w, h, LOCAL_SYSTEM, 0.4, 'earth', 0.6, scale, focus, harbour);
+    const marked = charted.runs.find((p) => p.seen.id === contact.seen.id)!;
+    expect(marked).toMatchObject({ off: false, ink: 1 });
+    const arriving = fleetMarkers([], charted, 0, 1).fleet.filter((p) => fleetKey(p.ship) === fleetKey(contact.ship));
+    expect(arriving).toHaveLength(1);
+    expect(arriving[0]).toMatchObject({
+      x: marked.x - charted.ship.x,
+      y: marked.y - charted.ship.y,
+      size: marked.size,
+    });
+    const pick = (view: typeof charted) => {
+      const drawn = scope(w, h);
+      const picks = view.view.paint(drawn.ctx, focus.controls, (blocked) =>
+        drawLocal(drawn.ctx, view, status, ink, blocked),
+      );
+      return { picks: picks.filter((hit) => hit.id === fleetKey(contact.ship)), labels: drawn.labels };
+    };
+    const onChart = pick(charted).picks;
+    expect(onChart.length).toBeGreaterThan(0);
+    expect(onChart[0].w).toBeCloseTo(marked.size, 6);
+    // At the station fit she is far off the view: her mark is at its edge, with her name and her range.
+    const close = localFrame(status, w, h, 1, 0.4, 'earth', 0.6, scale, focus, harbour);
+    const gone = close.runs.find((p) => p.seen.id === contact.seen.id)!;
+    expect(gone).toMatchObject({ off: true, size: 0 });
+    const edge = close.edges.find((mark) => mark.members.some((p) => p.ship === contact.ship))!;
+    expect(edge).toBeDefined();
+    const atEdge = pick(close);
+    expect(atEdge.picks.some((hit) => hit.w === 30 && hit.h === 30)).toBe(true);
+    const lead = edge.members[0];
+    const said = [...atEdge.labels.keys()];
+    expect(said.some((text) => text.startsWith(lead.ship.name))).toBe(true);
+    if (lead.ship === contact.ship)
+      expect(said).toContain((Math.round(gone.km / 10) * 10).toLocaleString('en-US') + ' km');
+    // Without the working traffic there is no run to draw, and no name for her.
+    expect(localFrame(status, w, h, LOCAL_SYSTEM, 0.4, 'earth', 0.6, scale).runs).toEqual([]);
+  }
 });
 
 it('compresses the outer system without changing distances inside 1 AU or moving the flight fix', () => {

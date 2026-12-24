@@ -73,7 +73,7 @@ import './manage.css';
 
 export const manageTabs = ['Ledger', 'Resources', 'Cargo jobs', 'Stations'] as const;
 export type ManageTab = (typeof manageTabs)[number];
-export type ManageStart = { tab?: ManageTab; station?: string };
+export type ManageStart = { tab?: ManageTab; station?: string; site?: string };
 // What the board has in hand, for the chart that draws it: the view it is
 // on, the station picked and the two ends of the posting on the table.
 export type ManagePick = { tab: ManageTab; station?: string; route?: { from?: string; to: string } };
@@ -89,6 +89,8 @@ export type ManageDesk = {
   onPick?: (pick: ManagePick) => void;
   // Put the stations of this world on the deck's chart.
   showChart?: () => void;
+  // The chart of this world's sites, when it can be opened.
+  sites?: () => void;
   // Why no craft can launch, and why no Petrel can.
   launchHold?: string;
   shuttleHold?: string;
@@ -1082,7 +1084,7 @@ export function ManageBoard(props: ManageDesk) {
   let content!: HTMLDivElement;
   const [tab, go] = createSignal<ManageTab>(() => props.start?.tab ?? (props.docked ? 'Ledger' : 'Resources'));
   const [picked, pick] = createSignal<string | undefined>(() => props.start?.station);
-  const [site, pickSite] = createSignal<string>();
+  const [site, pickSite] = createSignal<string | undefined>(() => props.start?.site);
   const [draft, setDraft] = createSignal<Draft>();
   const [now, setNow] = createSignal(Date.now());
   const [notice, setNotice] = createSignal('');
@@ -1250,6 +1252,11 @@ export function ManageBoard(props: ManageDesk) {
               <Show when={props.docked && !props.charted && props.showChart && tab() !== 'Ledger'}>
                 <button class="mg-link mg-tochart" onClick={() => props.showChart!()}>
                   <Glyph name="orbit" size={14} /> Show {title(world())}'s stations on the chart
+                </button>
+              </Show>
+              <Show when={props.docked && props.sites && tab() === 'Resources'}>
+                <button class="mg-link mg-tochart" onClick={() => props.sites!()}>
+                  <Glyph name="focus" size={14} /> Map {title(world())}'s sites
                 </button>
               </Show>
               <div class="ib-side">

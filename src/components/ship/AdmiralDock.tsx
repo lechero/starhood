@@ -55,6 +55,7 @@ export function AdmiralDock(props: {
         {([key, icon, label]) => (
           <button
             data-tool={key}
+            aria-label={key === 'operations' ? label : undefined}
             data-live={
               (key === 'operations' && (props.orders || props.activity)) ||
               (key === 'course' && props.preview) ||
@@ -62,6 +63,13 @@ export function AdmiralDock(props: {
             }
             data-alarm={key === 'threats' && props.threat.alarm}
             hidden={(key === 'course' && props.observing) || (key === 'transit' && !props.transit)}
+            title={
+              key === 'economy'
+                ? 'The ledger, local resources, cargo jobs and stations (E)'
+                : key === 'threats'
+                  ? 'Hostile formations by how soon they could arrive (B)'
+                  : undefined
+            }
             aria-keyshortcuts={key === 'threats' ? 'B' : key === 'economy' ? 'E' : undefined}
             aria-expanded={key === 'transit' ? undefined : selected() === key ? 'true' : 'false'}
             onClick={() => {
@@ -71,7 +79,10 @@ export function AdmiralDock(props: {
             }}
           >
             <Glyph name={icon} size={21} />
-            <span>{label}</span>
+            <span class={key === 'operations' ? 'am-long' : undefined}>{label}</span>
+            <Show when={key === 'operations'}>
+              <span class="am-short" aria-hidden="true">Ops</span>
+            </Show>
             <Show when={key === 'fleet' && (props.signals || props.logged)}>
               <em data-quiet={!props.signals} title="Signals you have not read">
                 {props.signals || ''}

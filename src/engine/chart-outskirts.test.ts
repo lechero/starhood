@@ -6,13 +6,13 @@ import { FlightSimulation } from '../lib/flight/simulation';
 import { livingSol } from '../lib/world/system';
 import { capitals } from './capitals';
 import { OrbitInput } from './camera';
-import { chartRuler, lensAt, lensRange, morphCharts, near } from './chart-glide';
+import { chartFlight, chartRuler, lensAt, lensRange, morphCharts, near } from './chart-glide';
 import { fleetObserver } from './fleet-observer';
 import { Navigation } from './guidance';
 import { localFrame, orbitScale } from './ship-local';
 import { OrbitalPorts } from './ship-ports';
 import { solarFrame } from './ship-solar';
-import { LOCAL_SYSTEM, NAV_WIDE, SOLAR_FIT, chartZoom, orbitReach } from './ship-zoom';
+import { CameraTravel, LOCAL_SYSTEM, NAV_WIDE, SOLAR_FIT, SOLAR_MAX, SOLAR_MIN, chartZoom, orbitReach } from './ship-zoom';
 
 const [width, height] = [1720, 788];
 
@@ -107,6 +107,25 @@ it('carries a range from one lens to the next and cuts only where there is nothi
   expect(near('tactical', 'solar', 512, SOLAR_FIT)).toBe(false);
   expect(near('navigation', 'solar', 660, SOLAR_FIT)).toBe(true);
   expect(near('cinematic', 'solar', 0, SOLAR_FIT)).toBe(false);
+});
+
+it('shares a logarithmic range across Orbit and Sol on long presets, even mid-reversal', () => {
+  const { s } = charts(SOLAR_FIT);
+  const scale = orbitScale(s, 'earth');
+  expect(near('navigation', 'solar', scale.stations, SOLAR_MAX, true)).toBe(false);
+  expect(near('solar', 'navigation', SOLAR_MAX, scale.stations, true)).toBe(false);
+  const travel = new CameraTravel();
+  travel.update('navigation', 0, true);
+  const halfway = travel.update('solar', 0.375, false, true);
+  expect(halfway.solar).toBeCloseTo(0.5);
+  const at = (mix: number) => chartFlight(scale, 1, SOLAR_MAX, mix);
+  const mid = at(halfway.solar);
+  expect(orbitReach(scale, mid.orbit)).toBeCloseTo(Math.sqrt(scale.stations * SOLAR_MAX));
+  expect(mid.solar).toBe(SOLAR_MIN);
+  expect(at(travel.update('navigation', 0, false, true).solar)).toEqual(mid);
+  expect(at(travel.update('navigation', 0.1, false, true).solar).orbit).toBeLessThan(mid.orbit);
+  expect(at(travel.update('navigation', 0, true, true).solar).orbit).toBe(1);
+  expect(at(travel.update('solar', 0, true, true).solar).solar).toBe(SOLAR_MAX);
 });
 
 it('turns the orbit chart into the solar one with every world in one place on both', () => {

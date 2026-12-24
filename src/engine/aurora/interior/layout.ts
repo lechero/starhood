@@ -182,7 +182,7 @@ export const decks: Deck[] = [
         [
           'Port launch tubes',
           'catapult',
-          'Two tubes run forward from the bay to the lane doors in the bow plating.',
+          'Tubes 1 and 2. Each has a launch airlock at its after end and a catapult that throws a folded fighter out of its door in the bow plating.',
           'wing',
         ],
       ]),
@@ -190,7 +190,7 @@ export const decks: Deck[] = [
         [
           'Starboard launch tubes',
           'catapult',
-          'Two tubes run forward from the bay to the lane doors in the bow plating.',
+          'Tubes 3 and 4. Each has a launch airlock at its after end and a catapult that throws a folded fighter out of its door in the bow plating.',
           'wing',
         ],
       ]),
@@ -395,14 +395,25 @@ export const decks: Deck[] = [
       ...row(driveBank + 2, well.aft - 1.5, 0, 18, [
         ['Accumulator bank', 'tank', 'Buffers short peaks in electrical demand.'],
       ]),
-      // The torpedo rooms lie under the forward tubes on the aft ramp.
+      // The torpedo rooms lie inboard of the forward doors in the shoulders
+      // of the aft ramp.
       ...row(-35, -9, 18.6, 9, [
         ['Port magazine', 'rack', 'The magazines share a load of 60 torpedoes. Restraints lock before a maneuver.'],
-        ['Port torpedoes', 'torpedo', 'Two forward tubes and one aft tube cover the port approach.', 'tactical'],
+        [
+          'Port torpedoes',
+          'torpedo',
+          'Two forward tubes and one aft tube cover the port approach, each behind a flush door in the armor. Blow-out panels vent the room outboard.',
+          'tactical',
+        ],
       ]),
       ...row(-35, -9, -18.6, 9, [
         ['Stbd magazine', 'rack', 'The magazines share a load of 60 torpedoes. Restraints lock before a maneuver.'],
-        ['Stbd torpedoes', 'torpedo', 'Two forward tubes and one aft tube cover the starboard approach.', 'tactical'],
+        [
+          'Stbd torpedoes',
+          'torpedo',
+          'Two forward tubes and one aft tube cover the starboard approach, each behind a flush door in the armor. Blow-out panels vent the room outboard.',
+          'tactical',
+        ],
       ]),
       ...row(aftQuad.x - 9, foreQuad.x + 9, aftQuad.y + 0.6, 8.6, [
         ['Quad mount 1', 'quad', 'Aft port turret and its dorsal transfer shaft.', 'drill'],

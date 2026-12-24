@@ -28,7 +28,6 @@ import { flakTemplate } from './aurora/flak';
 import { eagleParts, makeEagle } from './aurora/eagles';
 import { deckScale } from './aurora/airframes';
 import { slidingDoor } from './aurora/flight-deck';
-import { tubeLip } from './aurora/launchers';
 import { cells, defenses, muzzles, quadRise, plasmaPorts, tubes, turrets } from './aurora/fittings';
 import { projectile } from './aurora/ordnance';
 import { combatGlow, rangeEffects } from './aurora/range-effects';
@@ -50,7 +49,7 @@ function muzzle(kind: Round['kind'], target: Point) {
   }
   if (kind === 'torpedo') {
     const tube = tubes.find((p) => p.side === side && p.aft === !forward)!;
-    return keel(tube.x + (forward ? tubeLip : -tubeLip), tube.y, tube.z);
+    return keel(tube.x, tube.y, tube.z);
   }
   const bank = kind === 'plasma' ? plasmaPorts : kind === 'missile' ? cells : defenses;
   const port = bank.find((p) => p.side === side)!;

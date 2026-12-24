@@ -10,7 +10,7 @@ import { localFrame, orbitScale } from './ship-local';
 import { OrbitalPorts } from './ship-ports';
 import { solarFrame } from './ship-solar';
 import { shipOrbit } from './ship-transit';
-import { SOLAR_FIT, SOLAR_MAX } from './ship-zoom';
+import { chartZoom, NAV_LIMIT, SOLAR_FIT, SOLAR_MAX, SOLAR_MIN } from './ship-zoom';
 import { VesselBattle } from './vessel-battle';
 import { battleFleet } from './vessel-battle-view';
 import { engagementRange, vesselFraming } from './vessel-framing';
@@ -47,6 +47,46 @@ it('keeps the selected orbital hull at the origin on a round trip without a dupl
     }
   }
   expect(localFrame(status, 1280, 500, 1, 0, 'earth').view.centre).toEqual({ x: 0, y: 0 });
+});
+
+it('opens and closes the Admiral charts about the followed ship, out to the log-scaled edge of Sol', () => {
+  const status = deck();
+  const scale = orbitScale(status, 'earth');
+  const focus = { admiral: true, hullSize: 44, name: 'Aurora' };
+  for (const [w, h] of [
+    [390, 422],
+    [1280, 592],
+  ]) {
+    for (const tilt of [0, 0.92]) {
+      const local = (zoom: number) => localFrame(status, w, h, zoom, 0.4, 'earth', tilt, scale, focus);
+      const solar = (range: number) => solarFrame(status, w, h, range, 0.4, true, tilt, focus);
+      // From the closest close-up of the ring to Neptune, she is the middle.
+      const closeup = chartZoom(scale, scale.stations / 9);
+      for (const chart of [local(closeup), local(1), local(2), local(NAV_LIMIT)])
+        expect(chart.view.screen(chart.ship)).toMatchObject({ x: 0, y: 0 });
+      const [near, far] = [solar(SOLAR_FIT), solar(SOLAR_MAX)];
+      for (const chart of [solar(SOLAR_MIN), near, far]) {
+        expect(chart.overview).toBe(true);
+        expect(chart.view.screen(chart.ship)).toMatchObject({ x: 0, y: 0 });
+      }
+      // Past 1 AU that chart is logarithmic about the Sun. On screen a zoom
+      // is still one scaling about her: every world keeps its bearing from
+      // her, and they all close in by the same share.
+      const sun = [near, far].map((chart) => chart.view.screen(chart.sun));
+      const share = Math.hypot(sun[1].x, sun[1].y) / Math.hypot(sun[0].x, sun[0].y);
+      expect(share).toBeLessThan(0.5);
+      let worlds = 0;
+      for (const planet of near.planets) {
+        const other = far.planets.find((p) => p.body === planet.body);
+        if (!other) continue;
+        const [from, to] = [near.view.screen(planet), far.view.screen(other)];
+        expect(to.x).toBeCloseTo(from.x * share, 6);
+        expect(to.y).toBeCloseTo(from.y * share, 6);
+        worlds++;
+      }
+      expect(worlds).toBeGreaterThan(4);
+    }
+  }
 });
 
 it('draws the ship the chart is about where she is, over her world and far side alike', () => {

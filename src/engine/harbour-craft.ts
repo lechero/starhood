@@ -46,6 +46,9 @@ const models: Record<CraftKind, () => Model> = {
   // the colour of their running lights.
   police: () => ({ geometry: kestrelGeometry(), metres: workboatMetresPerUnit }),
   pirate: () => ({ geometry: kestrelGeometry(), metres: workboatMetresPerUnit }),
+  // A ship of the fleet keeps a station in orbit and comes alongside none,
+  // so no rim ever shows her. This entry only completes the table.
+  capital: () => ({ geometry: mammothGeometry(), metres: workboatMetresPerUnit }),
 };
 // Scale an airframe to its published length, nose to tail.
 function fitted(geometry: BufferGeometry, metres: number): Model {
@@ -194,9 +197,13 @@ export function harbourCraft(dot: Texture) {
       return moving && ran;
     },
     // A ring and a name over each ship. `screen` gives a scene point on the ink.
-    ink(ctx: CanvasRenderingContext2D, screen: (world: Vector3) => { x: number; y: number } | undefined) {
+    ink(
+      ctx: CanvasRenderingContext2D,
+      screen: (world: Vector3) => { x: number; y: number } | undefined,
+      blocked: { x: number; y: number; w: number; h: number }[] = [],
+    ) {
       if (!root.visible) return;
-      const taken: { x: number; y: number; w: number; h: number }[] = [];
+      const taken = blocked.slice();
       const hubAt = screen(centre);
       const halfWidth = ctx.canvas.clientWidth / 2;
       const halfHeight = ctx.canvas.clientHeight / 2;
@@ -207,7 +214,7 @@ export function harbourCraft(dot: Texture) {
       ctx.lineWidth = 1;
       for (const { at, name, doing, kind, own } of tags) {
         const p = screen(at);
-        if (!p) continue;
+        if (!p || blocked.some((b) => Math.abs(b.x - p.x) < b.w / 2 + 7 && Math.abs(b.y - p.y) < b.h / 2 + 7)) continue;
         // From far off the station and all alongside it are one cluster of
         // lights. Only a ship on her way in or out is named.
         if ((own || doing === 'Berthed') && hubAt && Math.hypot(p.x - hubAt.x, p.y - hubAt.y) < 44) continue;

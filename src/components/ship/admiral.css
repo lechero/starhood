@@ -102,13 +102,13 @@
 
 /* The bridge instruments share one optical axis. Keep the plot centred
    when a different toolbar appears, including the battle controls. */
-.sd[data-admiral][data-vessel]:not([data-focus]):not([data-surface],[data-cinematic],[data-route-lens],[data-watching],[data-map],[data-aboard]) .sd-window {
+.sd[data-admiral][data-vessel]:not([data-focus]):not([data-surface],[data-cinematic],[data-watching],[data-map],[data-aboard]) .sd-window {
   --frame-clearance: var(--chart-inset, min(12dvh, 96px));
   --scope-clearance: var(--chart-padding, min(6dvh, 58px));
   inset:var(--frame-clearance) 0 var(--chart-bottom,var(--frame-clearance)) var(--chart-left,0);
   transition:none;
 }
-.sd[data-admiral][data-vessel]:not([data-focus]):not([data-surface],[data-cinematic],[data-route-lens],[data-watching],[data-map],[data-aboard]) .sd-window .sd-scope {
+.sd[data-admiral][data-vessel]:not([data-focus]):not([data-surface],[data-cinematic],[data-watching],[data-map],[data-aboard]) .sd-window .sd-scope {
   inset:var(--scope-clearance) 0;
   width:100%;
   height:calc(100% - 2 * var(--scope-clearance));

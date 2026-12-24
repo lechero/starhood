@@ -22,6 +22,7 @@ import {
   apronDeck,
   apronX,
   apronY,
+  breech,
   deckScale,
   fighterDeck,
   fighterPadZ,
@@ -29,6 +30,8 @@ import {
   liftTop,
   shuttlePadZ,
   parking,
+  tubeBore,
+  tubeNumber,
 } from './airframes';
 import { eagleGeometry } from './eagles';
 import { plantLights } from './power-lights';
@@ -36,7 +39,8 @@ import { BattleField } from '../battle-field';
 import { physicsStep } from './flight-physics';
 import { plasmaFoot, plasmaPorts } from './launchers';
 import { railState, releaseTime } from './catapult';
-import { Sortie } from './live-sortie';
+import { Sortie, transfer } from './live-sortie';
+import { laneStagger } from './squadrons';
 import { makeFlightDeck } from './flight-deck';
 import { petrelGeometry } from './petrel';
 import {
@@ -148,8 +152,16 @@ it.each(['eagle', 'corinari', 'takaran'] as const)('clears the launch lane with 
   const deck = makeFlightDeck(new ShaderMaterial(), new Texture());
   for (const lead of [true, false]) {
     const tube = launchTubes[lead ? 0 : 1];
-    // The moment the catapult carries the airframe across the middle of the slot.
-    const time = 0.3666 * 9 + (lead ? 0 : 2);
+    // The moment the catapult carries the airframe across the middle of her
+    // tube's door, found on the reel: the stroke only ever runs forward.
+    let before = 0.3,
+      after = 0.5;
+    for (let i = 0; i < 30; i++) {
+      const t = (before + after) / 2;
+      if (eaglePose(1, lead, t, true, type).x < tube.x) before = t;
+      else after = t;
+    }
+    const time = before * 9 + (lead ? 0 : 2);
     deck.update({ ...securedFlights, eagles: { outbound: true, time, paused: false } }, 1, type);
     for (const fighter of deck.fighters.filter((f) => f.lead === lead)) {
       const box = airframeBounds(fighter.escort.root);
@@ -190,12 +202,15 @@ it.each(['eagle', 'corinari', 'takaran'] as const)(
     const deck = makeFlightDeck(material, new Texture());
     const flight = new Sortie('eagles', wing, true, new BattleField());
     for (const second of [false, true]) {
-      // The launch controller has just started the stroke. The other
-      // lane stays closed, including during individual Admiral launches.
-      const eagles = flight.advance((second ? 21 : 9) + 1.65 - flight.elapsed);
+      // The launch controller has started the stroke. The other tube
+      // stays closed, including during individual Admiral launches.
+      const eagles = flight.advance((second ? laneStagger : 0) + transfer + releaseTime / 2 - flight.elapsed);
       deck.update({ ...securedFlights, eagles }, 1, wing);
       for (const { escort, side, lead, door } of deck.fighters) {
         if (lead === second) continue;
+        // Folded on the catapult, and in sight down the tube.
+        expect(flight.member(side, second).stage).toBe('Catapult');
+        expect(escort.root.visible).toBe(true);
         const box = airframeBounds(escort.root).expandByScalar(0.02);
         expect(box.isEmpty()).toBe(false);
         const start = railState(side, second, 0).position[0] / metresPerUnit;
@@ -272,6 +287,63 @@ it('opens the four lane doors before release and closes them behind the departin
     expect(plating(tube.x, tube.y) - tube.floor).toBeGreaterThan(1);
   }
   deck.dispose();
+  vessel.geometry.dispose();
+  material.dispose();
+});
+
+it('bores four numbered launch tubes on one level, each roofed from its airlock to a staggered door', () => {
+  // Sheet six: 1 and 2 to port, 3 and 4 to starboard, the outboard tube first.
+  const order = [
+    [1, false],
+    [1, true],
+    [-1, false],
+    [-1, true],
+  ] as const;
+  expect(order.map(([side, lead]) => tubeNumber(side, lead))).toEqual([1, 2, 3, 4]);
+  const [inboard, outboard] = launchTubes;
+  expect(outboard.floor).toBe(inboard.floor);
+  expect(outboard.z).toBe(inboard.z);
+  // The crown falls away outboard, so a level tube breaks out further aft there.
+  expect(outboard.x).toBeLessThan(inboard.x - 2);
+  for (const tube of launchTubes) {
+    expect(tube.door.aft[1]).toBeLessThan(tube.door.aft[0]);
+    expect(tube.door.fore[1]).toBeLessThan(tube.door.fore[0]);
+    for (const i of [0, 1]) {
+      // The laid plating is within a few centimetres of the drawn crown.
+      expect(plating(tube.door.aft[i], tube.walls[i])).toBeCloseTo(tubeBore.roof, 2);
+      expect(plating(tube.door.fore[i], tube.walls[i])).toBeCloseTo(tubeBore.floor, 2);
+      // From airlock door to tube door is some sixty to a hundred metres.
+      const length = (tube.door.fore[i] - breech) * metresPerUnit;
+      expect(length).toBeGreaterThan(55);
+      expect(length).toBeLessThan(105);
+    }
+  }
+  const material = new MeshBasicMaterial({ side: DoubleSide });
+  const vessel = new Mesh(explorerGeometry(false, true), material);
+  const probe = new Raycaster();
+  const first = (from: Vector3, to: Vector3) => {
+    probe.set(from, to.clone().sub(from).normalize());
+    return probe.intersectObject(vessel)[0]?.point;
+  };
+  for (const side of sides)
+    for (const tube of launchTubes) {
+      const y = side * tube.y;
+      // Armor lies over the launch airlock and over the bore abaft the door.
+      const mouth = Math.min(...tube.door.aft);
+      for (const x of [breech, (breech + mouth) / 2, mouth - 0.3]) {
+        expect(first(new Vector3(x, y, 30), new Vector3(x, y, 0)).z).toBeCloseTo(plating(x, tube.y), 0);
+        const roof = first(new Vector3(x, y, tube.z), new Vector3(x, y, 30));
+        expect(roof.z).toBeGreaterThan(tube.z + 0.9);
+        expect(roof.z).toBeLessThan(tubeBore.roof);
+      }
+      // Under the open door there is only the floor.
+      expect(first(new Vector3(tube.x, y, 30), new Vector3(tube.x, y, 0)).z).toBeLessThan(tube.floor + 0.1);
+      // A wall stands on either hand, the one between the pair included.
+      for (const [i, wall] of tube.walls.entries()) {
+        const out = first(new Vector3(breech, y, tube.z), new Vector3(breech, side * (wall + (i ? 3 : -3)), tube.z));
+        expect(Math.abs(Math.abs(out.y) - wall)).toBeLessThan(0.1);
+      }
+    }
   vessel.geometry.dispose();
   material.dispose();
 });

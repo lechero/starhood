@@ -96,7 +96,12 @@ export function solarFrame(
   let radius = Math.max(40, Math.min(width, height) / 2 - 12);
   if (follow) {
     const fix = projection(radius, reach, angle, polar)(s.state.position);
-    radius = follow.radius ?? orbitRadius(width, height, radius, fix, 0.94);
+    if (follow.workArea) {
+      radius = Math.min(
+        follow.workArea.x / (1 + Math.abs(fix.x) / radius),
+        follow.workArea.y / (Math.abs(Math.cos(polar)) + 0.05 + Math.abs(fix.y) / radius),
+      );
+    } else radius = follow.radius ?? orbitRadius(width, height, radius, fix, 0.94);
   }
   // Give the four inner planets room to separate as Jupiter comes into
   // view. Pick targets below keep their touch padding at every scale.
@@ -117,7 +122,7 @@ export function solarFrame(
   };
   const project = projection(radius, reach, angle, polar);
   const fix = project(s.state.position);
-  view.lock(fix, radius / (overview ? solarRadius(reach) : reach), width, height);
+  view.lock(fix);
   const clear = clearBounds(width, height, follow?.fade);
   const planets = s.bodies
     .filter(({ body }) => {

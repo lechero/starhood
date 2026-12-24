@@ -18,6 +18,7 @@ import {
   nextSmartFit,
   smartBand,
 } from './admiral-zoom';
+import { rings } from './ship-tactical';
 
 const earth = { stations: 27121, system: 505000, limit: 12 * AU_KM };
 const altitude = 13700;
@@ -334,6 +335,34 @@ it('keeps the flight scene to scale out to the theater and stops short where a s
           : pose.distance;
     expect(span, names[i]).toBeGreaterThan(previous);
     previous = span;
+  }
+});
+
+it('gives every weapon and sensor range to the chart: the flight scene ends inside the nearest of them', () => {
+  const nearest = Math.min(...rings.map((ring) => ring.km));
+  expect(ADMIRAL_THEATER).toBeLessThan(nearest);
+  for (const hostDistance of [altitude, 180_000]) {
+    const scale = admiralZoom(earth, hostDistance, 0);
+    // The last stop of the flight scene, at the ring and in free flight alike.
+    expect(scale.levels[scale.edge]).toMatchObject({ name: 'Theater', zone: 'tactical' });
+    expect(scale.range(scale.edge)).toBe(ADMIRAL_THEATER);
+    for (const ring of rings)
+      for (const km of [ring.km, 1.3 * ring.km]) {
+        // A zoom reaches the range that shows the ring, and it is the chart that draws it there.
+        const reading = scale.read('navigation', chartZoom(earth, km));
+        expect(reading.position, ring.short).toBeGreaterThan(scale.edge);
+        expect(reading.current.zone).toBe('navigation');
+        const pose = scale.lens(reading.position);
+        expect(pose.mode, ring.short).toBe('navigation');
+        expect(orbitReach(earth, pose.distance)).toBeCloseTo(km, 3);
+      }
+    // The first notch out of the theater is already on the chart, and the same notch back returns.
+    const out = stepAdmiral(scale.read('tactical', ADMIRAL_THEATER), 0.16, false);
+    expect(scale.lens(out).mode).toBe('navigation');
+    const back = stepAdmiral(scale.read('navigation', scale.lens(out).distance), -0.16, false);
+    expect(back).toBeCloseTo(scale.edge, 6);
+    expect(scale.lens(back).mode).toBe('tactical');
+    expect(scale.lens(back).distance).toBeCloseTo(ADMIRAL_THEATER, 6);
   }
 });
 

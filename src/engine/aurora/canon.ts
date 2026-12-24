@@ -239,7 +239,7 @@ export const aftSection = {
 // Where things sit on the drawn hull: metres from the bow, metres off the
 // centreline (both sides unless zero), and length by width where the sheet
 // gives one.
-type Fixture = { fromBow: number; offCentre: number; size?: number[]; approximate?: boolean };
+type Fixture = { fromBow: number; offCentre: number; size?: number[] };
 const at = (fromBow: number, offCentre: number, size?: number[]): Fixture => ({ fromBow, offCentre, size });
 export const fixtures = {
   ...measured,
@@ -263,8 +263,14 @@ export const fixtures = {
   // centre, where the hull is that narrow only 1,420 m from the bow, so
   // their faces sit some 45 m ahead of the inner pair.
   thrustPorts: [at(1438, 43.6, [87, 32]), at(1438, 129.6, [64, 32])],
-  // On the shoulders of the aft ramp, somewhere from 830 to 870 m.
-  forwardTorpedoDoors: { fromBow: 850, offCentre: 0, approximate: true },
+  // Torpedo tube doors, sheets two and three. Two flush doors stand one above
+  // the other on each shoulder of the aft ramp: on the fore view 147 m off
+  // centre, 28 and 43 m above the drive centreline, and on the port view 871
+  // and 903 m from the bow, each some 20 m long by 7 m. Trust these to 4 m.
+  forwardTorpedoDoors: { offCentre: 147, heights: [28, 43], fromBow: [871, 903], size: [20, 7] },
+  // One door low on each quarter, 28 m ahead of the outer thrust cowl. The
+  // port view puts it 1,362 m from the bow, the aft view 183 m off centre.
+  aftTorpedoDoor: { fromBow: 1362, height: 7, offCentre: 183, size: [11, 12] },
   // Eight doors a side, bow to stern. The sixth and seventh were measured twice.
   miniRails: [
     at(18, 24),

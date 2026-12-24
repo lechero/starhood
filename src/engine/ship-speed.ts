@@ -42,6 +42,21 @@ export function referenceFrame(s: MotionStatus, selected?: string) {
   return s.destination ? 'station' : s.reference;
 }
 
+// The frame of the velocity arrow a chart draws on the ship. Left to itself
+// the pilot's frame under way is the station she is bound for, and a station
+// laps its world every few hours: against it the arrow swings round and back
+// through every lap of a coast, and never lies along the course on the chart.
+// So under way the arrow is measured against the world the chart is drawn
+// about, and lies along the course drawn there from the first burn to the
+// last. A frame the pilot chose stands. So does the station she has come to:
+// alongside it she has no way on, and the chart draws no arrow.
+export function arrowFrame(s: MotionStatus, selected: string | undefined, host: string) {
+  const frame = referenceFrame(s, selected);
+  const phase = s.preview || s.phase;
+  if (frame !== 'station' || selected === 'station' || !s.course || phase === 'arrived') return frame;
+  return s.bodies.some((site) => site.body.id === host) ? host : frame;
+}
+
 export function referenceName(s: MotionStatus, id: string, sentence = false) {
   if (id === 'station') return s.destination?.port.name ?? 'Destination';
   if (id === 'departure') return s.departure?.port.name ?? 'Departure';

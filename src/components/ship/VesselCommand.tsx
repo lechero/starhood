@@ -1,7 +1,9 @@
 import { Title } from '@solidjs/meta';
 import { For, Show, createEffect, createMemo, createSignal, flush, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
+import { riskNames } from '~/engine/admiral-operations';
 import { fleetKey, fleetPositions, type Capital } from '~/engine/capitals';
+import type { Patrol } from '~/engine/fleet-intercepts';
 import type { PassageQuote } from '~/engine/ship-session';
 import type { DeckStatus } from '~/engine/ship-ports';
 import {
@@ -216,6 +218,8 @@ export function VesselCommand(props: {
   admiral?: boolean;
   section?: CommandSection;
   onSection?: (section?: CommandSection) => void;
+  onWatch?: () => void;
+  onIntercept?: (patrol: Patrol) => void;
   // Told how many signals nobody has read, and whether the log holds anything
   // unread at all: a track won or lost is logged without being counted.
   onSignals?: (unread: number, any: boolean) => void;
@@ -399,6 +403,11 @@ export function VesselCommand(props: {
     const day = start.length > 9 ? start.slice(0, 6) : '';
     return start.replace(' UTC', '') + ' → ' + (day && end.startsWith(day) ? end.slice(6) : end);
   };
+  const patrolOf = (vessel: Vessel) => s().patrols?.find((p) => p.ship.hull === vessel.id);
+  const followedPatrol = () => {
+    const ship = props.deck.followed();
+    return ship && !ship.unit ? s().patrols?.find((p) => p.ship.hull === ship.hull) : undefined;
+  };
   const standing = (vessel: Vessel) => (version(), book.standing(vessel.id));
   const phaseOf = (vessel: Vessel) => (version(), book.phase(vessel.id, now()));
   // The ship she met and still flies with.
@@ -409,6 +418,11 @@ export function VesselCommand(props: {
   // One line that says what the vessel is doing now.
   function doing(vessel: Vessel) {
     if (vessel.authority === 'flagship') return props.deck.doing();
+    const patrol = patrolOf(vessel);
+    if (patrol) {
+      if (patrol.phase === 'returning') return 'Returning to Earth';
+      return (patrol.phase === 'shadowing' ? 'Shadowing ' : 'Intercepting ') + patrol.order.name;
+    }
     const order = standing(vessel);
     if (!order) return commandable(vessel) ? 'Holding orbit. Awaiting orders' : stations()[0].note;
     const phase = phaseOf(vessel);
@@ -434,6 +448,8 @@ export function VesselCommand(props: {
   }
   const brief = (vessel: Vessel) => {
     if (vessel.authority === 'flagship') return props.deck.station();
+    const patrol = patrolOf(vessel);
+    if (patrol) return patrol.remaining ? span(patrol.remaining) : 'On station';
     const fix = fixes().get(vessel.id);
     return fix ? km(fix.altitude) + ' km' : 'Out of range';
   };
@@ -474,6 +490,8 @@ export function VesselCommand(props: {
 
   let picker!: HTMLButtonElement;
   function pick(vessel: Vessel) {
+    const patrol = patrolOf(vessel);
+    if (patrol) return props.onIntercept?.(patrol);
     if (!station()) showSection();
     if (vessel.capital) props.deck.follow(vessel.capital);
     else props.deck.flagship();
@@ -521,9 +539,10 @@ export function VesselCommand(props: {
     const vessel = roster.find((item) => item.id === id);
     if (!vessel) return;
     pick(vessel);
-    showSection(at);
+    if (!patrolOf(vessel)) showSection(at);
   }
   const log = createMemo(() => (version(), book.log(now())));
+  const orderCount = () => log().length + (s().patrols?.length ?? 0);
   // The Admiral's board: the flagship and every hull that takes your orders.
   const command = roster.filter((vessel) => vessel.authority === 'flagship' || commandable(vessel));
   const left = (vessel: Vessel) =>
@@ -781,7 +800,7 @@ export function VesselCommand(props: {
     const start = here + (here > (min + max) / 2 ? -1500 : 1500);
     return Math.min(max, Math.max(min, draft().altitude ?? Math.round(start / 100) * 100));
   };
-  const targets = () => roster.filter((vessel) => vessel.capital && vessel.id !== selected().id);
+  const targets = () => roster.filter((vessel) => vessel.capital && vessel.id !== selected().id && !patrolOf(vessel));
   const target = () => draft().target ?? targets()[0]?.id;
   // What an order would cost this hull now. A rendezvous arrives astern,
   // clear of the ship she meets, each hull in her own place in the line so
@@ -1437,8 +1456,18 @@ export function VesselCommand(props: {
           <Show when={!selected().capital && props.deck.watch?.()}>
             {(watch) => (
               <span class="vc-watch" data-threat={watch().threat} title={watch().detail}>
-                {watch().title}
-                <Show when={watch().standing}>{(state) => <em>{standings[state()].name}</em>}</Show>
+                <Show when={props.onWatch} fallback={watch().title}>
+                  <button
+                    class="vc-watch-link"
+                    aria-label={followedPatrol() ? 'View intercept for ' + followedPatrol()!.ship.name :
+                      'Threats · ' + riskNames[watch().threat] + ' · ' + watch().title}
+                    onClick={() => props.onWatch?.()}
+                  >
+                    <Glyph name="radar" size={14} />
+                    {followedPatrol() ? followedPatrol()!.ship.name + ' · Intercept' : 'Threats · ' + riskNames[watch().threat]}
+                  </button>
+                </Show>
+                <Show when={!props.onWatch && watch().standing}>{(state) => <em>{standings[state()].name}</em>}</Show>
               </span>
             )}
           </Show>
@@ -1518,7 +1547,7 @@ export function VesselCommand(props: {
               <button onClick={() => list('vessels')}>Vessels <em>{roster.length}</em></button>
             </Show>
             <button aria-keyshortcuts="O" title="Orders given this flight (O)" onClick={() => list('orders')}>
-              Orders <em>{log().length}</em>
+              Orders <em>{orderCount()}</em>
             </button>
             <button
               data-unread={unread() > 0}
@@ -1537,10 +1566,13 @@ export function VesselCommand(props: {
                 class="vc-board-row"
                 aria-pressed={selected() === vessel ? 'true' : 'false'}
                 data-phase={commandable(vessel) ? phaseOf(vessel) : undefined}
+                disabled={!!patrolOf(vessel) && !props.onIntercept}
                 title={
-                  selected() === vessel
-                    ? vessel.name + ' is in hand'
-                    : 'Take ' + vessel.name + ' in hand. The chart follows her'
+                  patrolOf(vessel)
+                    ? doing(vessel)
+                    : selected() === vessel
+                      ? vessel.name + ' is in hand'
+                      : 'Take ' + vessel.name + ' in hand. The chart follows her'
                 }
                 onClick={() => pick(vessel)}
               >
@@ -1610,7 +1642,7 @@ export function VesselCommand(props: {
               title="Orders given this flight (O)"
               onClick={() => setTab('orders')}
             >
-              Orders <em>{log().length}</em>
+              Orders <em>{orderCount()}</em>
             </button>
             <button
               id="vc-tab-signals"
@@ -1662,10 +1694,25 @@ export function VesselCommand(props: {
                     <em>{props.deck.charting() ? selected().name : nextBurn() ? 'Orders in flight' : 'Earth orbit'}</em>
                   </button>
                   <Show
-                    when={log().length}
+                    when={orderCount()}
                     fallback={<p class="vc-closed">No orders yet. Pick a vessel under your flag and open Helm.</p>}
                   >
                     <div role="list" aria-label="Orders given this flight">
+                      <For each={s().patrols} keyed={false}>
+                        {(mission) => (
+                          <div class="vc-entry" role="listitem">
+                            <button disabled={!props.onIntercept} onClick={() => props.onIntercept?.(mission())}>
+                              <b>{mission().ship.name}</b>
+                              <span>Intercept {mission().order.name}</span>
+                              <em>{mission().phase}</em>
+                              <small>
+                                {s().orbitFor(mission().order.world).host.name}
+                                {mission().remaining ? ' · ' + span(mission().remaining) : ' · On station'}
+                              </small>
+                            </button>
+                          </div>
+                        )}
+                      </For>
                       <For each={log()} keyed={false}>
                         {(entry) => (
                           <div class="vc-entry" role="listitem" data-state={entry().state}>

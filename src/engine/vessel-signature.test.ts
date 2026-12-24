@@ -30,6 +30,8 @@ const home: World = { id: 'earth', globe: earth, radius, period };
 // built the same way: 52,900 and 54,500 km out, round in eight and nine hours.
 const neptune: World = { id: 'neptune', globe: 24_622, radius: 52_900, period: 29_270 };
 const uranus: World = { id: 'uranus', globe: 25_362, radius: 54_500, period: 33_240 };
+// The Moon's ring, 4,760 km out, round in under six hours.
+const moon: World = { id: 'moon', globe: 1737, radius: 4_760, period: 20_480 };
 function ringAt(elapsed: number, world = home) {
   const turned = (TAU * elapsed) / world.period;
   const slot = (n: number): Vec3 => {
@@ -78,6 +80,24 @@ describe('the fleet as sensors see it', () => {
       // Each side keeps to its own worlds: no raider circles Earth.
       expect(all.every((one) => one.side === (world === home ? 'ours' : 'theirs'))).toBe(true);
     }
+  });
+
+  it('senses a sister at the Moon on her own orbit, cold under an order to her class leader', () => {
+    const before = seen(4000, moon);
+    expect(before.map((one) => one.vessel.name)).toEqual(['Shackleton', 'Takaran picket', 'Tranquility', 'Clavius']);
+    for (const one of before) expect(one).toMatchObject({ side: 'ours', ordered: false, heat: 0, cool: 0 });
+    // Wayfarer at Earth takes the order. Tranquility is a Wayfarer too, and takes none.
+    const plan = order('wayfarer', { kind: 'orbit', radius: 1.6 }, 1000);
+    fleetBook.emit('wayfarer', 'silent', epoch);
+    const burn = burnSeconds(plan.deltaV[0], 0.95);
+    expect(hull('wayfarer', 1000 + burn / 2)).toMatchObject({ heat: 1, ordered: true, posture: 'silent' });
+    const sister = hull('wayfarer', 1000 + burn / 2, moon);
+    expect(sister.vessel.name).toBe('Tranquility');
+    expect(sister).toMatchObject({ heat: 0, cool: 0, ordered: false, posture: 'link' });
+    const charted = (elapsed: number) =>
+      fleetPositions({ state: { elapsed } } as Sky, ringAt(elapsed, moon)).find((p) => p.ship.hull === 'wayfarer')!;
+    for (const elapsed of [1000 + burn / 2, plan.arrive + 1])
+      expect(hull('wayfarer', elapsed, moon).at).toEqual(charted(elapsed).offset);
   });
 
   it('gives each flag its habit until an order says otherwise', () => {

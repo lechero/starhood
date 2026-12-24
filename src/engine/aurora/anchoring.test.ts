@@ -1,13 +1,14 @@
-import { Box3, DoubleSide, Mesh, Raycaster, ShaderMaterial, Texture, Triangle, Vector3, type Object3D } from 'three';
+import { Box3, DoubleSide, Mesh, Ray, Raycaster, ShaderMaterial, Texture, Triangle, Vector3, type Object3D } from 'three';
 import { expect, it } from 'vitest';
 import type { Vec3 } from '../../lib/astro/kepler';
 import { bay } from './airframes';
 import { makeDrill } from './drill';
-import { mini, miniStart, training } from './exercise';
-import { plasmaPorts, tubeLip, tubeRadius, tubes } from './launchers';
+import { launchAt, mini, miniStart, training } from './exercise';
+import { boreDepth, plasmaPorts, tubes } from './launchers';
 import { defenses, explorerGeometry, outfit, shutterHeight, turrets } from './fittings';
 import { makeFlightDeck } from './flight-deck';
 import { HullBuilder } from './mesh';
+import { droneRadius, lanes, rounds, roundState } from './ordnance-flight';
 import { metresPerUnit, skin, wellRadius } from './shell';
 import { securedFlights } from './sortie';
 
@@ -89,8 +90,20 @@ function armor() {
     return hits;
   }
   const closest = new Vector3();
+  const line = new Ray(),
+    filed = (p: Vector3) => space.get(cell(p.x) + ',' + cell(p.y) + ',' + cell(p.z)) ?? [];
   return {
     soundings,
+    // Whether a short line between two points passes through the plating.
+    // Either end is within reach of any triangle the line can cross.
+    crosses(from: Vector3, to: Vector3) {
+      const span = from.distanceTo(to);
+      if (span > 2 * reach) throw Error('Line too long for one sounding');
+      line.set(from, to.clone().sub(from).divideScalar(span));
+      return [...filed(from), ...filed(to)].some(
+        ({ a, b, c }) => line.intersectTriangle(a, b, c, false, closest) && closest.distanceTo(from) <= span,
+      );
+    },
     inside: (p: Vector3) => soundings(p.x, p.y).filter((z) => z > p.z).length % 2 === 1,
     meets: (p: Vector3) =>
       (space.get(cell(p.x) + ',' + cell(p.y) + ',' + cell(p.z)) ?? []).some(
@@ -188,7 +201,7 @@ it('stands the guns, lifts and parked craft on fittings that reach the armor', (
   deck.dispose();
 });
 
-it('keeps the complete plasma barrels and torpedo mouths above the actual armor', () => {
+it('keeps the complete plasma barrels above the actual armor', () => {
   const hull = armor();
   const clearance = (p: Vector3) => p.z - Math.max(...hull.soundings(p.x, p.y));
   const drill = makeDrill(new Texture(), new ShaderMaterial());
@@ -207,13 +220,102 @@ it('keeps the complete plasma barrels and torpedo mouths above the actual armor'
     }
   }
   drill.dispose();
-  for (const { x, y, z, aft } of tubes) {
-    for (let i = 0; i < 32; i++) {
-      const a = (i * Math.PI) / 16;
-      const lip = new Vector3(x + (aft ? -tubeLip : tubeLip), y + tubeRadius * Math.cos(a), z + tubeRadius * Math.sin(a));
-      expect(clearance(lip)).toBeGreaterThan(0);
+});
+
+// A torpedo door is a real opening. Sight down each bore from far ahead,
+// along the outline of a round: nothing of the ship stands in the way, and
+// with the leaves drawn the first thing met is the breech behind a stowed
+// round. With them shut it is the door, in the plating.
+it('cuts a bore behind every torpedo door, deep enough for a round and clear ahead of it', () => {
+  const material = new ShaderMaterial({ side: DoubleSide });
+  const open = new Mesh(explorerGeometry(true), material),
+    shut = new Mesh(explorerGeometry(false), material);
+  const probe = new Raycaster();
+  const { span, length } = rounds.Torpedoes;
+  expect(boreDepth).toBeGreaterThan(length / metresPerUnit);
+  for (const tube of tubes) {
+    const dir = tube.aft ? -1 : 1;
+    const depth = (hull: Mesh) => (tube.x - probe.intersectObject(hull)[0].point.x) * dir;
+    for (let i = 0; i < 17; i++) {
+      // The axis, then sixteen points around the widest part of the round.
+      const a = (i * Math.PI) / 8,
+        r = i < 16 ? span / (2 * metresPerUnit) : 0;
+      probe.set(new Vector3(tube.x + dir * 40, tube.y + r * Math.cos(a), tube.z + r * Math.sin(a)), new Vector3(-dir, 0, 0));
+      expect(depth(open), 'open bore').toBeGreaterThan(length / metresPerUnit);
+      expect(depth(open), 'breech').toBeLessThanOrEqual(boreDepth + 1e-6);
+      expect(Math.abs(depth(shut)), 'door').toBeLessThan(i < 16 ? 4 : 0.2);
     }
   }
+  for (const hull of [open, shut]) hull.geometry.dispose();
+  material.dispose();
+});
+
+// Run a spoke from the axis of every round to its girth at seven stations
+// from tail to nose, and a line along the axis between them. None may pass
+// through the plating: not the liner in the bore, nor the hull beyond.
+it('flies every torpedo out of its bore and past the ship without touching the armor', () => {
+  const hull = armor();
+  const { span, length } = rounds.Torpedoes;
+  const axis = new Vector3(), u = new Vector3(), v = new Vector3(), p = new Vector3();
+  const spine = Array.from({ length: 7 }, () => new Vector3());
+  for (const [i, lane] of lanes.Torpedoes.entries()) {
+    for (let t = 0; t < lane.impact; t += 0.02) {
+      const state = roundState(lane, t);
+      axis.fromArray(state.velocity).normalize();
+      u.set(0, 0, 1).cross(axis).normalize();
+      v.crossVectors(axis, u);
+      for (const [j, centre] of spine.entries()) {
+        centre.fromArray(state.position).addScaledVector(axis, (j / 6 - 0.5) * length).divideScalar(metresPerUnit);
+        let touched = j > 0 && hull.crosses(spine[j - 1], centre);
+        for (let k = 0; k < 8 && !touched; k++) {
+          const a = (k * Math.PI) / 4;
+          p.copy(centre)
+            .addScaledVector(u, (span * Math.cos(a)) / (2 * metresPerUnit))
+            .addScaledVector(v, (span * Math.sin(a)) / (2 * metresPerUnit));
+          touched = hull.crosses(centre, p);
+        }
+        if (touched) throw Error(`Torpedo ${i + 1} meets the armor ${t.toFixed(2)} s after release`);
+      }
+    }
+    // The practice target stands well off the plating too.
+    p.fromArray(lane.target).divideScalar(metresPerUnit);
+    expect(hull.inside(p) || hull.meets(p), 'target ' + (i + 1)).toBe(false);
+  }
+  const salvo = lanes.Torpedoes;
+  for (const [i, a] of salvo.entries())
+    for (const b of salvo.slice(0, i)) {
+      expect(new Vector3(...a.target).distanceTo(new Vector3(...b.target))).toBeGreaterThan(2 * droneRadius);
+      let gap = Infinity;
+      for (let t = 0; t < Math.min(a.impact, b.impact); t += 0.04)
+        gap = Math.min(gap, new Vector3(...roundState(a, t).position).distanceTo(new Vector3(...roundState(b, t).position)));
+      expect(gap).toBeGreaterThan(span);
+    }
+});
+
+it('parts both leaves of a torpedo door before its round leaves and shuts them behind it', () => {
+  const drill = makeDrill(new Texture(), new ShaderMaterial());
+  const play = training('Torpedoes', false);
+  const doors = (i: number) => drill.battery.children.filter((o) => o.name === 'Tube door ' + (i + 1));
+  const travel = (i: number) => doors(i).map((door) => door.position.length());
+  drill.update({ ...play, time: 0 }, false);
+  for (const i of tubes.keys()) {
+    expect(doors(i)).toHaveLength(2);
+    expect(travel(i)).toEqual([0, 0]);
+  }
+  for (const [i, tube] of tubes.entries()) {
+    const start = launchAt(i, false, play.pattern);
+    drill.update({ ...play, time: start }, false);
+    // Each leaf has cleared its half of the oval, under the plating.
+    const [a, b] = doors(i);
+    for (const t of travel(i)) expect(t).toBeGreaterThan(0.99);
+    expect(a.position.clone().sub(b.position).length()).toBeGreaterThan(2);
+    drill.update({ ...play, time: start + 1.7 }, false);
+    expect(travel(i)).toEqual([0, 0]);
+    // Alongside, only the tubes that bear away from the berth open.
+    drill.update({ ...play, time: start }, true);
+    expect(travel(i).every((t) => t > 0.99)).toBe(tube.side < 0);
+  }
+  drill.dispose();
 });
 
 it('opens real quad wells before lifting and keeps the guns inside the rims until raised', () => {

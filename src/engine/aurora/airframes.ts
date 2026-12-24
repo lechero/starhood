@@ -79,19 +79,61 @@ export const parking = (wing: Wing) => wing === 'eagle' ? standard : wide;
 // One recovery lift a side, a 25 m square set into the foredeck.
 export const lift = { x: 66.2, y: 5.7, half: 2 };
 export const liftTop = surface(lift.x + lift.half, lift.y + lift.half);
-// The two folded Takaran wings need 2.36 units each. Keep the outer
-// jamb inside the crown band (12.049 at the lip) and the centre of the
-// pair within 3 m of the drawing. The bore heights follow the camber.
-export const slot = { aft: 86.76, fore: 96.18, inner: 7, outer: 12.04 };
-export const laneHalf = (slot.outer - slot.inner) / 4;
-export const breech = slot.aft - 2.4;
+// Sheet six draws four launch tubes, two a side, all on B deck's level,
+// each with a launch airlock at its after end. A level tube leaves the
+// falling bow plating at a slant: the door runs from where the crown comes
+// down to the roof of the bore to where it comes down to the floor, so the
+// outboard door lies further aft, as on the dorsal sheet.
+// The two folded Takaran wings need 2.36 units each. Keep the outer jamb
+// inside the crown band (12.049 at the lip) and the centre of the four
+// doors within 3 m of the drawing. The widths and the level are ours.
+const tubeSpan = { inner: 7, outer: 12.04 };
+export const laneHalf = (tubeSpan.outer - tubeSpan.inner) / 4;
+// The catapult rail, the floor it stands on and the roof over the tallest
+// folded airframe: a Takaran stands 1.46 units above the rail.
+const tubeRail = 1.76;
+export const tubeBore = { floor: tubeRail - 0.25, roof: tubeRail + 1.72 };
+// The station where the crown has fallen to a height, off the centreline.
+function crownStation(y: number, z: number) {
+  let high = 70,
+    low = 114;
+  for (let i = 0; i < 40; i++) {
+    const x = (high + low) / 2;
+    if (surface(x, y) > z) high = x;
+    else low = x;
+  }
+  return (high + low) / 2;
+}
+// Inboard tube, then outboard. The door of each is a parallelogram: its
+// after and forward edges, each at the inboard and then the outboard wall.
 export const launchTubes = [1, 3].map((lane) => {
-  const y = slot.inner + lane * laneHalf;
-  // A level shot must clear the highest corner of its own exit, even
-  // with the belly of a Takaran 0.36 units below the firing axis.
-  const rail = surface(slot.fore, y - laneHalf);
-  return { x: 91.5, y, rail, z: rail + 0.56, floor: surface(slot.fore, slot.outer) };
+  const y = tubeSpan.inner + lane * laneHalf,
+    walls = [y - laneHalf, y + laneHalf];
+  const aft = walls.map((v) => crownStation(v, tubeBore.roof)),
+    fore = walls.map((v) => crownStation(v, tubeBore.floor));
+  return {
+    x: (aft[0] + aft[1] + fore[0] + fore[1]) / 4,
+    y,
+    rail: tubeRail,
+    z: tubeRail + 0.56,
+    floor: tubeBore.floor,
+    walls,
+    door: { aft, fore },
+  };
 });
+export type LaunchTube = (typeof launchTubes)[number];
+// Brown numbers them from port outboard: 1 and 2 to port, 3 and 4 to
+// starboard, the outboard tube of each side first.
+export const tubeNumber = (side: number, lead: boolean) => (side > 0 ? 1 : 3) + Number(lead);
+// The plan the four doors cover on one side.
+export const slot = {
+  aft: Math.min(...launchTubes.flatMap((t) => t.door.aft)),
+  fore: Math.max(...launchTubes.flatMap((t) => t.door.fore)),
+  ...tubeSpan,
+};
+// A fighter waits on the catapult in the launch airlock, between the bay
+// and the tube. The longest stands 23 m and the lock is 24.
+export const breech = bay.fore + 2.1;
 
 // The decks the gear stands on: the plating of B deck inside, and the
 // plate laid over the cambered waist outside the locks.

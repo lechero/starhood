@@ -19,7 +19,7 @@ import {
 import type { Circle } from '../lib/vessel/track';
 import type { Force, Muster } from '../lib/vessel/security';
 import { livingSol } from '../lib/world/system';
-import { capitals, fleetKey } from './capitals';
+import { fleetFor, fleetKey, fleetRuns, type FleetRun } from './capitals';
 import { stationScale } from './docking';
 import { designFor, facilitiesFor, facilityKey, supportRadius, yardOffset } from './facilities';
 import { rimRadius } from './orbital-station';
@@ -38,6 +38,7 @@ export const kindInk: Record<CraftKind, string> = {
   patrol: '#7dffcf',
   police: '#8fb0ff',
   pirate: '#ff6b6b',
+  capital: '#cfe0ff',
 };
 export const kindNames: Record<CraftKind, string> = {
   freighter: 'Freighter',
@@ -48,6 +49,7 @@ export const kindNames: Record<CraftKind, string> = {
   patrol: 'Patrol',
   police: 'Police',
   pirate: 'Pirate',
+  capital: 'Fleet',
 };
 // The kinds that keep the peace or break it, as `security.ts` counts them.
 export const kindForce: Partial<Record<CraftKind, Force>> = { police: 'police', pirate: 'pirate' };
@@ -83,6 +85,17 @@ const havens: Record<string, [name: string, angle: number]> = {
 const havenRadius = 1.7;
 
 const circle = (radius: number, angle: number): Circle => ({ kind: 'circle', from: 0, radius, angle });
+// The station a ship of the fleet keeps at a world on her run: two points of
+// one orbit, half a turn apart, so one is never long in turning to face her
+// as she comes in.
+const stationOf = (ship: FleetRun, host: string) =>
+  ship.id === host
+    ? { orbit: ship.orbit, phase: ship.phase }
+    : ship.run.to === host
+      ? { orbit: ship.run.orbit, phase: ship.run.phase }
+      : undefined;
+const stationKeys = (ship: FleetRun, host: string) =>
+  [0, 1].map((half) => 'roads/' + host + '/' + ship.unit + '/' + half);
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const turnZ = ([x, y, z]: Vec3, angle: number): Vec3 => {
   const c = Math.cos(angle),
@@ -168,10 +181,21 @@ class World implements TrafficWorld {
           .filter((vessel) => vessel.authority === 'allied')
           .map((vessel) => vessel.id as string),
       );
-      for (const ship of capitals.filter((ship) => ship.id === id && allies.has(ship.hull))) {
+      for (const ship of fleetFor(id).filter((ship) => allies.has(ship.hull))) {
         const key = fleetKey(ship);
         sites.hulls.push(key);
         places.push({ id: key, name: ship.name, circle: circle(ship.orbit, ship.phase), berth: ship.span / 2 + 220 });
+      }
+      for (const ship of fleetRuns) {
+        const station = stationOf(ship, id);
+        if (!station) continue;
+        for (const [half, key] of stationKeys(ship, id).entries())
+          places.push({
+            id: key,
+            name: ring.host.name + ' orbit',
+            circle: circle(station.orbit, station.phase + half * Math.PI),
+            berth: 0,
+          });
       }
       const haven = havens[id];
       if (haven) {
@@ -479,6 +503,25 @@ function roster(world: World): Runner[] {
   raider('saturn', 'Ragged Sal', 3);
   raider('saturn', 'Grinning Moon', 2);
   raider('saturn', 'Long Knife', 4);
+
+  // The fleet's own runs. They come last, so no working ship gives up the
+  // berth or the hour she had before them.
+  for (const ship of fleetRuns) {
+    const { to, drive, dwell, age: aged } = ship.run;
+    if (!sites(ship.id) || !sites(to)) continue;
+    const home = stationKeys(ship, ship.id);
+    runners.push({
+      id: fleetKey(ship),
+      name: ship.name,
+      kind: 'capital',
+      hull: ship.hull,
+      home: [ship.id, home[0]],
+      calls: { [ship.id]: home, [to]: stationKeys(ship, to) },
+      dwell,
+      drive,
+      age: aged,
+    });
+  }
   return runners;
 }
 
@@ -509,6 +552,17 @@ export interface Track {
   points: Vec3[];
 }
 const trackSteps = 72;
+// Seconds ahead that tell which way a ship is making.
+export const lookAhead = 20;
+const runsByKey = new Map(fleetRuns.map((ship) => [fleetKey(ship), ship]));
+// A ship of the fleet on her run, as the chart of one world sees her: where
+// she is from its centre, in km, and that far again along the way she makes.
+export interface FleetContact {
+  ship: FleetRun;
+  seen: Sighting;
+  offset: Vec3;
+  ahead: Vec3;
+}
 
 export class Harbour {
   readonly world: World;
@@ -557,6 +611,40 @@ export class Harbour {
     const a = this.world.centre(seen.host, this.time),
       b = this.world.centre(host, this.time);
     return [offset[0] + a[0] - b[0], offset[1] + a[1] - b[1], offset[2] + a[2] - b[2]];
+  }
+
+  // Where a ship is and where she will be a moment on, from one world's
+  // centre at each time: two points that give the way she makes there.
+  making(seen: Sighting, host: string): [Vec3, Vec3] {
+    const soon = this.schedule.sighting(seen.id, this.time + lookAhead);
+    const a = this.world.centre(soon.host, this.time + lookAhead),
+      b = this.world.centre(host, this.time + lookAhead);
+    return [
+      this.from(seen, host),
+      soon.host === host ? soon.offset : (soon.offset.map((x, i) => x + a[i] - b[i]) as Vec3),
+    ];
+  }
+
+  // Where one of those ships is and the way she is making, from the world she
+  // is at: the nearer of the two while she is under way between them.
+  fix(ship: FleetRun) {
+    const seen = this.schedule.sighting(fleetKey(ship), this.time);
+    const [offset, next] = this.making(seen, seen.host);
+    const velocity = next.map((x, i) => (x - offset[i]) / lookAhead) as Vec3;
+    return { seen, host: seen.host, offset, velocity };
+  }
+
+  // The ships of the fleet that a chart of `host` can see on their runs: on
+  // station there, or under way to it or from it.
+  fleet(host: string): FleetContact[] {
+    const list: FleetContact[] = [];
+    for (const seen of this.sightings) {
+      const ship = runsByKey.get(seen.id);
+      if (!ship || (seen.host !== host && !seen.between?.includes(host))) continue;
+      const [offset, next] = this.making(seen, host);
+      list.push({ ship, seen, offset, ahead: next.map((x, i) => x - offset[i]) as Vec3 });
+    }
+    return list;
   }
 
   // The same place from the Sun.

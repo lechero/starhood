@@ -16,11 +16,38 @@ type Box = Omit<MapHit, 'id'>;
 const fleetSlots = labelSlots<[number, number]>();
 const flagSlots = labelSlots<number>();
 const scaleSlots = labelSlots<number>();
+const rangeSlots = labelSlots<number>();
+// Where round a range ring its name may go, in turns: diagonals, axes, then
+// between. One close about her passes berths and hulls, so it has many to try.
+const RING_TURNS = [1, 3, 5, 7, 2, 6, 0, 4, 0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5].map((eighth) => eighth / 8);
 
 // The width a ring fades in over once it clears the ship's marker, in pixels.
 const SCALE_FADE = 30;
 const overlaps = (a: Box, b: Box, gap = 2) =>
   Math.abs(a.x - b.x) < (a.w + b.w) / 2 + gap && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + gap;
+
+// What a figure written on a ring keeps off, and the test for the part of the
+// chart that is clear to read it in. Her own name is written after it, in the
+// room kept beside her: give none where it is placed round what is drawn.
+function figureRoom(frame: ReturnType<typeof localFrame>, blocked: Box[], plate = 240) {
+  const { clear, project } = frame;
+  const { centre } = frame.view;
+  const marks: Box[] = [
+    ...blocked,
+    ...frame.fleet.map((p) => ({ x: p.x, y: p.y, w: p.size * 1.2, h: p.size * 1.2 })),
+    ...frame.facilities.map((site) => ({ ...project(site.offset), w: 26, h: 26 })),
+    ...frame.planets.filter((p) => p.visible).map((p) => ({ x: p.x, y: p.y, w: p.size * 2, h: p.size * 2 })),
+    ...frame.edges.map((p) => ({ x: p.x, y: p.y, w: 26, h: 26 })),
+    // Her name goes beside her.
+    { ...frame.ship, w: frame.size * 1.4 + plate, h: frame.size * 1.4 },
+  ];
+  const inside = (p: Point, w: number, h: number) => {
+    const [x, y] = [p.x - centre.x, p.y - centre.y];
+    const [dx, dy] = [w / 2 + 4, h / 2 + 4];
+    return x > clear.left + dx && x < clear.right - dx && y > clear.top + dy && y < clear.bottom - dy;
+  };
+  return { marks, inside };
+}
 
 // Round ranges from the ship the chart is about: 1, 2 and 5 of every decade,
 // in the plane the fleet circles in. A ring grows with the zoom, fades in as
@@ -38,24 +65,10 @@ export function rangeScale(ctx: CanvasRenderingContext2D, frame: ReturnType<type
   const width = ctx.canvas.clientWidth,
     height = ctx.canvas.clientHeight;
   const { centre } = frame.view;
-  // A ring starts clear of her own marker. Its figure keeps off every other.
+  // A ring starts clear of her own marker. Its figure keeps off every other,
+  // and to the part of the chart that is clear to read.
   const near = frame.size * 0.66 + 12;
-  const marks: Box[] = [
-    ...blocked,
-    ...frame.fleet.map((p) => ({ x: p.x, y: p.y, w: p.size * 1.2, h: p.size * 1.2 })),
-    ...frame.facilities.map((site) => ({ ...project(site.offset), w: 26, h: 26 })),
-    ...frame.planets.filter((p) => p.visible).map((p) => ({ x: p.x, y: p.y, w: p.size * 2, h: p.size * 2 })),
-    ...frame.edges.map((p) => ({ x: p.x, y: p.y, w: 26, h: 26 })),
-    // Her name goes beside her.
-    { ...frame.ship, w: frame.size * 1.4 + 240, h: frame.size * 1.4 },
-  ];
-  // A figure keeps to the part of the chart that is clear to read.
-  const { clear } = frame;
-  const inside = (p: Point, w: number, h: number) => {
-    const [x, y] = [p.x - centre.x, p.y - centre.y];
-    const [dx, dy] = [w / 2 + 4, h / 2 + 4];
-    return x > clear.left + dx && x < clear.right - dx && y > clear.top + dy && y < clear.bottom - dy;
-  };
+  const { marks, inside } = figureRoom(frame, blocked);
   // Past the farthest corner a ring cannot show.
   const far = (Math.hypot(width, height) / 2 + Math.hypot(fix.x - centre.x, fix.y - centre.y)) / perKm;
   const place = scaleSlots(ctx);
@@ -164,29 +177,78 @@ export function rangeProbe(ctx: CanvasRenderingContext2D, frame: ReturnType<type
   return { km, text, target };
 }
 
+// How much of the ship's range rings an Admiral chart draws. They are part of
+// the tactical ink. Until the layers are chosen by hand the navigation ink
+// draws them as well: the flight scene ends at the theater, inside every one
+// of them, so the chart is the only place a zoom out from the fleet shows them.
+export const rangeInk = (tactical: number, navigation: number, chosen: boolean) =>
+  Math.max(tactical, chosen ? 0 : navigation);
+
 // Sample the ship's actual range circles through the same projection as
-// the orbital tracks, about her true fix.
-export function orbitalRanges(ctx: CanvasRenderingContext2D, frame: ReturnType<typeof localFrame>, status: DeckStatus) {
-  if (frame.ship.outside) return;
+// the orbital tracks, about her true fix. One that has cleared her marker is
+// named on its own line, at whichever side is free, so it reads as the weapon
+// or the sensor it is. Returns the room the names took.
+export function orbitalRanges(
+  ctx: CanvasRenderingContext2D,
+  frame: ReturnType<typeof localFrame>,
+  status: DeckStatus,
+  blocked: Box[] = [],
+) {
+  const taken: Box[] = [];
+  if (frame.ship.outside) return taken;
   const [x, y, z] = subtract(status.state.position, frame.ring.position);
+  const around = (km: number, a: number) => frame.project([x + km * Math.cos(a), y + km * Math.sin(a), z]);
+  const near = frame.size * 0.66 + 12;
+  // A ring close about her passes her name. The name finds its own way round.
+  const { marks, inside } = figureRoom(frame, blocked, 0);
+  const place = rangeSlots(ctx);
   ctx.save();
+  ctx.font = '600 9px ui-monospace,monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   ctx.lineWidth = 1.3;
   const opacity = ctx.globalAlpha;
+  // A ring is drawn wherever any of it is on the clear part of the view. Away
+  // from her world the chart is fitted small, and the view reaches far past its rim.
+  const { centre } = frame.view;
+  const onView = (p: Point) =>
+    p.x - centre.x > frame.clear.left &&
+    p.x - centre.x < frame.clear.right &&
+    p.y - centre.y > frame.clear.top &&
+    p.y - centre.y < frame.clear.bottom;
   for (const ring of rings) {
-    const d = (frame.radius * ring.km) / frame.reach;
-    if (d < 9 || d > frame.radius * 1.6) continue;
+    const round = Array.from({ length: 97 }, (_, i) => around(ring.km, (i * TAU) / 96));
+    const d = Math.max(...round.map((p) => Math.hypot(p.x - frame.ship.x, p.y - frame.ship.y)));
+    if (d < 9 || !round.some(onView)) continue;
     ctx.strokeStyle = ring.color;
     ctx.globalAlpha = opacity * 0.73;
     ctx.setLineDash(ring.dash.length ? ring.dash : [5, 4]);
     ctx.beginPath();
-    for (let i = 0; i <= 96; i++) {
-      const a = (i * TAU) / 96;
-      const p = frame.project([x + ring.km * Math.cos(a), y + ring.km * Math.sin(a), z]);
-      ctx.lineTo(p.x, p.y);
-    }
+    for (const p of round) ctx.lineTo(p.x, p.y);
     ctx.stroke();
+    if (d <= near) continue;
+    const text = ring.short + ' ' + admiralRange(ring.km);
+    const w = ctx.measureText(text).width + 10,
+      h = 14;
+    // The diagonals first: the round ranges write their figures on the axes.
+    place(ring.km, RING_TURNS, (turn) => {
+      const p = around(ring.km, turn * TAU);
+      const box = { x: p.x, y: p.y, w, h };
+      if (!inside(p, w, h) || [...marks, ...taken].some((other) => overlaps(box, other))) return false;
+      taken.push(box);
+      ctx.setLineDash([]);
+      ctx.globalAlpha = opacity;
+      ctx.fillStyle = '#041120e8';
+      ctx.beginPath();
+      ctx.roundRect(p.x - w / 2, p.y - h / 2, w, h, 3);
+      ctx.fill();
+      ctx.fillStyle = ring.color;
+      ctx.fillText(text, p.x, p.y + 0.5);
+      return true;
+    });
   }
   ctx.restore();
+  return taken;
 }
 
 // When local tracks collapse to one pixel, retain their bearings and true

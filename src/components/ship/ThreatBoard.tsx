@@ -250,6 +250,8 @@ export function ThreatBoard(props: {
   follow?: (id: string) => void;
   // The whole system, with its patrol limits.
   system: () => void;
+  // The chart where interceptors are sent, when it can be opened.
+  intercepts?: () => void;
   // Battle stations: what the call would be here, and whether one is on.
   battle?: { title: string; on: boolean; hold?: string; run: () => void };
   close: () => void;
@@ -430,6 +432,11 @@ export function ThreatBoard(props: {
           <button onClick={() => props.system()}>
             <Glyph name="stars" size={15} /> System watch
           </button>
+          <Show when={props.intercepts}>
+            <button title="Send and recall interceptors on the threat map" onClick={() => props.intercepts!()}>
+              <Glyph name="focus" size={15} /> Threat map
+            </button>
+          </Show>
         </div>
       </footer>
     </section>

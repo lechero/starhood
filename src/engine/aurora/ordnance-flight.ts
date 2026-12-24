@@ -1,7 +1,7 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import { ENGINES } from '../../lib/flight/missile';
 import { burnState, gravity, type Burn } from './flight-physics';
-import { cells, tubeLip, tubes } from './launchers';
+import { cells, tubes } from './launchers';
 import { metresPerUnit } from './profile';
 
 // Starhood estimates, including fins and bands. Brown gives a stowage
@@ -16,14 +16,14 @@ export const droneRadius = 28; // metres to the range drone's field
 const clearance = 16;
 
 // Launch in the carrier's freely falling frame. Place the nose flush
-// with the opening at release. The motor stays cold until the tail clears.
+// with the opening at release: the centre of a torpedo door, where the
+// bore axis meets the plating. The motor stays cold until the tail clears.
 function lane(kind: Round, mount: (typeof tubes)[number] | (typeof cells)[number], i: number) {
   const spec = rounds[kind];
   const vertical = kind === 'Missiles';
   const sign = !vertical && 'aft' in mount && mount.aft ? -1 : 1;
   const axis = vertical ? 2 : 0;
   const mouth: Vec3 = [mount.x * metresPerUnit, mount.y * metresPerUnit, mount.z * metresPerUnit];
-  if (!vertical) mouth[0] += sign * tubeLip * metresPerUnit;
   const position: Vec3 = [...mouth];
   position[axis] -= (sign * spec.length) / 2;
   const velocity: Vec3 = [0, 0, 0];
@@ -33,9 +33,12 @@ function lane(kind: Round, mount: (typeof tubes)[number] | (typeof cells)[number
   // velocity instead of replacing it when a round pitches away.
   // Fan away from the berth. The centre quad pitches aft, the two bow
   // quads pitch forward, preserving the order of the cells in a salvo.
+  // The lower torpedo door of a shoulder fires wide and the upper one
+  // high, so the pair never cross over the forebody.
+  const tube = i % 3;
   const aim: Vec3 = vertical
     ? [i < 4 ? -0.58 : 0.19, i < 4 ? -0.82 : -1.02, 0.72]
-    : [sign, mount.side * (0.32 + (i % 3) * 0.13), i % 3 === 1 ? -0.38 : 0.43];
+    : [sign, mount.side * [0.5, 0.24, 0.58][tube], [0.16, 0.5, 0.43][tube]];
   if (vertical) {
     aim[0] += (i % 2) * 0.32;
     aim[1] += Math.floor((i < 4 ? i : i - 4) / 2) * 0.28;
