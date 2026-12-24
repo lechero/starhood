@@ -104,7 +104,8 @@ function rangeDrone() {
   return b.geometry();
 }
 
-function fragments() {
+// Thin streaks thrown out from a point in every direction, unit radius.
+export function fragments() {
   const b = new HullBuilder();
   const axis = new Vector3(),
     tip = new Vector3(),

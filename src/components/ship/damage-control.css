@@ -1,0 +1,93 @@
+.sd > section.dc {
+  --edge:#21374a; --quiet:#94adc4; --aqua:#72e6f4; --gold:#ffc17c; --fire:#ff7a45; --ice:#9fd4ff; --down:#ff6b61; --sound:#77e1b4;
+  position:absolute; z-index:6; right:16px; top:166px; bottom:156px; width:min(408px,calc(100% - 32px)); pointer-events:auto;
+  display:flex; flex-direction:column; min-height:0; overflow:hidden; background:#06111ff5; color:#e4f0ff; border:1px solid #39556b; border-radius:13px;
+  box-shadow:0 10px 34px #0006; font:500 13px/1.35 var(--font-sans); font-variant-numeric:tabular-nums; color-scheme:dark;
+}
+.sd .dc small {display:block; font:500 10px/1.3 var(--font-mono); text-transform:uppercase; letter-spacing:.075em; color:var(--quiet)}
+.dc header {display:flex; align-items:center; gap:8px; padding:11px 12px 10px 14px; border-bottom:1px solid var(--edge); background:#091827}
+.dc header div {margin-right:auto; min-width:0}
+.dc header small {color:var(--aqua)!important}
+.dc h2 {margin:2px 0 0; font-size:19px; line-height:1.15; font-weight:570; letter-spacing:-.03em}
+.dc button {cursor:pointer; font:500 12px var(--font-sans); color:#dcf0ff; background:#102438; border:1px solid #294258; border-radius:6px; min-height:30px; padding:4px 10px}
+.dc button:focus-visible {outline:2px solid var(--aqua); outline-offset:-2px}
+.dc button:disabled {opacity:.4; cursor:default}
+.dc button[aria-pressed=true] {color:#06131f; background:var(--aqua); border-color:var(--aqua)}
+.dc .dc-close {display:inline-flex; align-items:center; justify-content:center; width:30px; padding:0}
+.dc-vitals {display:grid; grid-template-columns:repeat(3,1fr); gap:12px; padding:10px 14px; border-bottom:1px solid var(--edge)}
+.dc-vitals b {display:block; font:550 17px/1.2 var(--font-mono); letter-spacing:-.04em; margin:2px 0 5px}
+.dc :is(.dc-vitals,.dc-row) i {display:block; height:4px; border-radius:2px; background:#1a3044; overflow:hidden}
+.dc :is(.dc-vitals,.dc-row) em {display:block; height:100%; border-radius:2px; background:var(--aqua); transition:width .25s linear}
+.dc-vitals [data-low] b {color:var(--down)}
+.dc-vitals [data-low] em {background:var(--down)}
+.dc-plan {display:block; width:100%; flex:none; padding:4px 10px 6px; box-sizing:border-box; border-bottom:1px solid var(--edge); background:#040d18}
+.dc-band {fill:#0d2233}
+.dc-band[data-state=hurt] {fill:#3a2c18}
+.dc-band[data-state=breach] {fill:#16324c}
+.dc-band[data-state=fire] {fill:#4a1d14}
+.dc-hull {fill:none; stroke:#5c7f99; stroke-width:.7}
+.dc-frame {stroke:#31506a; stroke-width:.4; stroke-dasharray:1.4 1.4}
+.dc-plan text {font:500 4.6px var(--font-mono); text-transform:uppercase; letter-spacing:.04em; fill:var(--quiet); text-anchor:middle}
+.dc-scar {fill:#02060b; stroke:#6b3a22; stroke-width:.5}
+.dc-circuit {fill:var(--gold)}
+.dc-circuit[data-off] {fill:var(--down)}
+.dc-path {stroke:var(--aqua); stroke-width:.5; stroke-dasharray:1.6 1.2; opacity:.75}
+.dc-casualty circle {fill:var(--fire)}
+.dc-casualty[data-kind=breach] circle {fill:var(--ice)}
+.dc-casualty .dc-reach {fill-opacity:.2; stroke:currentColor; stroke-width:.35; color:var(--fire); animation:dc-pulse 1.3s ease-in-out infinite}
+.dc-casualty[data-kind=breach] .dc-reach {color:var(--ice)}
+.dc-party circle {fill:#06131f; stroke:var(--aqua); stroke-width:.6}
+.dc-party[data-busy] circle {fill:var(--aqua)}
+.dc-plan .dc-party text {font:600 5px var(--font-mono); fill:var(--aqua); letter-spacing:0}
+.dc-plan .dc-party[data-busy] text {fill:#06131f}
+@keyframes dc-pulse {50% {fill-opacity:.42}}
+.dc-lists {flex:1; min-height:0; overflow-y:auto; padding:2px 14px 12px; scrollbar-width:thin}
+.dc h3 {display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:12px 0 5px; font-size:13px; font-weight:560; letter-spacing:-.01em}
+.dc-clear {margin:4px 0; color:var(--sound); font-size:12px}
+.dc-row,.dc-team {display:grid; align-items:center; gap:8px; padding:5px 0; border-top:1px solid #142638}
+.dc-row {grid-template-columns:minmax(0,1.5fr) minmax(34px,1fr) 34px auto}
+.dc-row strong {display:block; font-weight:550; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.dc-row b,.dc-team em {font:500 11px var(--font-mono); text-align:right; font-style:normal; color:#cfe4f7}
+.dc-row[data-kind=fire] :is(strong,b) {color:var(--fire)}
+.dc-row[data-kind=fire] em {background:var(--fire)}
+.dc-row[data-kind=breach] :is(strong,b) {color:var(--ice)}
+.dc-row[data-kind=breach] em {background:var(--ice)}
+.dc-row[data-kind=hurt] em {background:var(--gold)}
+.dc-row[data-kind=down] :is(strong,b) {color:var(--down)}
+.dc-row[data-kind=down] em {background:var(--down)}
+.dc .dc-circuit-name {display:block; text-align:left; background:none; border:0; padding:0; min-height:0; min-width:0; color:inherit}
+.dc-send {display:flex; gap:3px}
+.dc .dc-send button {width:26px; min-height:26px; padding:0; font:600 11px var(--font-mono)}
+.dc-team {grid-template-columns:58px minmax(0,1fr) 40px auto}
+.dc-team b {font-weight:560; color:var(--aqua)}
+.dc-team span {min-width:0; font-size:12.5px}
+.dc-team small {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.dc-team[data-state="Standing by"] b {color:var(--quiet)}
+.dc-team[data-state="Fighting fire"] span {color:var(--fire)}
+.dc-team[data-state="Sealing breach"] span {color:var(--ice)}
+.dc .dc-team button {min-height:26px; padding:2px 8px; font-size:11.5px}
+.dc-log {margin:0; padding:0; list-style:none; font:400 11.5px/1.45 var(--font-sans); color:#adc3d6}
+.dc-log li {padding:3px 0; border-top:1px solid #142638}
+.dc-log li:first-child {color:#e4f0ff}
+.vb-bar .vb-damage b {font:500 12px var(--font-mono); color:#06131f; background:#ff8a55; padding:2px 5px; border-radius:5px}
+.vb-bar .vb-damage[data-alert] {color:#ffb48f}
+.vb-bar .vb-damage[aria-expanded=true] {background:#193247}
+/* A phone's battle bar has room for the flame and the count, not the word. */
+@media (max-width:740px) {
+  .vb-bar .vb-damage span {display:none}
+  .vb-bar .vb-damage {flex:none; min-width:30px; justify-content:center}
+}
+/* Admiral keeps its boards in the left column, clear of the zoom rail. */
+.sd[data-hud]:not([data-battle]) > section.dc {
+  left:var(--edge-x); right:auto; top:auto; bottom:var(--shelf); width:min(415px,100% - 2 * var(--edge-x));
+  max-height:calc(100% - var(--shelf) - var(--am-top)); border-radius:16px;
+}
+@media (max-width:950px),(max-height:600px) {
+  .sd > section.dc {left:8px; right:8px; top:auto; bottom:8px; width:auto; max-height:min(72dvh,560px); z-index:9}
+  .sd[data-hud]:not([data-battle]) > section.dc {right:var(--edge-x); width:auto; max-height:min(72dvh,100% - var(--shelf) - var(--am-top))}
+  .dc-plan {max-height:22dvh}
+}
+@media (prefers-reduced-motion:reduce) {
+  .dc-casualty .dc-reach {animation:none}
+  .dc :is(.dc-vitals,.dc-row) em {transition:none}
+}

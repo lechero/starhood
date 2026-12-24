@@ -38,7 +38,7 @@ Author answers and the official plans establish the hardware. The public book de
 - **Battle** brings both backups online and frees power by taking the jump systems and selected workshops offline. Try a missile salvo with and without the mini railguns and countermeasures.
 - **Jump prep** frees power from weapons, defenses and lower-priority consumers and starts charging. It drops the shields. A long jump test costs 80% of each bank, leaving an escape reserve if both were full. A short hop costs 20%. The blocked path demonstrates why a clear endpoint alone is insufficient. Tests use a virtual corridor and leave the actual Sol position, flight clock, destination and fuel alone.
 - **Emergency** starts both backups and isolates nonessential loads and all four main plants. The emergency team can still make manual repairs during a total blackout. Select **Cruise** to return to the normal layout. Presets preserve accumulated damage.
-- **Damage control** applies persistent simulated hits at berth. **System fault** trips whichever circuit is selected. **Alerts** filters the directory. Repair damaged prerequisites first. Follow the **Needs** links to trace a fault. One team works at a time. Reassignment preserves progress.
+- **Damage control** applies persistent simulated hits at berth. **System fault** trips whichever circuit is selected. **Alerts** filters the directory. Repair damaged prerequisites first. Follow the **Needs** links to trace a fault. Three parties work at once, one to a job. Reassignment preserves progress. **Damage plot** opens the [damage control board](#battle-damage-and-damage-control).
 
 ## Operating limits
 
@@ -46,9 +46,9 @@ Generators report available supply. Consumers report actual draw and the power n
 
 Below 25% health a unit trips. Reactor output scales with integrity and halves after loss of cooling. The weakest motor limits thrust. Departure checks the selected peak burn, hull integrity, navigation, life support and any recoveries still needed. During transit the interlock rejects orders that would invalidate the committed burn. Previews never move the live craft. Flight operations, gunnery, mining orders and refueling check their own circuits.
 
-Repair and recharge run on the equipment clock while the page is visible, including while orbit is held. Time acceleration, course scrubbing and offline catch-up do not advance them. One repair team works at 2–12 health points per second depending on its support. Air failure draws down the emergency reserve. An exhausted reserve triggers a warning. The sandbox does not simulate crew fatalities.
+Repair and recharge run on the equipment clock while the page is visible, including while orbit is held. Time acceleration, course scrubbing and offline catch-up do not advance them. The bench repair figure is 2–12 health points per second depending on support. A party in the field restores a circuit at 30% of it and plating at 4%. Air failure draws down the emergency reserve. An exhausted reserve triggers a warning. The sandbox does not simulate crew fatalities.
 
-The local flight save carries breaker positions, damage, repair assignment, charge levels and the last six engineering events. Old saves start with the default grid. Resetting the flight also resets equipment. Living Sol careers remain separate.
+The local flight save carries breaker positions, damage, fires, open hull, scars, each party's job and place, charge levels and the last six engineering events. A save from before the parties opens with its repair order on Alpha. Old saves start with the default grid. Resetting the flight also resets equipment. Living Sol careers remain separate.
 
 ## Shield operations and impact review
 
@@ -64,7 +64,35 @@ The local flight save carries breaker positions, damage, repair assignment, char
 
 Absorption rounds down and cannot exceed available charge. The remaining energy damages the listed system. The hull takes half that loss, rounded up. These values and strike locations are gameplay choices.
 
-**Ship systems → Damage control → Run drill** at berth applies the incident once and saves it. The recorded review plays the original readings while the equipment clock continues. Replaying never applies another hit. **Damage control** returns to the affected circuit for repairs. Hull integrity can be repaired separately.
+**Ship systems → Damage control → Run drill** at berth applies the incident once and saves it. The recorded review plays the original readings while the equipment clock continues. Replaying never applies another hit. **Damage control** returns to the affected circuit for repairs. Hull integrity can be repaired separately. A strike that costs plating leaves a scar and a fire where the replay shows its heaviest contact land. It opens the hull there when the plating lost 18 points or more. A fault or a coolant leak trips its circuit and starts nothing.
+
+## Battle damage and damage control
+
+A hit on Aurora lands on one point of her plating, on the side the fire came from. Distances below are hull units: the keel runs 236 of them, bow to stern. Every figure in this section is a gameplay choice.
+
+- **The field.** It stops up to 78% of gunfire, 56% of a missile and 40% of a torpedo. Each point stopped costs 2.5 points of charge.
+- **The hull.** Hull integrity loses 75% of what gets through. Circuits behind the plating lose up to one and a half times it, falling off with distance over 16 units plus 0.9 per point. The nearest circuit always loses at least half.
+- **Fire.** A warhead starts one 20% of the time, plus 2.5 points per point through, to at most 85%. Gunfire rarely does. A fire burns the circuits within 9–25 units and the plating over it. Left alone it grows 1.4 points a second on the ship's air. At 85 it takes the frames 18 units along the keel. It dies with the air off, or beside enough open hull.
+- **Open hull.** Ten points through can hole the plating. An open hull bleeds the air reserve, the plating and the circuits within 14 units until a party seals it.
+- **Scars.** Each warhead that gets through marks the plating. The hull keeps the last twelve. They go when hull integrity is back to 100%.
+- **Bounds.** At most eight fires and breaches at once. A second hit on the same frames feeds the one already there.
+
+Three parties, **Alpha**, **Bravo** and **Charlie**, walk the keel at 8 units a second, or 11 with gravity plating up. With every support circuit up a party takes 2.4 points a second off a fire and 1.8 off a breach. With none it manages a quarter of that. A fire party beside open hull works at 60%. A repair inside a fire goes at a quarter speed.
+
+With **Auto** on, the damage control officer sends each idle party to the most urgent job near it: fire, then open hull, then a tripped circuit, then the essential bus and the hull, then the worst hurt. A second party joins a fire of 50 or more when nothing else waits. Sending a party yourself takes that job from whoever held it. Standing a party down from a job puts the parties on manual orders.
+
+**Bridge → Systems → Damage control**, the battle bar's **Damage** button and the console's **Damage plot** all open the board. It shows hull, field and air, the plan of the ship by section, each fire, breach and scar, the parties and their routes, the damaged circuits in triage order and the engineering log. **A**, **B** and **C** beside a job send that party.
+
+### In battle
+
+- Aurora's hull in a battle is her own hull integrity. Damage outlasts the battle and is repaired like any other. A hull below 20% goes into battle with emergency plating at 20%.
+- The battle bar names where each hit landed and what it started. **Field held** means nothing got through.
+- Missile cells or torpedo tubes that have tripped refuse the order. Point defense that has tripped stops nothing. Thrust follows the mean health of the four drives.
+- Restarting the exercise makes all damage good. Pausing it holds the parties and the fires.
+- A warhead on another capital ship can cripple her drive, to no less than 40% thrust, or a battery, to no less than half its rate of fire. The bar says which.
+- Other capitals show their wounds where the fire came in. A capital that is lost breaks in two and drifts for nine seconds. The camera stays with a followed ship until she is gone.
+
+The hull shader chars and pits each scar and lights the plating round a fire. Fires throw sparks and breaches vent. With reduced motion the marks stay and nothing moves.
 
 ## Industry
 
@@ -109,6 +137,9 @@ Cutters and raiders are part of the working traffic. They show on the charts and
 - [Measured hull, fixtures and evidence tiers](../src/engine/aurora/canon.ts) and the [deviation test](../src/engine/aurora/canon.test.ts)
 - [Equipment, references and dependencies](../src/lib/flight/aurora/manifest.ts)
 - [Grid allocation, damage, repairs and jump tests](../src/lib/flight/aurora/grid.ts)
+- [Hits, fires, open hull, parties and triage](../src/engine/aurora/damage.ts), their [tests](../src/engine/aurora/damage.test.ts) and the [damage control board](../src/components/ship/DamageControl.tsx)
+- [Scars, fires, sparks and blasts on the hull](../src/engine/aurora/damage-effects.ts), the scar and break-up shader in the [hull material](../src/engine/aurora/mesh.ts), and [wounds and wrecks in the battle view](../src/engine/vessel-battle-view.ts)
+- [Battle hooks for armor, readiness, crippling hits and wrecks](../src/engine/vessel-battle.ts) and the [deck's adapter](../src/components/ship/ShipDeck.tsx)
 - [Room, station, battery and flight assignments](../src/engine/aurora/systems.ts)
 - [Control console](../src/components/ship/SystemsConsole.tsx) and [hull map](../src/components/ship/SystemsMap.tsx)
 - [Shield timeline](../src/engine/aurora/shield-run.ts), [field shader](../src/engine/aurora/shield-field.ts) and [impact tests](../src/engine/aurora/shields.test.ts)

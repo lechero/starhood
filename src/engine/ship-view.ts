@@ -76,6 +76,7 @@ import {
   type LocalLens,
 } from './vessel-framing';
 import { battleFleet, chaseBearing, type BattleLayer } from './vessel-battle-view';
+import type { HullDamage } from './aurora/damage-effects';
 import { battleOverlay, drawRanges, drawSpectator, sceneProjector } from './vessel-battle-overlay';
 import type { TrackLayers } from './battle-tracks';
 import { FleetPlot } from './fleet-plot';
@@ -875,6 +876,7 @@ export function shipView(
     ship.quaternion.copy(s.motion.pose);
     aurora.chart(false);
     illuminate(aurora.hull.material, systems);
+    aurora.damage.hide();
     aurora.shields.root.visible = false;
     history.root.visible = false;
     drill.update(undefined, false, undefined);
@@ -1273,6 +1275,8 @@ export function shipView(
         stars: boolean;
         rendezvous: boolean;
         systems: Distribution;
+        // Her scars, fires and open hull, for the plating to show.
+        damage?: HullDamage;
         tracks: boolean;
         // Battle plot layers. Without them the plot follows `tracks`.
         trackInk?: TrackLayers;
@@ -1364,7 +1368,7 @@ export function shipView(
         input.onPan = input.onShiftPan = undefined;
       }
       if (layers.interior) return layers.interior(renderer, dt, reduced.matches);
-      if (combat) combat.root.visible = combat.marker.visible = false;
+      if (combat) combat.root.visible = combat.effects.visible = combat.marker.visible = false;
       const enteringRoute = admiral && !chartTarget && layers.vesselTarget === 'Route';
       chartTarget = layers.vesselTarget;
       if (routeEye) {
@@ -1872,6 +1876,7 @@ export function shipView(
         dt,
         reduced.matches,
       );
+      const burning = aurora.damage.update(layers.damage, dt, canvas.height, reduced.matches);
       const exhaustLength = (42 + 36 * s.burn) * (1 + 0.3 * film);
       jets.fire(s.motion, 1 - 0.38 * blend, exhaustLength, reduced.matches);
       for (const lamp of lamps) lamp.scale.setScalar(13 + 36 * s.motion.drive);
@@ -2090,6 +2095,7 @@ export function shipView(
       const small = !watch && !layers.exercise && !layers.strike && (blend > 0.5 || flagship) && pixels < 108;
       const hull = aurora.chart(small && blend > 0.5, magnification, flagship);
       let animatingHull = false;
+      let wrecking = false;
       if (observed && observer) {
         const { root, metresPerModelUnit } = observed;
         root.quaternion.copy(ship.quaternion);
@@ -2121,11 +2127,11 @@ export function shipView(
       if (battle && (engagement || pinned)) {
         if (!combat) {
           combat = battleFleet(dot);
-          ship.add(combat.root);
+          ship.add(combat.root, combat.effects);
           scene.add(combat.marker);
         }
-        combat.update(battle.game);
-        combat.root.visible = !!engagement;
+        wrecking = combat.update(battle.game, dt, canvas.height, reduced.matches);
+        combat.root.visible = combat.effects.visible = !!engagement;
         if (pinned && !pinned.deck && blend > 0) {
           // Carry the actual contact's geometry and orientation through
           // chart magnification. Aurora remains the simulation origin.
@@ -2816,6 +2822,8 @@ export function shipView(
         framing?.moving ||
         map?.moving ||
         shieldMoving ||
+        burning ||
+        wrecking ||
         trackingCraft ||
         moving ||
         zoomControl.moving ||

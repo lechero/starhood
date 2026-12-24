@@ -1,5 +1,6 @@
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, ShaderMaterial } from 'three';
 import { TAU } from '../lib/astro/constants';
+import { severCut, severGlow, severPars, severUniforms } from './aurora/mesh';
 
 export type P = [number, number, number];
 export type Axis = 'x' | 'y' | 'z' | P;
@@ -95,7 +96,7 @@ export function kitMaterial(plate = 1, relief = 1) {
   return new ShaderMaterial({
     side: DoubleSide,
     vertexColors: true,
-    uniforms: { plate: { value: plate }, relief: { value: relief } },
+    uniforms: { plate: { value: plate }, relief: { value: relief }, ...severUniforms() },
     vertexShader: `
       attribute float glow;
       attribute vec2 cell;
@@ -114,6 +115,7 @@ export function kitMaterial(plate = 1, relief = 1) {
       varying vec2 grid;
       varying float emissive;
       ${paneLights}
+      ${severPars}
       // Staggered plates that fade out before they turn to noise.
       float plates(vec2 face,vec2 size,float depth){
         vec2 t=face/size, px=max(fwidth(t),vec2(1e-4));
@@ -123,7 +125,7 @@ export function kitMaterial(plate = 1, relief = 1) {
         vec2 lines=1.-smoothstep(vec2(0.),px+.02,seam);
         return fade*((hash(floor(t))-.5)*depth-1.6*depth*max(lines.x,lines.y));
       }
-      void main(){
+      void main(){${severCut}
         vec3 v=normalize(eye), n=normalize(N);
         if(dot(n,v)<0.)n=-n;
         vec3 key=normalize(vec3(.68,.76,.14)), fill=normalize(vec3(-.72,.24,.68));
@@ -143,7 +145,7 @@ export function kitMaterial(plate = 1, relief = 1) {
         float metal=smoothstep(.03,.32,paint.r+paint.g);
         vec3 rgb=base*light*panel+lamps;
         rgb+=mix(.035,1.,metal)*(vec3(1.,.88,.7)*(.3*pow(spec,12.)+.55*pow(spec,84.))
-          +vec3(.07,.38,.82)*pow(blue,10.)*.6+vec3(.24,.47,.77)*edge*.7);
+          +vec3(.07,.38,.82)*pow(blue,10.)*.6+vec3(.24,.47,.77)*edge*.7);${severGlow}
         gl_FragColor=vec4(rgb,1.);
         #include <colorspace_fragment>
       }`,

@@ -133,21 +133,25 @@ import type { Shot } from '~/engine/aurora/flight-camera';
 import type { OrbitInput } from '~/engine/camera';
 import { training, drillDuration, type Exercise } from '~/engine/aurora/exercise';
 import { SystemsConsole } from './SystemsConsole';
+import { DamageControl } from './DamageControl';
 import {
-  advanceGrid,
   check,
   departureHold,
   distribute,
   event,
   initialGrid,
+  integrity,
+  teamPost,
   type Grid,
   type Strike,
   type Distribution,
   switchShield,
   type Hold,
 } from '~/lib/flight/aurora/grid';
-import type { SystemId } from '~/lib/flight/aurora/manifest';
+import { engines, type SystemId } from '~/lib/flight/aurora/manifest';
 import { activeLoads, flightHold, weaponHold } from '~/engine/aurora/systems';
+import { advanceShip, strike as strikeHull } from '~/engine/aurora/damage';
+import { metresPerUnit } from '~/engine/aurora/profile';
 import { type Weapon } from '~/engine/aurora/exercise';
 import { shieldDuration, shieldRun, type ShieldRun } from '~/engine/aurora/shield-run';
 import { FlightOperations, WeaponsDrill, ShieldDrill } from './FlightOperations';
@@ -510,8 +514,81 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       kit: () => battleKit(session.industry),
       spend: (round) => session.expendRound(round === 'Missiles' ? 'missiles' : 'torpedoes'),
     },
+    {
+      // A battle step can land two hits before the signals settle, so the
+      // hull is always read from the session and never from a signal.
+      armor: {
+        strike(hit) {
+          const now = session.systems;
+          const before = integrity(now, 'armor');
+          const { grid: next, report } = strikeHull(now, powerOf(now), {
+            ...hit,
+            from: hit.from.map((v) => v / metresPerUnit) as [number, number, number],
+          });
+          updatePlant(next);
+          const marks = (report.fire ? ' · fire' : '') + (report.breach ? ' · hull open' : '');
+          return {
+            hull: report.hull,
+            note:
+              report.through > 0.01
+                ? report.place + ' −' + Math.max(1, Math.round(before - report.hull)) + '%' + marks
+                : 'Field held',
+            point: report.point.map((v) => v * metresPerUnit) as [number, number, number],
+          };
+        },
+      },
+      status() {
+        const now = session.systems;
+        const rows = powerOf(now).rows;
+        return {
+          hull: integrity(now, 'armor'),
+          missiles: rows.missiles.online,
+          tubes: rows.tubes.online,
+          pointDefense: rows.pd.online,
+          // One drive out leaves the others to manoeuvre on.
+          thrust: engines.reduce((sum, id) => sum + (rows[id].online ? rows[id].health / 100 : 0), 0) / engines.length,
+        };
+      },
+      muster() {
+        const now = session.systems;
+        if (integrity(now, 'armor') >= 20) return;
+        updatePlant(event({ ...now, health: { ...now.health, armor: 20 } }, 'Emergency plating rigged. Hull at 20%.'));
+      },
+      refit() {
+        const now = session.systems;
+        const hurt = Object.values(now.health).some((hp) => hp < 100);
+        if (!hurt && !now.casualties.length && !now.scars.length) return;
+        updatePlant(
+          event(
+            {
+              ...now,
+              health: {},
+              casualties: [],
+              scars: [],
+              shield: 100,
+              oxygen: 100,
+              teams: now.teams.map(() => ({ job: null, x: teamPost })),
+            },
+            'Exercise reset. Battle damage made good.',
+          ),
+        );
+      },
+    },
   );
   const [smallScreen, setSmallScreen] = createSignal(false);
+  // The damage control plot stands beside the view, in or out of a fight.
+  const [damageOpen, setDamageOpen] = createSignal(false);
+  // The plot takes the place of whatever else is open beside the ship.
+  function showDamage() {
+    encounter.open(undefined);
+    setSystemsOpen(undefined);
+    setSheet(undefined);
+    setDamageOpen(true);
+  }
+  function toggleDamage() {
+    if (damageOpen()) setDamageOpen(false);
+    else showDamage();
+  }
   const [battlePane, setBattlePane] = createSignal<'view' | 'orders'>();
   const compactBattle = () => props.admiral && smallScreen() && engaged();
   const showBattleTools = () =>
@@ -1095,14 +1172,20 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (persist) store.write(session, atMs);
     wake();
   }
+  // The grid's power picture for a state the signals may not have caught up
+  // with: a hit and the next equipment step can fall inside one frame.
+  function powerOf(state: Grid) {
+    return state === plant() ? grid() : distribute(state, loads());
+  }
   function advanceEquipment(seconds: number) {
-    const old = plant();
-    const next = advanceGrid(old, grid(), seconds, shieldRate(session.fleet.exchange.upgrades.shield));
+    const old = session.systems;
+    const next = advanceShip(old, powerOf(old), seconds, shieldRate(session.fleet.exchange.upgrades.shield));
     if (next !== old)
       updatePlant(
         next,
         old.charging !== next.charging ||
-          old.repair !== next.repair ||
+          old.log !== next.log ||
+          old.casualties.length !== next.casualties.length ||
           Math.floor(old.shield / 10) !== Math.floor(next.shield / 10) ||
           Math.floor(old.oxygen / 10) !== Math.floor(next.oxygen / 10),
       );
@@ -2009,6 +2092,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         assist: panel() === 'assist' ? assist() : undefined,
         // The rehearsal uses a clear range without changing the live deck.
         systems: grid(),
+        damage: session.systems,
         shield: layers[closeMode()].shield,
         strike: defense && tracker ? { play: defense, input: tracker } : undefined,
         flights:
@@ -2526,7 +2610,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const watch = window.setInterval(() => {
       if (document.hidden) return;
       updateMarkets();
-      if (!carrierClock.active) advanceEquipment(0.25);
+      if (!carrierClock.active && !encounter.held()) advanceEquipment(0.25);
     }, 250);
     const compact = matchMedia('(max-width: 950px), (max-height: 600px)');
     const updateSize = () => {
@@ -2993,6 +3077,15 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           ? grid().faults.length + (grid().faults.length === 1 ? ' alert' : ' alerts')
           : grid().used + ' / ' + grid().capacity + ' PU',
         run: () => showSystems(grid().faults[0] ?? 'r1'),
+      },
+      {
+        name: 'Damage control',
+        glyph: 'flame',
+        state: plant().casualties.length
+          ? plant().casualties.length + (plant().casualties.length === 1 ? ' casualty' : ' casualties')
+          : 'Parties ready',
+        leaves: true,
+        run: showDamage,
       },
       {
         name: 'Fabricator bays',
@@ -3468,6 +3561,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           panning={panning()}
           chart={overhead()}
           encounter={encounters[watch()?.zone ?? 'core'].title}
+          damage={{ casualties: plant().casualties.length, open: damageOpen(), toggle: toggleDamage }}
           close={toggleBattle}
         />
         <Show when={showBattleTools()}>
@@ -3673,6 +3767,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           />
         )}
       </Show>
+      {/* The contacts drawer takes the same side of the view while it is open. */}
+      <Show when={damageOpen() && !systemsOpen() && !encounter.drawer() && snapshot()}>
+        <DamageControl
+          state={plant()}
+          grid={grid()}
+          update={updatePlant}
+          close={() => setDamageOpen(false)}
+          inspect={(id) => showSystems(id)}
+        />
+      </Show>
       <Show when={systemsOpen()}>
         {(request) => (
           <SystemsConsole
@@ -3692,6 +3796,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             }
             update={updatePlant}
             viewStrike={showStrike}
+            damage={showDamage}
             close={() => setSystemsOpen(undefined)}
             inspect={(target) => {
               setSystemsOpen(undefined);
