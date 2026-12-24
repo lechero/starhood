@@ -18,7 +18,7 @@ export function ShipCard(props: {
   from: Vec3;
   // Aurora's own flight to her, if she is on one.
   passage?: 'flying' | 'keeping';
-  intercept?: { assigned: boolean };
+  intercept?: { assigned: boolean; ready?: boolean };
   openIntercept: () => void;
   navigate: () => void;
   follow: () => void;
@@ -70,7 +70,7 @@ export function ShipCard(props: {
         <Show when={props.intercept}>
           {(intercept) => (
             <button class="am-pick-intercept" onClick={() => props.openIntercept()}>
-              {intercept().assigned ? 'Orders' : 'Intercept'}
+              {intercept().ready ? 'Join battle' : intercept().assigned ? 'Orders' : 'Intercept'}
             </button>
           )}
         </Show>

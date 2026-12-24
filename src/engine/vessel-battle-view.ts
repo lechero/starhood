@@ -74,7 +74,7 @@ export function battleFleet(dot: Texture) {
     return { root, drive, fighter };
   }
 
-  function update(game: VesselBattle) {
+  function update(game: VesselBattle, flagshipScale = 1) {
     root.position.fromArray(game.flag.position).multiplyScalar(-1 / metresPerUnit);
     for (const [unit, b] of bodies)
       if (!game.units.includes(unit)) {
@@ -83,7 +83,7 @@ export function battleFleet(dot: Texture) {
       }
     for (const u of game.units) {
       // Carrier contacts already have an articulated flight-deck mesh.
-      if (u === game.flag || u.deck) continue;
+      if ((u === game.flag && !game.intercept) || u.deck) continue;
       let body = bodies.get(u);
       if (!body) {
         body = instance(u);
@@ -91,6 +91,7 @@ export function battleFleet(dot: Texture) {
         bodies.set(u, body);
       }
       body.root.visible = true;
+      if (u === game.flag) body.root.scale.setScalar(flagshipScale);
       body.root.position.fromArray(u.position);
       // During ejection use the moving tube's frame. A carrier's
       // sideways momentum must not rotate a missile through its door.
