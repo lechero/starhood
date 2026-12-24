@@ -194,6 +194,8 @@ export function harbourCraft(dot: Texture) {
       if (!root.visible) return;
       const taken: { x: number; y: number; w: number; h: number }[] = [];
       const hubAt = screen(centre);
+      const halfWidth = ctx.canvas.clientWidth / 2;
+      const halfHeight = ctx.canvas.clientHeight / 2;
       ctx.save();
       ctx.font = '11px ui-monospace,monospace';
       ctx.textBaseline = 'middle';
@@ -224,7 +226,10 @@ export function harbourCraft(dot: Texture) {
         ]
           .map(([side, lift]) => ({ x: p.x + side * (12 + w / 2), y: p.y + lift, w, h }))
           .find(
-            (s) => !taken.some((o) => Math.abs(s.x - o.x) < (s.w + o.w) / 2 && Math.abs(s.y - o.y) < (s.h + o.h) / 2),
+            (s) =>
+              Math.abs(s.x) + w / 2 + 3 <= halfWidth &&
+              Math.abs(s.y) + h / 2 + 3 <= halfHeight &&
+              !taken.some((o) => Math.abs(s.x - o.x) < (s.w + o.w) / 2 && Math.abs(s.y - o.y) < (s.h + o.h) / 2),
           );
         if (!spot) continue;
         taken.push(spot);
