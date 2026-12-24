@@ -7,7 +7,16 @@ import { livingSol } from '../lib/world/system';
 import { norm } from '../lib/flight/navigation';
 import { subtract } from '../lib/flight/propagator';
 import { closeSensorLayers, showSensorLayer } from '../lib/vessel/sensor-layers';
-import { flagshipBadge, flagshipMark, fleetBearings, rangeProbe, rangeScale } from './admiral-mark';
+import {
+  flagshipBadge,
+  flagshipMark,
+  fleetBearings,
+  orbitalRanges,
+  rangeInk,
+  rangeProbe,
+  rangeScale,
+} from './admiral-mark';
+import { ADMIRAL_THEATER } from './admiral-zoom';
 import { capitals, fleetKey, type Hull } from './capitals';
 import { pickShip } from './admiral-pick';
 import { reserveTraffic } from './chart-layout';
@@ -19,7 +28,7 @@ import { drawProximity } from './ship-navigation';
 import { OrbitalPorts } from './ship-ports';
 import { mapHit } from './ship-rendezvous';
 import { drawSolar, solarFrame } from './ship-solar';
-import { drawRangeScope, tacticalContacts, tacticalProjection } from './ship-tactical';
+import { drawRangeScope, rings, tacticalContacts, tacticalProjection } from './ship-tactical';
 import { SOLAR_FIT, chartZoom } from './ship-zoom';
 import { commandable, rosterFor } from './vessel-roster';
 import { beltSite } from '../lib/flight/ship-belt';
@@ -314,6 +323,90 @@ it('rings the followed ship with round ranges that grow with the zoom and keep c
   // The interplanetary chart is not measured from her.
   const wide = localFrame(status, 1200, 680, 3, dial.angle, 'earth', dial.polar, scale, ship);
   expect(rangeScale(scope().ctx, wide, [])).toEqual([]);
+});
+
+it('draws each of her range rings on the Admiral chart as a zoom out brings it into view, and names it', () => {
+  const status = flagship();
+  const scale = orbitScale(status, 'earth');
+  const focus = { admiral: true, hullSize: 44, name: 'Aurora' };
+  type Room = { x: number; y: number; w: number; h: number };
+  const drawn = (km: number, width = 1200, height = 680, blocked: Room[] = [], deck = status) => {
+    const zoom = chartZoom(scale, km);
+    const frame = localFrame(deck, width, height, zoom, dial.angle, 'earth', dial.polar, scale, focus);
+    const { ctx, labels } = scope(width, height);
+    let strokes = 0;
+    ctx.stroke = () => void strokes++;
+    const boxes = orbitalRanges(ctx, frame, deck, blocked);
+    return { frame, ctx, boxes, names: [...labels.keys()], strokes: () => strokes };
+  };
+  const named = (short: string) =>
+    short + ' ' + rings.find((ring) => ring.short === short)!.km.toLocaleString('en-US') + ' km';
+  const touching = (a: Room, b: Room) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
+  // The flight scene ends at the theater. Just past it none of them reaches the chart yet.
+  expect(drawn(1.5 * ADMIRAL_THEATER).names).toEqual([]);
+  for (const [width, height] of [
+    [1200, 680],
+    [390, 422],
+  ])
+    for (const [km, shorts] of [
+      [scale.stations / 9, ['PD']],
+      [scale.stations / 3, ['PD']],
+      [60_000, ['Railguns', 'Passive']],
+      [scale.system, ['Missiles']],
+      [3_000_000, ['Pulse']],
+    ] as const) {
+      const { frame, ctx, boxes, names } = drawn(km, width, height);
+      const at = `${Math.round(km)} km on ${width} × ${height}`;
+      expect(names, at).toEqual(expect.arrayContaining(shorts.map(named)));
+      // No other name is written, and each has its own room.
+      expect(names.every((name) => rings.some((ring) => name === named(ring.short)))).toBe(true);
+      expect(boxes.length).toBe(names.length);
+      const { centre } = frame.view;
+      for (const box of boxes) {
+        // On the part of the chart that is clear to read, and off every hull.
+        expect(Math.abs(box.x - centre.x) + box.w / 2, at).toBeLessThan(width / 2);
+        expect(Math.abs(box.y - centre.y) + box.h / 2, at).toBeLessThan(height / 2);
+        for (const p of frame.fleet) expect(touching(box, { x: p.x, y: p.y, w: p.size, h: p.size }), at).toBe(false);
+      }
+      // The round ranges write their figures round the names.
+      for (const figure of rangeScale(ctx, frame, boxes))
+        for (const box of boxes) expect(touching(figure, box), at).toBe(false);
+    }
+  // A name gives way to whatever already holds its place, and the ring is still drawn.
+  const open = drawn(scale.stations / 3);
+  const held = drawn(scale.stations / 3, 1200, 680, [{ ...open.boxes[0], w: 90, h: 30 }]);
+  expect(held.boxes.some((box) => box.x === open.boxes[0].x && box.y === open.boxes[0].y)).toBe(false);
+  expect(held.strokes()).toBe(open.strokes());
+  // In free flight the chart is fitted small about her world, and the view reaches
+  // far past its rim. A ring is drawn wherever it is on the view, and no further.
+  const host = status.orbitFor('earth').position;
+  const out = subtract(status.state.position, host);
+  const position = host.map((v, i) => v + (out[i] * 160_000) / norm(out));
+  const away = { ...status, state: { ...status.state, position } } as typeof status;
+  for (const [km, shorts, rounds] of [
+    [1100, ['PD'], 1],
+    [20_000, ['Railguns', 'Passive'], 3],
+    // By now the point defense ring is a few pixels across, and is left out.
+    [250_000, ['Railguns', 'Passive', 'Missiles'], 3],
+  ] as const) {
+    const flight = drawn(km, 1200, 680, [], away);
+    // The rim is a small part of the view, and each of these rings lies beyond it.
+    expect(flight.frame.radius).toBeLessThan(680 / 2 - 60);
+    expect(rings.find((ring) => ring.short === shorts.at(-1))!.km).toBeGreaterThan(1.6 * km);
+    expect(flight.names, `${km} km in flight`).toEqual(expect.arrayContaining(shorts.map(named)));
+    expect(flight.strokes(), `${km} km in flight`).toBe(rounds);
+  }
+});
+
+it('draws her range rings with the navigation ink until the layers are chosen by hand', () => {
+  // On the Orbit chart the tactical ink is off by default. The rings still show.
+  expect(rangeInk(0, 1, false)).toBe(1);
+  // They fade with whichever ink is stronger while the view crosses from the fleet.
+  expect(rangeInk(0.4, 0.7, false)).toBe(0.7);
+  expect(rangeInk(1, 0, false)).toBe(1);
+  // Once either switch is set by hand, they follow the tactical switch alone.
+  expect(rangeInk(0, 1, true)).toBe(0);
+  expect(rangeInk(1, 1, true)).toBe(1);
 });
 
 it('reads range and bearing from the followed ship to a hull, a station or a point of open space', () => {
