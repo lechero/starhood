@@ -100,7 +100,15 @@ it('leaves the magnified flagship visible and pickable without drawing a second 
   const magnified = ink();
   const hits = drawContacts(magnified.ctx, battle, { ...view, flagshipPixels: 60 });
   expect(magnified.calls.rotate ?? 0).toBe(page.calls.rotate - 1);
-  expect(hits).toContainEqual(expect.objectContaining({ id: 'battle/' + game.flag.id, w: 60, h: 60 }));
+  const flag = hits.find((hit) => hit.id === 'battle/' + game.flag.id && hit.h === 60)!;
+  expect(flag.w).toBe(60);
+  const labels = hits.filter((hit) => hit.h === 20);
+  expect(labels.some((hit) => hit.id === flag.id)).toBe(true);
+  for (const label of labels) {
+    const dx = Math.abs(label.x - flag.x) - label.w / 2;
+    const dy = Math.abs(label.y - flag.y) - label.h / 2;
+    expect(Math.max(dx, dy)).toBeGreaterThanOrEqual(30);
+  }
 });
 
 it('keeps every contact pickable at its plotted position whichever track layers are drawn', () => {

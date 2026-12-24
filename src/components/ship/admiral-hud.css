@@ -428,7 +428,23 @@
   top:calc(var(--am-top) + 10px);max-height:calc(100% - var(--am-top) - var(--shelf) - 12px);
 }
 
-/* Narrow displays keep all five tools within reach. Move instrument sheets
+.am-dock .am-short {display:none}
+.sd[data-hud] .am-battle {
+  position:absolute;z-index:3;left:var(--edge-x);bottom:var(--shelf);
+  display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px;
+  border:1px solid #ee9e833f;border-radius:13px;
+  background:linear-gradient(115deg,#312331ed,#0c192bee);color:#ffb39e;
+  text-align:left;font:600 13px/1.2 var(--font-sans);
+}
+.am-battle small {display:block;color:#dbbfbf;font:500 10px/1.25 var(--font-mono)}
+.sd[data-hud] .am-battle[data-active] {border-color:#ff97757a;background:#3a232df7}
+@media (max-width:375px), (min-width:500px) and (max-width:605px) and (max-height:600px) {
+  .sd[data-hud] .am-dock .am-long {display:none}
+  .sd[data-hud] .am-dock .am-short {display:inline}
+  .sd[data-hud] .am-dock button[data-tool=operations]:not([hidden]) {flex:1}
+}
+
+/* Narrow displays keep all tools within reach. Move instrument sheets
    down to meet the dock, leaving the upper part of the chart interactive. */
 @media(max-width:950px),(max-height:600px) {
   .sd[data-hud] {
@@ -459,7 +475,9 @@
     padding:2px;bottom:max(8px,var(--shelf) + 52px - var(--frame-clearance,0px));
   }
   .sd[data-hud][data-vessel] .sd-window .sn-legend {right:calc(var(--edge-x) + 54px)}
-  .sd[data-hud][data-orders] .ad-orders {max-height:calc(100% - var(--am-top) - var(--shelf) - 66px)}
+  .sd[data-hud][data-orders] .ad-orders button {min-height:44px}
+  .sd[data-hud][data-orders] .ad-orders .ao-follow {flex-basis:44px}
+  .sd[data-hud][data-orders] .ad-orders:has(.ao-prompt) :is(.ao-actions,.ao-warning) {bottom:44px}
   .sd[data-hud] .sd-menu {top:var(--edge-y);width:42px;height:42px}
   .sd[data-hud] .sd-menu svg {width:25px;height:25px}
   .sd[data-hud] .vc-id {padding-left:50px}
@@ -488,7 +506,6 @@
       width:min(430px,100% - 2 * var(--edge-x));max-height:46dvh;
       background:var(--glass);border-radius:16px;
     }
-    .sd[data-hud][data-orders] .ad-orders button {min-height:40px}
     .sd[data-hud][data-orders] .ao-groups {display:flex}
     .sd[data-hud][data-orders]:has(.ad-orders[data-open]) .am-zoom {display:none}
     .sd[data-hud][data-orders]:not([data-sheet],[data-overhead],[data-focus]):has(.ad-orders[data-open]) .sd-window {

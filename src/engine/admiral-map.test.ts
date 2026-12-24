@@ -20,6 +20,23 @@ it('fits the live battle to the screen orientation without moving the selected c
   expect(map.fit(layer, ship, 0, 1200, 480)).toBe(4);
 });
 
+it('fits a tilted engagement across a short phone screen without cropping ships above the plane', () => {
+  const game = new VesselBattle();
+  const layer = { game, focus: game.flag };
+  const map = new AdmiralMap(vi.fn(), vi.fn());
+  const ship = new Quaternion();
+  const other = game.targets[0];
+  game.units = [game.flag, other];
+  game.flag.position = [0, 0, 0];
+  other.position = [0, 0, 9000];
+  const overhead = map.fit(layer, ship, 0, 548, 158);
+  const edgeOn = map.fit(layer, ship, 0, 548, 158, Math.PI / 2);
+  expect(edgeOn).toBeGreaterThan(overhead);
+  expect(edgeOn * 1000 * (158 - 82) / 158).toBeGreaterThanOrEqual(9000 + other.length / 2);
+  other.position = [9000, 0, 0];
+  expect(map.fit(layer, ship, 0, 548, 158, Math.PI / 2)).toBeLessThan(edgeOn);
+});
+
 it('pans by screen pixels in a rotated battle, holds a world point through motion and zoom, then rejoins the ship', () => {
   const game = new VesselBattle();
   const report = vi.fn();

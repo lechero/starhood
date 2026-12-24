@@ -84,6 +84,8 @@ export function AdmiralOrders(props: {
   local?: boolean;
   fit?: () => void;
   standDown?: () => void;
+  expanded?: boolean;
+  onExpand?: (open: boolean) => void;
 }) {
   const actions = () => props.controls;
   const patrol = () => actions().patrol();
@@ -119,20 +121,24 @@ export function AdmiralOrders(props: {
   const canRecall = () => selected().some((u) => u.deck && !u.returning);
   const coasting = () => selected().some((unit) => unit.drift !== undefined);
   const moving = () => selected().some((unit) => unit.eta);
-  const open = () => toggle() ?? (patrol() || !compact());
+  const open = () => props.expanded ?? toggle() ?? (patrol() || !compact());
+  function expand(value: boolean) {
+    if (props.expanded === undefined) setToggle(value);
+    else props.onExpand?.(value);
+  }
   function fit() {
     props.fit?.();
-    if (matchMedia('(max-width: 700px)').matches) setToggle(false);
+    if (matchMedia('(max-width: 700px)').matches) expand(false);
   }
   function arm(kind: 'Move' | 'Attack') {
     const next = actions().armed() === kind ? undefined : kind;
     if (next && patrol() && !props.local) props.fit?.();
     actions().arm(next);
-    if (next && (patrol() ? matchMedia('(max-width: 700px)').matches : compact())) setToggle(false);
+    if (next && (patrol() ? matchMedia('(max-width: 700px)').matches : compact())) expand(false);
   }
   return (
     <aside aria-label="Fleet orders" class="ad-orders" data-open={open()}>
-      <button class="ao-title" aria-expanded={open() ? 'true' : 'false'} onClick={() => setToggle(!open())}>
+      <button class="ao-title" aria-expanded={open() ? 'true' : 'false'} onClick={() => expand(!open())}>
         <Glyph name="layers" size={16} /> <strong>{patrol() ? 'Fleet orders' : 'Orders'}</strong>
         <b>{selected().length}</b>
         <Glyph name="down" size={13} />
