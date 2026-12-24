@@ -165,8 +165,9 @@ Drag to orbit and pinch to zoom. The bottom controls open one panel at a time. T
 - **Fleet** shows the ships you command. Tap the vessel name at the top left to browse the full roster.
 - **Bridge** opens Helm and the other four stations for the selected vessel.
 - **Course** on a phone opens Aurora’s flight plan. On a wide screen select the route at bottom left. Choose a destination, preview the trip or execute the course. The clock at the top can pause or resume a preview or flight with the plan closed.
+- **Manage** opens the sites, cargo jobs and stations of the world Aurora circles. See [local work](AURORA-SYSTEMS.md#local-work).
 - **View** holds the camera angles, scene layers and the Tactical and Navigation switches. Turn both switches off for a clear view of traffic around the yard.
-- **Operations** opens local fleet orders, Battle, Industry and jobs. At ship scale it also offers **Decks** and **Flight deck** for Aurora.
+- **Operations** opens local fleet orders, Battle, Manage, Industry and jobs. At ship scale it also offers **Decks** and **Flight deck** for Aurora.
 
 Click a ship, airborne fighter, shuttle or live round to follow it at your current zoom and camera angle. Double-click the model, track or entry in **Contacts** for a close-up. The list stays open after a single click so you can switch between contacts. You can also use the focus icon beside the followed name to zoom in. The selected hull stays centered as you zoom out and back, with its model enlarged for visibility at long range. If a battle contact disappears, the camera follows Aurora or a surviving contact.
 

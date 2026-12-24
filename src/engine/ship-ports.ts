@@ -1,6 +1,6 @@
 import type { Berth, DockAssignments } from '../lib/flight/ship-docking';
 import { livingSol } from '../lib/world/system';
-import { mines } from '../lib/flight/ship-belt';
+import { orbitalPort, portFamily, type Port } from '../lib/flight/ship-stations';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { norm, stationOrbitAt, stationRadius, type Course } from '../lib/flight/navigation';
@@ -11,26 +11,8 @@ import { shipMotion } from './ship-transit';
 import { berthState, departureSlot } from './ship-berth';
 import { relativeMotion } from './ship-speed';
 
-const ports: Record<string, [string, number, 'habitat' | 'relay' | 'depot' | 'mining']> = {
-  ...Object.fromEntries(mines.map((m) => [m.id, [m.name, m.color, 'mining'] as [string, number, 'mining']])),
-  mercury: ['Caloris', 0xffae54, 'relay'],
-  venus: ['Vesper', 0xffba70, 'habitat'],
-  earth: ['Meridian', 0x37bfff, 'habitat'],
-  moon: ['Selene', 0xffa43e, 'relay'],
-  mars: ['Ares', 0xf26944, 'depot'],
-  jupiter: ['Jove', 0xeb9c63, 'depot'],
-  saturn: ['Atlas', 0xfad171, 'habitat'],
-  uranus: ['Caelus', 0x49ddd7, 'relay'],
-  neptune: ['Triton', 0x719bff, 'depot'],
-};
+export { orbitalPort, type Port };
 
-export function orbitalPort(id: string, slot: number | null) {
-  const [base, color, type] = ports[id];
-  const code = slot === null ? 'Yard' : String(slot + 1).padStart(2, '0');
-  return { id, slot, name: base + ' ' + code, color, type };
-}
-
-export type Port = ReturnType<typeof orbitalPort>;
 export interface LocalStation {
   port: Port;
   dock?: Berth;
@@ -90,7 +72,7 @@ export class OrbitalPorts {
     });
     return {
       host: host.body,
-      family: ports[id][0],
+      family: portFamily(id),
       mu,
       moons: this.gravity.layout.nodes[index].children.map((i) => {
         const { body, basis } = this.gravity.layout.nodes[i];

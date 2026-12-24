@@ -5,6 +5,7 @@ import type { Orbit } from '../astro/types';
 import { random } from '../world/random';
 import { G } from './controls';
 import type { Source } from './ship-freight';
+import { gatherSeconds, siteLeg, siteOf, surveySeconds, type LocalSite } from './ship-sites';
 
 // Aurora's own industry: raw material in her bunkers, scouts that prospect
 // the belt, harvesters that bring home what a scout found, and fabricator
@@ -287,6 +288,32 @@ const sortie = v.pipe(
 export type Sortie = v.InferOutput<typeof sortie>;
 const job = v.object({ recipe, left: v.pipe(seconds, v.minValue(0)), total: v.pipe(seconds, v.minValue(1)) });
 const tier = count(maxTier);
+// A run to a site of the world she circles. It keeps no position: the craft
+// never leaves that world, and is home again within the day.
+const siteId = v.pipe(
+  v.string(),
+  v.check((id) => !!siteOf(id)),
+);
+const gathering = v.pipe(
+  v.object({
+    craft: v.picklist(craftKinds),
+    site: siteId,
+    kg: v.optional(v.pipe(kg, v.minValue(1))),
+    repeat: v.optional(v.boolean()),
+    depart: seconds,
+    leg: v.pipe(seconds, v.minValue(1)),
+    work: seconds,
+  }),
+  v.check((x) => (x.craft === 'harvester') === (x.kg !== undefined)),
+);
+export type Gathering = v.InferOutput<typeof gathering>;
+const local = v.object({
+  runs: v.pipe(v.array(gathering), v.maxLength(MAX_SORTIES)),
+  // What was out of a site, and when that was so. It renews from there.
+  taken: v.record(siteId, v.object({ kg, at: seconds })),
+  proven: v.array(siteId),
+});
+const openLocal = (): v.InferOutput<typeof local> => ({ runs: [], taken: {}, proven: [] });
 const state = v.object({
   // The voyage time everything below is settled to.
   at: seconds,
@@ -294,6 +321,8 @@ const state = v.object({
   craft: v.object({ scout: count(craftSpecs.scout.limit, 1), harvester: count(craftSpecs.harvester.limit, 1) }),
   sorties: v.pipe(v.array(sortie), v.maxLength(MAX_SORTIES)),
   surveyed: v.pipe(v.array(index), v.maxLength(fieldCount)),
+  // Work at the world she circles, which flights saved before it had none of.
+  local: v.optional(local, openLocal),
   // Ore taken or booked from a deposit, by 'field/deposit'.
   taken: v.record(v.pipe(v.string(), v.regex(/^\d{1,2}\/[0-2]$/)), kg),
   bays: v.pipe(v.array(v.nullable(job)), v.minLength(1), v.maxLength(MAX_BAYS)),
@@ -304,7 +333,7 @@ const state = v.object({
 });
 export const industrySchema = v.pipe(
   state,
-  v.check((s) => craftKinds.every((kind) => s.sorties.filter((x) => x.craft === kind).length <= s.craft[kind])),
+  v.check((s) => craftKinds.every((kind) => ready(s, kind) >= 0)),
 );
 export type Industry = v.InferOutput<typeof state>;
 /** Whether a saved state fits the belt of its own flight. */
@@ -325,6 +354,7 @@ export const openIndustry = (at = 0): Industry => ({
   craft: { scout: 1, harvester: 1 },
   sorties: [],
   surveyed: [],
+  local: openLocal(),
   taken: {},
   bays: [null, null],
   queue: [],
@@ -337,12 +367,14 @@ export const openIndustry = (at = 0): Industry => ({
 export const capacity = (s: Industry) => BUNKERS + BUNKER_TIER * s.tiers.bunkers;
 export const stored = (s: Industry) => materialIds.reduce((n, id) => n + s.stores[id], 0);
 /** Ore on its way home that the bunkers already keep room for. */
-export const inbound = (s: Industry) => s.sorties.reduce((n, x) => n + (x.kg ?? 0), 0);
+export const inbound = (s: Industry) => [...s.sorties, ...s.local.runs].reduce((n, x) => n + (x.kg ?? 0), 0);
 export const room = (s: Industry) => capacity(s) - stored(s) - inbound(s);
 export const lift = (s: Industry) => LIFT + LIFT_TIER * s.tiers.frames;
 export const driveOf = (s: Industry, craft: Craft) => craftSpecs[craft].drive + s.tiers.drives;
 export const pace = (s: Industry) => 1 + 0.25 * s.tiers.tooling;
-export const ready = (s: Industry, craft: Craft) => s.craft[craft] - s.sorties.filter((x) => x.craft === craft).length;
+export function ready(s: Industry, craft: Craft) {
+  return s.craft[craft] - [...s.sorties, ...s.local.runs].filter((x) => x.craft === craft).length;
+}
 /** What Aurora carries into a fight: the rounds on her ready racks, never
  * more than the magazines hold, and how far her sensors reach. */
 export const battleKit = (s: Industry) => ({
@@ -400,10 +432,16 @@ export function orderIssue(s: Industry, id: RecipeId): string | undefined {
   if (lack) return 'Short of ' + materials[lack[0]].name.toLowerCase();
 }
 
+const noCraft = (s: Industry, craft: Craft) =>
+  ready(s, craft) > 0
+    ? undefined
+    : s.craft[craft] === 1
+      ? craftSpecs[craft].name + ' is away'
+      : 'All ' + craft + 's are away';
 /** Why a craft cannot be sent to a field now. */
 export function launchIssue(s: Industry, field: Field, craft: Craft, deposit?: number): string | undefined {
-  if (ready(s, craft) < 1)
-    return s.craft[craft] === 1 ? craftSpecs[craft].name + ' is away' : 'All ' + craft + 's are away';
+  const away = noCraft(s, craft);
+  if (away) return away;
   if (s.sorties.length >= MAX_SORTIES) return 'Too many craft away';
   const known = s.surveyed.includes(field.index);
   if (craft === 'scout') {
@@ -470,6 +508,89 @@ export function setRepeat(s: Industry, sortie: number, repeat: boolean): Industr
   return { ...s, sorties: s.sorties.map((x, i) => (i === sortie ? { ...x, repeat: repeat || undefined } : x)) };
 }
 
+// ── Local sites ─────────────────────────────────────────────────────────
+/** What a site will give now: its reserve, less what is out of it, plus what
+ * has renewed since. */
+export function siteLeft(s: Industry, site: LocalSite, elapsed: number) {
+  const out = s.local.taken[site.id];
+  if (!out) return site.reserve;
+  const renewed = (site.renew * Math.max(0, elapsed - out.at)) / DAY;
+  return Math.floor(Math.min(site.reserve, site.reserve - out.kg + renewed));
+}
+export const siteProven = (s: Industry, site: LocalSite) => !site.hidden || s.local.proven.includes(site.id);
+export const siteHaul = (s: Industry, site: LocalSite, elapsed: number) =>
+  Math.min(siteLeft(s, site, elapsed), Math.round(lift(s) * site.grade));
+export function quoteGathering(s: Industry, site: LocalSite, craft: Craft) {
+  // Short hops on thrusters. A harder drive helps, by less than it does on the way to the belt.
+  const leg = Math.round(siteLeg[site.reach] * Math.sqrt(craftSpecs[craft].drive / driveOf(s, craft)));
+  const work = craft === 'scout' ? surveySeconds : gatherSeconds;
+  return { leg, work, total: 2 * leg + work };
+}
+/** Why a craft cannot be sent to a site of this world now. */
+export function gatherIssue(s: Industry, site: LocalSite, craft: Craft, elapsed: number): string | undefined {
+  const away = noCraft(s, craft);
+  if (away) return away;
+  if (craft === 'scout') {
+    if (siteProven(s, site)) return 'Already proven';
+    return s.local.runs.some((x) => x.craft === 'scout' && x.site === site.id) ? 'A scout is on its way' : undefined;
+  }
+  if (!siteProven(s, site)) return 'Scout this site first';
+  const load = siteHaul(s, site, elapsed);
+  if (!load) return 'Worked out for now';
+  if (room(s) < load) return 'Bunkers full';
+}
+function take(s: Industry, site: LocalSite, load: number, at: number): Industry['local']['taken'] {
+  return { ...s.local.taken, [site.id]: { kg: site.reserve - siteLeft(s, site, at) + load, at } };
+}
+export type GatherOrder = { craft: Craft; site: string; repeat?: boolean };
+/** Send a harvester to a local site, or a scout to prove one. */
+export function gather(s: Industry, order: GatherOrder, elapsed: number): Industry {
+  const site = siteOf(order.site);
+  if (!site || gatherIssue(s, site, order.craft, elapsed)) return s;
+  const { leg, work } = quoteGathering(s, site, order.craft);
+  const run: Gathering = { craft: order.craft, site: site.id, depart: elapsed, leg, work };
+  const log = note(s, elapsed, craftSpecs[order.craft].name + ' away to ' + site.name);
+  if (order.craft === 'scout') return { ...s, local: { ...s.local, runs: [...s.local.runs, run] }, log };
+  const load = siteHaul(s, site, elapsed);
+  return {
+    ...s,
+    local: {
+      ...s.local,
+      runs: [...s.local.runs, { ...run, kg: load, repeat: order.repeat || undefined }],
+      taken: take(s, site, load, elapsed),
+    },
+    log,
+  };
+}
+export function setGatherRepeat(s: Industry, index: number, repeat: boolean): Industry {
+  const run = s.local.runs[index];
+  if (run?.craft !== 'harvester' || !!run.repeat === repeat) return s;
+  const runs = s.local.runs.map((x, i) => (i === index ? { ...x, repeat: repeat || undefined } : x));
+  return { ...s, local: { ...s.local, runs } };
+}
+/** She is leaving the world. Craft finish the run they are on and follow. */
+export function standDown(s: Industry, staying?: string): Industry {
+  const leaving = (x: Gathering) => !!x.repeat && siteOf(x.site)!.world !== staying;
+  if (!s.local.runs.some(leaving)) return s;
+  const runs = s.local.runs.map((x) => (leaving(x) ? { ...x, repeat: undefined } : x));
+  return { ...s, local: { ...s.local, runs } };
+}
+/** How far along a local run is: the leg it is on, and how far along that. */
+export function gatherFix(x: Gathering, elapsed: number) {
+  const t = Math.max(0, elapsed - x.depart);
+  const total = 2 * x.leg + x.work;
+  const home = Math.max(0, total - t);
+  if (t < x.leg) return { phase: 'outbound' as const, u: t / x.leg, next: x.leg - t, home, total };
+  if (t < x.leg + x.work) return { phase: 'working' as const, u: 1, next: x.leg + x.work - t, home, total };
+  return { phase: 'inbound' as const, u: home / x.leg, next: home, home, total };
+}
+/** Take material aboard from alongside, or hand it over. */
+export function shift(s: Industry, material: Material, amount: number): Industry {
+  if (!amount || !Number.isSafeInteger(amount) || s.stores[material] + amount < 0) return s;
+  if (amount > 0 && room(s) < amount) return s;
+  return { ...s, stores: { ...s.stores, [material]: s.stores[material] + amount } };
+}
+
 /** Pay for a job and put it in the queue. A free bay takes it at once. */
 export function order(s: Industry, id: RecipeId): Industry {
   if (orderIssue(s, id)) return s;
@@ -486,8 +607,7 @@ export function cancel(s: Industry, queued: number): Industry {
 }
 /** Move her own rigs' ore from the cargo hold into the bunkers. */
 export function stock(s: Industry, material: Material, amount: number): Industry {
-  if (amount <= 0 || !Number.isSafeInteger(amount) || room(s) < amount) return s;
-  return { ...s, stores: { ...s.stores, [material]: s.stores[material] + amount } };
+  return amount > 0 ? shift(s, material, amount) : s;
 }
 /** A round fired in battle leaves the magazine. */
 export function expend(s: Industry, round: Round): Industry {
@@ -559,6 +679,37 @@ function fabricate(s: Industry, from: number, span: number): Industry {
   return state;
 }
 
+// A run to a local site is over. A standing order sends her straight back.
+function landLocal(s: Industry, index: number, home: number): Industry {
+  const x = s.local.runs[index];
+  const site = siteOf(x.site)!;
+  const runs = s.local.runs.filter((_, i) => i !== index);
+  if (x.craft === 'scout')
+    return { ...s, local: { ...s.local, runs }, log: note(s, home, 'Scout back aboard from ' + site.name) };
+  const material = materials[site.material].name.toLowerCase();
+  const landed: Industry = {
+    ...s,
+    local: { ...s.local, runs },
+    stores: { ...s.stores, [site.material]: s.stores[site.material] + x.kg! },
+    log: note(s, home, x.kg + ' kg ' + material + ' aboard from ' + site.name),
+  };
+  if (!x.repeat) return landed;
+  const load = siteHaul(landed, site, home);
+  // A thin site is left to renew rather than flown for scraps.
+  if (load < Math.min(x.kg!, 40) || room(landed) < load) {
+    const why = room(landed) < load ? 'bunkers full' : site.name + ' worked out for now';
+    return { ...landed, log: note(landed, home, 'Harvester standing down · ' + why) };
+  }
+  return {
+    ...landed,
+    local: {
+      ...landed.local,
+      runs: [...runs, { ...x, depart: home, kg: load }],
+      taken: take(landed, site, load, home),
+    },
+  };
+}
+
 // Bring home every craft that is due, in the order they land.
 function recover(s: Industry, fields: Field[], elapsed: number): Industry {
   let state = s;
@@ -580,10 +731,33 @@ function recover(s: Industry, fields: Field[], elapsed: number): Industry {
       };
       continue;
     }
-    const due = state.sorties
-      .map((x, i) => ({ x, i, home: x.depart + 2 * x.leg + x.work }))
-      .filter((r) => r.home <= elapsed)
-      .sort((a, b) => a.home - b.home)[0];
+    const proven = state.local.runs.find(
+      (x) => x.craft === 'scout' && elapsed >= x.depart + x.leg + x.work && !state.local.proven.includes(x.site),
+    );
+    if (proven) {
+      const site = siteOf(proven.site)!;
+      state = {
+        ...state,
+        local: { ...state.local, proven: [...state.local.proven, site.id] },
+        log: note(
+          state,
+          proven.depart + proven.leg + proven.work,
+          site.name + ' proven · ' + materials[site.material].name.toLowerCase(),
+        ),
+      };
+      continue;
+    }
+    const landing = <T extends { depart: number; leg: number; work: number }>(runs: readonly T[]) =>
+      runs
+        .map((x, i) => ({ x, i, home: x.depart + 2 * x.leg + x.work }))
+        .filter((r) => r.home <= elapsed)
+        .sort((a, b) => a.home - b.home)[0];
+    const due = landing(state.sorties);
+    const near = landing(state.local.runs);
+    if (near && (!due || near.home <= due.home)) {
+      state = landLocal(state, near.i, near.home);
+      continue;
+    }
     if (!due) break;
     const { x, i, home } = due;
     const sorties = state.sorties.filter((_, n) => n !== i);

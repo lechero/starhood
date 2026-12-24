@@ -28,6 +28,7 @@ import type { stationView } from '~/engine/station-view';
 import { orderedPosition } from '~/engine/vessel-orders';
 import { type Hub, localHub, manifest, rescued, cycleAt, incident } from '~/lib/flight/ship-traffic';
 import type { Exchange } from '~/lib/flight/ship-economy';
+import { holdingAt } from '~/lib/flight/ship-holdings';
 import type { Offer } from '~/lib/flight/ship-jobs';
 import { suppliers } from '~/lib/flight/ship-freight';
 
@@ -37,6 +38,8 @@ const lineup = [...craft, { name: 'Petrel', span: lengthM.petrel }]
 
 export function StationInspector(props: {
   jobs: (port: Port) => void;
+  // Shares and upgrades of a station within reach.
+  shares?: (port: Port) => void;
   exchange: Exchange;
   mission?: Offer;
   incoming: (hub: Hub) => void;
@@ -208,6 +211,11 @@ export function StationInspector(props: {
     if (rescued(props.exchange, h.port)) return 'All clear · Station jobs';
     return 'SOS · ' + incident(h.port, cycleAt(props.exchange)).title;
   });
+  const ownership = () => {
+    if ('hull' in props.port) return '';
+    const { share } = holdingAt(props.exchange.holdings, facilityKey(props.port));
+    return share ? share + '% yours · Upgrades' : 'Buy a share';
+  };
   const outer = () => (slot() ?? 0) >= 8;
   const body = () => props.status.bodies.find((site) => site.body.id === host())!.body;
   const altitude = () => {
@@ -537,6 +545,16 @@ export function StationInspector(props: {
             >
               <Glyph name={signal() ? 'signal' : 'jobs'} /> {signal() ?? 'Station job board'} <Glyph name="right" />
             </button>
+            <Show when={props.shares}>
+              <button
+                class="jb-link"
+                onClick={() => {
+                  if (!('hull' in props.port)) props.shares?.(props.port);
+                }}
+              >
+                <Glyph name="station" /> {ownership()} <Glyph name="right" />
+              </button>
+            </Show>
             <Show when={shipment()}>
               {(cargo) => (
                 <button class="jb-link" onClick={() => props.incoming(cargo().hub)}>

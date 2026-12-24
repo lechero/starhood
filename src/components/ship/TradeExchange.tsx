@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { stopName, stopSite, routePose } from '~/engine/outposts/route';
+import { stopName, stopSite, routePose, whereabouts } from '~/engine/outposts/route';
 import { mines } from '~/lib/flight/ship-belt';
 import { callSign, petrels, type Fleet, type Petrel } from '~/lib/flight/ship-dispatch';
 import {
@@ -9,6 +9,7 @@ import {
   sources,
   podKg,
   capacity,
+  idle,
   type Market,
   type Source,
   type TradeRoute,
@@ -89,7 +90,7 @@ function Send(props: Orders & { source: Source; port: Market; remaining: number 
         <For each={petrels}>
           {(id) => {
             const ship = () => props.fleet.shuttles[id];
-            const ready = () => !ship().job && !ship().cargo && ship().at === 'aurora';
+            const ready = () => idle(ship());
             return (
               <button
                 class="ex-primary"
@@ -620,7 +621,7 @@ export function TradeExchange(props: Desk) {
               <button onClick={() => props.watch(id)}>
                 {callSign(id)}
                 <span>
-                  {ship().job?.paused ? 'Paused' : ship().job ? routePose(ship(), id).phase : stopName(ship().at)}
+                  {ship().job?.paused ? 'Paused' : ship().job ? routePose(ship(), id).phase : whereabouts(ship())}
                 </span>
                 <Glyph name="right" size={14} />
               </button>

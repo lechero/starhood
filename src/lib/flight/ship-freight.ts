@@ -83,6 +83,8 @@ const state = v.object({
   at: stop,
   route: v.optional(routeSchema),
   recall: v.optional(v.boolean()),
+  // Out on a local cargo job, which the job itself keeps the time of.
+  haul: v.optional(v.boolean()),
   cargo: v.nullable(cargo),
   earned: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
   receipt: v.nullable(
@@ -111,8 +113,10 @@ export function awaitingClearance(f: Freight) {
   const job = f.job;
   return !!job?.manual && job.order.kind === 'fly' && job.time === clearanceTime && job.paused;
 }
-export const onDeck = (f: Freight) => f.at === 'aurora' && f.job?.order.kind !== 'fly';
-export const away = (f: Freight) => f.at !== 'aurora' || !!f.job;
+export const onDeck = (f: Freight) => f.at === 'aurora' && !f.haul && f.job?.order.kind !== 'fly';
+export const away = (f: Freight) => f.at !== 'aurora' || !!f.job || !!f.haul;
+/** Aboard, empty and without orders. */
+export const idle = (f: Freight) => !away(f) && !f.cargo;
 
 export function quote(lot: Cargo, port: Market, lockedBid?: number) {
   const product = suppliers[lot.source],
@@ -147,6 +151,7 @@ export const freightSchema = v.pipe(
   v.check(
     (f) =>
       (!f.cargo?.own || !!claimFor(f.cargo.source)) &&
+      (!f.haul || (f.at === 'aurora' && !f.job && !f.cargo)) &&
       (!(f.route || f.recall) || (!!f.job && !(f.route && f.recall))) &&
       (!f.job ||
         ((!f.job.bid || (f.job.order.kind === 'sell' && !!f.cargo && f.job.bid > suppliers[f.cargo.source].cost)) &&
@@ -167,7 +172,7 @@ export function canTransfer(o: Transfer, hold: Manifest) {
 }
 export function orderFreight(f: Freight, o: Order, mining: Mining, elapsed: number, hold?: Manifest): Freight {
   if (isTransfer(o) && (!hold || !canTransfer(o, hold))) return f;
-  if (f.job || !allowed(f, o)) return f;
+  if (f.job || f.haul || !allowed(f, o)) return f;
   if (o.kind === 'load' && o.own && isSource(f.at) && availablePods(mining, f.at, elapsed) < o.pods) return f;
   return { ...f, job: { order: { ...o }, time: 0, paused: false } };
 }

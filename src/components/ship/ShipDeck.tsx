@@ -8,7 +8,8 @@ import { localField } from '~/engine/battle-field';
 import { ADMIRAL_FORMATION, chartCloseup } from '~/engine/admiral-zoom';
 import { AdmiralDock, type AdmiralSheet } from './AdmiralDock';
 import { AdmiralRuler } from './AdmiralRuler';
-import { away, onDeck, podKg, durationOf, type TradeRoute } from '~/lib/flight/ship-freight';
+import { away, onDeck, podKg, durationOf, type Freight, type TradeRoute } from '~/lib/flight/ship-freight';
+import type { HaulOrder } from '~/lib/flight/ship-hauls';
 import {
   callSign,
   emptyFleet,
@@ -23,13 +24,17 @@ import { account, shieldRate, signContract, type Contract } from '~/lib/flight/s
 import { purchase, type Asset, type Purchase } from '~/lib/flight/ship-upgrades';
 import { TradeExchange } from './TradeExchange';
 import { IndustryBoard, type IndustryTab } from './IndustryBoard';
+import { ManageBoard, type ManageStart } from './ManageBoard';
 import {
   battleKit,
+  beltFields,
   fieldOf,
+  fieldPosition,
   holdOre,
   prospectPicture,
   ready,
   stored,
+  type GatherOrder,
   type LaunchOrder,
   type RecipeId,
 } from '~/lib/flight/ship-industry';
@@ -646,7 +651,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const assigned = () => traffic().shuttles.some((f) => away(f) || f.cargo);
   const firstActive = (): Petrel => {
     const [a, b] = traffic().shuttles;
-    return away(a) ? 0 : away(b) ? 1 : a.cargo ? 0 : b.cargo ? 1 : selected();
+    const trading = (f: Freight) => away(f) && !f.haul;
+    return trading(a) ? 0 : trading(b) ? 1 : a.cargo ? 0 : b.cargo ? 1 : away(a) ? 0 : away(b) ? 1 : selected();
   };
   function withCargo(fleet: ReturnType<typeof initialFlights>) {
     const [a, b] = traffic().shuttles;
@@ -654,7 +660,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       ? { ...fleet, petrelAway: !onDeck(a), secondAway: !onDeck(b), pods: a.cargo?.pods, secondPods: b.cargo?.pods }
       : fleet;
   }
+  // Every Petrel that is out is on a local cargo job, which has no flight to
+  // watch. The Manage board keeps them.
+  const hauling = () => {
+    const out = traffic().shuttles.filter(away);
+    return out.length > 0 && out.every((f) => f.haul);
+  };
   function openShuttle() {
+    if (hauling() && props.admiral) return openManage({ tab: 'Cargo jobs' });
     selectPetrel(firstActive());
     watchShuttle(false, firstActive());
   }
@@ -770,6 +783,26 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setMineOpen(false);
     setIndustryOpen({ tab, field });
   }
+  // Sites, local cargo jobs and stations of the world she circles.
+  const [manageOpen, setManageOpen] = createSignal<ManageStart>();
+  function openManage(start: ManageStart = {}) {
+    setPanel(false);
+    setMineOpen(false);
+    setSheet(undefined);
+    setManageOpen(start);
+    wake();
+  }
+  // Under way there is no orbit to work from, but a belt field may be close.
+  const nearField = createMemo(() => {
+    const voyage = snapshot()?.voyage;
+    if (!props.admiral || !voyage) return false;
+    const [x, y, z] = voyage.position;
+    return beltFields(voyage.epoch).some((field) => {
+      const [a, b, c] = fieldPosition(field, voyage.epoch, voyage.elapsed);
+      return Math.hypot(a - x, b - y, c - z) < AU_KM / 4;
+    });
+  });
+  const localWork = () => s().industry.local.runs.length + traffic().haulage.runs.length;
   function industryOrder(run: () => boolean) {
     settle();
     if (!run()) return false;
@@ -780,6 +813,24 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   function launchCraft(order: LaunchOrder) {
     if (check(grid(), ['cargo'])) return false;
     return industryOrder(() => session.prospect(order));
+  }
+  function collect(order: GatherOrder) {
+    if (check(grid(), ['cargo'])) return false;
+    return industryOrder(() => session.collect(order));
+  }
+  // Orders that go through the account. The shift is settled first, so that
+  // a price or a posting is never older than the one on the board.
+  function estateOrder(run: (now: number) => boolean) {
+    const now = Date.now();
+    session.syncMarkets(now);
+    const ok = industryOrder(() => run(now));
+    if (ok) store.write(session, atMs);
+    else setTraffic(session.fleet);
+    return ok;
+  }
+  function sendCargo(order: HaulOrder) {
+    if (shuttleHold() && order.crew.some((id) => id.startsWith('petrel/'))) return false;
+    return estateOrder((now) => session.sendCargo(order, now));
   }
   function orderJob(id: RecipeId) {
     if (check(grid(), ['fab'])) return false;
@@ -845,6 +896,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   const shuttle = (): ShuttleControls => ({
     jobs: showSiteJobs,
+    cargo: props.admiral
+      ? () => {
+          if (outpost()) visit();
+          openManage({ tab: 'Cargo jobs' });
+        }
+      : undefined,
     mission: mission() ? jobLabel() : undefined,
     fleet: traffic(),
     id: selected(),
@@ -2044,6 +2101,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setOpen(false);
     setPreview(false);
     setIndustryOpen(undefined);
+    setManageOpen(undefined);
     camera('ship');
     view?.resetFlight();
     publish();
@@ -2189,6 +2247,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         jobsAt() ||
         exchangeOpen() ||
         industryOpen() ||
+        manageOpen() ||
         systemsOpen() ||
         resetDialog?.open ||
         mineOpen() ||
@@ -2548,6 +2607,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           state: cr(account(traffic(), session.mining).balance),
           run: () => openTrade(),
         },
+        ...some(props.admiral || undefined, {
+          name: 'Manage',
+          glyph: 'station',
+          state: localWork() ? localWork() + ' under way' : 'Sites, cargo, stations',
+          run: () => openManage(),
+        }),
         {
           name: 'Material stores',
           glyph: 'cube',
@@ -2777,6 +2842,19 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <Show when={encounter.inBattle() && !engaged()}>
             <em data-live={encounter.running()}>{encounter.status()}</em>
           </Show>
+        </button>
+      </Show>
+      <Show when={props.admiral}>
+        <button
+          class="sd-manage"
+          aria-label="Manage"
+          aria-haspopup="dialog"
+          title="Manage · local resources, cargo jobs and stations"
+          data-active={localWork() > 0}
+          onClick={() => openManage()}
+        >
+          <Glyph name="station" size={16} />
+          <span>Manage</span>
         </button>
       </Show>
       <button
@@ -3010,6 +3088,44 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           />
         )}
       </Show>
+      <Show when={manageOpen()}>
+        {(request) => (
+          <ManageBoard
+            status={s()}
+            fleet={traffic()}
+            mining={session.mining}
+            start={request()}
+            launchHold={check(grid(), ['cargo'])?.reason}
+            shuttleHold={shuttleHold()}
+            collect={collect}
+            keep={(run, on) => industryOrder(() => session.keepCollecting(run, on))}
+            haul={sendCargo}
+            drop={(id) => estateOrder(() => session.dropCargo(id))}
+            trade={(station, points) => estateOrder(() => session.tradeShare(station, points))}
+            build={(station, part) => estateOrder(() => session.buildStation(station, part))}
+            load={(station) => estateOrder(() => session.loadStation(station))}
+            send={(id, route) => sendShuttle(route, id)}
+            rig={() => {
+              setManageOpen(undefined);
+              setMineOpen(true);
+            }}
+            jobs={() => {
+              setManageOpen(undefined);
+              showJobs();
+            }}
+            industry={(tab, field) => {
+              setManageOpen(undefined);
+              openIndustry(tab, field);
+            }}
+            setRate={setRate}
+            toggleClock={toggleOrbit}
+            close={() => {
+              setManageOpen(undefined);
+              wake();
+            }}
+          />
+        )}
+      </Show>
       <Show when={exchangeOpen()}>
         {(request) => (
           <TradeExchange
@@ -3154,6 +3270,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         <StationInspector
           visit={visit}
           jobs={showJobs}
+          shares={
+            props.admiral && facility() && !('hull' in facility()!) && facility()!.id === s().here
+              ? (port) => {
+                  inspect();
+                  openManage({ tab: 'Stations', station: facilityKey(port) });
+                }
+              : undefined
+          }
           exchange={traffic().exchange}
           mission={mission()}
           incoming={incoming}
@@ -3486,6 +3610,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <Show when={hasDock() && !focused()}>
             <AdmiralDock
               transit={canTransit() && !docked() ? enterTransit : undefined}
+              manage={s().here || nearField() ? () => openManage() : undefined}
+              working={localWork() > 0}
               sheet={sheet()}
               change={changeSheet}
               observing={!!observer()}
@@ -4942,8 +5068,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <h2 id="sd-reset-title">Reset Aurora’s flight?</h2>
           <p id="sd-reset-description">
             This replaces your saved course, position, fuel, systems, mining progress, cargo, credits, missions,
-            contracts, upgrades, bunkers, fabricator work, surveys and fleet orders in this browser. Aurora will start in Earth orbit with a full tank and
-            a new course plotted to the Moon. This can’t be undone.
+            contracts, upgrades, bunkers, fabricator work, surveys, stations, cargo jobs and fleet orders in this
+            browser. Aurora will start in Earth orbit with a full tank and a new course plotted to the Moon. This can’t
+            be undone.
           </p>
           <div>
             <button class="sd-secondary" onClick={() => resetDialog.close()}>

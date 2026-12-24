@@ -82,7 +82,7 @@ export function stretch(seconds: number) {
   if (s < 2 * DAY) return Number((s / 3600).toFixed(s < 36000 ? 1 : 0)) + ' h';
   return Number((s / DAY).toFixed(s < 20 * DAY ? 1 : 0)) + ' d';
 }
-const statusNames: Record<FieldStatus, string> = {
+export const statusNames: Record<FieldStatus, string> = {
   unknown: 'Not surveyed',
   scouting: 'Scout on its way',
   barren: 'Barren',
@@ -97,10 +97,10 @@ const worlds = ['earth', 'mars', 'ceres', 'vesta', 'pallas', 'psyche']
   .map((id) => livingSol.bodies.find((body) => body.id === id))
   .filter((body) => !!body?.orbit);
 
-function Swatch(props: { material: Material }) {
+export function Swatch(props: { material: Material }) {
   return <i class="ib-dot" aria-hidden="true" style={{ background: materials[props.material].color }} />;
 }
-function Meter(props: { value: number; of: number; tone?: string; booked?: number }) {
+export function Meter(props: { value: number; of: number; tone?: string; booked?: number }) {
   const share = (n: number) => Math.max(0, Math.min(100, (100 * n) / Math.max(1, props.of))) + '%';
   return (
     <div class="ib-meter" aria-hidden="true">
