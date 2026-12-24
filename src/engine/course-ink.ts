@@ -3,7 +3,8 @@ import { formatDistance } from '../lib/astro/format';
 import { canPlotContact, type MapHit } from './ship-rendezvous';
 import { labelSlots } from './label-slots';
 import type { DeckStatus } from './ship-ports';
-import { orbitArc, transferMilestones } from './ship-transfer';
+import type { AssistSettings } from './ship-assist';
+import { drawAssist, orbitArc, transferMilestones } from './ship-transfer';
 import { motionAt, thrustCue, velocityAngles } from './ship-speed';
 import { screenDirection } from './ship-transit';
 import type { CourseFrame, CoursePoint } from './ship-course';
@@ -23,9 +24,14 @@ export function drawCourse(
   orbits: boolean,
   labels: boolean,
   models: boolean,
-  tracks = true,
-  overlays: Omit<MapHit, 'id'>[] = [],
+  options: {
+    tracks?: boolean;
+    overlays?: Omit<MapHit, 'id'>[];
+    transit?: boolean;
+    assist?: AssistSettings;
+  } = {},
 ) {
+  const { tracks = true, overlays = [], transit, assist } = options;
   const { path, place, ship, station, width: w, height: h } = f;
   const { course } = path;
   const hits: MapHit[] = [];
@@ -129,6 +135,7 @@ export function drawCourse(
     line([f.end, f.future], '#ffce98a8', 1, [3, 4]);
   }
 
+  let departure: Mark | undefined;
   function drawTracks() {
     const route = path.route.map(place);
     const cut = course.samples.findIndex((sample) => sample.elapsed >= s.state.elapsed);
@@ -142,6 +149,19 @@ export function drawCourse(
     ctx.shadowBlur = 0;
     const modelsOnMap = [ship, station, ...f.planets];
     if (f.sun) modelsOnMap.push(f.sun);
+    // A long journey leaves the origin world well away from its launch
+    // position. Keep the start of the flown track marked at the original fix.
+    const start = route[0];
+    if (
+      transit && s.state.elapsed > course.departure && f.visible(start) &&
+      modelsOnMap.every((m) => Math.hypot(m.x - start.x, m.y - start.y) > m.r + 18)
+    ) {
+      departure = { ...start, r: 6 };
+      dot(start, 6, '#77b9e8');
+      dot(start, 4, '#091828');
+      dot(start, 2, '#c0edff');
+      reserve(departure);
+    }
     return transferMilestones(
       ctx,
       (p) => {
@@ -281,12 +301,20 @@ export function drawCourse(
     ctx.textAlign = 'center';
     busy.push({ x: x + 50, y: y - 6, w: 125, h: 36 }, { x: xLimit - 46, y: y - 4, w: 100, h: 26 });
   }
+  if (assist) {
+    const body = f.planets.find((p) => p.site.body.id === assist.body);
+    if (body) {
+      const dial = { angle: f.azimuth, polar: f.polar, radius: Math.min(w, h) / 2 };
+      drawAssist(ctx, dial, s, assist, body, body.r);
+    }
+  }
   caption(station, port.name + ' · ' + berthNames[assignedDock(port, s.docks)], amber, arrivalId);
   caption(ship, 'Aurora', ice, 'aurora');
   for (const p of f.planets) {
     const b = p.site.body;
     caption(p, b.name, p.primary ? '#f2f7ff' : '#a7c7e4', canPlotContact(s, b.id) ? b.id : undefined, !p.primary);
   }
+  if (departure) caption(departure, 'Departure', '#a8d7f6', undefined, true);
   if (f.sun) caption(f.sun, 'Sun', amber);
   // At overview scale a short coast and a flip can share one pixel.
   for (let i = 0; i < marks.length; i++) {

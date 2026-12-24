@@ -133,7 +133,8 @@ import { VesselInstruments, VelocityPanel } from './VesselInstruments';
 import { VesselCommand, type DeckOrder, type VesselDeck } from './VesselCommand';
 import type { ChartAim } from '~/lib/vessel/draft';
 import type { StationKey } from '~/engine/vessel-roster';
-import { FlightTime, RateSelect } from './FlightTime';
+import { duration, FlightTime, RateSelect } from './FlightTime';
+import { SmartTransit } from './SmartTransit';
 import { FlightDynamics } from './FlightDynamics';
 import { beltSite } from '~/lib/flight/ship-belt';
 import type { MiningAction } from '~/lib/flight/ship-mining';
@@ -157,6 +158,7 @@ import './freight.css';
 import './jobs.css';
 import './free-view.css';
 import './admiral-hud.css';
+import './smart-transit.css';
 
 type DeckStatus = ReturnType<ShipSession['snapshot']>;
 
@@ -182,15 +184,6 @@ const initialLayers = () => ({
 });
 const fuel = (kg: number) => (kg / 1000).toFixed(2) + ' t';
 const percent = (kg: number) => ((100 * kg) / TANK_CAPACITY).toFixed(1).replace(/\.0$/, '') + '%';
-function duration(seconds: number) {
-  const t = Math.max(0, Math.round(seconds));
-  const m = Math.floor(t / 60),
-    h = Math.floor(m / 60);
-  if (h >= 48) return Math.floor(h / 24) + 'd ' + (h % 24) + 'h';
-  if (h) return h + 'h ' + (m % 60) + 'm';
-  return m ? m + 'm ' + (t % 60) + 's' : t + 's';
-}
-
 function nextEvent(course: Course, phase: Phase, now: number, last = true) {
   if (phase === 'arrived') return 'Velocity matched';
   const event = {
@@ -373,7 +366,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [freeView, setFreeView] = createSignal(false);
   const inactiveCanvas = () =>
     freeView() ||
-    (!!snapshot() && courseView()) ||
+    (!!snapshot() && (courseView() || inTransit())) ||
     strike() ||
     exercise() ||
     outpost() ||
@@ -936,6 +929,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const course = snapshot()?.course;
     return !!course && !course.passage;
   };
+  const [transit, setTransit] = createSignal<'rehearsal' | 'existing'>();
+  const canTransit = () =>
+    hasDock() && transfer() && !!snapshot()?.destination && !observer() && !escort() &&
+    !departure() && !encounter.sharedClock();
+  const inTransit = () => !!transit() && canTransit();
   const routeLens = () => navigating() && transfer() && !!vesselTarget();
   const inspecting = () => navigating() && !routeLens() && rendezvous() && !!snapshot()?.planning;
   const radial = createMemo(() => snapshot()?.destination?.radial ?? 0);
@@ -1551,7 +1549,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (checkpoint) commitFreight();
       else setTraffic(session.fleet);
     }
-    const chart = !battleMap() && !interiorFrame && courseView() ? courseOverlay?.(current, dt) : undefined;
+    const chart = !battleMap() && !interiorFrame && (courseView() || inTransit()) ? courseOverlay?.(current, dt) : undefined;
     // Admiral fades chart annotations in the renderer. The underlying
     // projection (including belt bodies) must not depend on either switch.
     const chartLayers = props.admiral || navigationInk();
@@ -1879,6 +1877,30 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     }
     refresh(!s().planning);
   }
+  function enterTransit() {
+    if (!canTransit()) return;
+    changeSheet();
+    setOrdersOpen(false);
+    setDynamics(false);
+    // Only own a rehearsal if this view started it. Keep an existing
+    // preview's playhead, or the live flight's clock, across camera changes.
+    if (planning()) {
+      setTransit('rehearsal');
+      session.previewRate = 0;
+      setPreview(true);
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) session.nav.togglePreview();
+      refresh(false);
+    } else setTransit('existing');
+    wake();
+  }
+  function exitTransit() {
+    if (transit() === 'rehearsal' && preview()) cancel();
+    setTransit(undefined);
+    requestAnimationFrame(() => {
+      frame.parentElement?.querySelector<HTMLButtonElement>('.am-dock [data-tool=transit]')?.focus({ preventScroll: true });
+    });
+    wake();
+  }
   function rehearse(cue: (course: Course) => number) {
     const c = session.nav.course;
     if (!session.nav.planning || !c) return;
@@ -2103,6 +2125,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         }
       });
     const key = (event: KeyboardEvent) => {
+      if (inTransit()) {
+        if (event.code === 'Escape') exitTransit();
+        if (event.code === 'Space' && event.target === scope && !docked()) {
+          event.preventDefault();
+          if (!event.repeat) pause();
+        }
+        return;
+      }
       if (freeView()) {
         if (event.code === 'Space' && engaged() && event.target instanceof HTMLCanvasElement) {
           event.preventDefault();
@@ -2752,6 +2782,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       data-vessel={!!props.unified}
       data-admiral={!!props.admiral}
       data-hud={hasDock()}
+      data-transit={inTransit()}
       data-sheet={hasDock() ? sheet() : undefined}
       data-submenu={hasDock() ? panel() || undefined : undefined}
       data-observing={!!observer()}
@@ -3207,9 +3238,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         <canvas
           class="sd-scope"
           ref={(el) => (scope = el)}
-          tabindex={snapshot() && courseView() ? 0 : -1}
-          aria-hidden={snapshot() && courseView() ? undefined : 'true'}
-          aria-label="Course in Sol. Drag to orbit, pinch or scroll to zoom, or use arrows and plus or minus. Select Aurora to follow the ship."
+          tabindex={snapshot() && (courseView() || inTransit()) ? 0 : -1}
+          aria-hidden={snapshot() && (courseView() || inTransit()) ? undefined : 'true'}
+          aria-label={inTransit()
+            ? 'Transit view. Drag to orbit, pinch or scroll to zoom. Space toggles playback. Escape exits.'
+            : 'Course in Sol. Drag to orbit, pinch or scroll to zoom, or use arrows and plus or minus. Select Aurora to follow the ship.'}
         />
         <Show when={props.unified}>
           <button
@@ -3397,6 +3430,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           />
           <Show when={hasDock() && !focused()}>
             <AdmiralDock
+              transit={canTransit() && !docked() ? enterTransit : undefined}
               sheet={sheet()}
               change={changeSheet}
               observing={!!observer()}
@@ -3642,6 +3676,21 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             setRate={setRate}
             toggleOrbit={toggleOrbit}
             toggleFlight={hasDock() && (preview() || !s().planning) ? pause : undefined}
+          />
+        </Show>
+        <Show when={inTransit()}>
+          <SmartTransit
+            scope={() => scope}
+            mount={mountCourse}
+            wake={wake}
+            status={s()}
+            range={targetRange()}
+            phase={phaseLabel()}
+            preview={preview()}
+            toggle={pause}
+            seek={seekPreview}
+            setRate={setRate}
+            exit={exitTransit}
           />
         </Show>
         <Show when={courseView()}>
