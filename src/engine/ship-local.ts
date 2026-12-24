@@ -17,7 +17,7 @@ import type { DeckStatus } from './ship-ports';
 import type { ScopeInk } from './ship-tactical';
 import type { MapHit } from './ship-rendezvous';
 import { chartDepth, solarProjection } from './ship-solar';
-import { NAV_MAX, NAV_WIDE, orbitReach, type OrbitScale } from './ship-zoom';
+import { LOCAL_SYSTEM, NAV_MAX, NAV_WIDE, orbitReach, type OrbitScale } from './ship-zoom';
 import {
   drawVelocity,
   drawAssist,
@@ -31,12 +31,21 @@ import { beltSite } from '../lib/flight/ship-belt';
 import { berthTrail, bodyTrack, circularTrack, flightLegs, hostPath } from './ship-tracks';
 import type { Harbour } from './harbour';
 import { chartHarbour } from './harbour-chart';
+import { farther, type Outlying } from './chart-outskirts';
 
 type Point = { x: number; y: number };
 // The magnification at which chart markers stop growing: the Vicinity stop.
 const CLOSEUP_GROWTH = 9;
+// Round distances for the room outside an Admiral chart's ring.
+const outerDistances = [5 * AU_KM, 30 * AU_KM];
 // How much of their ink the marks and the name of a hull behind the world keep.
 const GHOST_INK = 0.5;
+// Clear canvas left around the ring for the worlds outside it, in pixels.
+const OUTSKIRTS = 46;
+const ramp = (n: number, from: number, to: number) => {
+  const t = Math.max(0, Math.min(1, (n - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
 
 export function localHost(s: DeckStatus, selection: string) {
   if (selection) return selection;
@@ -90,11 +99,17 @@ export function localFrame(
   const ring = s.orbitFor(id);
   const companion = id === 'earth' ? 'moon' : id === 'moon' ? 'earth' : null;
   const wide = zoom > NAV_WIDE;
-  const sites = s.bodies.filter(({ body }) => wide || body.id === id || body.id === companion || body.id === s.target);
+  // How far the chart has opened from the station fit to the whole system.
+  // By then it shows every world: on the chart, or in the room around it.
+  const outskirts = follow?.outskirts;
+  const open = outskirts ? ramp(zoom, 1.35, 1.9) : 0;
+  const kin = (world: string) => world === id || world === companion || world === s.target;
+  const sites = s.bodies.filter(({ body }) => wide || open > 0 || kin(body.id));
   const view = chartViewport(follow);
   const reach = orbitReach(scale, zoom);
   const offset = subtract(s.state.position, ring.position);
-  let radius = Math.max(30, Math.min(width, height) / 2 - 12);
+  const margin = outskirts ? 12 + (OUTSKIRTS - 12) * open * ramp(Math.min(width, height), 420, 620) : 12;
+  let radius = Math.max(30, Math.min(width, height) / 2 - margin);
   // Inside the station fit the chart is a close-up around the followed ship.
   const closeup = Math.max(1, scale.stations / reach);
   if (follow) {
@@ -118,25 +133,66 @@ export function localFrame(
     Math.abs(p.x - viewport.x) < width / 2 - gap && Math.abs(p.y - viewport.y) < height / 2 - gap;
   // A close-up leaves the host's limb across a corner of the chart.
   const shown = (p: Point, size: number, host: boolean) => inFrame(p, host && closeup > 1 ? -size : size);
-  const planets = sites.map(({ body, position }) => {
+  // Where a world past the range goes: where this scale puts it, but no
+  // nearer than the ring once it is well out of range. Seen along the plane
+  // a distant world can fall on the middle of the chart.
+  const outlying = (key: string, offset: Vec3, gap: number): Outlying & { away: boolean } => {
+    const p = project(offset);
+    const at = { x: p.x - viewport.x, y: p.y - viewport.y };
+    const r = Math.hypot(at.x, at.y) || 1e-6;
+    const lift = r < radius ? r + (radius - r) * ramp(norm(offset) / reach, 1, 1.6) : r;
+    const placed = outskirts!.place(key, { x: (at.x * lift) / r, y: (at.y * lift) / r }, radius, gap);
+    return {
+      ...placed,
+      x: placed.x + viewport.x,
+      y: placed.y + viewport.y,
+      loose: Math.max(0, Math.min(1, (lift - Math.min(r, radius)) / 28)),
+      away: lift >= radius - 0.5,
+    };
+  };
+  // How fast a world and the host draw apart, in km/s.
+  const opening = (offset: Vec3, drift: Vec3) => offset.reduce((sum, x, i) => sum + x * drift[i], 0) / norm(offset);
+  const planets = sites.map(({ body, position, velocity }) => {
     const offset = subtract(position, ring.position);
     const km = norm(offset);
     const point = project(offset);
-    const size =
-      body.id === id
-        ? Math.max(wide ? 9 : 13, (radius * body.radiusKm) / reach)
-        : Math.max(5, Math.min(10, radius * 0.05));
+    const host = body.id === id;
+    // The host's marker settles to its smallest as the orbits close in on it.
+    const least = outskirts ? 13 - 4 * ramp(zoom, LOCAL_SYSTEM, NAV_WIDE) : wide ? 9 : 13;
+    const size = host ? Math.max(least, (radius * body.radiusKm) / reach) : Math.max(5, Math.min(10, radius * 0.05));
+    if (outskirts && !host) {
+      const placed = outlying(body.id, offset, size + 16);
+      // Worlds arrive as the system opens up. A moon goes as its orbit closes.
+      const ink = (kin(body.id) ? 1 : open) * ramp(Math.hypot(placed.x, placed.y), size + 13, size + 27);
+      const far = Math.max(0.65, Math.min(1, (radius / Math.hypot(point.x - viewport.x, point.y - viewport.y)) ** 0.5));
+      const rate = opening(offset, subtract(velocity, ring.velocity));
+      return { body, km, ...placed, size: size * far * ink, ink, rate, visible: ink > 0.05 };
+    }
     return {
       body,
       km,
       ...point,
       size,
+      ink: 1,
+      rate: 0,
+      away: false,
+      held: false,
+      slack: 0,
+      bearing: 0,
       visible:
         (!wide || km <= reach) &&
         shown(point, size, body.id === id) &&
         (body.id === id || Math.hypot(point.x, point.y) > size + 13),
     };
   });
+  // The Sun keeps its place among them, on the chart or around it.
+  const toSun = ring.position.map((v) => -v) as Vec3;
+  const sunRate = opening(toSun, ring.velocity.map((v) => -v) as Vec3);
+  const sun =
+    outskirts && open > 0
+      ? { ...outlying('sun', toSun, 23), km: norm(toSun), size: 7 * open, ink: open, rate: sunRate }
+      : undefined;
+  outskirts?.spread(sun ? [...planets, sun] : planets, viewport, radius);
   const edge = (p: Point, gap: number) => {
     const factor = Math.max(
       1,
@@ -223,6 +279,9 @@ export function localFrame(
   const [along, across] = [project(ring.slots[0]), project(ring.slots[2])];
   const plane = along.x * across.y - across.x * along.y;
   const ringPixels = (radius * ring.radius) / reach;
+  // The ring and all that is on it thin out as they close on the world,
+  // before they are too small to tell apart.
+  const resolve = outskirts ? ramp(ringPixels, 45, 72) : 1;
   // The orbit through a chart point, in ring radii: where the fleet's plane
   // draws there. Undefined with the plane edge-on, when a point names none.
   function orbitAt(p: Point) {
@@ -243,7 +302,8 @@ export function localFrame(
     offset,
     orbitAt,
     planeAt,
-    resolved: (radius * ring.radius) / reach > 45,
+    resolved: ringPixels > 45,
+    resolve,
     clear,
     angle,
     polar,
@@ -254,6 +314,7 @@ export function localFrame(
     outer,
     project,
     planets,
+    sun,
     moons,
     radius,
     reach,
@@ -301,8 +362,9 @@ export function drawLocal(
     },
   overlays: Omit<MapHit, 'id'>[],
 ) {
-  const { id, ring, radius, reach, planets, project, ship, size, stops } = frame;
+  const { id, ring, radius, reach, resolve, planets, project, ship, size, stops } = frame;
   const { follow } = frame.view;
+  const outskirts = !!follow?.outskirts;
   const fleet = layers.tactical || layers.independent ? frame.fleet : [];
   const opacity = ctx.globalAlpha;
   const width = ctx.canvas.clientWidth,
@@ -327,6 +389,7 @@ export function drawLocal(
     ...overlays,
     { ...ship, w: size, h: size },
     ...planets.filter((p) => p.visible).map((p) => ({ ...p, w: p.size * 2, h: p.size * 2, disc: p.size > 24 })),
+    ...(frame.sun ? [{ ...frame.sun, w: 18, h: 18 }] : []),
   ];
   const arc = (p: Point, r: number, color: string) => {
     ctx.beginPath();
@@ -409,6 +472,78 @@ export function drawLocal(
       return true;
     });
   }
+  // A world past the range says how far it is and which way that is going, or
+  // as much of it as there is room for. True when it found room for its name.
+  function nameOutlying(
+    p: Point & { km: number; rate: number; away: boolean; held: boolean; size: number },
+    name: string,
+    color: string,
+    range: boolean,
+  ) {
+    const before = labels.length;
+    const says: ({ text: string; color: string } | undefined)[] = [undefined];
+    if (p.away || range) {
+      const distance = formatDistance(p.km / AU_KM).toUpperCase();
+      const speed = Math.abs(p.rate).toFixed(1);
+      const closing = p.rate < 0;
+      says.unshift({ text: distance, color: '#c3d8ea' });
+      if (p.away && speed !== '0.0')
+        says.unshift({
+          text: distance + ' · ' + (closing ? 'CLOSING ' : 'OPENING ') + speed + ' KM/S',
+          color: closing ? '#8ff0cf' : '#c3d8ea',
+        });
+    }
+    for (const tag of small ? says.slice(-1) : says) {
+      label(p, name, color, p.size + (p.held ? 15 : 6), name, tag);
+      if (labels.length > before) return true;
+    }
+    return false;
+  }
+  const captions: (() => void)[] = [];
+  // A round distance about the host. It takes shape as it clears the marker
+  // in the middle and goes on past the chart's own ring, fainter out there.
+  function guideRing(km: number, d: number) {
+    const corner = Math.hypot(width, height) / 2 + Math.hypot(viewport.x, viewport.y);
+    const inner = ramp(d, radius * 0.14, radius * 0.24);
+    if (!inner || d > corner) return;
+    // Keep clear of the chart's ring, where two lines would read as one.
+    const beside = ramp(Math.abs(d - radius), 4, 26);
+    ctx.save();
+    ctx.globalAlpha *= inner * beside * (d > radius ? 0.75 : 1);
+    ctx.setLineDash([2, 5]);
+    arc({ x: 0, y: 0 }, d, '#739ec34d');
+    ctx.setLineDash([]);
+    ctx.restore();
+    if (small) return;
+    // The worlds are named first. The figure takes a place they leave free.
+    captions.push(() => {
+      const text = formatDistance(km / AU_KM);
+      const w = ctx.measureText(text).width + 8;
+      const h = 15;
+      const turns = d > radius ? [0.06, -0.06, 0.94, 1.06, 0.14, -0.14, 0.86, 1.14] : [0.5, 0.25, 0.75, 1.5];
+      ctx.save();
+      ctx.globalAlpha *= inner * beside;
+      place('range/' + km, turns, (turn) => {
+        const x = Math.cos(turn * Math.PI) * d,
+          y = Math.sin(turn * Math.PI) * d;
+        const [sx, sy] = [x - viewport.x, y - viewport.y];
+        const { clear } = frame;
+        if (sx - w / 2 < clear.left + 4 || sx + w / 2 > clear.right - 4) return false;
+        if (sy - h / 2 < clear.top + 4 || sy + h / 2 > clear.bottom - 4) return false;
+        if (labels.some((o) => Math.abs(x - o.x) < (w + o.w) / 2 + 4 && Math.abs(y - o.y) < (h + o.h) / 2 + 4))
+          return false;
+        labels.push({ x, y, w, h });
+        ctx.fillStyle = '#041120d8';
+        ctx.beginPath();
+        ctx.roundRect(x - w / 2, y - h / 2, w, h, 4);
+        ctx.fill();
+        ctx.fillStyle = '#98b2ca';
+        ctx.fillText(text, x, y);
+        return true;
+      });
+      ctx.restore();
+    });
+  }
   // Heat and signals belong to the tactical ink: reaches under the fleet's
   // markers, tags over them. The command column switches them on.
   const sensors = (() => {
@@ -420,7 +555,7 @@ export function drawLocal(
   function markSensors() {
     if (!sensors) return;
     ctx.save();
-    ctx.globalAlpha = opacity * Math.max(layers.navigation, layers.tactical);
+    ctx.globalAlpha = opacity * resolve * Math.max(layers.navigation, layers.tactical);
     const basis: [Vec3, Vec3] = [ring.slots[0], ring.slots[2]];
     drawSensors(ctx, sensors.picture, sensors.shown, project, basis, sensors.marks, sensors.focus);
     ctx.restore();
@@ -431,7 +566,7 @@ export function drawLocal(
     // Shared names stay legible while either layer fades. The short
     // chevrons follow each ship's projected orbital tangent.
     ctx.save();
-    const names = opacity * Math.max(layers.navigation, layers.tactical);
+    const names = opacity * resolve * Math.max(layers.navigation, layers.tactical);
     const shown = fleet.filter((p) => p.shown > 0.2);
     // A hull behind the world keeps her marks and her name, drawn thin.
     const thin = (p: (typeof fleet)[number]) => 1 - (1 - GHOST_INK) * p.behind;
@@ -471,7 +606,7 @@ export function drawLocal(
       }
       if (layers.independent && layers.tactical) {
         ctx.save();
-        ctx.globalAlpha = opacity * layers.tactical * thin(p);
+        ctx.globalAlpha = opacity * resolve * layers.tactical * thin(p);
         ctx.translate(p.x, p.y);
         ctx.rotate(-p.bearing);
         const tip = p.size * 0.58 + 5;
@@ -528,7 +663,7 @@ export function drawLocal(
     if (!draft || !hull) return;
     const pale = '#f3fbff';
     ctx.save();
-    ctx.globalAlpha = opacity * Math.max(layers.navigation, layers.tactical);
+    ctx.globalAlpha = opacity * resolve * Math.max(layers.navigation, layers.tactical);
     path(circularTrack(draft.orbit[0], draft.orbit[1], 1), pale + 'b0', 1.3, [2, 5]);
     ctx.shadowColor = '#' + hull.color.toString(16).padStart(6, '0');
     ctx.shadowBlur = 9;
@@ -580,7 +715,10 @@ export function drawLocal(
   if (neighbour && reach > 110000) {
     const moon = s.bodies.find((site) => site.body.id === 'moon')!.body;
     const lunar = orbit(moon, s.jd);
+    ctx.save();
+    if (outskirts) ctx.globalAlpha *= ramp(reach, 110000, 190000);
     path(id === 'earth' ? lunar : lunar.map(([x, y, z]) => [-x, -y, -z]), '#93a9d787', 1.2, [4, 5]);
+    ctx.restore();
   }
   for (const moon of frame.moons) {
     if (moon.body.orbit!.a * AU_KM > reach * 2) continue;
@@ -599,27 +737,36 @@ export function drawLocal(
   const route = layers.tracks && c && s.state.elapsed < c.arrival ? hostPath(c, id) : null;
   const inView = (p: Point) =>
     Math.abs(p.x - viewport.x) < width / 2 - 9 && Math.abs(p.y - viewport.y) < height / 2 - 9;
+  const sunDisc = (p: Point, r: number) => {
+    ctx.save();
+    ctx.shadowColor = '#ffad53';
+    ctx.shadowBlur = 15;
+    ctx.fillStyle = '#ffdc8c';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  };
   if (frame.wide) {
-    for (const km of transferDistances) {
+    for (const km of outskirts ? [...transferDistances, ...outerDistances] : transferDistances) {
       const guide = project([Math.cos(frame.angle) * km, Math.sin(frame.angle) * km, 0]);
       const d = Math.hypot(guide.x, guide.y);
+      if (outskirts) {
+        guideRing(km, d);
+        continue;
+      }
       if (d < radius * 0.18 || d > radius * 0.9) continue;
       ctx.setLineDash([2, 5]);
       arc(centre, d, '#739ec34d');
       ctx.setLineDash([]);
       if (!small) label({ x: 0, y: d }, formatDistance(km / AU_KM), '#98b2ca', 2);
     }
-    const sun = project(ring.position.map((v) => -v) as Vec3);
-    if (norm(ring.position) <= reach && inView(sun)) {
-      ctx.save();
-      ctx.shadowColor = '#ffad53';
-      ctx.shadowBlur = 15;
-      ctx.fillStyle = '#ffdc8c';
-      ctx.beginPath();
-      ctx.arc(sun.x, sun.y, 7, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-      label(sun, 'Sun', '#ffd38d', 9);
+    if (!outskirts) {
+      const sun = project(ring.position.map((v) => -v) as Vec3);
+      if (norm(ring.position) <= reach && inView(sun)) {
+        sunDisc(sun, 7);
+        label(sun, 'Sun', '#ffd38d', 9);
+      }
     }
     if (layers.tracks)
       for (const site of s.bodies) {
@@ -630,6 +777,12 @@ export function drawLocal(
           site.body.color + '70',
         );
       }
+  }
+  if (frame.sun) {
+    ctx.save();
+    ctx.globalAlpha *= frame.sun.ink;
+    sunDisc(frame.sun, frame.sun.size);
+    ctx.restore();
   }
   let arrivalLabel: Point | undefined;
   if (route && c && c.target !== id) {
@@ -670,6 +823,8 @@ export function drawLocal(
   const berth = id === s.local?.port.id;
   const trail = berth && layers.tracks ? berthTrail(s) : [];
   if (resolved) {
+    ctx.save();
+    ctx.globalAlpha *= resolve;
     path(circularTrack(ring.slots[0], ring.slots[2], 1), '#a6cbf582', 1.4);
     if (frame.outer) {
       const basis = (i: number) => ring.slots[i].map((v) => v * supportRadius) as Vec3;
@@ -702,6 +857,7 @@ export function drawLocal(
       }
     }
     markSensors();
+    ctx.restore();
   }
   // At this scale the raiders and the flagship share almost one orbit.
   // The gap between their lines is the whole engagement.
@@ -745,7 +901,10 @@ export function drawLocal(
     ctx.arc(p.x, p.y, p.size, 0, TAU);
     ctx.fill();
     ctx.restore();
+    ctx.save();
+    ctx.globalAlpha *= p.ink;
     arc(p, p.size + 2, '#83cfff65');
+    ctx.restore();
   }
   const host = planets.find((p) => p.body.id === id)!;
   if (host.size > 24) {
@@ -802,6 +961,8 @@ export function drawLocal(
   traffic?.marks();
   if (follow) clearShip();
   if (resolved) {
+    ctx.save();
+    ctx.globalAlpha *= resolve;
     const mine = beltSite(id);
     // A picket of workboats runs between the transfer ring and the
     // support sites. These contacts open the shift at the active claim.
@@ -886,7 +1047,7 @@ export function drawLocal(
     }
     // Reserve room for the neighboring world's off-screen pointer, where the
     // rim will carry it, before a hull's name can take the place.
-    if (neighbour && !neighbour.visible) labels.push({ ...onRim(neighbour), w: 20, h: 20 });
+    if (neighbour && !neighbour.visible && !outskirts) labels.push({ ...onRim(neighbour), w: 20, h: 20 });
     // Where the flight ends is named before the hulls round it, and before
     // its own turns, so that name is the one a crowded chart keeps. The
     // hulls are drawn over the place it took, so it is inked again on top.
@@ -933,6 +1094,7 @@ export function drawLocal(
         if (labels.length > before) hits.push({ id: facilityKey(p.port), ...labels.at(-1)! });
       }
     }
+    ctx.restore();
   }
   if (layers.tracks && !layers.vectors && !ship.outside)
     labels.push(...drawVelocity(ctx, frame, s, ship, size * 0.68, layers.reference));
@@ -949,6 +1111,19 @@ export function drawLocal(
     const selectable = layers.assist ? !beltSite(body.body.id) : canPlotContact(s, body.body.id);
     const color = target ? amber : selectable ? cyan : '#aec5d9';
     let point: Point = body;
+    if (outskirts) {
+      if (!body.visible) continue;
+      const key = selectable ? body.body.id : 'host/' + body.body.id;
+      ctx.save();
+      ctx.globalAlpha *= body.ink;
+      if (body.held) farther(ctx, body, color);
+      const named = nameOutlying(body, body.body.name, color, target || body === neighbour);
+      ctx.restore();
+      if (body.ink < 0.5) continue;
+      hits.push({ id: key, x: body.x, y: body.y, w: 30, h: 30 });
+      if (named) hits.push({ id: key, ...labels.at(-1)! });
+      continue;
+    }
     if (!body.visible) {
       // Local moons may be too close to resolve at the interplanetary
       // scale. Only off-chart worlds belong on the bearing rim.
@@ -977,6 +1152,14 @@ export function drawLocal(
     hits.push({ id: key, ...point, w: 30, h: 30 });
     if (labels.length > before) hits.push({ id: key, ...labels.at(-1)! });
   }
+  if (frame.sun) {
+    ctx.save();
+    ctx.globalAlpha *= frame.sun.ink;
+    if (frame.sun.held) farther(ctx, frame.sun, '#ffd38d');
+    nameOutlying(frame.sun, 'Sun', '#ffd38d', false);
+    ctx.restore();
+  }
+  for (const caption of captions) caption();
   if (arrivalLabel) label(arrivalLabel, 'Arrival', amber, 14);
   traffic?.names();
   if (route && c) {

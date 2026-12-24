@@ -3,6 +3,10 @@
 // radius, even when switching from a cockpit to a kilometre-long ship.
 export const modelNear = (distance: number) => distance * 0.025;
 
+/** What a dolly is even in. A camera whose zoom units are not a range can ease in the range itself. */
+export type ZoomRuler = { level: (distance: number) => number; distance: (level: number) => number };
+const logarithmic: ZoomRuler = { level: Math.log, distance: Math.exp };
+
 /**
  * Pointer, wheel, touch and keyboard input for an orbiting camera.
  *
@@ -18,7 +22,9 @@ export class OrbitInput {
   private targetAzimuth = this.azimuth;
   private targetPolar = this.polar;
   private targetLog = 0;
-  private zoomVelocity = 0;
+  private ruler = logarithmic;
+  /** Speed of the damped dolly, in levels of its ruler a second. */
+  zoomVelocity = 0;
   /** Optional critically damped dolly, in inverse seconds. */
   zoomFrequency = 0;
 
@@ -70,17 +76,26 @@ export class OrbitInput {
   }
 
   get distance(): number {
-    return Math.exp(this.logDistance);
+    return this.ruler.distance(this.logDistance);
   }
 
   /** Includes wheel, pinch and keyboard input before update clamps the zoom. */
   get requestedDistance(): number {
-    return Math.exp(this.targetLog);
+    return this.ruler.distance(this.targetLog);
+  }
+
+  /** Ease along another ruler from here on, at the distances already set. */
+  setRuler(ruler: ZoomRuler = logarithmic): void {
+    if (ruler === this.ruler) return;
+    const { distance, requestedDistance } = this;
+    this.ruler = ruler;
+    this.logDistance = ruler.level(distance);
+    this.targetLog = ruler.level(requestedDistance);
   }
 
   /** Jump straight to a distance, with no easing. */
   setDistance(d: number): void {
-    this.logDistance = this.targetLog = Math.log(d);
+    this.logDistance = this.targetLog = this.ruler.level(d);
     this.zoomVelocity = 0;
   }
 
@@ -109,15 +124,15 @@ export class OrbitInput {
 
   /** Ease toward a distance. */
   zoomTo(d: number): void {
-    this.targetLog = Math.log(d);
+    this.targetLog = this.ruler.level(d);
     if ((this.targetLog - this.logDistance) * this.zoomVelocity <= 0) this.zoomVelocity = 0;
     this.wake();
   }
 
   /** Advance the easing. Returns true while the camera is still moving. */
   update(dt: number): boolean {
-    const lo = Math.log(this.minDistance);
-    const hi = Math.log(this.maxDistance);
+    const lo = this.ruler.level(this.minDistance);
+    const hi = this.ruler.level(this.maxDistance);
     this.targetLog = Math.min(hi, Math.max(lo, this.targetLog));
     this.logDistance = Math.min(hi, Math.max(lo, this.logDistance));
 
