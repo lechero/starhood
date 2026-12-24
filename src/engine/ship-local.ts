@@ -9,10 +9,10 @@ import {
   type ChartFocus,
 } from './chart-viewport';
 import { labelSlots } from './label-slots';
-import { fleetPositions, fleetKey, fleetFor } from './capitals';
+import { fleetPositions, fleetKey, fleetFor, unitOf, type Capital } from './capitals';
 import { draftCourse, orderPlan } from './vessel-orders';
 import { drawSensors, sensorPicture, sensorTag } from './vessel-signature';
-import { commandable, rosterFor } from './vessel-roster';
+import { commandable, fleetHost, rosterFor } from './vessel-roster';
 import { sensorFocus, sensorLayers } from '../lib/vessel/sensor-layers';
 import { fromBasis } from '../lib/astro/frames';
 import { AU_KM, TAU } from '../lib/astro/constants';
@@ -43,12 +43,17 @@ import { chartHarbour } from './harbour-chart';
 import { edgeArrow, edgeMarks, takeTurns, worldMarks } from './chart-outskirts';
 
 type Point = { x: number; y: number };
+const inkOf = (color: number) => '#' + color.toString(16).padStart(6, '0');
 // The magnification at which chart markers stop growing: the Vicinity stop.
 const CLOSEUP_GROWTH = 9;
 // Round distances for the room outside an Admiral chart's ring.
 const outerDistances = [5 * AU_KM, 30 * AU_KM];
 // How much of their ink the marks and the name of a hull behind the world keep.
 const GHOST_INK = 0.5;
+// The hulls of a ring are drawn from their models once its radius is more than this many pixels.
+export const MARKED_RING = 45;
+// A hull alone in open space is drawn at least this large, in pixels: room for her own model.
+const LONE_HULL = 30;
 // Clear canvas left around the ring for the worlds outside it, in pixels.
 const OUTSKIRTS = 46;
 const ramp = (n: number, from: number, to: number) => {
@@ -61,6 +66,21 @@ export function localHost(s: DeckStatus, selection: string) {
   if (s.local) return s.local.port.id;
   const distance = (id: string) => norm(subtract(s.state.position, s.bodies.find((p) => p.body.id === id)!.position));
   return s.course && distance(s.course.target) < distance(s.course.origin) ? s.course.target : s.reference;
+}
+
+// A chart pinned to a world keeps it while Aurora lies where the pin was
+// made, and through a flight, planned or under way: the world she sails from
+// stays put across the halfway point. Once she has arrived at another world
+// the pin has done its work. It is let go there, so the chart opens on the
+// world she is at.
+export function pinLapsed(
+  s: Pick<DeckStatus, 'planning' | 'course' | 'phase' | 'reference'>,
+  pin: string,
+  madeAt: string,
+) {
+  if (!pin) return false;
+  const flying = s.planning || (!!s.course && s.phase !== 'arrived');
+  return !flying && s.reference !== madeAt && s.reference !== pin;
 }
 
 export function orbitScale(s: DeckStatus, id: string, fit = 0): OrbitScale {
@@ -106,6 +126,8 @@ export function localFrame(
   polar = 0,
   scale = orbitScale(s, localHost(s, selection)),
   follow?: ChartFocus,
+  // The working traffic, for the ships of the fleet that are on a run.
+  traffic?: Harbour,
 ) {
   const id = localHost(s, selection);
   const ring = s.orbitFor(id);
@@ -135,7 +157,9 @@ export function localFrame(
   const growth = Math.min(closeup, CLOSEUP_GROWTH) ** 0.4;
   const facilities = facilityPositions(s, ring);
   const outer = facilities.some(({ port }) => (port.slot ?? 0) >= 8);
-  const ships = fleetPositions(s, ring).filter((p) => p.ship.hull !== follow?.hull);
+  // The followed ship is the chart's own. A sister of her class is another ship.
+  const followed = follow?.unit ?? follow?.hull;
+  const ships = fleetPositions(s, ring).filter((p) => unitOf(p.ship) !== followed);
   const moons = ring.moons.filter((m) => m.body.id !== 'moon');
   const project = orbitProjection(radius, reach, scale.system, angle, polar);
   const fix = project(offset);
@@ -266,10 +290,12 @@ export function localFrame(
     const inward = world.size - Math.hypot(point.x - world.x, point.y - world.y);
     return away(offset) > 0 ? Math.max(0, Math.min(1, 0.5 + inward / marker)) : 0;
   };
-  const fleet = ships.map((contact) => {
-    const tangent = project(contact.tangent);
-    const point = project(contact.offset);
-    const behind = hidden(contact.offset, point, hull);
+  // The ring and all that is on it thin out as they close on the world,
+  // before they are too small to tell apart.
+  const resolve = admiral ? ramp(ringPixels, readable * (45 / 72), readable) : 1;
+  // A marker's share of itself at a chart point: whole on the chart, gone
+  // once it is past the edge, and small beside the followed ship.
+  const room = (point: Point, marker: number) => {
     // Leave room for the followed ship when the ring is crowded.
     const apart = Math.hypot(point.x - ship.x, point.y - ship.y);
     const clearance = !follow?.hullSize
@@ -278,8 +304,14 @@ export function localFrame(
         ? ramp(apart, size * 0.26, size * 0.46)
         : ramp(apart, size * 0.42, size * 0.8);
     // A hull leaving the chart shrinks away at its edge.
-    const within = shareInView({ x: point.x - viewport.x, y: point.y - viewport.y }, clear, hull);
-    const shown = clearance * within;
+    const within = shareInView({ x: point.x - viewport.x, y: point.y - viewport.y }, clear, marker);
+    return { within, shown: clearance * within };
+  };
+  const fleet = ships.map((contact) => {
+    const tangent = project(contact.tangent);
+    const point = project(contact.offset);
+    const behind = hidden(contact.offset, point, hull);
+    const { within, shown } = room(point, hull);
     return {
       ...contact,
       ...point,
@@ -292,13 +324,45 @@ export function localFrame(
       size: hull * shown,
     };
   });
+  // The ships of the fleet on a run of their own are drawn as the hulls of the
+  // ring are. Clear of the ring a ship is alone in open space: her marker has
+  // room for her model there, and stays on a chart too small to show the ring.
+  const ringInk = resolved && ringPixels > MARKED_RING ? resolve : 0;
+  const lone = Math.max(LONE_HULL, full);
+  const sailing = traffic?.fleet(id) ?? [];
+  // The followed ship's own run. The chart draws her track, and she is its middle.
+  const own = sailing.find((contact) => unitOf(contact.ship) === followed);
+  const runs = sailing
+    .filter((contact) => contact !== own)
+    .map((contact) => {
+      const point = project(contact.offset);
+      const heading = project(contact.ahead);
+      const open = ramp(norm(contact.offset) / ring.radius, 2, 2.4);
+      const marker = hull + (lone - hull) * open;
+      const { within, shown } = room(point, marker);
+      return {
+        ...contact,
+        ...point,
+        depth: away(contact.offset),
+        off: within <= SHOWN,
+        km: norm(subtract(contact.offset, offset)),
+        bearing: Math.atan2(-heading.y, heading.x),
+        behind: hidden(contact.offset, point, marker),
+        // How much of her is drawn: all of her in open space, and as much as the ring beside it.
+        ink: ringInk + (1 - ringInk) * open,
+        shown,
+        size: marker * shown,
+      };
+    });
   // The Admiral's ships keep to their true places. One off the view has a mark
   // at its edge, and one under the followed ship's marker keeps her company.
+  // A ship on a run is one of them: far off on her way, she is marked there too.
   const listed = follow?.admiral && resolved;
   const fromView = <T extends Point>(p: T) => ({ ...p, x: p.x - viewport.x, y: p.y - viewport.y });
+  const absent = [...fleet.filter((p) => p.off), ...runs.filter((p) => p.off && p.ink > 0.05)];
   const edges = listed
     ? edgeMarks(
-        fleet.filter((p) => p.off).map(fromView),
+        absent.map(fromView),
         clear,
         follow.controls ?? [],
         11,
@@ -324,9 +388,6 @@ export function localFrame(
   // The ring's own plane on the chart, a ring radius along each of its axes.
   const [along, across] = [project(ring.slots[0]), project(ring.slots[2])];
   const plane = along.x * across.y - across.x * along.y;
-  // The ring and all that is on it thin out as they close on the world,
-  // before they are too small to tell apart.
-  const resolve = admiral ? ramp(ringPixels, readable * (45 / 72), readable) : 1;
   // The orbit through a chart point, in ring radii: where the fleet's plane
   // draws there. Undefined with the plane edge-on, when a point names none.
   function orbitAt(p: Point) {
@@ -357,6 +418,8 @@ export function localFrame(
     companion,
     facilities,
     fleet,
+    runs,
+    ownRun: own && { id: own.seen.id, color: own.ship.color },
     edges,
     beyond,
     company,
@@ -415,6 +478,8 @@ export function drawLocal(
   const { follow } = frame.view;
   const admiral = !!follow?.admiral;
   const fleet = layers.tactical || layers.independent ? frame.fleet : [];
+  // The ships of the fleet on a run, where a marker is drawn for one.
+  const runs = frame.runs.filter((p) => p.size * p.ink >= 1);
   const opacity = ctx.globalAlpha;
   const width = ctx.canvas.clientWidth,
     height = ctx.canvas.clientHeight;
@@ -447,6 +512,7 @@ export function drawLocal(
           ...stops.map((p) => ({ ...p, w: 19, h: 19 })),
         ]
       : []),
+    ...runs.map((p) => ({ x: p.x, y: p.y, w: p.size * 1.16 + 6, h: p.size * 1.16 + 6 })),
     ...planets.filter((p) => p.visible).map((p) => ({ ...p, w: p.size * 2, h: p.size * 2, disc: p.size > 24 })),
     ...(frame.sun?.visible ? [{ ...frame.sun, w: 18, h: 18 }] : []),
     ...frame.beyond.map(({ x, y }) => ({ x, y, w: 26, h: 26 })),
@@ -607,13 +673,16 @@ export function drawLocal(
       ctx.restore();
     });
   }
+  // The ship in hand at the command column is one of the fleet it commands.
+  // A sister of her class at another world is not her.
+  const hand = id === fleetHost ? sensorFocus() : undefined;
   // Heat and signals belong to the tactical ink: reaches under the fleet's
   // markers, tags over them. The command column switches them on.
   const sensors = (() => {
     const shown = sensorLayers();
     if (layers.engaged || !fleet.length || (!shown.heat && !shown.signals)) return;
     const marks = new Map(fleet.map((p) => [p.ship.hull as string, { x: p.x, y: p.y, size: p.size }]));
-    return { shown, marks, focus: sensorFocus(), picture: sensorPicture(s, ring) };
+    return { shown, marks, focus: hand, picture: sensorPicture(s, ring) };
   })();
   function markSensors() {
     if (!sensors) return;
@@ -640,7 +709,7 @@ export function drawLocal(
       const more = mark.members.length - 1;
       const name = lead.ship.name + (more ? ' +' + more : '');
       const away = (Math.round(lead.km / 10) * 10).toLocaleString('en-US') + ' km';
-      const key = 'edge/' + mark.members[0].ship.hull;
+      const key = 'edge/' + unitOf(mark.members[0].ship);
       label(mark, name, color, 15, key, { text: away, color: '#c3d8ea' }, true);
       if (labels.length === before) label(mark, name, color, 15, key + '/short', undefined, true);
       if (labels.length > before)
@@ -741,15 +810,14 @@ export function drawLocal(
     markEdges(names);
     // Names go on once every marker holds its place, so none lands on a
     // neighbour: the ship in hand first, then your own, then the other side.
-    const hand = sensorFocus();
-    const rank = (hull: string) => {
-      const vessel = roster.get(hull);
-      if (follow?.picked === 'fleet/' + hull) return -1;
-      return hull === hand ? 0 : vessel && commandable(vessel) ? 1 : vessel?.authority === 'hostile' ? 2 : 3;
+    const rank = (ship: Capital) => {
+      const vessel = roster.get(ship.hull);
+      if (follow?.picked === fleetKey(ship)) return -1;
+      return ship.hull === hand ? 0 : vessel && commandable(vessel) ? 1 : vessel?.authority === 'hostile' ? 2 : 3;
     };
     let named = 0;
     const capacity = frame.overview ? Math.max(5, Math.min(20, Math.floor((width * height) / 35000))) : Infinity;
-    for (const p of shown.toSorted((a, b) => rank(a.ship.hull) - rank(b.ship.hull) || a.km - b.km)) {
+    for (const p of shown.toSorted((a, b) => rank(a.ship) - rank(b.ship) || a.km - b.km)) {
       ctx.globalAlpha = names * thin(p);
       const hull = sighted.get(p.ship.hull);
       const tag = hull && sensorTag(sensors!.picture, hull);
@@ -780,12 +848,38 @@ export function drawLocal(
     }
     ctx.restore();
   }
+  // A ship of the fleet on a run is drawn from her model, under the chart.
+  // The ink is cleared from her marker and rings it, as it does a hull of the
+  // ring's: broken, for a ship that takes her orders from her own run.
+  function markRuns() {
+    ctx.save();
+    for (const p of runs) {
+      ctx.globalAlpha =
+        opacity * p.ink * Math.max(layers.navigation, layers.tactical) * (1 - (1 - GHOST_INK) * p.behind);
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * 0.53, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      ctx.setLineDash([3, 5]);
+      arc(p, p.size * 0.58, '#' + p.ship.color.toString(16) + 'bc');
+      ctx.setLineDash([]);
+      // She is picked as a hull of the ring is: by her marker.
+      if (!admiral || p.shown <= SHOWN || p.ink < 0.5) continue;
+      hits.push({ id: fleetKey(p.ship), x: p.x, y: p.y, w: p.size, h: p.size });
+      if (fleetKey(p.ship) === follow?.picked) pickedMark(ctx, p, p.size * 0.58 + 5);
+    }
+    ctx.restore();
+  }
   // The order being composed at a Helm, before it is given: the transfer in
   // full, a numbered mark at each burn and the orbit she would hold. It goes
   // over the fleet's markers, so a crowded ring cannot hide the plan.
   function markDraft() {
     const draft = layers.engaged ? undefined : draftCourse(s, ring);
-    const hull = draft && fleetFor(id).find((ship) => ship.hull === draft.hull);
+    // The order book is kept by class and a sister has no page in it.
+    const hull = draft && fleetFor(id).find((ship) => !ship.unit && ship.hull === draft.hull);
     if (!draft || !hull) return;
     const pale = '#f3fbff';
     ctx.save();
@@ -823,6 +917,7 @@ export function drawLocal(
       markFleet();
       markDraft();
     }
+    markRuns();
     ctx.restore();
     return hits;
   }
@@ -977,7 +1072,7 @@ export function drawLocal(
     // Orders still in flight: the orbit she is bound for, the transfer left
     // to fly and a dot at each burn still to make.
     for (const ship of layers.tactical || layers.independent ? fleetFor(id) : []) {
-      const plan = orderPlan(ship.hull, s, ring);
+      const plan = ship.unit ? undefined : orderPlan(ship.hull, s, ring);
       if (!plan) continue;
       const color = '#' + ship.color.toString(16);
       path(circularTrack(plan.orbit[0], plan.orbit[1], 1), color + '8a', 1, [1, 4]);
@@ -1097,6 +1192,11 @@ export function drawLocal(
       resolved,
       close: frame.closeup > 1.5,
       ringKm: ring.radius,
+      hulls: new Map<string, { size: number; color: string; own?: boolean }>([
+        ...runs.map((p) => [p.seen.id, { size: p.size, color: inkOf(p.ship.color) }] as const),
+        // The followed ship's run is drawn, and the chart names her itself.
+        ...(frame.ownRun ? [[frame.ownRun.id, { size: 0, color: inkOf(frame.ownRun.color), own: true }] as const] : []),
+      ]),
     });
   traffic?.marks();
   if (follow) clearShip();
@@ -1248,6 +1348,7 @@ export function drawLocal(
     }
     ctx.restore();
   }
+  markRuns();
   if (layers.tracks && !layers.vectors && !ship.outside)
     labels.push(...drawVelocity(ctx, frame, s, ship, size * 0.68, layers.reference));
   if (layers.assist) {

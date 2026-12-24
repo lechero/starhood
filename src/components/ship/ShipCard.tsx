@@ -62,7 +62,7 @@ export function ShipCard(props: {
       </dl>
       <div class="am-pick-does">
         <Show
-          when={props.passage}
+          when={props.passage ?? props.contact.doing}
           fallback={
             <button
               class="am-pick-go"
@@ -73,7 +73,9 @@ export function ShipCard(props: {
             </button>
           }
         >
-          <span class="am-pick-go">{props.passage === 'keeping' ? 'In company' : 'Under way to her'}</span>
+          <span class="am-pick-go">
+            {props.passage ? (props.passage === 'keeping' ? 'In company' : 'Under way to her') : props.contact.doing}
+          </span>
         </Show>
         <button title={'Centre the chart on ' + ship().name} onClick={() => props.follow()}>
           <Glyph name="focus" size={15} /> Follow

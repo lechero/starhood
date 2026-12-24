@@ -3,19 +3,35 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { TAU } from '../lib/astro/constants';
 import { hullPose } from '../lib/flight/steering';
 import type { DeckStatus } from './ship-ports';
-import { fleetPositions, type Capital } from './capitals';
+import { fleetPositions, plies, type Capital, type FleetRun } from './capitals';
+import { harbour } from './harbour';
 
 // Reuse the exact orbital fix drawn by the station map. This snapshot only
 // goes to the renderer. The player's orders, clock and stores stay on Aurora.
 export function fleetObserver(s: DeckStatus, ship: Capital) {
+  if (plies(ship)) return runObserver(s, ship);
   if (ship.hull === 'vigil' && s.escortHost && s.escortHost !== ship.id) ship = { ...ship, id: s.escortHost };
   const ring = s.orbitFor(ship.id);
   const contact = fleetPositions(s, ring).find((p) => p.ship.hull === ship.hull);
   if (!contact) return;
   const { offset, tangent, period } = contact;
+  return observed(s, ship, offset, tangent.map((v) => (v * TAU) / period) as Vec3);
+}
+
+// A ship on a run of her own is where the traffic's timetable has her. She is
+// seen from the world she is at, or the nearer of her two while under way, and
+// `doing` says what she is about, as her name on the chart does.
+function runObserver(s: DeckStatus, ship: FleetRun) {
+  const { seen, host, offset, velocity } = harbour(s).fix(ship);
+  return { ...observed(s, { ...ship, id: host }, offset, velocity), doing: seen.label, underWay: seen.moving };
+}
+
+// The deck of a ship `offset` km from the world she is at, making `way` km/s past it.
+function observed(s: DeckStatus, ship: Capital, offset: Vec3, way: Vec3): Observed {
+  const ring = s.orbitFor(ship.id);
   const position = ring.position.map((p, i) => p + offset[i]) as Vec3;
-  const velocity = ring.velocity.map((v, i) => v + (tangent[i] * TAU) / period) as Vec3;
-  const [x, y, z] = tangent;
+  const velocity = ring.velocity.map((v, i) => v + way[i]) as Vec3;
+  const [x, y, z] = way;
   const heading = Math.atan2(y, x);
   const pitch = Math.atan2(z, Math.hypot(x, y));
   const pose = hullPose(heading, pitch, new Quaternion());
@@ -38,8 +54,17 @@ export function fleetObserver(s: DeckStatus, ship: Capital) {
     ship,
     status,
     altitude: Math.hypot(...offset) - ring.host.radiusKm,
-    speed: (Math.hypot(...tangent) * TAU) / period,
+    speed: Math.hypot(...way),
   };
 }
 
-export type FleetObserver = NonNullable<ReturnType<typeof fleetObserver>>;
+type Observed = {
+  ship: Capital;
+  status: DeckStatus;
+  altitude: number;
+  speed: number;
+  // What a ship on a run is doing: "En route · Moon", and whether she is under way.
+  doing?: string;
+  underWay?: boolean;
+};
+export type FleetObserver = Observed;

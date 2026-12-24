@@ -1,9 +1,9 @@
 import { subtract } from '../lib/flight/propagator';
 import { admiralRange } from './admiral-zoom';
 import { ramp } from './aurora/flight-physics';
-import { fleetKey, fleetPositions } from './capitals';
+import { fleetKey, fleetPositions, unitOf } from './capitals';
 import { SHOWN } from './chart-viewport';
-import type { localFrame } from './ship-local';
+import { MARKED_RING, type localFrame } from './ship-local';
 import { bearingDial, type ProximityMark } from './ship-navigation';
 import type { DeckStatus } from './ship-ports';
 import type { MapHit } from './ship-rendezvous';
@@ -34,7 +34,7 @@ export function fleetCompass(
   const project = solarProjection(1, 1, angle, polar);
   const size = Math.max(24, Math.min(42, Math.min(width, height) * 0.079));
   const marks = fleetPositions(s, ring)
-    .filter(({ ship }) => authorityFor(ship) === 'command' && ship.hull !== followed && ship.hull !== alongside)
+    .filter(({ ship }) => authorityFor(ship) === 'command' && unitOf(ship) !== followed && unitOf(ship) !== alongside)
     .map(({ ship, offset, tangent }) => {
       const delta = subtract(offset, own);
       const km = Math.hypot(...delta);
@@ -54,7 +54,7 @@ export function fleetCompass(
         km,
         ship,
         size,
-        key: ship.hull,
+        key: unitOf(ship),
         r: size * 0.6 + 6,
         bearing: Math.atan2(-direction.y, direction.x),
       };
@@ -131,9 +131,9 @@ export function fleetMarkers(contacts: Contact[], local: Local | null, strength:
   const fleet: MarkerFrame['fleet'] = [];
   const onRim = new Map(contacts.map((p) => [p.key, p]));
   const reveal = ramp(orbital, 0.36, 0.96);
-  if (local?.resolved) {
+  if (local?.resolved && (local.radius * local.ring.radius) / local.reach > MARKED_RING) {
     for (const p of local.fleet) {
-      const at = onRim.get(p.ship.hull);
+      const at = onRim.get(unitOf(p.ship));
       const x = p.x - local.ship.x,
         y = p.y - local.ship.y;
       if (at) {
@@ -143,7 +143,7 @@ export function fleetMarkers(contacts: Contact[], local: Local | null, strength:
         at.y += (y - at.y) * t;
         const size = at.size * strength + p.size * orbital * local.resolve;
         fleet.push({ ...at, size, behind: p.behind * t, depth: p.depth });
-        onRim.delete(p.ship.hull);
+        onRim.delete(unitOf(p.ship));
       } else if (reveal > 0) {
         // Keep even fully occluded hulls in Orbit's depth ordering.
         fleet.push({
@@ -157,6 +157,12 @@ export function fleetMarkers(contacts: Contact[], local: Local | null, strength:
         });
       }
     }
+  }
+  // Ships travelling between Earth and the Moon can stay in view long
+  // after the station ring has closed. Each unit owns its own model.
+  if (local && reveal > 0) {
+    for (const p of local.runs)
+      fleet.push({ ...p, x: p.x - local.ship.x, y: p.y - local.ship.y, size: p.size * reveal * p.ink });
   }
   for (const p of onRim.values()) fleet.push({ ...p, size: p.size * strength, behind: 0, depth: 0 });
   return { ship: { x: 0, y: 0 }, view: local?.view, fleet, resolved: fleet.length > 0 };

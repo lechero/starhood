@@ -15,12 +15,26 @@ export interface HarbourTools {
   reserve?(p: Point): boolean;
   path(points: Vec3[], color: string, weight?: number, dash?: number[]): void;
   // True when the name found room.
-  label(p: Point, text: string, color: string, gap: number, key: string, tag: { text: string; color: string }): boolean;
+  label(
+    p: Point,
+    text: string,
+    color: string,
+    gap: number,
+    key: string,
+    tag?: { text: string; color: string },
+  ): boolean;
   // The ring is drawn, with its stations. Otherwise only deep-space runs show.
   resolved: boolean;
   // Close enough to name every ship, the ones alongside too.
   close: boolean;
   ringKm: number;
+  // The ships of the fleet this chart draws from their hulls' own models, by
+  // runner: the marker's size and the ship's colour. One of them gets no
+  // glyph, a track in her colour and a name clear of her marker, and a ship
+  // of the fleet that is not among them is not drawn at all.
+  // `own` marks the ship the chart follows: her run is drawn, and the chart
+  // names her itself.
+  hulls?: Map<string, { size: number; color: string; own?: boolean }>;
 }
 
 const stageInk: Record<Stage, string> = {
@@ -93,6 +107,14 @@ function hull(ctx: CanvasRenderingContext2D, kind: CraftKind, count: number) {
     ctx.lineTo(-6, 1.2);
     ctx.lineTo(-6, 3.4);
     ctx.lineTo(1, 3.4);
+  } else if (kind === 'capital') {
+    // A ship of the fleet, where a chart has no room for her model: a long hull.
+    ctx.moveTo(10, 0);
+    ctx.lineTo(4, -3);
+    ctx.lineTo(-8, -3);
+    ctx.lineTo(-10, 0);
+    ctx.lineTo(-8, 3);
+    ctx.lineTo(4, 3);
   } else if (kind === 'pirate') {
     // A raider: a barbed head, swept wider than any honest ship.
     ctx.moveTo(8, 0);
@@ -125,7 +147,7 @@ export function drawCraft(
   const color = kindInk[seen.kind];
   ctx.save();
   ctx.translate(p.x, p.y);
-  if (seen.stage === 'berthed') {
+  if (seen.stage === 'berthed' && seen.kind !== 'capital') {
     // Alongside she is a pip on the station's rim.
     ctx.beginPath();
     ctx.arc(0, 0, 2.3 * scale, 0, TAU);
@@ -153,6 +175,8 @@ interface Contact {
   heading: number;
   legs?: ReturnType<Harbour['legs']>;
   deep: boolean;
+  // Her marker, when the chart draws her from her hull's model.
+  hulled?: { size: number; color: string; own?: boolean };
 }
 
 // Where a chart of one world puts every ship it can see: where she is. A call
@@ -163,14 +187,20 @@ function contacts(harbour: Harbour, tools: HarbourTools): Contact[] {
   const list: Contact[] = [];
   for (const seen of harbour.sightings) {
     if (seen.host !== host && !seen.between?.includes(host)) continue;
+    const hulled = tools.hulls?.get(seen.id);
+    if (tools.hulls && seen.hull && !hulled) continue;
     const offset = harbour.from(seen, host);
     const deep = Math.hypot(...offset) > 2.4 * tools.ringKm;
-    if (!tools.resolved && !deep) continue;
+    if (!hulled && !tools.resolved && !deep) continue;
     const p = project(offset);
     let heading = 0;
     const legs = harbour.legs(seen, host);
     if (legs) {
       const [a, b] = legs.heading.map(project);
+      heading = Math.atan2(b.y - a.y, b.x - a.x);
+    } else if (seen.kind === 'capital') {
+      // On station she keeps her orbit, and heads along it.
+      const [a, b] = harbour.making(seen, host).map(project);
       heading = Math.atan2(b.y - a.y, b.x - a.x);
     } else if (seen.host === host) {
       // On a call she heads for the berth, or away from it.
@@ -183,7 +213,7 @@ function contacts(harbour: Harbour, tools: HarbourTools): Contact[] {
             ? inward + Math.PI / 2
             : inward;
     }
-    list.push({ seen, p, heading, legs, deep });
+    list.push({ seen, p, heading, legs, deep, hulled });
   }
   return list;
 }
@@ -192,23 +222,24 @@ function contacts(harbour: Harbour, tools: HarbourTools): Contact[] {
 // tracks first, then, once the chart's own names are down, theirs.
 export function chartHarbour(ctx: CanvasRenderingContext2D, harbour: Harbour, tools: HarbourTools) {
   const seenHere = contacts(harbour, tools).filter(
-    ({ p }) => !tools.reserve || !tools.onChart(p, 10) || tools.reserve(p),
+    ({ p, hulled }) => hulled || !tools.reserve || !tools.onChart(p, 10) || tools.reserve(p),
   );
   return {
     marks() {
-      for (const { seen, legs, p } of seenHere) {
+      for (const { seen, legs, p, hulled } of seenHere) {
         if (!legs || seen.kind === 'escort') continue;
-        const color = kindInk[seen.kind];
+        const color = hulled?.color ?? kindInk[seen.kind];
         if (tools.onChart(p, 400) || seen.between) tools.path(legs.ahead, color + '5c', 1, [2, 5]);
         if (tools.onChart(p, wakePixels)) wake(ctx, [...legs.astern.slice(0, -1).map(tools.project), p], color);
       }
-      for (const { seen, p, heading } of seenHere) if (tools.onChart(p, 10)) drawCraft(ctx, seen, p, heading);
+      for (const { seen, p, heading, hulled } of seenHere)
+        if (!hulled && tools.onChart(p, 10)) drawCraft(ctx, seen, p, heading);
     },
     names() {
       const shown = seenHere
-        .filter(({ seen, p, deep }) => {
-          if (!tools.onChart(p, -4)) return false;
-          if (tools.close) return true;
+        .filter(({ seen, p, deep, hulled }) => {
+          if (hulled?.own || !tools.onChart(p, -4)) return false;
+          if (tools.close || hulled) return true;
           // Further out only the calls in hand and the long runs are named,
           // and whoever keeps the peace or breaks it: a captain wants to know.
           return (
@@ -218,16 +249,20 @@ export function chartHarbour(ctx: CanvasRenderingContext2D, harbour: Harbour, to
         })
         .sort((a, b) => stageRank(a.seen.stage) - stageRank(b.seen.stage));
       let named = 0;
-      for (const { seen, p } of shown) {
-        // A crowded ring keeps room for its own names.
-        if (!tools.close && named >= 7) break;
+      for (const { seen, p, hulled } of shown) {
+        // A crowded ring keeps room for its own names. A ship of the fleet is always named.
+        if (!tools.close && !hulled && named >= 7) continue;
         const color = stageInk[seen.stage];
         // Say where she is bound if there is room, and at least what she is doing.
-        const says = [seen.label, stageSaid(seen.kind, seen.stage)].map((text) => ({
-          text: text.toUpperCase(),
-          color,
-        }));
-        if (says.some((tag) => tools.label(p, seen.name, kindInk[seen.kind], 9, 'traffic/' + seen.id, tag))) named++;
+        const says: ({ text: string; color: string } | undefined)[] = [
+          seen.label,
+          stageSaid(seen.kind, seen.stage),
+        ].map((text) => ({ text: text.toUpperCase(), color }));
+        // A hull drawn on the chart is not left without a name: on a small chart her name alone will do.
+        if (hulled) says.push(undefined);
+        const ink = hulled?.color ?? kindInk[seen.kind];
+        const gap = hulled ? hulled.size * 0.61 + 6 : 9;
+        if (says.some((tag) => tools.label(p, seen.name, ink, gap, 'traffic/' + seen.id, tag)) && !hulled) named++;
       }
     },
   };
@@ -305,6 +340,10 @@ export function dialHarbour(
     let heading: number;
     if (legs) {
       const [a, b] = legs.heading.map((v) => from(seen.host, v));
+      heading = Math.atan2(b.y - a.y, b.x - a.x);
+    } else if (seen.kind === 'capital') {
+      // On station she keeps her orbit, and heads along it.
+      const [a, b] = harbour.making(seen, seen.host).map((v) => from(seen.host, v));
       heading = Math.atan2(b.y - a.y, b.x - a.x);
     } else {
       // On a call she heads for the berth, or away from it.

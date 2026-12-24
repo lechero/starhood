@@ -2,7 +2,7 @@ import { TAU } from '../lib/astro/constants';
 import { berthId, berthSlot } from '../lib/vessel/orders';
 import type { Circle } from '../lib/vessel/track';
 import { auroraMetres, inferredLength } from './canon-fleet';
-import { capitals, type Capital, type Hull } from './capitals';
+import { capitals, fleetFor, type Capital, type Hull } from './capitals';
 import { arsenal, isArmed } from './fleet-arsenal';
 import { inspectionLabel } from './fleet-inspection';
 import { orbitalPort } from './ship-ports';
@@ -91,13 +91,17 @@ export const aurora: Vessel = {
   bays: '48 fighters · 12 shuttles',
 };
 
+// A sister of a class is entered under the class she flies. The registry, the
+// drive figures and the order book belong to the ship that leads it, so a
+// sister reports no drive and takes no orders from the flagship.
 function enlist(ship: Capital): Vessel {
   const { hull } = ship;
+  const leads = !ship.unit;
   const bays = inspectionLabel(ship, 'Bays');
   return {
     id: hull,
     name: ship.name,
-    registry: registries[hull],
+    registry: leads ? registries[hull] : undefined,
     faction: ship.faction,
     kind: ship.kind,
     role: ship.role,
@@ -107,8 +111,8 @@ function enlist(ship: Capital): Vessel {
     battery: isArmed(hull) ? arsenal[hull].name : undefined,
     // Some hulls show drives or generators where others show bays.
     bays: bays === 'Bays' || bays === 'Falcons' ? bays : undefined,
-    drive: flags[ship.faction] === 'command' ? drives[hull] : undefined,
-    tender: flags[ship.faction] === 'command' && !!drives[hull] && tenders.includes(hull),
+    drive: leads && flags[ship.faction] === 'command' ? drives[hull] : undefined,
+    tender: leads && flags[ship.faction] === 'command' && !!drives[hull] && tenders.includes(hull),
     capital: ship,
   };
 }
@@ -135,12 +139,14 @@ export function particulars(vessel: Vessel): [name: string, value: string][] {
 // The world whose fleet the flagship commands. The Jung line lies at its own
 // worlds in the deep system and is on no roster of this one.
 export const fleetHost = capitals[0].id;
-export const rosterFor = (host: string) => [aurora, ...capitals.filter((ship) => ship.id === host).map(enlist)];
+export const rosterFor = (host: string) => [aurora, ...fleetFor(host).map(enlist)];
 // A hull's own entry, whatever world she lies at. The escort follows Aurora and is on no roster where she goes.
 export function vesselOf(hull: string) {
   const ship = capitals.find((item) => item.hull === hull);
   return ship && enlist(ship);
 }
+// The entry of one ship on a chart: her own, when she is a sister of her class.
+export const vesselFor = (ship: Capital) => enlist(ship);
 export const commandable = (vessel: Vessel) => vessel.authority === 'command' && !!vessel.drive;
 
 // The eight stations of a world's ring, where a ship under your flag can

@@ -14,8 +14,9 @@ import { random } from '../world/random';
 import { fix, phasing, phasingWait, transfer, turnRate, type Circle, type Leg } from './track';
 
 // A police cutter keeps a beat. A pirate is a raider, and works only where
-// `security.ts` lets her.
-export type CraftKind = 'freighter' | 'shuttle' | 'courier' | 'tug' | 'escort' | 'patrol' | 'police' | 'pirate';
+// `security.ts` lets her. A capital is a ship of the fleet on a run of her own.
+export type CraftKind =
+  'freighter' | 'shuttle' | 'courier' | 'tug' | 'escort' | 'patrol' | 'police' | 'pirate' | 'capital';
 // A call at a berth runs through these in order: approaching (still on the
 // transfer), lining up, docking, berthed, undocking, departing.
 export type Stage =
@@ -45,8 +46,15 @@ export const stageNames: Record<Stage, string> = {
 };
 // A raider's lap of a world is a prowl, and her berth is where she lies up.
 const raiderWords: Partial<Record<Stage, string>> = { patrol: 'Prowling', berthed: 'Lying up', 'en-route': 'Running' };
+// A ship of the fleet comes alongside nothing. Her call is a station she keeps in orbit.
+const stationWords: Partial<Record<Stage, string>> = {
+  'lining-up': 'Taking station',
+  docking: 'Taking station',
+  berthed: 'On station',
+  undocking: 'Leaving station',
+};
 export const stageSaid = (kind: CraftKind, stage: Stage) =>
-  (kind === 'pirate' ? raiderWords[stage] : undefined) ?? stageNames[stage];
+  (kind === 'pirate' ? raiderWords[stage] : kind === 'capital' ? stationWords[stage] : undefined) ?? stageNames[stage];
 // The stages of one call, as a ship passes through them.
 export const callStages: Stage[] = ['approaching', 'lining-up', 'docking', 'berthed', 'undocking', 'departing'];
 
@@ -87,6 +95,8 @@ export interface Runner {
   id: string;
   name: string;
   kind: CraftKind;
+  // The class of a ship of the fleet, for the charts that draw her from her hull's model.
+  hull?: string;
   // Ships in the flight. A pair flies as one contact.
   count?: number;
   home: [host: string, place: string];
@@ -166,6 +176,7 @@ export interface Sighting {
   id: string;
   name: string;
   kind: CraftKind;
+  hull?: string;
   count: number;
   stage: Stage;
   // What she is doing, as a chart says it: "Docking · Meridian Yard".
@@ -499,7 +510,7 @@ export class TrafficSchedule {
   }
 
   private underWay(runner: Runner, move: Hop | Transit, time: number): Sighting {
-    const base = { id: runner.id, name: runner.name, kind: runner.kind, count: runner.count ?? 1 };
+    const base = { id: runner.id, name: runner.name, kind: runner.kind, hull: runner.hull, count: runner.count ?? 1 };
     const span = move.until - move.from;
     const since = time - move.from,
       left = move.until - time;
@@ -619,6 +630,7 @@ export class TrafficSchedule {
       id,
       name: runner.name,
       kind: runner.kind,
+      hull: runner.hull,
       count: runner.count ?? 1,
       stage,
       label: stageSaid(runner.kind, stage) + ' · ' + spot.place.name,
@@ -637,7 +649,7 @@ export class TrafficSchedule {
   // An escort flies her leader's runs and stands off while she lies alongside.
   private company(runner: Runner, time: number): Sighting {
     const lead = this.sighting(runner.lead!, time);
-    const base = { id: runner.id, name: runner.name, kind: runner.kind, count: runner.count ?? 2 };
+    const base = { id: runner.id, name: runner.name, kind: runner.kind, hull: runner.hull, count: runner.count ?? 2 };
     if (!lead.place || !lead.berth)
       return { ...lead, ...base, stage: 'escorting', label: stageNames.escorting + ' · ' + lead.name };
     const spot = this.placed(lead.host, lead.place, time);

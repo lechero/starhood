@@ -46,6 +46,9 @@ const models: Record<CraftKind, () => Model> = {
   // the colour of their running lights.
   police: () => ({ geometry: kestrelGeometry(), metres: workboatMetresPerUnit }),
   pirate: () => ({ geometry: kestrelGeometry(), metres: workboatMetresPerUnit }),
+  // A ship of the fleet keeps a station in orbit and comes alongside none,
+  // so no rim ever shows her. This entry only completes the table.
+  capital: () => ({ geometry: mammothGeometry(), metres: workboatMetresPerUnit }),
 };
 // Scale an airframe to its published length, nose to tail.
 function fitted(geometry: BufferGeometry, metres: number): Model {

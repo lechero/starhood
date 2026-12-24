@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { capitals, fleetFor } from './capitals';
-import { aurora, berthsFor, charted, commandable, particulars, readiness, rosterFor, stationKeys } from './vessel-roster';
+import {
+  aurora,
+  berthsFor,
+  charted,
+  commandable,
+  particulars,
+  readiness,
+  rosterFor,
+  stationKeys,
+  vesselFor,
+} from './vessel-roster';
 
 const roster = rosterFor('earth');
 // The Jung line lies off Neptune and its pickets off Uranus. A hostile hull is
@@ -27,6 +37,26 @@ describe('vessel roster', () => {
     const listed = afloat.slice(1).map((vessel) => vessel.id);
     expect(listed.toSorted()).toEqual(capitals.map((ship) => ship.hull).toSorted());
     expect(new Set(afloat.map((vessel) => vessel.id)).size).toBe(afloat.length);
+  });
+
+  it('lists the lunar squadron at the Moon and gives a sister no orders of her own', () => {
+    const lunar = rosterFor('moon');
+    expect(lunar[0]).toBe(aurora);
+    expect(lunar.slice(1).map((vessel) => vessel.name)).toEqual(fleetFor('moon').map((ship) => ship.name));
+    expect(lunar.length).toBeGreaterThan(4);
+    for (const vessel of lunar.slice(1)) {
+      // The order book and the drive tables are kept by class, for the class leaders at Earth.
+      expect(commandable(vessel)).toBe(false);
+      expect([vessel.registry, vessel.drive, vessel.tender]).toEqual([undefined, undefined, false]);
+      expect(particulars(vessel).every(([, value]) => value.length > 0)).toBe(true);
+      expect(vesselFor(vessel.capital!)).toEqual(vessel);
+      // Her leader keeps what she had.
+      const lead = roster.find((one) => one.id === vessel.id)!;
+      expect(lead.name).not.toBe(vessel.name);
+      expect(lead.metres).toBe(vessel.metres);
+    }
+    expect(lunar.some((vessel) => vessel.id === 'defender')).toBe(true);
+    expect(commandable(roster.find((one) => one.id === 'defender')!)).toBe(true);
   });
 
   it('keeps every hostile hull away from Earth, out at Neptune and Uranus', () => {
