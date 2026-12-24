@@ -720,7 +720,7 @@ export function shipView(
   function chartOverlays() {
     const box = scope.getBoundingClientRect();
     const controls = frame.parentElement!.querySelectorAll(
-      '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-zoom, .am-dock, .am-ops, [data-hud] :is(.vc-sheet,.vc-board,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel',
+      '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-captions, .am-dock, .am-ops, [data-hud] :is(.vc-sheet,.vc-board,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel',
     );
     return Array.from(controls, (control) => {
       const rect = control.getBoundingClientRect();

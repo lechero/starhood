@@ -1,16 +1,19 @@
-import { For, createMemo } from 'solid-js';
+import { For, createMemo, createSignal } from 'solid-js';
 import { admiralPosition, admiralTick, type AdmiralScale } from '~/engine/admiral-zoom';
 import { Glyph } from '~/components/ui/icons';
 import './admiral-ruler.css';
 
 export function AdmiralRuler(props: {
   scale: AdmiralScale;
+  vertical?: boolean;
   fit: () => void;
   next?: string;
   seek: (position: number) => void;
   step: (direction: 'in' | 'out', repeat: boolean) => void;
 }) {
   const scale = () => props.scale;
+  // Touch browsers can drop :active while the native slider is still moving.
+  const [touching, setTouching] = createSignal(false);
   const bands = createMemo(() => {
     const counts = { ship: 0, tactical: 0, navigation: 0, solar: 0 };
     const levels = scale().levels;
@@ -27,61 +30,79 @@ export function AdmiralRuler(props: {
   const tick = () => admiralTick(scale());
   const index = () => scale().position;
   const level = () => scale().current;
+  const reading = () => level().name + ' · ' + level().range;
   const percent = (n: number) => (100 * n) / max() + '%';
   return (
     <div class="sd-ruler ad-ruler" data-zone={level().zone}>
-      <label class="ad-reading" title="Choose a zoom level">
-        <b>{level().name}</b>
-        <em>{level().range}</em>
-        <Glyph name="down" size={13} />
-        <select
-          aria-label="Zoom level"
-          value={level() === scale().levels[index()] ? String(index()) : ''}
-          onChange={(event) => props.seek(Number(event.currentTarget.value))}
+      <div class="ad-presets">
+        <label class="ad-reading" title="Choose a zoom level">
+          <b>{level().name}</b>
+          <em>{level().range}</em>
+          <Glyph name="down" size={13} />
+          <select
+            aria-label="Zoom level"
+            value={level() === scale().levels[index()] ? String(index()) : ''}
+            onChange={(event) => props.seek(Number(event.currentTarget.value))}
+          >
+            <option value="" disabled hidden>
+              {level().name} · {level().range}
+            </option>
+            <For each={scale().levels} keyed={false}>
+              {(item, i) => (
+                <option value={String(i)}>
+                  {item().name} · {item().range}
+                </option>
+              )}
+            </For>
+          </select>
+        </label>
+        <button
+          class="ad-advance"
+          aria-label={'Smart zoom · ' + props.next}
+          title={'Smart zoom · ' + props.next}
+          onClick={() => props.fit()}
         >
-          <option value="" disabled hidden>
-            {level().name} · {level().range}
-          </option>
-          <For each={scale().levels} keyed={false}>
-            {(item, i) => (
-              <option value={String(i)}>
-                {item().name} · {item().range}
-              </option>
-            )}
-          </For>
-        </select>
-      </label>
-      <button
-        class="ad-advance"
-        aria-label={'Smart zoom · ' + props.next}
-        title={'Smart zoom · ' + props.next}
-        onClick={() => props.fit()}
-      >
-        <Glyph name="forward" size={16} />
-      </button>
+          <Glyph name="forward" size={16} />
+        </button>
+      </div>
       <div class="ad-track">
-        <div class="ad-ticks" style={{ '--progress': percent(tick()), '--tick': percent(1) }}>
+        <div
+          class="ad-ticks"
+          aria-hidden="true"
+          data-reading={props.vertical ? reading() : undefined}
+          style={{ '--progress': percent(tick()), '--tick': percent(1) }}
+        >
           <For each={scale().levels} keyed={false}>
             {(item, i) => (
-              <i data-zone={item().zone} data-current={i === index()} style={{ left: percent(item().tick) }} />
+              <i
+                data-zone={item().zone}
+                data-current={i === index()}
+                style={{ 'inset-inline-start': percent(item().tick) }}
+              />
             )}
           </For>
         </div>
         <input
           aria-label="View zoom"
+          aria-orientation={props.vertical ? 'vertical' : 'horizontal'}
           type="range"
           min="0"
           max={max()}
           step="any"
           value={tick()}
           title="Drag for fine zoom or use the arrow keys to step"
-          aria-valuetext={level().name + ' · ' + level().range}
+          aria-valuetext={reading()}
+          data-touching={touching()}
+          onTouchStart={() => setTouching(true)}
+          onTouchEnd={() => setTouching(false)}
+          onTouchCancel={() => setTouching(false)}
           onKeyDown={(event) => {
-            const inward = event.key === 'ArrowLeft' || event.key === 'ArrowDown';
-            if (inward || event.key === 'ArrowRight' || event.key === 'ArrowUp') {
-              event.preventDefault();
-              props.step(inward ? 'in' : 'out', event.repeat);
-            }
+            // The closest stop is at the top of the rail and the left of the battle ruler.
+            const { key } = event;
+            if (key !== 'ArrowUp' && key !== 'ArrowDown' && key !== 'ArrowLeft' && key !== 'ArrowRight') return;
+            event.preventDefault();
+            const inward = key === 'ArrowLeft' || key === (props.vertical ? 'ArrowUp' : 'ArrowDown');
+            props.step(inward ? 'in' : 'out', event.repeat);
           }}
           onInput={(event) => {
             const value = event.currentTarget.valueAsNumber;
