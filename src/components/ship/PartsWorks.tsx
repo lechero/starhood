@@ -66,9 +66,11 @@ export function PartRecipes(props: { works: Works; say: (text: string) => void }
   const place = createMemo(() => berthOf(props.works));
   const plans = () => props.works.industry.locker.plans;
   const list = createMemo(() =>
-    loose.filter(
-      (part) => forSale(part.id) && (kind() === 'known' ? plans().includes(part.id) : part.family === kind()),
-    ),
+    loose.filter((part) => {
+      // A drawing that was found is as good as one that was bought.
+      const known = plans().includes(part.id);
+      return kind() === 'known' ? known : part.family === kind() && (known || forSale(part.id));
+    }),
   );
   const make = (part: Component) => {
     const id = partRecipeId(part.id);

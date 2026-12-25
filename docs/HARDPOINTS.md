@@ -127,6 +127,20 @@ The fitting screen has a list beside the ship, *On the range*. What it offers fo
 - **On a set course.** `sentAt` in `heat.ts` says whether a ship can lock on, only see, or do neither. A salvo without a lock flies on a set course. Decoys do not pull it away, and it does not follow.
 - **Strike and leave.** `strikes: true` on a fighter with a skin: she fires until her heat gives her away, goes out of reach, cools down and comes back. It turns some lost fights of the Beak and the Corvus round, and against most others it is no better than staying. No battle of the book uses it.
 
+### Drawings that no yard sells
+
+`src/lib/flight/ship-finds.ts` has three places where one can turn up. **They are a proposal: the figures and the places are for Miguel to agree on.**
+
+| Place | How often |
+| --- | --- |
+| The hold of a raider | With every second bounty |
+| The pay for an order of material | With every sixth order |
+| A present from a world she flies for | After every twenty jobs for that world |
+
+- They go by counts that the save has kept all along, so a reload finds the same drawing and old saves need no change.
+- A captain who knows all of them finds no more. While The Black Ship is closed to visitors nothing is found at all.
+- Shell of the Drazzan still has no place in the game where it can be found.
+
 ## Balance
 
 Fits of equal cost on the same hull, fought against each other with `src/lib/fitting/duel.ts`. Run on 2026-12-25 with `node --import tsx scripts/balance.ts`. It draws 384 fits for each hull, lets the weaker half drop out until 24 are left, and has each pair of those fight 200 times. The best eight are shown.
