@@ -1,0 +1,233 @@
+import { afterEach, expect, it } from 'vitest';
+import { J2000 } from '../lib/astro/constants';
+import { FlightSimulation } from '../lib/flight/simulation';
+import { subtract } from '../lib/flight/propagator';
+import { fleetBook } from '../lib/vessel/fleet-book';
+import { parseBook } from '../lib/vessel/order-save';
+import { waypointAt, waypointPlan } from '../lib/vessel/waypoint';
+import { livingSol } from '../lib/world/system';
+import { LOCAL_LIMIT_KM } from './admiral-zoom';
+import { BattleField } from './battle-field';
+import { fleetKey, fleetPositions, shipOf } from './capitals';
+import { fleetObserver } from './fleet-observer';
+import { canCommand } from './fleet-orders';
+import { Navigation } from './guidance';
+import {
+  assignment,
+  destination,
+  dispatchLocal,
+  planLocalGroup,
+  heightLimit,
+  metres,
+  pickCell,
+  type Cell,
+} from './local-command';
+import { battleGridFit, battlePlane } from './local-plot';
+import { OrbitalPorts } from './ship-ports';
+import { VesselBattle } from './vessel-battle';
+
+afterEach(() => fleetBook.clear());
+
+const key = 'fleet/intrepid';
+const block: Cell = { host: 'earth', block: 8000, reach: 32546, x: 1, y: 2, z: 8000, origin: [0, 0, 0] };
+
+function voyage() {
+  const simulation = new FlightSimulation(livingSol, 'earth', J2000);
+  const nav = new Navigation(simulation, () => {}, false, undefined, true);
+  const ports = new OrbitalPorts(J2000);
+  function state(t = 0) {
+    simulation.clock.elapsed = t;
+    simulation.sync();
+    return ports.snapshot(nav.snapshot());
+  }
+  function position(t: number) {
+    const s = state(t);
+    return fleetPositions(s, s.orbitFor('earth')).find((p) => fleetKey(p.ship) === key)!.offset;
+  }
+  return { state, position };
+}
+
+it('picks the same column from either side of a tilted grid and freezes its frame when the focus moves', () => {
+  for (const polar of [0, 0.65, 2.4]) {
+    const plane = battlePlane(1500, 650, 0.7, polar, 20, [12000, -7000, 5000]);
+    const cell = pickCell(plane, 'battle', plane.project([38, -13, 5]));
+    if (typeof cell === 'string') throw Error(cell);
+    expect(cell).toMatchObject({ x: 6, y: -2, block: 4 });
+    expect(heightLimit(cell)).toBe(20);
+    plane.grid.origin[0] = 555;
+    expect(metres(destination({ ...cell, z: -8.125 }))).toEqual([38000, -13000, -3125]);
+  }
+});
+it('prevents ambiguous edge-on commands and caps the entire 3D radius including Z', () => {
+  const edge = battlePlane(800, 600, 0, Math.PI / 2, 20, [0, 0, 0]);
+  expect(pickCell(edge, 'battle', { x: 20, y: 10 })).toMatch(/Tilt/);
+  const plane = battlePlane(1600, 600, 0, 0, LOCAL_LIMIT_KM, [0, 0, 0]);
+  const cell = pickCell(plane, 'earth', plane.project([1799999, 10000, 0]));
+  if (typeof cell === 'string') throw Error(cell);
+  expect(Math.hypot(...destination({ ...cell, z: heightLimit(cell) }))).toBeCloseTo(LOCAL_LIMIT_KM, 2);
+  expect(pickCell(plane, 'earth', plane.project([2200000, 0, 0]))).toMatch(/maximum/);
+  const { state } = voyage();
+  expect(assignment(state(), key, { ...cell, z: -heightLimit(cell) - 0.01 })).toMatch(/radius/);
+  expect(assignment(state(), key, { ...cell, x: 8 })).toMatch(/radius/);
+});
+it('flies, saves, holds and recalls to the original orbit at the correct future phase', () => {
+  const { state, position } = voyage();
+  const start = position(0);
+  expect(dispatchLocal(state(), key, block)).toBeUndefined();
+  const leg = fleetBook.waypoint('intrepid', 0)!;
+  expect(leg.from).toEqual(start);
+  expect(fleetBook.dispatchHold('intrepid', 0)).toMatch(/Recall/);
+  const saved = fleetBook.save();
+  fleetBook.clear();
+  fleetBook.restore(saved);
+  expect(position(leg.end / 2)).toEqual(waypointAt(leg, leg.end / 2));
+  expect(position(leg.end + 600)).toEqual(destination(block));
+  const now = leg.end + 600;
+  const held = state(now);
+  const observer = fleetObserver(held, shipOf(key)!)!;
+  expect(observer.speed).toBe(0);
+  expect(observer.altitude).toBeCloseTo(Math.hypot(...leg.to) - held.orbitFor('earth').host.radiusKm, 6);
+  expect(dispatchLocal(held, key)).toBeUndefined();
+  const home = fleetBook.waypoint('intrepid', now)!;
+  expect(home.from).toEqual(leg.to);
+  expect(home.returning).toBe(true);
+  expect(fleetBook.spent('intrepid')).toBe(leg.burn);
+  expect(dispatchLocal(state(now + 5), key, block)).toMatch(/Returning/);
+  expect(fleetBook.waypoint('intrepid', home.end)).toBeUndefined();
+  expect(Math.hypot(...subtract(home.to, position(home.end)))).toBeLessThan(0.001);
+});
+it('rejects invalid ships, worlds, surface blocks, corrupt saves and unaffordable legs', () => {
+  const s = voyage().state();
+  expect(assignment(s, 'fleet/takaran', block)).toMatch(/command/);
+  expect(assignment(s, key, { ...block, host: 'moon' })).toMatch(/world/);
+  expect(assignment(s, key, { ...block, x: 0, y: -1, z: 0 })).toMatch(/Inside Earth/);
+  const leg = assignment(s, key, block);
+  if (typeof leg === 'string') throw Error(leg);
+  expect(fleetBook.sendToBlock(leg, J2000, leg.burn - 0.1)).toBe(false);
+  expect(fleetBook.sendToBlock({ ...leg, end: NaN }, J2000, 100)).toBe(false);
+  expect(fleetBook.spent('intrepid')).toBe(0);
+  const old = JSON.parse(fleetBook.save());
+  delete old.waypoints;
+  expect(parseBook(JSON.stringify(old))?.waypoints).toEqual([]);
+  expect(parseBook(JSON.stringify({ ...old, waypoints: [{ ...leg, to: [0, 0] }] }))).toBeUndefined();
+});
+it('goes around the planet even for antipodal blocks and reserves a return burn', () => {
+  const plan = waypointPlan('test', 'earth', 0, [7000, 0, 0], [-9000, 0, 0], 6371, { g: 0.4, deltaV: 2 });
+  if (typeof plan === 'string') throw Error(plan);
+  expect(plan.arc).toBe(true);
+  expect(plan.reserve).toBe(1);
+  for (let i = 0; i <= 100; i++) expect(Math.hypot(...waypointAt(plan, (plan.end * i) / 100))).toBeGreaterThan(6371);
+  expect(waypointAt(plan, plan.end)).toEqual(plan.to);
+});
+it('fits live tracks, sends real formation orders in metres and uses the same plans as the preview', () => {
+  const game = new VesselBattle('eagle', new BattleField());
+  const fleet = game.commands!;
+  const fit = battleGridFit(game);
+  for (const u of game.units.filter((u) => u.kind === 'Ship')) {
+    expect(Math.hypot(...subtract(game.tracks.estimate(u).position, fit.center))).toBeLessThanOrEqual(
+      fit.radius * 1000,
+    );
+  }
+  expect(battleGridFit(game, game.flag.id).center).toEqual(game.flag.position);
+  const units = game.units.filter(canCommand).slice(0, 2);
+  fleet.select(units.map((u) => u.id));
+  fleet.formation = 'Line';
+  const plane = battlePlane(1000, 700, 1.3, 1, 18, [0, 0, 0]);
+  const cell = pickCell(plane, 'battle', plane.project([5, 2, 0]));
+  if (typeof cell === 'string') throw Error(cell);
+  const point = metres(destination({ ...cell, z: -4 }));
+  const preview = fleet.previewMove(point);
+  expect(preview.error).toBeUndefined();
+  expect(fleet.issue({ kind: 'Move', point })).toBe(true);
+  expect(preview.goals[0]).toEqual(point);
+  expect(preview.goals[1]).not.toEqual(point);
+  fleet.members.forEach((unit, i) =>
+    expect(fleet.tasks.get(unit.id)).toEqual({ kind: 'Move', goal: preview.goals[i], plan: preview.plans[i] }),
+  );
+  units[1].deltaV = 0;
+  const rejected = fleet.previewMove(point);
+  expect(rejected.error).toContain(units[1].name);
+  expect(fleet.issue({ kind: 'Move', point })).toBe(false);
+  expect(fleet.warning).toBe(rejected.error);
+});
+
+it('retargets from the current position while keeping the original return reserve', () => {
+  const { state, position } = voyage();
+  expect(dispatchLocal(state(), key, block)).toBeUndefined();
+  const first = fleetBook.waypoint('intrepid', 0)!;
+  const now = first.end / 3;
+  const here = position(now);
+  const next = { ...block, x: -2, z: -3000 };
+  expect(dispatchLocal(state(now), key, next)).toBeUndefined();
+  const leg = fleetBook.waypoint('intrepid', now)!;
+  expect(leg.from).toEqual(here);
+  expect(leg.reserve).toBe(first.reserve);
+  expect(position(leg.end)).toEqual(destination(next));
+  expect(dispatchLocal(state(leg.end), key)).toBeUndefined();
+});
+
+it('carries fleet selection and maneuvers forward from patrol into Battle', () => {
+  const game = new VesselBattle('eagle', new BattleField(), true);
+  game.assemble();
+  const fleet = game.commands!;
+  const escort = game.units.find((u) => u.model === 'vigil' && u.friendly)!;
+  fleet.select([escort.id]);
+  const goal = metres([2, -1, -0.75]);
+  expect(fleet.issue({ kind: 'Move', point: goal })).toBe(true);
+  game.advance(1);
+  game.engage();
+  expect(fleet.members).toEqual([escort]);
+  expect(fleet.tasks.get(escort.id)).toMatchObject({ kind: 'Move', goal });
+  expect(fleet.issue({ kind: 'Attack', target: game.lock })).toBe(true);
+  expect(fleet.tasks.get(escort.id)).toMatchObject({ kind: 'Attack', target: game.lock });
+});
+
+it('dispatches and recalls a whole group in one update each, with different slots and a shared arrival', () => {
+  const { state } = voyage();
+  const s = state();
+  const keys = ['fleet/intrepid', 'fleet/defender', 'fleet/wayfarer'];
+  const layout = { shape: 'Wedge', spacing: 1600 } as const;
+  const plans = planLocalGroup(s, keys, block, layout);
+  if (typeof plans === 'string') throw Error(plans);
+  expect(new Set(plans.map((l) => l.end)).size).toBe(1);
+  expect(new Set(plans.map((l) => l.to.join(','))).size).toBe(3);
+  const updates: string[] = [];
+  const unsubscribe = fleetBook.subscribe(() => updates.push(fleetBook.save()));
+  try {
+    expect(dispatchLocal(s, keys, block, layout)).toBeUndefined();
+    expect(updates.length).toBe(1);
+    expect(parseBook(updates[0])?.waypoints).toEqual(plans);
+    const t = plans[0].end + 1;
+    const held = state(t);
+    const positions = fleetPositions(held, held.orbitFor('earth'));
+    for (const leg of plans) expect(positions.find((p) => p.ship.hull === leg.hull)?.offset).toEqual(leg.to);
+    expect(dispatchLocal(held, keys)).toBeUndefined();
+    expect(updates.length).toBe(2);
+    expect(plans.every((leg) => fleetBook.waypoint(leg.hull, t)?.returning)).toBe(true);
+  } finally {
+    unsubscribe();
+  }
+});
+
+it('keeps every order and reserve untouched if a slot is invalid or one member cannot afford the move', () => {
+  const s = voyage().state();
+  const keys = [key, 'fleet/defender'];
+  const start = fleetBook.save();
+  expect(dispatchLocal(s, keys, block, { shape: 'Stack', spacing: 5000000 })).toMatch(/radius/);
+  expect(dispatchLocal(s, [key, 'fleet/cruiser'], block, { shape: 'Line', spacing: 2000 })).toMatch(/command/);
+  const plans = planLocalGroup(s, keys, block, { shape: 'Line', spacing: 3000 });
+  if (typeof plans === 'string') throw Error(plans);
+  expect(
+    fleetBook.sendToBlocks(
+      plans.map((leg, i) => ({ leg, budget: i === 0 ? 100 : 0 })),
+      J2000,
+    ),
+  ).toBe(false);
+  expect(
+    fleetBook.sendToBlocks(
+      [0, 0].map((i) => ({ leg: plans[i], budget: 100 })),
+      J2000,
+    ),
+  ).toBe(false);
+  expect(fleetBook.save()).toBe(start);
+});

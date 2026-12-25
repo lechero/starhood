@@ -7,6 +7,7 @@
 .sd[data-admiral] [data-zone=ship] {--scale:#ffda8b}
 .sd[data-admiral] [data-zone=tactical] {--scale:#71efc7}
 .sd[data-admiral] [data-zone=navigation] {--scale:#7ddffd}
+.sd[data-admiral] [data-zone=local] {--scale:#66eedf}
 .sd[data-admiral] [data-zone=solar] {--scale:#c0b5ff}
 .ad-presets {display:contents}
 .sd[data-admiral] .ad-reading {
@@ -76,4 +77,22 @@
   .sd[data-admiral] .ad-captions,.sd[data-admiral] .ad-ticks::before {display:none}
   .sd[data-admiral] .ad-track input {padding:0}
   .sd[data-admiral] .ad-ticks {top:50%}
+}
+
+.sd[data-admiral] .am-local {gap:6px;max-width:calc(100% - 24px)}
+.sd[data-admiral] .am-local label {color:#81f1e4;min-width:0}
+.sd[data-admiral] .am-local label span {display:block;overflow:hidden;text-overflow:ellipsis}
+.sd[data-admiral] .am-local svg {flex:none}
+.am-grid-scale {
+  display:flex;align-items:center;gap:7px;position:absolute;left:var(--edge-x,16px);bottom:14px;
+  pointer-events:none;color:#95efe9;text-shadow:0 1px 5px #000;font:550 12px var(--font-mono);
+}
+.am-grid-scale small {font:500 11px var(--font-mono);color:#aec8d7}
+.sd[data-focus] .am-grid-scale {display:none}
+@media(max-width:950px),(max-height:600px){
+  .sd[data-hud] .am-grid-scale {bottom:max(12px,var(--shelf) + 60px - var(--frame-clearance))}
+}
+@media(max-width:480px){
+  .sd[data-admiral] .am-local label {padding-inline:6px;font-size:11px}
+  .sd[data-admiral] .am-local button {padding-inline:7px}
 }

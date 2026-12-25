@@ -2,6 +2,7 @@ import { railState, releaseTime } from './aurora/catapult';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
 import { craftDrive, gravity } from './aurora/flight-physics';
+import { formationGoals, type GridFormation } from './grid-formation';
 import type { BattleField } from './battle-field';
 import type { Unit, VesselBattle } from './vessel-battle';
 
@@ -30,7 +31,7 @@ export interface CommandInput {
 }
 export type Formation = 'Screen' | 'Line';
 export type Instruction =
-  { kind: 'Move'; point: Vec3 } | { kind: 'Attack'; target: number } | { kind: 'Coast' | 'Auto' };
+  { kind: 'Move'; point: Vec3; layout?: GridFormation } | { kind: 'Attack'; target: number } | { kind: 'Coast' | 'Auto' };
 type Plan = { lane?: number; start: number; duration: number; origin: Vec3; first: Vec3; mid: Vec3; dv: number };
 type Task =
   { kind: 'Move'; goal: Vec3; plan: Plan } | { kind: 'Attack'; target: number; offset: Vec3 } | { kind: 'Coast' };
@@ -177,6 +178,30 @@ export class FleetOrders {
     }
   }
 
+  previewMove(point: Vec3, layout?: GridFormation, members = this.members) {
+    if (!members.length) return { goals: [], plans: [], error: 'Select allied units' };
+    const game = this.game;
+    const goals = layout
+      ? formationGoals(members.map(u => u.position), point, layout)
+      : offsets(members, point, this.formation).map(slot => add(point, slot));
+    if (typeof goals === 'string') return {goals: [], plans: [], error: goals};
+    if (layout && members.length > 1 && layout.spacing < Math.max(...members.map(u=>u.length)))
+      return {goals: [], plans: [], error: 'Increase spacing to clear the largest hull'};
+    const plans = goals.map((goal, i) => planMove(members[i], goal, game.time));
+    if ((layout || this.formation === 'Line') && plans.length > 1) {
+      const arrival = Math.max(...plans.map((p) => p.start + p.duration));
+      members.forEach((unit, i) => {
+        plans[i] = planMove(unit, goals[i], game.time, arrival);
+      });
+    }
+    // Never start only half a formation or commit its braking reserve twice.
+    // The commander can split the group or pick a closer rally point.
+    const short = plans.findIndex((plan, i) => plan.dv > members[i].deltaV);
+    const error = short < 0 ? undefined :
+      members[short].name + ' needs ' + Math.ceil(plans[short].dv) + ' m/s Δv. Move cancelled.';
+    return {goals, plans, error};
+  }
+
   issue(order: Instruction) {
     const { game, members } = this;
     const reject = (reason: string) => {
@@ -194,28 +219,17 @@ export class FleetOrders {
     if (order.kind === 'Attack' && !target?.hp) return reject('Choose a hostile ship or fighter');
     const point = order.kind === 'Move' ? order.point : target?.position;
     if (point && !point.every(Number.isFinite)) return reject('Choose a point on the map');
-    const slots = point ? offsets(members, point, this.formation, target) : [];
-    const goals = order.kind === 'Move' ? slots.map((slot) => add(order.point, slot)) : [];
-    const plans = goals.map((goal, i) => planMove(members[i], goal, game.time));
-    if (this.formation === 'Line' && plans.length > 1) {
-      const arrival = Math.max(...plans.map((p) => p.start + p.duration));
-      members.forEach((unit, i) => {
-        plans[i] = planMove(unit, goals[i], game.time, arrival);
-      });
-    }
-    // Never start only half a formation or commit its braking reserve twice.
-    // The commander can split the group or pick a closer rally point.
-    const short = plans.findIndex((plan, i) => plan.dv > members[i].deltaV);
-    if (short >= 0)
-      return reject(members[short].name + ' needs ' + Math.ceil(plans[short].dv) + ' m/s Δv. Move cancelled.');
+    const slots = target ? offsets(members, target.position, this.formation, target) : [];
+    const move = order.kind === 'Move' ? this.previewMove(order.point, order.layout, members) : undefined;
+    if (move?.error) return reject(move.error);
     this.warning = '';
     members.forEach((unit, i) => {
       unit.target = target?.id ?? 0;
       if (target) {
         this.tasks.set(unit.id, { kind: 'Attack', target: target.id, offset: slots[i] });
         if (unit === game.flag) game.selectTarget(target.id);
-      } else if (order.kind === 'Move') {
-        this.tasks.set(unit.id, { kind: 'Move', goal: goals[i], plan: plans[i] });
+      } else if (move) {
+        this.tasks.set(unit.id, { kind: 'Move', goal: move.goals[i], plan: move.plans[i] });
       } else if (order.kind === 'Coast') this.tasks.set(unit.id, { kind: 'Coast' });
       else this.tasks.delete(unit.id);
     });

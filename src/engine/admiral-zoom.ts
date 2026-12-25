@@ -14,13 +14,15 @@ import {
   type ZoomMode,
 } from './ship-zoom';
 
-type Zone = 'ship' | 'tactical' | 'navigation' | 'solar';
+type Zone = 'ship' | 'tactical' | 'navigation' | 'local' | 'solar';
 export const ADMIRAL_FORMATION = 4;
 export const ADMIRAL_SECTOR = 32;
 // The flight scene keeps true ranges through the theater. Only the
 // selected hull is magnified before the orbital chart takes over.
 export const ADMIRAL_APPROACH = 128;
 export const ADMIRAL_THEATER = 512;
+export const LOCAL_LIMIT_KM = 2_000_000;
+export const nearOrbitKm = (bodyRadius: number) => bodyRadius * 1.2;
 // Inside the station ring the chart keeps closing on the followed ship:
 // first a stretch of the ring, then the hulls and yards beside her. Each
 // stop is a share of the station fit, and is left out where a small world
@@ -31,9 +33,9 @@ export const CHART_CLOSEUPS = [
 ] as const;
 type Level = { name: string; zone: Zone; range: string };
 type Preset = Level & { tick: number; log: number };
-export type SmartView = 'Ship' | 'Fleet' | 'Orbit' | 'Route' | 'Sol';
+export type SmartView = 'Ship' | 'Fleet' | 'Orbit' | 'Local' | 'Route' | 'Sol';
 export type SmartFit = { name: SmartView; position: number; log: number; range: string };
-export type AdmiralScale = { levels: Preset[]; position: number; current: Level; fits: SmartFit[] };
+export type AdmiralScale = { levels: Preset[]; position: number; current: Level; fits: SmartFit[]; localFit: SmartFit };
 
 // The physical position, not the current instrument, determines the next
 // wider fit. For example, a 1 km tactical view still has Fleet ahead of it.
@@ -62,6 +64,7 @@ export function fitLabels(fits: SmartFit[], height: number) {
 export function smartBand(scale: AdmiralScale, route: boolean): SmartView {
   if (route) return 'Route';
   const zone = scale.current.zone;
+  if (zone === 'local') return 'Local';
   return zone === 'ship' ? 'Ship' : zone === 'tactical' ? 'Fleet' : zone === 'solar' ? 'Sol' : 'Orbit';
 }
 
@@ -154,17 +157,18 @@ export function admiralZoom(
   const orbitKm =
     hostDistance <= orbit.stations || (courseKm > 0 && courseKm <= orbit.system) ? orbit.stations : orbit.system;
   const fits: SmartFit[] = [];
-  function fit(name: SmartView, km: number) {
+  function fit(name: SmartView, km: number): SmartFit {
     const position = stopPosition(spans, km);
     const log = Math.log(Math.min(km, SOLAR_MAX) / spans[0]);
     const range = name === 'Ship' ? levels[1].range : admiralRange(km);
-    fits.push({ name, position, log, range });
+    return { name, position, log, range };
   }
-  fit('Ship', spans[1]);
-  fit('Fleet', engagementKm || ADMIRAL_FORMATION);
-  fit('Orbit', orbitKm);
-  if (courseKm > 0) fit('Route', Math.max(orbit.stations, courseKm));
-  fit('Sol', SOLAR_MAX);
+  fits.push(fit('Ship', spans[1]), fit('Fleet', engagementKm || ADMIRAL_FORMATION), fit('Orbit', orbitKm));
+  if (courseKm > 0) fits.push(fit('Route', Math.max(orbit.stations, courseKm)));
+  fits.push(fit('Sol', SOLAR_MAX));
+  // Local is an explicit alternate projection, never a stop in the existing
+  // wheel, slider, course or Smart zoom sequence.
+  const localFit = fit('Local', Math.min(LOCAL_LIMIT_KM, Math.max(spans[edge] * 1.01, orbitKm * 1.2)));
 
   function nextFit(position: number) {
     const index = levels.findIndex(
@@ -177,17 +181,25 @@ export function admiralZoom(
     );
     return index < 0 ? { name: 'Flagship', index: 1 } : { name: levels[index].name, index };
   }
-  function read(mode: ZoomMode, distance: number): AdmiralScale {
+  function read(mode: ZoomMode, distance: number, grid = false): AdmiralScale {
     const span =
       mode === 'ship' ? (distance * nearKm) / SHIP_MAX : mode === 'navigation' ? orbitReach(orbit, distance) : distance;
     // Equipment shortcuts may still request a specific instrument range.
     const position = stopPosition(spans, mode === 'tactical' ? Math.min(span, spans[edge]) : span);
     const zone = mode === 'transfer' ? 'navigation' : mode === 'surface' || mode === 'cinematic' ? 'ship' : mode;
     const match = levels[position];
+    if (mode === 'navigation' && grid)
+      return {
+        levels,
+        position,
+        fits,
+        localFit,
+        current: { name: 'Local', zone: 'local', range: admiralRange(Math.min(span, LOCAL_LIMIT_KM)) },
+      };
     // The range panel can frame an equipment ring between two stops, or
     // show it at a distance normally occupied by a planetary chart.
     const beyond = zone === 'tactical' && span > spans[edge] + 1e-6;
-    if (match?.zone === zone && !beyond) return { levels, position, fits, current: match };
+    if (match?.zone === zone && !beyond) return { levels, position, fits, localFit, current: match };
     // Between two stops the ruler keeps the name of the nearer one in the
     // same instrument, so every notch says where it is and how far out.
     const band = (fallback: string) =>
@@ -201,11 +213,24 @@ export function admiralZoom(
         : mode === 'transfer'
           ? 'Transfer'
           : band(zone === 'ship' ? 'Ship' : zone === 'solar' ? 'Solar' : 'Orbit');
-    return { levels, position, fits, current: { name, zone, range: rangeText(zone, span) } };
+    return { levels, position, fits, localFit, current: { name, zone, range: rangeText(zone, span) } };
   }
   // The orbit ruler's reading at the closest chart, for the camera's limit.
   const chartNear = chartZoom(orbit, spans[edge]);
   const range = (position: number) => distanceAt(spans, position);
+  const localNear = (radius: number) => stopPosition(spans, Math.max(spans[edge] * 1.01, nearOrbitKm(radius)));
+  const localFar = stopPosition(spans, LOCAL_LIMIT_KM);
+  function localAt(position: number, radius: number) {
+    return position <= localFar + 1e-6 && position >= localNear(radius) - 1e-6;
+  }
+  // Land on the boundary before handing back to the wider chart or
+  // ship close-ups. Momentum from the same gesture cannot skip the limit.
+  function localStep(from: number, to: number, fresh: boolean, radius: number) {
+    const near = localNear(radius);
+    if (to > localFar && (!fresh || from < localFar - 1e-6)) return localFar;
+    if (to < near && (!fresh || from > near + 1e-6)) return near;
+    return to;
+  }
   function lens(position: number) {
     const span = range(position);
     if (span < nearKm) return { mode: 'ship', distance: (span * SHIP_MAX) / nearKm, following: false } as const;
@@ -217,7 +242,21 @@ export function admiralZoom(
   function needsUpdate(distance: number, battleKm: number) {
     return engagementKm !== battleKm || boundaries.some((km) => hostDistance <= km !== distance <= km);
   }
-  return { levels, nearKm, chartNear, edge, read, range, lens, needsUpdate, nextFit };
+  return {
+    levels,
+    nearKm,
+    chartNear,
+    edge,
+    read,
+    range,
+    lens,
+    needsUpdate,
+    nextFit,
+    localAt,
+    localStep,
+    localNear,
+    localFar,
+  };
 }
 
 // True while the orbital chart is drawn closer than its station fit.

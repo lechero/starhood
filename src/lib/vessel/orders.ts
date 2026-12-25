@@ -1,4 +1,5 @@
-import { parseBook } from './order-save';
+import { parseBook, validWaypoint } from './order-save';
+import type { Waypoint } from './waypoint';
 import type { Posture } from './signature';
 import { burns, fix, legAt, phasing, phasingWait, transfer, type Circle, type Fix, type Leg } from './track';
 import { TAU } from '../astro/constants';
@@ -114,6 +115,7 @@ export function courseOf(plan: Plan, now: number, ring: number, steps = 48) {
 export class OrderBook {
   private orders = new Map<string, Standing>();
   private patrols = new Map<string, Intercept>();
+  private waypoints = new Map<string, Waypoint>();
 
   // Orbits that withdrawn orders left ships on.
   private stations = new Map<string, Circle>();
@@ -138,7 +140,42 @@ export class OrderBook {
     return [...this.patrols.values()].filter((order) => interceptPhase(order, now) !== 'home');
   }
 
+  waypoint(hull: string, now: number) {
+    const leg = this.waypoints.get(hull);
+    return leg && now >= leg.start && (!leg.returning || now < leg.end) ? leg : undefined;
+  }
+
+  sendToBlock(leg: Waypoint, epoch: number, budget: number) {
+    return this.sendToBlocks([{ leg, budget }], epoch);
+  }
+
+  // Validate the entire formation against the same snapshot. No ship burns
+  // or gets saved until all its companions can accept their slots.
+  sendToBlocks(orders: { leg: Waypoint; budget: number }[], epoch: number) {
+    if (!orders.length || !Number.isFinite(epoch)) return false;
+    if (orders.some(({ leg, budget }) => !validWaypoint(leg) || !Number.isFinite(budget))) return false;
+    if (new Set(orders.map(({ leg }) => leg.hull)).size !== orders.length) return false;
+    this.sight(epoch);
+    const first = orders[0].leg;
+    for (const { leg, budget } of orders) {
+      const { hull, start } = leg;
+      if (start !== first.start || leg.host !== first.host || leg.returning !== first.returning) return false;
+      const previous = this.waypoint(hull, start);
+      if (previous && (previous.host !== leg.host || previous.reserve !== leg.reserve)) return false;
+      if (previous?.returning || (!previous && (leg.returning || this.dispatchHold(hull, start)))) return false;
+      if (this.spent(hull) + leg.burn > budget + 1e-8) return false;
+    }
+    this.epoch = epoch;
+    for (const { leg } of orders) {
+      this.waypoints.set(leg.hull, leg);
+      this.used.set(leg.hull, this.spent(leg.hull) + leg.burn);
+    }
+    this.changed();
+    return true;
+  }
+
   dispatchHold(hull: string, now: number) {
+    if (this.waypoint(hull, now)) return 'Recall from Local first';
     if (this.intercept(hull, now)) return 'On intercept duty';
     const phase = this.phase(hull, now);
     if (phase === 'waiting' || phase === 'transfer') return 'Committed to a burn';
@@ -291,6 +328,7 @@ export class OrderBook {
   // The ship a hull flies in company with: her rendezvous is flown and the
   // other ship is still where the order expected her.
   company(hull: string, now: number, ring: number, chart: (hull: string) => Circle | undefined) {
+    if (this.waypoint(hull, now)) return;
     if (this.intercept(hull, now) || this.phase(hull, now) === 'transfer') return;
     // The order that brought her where she is: the standing one once it is
     // flown, else the last she flew. An order that still waits, or one given
@@ -301,6 +339,7 @@ export class OrderBook {
         ? standing
         : this.past.find((entry) => entry.hull === hull && entry.state === 'flown');
     if (order?.order.kind !== 'rendezvous' || this.intercept(order.order.target, now)) return;
+    if (this.waypoint(order.order.target, now)) return;
     const place = (id: string) => {
       const leg = this.leg(id, now) ?? chart(id);
       return leg && fix(leg, now, ring);
@@ -315,6 +354,7 @@ export class OrderBook {
   // she is, not from the order that brought her: an order given and withdrawn
   // since does not move her.
   alongside(hull: string, now: number, ring: number, chart: (hull: string) => Circle | undefined) {
+    if (this.waypoint(hull, now)) return;
     if (this.intercept(hull, now) || this.phase(hull, now) === 'transfer') return;
     const leg = this.leg(hull, now) ?? chart(hull);
     if (!leg) return;
@@ -429,6 +469,8 @@ export class OrderBook {
     chart: (hull: string) => Circle | undefined,
     options: QuoteOptions = {},
   ): Quote {
+    if (this.waypoint(hull, now)) return refused('Recall from Local first');
+    if (order.kind === 'rendezvous' && this.waypoint(order.target, now)) return refused('Target on Local assignment');
     if (this.intercept(hull, now)) return refused('On intercept duty');
     if (order.kind === 'rendezvous' && this.intercept(order.target, now)) return refused('Target on intercept duty');
     const name = options.name ?? ((id: string) => id);
@@ -530,6 +572,7 @@ export class OrderBook {
 
   issue(hull: string, plan: Plan, now: number, epoch?: number) {
     this.sight(epoch);
+    if (this.waypoint(hull, now) || (plan.order.kind === 'rendezvous' && this.waypoint(plan.order.target, now))) return false;
     if (this.intercept(hull, now) || this.phase(hull, now) === 'transfer') return false;
     if (plan.order.kind === 'rendezvous' && this.intercept(plan.order.target, now)) return false;
     const before = this.orders.get(hull);
@@ -585,6 +628,7 @@ export class OrderBook {
   private empty() {
     this.orders = new Map();
     this.patrols.clear();
+    this.waypoints.clear();
     this.stations = new Map();
     this.used = new Map();
     this.emits = new Map();
@@ -626,6 +670,7 @@ export class OrderBook {
   clear() {
     if (
       !this.patrols.size &&
+      !this.waypoints.size &&
       !this.orders.size &&
       !this.stations.size &&
       !this.used.size &&
@@ -653,6 +698,7 @@ export class OrderBook {
       epoch: this.epoch,
       orders: this.all(),
       intercepts: [...this.patrols.values()],
+      waypoints: [...this.waypoints.values()],
       stations: [...this.stations],
       used: [...this.used],
       emits: [...this.emits],
@@ -669,6 +715,7 @@ export class OrderBook {
     this.empty();
     if (saved) {
       this.patrols = new Map(saved.intercepts.map((order) => [order.hull, order]));
+      this.waypoints = new Map(saved.waypoints.map((order) => [order.hull, order]));
       this.orders = new Map(saved.orders.map((order) => [order.hull, order]));
       this.stations = new Map(saved.stations);
       this.used = new Map(saved.used);

@@ -9,6 +9,7 @@ import { chartZoom, orbitReach, orbitZoom, SHIP_MAX, SOLAR_MIN } from './ship-zo
 import {
   ADMIRAL_APPROACH,
   ADMIRAL_THEATER,
+  LOCAL_LIMIT_KM,
   CHART_CLOSEUPS,
   admiralPosition,
   admiralTick,
@@ -203,6 +204,40 @@ it('moves to the next physical fit after a manual zoom and never backs up for a 
       false,
     ).name,
   ).toBe('Sol');
+});
+
+it('offers Local after Orbit without changing ordinary zoom and lets the grid close inside the ring before handing off', () => {
+  const zoom = admiralZoom(earth, altitude, 451000);
+  const ring = zoom.read('navigation', 1);
+  const next = stepAdmiral(ring, 1, true);
+  expect(ring.localFit.name).toBe('Local');
+  expect(ring.localFit.position).toBeGreaterThan(ring.position);
+  expect(zoom.nextFit(ring.position).name).toBe('Local system');
+  expect(nextSmartFit(ring.fits, ring.position, false).name).toBe('Route');
+  for (const stop of [next, ring.localFit.position, zoom.localFar]) {
+    const distance = zoom.lens(stop).distance;
+    expect(zoom.read('navigation', distance).current.zone).toBe('navigation');
+    expect(zoom.read('navigation', distance, true).current.zone).toBe('local');
+  }
+  const radius = 6371;
+  const near = zoom.localNear(radius);
+  const far = zoom.localFar;
+  expect(zoom.range(near)).toBeCloseTo(1.2 * radius, 6);
+  expect(zoom.range(far)).toBeCloseTo(LOCAL_LIMIT_KM, 5);
+  expect(zoom.localAt(near, radius)).toBe(true);
+  expect(zoom.localAt(far, radius)).toBe(true);
+  expect(zoom.localAt(far + 0.01, radius)).toBe(false);
+  expect(zoom.read('navigation', zoom.lens(near).distance, true).current.zone).toBe('local');
+  expect(zoom.read('navigation', zoom.lens(far).distance, true).current.range).toBe('2,000,000 km');
+  for (const [edge, direction] of [
+    [near, -1],
+    [far, 1],
+  ]) {
+    const beyond = edge + direction;
+    expect(zoom.localStep(next, beyond, true, radius)).toBe(edge);
+    expect(zoom.localStep(edge, beyond, false, radius)).toBe(edge);
+    expect(zoom.localStep(edge, beyond, true, radius)).toBe(beyond);
+  }
 });
 
 it('aligns the ruler to each live range and keeps labels separate on short and tall screens', () => {

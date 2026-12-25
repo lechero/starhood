@@ -97,3 +97,30 @@ it('reports a wheel turn or a pinch as the same zoom wherever on the view it hap
   ])
     expect(gestures(x, y)).toEqual(middle);
 });
+
+it('reserves the Local selection drag for Shift or an armed box, including touch, while keeping pinch zoom', () => {
+  const { input, drag, send } = fixture();
+  const box = vi.fn(),
+    zoom = vi.fn();
+  input.onBox = (_, e, phase) => box(phase, e.pointerType);
+  input.onZoom = zoom;
+  input.boxWhen = (e) => e.shiftKey;
+  drag(false);
+  expect(input.rotationGeneration).toBe(1);
+  expect(box).not.toHaveBeenCalled();
+  drag(true);
+  expect(box).toHaveBeenLastCalledWith('end', undefined);
+  input.boxWhen = () => true;
+  const touch = { pointerId: 1, button: 0, pointerType: 'touch', clientX: 40, clientY: 20 };
+  send('pointerdown', touch);
+  send('pointermove', { ...touch, clientX: 80 });
+  send('pointerup', { ...touch, clientX: 80 });
+  expect(box).toHaveBeenLastCalledWith('end', 'touch');
+  send('pointerdown', touch);
+  send('pointermove', { ...touch, clientX: 80 });
+  send('pointerdown', { ...touch, pointerId: 2, clientX: 120 });
+  send('pointermove', { ...touch, pointerId: 2, clientX: 140 });
+  expect(box).toHaveBeenLastCalledWith('cancel', 'touch');
+  expect(zoom).toHaveBeenCalledOnce();
+  expect(input.rotationGeneration).toBe(1);
+});

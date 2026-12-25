@@ -1,0 +1,144 @@
+.am-command,.am-battle-range {
+  z-index:5;pointer-events:auto;position:absolute;left:50%;transform:translateX(-50%);
+  display:flex;gap:6px;max-width:calc(100% - 24px);align-items:center;
+  border:1px solid #75c4e247;background:#071525f2;border-radius:12px;padding:5px;
+  color:#cee7f4;font:500 12px var(--font-sans);box-shadow:0 6px 24px #02061463;
+}
+.am-command {bottom:calc(var(--shelf,80px) + 10px);width:max-content;flex-direction:column;align-items:stretch}
+.am-command-row,.am-height {display:flex;align-items:center;gap:5px}
+.am-command button,.am-command label,.am-battle-range button,.am-battle-range label {
+  display:flex;min-height:32px;align-items:center;justify-content:center;gap:5px;
+  border-radius:7px;background:#193048;color:#cbe9ff;min-width:30px;padding:0 8px;
+  font:550 12px var(--font-sans);white-space:nowrap;position:relative;
+}
+.am-battle-range {top:92px;white-space:nowrap;}
+.am-command .am-unit,.am-battle-range label {color:#81ffdc;background:#113738}
+.am-command select,.am-battle-range select {position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.am-command .am-unit:focus-within,.am-battle-range label:focus-within {outline:2px solid #8ef7ed}
+.am-command button:hover,.am-battle-range button:hover {background:#235276}
+.am-command .am-send {background:#79edce;color:#041c26;padding-inline:14px}
+.am-command .am-send:hover {background:#a2ffe4}
+.am-command button:disabled {opacity:.45}
+.am-command button[aria-pressed=true] {background:#783d3e;color:#ffe1b8}
+.am-message {flex:1;padding:0 6px;color:#c8dff1;font-size:12px;min-width:74px;max-width:208px;line-height:1.35}
+.am-message[data-error]{color:#ffb896}
+.am-command[data-aiming] {width:min(360px,calc(100% - 18px))}
+.am-height {display:grid;grid-template-columns:minmax(57px,1fr) 32px minmax(110px,1.55fr) 32px 32px;width:100%}
+.am-height strong {white-space:nowrap;font:550 11px var(--font-mono);padding:4px 7px;color:#8ffeea}
+.am-height label {color:#cabaff;background:#262746}
+.am-height input[type=number] {appearance:textfield;width:78px;min-width:0;color:white;background:transparent;font:550 12px var(--font-mono);text-align:right}
+.am-height input[type=number]::-webkit-inner-spin-button {display:none}
+.am-height input[type=range] {width:100%;grid-column:1/-1;accent-color:#b0a2ff;cursor:pointer;margin:0}
+.sd[data-focus] :is(.am-command,.am-battle-range),.sd:has(.vb-drawer,.ab-tools,.am-pick) .am-command {display:none}
+.sd[data-battle] .am-command {bottom:calc(var(--battle-bottom) + 134px)}
+.sd[data-battle] .am-grid-scale {bottom:calc(var(--battle-bottom) + 20px)}
+.sd[data-wide-grid][data-admiral] .sd-window {
+  --frame-clearance:0px!important;--scope-clearance:0px!important;
+  inset:0!important;
+}
+.sd[data-wide-grid] .sd-window .sd-scope {inset:0!important; width:100%!important;height:100%!important}
+.sd[data-local-grid][data-hud][data-vessel] .sd-window .am-local {top:calc(var(--edge-y,16px) + 70px)}
+.sd[data-local-grid][data-hud] .am-grid-scale {bottom:calc(var(--shelf) + 8px);left:calc(var(--edge-x) + 136px)}
+.sd[data-local-grid] .sd-window .am-local {top:calc(var(--battle-top,16px) + 76px); display:flex!important}
+.sd[data-local-grid][data-focus] .sd-window .am-local {display:none!important}
+.sd[data-local-grid] .am-command .am-unit {max-width:139px;overflow:hidden;text-overflow:ellipsis}
+.sd[data-local-grid] .am-command-row {justify-content:space-between}
+.sd[data-local-grid] .am-command-row .am-message {white-space:normal}
+.sd[data-local-grid]:has(.vb-drawer,.ab-tools) :is(.am-battle-range,.am-local){display:none!important}
+.sd[data-local-grid][data-compact-battle]:has(.ad-orders[data-open]) .am-command {display:none}
+@media(min-width:951px) and (min-height:601px){
+ .sd[data-grid-battle] .am-battle-range,.sd[data-grid-battle] .am-command {right:var(--pad,16px);left:auto;transform:none}
+ .sd[data-grid-battle] .am-command {top:calc(var(--battle-top,16px) + 128px);bottom:auto}
+ .sd[data-grid-battle] .am-battle-range {top:calc(var(--battle-top,16px) + 78px)}
+}
+
+.sd[data-battle] .am-battle-range {top:calc(var(--battle-top) + 77px - var(--frame-clearance,0px))}
+@media(max-width:950px),(max-height:600px){
+  .sd[data-hud] .am-command {bottom:max(14px,var(--shelf) + 58px - var(--frame-clearance))}
+  .sd[data-hud] .am-grid-scale {bottom:max(12px,var(--shelf) + 111px - var(--frame-clearance))}
+  .sd:has(.am-command[data-aiming]) .am-grid-scale {display:none}
+  .sd[data-local-grid][data-hud] .am-grid-scale {bottom:calc(var(--shelf) + 112px);left:var(--edge-x)}
+  .sd[data-compact-battle] .am-command {bottom:calc(var(--ab-foot) + 8px)}
+  .sd[data-local-grid][data-hud]:has(.am-command[data-aiming]) .am-zoom {--rail-top:calc(var(--edge-y) + 120px)}
+  .sd[data-local-grid][data-hud]:has(.am-command[data-aiming]) .am-zoom .ad-views {visibility:hidden}
+  @media(max-width:544px){
+    .sd[data-local-grid][data-hud]:has(.am-command[data-aiming]) .am-zoom > button:not(:last-of-type),
+    .sd[data-local-grid][data-hud]:has(.am-command[data-aiming]) .am-zoom :is(.ad-track,.ad-ticks),
+    .sd[data-local-grid][data-hud]:has(.am-command[data-aiming]) .am-zoom::before {visibility:hidden}
+  }
+  .sd[data-compact-battle] .am-grid-scale {bottom:calc(var(--ab-foot) + 10px)}
+  .sd[data-compact-battle] .am-battle-range {top:calc(var(--ab-head) + 52px)}
+  .sd[data-compact-battle] .am-local {top:calc(var(--ab-head) + 52px)!important}
+}
+
+@media(max-width:480px){
+  .am-command,.am-battle-range {max-width:calc(100% - 12px);padding:4px}
+  .am-command button,.am-command label,.am-battle-range button,.am-battle-range label {padding-inline:6px;font-size:11px}
+  .am-command-row,.am-height {gap:4px}
+  .am-message {font-size:11px;min-width:50px;padding:0 3px}
+}
+
+/* Keep the controls on the same edges when the chart is inset. */
+.sd[data-local-grid]:not([data-wide-grid]) .sd-window :is(.am-local,.am-battle-range,.am-command,.am-grid-scale) {position:fixed}
+.sd[data-local-grid]:not([data-wide-grid]) .sd-window {--frame-clearance:min(12dvh,96px)}
+.sd[data-local-grid]:not([data-wide-grid]) .sd-window :is(.am-local,.am-battle-range,.am-command,.am-grid-scale) {--frame-clearance:0px}
+.sd[data-local-grid] .am-pick-does > * {padding:0 6px;min-width:0}
+.sd[data-local-grid] .am-pick-does svg {display:none}
+.sd[data-local-grid] .am-pick-does[data-intercept] {display:grid;grid-template-columns:repeat(2,1fr)}
+.sd[data-local-grid] .am-command-row > button:has(svg) {flex-shrink:0}
+.sd[data-local-grid] .am-battle-range label {max-width:138px;overflow:hidden}
+@media (max-width:380px){
+  .sd[data-local-grid] .am-battle-range label {max-width:90px}
+  .sd[data-local-grid] .am-battle-range label svg {display:none}
+  .sd[data-local-grid] .am-battle-range {gap:3px}
+  .sd[data-local-grid] .am-battle-range button {padding-inline:4px}
+}
+
+/* The close formation has its own zoom. Keep the original view selector
+   below it, and reserve room for the fleet orders drawer on small screens. */
+.sd[data-grid-battle][data-hud] .am-zoom > button:not(:last-of-type),
+.sd[data-grid-battle][data-hud] .am-zoom .ad-track,
+.sd[data-grid-battle][data-hud] .am-zoom::before {visibility:hidden}
+.sd[data-grid-battle][data-hud] .am-zoom {pointer-events:none}
+.sd[data-grid-battle][data-hud] .am-zoom :is(.ad-presets,button:last-of-type) {pointer-events:auto}
+.sd[data-grid-battle][data-hud] .am-grid-scale {left:var(--edge-x)}
+.sd[data-grid-battle][data-hud][data-orders] .am-grid-scale {display:none}
+@media (max-width:950px),(max-height:600px){
+  .sd[data-grid-battle][data-hud][data-orders] .am-battle-range {top:calc(var(--edge-y) + 124px)}
+  .sd[data-grid-battle][data-hud]:has(.ad-orders[data-open]) .am-battle-range {display:none}
+  .sd[data-local-grid][data-hud][data-orders] .sd-window .am-local {top:calc(var(--edge-y) + 124px)}
+}
+@media (max-width:380px){
+  .sd[data-compact-battle][data-grid-battle] .am-grid-scale {display:none}
+}
+
+/* A single drag selects the group, then the chart returns to rotation. */
+.am-command .am-box {background:#132d40;color:#a6eaff}
+.am-command .am-box[aria-pressed=true] {background:#79edce;color:#051b26}
+.am-command[data-group] {width:min(380px,calc(100% - 14px))}
+.am-formation {display:grid;grid-template-columns:minmax(0,1fr) minmax(155px,1.28fr) 32px;gap:5px}
+.am-command .am-formation label {background:#122c41;color:#acdff6;font-weight:550;padding:0 6px}
+.am-command .am-formation label:first-child {justify-content:space-between;color:#91f9dc}
+.am-formation input {width:75px;flex:1;min-width:0;background:#061724;box-shadow:inset 0 0 0 1px #6eaaca47;color:#e5fff8;border-radius:4px;padding:4px;text-align:right;font:550 12px var(--font-mono)}
+.am-formation input::-webkit-inner-spin-button {display:none}
+.am-group-list {display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:thin}
+.am-command .am-group-list button {background:#173737;min-height:26px;font-size:11px;color:#99f8d7}
+.am-command .am-group-list button:hover {background:#66323b;color:#ffddd7}
+@media (max-width:950px),(max-height:600px){
+  .sd[data-local-grid]:has(.am-command[data-group]) .am-grid-scale {display:none}
+}
+@media (max-width:544px){
+  .sd[data-local-grid][data-hud]:has(.am-command[data-group]) .am-zoom > button:not(:last-of-type),
+  .sd[data-local-grid][data-hud]:has(.am-command[data-group]) .am-zoom .ad-track,
+  .sd[data-local-grid][data-hud]:has(.am-command[data-group]) .am-zoom::before {visibility:hidden}
+  .sd[data-local-grid]:has(.am-command[data-group]) .am-command .am-unit {padding-inline:5px;max-width:100px}
+  .am-formation {grid-template-columns:minmax(0,1fr) minmax(139px,1.25fr) 32px;gap:4px}
+}
+@media(max-width:365px){
+  .am-command-row .am-unit svg:first-child,.am-command-row .am-box svg,.am-formation label:first-child svg:first-child {display:none}
+}
+.am-command .am-alternate {display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 2px 3px;color:#ffdcaa;font-size:11px}
+.am-command .am-alternate button {color:#ffe2b7;background:#352d29;font-size:11px;white-space:normal}
+@media (max-width:470px){
+ .sd[data-grid-battle] .am-grid-scale {display:none}
+}
