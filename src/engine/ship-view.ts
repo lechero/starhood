@@ -94,6 +94,7 @@ import {
   admiralRange,
   admiralZoom,
   stepAdmiral,
+  type ZoomPlace,
 } from './admiral-zoom';
 import {
   flagshipBadge,
@@ -335,6 +336,17 @@ export function shipView(
   let gliding = false;
   let ruler: ReturnType<typeof chartRuler> | undefined;
   const nearest = () => scaleFits?.nearKm ?? 1;
+  // A view to return to. Its ship and its world are taken up by the next frame,
+  // and the zoom only then, on the ruler drawn up for them.
+  type KeptView = {
+    place: ZoomPlace;
+    grid: boolean;
+    pin?: GridPin;
+    perspective: ShipPerspective;
+    azimuth: number;
+    polar: number;
+  };
+  let recalled: KeptView | undefined;
   function setRuler(scale: ZoomMode) {
     input.setRuler(scale === 'navigation' ? ruler : undefined);
   }
@@ -872,7 +884,7 @@ export function shipView(
   // are CSS pixels relative to the centre, just like the tap targets.
   function measureOverlays(
     within: HTMLElement = scope,
-    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
+    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-local, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
   ) {
     const box = within.getBoundingClientRect();
     const controls = frame.parentElement!.querySelectorAll(selector);
@@ -1206,6 +1218,18 @@ export function shipView(
       return () => {
         setPerspective(previous);
         input.turnTo(azimuth, polar);
+      };
+    },
+    // The Admiral's zoom, angle and grid as they stand, with the way back to them.
+    // A course fit borrows the bearing, so the one it borrowed is kept.
+    keepView() {
+      if (!unifiedZoom() || !scaleFits) return;
+      const { place } = scaleFits.read(zoomMode(), input.requestedDistance, blockView);
+      const { azimuth, polar } = routeEye ?? input;
+      const kept: KeptView = { place, grid: blockView, pin: gridPin, perspective, azimuth, polar };
+      return () => {
+        recalled = kept;
+        wake();
       };
     },
     cancelZoom,
@@ -1580,6 +1604,18 @@ export function shipView(
       if (enteringRoute) {
         routeSource = mode === 'solar' ? 'solar' : 'navigation';
         routeOrbit = mode === 'navigation' && !following ? input.distance : LOCAL_RING;
+      }
+      if (recalled && scaleFits) {
+        const { place, grid, pin, perspective: angle, azimuth, polar } = recalled;
+        recalled = undefined;
+        if (unifiedZoom() && !layers.surface) {
+          map?.follow();
+          setPerspective(angle);
+          input.turnTo(azimuth, polar);
+          seekVessel(scaleFits.at(place), false, grid);
+          if (grid) gridPin = pin;
+          cameraMode = mode;
+        }
       }
       // Another view was asked for. The fight no longer holds the camera.
       if (mode !== cameraMode) fitEngagement = false;

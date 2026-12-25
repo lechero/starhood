@@ -7,7 +7,8 @@ import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
 import { AdmiralOrbit } from '~/engine/admiral-orbit';
 import { OrbitField } from '~/engine/orbit-field';
 import { localField } from '~/engine/battle-field';
-import { ADMIRAL_FORMATION, chartCloseup, type SmartFit } from '~/engine/admiral-zoom';
+import { ADMIRAL_FORMATION, chartCloseup, smartBand, type SmartFit } from '~/engine/admiral-zoom';
+import { lastView, leaveView, type ViewMark } from '~/engine/view-history';
 import { AdmiralDock, admiralBoards, type AdmiralBoard, type AdmiralSheet } from './AdmiralDock';
 import { AdmiralRuler } from './AdmiralRuler';
 import { AdmiralLocal } from './AdmiralLocal';
@@ -362,6 +363,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   function aimAtContact(close: boolean) {
     if (!props.admiral) return camera('ship');
+    leaving();
     setVesselTarget(undefined);
     setRendezvous(false);
     setSurface(false);
@@ -370,6 +372,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     wake();
   }
   function followFleet(ship: Capital, close = false) {
+    leaving();
     setPickedShip(undefined);
     if (sheet() === 'course') setSheet(undefined);
     if (!close && localGrid() && !gridOrders.detail()) return centerLocal(fleetKey(ship));
@@ -398,6 +401,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     canvas.focus({ preventScroll: true });
   }
   function showOrbits() {
+    leaving();
     if (props.admiral) setNavigationInk(true);
     setVesselTarget(undefined);
     camera('navigation');
@@ -405,6 +409,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   function flagship(close = true) {
     if (encounter.remote() && !encounter.hud().health) return leaveIntercept();
+    leaving();
     setEscort(undefined);
     setFollowingShip(undefined);
     setOpen(false);
@@ -422,6 +427,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   const canFrameRoute = () => !encounter.remote() && !!canTransit() && !docked();
   function frameView(target: SmartFit) {
+    leaving();
     view?.map?.follow();
     if (target.name === 'Route') {
       if (canFrameRoute()) camera('course');
@@ -470,6 +476,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     { key: 'chase', name: 'Chase', icon: 'ship' },
   ] as const;
   function orient(key: ShipPerspective) {
+    leaving();
     if (routeLens() && key === 'chase') focusRoute('Aurora');
     view?.setPerspective(key);
   }
@@ -489,6 +496,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [wideGrid, setWideGrid] = createSignal(true);
   const localGrid = () => (navigating() && !routeLens() && !surface() ? scale()?.grid : undefined);
   function centerLocal(key: string) {
+    leaving();
     letGo();
     view?.centerLocal(key);
   }
@@ -824,6 +832,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     changeBattle(false);
   }
   function changeBattle(onGrid: boolean) {
+    forgetViews();
     setCircular(false);
     if (encounter.remote()) return leaveIntercept();
     if (session.ship.state.impact) return;
@@ -1899,6 +1908,116 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     pinnedAt = id ? (snapshot()?.reference ?? '') : '';
     pinHost(id);
   }
+  // The views the captain jumped away from, for the way back. A battle has a
+  // camera of its own, and the threat map returns to the view it was opened on.
+  type PastView = ViewMark & {
+    range: string;
+    /** What the chart is centred on, by name. */
+    about?: string;
+    host: string;
+    follow?: Capital;
+    escort?: string;
+    unit?: number;
+    recall: () => void;
+  };
+  const [pastViews, setPastViews] = createSignal<PastView[]>([]);
+  const viewNow = () => {
+    const ruler = scale()?.admiral;
+    const status = snapshot();
+    if (!ruler || !status || !hasDock() || spaceMap() || surface()) return;
+    const follow = followingShip();
+    const focus = !follow && encounter.enabled() && !encounter.hud().focus.flagship ? encounter.hud().focus : undefined;
+    const route = routeLens() ? vesselTarget() : undefined;
+    const world = localHost(status, host());
+    const center = localGrid()?.center;
+    return {
+      name: smartBand(ruler, !!route),
+      range: ruler.current.range,
+      place: ruler.place,
+      world,
+      about: center?.name ?? status.bodies.find((p) => p.body.id === world)?.body.name,
+      ship: (follow && fleetKey(follow)) ?? escort() ?? focus?.name,
+      unit: focus?.id,
+      route,
+      center: center?.key,
+      perspective: perspective(),
+    };
+  };
+  // One jump can call several of the functions that change the view. The first
+  // of them still has the view she is leaving, so the others are not kept.
+  let viewsHeld = false;
+  function holdViews() {
+    viewsHeld = true;
+    queueMicrotask(() => (viewsHeld = false));
+  }
+  function keepView(): PastView | undefined {
+    const now = viewNow();
+    const recall = now && view?.keepView();
+    return recall && { ...now, host: host(), follow: followingShip(), escort: escort(), recall };
+  }
+  function leaving() {
+    if (viewsHeld || beforeMap) return;
+    const left = keepView();
+    if (!left) return;
+    holdViews();
+    setPastViews((past) => leaveView(past, left));
+  }
+  function forgetViews() {
+    setPastViews([]);
+  }
+  const previousView = createMemo(() => {
+    const now = viewNow();
+    const past = pastViews();
+    if (!now || !past.length) return;
+    // A view about wherever Aurora lies moves on with her.
+    const marks = past.map((left) => ({ ...left, world: localHost(snapshot()!, left.host) }));
+    return past[lastView(marks, now)];
+  });
+  const backLabel = () => {
+    const left = previousView();
+    const now = viewNow();
+    if (!left || !now) return;
+    // Say whose view it is when that is what changes.
+    const whose =
+      left.ship !== now.ship
+        ? (left.follow?.name ?? left.ship ?? 'Aurora')
+        : left.name === now.name && left.about !== now.about && left.about;
+    return ['Back to ' + (whose || left.name), whose && left.name, left.range].filter(Boolean).join(' · ');
+  };
+  function goBack() {
+    const left = previousView();
+    if (!left) return;
+    setPastViews((past) => past.slice(0, past.indexOf(left)));
+    returnTo(left);
+    canvas.focus({ preventScroll: true });
+  }
+  // Only the view goes back. The clock, the orders and the plotted course stay.
+  function returnTo(left: PastView) {
+    holdViews();
+    letGo();
+    setPanel(false);
+    setSurface(false);
+    setRendezvous(false);
+    const follow = left.follow && fleetObserver(s(), left.follow) ? left.follow : undefined;
+    const { live } = flights().eagles;
+    const { live: boats } = flights().petrels;
+    const out = [...(live?.members ?? []), ...(boats?.members ?? [])].some((unit) => unit.name === left.escort);
+    setFollowingShip(follow);
+    setEscort(!follow && out ? left.escort : undefined);
+    if (!follow && encounter.enabled()) {
+      const unit = left.unit ?? encounter.game()!.flag.id;
+      if (unit !== encounter.hud().focus.id) encounter.focus(unit, false, 'follow');
+    }
+    setHost(left.host);
+    if (left.route && canFrameRoute()) {
+      if (!navigating()) camera('navigation');
+      focusRoute(left.route as CourseTarget);
+    } else {
+      setVesselTarget(undefined);
+      left.recall();
+    }
+    wake();
+  }
   // Field controls share the existing camera and clock. Leave the course
   // and its destination alone while inspecting an orbit.
   function interceptAt(ship: Capital) {
@@ -1966,13 +2085,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     });
     wake();
   }
-  let beforeMap: {
-    position: number;
-    host: string;
-    route?: CourseTarget;
-    follow?: Capital;
-    opener: Element | null;
-  } | undefined;
+  let beforeMap: { view?: PastView; opener: Element | null } | undefined;
   function showMap(tab: SpaceTab, order?: Pick<Patrol['order'], 'world' | 'target'>, choosing = false) {
     const ruler = scale()?.admiral;
     if (!canMap(tab === 'threats') || !ruler) return;
@@ -1985,8 +2098,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const follow = followingShip();
     const mission = order ?? (follow && interceptAt(follow)?.order);
     if (!map) {
+      beforeMap = { view: keepView(), opener: document.activeElement };
       if (follow) setFollowingShip(undefined);
-      beforeMap = { position: ruler.position, host: host(), route: vesselTarget(), follow, opener: document.activeElement };
       changeSheet();
       setDynamics(false);
       letGo();
@@ -2008,12 +2121,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const previous = beforeMap;
     beforeMap = undefined;
     if (previous && restore) {
-      if (previous.follow && fleetObserver(s(), previous.follow)) setFollowingShip(previous.follow);
-      setHost(previous.host);
-      if (previous.route && canFrameRoute()) {
-        camera('navigation');
-        focusRoute(previous.route);
-      } else view?.zoomStop(previous.position, false);
+      if (previous.view) returnTo(previous.view);
       const opener = previous.opener;
       if (opener instanceof HTMLElement) queueMicrotask(() => opener.focus({ preventScroll: true }));
     }
@@ -2062,6 +2170,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       refresh(false);
       return false;
     }
+    forgetViews();
     beforeIntercept = {
       restoreAngle: view?.saveAngle(),
       tactical: tacticalSetting(),
@@ -2083,6 +2192,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   function leaveIntercept() {
     const previous = beforeIntercept;
     beforeIntercept = undefined;
+    forgetViews();
     encounter.leaveCommand();
     if (!encounter.sharedClock()) carrierClock.release(session);
     setBattlePane(undefined);
@@ -3127,6 +3237,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     wake();
   }
   function focusRoute(target: CourseTarget) {
+    leaving();
     setVesselTarget(target);
     setRendezvous(false);
     fitCourse(target === 'Route' ? 1 : target === 'Aurora' ? 0.55 : 0.35);
@@ -3151,6 +3262,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     wake();
   }
   function focusHost(id: string) {
+    leaving();
     if (panel() === 'assist') setPanel(false);
     if (id === 'aurora') {
       setSurface(false);
@@ -3757,6 +3869,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         if (!event.repeat && (event.code === 'KeyN' || event.code === 'KeyT')) {
           event.preventDefault();
           toggleOverlay(event.code === 'KeyN' ? 'navigation' : 'tactical');
+          return;
+        }
+        if (event.code === 'Backspace' && previousView()) {
+          event.preventDefault();
+          if (!event.repeat) goBack();
           return;
         }
         if (!event.repeat && hasDock() && !focused() && ['KeyG', 'KeyB', 'KeyC', 'KeyE', 'KeyM'].includes(event.code)) {
@@ -4474,7 +4591,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       <ZoomButton direction="in" zoom={(direction) => view?.zoom(direction)} />
       <Show when={hasDock() && scale()?.admiral}>{admiralRuler()}</Show>
       <ZoomButton direction="out" zoom={(direction) => view?.zoom(direction)} />
-      <button aria-label={centerLabel()} title={centerLabel()} onClick={recenter}>
+      <button
+        aria-label={centerLabel()}
+        title={centerLabel()}
+        onClick={() => {
+          leaving();
+          recenter();
+        }}
+      >
         <Glyph name="focus" />
       </button>
     </>
@@ -4489,6 +4613,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       frame={frameView}
       fit={smartZoom}
       next={scale()?.nextFit?.name}
+      back={backLabel()}
+      goBack={goBack}
+      leave={leaving}
       seek={(position) => view?.zoomStop(position)}
       step={(direction, repeat) => view?.zoom(direction, repeat)}
     />

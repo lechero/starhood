@@ -37,6 +37,14 @@
   inset:0!important;
 }
 .sd[data-wide-grid] .sd-window .sd-scope {inset:0!important; width:100%!important;height:100%!important}
+/* The grid runs under the instruments. Its names, hulls and the pointers to
+   ships off the view stay between the header and the dock. */
+.sd[data-wide-grid][data-hud]:not([data-focus]) .sd-window .sd-scope {--fade-top:var(--am-top);--fade-bottom:var(--shelf)}
+/* Upright, the grid's own tools take the whole line under the header, and the
+   order bar the one above the dock. */
+@media(max-width:950px) and (orientation:portrait){
+  .sd[data-wide-grid][data-hud]:not([data-focus]) .sd-window .sd-scope {--fade-top:calc(var(--am-top) + 48px);--fade-bottom:calc(var(--shelf) + 52px)}
+}
 .sd[data-local-grid][data-hud][data-vessel] .sd-window .am-local {top:calc(var(--edge-y,16px) + 70px)}
 .sd[data-local-grid][data-hud] .am-grid-scale {bottom:calc(var(--shelf) + 8px);left:calc(var(--edge-x) + 136px)}
 .sd[data-local-grid] .sd-window .am-local {top:calc(var(--battle-top,16px) + 76px); display:flex!important}
@@ -120,6 +128,11 @@
   .sd[data-compact-battle][data-grid-battle] .am-grid-scale {display:none}
 }
 
+/* Lying down, the range readout shares the dock's line, so the order bar comes
+   down to it and leaves the middle of the grid open. */
+@media (max-height:600px) and (min-width:700px) and (orientation:landscape){
+  .sd[data-local-grid][data-hud]:not([data-grid-battle]) .am-command {bottom:calc(var(--shelf) + 6px)}
+}
 /* A single drag selects the group, then the chart returns to rotation. */
 .am-command .am-box {background:#132d40;color:#a6eaff}
 .am-command .am-box[aria-pressed=true] {background:#79edce;color:#051b26}
