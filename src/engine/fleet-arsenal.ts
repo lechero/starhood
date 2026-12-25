@@ -1,13 +1,12 @@
 import type { Vec3 } from '../lib/astro/kepler';
-import type { Fighter, Hull } from './capitals';
+import type { Fighter } from './capital-table';
 import { TAU } from '../lib/astro/constants';
-import { isJung, jungWeapons, type JungArmed, type JungCraft, type JungHull } from './jung-fleet';
+import { isArmed, type ArmedHull } from './fleet-armed';
+import { isJung, jungWeapons, type JungArmed, type JungCraft } from './jung-fleet';
+import { salvoDuration } from './exhibit';
 import { jungMuzzles } from './jung/hulls';
 
-// The base has no range, and the scouts and the yacht fly unarmed. So do three Jung hulls.
-export type ArmedHull = Exclude<Hull, 'karuzara' | 'scout' | 'seiiki' | 'ev-01' | Exclude<JungHull, JungArmed>>;
-export const isArmed = (h: Hull): h is ArmedHull =>
-  h !== 'karuzara' && h !== 'scout' && h !== 'seiiki' && h !== 'ev-01' && (!isJung(h) || h in jungWeapons);
+export { isArmed, salvoDuration, type ArmedHull };
 export type Bolt = 'rail' | 'plasma' | 'pulse';
 export const armCount = 8;
 const flanks = [-1, 1];
@@ -59,7 +58,7 @@ export const bastionSpacing = 5.4;
 export const cannonReach = 2.62;
 export const platformRails = pair(200.8, 0, 0, 11);
 
-type Profile = {
+export type Profile = {
   name: string;
   bolt: Bolt;
   color: number;
@@ -221,7 +220,6 @@ export const arsenal: Record<ArmedHull, Profile> = {
     size: 0.76,
   },
 };
-export const salvoDuration = 6;
 
 export function portsFor(hull: ArmedHull) {
   if (hull === 'ton-emora')

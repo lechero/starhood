@@ -29,6 +29,8 @@ import {
   STOP_ODDS,
 } from '~/lib/world/desk';
 import { escapeOdds, fightOdds } from '~/lib/world/encounters';
+import { EntryLink } from '~/components/ui/EntryLink';
+import { forcePages, powerPage } from '~/engine/encyclopedia-links';
 import { FACTIONS, standingTier } from '~/lib/world/factions';
 import { FACTION_COLOR, SQUADRON_BY_ID, inSentence, opening } from '~/lib/world/forces';
 import { PORTS, type PortId } from '~/lib/world/ports';
@@ -71,10 +73,13 @@ function Client(props: { id: Offer['client']; kind?: Offer['kind'] }) {
       : props.id === 'raiders'
         ? 'A Pallas fixer'
         : FACTIONS[props.id].name;
+  const page = () => (props.kind === 'orders' && isNavy(props.id) && forcePages[NAVY[props.id].force]) || powerPage(props.id);
   return (
     <span class="lv-client">
       <i class="lv-flag" style={{ background: FACTION_COLOR[props.id] }} aria-hidden="true" />
-      {name()}
+      <EntryLink id={page()} about={name()}>
+        {name()}
+      </EntryLink>
     </span>
   );
 }

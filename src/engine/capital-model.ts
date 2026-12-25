@@ -62,7 +62,7 @@ function aircraft(hull: Craft) {
   return geometry.scale(scale, scale, scale);
 }
 
-function hullGeometry(hull: Hull) {
+export function hullGeometry(hull: Hull) {
   if (isCraft(hull)) return aircraft(hull);
   if (isJungShip(hull)) return jungGeometry(hull);
   switch (hull) {

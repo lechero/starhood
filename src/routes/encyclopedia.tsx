@@ -1,382 +1,137 @@
 import { Title } from '@solidjs/meta';
-import { useLocation, useSearchParams } from '@solidjs/router';
-import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
-import { Glyph, SearchIcon, PauseIcon, PlayIcon } from '~/components/ui/icons';
-import { categories, encyclopedia, searchEntries, type Category, type Entry } from '~/engine/encyclopedia';
-import { inspectionLabel, inspectionViews } from '~/engine/fleet-inspection';
-import type { Inspection, encyclopediaView } from '~/engine/encyclopedia-view';
-import { craft, isCraft, type Detail } from '~/engine/capitals';
-import { dockingOptions } from '~/engine/docking';
-import { berthNames } from '~/lib/flight/ship-docking';
-import { arsenal, isArmed, portsFor, salvoDuration } from '~/engine/fleet-arsenal';
-import '~/components/ship/encyclopedia.css';
-
-const icons = {
-  Ships: 'ship',
-  'Small craft': 'rocket',
-  Ordnance: 'radar',
-  Stations: 'layers',
-  Outposts: 'industry',
-  Worlds: 'orbit',
-} as const;
-const angles = ['Angled', 'Top down', 'Side'];
-const lineup = craft.map((c) => c.name).join(', ') + ' and Petrel at matching scale.';
+import { useLocation, useNavigate } from '@solidjs/router';
+import { Match, Show, Switch, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
+import { Article, CoveredPage, MissingPage } from '~/components/encyclopedia/Article';
+import { Catalog } from '~/components/encyclopedia/Catalog';
+import { ChartPage } from '~/components/encyclopedia/Charts';
+import { FrontPage } from '~/components/encyclopedia/FrontPage';
+import { Stage } from '~/components/encyclopedia/Stage';
+import { BrowseContext, addressOf, placeOf, type Browse } from '~/components/encyclopedia/navigation';
+import { fetchOutlines } from '~/components/encyclopedia/outlines';
+import { ReadingChoice, ReadingContext, createReading } from '~/components/encyclopedia/reading';
+import { Glyph } from '~/components/ui/icons';
+import { entryOf } from '~/engine/encyclopedia';
+import '~/components/encyclopedia/encyclopedia.css';
 
 export default function Encyclopedia() {
-  const location = useLocation();
-  const [, navigate] = useSearchParams<{ object?: string }>();
-  const entry = createMemo(() => {
-    const key = new URLSearchParams(location.search).get('object') ?? 'avendahl';
-    return encyclopedia.find((e) => e.id === key) ?? encyclopedia[0];
+  const location = useLocation(),
+    navigate = useNavigate();
+  const reading = createReading();
+  const place = createMemo(() => placeOf(location.search));
+  const browse: Browse = {
+    place,
+    to: (object, at) => addressOf({ ...place(), object, at }),
+    // A filter is not a step to go back over, so it takes the place of the last.
+    set: (change) => navigate(addressOf({ ...place(), ...change }), { replace: true, scroll: false }),
+  };
+  const asked = createMemo(() => (place().object ? entryOf(place().object!) : undefined));
+  // Pages the reader uncovered one at a time, for this visit.
+  const [peeked, peek] = createSignal<string[]>([]);
+  const covered = createMemo(() => {
+    const e = asked();
+    return Boolean(e && !reading.open(e) && !peeked().includes(e.id));
   });
-  const [query, search] = createSignal('');
-  const [group, filter] = createSignal<Category>();
-  const [browser, browse] = createSignal(false);
-  const items = createMemo(() => searchEntries(query(), group()));
-  const [inspection, update] = createSignal<Inspection>((): Inspection => ({
-    entry: entry(),
-    detail: 'Hull',
-    spin: false,
-    shot: 0,
-    seconds: 0,
-    close: false,
-    track: false,
-    berth: 'arm-a',
-    approach: 1,
-    test: 'idle',
-  }));
-  const [playing, play] = createSignal(false);
-  const [shots, setShots] = createSignal<string[]>([]);
-  const [error, setError] = createSignal(false);
-  const [ready, setReady] = createSignal(false);
-  const capital = createMemo(() => {
-    const s = entry().source;
-    return 'capital' in s ? s.capital : undefined;
+  const entry = createMemo(() => (covered() ? undefined : asked()));
+  const chart = createMemo(() => {
+    const e = entry();
+    return e && 'chart' in e.source ? { entry: e, chart: e.source.chart } : undefined;
   });
-  const port = createMemo(() => {
-    const s = entry().source;
-    return 'port' in s ? s.port : undefined;
-  });
-  const views = createMemo(() => {
-    const ship = capital();
-    return ship ? inspectionViews(ship) : [];
-  });
-  const weapon = createMemo(() => {
-    const hull = capital()?.hull;
-    return hull && isArmed(hull) ? arsenal[hull].name + ' · ' + portsFor(hull).length + ' guns' : '';
-  });
-  const plain = () => !capital() && !port() && !('site' in entry().source);
-  let canvas!: HTMLCanvasElement;
-  let catalog!: HTMLDivElement;
-  let view: ReturnType<typeof encyclopediaView> | undefined;
-  let frame = 0,
-    last = 0,
-    dead = false;
-  function wake() {
-    if (!frame && view && !dead) frame = requestAnimationFrame(draw);
-  }
-  function draw(now: number) {
-    frame = 0;
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
-    const moving = view?.render(dt);
-    if (playing() && inspection().detail === 'Weapons') {
-      const seconds = Math.min(salvoDuration, inspection().seconds + dt);
-      patch({ seconds });
-      if (seconds === salvoDuration) play(false);
-    }
-    if (moving || playing()) wake();
-  }
-  function patch(values: Partial<Inspection>) {
-    update((state) => ({ ...state, ...values }));
-    wake();
-  }
-  function setDetail(detail: Detail) {
-    const autoplay = detail === 'Weapons' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    play(autoplay);
-    patch({ detail, spin: false, seconds: autoplay ? 0 : 0.71, track: false, close: false, test: 'idle', approach: 1 });
-  }
-  function choose(item: Entry) {
-    navigate({ object: item.id }, { scroll: false });
-    browse(false);
-  }
-  function clear() {
-    search('');
-    filter(undefined);
-  }
-  function reset() {
-    setDetail('Hull');
-    patch({ shot: 0 });
-    view?.reset();
-  }
-  createEffect(entry, () => {
-    play(false);
-    setShots([]);
-    catalog?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
-    wake();
+  const model = createMemo(() => (chart() ? undefined : entry()));
+  const [drawer, setDrawer] = createSignal(false);
+  let page!: HTMLDivElement;
+  // Another page starts at its top. A new filter leaves the reader where they are.
+  createEffect(place, (now, before) => {
+    if (before && now.object !== before.object && !now.at) page?.scrollTo({ top: 0 });
   });
   onSettled(() => {
-    import('~/engine/encyclopedia-view')
-      .then(({ encyclopediaView }) => {
-        if (dead) return;
-        view = encyclopediaView(canvas, inspection, setShots, wake);
-        setReady(true);
-        wake();
-      })
-      .catch(() => {
-        if (!dead) setError(true);
-      });
+    fetchOutlines();
     const keys = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') browse(false);
-      if (event.key === 'Home' && event.target === canvas) reset();
+      if (event.key === 'Escape') setDrawer(false);
     };
+    const browseNow = () => setDrawer(true);
     window.addEventListener('keydown', keys);
+    window.addEventListener('encyclopedia:browse', browseNow);
     return () => {
-      dead = true;
-      cancelAnimationFrame(frame);
-      view?.dispose();
       window.removeEventListener('keydown', keys);
+      window.removeEventListener('encyclopedia:browse', browseNow);
     };
   });
   return (
-    <>
-      <Title>{entry().name} · Encyclopedia · Starhood</Title>
-      <main class="ec" data-open={browser()} style={{ '--accent': entry().color }}>
-        <header>
-          <a href="/vessel" aria-label="Return to Vessel">
-            <Glyph name="left" /> Vessel
-          </a>
-          <span>
-            <Glyph name="book" size={18} /> Encyclopedia
-          </span>
-          <button class="ec-browse" aria-expanded={browser() ? 'true' : 'false'} onClick={() => browse(!browser())}>
-            {browser() ? 'Close' : 'Browse'} <Glyph name={browser() ? 'close' : 'layers'} />
-          </button>
-          <a class="ec-admiral" href="/admiral">
-            <Glyph name="flag" />
-            Admiral
-          </a>
-        </header>
-        <section class="ec-stage" aria-label="3D model viewer">
-          <canvas
-            tabindex={0}
-            ref={canvas}
-            aria-label={entry().name + ' · Drag to orbit and scroll to zoom'}
-            onPointerDown={() => patch({ spin: false })}
-          />
-          <Show when={!ready()}>
-            <p role="status">{error() ? '3D preview unavailable' : 'Loading model…'}</p>
-          </Show>
-          <div class="ec-title">
-            <small>
-              {entry().origin} · {entry().type}
-            </small>
-            <h1>{entry().name}</h1>
-            <Show when={entry().size}>
-              <span>
-                {entry().sizeLabel ?? 'Length'} <b>{entry().size}</b>
-              </span>
-            </Show>
-          </div>
-          <div class="ec-camera">
-            <button aria-label="Zoom out" onClick={() => view?.zoom(1.23)}>
-              <Glyph name="minus" />
-            </button>
-            <button aria-label="Zoom in" onClick={() => view?.zoom(0.815)}>
-              <Glyph name="plus" />
-            </button>
-            <button aria-label="Fit model" onClick={reset}>
-              <Glyph name="focus" />
-            </button>
-            <Show when={plain() || (capital() && inspection().detail === 'Hull')}>
-              <button
-                aria-pressed={inspection().spin ? 'true' : 'false'}
-                onClick={() => patch({ spin: !inspection().spin })}
-              >
-                <Glyph name="orbit" /> Orbit
-              </button>
-            </Show>
-          </div>
-          <Show when={entry().id === 'aurora' || capital()?.orbit}>
-            <a class="ec-follow" href={entry().id === 'aurora' ? '/vessel' : '/vessel?follow=' + entry().id}>
-              Follow in Vessel <Glyph name="right" />
+    <ReadingContext value={reading}>
+      <BrowseContext value={browse}>
+        <Title>
+          {(entry()?.name ?? (covered() ? 'Covered page' : place().object ? 'No such page' : 'Front page')) +
+            ' · Encyclopedia · Starhood'}
+        </Title>
+        <main class="en" data-open={drawer() ? '' : undefined} style={{ '--accent': entry()?.color ?? '#83e5ff' }}>
+          <header class="en-top">
+            <a href="/vessel" aria-label="Return to Vessel">
+              <Glyph name="left" /> <span>Vessel</span>
             </a>
-          </Show>
-        </section>
-        <section class="ec-info">
-          <div class="ec-views" aria-label="Model views" role="group">
-            <For each={views()}>
-              {(v) => (
-                <button aria-pressed={inspection().detail === v ? 'true' : 'false'} onClick={() => setDetail(v)}>
-                  {inspectionLabel(capital()!, v)}
-                </button>
-              )}
-            </For>
-            <Show when={port()}>
-              {(p) => (
-                <>
-                  <button aria-pressed={inspection().detail === 'Hull' ? 'true' : 'false'} onClick={reset}>
-                    Station
-                  </button>
-                  <For each={dockingOptions(p())}>
-                    {(b) => (
-                      <button
-                        aria-pressed={inspection().detail === 'Scale' && inspection().berth === b ? 'true' : 'false'}
-                        onClick={() => patch({ detail: 'Scale', berth: b })}
-                      >
-                        {berthNames[b]}
-                      </button>
-                    )}
-                  </For>
-                </>
-              )}
-            </Show>
-            <For each={plain() ? angles : shots()}>
-              {(name, i) => (
-                <button
-                  aria-pressed={inspection().shot === i() ? 'true' : 'false'}
-                  onClick={() => patch({ shot: i(), spin: false })}
-                >
-                  {name}
-                </button>
-              )}
-            </For>
-          </div>
-          <Show when={inspection().detail === 'Weapons'}>
-            <div class="ec-play">
-              <button
-                aria-label={playing() ? 'Pause salvo' : 'Play salvo'}
-                onClick={() => {
-                  if (inspection().seconds >= salvoDuration) patch({ seconds: 0 });
-                  play(!playing());
-                  wake();
-                }}
-              >
-                {playing() ? <PauseIcon /> : <PlayIcon />}
-              </button>
-              <input
-                aria-label="Salvo time"
-                type="range"
-                min="0"
-                max={salvoDuration}
-                step="0.01"
-                value={inspection().seconds}
-                onInput={(e) => {
-                  play(false);
-                  patch({ seconds: e.currentTarget.valueAsNumber });
-                }}
-              />
-              <button
-                aria-pressed={inspection().close ? 'true' : 'false'}
-                onClick={() => patch({ close: !inspection().close })}
-              >
-                Hardpoint
-              </button>
-            </div>
-          </Show>
-          <Show when={port() && inspection().detail === 'Scale'}>
-            <label class="ec-play">
-              Approach{' '}
-              <input
-                aria-label="Docking approach"
-                type="range"
-                min="0"
-                max="1"
-                step="0.005"
-                value={inspection().approach}
-                onInput={(e) => patch({ approach: e.currentTarget.valueAsNumber })}
-              />{' '}
-              Docked
+            <a class="en-brand" href="/encyclopedia" aria-label="Encyclopedia, front page">
+              <Glyph name="book" size={18} /> <span>Encyclopedia</span>
+            </a>
+            <label class="en-read">
+              <span>I have read to</span>
+              <ReadingChoice />
             </label>
-          </Show>
-          <Show when={capital()?.hull === 'karuzara'}>
-            <Show when={inspection().detail === 'Bays'}>
-              <button onClick={() => patch({ track: !inspection().track })}>
-                {inspection().track ? 'Return to bay' : 'Follow Falcon'}
-              </button>
-            </Show>
-            <Show when={inspection().detail === 'Hull'}>
-              <button
-                onClick={() =>
-                  patch({
-                    test:
-                      inspection().test === 'idle' ? 'linked' : inspection().test === 'linked' ? 'isolated' : 'idle',
-                  })
-                }
-              >
-                {inspection().test === 'idle'
-                  ? 'Test jump field'
-                  : inspection().test === 'linked'
-                    ? 'Isolate bank 01'
-                    : 'End field test'}
-              </button>
-            </Show>
-          </Show>
-          <p>
-            {inspection().detail === 'Weapons'
-              ? weapon()
-              : inspection().detail === 'Scale' && capital()
-                ? isCraft(capital()!.hull)
-                  ? lineup
-                  : 'UES Aurora shown alongside at the same scale.'
-                : entry().description}
-          </p>
-        </section>
-        <aside aria-label="Object index">
-          <div class="ec-search">
-            <label>
-              <SearchIcon />
-              <input
-                type="search"
-                aria-label="Search encyclopedia"
-                placeholder="Search ships, stations, worlds…"
-                value={query()}
-                onInput={(e) => search(e.currentTarget.value)}
-              />
-            </label>
-            <select
-              aria-label="Object type"
-              value={group() ?? ''}
-              onChange={(e) => filter(categories.find((c) => c === e.currentTarget.value))}
+            <button
+              type="button"
+              class="en-browse"
+              aria-expanded={drawer() ? 'true' : 'false'}
+              onClick={() => setDrawer(!drawer())}
             >
-              <option value="">All objects</option>
-              <For each={categories}>{(g) => <option>{g}</option>}</For>
-            </select>
-            <small>
-              {items().length} {items().length === 1 ? 'entry' : 'entries'}
-            </small>
-          </div>
-          <div class="ec-list" ref={catalog}>
-            <For
-              each={items()}
-              fallback={
-                <div class="ec-none">
-                  No matching objects. <button onClick={clear}>Clear filters</button>
-                </div>
-              }
-            >
-              {(item) => (
-                <button
-                  aria-current={entry() === item ? 'true' : undefined}
-                  onClick={() => choose(item)}
-                  style={{ '--tone': item.color }}
-                >
-                  <i>
-                    <Glyph name={icons[item.category]} size={18} />
-                  </i>
-                  <span>
-                    {item.name}
+              <Glyph name={drawer() ? 'close' : 'layers'} /> {drawer() ? 'Close' : 'Browse'}
+            </button>
+          </header>
+          <Catalog current={place().object} onPick={() => setDrawer(false)} />
+          <div class="en-page" ref={page} data-kind={model() ? 'model' : 'wide'}>
+            <Show when={model()}>
+              {(e) => (
+                <div class="en-show">
+                  <Stage entry={e()} />
+                  <div class="en-title">
                     <small>
-                      {item.origin} · {item.type}
+                      {e().origin} · {e().type}
                     </small>
-                  </span>
-                  <Glyph name="right" size={14} />
-                </button>
+                    <h1>{e().name}</h1>
+                    <Show when={e().size}>
+                      <span>
+                        {e().sizeLabel ?? 'Length'} <b>{e().size}</b>
+                      </span>
+                    </Show>
+                  </div>
+                  <Show when={e().id === 'aurora' || ('capital' in e().source && e().facts.some((f) => f.label === 'In this game'))}>
+                    <a class="en-follow" href={e().id === 'aurora' ? '/vessel' : '/vessel?follow=' + e().id}>
+                      Follow in Vessel <Glyph name="right" />
+                    </a>
+                  </Show>
+                </div>
               )}
-            </For>
+            </Show>
+            <Switch>
+              <Match when={chart()} keyed>
+                {(c) => (
+                  <>
+                    <ChartPage entry={c.entry} chart={c.chart} />
+                    <Article entry={c.entry} brief />
+                  </>
+                )}
+              </Match>
+              <Match when={entry()} keyed>
+                {(e) => <Article entry={e} at={place().at} />}
+              </Match>
+              <Match when={covered()}>
+                <CoveredPage book={asked()!.book!} onShow={() => peek((p) => [...p, asked()!.id])} />
+              </Match>
+              <Match when={place().object}>{(id) => <MissingPage id={id()} />}</Match>
+              <Match when={true}>
+                <FrontPage />
+              </Match>
+            </Switch>
           </div>
-        </aside>
-      </main>
-    </>
+        </main>
+      </BrowseContext>
+    </ReadingContext>
   );
 }

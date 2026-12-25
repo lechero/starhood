@@ -187,6 +187,7 @@ import { VesselInstruments, VelocityPanel } from './VesselInstruments';
 import { VesselCommand, type DeckOrder, type VesselDeck } from './VesselCommand';
 import type { ChartAim } from '~/lib/vessel/draft';
 import { encounters, watchAt } from '~/lib/vessel/security';
+import { entryLink } from '~/engine/encyclopedia-links';
 import { authorityFor, type StationKey } from '~/engine/vessel-roster';
 import { duration, FlightTime, RateSelect } from './FlightTime';
 import { SmartTransit } from './SmartTransit';
@@ -3883,7 +3884,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       },
       { name: 'Enter bridge', glyph: 'compass', state: 'A deck', run: () => board({ level: 'bridge' }) },
       { name: 'Walk the decks', glyph: 'layers', state: 'Interior', run: () => board({ level: 'stack' }) },
-      { name: 'Encyclopedia', glyph: 'book', state: '3D models', href: '/encyclopedia?object=aurora' },
+      { name: 'Encyclopedia', glyph: 'book', state: '3D models', href: entryLink('aurora') },
     ],
     port() {
       const belt = () => beltSite(s().reference) ?? beltSite('vesta')!;
@@ -5921,7 +5922,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   </button>
                   <a
                     class="vf-entry"
-                    href={'/encyclopedia?object=' + contact().ship.hull}
+                    href={entryLink(contact().ship.hull)}
                     target="_blank"
                     rel="noopener"
                     title="Open encyclopedia in a new tab"
@@ -6075,7 +6076,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                       <Glyph name="radar" size={16} /> Weapons drill
                       <span>Simulation</span>
                     </button>
-                    <a class="vf-entry" href="/encyclopedia?object=aurora" target="_blank" rel="noopener">
+                    <a class="vf-entry" href={entryLink('aurora')} target="_blank" rel="noopener">
                       <Glyph name="book" size={16} /> Encyclopedia <span>3D models</span>
                     </a>
                     <button onClick={() => inspect(fighters.find((f) => f.hull === plant().wing))}>

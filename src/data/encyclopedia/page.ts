@@ -1,0 +1,89 @@
+// What one page of the encyclopedia says, as plain data. Nothing in here may
+// import a model, a screen or three.js: the whole index loads with the page.
+
+export const universes = {
+  starhood: { name: 'Starhood', short: 'Starhood', color: 0x8be4ff },
+  frontiers: { name: 'The Frontiers Saga', short: 'Frontiers', color: 0xffb27a },
+  exforce: { name: 'Expeditionary Force', short: 'ExForce', color: 0xb9f27c },
+} as const;
+export type Universe = keyof typeof universes;
+
+// How sure we are of a line, from the surest down. The same five steps as the
+// Aurora pages in src/engine/aurora/canon.ts.
+export const tiers = {
+  official: { mark: 'Official', note: 'From an official drawing, sheet or book page.' },
+  author: { mark: 'Author', note: 'From the author’s own posts.' },
+  wiki: { mark: 'Fan wiki', note: 'From the fan wiki. We have not checked it against the books.' },
+  measured: { mark: 'Estimate', note: 'Measured or worked out by us from what is known.' },
+  ours: { mark: 'Ours', note: 'Made up for Starhood. The source does not say.' },
+} as const;
+export type Tier = keyof typeof tiers;
+
+// A label and a value. Keep a number a number, so pages can be compared. With
+// `book`, the line is covered until the reader has read that far.
+export type Fact = { label: string; value: string | number; unit?: string; tier?: Tier; book?: number };
+
+// A heading and its paragraphs. A paragraph is plain text.
+export type Section = { title: string; text: string[]; tier?: Tier; book?: number };
+
+// A ship, a unit or a person by name on the page of its class or its people.
+export type Named = { name: string; also?: string[]; note?: string; book?: number; id?: string };
+
+// Links are written once, on the page they are most at home on. The page at
+// the other end shows the same link in its own words: see `reverse`.
+export const reverse = {
+  'built by': 'built',
+  'operated by': 'operates',
+  'owned by': 'owns',
+  'crewed by': 'crews',
+  'client of': 'patron of',
+  'part of': 'includes',
+  'based at': 'home of',
+  'stands at': 'has here',
+  'carried by': 'carries',
+  'made from': 'gave parts to',
+  'led by': 'leads',
+  'protected by': 'protects',
+  'serves with': 'has serving',
+  'comes from': 'gave rise to',
+  'ally of': 'ally of',
+  'rival of': 'rival of',
+  'enemy of': 'enemy of',
+  'sister of': 'sister of',
+  'see also': 'see also',
+} as const;
+export type Relation = keyof typeof reverse;
+export type Link = { to: string; as: Relation; note?: string; book?: number };
+
+export type Source = { title: string; url: string; tier?: Tier; by?: string };
+
+// The words of a page, whatever its picture is.
+export type Article = {
+  // One or two sentences. Shown first, and in search results.
+  summary: string;
+  // The book in which the subject turns up, for a spoiler. The whole page and
+  // its name are covered for a reader who has not come that far.
+  book?: number;
+  aliases?: string[];
+  facts?: Fact[];
+  sections?: Section[];
+  // A list of names under a heading: ships of a class, squadrons of a navy.
+  named?: { title: string; list: Named[]; book?: number };
+  links?: Link[];
+  sources?: Source[];
+};
+
+const wiki = 'https://expeditionary-force-by-craig-alanson.fandom.com/wiki/';
+// A page of the Expeditionary Force fan wiki, by its address name.
+export const exforceWiki = (page: string, title = page.replaceAll('_', ' ')): Source => ({
+  title,
+  url: wiki + page,
+  tier: 'wiki',
+});
+// A picture there. It is linked and never copied, and the artist is named.
+export const exforcePicture = (file: string, title: string, by?: string): Source => ({
+  title: `Picture: ${title}`,
+  url: `${wiki}File:${file}`,
+  tier: 'wiki',
+  by,
+});

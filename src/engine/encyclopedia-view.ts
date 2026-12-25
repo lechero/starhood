@@ -2,7 +2,7 @@ import { Box3, Group, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer } f
 import { livingSol } from '../lib/world/system';
 import { jdFromUnixMs } from '../lib/astro/time';
 import type { Berth } from '../lib/flight/ship-docking';
-import type { Detail, FieldTest } from './capitals';
+import type { FieldTest } from './capitals';
 import { modelNear, OrbitInput } from './camera';
 import { shipOrbit } from './ship-transit';
 import { planet, makeSun } from './ship-worlds';
@@ -18,16 +18,22 @@ import { stationView } from './station-view';
 import { outpostView } from './outposts/view';
 import { disposeModel } from './outposts/parts';
 import { cycle } from './outposts/catalog';
-import type { Entry, Specimen } from './encyclopedia';
+import type { Entry, Specimen } from './encyclopedia-entry';
+import { emblemView } from './emblem-view';
+import { nothing, type Offer, type StageView } from './exhibit';
+import { exforceView } from './exforce-view';
+import { arsenal, isArmed, portsFor } from './fleet-arsenal';
+import { figureView } from './figure-view';
+import { skippyView } from './skippy-view';
+import { hullGeometry, hullMaterial } from './hull-material';
+import { shipModel } from '../lib/flight/ship-model';
+import { displayDesign, registry as register, type Class } from '../lib/flight/registry';
 import type { InteriorFrame } from './aurora/interior/view';
 import type { Body } from '../lib/astro/types';
-import { displayDesign, registry, type Class } from '../lib/flight/registry';
-import { shipModel } from '../lib/flight/ship-model';
-import { hullGeometry, hullMaterial } from './hull-material';
 
 export type Inspection = {
   entry: Entry;
-  detail: Detail;
+  detail: StageView;
   shot: number;
   spin: boolean;
   seconds: number;
@@ -36,10 +42,21 @@ export type Inspection = {
   approach: number;
   track: boolean;
   test: FieldTest;
+  // The chosen look of a ship of the books: a ramp down, the cradles full.
+  look: string;
+  // The ship beside her on the scale view. Empty is the usual one.
+  beside: string;
 };
 
-function specimen(model: Specimen) {
+type Thing = { model: Specimen } | { sol: Class };
+function specimen(thing: Thing) {
   const root = new Group();
+  if ('sol' in thing) {
+    const mesh = hullGeometry(shipModel(displayDesign(thing.sol, register[thing.sol].hold), register[thing.sol].paint, 'display'));
+    root.add(new Mesh(mesh, hullMaterial()));
+    return fitted(root, () => disposeModel(root));
+  }
+  const { model } = thing;
   const registry = model === 'aurora' ? registryPaint() : undefined;
   const skin = auroraMaterial(registry);
   if (model === 'petrel') {
@@ -59,36 +76,24 @@ function specimen(model: Specimen) {
               : roundGeometry(model).rotateY(Math.PI / 2);
     root.add(new Mesh(geometry, skin));
   }
-  centre(root);
-  return {
-    root,
-    dispose() {
-      registry?.dispose();
-      disposeModel(root);
-    },
-  };
+  return fitted(root, () => {
+    registry?.dispose();
+    disposeModel(root);
+  });
 }
-// Every specimen is drawn the same size, about its own middle.
-function centre(root: Group) {
+
+// Centred, and two units across whatever its size.
+function fitted(root: Group, dispose: () => void) {
   const bounds = new Box3().setFromObject(root, true);
   const size = bounds.getSize(new Vector3());
   root.scale.setScalar(2 / Math.max(size.x, size.y, size.z));
   root.position.copy(bounds.getCenter(new Vector3())).multiplyScalar(-root.scale.x);
-}
-// A registry class with its default fit and a full hold, in its operator's
-// paint: the model the registry, the charts and the flight scene draw.
-function vessel(hull: Class) {
-  const spec = registry[hull];
-  const model = shipModel(displayDesign(hull, spec.hold), spec.paint, 'display');
-  const root = new Group();
-  root.add(new Mesh(hullGeometry(model), hullMaterial()));
-  centre(root);
-  return { root, dispose: () => disposeModel(root) };
+  return { root, dispose };
 }
 
 function objectView(
   canvas: HTMLCanvasElement,
-  source: { body: Body } | { model: Specimen } | { vessel: Class },
+  source: { body: Body } | Thing,
   read: () => Inspection,
   wake: () => void,
 ) {
@@ -104,7 +109,7 @@ function objectView(
   scene.add(sky.group);
   const world = 'body' in source && source.body.kind !== 'star' ? planet(source.body, wake) : undefined;
   const star = 'body' in source && !world ? makeSun(wake) : undefined;
-  const craft = 'model' in source ? specimen(source.model) : 'vessel' in source ? vessel(source.vessel) : undefined;
+  const craft = 'body' in source ? undefined : specimen(source);
   if (craft) scene.add(craft.root);
   if (world) scene.add(world.pole);
   if (star) scene.add(star.sun);
@@ -157,10 +162,12 @@ function objectView(
 
 // One WebGL context for the entire catalogue. There is no live voyage, save
 // or order dispatch here. The station and outpost renderers only need a sky.
+// Each kind of picture has a stage of its own, and tells the page through
+// `offer` what can be done with it.
 export function encyclopediaView(
   canvas: HTMLCanvasElement,
   read: () => Inspection,
-  shots: (names: string[]) => void,
+  offer: (offer: Offer) => void,
   wake: () => void,
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -172,14 +179,54 @@ export function encyclopediaView(
   };
   const resize = new ResizeObserver(wake);
   resize.observe(canvas);
+  type Stage = { render: InteriorFrame; reset(): void; zoom(amount: number): void; dispose(): void };
   let current: Entry | undefined;
-  let active: ReturnType<typeof stationView> | undefined;
+  let active: Stage | undefined;
   let time = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const angles = ['Angled', 'Top down', 'Side'];
+  // A stage that is still busy when the reader turns the page may say no more.
+  const stage = ({ source, color }: Entry): Stage | undefined => {
+    const tell = (o: Offer) => current?.source === source && offer(o);
+    if ('port' in source || 'capital' in source) {
+      const port = 'port' in source ? source.port : source.capital;
+      const guns = 'hull' in port && isArmed(port.hull) ? port.hull : undefined;
+      tell({ ...nothing, weapon: guns ? `${arsenal[guns].name} · ${portsFor(guns).length} guns` : '' });
+      const look = () => {
+        const { detail, ...rest } = read();
+        return { ...rest, detail: detail === 'Docking' ? ('Hull' as const) : detail };
+      };
+      return stationView(canvas, () => ({ ...look(), port, status, shift: 'Yard', shiftTime: time }), wake);
+    }
+    if ('site' in source)
+      return outpostView(
+        canvas,
+        () => ({ site: source.site, shot: read().shot, time, status }),
+        (shots) => tell({ ...nothing, shots }),
+        wake,
+      );
+    if ('exforce' in source) return exforceView(canvas, source.exforce, read, tell, wake);
+    if ('species' in source)
+      return figureView(canvas, source.species.id, source.species.color, read, tell, wake);
+    if ('emblem' in source) {
+      tell({ ...nothing, shots: ['Angled', 'Front'] });
+      return emblemView(canvas, source.emblem, parseInt(color.slice(1), 16), read, wake);
+    }
+    if ('skippy' in source) return skippyView(canvas, read, tell, wake);
+    if ('chart' in source) return undefined;
+    tell({ ...nothing, shots: angles });
+    return objectView(canvas, source, read, wake);
+  };
+  const show = (entry: Entry) => {
+    active?.dispose();
+    active = undefined;
+    current = entry;
+    time = 0;
+    active = stage(entry);
+  };
   return {
     render(dt: number) {
       const { entry } = read();
-      const { source } = entry;
       if (!canvas.clientWidth || !canvas.clientHeight) return false;
       const ratio = renderer.getPixelRatio();
       if (
@@ -187,23 +234,20 @@ export function encyclopediaView(
         canvas.height !== Math.floor(canvas.clientHeight * ratio)
       )
         renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-      if (entry !== current) {
-        active?.dispose();
-        current = entry;
-        time = 0;
-        if ('port' in source || 'capital' in source) {
-          const port = 'port' in source ? source.port : source.capital;
-          active = stationView(canvas, () => ({ ...read(), port, status, shift: 'Yard', shiftTime: time }), wake);
-        } else if ('site' in source) {
-          active = outpostView(canvas, () => ({ site: source.site, shot: read().shot, time, status }), shots, wake);
-        } else active = objectView(canvas, source, read, wake);
-      }
+      if (entry !== current) show(entry);
+      if (!active) return false;
       if (!reduced.matches) time = (time + dt) % cycle;
-      return active!.render(renderer, dt, reduced.matches) || ('site' in source && !reduced.matches);
+      return active.render(renderer, dt, reduced.matches) || ('site' in entry.source && !reduced.matches);
+    },
+    // Try again after a model failed to load.
+    retry() {
+      if (current) show(current);
+      wake();
     },
     reset: () => active?.reset(),
     zoom: (scale: number) => active?.zoom(scale),
     dispose() {
+      current = undefined;
       resize.disconnect();
       active?.dispose();
       renderer.dispose();
