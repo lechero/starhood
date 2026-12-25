@@ -1,257 +1,113 @@
-import type { Body } from '../lib/astro/types';
-import { livingSol } from '../lib/world/system';
-import { shipSite } from '../lib/flight/ship-belt';
-import { inferredLength } from './canon-fleet';
-import { capitals, craft, isCraft, type Capital } from './capitals';
-import { lengthM } from './aurora/airframes';
-import { rounds, type Round } from './aurora/ordnance-flight';
-import { designs, designFor, facilitiesFor, facilityKey } from './facilities';
-import type { Port } from './ship-ports';
-import { workboats } from './mining-shift';
-import { sites, type Site } from './outposts/catalog';
-import { classes, isWarship, registry, type Class } from '../lib/flight/registry';
-import {
-  covered,
-  kinds,
-  lateDiscovery,
-  linkIndex,
-  universes,
-  type Fact,
-  type Kind,
-  type Link,
-  type Reading,
-  type Section,
-  type Universe,
-} from '../lib/encyclopedia/page';
-import type { NewSpeciesHull } from './new-species-fleet';
-import type { Faction, SpeciesId } from '../data/new-species/text';
-import { newSpeciesPages } from '../data/new-species';
-import { classEntry, partPages } from './part-pages';
-import { components } from '../lib/fitting/components';
+import { reverse, type Relation } from '~/data/encyclopedia/page';
+import { bookEntries } from './encyclopedia-books';
+import { exforceEntries } from './encyclopedia-exforce';
+import { categories, entry, type Entry } from './encyclopedia-entry';
+import { frontiersEntries } from './encyclopedia-frontiers';
+import { starhoodEntries } from './encyclopedia-starhood';
+import { settingOf } from '../lib/encyclopedia/page';
 
-export type Specimen = 'aurora' | 'petrel' | keyof typeof workboats | Round;
-/** The picture of a page: a 3D model, a drawing, or none. */
-export type Source =
-  | { capital: Capital }
-  | { port: Port }
-  | { site: Site }
-  | { body: Body }
-  | { model: Specimen }
-  | { vessel: Class }
-  /** A ship that is in the encyclopedia and not in the game. */
-  | { hull: NewSpeciesHull }
-  /** A part of the catalog. */
-  | { part: string }
-  /** A flat drawing: the figure of a species, or the emblem and fleet of a faction. */
-  | { figure: SpeciesId }
-  | { fleet: Faction }
-  | { text: true };
-export type Entry = {
-  id: string;
-  name: string;
-  kind: Kind;
-  universe: Universe;
-  type: string;
-  origin: string;
-  /** What a reader learns in one breath. Longer text goes into sections. */
-  description: string;
-  color: string;
-  size?: string;
-  sizeLabel?: string;
-  aliases?: string;
-  facts?: readonly Fact[];
-  sections?: readonly Section[];
-  /** Each link is written on one of its two pages. */
-  links?: readonly Link[];
-  /** The book this whole page gives away. */
-  spoils?: number;
-  /** Her name alone would give it away, so lists do not show it. */
-  secret?: true;
-  source: Source;
-};
-const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
-const metres = (m: number) => m.toLocaleString('en-US') + ' m';
-const worldName = (id: string) => livingSol.bodies.find((b) => b.id === id)?.name ?? id;
+export { categories, type Category, type Chart, type Entry, type Specimen } from './encyclopedia-entry';
 
-export const encyclopedia: Entry[] = [
-  {
-    id: 'aurora',
-    name: 'UES Aurora',
-    type: 'Explorer · CV-01',
-    origin: 'EDF',
-    kind: 'ship',
-    universe: 'frontiers',
+// Everything the encyclopedia holds, from every universe. Each page is brought
+// into one shape by the file of its universe. This one puts them together and
+// finds the links between them.
+const peopled = [...exforceEntries, ...bookEntries].filter((e) => e.height);
+const charts: Entry[] = [
+  entry({
+    id: 'chart/patrons',
+    name: 'Who serves whom',
+    category: 'Overviews',
+    type: 'Chart of patrons',
+    origin: 'Expeditionary Force',
+    universe: 'exforce',
+    color: '#b8f7c6',
+    description:
+      'Two old species lead the galaxy, and everybody else is somebody’s client. Pick a species to open its page.',
+    aliases: 'coalition clients hierarchy tiers rindhalu maxolhx',
+    links: [{ to: 'about/exforce', as: 'see also' }],
+    source: { chart: 'patrons' },
+  }),
+  entry({
+    id: 'chart/heights',
+    name: 'Shoulder to shoulder',
+    category: 'Overviews',
+    type: 'Chart of heights',
+    origin: 'All universes',
+    universe: 'starhood',
+    color: '#ffe3b8',
+    description:
+      'Every people with a body, of every series, on one floor and to one scale. A solid line marks a height that the books or their readers give, and a dashed one our own estimate.',
+    aliases: 'species size tall short compare people peoples',
+    links: [...new Set(peopled.map((e) => settingOf(e.universe).page))].map((to) => ({ to, as: 'see also' as const })),
+    source: { chart: 'heights' },
+  }),
+  entry({
+    id: 'chart/sizes',
+    name: 'Ships to scale',
+    category: 'Overviews',
+    type: 'Chart of sizes',
+    origin: 'All universes',
+    universe: 'starhood',
     color: '#83e8ff',
-    description:
-      'Aurora carries two closed fighter bays, a shuttle apron in her waist and six torpedo tubes. Her 1,477 m hull is the reference for fleet scale comparisons.',
-    size: metres(1477),
-    source: { model: 'aurora' },
-    aliases: 'flagship carrier',
-  },
-  ...[...capitals, ...craft].map((c): Entry => ({
-    id: c.hull,
-    name: c.name,
-    kind: isCraft(c.hull) ? 'craft' : 'ship',
-    // Two frigates of the Earth fleet are our own. The rest come from the books.
-    universe: c.hull === 'vigil' || c.hull === 'wayfarer' ? 'starhood' : 'frontiers',
-    type: c.kind,
-    origin: c.faction,
-    description: c.role,
-    color: hex(c.color),
-    size: metres(c.span),
-    sizeLabel:
-      c.hull === 'karuzara'
-        ? 'Model span'
-        : c.hull === 'ton-emora'
-          ? 'Diameter'
-          : inferredLength(c.hull)
-            ? 'Inferred length'
-            : 'Length',
-    aliases: c.hull === 'vigil' ? 'Talon' : c.hull === 'wayfarer' ? 'Rook' : undefined,
-    source: { capital: c },
-  })),
-  // The eleven classes that work Sol's lanes: the hulls of the ship registry,
-  // the charts and the fleet. Each is shown with its default fit and a full hold.
-  ...classes.map((hull): Entry => {
-    const spec = registry[hull];
-    return {
-      id: classEntry(hull),
-      name: hull,
-      kind: 'ship',
-      universe: 'starhood',
-      type: spec.role + ' · ' + spec.code,
-      origin: spec.operator,
-      description: spec.description,
-      color: spec.paint,
-      source: { vessel: hull },
-      aliases: ['class', spec.fitting, spec.assignment, isWarship(hull) ? 'warship' : 'civil'].join(' '),
-    };
+    description: 'Ships of all the books and of Starhood on one scale, from a dropship to a battle platform.',
+    aliases: 'ship size compare length silhouettes biggest smallest',
+    source: { chart: 'sizes' },
   }),
-  {
-    id: 'petrel',
-    name: 'Petrel',
-    kind: 'craft',
-    universe: 'starhood',
-    type: 'Shuttle',
-    origin: 'Aurora',
-    color: '#76dfff',
-    size: metres(lengthM.petrel),
-    description:
-      'A cargo shuttle with a rear loading ramp and two swivelling engine pods. The pods tilt for the short lift off Aurora’s apron.',
-    source: { model: 'petrel' },
-  },
-  ...(Object.keys(workboats) as (keyof typeof workboats)[]).map((id): Entry => {
-    const boat = workboats[id];
-    return {
-      id: boat.name.toLowerCase(),
-      name: boat.name,
-      kind: 'craft',
-      universe: 'starhood',
-      type: boat.role,
-      origin: 'Mining fleet',
-      description: boat.description,
-      color: '#ffbf7a',
-      size: metres(boat.metres),
-      source: { model: id },
-    };
-  }),
-  ...(['Missiles', 'Torpedoes'] as const).map((kind): Entry => {
-    const missile = kind === 'Missiles';
-    return {
-      id: missile ? 'missile' : 'torpedo',
-      name: missile ? 'Missile' : 'Torpedo',
-      kind: 'ordnance',
-      universe: 'frontiers',
-      type: missile ? 'Vertical launch' : 'Tube launch',
-      origin: 'Aurora',
-      color: missile ? '#ff9679' : '#ffce87',
-      size: metres(rounds[kind].length),
-      sizeLabel: 'Model length',
-      description:
-        (missile ? 'Leaves one of three dorsal launchers' : 'Clears a forward or aft tube') +
-        ' at ' +
-        rounds[kind].eject +
-        ' m/s before ignition. The model spans ' +
-        rounds[kind].span +
-        ' m including fins and bands.',
-      source: { model: kind },
-      aliases: kind,
-    };
-  }),
-  ...livingSol.bodies.filter(shipSite).flatMap((body) =>
-    facilitiesFor(body.id).map((port): Entry => {
-      const station = designs[designFor(port)];
-      return {
-        id: facilityKey(port),
-        name: port.name,
-        kind: 'station',
-        universe: 'starhood',
-        type: station.name,
-        origin: body.name,
-        description: station.role,
-        color: hex(port.color),
-        source: { port },
-        aliases: station.modules.join(' '),
-      };
-    }),
-  ),
-  ...sites.map((site): Entry => ({
-    id: 'site/' + site.id,
-    name: site.name,
-    kind: 'outpost',
-    universe: 'starhood',
-    type: site.type,
-    origin: worldName(site.world),
-    description: site.story,
-    color: hex(site.color),
-    source: { site },
-  })),
-  ...livingSol.bodies.map((body): Entry => ({
-    id: body.id,
-    name: body.name,
-    kind: 'world',
-    universe: 'real',
-    type: body.kind.replace('-', ' '),
-    origin: worldName(body.parentId ?? 'sun'),
-    description:
-      body.note ??
-      (body.parentId ? 'Orbits ' + worldName(body.parentId) + '.' : 'The central star of the Solar System.'),
-    size: (body.radiusKm * 2).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' km',
-    sizeLabel: 'Diameter',
-    color: body.color,
-    source: { body },
-  })),
-  ...newSpeciesPages,
-  ...partPages(components),
 ];
-const byId = new Map(encyclopedia.map((entry) => [entry.id, entry]));
-export const entryById = (id: string) => byId.get(id);
 
-const links = linkIndex(encyclopedia);
-/** The pages one page leads to, under their headings. Both ends of a link show it. */
-export function relatedTo(id: string): { heading: string; entries: Entry[] }[] {
-  return [...(links.get(id) ?? [])].map(([heading, ids]) => ({
-    heading,
-    entries: ids.flatMap((to) => byId.get(to) ?? []),
-  }));
-}
+const order = new Map(categories.map((c, i) => [c, i]));
+export const encyclopedia: Entry[] = [
+  ...frontiersEntries,
+  ...exforceEntries,
+  ...bookEntries,
+  ...starhoodEntries,
+  ...charts,
+].sort((a, b) => order.get(a.category)! - order.get(b.category)!);
+const byId = new Map(encyclopedia.map((e) => [e.id, e]));
+export const entryOf = (id: string) => byId.get(id);
 
-/** The name a list may show. Some names are a spoiler by themselves. */
-export const hidden = (entry: Entry, reading: Reading) =>
-  !!entry.secret && covered(entry.spoils, entry.universe, reading);
-export const titleOf = (entry: Entry, reading: Reading) => (hidden(entry, reading) ? lateDiscovery : entry.name);
+// A link is written once, on one page. The page it leads to shows it too, in
+// its own words: a station is "operated by" a company, which "operates" it.
+export type Tie = { entry: Entry; note?: string; book?: number };
+export type Ties = { as: string; ties: Tie[] };
+const inward = new Map<string, { from: Entry; as: Relation; note?: string; book?: number }[]>();
+for (const from of encyclopedia)
+  for (const { to, as, note, book } of from.links) {
+    const list = inward.get(to) ?? [];
+    list.push({ from, as, note, book });
+    inward.set(to, list);
+  }
+// The order the groups are shown in: who they belong to, then what they have.
+const relations = [...new Set(Object.entries(reverse).flat())];
 
-export type Search = { kind?: Kind; universe?: Universe; reading?: Reading };
-export function searchEntries(query: string, { kind, universe, reading = {} }: Search = {}) {
-  const tokens = query.toLowerCase().trim().split(/\s+/);
-  return encyclopedia.filter((item) => {
-    if (kind && item.kind !== kind) return false;
-    if (universe && item.universe !== universe) return false;
-    // A covered name must not be found by typing it.
-    const words = hidden(item, reading)
-      ? [lateDiscovery]
-      : [item.name, item.type, item.origin, item.aliases, universes[item.universe].name];
-    const text = [...words, kinds[item.kind]].join(' ').toLowerCase();
-    return tokens.every((token) => text.includes(token));
+export function related(page: Entry): Ties[] {
+  const groups = new Map<string, Map<string, Tie>>();
+  const add = (as: string, tie: Tie) => {
+    if (tie.entry === page) return;
+    const group = groups.get(as) ?? new Map<string, Tie>();
+    // Told twice, the link that has something to add wins.
+    if (!group.get(tie.entry.id)?.note) group.set(tie.entry.id, tie);
+    groups.set(as, group);
+  };
+  for (const { to, as, note, book } of page.links) {
+    const there = byId.get(to);
+    if (there) add(as, { entry: there, note, book });
+  }
+  for (const { from, as, note, book } of inward.get(page.id) ?? []) add(reverse[as], { entry: from, note, book });
+  return relations.flatMap((as) => {
+    const group = groups.get(as);
+    return group ? [{ as, ties: [...group.values()] }] : [];
   });
 }
+
+// Pages worth opening first, for a reader who came to look round.
+export const showcase = [
+  'aurora',
+  'dutchman-1',
+  'tns-thanatos',
+  'species/jeraptha',
+  'org/halden',
+  'org/pirates',
+  'ton-emora',
+  'species/tns-urakari',
+];

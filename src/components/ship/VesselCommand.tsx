@@ -5,6 +5,7 @@ import { riskNames } from '~/engine/admiral-operations';
 import { fleetKey, fleetPositions, type Capital } from '~/engine/capitals';
 import type { Patrol } from '~/engine/fleet-intercepts';
 import type { PassageQuote } from '~/engine/ship-session';
+import { entryLink } from '~/engine/encyclopedia-links';
 import type { DeckStatus } from '~/engine/ship-ports';
 import {
   aurora,
@@ -2087,7 +2088,7 @@ export function VesselCommand(props: {
                           <span>Inspect her in 3D</span>
                           <em>Model</em>
                         </button>
-                        <a class="vc-order" href={'/encyclopedia?object=' + ship().hull} target="_blank" rel="noopener">
+                        <a class="vc-order" href={entryLink(ship().hull)} target="_blank" rel="noopener">
                           <Glyph name="book" size={16} />
                           <span>Encyclopedia</span>
                           <em>{km(selected().metres)} m</em>

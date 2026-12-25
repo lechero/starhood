@@ -272,6 +272,8 @@ Open the gravity readout in **Orders** for the selected ship’s altitude, speed
 
 ### Inspecting models on `/encyclopedia`
 
+The encyclopedia has its own guide: [ENCYCLOPEDIA.md](ENCYCLOPEDIA.md).
+
 Open **Encyclopedia** from the main menu, the flight deck or a followed ship. Search by name, class, world or faction and filter by category. On phones, tap **Browse** to open the index. Each selection has its own link, such as `/encyclopedia?object=avendahl`. Use **Follow in Vessel** on a ship in orbit to switch to its flight camera.
 
 Drag to orbit and use the wheel, pinch or zoom controls to inspect a model. Ships have detail views, scale comparisons and weapon playback where fitted. Stations include approach previews for each berth. The catalog is independent of the live voyage. Docking assignments, hangar refits and other orders remain on the bridge.

@@ -5,11 +5,11 @@ import { frameOf, type MountRow, type Size } from '../../lib/fitting/hardpoints'
 import type { Ship } from '../../lib/fitting/locker';
 import { classes, type Class } from '../../lib/flight/registry';
 import { auroraMetres } from '../canon-fleet';
-import { capitals, craft, type Hull } from '../capitals';
-import { bastionGuns, canonGuns, citadelGuns, fighterGuns, frigateBows, platformRails } from '../fleet-arsenal';
+import { capitals, craft, type Hull } from '../capital-table';
+import { bastionGuns, canonGuns, citadelGuns, fighterGuns, frigateBows, platformRails } from '../gun-points';
 
 // The mounts of every ship Starhood already has. Her own guns stay part of
-// the hull: they are listed where fleet-arsenal.ts fires them from, and the
+// the hull: they are listed where gun-points.ts puts them, and the
 // nearest part of the catalog stands for the power they draw. What a yard may
 // add are the few free mounts. scripts/mount-probe.ts found their places.
 

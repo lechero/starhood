@@ -1,5 +1,7 @@
 import { Show } from 'solid-js';
+import { EntryLink } from '~/components/ui/EntryLink';
 import { Glyph } from '~/components/ui/icons';
+import { frontiersPage } from '~/engine/encyclopedia-links';
 import type { FleetObserver } from '~/engine/fleet-observer';
 import { authorityFor, authorityNames } from '~/engine/vessel-roster';
 import { AU_KM } from '~/lib/astro/constants';
@@ -36,10 +38,21 @@ export function ShipCard(props: {
       <header>
         <div>
           <small>
-            {authorityNames[authorityFor(ship())]} <b>/</b> {ship().faction}
+            {authorityNames[authorityFor(ship())]} <b>/</b>{' '}
+            <Show when={frontiersPage(ship().faction)} fallback={ship().faction}>
+              {(page) => (
+                <EntryLink id={page()} about={ship().faction}>
+                  {ship().faction}
+                </EntryLink>
+              )}
+            </Show>
           </small>
           <h2>{ship().name}</h2>
-          <p>{ship().kind}</p>
+          <p>
+            <EntryLink id={ship().hull} about={'the ' + ship().kind.toLowerCase()}>
+              {ship().kind}
+            </EntryLink>
+          </p>
         </div>
         <button class="am-pick-close" aria-label={'Let go of ' + ship().name} title="Let go (Esc)" onClick={() => props.close()}>
           <Glyph name="close" size={15} />
