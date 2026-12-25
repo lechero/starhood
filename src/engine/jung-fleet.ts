@@ -417,7 +417,7 @@ export const jungFleet: Record<JungShip, JungClass> = {
   'jung-station': {
     name: 'Jung assembly station',
     kind: 'Field station',
-    role: 'Two troopships with their guns landed, locked flank to flank on their docking collars round a pressurised core. A yard frame clamps both hulls and carries tanks, radiators and a control tower. The Jung raise a station like this where they mean to stay.',
+    role: 'Two troopships with their guns landed, locked flank to flank on their docking collars round a pressurized core. A yard frame clamps both hulls and carries tanks, radiators and a control tower. The Jung raise a station like this where they mean to stay.',
     color: 0xff9d5c,
     orbit: 1.8,
     phase: 2.4,

@@ -1,4 +1,4 @@
-import { isOpen } from '../lib/encyclopedia/page';
+import { isOpen } from '../lib/encyclopedia/universes';
 import { partById } from '../lib/fitting/components';
 import type { Ship } from '../lib/fitting/locker';
 import * as black from './black-ship/hulls';

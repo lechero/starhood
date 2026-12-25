@@ -2,7 +2,7 @@
 // Writes docs/black-ship/scale.md: every size of the fleet table, for people.
 import { writeFile } from 'node:fs/promises';
 import { blackShip, blackShipFleets, blackShipHulls, blackShipSize } from '../src/engine/black-ship-fleet';
-import { bookName } from '../src/lib/encyclopedia/page';
+import { bookName } from '../src/lib/encyclopedia/universes';
 
 const metres = (n: number) => n.toLocaleString('en-US');
 const says = { stated: 'Stated', inferred: 'Worked out', ours: 'Ours' };

@@ -10,7 +10,8 @@ import { armamentText } from '../src/engine/armament';
 import { blackShip, blackShipSize, type BlackShipHull } from '../src/engine/black-ship-fleet';
 import { hangarNeed, hangars, wings } from '../src/engine/black-ship/hangars';
 import { blackShipShip, builtHulls } from '../src/engine/black-ship/hulls';
-import { bookName as nameOfBook, factText, levels, settingOf, type Fact, type Level } from '../src/lib/encyclopedia/page';
+import { factText, tierIn, type Fact } from '../src/data/encyclopedia/page';
+import { bookName as nameOfBook } from '../src/lib/encyclopedia/universes';
 
 const row = (cells: readonly (string | number)[]) => `| ${cells.join(' | ')} |`;
 const table = (head: readonly string[], rows: readonly (readonly (string | number)[])[]) =>
@@ -23,11 +24,10 @@ const covered = (title: string, book = 0) => {
   const from = book === 1 ? 'the end of Book one' : bookName(book);
   return title.endsWith(from) ? `Spoiler. ${title}` : `Spoiler, ${from}: ${title}`;
 };
-const mark = (level: Level) => (level === 'wiki' && settingOf('black-ship').wiki?.mark) || levels[level].name;
 const factRow = (fact: Fact) => [
-  covered(fact.label, fact.spoils),
+  covered(fact.label, fact.book),
   factText(fact),
-  [mark(fact.level), fact.at].filter(Boolean).join(', '),
+  [fact.tier && tierIn('black-ship', fact.tier).mark, fact.at].filter(Boolean).join(', '),
 ];
 const nameOf = (hull: BlackShipHull) => {
   const { name, spoiler } = blackShipSize(hull);
@@ -46,8 +46,8 @@ const fleetDoc = [
       .filter((hull) => sideOf[blackShip[hull].fleet] === side.id)
       .sort((a, b) => blackShip[a].metres - blackShip[b].metres);
     return [
-      `## ${side.name}\n\n${side.description}`,
-      ...side.sections.map((s) => `**${covered(s.title, s.spoils)}** ${s.text}`),
+      `## ${side.name}\n\n${side.summary}`,
+      ...side.sections.map((s) => `**${covered(s.title, s.book)}** ${s.text.join('\n\n')}`),
       ...(side.facts.length ? [table(['Fact', 'Value', 'How we know'], side.facts.map(factRow))] : []),
       ...(ships.length
         ? [
@@ -80,7 +80,7 @@ const battleDoc = [
   ),
   ...battles.map((battle) =>
     [
-      `## ${battle.name}\n\n${battle.type}. ${battle.description}`,
+      `## ${battle.name}\n\n${battle.type}. ${battle.summary}`,
       table(
         ['Who', 'Side', 'How many', 'Our ship', 'Length'],
         battle.units.map((unit) => [
@@ -92,7 +92,7 @@ const battleDoc = [
         ]),
       ),
       battle.steps.map((step, i) => `${i + 1}. ${step.text}`).join('\n'),
-      ...battle.sections.map((s) => `**${covered(s.title, s.spoils)}** ${s.text}`),
+      ...battle.sections.map((s) => `**${covered(s.title, s.book)}** ${s.text.join('\n\n')}`),
       ...(battle.facts?.length ? [table(['Fact', 'Value', 'How we know'], battle.facts.map(factRow))] : []),
       `*${battle.note}*`,
     ].join('\n\n'),

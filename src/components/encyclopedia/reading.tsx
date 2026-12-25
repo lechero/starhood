@@ -10,7 +10,7 @@ import {
   settingOf,
   type Reading,
   type Universe,
-} from '~/lib/encyclopedia/page';
+} from '~/lib/encyclopedia/universes';
 
 // How far the reader has come in the books of each series. Whatever turns up
 // later is covered: its words are not on the page at all until the reader asks

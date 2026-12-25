@@ -2,7 +2,7 @@ import { exforceWiki, type Article } from '../../encyclopedia/page';
 
 // The Panther, the two battleships that no book has named, and Valkyrie. She
 // is a Maxolhx hull under human orders, so she stands with her relatives.
-const ourGuns = (value: string) => ({ label: 'Guns', value, tier: 'ours' as const });
+const ourGuns = (value: string) => ({ label: 'Weapons on our model', value, tier: 'ours' as const });
 const builtBy = { label: 'Built by', value: 'Maxolhx', tier: 'wiki' as const };
 
 export const ships: Record<string, Article> = {
@@ -12,7 +12,7 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Role', value: 'Troop dropship', tier: 'wiki' },
       builtBy,
-      { label: 'Guns', value: 'Masers and point defence cannons', tier: 'wiki' },
+      { label: 'Weapons', value: 'Masers and point defense cannons', tier: 'wiki' },
       { label: 'Protection', value: 'Shields', tier: 'wiki' },
       { label: 'Special gear', value: 'Stealth field', tier: 'wiki' },
       { label: 'Main engines', value: 2, tier: 'ours' },
@@ -72,7 +72,7 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'We imagined a lion lying down. The hull is wide and low, and the head rests between two pairs of forelegs. Each leg ends in one heavy gun. Behind a collar of armour and a mane, ten gun drums stand on her back in two arcs, with a long citadel between them. Eight drives glow in a single row at the stern.',
+          'We imagined a lion lying down. The hull is wide and low, and the head rests between two pairs of forelegs. Each leg ends in one heavy gun. Behind a collar of armor and a mane, ten gun drums stand on her back in two arcs, with a long citadel between them. Eight drives glow in a single row at the stern.',
           'All of it is our invention, the numbers included.',
         ],
       },
@@ -94,7 +94,7 @@ export const ships: Record<string, Article> = {
       {
         title: 'What is known',
         text: [
-          'The class is on the wiki’s list of Maxolhx ships, and no ship of it is described there. A fast battleship, in any navy, gives up some armour to keep up with the cruisers.',
+          'The class is on the wiki’s list of Maxolhx ships, and no ship of it is described there. A fast battleship, in any navy, gives up some armor to keep up with the cruisers.',
         ],
       },
       {
@@ -123,7 +123,7 @@ export const ships: Record<string, Article> = {
       { label: 'Built by', value: 'Skippy, from Maxolhx parts', tier: 'wiki' },
       { label: 'Railguns', value: 14, tier: 'wiki' },
       { label: 'Masers', value: 16, tier: 'wiki' },
-      { label: 'Point defence cannons', value: 16, tier: 'wiki' },
+      { label: 'Point defense cannons', value: 16, tier: 'wiki' },
       { label: 'Missile tubes', value: 6, tier: 'wiki' },
       { label: 'Main engines', value: 9, tier: 'wiki' },
       { label: 'Craft carried', value: '2 Dodos and 18 Panthers', tier: 'wiki' },

@@ -2,7 +2,7 @@ import { For, Show, createMemo, createSignal, onSettled, useContext } from 'soli
 import { Glyph } from '~/components/ui/icons';
 import { tierIn, universes, type Fact, type Named, type Tier, type Universe } from '~/data/encyclopedia/page';
 import { entryOf, related, type Entry, type Tie } from '~/engine/encyclopedia';
-import { bookNumber, settingOf } from '~/lib/encyclopedia/page';
+import { aboutPage, bookNumber, settingOf } from '~/lib/encyclopedia/universes';
 import { EntryIcon } from './EntryIcon';
 import { FleetList } from './FleetList';
 import { LineUp, standers } from './LineUp';
@@ -12,6 +12,19 @@ import { Cover, ReadingChoice, ReadingContext, handOver } from './reading';
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 const number = (v: string | number) => (typeof v === 'number' ? v.toLocaleString('en-US') : v);
 const slug = (name: string) => 'at-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+/** How sure we are of a size, a section, a list or a source. */
+export function Mark(props: { universe: Universe; tier?: Tier }) {
+  return (
+    <Show when={props.tier}>
+      {(tier) => (
+        <span class="en-tier" data-tier={tier()} title={tierIn(props.universe, tier()).note}>
+          {tierIn(props.universe, tier()).mark}
+        </span>
+      )}
+    </Show>
+  );
+}
 
 // Facts, and beside each a small mark that says how sure we are of it. The
 // marks open one line of plain words under the list.
@@ -70,7 +83,7 @@ function more(list: Element, change: () => void) {
 }
 
 // A long list opens on its first few lines.
-function Names(props: { title: string; list: Named[]; universe: Universe; at?: string }) {
+function Names(props: { title: string; list: Named[]; tier?: Tier; universe: Universe; at?: string }) {
   const browse = useContext(BrowseContext);
   const few = 7;
   const wanted = () => props.list.findIndex((n) => n.name === props.at) >= few;
@@ -79,7 +92,10 @@ function Names(props: { title: string; list: Named[]; universe: Universe; at?: s
   const rows = createMemo(() => (all() || wanted() || props.list.length <= few + 2 ? props.list : props.list.slice(0, few)));
   return (
     <section class="en-names">
-      <h2>{props.title}</h2>
+      <h2>
+        {props.title}
+        <Mark universe={props.universe} tier={props.tier} />
+      </h2>
       <ul ref={list}>
         <For each={rows()}>
           {(n) => {
@@ -207,13 +223,7 @@ export function Article(props: { entry: Entry; at?: string; brief?: boolean }) {
             <Cover universe={props.entry.universe} book={s.book} what="this part" block>
               <h2>
                 {s.title}
-                <Show when={s.tier}>
-                  {(tier) => (
-                    <span class="en-tier" data-tier={tier()} title={tierIn(props.entry.universe, tier()).note}>
-                      {tierIn(props.entry.universe, tier()).mark}
-                    </span>
-                  )}
-                </Show>
+                <Mark universe={props.entry.universe} tier={s.tier} />
               </h2>
               <For each={s.text}>{(p) => <p>{p}</p>}</For>
             </Cover>
@@ -223,11 +233,11 @@ export function Article(props: { entry: Entry; at?: string; brief?: boolean }) {
       <For each={props.entry.named}>
         {(n) => (
           <Cover universe={props.entry.universe} book={n.book} what={'“' + n.title + '”'} block>
-            <Names title={n.title} list={n.list} universe={props.entry.universe} at={props.at} />
+            <Names title={n.title} list={n.list} tier={n.tier} universe={props.entry.universe} at={props.at} />
           </Cover>
         )}
       </For>
-      <Show when={props.entry.category === 'Organisations' || props.entry.category === 'Species'}>
+      <Show when={props.entry.category === 'Organizations' || props.entry.category === 'Species'}>
         <FleetList page={props.entry} />
       </Show>
       <Show when={ties().length}>
@@ -247,13 +257,7 @@ export function Article(props: { entry: Entry; at?: string; brief?: boolean }) {
                     {s.title}
                   </a>
                   <Show when={s.by}> by {s.by}</Show>
-                  <Show when={s.tier}>
-                    {(tier) => (
-                      <span class="en-tier" data-tier={tier()} title={tierIn(props.entry.universe, tier()).note}>
-                        {tierIn(props.entry.universe, tier()).mark}
-                      </span>
-                    )}
-                  </Show>
+                  <Mark universe={props.entry.universe} tier={s.tier} />
                 </li>
               )}
             </For>
@@ -269,7 +273,7 @@ export function Article(props: { entry: Entry; at?: string; brief?: boolean }) {
             <p>
               From <cite>{setting().name}</cite> by {credit().author}. {credit().about}{' '}
               <Show
-                when={props.entry.id !== setting().page}
+                when={props.entry.id !== aboutPage(props.entry.universe)}
                 fallback={
                   <For each={credit().links}>
                     {(link) => (
@@ -280,7 +284,7 @@ export function Article(props: { entry: Entry; at?: string; brief?: boolean }) {
                   </For>
                 }
               >
-                <a href={browse.to(setting().page)}>About these pages</a>
+                <a href={browse.to(aboutPage(props.entry.universe))}>About these pages</a>
               </Show>
             </p>
           )}

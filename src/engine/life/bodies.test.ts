@@ -25,7 +25,7 @@ describe('the sculpted peoples', () => {
   // Coarse, because the whole net takes seconds. `scripts/people-check.ts` makes that one.
   it.each(ids)('%s holds together and is as tall as its page says', async (id) => {
     const body = await bodies[id]();
-    expect(check(body, pageOf(id).height?.meters, 2.5).problems).toEqual([]);
+    expect(check(body, pageOf(id).height?.metres, 2.5).problems).toEqual([]);
   });
   it.each(ids)('%s has a picture as tall as the body', async (id) => {
     const body = await bodies[id](),
@@ -38,8 +38,8 @@ describe('the sculpted peoples', () => {
   it('says on the page that a body nobody described is ours, and gives it no height', () => {
     for (const { id, name, height, sections } of species) {
       if (height) continue;
-      expect(sections[0].text, name).toContain(`does not describe the ${name}`);
-      expect(sections[0].text, name).toContain('is ours');
+      expect(sections[0].text.join(' '), name).toContain(`does not describe the ${name}`);
+      expect(sections[0].text.join(' '), name).toContain('is ours');
       expect(isSculpted('tns-' + id)).toBe(true);
     }
   });

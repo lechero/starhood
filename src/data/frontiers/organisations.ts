@@ -374,7 +374,7 @@ export const organisations: Organisation[] = [
       facts: [
         { label: 'Home world', value: 'Nor-Patri', tier: 'wiki' },
         { label: 'Founder', value: 'Kristoff Jung, captain of the colony ship', tier: 'wiki' },
-        { label: 'Chief castes', value: 'Ruling, business, military and labour', tier: 'wiki' },
+        { label: 'Chief castes', value: 'Ruling, business, military and labor', tier: 'wiki' },
         { label: 'Invades Earth', value: 'The year 3472', tier: 'wiki' },
         { label: 'Published ship sizes', value: 'None', tier: 'measured' },
       ],
@@ -383,7 +383,7 @@ export const organisations: Organisation[] = [
           title: 'The captain’s heirs',
           tier: 'wiki',
           text: [
-            'Kristoff Jung brought the first settlers to Nor-Patri just before the plague cut the worlds off from each other. His colony kept its order while others lost theirs. Order was a good idea. It was then improved by people who were not Kristoff Jung, until it needed uniforms, and then neighbours.',
+            'Kristoff Jung brought the first settlers to Nor-Patri just before the plague cut the worlds off from each other. His colony kept its order while others lost theirs. Order was a good idea. It was then improved by people who were not Kristoff Jung, until it needed uniforms, and then neighbors.',
           ],
         },
         {

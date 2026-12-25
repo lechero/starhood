@@ -2,7 +2,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import { outline as aurora, stationX, units } from '~/engine/aurora/canon';
 import { blackShipSize, blackShipStations } from '~/engine/black-ship-fleet';
 import { builtHulls, hulls } from '~/engine/black-ship/hulls';
-import { covered, type Reading } from '~/lib/encyclopedia/page';
+import { covered, type Reading } from '~/lib/encyclopedia/universes';
 import { shapeOf } from './from-above';
 import { ShipRows, type Row } from './ShipRows';
 

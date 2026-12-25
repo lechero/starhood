@@ -53,14 +53,14 @@ export const species: SpeciesRecord = {
         title: 'The Legion',
         book: 8.5,
         text: [
-          'Humans broke the deadlock. Emily Perkins proposed an Alien Legion, humans and Verd-kris together, to do the jobs the Ruhar did not want. The half that sounded like a favour to the humans was the small half. Millions of Verd-kris might follow, and staffs on both sides of the war began to do sums.',
+          'Humans broke the deadlock. Emily Perkins proposed an Alien Legion, humans and Verd-kris together, to do the jobs the Ruhar did not want. The half that sounded like a favor to the humans was the small half. Millions of Verd-kris might follow, and staffs on both sides of the war began to do sums.',
         ],
       },
       {
         title: 'Freed, or only moved',
         book: 12,
         text: [
-          'When the Rindhalu forbade their coalition to deal with humans, the Legion was broken up and the Verd-kris were sent home. The new human navy then went and freed Verd-kris on two planets. The species chart on the wiki says that humans freed them and that the two now have a defence pact. Their own page still calls them clients of the Ruhar. We show the older bond as the start of the story.',
+          'When the Rindhalu forbade their coalition to deal with humans, the Legion was broken up and the Verd-kris were sent home. The new human navy then went and freed Verd-kris on two planets. The species chart on the wiki says that humans freed them and that the two now have a defense pact. Their own page still calls them clients of the Ruhar. We show the older bond as the start of the story.',
         ],
       },
       {

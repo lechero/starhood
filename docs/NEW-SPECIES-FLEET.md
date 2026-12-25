@@ -53,16 +53,16 @@ node --import tsx scripts/evidence.ts liberty-18                  # what rests o
 
 1. Add its id to `SpeciesId` or `Faction` in `src/data/new-species/text.ts`. The type checker then lists what is missing.
 2. Write one file in `species/` or `org/`, and add it to the index beside it.
-3. Give every fact a level: `official` with chapter and time, `worked` when it follows from other facts, `ours` when we chose it. The page shows the level beside the fact.
+3. Give every fact a `tier`: `stated` with chapter and time, `worked` when it follows from other facts, `ours` when we chose it. The page shows it as a mark beside the fact.
 4. A species that the book describes gets a figure in `src/components/encyclopedia/figures.ts`, drawn from the words alone. One that it does not describe gets none, and the page says so.
 5. Link one way only. `related` finds the way back.
 
 ## Spoilers
 
-- `spoils: 1` covers a section, a fact or a whole page until the reader says that book one is finished. `secret` hides the name of a page as well.
+- `book: 1` covers a section or a fact until the reader says that book one is finished. A ship whose row in the size table has a `spoiler` is covered as a whole page, with her name.
 - Titles, labels, search words, one-line descriptions and the order of a list are never covered. Keep the ending out of them.
 - The mark of a covered page in every list is the same: "A late discovery".
-- Nothing from book two is on a page yet. When it is, it takes `spoils: 2`.
+- Nothing from book two is on a page yet. When it is, it takes `book: 2`.
 
 ## Rules
 

@@ -45,7 +45,7 @@ export const forces: Organisation[] = [
         {
           title: 'The reserve list',
           text: [
-            'Free captains of good standing can hold a reserve commission. They keep their own ship, draw a retainer and carry out orders from the board. An officer who does that well enough is lent a frigate of the line. The navy will want it back, in the same colour.',
+            'Free captains of good standing can hold a reserve commission. They keep their own ship, draw a retainer and carry out orders from the board. An officer who does that well enough is lent a frigate of the line. The navy will want it back, in the same color.',
           ],
         },
       ],
@@ -342,7 +342,7 @@ export const forces: Organisation[] = [
         {
           title: 'The brush',
           text: [
-            'The senior guard carries the brush that first painted the line, or one that has replaced it. On the day the well came in, the whole force repaints the line and the captains in port are asked to help. Officers from both navies have done it, on their knees, a metre apart. It is thought to have prevented more trouble than any treaty.',
+            'The senior guard carries the brush that first painted the line, or one that has replaced it. On the day the well came in, the whole force repaints the line and the captains in port are asked to help. Officers from both navies have done it, on their knees, a meter apart. It is thought to have prevented more trouble than any treaty.',
           ],
         },
         {
@@ -377,7 +377,7 @@ export const forces: Organisation[] = [
       facts: [
         { label: 'Motto', value: 'Ahead and to one side' },
         { label: 'Ship names', value: 'Old weapons, most of them on long poles' },
-        { label: 'Dress', value: 'Grey, pressed, no medals' },
+        { label: 'Dress', value: 'Gray, pressed, no medals' },
       ],
       sections: [
         {

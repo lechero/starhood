@@ -1,36 +1,14 @@
-// The universes of the encyclopedia, how far a reader has come in the books of
-// each, and the shape in which the pages of a book universe are written: see
-// src/engine/encyclopedia-books.ts for how they get into the list. Plain data
-// only, so that lists and tests need no 3D code.
+// The universes of the encyclopedia, whose they are, and how far a reader has
+// come in the books of each. What a page says is in src/data/encyclopedia/page.ts.
+// Plain data only, so that lists and tests need no 3D code.
+import type { Tier } from '../../data/encyclopedia/page';
 
-/** What a page is about, and the heading it is listed under. */
-export const kinds = {
-  ship: 'Ships',
-  craft: 'Small craft',
-  ordnance: 'Ordnance',
-  part: 'Parts',
-  station: 'Stations',
-  outpost: 'Outposts',
-  world: 'Worlds',
-  species: 'Species',
-  organization: 'Factions',
-  technology: 'Technology',
-  battle: 'Battles',
-  guide: 'Guides',
-} as const;
-export type Kind = keyof typeof kinds;
-export const kindIds = Object.keys(kinds) as Kind[];
-
-// ── Universes ───────────────────────────────────────────────────────────
-
-/** `level` is how sure a fact from there is. Without one, the story itself says it. */
-export type Credit = { author: string; about: string; links: { label: string; url: string; level?: Level }[] };
+/** `tier` is how sure a fact from there is. Without one, the story itself says it. */
+export type Credit = { author: string; about: string; links: { label: string; url: string; tier?: Tier }[] };
 type Setting = {
   name: string;
   short: string;
   color: number;
-  /** The page about this universe and about whose it is. */
-  page: string;
   /** A borrowed universe names its author on every page. */
   credit?: Credit;
   /** The books in order. A story between two books has a number between theirs. */
@@ -43,27 +21,25 @@ type Setting = {
   wiki?: { mark: string; note: string };
 };
 export const universes = {
-  starhood: { name: 'Starhood', short: 'Starhood', color: 0x8be4ff, page: 'about/starhood' },
+  starhood: { name: 'Starhood', short: 'Starhood', color: 0x8be4ff },
   frontiers: {
     name: 'The Frontiers Saga',
     short: 'Frontiers',
     color: 0xffb27a,
-    page: 'about/frontiers',
     credit: {
       author: 'Ryk Brown',
       about: 'A fan work. The models are our own, measured from his published sheets where there are any.',
-      links: [{ label: 'The Frontiers Saga', url: 'https://frontierssaga.com/' }],
+      links: [{ label: 'The Frontiers Saga website', url: 'https://frontierssaga.com/', tier: 'author' }],
     },
   },
   exforce: {
     name: 'Expeditionary Force',
     short: 'ExForce',
     color: 0xb9f27c,
-    page: 'about/exforce',
     credit: {
       author: 'Craig Alanson',
       about: 'A fan work. The models, figures and emblems are our own designs.',
-      links: [{ label: 'Craig Alanson’s website', url: 'https://www.craigalanson.com/' }],
+      links: [{ label: 'Craig Alanson’s website', url: 'https://www.craigalanson.com/', tier: 'author' }],
     },
     books: [
       [1, 'Columbus Day'],
@@ -97,7 +73,6 @@ export const universes = {
     name: 'The New Species',
     short: 'New Species',
     color: 0xd9a8ff,
-    page: 'guide/tns-credits',
     credit: {
       author: 'u/itsdirector',
       about: 'A fan work. The models, figures and emblems are our own designs.',
@@ -114,14 +89,13 @@ export const universes = {
     name: 'The Black Ship',
     short: 'Black Ship',
     color: 0xff9ba3,
-    page: 'guide/tbs-credits',
     credit: {
       author: 'u/EkhidnaWritez',
       about: 'A fan work, and not official. The models are our own, built to the sizes the author has published.',
       links: [
         { label: 'The story, read by SciFi Stories', url: 'https://www.youtube.com/watch?v=YWEGUfIptxI' },
-        { label: 'The author on Ko-fi', url: 'https://ko-fi.com/ekhidnawritez', level: 'author' },
-        { label: 'The writers’ own wiki, CC BY-SA', url: 'https://tbsu.fandom.com', level: 'wiki' },
+        { label: 'The author on Ko-fi', url: 'https://ko-fi.com/ekhidnawritez', tier: 'author' },
+        { label: 'The writers’ own wiki, CC BY-SA', url: 'https://tbsu.fandom.com', tier: 'wiki' },
       ],
     },
     books: [
@@ -137,6 +111,8 @@ export const universes = {
 } as const satisfies Record<string, Setting>;
 export type Universe = keyof typeof universes;
 export const settingOf = (universe: Universe): Setting => universes[universe];
+/** The page about a universe: what it is, whose it is and where to begin. */
+export const aboutPage = (universe: Universe) => 'about/' + universe;
 const titleOf = (universe: Universe, book: number) => settingOf(universe).books?.find(([n]) => n === book)?.[1] ?? '';
 /** Which book, by its number. Some have no other name than that: "Book two", "The later books". */
 export const bookNumber = (universe: Universe, book: number) =>
@@ -150,52 +126,6 @@ export const isOpen = (universe: Universe, working: boolean = !!import.meta.env?
 export const universeIds = (Object.keys(universes) as Universe[]).filter((id) => isOpen(id));
 /** The universes that have something to give away. */
 export const serials = universeIds.filter((id) => settingOf(id).books);
-
-// ── Facts ───────────────────────────────────────────────────────────────
-
-/** How sure a fact is. The first five are the levels of the Aurora pages. */
-export const levels = {
-  official: { name: 'Stated', text: 'The source says so.' },
-  author: { name: 'Author', text: 'The author told readers outside the book.' },
-  wiki: { name: 'Fan wiki', text: 'Readers wrote it down. We have not checked it.' },
-  measured: { name: 'Measured', text: 'We measured it on a published drawing.' },
-  worked: { name: 'Worked out', text: 'The source compares things, and we worked the figure out from that.' },
-  ours: { name: 'Ours', text: 'The source is silent, so we made it up.' },
-} as const;
-export type Level = keyof typeof levels;
-
-export type Fact = {
-  label: string;
-  /** A number stays a number, so that pages can be compared. */
-  value: string | number;
-  unit?: string;
-  level: Level;
-  /** Where the source says it: chapter and time. */
-  at?: string;
-  spoils?: number;
-};
-export const factText = ({ value, unit }: Pick<Fact, 'value' | 'unit'>) =>
-  (typeof value === 'number' ? value.toLocaleString('en-US') : value) + (unit ? ' ' + unit : '');
-
-/** A few paragraphs under a heading. An empty line starts a new paragraph. */
-export type Section = { title: string; text: string; spoils?: number };
-
-// ── Links ───────────────────────────────────────────────────────────────
-
-/** What one page is to another. Each link is written on one of its two pages. */
-export type Relation =
-  | 'serves'
-  | 'member of'
-  | 'crewed by'
-  | 'carries'
-  | 'standard on'
-  | 'sister of'
-  | 'built by'
-  | 'based at'
-  | 'ally of'
-  | 'rival of'
-  | 'see also';
-export type Link = { to: string; as: Relation };
 
 // ── Spoilers ────────────────────────────────────────────────────────────
 

@@ -1,6 +1,6 @@
 # The Black Ship: what Book two gives us
 
-**Spoilers. This whole file gives away Book two, and the end of Book one.** No line is marked on its own, because every line is one. Nothing from here goes on an encyclopedia page without a cover (`spoils: 2`).
+**Spoilers. This whole file gives away Book two, and the end of Book one.** No line is marked on its own, because every line is one. Nothing from here goes on an encyclopedia page without a cover (`book: 2`).
 
 The story is *The Black Ship* by [u/EkhidnaWritez](https://www.reddit.com/user/EkhidnaWritez/), chapters 26 to 50, read aloud by [SciFi Stories](https://www.youtube.com/playlist?list=PLkBGMBYRr0mFZxigTYVNAA9MtfSH4o8Ox). The words here are ours.
 

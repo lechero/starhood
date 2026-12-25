@@ -12,7 +12,7 @@ for (const id of Object.keys(bodies) as BodyId[]) {
   if (asked.length && !asked.some((a) => id.endsWith('-' + a))) continue;
   const body = await bodies[id](),
     page = species.find((s) => 'tns-' + s.id === id);
-  const { problems, layers, ms } = check(body, page?.height?.meters);
+  const { problems, layers, ms } = check(body, page?.height?.metres);
   const loose = live(
     body,
     body.layers.filter((l) => l.surface === 'fur' || l.surface === 'feathers').map((l) => l.name),

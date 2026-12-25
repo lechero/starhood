@@ -418,6 +418,6 @@ export const model: ShipModel = {
   guns: { name: 'Maser cannons', bolt: 'pulse', color: 0xb98cff },
   states: [
     { id: 'wurgalan', label: 'Wurgalan service' },
-    { id: 'achakai', label: 'Kristang colours', geometry: () => build(true) },
+    { id: 'achakai', label: 'Kristang colors', geometry: () => build(true) },
   ],
 };

@@ -1,6 +1,6 @@
 import { Show } from 'solid-js';
 import type { Entry } from '~/engine/encyclopedia';
-import { settingOf } from '~/lib/encyclopedia/page';
+import { settingOf } from '~/lib/encyclopedia/universes';
 import { fileOf } from './pictures';
 
 /** The small picture of a page, taken with scripts/pictures.ts. A people is

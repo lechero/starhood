@@ -4,7 +4,7 @@ import { exforcePicture, exforceWiki, type Article } from '../../encyclopedia/pa
 // wiki says little of how any of them look, so "Our model" says which part of
 // each shape we were given and which part we made up.
 const callahan = 'R.P. Callahan';
-const guns = { label: 'Guns', value: 'Ship-killer missiles, railguns, masers, particle cannons', tier: 'wiki' as const };
+const guns = { label: 'Weapons', value: 'Ship-killer missiles, railguns, masers, particle cannons', tier: 'wiki' as const };
 const devices = {
   label: 'Special gear',
   value: 'Nullifiers against damping fields and gamma ray bursts',
@@ -177,7 +177,7 @@ export const ships: Record<string, Article> = {
         tier: 'ours',
         text: [
           'Nobody has described her. The Rindhalu look like spiders, so we drew a spider with a fleet in her web. A small old head with eight eyes sits on a long slim body. Two groups of four great limbs arch out of it and reach forward, and silk is drawn between them. At the stern eight claws close round seven spinnerets, and those are her drives.',
-          'Between the limbs lie eight docking bays, four round the body at each of two stations. In every bay a cradle shaped like a leaf hangs in the silk, and a clamp with eight hooked claws rises from it to take the guest. Each bay is long enough for a battleship of 1,250 metres, so she is the only carrier here that takes the largest warships. That is what sets her length. Choose “Docking” to bring one in.',
+          'Between the limbs lie eight docking bays, four round the body at each of two stations. In every bay a cradle shaped like a leaf hangs in the silk, and a clamp with eight hooked claws rises from it to take the guest. Each bay is long enough for a battleship of 1,250 meters, so she is the only carrier here that takes the largest warships. That is what sets her length. Choose “Docking” to bring one in.',
         ],
       },
     ],
@@ -236,13 +236,13 @@ export const ships: Record<string, Article> = {
 
   'elder-sentinel': {
     summary:
-      'Several kilometres of jagged limbs, and that is only the part that shows. The Elders left it asleep, to end anyone who learned too much.',
+      'Several kilometers of jagged limbs, and that is only the part that shows. The Elders left it asleep, to end anyone who learned too much.',
     book: 4,
     aliases: ['Sentinels', 'Elder Sentinel'],
     facts: [
       { label: 'Role', value: 'Killing machine', tier: 'wiki' },
       { label: 'Built by', value: 'Elders', tier: 'wiki' },
-      { label: 'Size', value: 'Several kilometres wide', tier: 'wiki' },
+      { label: 'Size', value: 'Several kilometers wide', tier: 'wiki' },
       { label: 'Lives in', value: 'Higher spacetime, mostly', tier: 'wiki' },
       { label: 'Can do', value: 'Stop jumps, set off solar flares, move planets', tier: 'wiki' },
       { label: 'Chooses its targets', value: 'No. An Elder AI does', tier: 'wiki', book: 12 },
@@ -273,7 +273,7 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'The size, the spider and the spurs are known. We chose ten limbs, no two alike, and rings that turn through each other round a hollow core. Parts of it fade away because the rest is somewhere else. The width of six kilometres is our guess.',
+          'The size, the spider and the spurs are known. We chose ten limbs, no two alike, and rings that turn through each other round a hollow core. Parts of it fade away because the rest is somewhere else. The width of six kilometers is our guess.',
         ],
       },
     ],
@@ -320,7 +320,7 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'No picture or description exists beyond "small". Everything you see is ours: the closed seed, the three blades that open into a claw, and the one dark point in the middle. It wears the same pearl skin as everything else we drew for the Elders, to show the family. The width of sixty metres is a guess too.',
+          'No picture or description exists beyond "small". Everything you see is ours: the closed seed, the three blades that open into a claw, and the one dark point in the middle. It wears the same pearl skin as everything else we drew for the Elders, to show the family. The width of sixty meters is a guess too.',
         ],
       },
     ],

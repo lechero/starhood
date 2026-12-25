@@ -1,6 +1,6 @@
 import { For, Show, createMemo, useContext } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { serials, universeIds, universes, type Universe } from '~/lib/encyclopedia/page';
+import { aboutPage, serials, settingOf, universeIds, universes } from '~/lib/encyclopedia/universes';
 import { encyclopedia, entryOf, listed, showcase, type Category } from '~/engine/encyclopedia';
 import { EntryIcon, Silhouette, glyphs } from './EntryIcon';
 import { BrowseContext } from './navigation';
@@ -15,19 +15,16 @@ const about: Record<Category, string> = {
   Outposts: 'Places with their feet on the ground.',
   Ports: 'Where ships dock, trade and find work.',
   Worlds: 'The Sun, the planets and their moons.',
-  Organisations: 'Companies, governments, navies, clans and crews.',
+  Organizations: 'Companies, governments, navies, clans and crews.',
   Species: 'Who is out there, and who they answer to.',
   Technology: 'How the machines of the books work.',
   Battles: 'Who stood where, step by step.',
   Overviews: 'Charts, and the books behind the pages.',
 };
-const whose: Record<Universe, string> = {
-  starhood: 'Starhood’s own Sol',
-  frontiers: 'Ryk Brown’s Frontiers Saga',
-  exforce: 'Craig Alanson’s Expeditionary Force',
-  'new-species': 'The New Species by u/itsdirector',
-  'black-ship': 'The Black Ship by u/EkhidnaWritez',
-};
+const whose = universeIds.map((u) => {
+  const { name, credit } = settingOf(u);
+  return credit ? `${name} by ${credit.author}` : entryOf(aboutPage(u))!.name;
+});
 const counted = (n: number) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][n] ?? String(n);
 const upper = (text: string) => text[0].toUpperCase() + text.slice(1);
 const listOf = (names: string[]) => names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
@@ -48,7 +45,7 @@ export function FrontPage() {
       <header>
         <h1>Everything that flies, trades, fights or schemes</h1>
         <p>
-          {known().length} pages from {counted(universeIds.length)} universes: {listOf(universeIds.map((u) => whose[u]))}.
+          {known().length} pages from {counted(universeIds.length)} universes: {listOf(whose)}.
           Turn the ships round, stand them side by side, and
           follow the links to whoever built them.
         </p>
@@ -108,7 +105,7 @@ export function FrontPage() {
       <div class="en-universes">
         <For each={universeIds}>
           {(u) => (
-            <a href={browse.to(universes[u].page)} style={{ '--tone': '#' + universes[u].color.toString(16).padStart(6, '0') }}>
+            <a href={browse.to(aboutPage(u))} style={{ '--tone': '#' + universes[u].color.toString(16).padStart(6, '0') }}>
               <b>{universes[u].name}</b>
               <em>{known().filter((e) => e.universe === u).length} pages</em>
             </a>

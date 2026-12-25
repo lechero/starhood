@@ -1,7 +1,7 @@
 import { Title } from '@solidjs/meta';
 import { useLocation, useNavigate } from '@solidjs/router';
 import { Match, Show, Switch, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
-import { Article, CoveredPage, MissingPage } from '~/components/encyclopedia/Article';
+import { Article, CoveredPage, Mark, MissingPage } from '~/components/encyclopedia/Article';
 import { Catalog } from '~/components/encyclopedia/Catalog';
 import { ChartPage, flat } from '~/components/encyclopedia/Charts';
 import { FrontPage } from '~/components/encyclopedia/FrontPage';
@@ -105,7 +105,8 @@ export default function Encyclopedia() {
                     <h1>{e().name}</h1>
                     <Show when={e().size}>
                       <span>
-                        {e().sizeLabel ?? 'Length'} <b>{e().size}</b>
+                        {e().sizeLabel} <b>{e().size}</b>
+                        <Mark universe={e().universe} tier={e().sizeTier} />
                       </span>
                     </Show>
                   </div>

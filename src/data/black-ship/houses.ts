@@ -10,7 +10,7 @@ export type House = {
   note: string;
   page?: string;
   /** The book has to be read this far before the page may say so. */
-  spoils?: number;
+  book?: number;
 };
 export const houses: readonly House[] = [
   {
@@ -70,7 +70,7 @@ export const houses: readonly House[] = [
     tie: 'vassal',
     note: 'Cornelius Tigan is Admiral of the Third Fleet. His older brother Hadrien is a marquis.',
   },
-  { name: 'Anderson', side: 'draymor', tie: 'friend', note: 'A friend of the Duke. We know no more.', spoils: 1 },
+  { name: 'Anderson', side: 'draymor', tie: 'friend', note: 'A friend of the Duke. We know no more.', book: 1 },
   {
     name: 'Ishtal',
     side: 'draymor',

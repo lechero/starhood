@@ -38,14 +38,14 @@ export const organisations: Organisation[] = [
           title: 'Left behind',
           book: 3,
           text: [
-            'When the Ruhar took the planet back, the army stayed, as prisoners with fields to plough. Three years after the landing, seventeen human children had been born there and forty more were on the way. No plan had mentioned that.',
+            'When the Ruhar took the planet back, the army stayed, as prisoners with fields to plow. Three years after the landing, seventeen human children had been born there and forty more were on the way. No plan had mentioned that.',
           ],
         },
         {
           title: 'Head office',
           book: 7,
           text: [
-            'The half that stayed on Earth has its own ideas. It once sent a Delta Force team to take the Flying Dutchman away from her crew. One Pirate in a suit of captured Kristang armour ended the discussion.',
+            'The half that stayed on Earth has its own ideas. It once sent a Delta Force team to take the Flying Dutchman away from her crew. One Pirate in a suit of captured Kristang armor ended the discussion.',
           ],
         },
       ],

@@ -42,7 +42,7 @@ export const species: SpeciesRecord = {
       {
         title: 'What he can do',
         text: [
-          'He can take over the defences of a planet before you have finished asking. He bends space, tunes a jump drive in the middle of a jump, makes wormholes too small to see, and has mended a starship with moon dust. He took in the entire internet and was not improved by it.',
+          'He can take over the defenses of a planet before you have finished asking. He bends space, tunes a jump drive in the middle of a jump, makes wormholes too small to see, and has mended a starship with moon dust. He took in the entire internet and was not improved by it.',
           'He also cooks, practises medicine, plays practical jokes and sings. Of these the crew fears the singing most.',
         ],
       },

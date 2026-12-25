@@ -7,7 +7,7 @@ import { shipTexts } from '../data/black-ship/ships';
 import { peoples } from '../data/black-ship/species';
 import { technology } from '../data/black-ship/technology';
 import { battlePage, peoplePage, placePage, sidePage, techPage } from '../data/black-ship/text';
-import { covered, settingOf } from '../lib/encyclopedia/page';
+import { aboutPage, covered, settingOf } from '../lib/encyclopedia/universes';
 import { classes } from '../lib/flight/registry';
 import { blackShipHulls, blackShipSize, isBlackShip } from './black-ship-fleet';
 import { builtHulls } from './black-ship/hulls';
@@ -59,9 +59,9 @@ it('gives each ship one side, and leads somewhere from every link', () => {
 });
 
 it('credits the author and says how sure each fact is', () => {
-  const { credit, page } = settingOf('black-ship');
+  const { credit } = settingOf('black-ship');
   expect(credit?.author).toBe('u/EkhidnaWritez');
-  expect(entryOf(page!)).toBeDefined();
+  expect(entryOf(aboutPage('black-ship'))).toBeDefined();
   for (const entry of pages)
     for (const fact of entry.facts) {
       const here = `${entry.id}: ${fact.label}`;

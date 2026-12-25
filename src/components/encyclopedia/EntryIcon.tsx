@@ -14,7 +14,7 @@ export const glyphs = {
   Outposts: 'industry',
   Ports: 'compass',
   Worlds: 'orbit',
-  Organisations: 'flag',
+  Organizations: 'flag',
   Species: 'people',
   Technology: 'stars',
   Battles: 'shield',

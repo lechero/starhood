@@ -37,7 +37,7 @@ export const species: SpeciesRecord = {
       {
         title: 'Seen from outside',
         text: [
-          'Take away the flattering mirror and this is what is left: middling height, no claws, no armour, unimpressive teeth. The usual word for us out there is monkeys. The Maxolhx are said to be the people most like us inside, which pleases neither side.',
+          'Take away the flattering mirror and this is what is left: middling height, no claws, no armor, unimpressive teeth. The usual word for us out there is monkeys. The Maxolhx are said to be the people most like us inside, which pleases neither side.',
           'Every height in this encyclopedia is easier to read with a human standing beside it. That is our main job on the chart.',
         ],
       },

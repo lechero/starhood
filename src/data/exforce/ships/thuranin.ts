@@ -11,14 +11,14 @@ const dutchman = exforceWiki('The_Flying_Dutchman');
 export const ships: Record<string, Article> = {
   'dutchman-1': {
     summary:
-      'A Thuranin star carrier: a round armoured head, a neck of drums and a very long bare spine. She carries other people’s warships between the stars, fifteen at a time.',
+      'A Thuranin star carrier: a round armored head, a neck of drums and a very long bare spine. She carries other people’s warships between the stars, fifteen at a time.',
     aliases: ['Flying Dutchman 1.0', 'The Dutchman', 'Thuranin star carrier'],
     facts: [
       { label: 'Class', value: 'Star carrier', tier: 'wiki' },
       builtBy,
       { label: 'Docking ports', value: 15, tier: 'wiki' },
       { label: 'Main engines', value: 6, tier: 'wiki' },
-      { label: 'Guns', value: '2 masers forward, 2 aft, missiles', tier: 'wiki' },
+      { label: 'Weapons', value: '2 masers forward, 2 aft, missiles', tier: 'wiki' },
       { label: 'Human crew', value: 87, tier: 'wiki', book: 1 },
       { label: 'Craft carried', value: '2 Dragons, 2 Condors, 2 Falcons', tier: 'wiki', book: 1 },
       { label: 'Special gear', value: 'Cargo pods and reactors that she can throw away', tier: 'wiki' },
@@ -27,7 +27,7 @@ export const ships: Record<string, Article> = {
       {
         title: 'What she is for',
         text: [
-          'Most warships of the smaller powers cannot jump far. They clamp themselves to a star carrier, and she does the travelling. Whoever owns the carriers decides which wars take place, and the Thuranin charge for every seat.',
+          'Most warships of the smaller powers cannot jump far. They clamp themselves to a star carrier, and she does the traveling. Whoever owns the carriers decides which wars take place, and the Thuranin charge for every seat.',
         ],
       },
       {
@@ -40,7 +40,7 @@ export const ships: Record<string, Article> = {
       {
         title: 'Two control rooms',
         text: [
-          'There is no bridge. Her builders steer by thought. In case their own patrons ever break into those thoughts, they hid a second control room deep inside, full of real switches and as solemn as a gothic cathedral. The humans worked from the armoured core in the head instead.',
+          'There is no bridge. Her builders steer by thought. In case their own patrons ever break into those thoughts, they hid a second control room deep inside, full of real switches and as solemn as a gothic cathedral. The humans worked from the armored core in the head instead.',
         ],
       },
       {
@@ -48,7 +48,7 @@ export const ships: Record<string, Article> = {
         tier: 'ours',
         text: [
           'The long thin shape, the round head, the drums and the small stern follow the descriptions. The rest is ours: the sealed iris in the bow, the three drums, the lattice, and five rings of three docking bays. We turned every second ring by a sixth of a circle, so that big ships fit side by side. Each clamp stands on an arm that slides out for a broad ship. Choose “Ships docked” to fill them with fifteen Kristang ships at true size.',
-          'Two hangars open in the widest drum, with a Dragon in one and a Falcon in the other. Her length is our proposal: 3,000 metres is what fifteen warships need to lie side by side without touching. Choose “Docking” to bring in a ship of your own choice.',
+          'Two hangars open in the widest drum, with a Dragon in one and a Falcon in the other. Her length is our proposal: 3,000 meters is what fifteen warships need to lie side by side without touching. Choose “Docking” to bring in a ship of your own choice.',
         ],
       },
     ],
@@ -75,7 +75,7 @@ export const ships: Record<string, Article> = {
       { label: 'Docking ports', value: 3, tier: 'wiki' },
       { label: 'Main engines', value: 2, tier: 'wiki' },
       { label: 'Reactors', value: 'At least 3', tier: 'wiki' },
-      { label: 'Guns', value: '2 masers forward, 2 aft, ship-killer missiles, nuclear warheads', tier: 'wiki' },
+      { label: 'Weapons', value: '2 masers forward, 2 aft, ship-killer missiles, nuclear warheads', tier: 'wiki' },
       { label: 'Craft carried', value: '2 Dragons, 2 Condors, 2 Falcons', tier: 'wiki' },
       { label: 'Jump drive', value: 'Split into packs of coils that burn out one by one', tier: 'wiki', book: 5 },
     ],
@@ -123,7 +123,7 @@ export const ships: Record<string, Article> = {
       { label: 'Docking ports', value: 0, tier: 'wiki' },
       { label: 'Main engines', value: '2, not a pair', tier: 'wiki' },
       { label: 'Reactors', value: '2, both very old', tier: 'wiki' },
-      { label: 'Guns', value: 'Masers, no railguns', tier: 'wiki' },
+      { label: 'Weapons', value: 'Masers, no railguns', tier: 'wiki' },
       { label: 'Craft carried', value: '2 Dragons, 1 Condor, 2 Falcons, 1 Panther', tier: 'wiki' },
       { label: 'Protection', value: 'A stronger shield generator than before', tier: 'wiki' },
     ],
@@ -173,7 +173,7 @@ export const ships: Record<string, Article> = {
       { label: 'Main engines', value: 3, tier: 'wiki' },
       { label: 'Reactors', value: '3, with vacuum power modules', tier: 'wiki' },
       { label: 'Jump drive', value: 'From a Maxolhx heavy cruiser', tier: 'wiki' },
-      { label: 'New guns', value: '4 railguns, 2 masers, 2 point defence cannons', tier: 'wiki' },
+      { label: 'New guns', value: '4 railguns, 2 masers, 2 point defense cannons', tier: 'wiki' },
       { label: 'Craft carried', value: '1 Dragon, 1 Condor, 1 Falcon, 3 Panthers', tier: 'wiki' },
       { label: 'Commander', value: 'Chang Kong', tier: 'wiki' },
     ],
@@ -219,7 +219,7 @@ export const ships: Record<string, Article> = {
       builtBy,
       { label: 'Name', value: 'None. Thuranin ships have numbers', tier: 'wiki' },
       { label: 'Controls', value: 'By brain implant', tier: 'wiki' },
-      { label: 'Guns', value: '2 twin railguns, 2 masers, 4 point defence guns', tier: 'ours' },
+      { label: 'Weapons on our model', value: '2 twin railguns, 2 masers, 4 point defense guns', tier: 'ours' },
       { label: 'Main engines', value: 2, tier: 'ours' },
     ],
     sections: [
@@ -239,7 +239,7 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'We gave her the sealed head and two of the drums of the star carrier, so you can tell that they are family. Behind them is a short thick barrel in the grip of three clamps, and the guns grow out of the clamps. The only writing on her is a long number, in marks we made up. One fan picture shows a grey Thuranin warship, but not of which class, and we did not copy it. Her length is ours.',
+          'We gave her the sealed head and two of the drums of the star carrier, so you can tell that they are family. Behind them is a short thick barrel in the grip of three clamps, and the guns grow out of the clamps. The only writing on her is a long number, in marks we made up. One fan picture shows a gray Thuranin warship, but not of which class, and we did not copy it. Her length is ours.',
         ],
       },
     ],
@@ -258,7 +258,7 @@ export const ships: Record<string, Article> = {
       builtBy,
       { label: 'Name', value: 'None. Thuranin ships have numbers', tier: 'wiki' },
       { label: 'Controls', value: 'By brain implant', tier: 'wiki' },
-      { label: 'Guns', value: '4 heavy railguns, 2 masers, 4 missile racks', tier: 'ours' },
+      { label: 'Weapons on our model', value: '4 heavy railguns, 2 masers, 4 missile racks', tier: 'ours' },
       { label: 'Main engines', value: 4, tier: 'ours' },
     ],
     sections: [
@@ -292,7 +292,7 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Role', value: 'Large dropship', tier: 'wiki' },
       builtBy,
-      { label: 'Guns', value: 'Masers and point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Masers and point defense', tier: 'wiki' },
       { label: 'Protection', value: 'Shields', tier: 'wiki' },
       { label: 'Special gear', value: 'Stealth field', tier: 'wiki' },
       { label: 'Wings', value: 'Fold up for the hangar', tier: 'ours' },
@@ -337,7 +337,7 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Role', value: 'Dropship', tier: 'wiki' },
       builtBy,
-      { label: 'Guns', value: 'Masers and point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Masers and point defense', tier: 'wiki' },
       { label: 'Protection', value: 'Shields', tier: 'wiki' },
       { label: 'Special gear', value: 'Stealth field', tier: 'wiki' },
       { label: 'Seats', value: 10, tier: 'ours' },

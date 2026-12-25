@@ -8,7 +8,7 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Frigate', tier: 'wiki' },
       { label: 'Built by', value: 'Jeraptha', tier: 'wiki' },
-      { label: 'Guns in the books', value: 'Not listed', tier: 'wiki' },
+      { label: 'Weapons', value: 'Not listed', tier: 'wiki' },
       { label: 'Masers on our model', value: 2, tier: 'ours' },
       { label: 'Drives on our model', value: '1 large, 2 small', tier: 'ours' },
     ],
@@ -46,8 +46,8 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Destroyer, Ante-Up class', tier: 'wiki' },
       { label: 'Built by', value: 'Jeraptha', tier: 'wiki' },
-      { label: 'Guns in the books', value: 'Not listed', tier: 'wiki' },
-      { label: 'Guns on our model', value: '2 masers, 2 twin railguns', tier: 'ours' },
+      { label: 'Weapons', value: 'Not listed', tier: 'wiki' },
+      { label: 'Weapons on our model', value: '2 masers, 2 twin railguns', tier: 'ours' },
       { label: 'Launch tubes on our model', value: 6, tier: 'ours' },
       { label: 'Drives on our model', value: '2 large, 1 small', tier: 'ours' },
     ],
@@ -81,16 +81,16 @@ export const ships: Record<string, Article> = {
   },
 
   'uns-boston': {
-    summary: 'A second-hand Jeraptha destroyer with human armour, a human number and a coat of blue paint.',
+    summary: 'A second-hand Jeraptha destroyer with human armor, a human number and a coat of blue paint.',
     book: 11,
     aliases: ['Boston', 'DD-07'],
     facts: [
       { label: 'Class', value: 'Destroyer, refitted Ante-Up class', tier: 'wiki' },
       { label: 'Built by', value: 'Jeraptha, refitted for the United Nations Navy', tier: 'wiki' },
       { label: 'Hull number', value: 'DD-07', tier: 'wiki' },
-      { label: 'Guns in the books', value: 'Not listed', tier: 'wiki' },
-      { label: 'Guns on our model', value: '2 masers, 2 twin railguns', tier: 'ours' },
-      { label: 'New on our model', value: 'Armour plates, radar mast, blue bow', tier: 'ours' },
+      { label: 'Weapons', value: 'Not listed', tier: 'wiki' },
+      { label: 'Weapons on our model', value: '2 masers, 2 twin railguns', tier: 'ours' },
+      { label: 'New on our model', value: 'Armor plates, radar mast, blue bow', tier: 'ours' },
     ],
     sections: [
       {
@@ -114,7 +114,7 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'Under the paint she is the same ship as our Ante-Up destroyer. Then the humans arrive. Square armour plates are bolted over the curved shell, some of them clearly from another batch. The antennas have been sawn off, and a plain radar mast does their work. The bow is United Nations blue. Nobody could change the green of the drives.',
+          'Under the paint she is the same ship as our Ante-Up destroyer. Then the humans arrive. Square armor plates are bolted over the curved shell, some of them clearly from another batch. The antennas have been sawn off, and a plain radar mast does their work. The bow is United Nations blue. Nobody could change the green of the drives.',
         ],
       },
     ],
@@ -152,7 +152,7 @@ export const ships: Record<string, Article> = {
       { label: 'Class', value: 'Light cruiser', tier: 'wiki' },
       { label: 'Built by', value: 'Jeraptha', tier: 'wiki' },
       { label: 'Known type', value: 'Trifecta class', tier: 'wiki' },
-      { label: 'Arms of the stealth version', value: 'Ship-killer missiles, railguns, masers, point defence', tier: 'wiki', book: 11 },
+      { label: 'Arms of the stealth version', value: 'Ship-killer missiles, railguns, masers, point defense', tier: 'wiki', book: 11 },
       { label: 'Fins on our model', value: '4, with a maser on each', tier: 'ours' },
       { label: 'Drives on our model', value: 3, tier: 'ours' },
     ],
@@ -204,13 +204,13 @@ export const ships: Record<string, Article> = {
   },
 
   'jeraptha-heavy-cruiser': {
-    summary: 'A stag beetle five hundred metres long, with a railgun in each jaw and a rack of missiles in plain view.',
+    summary: 'A stag beetle five hundred meters long, with a railgun in each jaw and a rack of missiles in plain view.',
     aliases: ['All-In', 'Come Over Here and Say That Again'],
     facts: [
       { label: 'Class', value: 'Heavy cruiser', tier: 'wiki' },
       { label: 'Built by', value: 'Jeraptha', tier: 'wiki' },
-      { label: 'Guns in the books', value: 'Not listed', tier: 'wiki' },
-      { label: 'Main guns on our model', value: '2 railguns, 1 heavy maser', tier: 'ours' },
+      { label: 'Weapons', value: 'Not listed', tier: 'wiki' },
+      { label: 'Weapons on our model', value: 'Main guns: 2 railguns, 1 heavy maser', tier: 'ours' },
       { label: 'Missiles on our model', value: '10, in an open cage', tier: 'ours' },
       { label: 'Drives on our model', value: 3, tier: 'ours' },
     ],
@@ -256,8 +256,8 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Battlecruiser', tier: 'wiki' },
       { label: 'Built by', value: 'Jeraptha', tier: 'wiki' },
-      { label: 'Guns in the books', value: 'Not listed', tier: 'wiki' },
-      { label: 'Railguns on our model', value: 8, tier: 'ours' },
+      { label: 'Weapons', value: 'Not listed', tier: 'wiki' },
+      { label: 'Weapons on our model', value: '8 railguns', tier: 'ours' },
       { label: 'Drives on our model', value: '4, in pairs on two paddles', tier: 'ours' },
     ],
     sections: [
@@ -310,7 +310,7 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Fast battleship', tier: 'wiki' },
       { label: 'Built by', value: 'Jeraptha', tier: 'wiki' },
-      { label: 'Arms of the Beat-Down', value: 'Ship-killer missiles, railguns, masers, point defence', tier: 'wiki' },
+      { label: 'Arms of the Beat-Down', value: 'Ship-killer missiles, railguns, masers, point defense', tier: 'wiki' },
       { label: 'Craft carried', value: 'Dropships', tier: 'wiki' },
       { label: 'Captain of the Beat-Down', value: 'Dahmen', tier: 'wiki' },
       { label: 'Missile doors on our model', value: 24, tier: 'ours' },

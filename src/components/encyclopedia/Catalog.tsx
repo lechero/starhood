@@ -3,7 +3,7 @@ import { SearchIcon, Glyph } from '~/components/ui/icons';
 import { universes, type Universe } from '~/data/encyclopedia/page';
 import { categories, encyclopedia, listed, type Category, type Entry } from '~/engine/encyclopedia';
 import { find, type Filter, type Found } from '~/engine/encyclopedia-search';
-import { universeIds } from '~/lib/encyclopedia/page';
+import { universeIds } from '~/lib/encyclopedia/universes';
 import { EntryIcon, glyphs } from './EntryIcon';
 import { BrowseContext, orders, type Order } from './navigation';
 import { ReadingContext } from './reading';
@@ -17,10 +17,10 @@ const tally = <K extends string>(list: Entry[], key: (e: Entry) => K) => {
 // Under a kind, the pages stand by whose they are. An organisation of one
 // people belongs with its people, and a planet does not need the Sun's heading.
 const shelf = (e: Entry) =>
-  e.category === 'Organisations' || e.category === 'Overviews'
+  e.category === 'Organizations' || e.category === 'Overviews'
     ? universes[e.universe].name
     : e.category === 'Worlds'
-      ? e.type[0].toUpperCase() + e.type.slice(1)
+      ? e.type
       : e.origin;
 
 // Everything there is, on the left: a search box, three filters and the list.

@@ -1,7 +1,7 @@
 import { For, Show, createMemo, onSettled, useContext } from 'solid-js';
 import { tierIn, type Tier } from '~/data/encyclopedia/page';
 import { encyclopedia, type Entry } from '~/engine/encyclopedia';
-import { settingOf } from '~/lib/encyclopedia/page';
+import { settingOf } from '~/lib/encyclopedia/universes';
 import { BrowseContext } from './navigation';
 import { outline } from './outlines';
 import { standing } from './pictures';

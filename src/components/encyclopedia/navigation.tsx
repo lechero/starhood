@@ -1,8 +1,9 @@
 import { createContext } from 'solid-js';
 import type { Accessor } from 'solid-js';
 import { categories, type Category } from '~/engine/encyclopedia';
+import { movedTo } from '~/engine/encyclopedia-links';
 import type { Universe } from '~/data/encyclopedia/page';
-import { universeIds } from '~/lib/encyclopedia/page';
+import { universeIds } from '~/lib/encyclopedia/universes';
 
 // The address holds everything a reader has chosen: the page, the search and
 // the filters. So a link can be shared, and going back goes back.
@@ -21,11 +22,12 @@ export type Place = {
 
 export function placeOf(search: string): Place {
   const p = new URLSearchParams(search);
-  const kind = categories.find((c) => c === p.get('kind'));
+  // Links from before the spelling changed say Organisations.
+  const kind = categories.find((c) => c === p.get('kind')?.replace('Organis', 'Organiz'));
   const universe = universeIds.find((u) => u === p.get('universe'));
   const order = p.get('order');
   return {
-    object: p.get('object') || undefined,
+    object: movedTo(p.get('object') ?? '') || undefined,
     at: p.get('at') || undefined,
     q: p.get('q') ?? '',
     kind,

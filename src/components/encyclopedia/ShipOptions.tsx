@@ -1,6 +1,6 @@
 import { For, createMemo } from 'solid-js';
 import type { Entry } from '~/engine/encyclopedia';
-import { settingOf, universeIds } from '~/lib/encyclopedia/page';
+import { settingOf, universeIds } from '~/lib/encyclopedia/universes';
 
 // The ships of every series, for a list to pick one from: a group for each
 // series, small to large.

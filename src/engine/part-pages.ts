@@ -6,8 +6,8 @@ import type { Ship } from '../lib/fitting/locker';
 import { forSale, partRecipes, priceOf } from '../lib/fitting/recipes';
 import { partReach } from '../lib/flight/ranges';
 import { classes, type Class } from '../lib/flight/registry';
-import type { Fact, Level, Link } from '../lib/encyclopedia/page';
-import type { BookPage } from './encyclopedia-books';
+import type { Fact, Link, Tier } from '../data/encyclopedia/page';
+import { credits, entry, sized, type Entry } from './encyclopedia-entry';
 import { classPage } from './encyclopedia-links';
 import { framed, frameFor } from './fitting/fleet-frames';
 import { isLibraryHull, librarySize, libraryShip, openHulls } from './library';
@@ -25,8 +25,8 @@ const mountNames = {
   internal: 'inside the hull',
   external: 'outside',
 };
-export const levelOf: Record<Basis['level'], Level> = {
-  stated: 'official',
+const tierOf: Record<Basis['level'], Tier> = {
+  stated: 'stated',
   wiki: 'wiki',
   'worked-out': 'worked',
   ours: 'ours',
@@ -58,7 +58,7 @@ function carriers(): Map<string, string[]> {
 
 function factsOf(part: Component): Fact[] {
   const { effect } = part;
-  const ours = (label: string, value: string | number, unit?: string): Fact => ({ label, value, unit, level: 'ours' });
+  const ours = (label: string, value: string | number, unit?: string): Fact => ({ label, value, unit, tier: 'ours' });
   const reach = 'reach' in effect ? partReach[effect.reach] : undefined;
   const material = partRecipes[part.id]?.cost;
   return [
@@ -94,29 +94,34 @@ function factsOf(part: Component): Fact[] {
       label: 'The idea',
       value:
         part.basis.level === 'ours' ? 'Our own' : part.basis.level === 'wiki' ? 'On the writers’ wiki' : 'In the story',
-      level: levelOf[part.basis.level],
+      tier: tierOf[part.basis.level],
       at: part.basis.at,
     },
   ];
 }
 
-export function partPages(all: readonly Component[]): BookPage[] {
+export function partPages(all: readonly Component[]): Entry[] {
   const carried = carriers();
-  return all.map((part) => ({
-    id: partPage(part.id),
-    name: part.name,
-    kind: 'part',
-    universe: part.universe,
-    type: 'Size ' + part.size,
-    origin: familyNames[part.family],
-    color: tones[part.family] ?? '#a9c4dd',
-    description: part.text,
-    size: part.length.toLocaleString('en-US') + ' m',
-    aliases: [part.family, part.id, 'component weapon part'].join(' '),
-    facts: factsOf(part),
-    links: (carried.get(part.id) ?? []).map((to): Link => ({ to, as: 'standard on' })),
-    source: { part: part.id },
-  }));
+  return all.map((part) => {
+    const facts = factsOf(part);
+    return entry({
+      id: partPage(part.id),
+      name: part.name,
+      category: 'Parts',
+      universe: part.universe,
+      type: 'Size ' + part.size,
+      origin: familyNames[part.family],
+      color: tones[part.family] ?? '#a9c4dd',
+      description: part.text,
+      ...sized(facts.find((f) => f.label === 'Length')!),
+      metres: part.length,
+      aliases: [part.family, part.id, 'component weapon part'].join(' '),
+      facts,
+      links: (carried.get(part.id) ?? []).map((to): Link => ({ to, as: 'standard on' })),
+      sources: credits(part.universe, facts),
+      source: { part: part.id },
+    });
+  });
 }
 
 // ── Trying parts on ─────────────────────────────────────────────────────

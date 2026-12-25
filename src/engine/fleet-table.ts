@@ -16,6 +16,8 @@ export type SizeRow<Fleet extends string> = {
    * `metres` is then her height. */
   deep?: number;
   basis: Basis;
+  /** Where beam and height come from, if they are not our own. */
+  cross?: 'stated' | 'measured';
   /** The line of reasoning, with the evidence it rests on. */
   why: string;
   at?: string;

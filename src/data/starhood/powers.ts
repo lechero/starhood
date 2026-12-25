@@ -134,7 +134,7 @@ export const powers: Record<FactionId, { emblem: Emblem; article: Article }> = {
         {
           title: 'The noon ship',
           text: [
-            'Ships used to leave when they were full. A crate might wait a month on the pier for company, and so might the person who owned it. Ines Corrigan, a freight clerk at Highport, had to apologise to those people. After eleven years she bought a tired old hauler, called her Noon Bell and put up a notice. She would sail for the Moon at noon, every third day, full or empty.',
+            'Ships used to leave when they were full. A crate might wait a month on the pier for company, and so might the person who owned it. Ines Corrigan, a freight clerk at Highport, had to apologize to those people. After eleven years she bought a tired old hauler, called her Noon Bell and put up a notice. She would sail for the Moon at noon, every third day, full or empty.',
             'On the first run she carried four crates and a man who had misread the notice. On the second she carried nothing at all. Other captains came down to the pier to watch an empty ship leave on time, and thought it was the funniest thing in orbit. By the end of the year they had stopped laughing. It turned out that a shipper would pay well for half a hold today, and very little for a whole one some day soon.',
             'The clock went on the hull and then into the emblem. The minute hand is a ship, it stands at noon, and it is always just leaving.',
             'The company tells one more story about her. When it was big enough to have a board of directors, the board was two minutes late for its own inspection cruise. Corrigan left without them. The chairman was her brother.',
@@ -209,14 +209,14 @@ export const powers: Record<FactionId, { emblem: Emblem; article: Article }> = {
         {
           title: 'Living beside Earth',
           text: [
-            'The Accord gives the Combine its licence and calls it an ally. The Combine calls the Accord its best customer, which it says is a warmer word. It votes with Earth on most things and sends its bills on the first of the month.',
+            'The Accord gives the Combine its license and calls it an ally. The Combine calls the Accord its best customer, which it says is a warmer word. It votes with Earth on most things and sends its bills on the first of the month.',
             'It stays on good terms with everybody else, because everybody else burns propellant. The nineteen crews keep their hostility for each other. They have agreed on everything at once only twice: to found the company, and to mend the heater.',
           ],
         },
         {
           title: 'The name',
           text: [
-            'The numbered Selene stations round the Moon are not all the Combine’s. They belong to half the powers in Sol, and the company runs only the docks among them. Selene Exchange is a cargo port and a neighbour. Selene was simply the obvious name, and nobody on the Moon has ever let that stop them.',
+            'The numbered Selene stations round the Moon are not all the Combine’s. They belong to half the powers in Sol, and the company runs only the docks among them. Selene Exchange is a cargo port and a neighbor. Selene was simply the obvious name, and nobody on the Moon has ever let that stop them.',
           ],
         },
         {
@@ -271,14 +271,14 @@ export const powers: Record<FactionId, { emblem: Emblem; article: Article }> = {
         {
           title: 'The argument with Occator',
           text: [
-            'You cannot mine without water. It cools the drills, settles the dust and keeps the crew alive, and Psyche has none. Halden buys it from the one company it cannot stand, at the posted price, and hates every litre.',
+            'You cannot mine without water. It cools the drills, settles the dust and keeps the crew alive, and Psyche has none. Halden buys it from the one company it cannot stand, at the posted price, and hates every liter.',
             'Every so often the argument over claims becomes a campaign, with ships, along three fronts. It lasts for months and ends in a truce. The water tankers keep calling at Vesta all the way through, though some of them are searched rather slowly.',
           ],
         },
         {
           title: 'How it deals with others',
           text: [
-            'Earth buys the metal and does not lecture, so Halden likes Earth. Mars keeps saying that the belt should have a say in the belt, and Halden wonders aloud who asked Mars. Raiders are the daily problem. Halden also bought the ore stations at Pallas when the old owner went under, and has been a neighbour of the raiders ever since. Neither side likes to talk about it.',
+            'Earth buys the metal and does not lecture, so Halden likes Earth. Mars keeps saying that the belt should have a say in the belt, and Halden wonders aloud who asked Mars. Raiders are the daily problem. Halden also bought the ore stations at Pallas when the old owner went under, and has been a neighbor of the raiders ever since. Neither side likes to talk about it.',
           ],
         },
         {
@@ -486,7 +486,7 @@ export const powers: Record<FactionId, { emblem: Emblem; article: Article }> = {
         {
           title: 'Dealing with them',
           text: [
-            'Every lawful power is their enemy, and most lawful captains have done them a small favour. Pallas has cargo that needs carrying, and it does not say where it came from. Run enough of it and a crew may let you fly beside them for a share. After that no navy will want you, and customs will want you very much.',
+            'Every lawful power is their enemy, and most lawful captains have done them a small favor. Pallas has cargo that needs carrying, and it does not say where it came from. Run enough of it and a crew may let you fly beside them for a share. After that no navy will want you, and customs will want you very much.',
           ],
         },
       ],
@@ -534,7 +534,7 @@ export const powers: Record<FactionId, { emblem: Emblem; article: Article }> = {
         {
           title: 'If you are new',
           text: [
-            'You are one of these people. A captain in Sol begins with one small courier, paid off and fuelled, at Shackleton Port. Nobody owes you anything and you owe nobody. Buy something cheap, carry it to a place where it is dear, and read the job board while you are there. Do good work and the powers will start to know your name. Work for one and its rivals will know it as well.',
+            'You are one of these people. A captain in Sol begins with one small courier, paid off and fueled, at Shackleton Port. Nobody owes you anything and you owe nobody. Buy something cheap, carry it to a place where it is dear, and read the job board while you are there. Do good work and the powers will start to know your name. Work for one and its rivals will know it as well.',
           ],
         },
         {

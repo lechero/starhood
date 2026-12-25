@@ -22,10 +22,7 @@ export const blackShipFleets: Record<BlackShipFleet, string> = {
   others: 'Distant powers',
 };
 /** Her evidence is in docs/black-ship/evidence.csv. */
-export type BlackShipSize = SizeRow<BlackShipFleet> & {
-  /** Where beam and height come from, if they are not our own. */
-  cross?: 'stated' | 'measured';
-};
+export type BlackShipSize = SizeRow<BlackShipFleet>;
 
 export const blackShip = {
   'tbs-noir-navio': {

@@ -267,7 +267,7 @@ export const model: ShipModel = {
     { label: 'Bridge', pose: [120, 0, 14, 0.85, 1.05, 220] },
     { label: 'Lift jets', pose: [12, 0, -30, 0.5, 2.25, 250] },
   ],
-  guns: { name: 'Point defence', bolt: 'pulse', color: bolt },
+  guns: { name: 'Point defense', bolt: 'pulse', color: bolt },
   states: [
     { id: 'flight', label: 'In flight' },
     {

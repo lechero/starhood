@@ -178,7 +178,7 @@ export const model: ShipModel = {
   glow: red,
   drives: [[104 * U, 0, 45 * 1.5 * U, -200]],
   close: [
-    { label: 'Borrowed armour', pose: [-112, 0, 22, 2.45, 0.95, 170] },
+    { label: 'Borrowed armor', pose: [-112, 0, 22, 2.45, 0.95, 170] },
     { label: 'Docking bays', pose: [0, 0, 4, 0.75, 1.1, 170] },
   ],
   guns: { name: 'Forward masers', bolt: 'pulse', color: 0xff5a3c },
