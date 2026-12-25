@@ -1,12 +1,13 @@
 // Run with node --import tsx scripts/silhouettes.ts [id ...].
 // Draws the outline of every ship, boat and living species from its model, for
 // the lists and the size charts of the encyclopedia, into
-// src/data/encyclopedia/silhouettes.ts. Ships show their starboard side with
+// src/data/encyclopedia/silhouettes.ts, and into src/data/black-ship/ for
+// The Black Ship. Ships show their starboard side with
 // the bow to the right, and people face you. Run it after a model changes. With
 // ids, only those are drawn again and the rest of the file is kept.
 import { readdir, writeFile } from 'node:fs/promises';
 import { BufferAttribute, BufferGeometry, Group, Mesh, ShapeUtils, Texture, Vector2, Vector3, type Object3D } from 'three';
-import { figures } from '../src/components/encyclopedia/figures';
+import { figures } from '../src/components/encyclopedia/scenes/black-ship/figures';
 import { peoples } from '../src/data/black-ship/species';
 import { builtHulls as blackShips } from '../src/engine/black-ship/hulls';
 import { explorerGeometry } from '../src/engine/aurora/fittings';
@@ -24,7 +25,7 @@ import { hullGeometry } from '../src/engine/hull-material';
 import { libraryHull } from '../src/engine/library-hulls';
 import { kestrelGeometry, mammothGeometry, miteGeometry } from '../src/engine/mining-vessels';
 import { newSpeciesHulls } from '../src/engine/new-species-fleet';
-import { silhouettes as kept } from '../src/data/encyclopedia/silhouettes';
+import { outlines as kept } from '../src/data/encyclopedia/outlines';
 import { displayDesign, registry, type Class } from '../src/lib/flight/registry';
 import { shipModel } from '../src/lib/flight/ship-model';
 
@@ -276,17 +277,23 @@ function cut(path: string, metres: number) {
   return new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(out), 3));
 }
 for (const { id, height } of peoples) {
-  const figure = figures[id];
-  if (figure && height) await add('species/' + id, () => holding(cut(figure.path, height.metres)), front, height.metres);
+  await add('species/' + id, () => holding(cut(figures[id].path, height.metres)), front, height.metres);
 }
 
-const rows = Object.entries(out)
-  .sort(([a], [b]) => a.localeCompare(b))
-  .map(([id, [tall, path]]) => `  '${id}': [${tall}, '${path}'],`);
-const text = `// Written by scripts/silhouettes.ts from the models. Do not edit by hand.
-export const silhouettes: Record<string, [height: number, path: string]> = {
+// The Black Ship has a file of its own, so that a production build can leave it out.
+const hers = new Set<string>([...blackShips, ...peoples.map(({ id }) => 'species/' + id)]);
+async function write(file: string, name: string, mine: (id: string) => boolean) {
+  const rows = Object.entries(out)
+    .filter(([id]) => mine(id))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, [tall, path]]) => `  '${id}': [${tall}, '${path}'],`);
+  const text = `// Written by scripts/silhouettes.ts from the models. Do not edit by hand.
+export const ${name}: Record<string, [height: number, path: string]> = {
 ${rows.join('\n')}
 };
 `;
-await writeFile(new URL('../src/data/encyclopedia/silhouettes.ts', import.meta.url), text);
-console.log(`${rows.length} outlines, ${Math.round(text.length / 1024)} KB`);
+  await writeFile(new URL('../src/data/' + file, import.meta.url), text);
+  console.log(`${file}: ${rows.length} outlines, ${Math.round(text.length / 1024)} KB`);
+}
+await write('encyclopedia/silhouettes.ts', 'silhouettes', (id) => !hers.has(id));
+await write('black-ship/silhouettes.ts', 'blackShipSilhouettes', (id) => hers.has(id));

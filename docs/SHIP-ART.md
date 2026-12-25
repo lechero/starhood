@@ -290,6 +290,8 @@ A battle on `/admiral` or `/vessel` is fought on the orbits the ships are really
 
 **The raiders** plan with the same drives, sensors and weapons, and know only what their own side has found. A pirate comes in silent, fires everything at once and leaves early. A Jung crew stays and presses the attack. The exercise squadron attacks in two waves. In orbit, a crew that finds nobody for 50 minutes goes to look from another part of the orbit, and after four such looks it goes home. A battle ends when one side is gone or nobody left could reach the other.
 
+**Other ships.** On `/admiral`, **Scenarios** in the battle bar lists twelve fights with different ships on both sides, from a lone frigate to Ton-Emora. [BATTLE-SCENARIOS.md](BATTLE-SCENARIOS.md) has the list and how each one plays out.
+
 **The clock** runs at 0.25×, 1×, 10×, 60× or 600×, and a battle at a station opens paused. **Next event** runs on and stops 12 seconds before an impact, 5 seconds before anything else that is due, or as soon as something unforeseen happens. **Timeline** lists what is due and what has happened. While **Slow down for impacts and new contacts** is on, the clock slows for those by itself.
 
 A battle wider than the flight scene is drawn on the orbital chart. Zoom in past **Theater** and the same battle goes on in the 3D scene, with every ship and round at true size. Pick **Aurora target** to change the next firing order while the camera stays on the action. Rounds already in flight keep their targets. Tap a label or use **Contacts** to follow a ship, fighter, missile or torpedo on either side. **Chase** looks along a ship's bow, a fighter's flight path or a round's line to its target.

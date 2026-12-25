@@ -2,8 +2,8 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import { battles, type Shot, type Step, type Unit } from '~/data/black-ship/battles';
 import { blackShipSize } from '~/engine/black-ship-fleet';
 import { hulls } from '~/engine/black-ship/hulls';
-import { shapeOf } from './from-above';
-import { ShipRows, type Row } from './ShipRows';
+import { shapeOf } from '../from-above';
+import { ShipRows, type Row } from '../ShipRows';
 
 const tones = { loyal: '#83e5ff', foe: '#ff9179', neutral: '#ffd799' } as const;
 const spec = (unit: Unit) => (unit.hull ? hulls[unit.hull]?.spec : undefined);

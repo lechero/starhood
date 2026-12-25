@@ -1,7 +1,7 @@
 import type { Box3, BufferGeometry, Material, Object3D, Texture } from 'three';
 import type { Vec3 } from '../../lib/astro/kepler';
 import type { Lamp } from '../any-ship';
-import type { alive } from '../black-ship/alive';
+import type { alive } from '../alive';
 import type { Wound } from '../black-ship/wounds';
 import type { ShipSource } from '../company';
 import type { Bay, Clamp } from '../exforce/docking';

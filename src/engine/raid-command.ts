@@ -6,7 +6,7 @@ import type { Unit, VesselBattle } from './vessel-battle';
 // How a ship fights when nobody tells her what to do. She has the same
 // planner, the same weapons and the same sensors as the player, and she acts
 // only on what her own side holds a track of. What differs is the habit.
-export type Habit = 'pirate' | 'jung' | 'exercise' | 'fleet';
+export type Habit = 'pirate' | 'jung' | 'line' | 'exercise' | 'fleet';
 interface Ways {
   /** Missiles fired together, the seconds between salvos, and the longest flight worth it. */
   salvo: number;
@@ -29,6 +29,8 @@ export const habits: Record<Habit, Ways> = {
   pirate: { salvo: 8, gap: 420, flight: 900, slugs: 9e6, dodge: 14e6, run: 0.65, stay: false, sly: true, press: false },
   // Trained crews who press an attack.
   jung: { salvo: 8, gap: 200, flight: 1500, slugs: 14e6, dodge: 9e6, run: 0.25, stay: true, sly: false, press: true },
+  // Ships of the line. They hide from nobody and open fire as far out as ours.
+  line: { salvo: 8, gap: 150, flight: 1500, slugs: 24e6, dodge: 14e6, run: 0.2, stay: true, sly: false, press: true },
   // The exercise squadron follows its plan: two waves on the clock.
   exercise: { salvo: 4, gap: 300, flight: 1200, slugs: 8e6, dodge: 8e6, run: 0.4, stay: false, sly: false, press: false },
   // Ships of the fleet that are free to act stay with the flag and answer fire.
@@ -187,14 +189,15 @@ function shoot(game: VesselBattle, unit: Unit, mind: Mind, ways: Ways, known: Kn
 export function openFire(game: VesselBattle, unit: Unit, ways: Ways, targets: { unit: Unit; range: number }[]) {
   for (const { unit: target, range } of targets) {
     if (range < ways.slugs && !game.blocked(unit, target, 'Slugs') && game.quote(unit, target, 'Slugs').chance > 0.08) {
-      game.salvo(unit, target, 'Slugs', 3);
+      game.salvo(unit, target, 'Slugs', 3 * (unit.rack?.guns ?? 1));
       return 45;
     }
     for (const shell of ['Missiles', 'Torpedoes', 'Drones'] as const) {
       if (game.blocked(unit, target, shell)) continue;
       // One round at a time never gets through, so a salvo is judged whole.
       const left = (unit.rack ?? game).ammo[shell];
-      const count = Math.min(left, shell === 'Missiles' ? ways.salvo : Math.ceil(ways.salvo / 2));
+      const most = unit.rack?.salvo ?? ways.salvo;
+      const count = Math.min(left, shell === 'Missiles' ? most : Math.ceil(most / 2));
       const { seconds, chance: odds } = game.quote(unit, target, shell, count);
       if (seconds > ways.flight || (unit.friendly && odds * count < 0.5)) continue;
       game.salvo(unit, target, shell, count);

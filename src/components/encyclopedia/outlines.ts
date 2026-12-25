@@ -10,8 +10,8 @@ let asked = false;
 export function fetchOutlines() {
   if (asked) return;
   asked = true;
-  import('~/data/encyclopedia/silhouettes')
-    .then((file) => setOutlines(() => file.silhouettes as Record<string, Outline>))
+  import('~/data/encyclopedia/outlines')
+    .then((file) => setOutlines(() => file.outlines))
     .catch(() => {
       // The page reads well without them. The next visit asks again.
       asked = false;

@@ -112,7 +112,7 @@
 .vb-objective :is(b,svg) {color:#81efc5}
 .vb-objective i {width:44px;height:5px;border-radius:2px;background:#a0cee53b}
 .vb-objective em {display:block;background:#7decc2;height:100%;border-radius:inherit}
-.vb-objective span {color:#ff9484;font:550 12px var(--font-mono);white-space:nowrap}
+.vb-objective span {min-width:0;overflow:hidden;text-overflow:ellipsis;color:#ff9484;font:550 12px var(--font-mono);white-space:nowrap}
 /* What the call to battle stations is: an exercise in patrolled space, a raid beyond it. */
 .vb-objective small {margin-right:8px;color:#c6d6e6;font:inherit;font-weight:450}
 .vb-start {display:flex;align-items:center;gap:8px;white-space:nowrap}
@@ -193,6 +193,18 @@
 .vb-timeline li:not(:has(time)) {display:block;color:var(--muted)}
 .vb-timeline time {font:500 12px/1.45 var(--font-mono);color:var(--cyan);text-align:right}
 .vb-timeline li[data-danger],.vb-timeline li[data-danger] time {color:#ffa593}
+.sd .vb .vb-scenarios {width:min(440px,100% - var(--battle-edge)*2)}
+.vb-scenarios > p {padding:2px 8px 8px;color:var(--muted);font-size:13px}
+.vb-scenarios .vb-rows button {display:block;padding:10px 8px;white-space:normal}
+.sd .vb .vb-scenarios .vb-rows button > span {display:block;margin:0;font:450 13px/1.4 var(--font-sans);text-align:left}
+.vb-scenarios strong {font-size:15px;font-weight:600}
+.vb-scenarios button > span > span {display:block;margin:2px 0 5px;color:#c4d6e6;font:inherit;text-align:left}
+.vb-scenarios em {margin-left:6px;padding:1px 6px;border-radius:5px;font:550 11px var(--font-mono);background:#193247;color:#a9d8f0}
+.vb-scenarios em[data-level=Easy] {background:#123a33;color:#8df0c4}
+.vb-scenarios em[data-level=Hard] {background:#41242a;color:#ffb3a4}
+.sd .vb .vb-scenarios .vb-rows small {font:450 12px/1.45 var(--font-sans);text-transform:none;letter-spacing:0;color:#ffa593;text-align:left}
+.sd .vb .vb-scenarios .vb-rows small[data-side=ally] {color:var(--cyan)}
+.sd .vb .vb-scenarios .vb-rows small b {display:inline-block;min-width:62px;font-weight:550;color:var(--muted)}
 .sd .vb .vb-result {z-index:4;top:45%;left:50%;transform:translate(-50%,-50%);padding:22px;text-align:center;min-width:260px}
 .vb-result h2 {font-size:26px;margin:6px 0 16px}
 .vb-result div {justify-content:center;gap:7px}
@@ -201,7 +213,12 @@
 /* Beside the orders panel the desk has room for the names, not the icons. */
 @media (max-width:1700px) {
   .vb-command .vb-order svg {display:none}
-  .vb-bar .vb-damage span {display:none}
+  .vb-bar .vb-damage span,.vb-bar .vb-list svg {display:none}
+  .vb-objective i {width:28px}
+}
+/* The bar is at its narrowest here, and the scenarios keep only their icon. */
+@media (max-width:1400px) {
+  .vb-bar .vb-choose span {display:none}
 }
 @media (max-width:850px) {
   .vb-heat i {display:none}

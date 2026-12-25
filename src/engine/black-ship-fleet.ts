@@ -7,6 +7,9 @@
 // None of these ships is in `capitals`, so none ever shows on a live chart.
 import type { SizeRow } from './fleet-table';
 
+/** Her id in the table of universes. */
+export const blackShipUniverse = 'black-ship' as const;
+
 export type BlackShipFleet =
   'black' | 'astor' | 'navy' | 'cayston' | 'drazzan' | 'ykanti' | 'pirate' | 'wood-shaft' | 'civil' | 'others';
 export const blackShipFleets: Record<BlackShipFleet, string> = {

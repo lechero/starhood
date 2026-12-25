@@ -1,5 +1,5 @@
-import type { Vec3 } from '../../../lib/astro/kepler';
-import type { Size } from '../../../lib/fitting/hardpoints';
+import type { Vec3 } from '../../../../lib/astro/kepler';
+import type { Size } from '../../../../lib/fitting/hardpoints';
 import {
   ball,
   base,
@@ -25,7 +25,7 @@ import {
   tube,
   windows,
   type Pen,
-} from '../shapes';
+} from '../../shapes';
 
 // Beams. A laser is all eye. A particle gun is a stack of rings that ends in
 // a needle. The pulse beam is three long rails round a light.

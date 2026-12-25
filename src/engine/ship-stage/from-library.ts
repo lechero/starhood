@@ -1,7 +1,7 @@
 import { Box3, Vector3 } from 'three';
 import type { Vec3 } from '../../lib/astro/kepler';
 import { armamentText } from '../armament';
-import { alive } from '../black-ship/alive';
+import { alive } from '../alive';
 import { places, type Company } from '../black-ship/company';
 import type { Bay } from '../exforce/docking';
 import { finishMaterial, type Skin } from '../finish/finish';

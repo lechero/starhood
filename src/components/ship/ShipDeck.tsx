@@ -107,6 +107,7 @@ import {
   admiralRates,
   BattleContacts,
   createBattleControls,
+  ChooseScenario,
   NextRaid,
   TrackMenu,
   VesselBattlePanel,
@@ -4405,7 +4406,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         ) {
           changeSheet();
         }
-        if (encounter.drawer() && !event.target.closest('.vb-drawer,.vb-list,.vb-target,.vb-plot'))
+        if (encounter.drawer() && !event.target.closest('.vb-drawer,.vb-list,.vb-target,.vb-plot,.vb-choose,.vb-ahead'))
           encounter.open(undefined);
         if (
           panel() &&
@@ -4497,7 +4498,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           admiral={props.admiral}
           panning={panning()}
           chart={overhead()}
-          encounter={raidFight() || encounters[watch()?.zone ?? 'core'].title}
+          encounter={raidFight() || encounter.hud().exercise || encounters[watch()?.zone ?? 'core'].title}
           damage={
             encounter.remote()
               ? undefined
@@ -4551,7 +4552,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             <div class="ab-switches">
               {overlaySwitches()}
               {trackMenu()}
+            </div>
+            <div class="ab-raid">
               <NextRaid controls={encounter} />
+              <ChooseScenario controls={encounter} open={() => closeBattleTools(() => encounter.panel('scenarios'))} />
             </div>
             <div class="ab-extras">
               <button onClick={() => closeBattleTools(encounter.refocus)}>

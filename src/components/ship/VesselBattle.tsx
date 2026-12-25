@@ -2,7 +2,7 @@ import { fighterGroups } from '~/engine/fighter-command';
 import type { Craft } from '~/engine/aurora/sortie';
 import { orbitTrack } from '~/engine/orbit-track';
 import { OrbitPlot } from './OrbitPlot';
-import { For, Show, createSignal } from 'solid-js';
+import { For, Show, createSignal, onSettled } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { Wing } from '~/lib/flight/aurora/grid';
 import {
@@ -25,6 +25,7 @@ import { engagementId, type Intercept } from '~/lib/vessel/orders';
 import type { InterceptCommand } from '~/engine/fleet-intercepts';
 import type { OrbitField } from '~/engine/orbit-field';
 import type { Shell } from '~/engine/battle-weapons';
+import { castOf, exerciseById, exerciseOf, exercises, listShips, nameShips } from '~/engine/battle-scenarios';
 import { raidStarts, type RaidStart } from '~/engine/raid-start';
 import { passiveRange, silentRange } from '~/lib/flight/ranges';
 import type { TrackLayers, TrackSource } from '~/engine/battle-tracks';
@@ -46,6 +47,8 @@ export const orders = [
 ] as const;
 const shellsOf = ['Missiles', 'Slugs', 'Torpedoes', 'Drones'] as const;
 const salvos = [1, 2, 4, 8];
+// What Aurora has in her racks for a scenario: the load it is simulated with.
+const drillRounds = { Missiles: 12, Torpedoes: 6 };
 // A fight left to itself for longer than this is over one way or the other.
 const longestAway = 6 * 3600;
 export const battleDistance = (m: number) => (m >= 1000 ? km(m) : Math.round(m) + ' m');
@@ -147,6 +150,7 @@ function readings(game: VesselBattle, selection: number, salvo: number) {
     log: game.log.slice(-40),
     evading: crew.every((u) => u.jink),
     start: game.start,
+    exercise: exerciseOf(game.cast)?.name,
     elapsed: game.battleTime,
     shared: !!game.deck,
     operating: !!game.deck && game.operating,
@@ -301,7 +305,7 @@ export function createBattleControls(
   let salvoSize = 4;
   let heard: string | undefined;
   const [draft, setDraft] = createSignal<{ order: Instruction; rows: OrderQuote[]; blocked: string; said?: string }>();
-  const [drawer, open] = createSignal<'contacts' | 'target' | 'events'>();
+  const [drawer, open] = createSignal<'contacts' | 'target' | 'events' | 'scenarios'>();
   const [filter, setFilter] = createSignal('All');
   const [launch, setLaunch] = createSignal<number>();
   const [spectator, setSpectator] = createSignal<number>();
@@ -455,11 +459,41 @@ export function createBattleControls(
   }
   // Every raid is a different one, and comes in the way that was asked for.
   function engage(battle: VesselBattle) {
-    if (!battle.fighting && !battle.result) battle.scenario = cast?.();
-    battle.engage(opening(), 1 + Math.floor(Math.random() * 1e6));
+    if (!battle.fighting && !battle.result) {
+      // The story's own raid comes before any exercise somebody picked.
+      const told = cast?.();
+      const drill = !raiding(told) && castOf(exerciseById(picked)!);
+      battle.scenario = drill || told;
+      // A scenario is only played. She has full racks in it, whatever she has
+      // left aboard, and no round comes out of her own store.
+      if (drill) {
+        Object.assign(battle.ammo, drillRounds);
+        battle.onFire = undefined;
+      }
+    }
+    battle.engage(way, 1 + Math.floor(Math.random() * 1e6));
     heard = undefined;
   }
-  const [opening, setOpening] = createSignal<RaidStart>('Inbound');
+  const raiding = (told = cast?.()) => !!told?.tag?.startsWith('raid:');
+  // The signals are for the screen. A fight joined in the same breath as the
+  // choice would still read the old one from them.
+  let way: RaidStart = 'Inbound';
+  const [opening, showOpening] = createSignal<RaidStart>(way);
+  function setOpening(value: RaidStart) {
+    way = value;
+    showOpening(value);
+  }
+  let picked = 'standard';
+  const [exercise, showExercise] = createSignal(picked);
+  /** Start over with other ships, seen from their first contact. */
+  function choose(id: string) {
+    const next = exerciseById(id);
+    if (!next || raiding() || !clearDeck()) return;
+    picked = id;
+    showExercise(id);
+    setOpening(next.start);
+    again();
+  }
   function join(combat: boolean, escort?: string) {
     if (!game || (game.deck && !game.operating && (!game.result || !combat))) start(true);
     if (game?.deck) {
@@ -529,10 +563,14 @@ export function createBattleControls(
       try {
         const restored = new VesselBattle(wing(), orbit, true);
         restored.resume(entry.state);
-        restored.onFire = magazine?.spend;
+        if (!exerciseOf(restored.cast)) restored.onFire = magazine?.spend;
         // Her hull is still her own: hits go on landing on the grid.
         if (damage) restored.armor = damage.armor;
         game = restored;
+        // A restart brings the same ships again, and in the same way.
+        picked = exerciseOf(restored.cast)?.id ?? 'standard';
+        showExercise(picked);
+        setOpening(restored.start);
         brief();
         selected = game.get(entry.selected)?.id ?? game.flag.id;
         setSpeed(entry.speed);
@@ -661,9 +699,13 @@ export function createBattleControls(
     open(undefined);
     wake();
   }
+  const clearDeck = () =>
+    !game?.intercept &&
+    (!game?.deck?.active.length || globalThis.confirm('Restart the exercise and reset all deployed craft?'));
   function restart() {
-    if (game?.intercept) return;
-    if (game?.deck?.active.length && !globalThis.confirm('Restart the exercise and reset all deployed craft?')) return;
+    if (clearDeck()) again();
+  }
+  function again() {
     damage?.refit?.();
     start();
     if (game?.deck) engage(game);
@@ -679,7 +721,7 @@ export function createBattleControls(
     if (unit !== game?.flag) setLaunch(unit.id);
     publish();
   }
-  function panel(mode: 'contacts' | 'target' | 'events') {
+  function panel(mode: 'contacts' | 'target' | 'events' | 'scenarios') {
     setFilter('All');
     open(drawer() === mode ? undefined : mode);
   }
@@ -804,6 +846,10 @@ export function createBattleControls(
     },
     opening,
     setOpening,
+    exercise,
+    choose,
+    /** Why no other scenario can be picked now, if it cannot. */
+    noChoice: () => (raiding() ? 'A raid is on. The scenarios wait until it is over.' : ''),
     /** True once, when a saved fight was too old to go on with. */
     wasRetired() {
       const told = retired;
@@ -940,7 +986,7 @@ export function BattleContacts(props: {
       .map((c) => c.id);
 
   return (
-    <Show when={actions().drawer() && actions().drawer() !== 'events'}>
+    <Show when={actions().drawer() === 'contacts' || actions().drawer() === 'target'}>
       <aside class="vb-drawer" aria-label={actions().drawer() === 'target' ? 'Select target' : 'Battle contacts'}>
         <header>
           <strong>{actions().drawer() === 'target' ? 'Choose target' : 'Follow contact'}</strong>
@@ -1243,6 +1289,69 @@ export function NextRaid(props: { controls: Controls }) {
   );
 }
 
+/** Every exercise there is, with who comes and who helps. */
+function BattleScenarios(props: { controls: Controls }) {
+  const actions = () => props.controls;
+  const held = () => actions().noChoice();
+  let rows!: HTMLDivElement;
+  // The list opens at the scenario that is on.
+  onSettled(() => {
+    const row = rows.querySelector<HTMLElement>('[aria-pressed=true]');
+    if (row) rows.scrollTop = row.offsetTop - rows.offsetTop;
+  });
+  return (
+    <aside class="vb-drawer vb-scenarios" aria-label="Battle scenarios">
+      <header>
+        <strong>Scenarios</strong>
+        <button aria-label="Close scenarios" onClick={() => actions().open(undefined)}>
+          <Glyph name="close" />
+        </button>
+      </header>
+      <p>{held() || 'Pick one to start it. The clock waits for you.'}</p>
+      <div class="vb-rows" ref={rows}>
+        <For each={exercises}>
+          {(item) => (
+            <button
+              aria-pressed={actions().exercise() === item.id ? 'true' : 'false'}
+              disabled={!!held()}
+              onClick={() => actions().choose(item.id)}
+            >
+              <span>
+                <strong>{item.name}</strong> <em data-level={item.level}>{item.level}</em>
+                <span>{item.note}</span>
+                <small>
+                  <b>Against</b> {listShips(item.hostiles)}
+                </small>
+                <small data-side="ally">
+                  <b>With you</b> {['Vigil', nameShips(item.allies)].filter(Boolean).join(', ')}
+                  {item.pickets ? ', ' + 2 * item.pickets + ' pickets' : ''}
+                </small>
+              </span>
+            </button>
+          )}
+        </For>
+      </div>
+    </aside>
+  );
+}
+/** Opens the list of scenarios, and says which one is on. */
+export function ChooseScenario(props: { controls: Controls; open?: () => void }) {
+  return (
+    <Show when={!props.controls.remote() && props.controls.hud().shared}>
+      <button
+        class="vb-choose"
+        aria-label="Choose a scenario"
+        aria-expanded={props.controls.drawer() === 'scenarios' ? 'true' : 'false'}
+        title={'Scenario · ' + exerciseById(props.controls.exercise())!.name}
+        onClick={() => (props.open ? props.open() : props.controls.panel('scenarios'))}
+      >
+        <Glyph name="game" size={16} />
+        <span>Scenarios</span>
+      </button>
+    </Show>
+  );
+}
+
 export function VesselBattlePanel(props: {
   controls: ReturnType<typeof createBattleControls>;
   tactical: boolean;
@@ -1347,6 +1456,7 @@ export function VesselBattlePanel(props: {
           <span>Contacts</span> <b>{hud().contacts.length}</b>
         </button>
         <Show when={!props.compact}>
+          <ChooseScenario controls={actions()} />
           <NextRaid controls={actions()} />
         </Show>
         <Show when={!mission()}>
@@ -1623,10 +1733,15 @@ export function VesselBattlePanel(props: {
       <Show when={actions().drawer() === 'events'}>
         <BattleTimeline controls={props.controls} />
       </Show>
+      <Show when={actions().drawer() === 'scenarios'}>
+        <BattleScenarios controls={props.controls} />
+      </Show>
       <BattleContacts controls={props.controls} admiral={props.admiral} compact={props.compact} />
-      <Show when={hud().result}>
+      <Show when={hud().result && actions().drawer() !== 'scenarios'}>
         <section class="vb-result" role="status">
-          <small>Battle · {clock(hud().elapsed)}</small>
+          <small>
+            {hud().exercise ?? 'Battle'} · {clock(hud().elapsed)}
+          </small>
           <h2>{hud().result}</h2>
           <Show when={mission()}>
             {(link) => (
@@ -1646,6 +1761,7 @@ export function VesselBattlePanel(props: {
           <div>
             <Show when={!mission()}>
               <button onClick={() => actions().restart()}>Restart battle</button>
+              <ChooseScenario controls={actions()} />
             </Show>
             <button onClick={() => props.close()}>{exitLabel()}</button>
           </div>

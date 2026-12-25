@@ -172,3 +172,6 @@ export const hostileThrust = {
   // A raider is a courier's hull with guns on it, and flies like one.
   raider: 1.2,
 };
+// The Takaran warships report no figures to the flagship, so no page lists a
+// drive for them. In a fight they fly on these, by their size.
+export const guestThrust = { cruiser: 0.6, battleship: 0.45, avendahl: 0.35 };

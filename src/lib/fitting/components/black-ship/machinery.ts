@@ -1,0 +1,100 @@
+import { reactor, thrusters } from '../machinery';
+import { ours, stated, tonnes, wiki, type Component, type Size } from '../types';
+
+// Hotter cores, and somewhere to put the heat.
+const core = (
+  id: string,
+  name: string,
+  size: Size,
+  length: number,
+  supply: number,
+  heat: number,
+  text: string,
+  more: Pick<Component, 'basis'> & Partial<Pick<Component, 'from' | 'bound'>>,
+): Component => ({
+  ...reactor(id, name, size, length, supply, heat),
+  text,
+  universe: 'black-ship',
+  ...more,
+});
+const bank = (
+  id: string,
+  name: string,
+  size: Size,
+  length: number,
+  power: number,
+  holds: number,
+  rating: number,
+): Component => ({
+  id,
+  name,
+  family: 'cooling',
+  size,
+  mounts: ['internal'],
+  length,
+  mass: tonnes(length, 0.5),
+  power,
+  heat: 0,
+  crew: 0,
+  effect: { kind: 'store', holds },
+  rating,
+  text: 'Takes in heat that would give the ship away. When it is full, she has to leave or to glow.',
+  basis: wiki,
+  universe: 'black-ship',
+});
+export const blackMachinery: Component[] = [
+  core('cell-xs', 'Fighter power cell', 'XS', 3, 6, 1, 'Enough for two guns, a thin shield and a clever helper.', {
+    basis: ours,
+  }),
+  core('core-plasma-l', 'Plasma core', 'L', 80, 900, 150, 'Twice the power of a heavy reactor in one hot heart.', {
+    basis: ours,
+    from: 'drawing',
+  }),
+  core(
+    'core-plasma-xl',
+    'Tri-reactor plasma core',
+    'XL',
+    170,
+    3200,
+    460,
+    'Three hearts in one casing. It feeds two shields and a pulse beam at the same time.',
+    { basis: stated('ch 15, 5:27:53'), from: 'drawing' },
+  ),
+  core(
+    'core-antimatter-xl',
+    'Antimatter generator',
+    'XL',
+    220,
+    7000,
+    900,
+    'There is one of these, in the Duke’s flagship. Nobody else dares to run one.',
+    { basis: wiki, bound: true },
+  ),
+  bank('heat-bank-m', 'Heat bank', 'M', 24, 2, 200, 0.2),
+  bank('heat-bank-l', 'Large heat bank', 'L', 60, 8, 1500, 0.4),
+  {
+    ...thrusters('quiet-drive-l', 'Quiet drive', 'L', 70, 70, 30),
+    effect: { kind: 'thrust', gain: 0.05, plume: 0.5 },
+    text: 'Covers that hide the plume. Her drive is seen from half as far.',
+    basis: stated('ch 15, 5:29:30'),
+    universe: 'black-ship',
+    from: 'drawing',
+  },
+  {
+    ...thrusters('burner-xs', 'Afterburner', 'XS', 3, 1, 3),
+    mounts: ['internal'],
+    effect: { kind: 'burner', times: 3, seconds: 20 },
+    text: 'Three times the thrust for twenty seconds, once. It hurts.',
+    basis: stated('ch 6, 1:43:58'),
+    universe: 'black-ship',
+  },
+  {
+    ...thrusters('dampers-xs', 'Inertial dampers', 'XS', 2, 1, 0),
+    mounts: ['internal'],
+    effect: { kind: 'thrust', gain: 0.05 },
+    rating: 0.1,
+    text: 'Take the edge off a hard turn, so the pilot stays awake for the next one.',
+    basis: wiki,
+    universe: 'black-ship',
+  },
+];

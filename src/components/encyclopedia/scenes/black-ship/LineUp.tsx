@@ -3,8 +3,8 @@ import { outline as aurora, stationX, units } from '~/engine/aurora/canon';
 import { blackShipSize, blackShipStations } from '~/engine/black-ship-fleet';
 import { builtHulls, hulls } from '~/engine/black-ship/hulls';
 import { covered, type Reading } from '~/lib/encyclopedia/universes';
-import { shapeOf } from './from-above';
-import { ShipRows, type Row } from './ShipRows';
+import { shapeOf } from '../from-above';
+import { ShipRows, type Row } from '../ShipRows';
 
 const box = (wide: number) => ({ path: `M0 ${-wide / 2}H1000V${wide / 2}H0Z`, wide });
 const person: Row = { id: '', plain: true, name: 'A person', note: 'To compare', metres: 1.8, ...box(300) };

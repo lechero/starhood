@@ -36,7 +36,16 @@ import { metresPerUnit } from './aurora/profile';
 import { capitals, fighters, modelMetres, wingName, type Capital, type Hull } from './capitals';
 import type { InterceptCommand } from './fleet-intercepts';
 import { deploymentId, type InterceptOutcome } from '../lib/vessel/orders';
-import { FIGHTER_RANGE, PD_RANGE, flagshipDrive, hullDrives, SORTIE_RANGE, type Drive } from '../lib/flight/ranges';
+import {
+  FIGHTER_RANGE,
+  flagshipDrive,
+  guestThrust,
+  hostileThrust,
+  hullDrives,
+  PD_RANGE,
+  SORTIE_RANGE,
+  type Drive,
+} from '../lib/flight/ranges';
 
 // An engagement in orbit. Contacts keep metres, m/s and seconds in a freely
 // falling frame, under the gravity of the whole system, so that a hull and a
@@ -60,12 +69,19 @@ const jinkEvery = 40 / battleStep;
 const jinkFor = 10 / battleStep;
 // A fight is over when the last raider is this far off and still going.
 const away = 120_000_000;
+// It is over too when she has given up without the fuel to leave, and nobody
+// has fired for this many seconds. She would circle the world for ever.
+const calmAfter = 6 * 3600;
 
 export interface Rack {
   ammo: Record<Order, number>;
   ready: Record<Order, number>;
   /** Whether she has fired yet, and so given herself away. */
   fired?: boolean;
+  /** Missiles she sends off together, if her cells set it and not her crew. */
+  salvo?: number;
+  /** Rail batteries that bear, for a ship with more than one. */
+  guns?: number;
 }
 const rack = (Missiles = 12, Torpedoes = 6, Slugs = 30, Drones = 4): Rack => ({
   ammo: { Missiles, Torpedoes, Slugs, Drones, Wing: 0, Evade: 1 },
@@ -163,6 +179,21 @@ export interface FlagArmor {
 type Motion = Pick<Unit, 'position' | 'previous' | 'velocity' | 'deltaV' | 'load' | 'age' | 'acceleration'> & {
   unit: Unit;
 };
+/** A capital somebody brings to a fight. Without a load of her own she has
+ * what any raider or escort has. */
+export interface BattleShip {
+  name: string;
+  hull: string;
+  hp: number;
+  /** Missiles, torpedoes, slugs and drones aboard. */
+  rounds?: readonly [Missiles: number, Torpedoes: number, Slugs: number, Drones: number];
+  salvo?: number;
+  guns?: number;
+  /** Fighters she launches once there is something in reach of them. */
+  fighters?: number;
+  /** How a hostile crew fights, if not the way of its navy. */
+  crew?: Habit;
+}
 // Who is in a fight besides the flagship and her escort, when somebody other
 // than the exercise says: the capitals that come in place of the two
 // raiders, ships of her own task force, and picket fighters already on
@@ -170,8 +201,8 @@ type Motion = Pick<Unit, 'position' | 'previous' | 'velocity' | 'deltaV' | 'load
 export interface BattleScenario {
   // Which fight this is, kept with the battle through a save.
   tag?: string;
-  hostiles?: readonly { name: string; hull: string; hp: number }[];
-  allies?: readonly { name: string; hull: string; hp: number }[];
+  hostiles?: readonly BattleShip[];
+  allies?: readonly BattleShip[];
   pickets?: number;
   message?: string;
 }
@@ -246,6 +277,13 @@ const lengths = {
 // own fights on a frigate's tank.
 export const shipDrive = (model: string): Drive =>
   model === 'aurora' ? flagshipDrive : ((hullDrives as Record<string, Drive>)[model] ?? hullDrives.vigil);
+// Sustained thrust of a warship's class. A hull nobody has a figure for flies
+// like a frigate.
+const classThrust: Record<string, number | undefined> = {
+  ...hostileThrust,
+  ...guestThrust,
+  ...Object.fromEntries(Object.entries(hullDrives).map(([hull, { g }]) => [hull, g])),
+};
 const scaled = (v: Vec3, n: number): Vec3 => [v[0] * n, v[1] * n, v[2] * n];
 const fraction = (n: number) => n - Math.floor(n);
 // Whether a ship's battery can still feed her point defense.
@@ -272,7 +310,7 @@ export function fly(unit: Unit, desired: Vec3, limitG: number) {
 
 // The exercise's two raiders. A raid flies in company: where each capital
 // keeps from the first, in km.
-const exerciseRaiders = [
+export const exerciseRaiders: readonly BattleShip[] = [
   { name: 'Rook', hull: 'wayfarer', hp: 80 },
   { name: 'Talon', hull: 'vigil', hp: 70 },
 ];
@@ -280,12 +318,21 @@ const raiderSlots: Vec3[] = [
   [0, 0, 0],
   [260, -620, 140],
   [-310, 540, -180],
+  [560, 420, 90],
+  [-620, -380, -120],
+  [120, 1010, 210],
 ];
 const closeSlots: Vec3[] = [
   [0, 0, 0],
   [120, -260, 90],
   [-150, 240, -80],
+  [230, 190, 40],
+  [-260, -170, -60],
+  [50, 430, 100],
 ];
+// What a hostile hull launches: the Jung fly their own, everybody else Vipers.
+const jungFighter = fighters.find((craft) => craft.hull === 'jung')!;
+const fightersOf = (parent: Unit) => (parent.model.startsWith('jung') ? jungFighter.name : 'Viper');
 // Where the pickets fly beside her, in metres.
 const picketSlots: Vec3[] = [
   [-5200, 2500, 260],
@@ -362,6 +409,8 @@ export class VesselBattle {
   private sequence = 0;
   private ticks = 0;
   private carry = 0;
+  // When somebody last fired or was hit.
+  private lastShot = 0;
   // Something happened that a clock running ahead should stop for.
   private alarm = false;
 
@@ -456,6 +505,15 @@ export class VesselBattle {
     unit.previous = [...unit.position];
     unit.trail = [[...unit.position]];
   }
+  // What a scenario says she carries.
+  private supply(unit: Unit, { rounds, salvo, guns }: BattleShip) {
+    if (rounds) unit.rack = { ...rack(...rounds), salvo, guns };
+  }
+  // Seconds before a ship has the next round up. More rail batteries take
+  // turns, and a damaged one is slower.
+  private cycle(shell: Shell, unit: Unit) {
+    return arms[shell].reload / ((unit.battery ?? 1) * (shell === 'Slugs' ? (unit.rack?.guns ?? 1) : 1));
+  }
   private arm(unit: Unit, habit: Habit) {
     unit.mind = mindOf(habit, this.time + unit.id * 0.7);
     unit.posture = habit === 'fleet' ? 'link' : habit === 'pirate' ? 'silent' : 'link';
@@ -506,6 +564,7 @@ export class VesselBattle {
     this.commit();
     this.fighting = true;
     this.started = this.time;
+    this.lastShot = this.time;
     this.start = start;
     this.seed = seed;
     const cast = this.scenario;
@@ -517,6 +576,7 @@ export class VesselBattle {
       const at = add(this.flag.position, posts[i + 1]);
       const ally = this.create(ship.name, hullOf(ship.hull), 'Ship', true, at, [...this.flag.velocity], ship.hp);
       ally.post = i + 1;
+      this.supply(ally, ship);
       this.arm(ally, 'fleet');
     });
     picketSlots.slice(0, 2 * Math.max(0, cast?.pickets ?? 0)).forEach((slot, i) => {
@@ -528,16 +588,21 @@ export class VesselBattle {
     const ship = space.state(this.flag, origin);
     const habitOf = (hull: string): Habit =>
       !this.deck ? 'exercise' : hull.startsWith('jung') ? 'jung' : 'pirate';
-    const raiders = (cast?.hostiles?.length ? cast.hostiles : exerciseRaiders).slice(0, raiderSlots.length);
-    const lead = raidState(space, ship, start, seed, habitOf(raiders[0].hull));
+    const raiders: readonly BattleShip[] = (cast?.hostiles?.length ? cast.hostiles : exerciseRaiders).slice(
+      0,
+      raiderSlots.length,
+    );
+    const lead = raidState(space, ship, start, seed, raiders[0].crew ?? habitOf(raiders[0].hull));
     const near = start === 'Close pass';
-    raiders.forEach(({ name, hull, hp }, i) => {
+    raiders.forEach((ship, i) => {
+      const { name, hull, hp } = ship;
       const raider = this.create(name, hullOf(hull), 'Ship', false, [0, 0, 0], [0, 0, 0], hp);
       const slot = (near ? closeSlots : raiderSlots)[i];
       space.place(raider, origin, { position: add(lead.position, slot), velocity: lead.velocity });
       this.settleIn(raider);
-      this.arm(raider, habitOf(hull));
-      raider.docked = this.deck ? this.escortFlight : 1;
+      this.supply(raider, ship);
+      this.arm(raider, ship.crew ?? habitOf(hull));
+      raider.docked = ship.fighters ?? (this.deck ? this.escortFlight : 1);
     });
     if (!this.deck) {
       this.fighter(true, 1, add(this.flag.position, [230, 670, 155]));
@@ -671,6 +736,7 @@ export class VesselBattle {
     this.fighting = true;
     this.sequence = s.sequence;
     this.ticks = s.ticks;
+    this.lastShot = this.time;
     this.carry = s.carry;
     this.serial = s.serial;
     this.nextTube = s.nextTube;
@@ -985,6 +1051,8 @@ export class VesselBattle {
       nextFire: 0,
       deltaV: kind === 'Ship' ? shipDrive(hull).deltaV * 1000 : craftDrive.eagles.deltaV,
     };
+    const thrust = kind === 'Ship' && hull !== 'aurora' ? classThrust[hull] : undefined;
+    if (thrust) unit.driveG = thrust;
     if (model === 'vigil' && friendly && this.orbit) {
       this.orbit.restoreEscort(unit, this.origin);
       // A detached escort should not spend its reserve trying to rejoin a
@@ -995,8 +1063,9 @@ export class VesselBattle {
     return unit;
   }
   private fighter(friendly: boolean, index: number, position: Vec3, parent = this.flag) {
-    const model = friendly ? this.wing : 'takaran';
-    const name = (friendly ? wingName[model] : 'Viper') + ' ' + index;
+    const jung = !friendly && parent.model.startsWith('jung');
+    const model = friendly ? this.wing : jung ? jungFighter : 'takaran';
+    const name = (friendly ? wingName[this.wing] : fightersOf(parent)) + ' ' + index;
     const unit = this.create(name, model, 'Fighter', friendly, position, [...parent.velocity], 24);
     if (friendly) unit.wingNumber = index;
     return unit;
@@ -1145,16 +1214,16 @@ export class VesselBattle {
 
   // Seconds a round drifts until the last of its salvo is out.
   private hold(shell: Shell, after: number, unit: Unit) {
-    return arms[shell].waits ? (after * arms[shell].reload) / (unit.battery ?? 1) : 0;
+    return arms[shell].waits ? after * this.cycle(shell, unit) : 0;
   }
   private fire(shell: Shell, target: Unit | undefined, unit: Unit, hold = 0) {
     if (this.result || !target || this.blocked(unit, target, shell)) return;
     const { ammo, ready } = unit.rack ?? this;
     ammo[shell]--;
-    // A damaged battery takes longer to bring the next round up.
-    ready[shell] = this.time + arms[shell].reload / (unit.battery ?? 1);
+    ready[shell] = this.time + this.cycle(shell, unit);
     if (unit === this.flag && (shell === 'Missiles' || shell === 'Torpedoes')) this.onFire?.(shell);
     const shot = this.launch(unit, target, shell);
+    this.lastShot = this.time;
     shot.ignition += hold;
     if (shot.due) shot.due += hold;
     this.note('launch', unit, unit.name + ' fires ' + shot.name + ' → ' + target.name);
@@ -1195,11 +1264,11 @@ export class VesselBattle {
   }
   /** Fire now, and the rest as fast as the cells let them go. */
   salvo(unit: Unit, target: Unit, shell: Shell, count: number) {
-    const { reload } = arms[shell];
+    const cycle = this.cycle(shell, unit);
     const led = this.commands.tasks.get(unit.id)?.kind === 'Attack';
     for (let i = 1; i < count; i++)
       this.queue.push({
-        at: this.time + (i * reload) / (unit.battery ?? 1),
+        at: this.time + i * cycle,
         by: unit.id,
         target: target.id,
         shell,
@@ -1215,7 +1284,7 @@ export class VesselBattle {
     const names = this.units.filter((u) => !u.friendly && u.kind === 'Fighter').length;
     for (let i = 0; i < unit.docked!; i++)
       this.fighter(false, names + i + 1, add(unit.position, [-900 - 200 * i, 700 * (i % 2 ? 1 : -1), 180]), unit);
-    this.note('launch', unit, unit.name + ' launches ' + unit.docked + ' Vipers');
+    this.note('launch', unit, unit.name + ' launches ' + unit.docked + ' ' + fightersOf(unit) + 's');
     unit.docked = 0;
   }
   private batteries() {
@@ -1346,6 +1415,7 @@ export class VesselBattle {
 
   private hit(target: Unit, damage: number, source: Unit, miss = 0) {
     if (!target.hp) return;
+    this.lastShot = this.time;
     const weapon: Weapon =
       source.kind === 'Missile' || source.kind === 'Drone' ? 'Missile' : source.kind === 'Torpedo' ? 'Torpedo' : 'Guns';
     // A round has flown on through by the end of the tick it hits in. It
@@ -1537,7 +1607,12 @@ export class VesselBattle {
     if (this.units.some((u) => isRound(u))) return false;
     const ours = this.units.filter((u) => u.friendly && u.kind === 'Ship');
     const quit = this.battleTime > 86_400;
+    // A captain who is on the way to finish her still has a fight to win.
+    const calm =
+      this.time - this.lastShot > calmAfter &&
+      !ours.some((u) => u.course || this.commands.tasks.get(u.id)?.kind === 'Attack');
     return ships.every((foe) => {
+      if (calm && foe.mind?.stance === 'Break off') return true;
       let range = Infinity;
       let opening = true;
       for (const ship of ours) {

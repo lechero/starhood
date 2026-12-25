@@ -1,7 +1,9 @@
+import type { Introduction } from '~/data/encyclopedia/introduction';
 import type { Fact } from '~/data/encyclopedia/page';
 import { battles } from '~/data/black-ship/battles';
 import { emblems } from '~/data/black-ship/emblems';
 import { guides } from '~/data/black-ship/guides';
+import { introduction } from '~/data/black-ship/introduction';
 import { sides } from '~/data/black-ship/org';
 import { places } from '~/data/black-ship/places';
 import { shipTexts } from '~/data/black-ship/ships';
@@ -25,7 +27,7 @@ import { storyShip } from './encyclopedia-web-story';
 // The pages of The Black Ship, Book one, a story by u/EkhidnaWritez: her
 // peoples, powers, battles, places and every ship we have built. The ships are
 // guests. None of them is in the game's own list, so none ever flies on a
-// live chart. The universe waits for the author's yes in lib/encyclopedia/universes.
+// live chart. The universe waits for the author's yes in data/black-ship/universe.ts.
 const universe = 'black-ship' as const,
   story = 'The Black Ship';
 
@@ -100,3 +102,8 @@ export const blackShipEntries: Entry[] = [
   ...places.map((p) => topicPage(placePage(p.id), 'Worlds', p, { scene: 'place', topic: p.id })),
   ...guides.map((g) => topicPage(g.id, 'Overviews', g, g.scene ? { scene: g.scene, topic: g.id } : { text: true })),
 ];
+
+/** Her row in the table of encyclopedia-introduction.ts. */
+export const blackShipIntroduction: Record<typeof universe, [text: Introduction, source: Picture]> = {
+  [universe]: [introduction, { hull: 'tbs-noir-navio' }],
+};

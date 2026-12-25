@@ -1,5 +1,5 @@
-import type { Vec3 } from '../../../lib/astro/kepler';
-import type { Size } from '../../../lib/fitting/hardpoints';
+import type { Vec3 } from '../../../../lib/astro/kepler';
+import type { Size } from '../../../../lib/fitting/hardpoints';
 import {
   base,
   block,
@@ -20,7 +20,7 @@ import {
   steel,
   tube,
   type Pen,
-} from '../shapes';
+} from '../../shapes';
 
 // The kinetic guns of The Black Ship. A coil gun is a slim barrel in open
 // rings, the point defense a pair of short barrels, and a mass driver a square
