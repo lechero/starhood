@@ -1,12 +1,13 @@
-import { Vector3, type BufferGeometry } from 'three';
+import { Quaternion, Vector3, type BufferGeometry } from 'three';
 import { partById } from '../../lib/fitting/components';
 import { faults, frameOf } from '../../lib/fitting/hardpoints';
 import { barrels, drawn, seat, unitsPerMetre } from '../fitting/mount';
 import { partModel } from '../fitting/parts';
 import { sizeOfHull, type NewSpeciesHull } from '../new-species-fleet';
 import { rayTree } from '../ray-tree';
+import { shipOrbit } from '../ship-transit';
 import { slice } from '../station-slice';
-import type { HullSpec } from './spec';
+import { orbitOf, type HullSpec } from './spec';
 
 // The checks every hull passes, for the views script and for the tests: her
 // size against the ladder, her mounts on her plating, her muzzles clear and
@@ -50,6 +51,8 @@ export function survey(hull: NewSpeciesHull, mesh: BufferGeometry, spec: HullSpe
       problems.push(`${point.id}: ${Math.abs(off).toFixed(2)} units ${off > 0 ? 'above' : 'below'} the plating.`);
   }
   for (const { point, part, at, facing } of barrels(frame, standard)) {
+    // A turret that is part of the hull was shaped with her.
+    if (point.builtIn && point.mount === 'turret') continue;
     const muzzle = new Vector3(...at),
       ahead = new Vector3(...facing);
     if (hit(muzzle.clone().addScaledVector(ahead, 0.02), ahead) !== undefined)
@@ -87,6 +90,14 @@ export function survey(hull: NewSpeciesHull, mesh: BufferGeometry, spec: HullSpe
     const from = new Vector3(-240, y, z);
     if (hit(from, new Vector3(1, 0, 0)) === undefined) problems.push(`No hull ahead of the drive at y ${y}, z ${z}.`);
     if (x < -201) problems.push(`The drive at y ${y}, z ${z} is behind the hull.`);
+  }
+  for (const { label, pose } of spec.views) {
+    // From where the page puts the camera, nothing of hers may stand before
+    // what the view is named after. A little may, where it lies in a recess.
+    const [x, y, z, azimuth, polar, distance] = orbitOf(pose);
+    const back = new Vector3(0, 0, 1).applyQuaternion(shipOrbit(azimuth, polar, new Quaternion()));
+    const far = hit(new Vector3(x, y, z).addScaledVector(back, distance), back.negate(), distance * 0.65);
+    if (far !== undefined) problems.push(`"${label}": the hull hides it.`);
   }
   const { position, normal, glow } = mesh.attributes;
   for (const [name, { array }] of Object.entries({ position, normal, glow }))

@@ -23,7 +23,14 @@ export const shell = 0x7d8894,
 
 /** Near: a part seen up close. Far: a hint of one, for the largest hulls. */
 export type Detail = 'near' | 'far';
-export type Pen = { b: HullBuilder; detail: Detail; near: boolean; steps: number };
+export type Pen = {
+  b: HullBuilder;
+  detail: Detail;
+  near: boolean;
+  steps: number;
+  /** Barrels that turn go here instead, once and round their own axis, with the places they stand. */
+  rotor?: { b: HullBuilder; at: Vec3[] };
+};
 export type Span = [from: number, to: number];
 
 /** So many places, evenly from the first to the last. */

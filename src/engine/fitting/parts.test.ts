@@ -84,6 +84,14 @@ describe('part models', () => {
         }
   });
 
+  it('fires from the same places whichever model is shown', () => {
+    for (const { part, mount } of models) {
+      const [near, far] = (['near', 'far'] as const).map((detail) => partModel(part, mount, detail));
+      expect(far.muzzles, part.id).toEqual(near.muzzles);
+      expect(far.hatches, part.id).toEqual(near.hatches);
+    }
+  });
+
   it('gives muzzles to guns, launchers and defenses alone', () => {
     // A trap opens when its ship dies and a drone bay lets its drones out, so neither has one.
     const silent = ['trap-rack', 'drone-bay'];

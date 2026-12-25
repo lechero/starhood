@@ -19,6 +19,10 @@ import { outpostView } from './outposts/view';
 import { disposeModel } from './outposts/parts';
 import { cycle } from './outposts/catalog';
 import type { Entry, Specimen } from './encyclopedia';
+import { partById } from '../lib/fitting/components';
+import { partModel } from './fitting/parts';
+import { libraryHull } from './library-hulls';
+import { libraryView } from './library-view';
 import type { InteriorFrame } from './aurora/interior/view';
 import type { Body } from '../lib/astro/types';
 import { displayDesign, registry, type Class } from '../lib/flight/registry';
@@ -36,6 +40,8 @@ export type Inspection = {
   approach: number;
   track: boolean;
   test: FieldTest;
+  /** From 0, asleep, to 1. Only for a ship that sleeps. */
+  awake: number;
 };
 
 function specimen(model: Specimen) {
@@ -86,9 +92,18 @@ function vessel(hull: Class) {
   return { root, dispose: () => disposeModel(root) };
 }
 
+// A part of the catalog, alone and turning. Its model is shared, so it is copied.
+function component(id: string) {
+  const skin = auroraMaterial(),
+    root = new Group();
+  root.add(new Mesh(partModel(partById(id)!).geometry.clone(), skin));
+  centre(root);
+  return { root, dispose: () => disposeModel(root) };
+}
+
 function objectView(
   canvas: HTMLCanvasElement,
-  source: { body: Body } | { model: Specimen } | { vessel: Class },
+  source: { body: Body } | { model: Specimen } | { vessel: Class } | { part: string },
   read: () => Inspection,
   wake: () => void,
 ) {
@@ -104,7 +119,14 @@ function objectView(
   scene.add(sky.group);
   const world = 'body' in source && source.body.kind !== 'star' ? planet(source.body, wake) : undefined;
   const star = 'body' in source && !world ? makeSun(wake) : undefined;
-  const craft = 'model' in source ? specimen(source.model) : 'vessel' in source ? vessel(source.vessel) : undefined;
+  const craft =
+    'model' in source
+      ? specimen(source.model)
+      : 'vessel' in source
+        ? vessel(source.vessel)
+        : 'part' in source
+          ? component(source.part)
+          : undefined;
   if (craft) scene.add(craft.root);
   if (world) scene.add(world.pole);
   if (star) scene.add(star.sun);
@@ -161,6 +183,8 @@ export function encyclopediaView(
   canvas: HTMLCanvasElement,
   read: () => Inspection,
   shots: (names: string[]) => void,
+  /** How long the salvo of a ship runs, for a ship that is only in the encyclopedia. */
+  span: (seconds: number) => void,
   wake: () => void,
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -189,6 +213,7 @@ export function encyclopediaView(
         renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
       if (entry !== current) {
         active?.dispose();
+        active = undefined;
         current = entry;
         time = 0;
         if ('port' in source || 'capital' in source) {
@@ -196,10 +221,15 @@ export function encyclopediaView(
           active = stationView(canvas, () => ({ ...read(), port, status, shift: 'Yard', shiftTime: time }), wake);
         } else if ('site' in source) {
           active = outpostView(canvas, () => ({ site: source.site, shot: read().shot, time, status }), shots, wake);
-        } else active = objectView(canvas, source, read, wake);
+        } else if ('hull' in source) active = libraryView(canvas, libraryHull(source.hull)!, read, span, wake);
+        else if ('body' in source || 'model' in source || 'vessel' in source || 'part' in source)
+          active = objectView(canvas, source, read, wake);
+        // A page with a drawing has nothing to turn.
+        else active = undefined;
       }
+      if (!active) return false;
       if (!reduced.matches) time = (time + dt) % cycle;
-      return active!.render(renderer, dt, reduced.matches) || ('site' in source && !reduced.matches);
+      return active.render(renderer, dt, reduced.matches) || ('site' in source && !reduced.matches);
     },
     reset: () => active?.reset(),
     zoom: (scale: number) => active?.zoom(scale),

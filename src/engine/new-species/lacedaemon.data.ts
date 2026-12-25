@@ -36,7 +36,7 @@ export const spec: HullSpec = {
       name: 'Spinal cannon',
       size: 'XL',
       mount: 'fixed',
-      at: [147.5, 0, -1],
+      at: [150, 0, -1],
       part: 'mac-spinal',
       builtIn: true,
     },

@@ -26,6 +26,7 @@ import { spec as omniDestroyer } from './omni-destroyer.data';
 import { spec as omniDisruptor } from './omni-disruptor.data';
 import { spec as omniFrigate } from './omni-frigate.data';
 import { spec as omniTransport } from './omni-transport.data';
+import { spec as prime } from './prime.data';
 import { spec as republicDestroyer } from './republic-destroyer.data';
 import { spec as scout } from './scout.data';
 import type { HullSpec } from './spec';
@@ -65,6 +66,7 @@ export const hulls: Partial<Record<NewSpeciesHull, Built>> = {
   'tns-omni-destroyer': { spec: omniDestroyer, load: () => import('./omni-destroyer') },
   'tns-omni-frigate': { spec: omniFrigate, load: () => import('./omni-frigate') },
   'tns-omni-transport': { spec: omniTransport, load: () => import('./omni-transport') },
+  'tns-prime': { spec: prime, load: () => import('./prime') },
   'tns-gont-cruiser': { spec: gontCruiser, load: () => import('./gont-cruiser') },
   'tns-hss-aurora': { spec: hssAurora, load: () => import('./hss-aurora') },
 };

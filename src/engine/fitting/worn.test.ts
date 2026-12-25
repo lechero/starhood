@@ -13,7 +13,7 @@ it('draws only what a yard has added, and only when that changes', () => {
   worn.dress(undefined);
   expect(worn.root.children).toHaveLength(0);
   worn.dress(gun);
-  expect(names(worn.root)).toEqual(['Chain gun']);
+  expect(names(worn.root)).toEqual(['Chain gun', 'Chain gun, barrels']);
   const [before] = worn.root.children;
   worn.dress(gun);
   expect(worn.root.children[0]).toBe(before);

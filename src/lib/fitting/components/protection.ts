@@ -27,7 +27,7 @@ const shield = (
   effect: { kind: 'shield', strength, covers, climb, reboot: 60 },
   rating,
   text,
-  basis: stated('ch 7, 1:06:42; ch 22, 4:15:01'),
+  basis: stated('ch 7, 1:06:58; ch 22, 4:15:01'),
   universe: 'new-species',
 });
 export const protection: Component[] = [
@@ -107,7 +107,7 @@ export const protection: Component[] = [
     effect: { kind: 'armor', cut: 0.2 },
     rating: 1.2,
     text: 'Stops a fifth of what gets through the shield. The ship turns more slowly for it.',
-    basis: stated('ch 21, 4:03:45'),
+    basis: stated('ch 21, 4:03:37'),
     universe: 'new-species',
   },
   {

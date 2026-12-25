@@ -17,7 +17,7 @@ export const electronics: Component[] = [
     effect: { kind: 'disruptor', reach: 'disruptor' },
     rating: 0.5,
     text: 'No ship can jump in or out within its reach, friend or foe. Everyone can see where it is.',
-    basis: stated('ch 6, 55:06; ch 32, 6:53:30'),
+    basis: stated('ch 6, 54:58; ch 32, 6:53:30'),
     universe: 'new-species',
   },
   {
@@ -85,7 +85,7 @@ export const electronics: Component[] = [
     effect: { kind: 'sensor', gain: 0.6 },
     rating: 0.8,
     text: 'Every kind of scanner at once. A ship can hide from some of them and never from all.',
-    basis: stated('ch 16, 2:33:42; ch 22, 4:07:02'),
+    basis: stated('ch 16, 2:33:42; ch 22, 4:06:54'),
     universe: 'new-species',
   },
   {
@@ -102,7 +102,7 @@ export const electronics: Component[] = [
     effect: { kind: 'link' },
     rating: 0.3,
     text: 'Joins the sensors of a whole fleet on one map, with the lines of friendly fire.',
-    basis: stated('ch 27, 5:30:28'),
+    basis: stated('ch 27, 5:30:19'),
     universe: 'new-species',
   },
   {
@@ -170,7 +170,7 @@ export const electronics: Component[] = [
     effect: { kind: 'mind', aim: 0.1, defense: 0.1, repair: 0.25 },
     rating: 0.4,
     text: 'Helps with aim, defense or repair, one at a time. At full speed it runs hot.',
-    basis: stated('ch 22, 4:14:04'),
+    basis: stated('ch 22, 4:13:55'),
     universe: 'new-species',
   },
 ];

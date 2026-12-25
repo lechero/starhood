@@ -281,7 +281,7 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
       // Seen whole, she needs room for the range ahead of her. Up close the player
       // is looking at one gun, and the camera stays there.
       if (input.distance > 0.6) {
-        target.copy(home).add(new Vector3(90, 0, 0));
+        target.copy(guns.middle);
         input.zoomTo(1.5);
       }
       wake();
@@ -312,6 +312,7 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
       sky.group.position.copy(camera.position);
       time += dt;
       if (guns) {
+        if (!reduced.matches) parts?.turn(fired, guns.starts);
         if (guns.update(fired, (1.4 * Math.tan((camera.fov * Math.PI) / 360)) / h)) fired += dt;
         else cease();
       }

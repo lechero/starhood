@@ -10,28 +10,66 @@ import type { Port } from './ship-ports';
 import { workboats } from './mining-shift';
 import { sites, type Site } from './outposts/catalog';
 import { classes, isWarship, registry, type Class } from '../lib/flight/registry';
+import {
+  covered,
+  kinds,
+  lateDiscovery,
+  linkIndex,
+  universes,
+  type Fact,
+  type Kind,
+  type Link,
+  type Reading,
+  type Section,
+  type Universe,
+} from '../lib/encyclopedia/page';
+import type { NewSpeciesHull } from './new-species-fleet';
+import type { Faction, SpeciesId } from '../data/new-species/text';
+import { newSpeciesPages } from '../data/new-species';
+import { classEntry, partPages } from './part-pages';
+import { components } from '../lib/fitting/components';
 
-export const categories = ['Ships', 'Small craft', 'Ordnance', 'Stations', 'Outposts', 'Worlds'] as const;
-export type Category = (typeof categories)[number];
 export type Specimen = 'aurora' | 'petrel' | keyof typeof workboats | Round;
-type Source =
-  { capital: Capital } | { port: Port } | { site: Site } | { body: Body } | { model: Specimen } | { vessel: Class };
+/** The picture of a page: a 3D model, a drawing, or none. */
+export type Source =
+  | { capital: Capital }
+  | { port: Port }
+  | { site: Site }
+  | { body: Body }
+  | { model: Specimen }
+  | { vessel: Class }
+  /** A ship that is in the encyclopedia and not in the game. */
+  | { hull: NewSpeciesHull }
+  /** A part of the catalog. */
+  | { part: string }
+  /** A flat drawing: the figure of a species, or the emblem and fleet of a faction. */
+  | { figure: SpeciesId }
+  | { fleet: Faction }
+  | { text: true };
 export type Entry = {
   id: string;
   name: string;
-  category: Category;
+  kind: Kind;
+  universe: Universe;
   type: string;
   origin: string;
+  /** What a reader learns in one breath. Longer text goes into sections. */
   description: string;
   color: string;
   size?: string;
   sizeLabel?: string;
   aliases?: string;
+  facts?: readonly Fact[];
+  sections?: readonly Section[];
+  /** Each link is written on one of its two pages. */
+  links?: readonly Link[];
+  /** The book this whole page gives away. */
+  spoils?: number;
+  /** Her name alone would give it away, so lists do not show it. */
+  secret?: true;
   source: Source;
 };
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
-// A class shares its name with other entries, so its link says what it is.
-export const classEntry = (hull: Class) => 'class-' + hull.toLowerCase().replace(/ /g, '-');
 const metres = (m: number) => m.toLocaleString('en-US') + ' m';
 const worldName = (id: string) => livingSol.bodies.find((b) => b.id === id)?.name ?? id;
 
@@ -41,7 +79,8 @@ export const encyclopedia: Entry[] = [
     name: 'UES Aurora',
     type: 'Explorer · CV-01',
     origin: 'EDF',
-    category: 'Ships',
+    kind: 'ship',
+    universe: 'frontiers',
     color: '#83e8ff',
     description:
       'Aurora carries two closed fighter bays, a shuttle apron in her waist and six torpedo tubes. Her 1,477 m hull is the reference for fleet scale comparisons.',
@@ -52,7 +91,9 @@ export const encyclopedia: Entry[] = [
   ...[...capitals, ...craft].map((c): Entry => ({
     id: c.hull,
     name: c.name,
-    category: isCraft(c.hull) ? 'Small craft' : 'Ships',
+    kind: isCraft(c.hull) ? 'craft' : 'ship',
+    // Two frigates of the Earth fleet are our own. The rest come from the books.
+    universe: c.hull === 'vigil' || c.hull === 'wayfarer' ? 'starhood' : 'frontiers',
     type: c.kind,
     origin: c.faction,
     description: c.role,
@@ -76,7 +117,8 @@ export const encyclopedia: Entry[] = [
     return {
       id: classEntry(hull),
       name: hull,
-      category: 'Ships',
+      kind: 'ship',
+      universe: 'starhood',
       type: spec.role + ' · ' + spec.code,
       origin: spec.operator,
       description: spec.description,
@@ -88,7 +130,8 @@ export const encyclopedia: Entry[] = [
   {
     id: 'petrel',
     name: 'Petrel',
-    category: 'Small craft',
+    kind: 'craft',
+    universe: 'starhood',
     type: 'Shuttle',
     origin: 'Aurora',
     color: '#76dfff',
@@ -102,7 +145,8 @@ export const encyclopedia: Entry[] = [
     return {
       id: boat.name.toLowerCase(),
       name: boat.name,
-      category: 'Small craft',
+      kind: 'craft',
+      universe: 'starhood',
       type: boat.role,
       origin: 'Mining fleet',
       description: boat.description,
@@ -116,7 +160,8 @@ export const encyclopedia: Entry[] = [
     return {
       id: missile ? 'missile' : 'torpedo',
       name: missile ? 'Missile' : 'Torpedo',
-      category: 'Ordnance',
+      kind: 'ordnance',
+      universe: 'frontiers',
       type: missile ? 'Vertical launch' : 'Tube launch',
       origin: 'Aurora',
       color: missile ? '#ff9679' : '#ffce87',
@@ -139,7 +184,8 @@ export const encyclopedia: Entry[] = [
       return {
         id: facilityKey(port),
         name: port.name,
-        category: 'Stations',
+        kind: 'station',
+        universe: 'starhood',
         type: station.name,
         origin: body.name,
         description: station.role,
@@ -152,7 +198,8 @@ export const encyclopedia: Entry[] = [
   ...sites.map((site): Entry => ({
     id: 'site/' + site.id,
     name: site.name,
-    category: 'Outposts',
+    kind: 'outpost',
+    universe: 'starhood',
     type: site.type,
     origin: worldName(site.world),
     description: site.story,
@@ -162,7 +209,8 @@ export const encyclopedia: Entry[] = [
   ...livingSol.bodies.map((body): Entry => ({
     id: body.id,
     name: body.name,
-    category: 'Worlds',
+    kind: 'world',
+    universe: 'real',
     type: body.kind.replace('-', ' '),
     origin: worldName(body.parentId ?? 'sun'),
     description:
@@ -173,13 +221,37 @@ export const encyclopedia: Entry[] = [
     color: body.color,
     source: { body },
   })),
+  ...newSpeciesPages,
+  ...partPages(components),
 ];
+const byId = new Map(encyclopedia.map((entry) => [entry.id, entry]));
+export const entryById = (id: string) => byId.get(id);
 
-export function searchEntries(query: string, group?: Category) {
+const links = linkIndex(encyclopedia);
+/** The pages one page leads to, under their headings. Both ends of a link show it. */
+export function relatedTo(id: string): { heading: string; entries: Entry[] }[] {
+  return [...(links.get(id) ?? [])].map(([heading, ids]) => ({
+    heading,
+    entries: ids.flatMap((to) => byId.get(to) ?? []),
+  }));
+}
+
+/** The name a list may show. Some names are a spoiler by themselves. */
+export const hidden = (entry: Entry, reading: Reading) =>
+  !!entry.secret && covered(entry.spoils, entry.universe, reading);
+export const titleOf = (entry: Entry, reading: Reading) => (hidden(entry, reading) ? lateDiscovery : entry.name);
+
+export type Search = { kind?: Kind; universe?: Universe; reading?: Reading };
+export function searchEntries(query: string, { kind, universe, reading = {} }: Search = {}) {
   const tokens = query.toLowerCase().trim().split(/\s+/);
   return encyclopedia.filter((item) => {
-    if (group && item.category !== group) return false;
-    const text = [item.name, item.type, item.origin, item.category, item.aliases].join(' ').toLowerCase();
+    if (kind && item.kind !== kind) return false;
+    if (universe && item.universe !== universe) return false;
+    // A covered name must not be found by typing it.
+    const words = hidden(item, reading)
+      ? [lateDiscovery]
+      : [item.name, item.type, item.origin, item.aliases, universes[item.universe].name];
+    const text = [...words, kinds[item.kind]].join(' ').toLowerCase();
     return tokens.every((token) => text.includes(token));
   });
 }

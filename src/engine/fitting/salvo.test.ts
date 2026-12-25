@@ -1,4 +1,4 @@
-import { MeshBasicMaterial } from 'three';
+import { MeshBasicMaterial, type InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Loadout } from '../../lib/fitting/hardpoints';
 import { newSpeciesShip } from '../new-species/hulls';
@@ -13,7 +13,7 @@ const length = (v: readonly number[]) => Math.hypot(...v);
 describe('a salvo from the range', () => {
   it('fires nothing from empty mounts', () => {
     const plan = on({});
-    expect(plan).toEqual({ shots: [], lights: [], drones: [], seconds: 0 });
+    expect(plan).toEqual({ shots: [], lights: [], drones: [], starts: {}, seconds: 0 });
   });
 
   it('lets a chain gun run from its own muzzle and break one drone', () => {
@@ -25,6 +25,27 @@ describe('a salvo from the range', () => {
     expect(drones).toHaveLength(1);
     expect(drones[0].hit).toBeCloseTo(Math.max(...shots.map((s) => s.start + s.flight)));
     expect(seconds).toBeGreaterThanOrEqual(drones[0].hit);
+  });
+
+  it('turns the barrels by the clock, and leaves them as they were', () => {
+    const skin = new MeshBasicMaterial();
+    const parts = mountParts(vigil.frame, { fit: { deck: 'chain-gun' } }, skin);
+    const barrels = parts.root.children.find((mesh) => mesh.name.endsWith(', barrels')) as InstancedMesh;
+    const place = () => [...barrels.instanceMatrix.array];
+    const still = place();
+    parts.turn(1, { deck: 0 });
+    const turned = place();
+    expect(turned).not.toEqual(still);
+    // The same moment gives the same picture, whatever was drawn before it.
+    parts.turn(0.4, { deck: 0 });
+    parts.turn(1, { deck: 0 });
+    expect(place()).toEqual(turned);
+    // A gun that opens fire later is as far on as an early one was.
+    parts.turn(1.5, { deck: 0.5 });
+    place().forEach((v, i) => expect(v).toBeCloseTo(turned[i], 5));
+    parts.turn(9, { deck: 0 });
+    place().forEach((v, i) => expect(v).toBeCloseTo(still[i], 5));
+    parts.dispose();
   });
 
   it('charges a MAC coil by coil before the slug leaves', () => {

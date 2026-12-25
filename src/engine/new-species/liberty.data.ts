@@ -1,6 +1,6 @@
 import type { HullSpec } from './spec';
 
-// USSS Liberty and her sister Orion. The builder is in liberty.ts, and the
+// USSS Liberty. The builder is in liberty.ts, and the
 // places here are the tops of the pads it lays. One metre is 1.33 units.
 export const spec: HullSpec = {
   color: 0x8fb4dc,
