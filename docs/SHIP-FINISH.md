@@ -63,3 +63,11 @@ At 1440 by 900 a frame took 1.6 to 2.7 milliseconds on an Apple laptop, and the 
 ## What it leaves alone
 
 UES Aurora wears her own paint, which carries her name. Karuzara is a rock with a town in it, and Vigil and Wayfarer have window bands from the station kit. These four keep the materials they had.
+
+## The small pictures in the list
+
+Every page with a model has a small picture of it in the list and in the links to other pages. A test names the pages that miss one. After you add a page or change how one looks:
+
+1. Start the dev server.
+2. Run `node --import tsx scripts/pictures.ts public/encyclopedia/index`. Add the address of the dev server when it is not `http://localhost:3002`.
+3. Open `http://localhost:3999/?ids=index&w=720&h=480&small=180` in a browser with a graphics card. All of them take about ten minutes. Name a few pages in place of `index` to take only those.

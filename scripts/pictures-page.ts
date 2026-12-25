@@ -10,6 +10,7 @@ import { figure } from '../src/engine/life/figure';
 import { libraryView } from '../src/engine/library-view';
 import { studio } from '../src/engine/life/studio';
 import type { Pose } from '../src/engine/new-species/spec';
+import { thumb } from '../src/components/encyclopedia/Thumb';
 
 // A tab that nobody looks at gets no animation frames and slow timers. A worker keeps its own time.
 const clock = new Worker(
@@ -29,6 +30,7 @@ const groups: Record<string, (entry: Entry) => boolean> = {
   'all-people': (entry) => 'figure' in entry.source,
   'our-ships': (entry) => ['capital', 'model', 'vessel'].some((kind) => kind in entry.source),
   'all-parts': (entry) => 'part' in entry.source,
+  index: (entry) => !!thumb(entry),
 };
 
 /** Every people cut out of its room, `grain` pixels to the meter, with the floor at the lower edge. */
@@ -90,12 +92,55 @@ async function cutOut(ids: string[], grain: number, turn: number) {
   document.title = say.textContent = 'Done';
 }
 
+/** The part of a picture that holds the model, with a little room, in the shape of the whole. */
+function cropped(from: HTMLCanvasElement): HTMLCanvasElement {
+  // So small that a star is too faint to count.
+  const map = shrunk(from, 90),
+    { data } = map.getContext('2d')!.getImageData(0, 0, map.width, map.height);
+  let [left, right, top, low] = [map.width, 0, map.height, 0];
+  for (let y = 0; y < map.height; y++)
+    for (let x = 0; x < map.width; x++) {
+      const i = (y * map.width + x) * 4;
+      if (Math.max(data[i], data[i + 1]) < 26) continue;
+      [left, right, top, low] = [Math.min(left, x), Math.max(right, x + 1), Math.min(top, y), Math.max(low, y + 1)];
+    }
+  if (right <= left) return from;
+  const share = Math.min(1, 1.14 * Math.max((right - left) / map.width, (low - top) / map.height)),
+    [wide, high] = [from.width * share, from.height * share],
+    hold = (middle: number, size: number, all: number) => Math.max(0, Math.min(all - size, middle - size / 2));
+  const out = document.createElement('canvas');
+  [out.width, out.height] = [Math.round(wide), Math.round(high)];
+  out
+    .getContext('2d')!
+    .drawImage(
+      from,
+      -hold(((left + right) / 2 / map.width) * from.width, wide, from.width),
+      -hold(((top + low) / 2 / map.height) * from.height, high, from.height),
+    );
+  return out;
+}
+
+/** Half the size again and again, which keeps thin lines. */
+function shrunk(from: HTMLCanvasElement, wide: number) {
+  let last = from;
+  while (last.width > wide) {
+    const next = document.createElement('canvas'),
+      share = Math.max(0.5, wide / last.width);
+    next.width = Math.round(last.width * share);
+    next.height = Math.round(last.height * share);
+    next.getContext('2d')!.drawImage(last, 0, 0, next.width, next.height);
+    last = next;
+  }
+  return last;
+}
+
 export async function take(asked: URLSearchParams) {
   const say = document.getElementById('say')!,
     wide = Number(asked.get('w') ?? 480),
     high = Number(asked.get('h') ?? 300),
     across = Number(asked.get('sheet') ?? 0),
     pose = asked.get('pose')?.split(',').map(Number) as Pose | undefined,
+    small = Number(asked.get('small') ?? 0),
     shot = pose ? 1 : Number(asked.get('shot') ?? 0),
     kind = asked.get('type') ?? 'webp';
   const ids = (asked.get('ids') ?? 'all-ships')
@@ -117,7 +162,8 @@ export async function take(asked: URLSearchParams) {
   const read = () => ({
     entry,
     detail: (asked.get('detail') ?? 'Hull') as Detail,
-    shot,
+    // In the list a people is known by its face.
+    shot: small && 'figure' in entry.source ? 1 : shot,
     spin: false,
     seconds: Number(asked.get('seconds') ?? 0.71),
     close: asked.has('close'),
@@ -159,8 +205,11 @@ export async function take(asked: URLSearchParams) {
     draw();
     await hull?.load();
     wake();
-    const patience = Number(asked.get('patience') ?? 900);
-    while (performance.now() - woken < patience || ('figure' in entry.source && !there)) {
+    const patience = Number(asked.get('patience') ?? 900),
+      began = performance.now();
+    // A station never holds still, so nobody waits longer than this for one.
+    const waiting = () => performance.now() - woken < patience && performance.now() - began < patience * 8;
+    while (waiting() || ('figure' in entry.source && !there)) {
       await pause(120);
       draw();
     }
@@ -168,7 +217,14 @@ export async function take(asked: URLSearchParams) {
       y = across ? Math.floor(i / across) * high : 0;
     draw();
     pen.drawImage(canvas, x, y, wide, high);
-    if (across) {
+    if (small)
+      await send(
+        shrunk('figure' in found.source ? picture : cropped(picture), small),
+        thumb(entry)!.split('/').at(-1)!,
+        'image/webp',
+        0.8,
+      );
+    else if (across) {
       pen.fillStyle = '#cfe0f0';
       pen.font = '13px system-ui';
       pen.fillText(id + (hull ? ` · ${hull.metres.toLocaleString('en-US')} m` : ''), x + 10, y + 20);

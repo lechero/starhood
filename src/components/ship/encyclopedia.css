@@ -56,7 +56,8 @@ body:has(.ec) .sh-header{display:none}
 .ec-list button[aria-current]{background:linear-gradient(95deg,#19405a99,#13304b44);color:var(--ice);box-shadow:inset 2px 0 var(--ice)}
 .ec-list small{margin-top:4px;font-size:10px}
 .ec-list .ec-from{margin:0;max-width:74px;text-align:right;text-transform:none;letter-spacing:0;color:#7b98ae}
-.ec-list i {display:grid;place-items:center;width:34px;height:34px;border:1px solid color-mix(in srgb,var(--tone) 64%,transparent);border-radius:8px;color:var(--tone);background:color-mix(in srgb,var(--tone) 9%,transparent)}
+.ec-list i {position:relative;overflow:hidden;display:grid;place-items:center;width:60px;height:40px;border:1px solid color-mix(in srgb,var(--tone) 64%,transparent);border-radius:8px;color:var(--tone);background:color-mix(in srgb,var(--tone) 9%,transparent)}
+.ec-list .ec-thumb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ec-none{padding:22px;color:var(--muted)}
 .ec-none button {color:var(--ice);font-size:14px;display:block}
 @media (max-width:830px){
@@ -95,7 +96,8 @@ body:has(.ec) .sh-header{display:none}
 .ec-asked:not(:empty){padding-top:10px}
 .ec-reader nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 32px;margin-top:4px}
 .ec-reader nav ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
-.ec-reader nav button{border:1px solid color-mix(in srgb,var(--tone) 45%,transparent);background:#0d2134;min-height:32px;padding:4px 12px;text-align:left}
+.ec-reader nav button{display:flex;align-items:center;gap:10px;overflow:hidden;border:1px solid color-mix(in srgb,var(--tone) 45%,transparent);background:#0d2134;min-height:40px;padding:0 12px;text-align:left}
+.ec-reader nav .ec-thumb{margin-left:-12px}
 .ec-reader button.ec-cover{background:#2a2233;color:#e3c9ff;border:1px dashed #8d74ab;text-align:left;margin-top:8px;padding:6px 14px}
 .ec-reader dd .ec-cover{margin:0}
 .ec-reader footer{margin-top:28px;border-top:1px solid #98c9ef22;padding-top:12px;display:grid;gap:8px;font-size:13px;color:var(--muted)}
