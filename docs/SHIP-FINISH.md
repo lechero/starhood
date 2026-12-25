@@ -66,7 +66,7 @@ UES Aurora wears her own paint, which carries her name. Karuzara is a rock with 
 
 ## The small pictures in the list
 
-Every page with a model has a small picture of it in the list and in the links to other pages. A test names the pages that miss one. After you add a page or change how one looks:
+Every page with a model has a small picture of it in the list and in the links to other pages. A test names the pages that miss one. A universe with `waiting: true` has no pictures, because everything in `public` goes online. On the day you open it, the test asks for them. After you add a page or change how one looks:
 
 1. Start the dev server.
 2. Run `node --import tsx scripts/pictures.ts public/encyclopedia/index`. Add the address of the dev server when it is not `http://localhost:3002`.

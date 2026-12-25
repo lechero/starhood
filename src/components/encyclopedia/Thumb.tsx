@@ -1,11 +1,13 @@
 import { Show } from 'solid-js';
 import type { Entry } from '~/engine/encyclopedia';
+import { settingOf } from '~/lib/encyclopedia/page';
 import { fileOf } from './pictures';
 
 /** The small picture of a page, taken with scripts/pictures.ts. A people is
- * known by its face. A sign, a chart or words alone have none. */
-export const thumb = ({ id, source }: Pick<Entry, 'id' | 'source'>) =>
-  'emblem' in source || 'text' in source || 'chart' in source || id.startsWith('about/')
+ * known by its face. A sign, a chart or words alone have none. Neither has a
+ * universe that waits for its author, because every picture here goes online. */
+export const thumb = ({ id, source, universe }: Pick<Entry, 'id' | 'source' | 'universe'>) =>
+  settingOf(universe).waiting || 'emblem' in source || 'text' in source || 'chart' in source || id.startsWith('about/')
     ? undefined
     : `/encyclopedia/index/${fileOf(id)}.webp`;
 

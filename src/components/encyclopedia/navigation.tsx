@@ -1,7 +1,8 @@
 import { createContext } from 'solid-js';
 import type { Accessor } from 'solid-js';
 import { categories, type Category } from '~/engine/encyclopedia';
-import { universes, type Universe } from '~/data/encyclopedia/page';
+import type { Universe } from '~/data/encyclopedia/page';
+import { universeIds } from '~/lib/encyclopedia/page';
 
 // The address holds everything a reader has chosen: the page, the search and
 // the filters. So a link can be shared, and going back goes back.
@@ -21,7 +22,7 @@ export type Place = {
 export function placeOf(search: string): Place {
   const p = new URLSearchParams(search);
   const kind = categories.find((c) => c === p.get('kind'));
-  const universe = (Object.keys(universes) as Universe[]).find((u) => u === p.get('universe'));
+  const universe = universeIds.find((u) => u === p.get('universe'));
   const order = p.get('order');
   return {
     object: p.get('object') || undefined,

@@ -8,7 +8,7 @@ import type { Round } from './aurora/ordnance-flight';
 import type { Capital } from './capital-table';
 import type { ExforceShip } from './exforce-fleet';
 import type { workboats } from './mining-shift';
-import type { NewSpeciesHull } from './new-species-fleet';
+import type { LibraryId } from './library';
 import type { Site } from './outposts/catalog';
 import type { Port } from './ship-ports';
 
@@ -47,7 +47,7 @@ export type Picture =
   | { emblem: Emblem }
   | { chart: Chart }
   // A ship, a part of the catalog and a people from the books that src/engine/encyclopedia-books.ts reads.
-  | { hull: NewSpeciesHull }
+  | { hull: LibraryId }
   | { part: string }
   | { figure: SpeciesId }
   | { text: true };

@@ -4,14 +4,15 @@ import { exforceEntries } from './encyclopedia-exforce';
 import { categories, entry, type Entry } from './encyclopedia-entry';
 import { frontiersEntries } from './encyclopedia-frontiers';
 import { starhoodEntries } from './encyclopedia-starhood';
-import { settingOf } from '../lib/encyclopedia/page';
+import { isOpen, settingOf } from '../lib/encyclopedia/page';
 
 export { categories, type Category, type Chart, type Entry, type Specimen } from './encyclopedia-entry';
 
 // Everything the encyclopedia holds, from every universe. Each page is brought
 // into one shape by the file of its universe. This one puts them together and
-// finds the links between them.
-const peopled = [...exforceEntries, ...bookEntries].filter((e) => e.height);
+// finds the links between them. A universe that waits for its author is left out.
+const books = [...exforceEntries, ...bookEntries].filter((e) => isOpen(e.universe));
+const peopled = books.filter((e) => e.height);
 const charts: Entry[] = [
   entry({
     id: 'chart/patrons',
@@ -58,8 +59,7 @@ const charts: Entry[] = [
 const order = new Map(categories.map((c, i) => [c, i]));
 export const encyclopedia: Entry[] = [
   ...frontiersEntries,
-  ...exforceEntries,
-  ...bookEntries,
+  ...books,
   ...starhoodEntries,
   ...charts,
 ].sort((a, b) => order.get(a.category)! - order.get(b.category)!);

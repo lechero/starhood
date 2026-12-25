@@ -1,4 +1,4 @@
-// Reads docs/new-species/evidence.csv, for the scripts and the tests.
+// Reads the evidence log of a fleet, for the scripts and the tests.
 import { readFileSync } from 'node:fs';
 
 const columns = ['id', 'about', 'fact', 'chapter', 'time', 'level', 'from', 'checked by', 'note'] as const;

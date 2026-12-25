@@ -12,7 +12,7 @@ describe('the built ships of The New Species', () => {
   it.each(builtHulls)('%s passes the survey', async (hull) => {
     const { spec, load } = hulls[hull]!;
     const mesh = (await load()).geometry();
-    const { problems, triangles } = survey(hull, mesh, spec);
+    const { problems, triangles } = survey(newSpecies[hull], mesh, spec);
     expect(problems).toEqual([]);
     expect(triangles).toBeLessThanOrEqual(80_000);
     const { frame, standard } = newSpeciesShip(hull)!;

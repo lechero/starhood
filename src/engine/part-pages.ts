@@ -10,8 +10,7 @@ import type { Fact, Level, Link } from '../lib/encyclopedia/page';
 import type { BookPage } from './encyclopedia-books';
 import { classPage } from './encyclopedia-links';
 import { framed, frameFor } from './fitting/fleet-frames';
-import { builtHulls, newSpeciesShip } from './new-species/hulls';
-import { isNewSpecies, sizeOfHull } from './new-species-fleet';
+import { isLibraryHull, librarySize, libraryShip, openHulls } from './library';
 
 // A page for every part of the catalog. All of it is read from the catalog,
 // the recipes and the ships that carry the part, so nothing is written twice.
@@ -26,7 +25,12 @@ const mountNames = {
   internal: 'inside the hull',
   external: 'outside',
 };
-export const levelOf: Record<Basis['level'], Level> = { stated: 'official', 'worked-out': 'worked', ours: 'ours' };
+export const levelOf: Record<Basis['level'], Level> = {
+  stated: 'official',
+  wiki: 'wiki',
+  'worked-out': 'worked',
+  ours: 'ours',
+};
 const tones: Partial<Record<Component['family'], string>> = {
   mac: '#ffd9a0',
   rail: '#ffbe55',
@@ -41,7 +45,7 @@ const tones: Partial<Record<Component['family'], string>> = {
 /** Which ships carry a part as they were built. */
 function carriers(): Map<string, string[]> {
   const found = new Map<string, string[]>();
-  const ships = [...framed.map(frameFor), ...builtHulls.map(newSpeciesShip)].filter((ship): ship is Ship => !!ship);
+  const ships = [...framed.map(frameFor), ...openHulls.map(libraryShip)].filter((ship): ship is Ship => !!ship);
   for (const { id, standard } of ships)
     for (const part of new Set(Object.values(standard.fit))) {
       if (!part) continue;
@@ -78,13 +82,18 @@ function factsOf(part: Component): Fact[] {
       'Where to get one',
       part.bound
         ? 'Laid down with the ship and never sold'
-        : forSale(part.id)
-          ? 'Any shipyard, for ' + priceOf(part.id).toLocaleString('en-US') + ' cr, or your own fabricators'
-          : 'No yard sells it',
+        : part.from === 'wreck'
+          ? 'Only out of a wreck'
+          : part.from === 'drawing'
+            ? 'No yard sells it. Find the drawing, then have it made'
+            : forSale(part.id)
+              ? 'Any shipyard, for ' + priceOf(part.id).toLocaleString('en-US') + ' cr, or your own fabricators'
+              : 'No yard sells it',
     ),
     {
       label: 'The idea',
-      value: part.basis.level === 'ours' ? 'Our own' : 'In the story',
+      value:
+        part.basis.level === 'ours' ? 'Our own' : part.basis.level === 'wiki' ? 'On the writers’ wiki' : 'In the story',
       level: levelOf[part.basis.level],
       at: part.basis.at,
     },
@@ -111,9 +120,9 @@ export function partPages(all: readonly Component[]): BookPage[] {
 }
 
 // ── Trying parts on ─────────────────────────────────────────────────────
-export const shipToTry = (id: string): Ship | undefined => (isNewSpecies(id) ? newSpeciesShip(id) : frameFor(id));
+export const shipToTry = (id: string): Ship | undefined => (isLibraryHull(id) ? libraryShip(id) : frameFor(id));
 /** Every ship with a mount one can change. A ship that is a spoiler is not offered. */
-export const refittable: readonly Ship[] = [...framed, ...builtHulls.filter((hull) => !sizeOfHull(hull).spoiler)]
+export const refittable: readonly Ship[] = [...framed, ...openHulls.filter((hull) => !librarySize(hull).spoiler)]
   .map(shipToTry)
   .filter((ship): ship is Ship => !!ship?.frame.hardpoints.some((point) => !point.builtIn));
 /** The smallest ship that can take a part as she is, and the mount for it: on a small ship it shows best. */

@@ -1,14 +1,16 @@
 import type { BufferGeometry } from 'three';
 import type { Ship } from '../lib/fitting/locker';
+import * as black from './black-ship/hulls';
+import { isLibraryHull, librarySize, libraryShip, type LibraryId } from './library';
 import type { HullSpec } from './new-species/spec';
-import { hulls, newSpeciesShip } from './new-species/hulls';
+import * as species from './new-species/hulls';
 import { isNewSpecies, newSpecies, type NewSpeciesHull, type Stock } from './new-species-fleet';
 import { clutters } from './finish/clutter';
 import type { Coat } from './finish/finish';
 
-// Ships one can look up and never meet. They are in no orbit, on no chart and
-// in no roster, because the game's own list, `capitals`, does not know them.
-// A new fleet needs one table of hulls and one line here.
+// The shape and the coat of every ship in library.ts, for the 3D views.
+const builtHull = (id: LibraryId) => (isNewSpecies(id) ? species.hulls[id] : black.hulls[id]);
+
 export type LibraryHull = {
   name: string;
   metres: number;
@@ -39,17 +41,12 @@ function coatOf(id: NewSpeciesHull): Coat {
   return fleet === 'united-systems' && metres > 4000 ? { ...coat, clutter: clutters.giant } : coat;
 }
 export function libraryHull(id: string): LibraryHull | undefined {
-  if (!isNewSpecies(id)) return;
-  const built = hulls[id],
-    ship = newSpeciesShip(id);
-  if (built && ship)
-    return {
-      ...built,
-      ship,
-      name: newSpecies[id].name,
-      metres: newSpecies[id].metres,
-      coat: coatOf(id),
-    };
+  if (!isLibraryHull(id)) return;
+  const built = builtHull(id),
+    ship = libraryShip(id),
+    { name, metres } = librarySize(id),
+    coat = isNewSpecies(id) ? coatOf(id) : undefined;
+  if (built && ship) return { ...built, ship, name, metres, coat };
 }
 
 /** What stands beside a hull in the scale view. */

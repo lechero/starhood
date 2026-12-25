@@ -3,6 +3,7 @@ import { SearchIcon, Glyph } from '~/components/ui/icons';
 import { universes, type Universe } from '~/data/encyclopedia/page';
 import { categories, encyclopedia, type Category, type Entry } from '~/engine/encyclopedia';
 import { find, type Filter, type Found } from '~/engine/encyclopedia-search';
+import { universeIds } from '~/lib/encyclopedia/page';
 import { EntryIcon, glyphs } from './EntryIcon';
 import { BrowseContext, orders, type Order } from './navigation';
 import { ReadingContext } from './reading';
@@ -183,7 +184,7 @@ export function Catalog(props: { current?: string; onPick: () => void }) {
                 }
               >
                 <option value="">All universes</option>
-                <For each={Object.keys(universes) as Universe[]}>
+                <For each={universeIds}>
                   {(u) => (
                     <option value={u}>
                       {universes[u].name} ({worlds().get(u) ?? 0})

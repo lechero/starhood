@@ -46,7 +46,8 @@ describe('the pages', () => {
   it('cover everything the game and the books have', () => {
     const wanted = [
       'aurora', 'petrel', 'missile', 'torpedo',
-      ...universeIds.map((id) => settingOf(id).page),
+      // The Black Ship has a name already, and gets her pages later.
+      ...universeIds.filter((id) => !settingOf(id).waiting).map((id) => settingOf(id).page),
       ...[...capitals, ...craft].map((c) => c.hull),
       ...Object.values(workboats).map((b) => b.name.toLowerCase()),
       ...livingSol.bodies.map((b) => b.id),

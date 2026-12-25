@@ -34,9 +34,9 @@ A test holds every comparison. If the author gives a real number, change that on
 ## Scripts
 
 ```sh
-node --import tsx scripts/new-species-views.ts /tmp/views valor   # draw a hull and check it
+node --import tsx scripts/fleet-views.ts /tmp/views valor         # draw a hull and check it
 node --import tsx scripts/new-species-scale.ts                    # the ranges in the scale study
-node --import tsx scripts/new-species-lineup.ts                   # redraw the line-up
+node --import tsx scripts/fleet-lineup.ts new-species             # redraw the line-up
 node --import tsx scripts/evidence.ts liberty-18                  # what rests on this fact
 ```
 

@@ -14,7 +14,7 @@ import {
 } from '../lib/encyclopedia/page';
 import { components, partById } from '../lib/fitting/components';
 import { entry, type Category, type Entry } from './encyclopedia-entry';
-import { sizeOfHull, type NewSpeciesHull } from './new-species-fleet';
+import { librarySize, type LibraryId } from './library';
 import { partPages } from './part-pages';
 
 // The New Species and the catalog of ship parts write their pages in a shape of
@@ -44,7 +44,7 @@ export type BookPage = {
   /** The book this whole page gives away. Her name is covered with it. */
   spoils?: number;
   secret?: true;
-  source: { hull: NewSpeciesHull } | { part: string } | { figure: SpeciesId } | { emblem: Emblem } | { text: true };
+  source: { hull: LibraryId } | { part: string } | { figure: SpeciesId } | { emblem: Emblem } | { text: true };
 };
 
 const categories: Record<Kind, Category> = {
@@ -82,7 +82,7 @@ const relations: Record<BookRelation, Relation> = {
 };
 
 const metresOf = ({ source }: BookPage) =>
-  'hull' in source ? sizeOfHull(source.hull).metres : 'part' in source ? partById(source.part)?.length : undefined;
+  'hull' in source ? librarySize(source.hull).metres : 'part' in source ? partById(source.part)?.length : undefined;
 
 export function fromBook(page: BookPage): Entry {
   const { credit } = settingOf(page.universe);

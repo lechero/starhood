@@ -6,6 +6,8 @@
 //
 // None of these ships is in `capitals`, so none ever shows on a live chart.
 // HSS Aurora is a ship of that story and not our UES Aurora.
+import type { Basis, SizeRow } from './fleet-table';
+
 export type Stock = 'united-systems' | 'republic' | 'omni-union' | 'gont-insurrection' | 'old-human';
 export const fleetNames: Record<Stock, string> = {
   'united-systems': 'United Systems',
@@ -14,28 +16,9 @@ export const fleetNames: Record<Stock, string> = {
   'gont-insurrection': 'Gont insurrection',
   'old-human': 'Early human navies',
 };
-/** Stated by the book, inferred from its comparisons, or our own choice. */
-export type Basis = 'stated' | 'inferred' | 'ours';
-export type Size = {
-  name: string;
-  kind: string;
-  fleet: Stock;
-  role: string;
-  /** Metres: length, beam and height. */
-  metres: number;
-  beam: number;
-  height: number;
-  basis: Basis;
-  /** The line of reasoning, with the evidence it rests on. */
-  why: string;
-  at?: string;
-  /** Lines of docs/new-species/evidence.csv that the size rests on. */
-  evidence: readonly string[];
-  sisters?: string[];
-  crew?: string;
-  /** Tells how the book ends. It stays covered until the reader opens it. */
-  spoiler?: true;
-};
+export type { Basis };
+/** Her evidence is in docs/new-species/evidence.csv. */
+export type Size = SizeRow<Stock>;
 
 export const newSpecies = {
   'tns-valor': {

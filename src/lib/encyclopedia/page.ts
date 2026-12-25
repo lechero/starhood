@@ -34,6 +34,8 @@ type Setting = {
   books?: readonly (readonly [number: number, title: string])[];
   /** How many of them we take a new reader to have finished. */
   finished?: number;
+  /** Shown only while we work on it. It opens when its author has said yes. */
+  waiting?: true;
 };
 export const universes = {
   starhood: { name: 'Starhood', short: 'Starhood', color: 0x8be4ff, page: 'about/starhood' },
@@ -103,10 +105,34 @@ export const universes = {
     // The ending of book one is what most of this universe gives away.
     finished: 0,
   },
+  'black-ship': {
+    name: 'The Black Ship',
+    short: 'Black Ship',
+    color: 0xff9ba3,
+    page: 'guide/tbs-credits',
+    credit: {
+      author: 'u/EkhidnaWritez',
+      about: 'A fan work, and not official. The models are our own, built to the sizes the author has published.',
+      links: [
+        { label: 'The story, read by SciFi Stories', url: 'https://www.youtube.com/watch?v=YWEGUfIptxI' },
+        { label: 'The author on Ko-fi', url: 'https://ko-fi.com/ekhidnawritez' },
+        { label: 'The writers’ own wiki, CC BY-SA', url: 'https://tbsu.fandom.com' },
+      ],
+    },
+    books: [
+      [1, 'Book one'],
+      [2, 'The later books'],
+    ],
+    finished: 0,
+    waiting: true,
+  },
 } as const satisfies Record<string, Setting>;
 export type Universe = keyof typeof universes;
-export const universeIds = Object.keys(universes) as Universe[];
 export const settingOf = (universe: Universe): Setting => universes[universe];
+/** Whether visitors see a universe. One that waits for its author shows on our own machines only. */
+export const isOpen = (universe: Universe, working: boolean = !!import.meta.env?.DEV) =>
+  working || !settingOf(universe).waiting;
+export const universeIds = (Object.keys(universes) as Universe[]).filter((id) => isOpen(id));
 /** The universes that have something to give away. */
 export const serials = universeIds.filter((id) => settingOf(id).books);
 
