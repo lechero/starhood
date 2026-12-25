@@ -292,7 +292,7 @@ export const blackGuns: Component[] = [
     [28, 32, 0.9],
     { damage: 10, cycle: 30, shield: 1.3, armor: 0.6 },
     'Cuts at a shield and never misses. No other gun of its size makes as much heat.',
-    { basis: stated('ch 15, 5:28:40') },
+    { basis: ours },
   ),
   beam(
     'laser-l',
@@ -304,7 +304,7 @@ export const blackGuns: Component[] = [
     [120, 135, 1.9],
     { damage: 32, cycle: 75, shield: 1.3, armor: 0.7 },
     'Light in a beam as thick as a corridor. The turret glows for a while afterwards.',
-    { basis: stated('ch 8, 2:13:43; ch 15, 5:28:40') },
+    { basis: stated('ch 8, 2:13:43; ch 15, 5:27:53') },
   ),
   beam(
     'particle-l',
@@ -316,7 +316,7 @@ export const blackGuns: Component[] = [
     [140, 125, 2.3],
     { damage: 46, cycle: 95, shield: 0.9, armor: 1.3 },
     'A stream of particles that eats armor and cannot be dodged. It wants a large reactor.',
-    { basis: stated('ch 15, 5:28:40'), from: 'drawing' },
+    { basis: wiki, from: 'drawing' },
   ),
   beam(
     'particle-xl',
@@ -340,7 +340,7 @@ export const blackGuns: Component[] = [
     [1100, 1400, 12],
     { damage: 760, cycle: 600, shield: 1, armor: 1.5, charge: 60 },
     'Runs along the spine of a ship. It charges for a minute, everyone sees it, and one shot ends a cruiser.',
-    { basis: stated('ch 15, 5:27:02; ch 15, 6:16:15'), minHull: 1500, from: 'drawing' },
+    { basis: stated('ch 15, 5:27:53; ch 15, 6:16:15'), minHull: 1500, from: 'drawing' },
   ),
   beam(
     'pulse-beam-turret',
