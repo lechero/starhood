@@ -47,6 +47,7 @@
 .sd[data-local-grid]:has(.vb-drawer,.ab-tools) :is(.am-battle-range,.am-local){display:none!important}
 .sd[data-local-grid][data-compact-battle]:has(.ad-orders[data-open]) .am-command {display:none}
 @media(min-width:951px) and (min-height:601px){
+ .sd[data-grid-battle][data-battle] .am-grid-scale {left:auto;right:var(--battle-edge,16px)}
  .sd[data-grid-battle] .am-battle-range,.sd[data-grid-battle] .am-command {right:var(--pad,16px);left:auto;transform:none}
  .sd[data-grid-battle] .am-command {top:calc(var(--battle-top,16px) + 128px);bottom:auto}
  .sd[data-grid-battle] .am-battle-range {top:calc(var(--battle-top,16px) + 78px)}
@@ -68,6 +69,10 @@
   }
   .sd[data-compact-battle] .am-grid-scale {bottom:calc(var(--ab-foot) + 10px)}
   .sd[data-compact-battle] .am-battle-range {top:calc(var(--ab-head) + 52px)}
+  .sd[data-compact-battle][data-grid-battle] .am-grid-scale {
+    left:auto;right:var(--battle-edge);top:calc(var(--ab-head) + 8px);bottom:auto
+  }
+  .sd[data-compact-battle][data-grid-battle]:has(.am-command) .ad-orders:not([data-open]) .ao-warning {display:none}
   .sd[data-compact-battle] .am-local {top:calc(var(--ab-head) + 52px)!important}
 }
 

@@ -61,7 +61,9 @@ Select a deployed fighter to hold the clock and open **Flight control**. Choose 
 - **Patrol** circles an ally and pursues nearby threats.
 - **Defend** holds a close screen around an ally. Choose a threat class for either Patrol or Defend to restrict what the fighters engage.
 
-The clock returns to its previous state when the dialog closes. Raid saves keep accepted orders. After victory, a station return ordered during fighter recovery waits for the last landing and plots from the carrier's new position.
+Changing group size keeps a chosen ally and threat class. If the ally joins the selected group, choose another ally before sending. Flights assigned to the same screen take separate stations. When an attack ends, fighters without another order show **Auto** unless they are returning to the deck.
+
+The clock returns to its previous state when the dialog closes. Raid saves keep accepted orders. A Grid formation shares an arrival time even when its fighters launch in sequence. Watch the ETA as each fighter clears the bow. After victory, a station return ordered during fighter recovery waits for the last landing and plots from the carrier's new position.
 
 ## The search
 

@@ -553,6 +553,7 @@ export class VesselBattle {
       if (
         !this.get(id)?.friendly ||
         (task.kind === 'Move' && (!task.plan || !vector(task.goal))) ||
+        (task.kind === 'Move' && task.rally !== undefined && (!Number.isSafeInteger(task.rally) || task.rally < 1)) ||
         (task.kind === 'Attack' && (!vector(task.offset) || this.get(task.target)?.friendly !== false)) ||
         ((task.kind === 'Defend' || task.kind === 'Patrol') &&
           (this.get(id)?.kind !== 'Fighter' || !this.get(task.target)?.friendly || task.target === id ||

@@ -1010,13 +1010,17 @@ export function shipView(
     if (tag.hidden) tag.hidden = false;
     trackHits = drawBattleChart(ctx, battle, layout, ship.quaternion, camera.quaternion, tracks);
   }
-  function hitAt(event: MouseEvent) {
+  function hitAt(event: MouseEvent, context = false) {
     if (!hits.length && !trackHits.length) return;
     const box = scope.getBoundingClientRect();
     const x = event.clientX - box.left - box.width / 2,
       y = event.clientY - box.top - box.height / 2;
     // Prioritise visible tracks over orbital targets beneath them.
-    return mapHit(trackHits, x, y) ?? pickShip(hits, x, y, picked);
+    const track = mapHit(trackHits, x, y);
+    const hit = track ?? pickShip(hits, x, y, picked);
+    if (hit && orders && (orders.armed === 'Attack' || (context && !orders.armed)))
+      return orders.attackHit(hit, track ? trackHits : hits, x, y);
+    return hit;
   }
   // The ship picked on the Admiral's charts, by her chart key.
   let picked: string | undefined;
@@ -1046,14 +1050,14 @@ export function shipView(
     return aimChart({ id: mapHit(hits, x, y)?.id, radius: chart.orbitAt({ x: x + centre.x, y: y + centre.y }) });
   }
   function command(event: MouseEvent) {
-    if (gridClick?.(event, scope.getBoundingClientRect(), hitAt(event)?.id, true)) return event.preventDefault();
+    if (gridClick?.(event, scope.getBoundingClientRect(), hitAt(event, true)?.id, true)) return event.preventDefault();
     if (aim(event)) {
       aimArmed = false;
       return event.preventDefault();
     }
     if (!orders?.enabled) return;
     event.preventDefault();
-    orders.click(event, pickedId(event, hitAt(event)?.id), canvas.getBoundingClientRect(), true);
+    orders.click(event, pickedId(event, hitAt(event, true)?.id), canvas.getBoundingClientRect(), true);
   }
   function pick(event: MouseEvent) {
     if (aimArmed) {

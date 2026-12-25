@@ -8,6 +8,27 @@ export type Priority = (typeof priorities)[number];
 export type Guard = { kind: 'Patrol' | 'Defend'; target: number; priority: Priority };
 export type Station = Guard & { phase: number };
 
+// Fill gaps in an existing screen without moving a flight already on station.
+export function stationPhases(occupied: number[], count: number) {
+  const turn = 2 * Math.PI;
+  if (!occupied.length) return Array.from({ length: count }, (_, i) => (i * turn) / count);
+  const phases = [...occupied].sort((a, b) => a - b);
+  return Array.from({ length: count }, () => {
+    let gap = phases[0] + turn - phases[phases.length - 1];
+    let end = phases.length;
+    for (let i = 1; i < phases.length; i++) {
+      const width = phases[i] - phases[i - 1];
+      if (width > gap) {
+        gap = width;
+        end = i;
+      }
+    }
+    const phase = (phases[end - 1] + gap / 2) % turn;
+    phases.splice(phase < phases[0] ? 0 : end, 0, phase);
+    return phase;
+  });
+}
+
 // Use the original seat numbers even after casualties. Each flight launches
 // an inner and an outer pair. Story pickets have their own numbered roster.
 export function fighterGroups(game: VesselBattle, id: number) {
@@ -22,6 +43,28 @@ export function fighterGroups(game: VesselBattle, id: number) {
 
 export function threatClass(u: Pick<Unit, 'kind'>) {
   return u.kind === 'Fighter' ? 'Fighters' : u.kind === 'Missile' || u.kind === 'Torpedo' ? 'Ordnance' : 'Ships';
+}
+
+// Keep an explicit anchor through roster edits. If that ally joins the
+// flight, require a new choice rather than quietly guarding the flagship.
+export function flightTargets<T extends Pick<Unit, 'id' | 'kind' | 'friendly'>>(
+  tracks: T[],
+  members: number[],
+  mission: 'Attack' | Guard['kind'],
+  priority: Priority,
+  chosen: number | undefined,
+  suggested: number | undefined,
+) {
+  const attack = mission === 'Attack';
+  const options = tracks.filter((t) =>
+    attack
+      ? !t.friendly && (priority === 'Any' || threatClass(t) === priority)
+      : t.friendly && threatClass(t) !== 'Ordnance' && !members.includes(t.id),
+  );
+  const selected = options.find((t) => t.id === chosen);
+  const marked =
+    !attack && chosen !== undefined ? selected : (selected ?? options.find((t) => t.id === suggested) ?? options[0]);
+  return { options, marked };
 }
 
 // All steering is in the encounter frame. A screen stays close to the

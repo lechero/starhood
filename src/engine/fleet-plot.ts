@@ -1,6 +1,7 @@
 import type { Vec3 } from '../lib/astro/kepler';
 import type { AdmiralMap } from './admiral-map';
 import { canCommand, combatant, plannedPosition } from './fleet-orders';
+import { mapHit, type MapHit } from './ship-rendezvous';
 import type { BattleLayer } from './vessel-battle-view';
 
 type Point = { x: number; y: number };
@@ -37,6 +38,22 @@ export class FleetPlot {
 
   get armed() {
     return this.layer?.control?.armed;
+  }
+
+  // An outbound round can cover the hull that just launched it. Ships
+  // cannot intercept it, so allow a click through to a hostile mark only
+  // when the pointer is actually inside that mark, not its touch padding.
+  attackHit(hit: MapHit, hits: MapHit[], x: number, y: number) {
+    const game = this.layer?.game;
+    if (!game || !hit.id.startsWith('battle/')) return hit;
+    const unit = game.get(Number(hit.id.slice(7)));
+    if (!unit || combatant(unit) || !game.commands?.members.some((u) => u.kind === 'Ship')) return hit;
+    const targets = hits.filter((h) => {
+      if (!h.id.startsWith('battle/') || Math.abs(h.x - x) > h.w / 2 || Math.abs(h.y - y) > h.h / 2) return false;
+      const target = game.get(Number(h.id.slice(7)));
+      return target && !target.friendly && combatant(target);
+    });
+    return mapHit(targets, x, y) ?? hit;
   }
 
   drag = (start: Point, e: PointerEvent, phase: 'drag' | 'end' | 'cancel') => {

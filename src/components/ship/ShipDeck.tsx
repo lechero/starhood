@@ -1112,6 +1112,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   // Why an order's place in the game cannot be opened now.
   function goHold(where: Go) {
+    if (where === 'resources' && departure()) return 'Recovering craft before departure to ' + recoveryTarget();
     if (where === 'moon' || where === 'ceres') return s().here === where ? 'Aurora is there.' : courseHold();
     if (where === 'resources')
       return s().here || adrift() ? undefined : 'Her craft fly from a berth. Bring Aurora in first.';
@@ -1154,7 +1155,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   // Off her berth and free to lay a course back to one.
   const adrift = () => !s().here && !courseHold() && free();
   const storyDoes: StoryDoes = {
-    goWord: (where) => (where === 'resources' && adrift() ? 'Return to berth' : undefined),
+    goWord: (where) => {
+      if (where !== 'resources') return;
+      if (departure()) return 'Recovering craft';
+      if (adrift()) return 'Return to berth';
+    },
     begin() {
       settle();
       if (!session.beginStory()) return;

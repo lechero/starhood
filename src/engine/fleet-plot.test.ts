@@ -5,6 +5,21 @@ import { BattleField } from './battle-field';
 import { FleetPlot } from './fleet-plot';
 import { VesselBattle } from './vessel-battle';
 
+it('lets Aurora attack a hull under a missile while fighters can still pick that missile', () => {
+  const game = new VesselBattle('eagle', new BattleField());
+  const fleet = game.commands!;
+  const plot = new FleetPlot(new AdmiralMap(vi.fn(), vi.fn()), vi.fn());
+  plot.bind({ game, focus: game.flag, control: { armed: 'Attack', select: vi.fn(), issue: vi.fn() } });
+  const mark = (id: number, x: number) => ({ id: 'battle/' + id, x, y: 0, w: 28, h: 28 });
+  const hull = mark(game.lock, 0);
+  const missile = mark(game.units.find((u) => !u.friendly && u.kind === 'Missile')!.id, 3);
+  const hits = [hull, missile, mark(game.flag.id, 3)];
+  expect(plot.attackHit(missile, hits, 3, 0)).toEqual(hull);
+  expect(plot.attackHit(missile, hits, 16, 0)).toEqual(missile);
+  fleet.select([game.units.find((u) => u.friendly && u.kind === 'Fighter')!.id]);
+  expect(plot.attackHit(missile, hits, 3, 0)).toEqual(missile);
+});
+
 it('selects by projected position and routes right-click, shift and armed taps independently of follow', () => {
   const map = new AdmiralMap(vi.fn(), vi.fn());
   const plot = new FleetPlot(map, vi.fn());

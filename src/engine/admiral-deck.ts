@@ -467,6 +467,7 @@ export class AdmiralDeck {
     }
     rig.phase = Math.min(1, rig.phase + dt / 12);
     if (this.game.commands?.tasks.has(unit.id) || (this.game.fighting && rig.fighter)) {
+      if (rig.stage !== 'Under orders') this.game.commands?.syncRelease(unit);
       rig.stage = 'Under orders';
       return;
     }
@@ -505,7 +506,7 @@ export class AdmiralDeck {
       if (rig.stage === 'Secured') {
         game.units = game.units.filter((other) => other !== u);
         game.message = rig.name + ' · Secured';
-      } else if (['Standby', 'Transfer rail', 'Catapult', 'Clear bow', 'Lift off'].includes(rig.stage)) {
+      } else if (rig.launching) {
         game.commands?.updateLaunch(u);
       }
     }

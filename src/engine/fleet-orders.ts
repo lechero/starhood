@@ -1,4 +1,12 @@
-import { interceptPoint, priorities, stationOrders, threatClass, type Guard, type Station } from './fighter-command';
+import {
+  interceptPoint,
+  priorities,
+  stationOrders,
+  stationPhases,
+  threatClass,
+  type Guard,
+  type Station,
+} from './fighter-command';
 import { railState, releaseTime } from './aurora/catapult';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
@@ -39,11 +47,13 @@ export type Instruction =
 type Plan = { lane?: number; start: number; duration: number; origin: Vec3; first: Vec3; mid: Vec3; dv: number };
 type Task =
   | Station
-  | { kind: 'Move'; goal: Vec3; plan: Plan }
+  | { kind: 'Move'; goal: Vec3; plan: Plan; rally?: number }
   | { kind: 'Attack'; target: number; offset: Vec3 }
   | { kind: 'Coast' };
 
 const zero: Vec3 = [0, 0, 0];
+const arrival = (plan: Plan) => plan.start + plan.duration;
+const launching = (u: Unit) => u.deck?.launching ?? (u.lane !== undefined && u.age + 1e-8 < u.ignition);
 const scale = (v: Vec3, n: number): Vec3 => [v[0] * n, v[1] * n, v[2] * n];
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
@@ -90,6 +100,13 @@ export function planMove(u: Unit, goal: Vec3, now: number, earliest = 0): Plan {
     mid,
     dv: Math.hypot(...subtract(mid, first)) + Math.hypot(...mid),
   };
+}
+
+function planFormation(units: Unit[], goals: Vec3[], now: number, together: boolean, earliest = 0) {
+  const plans = units.map((u, i) => planMove(u, goals[i], now, earliest));
+  if (!together || plans.length < 2) return plans;
+  const latest = Math.max(...plans.map(arrival));
+  return plans.map((p, i) => (arrival(p) >= latest ? p : planMove(units[i], goals[i], now, latest)));
 }
 
 // Integrate the same two velocity ramps for the plotted path. Show the
@@ -198,19 +215,14 @@ export class FleetOrders {
     if (typeof goals === 'string') return { goals: [], plans: [], error: goals };
     if (layout && members.length > 1 && layout.spacing < Math.max(...members.map((u) => u.length)))
       return { goals: [], plans: [], error: 'Increase spacing to clear the largest hull' };
-    const plans = goals.map((goal, i) => planMove(members[i], goal, game.time));
-    if ((layout || this.formation === 'Line') && plans.length > 1) {
-      const arrival = Math.max(...plans.map((p) => p.start + p.duration));
-      members.forEach((unit, i) => {
-        plans[i] = planMove(unit, goals[i], game.time, arrival);
-      });
-    }
+    const together = members.length > 1 && (!!layout || this.formation === 'Line');
+    const plans = planFormation(members, goals, game.time, together);
     // Never start only half a formation or commit its braking reserve twice.
     // The commander can split the group or pick a closer rally point.
     const short = plans.findIndex((plan, i) => plan.dv > members[i].deltaV);
     const error =
       short < 0 ? undefined : members[short].name + ' needs ' + Math.ceil(plans[short].dv) + ' m/s Δv. Move cancelled.';
-    return { goals, plans, error };
+    return { goals, plans, error, together };
   }
 
   issue(order: Instruction) {
@@ -243,16 +255,32 @@ export class FleetOrders {
     const slots = point && target && order.kind === 'Attack' ? offsets(members, point, this.formation, target) : [];
     const move = order.kind === 'Move' ? this.previewMove(order.point, order.layout, members) : undefined;
     if (move?.error) return reject(move.error);
+    // Keep the arrival group on the order itself across selection changes and saves.
+    const rally =
+      move?.together && members.some(launching)
+        ? 1 + Math.max(0, ...Array.from(this.tasks.values(), (t) => (t.kind === 'Move' ? (t.rally ?? 0) : 0)))
+        : undefined;
+    const phases =
+      order.kind === 'Defend' || order.kind === 'Patrol'
+        ? stationPhases(
+            [...this.tasks].flatMap(([id, t]) =>
+              !this.selected.has(id) && t.kind === order.kind && t.target === order.target ? [t.phase] : [],
+            ),
+            members.length,
+          )
+        : [];
     this.warning = '';
     members.forEach((unit, i) => {
       unit.target = order.kind === 'Attack' && !fix?.lost ? order.target : 0;
       if (order.kind === 'Patrol' || order.kind === 'Defend') {
-        this.tasks.set(unit.id, { ...order, phase: (i * 2 * Math.PI) / members.length });
+        this.tasks.set(unit.id, { ...order, phase: phases[i] });
       } else if (target) {
         this.tasks.set(unit.id, { kind: 'Attack', target: target.id, offset: slots[i] });
         if (unit === game.flag) game.selectTarget(target.id);
       } else if (move) {
-        this.tasks.set(unit.id, { kind: 'Move', goal: move.goals[i], plan: move.plans[i] });
+        const task: Task = { kind: 'Move', goal: move.goals[i], plan: move.plans[i] };
+        if (rally) task.rally = rally;
+        this.tasks.set(unit.id, task);
       } else if (order.kind === 'Coast') this.tasks.set(unit.id, { kind: 'Coast' });
       else this.tasks.delete(unit.id);
     });
@@ -269,8 +297,33 @@ export class FleetOrders {
   updateLaunch(u: Unit) {
     const task = this.tasks.get(u.id);
     if (task?.kind !== 'Move') return;
-    const earliest = this.formation === 'Line' ? task.plan.start + task.plan.duration : 0;
+    const earliest = task.rally || this.formation === 'Line' ? arrival(task.plan) : 0;
     task.plan = planMove(u, task.goal, this.game.time, earliest);
+    if (!u.deck && u.age + 1e-8 >= u.ignition) this.syncRelease(u);
+  }
+
+  // Only refit burns when the carrier hands over control, never on every
+  // tick of the catapult stroke. An abandoned slot no longer delays the flight.
+  syncRelease(u: Unit) {
+    const order = this.tasks.get(u.id);
+    if (order?.kind !== 'Move' || !order.rally) return;
+    const group = [...this.tasks].flatMap(([id, task]) => {
+      if (task.kind !== 'Move' || task.rally !== order.rally) return [];
+      const unit = this.game.get(id);
+      return unit ? [{ unit, task }] : [];
+    });
+    const latest = Math.max(...group.map(({ task }) => arrival(task.plan)));
+    if (group.every(({ task }) => arrival(task.plan) >= latest - 1e-8)) return;
+    const plans = planFormation(
+      group.map(({ unit }) => unit),
+      group.map(({ task }) => task.goal),
+      this.game.time,
+      true,
+      latest,
+    );
+    group.forEach(({ task }, i) => {
+      task.plan = plans[i];
+    });
   }
 
   pilot(u: Unit, step: number): [Vec3, number] | undefined {
@@ -316,11 +369,18 @@ export class FleetOrders {
 
   get summary() {
     const game = this.game;
+    // While fighters are still in the tubes, the slowest launch sets the group's ETA.
+    const rallies = new Map<number, number>();
+    for (const t of this.tasks.values()) {
+      if (t.kind === 'Move' && t.rally) rallies.set(t.rally, Math.max(rallies.get(t.rally) ?? 0, arrival(t.plan)));
+    }
     const roster = game.units.filter(canCommand).map((u) => {
       const task = this.tasks.get(u.id);
       const plan = task?.kind === 'Move' ? task.plan : undefined;
-      const eta = plan ? Math.max(0, plan.start + plan.duration - game.time) : undefined;
+      const common = task?.kind === 'Move' && task.rally ? rallies.get(task.rally) : undefined;
+      const eta = plan ? Math.max(0, (common ?? arrival(plan)) - game.time) : undefined;
       const returning = !!game.deck?.returning(u);
+      const stage = u.deck?.stage === 'Under orders' ? 'Auto' : u.deck?.stage;
       const action = returning
         ? u.deck?.outbound
           ? 'Recall queued'
@@ -331,7 +391,7 @@ export class FleetOrders {
             : 'Braking'
           : task && 'target' in task
             ? task.kind + ' ' + game.get(task.target)?.name + ('priority' in task ? ' · ' + task.priority : '')
-            : (task?.kind ?? u.deck?.stage ?? 'Auto');
+            : (task?.kind ?? stage ?? 'Auto');
       return {
         id: u.id,
         name: u.name,

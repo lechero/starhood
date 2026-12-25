@@ -311,8 +311,8 @@ export function createLocalOrders(
     if (detail()) {
       const hud = battle.hud(),
         first = selected()[0];
-      if (battle.armed() === 'Attack') return 'Select a hostile contact';
       if (hud.fleet?.warning) return hud.fleet.warning;
+      if (battle.armed() === 'Attack') return 'Select a hostile contact';
       if (!first) return 'Select a friendly vessel';
       const longest = Math.max(...selected().map((u) => u.eta ?? 0));
       if (longest) return 'Move · ' + eta(longest);

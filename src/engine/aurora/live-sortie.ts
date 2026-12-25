@@ -173,6 +173,9 @@ export class DeckCraft {
   get done() {
     return this.stage === 'On station' || this.stage === 'Secured';
   }
+  get launching() {
+    return ['Standby', 'Transfer rail', 'Catapult', 'Clear bow', 'Lift off'].includes(this.stage);
+  }
   get mechanical() {
     return (
       this.stage === 'Transfer rail' ||
