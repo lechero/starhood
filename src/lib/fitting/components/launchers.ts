@@ -1,9 +1,11 @@
 import { BATTERIES, HULLS } from '../../flight/shipyard';
+import { blackMines, blackMissiles, blackRounds } from './black-ship';
 import { ours, stated, tonnes, type Ammo, type Component } from './types';
 
 // A launcher is a part. What it fires is ammunition, listed below, so one
 // launcher can hold different rounds.
-const light: readonly Ammo[] = ['missile', 'missile-nuclear', 'missile-hawk'];
+const light: readonly Ammo[] = ['missile', 'missile-nuclear', ...blackMissiles];
+const mines: readonly Ammo[] = ['mine-seeker', 'mine-emp', ...blackMines];
 const heavy: readonly Ammo[] = ['torpedo', 'missile-singularity'];
 export const launchers: Component[] = [
   {
@@ -95,13 +97,13 @@ export const launchers: Component[] = [
     power: 1,
     heat: 1,
     crew: 2,
-    ammo: ['mine-seeker', 'mine-emp', 'mine-tactical'],
+    ammo: mines,
     effect: {
       kind: 'launcher',
       tubes: 1,
       holds: 6,
       cycle: 20,
-      rounds: ['mine-seeker', 'mine-emp', 'mine-tactical'],
+      rounds: mines,
     },
     rating: 0.5,
     text: 'Lays mines astern. Each one switches itself off after three days.',
@@ -146,82 +148,6 @@ export const launchers: Component[] = [
   },
 ];
 
-// The Black Ship. Many weak missiles, and mines that a fighter can carry.
-export const blackLaunchers: Component[] = [
-  {
-    id: 'hawk-pod',
-    name: 'Hawk pod',
-    family: 'launcher',
-    size: 'M',
-    mounts: ['bay'],
-    length: 36,
-    mass: tonnes(36, 0.6),
-    power: 10,
-    heat: 8,
-    crew: 4,
-    ammo: ['missile-hawk'],
-    effect: { kind: 'launcher', tubes: 5, holds: 50, cycle: 10, rounds: ['missile-hawk'] },
-    rating: 1.8,
-    text: 'Five tubes behind one door, and five more Hawks ten seconds later. One Hawk is weak and forty are not.',
-    basis: stated('ch 15, 5:27:53; ch 15, 6:10:35'),
-    universe: 'black-ship',
-  },
-  {
-    id: 'counter-tubes',
-    name: 'Counter missile tubes',
-    family: 'launcher',
-    size: 'S',
-    mounts: ['bay'],
-    length: 12,
-    mass: tonnes(12, 0.6),
-    power: 2,
-    heat: 2,
-    crew: 1,
-    ammo: ['counter-missile'],
-    effect: { kind: 'defense', reach: 'counterMissile', stops: 2 },
-    rating: 0.5,
-    text: 'Small missiles that go out to meet a volley, long before the guns can reach it.',
-    basis: stated('ch 8, 2:16:11; ch 9, 2:42:26'),
-    universe: 'black-ship',
-  },
-  {
-    id: 'mine-clip',
-    name: 'Mine clip',
-    family: 'launcher',
-    size: 'XS',
-    mounts: ['external'],
-    length: 3,
-    mass: tonnes(3),
-    power: 0,
-    heat: 0,
-    crew: 0,
-    ammo: ['mine-tactical', 'mine-emp'],
-    effect: { kind: 'launcher', tubes: 1, holds: 1, cycle: 5, rounds: ['mine-tactical', 'mine-emp'] },
-    rating: 0.3,
-    text: 'One mine under a fighter. Let it go in the right place and fly on.',
-    basis: stated('ch 6, 1:32:06; ch 8, 2:20:13'),
-    universe: 'black-ship',
-  },
-  {
-    id: 'dart-pod-xs',
-    name: 'Short-range missile pod',
-    family: 'launcher',
-    size: 'XS',
-    mounts: ['external'],
-    length: 2.6,
-    mass: tonnes(2.6),
-    power: 1,
-    heat: 0,
-    crew: 0,
-    ammo: ['missile-dart'],
-    effect: { kind: 'launcher', tubes: 8, holds: 8, cycle: 30, rounds: ['missile-dart'] },
-    rating: 0.35,
-    text: 'Eight small missiles in one box. A Mantis tank has it behind the turret on her roof.',
-    basis: stated('ch 54, 14:21; ch 54, 19:01'),
-    universe: 'black-ship',
-  },
-];
-
 export type Round = {
   id: Ammo;
   name: string;
@@ -235,6 +161,7 @@ export type Round = {
   at?: string;
 };
 export const rounds: Record<Ammo, Round> = {
+  ...blackRounds,
   slug: {
     id: 'slug',
     name: 'Slug',
@@ -332,46 +259,6 @@ export const rounds: Record<Ammo, Round> = {
     stoppable: true,
     text: 'Knocks a shield down and leaves the hull whole.',
     at: 'ch 3, 23:56; ch 39, 8:48:34',
-  },
-  'missile-hawk': {
-    id: 'missile-hawk',
-    name: 'Hawk missile',
-    damage: 9,
-    shield: 0.3,
-    armor: 1,
-    stoppable: true,
-    text: 'A third of a common missile, and weak against a shield. It comes in volleys.',
-    at: 'ch 6, 1:32:06; ch 15, 6:14:41',
-  },
-  'missile-dart': {
-    id: 'missile-dart',
-    name: 'Short-range missile',
-    damage: 2.5,
-    shield: 0.4,
-    armor: 1.2,
-    stoppable: true,
-    text: 'Made for the tread of a tank and for a flyer close by. Its motor burns only for seconds.',
-    at: 'ch 54, 19:01',
-  },
-  'mine-tactical': {
-    id: 'mine-tactical',
-    name: 'Tactical mine',
-    damage: 90,
-    shield: 0.5,
-    armor: 1.6,
-    stoppable: true,
-    text: 'Floats cold and unseen until somebody sets it off, or comes too near.',
-    at: 'ch 9, 2:39:12; ch 16, 6:33:12',
-  },
-  'counter-missile': {
-    id: 'counter-missile',
-    name: 'Counter missile',
-    damage: 2,
-    shield: 1,
-    armor: 0.2,
-    stoppable: true,
-    text: 'Made to hit another missile. A ship hardly feels it.',
-    at: 'ch 8, 2:16:11',
   },
   'drone-ripper': {
     id: 'drone-ripper',

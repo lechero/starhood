@@ -21,6 +21,7 @@ import type { Loadout } from '../../lib/fitting/hardpoints';
 import { rangeDrone } from '../aurora/range-effects';
 import { barrels, drawn, seat, unitsPerMetre, type Barrel, type Body } from './mount';
 import { macCoils } from './parts';
+import { blackPatterns } from './parts/black-ship';
 
 // One salvo of everything a ship carries, fired from the muzzles of her parts.
 // The plan is plain data, so a test can read it. The picture is three draw
@@ -81,7 +82,7 @@ export type SalvoPlan = {
 
 const REACH = 230,
   LANE = 30;
-type Pattern = { rounds: number; gap: number; flight: number; tail: number; width: number; color: number };
+export type Pattern = { rounds: number; gap: number; flight: number; tail: number; width: number; color: number };
 const patterns: Partial<Record<Family, Pattern>> = {
   mac: { rounds: 1, gap: 0, flight: 0.34, tail: 0.5, width: 0.05, color: 0xffd9a0 },
   rail: { rounds: 3, gap: 0.42, flight: 0.44, tail: 0.24, width: 0.035, color: 0xffbe55 },
@@ -90,33 +91,8 @@ const patterns: Partial<Record<Family, Pattern>> = {
 };
 const plasma: Pattern = { rounds: 3, gap: 0.5, flight: 0.62, tail: 0.07, width: 0.13, color: 0x39ffdf };
 const pulse: Pattern = { rounds: 6, gap: 0.16, flight: 0.46, tail: 0.1, width: 0.05, color: 0xb89aff };
-// A beam is there all at once and stays for a moment: its tail is longer than the way.
-const beam = (color: number, width: number, stays: number): Pattern => ({
-  rounds: 1,
-  gap: 0,
-  flight: 0.1,
-  tail: 10 * stays,
-  width,
-  color,
-});
-/** Guns that do not look like the rest of their family. */
-const special: Record<string, Pattern> = {
-  'laser-m': beam(0xff8d5a, 0.05, 0.5),
-  'laser-l': beam(0xff8d5a, 0.05, 0.7),
-  'particle-l': beam(0xe2a0ff, 0.035, 0.6),
-  'particle-xl': beam(0xe2a0ff, 0.035, 0.9),
-  'pulse-beam': beam(0x7fc4ff, 0.05, 1.5),
-  'pulse-beam-turret': beam(0x7fc4ff, 0.05, 1.3),
-  'mass-driver-m': { rounds: 2, gap: 0.8, flight: 0.9, tail: 0.05, width: 0.05, color: 0xffd9a0 },
-  'coil-xs': { rounds: 10, gap: 0.13, flight: 0.36, tail: 0.08, width: 0.04, color: 0x9fd8ff },
-  'coil-s': { rounds: 10, gap: 0.13, flight: 0.36, tail: 0.08, width: 0.04, color: 0x9fd8ff },
-  'pd-kinetic': { rounds: 16, gap: 0.05, flight: 0.3, tail: 0.05, width: 0.03, color: 0xffcf83 },
-  'pd-xs': { rounds: 16, gap: 0.05, flight: 0.3, tail: 0.05, width: 0.03, color: 0xffcf83 },
-  'cannon-tri-s': { rounds: 2, gap: 0.9, flight: 0.5, tail: 0.12, width: 0.05, color: 0xffb060 },
-  'rail-micro-xs': { rounds: 1, gap: 0, flight: 0.3, tail: 0.4, width: 0.06, color: 0xbfe2ff },
-};
 const patternOf = (part: Component) =>
-  special[part.id] ??
+  blackPatterns[part.id] ??
   (part.family === 'energy' ? (part.id.startsWith('pulse') ? pulse : plasma) : patterns[part.family]);
 /** Seconds that light gathers at the mouth of a gun that must charge. */
 const GATHERS = 1.4;

@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { silhouettes } from '~/data/encyclopedia/silhouettes';
+import { outlines } from '~/data/encyclopedia/outlines';
 import sizes from '~/data/encyclopedia/line-up.json';
 import { mates, shipOf, ships, usualMate } from '~/engine/company';
 import { encyclopedia, entryOf, related } from '~/engine/encyclopedia';
@@ -54,7 +54,7 @@ describe('the fleet of a page', () => {
   });
 
   it('can draw every ship', () => {
-    expect(ships.filter((s) => !silhouettes[s.id]).map((s) => s.id)).toEqual([]);
+    expect(ships.filter((s) => !outlines[s.id]).map((s) => s.id)).toEqual([]);
   });
 });
 

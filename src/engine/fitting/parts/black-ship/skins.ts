@@ -1,4 +1,4 @@
-import type { Vec3 } from '../../../lib/astro/kepler';
+import type { Vec3 } from '../../../../lib/astro/kepler';
 import {
   block,
   brass,
@@ -14,7 +14,7 @@ import {
   spread,
   steel,
   type Pen,
-} from '../shapes';
+} from '../../shapes';
 
 // What goes over a hull: the skin that hides it, tiles that burst, shell that
 // grows, and the shimmer in a hangar door. A skin covers a whole ship, so the

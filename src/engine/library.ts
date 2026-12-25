@@ -2,7 +2,7 @@ import { isOpen } from '../lib/encyclopedia/universes';
 import { partById } from '../lib/fitting/components';
 import type { Ship } from '../lib/fitting/locker';
 import * as black from './black-ship/hulls';
-import { blackShip, isBlackShip, type BlackShipHull } from './black-ship-fleet';
+import { blackShip, blackShipUniverse, isBlackShip, type BlackShipHull } from './black-ship-fleet';
 import type { SizeRow } from './fleet-table';
 import * as species from './new-species/hulls';
 import { isNewSpecies, newSpecies, type NewSpeciesHull } from './new-species-fleet';
@@ -18,7 +18,7 @@ export const isLibraryHull = (id: string): id is LibraryId => isNewSpecies(id) |
 export const librarySize = (id: LibraryId): SizeRow<string> => (isNewSpecies(id) ? newSpecies[id] : blackShip[id]);
 export const libraryHulls: readonly LibraryId[] = [...species.builtHulls, ...black.builtHulls];
 /** Those a visitor may see. A universe that waits for its author has none. */
-export const openHulls = libraryHulls.filter((id) => isOpen(isNewSpecies(id) ? 'new-species' : 'black-ship'));
+export const openHulls = libraryHulls.filter((id) => isOpen(isNewSpecies(id) ? 'new-species' : blackShipUniverse));
 /** One of these ships as the fitting rules see her, once she is built. */
 export const libraryShip = (id: LibraryId): Ship | undefined =>
   isNewSpecies(id) ? species.newSpeciesShip(id) : black.blackShipShip(id);

@@ -13,6 +13,8 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "noEmit": true,
+    // vite.config.ts names its imports as Node wants them.
+    "allowImportingTsExtensions": true,
     "paths": { "~/*": ["./src/*"] },
 
     // Type Checking & Safety

@@ -63,19 +63,19 @@ Write one row for each mount, or for each row of equal mounts:
 
 ## Add a part
 
-1. Find its family file in `src/lib/fitting/components/` and add a row.
+1. Find its family file in `src/lib/fitting/components/` and add a row. A part from The Black Ship goes in the folder `black-ship/` there, because that universe [waits for its author](ENCYCLOPEDIA.md#a-universe-can-wait).
 2. `length` in meters sets the size and the model. `tonnes(length)` gives the mass.
 3. `effect` says what the part does. The kinds are in `components/types.ts`. A new kind does nothing until `battleOf` in `battle.ts` counts it and `figuresOf` in `bench.ts` puts it on the fitting screen. No test tells you that either is missing.
 4. A weapon names a row of `partReach`. If no row fits, add one to `ranges.ts`. A test fails when a reach is written anywhere else.
 5. Say how we know: `stated('ch 34, 7:28:26')` when the source says it, `workedOut(...)` when it follows from the source, `ours` when we made it up.
 6. `rating` is its weight in a raid, on the scale of `strengthOf` in `src/lib/world/raids.ts`, where a frigate is 2. A small part that does not fight has 0 to 0.3.
 7. `bound: true` keeps a part out of every shop. The spinal MAC and the trap rack are laid down with their ships.
-8. Give it a model: a function in `src/engine/fitting/parts/`, in the file of its family, and a line in `draws` in `parts.ts` that calls it.
+8. Give it a model: a function in `src/engine/fitting/parts/`, in the file of its family, and a line in `draws` in `parts.ts` that calls it. For a part from The Black Ship, both are in `parts/black-ship/`.
    - Build it in meters with the helpers in `shapes.ts`. +X is the way it looks, and +Z is out of the hull.
    - Seen close it has 300 to 3,000 triangles, or up to 6,000 at XL. Seen from afar it has 200 at most.
    - Return where its shots leave only when the effect is a gun, a launcher or a defense. Other parts return nothing.
    - `node --import tsx scripts/part-views.ts <output directory> <id>` draws it.
-9. The range picks what a part fires by its family, in `salvo.ts`. A part that throws something new needs a row there too.
+9. The range picks what a part fires by its family, in `salvo.ts`. A part that throws something new needs a row there too, or in `parts/black-ship/index.ts`.
 10. Run `pnpm exec vitest run src/lib/fitting src/engine/fitting`. The recipe, the price, the page in the encyclopedia and the place on the fitting screen follow from the row.
 
 An agent that had never seen the code tried this page on 2026-12-25 with a grapple launcher, a part with a new effect. The page fell short on steps 3, 8 and 9, which are better now.
@@ -113,7 +113,7 @@ What a part does outside a gun duel is in three small places. `aboard.ts` has th
 
 ### Drills on the range
 
-The fitting screen has a list beside the ship, *On the range*. What it offers follows from her parts: `drills.ts` in `src/lib/fitting` says which, and `drills.ts` in `src/engine/fitting` plans the shots from the same rules a duel uses. The words above the picture say the true distances and counts. The picture is squeezed so that the eye can hold it.
+The fitting screen has a list beside the ship, *On the range*. What it offers follows from her parts: `drills.ts` in `src/lib/fitting` says which, and `black-ship-drills.ts` in `src/engine/fitting` plans the shots from the same rules a duel uses. The words above the picture say the true distances and counts. The picture is squeezed so that the eye can hold it.
 
 | Drill | Needs | What it shows |
 | --- | --- | --- |

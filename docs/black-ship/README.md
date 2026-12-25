@@ -2,7 +2,7 @@
 
 A fan study of *The Black Ship, Book one* by [u/EkhidnaWritez](https://www.reddit.com/user/EkhidnaWritez/), read aloud by [SciFi Stories](https://www.youtube.com/watch?v=YWEGUfIptxI): 25 chapters, 11 hours 33 minutes. The story, its names and its world belong to the author. The models, drawings, words and rules here are ours.
 
-**The author has not been asked yet. Until there is a yes, players never see any of this.** It shows in development only. The switch is `waiting: true` on the `black-ship` row in [`src/lib/encyclopedia/universes.ts`](../../src/lib/encyclopedia/universes.ts). It covers the encyclopedia pages, and it also keeps the new parts out of shops and recipes.
+**The author has not been asked yet. Until there is a yes, players never see any of this.** It shows in development only. The switch is `waiting: true` in [`src/data/black-ship/universe.ts`](../../src/data/black-ship/universe.ts). It covers the encyclopedia pages, it keeps the new parts out of shops and recipes, and it leaves all of it out of a production build. For that to work, **every file about this universe has `black-ship` in its path**. [A universe can wait](../ENCYCLOPEDIA.md#a-universe-can-wait) has the rules.
 
 ## What is where
 
@@ -33,8 +33,8 @@ node --import tsx scripts/fitting-table.ts
 - Sizes: `src/engine/black-ship-fleet.ts`. No length is typed anywhere else.
 - Hulls: `src/engine/black-ship/`. `<ship>.data.ts` holds the mounts, `<ship>.ts` builds the shape, and `hulls.ts` lists them. The kits are shared shapes for one side.
 - Second looks: `wounds.ts` is what a battle did to a ship, `company.ts` is who flies or lies beside her, and `looks.ts` is other paint, another state or a small thing that belongs to her. A line in one of these files gives her page a button.
-- Parts: `src/lib/fitting/components/`, with `universe: 'black-ship'`. They fit on every ship of the game that has the right mount. How mounts work is in [HARDPOINTS.md](../HARDPOINTS.md).
-- Pages: `src/data/black-ship/`.
+- Parts: `src/lib/fitting/components/black-ship/`, with `universe: 'black-ship'`. Their models are in `src/engine/fitting/parts/black-ship/`, and their drills in `black-ship-drills.ts`. They fit on every ship of the game that has the right mount. How mounts work is in [HARDPOINTS.md](../HARDPOINTS.md).
+- Pages: `src/data/black-ship/`. Their drawings are in `src/components/encyclopedia/scenes/black-ship/`.
 - The ships are guests. They are in the encyclopedia, on the fitting screen and on the weapons range. None is in `capitals`, so none ever flies on a live chart.
 
 ## Rules

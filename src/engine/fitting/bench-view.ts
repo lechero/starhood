@@ -20,7 +20,7 @@ import { shipOrbit } from '../ship-transit';
 import { createSky } from '../sky';
 import { makeGlowTexture } from '../textures';
 import { drawn, mountParts, unitsPerMetre } from './mount';
-import { drill } from './drills';
+import { drill } from './black-ship-drills';
 import { salvo, shake } from './salvo';
 
 // The ship on the fitting screen: her hull, the parts of the loadout on it, and

@@ -3,7 +3,7 @@ import { houses, sideNames, type House } from '~/data/black-ship/houses';
 import { places } from '~/data/black-ship/places';
 import { entryOf } from '~/engine/encyclopedia';
 import { covered, type Reading } from '~/lib/encyclopedia/universes';
-import { figures } from '../figures';
+import { figures } from './figures';
 
 /** Who stands with whom: two sides, and the ones who wait between them. */
 export function Houses(props: { reading: Reading; open: (id: string) => void }) {
@@ -118,7 +118,7 @@ export function Animals() {
           <circle cx="4" cy="-90" r="1.4" fill="#0b0f14" />
         </g>
         <g transform="translate(400 310) scale(1.68)">
-          <path d={figures['tbs-human']!.path} fill="#5d7488" />
+          <path d={figures['tbs-human'].path} fill="#5d7488" />
         </g>
         <g transform="translate(540 180)">
           <circle r="58" fill="#0d2134" stroke="#98c9ef" stroke-opacity=".5" stroke-width="2" />

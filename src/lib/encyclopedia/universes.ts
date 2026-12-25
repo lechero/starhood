@@ -1,11 +1,12 @@
 // The universes of the encyclopedia, whose they are, and how far a reader has
 // come in the books of each. What a page says is in src/data/encyclopedia/page.ts.
 // Plain data only, so that lists and tests need no 3D code.
+import { blackShipSetting } from '../../data/black-ship/universe.ts';
 import type { Tier } from '../../data/encyclopedia/page';
 
 /** `tier` is how sure a fact from there is. Without one, the story itself says it. */
 export type Credit = { author: string; about: string; links: { label: string; url: string; tier?: Tier }[] };
-type Setting = {
+export type Setting = {
   name: string;
   short: string;
   color: number;
@@ -15,7 +16,7 @@ type Setting = {
   books?: readonly (readonly [number: number, title: string])[];
   /** How many of them we take a new reader to have finished. */
   finished?: number;
-  /** Shown only while we work on it. It opens when its author has said yes. */
+  /** Shown only while we work on it, and left out of a production build. It opens when its author has said yes. */
   waiting?: true;
   /** The mark for a wiki that readers did not write. */
   wiki?: { mark: string; note: string };
@@ -85,29 +86,7 @@ export const universes = {
     // The ending of book one is what most of this universe gives away.
     finished: 0,
   },
-  'black-ship': {
-    name: 'The Black Ship',
-    short: 'Black Ship',
-    color: 0xff9ba3,
-    credit: {
-      author: 'u/EkhidnaWritez',
-      about: 'A fan work, and not official. The models are our own, built to the sizes the author has published.',
-      links: [
-        { label: 'The story, read by SciFi Stories', url: 'https://www.youtube.com/watch?v=YWEGUfIptxI' },
-        { label: 'The author on Ko-fi', url: 'https://ko-fi.com/ekhidnawritez', tier: 'author' },
-        { label: 'The writers’ own wiki, CC BY-SA', url: 'https://tbsu.fandom.com', tier: 'wiki' },
-      ],
-    },
-    books: [
-      [1, 'Book one'],
-      [2, 'Book two'],
-      [3, 'Book three'],
-      [4, 'The later books'],
-    ],
-    finished: 0,
-    waiting: true,
-    wiki: { mark: 'Wiki', note: 'From the writers’ own wiki.' },
-  },
+  ...blackShipSetting,
 } as const satisfies Record<string, Setting>;
 export type Universe = keyof typeof universes;
 export const settingOf = (universe: Universe): Setting => universes[universe];

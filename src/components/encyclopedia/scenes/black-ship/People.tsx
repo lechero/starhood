@@ -1,10 +1,10 @@
 import { For, Match, Show, Switch, createSignal } from 'solid-js';
-import { drazzanPieces, figures, ykantiPieces } from '../figures';
+import { drazzanPieces, figures, ykantiPieces } from './figures';
 
 // Two peoples of The Black Ship that a flat shape does not explain: one hides
 // its head and talks in color, the other shows by its feathers who it is.
 
-const human = figures['tbs-human']!.path;
+const human = figures['tbs-human'].path;
 
 /** Which color means what is our own guess. The story says that petals change with the mood. */
 const moods = [

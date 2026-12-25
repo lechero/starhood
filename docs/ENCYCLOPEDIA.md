@@ -34,12 +34,13 @@ Three charts are under **Overviews**: who serves whom, how tall everyone is, and
 | Text about the Frontiers powers | `src/data/frontiers/` |
 | Text about Expeditionary Force | `src/data/exforce/` |
 | Text about The New Species | `src/data/new-species/` |
-| Text about The Black Ship | `src/data/black-ship/` |
+| Text about The Black Ship, and its row in the table of universes | `src/data/black-ship/` |
+| How a universe stays out of the live site | `scripts/waiting-universes.ts`, `src/lib/encyclopedia/stand-in.ts` |
 | Pages of the ship parts | `src/engine/part-pages.ts` |
 | Search | `src/engine/encyclopedia-search.ts` |
 | Links from the rest of the game | `src/engine/encyclopedia-links.ts`, `src/components/ui/EntryLink.tsx` |
 | The 3D stage | `src/components/encyclopedia/Stage.tsx`, `src/engine/encyclopedia-view.ts` |
-| Drawings that explain an idea, a battle or a place | `src/components/encyclopedia/Scene.tsx`, `scenes/` |
+| Drawings that explain an idea, a battle or a place | `src/components/encyclopedia/Scene.tsx`, `scenes/<universe>/` |
 | The one stage for every ship of the books | `src/engine/ship-stage.ts`, `src/engine/ship-stage/` |
 
 ## Rules
@@ -51,7 +52,7 @@ Three charts are under **Overviews**: who serves whom, how tall everyone is, and
 - **A fact from a book needs a `tier`**, and a page with such facts needs a source. Use `ours` for what we made up. Where the source gives a chapter and a time, put them in `at`.
 - **Use the same words for the same thing.** `Length`, `Diameter` or `Height` says what was measured, and the tier says how sure it is. `Weapons` is what the source says and `Weapons on our model` is what we built. The section about our design is `Our model`. Other ships of a class go in a list made with `classmates`, never in a fact. A test fails on the old words.
 - **Give a spoiler its book number**: on a page, a fact, a section, a name or a link. If the name of a covered page is in an open text, a test fails.
-- **A universe can wait.** With `waiting: true` in its row of `universes`, it shows only while we work on it. A visitor to the live site sees none of it: no page, no search result, no link, no heading and no number that counts it. The Black Ship waits until its author says yes. `black-ship-pages.test.ts` sees to it.
+- **A universe can wait.** With `waiting: true` in its row, it shows only while we work on it. A visitor to the live site sees none of it, and none of it is in the scripts the site sends. [How that works](#a-universe-can-wait) is below.
 - **Write in your own words.** Link to pictures and never copy them.
 - **To link from a screen of the game**, use `<EntryLink id={powerPage(id)} about={name}>`. It opens in a new tab, so the flight goes on.
 
@@ -69,6 +70,25 @@ All text has one shape, `Article`: a summary, facts, sections, names, links and 
 
 When a page gets another address, put the old one in `moved` in `encyclopedia-links.ts`.
 
+### A universe can wait
+
+The Black Ship waits until its author says yes. The switch is one line, `waiting: true`, in `src/data/black-ship/universe.ts`. While it stands there:
+
+- **The development server and the tests show everything.** Nothing is different for us.
+- **A production build never reads the universe.** Every import with `black-ship` in its path gets `stand-in.ts`, which has the same names with nothing in them. The plugin is in `scripts/waiting-universes.ts`.
+- **The build then searches its own output** for names that only this universe has: the scripts, the workers, the styles, the names of the files and the public folder. When it finds one, it stops and says where. So a deploy stops too.
+- **The pages hide it as well.** `isOpen` keeps it out of every list, search and count. `black-ship-pages.test.ts` sees to it.
+
+What this asks of you:
+
+1. Put everything about the universe in a file or a folder with `black-ship` in its name: text, tables, hulls, parts, drills, drawings and outlines. Shared code only imports lists and tables from there, and adds them to its own.
+2. When shared code imports a new name from there, give `stand-in.ts` the same name with an empty value. The build stops until you do.
+3. When a page is about something new, one of its words must be in `names` in `waiting-universes.ts`. `stand-in.test.ts` fails when a page has none of them, or when a page of another universe has one.
+
+When the author says yes, take the line `waiting: true` away. The next build has everything. `thumb.test.ts` then asks for the small pictures of its pages, which are not in `public/` until that day.
+
+To let another universe wait, put `waiting: true` in its row, move it behind its own name in the same way, and give it a row in `waiting-universes.ts`.
+
 ### What a new universe gets by itself
 
 These read the entries, whatever universe they are from. Do not build one of them for a single series.
@@ -79,7 +99,7 @@ These read the entries, whatever universe they are from. Do not build one of the
 | A fleet on the page of a power or a people | links from its ships, and their lengths and outlines | `FleetList.tsx` |
 | A seat beside any ship, in **Scale** and in **Docking** | a length, and a kind of model that `anyShip` can build | `company.ts`, `any-ship.ts`, `pair-view.ts` |
 | An emblem in the list and on the stage | `emblem`, and `source: { emblem }` when it is the picture of the page | `emblem.ts`, `emblem-view.ts` |
-| A drawing that answers in place of a model | `source: { scene, topic }`, and the drawing in `Scene.tsx` | `Scene.tsx`, `scenes/` |
+| A drawing that answers in place of a model | `source: { scene, topic }`, and the drawing in `scenes/<universe>/` | `Scene.tsx`, `scenes/` |
 | The buttons under a standing figure | `figureOffer` in what its view offers | `exhibit.ts` |
 | A row in **How far I’ve read** | `books` in its row of `universes` | `reading.tsx` |
 

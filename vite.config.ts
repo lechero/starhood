@@ -3,6 +3,11 @@ import tailwindcss from '@tailwindcss/vite';
 import { fileRoutes } from 'filesystem-routing/vite';
 import { defineConfig } from 'vitest/config';
 import solid from '@solidjs/vite-plugin';
+import { leaveOut } from './scripts/waiting-universes.ts';
+import { settingOf, universes, type Universe } from './src/lib/encyclopedia/universes.ts';
+
+// A universe with `waiting: true` in its row stays out of a production build.
+const waiting = (Object.keys(universes) as Universe[]).filter((id) => settingOf(id).waiting);
 
 export default defineConfig({
   // Turnkey streaming SSR: no index.html and no entry files. The plugin
@@ -10,6 +15,7 @@ export default defineConfig({
   // `vite build` emits client assets to dist/client and the request handler
   // to dist/server, plus the Node server (dist/server/node.js) `pnpm start` runs.
   plugins: [
+    leaveOut(waiting),
     solid({
       start: {
         middleware: './src/middleware.ts',
@@ -43,7 +49,8 @@ export default defineConfig({
     testTimeout: 20_000,
   },
   // The figure carver loads one species at a time, so its worker is split too.
-  worker: { format: 'es' },
+  // Workers are built on their own, with their own plugins.
+  worker: { format: 'es', plugins: () => [leaveOut(waiting)] },
   build: {
     target: 'esnext',
     assetsInlineLimit: 0,
