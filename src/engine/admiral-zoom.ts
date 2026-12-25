@@ -22,6 +22,9 @@ export const ADMIRAL_SECTOR = 32;
 export const ADMIRAL_APPROACH = 128;
 export const ADMIRAL_THEATER = 512;
 export const LOCAL_LIMIT_KM = 2_000_000;
+// The same for the grid of a fight at close quarters. What is farther off is
+// on the orbital chart.
+export const BATTLE_GRID_KM = 2000;
 export const nearOrbitKm = (bodyRadius: number) => bodyRadius * 1.2;
 // Inside the station ring the chart keeps closing on the followed ship:
 // first a stretch of the ring, then the hulls and yards beside her. Each
@@ -31,6 +34,7 @@ export const CHART_CLOSEUPS = [
   ['Vicinity', 1 / 9],
   ['Quadrant', 1 / 3],
 ] as const;
+const BATTLE_TWIN = Math.log(1.15);
 type Level = { name: string; zone: Zone; range: string };
 type Preset = Level & { tick: number; log: number };
 export type SmartView = 'Ship' | 'Fleet' | 'Orbit' | 'Local' | 'Route' | 'Sol';
@@ -125,9 +129,12 @@ export function admiralZoom(
   }
   add('Hull', 'ship', (0.5 * nearKm) / SHIP_MAX);
   add('Ship', 'ship', nearKm / SHIP_MAX);
-  if (engagementKm !== ADMIRAL_FORMATION) add('Formation', 'tactical', ADMIRAL_FORMATION);
-  if (engagementKm) add('Battle', 'tactical', engagementKm);
-  if (engagementKm < ADMIRAL_SECTOR) add('Sector', 'tactical', ADMIRAL_SECTOR);
+  // A fight wider than the flight scene has its stop on the chart.
+  const wide = engagementKm > ADMIRAL_THEATER;
+  const sceneKm = wide ? 0 : engagementKm;
+  if (sceneKm !== ADMIRAL_FORMATION) add('Formation', 'tactical', ADMIRAL_FORMATION);
+  if (sceneKm) add('Battle', 'tactical', sceneKm);
+  if (sceneKm < ADMIRAL_SECTOR) add('Sector', 'tactical', ADMIRAL_SECTOR);
   const local = Math.max(orbit.stations, hostDistance);
   const charts: [string, Zone, number][] = [];
   if (hostDistance <= orbit.stations) {
@@ -140,6 +147,17 @@ export function admiralZoom(
   // Never insert a nearly identical stop next to a system or planet fit.
   if (routeKm > Math.max(local, orbit.system) * 1.35 && routeKm < SOLAR_MIN)
     charts.push(['Transfer', 'navigation', routeKm]);
+  if (wide && engagementKm < SOLAR_MIN) {
+    // One stop for one range: the station and system fits stand in for a fight
+    // of their size, and any other fit gives way to it.
+    const twin = charts.findIndex(([, , span]) => Math.abs(Math.log(span / engagementKm)) < BATTLE_TWIN);
+    const keeps = twin >= 0 && ['Stations', 'Local system'].includes(charts[twin][0]);
+    if (!keeps) {
+      if (twin >= 0) charts.splice(twin, 1);
+      const after = charts.findIndex(([, , span]) => span > engagementKm);
+      charts.splice(after < 0 ? charts.length : after, 0, ['Battle', 'navigation', engagementKm]);
+    }
+  }
   charts.push(['Inner Sol', 'solar', SOLAR_FIT], ['Belt', 'solar', BELT_FIT]);
   charts.push(['Giants', 'solar', 11 * AU_KM], ['Outer Sol', 'solar', SOLAR_MAX]);
   // The station ring of a small asteroid is closer than the theater edge.
@@ -148,7 +166,7 @@ export function admiralZoom(
     ['Approach', ADMIRAL_APPROACH],
     ['Theater', ADMIRAL_THEATER],
   ] as const)
-    if (span > engagementKm && span * 1.5 <= charts[0][2]) add(name, 'tactical', span);
+    if (span > sceneKm && span * 1.5 <= charts[0][2]) add(name, 'tactical', span);
   const edge = levels.length - 1;
   for (const chart of charts) add(...chart);
 
@@ -167,7 +185,7 @@ export function admiralZoom(
     const range = name === 'Ship' ? levels[1].range : admiralRange(km);
     return { name, position, log, range };
   }
-  fits.push(fit('Ship', spans[1]), fit('Fleet', engagementKm || ADMIRAL_FORMATION), fit('Orbit', orbitKm));
+  fits.push(fit('Ship', spans[1]), fit('Fleet', sceneKm || ADMIRAL_FORMATION), fit('Orbit', orbitKm));
   if (courseKm > 0) fits.push(fit('Route', Math.max(orbit.stations, courseKm)));
   fits.push(fit('Sol', SOLAR_MAX));
   // Local is an explicit alternate projection, never a stop in the existing
@@ -178,7 +196,7 @@ export function admiralZoom(
     const index = levels.findIndex(
       (level, i) =>
         i > position + 0.01 &&
-        !(engagementKm && level.name === 'Formation') &&
+        !(sceneKm && level.name === 'Formation') &&
         level.name !== 'Approach' &&
         level.name !== 'Quadrant' &&
         level.name !== 'Belt',

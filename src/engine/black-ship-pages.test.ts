@@ -7,13 +7,15 @@ import { shipTexts } from '../data/black-ship/ships';
 import { peoples } from '../data/black-ship/species';
 import { technology } from '../data/black-ship/technology';
 import { battlePage, peoplePage, placePage, sidePage, techPage } from '../data/black-ship/text';
-import { covered, settingOf } from '../lib/encyclopedia/page';
+import { covered, settingOf, type Reading } from '../lib/encyclopedia/page';
 import { classes } from '../lib/flight/registry';
 import { blackShipHulls, blackShipSize, isBlackShip } from './black-ship-fleet';
 import { builtHulls } from './black-ship/hulls';
-import { capitals, craft } from './capitals';
+import { capitals, craft } from './capital-table';
+import { canHide } from './library';
 import { libraryHull } from './library-hulls';
-import { encyclopedia, entryById, relatedTo, searchEntries, titleOf } from './encyclopedia';
+import { encyclopedia, entryOf, related } from './encyclopedia';
+import { find } from './encyclopedia-search';
 
 const pages = encyclopedia.filter((entry) => entry.universe === 'black-ship');
 /** Everything on a page that nobody has to ask for. */
@@ -23,8 +25,8 @@ const openText = (entry: (typeof pages)[number]) =>
     entry.type,
     entry.description,
     entry.aliases,
-    ...(entry.facts ?? []).flatMap((f) => (f.spoils ? [f.label] : [f.label, f.value])),
-    ...(entry.sections ?? []).flatMap((s) => (s.spoils ? [s.title] : [s.title, s.text])),
+    ...entry.facts.flatMap((f) => (f.book ? [f.label] : [f.label, f.value])),
+    ...entry.sections.flatMap((s) => (s.book ? [s.title] : [s.title, ...s.text])),
   ].join(' ');
 
 it('has a page for every people, side, idea, battle, place and built ship', () => {
@@ -36,7 +38,7 @@ it('has a page for every people, side, idea, battle, place and built ship', () =
     ...places.map((p) => placePage(p.id)),
     ...builtHulls,
   ];
-  for (const id of expected) expect(entryById(id), id).toBeDefined();
+  for (const id of expected) expect(entryOf(id), id).toBeDefined();
   expect([peoples, sides, technology, battles, places].map((list) => list.length)).toEqual([3, 10, 7, 5, 4]);
   expect(blackShipHulls.filter((hull) => !shipTexts[hull])).toEqual([]);
 });
@@ -48,37 +50,37 @@ it('keeps her ships out of the game', () => {
 
 it('gives each ship one side, and leads somewhere from every link', () => {
   for (const hull of builtHulls) {
-    const side = relatedTo(hull).filter((group) => group.heading === 'Faction');
-    expect(side.flatMap((group) => group.entries).length, hull).toBe(1);
+    const side = related(entryOf(hull)!).filter((group) => group.as === 'operated by');
+    expect(side.flatMap((group) => group.ties).length, hull).toBe(1);
   }
   for (const entry of pages)
-    for (const { to } of entry.links ?? []) expect(entryById(to), `${entry.id} to ${to}`).toBeDefined();
-  for (const { page } of houses) if (page) expect(entryById(page), page).toBeDefined();
+    for (const { to } of entry.links) expect(entryOf(to), `${entry.id} to ${to}`).toBeDefined();
+  for (const { page } of houses) if (page) expect(entryOf(page), page).toBeDefined();
 });
 
 it('credits the author and says how sure each fact is', () => {
-  const { credit } = settingOf('black-ship');
+  const { credit, page } = settingOf('black-ship');
   expect(credit?.author).toBe('u/EkhidnaWritez');
-  expect(entryById(credit!.page!)).toBeDefined();
+  expect(entryOf(page!)).toBeDefined();
   for (const entry of pages)
-    for (const fact of entry.facts ?? []) {
+    for (const fact of entry.facts) {
       const here = `${entry.id}: ${fact.label}`;
-      if (fact.level === 'official' && !entry.id.startsWith('tbs-') && !/^First seen$/.test(fact.label))
+      if (fact.tier === 'stated' && !entry.id.startsWith('tbs-'))
         expect(fact.at, here).toBeTruthy();
       expect(String(fact.value), here).not.toMatch(/^unknown$/i);
     }
 });
 
 it('keeps later books and the turns of this one covered', () => {
-  const shadow = entryById('tbs-shadow')!;
-  expect(covered(shadow.spoils, shadow.universe, {})).toBe(true);
-  expect(titleOf(shadow, {})).toBe('A late discovery');
-  expect(searchEntries('regent class')).toEqual([]);
-  expect(searchEntries('regent class', { reading: { 'black-ship': 2 } }).length).toBeGreaterThan(0);
+  const shadow = entryOf('tbs-shadow')!;
+  expect(covered(shadow.book, shadow.universe, {})).toBe(true);
+  const regent = (reading: Reading) => find('regent class', { universe: 'black-ship' }, reading);
+  expect(regent({})).toEqual([]);
+  expect(regent({ 'black-ship': 2 }).length).toBeGreaterThan(0);
   const secret = blackShipHulls.filter((hull) => blackShipSize(hull).spoiler);
   expect(secret.length).toBeGreaterThan(4);
   for (const entry of pages) {
-    if (covered(entry.spoils, entry.universe, {})) continue;
+    if (covered(entry.book, entry.universe, {})) continue;
     const open = openText(entry);
     expect(open, entry.id).not.toMatch(
       /\bRevenant\b|\bMauler\b(?! (Mark )?IV)|Regent class|Raptor Mark II\b|Ur Diviner/,
@@ -92,7 +94,7 @@ it('spells names as the author does', () => {
   const heard =
     /\b(Kon|Drazen|Drazan|Aster|Windfield|Kalin|Gimore|Finegan|Finnigan|Gintrax|Draymore|Kaston|Ishall|Icanti)\b/;
   for (const entry of pages)
-    for (const { title, text } of entry.sections ?? []) expect(title + ' ' + text, entry.id).not.toMatch(heard);
+    for (const { title, text } of entry.sections) expect([title, ...text].join(' '), entry.id).not.toMatch(heard);
 });
 
 it('names only what is on the map, and shows somebody in every step', () => {
@@ -117,7 +119,7 @@ it('names only what is on the map, and shows somebody in every step', () => {
 });
 
 it('lets the ships with a stealth skin go dark, and shows two of them hurt', () => {
-  const hiding = builtHulls.filter((hull) => libraryHull(hull)?.hides);
+  const hiding = builtHulls.filter(canHide);
   expect(hiding).toEqual(expect.arrayContaining(['tbs-noir-navio', 'tbs-beak', 'tbs-corvus', 'tbs-impaler']));
   expect(hiding).not.toContain('tbs-navy-frigate');
   for (const hull of ['tbs-beak', 'tbs-impaler'])
@@ -135,8 +137,13 @@ it('shows a visitor nothing while the author has not said yes', async () => {
   expect(seen.length > 0).toBe(!waits);
   expect(ships.length > 0).toBe(!waits);
   // A heading without a single page under it would give her away as well.
-  for (const { id } of visitor.encyclopedia)
-    for (const { heading, entries } of visitor.relatedTo(id)) expect(entries.length, `${id}: ${heading}`).toBeTruthy();
+  for (const entry of visitor.encyclopedia)
+    for (const { as, ties } of visitor.related(entry)) expect(ties.length, `${entry.id}: ${as}`).toBeTruthy();
+  // Nor may a kind that has none but her pages, or an open page that leads to her.
+  expect(visitor.listed.includes('Battles')).toBe(!waits);
+  const ids = new Set(visitor.encyclopedia.map((entry) => entry.id));
+  for (const entry of visitor.encyclopedia)
+    for (const { to } of entry.links) expect(ids.has(to), `${entry.id} to ${to}`).toBe(true);
   vi.unstubAllEnvs();
   vi.resetModules();
 });

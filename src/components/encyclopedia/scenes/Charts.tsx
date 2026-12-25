@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { houses, sideNames, type House } from '~/data/black-ship/houses';
 import { places } from '~/data/black-ship/places';
-import { entryById } from '~/engine/encyclopedia';
+import { entryOf } from '~/engine/encyclopedia';
 import { covered, type Reading } from '~/lib/encyclopedia/page';
 import { figures } from '../figures';
 
@@ -10,7 +10,7 @@ export function Houses(props: { reading: Reading; open: (id: string) => void }) 
   const [chosen, choose] = createSignal<House>(houses[0]);
   const ties = { head: 'Leads this side', vassal: 'Vassal', friend: 'Friend', none: 'Waits' } as const;
   return (
-    <div class="ec-houses">
+    <div class="en-houses">
       <For each={['astor', 'waiting', 'draymor'] as const}>
         {(side) => (
           <section data-side={side} aria-label={sideNames[side]}>
@@ -35,7 +35,7 @@ export function Houses(props: { reading: Reading; open: (id: string) => void }) 
           {(page) => <button onClick={() => props.open(page())}>Ships and people</button>}
         </Show>
       </p>
-      <p class="ec-note">A solid line is a vassal, and a dashed one is a friend.</p>
+      <p class="en-note">A solid line is a vassal, and a dashed one is a friend.</p>
     </div>
   );
 }
@@ -44,7 +44,7 @@ export function Houses(props: { reading: Reading; open: (id: string) => void }) 
 export function PlaceChart(props: { id: string; open: (id: string) => void }) {
   const place = createMemo(() => places.find((p) => p.id === props.id)!);
   return (
-    <div class="ec-scene">
+    <div class="en-scene">
       <svg viewBox="0 0 1000 540" role="img" aria-label={'Chart of ' + place().name + ', not to scale.'}>
         <For each={place().sky.bodies}>
           {(b) => (
@@ -75,7 +75,7 @@ export function PlaceChart(props: { id: string; open: (id: string) => void }) {
         </For>
         <For each={place().sky.marks}>
           {(m) => (
-            <g class="ec-pin">
+            <g class="en-pin">
               <path d={`M${m.x} ${m.y - 9}L${m.x + 9} ${m.y}L${m.x} ${m.y + 9}L${m.x - 9} ${m.y}Z`} />
               <text x={m.x} y={m.y - 18} text-anchor="middle">
                 {m.label}
@@ -84,12 +84,12 @@ export function PlaceChart(props: { id: string; open: (id: string) => void }) {
           )}
         </For>
       </svg>
-      <div class="ec-views">
-        <For each={place().sky.marks.filter((m) => m.to && entryById(m.to))}>
+      <div class="en-views">
+        <For each={place().sky.marks.filter((m) => m.to && entryOf(m.to))}>
           {(m) => <button onClick={() => props.open(m.to!)}>{m.label}</button>}
         </For>
       </div>
-      <p class="ec-note">What is near what. No source gives distances, so the chart shows none.</p>
+      <p class="en-note">What is near what. No source gives distances, so the chart shows none.</p>
     </div>
   );
 }
@@ -105,13 +105,13 @@ const bug =
   'M-20 0A20 12 0 1 0 20 0 20 12 0 1 0-20 0ZM20-5A8 7 0 1 1 20 5ZM-12-11-18-22M0-12-2-24M11-10 15-21M-12 11-18 22M0 12-2 24M11 10 15 21M27-3 36-10M27 3 36 10';
 export function Animals() {
   return (
-    <div class="ec-scene">
+    <div class="en-scene">
       <svg
         viewBox="0 0 640 336"
         role="img"
         aria-label="A clix’al of three meters beside a human of 1.8 meters, and a lacoa bug seen through a lens."
       >
-        <path class="ec-floor" d="M20 310H620" />
+        <path class="en-floor" d="M20 310H620" />
         <g transform="translate(250 310) scale(2.8)">
           <path d={bird} fill="#7a6d4f" />
           <path d={crest} fill="#5fbf5a" />
@@ -135,7 +135,7 @@ export function Animals() {
           Lacoa, enlarged
         </text>
       </svg>
-      <p class="ec-note">
+      <p class="en-note">
         The book gives the height, the temper and the green feathers. The rest of the drawing is ours.
       </p>
     </div>

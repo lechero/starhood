@@ -2,11 +2,11 @@ import { Group, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { expect, it, vi } from 'vitest';
 import { AdmiralMap } from './admiral-map';
 import { shipOrbit } from './ship-transit';
-import { VesselBattle } from './vessel-battle';
+import { arena } from './battle-trials';
 import { sceneUnitsPerMetre, vesselFraming } from './vessel-framing';
 
 it('fits the live battle to the screen orientation without moving the selected contact', () => {
-  const game = new VesselBattle();
+  const game = arena();
   const layer = { game, focus: game.flag };
   const map = new AdmiralMap(vi.fn(), vi.fn());
   const ship = new Quaternion();
@@ -21,7 +21,7 @@ it('fits the live battle to the screen orientation without moving the selected c
 });
 
 it('fits a tilted engagement across a short phone screen without cropping ships above the plane', () => {
-  const game = new VesselBattle();
+  const game = arena();
   const layer = { game, focus: game.flag };
   const map = new AdmiralMap(vi.fn(), vi.fn());
   const ship = new Quaternion();
@@ -38,7 +38,7 @@ it('fits a tilted engagement across a short phone screen without cropping ships 
 });
 
 it('pans by screen pixels in a rotated battle, holds a world point through motion and zoom, then rejoins the ship', () => {
-  const game = new VesselBattle();
+  const game = arena();
   const report = vi.fn();
   const map = new AdmiralMap(vi.fn(), report);
   const camera = new PerspectiveCamera(48, 1.5, 0.02, 100);
@@ -108,7 +108,7 @@ it('pans by screen pixels in a rotated battle, holds a world point through motio
 });
 
 it('moves from the inset, keyboard and screen edges even when paused and releases all controls on exit', () => {
-  const game = new VesselBattle();
+  const game = arena();
   const map = new AdmiralMap(vi.fn(), vi.fn());
   expect(map.key('KeyD', true)).toBe(false);
   map.enable(true);
@@ -134,7 +134,7 @@ it('moves from the inset, keyboard and screen edges even when paused and release
 });
 
 it('pans a tilted battle over the plane Top down looks at, keeping the pointer on its place and the height', () => {
-  const game = new VesselBattle();
+  const game = arena();
   const map = new AdmiralMap(vi.fn(), vi.fn());
   const ship = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.7);
   const camera = new Quaternion();
@@ -168,7 +168,7 @@ it('pans a tilted battle over the plane Top down looks at, keeping the pointer o
 });
 
 it('takes only Shift with the arrows away from Top down and holds the panned place across bearings', () => {
-  const game = new VesselBattle();
+  const game = arena();
   const report = vi.fn();
   const map = new AdmiralMap(vi.fn(), report);
   map.enable(false, true);
@@ -193,4 +193,31 @@ it('takes only Shift with the arrows away from Top down and holds the panned pla
   expect(report).toHaveBeenCalledExactlyOnceWith(true);
   map.enable(false);
   expect(map.pivot).toBeUndefined();
+});
+
+it('says nothing on the sector chart of a raider that nobody has found', () => {
+  const game = arena();
+  const layer = { game, focus: game.flag };
+  const map = new AdmiralMap(vi.fn(), vi.fn());
+  const open = map.fit(layer, new Quaternion(), 0, 1200, 480);
+  const lit: number[] = [];
+  const ctx = new Proxy({} as Record<string, unknown>, {
+    get: (o, key) => (key in o ? o[key as string] : key === 'measureText' ? () => ({ width: 10 }) : () => {}),
+    set: (o, key, value) => {
+      if (key === 'fillStyle' && value === '#ff907c') lit.push(1);
+      o[key as string] = value;
+      return true;
+    },
+  });
+  const canvas = { width: 352, height: 224, getContext: () => ctx } as unknown as HTMLCanvasElement;
+  map.draw(canvas, layer, 1200, 480);
+  const found = lit.length;
+  expect(found).toBeGreaterThan(0);
+  // The same fight, with the raiders gone dark and never seen.
+  game.tracks.restore({ ...game.tracks.checkpoint(), hidden: true, entries: [], theirs: [] });
+  expect(game.contacts.every((u) => u.friendly)).toBe(true);
+  lit.length = 0;
+  map.draw(canvas, layer, 1200, 480);
+  expect(lit.length).toBe(0);
+  expect(map.fit(layer, new Quaternion(), 0, 1200, 480)).toBeLessThanOrEqual(open);
 });

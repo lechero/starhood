@@ -1,5 +1,5 @@
 import type { Circle, Leg } from './track';
-import type { Waypoint } from './waypoint';
+import { ESCORT_TANK, escortReserve, type Waypoint } from './waypoint';
 import type { Ending, Intercept, Order, Standing, Terms } from './orders';
 import { postures, type Posture } from './signature';
 
@@ -95,6 +95,7 @@ export function validWaypoint(value: unknown): value is Waypoint {
   const position = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(finite) && Math.hypot(...v) > 0;
   return typeof w.hull === 'string' && typeof w.host === 'string' && position(w.from) && position(w.to) &&
     (w.escortDeltaV === undefined || (w.hull === 'vigil' && finite(w.escortDeltaV) && w.escortDeltaV >= 0)) &&
+    (w.escortTank === undefined || (finite(w.escortTank) && w.escortTank > 0)) &&
     typeof w.arc === 'boolean' && typeof w.returning === 'boolean' &&
     finite(w.start) && finite(w.end) && finite(w.ramp) && w.ramp > 0 && w.end - w.start + 1e-6 >= 2 * w.ramp &&
     finite(w.burn) && (w.returning ? w.burn === 0 : w.burn > 0) && finite(w.reserve) && w.reserve > 0;
@@ -115,6 +116,11 @@ function standing(value: unknown): value is Standing {
     terms(item.terms)
   );
 }
+
+const supplied = (w: Waypoint): Waypoint =>
+  w.escortDeltaV === undefined
+    ? w
+    : { ...w, escortDeltaV: escortReserve(w.escortDeltaV, w.escortTank), escortTank: ESCORT_TANK };
 
 const pair = <T>(value: unknown, second: (value: unknown) => value is T): value is [string, T] => {
   const [name, item, ...rest] = list(value) ?? [];
@@ -146,7 +152,7 @@ export function parseBook(raw: string | null): Saved | undefined {
       epoch: finite(data.epoch) ? data.epoch : undefined,
       orders,
       intercepts,
-      waypoints,
+      waypoints: waypoints.map(supplied),
       stations: stations as [string, Circle][],
       used: used as [string, number][],
       emits: emits as [string, Posture][],

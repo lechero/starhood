@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
+import { airKm } from '../lib/flight/ranges';
 import { fleetBook } from '../lib/vessel/fleet-book';
 import type { Plan, Ring } from '../lib/vessel/orders';
 import { cooling, heatReach, holds, rangeOf, shadowed } from '../lib/vessel/signature';
@@ -135,16 +136,17 @@ describe('who holds whom around the world', () => {
   it('agrees with the model for every pair, and never looks through the world', () => {
     for (const elapsed of [0, 3000, 9000, 20_000]) {
       const picture = sensorPicture(sky(elapsed), ringAt(elapsed));
-      expect(picture.radius).toBe(earth);
+      // A line of sight has to clear the air as well as the ground.
+      expect(picture.radius).toBe(earth + airKm.earth);
       for (const one of picture.all) {
         const others = picture.all.filter((other) => other.side !== one.side);
         const track = picture.held.get(one.id);
-        const able = others.filter((other) => holds(other, one, earth));
+        const able = others.filter((other) => holds(other, one, picture.radius));
         expect(!!track).toBe(able.length > 0);
         if (!track) continue;
         const by = picture.all.find((other) => other.id === track.by)!;
         expect(by.side).not.toBe(one.side);
-        expect(shadowed(by.at, one.at, earth)).toBe(false);
+        expect(shadowed(by.at, one.at, picture.radius)).toBe(false);
         expect(track.range).toBeCloseTo(rangeOf(by.at, one.at), 6);
       }
     }
