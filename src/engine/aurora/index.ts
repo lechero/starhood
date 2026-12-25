@@ -1,5 +1,6 @@
 import { Group, Mesh, type Texture } from 'three';
 import { combatGlow } from './range-effects';
+import { hullDamage } from './damage-effects';
 import { makeShields } from './shields';
 import { makeDrill } from './drill';
 import { registryPaint } from './paint';
@@ -19,7 +20,8 @@ export function makeAurora(dot: Texture) {
   symbol.visible = false;
   hull.name = 'UES Aurora · CV-01';
   const craft = makeFlightDeck(hull.material, dot);
-  ship.add(hull, symbol, craft.root, drill.battery, shields.root);
+  const damage = hullDamage(hull, dot, glow);
+  ship.add(hull, symbol, craft.root, drill.battery, shields.root, damage.root);
   return {
     ship,
     hull,
@@ -34,7 +36,9 @@ export function makeAurora(dot: Texture) {
     craft,
     drill,
     shields,
+    damage,
     dispose() {
+      damage.dispose();
       registry.dispose();
       glow.dispose();
       drill.dispose();

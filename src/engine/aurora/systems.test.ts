@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  advanceGrid,
   configure,
   departureHold,
   distribute,
@@ -16,10 +15,11 @@ import {
 import { manifest, requires, systems, mains, type SystemId } from '../../lib/flight/aurora/manifest';
 import { decks, stations } from './interior/layout';
 import { circuitAt, locationOf, flightHold, weaponHold, activeLoads } from './systems';
+import { advanceShip, orderRepair, teamOn } from './damage';
 import { initialFlights, securedFlights } from './sortie';
 import { weapons } from './exercise';
 const isolated = (...ids: SystemId[]): Grid => ({ ...initialGrid(), off: [...initialGrid().off, ...ids] });
-const tick = (g: Grid, n: number) => advanceGrid(g, distribute(g), n);
+const tick = (g: Grid, n: number) => advanceShip(g, distribute(g), n);
 describe('Aurora services', () => {
   it('connects each compartment and station to a circuit and every system to the hull', () => {
     for (const [deck, d] of decks.entries())
@@ -73,9 +73,12 @@ describe('Aurora services', () => {
     expect(distribute(g).air).toBe(false);
     g = tick(configure(g, 'Cruise'), 25);
     expect([g.oxygen, g.shield]).toEqual([100, 100]);
-    const dead = { ...isolated(...mains), health: { r1: 0 }, repair: 'r1' as const };
+    const dead = orderRepair({ ...isolated(...mains), health: { r1: 0 } }, 'r1');
     expect(repairRate(distribute(dead), 'r1')).toBe(2);
-    expect(tick(dead, 50).health.r1).toBe(100);
+    // A party in the field works at three tenths of that, after its walk
+    // from the post: four seconds, then a hundred points at 0.6 a second.
+    expect(tick(dead, 170).health.r1).toBeLessThan(100);
+    expect(tick(dead, 171).health.r1).toBe(100);
   });
   it('holds departure for disabled avionics and limits acceleration with a damaged motor', () => {
     expect(departureHold(initialGrid(), 3)).toBeUndefined();
@@ -83,7 +86,8 @@ describe('Aurora services', () => {
     const hit = impact(initialGrid(), 'Missile salvo');
     expect(departureHold(hit, 2)?.id).toBe('d4');
     expect(departureHold(hit, 1)).toBeUndefined();
-    expect(departureHold(tick({ ...hit, repair: 'd4' }, 6), 3)).toBeUndefined();
+    expect(departureHold(tick(orderRepair(hit, 'd4'), 6), 3)?.id).toBe('d4');
+    expect(departureHold(tick(orderRepair(hit, 'd4'), 14), 3)).toBeUndefined();
   });
   it('absorbs hits in layers and propagates cooling failure', () => {
     const through = impact(isolated('pd', 'ecm', 'shield'), 'Missile salvo');
@@ -100,9 +104,10 @@ describe('Aurora services', () => {
     for (const id of systems) {
       const fault = impact(initialGrid(), 'System fault', id);
       expect(distribute(fault).rows[id].status).toBe('Offline');
-      const restored = tick({ ...fault, repair: id }, 45);
+      // Plating is the slowest: eighty points at 0.4 a second.
+      const restored = tick(orderRepair(fault, id), id === 'armor' ? 210 : 60);
       expect(restored.health[id]).toBe(100);
-      expect(restored.repair).toBeNull();
+      expect(teamOn(restored, { system: id })).toBe(-1);
     }
   });
   it('checks both flight groups and the selected battery at surge power', () => {

@@ -7,19 +7,59 @@ const pct = v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(100));
 const system = v.picklist(systems);
 export const wingTypes = ['eagle', 'corinari', 'takaran'] as const;
 export type Wing = (typeof wingTypes)[number];
-export const gridSchema = v.object({
-  wing: v.optional(v.picklist(wingTypes), 'eagle'),
-  health: v.record(system, pct),
-  off: v.array(system),
-  priority: v.nullable(system),
-  repair: v.nullable(system),
-  charging: v.boolean(),
-  port: pct,
-  starboard: pct,
-  shield: pct,
-  oxygen: pct,
-  log: v.pipe(v.array(v.pipe(v.string(), v.maxLength(240))), v.maxLength(6)),
+// Positions are hull units in the keel frame: x forward from the stern at
+// -118 to the bow at 118, y to port and z up. See engine/aurora/damage.ts.
+const place = v.pipe(v.number(), v.finite(), v.minValue(-160), v.maxValue(160));
+const serial = v.pipe(v.number(), v.integer(), v.minValue(0));
+export const casualtyKinds = ['fire', 'breach'] as const;
+export type CasualtyKind = (typeof casualtyKinds)[number];
+const casualty = v.object({ id: serial, kind: v.picklist(casualtyKinds), x: place, y: place, z: place, level: pct });
+export type Casualty = v.InferOutput<typeof casualty>;
+const job = v.union([v.object({ system }), v.object({ casualty: serial })]);
+export type Job = v.InferOutput<typeof job>;
+const team = v.object({ job: v.nullable(job), x: place });
+export type Team = v.InferOutput<typeof team>;
+// A burn left in the plating by a hit. The hull shader draws the newest twelve.
+const scar = v.object({
+  id: serial,
+  x: place,
+  y: place,
+  z: place,
+  size: v.pipe(v.number(), v.finite(), v.minValue(0)),
 });
+export type Scar = v.InferOutput<typeof scar>;
+export const teamNames = ['Alpha', 'Bravo', 'Charlie'] as const;
+// The parties muster at Damage control on A deck, over the drive bank.
+export const teamPost = -95.5;
+export const maxCasualties = 8,
+  maxScars = 12;
+const mustered = (): Team[] => teamNames.map(() => ({ job: null, x: teamPost }));
+export const gridSchema = v.pipe(
+  v.object({
+    wing: v.optional(v.picklist(wingTypes), 'eagle'),
+    health: v.record(system, pct),
+    off: v.array(system),
+    priority: v.nullable(system),
+    // Saves from before the three parties named one system under repair.
+    repair: v.optional(v.nullable(system)),
+    charging: v.boolean(),
+    port: pct,
+    starboard: pct,
+    shield: pct,
+    oxygen: pct,
+    log: v.pipe(v.array(v.pipe(v.string(), v.maxLength(240))), v.maxLength(6)),
+    casualties: v.optional(v.pipe(v.array(casualty), v.maxLength(maxCasualties)), []),
+    teams: v.optional(v.pipe(v.array(team), v.length(teamNames.length)), mustered),
+    scars: v.optional(v.pipe(v.array(scar), v.maxLength(maxScars)), []),
+    auto: v.optional(v.boolean(), true),
+    serial: v.optional(serial, 0),
+  }),
+  v.transform(({ repair, ...grid }) => {
+    if (repair && grid.teams.every((t) => !t.job))
+      grid.teams = grid.teams.map((t, i) => (i ? t : { ...t, job: { system: repair } }));
+    return grid;
+  }),
+);
 export type Grid = v.InferOutput<typeof gridSchema>;
 export function initialGrid(): Grid {
   return {
@@ -27,13 +67,18 @@ export function initialGrid(): Grid {
     health: {},
     off: ['fusionP', 'fusionS'],
     priority: null,
-    repair: null,
     charging: false,
     port: 40,
     starboard: 40,
     shield: 100,
     oxygen: 100,
     log: [],
+    casualties: [],
+    teams: mustered(),
+    scars: [],
+    // The damage control officer sends idle parties to the worst casualty.
+    auto: true,
+    serial: 0,
   };
 }
 export function event(state: Grid, entry: string): Grid {
@@ -79,7 +124,7 @@ function need(g: Grid, id: SystemId, load: Load) {
   if (id === 'shield' && g.shield < integrity(g, id)) draw += 14;
   if ((id === 'eagles' && load.eagles) || (id === 'petrels' && load.petrels) || id === load.weapon)
     draw += surge[id as keyof typeof surge] ?? 0;
-  if (id === 'repair' && g.repair) draw += 5;
+  if (id === 'repair' && g.teams.some((t) => t.job)) draw += 5;
   return Math.max(0, draw);
 }
 const generators = systems.filter((id) => manifest[id].rating < 0);
@@ -277,6 +322,7 @@ export function repairRate(d: Distribution, id: SystemId) {
 }
 // Equipment operates on the visible watch clock, independent of the
 // accelerated orbital clock. A scrub or preview never rewinds the plant.
+// The parties, fires and breaches advance in engine/aurora/damage.ts.
 export function advanceGrid(g: Grid, d: Distribution, seconds: number, shieldPerSecond = 4): Grid {
   if (seconds <= 0) return g;
   const r = d.rows;
@@ -291,23 +337,9 @@ export function advanceGrid(g: Grid, d: Distribution, seconds: number, shieldPer
   const port = fill('port'),
     starboard = fill('starboard');
   const charged = g.charging && port === 100 && starboard === 100;
-  if (
-    !g.repair &&
-    !charged &&
-    shield === g.shield &&
-    oxygen === g.oxygen &&
-    port === g.port &&
-    starboard === g.starboard
-  )
-    return g;
+  if (!charged && shield === g.shield && oxygen === g.oxygen && port === g.port && starboard === g.starboard) return g;
   let next = { ...g, shield, oxygen, port, starboard };
   if (charged) next = event({ ...next, charging: false }, 'Both jump banks fully charged.');
-  if (g.repair) {
-    const id = g.repair;
-    const hp = Math.min(100, integrity(g, id) + seconds * repairRate(d, id));
-    next.health = { ...g.health, [id]: hp };
-    if (hp === 100) next = event({ ...next, repair: null }, manifest[id].name + ' restored.');
-  }
   return next;
 }
 export const strikes = ['Plasma hit', 'Missile salvo', 'Rail strike'] as const;

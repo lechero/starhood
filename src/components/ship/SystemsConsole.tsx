@@ -11,18 +11,18 @@ import {
   departureHold,
   jumpProfiles,
   type JumpProfile,
-  impact,
   incidents,
   presets,
   jumpHold,
   testJump,
-  repairRate,
   type Grid,
   type Distribution,
   type Incident,
   type Strike,
   switchShield,
+  teamNames,
 } from '~/lib/flight/aurora/grid';
+import { assign, drill, orderRepair, teamOn, teamReport } from '~/engine/aurora/damage';
 import { AuroraLore } from './AuroraLore';
 import { SystemsMap } from './SystemsMap';
 import './systems.css';
@@ -41,6 +41,8 @@ type Props = {
   close: () => void;
   inspect: (target: InteriorFocus) => void;
   fire: (w: Weapon) => void;
+  // Opens the damage control plot over the console.
+  damage?: () => void;
 };
 const percent = (value: number) => Math.floor(value) + '%';
 const filters = ['All', 'Alerts', ...groups];
@@ -79,7 +81,9 @@ export function SystemsConsole(props: Props) {
   };
   const isolated = () => props.state.off.includes(current());
   const charging = () => props.state.charging;
-  const repairing = () => props.state.repair === current();
+  const party = () => teamOn(props.state, { system: current() });
+  const repairing = () => party() >= 0;
+  const working = () => props.state.teams.filter((t) => t.job).length;
   const jump = () => jumpHold(props.state, props.grid, profile());
   const ready = createMemo(() => [3, 2.5, 2, 1.5, 1].find((burn) => !departureHold(props.state, burn)) ?? 0);
   const visible = createMemo(() => {
@@ -144,9 +148,12 @@ export function SystemsConsole(props: Props) {
       ),
     );
   }
+  // The damage control officer would send a stood-down party straight
+  // back, so holding a repair also takes the parties onto manual orders.
   function repair() {
-    const repair = repairing() ? null : current();
-    commit(event({ ...props.state, repair }, repair ? 'Repair team sent to ' + info().name + '.' : 'Repairs paused.'));
+    if (!repairing()) return commit(orderRepair(props.state, current()));
+    const held = assign(props.state, party(), null);
+    commit(held.auto ? event({ ...held, auto: false }, 'Parties on manual orders.') : held);
   }
   function run() {
     if (jump() || props.locked) return;
@@ -158,7 +165,7 @@ export function SystemsConsole(props: Props) {
   function hit() {
     const kind = incident(),
       before = props.grid;
-    if (props.transit || !commit(impact(props.state, kind, current()))) return;
+    if (props.transit || !commit(drill(props.state, kind, current()))) return;
     if (kind === 'System fault' || kind === 'Coolant leak') pick(kind === 'System fault' ? current() : 'cooling');
     else props.viewStrike(kind, before, true);
   }
@@ -392,7 +399,11 @@ export function SystemsConsole(props: Props) {
               </Show>
               <Show when={row().health < 100}>
                 <button class="as-gold" disabled={!!props.locked} onClick={repair}>
-                  {repairing() ? 'Pause repair' : props.state.repair ? 'Reassign crew' : 'Repair'}
+                  {repairing()
+                    ? 'Hold repair · ' + teamNames[party()]
+                    : working() === teamNames.length
+                      ? 'Reassign a party'
+                      : 'Repair'}
                 </button>
               </Show>
               <Show when={current() === 'shield'}>
@@ -484,17 +495,56 @@ export function SystemsConsole(props: Props) {
           <section class="as-drills">
             <div class="as-line">
               <h4>Damage control</h4>
-              <small>{props.state.repair ? 'Repairing' : 'Crew ready'}</small>
+              <small>
+                {props.state.casualties.length
+                  ? props.state.casualties.length + (props.state.casualties.length === 1 ? ' casualty' : ' casualties')
+                  : working()
+                    ? working() + ' of ' + teamNames.length + ' at work'
+                    : 'Parties ready'}
+              </small>
             </div>
-            <Show when={props.state.repair}>
-              {(id) => (
-                <button class="as-bank" onClick={() => pick(id())}>
-                  <span>{manifest[id()].name}</span>
-                  <Meter value={props.grid.rows[id()].health} />
-                  <b>{Math.ceil((100 - props.grid.rows[id()].health) / repairRate(props.grid, id()))} s</b>
+            <For each={teamNames}>
+              {(name, i) => {
+                const report = () => teamReport(props.state, props.grid, i());
+                return (
+                  <button
+                    class="as-bank as-party"
+                    data-state={report().state}
+                    onClick={() => {
+                      const job = report().job;
+                      if (job && 'system' in job) pick(job.system);
+                      else props.damage?.();
+                    }}
+                  >
+                    <span>{name}</span>
+                    <i>{report().target ? report().state + ' · ' + report().target : report().state}</i>
+                    <b>{report().eta === undefined ? '' : Math.ceil(report().eta!) + ' s'}</b>
+                  </button>
+                );
+              }}
+            </For>
+            <div class="as-buttons">
+              <button
+                aria-pressed={props.state.auto ? 'true' : 'false'}
+                disabled={!!props.locked}
+                title="The damage control officer sends idle parties to the worst casualty"
+                onClick={() =>
+                  commit(
+                    event(
+                      { ...props.state, auto: !props.state.auto },
+                      props.state.auto ? 'Parties on manual orders.' : 'Damage control officer has the parties.',
+                    ),
+                  )
+                }
+              >
+                Auto {props.state.auto ? 'on' : 'off'}
+              </button>
+              <Show when={props.damage}>
+                <button class="as-gold" onClick={() => props.damage?.()}>
+                  Damage plot
                 </button>
-              )}
-            </Show>
+              </Show>
+            </div>
             <p>
               {props.transit
                 ? 'Damage drills are available at berth.'

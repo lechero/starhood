@@ -1,5 +1,6 @@
 import {
   BufferGeometry,
+  Vector3,
   Vector4,
   Color,
   DoubleSide,
@@ -334,6 +335,30 @@ const letters = `
         // Only the crown plating carries paint, not the keel below it.
         float on=step(0.,at.x)*step(at.x,1.)*step(0.,at.y)*step(at.y,1.)*step(forward?${f(number.above)}:${f(run.above)},local.z);`;
 
+// A wreck is one hull drawn twice, each half cut away at a plane of its own
+// space: everything past it is discarded. `severEdge` holds the heat of the
+// torn edge, how ragged the tear is and the size of the plates it follows.
+// The shader that includes these needs hash(vec2) and the local position.
+export const severUniforms = () => ({
+  sever: { value: new Vector4(0, 0, 0, 1e9) },
+  severEdge: { value: new Vector3(0, 1, 1) },
+});
+export const severPars = `uniform vec4 sever;uniform vec3 severEdge;`;
+export const severCut = `
+        float torn=1e9;
+        if(sever.w<1e8){
+          vec3 plate=floor(local/severEdge.z);
+          torn=sever.w-dot(local,sever.xyz)-severEdge.y*(hash(plate.xy+plate.z*19.7)-.5);
+          if(torn<0.)discard;
+        }`;
+export const severGlow = `
+        if(torn<1e8){
+          vec3 ember=floor(local*3./severEdge.z);
+          rgb+=vec3(1.,.34,.06)*severEdge.x*(1.-smoothstep(0.,severEdge.y*1.7,torn))*(.5+hash(ember.xy+ember.z*7.1));
+        }`;
+export const maxWounds = 12,
+  maxBlazes = 8;
+
 // Cool bounce from below and a grazing warm key. The panel pattern stays
 // fixed on the ship, fading out as the chart pulls away.
 export function auroraMaterial(registry?: Texture, cutaway = false) {
@@ -347,6 +372,15 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
       damageVisible: { value: false },
       strikes: { value: Array.from({ length: 5 }, () => new Vector4(0, 0, 0, -1)) },
       severity: { value: new Float32Array(5) },
+      // Battle damage on Aurora's own plating: each scar's place and size,
+      // how hot it still is, and the fires that light the plating about
+      // them. `wounded` is on only while the hull itself is drawn: her
+      // craft share this material and their own coordinates.
+      wounded: { value: false },
+      wounds: { value: Array.from({ length: maxWounds }, () => new Vector4()) },
+      woundHeat: { value: new Float32Array(maxWounds) },
+      blazes: { value: Array.from({ length: maxBlazes }, () => new Vector4()) },
+      ...severUniforms(),
       ceiling: { value: 50 },
       openPanels: { value: false },
       flightSection: { value: false },
@@ -374,7 +408,12 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
       uniform bool damageVisible;
       uniform vec4 strikes[5];
       uniform float severity[5];
+      uniform bool wounded;
+      uniform vec4 wounds[${maxWounds}];
+      uniform float woundHeat[${maxWounds}];
+      uniform vec4 blazes[${maxBlazes}];
       #endif
+      ${severPars}
       #ifdef CUTAWAY
       uniform float ceiling;uniform bool openPanels;uniform bool flightSection;
       #endif
@@ -401,7 +440,7 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
           if(x>-114.&&x<-40.5&&w<27.3&&local.z>(x<-91.?-5.05:-12.2))discard;
           if(x>40.6&&local.z>.2&&((x<80.2&&w<16.5)||(x<81.4&&w<3.)))discard;
         }
-        #endif
+        #endif${severCut}
         vec3 v=normalize(eye), n=normalize(N);
         if(dot(n,v)<0.)n=-n;
         vec3 key=normalize(vec3(.68,.76,.14)), fill=normalize(vec3(-.72,.24,.68));
@@ -466,7 +505,35 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
             rgb+=vec3(1.,.22,.034)*burn*(glow*1.8+(.31+glow)*(line*2.+crack+step(.94,grit)));
           }
         }
-        #endif
+        // Battle scars stay: charred plating about a hole torn to the
+        // frames, its rim and the seams round it glowing while it is hot.
+        if(wounded){
+          for(int i=0;i<${maxWounds};i++){
+            float radius=wounds[i].w;
+            if(radius<=0.)continue;
+            float dist=distance(local,wounds[i].xyz);
+            if(dist>radius*1.8)continue;
+            float grit=hash(floor(st*3.1)+float(i)*5.);
+            float scar=dist/radius+.14*grit+.2*id;
+            float burn=1.-smoothstep(.62,1.3,scar);
+            float pit=1.-smoothstep(.16,.4,scar);
+            float crack=1.-smoothstep(0.,.11,abs(scar-.8));
+            float rim=1.-smoothstep(0.,.09,abs(scar-.38));
+            float hot=woundHeat[i];
+            rgb=mix(rgb,vec3(.022,.014,.016)*(.4+grit),burn);
+            rgb=mix(rgb,vec3(.004,.003,.004),pit);
+            rgb+=vec3(1.,.24,.04)*burn*(1.-.7*pit)*(hot*1.5+(.1+hot)*(line*1.7+crack+step(.94,grit)))
+              +vec3(1.,.5,.14)*rim*hot*1.6;
+          }
+          // A fire lights the plating about it.
+          for(int i=0;i<${maxBlazes};i++){
+            float power=blazes[i].w;
+            if(power<=0.)continue;
+            float reach=10.+26.*power, dist=distance(local,blazes[i].xyz);
+            rgb+=vec3(1.,.36,.08)*power*.8*exp(-5.*dist*dist/(reach*reach));
+          }
+        }
+        #endif${severGlow}
         gl_FragColor=vec4(rgb,1.);
         #include <colorspace_fragment>
       }`,

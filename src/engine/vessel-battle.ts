@@ -58,13 +58,48 @@ export interface Unit {
   lane?: number;
   deck?: DeckCraft;
   launcher: number;
+  // The newest hits on this hull, for the view to burn into its plating.
+  wounds?: Wound[];
+  // What is left of a capital's thrust and of her rate of fire, from 1.
+  drive?: number;
+  battery?: number;
 }
+export type Weapon = 'Missile' | 'Torpedo' | 'Guns';
+// The bearing a hit came from, as a unit vector in the battle frame.
+export interface Wound {
+  from: Vec3;
+  time: number;
+  power: number;
+}
+// A hull that has just been lost. It coasts on while it comes apart.
+export interface Wreck {
+  unit: Unit;
+  time: number;
+}
+export const wreckLife = (unit: Pick<Unit, 'kind'>) => (unit.kind === 'Ship' ? 9 : 2.4);
 export interface BattleEffect {
   position: Vec3;
   from?: Vec3;
   size: number;
   time: number;
   friendly: boolean;
+  // What struck, whom, and whether it finished its target.
+  weapon?: Weapon;
+  struck?: number;
+  kill?: boolean;
+}
+// One hit on the flagship, for whoever keeps her field, plating and circuits.
+// The attacker's offset from her centre is in metres, in her keel frame.
+export interface FlagStrike {
+  weapon: Weapon;
+  damage: number;
+  from: Vec3;
+  roll: number;
+}
+export interface FlagArmor {
+  // Hull integrity left, from 0 to 100, a few words for the battle bar and
+  // where on the hull it landed, in metres from her centre.
+  strike(hit: FlagStrike): { hull: number; note: string; point?: Vec3 };
 }
 export const isRound = (unit: Pick<Unit, 'kind'>) => unit.kind === 'Missile' || unit.kind === 'Torpedo';
 // Only living hulls can carry the spectator camera. The flagship is first
@@ -81,6 +116,7 @@ const lengths = {
   Torpedoes: rounds.Torpedoes.length,
 };
 const scaled = (v: Vec3, n: number): Vec3 => [v[0] * n, v[1] * n, v[2] * n];
+const fraction = (n: number) => n - Math.floor(n);
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const rangeTo = (a: Unit, b: Unit) => Math.hypot(...subtract(a.position, b.position));
@@ -117,6 +153,12 @@ const forwardTubes = lanes.Torpedoes.filter((lane) => lane.burn.velocity[0] > 0)
 export class VesselBattle {
   units: Unit[] = [];
   effects: BattleEffect[] = [];
+  wrecks: Wreck[] = [];
+  // Without one the flagship is a plain hundred points, as in the exercise.
+  armor?: FlagArmor;
+  // What the flagship's circuits allow at this instant: her launchers, her
+  // close defense, and the share of her rated thrust the drives still give.
+  readonly readiness = { missiles: true, tubes: true, pointDefense: true, thrust: 1 };
   flag: Unit;
   lost: string[] = [];
   // The objective clock starts when the fleets reach weapons range.
@@ -637,18 +679,39 @@ export class VesselBattle {
       if (launched) this.ready.Wing = this.time + 6;
       return launched;
     }
+    const held =
+      action === 'Missiles' && !this.readiness.missiles
+        ? 'Missile cells offline'
+        : action === 'Torpedoes' && !this.readiness.tubes
+          ? 'Torpedo tubes offline'
+          : action === 'Evade' && this.readiness.thrust <= 0
+            ? 'Drives offline'
+            : '';
     let launched: Unit | undefined;
     for (const unit of this.shooters) {
       const fired = this.fire(action, this.get(this.lock), unit);
       if (fired) launched ??= fired;
     }
+    // A launcher the flagship's circuits have lost says so on the bar.
+    if (!launched && held && !this.result && this.ammo[action]) this.message = this.flag.name + ' · ' + held;
     return launched;
+  }
+  // The flagship's integrity as her own damage control reports it, between
+  // hits: a fire or an open hull goes on costing her after the round lands.
+  setHull(percent: number) {
+    if (!this.armor || !this.flag.hp) return;
+    this.flag.hp = (this.flag.maxHp * Math.min(100, Math.max(0, percent))) / 100;
   }
 
   private fire(action: Order, target?: Unit, unit = this.flag) {
     const { ammo, ready } = unit.rack ?? this;
     if (!unit.hp || this.result || !ammo[action] || ready[action] > this.time) return;
     if (!target?.hp || target.friendly) return;
+    if (unit === this.flag) {
+      if ((action === 'Missiles' && !this.readiness.missiles) || (action === 'Torpedoes' && !this.readiness.tubes))
+        return;
+      if (action === 'Evade' && this.readiness.thrust <= 0) return;
+    }
     if ((action === 'Missiles' || action === 'Torpedoes') && !this.solution(unit, target, action)) return;
     ammo[action]--;
     if (action === 'Missiles' || action === 'Torpedoes') this.onFire?.(action);
@@ -776,15 +839,57 @@ export class VesselBattle {
 
   private hit(target: Unit, damage: number, source: Unit) {
     if (!target.hp) return;
-    target.hp = Math.max(0, target.hp - damage);
+    const weapon: Weapon = source.kind === 'Missile' ? 'Missile' : source.kind === 'Torpedo' ? 'Torpedo' : 'Guns';
+    const from = subtract(source.position, target.position);
+    const range = Math.hypot(...from) || 1;
+    // The same hit always lands the same way: the battle keeps no dice.
+    const roll = fraction(this.ticks * 0.6180339887 + source.id * 0.3719);
+    let note = '',
+      point: Vec3 | undefined;
+    if (target === this.flag && this.armor) {
+      const struck = this.armor.strike({ weapon, damage, from, roll });
+      target.hp = (target.maxHp * Math.min(100, Math.max(0, struck.hull))) / 100;
+      note = struck.note;
+      point = struck.point && add(target.position, struck.point);
+    } else {
+      target.hp = Math.max(0, target.hp - damage);
+      if (target.kind === 'Ship' && target !== this.flag && target.hp && isRound(source)) {
+        // A warhead from astern finds the drives. One in three of the rest
+        // finds a battery. Cannon fire only wears the plating down.
+        const share = damage / target.maxHp;
+        const astern = from[0] * (target.friendly ? 1 : -1) < -0.35 * range;
+        if (astern || roll < 0.3) {
+          target.drive = Math.max(0.4, (target.drive ?? 1) - 0.8 * share);
+          note = 'drive hit';
+        } else if (roll > 0.67) {
+          target.battery = Math.max(0.5, (target.battery ?? 1) - 0.5 * share);
+          note = 'battery hit';
+        }
+      }
+    }
+    if (!isRound(target)) {
+      const wounds = (target.wounds ??= []);
+      wounds.push({ from: scaled(from, 1 / range), time: this.time, power: damage });
+      if (wounds.length > 8) wounds.shift();
+    }
     this.effects.push({
-      position: [...(isRound(source) ? source : target).position],
+      position: point ?? [...(isRound(source) ? source : target).position],
       time: this.time,
       friendly: source.friendly,
       from: isRound(source) ? undefined : [...source.position],
       size: !target.hp ? target.length : isRound(source) ? 145 : 32,
+      weapon,
+      struck: target.id,
+      kill: !target.hp,
     });
-    this.message = target.name + (target.hp ? ' −' + damage + ' HP' : ' destroyed') + ' · ' + source.name;
+    this.message =
+      target === this.flag && this.armor && target.hp
+        ? target.name + ' · ' + note + ' · ' + source.name
+        : target.name +
+          (target.hp ? ' −' + damage + ' HP' : ' destroyed') +
+          (note ? ' · ' + note : '') +
+          ' · ' +
+          source.name;
   }
 
   private resolve() {
@@ -834,13 +939,19 @@ export class VesselBattle {
         const round = (this.ticks + unit.id) % 3 ? 'Missiles' : 'Torpedoes';
         if (target?.hp && (this.staged ? this.solution(unit, target, round) : !task || rangeTo(unit, target) < 16000)) {
           this.launch(unit, target, round);
-          unit.nextFire = this.time + (unit.friendly ? 17 : 15) + unit.id * 0.6;
+          // A damaged battery takes longer to bring the next round up. The
+          // sum keeps its order: a whole battery adds exactly nothing.
+          const reload = (unit.friendly ? 17 : 15) + unit.id * 0.6;
+          const slowed = unit.battery ? reload / unit.battery - reload : 0;
+          unit.nextFire = this.time + (unit.friendly ? 17 : 15) + unit.id * 0.6 + slowed;
         }
       }
     }
     // Automatic point defense can break a single incoming track per cycle.
     for (const ship of this.units) {
       if (!ship.hp || (ship !== this.flag && !ship.rack)) continue;
+      // The flagship's own close defense answers to her circuits.
+      if (ship === this.flag && !this.readiness.pointDefense) continue;
       if (this.time < (ship.defenseReady ?? 0)) continue;
       const threat = this.units.find((u) => isRound(u) && u.hp && !u.friendly && rangeTo(u, ship) < defenseRange);
       if (threat) {
@@ -848,6 +959,8 @@ export class VesselBattle {
         ship.defenseReady = this.time + 21;
       }
     }
+    for (const unit of this.units)
+      if (!unit.hp && !isRound(unit) && unit !== this.flag) this.wrecks.push({ unit, time: this.time });
     for (const u of this.units) if (!u.hp && u.deployment) this.lost.push(u.deployment);
     this.units = this.units.filter((u) => u.hp);
     if (this.intercept) {
@@ -874,6 +987,7 @@ export class VesselBattle {
   private gravityKick() {
     if (!this.field) return;
     for (const unit of this.units) this.field.kick(unit, this.origin, battleStep);
+    for (const { unit } of this.wrecks) this.field.kick(unit, this.origin, battleStep);
   }
 
   advance(seconds: number, stopAtRange = false) {
@@ -889,7 +1003,14 @@ export class VesselBattle {
       this.deck?.marshal();
       // All decisions see the same start-of-tick positions.
       const commands = this.units.map((u) => this.pilot(u));
-      this.units.forEach((unit, i) => fly(unit, ...commands[i]));
+      this.units.forEach((unit, i) =>
+        fly(unit, commands[i][0], commands[i][1] * (unit === this.flag ? this.readiness.thrust : (unit.drive ?? 1))),
+      );
+      for (const { unit } of this.wrecks) {
+        unit.previous = [...unit.position];
+        unit.position = add(unit.position, scaled(unit.velocity, battleStep));
+      }
+      this.wrecks = this.wrecks.filter((w) => this.time - w.time < wreckLife(w.unit));
       this.field?.advance(battleStep);
       this.gravityKick();
       this.ticks++;

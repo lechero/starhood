@@ -3,7 +3,8 @@ import { gravity } from './aurora/flight-physics';
 import { launchTubes, slot } from './aurora/airframes';
 import { lanes, rounds } from './aurora/ordnance-flight';
 import { metresPerUnit } from './aurora/profile';
-import { battleStep, crosses, fly, isRound, rangeTo, VesselBattle } from './vessel-battle';
+import { battleStep, crosses, fly, isRound, rangeTo, VesselBattle, wreckLife } from './vessel-battle';
+import type { FlagStrike } from './vessel-battle';
 
 describe('Vessel battle', () => {
   it('uses the same finite impulse and inertial coast for every moving model', () => {
@@ -159,5 +160,120 @@ describe('Vessel battle', () => {
     expect(game.order('Evade')).toBeUndefined();
     opening.advance(151);
     expect(opening.result).toBe('Aurora disabled');
+  });
+
+  it('hands every hit on the flagship to her armor and takes her integrity back', () => {
+    const game = new VesselBattle();
+    const strikes: FlagStrike[] = [];
+    game.setHull(40);
+    expect(game.flag.hp).toBe(100);
+    game.armor = {
+      strike: (hit) => {
+        strikes.push(hit);
+        return { hull: 73, note: 'Gun deck holed', point: [120, 40, 8] };
+      },
+    };
+    let at = [0, 0, 0];
+    while (!strikes.length && game.time < 100) {
+      at = [...game.flag.position];
+      game.advance(battleStep);
+    }
+    const [hit] = strikes;
+    expect(hit.weapon).toBe('Torpedo');
+    expect(hit.damage).toBe(32);
+    expect(hit.roll).toBeGreaterThanOrEqual(0);
+    expect(hit.roll).toBeLessThan(1);
+    // The round is caught as it crosses her, inside her own length.
+    expect(Math.hypot(...hit.from)).toBeLessThan(game.flag.length);
+    expect(game.flag.hp).toBe(73);
+    expect(game.message).toMatch(/^Aurora · Gun deck holed · T\d\d$/);
+    const flash = game.effects.at(-1)!;
+    expect(flash.weapon).toBe('Torpedo');
+    expect(flash.kill).toBe(false);
+    expect(Math.hypot(...flash.position.map((v, i) => v - at[i] - [120, 40, 8][i]))).toBeLessThan(200 * battleStep);
+    expect(game.flag.wounds).toHaveLength(1);
+    expect(Math.hypot(...game.flag.wounds![0].from)).toBeCloseTo(1);
+    // Her own damage control goes on reporting between hits.
+    game.setHull(41.5);
+    expect(game.flag.hp).toBe(41.5);
+    game.armor = { strike: () => ({ hull: 0, note: 'lost' }) };
+    game.advance(120);
+    expect(game.result).toBe('Aurora disabled');
+    expect(game.message).toMatch(/^Aurora destroyed · /);
+  });
+
+  it('holds the launchers, the close defense and the drives her circuits have lost', () => {
+    const game = new VesselBattle();
+    game.advance(1);
+    Object.assign(game.readiness, { missiles: false, tubes: false, thrust: 0 });
+    expect(game.order('Missiles')).toBeUndefined();
+    expect(game.message).toBe('Aurora · Missile cells offline');
+    expect(game.order('Torpedoes')).toBeUndefined();
+    expect(game.message).toBe('Aurora · Torpedo tubes offline');
+    expect(game.order('Evade')).toBeUndefined();
+    expect(game.message).toBe('Aurora · Drives offline');
+    expect(game.ammo).toEqual({ Missiles: 12, Torpedoes: 6, Wing: 2, Evade: 4 });
+    // With no thrust she coasts: her velocity is what it was.
+    const coasting = [...game.flag.velocity];
+    game.advance(5);
+    expect(game.flag.velocity).toEqual(coasting);
+    expect(game.flag.load).toBe(0);
+    game.readiness.missiles = true;
+    expect(game.order('Missiles')).toBeDefined();
+
+    // The same battle with and without the close defense.
+    const screened = new VesselBattle(),
+      bare = new VesselBattle();
+    bare.readiness.pointDefense = false;
+    const broken = (g: VesselBattle) => {
+      let n = 0,
+        last = '';
+      while (g.time < 60) {
+        g.advance(battleStep);
+        if (g.message !== last && /^[MT]\d\d destroyed · Aurora$/.test(g.message)) n++;
+        last = g.message;
+      }
+      return n;
+    };
+    expect(broken(screened)).toBeGreaterThan(0);
+    expect(broken(bare)).toBe(0);
+    expect(bare.flag.hp).toBeLessThan(screened.flag.hp);
+  });
+
+  it('cripples a raider by where she is hit and leaves her wreck to coast', () => {
+    const game = new VesselBattle();
+    const rook = game.units.find((u) => u.name === 'Rook')!;
+    const notes: string[] = [];
+    let last = '';
+    while (rook.hp && game.time < 100) {
+      game.advance(battleStep);
+      if (game.message !== last && game.message.startsWith('Rook')) notes.push(game.message);
+      last = game.message;
+    }
+    expect(notes.some((m) => m.includes('· battery hit ·'))).toBe(true);
+    expect(notes.some((m) => m.includes('· drive hit ·'))).toBe(true);
+    // Cannon fire never finds a battery or a drive.
+    expect(notes.filter((m) => /Eagle/.test(m)).every((m) => !m.includes('hit'))).toBe(true);
+    expect(rook.battery).toBeLessThan(1);
+    expect(rook.battery).toBeGreaterThanOrEqual(0.5);
+    expect(rook.drive).toBeLessThan(1);
+    expect(rook.drive).toBeGreaterThanOrEqual(0.4);
+    expect(rook.wounds!.length).toBeGreaterThan(2);
+    expect(rook.wounds!.length).toBeLessThanOrEqual(8);
+    expect(game.flag.battery).toBeUndefined();
+
+    expect(game.get(rook.id)).toBeUndefined();
+    const wreck = game.wrecks.find((w) => w.unit === rook)!;
+    expect(wreck.time).toBe(game.time);
+    expect(game.effects.at(-1)!.kill).toBe(true);
+    const from = [...rook.position],
+      drift = [...rook.velocity];
+    game.advance(4);
+    expect(game.wrecks).toContain(wreck);
+    expect(rook.velocity).toEqual(drift);
+    rook.position.forEach((v, i) => expect(v).toBeCloseTo(from[i] + drift[i] * 4, 6));
+    game.advance(wreckLife(rook) - 4 + 0.1);
+    expect(game.wrecks).not.toContain(wreck);
+    expect(wreckLife({ kind: 'Fighter' })).toBeLessThan(wreckLife(rook));
   });
 });
