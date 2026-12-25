@@ -35,6 +35,7 @@ export const spec: HullSpec = {
       up: [0.014, 0, 1],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-under',
@@ -45,6 +46,7 @@ export const spec: HullSpec = {
       up: [0, 0, -1],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-breast',
@@ -54,6 +56,7 @@ export const spec: HullSpec = {
       at: [91.52, 0, -11.02],
       up: [0.123, 0, -0.992],
       part: 'pd-kinetic',
+      arc: 180,
     },
     {
       id: 'pd-keel',
@@ -63,6 +66,7 @@ export const spec: HullSpec = {
       at: [-34.29, 0, -17.79],
       up: [-0.006, 0, -1],
       part: 'pd-kinetic',
+      arc: 180,
     },
     {
       id: 'decoys',

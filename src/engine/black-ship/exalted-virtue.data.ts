@@ -183,7 +183,12 @@ const seats = {
     ],
   ],
 } satisfies Record<string, Seat[]>;
-const row = (list: Seat[], id: string, name: string, rest: Pick<MountRow, 'size' | 'mount' | 'part' | 'facing'>) =>
+const row = (
+  list: Seat[],
+  id: string,
+  name: string,
+  rest: Pick<MountRow, 'size' | 'mount' | 'part' | 'facing' | 'arc'>,
+) =>
   list.map(([at, up], i): MountRow => ({
     id: `${id}-${i + 1}`,
     name: `${name} ${i + 1}`,
@@ -233,15 +238,27 @@ export const spec: HullSpec = {
       mount: 'turret',
       facing: [1, 0, -1],
       part: 'pd-kinetic',
+      arc: 180,
     }),
     ...row(seats.lower, 'pd-lower', 'Lower point defense gun', {
       size: 'S',
       mount: 'turret',
       facing: [1, 0, -1],
       part: 'pd-kinetic',
+      arc: 180,
     }),
-    ...row(seats.deck, 'pd-laser-deck', 'Deck point defense laser', { size: 'S', mount: 'turret', part: 'pdl' }),
-    ...row(seats.keel, 'pd-laser-keel', 'Keel point defense laser', { size: 'S', mount: 'turret', part: 'pdl' }),
+    ...row(seats.deck, 'pd-laser-deck', 'Deck point defense laser', {
+      size: 'S',
+      mount: 'turret',
+      part: 'pdl',
+      arc: 180,
+    }),
+    ...row(seats.keel, 'pd-laser-keel', 'Keel point defense laser', {
+      size: 'S',
+      mount: 'turret',
+      part: 'pdl',
+      arc: 180,
+    }),
     { id: 'hangar', name: 'Hangar deck', size: 'XL', mount: 'bay', at: [-112.4, 0, -2], part: 'fighter-deck', builtIn: true }, // prettier-ignore
     { id: 'shuttle', name: 'Shuttle door', size: 'L', mount: 'bay', at: [-62.07, 0, -25.66], up: [0, 0, -1], part: 'shuttle-bay' }, // prettier-ignore
     ...row(seats.free, 'free', 'Free turret ring', { size: 'M', mount: 'turret' }),

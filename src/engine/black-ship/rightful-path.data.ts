@@ -243,6 +243,7 @@ export const spec: HullSpec = {
       facing: [1, 0, -1],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-under',
@@ -256,18 +257,21 @@ export const spec: HullSpec = {
       facing: [1, 0, 1],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     ...row(seats.pdFore, 'pd-fore', 'Fore point defense', {
       size: 'S',
       mount: 'turret',
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     }),
     ...row(seats.pdAft, 'pd-aft', 'After point defense', {
       size: 'S',
       mount: 'turret',
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     }),
     ...row(seats.pdKeel, 'pd-keel', 'Keel point defense', {
       size: 'S',
@@ -275,6 +279,7 @@ export const spec: HullSpec = {
       facing: [1, 0.6, 0],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     }),
     {
       id: 'hangar',

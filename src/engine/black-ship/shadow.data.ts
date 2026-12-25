@@ -92,6 +92,7 @@ export const spec: HullSpec = {
       count: 4,
       step: [-33.333, 3.192, 1.333],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-keel',
@@ -102,6 +103,7 @@ export const spec: HullSpec = {
       up: [0, 0.91, -0.42],
       part: 'pdl',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-stern',
@@ -113,6 +115,7 @@ export const spec: HullSpec = {
       facing: [-1, 0, 0],
       part: 'pdl',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic',
@@ -125,6 +128,7 @@ export const spec: HullSpec = {
       count: 5,
       step: [-30, 2.969, -1.189],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-flank',
@@ -137,6 +141,7 @@ export const spec: HullSpec = {
       count: 2,
       step: [-22.667, 0.059, 0.314],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-stern',
@@ -148,6 +153,7 @@ export const spec: HullSpec = {
       facing: [-1, 0, 0],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     // Forty fighters or drones.
     {

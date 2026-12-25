@@ -85,6 +85,7 @@ export const spec: HullSpec = {
       up: [0.01, 0.694, 0.72],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-waist',
@@ -95,6 +96,7 @@ export const spec: HullSpec = {
       up: [0, 0.676, 0.737],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-aft',
@@ -105,6 +107,7 @@ export const spec: HullSpec = {
       up: [-0.014, 0.693, 0.721],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-keel-fore',
@@ -115,6 +118,7 @@ export const spec: HullSpec = {
       up: [0, 0, -1],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-keel',
@@ -125,6 +129,7 @@ export const spec: HullSpec = {
       up: [0, 0, -1],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-keel-aft',
@@ -135,6 +140,7 @@ export const spec: HullSpec = {
       up: [0, 0, -1],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'shuttle',

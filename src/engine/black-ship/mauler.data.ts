@@ -130,6 +130,7 @@ export const spec: HullSpec = {
       count: 8,
       step: [-11.255, 0.322, 0.161],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-aft',
@@ -142,6 +143,7 @@ export const spec: HullSpec = {
       count: 5,
       step: [-10.101, 0.013, -0.002],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-low',
@@ -154,6 +156,7 @@ export const spec: HullSpec = {
       count: 6,
       step: [-15.758, 0.465, -0.199],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-nose',
@@ -166,6 +169,7 @@ export const spec: HullSpec = {
       count: 3,
       step: [-10.101, 0.465, 0.194],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic',
@@ -178,6 +182,7 @@ export const spec: HullSpec = {
       count: 7,
       step: [-8.081, 0.3, 0.054],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-low',
@@ -190,6 +195,7 @@ export const spec: HullSpec = {
       count: 8,
       step: [-6.926, 0.236, -0.077],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-mid',
@@ -202,6 +208,7 @@ export const spec: HullSpec = {
       count: 9,
       step: [-9.848, 0.326, -0.043],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-aft',
@@ -214,6 +221,7 @@ export const spec: HullSpec = {
       count: 7,
       step: [-9.428, 0.007, 0.006],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-house',
@@ -226,6 +234,7 @@ export const spec: HullSpec = {
       count: 5,
       step: [-24.242, 0.114, 0.183],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-nose',
@@ -237,6 +246,7 @@ export const spec: HullSpec = {
       count: 2,
       step: [-17.172, 0.523, 0.62],
       mirror: true,
+      arc: 180,
     },
     // Two decks for 160 fighters, 8 bombers and 8 gunships.
     {
