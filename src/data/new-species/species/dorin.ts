@@ -10,7 +10,7 @@ export const dorin: SpeciesText = {
   sections: [
     {
       title: 'Body and way of life',
-      text: 'The story does not describe the Dorin, and we do not guess. It tells us only that few of them are left, on the world where they began.',
+      text: 'The story does not describe the Dorin. The figure on this page is ours, and it shows only what one of them might wear: a robe and a veil of ceremony that hide everything. The brass on the veil is an ornament and not a face. The story tells us only that few of them are left, on the world where they began.',
     },
     {
       title: 'Their place in the story',

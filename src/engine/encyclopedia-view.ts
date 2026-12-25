@@ -23,6 +23,8 @@ import { partById } from '../lib/fitting/components';
 import { partModel } from './fitting/parts';
 import { libraryHull } from './library-hulls';
 import { libraryView } from './library-view';
+import { figureView } from './figure-view';
+import { isSculpted, type BodyId } from './life/bodies';
 import type { InteriorFrame } from './aurora/interior/view';
 import type { Body } from '../lib/astro/types';
 import { displayDesign, registry, type Class } from '../lib/flight/registry';
@@ -224,6 +226,8 @@ export function encyclopediaView(
         } else if ('hull' in source) active = libraryView(canvas, libraryHull(source.hull)!, read, span, wake);
         else if ('body' in source || 'model' in source || 'vessel' in source || 'part' in source)
           active = objectView(canvas, source, read, wake);
+        else if ('figure' in source && isSculpted('tns-' + source.figure))
+          active = figureView(canvas, renderer, ('tns-' + source.figure) as BodyId, read, shots, wake);
         // A page with a drawing has nothing to turn.
         else active = undefined;
       }

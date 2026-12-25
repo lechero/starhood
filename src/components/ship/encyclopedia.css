@@ -24,6 +24,8 @@ body:has(.ec) .sh-header{display:none}
 .ec-stage:after {position:absolute;inset:0;content:"";pointer-events:none;background:linear-gradient(180deg,#040a15ac,transparent 28%,transparent 73%,#030a1580)}
 .ec-title, .ec-camera, .ec .ec-follow, .ec-stage p{position:absolute;z-index:1}
 .ec-stage p{left:50%;top:50%;transform:translate(-50%,-50%);color:var(--muted)}
+/* The people as a soft shadow of itself, until it is sculpted */
+.ec-still{position:absolute;inset:18% 0 14%;margin:auto;height:68%;opacity:.34;filter:blur(5px)}
 .ec-title{top:clamp(16px,3vw,44px);left:clamp(18px,3vw,52px);right:10px;text-shadow:0 2px 6px #030912;pointer-events:none}
 .ec small,.ec-title span{display:block;color:var(--muted);font:500 11px/1.5 var(--font-mono);text-transform:uppercase;letter-spacing:.07em}
 .ec-title small {color:var(--accent);display:flex;align-items:center;gap:10px}
@@ -113,19 +115,21 @@ body:has(.ec) .sh-header{display:none}
 .ec-stage .ec-figure p{position:static;transform:none;text-align:center;font-size:19px;color:#dcebfa}
 .ec-figure p small{text-transform:none;letter-spacing:0;font:420 14px/1.5 var(--font-sans);margin-top:6px}
 .ec-lineup{position:relative;margin:22px 0 6px;padding-left:46px}
-.ec-lineup ol{list-style:none;display:flex;gap:8px;margin:0;padding:0 0 6px;overflow-x:auto;scrollbar-width:thin}
-.ec-lineup li{flex:1 0 auto;min-width:74px;max-width:170px}
+.ec-lineup ol{list-style:none;display:flex;gap:18px;margin:0;padding:0 0 6px;overflow-x:auto;scrollbar-width:thin}
+.ec-lineup li{flex:1 0 auto;min-width:74px}
 .ec-lineup li button{display:block;width:100%;background:none;padding:0;text-align:center;white-space:normal}
-.ec-lineup li svg{display:block;margin:auto;fill:#5d7488}
-.ec-lineup li svg+b{border-top:1px solid var(--edge);padding-top:7px}
+.ec-stand{display:grid;place-content:end center;position:relative;border-bottom:1px solid var(--edge);margin-bottom:7px}
+.ec-stand :is(img,svg){display:block;fill:#5d7488;opacity:.72;transition:opacity .2s}
+.ec-lineup li[aria-current] .ec-stand{border-color:var(--accent);background:linear-gradient(0deg,color-mix(in srgb,var(--accent) 20%,transparent),transparent 62%)}
+.ec-lineup li:is([aria-current],:hover) :is(img,svg),.ec-lineup button:focus-visible :is(img,svg){opacity:1}
 .ec-page .ec-guess{fill-opacity:.16;stroke:currentColor;stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
 .ec-lineup li[aria-current] svg{fill:var(--accent)}
 .ec-lineup li button:hover svg{fill:#9fc0da}
-.ec-lineup .ec-height{fill:none;stroke:#cfe3f6;stroke-width:1;stroke-dasharray:3 4}
-.ec-lineup .ec-height[data-stated]{stroke-dasharray:none}
+.ec-height{position:absolute;inset-inline:0;border-top:1px dashed #cfe3f6a0}
+.ec-height[data-stated]{border-top-style:solid}
 .ec-lineup b{display:block;font-weight:560;font-size:12.5px}
 .ec-lineup small{text-transform:none;letter-spacing:0;font:500 11px/1.4 var(--font-sans)}
-.ec-scale{position:absolute;left:0;top:0;height:180px;width:42px;font:500 11px var(--font-mono);color:var(--muted)}
+.ec-scale{position:absolute;left:0;top:0;height:230px;width:42px;font:500 11px var(--font-mono);color:var(--muted)}
 .ec-scale span{position:absolute;right:4px;transform:translateY(50%);white-space:nowrap}
 .ec-fleet>svg{position:absolute;top:clamp(16px,3vw,44px);right:clamp(18px,3vw,52px);color:var(--accent)}
 .ec-stage .ec-fleet>p{position:static;transform:none;margin:0 0 10px}
