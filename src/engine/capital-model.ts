@@ -1,4 +1,4 @@
-import { AdditiveBlending, Box3, Group, Mesh, Sprite, SpriteMaterial, type Texture } from 'three';
+import { AdditiveBlending, Box3, Group, Mesh, Sprite, SpriteMaterial, type Texture, type Material } from 'three';
 import { TAU } from '../lib/astro/constants';
 import { auroraMaterial } from './aurora/mesh';
 import { explorerGeometry } from './aurora/fittings';
@@ -116,14 +116,25 @@ const nozzles: Partial<Record<Hull, number>> = { intrepid: -187.4, avendahl: -18
 
 // Hulls span about 400 modeling units. The display scales
 // the whole group to fit, preserving the scale of the reference ship.
-export function makeCapital(ship: Capital, dot: Texture) {
+export function makeCapital(
+  ship: Capital,
+  dot: Texture,
+  /** Makes the paint for a hull of so many meters, with so many modeling units to one. */
+  paint: (metres: number, unit: number) => Material = () => auroraMaterial(),
+) {
   const base = ship.hull === 'karuzara' ? karuzara() : undefined;
   const root = base?.root ?? new Group();
   root.name = ship.name;
   const platform = ship.hull === 'ton-emora';
-  const skin = auroraMaterial();
   const frigate = ship.hull === 'vigil' || ship.hull === 'wayfarer';
   const geometry = hullGeometry(ship.hull);
+  const arm = platform ? platformArm() : undefined;
+  // Scale from the actual mesh bounds, excluding the drive halos.
+  const extent = arm ?? geometry;
+  extent?.computeBoundingBox();
+  const bounds = extent?.boundingBox;
+  const metresPerModelUnit = ship.span / (!bounds ? 400 : arm ? 2 * bounds.max.x : bounds.max.x - bounds.min.x);
+  const skin = paint(ship.span, 1 / metresPerModelUnit);
   // The frigates are kit-built, with window bands the hull material cannot light.
   const body = geometry ? new Mesh(geometry, frigate ? kitMaterial(3, 0.55) : skin) : undefined;
   if (body) {
@@ -143,7 +154,6 @@ export function makeCapital(ship: Capital, dot: Texture) {
     sprite.scale.setScalar(r);
     parent.add(sprite);
   }
-  const arm = platform ? platformArm() : undefined;
   if (arm && body) {
     for (let i = 0; i < armCount; i++) {
       const sector = new Mesh(arm, skin);
@@ -166,11 +176,6 @@ export function makeCapital(ship: Capital, dot: Texture) {
     for (const [y, z, r, x = jung.lips] of jung.drives) for (const s of y ? [-1, 1] : [1]) light(body, x, s * y, z, r);
   }
   let reference: Mesh | undefined;
-  // Scale from the actual mesh bounds, excluding the drive halos.
-  const extent = arm ?? geometry;
-  extent?.computeBoundingBox();
-  const bounds = extent?.boundingBox;
-  const metresPerModelUnit = ship.span / (!bounds ? 400 : arm ? 2 * bounds.max.x : bounds.max.x - bounds.min.x);
   let lineup: Group | undefined;
   let range: ReturnType<typeof fleetRange> | undefined;
   let worn: ReturnType<typeof wornParts> | undefined;

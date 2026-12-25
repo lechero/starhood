@@ -4,6 +4,8 @@ import { For, Loading, Show, createEffect, createMemo, createSignal, lazy, onSet
 import { Glyph, SearchIcon, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { FleetChart } from '~/components/encyclopedia/FleetChart';
 import { Reader } from '~/components/encyclopedia/Reader';
+import { standing } from '~/components/encyclopedia/pictures';
+import { Thumb } from '~/components/encyclopedia/Thumb';
 import { HeightLineup, SpeciesFigure } from '~/components/encyclopedia/SpeciesFigure';
 import { encyclopedia, entryById, hidden, searchEntries, titleOf, type Entry } from '~/engine/encyclopedia';
 import { armamentText, libraryHull, yardstick, yardstickNames } from '~/engine/library-hulls';
@@ -20,6 +22,7 @@ import {
   type Kind,
   type Reading,
 } from '~/lib/encyclopedia/page';
+import { isSculpted } from '~/engine/life/bodies';
 import { inspectionLabel, inspectionViews } from '~/engine/fleet-inspection';
 import type { Inspection, encyclopediaView } from '~/engine/encyclopedia-view';
 import { craft, isCraft, type Detail } from '~/engine/capitals';
@@ -103,16 +106,23 @@ export default function Encyclopedia() {
     const s = entry().source;
     return 'figure' in s ? s.figure : undefined;
   });
+  /** A people that stands there in the round. */
+  const sculpture = createMemo(() => !!figure() && isSculpted('tns-' + figure()));
   const fleet = createMemo(() => {
     const s = entry().source;
     return 'fleet' in s ? s.fleet : undefined;
   });
   /** A page with a drawing or with words alone. It needs no 3D code at all. */
-  const flat = createMemo(() => closed() || !!figure() || !!fleet() || 'text' in entry().source);
+  const flat = createMemo(() => closed() || (!!figure() && !sculpture()) || !!fleet() || 'text' in entry().source);
   const views = createMemo((): { key: Detail; label: string }[] => {
     const ship = capital(),
       hull = library();
     if (ship) return inspectionViews(ship).map((key) => ({ key, label: inspectionLabel(ship, key) }));
+    if (sculpture())
+      return [
+        { key: 'Hull', label: 'Figure' },
+        ...(figure() === 'human' ? [] : [{ key: 'Scale' as const, label: 'Beside a human' }]),
+      ];
     if (!hull) return [];
     return [
       { key: 'Hull', label: 'Hull' },
@@ -129,6 +139,8 @@ export default function Encyclopedia() {
   const beside = createMemo(() => {
     const hull = library(),
       ship = capital();
+    if (sculpture())
+      return 'An average human stands alongside at the same scale. The marks on the pole are 10 cm apart.';
     if (hull) return yardstickNames[yardstick(hull.metres)] + ' shown alongside at the same scale.';
     return ship && (isCraft(ship.hull) ? lineup : 'UES Aurora shown alongside at the same scale.');
   });
@@ -140,7 +152,7 @@ export default function Encyclopedia() {
     return refittable.some((ship) => ship.id === id) ? { ship: id } : undefined;
   });
   const [scaled, setScaled] = createSignal(true);
-  const plain = () => !capital() && !library() && !port() && !('site' in entry().source);
+  const plain = () => !capital() && !library() && !port() && !sculpture() && !('site' in entry().source);
   const angled = createMemo(() =>
     plain() ? angles : library() ? ['Whole ship', ...library()!.spec.views.map((v) => v.label)] : shots(),
   );
@@ -294,8 +306,13 @@ export default function Encyclopedia() {
               aria-label={entry().name + ' · Drag to orbit and scroll to zoom'}
               onPointerDown={() => patch({ spin: false })}
             />
-            <Show when={!ready() && !flat()}>
-              <p role="status">{error() ? '3D preview unavailable' : 'Loading model…'}</p>
+            <Show when={!closed() && sculpture() && !shots().length && standing(figure()!)}>
+              {(still) => <img class="ec-still" src={still().src} alt="" />}
+            </Show>
+            <Show when={!flat() && (!ready() || (sculpture() && !shots().length))}>
+              <p role="status">
+                {error() ? '3D preview unavailable' : sculpture() ? 'Sculpting the figure…' : 'Loading model…'}
+              </p>
             </Show>
             <div class="ec-title">
               <small>{closed() ? settingOf(entry().universe).name : entry().origin + ' · ' + entry().type}</small>
@@ -309,7 +326,7 @@ export default function Encyclopedia() {
               </Show>
             </div>
             <Show when={!closed()}>
-              <Show when={figure()} keyed>
+              <Show when={!sculpture() && figure()} keyed>
                 {(id) => <SpeciesFigure id={id} />}
               </Show>
               <Show when={fleet()} keyed>
@@ -327,7 +344,7 @@ export default function Encyclopedia() {
                 <button aria-label="Fit model" onClick={reset}>
                   <Glyph name="focus" />
                 </button>
-                <Show when={plain() || ((capital() || library()) && inspection().detail === 'Hull')}>
+                <Show when={plain() || ((capital() || library() || sculpture()) && inspection().detail === 'Hull')}>
                   <button
                     aria-pressed={inspection().spin ? 'true' : 'false'}
                     onClick={() => patch({ spin: !inspection().spin })}
@@ -399,7 +416,7 @@ export default function Encyclopedia() {
                       </>
                     )}
                   </Show>
-                  <For each={library() && inspection().detail !== 'Hull' ? [] : angled()}>
+                  <For each={(library() || sculpture()) && inspection().detail !== 'Hull' ? [] : angled()}>
                     {(name, i) => (
                       <button
                         aria-pressed={inspection().shot === i() ? 'true' : 'false'}
@@ -601,6 +618,9 @@ export default function Encyclopedia() {
                 >
                   <i>
                     <Glyph name={icons[item.kind]} size={18} />
+                    <Show when={!hidden(item, reading())}>
+                      <Thumb entry={item} />
+                    </Show>
                   </i>
                   <span>
                     {titleOf(item, reading())}

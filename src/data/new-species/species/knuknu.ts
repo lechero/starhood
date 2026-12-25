@@ -11,7 +11,7 @@ export const knuknu: SpeciesText = {
   sections: [
     {
       title: 'Body and way of life',
-      text: 'The Knuknu have beaks, and when one of them laughs it can sound like a whole group. They are friendly to strangers, but they like to serve under a commander they know. Machines matter as much to them as to the Alumari, for comfort and for survival.',
+      text: 'The Knuknu have beaks and feathered arms, and when one of them laughs it can sound like a whole group. They are friendly to strangers, but they like to serve under a commander they know. Machines matter as much to them as to the Alumari, for comfort and for survival.',
     },
     {
       title: 'Their place in the story',
@@ -23,7 +23,13 @@ export const knuknu: SpeciesText = {
     },
   ],
   facts: [
-    { label: 'Body', value: 'Bird-like, with a beak', level: 'official', at: 'ch 3, 27:05; ch 21, 4:00:25' },
+    {
+      label: 'Body',
+      value: 'Bird-like, with a beak and feathered arms',
+      level: 'official',
+      at: 'ch 3, 27:05; ch 21, 4:00:25; book 2, ch 36, 7:07:59',
+    },
+    { label: 'Drinks', value: 'Coffee, but never with caffeine', level: 'official', at: 'book 2, ch 39, 7:41:22' },
     { label: 'Government', value: 'Pure democracy', level: 'official', at: 'ch 36, 7:58:55' },
     { label: 'Known for', value: 'Love of peace', level: 'official', at: 'ch 7, 1:06:58; ch 25, 4:54:55' },
   ],

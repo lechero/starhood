@@ -141,7 +141,7 @@ New names in classes that we have:
 
 ## What contradicts book one or our tables
 
-We changed none of these.
+We changed none of these at first. A row says so where we did later.
 
 | Row | We have | Book two has |
 | --- | --- | --- |
@@ -157,7 +157,7 @@ We changed none of these.
 | `org/omni-union`, ships | 250 million | 600 million confirmed, and the count goes on (ch 3, 27:31) |
 | `org/omni-union`, people | Nobody lives there. Omega reasons that the makers are dead (org-omni-union-40) | The makers rule from far away, and living drones work for them (ch 42, 8:16:59) |
 | `org/omni-union`, lasers | Point-defense lasers on our hulls | No energy weapons against ships (ch 13, 2:25:23). Point defense is not mentioned, so ours can stay |
-| Species, Alumari | 1.7 m, and no body given | Eight limbs, and called short. Yet one suit fits a human, a Knuknu or an Alumari (ch 21, 4:10:58) |
+| Species, Alumari | 1.7 m, and no body given. **Changed since:** 1.5 m, with a sculpted body | Eight limbs, and called short. Yet one suit fits a human, a Knuknu or an Alumari (ch 21, 4:10:58) |
 | United Systems hulls | Small windows, few of them | Military ships have none (ch 21, 4:04:29) |
 
 Book two also disagrees with itself. Prime 1 counts 13 Primes at the end (ch 40, 8:02:05), and Omega reports about 20 (ch 41, 8:04:15).
@@ -175,7 +175,7 @@ We made no cards. In our order:
 
 1. **The Gungnir-class dreadnought, USSS Doom.** She is in more chapters than any other new ship, and Nidhogg gives us her size. The card must settle cone or square first, for both ships. Include the Ultra MAC.
 2. **The Panti ship, B.I. 41.** Ship and person are one. She is small and quick, and like nothing in our fleet.
-3. **The Alumari redrawn.** We can replace the dashed figure with a real body. Add feathers to the Knuknu and the Oan, and eyes to the Kinran, in the same card.
+3. **The Alumari redrawn.** Done, with the feathers of the Knuknu and the Oan and the eyes of the Kinran. See `docs/LIVING-MODELS.md`.
 4. **The Till Collective.** One faction page and four species. Its ships would be wholly ours.
 5. **Small ones.** The QL-891 shuttle, the ball tank and the "Beautiful Jewel".
 
