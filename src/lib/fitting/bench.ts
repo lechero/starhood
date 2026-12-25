@@ -1,5 +1,7 @@
-import { battleOf, firepower } from './battle';
-import { loose, partById, type Component } from './components';
+import { partReach, silentRange } from '../flight/ranges';
+import { battleOf, firepower, type Battle } from './battle';
+import { loose, partById, type Component, type Effect } from './components';
+import { cold, coldFor, seenAt } from './heat';
 import { fits, mates, overload, removable, sizes, totals, type Frame, type Loadout, type Mount } from './hardpoints';
 import { exchange, type Ship } from './locker';
 
@@ -189,7 +191,13 @@ export function compare(ship: Ship, before: Loadout, after: Loadout): Line[] {
     ),
     line('guns', 'Firepower', [a.guns, b.guns], (n) => text(n) + ' a minute', ['stronger', 'weaker']),
     line('missiles', 'Missiles', [a.battle.missiles, b.battle.missiles], text, ['more', 'fewer']),
-    line('shield', 'Shield', [a.battle.shield.strength, b.battle.shield.strength], text, ['stronger', 'weaker']),
+    line(
+      'shield',
+      'Shield',
+      [a.battle.shield.strength, b.battle.shield.strength],
+      (n, x) => text(n) + (x.battle.shield.layers ? ` in ${x.battle.shield.layers} layers` : ''),
+      ['stronger', 'weaker'],
+    ),
     line('armor', 'Armor', [a.battle.cut * 100, b.battle.cut * 100], (n) => text(n) + '% stopped', [
       'points stronger',
       'points weaker',
@@ -203,14 +211,73 @@ export function compare(ship: Ship, before: Loadout, after: Loadout): Line[] {
       'points farther',
       'points shorter',
     ]),
+    line('tiles', 'Reactive tiles', [tilesOf(a.battle), tilesOf(b.battle)], text, ['more', 'fewer']),
+    line(
+      'seen',
+      'Seen cold from',
+      [seen(ship, a.battle), seen(ship, b.battle)],
+      (n) => text(n) + ' km',
+      ['km farther', 'km closer'],
+      -1,
+    ),
+    line(
+      'cold',
+      'Fires unseen for',
+      [unseen(a.battle), unseen(b.battle)],
+      (n) => (n >= LONG ? 'as long as she likes' : text(n) + ' s'),
+      ['s longer', 's shorter'],
+    ),
   ];
   // A line that is empty before and after says nothing.
   const always = new Set(['power', 'cooling', 'mass', 'guns', 'pull']);
   return lines.filter((l, i) => always.has(l.id) || l.change || [a, b].some((x) => valueOf(x.battle, i) > 0));
 }
 const valueOf = (b: ReturnType<typeof battleOf>, i: number) =>
-  [1, 1, 1, 1, b.missiles, b.shield.strength, b.cut, b.stops, 1, b.sensors][i];
+  [1, 1, 1, 1, b.missiles, b.shield.strength, b.cut, b.stops, 1, b.sensors, tilesOf(b), +!!b.heat, +!!b.heat][i];
+const tilesOf = (b: Battle) => b.tiles?.count ?? 0;
+const seen = (ship: Ship, b: Battle) => (b.heat ? seenAt(b.heat, cold) : silentRange(ship.frame.length));
+// An hour without a rest is as good as for ever.
+const LONG = 3600;
+const unseen = (b: Battle) => Math.min(LONG, coldFor(b));
 
+/** Armor against every hit, and tiles against missiles. */
+const armorOf = (e: Extract<Effect, { kind: 'armor' }>) => [
+  ...(e.cut ? ['stops ' + text(e.cut * 100) + '% of a hit'] : []),
+  ...(e.tiles ? [`${e.tiles} tiles take ${text((e.missiles ?? 0) * 100)}% of a missile`] : []),
+];
+/** What the quieter kinds of part do: one figure each. */
+function more(e: Effect): string[] {
+  switch (e.kind) {
+    case 'cloak':
+      return ['hides a hull up to ' + text(e.covers) + ' m'];
+    case 'store':
+      return ['holds ' + text(e.holds) + ' heat'];
+    case 'capacitor':
+      return ['shield back in ' + e.reboot + ' s'];
+    case 'mind':
+      return ['+' + text(e.aim * 100) + '% aim'];
+    case 'burner':
+      return [e.times + ' × thrust for ' + e.seconds + ' s'];
+    case 'jam':
+      return ['cuts links within ' + text(partReach[e.reach]) + ' km'];
+    case 'scan':
+      return ['finds what is cold within ' + text(partReach[e.reach]) + ' km'];
+    case 'hack':
+      return ['enemies aim ' + text(e.aim * 100) + '% worse'];
+    case 'probes':
+      return [e.count + ' probes'];
+    case 'workshop':
+      return ['makes parts up to size ' + e.makes];
+    case 'care':
+      return [e.beds + ' beds'];
+    case 'garden':
+      return ['feeds ' + e.feeds];
+    case 'field':
+      return ['keeps the air in'];
+    default:
+      return [];
+  }
+}
 /** One part in a few plain figures, for its line in a list. */
 export function figuresOf(part: Component): string[] {
   const e = part.effect;
@@ -224,16 +291,16 @@ export function figuresOf(part: Component): string[] {
           : e.kind === 'magazine'
             ? ['+' + e.missiles + ' rounds']
             : e.kind === 'shield'
-              ? ['shield ' + text(e.strength)]
+              ? ['shield ' + text(e.strength) + (e.layers ? ` in ${e.layers} layers` : '')]
               : e.kind === 'armor'
-                ? ['stops ' + e.cut * 100 + '% of a hit']
+                ? armorOf(e)
                 : e.kind === 'thrust'
                   ? ['+' + e.gain * 100 + '% thrust']
                   : e.kind === 'sensor'
                     ? ['+' + e.gain * 100 + '% sensor reach']
                     : e.kind === 'hold'
                       ? ['room for ' + e.count + ' ' + (e.takes === 'ship' && e.count > 1 ? 'ships' : e.takes)]
-                      : [];
+                      : more(e);
   const uses = [
     part.power < 0 ? 'gives ' + text(-part.power) + ' power' : part.power ? text(part.power) + ' power' : '',
     part.heat < 0 ? 'cools ' + text(-part.heat) : part.heat ? text(part.heat) + ' heat' : '',

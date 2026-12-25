@@ -319,10 +319,10 @@ export const rounds: Record<Ammo, Round> = {
     id: 'missile-hawk',
     name: 'Hawk missile',
     damage: 9,
-    shield: 1,
+    shield: 0.3,
     armor: 1,
     stoppable: true,
-    text: 'A third of a common missile, and never alone. It comes in volleys.',
+    text: 'A third of a common missile, and weak against a shield. It comes in volleys.',
     at: 'ch 6, 1:32:06; ch 15, 6:14:41',
   },
   'mine-tactical': {

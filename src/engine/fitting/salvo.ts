@@ -73,8 +73,33 @@ const patterns: Partial<Record<Family, Pattern>> = {
 };
 const plasma: Pattern = { rounds: 3, gap: 0.5, flight: 0.62, tail: 0.07, width: 0.13, color: 0x39ffdf };
 const pulse: Pattern = { rounds: 6, gap: 0.16, flight: 0.46, tail: 0.1, width: 0.05, color: 0xb89aff };
+// A beam is there all at once and stays for a moment: its tail is longer than the way.
+const beam = (color: number, width: number, stays: number): Pattern => ({
+  rounds: 1,
+  gap: 0,
+  flight: 0.1,
+  tail: 10 * stays,
+  width,
+  color,
+});
+/** Guns that do not look like the rest of their family. */
+const special: Record<string, Pattern> = {
+  'laser-m': beam(0xff8d5a, 0.05, 0.5),
+  'laser-l': beam(0xff8d5a, 0.05, 0.7),
+  'particle-l': beam(0xe2a0ff, 0.035, 0.6),
+  'particle-xl': beam(0xe2a0ff, 0.035, 0.9),
+  'pulse-beam': beam(0x7fc4ff, 0.05, 1.5),
+  'pulse-beam-turret': beam(0x7fc4ff, 0.05, 1.3),
+  'mass-driver-m': { rounds: 2, gap: 0.8, flight: 0.9, tail: 0.05, width: 0.05, color: 0xffd9a0 },
+  'coil-xs': { rounds: 10, gap: 0.13, flight: 0.36, tail: 0.08, width: 0.04, color: 0x9fd8ff },
+  'coil-s': { rounds: 10, gap: 0.13, flight: 0.36, tail: 0.08, width: 0.04, color: 0x9fd8ff },
+  'pd-kinetic': { rounds: 16, gap: 0.05, flight: 0.3, tail: 0.05, width: 0.03, color: 0xffcf83 },
+};
 const patternOf = (part: Component) =>
-  part.family === 'energy' ? (part.id.startsWith('pulse') ? pulse : plasma) : patterns[part.family];
+  special[part.id] ??
+  (part.family === 'energy' ? (part.id.startsWith('pulse') ? pulse : plasma) : patterns[part.family]);
+/** Seconds that light gathers at the mouth of a gun that must charge. */
+const GATHERS = 1.4;
 
 const along = (p: Vec3, d: Vec3, n: number): Vec3 => [p[0] + d[0] * n, p[1] + d[1] * n, p[2] + d[2] * n];
 const middle = (a: Vec3, b: Vec3): Vec3 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
@@ -107,6 +132,7 @@ export function salvoPlan(body: Body, loadout: Loadout): SalvoPlan {
   order.forEach((guns, place) => {
     const { part, point } = guns[0];
     const pattern = patternOf(part),
+      stream = part.family === 'gun' || part.id === 'pd-kinetic',
       long = Math.max(0.5, part.length * scale);
     const up = guns[0].facing[2] > 0.9 && part.family === 'launcher';
     let start = (starts[point.id] = place * step);
@@ -127,10 +153,27 @@ export function salvoPlan(body: Body, loadout: Loadout): SalvoPlan {
       );
       start += 1;
     }
+    if (part.effect.kind === 'gun' && part.effect.charge) {
+      for (const { at } of guns)
+        for (const [size, late] of [
+          [0.1, 0],
+          [0.2, 0.5],
+          [0.35, 0.9],
+        ])
+          lights.push({
+            at,
+            start: start + late,
+            rise: GATHERS - late,
+            fall: 0.25,
+            size: Math.max(2, long * size),
+            color: 0x7fc4ff,
+          });
+      start += GATHERS;
+    }
     guns.forEach(({ at, facing }, i) => {
       const way = up ? downrange(facing) : facing;
       const drone = mark(along(up ? along(at, facing, 26) : at, way, REACH));
-      if (part.family === 'laser') {
+      if (part.family === 'laser' && !stream) {
         // A beam in empty space cannot be seen. Its eye glints, and the target flashes.
         for (let n = 0; n < 5; n++) {
           const t = start + 0.35 * n + 0.09 * i;
@@ -159,15 +202,15 @@ export function salvoPlan(body: Body, loadout: Loadout): SalvoPlan {
           color,
           family: part.family,
         });
-        if (part.family !== 'gun' || !(n % 2))
+        if (!stream || !(n % 2))
           lights.push({ at, start: t - 0.03, rise: 0.03, fall: 0.16, size: Math.max(1.2, long * 0.9), color });
-        if (part.family !== 'gun' || !(n % 4))
+        if (!stream || !(n % 4))
           lights.push({
             at: drone.at,
             start: t + flight,
             rise: 0.03,
             fall: part.family === 'mac' ? 0.7 : 0.3,
-            size: part.family === 'mac' ? 46 : part.family === 'gun' ? 9 : 24,
+            size: part.family === 'mac' ? 46 : stream ? 9 : 24,
             color,
           });
         drone.hit = Math.max(drone.hit, t + flight);
