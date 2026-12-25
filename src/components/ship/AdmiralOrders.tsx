@@ -1,6 +1,8 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
-import { battleLimit } from '~/engine/vessel-battle';
+import { km, metresPerSecond as speed } from '~/engine/vessel-battle';
+import { byTouch, type Instruction } from '~/engine/fleet-orders';
 import { Glyph } from '~/components/ui/icons';
+import { clock } from '~/engine/vessel-battle';
 import type { createBattleControls } from './VesselBattle';
 import './admiral-orders.css';
 
@@ -11,7 +13,7 @@ type Squadron = NonNullable<ReturnType<Controls['hud']>['squadrons']>[number];
 function readout(unit: Row) {
   if (unit.drift !== undefined) return unit.drift.toFixed(2) + ' m';
   if (!unit.dv) return '';
-  return unit.eta ? Math.ceil(unit.eta) + ' s' : unit.g + ' g';
+  return unit.eta ? clock(Math.ceil(unit.eta)) : unit.g + ' g';
 }
 // One line for a squadron: where she is, and how many of her.
 function muster(sq: Squadron) {
@@ -29,6 +31,17 @@ function muster(sq: Squadron) {
   );
 }
 
+const orderNotes: Record<'Hold' | 'Form up' | 'Break off', Instruction['kind'] | string> = {
+  Hold: 'One burn into a round orbit where she is',
+  'Form up': 'Join the flagship and keep station on her',
+  'Break off': 'Burn away, behind the world if she can',
+};
+const postures = [
+  { posture: 'link', name: 'Link', note: 'Fleet link on, radar off. Heard within 9,000 km' },
+  { posture: 'silent', name: 'Silent', note: 'Radiators shut and nothing sent. Hard to find while she coasts' },
+  { posture: 'radar', name: 'Radar', note: 'Search radar on. Exact ranges, and heard 90,000 km away' },
+] as const;
+
 // A ship, a Petrel or one fighter of an opened squadron.
 function UnitRow(props: { unit: Row; controls: Controls; patrol: boolean; following: boolean }) {
   return (
@@ -43,7 +56,8 @@ function UnitRow(props: { unit: Row; controls: Controls; patrol: boolean; follow
           props.unit.g +
           ' g · ' +
           props.unit.action +
-          (props.unit.cost !== undefined ? ' · Planned Δv ' + Math.round(props.unit.cost) + ' m/s' : '')
+          (props.unit.cost !== undefined ? ' · Planned Δv ' + speed(props.unit.cost) : '') +
+          (props.unit.exit ? ' · Needs ' + speed(props.unit.exit) + ' to leave' : '')
         }
         onClick={(event) => props.controls.select([props.unit.id], props.patrol || props.unit.kind !== 'Fighter' || event.shiftKey)}
       >
@@ -53,13 +67,14 @@ function UnitRow(props: { unit: Row; controls: Controls; patrol: boolean; follow
         />
         <span>
           {props.unit.name}
-          <b>{Math.round(props.unit.dv)}</b>
+          <b data-warning={!!props.unit.exit && props.unit.dv < props.unit.exit}>{speed(props.unit.dv)}</b>
           <small data-warning={!props.unit.dv}>
             {props.unit.dv === 0
               ? 'Drift · Δv spent'
               : props.unit.eta
-                ? 'Move · Δv ' + Math.round(props.unit.cost!)
+                ? props.unit.action + (props.unit.leg ? (props.unit.leg.burning ? ' · Burning' : ' · Coasting') : '')
                 : props.unit.action}
+            {props.unit.evading ? ' · Evading' : ''}
             <em>{readout(props.unit)}</em>
           </small>
         </span>
@@ -116,11 +131,25 @@ export function AdmiralOrders(props: {
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   });
-  const late = () =>
-    !patrol() &&
-    !actions().hud().closing &&
-    selected().some((unit) => unit.eta && unit.eta + actions().hud().elapsed > battleLimit);
   const commandable = () => selected().length > 0 && !selected().some((u) => u.returning);
+  const onTarget = (): Instruction | undefined => {
+    const target = actions().hud().target;
+    return target && { kind: 'Attack', target: target.id };
+  };
+  // A mouse that rests on an order, or a key that lands on it, shows what it
+  // costs. A finger has to ask first: the second tap gives the order.
+  function look(order: Instruction | undefined, event: PointerEvent | FocusEvent) {
+    const touch = 'pointerType' in event && event.pointerType === 'touch';
+    const passing = event.type === 'focus' && !(event.currentTarget as Element).matches(':focus-visible');
+    if (order && commandable() && !touch && !passing) actions().quote(order);
+  }
+  function leave(event: PointerEvent) {
+    if (event.pointerType !== 'touch') actions().quote();
+  }
+  function give(order: Instruction, event: MouseEvent) {
+    if (byTouch(event) && !actions().asked(order)) return actions().ask(order, 'Tap again');
+    actions().issue(order);
+  }
   const canRecall = () => selected().some((u) => u.deck && !u.returning);
   const coasting = () => selected().some((unit) => unit.drift !== undefined);
   const moving = () => selected().some((unit) => unit.eta);
@@ -331,7 +360,7 @@ export function AdmiralOrders(props: {
             )}
           </For>
           <Show when={moving()}>
-            <p data-warning={late()}>{late() ? 'ETA exceeds hold time.' : 'Planned Δv · Time to arrival'}</p>
+            <p>Time to arrival. Ships sent together arrive together.</p>
           </Show>
           <Show when={coasting()}>
             <p>Coast shows the offset from straight flight after 30 s under local gravity.</p>
@@ -372,11 +401,29 @@ export function AdmiralOrders(props: {
                 disabled={!commandable() || selected().some((u) => u.kind === 'Shuttle')}
                 title="Petrels are unarmed"
                 aria-pressed={actions().armed() === 'Attack' ? 'true' : 'false'}
+                onPointerEnter={(e) => look(onTarget(), e)}
+                onFocus={(e) => look(onTarget(), e)}
+                onPointerLeave={(e) => leave(e)}
                 onClick={() => arm('Attack')}
               >
                 <Glyph name="focus" size={14} />
                 Attack
               </button>
+              <Show when={actions().hud().target}>
+                {(target) => (
+                  <button
+                    disabled={!commandable() || selected().some((u) => u.kind === 'Shuttle')}
+                    aria-label={'Attack ' + target().name}
+                    title={'Close on ' + target().name + ' at ' + km(target().range) + ' and match her speed'}
+                    onPointerEnter={(e) => look(onTarget(), e)}
+                    onFocus={(e) => look(onTarget(), e)}
+                    onPointerLeave={(e) => leave(e)}
+                    onClick={(e) => give({ kind: 'Attack', target: target().id }, e)}
+                  >
+                    → {target().name}
+                  </button>
+                )}
+              </Show>
             </Show>
             <button
               disabled={!commandable()}
@@ -394,6 +441,89 @@ export function AdmiralOrders(props: {
               Auto
             </button>
           </div>
+          <Show when={selected().some((u) => u.kind === 'Ship')}>
+            <div class="ao-split ao-actions">
+              <For each={['Hold', 'Form up', 'Break off'] as const}>
+                {(kind) => (
+                  <Show when={kind !== 'Break off' || !patrol()}>
+                    <button
+                      disabled={!commandable()}
+                      title={orderNotes[kind]}
+                      onPointerEnter={(e) => look({ kind }, e)}
+                      onFocus={(e) => look({ kind }, e)}
+                      onPointerLeave={(e) => leave(e)}
+                      onClick={(e) => give({ kind }, e)}
+                    >
+                      {kind}
+                    </button>
+                  </Show>
+                )}
+              </For>
+            </div>
+            <div class="ao-label">
+              Burn <span>Time against Δv</span>
+            </div>
+            <div class="ao-split">
+              <For each={['Easy', 'Hard'] as const}>
+                {(pace) => (
+                  <button
+                    aria-pressed={fleet().pace === pace ? 'true' : 'false'}
+                    title={pace === 'Easy' ? 'Spend at most 8 km/s on an order' : 'As fast as the Δv allows'}
+                    onClick={() => actions().pace(pace)}
+                  >
+                    {pace}
+                  </button>
+                )}
+              </For>
+            </div>
+            <div class="ao-label">
+              Emissions <span>What gives her away</span>
+            </div>
+            <div class="ao-split">
+              <For each={postures}>
+                {(item) => (
+                  <button
+                    aria-pressed={
+                      selected()
+                        .filter((u) => u.kind === 'Ship')
+                        .every((u) => (u.posture ?? 'link') === item.posture)
+                        ? 'true'
+                        : 'false'
+                    }
+                    title={item.note}
+                    onClick={() => actions().posture(item.posture)}
+                  >
+                    {item.name}
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
+          <Show when={actions().draft()}>
+            {(draft) => (
+              <div class="ao-quote" role="status" data-warning={!!draft().blocked}>
+                <strong>{draft().order.kind}</strong>
+                <Show when={!draft().blocked} fallback={<p>{draft().blocked}</p>}>
+                  <For each={draft().rows} keyed={false}>
+                    {(row) => (
+                      <p>
+                        {row().name}
+                        <Show when={row().dv} fallback=" · No burn needed">
+                          {' · '}
+                          {clock(row().seconds ?? 0)} · Δv {speed(row().dv!)} · {speed(row().left ?? 0)} left
+                          {draft().order.kind === 'Attack' &&
+                            ((row().closing ?? 0) > 1 ? ' · arrives at ' + speed(row().closing!) : ' · speeds matched')}
+                          <Show when={(row().left ?? 0) < (row().exit ?? 0)}>
+                            <em> · Not enough to leave after</em>
+                          </Show>
+                        </Show>
+                      </p>
+                    )}
+                  </For>
+                </Show>
+              </div>
+            )}
+          </Show>
           <Show when={!actions().armed() && !remote()}>
             <p class="ao-tip">
               {patrol()

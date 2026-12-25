@@ -1,5 +1,5 @@
-import { isCraft, details, type Capital, type Detail } from './capitals';
-import { isArmed } from './fleet-arsenal';
+import { isCraft, details, type Capital, type Detail } from './capital-table';
+import { isArmed } from './fleet-armed';
 import { isJungShip, jungFleet, jungSmall } from './jung-fleet';
 
 export function inspectionViews(ship: Capital): readonly Detail[] {

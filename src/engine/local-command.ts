@@ -5,13 +5,13 @@ import { availableDeltaV } from '../lib/flight/fuel';
 import type { FlightSimulation } from '../lib/flight/simulation';
 import { openFleetBook } from '../lib/vessel/fleet-book';
 import { fix } from '../lib/vessel/track';
-import { waypointAt, waypointPlan, type Waypoint } from '../lib/vessel/waypoint';
+import { ESCORT_TANK, waypointAt, waypointPlan, type Waypoint } from '../lib/vessel/waypoint';
 import { fleetKey, fleetPositions, shipOf } from './capitals';
 import { aurora, charted, commandable, vesselFor } from './vessel-roster';
 import { fleetProfiles } from './fleet-orders';
 import { yardOffset } from './facilities';
 import type { DeckStatus } from './ship-ports';
-import { LOCAL_LIMIT_KM } from './admiral-zoom';
+import { BATTLE_GRID_KM, LOCAL_LIMIT_KM } from './admiral-zoom';
 import { formationGoals, type GridFormation } from './grid-formation';
 import { gridPoint } from './admiral-local';
 
@@ -45,7 +45,7 @@ export function pickCell(plane: GridPlane, host: string, p: Point): Cell | strin
     y = Math.floor(v[1] / block);
   // The range ring gives scale. Wide and tall screens expose usable blocks beyond it.
   const span = Math.hypot(x + 0.5, y + 0.5) * block;
-  const limit = host === 'battle' ? 2000 : LOCAL_LIMIT_KM;
+  const limit = host === 'battle' ? BATTLE_GRID_KM : LOCAL_LIMIT_KM;
   if (span > limit) return 'Outside the maximum grid radius';
   const reach = Math.min(limit, Math.hypot(span, plane.reach));
   return { host, origin: [...origin], block, reach, x, y, z: 0 };
@@ -191,7 +191,8 @@ export function planLocalGroup(
   for (const [i, key] of keys.entries()) {
     const leg = assignment(s, key, cell, goals?.[i]);
     if (typeof leg === 'string') return keys.length > 1 ? (localMember(s, key)?.ship.name ?? key) + ' · ' + leg : leg;
-    if (leg.hull === 'vigil') leg.escortDeltaV = s.escortDeltaV ?? localAssignment(s, key)?.escortDeltaV;
+    const left = leg.hull === 'vigil' ? (s.escortDeltaV ?? localAssignment(s, key)?.escortDeltaV) : undefined;
+    if (left !== undefined) Object.assign(leg, { escortDeltaV: left, escortTank: ESCORT_TANK });
     legs.push(leg);
   }
   // Slower ships determine the arrival. Stretch the other transfers without

@@ -29,7 +29,7 @@ function runObserver(s: DeckStatus, ship: FleetRun) {
 }
 
 // The deck of a ship `offset` km from the world she is at, making `way` km/s past it.
-function observed(s: DeckStatus, ship: Capital, offset: Vec3, way: Vec3): Observed {
+export function observed(s: DeckStatus, ship: Capital, offset: Vec3, way: Vec3): Observed {
   const ring = s.orbitFor(ship.id);
   const position = ring.position.map((p, i) => p + offset[i]) as Vec3;
   const velocity = ring.velocity.map((v, i) => v + way[i]) as Vec3;

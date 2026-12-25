@@ -11,10 +11,10 @@ import { parseBook } from '../lib/vessel/order-save';
 import { waypointAt, waypointPlan } from '../lib/vessel/waypoint';
 import { livingSol } from '../lib/world/system';
 import { LOCAL_LIMIT_KM } from './admiral-zoom';
-import { BattleField } from './battle-field';
+import { arena, patrol } from './battle-trials';
 import { fleetKey, fleetPositions, shipOf } from './capitals';
 import { fleetObserver } from './fleet-observer';
-import { canCommand } from './fleet-orders';
+import { canCommand, type Task } from './fleet-orders';
 import { Navigation } from './guidance';
 import {
   assignment,
@@ -28,7 +28,7 @@ import {
 } from './local-command';
 import { battleGridFit, battlePlane } from './local-plot';
 import { OrbitalPorts } from './ship-ports';
-import { VesselBattle } from './vessel-battle';
+import { ratedG, VesselBattle } from './vessel-battle';
 
 afterEach(() => fleetBook.clear());
 
@@ -115,6 +115,16 @@ it('rejects invalid ships, worlds, surface blocks, corrupt saves and unaffordabl
   expect(parseBook(JSON.stringify(old))?.waypoints).toEqual([]);
   expect(parseBook(JSON.stringify({ ...old, waypoints: [{ ...leg, to: [0, 0] }] }))).toBeUndefined();
 });
+it('reads what Vigil has left under a standing order against the tanks she had when it was saved', () => {
+  const leg = assignment(voyage().state(), 'fleet/vigil', block);
+  if (typeof leg === 'string') throw Error(leg);
+  const read = (left: object) =>
+    parseBook(JSON.stringify({ ...JSON.parse(fleetBook.save()), waypoints: [{ ...leg, ...left }] }))?.waypoints[0];
+  expect(read({ escortDeltaV: 875 })).toMatchObject({ escortDeltaV: 12_000, escortTank: 24_000 });
+  expect(read({ escortDeltaV: 875, escortTank: 24_000 })).toMatchObject({ escortDeltaV: 875, escortTank: 24_000 });
+  expect(read({})).toEqual(leg);
+  expect(read({ escortDeltaV: 875, escortTank: 0 })).toBeUndefined();
+});
 it('goes around the planet even for antipodal blocks and reserves a return burn', () => {
   const plan = waypointPlan('test', 'earth', 0, [7000, 0, 0], [-9000, 0, 0], 6371, { g: 0.4, deltaV: 2 });
   if (typeof plan === 'string') throw Error(plan);
@@ -124,7 +134,7 @@ it('goes around the planet even for antipodal blocks and reserves a return burn'
   expect(waypointAt(plan, plan.end)).toEqual(plan.to);
 });
 it('fits live tracks, sends real formation orders in metres and uses the same plans as the preview', () => {
-  const game = new VesselBattle('eagle', new BattleField());
+  const game = arena();
   const fleet = game.commands!;
   const fit = battleGridFit(game);
   for (const u of game.units.filter((u) => u.kind === 'Ship')) {
@@ -142,17 +152,39 @@ it('fits live tracks, sends real formation orders in metres and uses the same pl
   const point = metres(destination({ ...cell, z: -4 }));
   const preview = fleet.previewMove(point);
   expect(preview.error).toBeUndefined();
-  expect(fleet.issue({ kind: 'Move', point })).toBe(true);
-  expect(preview.goals[0]).toEqual(point);
+  expect(fleet.issue({ kind: 'Move', point, beside: true })).toBe(true);
+  preview.goals[0].forEach((x, i) => expect(x).toBeCloseTo(point[i], 6));
   expect(preview.goals[1]).not.toEqual(point);
-  fleet.members.forEach((unit, i) =>
-    expect(fleet.tasks.get(unit.id)).toEqual({ kind: 'Move', goal: preview.goals[i], plan: preview.plans[i] }),
-  );
+  fleet.members.forEach((unit, i) => {
+    const { goal, frame } = fleet.tasks.get(unit.id) as Extract<Task, { kind: 'Move' }>;
+    goal.forEach((x, k) => expect(x + frame.position[k]).toBeCloseTo(preview.goals[i][k], 6));
+  });
   units[1].deltaV = 0;
   const rejected = fleet.previewMove(point);
   expect(rejected.error).toContain(units[1].name);
-  expect(fleet.issue({ kind: 'Move', point })).toBe(false);
+  expect(fleet.issue({ kind: 'Move', point, beside: true })).toBe(false);
   expect(fleet.warning).toBe(rejected.error);
+});
+
+it('takes a ship hundreds of kilometres over the battle grid to where it said, beside the flagship', () => {
+  const { game } = patrol();
+  game.assemble();
+  const fleet = game.commands!;
+  const escort = game.units.find((u) => u.model === 'vigil' && u.friendly)!;
+  fleet.select([escort.id]);
+  const spot = metres([620, -310, 45]);
+  const point = spot.map((x, i) => x + game.flag.position[i]) as [number, number, number];
+  const quote = fleet.previewMove(point);
+  expect(quote.error).toBeUndefined();
+  expect(Math.hypot(...subtract(quote.paths[0].at(-1)!, quote.goals[0]))).toBeLessThan(20_000);
+  const before = escort.deltaV;
+  expect(fleet.issue({ kind: 'Move', point, beside: true })).toBe(true);
+  game.advance(quote.seconds);
+  game.commit();
+  const off = subtract(subtract(escort.position, game.flag.position), spot);
+  expect(Math.hypot(...off)).toBeLessThan(20_000);
+  expect(Math.hypot(...subtract(escort.velocity, game.flag.velocity))).toBeLessThan(25);
+  expect(before - escort.deltaV).toBeCloseTo(quote.dv, -1);
 });
 
 it('retargets from the current position while keeping the original return reserve', () => {
@@ -171,19 +203,24 @@ it('retargets from the current position while keeping the original return reserv
 });
 
 it('carries fleet selection and maneuvers forward from patrol into Battle', () => {
-  const game = new VesselBattle('eagle', new BattleField(), true);
+  const { game } = patrol();
   game.assemble();
   const fleet = game.commands!;
   const escort = game.units.find((u) => u.model === 'vigil' && u.friendly)!;
   fleet.select([escort.id]);
   const goal = metres([2, -1, -0.75]);
-  expect(fleet.issue({ kind: 'Move', point: goal })).toBe(true);
+  expect(fleet.issue({ kind: 'Move', point: goal, beside: true })).toBe(true);
+  const ordered = fleet.tasks.get(escort.id) as Extract<Task, { kind: 'Move' }>;
   game.advance(1);
   game.engage();
   expect(fleet.members).toEqual([escort]);
-  expect(fleet.tasks.get(escort.id)).toMatchObject({ kind: 'Move', goal });
-  expect(fleet.issue({ kind: 'Attack', target: game.lock })).toBe(true);
-  expect(fleet.tasks.get(escort.id)).toMatchObject({ kind: 'Attack', target: game.lock });
+  expect(fleet.tasks.get(escort.id)).toMatchObject({ kind: 'Move', goal: ordered.goal });
+  // Nobody can be sent after a raider that has not been found.
+  const [raider] = game.hostiles;
+  expect(fleet.issue({ kind: 'Attack', target: raider.id })).toBe(false);
+  game.tracks.acquire(raider, ratedG);
+  expect(fleet.issue({ kind: 'Attack', target: raider.id })).toBe(true);
+  expect(fleet.tasks.get(escort.id)).toMatchObject({ kind: 'Attack', target: raider.id });
 });
 
 it('dispatches and recalls a whole group in one update each, with different slots and a shared arrival', () => {

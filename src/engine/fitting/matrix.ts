@@ -1,7 +1,7 @@
 import { partById, type Component } from '../../lib/fitting/components';
 import { fits, mates } from '../../lib/fitting/hardpoints';
 import type { Ship } from '../../lib/fitting/locker';
-import { libraryHulls, libraryShip } from '../library-hulls';
+import { libraryHulls, libraryShip } from '../library';
 import { isBlackShip } from '../black-ship-fleet';
 import { frameFor, framed } from './fleet-frames';
 

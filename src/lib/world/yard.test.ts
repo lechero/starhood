@@ -45,21 +45,20 @@ describe('a career saved with the four old refits', () => {
   const ids = Object.keys(worth) as (keyof typeof worth)[];
   const every = Array.from({ length: 16 }, (_, bits) => ids.filter((_, i) => bits & (1 << i)));
 
-  it('is worth the same in a fight, for every class and every set of refits', () => {
-    for (const hull of HULLS) {
-      const own = { ...at('highport').ships[0], class: hull, fuelKg: registry[hull].tank * 1000 };
-      const old = new LivingMarket(at('highport', { ships: [own] })).advance(0).career;
-      for (const refits of every) {
-        const now = read({ ...old, fitted: { [own.id]: refits } });
-        const before = strengthOf(hull) + refits.reduce((sum, id) => sum + worth[id], 0);
-        expect(captainStrength(now), `${hull}: ${refits.join()}`).toBe(before);
-        expect(repairsFor(now, 1001)).toBe(refits.includes('armour') ? 501 : 1001);
-        expect(now).not.toHaveProperty('fitted');
-        expect(now.log).toEqual(old.log);
-        expect(faults(fittingShip(own).frame, fittedTo(now), partById)).toEqual([]);
-        // Read again, it is the same save.
-        expect(read(now)).toEqual(now);
-      }
+  // One test for each class: the market plans real courses, which takes seconds.
+  it.each(HULLS)('is worth the same in a fight on a %s, with every set of refits', (hull) => {
+    const own = { ...at('highport').ships[0], class: hull, fuelKg: registry[hull].tank * 1000 };
+    const old = new LivingMarket(at('highport', { ships: [own] })).advance(0).career;
+    for (const refits of every) {
+      const now = read({ ...old, fitted: { [own.id]: refits } });
+      const before = strengthOf(hull) + refits.reduce((sum, id) => sum + worth[id], 0);
+      expect(captainStrength(now), refits.join()).toBe(before);
+      expect(repairsFor(now, 1001)).toBe(refits.includes('armour') ? 501 : 1001);
+      expect(now).not.toHaveProperty('fitted');
+      expect(now.log).toEqual(old.log);
+      expect(faults(fittingShip(own).frame, fittedTo(now), partById)).toEqual([]);
+      // Read again, it is the same save.
+      expect(read(now)).toEqual(now);
     }
   }, 60_000);
 

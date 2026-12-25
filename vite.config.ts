@@ -42,6 +42,8 @@ export default defineConfig({
     // on time alone; a test that truly hangs still fails, after 20 s.
     testTimeout: 20_000,
   },
+  // The figure carver loads one species at a time, so its worker is split too.
+  worker: { format: 'es' },
   build: {
     target: 'esnext',
     assetsInlineLimit: 0,

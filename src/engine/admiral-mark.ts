@@ -184,6 +184,9 @@ export function rangeProbe(ctx: CanvasRenderingContext2D, frame: ReturnType<type
 export const rangeInk = (tactical: number, navigation: number, chosen: boolean) =>
   Math.max(tactical, chosen ? 0 : navigation);
 
+/** A range circle, and what else its name says. */
+export type Ring = { short: string; km: number; color: string; dash: readonly number[]; note?: string };
+
 // Sample the ship's actual range circles through the same projection as
 // the orbital tracks, about her true fix. One that has cleared her marker is
 // named on its own line, at whichever side is free, so it reads as the weapon
@@ -193,6 +196,7 @@ export function orbitalRanges(
   frame: ReturnType<typeof localFrame>,
   status: DeckStatus,
   blocked: Box[] = [],
+  set: readonly Ring[] = rings,
 ) {
   const taken: Box[] = [];
   if (frame.ship.outside) return taken;
@@ -216,7 +220,7 @@ export function orbitalRanges(
     p.x - centre.x < frame.clear.right &&
     p.y - centre.y > frame.clear.top &&
     p.y - centre.y < frame.clear.bottom;
-  for (const ring of rings) {
+  for (const ring of set) {
     const round = Array.from({ length: 97 }, (_, i) => around(ring.km, (i * TAU) / 96));
     const d = Math.max(...round.map((p) => Math.hypot(p.x - frame.ship.x, p.y - frame.ship.y)));
     if (d < 9 || !round.some(onView)) continue;
@@ -227,7 +231,7 @@ export function orbitalRanges(
     for (const p of round) ctx.lineTo(p.x, p.y);
     ctx.stroke();
     if (d <= near) continue;
-    const text = ring.short + ' ' + admiralRange(ring.km);
+    const text = ring.short + ' ' + admiralRange(ring.km) + (ring.note ? ' · ' + ring.note : '');
     const w = ctx.measureText(text).width + 10,
       h = 14;
     // The diagonals first: the round ranges write their figures on the axes.

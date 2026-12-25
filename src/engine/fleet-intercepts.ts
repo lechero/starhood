@@ -20,7 +20,13 @@ export type Patrol = {
   phase: Exclude<ReturnType<typeof interceptPhase>, 'home'>;
   progress: number;
   remaining: number;
-  station?: { offset: Vec3; tangent: Vec3; period: number; separation: number };
+  station?: {
+    offset: Vec3;
+    tangent: Vec3;
+    period: number;
+    separation: number;
+    contact: { offset: Vec3; velocity: Vec3 };
+  };
 };
 
 export function interceptOptions(s: DeckStatus) {
@@ -104,6 +110,8 @@ function shadow(s: DeckStatus, order: Intercept) {
       separation: Math.hypot(...subtract(offset, fix.offset)),
       offset,
       tangent: turn(fix.tangent, fix.offset.map((v) => -v) as Vec3),
+      // The contact herself, in km and km/s about her world.
+      contact: { offset: fix.offset, velocity: fix.tangent.map((v) => (v * TAU) / fix.period) as Vec3 },
     };
   }
   const traffic = harbour(s);
@@ -113,7 +121,13 @@ function shadow(s: DeckStatus, order: Intercept) {
   const outside = (v: Vec3) => v.map((x) => (1.07 + 0.04 * slot) * x) as Vec3;
   const offset = outside(a);
   const tangent = subtract(outside(b), offset).map((v) => (v * ring.period) / (TAU * lookAhead)) as Vec3;
-  return { period: ring.period, offset, tangent, separation: Math.hypot(...subtract(offset, a)) };
+  return {
+    period: ring.period,
+    offset,
+    tangent,
+    separation: Math.hypot(...subtract(offset, a)),
+    contact: { offset: a, velocity: subtract(b, a).map((v) => v / lookAhead) as Vec3 },
+  };
 }
 
 export function patrolPicture(s: DeckStatus, orders: Intercept[]): Patrol[] {
@@ -171,6 +185,14 @@ export function interceptCommand(s: DeckStatus, order: Intercept) {
     const engine = responders.find((v) => v.id === p.ship.hull)?.drive;
     return engine ? [{ order: p.order, ship: p.ship, drive: engine }] : [];
   });
-  return { order, observer, drive, members, target: contact.ship, world: s.orbitFor(order.world).host.name };
+  return {
+    order,
+    observer,
+    drive,
+    members,
+    target: contact.ship,
+    fix: patrol.station.contact,
+    world: s.orbitFor(order.world).host.name,
+  };
 }
 export type InterceptCommand = NonNullable<ReturnType<typeof interceptCommand>>;

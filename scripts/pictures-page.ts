@@ -1,15 +1,18 @@
 // The half of scripts/pictures.ts that runs in the browser.
-import { PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
+import { Matrix4, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import type { Detail } from '../src/engine/capitals';
-import { encyclopedia, entryById, type Entry } from '../src/engine/encyclopedia';
+import { encyclopedia, entryOf, type Entry } from '../src/engine/encyclopedia';
 import { encyclopediaView } from '../src/engine/encyclopedia-view';
+import { carvedFigure } from '../src/engine/exforce-figure-view';
 import { sculpted } from '../src/engine/figure-view';
 import { libraryHull } from '../src/engine/library-hulls';
+import { chosen } from '../src/engine/library-looks';
 import { isSculpted } from '../src/engine/life/bodies';
 import { figure } from '../src/engine/life/figure';
 import { libraryView } from '../src/engine/library-view';
 import { studio } from '../src/engine/life/studio';
 import type { Pose } from '../src/engine/new-species/spec';
+import { fileOf } from '../src/components/encyclopedia/pictures';
 import { thumb } from '../src/components/encyclopedia/Thumb';
 
 // A tab that nobody looks at gets no animation frames and slow timers. A worker keeps its own time.
@@ -25,44 +28,73 @@ const send = async (canvas: HTMLCanvasElement, name: string, type: string, quali
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, quality));
   await fetch('/?name=' + name, { method: 'POST', body: blob });
 };
+const isPeople = ({ source }: Entry) => 'figure' in source || 'species' in source;
 const groups: Record<string, (entry: Entry) => boolean> = {
   'all-ships': (entry) => 'hull' in entry.source,
-  'all-people': (entry) => 'figure' in entry.source,
-  'our-ships': (entry) => ['capital', 'model', 'vessel'].some((kind) => kind in entry.source),
+  'all-people': isPeople,
+  'our-ships': (entry) => ['capital', 'model', 'sol'].some((kind) => kind in entry.source),
+  'exforce-ships': (entry) => 'exforce' in entry.source,
+  ports: (entry) => entry.category === 'Ports',
   'all-parts': (entry) => 'part' in entry.source,
   index: (entry) => !!thumb(entry),
 };
+
+/** A figure of any series alone on nothing, looking along +Z, with up along +Y. */
+async function modelOf({ source }: Entry, renderer: WebGLRenderer) {
+  if ('species' in source) {
+    const { root, dispose } = await carvedFigure(source.species.id),
+      scene = new Scene();
+    // It was carved with up along +Z and looks along +X.
+    root.applyMatrix4(new Matrix4().set(0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1));
+    scene.add(root);
+    return { render: (camera: PerspectiveCamera) => renderer.render(scene, camera), dispose };
+  }
+  const name = 'figure' in source ? 'tns-' + source.figure : '';
+  if (!isSculpted(name)) return undefined;
+  const { body, living } = await sculpted(name),
+    set = studio(renderer),
+    who = figure(body, living, set.key),
+    { min, max } = who.bounds;
+  set.room(false);
+  set.ruler(false);
+  set.scene.add(who.root);
+  set.light(new Vector3(0, body.height / 2, 0), Math.max(body.height, max.x - min.x, max.z - min.z) * 0.62);
+  return {
+    render(camera: PerspectiveCamera) {
+      who.update(2.2, camera.position);
+      set.render(camera);
+    },
+    dispose() {
+      who.dispose();
+      set.dispose();
+    },
+  };
+}
 
 /** Every people cut out of its room, `grain` pixels to the meter, with the floor at the lower edge. */
 async function cutOut(ids: string[], grain: number, turn: number) {
   const say = document.getElementById('say')!,
     // Twice as fine at first, so that hair and claws come out smooth.
     fine = grain * 2,
-    [wide, high] = [3.6 * fine, 2.6 * fine],
+    // Room for the legs of a spider and for the antennas of a beetle.
+    [across, up] = [6.4, 3.4],
+    [wide, high] = [across * fine, up * fine],
     canvas = document.createElement('canvas'),
     renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setSize(wide, high, false);
   // From far away, so that everybody is seen from the same height and at the same size.
   const away = 40,
-    camera = new PerspectiveCamera((2 * Math.atan(1.3 / away) * 180) / Math.PI, wide / high, away - 4, away + 4),
+    camera = new PerspectiveCamera((2 * Math.atan(up / 2 / away) * 180) / Math.PI, wide / high, away - 4, away + 4),
     sizes: Record<string, [wide: number, high: number]> = {};
   for (const [i, id] of ids.entries()) {
     say.textContent = `${i + 1} of ${ids.length}: ${id}`;
-    const name = id.replace('species/', '');
-    if (!isSculpted(name)) continue;
-    const { body, living } = await sculpted(name),
-      set = studio(renderer),
-      who = figure(body, living, set.key),
-      { min, max } = who.bounds;
-    set.room(false);
-    set.ruler(false);
-    set.scene.add(who.root);
-    set.light(new Vector3(0, body.height / 2, 0), Math.max(body.height, max.x - min.x, max.z - min.z) * 0.62);
-    camera.position.set(Math.sin(turn) * away, 1.3, Math.cos(turn) * away);
-    camera.lookAt(0, 1.3, 0);
+    const name = fileOf(id),
+      model = await modelOf(entryOf(id)!, renderer);
+    if (!model) continue;
+    camera.position.set(Math.sin(turn) * away, up / 2, Math.cos(turn) * away);
+    camera.lookAt(0, up / 2, 0);
     camera.updateMatrixWorld();
-    who.update(2.2, camera.position);
-    set.render(camera);
+    model.render(camera);
     const flat = document.createElement('canvas'),
       pen = flat.getContext('2d')!;
     flat.width = wide;
@@ -85,8 +117,7 @@ async function cutOut(ids: string[], grain: number, turn: number) {
     ink.drawImage(flat, left - 2, high - size[1] * 2, size[0] * 2, size[1] * 2, 0, 0, ...size);
     await send(out, name + (turn === 0.42 ? '' : '-turned') + '.webp', 'image/webp', 0.84);
     sizes[name] = size;
-    who.dispose();
-    set.dispose();
+    model.dispose();
   }
   await fetch('/?name=line-up.json', { method: 'POST', body: JSON.stringify(sizes, null, 1) });
   document.title = say.textContent = 'Done';
@@ -157,13 +188,13 @@ export async function take(asked: URLSearchParams) {
   picture.height = Math.ceil(across ? ids.length / across : 1) * high;
 
   let woken = 0,
-    entry = entryById(ids[0])!;
+    entry = entryOf(ids[0])!;
   const wake = () => void (woken = performance.now());
   const read = () => ({
     entry,
     detail: (asked.get('detail') ?? 'Hull') as Detail,
     // In the list a people is known by its face.
-    shot: small && 'figure' in entry.source ? 1 : shot,
+    shot: small && isPeople(entry) ? 1 : shot,
     spin: false,
     seconds: Number(asked.get('seconds') ?? 0.71),
     close: asked.has('close'),
@@ -172,8 +203,8 @@ export async function take(asked: URLSearchParams) {
     track: false,
     test: 'idle' as const,
     awake: Number(asked.get('awake') ?? 1),
-    hurt: false,
-    company: false,
+    look: asked.get('look') ?? '',
+    beside: '',
   });
   let there = false;
   const pages = pose
@@ -181,27 +212,27 @@ export async function take(asked: URLSearchParams) {
     : encyclopediaView(
         canvas,
         read,
-        (names) => {
-          there ||= names.length > 0;
+        (offer) => {
+          there = offer.status === 'ready';
+          if (offer.status === 'failed') throw new Error('No model for ' + entry.id);
           wake();
         },
-        wake,
         wake,
       );
   const renderer = pose && new WebGLRenderer({ canvas, antialias: true });
   renderer?.setSize(wide, high, false);
   for (const [i, id] of ids.entries()) {
     say.textContent = `${i + 1} of ${ids.length}: ${id}`;
-    const found = entryById(id);
+    const found = entryOf(id);
     if (!found) throw new Error('No page called ' + id);
     entry = found;
     there = false;
     const hull = 'hull' in entry.source ? libraryHull(entry.source.hull) : undefined;
     // A look of your own: x, y, z, azimuth, polar and distance.
     if (hull && pose) hull.spec = { ...hull.spec, views: [{ label: 'Own', pose }] };
-    const own = hull && renderer && libraryView(canvas, renderer, hull, read, wake, wake);
+    const own = hull && renderer && libraryView(canvas, renderer, hull, () => ({ ...read(), ...chosen(read().look) }), wake, wake);
     // Fur gets thinner when frames are slow, so a figure is told that they are quick.
-    const draw = () => (own ? own.render(renderer, 1, true) : pages!.render('figure' in found.source ? 0.02 : 1));
+    const draw = () => (own ? own.render(renderer, 1, true) : pages!.render(isPeople(found) ? 0.02 : 1));
     // Models arrive in their own time. Wait until nothing has asked for a frame for a while.
     wake();
     draw();
@@ -211,7 +242,7 @@ export async function take(asked: URLSearchParams) {
       began = performance.now();
     // A station never holds still, so nobody waits longer than this for one.
     const waiting = () => performance.now() - woken < patience && performance.now() - began < patience * 8;
-    while (waiting() || ('figure' in entry.source && !there)) {
+    while (waiting() || (pages && !there)) {
       await pause(120);
       draw();
     }
@@ -221,7 +252,7 @@ export async function take(asked: URLSearchParams) {
     pen.drawImage(canvas, x, y, wide, high);
     if (small)
       await send(
-        shrunk('figure' in found.source ? picture : cropped(picture), small),
+        shrunk(isPeople(found) ? picture : cropped(picture), small),
         thumb(entry)!.split('/').at(-1)!,
         'image/webp',
         0.8,

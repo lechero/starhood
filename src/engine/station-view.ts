@@ -71,7 +71,7 @@ function makeLighter() {
 const shadeOwn = (coat: ReturnType<typeof finishMaterial> | undefined, root: Object3D) =>
   coat?.shade(hollows(root, coat));
 /** The Jung keep their ships dark, and light nothing that need not be lit. */
-const jungCoat = { lamps: 0, open: 0.3, worn: 0.3 };
+export const jungCoat = { lamps: 0, open: 0.3, worn: 0.3 };
 
 // One world unit is a kilometre. Fit each hull by moving the camera.
 export function stationView(
