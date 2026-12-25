@@ -57,8 +57,9 @@ export function threatWorlds(s: Status) {
   const traffic = harbour(s);
   return s.bodies.flatMap(({ body, position }) => {
     const muster = traffic.muster(body.id);
-    if (!muster.hostile && !muster.pirate) return [];
     const patrols = s.patrols.filter((p) => p.order.world === body.id);
+    // A world whose raiders were brought in stays on the list while a ship is still out there.
+    if (!muster.hostile && !muster.pirate && !patrols.length) return [];
     const ships = muster.hostile
       ? rosterFor(body.id)
           .filter((v) => v.authority === 'hostile')
@@ -69,12 +70,17 @@ export function threatWorlds(s: Status) {
     for (const ship of ships) {
       if (patrols.some((p) => p.order.target === ship.id && p.order.returnLeg?.outcome === 'cleared')) ship.detail = 'Neutralized';
     }
+    // A raider that was brought in is on no chart. The ships sent after her still answer for her.
+    for (const p of patrols) {
+      if (muster.hostile || ships.some((ship) => ship.id === p.order.target)) continue;
+      ships.push({ id: p.order.target, name: p.order.name, detail: 'Neutralized', ship: undefined });
+    }
     return [
       {
         id: body.id,
         name: body.name,
         title: body.name,
-        detail: muster.hostile ? muster.hostile + ' Jung hulls' : muster.pirate + ' raiders',
+        detail: muster.hostile ? muster.hostile + ' Jung hulls' : muster.pirate ? muster.pirate + ' raiders' : 'Raiders subdued',
         color: muster.hostile ? zones.deep.ink : zones.reaches.ink,
         state: standings[standing(muster)].name,
         roster: musterLine(muster),

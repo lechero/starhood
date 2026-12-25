@@ -1,5 +1,7 @@
+import type { JSX } from '@solidjs/web';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
+import { huntWord, type HuntCard } from '~/engine/hunt-picture';
 import type { ThreatPicture } from '~/engine/threat-picture';
 import { AU_KM, TAU } from '~/lib/astro/constants';
 import type { Watch } from '~/lib/vessel/security';
@@ -12,9 +14,12 @@ import {
   rangeText,
   reachLimits,
   spanText,
+  worldOf,
   type Threat,
   type ThreatGroup,
 } from '~/lib/vessel/threat';
+import { reportLine } from '~/lib/vessel/raid-report';
+import { cr } from './FreightPanel';
 import './threat-board.css';
 
 // The scope is a hundred units out. Ranges run on a logarithm, from a hundred
@@ -164,6 +169,7 @@ function Scope(props: { board: ThreatPicture; picked?: string; pick: (id: string
               aria-label={mark().group.name + ', ' + mark().group.where}
               aria-pressed={props.picked === mark().group.id ? 'true' : 'false'}
               data-level={mark().group.level}
+              data-away={!!mark().group.away}
               style={{ '--ink': levelInk[mark().group.level] }}
               onClick={() => props.pick(mark().group.id)}
               onKeyDown={(event) => {
@@ -254,6 +260,10 @@ export function ThreatBoard(props: {
   intercepts?: () => void;
   // Battle stations: what the call would be here, and whether one is on.
   battle?: { join?: string; title: string; on: boolean; hold?: string; run: () => void };
+  // The switch between the boards.
+  lead?: JSX.Element;
+  // The bounty on each world's raiders, and how to open its contract.
+  contracts?: { cards: HuntCard[]; open: (world: string) => void };
   close: () => void;
 }) {
   const [picked, setPicked] = createSignal<string>();
@@ -266,6 +276,9 @@ export function ThreatBoard(props: {
   };
   const condition = () => conditions[props.board.condition];
   const open = () => picked() ?? (props.board.groups[0]?.engaged ? props.board.groups[0].id : undefined);
+  // The contract on a formation of raiders: theirs is the world they work.
+  const bounty = (group: ThreatGroup) =>
+    group.force === 'pirate' ? props.contracts?.cards.find((card) => card.world === group.world) : undefined;
   return (
     <section
       class="am-board tb"
@@ -273,6 +286,7 @@ export function ThreatBoard(props: {
       data-condition={props.board.condition}
       style={{ '--ink': condition().ink }}
     >
+      {props.lead}
       <header class="tb-head">
         <div>
           <small>Threat board</small>
@@ -306,6 +320,7 @@ export function ThreatBoard(props: {
         <p class="tb-key">
           <span data-key="warning">Inside 12 h</span>
           <span data-key="caution">Inside 4 d</span>
+          <span data-key="report">Reported</span>
           <span>Log range · ecliptic bearings</span>
         </p>
         <Show
@@ -320,6 +335,7 @@ export function ThreatBoard(props: {
                 <li
                   class="tb-group"
                   data-level={group().level}
+                  data-away={!!group().away}
                   data-open={open() === group().id}
                   style={{ '--ink': levelInk[group().level] }}
                 >
@@ -335,13 +351,30 @@ export function ThreatBoard(props: {
                         {group().where} · {group().hulls} {group().hulls === 1 ? 'hull' : 'hulls'}
                       </small>
                     </span>
-                    <span class="tb-reach">
-                      <b>{group().engaged ? 'Engaged' : spanText(group().reach)}</b>
-                      <small>{group().engaged ? rangeText(group().range) : 'to reach you'}</small>
-                    </span>
-                    <i class="tb-bar">
-                      <b style={{ width: (group().engaged ? 100 : 100 * urgency(group().reach)).toFixed(1) + '%' }} />
-                    </i>
+                    <Show
+                      when={group().away && !group().engaged}
+                      fallback={
+                        <>
+                          <span class="tb-reach">
+                            <b>{group().engaged ? 'Engaged' : spanText(group().reach)}</b>
+                            <small>{group().engaged ? rangeText(group().range) : 'to reach you'}</small>
+                          </span>
+                          <i class="tb-bar">
+                            <b
+                              style={{
+                                width: (group().engaged ? 100 : 100 * urgency(group().reach)).toFixed(1) + '%',
+                              }}
+                            />
+                          </i>
+                        </>
+                      }
+                    >
+                      {/* Raiders work their own world. No clock runs on a ship that is not there. */}
+                      <span class="tb-reach">
+                        <b>Reported</b>
+                        <small>{group().reportedBy ? 'by ' + group().reportedBy!.split(' · ')[0] : 'at ' + worldOf(group())}</small>
+                      </span>
+                    </Show>
                   </button>
                   <Show when={open() === group().id}>
                     <div class="tb-detail" ref={(el) => byHand && reveal(el)}>
@@ -370,9 +403,34 @@ export function ThreatBoard(props: {
                         </div>
                         <div>
                           <dt>Standing</dt>
-                          <dd>{group().level === 'watch' ? 'Watched' : conditions[group().level as 'caution'].word}</dd>
+                          <dd>
+                            {group().away && !group().engaged
+                              ? 'Reported'
+                              : group().level === 'watch'
+                                ? 'Watched'
+                                : conditions[group().level as 'caution'].word}
+                          </dd>
                         </div>
                       </dl>
+                      <Show when={bounty(group())}>
+                        {(card) => (
+                          <div class="tb-bounty" data-state={card().state}>
+                            <p>
+                              {card().state === 'quiet'
+                                ? 'Brought in. The haven lies empty for now.'
+                                : reportLine(card().report) +
+                                  (group().away ? ' They work that world and do not come for a carrier.' : '')}
+                            </p>
+                            <button onClick={() => props.contracts!.open(card().world)}>
+                              <span>
+                                <small>{card().state === 'hand' ? 'Contract in hand' : 'Bounty posted'}</small>
+                                <b>{card().state === 'hand' ? huntWord(card()) : cr(card().bounty)}</b>
+                              </span>
+                              <em>{card().state === 'hand' ? cr(card().bounty) : 'See the contract'}</em>
+                            </button>
+                          </div>
+                        )}
+                      </Show>
                       <ul>
                         <For each={group().members} keyed={false}>
                           {(hull) => (
@@ -384,7 +442,7 @@ export function ThreatBoard(props: {
                         <Glyph name={group().engaged ? 'focus' : 'orbit'} size={15} />
                         {group().engaged
                           ? 'Go to the battle'
-                          : 'Show ' + (group().where.split(' · ').at(-1) ?? 'her') + ' on the chart'}
+                          : 'Show ' + worldOf(group()) + ' on the chart'}
                       </button>
                     </div>
                   </Show>

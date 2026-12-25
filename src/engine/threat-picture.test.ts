@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AU_KM, J2000 } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { zoneAt } from '../lib/vessel/security';
+import { callout } from '../lib/vessel/threat';
 import { capitals, fleetKey } from './capitals';
 import { jungAnchorage, jungPicketLine } from './jung-fleet';
+import { raidReports } from './raid-watch';
 import { ShipSession } from './ship-session';
 import { threatPicture, threatShip, type Engagement } from './threat-picture';
 import type { Unit } from './vessel-battle';
@@ -67,10 +69,54 @@ describe('the threat picture from Earth orbit', () => {
     const board = threatPicture(deck());
     expect(board.condition).toBe('clear');
     expect(board.groups.every((group) => group.level === 'watch')).toBe(true);
-    // Jupiter is nearer than Saturn, and both are nearer than the Jung.
-    expect(board.nearest?.force).toBe('pirate');
-    const ranges = board.groups.map((group) => group.reach);
-    expect([...ranges].sort((a, b) => a - b)).toEqual(ranges);
+    // The pickets at Uranus could come before the line at Neptune.
+    expect(board.nearest?.force).toBe('hostile');
+    const lines = board.groups.filter((group) => !group.away);
+    const reach = lines.map((group) => group.reach);
+    expect([...reach].sort((a, b) => a - b)).toEqual(reach);
+  });
+
+  it('holds the raiders as reports: they work their own worlds and run no clock on her', () => {
+    const board = threatPicture(deck());
+    const packs = board.groups.filter((group) => group.force === 'pirate');
+    expect(packs.every((group) => group.away)).toBe(true);
+    // The fleets that could come first, then the reports, the nearer world first.
+    expect(board.groups.map((group) => group.force)).toEqual(['hostile', 'hostile', 'pirate', 'pirate']);
+    expect(packs.map((group) => group.world)).toEqual(['jupiter', 'saturn']);
+    expect(callout(board)).toMatch(/Nearest is Jung picket line, Uranus: .* Raiders reported at Jupiter and Saturn\.$/);
+  });
+
+  it('says who reports them: the Guard cutter at Jupiter, a company’s watch at Saturn', () => {
+    const session = new ShipSession(() => {}, J2000);
+    session.toggleOrbit();
+    session.advance(3_600);
+    const s = session.snapshot();
+    const board = threatPicture(s, undefined, raidReports(s, session.fleet));
+    const by = (world: string) => board.groups.find((group) => group.world === world)!.reportedBy;
+    expect(by('jupiter')).toBe('Outrider · Orbital Guard');
+    expect(by('saturn')).toBe('Selene security');
+    // With no report to hand the board still stands.
+    expect(threatPicture(s).groups.find((group) => group.world === 'jupiter')!.reportedBy).toBeUndefined();
+  });
+
+  it('runs the clock on raiders once she lies in the waters they work', () => {
+    const s = deck();
+    const ring = s.orbitFor('jupiter');
+    const at = (radii: number) => ({
+      ...s,
+      state: { ...s.state, position: [ring.position[0] + radii * ring.radius, ring.position[1], ring.position[2]] as Vec3 },
+    });
+    const inside = threatPicture(at(1));
+    const pack = inside.groups.find((group) => group.world === 'jupiter')!;
+    expect(pack.away).toBe(false);
+    expect(pack.level).not.toBe('watch');
+    expect(inside.condition).not.toBe('clear');
+    expect(inside.nearest?.world).toBe('jupiter');
+    // Saturn's are still a report from there.
+    expect(inside.groups.find((group) => group.world === 'saturn')!.away).toBe(true);
+    expect(callout(inside)).toContain('Raiders, Carme Roost · Jupiter could be on you in');
+    // A long way off the world she is out of them again.
+    expect(threatPicture(at(40)).groups.find((group) => group.world === 'jupiter')!.away).toBe(true);
   });
 
   it('gives each formation its own tag, and every hull a track under it', () => {

@@ -2,7 +2,10 @@
 // how soon it could be upon her. A formation at anchor thirty AU away is on
 // the board, and so is a raider an hour off. What tells them apart is the
 // time each would need to reach her on its own drive, and the board is read
-// from that. The rules and every figure here are Starhood's own.
+// from that. Raiders are the exception. They work the trade of one world and
+// do not cross the system for a carrier, so away from that world they are a
+// report from the force that watches it, and no clock runs on them. The
+// rules and every figure here are Starhood's own.
 import { AU_KM } from '../astro/constants';
 import type { Vec3 } from '../astro/kepler';
 
@@ -66,6 +69,11 @@ export interface Formation {
   // The world it lies at, by id and by name, when it lies at one.
   world?: string;
   where: string;
+  // The flagship is not in the waters it works: what she has of it is a
+  // report, and it is no danger to her where she lies.
+  away?: boolean;
+  // The local force that holds the picture of it: "Outrider · Orbital Guard".
+  reportedBy?: string;
 }
 
 export interface Threat extends Sighted {
@@ -105,7 +113,7 @@ export interface ThreatBoard {
   // Every hull on the board, and how many of them carry guns.
   hulls: number;
   armed: number;
-  // The formation that could arrive first.
+  // The formation that could arrive first. One known by report is not one.
   nearest?: ThreatGroup;
 }
 
@@ -154,6 +162,8 @@ export function assess(
     const members = hulls
       .filter((hull) => hull.group === formation.id)
       .map((hull) => gauge(own, hull))
+      // A formation known by report is watched, whatever its drive could do.
+      .map((hull) => (formation.away && !hull.engaged ? { ...hull, level: 'watch' as const } : hull))
       // The heaviest first, and the nearer of two alike.
       .sort((a, b) => b.weight - a.weight || a.range - b.range)
       .map((hull, i): Threat => ({ ...hull, track: formation.tag + '-' + String(i + 1).padStart(2, '0') }));
@@ -179,14 +189,20 @@ export function assess(
       engaged: members.some((hull) => hull.engaged),
     });
   }
-  groups.sort((a, b) => levelRank(b.level) - levelRank(a.level) || a.reach - b.reach || a.range - b.range);
+  // The worst first. Of two alike, the one that could come before the one that is only reported.
+  groups.sort(
+    (a, b) =>
+      levelRank(b.level) - levelRank(a.level) ||
+      Number(!!a.away) - Number(!!b.away) ||
+      (a.away ? a.range - b.range : a.reach - b.reach || a.range - b.range),
+  );
   const worst = groups[0]?.level ?? 'watch';
   return {
     condition: worst === 'watch' ? 'clear' : worst,
     groups,
     hulls: groups.reduce((n, group) => n + group.hulls, 0),
     armed: groups.reduce((n, group) => n + group.armed, 0),
-    nearest: groups.find((group) => group.armed > 0),
+    nearest: groups.find((group) => group.armed > 0 && !group.away),
   };
 }
 
@@ -214,13 +230,31 @@ export function closingText(kmPerSecond: number) {
   return (kmPerSecond > 0 ? 'Closing ' : 'Opening ') + (speed < 10 ? speed.toFixed(2) : speed.toFixed(1)) + ' km/s';
 }
 export const bearingText = (degrees: number) => String(Math.round(wrap(degrees)) % 360).padStart(3, '0') + '°';
+// The world a formation lies at, as its place names it: "Carme Roost · Jupiter" lies at Jupiter.
+export const worldOf = (group: Pick<Formation, 'where'>) => group.where.split(' · ').at(-1) ?? group.where;
+const listed = (names: string[]) =>
+  names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
+// What the local forces have passed on, in a line: "Raiders reported at Jupiter and Saturn."
+export function reportsLine(board: Pick<ThreatBoard, 'groups'>) {
+  const worlds = [...new Set(board.groups.filter((group) => group.away).map(worldOf))];
+  return worlds.length ? 'Raiders reported at ' + listed(worlds) + '.' : '';
+}
 // The one line a watch officer would say aloud.
 export function callout(board: ThreatBoard) {
   if (!board.groups.length) return 'Threat board is clear. No hostile hull on the plot.';
-  const first = board.nearest ?? board.groups[0];
+  const told = reportsLine(board);
+  const first = board.nearest ?? board.groups.find((group) => !group.away);
+  if (!first) return 'Threat board is clear. ' + told;
   const where = first.name + ', ' + first.where;
   if (board.condition === 'contact') return 'Contact. ' + first.name + ' engaging at ' + rangeText(first.range) + '.';
   if (board.condition === 'clear')
-    return 'Threat board is clear. Nearest is ' + where + ': ' + spanText(first.reach) + ' out at her best drive.';
+    return (
+      'Threat board is clear. Nearest is ' +
+      where +
+      ': ' +
+      spanText(first.reach) +
+      ' out at her best drive.' +
+      (told && ' ' + told)
+    );
   return conditions[board.condition].word + '. ' + where + ' could be on you in ' + spanText(first.reach) + '.';
 }

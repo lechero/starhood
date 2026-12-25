@@ -1,3 +1,4 @@
+import type { JSX } from '@solidjs/web';
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { designFor, designs, facilitiesFor, facilityKey, stationOf } from '~/engine/facilities';
@@ -84,6 +85,8 @@ export type ManageDesk = {
   start?: ManageStart;
   // Docked in the deck beside the chart, not a dialog over it.
   docked?: boolean;
+  // What stands at the head of a docked board: the switch between the boards.
+  lead?: JSX.Element;
   // The deck's chart shows the stations of this world, so the board draws no plot of its own for them.
   charted?: boolean;
   onPick?: (pick: ManagePick) => void;
@@ -1317,6 +1320,7 @@ export function ManageBoard(props: ManageDesk) {
       }
     >
       <section aria-labelledby="mg-title" class="am-board ib-board mg-board mg-dock">
+        {props.lead}
         {body()}
       </section>
     </Show>

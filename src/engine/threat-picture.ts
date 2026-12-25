@@ -4,6 +4,7 @@
 // what this gathers.
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
+import { reporterLine, type RaidReport } from '../lib/vessel/raid-report';
 import { assess, gauge, type Formation, type Sighted, type ThreatBoard } from '../lib/vessel/threat';
 import { capitals, fleetKey, fleetPositions, type Capital } from './capitals';
 import { isArmed } from './fleet-arsenal';
@@ -77,11 +78,20 @@ function jungLine(s: Sky) {
   return { formations, hulls };
 }
 
-// The raiders, each where the timetable has her now.
-function raiders(s: Sky) {
+// Raiders are a danger to a ship that lies within this many of a world's
+// ring radii of it: the orbits they prowl, and the haven outside them.
+const watersRadii = 3;
+// The raiders, each where the timetable has her now. Away from the world
+// they work, what the flagship has of them is the local force's report.
+function raiders(s: Sky, reports: readonly RaidReport[]) {
   const formations: Formation[] = [];
   const hulls: Sighted[] = [];
   const port = harbour(s);
+  const inWaters = (host: string) => {
+    const ring = s.orbitFor(host);
+    const [x, y, z] = s.state.position;
+    return Math.hypot(x - ring.position[0], y - ring.position[1], z - ring.position[2]) <= watersRadii * ring.radius;
+  };
   for (const seen of port.sightings) {
     if (seen.kind !== 'pirate') continue;
     const home = port.schedule.runners.find((runner) => runner.id === seen.id)?.home;
@@ -89,6 +99,7 @@ function raiders(s: Sky) {
     const id = 'raiders/' + host;
     if (!formations.some((formation) => formation.id === id)) {
       const haven = home && port.place(home[1])?.name;
+      const report = reports.find((item) => item.world === host);
       formations.push({
         id,
         tag: 'R' + (formations.length + 1),
@@ -96,6 +107,8 @@ function raiders(s: Sky) {
         force: 'pirate',
         world: host,
         where: (haven ? haven + ' · ' : '') + worldName(s, host),
+        away: !inWaters(host),
+        reportedBy: report && reporterLine(report.reporter),
       });
     }
     const world = s.bodies.find(({ body }) => body.id === seen.host);
@@ -176,9 +189,10 @@ export type ThreatPicture = ThreatBoard & {
   law: ReturnType<typeof law>;
 };
 
-// The whole picture for the flagship as she lies now.
-export function threatPicture(s: Sky, fight?: Engagement): ThreatPicture {
-  const parts = [...(fight ? [engaged(s, fight)] : []), jungLine(s), raiders(s)];
+// The whole picture for the flagship as she lies now. The reports say who
+// holds the picture of each world's raiders.
+export function threatPicture(s: Sky, fight?: Engagement, reports: readonly RaidReport[] = []): ThreatPicture {
+  const parts = [...(fight ? [engaged(s, fight)] : []), jungLine(s), raiders(s, reports)];
   const own = { position: s.state.position, velocity: s.state.velocity };
   const board = assess(
     own,
