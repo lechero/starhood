@@ -1,4 +1,4 @@
-import type { Entry } from '../../engine/encyclopedia';
+import type { BookPage } from '../../engine/encyclopedia-books';
 import { inferredLength } from '../../engine/canon-fleet';
 import {
   fleetNames,
@@ -8,9 +8,10 @@ import {
   type NewSpeciesHull,
   type Stock,
 } from '../../engine/new-species-fleet';
-import { armamentText } from '../../engine/library-hulls';
+import { armamentText } from '../../engine/armament';
 import { builtHulls, hulls, newSpeciesShip } from '../../engine/new-species/hulls';
 import { factText, type Fact, type Level } from '../../lib/encyclopedia/page';
+import { emblems } from './emblems';
 import { guides } from './guides';
 import { factions } from './org';
 import { shipTexts } from './ships';
@@ -27,7 +28,7 @@ export const servesUnder = (fleet: Stock): Faction => (fleet === 'old-human' ? '
 export const stations: readonly NewSpeciesHull[] = ['tns-urona-3', 'tns-mac-platform'];
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
-function shipPage(hull: NewSpeciesHull): Entry {
+function shipPage(hull: NewSpeciesHull): BookPage {
   const size = sizeOfHull(hull),
     text = shipTexts[hull],
     round = size.metres >= 100_000,
@@ -79,9 +80,9 @@ function shipPage(hull: NewSpeciesHull): Entry {
   };
 }
 
-export const newSpeciesPages: Entry[] = [
+export const newSpeciesPages: BookPage[] = [
   ...builtHulls.map(shipPage),
-  ...species.map((s): Entry => ({
+  ...species.map((s): BookPage => ({
     id: speciesPage(s.id),
     name: s.name,
     kind: 'species',
@@ -91,6 +92,7 @@ export const newSpeciesPages: Entry[] = [
     description: s.description,
     color: s.color,
     aliases: s.aliases,
+    height: s.height,
     facts: [
       ...(s.height
         ? [{ label: 'Average height', value: s.height.meters, unit: 'm', level: s.height.level, at: s.height.at }]
@@ -101,7 +103,7 @@ export const newSpeciesPages: Entry[] = [
     links: [...(s.faction ? [{ to: factionPage(s.faction), as: 'member of' as const }] : []), ...(s.links ?? [])],
     source: { figure: s.id },
   })),
-  ...factions.map((f): Entry => ({
+  ...factions.map((f): BookPage => ({
     id: factionPage(f.id),
     name: f.name,
     kind: 'organization',
@@ -114,7 +116,8 @@ export const newSpeciesPages: Entry[] = [
     facts: f.facts,
     sections: f.sections,
     links: f.links,
-    source: { fleet: f.id },
+    emblem: emblems[f.id],
+    source: { emblem: emblems[f.id] },
   })),
   ...guides,
 ];

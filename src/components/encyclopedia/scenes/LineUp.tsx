@@ -3,8 +3,8 @@ import { outline as aurora, stationX, units } from '~/engine/aurora/canon';
 import { blackShipSize, blackShipStations } from '~/engine/black-ship-fleet';
 import { builtHulls, hulls } from '~/engine/black-ship/hulls';
 import { covered, type Reading } from '~/lib/encyclopedia/page';
-import { shapeOf } from '../outline';
-import { ShipRows, type Row } from '../ShipRows';
+import { shapeOf } from './from-above';
+import { ShipRows, type Row } from './ShipRows';
 
 const box = (wide: number) => ({ path: `M0 ${-wide / 2}H1000V${wide / 2}H0Z`, wide });
 const person: Row = { id: '', plain: true, name: 'A person', note: 'To compare', metres: 1.8, ...box(300) };
@@ -50,8 +50,8 @@ export function LineUp(props: { reading: Reading; open: (id: string) => void }) 
   const rows = createMemo(() => [...step().beside, ...open().map((s) => s.row)].sort((a, b) => a.metres - b.metres));
   const hiding = createMemo(() => inStep().length - open().length);
   return (
-    <div class="ec-scene">
-      <div class="ec-views" role="group" aria-label="Sizes">
+    <div class="en-scene">
+      <div class="en-views" role="group" aria-label="Sizes">
         <For each={steps}>
           {(s) => (
             <button aria-pressed={step() === s ? 'true' : 'false'} onClick={() => go(s)}>
@@ -63,7 +63,7 @@ export function LineUp(props: { reading: Reading; open: (id: string) => void }) 
       <ShipRows rows={rows()} scaled open={props.open} />
       <Show when={hiding()}>
         {(n) => (
-          <p class="ec-note">
+          <p class="en-note">
             {n() === 1
               ? 'One ship of this size is from a later book and stays covered.'
               : n() + ' ships of this size are from a later book and stay covered.'}

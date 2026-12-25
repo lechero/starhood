@@ -6,31 +6,32 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { battles } from '../src/data/black-ship/battles';
 import { sides } from '../src/data/black-ship/org';
 import { sideOf } from '../src/data/black-ship/text';
+import { armamentText } from '../src/engine/armament';
 import { blackShip, blackShipSize, type BlackShipHull } from '../src/engine/black-ship-fleet';
 import { hangarNeed, hangars, wings } from '../src/engine/black-ship/hangars';
 import { blackShipShip, builtHulls } from '../src/engine/black-ship/hulls';
-import { armamentText } from '../src/engine/library-hulls';
-import { factText, levelIn, settingOf, type Fact } from '../src/lib/encyclopedia/page';
+import { bookName as nameOfBook, factText, levels, settingOf, type Fact, type Level } from '../src/lib/encyclopedia/page';
 
 const row = (cells: readonly (string | number)[]) => `| ${cells.join(' | ')} |`;
 const table = (head: readonly string[], rows: readonly (readonly (string | number)[])[]) =>
   [row(head), row(head.map(() => '---')), ...rows.map(row)].join('\n');
 const metres = (value: number) => `${value.toLocaleString('en')} m`;
-const books = settingOf('black-ship').books ?? [];
+const bookName = (book: number) => nameOfBook('black-ship', book);
 /** A heading, with the book that the text under it gives away. */
 const covered = (title: string, book = 0) => {
   if (!book) return title;
-  const from = book === 1 ? 'the end of Book one' : books[book - 1];
+  const from = book === 1 ? 'the end of Book one' : bookName(book);
   return title.endsWith(from) ? `Spoiler. ${title}` : `Spoiler, ${from}: ${title}`;
 };
+const mark = (level: Level) => (level === 'wiki' && settingOf('black-ship').wiki?.mark) || levels[level].name;
 const factRow = (fact: Fact) => [
   covered(fact.label, fact.spoils),
   factText(fact),
-  [levelIn('black-ship', fact.level).name, fact.at].filter(Boolean).join(', '),
+  [mark(fact.level), fact.at].filter(Boolean).join(', '),
 ];
 const nameOf = (hull: BlackShipHull) => {
   const { name, spoiler } = blackShipSize(hull);
-  return name + (spoiler ? ` (${books[spoiler - 1]})` : '');
+  return name + (spoiler ? ` (${bookName(spoiler)})` : '');
 };
 const head = (title: string, more: string) =>
   `# ${title}\n\nWritten by \`node --import tsx scripts/black-ship-casebook.ts\` from \`src/data/black-ship\` and the size table. Change it there, never here.\n\nFacts come from *The Black Ship, Book one* by [u/EkhidnaWritez](https://www.reddit.com/user/EkhidnaWritez/), read by SciFi Stories. The words, the drawings and the models are ours. A time such as ch 8, 2:17:00 is a place in the audio.\n\n${more}`;

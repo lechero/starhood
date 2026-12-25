@@ -22,7 +22,7 @@ export const guideTexts: readonly Guide[] = [
       },
       {
         title: 'What we cover',
-        text: 'Whatever gives away who changes sides, or what becomes of a ship or a person, stays covered until you ask for it. So do the ships that only later books show. Tell us at the foot of any page how far you have read.',
+        text: 'Whatever gives away who changes sides, or what becomes of a ship or a person, stays covered until you ask for it. So do the ships that only later books show. Tell us at the top of any page how far you have read.',
       },
     ],
     links: [

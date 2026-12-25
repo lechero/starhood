@@ -49,6 +49,14 @@
 .ao-actions button:first-child {color:#82ecff;background:#15394a}
 .ao-actions button:nth-child(2) {color:#ffa392;background:#3e2630}
 .ao-actions button[aria-pressed=true] {border-color:currentColor}
+.ao-actions + .ao-actions {margin-top:4px;grid-template-columns:repeat(3,1fr)}
+.ao-actions + .ao-actions button:nth-child(-n+3) {color:inherit;background:#14283d}
+.ao-actions + .ao-actions button:nth-child(3) {color:#ffcf95}
+.ao-quote {margin-top:8px;padding:7px 8px;border-radius:7px;background:#0f2b36;border:1px solid #69d4ec40}
+.ao-quote[data-warning] {background:#35291d;border-color:#ffca7540}
+.ao-quote strong {font:600 12px var(--font-sans);color:#9feaff}
+.ao-body .ao-quote p {margin:3px 0 0;font:500 11px/1.45 var(--font-mono);color:#d3e6f3}
+.ao-quote em {font-style:normal;color:#ffd282}
 .ao-body p {margin:7px 2px 9px;color:#abc4d9;font:500 11px/1.45 var(--font-sans)}
 .ad-orders .ao-field {justify-content:start;width:100%;color:#96dcff;background:#11263a;font-size:11px}
 .ao-field b {margin-left:auto;font-size:10px}

@@ -1,4 +1,4 @@
-import type { Entry } from '../../engine/encyclopedia';
+import type { BookPage } from '../../engine/encyclopedia-books';
 import {
   blackShipCraft,
   blackShipFleets,
@@ -7,10 +7,11 @@ import {
   type BlackShipHull,
 } from '../../engine/black-ship-fleet';
 import { blackShipShip, builtHulls, hulls } from '../../engine/black-ship/hulls';
-import { armamentText } from '../../engine/library-hulls';
+import { armamentText } from '../../engine/armament';
 import { factText, type Fact, type Level } from '../../lib/encyclopedia/page';
 import type { Basis } from '../../engine/fleet-table';
 import { battles } from './battles';
+import { emblems } from './emblems';
 import { guideTexts } from './guides';
 import { sides } from './org';
 import { places } from './places';
@@ -28,22 +29,26 @@ const universe = 'black-ship' as const,
   story = 'The Black Ship';
 const levelOf: Record<Basis, Level> = { stated: 'official', inferred: 'worked', ours: 'ours' };
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
+/** Where something is first seen is a chapter, and so its own place in the book. */
+const placed = (facts: readonly Fact[] = []) =>
+  facts.map((f) => (f.label === 'First seen' && !f.at ? { ...f, at: 'ch ' + /\d+/.exec(String(f.value)) } : f));
 
-function shipPage(hull: BlackShipHull): Entry {
+function shipPage(hull: BlackShipHull): BookPage {
   const size = blackShipSize(hull),
     text = shipTexts[hull],
     level = levelOf[size.basis],
     guns = armamentText(blackShipShip(hull)!);
   // A length from the book does not make the beam one.
   const cross: Level = size.cross === 'stated' ? 'official' : (size.cross ?? 'ours');
+  const crossAt = cross === 'official' ? size.at : undefined;
   const facts: Fact[] = [
     { label: 'Length', value: size.metres, unit: 'm', level, at: size.at },
-    { label: 'Beam', value: size.beam, unit: 'm', level: cross },
-    { label: 'Height', value: size.height, unit: 'm', level: cross },
+    { label: 'Beam', value: size.beam, unit: 'm', level: cross, at: crossAt },
+    { label: 'Height', value: size.height, unit: 'm', level: cross, at: crossAt },
     ...(size.crew ? [{ label: 'Crew', value: size.crew, ...(text?.aboard ?? { level: 'worked' as const }) }] : []),
     ...(guns ? [{ label: 'Weapons on our model', value: guns, level: 'ours' as const }] : []),
     ...(size.sisters?.length ? [{ label: 'Known ships', value: size.sisters.join(', '), level: 'wiki' as const }] : []),
-    ...(text?.facts ?? []),
+    ...placed(text?.facts),
   ];
   return {
     id: hull,
@@ -69,7 +74,7 @@ function shipPage(hull: BlackShipHull): Entry {
   };
 }
 
-const topicPage = (id: string, kind: Entry['kind'], topic: TopicText, source: Entry['source']): Entry => ({
+const topicPage = (id: string, kind: BookPage['kind'], topic: TopicText, source: BookPage['source']): BookPage => ({
   id,
   name: topic.name,
   kind,
@@ -79,15 +84,15 @@ const topicPage = (id: string, kind: Entry['kind'], topic: TopicText, source: En
   description: topic.description,
   color: topic.color,
   aliases: topic.aliases,
-  facts: topic.facts,
+  facts: placed(topic.facts),
   sections: topic.sections,
   links: topic.links,
   source,
 });
 
-export const blackShipPages: Entry[] = [
+export const blackShipPages: BookPage[] = [
   ...builtHulls.map(shipPage),
-  ...peoples.map((p): Entry => ({
+  ...peoples.map((p): BookPage => ({
     id: peoplePage(p.id),
     name: p.name,
     kind: 'species',
@@ -97,15 +102,16 @@ export const blackShipPages: Entry[] = [
     description: p.description,
     color: p.color,
     aliases: p.aliases,
+    height: p.height,
     facts: [
       { label: 'Average height', value: p.height.meters, unit: 'm', level: p.height.level, at: p.height.at },
-      ...p.facts,
+      ...placed(p.facts),
     ],
     sections: p.sections,
     links: [{ to: sidePage(p.side), as: 'member of' }, ...(p.links ?? [])],
-    source: { figure: p.id },
+    source: { scene: 'people', topic: p.id },
   })),
-  ...sides.map((s): Entry => ({
+  ...sides.map((s): BookPage => ({
     id: sidePage(s.id),
     name: s.name,
     kind: 'organization',
@@ -115,10 +121,11 @@ export const blackShipPages: Entry[] = [
     description: s.description,
     color: s.color,
     aliases: s.aliases,
-    facts: s.facts,
+    facts: placed(s.facts),
     sections: s.sections,
     links: s.links,
-    source: { fleet: s.id },
+    emblem: emblems[s.id],
+    source: { emblem: emblems[s.id] },
   })),
   ...technology.map((t) => topicPage(techPage(t.id), 'technology', t, { scene: 'technology', topic: t.id })),
   ...battles.map((b) => topicPage(battlePage(b.id), 'battle', b, { scene: 'battle', topic: b.id })),

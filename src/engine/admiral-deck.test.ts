@@ -2,8 +2,8 @@ import { AdmiralClock } from './admiral-clock';
 import { ShipSession } from './ship-session';
 import { J2000 } from '../lib/astro/constants';
 import { deckLoad } from './aurora/sortie';
-import { describe, expect, it } from 'vitest';
-import { BattleField } from './battle-field';
+import { describe, expect, it, vi } from 'vitest';
+import { gather, park, stationSpace } from './battle-trials';
 import { VesselBattle, battleStep } from './vessel-battle';
 import { subtract } from '../lib/flight/propagator';
 import { craftDrive } from './aurora/flight-physics';
@@ -18,17 +18,7 @@ import { squadronPlates } from './vessel-battle-overlay';
 import type { AdmiralDeck } from './admiral-deck';
 
 function exercise() {
-  const game = new VesselBattle(
-    'eagle',
-    new BattleField({
-      name: 'Earth',
-      mu: 3.986e14,
-      radius: 6371000,
-      position: [7000000, 0, 0],
-      velocity: [0, 7546, 0],
-    }),
-    true,
-  );
+  const game = new VesselBattle('eagle', stationSpace(), true);
   return { game, deck: game.deck!, fleet: game.commands! };
 }
 describe('Admiral carrier operations', () => {
@@ -50,15 +40,17 @@ describe('Admiral carrier operations', () => {
     const budget = game.flag.deltaV;
     game.advance(1);
     expect(game.flag.velocity[0]).toBeGreaterThan(0);
-    expect(game.flag.velocity[0]).toBeLessThan(5);
+    // At one g, and no more.
+    expect(game.flag.velocity[0]).toBeLessThan(9.81);
     expect(game.flag.deltaV).toBeLessThan(budget);
     game.advance(180);
-    expect(game.time).toBe(181);
+    expect(game.now).toBeCloseTo(181, 6);
     expect(game.result).toBe('');
     expect(game.targets).toHaveLength(0);
-    expect(game.flag.position[0]).toBeCloseTo(-3000, 0);
+    // On her mark to a few metres, which is what gravity moves her between two looks.
+    expect(Math.abs(game.flag.position[0] + 3000)).toBeLessThan(10);
     expect(escort.deltaV).toBe(initial);
-    expect(Math.hypot(...escort.velocity)).toBeGreaterThan(0.1);
+    expect(Math.hypot(...escort.velocity)).toBeGreaterThan(0.05);
     fleet.select([escort.id]);
     fleet.issue({ kind: 'Auto' });
     game.advance(1);
@@ -89,7 +81,10 @@ describe('Admiral carrier operations', () => {
     expect([...fleet.tasks]).toEqual(plans);
     for (const u of allies) expect(game.get(u.id)).toBe(u);
     expect(allies.map((u) => [...u.position, ...u.velocity, u.deltaV])).toEqual(before);
-    expect(subtract(game.targets[0].position, game.flag.position)[0]).toBeCloseTo(12650);
+    // The raiders are where their own orbit has them, and nobody has seen them.
+    expect(game.hostiles).toHaveLength(2);
+    expect(Math.hypot(...subtract(game.hostiles[0].position, game.flag.position))).toBeGreaterThan(90e6);
+    expect(game.targets).toHaveLength(0);
   });
 
   it('recovers the commanded wing without stopping a peaceful formation', () => {
@@ -104,7 +99,7 @@ describe('Admiral carrier operations', () => {
     game.advance(240);
     expect(deck.active).toHaveLength(0);
     expect(game.operating).toBe(true);
-    expect(game.time).toBe(290);
+    expect(game.now).toBeCloseTo(290, 6);
     expect(fleet.summary.roster.map((u) => u.name)).toEqual(['Aurora', 'Vigil']);
   });
 
@@ -114,8 +109,9 @@ describe('Admiral carrier operations', () => {
     const transport = deck.launch('petrels', true)!;
     game.advance(38);
     const snapshot = structuredClone([fighter.position, fighter.velocity, fighter.deltaV]);
-    const primary = [...game.field!.primary!.position];
+    const primary = [...game.space.primary!.position];
     game.engage();
+    gather(game);
     expect(game.get(fighter.id)).toBe(fighter);
     expect([fighter.position, fighter.velocity, fighter.deltaV]).toEqual(snapshot);
     expect(game.units.filter((u) => u.friendly && u.kind === 'Fighter')).toHaveLength(12);
@@ -128,7 +124,7 @@ describe('Admiral carrier operations', () => {
     game.advance(1);
     expect(transport.load).toBeLessThanOrEqual(craftDrive.petrels.g + 1e-6);
     expect(transport.deck!.position).toEqual(subtract(transport.position, game.flag.position));
-    expect(game.field!.primary!.position).not.toEqual(primary);
+    expect(game.space.primary!.position).not.toEqual(primary);
     expect(game.battleTime).toBe(1);
     expect(game.time).toBe(39);
     expect(transport.age).toBeCloseTo(game.time);
@@ -212,9 +208,10 @@ describe('Admiral carrier operations', () => {
     expect(deckLoad(deck.flights(false)).eagles).toBe(4);
     deck.launch('eagles', true);
     deck.launch('petrels', true);
-    game.flag.hp = 1000;
+    game.advance(60);
+    for (const raider of game.hostiles) raider.hp = 0;
     game.advance(400);
-    expect(game.result).toBeTruthy();
+    expect(game.result).toBe('Sector clear');
     expect(game.battleTime).toBeLessThanOrEqual(150);
     expect(first.hp === 0 || first.deck!.stage === 'Secured').toBe(true);
     expect(deck.active.map((s) => [s.rig.name, s.rig.stage, s.rig.deltaV])).toEqual([]);
@@ -231,13 +228,19 @@ describe('Admiral carrier operations', () => {
     game.advance(1);
     expect(u.deltaV).toBe(before);
     expect(u.deck!.acceleration).toEqual([0, 0, 0]);
+    game.commit();
     u.deltaV = 500;
-    game.advance(battleStep);
+    game.advance(1);
     expect(deck.returning(u)).toBe(true);
     expect(fleet.tasks.has(u.id)).toBe(false);
     game.advance(250);
     expect(u.deck!.stage).toBe('Secured');
     expect(deck.available('petrels')).toHaveLength(1);
+    // Nobody pumps fuel while there is a raid on.
+    deck.refuel();
+    expect(deck.available('petrels')).toHaveLength(1);
+    for (const raider of game.hostiles) raider.hp = 0;
+    game.advance(60);
     deck.refuel();
     expect(deck.available('petrels')).toHaveLength(2);
   });
@@ -245,6 +248,9 @@ describe('Admiral carrier operations', () => {
     const { game, deck } = exercise();
     const fighter = deck.launch('eagles', false)!;
     game.engage();
+    const { rook } = gather(game);
+    rook.docked = 2;
+    game.advance(battleStep);
     const viper = game.units.find((u) => !u.friendly && u.kind === 'Fighter')!;
     viper.position = [...fighter.position];
     game.advance(battleStep);
@@ -253,6 +259,7 @@ describe('Admiral carrier operations', () => {
     game.advance(transfer + releaseTime + 1);
     // Clear of the bow she is a target, and she shoots back before she is free to hunt.
     expect(fighter.deck!.stage).toBe('Clear bow');
+    for (let i = 0; i < 20 && viper.hp === viper.maxHp; i++) game.advance(1);
     expect(viper.hp).toBeLessThan(viper.maxHp);
     const next = game.units.find((u) => !u.friendly && u.kind === 'Fighter' && u.hp === u.maxHp)!;
     next.position = [...fighter.position];
@@ -288,9 +295,9 @@ describe('Admiral carrier operations', () => {
     const goals = ships.map((u) => {
       const task = fleet.tasks.get(u.id)!;
       if (task.kind !== 'Move') throw Error('Missing move');
-      return task.goal[0];
+      return task.goal[0] + task.frame.position[0];
     });
-    expect(goals[0]).toBe(0);
+    expect(goals[0]).toBeCloseTo(0, 6);
     expect(goals[1]).toBeGreaterThan(0);
     expect(goals[2]).toBeLessThan(0);
     fleet.formation = 'Line';
@@ -653,8 +660,10 @@ describe('Admiral squadrons in battle', () => {
     const { game, deck } = exercise();
     game.engage();
     expect(game.ammo.Wing).toBe(4);
-    // The raiders bring a flight of four Vipers between them against a carrier deck.
-    expect(game.units.filter((u) => !u.friendly && u.kind === 'Fighter')).toHaveLength(2 * game.escortFlight);
+    // The raiders bring a flight of four Vipers between them against a carrier
+    // deck, and keep them aboard until there is something in their reach.
+    expect(game.hostiles.map((u) => u.docked)).toEqual([game.escortFlight, game.escortFlight]);
+    expect(game.units.some((u) => !u.friendly && u.kind === 'Fighter')).toBe(false);
     expect(game.escortFlight).toBe(2);
     expect(game.order('Wing')!.name).toBe('Eagle Alpha 1');
     expect(game.ammo.Wing).toBe(3);
@@ -667,8 +676,9 @@ describe('Admiral squadrons in battle', () => {
   it('wins the sector with a squadron launched as the raiders close, and brings most of it home', () => {
     const { game, deck } = exercise();
     game.engage();
+    for (const raider of Object.values(gather(game))) raider.docked = game.escortFlight;
     game.order('Wing');
-    watch(game, 200, () => !game.result);
+    watch(game, 300, () => !game.result);
     expect(game.result).toBe('Sector clear');
     expect(deck.squadrons[0].lost).toBeLessThan(6);
     deck.recall(game.units);
@@ -774,5 +784,43 @@ describe('Admiral squadrons on the bridge', () => {
       'Apron starboard fore',
       'Apron starboard aft',
     ]);
+  });
+});
+
+describe('Fighters far from home', () => {
+  it('brings a fighter back over a thousand kilometres on her own tank, without a step a tick', () => {
+    const { game, deck } = exercise();
+    const lead = deck.launch('eagles', false)!;
+    watch(game, 200, () => !onStation(deck));
+    game.engage();
+    game.commit();
+    const flight = deck.squadron(0);
+    flight.forEach((u, i) => park(game, u, [1_200_000, 300 * i, 0], [150, 0, 0]));
+    deck.track();
+    deck.recall(flight);
+    const from = game.now;
+    const steps = vi.spyOn(game.space, 'advance');
+    game.advance(300);
+    // Under way at a speed the tank allows, and not yet in the pattern.
+    expect(Math.hypot(...subtract(lead.velocity, game.flag.velocity))).toBeGreaterThan(900);
+    while (deck.active.length && game.now - from < 7200) game.advance(30);
+    expect(deck.active).toHaveLength(0);
+    expect(deck.squadrons[0].lost).toBe(0);
+    expect(game.now - from).toBeLessThan(2400);
+    expect(steps.mock.calls.length).toBeLessThan((60 * (game.now - from)) / 5);
+    for (const slot of deck.slots.slice(0, 4)) expect(slot.fuel).toBeGreaterThan(300);
+  });
+
+  it('stays on station without swinging about it when the clock takes long strides', () => {
+    const { game, deck } = exercise();
+    deck.launch('eagles', false);
+    watch(game, 200, () => !onStation(deck));
+    game.assemble();
+    const fuel = deck.active.map((s) => s.unit!.deltaV);
+    game.advance(1800);
+    for (const [i, { rig, unit }] of deck.active.entries()) {
+      expect(Math.hypot(...subtract(rig.position, rig.station))).toBeLessThan(20);
+      expect(fuel[i] - unit!.deltaV).toBeLessThan(20);
+    }
   });
 });

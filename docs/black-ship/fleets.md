@@ -209,7 +209,7 @@ A town of wrecks behind a moon, ruled by one master and open to anybody who pays
 | Gun platform | Gun platform | 120 m | Heavy rail battery, 2 × Kinetic point defense |
 | Wood Shaft | Station | 8,000 m | 60 × Kinetic point defense, 6 × Rail turret, 6 × Light laser turret, 2 × Heavy rail battery |
 
-## Drazzan raiders and the Collective
+## The Drazzan Collective
 
 Raiders in ships as smooth as seeds. Their state says that it has nothing to do with them.
 

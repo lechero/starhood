@@ -91,3 +91,21 @@ it('rejects unknown versions, impossible timings and damaged transfer vectors', 
   snapshot.course!.outbound = [0, 0, 0];
   expect(() => restoreShip(snapshot, now)).toThrow();
 });
+
+it('gives Vigil the same share of her tanks when a save is older than battles at true distances', () => {
+  const ship = launch();
+  const state = { ...structuredClone(ship.state), impact: null };
+  ship.escort = { state, deltaV: 1500.25 };
+  const written = JSON.parse(saveShip(ship, ship.course!, now));
+  // What she has left now is kept to the digit, however little it is.
+  expect(written.escort.tank).toBe(24_000);
+  expect(restoreShip(parseShipSave(JSON.stringify(written)), now).escort).toEqual({ state, deltaV: 1500.25 });
+
+  // An old save has no tank size in it, and hers held 1,750 m/s.
+  const old = (deltaV: number) =>
+    restoreShip(parseShipSave(JSON.stringify({ ...written, escort: { state, deltaV } })), now).escort!.deltaV;
+  expect(old(1750)).toBe(24_000);
+  expect(old(875)).toBe(12_000);
+  expect(old(0)).toBe(0);
+  expect(old(18_000)).toBe(18_000);
+});

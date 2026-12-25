@@ -2,7 +2,7 @@ import { MeshBasicMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { drillsFor, type DrillId } from '../../lib/fitting/drills';
 import { blackShipShip, builtHulls } from '../black-ship/hulls';
-import { libraryShip } from '../library-hulls';
+import { libraryShip } from '../library';
 import { drill } from './drills';
 import { salvo } from './salvo';
 import { refitShip } from './voyage';
