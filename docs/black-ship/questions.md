@@ -7,14 +7,14 @@ Every question ends in one of three ways. **Answered** has a source. **Ours** is
 | # | Question | What we built | State |
 | --- | --- | --- | --- |
 | 1 | How long is Exalted Virtue? | 2,900 m. The book calls her a large cruiser, and those end at 3,000 m | Asked |
-| 2 | The Mauler is printed as 1,000 m wide and drawn 2,260 m wide. Which is right? | 1,000 m. A printed size beats a drawing | Asked |
+| 2 | The Mauler is printed as 1,000 m wide and drawn 2,260 m wide. Which is right? | 1,000 m. Book three measures her again: almost 4 km long and 1 km at her widest (ch 58, video 134, 13:51) | Answered |
 | 3 | Is the Beak 200 m (book) or 300 m (wiki)? | 300 m. The sheet is newer | Asked |
 | 4 | How long are Seagull, Vulture, Aquilon, Harrier, Mauler IV and Dragonfly? | 15, 22, 38, 48, 60 and 14 m | Asked |
 | 5 | How long are the Drazzan fighter and gunship? | 23 and 56 m | Asked |
 | 6 | How long is the Ykanti flagship? | 7,000 m | Asked |
 | 7 | How large are Wood Shaft and the asteroid station? | 8 km and 2.4 km. Noir Navio, 1,832 m, fits into the station | Asked, the first one |
 | 8 | Is the corvette of chapter 1 the Vulture's Pride? | Yes. A report names the ship that a garbage hauler hit (ch 19, 8:09:07). Her class is our reading | Answered. The class is asked |
-| 9 | Is Wyatt's first station Outpost Kaelen? | Yes | Asked |
+| 9 | Is Wyatt's first station Outpost Kaelen? | Yes. In Book three he comes back to a station whose name sounds nearly the same (ch 59, video 141, 17:35) | Asked |
 | 10 | Are Drazzan engines blue, as in the book, or green, as in the drawings? | The cruiser blue, small craft and destroyer green | Asked |
 
 ## Weapons and rules

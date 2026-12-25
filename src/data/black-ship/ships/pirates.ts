@@ -12,6 +12,11 @@ export const pirateShips: Partial<Record<BlackShipHull, ShipText>> = {
         title: 'How she is built',
         text: 'A fat square wedge under plates that do not match, with pipes on the outside and yellow warning paint round the missile tubes. Small blue lamps look out of the bow like the eyes of a spider. The words on her side are painted by hand, and they are ours.',
       },
+      {
+        title: 'In Book three',
+        text: 'Thousands of them fly at Fanhurst, with drones in front as shields. That is their best trick. Without it a Navy pilot shoots down five for each one lost, and with it the numbers come out nearly even.',
+        spoils: 3,
+      },
     ],
     crew: ['tbs-human'],
     links: [{ to: 'tbs-civil-fighter', as: 'see also' }],
@@ -27,6 +32,11 @@ export const pirateShips: Partial<Record<BlackShipHull, ShipText>> = {
         title: 'How she is built',
         text: 'A long flat bug with armor in rows like tiles on a roof. The turrets stand where there was room, so the left side does not match the right.',
       },
+      {
+        title: 'In Book three',
+        text: 'Former haulers with small turrets and missiles of short reach. The prototype fighters shoot them first, before anybody has seen where the shot came from.',
+        spoils: 3,
+      },
     ],
     crew: ['tbs-human'],
     links: [{ to: 'tbs-patrol-gunship', as: 'see also' }],
@@ -41,6 +51,11 @@ export const pirateShips: Partial<Record<BlackShipHull, ShipText>> = {
       {
         title: 'How she is built',
         text: 'You can still see the freighter: a long spine with frames for cargo, now filled with armor and guns. There is a skull plate with red lamps at the bow, thin masts point in all directions, and one of her three engines is larger than the others.',
+      },
+      {
+        title: 'In Book three',
+        text: 'Three of them sail in the fleet of one pirate lord, rebuilt so often that they come close to a real warship. They have rail guns, lasers and point defense.',
+        spoils: 3,
       },
     ],
     crew: ['tbs-human'],
@@ -73,7 +88,12 @@ export const pirateShips: Partial<Record<BlackShipHull, ShipText>> = {
       },
       {
         title: 'How she is built',
-        text: 'A mountain at the stern and a long flat hold in front of it, with round pods along the sides like boilers. A wide ramp at the bow lets raiders and their loot in. Orange lights burn everywhere, and there are two rows of engines.',
+        text: 'A mountain at the stern and a long flat hold in front of it, with round pods along the sides like boilers. A wide ramp at the bow lets raiders and their loot in. Orange lights burn everywhere, and there are two rows of engines. Book three gives her close to 2 km and hundreds of marks on her hull. We painted the marks ourselves, and every one is a joke of ours.',
+      },
+      {
+        title: 'In Book three',
+        text: 'Eight of them sail in a pirate fleet of 120 ships, and most groups of that fleet follow one. Each has the firepower of a destroyer and brings fighters as well, like a poor man’s carrier. The shield is her weak side. Rail guns strip it, and two volleys from heavy lasers reach the reactor. For the Carver of Entrails, Noir Navio needs one shot.',
+        spoils: 3,
       },
     ],
     crew: ['tbs-human'],
@@ -81,6 +101,6 @@ export const pirateShips: Partial<Record<BlackShipHull, ShipText>> = {
       { to: 'tbs-pirate-fighter', as: 'carries' },
       { to: sidePage('tbs-wood-shaft'), as: 'see also' },
     ],
-    aliases: 'mobile base mother ship',
+    aliases: 'mobile base mother ship carrier Carver of Entrails Red Decimator',
   },
 };

@@ -2,6 +2,7 @@
 // Writes docs/black-ship/scale.md: every size of the fleet table, for people.
 import { writeFile } from 'node:fs/promises';
 import { blackShip, blackShipFleets, blackShipHulls, blackShipSize } from '../src/engine/black-ship-fleet';
+import { bookName } from '../src/lib/encyclopedia/page';
 
 const metres = (n: number) => n.toLocaleString('en-US');
 const says = { stated: 'Stated', inferred: 'Worked out', ours: 'Ours' };
@@ -26,7 +27,7 @@ for (const [fleet, name] of Object.entries(blackShipFleets)) {
   );
   for (const hull of hulls) {
     const size = blackShipSize(hull);
-    const later = size.spoiler ? ' (later book)' : '';
+    const later = size.spoiler ? ` (${bookName('black-ship', size.spoiler)})` : '';
     lines.push(
       `| ${size.name}${later} | ${metres(size.metres)} m | ${metres(size.beam)} m | ${metres(size.height)} m | ${(size.metres / raptor).toFixed(1)} | **${says[size.basis]}.** ${size.why} |`,
     );

@@ -105,6 +105,9 @@ export const company: Partial<Record<BlackShipHull, readonly Company[]>> = {
       pose: [140, 16, 0, 1.15, 1.05, 300],
     },
   ],
+  // One shuttle to one tank. She drops it from less than two meters up.
+  'tbs-mantis': [{ label: 'Under a shuttle', guests: [{ hull: 'tbs-d22', at: [0, 0, 6.6] }] }],
+  'tbs-d22': [{ label: 'With a tank', guests: [{ hull: 'tbs-mantis', at: [0, 0, -6.6] }] }],
   'tbs-drazzan-pod': [
     {
       label: 'The swarm',

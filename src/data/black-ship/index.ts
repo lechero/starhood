@@ -32,8 +32,6 @@ const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 /** Where something is first seen is a chapter, and so its own place in the book. */
 const placed = (facts: readonly Fact[] = []) =>
   facts.map((f) => (f.label === 'First seen' && !f.at ? { ...f, at: 'ch ' + /\d+/.exec(String(f.value)) } : f));
-/** Ships of the later books. */
-const later = { spoils: 2, secret: true } as const;
 
 function shipPage(hull: BlackShipHull): BookPage {
   const size = blackShipSize(hull),
@@ -71,7 +69,7 @@ function shipPage(hull: BlackShipHull): BookPage {
       ...(text?.crew ?? []).map((id) => ({ to: peoplePage(id), as: 'crewed by' as const })),
       ...(text?.links ?? []),
     ],
-    ...(size.spoiler ? later : {}),
+    ...(size.spoiler ? { spoils: size.spoiler, secret: true as const } : {}),
     source: { hull },
   };
 }

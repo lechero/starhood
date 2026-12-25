@@ -5,13 +5,13 @@ import type { Mount, Size } from '../../lib/fitting/hardpoints';
 import { HullBuilder } from '../aurora/mesh';
 import { laserGun, particleGun, pulseBeam } from './parts/beams';
 import { cargoFrame, droneBay, dropBlock, fighterBay, shipDock, shuttleBay, shuttleHall, troopBay } from './parts/bays';
-import { coilGun, kineticDefense, massDriver } from './parts/coils';
+import { coilGun, kineticDefense, massDriver, microRail, triCannon } from './parts/coils';
 import { coolantLoop, radiator } from './parts/cooling';
 import { buoy, disruptor, ftlDrive, preciseDrive } from './parts/drives';
 import { baffles, decoys, flareBox, shipsMind, tacLink } from './parts/electronics';
 import { plasmaGun, pulseGun } from './parts/energy';
 import { autocannon, chainGun, laser, laserGrid } from './parts/guns';
-import { counterTubes, hawkPod, mineClip, probeRack } from './parts/hawks';
+import { counterTubes, dartPod, hawkPod, mineClip, probeRack } from './parts/hawks';
 import {
   activeScanner,
   antimatterCore,
@@ -148,7 +148,10 @@ const draws: Record<string, Draw> = {
   // The Black Ship.
   'coil-xs': coils,
   'coil-s': coils,
-  'pd-kinetic': (pen, part) => kineticDefense(pen, part.length),
+  'pd-kinetic': (pen, part) => kineticDefense(pen, part.length, part.size),
+  'pd-xs': (pen, part) => kineticDefense(pen, part.length, part.size),
+  'cannon-tri-s': (pen, part, fixed) => triCannon(pen, part.length, part.size, fixed),
+  'rail-micro-xs': (pen, part) => microRail(pen, part.length),
   'mass-driver-m': (pen, part, fixed) => massDriver(pen, part.length, part.size, fixed),
   'laser-m': (pen, part) => laserGun(pen, part.length, part.size),
   'laser-l': (pen, part) => laserGun(pen, part.length, part.size),
@@ -159,6 +162,7 @@ const draws: Record<string, Draw> = {
   'hawk-pod': (pen, part) => hawkPod(pen, part.length),
   'counter-tubes': (pen, part) => counterTubes(pen, part.length),
   'mine-clip': (pen, part) => mineClip(pen, part.length),
+  'dart-pod-xs': (pen, part) => dartPod(pen, part.length),
   'probe-rack': (pen, part) => probeRack(pen, part.length),
   'shield-xs': shields,
   'shield-twin-l': (pen, part) => twinShield(pen, part.length),

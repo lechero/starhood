@@ -33,6 +33,8 @@ The story was heard, not read. Captions spell names by ear, so this list turns w
 | Duovanni | Davani, Duvani | Star map. It lies beside Draymor |
 | Haist | Haste | Star map. It lies beside Arnav, as in ch 49 |
 | Hillburrow | Hillboro | Star map. It lies beside Arnav, as in ch 49 |
+| Immortys | Immortis | Star map. It lies beside Emerald, whose vassal it is in ch 52 |
+| Shirebloom | Shy Bloom | Star map. It lies beside Emerald, as in ch 52 |
 | Galvante | Galante | Star map. It lies on the outer edge, where the cattle ship came in (ch 46) |
 
 ## Not settled
@@ -54,13 +56,19 @@ We use the form in the first column. Each one waits for somebody who can look at
 | Maximillian Usser | Maximilian, Userek | By ear only |
 | Longstride | Long Stride to Perfection | On the wiki the flagship of the Ykanti. In Book two a black cruiser has the name |
 | Exalted Virtue | Exalted Glory | The second form comes once, in ch 13, and is probably a slip |
-| Delaxis, Onoro, Kinor | Delais, Kitar | Three implants, each with several spellings |
-| Noir Navio, prefix | APV, APMV, ACS | Two in the audio and one on the wiki. We write no prefix |
+| Delaxis, Onoro, Kinor | Delais, Kitar, Entoro | Three implants, each with several spellings |
+| Fanhurst, Rankov | Fher, Fanher, Fanner; Ranc, Ranov, Rancar | A system of Book three and its world |
+| Raven Tomb | Ravenum; Ezet, Escuit or Ekit Adante | A pirate lord. The byname is clear, his own name is not |
+| Ralza, Danesti, Dappenshaw, Tessicvarn | Dynasty, Dappenshot, Denshaw, Tesskvarn | Places of Book three, by ear only |
+| Keladah, Marygold | Colada, Marold | Two houses that Book three names once |
+| Stapleian assault | Stapleon, Stopplean | A trick that is named after Wyatt Staples |
+| Osgar von Sniflgotch | Sniflagotch | A count who does not exist. By ear only |
+| Noir Navio, prefix | APV, APMV, APS, ACS | Three in the audio and one on the wiki. We write no prefix |
 
 ## Take care
 
 - Two men are called **Cornelius**: Duke Draymor and Admiral Tigan.
-- Two ships are called **Mauler**: a black battlecruiser of a later book, and a gunship of the Navy, the Mauler Mark IV.
+- Two ships are called **Mauler**: a black battlecruiser of Book three, and a gunship of the Navy, the Mauler Mark IV.
 - The **Vulture** is a fighter, and *Vulture's Pride* is a black warship.
 - *Samuel's Glory* and *Noir Navio* are the same ship.
 - The **Raptor** has a Mark I in Book one and a Mark II in later books.

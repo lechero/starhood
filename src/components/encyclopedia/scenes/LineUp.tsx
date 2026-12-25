@@ -29,7 +29,7 @@ const ships = builtHulls
   .filter((hull) => !blackShipStations.includes(hull))
   .map((hull) => {
     const { name, kind, metres, spoiler } = blackShipSize(hull);
-    return { late: !!spoiler, row: { id: hull, name, note: kind, metres, ...shapeOf(hulls[hull]!.spec.outline) } };
+    return { spoiler, row: { id: hull, name, note: kind, metres, ...shapeOf(hulls[hull]!.spec.outline) } };
   })
   .sort((a, b) => a.row.metres - b.row.metres);
 const ship = (id: string): Row[] =>
@@ -46,13 +46,9 @@ const steps = [
 export function LineUp(props: { reading: Reading; open: (id: string) => void }) {
   const [step, go] = createSignal(steps[0]);
   const inStep = createMemo(() => ships.filter(({ row }) => row.metres >= step().from && row.metres < step().to));
-  const late = createMemo(() => covered(2, 'black-ship', props.reading));
-  const rows = createMemo(() =>
-    [...step().beside, ...inStep().flatMap((s) => (s.late && late() ? [] : [s.row]))].sort(
-      (a, b) => a.metres - b.metres,
-    ),
-  );
-  const hiding = createMemo(() => (late() ? inStep().filter((s) => s.late).length : 0));
+  const open = createMemo(() => inStep().filter((s) => !covered(s.spoiler, 'black-ship', props.reading)));
+  const rows = createMemo(() => [...step().beside, ...open().map((s) => s.row)].sort((a, b) => a.metres - b.metres));
+  const hiding = createMemo(() => inStep().length - open().length);
   return (
     <div class="en-scene">
       <div class="en-views" role="group" aria-label="Sizes">
@@ -68,8 +64,9 @@ export function LineUp(props: { reading: Reading; open: (id: string) => void }) 
       <Show when={hiding()}>
         {(n) => (
           <p class="en-note">
-            {n() === 1 ? 'One ship of this size is' : n() + ' ships of this size are'} from a later book and stay
-            covered.
+            {n() === 1
+              ? 'One ship of this size is from a later book and stays covered.'
+              : n() + ' ships of this size are from a later book and stay covered.'}
           </p>
         )}
       </Show>

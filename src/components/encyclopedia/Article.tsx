@@ -2,7 +2,7 @@ import { For, Show, createMemo, createSignal, onSettled, useContext } from 'soli
 import { Glyph } from '~/components/ui/icons';
 import { tierIn, universes, type Fact, type Named, type Tier, type Universe } from '~/data/encyclopedia/page';
 import { entryOf, related, type Entry, type Tie } from '~/engine/encyclopedia';
-import { settingOf } from '~/lib/encyclopedia/page';
+import { bookNumber, settingOf } from '~/lib/encyclopedia/page';
 import { EntryIcon } from './EntryIcon';
 import { FleetList } from './FleetList';
 import { LineUp, standers } from './LineUp';
@@ -297,8 +297,8 @@ export function CoveredPage(props: { universe: Universe; book: number; onShow: (
       <Glyph name="shield" size={40} />
       <h1>This page is covered</h1>
       <p>
-        Its subject turns up in book {props.book} of {settingOf(props.universe).name}, and even the name would give something
-        away.
+        Its subject turns up in {bookNumber(props.universe, props.book).replace(/^[BT]/, (c) => c.toLowerCase())} of{' '}
+        {settingOf(props.universe).name}, and even the name would give something away.
       </p>
       <div>
         <button type="button" onClick={() => handOver(() => props.onShow(), () => document.querySelector('.en-page h1'))}>

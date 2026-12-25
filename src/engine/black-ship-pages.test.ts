@@ -7,7 +7,7 @@ import { shipTexts } from '../data/black-ship/ships';
 import { peoples } from '../data/black-ship/species';
 import { technology } from '../data/black-ship/technology';
 import { battlePage, peoplePage, placePage, sidePage, techPage } from '../data/black-ship/text';
-import { covered, settingOf, type Reading } from '../lib/encyclopedia/page';
+import { covered, settingOf } from '../lib/encyclopedia/page';
 import { classes } from '../lib/flight/registry';
 import { blackShipHulls, blackShipSize, isBlackShip } from './black-ship-fleet';
 import { builtHulls } from './black-ship/hulls';
@@ -74,9 +74,11 @@ it('credits the author and says how sure each fact is', () => {
 it('keeps later books and the turns of this one covered', () => {
   const shadow = entryOf('tbs-shadow')!;
   expect(covered(shadow.book, shadow.universe, {})).toBe(true);
-  const regent = (reading: Reading) => find('regent class', { universe: 'black-ship' }, reading);
-  expect(regent({})).toEqual([]);
-  expect(regent({ 'black-ship': 2 }).length).toBeGreaterThan(0);
+  const regent = (book: number) => find('regent class', { universe: 'black-ship' }, { 'black-ship': book }).length > 0;
+  expect([0, 1, 2, 3].map(regent)).toEqual([false, false, false, true]);
+  // Each ship opens with the book that shows her, and the wiki's own ones with the last.
+  const last = settingOf('black-ship').books!.at(-1)![0];
+  expect(['shadow', 'mauler', 'regent', 'revenant'].map((name) => entryOf('tbs-' + name)!.book)).toEqual([2, 3, 3, last]); // prettier-ignore
   const secret = blackShipHulls.filter((hull) => blackShipSize(hull).spoiler);
   expect(secret.length).toBeGreaterThan(4);
   for (const entry of pages) {

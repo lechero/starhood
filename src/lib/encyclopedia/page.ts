@@ -126,7 +126,9 @@ export const universes = {
     },
     books: [
       [1, 'Book one'],
-      [2, 'The later books'],
+      [2, 'Book two'],
+      [3, 'Book three'],
+      [4, 'The later books'],
     ],
     finished: 0,
     waiting: true,
@@ -135,6 +137,13 @@ export const universes = {
 } as const satisfies Record<string, Setting>;
 export type Universe = keyof typeof universes;
 export const settingOf = (universe: Universe): Setting => universes[universe];
+const titleOf = (universe: Universe, book: number) => settingOf(universe).books?.find(([n]) => n === book)?.[1] ?? '';
+/** Which book, by its number. Some have no other name than that: "Book two", "The later books". */
+export const bookNumber = (universe: Universe, book: number) =>
+  /\bbooks?\b/i.test(titleOf(universe, book)) ? titleOf(universe, book) : 'Book ' + book;
+/** The name of a book inside a sentence. */
+export const bookName = (universe: Universe, book: number) =>
+  (titleOf(universe, book) || 'Book ' + book).replace(/^The /, 'the ');
 /** Whether visitors see a universe. One that waits for its author shows on our own machines only. */
 export const isOpen = (universe: Universe, working: boolean = !!import.meta.env?.DEV) =>
   working || !settingOf(universe).waiting;

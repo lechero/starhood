@@ -24,7 +24,8 @@ import {
 
 // The kinetic guns of The Black Ship. A coil gun is a slim barrel in open
 // rings, the point defense a pair of short barrels, and a mass driver a square
-// frame with a mouth that a truck could drive into.
+// frame with a mouth that a truck could drive into. The small ones of Book three
+// are here as well: the cannon of a tank and the turret of a prototype fighter.
 
 /** A thin barrel held by three rods through a row of open coils. */
 export function coilGun(pen: Pen, l: number, size: Size, fixed: boolean): Vec3[] {
@@ -101,10 +102,10 @@ export function coilGun(pen: Pen, l: number, size: Size, fixed: boolean): Vec3[]
 }
 
 /** Two short barrels under a round cap, with a sensor drum behind. It is seen by the score, so it stays simple. */
-export function kineticDefense(pen: Pen, l: number): Vec3[] {
+export function kineticDefense(pen: Pen, l: number, size: Size): Vec3[] {
   const axis = 0.24 * l,
     end = 0.5 * l;
-  base(pen, 'S');
+  base(pen, size);
   drum(
     pen,
     [
@@ -219,5 +220,100 @@ export function massDriver(pen: Pen, l: number, size: Size, fixed: boolean): Vec
   if (fixed)
     for (const x of [-0.2 * l, 0.1 * l, 0.4 * l])
       block(pen, [x - 0.02 * l, x + 0.02 * l], [-1.35 * c, 1.35 * c], [-0.02 * l, 0.5 * c], dark);
+  return [[muzzle, 0, axis]];
+}
+
+/** The gun of the Mantis: one long smooth barrel with three sides, flat on top. */
+export function triCannon(pen: Pen, l: number, size: Size, fixed: boolean): Vec3[] {
+  const c = 0.03 * l,
+    r = ringRadius[size],
+    axis = fixed ? 2.2 * c : 0.2 * r + 2.4 * c,
+    back = -0.34 * l,
+    muzzle = 0.62 * l,
+    mouth = muzzle + 0.002 * l;
+  const three = (k: number) =>
+    [
+      [-1.15, 0.62],
+      [0, -1.24],
+      [1.15, 0.62],
+    ].map(([y, z]) => [y * k * c, axis + z * k * c]);
+  if (!fixed) {
+    base(pen, size);
+    extrude(
+      pen,
+      'z',
+      [
+        [0.95 * r, -0.4 * r],
+        [0.95 * r, 0.4 * r],
+        [0.1 * r, 0.8 * r],
+        [-0.95 * r, 0.6 * r],
+        [-0.95 * r, -0.6 * r],
+        [0.1 * r, -0.8 * r],
+      ],
+      [0.14 * r, axis + 1.5 * c],
+      plate,
+      { cut: 0.16 * r, cap: shell, foot: true },
+    );
+  }
+  // The breech, and the thick root that the barrel slides back into.
+  block(pen, [back, -0.06 * l], [-1.9 * c, 1.9 * c], [axis - 1.7 * c, axis + 1.6 * c], shell, { cut: 0.4 * c, cap: dark }); // prettier-ignore
+  extrude(pen, 'x', three(1.75), [-0.08 * l, 0.14 * l], dark, { cut: 0.3 * c });
+  extrude(pen, 'x', three(1), [0.1 * l, muzzle], steel);
+  extrude(pen, 'x', three(1.32), [muzzle - 0.07 * l, muzzle], shell, { cut: pen.near ? 0.12 * c : 0, cap: dark });
+  if (!pen.near) return [[mouth, 0, axis]];
+  extrude(pen, 'x', three(0.62), [muzzle - 0.01 * l, mouth], bore);
+  for (const x of [0.2 * l, 0.36 * l]) extrude(pen, 'x', three(1.14), [x, x + 0.012 * l], brass);
+  // The shells wait on both sides of the breech.
+  for (const side of [-1, 1])
+    for (const x of spread(3, back + 0.05 * l, -0.1 * l))
+      block(pen, [x - 0.02 * l, x + 0.02 * l], side > 0 ? [1.8 * c, 2.3 * c] : [-2.3 * c, -1.8 * c], [axis - c, axis + c], joint, { cap: brass }); // prettier-ignore
+  pen.b.box(-0.09 * l, 0, axis + 1.7 * c, 0.03 * l, 0.8 * c, 0.3 * c, eye, 1);
+  return [[mouth, 0, axis]];
+}
+
+/** Two flat rails over a round cap, with the charge glowing between them. Half of it is Ykanti work, so it has no edges. */
+export function microRail(pen: Pen, l: number): Vec3[] {
+  const r = ringRadius.XS,
+    axis = 0.17 * l,
+    muzzle = 0.64 * l;
+  base(pen, 'XS');
+  drum(
+    pen,
+    [
+      [0.04 * l, 0.9 * r],
+      [0.09 * l, 0.92 * r],
+      [0.17 * l, 0.72 * r],
+      [0.22 * l, 0.4 * r],
+      [0.235 * l, 0.1 * r],
+    ],
+    [dark, shell, shell, plate],
+    { ends: 'last', n: pen.near ? 24 : 8 },
+  );
+  for (const side of [-1, 1])
+    extrude(
+      pen,
+      'y',
+      [
+        [-0.26 * l, axis - 0.03 * l],
+        [muzzle - 0.05 * l, axis - 0.022 * l],
+        [muzzle, axis],
+        [muzzle - 0.05 * l, axis + 0.022 * l],
+        [-0.26 * l, axis + 0.04 * l],
+      ],
+      side > 0 ? [0.018 * l, 0.045 * l] : [-0.045 * l, -0.018 * l],
+      pen.near ? plate : dark,
+      { cut: 0.006 * l },
+    );
+  pen.b.box(0.2 * l, 0, axis, 0.78 * l, 0.03 * l, 0.014 * l, charge, 1);
+  if (!pen.near) return [[muzzle, 0, axis]];
+  for (const x of [0.1 * l, 0.27 * l, 0.44 * l])
+    block(pen, [x, x + 0.03 * l], [-0.055 * l, 0.055 * l], [axis - 0.045 * l, axis - 0.018 * l], dark);
+  // Eight slugs in a drum at the back.
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    tube(pen, [[-0.31 * l, 0.014 * l], [-0.25 * l, 0.014 * l]], brass, { y: 0.045 * l * Math.cos(a), z: axis + 0.045 * l * Math.sin(a), n: 6 }); // prettier-ignore
+  }
+  tube(pen, [[-0.3 * l, 0.07 * l], [-0.24 * l, 0.07 * l]], dark, { z: axis, n: 14 }); // prettier-ignore
+  pen.b.box(0.06 * l, 0, 0.232 * l, 0.03 * l, 0.05 * l, 0.012 * l, eye, 1.1);
   return [[muzzle, 0, axis]];
 }

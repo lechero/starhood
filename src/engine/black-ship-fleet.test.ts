@@ -30,7 +30,7 @@ describe('the sizes of The Black Ship', () => {
       expect(why, hull).toMatch(/\.$/);
       expect(role, hull).toMatch(/^[A-Z].*\.$/);
       expect(evidence.length, hull).toBeGreaterThan(0);
-      if (at) expect(at, hull).toMatch(/^ch \d+, \d+:\d\d(:\d\d)?(; ch \d+, \d+:\d\d(:\d\d)?)*$/);
+      if (at) expect(at, hull).toMatch(/^(ch \d+, (video \d+, )?\d+:\d\d(:\d\d)?(; (?=ch)|$))+$/);
       if (basis === 'inferred') expect(why.length, hull).toBeGreaterThan(20);
       expect(Math.min(beam, height), hull).toBeGreaterThan(0);
     }

@@ -26,6 +26,11 @@ export const technology: readonly TopicText[] = [
         title: 'In Starhood',
         text: 'The Boogeyman skin comes in three sizes. A ship that wears it is hard to find while she is cold. Guns, shields and drives warm her up, a heat bank holds some of that back for a while, and then she can be seen by anybody. It costs a great deal and cannot be bought.',
       },
+      {
+        title: 'In Book three',
+        text: 'An engineer tries to copy the skin some 700,000 times and fails each time. He does learn how it behaves. It blends into the noise of space. The larger the hull, the worse it hides her, and yet nothing else hides a ship as well. Full heat banks weaken it and never switch it off. A plate that is fixed to any other ship destroys itself.',
+        spoils: 3,
+      },
     ],
     links: [part('skin-l'), part('heat-bank-l'), part('quiet-drive-l'), { to: 'tbs-noir-navio', as: 'see also' }],
     aliases: 'Boogeyman armor plating hide sensor heat cloak',
@@ -102,6 +107,11 @@ export const technology: readonly TopicText[] = [
       {
         title: 'In Starhood',
         text: 'The mine clip fits under a fighter and takes either sort. Fleets have a rail for laying larger ones.',
+      },
+      {
+        title: 'In Book three',
+        text: 'A volley of missiles, each with a Haywire mine on a line, switches off the ships in a dock and leaves the station beside them whole. The Navy calls this the Stapleian assault, after the pilot who thought of it. Pirates lay Haywire mines too, on the way that they expect a fighter to take.',
+        spoils: 3,
       },
     ],
     links: [

@@ -127,6 +127,7 @@ export const ammunition = [
   'incendiary',
   'missile',
   'missile-hawk',
+  'missile-dart',
   'torpedo',
   'missile-nuclear',
   'missile-singularity',

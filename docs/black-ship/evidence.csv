@@ -20,7 +20,7 @@ regent-1,tbs-regent,"Class sheet: 7,600 m long, about 1,860 m wide and 1,240 m h
 hot-pod-1,tbs-hot-pod,"We build her 12 m long, 5 m wide and 5 m high.",,,ours,ours,,
 orbital-pod-1,tbs-orbital-pod,"We build her 7 m long, 4 m wide and 4 m high.",,,ours,ours,,
 life-pod-1,tbs-life-pod,"We build her 5 m long, 3 m wide and 3 m high.",,,ours,ours,,
-mantis-1,tbs-mantis,"We build her 10 m long, 4.5 m wide and 3.5 m high.",,,ours,ours,,
+mantis-1,tbs-mantis,Her 12 m run from bow to stern. The cannon ends just over the bow.,,,ours,ours,,the size is b3-mantis-2 in the log of Book three
 mining-drone-1,tbs-mining-drone,"We build her 6 m long, 4 m wide and 3 m high.",,,ours,ours,,
 probe-1,tbs-probe,"We build her 4 m long, 1.5 m wide and 1.5 m high.",,,ours,ours,,
 exalted-virtue-1,tbs-exalted-virtue,"We build her 2,900 m long, 1,000 m wide and 520 m high.",,,worked out,ours,,worked out from class-4 and exalted-virtue-2
@@ -80,7 +80,7 @@ pirate-fighter-1,tbs-pirate-fighter,"We build her 18 m long, 11.2 m wide and 4.8
 pirate-gunship-1,tbs-pirate-gunship,"We build her 90 m long, 34 m wide and 22 m high.",,,ours,ours,,
 pirate-destroyer-1,tbs-pirate-destroyer,"We build her 620 m long, 250 m wide and 140 m high.",,,ours,ours,,
 pirate-light-freighter-1,tbs-pirate-light-freighter,"We build her 260 m long, 88 m wide and 75 m high.",,,ours,ours,,
-pirate-heavy-freighter-1,tbs-pirate-heavy-freighter,"We build her 560 m long, 200 m wide and 205 m high.",,,ours,ours,,
+pirate-heavy-freighter-1,tbs-pirate-heavy-freighter,"We build her 2,000 m long. Beam and height keep the shape of the sheet: 714 m and 732 m.",,,ours,ours,,the length is b3-pirate-heavy-freighter-1 in the log of Book three
 tilgor-fighter-1,tbs-tilgor-fighter,"We build her 20 m long, 16.4 m wide and 3.9 m high.",,,ours,ours,,
 ur-diviner-1,tbs-ur-diviner,"We build her 1,000 m from tip to tip, 970 m across and 700 m deep.",,,ours,ours,,from a later book
 wood-shaft-1,tbs-wood-shaft,"We build her 8,000 m long, 6,500 m wide and 4,000 m high.",,,ours,ours,,
@@ -252,9 +252,9 @@ guns-pirate-destroyer-1,tbs-pirate-destroyer,"We give her 2 small rail guns, 2 a
 guns-pirate-fighter-1,tbs-pirate-fighter,We give her 2 coil guns and 4 missiles.,,,ours,ours,,
 guns-pirate-gunship-1,tbs-pirate-gunship,We give her five turrets of three kinds and 2 missile boxes.,,,ours,ours,,
 guns-pirate-light-freighter-1,tbs-pirate-light-freighter,We give her 4 chain guns and 1 missile box.,,,ours,ours,,
-guns-pirate-heavy-freighter-1,tbs-pirate-heavy-freighter,"We give her 2 small rail guns, 1 light laser, 1 block of missile cells and 10 point defense turrets.",,,ours,ours,,
+guns-pirate-heavy-freighter-1,tbs-pirate-heavy-freighter,"We give her 3 heavy and 8 medium rail guns, 2 heavy lasers, 7 blocks of missile cells and 10 point defense turrets.",,,ours,ours,,a destroyer of the line in firepower is b3-pirate-heavy-freighter-2
 guns-tilgor-fighter-1,tbs-tilgor-fighter,We give her 2 pulse guns and 2 missiles.,,,ours,ours,,
-guns-mantis-1,tbs-mantis,We give it 1 coil gun.,,,ours,ours,,
+guns-mantis-1,tbs-mantis,"We give her 1 three-sided cannon, 4 coil guns, 2 pulse guns, 1 small point defense turret and 1 missile pod.",,,ours,ours,,her weapons are b3-mantis-3 to b3-mantis-8 in the log of Book three
 guns-wood-shaft-1,tbs-wood-shaft,"We give the station 60 point defense turrets, 6 light rail guns, 6 light lasers and 2 heavy rail guns.",,,ours,ours,,
 guns-outpost-kaelen-1,tbs-outpost-kaelen,We give the outpost 6 point defense turrets.,,,ours,ours,,
 guns-gun-platform-1,tbs-gun-platform,We give it 1 heavy rail gun and 2 point defense turrets.,,,ours,ours,,

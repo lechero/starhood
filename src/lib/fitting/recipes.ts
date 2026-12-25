@@ -62,6 +62,7 @@ const effort: Record<string, number> = {
   'pd-kinetic': 0.6,
   'coil-xs': 0.8,
   'mine-clip': 0.4,
+  'pd-xs': 0.6,
   'captains-chair': 4,
   'skin-m': 3,
   'skin-l': 3,

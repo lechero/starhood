@@ -23,6 +23,11 @@ export const pirates: SideText = {
       title: 'How we drew them',
       text: 'We take a plain civil hull, remove some of its plates and add others of the wrong color, with pipes, tanks and cages round the guns. The words on the hulls are our own jokes.',
     },
+    {
+      title: 'In Book three',
+      text: 'Raven Tomb, a very old man who hates nobles, leads 120 ships against a rich world of House Cayston. Tribes, clans and gangs fly for him, and they do not trust each other. It takes three of their ships to match two of the Principality. The whole raid is noise. What he wants is the data in a vault under a city, and he gets it.',
+      spoils: 3,
+    },
   ],
   facts: [
     { label: 'Ships', value: 'Mostly rebuilt civil craft', level: 'wiki' },

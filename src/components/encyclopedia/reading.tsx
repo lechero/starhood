@@ -1,6 +1,7 @@
 import { For, Show, createContext, createSignal, flush, onSettled, useContext, type Accessor, type ParentProps } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import {
+  bookNumber,
   covered,
   everything,
   finished,
@@ -64,7 +65,7 @@ export function ReadingChoice(props: { universe: Universe }) {
       <For each={books()}>
         {([n, title]) => (
           <option value={String(n)}>
-            Book {n}: {title}
+            {bookNumber(props.universe, n) === title ? title : `Book ${n}: ${title}`}
           </option>
         )}
       </For>
@@ -143,7 +144,7 @@ export function Cover(props: ParentProps<{ universe: Universe; book?: number; wh
         >
           <i aria-hidden="true" />
           <span>
-            Book {props.book}
+            {props.book === undefined ? '' : bookNumber(props.universe, props.book)}
             <b>Show {props.what ?? 'it'}</b>
           </span>
         </button>

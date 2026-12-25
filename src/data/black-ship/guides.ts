@@ -100,7 +100,7 @@ export const guideTexts: readonly Guide[] = [
       {
         title: 'Somebody from the later books',
         text: 'The Ur Diviners: figures in robes and masks with powers of the mind, says the wiki. They belong to later books.',
-        spoils: 2,
+        spoils: 3,
       },
       {
         title: 'Why this page is short',
