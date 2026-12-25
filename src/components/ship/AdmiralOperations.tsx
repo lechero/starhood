@@ -27,6 +27,9 @@ export function AdmiralOperations(props: {
   refuel?: () => void;
   manage: () => void;
   map?: (mode: 'resources' | 'threats') => void;
+  // The docked boards this report leads to, and the bounties posted, in a line.
+  board?: (board: 'threats' | 'contracts') => void;
+  bounties?: string;
   industry: (tab: IndustryTab) => void;
   route?: () => void;
   battle: () => void;
@@ -189,7 +192,17 @@ export function AdmiralOperations(props: {
             <span>{kit().Missiles} missiles</span>
             <span>{kit().Torpedoes} torpedoes</span>
           </div>
+          <Show when={props.bounties}>
+            <div class="am-line">
+              <b>Bounties</b>
+              <span>{props.bounties}</span>
+            </div>
+          </Show>
           <div class="am-links">
+            <Show when={props.board}>
+              <button onClick={() => props.board?.('threats')}>Threat board</button>
+              <button onClick={() => props.board?.('contracts')}>Contracts</button>
+            </Show>
             <Show when={props.map}>
               <button onClick={() => props.map?.('threats')}>Threat map</button>
             </Show>

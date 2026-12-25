@@ -11,7 +11,9 @@ import {
   levelOf,
   rangeText,
   reachLimits,
+  reportsLine,
   spanText,
+  worldOf,
   type Formation,
   type Sighted,
 } from './threat';
@@ -178,6 +180,57 @@ describe('the board', () => {
   it('leaves out a formation with no hull sighted', () => {
     const board = assess(own, [line, roost], [hull({})]);
     expect(board.groups.map((group) => group.id)).toEqual(['line']);
+  });
+});
+
+describe('raiders known by report', () => {
+  // The flagship is at Earth. The raiders work Jupiter and do not leave it.
+  const reported: Formation = { ...roost, away: true, reportedBy: 'Outrider · Orbital Guard' };
+  const raider = (change: Partial<Sighted> = {}) =>
+    hull({ id: 'raider', group: 'roost', force: 'pirate', position: [400_000, 0, 0], weight: 1, drive: 1.2, ...change });
+  const far = hull({ id: 'far', position: [20 * AU_KM, 0, 0], weight: 5 });
+
+  it('are watched and run no clock, however near their drive would bring them', () => {
+    const board = assess(own, [line, reported], [far, raider()]);
+    const pack = board.groups.find((group) => group.id === 'roost')!;
+    expect(pack.level).toBe('watch');
+    expect(pack.away).toBe(true);
+    expect(pack.reportedBy).toBe('Outrider · Orbital Guard');
+    expect(pack.members.every((member) => member.level === 'watch')).toBe(true);
+    expect(board.condition).toBe('clear');
+    // The same hulls in the waters she lies in are a warning.
+    expect(assess(own, [line, roost], [far, raider()]).condition).toBe('warning');
+  });
+
+  it('come after a formation that could arrive, and are never the nearest', () => {
+    const board = assess(own, [line, reported], [far, raider()]);
+    expect(board.groups.map((group) => group.id)).toEqual(['line', 'roost']);
+    expect(board.nearest?.id).toBe('line');
+    const haven: Formation = { ...reported, id: 'deep', tag: 'R2', where: 'Phoebe Deep · Saturn' };
+    const both = assess(own, [reported, haven], [raider({ position: [9 * AU_KM, 0, 0] }), raider({ id: 'sal', group: 'deep' })]);
+    // Of two reports, the nearer world first.
+    expect(both.groups.map((group) => group.id)).toEqual(['deep', 'roost']);
+    expect(both.nearest).toBeUndefined();
+  });
+
+  it('are said as a report, not as a time to reach her', () => {
+    const board = assess(own, [line, reported], [far, raider()]);
+    expect(reportsLine(board)).toBe('Raiders reported at Jupiter.');
+    expect(callout(board)).toMatch(/^Threat board is clear\. Nearest is Jung battle line, Neptune: .* out at her best drive\. Raiders reported at Jupiter\.$/);
+    const only = assess(own, [reported], [raider()]);
+    expect(callout(only)).toBe('Threat board is clear. Raiders reported at Jupiter.');
+    const haven: Formation = { ...reported, id: 'deep', tag: 'R2', where: 'Phoebe Deep · Saturn' };
+    const two = assess(own, [reported, haven], [raider(), raider({ id: 'sal', group: 'deep', position: [AU_KM, 0, 0] })]);
+    expect(reportsLine(two)).toBe('Raiders reported at Jupiter and Saturn.');
+    expect(reportsLine(assess(own, [line], [far]))).toBe('');
+    expect(worldOf(roost)).toBe('Jupiter');
+    expect(worldOf(line)).toBe('Neptune');
+  });
+
+  it('are a contact all the same once a fight is on', () => {
+    const board = assess(own, [reported], [raider({ engaged: true })]);
+    expect(board.condition).toBe('contact');
+    expect(board.groups[0].level).toBe('contact');
   });
 });
 

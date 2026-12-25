@@ -2,9 +2,9 @@ import { For, Show } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import type { CommandSection } from './VesselCommand';
 
-// The two boards are docked in the view beside the chart. The other sheets
-// lie over a corner of it.
-export type AdmiralBoard = 'threats' | 'economy';
+// The boards are docked in the view beside the chart, and one turns into
+// another by the switch at its head. The other sheets lie over a corner of it.
+export type AdmiralBoard = 'threats' | 'contracts' | 'economy';
 export type AdmiralSheet = CommandSection | AdmiralBoard | 'course' | 'view' | 'operations';
 
 const tools = [
@@ -38,6 +38,9 @@ export function AdmiralDock(props: {
 }) {
   const selected = () => {
     switch (props.sheet) {
+      // Contracts are reached from the threats they answer.
+      case 'contracts':
+        return 'threats';
       case 'listing':
         return 'fleet';
       case 'tactical':
@@ -67,7 +70,7 @@ export function AdmiralDock(props: {
               key === 'economy'
                 ? 'The ledger, local resources, cargo jobs and stations (E)'
                 : key === 'threats'
-                  ? 'Hostile formations by how soon they could arrive (B)'
+                  ? 'Hostile formations, raiders reported and the bounties on them (B, C)'
                   : undefined
             }
             aria-keyshortcuts={key === 'threats' ? 'B' : key === 'economy' ? 'E' : undefined}

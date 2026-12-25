@@ -544,6 +544,15 @@ export function musterAt(host: string, runners: readonly Runner[]): Muster {
   return muster;
 }
 
+// Raiders that were brought in: each with the clock time her haven is worked
+// again. Until then she is on no chart, and no world musters her. The flight
+// keeps the record. Whoever holds it says so here.
+let lyingLow: Readonly<Record<string, number>> = {};
+export function quietRaiders(until: Readonly<Record<string, number>>) {
+  lyingLow = until;
+}
+const low = (id: string, time: number) => (lyingLow[id] ?? 0) > time;
+
 // A leg of a run, sampled once: where the ship is at each of its times, in
 // km from one world's centre at that time.
 export interface Track {
@@ -568,7 +577,7 @@ export class Harbour {
   readonly world: World;
   readonly schedule: TrafficSchedule;
   time = 0;
-  private seen?: { time: number; list: Sighting[] };
+  private seen?: { time: number; quiet: typeof lyingLow; list: Sighting[] };
   private readonly tracks = new Map<string, Track>();
   private readonly placeById = new Map<string, Place>();
 
@@ -593,15 +602,30 @@ export class Harbour {
 
   private readonly musters = new Map<string, Muster>();
   // The roster is fixed for the voyage, so a world's muster is too.
-  muster(host: string) {
+  muster(host: string): Muster {
     let muster = this.musters.get(host);
     if (!muster) this.musters.set(host, (muster = musterAt(host, this.schedule.runners)));
-    return muster;
+    if (!muster.pirate) return muster;
+    // A crew that was brought in is not counted while her haven lies empty.
+    let gone = 0;
+    for (const runner of this.schedule.runners)
+      if (runner.kind === 'pirate' && host in runner.calls && low(runner.id, this.time)) gone += runner.count ?? 1;
+    if (!gone) return muster;
+    const { pirate, ...rest } = muster;
+    return pirate > gone ? { ...rest, pirate: pirate - gone } : rest;
   }
 
   // Every ship at the deck's clock time. One frame asks several times.
   get sightings() {
-    if (this.seen?.time !== this.time) this.seen = { time: this.time, list: this.schedule.sightings(this.time) };
+    if (this.seen?.time !== this.time || this.seen.quiet !== lyingLow) {
+      const list = this.schedule.sightings(this.time);
+      const time = this.time;
+      this.seen = {
+        time,
+        quiet: lyingLow,
+        list: list.some((seen) => low(seen.id, time)) ? list.filter((seen) => !low(seen.id, time)) : list,
+      };
+    }
     return this.seen.list;
   }
 

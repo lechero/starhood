@@ -39,6 +39,7 @@ import {
 } from '../lib/flight/ship-dispatch';
 import { buildPart, buyShare, loadStock, sellShare, type Books } from '../lib/flight/ship-estate';
 import { alignHauls, dropHaul, sendHaul, settleHauls, worldOf, type HaulOrder } from '../lib/flight/ship-hauls';
+import { beginSweep, dropHunt, leaveHunts, loseFix, signHunt, subdue } from '../lib/flight/ship-hunts';
 import type { StationPart } from '../lib/flight/ship-holdings';
 import { operate, survey, type Mining, type MiningAction } from '../lib/flight/ship-mining';
 import { siteOf } from '../lib/flight/ship-sites';
@@ -55,6 +56,8 @@ import {
 import { OrbitalPorts, orbitalPort, type Passage, type Port } from './ship-ports';
 import { openFleetBook } from '../lib/vessel/fleet-book';
 import { patrolPicture } from './fleet-intercepts';
+import { quietRaiders } from './harbour';
+import type { RaidReport } from '../lib/vessel/raid-report';
 import { fleetKey, fleetPositions } from './capitals';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
@@ -515,6 +518,69 @@ export class ShipSession {
     return this.trade((books) => loadStock(books, key));
   }
 
+  /** The world a hunt is worked at: the one she circles, or the one she
+   * manoeuvres round under her own helm, as in a fight. */
+  get huntGround() {
+    return this.here ?? (this.ship.freeFlight ? this.ship.reference.id : undefined);
+  }
+
+  /** Bring the contracts up to where she lies. A sweep is given up with the
+   * world it was made at, and the charts strike the crews that lie low. */
+  settleHunts() {
+    this.fleet = leaveHunts(this.fleet, this.huntGround);
+    quietRaiders(this.fleet.hunts.quiet);
+  }
+
+  private hunt(change: (fleet: Fleet, now: number) => Fleet) {
+    this.settleHunts();
+    const next = change(this.fleet, this.ship.clock.elapsed);
+    if (next === this.fleet) return false;
+    this.fleet = next;
+    quietRaiders(next.hunts.quiet);
+    return true;
+  }
+
+  /** Sign the bounty a local force posts on the raiders it reports. */
+  signHunt(report: RaidReport) {
+    return this.hunt((fleet, now) => signHunt(fleet, report, now));
+  }
+
+  dropHunt(world: string) {
+    return this.hunt((fleet) => dropHunt(fleet, world));
+  }
+
+  /** Sweep the orbits of the world she circles for the crews of a contract.
+   * A cutter on the beat shares its plot, and the sweep is the shorter for it. */
+  sweep(world: string, cutters = 0) {
+    return this.hunt((fleet, now) => beginSweep(fleet, world, this.huntGround, now, cutters));
+  }
+
+  /** Raiders brought in at a world, by the flagship or a ship of the fleet. */
+  subdueRaiders(world: string, ids: readonly string[] | 'all', by: string) {
+    if (!this.hunt((fleet, now) => subdue(fleet, world, ids, now, by))) return false;
+    this.recallHunters(world);
+    return true;
+  }
+
+  /**
+   * Ships of the fleet still out after a raider who has since been brought
+   * in have nothing left to find at her world. They turn for home.
+   */
+  private recallHunters(world: string) {
+    const book = openFleetBook();
+    const now = this.ship.clock.elapsed;
+    const quiet = this.fleet.hunts.quiet;
+    for (const order of book.intercepts(now)) {
+      if (order.world !== world || order.returnLeg || !(quiet[order.target] > now)) continue;
+      book.recall(order.hull, now);
+    }
+  }
+
+  /** The crews broke off: the sweep has to be made again. */
+  loseFix(world: string) {
+    return this.hunt((fleet) => loseFix(fleet, world));
+  }
+
   fabricate(recipe: RecipeId) {
     return this.work((industry) => order(industry, recipe));
   }
@@ -556,6 +622,7 @@ export class ShipSession {
       this.nav.refreshPassages();
     }
     const site = this.dockedMine();
+    this.settleHunts();
     const balance = account(this.fleet, this.mining).balance;
     this.settleIndustry();
     const escortFix = admiral && !this.nav.forecasting ? this.ship.escort?.state : undefined;

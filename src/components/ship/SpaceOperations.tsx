@@ -110,6 +110,8 @@ export function SpaceOperations(props: {
   close: () => void;
   manage: () => void;
   report: () => void;
+  // The bounty on a world's raiders, in a few words, and how to open its contract.
+  bounty?: (world: string) => { text: string; open: () => void } | undefined;
   selectContact: (id: string, choosing: boolean) => void;
   dispatch: (hulls: string[]) => boolean;
   recall: (patrol: Patrol) => void;
@@ -406,6 +408,13 @@ export function SpaceOperations(props: {
                 fallback={
                   <p class="am-field-detail">
                     <b>{world().state}</b> · {world().roster}
+                    <Show when={props.bounty?.(world().id)}>
+                      {(bounty) => (
+                        <button class="am-bounty" title="Open the contract" onClick={() => bounty().open()}>
+                          {bounty().text}
+                        </button>
+                      )}
+                    </Show>
                   </p>
                 }
               >

@@ -33,6 +33,12 @@ import { SpaceOperations, type SpaceTab } from './SpaceOperations';
 import { AdmiralOperations, type OperationsPage } from './AdmiralOperations';
 import { ManageBoard, type ManagePick, type ManageStart } from './ManageBoard';
 import { ThreatBoard, ThreatChip } from './ThreatBoard';
+import { BoardSwitch, type BoardTab } from './BoardSwitch';
+import { ContractBoard } from './ContractBoard';
+import { huntPicture, huntWord, type HuntCard, type HuntPicture } from '~/engine/hunt-picture';
+import type { VesselBattle } from '~/engine/vessel-battle';
+import { FACTIONS } from '~/lib/world/factions';
+import { raidReports, worldWork, type WorldWork } from '~/engine/raid-watch';
 import { threatPicture, threatShip, type ThreatPicture } from '~/engine/threat-picture';
 import type { EconomyInk } from '~/engine/economy-chart';
 import { conditions, type ThreatGroup } from '~/lib/vessel/threat';
@@ -740,6 +746,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (props.admiral && encounter.running()) encounter.toggle();
       encounter.hide();
       if (props.admiral) store.write(session, atMs);
+      // A hunt that ended in this fight is told on its own board.
+      if (props.admiral && huntDebrief) {
+        setSheet('contracts');
+        sayHunt(huntDebrief);
+        huntDebrief = '';
+      }
     } else {
       setDynamics(false);
       if (!props.admiral && !encounter.enabled()) setTacticalInk(true);
@@ -912,7 +924,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   // A board is docked beside the chart and stays while the chart is worked.
   const deckBoard = (): AdmiralBoard | undefined => {
     const current = sheet();
-    return hasDock() && (current === 'threats' || current === 'economy') ? current : undefined;
+    return hasDock() && (current === 'threats' || current === 'contracts' || current === 'economy')
+      ? current
+      : undefined;
   };
   const commandSection = () => {
     const current = sheet();
@@ -920,6 +934,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       current === 'operations' ||
       current === 'course' ||
       current === 'threats' ||
+      current === 'contracts' ||
       current === 'economy'
       ? undefined
       : current;
@@ -927,6 +942,32 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   // Every armed party that is no friend of hers, by how soon it could arrive.
   const [threats, setThreats] = createSignal<ThreatPicture>();
   let threatsDue = 0;
+  let boardsAt: { ground?: string; paused?: boolean } = {};
+  // What the local forces report of the raiders, the bounty on each world's
+  // crews and where a contract in hand stands. Read with the threat picture.
+  const [hunts, setHunts] = createSignal<HuntPicture>();
+  // What else each world offers, read only while the contracts are up and
+  // as often as they are: the sites, cargo and stations a hunter can turn to.
+  const huntWork = createMemo((): Record<string, WorldWork | undefined> => {
+    const picture = hunts();
+    if (sheet() !== 'contracts' || !picture) return {};
+    return Object.fromEntries(
+      picture.cards
+        .filter((card) => card.state !== 'quiet')
+        .map((card) => [
+          card.world,
+          worldWork(card.world, session.industry, session.fleet, session.ship.clock.elapsed),
+        ]),
+    );
+  });
+  const [huntFocus, setHuntFocus] = createSignal<string>();
+  const [huntNotice, setHuntNotice] = createSignal('');
+  let huntFade: ReturnType<typeof setTimeout> | undefined;
+  function sayHunt(text: string) {
+    clearTimeout(huntFade);
+    setHuntNotice(text);
+    if (text) huntFade = setTimeout(() => setHuntNotice(''), 9000);
+  }
   function changeSheet(next?: AdmiralSheet) {
     if (next === 'operations') setOpsPage('Actions');
     setOpen(false);
@@ -1044,7 +1085,151 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   function toggleBoard(next: AdmiralBoard) {
     if (deckBoard() === next) return changeSheet();
     if (next === 'economy') return openManage();
+    if (next === 'contracts') return openContracts();
     changeSheet(next);
+  }
+  // The bounties, opened at the world asked for.
+  function openContracts(world?: string) {
+    setHuntFocus(world);
+    changeSheet('contracts');
+    // What a ship of the fleet settled while the board was down is said now.
+    if (huntDebrief) {
+      sayHunt(huntDebrief);
+      huntDebrief = '';
+    }
+    threatsDue = 0;
+    refresh(false);
+  }
+  // An order on a contract. The boards are read again at once, whatever the clock does.
+  function huntOrder(run: () => boolean) {
+    settle();
+    const ok = run();
+    setTraffic(session.fleet);
+    threatsDue = 0;
+    refresh();
+    return ok;
+  }
+  const huntCard = (world: string) => hunts()?.cards.find((card) => card.world === world);
+  function signHunt(card: HuntCard) {
+    if (!huntOrder(() => session.signHunt(card.report))) return;
+    sayHunt(
+      'Signed with ' +
+        FACTIONS[card.report.reporter.faction].name +
+        '. ' +
+        cr(card.bounty) +
+        ' when the last crew at ' +
+        card.name +
+        ' is brought in.',
+    );
+  }
+  function dropHunt(world: string) {
+    if (huntOrder(() => session.dropHunt(world))) sayHunt('Contract given up. Nothing is owed.');
+  }
+  function sweepHunt(world: string) {
+    const card = huntCard(world);
+    if (!huntOrder(() => session.sweep(world, card?.report.cutters.length ?? 0))) return;
+    sayHunt('Sweep begun. It keeps the voyage clock: her craft can mine and haul while it runs.');
+    // A held clock would never bring the fix.
+    if (session.ship.clock.paused && !encounter.sharedClock()) toggleOrbit();
+  }
+  // A sweep that gets its fix holds a running clock, so a fast one does not
+  // run on for days past it: the next move is hers. Fixes found already made
+  // when the deck opens are old news.
+  let sweepsSeen: Set<string> | undefined;
+  function watchSweeps() {
+    const now = session.ship.clock.elapsed;
+    const fixed = session.fleet.hunts.open.filter((hunt) => hunt.sweep && hunt.sweep.until <= now);
+    const fresh = fixed.filter((hunt) => !sweepsSeen?.has(hunt.world + '@' + hunt.sweep!.until));
+    const first = !sweepsSeen;
+    sweepsSeen = new Set(fixed.map((hunt) => hunt.world + '@' + hunt.sweep!.until));
+    if (first || !fresh.length) return;
+    const held = !session.ship.clock.paused && !encounter.sharedClock();
+    if (held) toggleOrbit();
+    threatsDue = 0;
+    sayHunt('Sweep complete at ' + fresh[0].place + '.' + (held ? ' The clock is held.' : ''));
+    const up = sheet();
+    if (!spaceMap() && (!up || up === 'threats' || up === 'economy')) openContracts(fresh[0].world);
+  }
+  // Why Aurora's course cannot be laid from a contract.
+  const courseHold = () =>
+    observer()
+      ? 'Return to Aurora to lay her course.'
+      : preview()
+        ? 'Leave the course preview first.'
+        : !(parked() || docked() || planning() || (free() && !s().state.impact))
+          ? 'Aurora is under way. Lay her course from the Course sheet.'
+          : undefined;
+  function huntCourse(world: string) {
+    if (courseHold()) return;
+    setFocused(false);
+    settle();
+    plan(world);
+    changeSheet('course');
+    if (navigating()) {
+      setRendezvous(true);
+      fitCourse();
+    }
+  }
+  function huntShow(world: string) {
+    const group = threats()?.groups.find((item) => item.world === world && item.force === 'pirate');
+    if (group) showThreat(group);
+    else systemWatch();
+  }
+  function huntIntercepts(world: string) {
+    const target = huntCard(world)?.crews.find((crew) => !crew.by)?.id;
+    showMap('threats', target ? { world, target } : undefined);
+  }
+  // A raider a ship of the fleet brought in. A contract there counts her.
+  function broughtIn(world: string, target: string, by: string) {
+    if (!target.startsWith('raider/')) return;
+    const before = session.fleet.hunts.done;
+    const card = huntCard(world);
+    if (!huntOrder(() => session.subdueRaiders(world, [target], by))) return;
+    if (session.fleet.hunts.done > before && card)
+      huntDebrief = 'Bounty paid: ' + cr(card.bounty) + '. ' + by + ' brought in the last crew at ' + card.name + '.';
+  }
+  // The fight a hunt ends in. A contract whose crews are fixed where Aurora
+  // lies is settled by her own battle there: won, the crews are brought in
+  // and the bounty is paid. Otherwise they go to ground and are found again.
+  let huntGame: VesselBattle | undefined;
+  let huntFight: { world?: string; result: string } = { result: '' };
+  let huntDebrief = '';
+  function settleHuntFight(game: VesselBattle) {
+    if (game !== huntGame) {
+      // A battle found already decided was settled before this deck opened.
+      huntGame = game;
+      huntFight = { result: game.result };
+    }
+    if (game.fighting && !game.result) {
+      if (huntFight.world === undefined) {
+        const card = hunts()?.cards.find((item) => item.stage === 'fixed');
+        huntFight.world = card?.world ?? '';
+        // The contacts are the crews of the contract, by name.
+        const names = card?.crews.filter((crew) => !crew.by).map((crew) => crew.name) ?? [];
+        const foes = game.units.filter((unit) => !unit.friendly && unit.kind === 'Ship');
+        foes.forEach((unit, i) => {
+          if (names[i]) unit.name = names[i];
+        });
+      }
+      huntFight.result = '';
+      return;
+    }
+    if (!game.result) {
+      huntFight = { result: '' };
+      return;
+    }
+    if (huntFight.result === game.result) return;
+    const world = huntFight.world;
+    huntFight = { result: game.result };
+    const card = world ? huntCard(world) : undefined;
+    if (!world || !card) return;
+    if (game.result === 'Sector clear') {
+      if (huntOrder(() => session.subdueRaiders(world, 'all', 'Aurora')))
+        huntDebrief =
+          'Bounty paid: ' + cr(card.bounty) + ' from ' + FACTIONS[card.hunt?.issuer ?? 'independents'].name + '. ' +
+          (card.report.haven ?? card.name) + ' lies empty.';
+    } else if (huntOrder(() => session.loseFix(world)))
+      huntDebrief = 'The crews at ' + card.name + ' broke off and went to ground. Sweep for them again.';
   }
   function showThreat(group: ThreatGroup) {
     if (group.engaged) return toggleBattle();
@@ -1761,10 +1946,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setSnapshot(current);
     if (pinLapsed(current, host(), pinnedAt)) setHost('');
     updated = false;
-    if (props.admiral && Date.now() >= threatsDue) {
+    // The boards are read a few times a second, and at once when she arrives
+    // somewhere or the clock stops: a held clock publishes nothing more.
+    const ground = session.huntGround;
+    const moved = ground !== boardsAt.ground || current.paused !== boardsAt.paused;
+    if (props.admiral && (moved || Date.now() >= threatsDue)) {
+      boardsAt = { ground, paused: current.paused };
       threatsDue = Date.now() + 400;
       const game = encounter.game();
       const zone = encounters[watchAt(Math.hypot(...current.state.position) / AU_KM).zone];
+      const reports = raidReports(current, session.fleet);
       setThreats(
         threatPicture(
           current,
@@ -1776,8 +1967,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 source: (unit) => game.tracks.of(unit)?.source,
               }
             : undefined,
+          reports,
         ),
       );
+      const picture = huntPicture(reports, session.fleet.hunts, session.huntGround, session.ship.clock.elapsed);
+      setHunts(picture);
     }
   }
   function wake() {
@@ -2120,8 +2314,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const engagement = encounter.tick(time, frameSeconds, localFleet() && !panning());
     if (resolving && game.outcome) {
       openFleetBook().finishIntercept(mission.order, clock.elapsed, game.outcome, game.lost);
+      if (game.outcome === 'cleared') broughtIn(mission.order.world, mission.order.target, game.flag.name);
       refresh();
     }
+    if (props.admiral && game && !mission) settleHuntFight(game);
+    if (props.admiral && !preview()) watchSweeps();
     const elapsed = shared ? game!.time - before : 0;
     const run = patrolRun();
     if (run) {
@@ -2965,9 +3162,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           toggleOverlay(event.code === 'KeyN' ? 'navigation' : 'tactical');
           return;
         }
-        if (!event.repeat && hasDock() && !focused() && (event.code === 'KeyB' || event.code === 'KeyE')) {
+        if (
+          !event.repeat &&
+          hasDock() &&
+          !focused() &&
+          (event.code === 'KeyB' || event.code === 'KeyC' || event.code === 'KeyE')
+        ) {
           event.preventDefault();
-          toggleBoard(event.code === 'KeyB' ? 'threats' : 'economy');
+          toggleBoard(event.code === 'KeyB' ? 'threats' : event.code === 'KeyC' ? 'contracts' : 'economy');
           return;
         }
       }
@@ -3046,6 +3248,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     window.addEventListener('pageshow', wake);
     return () => {
       dead = true;
+      clearTimeout(huntFade);
       stopOrders();
       window.clearInterval(watch);
       document.removeEventListener('visibilitychange', visibility);
@@ -3680,6 +3883,41 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       next={scale()?.nextFit?.name}
       seek={(position) => view?.zoomStop(position)}
       step={(direction, repeat) => view?.zoom(direction, repeat)}
+    />
+  );
+  // The boards are one desk: each carries the switch to the others at its head.
+  const boardTabs = (): BoardTab[] => {
+    const condition = conditions[threats()?.condition ?? 'clear'];
+    const picture = hunts();
+    const lead = picture?.lead;
+    return [
+      { key: 'threats', name: 'Threats', word: condition.word, ink: condition.ink, shortcut: 'B' },
+      {
+        key: 'contracts',
+        name: 'Contracts',
+        word: lead ? huntWord(lead) : picture?.onOffer ? picture.onOffer + ' on offer' : 'Lanes quiet',
+        ink: lead ? '#ffd277' : picture?.onOffer ? '#7fe8ff' : undefined,
+        shortcut: 'C',
+      },
+      { key: 'economy', name: 'Economy', word: cr(account(traffic(), session.mining).balance), shortcut: 'E' },
+    ];
+  };
+  const boardLead = () => (
+    <BoardSwitch
+      board={deckBoard() ?? 'threats'}
+      tabs={boardTabs()}
+      change={(next) => {
+        if (deckBoard() !== next) toggleBoard(next);
+      }}
+      hunt={
+        hunts()?.lead && {
+          place: hunts()!.lead!.name,
+          word: huntWord(hunts()!.lead!),
+          bounty: cr(hunts()!.lead!.bounty),
+          progress: hunts()!.lead!.stage === 'sweeping' ? hunts()!.lead!.fix.progress : undefined,
+          open: () => openContracts(hunts()?.lead?.world),
+        }
+      }
     />
   );
   const sheetHeader = (title: string) => (
@@ -4572,7 +4810,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 <Glyph name="focus" size={19} />
                 <span>
                   {readyPatrol() ? (encounter.canResume(readyPatrol()!.order) ? 'Resume' : 'Join battle') : 'Battle'}
-                  <small>{readyPatrol()?.ship.name ?? (encounter.inBattle() ? encounter.status() : 'Exercise')}</small>
+                  <small>
+                    {readyPatrol()?.ship.name ??
+                      (encounter.inBattle()
+                        ? encounter.status()
+                        : hunts()?.lead?.stage === 'fixed'
+                          ? 'Crews fixed'
+                          : 'Exercise')}
+                  </small>
                 </span>
               </button>
             </Show>
@@ -4603,6 +4848,38 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                     open={deckBoard() === 'threats'}
                     toggle={() => toggleBoard('threats')}
                   />
+                  <Show when={hunts()}>
+                    {(bounties) => (
+                      <button
+                        class="am-chip cb-chip"
+                        data-quiet={!bounties().inHand && !bounties().onOffer}
+                        aria-pressed={deckBoard() === 'contracts' ? 'true' : 'false'}
+                        aria-keyshortcuts="C"
+                        title="Contracts · the bounties local forces post on the raiders they report · C to toggle"
+                        onClick={() => toggleBoard('contracts')}
+                      >
+                        <Glyph name="flag" size={18} />
+                        <span>
+                          <small>Contracts</small>
+                          <b>
+                            {bounties().lead
+                              ? bounties().lead!.name + ' · ' + huntWord(bounties().lead!)
+                              : bounties().onOffer
+                                ? bounties().onOffer + ' on offer'
+                                : 'Lanes quiet'}
+                          </b>
+                        </span>
+                        <Show when={bounties().lead ?? bounties().cards.find((card) => card.state === 'offer')}>
+                          {(card) => (
+                            <span class="am-chip-more">
+                              <small>{card().state === 'hand' ? 'Bounty' : card().name}</small>
+                              <b>{cr(card().bounty)}</b>
+                            </span>
+                          )}
+                        </Show>
+                      </button>
+                    )}
+                  </Show>
                   <button
                     class="am-chip mg-chip"
                     aria-pressed={deckBoard() === 'economy' ? 'true' : 'false'}
@@ -4647,6 +4924,34 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                     else toggleBattle();
                   },
                 }}
+                lead={boardLead()}
+                contracts={{ cards: hunts()?.cards ?? [], open: openContracts }}
+                close={() => changeSheet()}
+              />
+            )}
+          </Show>
+          <Show when={deckBoard() === 'contracts' && !focused() && hunts()}>
+            {(picture) => (
+              <ContractBoard
+                picture={picture()}
+                work={huntWork()}
+                clock={{ held: s().paused, toggle: toggleOrbit }}
+                lead={boardLead()}
+                focus={huntFocus()}
+                notice={huntNotice()}
+                sign={signHunt}
+                drop={dropHunt}
+                sweep={sweepHunt}
+                course={huntCourse}
+                courseHold={courseHold()}
+                intercepts={canMap(true) ? huntIntercepts : undefined}
+                battle={{
+                  hold: s().state.impact ? 'Aurora is lost.' : undefined,
+                  on: encounter.inBattle(),
+                  run: toggleBattle,
+                }}
+                show={huntShow}
+                manage={openManage}
                 close={() => changeSheet()}
               />
             )}
@@ -4654,6 +4959,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <Show when={deckBoard() === 'economy' && !focused()}>
             <ManageBoard
               docked
+              lead={boardLead()}
               charted={economyCharted()}
               onPick={(pick) => {
                 // The chart is drawn on demand, and this changes what it inks.
@@ -4898,6 +5204,17 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 else openManage({ tab: 'Resources', site });
               }}
               report={threatReport}
+              bounty={(world) => {
+                const card = huntCard(world);
+                if (!card || card.state === 'quiet') return;
+                return {
+                  text: 'Bounty ' + cr(card.bounty) + (card.state === 'hand' ? ' · in hand' : ''),
+                  open: () => {
+                    closeMap();
+                    openContracts(world);
+                  },
+                };
+              }}
               selectContact={(contact, choosing) => {
                 setSpaceMap((map) => map && { ...map, threats: layer().current.id, contact, choosing });
                 wake();
@@ -4930,6 +5247,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               page={opsPage()}
               choose={setOpsPage}
               map={canMap() ? showMap : undefined}
+              board={(board) => toggleBoard(board)}
+              bounties={hunts()
+                ?.cards.filter((card) => card.state !== 'quiet')
+                .map((card) => card.name + ' ' + cr(card.bounty) + (card.state === 'hand' ? ' in hand' : ''))
+                .join(' · ')}
               close={() => changeSheet()}
               status={s()}
               watch={watch()!}

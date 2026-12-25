@@ -23,6 +23,7 @@ import {
 } from './ship-freight';
 import { exchangeSchema, openExchange, marketAt, settleDelivery, serviceSpeed } from './ship-economy';
 import { haulageSchema, openHaulage } from './ship-hauls';
+import { huntsSchema, openHunts } from './ship-hunts';
 import type { Mining } from './ship-mining';
 
 export const petrels = [0, 1] as const;
@@ -33,6 +34,8 @@ export const callSign = (id: Petrel) => (id === 0 ? 'Petrel 01' : 'Petrel 02');
 const fleetState = v.object({
   exchange: v.optional(exchangeSchema, openExchange),
   haulage: v.optional(v.fallback(haulageSchema, openHaulage), openHaulage),
+  // Contracts that do not read back are lost, and not the whole flight with them.
+  hunts: v.optional(v.fallback(huntsSchema, openHunts), openHunts),
   shuttles: v.tuple([freightSchema, freightSchema]),
   hold: v.pipe(
     v.array(
@@ -51,6 +54,7 @@ export const emptyFleet = (lead = emptyFreight()): Fleet => ({
   shuttles: [lead, emptyFreight()],
   exchange: openExchange(),
   haulage: openHaulage(),
+  hunts: openHunts(),
   hold: Array(holdCapacity).fill(null),
 });
 export type Request = Exclude<Order, Transfer> | (({ kind: 'stow' } | { kind: 'withdraw' }) & { pods: number } & Lot);
