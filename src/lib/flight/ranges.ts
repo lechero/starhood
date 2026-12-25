@@ -50,6 +50,38 @@ export const ENGINES = {
   drone: { g: 46, speed: 92, life: 1800, fuel: 240 },
 };
 
+// Parts that go on a hardpoint, in km: guns, point defense, and how far a
+// mine wakes or a disruptor holds. `lib/fitting/components` names a row here
+// for each. A MAC and a torpedo tube reach as far as the batteries above.
+export const partReach = {
+  ...weaponReach,
+  autocannon: 300,
+  chainGun: 1000,
+  laser: PD_RANGE,
+  macMini: 24_000,
+  macHeavy: 72_000,
+  macMega: 96_000,
+  rail: 36_000,
+  plasma: 18_000,
+  pulse: 6000,
+  mine: 500,
+  disruptor: 60_000,
+  disruptorBuoy: 15_000,
+};
+export type Reach = keyof typeof partReach;
+// How fast a shot crosses it, in km/s. A beam arrives as it is fired.
+export const partSpeed: Partial<Record<Reach, number>> = {
+  autocannon: 12,
+  chainGun: 40,
+  macMini: 300,
+  mac: ENGINES.mac.speed,
+  macHeavy: 480,
+  macMega: 520,
+  rail: 360,
+  plasma: 240,
+  pulse: 180,
+};
+
 // ── How a ship flies ────────────────────────────────────────────────────
 
 // Exhaust speed of a main drive in km/s.
