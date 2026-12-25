@@ -429,7 +429,9 @@ export function LivingSol() {
         : command.kind === 'contract'
           ? command.action === 'hunt'
             ? 'Hunting…'
-            : 'At the contracts office…'
+            : ['buy', 'sell', 'refit', 'stop'].includes(command.action)
+              ? 'At the yard…'
+              : 'At the contracts office…'
           : command.kind === 'lent'
             ? 'At the berth…'
             : 'Checking order…',
