@@ -105,3 +105,8 @@ Also:
   in the repository.
 
 <!-- END solid-2.0-primer -->
+
+# This repository
+
+- Weapon ranges live in `src/lib/flight/ranges.ts`, parts and their rules in
+  `src/lib/fitting`. A new hull brings her own mounts: `docs/HARDPOINTS.md`.

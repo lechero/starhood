@@ -7,8 +7,14 @@ A **hardpoint** is a place on a hull where a part can go. A **part** is a gun, a
 | The standard and the one fit rule | `src/lib/fitting/hardpoints.ts` |
 | The catalog of parts | `src/lib/fitting/components.ts`, one file per family in `components/` |
 | Weapon reach and shot speed | `partReach` and `partSpeed` in `src/lib/flight/ranges.ts`, nowhere else |
+| Material, hours, prices, and where work is done | `src/lib/fitting/recipes.ts` |
+| Parts in store, fits and saves | `src/lib/fitting/locker.ts` |
+| What a loadout is worth in a fight | `battleOf` in `src/lib/fitting/battle.ts` |
+| Models of the parts, and parts on a hull | `src/engine/fitting/parts.ts`, `mount.ts`, `salvo.ts` |
+| The screen | `src/components/fitting/FittingBench.tsx` and `src/engine/fitting/bench-view.ts` |
+| The mounts of every ship | `fleet-frames.ts` in `src/engine/fitting`, `class-frames.ts` in `src/lib/fitting`, and the `*.data.ts` files of The New Species |
 
-Nothing in `src/lib/fitting` knows three.js, Solid or the page.
+Nothing in `src/lib/fitting` knows three.js, Solid or the page. `src/engine/fitting/whole-path.test.ts` plays the whole way of one gun: made, fitted to two ships, fired, fought with, saved, taken off and scrapped.
 
 ## Sizes and mounts
 
@@ -63,6 +69,17 @@ Write one row for each mount, or for each row of equal mounts:
 4. Say how we know: `stated('ch 34, 7:28:26')` when the source says it, `workedOut(...)` when it follows from the source, `ours` when we made it up.
 5. `rating` is its weight in a raid, on the scale of `strengthOf` in `src/lib/world/raids.ts`, where a frigate is 2.
 6. `bound: true` keeps a part out of every shop. The spinal MAC and the trap rack are laid down with their ships.
+
+7. Give it a model in `draws` in `src/engine/fitting/parts.ts`: a function that builds it in meters, and returns where its shots leave. `node --import tsx scripts/part-views.ts <output directory> <id>` draws it.
+8. That is all. Its recipe, price, page in the encyclopedia and place on the fitting screen follow from the row. The tests say what is wrong with it.
+
+## Recipes and prices
+
+A part has no recipe of its own. `price` in `recipes.ts` works it out from the family and the size, so a new part costs what its neighbors cost. When one part should take more or less than its family, give it a factor in `effort`. The four refits that the career sold before there were parts keep their old prices in `listed`.
+
+- A part gives back 40% of its material as scrap, and a yard buys it for half its price. No part can be sold for more than its material costs. A test tries them all.
+- Small parts can go on anywhere. Medium and large ones, and everything inside the hull, need a shipyard. XL parts need a navy yard.
+- `held` lists parts that work and that no shop has. The disruptors are there until it is decided whether ships may be held back from a jump in live play.
 
 Never in the catalog: the Nidhogg's lance, the A1 warhead and the guns of a Prime platform.
 
