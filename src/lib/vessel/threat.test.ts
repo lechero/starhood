@@ -93,7 +93,7 @@ describe('the board', () => {
     expect(board.condition).toBe('clear');
     expect(board.groups).toEqual([]);
     expect(board.nearest).toBeUndefined();
-    expect(callout(board)).toMatch(/^Threat board is clear/);
+    expect(callout(board)).toMatch(/^All clear/);
   });
 
   it('is clear while the nearest formation is more than four days out', () => {
@@ -216,9 +216,11 @@ describe('raiders known by report', () => {
   it('are said as a report, not as a time to reach her', () => {
     const board = assess(own, [line, reported], [far, raider()]);
     expect(reportsLine(board)).toBe('Raiders reported at Jupiter.');
-    expect(callout(board)).toMatch(/^Threat board is clear\. Nearest is Jung battle line, Neptune: .* out at her best drive\. Raiders reported at Jupiter\.$/);
+    expect(callout(board)).toMatch(
+      /^All clear\. Nearest is Jung battle line, Neptune: .* out at her best drive\. Raiders reported at Jupiter\.$/,
+    );
     const only = assess(own, [reported], [raider()]);
-    expect(callout(only)).toBe('Threat board is clear. Raiders reported at Jupiter.');
+    expect(callout(only)).toBe('All clear. Raiders reported at Jupiter.');
     const haven: Formation = { ...reported, id: 'deep', tag: 'R2', where: 'Phoebe Deep · Saturn' };
     const two = assess(own, [reported, haven], [raider(), raider({ id: 'sal', group: 'deep', position: [AU_KM, 0, 0] })]);
     expect(reportsLine(two)).toBe('Raiders reported at Jupiter and Saturn.');

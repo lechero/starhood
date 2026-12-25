@@ -1,16 +1,17 @@
-/* The three boards are one desk. Each carries the same switch at its head,
-   and the strip over the chart is the same three, joined. */
+/* The boards are one desk. Each carries the same switch at its head. Five
+   names share it, so each takes the room its own name needs. */
 .bs {flex:none;display:grid;gap:8px;padding:10px 10px 0}
-.bs-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;border-radius:11px;background:#04101cb8;border:1px solid #a7d6ff1f}
+.bs > .bs-tabs {display:flex;flex-wrap:nowrap;gap:2px;padding:3px;border-radius:11px;background:#04101cb8;border:1px solid #a7d6ff1f}
 .sd[data-hud] .bs-tabs button {
-  display:grid;gap:1px;min-width:0;min-height:42px;padding:5px 9px;border-radius:8px;text-align:left;color:#a9c0d4;
+  flex:1 1 auto;display:grid;gap:1px;width:min-content;min-width:min-content;min-height:42px;padding:5px 7px;border-radius:8px;text-align:left;color:#a9c0d4;
   transition:background .15s,color .15s;
 }
 .sd[data-hud] .bs-tabs button:hover {background:#12304a99;color:#eaf6ff}
 .sd[data-hud] .bs-tabs button[aria-pressed=true] {background:#16405ce6;color:#fff;box-shadow:inset 0 0 0 1px #8fd4ff59}
-.bs-tabs b {font:600 12.5px/1.2 var(--font-sans)}
+.bs-tabs b {font:600 12px/1.2 var(--font-sans);letter-spacing:-.01em;white-space:nowrap}
 .am-board .bs-tabs small {
-  display:block;font:550 9.5px/1.3 var(--font-mono);letter-spacing:.04em;text-transform:none;color:var(--ink,#93adc4);
+  /* What the tab says never widens it. */
+  display:block;width:0;min-width:max(100%,6.4ch);font:550 9.5px/1.3 var(--font-mono);letter-spacing:0;text-transform:none;color:var(--ink,#93adc4);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 /* The contract in hand, said on the boards that are not about it. */
@@ -49,7 +50,6 @@
 
 /* Contracts: the bounty on each world's raiders, and where the hunt stands. */
 .cb {--ink:#ffd277}
-.cb .tb-head h2 {font-size:24px;text-transform:none;letter-spacing:-.02em}
 .cb-card {--ink:#8fa5ba}
 .cb-card[data-state=hand] {--ink:#ffd277}
 .cb-card[data-state=offer] {--ink:#7fe8ff}

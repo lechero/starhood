@@ -6,12 +6,12 @@ The story is a gameplay choice (tier E). It is opt-in, it never resets the fligh
 
 ## Playing it
 
-Open the **Story** board from the strip of boards under the header, or press **M**. **Begin the story** starts it on the flight as it stands, wherever Aurora is. **Leave the story** at the foot of the board drops it and leaves the flight, the fleet's books and the bunkers as they are.
+Open **Operations** in the dock (**G**) and turn to **Story**, or press **M**. **Begin the story** starts it on the flight as it stands, wherever Aurora is. **Leave the story** at the foot of the board drops it and leaves the flight, the fleet's books and the bunkers as they are.
 
 | Chapter | Where | Orders |
 | --- | --- | --- |
-| 1 · Muster | Earth to the Moon | Sail to the Moon. Load 60 t of fleet stores at the lunar yard (2 h). Take Shackleton and Tranquility under command |
-| 2 · The Ceres claims | Ceres | Sail to Ceres. Start Aurora's own gathering. Put 20 t of stores ashore at each of the three claims. Drive off a raid |
+| 1 · Muster | Earth to the Moon | Sail to the Moon. Load 60 t of fleet stores at the lunar yard (2 h). Take three ships of the lunar squadron. Form them on Aurora |
+| 2 · The Ceres claims | Ceres | Sail to Ceres. Start Aurora's own gathering. Put 20 t of stores ashore at each of the three claims. Carry out an assignment. Drive off a raid |
 | 3 · Arsenal | Ceres | Bring 600 kg of ore aboard. Fabricate a weapons reload, a refit, a scout or a harvester, a picket flight and two recon drones |
 | 4 · The search | Beyond the belt | Meet the Hollow Crown raid. Launch a recon drone. Find the Jung incursion |
 | Epilogue · Contact | Sol | The contact report, and how the command went |
@@ -20,13 +20,92 @@ Orders are ticked off from what the flight itself shows, so they can be met in a
 
 ## What is on the deck
 
-- **The Story board.** The chapter, its orders with their progress, the raid in hand, the search chart, the claims, the task force and the signals log. An order carries a button that opens the place in the game where it is carried out, or gives the order itself.
-- **The orders line.** One line over the chart with the order to work on now and its button. It turns red while a raid is called. Notices fade after ten seconds, alarms after sixteen.
+- **The Operations board.** Where a flight begins. On a wide deck it is open at a berth, and it opens again when Aurora comes in. **Do next** holds the one thing to do and its button: a raid, a signal, a course to execute, the order of the story, or a destination to choose. Under it stand what is under way, what can be started, and what cannot be yet with the reason.
+- **Five boards, one desk.** Operations, Threats, Contracts, Economy and Story share one place, one head and one row of tabs. Keys: **G**, **B**, **C**, **E** and **M**.
+- **The Story board.** Three pages. A raid in hand and any signal that waits for an answer stand at the top of all three.
+  - **Orders**: the chapter, its orders with their progress, the search chart, the claims and the signals log. An order carries a button that opens the place in the game where it is carried out, or gives the order itself. While Aurora is at another world the button plots the way there.
+  - **Task force**: the formation seen from above, the four formations to choose from, and a card for every ship with her ratings, her hull and where she is. While there are ships to choose at the Moon, their cards come first.
+  - **Assignments**: what the ships are away on, and what the companies ask for.
+- **The orders line.** One line over the chart with the order to work on now and its button. It turns amber while a signal waits for an answer and red while a raid is called. Notices fade after ten seconds, alarms after sixteen.
 - **Chapter cards.** Each chapter opens with its orders on a card. The voyage clock is held while a card is up and runs on when the orders are taken. **Read the orders** on the board shows the card again.
 
 ## The task force
 
-Shackleton (battleship, 110 HP) and Tranquility (support frigate, 80 HP) join at the Moon. Both fight beside Aurora from then on, in a raid or at battle stations for an exercise. One of them can be left on guard at the claims: she then stays out of fights away from Ceres, and saves a claim 20 points of a raid nobody meets.
+Four ships lie on their own orbits of the Moon, and Aurora takes three of them. Signal a ship from the Task force page while Aurora is at the Moon. She leaves her orbit and runs to her station, which takes from half an hour (Clavius) to two hours (Shackleton). **Watch them in** opens the Fleet view and sets the clock to ten minutes a second.
+
+| Ship | HP | Guns | Eyes | Care | |
+| --- | --- | --- | --- | --- | --- |
+| Shackleton, battleship | 110 | 3 | 0 | 1 | The heaviest guns, and the slowest to come round |
+| Takaran picket, cruiser | 90 | 2 | 2 | 0 | Fights and watches |
+| Tranquility, support frigate | 80 | 1 | 1 | 3 | A tender: ships in her company mend 2 points an hour faster |
+| Clavius, scout | 45 | 0 | 3 | 1 | Unarmed, with the best eyes |
+
+At the Moon a ship can be released again and another signalled in her place.
+
+### Formation
+
+A formation gives four stations a place round Aurora: van, port, starboard and rear. Pick a ship on the plot and then a station. A ship already there takes hers. The Fleet view, the charts and the battle all place the ships from the same table.
+
+| Formation | Effect |
+| --- | --- |
+| Screen | Ships take half the damage in a raid |
+| Wedge | Raiders open the fight 15% down. Guns +1 on passage |
+| Line abreast | Raid warnings come 2 h earlier. Eyes +1 on passage |
+| Column | Quiet on passage, and hurt ships mend a point an hour faster |
+
+The ship in the van counts twice when the force answers a signal on passage. The ship in the rear mends a point an hour faster. The effects are rules of the story. The distances between stations are a few kilometres, too little to change how a battle at true distances is fought.
+
+### Duties at Ceres
+
+- **With Aurora**: on her station in the formation.
+- **Guard** a claim: saves it 25 points of a raid nobody meets.
+- **Patrol** the approaches: raid warnings come 3 h earlier, and every claim is saved 10 points.
+- Away on an assignment: off the charts until she is back.
+
+Ships on guard and on patrol are drawn on orbits of their own round Ceres and come in for a fight there.
+
+### Damage
+
+A ship opens a battle with the hull she has, and what the battle leaves her is what she has afterwards. She mends a point an hour. Under 30% she keeps out of fights and assignments. Nobody is lost for good: the worst that can happen is to be brought in at 10%.
+
+## Choosing where to go
+
+**Set a course** on the Operations board opens the destinations. Every world in reach is a row with its travel time and fuel. Picking one plots it and opens it to its stations and ships, and **Stations** and **Ships** at the head narrow the list to one kind.
+
+- **Nearest berth** ends the course at whichever station lies closest when Aurora arrives.
+- **Dock**: the course ends at that station itself.
+- **Last leg** and **Meet**: no transfer ends there. Aurora docks at the nearest berth, and the last leg to the station or the ship is plotted from it, waiting for **Execute course**.
+- The sight beside a station or a ship says what it is. Round the world Aurora is at it also shows it on the chart.
+
+The foot of the list always says where the course in hand ends, when, and with how much fuel left. Where only fuel is missing, its button fills the tanks. The pick and the last leg are kept with the saved flight.
+
+## On passage
+
+Two signals come in on the way from the Moon to Ceres, ten and forty-four hours out. The whole force answers, so the ships that were chosen, the one in the van and the formation all change the odds. Changing the formation before answering is allowed, and is often the point.
+
+- **A shadow astern**: send the van back (guns), close up and go dark (eyes, best in a column), or hold course.
+- **Mayday**: send a ship across (care), drop a relief pod, or pass it on.
+
+A signal slows a voyage clock running faster than one minute a second and waits three hours. The clock runs on at its old rate once it is answered. Without an answer the choice named on the card is taken.
+
+## Assignments
+
+Once a claim has its stores the companies ask for ships. At most two assignments are asked for at a time, a new one every 14 hours, and each stands for 60 hours.
+
+| Assignment | Wants | Hours | Bold answer pays up to |
+| --- | --- | --- | --- |
+| Burst main | Care 3 | 16 | 60 cr, claim works +1, condition +15 |
+| Ore convoy | Guns 3 | 14 | 260 cr, 120 kg of the claim's ore |
+| Sweep the approaches | Eyes 3 | 12 | 80 cr, next raiders 25% down |
+| Drifting hull | Care 4 | 18 | 220 cr, 250 kg iron–nickel |
+| The toll post | Guns 4 | 15 | 240 cr, next raid 18 h later |
+| Follow a raider home | Eyes 4 | 26 | Two search zones ruled out |
+
+- Send one or two ships. The odds are 50% when their ratings add up to what is wanted, and 15 points more or less for each point over or under.
+- Two fifths of the way in, the captain signals for a decision. The bold answer pays more. The steady one is 25 points likelier to come off, and is taken if nobody answers.
+- The card shows the odds, the gain and the loss of each answer before it is given.
+- Ships that are away are not beside Aurora in a raid. That is the price of every assignment.
+- **Works** built at a claim, three at most, each add a quarter to its retainer.
 
 ## The claims
 
@@ -41,11 +120,12 @@ A supplied claim pays a retainer of 60 cr and sends 40 kg of what it digs every 
 ## Raids
 
 - The first raid is called six hours after the first claim is supplied. Later ones come every 2.5 days, and every 3.5 days once the search has its clue.
-- A warning gives ten hours to meet the raid and slows a voyage clock running faster than one minute a second.
+- A warning gives ten hours to meet the raid, more with a patrol out or in line abreast, and slows a voyage clock running faster than one minute a second.
 - **Battle stations** on the orders line opens the fight with the raiders named, the task force and up to two picket flights, two fighters each. The window stops running while the fight is on. A fight left half done is picked up again from the same button, and it survives a reload.
 - The raiders come in from 95,000 km out, as in every battle at [true distances](SHIP-ART.md#battles-at-true-distances). In test fights at Ceres they were first found 21 to 107 minutes in, and the fights ended after one to two and a quarter hours of battle time. Run the clock at 600× or use **Next event**.
-- Driving the raiders off, or holding out until they break off, pays a bounty of 150 cr a raider and costs the claim nothing.
-- A raid that is lost or not met plunders the claim: 35 points of condition, less 10 a picket flight and 20 for a ship on guard, and never less than 5.
+- **Meet them out** or **Lie in wait** is chosen on the raid card before the fight. Lying in wait brings the raiders in close, about 6,000 km out, and 25% down. It pays half as much again in bounty, and costs the claim 8 points while they are over it.
+- Driving the raiders off, or holding out until they break off, pays a bounty of 150 cr a raider. Met out, it costs the claim nothing.
+- A raid that is lost or not met plunders the claim: 35 points of condition, less 10 a picket flight, 25 for a ship on guard there and 10 for one on patrol, and never less than 5.
 - Chapter 2 sends one raider. From chapter 3 they come in pairs. The first raid of the search is Hollow Crown with a Jung-built gunboat.
 
 A fight takes Aurora off her berth, and her craft fly only from one. The orders line offers **Return to berth** afterwards. The standing order for harvesters ends when she leaves, so it has to be given again.
@@ -76,19 +156,26 @@ Six zones could hide a squadron: the Hilda triangle, Jupiter's Greek and Trojan 
 
 ## What is saved
 
-The story is one optional slice of the saved flight, checked when it is read. A slice that does not read back is dropped and the flight is kept. Only the Admiral deck moves the story on: `/ship` and the other decks read the same flight and leave it alone. A flight reset ends the story with everything else.
+The story is one optional slice of the saved flight, checked when it is read. A slice that does not read back is dropped and the flight is kept. A story saved before the task force had formations is brought up to date: its ships keep their places, and one that was on guard goes on patrol. Only the Admiral deck moves the story on: `/ship` and the other decks read the same flight and leave it alone. A flight reset ends the story with everything else.
 
 ## Not built yet
 
 - The Jung squadron is found, not fought. What Aurora does about it is the next story.
-- The task force's ships are drawn in battle only. They do not yet keep station beside Aurora on the charts.
+- The formation orders inside a battle are the battle's own. Changing the story's formation does not move ships in a fight already joined.
 - The claims are not marked on the Ceres chart.
 
 ## Where to edit
 
-- [Words and balance](../src/lib/story/script.ts): chapters, ships, claims, raid timings, zones and every figure above
-- [The rules](../src/lib/story/story.ts) and their [tests](../src/lib/story/story.test.ts): objectives, orders, raids, the search, the save schema and the picture the deck draws
-- [The board, the orders line and the chapter cards](../src/components/ship/StoryBoard.tsx) and their [styles](../src/components/ship/story-board.css)
+- [What the Operations board says and offers](../src/engine/operations-picture.ts), its [tests](../src/engine/operations-picture.test.ts) and [the board](../src/components/ship/OperationsBoard.tsx)
+- [The stations and ships of a world](../src/engine/places.ts), [the destinations](../src/components/ship/Destinations.tsx), and the [tests](../src/engine/ship-onward.test.ts) of a course that ends at one
+- [Words and balance](../src/lib/story/script.ts): chapters, ships, claims, raid timings and zones
+- [Formations](../src/lib/story/formations.ts): the stations, and where each formation puts them
+- [Assignments and signals](../src/lib/story/postings.ts): the words, stakes and odds
+- The rules of [the task force](../src/lib/story/fleet.ts) and of [assignments](../src/lib/story/operations.ts), with their [tests](../src/lib/story/fleet.test.ts)
+- [What is saved](../src/lib/story/state.ts): the schema, and how an older story is brought up to date
+- [The rules](../src/lib/story/story.ts) and their [tests](../src/lib/story/story.test.ts): objectives, orders, raids, the search and the picture the deck draws
+- [The board, the orders line and the chapter cards](../src/components/ship/StoryBoard.tsx) and their [styles](../src/components/ship/story-board.css), with the [Task force](../src/components/ship/StoryFleet.tsx) and [Assignments](../src/components/ship/StoryWork.tsx) pages
+- [Where the ships are](../src/engine/task-force.ts) on the charts and round Aurora, and its [tests](../src/engine/task-force.test.ts)
 - [What the flight tells the story](../src/engine/ship-session.ts) (`storyFacts`, `settleStory`, `storyOrder`) and the [save tests](../src/components/ship/story-save.test.ts)
 - [The raid's battle](../src/engine/vessel-battle.ts) (`BattleScenario`) and its [tests](../src/engine/battle-scenario.test.ts)
 - [Picket flights and recon drones](../src/lib/flight/ship-industry.ts) in the fabricator

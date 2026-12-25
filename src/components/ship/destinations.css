@@ -1,0 +1,86 @@
+/* The destinations: every world as a row that opens to its stations and ships.
+   The shell and the rows are the navigation panel's own (ship.css). */
+/* Rows arrive while the courses are worked out. Left to hold its place, the list would run from the world just opened. */
+.ds .sd-sites {flex:1 1 auto;min-height:0;overflow-anchor:none;scrollbar-color:#345062 transparent}
+.ds[data-deep] :is(.sd-columns,.ds-world > .sd-site) {grid-template-columns:minmax(0,1fr) 84px 56px 22px}
+.ds-world > .sd-site {position:relative}
+.ds-world[data-open] > .sd-site {border-bottom-left-radius:0;border-bottom-right-radius:0}
+.sd .ds .sd-site small {display:block;line-height:1.35}
+.ds .sd-site small em {font-style:normal;color:#8fb3cc}
+.ds .sd-site small em:not([data-first])::before {content:" · "}
+.ds-world[data-here] {border-bottom:1px solid #a8cdf022;padding-bottom:4px;margin-bottom:4px}
+.ds-world[data-here] > .sd-site > span {color:#8fa9c4}
+.ds-turn {display:grid;place-items:center;color:#8fb3cc;text-decoration:none}
+.sd-site[aria-pressed=true] .ds-turn {color:var(--cyan)}
+
+.ds-stops {
+  display:grid;gap:2px;margin:0 0 8px;padding:6px;border:1px solid #64dfff2e;border-top:0;
+  border-radius:0 0 10px 10px;background:#06111e8f;
+}
+.ds-kind {
+  display:flex;justify-content:space-between;margin:6px 8px 2px;font:500 10px/1.4 var(--font-mono);
+  letter-spacing:.085em;text-transform:uppercase;color:#8fa9c4;
+}
+.ds-kind span {color:#6f879f}
+.ds-stop {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-radius:8px}
+.ds-stop[data-picked] {background:#103449;box-shadow:inset 0 0 0 1px #64dfff7a}
+.sd .ds-row {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:42px;padding:4px 8px;
+  border-radius:8px;text-align:left;color:#e3eff8;
+}
+.sd .ds-row:disabled {opacity:.6}
+.ds-row span {display:grid;gap:3px;min-width:0}
+.ds-row b {font:550 13px/1.15 var(--font-sans);color:#ebf4ff}
+.ds-stop[data-picked] .ds-row b {color:var(--cyan)}
+.sd .ds-row small {margin:0;font:10.5px/1.25 var(--font-sans);letter-spacing:0;text-transform:none;color:#a0b7ce}
+.ds-stop[data-hostile] .ds-row small {color:#ff9d8f}
+.ds-row code {
+  display:grid;justify-items:end;gap:2px;font:500 11px/1.2 var(--font-mono);color:#b9d3e6;white-space:nowrap;
+}
+.sd .ds-row code small {font:10px/1.2 var(--font-mono);color:#8fa9c4}
+.sd .ds-look {display:grid;place-items:center;width:38px;height:38px;border-radius:8px;color:#8fc9e4}
+.ds-about {grid-column:1/-1;display:grid;gap:5px;padding:0 10px 10px 42px;font:450 12px/1.45 var(--font-sans);color:#c5d8e8}
+.ds-about p {margin:0}
+.ds-about p + p {color:#8ee4ff}
+.ds-about .entry-link {justify-self:start}
+
+/* What the course in hand is, and the word to fly it. */
+.ds-pick {display:grid;gap:10px;padding:12px 16px 14px;border-top:1px solid #64dfff3d;background:#0b2131b8}
+.ds-pick > div:first-child {min-width:0}
+.sd .ds-pick small {display:block;margin:0 0 3px;font:550 9.5px/1.3 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:#93adc4}
+.ds-pick b {display:block;font:600 17px/1.2 var(--font-sans);letter-spacing:-.02em;color:#f2f9ff}
+.ds-pick p {margin:4px 0 0;font:450 12px/1.4 var(--font-sans);color:#c5d8e8}
+.ds-pick .ds-via {color:#8ee4ff}
+.ds-pick .ds-error {color:#ffb3a6}
+.ds-does {display:flex;gap:8px}
+.sd .ds-does button {min-height:42px;border-radius:9px;font-size:13.5px}
+.sd .ds-does .sd-primary {flex:1}
+
+/* On the Admiral deck the list is docked where the boards are, with their head. */
+.sd[data-hud] .ds .sd-settings {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:9px 16px}
+.sd[data-hud] .ds .sd-settings > :is(label,div) {gap:9px;font-size:12px}
+.sd[data-hud] .ds .sd-settings select {min-width:72px;padding-block:5px}
+@media (min-width:951px) and (min-height:601px) {
+  .sd[data-hud] .sd-nav.ds[data-open] {
+    left:var(--edge-x);top:calc(var(--am-top) + 8px);bottom:var(--shelf);width:var(--board-width);max-height:none;z-index:3;
+    border:var(--rim);border-radius:16px;box-shadow:var(--shade);animation:am-board-in .22s ease-out;
+  }
+  .sd[data-hud][data-list]:not([data-focus]) .sd-window {--chart-left:calc(var(--board-width) + var(--edge-x))}
+  .sd[data-hud][data-list] > :is(.am-pick,.sd-radii,.am-board) {display:none}
+}
+@media (prefers-reduced-motion:reduce) {.sd[data-hud] .sd-nav.ds[data-open] {animation:none}}
+@media (pointer:coarse) {
+  .sd .ds-row {min-height:46px}
+  .sd .ds-look {width:44px;height:44px}
+}
+@media (max-width:950px),(max-height:600px) {
+  .ds[data-deep] :is(.sd-columns,.ds-world > .sd-site) {grid-template-columns:minmax(0,1fr) 72px 48px 20px}
+  .ds-pick {padding:10px 14px 12px;gap:8px}
+  .ds .sd-sites {min-height:150px}
+  .ds-pick .ds-via {font-size:11.5px}
+}
+/* Upright on a phone the list stops under the header, and under the story's line where there is one. */
+@media (max-width:950px) and (min-height:601px) and (orientation:portrait) {
+  .sd[data-hud] .sd-nav.ds[data-open] {max-height:calc(100% - var(--shelf) - var(--am-top) - 4px)}
+  .sd[data-hud]:has(> .sb-hud) .sd-nav.ds[data-open] {max-height:calc(100% - var(--shelf) - var(--am-top) - 58px)}
+}

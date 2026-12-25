@@ -185,6 +185,10 @@
 .vc-aim[aria-pressed=true] svg {color:var(--amber);}
 .vc-aim > span {white-space:nowrap;}
 .vc-order:disabled svg {color:inherit;}
+.sd .vc-force {margin-bottom:4px;background:#2a24478c;color:#f0ecff;box-shadow:inset 0 0 0 1px #b9a8ff38;}
+.sd .vc-force:hover {background:#3a3262;}
+.vc-force em {color:#cfc4ff;}
+.vc-force svg {color:#cfc4ff;}
 /* A hull's tactical picture: who is near her, or who can reach her. */
 .vc-picture {margin:0 0 6px;padding-top:6px;border-top:1px solid #20384d;}
 .sd .vc-picture small {display:block;padding:2px 9px 4px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#8fa6be;}

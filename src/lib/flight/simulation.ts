@@ -253,7 +253,10 @@ export class FlightSimulation {
     this.state = this.stateAt(elapsed, this.gravity);
     if (!this.course) {
       if (last?.course.intercept) {
-        const velocity = this.gravity.velocity(3 * this.gravity.layout.indexOf(last.course.target), elapsed);
+        const index = this.gravity.layout.indexOf(last.course.target);
+        const velocity = this.gravity.velocity(3 * index, elapsed);
+        // A flight opened from a save has not flown there, and would take Earth for it.
+        this.reference = this.gravity.layout.nodes[index].body;
         this.attitude.align(subtract(this.state.velocity, velocity));
         return;
       }

@@ -206,4 +206,6 @@ export type DeckStatus = ReturnType<OrbitalPorts['snapshot']> & {
   escortDeltaV?: number;
   escortHost?: string;
   patrols?: import('./fleet-intercepts').Patrol[];
+  // The ships of a story that sail under Aurora's orders.
+  force?: import('./task-force').TaskForce;
 };

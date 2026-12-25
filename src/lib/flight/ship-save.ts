@@ -153,7 +153,9 @@ const schema = v.pipe(
     ),
     course: v.nullable(transfer),
     passage: v.optional(passage),
-    draft: v.nullable(v.object(settings)),
+    draft: v.nullable(v.object({ ...settings, call: v.optional(name) })),
+    // The ship or station she goes on to once she has docked. Lost, she only docks.
+    onward: v.optional(v.fallback(v.nullable(v.object({ world: site, to: name, name })), null)),
   }),
   v.check(
     (s) =>
@@ -234,7 +236,14 @@ function packPassage(legs: Course[]) {
 
 export function saveShip(
   ship: FlightSimulation,
-  settings: { target: string; drive: number; longCoast: boolean; planning?: boolean },
+  settings: {
+    target: string;
+    drive: number;
+    longCoast: boolean;
+    planning?: boolean;
+    call?: string;
+    onward?: { world: string; to: string; name: string };
+  },
   atMs: number,
   cinematic = false,
   mining?: Mining,
@@ -246,13 +255,19 @@ export function saveShip(
   battles?: unknown,
   story?: Story | null,
 ) {
-  const { target, drive, longCoast } = settings;
+  const { target, drive, longCoast, call, onward } = settings;
   const { elapsed, rate, paused } = ship.clock;
   const legs = ship.route.map((leg) => leg.course);
   const passage = legs[0]?.passage ? packPassage(legs) : undefined;
   // The helm keeps its last destination through a passage. The world she
   // circles is none.
-  const draft = { target: passage && target === passage.world ? (target === 'earth' ? 'moon' : 'earth') : target, drive, longCoast };
+  const home = passage && target === passage.world;
+  const draft = {
+    target: home ? (target === 'earth' ? 'moon' : 'earth') : target,
+    drive,
+    longCoast,
+    call: home ? undefined : call,
+  };
   return JSON.stringify({
     version: 1,
     battles,
@@ -290,6 +305,7 @@ export function saveShip(
     course: passage ? null : ship.course && pack(ship.course),
     passage,
     draft: ship.course && !passage ? null : draft,
+    onward,
   });
 }
 

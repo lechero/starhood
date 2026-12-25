@@ -2,13 +2,9 @@
    the notices under it, and a card for each chapter's orders. */
 .sb,.sb-hud,.sb-brief {--ink:#c4b5ff}
 .sb[data-raid],.sb-track[data-raid] {--ink:#ff8674}
+.sb-track[data-signal] {--ink:#ffd277}
 .sb[data-complete],.sb-track[data-complete],.sb-brief[data-complete] {--ink:#7dffcf}
 
-/* Four boards share the switch now. */
-.bs-tabs {grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
-.sd[data-hud] .bs-tabs button {padding-inline:8px}
-
-.sb .tb-head h2 {font-size:24px;text-transform:none;letter-spacing:-.02em}
 .sb-body {display:grid;align-content:start;gap:14px;padding:12px 14px 16px}
 .sb-part {display:grid;gap:8px}
 .sb-part h3 {
@@ -46,9 +42,12 @@
 .sd[data-hud] .sb-do:hover:not(:disabled) {background:color-mix(in srgb,var(--ink) 32%,#0c1c2c)}
 .sd[data-hud] .sb-do:disabled {opacity:.45;cursor:not-allowed}
 .sd[data-hud] .sb-begin {min-height:46px;font-size:13.5px}
-.sb-row {display:flex;flex-wrap:wrap;gap:8px}
-.sb-row:empty {display:none}
-.sb-row > .sb-do {flex:1 1 auto}
+
+/* The pages of the board: the orders, the ships and their work. */
+.sb-pages i {
+  min-width:16px;padding:0 4px;border-radius:8px;background:#c4b5ff;color:#0b1220;
+  font:650 10px/16px var(--font-mono);font-style:normal;text-align:center;
+}
 
 /* The orders of the chapter. */
 .sb-goals {display:grid;gap:2px;list-style:none;margin:0;padding:0}
@@ -111,6 +110,18 @@
 .sb-raid em {font:450 11.5px/1.4 var(--font-sans);font-style:normal;color:#ffb3a6}
 .sd[data-hud] .sb-raid .sb-do {margin-top:2px;background:#8f2c22;border-color:#ff9d8f;min-height:44px;font-size:13.5px}
 .sd[data-hud] .sb-raid .sb-do:hover:not(:disabled) {background:#b0382b}
+
+/* How they are to be met. */
+.sb-plan {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sd[data-hud] .sb-plan button {
+  display:grid;gap:3px;align-content:start;padding:8px 10px;border-radius:9px;border:1px solid #ff867440;background:#2a1013;text-align:left;
+}
+.sd[data-hud] .sb-plan button:hover:not(:disabled) {background:#43191a}
+.sd[data-hud] .sb-plan button[aria-pressed=true] {border-color:#ffb3a6;background:#5a201c}
+.sd[data-hud] .sb-plan button:disabled {cursor:not-allowed}
+.sb-plan button:disabled b {opacity:.5}
+.sb-raid .sb-plan b {font:600 12.5px/1.2 var(--font-sans);letter-spacing:0}
+.sb .sb-raid .sb-plan small {font:450 11px/1.35 var(--font-sans);letter-spacing:0;text-transform:none;color:#f3cfc8}
 
 /* What the search found, and the reckoning. */
 .sb-found {
@@ -207,8 +218,10 @@
 .sd[data-hud] .sb-track-go:disabled {opacity:.45;cursor:not-allowed}
 .sb-track[data-raid] {background:#2c1010e6;animation:sb-alarm 1.6s ease-in-out infinite}
 .sb-track[data-raid] b {color:#ffe1db}
-.sb-track[data-raid] .tb-lamp {animation:tb-pulse 1.1s ease-in-out infinite}
+.sb-track:is([data-raid],[data-signal]) .tb-lamp {animation:tb-pulse 1.1s ease-in-out infinite}
 @keyframes sb-alarm {50% {box-shadow:0 8px 24px #0006,0 0 0 4px #ff867433}}
+.sb-track[data-signal] {background:#2b2208e6;border-color:#ffd27780}
+.sb-track[data-signal] b {color:#fff0cf}
 .sb-invite {border-color:#a7d6ff36}
 .sb-invite b {color:#d9d0ff}
 
@@ -267,6 +280,9 @@
   /* Here the orbit chart's tools drop under the header. */
   .sd[data-hud][data-navigation] > .sb-hud {top:calc(var(--am-top) + 70px)}
   .sb-reckon {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:950px) and (min-height:601px) and (orientation:portrait) {
+  .sd[data-hud][data-navigation] > .sb-hud {top:calc(var(--am-top) + 94px)}
 }
 /* A small window lying down gives its left side to a board or the course sheet.
    The orders take the middle of the rest. */
@@ -426,7 +442,7 @@
     & .sb-track span:not(.tb-lamp) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     & .vc[data-open] :is(.vc-sheet,.vc-board,.vc-stations,.vc-aiming),
     &:is([data-sheet=view],[data-submenu]) > .sd-zoom,
-    & > :is(.am-board,.am-ops,.sd-console[data-expanded]) {
+    & > :is(.am-board,.sd-console[data-expanded]) {
       left:calc(var(--edge-x) + 52px);right:var(--edge-x);width:auto;margin:0;translate:none;
     }
   }

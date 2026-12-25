@@ -262,6 +262,8 @@ export function ThreatBoard(props: {
   battle?: { join?: string; title: string; on: boolean; hold?: string; run: () => void };
   // The switch between the boards.
   lead?: JSX.Element;
+  // The risk where she is and on her course.
+  track?: JSX.Element;
   // The bounty on each world's raiders, and how to open its contract.
   contracts?: { cards: HuntCard[]; open: (world: string) => void };
   close: () => void;
@@ -282,14 +284,14 @@ export function ThreatBoard(props: {
   return (
     <section
       class="am-board tb"
-      aria-label="Threat board"
+      aria-label="Threats"
       data-condition={props.board.condition}
       style={{ '--ink': condition().ink }}
     >
       {props.lead}
       <header class="tb-head">
         <div>
-          <small>Threat board</small>
+          <small>Threats</small>
           <h2>
             <i class="tb-lamp" /> {condition().word}
           </h2>
@@ -308,7 +310,7 @@ export function ThreatBoard(props: {
             <dd>{props.board.armed}</dd>
           </div>
         </dl>
-        <button class="tb-close" aria-label="Close threat board" onClick={() => props.close()}>
+        <button class="tb-close" aria-label="Close Threats" onClick={() => props.close()}>
           <Glyph name="close" />
         </button>
       </header>
@@ -451,6 +453,7 @@ export function ThreatBoard(props: {
             </For>
           </ol>
         </Show>
+        {props.track}
       </div>
       <footer class="tb-foot">
         <Show when={props.watch}>
@@ -517,7 +520,7 @@ export function ThreatChip(props: { board: ThreatPicture; open: boolean; toggle:
     >
       <i class="tb-lamp" />
       <span>
-        <small>Threat board</small>
+        <small>Threats</small>
         <b>{condition().word}</b>
       </span>
       <Show when={nearest()}>

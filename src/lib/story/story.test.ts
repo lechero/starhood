@@ -7,6 +7,7 @@ import {
   FIRST_RAID,
   HOUR,
   LOADING,
+  PATROL_WARNS,
   PLUNDER,
   RAID_WINDOW,
   RETAINER_EVERY,
@@ -14,6 +15,7 @@ import {
   claimIds,
   droneSeconds,
   zoneIds,
+  type ForceId,
   type ZoneId,
 } from './script';
 import {
@@ -89,11 +91,23 @@ function atCeres() {
   const t = table();
   t.set({ world: 'moon' });
   t.order({ kind: 'load' });
-  t.order({ kind: 'muster' });
+  muster(t);
   t.wait(LOADING);
   t.set({ world: 'ceres', gathering: true });
   for (const claim of claimIds) t.order({ kind: 'supply', claim });
   return t;
+}
+function muster(t: ReturnType<typeof table>, ships: ForceId[] = ['shackleton', 'tranquility', 'takaran-picket']) {
+  for (const ship of ships) t.order({ kind: 'signal', ship });
+}
+// One operation from the board, answered the steady way.
+function operate(t: ReturnType<typeof table>, ships: ForceId[] = ['shackleton']) {
+  const [{ n }] = t.story.postings;
+  t.order({ kind: 'send', posting: n, ships });
+  const op = () => t.story.operations.find((o) => o.n === n);
+  t.wait(op()!.hail - t.facts.now);
+  t.order({ kind: 'answer', to: n, answer: 'steady' });
+  t.wait(op()!.due - t.facts.now);
 }
 function win(t: ReturnType<typeof table>) {
   t.order({ kind: 'engage' });
@@ -104,6 +118,7 @@ function searching() {
   const t = atCeres();
   t.wait(FIRST_RAID);
   win(t);
+  operate(t);
   t.set({
     landed: 700,
     built: { missiles: 1, frames: 1, scout: 1, pickets: 1, drones: 2 },
@@ -117,7 +132,7 @@ describe('the story', () => {
   it('begins at the muster with nothing done', () => {
     const t = table();
     expect(t.story.chapter).toBe('muster');
-    expect(t.view().objectives.map((o) => o.done)).toEqual([false, false, false]);
+    expect(t.view().objectives.map((o) => o.done)).toEqual([false, false, false, false]);
     expect(t.view().chapter.briefed).toBe(false);
     t.order({ kind: 'brief' });
     expect(t.view().chapter.briefed).toBe(true);
@@ -126,7 +141,7 @@ describe('the story', () => {
   it('refuses the yard and the squadron anywhere but the Moon', () => {
     const t = table();
     expect(issue(t.story, t.facts, { kind: 'load' })).toBe('Aurora must lie at the Moon');
-    expect(t.order({ kind: 'muster' })).toBe(false);
+    expect(t.order({ kind: 'signal', ship: 'shackleton' })).toBe(false);
     t.set({ world: 'moon', berthed: false });
     expect(t.order({ kind: 'load' })).toBe(false);
   });
@@ -145,14 +160,16 @@ describe('the story', () => {
     expect(t.order({ kind: 'load' })).toBe(false);
   });
 
-  it('opens the Ceres chapter once the stores are aboard and both ships have joined', () => {
+  it('opens the Ceres chapter once the stores are aboard and three ships are on station', () => {
     const t = table();
     t.set({ world: 'moon' });
     t.order({ kind: 'load' });
     t.wait(LOADING);
     expect(t.story.chapter).toBe('muster');
-    t.order({ kind: 'muster' });
-    expect(t.story.force).toEqual(['shackleton', 'tranquility']);
+    muster(t);
+    expect(t.story.done).toContain('muster');
+    expect(t.story.done).not.toContain('form');
+    t.wait(LOADING);
     expect(t.story.chapter).toBe('claims');
     expect(t.story.briefed).toBe(false);
   });
@@ -161,7 +178,7 @@ describe('the story', () => {
     const t = table();
     t.set({ world: 'moon' });
     t.order({ kind: 'load' });
-    t.order({ kind: 'muster' });
+    muster(t);
     t.wait(LOADING);
     expect(t.order({ kind: 'supply', claim: 'ahuna' })).toBe(false);
     t.set({ world: 'ceres' });
@@ -209,6 +226,8 @@ describe('the story', () => {
     expect(t.story.raids).toEqual({ met: 1, won: 1, lost: 0 });
     expect(t.effects).toContainEqual(expect.objectContaining({ kind: 'credits', amount: BOUNTY }));
     expect(t.story.claims.ahuna.condition).toBe(100);
+    expect(t.story.chapter).toBe('claims');
+    operate(t);
     expect(t.story.chapter).toBe('arsenal');
     expect(t.story.nextRaid).toBeGreaterThan(t.facts.now);
   });
@@ -238,11 +257,17 @@ describe('the story', () => {
 
   it('lets a guard ship and picket flights blunt a raid nobody meets', () => {
     const t = atCeres();
-    t.order({ kind: 'guard', ship: 'shackleton' });
+    t.order({ kind: 'duty', ship: 'shackleton', duty: { kind: 'guard', claim: 'ahuna' } });
     t.set({ pickets: 1 });
     t.wait(FIRST_RAID);
     t.wait(RAID_WINDOW);
-    expect(t.story.claims.ahuna.condition).toBe(100 - (PLUNDER - 20 - 10));
+    expect(t.story.claims.ahuna.condition).toBe(100 - 5);
+    // The same ship does nothing for a claim she is not at.
+    const elsewhere = atCeres();
+    elsewhere.order({ kind: 'duty', ship: 'shackleton', duty: { kind: 'guard', claim: 'occator' } });
+    elsewhere.wait(FIRST_RAID);
+    elsewhere.wait(RAID_WINDOW);
+    expect(elsewhere.story.claims.ahuna.condition).toBe(100 - PLUNDER);
   });
 
   it('mends a claim an hour at a time once the raiders are gone', () => {
@@ -258,12 +283,13 @@ describe('the story', () => {
     const t = table({ landed: 5000, built: { missiles: 9, scout: 2 } });
     t.set({ world: 'moon' });
     t.order({ kind: 'load' });
-    t.order({ kind: 'muster' });
+    muster(t);
     t.wait(LOADING);
     t.set({ world: 'ceres', gathering: true });
     for (const claim of claimIds) t.order({ kind: 'supply', claim });
     t.wait(FIRST_RAID);
     win(t);
+    operate(t);
     expect(t.story.chapter).toBe('arsenal');
     expect(t.view().objectives.every((o) => !o.done)).toBe(true);
     t.set({ landed: 5300 });
@@ -279,6 +305,7 @@ describe('the story', () => {
     const capped = atCeres();
     capped.wait(FIRST_RAID);
     win(capped);
+    operate(capped);
     capped.set({ capped: { weapons: true, refit: true, craft: true } });
     expect(capped.story.done).toEqual(expect.arrayContaining(['weapons', 'refit', 'craft']));
   });
@@ -290,7 +317,7 @@ describe('the story', () => {
     expect(t.view().raid?.names).toEqual(['Hollow Crown', 'Jung gunboat']);
     expect(battleOf(t.story, t.facts)).toMatchObject({
       hostiles: [{ hull: 'wayfarer' }, { hull: 'jung-gunboat' }],
-      allies: [{ name: 'Shackleton' }, { name: 'Tranquility' }],
+      allies: [{ name: 'Shackleton' }, { name: 'Tranquility' }, { name: 'Takaran picket' }],
       pickets: 1,
     });
     win(t);
@@ -346,33 +373,38 @@ describe('the story', () => {
     expect(hiding({ seed: 2451545 })).toBe(hiding({ seed: 2451545.4 }));
   });
 
-  it('keeps the ship on guard out of a fight away from Ceres', () => {
+  it('keeps a detached ship out of a fight away from Ceres', () => {
     const t = atCeres();
-    t.order({ kind: 'guard', ship: 'tranquility' });
-    expect(battleOf(t.story, t.facts)?.allies).toHaveLength(2);
-    expect(battleOf(t.story, { ...t.facts, world: 'jupiter' })?.allies).toEqual([
-      expect.objectContaining({ name: 'Shackleton' }),
+    t.order({ kind: 'duty', ship: 'tranquility', duty: { kind: 'patrol' } });
+    t.wait(HOUR);
+    expect(battleOf(t.story, t.facts)?.allies).toHaveLength(3);
+    expect(battleOf(t.story, { ...t.facts, world: 'jupiter' })?.allies.map((ship) => ship.name)).toEqual([
+      'Shackleton',
+      'Takaran picket',
     ]);
-    expect(t.order({ kind: 'guard', ship: 'tranquility' })).toBe(false);
-    expect(t.order({ kind: 'guard' })).toBe(true);
+    expect(t.order({ kind: 'duty', ship: 'tranquility', duty: { kind: 'patrol' } })).toBe(false);
+    expect(t.order({ kind: 'duty', ship: 'tranquility', duty: { kind: 'form' } })).toBe(true);
   });
 
   it('hands the tracker the order an objective is carried out with, and why it must wait', () => {
     const t = table();
     const goal = (id: string) => t.view().objectives.find((o) => o.id === id)!;
+    // Anywhere else the way to the Moon comes first.
+    expect(goal('stores')).toMatchObject({ go: 'moon', act: undefined });
+    t.set({ world: 'moon', berthed: false });
     expect(goal('stores').act).toEqual({
       order: { kind: 'load' },
       word: 'Load stores',
       hold: 'Aurora must lie at the Moon',
     });
-    t.set({ world: 'moon' });
+    t.set({ berthed: true });
     expect(goal('stores').act?.hold).toBeUndefined();
-    expect(goal('muster').act).toEqual({ order: { kind: 'muster' }, word: 'Signal the squadron', hold: undefined });
+    expect(goal('muster')).toMatchObject({ go: 'fleet', progress: { have: 0, need: 3 } });
     t.order({ kind: 'load' });
     expect(goal('stores').act).toMatchObject({ word: 'Loading · 2 h', hold: 'The yard is loading' });
     // Off her berth she is still at the Moon, and the yard still cannot reach her.
     t.set({ berthed: false });
-    expect(goal('muster').act?.hold).toBe('Aurora must lie at the Moon');
+    expect(issue(t.story, t.facts, { kind: 'signal', ship: 'clavius' })).toBe('Aurora must lie at the Moon');
   });
 
   it('names each fight, so a battle knows which raid it is', () => {
@@ -398,10 +430,10 @@ describe('the story', () => {
       'Nobody met them. Rust Heron plundered Ahuna Mons: condition down ' + PLUNDER + '.',
     );
     const covered = atCeres();
-    covered.order({ kind: 'guard', ship: 'shackleton' });
+    covered.order({ kind: 'duty', ship: 'shackleton', duty: { kind: 'patrol' } });
     covered.set({ pickets: 1 });
     covered.wait(FIRST_RAID);
-    covered.wait(RAID_WINDOW);
+    covered.wait(RAID_WINDOW + PATROL_WARNS);
     expect(covered.story.log[0].text).toMatch(
       /condition down \d+\. Shackleton and the pickets kept the worst of it away\.$/,
     );
@@ -424,6 +456,7 @@ describe('the story', () => {
 
   it('returns the same story when nothing has moved', () => {
     const t = atCeres();
+    t.wait(0);
     const before = t.story;
     expect(step(before, t.facts).story).toBe(before);
   });
@@ -433,7 +466,26 @@ describe('the story', () => {
       const copy = JSON.parse(JSON.stringify(story));
       expect(v.parse(storySchema, copy)).toEqual(story);
     }
-    const bad = { ...atCeres().story, guard: 'shackleton', force: [] };
-    expect(v.safeParse(storySchema, bad).success).toBe(false);
+    const story = atCeres().story;
+    const [first, ...rest] = story.ships;
+    // Two ships in one place, and a ship away on work nobody has.
+    const doubled = { ...story, ships: [first, { ...rest[0], station: first.station }] };
+    expect(v.safeParse(storySchema, doubled).success).toBe(false);
+    const lost = { ...story, ships: [{ ...first, duty: { kind: 'away', op: 7 } }] };
+    expect(v.safeParse(storySchema, lost).success).toBe(false);
   });
+});
+
+it('leads to the world an order is carried out at before the work there', () => {
+  const claims: Story = { ...begin(facts({ world: 'mars' })), chapter: 'claims', done: ['ceres'] };
+  const goal = (world?: string) =>
+    picture(claims, facts({ world })).objectives.find((objective) => objective.id === 'gather');
+  expect(goal('mars')?.go).toBe('ceres');
+  expect(goal()?.go).toBe('ceres');
+  expect(goal('ceres')?.go).toBe('resources');
+  const muster = begin(facts({ world: 'earth' }));
+  const load = (world: string) =>
+    picture(muster, facts({ world })).objectives.find((objective) => objective.id === 'stores');
+  expect(load('earth')).toMatchObject({ go: 'moon', act: undefined });
+  expect(load('moon')?.act?.word).toBe('Load stores');
 });

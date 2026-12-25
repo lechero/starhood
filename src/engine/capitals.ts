@@ -5,13 +5,19 @@ import type { Vec3 } from '../lib/astro/kepler';
 import type { DeckStatus } from './ship-ports';
 import { orderedPosition } from './vessel-orders';
 import { capitals, fleetFor } from './capital-table';
+import { forceAt, forceFix, taskShip } from './task-force';
 
 export * from './capital-table';
 
 // The picker, the chart and Sol's fleet count share one census. Vigil
-// can leave her home orbit permanently after an Admiral manoeuvre.
-export function orbitalFleet(id: string, s: Pick<DeckStatus, 'escortFix' | 'escortHost' | 'patrols'>) {
-  const ships = fleetFor(id).filter((ship) => ship.unit || !s.patrols?.some((p) => p.ship.hull === ship.hull));
+// can leave her home orbit permanently after an Admiral manoeuvre, and the
+// ships of a story's task force go wherever they are sent.
+type Census = Pick<DeckStatus, 'escortFix' | 'escortHost' | 'patrols' | 'force'>;
+export function orbitalFleet(id: string, s: Census) {
+  const ships = fleetFor(id).filter((ship) =>
+    ship.unit ? !taskShip(s.force, ship) : !s.patrols?.some((p) => p.ship.hull === ship.hull),
+  );
+  if (s.force) ships.push(...forceAt(s.force, id));
   for (const patrol of s.patrols ?? []) {
     if (patrol.station && patrol.order.world === id) ships.push({ ...patrol.ship, id });
   }
@@ -27,7 +33,7 @@ export function orbitalFleet(id: string, s: Pick<DeckStatus, 'escortFix' | 'esco
 // A ship with orders flies the track in the order book instead. Every Earth
 // view reads this one function, so all of them show the same transfer.
 export function fleetPositions(
-  s: Pick<DeckStatus, 'state' | 'escortFix' | 'escortHost' | 'patrols'> & { jd?: number },
+  s: Census & Pick<DeckStatus, 'state'> & { jd?: number },
   ring: ReturnType<DeckStatus['orbitFor']>,
 ) {
   const elapsed = s.state.elapsed;
@@ -35,6 +41,8 @@ export function fleetPositions(
   return orbitalFleet(ring.host.id, s).map((ship) => {
     const station = !ship.unit && s.patrols?.find((p) => p.ship.hull === ship.hull)?.station;
     if (station) return { ship, ...station, live: true, orbit: undefined };
+    const sailing = forceFix(s.force, ship, ring, elapsed);
+    if (sailing) return { ship, ...sailing };
     if (ship.hull === 'vigil' && s.escortFix) {
       const offset = subtract(s.escortFix.position, ring.position);
       const velocity = subtract(s.escortFix.velocity, ring.velocity);

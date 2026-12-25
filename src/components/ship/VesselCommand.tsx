@@ -227,6 +227,8 @@ export function VesselCommand(props: {
   // Told how many signals nobody has read, and whether the log holds anything
   // unread at all: a track won or lost is logged without being counted.
   onSignals?: (unread: number, any: boolean) => void;
+  // The ships that sail with her in the story, and the way to their page.
+  force?: { note: string; open: () => void };
 }) {
   const book = openFleetBook();
   const roster = rosterFor(fleetHost);
@@ -1570,6 +1572,20 @@ export function VesselCommand(props: {
               <button aria-label="Close fleet" onClick={close}><Glyph name="close" /></button>
             </Show>
           </div>
+          <Show when={props.force}>
+            {(force) => (
+              <button
+                class="vc-order vc-force"
+                title="Her formation, and who guards what"
+                onClick={() => force().open()}
+              >
+                <Glyph name="fleet" size={16} />
+                <span>Task force</span>
+                <em>{force().note}</em>
+                <Glyph name="right" size={14} />
+              </button>
+            )}
+          </Show>
           <For each={command}>
             {(vessel) => (
               <button

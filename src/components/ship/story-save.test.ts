@@ -60,7 +60,11 @@ it('plays the muster on a real flight and keeps it through a save', () => {
   expect(session.snapshot(true).story?.objectives[0].done).toBe(true);
   const metal = session.industry.stores.metal;
   expect(session.storyOrder({ kind: 'load' })).toBe(true);
-  expect(session.storyOrder({ kind: 'muster' })).toBe(true);
+  for (const ship of ['shackleton', 'tranquility', 'clavius'] as const)
+    expect(session.storyOrder({ kind: 'signal', ship })).toBe(true);
+  // Three is all she may take.
+  expect(session.storyOrder({ kind: 'signal', ship: 'takaran-picket' })).toBe(false);
+  expect(session.storyOrder({ kind: 'formation', formation: 'wedge' })).toBe(true);
   session.ship.clock.elapsed += LOADING;
   const told = session.snapshot(true);
   expect(told.storyMoved).toBe(true);
@@ -74,7 +78,10 @@ it('plays the muster on a real flight and keeps it through a save', () => {
   expect(read().story.chapter).toBe('claims');
   const again = store().open(() => {}, 5000);
   expect(again.story).toEqual(session.story);
-  expect(again.snapshot(true).story?.force.every((ship) => ship.joined)).toBe(true);
+  const fleet = again.snapshot(true).story!.fleet;
+  expect(fleet.formation).toBe('wedge');
+  expect(fleet.formed).toBe(true);
+  expect(fleet.ships.filter((ship) => ship.state === 'joined')).toHaveLength(3);
 });
 
 it('counts her as at a world while she manoeuvres round it off her berth, as in a fight', () => {
@@ -155,4 +162,31 @@ it('pays a retainer into the account and the ledger, and turns ore away from ful
   session.ship.clock.rate = 86400;
   apply([{ kind: 'slow' }]);
   expect(session.ship.clock.rate).toBe(60);
+});
+
+it('runs the clock on as it was once the signal that slowed it is answered', () => {
+  const { store } = setup();
+  const session = store().open(() => {}, 1000);
+  session.beginStory();
+  const { clock } = session.ship;
+  const now = clock.elapsed;
+  const hour = 3600;
+  const op = { n: 1, kind: 'burst' as const, claim: 'ahuna' as const, ships: ['tranquility' as const] };
+  const operations = [{ ...op, began: now, hail: now, until: now + 3 * hour, due: now + 16 * hour }];
+  const away = { id: 'tranquility' as const, hull: 100, mended: now, station: 'van' as const };
+  const ships = [{ ...away, duty: { kind: 'away' as const, op: 1 } }];
+  const slow = (rate: number) => {
+    session.story = { ...session.story!, operations, ships };
+    clock.rate = rate;
+    (session as unknown as { apply(effects: unknown[]): void }).apply([{ kind: 'slow' }]);
+  };
+  slow(3600);
+  expect(clock.rate).toBe(60);
+  expect(session.storyOrder({ kind: 'answer', to: 1, answer: 'steady' })).toBe(true);
+  expect(clock.rate).toBe(3600);
+  // A clock somebody has set since is left alone.
+  slow(3600);
+  clock.rate = 10;
+  expect(session.storyOrder({ kind: 'answer', to: 1, answer: 'steady' })).toBe(true);
+  expect(clock.rate).toBe(10);
 });

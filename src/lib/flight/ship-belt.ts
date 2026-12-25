@@ -22,6 +22,15 @@ export const mines = [
 ] as const;
 export type Mine = (typeof mines)[number];
 export const beltSite = (id: string) => mines.find((site) => site.id === id);
+/** The numbered berth a chart key names at a world, if a transfer there can end
+ * at it. A belt world is only ever approached at its mining port, and a named
+ * station or a ship keeps an orbit of its own. */
+export function berthAt(world: string, key: string | undefined) {
+  const [kind, id, slot] = (key ?? '').split('/');
+  if (kind !== 'station' || id !== world || !/^[0-7]$/.test(slot ?? '')) return;
+  const fixed = beltSite(world)?.slot;
+  return fixed === undefined || fixed === Number(slot) ? Number(slot) : undefined;
+}
 export const shipSite = (body: Body) => launchable(body) || !!beltSite(body.id);
 
 // Replay older planet-to-planet orders with their original gravity model.

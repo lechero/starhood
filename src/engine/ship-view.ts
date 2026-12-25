@@ -120,6 +120,7 @@ import {
 import { flightLegs, routeExtent } from './ship-tracks';
 import { beaconBand, beaconBlockAt, beaconEdge, type Block } from './ship-beacon';
 import { hullInSight, stationInSight } from './ship-company';
+import { formationInSight } from './task-force';
 import { fleetCallout, fleetCompass, fleetMarkers } from './admiral-fleet';
 import { capitalMarkers, DETAIL_BUDGET } from './capital-markers';
 import { harbour } from './harbour';
@@ -128,6 +129,7 @@ import { harbourCraft } from './harbour-craft';
 import { fleetKey, unitOf } from './capitals';
 import type { FleetObserver } from './fleet-observer';
 import { makeCapital } from './capital-model';
+import type { Capital } from './capital-table';
 import { drawLocal, localFrame, localHost, orbitScale } from './ship-local';
 import { chartFlight, chartRuler, lensRange, lensAt, morphCharts, morphCourse, near, routeBlend } from './chart-glide';
 import { mixScale } from './map-scale';
@@ -733,6 +735,10 @@ export function shipView(
   let observed: ReturnType<typeof makeCapital> | undefined;
   // The ship Aurora has closed with, at her true size and range.
   let beside: ReturnType<typeof makeCapital> | undefined;
+  // The ships of her task force that keep station on her, and where each is in
+  // metres on her own axes. A new formation is taken up at a walk.
+  const consorts = new Map<string, { ship: Capital; model: ReturnType<typeof makeCapital>; at: Vector3 }>();
+  const REFORM_SECONDS = 2.4;
   let sightFar = 100;
   scene.add(station.mesh, fleet.root);
   scene.add(grid);
@@ -801,6 +807,13 @@ export function shipView(
         distance: range === 0 ? 'Docked' : range < 1 ? Math.round(range * 1000) + ' m' : range.toFixed(2) + ' km',
       });
     }
+    for (const { ship: hull, model, at } of consorts.values())
+      project(anchor.copy(model.root.position), {
+        id: admiral ? fleetKey(hull) : undefined,
+        name: hull.name,
+        station: false,
+        distance: (at.length() / 1000).toFixed(1) + ' km',
+      });
     const mark = (root: { name: string; position: Vector3; visible: boolean }, title = root.name) => {
       if (!root.visible) return;
       // Flight-deck poses are local to the hull, in Aurora model units.
@@ -859,7 +872,7 @@ export function shipView(
   // are CSS pixels relative to the centre, just like the tap targets.
   function measureOverlays(
     within: HTMLElement = scope,
-    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-ops, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
+    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
   ) {
     const box = within.getBoundingClientRect();
     const controls = frame.parentElement!.querySelectorAll(selector);
@@ -2267,6 +2280,7 @@ export function shipView(
       if (locked && !detail) {
         if (observer && observed) models.set(observed.root, fleetKey(observer.ship));
         if (beside && company) models.set(beside.root, fleetKey(company.ship));
+        for (const { ship: hull, model } of consorts.values()) models.set(model.root, fleetKey(hull));
         if (ship.visible) {
           if (!remote && (!battle || battle.game.flag.hp > 0)) models.set(hull, 'flagship');
           if (engagement && combat) {
@@ -2425,6 +2439,35 @@ export function shipView(
         const reach = (company.range * 1000 + company.ship.span) * perMetre;
         sightFar = Math.max(100, 1.5 * reach + camera.position.length());
       }
+      // Her formation, on her own axes: it turns as she turns.
+      const formed = alone && blend < 1 ? formationInSight(s.force, s.state.elapsed) : [];
+      for (const [unit, { model }] of consorts) {
+        if (formed.some((p) => unitOf(p.ship) === unit)) continue;
+        model.dispose();
+        consorts.delete(unit);
+      }
+      for (const { ship: hull, post } of formed) {
+        let consort = consorts.get(unitOf(hull));
+        if (!consort) {
+          consort = { ship: hull, model: makeCapital(hull, dot), at: new Vector3(...post) };
+          consorts.set(unitOf(hull), consort);
+          scene.add(consort.model.root);
+        }
+        const { model, at } = consort;
+        const perMetre = sceneUnitsPerMetre * (framing?.scale ?? 1);
+        to.fromArray(post);
+        if (at.distanceTo(to) > 1) {
+          at.lerp(to, reduced.matches ? 1 : 1 - Math.exp(-dt / REFORM_SECONDS));
+          wake();
+        }
+        model.dress(layers.fits?.[hull.hull]);
+        model.root.quaternion.copy(ship.quaternion);
+        model.root.position.copy(at).multiplyScalar(perMetre).applyQuaternion(ship.quaternion).add(ship.position);
+        model.root.scale.setScalar(model.metresPerModelUnit * perMetre * (1 - blend));
+        if (model.update('Hull', dt, reduced.matches)) wake();
+        const reach = (at.length() + hull.span) * perMetre;
+        sightFar = Math.max(sightFar, 1.5 * reach + camera.position.length());
+      }
       // Project the bearing, including targets behind us. Keep the off-screen
       // pointer inside the unobstructed part of the window as the camera turns.
       const target = s.bodies.find(({ body }) => body.id === s.target)!;
@@ -2505,6 +2548,7 @@ export function shipView(
               nearby,
               observer && unitOf(observer.ship),
               company ? unitOf(company.ship) : undefined,
+              consorts.size > 0,
             )
           : [];
       const reserved: Block[] = [];
@@ -3017,6 +3061,7 @@ export function shipView(
       fleet.dispose();
       observed?.dispose();
       beside?.dispose();
+      for (const { model } of consorts.values()) model.dispose();
       jets.dispose();
       history.dispose();
       combat?.dispose();
