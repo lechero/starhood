@@ -101,6 +101,18 @@ export interface FlagArmor {
   // where on the hull it landed, in metres from her centre.
   strike(hit: FlagStrike): { hull: number; note: string; point?: Vec3 };
 }
+// Who is in a fight besides the flagship and her escort, when somebody other
+// than the exercise says: the capitals she meets in place of the two
+// raiders, ships of her own task force, and picket fighters already on
+// station, two to a flight.
+export interface BattleScenario {
+  // Which fight this is, kept with the battle through a save.
+  tag?: string;
+  hostiles?: readonly { name: string; hull: string; hp: number }[];
+  allies?: readonly { name: string; hull: string; hp: number }[];
+  pickets?: number;
+  message?: string;
+}
 export const isRound = (unit: Pick<Unit, 'kind'>) => unit.kind === 'Missile' || unit.kind === 'Torpedo';
 // Only living hulls can carry the spectator camera. The flagship is first
 // in the roster. After a loss fall back to it, then to the first survivor.
@@ -147,6 +159,28 @@ export function fly(unit: Unit, desired: Vec3, limitG: number) {
   unit.age += battleStep;
 }
 
+// The exercise's two raiders, and where a raider, a ship of the task force
+// and a picket fighter open: its place and velocity from the flagship's
+// frame, and how long a capital waits before her first round.
+const exerciseRaiders = [
+  { name: 'Rook', hull: 'wayfarer', hp: 80 },
+  { name: 'Talon', hull: 'vigil', hp: 70 },
+];
+const raiderSlots: [Vec3, Vec3, number][] = [
+  [[5850, 1480, 420], [-76, -34, 0], 7],
+  [[7360, -2370, -520], [-105, 21, 5], 12],
+  [[8900, 260, 880], [-92, -6, -7], 17],
+];
+const allySlots: [Vec3, Vec3, number][] = [
+  [[-8900, -2700, 320], [70, 12, 0], 11],
+  [[-9700, 1950, -360], [66, -14, 4], 15],
+];
+const picketSlots: Vec3[] = [
+  [-5200, 2500, 260],
+  [-5450, 2760, 200],
+  [-5300, -3100, -180],
+  [-5560, -3350, -240],
+];
 // The exercise issues one salvo of missiles and six torpedoes. Only
 // forward tubes bear on the raiders at the start of this encounter.
 const forwardTubes = lanes.Torpedoes.filter((lane) => lane.burn.velocity[0] > 0);
@@ -186,6 +220,10 @@ export class VesselBattle {
   }
   result = '';
   outcome?: InterceptOutcome;
+  // Read once, as the fight is joined.
+  scenario?: BattleScenario;
+  // The tag of the scenario this fight was joined with.
+  cast = '';
   // Vipers that fly with each raider against a carrier deck: a flight of
   // four between them. A Starhood choice. Four a raider downed a whole
   // squadron as it left the tubes a pair at a time.
@@ -292,12 +330,37 @@ export class VesselBattle {
     const vigil = this.mustered
       ? this.units.find((u) => u.friendly && u.model === 'vigil')
       : this.create('Vigil', 'vigil', 'Ship', true, add(offset, [-4750, 1420, 430]), [65, -28, -8], 64);
-    const rook = this.create('Rook', 'wayfarer', 'Ship', false, add(offset, [5850, 1480, 420]), [-76, -34, 0], 80);
-    const talon = this.create('Talon', 'vigil', 'Ship', false, add(offset, [7360, -2370, -520]), [-105, 21, 5], 70);
+    const cast = this.scenario;
+    this.cast = cast?.tag ?? '';
+    // A hull the charts know is drawn as itself. Anything else is a frigate.
+    const hullOf = (hull: string) => capitals.find((ship) => ship.hull === hull) ?? 'vigil';
+    const foes = (cast?.hostiles?.length ? cast.hostiles : exerciseRaiders)
+      .slice(0, raiderSlots.length)
+      .map((ship, i) => {
+        const [from, velocity, wait] = raiderSlots[i];
+        const unit = this.create(
+          ship.name,
+          hullOf(ship.hull),
+          'Ship',
+          false,
+          add(offset, from),
+          [...velocity],
+          ship.hp,
+        );
+        unit.nextFire = this.time + wait;
+        return unit;
+      });
+    const rook = foes[0];
     this.lock = rook.id;
     if (vigil) vigil.nextFire = this.time + 9;
-    rook.nextFire = this.time + 7;
-    talon.nextFire = this.time + 12;
+    (cast?.allies ?? []).slice(0, allySlots.length).forEach((ship, i) => {
+      const [from, velocity, wait] = allySlots[i];
+      const unit = this.create(ship.name, hullOf(ship.hull), 'Ship', true, add(offset, from), [...velocity], ship.hp);
+      unit.nextFire = this.time + wait;
+    });
+    picketSlots.slice(0, 2 * Math.max(0, cast?.pickets ?? 0)).forEach((from, i) => {
+      this.create('Picket ' + (i + 1), this.wing, 'Fighter', true, add(offset, from), [230, i % 2 ? -30 : 30, 0], 24);
+    });
     if (!this.deck) this.fighter(true, 1, [-6570, 170, 155], [240, 60, 8]);
     if (!this.deck) this.fighter(true, 2, [-7350, -1050, 90], [215, -40, 30]);
     // A carrier that flies squadrons meets raiders with a pair of Vipers
@@ -333,7 +396,7 @@ export class VesselBattle {
     this.launch(rook, this.flag, 'Missiles');
     if (vigil && !this.commands?.tasks.has(vigil.id) && (!this.orbit || rangeTo(vigil, rook) < 16000))
       this.launch(vigil, rook, 'Torpedoes');
-    this.message = 'Defend Aurora · Disable both raiders';
+    this.message = cast?.message || 'Defend Aurora · Disable both raiders';
   }
 
   // Only dynamics and instrument history travel with the save. Recreate
@@ -356,6 +419,7 @@ export class VesselBattle {
       ready,
       effects,
       mustered,
+      cast,
     } = this;
     const commands = this.commands!;
     const primary = !this.orbit && this.field?.primary;
@@ -379,6 +443,7 @@ export class VesselBattle {
       ready,
       effects,
       mustered,
+      cast,
       units: this.units.map((unit) => ({ ...unit, deck: undefined })),
       tracks: this.tracks.checkpoint(),
       selected: [...commands.selected],
@@ -472,6 +537,8 @@ export class VesselBattle {
     this.lost = s.lost;
     this.effects = s.effects;
     this.mustered = s.mustered;
+    // A battle saved before fights were cast carries no tag.
+    this.cast = typeof s.cast === 'string' ? s.cast.slice(0, 40) : '';
     this.tracks.restore(s.tracks);
     this.commands.select(s.selected);
     this.commands.formation = s.formation;

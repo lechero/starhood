@@ -196,6 +196,20 @@ export const recipes = {
     hours: 24,
     text: 'Another hauler to work a second deposit.',
   },
+  pickets: {
+    name: 'Picket flight',
+    group: 'Craft',
+    cost: { metal: 160, basalt: 40, hydrate: 40 },
+    hours: 12,
+    text: 'Fighters to stand over the claims. They blunt a raid nobody meets, and two fly with her in a fight there.',
+  },
+  drones: {
+    name: 'Recon drone',
+    group: 'Craft',
+    cost: { metal: 70, ice: 30, hydrate: 20 },
+    hours: 8,
+    text: 'Searches one stretch of the outer system as it passes, and does not come back.',
+  },
   fabricator: {
     name: 'Fabricator bay',
     group: 'Craft',
@@ -259,6 +273,8 @@ const BUNKERS = 2000,
   LIFT = 400,
   LIFT_TIER = 200,
   MAX_BAYS = 4,
+  MAX_PICKETS = 3,
+  MAX_DRONES = 6,
   MAX_QUEUE = 8,
   MAX_SORTIES = 6;
 
@@ -329,6 +345,12 @@ const state = v.object({
   queue: v.pipe(v.array(recipe), v.maxLength(MAX_QUEUE)),
   tiers: v.object({ bunkers: tier, frames: tier, drives: tier, tooling: tier, sensors: tier, racks: tier }),
   magazine: v.object({ missiles: count(magazineSize.missiles), torpedoes: count(magazineSize.torpedoes) }),
+  // Flights saved before the story had none of these: fighters to stand over
+  // a claim, drones on the rack, and counts of all she has built and landed.
+  pickets: v.optional(count(MAX_PICKETS), 0),
+  drones: v.optional(count(MAX_DRONES), 0),
+  built: v.optional(v.record(recipe, count(1_000_000)), {}),
+  landed: v.optional(count(1_000_000_000), 0),
   log: v.pipe(v.array(v.object({ at: seconds, text: v.pipe(v.string(), v.maxLength(120)) })), v.maxLength(16)),
 });
 export const industrySchema = v.pipe(
@@ -360,6 +382,10 @@ export const openIndustry = (at = 0): Industry => ({
   queue: [],
   tiers: { bunkers: 0, frames: 0, drives: 0, tooling: 0, sensors: 0, racks: 0 },
   magazine: { missiles: 96, torpedoes: 48 },
+  pickets: 0,
+  drones: 0,
+  built: {},
+  landed: 0,
   log: [],
 });
 
@@ -424,6 +450,10 @@ export function orderIssue(s: Industry, id: RecipeId): string | undefined {
     if (s.magazine[id] + batch[id] * waiting >= magazineSize[id]) return 'Magazines full';
   } else if (id === 'scout' || id === 'harvester') {
     if (s.craft[id] + waiting >= craftSpecs[id].limit) return 'No berth for another';
+  } else if (id === 'pickets') {
+    if (s.pickets + waiting >= MAX_PICKETS) return 'No room for another flight';
+  } else if (id === 'drones') {
+    if (s.drones + waiting >= MAX_DRONES) return 'Drone rack full';
   } else if (id === 'fabricator') {
     if (s.bays.length + waiting >= MAX_BAYS) return 'No room for another bay';
   } else if (nextTier(s, id) > maxTier) return 'Fully fitted';
@@ -615,6 +645,13 @@ export function expend(s: Industry, round: Round): Industry {
   return { ...s, magazine: { ...s.magazine, [round]: s.magazine[round] - 1 } };
 }
 
+/** A recon drone leaves the rack and does not come back. */
+export function expendDrone(s: Industry): Industry {
+  return s.drones ? { ...s, drones: s.drones - 1 } : s;
+}
+/** The most of a material the bunkers will take alongside what is already bound for them. */
+export const fits = (s: Industry, amount: number) => Math.max(0, Math.min(amount, room(s)));
+
 // ── The clock ───────────────────────────────────────────────────────────
 // The time a refit takes depends on the tier it builds, which the bays
 // already working on the same refit decide. Work it out as a bay takes it.
@@ -634,6 +671,10 @@ function assign(s: Industry): Industry {
 }
 
 function finish(s: Industry, id: RecipeId, at: number): Industry {
+  const next = deliver(s, id, at);
+  return next === s ? s : { ...next, built: { ...next.built, [id]: (next.built[id] ?? 0) + 1 } };
+}
+function deliver(s: Industry, id: RecipeId, at: number): Industry {
   const done = (text: string) => note(s, at, text);
   if (id === 'missiles' || id === 'torpedoes') {
     const magazine = { ...s.magazine, [id]: Math.min(magazineSize[id], s.magazine[id] + batch[id]) };
@@ -642,6 +683,14 @@ function finish(s: Industry, id: RecipeId, at: number): Industry {
   if (id === 'scout' || id === 'harvester') {
     const craft = { ...s.craft, [id]: Math.min(craftSpecs[id].limit, s.craft[id] + 1) };
     return { ...s, craft, log: done(craftSpecs[id].name + ' ' + craft[id] + ' rolled out') };
+  }
+  if (id === 'pickets') {
+    const pickets = Math.min(MAX_PICKETS, s.pickets + 1);
+    return { ...s, pickets, log: done('Picket flight ' + pickets + ' ready') };
+  }
+  if (id === 'drones') {
+    const drones = Math.min(MAX_DRONES, s.drones + 1);
+    return { ...s, drones, log: done('Recon drone on the rack · ' + drones + ' aboard') };
   }
   if (id === 'fabricator') {
     if (s.bays.length >= MAX_BAYS) return s;
@@ -691,6 +740,7 @@ function landLocal(s: Industry, index: number, home: number): Industry {
     ...s,
     local: { ...s.local, runs },
     stores: { ...s.stores, [site.material]: s.stores[site.material] + x.kg! },
+    landed: s.landed + x.kg!,
     log: note(s, home, x.kg + ' kg ' + material + ' aboard from ' + site.name),
   };
   if (!x.repeat) return landed;
@@ -771,6 +821,7 @@ function recover(s: Industry, fields: Field[], elapsed: number): Industry {
       ...state,
       sorties,
       stores: { ...state.stores, [material]: state.stores[material] + x.kg! },
+      landed: state.landed + x.kg!,
       log: note(state, home, x.kg + ' kg ' + materials[material].name.toLowerCase() + ' aboard from ' + field.name),
     };
     // A standing order sends her straight back out, on the same run.

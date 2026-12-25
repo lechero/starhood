@@ -9,12 +9,19 @@ import { beltSite } from '../lib/flight/ship-belt';
 import { isSource, isTransfer, claimFor, away, podKg, type Source, type TradeRoute } from '../lib/flight/ship-freight';
 import {
   cancel,
+  craftSpecs,
   expend,
+  expendDrone,
+  fits,
   gather,
   holdOre,
   launch,
+  magazineSize,
+  maxTier,
   openIndustry,
   order,
+  refits,
+  shift,
   setGatherRepeat,
   setRepeat,
   settle,
@@ -71,6 +78,21 @@ import { assignedDock, canReserve, dockingOptions } from './docking';
 import type { Berth, DockAssignments } from '../lib/flight/ship-docking';
 import { distribute, initialGrid, type Grid } from '../lib/flight/aurora/grid';
 import { Navigation } from './guidance';
+import { AU_KM } from '../lib/astro/constants';
+import { ALARM_RATE, zones, type ZoneId } from '../lib/story/script';
+import {
+  act,
+  battleOf,
+  begin,
+  issue,
+  picture,
+  step,
+  type Story,
+  type StoryAction,
+  type StoryChart,
+  type StoryEffect,
+  type StoryFacts,
+} from '../lib/story/story';
 
 export type ShipStatus = ReturnType<Navigation['snapshot']>;
 
@@ -114,6 +136,10 @@ export class ShipSession {
   industry: Industry;
   systems: Grid;
   docks: DockAssignments;
+  // The story she is in, if any. It rides with the flight and its save.
+  story: Story | null;
+  // A battle is being fought. The deck says so, and no story deadline falls in one.
+  fighting = false;
   readonly nav: Navigation;
   private readonly ports: OrbitalPorts;
 
@@ -132,6 +158,7 @@ export class ShipSession {
     this.checkArrival();
     this.syncMarkets(nowMs);
     this.systems = typeof start === 'number' || !start.systems ? initialGrid() : structuredClone(start.systems);
+    this.story = typeof start === 'number' || !start.story ? null : structuredClone(start.story);
     this.ports = new OrbitalPorts(this.ship.epoch);
     const draft = typeof start === 'number' ? null : start.draft;
     this.cinematic = typeof start !== 'number' && !!start.cinematic;
@@ -611,6 +638,128 @@ export class ShipSession {
     return true;
   }
 
+  // ── The story ─────────────────────────────────────────────────────────
+  private zoneFix?: { at: number; ranges: Record<ZoneId, number>; chart: StoryChart };
+  // How far each search zone lies from her, and where it all is round the
+  // Sun. A zone keeps step with a planet, so it is found from where that
+  // planet is now.
+  private zonePlot() {
+    const { ship } = this;
+    const at = Math.floor(ship.clock.elapsed / 600);
+    if (this.zoneFix?.at === at) return this.zoneFix;
+    const gravity = (this.lookahead ??= new Propagator(livingSol, ship.epoch));
+    gravity.seek(ship.clock.elapsed);
+    const from = ship.state.position;
+    const fixOf = ([x, y]: Vec3) => ({ au: Math.hypot(x, y) / AU_KM, bearing: Math.atan2(y, x) });
+    const world = (id: string) => gravity.position(3 * gravity.layout.indexOf(id));
+    const ranges = {} as Record<ZoneId, number>;
+    const placed = {} as StoryChart['zones'];
+    for (const zone of zones) {
+      const bearing = fixOf(world(zone.anchor)).bearing + (zone.lead * Math.PI) / 180;
+      const r = zone.au * AU_KM;
+      ranges[zone.id] = Math.hypot(r * Math.cos(bearing) - from[0], r * Math.sin(bearing) - from[1], from[2]);
+      placed[zone.id] = { au: zone.au, bearing };
+    }
+    const worlds = (['earth', 'ceres', 'jupiter', 'saturn'] as const).map((id) => ({
+      id,
+      name: id[0].toUpperCase() + id.slice(1),
+      ...fixOf(world(id)),
+    }));
+    this.zoneFix = { at, ranges, chart: { aurora: fixOf(from), worlds, zones: placed } };
+    return this.zoneFix;
+  }
+
+  /** What the story reads of the flight. */
+  storyFacts(): StoryFacts {
+    const { industry, mining, ship } = this;
+    const rig = beltSite('ceres');
+    const dug = rig ? survey(mining, rig, ship.clock.elapsed).total : 0;
+    return {
+      epoch: ship.epoch,
+      now: ship.clock.elapsed,
+      // In a fight she leaves her berth and manoeuvres round the same world.
+      world: this.huntGround,
+      berthed: !!this.berth,
+      gathering:
+        (mining.ceres?.started ?? null) !== null || industry.local.runs.some((run) => run.site.startsWith('ceres/')),
+      landed: Math.round(industry.landed + dug),
+      built: industry.built,
+      capped: {
+        weapons:
+          industry.magazine.missiles >= magazineSize.missiles && industry.magazine.torpedoes >= magazineSize.torpedoes,
+        refit: refits.every((id) => industry.tiers[id] >= maxTier),
+        craft: industry.craft.scout >= craftSpecs.scout.limit && industry.craft.harvester >= craftSpecs.harvester.limit,
+      },
+      pickets: industry.pickets,
+      drones: industry.drones,
+      ranges: this.zonePlot().ranges,
+      chart: this.zonePlot().chart,
+      fighting: this.fighting,
+    };
+  }
+
+  private apply(effects: StoryEffect[]) {
+    for (const effect of effects) {
+      if (effect.kind === 'credits') {
+        const exchange = { ...this.fleet.exchange, rewards: this.fleet.exchange.rewards + effect.amount };
+        this.fleet = {
+          ...this.fleet,
+          exchange: recordEntry(exchange, { kind: 'Retainer', text: effect.text, change: effect.amount }),
+        };
+      } else if (effect.kind === 'stock') {
+        // What the bunkers have no room for stays on the quay.
+        this.industry = shift(this.industry, effect.material, fits(this.industry, effect.kg));
+      } else if (effect.kind === 'drone') this.industry = expendDrone(this.industry);
+      // A warning that arrives at a week a second would be over before it was read.
+      else if (this.ship.clock.rate > ALARM_RATE) this.ship.clock.rate = ALARM_RATE;
+    }
+  }
+
+  /** Bring the story up to the voyage clock. True when it moved. */
+  private settleStory() {
+    if (!this.story || this.nav.forecasting) return false;
+    const { story, effects } = step(this.story, this.storyFacts());
+    if (story === this.story && !effects.length) return false;
+    this.story = story;
+    this.apply(effects);
+    return true;
+  }
+
+  beginStory() {
+    if (this.story) return false;
+    this.settleIndustry();
+    this.story = begin(this.storyFacts());
+    return true;
+  }
+
+  /** Leave the story. The flight, the fleet's books and the bunkers stay as they are. */
+  abandonStory() {
+    if (!this.story) return false;
+    this.story = null;
+    return true;
+  }
+
+  /** Why an order would be refused now. */
+  storyIssue(action: StoryAction) {
+    return this.story ? issue(this.story, this.storyFacts(), action) : 'No story is being told';
+  }
+
+  storyOrder(action: StoryAction) {
+    if (!this.story) return false;
+    this.settleIndustry();
+    this.settleStory();
+    const { story, effects } = act(this.story, this.storyFacts(), action);
+    if (story === this.story) return false;
+    this.story = story;
+    this.apply(effects);
+    return true;
+  }
+
+  /** Who fights beside her here, and whom a raid brings. */
+  get storyBattle() {
+    return this.story ? battleOf(this.story, this.storyFacts()) : undefined;
+  }
+
   private awayHulls = '';
   snapshot(admiral = false) {
     const book = openFleetBook();
@@ -625,6 +774,8 @@ export class ShipSession {
     this.settleHunts();
     const balance = account(this.fleet, this.mining).balance;
     this.settleIndustry();
+    // The story is told on the Admiral deck. Elsewhere it waits for her.
+    const moved = admiral && this.settleStory();
     const escortFix = admiral && !this.nav.forecasting ? this.ship.escort?.state : undefined;
     const host = escortFix && this.ship.gravity.orbitalHost(escortFix.position, this.ship.references);
     const status = {
@@ -648,6 +799,9 @@ export class ShipSession {
       passage: this.passage(),
       effectiveRate: this.effectiveRate,
       previewRate: this.previewRate,
+      story: this.story ? picture(this.story, this.storyFacts()) : undefined,
+      // The story changed in this reading, so the deck should save it.
+      storyMoved: moved,
     };
     return { ...status, patrols: patrolPicture(status, intercepts) };
   }

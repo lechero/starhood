@@ -12,6 +12,7 @@ import {
   isRound,
   rangeTo,
   wreckLife,
+  type BattleScenario,
   type FlagArmor,
   type Order,
   type Unit,
@@ -186,6 +187,9 @@ export function createBattleControls(
     spend: (round: 'Missiles' | 'Torpedoes') => void;
   },
   damage?: BattleDamage,
+  // Who a fight joined now brings besides the exercise's own: a raid's named
+  // ships, and the ships that sail with her.
+  cast?: () => BattleScenario | undefined,
 ) {
   let game: VesselBattle | undefined;
   // Tell the battle what her circuits allow and how much hull she has left.
@@ -322,8 +326,10 @@ export function createBattleControls(
   function join(combat: boolean, escort?: string) {
     if (!game || (game.deck && !game.operating && (!game.result || !combat))) start(true);
     if (game?.deck) {
-      if (combat) game.engage();
-      else game.assemble();
+      if (combat) {
+        if (!game.fighting && !game.result) game.scenario = cast?.();
+        game.engage();
+      } else game.assemble();
       const tracked = game.units.find((u) => u.deck && u.name === escort);
       if (tracked) {
         selected = tracked.id;
@@ -501,6 +507,7 @@ export function createBattleControls(
     if (game?.deck?.active.length && !globalThis.confirm('Restart the exercise and reset all deployed craft?')) return;
     damage?.refit?.();
     start();
+    if (game) game.scenario = cast?.();
     game?.engage();
     publish();
     frame(!!game?.commands);
@@ -621,6 +628,16 @@ export function createBattleControls(
     select,
     formation,
     issue,
+    // Clear away a fight that is decided, so the next one joined is new.
+    // False while one is still being fought, or her craft are still out.
+    fresh() {
+      if (!game) return true;
+      if (game.intercept || (game.fighting && !game.result)) return false;
+      if (!game.result) return true;
+      if (game.deck?.active.length) return false;
+      start(true);
+      return true;
+    },
     show: (escort?: string) => join(true, escort),
     command: (escort?: string) => join(false, escort),
     standDown() {

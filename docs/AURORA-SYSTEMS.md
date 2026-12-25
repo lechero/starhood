@@ -132,6 +132,8 @@ The system is cut into four zones by distance from the Sun. The inner worlds are
 
 Cutters and raiders are part of the working traffic. They show on the charts and in the view. They do not yet stop, chase or attack anyone, and the battle is the same two raiders wherever it is fought.
 
+`/admiral` can tell a story over all of this, with a task force of her own and raids on the Ceres claims. See [Story mode](STORY-MODE.md).
+
 ## Where to edit
 
 - [Measured hull, fixtures and evidence tiers](../src/engine/aurora/canon.ts) and the [deviation test](../src/engine/aurora/canon.test.ts)

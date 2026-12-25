@@ -75,6 +75,7 @@ export class ShipStore {
         session.docks,
         session.industry,
         reset ? undefined : this.checkpointBattles ? this.checkpointBattles() : this.battles,
+        session.story,
       );
       storage.setItem(key, raw);
       this.last = raw;
