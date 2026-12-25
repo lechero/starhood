@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { frameFor } from '../../engine/fitting/fleet-frames';
 import { newSpeciesShip } from '../../engine/new-species/hulls';
 import { addedStrength, battleOf, firepower } from './battle';
-import { clearIssue, compare, groupsOf, offers, onMounts, putOn } from './bench';
+import { clearIssue, compare, figuresOf, groupsOf, offers, onMounts, putOn } from './bench';
 import { partById } from './components';
 import { faults, frameOf } from './hardpoints';
 
@@ -94,6 +94,21 @@ describe('what the fitting screen shows', () => {
     expect(compare(vigil, armed, armed).every((l) => !l.change)).toBe(true);
     expect(onMounts(armed, ['deck'])).toBe('Chain gun');
     expect(onMounts(armed, ['deck', 'keel'])).toBe('1 × Chain gun, 1 × empty');
+  });
+
+  it('says how long a ship with a skin stays unseen, in words', () => {
+    const lines = (loadout: typeof vigil.standard) => compare(vigil, vigil.standard, loadout);
+    expect(lines(vigil.standard).some((l) => l.id === 'seen' || l.id === 'cold')).toBe(false);
+    const hidden = lines(putOn(vigil.standard, ['belly'], 'skin-m'));
+    expect(hidden.find((l) => l.id === 'seen')).toMatchObject({ better: true, after: expect.stringMatching(/ km$/) });
+    expect(hidden.find((l) => l.id === 'cold')!.after).toMatch(/ s$|as long as she likes/);
+  });
+
+  it('gives every new part a figure of its own', () => {
+    for (const id of ['skin-l', 'heat-bank-m', 'capacitor-m', 'reactive-l', 'scrambler', 'burner-xs', 'medicare'])
+      expect(figuresOf(partById(id)!)[0], id).toMatch(/[a-z]/);
+    expect(figuresOf(partById('shield-twin-l')!)[0]).toBe('shield 300 in 2 layers');
+    expect(figuresOf(partById('plating')!)).toEqual(['stops 20% of a hit']);
   });
 
   it('does not clear a mount the ship depends on', () => {

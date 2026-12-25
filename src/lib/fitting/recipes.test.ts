@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { materialIds, partOf, partRecipeId, recipeIds, recipes } from '../flight/ship-industry';
 import { components, loose, partById } from './components';
-import { firstPlans, fittingHours, makeIssue, partRecipes, planPrice, priceOf, resaleOf, scrapOf } from './recipes';
+import {
+  firstPlans,
+  fittingHours,
+  forSale,
+  makeIssue,
+  partRecipes,
+  planPrice,
+  priceOf,
+  resaleOf,
+  scrapOf,
+} from './recipes';
 
 const cost = (id: string) => partRecipes[id].cost;
 const part = (id: string) => partById(id)!;
@@ -53,6 +63,25 @@ describe('recipes for parts', () => {
   it('starts a captain with plans she can use, and a chain gun within a day', () => {
     for (const id of firstPlans) expect(part(id).bound).toBeFalsy();
     expect(partRecipes['chain-gun'].hours).toBeLessThan(24);
+  });
+
+  it('lets a captain come by each part of The Black Ship in one way', () => {
+    const black = components.filter((c) => c.universe === 'black-ship');
+    const way = (p: (typeof black)[number]) =>
+      p.bound ? 'never' : p.from === 'wreck' ? 'wreck' : p.from === 'drawing' ? 'drawing' : 'shop';
+    const ids = (kind: string) => black.filter((p) => way(p) === kind).map((p) => p.id);
+    expect(ids('never')).toEqual(['core-antimatter-xl']);
+    expect(ids('wreck')).toEqual(['shell-l', 'shell-xl']);
+    expect(ids('drawing')).toEqual(
+      expect.arrayContaining(['skin-l', 'pulse-beam', 'shield-twin-l', 'core-plasma-l', 'captains-chair']),
+    );
+    expect(ids('shop')).toEqual(
+      expect.arrayContaining(['hawk-pod', 'laser-m', 'heat-bank-m', 'reactive-s', 'medicare']),
+    );
+    for (const p of black) expect(forSale(p.id), p.id).toBe(way(p) === 'shop');
+    // Shell grows and is never made, whatever the yard.
+    expect(makeIssue(part('shell-l'), 3, 'navy')).toMatch(/wreck/);
+    expect(makeIssue(part('skin-m'), 3, 'navy')).toBe('');
   });
 
   it('works on several mounts at once', () => {

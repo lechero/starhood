@@ -1,7 +1,8 @@
 import type { Vec3 } from '../astro/kepler';
 import { partReach, partSpeed } from '../flight/ranges';
-import { partById, type Ammo } from './components';
-import type { Frame, Loadout } from './hardpoints';
+import { partById, type Ammo, type Effect } from './components';
+import { totals, type Frame, type Loadout } from './hardpoints';
+import { COOLS_IN, HULL_ROOM, type HeatStore } from './heat';
 import type { Ship } from './locker';
 
 // From a loadout to the figures a fight is made of. Every place that settles
@@ -27,8 +28,17 @@ export type Gun = {
   cycle: number;
   slows: number;
   rest?: number;
+  /** Seconds it charges first. Everyone sees that, and a warned ship steps aside. */
+  charge?: number;
 };
-export type Launcher = { mount: string; tubes: number; holds: number; cycle: number; rounds: readonly Ammo[] };
+export type Launcher = {
+  mount: string;
+  part: string;
+  tubes: number;
+  holds: number;
+  cycle: number;
+  rounds: readonly Ammo[];
+};
 export type Battle = {
   guns: Gun[];
   launchers: Launcher[];
@@ -38,9 +48,19 @@ export type Battle = {
   stops: number;
   decoys: number;
   /** One field for the whole ship, spread thinner over a hull too large for it. */
-  shield: { strength: number; climb: number; reboot: number };
+  shield: {
+    strength: number;
+    climb: number;
+    reboot: number;
+    /** Fields one behind the other, where there is more than one. The strength is split over them. */
+    layers?: number;
+  };
   /** The share of a hit that armour takes. */
   cut: number;
+  /** Tiles that burst under a missile, the share they take of it, and how many are left. */
+  tiles?: { cut: number; count: number };
+  /** The share of her hull that grows back in a day by itself. */
+  heals?: number;
   /** Thrust, as a multiple of what she has as built. */
   pull: number;
   /** Sensor reach gained, and the share of her own signature that is left. */
@@ -48,7 +68,22 @@ export type Battle = {
   quiet: number;
   links: boolean;
   /** A ship's mind: a share better at aim, at defense and at repairs. */
-  mind: { aim: number; defense: number; repair: number };
+  mind: {
+    aim: number;
+    defense: number;
+    repair: number;
+    /** Seconds of battle after which the one who leads her has nothing left to give. */
+    strain?: number;
+  };
+  /** What she can keep inside. Only a ship with a stealth skin or a heat bank has it. */
+  heat?: HeatStore;
+  /** How much worse a ship without a mind of her own aims at her. */
+  hack?: number;
+  /** Kilometres within which no fleet link works. */
+  jam?: number;
+  /** Reach of one loud sweep that finds what lies cold and still. */
+  scan?: number;
+  probes?: number;
   /** Weight in a raid, on the scale of `strengthOf` in lib/world/raids.ts. */
   rating: number;
 };
@@ -71,7 +106,24 @@ const gainOf = (frame: Frame, loadout: Loadout) =>
     return effect?.kind === 'thrust' ? sum + effect.gain : sum;
   }, 1);
 
-export function battleOf({ frame, standard }: Pick<Ship, 'frame' | 'standard'>, loadout: Loadout): Battle {
+/** Who leads her in a fight: a mind of her own, or somebody in the captain's chair. */
+export type Leader = 'ai' | 'chair';
+type Mind = Extract<Effect, { kind: 'mind' }>;
+/** Two of them never add up. Aboard are both, and one leads: the chair, unless told otherwise. */
+function lead(minds: readonly Mind[], leader: Leader): Battle['mind'] {
+  const chair = minds.find((m) => m.strain),
+    ai = minds.filter((m) => !m.strain);
+  if (chair && (leader === 'chair' || !ai.length))
+    return { aim: chair.aim, defense: chair.defense, repair: chair.repair, strain: chair.strain };
+  const best = (key: 'aim' | 'defense' | 'repair') => ai.reduce((most, m) => Math.max(most, m[key]), 0);
+  return { aim: best('aim'), defense: best('defense'), repair: best('repair') };
+}
+
+export function battleOf(
+  { frame, standard }: Pick<Ship, 'frame' | 'standard'>,
+  loadout: Loadout,
+  leader: Leader = 'chair',
+): Battle {
   const b: Battle = {
     guns: [],
     launchers: [],
@@ -88,7 +140,11 @@ export function battleOf({ frame, standard }: Pick<Ship, 'frame' | 'standard'>, 
     rating: 0,
   };
   let covers = 0,
-    open = 1;
+    open = 1,
+    skin = 0,
+    store = 0,
+    capacitor = Infinity;
+  const minds: Mind[] = [];
   for (const point of frame.hardpoints) {
     const part = partById(loadout.fit[point.id] ?? '');
     if (!part) continue;
@@ -109,9 +165,17 @@ export function battleOf({ frame, standard }: Pick<Ship, 'frame' | 'standard'>, 
         cycle: e.cycle,
         slows: e.slows ?? 0,
         ...(e.rest ? { rest: e.rest } : {}),
+        ...(e.charge ? { charge: e.charge } : {}),
       });
     else if (e.kind === 'launcher') {
-      b.launchers.push({ mount: point.id, tubes: e.tubes, holds: e.holds, cycle: e.cycle, rounds: e.rounds });
+      b.launchers.push({
+        mount: point.id,
+        part: part.id,
+        tubes: e.tubes,
+        holds: e.holds,
+        cycle: e.cycle,
+        rounds: e.rounds,
+      });
       b.missiles += e.holds;
     } else if (e.kind === 'magazine') b.missiles += e.missiles;
     else if (e.kind === 'defense') b.stops += e.stops;
@@ -121,23 +185,41 @@ export function battleOf({ frame, standard }: Pick<Ship, 'frame' | 'standard'>, 
       b.shield.climb += e.climb;
       b.shield.reboot = Math.max(b.shield.reboot, e.reboot);
       covers += e.covers;
+      if (e.layers) b.shield.layers = Math.max(b.shield.layers ?? 1, e.layers);
     } else if (e.kind === 'emitter') b.shield.climb += e.climb;
-    else if (e.kind === 'armor') open *= 1 - e.cut;
+    else if (e.kind === 'armor') {
+      open *= 1 - e.cut;
+      if (e.tiles)
+        b.tiles = { cut: Math.max(b.tiles?.cut ?? 0, e.missiles ?? 0), count: (b.tiles?.count ?? 0) + e.tiles };
+      if (e.heals) b.heals = Math.max(b.heals ?? 0, e.heals);
+    } else if (e.kind === 'capacitor') capacitor = Math.min(capacitor, e.reboot);
+    else if (e.kind === 'cloak') skin += e.covers;
+    else if (e.kind === 'store') store += e.holds;
+    else if (e.kind === 'hack') b.hack = Math.max(b.hack ?? 0, e.aim);
+    else if (e.kind === 'jam') b.jam = Math.max(b.jam ?? 0, partReach[e.reach]);
+    else if (e.kind === 'scan') b.scan = Math.max(b.scan ?? 0, partReach[e.reach]);
+    else if (e.kind === 'probes') b.probes = (b.probes ?? 0) + e.count;
     else if (e.kind === 'sensor') b.sensors += e.gain;
     else if (e.kind === 'quiet') b.quiet *= 1 - e.cut;
     else if (e.kind === 'link') b.links = true;
-    else if (e.kind === 'mind')
-      b.mind = {
-        aim: Math.max(b.mind.aim, e.aim),
-        defense: Math.max(b.mind.defense, e.defense),
-        repair: Math.max(b.mind.repair, e.repair),
-      };
+    else if (e.kind === 'mind') minds.push(e);
   }
+  b.mind = lead(minds, leader);
   b.cut = Math.min(MOST_ARMOR, 1 - open);
   // Emitters without a generator hold nothing.
   if (!b.shield.strength) b.shield.climb = 0;
+  else b.shield.reboot = Math.min(b.shield.reboot, capacitor);
   b.shield.strength *= Math.min(1, covers / surface(frame.length));
   if (!b.launchers.length) b.missiles = 0;
+  if (skin || store) {
+    const sum = totals(frame, loadout, partById);
+    b.heat = {
+      room: HULL_ROOM * frame.length + store,
+      out: Math.max(0, sum.cooling - sum.steady) / COOLS_IN,
+      metres: frame.length,
+      cloak: Math.min(1, skin / frame.length),
+    };
+  }
   const bare = BARE * frame.mass;
   const lighter = (bare + massOf(frame, standard)) / (bare + massOf(frame, loadout));
   const push = gainOf(frame, loadout) / gainOf(frame, standard);

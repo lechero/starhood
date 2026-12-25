@@ -21,7 +21,7 @@ describe('the parts catalog', () => {
 
   it('says where the idea comes from, with chapter and time when it is stated', () => {
     for (const { basis, id } of components)
-      if (basis.level === 'ours') expect(basis.at, id).toBeUndefined();
+      if (basis.level === 'ours' || basis.level === 'wiki') expect(basis.at, id).toBeUndefined();
       else expect(basis.at, id).toMatch(/^ch \d+, \d+:\d\d(:\d\d)?(; ch \d+, \d+:\d\d(:\d\d)?)*$/);
   });
 
@@ -29,7 +29,11 @@ describe('the parts catalog', () => {
     for (const { effect, id } of components)
       if ('reach' in effect) {
         expect(partReach[effect.reach], id).toBeGreaterThan(0);
-        if (effect.kind === 'gun') expect(partSpeed[effect.reach], id).toBeGreaterThan(0);
+        // Light and particles arrive as they are fired, so a beam has no speed.
+        const beam = /^(laser|particle|pulse-beam)/.test(id);
+        if (effect.kind === 'gun')
+          if (beam) expect(partSpeed[effect.reach], id).toBeUndefined();
+          else expect(partSpeed[effect.reach], id).toBeGreaterThan(0);
       }
     // Aimed for: guns that are heavier reach farther, and none past a missile.
     const { autocannon, chainGun, laser, macMini, mac, macHeavy, macMega } = partReach;
@@ -67,8 +71,12 @@ describe('the parts catalog', () => {
 
   it('leaves the lance, the A1 and the guns of a Prime out of the shops', () => {
     expect(components.some((c) => /lance|supernova|prime|a1\b/i.test(c.id + c.name))).toBe(false);
-    expect(components.filter((c) => c.bound).map((c) => c.id)).toEqual(['mac-spinal', 'trap-rack']);
-    expect(loose.length).toBe(components.length - 2);
+    expect(components.filter((c) => c.bound).map((c) => c.id)).toEqual([
+      'mac-spinal',
+      'trap-rack',
+      'core-antimatter-xl',
+    ]);
+    expect(loose.length).toBe(components.length - 3);
   });
 
   it('offers at least two parts for every size on every kind of mount', () => {

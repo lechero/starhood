@@ -1,10 +1,11 @@
-import { bays } from './components/bays';
-import { electronics, upgrades, type Upgrade } from './components/electronics';
-import { fleetGuns, guns } from './components/guns';
-import { launchers } from './components/launchers';
-import { machinery } from './components/machinery';
+import { isOpen } from '../encyclopedia/page';
+import { bays, blackBays } from './components/bays';
+import { blackElectronics, electronics, upgrades, type Upgrade } from './components/electronics';
+import { blackGuns, fleetGuns, guns } from './components/guns';
+import { blackLaunchers, launchers } from './components/launchers';
+import { blackMachinery, machinery } from './components/machinery';
 import { macs } from './components/macs';
-import { protection } from './components/protection';
+import { blackProtection, protection } from './components/protection';
 import type { Component, Family } from './components/types';
 
 // The one table of parts. Each family keeps its own file, and adds rows
@@ -19,12 +20,20 @@ export const components: readonly Component[] = [
   ...machinery,
   ...electronics,
   ...bays,
+  // The parts of The Black Ship.
+  ...blackGuns,
+  ...blackLaunchers,
+  ...blackProtection,
+  ...blackMachinery,
+  ...blackElectronics,
+  ...blackBays,
 ];
 const byId = new Map(components.map((part) => [part.id, part]));
 export const partById = (id: string): Component | undefined => byId.get(id);
 export const family = (id: Family) => components.filter((part) => part.family === id);
-/** What a yard can make or sell: everything but the guns laid down with a ship. */
-export const loose = components.filter((part) => !part.bound);
+/** What a yard can make or sell: everything but the guns laid down with a ship,
+ * and the parts of a universe that is not open yet. */
+export const loose = components.filter((part) => !part.bound && isOpen(part.universe));
 
 /** Why software cannot be loaded, or ''. */
 export function upgradeIssue(upgrade: Upgrade, fitted: Iterable<string>): string {

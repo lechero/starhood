@@ -59,6 +59,18 @@ const effort: Record<string, number> = {
   emitter: 0.4,
   'cargo-frame': 0.4,
   'cargo-frame-l': 0.4,
+  'pd-kinetic': 0.6,
+  'coil-xs': 0.8,
+  'mine-clip': 0.4,
+  'captains-chair': 4,
+  'skin-m': 3,
+  'skin-l': 3,
+  'skin-xl': 3,
+  'pulse-beam': 2,
+  'pulse-beam-turret': 2,
+  'shield-twin-l': 1.6,
+  'shield-twin-xl': 1.6,
+  'hangar-field': 0.4,
 };
 /** What the career's four refits cost before they were parts. */
 const listed: Record<string, number> = {
@@ -89,7 +101,7 @@ export const partRecipes: Record<string, PartRecipe> = Object.fromEntries(loose.
 // wants ships held back from a jump in live play is still to be decided.
 const held = new Set(['disruptor', 'disruptor-buoy']);
 /** What yards deal in, finished or as drawings. */
-export const forSale = (id: string) => id in partRecipes && !held.has(id);
+export const forSale = (id: string) => id in partRecipes && !held.has(id) && !partById(id)!.from;
 
 /** Credits a yard asks for a finished part. */
 export function priceOf(id: string): number {
@@ -120,6 +132,7 @@ const yards: Record<'yard' | 'navy', string> = {
 };
 /** Why a part cannot be made here, or ''. M needs a bay with better tools. */
 export function makeIssue(part: Component, tooling: number, place: Place): string {
+  if (part.from === 'wreck') return 'Nobody knows how to make this. It comes out of a wreck.';
   if (part.size === 'M' && tooling < 2 && !atLeast(place, 'yard')) return 'Needs fabricator tooling of tier 2';
   if (part.size === 'L' && !atLeast(place, 'yard')) return yards.yard;
   if (part.size === 'XL' && place !== 'navy') return yards.navy;

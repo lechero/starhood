@@ -3,18 +3,38 @@ import type { Vec3 } from '../../lib/astro/kepler';
 import type { Component } from '../../lib/fitting/components';
 import type { Mount, Size } from '../../lib/fitting/hardpoints';
 import { HullBuilder } from '../aurora/mesh';
+import { laserGun, particleGun, pulseBeam } from './parts/beams';
 import { cargoFrame, droneBay, dropBlock, fighterBay, shipDock, shuttleBay, troopBay } from './parts/bays';
+import { coilGun, kineticDefense, massDriver } from './parts/coils';
 import { coolantLoop, radiator } from './parts/cooling';
 import { buoy, disruptor, ftlDrive, preciseDrive } from './parts/drives';
 import { baffles, decoys, flareBox, shipsMind, tacLink } from './parts/electronics';
 import { plasmaGun, pulseGun } from './parts/energy';
 import { autocannon, chainGun, laser, laserGrid } from './parts/guns';
+import { counterTubes, hawkPod, mineClip, probeRack } from './parts/hawks';
+import {
+  activeScanner,
+  antimatterCore,
+  burner,
+  capacitor,
+  captainsChair,
+  cyberSuite,
+  dampers,
+  fighterMind,
+  heatBank,
+  plasmaCore,
+  powerCell,
+  quietDrive,
+  scrambler,
+} from './parts/hearts';
 import { cells, magazine, mineRail, pylon, rack, torpedoTubes, trapRack } from './parts/launchers';
 import { mac, macPlan } from './parts/macs';
-import { emitter, plating, shieldGenerator } from './parts/protection';
+import { emitter, plating, shieldGenerator, twinShield } from './parts/protection';
 import { railGun } from './parts/rails';
 import { reactor } from './parts/reactors';
+import { brig, clamp, dropRack, droneYard, fabricator, garden, medicare, podRack, shipClamps } from './parts/rooms';
 import { seeker, sensorArray, sensorSuite } from './parts/sensors';
+import { hangarField, reactiveTiles, shellArmor, stealthSkin } from './parts/skins';
 import { thrusters } from './parts/thrusters';
 import { bore, block, dark, drum, joint, ringRadius, shell, tube, type Detail, type Pen } from './shapes';
 
@@ -34,6 +54,8 @@ const rails: Draw = (pen, part, fixed) => railGun(pen, part.length, part.size, f
 const plasmas: Draw = (pen, part, fixed) => plasmaGun(pen, part.length, part.size, fixed);
 const pulses: Draw = (pen, part, fixed) => pulseGun(pen, part.length, part.size, fixed);
 
+const coils: Draw = (pen, part, fixed) => coilGun(pen, part.length, part.size, fixed);
+const skins: Draw = (pen, part) => stealthSkin(pen, part.length);
 const shields: Draw = (pen, part) => shieldGenerator(pen, part.length);
 const reactors: Draw = (pen, part) => reactor(pen, part.length);
 const drives: Draw = (pen, part) => ftlDrive(pen, part.length);
@@ -123,6 +145,57 @@ const draws: Record<string, Draw> = {
   'autocannon-50': (pen, part, fixed) => autocannon(pen, part.length, fixed),
   pdl: (pen, part) => laser(pen, part.length),
   'pdl-grid': (pen, part) => laserGrid(pen, part.length),
+  // The Black Ship.
+  'coil-xs': coils,
+  'coil-s': coils,
+  'pd-kinetic': (pen, part) => kineticDefense(pen, part.length),
+  'mass-driver-m': (pen, part, fixed) => massDriver(pen, part.length, part.size, fixed),
+  'laser-m': (pen, part) => laserGun(pen, part.length, part.size),
+  'laser-l': (pen, part) => laserGun(pen, part.length, part.size),
+  'particle-l': (pen, part, fixed) => particleGun(pen, part.length, part.size, fixed),
+  'particle-xl': (pen, part, fixed) => particleGun(pen, part.length, part.size, fixed),
+  'pulse-beam': (pen, part, fixed) => pulseBeam(pen, part.length, part.size, fixed),
+  'pulse-beam-turret': (pen, part, fixed) => pulseBeam(pen, part.length, part.size, fixed),
+  'hawk-pod': (pen, part) => hawkPod(pen, part.length),
+  'counter-tubes': (pen, part) => counterTubes(pen, part.length),
+  'mine-clip': (pen, part) => mineClip(pen, part.length),
+  'probe-rack': (pen, part) => probeRack(pen, part.length),
+  'shield-xs': shields,
+  'shield-twin-l': (pen, part) => twinShield(pen, part.length),
+  'shield-twin-xl': (pen, part) => twinShield(pen, part.length),
+  'capacitor-m': (pen, part) => capacitor(pen, part.length),
+  'hangar-field': (pen, part) => hangarField(pen, part.length),
+  'reactive-s': (pen, part) => reactiveTiles(pen, part.length),
+  'reactive-l': (pen, part) => reactiveTiles(pen, part.length),
+  'shell-l': (pen, part) => shellArmor(pen, part.length),
+  'shell-xl': (pen, part) => shellArmor(pen, part.length),
+  'skin-m': skins,
+  'skin-l': skins,
+  'skin-xl': skins,
+  'cell-xs': (pen, part) => powerCell(pen, part.length),
+  'core-plasma-l': (pen, part) => plasmaCore(pen, part.length, 1),
+  'core-plasma-xl': (pen, part) => plasmaCore(pen, part.length, 3),
+  'core-antimatter-xl': (pen, part) => antimatterCore(pen, part.length),
+  'heat-bank-m': (pen, part) => heatBank(pen, part.length),
+  'heat-bank-l': (pen, part) => heatBank(pen, part.length),
+  'quiet-drive-l': (pen, part) => quietDrive(pen, part.length),
+  'burner-xs': (pen, part) => burner(pen, part.length),
+  'dampers-xs': (pen, part) => dampers(pen, part.length),
+  'scanner-active': (pen, part) => activeScanner(pen, part.length),
+  scrambler: (pen, part) => scrambler(pen, part.length),
+  'cyber-suite': (pen, part) => cyberSuite(pen, part.length),
+  'captains-chair': (pen, part) => captainsChair(pen, part.length),
+  'mind-xs': (pen, part) => fighterMind(pen, part.length),
+  'drop-rack': (pen, part) => dropRack(pen, part.length, room(part), 8),
+  'pod-rack': (pen, part) => podRack(pen, part.length, room(part), 20),
+  'mining-drones': (pen, part) => droneYard(pen, part.length, room(part)),
+  'fabricator-m': (pen, part) => fabricator(pen, part.length, false),
+  'fabricator-l': (pen, part) => fabricator(pen, part.length, true),
+  medicare: (pen, part) => medicare(pen, part.length),
+  brig: (pen, part) => brig(pen, part.length),
+  garden: (pen, part) => garden(pen, part.length),
+  'clamp-s': (pen, part) => clamp(pen, part.length),
+  'berth-xl': (pen, part) => shipClamps(pen, part.length),
 };
 
 /** A plain stand-in of the right size, for a part without a model of its own. */

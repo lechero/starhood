@@ -1,5 +1,6 @@
 import { MeshBasicMaterial, type InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
+import type { Vec3 } from '../../lib/astro/kepler';
 import type { Loadout } from '../../lib/fitting/hardpoints';
 import { newSpeciesShip } from '../new-species/hulls';
 import { barrels, mountParts } from './mount';
@@ -56,6 +57,19 @@ describe('a salvo from the range', () => {
     const coils = lights.filter((l) => !l.wave && l.start < first - 0.1);
     expect(coils.length).toBeGreaterThan(3);
     for (const [i, coil] of coils.slice(1).entries()) expect(coil.start).toBeGreaterThan(coils[i].start);
+  });
+
+  it('draws a beam from the mouth to the target at once, and gathers light before a pulse beam', () => {
+    const bow = { ...vigil.frame.hardpoints[0], id: 'bow', facing: [1, 0, 0] as Vec3, builtIn: undefined };
+    const fire = (part: string) =>
+      salvoPlan({ ...vigil.frame, hardpoints: [{ ...bow, mount: 'fixed' }] }, { fit: { bow: part } });
+    const beam = fire('particle-l').shots[0];
+    // The tail leaves the gun long after the head has arrived.
+    expect(beam.flight * beam.tail).toBeGreaterThan(3 * beam.flight);
+    const pulse = fire('pulse-beam');
+    expect(pulse.shots).toHaveLength(1);
+    expect(Math.min(...pulse.lights.map((l) => l.start))).toBeLessThan(pulse.shots[0].start - 1);
+    expect(fire('coil-s').shots.length).toBeGreaterThan(5);
   });
 
   it('sends a missile out of its door and only then toward the target', () => {
