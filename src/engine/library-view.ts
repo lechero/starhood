@@ -43,8 +43,8 @@ import { planet } from './ship-worlds';
 import { createSky } from './sky';
 import { clutter } from './finish/clutter';
 import { daylight, handheld } from './finish/daylight';
-import { finishMaterial } from './finish/finish';
-import { hollows } from './finish/hollows';
+import { finishMaterial, type Skin } from './finish/finish';
+import { hollows, type Hollows } from './finish/hollows';
 import { makeGlowTexture } from './textures';
 
 const EARTH = livingSol.bodies.find((b) => b.id === 'earth')!;
@@ -112,15 +112,19 @@ function reachOf({ metres }: LibraryHull, own: Vector3, { guests }: Company) {
   }
   return box;
 }
-/** Her company at true scale. Each shape loads now, and not before. Her own class
- * flies with her, so its drives are lit. All others are guests with cold engines. */
-function gather(host: LibraryHull, { guests }: Company, skin: ShaderMaterial, lamps: Group, wake: () => void) {
+/** Her company at true scale, each in the coat of her own fleet. Each shape loads now, and not before. Her own
+ * class flies with her, so its drives are lit. All others are guests with cold engines. */
+function gather(host: LibraryHull, { guests }: Company, shade: Hollows | undefined, lamps: Group, wake: () => void) {
   const root = new Group(),
+    skins: Skin[] = [],
     parts: ReturnType<typeof mountParts>[] = [],
+    sinking: typeof parts = [],
     gone: (() => void)[] = [];
   let dead = false;
   for (const row of guests) {
     const guest = libraryHull(row.hull)!,
+      { metres, coat, hides } = guest,
+      skin = finishMaterial({ metres, unit: unitsPerMetre(host.metres), ...coat, hides }),
       many = places(row).map((place) => {
         const ship = new Group();
         ship.position.set(...place).multiplyScalar(unitsPerMetre(host.metres));
@@ -130,6 +134,9 @@ function gather(host: LibraryHull, { guests }: Company, skin: ShaderMaterial, la
         if (guest.spec === host.spec) ship.add(lamps.clone());
         return ship;
       });
+    // A guest in a dock lies in the shade of the dock.
+    if (shade) skin.shade(shade);
+    skins.push(skin);
     root.add(...many);
     void guest.load().then((built) => {
       if (dead) return;
@@ -145,23 +152,38 @@ function gather(host: LibraryHull, { guests }: Company, skin: ShaderMaterial, la
           ship.add(new Mesh(geometry, skin));
           if (row.stripped) continue;
           const guns = mountParts(guest.ship.frame, guest.ship.standard, skin);
-          guns.sink(skin.uniforms.quiet.value);
           parts.push(guns);
+          if (hides) sinking.push(guns);
           ship.add(guns.root);
         }
+      castShadows(root);
       wake();
     });
   }
   return {
     root,
-    parts,
+    /** Those that can go dark do, together with her. */
+    hide(quiet: number, hum: number) {
+      for (const { uniforms } of skins) {
+        uniforms.quiet.value = quiet;
+        uniforms.veil.value = 1;
+        uniforms.hum.value = hum;
+      }
+      for (const guns of sinking) guns.sink(quiet);
+    },
     dispose() {
       dead = true;
+      for (const skin of skins) skin.dispose();
       for (const free of gone) free();
       for (const guns of parts) guns.dispose();
     },
   };
 }
+
+const castShadows = (root: Object3D) =>
+  root.traverse((o) => {
+    if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
+  });
 
 /** Puts out every light a hull has in her own shape, and on again. Dark glass stays where they were. */
 export function lightsOf(geometry: BufferGeometry) {
@@ -245,20 +267,14 @@ export function libraryView(
     sky = createSky(dot, Math.min(window.devicePixelRatio, 2));
   sky.setOpacity(0.93);
   scene.add(sky.group);
-  // A fleet with a coat wears the finish and stands in daylight. The rest wear the material of the chart.
-  const finish = hull.coat && finishMaterial({ metres, ...hull.coat }),
-    light = finish && daylight(renderer, scene),
-    plain = finish ? undefined : auroraMaterial(undefined, false, !!damage || looks.some((look) => look.burns)),
-    skin = finish ?? plain!,
+  const scarred = !!damage || looks.some((look) => look.burns);
+  const skin = finishMaterial({ metres, ...hull.coat, scarred, hides, flickers: !!spec.alive?.flickers }),
+    paint = skin.uniforms,
+    light = daylight(renderer, scene),
     root = new Group();
   // Her guns are here before her hull is. Until then there is only the sky.
   root.visible = false;
   scene.add(root);
-  const paint = plain?.uniforms;
-  if (paint && spec.seamless) paint.plates.value = 0;
-  // A black guest in a dock needs the same shine.
-  const dark = (row: Company['guests'][number]) => !!libraryHull(row.hull)?.hides;
-  if (paint && (hides || company.some(({ guests }) => guests.some(dark)))) paint.gloss.value = 0.36;
   const parts = mountParts(ship.frame, ship.standard, skin);
   let sunk = 0;
   root.add(parts.root);
@@ -284,6 +300,9 @@ export function libraryView(
 
   let body: Mesh<BufferGeometry> | undefined,
     extras: Group | undefined,
+    /** Where her own shape keeps the light out, and the map her material reads now. */
+    own: Hollows | undefined,
+    shade: Hollows | undefined,
     /** For a wreck without power. */
     lights: ReturnType<typeof lightsOf> | undefined,
     lit = true,
@@ -294,26 +313,22 @@ export function libraryView(
   void hull.load().then((built) => {
     if (dead) return;
     body = new Mesh((built.cage ?? built.geometry)(), skin);
-    if (plain && spec.alive) {
-      life = alive(spec, metres, built.inner?.(), plain, wake);
-      root.add(life.root);
-    }
     body.name = hull.name;
     root.add(body);
     root.visible = true;
     if (damage) scar(body, damage);
-    if (damage?.unlit) lights = lightsOf(body.geometry);
-    if (finish) {
-      const map = hollows(root, finish);
-      finish.shade(map);
-      if (hull.coat?.clutter && metres > 40) {
-        extras = clutter(body.geometry, map, metres, hull.coat.clutter, finish, handheld() ? 700 : undefined);
-        root.add(extras);
-      }
-      root.traverse((o) => {
-        if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
-      });
+    // Before anything stands on her or moves about her.
+    own = mapOf(root);
+    if (hull.coat.clutter && metres > 40) {
+      extras = clutter(body.geometry, own, metres, hull.coat.clutter, skin, handheld() ? 700 : undefined);
+      root.add(extras);
     }
+    if (damage?.unlit) lights = lightsOf(body.geometry);
+    if (spec.alive) {
+      life = alive(spec, metres, built.inner?.(), skin, wake);
+      root.add(life.root);
+    }
+    castShadows(root);
     wake();
   });
 
@@ -322,8 +337,8 @@ export function libraryView(
     mesh.updateMatrixWorld();
     wounds.slice(0, maxWounds).forEach((wound, i) => {
       const hit = plating(mesh, wound);
-      if (hit) paint?.wounds.value[i].set(...hit.toArray(), wound[2]);
-      if (paint) paint.woundHeat.value[i] = heat;
+      if (hit) paint.wounds.value[i].set(...hit.toArray(), wound[2]);
+      paint.woundHeat.value[i] = heat;
     });
   }
 
@@ -332,7 +347,13 @@ export function libraryView(
     fire: ReturnType<typeof burning> | undefined;
   const friends = new Map<Company, ReturnType<typeof gather>>(),
     /** Her other shapes, each made when somebody first asks for it. */
-    shapes = new Map<() => Promise<BufferGeometry>, Mesh | undefined>();
+    shapes = new Map<() => Promise<BufferGeometry>, { mesh: Mesh; map: Hollows } | undefined>(),
+    maps: Hollows[] = [];
+  function mapOf(object: Object3D) {
+    const map = hollows(object, skin);
+    maps.push(map);
+    return map;
+  }
   const [half, crown, keel] = [0, 1, 2].map((n) => 0.4 * Math.max(...spec.outline.map((row) => Math.abs(row[n]))));
   const tall = Math.max(crown, keel),
     whole = Math.hypot(400, 2 * half, 2 * tall);
@@ -344,7 +365,7 @@ export function libraryView(
     const around: Pose = group.pose
       ? orbitOf(group.pose)
       : [...crowd.getCenter(new Vector3()).toArray(), 0.62, 0.98, 1.2 * spread];
-    return { group, spread, around };
+    return { group, spread, around, middle: crowd.getCenter(new Vector3()) };
   });
 
   /** One of her other shapes, once it has loaded. */
@@ -355,8 +376,10 @@ export function libraryView(
         if (dead) return geometry.dispose();
         if (load === damage?.shape && damage.unlit) lightsOf(geometry)(false);
         const mesh = new Mesh(geometry, skin);
+        geometry.computeBoundingSphere();
+        shapes.set(load, { mesh, map: mapOf(mesh) });
         root.add(mesh);
-        shapes.set(load, mesh);
+        castShadows(mesh);
         wake();
       });
     }
@@ -381,7 +404,7 @@ export function libraryView(
     return near ? orbitOf(near.pose) : [0, 0, 0, 0.62, 1.02, 1.2 * whole];
   }
 
-  const middle = new Vector3(),
+  const nowhere = new Vector3(),
     pivot = new Vector3(),
     target = new Vector3(),
     sun = new Vector3();
@@ -455,51 +478,56 @@ export function libraryView(
       shape = load && otherShape(load),
       bare = shape && (look ? look.bare : true);
     if (body) body.visible = !shape;
-    for (const mesh of shapes.values()) if (mesh) mesh.visible = mesh === shape;
+    if (extras) extras.visible = !shape;
+    for (const other of shapes.values()) if (other) other.mesh.visible = other === shape;
+    const map = shape?.map ?? own;
+    if (map && map !== shade) skin.shade((shade = map));
     parts.root.visible = !bare;
     lamps.visible = !down && !bare && !(shape && look?.dark) && (!spec.sleeps || awake > 0.5);
     glow.opacity = 1 - quiet;
-    // Her skin hums. A wreck is silent, and so is a host whose guests have none.
-    const hums = hides && detail === 'Hull' && !hurt && !shape && (together?.group.guests ?? []).every(dark);
-    if (paint) {
-      paint.quiet.value = quiet;
-      paint.veil.value = hums ? 1 : 0;
-      if (hums && !reduced) paint.hum.value += dt;
-      paint.wounded.value = hurt;
-    }
+    // Her skin hums. A wreck is silent.
+    const hums = hides && detail === 'Hull' && !hurt && !shape;
+    paint.quiet.value = quiet;
+    paint.veil.value = hums ? 1 : 0;
+    if (hums && !reduced) paint.hum.value += dt;
+    paint.wounded.value = hurt;
     const lives = !!life && detail === 'Hull' && !reduced,
       tumbles = !!damage?.tumbles && hurt && detail === 'Hull' && !shot && !reduced;
     if (lives) life!.update(dt);
     if (life) life.root.visible = !shape;
     tumbling = tumbles ? tumbling + dt : 0;
     root.rotation.set(0.07 * tumbling, 0.045 * tumbling, 0);
+    if (damage?.tumbles) skin.follow(root);
     if (lights && lit === hurt) lights((lit = !hurt));
-    if (plain && look?.burns && !fire) {
-      fire = burning(plain, dot);
+    if (look?.burns && !fire) {
+      fire = burning(skin, dot);
       scene.add(fire.root);
     }
     if (fire && !look?.burns) fire.restart();
     if (fire) fire.root.visible = !!look?.burns;
     if (look?.burns) fire?.update(dt, renderer.domElement.height, reduced);
     // Her lamps are set by now, and her own class copies them.
-    if (together && plain && !friends.has(together.group)) {
-      const made = gather(hull, together.group, plain, lamps, wake);
+    if (together && own && !friends.has(together.group)) {
+      const made = gather(hull, together.group, own, lamps, wake);
       friends.set(together.group, made);
       scene.add(made.root);
     }
-    for (const [group, made] of friends) made.root.visible = group === together?.group;
-    if (hides && quiet !== sunk) {
-      for (const guns of [parts, ...[...friends.values()].flatMap((made) => made.parts)]) guns.sink(quiet);
-      sunk = quiet;
+    for (const [group, made] of friends) {
+      made.root.visible = group === together?.group;
+      if (made.root.visible && hides) made.hide(quiet, paint.hum.value);
     }
+    if (hides && quiet !== sunk) parts.sink((sunk = quiet));
     if (other?.root.visible) other.light?.(camera, sun.set(0.56, -0.69, -0.66).applyQuaternion(camera.quaternion));
     if (guns) {
       const time = detail === 'Weapons' ? seconds : -1;
       guns.update(time, (2 * Math.tan((camera.fov * Math.PI) / 360)) / h);
       if (!reduced) parts.turn(time, guns.starts);
     }
-    if (light) light.render(camera, middle, 0.52 * whole);
-    else renderer.render(scene, camera);
+    // The shadows cover what is in the picture, and no more.
+    const ball = shape?.mesh.geometry.boundingSphere;
+    if (together) light.render(camera, together.middle, 0.52 * together.spread);
+    else if (ball) light.render(camera, ball.center, 1.04 * ball.radius);
+    else light.render(camera, nowhere, 0.52 * whole);
     return (
       moving ||
       turning ||
@@ -522,7 +550,8 @@ export function libraryView(
       fire?.dispose();
       life?.dispose();
       for (const made of friends.values()) made.dispose();
-      for (const mesh of shapes.values()) mesh?.geometry.dispose();
+      for (const other of shapes.values()) other?.mesh.geometry.dispose();
+      for (const { map } of maps) map.dispose();
       other?.dispose();
       body?.geometry.dispose();
       extras?.traverse((o) => {
@@ -536,7 +565,7 @@ export function libraryView(
         air.material.dispose();
       }
       skin.dispose();
-      light?.dispose();
+      light.dispose();
       glow.dispose();
       input.dispose();
       sky.dispose();

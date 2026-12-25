@@ -1,13 +1,5 @@
-import {
-  Group,
-  InstancedMesh,
-  Matrix4,
-  Mesh,
-  Quaternion,
-  Vector3,
-  type BufferGeometry,
-  type ShaderMaterial,
-} from 'three';
+import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry } from 'three';
+import type { Skin } from '../finish/finish';
 import { libraryHull } from '../library-hulls';
 import type { HullSpec } from '../new-species/spec';
 
@@ -19,13 +11,7 @@ import type { HullSpec } from '../new-species/spec';
 const TURNS = 0.09,
   FLIES = 5;
 
-export function alive(
-  spec: HullSpec,
-  metres: number,
-  inner: BufferGeometry | undefined,
-  skin: ShaderMaterial,
-  wake: () => void,
-) {
+export function alive(spec: HullSpec, metres: number, inner: BufferGeometry | undefined, skin: Skin, wake: () => void) {
   // prettier-ignore
   const { flickers, lanes } = spec.alive ?? {},
     root = new Group(),
