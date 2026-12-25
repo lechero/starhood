@@ -16,7 +16,7 @@ export interface Aboard {
   drive: number;
   /** Where she is berthed, or null in flight. */
   docked: PortId | null;
-  /** The ship's id in `career.fitted`, or null: a lent ship takes no refits. */
+  /** The ship's id in the captain's locker, or null: a lent ship takes no parts. */
   fittedId: string | null;
 }
 

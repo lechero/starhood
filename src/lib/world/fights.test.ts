@@ -17,7 +17,8 @@ import { LENT_DRIVE } from './lent-identity';
 import { LivingMarket } from './market';
 import { PORTS, PORT_IDS, type PortId } from './ports';
 import { guardStrength, squadronStrength, strengthOf } from './raids';
-import { REFITS, cannotFit, captainStrength } from './refits';
+import { captainStrength } from './refits';
+import { cannotBuy } from './yard';
 
 const NOW = Date.UTC(2026, 11, 20, 12);
 
@@ -60,10 +61,16 @@ beforeAll(() => {
 });
 
 describe('aboard the lent ship', () => {
-  it('puts a commissioned captain aboard her: her hull and drive, and no refits', () => {
-    expect(aboard(officer)).toMatchObject({ name: LENT_NAME, hull: LENT_HULL, drive: LENT_DRIVE, docked: 'highport', fittedId: null });
+  it('puts a commissioned captain aboard her: her hull and drive, and no parts of theirs', () => {
+    expect(aboard(officer)).toMatchObject({
+      name: LENT_NAME,
+      hull: LENT_HULL,
+      drive: LENT_DRIVE,
+      docked: 'highport',
+      fittedId: null,
+    });
     expect(captainStrength(officer)).toBe(strengthOf(LENT_HULL));
-    expect(cannotFit(officer, REFITS.armour)).toBe(`${LENT_NAME} is the navy's ship: the yards refit your own.`);
+    expect(cannotBuy(officer, 'plating-light')).toBe(`${LENT_NAME} is the navy's ship: the yards refit your own.`);
     const own = officer.ships[0].name;
     expect(ownShipWaits(officer)).toBe(`${own} waits at Highport while you sail ${LENT_NAME}.`);
     expect(aboard(trusted()).name).toBe(own);

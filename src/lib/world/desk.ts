@@ -64,18 +64,22 @@ import {
   strengthOf,
   strikeOdds,
 } from './raids';
-import { REFITS, REFIT_IDS, type RefitId, cannotFit, captainStrength, fittedTo, repairsFor } from './refits';
+import type { Loadout } from '../fitting/hardpoints';
+import { captainStrength, repairsFor } from './refits';
+import { buyPart, sellPart, settleWork, startWork, stopWork } from './yard';
 import { type Encounter, type EncounterAt, LENT_HULL, LENT_NAME, type Outcome, type Settle, lendShip } from './bridge';
 
 /**
  * Contract work, the yard work that fits a ship for it, and the captain's
- * service: `id` is the offer, the job, the refit, the navy to enlist in, or
+ * service: `id` is the offer, the job, the part, the navy to enlist in, or
  * the choice to make when trouble comes.
  */
 export type ContractCommand = {
   kind: 'contract';
-  action: 'accept' | 'abandon' | 'hunt' | 'refit' | 'enlist' | 'resign' | 'choose';
+  action: 'accept' | 'abandon' | 'hunt' | 'buy' | 'sell' | 'refit' | 'stop' | 'enlist' | 'resign' | 'choose';
   id: string;
+  /** Refit: the whole loadout she is to have. */
+  to?: Loadout;
   /** Accept for one of the fleet's ships rather than the captain's. */
   ship?: string;
 };
@@ -233,6 +237,26 @@ function sailsWith(job: Job, trip: NonNullable<Where['trip']>) {
 }
 
 const forceOf = (s: Squadron) => ({ name: s.name, faction: s.faction, hulls: s.ships.map((ship) => ship.hull) });
+
+/**
+ * What the Jobs panel says of a crew off a port at `jd`: the captain's chance
+ * to win, or null when the crew would rather not fight. With a convoy it is
+ * the strike on her, and without one the captain's hunt. The desk rolls on the
+ * same sum.
+ */
+export function crewOdds(
+  career: Career,
+  raids: RaidLog,
+  port: PortId,
+  crew: Squadron,
+  jd: number,
+  convoy: Class | null,
+) {
+  const guards = guardStrength(raids.guardsAt(port, jd)) * PATROL_EYES;
+  const ours = captainStrength(career) + guards + (convoy ? strengthOf(convoy) : 0);
+  const theirs = squadronStrength(crew);
+  return (convoy ? theirs < ours : ours > theirs) ? null : fightOdds(ours, theirs);
+}
 
 /** What a flown outcome says the captain did. */
 const didOf = (o: Outcome): Choice => (o.result === 'paid' ? 'pay' : o.ran ? 'run' : 'fight');
@@ -475,7 +499,9 @@ export class ContractDesk {
   }
 
   /** Settle every job against what happened since the last look. */
-  settle(career: Career): Settled {
+  settle(from: Career): Settled {
+    // The yard first: a fight later in this step counts the parts that are on her by then.
+    const career = settleWork(from);
     this.sync(career);
     this.flown = new Map((career.contracts?.flown ?? []).map((o) => [o.encounter, o]));
     this.used.clear();
@@ -1144,7 +1170,10 @@ export class ContractDesk {
     const jd = career.clock.jd;
     const book = career.contracts ?? emptyBook();
     const docked = aboard(career).docked;
-    if (command.action === 'refit') return this.refit(career, command.id);
+    if (command.action === 'buy') return buyPart(career, command.id);
+    if (command.action === 'sell') return sellPart(career, command.id);
+    if (command.action === 'refit' && command.to) return startWork(career, command.to);
+    if (command.action === 'stop') return stopWork(career);
     if (command.action === 'enlist') return this.enlist(career, command.id);
     if (command.action === 'resign') return this.resign(career);
     if (command.action === 'choose') {
@@ -1259,20 +1288,6 @@ export class ContractDesk {
     next = adjustStanding(next, c.navy, -RESIGN_COST);
     const line = `Resigned your commission in the ${NAVY[c.navy].force}, and handed ${LENT_NAME} back.`;
     return { career: addLog(next, jd, line), message: line };
-  }
-
-  /** Have a refit fitted to the captain's ship at the yard it is docked at. */
-  private refit(career: Career, id: string): { career: Career; message: string } {
-    if (!(REFIT_IDS as readonly string[]).includes(id)) return { career, message: 'No such refit.' };
-    const refit = REFITS[id as RefitId];
-    const why = cannotFit(career, refit);
-    if (why) return { career, message: why };
-    const ship = career.ships[0];
-    const fitted = { ...career.fitted, [ship.id]: [...fittedTo(career), refit.id] };
-    const at = PORTS[ship.dockedAt!].name;
-    const line = `${refit.name} fitted to ${ship.name} at ${at}. −${refit.price.toLocaleString('en-US')} cr.`;
-    const next = addLog({ ...career, credits: career.credits - refit.price, fitted }, career.clock.jd, line);
-    return { career: next, message: line };
   }
 }
 

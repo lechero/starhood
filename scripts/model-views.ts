@@ -62,7 +62,7 @@ export function draw(
   const lit = Array.from({ length: position.count }, (_, i) => {
     const n = new Vector3().fromBufferAttribute(normal, i);
     if (n.dot(toward) < 0) n.negate();
-    const light = 0.2 + 0.95 * Math.max(0, n.dot(sun)) + glow.getX(i);
+    const light = 0.2 + 0.95 * Math.max(0, n.dot(sun)) + Math.max(0, glow.getX(i));
     return [color.getX(i) * light, color.getY(i) * light, color.getZ(i) * light];
   });
   for (let t = 0; t < index.length; t += 3) {

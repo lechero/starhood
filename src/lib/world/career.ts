@@ -18,7 +18,8 @@ import {
 } from './factions';
 import { emptyFreight, TradeSchema, validTrade, tankKg, type TradeSave } from './trading';
 import { ContractBookSchema, type ContractBook } from './contracts';
-import { FittedSchema, type Fitted } from './refits';
+import { lockerSchema, type Locker } from '../fitting/locker';
+import { OldRefitsSchema, YardWorkSchema, mendParts, type YardWork } from './refits';
 import { GuideSchema, newGuide, type Guide } from './guide';
 import { ChoiceSchema, type Choice } from './encounters';
 import { CommissionSchema, type Commission } from './service';
@@ -85,8 +86,10 @@ export interface Career {
   trade?: TradeSave;
   /** Jobs taken and done. Absent until the captain signs the first one. */
   contracts?: ContractBook;
-  /** Refits bought at the yards, by ship id. Absent until the first one. */
-  fitted?: Fitted;
+  /** Parts in store, and what the captain's ship has in place of her standard ones. Absent until the first part. */
+  locker?: Locker;
+  /** The yard's work on the captain's ship, while it lasts. */
+  yard?: YardWork;
   /** The captain's guide through a first career. Absent on careers from before it. */
   guide?: Guide;
   /** A navy commission, while the captain holds one. */
@@ -212,7 +215,10 @@ export const CareerSchema = v.object({
   ),
   trade: v.optional(TradeSchema),
   contracts: v.optional(ContractBookSchema),
-  fitted: v.optional(FittedSchema),
+  locker: v.optional(lockerSchema),
+  yard: v.optional(YardWorkSchema),
+  /** Only read: `parseCareer` turns these into parts. */
+  fitted: v.optional(OldRefitsSchema),
   guide: v.optional(GuideSchema),
   commission: v.optional(CommissionSchema),
   choice: v.optional(ChoiceSchema),
@@ -270,7 +276,9 @@ export function parseCareer(value: unknown): { ok: true; career: Career } | { ok
     const path = issue.path?.map((p) => String(p.key)).join('.') ?? '';
     return { ok: false, error: `${path ? `${path}: ` : ''}${issue.message}` };
   }
-  const career = result.output as Career;
-  if (!validTrade(career)) return { ok: false, error: 'Inconsistent market, cargo or voyage.' };
-  return { ok: true, career };
+  const { fitted, ...rest } = result.output;
+  const saved = rest as Career;
+  if (!validTrade(saved)) return { ok: false, error: 'Inconsistent market, cargo or voyage.' };
+  const { career, notes } = mendParts(saved, fitted);
+  return { ok: true, career: notes.reduce((next, note) => addLog(next, next.clock.jd, note), career) };
 }

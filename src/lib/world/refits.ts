@@ -1,124 +1,95 @@
-// Refits: what a yard can bolt onto the captain's ship to make it count for
-// more in a fight. Fights are settled by comparing sides (raids.ts), so a
-// refit is a number on that scale, plus the odd side effect. The yards sell
-// to people they deal with; the navy yards sell weapons only to people they
-// trust.
+// The parts on the captain's own ship, and what they are worth in a fight.
+// Fights are settled by comparing sides (raids.ts), so a loadout comes down to
+// a number on that scale. The rules of fitting are in lib/fitting; what the
+// yards sell and do is in yard.ts.
 import * as v from 'valibot';
 
+import { addedStrength } from '../fitting/battle';
+import { classShip } from '../fitting/class-frames';
+import { partById } from '../fitting/components';
+import type { Loadout } from '../fitting/hardpoints';
+import { loadoutOf, mend, openLocker, type Locker, type Ship } from '../fitting/locker';
 import { aboard } from './aboard';
-import type { Career } from './career';
-import { FACTIONS, type FactionId, standingTier } from './factions';
-import { hasYard } from './fleet';
-import { LENT_NAME } from './lent-identity';
-import { PORTS, type PortId } from './ports';
+import type { Career, OwnedShip } from './career';
+import { PORT_IDS, type PortId } from './ports';
 import { strengthOf } from './raids';
 import { commissionStrength } from './service';
 
-export const REFIT_IDS = ['point-defence', 'armour', 'sensors', 'missiles'] as const;
-export type RefitId = (typeof REFIT_IDS)[number];
-
-export interface Refit {
-  id: RefitId;
-  name: string;
-  /** What it does, in a sentence. */
-  blurb: string;
-  /** Added to the ship's strength in every fight. */
-  strength: number;
-  price: number;
-  /** Trusted: the yard's owner must trust you. Otherwise Neutral will do. */
-  trusted: boolean;
-  /** Yards that sell it. Absent: every yard. */
-  yards?: PortId[];
+/** Work in hand on the captain's ship. The parts go on her when it is done, if she is still at the port. */
+export interface YardWork {
+  port: PortId;
+  to: Loadout;
+  /** Julian date. */
+  done: number;
 }
 
-export const REFITS: Record<RefitId, Refit> = {
-  'point-defence': {
-    id: 'point-defence',
-    name: 'Point-defence turrets',
-    blurb: 'Two more turrets to thin out a salvo before it lands.',
-    strength: 0.5,
-    price: 1500,
-    trusted: false,
-  },
-  armour: {
-    id: 'armour',
-    name: 'Armour belt',
-    blurb: 'Plates over the hold and the drive. Halves the repair bill after a lost fight.',
-    strength: 0.5,
-    price: 2500,
-    trusted: false,
-  },
-  sensors: {
-    id: 'sensors',
-    name: 'Military sensor suite',
-    blurb: 'Sees a dark ship sooner, so the fight starts on your terms.',
-    strength: 0.5,
-    price: 4000,
-    trusted: true,
-  },
-  missiles: {
-    id: 'missiles',
-    name: 'Missile rack',
-    blurb: 'A navy rack with a full load. Only the navy yards sell it.',
-    strength: 1.5,
-    price: 7500,
-    trusted: true,
-    yards: ['highport', 'phobos-yard'],
-  },
-};
+/** The captain's parts. Nothing is made in a career, so there are no drawings in it. */
+export const lockerOf = (career: Pick<Career, 'locker'>): Locker => career.locker ?? { ...openLocker(), plans: [] };
+/** A ship of the captain's as the fitting rules see her. */
+export const fittingShip = (own: OwnedShip): Ship => classShip(own.class, own.id, own.name);
+/** What is on the captain's own ship: the first of the fleet. */
+export const fittedTo = (career: Career, own = career.ships[0]): Loadout =>
+  loadoutOf(fittingShip(own), career.locker?.fits[own.id]);
 
-/** What a captain has fitted to each ship, by ship id. */
-export type Fitted = Record<string, RefitId[]>;
+/** The ship the captain is aboard, when she is their own. The lent ship takes no parts. */
+const ownAboard = (career: Career) => career.ships.find((s) => s.id === aboard(career).fittedId);
 
-/** Refits on the captain's own ship: the first of the fleet. */
-export const fittedTo = (career: Career, ship = career.ships[0].id): RefitId[] => career.fitted?.[ship] ?? [];
-
-/** Refits on the ship the captain is aboard: none on a lent ship. */
-const fittedAboard = (career: Career): RefitId[] => {
-  const id = aboard(career).fittedId;
-  return id ? fittedTo(career, id) : [];
-};
-const refitStrength = (career: Career) => fittedAboard(career).reduce((sum, id) => sum + REFITS[id].strength, 0);
-
-/** What the captain's ship brings to a fight: the hull they are aboard and its refits, and a Commander's frigate. */
+/** What the captain's ship brings to a fight: the hull they are aboard and her parts, and a Commander's frigate. */
 export function captainStrength(career: Career) {
-  return strengthOf(aboard(career).hull) + refitStrength(career) + commissionStrength(career);
+  const own = ownAboard(career);
+  const added = own ? addedStrength(fittingShip(own), fittedTo(career, own)) : 0;
+  return strengthOf(aboard(career).hull) + added + commissionStrength(career);
 }
 
-/** Repairs after a lost fight: an armour belt halves them. */
-export const repairsFor = (career: Career, repairs: number) =>
-  fittedAboard(career).includes('armour') ? Math.round(repairs / 2) : repairs;
-
-/** Who runs the yard at a port: the port's owner. */
-export const yardOwner = (port: PortId): FactionId | null => (hasYard(port) ? PORTS[port].owner : null);
-
-/** Refits the yard at `port` sells, in order. */
-export const refitsAt = (port: PortId) =>
-  hasYard(port) ? REFIT_IDS.map((id) => REFITS[id]).filter((r) => !r.yards || r.yards.includes(port)) : [];
-
-/** Why the captain cannot have `refit` fitted now, or '' when they can. */
-export function cannotFit(career: Career, refit: Refit) {
-  if (career.loan) return `${LENT_NAME} is the navy's ship: the yards refit your own.`;
-  const port = career.ships[0].dockedAt;
-  if (!port) return 'Dock at a shipyard first.';
-  if (!refitsAt(port).includes(refit)) return `${PORTS[port].name} does not fit these.`;
-  if (fittedTo(career).includes(refit.id)) return 'Fitted.';
-  const owner = yardOwner(port)!;
-  const tier = standingTier(career.standing[owner]);
-  if (tier === 'Hostile' || tier === 'Wary') return `${FACTIONS[owner].name} will not work on your ship.`;
-  if (refit.trusted && tier === 'Neutral') return `${FACTIONS[owner].name} wants Trusted standing first.`;
-  if (career.credits < refit.price) return 'Not enough credits.';
-  return '';
+/** Repairs after a lost fight: armor halves them. */
+export function repairsFor(career: Career, repairs: number) {
+  const own = ownAboard(career);
+  const armored = own && Object.values(fittedTo(career, own).fit).some((id) => partById(id)?.family === 'armor');
+  return armored ? Math.round(repairs / 2) : repairs;
 }
 
-export const FittedSchema = v.pipe(
-  v.record(
-    v.pipe(v.string(), v.maxLength(40)),
-    v.pipe(
-      v.array(v.picklist(REFIT_IDS)),
-      v.maxLength(REFIT_IDS.length),
-      v.check((ids) => new Set(ids).size === ids.length, 'a refit fitted twice'),
+// ── Saves ─────────────────────────────────────────────────────────────────
+
+const key = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
+export const YardWorkSchema = v.object({
+  port: v.picklist(PORT_IDS),
+  to: v.object({
+    fit: v.pipe(
+      v.record(key, key),
+      v.check((fit) => Object.keys(fit).length <= 600, 'too many mounts'),
     ),
-  ),
+    upgrades: v.optional(v.pipe(v.array(key), v.maxLength(8))),
+  }),
+  done: v.pipe(v.number(), v.finite(), v.minValue(2_400_000), v.maxValue(2_600_000)),
+});
+
+/** Refits by ship id, from before there were parts. Saves of that time still come in. */
+export const OldRefitsSchema = v.pipe(
+  v.record(v.pipe(v.string(), v.maxLength(40)), v.pipe(v.array(key), v.maxLength(8))),
   v.check((table) => Object.keys(table).length <= 50, 'too many ships'),
 );
+/** The part that stands for each of the four refits, and the mount it was bolted to. */
+const partFor: Record<string, [mount: string, part: string]> = {
+  'point-defence': ['defense', 'pdl-grid'],
+  armour: ['belt', 'plating-light'],
+  sensors: ['mast', 'sensor-suite'],
+  missiles: ['bay', 'cells-m'],
+};
+
+/** A career's parts in line with today's catalog and hulls, and what had to change. */
+export function mendParts(career: Career, old: v.InferOutput<typeof OldRefitsSchema> = {}) {
+  const notes: string[] = [];
+  const fits: Locker['fits'] = {};
+  for (const [ship, refits] of Object.entries(old)) {
+    const known = refits.filter((id) => Object.hasOwn(partFor, id));
+    if (known.length < refits.length) notes.push('A refit this version does not know was left out.');
+    if (known.length) fits[ship] = { fit: Object.fromEntries(known.map((id) => partFor[id])) };
+  }
+  const saved = career.locker ?? (Object.keys(fits).length ? { ...lockerOf(career), fits } : undefined);
+  if (!saved) return { career, notes };
+  const mended = mend(saved, (id) => {
+    const own = career.ships.find((s) => s.id === id);
+    return own && fittingShip(own);
+  });
+  return { career: { ...career, locker: mended.locker }, notes: [...notes, ...mended.notes] };
+}

@@ -1,0 +1,268 @@
+import type { Vec3 } from '../astro/kepler';
+import { ENGINES } from '../flight/ranges';
+import { random } from '../world/random';
+import { battleOf, type Gun } from './battle';
+import { partById, rounds, type Ammo } from './components';
+import { totals, type Loadout } from './hardpoints';
+import type { Ship } from './locker';
+
+// Two fitted ships fight, second by second. It is small on purpose: it says
+// which fit is better and whether a part earns its mount, and scripts/balance.ts
+// reads it a few hundred thousand times. Nothing in live play is settled here.
+// The figures of a part come from battle.ts and its ranges from
+// lib/flight/ranges.ts. The constants below are the rest, and all are ours.
+// Sensors and baffles do not count here: a head start of a minute changed nothing.
+
+/** Points of hull in a ship of 300 m. It goes with the root of the length, so two slugs in one hole end a battleship. */
+const HULL = 150;
+/** Thrust of a ship of 300 m as built, in km/s². Longer ships have less, with the root of their length. */
+const THRUST = 0.01;
+/** Kilometres a second at which that ship opens or closes the range. Both arrive at speed. */
+const RUN = 30;
+/** Degrees a second at which that ship turns. A ship three times the length takes three times as long. */
+const TURN = 2;
+/** Inside this many kilometres the quicker ship flies round the other one, and stays where her guns are not. */
+const ROUND = 100;
+/** The field leans to the bow: a hit from dead ahead takes this much less of it, and one from dead astern this much more. */
+const LEAN = 0.2;
+/** Heavy slugs wait until the field is down to this share, as long as other guns can wear it down. */
+const HOLD = 0.3;
+/** Seconds that a hole stays open, and what the next heavy slug through it is worth: it reaches the reactor. */
+const HOLE = 60,
+  DEEP = 3;
+/** The best crew at point blank lands this share of its shots. */
+const AIM = 0.8;
+/** The chance that a beam stops the missile it was given. */
+const STOP = 0.85;
+/** The chance that a seeker stays with a ship of 300 m as built. A quicker ship shakes off more of them. */
+const CATCH = 0.5;
+/** A field that climbs draws this many times its power. The guns go short while it does. */
+const SURGE = 3;
+/** The share of her power that a ship puts in her drive while she changes the range. */
+const DRIVE = 0.1;
+/** Seconds after which both break off. The one with less hull left has lost. */
+export const LONGEST = 1800;
+/** The ranges a captain weighs, in kilometres. The first is as near as ships come. */
+const STATIONS = [5, 300, 1000, 3000, 8000, 20_000];
+
+export type Fighter = {
+  ship: Pick<Ship, 'frame' | 'standard'>;
+  /** Her standard one when absent. */
+  loadout?: Loadout;
+  /** Where the other ship lies as she sees it, in her own axes. Dead ahead when absent. */
+  view?: Vec3;
+};
+export type Duel = {
+  /** Null when both are gone, or when both break off with the same share of hull. */
+  winner: 0 | 1 | null;
+  seconds: number;
+  /** The share of each hull that is left. */
+  left: [number, number];
+};
+
+const DEG = Math.PI / 180;
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (v: Vec3): Vec3 => {
+  const d = Math.hypot(...v) || 1;
+  return [v[0] / d, v[1] / d, v[2] / d];
+};
+/** A turret cannot shoot through the deck it stands on. */
+const bears = (gun: Gun, view: Vec3) =>
+  dot(gun.facing, view) >= Math.cos(gun.arc * DEG) && (gun.arc < 10 || dot(gun.up, view) >= -0.1);
+/** A missile leaves by its door. It turns to either side, and never right round over the hull. */
+const opens = (door: Vec3, view: Vec3) => dot(door, view) >= -0.1;
+/** One view turned towards another, by no more than an angle. */
+function turned(from: Vec3, to: Vec3, most: number): Vec3 {
+  const angle = Math.acos(Math.min(1, Math.max(-1, dot(from, to))));
+  if (angle <= most) return to;
+  // From dead astern every way round is as good. Take the one over the deck.
+  const side = unit(to.map((v, i) => v - from[i] * dot(from, to)) as Vec3);
+  const way: Vec3 = Math.hypot(...side) > 0.5 ? side : Math.abs(from[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  return unit(from.map((v, i) => v * Math.cos(most) + way[i] * Math.sin(most)) as Vec3);
+}
+/** Every way to face an enemy that is worth a thought: the axes and the corners between them. */
+const aspects: Vec3[] = [1, 0, -1].flatMap((x) =>
+  [0, 1, -1].flatMap((y) => [0, 1, -1].filter((z) => x || y || z).map((z) => unit([x, y, z]))),
+);
+
+const heavy = (gun: Gun) => gun.armor > gun.shield;
+const pace = (gun: Gun) => (gun.damage * (gun.shield + gun.armor)) / 2 / gun.cycle;
+/** Mines and boarding drones wait for a ship to come to them, so they have no part in a duel. */
+const engines: Partial<Record<Ammo, number>> = {
+  missile: ENGINES.missile.speed,
+  torpedo: ENGINES.torpedo.speed,
+  'strike-drone': ENGINES.drone.speed,
+};
+
+function muster({ ship, loadout = ship.standard, view = [1, 0, 0] }: Fighter, roll: () => number) {
+  const { frame } = ship;
+  const battle = battleOf(ship, loadout);
+  const sum = totals(frame, loadout, partById);
+  const drawn = (family: string) =>
+    Object.values(loadout.fit).reduce((n, id) => {
+      const part = partById(id);
+      return part?.family === family ? n + part.power : n;
+    }, 0);
+  const nimble = battle.pull * Math.sqrt(300 / frame.length);
+  const hull = HULL * Math.sqrt(frame.length / 300);
+  const launchers = battle.launchers
+    .filter((l) => engines[l.rounds[0]])
+    .map((l) => ({ ...l, door: frame.hardpoints.find((p) => p.id === l.mount)!.facing }));
+  const best = (list: Gun[]) =>
+    aspects.reduce(
+      (top, a) => {
+        const worth = list.reduce((n, g) => (bears(g, a) ? n + pace(g) : n), 0);
+        return worth > top.worth ? { worth, view: a } : top;
+      },
+      { worth: 0, view: unit(view) },
+    );
+  return {
+    battle,
+    length: frame.length / 1000,
+    whole: hull,
+    hull,
+    shield: battle.shield.strength,
+    /** When the field starts to climb again after it broke. */
+    back: 0,
+    hole: -Infinity,
+    view: unit(view),
+    /** The side she would rather show: where most of her guns bear. */
+    show: best(battle.guns).view,
+    nimble,
+    turn: (TURN * DEG * battle.pull * 300) / frame.length,
+    supply: sum.supply,
+    draw: sum.power,
+    field: drawn('shield'),
+    arms: battle.guns.reduce((n, g) => n + partById(g.part)!.power, 0),
+    // Nothing is laid and charged when a fight begins: each mount needs some part of its cycle.
+    guns: battle.guns.map((gun) => ({ gun, ready: roll() * gun.cycle, row: 0, run: 0 })),
+    tubes: launchers.map((l) => ({ ...l, ready: roll() * l.cycle, left: l.holds })),
+    /** Rounds in the magazines, for whichever launcher is empty first. */
+    spare: battle.missiles - battle.launchers.reduce((n, l) => n + l.holds, 0),
+    decoys: battle.decoys,
+    inbound: [] as { at: number; count: number; round: Ammo }[],
+  };
+}
+type Party = ReturnType<typeof muster>;
+
+/** The chance that a shot lands: the longer it flies, the farther the target has moved aside. */
+function hits(gun: Gun, range: number, target: Party) {
+  if (range > gun.reach) return 0;
+  const flight = gun.speed ? range / gun.speed : 0;
+  const aside = (THRUST * target.nimble * flight ** 2) / 2;
+  return AIM / (1 + (aside / target.length) ** 2);
+}
+/** What her guns do to the other ship at a range, beyond what that one's field makes good. */
+const harm = (by: Party, to: Party, range: number) =>
+  Math.max(
+    0,
+    by.battle.guns.reduce((n, g) => (bears(g, by.show) ? n + pace(g) * hits(g, range, to) : n), 0) -
+      to.battle.shield.climb,
+  );
+/**
+ * The range where she gives the most for what she takes. She came to fight, so
+ * a place where she does no harm is no answer. With no such range she goes near.
+ */
+const station = (me: Party, them: Party) =>
+  STATIONS.map((r) => ({ r, gain: harm(me, them, r) / (harm(them, me, r) + 0.1) })).reduce((a, b) =>
+    b.gain > a.gain ? b : a,
+  ).r;
+
+/** One hit. What the field cannot hold goes on into the hull. */
+function strike(target: Party, now: number, damage: number, shield: number, armor: number, slug: boolean) {
+  let share = 1;
+  if (target.shield > 0) {
+    const worth = damage * shield * (1 - LEAN * target.view[0]);
+    if (worth < target.shield) {
+      target.shield -= worth;
+      return;
+    }
+    share = worth ? 1 - target.shield / worth : 0;
+    target.shield = 0;
+    target.back = now + target.battle.shield.reboot * (1 - target.battle.mind.repair);
+  }
+  const deep = slug && now < target.hole + HOLE;
+  if (slug) target.hole = now;
+  target.hull -= damage * share * armor * (1 - target.battle.cut) * (deep ? DEEP : 1);
+}
+
+/** Fight it out from a range in kilometres. The same seed gives the same fight. */
+export function duel(fighters: readonly [Fighter, Fighter], range: number, seed: string): Duel {
+  const roll = random(seed);
+  const parties = [muster(fighters[0], roll), muster(fighters[1], roll)] as const;
+  const wanted = [station(parties[0], parties[1]), station(parties[1], parties[0])];
+  let now = 0;
+  for (; now < LONGEST && parties.every((p) => p.hull > 0); now++) {
+    const moving = parties.map((p, i) => Math.abs(range - wanted[i]) > 1);
+    const shift = parties.reduce((n, p, i) => (moving[i] ? n + Math.sign(wanted[i] - range) * RUN * p.nimble : n), 0);
+    // Neither runs past the place that she was making for.
+    const goal = shift < 0 ? Math.min(...wanted) : Math.max(...wanted);
+    range = Math.max(
+      STATIONS[0],
+      shift < 0 ? Math.max(goal, range + shift) : Math.min(Math.max(goal, range), range + shift),
+    );
+
+    const blows: (() => void)[] = [];
+    for (const [i, me] of parties.entries()) {
+      const them = parties[1 - i];
+      if (now >= me.back) me.shield = Math.min(me.battle.shield.strength, me.shield + me.battle.shield.climb);
+      const salvos = me.inbound.filter((s) => s.at <= now);
+      if (salvos.length) {
+        me.inbound = me.inbound.filter((s) => s.at > now);
+        for (const { count, round } of salvos) {
+          let beams = me.battle.stops * (1 + me.battle.mind.defense),
+            through = 0;
+          for (let n = 0; n < count; n++) {
+            if (beams >= 1 && beams-- && roll() < STOP) continue;
+            if (roll() > CATCH / me.nimble) continue;
+            if (me.decoys > 0 && me.decoys--) continue;
+            through++;
+          }
+          const { damage, shield, armor } = rounds[round];
+          for (; through > 0; through--) blows.push(() => strike(me, now, damage, shield, armor, false));
+        }
+      }
+      const held = range < ROUND && them.turn > me.turn ? them.turn : 0;
+      me.view = turned(me.view, me.show, Math.max(0, me.turn - held));
+      // The field and the drive take what they need. The guns charge with the rest.
+      const climbing = me.shield < me.battle.shield.strength ? (SURGE - 1) * me.field : 0;
+      const rest = me.supply - (me.draw - me.arms) - climbing - (moving[i] ? DRIVE * me.supply : 0);
+      const charge = me.arms ? Math.min(1, Math.max(0, rest / me.arms)) : 1;
+      const worn = them.shield <= HOLD * them.battle.shield.strength;
+      const bearing = me.guns.filter(({ gun }) => range <= gun.reach && bears(gun, me.view));
+      const wears = !worn && bearing.some(({ gun }) => !heavy(gun) && hits(gun, range, them) > 0.3);
+      for (const mount of bearing) {
+        const { gun } = mount;
+        if (now < mount.ready || (wears && heavy(gun)) || !charge) continue;
+        const chance = hits(gun, range, them);
+        // Nobody wastes a slug on a target that will be gone.
+        if (chance < 0.05) continue;
+        if (now > mount.ready + gun.cycle) mount.row = mount.run = 0;
+        let wait = (gun.cycle + gun.slows * mount.row++) / charge;
+        mount.run += gun.cycle;
+        if (gun.rest && mount.run >= gun.rest) {
+          wait += gun.rest;
+          mount.run = 0;
+        }
+        mount.ready = now + wait;
+        if (roll() < chance * (1 + me.battle.mind.aim))
+          blows.push(() => strike(them, now, gun.damage, gun.shield, gun.armor, heavy(gun)));
+      }
+      for (const tube of me.tubes) {
+        if (now < tube.ready || !opens(tube.door, me.view)) continue;
+        const fresh = Math.min(me.spare, Math.max(0, tube.tubes - tube.left));
+        const count = Math.min(tube.tubes, tube.left + fresh);
+        if (!count) continue;
+        me.spare -= fresh;
+        tube.left += fresh - count;
+        tube.ready = now + tube.cycle;
+        const [round] = tube.rounds;
+        them.inbound.push({ at: now + range / engines[round]!, count, round });
+      }
+    }
+    // Both fire before either counts what it cost.
+    for (const blow of blows) blow();
+  }
+  const [a, b] = parties.map((p) => Math.max(0, p.hull / p.whole));
+  return { winner: a === b ? null : a > b ? 0 : 1, seconds: now, left: [a, b] };
+}

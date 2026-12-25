@@ -18,6 +18,7 @@ import { subtract } from '../lib/flight/propagator';
 import { planet, makeSun } from './ship-worlds';
 import type { AssistSettings } from './ship-assist';
 import type { Course } from '../lib/flight/navigation';
+import type { Changes } from '../lib/fitting/locker';
 import type { ProspectPicture } from '../lib/flight/ship-industry';
 import {
   courseTrack,
@@ -1316,6 +1317,8 @@ export function shipView(
         traffic?: ScopeTraffic;
         // The belt's fields and Aurora's craft among them, for the solar chart.
         prospects?: ProspectPicture;
+        /** What a yard has put on Aurora and on the ships of her fleet. */
+        fits?: Record<string, Changes>;
         // The rings where patrolled space ends and worse begins, and a mark on each world to be wary of.
         security?: boolean;
         // The Manage board's books, inked over the stations of the orbital chart.
@@ -2194,7 +2197,9 @@ export function shipView(
       if (remote) hull.visible = craft.root.visible = drill.battery.visible = aurora.shields.root.visible = false;
       let animatingHull = false;
       let wrecking = false;
+      aurora.dress(layers.fits?.aurora);
       if (observed && observer) {
+        observed.dress(layers.fits?.[observer.ship.hull]);
         const { root, metresPerModelUnit } = observed;
         root.quaternion.copy(ship.quaternion);
         // Fit any hull to the same fraction of the window as Aurora.
@@ -2405,6 +2410,7 @@ export function shipView(
           beside = makeCapital(company.ship, dot);
           scene.add(beside.root);
         }
+        beside.dress(layers.fits?.[company.ship.hull]);
         const { root, metresPerModelUnit } = beside;
         const perMetre = sceneUnitsPerMetre * (framing?.scale ?? 1);
         const [x, y, z] = company.tangent;

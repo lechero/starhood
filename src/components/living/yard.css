@@ -1,0 +1,27 @@
+/* The yard: the whole window, because the bench needs the room. */
+.lv-yard {
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:none;
+  color:#ebf6ff;background:#06111e;color-scheme:dark;pointer-events:auto;font:500 14px/1.4 var(--font-sans);
+}
+.lv-yard[open] {display:flex;flex-direction:column}
+.lv-yard header {flex:none;display:flex;align-items:center;gap:14px;padding:14px 22px;background:#0a1a2a;border-bottom:1px solid #253c4e}
+.lv-yard header>div {margin-right:auto;min-width:0}
+.lv-yard h2 {font-size:20px;font-weight:580;letter-spacing:-.02em}
+.lv-yard header p {font-size:13px;color:#a3b8cd}
+.lv-yard header .sh-icon {min-width:44px;min-height:44px}
+.lv-yard-store {flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;padding:10px 22px;font-size:13px;color:#a3b8cd}
+.lv-yard-store ul {display:flex;flex-wrap:wrap;gap:8px 18px;margin:0;padding:0;list-style:none}
+.lv-yard-store li {display:flex;align-items:center;gap:6px}
+.lv-yard-store strong {font-weight:580;color:#ebf6ff}
+.lv-yard-store button {min-height:32px;padding:3px 10px;margin-left:4px;font-size:12.5px;color:#cfe3f6;background:#102336;border:1px solid #253c4e;border-radius:6px;cursor:pointer}
+.lv-yard-store button:disabled {opacity:.5;cursor:default}
+.lv-yard :is(header,.lv-yard-store) button:focus-visible {outline:2px solid #fff;outline-offset:-2px}
+.lv-yard-bench {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:6px 22px 22px;scrollbar-color:#345062 transparent}
+
+/* On a phone the bench keeps her picture at the top of this box while the lists run under it. */
+@media (max-width:700px) {
+  .lv-yard header {padding:10px 16px}
+  .lv-yard-store {padding:8px 16px;max-height:92px;overflow:auto}
+  .lv-yard-store button {min-height:44px}
+  .lv-yard-bench {padding:16px}
+}

@@ -1,0 +1,189 @@
+id,about,fact,chapter,time,level,from,checked by,note
+b2-ship-gungnir-class-1,ship/gungnir-class,"New dreadnought class, built to destroy a Prime without blowing up the star beside it.",19,3:48:47,stated,caption,,"book two; caption reads gungir, goir, gungar; Gungnir is our reading"
+b2-ship-gungnir-class-2,ship/gungnir-class,"Shares its design with USSS Nidhogg, which was never meant to use the main gun at close range.",18,3:29:06,stated,caption,,book two
+b2-ship-gungnir-class-3,ship/gungnir-class,The dreadnoughts are cone-shaped and built around one weapon.,32,6:23:28,stated,caption,,book two; seen by a panti; against the squared Nidhogg of our model and book one nidhogg-15
+b2-ship-gungnir-class-4,ship/gungnir-class,"Beside two dreadnoughts, half of Second Fleet looks tiny, battleships included.",16,3:00:10,stated,caption,,book two; no number given
+b2-ship-gungnir-class-5,ship/gungnir-class,"Much larger than a battleship, and slower to fill her FTL drive than any ship Kennedy knew.",36,7:05:58,stated,caption,,book two
+b2-ship-gungnir-class-6,ship/gungnir-class,Her FTL drive holds a single charge and cannot fill while the main gun charges.,16,3:00:40,stated,caption,,book two
+b2-ship-gungnir-class-7,ship/gungnir-class,"The main gun charges in 60 seconds, or 45 if the shields give up their power.",16,3:01:13,stated,caption,,book two; conflicts with b2-ship-gungnir-class-8
+b2-ship-gungnir-class-8,ship/gungnir-class,Later the charge takes 50 seconds.,36,7:07:01,stated,caption,,"book two; an improvement, or a second figure; conflicts with b2-ship-gungnir-class-7"
+b2-ship-gungnir-class-9,ship/gungnir-class,"Carries more MACs than a battleship, with better shields and armor.",19,3:50:59,stated,caption,,book two
+b2-ship-gungnir-class-10,ship/gungnir-class,Even her lesser MACs are larger than any MAC on the Republic flagship.,38,7:36:41,stated,caption,,book two
+b2-ship-gungnir-class-11,ship/gungnir-class,"Her Marines are ship's police, too few to land on a planet.",24,4:52:31,stated,caption,,book two
+b2-ship-gungnir-class-12,ship/gungnir-class,"Each member species gets one dreadnought of its own, and the others are shared.",16,2:55:34,stated,caption,,book two
+b2-ship-gungnir-class-13,ship/gungnir-class,Too clumsy for most tactics: she trades blows and turns a fresh side to the enemy.,36,7:06:45,stated,caption,,book two
+b2-ship-gungnir-class-14,ship/gungnir-class,"198 are finished when the great attack begins, enough for 66 teams of three.",32,6:27:15,stated,caption,,"book two; more than the 90 of the reserve, so many are new"
+b2-ship-gungnir-class-15,ship/gungnir-class,"Three are sent against each Prime, because one Prime may beat two of them.",30,6:02:39,stated,caption,,book two
+b2-ship-gungnir-class-16,ship/gungnir-class,28 of them bear rude puns as names.,35,7:00:16,stated,caption,,book two
+b2-ship-gungnir-class-17,ship/gungnir-class,"USSS Doom, second of the class, has a crew of humans only. Rear Admiral Thomas Hanh commands her.",16,2:55:42,stated,caption,,"book two; admiral heard as ha, Hann, Han"
+b2-ship-gungnir-class-18,ship/gungnir-class,"USSS Igan Von, crewed by Alumari, is the first of the class.",16,3:00:01,stated,caption,,"book two; caption reads Igan, Egan, igran, aganon"
+b2-ship-gungnir-class-19,ship/gungnir-class,USSS Mar Graven defends Sol with Doom until a hit silences her main gun.,24,4:50:35,stated,caption,,book two; name by ear
+b2-ship-gungnir-class-20,ship/gungnir-class,A dreadnought can move in front of a damaged sister and take the fire for her.,35,6:54:42,stated,caption,,book two
+b2-ship-gungnir-class-21,ship/gungnir-class,Two ramming ships strip USSS Tempest of her shield and damage her main gun.,35,6:54:34,stated,caption,,book two
+b2-ship-gungnir-class-22,ship/gungnir-class,USSS Carnage and one of her two sisters are lost when five Primes attack together.,38,7:33:49,stated,caption,,book two; the sister carries a rude name
+b2-ship-gungnir-class-23,ship/gungnir-class,"Others named: Triguard, Clenched Gauntlet, Hole Puncher, Gaping Maw, Alako Noro.",39,7:44:02,stated,caption,,"book two; names by ear, from chapters 35 to 39"
+b2-nidhogg-1,tns-nidhogg,Her star-killing weapon is called the Vastra. A ship has to be built specially to carry one.,4,41:15,stated,caption,,book two; we call it the stellar lance
+b2-nidhogg-2,tns-nidhogg,"The hidden reserve holds 90 dreadnoughts, guarded by virtual intelligences.",8,1:28:45,stated,caption,,book two; book one org-united-systems-88 has dozens or hundreds
+b2-nidhogg-3,tns-nidhogg,Reserve ships are to be taken apart and put together again with the Ultra MAC.,8,1:30:44,stated,caption,,book two
+b2-nidhogg-4,tns-nidhogg,She took decades to build and still counts as the largest ship ever made.,11,1:57:36,stated,caption,,book two
+b2-nidhogg-5,tns-nidhogg,Her crew mixes species: beaked faces and Alumari are remembered from her bridge.,16,2:55:26,stated,caption,,book two
+b2-nidhogg-6,tns-nidhogg,Her lesser guns are said to be the same MACs that battleships carry.,19,3:50:59,stated,caption,,"book two; against book one nidhogg-14, which gives her Mega MACs"
+b2-valor-1,tns-valor,The frigates of Thanatos are one and a half times as large as Lowelana.,1,8:12,stated,caption,,"book two; our table: 160 m against 120 m, 1.33 times; 1.5 times in length makes 180 m; the caption does not say length"
+b2-lowelana-1,tns-lowelana,"Too small for the frigate docks of Thanatos, she hangs in the adjustable clamps of the emergency bay.",1,8:21,stated,caption,,book two
+b2-thanatos-1,tns-thanatos,Reynolds counts 11 frigates and 100 fighters aboard.,5,55:18,stated,caption,,"book two; conflicts with b2-thanatos-2; against book one thanatos-11, ten frigates; Lowelana may be the eleventh"
+b2-thanatos-2,tns-thanatos,Tim says that she holds ten frigates.,14,2:33:03,stated,caption,,book two; conflicts with b2-thanatos-1
+b2-thanatos-3,tns-thanatos,A newcomer takes her for an asteroid.,1,6:30,stated,caption,,book two
+b2-thanatos-4,tns-thanatos,"Small for a carrier, and still the largest ship that the newcomer has seen.",1,7:14,stated,caption,,book two
+b2-thanatos-5,tns-thanatos,Larger than two ships of the Till Collective put together.,14,2:29:03,stated,caption,,book two
+b2-tripoli-1,tns-tripoli,"USSS Perforator, Captain Helena Missour, is a battleship of the quick response force.",9,1:32:01,stated,caption,,book two; names by ear
+b2-tripoli-2,tns-tripoli,"One battleship destroys 43 enemy ships in a minute, all their battleships within 20 seconds.",9,1:36:42,stated,caption,,book two
+b2-tripoli-3,tns-tripoli,Has at least two MACs at the stern.,9,1:35:18,stated,caption,,book two
+b2-tripoli-4,tns-tripoli,Rolls round her long axis in a fight so that every gun gets its turn.,9,1:35:49,stated,caption,,book two
+b2-tripoli-5,tns-tripoli,Battleships jump in first because their shields are the best in an ordinary fleet.,15,2:46:03,stated,caption,,book two
+b2-tripoli-6,tns-tripoli,"Two battleships, USSS Macedonia among them, are lost to the guns of one Prime.",24,4:46:46,stated,caption,,book two
+b2-leviathan-1,tns-leviathan,USSS Salacha Morpha is a carrier with destroyers of her own. Her name means shark.,9,1:32:17,stated,caption,,book two; name by ear; class not said
+b2-lacedaemon-1,tns-lacedaemon,Admiral Archibald leads the defense of Sol from her bridge.,29,5:44:37,stated,caption,,book two; caption reads lassad demon
+b2-ship-usss-overlord-1,ship/usss-overlord,Flagship of Seventh Fleet under Admiral Dubois.,15,2:43:50,stated,caption,,book two
+b2-ship-usss-overlord-2,ship/usss-overlord,A flagship gathers the sensor data of the whole fleet and stays out of the fighting.,15,2:47:20,stated,caption,,book two
+b2-armstrong-1,tns-armstrong,"USSS Galileo, also a scout frigate, watches the test of the Ultra MAC.",8,1:24:00,stated,caption,,book two
+b2-liberty-1,tns-liberty,Spins close above a Prime so that all of her MACs fire in turn.,24,4:49:46,stated,caption,,book two
+b2-liberty-2,tns-liberty,"Three more ships outlive the fight with the Prime: Tonchu, Solar Winds and War Spirit.",24,4:49:13,stated,caption,,book two; names by ear
+b2-org-omni-union-1,org/omni-union,Scouts have confirmed 600 million ships and are not finished.,3,27:31,stated,caption,,book two; book one org-omni-union-41 has 287 million in one system; the first count was 250 million
+b2-org-omni-union-2,org/omni-union,Four systems without a Prime hold just under 400 million ships.,30,6:04:33,stated,caption,,book two
+b2-org-omni-union-3,org/omni-union,"Those four systems have stations where ships dock, perhaps yards or research centers.",30,6:04:00,stated,caption,,book two
+b2-org-omni-union-4,org/omni-union,"Its landing force has infantry, artillery, armor and air support.",24,4:52:16,stated,caption,,book two
+b2-org-omni-union-5,org/omni-union,"About 200 robots with lasers attack a city hall in the open, without taking cover.",28,5:39:27,stated,caption,,book two
+b2-org-omni-union-6,org/omni-union,Republic ships and Omni Union ships are at the same level of technology.,10,1:52:05,stated,caption,,book two
+b2-org-omni-union-7,org/omni-union,"Its ships use no energy weapons against other ships, since the damage is not worth the power.",13,2:25:23,stated,caption,,book two; point defense is not mentioned; check the lasers on our hulls
+b2-omni-cruiser-1,tns-omni-cruiser,"Enemy ships choose targets by tonnage: battleships fire at battleships, cruisers at carriers.",36,7:09:26,stated,caption,,book two
+b2-omni-cruiser-2,tns-omni-cruiser,"One cruiser and the Republic flagship are an even match, and their shots glance off both shields.",38,7:28:53,stated,caption,,"book two; about power; our table has 520 m against 1,200 m"
+b2-omni-cruiser-3,tns-omni-cruiser,A United Systems frigate jumps in behind a cruiser and holes it from end to end.,38,7:29:01,stated,caption,,book two
+b2-ship-omni-ball-tank-1,ship/omni-ball-tank,A tank that rolls on balls and is built around a plasma cannon.,28,5:40:03,stated,caption,,book two
+b2-ship-omni-ball-tank-2,ship/omni-ball-tank,Its plasma shorts out shields and burns through Marine armor.,28,5:40:59,stated,caption,,book two
+b2-part-sensor-1,part/sensor,From a station taken at Sol the Omni Union copies sensors that see far deeper into subspace.,40,7:50:18,stated,caption,,book two
+b2-prime-1,tns-prime,The Primes are not all of one size.,4,35:07,stated,caption,,"book two; our 9,700 km can stay for Prime 29"
+b2-prime-2,tns-prime,"34 suspected and 15 possible Primes are on the map, less than half of all.",3,29:45,stated,caption,,book two
+b2-prime-3,tns-prime,Prime 82 loses MACs with numbers up to 512.,17,3:18:47,stated,caption,,book two; fits the 637 of prime-12
+b2-prime-4,tns-prime,Prime 82 loses engines with numbers up to 54.,17,3:22:45,stated,caption,,book two
+b2-prime-5,tns-prime,Under the crust lies a casing of armor that ordinary dreadnought MACs do not reach.,17,3:18:35,stated,caption,,book two
+b2-prime-6,tns-prime,One Prime has more than 600 cannons.,24,4:44:47,stated,caption,,book two; agrees with prime-12
+b2-prime-7,tns-prime,"Prime 82 has a warp engine, charges it in the middle of a battle and jumps out.",17,3:23:26,stated,caption,,book two; book one prime-23 says that Primes lack efficient warp
+b2-prime-8,tns-prime,"Five Primes jump into Sol together, close to Jupiter.",24,4:42:23,stated,caption,,book two
+b2-prime-9,tns-prime,"To make a new Prime, an old one hollows out a planet and fills it with machinery.",17,3:12:56,stated,caption,,book two
+b2-prime-10,tns-prime,"Factories on the shell of Prime 82 make alloys, and armor out of rock.",17,3:16:09,stated,caption,,book two
+b2-prime-11,tns-prime,The United Systems is not certain that warp disruptors would hold a Prime.,25,4:53:34,stated,caption,,book two; against book one event-operation-ragnarok-4
+b2-prime-12,tns-prime,106 Primes vote to let Prime 82 act alone.,7,1:19:56,stated,caption,,book two; agrees with prime-25
+b2-prime-13,tns-prime,"100 Primes vote after the second attack on Sol, so 101 exist with Prime 1.",40,7:48:53,worked out,caption,,book two; 107 less Prime 82 and the five at Sol; worked out from b2-prime-12
+b2-prime-14,tns-prime,26 Primes still answer Prime 1 late in the great attack.,40,7:56:04,stated,caption,,book two
+b2-prime-15,tns-prime,"13 Primes are left after the surrender, Prime 1 included.",40,8:02:05,stated,caption,,book two; conflicts with b2-prime-16
+b2-prime-16,tns-prime,Omega reports that about 20 Primes remain.,41,8:04:15,stated,caption,,book two; conflicts with b2-prime-15
+b2-prime-17,tns-prime,A built-in inhibitor cuts off any thought that a Prime should not have.,18,3:32:42,stated,caption,,book two
+b2-org-universal-omni-union-1,org/universal-omni-union,"The enemy in our galaxy is only one part, the 68,624th Vanguard of the Universal Omni Union.",40,8:01:00,stated,caption,,book two; caption reads 68624
+b2-org-universal-omni-union-2,org/universal-omni-union,"Its home lies 1.1 trillion light years away, far outside the visible universe.",41,8:07:00,stated,caption,,book two
+b2-org-universal-omni-union-3,org/universal-omni-union,Prime 1 says that it was born more than two billion years ago.,41,8:09:53,stated,caption,,book two; the caption garbles the number; probably 2.6 billion
+b2-org-universal-omni-union-4,org/universal-omni-union,"Prime 1 was once a living priest, turned into a machine as a punishment.",41,8:11:28,stated,caption,,book two; book one prime-19 calls it an artificial intelligence
+b2-org-universal-omni-union-5,org/universal-omni-union,"Most of the material taken from galaxies would probably go into a giant ship, the Grand Vessel.",41,8:05:57,stated,caption,,book two
+b2-org-universal-omni-union-6,org/universal-omni-union,"Prime 1 reports home once in 2,650 years. The next report is due in 14 months.",41,8:08:26,stated,caption,,book two; caption reads 2.65 th000
+b2-org-universal-omni-union-7,org/universal-omni-union,After a defeat a far larger force attacks every solar system of a galaxy at once.,41,8:13:17,stated,caption,,book two
+b2-org-universal-omni-union-8,org/universal-omni-union,"The builders still exist, and drones work on the Grand Vessel to this day.",42,8:16:59,stated,caption,,"book two; against book one org-omni-union-40, which has the makers dead"
+b2-org-universal-omni-union-9,org/universal-omni-union,"Minds rule, overdrones watch, drones build. A drone suspects that the guard machines are made from criminals.",42,8:25:09,stated,caption,,book two; the last part is a guess inside the story
+b2-species-drones-1,species/drones,"A conquered people, altered to live long and work, whose own name nobody remembers.",42,8:27:35,stated,caption,,book two
+b2-species-drones-2,species/drones,Three eyes and mandibles.,42,8:20:11,stated,caption,,book two
+b2-species-drones-3,species/drones,"Flesh mixed with metal parts, such as a claw.",42,8:19:54,stated,caption,,book two
+b2-species-drones-4,species/drones,The heading of the chapter calls the drone Naza humanoid.,42,8:16:59,stated,caption,,book two; name by ear
+b2-species-panti-1,species/panti,People of the Mualan who have moved their minds into machines.,12,2:16:01,stated,caption,,"book two; captions: pany, panti, py; mualan, maalan, Walton"
+b2-species-panti-2,species/panti,"The envoy ZBC 446 has a human outline with a rounder head, longer arms and five fingers.",12,2:11:57,stated,caption,,book two
+b2-species-panti-3,species/panti,"The whole head seems to be a camera, so the envoy never turns it.",12,2:14:12,stated,caption,,book two
+b2-species-panti-4,species/panti,"The change takes ten years, and six in ten do not survive it.",12,2:16:17,stated,caption,,book two
+b2-species-panti-5,species/panti,After 500 years a quarter of the population has made the change.,12,2:16:25,stated,caption,,book two
+b2-species-panti-6,species/panti,Most deaths come in the first three years of the change.,37,7:17:10,stated,caption,,book two
+b2-species-panti-7,species/panti,The church taught that no other thinking beings lived in the galaxy.,32,6:19:45,stated,caption,,book two
+b2-species-panti-8,species/panti,The battery of a mind cut off from its ship lasts 99 years.,37,7:25:15,stated,caption,,book two
+b2-ship-panti-ship-1,ship/panti-ship,Pilot and ship are one: B.I. 41 fires thrusters and feels damage as a body would.,32,6:17:46,worked out,caption,,"book two; person and ship share one name, and chapters 34 and 37 speak of the hull as the self"
+b2-ship-panti-ship-2,ship/panti-ship,Slightly larger than one of the small classes of United Systems warship.,32,6:22:50,stated,caption,,book two; the class is not named; we read frigate
+b2-ship-panti-ship-3,ship/panti-ship,"Battleships, carriers and dreadnoughts of the United Systems dwarf every ship of the Panti.",32,6:22:50,stated,caption,,book two
+b2-ship-panti-ship-4,ship/panti-ship,Charges two MACs at a time and fires missiles with nuclear warheads.,34,6:40:34,stated,caption,,book two
+b2-ship-panti-ship-5,ship/panti-ship,Turrets of point defense on its sides stop incoming missiles.,34,6:39:50,stated,caption,,book two; turrets are our word; the caption says PDS
+b2-ship-panti-ship-6,ship/panti-ship,"Thrusters at deck, keel and bow let it dodge shots that are already on the way.",34,6:42:09,stated,caption,,book two
+b2-ship-panti-ship-7,ship/panti-ship,"Light and quick, so it survives by not being hit.",36,7:09:10,stated,caption,,book two
+b2-ship-panti-ship-8,ship/panti-ship,Has a cockpit with air for a living student.,37,7:23:32,stated,caption,,book two
+b2-ship-panti-ship-9,ship/panti-ship,"The church designs and builds the ships, and owners add parts bought from companies.",37,7:13:03,stated,caption,,book two
+b2-ship-panti-ship-10,ship/panti-ship,A supply ship refills shells and missiles during the campaign.,37,7:16:20,stated,caption,,book two
+b2-org-panti-1,org/panti,Fewest ships of the four allied governments.,32,6:26:08,stated,caption,,book two
+b2-org-panti-2,org/panti,Weapons and shields a little better than the Republic's and far below those of the United Systems.,32,6:26:15,stated,caption,,book two
+b2-org-panti-3,org/panti,Their attacks on enemy computers make Omni Union ships shoot at each other.,15,2:49:01,stated,caption,,book two
+b2-org-till-collective-1,org/till-collective,Four peoples of one star system have joined as the Till Collective.,10,1:44:44,stated,caption,,"book two; captions: dtil, Datil, tillen; name uncertain"
+b2-org-till-collective-2,org/till-collective,"Three of the peoples come from one planet, the Enor Rinka from another.",10,1:54:20,stated,caption,,book two
+b2-org-till-collective-3,org/till-collective,"The four take turns in leading the system, and each elects its own leaders.",10,1:54:36,stated,caption,,book two
+b2-org-till-collective-4,org/till-collective,Has ten million ships that can fight.,19,3:41:06,stated,caption,,book two
+b2-org-till-collective-5,org/till-collective,"Has held off six attacks, the last with over half a million enemy ships.",5,55:42,stated,caption,,book two; the count of six is at 54:03
+b2-org-till-collective-6,org/till-collective,Loses a larger share of its ships than any ally in the great attack.,36,7:09:02,stated,caption,,book two
+b2-species-enor-rinka-1,species/enor-rinka,"High Fighter Gun, their military leader, stands about 11 ft (3.4 m).",30,5:56:30,stated,caption,,"book two; captions: inoran, inura, yinka, enor rinka"
+b2-species-enor-rinka-2,species/enor-rinka,"Ambassador Eenie stands about 7 ft (2.1 m), so size varies greatly.",30,5:56:30,stated,caption,,book two
+b2-species-enor-rinka-3,species/enor-rinka,Teeth fit to tear meat and break bone.,19,3:44:42,stated,caption,,book two
+b2-species-enor-rinka-4,species/enor-rinka,Envoys talk in silence through implants that they call mental links.,14,2:29:18,stated,caption,,book two
+b2-species-maril-1,species/maril,"Short and stocky, with four eyes.",10,1:44:28,stated,caption,,"book two; captions: Merl, Marill, maril"
+b2-species-pexa-1,species/pexa,"Slender, with six arms and three fingers on each hand.",10,1:44:28,stated,caption,,book two
+b2-species-zandi-1,species/zandi,"Sturdy, with clawed fingers and natural plates over the skin.",10,1:44:35,stated,caption,,"book two; captions: xandi, zandi, zith"
+b2-species-zandi-2,species/zandi,No blood cells. The fluid that carries oxygen holds hemocyanin.,14,2:38:32,stated,caption,,book two
+b2-species-alumari-1,species/alumari,"Eight limbs, eight eyes and mandibles.",1,1:45,stated,caption,,book two; the first description of a body; book one had none
+b2-species-alumari-2,species/alumari,"Their joints bend the way that others expect, and they move smoothly.",1,1:52,stated,caption,,book two
+b2-species-alumari-3,species/alumari,Uleena uses them as an example of a short people.,5,56:30,stated,caption,,"book two; against our 1.7 m, which is ours"
+b2-species-alumari-4,species/alumari,They have a carapace.,36,7:07:51,stated,caption,,book two; caption reads carace
+b2-species-alumari-5,species/alumari,They have claws and nibble the backs of them clean under stress.,39,7:38:17,stated,caption,,book two
+b2-species-alumari-6,species/alumari,Their blood system is close to that of the Zandi.,14,2:38:48,stated,caption,,book two
+b2-species-alumari-7,species/alumari,Before space travel they lived in vast hives.,18,3:34:25,stated,caption,,book two
+b2-species-alumari-8,species/alumari,Their cradle world is heard as Al Unus.,35,7:00:07,stated,caption,,book two
+b2-species-alumari-9,species/alumari,The Alumari Renegade is a bestselling series that insults many of them and gets their bodies wrong.,39,7:45:06,stated,caption,,book two; agrees with the task card; see species-alumari-4
+b2-species-alumari-10,species/alumari,"One suit of R9 armor can fit a human, an Alumari or a Knuknu.",21,4:10:58,stated,caption,,book two; hard to square with eight limbs; some must fold away
+b2-species-knuknu-1,species/knuknu,Feathers grow on their arms.,36,7:07:59,stated,caption,,book two
+b2-species-knuknu-2,species/knuknu,"They are allergic to caffeine, yet they love coffee without it.",39,7:41:22,stated,caption,,book two
+b2-species-knuknu-3,species/knuknu,Armor made for them has a helmet shaped like a beak.,21,4:10:44,stated,caption,,book two
+b2-species-knuknu-4,species/knuknu,Their cradle world is heard as Yon's.,36,7:03:43,stated,caption,,book two
+b2-species-oan-1,species/oan,Barin Onah has feathers.,31,6:11:51,stated,caption,,book two
+b2-species-oan-2,species/oan,Barin Onah has talons for hands.,38,7:36:03,stated,caption,,book two; a hand is mentioned as well
+b2-species-iselin-1,species/iselin,High Ambassador Kar Shuel is 5 ft 11 in (1.80 m) tall.,6,59:55,stated,caption,,book two; caption reads 511; the average is 1.75 m
+b2-species-urakari-1,species/urakari,Seldom taller than 5 ft 7 in (1.70 m).,6,1:00:03,stated,caption,,book two; caption reads 57
+b2-species-kinran-1,species/kinran,"Eyes all round the head, so they need not turn to look at anyone.",12,2:12:46,stated,caption,,book two
+b2-species-gont-1,species/gont,Their build rules out the R9 armor that three other peoples share.,21,4:12:55,stated,caption,,book two
+b2-species-gont-2,species/gont,Horu is the first Gont whom Kennedy has seen at a bridge post.,36,7:07:25,stated,caption,,book two
+b2-species-dorin-1,species/dorin,The only people still rated as a threat in the United Systems' list of species.,5,52:07,stated,caption,,book two; caption reads delin
+b2-org-united-systems-1,org/united-systems,"Eighth Fleet: 2.5 million frigates, 2.3 million destroyers, 150,000 battleships, 50,000 carriers.",10,1:51:32,stated,caption,,book two; caption reads 25 million frigates; 2.5 fits the stated total of 5 million
+b2-org-united-systems-2,org/united-systems,"The quick response force in Republic space has five battleships, three carriers and 100 destroyers.",3,26:27,stated,caption,,book two
+b2-org-united-systems-3,org/united-systems,"At Pinor 3 one Prime and 1,395,000 ships destroy 82 of 90 United Systems ships.",11,2:04:15,stated,caption,,book two
+b2-org-united-systems-4,org/united-systems,"A new people is rated A if it cooperates, B if it may be a threat, C if harmless.",5,51:41,stated,caption,,book two
+b2-org-united-systems-5,org/united-systems,"Standard battle order: battleships jump first, then the flagship, the carriers and all the rest.",15,2:46:03,stated,caption,,book two
+b2-org-united-systems-6,org/united-systems,"33 teams attack at a time, each with three dreadnoughts, while as many wait in reserve.",32,6:27:08,stated,caption,,book two
+b2-org-united-systems-7,org/united-systems,"One team of 25,000 United Systems ships takes the first volley without a loss.",34,6:42:54,stated,caption,,book two
+b2-org-front-of-humanity-1,org/front-of-humanity,A secret group that wants humans to be alone. Its agent nearly ruins the trade treaty.,22,4:24:22,stated,caption,,book two
+b2-org-earth-planetary-government-1,org/earth-planetary-government,Keeps people without papers off the shuttles when Earth is evacuated.,29,5:45:34,stated,caption,,book two
+b2-org-republic-1,org/republic,"Its yards build ships for new United Systems fleets, to United Systems standards.",2,13:45,stated,caption,,book two
+b2-org-republic-2,org/republic,Drops its ban on weapons that ruin a climate for the first attack on a Prime.,16,3:04:35,stated,caption,,book two; see org-republic-44
+b2-org-republic-3,org/republic,"When one member adds ships the others do too, which explains 250 million ships.",19,3:51:54,stated,caption,,book two
+b2-person-barin-onah-1,person/barin-onah,"Barin Onah is one Oan with two names, and leads Strike Team 14 from the flagship.",32,6:29:22,stated,caption,,book two; settles Barlin or Onah in factions.md
+b2-ship-rsv-tlilo-1,ship/rsv-tlilo,"An unarmed diplomatic ship of the Republic, handsome inside.",6,1:01:57,stated,caption,,"book two; captions: too, Lilo, tamoo, T liimo"
+b2-ship-rsv-tlilo-2,ship/rsv-tlilo,"Has a conference room by the airlock, and the walk from bridge to mess is short.",6,1:08:00,stated,caption,,book two; the conference room is in chapter 12
+b2-ship-rsv-tlilo-3,ship/rsv-tlilo,Her computers are too small for Omega.,15,2:52:29,stated,caption,,book two
+b2-place-regar-1,place/regar,"The station at Regar is now the Galactic Diplomacy Station, once a forum for settling disputes.",1,1:21,stated,caption,,"book two; captions: Rara, regar"
+b2-place-earth-1,place/earth,"Nearly all of the surface is built over, with buildings larger than mountains.",6,1:10:05,stated,caption,,book two
+b2-part-ultra-mac-1,part/ultra-mac,A spinal cannon that fires a solid spike with an A1 warhead into a planet.,8,1:25:24,stated,caption,,book two
+b2-part-ultra-mac-2,part/ultra-mac,In the test the planet breaks apart ten seconds after impact.,8,1:25:49,stated,caption,,book two
+b2-part-ultra-mac-3,part/ultra-mac,The shot goes about halfway to the core of a common planet.,19,3:48:54,stated,caption,,book two
+b2-part-ultra-mac-4,part/ultra-mac,A signal can switch off a warhead that misses.,8,1:21:52,stated,caption,,book two
+b2-part-warhead-1,part/warhead,The A1 is a payload of nuclear nanites. Its development set off the nanite plague.,8,1:23:25,stated,caption,,book two; settles which weapon it was; see factions.md part 8
+b2-part-warhead-2,part/warhead,The A3 is called the nano bomb and the A4 the nova bomb.,8,1:23:03,stated,caption,,book two
+b2-part-other-1,part/other,"A disabled United Systems ship ruins its own reactor, drives and computers but spares life support.",30,6:05:11,stated,caption,,book two
+b2-part-mine-1,part/mine,Seventh Fleet leaves mines where ships are most likely to come out of a jump.,15,2:53:00,stated,caption,,book two
+b2-part-disruptor-1,part/disruptor,"The United Systems could jam jumps at Sol, but doing so without pause burns too much fuel.",25,4:53:18,stated,caption,,book two
+b2-part-ftl-1,part/ftl,"The smaller a ship, the more her crew feels a jump.",9,1:33:36,stated,caption,,book two
+b2-part-ai-1,part/ai,The AI John replaces Omega aboard USSS Doom. It thinks like a soldier and shows little humor.,24,4:45:50,stated,caption,,book two
+b2-part-ai-2,part/ai,Omega can shut down the guns and warp drive of a Prime for about 45 seconds.,35,6:56:51,stated,caption,,book two
+b2-ship-ql-891-1,ship/ql-891,"Armored shuttle with warp drive, two missiles and a 35 mm Gatling gun, but no shields.",21,4:10:18,stated,caption,,book two
+b2-ship-ql-891-2,ship/ql-891,"Glossy black, made to pass for a rich civilian's shuttle, and without windows.",21,4:09:47,stated,caption,,book two
+b2-ship-ql-891-3,ship/ql-891,"As small as a ship with warp drive can be, and too heavy for a city street.",21,4:14:49,stated,caption,,book two; the size is at 4:09:55
+b2-part-armor-1,part/armor,"The R9 Guardian suit is new. Directors wear it, and it hides their species.",21,4:11:22,stated,caption,,book two
+b2-part-other-2,part/other,The AT9 shoulder launcher destroys an enemy tank with one shot.,28,5:42:12,stated,caption,,book two
+b2-person-frederick-kennedy-1,person/frederick-kennedy,"A Knuknu raised by humans on Mars, rear admiral aboard a dreadnought.",36,7:02:57,stated,caption,,book two
+b2-person-leviticus-reaver-1,person/leviticus-reaver,Fleet Admiral who plans the great attack. One eye and one hand are lost.,30,5:57:20,stated,caption,,book two; the hand is a machine
+b2-omni-disruptor-1,tns-omni-disruptor,"The Omni Union copied its warp disruptors from captured technology, and the allies have found the source.",30,6:04:48,stated,caption,,book two; supports our stolen hull; whose technology it was is not said
+b2-org-united-systems-8,org/united-systems,Military spaceships have no windows. Marine Power prefers space stations for the view.,21,4:04:29,stated,caption,,book two; against window rows on our hulls; book one gives the envoy shuttle large windows

@@ -1,4 +1,4 @@
-import { For, Show, createMemo } from 'solid-js';
+import { For, Show, createMemo, createSignal } from 'solid-js';
 
 import { Glyph } from '~/components/ui/icons';
 import { type Career, formatDays } from '~/lib/world/career';
@@ -27,17 +27,22 @@ import {
   INTERCEPT_ODDS,
   STATION_GUNS,
   STOP_ODDS,
+  crewOdds,
 } from '~/lib/world/desk';
 import { escapeOdds, fightOdds } from '~/lib/world/encounters';
 import { FACTIONS, standingTier } from '~/lib/world/factions';
 import { FACTION_COLOR, SQUADRON_BY_ID, inSentence, opening } from '~/lib/world/forces';
 import { PORTS, type PortId } from '~/lib/world/ports';
-import { guardStrength, squadronStrength, strengthOf, strikeOdds } from '~/lib/world/raids';
-import { REFITS, cannotFit, captainStrength, fittedTo, refitsAt, yardOwner } from '~/lib/world/refits';
+import { squadronStrength, strengthOf } from '~/lib/world/raids';
+import { differing } from '~/lib/fitting/locker';
+import { onMounts } from '~/lib/fitting/bench';
+import { captainStrength, fittedTo, fittingShip } from '~/lib/world/refits';
+import { yardOwner } from '~/lib/world/yard';
 import { aboard, ownShipWaits } from '~/lib/world/aboard';
 import type { SecurityLevel } from '~/lib/world/security';
 import { NAVY, RANK_RATE, isNavy, rankOf } from '~/lib/world/service';
 import type { LaunchOrder } from '~/lib/world/trading';
+import { CareerYard } from './CareerYard';
 import { FleetWork, fleetProgress } from './FleetWork';
 import type { LivingForces } from './living-forces';
 import { answerLine, dateOf, momentOf, raidLine } from './news';
@@ -111,25 +116,33 @@ export function JobsCard(props: {
   const results = () => book().results.slice(-4).reverse();
 
   const own = () => captainStrength(props.career);
-  const yard = () => {
+  /** Parts on the captain's own ship that she was not built with. */
+  const parts = createMemo(() => {
+    const ship = fittingShip(props.career.ships[0]);
+    const now = fittedTo(props.career);
+    return onMounts(
+      now,
+      differing(ship, ship.standard, now).filter((id) => now.fit[id]),
+    );
+  });
+  /** The power whose yard is at the port she lies at. */
+  const owner = () => {
     const port = docked();
-    return port ? refitsAt(port) : [];
+    return port && yardOwner(port);
   };
+  const [yard, openYard] = createSignal(false);
 
   /** Your side against a crew at a port now: what a hunt, or a strike on the convoy you fly with, would find. */
   const odds = (port: PortId, crewId: string, convoy: Class | null) => {
     const raiders = SQUADRON_BY_ID.get(crewId);
     if (!raiders) return '';
-    const ours =
-      own() + guardStrength(props.forces.raids.guardsAt(port, props.jd)) + (convoy ? strengthOf(convoy) : 0);
-    const theirs = squadronStrength(raiders);
+    const chance = crewOdds(props.career, props.forces.raids, port, raiders, props.jd, convoy);
     const crew = inSentence(raiders.name);
-    if (convoy) {
-      if (theirs < ours) return `With the guards at ${portName(port)} now, ${crew} would let her pass.`;
-      return `If ${crew} strike, about ${Math.round(100 * strikeOdds(theirs, ours))}% they take her.`;
-    }
-    if (ours > theirs) return `With the guards at ${portName(port)} now, ${crew} would run rather than fight.`;
-    return `With the guards at ${portName(port)} now, about ${Math.round((100 * ours) / (ours + theirs))}% to win.`;
+    const guards = `With the guards at ${portName(port)} now,`;
+    if (chance === null) return `${guards} ${crew} would ${convoy ? 'let her pass' : 'run rather than fight'}.`;
+    return convoy
+      ? `If ${crew} strike, about ${percent(1 - chance)} they take her.`
+      : `${guards} about ${percent(chance)} to win.`;
   };
   const reportedAt = (port: PortId) => [...intel().reported.values()].find((r) => r.port === port);
   /** A side's ships at a port now, by their timetables. */
@@ -369,61 +382,37 @@ export function JobsCard(props: {
         <p class="lv-note">
           {props.career.loan
             ? `On loan from the ${NAVY[props.career.loan.navy].force}: the jobs you take ride in her. ${ownShipWaits(props.career)}`
-            : fittedTo(props.career).length
-              ? `Fitted: ${fittedTo(props.career)
-                  .map((id) => REFITS[id].name.toLowerCase())
-                  .join(', ')}.`
-              : 'No refits yet. A courier counts for little in a fight.'}
+            : parts()
+              ? `Fitted: ${parts()}.`
+              : 'As she was built. A courier counts for little in a fight.'}
         </p>
-        <Show
-          when={yard().length}
-          fallback={
-            <p class="lv-note">Refits are fitted at the shipyards: Highport, Shackleton Port and Phobos Yard.</p>
-          }
-        >
-          <p class="lv-note">
-            Yard at {portName(docked()!)}, run by {FACTIONS[yardOwner(docked()!)!].name}: you are{' '}
-            {standingTier(props.career.standing[yardOwner(docked()!)!])} with them.
-          </p>
-          <ul class="lv-jobs-list">
-            <For each={yard()}>
-              {(refit) => {
-                const why = () => cannotFit(props.career, refit);
-                const fitted = () => fittedTo(props.career).includes(refit.id);
-                return (
-                  <li class="lv-job" data-fitted={fitted() ? '' : undefined}>
-                    <div class="lv-job-head">
-                      <strong>{refit.name}</strong>
-                      <span class="tabular">{money(refit.price)}</span>
-                    </div>
-                    <p class="lv-job-terms">
-                      {refit.blurb} Strength +{strength(refit.strength)}.
-                    </p>
-                    <div class="lv-job-actions">
-                      <Show when={!fitted()} fallback={<span class="lv-note">Fitted.</span>}>
-                        <button
-                          type="button"
-                          class="lv-button"
-                          disabled={!!why() || !!props.busy}
-                          onClick={() =>
-                            ask(
-                              { kind: 'contract', action: 'refit', id: refit.id },
-                              `Fit ${refit.name.toLowerCase()} to ${ship().name} for ${money(refit.price)}?`,
-                            )
-                          }
-                        >
-                          Fit
-                        </button>
-                        <span class="lv-note">{why() || (refit.trusted ? 'For captains the yard trusts.' : '')}</span>
-                      </Show>
-                    </div>
-                  </li>
-                );
-              }}
-            </For>
-          </ul>
-        </Show>
+        <p class="lv-note">
+          <Show
+            when={owner()}
+            fallback="Parts are sold and fitted at the shipyards: Highport, Shackleton Port and Phobos Yard."
+          >
+            {(owner) => (
+              <>
+                Yard at {portName(docked()!)}, run by {FACTIONS[owner()].name}: you are{' '}
+                {standingTier(props.career.standing[owner()])} with them.
+              </>
+            )}
+          </Show>
+        </p>
+        <button type="button" class="lv-button" aria-haspopup="dialog" onClick={() => openYard(true)}>
+          Parts and fitting
+        </button>
       </div>
+      <Show when={yard()}>
+        <CareerYard
+          career={props.career}
+          jd={props.jd}
+          busy={props.busy}
+          message={props.message}
+          onCommand={props.onCommand}
+          onClose={() => openYard(false)}
+        />
+      </Show>
 
       <h3>Raids, last {NEWS_DAYS} days</h3>
       <Show when={news().length} fallback={<p class="lv-note">No raids reported. The crews are home, or biding their time.</p>}>

@@ -1,0 +1,68 @@
+import type { HullSpec } from './spec';
+
+// 130 m, so one metre is 3.077 units and one block 80 by 80 by 61.5.
+export const spec: HullSpec = {
+  color: 0xc9ccff,
+  plume: 0xc9ccff,
+  lips: -200,
+  // The same vents stand in the bow, for the way back.
+  drives: [[13.5, -18.5, 48]],
+  outline: [
+    [67, -13, -79],
+    [155, 117, -123],
+    [142, 128, -120],
+    [155, 116, -123],
+    [142, 123, -120],
+    [155, 123, -123],
+    [142, 127, -120],
+    [155, 129, -123],
+    [142, 127, -120],
+    [155, 117, -123],
+    [67, -13, -79],
+  ],
+  views: [
+    { label: 'Folded machines', pose: [40, 25, 30, 1.2, 1.2, 130] },
+    { label: 'Drop blocks', pose: [-20, 40, -15, 1.15, 1.45, 210] },
+  ],
+  mounts: [
+    {
+      id: 'drop-block',
+      name: 'Drop block',
+      size: 'M',
+      mount: 'bay',
+      at: [120, 0, 9.85],
+      up: [0, 0, -1],
+      part: 'drop-block',
+      count: 4,
+      step: [-80, 0, 0],
+    },
+    {
+      id: 'shoulder-gun',
+      name: 'Shoulder gun',
+      size: 'S',
+      mount: 'turret',
+      at: [80, 52.31, 42.46],
+      facing: [0, 1, 0],
+      arc: 85,
+      part: 'rail-s',
+      count: 2,
+      step: [-160, 0, 0],
+      mirror: true,
+    },
+    { id: 'bow-laser', name: 'Bow laser', size: 'S', mount: 'turret', at: [176.92, 0, 51.69], arc: 170, part: 'pdl' },
+    {
+      id: 'stern-laser',
+      name: 'Stern laser',
+      size: 'S',
+      mount: 'turret',
+      at: [-176.92, 0, 51.69],
+      facing: [-1, 0, 0],
+      arc: 170,
+      part: 'pdl',
+    },
+    { id: 'reactor', name: 'Reactor', size: 'M', mount: 'internal', at: [-120, 0, 30], part: 'reactor-m' },
+    { id: 'shield', name: 'Shield generator', size: 'M', mount: 'internal', at: [120, 0, 30], part: 'shield-m' },
+    { id: 'warp-drive', name: 'Warp drive', size: 'M', mount: 'internal', at: [-40, 0, 30], part: 'ftl-m' },
+    { id: 'deck-mount', name: 'Deck mount', size: 'M', mount: 'external', at: [-80, 0, 51.69] },
+  ],
+};

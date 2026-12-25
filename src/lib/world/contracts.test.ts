@@ -18,7 +18,7 @@ import {
 } from './contracts';
 import { ContractDesk } from './desk';
 import { FACTION_IDS, type FactionId, relation } from './factions';
-import { REFITS, cannotFit, captainStrength, repairsFor } from './refits';
+import { captainStrength, repairsFor } from './refits';
 import { SQUADRON_BY_ID } from './forces';
 import type { PortId } from './ports';
 import type { TradeSave } from './trading';
@@ -426,52 +426,35 @@ describe('a charter', () => {
   });
 });
 
-describe('refits', () => {
-  const jd = fresh().clock.jd;
-  const at = (port: PortId, tweak: (c: Career) => Career = (c) => c) => tweak(docked(fresh(), port, jd));
-
-  it('are sold at the yards, to captains the yard deals with', () => {
-    expect(cannotFit(at('occator'), REFITS['point-defence'])).toMatch(/does not fit these/);
-    expect(cannotFit(at('shackleton'), REFITS['point-defence'])).toBe('');
-    expect(cannotFit(at('shackleton'), REFITS.sensors)).toMatch(/wants Trusted standing/);
-    expect(cannotFit(at('shackleton', standing('selene', 30)), REFITS.sensors)).toBe('');
-    expect(cannotFit(at('shackleton', standing('selene', -30)), REFITS['point-defence'])).toMatch(/will not work on your ship/);
-    expect(cannotFit(at('shackleton', standing('selene', 30)), REFITS.missiles)).toMatch(/does not fit these/);
-    expect(cannotFit(at('highport', (c) => ({ ...c, credits: 100 })), REFITS.armour)).toMatch(/Not enough credits/);
+describe('parts on the captain’s ship', () => {
+  const ship = fresh().ships[0].id;
+  const armed = (c: Career): Career => ({
+    ...c,
+    locker: {
+      parts: {},
+      plans: [],
+      kept: [],
+      fits: { [ship]: { fit: { defense: 'pdl-grid', belt: 'plating-light' } } },
+    },
   });
 
-  it('cost credits once and add to what the ship brings to a fight', () => {
-    const career = at('shackleton');
-    const desk = new ContractDesk(career);
-    expect(captainStrength(career)).toBe(1);
-    const { career: fitted, message } = desk.command(career, { kind: 'contract', action: 'refit', id: 'point-defence' });
-    expect(message).toMatch(/Point-defence turrets fitted to/);
-    expect(fitted.credits).toBe(career.credits - REFITS['point-defence'].price);
-    expect(captainStrength(fitted)).toBe(1.5);
-    expect(desk.command(fitted, { kind: 'contract', action: 'refit', id: 'point-defence' }).message).toBe('Fitted.');
-    expect(desk.command(fitted, { kind: 'contract', action: 'refit', id: 'warp-drive' }).message).toBe('No such refit.');
-  });
-
-  it('go to sea with the captain: a patrol counts the ship as fitted, armour halves repairs', () => {
-    const ship = fresh().ships[0].id;
-    const armed = (c: Career): Career => ({ ...c, fitted: { [ship]: ['point-defence', 'armour'] } });
+  it('go to sea with the captain: a patrol counts them, and armor halves repairs', () => {
     const { career } = signed('occator', 'patrol', armed);
+    expect(captainStrength(career)).toBe(2);
     expect(career.contracts!.duties[0].strength).toBe(2);
     expect(repairsFor(career, REPAIRS)).toBe(REPAIRS / 2);
     expect(repairsFor(fresh(), REPAIRS)).toBe(REPAIRS);
   });
 
-  it('and charters survive a save; a refit fitted twice does not', () => {
-    const { career } = signed('shackleton', 'charter', standing('selene', 30));
-    const ship = career.ships[0].id;
-    const saved = { ...career, trade: undefined, fitted: { [ship]: ['sensors'] } };
+  it('and charters survive a save', () => {
+    const { career } = signed('shackleton', 'charter', (c) => armed(standing('selene', 30)(c)));
+    const saved = { ...career, trade: undefined };
     const parsed = parseCareer(JSON.parse(JSON.stringify(saved)));
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.career.contracts).toEqual(career.contracts);
-      expect(parsed.career.fitted).toEqual({ [ship]: ['sensors'] });
+      expect(parsed.career.locker).toEqual(career.locker);
     }
-    expect(parseCareer(JSON.parse(JSON.stringify({ ...saved, fitted: { [ship]: ['sensors', 'sensors'] } }))).ok).toBe(false);
     const lost = JSON.parse(JSON.stringify(saved));
     lost.contracts.jobs[0].leg = 5;
     expect(parseCareer(lost).ok).toBe(false);
