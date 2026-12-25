@@ -214,7 +214,13 @@ function approach(unit: Unit, goal: Vec3, drift: Vec3, step = 0): Vec3 {
 export const escortOffset: Vec3 = [2050, 1920, 430];
 /** Where each ship of a formation keeps from the flagship, in metres: Vigil
  * first, then the task force. */
-export const posts: Vec3[] = [escortOffset, [-8900, -2700, 320], [-9700, 1950, -360]];
+export const posts: Vec3[] = [
+  escortOffset,
+  [-8900, -2700, 320],
+  [-9700, 1950, -360],
+  [-3200, -7400, -540],
+  [-3900, 7600, 520],
+];
 // Farther than this from her station an escort corrects it, in metres.
 const slack = 600;
 // Seconds between two looks at a course that chases somebody.

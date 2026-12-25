@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import { hostileThrust, hullDrives } from '../lib/flight/ranges';
+import { castOf, exerciseById, exerciseOf, exercises, listShips } from './battle-scenarios';
+import { park, patrol, patrolAt } from './battle-trials';
+import { capitals } from './capital-table';
+import { posts } from './fleet-orders';
+import { mindOf } from './raid-command';
+import { raidStarts } from './raid-start';
+import { ratedG, type Unit, type VesselBattle } from './vessel-battle';
+
+const ships = (game: VesselBattle, friendly: boolean) =>
+  game.units.filter((u) => u.kind === 'Ship' && u.friendly === friendly);
+function joined(id: string) {
+  const { game } = patrol();
+  game.scenario = castOf(exerciseById(id)!);
+  game.assemble();
+  game.engage(exerciseById(id)!.start, 3);
+  return game;
+}
+
+/** Bring a ship to this many metres off Aurora's bow, at rest beside her. */
+const ahead = (game: VesselBattle, unit: Unit, metres: number) => park(game, unit, [metres, 0, 0]);
+
+describe('the scenarios', () => {
+  it('have names of their own and only ships the charts know', () => {
+    expect(new Set(exercises.map((e) => e.id)).size).toBe(exercises.length);
+    expect(new Set(exercises.map((e) => e.name)).size).toBe(exercises.length);
+    const hulls = capitals.map((c) => c.hull as string);
+    for (const { name, hostiles, allies, start } of exercises) {
+      expect(raidStarts.map((r) => r.start), name).toContain(start);
+      expect(hostiles.length, name).toBeGreaterThan(0);
+      expect(allies.length, name).toBeLessThan(posts.length);
+      const all = [...hostiles, ...allies];
+      for (const { hull } of all) expect(hulls, name).toContain(hull);
+      // Two ships of one name could not be told apart on the plot, and the
+      // fleet about Earth is on it too. There is only one Ton-Emora.
+      expect(new Set(all.map((s) => s.name)).size, name).toBe(all.length);
+      const taken = capitals.map((c) => c.name).filter((n) => n !== 'Ton-Emora');
+      for (const s of all) expect(taken, name).not.toContain(s.name);
+    }
+  });
+
+  it('put different ships against her, and different ships beside her', () => {
+    const sides = exercises.map((e) => listShips(e.hostiles) + ' / ' + listShips(e.allies));
+    expect(new Set(sides).size).toBe(exercises.length);
+    expect(new Set(exercises.flatMap((e) => [...e.hostiles, ...e.allies].map((s) => s.hull))).size).toBeGreaterThan(18);
+    expect(listShips(exerciseById('torpedo-run')!.hostiles)).toBe('2 Jung strike destroyers, 2 Jung corvettes');
+  });
+
+  it.each(exercises)('$name brings everybody it promises', (exercise) => {
+    const game = joined(exercise.id);
+    expect(ships(game, false).map((u) => u.name)).toEqual(exercise.hostiles.map((s) => s.name));
+    expect(ships(game, true).map((u) => u.name)).toEqual(['Aurora', 'Vigil', ...exercise.allies.map((s) => s.name)]);
+    expect(game.units.filter((u) => u.name.startsWith('Picket'))).toHaveLength(2 * exercise.pickets);
+    expect(exerciseOf(game.cast)?.id).toBe(exercise.id === 'standard' ? undefined : exercise.id);
+    // Nobody starts inside anybody else.
+    const all = [...ships(game, true), ...ships(game, false)];
+    for (const [i, a] of all.entries())
+      for (const b of all.slice(i + 1))
+        expect(Math.hypot(...a.position.map((x, k) => x - b.position[k])), a.name + ' and ' + b.name).toBeGreaterThan(
+          (a.length + b.length) / 2,
+        );
+  });
+
+  it('is kept through a save with every ship and her load', () => {
+    const game = joined('battle-line');
+    const again = patrol().game;
+    again.resume(JSON.parse(JSON.stringify(game.checkpoint())));
+    expect(exerciseOf(again.cast)?.name).toBe('Battle line');
+    const load = (g: VesselBattle) => g.units.map((u) => [u.name, u.model, u.driveG, u.rack]);
+    expect(load(again)).toEqual(load(game));
+  });
+});
+
+describe('a ship fights as what she is', () => {
+  it('flies on the engines of her class', () => {
+    const [battleship] = ships(joined('battle-line'), false);
+    const [gunboat] = ships(joined('gunboat-pack'), false);
+    expect(ratedG(battleship)).toBe(hostileThrust['jung-battleship']);
+    expect(ratedG(gunboat)).toBe(hostileThrust['jung-gunboat']);
+    const defender = ships(joined('battle-line'), true).find((u) => u.model === 'defender')!;
+    expect(ratedG(defender)).toBe(hullDrives.defender.g);
+  });
+
+  it('fires more slugs from more guns', () => {
+    const game = joined('battle-line');
+    const [target] = ships(game, false);
+    for (const unit of [...ships(game, true), ...ships(game, false)]) unit.mind = undefined;
+    ahead(game, target, 5e6);
+    game.tracks.acquire(target, ratedG);
+    game.tracks.observe(game.units, 0, ratedG);
+    const [battleship, vigil] = ['White Shield', 'Vigil'].map((name) => {
+      const ship = ships(game, true).find((u) => u.name === name)!;
+      const before = ship.rack!.ammo.Slugs;
+      game.salvo(ship, target, 'Slugs', 20);
+      return { fired: () => before - ship.rack!.ammo.Slugs, guns: ship.rack!.guns ?? 1 };
+    });
+    game.advance(35);
+    expect(vigil.fired()).toBeGreaterThan(3);
+    expect(battleship.guns).toBe(3);
+    expect(battleship.fired() / vigil.fired()).toBeCloseTo(3, 0);
+  });
+
+  it('sends Jung fighters from a Jung carrier and Vipers from a raider', () => {
+    const launched = (id: string) => {
+      const game = joined(id);
+      const [ship] = ships(game, false);
+      ahead(game, ship, 2e6);
+      game.tracks.observe(game.units, 60, ratedG);
+      game.advance(30);
+      return game.units.filter((u) => !u.friendly && u.kind === 'Fighter').map((u) => u.model + '/' + u.name);
+    };
+    const jung = launched('carrier-strike');
+    expect(jung).toHaveLength(8);
+    expect(jung[0]).toBe('jung/Jung fighter 1');
+    expect(launched('standard')[0]).toBe('takaran/Viper 1');
+  });
+});
+
+describe('a battle nobody can finish', () => {
+  // Hurt, out of fuel and on a round orbit over Ceres for ever.
+  const stranded = () => {
+    const { game } = patrolAt('ceres', 1010);
+    game.scenario = { hostiles: [{ name: 'Rust Heron', hull: 'vigil', hp: 70 }], tag: 'test' };
+    game.engage('High orbit', 1);
+    const [heron] = game.hostiles;
+    heron.mind = { ...mindOf('pirate', game.time), stance: 'Break off' };
+    heron.deltaV = 50;
+    heron.docked = 0;
+    heron.rack!.ammo = { ...heron.rack!.ammo, Missiles: 0, Torpedoes: 0, Slugs: 0, Drones: 0 };
+    for (const unit of ships(game, true)) unit.mind = undefined;
+    return { game, heron };
+  };
+  it('ends once it has been quiet for six hours', { timeout: 60_000 }, () => {
+    const { game } = stranded();
+    game.advance(5 * 3600);
+    expect(game.result).toBe('');
+    game.advance(2 * 3600);
+    expect(game.result).toBe('Aurora defended');
+  });
+  it('goes on while one of ours is out to finish her', { timeout: 60_000 }, () => {
+    const { game, heron } = stranded();
+    const vigil = ships(game, true).find((u) => u.name === 'Vigil')!;
+    game.commands.tasks.set(vigil.id, { kind: 'Attack', target: heron.id, offset: [0, 0, 0], planned: 1e9 });
+    vigil.rack!.ammo = { ...vigil.rack!.ammo, Missiles: 0, Torpedoes: 0, Slugs: 0, Drones: 0 };
+    game.advance(8 * 3600);
+    expect(game.result).toBe('');
+  });
+});

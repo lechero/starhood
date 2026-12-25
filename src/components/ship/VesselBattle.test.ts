@@ -1,7 +1,8 @@
 import { flush } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { gather, openSpace, patrol } from '~/engine/battle-trials';
 import type { OrbitField } from '~/engine/orbit-field';
+import type { BattleScenario } from '~/engine/vessel-battle';
 import { createBattleControls } from './VesselBattle';
 
 // A fight in open space at arm's length, or at Aurora's own station.
@@ -609,4 +610,152 @@ it('holds a live clock only while briefing a fighter and leaves additive selecti
   flush();
   expect(battle.running()).toBe(false);
   expect(game.commands!.tasks.size).toBe(2);
+});
+
+describe('choosing a scenario', () => {
+  function bridge(cast?: () => BattleScenario | undefined) {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const refit = vi.fn();
+    const { orbit } = patrol();
+    const controls = createBattleControls(
+      () => {},
+      () => {},
+      () => 'eagle',
+      undefined,
+      () => orbit,
+      undefined,
+      undefined,
+      { ...quiet, refit },
+      cast,
+    );
+    controls.show();
+    flush();
+    const raiders = () => controls.game()!.hostiles.filter((u) => u.kind === 'Ship').map((u) => u.name);
+    return { controls, refit, raiders };
+  }
+  const quiet = {
+    armor: { strike: () => ({ hull: 100, note: '' }) },
+    status: () => ({ hull: 100, missiles: true, tubes: true, pointDefense: true, thrust: 1 }),
+  };
+
+  it('starts over with her ships, paused, and brings them again on a restart', () => {
+    const { controls, refit, raiders } = bridge();
+    expect(raiders()).toEqual(['Rook', 'Talon']);
+    expect(controls.hud().exercise).toBeUndefined();
+    controls.panel('scenarios');
+    flush();
+    controls.choose('gunboat-pack');
+    flush();
+    expect(raiders()).toEqual(['Thorn', 'Barb', 'Spur', 'Nettle', 'Burr']);
+    expect(controls.exercise()).toBe('gunboat-pack');
+    expect(controls.hud().exercise).toBe('Gunboat pack');
+    // She comes in the way of her scenario, on a whole ship, and the list is shut.
+    expect(controls.game()!.start).toBe('Low orbit');
+    expect(controls.opening()).toBe('Low orbit');
+    expect(controls.running()).toBe(false);
+    expect(controls.drawer()).toBeUndefined();
+    expect(refit).toHaveBeenCalledOnce();
+    // The captain may still ask for another way in.
+    controls.setOpening('Flyby');
+    controls.restart();
+    flush();
+    expect(raiders()).toHaveLength(5);
+    expect(controls.game()!.start).toBe('Flyby');
+    controls.choose('standard');
+    flush();
+    expect(raiders()).toEqual(['Rook', 'Talon']);
+    expect(controls.game()!.cast).toBe('');
+  });
+
+  it('leaves a battle alone when the captain will not give up the craft that are out', () => {
+    const { controls, raiders } = bridge();
+    controls.deploy('eagles');
+    flush();
+    vi.stubGlobal('confirm', () => false);
+    controls.choose('gunboat-pack');
+    flush();
+    expect(raiders()).toEqual(['Rook', 'Talon']);
+    expect(controls.exercise()).toBe('standard');
+  });
+
+  it('lets a raid of the story come first', () => {
+    let told: BattleScenario | undefined;
+    const { controls, raiders } = bridge(() => told);
+    controls.choose('lone-frigate');
+    flush();
+    told = { tag: 'raid:1', hostiles: [{ name: 'Hollow Crown', hull: 'wayfarer', hp: 90 }] };
+    expect(controls.noChoice()).toContain('A raid is on');
+    controls.choose('gunboat-pack');
+    flush();
+    expect(raiders()).toEqual(['Iron Oath']);
+    controls.restart();
+    flush();
+    expect(raiders()).toEqual(['Hollow Crown']);
+    expect(controls.game()!.cast).toBe('raid:1');
+    // With the raid settled, the scenario is there again. Her task force alone does not stop it.
+    told = { tag: 'force', allies: [{ name: 'Shackleton', hull: 'defender', hp: 110 }] };
+    controls.restart();
+    flush();
+    expect(raiders()).toEqual(['Iron Oath']);
+  });
+
+  it('has full racks in a scenario and takes nothing from her own store', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const spend = vi.fn();
+    const { orbit } = patrol();
+    const make = () =>
+      createBattleControls(
+        () => {},
+        () => {},
+        () => 'eagle',
+        undefined,
+        () => orbit,
+        undefined,
+        { kit: () => ({ Missiles: 3, Torpedoes: 1, reach: 1 }), spend },
+      );
+    const controls = make();
+    controls.show();
+    flush();
+    const racks = () => [controls.game()!.ammo.Missiles, controls.game()!.ammo.Torpedoes];
+    const fire = (game = controls.game()!) => game.onFire?.('Missiles');
+    expect(racks()).toEqual([3, 1]);
+    fire();
+    expect(spend).toHaveBeenCalledOnce();
+    controls.choose('lone-frigate');
+    flush();
+    expect(racks()).toEqual([12, 6]);
+    fire();
+    // Nor after a reload.
+    const later = make();
+    later.restore(JSON.parse(JSON.stringify(controls.checkpoint([]))));
+    flush();
+    expect(later.exercise()).toBe('lone-frigate');
+    fire(later.game()!);
+    expect(spend).toHaveBeenCalledOnce();
+    // The usual exercise is fought with what she has, as before.
+    controls.choose('standard');
+    flush();
+    expect(racks()).toEqual([3, 1]);
+    fire();
+    expect(spend).toHaveBeenCalledTimes(2);
+  });
+
+  it('remembers the scenario of a saved battle', () => {
+    const { controls } = bridge();
+    controls.choose('convoy');
+    flush();
+    const start = controls.game()!.start;
+    expect(start).not.toBe('Inbound');
+    const saved = JSON.parse(JSON.stringify(controls.checkpoint([])));
+    const later = bridge();
+    later.controls.restore(saved);
+    flush();
+    expect(later.controls.exercise()).toBe('convoy');
+    expect(later.controls.hud().exercise).toBe('Convoy');
+    expect(later.controls.opening()).toBe(start);
+    later.controls.restart();
+    flush();
+    expect(later.controls.game()!.start).toBe(start);
+    expect(later.raiders()).toEqual(['Heavy Tread', 'Long March', 'Deep Well', 'Iron Oath']);
+  });
 });
