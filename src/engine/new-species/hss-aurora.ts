@@ -49,9 +49,9 @@ const lump = [
 /** Where the saw went: from station to station, no farther out than this. The
  * crown is cut away as far as the bow and the keel as far as the drives, so
  * that the cannons above fire ahead and the ones below fire astern. */
-const SIDE = { s: [540, 2080], reach: 470 },
-  DECK = { s: [330, 1900], reach: 362 },
-  KEEL = { s: [860, 2400], reach: 362 };
+const SIDE = { s: [540, 2080], wall: 470 },
+  DECK = { s: [330, 1900], wall: 362 },
+  KEEL = { s: [860, 2400], wall: 362 };
 const within = (s: number, [from, to]: number[]) => s >= from && s <= to;
 
 const smooth = (s: number, a: number): Vec3 => {
@@ -92,9 +92,9 @@ function skin(s: number, a: number): { at: Vec3; sawn: boolean; deep: number } {
     k = 1 + (out * rough) / long;
   let [y, z] = [p[1] * k, p[2] * k];
   const raw = [y, z];
-  if (within(s, SIDE.s)) y = Math.max(-SIDE.reach, Math.min(SIDE.reach, y));
-  if (within(s, DECK.s)) z = Math.min(DECK.reach, z);
-  if (within(s, KEEL.s)) z = Math.max(-KEEL.reach, z);
+  if (within(s, SIDE.s)) y = Math.max(-SIDE.wall, Math.min(SIDE.wall, y));
+  if (within(s, DECK.s)) z = Math.min(DECK.wall, z);
+  if (within(s, KEEL.s)) z = Math.max(-KEEL.wall, z);
   return { at: [s, y, z], sawn: raw[0] !== y || raw[1] !== z, deep: hollow };
 }
 /** A place on the rock. */
@@ -135,7 +135,7 @@ const DOCKS = [730, 1115, 1500, 1885],
   DOCK_Z = -45;
 /** A dock for a destroyer of 250 m. Two on the starboard side were shut for good. */
 const dock = (y: Yard, s: number, side: number): Mouth => ({
-  p: upon(y, s, side * SIDE.reach, DOCK_Z, [0, side, 0]),
+  p: upon(y, s, side * SIDE.wall, DOCK_Z, [0, side, 0]),
   w: thousandths(y, 296),
   h: thousandths(y, 112),
   depth: thousandths(y, 170),
@@ -171,7 +171,7 @@ function letters(y: Yard, p: Place, text: string, height: number) {
 }
 function flank(y: Yard, side: number) {
   const { b, x } = y,
-    wall = (s: number, z: number) => upon(y, s, side * SIDE.reach, z, [0, side, 0]),
+    wall = (s: number, z: number) => upon(y, s, side * SIDE.wall, z, [0, side, 0]),
     roll = random('hss-aurora side');
   for (const s of DOCKS) dockMouth(b, dock(y, s, side));
   // Steel between the docks, with the decks of the old station behind it.
@@ -194,17 +194,17 @@ function flank(y: Yard, side: number) {
   panel(y, board, 560, 84, [-30, 14], pale, { round: 6, bevel: 3, glow: 0.22 });
   letters(y, moved(y, board, 0, 0, 14), 'HSS AURORA', 56);
   for (const s of spread(6, 1077, 1537)) {
-    const at = (out: number, z: number): Vec3 => [x(s), side * (SIDE.reach + out), z];
+    const at = (out: number, z: number): Vec3 => [x(s), side * (SIDE.wall + out), z];
     pipe(y.pen, [at(10, 62), at(46, 66), at(52, 74)], 2, deep, { n: 6 });
-    panel(y, upon(y, s, side * (SIDE.reach + 50), 78, [0, -side, 1]), 20, 9, [-4, 3], deep, { round: 2 });
-    panel(y, upon(y, s, side * (SIDE.reach + 50), 78, [0, -side, 1]), 16, 6, [0, 4], paint.dock, { glow: 1.7 });
+    panel(y, upon(y, s, side * (SIDE.wall + 50), 78, [0, -side, 1]), 20, 9, [-4, 3], deep, { round: 2 });
+    panel(y, upon(y, s, side * (SIDE.wall + 50), 78, [0, -side, 1]), 16, 6, [0, 4], paint.dock, { glow: 1.7 });
   }
 }
 /** One of her eight destroyers, 246 m, kept as she was on her last day. */
 function destroyer(y: Yard) {
   const { b } = y,
     S = DOCKS[1],
-    Y = SIDE.reach - 78,
+    Y = SIDE.wall - 78,
     Z = DOCK_Z - 6;
   const hull = body(
     y,
@@ -240,10 +240,10 @@ function destroyer(y: Yard) {
 const guns = { deck: [900, 1760], keel: [960, 1700], small: [1040, 1130, 1640], across: 120 };
 function gunDeck(y: Yard, up: number) {
   const { b } = y,
-    { reach } = up > 0 ? DECK : KEEL,
+    { wall } = up > 0 ? DECK : KEEL,
     big = up > 0 ? guns.deck : guns.keel,
     roll = random(`hss-aurora deck ${up}`);
-  const at = (d: number, v: number, h = 0) => upright(y, d, v, up * (reach + h), [0, 0, up]);
+  const at = (d: number, v: number, h = 0) => upright(y, d, v, up * (wall + h), [0, 0, up]);
   const paved = up > 0 ? [820, 1850] : [920, 1750];
   // Plates of many ages in three lanes, with bare rock at the ends.
   for (const [from, to] of [
@@ -265,7 +265,7 @@ function gunDeck(y: Yard, up: number) {
  * lies beside the row of cannons and out of their line of fire. */
 function gallery(y: Yard) {
   const { pen, m, x } = y,
-    Z = DECK.reach + 5,
+    Z = DECK.wall + 5,
     side = -84,
     run: Span = [1190, 1470];
   panel(y, upright(y, 1330, side, Z, [0, 0, 1]), 292, 62, [-6, 10], plate, { round: 6, bevel: 2 });
