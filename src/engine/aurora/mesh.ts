@@ -376,6 +376,9 @@ export const severGlow = `
 export const maxWounds = 12,
   maxBlazes = 8;
 
+/** The glow of raw stone: rough and dull, without plates. */
+export const STONE = -1;
+
 // Cool bounce from below and a grazing warm key. The panel pattern stays
 // fixed on the ship, fading out as the chart pulls away.
 export function auroraMaterial(registry?: Texture, cutaway = false) {
@@ -446,6 +449,16 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
         p3+=dot(p3,p3.yzx+33.33);
         return fract((p3.x+p3.y)*p3.z);
       }
+      // Raw stone: lumps on lumps, for a hull that was never plated.
+      float lumps(vec3 p){
+        vec3 i=floor(p),f=fract(p);
+        f=f*f*(3.-2.*f);
+        vec4 low=vec4(hash(i.xy+i.z*19.7),hash(i.xy+vec2(1.,0.)+i.z*19.7),hash(i.xy+vec2(0.,1.)+i.z*19.7),hash(i.xy+1.+i.z*19.7));
+        i.z+=1.;
+        vec4 high=vec4(hash(i.xy+i.z*19.7),hash(i.xy+vec2(1.,0.)+i.z*19.7),hash(i.xy+vec2(0.,1.)+i.z*19.7),hash(i.xy+1.+i.z*19.7));
+        vec4 h=mix(low,high,f.z);
+        return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
+      }
       void main(){
         #ifdef CUTAWAY
         if(local.z>ceiling)discard;
@@ -467,6 +480,18 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
         #endif${severCut}
         vec3 v=normalize(eye), n=normalize(N);
         if(dot(n,v)<0.)n=-n;
+        // A glow below nothing marks stone. It has no plates and no shine.
+        bool stone=emissive<-.5;
+        float grit=1.;
+        if(stone){
+          float near=1.-smoothstep(.25,2.5,length(fwidth(local)));
+          float rough=lumps(local*.16)*.6+lumps(local*.43)*.3+near*lumps(local*1.7)*.16;
+          vec3 dx=dFdx(eye),dy=dFdy(eye),r1=cross(dy,n),r2=cross(n,dx);
+          float det=dot(dx,r1);
+          vec3 slope=sign(det)*(dFdx(rough)*r1+dFdy(rough)*r2)*4.2;
+          n=normalize(abs(det)*n+slope);
+          grit=.72+.56*rough;
+        }
         vec3 key=normalize(vec3(.68,.76,.14)), fill=normalize(vec3(-.72,.24,.68));
         float sun=max(0.,dot(n,key)), sky=max(0.,dot(n,fill));
         float edge=pow(1.-abs(dot(n,v)),3.);
@@ -494,7 +519,7 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
         float recess=smoothstep(.43,.49,max(inset.x,inset.y));
         panel*=1.+fine*((hash(floor(tile))-.5)*.105-.13*recess);
         // Keep the glass on the reactor domes clear of armor seams.
-        panel=mix(panel,1.,step(.5,emissive));
+        panel=stone?grit:mix(panel,1.,step(.5,emissive));
         vec3 base=paint;
         #ifdef SHOW_REGISTRY
         // UES-AURORA-CV-01 along each aft shoulder and the hull number on
@@ -504,12 +529,12 @@ export function auroraMaterial(registry?: Texture, cutaway = false) {
         #endif
         float metal=smoothstep(.03,.32,paint.r+paint.g);
         vec3 rgb=base*light*panel;
-        rgb+=mix(.035,1.,metal)*(vec3(1.,.88,.7)*(.30*pow(spec,12.)+.65*pow(spec,84.))
+        rgb+=(stone?.05:mix(.035,1.,metal))*(vec3(1.,.88,.7)*(.30*pow(spec,12.)+.65*pow(spec,84.))
           +vec3(.07,.38,.82)*pow(blue,10.)+vec3(.24,.47,.77)*edge);
         // Grazing reflection on blue glass.
         float glass=step(.24,paint.b)*step(paint.r*2.7,paint.b)*step(emissive,.6);
         rgb+=glass*(vec3(.11,.47,.74)*edge+vec3(.04,.18,.32)*pow(sky,5.));
-        rgb+=paint*emissive;
+        rgb+=paint*max(0.,emissive);
         #ifdef SHOW_REGISTRY
         // Burn a ragged contact patch into the existing plating. Hot
         // fracture lines follow the actual panel seams as they cool.

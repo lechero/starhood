@@ -1,6 +1,7 @@
 import { Color } from 'three';
 import type { Vec3 } from '../../lib/astro/kepler';
 import { pick, random } from '../../lib/world/random';
+import { STONE } from '../aurora/mesh';
 import { ball, hoop, pipe, rod, spread, tube, type Span } from '../fitting/shapes';
 import { ease, sides, stops } from '../hull-kit';
 import { body, lay, lid, moved, nozzle, panel, thousandths, upon, upright, yard, type Yard } from './craft-kit';
@@ -117,16 +118,17 @@ function crust({ b, k, x }: Yard) {
   const spots = marks.map((s) => Array.from({ length: n }, (_, i) => skin(s, (i / n) * Math.PI * 2)));
   const rings = spots.map((row) => row.map(({ at }): Vec3 => [x(at[0]) * k, at[1] * k, at[2] * k]));
   const roll = random('hss-aurora dust');
-  b.shell(rings, (j, i) => {
+  const dust = (j: number, i: number) => {
     const c = spots[j][i],
       d = spots[j + 1][(i + 1) % n];
     // The saw left broad bands, and dust lies dark in the craters.
     if (c.sawn && d.sawn) return sawn[Math.floor(c.at[0] / 70) % 2];
     const vein = Math.sin(c.at[0] / 90 + c.at[2] / 60) + Math.sin(c.at[1] / 74 - c.at[0] / 130) + roll() * 0.5;
     return between(between(rock[0], rock[1], vein / 4 + 0.45), rock[2], c.deep * 1.3);
-  });
-  lid(b, rings[0], sawn[0]);
-  lid(b, rings.at(-1)!, sawn[1]);
+  };
+  b.shell(rings, dust, { glow: STONE });
+  lid(b, rings[0], sawn[0], STONE);
+  lid(b, rings.at(-1)!, sawn[1], STONE);
 }
 
 // ── The sides ───────────────────────────────────────────────────────────
