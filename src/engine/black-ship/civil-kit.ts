@@ -2,7 +2,17 @@ import type { Vec3 } from '../../lib/astro/kepler';
 import { pick, random } from '../../lib/world/random';
 import { ball, block, rod, tube, type Span } from '../fitting/shapes';
 import { face, fillet, mirror, plate, sides, sweep, type P2 } from '../hull-kit';
-import { lid, moved, panel, thousandths, upon, type upright, type Yard } from '../new-species/craft-kit';
+import {
+  lid,
+  moved,
+  panel,
+  thousandths,
+  upon,
+  type Body,
+  type Cut,
+  type upright,
+  type Yard,
+} from '../new-species/craft-kit';
 
 // What the plain craft of the Principality are made of: round engines, legs
 // that have stood on every kind of ground, magnet feet, containers and lamps.
@@ -26,6 +36,15 @@ export const paint = {
   soot: 0x2a2521,
   burnt: 0x4c3c33,
   signal: 0xff3a2c,
+};
+/** The launches that black ships carry wear three darknesses, and violet fire. Section 1 of the art direction. */
+export const dark = {
+  void: 0x07080b,
+  slate: 0x14171d,
+  rim: 0x232832,
+  /** For the options of `bell`: a dark nozzle with a violet bed. */
+  fire: { drive: 0x7a5cff, core: 0xd9d0ff, shell: 0x07080b, lip: 0x232832, burnt: 0x14171d },
+  ember: 0xff8a3c,
 };
 export type Place = ReturnType<typeof upright>;
 /** A point of a surface by how far along and how far up it is. Writing and stripes are laid through one. */
@@ -59,6 +78,57 @@ export function round(
     cap: o.cap,
     glow: o.glow && [...o.glow].reverse(),
   });
+}
+
+/** A round section of a body, for `body` in craft-kit.ts. */
+export const disc = (s: number, r: number, z = 0): Cut => [s, r, z + r, z - r, z, 2, 0];
+
+/** A raised plate that lies on a body between two stations. Its turns may
+ * narrow on the way aft, so that it ends in a point. The rim has its own paint. */
+export function shingle(
+  { b }: Yard,
+  form: Body,
+  [s0, s1]: Span,
+  turns: Span | ((share: number) => Span),
+  high: number,
+  tint: number,
+  edge = tint,
+  o: { rows?: number; glow?: number } = {},
+) {
+  const span = typeof turns === 'function' ? turns : () => turns,
+    rows = o.rows ?? 4,
+    widest = Math.max(...[0, 0.5, 1].map((u) => Math.abs(span(u)[1] - span(u)[0]))),
+    across = Math.max(2, Math.ceil(widest / 0.03));
+  const grid = (lift: number) =>
+    Array.from({ length: rows + 1 }, (_, j) => {
+      const u = j / rows,
+        [t0, t1] = span(u);
+      return Array.from(
+        { length: across + 1 },
+        (_, i) => form.spot(s0 + (s1 - s0) * u, t0 + ((t1 - t0) * i) / across, lift).o,
+      );
+    });
+  const [top, foot] = [grid(high), grid(-high * 0.6)];
+  b.patch(top, tint, o.glow);
+  for (const j of [0, rows]) b.patch([top[j], foot[j]], edge);
+  for (const i of [0, across]) b.patch([top.map((row) => row[i]), foot.map((row) => row[i])], edge);
+}
+
+/** A limb with sharp edges along a path: at each point so wide along `across`
+ * and so high square to it. Legs, claws and folded arms are drawn with it. */
+export function limb({ m }: Yard, path: [at: Vec3, w: number, h: number][], across: Vec3, tint: number, cap = tint) {
+  const rings = path.map(([p, w, h], i) => {
+    const [a, c] = [path[Math.max(0, i - 1)][0], path[Math.min(path.length - 1, i + 1)][0]],
+      d = c.map((v, k) => v - a[k]);
+    const up = [
+      d[1] * across[2] - d[2] * across[1],
+      d[2] * across[0] - d[0] * across[2],
+      d[0] * across[1] - d[1] * across[0],
+    ];
+    const long = Math.hypot(...up) || 1;
+    return [[1, 0], [0.55, 1], [-0.55, 1], [-1, 0], [-0.55, -1], [0.55, -1]].map(([e, f]) => p.map((v, k) => v + (across[k] * e * w) / 2 + (up[k] * f * h) / long / 2) as Vec3); // prettier-ignore
+  });
+  m.loft(rings, tint, cap);
 }
 
 /** A band round something round, so wide along the keel. */
@@ -139,7 +209,14 @@ export function windscreen(y: Yard, [s0, z0]: Span, [s1, z1]: Span, width: numbe
 
 // ── Engines ─────────────────────────────────────────────────────────────
 
-type Fire = { drive?: number; core?: number; shell?: number; /** A cold nozzle has a dark throat. */ lit?: boolean };
+type Fire = {
+  drive?: number;
+  core?: number;
+  shell?: number;
+  lip?: number;
+  burnt?: number;
+  /** A cold nozzle has a dark throat. */ lit?: boolean;
+};
 /** A round nozzle with its lip at a station. It fires aft, or ahead if it is a brake. */
 export function bell(
   y: Yard,
@@ -148,15 +225,15 @@ export function bell(
   z: number,
   r: number,
   long: number,
-  { drive = paint.drive, core = paint.core, shell = paint.steel, lit = true, ahead = false, n = 24 }: Fire & { ahead?: boolean; n?: number } = {}, // prettier-ignore
+  { drive = paint.drive, core = paint.core, shell = paint.steel, lip = paint.work, burnt = paint.burnt, lit = true, ahead = false, n = 24 }: Fire & { ahead?: boolean; n?: number } = {}, // prettier-ignore
 ) {
   const way = ahead ? -1 : 1;
   const turn = (profile: number[][], tint: number, glow = 0) =>
     y.m.lathe(y.x(s), v, z, profile.map(([a, d]) => [a * r, way * d * long]), tint, glow, 'x', n); // prettier-ignore
   turn([[0.7, 1], [0.76, 0.72], [0.9, 0.3]], shell); // prettier-ignore
   // Heat has turned the last third brown.
-  turn([[0.9, 0.3], [0.97, 0.12], [1, 0.06], [1, 0]], paint.burnt); // prettier-ignore
-  turn([[1, 0], [0.9, 0]], paint.work); // prettier-ignore
+  turn([[0.9, 0.3], [0.97, 0.12], [1, 0.06], [1, 0]], burnt); // prettier-ignore
+  turn([[1, 0], [0.9, 0]], lip); // prettier-ignore
   turn([[0.9, 0], [0.8, 0.3], [0.62, 0.62]], paint.recess); // prettier-ignore
   if (!lit) return turn([[0.62, 0.62], [0, 0.66]], paint.soot); // prettier-ignore
   turn([[0.62, 0.62], [0.42, 0.65]], drive, 0.9); // prettier-ignore

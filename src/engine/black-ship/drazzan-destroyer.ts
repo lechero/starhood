@@ -1,7 +1,22 @@
 import { HullBuilder } from '../aurora/mesh';
 import { at, sides, U } from '../hull-kit';
 import { spec } from './drazzan-destroyer.data';
-import { back, bark, blend, bronze, egg, ember, hollow, lay, leaf, nest, nests, seats, spot, type Husk } from './drazzan-kit';
+import {
+  back,
+  bark,
+  blend,
+  bronze,
+  egg,
+  ember,
+  hollow,
+  lay,
+  leaf,
+  nest,
+  nests,
+  seats,
+  spot,
+  type Husk,
+} from './drazzan-kit';
 
 // The raiding destroyer, 2,000 m, so a thousandth is two metres. One long
 // shell bends down to the bow like a finger, and there it opens into two

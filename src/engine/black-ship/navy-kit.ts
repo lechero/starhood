@@ -1,6 +1,6 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import { random } from '../../lib/world/random';
-import { ringRadius } from '../fitting/shapes';
+import { ringRadius, rod } from '../fitting/shapes';
 import { ease, nozzle, pillar, sides, stops, type P2 } from '../hull-kit';
 import { lid, moved, panel, thousandths, upon, upright, type Yard } from '../new-species/craft-kit';
 
@@ -20,6 +20,8 @@ export const paint = {
   gray: 0x5b6673,
   shade: 0x434d59,
   blue: 0x24344a,
+  // The line along the side of the newer corvettes.
+  stripe: 0x2d5f9c,
   pale: 0xc9ccc8,
   brass: 0xb08d4a,
   rust: 0x7b3b2e,
@@ -70,6 +72,8 @@ export type Form = {
   knots: number[][];
   faces: number;
   flat: boolean;
+  /** Its trace closes on itself: a body of its own beside the keel, once on each side. */
+  loop: boolean;
   /** A point so many metres off the skin. The way out is taken at `near`. */
   point(a: number, t: number, lift?: number, near?: number): Vec3;
   /** The same as a place, for a panel or a foot. */
@@ -91,7 +95,7 @@ const straight = (knots: number[][], a: number) => {
     u = Math.min(1, Math.max(0, (a - p[0]) / (q[0] - p[0])));
   return p.map((v, k) => v + (q[k] - v) * u);
 };
-function form(yard: Yard, knots: number[][], trace: (knot: number[]) => Vec3[], flat: boolean): Form {
+function form(yard: Yard, knots: number[][], trace: (knot: number[]) => Vec3[], flat: boolean, loop = false): Form {
   const known = new Map<number, Vec3[]>();
   const line = (a: number) => {
     let row = known.get(a);
@@ -102,10 +106,10 @@ function form(yard: Yard, knots: number[][], trace: (knot: number[]) => Vec3[], 
     step = (last - first) * 1e-3,
     faces = line(first).length - 1;
   const bare = (a: number, t: number): Vec3 => {
-    const turn = t < 0 ? -t : t > faces ? 2 * faces - t : t,
+    const turn = loop ? (t + faces) % faces : t < 0 ? -t : t > faces ? 2 * faces - t : t,
       i = Math.min(faces - 1, Math.floor(turn)),
       [p, q] = line(a).slice(i, i + 2);
-    return flip(p.map((v, k) => v + (q[k] - v) * (turn - i)) as Vec3, turn === t ? 1 : -1);
+    return flip(p.map((v, k) => v + (q[k] - v) * (turn - i)) as Vec3, loop || turn === t ? 1 : -1);
   };
   const out = (a: number, t: number) => {
     // A flat face has one way out, and a round one turns from point to point.
@@ -126,6 +130,7 @@ function form(yard: Yard, knots: number[][], trace: (knot: number[]) => Vec3[], 
     knots,
     faces,
     flat,
+    loop,
     point,
     spot(a, t, lift = 0, side = 1) {
       const [x, y, z] = point(a, t, lift);
@@ -144,6 +149,38 @@ function form(yard: Yard, knots: number[][], trace: (knot: number[]) => Vec3[], 
  * from. The section runs from the keel line to the crown line on the port side. */
 export const hull = (yard: Yard, knots: number[][], section: (knot: number[]) => P2[], flat = false) =>
   form(yard, knots, (knot) => section(knot).map(([y, z]): Vec3 => [yard.x(knot[0]), y, z]), flat);
+/** A pair of bodies, each with a keel line of its own so far to port and to
+ * starboard: beams, prongs and the pods of engines. The trace goes on over the
+ * crown and down the inner side, so `t` runs to twice the faces of the section. */
+export const twin = (
+  yard: Yard,
+  knots: number[][],
+  section: (knot: number[]) => P2[],
+  out: number | ((knot: number[]) => number),
+  flat = false,
+) =>
+  form(
+    yard,
+    knots,
+    (knot) => {
+      const half = section(knot),
+        middle = typeof out === 'number' ? out : out(knot);
+      return [...half, ...half.slice(0, -1).reverse().map(([y, z]): P2 => [-y, z])].map(([y, z]): Vec3 => [yard.x(knot[0]), middle + y, z]); // prettier-ignore
+    },
+    flat,
+    true,
+  );
+/** Half a section of five flat faces: keel, chine, upright side, shoulder and
+ * deck. Half width of the keel, keel, half beam, foot and head of the side,
+ * half width of the deck, and the deck. */
+export const faceted = ([, foot, keel, half, low, high, deck, top]: number[]): P2[] => [
+  [0, keel],
+  [foot, keel],
+  [half, low],
+  [half, high],
+  [deck, top],
+  [0, top],
+];
 /** Half a rounded section: half beam, crown, keel, the height of the widest
  * line and how square it is. 2 is an ellipse. */
 export const rounded =
@@ -162,7 +199,16 @@ export const sail = (yard: Yard, ribs: [out: number, lead: number, trail: number
     ribs,
     ([out, lead, trail, thick, z]) => {
       const at = (chord: number, up: number): Vec3 => [yard.x(lead + (trail - lead) * chord), out, z + thick * up];
-      return [at(0, 0), at(0.16, 0.45), at(0.7, 0.5), at(1, 0.06), at(1, -0.06), at(0.7, -0.5), at(0.16, -0.45), at(0, 0)];
+      return [
+        at(0, 0),
+        at(0.16, 0.45),
+        at(0.7, 0.5),
+        at(1, 0.06),
+        at(1, -0.06),
+        at(0.7, -0.5),
+        at(0.16, -0.45),
+        at(0, 0),
+      ];
     },
     true,
   );
@@ -180,7 +226,11 @@ export function belt(f: Form, s0: number, s1: number, low: number, high: number)
 }
 
 /** The bare skin of a form, on both sides of the ship. */
-export function lay(f: Form, tint: number | ((a: number, face: number) => number), o: { step?: number; bow?: number; tail?: number } = {}) {
+export function lay(
+  f: Form,
+  tint: number | ((a: number, face: number) => number),
+  o: { step?: number; bow?: number; tail?: number } = {},
+) {
   const { m } = f.yard,
     tone = typeof tint === 'number' ? () => tint : tint,
     // Fine enough that a twisted face and the plates on it bend alike.
@@ -226,8 +276,13 @@ export function plate(f: Form, { a: [a0, a1], t: [t0, t1], lift, tint, corner = 
   const { m, k } = f.yard,
     long = a1 - a0,
     cut = Math.min(corner, long * 0.3);
-  const marks = stops([[a0], ...f.knots.filter(([a]) => f.flat && a > a0 && a < a1).map(([a]) => [a]), [a1]], step ?? (f.flat ? long / 4 : Infinity));
-  const rows = cut ? [a0, a0 + cut, ...marks.slice(1, -1).filter((a) => a > a0 + cut && a < a1 - cut), a1 - cut, a1] : marks;
+  const marks = stops(
+    [[a0], ...f.knots.filter(([a]) => f.flat && a > a0 && a < a1).map(([a]) => [a]), [a1]],
+    step ?? (f.flat ? long / 4 : Infinity),
+  );
+  const rows = cut
+    ? [a0, a0 + cut, ...marks.slice(1, -1).filter((a) => a > a0 + cut && a < a1 - cut), a1 - cut, a1]
+    : marks;
   const across = f.flat ? 1 : Math.max(1, Math.ceil(t1 - t0 - 0.01)),
     near = f.flat ? (t0 + t1) / 2 : undefined;
   const grid = rows.map((a) => {
@@ -244,9 +299,12 @@ export function plate(f: Form, { a: [a0, a1], t: [t0, t1], lift, tint, corner = 
     ...grid[0].slice(0, -1),
     ...grid.slice(0, -1).map((row) => row[k1]),
     ...grid[m1].slice(1).reverse(),
-    ...grid.slice(0).reverse().map((row) => row[0]),
+    ...grid
+      .slice(0)
+      .reverse()
+      .map((row) => row[0]),
   ];
-  for (const side of t0 < 0 || t1 > f.faces ? [1] : sides) {
+  for (const side of !f.loop && (t0 < 0 || t1 > f.faces) ? [1] : sides) {
     m.patch(grid.map((row) => row.map(({ top }) => flip(top, side))), tint, glow); // prettier-ignore
     m.patch([walk.map(({ top }) => flip(top, side)), walk.map(({ foot }) => flip(foot, side))], rim ?? tint);
   }
@@ -287,8 +345,7 @@ export function plating(f: Form, coat: Coat, o: Cover) {
     for (const [p, q] of free) {
       const joints: number[] = [p];
       if (typeof o.long !== 'number') joints.push(...o.long.filter((a) => a > p + mean * 0.2 && a < q - mean * 0.2));
-      else
-        for (let a = p + mean * (0.5 + roll()); a < q - mean * 0.4; a += mean * (0.7 + 0.6 * roll())) joints.push(a);
+      else for (let a = p + mean * (0.5 + roll()); a < q - mean * 0.4; a += mean * (0.7 + 0.6 * roll())) joints.push(a);
       joints.push(q);
       for (let i = 1; i < joints.length; i++) {
         const [a0, a1] = [joints[i - 1], joints[i]],
@@ -322,6 +379,26 @@ export function plating(f: Form, coat: Coat, o: Cover) {
   }
 }
 
+/** A line of one width that runs along a form at a place round it, such as the
+ * brass line on her widest edge. It is laid in short runs, because the hull swells. */
+export function stripe(
+  f: Form,
+  [a0, a1]: Span,
+  t: number,
+  wide: number,
+  lift: number,
+  tint: number,
+  o: { run?: number; glow?: number } = {},
+) {
+  const run = o.run ?? 70,
+    n = Math.ceil((a1 - a0) / run);
+  for (let i = 0; i < n; i++) {
+    const [p, q] = [i, i + 1].map((j) => a0 + ((a1 - a0) * j) / n),
+      half = (0.1 * wide) / (Math.hypot(...minus(f.point((p + q) / 2, t + 0.1), f.point((p + q) / 2, t - 0.1))) || 1);
+    plate(f, { a: [p, q], t: [t - half, t + half], lift: [lift, lift], tint, step: run / 2, glow: o.glow });
+  }
+}
+
 // ── Light ───────────────────────────────────────────────────────────────
 
 /** Rows of windows on the flanks of a hull, one row to each deck of 3 m, on a
@@ -329,7 +406,7 @@ export function plating(f: Form, coat: Coat, o: Cover) {
 export function windows(
   f: Form,
   coat: Coat,
-  o: { s: Span; z: number; decks?: number; wide?: number; pitch?: number; step?: number; lift?: number },
+  o: { s: Span; z: number; decks?: number; wide?: number; pitch?: number; step?: number; lift?: number; tint?: number },
 ) {
   const { decks = 1, wide = 1.8, pitch = wide * 1.7, s: [s0, s1] } = o, // prettier-ignore
     { m, k } = f.yard,
@@ -355,7 +432,7 @@ export function windows(
         [-1, 1],
       ].map(([u, v]) => spot(s + (u * wide) / 2, z + v * 0.8, lift + 0.08 / k));
       for (const side of sides)
-        m.quad(flip(a, side), flip(b, side), flip(c, side), flip(e, side), paint.window, r > 0.8 ? 0.9 : 1.5);
+        m.quad(flip(a, side), flip(b, side), flip(c, side), flip(e, side), o.tint ?? paint.window, r > 0.8 ? 0.9 : 1.5);
     }
 }
 /** A lamp in the skin. The i-th of a row: one in four of an old ship is dead. */
@@ -369,14 +446,54 @@ export function lamp(yard: Yard, p: Place, size: number, tint: number, coat: Coa
 /** The foot of a turret of a mount size. The place is its flat top, where the part goes. */
 export function foot(yard: Yard, p: Place, size: keyof typeof ringRadius, coat: Coat, drop = ringRadius[size] * 0.5) {
   const r = ringRadius[size];
-  (globalThis as any).seats?.push([size, p.o.map((v) => +v.toFixed(2)), p.u.map((v) => +v.toFixed(3))]); // TEMP
   panel(yard, p, r * 2.9, r * 2.9, [-drop, -r * 0.14], coat.plates[1], { round: r * 1.2, bevel: r * 0.14 });
   panel(yard, p, r * 2.3, r * 2.3, [-r * 0.16, 0], coat.trim, { round: r });
 }
+/** Feet along a row on both sides of a form, each a station and a place round it. */
+export function feet(f: Form, row: [a: number, t: number][], size: keyof typeof ringRadius, rise: number, coat: Coat) {
+  for (const [a, t] of row)
+    for (const side of sides) foot(f.yard, f.spot(a, t, rise, side), size, coat, rise + ringRadius[size] * 0.4);
+}
+/** A flat bed with two rails of brass, for a bay or a fitting. The place is its top. */
+export function bed(yard: Yard, p: Place, long: number, wide: number, drop: number, coat: Coat) {
+  panel(yard, p, long, wide, [-drop, 0], coat.plates[1], { round: wide * 0.12 * (1 - coat.wear), bevel: wide * 0.03 });
+  for (const side of sides)
+    panel(yard, moved(yard, p, 0, side * wide * 0.45), long * 0.84, wide * 0.04, [-0.2, wide * 0.02], coat.trim);
+}
+/** A block of small jets to turn with, in the skin. */
+export function jets(yard: Yard, p: Place, long: number, wide: number, coat: Coat) {
+  panel(yard, p, long, wide, [-wide * 0.4, wide * 0.07], coat.plates[1], { round: wide * 0.18, bevel: wide * 0.06 });
+  for (const f of [-0.3, -0.1, 0.1, 0.3])
+    panel(yard, moved(yard, p, f * long, 0, wide * 0.07), long * 0.12, wide * 0.66, [0, wide * 0.025], paint.engine, { glow: 0.9 }); // prettier-ignore
+}
+/** A round hatch: a life pod or a port for a ferry. */
+export function hatch(yard: Yard, p: Place, size: number, coat: Coat, i = 0) {
+  panel(yard, p, size * 1.4, size * 1.4, [-size * 0.5, size * 0.07], coat.plates[1], { round: size * 0.6 });
+  panel(yard, p, size, size, [0, size * 0.16], i % 3 === 1 ? paint.pale : coat.trim, { round: size * 0.44, bevel: size * 0.07 }); // prettier-ignore
+}
+/** A mast with two crossed yards and a red lamp, from a deck to its top. */
+export function mast({ m, x }: Yard, s: number, y: number, z: number, top: number, coat: Coat) {
+  const high = top - z,
+    thick = high * 0.07;
+  m.box(x(s), y, z + high / 2, thick, thick, high, coat.trim);
+  m.box(x(s), y, z + high * 0.2, thick * 2.2, thick * 2.2, high * 0.4, coat.plates[1]);
+  for (const [share, wide] of [
+    [0.88, 0.5],
+    [0.7, 0.34],
+  ])
+    m.box(x(s), y, z + high * share, thick * 0.7, high * wide, thick * 0.7, paint.pale);
+  m.box(x(s), y, top + thick * 0.4, thick * 1.3, thick * 1.3, thick * 0.8, paint.warn, 1.7);
+}
+/** A spar between two points, in stations: a leg, a rail or a boom. */
+export const spar = ({ pen, x }: Yard, from: Vec3, to: Vec3, r: number, tint: number, n = 6) =>
+  rod(pen, [x(from[0]), from[1], from[2]], [x(to[0]), to[1], to[2]], r, tint, { n });
 /** The box of a missile launcher with its red lamps. The place is its flat top. */
 export function launcher(yard: Yard, p: Place, long: number, wide: number, high: number, coat: Coat) {
   panel(yard, p, long, wide, [-high, 0], coat.plates[1], { round: wide * 0.1, bevel: wide * 0.05 });
-  panel(yard, p, long * 1.08, wide * 1.12, [-high, -high * 0.6], coat.plates[0], { round: wide * 0.1, bevel: high * 0.1 });
+  panel(yard, p, long * 1.08, wide * 1.12, [-high, -high * 0.6], coat.plates[0], {
+    round: wide * 0.1,
+    bevel: high * 0.1,
+  });
   let i = 0;
   for (const end of sides)
     for (const side of sides)
@@ -401,7 +518,9 @@ export function bridge(
   });
   const { b } = yard,
     [under, over] = [coat.plates[0], coat.plates[1]];
-  pillar(b, [level(-0.25, -0.12, 1.1, 1.1), level(0.24, -0.04, 1.06, 1), level(0.28, -0.01, 1.03, 0.94)], under, { round });
+  pillar(b, [level(-0.25, -0.12, 1.1, 1.1), level(0.24, -0.04, 1.06, 1), level(0.28, -0.01, 1.03, 0.94)], under, {
+    round,
+  });
   pillar(b, [level(0.26, 0.08, 0.98, 0.8), level(0.62, 0.1, 0.94, 0.74)], over, { round });
   // The watch deck hangs over on all sides, with glass all round and a line of brass.
   pillar(b, [level(0.6, 0.05, 0.8, 0.86), level(0.66, 0, 0.84, 1), level(0.7, 0, 0.84, 1)], over, { round });
@@ -423,7 +542,8 @@ export function bridge(
   ]) {
     const across = Math.floor((wide * share) / pitch),
       along = Math.floor((long * share * 0.78) / pitch);
-    for (let i = 0; i <= across; i++) pane(upon(yard, s + long * fore, (i - across / 2) * pitch, height, [1, 0, 0.1]), i);
+    for (let i = 0; i <= across; i++)
+      pane(upon(yard, s + long * fore, (i - across / 2) * pitch, height, [1, 0, 0.1]), i);
     for (const side of sides)
       for (let i = 0; i <= along; i++)
         pane(upon(yard, s + long * 0.45 + (i - along / 2) * pitch, side * wide * out, height, [0, side, 0.1]), i);
@@ -511,6 +631,13 @@ export function room({ m, x, k }: Yard, r: Room, coat: Coat, o: { rim: number; p
     at = side * (r.y + proud * 0.4);
   for (const z of [low + line / 2, high - line / 2]) m.box(x(r.s), at, z, w, line, line, paint.field, 1.4);
   for (const end of [aft + line / 2, fore - line / 2]) m.box(end, at, r.z, line, line, h - line * 2, paint.field, 1.4);
+}
+
+/** A gun port in the flank: a deep dark room and the cradle on its floor for a
+ * gun of size L. The gun stands 50 m inside the mouth and 2 m over the floor. */
+export function casemate(yard: Yard, r: Room, coat: Coat) {
+  room(yard, r, coat, { rim: 3.4, proud: 6 });
+  panel(yard, upright(yard, r.s, r.side * (r.y - 32), r.z - r.h / 2 + 2, [0, 0, 1]), 19, 58, [-1.7, 0], coat.plates[2]);
 }
 
 // ── Crest ───────────────────────────────────────────────────────────────

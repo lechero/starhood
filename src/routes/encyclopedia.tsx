@@ -5,7 +5,7 @@ import { Glyph, SearchIcon, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { FleetChart } from '~/components/encyclopedia/FleetChart';
 import { Reader } from '~/components/encyclopedia/Reader';
 import { HeightLineup, SpeciesFigure } from '~/components/encyclopedia/SpeciesFigure';
-import { encyclopedia, entryById, hidden, searchEntries, titleOf } from '~/engine/encyclopedia';
+import { encyclopedia, entryById, hidden, searchEntries, titleOf, type Entry } from '~/engine/encyclopedia';
 import { armamentText, libraryHull, yardstick, yardstickNames } from '~/engine/library-hulls';
 import { refittable, shipFor } from '~/engine/part-pages';
 import {
@@ -64,6 +64,8 @@ export default function Encyclopedia() {
   /** The whole page gives an ending away, and nobody has asked for it. */
   const closed = createMemo(() => covered(entry().spoils, entry().universe, reading()) && !lifted().has(entry().id));
   const name = createMemo(() => (closed() ? lateDiscovery : entry().name));
+  /** A ship that hides is lit at first, and a world that sleeps is asleep. */
+  const rest = (source: Entry['source']) => ('hull' in source && libraryHull(source.hull)?.hides ? 1 : 0);
   const [inspection, update] = createSignal<Inspection>((): Inspection => ({
     entry: entry(),
     detail: 'Hull',
@@ -75,7 +77,8 @@ export default function Encyclopedia() {
     berth: 'arm-a',
     approach: 1,
     test: 'idle',
-    awake: 0,
+    awake: rest(entry().source),
+    hurt: false,
   }));
   const [playing, play] = createSignal(false);
   const [length, setLength] = createSignal(salvoDuration);
@@ -182,6 +185,7 @@ export default function Encyclopedia() {
       approach: 1,
       // Nothing fires asleep.
       awake: detail === 'Weapons' ? 1 : inspection().awake,
+      hurt: false,
     });
   }
   function open(id: string) {
@@ -407,6 +411,16 @@ export default function Encyclopedia() {
                       </button>
                     )}
                   </For>
+                  <Show when={inspection().detail === 'Hull' && library()?.hurt}>
+                    {(damage) => (
+                      <button
+                        aria-pressed={inspection().hurt ? 'true' : 'false'}
+                        onClick={() => patch({ hurt: !inspection().hurt })}
+                      >
+                        {damage().label}
+                      </button>
+                    )}
+                  </Show>
                   <Show when={trial()}>
                     {(with_) => (
                       <button class="ec-fit" onClick={() => tryOn(with_())}>
@@ -416,13 +430,25 @@ export default function Encyclopedia() {
                   </Show>
                 </div>
               </Show>
-              <Show when={library()?.spec.sleeps && inspection().detail === 'Hull'}>
+              <Show
+                when={
+                  (library()?.spec.sleeps || library()?.hides) && inspection().detail === 'Hull' && !inspection().hurt
+                }
+              >
                 <div class="ec-play">
-                  <button onClick={wakeHer}>{inspection().awake < 0.5 ? 'Wake it' : 'Let it sleep'}</button>
+                  <button onClick={wakeHer}>
+                    {library()?.hides
+                      ? inspection().awake < 0.5
+                        ? 'Power up'
+                        : 'Go dark'
+                      : inspection().awake < 0.5
+                        ? 'Wake it'
+                        : 'Let it sleep'}
+                  </button>
                   <label>
-                    Asleep{' '}
+                    {library()?.hides ? 'Cold and hidden' : 'Asleep'}{' '}
                     <input
-                      aria-label="From asleep to awake"
+                      aria-label={library()?.hides ? 'From cold and hidden to hot' : 'From asleep to awake'}
                       type="range"
                       min="0"
                       max="1"
@@ -433,7 +459,7 @@ export default function Encyclopedia() {
                         patch({ awake: e.currentTarget.valueAsNumber });
                       }}
                     />{' '}
-                    Awake
+                    {library()?.hides ? 'Hot' : 'Awake'}
                   </label>
                 </div>
               </Show>

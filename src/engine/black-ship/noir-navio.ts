@@ -1,6 +1,6 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import { sides } from '../hull-kit';
-import { claw, drive, edge, feathers, hood, lay, marks, night, plate, seats, shells, slate, slot, spine, spot, tier, violet, yard } from './black-kit'; // prettier-ignore
+import { claw, drive, edge, feathers, lay, lozenge, marks, night, plate, seats, shells, slate, spine, spot, tier, violet, yard, type Spot, type Yard } from './black-kit'; // prettier-ignore
 import { spec } from './noir-navio.data';
 
 // Noir Navio, the assault destroyer of the title. A spear tip: a long blunt
@@ -11,7 +11,7 @@ import { spec } from './noir-navio.data';
 const METRES = 1832;
 
 /** Station, half the keel and its height, half the beam, the groove, half the deck and its height. */
-export const body = shells(18, [
+const body = shells(18, [
   [0, 44, -88, 90, 0, 52, 84],
   [26, 54, -100, 100, 0, 62, 100],
   [240, 58, -100, 106, 0, 66, 98],
@@ -32,7 +32,7 @@ const block = shells(14, [
   [1690, 100, -120, 152, 0, 110, 112],
 ]);
 /** Three plates on her back, one on another, each a step for a rail gun. */
-export const steps = [
+const steps = [
   tier([
     [645, 40, 26, 88, 92],
     [700, 88, 70, 88, 121],
@@ -53,20 +53,20 @@ export const steps = [
   ]),
 ];
 /** The keel plate under the four heavy lasers. */
-export const keel = tier([
+const keel = tier([
   [610, 34, 20, -112, -124],
   [680, 74, 52, -118, -178],
   [1220, 82, 56, -146, -184],
   [1330, 50, 28, -136, -160],
 ]);
 /** Over the drives. It hides their light from above. */
-export const cover = tier([
+const cover = tier([
   [1450, 60, 40, 108, 120],
   [1530, 104, 84, 108, 142],
   [1690, 100, 78, 104, 140],
   [1764, 70, 44, 108, 128],
 ]);
-export const arm = claw([
+const arm = claw([
   [770, 140, 192, 2, 26, -30],
   [860, 168, 250, 2, 46, -52],
   [980, 206, 320, 4, 58, -66],
@@ -96,6 +96,21 @@ const spines: [root: Vec3, bend: Vec3, tip: Vec3, r: number][] = [
   [[1220, 74, -150], [1470, 134, -198], [1770, 156, -200], 21],
   [[1310, 40, -144], [1520, 52, -178], [1800, 58, -166], 17],
 ];
+
+/** A cover over a gun or a vent: flush ahead, and open under a sharp edge aft
+ * or outboard. It leans on one cheek at each side. */
+function hood(h: Yard, p: Spot, long: number, wide: number, high: number, thick: number) {
+  const [l, w] = [long / 2, wide / 2];
+  plate(h, p, [[l, w * 0.72], [l * 0.2, w], [-l, w * 0.86], [-l * 1.16, 0], [-l, -w * 0.86], [l * 0.2, -w], [l, -w * 0.72]], [high - thick, high], slate, { cut: thick * 0.3 }); // prettier-ignore
+  for (const side of [1, -1])
+    plate(h, p, [[l, side * w * 0.7], [l * 0.2, side * w * 0.96], [-l * 0.8, side * w * 0.86], [-l * 0.8, side * w * 0.72], [l, side * w * 0.56]], [-thick, high - thick * 0.6], night); // prettier-ignore
+}
+
+/** A narrow slot between two plates with something hot at the bottom of it. */
+function slot(h: Yard, p: Spot, long: number, wide: number, tint: number, glow: number) {
+  plate(h, p, lozenge(long + wide * 2, wide * 3.4, wide * 2), [-wide * 2, wide * 0.5], night, { cut: wide * 0.24 });
+  plate(h, p, lozenge(long, wide, wide), [0, wide * 0.56 + 0.06 / h.u], tint, { glow });
+}
 
 export function geometry() {
   const h = yard(METRES);
@@ -137,10 +152,26 @@ export function geometry() {
   feathers(h, arm, [0, 3, 4, 5], { seed: 'palm', from: 960, to: 1720, long: 80, wide: 26, lift: 2 });
 
   // Service hatches and vents, all of the same few sizes.
-  marks(h, body, [0, 1, 5, 6], { seed: 'marks', from: 140, to: 1400, count: 74, over: 3.2, skip: covered });
-  marks(h, block, [1, 5], { seed: 'marks-block', from: 1450, to: 1670, count: 16, over: 2.8 });
-  marks(h, arm, [2, 3], { seed: 'marks-claw', from: 940, to: 1600, count: 22, over: 3.4 });
-  marks(h, steps[0], [1], { seed: 'marks-back', from: 1010, to: 1320, count: 8, over: 2.4, skip: (s, y) => y < 72 });
+  marks(h, body, [0, 1, 5, 6], {
+    seed: 'marks',
+    from: 140,
+    to: 1400,
+    count: 74,
+    over: 3.2,
+    mounts: spec.mounts,
+    skip: covered,
+  });
+  marks(h, block, [1, 5], { seed: 'marks-block', from: 1450, to: 1670, count: 16, over: 2.8, mounts: spec.mounts });
+  marks(h, arm, [2, 3], { seed: 'marks-claw', from: 940, to: 1600, count: 22, over: 3.4, mounts: spec.mounts });
+  marks(h, steps[0], [1], {
+    seed: 'marks-back',
+    from: 1010,
+    to: 1320,
+    count: 8,
+    over: 2.4,
+    mounts: spec.mounts,
+    skip: (s, y) => y < 72,
+  });
 
   // The lines that catch a star.
   edge(h, body, 2, [26, 1300], 5);

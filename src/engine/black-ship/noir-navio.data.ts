@@ -287,7 +287,14 @@ export const spec: HullSpec = {
       mirror: true,
     },
     { id: 'works', name: 'Fabricator hall', size: 'L', mount: 'internal', at: m(820, 0, -60), part: 'fabricator-l' },
-    { id: 'chair', name: 'Captain’s chair', size: 'XS', mount: 'internal', at: m(1190, 0, 150), part: 'captains-chair' },
+    {
+      id: 'chair',
+      name: 'Captain’s chair',
+      size: 'XS',
+      mount: 'internal',
+      at: m(1190, 0, 150),
+      part: 'captains-chair',
+    },
     { id: 'mind', name: 'Computer room', size: 'S', mount: 'internal', at: m(1130, 0, 110) },
   ],
 };

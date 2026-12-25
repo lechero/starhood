@@ -76,7 +76,14 @@ export function geometry(coat: Coat = navy) {
   plating(skin, coat, { ...scales, seed: 'raptor back', courses: [[2.02, 2.98]], from: 0.5, long: [2.1, 3.9, 5.7, 7.4, 9.2, 11.4, 13.6, 15.6, 17.2] }); // prettier-ignore
   plating(skin, coat, { ...scales, seed: 'raptor flank', courses: [[1.02, 1.98]], from: 0.5, long: [3, 4.8, 6.6, 8.6, 10.4, 12.6, 15] }); // prettier-ignore
   plating(skin, { ...coat, plates: [under, under, second] }, { ...scales, seed: 'raptor keel', courses: [[-0.98, 0.98]], from: 0.5, long: [2.6, 6.9, 9.2, 11.8, 14.6, 16.8] }); // prettier-ignore
-  plating(skin, coat, { ...scales, seed: 'raptor crown', courses: [[3.02, 4.98]], from: 0.5, to: 4.9, long: [1.6, 2.9] });
+  plating(skin, coat, {
+    ...scales,
+    seed: 'raptor crown',
+    courses: [[3.02, 4.98]],
+    from: 0.5,
+    to: 4.9,
+    long: [1.6, 2.9],
+  });
 
   // The armored hood, where another fighter has her canopy: four shells, one
   // out from under the other, and a joint round the pod that is thrown clear.
@@ -89,7 +96,13 @@ export function geometry(coat: Coat = navy) {
     [9, 10.55, under],
   ]) {
     plate(cover, { a: [a0, a1], t: [3.03, 4.97], lift: [0.015, 0.07], tint, corner: 0.1 });
-    plate(cover, { a: [a0, a1], t: [2.03, 2.97], lift: [0.015, 0.07], tint: tint === over ? under : tint, corner: 0.1 });
+    plate(cover, {
+      a: [a0, a1],
+      t: [2.03, 2.97],
+      lift: [0.015, 0.07],
+      tint: tint === over ? under : tint,
+      corner: 0.1,
+    });
   }
   // Six small cameras do the work of the window.
   for (const side of sides)
@@ -110,7 +123,12 @@ export function geometry(coat: Coat = navy) {
     [17.7, 19.1],
   ])
     plate(spine, { a: [a0, a1], t: [3.04, 4.96], lift: [0.015, 0.07], tint: a1 > 18 ? second : over, corner: 0.12 });
-  plating(spine, coat, { ...scales, seed: 'raptor spine', courses: [[2.04, 2.96]], long: [11, 12.9, 14.8, 16.4, 17.8] });
+  plating(spine, coat, {
+    ...scales,
+    seed: 'raptor spine',
+    courses: [[2.04, 2.96]],
+    long: [11, 12.9, 14.8, 16.4, 17.8],
+  });
   panel(y, at(14.5, 1, 0, 1.84), 3.5, 1.66, [-0.05, 0.02], under, { round: 0.12 });
   for (const side of sides) {
     panel(y, at(14.5, side, 0.8, 1.84), 3.3, 0.06, [-0.05, 0.07], coat.trim);
@@ -152,7 +170,14 @@ export function geometry(coat: Coat = navy) {
     plate(sheet, { a: [7.74, 8.82], t: [t + 0.04, t + 0.96], lift: [0.012, 0.02], tint: t > 3 ? under : coat.band });
   for (const side of sides) {
     // Light points: on the wing, at the root of it and at the tip.
-    for (const [i, [a, t]] of [[3.1, 1.28], [4.4, 1.28], [5.7, 1.28], [6.9, 1.28], [8.3, 1.5]].entries()) // prettier-ignore
+    for (const [i, [a, t]] of [
+      [3.1, 1.28],
+      [4.4, 1.28],
+      [5.7, 1.28],
+      [6.9, 1.28],
+      [8.3, 1.5],
+    ].entries())
+      // prettier-ignore
       lamp(y, sheet.spot(a, t, 0.045, side), 0.13, paint.engine, coat, i);
     panel(y, at(13.55, side, 8.72, -0.2), 0.5, 0.1, [-0.05, 0.07], paint.engine, { glow: 1.5 });
     // A shoe for each Hawk, so that it hangs clear of the scales.
@@ -184,7 +209,13 @@ export function geometry(coat: Coat = navy) {
     const cowl = ([, half, deck, top]: number[]): P2[] => fillet(mirror([[half, -0.15], [half, top * 0.55], [deck, top]]), 0.05, 1); // prettier-ignore
     const shell = (rows: number[][], tint: number, grow = 0) =>
       m.loft(
-        rows.map((row) => cowl([row[0], row[1] + grow, row[2] + grow, row[3] + grow]).map(([v, z]): Vec3 => [x(row[0]), side * ENGINE + v, z])),
+        rows.map((row) =>
+          cowl([row[0], row[1] + grow, row[2] + grow, row[3] + grow]).map(([v, z]): Vec3 => [
+            x(row[0]),
+            side * ENGINE + v,
+            z,
+          ]),
+        ),
         tint,
         paint.recess,
       );
@@ -249,7 +280,8 @@ export function pod() {
   lay(egg, (a) => (a > 2.8 ? paint.recess : paint.shade), { step: 0.12, tail: paint.recess });
   plate(egg, { a: [0.52, 1.48], t: [7, 13], lift: [0.012, 0.025], tint: paint.gray, corner: 0.12, step: 0.12 });
   plate(egg, { a: [1.52, 2.4], t: [7, 13], lift: [0.012, 0.025], tint: paint.blue, corner: 0.1, step: 0.12 });
-  for (const s of seams) plate(egg, { a: [s - 0.015, s + 0.015], t: [0, 6.9], lift: [0.006, 0.006], tint: paint.recess });
+  for (const s of seams)
+    plate(egg, { a: [s - 0.015, s + 0.015], t: [0, 6.9], lift: [0.006, 0.006], tint: paint.recess });
   for (const side of sides) {
     plate(egg, { a: [0.6, 1.45], t: [3, 6.6], lift: [0.01, 0.02], tint: paint.gray, corner: 0.1, step: 0.12 });
     panel(y, egg.spot(1.95, 5, 0.005, side), 0.5, 0.3, [-0.02, 0.03], paint.pale, { round: 0.06, bevel: 0.01 });

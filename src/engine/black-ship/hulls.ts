@@ -2,28 +2,74 @@ import type { BufferGeometry } from 'three';
 import { partById } from '../../lib/fitting/components';
 import { frameOf } from '../../lib/fitting/hardpoints';
 import type { Ship } from '../../lib/fitting/locker';
-import { blackShip, type BlackShipHull } from '../black-ship-fleet';
+import { blackShip, type BlackShipFleet, type BlackShipHull } from '../black-ship-fleet';
 import type { HullSpec } from '../new-species/spec';
+import { spec as beak } from './beak.data';
+import { spec as caystonCorvette } from './cayston-corvette.data';
+import { spec as civilFighter } from './civil-fighter.data';
 import { spec as compostHauler } from './compost-hauler.data';
+import { spec as corvus } from './corvus.data';
+import { spec as d22 } from './d22.data';
+import { spec as drazzanCruiser } from './drazzan-cruiser.data';
 import { spec as drazzanDestroyer } from './drazzan-destroyer.data';
+import { spec as drazzanFighter } from './drazzan-fighter.data';
+import { spec as drazzanGunship } from './drazzan-gunship.data';
+import { spec as drazzanPod } from './drazzan-pod.data';
+import { spec as drazzanShuttle } from './drazzan-shuttle.data';
+import { spec as exaltedVirtue } from './exalted-virtue.data';
+import { spec as hotPod } from './hot-pod.data';
+import { spec as impaler } from './impaler.data';
+import { spec as lifePod } from './life-pod.data';
+import { spec as mantis } from './mantis.data';
+import { spec as miningDrone } from './mining-drone.data';
+import { spec as navyFrigate } from './navy-frigate.data';
 import { spec as noirNavio } from './noir-navio.data';
+import { spec as orbitalPod } from './orbital-pod.data';
+import { spec as passengerShuttle } from './passenger-shuttle.data';
+import { spec as probe } from './probe.data';
 import { spec as raptor } from './raptor.data';
+import { spec as wasteContainer } from './waste-container.data';
 
 // The hulls of The Black Ship that are built. The data of a ship is small and
 // loads with the page. Her shape loads when somebody looks at her.
 type Built = { spec: HullSpec; load: () => Promise<{ geometry(): BufferGeometry }> };
 export const hulls: Partial<Record<BlackShipHull, Built>> = {
+  'tbs-beak': { spec: beak, load: () => import('./beak') },
+  'tbs-cayston-corvette': { spec: caystonCorvette, load: () => import('./cayston-corvette') },
+  'tbs-civil-fighter': { spec: civilFighter, load: () => import('./civil-fighter') },
   'tbs-compost-hauler': { spec: compostHauler, load: () => import('./compost-hauler') },
+  'tbs-corvus': { spec: corvus, load: () => import('./corvus') },
+  'tbs-d22': { spec: d22, load: () => import('./d22') },
+  'tbs-drazzan-cruiser': { spec: drazzanCruiser, load: () => import('./drazzan-cruiser') },
   'tbs-drazzan-destroyer': { spec: drazzanDestroyer, load: () => import('./drazzan-destroyer') },
+  'tbs-drazzan-fighter': { spec: drazzanFighter, load: () => import('./drazzan-fighter') },
+  'tbs-drazzan-gunship': { spec: drazzanGunship, load: () => import('./drazzan-gunship') },
+  'tbs-drazzan-pod': { spec: drazzanPod, load: () => import('./drazzan-pod') },
+  'tbs-drazzan-shuttle': { spec: drazzanShuttle, load: () => import('./drazzan-shuttle') },
+  'tbs-exalted-virtue': { spec: exaltedVirtue, load: () => import('./exalted-virtue') },
+  'tbs-hot-pod': { spec: hotPod, load: () => import('./hot-pod') },
+  'tbs-impaler': { spec: impaler, load: () => import('./impaler') },
+  'tbs-life-pod': { spec: lifePod, load: () => import('./life-pod') },
+  'tbs-mantis': { spec: mantis, load: () => import('./mantis') },
+  'tbs-mining-drone': { spec: miningDrone, load: () => import('./mining-drone') },
+  'tbs-navy-frigate': { spec: navyFrigate, load: () => import('./navy-frigate') },
   'tbs-noir-navio': { spec: noirNavio, load: () => import('./noir-navio') },
+  'tbs-orbital-pod': { spec: orbitalPod, load: () => import('./orbital-pod') },
+  'tbs-passenger-shuttle': { spec: passengerShuttle, load: () => import('./passenger-shuttle') },
+  'tbs-probe': { spec: probe, load: () => import('./probe') },
   'tbs-raptor': { spec: raptor, load: () => import('./raptor') },
+  'tbs-waste-container': { spec: wasteContainer, load: () => import('./waste-container') },
 };
 export const builtHulls = Object.keys(hulls) as BlackShipHull[];
 
+/** Paint over the parts. A pale gun would give a black ship away, and a gray one looks lost on a shell. */
+const coats: Partial<Record<BlackShipFleet, number>> = { black: 0x3b3e4a, drazzan: 0x8a7354 };
 /** One of these ships as the fitting rules see her. */
 export function blackShipShip(hull: BlackShipHull): Ship | undefined {
   const spec = hulls[hull]?.spec;
   if (!spec) return;
-  const { name, metres } = blackShip[hull];
-  return { id: hull, hull, ...frameOf(name, metres, spec.mounts, partById) };
+  const { name, metres, fleet } = blackShip[hull];
+  const { frame, standard } = frameOf(name, metres, spec.mounts, partById);
+  const coat = coats[fleet];
+  return { id: hull, hull, frame: coat ? { ...frame, coat } : frame, standard };
 }

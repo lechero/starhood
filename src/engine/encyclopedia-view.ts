@@ -40,8 +40,10 @@ export type Inspection = {
   approach: number;
   track: boolean;
   test: FieldTest;
-  /** From 0, asleep, to 1. Only for a ship that sleeps. */
+  /** From 0, asleep or hidden, to 1. Only for a ship that sleeps or hides. */
   awake: number;
+  /** Show what a battle did to her. */
+  hurt: boolean;
 };
 
 function specimen(model: Specimen) {

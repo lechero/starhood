@@ -84,6 +84,18 @@ export const claw = (rows: number[][]): Form => ({
   }),
 });
 
+/** A wing or a fin that leaves the hull at any angle: a station, y and z of its
+ * root, y and z of its edge, and how thick it is. Faces as on a claw. */
+export const vane = (rows: number[][]): Form => ({
+  closed: true,
+  knots: rows.map(([s, y0, z0, y1, z1, thick]) => {
+    const [dy, dz] = [y1 - y0, z1 - z0],
+      d = Math.hypot(dy, dz) || 1;
+    const at = (t: number, side: number) => [y0 + dy * t - (dz / d) * side * thick * 0.5, z0 + dz * t + (dy / d) * side * thick * 0.5]; // prettier-ignore
+    return [s, ...at(0.24, -1), ...at(0.6, -0.8), y1, z1, ...at(0.6, 0.8), ...at(0.24, 1), y0, z0];
+  }),
+});
+
 const polygon = (b: HullBuilder, contour: Vec3[], flat: P2[], tint: number, hole?: { ring: Vec3[]; flat: P2[] }) => {
   const plane = (ring: P2[]) => ring.map(([y, z]) => new Vector2(y, z)),
     all = [...contour, ...(hole?.ring ?? [])];
@@ -104,9 +116,7 @@ export function lay(
   for (const side of form.closed ? sides : [1, -1])
     for (let i = 0; i < faceCount(form); i++)
       b.patch(
-        rings.map((ring, j) =>
-          [ring[i], ring[(i + 1) % ring.length]].map(([y, z]) => put(h, marks[j], side * y, z)),
-        ),
+        rings.map((ring, j) => [ring[i], ring[(i + 1) % ring.length]].map(([y, z]) => put(h, marks[j], side * y, z))),
         typeof tint === 'number' ? tint : tint(i),
       );
   for (const j of [0, rings.length - 1]) {
@@ -202,6 +212,37 @@ export function feathers(h: Yard, form: Form, faces: number[], o: Feathers) {
         }
       }
       s0 = s1;
+    }
+  }
+}
+
+/** Square tiles of reactive armor, a hand's breadth apart in rows. They hide
+ * nothing and are cheap to draw, so the largest hulls wear them. */
+export function tiles(h: Yard, form: Form, faces: number[], o: Feathers) {
+  for (const face of faces) {
+    const roll = random(`${o.seed}-${face}`),
+      rows = Math.max(1, Math.round((o.to - o.from) / o.long));
+    for (let row = 0; row < rows; row++) {
+      const [s0, s1] = [0.04, 0.96].map((v) => o.from + ((o.to - o.from) * (row + v)) / rows),
+        middle = (s0 + s1) / 2,
+        [a, c] = [pointOf(form, middle, face, 0), pointOf(form, middle, face, 1)],
+        n = Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[1] - a[1]) / o.wide));
+      for (let i = 0; i < n; i++) {
+        const rise = o.lift * [0.6, 1, 1, 1.3][Math.floor(roll() * 4)],
+          tint = roll() < 0.22 ? slate : night,
+          [t0, t1] = [(i + 0.05) / n, (i + 0.95) / n];
+        if (o.skip?.(middle, ...pointOf(form, middle, face, (t0 + t1) / 2))) continue;
+        for (const side of sides) {
+          const [low, top] = [-o.lift * 0.4, rise].map((off) =>
+            [[s0, t0], [s0, t1], [s1, t1], [s1, t0]].map(([s, t]) => {
+              const [y, z] = pointOf(form, s, face, t, off);
+              return put(h, s, side * y, z);
+            }),
+          ); // prettier-ignore
+          h.b.quad(top[0], top[1], top[2], top[3], tint);
+          for (let e = 0; e < 4; e++) h.b.quad(low[e], low[(e + 1) % 4], top[(e + 1) % 4], top[e], e === 2 ? rim : night); // prettier-ignore
+        }
+      }
     }
   }
 }
@@ -328,6 +369,9 @@ function well(h: Yard, p: Spot, r: number) {
     plate(h, p, side > 0 ? leaf : leaf.map(([f, l]): P2 => [f, -l]).reverse(), [-pad * 2, 0], slate, { cut: pad * 0.08 }); // prettier-ignore
   }
 }
+// The same on the largest hulls, where a small well is a speck: one flat block.
+const stud = (h: Yard, p: Spot, r: number) =>
+  plate(h, p, lozenge(r * 2.8, r * 3, r * 1.2), [-r * 3, 0], slate, { cut: r * 0.3 });
 // A bay lies between two sills that end in a point toward the stern.
 function sill(h: Yard, p: Spot, long: number, wide: number) {
   const t = Math.min(wide * 0.16, 9),
@@ -343,19 +387,36 @@ function sill(h: Yard, p: Spot, long: number, wide: number) {
       plate(h, p, side > 0 ? piece : piece.map(([f, v]): P2 => [f, -v]).reverse(), [-1, t * 0.5], slate, { cut: t * 0.16 }); // prettier-ignore
   }
 }
-const spread: Record<string, number> = { 'shuttle-bay': 0.87, 'fighter-bay': 0.47, 'tubes-l': 0.5, 'hawk-pod': 0.62, 'troop-bay': 0.6 };
-const wells = (h: Yard, { at, up, facing: ahead, mount, size }: Hardpoint, part?: string) => {
-  const p = facing([...at], up, ahead);
-  if (mount === 'turret') return well(h, p, ringRadius[size]);
-  const long = partById(part ?? '')?.length ?? sizeMetres[size];
-  sill(h, p, long, long * (spread[part ?? ''] ?? 0.57));
+const spread: Record<string, number> = {
+  'shuttle-bay': 0.87,
+  'fighter-bay': 0.47,
+  'tubes-l': 0.5,
+  'hawk-pod': 0.62,
+  'troop-bay': 0.6,
+  'drone-bay': 0.6,
+  'radiator-l': 0.32,
+  'plating-heavy': 0.38,
+  'reactive-l': 0.5,
 };
-/** The well, the lift or the sill under every mount that shows on the hull. The
- * places come from the ship's own list, so no gun can miss its seat. */
-export function seats(h: Yard, rows: readonly MountRow[]) {
+const lengthOf = (size: Hardpoint['size'], part = '') => partById(part)?.length ?? sizeMetres[size];
+/** The mounts of a list that show on the hull and are not part of it. */
+function shown(rows: readonly MountRow[]) {
   const { hardpoints, standard } = layout(rows);
-  for (const point of hardpoints)
-    if (!point.builtIn && ['turret', 'bay', 'external'].includes(point.mount)) wells(h, point, standard.fit[point.id]);
+  return hardpoints
+    .filter(({ builtIn, mount }) => !builtIn && ['turret', 'bay', 'external'].includes(mount))
+    .map((point) => ({ point, part: standard.fit[point.id] as string | undefined }));
+}
+/** The well, the lift or the sill under every mount that shows on the hull. The
+ * places come from the ship's own list, so no gun can miss its seat. Plain
+ * ones save three quarters of the triangles under the small turrets. */
+export function seats(h: Yard, rows: readonly MountRow[], { plain = false } = {}) {
+  for (const { point, part } of shown(rows)) {
+    const p = facing([...point.at], point.up, point.facing),
+      long = lengthOf(point.size, part);
+    if (plain && point.mount === 'turret' && point.size === 'S') stud(h, p, ringRadius.S);
+    else if (point.mount === 'turret') well(h, p, ringRadius[point.size]);
+    else sill(h, p, long, long * (spread[part ?? ''] ?? 0.57));
+  }
 }
 
 /** A cover over a gun or a vent: flush ahead, and open under a sharp edge aft
@@ -373,9 +434,23 @@ export function marks(
   h: Yard,
   form: Form,
   faces: number[],
-  o: { seed: string; from: number; to: number; count: number; over: number; size?: number; skip?: Feathers['skip'] },
+  o: {
+    seed: string;
+    from: number;
+    to: number;
+    count: number;
+    over: number;
+    size?: number;
+    skip?: Feathers['skip'];
+    mounts?: readonly MountRow[];
+  },
 ) {
   const roll = random(o.seed);
+  // None lies on a mount or where a barrel swings.
+  const taken = shown(o.mounts ?? []).map(({ point: { at, mount, size }, part }) => ({
+    at,
+    r: h.u * (mount === 'turret' ? 4 * ringRadius[size] + 10 : 0.6 * lengthOf(size, part) + 12),
+  }));
   for (let i = 0; i < o.count; i++) {
     const s = o.from + (o.to - o.from) * roll(),
       face = faces[Math.floor(roll() * faces.length)],
@@ -385,12 +460,19 @@ export function marks(
     const at = pointOf(form, s, face, share, o.over),
       foot = pointOf(form, s, face, share),
       next = pointOf(form, s - 2, face, share, o.over);
-    if (o.skip?.(s, ...foot)) continue;
+    const here = put(h, s, ...at);
+    if (o.skip?.(s, ...foot) || taken.some((t) => Math.hypot(...t.at.map((v, j) => v - here[j])) < t.r)) continue;
     for (const side of sides) {
       const p = facing(put(h, s, side * at[0], at[1]), [0, side * (at[0] - foot[0]), at[1] - foot[1]], [2, side * (next[0] - at[0]), next[1] - at[1]]); // prettier-ignore
       if (vent)
         for (const l of [-4, 0, 4])
-          plate(h, p, lozenge(17 * size, 1.5 * size, 2 * size).map(([f, v]): P2 => [f, v + l * size]), [-o.over * 2, 0.6 * size], rim);
+          plate(
+            h,
+            p,
+            lozenge(17 * size, 1.5 * size, 2 * size).map(([f, v]): P2 => [f, v + l * size]),
+            [-o.over * 2, 0.6 * size],
+            rim,
+          );
       else plate(h, p, lozenge(9 * size, 7 * size, 2.4 * size), [-o.over * 2, 0.9 * size], slate, { cut: 0.7 * size });
     }
   }
@@ -430,8 +512,43 @@ export function drive(h: Yard, s: number, y: number, z: number, wide: number, hi
       plate(h, facing(put(h, s - deep * 0.15, side * y, z + w * high), [0, 0, 1], [1, 0, 0]), lozenge(deep * 0.16, wide * 0.78, 0.1), [-high * 0.02, high * 0.02], night); // prettier-ignore
   }
 }
+/** A round drive, deep in its ring. It stands proud of its wall by half its
+ * radius at least, and mirrors itself unless y is 0. */
+export function turbine(h: Yard, s: number, y: number, z: number, r: number, light: Light) {
+  for (const side of y ? sides : [1]) {
+    const band = (tint: number, glow: number, ...profile: P2[]) =>
+      h.b.lathe(200 - s * h.u, side * y * h.u, z * h.u, profile.map((p) => p.map((v) => v * r * h.u)), tint, glow, 'x', 20); // prettier-ignore
+    band(night, 0, [1.16, 1.1], [1.16, 0.3]);
+    band(slate, 0, [1.16, 0.3], [1, 0]);
+    band(rim, 0, [1, 0], [0.9, 0.02]);
+    band(night, 0, [0.9, 0.02], [0.74, 0.44]);
+    band(light.glow, 0.5, [0.74, 0.44], [0.64, 0.46]);
+    band(light.glow, 1.3, [0.64, 0.46], [0.36, 0.45]);
+    band(light.core, 2, [0.36, 0.45], [0.01, 0.44]);
+    for (const w of [-0.3, 0.3])
+      plate(h, spot(h, s - r * 0.24, side * y, z + w * r), lozenge(r * 0.24, r * 1.5, 0.1), [-r * 0.04, r * 0.04], night); // prettier-ignore
+  }
+}
+
 /** A narrow slot between two plates with something hot at the bottom of it. */
 export function slot(h: Yard, p: Spot, long: number, wide: number, tint: number, glow: number) {
   plate(h, p, lozenge(long + wide * 2, wide * 3.4, wide * 2), [-wide * 2, wide * 0.5], night, { cut: wide * 0.24 });
   plate(h, p, lozenge(long, wide, wide), [0, wide * 0.56 + 0.06 / h.u], tint, { glow });
+}
+
+/** A mast with yards across it, for a ship that does not hide. */
+export function mast(h: Yard, s: number, y: number, z: number, high: number, r: number, yards = 3) {
+  for (const side of y ? sides : [1]) {
+    const ring = (k: number, up: number) =>
+      [[-r * 1.6, 0], [0, r], [r, 0], [0, -r]].map(([f, l]) => put(h, s - f * k + up * 0.08, side * (y + l * k), z + up)); // prettier-ignore
+    const rings = [ring(1, -r * 2), ring(0.8, high * 0.5), ring(0.5, high * 0.5), ring(0.18, high)];
+    for (let j = 1; j < rings.length; j++)
+      for (let i = 0; i < 4; i++) h.b.quad(rings[j - 1][i], rings[j - 1][(i + 1) % 4], rings[j][(i + 1) % 4], rings[j][i], i === 0 ? rim : slate); // prettier-ignore
+    h.b.quad(rings[3][0], rings[3][1], rings[3][2], rings[3][3], rim);
+    for (let i = 0; i < yards; i++) {
+      const up = high * (0.36 + (0.5 * i) / yards),
+        w = high * (0.2 - 0.04 * i);
+      plate(h, spot(h, s + up * 0.08, side * y, z + up), [[r * 0.7, 0], [-r * 0.4, w], [-r, w], [-r, -w], [-r * 0.4, -w]], [-r * 0.24, r * 0.24], slate); // prettier-ignore
+    }
+  }
 }

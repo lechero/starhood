@@ -1,6 +1,6 @@
 import type { Vec3 } from '../../lib/astro/kepler';
-import type { Hardpoint, MountRow } from '../../lib/fitting/hardpoints';
-import { layout } from '../../lib/fitting/hardpoints';
+import { partById } from '../../lib/fitting/components';
+import { layout, type Hardpoint, type MountRow } from '../../lib/fitting/hardpoints';
 import { random } from '../../lib/world/random';
 import type { HullBuilder } from '../aurora/mesh';
 import { ease, sides } from '../hull-kit';
@@ -73,7 +73,7 @@ const apart = (a: number, b: number) => Math.min(Math.abs(a - b), 2 - Math.abs(a
 /** The smooth skin without its rings, on the port side. The turn runs from 0
  * on the crown over 0.5 on the flank to 1 on the keel, and on to 2 round the
  * inner side of a split bow. `out` lifts the point off the skin. */
-export function skin(h: Husk, s: number, turn: number, out = 0): Vec3 {
+function skin(h: Husk, s: number, turn: number, out = 0): Vec3 {
   const [first, last] = [h.cuts[0][0], h.cuts.at(-1)![0]];
   const [, half, crown, keel, waist] = ease(h.cuts, s),
     [, inner, round] = h.split ? ease(h.split, s) : [0, 0, 0];
@@ -197,14 +197,20 @@ export function lay(b: HullBuilder, h: Husk, o: Hide) {
     { every = 5 } = h.rings;
   const marks: { s: number; high: number; ring: number; gap: boolean }[] = [];
   for (let i = 0; i < count; i++)
-    for (const [t, high] of wave) marks.push({ s: first + (i + t) * step, high: rise(h, i, t, high), ring: i, gap: !t });
+    for (const [t, high] of wave)
+      marks.push({ s: first + (i + t) * step, high: rise(h, i, t, high), ring: i, gap: !t });
   marks.push({ s: last, high: 0, ring: count, gap: false });
   // Ahead of this ring the bow is split, or has a furrow, and each side needs an inner skin.
-  const whole = h.split ? marks.findIndex((m) => m.gap && ease(h.split!, m.s)[2] < 1e-6) : 0;
-  const inner = Array.from({ length: 14 }, (_, i): Point => {
-    const v = i === 1 ? 0.004 : i === 12 ? 0.996 : Math.max(0, Math.min(11, i - 1)) / 11;
-    return { turn: 1 + v, into: 0, calm: 1, e: 9 };
-  });
+  // One that is split to the very end is a pair of twins.
+  const part = h.split ? marks.findIndex((m) => m.gap && ease(h.split!, m.s)[2] < 1e-6) : 0,
+    whole = part < 0 ? marks.length - 1 : part;
+  const m = Math.max(8, Math.round(n * 0.4)),
+    inner = [0, 0.004, ...Array.from({ length: m - 1 }, (_, i) => (i + 1) / m), 0.996, 1].map((v): Point => ({
+      turn: 1 + v,
+      into: 0,
+      calm: 1,
+      e: 9,
+    }));
   const table = marks.map((m, j) => [...around(h, m.s, n), ...(j <= whole && whole ? inner : [])]);
 
   const roll = random(o.seed),
@@ -239,20 +245,24 @@ export function lay(b: HullBuilder, h: Husk, o: Hide) {
           }
         }
         const p = skin(h, m.s, turn, Math.max(-most, Math.min(most, high)) * calm);
-        return [p[0], side * (p[1] - into * h.k), p[2]];
+        // The two sides overlap by a hair on the middle line, so no light comes through.
+        const y = Math.abs(p[1]) < 1e-6 ? -0.004 : p[1] - into * h.k;
+        return [p[0], side * y, p[2]];
       });
     });
     if (whole) b.shell(rings.slice(0, whole + 1), tone);
     const aft = rings.slice(whole).map((ring) => ring.slice(0, table.at(-1)!.length));
-    b.shell(aft, (j, i) => tone(j + whole, i), { open: true });
+    if (aft.length > 1) b.shell(aft, (j, i) => tone(j + whole, i), { open: true });
     // The stern turns in on itself and ends in a dark wall.
     if (h.stern) {
       const rim = rings.at(-1)!,
-        heart = ease(h.cuts, last)[4] * h.k;
+        [, half, , , waist] = ease(h.cuts, last),
+        [, within, round] = h.split ? ease(h.split, last) : [0, 0, 0],
+        [my, mz] = [side * (within + (round * (half - within)) / 2) * h.k, waist * h.k];
       const rows = h.stern.map(([ahead, scale]) =>
-        rim.map(([x, y, z]): Vec3 => [x + ahead * h.k, y * scale, heart + (z - heart) * scale]),
+        rim.map(([x, y, z]): Vec3 => [x + ahead * h.k, my + (y - my) * scale, mz + (z - mz) * scale]),
       );
-      b.shell([rim, ...rows], (j) => (j < 2 ? blend(tail, dark, 0.45) : hollow), { open: true });
+      b.shell([rim, ...rows], (j) => (j < 2 ? blend(tail, dark, 0.45) : hollow), { open: part >= 0 });
     }
   }
   // A little light leaks out of some of the gaps, on both sides alike.
@@ -262,7 +272,9 @@ export function lay(b: HullBuilder, h: Husk, o: Hide) {
     const turn = 0.2 + 0.45 * roll(),
       many = 1 + Math.floor(roll() * 3),
       size = step * h.k * 0.08;
-    if (h.slits?.some((v) => Math.abs(turn - 0.5) < 0.1 && first + i * step > v.from - 9 && first + i * step < v.to + 9))
+    if (
+      h.slits?.some((v) => Math.abs(turn - 0.5) < 0.1 && first + i * step > v.from - 9 && first + i * step < v.to + 9)
+    )
       continue;
     for (const side of sides)
       for (let q = 0; q < many; q++) {
@@ -276,42 +288,53 @@ export function lay(b: HullBuilder, h: Husk, o: Hide) {
 
 /** One knot of a horn: how far along it is, a place, the width of the blade and its thickness. */
 export type Knot = [t: number, x: number, y: number, z: number, wide: number, thick: number];
-/** A curved blade grown along a line, flat across `up`: wings, claws and fins. It ends in a point. */
+/** A curved blade grown along a line, flat across `up`: wings, claws and fins.
+ * It ends in a point. The veins are turns of its upper side, 0 on the trailing edge and 1 on the leading. */
 export function claw(
   b: HullBuilder,
   k: number,
   knots: Knot[],
   up: Vec3,
-  { paint, dark = bark, step = 0.05, n = 18, veins = [], rings = 0 }: { paint: number; dark?: number; step?: number; n?: number; veins?: number[]; rings?: number }, // prettier-ignore
+  o: { paint: number; dark?: number; rings: number; n?: number; veins?: number[] },
 ) {
-  const end = knots.at(-1)![0],
-    rows = Math.round((end - knots[0][0]) / step),
-    pale = blend(paint, sheen, 0.2);
+  const { paint, dark = bark, rings, n = 14, veins = [] } = o,
+    [start, end] = [knots[0][0], knots.at(-1)![0]];
   const line = (t: number): Vec3 => {
     const [, s, y, z] = ease(knots, Math.min(end, t));
     return [200 - s * k, y * k, z * k];
   };
-  const made = Array.from({ length: rows + 1 }, (_, j) => {
-    const t = knots[0][0] + ((end - knots[0][0]) * j) / rows,
-      [, , , , wide, thick] = ease(knots, t),
-      o = line(t),
+  // A vein is a narrow strip of its own, a little proud of the skin.
+  const angles = [
+    ...Array.from({ length: n }, (_, i) => ({ a: (i * TAU) / n, vein: false })),
+    ...veins.flatMap((v) => [
+      { a: (v - 0.012) * Math.PI, vein: true },
+      { a: (v + 0.012) * Math.PI, vein: false },
+    ]),
+  ].sort((p, q) => p.a - q.a);
+  const rows = Array.from({ length: rings }, (_, i) =>
+    [
+      [0, -1],
+      [0.16, 0],
+      [0.7, 0.8],
+    ].map(([t, high]) => ({ t: start + ((end - start) * (i + t)) / rings, high, gap: !t })),
+  ).flat();
+  const made = [...rows, { t: end, high: 0, gap: false }].map(({ t, high }) => {
+    const [, , , , wide, thick] = ease(knots, t),
+      m = line(t),
       way = unit(less(line(t + 0.004), line(Math.min(t, end - 0.004) - 0.004))),
       c = unit(cross(up, way)),
-      u = unit(cross(way, c));
-    // Rings on a horn are shallow steps, one in so many rows.
-    const swell = rings && j < rows ? 1 + 0.1 * ((j % rings) / rings - 0.5) : 1;
-    return Array.from({ length: n }, (_, i): Vec3 => {
-      const a = (i * TAU) / n,
-        across = (Math.cos(a) * wide * k * (0.6 + 0.4 * swell)) / 2,
-        high = (Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 1.5 * thick * k * swell) / 2;
-      return o.map((v, q) => v + c[q] * across + u[q] * high) as Vec3;
+      u = unit(cross(way, c)),
+      swell = 1 + 0.05 * high;
+    return angles.map(({ a }): Vec3 => {
+      const across = (Math.cos(a) * wide * k * (0.7 + 0.3 * swell)) / 2,
+        lift = (Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 1.4 * thick * k * swell) / 2;
+      return m.map((v, q) => v + c[q] * across + u[q] * lift) as Vec3;
     });
   });
   b.shell(made, (j, i) => {
-    const place = Math.min(i, n - 1 - i) / (n / 2);
-    if (rings && j % rings === rings - 1) return blend(paint, dark, 0.75);
-    if (veins.some((v) => Math.abs(place + 0.5 / n - v) < 0.7 / n) && i < n / 2) return pale;
-    return i >= n / 2 ? blend(paint, dark, 0.55) : paint;
+    const { a, vein } = angles[i],
+      base = a >= Math.PI ? blend(paint, dark, 0.45) : paint;
+    return rows[j].gap ? blend(base, dark, 0.55) : vein ? blend(paint, sheen, 0.4) : base;
   });
 }
 
@@ -326,12 +349,13 @@ export function bud(
   const from = cuts[0][0],
     to = cuts.at(-1)![0],
     rows = 26,
-    each = [0, 0.05, 0.3, 0.62, 0.92];
+    each = [0, 0, 0.3, 0.62, 0.92];
   const rings = Array.from({ length: rows + 1 }, (_, j) => {
     const t = (j / rows) ** 1.4,
       [s, half, high, middle] = ease(cuts, from + (to - from) * t);
     return Array.from({ length: petals * each.length }, (_, i): Vec3 => {
-      const u = each[i % each.length],
+      // The gap between two petals is widest in the middle.
+      const u = i % each.length === 1 ? 0.008 + 0.034 * Math.sin(Math.PI * t) : each[i % each.length],
         a = ((Math.floor(i / each.length) + u + twist * (1 - t) ** 2) * TAU) / petals,
         // Each petal lies over the edge of the next one.
         lift = 1 + deep * (u === 0 ? -1 : 0.2 + 0.8 * u) * smooth(t * 5) * (1 - 0.6 * smooth(t * 3 - 2));
@@ -373,7 +397,7 @@ export function nest(b: HullBuilder, { o, f, l, u }: Spot, [ahead, wide]: [numbe
   const { paint, floor = hollow, glow = 0, n = 20 } = v,
     size = Math.min(ahead, wide),
     high = v.high ?? size * 0.12,
-    sink = v.sink ?? size * 0.2;
+    sink = v.sink ?? size * 0.4;
   const ring = (more: number, z: number) =>
     Array.from({ length: n }, (_, i): Vec3 => {
       const a = (i * TAU) / n,
@@ -416,7 +440,18 @@ export function lid(b: HullBuilder, { o, f, l, u }: Spot, r: number, high: numbe
 }
 
 /** A round engine that looks aft from the bottom of a hollow, in hull units. */
-export function ember(b: HullBuilder, x: number, y: number, z: number, r: number, deep: number, light: number, paint: number, n = 26) { // prettier-ignore
+export function ember(
+  b: HullBuilder,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  deep: number,
+  light: number,
+  paint: number,
+  n = 26,
+) {
+  // prettier-ignore
   const core = blend(light, 0xffffff, 0.7);
   const turn = (profile: number[][], tint: number, glow = 0) => b.lathe(x, y, z, profile, tint, glow, 'x', n);
   // A soft lip, folds that narrow into the throat, and the light at the end.
@@ -430,39 +465,36 @@ export function ember(b: HullBuilder, x: number, y: number, z: number, r: number
 // ── Mounts ──────────────────────────────────────────────────────────────
 
 /** Where a hardpoint stands, as a spot. */
-export function stand({ at, facing, up }: Hardpoint): Spot {
+function stand({ at, facing, up }: Hardpoint): Spot {
   const u = unit(up),
     along = facing[0] * u[0] + facing[1] * u[1] + facing[2] * u[2],
     f = unit(facing.map((v, q) => v - u[q] * along) as Vec3);
   return { o: at, f, l: cross(u, f), u };
 }
-// Half the length and beam of the clear floor that each size of gun and box needs, in metres.
-const floors: Record<string, [number, number]> = {
-  'turret L': [31, 31],
-  'turret M': [12, 12],
-  'turret S': [4.4, 4.4],
-  'turret XS': [1.1, 1.1],
-  // The only bay of this size that shows is a hold, and of a hold one sees the door.
-  'bay XL': [24, 16],
-  'bay L': [80, 47],
-  'bay M': [21, 14.5],
-  'bay S': [8.6, 5.4],
-};
+// Half the clear floor each gun needs to turn under its lid, in metres.
+const turning: Record<string, number> = { 'pulse-xs': 1.6, pdl: 3.3, 'laser-l': 31 };
 /** A gun or a bay that needs a nest, and half the clear floor it takes, in hull units. */
 export type Seat = { at: Spot; ahead: number; wide: number; gun: boolean };
-export const seats = (rows: MountRow[], metres: number) =>
-  layout(rows).hardpoints.flatMap((point): Seat[] => {
-    const floor = floors[`${point.mount} ${point.size}`];
-    if (!floor || point.builtIn) return [];
-    const [ahead, wide] = floor.map((v) => (v * 400) / metres);
-    return [{ at: stand(point), ahead, wide, gun: point.mount === 'turret' }];
+export function seats(rows: MountRow[], metres: number): Seat[] {
+  const { hardpoints, standard } = layout(rows),
+    m = 400 / metres;
+  return hardpoints.flatMap((point): Seat[] => {
+    const part = partById(standard.fit[point.id] ?? ''),
+      gun = point.mount === 'turret';
+    if (point.builtIn || !(gun || point.mount === 'bay')) return [];
+    // A bay is grown for what lies in it. A free one is as wide as its cover.
+    const long = part?.length ?? 4.7,
+      turn = turning[part?.id ?? ''] ?? long * 0.5;
+    const [ahead, wide] = gun ? [turn, turn] : [0.7 * long, 0.46 * long];
+    return [{ at: stand(point), ahead: ahead * m, wide: wide * m, gun }];
   });
+}
 /** Grow a nest round every seat, and a lid behind each gun. */
 export function nests(b: HullBuilder, list: Seat[], paint: number) {
   for (const { at, ahead, wide, gun } of list) {
     // On the great hulls a small gun is only a few pixels.
     const small = ahead < 2;
-    nest(b, at, [ahead, wide], { paint, n: small ? 10 : 26, high: gun ? ahead * 0.1 : wide * 0.1 });
-    if (gun) lid(b, at, ahead * 1.05, ahead * 0.92, paint, small ? 6 : 16);
+    nest(b, at, [ahead, wide], { paint, n: small ? 10 : 22, high: gun ? ahead * 0.1 : wide * 0.1 });
+    if (gun) lid(b, at, ahead * 1.05, ahead * 0.92, paint, small ? 6 : 14);
   }
 }

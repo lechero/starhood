@@ -42,6 +42,8 @@ export type Frame = {
   cooling: number;
   mass: number;
   hardpoints: Hardpoint[];
+  /** Paint over her parts, for a ship that must not shine. It changes no number. */
+  coat?: number;
 };
 
 /** What the rule needs to know of a part. The catalog adds the rest. */
