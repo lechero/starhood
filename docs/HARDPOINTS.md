@@ -126,6 +126,7 @@ The fitting screen has a list beside the ship, *On the range*. What it offers fo
 
 - **On a set course.** `sentAt` in `heat.ts` says whether a ship can lock on, only see, or do neither. A salvo without a lock flies on a set course. Decoys do not pull it away, and it does not follow.
 - **Strike and leave.** `strikes: true` on a fighter with a skin: she fires until her heat gives her away, goes out of reach, cools down and comes back. It turns some lost fights of the Beak and the Corvus round, and against most others it is no better than staying. No battle of the book uses it.
+- **The look of a stealth skin.** `veilOf` in `bench-view.ts` says how much of a hull it covers. She turns near black, and a violet line walks her from bow to stern. Hidden, only her rim shimmers. A ship that was born black keeps her own paint, and with reduced motion the line does not come.
 
 ### Drawings that no yard sells
 

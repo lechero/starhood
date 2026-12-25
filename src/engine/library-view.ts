@@ -245,8 +245,8 @@ export function libraryView(
   scene.add(root);
   if (spec.seamless) skin.uniforms.plates.value = 0;
   // A black guest in a dock needs the same shine.
-  if (hides || company.some(({ guests }) => guests.some((row) => libraryHull(row.hull)?.hides)))
-    skin.uniforms.gloss.value = 0.36;
+  const dark = (row: Company['guests'][number]) => !!libraryHull(row.hull)?.hides;
+  if (hides || company.some(({ guests }) => guests.some(dark))) skin.uniforms.gloss.value = 0.36;
   const parts = mountParts(ship.frame, ship.standard, skin);
   let sunk = 0;
   root.add(parts.root);
@@ -434,6 +434,10 @@ export function libraryView(
     lamps.visible = !down && !bare && !(shape && look?.dark) && (!spec.sleeps || awake > 0.5);
     glow.opacity = 1 - quiet;
     skin.uniforms.quiet.value = quiet;
+    // Her skin hums. A wreck is silent, and so is a host whose guests have none.
+    const hums = hides && detail === 'Hull' && !hurt && !shape && (together?.group.guests ?? []).every(dark);
+    skin.uniforms.veil.value = hums ? 1 : 0;
+    if (hums && !reduced) skin.uniforms.hum.value += dt;
     skin.uniforms.wounded.value = hurt;
     const lives = !!life && detail === 'Hull' && !reduced,
       tumbles = !!damage?.tumbles && hurt && detail === 'Hull' && !shot && !reduced;
@@ -472,6 +476,7 @@ export function libraryView(
       turning ||
       lives ||
       tumbles ||
+      (hums && !reduced) ||
       (look?.burns && !reduced) ||
       Math.abs(distance - range) > 0.02 ||
       pivot.distanceToSquared(target) > 0.0001
