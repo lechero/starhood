@@ -121,6 +121,8 @@
 .sd[data-hud] .sd-time button span {display:none}
 .sd[data-hud] .sd-rate {display:block;min-width:103px;padding-left:16px}
 .sd[data-hud] .sd-rate span {gap:6px}
+/* The menu lies over the reading alone, never over the play button beside it. */
+.sd[data-hud] .sd-rate select {min-width:0}
 
 /* Primary controls sit at the thumb edge. The course summary doubles as
    its opener on a wide display. */
@@ -516,7 +518,7 @@
   .sd[data-hud] .vc-stations button {font-size:10.5px}
   .sd[data-hud]:not([data-focus]) > .sd-time {gap:8px;right:calc(var(--edge-x) + 50px);height:42px;font-size:12px}
   .sd[data-hud] .sd-rate {min-width:0;padding:0;border:0}
-  .sd[data-hud] .sd-rate select {height:44px;top:50%;translate:0 -50%}
+  .sd[data-hud] .sd-rate select {left:auto;right:0;width:max(100%,44px);height:44px;top:50%;translate:0 -50%}
   .sd[data-hud] .sd-time time {display:flex}
   .sd[data-hud] .sd-time small {font-size:8px;margin:0}
   .sd[data-hud] .sd-modes button.sd-expand {width:42px;min-height:42px}
