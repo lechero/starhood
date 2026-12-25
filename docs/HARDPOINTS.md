@@ -83,6 +83,48 @@ A part has no recipe of its own. `price` in `recipes.ts` works it out from the f
 
 Never in the catalog: the Nidhogg's lance, the A1 warhead and the guns of a Prime platform.
 
+## Balance
+
+Fits of equal cost on the same hull, fought against each other with `src/lib/fitting/duel.ts`. Run on 2026-12-25 with `node --import tsx scripts/balance.ts`. It draws 384 fits for each hull, lets the weaker half drop out until 24 are left, and has each pair of those fight 200 times. The best eight are shown.
+
+**Frigate, 16,000 credits of parts**
+
+| Wins | Price | Parts added |
+| ---: | ---: | --- |
+| 78% | 15,400 | Point-defense laser, Missile pylon, Rail turret, Light rail turret, Shield generator |
+| 73% | 15,900 | Point-defense laser, Fighter plasma gun, Missile box, Rail turret, Shield generator |
+| 68% | 16,150 | Mini-MAC, Point-defense laser, Fighter pulse gun, Missile box, Shield generator |
+| 61% | 15,600 | Missile box, Rail turret, Light rail turret, Shield generator |
+| 60% | 16,100 | Twin chain gun, Point-defense laser, Point-defense laser, Missile box, Shield generator |
+| 58% | 16,500 | Chain gun, Missile box, Rail turret, Fighter rail gun, Shield generator |
+| 55% | 15,450 | Twin chain gun, Point-defense laser, Fighter pulse gun, Missile box, Shield generator |
+| 55% | 16,150 | Mini-MAC, Point-defense laser, Fighter plasma gun, Missile box, Shield generator |
+
+**Courier, 14,000 credits of parts**
+
+| Wins | Price | Parts added |
+| ---: | ---: | --- |
+| 68% | 13,600 | Laser grid, Missile box, Missile box, Shield generator, Thruster set, light |
+| 60% | 13,850 | Armor belt, Missile box, Missile box, Seeker head, Shield generator |
+| 54% | 14,600 | Chain gun, Decoy packs, Shield emitter, Missile box, Shield generator, Tactical link |
+| 53% | 13,700 | 50 mm autocannon, Shield emitter, Laser grid, Missile box, Radiator, Shield generator |
+| 53% | 14,650 | Ship’s mind, Decoy packs, Flare box, Point-defense laser, Missile box, Shield generator |
+| 52% | 13,700 | Decoy packs, Missile box, Military sensor suite, Shield generator |
+| 52% | 13,600 | 50 mm autocannon, Flare box, Missile box, Radiator, Shield generator, Light shield |
+| 52% | 14,400 | Chain gun, Shield emitter, Mine rail, Laser grid, Radiator, Seeker head, Shield generator |
+
+| Target | Frigate | Courier |
+| --- | --- | --- |
+| No fit wins more than 60% | Missed: 78% | Missed: 68% |
+| No part in more than 70% of the 24 best fits | Missed: shield generator, 96% | Missed: shield generator, 96% |
+| Fights that ran out of time | 33% | 100% |
+
+- The shield generator is the one right answer today. Its figures belong to ships that carry it as built, so they were not changed. A price of 9,000 credits did not help: it was then in every one of the best fits.
+- A weaker generator was tried too, in six steps from 60 points of field down to 20 and from 0.3 points a second down to 0.03. The best Frigate then won 64 to 78% and the best Courier 86 to 98%, so its figures stayed. A Frigate has one free M room inside, and no other part for that room helps as much in a fight. A second good part for it is the next thing to try.
+- A Courier cannot break another Courier's field in half an hour. The hull that is left decides every one of those fights, so read her table with care.
+- No figure in the catalog was changed for this table.
+- The duel does not count sensors, baffles or tactical links, so those parts look worse here than they may be.
+
 ## Where the ideas come from
 
 The MACs, chain guns, disruptors and several other parts follow *The New Species* by [u/itsdirector](https://www.reddit.com/user/itsdirector/). Every length, mass and number of points is our own. The book gives none.
