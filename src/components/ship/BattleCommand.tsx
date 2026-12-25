@@ -1,7 +1,14 @@
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import type { Instruction } from '~/engine/fleet-orders';
-import { type fighterGroups, priorities, stationDistance, threatClass, type Priority } from '~/engine/fighter-command';
+import {
+  type fighterGroups,
+  flightTargets,
+  priorities,
+  stationDistance,
+  threatClass,
+  type Priority,
+} from '~/engine/fighter-command';
 import { FIGHTER_RANGE, SORTIE_RANGE } from '~/lib/flight/ranges';
 import { isRound, metresPerSecond } from '~/engine/vessel-battle';
 import { battlePicture, paintScope, degrees, type ScopeHit } from '~/engine/battle-scope';
@@ -32,24 +39,32 @@ export function FighterOrders(props: { controls: Controls; flight: Flight }) {
   // Most raids are seen long before a fighter can reach them. Until then she
   // has the ship to look after.
   const near = () => picture().tracks.some((t) => !t.friendly && !isRound(t) && t.range < 1000 * SORTIE_RANGE);
-  const [picked, setMission] = createSignal<Mission>();
+  const [picked, pickMission] = createSignal<Mission>();
   const mission = createMemo<Mission>(() => picked() ?? (near() ? 'Attack' : 'Defend'));
   const [priority, setPriority] = createSignal<Priority>('Any');
-  const members = () => props.flight[size()];
-  const ids = () => members().map((u) => u.id);
+  const ids = createMemo(() => props.flight[size()].map((u) => u.id));
   const attack = () => mission() === 'Attack';
-  const options = createMemo(() =>
-    picture().tracks.filter((t) =>
-      attack()
-        ? !t.friendly && (priority() === 'Any' || threatClass(t) === priority())
-        : t.friendly && !isRound(t) && !ids().includes(t.id),
+  const [chosen, setTarget] = createSignal<number>();
+  const targets = createMemo(() =>
+    flightTargets(
+      picture().tracks,
+      ids(),
+      mission(),
+      priority(),
+      chosen(),
+      attack() ? hud().target?.id : c().game()?.flag.id,
     ),
   );
-  const [target, setTarget] = createSignal(() => {
-    const wanted = attack() ? hud().target?.id : c().game()?.flag.id;
-    return options().find((t) => t.id === wanted)?.id ?? options()[0]?.id;
-  });
-  const marked = () => options().find((t) => t.id === target());
+  const marked = () => targets().marked;
+  // Patrol and Defend are two ways to look after the same ally. An attack
+  // starts from a new list.
+  function setMission(kind: Mission) {
+    if (attack() !== (kind === 'Attack')) {
+      setPriority('Any');
+      setTarget(undefined);
+    }
+    pickMission(kind);
+  }
   const order = createMemo<Instruction | undefined>(() => {
     const id = marked()?.id;
     const kind = mission();
@@ -96,13 +111,7 @@ export function FighterOrders(props: { controls: Controls; flight: Flight }) {
           <div class="bc-choice">
             <For each={['Attack', 'Patrol', 'Defend'] as const}>
               {(kind) => (
-                <button
-                  aria-pressed={mission() === kind ? 'true' : 'false'}
-                  onClick={() => {
-                    setMission(kind);
-                    setPriority('Any');
-                  }}
-                >
+                <button aria-pressed={mission() === kind ? 'true' : 'false'} onClick={() => setMission(kind)}>
                   <Glyph name={kind === 'Attack' ? 'focus' : kind === 'Patrol' ? 'radar' : 'shield'} size={17} />
                   {kind}
                 </button>
@@ -138,9 +147,9 @@ export function FighterOrders(props: { controls: Controls; flight: Flight }) {
             </p>
           </Show>
           <div class="bc-targets" data-hostile={attack()}>
-            <For each={options()} fallback={<p>No contacts in this class.</p>}>
+            <For each={targets().options} fallback={<p>No contacts in this class.</p>}>
               {(t) => (
-                <button aria-pressed={t.id === target() ? 'true' : 'false'} onClick={() => setTarget(t.id)}>
+                <button aria-pressed={t.id === marked()?.id ? 'true' : 'false'} onClick={() => setTarget(t.id)}>
                   <Glyph name={isRound(t) ? 'rocket' : t.kind === 'Ship' ? 'flag' : 'ship'} size={15} />
                   <strong>{t.name}</strong>
                   <span>
@@ -159,7 +168,7 @@ export function FighterOrders(props: { controls: Controls; flight: Flight }) {
       <footer>
         <button onClick={() => c().assignFlight(ids())}>Select only</button>
         <button class="bc-primary" disabled={!order() || !!refusal()} onClick={send}>
-          {mission()} {marked()?.name} · {ids().length}
+          {marked() ? mission() + ' ' + marked()!.name : attack() ? 'No target' : 'Choose another ally'} · {ids().length}
         </button>
       </footer>
     </dialog>

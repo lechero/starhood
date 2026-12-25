@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web';
-import { createSignal, For, Show } from 'solid-js';
+import { createSignal, For, onSettled, Show } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { chapterIds, chapters, storyTitle } from '~/lib/story/script';
 import { span, type Go, type StoryAction, type StoryChart, type StoryView, type Tone } from '~/lib/story/story';
@@ -682,18 +682,26 @@ export function StoryTrack(props: {
 
 /** A chapter's orders, read once as it opens and again on asking. */
 export function StoryBriefing(props: { view: StoryView; take: () => void }) {
+  // Orders can come in while Industry or another modal board is open. They are
+  // read above it, and closing them gives the board its focus back.
+  let dialog!: HTMLDialogElement;
+  onSettled(() => {
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    return () => dialog.close();
+  });
   return (
-    <div
+    <dialog
+      ref={(el) => {
+        dialog = el;
+      }}
       class="sb-brief"
-      role="dialog"
-      aria-modal="true"
       aria-label={props.view.chapter.title}
       data-complete={props.view.complete}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === 'Escape') {
-          event.stopPropagation();
-          props.take();
-        }
+      onKeyDown={(event) => event.stopPropagation()}
+      onCancel={(event) => {
+        event.preventDefault();
+        props.take();
       }}
     >
       <article>
@@ -720,14 +728,10 @@ export function StoryBriefing(props: { view: StoryView; take: () => void }) {
             </For>
           </ol>
         </Show>
-        <button
-          class="sb-do"
-          ref={(el) => queueMicrotask(() => el.focus({ preventScroll: true }))}
-          onClick={() => props.take()}
-        >
+        <button class="sb-do" onClick={() => props.take()}>
           {props.view.complete ? 'Fly on' : props.view.chapter.id === 'search' ? 'Find them' : 'Take the orders'}
         </button>
       </article>
-    </div>
+    </dialog>
   );
 }

@@ -58,6 +58,34 @@ it('selects by projected position and routes right-click, shift and armed taps i
   expect(plot.click(event(500, 350), undefined, rect, true)).toBe(false);
 });
 
+it('sends an attack to the hull under a round, unless the selection can shoot that round', () => {
+  const plot = new FleetPlot(new AdmiralMap(vi.fn(), vi.fn()), vi.fn());
+  const game = arena();
+  const [rook] = game.targets;
+  const fleet = game.commands;
+  plot.bind({ game, focus: game.flag, control: { armed: 'Attack', select: vi.fn(), issue: vi.fn() } });
+  const round = (kind: 'Missile' | 'Slug', friendly: boolean) =>
+    game.create(kind[0] + '01', `${kind}s`, kind, friendly, [0, 0, 0], [0, 0, 0], 1);
+  const mark = (id: number, x: number) => ({ id: 'battle/' + id, x, y: 0, w: 28, h: 28 });
+  const missile = mark(round('Missile', false).id, 3);
+  const slug = mark(round('Slug', false).id, 3);
+  const ours = mark(round('Missile', true).id, 3);
+  const hull = mark(rook.id, 0);
+  const hits = [hull, missile, slug, ours, mark(game.flag.id, 3)];
+  // Aurora cannot catch a round, so the click was meant for the raider.
+  for (const cover of [missile, slug, ours]) expect(plot.attackHit(cover, hits, 3, 0)).toEqual(hull);
+  // Beside the raider's mark it was not, though a finger has some margin.
+  expect(plot.attackHit(missile, hits, 16, 0)).toEqual(missile);
+  expect(plot.attackHit(hull, hits, 3, 0)).toEqual(hull);
+  const fighter = game.units.find((u) => u.friendly && u.kind === 'Fighter')!;
+  fleet.select([fighter.id]);
+  expect(plot.attackHit(missile, hits, 3, 0)).toEqual(missile);
+  // Nothing stops a slug, and our own rounds are not targets.
+  for (const cover of [slug, ours]) expect(plot.attackHit(cover, hits, 3, 0)).toEqual(hull);
+  fleet.select([game.flag.id], true);
+  expect(plot.attackHit(missile, hits, 3, 0)).toEqual(hull);
+});
+
 it('projects local patrol orders onto an angled focal plane without enabling map panning', () => {
   const map = new AdmiralMap(vi.fn(), vi.fn());
   const plot = new FleetPlot(map, vi.fn());

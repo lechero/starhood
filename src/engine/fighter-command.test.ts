@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest';
 import { FIGHTER_RANGE } from '../lib/flight/ranges';
+import { AdmiralClock } from './admiral-clock';
+import { AdmiralOrbit } from './admiral-orbit';
 import { bearing, scopeRadius } from './battle-bearing';
 import { battlePicture } from './battle-scope';
 import { arena, gather, park, patrol } from './battle-trials';
-import { fighterGroups, stationDistance } from './fighter-command';
+import { fighterGroups, flightTargets, stationDistance, type Priority } from './fighter-command';
 import { battleGridFit } from './local-plot';
 import type { Vec3 } from '../lib/astro/kepler';
 import { battleStep, ratedG, VesselBattle, type Unit } from './vessel-battle';
@@ -216,6 +218,152 @@ it('circles inside the reach of its guns for hours on little Δv, and a screen k
   expect(start[0] * end[0] + start[1] * end[1]).toBeLessThan(-0.9 * ring * ring);
   expect(before[0] - sweep.deltaV).toBeLessThan(600);
   expect(before[1] - screen.deltaV).toBeLessThan(100);
+});
+
+it('gives flights sent to screen or circle the same hull stations of their own', () => {
+  const game = carrier();
+  game.scenario = { pickets: 1 };
+  game.engage();
+  const picket = game.units.find((u) => u.name === 'Picket 1')!;
+  const lead = game.order('Wing')!;
+  const fleet = game.commands;
+  const flights = [picket, lead].map((u) => fighterGroups(game, u.id)!.squadron.map((s) => s.id));
+  const phases = () => [...fleet.tasks.values()].flatMap((t) => ('phase' in t ? [t.phase] : []));
+  const gap = (list: number[]) => {
+    const sorted = [...list].sort((a, b) => a - b);
+    return Math.min(...sorted.map((p, i) => (sorted[i + 1] ?? sorted[0] + 2 * Math.PI) - p));
+  };
+  for (const kind of ['Defend', 'Patrol'] as const) {
+    for (const ids of flights) {
+      fleet.select(ids);
+      expect(fleet.issue({ kind, target: game.flag.id, priority: 'Ordnance' })).toBe(true);
+    }
+    expect(phases()).toHaveLength(14);
+    // No two of them within a ship's length of each other on the ring.
+    expect(gap(phases())).toBeGreaterThan(0.15);
+  }
+  // Asked for the same again, a flight counts its own places as free.
+  const before = phases();
+  fleet.select(flights[1]);
+  fleet.quote({ kind: 'Patrol', target: game.flag.id, priority: 'Any' });
+  expect(phases()).toEqual(before);
+  fleet.issue({ kind: 'Patrol', target: game.flag.id, priority: 'Any' });
+  expect(phases()).toHaveLength(14);
+  expect(gap(phases())).toBeGreaterThan(0.15);
+  // Another ally is another ring.
+  const vigil = game.units.find((u) => u.name === 'Vigil')!;
+  fleet.select(flights[0]);
+  fleet.issue({ kind: 'Patrol', target: vigil.id, priority: 'Any' });
+  expect(fleet.tasks.get(flights[0][0])).toMatchObject({ target: vigil.id, phase: 0 });
+});
+
+it.each(['Grid', 'Line'] as const)(
+  'keeps a %s order given on the catapults on one arrival, through a reload before the bow is clear',
+  (by) => {
+    const { session, game } = patrol();
+    game.engage();
+    game.deck!.launch('eagles', true);
+    const squad = game.deck!.squadron(0);
+    const flight = (from: number, to: number) => squad.slice(from, to).map((u) => u.id);
+    // Seats that leave the tubes several cycles apart.
+    const [pair, others] = [[squad[0].id, squad[11].id], flight(4, 6)];
+    const [x, y, z] = game.flag.position;
+    const fleet = game.commands;
+    const send = (ids: number[], high: number, shape: 'Column' | 'Line') => {
+      fleet.select(ids);
+      fleet.formation = by === 'Line' ? 'Line' : 'Screen';
+      const layout = by === 'Grid' ? { shape, spacing: 300 } : undefined;
+      expect(fleet.issue({ kind: 'Move', point: [x, y, z + high], beside: true, layout })).toBe(true);
+    };
+    send(pair, 1800, 'Column');
+    send(others, -8000, 'Line');
+    // The next order is for a loose formation. It is not theirs.
+    fleet.formation = 'Screen';
+    game.advance(3);
+    new AdmiralClock().step(session, game.time);
+    const restored = new VesselBattle('eagle', new AdmiralOrbit(session.snapshot(), session.ship), true);
+    restored.resume(JSON.parse(JSON.stringify(game.checkpoint())));
+    const row = (ids: number[]) => restored.commands.summary.roster.filter((u) => ids.includes(u.id));
+    const same = (ids: number[]) => {
+      const [a, b] = row(ids);
+      expect(a.eta).toBeGreaterThan(0);
+      expect(b.eta).toBeCloseTo(a.eta!, 6);
+      return a.eta!;
+    };
+    same(pair);
+    for (let i = 0; i < 120 && restored.deck!.squadron(0).some((u) => u.deck!.launching); i++) restored.advance(0.5);
+    expect(restored.deck!.squadron(0).some((u) => u.deck!.launching)).toBe(false);
+    const eta = same(pair);
+    for (const id of pair) {
+      const task = restored.commands.tasks.get(id);
+      if (task?.kind !== 'Move' || !task.plan) throw Error('Missing formation order');
+      expect(task.plan.start + task.plan.duration).toBeCloseTo(restored.time + eta, 6);
+    }
+    expect(Math.abs(same(others) - eta)).toBeGreaterThan(1);
+    restored.advance(eta - 1);
+    expect(row(pair).map((u) => u.action)).toEqual(['Move', 'Move']);
+    restored.advance(3);
+    expect(row(pair).map((u) => u.action)).toEqual(['Holding', 'Holding']);
+    expect(row(others).map((u) => u.action)).toEqual(['Move', 'Move']);
+  },
+);
+
+it('shows a fighter on her own judgement once the contact she was sent after is gone', () => {
+  const game = carrier();
+  game.engage('Close pass');
+  const { rook } = gather(game);
+  const pilot = game.order('Wing')!;
+  const fleet = game.commands;
+  const action = () => fleet.summary.roster.find((u) => u.id === pilot.id)?.action;
+  fleet.select([pilot.id]);
+  expect(fleet.issue({ kind: 'Attack', target: rook.id })).toBe(true);
+  for (let i = 0; i < 20 && pilot.deck!.stage !== 'Under orders'; i++) game.advance(1);
+  expect(pilot.deck!.stage).toBe('Under orders');
+  expect(action()).toBe('Attack ' + rook.name);
+  rook.hp = 0;
+  game.advance(battleStep);
+  expect(action()).toBe('Auto');
+});
+
+it('keeps the ally picked for a flight as it is resized, and asks again if she joins it', () => {
+  const game = carrier();
+  game.engage();
+  const pilot = game.order('Wing')!;
+  const group = fighterGroups(game, pilot.id)!;
+  const vigil = game.units.find((u) => u.name === 'Vigil')!;
+  const { tracks } = battlePicture(game, pilot.id);
+  const choose = (size: keyof typeof group, chosen?: number, mission: 'Patrol' | 'Defend' = 'Patrol') =>
+    flightTargets(
+      tracks,
+      group[size].map((u) => u.id),
+      mission,
+      'Fighters',
+      chosen,
+      game.flag.id,
+    ).marked?.id;
+  expect(choose('solo')).toBe(game.flag.id);
+  for (const size of ['solo', 'pair', 'squadron'] as const)
+    for (const mission of ['Patrol', 'Defend'] as const) expect(choose(size, vigil.id, mission)).toBe(vigil.id);
+  const mate = group.pair[1].id;
+  expect(choose('solo', mate)).toBe(mate);
+  // Quietly guarding the flagship instead is not what was asked for.
+  expect(choose('pair', mate)).toBeUndefined();
+  expect(choose('squadron', mate)).toBeUndefined();
+});
+
+it('offers a flight the hostiles of one class, and the locked one first', () => {
+  const { game, pilot } = quiet();
+  const [rook, talon] = game.hostiles;
+  game.lock = talon.id;
+  const round = stray(game, 'M01', [400 * km, 0, 0], game.flag);
+  const aims = (priority: Priority, chosen?: number) =>
+    flightTargets(battlePicture(game, pilot.id).tracks, [pilot.id], 'Attack', priority, chosen, game.lock);
+  expect(aims('Any').marked?.id).toBe(talon.id);
+  expect(aims('Any', rook.id).marked?.id).toBe(rook.id);
+  expect(aims('Ordnance', rook.id).options.map((t) => t.id)).toEqual([round.id]);
+  expect(aims('Ordnance', rook.id).marked?.id).toBe(round.id);
+  round.hp = 0;
+  expect(aims('Ordnance', rook.id).marked).toBeUndefined();
 });
 
 it('reports clockwise bearings, true range and signed relative speeds from a moving centre', () => {

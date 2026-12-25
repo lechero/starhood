@@ -62,7 +62,9 @@ Select a deployed fighter to hold the clock and open **Flight control**. Choose 
 - **Patrol** circles an ally 100 km beyond its hull, once round in two hours, and flies out to meet ships and fighters within 3,500 km.
 - **Defend** holds a close screen 850 m off an ally's hull and fires at what its guns reach. Choose a threat class for either Patrol or Defend to restrict what the fighters engage.
 
-The clock returns to its previous state when the dialog closes. Raid saves keep accepted orders. After victory, a station return ordered during fighter recovery waits for the last landing and plots from the carrier's new position.
+Switching between Patrol and Defend, or changing the size of the group, keeps the ally and threat class you chose. If that ally joins the group, choose another before sending. Flights sent one after another to the same ally spread out around it. When an attack ends, a fighter without another order shows **Auto** and picks its own targets. In Fleet and Grid, an attack given to ships through a round reaches the hull under it. Only fighters can be sent after the round.
+
+The clock returns to its previous state when the dialog closes. Raid saves keep accepted orders. A Grid or Line formation ordered while its fighters are still launching arrives together. The time shown is the slowest craft's, and can grow until the last of them is clear of the bow. After victory, a station return ordered during fighter recovery waits for the last landing and plots from the carrier's new position. The story card shows **Recovering craft** until then.
 
 ## The search
 
