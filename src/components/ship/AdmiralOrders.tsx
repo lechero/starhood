@@ -45,7 +45,7 @@ function UnitRow(props: { unit: Row; controls: Controls; patrol: boolean; follow
           props.unit.action +
           (props.unit.cost !== undefined ? ' · Planned Δv ' + Math.round(props.unit.cost) + ' m/s' : '')
         }
-        onClick={() => props.controls.select([props.unit.id], true)}
+        onClick={(event) => props.controls.select([props.unit.id], props.patrol || props.unit.kind !== 'Fighter' || event.shiftKey)}
       >
         <Glyph
           name={props.unit.kind === 'Fighter' ? 'rocket' : props.unit.name === 'Aurora' ? 'flag' : 'ship'}

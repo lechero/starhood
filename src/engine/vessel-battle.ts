@@ -1,3 +1,4 @@
+import { priorities } from './fighter-command';
 import { AdmiralOrbit } from './admiral-orbit';
 import { AdmiralDeck } from './admiral-deck';
 import type { DeckCraft } from './aurora/live-sortie';
@@ -56,6 +57,7 @@ export interface Unit {
   nextFire: number;
   ignition: number;
   lane?: number;
+  wingNumber?: number;
   deck?: DeckCraft;
   launcher: number;
   // The newest hits on this hull, for the view to burn into its plating.
@@ -359,7 +361,8 @@ export class VesselBattle {
       unit.nextFire = this.time + wait;
     });
     picketSlots.slice(0, 2 * Math.max(0, cast?.pickets ?? 0)).forEach((from, i) => {
-      this.create('Picket ' + (i + 1), this.wing, 'Fighter', true, add(offset, from), [230, i % 2 ? -30 : 30, 0], 24);
+      const picket = this.create('Picket ' + (i + 1), this.wing, 'Fighter', true, add(offset, from), [230, i % 2 ? -30 : 30, 0], 24);
+      picket.wingNumber = i + 1;
     });
     if (!this.deck) this.fighter(true, 1, [-6570, 170, 155], [240, 60, 8]);
     if (!this.deck) this.fighter(true, 2, [-7350, -1050, 90], [215, -40, 30]);
@@ -495,6 +498,9 @@ export class VesselBattle {
         unit.deck
       )
         throw new Error('Invalid battle contact');
+      // Existing Story checkpoints predate the picket seat field.
+      if (unit.friendly && unit.kind === 'Fighter' && /^Picket [1-4]$/.test(unit.name))
+        unit.wingNumber ??= Number(unit.name.at(-1));
       ids.add(unit.id);
     }
     const flag = s.units.find((u) => u.id === s.flag);
@@ -547,7 +553,11 @@ export class VesselBattle {
       if (
         !this.get(id)?.friendly ||
         (task.kind === 'Move' && (!task.plan || !vector(task.goal))) ||
-        (task.kind === 'Attack' && !vector(task.offset))
+        (task.kind === 'Attack' && (!vector(task.offset) || this.get(task.target)?.friendly !== false)) ||
+        ((task.kind === 'Defend' || task.kind === 'Patrol') &&
+          (this.get(id)?.kind !== 'Fighter' || !this.get(task.target)?.friendly || task.target === id ||
+            !priorities.includes(task.priority) || !Number.isFinite(task.phase))) ||
+        !['Move', 'Attack', 'Patrol', 'Defend', 'Coast'].includes(task.kind)
       )
         throw new Error('Invalid order');
       this.commands.tasks.set(id, task);
@@ -647,6 +657,14 @@ export class VesselBattle {
   get shooters() {
     return this.intercept ? (this.commands?.members.filter((u) => !!u.deployment) ?? []) : [this.flag];
   }
+  gunSolution(unit: Unit, target: Unit, distance = rangeTo(unit, target)) {
+    return (
+      target.hp > 0 &&
+      !target.deck?.mechanical &&
+      distance < fighterRange &&
+      (!this.staged || !this.field?.occluded(unit.position, target.position, this.origin))
+    );
+  }
   solution(unit: Unit, target: Unit, round: Round) {
     if (!this.staged) return true;
     if (!unit.hp || !target.hp || target.friendly === unit.friendly) return false;
@@ -702,7 +720,9 @@ export class VesselBattle {
   private fighter(friendly: boolean, index: number, position: Vec3, velocity: Vec3) {
     const model = friendly ? this.wing : 'takaran';
     const name = (friendly ? wingName[model] : 'Viper') + ' ' + index;
-    return this.create(name, model, 'Fighter', friendly, position, velocity, 24);
+    const unit = this.create(name, model, 'Fighter', friendly, position, velocity, 24);
+    if (friendly) unit.wingNumber = index;
+    return unit;
   }
   private launch(parent: Unit, target: Unit, model: Round) {
     const missile = model === 'Missiles';
@@ -838,10 +858,12 @@ export class VesselBattle {
     if (u.deck) {
       const guidance = this.deck!.pilot(u);
       if (guidance) {
-        // Clear of the ship she defends herself, before she is free to hunt:
-        // the tubes send a squadron out a pair at a time.
-        if (u.kind === 'Fighter' && this.fighting && !u.deck.mechanical && !this.deck!.returning(u))
-          u.target = this.nearest(u, 'Fighter')?.id ?? 0;
+        // The deck owns steering until the bow is clear. Only an unassigned
+        // fighter may choose a free target before its mission takes over.
+        if (u.kind === 'Fighter' && this.fighting && !u.deck.mechanical && !this.deck!.returning(u)) {
+          const task = this.commands?.tasks.get(u.id);
+          if (!task || !('target' in task)) u.target = this.nearest(u, 'Fighter')?.id ?? 0;
+        }
         return guidance;
       }
     }
@@ -973,12 +995,10 @@ export class VesselBattle {
       else if (unit.kind === 'Fighter') {
         const target = this.get(unit.target);
         if (
-          target?.hp &&
-          !target.deck?.mechanical &&
+          target &&
           unit.age >= unit.ignition &&
           this.time >= unit.nextFire &&
-          rangeTo(unit, target) < fighterRange &&
-          (!this.staged || !this.field?.occluded(unit.position, target.position, this.origin))
+          this.gunSolution(unit, target)
         ) {
           this.hit(target, target.kind === 'Ship' ? 2 : 4, unit);
           unit.nextFire = this.time + 2.8;

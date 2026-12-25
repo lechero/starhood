@@ -1,3 +1,4 @@
+import { interceptPoint, priorities, stationOrders, threatClass, type Guard, type Station } from './fighter-command';
 import { railState, releaseTime } from './aurora/catapult';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
@@ -31,10 +32,16 @@ export interface CommandInput {
 }
 export type Formation = 'Screen' | 'Line';
 export type Instruction =
-  { kind: 'Move'; point: Vec3; layout?: GridFormation } | { kind: 'Attack'; target: number } | { kind: 'Coast' | 'Auto' };
+  | Guard
+  | { kind: 'Move'; point: Vec3; layout?: GridFormation }
+  | { kind: 'Attack'; target: number }
+  | { kind: 'Coast' | 'Auto' };
 type Plan = { lane?: number; start: number; duration: number; origin: Vec3; first: Vec3; mid: Vec3; dv: number };
 type Task =
-  { kind: 'Move'; goal: Vec3; plan: Plan } | { kind: 'Attack'; target: number; offset: Vec3 } | { kind: 'Coast' };
+  | Station
+  | { kind: 'Move'; goal: Vec3; plan: Plan }
+  | { kind: 'Attack'; target: number; offset: Vec3 }
+  | { kind: 'Coast' };
 
 const zero: Vec3 = [0, 0, 0];
 const scale = (v: Vec3, n: number): Vec3 => [v[0] * n, v[1] * n, v[2] * n];
@@ -182,7 +189,11 @@ export class FleetOrders {
     if (!members.length) return { goals: [], plans: [], error: 'Select allied units' };
     const game = this.game;
     const goals = layout
-      ? formationGoals(members.map((u) => u.position), point, layout)
+      ? formationGoals(
+          members.map((u) => u.position),
+          point,
+          layout,
+        )
       : offsets(members, point, this.formation).map((slot) => add(point, slot));
     if (typeof goals === 'string') return { goals: [], plans: [], error: goals };
     if (layout && members.length > 1 && layout.spacing < Math.max(...members.map((u) => u.length)))
@@ -197,8 +208,8 @@ export class FleetOrders {
     // Never start only half a formation or commit its braking reserve twice.
     // The commander can split the group or pick a closer rally point.
     const short = plans.findIndex((plan, i) => plan.dv > members[i].deltaV);
-    const error = short < 0 ? undefined :
-      members[short].name + ' needs ' + Math.ceil(plans[short].dv) + ' m/s Δv. Move cancelled.';
+    const error =
+      short < 0 ? undefined : members[short].name + ' needs ' + Math.ceil(plans[short].dv) + ' m/s Δv. Move cancelled.';
     return { goals, plans, error };
   }
 
@@ -215,17 +226,29 @@ export class FleetOrders {
     if (members.some((u) => game.deck?.returning(u))) return reject('Deselect returning craft before giving orders');
     if (order.kind === 'Attack' && members.some((u) => u.kind === 'Shuttle'))
       return reject('Petrels are unarmed. Select ships or fighters to attack.');
-    const target = order.kind === 'Attack' ? game.targets.find((u) => u.id === order.target) : undefined;
-    if (order.kind === 'Attack' && !target?.hp) return reject('Choose a hostile ship or fighter');
-    const point = order.kind === 'Move' ? order.point : target?.position;
+    const target = 'target' in order ? game.get(order.target) : undefined;
+    if (order.kind === 'Attack') {
+      if (!target?.hp || target.friendly) return reject('Choose a hostile contact');
+      if (!combatant(target) && members.some((u) => u.kind !== 'Fighter'))
+        return reject('Select only fighters to intercept a round');
+    }
+    if (order.kind === 'Patrol' || order.kind === 'Defend') {
+      if (!game.fighting || members.some((u) => u.kind !== 'Fighter')) return reject('Select fighters in battle');
+      if (!target || !canCommand(target) || this.selected.has(target.id)) return reject('Choose another allied unit');
+      if (!priorities.includes(order.priority)) return reject('Choose a threat class');
+    }
+    const fix = target && game.tracks.estimate(target);
+    const point = order.kind === 'Move' ? order.point : fix?.position;
     if (point && !point.every(Number.isFinite)) return reject('Choose a point on the map');
-    const slots = target ? offsets(members, target.position, this.formation, target) : [];
+    const slots = point && target && order.kind === 'Attack' ? offsets(members, point, this.formation, target) : [];
     const move = order.kind === 'Move' ? this.previewMove(order.point, order.layout, members) : undefined;
     if (move?.error) return reject(move.error);
     this.warning = '';
     members.forEach((unit, i) => {
-      unit.target = target?.id ?? 0;
-      if (target) {
+      unit.target = order.kind === 'Attack' && !fix?.lost ? order.target : 0;
+      if (order.kind === 'Patrol' || order.kind === 'Defend') {
+        this.tasks.set(unit.id, { ...order, phase: (i * 2 * Math.PI) / members.length });
+      } else if (target) {
         this.tasks.set(unit.id, { kind: 'Attack', target: target.id, offset: slots[i] });
         if (unit === game.flag) game.selectTarget(target.id);
       } else if (move) {
@@ -265,7 +288,17 @@ export class FleetOrders {
     if (task.kind === 'Attack') {
       const enemy = this.game.get(task.target);
       if (!enemy) return;
-      return [approach(u, add(enemy.position, task.offset), enemy.velocity), g];
+      // Pursue a lost fix without firing until sensors reacquire it.
+      const track = this.game.tracks.estimate(enemy);
+      u.target = track.lost ? 0 : enemy.id;
+      if (threatClass(enemy) === 'Ordnance') return [approach(u, interceptPoint(u, track), zero), g];
+      return [approach(u, add(track.position, task.offset), track.velocity), g];
+    }
+    if (task.kind !== 'Move') {
+      const anchor = this.game.get(task.target);
+      if (!anchor) return;
+      const { point, drift } = stationOrders(this.game, u, anchor, task);
+      return [approach(u, point, drift), g];
     }
     const { duration, start, first, mid } = task.plan;
     const t = (this.game.time + step - start) / duration;
@@ -296,8 +329,8 @@ export class FleetOrders {
           ? Math.hypot(...subtract(task.goal, u.position)) < 5
             ? 'Holding'
             : 'Braking'
-          : task?.kind === 'Attack'
-            ? 'Attack ' + game.get(task.target)?.name
+          : task && 'target' in task
+            ? task.kind + ' ' + game.get(task.target)?.name + ('priority' in task ? ' · ' + task.priority : '')
             : (task?.kind ?? u.deck?.stage ?? 'Auto');
       return {
         id: u.id,
@@ -327,7 +360,7 @@ export class FleetOrders {
     for (const id of this.selected) if (!this.game.get(id)) this.selected.delete(id);
     for (const [id, task] of this.tasks) {
       const unit = this.game.get(id);
-      if (!unit || (task.kind === 'Attack' && !this.game.get(task.target))) {
+      if (!unit || ('target' in task && !this.game.get(task.target))) {
         this.tasks.delete(id);
         if (unit) unit.target = 0;
       }

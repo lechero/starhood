@@ -1,3 +1,4 @@
+import { fighterGroups } from '~/engine/fighter-command';
 import type { Craft } from '~/engine/aurora/sortie';
 import { orbitTrack } from '~/engine/orbit-track';
 import { OrbitPlot } from './OrbitPlot';
@@ -29,13 +30,13 @@ import type { BattleLayer } from '~/engine/vessel-battle-view';
 import './vessel-battle.css';
 
 export const admiralRates = [0.25, 1, 1.5, 2, 3, 4, 6, 12];
-const orders = [
+export const orders = [
   { action: 'Missiles', name: 'Missile', icon: 'rocket' },
   { action: 'Torpedoes', name: 'Torpedo', icon: 'forward' },
   { action: 'Wing', name: 'Fighter', icon: 'ship' },
   { action: 'Evade', name: 'Evade', icon: 'evade' },
 ] as const;
-const battleDistance = (m: number) =>
+export const battleDistance = (m: number) =>
   m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + ' km' : Math.round(m) + ' m';
 const clock = (time: number) =>
   [Math.floor(time / 60), Math.floor(time % 60)].map((n) => String(n).padStart(2, '0')).join(':');
@@ -216,7 +217,8 @@ export function createBattleControls(
     wake();
   }
   const sharedClock = () => !!data()?.operating;
-  const running = () => (enabled() || sharedClock()) && playing();
+  const [flight, setFlight] = createSignal<ReturnType<typeof fighterGroups>>();
+  const running = () => (enabled() || sharedClock()) && playing() && !flight();
   const status = () => {
     const { result, time, health } = hud();
     if (result) return health ? 'Won' : 'Lost';
@@ -237,7 +239,20 @@ export function createBattleControls(
     if (game) setData(readings(game, selected));
     wake();
   }
+  function briefFighter(id: number) {
+    if (!enabled() || !game?.commands || !game.fighting || game.result) return;
+    const group = fighterGroups(game, id);
+    if (group) {
+      open(undefined);
+      setFlight(group);
+    }
+  }
+  function dismissFlight() {
+    setFlight(undefined);
+    wake();
+  }
   function select(ids: number[], additive = false) {
+    if (!additive && ids.length === 1) briefFighter(ids[0]);
     game?.commands?.select(ids, additive);
     arm(undefined);
     publish();
@@ -248,8 +263,10 @@ export function createBattleControls(
   }
   function issue(order: Instruction) {
     if (!game?.commands) return;
-    if (game.commands.issue(order) || !game.commands.members.length) arm(undefined);
+    const accepted = game.commands.issue(order);
+    if (accepted || !game.commands.members.length) arm(undefined);
     publish();
+    return accepted;
   }
   function toggle() {
     if (!game || (game.result && !(game.deck && game.operating))) return;
@@ -274,6 +291,7 @@ export function createBattleControls(
     const unit = game?.get(id);
     if (!unit || !game) return;
     selected = id;
+    briefFighter(id);
     if (game.commands && canCommand(unit)) game.commands.select([id]);
     arm(undefined);
     if (target && !unit.friendly && !isRound(unit)) setLock(id);
@@ -298,6 +316,7 @@ export function createBattleControls(
     lock(targets[(current + 1) % targets.length].id);
   }
   function start(keepInventory = false) {
+    setFlight(undefined);
     setAdvancing(false);
     const local = field?.();
     arm(undefined);
@@ -496,6 +515,7 @@ export function createBattleControls(
     publish();
   }
   function hide() {
+    setFlight(undefined);
     arm(undefined);
     enable(false);
     setSpectator(undefined);
@@ -628,6 +648,16 @@ export function createBattleControls(
     select,
     formation,
     issue,
+    flight,
+    dismissFlight,
+    assignFlight(ids: number[], order?: Instruction) {
+      if (!game?.commands || !ids.length) return;
+      game.commands.select(ids);
+      arm(undefined);
+      if (order && !issue(order)) return;
+      dismissFlight();
+      publish();
+    },
     // Clear away a fight that is decided, so the next one joined is new.
     // False while one is still being fought, or her craft are still out.
     fresh() {
@@ -841,7 +871,7 @@ export function TrackMenu(props: {
 
 type Controls = ReturnType<typeof createBattleControls>;
 
-function BattleClock(props: { controls: Controls }) {
+export function BattleClock(props: { controls: Controls }) {
   const actions = () => props.controls;
   const hud = () => actions().hud();
   return (
@@ -938,6 +968,9 @@ export function VesselBattlePanel(props: {
   compact?: boolean;
   tools?: boolean;
   toggleTools?: () => void;
+  circular?: () => void;
+  switchGrid?: () => void;
+  onGrid?: boolean;
   fit?: () => void;
   tracks?: boolean;
   // On an orbital or solar chart the contacts are plotted at Aurora's fix.
@@ -1042,6 +1075,16 @@ export function VesselBattlePanel(props: {
       </header>
 
       <div class="vb-event" role="status">
+        <Show when={props.circular && !hud().result}>
+          <nav class="bc-switch" aria-label="Battle projection">
+            <button onClick={() => props.circular?.()} aria-label="Circular battle view">
+              <Glyph name="radar" size={15} /> Circular
+            </button>
+            <Show when={props.switchGrid}>
+              <button onClick={() => props.switchGrid?.()}>{props.onGrid ? 'Fleet' : 'Grid'}</button>
+            </Show>
+          </nav>
+        </Show>
         <span aria-live="off">
           <Show
             when={hud().closing}
