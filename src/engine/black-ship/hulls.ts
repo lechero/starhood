@@ -5,6 +5,7 @@ import type { Ship } from '../../lib/fitting/locker';
 import { blackShip, type BlackShipFleet, type BlackShipHull } from '../black-ship-fleet';
 import type { HullSpec } from '../new-species/spec';
 import { spec as aquilon } from './aquilon.data';
+import { spec as asteroidStation } from './asteroid-station.data';
 import { spec as beak } from './beak.data';
 import { spec as caystonCorvette } from './cayston-corvette.data';
 import { spec as civilFighter } from './civil-fighter.data';
@@ -43,6 +44,7 @@ import { spec as navyFrigate } from './navy-frigate.data';
 import { spec as needle } from './needle.data';
 import { spec as noirNavio } from './noir-navio.data';
 import { spec as orbitalPod } from './orbital-pod.data';
+import { spec as outpostKaelen } from './outpost-kaelen.data';
 import { spec as passengerShuttle } from './passenger-shuttle.data';
 import { spec as patrolGunship } from './patrol-gunship.data';
 import { spec as pirateDestroyer } from './pirate-destroyer.data';
@@ -62,8 +64,10 @@ import { spec as shadow } from './shadow.data';
 import { spec as tilgorFighter } from './tilgor-fighter.data';
 import { spec as tug } from './tug.data';
 import { spec as urDiviner } from './ur-diviner.data';
+import { spec as volantisDock } from './volantis-dock.data';
 import { spec as vulture } from './vulture.data';
 import { spec as wasteContainer } from './waste-container.data';
+import { spec as woodShaft } from './wood-shaft.data';
 import { spec as ykantiFreighter } from './ykanti-freighter.data';
 import { spec as ykantiFrigate } from './ykanti-frigate.data';
 
@@ -72,6 +76,7 @@ import { spec as ykantiFrigate } from './ykanti-frigate.data';
 type Built = { spec: HullSpec; load: () => Promise<{ geometry(): BufferGeometry }> };
 export const hulls: Partial<Record<BlackShipHull, Built>> = {
   'tbs-aquilon': { spec: aquilon, load: () => import('./aquilon') },
+  'tbs-asteroid-station': { spec: asteroidStation, load: () => import('./asteroid-station') },
   'tbs-beak': { spec: beak, load: () => import('./beak') },
   'tbs-cayston-corvette': { spec: caystonCorvette, load: () => import('./cayston-corvette') },
   'tbs-civil-fighter': { spec: civilFighter, load: () => import('./civil-fighter') },
@@ -110,6 +115,7 @@ export const hulls: Partial<Record<BlackShipHull, Built>> = {
   'tbs-needle': { spec: needle, load: () => import('./needle') },
   'tbs-noir-navio': { spec: noirNavio, load: () => import('./noir-navio') },
   'tbs-orbital-pod': { spec: orbitalPod, load: () => import('./orbital-pod') },
+  'tbs-outpost-kaelen': { spec: outpostKaelen, load: () => import('./outpost-kaelen') },
   'tbs-passenger-shuttle': { spec: passengerShuttle, load: () => import('./passenger-shuttle') },
   'tbs-patrol-gunship': { spec: patrolGunship, load: () => import('./patrol-gunship') },
   'tbs-pirate-destroyer': { spec: pirateDestroyer, load: () => import('./pirate-destroyer') },
@@ -129,8 +135,10 @@ export const hulls: Partial<Record<BlackShipHull, Built>> = {
   'tbs-tilgor-fighter': { spec: tilgorFighter, load: () => import('./tilgor-fighter') },
   'tbs-tug': { spec: tug, load: () => import('./tug') },
   'tbs-ur-diviner': { spec: urDiviner, load: () => import('./ur-diviner') },
+  'tbs-volantis-dock': { spec: volantisDock, load: () => import('./volantis-dock') },
   'tbs-vulture': { spec: vulture, load: () => import('./vulture') },
   'tbs-waste-container': { spec: wasteContainer, load: () => import('./waste-container') },
+  'tbs-wood-shaft': { spec: woodShaft, load: () => import('./wood-shaft') },
   'tbs-ykanti-freighter': { spec: ykantiFreighter, load: () => import('./ykanti-freighter') },
   'tbs-ykanti-frigate': { spec: ykantiFrigate, load: () => import('./ykanti-frigate') },
 };
