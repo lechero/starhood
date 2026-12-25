@@ -263,6 +263,32 @@ export function geometry(coat: Coat = navy) {
   return y.done();
 }
 
+/** Wyatt's own, after Wood Shaft: the port wing bent up, the other one hanging. */
+export function wreck() {
+  const shape = geometry(),
+    { position, normal } = shape.attributes,
+    k = 400 / 20;
+  for (let i = 0; i < position.count; i++) {
+    const side = Math.sign(position.getY(i)),
+      root = (side > 0 ? 3.4 : 2.9) * k,
+      out = Math.abs(position.getY(i)) - root;
+    if (out <= 0) continue;
+    // The bend grows over the first metre and a half, and the outer part stays flat.
+    const most = side > 0 ? 0.62 : -0.86,
+      bent = Math.min(out, 1.5 * k),
+      turn = (most * bent) / (1.5 * k),
+      radius = (1.5 * k) / most,
+      z = position.getZ(i);
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    position.setY(i, side * (root + radius * s + (out - bent) * c - z * s));
+    position.setZ(i, radius * (1 - c) + (out - bent) * s + z * c);
+    const [ny, nz] = [side * normal.getY(i), normal.getZ(i)];
+    normal.setY(i, side * (ny * c - nz * s));
+    normal.setZ(i, ny * s + nz * c);
+  }
+  return shape;
+}
+
 /** The cockpit pod that is thrown clear: an oval of 3 m that keeps a pilot
  * alive for some hours. She is 400 units long too, so one metre is 133. */
 export function pod() {

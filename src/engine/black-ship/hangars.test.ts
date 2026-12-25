@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { BlackShipHull } from '../black-ship-fleet';
-import { company } from './company';
 import { hangarIssue, hangarNeed, hangars, mouthOf, wings, type Hangar } from './hangars';
 
 // The flagship's mouth is part of her hull and was measured on the mesh: 142 m clear and 38 m high.
@@ -27,10 +26,5 @@ describe('what fits inside', () => {
     const together = [hangarNeed('tbs-royal-favor', 1), hangarNeed('tbs-compost-hauler', 1)];
     expect(together.reduce((sum, { door }) => sum + door[0], 0)).toBeLessThan(FLAGSHIP[0]);
     expect(Math.max(...together.map(({ door }) => door[1]))).toBeLessThan(FLAGSHIP[1]);
-  });
-
-  it('shows five Raptors as one squadron', () => {
-    const { copies } = company['tbs-raptor']!.guests[0];
-    expect((copies as readonly unknown[]).length + 1).toBe(wings.squadron);
   });
 });

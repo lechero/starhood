@@ -96,6 +96,7 @@ export const blackShips: Partial<Record<BlackShipHull, ShipText>> = {
         text: 'A needle nose that is almost half the ship, and curved wings at the stern like those of a bat. She has fewer steps and seams than any of her sisters. We gave her a small arrival bay for guests, apart from the hangar.',
       },
     ],
+    facts: [{ label: 'Ships of her class', value: 'Nobody knows how many', level: 'wiki' }],
     links: [{ to: techPage('stealth'), as: 'see also' }],
     aliases: 'Gallant Venture',
   },

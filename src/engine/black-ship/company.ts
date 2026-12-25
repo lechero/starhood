@@ -2,6 +2,7 @@ import type { Vec3 } from '../../lib/astro/kepler';
 import { random } from '../../lib/world/random';
 import type { BlackShipHull } from '../black-ship-fleet';
 import type { Pose } from '../new-species/spec';
+import { formations } from './formations';
 
 // Ships of this fleet that a page can show beside another one, or inside her,
 // at true scale. All places are metres from the middle of the host: ahead, to
@@ -43,58 +44,63 @@ function swarm() {
   return all.slice(1);
 }
 
-export const company: Partial<Record<BlackShipHull, Company>> = {
+/** Raptors behind the one that the page is about. */
+const flight = (label: string, [, ...copies]: readonly Vec3[]): Company => ({
+  label,
+  guests: [{ hull: 'tbs-raptor', at: [0, 0, 0], copies }],
+});
+
+export const company: Partial<Record<BlackShipHull, readonly Company[]>> = {
   // The middle mouth on her port side, over the Raptors on its floor.
-  'tbs-exalted-virtue': {
-    label: 'In the hangar',
-    guests: [
-      { hull: 'tbs-royal-favor', at: [-838, 457, -20], turn: 90 },
-      { hull: 'tbs-compost-hauler', at: [-778, 474, -18], turn: 90 },
-    ],
-    pose: [-112.4, 66, -2, 1.15, 1.5, 46],
-  },
-  'tbs-beak': {
-    label: 'The pack of three',
-    guests: [
-      {
-        hull: 'tbs-beak',
-        at: [0, 0, 0],
-        copies: [
-          [-190, 135, 28],
-          [-250, -140, -34],
-        ],
-      },
-    ],
-  },
-  'tbs-raptor': {
-    label: 'Squadron of five',
-    guests: [
-      {
-        hull: 'tbs-raptor',
-        at: [0, 0, 0],
-        copies: [
-          [-17, 21, 1.5],
-          [-17, -21, 1.5],
-          [-34, 42, 3],
-          [-34, -42, 3],
-        ],
-      },
-    ],
-  },
+  'tbs-exalted-virtue': [
+    {
+      label: 'In the hangar',
+      guests: [
+        { hull: 'tbs-royal-favor', at: [-838, 457, -20], turn: 90 },
+        { hull: 'tbs-compost-hauler', at: [-778, 474, -18], turn: 90 },
+      ],
+      pose: [-112.4, 66, -2, 1.15, 1.5, 46],
+    },
+  ],
+  'tbs-beak': [
+    {
+      label: 'The pack of three',
+      guests: [
+        {
+          hull: 'tbs-beak',
+          at: [0, 0, 0],
+          copies: [
+            [-190, 135, 28],
+            [-250, -140, -34],
+          ],
+        },
+      ],
+    },
+  ],
+  'tbs-raptor': [
+    flight('Squadron of five', formations.squadron),
+    flight('Wedge of 20', formations.wedge),
+    flight('Wing of 80', formations.wing),
+    flight('Talon of 240', formations.talon),
+  ],
   // Noir Navio lies in the clamps of the long cut and a black frigate in the upper
   // small berth. The berths are 212 by 106 m, too small for the corvette of 800 m,
   // so she is moored outside, stripped, under the lip of the cut.
-  'tbs-asteroid-station': {
-    label: 'In the dock',
-    guests: [
-      { hull: 'tbs-noir-navio', at: [134, 270, -18] },
-      { hull: 'tbs-beak', at: [-944, 400, 140], turn: 90 },
-      { hull: 'tbs-cayston-corvette', at: [-520, 780, -420], stripped: true },
-    ],
-    pose: [0, 60, -8, 1.62, 1.32, 430],
-  },
-  'tbs-drazzan-pod': {
-    label: 'The swarm',
-    guests: [{ hull: 'tbs-drazzan-pod', at: [0, 0, 0], copies: swarm }],
-  },
+  'tbs-asteroid-station': [
+    {
+      label: 'In the dock',
+      guests: [
+        { hull: 'tbs-noir-navio', at: [134, 270, -18] },
+        { hull: 'tbs-beak', at: [-944, 400, 140], turn: 90 },
+        { hull: 'tbs-cayston-corvette', at: [-520, 780, -420], stripped: true },
+      ],
+      pose: [0, 60, -8, 1.62, 1.32, 430],
+    },
+  ],
+  'tbs-drazzan-pod': [
+    {
+      label: 'The swarm',
+      guests: [{ hull: 'tbs-drazzan-pod', at: [0, 0, 0], copies: swarm }],
+    },
+  ],
 };

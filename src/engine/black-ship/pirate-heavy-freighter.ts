@@ -28,15 +28,20 @@ const storeys: Row[][] = [
   [[356, -8, 28, 94, 70, 6, 8], [368, -8, 36, 104, 70, 7, 8], [430, -8, 34, 104, 70, 7, 8], [446, -8, 26, 90, 70, 6, 8]], // prettier-ignore
   [[374, 4, 16, 116, 98, 4, 5], [382, 4, 21, 124, 98, 4, 5], [414, 4, 21, 124, 98, 4, 5], [424, 4, 16, 112, 98, 4, 5]], // prettier-ignore
 ];
-const tints = [paint.rust, paint.ember, paint.tar, paint.oil, paint.ash, paint.sand] as const;
+const gang = [paint.rust, paint.ember, paint.tar, paint.oil, paint.ash, paint.sand] as const;
+/** An honest owner paints her: cream and gray, and the green of a trade guild. */
+const guild = [0xbdb7a6, 0xb2ad9e, 0x9a9b95, 0xbdb7a6, 0x3f6f5c, 0xa9a698] as const;
 
-export function geometry() {
+/** As the pirates keep her, or as she was sold: whole, painted and unarmed. */
+export function geometry(honest = false) {
+  const tints = honest ? guild : gang,
+    whole = honest ? { holes: 0, mended: 0.02 } : {};
   const y = yard(560),
     { x, pen } = y,
     hull = box(y, hold),
     stern = box(y, base);
-  plated(y, hull, { seed: 'heavy freighter', size: [48, 29], thick: 1.3, tints, ends: false });
-  plated(y, stern, { seed: 'heavy freighter stern', size: [36, 26], thick: 1.3, tints, holes: 0.08 });
+  plated(y, hull, { seed: 'heavy freighter', size: [48, 29], thick: 1.3, tints, ends: false, ...whole });
+  plated(y, stern, { seed: 'heavy freighter stern', size: [36, 26], thick: 1.3, tints, holes: 0.08, ...whole });
 
   // ── The mouth and the ramp ──
   const mouth = level(y, 38, 0, -29);
@@ -118,7 +123,7 @@ export function geometry() {
     for (const [i, s] of [102, 190, 278].entries()) {
       const r = side > 0 || i !== 1 ? 20.5 : 16,
         v = side * (99 - r),
-        tint = [paint.ember, paint.sand, paint.rust][(i + (side > 0 ? 0 : 1)) % 3];
+        tint = honest ? guild[(i + 4) % 5] : [paint.ember, paint.sand, paint.rust][(i + (side > 0 ? 0 : 1)) % 3];
       tank(y, [s - 39, s + 39], [v, -27], r, tint, 22);
       for (const e of [-26, 0, 26]) {
         // A saddle, a feed pipe over the top, and a gauge that glows.
@@ -137,22 +142,26 @@ export function geometry() {
   for (const [v, r, cowl] of [[-46, 5.6, paint.rust], [-23, 6.2, paint.sand], [0, 6.2, paint.tar], [23, 6.2, paint.ember], [46, 5.6, paint.tar]]) burner(y, [502, 540], [v, 4], r, { fire, core, cowl, n: 16 }); // prettier-ignore
 
   // ── Seats for the guns ──
-  for (const [s, v, z, way] of heavy) {
-    const p = level(y, s, v, z);
-    seat(y, p, 7, 3.4);
-    if (way) cage(y, p, 15, 9, way);
+  if (!honest) {
+    for (const [s, v, z, way] of heavy) {
+      const p = level(y, s, v, z);
+      seat(y, p, 7, 3.4);
+      if (way) cage(y, p, 15, 9, way);
+    }
+    for (const [s, v, z] of light) seat(y, level(y, s, v, z), 2.8, 2.6);
   }
-  for (const [s, v, z] of light) seat(y, level(y, s, v, z), 2.8, 2.6);
   for (const [s, v] of lugs) seat(y, level(y, s, v, -60, -1), 6.6, 2);
 
   // ── What was welded on ──
   plumbing(y, hull, { seed: 'heavy pipes', count: 7, span: [60, 310], on: [1, 3, 5, 7], r: 1.2, lift: 1.7 });
   plumbing(y, stern, { seed: 'heavy stern pipes', count: 7, span: [320, 500], on: [PORT, 1, 3, STARBOARD], r: 1.2, lift: 1.7 }); // prettier-ignore
-  const word = (s: number, side: number) => side === PORT && s > 372 && s < 470;
-  scatter(y, stern, { seed: 'heavy junk', count: 50, span: [320, 500], size: [2, 5], on: [PORT, 1, 3, STARBOARD, 5, 7], tints, lift: 1.5, clear: (s, side) => !word(s, side) }); // prettier-ignore
-  scatter(y, levels[0], { seed: 'heavy storey', count: 24, span: [340, 470], size: [1.6, 4], on: [PORT, 1, 3, STARBOARD], tints, lift: 1.2 }); // prettier-ignore
-  scatter(y, levels[1], { seed: 'heavy second', count: 20, span: [360, 444], size: [1.4, 3], on: [PORT, 1, CROWN, 3, STARBOARD], tints, lift: 1 }); // prettier-ignore
-  scatter(y, hull, { seed: 'heavy keel', count: 16, span: [64, 300], size: [2, 4.6], on: [5, 7], tints, lift: 1.5 });
+  if (!honest) {
+    const word = (s: number, side: number) => side === PORT && s > 372 && s < 470;
+    scatter(y, stern, { seed: 'heavy junk', count: 50, span: [320, 500], size: [2, 5], on: [PORT, 1, 3, STARBOARD, 5, 7], tints, lift: 1.5, clear: (s, side) => !word(s, side) }); // prettier-ignore
+    scatter(y, levels[0], { seed: 'heavy storey', count: 24, span: [340, 470], size: [1.6, 4], on: [PORT, 1, 3, STARBOARD], tints, lift: 1.2 }); // prettier-ignore
+    scatter(y, levels[1], { seed: 'heavy second', count: 20, span: [360, 444], size: [1.4, 3], on: [PORT, 1, CROWN, 3, STARBOARD], tints, lift: 1 }); // prettier-ignore
+    scatter(y, hull, { seed: 'heavy keel', count: 16, span: [64, 300], size: [2, 4.6], on: [5, 7], tints, lift: 1.5 });
+  }
   // Lamps on cables over the deck, orange as everything here.
   for (const side of sides) {
     for (const s of [62, 146, 230]) mast(y, [x(s), side * 48, 5], [x(s), side * 49, 31], 0.7, { bars: 1, lamp: paint.lamp, seed: `deck ${s}` }); // prettier-ignore
@@ -164,8 +173,10 @@ export function geometry() {
   for (const v of spread(6, 0.12, 0.88)) eye(y, stern.on(326, CROWN, v), 1.6, paint.lamp);
 
   // ── Words ──
-  scrawl(y, 'GROMB', stern.on(420, PORT, 0.5), 21, { way: -1, lift: 2.2 });
-  scrawl(y, 'BLORP', levels[1].on(400, STARBOARD, 0.5), 12, { lift: 1.8 });
+  if (!honest) {
+    scrawl(y, 'GROMB', stern.on(420, PORT, 0.5), 21, { way: -1, lift: 2.2 });
+    scrawl(y, 'BLORP', levels[1].on(400, STARBOARD, 0.5), 12, { lift: 1.8 });
+  }
   return y.done();
 }
 /** Where the large turrets stand: station, y, height of the skin, and which way the cage looks. */
