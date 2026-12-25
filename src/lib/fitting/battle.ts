@@ -84,6 +84,8 @@ export type Battle = {
   /** Reach of one loud sweep that finds what lies cold and still. */
   scan?: number;
   probes?: number;
+  /** Once in a fight she can fly this much harder, for so many seconds. */
+  burner?: { times: number; seconds: number };
   /** Weight in a raid, on the scale of `strengthOf` in lib/world/raids.ts. */
   rating: number;
 };
@@ -199,6 +201,7 @@ export function battleOf(
     else if (e.kind === 'jam') b.jam = Math.max(b.jam ?? 0, partReach[e.reach]);
     else if (e.kind === 'scan') b.scan = Math.max(b.scan ?? 0, partReach[e.reach]);
     else if (e.kind === 'probes') b.probes = (b.probes ?? 0) + e.count;
+    else if (e.kind === 'burner') b.burner = { times: e.times, seconds: e.seconds };
     else if (e.kind === 'sensor') b.sensors += e.gain;
     else if (e.kind === 'quiet') b.quiet *= 1 - e.cut;
     else if (e.kind === 'link') b.links = true;

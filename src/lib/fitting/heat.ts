@@ -67,14 +67,20 @@ export type Disturbed = {
   loud?: boolean;
   /** Holes in her hull. */
   holes?: number;
+  /** She sweeps with an active scanner, and everybody hears it. */
+  sweeps?: boolean;
 };
 /** How much of the skin still works, from 0 to 1. */
-export function hiding(store: HeatStore, now: Heat, { loud, holes = 0 }: Disturbed = {}): number {
-  if (loud || now.vent) return 0;
+export function hiding(store: HeatStore, now: Heat, { loud, sweeps, holes = 0 }: Disturbed = {}): number {
+  if (loud || sweeps || now.vent) return 0;
   const full = now.heat / store.room;
   const fades = Math.min(1, Math.max(0, (WARM - full) / (WARM - COLD)));
   return Math.max(0, store.cloak - HOLE * holes) * fades;
 }
+/** Seconds that a sweep is heard, and that what it found stays on the plot. */
+export const SWEEP = 60;
+/** A ship that sweeps shows from twice as far, with a skin or without. */
+export const shownAt = (km: number, sweeps = false) => (sweeps ? 2 * km : km);
 /** How far off she is seen, in km, with her drive cold. */
 export function seenAt(store: HeatStore, now: Heat, disturbed?: Disturbed): number {
   const silent = silentRange(store.metres);
@@ -83,7 +89,7 @@ export function seenAt(store: HeatStore, now: Heat, disturbed?: Disturbed): numb
   // A long hull may show farther than that by her size alone.
   const most = Math.max(QUIET_RANGE, silent);
   const hot = shows + (most - silent) * Math.max(0, (full - WARM) / (1 - WARM));
-  return hot * (now.vent ? VENT_SHOWS : 1);
+  return shownAt(hot * (now.vent ? VENT_SHOWS : 1), disturbed?.sweeps);
 }
 /** How far off a seeker can lock on to her. A set course needs no lock. */
 export const locksAt = (store: HeatStore, now: Heat, disturbed?: Disturbed) =>

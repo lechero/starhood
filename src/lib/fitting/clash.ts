@@ -151,3 +151,19 @@ export const aimAt = (own: Pick<Battle, 'mind'>, target: Pick<Battle, 'hack'>) =
   own.mind.aim > 0 && !own.mind.strain ? 1 : 1 - (target.hack ?? 0);
 /** Whether a fleet link works between two ships with a scrambler this far from one of them. */
 export const linked = (scrambler: Pick<Battle, 'jam'>, km: number) => km > (scrambler.jam ?? 0);
+/** What one map for both is worth to the aim of two ships that are linked. */
+const LINKED = 0.1;
+export const linkAim = (
+  own: Pick<Battle, 'links'>,
+  friend: Pick<Battle, 'links'> | undefined,
+  scrambler: Pick<Battle, 'jam'>,
+  km: number,
+) => (own.links && friend?.links && linked(scrambler, km) ? LINKED : 0);
+
+// ── Looking for what hides ──────────────────────────────────────────────
+
+/** Whether one sweep of hers finds what lies cold and still this far off. */
+export const finds = (own: Pick<Battle, 'scan'>, km: number) => km <= (own.scan ?? 0);
+/** Cold mines that still wait for her. She goes round those that a sweep has found. */
+export const minesWaiting = (own: Pick<Battle, 'scan'>, mines: readonly number[]) =>
+  mines.filter((km) => !finds(own, km));

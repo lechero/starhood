@@ -90,6 +90,25 @@ A part has no recipe of its own. `price` in `recipes.ts` works it out from the f
 
 Never in the catalog: the Nidhogg's lance, the A1 warhead and the guns of a Prime platform.
 
+## Rooms and sensors at work
+
+What a part does outside a gun duel is in three small places. `aboard.ts` has the rooms of a ship on her way, `clash.ts` has links and searches, and `heat.ts` has how far she shows. The career asks `aboard.ts` for the parts on Aurora, and nothing changes for a ship without them.
+
+| Part | What it does |
+| --- | --- |
+| Small fabricator | Work goes a quarter faster, like one tier of tooling. |
+| Full fabricator | Counts as tooling of tier 2: parts of size M without a dock. L and XL parts still need their yards. |
+| Mining drone bay | A run brings home half as much ore again. |
+| Probe rack | Racks for four more recon drones. In a duel a probe finds a hidden ship without a sound. |
+| Active scanner | Finds everything cold and still within its reach. For a minute she shows from twice as far, and no skin hides her. In the career her sets see half as far again. |
+| Tactical link | Two linked ships aim a tenth better, unless a scrambler is in reach. |
+| Burner | Once in a duel, when the first missiles arrive: three times the thrust for twenty seconds. |
+
+- Aurora has a mount for all of these but the drone bay. The full fabricator costs her the drive or the shield room, because those are the only rooms of size L inside her.
+- Pod racks, the brig, the sick bay and the garden have a model, a price and a weight in a raid, and no rule. The game has no boarding, no prisoners, no hurt crew and no food. Their texts say so.
+- A duel knows a linked friend only when it is told of one. The battles in `docs/black-ship/battles.md` are one ship against one, so links do not count there.
+- As built, Noir Navio carries 98 parts. By the rules of this page they are worth 733,450 credits, or 56 tonnes of material and 2,812 hours in a fabricator. Six kinds of them no yard sells.
+
 ## Balance
 
 Fits of equal cost on the same hull, fought against each other with `src/lib/fitting/duel.ts`. Run on 2026-12-25 with `node --import tsx scripts/balance.ts`. It draws 384 fits for each hull, lets the weaker half drop out until 24 are left, and has each pair of those fight 200 times. The best eight are shown.
