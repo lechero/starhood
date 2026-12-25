@@ -11,7 +11,7 @@ export const oan: SpeciesText = {
   sections: [
     {
       title: 'Body and way of life',
-      text: 'The Oan have beaks, and a smile shows in their eyes. They look almost the same as the Knuknu of the United Systems, apart from a faint ridge along the spine. The story does not say that the two are related.',
+      text: 'The Oan have beaks, feathers and talons for hands, and a smile shows in their eyes. They look almost the same as the Knuknu of the United Systems, apart from a faint ridge along the spine. The story does not say that the two are related.',
     },
     {
       title: 'Their place in the story',
@@ -25,9 +25,9 @@ export const oan: SpeciesText = {
   facts: [
     {
       label: 'Body',
-      value: 'Bird-like, with a beak and a faint spinal ridge',
+      value: 'Bird-like, with a beak, feathers, talons and a faint spinal ridge',
       level: 'official',
-      at: 'ch 13, 2:00:55; ch 27, 5:32:36',
+      at: 'ch 13, 2:00:55; ch 27, 5:32:36; book 2, ch 31, 6:11:51; book 2, ch 38, 7:36:03',
     },
     { label: 'Named in the story', value: 'Fleet Leader Barlin of RSV Ninel', level: 'official', at: 'ch 27, 5:25:50' },
   ],

@@ -3,12 +3,14 @@ import { species } from '~/data/new-species/species';
 import { speciesPage, type SpeciesId } from '~/data/new-species/text';
 import { levels } from '~/lib/encyclopedia/page';
 import { figures } from './figures';
+import { standing } from './pictures';
 
-const known = species.filter((s) => s.height && figures[s.id]).sort((a, b) => a.height!.meters - b.height!.meters);
+const reach = (s: (typeof species)[number]) => s.height?.meters ?? standing(s.id)?.high ?? 0;
+const known = species.filter((s) => standing(s.id) || (s.height && figures[s.id])).sort((a, b) => reach(a) - reach(b));
 const top = 2.2,
   marks = [0, 0.5, 1, 1.5, 2];
 /** The height of the line-up in pixels, and in the units of a figure of this height. */
-const floor = 180,
+const floor = 230,
   tall = (height: number) => (100 * top) / height;
 const meters = (n: number) => n.toLocaleString('en-US') + ' m';
 
@@ -63,23 +65,38 @@ export function HeightLineup(props: { id?: SpeciesId; open: (id: string) => void
           {(s) => (
             <li aria-current={s.id === props.id ? 'true' : undefined}>
               <button onClick={() => props.open(speciesPage(s.id))}>
-                <svg
-                  viewBox={`${-figures[s.id]!.half} ${-tall(s.height!.meters)} ${2 * figures[s.id]!.half} ${tall(s.height!.meters)}`}
-                  style={{ width: (floor * 2 * figures[s.id]!.half) / tall(s.height!.meters) + 'px' }}
-                  height={floor}
-                  aria-hidden="true"
-                >
-                  <path class={figures[s.id]!.guess && 'ec-guess'} d={figures[s.id]!.path} />
-                  <path
-                    class="ec-height"
-                    data-stated={s.height!.level === 'official'}
-                    d="M-60 -100H60"
-                    vector-effect="non-scaling-stroke"
-                  />
-                </svg>
+                <span class="ec-stand" style={{ height: floor + 'px' }}>
+                  {standing(s.id) ? (
+                    <img
+                      src={standing(s.id)!.src}
+                      alt=""
+                      loading="lazy"
+                      width={(standing(s.id)!.wide * floor) / top}
+                      height={(standing(s.id)!.high * floor) / top}
+                    />
+                  ) : (
+                    <svg
+                      viewBox={`${-figures[s.id]!.half} ${-tall(s.height!.meters)} ${2 * figures[s.id]!.half} ${tall(s.height!.meters)}`}
+                      width={(floor * 2 * figures[s.id]!.half) / tall(s.height!.meters)}
+                      height={floor}
+                      aria-hidden="true"
+                    >
+                      <path class={figures[s.id]!.guess && 'ec-guess'} d={figures[s.id]!.path} />
+                    </svg>
+                  )}
+                  <Show when={s.height}>
+                    {(height) => (
+                      <i
+                        class="ec-height"
+                        data-stated={height().level === 'official'}
+                        style={{ bottom: (100 * height().meters) / top + '%' }}
+                      />
+                    )}
+                  </Show>
+                </span>
                 <b>{s.name}</b>
                 <small>
-                  {meters(s.height!.meters)} · {levels[s.height!.level].name}
+                  {s.height ? `${meters(s.height.meters)} · ${levels[s.height.level].name}` : 'Body not described'}
                 </small>
               </button>
             </li>
