@@ -30,7 +30,7 @@ export const spec: HullSpec = {
     { label: 'Engines', pose: [-180, 0, 0, 2.6, 1.15, 150] },
   ],
   mounts: [
-    { id: 'spine', name: 'Spinal rail gun', size: 'XL', mount: 'fixed', at: [110.6, 0, -9.25], part: 'rail-xl', builtIn: true }, // prettier-ignore
+    { id: 'spine', name: 'Spinal rail gun', size: 'XL', mount: 'fixed', at: [110.6, 0, -9.25], part: 'rail-xl' }, // prettier-ignore
     { id: 'laser-bow', name: 'Forward heavy laser', size: 'L', mount: 'turret', at: [133, 0, 28.5], part: 'laser-l' },
     { id: 'laser-deck', name: 'Bridge heavy laser', size: 'L', mount: 'turret', at: [73, 0, 28.5], part: 'laser-l' },
     { id: 'laser-stern', name: 'After heavy laser', size: 'L', mount: 'turret', at: [-102, 0, 28.5], facing: [-1, 0, 0], part: 'laser-l' }, // prettier-ignore

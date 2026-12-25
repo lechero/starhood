@@ -40,6 +40,7 @@ export const spec: HullSpec = {
       up: [0.369, 0.682, 0.631],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-quarter',
@@ -50,6 +51,7 @@ export const spec: HullSpec = {
       up: [-0.126, 0.594, 0.795],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-fore-keel',
@@ -60,6 +62,7 @@ export const spec: HullSpec = {
       up: [0.114, 0.521, -0.846],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-aft-keel',
@@ -70,6 +73,7 @@ export const spec: HullSpec = {
       up: [-0.139, 0.438, -0.888],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     { id: 'shield', name: 'Shield room', size: 'M', mount: 'internal', at: [40, 0, 6], part: 'shield-m' },
     { id: 'core', name: 'Reactor room', size: 'M', mount: 'internal', at: [-70, 0, 4], part: 'reactor-m' },

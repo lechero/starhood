@@ -65,6 +65,7 @@ export const spec: HullSpec = {
       up: [0.064, 0, 0.998],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-prong',
@@ -75,6 +76,7 @@ export const spec: HullSpec = {
       up: [0.018, 0.649, 0.761],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-chin',
@@ -85,6 +87,7 @@ export const spec: HullSpec = {
       up: [0.053, 0, -0.999],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-under',
@@ -95,6 +98,7 @@ export const spec: HullSpec = {
       up: [-0.003, 0, -1],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     // The disc stands before these two, so they rest pointing over her back and under her keel.
     {
@@ -107,6 +111,7 @@ export const spec: HullSpec = {
       facing: [0, -1, 1],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-keel',
@@ -118,6 +123,7 @@ export const spec: HullSpec = {
       facing: [0, -1, -1],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-pod-low',
@@ -128,6 +134,7 @@ export const spec: HullSpec = {
       up: [0, 0.669, -0.743],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-pod',
@@ -138,6 +145,7 @@ export const spec: HullSpec = {
       up: [0, 0.669, 0.743],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'shuttle',

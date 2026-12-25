@@ -40,7 +40,8 @@ export function survey(size: SizeRow<string>, mesh: BufferGeometry, spec: HullSp
   const seen = frame.hardpoints.filter(drawn);
   for (const point of seen) {
     const at = new Vector3(...point.at),
-      up = new Vector3(...point.up);
+      up = new Vector3(...point.up),
+      side = new Vector3(...point.facing).cross(up);
     // From just above the mount, straight down to the plating.
     const lift = Math.max(2, 6 * scale);
     const depth = hit(at.clone().addScaledVector(up, lift), up.clone().negate(), lift * 3);
@@ -48,6 +49,11 @@ export function survey(size: SizeRow<string>, mesh: BufferGeometry, spec: HullSp
     const off = depth === undefined ? undefined : depth - lift;
     // A fixed gun may lie sunk in a trench or stand in its cradle.
     const loose = point.mount === 'fixed' ? Math.max(3, 9 * scale) : slack;
+    // A gun along the spine lies inside the hull, with plating on every side of it.
+    const buried =
+      point.mount === 'fixed' &&
+      [up, up.clone().negate(), side, side.clone().negate()].every((way) => hit(at, way, 200) !== undefined);
+    if (off === undefined && buried) continue;
     if (off === undefined) problems.push(`${point.id}: no plating under the mount.`);
     else if (Math.abs(off) > loose)
       problems.push(`${point.id}: ${Math.abs(off).toFixed(2)} units ${off > 0 ? 'above' : 'below'} the plating.`);

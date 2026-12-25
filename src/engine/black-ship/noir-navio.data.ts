@@ -44,7 +44,6 @@ export const spec: HullSpec = {
       mount: 'fixed',
       at: [137.7, 0, -5.11],
       part: 'pulse-beam',
-      builtIn: true,
     },
     {
       id: 'rail',
@@ -169,6 +168,7 @@ export const spec: HullSpec = {
       count: 4,
       step: [-13.1, 0.413, -0.194],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-chin',
@@ -181,6 +181,7 @@ export const spec: HullSpec = {
       count: 3,
       step: [-13.1, 0.891, -0.259],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-claw',
@@ -193,6 +194,7 @@ export const spec: HullSpec = {
       count: 4,
       step: [-17.467, 3.023, 0.046],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-palm',
@@ -205,6 +207,7 @@ export const spec: HullSpec = {
       count: 3,
       step: [-26.201, 4.535, -0.047],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-prow',
@@ -217,6 +220,7 @@ export const spec: HullSpec = {
       count: 3,
       step: [-15.284, 0.792, -0.297],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-flank',
@@ -229,6 +233,7 @@ export const spec: HullSpec = {
       count: 2,
       step: [-17.904, 2.148, -0.575],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-stern',
@@ -240,6 +245,7 @@ export const spec: HullSpec = {
       count: 2,
       step: [-21.834, -0.712, -0.279],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-claw',
@@ -252,6 +258,7 @@ export const spec: HullSpec = {
       count: 2,
       step: [-26.201, -3.767, -1.759],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-palm',
@@ -264,6 +271,7 @@ export const spec: HullSpec = {
       count: 2,
       step: [-26.201, -3.767, 1.8],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'skin',

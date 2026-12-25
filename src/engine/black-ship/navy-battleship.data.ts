@@ -433,6 +433,7 @@ export const spec: HullSpec = {
       facing: [0, 1, 0],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     }),
     ...row(seats.pdFlank, 'pd-flank', 'After shoulder point defense', {
       size: 'S',
@@ -440,6 +441,7 @@ export const spec: HullSpec = {
       facing: [0, 1, 0],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     }),
     ...row(seats.pdChine, 'pd-chine', 'Fore chine point defense', {
       size: 'S',
@@ -447,6 +449,7 @@ export const spec: HullSpec = {
       facing: [0, 1, 0],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     }),
     ...row(seats.pdUnder, 'pd-under', 'After chine point defense', {
       size: 'S',
@@ -454,6 +457,7 @@ export const spec: HullSpec = {
       facing: [0, 1, 0],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     }),
     {
       id: 'pd-keel',
@@ -467,6 +471,7 @@ export const spec: HullSpec = {
       facing: [1, 0.6, 0],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-stern',
@@ -480,6 +485,7 @@ export const spec: HullSpec = {
       facing: [-1, 0, 0],
       part: 'pd-kinetic',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pdl-fore',
@@ -493,6 +499,7 @@ export const spec: HullSpec = {
       facing: [1, 0.6, 0],
       part: 'pdl',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pdl-terrace',
@@ -506,6 +513,7 @@ export const spec: HullSpec = {
       facing: [1, 0.6, 0],
       part: 'pdl',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'hangar',

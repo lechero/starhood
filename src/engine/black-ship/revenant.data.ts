@@ -176,6 +176,7 @@ export const spec: HullSpec = {
       count: 4,
       step: [-18.862, 1.288, 0],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-keel',
@@ -188,6 +189,7 @@ export const spec: HullSpec = {
       count: 4,
       step: [-26.016, 3.443, -2.021],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-flank',
@@ -200,6 +202,7 @@ export const spec: HullSpec = {
       count: 3,
       step: [-19.512, 3.848, 0.144],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-stern',
@@ -213,6 +216,7 @@ export const spec: HullSpec = {
       count: 2,
       step: [-27.317, -0.014, 0.157],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-belly',
@@ -223,6 +227,7 @@ export const spec: HullSpec = {
       up: [0, 0.95, -0.32],
       part: 'pdl',
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic',
@@ -235,6 +240,7 @@ export const spec: HullSpec = {
       count: 5,
       step: [-17.561, 1.089, 0],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-chin',
@@ -247,6 +253,7 @@ export const spec: HullSpec = {
       count: 3,
       step: [-23.415, 1.365, -0.135],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-jaw',
@@ -259,6 +266,7 @@ export const spec: HullSpec = {
       count: 2,
       step: [-19.512, 3.642, -0.348],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-belly',
@@ -271,6 +279,7 @@ export const spec: HullSpec = {
       count: 3,
       step: [-15.61, 1.193, -0.738],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-horn',
@@ -283,6 +292,7 @@ export const spec: HullSpec = {
       count: 2,
       step: [-13.659, 11.608, 0.906],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-horn-low',
@@ -295,6 +305,7 @@ export const spec: HullSpec = {
       count: 3,
       step: [-13.659, 7.253, 0.011],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-horn-aft',
@@ -308,6 +319,7 @@ export const spec: HullSpec = {
       count: 2,
       step: [-15.61, -7.784, -1.08],
       mirror: true,
+      arc: 180,
     },
     // Nine drones in each, so three bays hold the twenty of the class sheet.
     {

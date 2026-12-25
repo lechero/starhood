@@ -36,7 +36,7 @@ export const spec: HullSpec = {
       mount: 'turret',
       at: [-20.03, 0, 28.25],
       up: [0, 0, 1],
-      arc: 115,
+      arc: 135,
       part: 'pdl',
     },
     {
@@ -46,7 +46,7 @@ export const spec: HullSpec = {
       mount: 'turret',
       at: [-92.72, 0, -20.79],
       up: [-0.06, 0, -1],
-      arc: 115,
+      arc: 135,
       part: 'pdl',
     },
     {

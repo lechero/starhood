@@ -142,6 +142,7 @@ export const spec: HullSpec = {
       count: 3,
       step: [-6.579, 1.643, 0.501],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-shoulder',
@@ -154,6 +155,7 @@ export const spec: HullSpec = {
       count: 3,
       step: [-7.368, 1.588, 0.28],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-deck',
@@ -165,6 +167,7 @@ export const spec: HullSpec = {
       count: 8,
       step: [-7.519, 0, 0],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-terrace',
@@ -176,6 +179,7 @@ export const spec: HullSpec = {
       count: 9,
       step: [-12.5, 0, 0],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-gallery',
@@ -188,6 +192,7 @@ export const spec: HullSpec = {
       count: 6,
       step: [-13.474, 0, 0],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-laser-keel',
@@ -200,6 +205,7 @@ export const spec: HullSpec = {
       count: 6,
       step: [-41.474, 0, 0],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic',
@@ -212,6 +218,7 @@ export const spec: HullSpec = {
       count: 4,
       step: [-4.737, 1.182, -0.325],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-jowl',
@@ -224,6 +231,7 @@ export const spec: HullSpec = {
       count: 3,
       step: [-7.368, 1.659, -0.111],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-gallery',
@@ -235,6 +243,7 @@ export const spec: HullSpec = {
       count: 8,
       step: [-6.015, 0, 0],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-low',
@@ -247,6 +256,7 @@ export const spec: HullSpec = {
       count: 8,
       step: [-6.015, 0, 0],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-aft',
@@ -259,6 +269,7 @@ export const spec: HullSpec = {
       count: 10,
       step: [-8.772, 0, 0],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-flank',
@@ -271,6 +282,7 @@ export const spec: HullSpec = {
       count: 10,
       step: [-8.655, 0, 0],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-flank-aft',
@@ -283,6 +295,7 @@ export const spec: HullSpec = {
       count: 7,
       step: [-14.386, 0, 0],
       mirror: true,
+      arc: 180,
     },
     {
       id: 'pd-kinetic-belly',
@@ -295,6 +308,7 @@ export const spec: HullSpec = {
       count: 6,
       step: [-15.158, 0, 0],
       mirror: true,
+      arc: 180,
     },
     // Three decks, because two would hold only 400 of her 576 small craft.
     {
