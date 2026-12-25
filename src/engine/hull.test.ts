@@ -21,7 +21,7 @@ describe('vessel models', () => {
       expect(full.vertices.every(Number.isFinite)).toBe(true);
       expect(full.vertices.length).toBeGreaterThan(map.vertices.length);
       expect(full.colors.length * 9).toBe(full.vertices.length);
-      expect(full.colors.length).toBeLessThan(7000);
+      expect(full.colors.length).toBeLessThan(22000);
       expect(map.colors.length).toBeLessThan(3000);
       signatures.add(full.vertices.slice(0, 54).join('-') + full.colors.length);
     }

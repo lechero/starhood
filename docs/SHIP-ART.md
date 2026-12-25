@@ -1,29 +1,43 @@
-# Starhood ship artwork · revision 1
+# Starhood ship artwork · revision 2
 
-This set expands the four combat frames from `71ff72e` with six civilian hulls and a police cutter. It follows the [Star Hood artwork card](https://hardlysimple.com/taskboards/tb_qWe58vxHEam4/tasks/tsk_eGj9gqtjnctZ), the [freighter brief](https://hardlysimple.com/taskboards/tb_qWe58vxHEam4/tasks/tsk_ewLnr8t7v4HE) and the [living Sol plan](https://hardlysimple.com/taskboards/tb_qWe58vxHEam4/tasks/tsk_sVxnfTkhN6T7).
+Revision 2 rebuilds the eleven classes of the Sol registry as smooth, lit hulls: six merchants, the police cutter and the four combat frames. Revision 1 drew them as flat facets with the shading baked into the paint. The work follows the [Star Hood artwork card](https://hardlysimple.com/taskboards/tb_qWe58vxHEam4/tasks/tsk_eGj9gqtjnctZ), the [freighter brief](https://hardlysimple.com/taskboards/tb_qWe58vxHEam4/tasks/tsk_ewLnr8t7v4HE) and the [living Sol plan](https://hardlysimple.com/taskboards/tb_qWe58vxHEam4/tasks/tsk_sVxnfTkhN6T7).
 
 ## Edit a vessel
 
 - `src/lib/flight/registry.ts` defines class markings, paint, operators, mass in tonnes and economic roles. Combat fits still come from `shipyard.ts`.
-- `hulls.ts` specifies keel stations in the builder's 240-unit coordinate system. `ship-model.ts` builds the common shell, drives and configurable weapon bays. `ship-detail.ts` builds cargo cradles, tanks, launch elevators, sensor and mining equipment, glazing and class stencils.
-- Local +X is forward, +Y is port and +Z is up. Vertices are centered at keel station 120. Engine outlets sit at local X = −118. Lengths are normalized for recognition. Keep the nozzle offsets aligned with the plume nodes. The mesh contains no hidden enemy weapon data when built from a class alone.
-- `src/engine/hull-material.ts` supplies the inspection and Chase finish. The card renderer in `portrait.ts` loads on demand. The chart uses cached orthographic projections of lighter geometry. A hold uses eight visual steps. Flight planning always uses exact cargo mass in kilograms.
-- `pnpm exec tsx scripts/export-ships.ts dist/ships` exports 16 binary glTF 2.0 models and a JSON manifest. Five hulls have separate loaded variants. The liner stores parcels internally. The exporter indexes vertices by position and paint, converts to Y-up and includes an empty node for each engine outlet. GLBs use vertex colors and a metallic material. The live shader, lights, sky and exhaust are runtime effects.
+- Each class has its own builder in `src/engine/classes`, such as `bulk-freighter.ts`, and `index.ts` lists them. A builder receives the operator's paint, the level of detail, the battery and module to show and the number of loaded racks, from 0 to 8. It returns the drive axes and the two running lights.
+- `src/engine/classes/kit.ts` holds the parts the builders share. `sweep` draws a shell through cross sections along the keel and takes the paint, and the glow of lit glass, from a function of position. The kit also has turned and spun parts, tubes, drums, blades for wings and fins, decked superstructures, drive bells, window rows, turrets, containers and the class stencil.
+- Local +X is forward, +Y is port and +Z is up. Stations run from 0 at the stern to 240 at the bow, and vertices are centered at station 120. Engine outlets sit at local X = −118. A hull stays within 56 units of the keel to either side and 34 above and below, which is the box the chart symbols are framed on. Lengths are normalized for recognition. Keep the nozzle offsets aligned with the plume nodes. The mesh contains no hidden enemy weapon data when built from a class alone.
+- A hull is built at three levels of detail. The chart symbol has the fewest triangles, the flight model serves every ship in the scene, and the display model is reserved for the inspected ship or the selected ship in Chase. Fine parts such as stencils, handrails and window rows appear only on the display model.
+- The models carry a normal and a glow at every corner. `hullMaterial` in `src/engine/hull-material.ts` lights them in the flight scene, the shipyard, the cards and the encyclopedia. The chart draws cached orthographic projections and shades them from the same normals. A hold uses eight visual steps. Flight planning always uses exact cargo mass in kilograms.
+- `src/lib/flight/hulls.ts` keeps the plan outlines for the chart's flat markers.
+- `node --import tsx scripts/class-views.ts <output directory> bulk-freighter` draws a class from seven angles and reports its triangles, its size against the symbol box, its drive axes and its lights. Add `symbol` or `flight` for the lighter models, `battery=torpedo`, `module=Screen` or `load=3` for a fit, and `bare` for the class as an unidentified contact shows it.
+- `node --import tsx scripts/export-ships.ts dist/ships` exports 17 binary glTF 2.0 models and a JSON manifest. The six merchants have separate loaded variants. The exporter indexes vertices by position, paint and normal, converts to Y-up and includes an empty node for each engine outlet. GLBs use vertex colors and a metallic material. The live shader, lights, sky and exhaust are runtime effects.
+- Every class has an entry under Ships in the encyclopedia, such as `/encyclopedia?object=class-bulk-freighter`. It shows the display model with a full hold or the default fit.
 
 ## Geometry comparison
 
-Triangle counts for the default Baffles fits in the baseline and current meshes follow. The full model is reserved for the inspected ship or the selected ship in Chase.
+Triangle counts follow for each class with a full hold or its default Baffles fit. Revision 1 is the display model it replaced.
 
-| Hull | Baseline | Symbol | Orbit | Display |
+| Class | Revision 1 | Symbol | Flight | Display |
 |---|---:|---:|---:|---:|
-| Frigate | 2,916 | 1,268 | 3,332 | 3,754 |
-| Destroyer | 3,068 | 1,300 | 3,748 | 4,178 |
-| Cruiser | 3,308 | 1,808 | 5,024 | 5,572 |
-| Carrier | 2,956 | 1,720 | 4,456 | 5,098 |
+| Hauler | 5,666 | 1,440 | 4,780 | 13,728 |
+| Courier | 1,830 | 1,558 | 5,430 | 17,288 |
+| Tanker | 3,836 | 1,920 | 5,182 | 13,320 |
+| Prospector | 3,050 | 1,824 | 5,796 | 14,048 |
+| Bulk freighter | 6,484 | 2,000 | 6,012 | 15,864 |
+| Liner | 3,024 | 1,868 | 6,342 | 18,720 |
+| Cutter | 1,968 | 1,308 | 5,550 | 12,908 |
+| Frigate | 3,754 | 1,400 | 3,714 | 9,470 |
+| Destroyer | 4,178 | 1,806 | 6,696 | 18,596 |
+| Cruiser | 5,572 | 1,910 | 6,960 | 18,804 |
+| Carrier | 5,098 | 1,756 | 6,674 | 19,292 |
 
-With a frigate selected in Chase and one ship of each other class, the opaque hulls total 8,582 triangles and 617,904 bytes of position and color attributes. The baseline uses 12,248 triangles and 881,856 bytes. Each opaque hull uses one draw call. These counts exclude exhaust, labels, renderer overhead and caches. The tests bound all eleven display models to fewer than 7,000 triangles each and symbols to fewer than 3,000.
+The flight models of one ship of each class total 63,136 triangles, where revision 1 used 39,922. Each hull uses one draw call. These counts exclude exhaust, labels, renderer overhead and caches. The tests bound every chart symbol to fewer than 2,600 triangles, every flight model to fewer than 8,000 and every display model to fewer than 22,000.
 
 ## Local browser check
+
+These measurements describe revision 1 and have not been repeated for the smooth hulls.
 
 One three-second run per viewport compared the production builds at 120× with a four-ship wedge in Chase. Headless Chromium used software WebGL. The measurements only describe this emulated run. The desktop run overlapped other local work.
 

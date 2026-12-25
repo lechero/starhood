@@ -1,4 +1,4 @@
-// Run with pnpm exec tsx scripts/export-ships.ts <output directory>.
+// Run with node --import tsx scripts/export-ships.ts <output directory>.
 // The game uses the editable source meshes directly, without a GLB download.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -7,11 +7,14 @@ import { classes, displayDesign, registry } from '../src/lib/flight/registry';
 import { shipModel, type HullMesh } from '../src/lib/flight/ship-model';
 
 function glb(name: string, model: HullMesh) {
-  // Index per material color so each flat panel keeps its paint. Convert
-  // simulation Z-up into glTF Y-up, preserving the forward axis (+X).
+  // Index per paint, and per normal where the hull is smooth, so each panel
+  // keeps its colour and each curve its shading. Convert simulation Z-up into
+  // glTF Y-up, preserving the forward axis (+X).
   const indices: number[] = [],
     positions: number[] = [],
+    normals: number[] = [],
     colors: number[] = [];
+  const smooth = model.normals;
   const vertices = new Map<string, number>(),
     tone = new Color();
   const min = [Infinity, Infinity, Infinity],
@@ -19,7 +22,8 @@ function glb(name: string, model: HullMesh) {
   for (let i = 0; i < model.vertices.length; i += 3) {
     const c = model.colors[Math.floor(i / 9)];
     const p = [model.vertices[i], model.vertices[i + 2], -model.vertices[i + 1]];
-    const key = p.join('/') + '/' + c;
+    const n = smooth ? [smooth[i], smooth[i + 2], -smooth[i + 1]] : [];
+    const key = p.join('/') + '/' + c + '/' + n.map((v) => v.toFixed(3)).join('/');
     let index = vertices.get(key);
     if (index === undefined) {
       index = vertices.size;
@@ -29,33 +33,46 @@ function glb(name: string, model: HullMesh) {
         max[j] = Math.max(max[j], v);
       });
       positions.push(...p);
+      if (smooth) {
+        const length = Math.hypot(...n) || 1;
+        normals.push(...n.map((v) => v / length));
+      }
       tone.setHex(c);
       colors.push(Math.round(tone.r * 255), Math.round(tone.g * 255), Math.round(tone.b * 255), 255);
     }
     indices.push(index);
   }
-  if (vertices.size > 65535) throw new Error('Model exceeds 16-bit indices');
+  const wide = vertices.size > 65535;
   const chunks = [
     Buffer.from(new Float32Array(positions).buffer),
     Buffer.from(colors),
-    Buffer.from(new Uint16Array(indices).buffer),
+    ...(smooth ? [Buffer.from(new Float32Array(normals).buffer)] : []),
+    Buffer.from((wide ? new Uint32Array(indices) : new Uint16Array(indices)).buffer),
   ];
+  const last = chunks.length - 1;
   const data = Buffer.concat(chunks);
   const bufferViews = chunks.map((block, i) => ({
     buffer: 0,
     byteLength: block.length,
     byteOffset: chunks.slice(0, i).reduce((n, b) => n + b.length, 0),
-    target: i === 2 ? 34963 : 34962,
+    target: i === last ? 34963 : 34962,
   }));
   const descriptor = {
-    asset: { version: '2.0', generator: 'Starhood · Sol ship registry 1.0' },
+    asset: { version: '2.0', generator: 'Starhood · Sol ship registry 2.0' },
     scene: 0,
     scenes: [{ nodes: [0] }],
     nodes: [
       { name, mesh: 0, children: model.engines.map((_, i) => i + 1) },
       ...model.engines.map((y, i) => ({ name: 'Nozzle ' + (i + 1), translation: [-118, 0, -y] })),
     ],
-    meshes: [{ name, primitives: [{ attributes: { POSITION: 0, COLOR_0: 1 }, indices: 2, material: 0 }] }],
+    meshes: [
+      {
+        name,
+        primitives: [
+          { attributes: { POSITION: 0, COLOR_0: 1, ...(smooth ? { NORMAL: 2 } : {}) }, indices: last, material: 0 },
+        ],
+      },
+    ],
     materials: [
       { name: 'Hull panels', doubleSided: true, pbrMetallicRoughness: { metallicFactor: 0.32, roughnessFactor: 0.59 } },
     ],
@@ -64,7 +81,15 @@ function glb(name: string, model: HullMesh) {
     accessors: [
       { bufferView: 0, componentType: 5126, count: vertices.size, type: 'VEC3', min, max },
       { bufferView: 1, componentType: 5121, normalized: true, count: vertices.size, type: 'VEC4' },
-      { bufferView: 2, componentType: 5123, count: indices.length, type: 'SCALAR', min: [0], max: [vertices.size - 1] },
+      ...(smooth ? [{ bufferView: 2, componentType: 5126, count: vertices.size, type: 'VEC3' }] : []),
+      {
+        bufferView: last,
+        componentType: wide ? 5125 : 5123,
+        count: indices.length,
+        type: 'SCALAR',
+        min: [0],
+        max: [vertices.size - 1],
+      },
     ],
   };
   const block = (type: number, buf: Buffer, fill: number) => {
@@ -88,9 +113,9 @@ await mkdir(dir, { recursive: true });
 const manifest = [];
 for (const hull of classes) {
   const spec = registry[hull];
-  for (const load of spec.hold && ['Hauler', 'Bulk freighter', 'Tanker', 'Courier', 'Prospector'].includes(hull)
-    ? [0, spec.hold]
-    : [0]) {
+  // Every merchant carries its hold where it shows, so each has a loaded
+  // variant. A warship's hold is zero.
+  for (const load of spec.hold ? [0, spec.hold] : [0]) {
     const design = displayDesign(hull, load);
     const model = shipModel(design, spec.paint, 'display');
     const file = hull.toLowerCase().replaceAll(' ', '-') + (load ? '-loaded' : '') + '.glb';

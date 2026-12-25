@@ -27,6 +27,27 @@ export function renderHull(canvas: HTMLCanvasElement, model: HullMesh, yaw: numb
     p[i + 1] = h / 2 - scale * (v * up + z * tilt);
     p[i + 2] = z * up - v * tilt;
   }
+  // The hull is lit from its normals: a key from the upper left of the
+  // picture and a little fill, with its lamps left bright.
+  const { normals, glow } = model;
+  const lit = new Float32Array(vertices.length / 3);
+  for (let i = 0; i < lit.length; i++) {
+    const x = normals[3 * i],
+      y = normals[3 * i + 1],
+      z = normals[3 * i + 2];
+    const v = x * sin + y * cos;
+    let across = x * cos - y * sin,
+      rise = v * up + z * tilt,
+      toward = z * up - v * tilt;
+    // Whichever face of the plate is turned to the viewer is the lit one.
+    if (toward < 0) {
+      across = -across;
+      rise = -rise;
+      toward = -toward;
+    }
+    const key = Math.max(0, -0.42 * across + 0.5 * rise + 0.76 * toward);
+    lit[i] = 0.34 + 0.86 * key + 0.1 * Math.max(0, across) + glow[i];
+  }
   for (let i = 0; i < p.length; i += 9) {
     const ax = p[i],
       ay = p[i + 1],
@@ -53,9 +74,11 @@ export function renderHull(canvas: HTMLCanvasElement, model: HullMesh, yaw: numb
           index = y * w + x;
         if (z < depth[index]) continue;
         depth[index] = z;
-        pixels[4 * index] = color >> 16;
-        pixels[4 * index + 1] = (color >> 8) & 255;
-        pixels[4 * index + 2] = color & 255;
+        const t = i / 3,
+          light = lit[t] + u * (lit[t + 1] - lit[t]) + v * (lit[t + 2] - lit[t]);
+        pixels[4 * index] = Math.min(255, (color >> 16) * light);
+        pixels[4 * index + 1] = Math.min(255, ((color >> 8) & 255) * light);
+        pixels[4 * index + 2] = Math.min(255, (color & 255) * light);
         pixels[4 * index + 3] = 255;
       }
   }

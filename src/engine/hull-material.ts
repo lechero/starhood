@@ -1,61 +1,82 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, ShaderMaterial } from 'three';
 import type { HullMesh } from '../lib/flight/ship-model';
-// The same flight triangles under a studio key, blue fill and rim. Panel
-// seams and machining marks stay fixed in hull coordinates as it turns.
-const metal = `
+// The finish of the class hulls, which carry a normal and a glow at each
+// corner. Lit like Aurora and the canon fleet: a warm grazing key, a cool
+// fill, plate seams that stay fixed on the hull and fade as it draws away,
+// and lamps, glass and drive beds that shine whatever the sun does.
+const smoothVertex = `
  #include <common>
  #include <logdepthbuf_pars_vertex>
- varying vec3 localPosition;
- varying vec3 viewPoint;
- varying vec3 paint;
+ attribute float glow;
+ varying vec3 local,paint,N,eye;
+ varying float emissive;
  void main(){
-   paint=color;
-   localPosition=position;
    vec4 p=modelViewMatrix*vec4(position,1.);
-   viewPoint=p.xyz;
+   local=position; eye=-p.xyz;
+   paint=color; emissive=glow;
+   N=normalMatrix*normal;
    gl_Position=projectionMatrix*p;
    #include <logdepthbuf_vertex>
  }`;
-const finish = `
+const smoothFragment = `
  #include <logdepthbuf_pars_fragment>
- varying vec3 localPosition;
- varying vec3 viewPoint;
- varying vec3 paint;
- float noise2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+ varying vec3 local,paint,N,eye;
+ varying float emissive;
+ float hash(vec2 p){
+   vec3 p3=fract(p.xyx*vec3(.1031,.1030,.0973));
+   p3+=dot(p3,p3.yzx+33.33);
+   return fract((p3.x+p3.y)*p3.z);
+ }
  void main(){
    #include <logdepthbuf_fragment>
-   vec3 N=normalize(cross(dFdx(viewPoint),dFdy(viewPoint)));
-   vec3 A=abs(normalize(cross(dFdx(localPosition),dFdy(localPosition))));
-   vec2 surface=A.z>.62?localPosition.xy:A.y>.62?localPosition.xz:localPosition.yz;
-   vec2 uv=surface/vec2(12.,6.5);
-   uv.x+=floor(uv.y)*.37;
-   float random=noise2(floor(uv));
-   vec2 edge=min(fract(uv),1.-fract(uv))*vec2(12.,6.5);
-   float d=min(edge.x,edge.y);
-   float aa=clamp(fwidth(d),.03,.6);
-   float seam=smoothstep(.04-aa,.11+aa,d);
-   float bevel=1.-smoothstep(.0,.11+aa,abs(d-.21));
-   float rivet=1.-smoothstep(.09,.24,length(edge-vec2(.58)));
-   float matte=noise2(floor(surface*3.));
-   float line=step(.90,random)*step(.18,fract(uv.x))*step(fract(uv.x),.44)*step(.35,fract(uv.y))*step(fract(uv.y),.46);
-   vec3 key=normalize(vec3(.35,.88,.36));
-   vec3 fill=normalize(vec3(-.9,-.35,.2));
-   vec3 reflection=normalize(key+vec3(0.,0.,1.));
-   float gloss=pow(max(0.,dot(N,reflection)),34.);
-   float rim=pow(1.-abs(N.z),3.);
-   vec3 light=vec3(.18,.26,.4)+max(0.,dot(N,key))*vec3(1.34,1.22,1.08)+
-     vec3(.12,.32,.6)*max(0.,dot(N,fill));
-   float panel=.77+.24*random+.07*matte;
-   vec3 base=paint*panel*mix(.28,1.,seam)*(1.-.7*rivet)*(1.-.65*line);
-   vec3 rgb=base*light+vec3(.72,.86,1.)*(gloss*.43+rim*.28+bevel*.09);
-   if(paint.b>.82&&paint.g>.66&&paint.r<.44)rgb+=paint*.7;
-   if(paint.r>.95&&paint.g<.1)rgb+=paint;
+   vec3 v=normalize(eye), n=normalize(N);
+   if(dot(n,v)<0.)n=-n;
+   vec3 key=normalize(vec3(.62,.74,.26)), fill=normalize(vec3(-.72,.24,.68));
+   float sun=max(0.,dot(n,key)), sky=max(0.,dot(n,fill));
+   float edge=pow(1.-abs(dot(n,v)),3.);
+   vec3 ref=reflect(-v,n);
+   float spec=max(0.,dot(ref,key));
+   float blue=max(0.,dot(ref,normalize(vec3(-.35,-.84,-.43))));
+   vec3 light=vec3(.085,.115,.185)+vec3(.95,.86,.74)*sun+vec3(.16,.27,.46)*sky;
+   // Plates run fore and aft in staggered strakes round the girth.
+   vec2 st=vec2(local.x+.21*abs(local.y),abs(local.y)-local.z*.82);
+   vec2 p=st/vec2(9.,4.2);
+   float aa=clamp(length(fwidth(st)),.025,1.5);
+   p.x+=floor(p.y)*.413;
+   float id=hash(floor(p));
+   vec2 d=abs(fract(p)-.5);
+   vec2 e=(.5-d)*vec2(9.,4.2);
+   float seam=min(e.x,e.y);
+   float line=1.-smoothstep(.0,.07+.55*aa,seam);
+   float bevel=1.-smoothstep(0.,.04+.48*aa,abs(seam-.14));
+   float detail=1.-smoothstep(.23,1.45,aa);
+   float panel=1.+detail*((id-.5)*.2-.42*line+.14*bevel);
+   // Fine inset service plates appear only in close views.
+   vec2 tile=st*vec2(.53,1.08);
+   tile.x+=floor(tile.y)*.37;
+   vec2 inset=abs(fract(tile)-.5);
+   float fine=1.-smoothstep(.035,.48,aa);
+   float recess=smoothstep(.43,.49,max(inset.x,inset.y));
+   panel*=1.+fine*((hash(floor(tile))-.5)*.09-.11*recess);
+   // Lamps and glass stay clear of the seams.
+   panel=mix(panel,1.,step(.3,emissive));
+   float metal=smoothstep(.03,.32,paint.r+paint.g);
+   vec3 rgb=paint*light*panel;
+   rgb+=mix(.035,1.,metal)*(vec3(1.,.9,.74)*(.26*pow(spec,12.)+.55*pow(spec,84.))
+     +vec3(.07,.38,.82)*pow(blue,10.)+vec3(.24,.47,.77)*edge*.8);
+   float glass=step(.24,paint.b)*step(paint.r*2.7,paint.b)*step(emissive,.6);
+   rgb+=glass*(vec3(.11,.47,.74)*edge+vec3(.04,.18,.32)*pow(sky,5.));
+   rgb+=paint*emissive;
    gl_FragColor=vec4(rgb,1.);
    #include <colorspace_fragment>
  }`;
-
 export function hullMaterial() {
-  return new ShaderMaterial({ vertexColors: true, side: DoubleSide, vertexShader: metal, fragmentShader: finish });
+  return new ShaderMaterial({
+    vertexColors: true,
+    side: DoubleSide,
+    vertexShader: smoothVertex,
+    fragmentShader: smoothFragment,
+  });
 }
 
 // One draw call for every opaque panel and hardpoint. Geometry objects
@@ -70,5 +91,7 @@ export function hullGeometry(model: HullMesh) {
     for (let j = 0; j < 3; j++) color.toArray(colors, 9 * i + 3 * j);
   });
   geometry.setAttribute('color', new BufferAttribute(colors, 3));
+  geometry.setAttribute('normal', new BufferAttribute(model.normals, 3));
+  geometry.setAttribute('glow', new BufferAttribute(model.glow, 1));
   return geometry;
 }

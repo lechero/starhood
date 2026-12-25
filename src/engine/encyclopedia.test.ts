@@ -2,19 +2,20 @@ import { expect, it } from 'vitest';
 import { livingSol } from '../lib/world/system';
 import { shipSite } from '../lib/flight/ship-belt';
 import { capitals, craft } from './capitals';
-import { encyclopedia, categories, searchEntries } from './encyclopedia';
+import { classEntry, encyclopedia, categories, searchEntries } from './encyclopedia';
 import { facilitiesFor } from './facilities';
 import { inspectionLabel, inspectionViews } from './fleet-inspection';
 import { isArmed } from './fleet-arsenal';
 import { sites } from './outposts/catalog';
 import { workboats } from './mining-shift';
+import { classes, registry } from '../lib/flight/registry';
 
 it('gives each model a unique shareable entry, including every port and outpost', () => {
   const ids = new Set(encyclopedia.map((e) => e.id));
   expect(ids.size).toBe(encyclopedia.length);
   const counts = categories.map((category) => searchEntries('', category).length);
   expect(counts).toEqual([
-    capitals.length + 1,
+    capitals.length + 1 + classes.length,
     craft.length + 1 + Object.keys(workboats).length,
     2,
     livingSol.bodies.filter(shipSite).flatMap((b) => facilitiesFor(b.id)).length,
@@ -22,6 +23,17 @@ it('gives each model a unique shareable entry, including every port and outpost'
     livingSol.bodies.length,
   ]);
   for (const id of ['aurora', 'petrel', 'missile', 'torpedo', 'earth', 'sun']) expect(ids.has(id)).toBe(true);
+});
+
+it('lists every registry class under Ships with its own link', () => {
+  for (const hull of classes) {
+    const entry = encyclopedia.find((e) => e.id === classEntry(hull));
+    expect(entry).toMatchObject({ name: hull, category: 'Ships', source: { vessel: hull } });
+    expect(searchEntries(registry[hull].code + ' ' + registry[hull].operator, 'Ships')).toContain(entry);
+  }
+  expect(classEntry('Bulk freighter')).toBe('class-bulk-freighter');
+  // The Takaran cruiser keeps its own entry beside the Earth Navy class.
+  expect(encyclopedia.find((e) => e.id === 'cruiser')?.name).toBe('Takaran cruiser');
 });
 
 it('matches search terms in any order, including class, aliases, and world', () => {
