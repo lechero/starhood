@@ -64,8 +64,9 @@ export function LineUp(props: { reading: Reading; open: (id: string) => void }) 
       <Show when={hiding()}>
         {(n) => (
           <p class="ec-note">
-            {n() === 1 ? 'One ship of this size is' : n() + ' ships of this size are'} from a later book and stay
-            covered.
+            {n() === 1
+              ? 'One ship of this size is from a later book and stays covered.'
+              : n() + ' ships of this size are from a later book and stay covered.'}
           </p>
         )}
       </Show>
