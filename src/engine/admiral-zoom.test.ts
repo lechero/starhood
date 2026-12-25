@@ -538,3 +538,20 @@ it('offers a close-up only inside the ring and only where it stays clear of the 
     }
   }
 });
+
+it('gives a fight wider than the flight scene a stop among the charts', () => {
+  const wide = admiralZoom(earth, altitude, 0, 86_000);
+  const names = wide.levels.map((l) => l.name);
+  expect(names.slice(names.indexOf('Theater'))).toEqual(expect.arrayContaining(['Stations', 'Battle', 'Local system']));
+  expect(names.indexOf('Battle')).toBeGreaterThan(names.indexOf('Stations'));
+  expect(names.indexOf('Battle')).toBeLessThan(names.indexOf('Local system'));
+  const battle = wide.levels.find((l) => l.name === 'Battle')!;
+  expect(battle.zone).toBe('navigation');
+  expect(battle.range).toBe('86,000 km');
+  // There is one stop for one distance: the ring's own stands in for it.
+  const ring = admiralZoom(earth, altitude, 0, earth.stations * 1.05).levels.map((l) => l.name);
+  expect(ring).toContain('Stations');
+  expect(ring).not.toContain('Battle');
+  // Inside the theater the stop is in the flight scene, as it always was.
+  expect(admiralZoom(earth, altitude, 0, 300).levels.find((l) => l.name === 'Battle')!.zone).toBe('tactical');
+});

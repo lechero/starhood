@@ -14,7 +14,7 @@ import {
 } from 'three';
 import { AU_KM } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
-import { orbitTrack } from './orbit-track';
+import { subtract } from '../lib/flight/propagator';
 import { planet, makeSun } from './ship-worlds';
 import type { AssistSettings } from './ship-assist';
 import type { Course } from '../lib/flight/navigation';
@@ -52,6 +52,7 @@ import {
   crossingPose,
   returnStops,
   type ZoomPose,
+  chartZoom,
   orbitReach,
   orbitZoom,
   type OrbitScale,
@@ -77,7 +78,7 @@ import {
 } from './vessel-framing';
 import { battleFleet, chaseBearing, type BattleLayer } from './vessel-battle-view';
 import type { HullDamage } from './aurora/damage-effects';
-import { battleOverlay, drawRanges, drawSpectator, sceneProjector } from './vessel-battle-overlay';
+import { battleOverlay, clearWindow, drawRanges, drawSpectator, sceneProjector } from './vessel-battle-overlay';
 import type { TrackLayers } from './battle-tracks';
 import { FleetPlot } from './fleet-plot';
 import { AdmiralMap } from './admiral-map';
@@ -102,7 +103,8 @@ import {
   rangeProbe,
   rangeScale,
 } from './admiral-mark';
-import { battlePlacement, drawBattleChart } from './vessel-battle-chart';
+import { battleReach, battleRings, contactBoxes, drawBattleLayer, tellsApart } from './battle-chart';
+import { observed as deckOf } from './fleet-observer';
 import { ramp } from './aurora/flight-physics';
 import { vesselTrack } from './vessel-track';
 import {
@@ -856,7 +858,7 @@ export function shipView(
   // are CSS pixels relative to the centre, just like the tap targets.
   function measureOverlays(
     within: HTMLElement = scope,
-    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-grid-scale, .am-dock, .am-ops, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .am-command, .sb-track, .sb-notes li',
+    selector = '.sd-dynamics,.sd-vectors,.so-frame,.so-legend,.sn-assist, .sn-vector, .sn-legend, .sd-id, .sd-radii, .sd-zoom, .sd-modes, .am-zoom, .am-zoom .ad-presets, .am-zoom .ad-views, .am-zoom .ad-views button:is(:first-of-type,:last-of-type), .am-dock, .am-ops, [data-hud] :is(.vc-sheet,.vc-board,.vc-notices,.sd-console,.ad-orders), .sd-open, .sn-heading, .sn-orbit, .sn-contact, .sd-time, .sd-tactical-key, .sd-rendezvous, .lt-panel, .am-pick, .vb-bar, .vb-event, .vb-command, .vb-current, .vb-readout, .vb-info .orbit-plot, .vb-pursuit, .vb-watch, .vb-recall, .am-grid-scale, .am-command, .sb-track, .sb-notes li',
   ) {
     const box = within.getBoundingClientRect();
     const controls = frame.parentElement!.querySelectorAll(selector);
@@ -973,42 +975,20 @@ export function shipView(
   let trackHits: MapHit[] = [];
   // The orbital chart on screen, while it is clear enough to point at.
   let aimFrame: ReturnType<typeof localFrame> | undefined;
+  // The battle's own point under the pointer, while the chart shows a fight.
+  let chartPlace: ((left: number, top: number) => Vec3 | undefined) | undefined;
   // The next click on that chart aims an order, for screens with one button.
   let aimArmed = false;
-  // Osculating orbits of the capitals in a battle, for the orbital chart.
-  // They change with thrust alone, so a few fixes a second is plenty.
-  type FleetOrbit = { id?: string; points: Vec3[]; friendly: boolean };
-  let fleetOrbits: { battle: BattleLayer['game']; time: number; orbits: FleetOrbit[] } | undefined;
-  function battleOrbits({ game, focus }: BattleLayer) {
-    const field = game.field;
-    if (!field?.primary) return [];
-    if (fleetOrbits?.battle !== game || Math.abs(fleetOrbits.time - game.time) > 0.4) {
-      const orbits: FleetOrbit[] = [];
-      for (const unit of game.units) {
-        // The selected contact already has the brighter live track.
-        if (unit.kind !== 'Ship' || unit === focus) continue;
-        const track = orbitTrack(field, unit, game.origin);
-        if (track) orbits.push({ id: track.id, points: track.points, friendly: unit.friendly });
-      }
-      fleetOrbits = { battle: game, time: game.time, orbits };
-    }
-    return fleetOrbits.orbits;
-  }
-
-  function chartTracks(
-    ctx: CanvasRenderingContext2D,
-    battle: BattleLayer,
-    tag: HTMLButtonElement,
-    layout: ReturnType<typeof battlePlacement>,
-    tracks: TrackLayers,
-  ) {
-    const w = scope.clientWidth,
-      h = scope.clientHeight;
-    const left = Math.round(scope.offsetLeft + w / 2 + layout.tagX);
-    const top = Math.round(scope.offsetTop + h / 2 + layout.tagY);
-    tag.style.transform = 'translate(' + left + 'px,' + top + 'px) translate(-50%, -50%)';
-    if (tag.hidden) tag.hidden = false;
-    trackHits = drawBattleChart(ctx, battle, layout, ship.quaternion, camera.quaternion, tracks);
+  // A fight wider than the flight scene is watched on the orbital chart.
+  let fightKm = 0;
+  // The bridge of a ship that fights for herself, on the live charts.
+  function bridge(s: DeckStatus, { space, flag, origin, intercept }: BattleLayer['game']): DeckStatus {
+    const { status, ship: hers } = intercept!.observer;
+    const at = space.state(flag, origin);
+    const world = space.world(hers.id, space.elapsed);
+    const deck = deckOf(s, hers, subtract(at.position, world.position), subtract(at.velocity, world.velocity)).status;
+    // Her battle keeps the axes it was opened on.
+    return { ...deck, motion: { ...deck.motion, ...status.motion }, heading: status.heading };
   }
   function hitAt(event: MouseEvent) {
     if (!hits.length && !trackHits.length) return;
@@ -1108,6 +1088,7 @@ export function shipView(
               ? 'grab'
               : 'crosshair'
             : '';
+    if (orders?.armed) orders.hover(event, pickedId(event, hitAt(event)?.id), canvas.getBoundingClientRect());
     if (!map?.active || event.pointerType !== 'mouse') return;
     if (event.buttons) return map.edge();
     const edge = (v: number, size: number) => (v < 16 ? v / 16 - 1 : v > size - 16 ? 1 - (size - v) / 16 : 0);
@@ -1115,6 +1096,7 @@ export function shipView(
   }
   function stopEdge() {
     map?.edge();
+    orders?.rest();
     if (!probe) return;
     probe = undefined;
     wake();
@@ -1364,7 +1346,8 @@ export function shipView(
         picked?: string;
         escort?: string;
         battle?: BattleLayer;
-        battleTag?: HTMLButtonElement;
+        // A fight in hand while its screen is closed.
+        raid?: BattleLayer;
         mapInset?: HTMLCanvasElement;
         compactBattle?: boolean;
         tacticalInk: boolean;
@@ -1406,15 +1389,12 @@ export function shipView(
         tracks: flightTracks,
       };
       const trackInk = layers.trackInk ?? { history: layers.tracks, forecast: false, possible: false, heat: false };
-      const anyTracks = trackInk.history || trackInk.forecast || trackInk.possible || trackInk.heat;
-      const tag = tacticalInk && !layers.compactBattle ? layers.battleTag : undefined;
-      if (!tag && layers.battleTag && !layers.battleTag.hidden) layers.battleTag.hidden = true;
       const observer = layers.observer;
       const battle = unified && !observer && layers.battle;
       // The remote hull and its opponent share a metre-scale battle frame
       // at the actual patrol fix. Keep Aurora's flight and berth untouched.
       const remote = battle ? battle.game.intercept?.observer : undefined;
-      if (remote) s = remote.status;
+      if (remote && battle) s = bridge(s, battle.game);
       const spectator = freeView && battle ? battle.spectator : undefined;
       if (observed && observed.root.name !== observer?.ship.name) {
         observed.dispose();
@@ -1435,7 +1415,6 @@ export function shipView(
           }
         }
       }
-      if (tag && !tag.hidden && (!battle || layers.interior || layers.course)) tag.hidden = true;
       if (map && (layers.interior || layers.course)) {
         map.enable(false);
         orders?.bind();
@@ -1530,9 +1509,11 @@ export function shipView(
       }
       const selectedCraft = layers.escort ? escorts.find(({ root }) => root.name === layers.escort) : undefined;
       const escortLength = selectedCraft && lengthM[selectedCraft.fighter ? layers.systems.wing : 'petrel'];
-      const sidePanels = battle && battle.game.staged && !layers.compactBattle;
-      const engagementKm =
-        map && battle
+      const sidePanels = battle && battle.game.fleet && !layers.compactBattle;
+      fightKm = battle && orbitalScale ? battleReach(battle.game, orbitalScale.stations, fightKm > 0) : 0;
+      const engagementKm = fightKm && admiral
+        ? fightKm
+        : map && battle
           ? perspective === 'top' || layers.compactBattle
             ? map.fit(
                 battle,
@@ -1581,6 +1562,8 @@ export function shipView(
         routeSource = mode === 'solar' ? 'solar' : 'navigation';
         routeOrbit = mode === 'navigation' && !following ? input.distance : LOCAL_RING;
       }
+      // Another view was asked for. The fight no longer holds the camera.
+      if (mode !== cameraMode) fitEngagement = false;
       switchCamera(cameraMode);
       if ((openingRoute || fitRequested) && cameraMode === 'navigation' && !layers.surface) {
         if (chartTarget && course) {
@@ -1632,17 +1615,32 @@ export function shipView(
         reportZoomHint();
         restoreChart();
       }
-      const next = handoffMode ?? cameraMode;
+      // A fitted fight changes from the scene to the chart and back by itself.
+      const view =
+        fitEngagement && battle && (cameraMode === 'tactical' || cameraMode === 'navigation')
+          ? fightKm
+            ? 'navigation'
+            : 'tactical'
+          : undefined;
+      const next = handoffMode ?? view ?? cameraMode;
       if (next !== cameraMode) {
-        switchCamera(next, true);
+        const chart = next === 'navigation' && view;
+        switchCamera(next, true, chart ? { distance: chartZoom(orbitalScale, fightKm), following: false } : undefined);
         changeCamera(next);
+        // The switch was the fit's own. It goes on holding the camera.
+        if (view && !handoffMode) fitEngagement = true;
+      }
+      if (view === 'navigation' && next === view && !following) {
+        const distance = chartZoom(orbitalScale, fightKm);
+        if (scaleFits) input.minDistance = Math.min(input.minDistance, scaleFits.chartNear);
+        if (Math.abs(distance - input.requestedDistance) > 1e-4) input.zoomTo(distance);
       }
       if (fitEngagement && battle && next === 'tactical') {
         // Aim the approach along the long screen axis. Opening a drawer
         // changes the clear window but must not spin the tactical map.
-        const portrait = battle.game.staged ? w < h : frame.clientWidth < frame.clientHeight;
+        const portrait = battle.game.fleet ? w < h : frame.clientWidth < frame.clientHeight;
         const bearing = s.heading - (portrait ? Math.PI / 2 : 0);
-        if ((!admiral || (battle.game.staged && perspective === 'top')) && bearing !== formationBearing) {
+        if ((!admiral || (battle.game.fleet && perspective === 'top')) && bearing !== formationBearing) {
           input.turnTo(bearing, 0);
           formationBearing = bearing;
         }
@@ -1869,17 +1867,6 @@ export function shipView(
         }
         scope.style.opacity = '1';
         const ctx = scopeContext(scope, pixelRatio);
-        let layout: ReturnType<typeof battlePlacement> | undefined;
-        if (battle && tag) {
-          const busy = [...map.planets, map.station].map((p) => ({ x: p.x, y: p.y, w: 2 * p.r, h: 2 * p.r }));
-          layout = battlePlacement(
-            map.width,
-            map.height,
-            { ...map.ship, r: map.ship.r + 6 },
-            [...chartOverlays(), ...busy],
-            anyTracks,
-          );
-        }
         ctx.save();
         if (flightTracks && courseInk < 1) {
           ctx.globalAlpha = ink.navigation * inFlight * (1 - courseInk);
@@ -1890,10 +1877,7 @@ export function shipView(
           ? drawCourse(ctx, map, s, orbits, labels, true, {
               tracks: flightTracks,
               route: admiral,
-              overlays: [
-                ...(admiral ? [...chartOverlays(), flagshipBadge(map.ship, map.ship.r)] : []),
-                ...(layout ? [layout] : []),
-              ],
+              overlays: admiral ? [...chartOverlays(), flagshipBadge(map.ship, map.ship.r)] : [],
             })
           : [];
         if (admiral && tacticalInk && !battle && courseInk > 0) {
@@ -1906,7 +1890,6 @@ export function shipView(
           if (pin) hits.unshift(pin);
         }
         renderCourse(s, map, w, h, layers.systems, layers.flights);
-        if (battle && tag && layout) chartTracks(ctx, battle, tag, layout, trackInk);
         const label = (1 / routePose.distance).toFixed(2) + '×';
         if (readout.textContent !== label) readout.textContent = label;
         return (
@@ -2150,7 +2133,11 @@ export function shipView(
         }
         // A right-click projects onto the camera's focal plane. Only the
         // top-down map takes over the usual orbit drag for box selection.
-        orders?.bind(localOrders && (active || engagement?.game.patrolling) ? engagement : undefined);
+        const charted = !localOrders && next === 'navigation' && chartPlace ? battle || undefined : undefined;
+        orders?.bind(
+          localOrders && (active || engagement?.game.patrolling) ? engagement : charted,
+          charted && ((left, top) => chartPlace?.(left, top)),
+        );
         input.onBox = active && engagement?.control ? orders?.drag : undefined;
         map.tick(dt);
       }
@@ -2275,7 +2262,7 @@ export function shipView(
         if (ship.visible) {
           if (!remote && (!battle || battle.game.flag.hp > 0)) models.set(hull, 'flagship');
           if (engagement && combat) {
-            for (const unit of engagement.game.units) {
+            for (const unit of engagement.game.contacts) {
               const model = unit.deck ? escorts.find((e) => e.root.name === unit.name)?.root : combat.model(unit);
               if (model?.visible) models.set(model, 'battle/' + unit.id);
             }
@@ -2463,9 +2450,8 @@ export function shipView(
       scope.style.opacity = String(vectors ? 1 : opacity);
       beacon.style.opacity = String(1 - smooth(Math.min(1, blend * 3)));
       hits = [];
-      aimFrame = undefined;
+      aimFrame = chartPlace = undefined;
       const plot = engagement && framing && combat && blend < (locked ? 0.8 : 0.5);
-      let layout: ReturnType<typeof battlePlacement> | undefined;
       const showFlag =
         admiral &&
         !observer &&
@@ -2556,6 +2542,7 @@ export function shipView(
             framing.overview,
             orders?.enabled ? orders : undefined,
             flagship ? pixels * magnification : undefined,
+            clearWindow(chartOverlays(), scope.clientWidth, scope.clientHeight),
           );
           ctx.restore();
         }
@@ -2570,22 +2557,6 @@ export function shipView(
         if (closeScope) scope.style.opacity = '1';
         const overlays = chartOverlays();
         if (chartFrame && focus && showFlag) overlays.push(flagshipBadge(chartShip, chartFrame.size));
-        if (battle && tag && !detail && !motion.moving) {
-          const anchor = (!locked && chartFrame?.ship) || chartShip;
-          const r = (chartFrame?.size ?? dial.shipSize) * 0.72 + 4;
-          const busy = [...overlays, { x: 0, y: 0, w: 54, h: 54 }];
-          const offset = local?.grid ? local.view.centre : locked && chartFrame ? chartFrame.ship : middle;
-          for (const p of chartFrame?.planets ?? [])
-            if (p.visible)
-              busy.push({
-                x: p.x - offset.x,
-                y: p.y - offset.y,
-                w: 2 * p.size + 16,
-                h: 2 * p.size + 16,
-              });
-          layout = battlePlacement(scope.clientWidth, scope.clientHeight, { ...anchor, r }, busy, anyTracks);
-          overlays.push(layout);
-        }
         ctx.save();
         // On the locked camera, ease markings across their shared range.
         // On other decks keep the original instrument handoff.
@@ -2672,6 +2643,7 @@ export function shipView(
         if (localAlpha > 0 && local && (navigationInk || tacticalInk || local.grid)) {
           if (localAlpha > 0.6 && local.resolved) aimFrame = local;
           hits = local.view.paint(ctx, overlays, (blocked) => {
+            const controls = blocked.slice();
             if (local.grid) {
               ctx.globalAlpha = localAlpha * smooth(gridMix);
               drawBlockGrid(ctx, local, [
@@ -2681,7 +2653,10 @@ export function shipView(
             }
             const ranges = admiral && !local.grid ? rangeInk(ink.tactical, ink.navigation, !!layers.inkChosen) : 0;
             ctx.globalAlpha = localAlpha * ranges;
-            if (ranges > 0) blocked.push(...orbitalRanges(ctx, local, s, blocked));
+            if (ranges > 0) {
+              const keepOff = battle ? [...blocked, ...contactBoxes(local, battle.game)] : blocked;
+              blocked.push(...orbitalRanges(ctx, local, s, keepOff, battle ? battleRings(battle.game) : undefined));
+            }
             // The Admiral reads open space by its ranges: with the tactical
             // ink, and in any close-up, where little else gives the scale.
             const scale = admiral && !battle && !local.grid ? Math.max(ink.tactical, local.closeup > 1 ? ink.navigation : 0) : 0;
@@ -2694,8 +2669,8 @@ export function shipView(
               s,
               {
                 ...ink,
-                orbitTrack: layers.orbitTrack,
-                battleOrbits: battle && tacticalInk && trackInk.forecast ? battleOrbits(battle) : undefined,
+                // In a fight every ship has her course drawn with the rest of it.
+                orbitTrack: battle && tacticalInk ? undefined : layers.orbitTrack,
                 engaged: admiral && !!battle,
                 harbour: local.grid && !local.resolved ? undefined : working,
                 economy: layers.economy,
@@ -2705,6 +2680,36 @@ export function shipView(
               },
               blocked,
             );
+            if (battle && tacticalInk) {
+              const { centre } = local.view;
+              const { x, y } = centre;
+              ctx.globalAlpha = localAlpha * ink.tactical;
+              trackHits = drawBattleLayer(ctx, local, battle, trackInk, blocked, marks, controls).map((p) => ({
+                ...p,
+                x: p.x - x,
+                y: p.y - y,
+              }));
+              chartPlace = (left, top) => {
+                const box = scope.getBoundingClientRect();
+                const at = local.planeAt({
+                  x: left - box.left - box.width / 2 + x,
+                  y: top - box.top - box.height / 2 + y,
+                });
+                return at && battle.game.space.from(local.id, at, battle.game.origin);
+              };
+            }
+            // With either ink, unless the tactical one has been put away by hand.
+            const raid = !battle && !observer && layers.raid;
+            const raidInk = raid ? rangeInk(ink.tactical, ink.navigation, !!layers.inkChosen) : 0;
+            if (raid && raidInk > 0 && localAlpha > 0.6 && tellsApart(local, raid.game)) {
+              const { x, y } = local.view.centre;
+              ctx.globalAlpha = localAlpha * raidInk;
+              trackHits = drawBattleLayer(ctx, local, raid, { ...trackInk, history: false }, blocked, marks, controls).map((p) => ({
+                ...p,
+                x: p.x - x,
+                y: p.y - y,
+              }));
+            }
             if (probe && admiral && tacticalInk && !local.grid && !battle && local.resolved && localAlpha > 0.6) {
               const { centre } = local.view;
               ctx.globalAlpha = localAlpha * ink.tactical;
@@ -2836,10 +2841,6 @@ export function shipView(
         input.boxWhen = localBox.accepts;
         localBox.draw(ctx);
       } else localBox.bind(undefined);
-      if (tag) {
-        if (layout && ctx && battle) chartTracks(ctx, battle, tag, layout, trackInk);
-        else if (!tag.hidden) tag.hidden = true;
-      }
       if (next === 'tactical' || next === 'navigation' || next === 'solar') {
         const radius =
           next === 'navigation' && !following

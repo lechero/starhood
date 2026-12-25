@@ -1,9 +1,11 @@
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
+import type { Instruction } from '~/engine/fleet-orders';
 import { type fighterGroups, priorities, stationDistance, threatClass, type Priority } from '~/engine/fighter-command';
-import { battleLimit, fighterRange, isRound } from '~/engine/vessel-battle';
+import { FIGHTER_RANGE, SORTIE_RANGE } from '~/lib/flight/ranges';
+import { isRound, metresPerSecond } from '~/engine/vessel-battle';
 import { battlePicture, paintScope, degrees, type ScopeHit } from '~/engine/battle-scope';
-import { BattleClock, battleDistance, orders, type createBattleControls } from './VesselBattle';
+import { BattleClock, battleDistance, NextEvent, orders, sources, type createBattleControls } from './VesselBattle';
 import './battle-command.css';
 
 type Controls = ReturnType<typeof createBattleControls>;
@@ -26,12 +28,16 @@ export function FighterOrders(props: { controls: Controls; flight: Flight }) {
   const c = () => props.controls;
   const hud = () => c().hud();
   const [size, setSize] = createSignal<keyof Flight>('solo');
-  const [mission, setMission] = createSignal<Mission>('Attack');
+  const picture = createMemo(() => battlePicture(c().game()!, props.flight.solo[0].id));
+  // Most raids are seen long before a fighter can reach them. Until then she
+  // has the ship to look after.
+  const near = () => picture().tracks.some((t) => !t.friendly && !isRound(t) && t.range < 1000 * SORTIE_RANGE);
+  const [picked, setMission] = createSignal<Mission>();
+  const mission = createMemo<Mission>(() => picked() ?? (near() ? 'Attack' : 'Defend'));
   const [priority, setPriority] = createSignal<Priority>('Any');
   const members = () => props.flight[size()];
   const ids = () => members().map((u) => u.id);
   const attack = () => mission() === 'Attack';
-  const picture = createMemo(() => battlePicture(c().game()!, props.flight.solo[0].id));
   const options = createMemo(() =>
     picture().tracks.filter((t) =>
       attack()
@@ -44,11 +50,15 @@ export function FighterOrders(props: { controls: Controls; flight: Flight }) {
     return options().find((t) => t.id === wanted)?.id ?? options()[0]?.id;
   });
   const marked = () => options().find((t) => t.id === target());
+  const order = createMemo<Instruction | undefined>(() => {
+    const id = marked()?.id;
+    const kind = mission();
+    if (!id) return;
+    return kind === 'Attack' ? { kind, target: id } : { kind, target: id, priority: priority() };
+  });
+  const refusal = createMemo(() => (hud(), order() ? c().refusal(ids(), order()!) : ''));
   function send() {
-    const id = target(),
-      kind = mission();
-    if (!id || !marked()) return;
-    c().assignFlight(ids(), kind === 'Attack' ? { kind, target: id } : { kind, target: id, priority: priority() });
+    if (order()) c().assignFlight(ids(), order());
   }
   return (
     <dialog ref={modal} class="bc bc-flight" aria-label="Fighter orders" onCancel={() => c().dismissFlight()}>
@@ -101,7 +111,7 @@ export function FighterOrders(props: { controls: Controls; flight: Flight }) {
           </div>
           <p>
             {attack()
-              ? 'Pursue one contact and fire within ' + battleDistance(fighterRange) + '.'
+              ? 'Pursue one contact up to ' + battleDistance(1000 * SORTIE_RANGE) + ' away and fire within ' + battleDistance(1000 * FIGHTER_RANGE) + '.'
               : mission() === 'Patrol'
                 ? 'Circle ' + battleDistance(stationDistance.Patrol) + ' beyond the hull and pursue nearby threats.'
                 : 'Stay ' + battleDistance(stationDistance.Defend) + ' off the hull and engage threats within gun range.'}
@@ -134,21 +144,21 @@ export function FighterOrders(props: { controls: Controls; flight: Flight }) {
                   <Glyph name={isRound(t) ? 'rocket' : t.kind === 'Ship' ? 'flag' : 'ship'} size={15} />
                   <strong>{t.name}</strong>
                   <span>
-                    {t.lost ? 'Est. ' : ''}
+                    {t.lost || t.rough ? 'Est. ' : ''}
                     {degrees(t.azimuth)} · {battleDistance(t.range)}
                   </span>
                 </button>
               )}
             </For>
           </div>
-          <Show when={hud().fleet?.warning}>
-            <p role="alert">{hud().fleet!.warning}</p>
+          <Show when={refusal()}>
+            <p role="alert">{refusal()}</p>
           </Show>
         </div>
       </section>
       <footer>
         <button onClick={() => c().assignFlight(ids())}>Select only</button>
-        <button class="bc-primary" disabled={!marked()} onClick={send}>
+        <button class="bc-primary" disabled={!order() || !!refusal()} onClick={send}>
           {mission()} {marked()?.name} · {ids().length}
         </button>
       </footer>
@@ -211,7 +221,7 @@ export function BattleScope(props: {
   const selectedFighters = () => selected().length > 0 && selected().every((u) => u.kind === 'Fighter');
   const available = () => selected().length > 0 && !selected().some((u) => u.returning || u.kind === 'Shuttle');
   const groupName = () => (selected().length === 1 ? selected()[0].name : selected().length + ' selected');
-  const scopeZoom = (factor: number) => setZoom((z) => Math.max(1, Math.min(32, z * factor)));
+  const scopeZoom = (factor: number) => setZoom((z) => Math.max(1, Math.min(4096, z * factor)));
   const changePanel = (name: 'Allies' | 'Threats') => setPanel((v) => (v === name ? undefined : name));
   return (
     <dialog ref={modal} class="bc bc-scope" aria-label="Circular battle view" onCancel={() => props.close()}>
@@ -230,11 +240,7 @@ export function BattleScope(props: {
           </Show>
         </nav>
         <BattleClock controls={c()} />
-        <Show when={hud().closing}>
-          <button class="bc-close-range" onClick={() => c().closeRange()}>
-            {c().advancing() ? 'Hold' : 'Close'} 24×
-          </button>
-        </Show>
+        <NextEvent controls={c()} />
         <button aria-label="Return to battle" onClick={() => props.close()}>
           <Glyph name="close" size={18} />
         </button>
@@ -321,7 +327,7 @@ export function BattleScope(props: {
               <div class="bc-detail">
                 <div>
                   <small>
-                    {t().source} · {t().kind}
+                    {sources[t().source]} · {t().kind}
                     {t().hull !== undefined ? ' · ' + t().hull + '%' : ''}
                   </small>
                   <strong>{t().name}</strong>
@@ -341,7 +347,7 @@ export function BattleScope(props: {
                 </div>
                 <div>
                   <small>Closure</small>
-                  {Math.round(t().closure)} m/s
+                  {metresPerSecond(t().closure)}
                 </div>
               </div>
             )}
@@ -368,7 +374,7 @@ export function BattleScope(props: {
                   <div>
                     <strong>{t().name}</strong>
                     <small>
-                      {t().lost ? 'Estimated' : t().target ? '→ ' + t().target : t().kind} · {battleDistance(t().range)}
+                      {t().lost ? 'Estimated' : t().rough ? 'Bearing only' : t().target ? '→ ' + t().target : t().kind} · {battleDistance(t().range)}
                     </small>
                   </div>
                   <span>{degrees(t().azimuth)}</span>
@@ -391,8 +397,7 @@ export function BattleScope(props: {
         </aside>
       </div>
       <div class="bc-log" role="status">
-        <b>{hud().closing ? 'Approach' : Math.ceil(Math.max(0, battleLimit - hud().elapsed)) + ' s'}</b>
-        <span>{hud().fleet?.warning || hud().message}</span>
+        <span>{hud().fleet?.warning || c().notice() || hud().message}</span>
         <button class="bc-mobile" onClick={() => setPanel(undefined)} hidden={!panel()}>
           Back to plot
         </button>
@@ -418,12 +423,21 @@ export function BattleScope(props: {
             return (
               <Show when={!hud().intercept || item.action !== 'Wing'}>
                 <button
+                  title={blocked()}
+                  aria-pressed={item.action === 'Evade' ? (hud().evading ? 'true' : 'false') : undefined}
                   disabled={!hud().ammo[item.action] || remaining() > 0 || !!blocked()}
                   onClick={() => c().order(item.action)}
                 >
                   <Glyph name={item.icon} size={16} />
                   {item.action === 'Wing' ? 'Squadron' : item.name}
-                  <b>{blocked() ?? (remaining() > 0 ? remaining().toFixed(1) + 's' : hud().ammo[item.action])}</b>
+                  <b>
+                    {item.action === 'Evade'
+                      ? hud().evading
+                        ? 'On'
+                        : 'Off'
+                      : (blocked()?.split(' · ')[0] ??
+                        (remaining() > 0 ? remaining().toFixed(1) + 's' : hud().ammo[item.action]))}
+                  </b>
                 </button>
               </Show>
             );

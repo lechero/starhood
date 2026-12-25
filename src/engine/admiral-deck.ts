@@ -28,14 +28,23 @@ type Slot = {
 };
 type Guidance = [Vec3, number];
 const approachSpeeds = {
-  eagles: { join: 280, gate: 52, land: landSpeed },
-  petrels: { join: 110, gate: 32, land: 8 },
+  eagles: { join: 280, far: 1200, gate: 52, land: landSpeed },
+  petrels: { join: 110, far: 500, gate: 32, land: 8 },
 };
+/** Metres from the ship at which a craft is on her way and not in the pattern. */
+export const pattern = 50_000;
+// The way home from a fight can be thousands of kilometres. She coasts it at
+// what the tank allows and is down to the joining speed at the pattern.
+function homeward(craft: Craft, distance: number, deltaV = Infinity) {
+  const { join, far } = approachSpeeds[craft];
+  if (distance <= pattern) return join;
+  return Math.max(join, Math.min(far, deltaV / 2.6, join + (distance - pattern) / 200));
+}
 // Budget acceleration and braking on all three legs, plus station keeping
 // during the intercept and the slower gate, alignment and descent phases.
 function landingReserve(craft: Craft, distance = 0) {
   const { join, gate, land } = approachSpeeds[craft];
-  return 2 * (join + gate + land) + (45 + distance / join) * 0.48 * gravity;
+  return 2 * (homeward(craft, distance) + gate + land) + (45 + Math.min(distance, pattern) / join) * 0.48 * gravity;
 }
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const fighterHp = 24;
@@ -385,12 +394,13 @@ export class AdmiralDeck {
 
   // She takes the next stage within a fix of the goal, in metres, at any
   // speed that would carry her across it in about half a second.
-  private steer(u: Unit, goal: Vec3, speed: number, next?: DeckCraft['stage'], fix = 0.12): Guidance {
+  private steer(u: Unit, goal: Vec3, speed: number, next?: DeckCraft['stage'], fix = 0.12, step = dt): Guidance {
     const rig = u.deck!;
     const offset = subtract(goal, rig.position);
     const d = Math.hypot(...offset);
     const g = craftDrive[rig.craft].g;
-    const closing = Math.min(speed, Math.sqrt(1.32 * gravity * g * d), d * 1.45);
+    // Over a long step she must not be carried across the goal and back.
+    const closing = Math.min(speed, Math.sqrt(1.32 * gravity * g * d), d * Math.min(1.45, 0.5 / step));
     if (next && d < fix && Math.hypot(...rig.velocity) < fix * 1.84) rig.stage = next;
     return [add(this.game.flag.velocity, offset.map((x) => (x * closing) / Math.max(1e-8, d)) as Vec3), g];
   }
@@ -407,8 +417,9 @@ export class AdmiralDeck {
   }
   // Guidance requests a velocity. VesselBattle integrates that request
   // together with the flagship, every other contact and both gravity kicks.
-  pilot(unit: Unit): Guidance | undefined {
+  pilot(unit: Unit, step = dt): Guidance | undefined {
     const rig = unit.deck!;
+    const distance = Math.hypot(...rig.position);
     const side = rig.side;
     if (rig.mechanical) return [unit.velocity, 0];
     if (rig.stage === 'Lift off') {
@@ -431,7 +442,7 @@ export class AdmiralDeck {
     const speeds = approachSpeeds[rig.craft];
     if (
       !this.returning(unit) &&
-      unit.deltaV <= landingReserve(rig.craft, Math.hypot(...rig.position)) + Math.hypot(...rig.velocity)
+      unit.deltaV <= landingReserve(rig.craft, distance) + Math.hypot(...rig.velocity)
     ) {
       this.recall([unit]);
       this.game.message = unit.name + ' · Returning on reserve';
@@ -456,7 +467,14 @@ export class AdmiralDeck {
       const holding = this.holding(rig);
       // A fighter joins the stack on the move. A Petrel stops in it.
       if (rig.stage === 'Approach')
-        return this.steer(unit, holding, speeds.join, 'Holding', rig.fighter ? 25 : undefined);
+        return this.steer(
+          unit,
+          holding,
+          homeward(rig.craft, distance, unit.deltaV),
+          'Holding',
+          rig.fighter ? 25 : undefined,
+          step,
+        );
       // A fighter waits in the stack for a lift or a spot, so a distant one
       // cannot block her wingman. A Petrel waits for fighters to clear her stand.
       if (rig.fighter ? !this.bound(unit) : this.apron.busy(side < 0 ? 0 : 2)) return this.steer(unit, holding, 65);
@@ -471,7 +489,23 @@ export class AdmiralDeck {
       return;
     }
     if (rig.stage === 'Under orders') rig.stage = 'Form up';
-    return this.steer(unit, rig.station, rig.fighter ? 210 : 90, 'On station');
+    const speed = distance > pattern ? homeward(rig.craft, distance, unit.deltaV) : rig.fighter ? 210 : 90;
+    return this.steer(unit, rig.station, speed, 'On station', undefined, step);
+  }
+  /** She is on her way, and nothing about the deck concerns her yet. */
+  far(unit: Unit) {
+    const rig = unit.deck!;
+    return rig.airborne && Math.hypot(...rig.position) > pattern;
+  }
+  private follow({ unit, rig }: Slot) {
+    rig.position = subtract(unit!.position, this.game.flag.position);
+    rig.velocity = subtract(unit!.velocity, this.game.flag.velocity);
+    rig.load = unit!.load;
+    rig.deltaV = unit!.deltaV;
+  }
+  /** Bring every craft in flight up to date after a step of any length. */
+  track() {
+    for (const slot of this.active) if (!slot.rig.mechanical) this.follow(slot);
   }
   // The carrier constrains only the transfer rail, catapult, lift and tow.
   // Never run the standalone Sortie integrator on an Admiral contact.
@@ -487,15 +521,13 @@ export class AdmiralDeck {
         rig.cleared = this.towing.has(u) && this.power.locks;
       }
       if (rig.mechanical) {
-        if (rig.fighter) rig.tick(game.field!, true);
+        if (rig.fighter) rig.tick(game.space, true);
         u.position = add(game.flag.position, rig.position);
         u.velocity = add(game.flag.velocity, rig.velocity);
         u.load = rig.load;
         if (!rig.fighter && u.age >= rig.delay) rig.stage = 'Lift off';
       } else {
-        rig.position = subtract(u.position, game.flag.position);
-        rig.velocity = subtract(u.velocity, game.flag.velocity);
-        rig.load = u.load;
+        this.follow(slot);
         if (rig.airborne && Math.round(u.age / dt) % 6 === 0) {
           rig.trail.push([...rig.position]);
           if (rig.trail.length > 60) rig.trail.shift();
@@ -613,7 +645,7 @@ export class AdmiralDeck {
       live: {
         members,
         elapsed: this.game.time,
-        field: this.game.field!,
+        field: this.game.space,
         member: (side, second) =>
           (deployed.find((s) => s.rig.side === side && s.rig.second === second) ??
             slots.find((s) => s.rig.side === side && s.rig.second === second))!.rig,

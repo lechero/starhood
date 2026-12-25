@@ -11,7 +11,7 @@ import { aurora, charted, commandable, vesselFor } from './vessel-roster';
 import { fleetProfiles } from './fleet-orders';
 import { yardOffset } from './facilities';
 import type { DeckStatus } from './ship-ports';
-import { LOCAL_LIMIT_KM } from './admiral-zoom';
+import { BATTLE_GRID_KM, LOCAL_LIMIT_KM } from './admiral-zoom';
 import { formationGoals, type GridFormation } from './grid-formation';
 import { gridPoint } from './admiral-local';
 
@@ -45,7 +45,7 @@ export function pickCell(plane: GridPlane, host: string, p: Point): Cell | strin
     y = Math.floor(v[1] / block);
   // The range ring gives scale. Wide and tall screens expose usable blocks beyond it.
   const span = Math.hypot(x + 0.5, y + 0.5) * block;
-  const limit = host === 'battle' ? 2000 : LOCAL_LIMIT_KM;
+  const limit = host === 'battle' ? BATTLE_GRID_KM : LOCAL_LIMIT_KM;
   if (span > limit) return 'Outside the maximum grid radius';
   const reach = Math.min(limit, Math.hypot(span, plane.reach));
   return { host, origin: [...origin], block, reach, x, y, z: 0 };
