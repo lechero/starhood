@@ -22,6 +22,7 @@ export function ShipCard(props: {
   openIntercept: () => void;
   navigate: () => void;
   follow: () => void;
+  move?: () => void;
   close: () => void;
 }) {
   const ship = () => props.contact.ship;
@@ -67,6 +68,11 @@ export function ShipCard(props: {
         </div>
       </dl>
       <div class="am-pick-does" data-intercept={props.intercept ? 'true' : undefined}>
+        <Show when={props.move}>
+          <button class="am-pick-intercept" onClick={() => props.move?.()}>
+            <Glyph name="cube" size={15} /> Move
+          </button>
+        </Show>
         <Show when={props.intercept}>
           {(intercept) => (
             <button class="am-pick-intercept" onClick={() => props.openIntercept()}>

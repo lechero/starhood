@@ -47,6 +47,8 @@ export class OrbitInput {
   private pinchStart = false;
   private wheelTime = -Infinity;
   onBox?: (start: { x: number; y: number }, event: PointerEvent, phase: 'drag' | 'end' | 'cancel') => void;
+  /** Opt-in selection gestures can leave ordinary orbit drags and pinches alone. */
+  boxWhen?: (event: PointerEvent) => boolean;
   private boxStart?: { x: number; y: number };
   /** A top-down map can translate the camera instead of orbiting. */
   onPan?: (dx: number, dy: number) => void;
@@ -194,13 +196,14 @@ export class OrbitInput {
   }
 
   private onDown = (e: PointerEvent) => {
-    if (this.onBox && e.button === 2) return;
+    if (this.onBox && e.button === 2 && !this.boxWhen) return;
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.pointers.size === 1) {
       this.dragging = false;
       this.shiftDrag = !!this.onShiftPan && e.shiftKey;
       this.boxStart =
-        this.onBox && e.pointerType !== 'touch' && e.button === 0 && !e.altKey && !this.shiftDrag
+        this.onBox && e.button === 0 && !e.altKey && !this.shiftDrag &&
+        (this.boxWhen ? this.boxWhen(e) : e.pointerType !== 'touch')
           ? { x: e.clientX, y: e.clientY }
           : undefined;
     }

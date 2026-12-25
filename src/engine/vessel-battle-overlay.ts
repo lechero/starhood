@@ -27,6 +27,7 @@ export interface PlotView {
   tracks: TrackLayers;
   overview: number;
   compact?: boolean;
+  symbols?: boolean;
   flagshipPixels?: number;
   // Clear of the surrounding controls, in the same coordinates as the view.
   // Contacts beyond it are pointed to from its edge.
@@ -741,7 +742,7 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     const pixels = unit === game.flag && view.flagshipPixels ? view.flagshipPixels : size(unit.position, unit.length);
     const active = unit === focus,
       locked = unit.id === game.lock;
-    if (active && pixels > 95 && overview < 0.52) continue;
+    if (!view.symbols && active && pixels > 95 && overview < 0.52) continue;
     const color = locked ? gold : unit.friendly ? cyan : red;
     const id = unit.id;
     const shot = isRound(unit);
@@ -760,7 +761,7 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     ctx.lineWidth = 1.5;
     ctx.shadowColor = '#030812';
     ctx.shadowBlur = 4;
-    if (compact || (!unit.rack && pixels < 24)) {
+    if (view.symbols || compact || (!unit.rack && pixels < 24)) {
       if (state.lost && (!game.staged || locked || active)) {
         // Somewhere inside this ring, if its drive has been lit unseen.
         const spread = Math.max(r + 5, Math.min(0.4 * Math.min(w, h), state.spread * size(state.position, 1)));

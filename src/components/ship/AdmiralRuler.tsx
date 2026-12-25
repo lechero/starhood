@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import {
   admiralPosition,
+  admiralRange,
   admiralTick,
   fitLabels,
   nextSmartFit,
@@ -15,12 +16,14 @@ const views = {
   Ship: { icon: 'ship', zone: 'ship', title: 'Follow the selected ship' },
   Fleet: { icon: 'fleet', zone: 'tactical', title: 'Frame the formation or engagement' },
   Orbit: { icon: 'orbit', zone: 'navigation', title: 'Show the station ring or local system' },
+  Local: { icon: 'cube', zone: 'local', title: 'Center the heaviest body on a 3D grid' },
   Route: { icon: 'route', zone: 'route', title: 'Fit departure and arrival' },
   Sol: { icon: 'stars', zone: 'solar', title: 'See the solar system on a logarithmic scale beyond 1 AU' },
 } as const;
 
 export function AdmiralRuler(props: {
   scale: AdmiralScale;
+  battleRadius?: number;
   vertical?: boolean;
   canRoute: boolean;
   route: boolean;
@@ -34,7 +37,7 @@ export function AdmiralRuler(props: {
   // Touch browsers can drop :active while the native slider is still moving.
   const [touching, setTouching] = createSignal(false);
   const bands = createMemo(() => {
-    const counts = { ship: 0, tactical: 0, navigation: 0, solar: 0 };
+    const counts = { ship: 0, tactical: 0, navigation: 0, local: 0, solar: 0 };
     const levels = scale().levels;
     for (let i = 1; i < levels.length; i++) {
       const left = levels[i - 1],
@@ -55,13 +58,14 @@ export function AdmiralRuler(props: {
     observer.observe(track);
     return () => observer.disconnect();
   });
-  const fits = createMemo(() => scale().fits.filter((fit) => fit.name !== 'Route' || props.canRoute));
+  const stops = createMemo(() => scale().fits.filter((fit) => fit.name !== 'Route' || props.canRoute));
+  const fits = createMemo(() => stops().flatMap((fit) => fit.name === 'Orbit' ? [fit, scale().localFit] : [fit]));
   const labels = createMemo(() => fitLabels(fits(), height()));
   const index = () => scale().position;
   const level = () => scale().current;
   const active = () => smartBand(scale(), props.route);
   const fitted = () => fits().find((fit) => fit.name === active() && Math.abs(fit.position - index()) < 1e-6);
-  const nextView = () => nextSmartFit(fits(), index(), props.route);
+  const nextView = () => nextSmartFit(stops(), index(), props.route);
   const advance = () => 'Smart zoom · ' + (props.vertical ? nextView().name : props.next);
   const name = () => (props.vertical ? active() : level().name);
   const selection = () => {
@@ -69,7 +73,8 @@ export function AdmiralRuler(props: {
     if (fit) return fit.name;
     return !props.route && level() === scale().levels[index()] ? String(index()) : '';
   };
-  const reading = () => name() + ' · ' + level().range;
+  const range = () => props.battleRadius ? admiralRange(props.battleRadius) : level().range;
+  const reading = () => name() + ' · ' + range();
   const percent = (n: number) => (100 * n) / max() + '%';
   return (
     <div class="sd-ruler ad-ruler" data-zone={props.route ? 'route' : level().zone}>
@@ -79,7 +84,7 @@ export function AdmiralRuler(props: {
             {name()}
             {props.vertical && level().zone === 'solar' && !props.route ? ' · log' : ''}
           </b>
-          <em>{level().range}</em>
+          <em>{range()}</em>
           <Glyph name="down" size={13} />
           <select
             aria-label="Zoom level"
@@ -94,8 +99,8 @@ export function AdmiralRuler(props: {
             <option value="" disabled hidden>
               {reading()}
             </option>
-            <Show when={props.vertical}>
-              <optgroup label="Smart zoom">
+            <Show when={props.vertical} fallback={<option value="Local">Local · 3D grid</option>}>
+              <optgroup label="Views">
                 <For each={fits()} keyed={false}>
                   {(fit) => (
                     <option value={fit().name}>
@@ -222,7 +227,7 @@ export function AdmiralRuler(props: {
                 <button
                   title={views[fit().name].title + ' · ' + fit().range}
                   aria-label={'Zoom to ' + fit().name}
-                  aria-pressed={fitted()?.name === fit().name ? 'true' : 'false'}
+                  aria-pressed={(fit().name === 'Local' ? active() : fitted()?.name) === fit().name ? 'true' : 'false'}
                   data-zone={views[fit().name].zone}
                   style={{ top: labels()[i].center + 'px', height: labels()[i].gap + 'px' }}
                   onClick={() => props.frame(fit())}

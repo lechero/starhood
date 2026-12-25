@@ -203,6 +203,7 @@ export type DeckStatus = ReturnType<OrbitalPorts['snapshot']> & {
   berth?: Port;
   passage?: Passage;
   escortFix?: State;
+  escortDeltaV?: number;
   escortHost?: string;
   patrols?: import('./fleet-intercepts').Patrol[];
 };

@@ -1,4 +1,5 @@
 import type { Circle, Leg } from './track';
+import type { Waypoint } from './waypoint';
 import type { Ending, Intercept, Order, Standing, Terms } from './orders';
 import { postures, type Posture } from './signature';
 
@@ -7,6 +8,7 @@ export type Saved = {
   epoch?: number;
   orders: Standing[];
   intercepts: Intercept[];
+  waypoints: Waypoint[];
   stations: [string, Circle][];
   used: [string, number][];
   emits: [string, Posture][];
@@ -88,6 +90,16 @@ function intercept(value: unknown): value is Intercept {
   );
 }
 
+export function validWaypoint(value: unknown): value is Waypoint {
+  const w = record(value);
+  const position = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(finite) && Math.hypot(...v) > 0;
+  return typeof w.hull === 'string' && typeof w.host === 'string' && position(w.from) && position(w.to) &&
+    (w.escortDeltaV === undefined || (w.hull === 'vigil' && finite(w.escortDeltaV) && w.escortDeltaV >= 0)) &&
+    typeof w.arc === 'boolean' && typeof w.returning === 'boolean' &&
+    finite(w.start) && finite(w.end) && finite(w.ramp) && w.ramp > 0 && w.end - w.start + 1e-6 >= 2 * w.ramp &&
+    finite(w.burn) && (w.returning ? w.burn === 0 : w.burn > 0) && finite(w.reserve) && w.reserve > 0;
+}
+
 function standing(value: unknown): value is Standing {
   const item = record(value);
   const deltaV = list(item.deltaV);
@@ -117,6 +129,8 @@ export function parseBook(raw: string | null): Saved | undefined {
     const data = record(raw ? JSON.parse(raw) : undefined);
     const orders = list(data.orders);
     const intercepts = list(data.intercepts ?? []);
+    const waypoints = list(data.waypoints ?? []);
+    if (!waypoints?.every(validWaypoint)) return;
     const stations = list(data.stations);
     const used = list(data.used);
     const past = list(data.past ?? []);
@@ -132,6 +146,7 @@ export function parseBook(raw: string | null): Saved | undefined {
       epoch: finite(data.epoch) ? data.epoch : undefined,
       orders,
       intercepts,
+      waypoints,
       stations: stations as [string, Circle][],
       used: used as [string, number][],
       emits: emits as [string, Posture][],

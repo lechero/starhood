@@ -9,6 +9,9 @@ import { localField } from '~/engine/battle-field';
 import { ADMIRAL_FORMATION, chartCloseup, type SmartFit } from '~/engine/admiral-zoom';
 import { AdmiralDock, type AdmiralBoard, type AdmiralSheet } from './AdmiralDock';
 import { AdmiralRuler } from './AdmiralRuler';
+import { AdmiralLocal } from './AdmiralLocal';
+import { createLocalOrders } from './local-orders';
+import { dispatchLocal, localShip } from '~/engine/local-command';
 import { ShipCard } from './ShipCard';
 import { away, onDeck, podKg, durationOf, type Freight, type TradeRoute } from '~/lib/flight/ship-freight';
 import { haulFix, worldOf, type HaulOrder } from '~/lib/flight/ship-hauls';
@@ -349,6 +352,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   function followFleet(ship: Capital, close = false) {
     setPickedShip(undefined);
     if (sheet() === 'course') setSheet(undefined);
+    if (!close && localGrid() && !gridOrders.detail()) return centerLocal(fleetKey(ship));
     const live =
       props.admiral &&
       encounter.enabled() &&
@@ -406,7 +410,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setPanel(false);
     setVesselTarget(undefined);
     setRendezvous(false);
-    view?.zoomStop(target.position, false);
+    if (target.name === 'Local') {
+      // Local centers on a pin. Keep the voyage snapshot as the flagship
+      // so following another hull cannot rename Aurora in the roster.
+      setFollowingShip(undefined);
+      if (encounter.enabled() && !localGrid()) gridOrders.fit();
+      view?.openLocal(target.position);
+    } else view?.zoomStop(target.position, false);
   }
   function smartZoom() {
     const fit = scale()?.nextFit;
@@ -448,6 +458,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [distantPorts, setDistantPorts] = createSignal(false);
   const [zoomHint, setZoomHint] = createSignal<ZoomHint>();
   const [scale, setScale] = createSignal<ZoomSelection>();
+  const [wideGrid, setWideGrid] = createSignal(true);
+  const localGrid = () => (navigating() && !routeLens() && !surface() ? scale()?.grid : undefined);
+  function centerLocal(key: string) {
+    letGo();
+    view?.centerLocal(key);
+  }
   const selectedStop = () => scale()?.exact;
   const closeup = () => {
     const reading = scale()?.admiral;
@@ -754,6 +770,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     refresh();
   }
   function toggleBattle() {
+    changeBattle(false);
+  }
+  function changeBattle(onGrid: boolean) {
     if (encounter.remote()) return leaveIntercept();
     if (session.ship.state.impact) return;
     setBattlePane(undefined);
@@ -783,6 +802,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       }
       storyDebrief = '';
     } else {
+      if (localGrid()) {
+        letGo();
+        if (onGrid) gridOrders.fit();
+      }
       setDynamics(false);
       if (!props.admiral && !encounter.enabled()) setTacticalInk(true);
       if (props.admiral && preview()) cancel();
@@ -795,11 +818,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         store.write(session, atMs);
       encounter.show(tracked);
       const local = !encounter.patrol() && (props.admiral ? !overhead() : mode() !== 'ship');
-      if (fitOnEntry) {
+      // Entering on Local keeps its current projection and grid controls.
+      if (fitOnEntry && !onGrid) {
         setTacticalInk(true);
         setNavigationInk(false);
         fitFleet();
-      } else if (!tracked && local) view?.frameContact(true);
+      } else if (!onGrid && !tracked && local) view?.frameContact(true);
     }
     canvas.focus({ preventScroll: true });
   }
@@ -1974,10 +1998,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (routeLens()) return 'Fit course';
     if (tactical()) return 'Tactical overview';
     if (surface()) return 'Fit globe';
+    if (gridOrders.detail()) return 'Fit fleet';
+    if (localGrid()) return 'Center heaviest body';
     if (navigating()) return 'Fit station ring';
     return solar() ? 'Fit inner planets' : 'Recenter ship';
   };
   function recenter() {
+    if (gridOrders.detail()) return gridOrders.fit();
     if (panning()) return view?.map?.follow();
     if (localFleet()) return tactical() ? tacticalMode() : encounter.refocus();
     if (routeLens()) return focusRoute('Route');
@@ -2125,6 +2152,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   let updated = false;
   const trim = () => Math.hypot(s().motion.yawTorque, s().motion.pitchTorque) > 0.005;
   const phaseLabel = () => {
+    const local = free() && s().freeFlight?.waypoint;
+    if (local) return local.returning ? 'Returning to yard' : s().state.elapsed >= local.end ? 'Holding position' : 'Local transfer';
     if (free()) return s().state.impact ? 'Impact' : s().burn > 0 ? 'Under thrust' : 'Coasting';
     if (s().motion.jets) return phase() === 'accelerating' ? 'Undocking' : 'Docking';
     // She docks at a berth. Off a ship or a named station she holds station.
@@ -2530,6 +2559,37 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (inline) setFolded(!show);
     setOpen(!inline && show);
   }
+  const gridOrders = createLocalOrders(
+    localGrid, s, encounter, wake,
+    (keys) => {
+      letGo();
+      setFollowingShip(undefined);
+      gridOrders.fit();
+      if (!encounter.enabled()) encounter.command();
+      const game = encounter.game();
+      const units = game?.units.filter((u) => u.friendly && u.hp > 0 && (
+        (keys.includes('aurora') && u === game.flag) || (keys.includes('fleet/vigil') && u.model === 'vigil')
+      )) ?? [];
+      if (units.length) encounter.select(units.map((u) => u.id));
+      if (units.length === 1) gridOrders.center(units[0].id);
+      setOrdersOpen(!!game?.patrolling);
+    },
+    (key) => setPickedShip(shipOf(key)),
+    () => !sheet() && !panel() && !focused() && !battlePane() && !encounter.drawer() && !preview() && !pickedShip(),
+    () => onRun() ? 'Recover cargo shuttles first' : undefined,
+    (keys, cell, layout) => {
+      const error = dispatchLocal(s(), keys, cell, layout, session.ship);
+      if (error) return error;
+      if (keys.includes('aurora') || keys.includes('fleet/vigil')) {
+        if (encounter.patrol() && encounter.standDown()) {
+          setOrdersOpen(false);
+          carrierClock.release(session);
+        }
+        if (keys.includes('aurora') && session.nav.planning) session.nav.discard();
+        refresh();
+      }
+    },
+  );
   function tick(time: number) {
     request = 0;
     if (document.hidden) return;
@@ -2696,11 +2756,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         operations: current === snapshot() ? spaceLayer() : layerFor(current),
         course: chart?.frame,
         battle: engagement,
+        localTools: gridOrders.layer(),
         orbitTrack: currentOrbit(),
         mapInset: showInset() ? mapInset : undefined,
         compactBattle: compactBattle(),
         observer: observer(),
-        picked: picked() && fleetKey(picked()!.ship),
+        picked: gridOrders.key() || (picked() && fleetKey(picked()!.ship)),
         escort: escort(),
         battleTag,
         tacticalInk: tacticalInk(),
@@ -2872,6 +2933,20 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (spaceLayer()) return;
     if (!id.startsWith('fleet/')) letGo();
     if (!id) return;
+    // Keep chart picks available for plotting when a sheet is open.
+    const grid = localGrid();
+    if (grid && id.startsWith('grid/')) return centerLocal(id.slice(5));
+    if (grid && !sheet() && !panel()) {
+      if (!close && gridOrders.key() && localShip(id) && !gridOrders.detail()) {
+        letGo();
+        return gridOrders.choose(id);
+      }
+      if (!close && gridOrders.key() && (id === 'aurora' || id === 'flagship') && !gridOrders.detail() && !observer())
+        return gridOrders.choose('aurora');
+      const key = id.startsWith('host/') ? id.slice(5) : id;
+      if (key !== grid.center.key && (key === 'aurora' || [...grid.bodies, ...grid.stations].some((item) => item.key === key)))
+        return centerLocal(key);
+    }
     // With the books open, a station of her world picked on the chart is the
     // one the board turns to. It plots no course and opens no inspector.
     if (deckBoard() === 'economy' && id.startsWith('station/') && stationOf(id)?.id === s().here) {
@@ -3384,6 +3459,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       }
       if (event.code === 'Escape' && battlePane()) {
         setBattlePane(undefined);
+        return;
+      }
+      if (event.code === 'Escape' && gridOrders.editing()) return gridOrders.editGroup();
+      if (event.code === 'Escape' && gridOrders.boxing()) return gridOrders.box();
+      if (event.code === 'Escape' && (gridOrders.draft() || gridOrders.key())) {
+        if (gridOrders.draft()) gridOrders.clear();
+        else gridOrders.cancel();
         return;
       }
       if (event.code === 'Escape' && encounter.armed()) {
@@ -4132,6 +4214,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const admiralRuler = () => (
     <AdmiralRuler
       scale={scale()!.admiral!}
+      battleRadius={gridOrders.detail() ? gridOrders.range() : undefined}
       vertical={hasDock()}
       canRoute={canFrameRoute()}
       route={routeLens()}
@@ -4200,6 +4283,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       data-submenu={hasDock() ? panel() || undefined : undefined}
       data-observing={!!observer()}
       data-battle={engaged()}
+      data-local-grid={!!localGrid()}
+      data-wide-grid={!!localGrid() && wideGrid()}
+      data-grid-battle={gridOrders.detail()}
       data-intercept-battle={!!encounter.remote()}
       data-compact-battle={compactBattle()}
       data-orders={showOrders()}
@@ -4287,7 +4373,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         />
       </Show>
       <Show when={showOrders() && snapshot()}>
-        <AdmiralOrders controls={encounter} fit={fitFleet} local={localFleet()} standDown={standDown} />
+        <AdmiralOrders
+          controls={encounter}
+          fit={fitFleet}
+          local={localFleet() || gridOrders.detail()}
+          standDown={standDown}
+          expanded={gridOrders.detail() && smallScreen() ? battlePane() === 'orders' : undefined}
+          onExpand={(open) => setBattlePane(open ? 'orders' : undefined)}
+        />
       </Show>
       <Show when={engaged() && snapshot()}>
         <VesselBattlePanel
@@ -4295,7 +4388,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           compact={compactBattle()}
           tools={showBattleTools()}
           toggleTools={() => setBattlePane('view')}
-          fit={fitFleet}
+          fit={() => gridOrders.detail() ? gridOrders.fit() : fitFleet()}
           tracks={tracks()}
           tactical={tactical()}
           admiral={props.admiral}
@@ -4378,7 +4471,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             </div>
           </section>
         </Show>
-        <Show when={topMap()}>
+        <Show when={topMap() || gridOrders.detail()}>
           <Show when={encounter.hud().fleet && !encounter.hud().result}>
             <AdmiralOrders
               controls={encounter}
@@ -4759,6 +4852,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         aria-label={
           spaceLayer()
             ? 'Drag to rotate. Select a marker or use the space operations controls.'
+            : gridOrders.detail()
+            ? 'Local battle grid. Select a friendly unit and a block to move, or select a hostile to lock. Drag to rotate. Shift-drag to select ships.'
+            : localGrid()
+            ? 'Local grid centered on ' + localGrid()!.center.name + '. Drag to rotate. Shift-drag to select ships. Zoom from near orbit to a radius of 2,000,000 km.'
             : props.admiral && !surface()
             ? (panning() ? 'Free camera. Press F to follow ' : 'Following ') +
               followedContact() +
@@ -4830,7 +4927,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             snapshot() &&
             !compactBattle() &&
             !routeLens() &&
-            ((navigating() && navigationInk() && observer()) ||
+            ((navigating() && !localGrid() && navigationInk() && observer()) ||
               (tactical() && formation() && tacticalInk() && !localFleet() && !escort()))
           }
         >
@@ -4843,7 +4940,20 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             />
           </div>
         </Show>
-        <Show when={snapshot() && !compactBattle() && !observer() && navigating() && !routeLens() && (navigationInk() || surface())}>
+        <Show when={localGrid()}>
+          {(grid) => (
+            <AdmiralLocal
+              grid={grid()}
+              orders={gridOrders}
+              wide={wideGrid()}
+              toggleSize={() => { setWideGrid((current) => !current); wake(); }}
+              openBattle={() => changeBattle(true)}
+              center={centerLocal}
+              range={(limit) => view?.localRange(limit)}
+            />
+          )}
+        </Show>
+        <Show when={snapshot() && !compactBattle() && !observer() && navigating() && !localGrid() && !routeLens() && (navigationInk() || surface())}>
           <LocalOrbits
             followShip={props.unified ? followFleet : undefined}
             following={following()}
@@ -4999,7 +5109,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   ? props.admiral
                     ? 'Sol · log scale'
                     : 'Solar radius'
-                  : 'Orbit radius'}
+                  : localGrid() ? 'Local radius' : 'Orbit radius'}
         </small>
         <span ref={(el) => (readout = el)} />
       </div>
@@ -5037,6 +5147,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 }}
                 navigate={() => hearCourse?.(fleetKey(contact().ship))}
                 follow={() => followFleet(contact().ship)}
+                move={localGrid() && localShip(fleetKey(contact().ship)) ? () => {
+                  const key = fleetKey(contact().ship);
+                  letGo();
+                  gridOrders.choose(key);
+                } : undefined}
                 close={letGo}
               />
             )}
@@ -5044,7 +5159,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <Show when={hasDock() && !focused()}>
             <Show
               when={
-                (readyPatrol() || (smallScreen() && !observer())) &&
+                (readyPatrol() || ((smallScreen() || localGrid()) && !observer())) &&
                 !sheet() && !panel() && !showOrders() && !preview() &&
                 !spaceLayer() && !inTransit() && !surface() && !inside() && !departure() && !cinematic() &&
                 !inactiveCanvas() && !s().state.impact
@@ -6547,7 +6662,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 {planning()
                   ? 'Planned course'
                   : free()
-                    ? 'Free flight'
+                    ? s().freeFlight?.waypoint ? 'Local orders' : 'Free flight'
                     : parked()
                       ? 'Earth orbit'
                       : docked()
@@ -6577,7 +6692,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                     ? s().burn.toFixed(2) + ' g · Under thrust'
                     : s().state.impact
                       ? 'Impact · ' + s().state.impact
-                      : 'Coasting'
+                      : phaseLabel()
                   : parked()
                     ? 'Velocity matched'
                     : station()}

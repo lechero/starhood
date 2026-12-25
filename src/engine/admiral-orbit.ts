@@ -4,6 +4,8 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { availableDeltaV, fuelAt, propellant } from '../lib/flight/fuel';
 import { Propagator, type State, type StepCache, subtract } from '../lib/flight/propagator';
 import type { FlightSimulation } from '../lib/flight/simulation';
+import { openFleetBook } from '../lib/vessel/fleet-book';
+import { waypointState, type Waypoint } from '../lib/vessel/waypoint';
 import { BattleField, type Primary } from './battle-field';
 import type { DeckStatus } from './ship-ports';
 import type { Unit, VesselBattle } from './vessel-battle';
@@ -26,6 +28,7 @@ export class AdmiralOrbit extends BattleField {
   private fromSlot?: number | null;
   private ticks = 0;
   private manual: boolean;
+  private escortCourse?: Waypoint;
   impact: string | null = null;
 
   constructor(
@@ -145,12 +148,17 @@ export class AdmiralOrbit extends BattleField {
 
   restoreEscort(unit: Unit, origin: Vec3) {
     const saved = this.ship.escort;
-    if (!saved) return;
-    const state = this.gravity.coast(structuredClone(saved.state), this.frame.elapsed);
+    const book = openFleetBook();
+    book.sight(this.ship.epoch);
+    const leg = !saved && book.waypoint('vigil', this.frame.elapsed);
+    if (!saved && !leg) return;
+    this.escortCourse = leg || undefined;
+    const state = leg ? waypointState(leg, this.frame.elapsed, this.gravity)
+      : this.gravity.coast(structuredClone(saved!.state), this.frame.elapsed);
     this.place(unit, origin, state);
     unit.previous = [...unit.position];
     unit.trail = [[...unit.position]];
-    unit.deltaV = saved.deltaV;
+    unit.deltaV = saved?.deltaV ?? this.escortCourse?.escortDeltaV ?? unit.deltaV;
     if (state.impact) unit.hp = 0;
   }
 
@@ -240,7 +248,15 @@ export class AdmiralOrbit extends BattleField {
     this.hosts.clear();
     const escort = game.units.find((u) => u.model === 'vigil' && u.friendly);
     if (game.deck) game.deck.saveReserves();
-    if (escort) this.ship.escort = { state: this.state(escort, game.origin), deltaV: escort.deltaV };
+    if (escort) {
+      this.ship.escort = { state: this.state(escort, game.origin), deltaV: escort.deltaV };
+      // Looking at the grid must not cancel an order. Hand Vigil over
+      // only once the tactical simulation has actually flown her.
+      if (this.escortCourse) {
+        openFleetBook().takeWaypoint(this.escortCourse);
+        this.escortCourse = undefined;
+      }
+    }
     else if (this.ship.escort && this.ship.escort.state.elapsed < this.frame.elapsed) {
       this.gravity.coast(this.ship.escort.state, this.frame.elapsed);
     }

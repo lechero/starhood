@@ -2,6 +2,8 @@ import * as v from 'valibot';
 import { berths, type DockAssignments } from './ship-docking';
 import { gridSchema, type Grid } from './aurora/grid';
 import { livingSol } from '../world/system';
+import { validWaypoint } from '../vessel/order-save';
+import type { Waypoint } from '../vessel/waypoint';
 import { flightSystem, shipSite, beltSite } from './ship-belt';
 import { account } from './ship-economy';
 import { fleetSchema, type Fleet } from './ship-dispatch';
@@ -121,6 +123,7 @@ const schema = v.pipe(
     cinematic: v.optional(v.boolean()),
     orbit: v.optional(v.boolean()),
     refueled: v.boolean(),
+    parkedFuel: v.optional(v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY))),
     // Forty interceptors or forty-eight Eagles, then the two Petrels.
     deckReserves: v.optional(
       v.pipe(
@@ -137,6 +140,7 @@ const schema = v.pipe(
     flight: v.optional(
       v.object({
         reference: site,
+        waypoint: v.optional(v.custom<Waypoint>((w) => validWaypoint(w) && w.hull === 'aurora' && w.host === 'earth')),
         position: vector,
         velocity: vector,
         fuel: v.pipe(finite, v.minValue(0), v.maxValue(TANK_CAPACITY)),
@@ -269,8 +273,10 @@ export function saveShip(
     paused,
     deckReserves: ship.deckReserves,
     escort: ship.escort,
+    parkedFuel: ship.phase === 'parked' && ship.fuel < TANK_CAPACITY ? ship.fuel : undefined,
     flight: ship.freeFlight && {
       reference: ship.reference.id,
+      waypoint: ship.freeFlight.waypoint,
       position: ship.state.position,
       velocity: ship.state.velocity,
       fuel: ship.fuel,
@@ -324,6 +330,7 @@ export function restoreShip(save: ShipSave, nowMs: number) {
       [0, 0, 0],
       save.flight.startFuel,
     );
+    if (save.flight.waypoint) ship.flyLocal(save.flight.waypoint, fuel);
     catchUpShip(ship, (nowMs - save.atMs) / 1000);
     return ship;
   }
@@ -358,6 +365,7 @@ export function restoreShip(save: ShipSave, nowMs: number) {
     return ship;
   }
   if (!c) {
+    if (save.parkedFuel !== undefined) ship.restoreParkedFuel(save.parkedFuel);
     ship.sync();
     catchUpShip(ship, (nowMs - save.atMs) / 1000);
     return ship;
