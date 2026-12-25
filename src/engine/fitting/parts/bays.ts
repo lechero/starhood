@@ -31,12 +31,12 @@ import {
 // Bays and docks: a rim round an opening, a lit floor, and something inside
 // whose size everyone knows. The floor lies just above the plating, so a bay
 // also looks right on a hull that has no hole cut for it.
-type Room = readonly [length: number, beam: number, height: number];
+export type Room = readonly [length: number, beam: number, height: number];
 // Freight containers, faded by the sun of many ports.
 const paint = [0x6d5a4a, 0x55687a, 0x7c8590, 0x4d5b52, 0x8a7a55];
 
 /** The rim, the floor and the lights. Gives the clear half length and half beam. */
-function hall(pen: Pen, l: number, [long, wide]: Room, top: number): [number, number] {
+export function hall(pen: Pen, l: number, [long, wide]: Room, top: number): [number, number] {
   const x = long / 2,
     y = wide / 2,
     rim = l / 2 - x,

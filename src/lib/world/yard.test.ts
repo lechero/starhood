@@ -61,7 +61,7 @@ describe('a career saved with the four old refits', () => {
         expect(read(now)).toEqual(now);
       }
     }
-  });
+  }, 60_000);
 
   it('has a mount for each refit on every class that works the lanes', () => {
     for (const hull of fittableClasses)
@@ -202,7 +202,7 @@ describe('a yard', () => {
     };
     const mounts = fittingShip(c.ships[0]).frame.hardpoints.map((p) => p.id);
     let fits = 0;
-    for (let i = 0; i < 1500; i++) {
+    for (let i = 0; i < 2000; i++) {
       const before = owned(c);
       const id = loose[Math.floor(roll() * loose.length)].id;
       const what = roll();

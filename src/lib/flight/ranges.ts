@@ -67,6 +67,17 @@ export const partReach = {
   mine: 500,
   disruptor: 60_000,
   disruptorBuoy: 15_000,
+  // The Black Ship. Kinetic point defense stays close, a counter missile goes
+  // out to meet a volley, and light arrives as it is fired.
+  flak: 1500,
+  counterMissile: 12_000,
+  massDriver: 12_000,
+  laserLight: 10_000,
+  laserHeavy: 24_000,
+  particle: 28_000,
+  pulseBeam: 32_000,
+  scrambler: 10_000,
+  scanner: 60_000,
 };
 export type Reach = keyof typeof partReach;
 // How fast a shot crosses it, in km/s. A beam arrives as it is fired.
@@ -80,6 +91,7 @@ export const partSpeed: Partial<Record<Reach, number>> = {
   rail: 360,
   plasma: 240,
   pulse: 180,
+  massDriver: 90,
 };
 
 // ── How a ship flies ────────────────────────────────────────────────────
