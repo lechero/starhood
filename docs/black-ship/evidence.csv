@@ -96,3 +96,291 @@ passenger-shuttle-1,tbs-passenger-shuttle,"We build her 24 m long, 10 m wide and
 passenger-shuttle-2,tbs-passenger-shuttle,The shuttle takes at most 50 passengers.,20,8:25:05,stated,caption,,
 civil-fighter-1,tbs-civil-fighter,"We build her 17 m long, 10 m wide and 3.4 m high.",,,ours,ours,,
 dragonfly-1,tbs-dragonfly,"We build her 14 m long, 11 m wide and 3.6 m high.",,,ours,ours,,
+coil-1,part/coil-gun,Raptors open fire with coil guns at under 2 km.,8,2:17:46,stated,caption,captions,
+coil-2,part/coil-gun,"In a trial, two seconds of fire break the shield of a Drazzan fighter.",6,1:24:56,stated,caption,captions,
+coil-3,part/coil-gun,Two seconds of fire from behind kill a Drazzan fighter.,15,5:53:36,stated,caption,captions,
+pd-1,part/pd-kinetic,"When missiles fly, the turrets of a corvette leave the fighters and turn on the missiles.",8,2:16:11,stated,caption,captions,
+pd-2,part/pd-kinetic,Fifty turrets are too few against hundreds of fighters.,15,6:01:31,stated,caption,captions,
+pd-3,part/pd-kinetic,The turrets of the black destroyer hide in recesses of her hull.,15,6:15:27,stated,caption,captions,
+mass-driver-1,part/mass-driver,"The first black ship fires a mass driver, and a small ship can dodge the rounds.",1,4:47,stated,caption,captions,
+rail-1,part/rail,A Navy cruiser must warm up her rail guns before they fire.,6,1:43:09,stated,caption,captions,
+rail-2,part/rail,"From 2 million km out, the black destroyer needs 2 minutes 40 seconds to reach rail gun range.",15,6:10:35,stated,caption,captions,
+rail-3,part/rail,Four rail gun shots arrive in less than a blink.,15,6:14:41,stated,caption,captions,
+rail-4,part/rail,"The first rail shot breaks the shield of a Drazzan destroyer, and the second goes right through her.",15,6:14:41,stated,caption,captions,
+rail-5,part/rail,"The rail guns stand on top, so Noir Navio pitches 45 degrees down and fires at a point in space.",15,6:12:59,stated,caption,captions,
+rail-6,part/rail,"Noir Navio closes at about 12,500 km/s, or 4% of the speed of light.",,,worked out,ours,,worked out from rail-2
+laser-1,part/laser,The heavy lasers of a corvette are built for ships and are no threat to fighters.,8,2:13:43,stated,caption,captions,
+laser-2,part/laser,The Drazzan prefer lasers.,16,6:37:09,stated,caption,captions,
+plasma-1,part/plasma,Plasma cannons do not reach as far as missiles.,15,6:11:21,stated,caption,captions,
+plasma-2,part/plasma,"Plasma cannons need time to heat up, and the heat gives a hidden ship away.",15,6:11:21,stated,caption,captions,
+pulse-beam-1,part/pulse-beam,The pulse beam runs along the spine of the ship.,15,5:27:53,stated,caption,captions,
+pulse-beam-2,part/pulse-beam,The pulse beam is a blue stream of superheated particles and makes the ship shudder.,15,6:16:15,stated,caption,captions,
+pulse-beam-3,part/pulse-beam,The pulse beam has to charge first and gives a signal when it is nearly full.,15,6:16:15,stated,caption,captions,
+pulse-beam-4,part/pulse-beam,The pulse beam needs a target the size of a cruiser or a station.,15,6:17:07,stated,caption,captions,
+pulse-beam-5,part/pulse-beam,A cruiser escapes the beam by braking hard and climbing.,15,6:17:07,stated,caption,captions,
+pulse-beam-6,part/pulse-beam,"The pulse beam goes through the shield of a second cruiser, which blows up two seconds later.",15,6:17:52,stated,caption,captions,
+pulse-beam-7,part/pulse-beam,"The two cruisers are 50,000 km apart.",15,6:17:52,stated,caption,captions,
+pulse-beam-8,part/pulse-beam,"The pulse beam needs about a second for the 50,000 km between two cruisers.",15,6:17:52,stated,caption,captions,
+pulse-beam-9,part/pulse-beam,"The pulse beam travels at about 50,000 km/s, or 17% of the speed of light.",,,worked out,ours,,worked out from pulse-beam-7 and pulse-beam-8
+particle-1,part/particle-l,No particle turret appears in Book one. We gave some ships one after the class sheets.,,,ours,ours,,
+laser-3,part/laser-m,A light laser for ships is ours. Book one names only heavy ones and those of drones.,,,ours,ours,,
+hawk-1,part/missile,"Without a lock, Hawks can still be sent along a course set beforehand.",8,2:31:13,stated,caption,captions,
+hawk-2,part/missile,A Hawk cannot lock on to a black hull.,8,2:25:49,stated,caption,captions,
+hawk-3,part/missile,A missile can be left floating and be woken later.,15,5:52:47,stated,caption,captions,
+hawk-4,part/missile,"Of 40 Hawks, a corvette with eight turrets destroys 17, and 13 hit.",8,2:17:00,stated,caption,captions,
+hawk-5,part/missile,"Of 26 Hawks, 16 get through to a black battlecruiser, and two of those miss.",9,2:42:26,stated,caption,captions,
+hawk-6,part/missile,"Six volleys of the black destroyer kill only 11 Drazzan fighters, which answer with flares and missiles.",17,6:54:09,stated,caption,captions,
+pod-1,part/missile-pod,"The black destroyer fires 40 missiles in one volley, and 40 more ten seconds later.",15,6:12:11,stated,caption,captions,
+pod-2,part/missile-pod,Each pod holds five missiles.,15,6:10:35,stated,caption,captions,
+pod-3,part/missile-pod,The black destroyer has 400 Hawks in reserve for her pods.,15,6:10:35,stated,caption,captions,the line can also mean 400 for each pod
+pod-4,part/missile-pod,"After the plasma cannons start to heat, missiles need 20 seconds more to come into range.",15,6:11:21,stated,caption,captions,
+pod-5,part/missile-pod,Missiles reach some 1.5 million km farther than rail guns.,,,worked out,ours,,worked out from rail-6 and pod-4
+pod-6,part/missile-pod,A Drazzan destroyer stops 20 of the first 40 missiles and about a dozen of the second 40.,15,6:12:59,stated,caption,captions,
+pod-7,part/missile-pod,About 48 hits do not break the shield of a Drazzan destroyer.,,,worked out,ours,,worked out from pod-1 and pod-6
+torpedo-1,part/torpedo,"The black destroyer carries 100 torpedoes, with two loaded.",15,6:10:35,stated,caption,captions,conflicts with torpedo-2
+torpedo-2,part/torpedo,The class sheet gives the Reckoning class 20 torpedoes.,,,wiki,wiki,,conflicts with torpedo-1
+counter-1,part/counter-tubes,A corvette launches counter missiles from tubes.,8,2:17:00,stated,caption,captions,
+counter-2,part/counter-tubes,A black battlecruiser answers with a dozen counter missiles.,9,2:42:26,stated,caption,captions,
+mine-1,part/mine,A tactical mine is the only weapon of a fighter that hurts a large ship.,8,2:14:32,stated,caption,captions,
+mine-2,part/mine,A mine is thrown from under 500 m.,8,2:20:13,stated,caption,captions,
+mine-3,part/mine,One mine in the plume takes half the engines of a corvette.,8,2:20:59,stated,caption,captions,
+mine-4,part/mine,Mines tear several holes in the hull of a black battlecruiser and weaken her engines.,9,2:39:12,stated,caption,captions,
+mine-5,part/mine,One mine kills 23 of 30 fighters.,16,6:33:12,stated,caption,captions,
+mine-6,part/mine,"The mine goes off by itself or by hand, as the pilot chooses.",15,5:51:10,stated,caption,captions,
+haywire-1,part/haywire,Haywire mines keep a crippled crew from blowing up their own reactor.,8,2:21:51,stated,caption,captions,
+flares-1,part/flares,"In a trial, flares confuse the targeting of a cruiser.",6,1:43:58,stated,caption,captions,
+mortax-1,part/mortax,A Mortax cube burns unprotected electronics within 10 m.,23,10:29:13,stated,caption,captions,
+shield-1,part/shield,"The black destroyer has two layers of shield, as strong as those of a battlecruiser.",15,5:27:53,stated,caption,captions,
+shield-2,part/shield,Ten missile hits take 5% off the first layer.,15,6:15:27,stated,caption,captions,
+shield-3,part/shield,"Even a garbage hauler has the standard navigation field, which is not a real shield.",1,3:12,stated,caption,captions,
+shield-4,part/shield,The shield of a fighter takes only a few shots.,8,2:14:32,stated,caption,captions,
+shield-5,part/hangar-field,A kinetic field keeps the air in a landing bay.,20,8:30:41,stated,caption,captions,
+shield-6,part/hangar-field,"The hangar of the black destroyer has an energy shield, a kinetic shield and a door.",18,7:20:52,stated,caption,captions,
+armor-1,part/armor,The Drazzan trust thick armor more than shields.,15,6:09:43,stated,caption,captions,
+stealth-1,part/black-skin,The outer layer of the black hull is nicknamed Boogeyman armor.,15,5:28:40,stated,caption,captions,
+stealth-2,part/black-skin,Small electromagnetic fields along the hull push scans away.,15,5:29:30,stated,caption,captions,
+stealth-3,part/black-skin,The black destroyer can halve her travel time and stay hidden.,15,5:35:56,stated,caption,captions,
+stealth-4,part/black-skin,Scans bounce even off a hull that is torn open.,9,2:43:15,stated,caption,captions,
+stealth-5,part/black-skin,"A black hull can hardly be scanned, locked on or tracked unless somebody sees it.",12,4:21:02,stated,caption,captions,
+stealth-6,part/black-skin,"Close up, a camera can see the plume of a black ship.",12,4:21:02,stated,caption,captions,
+stealth-7,part/black-skin,Wood Shaft follows a damaged black battlecruiser by the radiation she leaks.,12,4:21:02,stated,caption,captions,
+stealth-8,part/black-skin,"Close up the stealth system stops working, and it hums.",15,5:29:30,stated,caption,captions,
+stealth-9,part/black-skin,Heat builds up steadily in a hidden ship.,16,6:42:02,stated,caption,captions,
+stealth-10,part/black-skin,No ship can hide her jump.,12,3:55:18,stated,caption,captions,
+stealth-11,part/black-skin,Tracing missiles back shows where a black ship is.,8,2:22:39,stated,caption,captions,
+stealth-12,part/raptor-stealth,A fighter with its engine off does not show on radar.,8,2:14:32,stated,caption,captions,
+scan-1,part/active-scan,An active scan costs much energy and shows everyone where you are.,9,2:39:12,stated,caption,captions,
+scan-2,part/active-scan,A ship has to hold almost still for an active scan.,9,2:38:24,stated,caption,captions,
+scan-3,part/ftl-scanner,Wood Shaft scans with a faster-than-light system.,16,6:42:50,stated,caption,captions,
+jammer-1,part/jammer,The first black ship jams Wyatt’s call to his station.,1,2:24,stated,caption,captions,
+jammer-2,part/jammer,Drazzan jammers cut long-range calls and scramble sensors.,14,5:23:53,stated,caption,captions,
+cyber-1,part/cyber-suite,"The black destroyer’s cyber warfare suites beat Drazzan scramblers, better so up close.",15,6:12:11,stated,caption,captions,
+cyber-2,part/cyber-suite,A dozen hacking programs need up to a week for the computers of the black destroyer.,13,5:06:54,stated,caption,captions,
+comms-1,part/qc-comm,"A quantum communicator sends without being noticed, and it is ruinously expensive.",11,3:22:41,stated,caption,captions,
+drive-1,part/reactor,The black destroyer runs on a plasma core with three reactors.,15,5:27:53,stated,caption,captions,
+drive-2,part/drive,At full speed the black destroyer outruns the royal yacht.,15,5:27:53,stated,caption,captions,
+drive-3,part/afterburner,The emergency afterburner of a Raptor gives three times the speed.,6,1:43:58,stated,caption,captions,
+drive-4,part/retro,Drazzan ships turn slowly and have strong brakes at the bow.,15,5:47:07,stated,caption,captions,
+chair-1,part/neural-chair,A VR link lets Wyatt command without the implants of a noble.,15,6:07:10,stated,caption,captions,
+chair-2,part/neural-chair,After the battle Wyatt passes out in the commander’s chair.,15,6:18:41,stated,caption,captions,
+ai-1,part/ship-ai,The black destroyer has no thinking computer.,15,5:35:56,stated,caption,captions,
+ai-2,part/fighter-ai,The computer of a Raptor refuses to fire missiles at a friendly ship.,6,1:34:27,stated,caption,captions,
+bay-1,part/fighter-bay,"The hangar of the black destroyer holds 100 fighters, and 30 are aboard.",15,5:47:56,stated,caption,captions,
+bay-2,part/shuttle-bay,The black destroyer carries two Mantis craft and twelve shuttles.,15,5:29:30,stated,caption,captions,conflicts with bay-3
+bay-3,part/shuttle-bay,The class sheet gives the Reckoning class six to eight shuttles.,,,wiki,wiki,,conflicts with bay-2
+bay-4,part/drop-pod-bay,"The black destroyer carries 16 hot drop pods, 20 orbital pods and several dozen life pods.",15,5:29:30,stated,caption,captions,
+bay-5,part/factory,The engineering bay of the black destroyer has a factory and a plant for ore.,15,5:31:10,stated,caption,captions,
+bay-6,part/mining-drones,"Mining drones let the black destroyer repair herself, which in the Principality only battleships can do.",15,5:31:57,stated,caption,captions,
+bay-7,part/mining-drones,The class sheet gives the Reckoning class 200 mining drones.,,,wiki,wiki,,
+bay-8,part/brig,The black destroyer has a brig.,15,5:31:57,stated,caption,captions,
+implant-1,part/implant,"The Delaxis lines the spine with injectors against pain, slow reactions and nerve poison.",5,50:44,stated,caption,captions,
+implant-2,part/implant,"The Onoro only receives orders, within 100 km of a network access point.",5,51:29,stated,caption,captions,
+implant-3,part/implant,"The Kinor goes in near the aorta and spreads into the bones, which hurts badly.",5,52:20,stated,caption,captions,
+implant-4,part/implant,A commoner has no implant except the one for identity.,4,44:12,stated,caption,captions,
+guns-noir-navio-1,tbs-noir-navio,She has 50 point defense turrets and 8 plasma cannons.,15,5:27:02,stated,caption,captions,
+guns-noir-navio-2,tbs-noir-navio,"She has 4 rail guns, 4 heavy lasers, 2 torpedo launchers, 8 missile pods and a spinal pulse beam.",15,5:27:53,stated,caption,captions,
+guns-noir-navio-3,tbs-noir-navio,"Of her point defense, 22 turrets are lasers and 28 fire shells.",,,wiki,wiki,,
+guns-beak-1,tbs-beak,"2 light rail guns, 1 light laser, 2 missile pods, 2 laser and 6 kinetic point defense turrets.",,,wiki,wiki,,conflicts with guns-beak-2
+guns-beak-2,tbs-beak,The small black ships have four coil gun turrets and no point defense worth the name.,8,2:27:23,stated,caption,captions,conflicts with guns-beak-1
+guns-corvus-1,tbs-corvus,"4 missile pods, 10 laser and 6 kinetic point defense turrets, and 6 mounts that can be changed.",,,wiki,wiki,,
+guns-corvus-2,tbs-corvus,The first black ship fires missiles and mass drivers at the royal yacht.,1,4:47,stated,caption,captions,
+guns-shadow-1,tbs-shadow,"1 heavy and 3 light rail guns, 4 light lasers, 2 plasma cannons, 4 pods, 28 point defense turrets.",,,wiki,wiki,,from a later book
+guns-revenant-1,tbs-revenant,"8 heavy and 6 light rail guns, 6 heavy and 4 light lasers, 8 plasma cannons, 10 pods, 2 torpedo launchers, 68 point defense turrets.",,,wiki,wiki,,from a later book; 28 laser and 40 kinetic turrets
+guns-impaler-1,tbs-impaler,"6 heavy and 4 light rail guns, 3 particle beams, 2 heavy and 8 light lasers, 12 pods, 2 torpedo launchers, 94 point defense turrets.",,,wiki,wiki,,38 laser and 56 kinetic turrets
+guns-impaler-2,tbs-impaler,"She carries 160 fighters, 16 bombers and 12 gunships.",,,wiki,wiki,,
+guns-impaler-3,tbs-impaler,At least 20 point defense turrets still fire from the part that is not damaged.,9,2:42:26,stated,caption,captions,
+guns-mauler-1,tbs-mauler,"10 heavy rail guns, 8 heavy lasers, 6 particle beams, 10 plasma cannons, 12 pods, 3 torpedo launchers, 120 point defense turrets.",,,wiki,wiki,,from a later book; 44 laser and 76 kinetic turrets
+guns-regent-1,tbs-regent,"Positron lance, 2 pulse beams, 8 particle beams, 12 heavy lasers, 16 rail guns, 22 plasma cannons, 26 pods, 4 torpedo launchers, 182 defense turrets.",,,wiki,wiki,,from a later book; 70 laser and 112 kinetic turrets
+guns-exalted-virtue-1,tbs-exalted-virtue,She is armed over her whole hull.,2,11:14,stated,caption,captions,
+guns-exalted-virtue-2,tbs-exalted-virtue,"We give her 2 heavy and 6 light rail guns, 6 heavy lasers, 6 pods, 2 torpedo launchers, 64 point defense turrets.",,,ours,ours,,48 kinetic and 16 laser turrets
+guns-royal-favor-1,tbs-royal-favor,"The yacht has point defense, and it is running when we first see her.",1,1:37,stated,caption,captions,
+guns-royal-favor-2,tbs-royal-favor,We give her 6 point defense turrets and 2 sets of decoys.,,,ours,ours,,
+guns-d22-1,tbs-d22,The D22 shuttle has no weapons.,,,wiki,wiki,,
+guns-navy-battleship-1,tbs-navy-battleship,"We give her 4 giant and 12 heavy rail guns, 10 heavy lasers, 16 plasma cannons, 20 pods, 4 torpedo launchers, 140 defense turrets.",,,ours,ours,,110 kinetic and 30 laser turrets
+guns-navy-cruiser-1,tbs-navy-cruiser,The cruiser of the trial has two rail guns and opens with a dozen missiles.,6,1:43:09,stated,caption,captions,
+guns-navy-cruiser-2,tbs-navy-cruiser,"We add 4 light rail guns, 4 heavy lasers, 4 pods, 1 torpedo launcher and 44 point defense turrets.",,,ours,ours,,
+guns-navy-destroyer-1,tbs-navy-destroyer,"We give her 2 heavy and 4 light rail guns, 4 heavy lasers, 4 plasma cannons, 6 pods, 1 torpedo launcher, 32 defense turrets.",,,ours,ours,,
+guns-light-destroyer-1,tbs-light-destroyer,"We give her 3 light rail guns, 2 heavy lasers, 3 pods and 16 point defense turrets.",,,ours,ours,,
+guns-navy-frigate-1,tbs-navy-frigate,"We give her 1 light rail gun, 2 light lasers, 2 pods and 8 point defense turrets.",,,ours,ours,,
+guns-corvette-patrol-1,tbs-corvette-patrol,"We give her 1 light rail gun, 1 light laser, 1 pod and 8 point defense turrets.",,,ours,ours,,
+guns-corvette-escort-1,tbs-corvette-escort,"We give her 2 light rail guns, 2 light lasers, 2 pods and 16 point defense turrets.",,,ours,ours,,
+guns-corvette-heavy-1,tbs-corvette-heavy,"We give her 1 heavy and 4 light rail guns, 2 light lasers, 4 pods and 12 point defense turrets.",,,ours,ours,,
+guns-patrol-gunship-1,tbs-patrol-gunship,"We give her 4 coil gun turrets, 1 pulse turret, 2 missile boxes and 2 point defense turrets.",,,ours,ours,,
+guns-raptor-1,tbs-raptor,The Raptor has two linked coil guns.,6,1:23:20,stated,caption,captions,
+guns-raptor-2,tbs-raptor,The Raptor carries four Hawks and one mine.,6,1:32:06,stated,caption,captions,
+guns-raptor-2-1,tbs-raptor-2,"We give her 2 coil guns, 6 Hawks and 1 mine.",,,ours,ours,,from a later book
+guns-seagull-1,tbs-seagull,We give her 2 coil guns and 2 Hawks.,,,ours,ours,,
+guns-vulture-1,tbs-vulture,We give her 4 coil guns and 4 Hawks.,,,ours,ours,,
+guns-aquilon-1,tbs-aquilon,"We give her 3 coil guns, 4 missiles and 2 missile boxes in her bomb bays.",,,ours,ours,,
+guns-harrier-1,tbs-harrier,We give her 3 coil gun turrets and 4 boxes of four Hawks.,,,ours,ours,,
+guns-mauler-iv-1,tbs-mauler-iv,"We give her 2 coil gun turrets, 1 small plasma gun, 2 missile boxes and 1 point defense turret.",,,ours,ours,,
+guns-compost-hauler-1,tbs-compost-hauler,The hauler has one small cannon and no other weapon.,1,3:12,stated,caption,captions,
+guns-cayston-corvette-1,tbs-cayston-corvette,"She has a spinal rail gun, heavy laser turrets and plasma cannons.",8,2:13:43,stated,caption,captions,
+guns-cayston-corvette-2,tbs-cayston-corvette,"She has eight point defense turrets, and counter missiles too.",8,2:16:11,stated,caption,captions,
+guns-cayston-corvette-3,tbs-cayston-corvette,"We settle on 3 lasers, 4 plasma cannons and 4 counter missile tubes, which the book does not count.",,,ours,ours,,
+guns-rightful-path-1,tbs-rightful-path,"We give her 6 heavy rail guns, 6 heavy lasers, 8 plasma cannons, 8 pods, 2 torpedo launchers, 60 point defense turrets.",,,ours,ours,,
+guns-drazzan-cruiser-1,tbs-drazzan-cruiser,"We give her 6 heavy lasers, 10 blocks of missile cells and 40 laser point defense turrets.",,,ours,ours,,
+guns-drazzan-destroyer-1,tbs-drazzan-destroyer,"We give her 4 heavy lasers, 6 blocks of missile cells and 24 laser point defense turrets.",,,ours,ours,,
+guns-drazzan-fighter-1,tbs-drazzan-fighter,"We give her 2 pulse guns, 3 missiles and flares.",,,ours,ours,,
+guns-drazzan-gunship-1,tbs-drazzan-gunship,We give her 2 small lasers and 2 missile boxes.,,,ours,ours,,
+guns-drazzan-shuttle-1,tbs-drazzan-shuttle,We give her 2 pulse guns.,,,ours,ours,,
+guns-longstride-1,tbs-longstride,"We give her 1 bow and 12 turret particle beams, 16 heavy lasers, 24 blocks of missile cells, 140 laser point defense turrets.",,,ours,ours,,from a later book
+guns-needle-1,tbs-needle,We give her 2 pulse guns and 4 missiles.,,,ours,ours,,
+guns-ykanti-frigate-1,tbs-ykanti-frigate,"We give her 1 plasma turret, 2 light lasers, 2 blocks of missile cells and 8 laser point defense turrets.",,,ours,ours,,
+guns-ykanti-freighter-1,tbs-ykanti-freighter,We give her 2 laser point defense turrets.,,,ours,ours,,
+guns-pirate-destroyer-1,tbs-pirate-destroyer,"We give her 2 small rail guns, 2 autocannons, 2 light lasers, 3 blocks of missile cells, 8 point defense turrets.",,,ours,ours,,
+guns-pirate-fighter-1,tbs-pirate-fighter,We give her 2 coil guns and 4 missiles.,,,ours,ours,,
+guns-pirate-gunship-1,tbs-pirate-gunship,We give her five turrets of three kinds and 2 missile boxes.,,,ours,ours,,
+guns-pirate-light-freighter-1,tbs-pirate-light-freighter,We give her 4 chain guns and 1 missile box.,,,ours,ours,,
+guns-pirate-heavy-freighter-1,tbs-pirate-heavy-freighter,"We give her 2 small rail guns, 1 light laser, 1 block of missile cells and 10 point defense turrets.",,,ours,ours,,
+guns-tilgor-fighter-1,tbs-tilgor-fighter,We give her 2 pulse guns and 2 missiles.,,,ours,ours,,
+guns-mantis-1,tbs-mantis,We give it 1 coil gun.,,,ours,ours,,
+guns-wood-shaft-1,tbs-wood-shaft,"We give the station 60 point defense turrets, 6 light rail guns, 6 light lasers and 2 heavy rail guns.",,,ours,ours,,
+guns-outpost-kaelen-1,tbs-outpost-kaelen,We give the outpost 6 point defense turrets.,,,ours,ours,,
+guns-gun-platform-1,tbs-gun-platform,We give it 1 heavy rail gun and 2 point defense turrets.,,,ours,ours,,
+guns-defense-satellite-1,tbs-defense-satellite,We give it 1 coil gun turret.,,,ours,ours,,
+drazzan-1,species/drazzan,"They look like plants, with four legs, eight vines for arms and four small arms.",15,5:39:09,stated,caption,captions,
+drazzan-2,species/drazzan,"They stand up to 3 m tall, and each limb ends in a claw.",15,5:39:54,stated,caption,captions,
+drazzan-3,species/drazzan,"The head on top is false, with a dozen eyes and no mouth.",15,5:39:54,stated,caption,captions,
+drazzan-4,species/drazzan,"The real head sits behind the chest, round as a mushroom.",15,5:41:32,stated,caption,captions,
+drazzan-5,species/drazzan,They speak with leaves that glow in many colors.,15,5:39:54,stated,caption,captions,
+drazzan-6,species/drazzan,In translation the mood comes before the sentence.,20,8:49:37,stated,caption,captions,
+drazzan-7,species/drazzan,To them other peoples are food.,15,5:39:54,stated,caption,captions,
+drazzan-8,species/drazzan,They never harm their own kind.,16,6:21:06,stated,caption,captions,
+drazzan-9,species/drazzan,They sell important prisoners back.,16,6:24:16,stated,caption,captions,
+drazzan-10,species/drazzan,They are grown up at 45 and can live for more than 600 years.,,,wiki,wiki,,
+drazzan-11,species/drazzan,A raider has a laser built into the suit.,16,6:36:21,stated,caption,captions,
+drazzan-speed-1,tbs-drazzan-fighter,In a trial a Drazzan fighter is slightly faster than a Raptor.,6,1:25:42,stated,caption,captions,conflicts with drazzan-speed-2
+drazzan-speed-2,tbs-drazzan-fighter,In the real fight a Drazzan fighter is slower and turns worse.,15,5:52:47,stated,caption,captions,conflicts with drazzan-speed-1 and drazzan-speed-3
+drazzan-speed-3,tbs-drazzan-fighter,A Drazzan fighter is faster than a Raptor.,,,wiki,wiki,,conflicts with drazzan-speed-2
+ykanti-1,species/ykanti,"They stand about 1.2 m tall, and a third of that is leg.",25,11:26:17,stated,caption,captions,
+ykanti-2,species/ykanti,They have six toes on each foot.,25,11:26:17,stated,caption,captions,
+ykanti-3,species/ykanti,They have six fingers on each hand and a tail of about 1 m.,25,11:27:07,stated,caption,captions,
+ykanti-4,species/ykanti,They cannot fly. Their small colored wings are for courtship.,25,11:27:07,stated,caption,captions,
+ykanti-5,species/ykanti,They have gray fur and are as strong as a human.,25,11:27:55,stated,caption,captions,
+ykanti-6,species/ykanti,"They have a beak, and six eyes in three pairs.",25,11:28:44,stated,caption,captions,
+ykanti-7,species/ykanti,The feathers of women run from turquoise to pink.,25,11:28:44,stated,caption,captions,
+ykanti-8,species/ykanti,"The Hierarchy builds few ships, each better than a human ship of her class.",,,wiki,wiki,,
+human-1,species/human,An unarmed Royal Marine beat 20 equipped recruits in under half a minute.,12,4:31:44,stated,caption,captions,
+others-1,species/others,"Some parts of Wood Shaft are of Tilgor, Ykanti and Drazzan make.",11,3:49:45,stated,caption,captions,
+others-2,species/others,"The Tilgor Alliance unites humans, Jikonians, Kolgadon, K’Rellians and Maa’kulozea.",,,wiki,wiki,,
+others-3,species/others,The Ur Diviners wear robes and masks and have powers of the mind.,,,wiki,wiki,,from a later book
+clixal-1,species/animals,"A clix’al is a running bird of Volantis, 3 m tall.",5,1:04:59,stated,caption,captions,conflicts with clixal-2
+clixal-2,species/animals,A clix’al is 2.4 to 2.8 m tall.,,,wiki,wiki,,conflicts with clixal-1
+lacoa-1,species/animals,A lacoa is a bug that people eat.,20,8:14:40,stated,caption,captions,
+faswa-1,species/animals,On Volantis the faswa sing when it gets dark.,17,7:06:14,stated,caption,captions,
+coup-1,org/draymor,Duke Draymor storms the Council of Nobles and takes power.,1,8:04,stated,caption,captions,
+coup-2,org/draymor,Duke Draymor calls himself regent.,3,31:13,stated,caption,captions,
+astor-1,org/astor,"Kalon, Winfield and Valto are vassals of House Astor.",,,wiki,wiki,,
+astor-2,org/astor,"Finnegan, Gimor, Lintar and Tempest are allies of House Astor.",,,wiki,wiki,,conflicts with neutral-2
+astor-3,org/astor,"The 1st, 2nd, 4th, 7th and 8th Fleet stay with the Prince.",,,wiki,wiki,,
+astor-4,org/astor,The Prince and his officers say that loyalty is its own reward.,10,3:11:29,stated,caption,captions,
+draymor-1,org/draymor,"Cayston, Cintor and Tigan are vassals of House Draymor.",,,wiki,wiki,,
+draymor-2,org/draymor,"Anderson, Ishtal and Wunder are allies of House Draymor.",,,wiki,wiki,,spoiler: Anderson
+draymor-3,org/draymor,"The 3rd, 6th and 9th Fleet and most of the 10th follow the Duke.",,,wiki,wiki,,
+ishtal-1,org/ishtal,"House Ishtal went over to the Duke, and Lukax Ishtal stayed with the Prince.",12,3:53:43,stated,caption,captions,
+neutral-1,org/neutral,House Ionatti and House Emerald declare that they are neutral.,8,2:06:32,stated,caption,captions,
+neutral-2,org/neutral,House Gimor is neutral on the map of the Prince.,5,1:10:40,stated,caption,captions,conflicts with astor-2
+neutral-3,org/neutral,The 5th Fleet stays at the border of the Erebian Commonwealth.,,,wiki,wiki,,
+cayston-1,org/cayston,The Third Fleet has no battleship.,4,41:45,stated,caption,captions,
+cayston-2,org/cayston,Admiral Cornelius Tigan of the Third Fleet goes over to the Duke.,4,42:37,stated,caption,captions,
+cayston-3,org/cayston,Baron Leno Cayston commands Rightful Path.,10,3:05:49,stated,caption,captions,
+cayston-4,org/cayston,Thomas Cayston commands the station where Wyatt works.,1,7:17,stated,caption,captions,
+rank-1,org/navy,A commoner can rise to warrant officer and no higher.,1,6:27,stated,caption,captions,
+rank-2,org/navy,A commodore may command nothing larger than a destroyer.,23,10:12:31,stated,caption,captions,
+rank-3,org/navy,"Squadrons make a wedge, wedges make a wing, and Redford leads a talon.",18,7:15:04,stated,caption,captions,
+rank-4,org/navy,The Royal Marines are not part of the Navy.,15,6:04:43,stated,caption,captions,
+rank-5,org/navy,"Four squadrons, 20 Raptors in all, attack one corvette.",8,2:16:11,stated,caption,captions,
+rank-6,org/navy,A squadron is five fighters.,,,worked out,ours,,worked out from rank-5
+rank-7,org/navy,Four squadrons that attack together are a wedge.,8,2:25:02,stated,caption,captions,conflicts with rank-8
+rank-8,org/navy,Clara counts five people as one wedge.,21,9:19:18,stated,caption,captions,conflicts with rank-7
+wood-shaft-org-1,place/wood-shaft,"Wood Shaft began as a military station over 1,000 years ago, and pirates took it.",11,3:25:07,stated,caption,captions,
+wood-shaft-org-2,place/wood-shaft,Uriel Hoax is in charge of Wood Shaft.,11,3:29:11,stated,caption,captions,
+wood-shaft-org-3,place/wood-shaft,"The fleet of Wood Shaft is three light destroyers, ten corvettes and over 30 frigates and gunships.",12,4:11:24,stated,caption,captions,
+volantis-1,place/volantis,"Wyatt comes from Volantis, a small colony in the land of House Gimor.",5,1:04:13,stated,caption,captions,
+camrim-1,place/camrim,Camrim is the capital world of House Draymor.,19,8:00:16,stated,caption,captions,
+builder-1,org/black-ships,"Who built the destroyer is not known, because the data aboard was wiped.",18,7:20:01,stated,caption,captions,
+builder-2,org/black-ships,"The destroyer came six months before the raid, along with three frigates.",13,4:49:16,stated,caption,captions,
+collective-1,org/drazzan,On paper the raiders are outlaws who act without the Collective.,21,9:13:45,stated,caption,captions,
+traitor-1,org/astor,Frederick Anderson is the traitor.,23,10:36:26,stated,caption,captions,spoiler: the end of the trial
+banneret-1,org/astor,Wyatt becomes a knight banneret of House Astor.,24,10:52:39,stated,caption,captions,spoiler: the end of the trial
+owner-1,org/black-ships,Noir Navio becomes the ship of Princess Clara.,24,11:03:52,stated,caption,captions,spoiler: how the book ends
+owner-2,org/black-ships,Noir Navio was called Samuel’s Glory before.,25,11:07:04,stated,caption,captions,spoiler: how the book ends
+owner-3,org/black-ships,Wyatt gives Noir Navio her name.,13,5:12:33,stated,caption,captions,spoiler: she changes sides
+name-noir-navio-1,name/noir-navio,The name is spelled Noir Navio.,,,wiki,wiki,,"captions: no navio, nor navio, noav vo"
+name-astor-1,name/astor,The name is spelled Astor.,,,wiki,wiki,,captions: Aster
+name-draymor-1,name/draymor,The name is spelled Draymor.,,,wiki,wiki,,captions: Draymore
+name-cayston-1,name/cayston,The name is spelled Cayston.,,,wiki,wiki,,"captions: Kon, Ken, Cason"
+name-kalon-1,name/kalon,The name is spelled Kalon.,,,wiki,wiki,,"captions: Kalin, kalon"
+name-winfield-1,name/winfield,The name is spelled Winfield.,,,wiki,wiki,,"captions: Windfield, Winfield"
+name-ishtal-1,name/ishtal,The name is spelled Ishtal.,,,wiki,wiki,,captions: ishall
+name-gimor-1,name/gimor,The name is spelled Gimor.,,,wiki,wiki,,"captions: gimore, gmor"
+name-finnegan-1,name/finnegan,The name is spelled Finnegan.,,,wiki,wiki,,"captions: finegan, finigan"
+name-ionatti-1,name/ionatti,The name is spelled Ionatti.,,,wiki,wiki,,captions: iati
+name-tyrom-1,name/tyrom,The name is spelled Tyrom.,,,wiki,wiki,,"captions: terome, trome, Tome, Tyrone"
+name-drazzan-1,name/drazzan,The name is spelled Drazzan.,,,wiki,wiki,,"captions: Drazen, drazan, draon, dren"
+name-ykanti-1,name/ykanti,The name is spelled Ykanti.,,,wiki,wiki,,"captions: Yanti, ianti, aanti, yakan"
+name-tilgor-1,name/tilgor,The name is spelled Tilgor.,,,wiki,wiki,,captions: till Gore
+name-erebian-1,name/erebian,The name is spelled Erebian Commonwealth.,,,wiki,wiki,,"captions: Arian, arbian"
+name-qin-xiu-1,name/qin-xiu,The name is spelled Qin Xiu Commonality.,,,wiki,wiki,,captions: chin Shu
+name-camrim-1,name/camrim,The name is spelled Camrim.,,,wiki,wiki,,"captions: camam, camm"
+name-clixal-1,name/clixal,The name is spelled clix’al.,,,wiki,wiki,,"captions: clicka, clicks all"
+name-faswa-1,name/faswa,The name is spelled faswa.,,,wiki,wiki,,captions: fadas
+name-gint-trax-1,name/gint-trax,We write Gint Trax by ear.,,,ours,ours,,"captions: gint TRX, gint TRS"
+name-uriel-hoax-1,name/uriel-hoax,We write Uriel Hoax by ear.,,,ours,ours,,"captions: Uriel hoax, Uriel Hox, Uriel hulks"
+name-jincho-1,name/jincho,We write Jincho by ear.,,,ours,ours,,"captions: Gino, jincho"
+name-implants-1,name/implants,"We write Delaxis, Onoro and Kinor by ear.",,,ours,ours,,"captions: delais, onoro, kinor, caner, kitar"
+name-prefix-1,name/prefix,The black destroyer gets the prefix APMV.,15,6:03:55,stated,caption,captions,captions: also APV
+name-exalted-virtue-1,name/exalted-virtue,Once the flagship is called Exalted Glory.,13,5:04:30,stated,caption,captions,captions: exalted virtue in every other place
+name-twins-1,name/twins,"Two men are named Cornelius: Duke Draymor, and Admiral Tigan of the Third Fleet.",,,ours,ours,,
+name-twins-2,name/twins,"Mauler is a black battlecruiser, and Mauler IV is a gunship of the Navy.",,,ours,ours,,
+battle-yacht-1,event/royal-favor,Wyatt shoots down three missiles with the gun of his hauler.,1,4:00,stated,caption,captions,
+battle-yacht-2,event/royal-favor,"Wyatt lets a container of garbage fly into the black ship, and it explodes.",1,6:27,stated,caption,captions,
+battle-gint-trax-1,event/gint-trax,21 loyal ships gather round the Prince.,2,11:14,stated,caption,captions,
+battle-gint-trax-2,event/gint-trax,About 24 squadrons of fighters start on the loyal side.,8,2:08:57,stated,caption,captions,
+battle-gint-trax-3,event/gint-trax,The enemy shows 12 ships.,7,2:03:16,stated,caption,captions,
+battle-gint-trax-4,event/gint-trax,At Gint Trax three small black ships are destroyed first.,8,2:27:23,stated,caption,captions,
+battle-gint-trax-5,event/gint-trax,Eight more black ships attack the fleet of the Prince.,8,2:28:56,stated,caption,captions,
+battle-gint-trax-6,event/gint-trax,One of those eight is as large as a cruiser.,8,2:29:42,stated,caption,captions,
+battle-gint-trax-7,event/gint-trax,"Six of those eight are destroyed. The loyal fleet loses three ships, and two are crippled.",8,2:29:42,stated,caption,captions,
+battle-gint-trax-8,event/gint-trax,Eleven black ships fought at Gint Trax.,,,worked out,ours,,worked out from battle-gint-trax-4 and battle-gint-trax-5
+battle-gint-trax-9,event/gint-trax,The loyal fleet loses a third of its ships at Gint Trax.,8,2:32:48,stated,caption,captions,
+battle-ambush-1,event/ambush,13 Raptors lie in wait for the black battlecruiser.,8,2:32:48,stated,caption,captions,
+battle-ambush-2,event/ambush,The Raptors notice the battlecruiser by her heat.,9,2:37:34,stated,caption,captions,
+battle-ambush-3,event/ambush,A Hawk sets off the ammunition of the battlecruiser.,9,2:43:15,stated,caption,captions,
+battle-ambush-4,event/ambush,The crew of the battlecruiser blows her up to keep her from capture.,9,2:44:05,stated,caption,captions,
+battle-raid-1,event/raid,30 Royal Marines board the shuttle for Wood Shaft.,11,3:13:53,stated,caption,captions,
+battle-raid-2,event/raid,Wyatt cuts the engines of the shuttle ten minutes before the station.,12,4:34:54,stated,caption,captions,
+battle-raid-3,event/raid,About 300 people defend the dock with the black destroyer.,12,4:42:58,stated,caption,captions,
+battle-raid-4,event/raid,Wyatt vouches for 57 prisoners.,13,4:48:31,stated,caption,captions,
+battle-thirty-1,event/thirty,Wyatt fights 30 Drazzan fighters alone.,15,5:50:23,stated,caption,captions,
+battle-wood-shaft-1,event/wood-shaft,Two cruisers and three destroyers of the Drazzan come to Wood Shaft.,14,5:23:53,stated,caption,captions,
+battle-wood-shaft-2,event/wood-shaft,"More landings bring the raiders on Wood Shaft to over 3,000.",16,6:37:59,stated,caption,captions,
+battle-wood-shaft-3,event/wood-shaft,"Later close to 5,000 raiders are aboard.",16,6:38:46,stated,caption,captions,
+battle-wood-shaft-4,event/wood-shaft,"Wood Shaft has over 1,000 casualties before the last ships arrive.",16,6:40:23,stated,caption,captions,
+battle-wood-shaft-5,event/wood-shaft,More than 400 Drazzan fighters chase Noir Navio.,17,6:49:14,stated,caption,captions,
+battle-wood-shaft-6,event/wood-shaft,At 10 million km the Drazzan ships are 10 to 15 minutes away.,16,6:45:14,stated,caption,captions,
+battle-wood-shaft-7,event/wood-shaft,"The Drazzan ships close at 11,000 to 17,000 km/s, about as fast as Noir Navio.",,,worked out,ours,,worked out from battle-wood-shaft-6 and rail-6
+battle-wood-shaft-8,event/wood-shaft,Noir Navio draws three Drazzan ships away from the station.,17,7:02:08,stated,caption,captions,
+battle-valac-1,event/valac,"Siran Gimor gives over 6,000 people to the Drazzan to save himself.",22,9:43:05,stated,caption,captions,
+battle-holan-1,event/holan,"The battle that the trial repeats was fought over 1,000 years ago.",6,1:22:34,stated,caption,captions,
