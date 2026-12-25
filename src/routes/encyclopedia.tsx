@@ -535,8 +535,10 @@ export default function Encyclopedia() {
                 onInput={(e) => search(e.currentTarget.value)}
               />
             </label>
+            {/* Without `off` the browser puts back an older choice when a reader returns to the page. */}
             <select
               aria-label="Object type"
+              autocomplete="off"
               value={group() ?? ''}
               onChange={(e) => filter(kindIds.find((id) => id === e.currentTarget.value))}
             >
@@ -545,6 +547,7 @@ export default function Encyclopedia() {
             </select>
             <select
               aria-label="Universe"
+              autocomplete="off"
               value={universe() ?? ''}
               onChange={(e) => navigate({ universe: e.currentTarget.value || undefined }, { scroll: false })}
             >
