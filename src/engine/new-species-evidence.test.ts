@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { readEvidence } from '../../scripts/read-evidence';
+import { readEvidence, type Evidence } from '../../scripts/read-evidence';
 import { isNewSpecies, newSpecies, newSpeciesHulls } from './new-species-fleet';
 
-const lines = readEvidence();
-const byId = new Map(lines.map((l) => [l.id, l]));
 const named = (note: string, word: string) =>
   [...note.matchAll(new RegExp(`${word} ([a-z0-9-]+)(?: and ([a-z0-9-]+))?`, 'g'))].flatMap((m) =>
     m[2] ? [m[1], m[2]] : [m[1]],
   );
 
-describe('the evidence log', () => {
+const index = (lines: Evidence[]) => new Map(lines.map((l) => [l.id, l]));
+
+describe.each(['evidence', 'evidence-book-two'])('the log %s', (name) => {
+  const lines = readEvidence(`docs/new-species/${name}.csv`),
+    byId = index(lines);
+
   it('has one well-formed line for each fact', () => {
     expect(byId.size).toBe(lines.length);
     for (const l of lines) {
@@ -34,8 +37,17 @@ describe('the evidence log', () => {
     }
   });
 
-  it('holds every line that a ship size rests on, and covers every ship', () => {
-    for (const hull of newSpeciesHulls)
-      for (const id of newSpecies[hull].evidence) expect(byId.has(id), `${hull}: ${id}`).toBe(true);
+  it('says on every line which book it is from', () => {
+    const second = name.endsWith('two');
+    for (const l of lines) {
+      expect(l.id.startsWith('b2-'), l.id).toBe(second);
+      expect(l.note.includes('book two'), l.id).toBe(second);
+    }
   });
+});
+
+it('holds every line that a ship size rests on, and covers every ship', () => {
+  const byId = index(readEvidence());
+  for (const hull of newSpeciesHulls)
+    for (const id of newSpecies[hull].evidence) expect(byId.has(id), `${hull}: ${id}`).toBe(true);
 });
