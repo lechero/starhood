@@ -2,8 +2,8 @@
 // Every ring, reading, board and pilot takes its figures from here, so a
 // sensor or a weapon reaches as far on one page as on the next. All of it is
 // Starhood's own: nothing published gives these ships a range or a drive.
-// A battle still keeps its own metres, in `engine/vessel-battle.ts` and
-// `engine/battle-tracks.ts`. `ranges.test.ts` lists what is still outside.
+// Battles take theirs from here too. `ranges.test.ts` finds a range written
+// anywhere else.
 
 // ── What gives a ship away ──────────────────────────────────────────────
 
@@ -35,11 +35,48 @@ export const radarReach = (metres: number) => RADAR_RANGE * Math.sqrt(metres / f
 export const PULSE_RANGE = 3_000_000;
 export const BROADCAST_RANGE = 2 * PULSE_RANGE;
 
+// ── How well a contact is held ──────────────────────────────────────────
+
+// A world hides what is behind it, and so does its air, up to this height in
+// km. Rounds that dip into it burn up. Only Earth's is thick and tall enough
+// to count.
+export const airKm: Record<string, number> = { earth: 100 };
+// Heat gives a direction, to this many radians. Range has to be worked out
+// from how the direction changes, or from a second ship. Radar gives it at
+// once, to this many km.
+export const BEARING_ERROR = 2e-5;
+export const RADAR_ERROR = 1;
+// How well a contact must be placed, in km, before a weapon is worth firing.
+// A slug cannot steer, so it needs the best track of all.
+export const solutionError = { missile: 1500, torpedo: 800, drone: 1500, mac: 5 };
+// Inside this a round's own seeker takes over from the fleet's track.
+export const SEEKER_RANGE = 15_000;
+// How far small craft and rounds show, in km: with the drive cold and lit.
+// A plume of a few tonnes of thrust is a small thing beside a ship's.
+export const craftHeat = {
+  Fighter: { cold: 6000, lit: 90_000 },
+  Shuttle: { cold: 7000, lit: 70_000 },
+  Missile: { cold: 4000, lit: 60_000 },
+  Torpedo: { cold: 5000, lit: 50_000 },
+  Drone: { cold: 4500, lit: 60_000 },
+  // A slug is hot from the rails and has nothing to cool it.
+  Slug: { cold: 2500, lit: 2500 },
+};
+// A search radar on the ground has a dish no ship could carry. It sees what
+// stands at least this many degrees above its horizon.
+export const GROUND_RADAR = 45_000;
+export const GROUND_ELEVATION = 10;
+
 // ── What a ship can hit ─────────────────────────────────────────────────
 
 export const weaponReach = { missile: 450_000, mac: 48_000, torpedo: 190_000, drone: 120_000 };
 export const MISSILE_RANGE = weaponReach.missile;
 export const PD_RANGE = 3500;
+// Guns and lasers of the point defense, and what a fighter shoots with.
+export const GUN_RANGE = 500;
+export const FIGHTER_RANGE = 300;
+// A squadron flies out to meet what comes inside this.
+export const SORTIE_RANGE = 3500;
 // Inside this a ship starts to evade an incoming round.
 export const EVADE_RANGE = 12_000;
 // Thrust in g, speed gained in km/s, life in seconds and propellant in kg.
@@ -97,6 +134,9 @@ export const hullDrives = {
   defender: { g: 0.48, deltaV: 18 },
   intrepid: { g: 0.4, deltaV: 16 },
 } satisfies Record<string, Drive>;
+// Aurora on her main drives in a fight, the least her course board sets. Her
+// Δv is what is in the tank. The figure here is for an exercise.
+export const flagshipDrive: Drive = { g: 1, deltaV: 60 };
 // What a recogniser gives a hostile hull, in g. A heavier hull is slower.
 export const hostileThrust = {
   'jung-battleship': 0.45,

@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { Vec3 } from '../lib/astro/kepler';
 import type { Propagator } from '../lib/flight/propagator';
+import { shadowed, sightRadius } from '../lib/flight/sight';
 import type { DeckStatus } from './ship-ports';
 
 export interface Primary {
@@ -55,6 +56,9 @@ export class BattleField {
     return this.source;
   }
 
+  /** Called once per frame, before the instruments read the bodies. */
+  refresh() {}
+
   get reading() {
     return this.readingAt();
   }
@@ -79,11 +83,8 @@ export class BattleField {
   occluded(from: Vec3, to: Vec3, origin: Vec3) {
     const body = this.primaryFor(from, origin);
     if (!body) return false;
-    const a = from.map((x, i) => body.position[i] + x - origin[i]);
-    const d = to.map((x, i) => x - from[i]);
-    const dot = (v: number[]) => d.reduce((sum, x, i) => sum + x * v[i], 0);
-    const t = Math.max(0, Math.min(1, -dot(a) / Math.max(1, dot(d))));
-    return Math.hypot(...a.map((x, i) => x + t * d[i])) < body.radius;
+    const about = (p: Vec3) => body.position.map((x, i) => x + p[i] - origin[i]) as Vec3;
+    return shadowed(about(from), about(to), 1000 * sightRadius({ id: body.id ?? '', radiusKm: body.radius / 1000 }));
   }
 
   // Differential gravity, not the full surface acceleration. A co-located

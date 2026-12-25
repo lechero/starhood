@@ -1,36 +1,79 @@
-import { priorities } from './fighter-command';
+import { priorities, pursue } from './fighter-command';
 import { AdmiralOrbit } from './admiral-orbit';
+import type { OrbitField } from './orbit-field';
 import { AdmiralDeck } from './admiral-deck';
 import type { DeckCraft } from './aurora/live-sortie';
 import { railState, releaseTime } from './aurora/catapult';
-import type { BattleField } from './battle-field';
-import { BattleTracks, Forecasts } from './battle-tracks';
-import { FleetOrders, escortOffset, profile } from './fleet-orders';
+import { BattleTracks, Forecasts, type GroundWatch } from './battle-tracks';
+import {
+  arms,
+  closest,
+  dodged,
+  flightSeconds,
+  shellOf,
+  slugHit,
+  slugOdds,
+  steer,
+  struck,
+  type RoundKind,
+  type Shell,
+} from './battle-weapons';
+import { finished, Navigator, nextEdge, thrustAt, type Course } from './battle-course';
+import { channelsOf, CloseDefense, leak, spread, type Cover } from './close-defense';
+import { climb, dayOf, siteFix, sitesOn, type GroundSite } from './ground-sites';
+import { Outlook } from './battle-outlook';
+import { command, habits, mindOf, openFire, type Habit, type Mind } from './raid-command';
+import { raidState, type RaidStart } from './raid-start';
+import { FleetOrders, escortOffset, posts, profile } from './fleet-orders';
 import type { Vec3 } from '../lib/astro/kepler';
 import type { Wing } from '../lib/flight/aurora/grid';
 import { subtract } from '../lib/flight/propagator';
+import type { Posture } from '../lib/vessel/signature';
 import { lengthM, launchTubes, slot } from './aurora/airframes';
-import { craftDrive, drive, physicsStep } from './aurora/flight-physics';
-import { lanes, rounds, type Round } from './aurora/ordnance-flight';
+import { craftDrive, drive, gravity, physicsStep } from './aurora/flight-physics';
+import { lanes, rounds } from './aurora/ordnance-flight';
 import { metresPerUnit } from './aurora/profile';
 import { capitals, fighters, modelMetres, wingName, type Capital, type Hull } from './capitals';
 import type { InterceptCommand } from './fleet-intercepts';
 import { deploymentId, type InterceptOutcome } from '../lib/vessel/orders';
+import { FIGHTER_RANGE, PD_RANGE, flagshipDrive, hullDrives, SORTIE_RANGE, type Drive } from '../lib/flight/ranges';
 
-// A short engagement in a common freely falling frame. All positions are
-// metres, velocities m/s, times seconds. The bridge consumes completed ticks.
+// An engagement in orbit. Contacts keep metres, m/s and seconds in a freely
+// falling frame, under the gravity of the whole system, so that a hull and a
+// world's far side are in the same picture. The bridge consumes whole ticks.
 export const battleStep = physicsStep;
-export const battleLimit = 150;
-export const weaponRange = { Missiles: 16000, Torpedoes: 12000 };
-export const fighterRange = 1600;
-export const defenseRange = 1350;
-const rack = () => ({
-  ammo: { Missiles: 12, Torpedoes: 6, Wing: 0, Evade: 4 },
-  ready: { Missiles: 0, Torpedoes: 0, Wing: 0, Evade: 0 },
+// How the clock is cut, in seconds. A fight is coasting for most of its
+// hours, so it moves in long strides while nothing can touch anything else.
+// Rounds in the air are followed closely, and a round inside `tickWithin` of
+// what it was fired at has the full sixty steps a second.
+const settled = new Set(['On station', 'Under orders']);
+export const strides = { coast: 60, rounds: 5, power: 10, contact: 10, close: 1 };
+// A battle platform takes a squadron to wear down, a warship does not.
+const strength = (metres: number) => Math.round(112 * Math.max(1, metres / 2000) ** 0.7);
+export const tickWithin = 500_000;
+// Two hulls this close are in the same view, and fly in it.
+const together = 50_000;
+// Enemies inside this keep a closer watch on each other.
+const watchful = 200_000_000;
+// Evasive burns: a short push across the line of fire, every so often.
+const jinkEvery = 40 / battleStep;
+const jinkFor = 10 / battleStep;
+// A fight is over when the last raider is this far off and still going.
+const away = 120_000_000;
+
+export interface Rack {
+  ammo: Record<Order, number>;
+  ready: Record<Order, number>;
+  /** Whether she has fired yet, and so given herself away. */
+  fired?: boolean;
+}
+const rack = (Missiles = 12, Torpedoes = 6, Slugs = 30, Drones = 4): Rack => ({
+  ammo: { Missiles, Torpedoes, Slugs, Drones, Wing: 0, Evade: 1 },
+  ready: { Missiles: 0, Torpedoes: 0, Slugs: 0, Drones: 0, Wing: 0, Evade: 0 },
 });
-export type BattleModel = 'aurora' | 'petrel' | Hull | Round;
-export type BattleKind = 'Ship' | 'Fighter' | 'Shuttle' | 'Missile' | 'Torpedo';
-export type Order = Round | 'Wing' | 'Evade';
+export type BattleModel = 'aurora' | 'petrel' | Hull | Shell;
+export type BattleKind = 'Ship' | 'Fighter' | 'Shuttle' | RoundKind;
+export type Order = Shell | 'Wing' | 'Evade';
 export interface Unit {
   id: number;
   name: string;
@@ -40,9 +83,23 @@ export interface Unit {
   length: number;
   driveG?: number;
   deployment?: string;
-  rack?: ReturnType<typeof rack>;
+  rack?: Rack;
   defenseReady?: number;
-  evadeUntil?: number;
+  posture?: Posture;
+  /** The burns she has been given, if any. */
+  /** When a round was expected to arrive, as it was fired. */
+  due?: number;
+  /** The way she points, once she has turned from her first heading. */
+  nose?: Vec3;
+  course?: Course;
+  /** She throws off a railgun's aim with short burns. */
+  jink?: boolean;
+  /** Who she fights as when nobody gives her orders. */
+  mind?: Mind;
+  /** Fighters still aboard. */
+  docked?: number;
+  /** Which place in the formation is hers. */
+  post?: number;
   hp: number;
   maxHp: number;
   position: Vec3;
@@ -103,8 +160,11 @@ export interface FlagArmor {
   // where on the hull it landed, in metres from her centre.
   strike(hit: FlagStrike): { hull: number; note: string; point?: Vec3 };
 }
+type Motion = Pick<Unit, 'position' | 'previous' | 'velocity' | 'deltaV' | 'load' | 'age' | 'acceleration'> & {
+  unit: Unit;
+};
 // Who is in a fight besides the flagship and her escort, when somebody other
-// than the exercise says: the capitals she meets in place of the two
+// than the exercise says: the capitals that come in place of the two
 // raiders, ships of her own task force, and picket fighters already on
 // station, two to a flight.
 export interface BattleScenario {
@@ -115,9 +175,60 @@ export interface BattleScenario {
   pickets?: number;
   message?: string;
 }
-export const isRound = (unit: Pick<Unit, 'kind'>) => unit.kind === 'Missile' || unit.kind === 'Torpedo';
+export const isRound = (unit: Pick<Unit, 'kind'>) =>
+  unit.kind === 'Missile' || unit.kind === 'Torpedo' || unit.kind === 'Drone' || unit.kind === 'Slug';
+/** What the plot says happened, newest last. */
+export type EventKind =
+  | 'contact'
+  | 'solution'
+  | 'lost'
+  | 'launch'
+  | 'miss'
+  | 'stopped'
+  | 'hit'
+  | 'order'
+  | 'burn'
+  | 'arrive'
+  | 'pass'
+  | 'leave'
+  | 'end';
+export interface BattleEvent {
+  time: number;
+  kind: EventKind;
+  text: string;
+  friendly?: boolean;
+  unit?: number;
+}
+// Events that stop a clock that is running ahead.
+const stops = new Set<EventKind>(['contact', 'solution', 'lost', 'hit', 'pass', 'leave', 'end', 'arrive']);
+const logLength = 80;
+export interface Quote {
+  /** Seconds to the target, and the chance that one round tells. */
+  seconds: number;
+  chance: number;
+}
+/** Something to come that the captain can wait for. */
+export interface Upcoming {
+  time: number;
+  kind: 'burn' | 'arrive' | 'impact' | 'mask' | 'clear' | 'pass' | 'close';
+  text: string;
+  danger?: boolean;
+}
 // Only living hulls can carry the spectator camera. The flagship is first
 // in the roster. After a loss fall back to it, then to the first survivor.
+/** The way a hull points. Her drive pushes along it, so she turns to burn. */
+export const facing = (u: Pick<Unit, 'nose' | 'friendly'>): Vec3 => u.nose ?? [u.friendly ? 1 : -1, 0, 0];
+// Radians a second a ship comes about at.
+const turnRate = 0.07;
+function comeAbout(u: Unit, thrust: Vec3, seconds: number) {
+  const from = facing(u);
+  const to = along(thrust, 1);
+  const angle = Math.acos(Math.max(-1, Math.min(1, dot(from, to))));
+  const share = Math.min(1, (turnRate * seconds) / Math.max(1e-6, angle));
+  // Two opposite ways have no turn between them, so start it to one side.
+  const side: Vec3 = angle > 3.1 ? [from[1], -from[0], 0.1] : [0, 0, 0];
+  u.nose = along(add(add(scaled(from, 1 - share), scaled(to, share)), scaled(side, 0.2 * (1 - share))), 1);
+}
 export function battleSubject<T extends Pick<Unit, 'kind' | 'id'>>(units: readonly T[], id: number) {
   return units.find((u) => u.id === id && !isRound(u)) ?? units.find((u) => !isRound(u));
 }
@@ -128,25 +239,23 @@ const lengths = {
   ...lengthM,
   Missiles: rounds.Missiles.length,
   Torpedoes: rounds.Torpedoes.length,
+  Slugs: 6,
+  Drones: 24,
 };
+// The Δv a hull keeps for work around a world. One without a figure of her
+// own fights on a frigate's tank.
+export const shipDrive = (model: string): Drive =>
+  model === 'aurora' ? flagshipDrive : ((hullDrives as Record<string, Drive>)[model] ?? hullDrives.vigil);
 const scaled = (v: Vec3, n: number): Vec3 => [v[0] * n, v[1] * n, v[2] * n];
 const fraction = (n: number) => n - Math.floor(n);
+// Whether a ship's battery can still feed her point defense.
+const armed = (ship: Unit) => (ship.battery ?? 1) > 0.55;
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const rangeTo = (a: Unit, b: Unit) => Math.hypot(...subtract(a.position, b.position));
 // The sustained burn each drive is built for. An evasive burn runs hotter.
-export const ratedG = (unit: Unit) =>
-  unit.kind === 'Missile' ? rounds.Missiles.g : unit.kind === 'Torpedo' ? rounds.Torpedoes.g : profile(unit).g;
-
-// Closest point of the relative segment against a moving impact envelope.
-// A fast round can cross a small fighter in less than one simulation tick.
-export function crosses(a: Unit, b: Unit) {
-  const offset = subtract(a.previous, b.previous);
-  const step = subtract(subtract(a.position, b.position), offset);
-  const fraction = Math.min(1, Math.max(0, -dot(offset, step) / Math.max(1e-12, dot(step, step))));
-  const radius = (b.kind === 'Ship' ? 0.32 : 0.55) * b.length + a.length / 2;
-  return Math.hypot(...add(offset, scaled(step, fraction))) <= radius;
-}
+export const ratedG = (unit: Unit) => (isRound(unit) ? arms[shellOf(unit.kind as RoundKind)].g : profile(unit).g);
+const along = (a: Vec3, size: number) => scaled(a, size / Math.max(1e-12, Math.hypot(...a)));
 
 // Every pilot and drive requests a new velocity. Only a finite impulse can
 // change it. Integrate a partial last burn and coast for the rest of the tick.
@@ -161,35 +270,37 @@ export function fly(unit: Unit, desired: Vec3, limitG: number) {
   unit.age += battleStep;
 }
 
-// The exercise's two raiders, and where a raider, a ship of the task force
-// and a picket fighter open: its place and velocity from the flagship's
-// frame, and how long a capital waits before her first round.
+// The exercise's two raiders. A raid flies in company: where each capital
+// keeps from the first, in km.
 const exerciseRaiders = [
   { name: 'Rook', hull: 'wayfarer', hp: 80 },
   { name: 'Talon', hull: 'vigil', hp: 70 },
 ];
-const raiderSlots: [Vec3, Vec3, number][] = [
-  [[5850, 1480, 420], [-76, -34, 0], 7],
-  [[7360, -2370, -520], [-105, 21, 5], 12],
-  [[8900, 260, 880], [-92, -6, -7], 17],
+const raiderSlots: Vec3[] = [
+  [0, 0, 0],
+  [260, -620, 140],
+  [-310, 540, -180],
 ];
-const allySlots: [Vec3, Vec3, number][] = [
-  [[-8900, -2700, 320], [70, 12, 0], 11],
-  [[-9700, 1950, -360], [66, -14, 4], 15],
+const closeSlots: Vec3[] = [
+  [0, 0, 0],
+  [120, -260, 90],
+  [-150, 240, -80],
 ];
+// Where the pickets fly beside her, in metres.
 const picketSlots: Vec3[] = [
   [-5200, 2500, 260],
   [-5450, 2760, 200],
   [-5300, -3100, -180],
   [-5560, -3350, -240],
 ];
-// The exercise issues one salvo of missiles and six torpedoes. Only
-// forward tubes bear on the raiders at the start of this encounter.
+// Only the forward tubes bear on what is ahead.
 const forwardTubes = lanes.Torpedoes.filter((lane) => lane.burn.velocity[0] > 0);
 export class VesselBattle {
   units: Unit[] = [];
   effects: BattleEffect[] = [];
   wrecks: Wreck[] = [];
+  /** What has happened, for the timeline. */
+  log: BattleEvent[] = [];
   // Without one the flagship is a plain hundred points, as in the exercise.
   armor?: FlagArmor;
   // What the flagship's circuits allow at this instant: her launchers, her
@@ -197,12 +308,6 @@ export class VesselBattle {
   readonly readiness = { missiles: true, tubes: true, pointDefense: true, thrust: 1 };
   flag: Unit;
   lost: string[] = [];
-  // The objective clock starts when the fleets reach weapons range.
-  closing = false;
-  private approachStart = 0;
-  get staged() {
-    return !!(this.intercept || this.orbit);
-  }
   readonly origin: Vec3;
   lock = 0;
   readonly deck?: AdmiralDeck;
@@ -211,10 +316,18 @@ export class VesselBattle {
   get patrolling() {
     return this.mustered && !this.fighting && !this.result;
   }
-  private battleOffset: Vec3 = [0, 0, 0];
+  /** Fought from the Admiral's bridge, with a fleet to give orders to. */
+  get fleet() {
+    return !!this.deck || !!this.intercept;
+  }
   started = 0;
   get battleTime() {
     return (this.finished ?? this.time) - this.started;
+  }
+  private ahead?: Outlook;
+  /** What is due, for the chart and the timeline alike. */
+  get outlook() {
+    return (this.ahead ??= new Outlook(this));
   }
   private finished?: number;
   get operating() {
@@ -222,6 +335,9 @@ export class VesselBattle {
   }
   result = '';
   outcome?: InterceptOutcome;
+  /** How the raid comes in, and the throw of the dice behind it. */
+  start: RaidStart = 'Inbound';
+  seed = 1;
   // Read once, as the fight is joined.
   scenario?: BattleScenario;
   // The tag of the scenario this fight was joined with.
@@ -232,82 +348,138 @@ export class VesselBattle {
   escortFlight = 2;
   message = 'Defend Aurora · Disable both raiders';
   readonly laneStart: number[] = [];
-  readonly ammo = { Missiles: 12, Torpedoes: 6, Wing: 2, Evade: 4 };
+  readonly ammo: Record<Order, number> = { Missiles: 12, Torpedoes: 6, Slugs: 40, Drones: 6, Wing: 2, Evade: 1 };
   // Told of every round that leaves a tube, for whoever keeps the magazines.
   onFire?: (round: 'Missiles' | 'Torpedoes') => void;
-  readonly ready = { Missiles: 0, Torpedoes: 0, Wing: 0, Evade: 0 };
+  readonly ready: Record<Order, number> = { Missiles: 0, Torpedoes: 0, Slugs: 0, Drones: 0, Wing: 0, Evade: 0 };
+  /** Rounds of a salvo that wait their turn, so that they arrive together.
+   * `led` ones were fired under an order to attack. */
+  queue: { at: number; by: number; target: number; shell: Shell; led?: boolean; hold?: number }[] = [];
+  readonly defense = new CloseDefense();
+  /** Missiles left at each battery on the ground. */
+  readonly stock: Record<string, number> = {};
+  private sitesAt = -Infinity;
   private sequence = 0;
   private ticks = 0;
   private carry = 0;
+  // Something happened that a clock running ahead should stop for.
+  private alarm = false;
 
-  private serial = { Missiles: 0, Torpedoes: 0 };
+  private serial: Record<Shell, number> = { Missiles: 0, Torpedoes: 0, Slugs: 0, Drones: 0 };
   private nextTube = { Missiles: 0, Torpedoes: 0 };
+  get tick() {
+    return this.ticks;
+  }
   get time() {
     return this.ticks * battleStep;
   }
+  /** The clock on the wall: the last whole stride and the look ahead of it. */
+  get now() {
+    return (this.ticks + this.lead) * battleStep;
+  }
+  // Ticks the picture stands ahead of the last whole stride, and what every
+  // contact was at that stride. Decisions are only ever taken on the stride,
+  // so a fight goes the same way at every clock rate.
+  private lead = 0;
+  private held?: {
+    field: ReturnType<OrbitField['hold']>;
+    units: Motion[];
+    adrift: { body: { position: Vec3; velocity: Vec3 }; position: Vec3; velocity: Vec3 }[];
+  };
 
   readonly orbit?: AdmiralOrbit;
-  readonly commands?: FleetOrders;
+  readonly commands: FleetOrders;
+  readonly nav: Navigator;
   // The sensor picture: heat, track sources and history for every contact.
   readonly tracks = new BattleTracks();
   readonly forecasts: Forecasts;
   constructor(
     readonly wing: Wing = 'eagle',
-    readonly field?: BattleField,
+    readonly space: OrbitField,
     carrier = false,
     public intercept?: InterceptCommand,
   ) {
     const ship = intercept?.observer.ship;
-    this.flag = this.create(ship?.name ?? 'Aurora', ship ?? 'aurora', 'Ship', true, [-6800, -500, 0], [86, 18, 0], 100);
+    this.flag = this.create(ship?.name ?? 'Aurora', ship ?? 'aurora', 'Ship', true, [-6800, -500, 0], [0, 0, 0], 100);
     this.origin = [...this.flag.position];
-    this.forecasts = new Forecasts(field, this.origin);
-    if (field) this.commands = new FleetOrders(this, field);
+    this.flag.posture = 'link';
+    this.nav = new Navigator(space, this.origin, () => this);
+    this.forecasts = new Forecasts(space, this.origin);
+    this.commands = new FleetOrders(this, space);
+    this.tracks.hidden = true;
+    this.tracks.sight = {
+      masked: (a, b) => space.occluded(a, b, this.origin),
+      light: (a, b) => space.light(a, b, this.origin),
+      place: (at) => space.about(at, this.origin),
+    };
     if (intercept) {
-      this.flag.velocity = [210, 0, 0];
       this.flag.deployment = deploymentId(intercept.order);
       this.flag.driveG = intercept.drive.g;
       this.flag.deltaV = intercept.drive.deltaV * 1000;
       this.ammo.Wing = 0;
       this.fighting = true;
       this.reinforce(intercept);
-      // Model the final approach in the interceptor's local orbital frame.
-      // Traffic raiders have no catalogued hull, so use a frigate for them.
-      const { order, target } = intercept;
-      const standOff = 5600 + (target?.span ?? modelMetres.vigil) / 2;
-      const enemy = this.create(
-        order.name,
-        target ?? 'vigil',
-        'Ship',
-        false,
-        [standOff, 950, 240],
-        (target?.span ?? 0) > 8000 ? [0, 0, 0] : [-64, -18, 0],
-        target ? 112 : 80,
-      );
+      // The contact is where the watch has her: on her own orbit, and not
+      // moved up for the fight. Traffic raiders have no catalogued hull, so
+      // use a frigate for them.
+      const { order, target, fix } = intercept;
+      const enemy = this.create(order.name, target ?? 'vigil', 'Ship', false, [0, 0, 0], [0, 0, 0], target ? strength(target.span) : 80);
+      const world = space.world(order.world, space.elapsed);
+      space.place(enemy, this.origin, {
+        position: add(world.position, fix.offset),
+        velocity: add(world.velocity, fix.velocity),
+      });
+      this.arm(enemy, target?.faction === 'Jung' ? 'jung' : 'pirate');
+      enemy.docked = 2;
+      this.settleIn(enemy);
+      // A patrol has shadowed her for hours before it is told to attack.
+      this.tracks.acquire(enemy, ratedG);
       this.lock = enemy.id;
-      enemy.nextFire = 6;
-      this.fighter(false, 1, [2400, 3400, -300], [-165, -35, 18]);
-      this.fighter(false, 2, [3300, -3200, 350], [-170, 45, -15]);
-      this.formApproach();
-    } else if (carrier && field) {
-      if (field instanceof AdmiralOrbit) {
-        this.orbit = field;
-        this.flag.deltaV = field.deltaV;
+      this.message = 'Intercept ' + enemy.name;
+    } else if (carrier) {
+      if (space instanceof AdmiralOrbit) {
+        this.orbit = space;
+        this.flag.deltaV = space.deltaV;
       }
-      this.flag.velocity = [0, 0, 0];
       this.deck = new AdmiralDeck(this);
       // On a carrier deck the Wing count is squadrons ready to launch.
       this.ammo.Wing = this.deck.readySquadrons;
-    } else this.engage();
-    if (this.staged) this.tracks.masked = (a, b) => !!this.field?.occluded(a, b, this.origin);
-    this.tracks.observe(this.units, 0, ratedG);
+    } else {
+      this.start = 'Close pass';
+      this.engage();
+    }
+    this.watch(0);
   }
+
+  // A new contact starts its history where it is.
+  private settleIn(unit: Unit) {
+    unit.previous = [...unit.position];
+    unit.trail = [[...unit.position]];
+  }
+  private arm(unit: Unit, habit: Habit) {
+    unit.mind = mindOf(habit, this.time + unit.id * 0.7);
+    unit.posture = habit === 'fleet' ? 'link' : habit === 'pirate' ? 'silent' : 'link';
+    unit.rack ??= unit.length > 8000 ? rack(40, 20, 200, 12) : habit === 'fleet' ? rack() : rack(8, 2, 20, 0);
+  }
+
+  /** Put something on the timeline and on the battle bar. */
+  note(kind: EventKind, unit: Unit | undefined, text: string, stop = stops.has(kind)) {
+    // Nobody is told what a raider does that they cannot see.
+    if (unit && !unit.friendly && !this.tracks.holds(unit)) return;
+    this.message = text;
+    this.log.push({ time: this.time, kind, text, friendly: unit?.friendly, unit: unit?.id });
+    if (this.log.length > logLength) this.log.shift();
+    if (stop) this.alarm = true;
+  }
+
   // A formation can fly indefinitely, including with the entire wing aboard.
   // Joining a fight only adds the opposing force and starts its objective timer.
   assemble() {
+    this.commit();
     if (!this.deck || this.fighting || this.patrolling || !this.flag.hp) return;
     if (!this.mustered) {
       this.mustered = true;
-      this.create('Vigil', 'vigil', 'Ship', true, add(this.flag.position, escortOffset), [...this.flag.velocity], 64);
+      this.escort(add(this.flag.position, escortOffset));
     }
     this.result = '';
     this.finished = undefined;
@@ -315,119 +487,85 @@ export class VesselBattle {
     this.effects = [];
     this.message = 'Formation ready';
   }
+  private escort(position: Vec3) {
+    const vigil = this.create('Vigil', 'vigil', 'Ship', true, position, [...this.flag.velocity], 64);
+    this.arm(vigil, 'fleet');
+    return vigil;
+  }
   standDown() {
     if (!this.patrolling || this.deck?.active.length) return false;
     this.mustered = false;
     this.units = [this.flag];
-    this.commands?.tasks.clear();
-    this.commands?.select([this.flag.id]);
+    this.commands.tasks.clear();
+    this.commands.select([this.flag.id]);
     return true;
   }
-  engage() {
+  /** The raid opens. Nobody already here is moved to make room for it. */
+  engage(start = this.start, seed = this.seed) {
     if (this.fighting || this.result) return;
+    this.commit();
     this.fighting = true;
     this.started = this.time;
-    const offset = subtract(this.flag.position, this.origin);
-    this.battleOffset = offset;
-    const vigil = this.mustered
-      ? this.units.find((u) => u.friendly && u.model === 'vigil')
-      : this.create('Vigil', 'vigil', 'Ship', true, add(offset, [-4750, 1420, 430]), [65, -28, -8], 64);
+    this.start = start;
+    this.seed = seed;
     const cast = this.scenario;
     this.cast = cast?.tag ?? '';
     // A hull the charts know is drawn as itself. Anything else is a frigate.
     const hullOf = (hull: string) => capitals.find((ship) => ship.hull === hull) ?? 'vigil';
-    const foes = (cast?.hostiles?.length ? cast.hostiles : exerciseRaiders)
-      .slice(0, raiderSlots.length)
-      .map((ship, i) => {
-        const [from, velocity, wait] = raiderSlots[i];
-        const unit = this.create(
-          ship.name,
-          hullOf(ship.hull),
-          'Ship',
-          false,
-          add(offset, from),
-          [...velocity],
-          ship.hp,
-        );
-        unit.nextFire = this.time + wait;
-        return unit;
-      });
-    const rook = foes[0];
-    this.lock = rook.id;
-    if (vigil) vigil.nextFire = this.time + 9;
-    (cast?.allies ?? []).slice(0, allySlots.length).forEach((ship, i) => {
-      const [from, velocity, wait] = allySlots[i];
-      const unit = this.create(ship.name, hullOf(ship.hull), 'Ship', true, add(offset, from), [...velocity], ship.hp);
-      unit.nextFire = this.time + wait;
+    if (!this.mustered) this.escort(add(this.flag.position, escortOffset));
+    (cast?.allies ?? []).slice(0, posts.length - 1).forEach((ship, i) => {
+      const at = add(this.flag.position, posts[i + 1]);
+      const ally = this.create(ship.name, hullOf(ship.hull), 'Ship', true, at, [...this.flag.velocity], ship.hp);
+      ally.post = i + 1;
+      this.arm(ally, 'fleet');
     });
-    picketSlots.slice(0, 2 * Math.max(0, cast?.pickets ?? 0)).forEach((from, i) => {
-      const picket = this.create('Picket ' + (i + 1), this.wing, 'Fighter', true, add(offset, from), [230, i % 2 ? -30 : 30, 0], 24);
-      picket.wingNumber = i + 1;
+    picketSlots.slice(0, 2 * Math.max(0, cast?.pickets ?? 0)).forEach((slot, i) => {
+      const picket = this.fighter(true, i + 1, add(this.flag.position, slot));
+      picket.name = 'Picket ' + (i + 1);
     });
-    if (!this.deck) this.fighter(true, 1, [-6570, 170, 155], [240, 60, 8]);
-    if (!this.deck) this.fighter(true, 2, [-7350, -1050, 90], [215, -40, 30]);
-    // A carrier that flies squadrons meets raiders with a pair of Vipers
-    // each. The plain exercise keeps its two fighters a side.
-    const escorts: [Vec3, Vec3][] = [
-      [
-        [3530, 960, 250],
-        [-190, 40, -10],
-      ],
-      [
-        [4660, -1680, -220],
-        [-200, 70, 0],
-      ],
-    ];
-    const wingmen = (
-      [
-        [0, 0, 0],
-        [-160, 210, 60],
-        [-190, -200, -70],
-        [-360, 30, 120],
-      ] as Vec3[]
-    ).slice(0, this.deck ? this.escortFlight : 1);
-    escorts.forEach(([from, velocity], group) =>
-      wingmen.forEach((slot, i) =>
-        this.fighter(false, group * wingmen.length + i + 1, add(offset, add(from, slot)), [...velocity]),
-      ),
-    );
-    if (this.orbit) {
-      this.formApproach();
-      this.tracks.observe(this.units, 0, ratedG);
-      return;
+    for (const unit of this.units) if (unit.friendly && unit.mind) unit.mind.think = this.time;
+    const { space, origin } = this;
+    const ship = space.state(this.flag, origin);
+    const habitOf = (hull: string): Habit =>
+      !this.deck ? 'exercise' : hull.startsWith('jung') ? 'jung' : 'pirate';
+    const raiders = (cast?.hostiles?.length ? cast.hostiles : exerciseRaiders).slice(0, raiderSlots.length);
+    const lead = raidState(space, ship, start, seed, habitOf(raiders[0].hull));
+    const near = start === 'Close pass';
+    raiders.forEach(({ name, hull, hp }, i) => {
+      const raider = this.create(name, hullOf(hull), 'Ship', false, [0, 0, 0], [0, 0, 0], hp);
+      const slot = (near ? closeSlots : raiderSlots)[i];
+      space.place(raider, origin, { position: add(lead.position, slot), velocity: lead.velocity });
+      this.settleIn(raider);
+      this.arm(raider, habitOf(hull));
+      raider.docked = this.deck ? this.escortFlight : 1;
+    });
+    if (!this.deck) {
+      this.fighter(true, 1, add(this.flag.position, [230, 670, 155]));
+      this.fighter(true, 2, add(this.flag.position, [-550, -550, 90]));
     }
-    this.launch(rook, this.flag, 'Missiles');
-    if (vigil && !this.commands?.tasks.has(vigil.id) && (!this.orbit || rangeTo(vigil, rook) < 16000))
-      this.launch(vigil, rook, 'Torpedoes');
-    this.message = cast?.message || 'Defend Aurora · Disable both raiders';
+    this.message =
+      cast?.message ||
+      (near ? 'Raiders on a close pass · Hold them off' : 'Raid warning · Nothing on the sensors yet');
+    this.log.push({ time: this.time, kind: 'order', text: this.message });
+    this.watch(0);
   }
 
   // Only dynamics and instrument history travel with the save. Recreate
   // controllers, meshes, mission authority and the ephemeris from the live flight.
+  // The save holds the last whole stride and the time run since.
   checkpoint() {
-    const {
-      sequence,
-      ticks,
-      carry,
-      serial,
-      nextTube,
-      battleOffset,
-      closing,
-      approachStart,
-      started,
-      lock,
-      message,
-      lost,
-      ammo,
-      ready,
-      effects,
-      mustered,
-      cast,
-    } = this;
-    const commands = this.commands!;
-    const primary = !this.orbit && this.field?.primary;
+    const { lead } = this;
+    this.rewind();
+    const saved = { ...structuredClone(this.record()), lead };
+    this.look(lead);
+    return saved;
+  }
+
+  private record() {
+    const { sequence, ticks, carry, serial, nextTube, started, lock, message, lost, ammo, ready, effects, mustered } = this;
+    const { commands, cast } = this;
     return {
-      version: 1,
+      version: 2,
       wing: this.wing,
       flag: this.flag.id,
       sequence,
@@ -435,9 +573,8 @@ export class VesselBattle {
       carry: Math.max(0, carry),
       serial,
       nextTube,
-      battleOffset,
-      closing,
-      approachStart,
+      start: this.start,
+      seed: this.seed,
       started,
       lock,
       message,
@@ -447,6 +584,10 @@ export class VesselBattle {
       effects,
       mustered,
       cast,
+      log: this.log,
+      queue: this.queue,
+      stock: this.stock,
+      defense: this.defense.checkpoint(),
       units: this.units.map((unit) => ({ ...unit, deck: undefined })),
       tracks: this.tracks.checkpoint(),
       selected: [...commands.selected],
@@ -454,14 +595,14 @@ export class VesselBattle {
       formation: commands.formation,
       deck: this.deck?.checkpoint(),
       orbit: this.orbit?.checkpoint(),
-      primary: primary && { id: primary.id, position: primary.position, velocity: primary.velocity },
+      space: this.orbit ? undefined : this.space.save(),
     };
   }
 
   resume(s: ReturnType<VesselBattle['checkpoint']>) {
+    // A fight saved before battles moved to orbit scale has no place here.
+    if (s.version !== 2) throw new Error('Saved by an older battle');
     if (
-      s.version !== 1 ||
-      !this.commands ||
       !!this.deck !== !!s.deck ||
       !!this.orbit !== !!s.orbit ||
       (this.deck && this.wing !== s.wing) ||
@@ -471,15 +612,14 @@ export class VesselBattle {
       s.ticks < 0 ||
       !Number.isFinite(s.carry) ||
       s.carry < 0 ||
-      s.carry > 1
+      s.carry > strides.coast
     )
       throw new Error('Invalid engagement');
     const vector = (v: Vec3) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
     const known = new Set<string>([
       'aurora',
       'petrel',
-      'Missiles',
-      'Torpedoes',
+      ...Object.keys(arms),
       ...capitals.map((c) => c.hull),
       ...fighters.map((c) => c.hull),
     ]);
@@ -495,7 +635,8 @@ export class VesselBattle {
         !Array.isArray(unit.trail) ||
         !Number.isSafeInteger(unit.id) ||
         ids.has(unit.id) ||
-        unit.deck
+        unit.deck ||
+        (unit.course && !unit.course.burns.every((b) => vector(b.thrust) && b.to >= b.from))
       )
         throw new Error('Invalid battle contact');
       // Existing Story checkpoints predate the picket seat field.
@@ -520,10 +661,9 @@ export class VesselBattle {
       !Number.isSafeInteger(s.sequence) ||
       !Array.isArray(s.lost) ||
       !Array.isArray(s.effects) ||
-      !vector(s.battleOffset) ||
-      !Number.isFinite(s.started) ||
-      !Number.isFinite(s.approachStart) ||
-      (s.primary && (!vector(s.primary.position) || !vector(s.primary.velocity)))
+      !Array.isArray(s.log) ||
+      !Array.isArray(s.queue) ||
+      !Number.isFinite(s.started)
     )
       throw new Error('Invalid battle frame');
     this.flag = flag;
@@ -534,17 +674,19 @@ export class VesselBattle {
     this.carry = s.carry;
     this.serial = s.serial;
     this.nextTube = s.nextTube;
-    this.battleOffset = s.battleOffset;
-    this.closing = s.closing;
-    this.approachStart = s.approachStart;
+    this.start = s.start;
+    this.seed = s.seed;
     this.started = s.started;
     this.lock = s.lock;
     this.message = s.message;
     this.lost = s.lost;
     this.effects = s.effects;
     this.mustered = s.mustered;
-    // A battle saved before fights were cast carries no tag.
     this.cast = typeof s.cast === 'string' ? s.cast.slice(0, 40) : '';
+    this.log = s.log;
+    this.queue = s.queue;
+    Object.assign(this.stock, s.stock);
+    this.defense.restore(s.defense);
     this.tracks.restore(s.tracks);
     this.commands.select(s.selected);
     this.commands.formation = s.formation;
@@ -552,68 +694,30 @@ export class VesselBattle {
     for (const [id, task] of s.tasks) {
       if (
         !this.get(id)?.friendly ||
-        (task.kind === 'Move' && (!task.plan || !vector(task.goal))) ||
+        (task.kind === 'Move' && !vector(task.goal)) ||
         (task.kind === 'Attack' && (!vector(task.offset) || this.get(task.target)?.friendly !== false)) ||
         ((task.kind === 'Defend' || task.kind === 'Patrol') &&
-          (this.get(id)?.kind !== 'Fighter' || !this.get(task.target)?.friendly || task.target === id ||
-            !priorities.includes(task.priority) || !Number.isFinite(task.phase))) ||
-        !['Move', 'Attack', 'Patrol', 'Defend', 'Coast'].includes(task.kind)
+          (this.get(id)?.kind !== 'Fighter' ||
+            !this.get(task.target)?.friendly ||
+            task.target === id ||
+            !priorities.includes(task.priority) ||
+            !Number.isFinite(task.phase))) ||
+        !['Move', 'Attack', 'Patrol', 'Defend', 'Coast', 'Hold', 'Break off', 'Form up'].includes(task.kind)
       )
         throw new Error('Invalid order');
       this.commands.tasks.set(id, task);
     }
     if (s.deck) this.deck!.resume(s.deck);
-    if (s.orbit) this.orbit!.resume(s.orbit);
-    const body = this.field?.primary;
-    if (s.primary && body && s.primary.id === body.id) {
-      body.position = s.primary.position;
-      body.velocity = s.primary.velocity;
-    }
+    if (s.orbit) this.orbit!.resume(s.orbit, (s.lead ?? 0) * battleStep);
+    else if (s.space) this.space.load(s.space);
+    this.look(s.lead ?? 0);
     if (this.intercept) this.reinforce(this.intercept);
-  }
-
-  private formApproach() {
-    this.closing = true;
-    this.approachStart = this.time;
-    const range = this.tracks.shipRange;
-    // Keep the distant fleet astride the local flight path. A large
-    // platform's near edge must clear the initial picket line too.
-    const hostiles = this.targets;
-    const hull = Math.max(...hostiles.map((u) => u.length));
-    const gap = range * 1.12 + hull / 2;
-    // A low orbit can put the nominal approach inside the primary.
-    // Turn the whole line toward the local horizon with enough outward
-    // clearance for both flanks, preserving its shape and closing speed.
-    let yaw = 0;
-    const body = this.field?.primaryFor(this.flag.position, this.origin);
-    if (body) {
-      const [x, y, z] = add(body.position, subtract(this.flag.position, this.origin));
-      if (Math.hypot(x, y, z) - body.radius < gap * 1.5) {
-        const outward = Math.atan2(y, x);
-        yaw = outward - Math.sign(outward) * Math.min(Math.abs(outward), Math.PI / 4);
-      }
-    }
-    const c = Math.cos(yaw),
-      s = Math.sin(yaw);
-    const ships = hostiles.filter((u) => u.kind === 'Ship');
-    const wing = hostiles.filter((u) => u.kind === 'Fighter');
-    for (const unit of hostiles) {
-      const fighter = unit.kind === 'Fighter';
-      const line = fighter ? wing : ships;
-      const slot = line.indexOf(unit) - (line.length - 1) / 2;
-      const side = slot * (fighter ? (wing.length === 2 ? 68000 : 31000) : 48000);
-      const ahead = gap - (fighter ? 6200 + hull / 2 : 0);
-      unit.position = add(this.flag.position, [ahead * c - side * s, ahead * s + side * c, side * 0.06]);
-      unit.previous = [...unit.position];
-      unit.trail = [[...unit.position]];
-      unit.velocity = unit.length > 8000 ? [0, 0, 0] : [-260 * c, -260 * s, 0];
-    }
-    this.message = 'Approach · Awaiting radar contact';
   }
 
   // A patrol arriving during a suspended fight joins the existing formation.
   // Withdrawn ships and casualties must never respawn on reload.
   reinforce(mission: InterceptCommand) {
+    this.commit();
     this.intercept = mission;
     const present = new Set(mission.members.map((m) => deploymentId(m.order)));
     this.units = this.units.filter((u) => !u.deployment || present.has(u.deployment));
@@ -622,8 +726,7 @@ export class VesselBattle {
       const id = deploymentId(m.order);
       if (this.lost.includes(id) || this.units.some((u) => u.deployment === id)) continue;
       const side = this.units.some((u) => u.deployment && u.position[1] > this.flag.position[1]) ? -1 : 1;
-      const target = this.get(this.lock);
-      const spacing = target ? Math.max(4800, Math.min(30000, rangeTo(this.flag, target) * 0.3)) : 30000;
+      const spacing = 30_000;
       const unit = this.create(
         m.ship.name,
         m.ship,
@@ -637,12 +740,13 @@ export class VesselBattle {
       unit.driveG = m.drive.g;
       unit.deltaV = m.drive.deltaV * 1000;
       unit.rack = rack();
+      unit.posture = 'link';
       added = true;
     }
     this.promote();
     this.commands?.prune();
     if (added) this.commands?.select(this.units.filter((u) => u.deployment).map((u) => u.id));
-    this.tracks.observe(this.units, 0, ratedG);
+    if (this.nav) this.watch(0);
   }
   private promote() {
     if (this.units.includes(this.flag)) return;
@@ -652,32 +756,203 @@ export class VesselBattle {
     Object.assign(this.ammo, next.rack.ammo);
     Object.assign(this.ready, next.rack.ready);
     next.rack = undefined;
-    if (!this.commands?.members.length) this.commands?.select([next.id]);
+    if (!this.commands.members.length) this.commands.select([next.id]);
   }
-  get shooters() {
-    return this.intercept ? (this.commands?.members.filter((u) => !!u.deployment) ?? []) : [this.flag];
-  }
+  /** Whether a fighter's guns bear on a contact. */
   gunSolution(unit: Unit, target: Unit, distance = rangeTo(unit, target)) {
     return (
       target.hp > 0 &&
       !target.deck?.mechanical &&
-      distance < fighterRange &&
-      (!this.staged || !this.field?.occluded(unit.position, target.position, this.origin))
+      distance < 1000 * FIGHTER_RANGE &&
+      !this.space.occluded(unit.position, target.position, this.origin)
     );
   }
-  solution(unit: Unit, target: Unit, round: Round) {
-    if (!this.staged) return true;
-    if (!unit.hp || !target.hp || target.friendly === unit.friendly) return false;
-    if (rangeTo(unit, target) - (target.length > 8000 ? target.length / 2 : 0) > weaponRange[round]) return false;
-    if (this.field?.occluded(unit.position, target.position, this.origin)) return false;
-    return !unit.friendly || this.tracks.of(target)?.source === 'Radar';
-  }
+
+  // ── Who is where, and who knows it ────────────────────────────────────
+
   get(id: number) {
     return this.units.find((u) => u.id === id);
   }
-  get targets() {
+  /** Every hostile hull, seen or not. For the rules, never for the screen. */
+  get hostiles() {
     return this.units.filter((u) => !u.friendly && !isRound(u));
   }
+  /** The hostile hulls that have been on the fleet's plot. */
+  get targets() {
+    return this.hostiles.filter((u) => this.tracks.known(u));
+  }
+  /** What the player may be shown: ours, and what has been detected. */
+  get contacts() {
+    return this.units.filter((u) => this.tracks.known(u));
+  }
+  /** What one ship's side has of the other side, as far as it knows. */
+  picture(unit: Unit) {
+    const list: { unit: Unit; position: Vec3; velocity: Vec3; spread: number; lost: boolean; course?: Course }[] = [];
+    for (const foe of this.units) {
+      if (foe.friendly === unit.friendly || isRound(foe) || !foe.hp) continue;
+      if (unit.friendly && !this.tracks.known(foe)) continue;
+      const fix = unit.friendly ? this.tracks.estimate(foe) : this.tracks.theirEstimate(foe, ratedG(foe));
+      if (fix) list.push({ unit: foe, position: fix.position, velocity: fix.velocity, spread: fix.spread, lost: fix.lost });
+    }
+    return list;
+  }
+  private fixOn(unit: Unit, target: Unit) {
+    return unit.friendly ? this.tracks.estimate(target) : this.tracks.theirEstimate(target, ratedG(target));
+  }
+  /** Sustained thrust in g that is left to a ship. */
+  thrustOf(unit: Unit) {
+    return ratedG(unit) * (unit === this.flag ? this.readiness.thrust : (unit.drive ?? 1));
+  }
+  // Radars on the ground go round with their world, and see what stands
+  // above their horizon. They look a few times a second at most.
+  private placeSites() {
+    if (Math.abs(this.time - this.sitesAt) < 0.5) return;
+    this.sitesAt = this.time;
+    const { host } = this.space.about(this.flag.position, this.origin);
+    this.tracks.ground = sitesOn(host).map((site) => this.siteAt(site));
+  }
+  private siteAt(site: GroundSite): GroundWatch & { velocity: Vec3; site: GroundSite } {
+    const { space } = this;
+    const { body } = space.world(site.world, space.elapsed);
+    const earth = site.world === 'moon' ? space.between('moon', 'earth') : undefined;
+    const fix = siteFix(site, body, dayOf(space.epoch, space.elapsed), earth);
+    const up = along(space.thrustIn(fix.at), 1);
+    return { id: site.name, friendly: true, position: space.from(site.world, fix.at, this.origin), up, velocity: fix.velocity, site };
+  }
+  private watch(seconds: number) {
+    this.placeSites();
+    const before = new Map(this.hostiles.map((u) => [u, this.tracks.of(u)?.source ?? 'Unseen']));
+    // What she is placed well enough for: nothing, missiles, or a slug.
+    const grade = (unit: Unit) => (this.tracks.solves(unit, 'mac') ? 2 : this.tracks.solves(unit, 'missile') ? 1 : 0);
+    const graded = new Map(this.hostiles.map((u) => [u, grade(u)]));
+    this.tracks.observe(this.units, seconds, ratedG);
+    for (const [unit, was] of before) {
+      if (unit.kind !== 'Ship') continue;
+      const track = this.tracks.of(unit)!;
+      const held = track.source !== 'Unseen' && track.source !== 'Lost';
+      const by = typeof track.by === 'string' ? track.by : this.get(track.by ?? 0)?.name;
+      if (held && was === 'Unseen') {
+        this.note('contact', unit, unit.name + ' found by ' + (by ?? 'the fleet') + ' · ' + track.source.toLowerCase());
+        if (!this.get(this.lock) || !this.tracks.known(this.get(this.lock)!)) this.lock = unit.id;
+      } else if (held && was === 'Lost') this.note('contact', unit, unit.name + ' found again');
+      else if (!held && was !== 'Lost' && was !== 'Unseen') {
+        const masked = this.units.some(
+          (u) => u.friendly && u.kind === 'Ship' && this.space.occluded(u.position, unit.position, this.origin),
+        );
+        this.message = unit.name + (masked ? ' lost behind ' + this.worldName() : ' lost');
+        this.log.push({ time: this.time, kind: 'lost', text: this.message, unit: unit.id });
+        this.alarm = true;
+      }
+      const now = grade(unit);
+      if (this.tracks.hidden && held && now > graded.get(unit)!)
+        this.note('solution', unit, unit.name + (now > 1 ? ' placed for railguns' : ' placed for missiles'));
+    }
+  }
+  private worldName() {
+    return this.space.primaryFor(this.flag.position, this.origin)?.name ?? 'cover';
+  }
+
+  // ── Weapons ───────────────────────────────────────────────────────────
+
+  get shooters() {
+    return this.intercept ? this.commands.members.filter((u) => !!u.deployment) : [this.flag];
+  }
+  /** Why a ship cannot fire on a contact, or nothing if she can. */
+  blocked(unit: Unit, target: Unit | undefined, shell: Shell, wait = true): string {
+    const arm = arms[shell];
+    if (!unit.hp) return 'Ship disabled';
+    const { ammo, ready } = unit.rack ?? this;
+    if (!ammo[shell]) return 'Magazine empty';
+    if (unit === this.flag) {
+      if ((shell === 'Missiles' || shell === 'Drones') && !this.readiness.missiles) return 'Cells offline';
+      if (shell === 'Torpedoes' && !this.readiness.tubes) return 'Tubes offline';
+    }
+    if (!target?.hp || target.friendly === unit.friendly) return 'No target';
+    const track = target.friendly ? this.tracks.heldBy(target) : this.tracks.of(target);
+    if (!track || track.source === 'Unseen') return 'No track';
+    if (track.source === 'Lost') return 'Track lost';
+    const engine = arm.engine;
+    if (!this.tracks.solves(target, engine))
+      return 'Fix ±' + km(track.error) + ' · needs ' + km(arm.error);
+    const fix = this.fixOn(unit, target)!;
+    const line = subtract(fix.position, unit.position);
+    const range = Math.hypot(...line) - (target.length > 8000 ? target.length / 2 : 0);
+    if (range > arm.reach) return 'Past ' + km(arm.reach);
+    if (this.space.occluded(unit.position, fix.position, this.origin)) return 'Behind ' + this.worldName();
+    const seconds = this.flight(unit, fix, shell);
+    if (seconds === undefined) return 'Cannot catch her';
+    // Where she will be when it gets there has to be in the open as well.
+    if (seconds > 60 && seconds < 7200) {
+      const { path } = this.space.coast(fix.position, fix.velocity, this.origin, seconds, seconds / 12);
+      const end = path.at(-1);
+      if (end && this.space.occluded(unit.position, end, this.origin)) return 'Behind ' + this.worldName() + ' · by the time it gets there';
+    }
+    if (wait && ready[shell] > this.time + 1e-6) return 'Ready in ' + Math.ceil(ready[shell] - this.time) + ' s';
+    return '';
+  }
+  private pull(unit: { position: Vec3 }, at: Vec3): Vec3 {
+    return subtract(this.space.tide(at, this.origin), this.space.tide(unit.position, this.origin));
+  }
+  private flight(unit: Unit, fix: { position: Vec3; velocity: Vec3 }, shell: Shell) {
+    return flightSeconds(
+      shell,
+      subtract(fix.position, unit.position),
+      subtract(fix.velocity, unit.velocity),
+      this.pull(unit, fix.position),
+    );
+  }
+  // Every ship near the target shoots at what is coming in. The log says when
+  // a raider's battery is hit, so what she has lost does not count.
+  private cover(target: Unit, from: Vec3): Cover[] {
+    const size = Math.max(1, Math.hypot(...from));
+    return this.units
+      .filter(
+        (u) =>
+          u.friendly === target.friendly &&
+          u.kind === 'Ship' &&
+          (u.friendly || (this.tracks.known(u) && armed(u))) &&
+          (u === target || rangeTo(u, target) < 1000 * PD_RANGE),
+      )
+      .map((u) => {
+        const off = subtract(u.position, target.position);
+        const along = dot(off, from) / size;
+        return { channels: channelsOf(u.length), along, side: Math.sqrt(Math.max(0, dot(off, off) - along * along)) };
+      });
+  }
+  private timeTo(unit: Unit, target: Unit, shell: Shell) {
+    const fix = this.fixOn(unit, target);
+    return fix ? (this.flight(unit, fix, shell) ?? Infinity) : 0;
+  }
+  /** Flight time and the chance that each of `count` rounds tells, before
+   * they are fired. They may come from several ships at once. */
+  quote(unit: Unit, target: Unit, shell: Shell, count = 1, ships = 1): Quote {
+    const fix = this.fixOn(unit, target);
+    if (!fix) return { seconds: 0, chance: 0 };
+    const seconds = this.timeTo(unit, target, shell);
+    if (!Number.isFinite(seconds)) return { seconds, chance: 0 };
+    if (shell === 'Slugs') {
+      const track = target.friendly ? this.tracks.heldBy(target) : this.tracks.of(target);
+      // How far the track is out, and how far she can step aside. A ship
+      // seen burning is taken to go on with it.
+      const lively = (track?.source === 'Lost' ? 0 : target.load > 0.01) || !!target.jink;
+      const off = 0.5 * (track?.error ?? fix.spread) + (lively ? dodged(ratedG(target), seconds, 0.25) : 0);
+      return { seconds, chance: slugOdds(target.length, off) };
+    }
+    const { kind, reload, waits } = arms[shell];
+    // Rounds already on their way help only if they get there with these.
+    const arrive = this.time + seconds;
+    const flying = this.units.filter(
+      (u) => u.kind === kind && u.target === target.id && u.friendly === unit.friendly && Math.abs((u.due ?? 0) - arrive) < 10,
+    ).length;
+    const away = subtract(fix.position, unit.position);
+    const closing = -dot(away, subtract(fix.velocity, unit.velocity)) / Math.max(1, Math.hypot(...away));
+    const spacing = waits ? 0 : reload / ships;
+    return { seconds, chance: 0.95 * leak(kind, flying + count, this.cover(target, subtract(unit.position, fix.position)), { seconds, spacing, closing }) };
+  }
+  solution(unit: Unit, target: Unit, shell: Shell) {
+    return !this.blocked(unit, target, shell, false);
+  }
+
   create(
     name: string,
     model: keyof typeof lengths | Capital,
@@ -687,10 +962,11 @@ export class VesselBattle {
     velocity: Vec3,
     hp: number,
   ) {
+    const hull = typeof model === 'string' ? model : model.hull;
     const unit: Unit = {
       id: ++this.sequence,
       name,
-      model: typeof model === 'string' ? model : model.hull,
+      model: hull,
       kind,
       friendly,
       position,
@@ -706,43 +982,47 @@ export class VesselBattle {
       launcher: 0,
       ignition: 0,
       nextFire: 0,
-      deltaV: kind === 'Ship' ? 1750 : craftDrive.eagles.deltaV,
+      deltaV: kind === 'Ship' ? shipDrive(hull).deltaV * 1000 : craftDrive.eagles.deltaV,
     };
     if (model === 'vigil' && friendly && this.orbit) {
       this.orbit.restoreEscort(unit, this.origin);
       // A detached escort should not spend its reserve trying to rejoin a
       // flagship that has since made an interplanetary transfer.
-      if (rangeTo(unit, this.flag) > 32000) this.commands?.tasks.set(unit.id, { kind: 'Coast' });
+      if (rangeTo(unit, this.flag) > 100_000_000) this.commands.tasks.set(unit.id, { kind: 'Coast' });
     }
     this.units.push(unit);
     return unit;
   }
-  private fighter(friendly: boolean, index: number, position: Vec3, velocity: Vec3) {
+  private fighter(friendly: boolean, index: number, position: Vec3, parent = this.flag) {
     const model = friendly ? this.wing : 'takaran';
     const name = (friendly ? wingName[model] : 'Viper') + ' ' + index;
-    const unit = this.create(name, model, 'Fighter', friendly, position, velocity, 24);
+    const unit = this.create(name, model, 'Fighter', friendly, position, [...parent.velocity], 24);
     if (friendly) unit.wingNumber = index;
     return unit;
   }
-  private launch(parent: Unit, target: Unit, model: Round) {
-    const missile = model === 'Missiles';
+  launch(parent: Unit, target: Unit, model: Shell) {
+    const arm = arms[model];
     const n = ++this.serial[model];
     const axis = parent.friendly ? 1 : -1;
-    const bank = missile ? lanes.Missiles : forwardTubes;
+    const slug = model === 'Slugs';
+    const cell = model === 'Missiles' || model === 'Drones';
+    const bank = cell ? lanes.Missiles : forwardTubes;
     // The enemy shares the numbering sequence, not Aurora’s magazines.
-    const lane = bank[parent === this.flag ? this.nextTube[model]++ % bank.length : 0];
+    const key = cell ? 'Missiles' : 'Torpedoes';
+    const lane = bank[parent === this.flag && !slug ? this.nextTube[key]++ % bank.length : 0];
     // Aurora uses the very same cells and forward tubes as its range.
-    const offset: Vec3 =
-      parent === this.flag && !this.intercept
+    const offset: Vec3 = slug
+      ? along(subtract(target.position, parent.position), parent.length * 0.5)
+      : parent === this.flag && !this.intercept
         ? lane.burn.position
-        : missile
+        : cell
           ? [0, 0, parent.length * 0.15]
           : [axis * parent.length * 0.5, 0, 0];
-    const kick = lane.burn.velocity;
+    const kick: Vec3 = slug ? [0, 0, 0] : lane.burn.velocity;
     const shot = this.create(
-      (missile ? 'M' : 'T') + String(n).padStart(2, '0'),
+      arm.prefix + String(n).padStart(2, '0'),
       model,
-      missile ? 'Missile' : 'Torpedo',
+      arm.kind,
       parent.friendly,
       add(parent.position, offset),
       add(parent.velocity, [axis * kick[0], kick[1], kick[2]]),
@@ -750,15 +1030,35 @@ export class VesselBattle {
     );
     shot.launcher = parent.id;
     shot.target = target.id;
-    shot.ignition = lane.burn.ignition;
-    shot.deltaV = missile ? 2250 : 1500;
+    shot.ignition = slug ? 0 : lane.burn.ignition;
+    shot.deltaV = slug ? 0 : arm.speed;
+    if (slug) this.lay(shot, parent, target);
+    const fix = this.fixOn(parent, target) ?? target;
+    const way = this.flight(shot, fix, model);
+    if (way !== undefined) shot.due = this.time + shot.ignition + way;
+    const magazine = parent.rack;
+    if (magazine) magazine.fired = true;
     return shot;
   }
+  // A slug cannot steer, so it is aimed by flying it first.
+  private lay(shot: Unit, parent: Unit, target: Unit) {
+    const { space, origin } = this;
+    const fix = this.fixOn(parent, target) ?? target;
+    const { speed, life } = arms.Slugs;
+    const from = space.state(shot, origin);
+    const way = space.planner.aim(from, space.state(fix, origin), speed / 1000, life);
+    if (way) space.place(shot, origin, { position: from.position, velocity: way.velocity });
+    else shot.velocity = add(parent.velocity, along(subtract(fix.position, parent.position), speed));
+    this.settleIn(shot);
+  }
 
+  // Orders and new contacts act on the picture the player sees.
   selectTarget(id: number) {
     if (this.targets.some((u) => u.id === id)) this.lock = id;
   }
-  order(action: Order) {
+  /** `count` rounds from every ship that can fire, timed to arrive together. */
+  order(action: Order, count = 1) {
+    this.commit();
     if (this.deck && action === 'Wing') {
       if (!this.fighting || this.ready.Wing > this.time) return;
       // The next ready squadron, a flight at a time through all four tubes.
@@ -766,22 +1066,74 @@ export class VesselBattle {
       if (launched) this.ready.Wing = this.time + 6;
       return launched;
     }
-    const held =
-      action === 'Missiles' && !this.readiness.missiles
-        ? 'Missile cells offline'
-        : action === 'Torpedoes' && !this.readiness.tubes
-          ? 'Torpedo tubes offline'
-          : action === 'Evade' && this.readiness.thrust <= 0
-            ? 'Drives offline'
-            : '';
-    let launched: Unit | undefined;
+    if (this.result) return;
+    if (action === 'Evade') return this.evade();
+    if (action === 'Wing') return this.catapult();
+    const target = this.get(this.lock);
+    const able: { unit: Unit; seconds: number }[] = [];
+    let reason = '';
     for (const unit of this.shooters) {
-      const fired = this.fire(action, this.get(this.lock), unit);
-      if (fired) launched ??= fired;
+      const why = this.blocked(unit, target, action);
+      if (why) reason ||= unit.name + ' · ' + why;
+      else able.push({ unit, seconds: this.timeTo(unit, target!, action) });
     }
-    // A launcher the flagship's circuits have lost says so on the bar.
-    if (!launched && held && !this.result && this.ammo[action]) this.message = this.flag.name + ' · ' + held;
-    return launched;
+    if (!able.length) {
+      if (reason) this.message = reason;
+      return;
+    }
+    // The ship with the longest way to go fires first.
+    const longest = Math.max(...able.map((a) => a.seconds));
+    let launched: Unit | undefined;
+    for (const { unit, seconds } of able)
+      for (let i = 0; i < count; i++) {
+        const at = this.time + (longest - seconds) + i * arms[action].reload;
+        const hold = this.hold(action, count - 1 - i, unit);
+        if (at <= this.time + battleStep) {
+          const shot = this.fire(action, target, unit, hold);
+          launched ??= shot;
+        } else this.queue.push({ at, by: unit.id, target: target!.id, shell: action, hold });
+      }
+    return launched ?? able[0].unit;
+  }
+  private evade() {
+    const crew = this.shooters.filter((u) => u.hp && this.thrustOf(u) > 0);
+    if (!crew.length) {
+      this.message = this.flag.name + ' · Drives offline';
+      return;
+    }
+    const on = !crew.every((u) => u.jink);
+    for (const unit of crew) unit.jink = on;
+    this.note('order', crew[0], (crew.length > 1 ? 'Formation' : crew[0].name) + (on ? ' · Evading' : ' · Steady'));
+    return crew[0];
+  }
+  /** m/s an hour of evasive burns costs a ship. */
+  evadeCost = (unit: Unit) => (3600 * this.thrustOf(unit) * gravity * jinkFor) / jinkEvery;
+  private catapult() {
+    if (!this.ammo.Wing || this.ready.Wing > this.time || !this.flag.hp) return;
+    this.ammo.Wing--;
+    this.ready.Wing = this.time + 6;
+    const index = 1 - this.ammo.Wing;
+    const tube = launchTubes[index];
+    const rail = railState(-1, !!index, 0);
+    const craft = this.fighter(
+      true,
+      3 + index,
+      add(
+        this.flag.position,
+        rail.position ?? [
+          slot.fore * metresPerUnit + lengthM[this.wing] / 2 + 14,
+          -tube.y * metresPerUnit,
+          tube.z * metresPerUnit,
+        ],
+      ),
+    );
+    craft.velocity = add(this.flag.velocity, rail.velocity);
+    craft.launcher = this.flag.id;
+    craft.lane = index;
+    this.laneStart[index] = this.time;
+    craft.ignition = releaseTime;
+    this.note('launch', craft, craft.name + ' launched');
+    return craft;
   }
   // The flagship's integrity as her own damage control reports it, between
   // hits: a fire or an open hull goes on costing her after the round lands.
@@ -790,63 +1142,126 @@ export class VesselBattle {
     this.flag.hp = (this.flag.maxHp * Math.min(100, Math.max(0, percent))) / 100;
   }
 
-  private fire(action: Order, target?: Unit, unit = this.flag) {
+  // Seconds a round drifts until the last of its salvo is out.
+  private hold(shell: Shell, after: number, unit: Unit) {
+    return arms[shell].waits ? (after * arms[shell].reload) / (unit.battery ?? 1) : 0;
+  }
+  private fire(shell: Shell, target: Unit | undefined, unit: Unit, hold = 0) {
+    if (this.result || !target || this.blocked(unit, target, shell)) return;
     const { ammo, ready } = unit.rack ?? this;
-    if (!unit.hp || this.result || !ammo[action] || ready[action] > this.time) return;
-    if (!target?.hp || target.friendly) return;
-    if (unit === this.flag) {
-      if ((action === 'Missiles' && !this.readiness.missiles) || (action === 'Torpedoes' && !this.readiness.tubes))
-        return;
-      if (action === 'Evade' && this.readiness.thrust <= 0) return;
-    }
-    if ((action === 'Missiles' || action === 'Torpedoes') && !this.solution(unit, target, action)) return;
-    ammo[action]--;
-    if (action === 'Missiles' || action === 'Torpedoes') this.onFire?.(action);
-    ready[action] = this.time + { Missiles: 2.5, Torpedoes: 5, Wing: 6, Evade: 10 }[action];
-    if (action === 'Evade') {
-      unit.evadeUntil = this.time + 4;
-      this.message = unit.name + ' · Evasive burn';
-      return unit;
-    }
-    if (action === 'Wing') {
-      const index = 1 - this.ammo.Wing;
-      const tube = launchTubes[index];
-      const rail = this.commands ? railState(-1, !!index, 0) : undefined;
-      const craft = this.fighter(
-        true,
-        3 + index,
-        add(
-          this.flag.position,
-          rail?.position ?? [
-            slot.fore * metresPerUnit + lengthM[this.wing] / 2 + 14,
-            -tube.y * metresPerUnit,
-            tube.z * metresPerUnit,
-          ],
-        ),
-        add(this.flag.velocity, rail?.velocity ?? [128, 0, 0]),
-      );
-      craft.launcher = this.flag.id;
-      if (rail) {
-        craft.lane = index;
-        this.laneStart[index] = this.time;
-      }
-      craft.ignition = rail ? releaseTime : 1.5;
-      this.message = craft.name + ' launched';
-      return craft;
-    }
-    const shot = this.launch(unit, target, action);
-    this.message = shot.name + ' launched → ' + target.name;
+    ammo[shell]--;
+    // A damaged battery takes longer to bring the next round up.
+    ready[shell] = this.time + arms[shell].reload / (unit.battery ?? 1);
+    if (unit === this.flag && (shell === 'Missiles' || shell === 'Torpedoes')) this.onFire?.(shell);
+    const shot = this.launch(unit, target, shell);
+    shot.ignition += hold;
+    if (shot.due) shot.due += hold;
+    this.note('launch', unit, unit.name + ' fires ' + shot.name + ' → ' + target.name);
     return shot;
   }
 
-  private nearest(unit: Unit, kind: BattleKind) {
+  // Salvos in hand, raiders free to act, and the batteries on the ground.
+  private gunnery() {
+    for (let i = 0; i < this.queue.length; i++) {
+      const shot = this.queue[i];
+      if (shot.at > this.time + battleStep / 2) continue;
+      const unit = this.get(shot.by);
+      // What an order to attack still had in hand ends with the order.
+      const off = !unit || (shot.led && this.commands.tasks.get(unit.id)?.kind !== 'Attack');
+      const ready = off ? 0 : (unit.rack ?? this).ready[shot.shell];
+      if (ready > this.time + 1e-6) {
+        // The rack is still loading. The shot waits for it.
+        shot.at = ready;
+        continue;
+      }
+      this.queue.splice(i--, 1);
+      if (!off) this.fire(shot.shell, this.get(shot.target), unit, shot.hold);
+    }
+    for (const unit of this.units) {
+      if (!unit.hp || unit.kind !== 'Ship') continue;
+      const task = this.commands.tasks.get(unit.id);
+      // An order to attack settles whom she shoots at. She still dodges.
+      if (task?.kind === 'Attack' || !task || task.kind === 'Form up') command(this, unit, task?.kind === 'Attack');
+      if (task?.kind === 'Attack' && this.time >= unit.nextFire) {
+        // Directed fire: she shoots when it is worth a round.
+        const enemy = this.get(task.target);
+        const wait = enemy?.hp && openFire(this, unit, habits.fleet, [{ unit: enemy, range: rangeTo(unit, enemy) }]);
+        unit.nextFire = this.time + (wait || 5);
+      }
+      if (unit.docked) this.release(unit);
+    }
+    this.batteries();
+  }
+  /** Fire now, and the rest as fast as the cells let them go. */
+  salvo(unit: Unit, target: Unit, shell: Shell, count: number) {
+    const { reload } = arms[shell];
+    const led = this.commands.tasks.get(unit.id)?.kind === 'Attack';
+    for (let i = 1; i < count; i++)
+      this.queue.push({
+        at: this.time + (i * reload) / (unit.battery ?? 1),
+        by: unit.id,
+        target: target.id,
+        shell,
+        led,
+        hold: this.hold(shell, count - 1 - i, unit),
+      });
+    return this.fire(shell, target, unit, this.hold(shell, count - 1, unit));
+  }
+  // Vipers stay aboard until there is something in reach of them.
+  private release(unit: Unit) {
+    const prey = this.picture(unit).find((c) => !c.lost && Math.hypot(...subtract(c.position, unit.position)) < 1000 * SORTIE_RANGE);
+    if (!prey) return;
+    const names = this.units.filter((u) => !u.friendly && u.kind === 'Fighter').length;
+    for (let i = 0; i < unit.docked!; i++)
+      this.fighter(false, names + i + 1, add(unit.position, [-900 - 200 * i, 700 * (i % 2 ? 1 : -1), 180]), unit);
+    this.note('launch', unit, unit.name + ' launches ' + unit.docked + ' Vipers');
+    unit.docked = 0;
+  }
+  private batteries() {
+    for (const watch of this.tracks.ground) {
+      const { site } = watch as ReturnType<VesselBattle['siteAt']>;
+      if (!site?.battery) continue;
+      const left = (this.stock[site.id] ??= site.battery);
+      const target =
+        left &&
+        this.hostiles.find((u) => u.kind === 'Ship' && u.hp && this.tracks.of(u)?.sites?.includes(site.name) && this.tracks.solves(u, 'missile'));
+      if (!target) continue;
+      // One at a time they would be stopped one at a time.
+      for (let i = 0; i < left; i++) this.lift(watch as ReturnType<VesselBattle['siteAt']>, target, i * arms.Missiles.reload);
+      this.stock[site.id] = 0;
+      this.note('launch', undefined, site.name + ' fires ' + left + (left > 1 ? ' missiles → ' : ' missile → ') + target.name);
+    }
+  }
+  // Off the ground with the speed the ground has. The climb through the air
+  // costs time and Δv, and the round is only a contact above it.
+  private lift({ site, position, up, velocity }: ReturnType<VesselBattle['siteAt']>, target: Unit, wait: number) {
+    const { space, origin } = this;
+    const world = space.world(site.world, space.elapsed);
+    const n = ++this.serial.Missiles;
+    const shot = this.create('G' + String(n).padStart(2, '0'), 'Missiles', 'Missile', true, position, [0, 0, 0], 1);
+    const here = space.state({ position, velocity: [0, 0, 0] }, origin).position;
+    const radial = space.thrustOut(up);
+    const climbed = radial.map((x) => x * 1000) as Vec3;
+    space.place(shot, origin, {
+      position: add(here, scaled(climbed, climb.altitude)),
+      velocity: add(add(world.velocity, velocity), scaled(climbed, climb.speed)),
+    });
+    this.settleIn(shot);
+    shot.target = target.id;
+    shot.ignition = climb.seconds + wait;
+    shot.deltaV = arms.Missiles.speed - 1000 * climb.cost;
+  }
+
+  // ── Pilots ────────────────────────────────────────────────────────────
+
+  private nearest(unit: Unit, kind: BattleKind, reach = Infinity) {
     let pick: Unit | undefined;
-    let best = Infinity;
+    let best = reach;
     for (const other of this.units) {
       // The carrier screens craft in the tubes and on a latched lift.
       if (!other.hp || other.friendly === unit.friendly || other.kind !== kind || other.deck?.mechanical) continue;
       const d = rangeTo(unit, other);
-      if (d < best) {
+      if (d < best && this.tracks.held(other)) {
         best = d;
         pick = other;
       }
@@ -854,82 +1269,89 @@ export class VesselBattle {
     return pick;
   }
 
-  private pilot(u: Unit): [Vec3, number] {
+  private pilot(u: Unit, seconds = battleStep): [Vec3, number] {
     if (u.deck) {
-      const guidance = this.deck!.pilot(u);
+      const guidance = this.deck!.pilot(u, seconds);
       if (guidance) {
         // The deck owns steering until the bow is clear. Only an unassigned
         // fighter may choose a free target before its mission takes over.
         if (u.kind === 'Fighter' && this.fighting && !u.deck.mechanical && !this.deck!.returning(u)) {
-          const task = this.commands?.tasks.get(u.id);
-          if (!task || !('target' in task)) u.target = this.nearest(u, 'Fighter')?.id ?? 0;
+          const task = this.commands.tasks.get(u.id);
+          if (!task || !('target' in task)) u.target = this.nearest(u, 'Fighter', 1000 * FIGHTER_RANGE)?.id ?? 0;
         }
         return guidance;
       }
     }
     if (u.age + 1e-8 < u.ignition) return [u.velocity, 0];
-    if (this.commands && (u.evadeUntil ?? 0) <= this.time) {
-      const commanded = this.commands.pilot(u, battleStep);
-      if (commanded) return commanded;
+    const push = (a: Vec3): [Vec3, number] => [add(u.velocity, scaled(a, seconds)), Math.hypot(...a) / gravity];
+    if (isRound(u)) return push(this.guide(u, seconds));
+    const burn = thrustAt(u.course, this.ticks);
+    if (burn) return push(burn);
+    if (u.jink) {
+      const dodge = this.jink(u);
+      if (dodge) return push(dodge);
     }
-    if (!this.fighting || u.kind === 'Shuttle') return [u.velocity, 0];
-    if (u.kind === 'Ship') {
-      if (this.intercept && u.length > 8000) return [u.velocity, 0];
-      // Hold two moving lines in the local orbital frame. The flag can
-      // break formation without teleporting back when the order expires.
-      const side = u.friendly ? 1 : -1;
-      const dodge = (u.evadeUntil ?? 0) > this.time;
-      if (this.staged && !dodge) {
-        const enemy = this.nearest(u, 'Ship');
-        if (enemy) {
-          const offset = subtract(enemy.position, u.position);
-          if (u.rack) offset[1] += u.position[1] > this.flag.position[1] ? 4800 : -4800;
-          const range = Math.max(1, Math.hypot(...offset));
-          const desired = 6600 + enemy.length / 2;
-          const speed = Math.max(-100, Math.min(260, (range - desired) * 0.016));
-          return [scaled(offset, speed / range), profile(u).g];
-        }
-      }
-      return [
-        [
-          side * Math.min(90, Math.max(-55, (-side * (u.position[0] - this.battleOffset[0]) - 3250) * 0.04)),
-          dodge ? (this.ammo.Evade % 2 ? -210 : 210) : 53 * Math.sin(this.time / 14 + u.id * 2),
-          dodge ? 80 : 21 * Math.cos(this.time / 9 + u.id),
-        ],
-        dodge ? 3.6 : (u.driveG ?? 0.48),
-      ];
-    }
-    const fighter = u.kind === 'Fighter';
-    // A flight fights as one: the wingmen take their leader's target while it lives.
-    const lead = fighter && u.deck ? this.deck!.leader(u) : u;
-    const called = lead !== u ? this.get(lead.target) : undefined;
-    const target = fighter
-      ? ((called?.hp && !called.friendly ? called : undefined) ?? this.nearest(u, 'Fighter') ?? this.nearest(u, 'Ship'))
-      : this.get(u.target);
-    if (!target) return [u.velocity, 0];
-    if (fighter) u.target = target.id;
-    const offset = subtract(target.position, u.position);
-    const distance = Math.max(1, Math.hypot(...offset));
-    if (fighter) {
-      const arc = Math.atan2(offset[1], offset[0]) + (u.id % 2 ? 1 : -1) * Math.max(0, 1.8 - distance / 1100);
-      return [
-        [260 * Math.cos(arc), 260 * Math.sin(arc), Math.max(-65, Math.min(65, offset[2] * 0.4))],
-        craftDrive.eagles.g,
-      ];
-    }
-    const missile = u.kind === 'Missile';
-    const cruise = missile ? 1050 : 720;
-    const goal = add(target.velocity, scaled(offset, cruise / distance));
-    // Coast between corrections. An evasive burn breaks the track for
-    // the duration of the manoeuvre, but a crossing can still hit.
-    if ((target.evadeUntil ?? 0) > this.time || Math.hypot(...subtract(goal, u.velocity)) < 12) return [u.velocity, 0];
-    return [goal, missile ? rounds.Missiles.g : rounds.Torpedoes.g];
+    const commanded = this.commands.pilot(u, seconds);
+    if (commanded) return commanded;
+    if (!this.fighting || u.kind !== 'Fighter') return [u.velocity, 0];
+    return this.dogfight(u);
   }
 
-  private hit(target: Unit, damage: number, source: Unit) {
+  // A round steers on its fleet's track of the target, and on its own seeker
+  // at the end. With no track it coasts on.
+  private guide(u: Unit, seconds: number): Vec3 {
+    const target = this.get(u.target);
+    if (!target || u.kind === 'Slug') return [0, 0, 0];
+    const aim = this.tracks.aim(target, rangeTo(u, target));
+    if (!aim) return [0, 0, 0];
+    return steer(u, shellOf(u.kind as RoundKind), aim, this.pull(u, aim.position), seconds);
+  }
+
+  // Ten seconds of thrust in every forty, across the line to whoever is
+  // nearest, never twice the same way.
+  private jink(u: Unit): Vec3 | undefined {
+    if (this.ticks % jinkEvery >= jinkFor) return;
+    let line: Vec3 = [1, 0, 0];
+    let best = Infinity;
+    for (const c of this.picture(u)) {
+      const d = Math.hypot(...subtract(c.position, u.position));
+      if (d < best && c.unit.kind === 'Ship') {
+        best = d;
+        line = along(subtract(c.position, u.position), 1);
+      }
+    }
+    const turn = 2 * Math.PI * fraction(Math.floor(this.ticks / jinkEvery) * 0.6180339887 + u.id * 0.37);
+    const side = along(cross(line, Math.abs(line[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1]), 1);
+    const up = cross(line, side);
+    return scaled(add(scaled(side, Math.cos(turn)), scaled(up, Math.sin(turn))), this.thrustOf(u) * gravity);
+  }
+
+  // Fighters go for fighters, then for ships.
+  private dogfight(u: Unit): [Vec3, number] {
+    const lead = u.deck ? this.deck!.leader(u) : u;
+    // A flight fights as one: the wingmen take their leader's target while it lives.
+    const called = lead !== u ? this.get(lead.target) : undefined;
+    const reach = 1000 * SORTIE_RANGE;
+    const target =
+      (called?.hp && !called.friendly ? called : undefined) ??
+      this.nearest(u, 'Fighter', reach) ??
+      this.nearest(u, 'Ship', reach);
+    if (!target) return [u.velocity, 0];
+    u.target = target.id;
+    return pursue(u, target);
+  }
+
+  // ── What a hit does ───────────────────────────────────────────────────
+
+  private hit(target: Unit, damage: number, source: Unit, miss = 0) {
     if (!target.hp) return;
-    const weapon: Weapon = source.kind === 'Missile' ? 'Missile' : source.kind === 'Torpedo' ? 'Torpedo' : 'Guns';
-    const from = subtract(source.position, target.position);
+    const weapon: Weapon =
+      source.kind === 'Missile' || source.kind === 'Drone' ? 'Missile' : source.kind === 'Torpedo' ? 'Torpedo' : 'Guns';
+    // A round has flown on through by the end of the tick it hits in. It
+    // came from where it was heading away from.
+    const from = isRound(source)
+      ? along(subtract(target.velocity, source.velocity), Math.max(1, 0.4 * target.length))
+      : subtract(source.position, target.position);
     const range = Math.hypot(...from) || 1;
     // The same hit always lands the same way: the battle keeps no dice.
     const roll = fraction(this.ticks * 0.6180339887 + source.id * 0.3719);
@@ -946,7 +1368,7 @@ export class VesselBattle {
         // A warhead from astern finds the drives. One in three of the rest
         // finds a battery. Cannon fire only wears the plating down.
         const share = damage / target.maxHp;
-        const astern = from[0] * (target.friendly ? 1 : -1) < -0.35 * range;
+        const astern = dot(from, facing(target)) < -0.35 * range;
         if (astern || roll < 0.3) {
           target.drive = Math.max(0.4, (target.drive ?? 1) - 0.8 * share);
           note = 'drive hit';
@@ -962,7 +1384,7 @@ export class VesselBattle {
       if (wounds.length > 8) wounds.shift();
     }
     this.effects.push({
-      position: point ?? [...(isRound(source) ? source : target).position],
+      position: point ?? (isRound(source) ? add(target.position, scaled(from, 0.8)) : [...target.position]),
       time: this.time,
       friendly: source.friendly,
       from: isRound(source) ? undefined : [...source.position],
@@ -971,90 +1393,124 @@ export class VesselBattle {
       struck: target.id,
       kill: !target.hp,
     });
-    this.message =
+    const tale =
       target === this.flag && this.armor && target.hp
         ? target.name + ' · ' + note + ' · ' + source.name
         : target.name +
           (target.hp ? ' −' + damage + ' HP' : ' destroyed') +
           (note ? ' · ' + note : '') +
+          (source.kind !== 'Slug' && miss > 0.32 * target.length ? ' · near miss' : '') +
           ' · ' +
           source.name;
+    // Cannon fire is too steady to stop the clock for.
+    if (isRound(source) || !target.hp) {
+      // A salvo lands over many seconds. Its first hit stops the clock, and a
+      // hull that is lost does.
+      const more = this.log.some((e) => e.kind === 'hit' && this.time - e.time < 30);
+      this.note('hit', target.friendly ? target : source, tale, !target.hp || !more);
+    }
+    else this.message = tale;
   }
 
   private resolve() {
+    const { time } = this;
     for (const unit of this.units) {
       if (!unit.hp) continue;
-      if (isRound(unit)) {
-        const target = this.get(unit.target);
-        if (!target?.hp || unit.age > 42) unit.hp = 0;
-        else if (unit.age >= unit.ignition && crosses(unit, target)) {
-          this.hit(target, unit.kind === 'Missile' ? 18 : 32, unit);
-          unit.hp = 0;
-        }
-      } else if (unit.kind === 'Shuttle' || unit.deck?.mechanical || this.deck?.returning(unit)) continue;
-      else if (unit.kind === 'Fighter') {
+      if (isRound(unit)) this.arrive(unit);
+      else if (unit.kind === 'Fighter' && !unit.deck?.mechanical && !this.deck?.returning(unit)) {
         const target = this.get(unit.target);
         if (
           target &&
           unit.age >= unit.ignition &&
-          this.time >= unit.nextFire &&
+          // Her guns take rounds as part of the point defense.
+          !isRound(target) &&
+          time >= unit.nextFire &&
           this.gunSolution(unit, target)
         ) {
-          this.hit(target, target.kind === 'Ship' ? 2 : 4, unit);
-          unit.nextFire = this.time + 2.8;
-        }
-      } else if (unit === this.flag || unit.deployment) {
-        // Directed fire shares the command ship's magazine and cooldowns.
-        // On a platform intercept measure range to the near side.
-        const task = this.commands?.tasks.get(unit.id);
-        const enemy = task?.kind === 'Attack' && this.get(task.target);
-        if (
-          enemy &&
-          enemy.hp &&
-          this.time >= unit.nextFire &&
-          this.solution(unit, enemy, 'Missiles') &&
-          (this.staged || rangeTo(unit, enemy) < 16000)
-        ) {
-          const fired =
-            this.fire('Missiles', enemy, unit) ?? (enemy.kind === 'Ship' && this.fire('Torpedoes', enemy, unit));
-          if (fired) unit.nextFire = this.time + 6;
-        }
-      } else if (this.time >= unit.nextFire) {
-        const task = this.commands?.tasks.get(unit.id);
-        if (task && task.kind !== 'Attack') continue;
-        const target = unit.friendly ? this.get(task?.target ?? this.lock) : this.nearest(unit, 'Ship');
-        const round = (this.ticks + unit.id) % 3 ? 'Missiles' : 'Torpedoes';
-        if (target?.hp && (this.staged ? this.solution(unit, target, round) : !task || rangeTo(unit, target) < 16000)) {
-          this.launch(unit, target, round);
-          // A damaged battery takes longer to bring the next round up. The
-          // sum keeps its order: a whole battery adds exactly nothing.
-          const reload = (unit.friendly ? 17 : 15) + unit.id * 0.6;
-          const slowed = unit.battery ? reload / unit.battery - reload : 0;
-          unit.nextFire = this.time + (unit.friendly ? 17 : 15) + unit.id * 0.6 + slowed;
+          unit.nextFire = time + 2.8;
+          if (this.roll(unit.id * 5 + target.id) < 0.5) this.hit(target, target.kind === 'Ship' ? 2 : 4, unit);
         }
       }
     }
-    // Automatic point defense can break a single incoming track per cycle.
-    for (const ship of this.units) {
-      if (!ship.hp || (ship !== this.flag && !ship.rack)) continue;
-      // The flagship's own close defense answers to her circuits.
-      if (ship === this.flag && !this.readiness.pointDefense) continue;
-      if (this.time < (ship.defenseReady ?? 0)) continue;
-      const threat = this.units.find((u) => isRound(u) && u.hp && !u.friendly && rangeTo(u, ship) < defenseRange);
-      if (threat) {
-        this.hit(threat, 1, ship);
-        ship.defenseReady = this.time + 21;
-      }
+    this.gunnery();
+    // Point defense answers to the flagship's circuits and to the damage a
+    // ship has taken.
+    const shots = this.defense.step(
+      this.units,
+      time,
+      (salt) => this.roll(salt),
+      (ship) => {
+        if (ship.kind === 'Fighter') return this.commands.screens(ship);
+        return ship === this.flag ? this.readiness.pointDefense : armed(ship);
+      },
+      (ship, round) => this.tracks.held(round) && !this.space.occluded(ship.position, round.position, this.origin),
+    );
+    for (const { by, round, layer, hit } of shots) {
+      if (layer !== 'belt' || hit)
+        this.effects.push({
+          position: [...round.position],
+          from: [...by.position],
+          size: hit ? 60 : 20,
+          time,
+          friendly: by.friendly,
+          weapon: 'Guns',
+          struck: round.id,
+          kill: hit,
+        });
+      if (hit) this.note('stopped', by, by.name + ' stops ' + round.name);
     }
     for (const unit of this.units)
-      if (!unit.hp && !isRound(unit) && unit !== this.flag) this.wrecks.push({ unit, time: this.time });
+      if (!unit.hp && !isRound(unit) && unit !== this.flag) this.wrecks.push({ unit, time });
     for (const u of this.units) if (!u.hp && u.deployment) this.lost.push(u.deployment);
     this.units = this.units.filter((u) => u.hp);
+    this.finish();
+    const lock = this.get(this.lock);
+    if (!lock || !this.tracks.known(lock)) this.lock = this.targets.find((u) => u.kind === 'Ship')?.id ?? this.targets[0]?.id ?? 0;
+    this.effects = this.effects.filter((e) => time - e.time < 0.8);
+  }
+  // The same throw always comes out the same way: the battle keeps no dice.
+  private roll(salt: number) {
+    return spread(this.ticks, salt);
+  }
+
+  // A round against its target: a direct hit, a near miss or gone past.
+  private arrive(round: Unit) {
+    const target = this.get(round.target);
+    const { life } = arms[shellOf(round.kind as RoundKind)];
+    if (!target?.hp || round.age > round.ignition + life) {
+      round.hp = 0;
+      return;
+    }
+    if (round.age < round.ignition) return;
+    if (rangeTo(round, target) > 1e6 && this.space.occluded(round.previous, round.position, this.origin)) {
+      round.hp = 0;
+      this.note('miss', round, round.name + ' burned up over ' + this.worldName());
+      return;
+    }
+    const pass = closest(round, target);
+    if (!pass) return;
+    const { miss } = pass;
+    const slug = round.kind === 'Slug';
+    const how = slug
+      ? this.roll(round.id) < slugHit(miss, target.length)
+        ? 'direct'
+        : 'past'
+      : struck(miss, target.length, round.length);
+    const { damage } = arms[shellOf(round.kind as RoundKind)];
+    if (how === 'past') {
+      const far = miss > 1000 ? (miss / 1000).toFixed(miss > 1e4 ? 0 : 1) + ' km' : Math.round(miss) + ' m';
+      this.note('miss', round, round.name + ' passes ' + target.name + ' by ' + far);
+    } else this.hit(target, how === 'near' ? Math.round(damage * 0.4) : damage, round, miss);
+    round.hp = 0;
+  }
+
+  private finish() {
+    const ships = this.hostiles.filter((u) => u.kind === 'Ship');
     if (this.intercept) {
       this.promote();
       if (!this.flag.hp || !this.units.includes(this.flag)) this.outcome = 'disabled';
-      else if (!this.targets.some((u) => u.kind === 'Ship')) this.outcome = 'cleared';
-      else if (!this.closing && this.battleTime >= battleLimit) this.outcome = 'escaped';
+      else if (!ships.length) this.outcome = 'cleared';
+      else if (this.over(ships)) this.outcome = 'escaped';
       if (this.outcome) {
         this.fighting = false;
         this.result =
@@ -1065,98 +1521,324 @@ export class VesselBattle {
               : 'Contact escaped';
       }
     } else if (!this.flag.hp) this.result = 'Aurora disabled';
-    else if (!this.targets.some((u) => u.kind === 'Ship')) this.result = 'Sector clear';
-    else if (!this.closing && this.battleTime >= battleLimit) this.result = 'Aurora defended';
-    if (!this.get(this.lock)) this.lock = this.targets[0]?.id ?? 0;
-    this.effects = this.effects.filter((e) => this.time - e.time < 0.8);
+    else if (!ships.length) this.result = 'Sector clear';
+    else if (this.over(ships)) this.result = 'Aurora defended';
+    if (this.result) {
+      this.queue = [];
+      this.log.push({ time: this.time, kind: 'end', text: this.result });
+      this.message = this.result;
+      this.alarm = true;
+    }
+  }
+  // Nobody is left who could still reach the other side. A raider who has
+  // broken off and gets away ends her part in it.
+  private over(ships: Unit[]) {
+    if (this.units.some((u) => isRound(u))) return false;
+    const ours = this.units.filter((u) => u.friendly && u.kind === 'Ship');
+    const quit = this.battleTime > 86_400;
+    return ships.every((foe) => {
+      let range = Infinity;
+      let opening = true;
+      for (const ship of ours) {
+        const r = subtract(foe.position, ship.position);
+        const d = Math.hypot(...r);
+        if (d >= range) continue;
+        range = d;
+        opening = dot(r, subtract(foe.velocity, ship.velocity)) > 0;
+      }
+      const far = opening && range > (foe.mind?.stance === 'Break off' ? away : 2 * away);
+      return far || (quit && range > away / 4);
+    });
+  }
+
+  // ── The clock ─────────────────────────────────────────────────────────
+
+  /** Ticks until something has to be looked at again. */
+  private stride() {
+    const { units } = this;
+    if (units.some((u) => u.lane !== undefined && u.age <= releaseTime)) return 1;
+    // Craft on the rails, the lifts or the way home need every step.
+    const craft = units.filter((u) => u.deck && (!settled.has(u.deck.stage) || this.deck?.returning(u)));
+    if (craft.some((u) => !this.deck?.far(u))) return 1;
+    // So does close formation work, which is flown in metres.
+    if (this.commands.close) return 1;
+    const inFlight = units.some(isRound);
+    const powered = units.some((u) => u.load > 0 || u.kind === 'Fighter');
+    let seconds = craft.length ? strides.close : inFlight ? strides.rounds : powered ? strides.power : strides.coast;
+    let ticks = Infinity;
+    const until = (tick: number) => {
+      if (tick > this.ticks) ticks = Math.min(ticks, tick - this.ticks);
+    };
+    for (const { at } of this.queue) until(Math.ceil(at / battleStep - 1e-6));
+    if (Number.isFinite(this.defense.next)) until(Math.ceil(this.defense.next / battleStep));
+    for (const unit of units) {
+      until(nextEdge(unit.course, this.ticks));
+      if (unit.jink) {
+        const phase = this.ticks % jinkEvery;
+        until(this.ticks - phase + (phase < jinkFor ? jinkFor : jinkEvery));
+      }
+      // Launch comes first: the motor lights when the tail is clear.
+      if (unit.age < unit.ignition) until(this.ticks + Math.ceil((unit.ignition - unit.age) / battleStep));
+      if (isRound(unit)) continue;
+      // Come down to the surface in fine steps, so that a hull stops on it.
+      const body = this.space.primaryFor(unit.position, this.origin);
+      if (!body) continue;
+      const r = body.position.map((x, i) => x + unit.position[i] - this.origin[i]) as Vec3;
+      const v = add(body.velocity, unit.velocity);
+      const radius = Math.hypot(...r);
+      const height = radius - body.radius - 50_000;
+      if (height <= 0) return 1;
+      const sink = -dot(r, v) / radius;
+      if (sink > 0) seconds = Math.min(seconds, Math.max(1, height / sink));
+    }
+    for (const a of units) {
+      if (!a.hp) continue;
+      const round = isRound(a);
+      if (!round && !a.friendly) continue;
+      for (const b of units) {
+        if (b.friendly === a.friendly || !b.hp || isRound(b)) continue;
+        const r = subtract(b.position, a.position);
+        const range = Math.hypot(...r);
+        const closing = -dot(r, subtract(b.velocity, a.velocity)) / Math.max(1, range);
+        if (round) {
+          // Only the hull she was fired at can be hit by her, and a fighter
+          // sent to meet her needs the same fine steps.
+          if (b.id !== a.target && b.target !== a.id) continue;
+          if (range <= tickWithin) return 1;
+          if (closing > 0) seconds = Math.min(seconds, (range - tickWithin) / closing);
+          continue;
+        }
+        if (range <= together) return 1;
+        if (range < watchful) seconds = Math.min(seconds, strides.contact);
+        if (range <= tickWithin) seconds = Math.min(seconds, strides.close);
+        else if (closing > 0) seconds = Math.min(seconds, Math.max(strides.close, (range - tickWithin) / closing));
+        if (a.kind === 'Fighter' || b.kind === 'Fighter')
+          if (range < 1000 * SORTIE_RANGE) seconds = Math.min(seconds, strides.close);
+      }
+    }
+    return Math.max(1, Math.min(ticks, Math.floor(seconds / battleStep + 1e-6)));
+  }
+
+  // What each pilot asks of the drive, as a steady thrust over the stride.
+  private burns(seconds: number) {
+    return this.units.map((unit) => {
+      const [desired, limit] = this.pilot(unit, seconds);
+      const change = subtract(desired, unit.velocity);
+      const demand = Math.hypot(...change);
+      const dv = Math.min(demand, unit.deltaV, limit * this.share(unit) * gravity * seconds);
+      return dv > 1e-9 ? scaled(change, dv / (demand * seconds)) : undefined;
+    });
+  }
+  // What damage leaves of a drive. A course is already cut to it.
+  private share(unit: Unit) {
+    if (unit.course && thrustAt(unit.course, this.ticks)) return 1;
+    return unit === this.flag ? this.readiness.thrust : (unit.drive ?? 1);
+  }
+  // Wrecks and lost contacts fall with everything else.
+  private get adrift() {
+    return [...this.wrecks.map((w) => w.unit as { position: Vec3; velocity: Vec3 }), ...this.tracks.ghosts, ...this.commands.frames];
+  }
+
+  private move(ticks: number) {
+    const seconds = ticks * battleStep;
+    const burns = this.burns(seconds);
+    const { units } = this;
+    for (const unit of units) unit.previous = [...unit.position];
+    const impacts = this.space.stride([...units, ...this.adrift], burns, ticks, this.origin);
+    units.forEach((unit, i) => {
+      const burn = burns[i];
+      const a = burn ? Math.hypot(...burn) : 0;
+      unit.acceleration = burn ?? [0, 0, 0];
+      unit.load = a / gravity;
+      unit.deltaV = Math.max(0, unit.deltaV - a * seconds);
+      unit.age += seconds;
+      if (burn && unit.kind === 'Ship' && unit !== this.flag) comeAbout(unit, burn, seconds);
+    });
+    return impacts;
+  }
+
+  /** One long stride: decide, fly, then look at what came of it. */
+  private leap(ticks: number) {
+    this.orbit?.begin(this);
+    const impacts = this.move(ticks);
+    this.ticks += ticks;
+    this.units.forEach((unit, i) => {
+      if (impacts[i] && unit !== this.flag && unit.hp) {
+        unit.hp = 0;
+        this.note('miss', unit, unit.name + (isRound(unit) ? ' burned up over ' : ' lost over ') + this.worldName());
+      }
+      unit.trail.push([...unit.position]);
+      if (unit.trail.length > 49) unit.trail.shift();
+    });
+    this.wrecks = this.wrecks.filter((w) => this.time - w.time < wreckLife(w.unit));
+    this.deck?.track();
+    this.orbit?.guide(this);
+  }
+
+  // Between strides the picture runs on. It is the same flight, cut short,
+  // and it is taken back before the next stride is flown.
+  private look(ticks: number) {
+    if (ticks < 1) return;
+    this.held = {
+      field: this.space.hold(),
+      units: this.units.map((unit) => {
+        const { position, previous, velocity, deltaV, load, age, acceleration } = unit;
+        return { unit, position, previous, velocity, deltaV, load, age, acceleration };
+      }),
+      adrift: this.adrift.map((body) => ({ body, position: body.position, velocity: body.velocity })),
+    };
+    this.move(ticks);
+    this.lead = ticks;
+    this.deck?.track();
+    this.orbit?.guide(this);
+  }
+  private rewind() {
+    if (!this.held) return;
+    this.space.release(this.held.field);
+    for (const { unit, ...state } of this.held.units) Object.assign(unit, state);
+    for (const { body, ...state } of this.held.adrift) Object.assign(body, state);
+    this.held = undefined;
+    this.lead = 0;
+    this.deck?.track();
+  }
+  /** An order takes effect where the picture stands, so a stride starts here. */
+  commit() {
+    if (!this.held) return;
+    this.ticks += this.lead;
+    this.carry -= this.lead * battleStep;
+    this.held = undefined;
+    this.lead = 0;
   }
 
   private gravityKick() {
-    if (!this.field) return;
-    for (const unit of this.units) this.field.kick(unit, this.origin, battleStep);
-    for (const { unit } of this.wrecks) this.field.kick(unit, this.origin, battleStep);
+    for (const unit of this.units) this.space.kick(unit, this.origin, battleStep);
+    for (const body of this.adrift) this.space.kick(body, this.origin, battleStep);
   }
 
-  advance(seconds: number, stopAtRange = false) {
-    const before = this.ticks;
+  /** Run the clock on. With `stop` it halts as soon as something happens
+   * that the captain should see, and the rest of the time is given back. */
+  advance(seconds: number, stop = false) {
+    const before = this.now;
+    this.rewind();
     this.carry += seconds;
+    this.alarm = false;
     while ((this.deck ? this.operating : !this.result) && this.carry + 1e-10 >= battleStep) {
-      this.carry -= battleStep;
-      this.orbit?.begin(this);
-      // Split the tidal kick around the common thrust/coast integrator.
-      // Gravity never debits the drive's remaining delta-v.
-      this.gravityKick();
-      // The deck hands out lifts and apron spots before anyone steers.
-      this.deck?.marshal();
-      // All decisions see the same start-of-tick positions.
-      const commands = this.units.map((u) => this.pilot(u));
-      this.units.forEach((unit, i) =>
-        fly(unit, commands[i][0], commands[i][1] * (unit === this.flag ? this.readiness.thrust : (unit.drive ?? 1))),
-      );
-      for (const { unit } of this.wrecks) {
-        unit.previous = [...unit.position];
-        unit.position = add(unit.position, scaled(unit.velocity, battleStep));
-      }
-      this.wrecks = this.wrecks.filter((w) => this.time - w.time < wreckLife(w.unit));
-      this.field?.advance(battleStep);
-      this.gravityKick();
-      this.ticks++;
-      this.orbit?.guide(this);
-      this.deck?.finishStep();
-      // A latched craft shares the carrier's acceleration even during an evasive burn.
-      for (const unit of this.units) {
-        if (unit.lane !== undefined && unit.age <= releaseTime + 1e-8) {
-          const rail = railState(-1, !!unit.lane, unit.age);
-          unit.position = add(this.flag.position, rail.position);
-          unit.velocity = add(this.flag.velocity, rail.velocity);
-          unit.load = rail.load;
-          this.commands?.updateLaunch(unit);
+      const ticks = this.stride();
+      if (ticks > 1) {
+        if (this.carry + 1e-10 < ticks * battleStep) {
+          this.look(Math.floor((this.carry + 1e-10) / battleStep));
+          break;
         }
-        if ((this.ticks - 1) % 10 === 0) {
-          unit.trail.push([...unit.position]);
-          if (unit.trail.length > 49) unit.trail.shift();
-        }
+        this.carry -= ticks * battleStep;
+        this.leap(ticks);
+        this.settle(ticks * battleStep);
+      } else {
+        this.carry -= battleStep;
+        this.step();
+        this.settle(battleStep);
       }
-      this.tracks.observe(this.units, battleStep, ratedG);
-      if (this.fighting && this.closing) {
-        const enemies = this.targets.filter((v) => v.kind === 'Ship');
-        const first = this.units.find(
-          (u) => u.friendly && u.kind === 'Ship' && enemies.some((v) => this.solution(u, v, 'Missiles')),
-        );
-        if (first || this.time - this.approachStart > 900) {
-          this.closing = false;
-          this.started = this.time;
-          this.message = first ? first.name + ' in range' : 'Contact breaking away';
-          // Leave the first salvo to the player when fast-forwarding.
-          if (stopAtRange) {
-            this.carry = 0;
-            break;
-          }
-        }
-      }
-      if (this.fighting) this.resolve();
-      if (this.result && this.deck && this.fighting) {
-        this.fighting = false;
-        this.finished = this.time;
-        // A disabled carrier still coasts and can receive surviving craft.
-        if (!this.flag.hp) this.mustered = false;
-        this.units = [
-          this.flag,
-          ...this.units.filter((u) => u.deck || (this.mustered && u.friendly && u.kind === 'Ship' && u !== this.flag)),
-        ];
-        // Pruning drops attack orders along with the hostiles. A surviving
-        // patrol keeps its ship manoeuvres, even during automatic recovery.
-        if (!this.mustered) this.commands?.tasks.clear();
-        this.deck.recall(this.units);
-      }
-      this.deck?.prune();
-      this.commands?.prune();
-      if (stopAtRange && this.result) {
+      if (stop && this.alarm) {
         this.carry = 0;
         break;
       }
     }
-    if (this.ticks !== before) this.orbit?.publish(this);
+    if (this.now !== before) {
+      this.space.refresh();
+      this.orbit?.publish(this);
+    }
     if (this.deck && !this.operating) this.carry = 0;
+    return this.alarm;
+  }
+
+  // One sixtieth of a second, for everything flown in metres.
+  private step() {
+    this.orbit?.begin(this);
+    // Split the tidal kick around the common thrust/coast integrator.
+    // Gravity never debits the drive's remaining delta-v.
+    this.gravityKick();
+    // The deck hands out lifts and apron spots before anyone steers.
+    this.deck?.marshal();
+    // All decisions see the same start-of-tick positions.
+    const commands = this.units.map((u) => this.pilot(u));
+    this.units.forEach((unit, i) => fly(unit, commands[i][0], commands[i][1] * this.share(unit)));
+    for (const unit of this.units)
+      if (unit.load > 0.01 && unit.kind === 'Ship' && unit !== this.flag && unit.acceleration)
+        comeAbout(unit, unit.acceleration, battleStep);
+    for (const body of this.adrift) body.position = add(body.position, scaled(body.velocity, battleStep));
+    this.wrecks = this.wrecks.filter((w) => this.time - w.time < wreckLife(w.unit));
+    this.space.advance(battleStep);
+    this.gravityKick();
+    this.ticks++;
+    this.orbit?.guide(this);
+    this.deck?.finishStep();
+    // A latched craft shares the carrier's acceleration even during an evasive burn.
+    for (const unit of this.units) {
+      if (unit.lane !== undefined && unit.age <= releaseTime + 1e-8) {
+        const rail = railState(-1, !!unit.lane, unit.age);
+        unit.position = add(this.flag.position, rail.position);
+        unit.velocity = add(this.flag.velocity, rail.velocity);
+        unit.load = rail.load;
+        this.commands.updateLaunch(unit);
+      }
+      if ((this.ticks - 1) % 10 === 0) {
+        unit.trail.push([...unit.position]);
+        if (unit.trail.length > 49) unit.trail.shift();
+      }
+    }
+  }
+
+  // What follows a step of any length: the sensor picture, the weapons and
+  // the end of the fight.
+  private settle(seconds: number) {
+    for (const unit of this.units) {
+      const { course } = unit;
+      if (!course) continue;
+      if (unit.friendly && course.burns.some((b) => b.from === this.ticks && b.from > 0 && b !== course.burns[0]))
+        this.note('burn', unit, unit.name + ' lights her drive');
+      if (finished(course, this.ticks) && this.time + battleStep / 2 >= course.arrive) {
+        unit.course = undefined;
+        if (unit.friendly && course.burns.length)
+          this.note('arrive', unit, unit.name + (course.kind === 'Attack' ? ' is in position' : course.kind === 'Break off' ? ' is clear' : ' has arrived'));
+        this.commands.arrived(unit, course);
+      }
+    }
+    this.watch(seconds);
+    this.commands.tend();
+    if (this.fighting) this.resolve();
+    if (this.result && this.deck && this.fighting) {
+      this.fighting = false;
+      this.finished = this.time;
+      // A disabled carrier still coasts and can receive surviving craft.
+      if (!this.flag.hp) this.mustered = false;
+      this.units = [
+        this.flag,
+        ...this.units.filter((u) => u.deck || (this.mustered && u.friendly && u.kind === 'Ship' && u !== this.flag)),
+      ];
+      // Pruning drops attack orders along with the hostiles. A surviving
+      // patrol keeps its ship manoeuvres, even during automatic recovery.
+      if (!this.mustered) this.commands.tasks.clear();
+      for (const unit of this.units) unit.jink = false;
+      this.deck.recall(this.units);
+    }
+    this.deck?.prune();
+    this.commands.prune();
   }
 }
+const cross = (a: Vec3, b: Vec3): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+/** Hours, minutes and seconds, as every clock in a fight reads. */
+export const clock = (time: number) => {
+  // Ticks add up to a hair under the second.
+  const t = Math.max(0, Math.floor(time + 0.01));
+  const parts = t >= 3600 ? [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60] : [Math.floor(t / 60), t % 60];
+  return parts.map((n, i) => (i ? String(n).padStart(2, '0') : String(n))).join(':');
+};
+export const km = (metres: number) => {
+  const d = metres / 1000;
+  return (d >= 10_000 ? Math.round(d / 100) * 100 : d >= 100 ? Math.round(d) : Number(d.toFixed(1))).toLocaleString('en') + ' km';
+};
+export const metresPerSecond = (value: number) =>
+  value >= 10_000 ? (value / 1000).toFixed(1) + ' km/s' : Math.round(value).toLocaleString('en') + ' m/s';

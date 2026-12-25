@@ -4,11 +4,12 @@ import { createBattleControls } from '../components/ship/VesselBattle';
 import { J2000 } from '../lib/astro/constants';
 import { fleetBook } from '../lib/vessel/fleet-book';
 import { OrderBook } from '../lib/vessel/orders';
-import { BattleField, localField } from './battle-field';
+import { openSpace, park, spaceAt } from './battle-trials';
+import { AdmiralOrbit } from './admiral-orbit';
 import { dispatchIntercept, interceptCommand } from './fleet-intercepts';
 import { ShipSession } from './ship-session';
 import { operationsLayer, threatWorlds } from './space-operations';
-import { battleLimit, ratedG, VesselBattle } from './vessel-battle';
+import { ratedG, rangeTo, VesselBattle } from './vessel-battle';
 
 afterEach(() => {
   fleetBook.clear();
@@ -16,8 +17,12 @@ afterEach(() => {
 });
 
 function closeContact(game: VesselBattle) {
-  const [x, y, z] = game.flag.position;
-  game.get(game.lock)!.position = [x + 10000, y, z];
+  const enemy = game.get(game.lock)!;
+  game.commit();
+  park(game, enemy, [10_000, 0, 0]);
+  enemy.mind = undefined;
+  enemy.docked = 0;
+  game.tracks.acquire(enemy, ratedG);
   game.tracks.observe(game.units, 0, ratedG);
 }
 
@@ -32,7 +37,7 @@ function intercept(world = 'jupiter', hull = 'defender') {
   session.advance(order.arrive);
   const here = session.snapshot(true);
   const mission = interceptCommand(here, order)!;
-  const field = localField(mission.observer.status, session.ship.gravity);
+  const field = spaceAt(session, mission.observer.status);
   return { session, target, order, here, mission, field };
 }
 
@@ -54,20 +59,42 @@ it.each([
   if (target.ship) expect(battle.get(battle.lock)?.model).toBe(target.ship.hull);
   expect(battle.deck).toBeUndefined();
   expect(battle.order('Wing')).toBeUndefined();
-  expect(battle.commands!.issue({ kind: 'Move', point: [300, 500, 60] })).toBe(true);
-  expect(battle.commands!.issue({ kind: 'Attack', target: battle.lock })).toBe(true);
-  expect(battle.tracks.of(battle.get(battle.lock)!)?.source).toBe('Lost');
+  // The contact is where the watch has her: the same place about the same
+  // world as on the Threat board, with the same speed.
+  const enemy = battle.get(battle.lock)!;
+  const { host, at } = battle.space.about(enemy.position, battle.origin);
+  expect(host).toBe(world);
+  mission.fix.offset.forEach((x, i) => expect(at[i]).toBeCloseTo(x, 0));
+  const about = battle.space.world(world, battle.space.elapsed).velocity;
+  const state = battle.space.state(enemy, battle.origin);
+  mission.fix.velocity.forEach((x, i) => expect(state.velocity[i] - about[i]).toBeCloseTo(x, 4));
+  expect(rangeTo(battle.flag, enemy)).toBeCloseTo(1000 * Math.hypot(...mission.fix.offset.map((x, i) => x - from(battle)[i])), -5);
+  expect(rangeTo(battle.flag, enemy)).toBeGreaterThan(10e6);
+  // Nothing hurries her in, and there is no clock on the fight.
+  battle.commands.pace = 'Hard';
+  expect(battle.commands.issue({ kind: 'Attack', target: battle.lock })).toBe(true);
+  expect(battle.flag.course!.deltaV).toBeLessThan(battle.flag.deltaV);
+});
+const from = (battle: VesselBattle) => battle.space.about(battle.flag.position, battle.origin).at;
+
+it('loses a raider that goes dark, says so, and finds her again by radar', () => {
+  const { mission, field } = intercept('jupiter', 'wayfarer');
+  const battle = new VesselBattle('eagle', field, false, mission);
+  const enemy = battle.get(battle.lock)!;
+  enemy.mind = undefined;
+  enemy.posture = 'link';
+  battle.advance(10);
+  expect(battle.tracks.of(enemy)!.source).toBe('Heat');
+  enemy.posture = 'silent';
+  battle.advance(10);
+  expect(battle.tracks.of(enemy)!.source).toBe('Lost');
   expect(battle.order('Missiles')).toBeUndefined();
-  battle.advance(1);
-  expect(battle.ammo.Missiles).toBe(12);
-  battle.advance(910, true);
-  expect(battle.closing).toBe(false);
-  expect(battle.battleTime).toBeCloseTo(0);
-  expect(battle.tracks.of(battle.get(battle.lock)!)?.source).toBe('Radar');
-  expect(battle.units.some((u) => u.kind === 'Missile' || u.kind === 'Torpedo')).toBe(false);
-  battle.advance(1);
+  expect(battle.message).toBe('Wayfarer · Track lost');
+  battle.flag.posture = 'radar';
+  battle.advance(10);
+  expect(battle.tracks.of(enemy)!.source).toBe('Radar');
+  expect(battle.order('Missiles')?.launcher).toBe(battle.flag.id);
   expect(battle.ammo.Missiles).toBe(11);
-  expect(battle.units.find((u) => u.kind === 'Missile' && u.friendly)?.launcher).toBe(battle.flag.id);
 });
 
 it('ignores a missing fix, an already recalled ship and a stale result from another tab', () => {
@@ -82,7 +109,7 @@ it('ignores a missing fix, an already recalled ship and a stale result from anot
 });
 
 it('keeps the home fleet and magazines intact, pauses on entry and resumes the same battle', () => {
-  const { mission, field, order } = intercept();
+  const { mission, field, order, session } = intercept();
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   const spend = vi.fn();
   const controls = createBattleControls(
@@ -90,7 +117,7 @@ it('keeps the home fleet and magazines intact, pauses on entry and resumes the s
     vi.fn(),
     () => 'eagle',
     vi.fn(),
-    () => new BattleField(),
+    () => new AdmiralOrbit(session.snapshot(true), session.ship),
     undefined,
     {
       kit: () => ({ Missiles: 3, Torpedoes: 2, reach: 16000 }),
@@ -98,7 +125,7 @@ it('keeps the home fleet and magazines intact, pauses on entry and resumes the s
     },
   );
   controls.command();
-  controls.setSpeed(2);
+  controls.setSpeed(10);
   flush();
   const local = controls.game()!;
   controls.takeCommand(mission, field);
@@ -108,6 +135,8 @@ it('keeps the home fleet and magazines intact, pauses on entry and resumes the s
   expect(controls.speed()).toBe(1);
   expect(controls.hud().flagship).toBe('Defender');
   closeContact(battle);
+  const viper = battle.create('Viper 1', 'falcon', 'Fighter', false, [...battle.get(battle.lock)!.position], [0, 0, 0], 12);
+  battle.tracks.acquire(viper, ratedG);
   controls.order('Torpedoes');
   controls.directAttack();
   flush();
@@ -128,7 +157,7 @@ it('keeps the home fleet and magazines intact, pauses on entry and resumes the s
   expect(controls.canResume(order)).toBe(true);
   expect(controls.game()).toBe(local);
   expect(controls.patrol()).toBe(true);
-  expect(controls.speed()).toBe(2);
+  expect(controls.speed()).toBe(10);
   expect(local.ammo.Torpedoes).toBe(2);
   expect(local.time).toBe(0);
   expect(spend).not.toHaveBeenCalled();
@@ -150,10 +179,10 @@ it('keeps orders and ammunition independent when switching between two engagemen
   const other = fleetBook.intercept('intrepid', order.arrive)!;
   session.advance(other.arrive - order.arrive);
   const now = session.snapshot(true);
-  const controls = createBattleControls(vi.fn(), vi.fn(), () => 'eagle', vi.fn());
+  const controls = createBattleControls(vi.fn(), vi.fn(), () => 'eagle', vi.fn(), openSpace);
   function join(deployment: typeof order) {
     const mission = interceptCommand(now, deployment)!;
-    controls.takeCommand(mission, localField(mission.observer.status, session.ship.gravity));
+    controls.takeCommand(mission, spaceAt(session, mission.observer.status));
     flush();
   }
   join(order);
@@ -182,13 +211,15 @@ it.each(['cleared', 'disabled', 'escaped'] as const)(
   (result) => {
     const { order, mission, field, session } = intercept();
     const battle = new VesselBattle('eagle', field, false, mission);
-    if (result === 'cleared') battle.get(battle.lock)!.hp = 0;
+    const enemy = battle.get(battle.lock)!;
+    if (result === 'cleared') enemy.hp = 0;
     if (result === 'disabled') battle.flag.hp = 0;
     if (result === 'escaped') {
-      battle.closing = false;
-      battle.started = -battleLimit;
+      // Far off, going away, and on her way out.
+      park(battle, enemy, [2e9, 0, 0], [30_000, 0, 0]);
+      enemy.mind!.stance = 'Break off';
     }
-    battle.advance(0.1);
+    battle.advance(result === 'escaped' ? 3 * 3600 : 90);
     expect(battle.outcome).toBe(result);
     expect(fleetBook.finishIntercept(order, order.arrive, result)).toBe(true);
     expect(fleetBook.finishIntercept(order, order.arrive, result)).toBe(false);

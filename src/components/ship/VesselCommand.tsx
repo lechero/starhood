@@ -26,6 +26,7 @@ import { burnSeconds, habits, sensorPicture, sourceTags } from '~/engine/vessel-
 import { SECONDS_PER_DAY, TAU } from '~/lib/astro/constants';
 import { unixMsFromJd } from '~/lib/astro/time';
 import { frigateMetres, radarReach } from '~/lib/flight/ranges';
+import { sightRadius } from '~/lib/flight/sight';
 import { aimedOrder, showDraft, type ChartAim } from '~/lib/vessel/draft';
 import { openFleetBook } from '~/lib/vessel/fleet-book';
 import { step as stepRun, type Run } from '~/lib/vessel/run';
@@ -129,6 +130,8 @@ export interface VesselDeck {
   passage?: { quote: (to: string) => PassageQuote; fly: (to: string) => string | undefined };
   // What Aurora should be ready for where she lies: the zone, and who holds the world she circles.
   watch?: () => Watch | undefined;
+  // One word for hostile ships in a fight with her now, which goes before the zone.
+  alarm?: () => string | undefined;
 }
 
 const glyphs: Record<StationKey, GlyphName> = {
@@ -868,7 +871,7 @@ export function VesselCommand(props: {
     };
     return [plan.depart, plan.arrive].map((at, i) =>
       plan.deltaV[i] > 0
-        ? exposure({ at, seconds: burnSeconds(plan.deltaV[i], g) }, hull, others, ring().host.radiusKm)
+        ? exposure({ at, seconds: burnSeconds(plan.deltaV[i], g) }, hull, others, sightRadius(ring().host))
         : undefined,
     );
   };
@@ -1340,6 +1343,7 @@ export function VesselCommand(props: {
     });
   }
   // Her order on the chart of the whole orbit, or the hull herself again.
+  const risk = () => props.deck.alarm?.() ?? riskNames[props.deck.watch?.()?.threat ?? 0];
   function watch() {
     if (!props.deck.charting()) return props.deck.chart();
     const ship = selected().capital;
@@ -1460,16 +1464,16 @@ export function VesselCommand(props: {
           {/* The watch is Aurora's own. Another hull in hand says nothing of it. */}
           <Show when={!selected().capital && props.deck.watch?.()}>
             {(watch) => (
-              <span class="vc-watch" data-threat={watch().threat} title={watch().detail}>
+              <span class="vc-watch" data-threat={props.deck.alarm?.() ? 3 : watch().threat} title={watch().detail}>
                 <Show when={props.onWatch} fallback={watch().title}>
                   <button
                     class="vc-watch-link"
                     aria-label={followedPatrol() ? 'View intercept for ' + followedPatrol()!.ship.name :
-                      'Threats · ' + riskNames[watch().threat] + ' · ' + watch().title}
+                      'Threats · ' + risk() + ' · ' + watch().title}
                     onClick={() => props.onWatch?.()}
                   >
                     <Glyph name="radar" size={14} />
-                    {followedPatrol() ? followedPatrol()!.ship.name + ' · Intercept' : 'Threats · ' + riskNames[watch().threat]}
+                    {followedPatrol() ? followedPatrol()!.ship.name + ' · Intercept' : 'Threats · ' + risk()}
                   </button>
                 </Show>
                 <Show when={!props.onWatch && watch().standing}>{(state) => <em>{standings[state()].name}</em>}</Show>
