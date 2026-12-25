@@ -23,8 +23,8 @@ export type Family = (typeof families)[number];
 export const familyNames: Record<Family, string> = {
   mac: 'MACs',
   rail: 'Rail guns',
-  energy: 'Plasma and pulse guns',
-  gun: 'Chain guns',
+  energy: 'Plasma, pulse and beam guns',
+  gun: 'Chain guns and coil guns',
   laser: 'Point defense',
   launcher: 'Launchers',
   shield: 'Shields',
@@ -40,11 +40,12 @@ export const familyNames: Record<Family, string> = {
 };
 
 /** Where the idea of a part comes from. */
-export type Universe = 'new-species' | 'frontiers' | 'starhood';
-/** How we know: the source says it, we worked it out, or it is our own. */
-export type Basis = { level: 'stated' | 'worked-out' | 'ours'; at?: string };
+export type Universe = 'new-species' | 'black-ship' | 'frontiers' | 'starhood';
+/** How we know: the source says it, its writers' own wiki does, we worked it out, or it is our own. */
+export type Basis = { level: 'stated' | 'wiki' | 'worked-out' | 'ours'; at?: string };
 export const stated = (at: string): Basis => ({ level: 'stated', at });
 export const workedOut = (at: string): Basis => ({ level: 'worked-out', at });
+export const wiki: Basis = { level: 'wiki' };
 export const ours: Basis = { level: 'ours' };
 
 /** What a part does. Every family has figures of its own and no free text. */
@@ -63,31 +64,61 @@ export type Effect =
       slows?: number;
       /** Seconds it can fire before the barrel must rest. */
       rest?: number;
+      /** Seconds it charges before a shot. Its heat comes in over that time. */
+      charge?: number;
     }
   | { kind: 'defense'; reach: Reach; stops: number }
   | { kind: 'launcher'; tubes: number; holds: number; cycle: number; rounds: readonly Ammo[] }
   // `covers` is the hull surface in square metres it was built for. On a
   // larger hull the same field is spread thinner. `climb` is points a second,
   // and `reboot` the seconds it is down before it climbs again.
-  | { kind: 'shield'; strength: number; covers: number; climb: number; reboot: number }
+  // With `layers` the strength is split over that many, one behind the other,
+  // and a hit that breaks one is spent on it.
+  | { kind: 'shield'; strength: number; covers: number; climb: number; reboot: number; layers?: number }
+  // The seconds a broken shield is down with this aboard.
+  | { kind: 'capacitor'; reboot: number }
+  // Keeps the air in behind an open door.
+  | { kind: 'field' }
   // Each emitter lets the field climb this much faster.
   | { kind: 'emitter'; climb: number }
-  | { kind: 'armor'; cut: number }
+  // `missiles` is the share it takes of a missile or a torpedo, and `tiles`
+  // how many hits it does that for. `heals` is the share that grows back in a day.
+  | { kind: 'armor'; cut: number; missiles?: number; tiles?: number; heals?: number }
   | { kind: 'supply' }
   // A hot fin is seen farther away: this much added to her infrared range.
   | { kind: 'cooling'; seen: number }
+  // Room for heat that the ship does not have to show yet. See heat.ts.
+  | { kind: 'store'; holds: number }
   | { kind: 'jump'; charge: number; cools: number; precise?: true }
-  | { kind: 'thrust'; gain: number }
+  // `plume` is the share of the usual distance at which her drive is seen.
+  | { kind: 'thrust'; gain: number; plume?: number }
+  // That many times her thrust, once, for a few seconds.
+  | { kind: 'burner'; times: number; seconds: number }
   | { kind: 'disruptor'; reach: Reach }
   | { kind: 'sensor'; gain: number }
+  // One loud sweep that finds what lies cold and still, and tells everyone who made it.
+  | { kind: 'scan'; reach: Reach }
+  | { kind: 'probes'; count: number }
+  // Cuts the links of a fleet inside its reach.
+  | { kind: 'jam'; reach: Reach }
+  // How much worse a ship without a mind of her own aims at this one.
+  | { kind: 'hack'; aim: number }
   | { kind: 'quiet'; cut: number }
+  // A skin that no lock holds on to, for a hull of up to this many metres.
+  | { kind: 'cloak'; covers: number }
   | { kind: 'link' }
   | { kind: 'decoy'; packs: number }
   | { kind: 'magazine'; missiles: number }
-  | { kind: 'mind'; aim: number; defense: number; repair: number }
+  // `strain` is the seconds of battle after which the help turns into harm.
+  | { kind: 'mind'; aim: number; defense: number; repair: number; strain?: number }
+  // Makes parts up to this size aboard, from ore and stores.
+  | { kind: 'workshop'; makes: 'S' | 'M' }
+  // Beds that bring a hurt crew member back in this many days, or food for this many people.
+  | { kind: 'care'; beds: number; days: number }
+  | { kind: 'garden'; feeds: number }
   // The clear room inside, in metres, and how much of what goes there.
   | { kind: 'hold'; room: [length: number, beam: number, height: number]; takes: Cargo; count: number };
-export type Cargo = 'fighters' | 'shuttles' | 'drones' | 'ship' | 'troops' | 'freight';
+export type Cargo = 'fighters' | 'shuttles' | 'drones' | 'ship' | 'troops' | 'freight' | 'pods' | 'prisoners';
 
 export const ammunition = [
   'slug',
@@ -120,6 +151,8 @@ export type Component = Part & {
   universe: Universe;
   /** Laid down with its ship. It is never made, sold or fitted elsewhere. */
   bound?: true;
+  /** No shop has it: its drawing has to be found, or the part itself, in a wreck. */
+  from?: 'drawing' | 'wreck';
 };
 
 /** Tonnes of a part by its length: solid guns weigh the most, hollow bays the least. */

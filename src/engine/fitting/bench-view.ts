@@ -13,8 +13,7 @@ import type { Loadout } from '../../lib/fitting/hardpoints';
 import type { Ship } from '../../lib/fitting/locker';
 import { auroraMaterial } from '../aurora/mesh';
 import { modelNear, OrbitInput } from '../camera';
-import { hulls } from '../new-species/hulls';
-import { isNewSpecies } from '../new-species-fleet';
+import { libraryHull } from '../library-hulls';
 import { shipOrbit } from '../ship-transit';
 import { createSky } from '../sky';
 import { makeGlowTexture } from '../textures';
@@ -30,7 +29,8 @@ const FREE = 0,
   WORN = 3;
 
 async function meshOf(hull: string): Promise<BufferGeometry | undefined> {
-  if (isNewSpecies(hull)) return (await hulls[hull]?.load())?.geometry();
+  const guest = libraryHull(hull);
+  if (guest) return (await guest.load()).geometry();
   const { bodyOf } = await import('./bodies');
   return bodyOf(hull)?.mesh;
 }

@@ -1,12 +1,16 @@
-// Run with node --import tsx scripts/evidence.ts [id ...].
+// Run with node --import tsx scripts/evidence.ts [black-ship] [id ...].
 // With ids it lists every file that rests on those lines of
-// docs/new-species/evidence.csv, so a corrected fact shows what it touches.
+// docs/new-species/evidence.csv, or of the log of the fleet it is given, so a
+// corrected fact shows what it touches.
 // Without ids it counts the lines and lists the facts that disagree.
 import { globSync, readFileSync } from 'node:fs';
 import { readEvidence } from './read-evidence';
 
-const lines = readEvidence();
-const asked = process.argv.slice(2);
+const fleets = ['new-species', 'black-ship'];
+const words = process.argv.slice(2);
+const fleet = words.find((word) => fleets.includes(word)) ?? 'new-species';
+const asked = words.filter((word) => !fleets.includes(word));
+const lines = readEvidence(`docs/${fleet}/evidence.csv`);
 if (!asked.length) {
   const count = (key: 'level' | 'from') =>
     Object.entries(Object.groupBy(lines, (l) => l[key])).map(([name, rows]) => `${rows!.length} ${name}`);

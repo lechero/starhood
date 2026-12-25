@@ -1,18 +1,17 @@
-// Run with node --import tsx scripts/new-species-views.ts <output directory> [hull ...] [view ...].
-// Draws a hull of The New Species with her standard parts on, square-on from
+// Run with node --import tsx scripts/fleet-views.ts <output directory> <hull ...> [view ...].
+// Draws a hull of a borrowed fleet with her standard parts on, square-on from
 // above, from port, from the bow and from the stern, then from off the port
-// bow and from under the starboard quarter. A hull is the name of her file in
-// src/engine/new-species, such as valor. Add "bare" to leave the parts off,
-// and "near" for a closer look at the bow half and the stern half.
+// bow and from under the starboard quarter. A hull is her id or the name of
+// her file, such as tns-valor or beak. Add "bare" to leave the parts off, and
+// "near" to draw at twice the size.
 // It then runs the survey: size, mounts, muzzles, loadout and outline.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Vector3, type BufferGeometry } from 'three';
+import { Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { partsGeometry } from '../src/engine/fitting/mount';
-import { isNewSpecies } from '../src/engine/new-species-fleet';
-import type { HullSpec } from '../src/engine/new-species/spec';
 import { survey } from '../src/engine/new-species/survey';
+import { hullOf } from './fleets';
 import { draw, views as square, type View } from './model-views';
 
 const oblique = (azimuth: number, elevation: number): View => {
@@ -31,14 +30,14 @@ const flags = new Set(['bare', 'near']);
 const angles = asked.filter((a) => a in views),
   hulls = asked.filter((a) => !(a in views) && !flags.has(a));
 if (!folder || !hulls.length)
-  throw new Error('Usage: node --import tsx scripts/new-species-views.ts <output directory> <hull ...> [view ...]');
+  throw new Error('Usage: node --import tsx scripts/fleet-views.ts <output directory> <hull ...> [view ...]');
 await mkdir(folder, { recursive: true });
 for (const name of hulls) {
-  const id = 'tns-' + name;
-  if (!isNewSpecies(id)) throw new Error(`${id} is not in src/engine/new-species-fleet.ts`);
-  const mesh: BufferGeometry = (await import(`../src/engine/new-species/${name}.ts`)).geometry();
-  const spec: HullSpec = (await import(`../src/engine/new-species/${name}.data.ts`)).spec;
-  const { problems, frame, standard, outline, triangles, across } = survey(id, mesh, spec);
+  const hull = hullOf(name),
+    spec = await hull.spec();
+  if (!spec) throw new Error(`Nobody has built ${hull.id} yet.`);
+  const mesh = await hull.geometry();
+  const { problems, frame, standard, outline, triangles, across } = survey(hull.size, mesh, spec);
   const parts = asked.includes('bare') ? undefined : partsGeometry(frame, standard);
   const whole = parts ? mergeGeometries([mesh, parts]) : mesh;
   for (const view of angles.length ? angles : Object.keys(views))

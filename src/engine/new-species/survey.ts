@@ -3,7 +3,7 @@ import { partById } from '../../lib/fitting/components';
 import { faults, frameOf } from '../../lib/fitting/hardpoints';
 import { barrels, drawn, seat, unitsPerMetre } from '../fitting/mount';
 import { partModel } from '../fitting/parts';
-import { sizeOfHull, type NewSpeciesHull } from '../new-species-fleet';
+import type { SizeRow } from '../fleet-table';
 import { rayTree } from '../ray-tree';
 import { shipOrbit } from '../ship-transit';
 import { slice } from '../station-slice';
@@ -12,23 +12,25 @@ import { orbitOf, type HullSpec } from './spec';
 // The checks every hull passes, for the views script and for the tests: her
 // size against the ladder, her mounts on her plating, her muzzles clear and
 // her loadout inside the rule. Each problem comes back as one sentence.
-export function outlineOf(mesh: BufferGeometry): HullSpec['outline'] {
+// `bow` is where she begins, 200 units ahead of the middle on all but the
+// rare hull that is taller than she is long.
+export function outlineOf(mesh: BufferGeometry, bow = 200): HullSpec['outline'] {
   return Array.from({ length: 11 }, (_, i) => {
-    const x = i === 0 ? 199.2 : i === 10 ? -199.2 : 200 - i * 40 + 0.03;
+    const x = i === 0 ? bow - 0.8 : i === 10 ? 0.8 - bow : bow - (i * bow) / 5 + 0.03;
     return slice(mesh, x).map((v) => Math.round(v / 0.4)) as [number, number, number];
   });
 }
 
-export function survey(hull: NewSpeciesHull, mesh: BufferGeometry, spec: HullSpec) {
-  const size = sizeOfHull(hull);
+export function survey(size: SizeRow<string>, mesh: BufferGeometry, spec: HullSpec) {
   const { frame, standard } = frameOf(size.name, size.metres, spec.mounts, partById);
   const problems = faults(frame, standard, partById);
   const scale = unitsPerMetre(size.metres);
 
   mesh.computeBoundingBox();
   const { min, max } = mesh.boundingBox!;
-  if (Math.abs(max.x - 200) > 0.05 || Math.abs(min.x + 200) > 0.05)
-    problems.push(`The hull runs from ${min.x.toFixed(2)} to ${max.x.toFixed(2)} and not from -200 to 200.`);
+  const bow = (200 * (size.deep ?? size.metres)) / size.metres;
+  if (Math.abs(max.x - bow) > 0.05 || Math.abs(min.x + bow) > 0.05)
+    problems.push(`The hull runs from ${min.x.toFixed(2)} to ${max.x.toFixed(2)} and not from ${-bow} to ${bow}.`);
   const across = { beam: (max.y - min.y) / scale, height: (max.z - min.z) / scale };
   for (const key of ['beam', 'height'] as const)
     if (Math.abs(across[key] / size[key] - 1) > 0.06)
@@ -79,7 +81,7 @@ export function survey(hull: NewSpeciesHull, mesh: BufferGeometry, spec: HullSpe
       }
     }
   }
-  const outline = outlineOf(mesh);
+  const outline = outlineOf(mesh, bow);
   if (spec.outline.length !== 11) problems.push('The outline needs 11 rows.');
   spec.outline.forEach((row, i) => {
     if (row.some((v, k) => Math.abs(v - outline[i][k]) > 4))
@@ -89,7 +91,7 @@ export function survey(hull: NewSpeciesHull, mesh: BufferGeometry, spec: HullSpe
     // Looking forward from astern, every drive has to be on the ship.
     const from = new Vector3(-240, y, z);
     if (hit(from, new Vector3(1, 0, 0)) === undefined) problems.push(`No hull ahead of the drive at y ${y}, z ${z}.`);
-    if (x < -201) problems.push(`The drive at y ${y}, z ${z} is behind the hull.`);
+    if (x < -bow - 1) problems.push(`The drive at y ${y}, z ${z} is behind the hull.`);
   }
   for (const { label, pose } of spec.views) {
     // From where the page puts the camera, nothing of hers may stand before

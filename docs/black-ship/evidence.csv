@@ -1,0 +1,98 @@
+id,about,fact,chapter,time,level,from,checked by,note
+class-1,principality/classes,A frigate of the Principality is 180 to 320 m long.,,,wiki,wiki,,
+class-2,principality/classes,A corvette of the Principality is 340 to 850 m long.,,,wiki,wiki,,
+class-3,principality/classes,"A destroyer of the Principality is 900 to 2,000 m long.",,,wiki,wiki,,
+class-4,principality/classes,"A cruiser of the Principality is 2,100 to 3,000 m long.",,,wiki,wiki,,
+class-5,principality/classes,"A battlecruiser of the Principality is 3,200 to 4,600 m long.",,,wiki,wiki,,
+class-6,principality/classes,"A battleship of the Principality is 5,000 to 6,500 m long.",,,wiki,wiki,,
+noir-navio-1,tbs-noir-navio,"Class sheet of the Reckoning class: 1,832 m long, 1,016 m wide at the stern and 200 m at the bow, 442 m high.",,,wiki,wiki,,conflicts with noir-navio-2
+noir-navio-2,tbs-noir-navio,"The destroyer in the asteroid is about 1,800 m long.",12,4:36:32,stated,caption,,conflicts with noir-navio-1
+beak-1,tbs-beak,"Class sheet: 300 m long, 85 m wide and 62 m high.",,,wiki,wiki,,conflicts with beak-2
+beak-2,tbs-beak,"The small black ships are 200 m long, between a patrol gunship and a frigate.",8,2:26:35,stated,caption,,conflicts with beak-1
+corvus-1,tbs-corvus,"Class sheet: 600 to 800 m long, 250 to 330 m wide, 120 to 160 m high, and most are large.",,,wiki,wiki,,
+shadow-1,tbs-shadow,"Class sheet: 1,200 m long, 480 m wide and 172 m high.",,,wiki,wiki,,from a later book
+revenant-1,tbs-revenant,"Class sheet: 2,050 m long, up to 1,150 m wide and 548 m high. The front is 230 by 200 m.",,,wiki,wiki,,from a later book
+impaler-1,tbs-impaler,"Class sheet: 3,100 m long, about 1,250 m wide and 536 m high.",,,wiki,wiki,,conflicts with impaler-2
+impaler-2,tbs-impaler,The black cruiser at Gint Trax is 3 km long.,9,2:38:24,stated,caption,,conflicts with impaler-1
+mauler-1,tbs-mauler,"Class sheet: 3,960 m long, about 1,000 m wide and 500 m high. The front is 300 by 200 m.",,,wiki,wiki,,conflicts with mauler-2; from a later book
+mauler-2,tbs-mauler,The drawing on the class sheet is 0.57 of the length wide and 0.29 high.,,,measured,sheet,,conflicts with mauler-1; from a later book
+regent-1,tbs-regent,"Class sheet: 7,600 m long, about 1,860 m wide and 1,240 m high.",,,wiki,wiki,,from a later book
+hot-pod-1,tbs-hot-pod,"We build her 12 m long, 5 m wide and 5 m high.",,,ours,ours,,
+orbital-pod-1,tbs-orbital-pod,"We build her 7 m long, 4 m wide and 4 m high.",,,ours,ours,,
+life-pod-1,tbs-life-pod,"We build her 5 m long, 3 m wide and 3 m high.",,,ours,ours,,
+mantis-1,tbs-mantis,"We build her 10 m long, 4.5 m wide and 3.5 m high.",,,ours,ours,,
+mining-drone-1,tbs-mining-drone,"We build her 6 m long, 4 m wide and 3 m high.",,,ours,ours,,
+probe-1,tbs-probe,"We build her 4 m long, 1.5 m wide and 1.5 m high.",,,ours,ours,,
+exalted-virtue-1,tbs-exalted-virtue,"We build her 2,900 m long, 1,000 m wide and 520 m high.",,,worked out,ours,,worked out from class-4 and exalted-virtue-2
+exalted-virtue-2,tbs-exalted-virtue,She is a large cruiser of the First Fleet.,2,11:14,stated,caption,,
+royal-favor-1,tbs-royal-favor,"We build her 140 m long, 52 m wide and 26 m high.",,,ours,ours,,
+royal-favor-2,tbs-royal-favor,The yacht enters the hangar of the flagship beside a hauler.,2,11:14,stated,caption,,
+d22-1,tbs-d22,"We build her 28 m long, 12 m wide and 8 m high.",,,worked out,ours,,worked out from d22-2
+d22-2,tbs-d22,Thirty Marines sit in the hold and eight seats are in the cockpit.,11,3:16:14,stated,caption,,
+navy-frigate-1,tbs-navy-frigate,"We build her 300 m long, 160 m wide and 84 m high.",,,worked out,ours,,worked out from class-1 and navy-frigate-2
+navy-frigate-2,tbs-navy-frigate,A frigate is larger than a black ship of 200 m.,8,2:26:35,stated,caption,,
+corvette-patrol-1,tbs-corvette-patrol,"We build her 400 m long, 150 m wide and 80 m high.",,,worked out,ours,,worked out from class-2
+corvette-escort-1,tbs-corvette-escort,"We build her 620 m long, 290 m wide and 167 m high.",,,worked out,ours,,worked out from class-2
+corvette-heavy-1,tbs-corvette-heavy,"We build her 820 m long, 345 m wide and 150 m high.",,,worked out,ours,,worked out from class-2
+navy-destroyer-1,tbs-navy-destroyer,"We build her 1,800 m long, 610 m wide and 325 m high.",,,worked out,ours,,worked out from class-3 and navy-destroyer-2
+navy-destroyer-2,tbs-navy-destroyer,"Wyatt takes 1,800 m for a full destroyer by size alone.",12,4:36:32,stated,caption,,
+light-destroyer-1,tbs-light-destroyer,"We build her 1,000 m long, 340 m wide and 180 m high.",,,worked out,ours,,worked out from class-3 and light-destroyer-2
+light-destroyer-2,tbs-light-destroyer,Wood Shaft gives Clara three light destroyers.,12,4:16:15,stated,caption,,
+navy-cruiser-1,tbs-navy-cruiser,"We build her 2,500 m long, 1,475 m wide and 475 m high.",,,worked out,ours,,worked out from class-4 and navy-cruiser-2
+navy-cruiser-2,tbs-navy-cruiser,A cruiser in the last trial has two rail guns that need time to warm up.,6,1:43:09,stated,caption,,
+navy-battleship-1,tbs-navy-battleship,"We build her 5,800 m long, 2,240 m wide and 1,100 m high.",,,worked out,ours,,worked out from class-6 and navy-battleship-2
+navy-battleship-2,tbs-navy-battleship,"The Third Fleet has no battleship, and people laugh at it for that.",4,41:45,stated,caption,,
+patrol-gunship-1,tbs-patrol-gunship,"We build her 120 m long, 76 m wide and 36 m high.",,,worked out,ours,,worked out from patrol-gunship-2
+patrol-gunship-2,tbs-patrol-gunship,A patrol gunship is smaller than a black ship of 200 m.,8,2:26:35,stated,caption,,
+raptor-1,tbs-raptor,A Raptor is 20 m long.,9,2:33:36,stated,caption,,
+raptor-2,tbs-raptor,On the official sheet the span is 0.89 of the length and the height 0.20.,,,measured,sheet,,
+raptor-2-1,tbs-raptor-2,"We build her 20 m long, 16.6 m wide and 3.2 m high.",,,ours,ours,,from a later book
+seagull-1,tbs-seagull,"We build her 15 m long, 14.8 m wide and 2.7 m high.",,,ours,ours,,
+vulture-1,tbs-vulture,"We build her 22 m long, 18.9 m wide and 4.4 m high.",,,ours,ours,,
+aquilon-1,tbs-aquilon,"We build her 38 m long, 29.6 m wide and 10.9 m high.",,,ours,ours,,
+harrier-1,tbs-harrier,"We build her 48 m long, 40 m wide and 13.3 m high.",,,ours,ours,,
+mauler-iv-1,tbs-mauler-iv,"We build her 60 m long, 38 m wide and 15 m high.",,,ours,ours,,
+compost-hauler-1,tbs-compost-hauler,"We build her 18 m long, 10 m wide and 7 m high.",,,worked out,ours,,worked out from d22-1 and compost-hauler-2
+compost-hauler-2,tbs-compost-hauler,The hauler is little more than a cockpit with oversized engines.,1,3:12,stated,caption,,
+waste-container-1,tbs-waste-container,"We build her 40 m long, 12 m wide and 12 m high.",,,worked out,ours,,worked out from waste-container-2
+waste-container-2,tbs-waste-container,The gas in one container breaks the outer hull of a black corvette.,1,5:37,stated,caption,,
+outpost-kaelen-1,tbs-outpost-kaelen,"We build her 700 m long, 420 m wide and 420 m high.",,,ours,ours,,
+cayston-corvette-1,tbs-cayston-corvette,"An old corvette of House Cayston is 800 m long, 200 m wide and 150 m high.",8,2:17:00,stated,caption,,
+rightful-path-1,tbs-rightful-path,"We build her 3,400 m long, 1,150 m wide and 560 m high.",,,worked out,ours,,worked out from class-5 and rightful-path-2
+rightful-path-2,tbs-rightful-path,She is the largest enemy ship at Gint Trax.,8,2:04:02,stated,caption,,
+asteroid-station-1,tbs-asteroid-station,"We build her 2,400 m long, 1,500 m wide and 1,300 m high.",,,worked out,ours,,worked out from noir-navio-1 and asteroid-station-2
+asteroid-station-2,tbs-asteroid-station,"Three ships are docked in a common asteroid, a destroyer of 1,800 m among them.",12,4:35:46,stated,caption,,
+jammer-post-1,tbs-jammer-post,"We build her 160 m long, 160 m wide and 90 m high.",,,ours,ours,,
+drazzan-cruiser-1,tbs-drazzan-cruiser,"A raiding cruiser is over 3 km long, nearly half as wide and only 300 m high.",15,6:09:43,stated,caption,,
+drazzan-destroyer-1,tbs-drazzan-destroyer,A raiding destroyer is about 2 km long.,15,6:09:43,stated,caption,,
+drazzan-fighter-1,tbs-drazzan-fighter,"We build her 23 m long, 18.4 m wide and 4.4 m high.",,,worked out,ours,,worked out from raptor-1 and drazzan-fighter-2
+drazzan-fighter-2,tbs-drazzan-fighter,A Drazzan fighter is bulkier than a Raptor.,15,5:52:47,stated,caption,,
+drazzan-gunship-1,tbs-drazzan-gunship,"We build her 56 m long, 39 m wide and 15 m high.",,,ours,ours,,
+drazzan-pod-1,tbs-drazzan-pod,"We build her 16 m long, 7 m wide and 7 m high.",,,worked out,ours,,worked out from drazzan-pod-2
+drazzan-pod-2,tbs-drazzan-pod,Groups of 20 and of about 30 raiders are met right after the landing.,16,6:36:21,stated,caption,,
+drazzan-shuttle-1,tbs-drazzan-shuttle,"We build her 30 m long, 14 m wide and 9 m high.",,,worked out,ours,,worked out from drazzan-pod-2
+longstride-1,tbs-longstride,"We build her 7,000 m long, 3,360 m wide and 1,700 m high.",,,ours,ours,,from a later book
+needle-1,tbs-needle,"We build her 22 m long, 14 m wide and 4.1 m high.",,,ours,ours,,
+ykanti-frigate-1,tbs-ykanti-frigate,"We build her 280 m long, 95 m wide and 55 m high.",,,ours,ours,,
+ykanti-frigate-2,tbs-ykanti-frigate,Frigates of the Ykanti guard a freighter in a trial.,6,1:26:29,stated,caption,,
+ykanti-freighter-1,tbs-ykanti-freighter,"We build her 350 m long, 110 m wide and 90 m high.",,,ours,ours,,
+pirate-fighter-1,tbs-pirate-fighter,"We build her 18 m long, 11.2 m wide and 4.8 m high.",,,ours,ours,,
+pirate-gunship-1,tbs-pirate-gunship,"We build her 90 m long, 34 m wide and 22 m high.",,,ours,ours,,
+pirate-destroyer-1,tbs-pirate-destroyer,"We build her 620 m long, 250 m wide and 140 m high.",,,ours,ours,,
+pirate-light-freighter-1,tbs-pirate-light-freighter,"We build her 260 m long, 88 m wide and 75 m high.",,,ours,ours,,
+pirate-heavy-freighter-1,tbs-pirate-heavy-freighter,"We build her 560 m long, 200 m wide and 205 m high.",,,ours,ours,,
+tilgor-fighter-1,tbs-tilgor-fighter,"We build her 20 m long, 16.4 m wide and 3.9 m high.",,,ours,ours,,
+ur-diviner-1,tbs-ur-diviner,"We build her 1,000 m from tip to tip, 970 m across and 700 m deep.",,,ours,ours,,from a later book
+wood-shaft-1,tbs-wood-shaft,"We build her 8,000 m long, 6,500 m wide and 4,000 m high.",,,ours,ours,,
+wood-shaft-2,tbs-wood-shaft,"More than 20,000 people leave with Clara, and the station goes on.",25,11:17:37,stated,caption,,
+defense-satellite-1,tbs-defense-satellite,"We build her 40 m long, 30 m wide and 30 m high.",,,ours,ours,,
+gun-platform-1,tbs-gun-platform,"We build her 120 m long, 90 m wide and 60 m high.",,,ours,ours,,
+tug-1,tbs-tug,"We build her 45 m long, 25 m wide and 20 m high.",,,ours,ours,,
+volantis-dock-1,tbs-volantis-dock,"We build her 3,000 m long, 2,200 m wide and 1,400 m high.",,,ours,ours,,
+volantis-dock-2,tbs-volantis-dock,"The dock follows the standard plan of the Principality, and the walk to the next hall takes many minutes.",20,8:31:30,stated,caption,,
+freighter-1,tbs-freighter,"We build her 320 m long, 90 m wide and 80 m high.",,,worked out,ours,,worked out from freighter-2
+freighter-2,tbs-freighter,571 pupils and 18 staff live aboard for more than five days.,20,8:34:41,stated,caption,,
+passenger-shuttle-1,tbs-passenger-shuttle,"We build her 24 m long, 10 m wide and 7 m high.",,,worked out,ours,,worked out from passenger-shuttle-2
+passenger-shuttle-2,tbs-passenger-shuttle,The shuttle takes at most 50 passengers.,20,8:25:05,stated,caption,,
+civil-fighter-1,tbs-civil-fighter,"We build her 17 m long, 10 m wide and 3.4 m high.",,,ours,ours,,
+dragonfly-1,tbs-dragonfly,"We build her 14 m long, 11 m wide and 3.6 m high.",,,ours,ours,,

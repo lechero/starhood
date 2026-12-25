@@ -12,6 +12,7 @@ import { sites, type Site } from './outposts/catalog';
 import { classes, isWarship, registry, type Class } from '../lib/flight/registry';
 import {
   covered,
+  isOpen,
   kinds,
   lateDiscovery,
   linkIndex,
@@ -23,7 +24,7 @@ import {
   type Section,
   type Universe,
 } from '../lib/encyclopedia/page';
-import type { NewSpeciesHull } from './new-species-fleet';
+import type { LibraryId } from './library-hulls';
 import type { Faction, SpeciesId } from '../data/new-species/text';
 import { newSpeciesPages } from '../data/new-species';
 import { classEntry, partPages } from './part-pages';
@@ -39,7 +40,7 @@ export type Source =
   | { model: Specimen }
   | { vessel: Class }
   /** A ship that is in the encyclopedia and not in the game. */
-  | { hull: NewSpeciesHull }
+  | { hull: LibraryId }
   /** A part of the catalog. */
   | { part: string }
   /** A flat drawing: the figure of a species, or the emblem and fleet of a faction. */
@@ -73,7 +74,7 @@ const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const metres = (m: number) => m.toLocaleString('en-US') + ' m';
 const worldName = (id: string) => livingSol.bodies.find((b) => b.id === id)?.name ?? id;
 
-export const encyclopedia: Entry[] = [
+const everything: Entry[] = [
   {
     id: 'aurora',
     name: 'UES Aurora',
@@ -224,6 +225,7 @@ export const encyclopedia: Entry[] = [
   ...newSpeciesPages,
   ...partPages(components),
 ];
+export const encyclopedia = everything.filter((entry) => isOpen(entry.universe));
 const byId = new Map(encyclopedia.map((entry) => [entry.id, entry]));
 export const entryById = (id: string) => byId.get(id);
 
