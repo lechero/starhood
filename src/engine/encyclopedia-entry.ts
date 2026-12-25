@@ -1,7 +1,7 @@
 import type { Emblem } from '~/data/encyclopedia/emblem';
-import type { Article, Fact, Link, Named, Section, Source, Universe } from '~/data/encyclopedia/page';
+import type { Article, Fact, Link, Named, Section, Source, Tier, Universe } from '~/data/encyclopedia/page';
 import type { SpeciesRecord } from '~/data/exforce/species';
-import type { Faction, SpeciesId } from '~/data/new-species/text';
+import type { SpeciesId } from '~/data/new-species/text';
 import type { Body } from '../lib/astro/types';
 import type { Class } from '../lib/flight/registry';
 import type { Round } from './aurora/ordnance-flight';
@@ -46,14 +46,13 @@ export type Picture =
   | { skippy: true }
   | { emblem: Emblem }
   | { chart: Chart }
-  // A ship, a part of the catalog, a people and the fleet of a power, all from
-  // the books that src/engine/encyclopedia-books.ts reads.
+  // A ship, a part of the catalog and a people from the books that src/engine/encyclopedia-books.ts reads.
   | { hull: NewSpeciesHull }
   | { part: string }
   | { figure: SpeciesId }
-  | { fleet: Faction }
   | { text: true };
 
+export type Height = { metres: number; tier: Tier };
 export type Names = { title: string; list: Named[]; book?: number };
 export type Entry = {
   id: string;
@@ -68,6 +67,8 @@ export type Entry = {
   sizeLabel?: string;
   // Length in metres, for the order by size and the size chart.
   metres?: number;
+  // How tall a people stands, for the line-up.
+  height?: Height;
   aliases?: string;
   emblem?: Emblem;
   // The book the subject turns up in. The name is covered before that.

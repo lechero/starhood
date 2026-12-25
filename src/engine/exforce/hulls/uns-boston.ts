@@ -178,7 +178,7 @@ function mast(b: HullBuilder) {
 
 export const model: ShipModel = {
   geometry,
-  skin: { seams: 1, plates: [9, 4], gloss: 0.9, sheen: 0x6fb2ff, film: 0.35 },
+  skin: { seams: 1, plates: [9, 4], gloss: 0.9, sheen: 0x6fb2ff, film: 0.1 },
   glow: jade,
   drives: halos(anteUpDrives, 2.8),
   close: [

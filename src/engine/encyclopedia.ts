@@ -4,12 +4,14 @@ import { exforceEntries } from './encyclopedia-exforce';
 import { categories, entry, type Entry } from './encyclopedia-entry';
 import { frontiersEntries } from './encyclopedia-frontiers';
 import { starhoodEntries } from './encyclopedia-starhood';
+import { settingOf } from '../lib/encyclopedia/page';
 
 export { categories, type Category, type Chart, type Entry, type Specimen } from './encyclopedia-entry';
 
 // Everything the encyclopedia holds, from every universe. Each page is brought
 // into one shape by the file of its universe. This one puts them together and
 // finds the links between them.
+const peopled = [...exforceEntries, ...bookEntries].filter((e) => e.height);
 const charts: Entry[] = [
   entry({
     id: 'chart/patrons',
@@ -30,13 +32,13 @@ const charts: Entry[] = [
     name: 'Shoulder to shoulder',
     category: 'Overviews',
     type: 'Chart of heights',
-    origin: 'Expeditionary Force',
-    universe: 'exforce',
+    origin: 'All universes',
+    universe: 'starhood',
     color: '#ffe3b8',
     description:
-      'Every people of Expeditionary Force with a known body, drawn to one scale beside a human. Most heights are our own estimates, and each species page says which.',
-    aliases: 'species size tall short compare',
-    links: [{ to: 'about/exforce', as: 'see also' }],
+      'Every people with a body, of every series, on one floor and to one scale. A solid line marks a height that the books or their readers give, and a dashed one our own estimate.',
+    aliases: 'species size tall short compare people peoples',
+    links: [...new Set(peopled.map((e) => settingOf(e.universe).page))].map((to) => ({ to, as: 'see also' as const })),
     source: { chart: 'heights' },
   }),
   entry({

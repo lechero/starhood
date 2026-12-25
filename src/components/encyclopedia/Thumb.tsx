@@ -1,12 +1,13 @@
 import { Show } from 'solid-js';
 import type { Entry } from '~/engine/encyclopedia';
+import { fileOf } from './pictures';
 
-/** The small picture of a page, taken with scripts/pictures.ts. A page with an
- * emblem, a drawing or words alone has none. */
-export const thumb = ({ id, source, emblem }: Pick<Entry, 'id' | 'source' | 'emblem'>) =>
-  emblem || 'text' in source || 'fleet' in source || 'chart' in source || id.startsWith('about/')
+/** The small picture of a page, taken with scripts/pictures.ts. A people is
+ * known by its face. A sign, a chart or words alone have none. */
+export const thumb = ({ id, source }: Pick<Entry, 'id' | 'source'>) =>
+  'emblem' in source || 'text' in source || 'chart' in source || id.startsWith('about/')
     ? undefined
-    : `/encyclopedia/index/${id.replaceAll('/', '-')}.webp`;
+    : `/encyclopedia/index/${fileOf(id)}.webp`;
 
 /** Its own model, small. It lies over the icon, so an icon shows where a picture is missing. */
 export function Thumb(props: { entry: Entry }) {

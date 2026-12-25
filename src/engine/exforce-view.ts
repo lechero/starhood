@@ -1,6 +1,5 @@
 import {
   AdditiveBlending,
-  Box3,
   Group,
   Mesh,
   PerspectiveCamera,
@@ -9,17 +8,16 @@ import {
   SpriteMaterial,
   Vector3,
   type BufferGeometry,
-  type ShaderMaterial,
+  type Object3D,
+  type WebGLRenderer,
 } from 'three';
 import type { Vec3 } from '../lib/astro/kepler';
 import { auroraMaterial } from './aurora/mesh';
-import { explorerGeometry } from './aurora/fittings';
-import { eagleGeometry } from './aurora/eagles';
-import { lengthM } from './aurora/airframes';
-import { registryPaint } from './aurora/paint';
-import { metresPerUnit } from './aurora/shell';
 import type { InteriorFrame } from './aurora/interior/view';
 import { modelNear, OrbitInput } from './camera';
+import { anyShip, type AnyShip } from './any-ship';
+import { shipOf } from './company';
+import { entryOf } from './encyclopedia';
 import { backdrop } from './exforce/backdrop';
 import {
   approach,
@@ -29,13 +27,14 @@ import {
   dock,
   type Bay,
   type Grip,
-  type Guest,
 } from './exforce/docking';
 import { loadHull } from './exforce/load';
-import { aboard, muzzlesOf, parked, type Moving, type Pose, type ShipModel, type State } from './exforce/model';
+import { aboard, muzzlesOf, type Moving, type Pose, type ShipModel, type State } from './exforce/model';
 import { person } from './exforce/person';
-import { hullSkin } from './exforce/skin';
+import { finishOf, type HullFinish } from './exforce/finish';
 import { exforceShip, type ExforceShip } from './exforce-fleet';
+import { daylight } from './finish/daylight';
+import { hollows, type Hollows } from './finish/hollows';
 import { salvoDuration, type Profile } from './fleet-arsenal';
 import { firingRange } from './fleet-range';
 import { loading, nothing, type Offer } from './exhibit';
@@ -104,11 +103,18 @@ export function firstGuest(model: ShipModel) {
   const known = [...(model.states ?? []).map((s) => s.docked), model.docked].flatMap((d) => Object.values(d ?? {}));
   return known.find((id) => exforceShip(id)?.category === (ships ? 'Ships' : 'Small craft')) ?? (ships ? 'kristang-frigate' : 'dodo');
 }
-// Starhood's own ships dock here too. Their ids start with this.
-export const ofStarhood = 'starhood:';
+
+/** Whatever stands in the sun throws a shadow and takes one. */
+function sunlit<T extends Object3D>(thing: T) {
+  thing.traverse((o) => {
+    if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
+  });
+  return thing;
+}
 
 export function exforceView(
   canvas: HTMLCanvasElement,
+  renderer: WebGLRenderer,
   ship: ExforceShip,
   read: () => Look,
   offer: (offer: Offer) => void,
@@ -121,7 +127,8 @@ export function exforceView(
   input.maxDistance = 2.4;
   const dot = makeGlowTexture(0.05),
     sky = createSky(dot, Math.min(window.devicePixelRatio, 2)),
-    world = backdrop(ship.species);
+    world = backdrop(ship.species),
+    light = daylight(renderer, scene);
   sky.setOpacity(0.96);
   const root = new Group();
   root.name = ship.name;
@@ -129,7 +136,9 @@ export function exforceView(
   scene.add(sky.group, world, root);
 
   const metres = ship.metres / 400;
-  const skins: ShaderMaterial[] = [];
+  // Units of the hull to a meter: every plate on this stage is as large as it says.
+  const grain = 400 / ship.metres;
+  const shades = new Map<BufferGeometry, Hollows>();
   const owned: BufferGeometry[] = [];
   const keep = <T extends BufferGeometry>(g: T) => (owned.push(g), g);
   const measured = (g: BufferGeometry) => {
@@ -140,12 +149,10 @@ export function exforceView(
   let dead = false,
     model: ShipModel | undefined,
     glow: SpriteMaterial | undefined,
-    body: Mesh<BufferGeometry, ShaderMaterial> | undefined,
+    body: Mesh<BufferGeometry, HullFinish> | undefined,
     range: ReturnType<typeof firingRange> | undefined,
     state: State | undefined,
-    beside = '',
-    companion: Group | undefined,
-    registry: ReturnType<typeof registryPaint> | undefined;
+    skin: HullFinish | undefined;
   const halos = new Group(),
     dressing = new Group(),
     quay = new Group(),
@@ -156,46 +163,30 @@ export function exforceView(
   let clock = 0,
     entered = 0;
 
-  // Another ship of the catalogue. A dozen of a kind share one mesh.
-  // `flying` is her shape out of the bay, if a small craft folds up inside it.
-  type Visitor = Guest & { skin: ShaderMaterial; flying?: () => BufferGeometry };
-  const known = new Map<string, Promise<Visitor | undefined>>();
+  // Another ship of the encyclopedia. A dozen of a kind share one mesh.
+  const guests: AnyShip[] = [];
+  const known = new Map<string, Promise<AnyShip | undefined>>();
+  async function fetch(id: string) {
+    const page = entryOf(id),
+      source = page && shipOf(page),
+      guest = source && (await anyShip(source, dot, grain));
+    if (!guest) return undefined;
+    if (dead) {
+      guest.dispose();
+      return undefined;
+    }
+    // The plating keeps its scale on a small guest.
+    guest.skin.follow?.(root);
+    guests.push(guest);
+    return guest;
+  }
   function other(id: string) {
     let found = known.get(id);
     if (!found) {
-      const row = exforceShip(id);
-      found = id.startsWith(ofStarhood)
-        ? starhood(id.slice(ofStarhood.length))
-        : row
-        ? loadHull(row.hull).then((theirs) => {
-            if (dead) return undefined;
-            const skin = hullSkin(theirs.skin);
-            skins.push(skin);
-            let out: BufferGeometry | undefined;
-            return {
-              mesh: keep(parked(theirs)),
-              skin,
-              metres: row.metres,
-              flying: theirs.parked ? () => (out ??= keep(theirs.geometry())) : undefined,
-            };
-          })
-        : Promise.resolve(undefined);
-      known.set(id, found);
+      known.set(id, (found = fetch(id)));
       found.catch(() => known.delete(id));
     }
     return found;
-  }
-  async function starhood(hull: string): Promise<Visitor | undefined> {
-    if (hull === 'aurora') {
-      registry ??= registryPaint();
-      const skin = auroraMaterial(registry);
-      skins.push(skin);
-      return { mesh: keep(explorerGeometry()), skin, metres: 400 * metresPerUnit };
-    }
-    const [{ hullGeometry }, { capitals }] = await Promise.all([import('./capital-model'), import('./capital-table')]);
-    const row = capitals.find((c) => c.hull === hull),
-      mesh = row && !dead ? hullGeometry(row.hull) : undefined;
-    return row && mesh ? { mesh: keep(mesh), skin: plain, metres: row.span } : undefined;
   }
   // One of them, at her true size beside this one.
   async function visitor(id: string) {
@@ -205,8 +196,10 @@ export function exforceView(
     mesh.scale.setScalar(guest.metres / ship.metres);
     return mesh;
   }
-  function moored(guest: Visitor) {
+  function moored(guest: AnyShip) {
     const mesh = new Mesh(guest.mesh, guest.skin);
+    if (guest.parts) mesh.add(guest.parts);
+    sunlit(mesh);
     mesh.matrixAutoUpdate = false;
     return mesh;
   }
@@ -222,7 +215,7 @@ export function exforceView(
       clamps = undefined;
     }
     if (!model?.clamp || !bays.some((b) => b.kind === 'clamp')) return;
-    clamps = new Mesh(clampMesh(model.clamp, bays, ship.metres, grips), body!.material);
+    clamps = sunlit(new Mesh(clampMesh(model.clamp, bays, ship.metres, grips), body!.material));
     quay.add(clamps);
   }
   async function fill(next: State | undefined) {
@@ -252,22 +245,17 @@ export function exforceView(
   }
 
   // One guest on her way to one bay, for the docking view.
-  type Arrival = { id: string; bay?: Bay; guest?: Visitor; rest?: Grip; mesh?: Mesh; parts?: Mesh[] };
-  const callIt = async (id: string) => {
-    if (id === ofStarhood + 'aurora') return 'UES Aurora';
-    if (!id.startsWith(ofStarhood)) return exforceShip(id)?.name;
-    const { capitals } = await import('./capital-table');
-    return capitals.find((c) => ofStarhood + c.hull === id)?.name;
-  };
+  type Arrival = { id: string; bay?: Bay; guest?: AnyShip; rest?: Grip; mesh?: Mesh; parts?: Mesh[] };
   let coming: Arrival | undefined;
   async function welcome(id: string) {
     const mine = ++visit;
     const next: Arrival = (coming = { id });
     quay.clear();
-    const kind = exforceShip(id)?.category === 'Small craft' ? 'pad' : 'clamp',
+    const page = entryOf(id),
+      kind = page?.category === 'Small craft' ? 'pad' : 'clamp',
       places = harbours(model!, kind);
-    const [name, guest] = await Promise.all([callIt(id), other(id).catch(() => undefined)]);
-    if (!name || !guest || !places.length || dead || mine !== visit) return;
+    const guest = await other(id).catch(() => undefined);
+    if (!page || !guest || !places.length || dead || mine !== visit) return;
     // The present look first, or another one of hers with a bay that will do.
     const trials = places.map(({ look, bays }) => ({ look, bays, rests: bays.map((bay) => ({ bay, rest: berth(bay, guest) })) }));
     const taken = trials.find(({ rests }) => rests.some(({ rest }) => !('refused' in rest))) ?? trials[0];
@@ -279,14 +267,14 @@ export function exforceView(
     if (!good || 'refused' in good.rest) {
       const reasons = rests.map(({ rest }) => ('refused' in rest ? rest.refused : ''));
       const word = reasons.includes('beam') ? 'wide' : reasons.includes('height') ? 'tall' : 'long';
-      tell({ dock: `${name} is too ${word} for the bays here.` });
+      tell({ dock: `${page.name} is too ${word} for the bays here.` });
       return wake();
     }
     const count = rests.filter(({ rest }) => !('refused' in rest)).length;
     setClamps(all.filter((b) => b !== good.bay));
     const mesh = moored(guest);
     const parts = moving(good.bay, good.rest).map(({ part }) => {
-      const piece = new Mesh(keep(part()), body!.material);
+      const piece = sunlit(new Mesh(keep(part()), body!.material));
       piece.matrixAutoUpdate = false;
       return piece;
     });
@@ -307,6 +295,12 @@ export function exforceView(
     for (const [i, { matrix }] of moving(bay, now).entries()) parts[i].matrix.copy(matrix);
   }
 
+  // The hollows of a hull are mapped once for each of her shapes.
+  function shaded(mesh: BufferGeometry) {
+    let map = shades.get(mesh);
+    if (!map) shades.set(mesh, (map = hollows(new Mesh(mesh, body!.material), body!.material)));
+    body!.material.shade(map);
+  }
   function shape(next: State | undefined) {
     const key = next?.geometry ? next : undefined;
     let mesh = meshes.get(key);
@@ -318,8 +312,9 @@ export function exforceView(
   function dress(next: State | undefined, crewed = true) {
     state = next;
     body!.geometry = shape(next);
+    shaded(body!.geometry);
     halos.visible = !next?.dark;
-    body!.material.uniforms.power.value = next?.dark ? 0 : 1;
+    body!.material.live.power.value = next?.dark ? 0 : 1;
     dressing.clear();
     movers.length = 0;
     flock.length = 0;
@@ -358,10 +353,11 @@ export function exforceView(
           if (!mesh || state !== next) return;
           mesh.position.set(...cargo.at);
           mesh.rotation.set(cargo.roll ?? 0, 0, cargo.yaw ?? 0, 'ZYX');
-          dressing.add(mesh);
+          dressing.add(sunlit(mesh));
           wake();
         })
         .catch(() => undefined);
+    for (const part of [body!, dressing]) sunlit(part);
     if (crewed) void fill(next);
     turn(0);
   }
@@ -381,51 +377,6 @@ export function exforceView(
       );
   }
 
-  // The other ship on the scale view: Aurora, an Eagle, or any ship of the books.
-  let space: { width: number; length: number } | undefined;
-  async function moor(id: string) {
-    beside = id;
-    companion?.removeFromParent();
-    companion = undefined;
-    space = undefined;
-    const group = new Group();
-    if (id === 'aurora') {
-      registry ??= registryPaint();
-      const skin = auroraMaterial(registry);
-      skins.push(skin);
-      const mesh = new Mesh(keep(explorerGeometry()), skin);
-      mesh.scale.setScalar(metresPerUnit / metres);
-      group.add(mesh);
-    } else if (id === 'eagle') {
-      const mesh = new Mesh(keep(eagleGeometry()), plain);
-      const size = new Box3().setFromObject(mesh, true);
-      mesh.scale.setScalar(lengthM.eagle / (size.max.x - size.min.x) / metres);
-      group.add(mesh);
-    } else {
-      const mesh = await visitor(id).catch(() => undefined);
-      if (!mesh || beside !== id) return;
-      group.add(mesh);
-    }
-    const theirs = new Box3().setFromObject(group, true);
-    const half = body!.geometry.boundingBox!.max.y,
-      gap = 0.14 * Math.max(half, theirs.max.y) + 4;
-    group.position.y = -(half + gap - theirs.min.y) - (theirs.max.y + theirs.min.y);
-    if (ship.metres < 130) {
-      const someone = new Mesh(keep(person()), plain);
-      someone.scale.setScalar(1 / metres);
-      someone.position.set(210 + 2.4 / metres, -group.position.y / 2, 0);
-      group.add(someone);
-    }
-    space = {
-      width: half - group.position.y - theirs.min.y,
-      length: Math.max(400, theirs.max.x - theirs.min.x),
-    };
-    companion = group;
-    root.add(group);
-    preset = '';
-    wake();
-  }
-
   let told = loading;
   function tell(news: Partial<Offer>) {
     told = { ...told, ...news };
@@ -436,13 +387,13 @@ export function exforceView(
     .then((loaded) => {
       if (dead) return;
       model = loaded;
-      const skin = hullSkin(model.skin);
-      skins.push(skin);
+      skin = finishOf(model, ship.metres);
+      skin.follow(root);
       const mesh = measured(model.geometry());
       meshes.set(undefined, mesh);
       body = new Mesh(mesh, skin);
       body.name = ship.name;
-      glow = new SpriteMaterial({ map: dot, color: model.glow, blending: AdditiveBlending, depthWrite: false });
+      glow = new SpriteMaterial({ map: dot, color: model.glow, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
       for (const [y, z, size, x = -201, alone] of model.drives)
         for (const side of y && !alone ? [-1, 1] : [1]) {
           const halo = new Sprite(glow);
@@ -456,6 +407,7 @@ export function exforceView(
         blending: AdditiveBlending,
         depthWrite: false,
         depthTest: false,
+        toneMapped: false,
       });
       flash.visible = false;
       root.add(body, halos, dressing, quay, flash);
@@ -485,7 +437,8 @@ export function exforceView(
     });
 
   const target = new Vector3(),
-    pivot = new Vector3();
+    pivot = new Vector3(),
+    middle = new Vector3();
   let preset = '',
     span = 0,
     spun = 0;
@@ -527,10 +480,6 @@ export function exforceView(
     if (detail === 'Battery') return model!.close[0].pose;
     if (detail === 'Bays') return model!.close[1].pose;
     if (detail === 'Docking') return pier();
-    if (detail === 'Scale') {
-      const { width, length } = space ?? { width: 500, length: 1200 };
-      return [0, body!.geometry.boundingBox!.max.y - width / 2, 0, 0, 0.06, 1.28 * Math.max(length / 0.855, width / 0.69)];
-    }
     if (state?.shot) return state.shot.pose;
     // Stand further back from a broad or a tall ship.
     const { min, max } = body!.geometry.boundingBox!;
@@ -538,7 +487,7 @@ export function exforceView(
     return [0, 0, (max.z + min.z) / 2, 0.64, 0.94, 515 + Math.max(0, bulk - 130) * 1.05];
   }
 
-  const render: InteriorFrame = (renderer, dt, reduced) => {
+  const render: InteriorFrame = (_renderer, dt, reduced) => {
     const { detail, spin, seconds, close, look, beside: mateId, approach: way } = read();
     const width = canvas.clientWidth,
       height = canvas.clientHeight;
@@ -556,10 +505,6 @@ export function exforceView(
       if (docking && coming?.id !== guest) void welcome(guest);
       if (!docking && coming) void fill(state);
       if (docking) bringIn(way);
-      const scale = detail === 'Scale';
-      const mate = mateId || (ship.metres < 130 ? 'eagle' : 'aurora');
-      if (scale && mate !== beside) void moor(mate);
-      if (companion) companion.visible = scale;
       if (detail === 'Weapons' && !range) {
         const armed = armament(model, muzzlesOf(meshes.get(undefined)!));
         if (armed) {
@@ -571,10 +516,10 @@ export function exforceView(
 
       const pose = stand(detail, close),
         [x, y, z, azimuth, polar, back] = pose;
-      const key = [detail, close && detail === 'Weapons', state?.id, scale ? beside : docking ? guest : ''].join('/');
+      const key = [detail, close && detail === 'Weapons', state?.id, docking ? guest : ''].join('/');
       if (preset !== key) {
         target.set(x, y, z);
-        if (!preset || reduced || scale || preset.startsWith('Scale')) {
+        if (!preset || reduced) {
           pivot.copy(target);
           span = back;
           input.setAngles(azimuth, polar);
@@ -595,7 +540,7 @@ export function exforceView(
 
       if (!reduced) clock += dt;
       turn(clock);
-      for (const skin of skins) if (skin.uniforms.time) skin.uniforms.time.value = clock;
+      for (const { live } of [skin!, ...guests.map((g) => g.skin)]) if (live) live.time.value = clock;
       animated = !reduced && (movers.length > 0 || flock.length > 0 || Boolean(model.skin?.phase));
 
       // She jumps in: a point of light, a flash, and the ship is there.
@@ -629,11 +574,13 @@ export function exforceView(
     sky.group.scale.setScalar(horizon);
     world.scale.setScalar(10 * horizon);
     world.position
-      .set(6.4, detail === 'Weapons' ? -16.6 : detail === 'Scale' ? -15.75 : -12.4, -19)
+      .set(6.4, detail === 'Weapons' ? -16.6 : -12.4, -19)
       .multiplyScalar(horizon)
       .applyQuaternion(camera.quaternion)
       .add(camera.position);
-    renderer.render(scene, camera);
+    // The sun throws shadows as far from her middle as she reaches.
+    const size = body?.geometry.boundingBox;
+    light.render(camera, middle, 0.56 * unit * (size ? size.max.distanceTo(size.min) : 400));
     return turning || moving || animated || (spin && detail !== 'Weapons');
   };
 
@@ -643,10 +590,13 @@ export function exforceView(
     zoom: (amount: number) => input.zoomBy(amount),
     dispose() {
       dead = true;
+      light.dispose();
+      for (const { map } of shades.values()) map.dispose();
       clamps?.geometry.dispose();
       input.dispose();
       for (const g of owned) g.dispose();
-      for (const m of skins) m.dispose();
+      for (const guest of guests) guest.dispose();
+      skin?.dispose();
       const effects = new Set<Mesh>();
       range?.root.traverse((node) => {
         if (node instanceof Mesh) effects.add(node);
@@ -656,7 +606,6 @@ export function exforceView(
         for (const m of [mesh.material].flat()) m.dispose();
       }
       plain.dispose();
-      registry?.dispose();
       glow?.dispose();
       flash.material.dispose();
       world.geometry.dispose();

@@ -3,6 +3,8 @@
 // drawn in one colour, the owner's own. It must be clear at 16 pixels.
 //
 // Each shape is an SVG path. `half` is the same colour, dimmed, for a field or
-// a shadow. `cut` takes the colour of the page behind it.
-export type Shade = 'full' | 'half' | 'cut';
+// a shadow. `cut` takes the colour of the page behind it. `line` is a path that
+// is drawn as a line of one weight, and not filled.
+export type Shade = 'full' | 'half' | 'cut' | 'line';
+export const lineWeight = 4.3;
 export type Emblem = [path: string, shade?: Shade][];

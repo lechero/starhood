@@ -27,7 +27,6 @@ import { sites } from './outposts/catalog';
 import { workboats } from './mining-shift';
 import { builtHulls } from './new-species/hulls';
 import { newSpeciesCraft, newSpeciesHulls } from './new-species-fleet';
-import { classEntry } from './part-pages';
 
 const ids = (query: string, ...rest: Parameters<typeof searchEntries> extends [string, ...infer R] ? R : never) =>
   searchEntries(query, ...rest).map((e) => e.id);
@@ -68,8 +67,6 @@ describe('the pages', () => {
     expect(exforceFleet.length).toBe(66);
     expect([storyPeoples.length, factions.length]).toEqual([14, 5]);
     expect([...builtHulls].sort()).toEqual([...newSpeciesHulls].sort());
-    // The fitting screen names a class the same way as the rest of the game.
-    for (const hull of classes) expect(classEntry(hull)).toBe(classPage(hull));
   });
 
   it('keep the ships of the books out of the game', () => {

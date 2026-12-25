@@ -21,7 +21,7 @@ import { auroraMaterial } from './aurora/mesh';
 import type { InteriorFrame } from './aurora/interior/view';
 import { modelNear, OrbitInput } from './camera';
 import type { Inspection } from './encyclopedia-view';
-import { loading, nothing, type Offer } from './exhibit';
+import { figureOffer, loading, nothing, type Offer } from './exhibit';
 import type { Carved, Clay } from './exforce/carve';
 import { flesh } from './exforce/flesh';
 import { shipOrbit } from './ship-transit';
@@ -64,6 +64,27 @@ function clayMesh(clay: Clay) {
   return mesh;
 }
 
+function stand(figure: Carved, into: Group, skin: Material, trim: Material) {
+  for (const clay of figure.clay) into.add(new Mesh(clayMesh(clay), skin));
+  if (figure.extras) into.add(new Mesh(clayMesh(figure.extras), trim));
+}
+/** A figure alone, without its floor, for a picture. It looks along +X, and up is +Z. */
+export async function carvedFigure(id: string) {
+  const figure = await carving(id),
+    root = new Group(),
+    skin = flesh(),
+    trim = auroraMaterial();
+  stand(figure, root, skin, trim);
+  return {
+    root,
+    dispose() {
+      for (const mesh of root.children) (mesh as Mesh).geometry.dispose();
+      skin.dispose();
+      trim.dispose();
+    },
+  };
+}
+
 // A height mark is a small plate of text that always faces the reader.
 function mark(text: string) {
   const canvas = document.createElement('canvas');
@@ -87,7 +108,7 @@ export function exforceFigureView(
   canvas: HTMLCanvasElement,
   id: string,
   color: number,
-  read: () => Pick<Inspection, 'shot' | 'spin' | 'look'>,
+  read: () => Pick<Inspection, 'shot' | 'spin' | 'detail'>,
   offer: (offer: Offer) => void,
   wake: () => void,
 ) {
@@ -111,11 +132,6 @@ export function exforceFigureView(
     self: Carved | undefined,
     other: Carved | undefined,
     asked = false;
-
-  const stand = (figure: Carved, into: Group) => {
-    for (const clay of figure.clay) into.add(new Mesh(clayMesh(clay), skin));
-    if (figure.extras) into.add(new Mesh(clayMesh(figure.extras), trim));
-  };
 
   // The floor: a pool of light in the people's colour and rings half a metre apart.
   const pool = new Mesh(
@@ -161,18 +177,12 @@ export function exforceFigureView(
     .then((figure) => {
       if (dead) return;
       self = figure;
-      stand(figure, people);
+      stand(figure, people, skin, trim);
       furnish(figure.height);
       offer({
         ...nothing,
-        shots: ['Standing', 'Face', 'From behind'],
-        looks:
-          id === 'human'
-            ? []
-            : [
-                { id: 'alone', label: 'Alone' },
-                { id: 'human', label: 'Beside a human' },
-              ],
+        ...figureOffer(id === 'human'),
+        shots: ['Whole body', 'Face', 'From behind'],
       });
       wake();
     })
@@ -193,20 +203,21 @@ export function exforceFigureView(
     wake();
   };
   const render: InteriorFrame = (renderer, dt, reduced) => {
-    const { shot, spin, look } = read();
+    const { detail, spin, ...rest } = read(),
+      pairUp = detail === 'Scale',
+      shot = pairUp ? 0 : rest.shot;
     if (!canvas.clientWidth || !canvas.clientHeight) return false;
     camera.aspect = canvas.clientWidth / canvas.clientHeight;
     let moving = false,
       distance = 5;
     if (self) {
-      const pairUp = look === 'human';
       if (pairUp && !asked) {
         asked = true;
         carving('human')
           .then((figure) => {
             if (dead) return;
             other = figure;
-            stand(figure, friend);
+            stand(figure, friend, skin, trim);
             wake();
           })
           .catch(() => (asked = false));

@@ -45,3 +45,12 @@ export const nothing: Offer = {
   takes: { ships: false, craft: false },
 };
 export const loading: Offer = { ...nothing, status: 'loading' };
+
+/** What every standing figure offers, of whatever series. A human needs no human beside it. */
+export const figureOffer = (human: boolean): Pick<Offer, 'views' | 'scale'> => ({
+  views: [
+    { detail: 'Hull', label: 'Figure' },
+    ...(human ? [] : [{ detail: 'Scale' as const, label: 'Beside a human' }]),
+  ],
+  scale: 'An average human stands alongside at the same scale. The marks on the pole are 10 cm apart.',
+});

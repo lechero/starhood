@@ -1,6 +1,18 @@
-import { Color, ExtrudeGeometry, Group, Mesh, PerspectiveCamera, Scene, ShaderMaterial } from 'three';
+import {
+  Color,
+  ExtrudeGeometry,
+  Group,
+  Mesh,
+  Path,
+  PerspectiveCamera,
+  Scene,
+  Shape,
+  ShaderMaterial,
+  ShapeUtils,
+  Vector2,
+} from 'three';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
-import type { Emblem } from '~/data/encyclopedia/emblem';
+import { lineWeight, type Emblem } from '~/data/encyclopedia/emblem';
 import type { InteriorFrame } from './aurora/interior/view';
 import { modelNear, OrbitInput } from './camera';
 import type { Inspection } from './encyclopedia-view';
@@ -42,6 +54,42 @@ const metal = (color: Color, enamel: boolean) =>
       }`,
   });
 
+/** The outline of a line of one weight, with round ends. A closed line has a hole in it. */
+function ribbon(points: Vector2[], half: number): Shape {
+  const line = points.filter((p, i) => !i || p.distanceTo(points[i - 1]) > 0.01),
+    closed = line.length > 2 && line[0].distanceTo(line[line.length - 1]) < 0.02;
+  if (closed) line.pop();
+  const n = line.length,
+    at = (i: number) => line[closed ? (i + n) % n : Math.min(n - 1, Math.max(0, i))];
+  const heading = (from: Vector2, to: Vector2) => to.clone().sub(from).normalize();
+  const side = (sign: number) =>
+    line.map((p, i) => {
+      const before = heading(at(i - 1), p),
+        after = heading(p, at(i + 1)),
+        way = before.clone().add(after).normalize(),
+        // At a corner the edge runs further out, and never further than two weights.
+        reach = half / Math.max(0.5, way.dot(after.lengthSq() ? after : before));
+      return new Vector2(p.x - sign * way.y * reach, p.y + sign * way.x * reach);
+    });
+  if (closed) {
+    // Which side is the outer one depends on the way the line was drawn.
+    const size = (edge: Vector2[]) => Math.abs(ShapeUtils.area(edge)),
+      [outer, inner] = [side(1), side(-1)].sort((a, b) => size(b) - size(a)),
+      shape = new Shape(outer);
+    shape.holes.push(new Path(inner));
+    return shape;
+  }
+  const cap = (end: Vector2, from: Vector2) => {
+    const start = Math.atan2(from.y - end.y, from.x - end.x);
+    return Array.from({ length: 7 }, (_, i) => {
+      const a = start - ((i + 1) * Math.PI) / 8;
+      return new Vector2(end.x + half * Math.cos(a), end.y + half * Math.sin(a));
+    });
+  };
+  const [left, right] = [side(1), side(-1).reverse()];
+  return new Shape([...left, ...cap(line[n - 1], left[n - 1]), ...right, ...cap(line[0], right[n - 1])]);
+}
+
 // A company, a navy or a clan has no body to show, so its sign stands on the
 // stage as a badge as thick as a coin, struck from the same shapes as the icon.
 export function emblemView(
@@ -68,9 +116,14 @@ export function emblemView(
   };
   const loader = new SVGLoader();
   for (const [i, [path, shade = 'full']] of emblem.entries()) {
-    const { from, deep, material } = looks[shade];
+    const { from, deep, material } = looks[shade === 'line' ? 'full' : shade];
     const drawn = loader.parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${path}"/></svg>`);
-    for (const shape of drawn.paths.flatMap((p) => SVGLoader.createShapes(p))) {
+    const shapes = drawn.paths.flatMap((p) =>
+      shade === 'line'
+        ? p.subPaths.map((line) => ribbon(line.getPoints(24), lineWeight / 2))
+        : SVGLoader.createShapes(p),
+    );
+    for (const shape of shapes) {
       const solid = new ExtrudeGeometry(shape, {
         // A later shape lies on the earlier ones, as it does in the icon.
         depth: deep + i * 0.12,

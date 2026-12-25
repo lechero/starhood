@@ -8,6 +8,7 @@ import { partReach } from '../lib/flight/ranges';
 import { classes, type Class } from '../lib/flight/registry';
 import type { Fact, Level, Link } from '../lib/encyclopedia/page';
 import type { BookPage } from './encyclopedia-books';
+import { classPage } from './encyclopedia-links';
 import { framed, frameFor } from './fitting/fleet-frames';
 import { builtHulls, newSpeciesShip } from './new-species/hulls';
 import { isNewSpecies, sizeOfHull } from './new-species-fleet';
@@ -16,9 +17,7 @@ import { isNewSpecies, sizeOfHull } from './new-species-fleet';
 // the recipes and the ships that carry the part, so nothing is written twice.
 
 export const partPage = (id: string) => 'part/' + id;
-/** A class of the registry shares its name with other pages, so its link says what it is. */
-export const classEntry = (hull: Class) => 'class-' + hull.toLowerCase().replace(/ /g, '-');
-const pageOfShip = (id: string) => ((classes as string[]).includes(id) ? classEntry(id as Class) : id);
+const pageOfShip = (id: string) => ((classes as string[]).includes(id) ? classPage(id as Class) : id);
 
 const mountNames = {
   turret: 'turret',

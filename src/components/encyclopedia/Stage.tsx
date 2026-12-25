@@ -1,16 +1,16 @@
 import { For, Loading, Show, createEffect, createMemo, createSignal, lazy, onSettled, useContext } from 'solid-js';
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
-import { auroraMetres } from '~/engine/canon-fleet';
-import { capitals, craft, isCraft } from '~/engine/capital-table';
+import { craft, isCraft } from '~/engine/capital-table';
+import { mates, ships, usualMate } from '~/engine/company';
 import { dockingOptions } from '~/engine/docking';
 import { entryOf, type Entry } from '~/engine/encyclopedia';
 import type { Inspection, encyclopediaView } from '~/engine/encyclopedia-view';
-import { exforceFleet } from '~/engine/exforce-fleet';
 import { loading, type Offer, type StageView } from '~/engine/exhibit';
 import { inspectionLabel, inspectionViews } from '~/engine/fleet-inspection';
 import { refittable, shipFor } from '~/engine/part-pages';
 import { berthNames } from '~/lib/flight/ship-docking';
 import { Silhouette } from './EntryIcon';
+import { ShipOptions } from './ShipOptions';
 import { standing } from './pictures';
 import { ReadingContext } from './reading';
 
@@ -18,13 +18,8 @@ import { ReadingContext } from './reading';
 const TryParts = lazy(() => import('./TryParts'));
 
 const lineup = craft.map((c) => c.name).join(', ') + ' and Petrel at matching scale.';
-// Starhood's ships that have a hull to dock with. Bases and platforms stay home.
-const ours = [
-  { id: 'starhood:aurora', name: 'UES Aurora', metres: auroraMetres },
-  ...capitals
-    .filter((c) => !c.unit && !isCraft(c.hull) && c.span <= 3000 && !/station/i.test(c.name))
-    .map((c) => ({ id: `starhood:${c.hull}`, name: c.name, metres: c.span })),
-];
+// The longest ship that is worth the try at a dock, in meters.
+const longest = 5000;
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The 3D stage. It stays in place while the reader goes from page to page, so
@@ -52,26 +47,20 @@ export function Stage(props: { entry: Entry }) {
   const [trying, tryOn] = createSignal<{ ship?: string; part?: string }>();
   const capital = createMemo(() => ('capital' in props.entry.source ? props.entry.source.capital : undefined));
   const port = createMemo(() => ('port' in props.entry.source ? props.entry.source.port : undefined));
-  const book = createMemo(() => ('exforce' in props.entry.source ? props.entry.source.exforce : undefined));
   const views = createMemo((): { detail: StageView; label: string }[] => {
     const ship = capital();
     return ship ? inspectionViews(ship).map((detail) => ({ detail, label: inspectionLabel(ship, detail) })) : offer().views;
   });
   const turns = () => !port() && !('site' in props.entry.source) && ['Hull', 'Battery', 'Bays'].includes(inspection().detail);
-  // Any ship of the books may lie beside another, if the reader may know her.
-  const mates = createMemo(() =>
-    exforceFleet.filter((ship) => ship.id !== book()?.id && reading.open({ book: entryOf(ship.id)?.book, universe: 'exforce' })),
-  );
-  // Whoever may come to dock. One collar fits every clamp, so Starhood's own
-  // ships are welcome as well.
+  // Any ship may lie beside any other, if the reader may know her.
+  const company = createMemo(() => mates(props.entry).filter(reading.open));
+  const usual = createMemo(() => usualMate(props.entry));
+  // Whoever may come to dock. One collar fits every clamp, so every fleet is welcome.
   const guests = createMemo(() => {
-    const { ships, craft: small } = offer().takes;
-    const from = (category: 'Ships' | 'Small craft') => mates().filter((ship) => ship.category === category);
-    return [
-      { name: 'Ships', ships: ships ? from('Ships') : [] },
-      { name: 'Small craft', ships: small ? from('Small craft') : [] },
-      { name: 'Ships of Starhood', ships: ships ? ours : [] },
-    ].filter((group) => group.ships.length);
+    const { ships: large, craft: small } = offer().takes;
+    return ships.filter(
+      (s) => s !== props.entry && (s.category === 'Ships' ? large && s.metres! <= longest : small) && reading.open(s),
+    );
   });
   // What the fitting screen opens with from this page.
   const trial = createMemo((): { ship?: string; part?: string } | undefined => {
@@ -81,7 +70,7 @@ export function Stage(props: { entry: Entry }) {
     return refittable.some((ship) => ship.id === id) ? { ship: id } : undefined;
   });
   // A sculpted people, cut out of its room, until the figure is there.
-  const waiting = createMemo(() => ('figure' in props.entry.source ? standing(props.entry.source.figure) : undefined));
+  const waiting = createMemo(() => standing(props.entry.id));
   let canvas!: HTMLCanvasElement;
   let view: ReturnType<typeof encyclopediaView> | undefined;
   let frame = 0,
@@ -180,10 +169,10 @@ export function Stage(props: { entry: Entry }) {
     if (detail === 'Weapons') return offer().weapon;
     if (detail === 'Docking') return offer().dock;
     if (detail !== 'Scale') return '';
+    const mate = entryOf(inspection().beside) ?? usual();
+    if (mate) return `${mate.name}, ${mate.size}, shown alongside at the same scale.`;
     const ship = capital();
-    if (ship) return isCraft(ship.hull) ? lineup : 'UES Aurora shown alongside at the same scale.';
-    if (offer().scale) return offer().scale;
-    return book() && book()!.metres < 130 && !inspection().beside ? 'Beside an Eagle fighter, 17 m, and a person.' : '';
+    return ship && isCraft(ship.hull) ? lineup : offer().scale || 'UES Aurora shown alongside at the same scale.';
   });
   return (
     <section class="en-stage" aria-label="3D model viewer">
@@ -392,41 +381,22 @@ export function Stage(props: { entry: Entry }) {
             Docked
           </label>
         </Show>
-        <Show when={book() && inspection().detail === 'Scale'}>
+        <Show when={company().length && inspection().detail === 'Scale'}>
           <label class="en-play">
             Beside{' '}
-            <select value={inspection().beside} onChange={(e) => patch({ beside: e.currentTarget.value })}>
-              <option value="">{book()!.metres < 130 ? 'An Eagle fighter' : 'UES Aurora'}</option>
-              <Show when={book()!.metres < 130}>
-                <option value="aurora">UES Aurora</option>
+            <select onChange={(e) => patch({ beside: e.currentTarget.value })}>
+              <Show when={!usual()}>
+                <option value="">The other fighters</option>
               </Show>
-              <For each={mates()}>
-                {(ship) => (
-                  <option value={ship.id}>
-                    {ship.name} · {ship.metres.toLocaleString('en-US')} m
-                  </option>
-                )}
-              </For>
+              <ShipOptions ships={company()} chosen={inspection().beside || usual()?.id} />
             </select>
           </label>
         </Show>
-        <Show when={book() && inspection().detail === 'Docking'}>
+        <Show when={inspection().detail === 'Docking'}>
           <label class="en-play">
             Dock{' '}
             <select onChange={(e) => patch({ beside: e.currentTarget.value, approach: 1 })}>
-              <For each={guests()} keyed={(group) => group.name}>
-                {(group) => (
-                  <optgroup label={group().name}>
-                    <For each={group().ships}>
-                      {(ship) => (
-                        <option value={ship.id} selected={ship.id === (inspection().beside || offer().guest)}>
-                          {ship.name} · {ship.metres.toLocaleString('en-US')} m
-                        </option>
-                      )}
-                    </For>
-                  </optgroup>
-                )}
-              </For>
+              <ShipOptions ships={guests()} chosen={inspection().beside || offer().guest} />
             </select>
           </label>
           <label class="en-play">

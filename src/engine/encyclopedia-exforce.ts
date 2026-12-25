@@ -73,6 +73,7 @@ const peoples = species.map((s): Entry => {
     aliases: s.nickname,
     size: s.height ? s.height.toLocaleString('en-US') + ' m' : undefined,
     sizeLabel: 'Height',
+    height: s.height ? { metres: s.height, tier: s.heightTier ?? 'ours' } : undefined,
     emblem: s.emblem,
     facts,
     links,

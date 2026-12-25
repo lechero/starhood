@@ -1,10 +1,10 @@
 import { For, Show, createMemo, useContext } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
-import { serials, universeIds, universes } from '~/lib/encyclopedia/page';
+import { universeIds, universes } from '~/lib/encyclopedia/page';
 import { categories, encyclopedia, entryOf, showcase, type Category } from '~/engine/encyclopedia';
 import { EntryIcon, Silhouette, glyphs } from './EntryIcon';
 import { BrowseContext } from './navigation';
-import { ReadingChoice, ReadingContext } from './reading';
+import { ReadingContext, ReadingList } from './reading';
 
 const about: Record<Category, string> = {
   Ships: 'From a courier with one captain to a battle platform.',
@@ -111,16 +111,7 @@ export function FrontPage() {
             ? `${covered()} pages and many lines are covered until you get there.`
             : 'Nothing is covered at the moment.'}
         </p>
-        <div>
-          <For each={serials}>
-            {(u) => (
-              <label>
-                {universes[u].name}
-                <ReadingChoice universe={u} />
-              </label>
-            )}
-          </For>
-        </div>
+        <ReadingList />
       </section>
     </section>
   );

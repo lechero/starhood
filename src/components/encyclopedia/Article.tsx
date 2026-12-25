@@ -4,9 +4,10 @@ import { tiers, universes, type Fact, type Named, type Tier, type Universe } fro
 import { entryOf, related, type Entry, type Tie } from '~/engine/encyclopedia';
 import { settingOf } from '~/lib/encyclopedia/page';
 import { EntryIcon } from './EntryIcon';
+import { FleetList } from './FleetList';
+import { LineUp, standers } from './LineUp';
 import { BrowseContext } from './navigation';
 import { Cover, ReadingChoice, ReadingContext, handOver } from './reading';
-import { HeightLineup } from './SpeciesFigure';
 
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 const number = (v: string | number) => (typeof v === 'number' ? v.toLocaleString('en-US') : v);
@@ -166,9 +167,14 @@ function Group(props: { as: string; ties: Tie[] }) {
 // The words of a page.
 // Under a chart the summary has been said already.
 export function Article(props: { entry: Entry; at?: string; brief?: boolean }) {
-  const browse = useContext(BrowseContext);
+  const browse = useContext(BrowseContext),
+    reading = useContext(ReadingContext);
   const ties = createMemo(() => related(props.entry));
   const setting = createMemo(() => settingOf(props.entry.universe));
+  // The other peoples of the same books.
+  const kin = createMemo(() =>
+    standers.filter((e) => e === props.entry || (e.universe === props.entry.universe && reading.open(e))),
+  );
   let root!: HTMLElement;
   onSettled(() => {
     if (props.at) root.querySelector('[data-at]')?.scrollIntoView({ block: 'center' });
@@ -186,8 +192,11 @@ export function Article(props: { entry: Entry; at?: string; brief?: boolean }) {
       <Show when={!props.brief}>
         <p class="en-lead">{props.entry.description}</p>
       </Show>
-      <Show when={'figure' in props.entry.source && props.entry.source.figure}>
-        {(id) => <HeightLineup id={id()} open={(there) => browse.go(there)} />}
+      <Show when={standers.includes(props.entry)}>
+        <div class="en-kin">
+          <LineUp peoples={kin()} current={props.entry.id} />
+          <a href={browse.to('chart/heights')}>Compare with the peoples of every series</a>
+        </div>
       </Show>
       <Show when={props.entry.facts.length}>
         <Facts facts={props.entry.facts} universe={props.entry.universe} />
@@ -218,6 +227,9 @@ export function Article(props: { entry: Entry; at?: string; brief?: boolean }) {
           </Cover>
         )}
       </For>
+      <Show when={props.entry.category === 'Organisations' || props.entry.category === 'Species'}>
+        <FleetList page={props.entry} />
+      </Show>
       <Show when={ties().length}>
         <section class="en-related" aria-label="Related pages">
           <h2>Related pages</h2>

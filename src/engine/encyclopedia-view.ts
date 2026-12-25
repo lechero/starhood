@@ -21,7 +21,7 @@ import { cycle } from './outposts/catalog';
 import type { Entry, Specimen } from './encyclopedia-entry';
 import { armamentText } from './armament';
 import { emblemView } from './emblem-view';
-import { loading, nothing, type Offer, type StageView } from './exhibit';
+import { figureOffer, loading, nothing, type Offer, type StageView } from './exhibit';
 import { exforceFigureView } from './exforce-figure-view';
 import { exforceView } from './exforce-view';
 import { arsenal, isArmed, portsFor } from './fleet-arsenal';
@@ -30,6 +30,9 @@ import { partById } from '../lib/fitting/components';
 import { partModel } from './fitting/parts';
 import { libraryHull, yardstick, yardstickNames } from './library-hulls';
 import { libraryView } from './library-view';
+import { shipOf, usualMate } from './company';
+import { entryOf } from './encyclopedia';
+import { pairView } from './pair-view';
 import { figureView, sculpted } from './figure-view';
 import type { BodyId } from './life/bodies';
 import type { InteriorFrame } from './aurora/interior/view';
@@ -254,6 +257,15 @@ export function encyclopediaView(
   type Stage = { render: InteriorFrame; reset(): void; zoom(amount: number): void; dispose(): void };
   let current: Entry | undefined;
   let active: Stage | undefined;
+  // The scale view of every ship is one stage: this ship, and any other beside her.
+  let pair: Stage | undefined;
+  let told = loading,
+    mooring: Offer['status'] = 'ready';
+  const report = () => offer(mooring === 'ready' ? told : { ...told, status: mooring });
+  const mate = () => {
+    const { entry, detail, beside } = read();
+    return detail === 'Scale' && shipOf(entry) ? (entryOf(beside) ?? usualMate(entry)) : undefined;
+  };
   let time = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const angles = ['Angled', 'Top down', 'Side'];
@@ -264,7 +276,11 @@ export function encyclopediaView(
   };
   // A stage that is still busy when the reader turns the page may say no more.
   const stage = ({ source, color }: Entry): Stage | undefined => {
-    const tell = (o: Offer) => current?.source === source && offer(o);
+    const tell = (o: Offer) => {
+      if (current?.source !== source) return;
+      told = o;
+      report();
+    };
     const fail = (error: unknown) => {
       console.error(error);
       tell({ ...nothing, status: 'failed' });
@@ -282,7 +298,7 @@ export function encyclopediaView(
         (shots) => tell({ ...nothing, shots }),
         wake,
       );
-    if ('exforce' in source) return exforceView(canvas, source.exforce, read, tell, wake);
+    if ('exforce' in source) return exforceView(canvas, renderer, source.exforce, read, tell, wake);
     if ('species' in source)
       return exforceFigureView(canvas, source.species.id, source.species.color, read, tell, wake);
     if ('emblem' in source) {
@@ -322,25 +338,32 @@ export function encyclopediaView(
         (shots) =>
           tell({
             ...nothing,
+            ...figureOffer(source.figure === 'human'),
             shots,
-            views: [
-              { detail: 'Hull', label: 'Figure' },
-              ...(source.figure === 'human' ? [] : [{ detail: 'Scale' as const, label: 'Beside a human' }]),
-            ],
-            scale:
-              'An average human stands alongside at the same scale. The marks on the pole are 10 cm apart.',
           }),
         wake,
       );
     }
-    // A chart, a fleet or plain words: nothing to turn.
-    if ('chart' in source || 'fleet' in source || 'text' in source) return undefined;
-    tell({ ...nothing, shots: angles });
+    // A chart or plain words: nothing to turn.
+    if ('chart' in source || 'text' in source) return undefined;
+    const ship = shipOf(read().entry);
+    tell({
+      ...nothing,
+      shots: angles,
+      views: ship
+        ? [
+            { detail: 'Hull', label: 'Hull' },
+            { detail: 'Scale', label: 'Scale' },
+          ]
+        : [],
+    });
     return objectView(canvas, renderer, source, read, wake);
   };
   const show = (entry: Entry) => {
     active?.dispose();
-    active = undefined;
+    pair?.dispose();
+    active = pair = undefined;
+    mooring = 'ready';
     current = entry;
     time = 0;
     active = stage(entry);
@@ -357,6 +380,25 @@ export function encyclopediaView(
         renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
       if (entry !== current) show(entry);
       if (!active) return false;
+      const beside = mate();
+      if (beside) {
+        pair ??= pairView(
+          canvas,
+          renderer,
+          entry,
+          () => mate() ?? beside,
+          (status) => {
+            mooring = status;
+            report();
+          },
+          wake,
+        );
+        return pair.render(renderer, dt, reduced.matches);
+      }
+      if (mooring !== 'ready') {
+        mooring = 'ready';
+        report();
+      }
       if (!reduced.matches) time = (time + dt) % cycle;
       return active.render(renderer, dt, reduced.matches) || ('site' in entry.source && !reduced.matches);
     },
@@ -365,12 +407,16 @@ export function encyclopediaView(
       if (current) show(current);
       wake();
     },
-    reset: () => active?.reset(),
-    zoom: (scale: number) => active?.zoom(scale),
+    reset() {
+      pair?.reset();
+      active?.reset();
+    },
+    zoom: (scale: number) => (mate() ? pair : active)?.zoom(scale),
     dispose() {
       current = undefined;
       resize.disconnect();
       active?.dispose();
+      pair?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },

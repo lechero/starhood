@@ -1,9 +1,11 @@
 import { For, Show, createContext, createSignal, flush, onSettled, useContext, type Accessor, type ParentProps } from 'solid-js';
+import { Glyph } from '~/components/ui/icons';
 import {
   covered,
   everything,
   finished,
   parseReading,
+  serials,
   settingOf,
   type Reading,
   type Universe,
@@ -47,12 +49,11 @@ export function createReading(): Reader {
 }
 
 // Give it a universe that has books. To show another one, make a new one.
-export function ReadingChoice(props: { universe: Universe; id?: string }) {
+export function ReadingChoice(props: { universe: Universe }) {
   const reading = useContext(ReadingContext);
   const books = () => settingOf(props.universe).books ?? [];
   return (
     <select
-      id={props.id}
       aria-label={`How far I have read ${settingOf(props.universe).name}`}
       value={String(finished(props.universe, reading.read()))}
       onChange={(e) => reading.finish(props.universe, Number(e.currentTarget.value))}
@@ -69,6 +70,41 @@ export function ReadingChoice(props: { universe: Universe; id?: string }) {
       </For>
       <option value={String(everything)}>Show everything</option>
     </select>
+  );
+}
+
+// One row for each series that has something to give away.
+export function ReadingList() {
+  return (
+    <div class="en-series">
+      <For each={serials}>
+        {(u) => (
+          <label>
+            {settingOf(u).name}
+            <ReadingChoice universe={u} />
+          </label>
+        )}
+      </For>
+    </div>
+  );
+}
+
+// The same choice at the top of every page. The browser closes it on Escape or
+// on a press beside it.
+export function ReadingMenu() {
+  return (
+    <div class="en-read">
+      <button type="button" popovertarget="en-reading" aria-label="How far I’ve read">
+        <b>
+          <span>How far </span>I’ve read
+        </b>
+        <Glyph name="down" size={14} />
+      </button>
+      <div id="en-reading" popover="auto">
+        <p>What turns up later in the books stays covered.</p>
+        <ReadingList />
+      </div>
+    </div>
   );
 }
 

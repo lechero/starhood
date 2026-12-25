@@ -8,10 +8,9 @@ import { FrontPage } from '~/components/encyclopedia/FrontPage';
 import { Stage } from '~/components/encyclopedia/Stage';
 import { BrowseContext, addressOf, placeOf, type Browse } from '~/components/encyclopedia/navigation';
 import { fetchOutlines } from '~/components/encyclopedia/outlines';
-import { ReadingChoice, ReadingContext, createReading } from '~/components/encyclopedia/reading';
+import { ReadingContext, ReadingMenu, createReading } from '~/components/encyclopedia/reading';
 import { Glyph } from '~/components/ui/icons';
 import { entryOf } from '~/engine/encyclopedia';
-import { settingOf } from '~/lib/encyclopedia/page';
 import '~/components/encyclopedia/encyclopedia.css';
 
 export default function Encyclopedia() {
@@ -39,11 +38,6 @@ export default function Encyclopedia() {
     return e && flat(e) ? e : undefined;
   });
   const model = createMemo(() => (drawing() ? undefined : entry()));
-  // The books the reading setting on top is about: those of the page, or else
-  // of the filter. The front page has a setting for each series.
-  const series = createMemo(
-    () => [asked()?.universe, place().universe].find((u) => u && settingOf(u).books) ?? 'exforce',
-  );
   const [drawer, setDrawer] = createSignal(false);
   let page!: HTMLDivElement;
   // Another page starts at its top. A new filter leaves the reader where they are.
@@ -88,12 +82,7 @@ export default function Encyclopedia() {
             <a class="en-brand" href="/encyclopedia" aria-label="Encyclopedia, front page">
               <Glyph name="book" size={18} /> <span>Encyclopedia</span>
             </a>
-            <label class="en-read">
-              <span>{settingOf(series()).short}: I have read to</span>
-              <Show when={series()} keyed>
-                {(universe) => <ReadingChoice universe={universe} />}
-              </Show>
-            </label>
+            <ReadingMenu />
             <button
               type="button"
               class="en-browse"

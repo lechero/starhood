@@ -1,19 +1,19 @@
 import { For, Show, createMemo, createSignal, useContext } from 'solid-js';
-import { universes, type Universe } from '~/data/encyclopedia/page';
+import type { Universe } from '~/data/encyclopedia/page';
 import type { SpeciesRecord } from '~/data/exforce/species';
-import type { Faction } from '~/data/new-species/text';
 import { encyclopedia, type Entry } from '~/engine/encyclopedia';
 import { species } from '~/engine/encyclopedia-exforce';
 import { isSculpted } from '~/engine/life/bodies';
+import { settingOf, universeIds } from '~/lib/encyclopedia/page';
 import { EmblemMark, Silhouette } from './EntryIcon';
-import { FleetChart } from './FleetChart';
+import { LineUp, standers } from './LineUp';
 import { BrowseContext } from './navigation';
-import { drawn, outline } from './outlines';
+import { drawn } from './outlines';
 import { ReadingContext, type Reader } from './reading';
 import { SpeciesFigure } from './SpeciesFigure';
 
 const tone = (color: number) => '#' + color.toString(16).padStart(6, '0');
-// Both charts of peoples are about Expeditionary Force.
+// Who serves whom is a chart of Expeditionary Force.
 const shown = (reading: Reader, book?: number) => reading.open({ book, universe: 'exforce' });
 const known = (reading: Reader) => species.filter((s) => shown(reading, s.article.book));
 
@@ -77,55 +77,34 @@ function Patrons() {
 
 // ---- Shoulder to shoulder.
 
-function Heights() {
-  const reading = useContext(ReadingContext),
-    browse = useContext(BrowseContext);
-  const all = createMemo(() =>
-    known(reading)
-      .filter((s) => s.height)
-      .sort((a, b) => a.height! - b.height!),
-  );
-  const top = createMemo(() => Math.ceil((Math.max(2, ...all().map((s) => s.height!)) + 0.15) * 2) / 2);
-  const lines = createMemo(() => Array.from({ length: top() * 2 + 1 }, (_, i) => i / 2));
+/** A choice of one universe out of those that have something to show. */
+function OneUniverse(props: { of: Entry[]; chosen?: Universe; choose: (universe?: Universe) => void }) {
+  const there = createMemo(() => universeIds.filter((u) => props.of.some((e) => e.universe === u)));
   return (
-    <div class="en-heights" style={{ '--top': top() }}>
-      <div class="en-ruler" aria-hidden="true">
-        <For each={lines()}>
-          {(m) => (
-            <i style={{ bottom: `calc(${m / top()} * var(--tall))` }}>
-              <span>{m.toFixed(1)} m</span>
-            </i>
-          )}
-        </For>
-      </div>
-      <ul>
-        <For each={all()} keyed={(s) => s.id}>
-          {(s) => {
-            const shape = createMemo(() => outline('species/' + s().id));
-            return (
-              <li>
-                <a href={browse.to('species/' + s().id)} style={{ '--tone': tone(s().color) }}>
-                  <Show when={shape()} fallback={<i />}>
-                    {(form) => (
-                      <svg
-                        viewBox={`0 0 100 ${form()[0]}`}
-                        style={{ height: `calc(${s().height! / top()} * var(--tall))`, 'aspect-ratio': `100 / ${form()[0]}` }}
-                        aria-hidden="true"
-                      >
-                        <path d={form()[1]} fill-rule="evenodd" />
-                      </svg>
-                    )}
-                  </Show>
-                  <b>{s().name}</b>
-                  <small>
-                    {s().height!.toFixed(2).replace(/0$/, '')} m{s().heightTier === 'wiki' ? '' : ' · our estimate'}
-                  </small>
-                </a>
-              </li>
-            );
-          }}
-        </For>
-      </ul>
+    <label>
+      Universe
+      <select
+        value={props.chosen ?? ''}
+        onChange={(e) => props.choose((e.currentTarget.value || undefined) as Universe | undefined)}
+      >
+        <option value="">All universes</option>
+        <For each={there()}>{(u) => <option value={u}>{settingOf(u).name}</option>}</For>
+      </select>
+    </label>
+  );
+}
+
+function Heights() {
+  const reading = useContext(ReadingContext);
+  const [only, choose] = createSignal<Universe>();
+  const shown = createMemo(() => standers.filter((e) => reading.open(e) && (!only() || e.universe === only())));
+  return (
+    <div class="en-sizes en-heights">
+      <form onSubmit={(e) => e.preventDefault()}>
+        <OneUniverse of={standers} chosen={only()} choose={choose} />
+        <p role="status">{shown().length} peoples</p>
+      </form>
+      <LineUp peoples={shown()} mixed={!only()} />
     </div>
   );
 }
@@ -133,6 +112,7 @@ function Heights() {
 // ---- Ships to scale.
 
 const spans = [60, 150, 400, 1000, 2000, 4000, 9000, 20000, 60000, 1e6, 4e6];
+const sized = encyclopedia.filter((e): e is Entry & { metres: number } => Boolean(e.metres && drawn(e.category)));
 function Sizes() {
   const reading = useContext(ReadingContext),
     browse = useContext(BrowseContext);
@@ -140,8 +120,7 @@ function Sizes() {
   const [only, choose] = createSignal<Universe>();
   const widest = () => spans[step()];
   const ships = createMemo(() =>
-    encyclopedia
-      .filter((e): e is Entry & { metres: number } => Boolean(e.metres && drawn(e.category)))
+    sized
       .filter((e) => reading.open(e) && (!only() || e.universe === only()))
       .sort((a, b) => a.metres - b.metres),
   );
@@ -164,15 +143,7 @@ function Sizes() {
             onInput={(e) => setStep(e.currentTarget.valueAsNumber)}
           />
         </label>
-        <label>
-          Universe
-          <select value={only() ?? ''} onChange={(e) => choose((e.currentTarget.value || undefined) as Universe | undefined)}>
-            <option value="">All universes</option>
-            <For each={(Object.keys(universes) as Universe[]).filter((u) => u !== 'starhood')}>
-              {(u) => <option value={u}>{universes[u].name}</option>}
-            </For>
-          </select>
-        </label>
+        <OneUniverse of={sized} chosen={only()} choose={choose} />
         <p role="status">
           {shown().length} of {ships().length} ships at this scale
         </p>
@@ -196,32 +167,12 @@ function Sizes() {
   );
 }
 
-// ---- The fleet of a power.
-
-function Fleet(props: { faction: Faction }) {
-  const browse = useContext(BrowseContext);
-  const [scaled, setScaled] = createSignal(true);
-  return (
-    <div class="en-fleet">
-      <div class="en-views" aria-label="Fleet chart" role="group">
-        <button type="button" aria-pressed={scaled() ? 'true' : 'false'} onClick={() => setScaled(true)}>
-          True scale
-        </button>
-        <button type="button" aria-pressed={scaled() ? 'false' : 'true'} onClick={() => setScaled(false)}>
-          By class
-        </button>
-      </div>
-      <FleetChart faction={props.faction} scaled={scaled()} open={(id) => browse.go(id)} />
-    </div>
-  );
-}
-
 // A people that nobody has sculpted yet has a drawing.
 const figureOf = ({ source }: Entry) =>
   'figure' in source && !isSculpted('tns-' + source.figure) ? source.figure : undefined;
-// A page with no model to turn: a chart, the fleet of a power, a drawing, or words alone.
+// A page with no model to turn: a chart, a drawing, or words alone.
 export const flat = (entry: Entry) =>
-  'chart' in entry.source || 'fleet' in entry.source || 'text' in entry.source || Boolean(figureOf(entry));
+  'chart' in entry.source || 'text' in entry.source || Boolean(figureOf(entry));
 
 export function ChartPage(props: { entry: Entry }) {
   const chart = createMemo(() => ('chart' in props.entry.source ? props.entry.source.chart : undefined));
@@ -240,9 +191,6 @@ export function ChartPage(props: { entry: Entry }) {
       </Show>
       <Show when={chart() === 'sizes'}>
         <Sizes />
-      </Show>
-      <Show when={'fleet' in props.entry.source && props.entry.source.fleet}>
-        {(faction) => <Fleet faction={faction()} />}
       </Show>
       <Show when={figureOf(props.entry)}>{(id) => <SpeciesFigure id={id()} />}</Show>
     </section>

@@ -1,6 +1,7 @@
+import type { Emblem } from '~/data/encyclopedia/emblem';
 import type { Fact, Relation, Tier } from '~/data/encyclopedia/page';
 import { newSpeciesPages } from '../data/new-species';
-import type { Faction, SpeciesId } from '../data/new-species/text';
+import type { SpeciesId } from '../data/new-species/text';
 import {
   settingOf,
   type Fact as BookFact,
@@ -33,13 +34,17 @@ export type BookPage = {
   size?: string;
   sizeLabel?: string;
   aliases?: string;
+  /** How tall a people stands. */
+  height?: { meters: number; level: Level };
+  /** The sign of a power, which is also its picture. */
+  emblem?: Emblem;
   facts?: readonly BookFact[];
   sections?: readonly Section[];
   links?: readonly Link[];
   /** The book this whole page gives away. Her name is covered with it. */
   spoils?: number;
   secret?: true;
-  source: { hull: NewSpeciesHull } | { part: string } | { figure: SpeciesId } | { fleet: Faction } | { text: true };
+  source: { hull: NewSpeciesHull } | { part: string } | { figure: SpeciesId } | { emblem: Emblem } | { text: true };
 };
 
 const categories: Record<Kind, Category> = {
@@ -101,6 +106,8 @@ export function fromBook(page: BookPage): Entry {
     size: page.size,
     sizeLabel: page.sizeLabel,
     metres: metresOf(page),
+    height: page.height && { metres: page.height.meters, tier: tiers[page.height.level] },
+    emblem: page.emblem,
     aliases: page.aliases,
     book: page.spoils,
     facts,

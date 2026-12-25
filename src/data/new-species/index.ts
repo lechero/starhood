@@ -11,6 +11,7 @@ import {
 import { armamentText } from '../../engine/armament';
 import { builtHulls, hulls, newSpeciesShip } from '../../engine/new-species/hulls';
 import { factText, type Fact, type Level } from '../../lib/encyclopedia/page';
+import { emblems } from './emblems';
 import { guides } from './guides';
 import { factions } from './org';
 import { shipTexts } from './ships';
@@ -91,6 +92,7 @@ export const newSpeciesPages: BookPage[] = [
     description: s.description,
     color: s.color,
     aliases: s.aliases,
+    height: s.height,
     facts: [
       ...(s.height
         ? [{ label: 'Average height', value: s.height.meters, unit: 'm', level: s.height.level, at: s.height.at }]
@@ -114,7 +116,8 @@ export const newSpeciesPages: BookPage[] = [
     facts: f.facts,
     sections: f.sections,
     links: f.links,
-    source: { fleet: f.id },
+    emblem: emblems[f.id],
+    source: { emblem: emblems[f.id] },
   })),
   ...guides,
 ];

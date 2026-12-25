@@ -7,14 +7,15 @@
 - **Search** looks at names first, then other names, then the text. Small typing mistakes are fine. A ship without a page of her own is found on the page of her class: search `Big Mac` and the Ruhar assault carrier opens at her name. Press `/` to go to the search box.
 - **Filter and sort** narrows the list by kind, universe and maker, and sorts it by kind, name or size.
 - **The address holds everything**: the page, the search and the filters. Copy it to share what you see. Old links such as `/encyclopedia?object=avendahl` still work.
-- **I have read to** covers what turns up later in the books. Expeditionary Force and The New Species each have their own setting. Covered text is not on the page at all until you ask for it, and the search does not find it. The choice stays on your device. A story between two books has a number between theirs, such as 3.5.
-- **Docking** is a view on the page of every ship with docking bays or a hangar. Pick a guest from any of the universes and move the slider to bring her in. If she does not fit, the page says why.
+- **How far I’ve read**, at the top of every page, covers what turns up later in the books. Expeditionary Force and The New Species each have their own setting. Covered text is not on the page at all until you ask for it, and the search does not find it. The choice stays on your device. A story between two books has a number between theirs, such as 3.5.
+- **Scale** lays another ship beside her, seen from above. **Beside** has the ships of every universe, up to 250 times longer or shorter. Zoom in and the camera moves to the smaller one.
+- **Docking** is a view on the page of every Expeditionary Force ship with docking bays or a hangar. Pick a guest from any of the universes and move the slider to bring her in. If she does not fit, the page says why.
 - **Try parts**, on a ship with free mounts, opens the fitting screen. **Try it on a ship**, on the page of a part, puts it on the smallest ship that can take it.
 - **Wake it** opens up a ship that sleeps. The slider beside it goes through the change by hand.
 - **The marks beside facts** say how sure each one is, and where in the story it is said. Tap a mark to read what it means.
 - On a phone, **Browse** opens the list over the page and keeps its place when you close it.
 
-Three charts are under **Overviews**: who serves whom, how tall everyone is, and ships to scale. The pages of the powers of The New Species show their whole fleet on one scale.
+Three charts are under **Overviews**: who serves whom, how tall everyone is, and ships to scale. The last two show every universe or the one you pick. The page of a people has the line-up of its own series, and the page of a power or a people with two ships or more lists its fleet on one scale.
 
 ## Where things are
 
@@ -51,4 +52,17 @@ A new class, port, power, station or capital gets a page by itself, because the 
 
 The New Species and the ship parts write their pages in a shape of their own, `BookPage`. `fromBook` in `encyclopedia-books.ts` turns each one into an entry, so those files do not need to know how the encyclopedia shows them. A new book universe needs a row in `universes`, with its books if it has something to give away. It can then write entries itself, or write `BookPage` records and add them to the last line of `encyclopedia-books.ts`.
 
-Emblems are plain shapes in a 64 × 64 square, in one colour. Check them small and large with `node --import tsx scripts/emblems.ts <output.svg> <data file>`.
+### What a new universe gets by itself
+
+These read the entries, whatever universe they are from. Do not build one of them for a single series.
+
+| What | It needs | Where |
+| --- | --- | --- |
+| A place in the line-up of heights | `height` with its tier, or a cut-out picture ([how to take one](LIVING-MODELS.md#pictures)) | `LineUp.tsx`, `pictures.ts` |
+| A fleet on the page of a power or a people | links from its ships, and their lengths and outlines | `FleetList.tsx` |
+| A seat beside any ship, in **Scale** and in **Docking** | a length, and a kind of model that `anyShip` can build | `company.ts`, `any-ship.ts`, `pair-view.ts` |
+| An emblem in the list and on the stage | `emblem`, and `source: { emblem }` when it is the picture of the page | `emblem.ts`, `emblem-view.ts` |
+| The buttons under a standing figure | `figureOffer` in what its view offers | `exhibit.ts` |
+| A row in **How far I’ve read** | `books` in its row of `universes` | `reading.tsx` |
+
+Emblems are plain shapes in a 64 × 64 square, in one colour. The shade `line` draws a path as a line of one weight. Check them small and large with `node --import tsx scripts/emblems.ts <output.svg> <data file>`.
