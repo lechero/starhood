@@ -1,6 +1,6 @@
 import { InstancedMesh, Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { auroraMaterial } from '../aurora/mesh';
+import { finishMaterial } from '../finish/finish';
 import { libraryHull } from '../library-hulls';
 import { alive } from './alive';
 import { hulls } from './hulls';
@@ -15,7 +15,7 @@ describe('what moves about a ship', () => {
   });
 
   it('turns the ball about the keel and leaves the lamps alone', () => {
-    const skin = auroraMaterial(),
+    const skin = finishMaterial({ metres: 1000 }),
       { spec, metres } = libraryHull('tbs-ur-diviner')!;
     const life = alive(spec, metres, inner(), skin, () => {});
     life.update(2);
@@ -27,7 +27,7 @@ describe('what moves about a ship', () => {
   });
 
   it('starts the clock of the bad lamps only when she is looked at', () => {
-    const skin = auroraMaterial(),
+    const skin = finishMaterial({ metres: 1000 }),
       { spec, metres } = libraryHull('tbs-pirate-heavy-freighter')!;
     const life = alive(spec, metres, undefined, skin, () => {});
     expect(skin.uniforms.flicker.value).toBe(0);
@@ -37,7 +37,7 @@ describe('what moves about a ship', () => {
   });
 
   it('flies shuttles of true size on their lanes at the Volantis dock', async () => {
-    const skin = auroraMaterial(),
+    const skin = finishMaterial({ metres: 1000 }),
       { spec, metres } = libraryHull('tbs-volantis-dock')!;
     const life = alive(spec, metres, undefined, skin, () => {});
     await hulls['tbs-passenger-shuttle']!.load();

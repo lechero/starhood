@@ -6,7 +6,7 @@ import { company, type Company } from './black-ship/company';
 import * as black from './black-ship/hulls';
 import { looks, type Look } from './black-ship/looks';
 import { hurt, type Hurt } from './black-ship/wounds';
-import { blackShip, isBlackShip, type BlackShipHull } from './black-ship-fleet';
+import { blackShip, isBlackShip, type BlackShipFleet, type BlackShipHull } from './black-ship-fleet';
 import type { SizeRow } from './fleet-table';
 import type { HullSpec } from './new-species/spec';
 import * as species from './new-species/hulls';
@@ -43,11 +43,11 @@ export type LibraryHull = {
   looks?: readonly Look[];
   /** She can go dark: her drives fade and her small guns sink into the hull. */
   hides: boolean;
-  /** How her fleet keeps her plating. Without one she wears the light material of the chart. */
-  coat?: Coat;
+  /** How her fleet keeps her plating. */
+  coat: Coat;
   load: () => Promise<{ geometry(): BufferGeometry; cage?(): BufferGeometry; inner?(): BufferGeometry }>;
 };
-const coats: Record<Stock, Coat> = {
+const coats: Record<Stock | BlackShipFleet, Coat> = {
   'united-systems': { lamps: 0.3, lampColor: [0.82, 0.92, 1], open: 0.55, worn: 0.5, clutter: clutters.navy },
   republic: {
     lamps: 0.3,
@@ -61,18 +61,38 @@ const coats: Record<Stock, Coat> = {
   'omni-union': { lamps: 0, open: 0.35, worn: 0.2, clutter: clutters.machine },
   'gont-insurrection': { lamps: 0.35, open: 0.85, worn: 1, clutter: clutters.patched },
   'old-human': { lamps: 0.2, open: 0.6, worn: 0.85, clutter: clutters.navy },
+  // Smooth, without a lamp, and nothing stands on her. A thin shine draws her edges.
+  black: { lamps: 0, open: 0.1, worn: 0, plated: 0.6, gloss: 0.7 },
+  astor: { lamps: 0.35, lampColor: [1, 0.8, 0.5], open: 0.3, worn: 0.25, clutter: clutters.navy },
+  navy: { lamps: 0.35, lampColor: [1, 0.8, 0.5], open: 0.5, worn: 0.5, clutter: clutters.navy },
+  // The Navy of yesterday: one lamp in four is out, and nobody paints.
+  cayston: { lamps: 0.2, lampColor: [1, 0.8, 0.5], open: 0.7, worn: 1, clutter: clutters.navy },
+  drazzan: { lamps: 0, open: 0, worn: 0.35, grown: true, gloss: 0.25 },
+  // Porcelain. Nothing on it looks added later.
+  ykanti: { lamps: 0.1, lampColor: [0.8, 0.78, 1], open: 0, worn: 0, plated: 0.35, gloss: 0.8 },
+  pirate: { lamps: 0.25, lampColor: [1, 0.62, 0.28], open: 0.9, worn: 1, clutter: clutters.patched },
+  'wood-shaft': { lamps: 0.45, lampColor: [1, 0.72, 0.4], open: 0.8, worn: 0.9, clutter: clutters.patched },
+  civil: { lamps: 0.3, lampColor: [1, 0.86, 0.62], open: 0.4, worn: 0.55, clutter: clutters.navy },
+  others: { lamps: 0.2, lampColor: [1, 0.72, 0.4], open: 0.3, worn: 0.35, clutter: clutters.machine },
 };
-function coatOf(id: NewSpeciesHull): Coat {
-  const { fleet, metres } = newSpecies[id],
-    coat = coats[fleet];
-  return fleet === 'united-systems' && metres > 4000 ? { ...coat, clutter: clutters.giant } : coat;
+/** Ships that nobody of their fleet would build. */
+const odd: Partial<Record<LibraryId, Coat>> = {
+  // Dead stone. She has no door and no hatch, and nobody knows how she moves.
+  'tbs-ur-diviner': { lamps: 0, open: 0, worn: 0.3, plated: 0.5 },
+};
+function coatOf(id: LibraryId): Coat {
+  const own = odd[id];
+  if (own) return own;
+  const { fleet, metres } = isNewSpecies(id) ? newSpecies[id] : blackShip[id],
+    coat: Coat = coats[fleet];
+  return coat.clutter === clutters.navy && metres > 4000 ? { ...coat, clutter: clutters.giant } : coat;
 }
 export function libraryHull(id: string): LibraryHull | undefined {
   if (!isLibraryHull(id)) return;
   const built = builtHull(id),
     ship = libraryShip(id),
     { name, metres } = librarySize(id),
-    coat = isNewSpecies(id) ? coatOf(id) : undefined;
+    coat = coatOf(id);
   if (!built || !ship) return;
   const hides = Object.values(ship.standard.fit).some((id) => partById(id ?? '')?.effect.kind === 'cloak');
   const more = isBlackShip(id) ? { hurt: hurt[id], company: company[id], looks: looks[id] } : {};

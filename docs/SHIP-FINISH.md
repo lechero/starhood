@@ -2,13 +2,14 @@
 
 Every ship in the encyclopedia wears one finish: painted armor that takes light as metal does, with shadows, dirt and plating in true size. It lives in `src/engine/finish` and works on any model that has the attributes `position`, `normal`, `color` and `glow`. It changes nothing in a model, so the chart, the battle and the fitting screen draw the same hulls in their own light material.
 
-## The four parts
+## The five parts
 
 | File          | What it does                                                                                                                                                                                                                    |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `finish.ts`   | The material. It lays plates on the hull in up to five sizes, from 310 by 92 meters down to 1.7 by 0.72. Each size fades out before it gets smaller than a pixel. Open armor, streaks, worn edges and work lights come with it. |
 | `hollows.ts`  | A coarse solid map of the ship, 256 cells long. The material reads it to darken trenches and the feet of towers.                                                                                                                |
 | `clutter.ts`  | What stands on the plating: hatches, vents, pipes, tanks, masts, deckhouses and command posts. They keep off lamps, letters, guns and edges, and stand on both sides alike.                                                     |
+| `marks.ts`    | What can happen to a ship: holes from a battle, a stealth skin that hums and hides her, and a bad lamp. A ship pays only for what she has.                                                                                      |
 | `daylight.ts` | The sun, a cold light from behind, the sky that metal reflects, and the shadows. They follow the camera, so nobody sees a ship from her dark side.                                                                              |
 
 ## Why the plates have a true size
@@ -34,6 +35,23 @@ const boat = finishMaterial({ metres: 42, unit: 0.29 }); // 0.29 modeling units 
 | Early human navies   | Hardly any | Much       | Much | Everything a navy needs              |
 
 These are our own choices. The book compares the ships in size and says little about their skin. One line fits the giants well: ships of the Tripoli's kind look like a squared metal rod, studded with small rods and bumps (`tripoli-4`).
+
+The fleets of The Black Ship have theirs in the same table:
+
+| Fleet      | Lamps        | Open armor | Dirt      | Stands on her                                                  |
+| ---------- | ------------ | ---------- | --------- | -------------------------------------------------------------- |
+| Black      | None         | Little     | None      | Nothing. A thin shine draws her edges                          |
+| Astor      | Gold         | Some       | Low       | Everything a navy needs                                        |
+| Royal Navy | Gold         | Much       | Some      | The same, and whole buildings over 4 km                        |
+| Cayston    | A few        | Much       | All       | The same, and nobody paints her                                |
+| Drazzan    | None         | None       | Some      | Nothing. Her shell was grown, so it has no plates and no seams |
+| Ykanti     | Hardly any   | None       | None      | Nothing. Smooth and glossy as porcelain                        |
+| Pirates    | Orange       | Very much  | All       | Patches, pipes and tanks                                       |
+| Wood Shaft | Many, orange | Very much  | Very much | Patches, pipes and tanks                                       |
+| Civil      | Warm         | Some       | Some      | Everything a navy needs                                        |
+| Others     | A few        | Some       | Some      | Slabs and stacks                                               |
+
+The story compares the hull of Noir Navio with polished obsidian (`b2-noir-navio-24`), and gives the shapes of the Drazzan ships but not their skin. The rest is our own choice: the Drazzan look like plants, so we let their ships grow. The Ur Diviner has a coat of her own, without a lamp or a hatch.
 
 ## To put a ship in the finish
 

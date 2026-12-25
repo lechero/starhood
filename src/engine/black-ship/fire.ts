@@ -1,6 +1,7 @@
-import { Group, type ShaderMaterial, type Texture } from 'three';
+import { Group, type Texture } from 'three';
 import type { Vec3 } from '../../lib/astro/kepler';
 import { blasts, sparks, type Emitter } from '../aurora/damage-effects';
+import type { Skin } from '../finish/finish';
 
 // The burning container, in her own units: gas streams from the relief valve,
 // a spark meets it, and the fire runs through the whole load. Then she smolders
@@ -19,7 +20,7 @@ const SPARK = 4,
   RUN = 1.1,
   WHOLE = 15;
 
-export function burning(skin: ShaderMaterial, dot: Texture) {
+export function burning(skin: Pick<Skin, 'uniforms'>, dot: Texture) {
   const root = new Group(),
     spray = sparks(dot, holes.length + 1, 90),
     burst = blasts(dot, 8),

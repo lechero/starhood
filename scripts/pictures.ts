@@ -12,6 +12,8 @@
 //   ?ids=index&w=720&h=480&small=180              the small pictures of the list
 //   &shot=1 picks the first close look, &detail=Scale the scale view, and
 //   &pose=0,0,0,0.6,1,200 looks at a place from an azimuth, polar and distance.
+//   &awake=0 lets a ship go dark, &hurt shows her after a battle, &company=1 her
+//   first company and &look=1 her first other look.
 import { createServer } from 'node:http';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';

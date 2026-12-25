@@ -1,6 +1,7 @@
 import { Data3DTexture, DoubleSide, Matrix4, MeshPhysicalMaterial, RedFormat, Vector3, type Object3D } from 'three';
 import type { Clutter } from './clutter';
 import type { Hollows } from './hollows';
+import { burned, flickering, hidden, markPars, markUniforms, type Marks } from './marks';
 
 // The finish a ship wears in the encyclopedia: painted armor that takes light
 // as metal does, with plating in its true size. A plate is as many meters on a
@@ -24,18 +25,22 @@ export type Finish = {
   lampColor?: readonly [number, number, number];
   /** How much of the plating lies open to the machinery, 0 to 1. */
   open?: number;
-  /** Dirt, streaks and worn edges, 0 to 1. */
+  /** Dirt, streaks and worn edges, 0 to 1. At 0 no bare metal shows at all. */
   worn?: number;
   /** How plainly the plates show: 1 is armor in sheets, 0 a poured shell. */
   plated?: number;
   /** One machine and no hull: a few large panels, and none of the small plates that would look like bricks. */
   machine?: boolean;
+  /** A shell that was grown. It has no plates and no seam. */
+  grown?: boolean;
+  /** How much of a shine lies on the paint, 0 to 1. Black paint needs one, or nobody sees the ship. */
+  gloss?: number;
   /** What stands on the plating. */
   clutter?: Clutter;
-};
+} & Marks;
 
 /** How a fleet keeps its ships. */
-export type Coat = Omit<Finish, 'metres' | 'unit'>;
+export type Coat = Omit<Finish, 'metres' | 'unit' | keyof Marks>;
 const glsl = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 
 export function finishMaterial({
@@ -47,17 +52,27 @@ export function finishMaterial({
   worn = 0.5,
   plated = 1,
   machine = false,
+  grown = false,
+  gloss = 0,
+  scarred = false,
+  hides = false,
+  flickers = false,
 }: Finish) {
   // A shuttle is a pressed shell. She has fine seams and no armor plate.
   const heavy = machine ? 0.45 : plated * Math.min(1, Math.max(0.22, (metres - 10) / 130));
   // The largest plates that still fit the ship a few times, and all below them.
   const first = PLATES.findIndex(([long]) => long < metres / 5.5),
-    sizes = machine ? [[metres * 0.46, metres * 0.21]] : PLATES.slice(first < 0 ? PLATES.length - 1 : first);
+    sizes = grown
+      ? []
+      : machine
+        ? [[metres * 0.46, metres * 0.21]]
+        : PLATES.slice(first < 0 ? PLATES.length - 1 : first);
   const material = new MeshPhysicalMaterial({
     vertexColors: true,
     side: DoubleSide,
     roughness: 0.5,
     metalness: 0.5,
+    clearcoat: gloss,
     clearcoatRoughness: 0.3,
   });
   const blank = new Data3DTexture(new Uint8Array([0]), 1, 1, 1);
@@ -70,6 +85,7 @@ export function finishMaterial({
     hollowSize: { value: new Vector3(1, 1, 1) },
     hollowCell: { value: 0 },
     hollowHome: { value: new Matrix4() },
+    ...markUniforms(),
   };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -77,7 +93,7 @@ export function finishMaterial({
       .replace(
         '#include <common>',
         `#include <common>
-        attribute float glow; uniform mat4 hollowHome;
+        attribute float glow; uniform mat4 hollowHome; uniform float flicker;
         varying vec3 vPlace,vShip,vFace,vOut; varying float vGlow;`,
       )
       .replace(
@@ -92,7 +108,7 @@ export function finishMaterial({
           #else
           vPlace=transformed*length(home[0].xyz);
           #endif
-          vFace=objectNormal; vShip=(home*vec4(transformed,1.)).xyz; vOut=mat3(home)*objectNormal; vGlow=glow;
+          vFace=objectNormal; vShip=(home*vec4(transformed,1.)).xyz; vOut=mat3(home)*objectNormal; vGlow=glow;${flickers ? flickering : ''}
         }`,
       );
     shader.fragmentShader = shader.fragmentShader
@@ -100,7 +116,7 @@ export function finishMaterial({
         '#include <common>',
         `#include <common>
         varying vec3 vPlace,vShip,vFace,vOut; varying float vGlow;
-        uniform highp sampler3D hollow; uniform vec3 hollowLo,hollowSize; uniform float hollowCell;
+        uniform highp sampler3D hollow; uniform vec3 hollowLo,hollowSize; uniform float hollowCell;${scarred || hides ? markPars : ''}
         float hash(vec2 p){ vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
         float hash(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
         float soft(vec3 p){
@@ -204,19 +220,19 @@ export function finishMaterial({
           grime=mix(grime,grime*.72+.28*soft(vPlace*vec3(.6,2.4,2.4)),close);
           tone*=1.-${glsl(0.62 * worn)}*smoothstep(.42,.86,grime)*dim;
           rough+=${glsl(0.3 * worn)}*(grime-.45);
-          wear*=smoothstep(${glsl(0.86 - 0.34 * worn)},1.,soft(vPlace*vec3(.5,1.1,1.1)/max(.25,unit))+.18*grime)*dim;
+          wear*=smoothstep(${glsl(0.86 - 0.34 * worn)},1.,soft(vPlace*vec3(.5,1.1,1.1)/max(.25,unit))+.18*grime)*dim${worn ? '' : '*0.'};
         }
         float metal_=smoothstep(.02,.3,paint.r+paint.g);
         diffuseColor.rgb=mix(paint*tone,vec3(.46,.48,.5),.55*wear);
-        if(lit>.6)diffuseColor.rgb*=.3;`,
+        if(lit>.6)diffuseColor.rgb*=.3;${scarred ? burned : ''}`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
-        `float roughnessFactor=glass?.06:clamp(.5+rough-.16*wear+(stone?.4:0.),.16,1.);`,
+        `float roughnessFactor=glass?.06:clamp(.5+rough-.16*wear+(stone?.4:0.)${scarred ? '+.5*burnt' : ''},.16,1.);`,
       )
       .replace(
         '#include <metalnessmap_fragment>',
-        `float metalnessFactor=stone||glass?0.:mix(.1,.42,metal_)+.5*wear-.1*works_;`,
+        `float metalnessFactor=stone||glass?0.:mix(.1,.42,metal_)+.5*wear-.1*works_;${scarred ? 'metalnessFactor*=1.-burnt;' : ''}`,
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -232,7 +248,10 @@ export function finishMaterial({
           roughnessFactor=sqrt(min(1.,roughnessFactor*roughnessFactor+spread));
         }`,
       )
-      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=paint*lit*1.7+lampLight*2.2;`)
+      .replace(
+        '#include <emissivemap_fragment>',
+        `totalEmissiveRadiance+=paint*lit*1.7+lampLight*2.2${scarred ? '+ember' : ''};`,
+      )
       .replace(
         '#include <aomap_fragment>',
         `if(hollowCell>0.){
@@ -251,11 +270,15 @@ export function finishMaterial({
           reflectedLight.indirectDiffuse*=free; reflectedLight.indirectSpecular*=free*free;
           reflectedLight.directDiffuse*=mix(.62,1.,free); reflectedLight.directSpecular*=mix(.4,1.,free);
         }`,
-      );
+      )
+      .replace('#include <opaque_fragment>', `${hides ? hidden : ''}\n#include <opaque_fragment>`);
   };
-  material.customProgramCacheKey = () => ['finish', metres, unit, lamps, lampColor, open, worn, plated, machine].join();
+  material.customProgramCacheKey = () =>
+    ['finish', metres, unit, lamps, lampColor, open, worn, plated, machine, grown, scarred, hides, flickers].join();
   const free = material.dispose.bind(material);
   return Object.assign(material, {
+    /** What a battle, a stealth skin or a bad lamp does to her. */
+    uniforms,
     /** Lets the shade of the ship herself fall in her hollows. */
     shade({ map, lo, size, cell }: Hollows) {
       uniforms.hollow.value = map;
@@ -275,3 +298,5 @@ export function finishMaterial({
     },
   });
 }
+/** The finish on one ship. */
+export type Skin = ReturnType<typeof finishMaterial>;

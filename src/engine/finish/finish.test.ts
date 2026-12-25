@@ -1,8 +1,22 @@
-import { BoxGeometry, BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import {
+  BoxGeometry,
+  BufferAttribute,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  ShaderLib,
+  Vector3,
+  type WebGLProgramParametersWithUniforms,
+  type WebGLRenderer,
+} from 'three';
 import { describe, expect, it } from 'vitest';
+import { blackShip, type BlackShipHull } from '../black-ship-fleet';
 import { libraryHull } from '../library-hulls';
 import { newSpecies, type NewSpeciesHull } from '../new-species-fleet';
 import { clutter, clutters } from './clutter';
+import { finishMaterial, type Finish } from './finish';
 import { hollows } from './hollows';
 
 const skin = new MeshBasicMaterial();
@@ -92,6 +106,42 @@ describe('what stands on a hull', () => {
   it('holds to the number it is given', () => {
     expect(things(clutter(geometry, map, 1000, clutters.navy, skin, 100)).length).toBeLessThanOrEqual(101);
   });
+});
+
+/** What the graphics card gets for a ship. */
+function shaderOf(marks: Partial<Finish>) {
+  const { vertexShader, fragmentShader } = ShaderLib.physical,
+    shader = { uniforms: {}, vertexShader, fragmentShader } as WebGLProgramParametersWithUniforms;
+  finishMaterial({ metres: 800, ...marks }).onBeforeCompile(shader, undefined as unknown as WebGLRenderer);
+  return shader;
+}
+describe('the marks on a ship', () => {
+  const signs = { scarred: 'burnt', hides: 'ripple', flickers: 'floor(position/9.)' } as const;
+  it('costs a ship nothing that she does not have', () => {
+    const { vertexShader, fragmentShader } = shaderOf({});
+    for (const sign of Object.values(signs)) expect(vertexShader + fragmentShader).not.toContain(sign);
+  });
+  it.each(Object.entries(signs))('draws a ship that is %s', (mark, sign) => {
+    const { vertexShader, fragmentShader, uniforms } = shaderOf({ [mark]: true });
+    expect(vertexShader + fragmentShader).toContain(sign);
+    for (const name of ['wounds', 'quiet', 'flicker']) expect(uniforms).toHaveProperty(name);
+  });
+});
+
+it('gives every ship of The Black Ship a coat', () => {
+  const lit = new Set<string>();
+  for (const id of Object.keys(blackShip) as BlackShipHull[]) {
+    const hull = libraryHull(id);
+    if (!hull) continue;
+    const { fleet } = blackShip[id];
+    expect(hull.coat.worn, id).toBeGreaterThanOrEqual(0);
+    if (hull.coat.lamps) lit.add(fleet);
+    // Nothing shows on a black hull, and nothing stands on her.
+    if (fleet === 'black') expect(hull.coat).toMatchObject({ lamps: 0, worn: 0 });
+    if (fleet === 'black' || fleet === 'drazzan') expect(hull.coat.clutter, id).toBeUndefined();
+  }
+  expect(lit.has('black') || lit.has('drazzan')).toBe(false);
+  expect(lit.size).toBeGreaterThan(5);
 });
 
 it('gives every ship of The New Species a coat', () => {

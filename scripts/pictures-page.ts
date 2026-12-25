@@ -172,9 +172,9 @@ export async function take(asked: URLSearchParams) {
     track: false,
     test: 'idle' as const,
     awake: Number(asked.get('awake') ?? 1),
-    hurt: false,
-    company: 0,
-    look: 0,
+    hurt: asked.has('hurt'),
+    company: Number(asked.get('company') ?? 0),
+    look: Number(asked.get('look') ?? 0),
   });
   let there = false;
   const pages = pose
