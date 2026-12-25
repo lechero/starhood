@@ -28,6 +28,8 @@ export type Finish = {
   worn?: number;
   /** How plainly the plates show: 1 is armor in sheets, 0 a poured shell. */
   plated?: number;
+  /** One machine and no hull: a few large panels, and none of the small plates that would look like bricks. */
+  machine?: boolean;
   /** What stands on the plating. */
   clutter?: Clutter;
 };
@@ -44,12 +46,13 @@ export function finishMaterial({
   open = 0.5,
   worn = 0.5,
   plated = 1,
+  machine = false,
 }: Finish) {
   // A shuttle is a pressed shell. She has fine seams and no armor plate.
-  const heavy = plated * Math.min(1, Math.max(0.22, (metres - 10) / 130));
+  const heavy = machine ? 0.45 : plated * Math.min(1, Math.max(0.22, (metres - 10) / 130));
   // The largest plates that still fit the ship a few times, and all below them.
   const first = PLATES.findIndex(([long]) => long < metres / 5.5),
-    sizes = PLATES.slice(first < 0 ? PLATES.length - 1 : first);
+    sizes = machine ? [[metres * 0.46, metres * 0.21]] : PLATES.slice(first < 0 ? PLATES.length - 1 : first);
   const material = new MeshPhysicalMaterial({
     vertexColors: true,
     side: DoubleSide,
@@ -118,11 +121,11 @@ export function finishMaterial({
           else if(id>.42){ p.y*=2.; room.y*=.5; id=hash(vec2(floor(p.x),floor(p.y)+57.)+seed*17.); }
           vec2 f=fract(p)-.5,e=(.5-abs(f))*room;
           Plate one; one.id=id; one.off=f*room; one.seam=min(e.x,e.y);
-          float wide=.017*size.y,edge=max(wide*2.6,px*1.6);
+          float wide=${machine ? '.006' : '.017'}*size.y,edge=max(wide*2.6,px*1.6);
           one.line=(1.-smoothstep(wide*.6,wide+px*1.2,one.seam))*min(1.,1.6*wide/px+.12);
           // The edge rolls down to the seam, and no two plates lie quite level.
           float t=min(1.,one.seam/edge);
-          one.slope=(e.x<e.y?vec2(-sign(f.x),0.):vec2(0.,-sign(f.y)))*.078*size.y/edge*t*(1.-t);
+          one.slope=(e.x<e.y?vec2(-sign(f.x),0.):vec2(0.,-sign(f.y)))*${machine ? '.02' : '.078'}*size.y/edge*t*(1.-t);
           one.slope+=(vec2(fract(id*57.3),fract(id*91.7))-.5)*.018;
           return one;
         }
@@ -250,7 +253,7 @@ export function finishMaterial({
         }`,
       );
   };
-  material.customProgramCacheKey = () => ['finish', metres, unit, lamps, lampColor, open, worn, plated].join();
+  material.customProgramCacheKey = () => ['finish', metres, unit, lamps, lampColor, open, worn, plated, machine].join();
   const free = material.dispose.bind(material);
   return Object.assign(material, {
     /** Lets the shade of the ship herself fall in her hollows. */

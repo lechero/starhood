@@ -35,7 +35,7 @@ import { shipOrbit } from './ship-transit';
 import { planet } from './ship-worlds';
 import { createSky } from './sky';
 import { clutter } from './finish/clutter';
-import { daylight } from './finish/daylight';
+import { daylight, handheld } from './finish/daylight';
 import { finishMaterial } from './finish/finish';
 import { hollows } from './finish/hollows';
 import { makeGlowTexture } from './textures';
@@ -172,7 +172,7 @@ export function libraryView(
     const map = hollows(root, skin);
     skin.shade(map);
     if (hull.coat?.clutter && metres > 40) {
-      extras = clutter(body.geometry, map, metres, hull.coat.clutter, skin);
+      extras = clutter(body.geometry, map, metres, hull.coat.clutter, skin, handheld() ? 700 : undefined);
       root.add(extras);
     }
     root.traverse((o) => {

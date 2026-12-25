@@ -17,6 +17,9 @@ import {
 // Sunlight in space, for one ship. The sun keeps to the shoulder of whoever
 // looks, so a ship turns in the light and is never seen from her dark side.
 
+/** A phone or a tablet. It gets a smaller shadow and fewer things on a hull. */
+export const handheld = () => matchMedia('(pointer: coarse)').matches;
+
 export function daylight(renderer: WebGLRenderer, scene: Scene) {
   const sky = new Scene();
   const dome = new Mesh(
@@ -57,7 +60,7 @@ export function daylight(renderer: WebGLRenderer, scene: Scene) {
   const sun = new DirectionalLight(0xfff0dc, 10),
     back = new DirectionalLight(0x9fc4ff, 3.4);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.mapSize.setScalar(handheld() ? 1536 : 4096);
   sun.shadow.radius = 2.2;
   scene.add(sun, sun.target, back, back.target);
   const turn = new Quaternion(),

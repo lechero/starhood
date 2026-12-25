@@ -134,7 +134,7 @@ function vessel(hull: Class) {
 function component(id: string) {
   const part = partById(id)!,
     root = new Group();
-  const skin = finishMaterial({ metres: part.length, unit: 1 });
+  const skin = finishMaterial({ metres: part.length, unit: 1, machine: true });
   root.add(new Mesh(partModel(part).geometry.clone(), skin));
   centre(root);
   return { root, ...worn(root, skin), dispose: () => disposeModel(root) };

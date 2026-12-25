@@ -48,6 +48,10 @@ light.render(camera, middle, reach); // in place of renderer.render
 
 Set `castShadow` and `receiveShadow` on her meshes, and call `dispose` on the material and the light when you are done.
 
+A part of the catalog is a machine and no hull. Give it `machine: true`. It then has a few large panels, because small plates on a box look like bricks.
+
+On a phone or a tablet the shadow has 1,536 cells across in place of 4,096, and a hull carries at most 700 structures in place of 2,400.
+
 ## To check it
 
 - `node --import tsx scripts/hull-check.ts tns-valor` says how long the map and the structures take, and what stands on her.
