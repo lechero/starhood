@@ -59,7 +59,13 @@ function shipPage(hull: NewSpeciesHull): Entry {
     description: size.role,
     color: hex(hulls[hull]!.spec.color),
     size: factText(measure(size.metres)),
-    sizeLabel: round ? 'Diameter' : inferredLength(hull) ? 'Inferred length' : 'Length',
+    sizeLabel: round
+      ? 'Diameter'
+      : size.basis === 'ours'
+        ? 'Our length'
+        : inferredLength(hull)
+          ? 'Inferred length'
+          : 'Length',
     aliases: [text?.aliases, ...(size.sisters ?? [])].join(' '),
     facts,
     sections: [...(text?.sections ?? []), { title: 'How we found the size', text: size.why }],

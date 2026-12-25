@@ -48,11 +48,11 @@ export const omniUnionShips: Partial<Record<NewSpeciesHull, ShipText>> = {
     sections: [
       {
         title: 'In the story',
-        text: 'Battleships take the shots that are meant for others. Two of them move into the path of one slug from USSS Thanatos, and it destroys both. Their cannons could tear a frigate apart. But they have less armor than a human battleship, weaker shields, and thrusters that are too small to turn them quickly.',
+        text: 'Battleships take the shots that are meant for others. Two of them move into the path of one slug from USSS Thanatos, and it destroys both. A frigate would not survive their cannons. But they have less armor than a human battleship, weaker shields, and thrusters that are too small to turn them quickly.',
       },
       {
         title: 'How she is built',
-        text: 'The design is ours. She is a fortress that turns its face to the enemy. The bow is a wall, ten blocks wide and ten high, with a gun in each of six notches round its edge. A narrower keep stands behind it. Under the stern, only thin sheets cover the reactors.',
+        text: 'The design is ours. She is a fortress that turns its face to the enemy. The bow is a wall, ten blocks wide and ten high, with a gun in each of six notches around its edge. A narrower keep stands behind it. Under the stern, only thin sheets cover the reactors.',
       },
     ],
     aboard: nobody,
@@ -63,7 +63,7 @@ export const omniUnionShips: Partial<Record<NewSpeciesHull, ShipText>> = {
     sections: [
       {
         title: 'In the story',
-        text: 'Cruisers stand beside the battleships and guard the disruptors. They fire heavy cannons. One of them sets out to ram the frigate USSS Sword. The cruiser dies first, but its wreck and its mines still reach her. The United Systems has no cruisers any more, because its other ships can simply jump behind an enemy.',
+        text: 'Cruisers stand beside the battleships and guard the disruptors. They fire heavy cannons. One of them sets out to ram the frigate USSS Sword. The cruiser dies first, but the wreck and the mines still reach Sword. The United Systems has no cruisers anymore, because its other ships can simply jump behind an enemy.',
       },
       {
         title: 'How she is built',
@@ -94,11 +94,11 @@ export const omniUnionShips: Partial<Record<NewSpeciesHull, ShipText>> = {
     sections: [
       {
         title: 'In the story',
-        text: 'While a disruptor works, any ship that tries to jump is torn to pieces. So the other ships put themselves in front of it, and the enemy goes for it first. USSS Valor destroys one with the last of her shield. The machine inside is a cheap copy of an FTL drive, and it needs minutes to start.',
+        text: 'While a disruptor works, any ship that tries to jump is torn to pieces. So the other ships put themselves in front of her, and the enemy goes for her first. USSS Valor destroys one with the last of her shield. The machine inside is a cheap copy of an FTL drive, and it needs minutes to start.',
       },
       {
         title: 'How she is built',
-        text: 'The design is ours. The story says of her size only that she barely counts as a corvette. We made her a stolen ship, from a people who are gone. Theirs are the slim fluted hull, the ring of sixteen coils and the curved ribs, all in pale metal. The Omni Union gripped the hull between two dark half blocks and holds the ring with four square masts.',
+        text: 'The design is ours. The story says of her size only that she is at the small end of the corvettes. We made her a stolen ship, from a people who are gone. Theirs are the slim fluted hull, the ring of sixteen coils and the curved ribs, all in pale metal. The Omni Union gripped the hull between two dark half blocks and holds the ring with four square masts.',
       },
     ],
     aboard: nobody,
@@ -113,7 +113,7 @@ export const omniUnionShips: Partial<Record<NewSpeciesHull, ShipText>> = {
       },
       {
         title: 'How she is built',
-        text: 'The design is ours, and so is the cargo. Her bow and stern are still the plain slab of a battleship. Between them the blocks have been pushed out around 24 cells, and in each lies a frigate with its ram for a door. The strain has opened two seams right round her, and large staples hold them shut.',
+        text: 'The design is ours, and so is the cargo. Her bow and stern are still the plain slab of a battleship. Between them the blocks have been pushed out around 24 cells, and in each lies a frigate with her ram for a door. The strain has opened two seams all the way around her, and large staples hold them shut.',
       },
     ],
     aboard: nobody,
@@ -132,7 +132,7 @@ export const omniUnionShips: Partial<Record<NewSpeciesHull, ShipText>> = {
       },
       {
         title: 'How she is built',
-        text: 'The design is ours. A long spine runs above four drop blocks, and five frames straddle them on skids. A block lets go, falls out between the skids and becomes a small base. She has engines at both ends, so she never has to turn round. One block of the spine stands open and shows the machines folded in their racks.',
+        text: 'The design is ours. A long spine runs above four drop blocks, and five frames straddle them on skids. A block lets go, falls out between the skids and becomes a small base. She has engines at both ends, so she never has to turn around. One block of the spine stands open and shows the machines folded in their racks.',
       },
     ],
     aboard: nobody,
@@ -147,7 +147,7 @@ export const omniUnionShips: Partial<Record<NewSpeciesHull, ShipText>> = {
       },
       {
         title: 'How it is built',
-        text: 'The design is ours. It is the plain block of the Omni Union, blown up into a sphere with six faces. A crust of rock lies over it in plates whose edges are a little too straight. Where plates have slid away, the machine shows. Five faces have a gun in each of their 121 cells, and the sixth holds the drives. When it sleeps, the guns sink and doors of rock close over everything.',
+        text: 'The design is ours. It is the plain block of the Omni Union, blown up into a sphere with six faces. A crust of rock lies over it in plates whose edges are a little too straight. Where plates have slid away, the machine shows. Five faces have a gun in each of their 121 cells, and the sixth has the drives with 32 more guns around them. When it sleeps, the guns sink and doors of rock close over everything.',
       },
     ],
     aboard: { level: 'official', at: 'ch 40, 9:02:04' },

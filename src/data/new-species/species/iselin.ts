@@ -11,7 +11,7 @@ export const iselin: SpeciesText = {
   sections: [
     {
       title: 'Body and way of life',
-      text: 'The Iselin stand on two legs and have two pairs of arms. Very short fur covers all but the face, which looks stern even at rest. Their culture prepares them for conflict, and many would sooner fall in battle than die in bed. Families and governments keep secrets as a matter of course. To announce yourself is a mark of respect.',
+      text: 'The Iselin stand on two legs and have two pairs of arms. Very short fur covers all but the face, which looks stern even at rest. Their culture prepares them for conflict, and to many a death in battle is better than a quiet one. Families and governments keep secrets as a matter of course. To announce yourself is a mark of respect.',
     },
     {
       title: 'Their place in the story',

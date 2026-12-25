@@ -4,7 +4,7 @@ export const kinran: SpeciesText = {
   id: 'kinran',
   name: 'Kinran',
   type: 'Ten-limbed plant eaters',
-  description: 'A shy and courteous people of the Republic, whose ten limbs make quick work of any desk.',
+  description: 'A shy and courteous people of the Republic, who are quick at paperwork and seldom become soldiers.',
   color: '#b5c97f',
   height: { meters: 1.9, level: 'ours' },
   faction: 'republic',

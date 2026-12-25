@@ -55,7 +55,7 @@ export const republicShips: Partial<Record<NewSpeciesHull, ShipText>> = {
     sections: [
       {
         title: 'In the story',
-        text: 'The story gives this ship a single line. A destroyer of the United Systems is half again her size and terribly well armed. We hear no name, no captain and no battle.',
+        text: 'The story gives this ship a single line. A destroyer of the United Systems is half again her size and heavily armed. We hear no name, no captain and no battle.',
       },
       {
         title: 'How she is built',

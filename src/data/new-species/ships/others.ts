@@ -6,11 +6,11 @@ export const otherShips: Partial<Record<NewSpeciesHull, ShipText>> = {
     sections: [
       {
         title: 'In the story',
-        text: 'Gont rebels captured a system with a shipyard and built cruisers there. They followed a class that the United Systems no longer builds. These ships hit hard and break easily.',
+        text: 'Gont rebels captured a system with a shipyard and built cruisers there. They followed a class that the United Systems no longer builds. Their guns are strong, and their hulls are not.',
       },
       {
         title: 'How she is built',
-        text: 'The design is ours. She is the squared bar of a battleship cut short, and the rebels welded her from two hulls of different widths. Between them is a thin waist around the reactors with hardly any armor, and that is where she breaks. Pipes run round everything that was in the way. Rust and bone paint covers her old number, and her hatches are wide and low, for people on four legs.',
+        text: 'The design is ours. She is the squared bar of a battleship cut short, and the rebels welded her from two hulls of different widths. Between them is a thin waist around the reactors with hardly any armor, and that is where she breaks. Pipes run around everything that was in the way. Rust and bone paint covers her old number, and her hatches are wide and low, for people on four legs.',
       },
     ],
     crew: ['gont'],
@@ -26,7 +26,7 @@ export const otherShips: Partial<Record<NewSpeciesHull, ShipText>> = {
       },
       {
         title: 'How she is built',
-        text: 'The design is ours. Most of her is raw rock, and where docks and guns had to go in, the yard sawed it flat. Floodlights shine on her name, a pier for visitors stands at the bow, and one of her old destroyers still lies in a dock. Her four cannons are sealed, and the seats of her small guns are empty.',
+        text: 'The design is ours. Most of her is raw rock, and where docks and guns had to go in, the yard sawed it flat. Floodlights shine on her name, a pier for visitors stands at the bow, and one of her old destroyers still lies in a dock. Her four cannons are sealed, and the seats of her small guns are empty. Who is aboard is our own choice.',
       },
     ],
     crew: ['human'],

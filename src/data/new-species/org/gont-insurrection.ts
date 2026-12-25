@@ -21,7 +21,7 @@ export const gontInsurrection: FactionText = {
     },
     {
       title: 'How they fight',
-      text: 'From within. They placed people in the government and all through Tenth Fleet, killed many of the elected members, and took a large part of the ships. Now they hit and run, with some weapons that they captured. In a captured shipyard they built cruisers after an old design. These strike hard and break easily.',
+      text: 'From within. They placed people in the government and all through Tenth Fleet, killed many of the elected members, and took a large part of the ships. Now they hit and run, with some weapons that they captured. In a captured shipyard they built cruisers after an old design, with strong guns and weak hulls.',
     },
   ],
   facts: [

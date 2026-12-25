@@ -16,11 +16,11 @@ export const gont: SpeciesText = {
     },
     {
       title: 'Their place in the story',
-      text: 'They governed themselves badly for a time, under leaders who were elected in name only. Joining the United Systems divided them, and the side in favor won. Today they have a democratic republic. Most of the engineers aboard USSS Thanatos are Gont, and the great carriers join their engineering to human ideas.',
+      text: 'Most of the engineers aboard USSS Thanatos are Gont, and the great carriers join their engineering to human ideas. Long ago the leaders of the Gont were elected in name only. Joining the United Systems divided the people, and the side in favor won. Today they have a democratic republic.',
     },
     {
       title: 'Aboard their ships',
-      text: 'This part is ours. A Gont needs no chair. The post has a padded rest under the chest, a floor that grips, and controls at chest height. Corridors are wide enough to turn a long body, and doors are broad more than tall.',
+      text: 'This part is ours. A Gont needs no chair. The post has a padded rest under the chest, a floor that grips, and controls at chest height. Corridors are wide enough to turn a long body, and doors are broader than they are tall.',
     },
   ],
   facts: [

@@ -11,7 +11,7 @@ export const knuknu: SpeciesText = {
   sections: [
     {
       title: 'Body and way of life',
-      text: 'The Knuknu have beaks, and their laughter echoes inside until one voice sounds like many. They come across as open and warm, though they prefer a commander they know. Machines matter as much to them as to the Alumari, for comfort and for survival.',
+      text: 'The Knuknu have beaks, and when one of them laughs it can sound like a whole group. They are friendly to strangers, but they like to serve under a commander they know. Machines matter as much to them as to the Alumari, for comfort and for survival.',
     },
     {
       title: 'Their place in the story',

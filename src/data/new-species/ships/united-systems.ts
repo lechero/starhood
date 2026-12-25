@@ -42,7 +42,7 @@ export const unitedSystemsShips: Partial<Record<NewSpeciesHull, ShipText>> = {
       },
       {
         title: 'How she is built',
-        text: 'The design is ours. The story calls her both a scout and a frigate, so she has Valor’s hull in darker paint. A pair of large sensors stands on her back, and cooling fins cover her shoulders. Two of Valor’s smaller guns are gone. The story gives her no landing craft, so her shuttle bay stands empty.',
+        text: 'The design is ours. The story calls her both a scout and a frigate, so she has Valor’s hull in darker paint. A pair of large sensors stands on her back, and cooling fins cover her shoulders. Two of Valor’s smaller guns are gone. The story gives her no landing craft, so her shuttle bay stands empty. Who is aboard is our own choice.',
       },
       {
         title: 'Later in the story',
@@ -61,7 +61,7 @@ export const unitedSystemsShips: Partial<Record<NewSpeciesHull, ShipText>> = {
     sections: [
       {
         title: 'In the story',
-        text: 'Liberty belongs to Second Fleet and serves under Captain Young. Her Marines fight Gont rebels on the farming world of Tanar. Later she is one of six destroyers that test a way through the enemy’s jamming. She comes out under the stern of a battleship, turns as it turns, and destroys it with two slugs.',
+        text: 'Liberty belongs to Second Fleet and serves under Captain Young. Her Marines fight Gont rebels on the farming world of Tanar. Later she is one of six destroyers that test a way through the enemy’s jamming. She comes out under the stern of a battleship, follows every turn, and wins with two slugs.',
       },
       {
         title: 'How she is built',
@@ -83,7 +83,7 @@ export const unitedSystemsShips: Partial<Record<NewSpeciesHull, ShipText>> = {
       { to: 'tns-omni-battleship', as: 'see also' },
       { to: 'tns-republic-destroyer', as: 'see also' },
     ],
-    aliases: 'warship Marines Young',
+    aliases: 'warship Marines Young Orion',
   },
   'tns-thanatos': {
     sections: [
@@ -148,7 +148,7 @@ export const unitedSystemsShips: Partial<Record<NewSpeciesHull, ShipText>> = {
       },
       {
         title: 'How she is built',
-        text: 'The design is ours, from one hint: a squared rod with smaller rods all over it. A raised collar stands every 400 m. Between the collars each of the four faces repeats one grid of guns, so she has no weak side. One more cannon runs along her whole length and opens in the bow. The story does not mention that one.',
+        text: 'The design is ours, from one hint: a squared rod with smaller rods all over it. A raised collar stands every 400 m. Between the collars each of the four faces repeats one grid of guns, so she has no weak side. One more cannon runs along her whole length and opens in the bow. The story does not mention that one. It does not say who serves aboard either, so we count all four peoples.',
       },
     ],
     crew: everyone,
@@ -160,7 +160,7 @@ export const unitedSystemsShips: Partial<Record<NewSpeciesHull, ShipText>> = {
     sections: [
       {
         title: 'In the story',
-        text: 'Lacedaemon commands five million ships. We take them for Second Fleet, under Admiral Archibald. She is not meant to fight, though she hits nearly as hard as a battleship. Her bridge is also the command center of the fleet, and it is never quiet.',
+        text: 'Lacedaemon commands five million ships. We take them for Second Fleet, under Admiral Archibald. Her work is to lead and not to fight, but her guns come close to those of a battleship. Her bridge is also the command center of the fleet, and it is never quiet.',
       },
       {
         title: 'How she is built',
@@ -177,7 +177,7 @@ export const unitedSystemsShips: Partial<Record<NewSpeciesHull, ShipText>> = {
     sections: [
       {
         title: 'In the story',
-        text: 'Nidhogg hardly ever does anything. An admiral always commands her. Nobody may volunteer to serve aboard, and those who are chosen are checked closely. She is named after the dragon that gnaws at the roots of the world tree.',
+        text: 'Nidhogg spends nearly all her time waiting. An admiral always commands her. Nobody may volunteer to serve aboard, and those who are chosen are checked closely. She is named after the dragon that gnaws at the roots of the world tree.',
       },
       {
         title: 'How she is built',
@@ -252,7 +252,7 @@ export const unitedSystemsShips: Partial<Record<NewSpeciesHull, ShipText>> = {
       },
       {
         title: 'How it is built',
-        text: 'The design is ours. It has the frame of the drop shuttle, with the same four engine pods and two skids, under a smooth skin without armor. Six wide panes run along each side, and a curved door stands where a seventh would be. It has no gun.',
+        text: 'The design is ours. It has the frame of the drop shuttle, with the same four engine pods and two skids, under a smooth skin without armor. Six wide panes run along each side, and a curved door stands where a seventh would be. It has no gun. Who is aboard is our own choice.',
       },
     ],
     crew: ['human'],

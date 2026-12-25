@@ -17,7 +17,7 @@ export const unitedSystems: FactionText = {
     },
     {
       title: 'What they want',
-      text: 'To hold Sol and strike back at the same time. Their founding agreement says that no colony is left to die. They are careful with strangers: rescued crews have a right to shelter, food and medicine, and technology is not simply handed over. Since the Dorin war, no envoy travels unarmed.',
+      text: 'To hold Sol and strike back at the same time. Under their founding agreement, every colony can count on help. They are careful with strangers: rescued crews have a right to shelter, food and medicine, and technology is not simply handed over. Since the Dorin war, no envoy travels unarmed.',
     },
     {
       title: 'How they fight',
