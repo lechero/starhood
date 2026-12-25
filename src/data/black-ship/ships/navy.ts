@@ -233,6 +233,11 @@ export const navyShips: Partial<Record<BlackShipHull, ShipText>> = {
         title: 'How she is built',
         text: 'Broad angular wings, plates like scales, and a closed armored hood where one would look for a window. The pilot sees through cameras. The cockpit is a small oval pod that can be thrown clear and keeps a person alive for some hours. She never lands on a world. A few steps lead up to her cockpit, and Wyatt falls from the fifth.',
       },
+      {
+        title: 'In Book two',
+        text: 'Jincho studies the wreck of a famous ace’s fighter and builds a better Raptor: broader wings, a third coil gun, shields half again as strong and an afterburner that lasts twice as long. Perhaps this is how the Mark II begins. The book does not say so.',
+        spoils: 2,
+      },
     ],
     crew: ['tbs-human'],
     facts: [

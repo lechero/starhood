@@ -22,6 +22,11 @@ export const blackShips: Partial<Record<BlackShipHull, ShipText>> = {
         text: 'At the end of the book the Prince gives her to Clara, who becomes her captain. Wyatt, a knight by then, will fly from her hangar.',
         spoils: 1,
       },
+      {
+        title: 'In Book two',
+        text: 'At Hastrung she meets a whole Drazzan raiding fleet by herself. Her beam goes through one cruiser. A torpedo that mining drones pull out of its tube and guard on the way ends the swarm of fighters. It costs her a deck, one of her upper lasers and 67 people, and it takes a captured corvette to mend her.',
+        spoils: 2,
+      },
     ],
     crew: ['tbs-human', 'tbs-ykanti'],
     aboard: { level: 'official', at: 'ch 15, 6:03:55' },
@@ -74,6 +79,11 @@ export const blackShips: Partial<Record<BlackShipHull, ShipText>> = {
         title: 'How she is built',
         text: 'Swept wings, two fins, a flat belly with a wide door. The middle one of her three engines goes dark when she hides. Six of her mounts are larger than the guns on them, because this class is rebuilt for every new job. Try her on the fitting screen: she is the best ship to learn it on.',
       },
+      {
+        title: 'In Book two',
+        text: 'Five of them guard the envoys of the Duke. Three are captured. One is taken apart to mend Noir Navio, because both use the same plates, plugs and modules. The other two join Clara under new names: Reaper’s Eye, a scout, and Reaper’s Blade, who waits in the dark for a wounded enemy.',
+        spoils: 2,
+      },
     ],
     facts: [
       { label: 'Hangar', value: '20 fighters or drones', level: 'wiki' },
@@ -94,6 +104,11 @@ export const blackShips: Partial<Record<BlackShipHull, ShipText>> = {
       {
         title: 'How she is built',
         text: 'A needle nose that is almost half the ship, and curved wings at the stern like those of a bat. She has fewer steps and seams than any of her sisters. We gave her a small arrival bay for guests, apart from the hangar.',
+      },
+      {
+        title: 'In Book two',
+        text: 'Gallant Venture brings the envoys of the Duke to a peace table, and later turns on Noir Navio with sixty fighters and five corvettes. Wyatt goes aboard alone and takes her. The engineers of the Prince pull her apart to learn how a black ship is made.',
+        spoils: 2,
       },
     ],
     facts: [{ label: 'Ships of her class', value: 'Nobody knows how many', level: 'wiki' }],
@@ -234,7 +249,7 @@ export const blackShips: Partial<Record<BlackShipHull, ShipText>> = {
       },
       {
         title: 'How it is built',
-        text: 'A cage round a tank, a drill laser on one arm, and claws that hold on to rock with no weight to help them. The shape is ours.',
+        text: 'A cage round a tank, a drill laser in front, and eight arms round it that hold on to rock with no weight to help them. Book two counts the arms. The rest of the shape is ours.',
       },
     ],
     facts: [{ label: 'Aboard Noir Navio', value: 200, level: 'wiki' }],

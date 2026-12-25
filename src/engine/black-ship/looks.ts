@@ -1,6 +1,7 @@
 import type { BufferGeometry } from 'three';
 import type { BlackShipHull } from '../black-ship-fleet';
 import type { Pose } from '../new-species/spec';
+import { trimMesh } from './trim';
 
 // A page can show a ship in other paint or in another state, or a small thing
 // that belongs to her. Every shape is 400 units long, like a hull, and loads
@@ -51,7 +52,7 @@ export const looks: Partial<Record<BlackShipHull, readonly Look[]>> = {
       text: 'One of the few that House Cayston flies, out of date and due for repair.',
       load: async () => {
         const { geometry, old } = await import('./patrol-gunship');
-        return geometry(old);
+        return trimMesh('tbs-patrol-gunship', geometry(old));
       },
     },
   ],
@@ -59,7 +60,7 @@ export const looks: Partial<Record<BlackShipHull, readonly Look[]>> = {
     {
       label: 'Through the wall',
       text: 'Foam has closed the hole round her, and the six petals of the bud are open. This is where twenty raiders come out.',
-      load: async () => (await import('./drazzan-pod')).geometry(true),
+      load: async () => trimMesh('tbs-drazzan-pod', (await import('./drazzan-pod')).geometry(true)),
       dark: true,
       pose: [80, 0, 0, 0.55, 1.15, 640],
     },
@@ -68,7 +69,7 @@ export const looks: Partial<Record<BlackShipHull, readonly Look[]>> = {
     {
       label: 'On the ground',
       text: 'She lands like a bird, on two legs with three toes ahead and one behind.',
-      load: async () => (await import('./needle')).geometry(true),
+      load: async () => trimMesh('tbs-needle', (await import('./needle')).geometry(true)),
       dark: true,
       pose: [0, 0, -10, 0.72, 1.32, 620],
     },
@@ -77,7 +78,8 @@ export const looks: Partial<Record<BlackShipHull, readonly Look[]>> = {
     {
       label: 'In honest hands',
       text: 'The same type in the paint of a trade guild, whole and without a gun. Houses and the Navy fly it too.',
-      load: async () => (await import('./pirate-heavy-freighter')).geometry(true),
+      load: async () =>
+        trimMesh('tbs-pirate-heavy-freighter', (await import('./pirate-heavy-freighter')).geometry(true)),
       bare: true,
     },
   ],
@@ -94,7 +96,7 @@ export const looks: Partial<Record<BlackShipHull, readonly Look[]>> = {
     {
       label: 'On fire',
       text: 'What a garbage hauler can do to a warship. Methane streams from the relief valve, a spark meets it, and the whole load burns.',
-      load: async () => (await import('./waste-container')).geometry(),
+      load: async () => trimMesh('tbs-waste-container', (await import('./waste-container')).geometry()),
       burns: true,
       pose: [0, 0, 40, 0.8, 1.05, 1500],
     },

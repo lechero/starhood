@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { partById } from '../../lib/fitting/components';
 import { faults } from '../../lib/fitting/hardpoints';
-import { blackShip, blackShipHulls, type BlackShipHull } from '../black-ship-fleet';
+import { blackShip, blackShipHulls, blackShipSize, type BlackShipHull } from '../black-ship-fleet';
 import { survey } from '../new-species/survey';
 import { blackShipShip, builtHulls, hulls } from './hulls';
 
@@ -22,6 +22,23 @@ describe('the built ships of The Black Ship', () => {
     for (const row of spec.mounts) if (row.part) expect(partById(row.part)?.id, `${hull} ${row.id}`).toBe(row.part);
     expect(faults(frame, standard, partById)).toEqual([]);
     if (!bare.includes(hull)) expect(Object.keys(standard.fit).length).toBeGreaterThan(0);
+  });
+
+  // A plate or a mast more on a ship can push her box out. Then her line in trim.ts needs a new figure.
+  it.each(builtHulls)('%s is as long, wide and high as the table says, within one percent', async (hull) => {
+    const mesh = (await hulls[hull]!.load()).geometry();
+    mesh.computeBoundingBox();
+    const { min, max } = mesh.boundingBox!,
+      { metres, beam, height, deep = metres } = blackShipSize(hull),
+      k = metres / 400;
+    for (const [side, built, table] of [
+      ['length', (max.x - min.x) * k, deep],
+      ['beam', (max.y - min.y) * k, beam],
+      ['height', (max.z - min.z) * k, height],
+    ] as const)
+      expect(Math.abs(built / table - 1), `${side}: ${built.toFixed(1)} m built, ${table} m in the table`).toBeLessThan(
+        0.01,
+      );
   });
 
   it('knows which hulls are still to come', () => {

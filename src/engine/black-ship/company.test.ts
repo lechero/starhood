@@ -40,7 +40,7 @@ const rows = (Object.entries(company) as [BlackShipHull, readonly Company[]][]).
   hulls[host] ? groups.map((group): Row => [host, group]) : [],
 );
 /** Their guests lie inside them. */
-const docks = new Set<BlackShipHull>(['tbs-exalted-virtue', 'tbs-asteroid-station']);
+const docks = new Set<BlackShipHull>(['tbs-exalted-virtue', 'tbs-asteroid-station', 'tbs-wood-shaft']);
 
 it('brings only ships that are built, and none that would give a later book away', () => {
   for (const [host, { guests }] of rows)
