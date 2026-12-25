@@ -189,6 +189,7 @@
 .sb-track svg {flex:none;color:var(--ink)}
 .sb-track span:not(.tb-lamp) {display:grid;gap:1px;min-width:0}
 .sb-track small {font:550 9px/1.2 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:#93adc4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sd[data-hud] .sb-track small {display:block}
 .sb-track b {font:600 13px/1.25 var(--font-sans);color:#f1ecff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sd[data-hud] .sb-track-go {
   flex:none;padding:0 14px;border-left:1px solid color-mix(in srgb,var(--ink) 38%,transparent);
@@ -255,18 +256,73 @@
   .sd[data-hud][data-navigation] > .sb-hud {top:calc(var(--am-top) + 70px)}
   .sb-reckon {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* On the Local grid the bodies and ships fill the middle of the deck. The
+   orders take the corner beside them, where the chart's radius reads: the zoom
+   instrument reads it too. A board or a sheet on that side sends them back, and
+   the fleet's orders move them along. */
+@media(min-width:951px) and (min-height:601px) {
+  .sd[data-hud][data-local-grid]:not([data-board],[data-sheet=course]):not(:has(.vc[data-open])) {
+    & > .sb-hud {
+      left:var(--edge-x);translate:none;top:calc(var(--am-top) + 8px);justify-items:start;
+      max-width:min(440px,100% - 2 * var(--edge-x) - 360px);
+    }
+    &[data-orders] > .sb-hud {
+      --beside:calc(var(--battle-edge) + var(--orders-width) + 10px);
+      left:var(--beside);max-width:min(440px,100% - var(--beside) - var(--edge-x) - 350px);
+    }
+    &:has(> .sb-hud > .sb-track) .sd-radii {display:none}
+    /* The card of a picked ship is under them, so the notices go to the side. */
+    &:has(> .am-pick) > .sb-hud > .sb-track + .sb-notes {
+      position:absolute;left:calc(100% + 8px);top:0;width:max-content;max-width:300px;justify-items:start;
+    }
+  }
+}
 /* A phone lying down has the Local grid's tools at the right of the chart's
    head, clear of the names on the zoom rail. The orders keep to the left of
-   them, or beside the card of a picked ship. */
-@media(max-height:600px) and (min-width:600px) and (max-width:950px) {
+   them and off the chart. */
+@media(max-height:600px) and (min-width:600px) {
   .sd[data-local-grid][data-hud][data-vessel] .sd-window .am-local {right:calc(var(--edge-x) + 112px)}
   .sd[data-hud][data-local-grid] > .sb-hud {
-    left:var(--edge-x);translate:none;top:calc(var(--am-top) + 1px);justify-items:start;
-    max-width:calc(100% - 2 * var(--edge-x) - 375px);
+    left:var(--edge-x);translate:none;top:calc(var(--am-top) + 8px);justify-items:start;
+    max-width:min(285px,100% - 2 * var(--edge-x) - 375px);
   }
+}
+/* A smaller window has room beside those tools for the mark alone. */
+@media(max-height:600px) and (max-width:599px) {
+  .sd[data-hud][data-local-grid] {
+    & > .sb-hud {
+      left:var(--edge-x);translate:none;top:calc(var(--am-top) + 8px);justify-items:start;
+      max-width:min(285px,100% - 2 * var(--edge-x));
+    }
+    & .sb-track-go {display:none}
+    & :is(.sb-track-say,.sb-invite) {justify-content:center;width:42px;padding:0}
+    & .sb-track span:not(.tb-lamp) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  }
+}
+/* Upright, those tools take the whole line and the mark goes under them. */
+@media(max-height:600px) and (max-width:499px) and (orientation:portrait) {
+  .sd[data-hud][data-local-grid] > .sb-hud {top:calc(var(--am-top) + 58px)}
+}
+/* A picked ship's card fills that side of a short screen. Only a raid and the
+   notices are called beside it. */
+@media(max-height:600px) and (orientation:landscape) {
   .sd[data-hud][data-local-grid]:has(> .am-pick) > .sb-hud {
-    left:calc(var(--edge-x) + 294px);top:calc(var(--am-top) + 48px);
-    max-width:calc(100% - 2 * var(--edge-x) - 420px);
+    left:calc(var(--edge-x) + 294px);top:calc(var(--am-top) + 48px);max-width:calc(100% - 2 * var(--edge-x) - 420px);
+  }
+  .sd[data-hud][data-local-grid]:has(> .am-pick) > .sb-hud > .sb-track:not([data-raid]) {display:none}
+}
+/* A fleet on patrol has its orders in that corner, with the mark beside them
+   until they open. */
+@media(max-width:950px),(max-height:600px) {
+  .sd[data-hud][data-local-grid]:is([data-grid-battle],[data-orders]) {
+    & > .sb-hud {
+      left:calc(var(--edge-x) + 168px);translate:none;top:calc(var(--am-top) + 8px);justify-items:start;
+      max-width:min(285px,100% - 2 * var(--edge-x) - 168px);
+    }
+    &:has(.ad-orders[data-open]) > .sb-hud {display:none}
+    & .sb-track-go {display:none}
+    & :is(.sb-track-say,.sb-invite) {justify-content:center;width:42px;padding:0}
+    & .sb-track span:not(.tb-lamp) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   }
 }
 @media(max-width:480px) {
