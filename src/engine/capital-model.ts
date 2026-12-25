@@ -22,6 +22,8 @@ import { eagleGeometry } from './aurora/eagles';
 import { interceptorGeometry } from './aurora/interceptors';
 import { karuzara } from './karuzara';
 import { canonFleet, type CanonHull } from './canon-fleet';
+import type { Changes } from '../lib/fitting/locker';
+import { wornParts } from './fitting/worn';
 import { fleetRange } from './fleet-range';
 import { frigateGeometry } from './frigates';
 import { canonGeometry } from './canon-hulls';
@@ -171,10 +173,19 @@ export function makeCapital(ship: Capital, dot: Texture) {
   const metresPerModelUnit = ship.span / (!bounds ? 400 : arm ? 2 * bounds.max.x : bounds.max.x - bounds.min.x);
   let lineup: Group | undefined;
   let range: ReturnType<typeof fleetRange> | undefined;
+  let worn: ReturnType<typeof wornParts> | undefined;
   return {
     root,
     metresPerModelUnit,
     duty: base?.duty,
+    /** Show what a yard has fitted. A sister of the class keeps her standard fit. */
+    dress(changes: Changes | undefined) {
+      if (!worn && changes && body && !ship.unit) {
+        worn = wornParts(ship.hull, skin);
+        body.add(worn.root);
+      }
+      worn?.dress(changes);
+    },
     update(detail: Detail, dt: number, reduced: boolean, test: FieldTest = 'idle', seconds = 0) {
       if (detail === 'Weapons' && isArmed(ship.hull) && !range) {
         range = fleetRange(ship.hull, geometry?.userData.displayScale ?? 1, dot, skin);
@@ -234,6 +245,7 @@ export function makeCapital(ship: Capital, dot: Texture) {
     },
     dispose() {
       base?.dispose();
+      worn?.dispose();
       root.removeFromParent();
       const meshes = new Set<Mesh | Sprite>();
       root.traverse((node) => {

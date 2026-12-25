@@ -41,7 +41,8 @@
 #fb .fb-name {position:absolute;inset:0 0 auto;padding:14px 16px 34px;pointer-events:none;background:linear-gradient(#030a14d9,#030a1400);text-shadow:0 1px 5px #030912}
 #fb .fb-name strong {font-size:20px;letter-spacing:-.02em}
 #fb .fb-camera {position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
-#fb .fb-camera button {width:38px;padding:0;background:#0a1a2ae6}
+#fb .fb-camera button {min-width:38px;padding:0;background:#0a1a2ae6}
+#fb .fb-camera .fb-fire {padding:0 14px;color:var(--gold);border-color:#6d5233}
 #fb .fb-parts-open,#fb .fb-close {display:none}
 
 #fb .fb-parts {padding:14px}
@@ -96,7 +97,7 @@
   #fb .fb-stage {order:-1;position:sticky;top:-16px;z-index:2;height:38dvh;min-height:210px;flex:none}
   #fb .fb-mounts {max-height:none;overflow:visible}
   #fb :is(button,select,input) {min-height:44px}
-  #fb .fb-camera button {width:44px}
+  #fb .fb-camera button {min-width:44px}
   #fb .fb-software input {min-height:0}
   #fb .fb-sum {grid-template-columns:minmax(0,1fr)}
   #fb .fb-sum dl {display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}

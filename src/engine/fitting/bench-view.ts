@@ -19,6 +19,7 @@ import { shipOrbit } from '../ship-transit';
 import { createSky } from '../sky';
 import { makeGlowTexture } from '../textures';
 import { drawn, mountParts, unitsPerMetre } from './mount';
+import { salvo } from './salvo';
 
 // The ship on the fitting screen: her hull, the parts of the loadout on it, and
 // a mark on every mount that can be chosen. The page draws the lists.
@@ -84,7 +85,10 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const markSkin = marks();
   let hull: Mesh | undefined, parts: ReturnType<typeof mountParts> | undefined, markers: Points | undefined;
+  let guns: ReturnType<typeof salvo> | undefined,
+    fired = -1;
   let ship: Ship | undefined,
+    worn: Loadout = { fit: {} },
     points: { id: string; at: Vector3 }[] = [];
   const pivot = new Vector3(),
     target = new Vector3(),
@@ -95,7 +99,13 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
     loading = 0,
     dead = false;
 
+  const cease = () => {
+    guns?.dispose();
+    guns = undefined;
+    fired = -1;
+  };
   const strip = () => {
+    cease();
     if (parts) {
       scene.remove(parts.root);
       parts.dispose();
@@ -117,6 +127,7 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
   const dressed = (loadout: Loadout, chosen: readonly string[]) => {
     if (!ship) return;
     strip();
+    worn = loadout;
     parts = mountParts(ship.frame, loadout, skin);
     scene.add(parts.root);
     const free = ship.frame.hardpoints.filter((p) => drawn(p) || chosen.includes(p.id));
@@ -236,6 +247,26 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
       input.zoomTo(1);
       wake();
     },
+    /** One salvo of everything on her. False when she has nothing to fire. */
+    fire() {
+      if (!ship) return false;
+      cease();
+      guns = salvo(ship.frame, worn, skin);
+      if (!guns.seconds) {
+        cease();
+        return false;
+      }
+      scene.add(guns.root);
+      fired = 0;
+      // Seen whole, she needs room for the range ahead of her. Up close the player
+      // is looking at one gun, and the camera stays there.
+      if (input.distance > 0.6) {
+        target.copy(home).add(new Vector3(90, 0, 0));
+        input.zoomTo(1.5);
+      }
+      wake();
+      return true;
+    },
     turn(on: boolean) {
       turning = on && !reduced.matches;
       wake();
@@ -260,12 +291,17 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
       camera.updateMatrixWorld();
       sky.group.position.copy(camera.position);
       time += dt;
+      if (guns) {
+        if (guns.update(fired, (1.4 * Math.tan((camera.fov * Math.PI) / 360)) / h)) fired += dt;
+        else cease();
+      }
+      if (markers) markers.visible = !guns;
       markSkin.uniforms.ratio.value = ratio;
       markSkin.uniforms.pulse.value = reduced.matches ? 1 : 0.5 + 0.5 * Math.sin(time * 2.4);
       renderer.render(scene, camera);
       // Free mounts breathe, so the picture runs while there is one.
       const breathing = !reduced.matches && !!markers;
-      return moving || turning || gap > 0.01 || breathing;
+      return moving || turning || gap > 0.01 || breathing || !!guns;
     },
     /** Draw calls of the last picture, for the check on a ship with hundreds of mounts. */
     calls: () => renderer.info.render.calls,

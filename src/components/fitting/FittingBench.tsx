@@ -292,6 +292,14 @@ export function FittingBench(props: { desk: BenchDesk }) {
           <strong>{ship().frame.name}</strong>
         </div>
         <div class="fb-camera">
+          <button
+            class="fb-fire"
+            disabled={ready() !== 'ready'}
+            title="Fire everything on her once, on the range"
+            onClick={() => say(view?.fire() ? 'Range clear. Firing.' : 'Nothing on her mounts fires.')}
+          >
+            Fire
+          </button>
           <button aria-label="Zoom out" onClick={() => view?.zoom(1.3)}>
             <Glyph name="minus" size={16} />
           </button>

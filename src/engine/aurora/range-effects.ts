@@ -71,7 +71,7 @@ function boltShape(plasma: boolean) {
   );
   return b.geometry();
 }
-function rangeDrone() {
+export function rangeDrone() {
   const b = new HullBuilder();
   b.lathe(
     0,

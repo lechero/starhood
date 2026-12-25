@@ -2813,6 +2813,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         exercise: play && tracker ? { play, input: tracker } : undefined,
         watch: craft && tracker ? { craft, shot: shot(), input: tracker } : undefined,
         interior: interiorFrame,
+        fits: current.industry.locker.fits,
         // The belt's fields and her craft working them, for the solar chart.
         prospects: prospectPicture(
           current.industry,
