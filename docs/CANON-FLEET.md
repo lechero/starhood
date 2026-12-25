@@ -129,6 +129,6 @@ What is drawn and what is ours:
 
 `src/engine/canon-fleet.test.ts` slices each mesh at the stations and compares it with the measurements. The typical error must stay under 1% of the length. Masts and gun barrels are left out of the measurements. Avendahl’s barrels and the battleship’s turrets are large enough to matter, so the test builds both ships without them.
 
-To add a ship, measure its sheet into `canon-fleet.ts`, write its builder, then add an entry in `capitals.ts`, a set of camera poses and drive halos in `capital-model.ts`, and its guns. The type checker lists what is missing.
+To add a ship, measure its sheet into `canon-fleet.ts`, write its builder, then add an entry in `capitals.ts`, a set of camera poses and drive halos in `capital-model.ts`, and its guns. Give it mounts in `src/engine/fitting/fleet-frames.ts` as [HARDPOINTS.md](HARDPOINTS.md) describes. The type checker lists what is missing.
 
 The drawings are © Ryk Brown. Link to them. Do not copy them into the repository.
