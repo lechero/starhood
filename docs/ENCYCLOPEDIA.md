@@ -113,7 +113,7 @@ Every ship of Expeditionary Force, The New Species and The Black Ship is shown b
 | `performer.ts` | Dresses her in the look the reader picked, and plays whatever fires, burns, turns or hides |
 | `docks.ts` | Her clamps and landing places, and one guest on the way in. Any ship with `bays` gets the **Docking** view |
 | `pier.ts` | Where the camera stands to watch a guest come in. It takes the first place from where the ship herself hides neither the way in nor the guest |
-| `clamp-styles.ts` | The paint of the clamps of each fleet in The New Species and The Black Ship |
+| `clamp-styles.ts` | The paint of the clamps of each fleet in The New Species. Those of The Black Ship are in `src/engine/black-ship/clamps.ts` |
 | `bay-room.ts` | Measures the room of a bay and its way in. The stage keeps vents, masts and deckhouses out of both, and the tests measure walls with it |
 | `dressing.ts`, `damage.ts`, `others.ts` | Moving parts and people, wounds and dead lamps, other ships in the picture |
 | `yardstick.ts`, `jump.ts` | Something we know beside her, and the flash she arrives in |

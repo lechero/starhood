@@ -6,6 +6,7 @@
 // Each name here is one that shared code imports, and has the type of the real
 // one. The build stops when a name is missing. Imports here are types only.
 type Bench = typeof import('../../engine/fitting/parts/black-ship');
+type Clamps = typeof import('../../engine/black-ship/clamps');
 type Coats = typeof import('../../engine/black-ship/coats');
 type Drills = typeof import('../../engine/fitting/black-ship-drills');
 type Entries = typeof import('../../engine/encyclopedia-black-ship');
@@ -40,6 +41,8 @@ export const hulls: Hulls['hulls'] = {};
 export const blackShipShip: Hulls['blackShipShip'] = () => undefined;
 export const blackShipCoats: Coats['blackShipCoats'] = empty;
 export const oddCoats: Coats['oddCoats'] = {};
+export const blackShipClamps: Clamps['blackShipClamps'] = {};
+export const oddClamps: Clamps['oddClamps'] = {};
 export const company: (typeof import('../../engine/black-ship/company'))['company'] = {};
 export const places: (typeof import('../../engine/black-ship/company'))['places'] = () => [];
 export const looks: (typeof import('../../engine/black-ship/looks'))['looks'] = {};
