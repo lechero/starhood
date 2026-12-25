@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { partReach, partSpeed, weaponReach } from '../flight/ranges';
 import { BATTERIES } from '../flight/shipyard';
-import { REFITS } from '../world/refits';
 import { components, family, families, loose, partById, rounds, upgradeIssue, upgrades } from './components';
 import { mounts, sizeMetres, sizeOf, sizes } from './hardpoints';
 
@@ -62,9 +61,8 @@ describe('the parts catalog', () => {
     });
     expect(rounds.torpedo.damage).toBe(BATTERIES.torpedo.damage);
     expect(rounds['strike-drone'].damage).toBe(BATTERIES.drone.damage);
-    const was = { 'point-defence': 'pdl-grid', armour: 'plating-light', sensors: 'sensor-suite', missiles: 'cells-m' };
-    for (const [refit, id] of Object.entries(was))
-      expect(partById(id)!.rating).toBe(REFITS[refit as keyof typeof was].strength);
+    const was = { 'pdl-grid': 0.5, 'plating-light': 0.5, 'sensor-suite': 0.5, 'cells-m': 1.5 };
+    for (const [id, strength] of Object.entries(was)) expect(partById(id)!.rating).toBe(strength);
   });
 
   it('leaves the lance, the A1 and the guns of a Prime out of the shops', () => {
