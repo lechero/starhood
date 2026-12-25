@@ -66,6 +66,18 @@ export function Stage(props: { entry: Entry }) {
       (s) => s !== props.entry && (s.category === 'Ships' ? large && s.metres! <= longest : small) && reading.open(s),
     );
   });
+  // The usual guest may be one that this reader has not met. Then the shortest
+  // ship of the same books comes, or the list would name one that is not there.
+  function visitor() {
+    const chosen = inspection().beside,
+      { guest, takes } = offer(),
+      open = guests();
+    if (open.some(({ id }) => id === (chosen || guest))) return chosen;
+    const kin = open
+      .filter((s) => s.universe === props.entry.universe && (s.category === 'Ships') === takes.ships)
+      .sort((a, b) => a.metres! - b.metres!);
+    return (kin[0] ?? open[0])?.id ?? '';
+  }
   // What the fitting screen opens with from this page.
   const trial = createMemo((): { ship?: string; part?: string } | undefined => {
     const s = props.entry.source;
@@ -111,6 +123,7 @@ export function Stage(props: { entry: Entry }) {
       close: false,
       test: 'idle',
       approach: 1,
+      beside: detail === 'Docking' ? visitor() : inspection().beside,
       // Nothing fires asleep.
       awake: detail === 'Weapons' ? 1 : inspection().awake,
     });
@@ -294,7 +307,7 @@ export function Stage(props: { entry: Entry }) {
                       shot: i(),
                       spin: false,
                       awake: (offer().sleeps || offer().hides) && i() ? 1 : inspection().awake,
-                      look: look()?.posed ? '' : inspection().look,
+                      look: look()?.apart ? '' : inspection().look,
                     });
                   }}
                 >

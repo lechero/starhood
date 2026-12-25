@@ -11,7 +11,7 @@ Every universe has one page about itself, at `about/<universe>`. All of them hav
 - **The address holds everything**: the page, the search and the filters. Copy it to share what you see. Old links such as `/encyclopedia?object=avendahl` still work, and so do those to a page that has moved.
 - **How far I’ve read**, at the top of every page, covers what turns up later in the books. Expeditionary Force and The New Species each have their own setting. Covered text is not on the page at all until you ask for it, and the search does not find it. The choice stays on your device. A story between two books has a number between theirs, such as 3.5.
 - **Scale** lays another ship beside her, seen from above. **Beside** has the ships of every universe, up to 250 times longer or shorter. Zoom in and the camera moves to the smaller one.
-- **Docking** is a view on the page of every Expeditionary Force ship with docking bays or a hangar. Pick a guest from any of the universes and move the slider to bring her in. If she does not fit, the page says why.
+- **Docking** is a view on the page of every ship that lists docking bays or a hangar. So far those are ships of Expeditionary Force. Pick a guest from any of the universes and move the slider to bring her in. If she does not fit, the page says why.
 - **Try parts**, on a ship with free mounts, opens the fitting screen. **Try it on a ship**, on the page of a part, puts it on the smallest ship that can take it.
 - **Wake it** opens up a ship that sleeps. The slider beside it goes through the change by hand.
 - **The marks beside facts** say how sure each one is, and where in the story it is said. Tap a mark to read what it means. The size under a name has the same mark.
@@ -41,7 +41,7 @@ Three charts are under **Overviews**: who serves whom, how tall everyone is, and
 | Links from the rest of the game | `src/engine/encyclopedia-links.ts`, `src/components/ui/EntryLink.tsx` |
 | The 3D stage | `src/components/encyclopedia/Stage.tsx`, `src/engine/encyclopedia-view.ts` |
 | Drawings that explain an idea, a battle or a place | `src/components/encyclopedia/Scene.tsx`, `scenes/<universe>/` |
-| Other looks of a ship: hurt, or with her company | `src/engine/library-looks.ts` |
+| The one stage for every ship of the books | `src/engine/ship-stage.ts`, `src/engine/ship-stage/` |
 
 ## Rules
 
@@ -102,5 +102,19 @@ These read the entries, whatever universe they are from. Do not build one of the
 | A drawing that answers in place of a model | `source: { scene, topic }`, and the drawing in `scenes/<universe>/` | `Scene.tsx`, `scenes/` |
 | The buttons under a standing figure | `figureOffer` in what its view offers | `exhibit.ts` |
 | A row in **How far I’ve read** | `books` in its row of `universes` | `reading.tsx` |
+
+### The stage for ships
+
+Every ship of Expeditionary Force, The New Species and The Black Ship is shown by one stage. The stage knows nothing of a fleet. It reads one record, `ShownShip` in `ship-stage/shown.ts`: her shape and skin, her lamps, her close views, her looks, her guns, and her docking bays if she has any.
+
+| File in `src/engine/ship-stage/` | What it does |
+| --- | --- |
+| `from-exforce.ts`, `from-library.ts` | Turn the model of a fleet into a `ShownShip`. A new fleet needs a file like these and no viewer |
+| `performer.ts` | Dresses her in the look the reader picked, and plays whatever fires, burns, turns or hides |
+| `docks.ts` | Her clamps and landing places, and one guest on the way in. Any ship with `bays` gets the **Docking** view |
+| `dressing.ts`, `damage.ts`, `others.ts` | Moving parts and people, wounds and dead lamps, other ships in the picture |
+| `yardstick.ts`, `jump.ts` | Something we know beside her, and the flash she arrives in |
+
+`ship-stage.ts` itself has the camera, the light and the stars. Everything is in units of the hull: 400 long, bow at +X, +Y to port, +Z up. A look says only what differs from the ship as she is, and the first look differs in nothing.
 
 Emblems are plain shapes in a 64 × 64 square, in one colour. The shade `line` draws a path as a line of one weight. Check them small and large with `node --import tsx scripts/emblems.ts <output.svg> <data file>`.

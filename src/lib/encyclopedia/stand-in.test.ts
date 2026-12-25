@@ -9,7 +9,7 @@ import { encyclopedia } from '../../engine/encyclopedia';
 const waiting = Object.keys(keptOut);
 const source = fileURLToPath(new URL('../../', import.meta.url));
 // The shared files that import something of The Black Ship, or lead to it.
-const shared = ['engine/encyclopedia', 'engine/library-view', 'engine/fitting/bench-view', 'data/encyclopedia/outlines'];
+const shared = ['engine/encyclopedia', 'engine/ship-stage', 'engine/fitting/bench-view', 'data/encyclopedia/outlines'];
 
 /** Builds shared code as `vite build` does, and keeps the files in memory. */
 async function made(plugins: Plugin[], input = shared.map((file) => source + file + '.ts')) {

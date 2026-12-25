@@ -21,6 +21,9 @@ export function coatOf({ seams = 1, gloss = 1, sheen = 0xffffff }: Skin = {}): C
     open: plated * (0.12 + 0.75 * worn),
     lamps: seams < 0.1 ? 0 : 0.26,
     lampColor: [lamp.r, lamp.g, lamp.b],
+    // Every edge catches as much light as the finish allows, so that the
+    // plates of a dark hull show from afar.
+    relief: 100,
   };
 }
 
