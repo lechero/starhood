@@ -221,6 +221,7 @@ export const posts: Vec3[] = [
   [-3200, -7400, -540],
   [-3900, 7600, 520],
 ];
+const placeOf = (unit: Pick<Unit, 'post' | 'place'>) => unit.place ?? posts[unit.post ?? 0];
 // Farther than this from her station an escort corrects it, in metres.
 const slack = 600;
 // Seconds between two looks at a course that chases somebody.
@@ -482,7 +483,7 @@ export class FleetOrders {
     const range = Math.hypot(...subtract(flag.position, unit.position));
     if (range < closeWork && !flag.course) return this.priced(base, undefined, { kind: 'Form up' });
     const arrive = flag.course && flag.course.arrive > game.time + 60 ? flag.course.arrive : undefined;
-    const course = game.nav.meet(unit, flag, posts[unit.post ?? 0], game.thrustOf(unit), 'Form up', {
+    const course = game.nav.meet(unit, flag, placeOf(unit), game.thrustOf(unit), 'Form up', {
       arrive,
       budget: arrive ? 0.9 * unit.deltaV : Math.min(gentle, 0.5 * unit.deltaV),
       most: 0.9 * unit.deltaV,
@@ -648,7 +649,7 @@ export class FleetOrders {
   // A place beside the flagship, corrected only when she has drifted off it.
   private station(u: Unit, step: number): [Vec3, number] {
     const { flag } = this.game;
-    const goal = add(flag.position, posts[u.post ?? 0]);
+    const goal = add(flag.position, placeOf(u));
     const off = Math.hypot(...subtract(goal, u.position));
     const slip = Math.hypot(...subtract(flag.velocity, u.velocity));
     if (off > closeWork * 1.5 || (off < slack && slip < 1)) return [u.velocity, 0];

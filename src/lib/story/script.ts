@@ -18,7 +18,7 @@ export const chapters: Record<ChapterId, { short: string; title: string; place: 
     place: 'Earth to the Moon',
     brief: [
       'Fleet Command has a job for Aurora. Raiders are bleeding the mining companies at Ceres, and nobody can say where their ships come from.',
-      'Sail for the Moon. The yard there holds stores for the frontier, and two ships of the lunar squadron are yours for the asking.',
+      'Sail for the Moon. The yard there holds stores for the frontier. Four ships of the lunar squadron lie over it, and three of them are yours. Choose them for the work.',
     ],
   },
   claims: {
@@ -27,7 +27,7 @@ export const chapters: Record<ChapterId, { short: string; title: string; place: 
     place: 'Ceres',
     brief: [
       'Three companies work Ceres: one for ice, one for brine, one for metal. They are short of everything and they are being robbed.',
-      'Take the task force out, start our own gathering, and put the stores ashore. When the raiders come, meet them.',
+      'Take the task force out, start our own gathering, and put the stores ashore. The companies will ask for ships, and you will want them back when the raiders come.',
     ],
   },
   arsenal: {
@@ -59,13 +59,65 @@ export const chapters: Record<ChapterId, { short: string; title: string; place: 
   },
 };
 
-// The two ships of the lunar squadron that join her, as the battle draws them.
+// The lunar squadron. Aurora takes three of the four. Each id is the unit the
+// charts know her by. `hull` and `hp` are how a battle draws her, and the
+// ratings are what she brings to an operation.
 export const squadron = [
-  { id: 'shackleton', name: 'Shackleton', hull: 'defender', kind: 'Battleship', hp: 110 },
-  { id: 'tranquility', name: 'Tranquility', hull: 'wayfarer', kind: 'Support frigate', hp: 80 },
+  {
+    id: 'shackleton',
+    name: 'Shackleton',
+    hull: 'defender',
+    kind: 'Battleship',
+    hp: 110,
+    drive: 0.48,
+    skills: { guns: 3, eyes: 0, care: 1 },
+    note: 'The heaviest guns on the station, and the slowest to come round.',
+  },
+  {
+    id: 'takaran-picket',
+    name: 'Takaran picket',
+    hull: 'cruiser',
+    kind: 'Cruiser',
+    hp: 90,
+    drive: 0.8,
+    skills: { guns: 2, eyes: 2, care: 0 },
+    note: 'An allied cruiser. Fights and watches, and keeps herself to herself.',
+  },
+  {
+    id: 'tranquility',
+    name: 'Tranquility',
+    hull: 'wayfarer',
+    kind: 'Support frigate',
+    hp: 80,
+    drive: 0.95,
+    skills: { guns: 1, eyes: 1, care: 3 },
+    note: 'A tender. Ships in her company mend three times as fast.',
+  },
+  {
+    id: 'clavius',
+    name: 'Clavius',
+    hull: 'scout',
+    kind: 'Scout ship',
+    hp: 45,
+    drive: 1.5,
+    skills: { guns: 0, eyes: 3, care: 1 },
+    note: 'Unarmed, quick, and the best eyes in the squadron.',
+  },
 ] as const;
 export type ForceId = (typeof squadron)[number]['id'];
 export const forceIds = squadron.map((ship) => ship.id) as ForceId[];
+export const FORCE = 3;
+// A ship below this much of her hull keeps out of fights and operations. The
+// worst that can happen to her is to be brought in at the lowest figure.
+export const FIT = 30;
+export const WRECKED = 10;
+// Hull mended in an hour, and what is added to it by a tender in company, by
+// the sheltered station and by an easy formation.
+export const MEND = 1;
+export const TENDER = 2;
+export const SHELTER = 1;
+// How far a ship goes between Aurora and a post of her own at Ceres, in km.
+export const POST_KM = 1500;
 
 // The companies' workings, each at a site Aurora's own craft can also work.
 export const claims = [
@@ -105,8 +157,19 @@ export const RAID_EVERY_LATE = 3.5 * DAY;
 export const CLUE_RAID = 4 * HOUR;
 export const PLUNDER = 35;
 export const PICKET_SAVES = 10;
-export const GUARD_SAVES = 20;
+// A ship on guard covers the one claim. A ship on patrol covers a little of
+// all three, and sees the raiders sooner.
+export const GUARD_SAVES = 25;
+export const PATROL_SAVES = 10;
+export const PATROL_WARNS = 3 * HOUR;
+export const LINE_WARNS = 2 * HOUR;
+export const WEDGE_HURTS = 15;
 export const BOUNTY = 150;
+// Lying in wait over the claim: they come in close and off their guard, and
+// the claim is shot over while they do.
+export const AMBUSH_HURTS = 25;
+export const AMBUSH_PAYS = 1.5;
+export const AMBUSH_COSTS = 8;
 
 export const raidStrengths = ['light', 'heavy', 'clue'] as const;
 export type RaidStrength = (typeof raidStrengths)[number];

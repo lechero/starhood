@@ -471,7 +471,7 @@ export function createBattleControls(
         battle.onFire = undefined;
       }
     }
-    battle.engage(way, 1 + Math.floor(Math.random() * 1e6));
+    battle.engage(battle.scenario?.start ?? way, 1 + Math.floor(Math.random() * 1e6));
     heard = undefined;
   }
   const raiding = (told = cast?.()) => !!told?.tag?.startsWith('raid:');
@@ -498,7 +498,10 @@ export function createBattleControls(
     if (!game || (game.deck && !game.operating && (!game.result || !combat))) start(true);
     if (game?.deck) {
       if (combat) engage(game);
-      else game.assemble();
+      else {
+        if (!game.fighting) game.scenario = cast?.();
+        game.assemble();
+      }
       const tracked = game.units.find((u) => u.deck && u.name === escort);
       if (tracked) {
         selected = tracked.id;

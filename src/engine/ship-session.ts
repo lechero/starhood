@@ -75,7 +75,8 @@ import { openFleetBook } from '../lib/vessel/fleet-book';
 import { patrolPicture } from './fleet-intercepts';
 import { quietRaiders } from './harbour';
 import type { RaidReport } from '../lib/vessel/raid-report';
-import { fleetKey, fleetPositions } from './capitals';
+import { fleetKey, fleetPositions, shipOf } from './capitals';
+import { sailsWith, taskForce } from './task-force';
 import { TAU } from '../lib/astro/constants';
 import type { Vec3 } from '../lib/astro/kepler';
 import { norm, stationAt, type Course } from '../lib/flight/navigation';
@@ -89,7 +90,8 @@ import type { Berth, DockAssignments } from '../lib/flight/ship-docking';
 import { distribute, initialGrid, type Grid } from '../lib/flight/aurora/grid';
 import { Navigation } from './guidance';
 import { AU_KM } from '../lib/astro/constants';
-import { ALARM_RATE, zones, type ZoneId } from '../lib/story/script';
+import { signalsOf } from '../lib/story/operations';
+import { ALARM_RATE, forceIds, zones, type ZoneId } from '../lib/story/script';
 import {
   act,
   battleOf,
@@ -178,8 +180,10 @@ export class ShipSession {
     this.cinematic = typeof start !== 'number' && !!start.cinematic;
     this.nav = new Navigation(this.ship, wake, false, draft ?? undefined, true, () => !this.fleet.shuttles.some(away));
     this.nav.offers = () => this.passageOffers();
+    this.nav.nameOf = (to) => stationOf(to)?.name ?? shipOf(to)?.name;
+    this.nav.onward = (typeof start !== 'number' && start.onward) || undefined;
     if (!this.ship.course && (typeof start === 'number' || !start.orbit)) {
-      this.nav.plan(draft?.target ?? 'moon', draft?.drive ?? 1, draft?.longCoast);
+      this.nav.plan(draft?.target ?? 'moon', draft?.drive ?? 1, draft?.longCoast, draft?.call);
     }
   }
 
@@ -210,7 +214,9 @@ export class ShipSession {
       const site = supportContact(ring, Number(slot), state.elapsed);
       return site && { name: port.name, note: designs[designFor(port)].name, span: 0, ...site };
     }
-    const hull = fleetPositions({ state, jd: this.ship.jd }, ring).find((p) => fleetKey(p.ship) === to);
+    const hull = fleetPositions({ state, jd: this.ship.jd, force: this.force }, ring).find(
+      (p) => fleetKey(p.ship) === to,
+    );
     if (!hull || (!hull.ship.unit && openFleetBook().intercept(hull.ship.hull, state.elapsed))) return;
     const { name, span, kind: type, faction } = hull.ship;
     return { ...hull, name, span, note: faction + ' ' + type };
@@ -304,7 +310,9 @@ export class ShipSession {
           color: port.color,
         }),
       ),
-      ...fleetPositions({ state: ship.state, jd: ship.jd }, ring)
+      ...fleetPositions({ state: ship.state, jd: ship.jd, force: this.force }, ring)
+        // The ships in formation go where Aurora goes. There is no flying to them.
+        .filter(({ ship: hull }) => !sailsWith(this.force, hull))
         .filter(({ ship: hull }) => hull.unit || !openFleetBook().intercept(hull.hull, ship.state.elapsed))
         .map(({ ship: hull }) =>
           offer({
@@ -316,6 +324,16 @@ export class ShipSession {
           }),
         ),
     ].filter((item) => item.to !== here);
+  }
+
+  /** The last leg of the course she has just finished, told once: where she
+   * goes on to from her berth, and why she cannot if she cannot. */
+  takeOnward() {
+    const { onward } = this.nav;
+    if (!onward || this.ship.phase !== 'arrived' || this.ship.reference.id !== onward.world) return;
+    this.nav.onward = undefined;
+    const plan = this.passageTo(onward.to);
+    return { ...onward, hold: typeof plan === 'string' ? plan : undefined };
   }
 
   /** Plot a flight to one of them, beside the transfers to other worlds. */
@@ -349,6 +367,7 @@ export class ShipSession {
     const quote = this.quotePassage(to);
     if (!quote.ok) return quote;
     if (this.nav.planning) this.nav.discard();
+    this.nav.onward = undefined;
     if (this.ship.embark(quote.legs)) return quote;
     return { ok: false, to, name: quote.name, reason: 'The helm did not take the course. Try again' };
   }
@@ -734,6 +753,29 @@ export class ShipSession {
     return this.zoneFix;
   }
 
+  /** The ships of the story that sail with her, as the charts place them. */
+  private get force() {
+    return taskForce(this.story, this.ship.reference.id, this.ship.state);
+  }
+
+  // How far each ship of the lunar squadron is from her, while she is there to
+  // signal them. The story reads its facts several times in one picture.
+  private lunarFix?: { at: number; ranges: StoryFacts['lunar'] };
+  private lunarRanges() {
+    const { state, reference } = this.ship;
+    if (reference.id !== 'moon') return;
+    if (this.lunarFix?.at === state.elapsed) return this.lunarFix.ranges;
+    const ring = this.ports.ringAt('moon', state.elapsed, state.position);
+    const own = subtract(state.position, ring.position);
+    const ranges: NonNullable<StoryFacts['lunar']> = {};
+    for (const { ship, offset } of fleetPositions({ state, jd: this.ship.jd }, ring)) {
+      const id = forceIds.find((unit) => unit === ship.unit);
+      if (id) ranges[id] = norm(subtract(offset, own));
+    }
+    this.lunarFix = { at: state.elapsed, ranges };
+    return ranges;
+  }
+
   /** What the story reads of the flight. */
   storyFacts(): StoryFacts {
     const { industry, mining, ship } = this;
@@ -758,6 +800,7 @@ export class ShipSession {
       pickets: industry.pickets,
       drones: industry.drones,
       ranges: this.zonePlot().ranges,
+      lunar: this.lunarRanges(),
       chart: this.zonePlot().chart,
       fighting: this.fighting,
     };
@@ -776,7 +819,11 @@ export class ShipSession {
         this.industry = shift(this.industry, effect.material, fits(this.industry, effect.kg));
       } else if (effect.kind === 'drone') this.industry = expendDrone(this.industry);
       // A warning that arrives at a week a second would be over before it was read.
-      else if (this.ship.clock.rate > ALARM_RATE) this.ship.clock.rate = ALARM_RATE;
+      else {
+        const { rate } = this.ship.clock;
+        if (rate !== ALARM_RATE) this.hurried = rate > ALARM_RATE ? rate : 0;
+        this.ship.clock.rate = Math.min(rate, ALARM_RATE);
+      }
     }
   }
 
@@ -817,7 +864,21 @@ export class ShipSession {
     if (story === this.story) return false;
     this.story = story;
     this.apply(effects);
+    if (action.kind === 'answer') this.runOn();
+    // A fight has a clock of its own, and what it was before is long past.
+    else if (action.kind === 'engage') this.hurried = 0;
     return true;
+  }
+
+  // The rate a signal slowed the clock from. Answered, it runs on as it did,
+  // unless something else is waiting or somebody has set the clock since.
+  private hurried = 0;
+  private runOn() {
+    const { clock } = this.ship;
+    const waiting = !!this.story && signalsOf(this.story, this.storyFacts()).length > 0;
+    if (waiting || this.story?.raid) return;
+    if (this.hurried && clock.rate === ALARM_RATE) clock.rate = this.hurried;
+    this.hurried = 0;
   }
 
   /** Who fights beside her here, and whom a raid brings. */
@@ -869,7 +930,9 @@ export class ShipSession {
       // The story changed in this reading, so the deck should save it.
       storyMoved: moved,
     };
-    return { ...status, patrols: patrolPicture(status, intercepts) };
+    // A look ahead takes the force along: it is placed from the state on the chart.
+    const force = admiral ? taskForce(this.story, status.reference, status.state) : undefined;
+    return { ...status, force, patrols: patrolPicture({ ...status, force }, intercepts) };
   }
 
   plot() {

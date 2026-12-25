@@ -1,0 +1,70 @@
+/* Operations: the first board of the desk. One card says what to do next, and
+   every row under it is a button that says what it does. */
+.op {--ink:#8fe3ff}
+.op .tb-head {padding-bottom:12px;border-bottom:1px solid #a7d6ff24}
+.op .tb-head h2 {color:#f1f9ff}
+.op-body {display:grid;align-content:start;gap:16px;padding:12px 14px 16px}
+.op-body h3 {margin:0 0 4px;font:550 9.5px/1.3 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:#93adc4}
+.op-body ul {display:grid;list-style:none;margin:0;padding:0}
+
+/* The one thing to do next. */
+.op-next {
+  --call:#8fe3ff;display:grid;gap:6px;padding:13px 14px 14px;border-radius:12px;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--call) 19%,#0a1a29),#0a1623);
+  border:1px solid color-mix(in srgb,var(--call) 48%,transparent);
+}
+.op-next[data-kind=order] {--call:#c4b5ff}
+.op-next:is([data-kind=signal],[data-kind=hunt],[data-kind=fuel]) {--call:#ffd277}
+.op-next:is([data-kind=raid],[data-kind=fight]) {--call:#ff9d8f}
+.op .op-next > small {display:flex;align-items:center;gap:7px;color:var(--call)}
+.op-next > b {font:620 18px/1.25 var(--font-sans);letter-spacing:-.015em;color:#fff;text-wrap:balance}
+.op-next > p {margin:0;font:450 12.5px/1.45 var(--font-sans);color:#c9dbea}
+.op-next > .op-hold {color:#ffcf9a}
+.op-next > div {display:flex;gap:8px;margin-top:5px}
+.sd[data-hud] .op-next button {min-height:42px;padding:0 14px;border-radius:9px;font:600 13.5px var(--font-sans);white-space:nowrap;transition:background .15s}
+.sd[data-hud] .op-main {flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--call);color:#06111e}
+.sd[data-hud] .op-main:hover:not(:disabled) {background:color-mix(in srgb,var(--call) 78%,#fff)}
+.sd[data-hud] .op-other {border:1px solid color-mix(in srgb,var(--call) 40%,transparent);background:#0c1c2c;color:#eaf5ff}
+.sd[data-hud] .op-other:hover:not(:disabled) {background:#17344b}
+.sd[data-hud] .op-next button:disabled {opacity:.45;cursor:not-allowed}
+
+/* Rows that are buttons: what is under way, and what can be started. */
+.sd[data-hud] .op-row {
+  position:relative;display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:11px;width:100%;
+  min-height:48px;padding:6px 8px;border-radius:9px;text-align:left;color:inherit;transition:background .15s;
+}
+.op-body li + li .op-row::before {content:"";position:absolute;inset:0 8px auto 49px;border-top:1px solid #a7d6ff14}
+.sd[data-hud] .op-row:hover {background:#143149b8}
+.op-row > i {display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#12304299;color:#8fe3ff}
+.op-row b {display:block;font:580 13.5px/1.25 var(--font-sans);color:#f1f8ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.op .op-row small {display:block;margin-top:2px;font:450 11.5px/1.3 var(--font-sans);letter-spacing:0;text-transform:none;color:#a2b9cd;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.op-row em {display:flex;align-items:center;gap:4px;font:580 12px/1 var(--font-sans);font-style:normal;color:#8fe3ff;white-space:nowrap}
+.sd[data-hud] .op-row:hover em {color:#fff}
+.op-row code {font:550 12px/1 var(--font-mono);color:#d6e7f5;white-space:nowrap}
+.op-row u {grid-column:2/-1;height:3px;margin-top:-4px;border-radius:2px;background:#1a3448;overflow:hidden;text-decoration:none}
+.op-row s {display:block;height:100%;border-radius:2px;background:#74e9e1;text-decoration:none;transition:width .4s}
+.op-offers [data-offer=battle] :is(i,em) {color:#ffb0a2}
+.op-offers [data-offer=hunt] :is(i,em) {color:#ffd277}
+.op-offers :is([data-offer=force],[data-offer=assign]) :is(i,em) {color:#c4b5ff}
+
+/* What cannot be started yet, and why. */
+.op-shut li {display:grid;grid-template-columns:128px minmax(0,1fr);gap:10px;padding:6px 8px;font:450 12px/1.4 var(--font-sans);color:#8fa9c0}
+.op-shut b {font-weight:550;color:#b4c8d9}
+
+.op-ship dl {display:grid;gap:5px;margin:0}
+.op-ship dl > div:not(.op-meter) {display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.op .op-ship dt {font:450 12px/1.4 var(--font-sans);letter-spacing:0;text-transform:none;color:#a2b9cd}
+.op .op-ship dd {margin:0;font:550 12px/1.4 var(--font-mono);text-align:right;white-space:normal}
+.op-meter {display:flex;height:5px;margin-bottom:5px;border-radius:3px;background:#1a3448;overflow:hidden}
+.op-meter i {background:#74e9e1}
+.op-meter .op-inbound {background:repeating-linear-gradient(120deg,#c3e6ee 0 2px,#445669 2px 4px)}
+.op-ship .tb-does {margin-top:10px}
+
+@media (pointer:coarse) {.sd[data-hud] .op-next button {min-height:46px}}
+@media (max-width:950px),(max-height:600px) {
+  .op .tb-head {padding-block:10px 8px}
+  .op .tb-head h2 {font-size:20px}
+  .op-body {gap:13px;padding:10px 12px 14px}
+  .op-next {padding:11px 12px 12px;gap:4px}
+  .op-next > b {font-size:16.5px}
+}

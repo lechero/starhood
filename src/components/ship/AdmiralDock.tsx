@@ -4,10 +4,12 @@ import type { CommandSection } from './VesselCommand';
 
 // The boards are docked in the view beside the chart, and one turns into
 // another by the switch at its head. The other sheets lie over a corner of it.
-export type AdmiralBoard = 'threats' | 'contracts' | 'economy' | 'story';
-export type AdmiralSheet = CommandSection | AdmiralBoard | 'course' | 'view' | 'operations';
+export const admiralBoards = ['operations', 'threats', 'contracts', 'economy', 'story'] as const;
+export type AdmiralBoard = (typeof admiralBoards)[number];
+export type AdmiralSheet = CommandSection | AdmiralBoard | 'course' | 'view';
 
 const tools = [
+  ['operations', 'apps', 'Operations'],
   ['fleet', 'fleet', 'Fleet'],
   ['helm', 'compass', 'Bridge'],
   ['course', 'route', 'Course'],
@@ -15,7 +17,6 @@ const tools = [
   ['threats', 'shield', 'Threats'],
   ['economy', 'trends', 'Economy'],
   ['view', 'cube', 'View'],
-  ['operations', 'apps', 'Operations'],
 ] as const;
 
 export function AdmiralDock(props: {
@@ -67,13 +68,17 @@ export function AdmiralDock(props: {
             data-alarm={key === 'threats' && props.threat.alarm}
             hidden={(key === 'course' && props.observing) || (key === 'transit' && !props.transit)}
             title={
-              key === 'economy'
+              key === 'operations'
+                ? 'What to do next, what is under way and what can be started (G)'
+                : key === 'economy'
                 ? 'The ledger, local resources, cargo jobs and stations (E)'
                 : key === 'threats'
                   ? 'Hostile formations, raiders reported and the bounties on them (B, C)'
                   : undefined
             }
-            aria-keyshortcuts={key === 'threats' ? 'B' : key === 'economy' ? 'E' : undefined}
+            aria-keyshortcuts={
+              key === 'operations' ? 'G' : key === 'threats' ? 'B' : key === 'economy' ? 'E' : undefined
+            }
             aria-expanded={key === 'transit' ? undefined : selected() === key ? 'true' : 'false'}
             onClick={() => {
               if (key === 'transit') props.transit?.();

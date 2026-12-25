@@ -6,6 +6,7 @@ import { SHOWN } from './chart-viewport';
 import { MARKED_RING, type localFrame } from './ship-local';
 import { bearingDial, type ProximityMark } from './ship-navigation';
 import type { DeckStatus } from './ship-ports';
+import { sailsWith, taskShip } from './task-force';
 import type { MapHit } from './ship-rendezvous';
 import { solarProjection } from './ship-solar';
 import { authorityFor } from './vessel-roster';
@@ -15,6 +16,7 @@ type Point = { x: number; y: number };
 
 // The formation is a metre-scale scene. Command ships beyond its range
 // sit outside the compass, with a tick on their bearing and a true range.
+// Ships in formation with her are in that scene, so they are not on it twice.
 export function fleetCompass(
   s: DeckStatus,
   host: string,
@@ -27,6 +29,7 @@ export function fleetCompass(
   nearby: ProximityMark[],
   followed?: string,
   alongside?: string,
+  formed = false,
 ) {
   const ring = s.orbitFor(host);
   const own = subtract(s.state.position, ring.position);
@@ -34,7 +37,13 @@ export function fleetCompass(
   const project = solarProjection(1, 1, angle, polar);
   const size = Math.max(24, Math.min(42, Math.min(width, height) * 0.079));
   const marks = fleetPositions(s, ring)
-    .filter(({ ship }) => authorityFor(ship) === 'command' && unitOf(ship) !== followed && unitOf(ship) !== alongside)
+    .filter(
+      ({ ship }) =>
+        (authorityFor(ship) === 'command' || taskShip(s.force, ship)) &&
+        unitOf(ship) !== followed &&
+        unitOf(ship) !== alongside &&
+        !(formed && sailsWith(s.force, ship) && !taskShip(s.force, ship)?.leg),
+    )
     .map(({ ship, offset, tangent }) => {
       const delta = subtract(offset, own);
       const km = Math.hypot(...delta);

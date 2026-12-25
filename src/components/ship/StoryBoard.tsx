@@ -2,7 +2,18 @@ import type { JSX } from '@solidjs/web';
 import { createSignal, For, onSettled, Show } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import { chapterIds, chapters, storyTitle } from '~/lib/story/script';
-import { span, type Go, type StoryAction, type StoryChart, type StoryView, type Tone } from '~/lib/story/story';
+import { SignalCard, StoryWork } from './StoryWork';
+import { StoryFleet } from './StoryFleet';
+import {
+  goWords,
+  nextGoal,
+  span,
+  type Go,
+  type StoryAction,
+  type StoryChart,
+  type StoryView,
+  type Tone,
+} from '~/lib/story/story';
 import './story-board.css';
 
 // The story is told in four places on the Admiral deck: a board docked with
@@ -20,28 +31,19 @@ export interface StoryDoes {
   // Read the chapter's orders again.
   orders: () => void;
 }
+// The board has a page for the orders in hand, one for the ships and one for
+// the work they are sent on.
+export const storyPages = ['Orders', 'Task force', 'Assignments'] as const;
+export type StoryPage = (typeof storyPages)[number];
 export interface StoryNotice {
   n: number;
   text: string;
   tone: Tone;
 }
 
-const goWords: Record<Go, string> = {
-  moon: 'Plot the Moon',
-  ceres: 'Plot Ceres',
-  resources: 'Resources',
-  fabricate: 'Fabricator',
-  battle: 'Battle stations',
-};
 const raidWords = { light: 'Raid warning', heavy: 'Heavy raid', clue: 'Raid · unknown escort' } as const;
 const pct = (n: number) => Math.round(Math.min(1, Math.max(0, n)) * 100) + '%';
 const names = (list: string[]) => (list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' + list.at(-1) : list[0]);
-// The order to work on now: the first one not yet done that is not waiting
-// on something, such as a yard still loading.
-const nextGoal = (view: StoryView) => {
-  const open = view.objectives.filter((goal) => !goal.done);
-  return open.find((goal) => !goal.act?.hold) ?? open[0];
-};
 const doneCount = (view: StoryView) => view.objectives.filter((goal) => goal.done).length;
 // How long ago something was logged, on the voyage clock.
 const ago = (now: number, at: number) => (now - at < 90 ? 'now' : span(now - at) + ' ago');
@@ -53,6 +55,7 @@ export function storyWord(view?: StoryView) {
   if (!view) return 'Begin';
   // A tab has room for ten characters beside three others.
   if (view.raid) return view.raid.engaged ? 'Fighting' : 'Raid ' + span(view.raid.left);
+  if (view.signals.length) return 'Signal';
   if (view.complete) return 'Contact';
   return chapters[view.chapter.id].short;
 }
@@ -157,6 +160,13 @@ function Reckoning(props: { view: StoryView }) {
         </dd>
       </div>
       <div>
+        <dt>Assignments</dt>
+        <dd>
+          {props.view.work.tally.made}
+          <em> of {props.view.work.tally.run}</em>
+        </dd>
+      </div>
+      <div>
         <dt>Drones flown</dt>
         <dd>{props.view.launched}</dd>
       </div>
@@ -178,6 +188,8 @@ export function StoryBoard(props: {
   // The switch between the boards.
   lead?: JSX.Element;
   notice?: string;
+  page: StoryPage;
+  turn: (page: StoryPage) => void;
   close: () => void;
 }) {
   const [leaving, setLeaving] = createSignal(false);
@@ -186,6 +198,7 @@ export function StoryBoard(props: {
       return view.raid.engaged
         ? 'The fight for ' + view.raid.claim + ' is joined.'
         : names(view.raid.names) + ' making for ' + view.raid.claim + '. ' + span(view.raid.left) + ' to meet them.';
+    if (view.signals.length) return view.signals[0].title + '. Somebody is waiting for an answer.';
     if (view.complete) return 'The incursion is found. Fleet Command has the fix.';
     return nextGoal(view)?.text ?? 'Orders carried out.';
   };
@@ -224,8 +237,8 @@ export function StoryBoard(props: {
                 </For>
               </ol>
               <p class="sb-say">
-                Take Aurora to the Moon for stores and two ships, stand over the mining companies at Ceres, build an
-                arsenal from what you dig, and hunt for whoever is behind the raids.
+                Take Aurora to the Moon for stores and three ships of your choosing, stand over the mining companies at
+                Ceres, build an arsenal from what you dig, and hunt for whoever is behind the raids.
               </p>
               <button class="sb-do sb-begin" onClick={() => props.does.begin()}>
                 <Glyph name="book" size={16} /> Begin the story
@@ -271,21 +284,22 @@ export function StoryBoard(props: {
             <p class="tb-call" role="status">
               {props.notice || call(view())}
             </p>
+            <nav class="sb-pages" aria-label="Story pages">
+              <For each={storyPages}>
+                {(page) => (
+                  <button aria-current={props.page === page ? 'page' : undefined} onClick={() => props.turn(page)}>
+                    {page}
+                    <Show when={page === 'Assignments' && view().workOpen && view().work.postings.length}>
+                      <i>{view().work.postings.length}</i>
+                    </Show>
+                    <Show when={page === 'Task force' && !view().complete && view().fleet.room}>
+                      <i>{view().fleet.room}</i>
+                    </Show>
+                  </button>
+                )}
+              </For>
+            </nav>
             <div class="tb-body sb-body">
-              <ol class="sb-steps" aria-label="Chapters">
-                <For each={chapterIds.slice(0, -1)}>
-                  {(id, i) => (
-                    <li
-                      data-done={i() < view().chapter.index || view().complete}
-                      aria-current={i() === view().chapter.index && !view().complete ? 'step' : undefined}
-                    >
-                      <i>{i() + 1}</i>
-                      {chapters[id].title}
-                    </li>
-                  )}
-                </For>
-              </ol>
-
               <Show when={view().raid}>
                 {(raid) => (
                   <div class="sb-raid" data-engaged={raid().engaged}>
@@ -298,6 +312,30 @@ export function StoryBoard(props: {
                     <i>
                       <u style={{ width: pct(raid().left / raid().window) }} />
                     </i>
+                    <Show when={!raid().engaged}>
+                      <div class="sb-plan" role="group" aria-label="How to meet them">
+                        <button
+                          aria-pressed={raid().plan === 'meet' ? 'true' : 'false'}
+                          onClick={() => raid().plan !== 'meet' && props.does.order({ kind: 'plan', plan: 'meet' })}
+                        >
+                          <b>Meet them out</b>
+                          <small>The claim is not touched</small>
+                        </button>
+                        <button
+                          aria-pressed={raid().plan === 'wait' ? 'true' : 'false'}
+                          disabled={!!raid().wait}
+                          onClick={() => raid().plan !== 'wait' && props.does.order({ kind: 'plan', plan: 'wait' })}
+                        >
+                          <b>Lie in wait</b>
+                          <small>
+                            {raid().wait ?? 'Close in, raiders 25% down, half as much again in bounty, claim shot over'}
+                          </small>
+                        </button>
+                      </div>
+                    </Show>
+                    <Show when={raid().hurt}>
+                      <em>They come in {raid().hurt}% down.</em>
+                    </Show>
                     <button
                       class="sb-do"
                       disabled={!!props.does.goHold('battle')}
@@ -311,233 +349,204 @@ export function StoryBoard(props: {
                 )}
               </Show>
 
-              <Show when={view().complete && view().found}>
-                {(found) => (
-                  <div class="sb-found">
-                    <small>Contact report · {found().zone}</small>
-                    <b>{found().name}</b>
-                    <p>{found().force.join(' · ')}</p>
-                    <Reckoning view={view()} />
-                  </div>
-                )}
-              </Show>
+              <For each={view().signals} keyed={(signal) => signal.to}>
+                {(signal) => <SignalCard signal={signal()} does={props.does} />}
+              </For>
 
-              <Show when={view().objectives.length}>
-                <section class="sb-part">
-                  <h3>Orders</h3>
-                  <ol class="sb-goals">
-                    <For each={view().objectives} keyed={false}>
-                      {(goal) => (
-                        <li data-done={goal().done} data-next={nextGoal(view())?.id === goal().id}>
-                          <i aria-hidden="true">{goal().done ? '✓' : ''}</i>
-                          <div>
-                            <b>{goal().text}</b>
-                            <Show when={nextGoal(view())?.id === goal().id}>
-                              <p>{goal().hint}</p>
-                            </Show>
-                            <Show when={goal().progress}>
-                              {(p) => <Meter have={p().have} need={p().need} unit={p().unit} />}
-                            </Show>
-                          </div>
-                          <Show when={!goal().done && goal().go}>
-                            {(go) => (
-                              <button
-                                disabled={!!props.does.goHold(go())}
-                                title={props.does.goHold(go())}
-                                onClick={() => props.does.go(go())}
-                              >
-                                {props.does.goWord?.(go()) ?? goWords[go()]}
-                              </button>
-                            )}
-                          </Show>
-                          <Show when={goal().act}>
-                            {(act) => (
-                              <button
-                                disabled={!!act().hold}
-                                title={act().hold}
-                                onClick={() => props.does.order(act().order)}
-                              >
-                                {act().word}
-                              </button>
-                            )}
-                          </Show>
-                        </li>
-                      )}
-                    </For>
-                  </ol>
-                </section>
+              <Show when={props.page === 'Task force'}>
+                <StoryFleet view={view()} does={props.does} />
               </Show>
+              <Show when={props.page === 'Assignments'}>
+                <StoryWork view={view()} does={props.does} />
+              </Show>
+              <Show when={props.page === 'Orders'}>
+                <ol class="sb-steps" aria-label="Chapters">
+                  <For each={chapterIds.slice(0, -1)}>
+                    {(id, i) => (
+                      <li
+                        data-done={i() < view().chapter.index || view().complete}
+                        aria-current={i() === view().chapter.index && !view().complete ? 'step' : undefined}
+                      >
+                        <i>{i() + 1}</i>
+                        {chapters[id].title}
+                      </li>
+                    )}
+                  </For>
+                </ol>
 
-              <Show when={view().recon}>
-                {(recon) => (
+                <Show when={view().complete && view().found}>
+                  {(found) => (
+                    <div class="sb-found">
+                      <small>Contact report · {found().zone}</small>
+                      <b>{found().name}</b>
+                      <p>{found().force.join(' · ')}</p>
+                      <Reckoning view={view()} />
+                    </div>
+                  )}
+                </Show>
+
+                <Show when={view().objectives.length}>
+                  <section class="sb-part">
+                    <h3>Orders</h3>
+                    <ol class="sb-goals">
+                      <For each={view().objectives} keyed={false}>
+                        {(goal) => (
+                          <li data-done={goal().done} data-next={nextGoal(view())?.id === goal().id}>
+                            <i aria-hidden="true">{goal().done ? '✓' : ''}</i>
+                            <div>
+                              <b>{goal().text}</b>
+                              <Show when={nextGoal(view())?.id === goal().id}>
+                                <p>{goal().hint}</p>
+                              </Show>
+                              <Show when={goal().progress}>
+                                {(p) => <Meter have={p().have} need={p().need} unit={p().unit} />}
+                              </Show>
+                            </div>
+                            <Show when={!goal().done && goal().go}>
+                              {(go) => (
+                                <button
+                                  disabled={!!props.does.goHold(go())}
+                                  title={props.does.goHold(go())}
+                                  onClick={() => props.does.go(go())}
+                                >
+                                  {props.does.goWord?.(go()) ?? goWords[go()]}
+                                </button>
+                              )}
+                            </Show>
+                            <Show when={goal().act}>
+                              {(act) => (
+                                <button
+                                  disabled={!!act().hold}
+                                  title={act().hold}
+                                  onClick={() => props.does.order(act().order)}
+                                >
+                                  {act().word}
+                                </button>
+                              )}
+                            </Show>
+                          </li>
+                        )}
+                      </For>
+                    </ol>
+                  </section>
+                </Show>
+
+                <Show when={view().recon}>
+                  {(recon) => (
+                    <section class="sb-part">
+                      <h3>
+                        The search
+                        <code>
+                          {recon().drones} {recon().drones === 1 ? 'drone' : 'drones'} aboard
+                        </code>
+                      </h3>
+                      <Show when={recon().chart}>
+                        {(chart) => <ReconChart chart={chart()} zones={recon().zones} />}
+                      </Show>
+                      <ul class="sb-zones">
+                        <For each={recon().zones} keyed={false}>
+                          {(zone) => (
+                            <li data-state={zone().state}>
+                              <div>
+                                <b>{zone().name}</b>
+                                <small>{zone().note}</small>
+                              </div>
+                              <Show
+                                when={zone().state === 'open' && !view().complete}
+                                fallback={
+                                  <em>
+                                    {zoneWords[zone().state]}
+                                    {zone().state === 'outbound' ? ' · ' + span(zone().left) : ''}
+                                  </em>
+                                }
+                              >
+                                <button
+                                  disabled={!!zone().hold}
+                                  title={zone().hold ?? 'The drone reports in ' + span(zone().left)}
+                                  onClick={() => props.does.order({ kind: 'launch', zone: zone().id })}
+                                >
+                                  <Glyph name="rocket" size={13} /> {span(zone().left)}
+                                </button>
+                              </Show>
+                            </li>
+                          )}
+                        </For>
+                      </ul>
+                      <Show when={!recon().drones && !view().complete}>
+                        <p class="sb-fine">No recon drone aboard. The fabricator builds one in eight hours.</p>
+                      </Show>
+                    </section>
+                  )}
+                </Show>
+
+                <Show when={view().claimsOpen}>
                   <section class="sb-part">
                     <h3>
-                      The search
-                      <code>
-                        {recon().drones} {recon().drones === 1 ? 'drone' : 'drones'} aboard
-                      </code>
+                      The claims
+                      <code>{view().stores.aboard} t of stores aboard</code>
                     </h3>
-                    <Show when={recon().chart}>{(chart) => <ReconChart chart={chart()} zones={recon().zones} />}</Show>
-                    <ul class="sb-zones">
-                      <For each={recon().zones} keyed={false}>
-                        {(zone) => (
-                          <li data-state={zone().state}>
+                    <ul class="sb-claims">
+                      <For each={view().claims} keyed={false}>
+                        {(claim) => (
+                          <li data-raided={claim().raided} style={{ '--claim': claim().color }}>
                             <div>
-                              <b>{zone().name}</b>
-                              <small>{zone().note}</small>
+                              <b>{claim().name}</b>
+                              <small>
+                                {claim().owner} · {claim().product}
+                              </small>
+                              <Show when={claim().supplied}>
+                                <span class="sb-meter" data-low={claim().condition < 50}>
+                                  <i>
+                                    <u style={{ width: pct(claim().condition / 100) }} />
+                                  </i>
+                                  <code>{Math.round(claim().condition)}%</code>
+                                </span>
+                                <Show when={claim().works || claim().guards.length}>
+                                  <small>
+                                    {[
+                                      claim().works ? 'Works +' + claim().works : '',
+                                      claim().guards.length ? names(claim().guards) + ' on guard' : '',
+                                    ]
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                                  </small>
+                                </Show>
+                              </Show>
                             </div>
                             <Show
-                              when={zone().state === 'open' && !view().complete}
-                              fallback={
-                                <em>
-                                  {zoneWords[zone().state]}
-                                  {zone().state === 'outbound' ? ' · ' + span(zone().left) : ''}
-                                </em>
-                              }
+                              when={!claim().supplied}
+                              fallback={<em>{claim().raided ? 'Under threat' : 'Working'}</em>}
                             >
                               <button
-                                disabled={!!zone().hold}
-                                title={zone().hold ?? 'The drone reports in ' + span(zone().left)}
-                                onClick={() => props.does.order({ kind: 'launch', zone: zone().id })}
+                                disabled={!!claim().hold}
+                                title={claim().hold ?? 'Put 20 t of stores ashore'}
+                                onClick={() => props.does.order({ kind: 'supply', claim: claim().id })}
                               >
-                                <Glyph name="rocket" size={13} /> {span(zone().left)}
+                                Supply
                               </button>
                             </Show>
                           </li>
                         )}
                       </For>
                     </ul>
-                    <Show when={!recon().drones && !view().complete}>
-                      <p class="sb-fine">No recon drone aboard. The fabricator builds one in eight hours.</p>
-                    </Show>
                   </section>
-                )}
-              </Show>
+                </Show>
 
-              <Show when={view().claimsOpen}>
-                <section class="sb-part">
-                  <h3>
-                    The claims
-                    <code>{view().stores.aboard} t of stores aboard</code>
-                  </h3>
-                  <ul class="sb-claims">
-                    <For each={view().claims} keyed={false}>
-                      {(claim) => (
-                        <li data-raided={claim().raided} style={{ '--claim': claim().color }}>
-                          <div>
-                            <b>{claim().name}</b>
-                            <small>
-                              {claim().owner} · {claim().product}
-                            </small>
-                            <Show when={claim().supplied}>
-                              <span class="sb-meter" data-low={claim().condition < 50}>
-                                <i>
-                                  <u style={{ width: pct(claim().condition / 100) }} />
-                                </i>
-                                <code>{Math.round(claim().condition)}%</code>
-                              </span>
-                            </Show>
-                          </div>
-                          <Show
-                            when={!claim().supplied}
-                            fallback={<em>{claim().raided ? 'Under threat' : 'Working'}</em>}
-                          >
-                            <button
-                              disabled={!!claim().hold}
-                              title={claim().hold ?? 'Put 20 t of stores ashore'}
-                              onClick={() => props.does.order({ kind: 'supply', claim: claim().id })}
-                            >
-                              Supply
-                            </button>
-                          </Show>
-                        </li>
-                      )}
-                    </For>
-                  </ul>
-                </section>
-              </Show>
-
-              <section class="sb-part">
-                <h3>Task force</h3>
-                <ul class="sb-force">
-                  <li>
-                    <div>
-                      <b>Aurora</b>
-                      <small>Carrier · flag</small>
-                    </div>
-                    <em>Flag</em>
-                  </li>
-                  <For each={view().force} keyed={false}>
-                    {(ship) => (
-                      <li data-away={!ship().joined}>
-                        <div>
-                          <b>{ship().name}</b>
-                          <small>{ship().kind}</small>
-                        </div>
-                        <Show when={ship().joined} fallback={<em>Lunar squadron</em>}>
-                          <button
-                            aria-pressed={ship().guarding ? 'true' : 'false'}
-                            disabled={!!ship().hold}
-                            title={
-                              ship().hold ??
-                              (ship().guarding
-                                ? 'Recall her to fight beside Aurora'
-                                : 'Detach her to stand over the claims. She blunts a raid nobody meets.')
-                            }
-                            onClick={() =>
-                              props.does.order({ kind: 'guard', ship: ship().guarding ? undefined : ship().id })
-                            }
-                          >
-                            {ship().guarding ? 'On guard' : 'With Aurora'}
-                          </button>
-                        </Show>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-                <div class="sb-row">
-                  <Show when={view().muster}>
-                    {(muster) => (
-                      <button
-                        class="sb-do"
-                        disabled={!!muster().hold}
-                        title={muster().hold}
-                        onClick={() => props.does.order({ kind: 'muster' })}
-                      >
-                        <Glyph name="signal" size={15} /> Signal the squadron
-                      </button>
-                    )}
-                  </Show>
-                  <Show when={view().stores.state !== 'aboard'}>
-                    <button
-                      class="sb-do"
-                      disabled={!!view().stores.hold}
-                      title={view().stores.hold}
-                      onClick={() => props.does.order({ kind: 'load' })}
-                    >
-                      <Glyph name="cube" size={15} />{' '}
-                      {view().stores.state === 'loading'
-                        ? 'Loading · ' + span(view().stores.left ?? 0)
-                        : 'Load ' + view().stores.of + ' t of stores'}
-                    </button>
-                  </Show>
-                </div>
-              </section>
-
-              <Show when={view().log.length}>
-                <section class="sb-part">
-                  <h3>Signals</h3>
-                  <ol class="sb-log">
-                    <For each={view().log.slice(0, 8)} keyed={false}>
-                      {(entry) => (
-                        <li data-tone={entry().tone}>
-                          <time>{ago(view().now, entry().at)}</time>
-                          <p>{entry().text}</p>
-                        </li>
-                      )}
-                    </For>
-                  </ol>
-                </section>
+                <Show when={view().log.length}>
+                  <section class="sb-part">
+                    <h3>Signals</h3>
+                    <ol class="sb-log">
+                      <For each={view().log.slice(0, 8)} keyed={false}>
+                        {(entry) => (
+                          <li data-tone={entry().tone}>
+                            <time>{ago(view().now, entry().at)}</time>
+                            <p>{entry().text}</p>
+                          </li>
+                        )}
+                      </For>
+                    </ol>
+                  </section>
+                </Show>
               </Show>
             </div>
             <footer class="tb-foot sb-foot">
@@ -572,6 +581,25 @@ export function StoryBoard(props: {
   );
 }
 
+// The order to press on with, while nobody is calling.
+const calm = (view: StoryView) => (view.raid || view.signals.length || view.complete ? undefined : nextGoal(view));
+const trackHead = (view: StoryView) =>
+  view.raid
+    ? raidWords[view.raid.strength] + ' · ' + view.raid.claim
+    : view.signals.length
+      ? 'Signal · ' + view.signals[0].from
+      : storyTitle + ' · ' + kicker(view);
+const trackLine = (view: StoryView) =>
+  view.raid
+    ? view.raid.engaged
+      ? 'The fight is joined'
+      : names(view.raid.names) + ' · ' + span(view.raid.left)
+    : view.signals.length
+      ? view.signals[0].title + ' · ' + span(view.signals[0].left) + ' to answer'
+      : view.complete
+        ? 'Contact made'
+        : (nextGoal(view)?.text ?? view.chapter.title);
+
 /** The orders in hand, in a line over the chart, with the notices under it. */
 export function StoryTrack(props: {
   view?: StoryView;
@@ -598,30 +626,27 @@ export function StoryTrack(props: {
           }
         >
           {(view) => (
-            <div class="sb-track" data-raid={!!view().raid} data-complete={view().complete}>
+            <div
+              class="sb-track"
+              data-raid={!!view().raid}
+              data-signal={!view().raid && view().signals.length > 0}
+              data-complete={view().complete}
+            >
               <button class="sb-track-say" title="Open the story · M" onClick={() => props.show()}>
-                <Show when={view().raid} fallback={<Glyph name="book" size={15} />}>
+                <Show when={view().raid || view().signals.length} fallback={<Glyph name="book" size={15} />}>
                   <span class="tb-lamp" />
                 </Show>
                 <span>
-                  <small>
-                    <Show when={view().raid} fallback={storyTitle + ' · ' + kicker(view())}>
-                      {(raid) => <>{raidWords[raid().strength] + ' · ' + raid().claim}</>}
-                    </Show>
-                  </small>
-                  <b>
-                    <Show
-                      when={view().raid}
-                      fallback={view().complete ? 'Contact made' : (nextGoal(view())?.text ?? view().chapter.title)}
-                    >
-                      {(raid) => (
-                        <>{raid().engaged ? 'The fight is joined' : names(raid().names) + ' · ' + span(raid().left)}</>
-                      )}
-                    </Show>
-                  </b>
+                  <small>{trackHead(view())}</small>
+                  <b>{trackLine(view())}</b>
                 </span>
               </button>
-              <Show when={view().raid ? ('battle' as const) : !view().complete && nextGoal(view())?.go}>
+              <Show when={!view().raid && view().signals.length}>
+                <button class="sb-track-go" title="Open the story · M" onClick={() => props.show()}>
+                  Answer
+                </button>
+              </Show>
+              <Show when={view().raid ? ('battle' as const) : calm(view())?.go}>
                 {(go) => (
                   <button
                     class="sb-track-go"
@@ -633,7 +658,7 @@ export function StoryTrack(props: {
                   </button>
                 )}
               </Show>
-              <Show when={!view().raid && nextGoal(view())?.act}>
+              <Show when={calm(view())?.act}>
                 {(act) => (
                   <button
                     class="sb-track-go"
@@ -645,15 +670,7 @@ export function StoryTrack(props: {
                   </button>
                 )}
               </Show>
-              <Show
-                when={
-                  !view().raid &&
-                  !view().complete &&
-                  nextGoal(view()) &&
-                  !nextGoal(view())!.go &&
-                  !nextGoal(view())!.act
-                }
-              >
+              <Show when={calm(view()) && !calm(view())!.go && !calm(view())!.act}>
                 <button class="sb-track-go" title="Open the story · M" onClick={() => props.show()}>
                   Open
                 </button>

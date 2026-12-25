@@ -1,0 +1,119 @@
+/* The Fleet page of the Story board, and the work its ships are sent on. */
+.sf-plot {
+  margin:0;border-radius:12px;background:radial-gradient(80% 90% at 50% 50%,#0d2238,#050d18 80%);
+  border:1px solid #a7d6ff1f;overflow:hidden;
+}
+.sf-field > svg {display:block;width:100%;height:auto}
+.sf-field > svg line {stroke:#7fc8ef1c;stroke-width:1}
+.sf-field > svg circle {fill:none;stroke:#7fc8ef40;stroke-width:1;stroke-dasharray:3 4;transition:r .6s cubic-bezier(.3,.7,.2,1)}
+.sf-field > svg text {font:500 9px var(--font-mono);fill:#6d8aa3}
+.sf-plot figcaption {padding:7px 10px;border-top:1px solid #a7d6ff14;font:450 11.5px/1.4 var(--font-sans);color:#a9bfd2;text-align:center}
+.sf-plot[data-picking] figcaption {color:#ffe3b0}
+.sf-field {position:relative}
+.sf-field > :is(.sf-flag,.sf-station) {
+  position:absolute;translate:-50% -50%;display:grid;justify-items:center;gap:1px;
+  transition:left .6s cubic-bezier(.3,.7,.2,1),top .6s cubic-bezier(.3,.7,.2,1);
+}
+.sf-flag {pointer-events:none}
+.sf-flag svg {fill:#86e5ff}
+.sf-flag b {padding:1px 4px;border-radius:5px;background:#07131fcc;font:600 10px/1 var(--font-mono);color:#86e5ff}
+.sd[data-hud] .sf-station {
+  min-width:44px;min-height:44px;padding:3px 4px;border-radius:10px;border:1px solid transparent;place-content:center;color:#dcebf7;
+}
+.sf-station svg {fill:#ffd9a0;transition:fill .2s}
+.sf-station > span {display:grid;justify-items:center;max-width:76px;padding:1px 4px;border-radius:5px;background:#07131fcc}
+.sf-station b {font:600 10.5px/1.15 var(--font-sans);text-align:center;color:#f1f7fc}
+.sb .sf-station small {font:500 9.5px/1.3 var(--font-mono);letter-spacing:0;text-transform:none;color:#a9c0d4;white-space:nowrap}
+.sf-gap {width:9px;height:9px;rotate:45deg;border:1.4px dashed #5f7b91}
+.sf-station[data-empty] b {font-weight:500;color:#8ba4ba}
+.sf-station[data-away] svg {fill:none;stroke:#93adc4;stroke-width:1.3;stroke-dasharray:2 2}
+.sf-station[data-away] b {color:#93adc4}
+.sf-station[data-coming] svg {fill:#ffd9a066;stroke:#ffd9a0;stroke-width:1.2}
+.sf-station[data-hurt] svg {fill:#ff9d6c}
+.sd[data-hud] .sf-station:disabled {opacity:1;cursor:default}
+.sd[data-hud] .sf-station:hover:not(:disabled) {background:#12304a99}
+.sd[data-hud] .sf-station[aria-pressed=true] {border-color:#ffd277;background:#2d220f}
+.sf-plot[data-picking] .sf-station:not([aria-pressed=true]) {border-color:#ffd27745;border-style:dashed}
+.sf-plot[data-picking] .sf-gap {border-color:#ffd277}
+/* In column they lie one over another, so the names stand beside the hulls. */
+.sf-plot[data-formation=column] .sf-station {grid-auto-flow:column;align-items:center;gap:6px;translate:-22px -50%;min-height:40px}
+.sf-plot[data-formation=column] .sf-station > span {justify-items:start;max-width:110px}
+
+.sf-shapes {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sd[data-hud] .sf-shapes button {
+  display:grid;justify-items:center;gap:3px;padding:7px 2px 6px;border-radius:9px;border:var(--rim);background:#0b1a29;
+  color:#c5d8e8;font:550 10.5px/1.2 var(--font-sans);
+}
+.sf-shapes svg {fill:#93adc4}
+.sf-shapes path {fill:#86e5ff}
+.sd[data-hud] .sf-shapes button:hover {background:#193a55;color:#fff}
+.sd[data-hud] .sf-shapes button[aria-pressed=true] {border-color:#ffd27780;background:#2d220f;color:#ffe3b0}
+.sf-shapes button[aria-pressed=true] circle {fill:#ffd277}
+.sb .sf-effect {margin:0;font:450 11.5px/1.45 var(--font-sans);color:#a9bfd2}
+.sf-effect b {font-weight:600;color:#e6f2fc}
+
+.sf-ships,.sw-postings,.sw-under,.sw-signal ul {display:grid;gap:7px;list-style:none;margin:0;padding:0}
+.sf-ships > li,.sw-postings > li,.sw-under > li {
+  display:grid;gap:7px;padding:9px 11px;border-radius:11px;background:#0a1a2ab8;border:1px solid #a7d6ff1a;
+}
+.sf-ships > li[data-picked] {border-color:#ffd27766}
+.sf-who {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sd[data-hud] .sf-name {display:grid;gap:1px;min-width:0;text-align:left}
+.sd[data-hud] button.sf-name {flex:1 1 auto;min-height:32px}
+.sf-name b {font:600 13px/1.25 var(--font-sans);color:#f1f7fc}
+.sb .sf-name small {font:450 11px/1.3 var(--font-sans);letter-spacing:0;text-transform:none;color:#93adc4}
+.sf-who em {font:500 10.5px/1.3 var(--font-mono);font-style:normal;color:#a9c0d4;text-align:right}
+.sf-ships p,.sw-postings p {margin:0;font:450 11.5px/1.45 var(--font-sans);color:#a9bfd2}
+.sd[data-hud] :is(.sf-act,.sf-duties button,.sw-ships button) {
+  display:flex;align-items:center;gap:6px;min-height:30px;padding:0 10px;border-radius:8px;border:var(--rim);background:#102536;
+  color:#d6ebfa;font:550 11.5px var(--font-sans);white-space:nowrap;
+}
+.sd[data-hud] :is(.sf-act,.sf-duties button,.sw-ships button):hover:not(:disabled) {background:#193a55;color:#fff}
+.sd[data-hud] :is(.sf-act,.sf-duties button,.sw-ships button):disabled {opacity:.42;cursor:not-allowed}
+.sd[data-hud] :is(.sf-duties,.sw-ships) button[aria-pressed=true] {border-color:#ffd27780;color:#ffe3b0;background:#2d220f}
+.sf-duties,.sw-ships {display:flex;flex-wrap:wrap;gap:6px}
+.sf-rate {display:flex;gap:14px}
+.sf-pips {display:inline-flex;align-items:center;gap:3px}
+.sb .sf-pips small {margin-right:3px;font:500 10px/1 var(--font-mono);letter-spacing:0;text-transform:none;color:#93adc4}
+.sf-pips i {width:6px;height:6px;border-radius:50%;background:#24394d}
+.sf-pips i[data-on] {background:#ffd277}
+
+.sw-head {display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.sw-head b {font:600 13px/1.25 var(--font-sans);color:#f1f7fc}
+.sw-head code {font:500 10.5px/1 var(--font-mono);color:#a9c0d4;white-space:nowrap}
+.sb :is(.sw-postings,.sw-under) small {font:450 11px/1.4 var(--font-sans);letter-spacing:0;text-transform:none;color:#93adc4}
+.sb .sw-postings li > small {color:#9fe9cf}
+.sw-send {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sw-send span {font:450 11.5px/1.35 var(--font-sans);color:#a9bfd2}
+.sw-send span b {font:600 12.5px var(--font-mono);color:#f1f7fc}
+.sd[data-hud] .sw-send .sb-do {flex:none;min-height:34px;padding:0 14px}
+.sw-under > li[data-waiting] {border-color:#ffd27766}
+
+/* A signal that waits for an answer. */
+.sw-signal {
+  display:grid;gap:8px;padding:12px;border-radius:12px;background:linear-gradient(150deg,#33270ce6,#161009e6);border:1px solid #ffd27773;
+}
+.sb .sw-signal > small {color:#ffd277}
+.sw-signal > b {font:550 14.5px/1.4 var(--font-sans);color:#fff}
+.sw-left {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+.sw-left i {display:block;height:5px;border-radius:3px;background:#46360f;overflow:hidden}
+.sw-left u {display:block;height:100%;background:#ffd277;text-decoration:none;transition:width .4s}
+.sw-left em {font:500 10.5px/1 var(--font-mono);font-style:normal;color:#ffe3b0}
+.sd[data-hud] .sw-signal button {
+  display:grid;gap:4px;width:100%;padding:10px 12px;border-radius:10px;border:1px solid #ffd27740;background:#241b0a;text-align:left;
+}
+.sd[data-hud] .sw-signal button:hover {background:#3b2c0f;border-color:#ffd277}
+.sw-signal button > span {display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.sw-signal button b {font:600 13px/1.25 var(--font-sans);color:#fff}
+.sw-signal button code {font:600 13px/1 var(--font-mono);color:#ffe3b0}
+.sw-signal button p {margin:0;font:450 11.5px/1.4 var(--font-sans);color:#e2d3b3}
+.sb .sw-signal button small {font:450 11px/1.4 var(--font-sans);letter-spacing:0;text-transform:none;color:#cfd8df}
+.sb .sw-signal button small::first-letter,.sb .sw-postings li > small::first-letter {text-transform:uppercase}
+.sb .sw-signal button small[data-gain] {color:#9fe9cf}
+.sb .sw-signal button small[data-loss] {color:#ffb3a6}
+@media (pointer:coarse) {
+  .sd[data-hud] :is(.sf-act,.sf-duties button,.sw-ships button,.sw-send .sb-do) {min-height:40px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .sf-plot :is(.sf-flag,.sf-station),.sf-field > svg circle,.sw-left u {transition:none}
+}

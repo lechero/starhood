@@ -116,6 +116,8 @@ export interface Unit {
   docked?: number;
   /** Which place in the formation is hers. */
   post?: number;
+  /** A place of her own from the flagship, in metres, in a formation somebody chose. */
+  place?: Vec3;
   hp: number;
   maxHp: number;
   position: Vec3;
@@ -185,6 +187,10 @@ export interface BattleShip {
   name: string;
   hull: string;
   hp: number;
+  /** What is left of her as the fight opens, from 0 to 1. */
+  health?: number;
+  /** Where an ally keeps station from the flagship, in metres. */
+  post?: Vec3;
   /** Missiles, torpedoes, slugs and drones aboard. */
   rounds?: readonly [Missiles: number, Torpedoes: number, Slugs: number, Drones: number];
   salvo?: number;
@@ -205,6 +211,8 @@ export interface BattleScenario {
   allies?: readonly BattleShip[];
   pickets?: number;
   message?: string;
+  // How the raid comes in, when that has been settled beforehand.
+  start?: RaidStart;
 }
 export const isRound = (unit: Pick<Unit, 'kind'>) =>
   unit.kind === 'Missile' || unit.kind === 'Torpedo' || unit.kind === 'Drone' || unit.kind === 'Slug';
@@ -273,6 +281,8 @@ const lengths = {
   Slugs: 6,
   Drones: 24,
 };
+// A hull the charts know is drawn as itself. Anything else is a frigate.
+const hullOf = (hull: string) => capitals.find((ship) => ship.hull === hull) ?? 'vigil';
 // The Δv a hull keeps for work around a world. One without a figure of her
 // own fights on a frigate's tank.
 export const shipDrive = (model: string): Drive =>
@@ -387,8 +397,10 @@ export class VesselBattle {
   seed = 1;
   // Read once, as the fight is joined.
   scenario?: BattleScenario;
-  // The tag of the scenario this fight was joined with.
+  // The tag of the scenario this fight was joined with, and the ships it brought.
   cast = '';
+  allied: string[] = [];
+  private fates: Record<string, number> = {};
   // Vipers that fly with each raider against a carrier deck: a flight of
   // four between them. A Starhood choice. Four a raider downed a whole
   // squadron as it left the tubes a pair at a time.
@@ -539,6 +551,7 @@ export class VesselBattle {
       this.mustered = true;
       this.escort(add(this.flag.position, escortOffset));
     }
+    this.muster();
     this.result = '';
     this.finished = undefined;
     this.lock = 0;
@@ -550,9 +563,52 @@ export class VesselBattle {
     this.arm(vigil, 'fleet');
     return vigil;
   }
+  // Bring in the ships that sail with her as they are now, and let go of any
+  // that have been sent elsewhere since. One already here is not moved. A
+  // scenario can bring another ship of the same name, and she takes over.
+  private muster() {
+    const allies = (this.scenario?.allies ?? []).slice(0, posts.length - 1);
+    const here = (name: string) => this.units.find((u) => u.friendly && u.kind === 'Ship' && u.name === name);
+    const gone = this.allied
+      .map(here)
+      .filter((unit) => !allies.some((ship) => ship.name === unit?.name && ship.hp === unit.maxHp));
+    this.units = this.units.filter((u) => !gone.includes(u));
+    for (const unit of gone) if (unit) this.commands.tasks.delete(unit.id);
+    allies.forEach((ship, i) => {
+      const place = ship.post ?? posts[i + 1];
+      const ally =
+        here(ship.name) ??
+        this.create(
+          ship.name,
+          hullOf(ship.hull),
+          'Ship',
+          true,
+          add(this.flag.position, place),
+          [...this.flag.velocity],
+          ship.hp,
+        );
+      ally.place = ship.post && [...ship.post];
+      ally.post = i + 1;
+      ally.hp = ship.hp * (ship.health ?? 1);
+      this.supply(ally, ship);
+      // A scout has no battery. She sees for the others.
+      if (ship.hull === 'scout') ally.rack ??= rack(0, 0, 0, 4);
+      this.arm(ally, 'fleet');
+    });
+    this.allied = allies.map((ship) => ship.name);
+    this.fates = {};
+  }
+  /** What is left of a ship the scenario brought, from 0 to 1. Lost, it is nothing. */
+  standing(name: string) {
+    if (!this.allied.includes(name)) return;
+    if (this.result && name in this.fates) return this.fates[name];
+    const unit = this.units.find((u) => u.friendly && u.kind === 'Ship' && u.name === name);
+    return unit ? Math.max(0, unit.hp / unit.maxHp) : 0;
+  }
   standDown() {
     if (!this.patrolling || this.deck?.active.length) return false;
     this.mustered = false;
+    this.allied = [];
     this.units = [this.flag];
     this.commands.tasks.clear();
     this.commands.select([this.flag.id]);
@@ -569,16 +625,8 @@ export class VesselBattle {
     this.seed = seed;
     const cast = this.scenario;
     this.cast = cast?.tag ?? '';
-    // A hull the charts know is drawn as itself. Anything else is a frigate.
-    const hullOf = (hull: string) => capitals.find((ship) => ship.hull === hull) ?? 'vigil';
     if (!this.mustered) this.escort(add(this.flag.position, escortOffset));
-    (cast?.allies ?? []).slice(0, posts.length - 1).forEach((ship, i) => {
-      const at = add(this.flag.position, posts[i + 1]);
-      const ally = this.create(ship.name, hullOf(ship.hull), 'Ship', true, at, [...this.flag.velocity], ship.hp);
-      ally.post = i + 1;
-      this.supply(ally, ship);
-      this.arm(ally, 'fleet');
-    });
+    this.muster();
     picketSlots.slice(0, 2 * Math.max(0, cast?.pickets ?? 0)).forEach((slot, i) => {
       const picket = this.fighter(true, i + 1, add(this.flag.position, slot));
       picket.name = 'Picket ' + (i + 1);
@@ -595,8 +643,9 @@ export class VesselBattle {
     const lead = raidState(space, ship, start, seed, raiders[0].crew ?? habitOf(raiders[0].hull));
     const near = start === 'Close pass';
     raiders.forEach((ship, i) => {
-      const { name, hull, hp } = ship;
+      const { name, hull, hp, health = 1 } = ship;
       const raider = this.create(name, hullOf(hull), 'Ship', false, [0, 0, 0], [0, 0, 0], hp);
+      raider.hp = hp * health;
       const slot = (near ? closeSlots : raiderSlots)[i];
       space.place(raider, origin, { position: add(lead.position, slot), velocity: lead.velocity });
       this.settleIn(raider);
@@ -628,7 +677,7 @@ export class VesselBattle {
 
   private record() {
     const { sequence, ticks, carry, serial, nextTube, started, lock, message, lost, ammo, ready, effects, mustered } = this;
-    const { commands, cast } = this;
+    const { commands, cast, allied } = this;
     return {
       version: 2,
       wing: this.wing,
@@ -649,6 +698,7 @@ export class VesselBattle {
       effects,
       mustered,
       cast,
+      allied,
       log: this.log,
       queue: this.queue,
       stock: this.stock,
@@ -701,6 +751,7 @@ export class VesselBattle {
         !Number.isSafeInteger(unit.id) ||
         ids.has(unit.id) ||
         unit.deck ||
+        (unit.place && !vector(unit.place)) ||
         (unit.course && !unit.course.burns.every((b) => vector(b.thrust) && b.to >= b.from))
       )
         throw new Error('Invalid battle contact');
@@ -749,6 +800,8 @@ export class VesselBattle {
     this.effects = s.effects;
     this.mustered = s.mustered;
     this.cast = typeof s.cast === 'string' ? s.cast.slice(0, 40) : '';
+    // A fight saved before the ships kept their damage says nothing of them.
+    this.allied = Array.isArray(s.allied) ? s.allied.filter((name) => typeof name === 'string').slice(0, posts.length - 1) : [];
     this.log = s.log;
     this.queue = s.queue;
     Object.assign(this.stock, s.stock);
@@ -1596,6 +1649,9 @@ export class VesselBattle {
     else if (this.over(ships)) this.result = 'Aurora defended';
     if (this.result) {
       this.queue = [];
+      // The ships leave the plot once it is decided, so how each came out of it
+      // is kept.
+      this.fates = Object.fromEntries(this.allied.map((name) => [name, this.standing(name) ?? 0]));
       this.log.push({ time: this.time, kind: 'end', text: this.result });
       this.message = this.result;
       this.alarm = true;

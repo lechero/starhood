@@ -241,20 +241,15 @@ export function reportsLine(board: Pick<ThreatBoard, 'groups'>) {
 }
 // The one line a watch officer would say aloud.
 export function callout(board: ThreatBoard) {
-  if (!board.groups.length) return 'Threat board is clear. No hostile hull on the plot.';
+  if (!board.groups.length) return 'All clear. No hostile hull on the plot.';
   const told = reportsLine(board);
   const first = board.nearest ?? board.groups.find((group) => !group.away);
-  if (!first) return 'Threat board is clear. ' + told;
+  if (!first) return 'All clear. ' + told;
   const where = first.name + ', ' + first.where;
   if (board.condition === 'contact') return 'Contact. ' + first.name + ' engaging at ' + rangeText(first.range) + '.';
   if (board.condition === 'clear')
     return (
-      'Threat board is clear. Nearest is ' +
-      where +
-      ': ' +
-      spanText(first.reach) +
-      ' out at her best drive.' +
-      (told && ' ' + told)
+      'All clear. Nearest is ' + where + ': ' + spanText(first.reach) + ' out at her best drive.' + (told && ' ' + told)
     );
   return conditions[board.condition].word + '. ' + where + ' could be on you in ' + spanText(first.reach) + '.';
 }

@@ -8,7 +8,7 @@ import { AdmiralOrbit } from '~/engine/admiral-orbit';
 import { OrbitField } from '~/engine/orbit-field';
 import { localField } from '~/engine/battle-field';
 import { ADMIRAL_FORMATION, chartCloseup, type SmartFit } from '~/engine/admiral-zoom';
-import { AdmiralDock, type AdmiralBoard, type AdmiralSheet } from './AdmiralDock';
+import { AdmiralDock, admiralBoards, type AdmiralBoard, type AdmiralSheet } from './AdmiralDock';
 import { AdmiralRuler } from './AdmiralRuler';
 import { AdmiralLocal } from './AdmiralLocal';
 import { createLocalOrders } from './local-orders';
@@ -34,9 +34,13 @@ import { openFleetBook } from '~/lib/vessel/fleet-book';
 import { dispatchIntercept, interceptCommand, type Patrol } from '~/engine/fleet-intercepts';
 import { operationsLayer, type SpaceMode } from '~/engine/space-operations';
 import { SpaceOperations, type SpaceTab } from './SpaceOperations';
-import { AdmiralOperations, type OperationsPage } from './AdmiralOperations';
+import { OperationsBoard } from './OperationsBoard';
+import { RiskTrack } from './RiskTrack';
 import { ManageBoard, type ManagePick, type ManageStart } from './ManageBoard';
 import { ThreatBoard, ThreatChip } from './ThreatBoard';
+import { Destinations, type CoursePick, type PlaceKind, type Stop, type WorldRow } from './Destinations';
+import { placesAt } from '~/engine/places';
+import type { PassageOffer } from '~/lib/flight/passage';
 import { BoardSwitch, type BoardTab } from './BoardSwitch';
 import { ContractBoard } from './ContractBoard';
 import {
@@ -47,13 +51,18 @@ import {
   storyWord,
   type StoryDoes,
   type StoryNotice,
+  type StoryPage,
 } from './StoryBoard';
+import { formations } from '~/lib/story/formations';
+import { squadron, type ForceId } from '~/lib/story/script';
 import type { Go, StoryAction, StoryView } from '~/lib/story/story';
 import { huntPicture, huntWord, type HuntCard, type HuntPicture } from '~/engine/hunt-picture';
 import type { VesselBattle } from '~/engine/vessel-battle';
 import type { BattleLayer } from '~/engine/vessel-battle-view';
 import { FACTIONS } from '~/lib/world/factions';
+import { exerciseById } from '~/engine/battle-scenarios';
 import { raidReports, worldWork, type WorldWork } from '~/engine/raid-watch';
+import { operationsPicture, operationsWord, whereabouts, type Deed } from '~/engine/operations-picture';
 import { threatPicture, threatShip, type ThreatPicture } from '~/engine/threat-picture';
 import type { EconomyInk } from '~/engine/economy-chart';
 import { conditions, type ThreatGroup } from '~/lib/vessel/threat';
@@ -96,7 +105,7 @@ import {
   type OrbitalContact,
 } from '~/engine/capitals';
 import { orbitalPort, type Port } from '~/engine/ship-ports';
-import { assignment, posting, type Offer } from '~/lib/flight/ship-jobs';
+import { assignment, jobTitle, posting, type Offer } from '~/lib/flight/ship-jobs';
 import { JobBoard } from './JobBoard';
 import { TrafficPanel } from './TrafficPanel';
 import { BattleMap } from './BattleMap';
@@ -651,6 +660,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         allies: cast.allies,
         pickets: raid ? cast.pickets : 0,
         message: raid ? cast.message : '',
+        start: raid && cast.ambush ? 'Close pass' : undefined,
       };
     },
   );
@@ -933,7 +943,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     settle();
     camera('navigation');
     setRendezvous(true);
-    setMinesOnly(false);
+    setKinds('All');
     setFolded(true);
     setTracks(true);
     setHost(session.berth.id);
@@ -1017,7 +1027,6 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     contact?: string;
     choosing?: boolean;
   }>();
-  const [opsPage, setOpsPage] = createSignal<OperationsPage>('Actions');
   // Signals in the fleet's log that nobody has read, for the dock: how many
   // count, and whether there is anything new at all.
   const [unreadSignals, setUnreadSignals] = createSignal({ count: 0, any: false });
@@ -1025,22 +1034,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   // A board is docked beside the chart and stays while the chart is worked.
   const deckBoard = (): AdmiralBoard | undefined => {
     const current = sheet();
-    return hasDock() &&
-      (current === 'threats' || current === 'contracts' || current === 'economy' || current === 'story')
-      ? current
-      : undefined;
+    return hasDock() ? admiralBoards.find((board) => board === current) : undefined;
   };
   const commandSection = () => {
     const current = sheet();
-    return current === 'view' ||
-      current === 'operations' ||
-      current === 'course' ||
-      current === 'threats' ||
-      current === 'contracts' ||
-      current === 'economy' ||
-      current === 'story'
+    return current === 'view' || current === 'course' || admiralBoards.some((board) => board === current)
       ? undefined
-      : current;
+      : (current as Exclude<AdmiralSheet, AdmiralBoard | 'course' | 'view'> | undefined);
   };
   // Every armed party that is no friend of hers, by how soon it could arrive.
   const [threats, setThreats] = createSignal<ThreatPicture>();
@@ -1082,6 +1082,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [storyNotice, setStoryNotice] = createSignal('');
   const [storyNotes, setStoryNotes] = createSignal<StoryNotice[]>([]);
   const [rereading, setRereading] = createSignal(false);
+  const [storyPage, setStoryPage] = createSignal<StoryPage>('Orders');
   let storyFade: ReturnType<typeof setTimeout> | undefined;
   let storySeen: number | undefined;
   let storyDebrief = '';
@@ -1151,7 +1152,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   // Why an order's place in the game cannot be opened now.
   function goHold(where: Go) {
     if (where === 'resources' && departure()) return 'Recovering craft before departure to ' + recoveryTarget();
-    if (where === 'moon' || where === 'ceres') return s().here === where ? 'Aurora is there.' : courseHold();
+    if (where === 'moon' || where === 'ceres')
+      return s().here === where
+        ? 'Aurora is there.'
+        : !planning() && !parked() && !docked() && !free() && s().target === where
+          ? 'Aurora is on her way there.'
+          : courseHold(true);
     if (where === 'resources')
       return s().here || adrift() ? undefined : 'Her craft fly from a berth. Bring Aurora in first.';
     if (where !== 'battle') return;
@@ -1176,7 +1182,26 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       return changeSheet('course');
     }
     if (where === 'fabricate') return openIndustry('Fabrication');
+    if (where === 'fleet' || where === 'operations') {
+      setStoryPage(where === 'fleet' ? 'Task force' : 'Assignments');
+      return openStory();
+    }
+    if (where === 'formation') return watchThemIn();
     meetRaid();
+  }
+  // Stand back far enough to see the ships take their stations, with the clock
+  // at ten minutes a second while they do. The longest run takes two hours.
+  const WATCH_RATE = 600;
+  function watchThemIn() {
+    setStoryPage('Task force');
+    openStory();
+    const fleet = story()?.fleet;
+    if (!fleet) return;
+    const posts = Object.values(formations[fleet.formation].posts);
+    view?.frameCompany(Math.max(9, (1.15 * Math.max(...posts.map((post) => Math.hypot(...post)))) / 1000));
+    if (encounter.sharedClock() || preview() || fleet.formed) return;
+    setRate(WATCH_RATE);
+    if (session.ship.clock.paused) toggleOrbit();
   }
   // Battle stations. A fight already decided is cleared away first, so the
   // raiders are met by a battle of their own.
@@ -1192,8 +1217,24 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   // Off her berth and free to lay a course back to one.
   const adrift = () => !s().here && !courseHold() && free();
+  // The ships of the story, for the Fleet panel to lead to.
+  const taskForce = () => {
+    const view = story();
+    if (!view || view.complete) return;
+    const joined = view.fleet.ships.filter((ship) => ship.state === 'joined').length;
+    return {
+      note: joined
+        ? joined + (joined === 1 ? ' ship · ' : ' ships · ') + formations[view.fleet.formation].name
+        : 'Choose ships',
+      open: () => {
+        setStoryPage('Task force');
+        openStory();
+      },
+    };
+  };
   const storyDoes: StoryDoes = {
     goWord(where) {
+      if (where === 'formation') return story()?.fleet.formed ? 'Formation' : 'Watch them in';
       if (where !== 'resources') return;
       return departure() ? 'Recovering craft' : adrift() ? 'Return to berth' : undefined;
     },
@@ -1252,6 +1293,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     }
     if (story() && !story()!.chapter.briefed) storyOrder({ kind: 'brief' });
     else refresh();
+    // What the orders ask for first is the first thing on the Operations board.
+    if (!sheet() && !showOrders()) startHere();
     canvas.focus({ preventScroll: true });
   }
   // A raid's fight is settled the moment it is decided, whoever is watching.
@@ -1279,7 +1322,13 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     }
     if (!game!.result) return;
     const won = game!.result !== 'Aurora disabled';
-    if (!session.storyOrder({ kind: 'battle', result: won ? 'won' : 'lost' })) return;
+    // Each ship goes back to the story as the fight left her.
+    const hulls: Partial<Record<ForceId, number>> = {};
+    for (const { id, name } of squadron) {
+      const left = game!.standing(name);
+      if (left !== undefined) hulls[id] = Math.round(100 * left);
+    }
+    if (!session.storyOrder({ kind: 'battle', result: won ? 'won' : 'lost', hulls })) return;
     storyDebrief = session.story?.log[0]?.text ?? '';
     setTraffic(session.fleet);
     refresh();
@@ -1289,19 +1338,26 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setHuntNotice(text);
     if (text) huntFade = setTimeout(() => setHuntNotice(''), 9000);
   }
+  // One panel turned into another in the same frame, which does not slide in again.
+  const [swapped, setSwapped] = createSignal(false);
   function changeSheet(next?: AdmiralSheet) {
-    if (next === 'operations') setOpsPage('Actions');
+    setSwapped(!!deckBoard() || (open() && sheet() === 'course'));
     setOpen(false);
     setPanel(false);
     if (next) {
       setDynamics(false);
       if (showOrders()) {
         encounter.arm();
-        if (next !== 'operations') setOrdersOpen(false);
+        setOrdersOpen(false);
       }
     }
     setSheet(next);
     wake();
+  }
+  // Beside a wide chart the Operations board is where a flight begins. A
+  // narrow one is left clear, with the board a press away on the dock.
+  function startHere() {
+    if (hasDock() && window.matchMedia('(min-width:951px) and (min-height:601px)').matches) changeSheet('operations');
   }
   const expandedCourse = () => (hasDock() ? sheet() === 'course' : detailsOpen());
   const [menuOpen, setMenuOpen] = createSignal(false);
@@ -1473,14 +1529,16 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (!spaceMap() && (!up || up === 'threats' || up === 'economy')) openContracts(fresh[0].world);
   }
   // Why Aurora's course cannot be laid from a contract.
-  const courseHold = () =>
+  const courseHold = (next = false) =>
     observer()
       ? 'Return to Aurora to lay her course.'
       : preview()
         ? 'Leave the course preview first.'
-        : !(parked() || docked() || planning() || (free() && !s().state.impact))
-          ? 'Aurora is under way. Lay her course from the Course sheet.'
-          : undefined;
+        : s().state.impact
+          ? 'Aurora is lost.'
+          : !next && !(parked() || docked() || planning() || free())
+            ? 'Aurora is under way. Plan her next leg from Operations.'
+            : undefined;
   function huntCourse(world: string) {
     if (courseHold()) return;
     setFocused(false);
@@ -1963,8 +2021,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   }
   function threatReport() {
     if (spaceMap()) closeMap();
-    changeSheet('operations');
-    setOpsPage('Threats');
+    changeSheet('threats');
   }
   function selectPin(id: string) {
     const map = spaceMap();
@@ -2111,22 +2168,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     return status?.planning && !preview() ? destinations(status.bodies, status.reference, status.options) : undefined;
   });
   const targets = () => list()!.reachable;
-  const [minesOnly, setMinesOnly] = createSignal(false);
   const [mineOpen, setMineOpen] = createSignal(false);
-  // Which of the list shows: everything, or the stations or the ships of
-  // the world she circles alone. Mining keeps its own switch.
-  const [kinds, setKinds] = createSignal<'all' | 'stations' | 'ships'>('all');
-  const visibleList = createMemo(() => {
-    const all = list();
-    if (!all) return all;
-    if (kinds() !== 'all' && !minesOnly()) return { reachable: [], blocked: [], pending: [] };
-    if (!minesOnly()) return all;
-    return {
-      reachable: all.reachable.filter((row) => beltSite(row.body.id)),
-      blocked: all.blocked.filter((row) => beltSite(row.body.id)),
-      pending: all.pending.filter((body) => beltSite(body.id)),
-    };
-  });
+  // Which of the list shows: everything, the stations or the ships of each
+  // world alone, or the worlds with ore.
+  const [kinds, setKinds] = createSignal<PlaceKind>('All');
   // The ships and stations round that world, ranked like the transfers.
   const fleetList = createMemo(() => {
     const status = snapshot();
@@ -2144,16 +2189,82 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       ? Math.hypot(...offer.target.position.map((x, i) => x - offer.order.start.position[i]))
       : (s().meeting?.range ?? 0);
   };
-  const shows = (kind: 'station' | 'ship') => !minesOnly() && (kinds() === 'all' || kinds() === kind + 's');
-  const nearby = (kind: 'station' | 'ship') =>
-    (shows(kind) && fleetList()?.reachable.filter((row) => row.offer.kind === kind)) || [];
-  const nearbyBlocked = () => fleetList()?.blocked.filter((row) => shows(row.offer.kind)) ?? [];
-  const nearbyPending = () => fleetList()?.pending.filter((offer) => shows(offer.kind)) ?? [];
-  const inReach = () => (visibleList()?.reachable.length ?? 0) + nearby('station').length + nearby('ship').length;
-  function showKinds(kind: 'all' | 'stations' | 'ships') {
-    setMinesOnly(false);
-    setKinds(kind);
-  }
+  // The rows of the list: the world she circles with the flights round it,
+  // then every world in reach with the stations and the ships there.
+  const worldRows = createMemo((): WorldRow[] => {
+    const all = list();
+    const status = snapshot();
+    if (!all || !status) return [];
+    const rows = all.reachable.map(({ body, course }): WorldRow => ({
+      id: body.id,
+      name: body.name,
+      note: beltSite(body.id)?.ore ?? orbitalPort(body.id, course.slot).name,
+      mine: !!beltSite(body.id),
+      mission: mission()?.next?.world === body.id,
+      time: duration(course.arrival - status.now),
+      fuel: percent(course.fuelUsed),
+      stops: props.unified ? placesAt(body.id, status) : [],
+    }));
+    const near = fleetList();
+    if (!near) return rows;
+    const known = new Map(placesAt(status.reference, status).map((place) => [place.to, place]));
+    const stop = (offer: PassageOffer, flight: Partial<Stop>): Stop[] => {
+      const place = known.get(offer.to);
+      return place ? [{ ...place, ...flight }] : [];
+    };
+    rows.unshift({
+      id: status.reference,
+      name: name(status.reference) ?? '',
+      here: true,
+      note: '',
+      mine: false,
+      mission: false,
+      stops: [
+        ...near.reachable.flatMap((row) =>
+          stop(row.offer, {
+            time: duration(row.arrival - status.now),
+            fuel: percent(row.fuelUsed),
+            legs: row.legs.length,
+          }),
+        ),
+        ...near.pending.flatMap((offer) => stop(offer, { checking: true })),
+        ...near.blocked.flatMap((row) => stop(row.offer, { hold: row.reason })),
+      ],
+    });
+    return rows;
+  });
+  // What the course in hand is, for the foot of the list.
+  const coursePick = (): CoursePick | undefined => {
+    if (!props.unified || !planning()) return;
+    const { course, plot, call, onward, target } = s();
+    const world = name(target) ?? '';
+    const flight = course && trip(course);
+    const berth = course && !course.passage ? orbitalPort(course.target, course.slot).name : '';
+    return {
+      title: plot ? plot.name : onward ? onward.name + ' · ' + world : world + (berth && ' · ' + berth),
+      via: plot
+        ? plot.legs.length > 1
+          ? plot.legs.length + ' legs round ' + name(s().reference)
+          : undefined
+        : onward
+          ? 'Docks ' + (berth ? 'at ' + berth : 'there') + ' first. The last leg is plotted from the berth.'
+          : call
+            ? undefined
+            : 'The nearest berth. Pick a station or a ship above to end there.',
+      time: flight ? duration(flight.arrival - flight.start) : undefined,
+      arrival: flight ? formatJd(session.ship.epoch + flight.arrival / SECONDS_PER_DAY).slice(2, 16) : undefined,
+      fuel: flight ? percent(flight.left) : undefined,
+      error: course ? undefined : s().error,
+      ready: !!course,
+      word: onRun() ? 'Recover Petrel' : 'Execute course',
+      preview: pause,
+      execute,
+      refuel:
+        !course && canRefuel() && s().error.startsWith('Insufficient fuel')
+          ? { word: 'Refuel at ' + (s().local?.port.name ?? name(s().reference)), run: refuel }
+          : undefined,
+    };
+  };
   // Every leg of the flight a course belongs to: a passage plotted or under
   // way has several, and its numbers are those of them all.
   const tripLegs = (course: Course) => {
@@ -2197,7 +2308,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       return formatDistance(meeting.range / AU_KM) + ' to ' + (s().legIndex < s().route.length - 1 ? 'the turn' : 'her station');
     if (!course || !destination) return targetRange() + ' away';
     if (docked()) return 'Docked · ' + Math.round(course.altitude).toLocaleString('en-US') + ' km altitude';
-    return destination.port.name + ' · ' + (courseView() ? targetRange() : drive + ' G');
+    const then = s().onward ? ', then ' + s().onward!.name : '';
+    return destination.port.name + then + ' · ' + (courseView() ? targetRange() : drive + ' G');
   };
   const phase = () => (preview() && s().course ? phaseAt(s().course!, s().state.elapsed) : s().phase);
   const canRefuel = () => s().phase === 'arrived' && s().liveFuel < TANK_CAPACITY;
@@ -2206,6 +2318,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     last = 0,
     dead = false;
   let current: DeckStatus;
+  // The phase of the last reading, to know the moment she comes in.
+  let lastPhase: DeckStatus['phase'] | undefined;
   let atMs = 0;
   let fleetSave = 0;
   let updated = false;
@@ -2275,6 +2389,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (props.admiral) readStory(current.story);
     // The story moves on the voyage clock, with nobody giving an order.
     if (current.storyMoved && !preview()) store.write(session, atMs);
+    if (current.onward && current.phase === 'arrived') queueMicrotask(flyOnward);
+    else if (atBerth(current.phase) && lastPhase && !atBerth(lastPhase)) queueMicrotask(askNext);
+    lastPhase = current.phase;
     if (pinLapsed(current, host(), pinnedAt)) setHost('');
     updated = false;
     // The boards are read a few times a second, and at once when she arrives
@@ -2931,13 +3048,61 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setRendezvous(false);
     refresh();
   }
-  function plan(target: string, drive = s().drive, coast = s().longCoast) {
+  function plan(target: string, drive = s().drive, coast = s().longCoast, call?: string) {
     if (encounter.sharedClock() && encounter.running()) encounter.toggle();
-    session.nav.plan(target, drive, coast);
+    session.nav.plan(target, drive, coast, call);
     refresh();
   }
+  // A pick in the list. The list stays up: the course is read and flown from its foot.
+  function chooseWorld(id: string) {
+    setFocused(false);
+    if (navigating()) {
+      setRendezvous(true);
+      fitCourse();
+    }
+    plan(id);
+    if (props.unified) return;
+    setOpen(false);
+    setDetailsOpen(false);
+  }
+  function chooseStop(world: string, to: string) {
+    if (world === s().reference) return plotTo(to, s().drive, true);
+    setFocused(false);
+    if (navigating()) {
+      setRendezvous(true);
+      fitCourse();
+    }
+    plan(world, s().drive, s().longCoast, to);
+  }
+  // A closer look at a station or a ship before the course is given.
+  function lookAt(stop: Stop) {
+    if (stop.port) return inspect(stop.port, 'Yard', true);
+    if (!stop.ship) return;
+    followFleet(stop.ship);
+    tell('Following ' + stop.name + ' · Aurora’s course is still plotted');
+  }
+  // Docked, with a ship or a named station still to go to: the last leg is
+  // plotted from the berth and waits for the word.
+  function flyOnward() {
+    if (!props.unified || planning() || preview() || observer() || departure() || encounter.sharedClock()) return;
+    if (props.admiral && (!hasDock() || briefing())) return;
+    const next = session.takeOnward();
+    if (!next) return;
+    if (next.hold) return tell('Docked · No last leg to ' + next.name + ': ' + next.hold);
+    plotTo(next.to);
+    // Operations has it at its head already.
+    if (hasDock() && deckBoard() !== 'operations') changeSheet('course');
+    tell('Docked · The last leg to ' + next.name + ' is plotted');
+  }
+  // Come in with nothing else on the deck: what there is to do here.
+  function askNext() {
+    if (dead || !hasDock() || sheet() || panel() || open() || planning() || preview() || observer()) return;
+    if (focused() || spaceMap() || inside() || briefing() || showOrders() || cinematic() || encounter.sharedClock())
+      return;
+    startHere();
+  }
   // Plot a ship or a station of the world she circles, as a world is plotted.
-  function plotTo(to: string, drive = s().drive) {
+  function plotTo(to: string, drive = s().drive, keep = false) {
     if (encounter.sharedClock() && encounter.running()) encounter.toggle();
     setFocused(false);
     settle();
@@ -2946,7 +3111,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       setRendezvous(true);
       fitCourse();
     }
-    setOpen(false);
+    if (!keep) setOpen(false);
     setDetailsOpen(false);
     refresh();
   }
@@ -3126,6 +3291,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       return;
     }
     if (!planning() || !targets().some((row) => row.body.id === id)) return;
+    if (hasDock() && open() && !smallScreen()) return chooseWorld(id);
     setFocused(false);
     if (navigating()) {
       setRendezvous(true);
@@ -3289,7 +3455,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (encounter.sharedClock() && encounter.running()) encounter.toggle();
     settle();
     session.plot();
-    setMinesOnly(false);
+    setKinds('All');
     navigation(true);
     refresh();
   }
@@ -3340,7 +3506,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setLabels(true);
     setBelt(true);
     setDistantPorts(false);
-    setMinesOnly(false);
+    setKinds('All');
     setFolded(!!props.unified);
     setSheet(undefined);
     setVesselTarget(undefined);
@@ -3454,6 +3620,10 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         if (dead) return;
         encounter.restore(store.battles);
         if (encounter.wasRetired()) tell('A battle saved before true distances was closed · Your ships are safe');
+        // At a berth with no course in hand, begin with what there is to do.
+        const { nav, ship } = session;
+        if (!sheet() && !nav.planning && atBerth(ship.phase) && !new URLSearchParams(location.search).has('follow'))
+          startHere();
       });
     }
     wake();
@@ -3589,21 +3759,18 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           toggleOverlay(event.code === 'KeyN' ? 'navigation' : 'tactical');
           return;
         }
-        if (
-          !event.repeat &&
-          hasDock() &&
-          !focused() &&
-          (event.code === 'KeyB' || event.code === 'KeyC' || event.code === 'KeyE' || event.code === 'KeyM')
-        ) {
+        if (!event.repeat && hasDock() && !focused() && ['KeyG', 'KeyB', 'KeyC', 'KeyE', 'KeyM'].includes(event.code)) {
           event.preventDefault();
           toggleBoard(
-            event.code === 'KeyB'
-              ? 'threats'
-              : event.code === 'KeyC'
-                ? 'contracts'
-                : event.code === 'KeyE'
-                  ? 'economy'
-                  : 'story',
+            event.code === 'KeyG'
+              ? 'operations'
+              : event.code === 'KeyB'
+                ? 'threats'
+                : event.code === 'KeyC'
+                  ? 'contracts'
+                  : event.code === 'KeyE'
+                    ? 'economy'
+                    : 'story',
           );
           return;
         }
@@ -4327,16 +4494,80 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     />
   );
   // The boards are one desk: each carries the switch to the others at its head.
+  // What to do next, what is under way and what can be started. Read only
+  // while a board is up, as each of them says a word of it.
+  const duties = createMemo(() =>
+    operationsPicture({
+      status: s(),
+      fleet: traffic(),
+      hunts: hunts(),
+      story: story(),
+      fight: encounter.inBattle() ? encounter.hud().result || encounter.status() : undefined,
+      drill:
+        encounter.exercise() === 'standard'
+          ? encounters[watch()?.zone ?? 'core'].title
+          : exerciseById(encounter.exercise())!.name,
+      muster: !!props.unified && encounter.canMuster(),
+      mission: mission() && {
+        name: jobTitle(mission()!) + (mission()!.next ? '' : ' · ready to claim'),
+        ready: !mission()!.next,
+      },
+      refuel: canRefuel() && !preview(),
+      holds: {
+        course: courseHold(true),
+        execute: departure() ? 'Recovering craft before departure.' : undefined,
+        battle: s().state.impact ? 'Aurora is lost.' : undefined,
+        go: goHold,
+      },
+      goWord: storyDoes.goWord,
+    }),
+  );
+  function carryOut(deed: Deed) {
+    switch (deed.to) {
+      case 'battle':
+        return toggleBattle();
+      case 'execute':
+        return execute();
+      case 'destinations':
+        return planning() ? navigation(true) : plot();
+      case 'course':
+        return changeSheet('course');
+      case 'refuel':
+        return refuel();
+      case 'fleet':
+        return toggleOrders();
+      case 'jobs':
+        return showJobs();
+      case 'story':
+        if (deed.page) setStoryPage(deed.page);
+        return openStory();
+      case 'go':
+        return go(deed.where);
+      case 'order':
+        return void storyOrder(deed.order);
+      case 'hunts':
+        return openContracts(deed.world);
+      case 'economy':
+        return openManage({ tab: deed.tab });
+      case 'industry':
+        return openIndustry(deed.tab);
+    }
+  }
   const boardTabs = (): BoardTab[] => {
     const condition = conditions[threats()?.condition ?? 'clear'];
     const picture = hunts();
     const lead = picture?.lead;
     return [
+      { key: 'operations', name: 'Operations', word: operationsWord(duties()), ink: '#8fe3ff', shortcut: 'G' },
       { key: 'threats', name: 'Threats', word: condition.word, ink: condition.ink, shortcut: 'B' },
       {
         key: 'contracts',
         name: 'Contracts',
-        word: lead ? huntWord(lead) : picture?.onOffer ? picture.onOffer + ' on offer' : 'Lanes quiet',
+        word: lead
+          ? huntWord(lead)
+          : picture?.onOffer
+            ? picture.onOffer + (picture.onOffer === 1 ? ' offer' : ' offers')
+            : 'Quiet',
         ink: lead ? '#ffd277' : picture?.onOffer ? '#7fe8ff' : undefined,
         shortcut: 'C',
       },
@@ -4346,7 +4577,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   };
   const boardLead = () => (
     <BoardSwitch
-      board={deckBoard() ?? 'threats'}
+      board={deckBoard() ?? 'operations'}
       tabs={boardTabs()}
       change={(next) => {
         if (deckBoard() !== next) toggleBoard(next);
@@ -4380,6 +4611,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       data-space-layer={spaceLayer()?.mode}
       data-sheet={hasDock() ? sheet() : undefined}
       data-board={deckBoard()}
+      data-swapped={swapped()}
+      data-list={hasDock() && !!snapshot() && planning() && open()}
       data-economy={economyInk()}
       data-submenu={hasDock() ? panel() || undefined : undefined}
       data-observing={!!observer()}
@@ -4402,6 +4635,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           sheet() &&
           !commandSection() &&
           !deckBoard() &&
+          !open() &&
           event.button === 0
         ) {
           changeSheet();
@@ -5250,6 +5484,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 : undefined
             }
             onSignals={(count, any) => setUnreadSignals({ count, any })}
+            force={hasDock() ? taskForce() : undefined}
           />
           <Show when={hasDock() && !focused() && !sheet() && !panel() && !preview() && picked()}>
             {(contact) => (
@@ -5402,10 +5637,25 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             <StoryTrack
               view={story()}
               notices={storyNotes()}
-              open={deckBoard() === 'story'}
+              open={deckBoard() === 'story' || deckBoard() === 'operations'}
               does={storyDoes}
               show={openStory}
               dismiss={dropNote}
+            />
+          </Show>
+          <Show when={deckBoard() === 'operations' && !focused()}>
+            <OperationsBoard
+              picture={duties()}
+              where={whereabouts(s())}
+              run={carryOut}
+              industry={s().industry}
+              fuel={s().liveFuel}
+              leg={s().course && s().course!.arrival > s().state.elapsed ? s().course! : undefined}
+              stores={() => openIndustry('Stores')}
+              decks={!observer() && mode() === 'ship' ? () => board({ level: 'stack' }) : undefined}
+              flightDeck={!observer() && mode() === 'ship' ? () => setPanel('deck') : undefined}
+              lead={boardLead()}
+              close={() => changeSheet()}
             />
           </Show>
           <Show when={deckBoard() === 'story' && !focused()}>
@@ -5414,6 +5664,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               does={storyDoes}
               lead={boardLead()}
               notice={storyNotice()}
+              page={storyPage()}
+              turn={setStoryPage}
               close={() => changeSheet()}
             />
           </Show>
@@ -5443,6 +5695,17 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                 }}
                 lead={boardLead()}
                 contracts={{ cards: hunts()?.cards ?? [], open: openContracts }}
+                track={
+                  <Show when={watch()}>
+                    {(risk) => (
+                      <RiskTrack
+                        status={s()}
+                        watch={risk()}
+                        route={canFrameRoute() ? () => camera('course') : undefined}
+                      />
+                    )}
+                  </Show>
+                }
                 close={() => changeSheet()}
               />
             )}
@@ -5758,35 +6021,6 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               build={orderJob}
             />
           )}
-        </Show>
-        <Show when={hasDock() && sheet() === 'operations'}>
-          <section class="am-ops" aria-label="Operations">
-            <AdmiralOperations
-              page={opsPage()}
-              choose={setOpsPage}
-              map={canMap() ? showMap : undefined}
-              board={(board) => toggleBoard(board)}
-              bounties={hunts()
-                ?.cards.filter((card) => card.state !== 'quiet')
-                .map((card) => card.name + ' ' + cr(card.bounty) + (card.state === 'hand' ? ' in hand' : ''))
-                .join(' · ')}
-              close={() => changeSheet()}
-              status={s()}
-              watch={watch()!}
-              refuel={canRefuel() && !preview() ? refuel : undefined}
-              manage={() => openManage({ tab: 'Resources' })}
-              industry={(tab) => {
-                changeSheet();
-                openIndustry(tab);
-              }}
-              route={canFrameRoute() ? () => camera('course') : undefined}
-              battle={toggleBattle}
-              battleStatus={encounter.inBattle() ? 'Battle · ' + encounter.status() : undefined}
-            >
-              <Show when={!observer() && mode() === 'ship'}>{deckButtons()}</Show>
-              {operations()}
-            </AdmiralOperations>
-          </section>
         </Show>
         <Show when={canShowDynamics()}>
           <button
@@ -6586,186 +6820,62 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         <Show when={planning()}>
           <button
             class="sd-open"
-            title="In Reach"
-            aria-label={'In Reach · ' + (targets().length + (fleetList()?.reachable.length ?? 0)) + ' destinations'}
+            title="Destinations"
+            aria-label={'Destinations · ' + (targets().length + (fleetList()?.reachable.length ?? 0)) + ' destinations'}
             aria-expanded={open() ? 'true' : 'false'}
             onClick={() => {
               setPanel(false);
               navigation(true);
             }}
           >
-            <Glyph name="radar" /> <b class="sd-open-label">In Reach</b>{' '}
+            <Glyph name="radar" /> <b class="sd-open-label">Destinations</b>{' '}
             <span>{targets().length + (fleetList()?.reachable.length ?? 0)}</span>
           </button>
-          <Show when={open()}>
+          <Show when={open() && !(hasDock() && !smallScreen())}>
             <button class="sd-shade" aria-label="Dismiss navigation" onClick={() => setOpen(false)} />
           </Show>
-          <aside class="sd-nav" data-open={open()} aria-label="In Reach navigation">
-            <div class="sd-nav-head">
-              <Glyph name="radar" size={23} />
-              <h2>In Reach</h2>
-              <span>{inReach()}</span>
-              <button aria-label="Close navigation" title="Collapse In Reach" onClick={() => navigation(false)}>
-                <Glyph name="close" />
-              </button>
-            </div>
-            <div class="sd-filters">
-              <button aria-pressed={!minesOnly() && kinds() === 'all' ? 'true' : 'false'} onClick={() => showKinds('all')}>
-                {fleetList() ? 'All' : 'All ports'}
-              </button>
-              <Show when={fleetList()}>
-                <button
-                  aria-pressed={!minesOnly() && kinds() === 'stations' ? 'true' : 'false'}
-                  onClick={() => showKinds('stations')}
-                >
-                  Stations
-                </button>
-                <button
-                  aria-pressed={!minesOnly() && kinds() === 'ships' ? 'true' : 'false'}
-                  onClick={() => showKinds('ships')}
-                >
-                  Ships
-                </button>
-              </Show>
-              <button aria-pressed={minesOnly() ? 'true' : 'false'} onClick={() => setMinesOnly(true)}>
-                Mining
-              </button>
-              <a href="/worlds/credits.txt" target="_blank" rel="noopener" title="Map credits">
-                {fleetList() ? 'Credits ↗' : 'Map credits ↗'}
-              </a>
-            </div>
-            <div class="sd-columns">
-              <small>Destination</small>
-              <small>Travel time</small>
-              <small>Fuel</small>
-            </div>
-            <div class="sd-sites">
-              <For each={visibleList()!.reachable} keyed={(row) => row.body.id}>
-                {(row) => (
-                  <button
-                    class="sd-site"
-                    data-mine={!!beltSite(row().body.id)}
-                    data-mission={mission()?.next?.world === row().body.id}
-                    aria-pressed={row().body.id === s().target ? 'true' : 'false'}
-                    onClick={() => select(row().body.id)}
-                  >
-                    <strong>
-                      <Planet id={row().body.id} />
-                      <span class="sd-site-name">
-                        {row().body.name}
-                        <Show when={mission()?.next?.world === row().body.id}>
-                          <Glyph name="jobs" size={14} />
-                          <span class="jb-sr">Mission destination</span>
-                        </Show>
-                        <small>
-                          {beltSite(row().body.id)?.ore ?? orbitalPort(row().body.id, row().course.slot).name}
-                        </small>
-                      </span>
-                    </strong>
-                    <span>{duration(row().course.arrival - s().now)}</span>
-                    <span>{percent(row().course.fuelUsed)}</span>
+          <Destinations
+            worlds={worldRows()}
+            checking={(list()?.pending.length ?? 0) + (fleetList()?.pending.length ?? 0)}
+            blocked={list()!.blocked.map((row) => ({ name: row.body.name, reason: row.reason }))}
+            world={s().plot ? s().reference : s().target}
+            stop={s().plot?.to ?? s().call}
+            onward={!!s().onward}
+            kind={kinds()}
+            turn={setKinds}
+            deep={!!props.unified}
+            open={open()}
+            chooseWorld={chooseWorld}
+            chooseStop={chooseStop}
+            look={lookAt}
+            close={() => navigation(false)}
+            pick={coursePick()}
+            settings={
+              <>
+                <div>
+                  <label for="sd-drive">Drive thrust</label>
+                  <select id="sd-drive" value={s().drive} onChange={(e) => redrive(Number(e.currentTarget.value))}>
+                    <For each={DRIVE_SETTINGS}>{(g) => <option value={g}>{g} G</option>}</For>
+                  </select>
+                </div>
+                <label>
+                  Long coast
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={s().longCoast && !s().plot}
+                    disabled={!!s().plot}
+                    onChange={(e) => plan(s().target, s().drive, e.currentTarget.checked)}
+                  />
+                </label>
+                <Show when={canRefuel() && !coursePick()?.refuel}>
+                  <button class="sd-secondary" onClick={refuel}>
+                    Refuel at {s().local?.port.name ?? name(s().reference)}
                   </button>
-                )}
-              </For>
-              <Show when={visibleList()!.pending.length}>
-                <p class="sd-pending" role="status">
-                  Checking {visibleList()!.pending.length} more…
-                </p>
-              </Show>
-              <Show
-                when={
-                  !visibleList()!.reachable.length && !visibleList()!.pending.length && (minesOnly() || kinds() === 'all')
-                }
-              >
-                <p class="sd-pending">No transfers in reach. Try a different drive setting or a long coast.</p>
-              </Show>
-              {/* The stations and the ships of the world she circles: flown to on the drive, never leaving it. */}
-              <For each={['station', 'ship'] as const}>
-                {(kind) => (
-                  <Show when={nearby(kind).length}>
-                    <h3 class="sd-group">
-                      {kind === 'station' ? 'Stations' : 'Ships'} · {name(s().reference)} orbit
-                      <span>{nearby(kind).length}</span>
-                    </h3>
-                    <For each={nearby(kind)} keyed={(row) => row.offer.to}>
-                      {(row) => (
-                        <button
-                          class="sd-site"
-                          data-kind={kind}
-                          aria-pressed={s().plot?.to === row().offer.to ? 'true' : 'false'}
-                          onClick={() => plotTo(row().offer.to)}
-                        >
-                          <strong>
-                            <Mark to={row().offer.to} color={row().offer.color} />
-                            <span class="sd-site-name">
-                              {row().offer.name}
-                              <small>
-                                {row().offer.note}
-                                {row().legs.length > 1 ? ' · ' + row().legs.length + ' legs' : ''}
-                              </small>
-                            </span>
-                          </strong>
-                          <span>{duration(row().arrival - s().now)}</span>
-                          <span>{percent(row().fuelUsed)}</span>
-                        </button>
-                      )}
-                    </For>
-                  </Show>
-                )}
-              </For>
-              <Show when={nearbyPending().length}>
-                <p class="sd-pending" role="status">
-                  Checking {nearbyPending().length} ships and stations…
-                </p>
-              </Show>
-              <Show when={visibleList()!.blocked.length + nearbyBlocked().length}>
-                <details class="sd-blocked">
-                  <summary>Out of reach ({visibleList()!.blocked.length + nearbyBlocked().length})</summary>
-                  <For each={visibleList()!.blocked} keyed={(row) => row.body.id}>
-                    {(row) => (
-                      <p>
-                        <b>{row().body.name}</b> {row().reason}
-                      </p>
-                    )}
-                  </For>
-                  <For each={nearbyBlocked()} keyed={(row) => row.offer.to}>
-                    {(row) => (
-                      <p>
-                        <b>{row().offer.name}</b> {row().reason}
-                      </p>
-                    )}
-                  </For>
-                </details>
-              </Show>
-            </div>
-            <div class="sd-settings">
-              <div>
-                <label for="sd-drive">Drive thrust</label>
-                <select
-                  id="sd-drive"
-                  value={s().drive}
-                  onChange={(e) => redrive(Number(e.currentTarget.value))}
-                >
-                  <For each={DRIVE_SETTINGS}>{(g) => <option value={g}>{g} G</option>}</For>
-                </select>
-              </div>
-              <label>
-                Long coast
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={s().longCoast && !s().plot}
-                  disabled={!!s().plot}
-                  onChange={(e) => plan(s().target, s().drive, e.currentTarget.checked)}
-                />
-              </label>
-              <Show when={canRefuel()}>
-                <button class="sd-secondary" onClick={refuel}>
-                  Refuel at {s().local?.port.name ?? name(s().reference)}
-                </button>
-              </Show>
-            </div>
-          </aside>
+                </Show>
+              </>
+            }
+          />
         </Show>
 
         <section class="sd-console" aria-label="Course controls" data-expanded={expandedCourse()} data-docked={docked()}>
@@ -6783,7 +6893,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   : free()
                     ? s().freeFlight?.waypoint ? 'Local orders' : 'Free flight'
                     : parked()
-                      ? 'Earth orbit'
+                      ? name(s().reference) + ' orbit'
                       : docked()
                         ? name(s().target) + ' station'
                         : preview()
@@ -6954,7 +7064,11 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
           <Show when={hasDock() && planning() && expandedCourse()}>
             <button class="am-destinations" onClick={() => navigation(true)}>
               <Glyph name="radar" /> Choose destination
-              <span>{targets().length + (fleetList()?.reachable.length ?? 0)} in reach</span>
+              <span>
+                {targets().length
+                  ? targets().length + (targets().length === 1 ? ' world' : ' worlds') + ' in reach'
+                  : 'Stations and ships'}
+              </span>
               <Glyph name="right" size={16} />
             </button>
           </Show>

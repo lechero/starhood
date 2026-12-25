@@ -3,7 +3,7 @@ import { Vector3, type PerspectiveCamera } from 'three';
 import type { Vec3 } from '../lib/astro/kepler';
 import { fuelAt } from '../lib/flight/fuel';
 import type { Station } from '../lib/flight/formation';
-import { beltSite, shipSite } from '../lib/flight/ship-belt';
+import { beltSite, berthAt, shipSite } from '../lib/flight/ship-belt';
 import { launchable } from '../lib/flight/controls';
 import { afterStop, onwardOrder, type Leg } from '../lib/flight/route';
 import { type Course, type Result, norm, sampleCourse } from '../lib/flight/navigation';
@@ -21,12 +21,31 @@ const plannerCount = () => Math.min(4, Math.max(1, (navigator.hardwareConcurrenc
 const noOffers: PassageOffer[] = [];
 const noLegs: Course[] = [];
 
+/** Where she goes once she has docked at the world she is bound for. */
+export interface Onward {
+  world: string;
+  to: string;
+  name: string;
+}
+interface Draft {
+  target: string;
+  drive: number;
+  longCoast: boolean;
+  /** The station or the ship at that world she is bound for, by its chart key. */
+  call?: string;
+}
+
 /** One set of workers per frozen departure and drive setting. Prioritize the
  * selected target and fill in the other routes for comparison while the clock
  * is held. */
 export class Navigation {
   planning = false;
-  private draft = { target: '', drive: 1, longCoast: false };
+  private draft: Draft = { target: '', drive: 1, longCoast: false };
+  /** The last leg of the course she is on: a ship or a station no transfer can
+   * end at. It is plotted from the berth once she is in. */
+  onward: Onward | undefined;
+  /** What a chart key is called, for the last leg. The session knows. */
+  nameOf: (to: string) => string | undefined = () => undefined;
   private stop: Leg | null = null;
   /** The ship or station a plotted passage is bound for, by its chart key.
    * Empty while the plot is to another world. */
@@ -58,9 +77,20 @@ export class Navigation {
   get forecasting() {
     return this.appending || this.previewPlaying || this.progress > 0;
   }
+  /** The station or ship picked at the world she is plotted to. */
+  get call() {
+    return this.planning && !this.bound ? this.draft.call : undefined;
+  }
+  /** The numbered berth picked there, if a transfer can end at it. */
+  private get slot() {
+    return berthAt(this.draft.target, this.call);
+  }
   /** Each running worker and the target it is solving. */
   private readonly workers = new Map<Worker, string>();
   private routes: Record<string, Result> = {};
+  /** The transfers solved to a berth of the player's choosing, by its chart
+   * key. The one in `routes` ends at whichever berth lies nearest. */
+  private berths: Record<string, Result> = {};
   private readonly sites;
   private readonly siteOffsets;
   private readonly previewGravity: Propagator;
@@ -72,9 +102,7 @@ export class Navigation {
     private readonly sim: FlightSimulation,
     private readonly wake: () => void,
     autoPlan = true,
-    destination: string | { target: string; drive: number; longCoast: boolean } = sim.reference.id === 'earth'
-      ? 'moon'
-      : 'earth',
+    destination: string | Draft = sim.reference.id === 'earth' ? 'moon' : 'earth',
     private readonly constantDrive = false,
     private readonly departureReady: () => boolean = () => true,
   ) {
@@ -85,7 +113,7 @@ export class Navigation {
     this.siteOffsets = this.sites.map(({ index }) => index * 3);
     if (typeof destination === 'string') this.draft.target = destination;
     else this.draft = { ...destination };
-    if (autoPlan) this.plan(this.target, this.draft.drive, this.draft.longCoast);
+    if (autoPlan) this.plan(this.target, this.draft.drive, this.draft.longCoast, this.draft.call);
   }
 
   /** The legs of the plotted passage, once it is solved. */
@@ -113,8 +141,17 @@ export class Navigation {
       const at = this.previewElapsed + 1e-6;
       return legs.find((leg) => at < leg.arrival) ?? legs.at(-1)!;
     }
-    const result = this.routes[this.target];
+    const result = this.chosen;
     return result && 'course' in result ? result.course : null;
+  }
+  /** The transfer to the world picked, ending at the berth picked there. A
+   * berth with no clear course of its own is reached from the nearest one. */
+  private get chosen(): Result | undefined {
+    const nearest = this.routes[this.target];
+    const { slot } = this;
+    if (slot === undefined || (nearest && 'course' in nearest && nearest.course.slot === slot)) return nearest;
+    const own = this.berths[this.call!];
+    return own && 'error' in own ? nearest : own;
   }
   /** Whether this is the plotted flight, or a leg of it. */
   holds(course: Course) {
@@ -135,7 +172,15 @@ export class Navigation {
     this.plan(this.target, this.drive);
   }
 
-  plan(target: string, drive: number, longCoast = this.longCoast) {
+  /** Plot a transfer to a world, and to one of its stations or ships if one is
+   * named. Changing the drive keeps the place picked at the same world, and an
+   * empty name lets go of it. */
+  plan(
+    target: string,
+    drive: number,
+    longCoast = this.longCoast,
+    call = target === this.draft.target ? this.call : undefined,
+  ) {
     const stop = this.stop;
     const origin = stop?.course.target ?? this.sim.reference.id;
     if (target === origin || !this.sites.some(({ body }) => body.id === target)) return;
@@ -144,7 +189,7 @@ export class Navigation {
     this.scrub(0);
     this.sim.clock.paused = true;
     this.planning = true;
-    this.draft = { target, drive, longCoast };
+    this.draft = { target, drive, longCoast, call: call || undefined };
     this.solve();
   }
 
@@ -181,15 +226,25 @@ export class Navigation {
     const busy = (id: string) => [...this.workers.values()].includes(id);
     const open = (id: string) => id !== origin && !this.routes[id] && !busy(id);
     const unflown = (to: string) => !this.flights[to] && !busy(to);
+    // A berth picked at another world is solved on its own, beside the
+    // transfer to that world. The pick can change while a worker runs.
+    const berth = () => {
+      const call = this.bound || this.slot === undefined ? undefined : this.call;
+      return call && !this.berths[call] && !this.chosen && !busy(call) ? call : undefined;
+    };
+    const atBerth = (id: string) => id.includes('/') && !offered.some((offer) => offer.to === id);
     const settle = (id: string) => {
       const error = { error: 'Planner unavailable. Try changing the drive setting.' };
-      if (offered.some((offer) => offer.to === id)) this.flights = { ...this.flights, [id]: error };
+      if (atBerth(id)) this.berths = { ...this.berths, [id]: error };
+      else if (offered.some((offer) => offer.to === id)) this.flights = { ...this.flights, [id]: error };
       else this.routes = { ...this.routes, [id]: error };
     };
     // The selected flight is solved first. After it one worker fills in the
     // transfers and the rest the passages, which are quick, so both lists
     // fill at once. A lone worker takes the transfers first, as it always has.
     const next = (passagesFirst: boolean) => {
+      const call = berth();
+      if (call) return call;
       if (this.bound ? unflown(this.bound) : open(this.target)) return this.bound || this.target;
       const world = this.sites.find(({ body }) => open(body.id))?.body.id;
       const flight = offered.find((offer) => unflown(offer.to))?.to;
@@ -208,10 +263,13 @@ export class Navigation {
         worker.postMessage({ passage: offer.order, target: offer.target, epoch: this.sim.epoch });
         return;
       }
+      const world = atBerth(id) ? id.split('/')[1] : id;
       worker.postMessage({
-        ...(stop ? onwardOrder(this.sim.epoch, stop, id, drive, longCoast) : this.sim.order(id, drive, longCoast)),
+        ...(stop
+          ? onwardOrder(this.sim.epoch, stop, world, drive, longCoast)
+          : this.sim.order(world, drive, longCoast)),
         constantDrive: this.constantDrive,
-        destinationSlot: this.constantDrive ? beltSite(id)?.slot : undefined,
+        destinationSlot: atBerth(id) ? berthAt(world, id) : this.constantDrive ? beltSite(world)?.slot : undefined,
       });
     };
     // A worker can fail while solving a background alternative. Preserve
@@ -219,11 +277,15 @@ export class Navigation {
     // settle every remaining row in the comparison.
     const settleRest = () => {
       if (this.workers.size) return;
+      const call = berth();
+      if (call) settle(call);
       for (const { body } of this.sites) if (open(body.id)) settle(body.id);
       for (const offer of offered) if (unflown(offer.to)) settle(offer.to);
     };
     const waiting =
-      this.sites.filter(({ body }) => open(body.id)).length + offered.filter((offer) => unflown(offer.to)).length;
+      this.sites.filter(({ body }) => open(body.id)).length +
+      offered.filter((offer) => unflown(offer.to)).length +
+      (berth() ? 1 : 0);
     const count = Math.min(plannerCount(), waiting);
     try {
       for (let i = 0; i < count; i++) {
@@ -234,6 +296,7 @@ export class Navigation {
           const id = this.workers.get(worker);
           if (!id) return;
           if (offered.some((offer) => offer.to === id)) this.flights = { ...this.flights, [id]: data as PassagePlan };
+          else if (atBerth(id)) this.berths = { ...this.berths, [id]: data as Result };
           else this.routes = { ...this.routes, [id]: data as Result };
           assign(worker);
           this.wake();
@@ -302,6 +365,7 @@ export class Navigation {
     this.scrub(0);
     this.stopWorker();
     this.routes = {};
+    this.berths = {};
     this.flights = {};
     this.asked = undefined;
   }
@@ -311,6 +375,15 @@ export class Navigation {
     this.stop = null;
     this.bound = '';
     this.planning = false;
+    this.draft = { ...this.draft, call: undefined };
+  }
+
+  /** The last leg of the plotted course, where the transfer does not end at
+   * the place picked. */
+  get ahead(): Onward | undefined {
+    const { call, slot, chosen } = this;
+    if (!call || (slot !== undefined && !(chosen && 'course' in chosen && chosen.course.slot !== slot))) return;
+    return { world: this.draft.target, to: call, name: this.nameOf(call) ?? 'her' };
   }
 
   execute(hold = false) {
@@ -323,6 +396,7 @@ export class Navigation {
         ? this.sim.append(course, this.stop.refuel, hold)
         : this.sim.execute(course, hold);
     if (!accepted) return false;
+    this.onward = this.ahead;
     this.clear();
     return true;
   }
@@ -388,7 +462,7 @@ export class Navigation {
     const targetVelocity =
       velocities[this.siteOffsets.indexOf(target * 3)] ?? gravity.velocity(target * 3, state.elapsed);
     const velocity = subtract(state.velocity, targetVelocity);
-    const selected = this.planning && this.bound ? this.flights[this.bound] : this.routes[this.target];
+    const selected = this.planning && this.bound ? this.flights[this.bound] : this.chosen;
     return {
       jd,
       phase,
@@ -424,6 +498,10 @@ export class Navigation {
       drive: this.drive,
       longCoast: this.longCoast,
       course,
+      // The place picked at the world she is plotted to, and the leg left to
+      // it after the berth: of the plot, or of the course she is on.
+      call: this.call,
+      onward: this.planning ? this.ahead : this.onward,
       options: this.routes,
       // The ships and stations in reach round this world, and the flights
       // solved to them so far.

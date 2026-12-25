@@ -2,6 +2,7 @@ import type { Vec3 } from '../lib/astro/kepler';
 import { fleetPositions } from './capitals';
 import { facilityPositions, supportContact } from './facilities';
 import type { DeckStatus, LocalStation } from './ship-ports';
+import { sailsWith } from './task-force';
 
 // A hull is drawn beside Aurora inside a few of her own lengths, and never
 // inside less than this. Past it the chart's markers stand for her.
@@ -14,11 +15,13 @@ const from = (s: DeckStatus, centre: Vec3, offset: Vec3) =>
   offset.map((x, i) => x + centre[i] - s.state.position[i]) as Vec3;
 
 // The nearest ship of the world Aurora circles, while she is close enough to
-// see her: where she lies from Aurora and the way she is going.
+// see her: where she lies from Aurora and the way she is going. The ships of
+// her own formation are drawn at their stations instead.
 export function hullInSight(s: DeckStatus) {
   const ring = s.orbitFor(s.reference);
   let best: { ship: ReturnType<typeof fleetPositions>[number]['ship']; offset: Vec3; tangent: Vec3; range: number } | undefined;
   for (const p of fleetPositions(s, ring)) {
+    if (sailsWith(s.force, p.ship)) continue;
     const offset = from(s, ring.position, p.offset);
     const range = Math.hypot(...offset);
     const sight = Math.max(HULL_SIGHT_KM, (HULL_SIGHT_LENGTHS * p.ship.span) / 1000);
