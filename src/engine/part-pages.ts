@@ -7,17 +7,16 @@ import { forSale, partRecipes, priceOf } from '../lib/fitting/recipes';
 import { partReach } from '../lib/flight/ranges';
 import { classes, type Class } from '../lib/flight/registry';
 import type { Fact, Level, Link } from '../lib/encyclopedia/page';
-import type { Entry } from './encyclopedia';
+import type { BookPage } from './encyclopedia-books';
+import { classPage } from './encyclopedia-links';
 import { framed, frameFor } from './fitting/fleet-frames';
-import { isLibraryHull, librarySize, libraryShip, openHulls } from './library-hulls';
+import { isLibraryHull, librarySize, libraryShip, openHulls } from './library';
 
 // A page for every part of the catalog. All of it is read from the catalog,
 // the recipes and the ships that carry the part, so nothing is written twice.
 
 export const partPage = (id: string) => 'part/' + id;
-/** A class of the registry shares its name with other pages, so its link says what it is. */
-export const classEntry = (hull: Class) => 'class-' + hull.toLowerCase().replace(/ /g, '-');
-const pageOfShip = (id: string) => ((classes as string[]).includes(id) ? classEntry(id as Class) : id);
+const pageOfShip = (id: string) => ((classes as string[]).includes(id) ? classPage(id as Class) : id);
 
 const mountNames = {
   turret: 'turret',
@@ -101,7 +100,7 @@ function factsOf(part: Component): Fact[] {
   ];
 }
 
-export function partPages(all: readonly Component[]): Entry[] {
+export function partPages(all: readonly Component[]): BookPage[] {
   const carried = carriers();
   return all.map((part) => ({
     id: partPage(part.id),

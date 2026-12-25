@@ -7,10 +7,11 @@ import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import type { Wing } from '~/lib/flight/aurora/grid';
 import {
   VesselBattle,
-  battleLimit,
-  weaponRange,
   battleSubject,
+  clock,
   isRound,
+  km,
+  metresPerSecond,
   rangeTo,
   wreckLife,
   type BattleScenario,
@@ -22,71 +23,113 @@ import {
 import { AdmiralOrbit } from '~/engine/admiral-orbit';
 import { engagementId, type Intercept } from '~/lib/vessel/orders';
 import type { InterceptCommand } from '~/engine/fleet-intercepts';
-import type { BattleField } from '~/engine/battle-field';
-import { heatReach, type TrackLayers, type TrackSource } from '~/engine/battle-tracks';
-import { canCommand, type Formation, type Instruction } from '~/engine/fleet-orders';
+import type { OrbitField } from '~/engine/orbit-field';
+import type { Shell } from '~/engine/battle-weapons';
+import { raidStarts, type RaidStart } from '~/engine/raid-start';
+import { passiveRange, silentRange } from '~/lib/flight/ranges';
+import type { TrackLayers, TrackSource } from '~/engine/battle-tracks';
+import { canCommand, type Formation, type Instruction, type OrderQuote, type Pace } from '~/engine/fleet-orders';
 import { spotName } from '~/engine/aurora/squadrons';
 import type { BattleLayer } from '~/engine/vessel-battle-view';
 import './vessel-battle.css';
 
-export const admiralRates = [0.25, 1, 1.5, 2, 3, 4, 6, 12];
+export const admiralRates = [0.25, 1, 10, 60, 600];
+// Running to the next event goes at the fastest rate.
+const longestRate = 600;
 export const orders = [
-  { action: 'Missiles', name: 'Missile', icon: 'rocket' },
-  { action: 'Torpedoes', name: 'Torpedo', icon: 'forward' },
+  { action: 'Missiles', name: 'Missiles', icon: 'rocket' },
+  { action: 'Slugs', name: 'Railgun', icon: 'focus' },
+  { action: 'Torpedoes', name: 'Torpedoes', icon: 'forward' },
+  { action: 'Drones', name: 'Drones', icon: 'radar' },
   { action: 'Wing', name: 'Fighter', icon: 'ship' },
   { action: 'Evade', name: 'Evade', icon: 'evade' },
 ] as const;
-export const battleDistance = (m: number) =>
-  m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + ' km' : Math.round(m) + ' m';
-const clock = (time: number) =>
-  [Math.floor(time / 60), Math.floor(time % 60)].map((n) => String(n).padStart(2, '0')).join(':');
+const shellsOf = ['Missiles', 'Slugs', 'Torpedoes', 'Drones'] as const;
+const salvos = [1, 2, 4, 8];
+// A fight left to itself for longer than this is over one way or the other.
+const longestAway = 6 * 3600;
+export const battleDistance = (m: number) => (m >= 1000 ? km(m) : Math.round(m) + ' m');
+/** Minutes and seconds, with hours once there are any. */
 const health = (unit: Unit) => Math.ceil((100 * unit.hp) / unit.maxHp);
 const glyph = (u: Unit): 'rocket' | 'station' | 'ship' =>
   isRound(u) ? 'rocket' : u.kind === 'Ship' ? 'station' : 'ship';
 const callSign = (u: Unit) => (isRound(u) ? u.kind + ' ' + u.name : u.name);
 // How each track is held, in the words of the plot.
-const sources: Record<TrackSource, string> = {
+export const sources: Record<TrackSource, string> = {
   Link: 'Fleet link',
   Radar: 'Radar',
+  Signals: 'Signals',
   Heat: 'Heat only',
   Lost: 'Extrapolated',
+  Unseen: 'Not found',
 };
 const trackKinds: { key: keyof TrackLayers; name: string; note: string }[] = [
-  { key: 'ranges', name: 'Ranges', note: 'Radar, missiles, torpedoes and point defense' },
+  { key: 'ranges', name: 'Ranges', note: 'Railgun, point defense (PD) and fighter guns' },
   { key: 'history', name: 'History', note: 'Where each contact has been' },
   { key: 'forecast', name: 'Extrapolated', note: 'Its coast ahead, with time marks' },
   { key: 'possible', name: 'Possible', note: 'Everything its drive can reach' },
   { key: 'heat', name: 'Heat', note: 'Drive plumes, hot wakes, cold contacts' },
 ];
 
+/** A quote in one line: how long, how much, and what is left. */
+function priceOf(rows: OrderQuote[]) {
+  const burning = rows.filter((r) => r.dv);
+  if (!burning.length) return 'No burn needed';
+  const seconds = Math.max(...burning.map((r) => r.seconds ?? 0));
+  const dv = Math.max(...burning.map((r) => r.dv!));
+  const short = burning.some((r) => (r.left ?? 0) < (r.exit ?? 0));
+  const closing = Math.max(...burning.map((r) => r.closing ?? 0));
+  return (
+    clock(seconds) +
+    ' · Δv ' +
+    metresPerSecond(dv) +
+    (closing > 1 ? ' · arrives at ' + metresPerSecond(closing) : '') +
+    (short ? ' · Not enough to leave after' : '')
+  );
+}
+
 // Publish immutable readings at instrument speed. The 3D view uses every tick.
-function readings(game: VesselBattle, selection: number) {
+function readings(game: VesselBattle, selection: number, salvo: number) {
   // A hull that has just been lost is still watched while it comes apart.
   const focus = game.get(selection) ?? game.wrecks.find((w) => w.unit.id === selection)?.unit ?? game.flag;
   const target = game.get(game.lock);
   const shooters = game.shooters;
+  const crew = shooters.length ? shooters : [game.flag];
   const ammo = { ...game.ammo };
   const ready = { ...game.ready };
   const blocked: Partial<Record<Order, string>> = {};
-  const distance = target && Math.min(...(shooters.length ? shooters : [game.flag]).map((u) => rangeTo(u, target)));
-  if (game.staged) {
-    for (const action of ['Missiles', 'Torpedoes', 'Evade'] as const) {
-      const loaded = shooters.filter((u) => (u.rack ?? game).ammo[action]);
-      const inRange = loaded.filter((u) => action === 'Evade' || (target && game.solution(u, target, action)));
-      ammo[action] = loaded.reduce((sum, u) => sum + (u.rack ?? game).ammo[action], 0);
-      ready[action] = inRange.length ? Math.min(...inRange.map((u) => (u.rack ?? game).ready[action])) : 0;
-      if (action !== 'Evade' && loaded.length && !inRange.length)
-        blocked[action] =
-          (distance ?? 0) - (target && target.length > 8000 ? target.length / 2 : 0) > weaponRange[action]
-            ? battleDistance(weaponRange[action])
-            : 'No lock';
-    }
+  const fix = target && game.tracks.estimate(target);
+  const away = (u: Unit) => (fix ? Math.hypot(...fix.position.map((x, i) => x - u.position[i])) : 0);
+  const distance = target && Math.min(...crew.map(away));
+  for (const action of shellsOf) {
+    ammo[action] = crew.reduce((sum, u) => sum + (u.rack ?? game).ammo[action], 0);
+    const reasons = crew.map((u) => game.blocked(u, target, action, false));
+    const able = crew.filter((_, i) => !reasons[i]);
+    if (!able.length) blocked[action] = reasons[0];
+    ready[action] = able.length ? Math.min(...able.map((u) => (u.rack ?? game).ready[action])) : 0;
   }
-  const to = game.get(focus.target);
+  const quotes: Partial<Record<Shell, { seconds: number; chance: number; count: number }>> = {};
+  if (target)
+    for (const action of shellsOf) {
+      const shooter = crew.find((u) => !game.blocked(u, target, action, false));
+      if (!shooter) continue;
+      const count = Math.min(salvo * crew.length, ammo[action]!);
+      quotes[action] = { ...game.quote(shooter, target, action, count, crew.length), count };
+    }
+  // Distance to where the plot has her, and whether that plot is good enough
+  // to make out her hull. A smudge of heat says nothing of either.
+  const off = (u: Unit) => {
+    const at = u.friendly ? u.position : game.tracks.estimate(u).position;
+    return Math.hypot(...at.map((x, i) => x - game.flag.position[i]));
+  };
+  const clearly = (u: Unit) => u.friendly || game.tracks.stage(u, off(u)) === 'Solution';
+  const to = focus.friendly || isRound(focus) ? game.get(focus.target) : undefined;
   const track = game.tracks.of(focus);
+  const plot = target && game.tracks.of(target);
+  const seconds = game.now;
   const heat = Math.min(1.25, track?.heat ?? 0);
   return {
-    orbit: game.field && orbitTrack(game.field, focus, game.origin),
+    orbit: orbitTrack(game.space, focus, game.origin),
     fleet: game.commands?.summary,
     result: game.result,
     flagship: game.flag.name,
@@ -94,12 +137,16 @@ function readings(game: VesselBattle, selection: number) {
     outcome: game.outcome,
     attacking: !!shooters.length && shooters.every((u) => game.commands?.tasks.get(u.id)?.kind === 'Attack'),
     selection: shooters.length,
-    closing: game.closing,
-    radar: game.tracks.shipRange,
-    source: target && game.tracks.of(target)?.source,
-    masked: target && game.field?.occluded(game.flag.position, target.position, game.origin),
+    source: plot && sources[plot.source],
+    masked: !!fix && game.space.occluded(game.flag.position, fix.position, game.origin),
     blocked,
-    time: game.time,
+    quotes,
+    time: seconds,
+    // What is coming, and what has happened, newest last.
+    events: game.outlook.events.slice(0, 8),
+    log: game.log.slice(-40),
+    evading: crew.every((u) => u.jink),
+    start: game.start,
     elapsed: game.battleTime,
     shared: !!game.deck,
     operating: !!game.deck && game.operating,
@@ -123,7 +170,17 @@ function readings(game: VesselBattle, selection: number) {
     message: game.message,
     health: health(game.flag),
     raiders: game.targets.filter((u) => u.kind === 'Ship').length,
-    target: target && { id: target.id, name: target.name, hp: health(target), range: distance! },
+    unseen: game.targets.every((u) => u.kind !== 'Ship'),
+    target: target && {
+      id: target.id,
+      name: target.name,
+      hp: health(target),
+      resolved: clearly(target),
+      range: distance!,
+      // How well she is placed, in metres.
+      error: plot?.error ?? 0,
+      stage: game.tracks.stage(target, distance!),
+    },
     ammo,
     ready,
     focus: {
@@ -137,16 +194,19 @@ function readings(game: VesselBattle, selection: number) {
       hp: isRound(focus) ? undefined : health(focus),
       to: to && to.name + ' · ' + battleDistance(rangeTo(focus, to)),
       load: focus.load,
-      dv: focus.deltaV,
-      speed: Math.hypot(...focus.velocity),
+      dv: focus.friendly ? focus.deltaV : undefined,
+      speed: Math.hypot(...(focus.friendly ? focus : game.tracks.estimate(focus)).velocity),
       heat,
       // Range at which this plume alone still gives a track.
-      seen: heatReach(focus.kind, focus.length, heat),
-      source: sources[track?.source ?? (focus.friendly ? 'Link' : 'Radar')],
+      seen:
+        focus.kind === 'Ship'
+          ? 1000 * (focus.posture === 'silent' && !focus.load ? silentRange(focus.length) : passiveRange(focus.load))
+          : 0,
+      source: focus.friendly ? 'Link' : sources[track?.source ?? 'Unseen'],
       track: game.orbit?.track(focus, game.origin),
       flagship: focus === game.flag,
     },
-    contacts: game.units.map((u) => ({
+    contacts: game.contacts.map((u) => ({
       id: u.id,
       name: callSign(u),
       friendly: u.friendly,
@@ -154,9 +214,10 @@ function readings(game: VesselBattle, selection: number) {
       kind: u.kind,
       squadron: u.deck?.seat?.squadron,
       hp: isRound(u) ? undefined : health(u),
-      target: game.get(u.target)?.name,
-      range: rangeTo(game.flag, u),
-      source: u.friendly ? undefined : sources[game.tracks.of(u)?.source ?? 'Radar'],
+      resolved: clearly(u),
+      target: u.friendly || isRound(u) ? game.get(u.target)?.name : undefined,
+      range: off(u),
+      source: u.friendly ? undefined : sources[game.tracks.of(u)?.source ?? 'Unseen'],
     })),
   };
 }
@@ -178,8 +239,8 @@ export function createBattleControls(
   wake: () => void,
   frame: (wide: boolean) => void,
   wing: () => Wing,
-  holdView?: () => void,
-  field?: () => BattleField | undefined,
+  holdView: (() => void) | undefined,
+  field: () => OrbitField,
   launchHold?: (craft: Craft) => string | undefined,
   // Aurora's magazines: what her ready racks hold as a fight opens, how far
   // her sensors reach, and where each round fired is struck off.
@@ -201,7 +262,12 @@ export function createBattleControls(
     Object.assign(game.readiness, ready);
     game.setHull(hull);
   }
-  const [armed, arm] = createSignal<'Move' | 'Attack'>();
+  const [armed, setArmed] = createSignal<'Move' | 'Attack'>();
+  function arm(kind?: 'Move' | 'Attack') {
+    setArmed(kind);
+    setDraft(undefined);
+    wake();
+  }
   let selected = 0,
     published = 0;
   const wreckSeen = new WeakMap<Wreck, number>();
@@ -210,10 +276,13 @@ export function createBattleControls(
   const hud = () => data()!;
   const [playing, run] = createSignal(false);
   const [advancing, setAdvancing] = createSignal(false);
-  function closeRange() {
-    if (!game?.closing) return;
+  // Run on at the fastest rate and stop just short of the next thing that
+  // is due, or at once when something nobody foresaw happens.
+  function nextEvent() {
+    if (!game || (game.result && !game.operating)) return;
     run(!advancing());
     setAdvancing(!advancing());
+    setNotice('');
     wake();
   }
   const sharedClock = () => !!data()?.operating;
@@ -225,7 +294,14 @@ export function createBattleControls(
     return running() ? clock(time) : 'Paused';
   };
   const [speed, setSpeed] = createSignal(1);
-  const [drawer, open] = createSignal<'contacts' | 'target'>();
+  // The clock slows by itself for what has to be watched, and says why.
+  const [careful, setCareful] = createSignal(true);
+  const [notice, setNotice] = createSignal('');
+  const [salvo, setSalvo] = createSignal(4);
+  let salvoSize = 4;
+  let heard: string | undefined;
+  const [draft, setDraft] = createSignal<{ order: Instruction; rows: OrderQuote[]; blocked: string; said?: string }>();
+  const [drawer, open] = createSignal<'contacts' | 'target' | 'events'>();
   const [filter, setFilter] = createSignal('All');
   const [launch, setLaunch] = createSignal<number>();
   const [spectator, setSpectator] = createSignal<number>();
@@ -235,8 +311,11 @@ export function createBattleControls(
   }
   const watched = () => battleSubject(hud().contacts, spectator() ?? hud().focus.id);
 
+  function read(from: VesselBattle) {
+    return readings(from, selected, salvoSize);
+  }
   function publish() {
-    if (game) setData(readings(game, selected));
+    if (game) setData(read(game));
     wake();
   }
   function briefFighter(id: number) {
@@ -257,12 +336,43 @@ export function createBattleControls(
     arm(undefined);
     publish();
   }
+  function pace(value: Pace) {
+    if (game) game.commands.pace = value;
+    publish();
+  }
+  /** What the selected ships send out and listen with. */
+  function posture(value: NonNullable<Unit['posture']>) {
+    if (!game) return;
+    game.commit();
+    for (const unit of game.commands.members) if (unit.kind === 'Ship') unit.posture = value;
+    publish();
+  }
+  /** The price of an order before it is given. */
+  function quote(order?: Instruction) {
+    wake();
+    if (!game || !order || game.result) return setDraft(undefined);
+    setDraft({ order, ...game.commands.quote(order) });
+  }
+  /** The same on the line above the chart, for when the panel is shut or the
+   * pointer is out on the chart. It says how to go on. */
+  function ask(order: Instruction, how: 'Click' | 'Tap again') {
+    if (!game || game.result) return;
+    const priced = game.commands.quote(order);
+    const said = priced.blocked || priceOf(priced.rows) + ' · ' + how + ' to ' + order.kind.toLowerCase();
+    setDraft({ order, ...priced, said });
+    wake();
+  }
+  const asked = (order: Instruction) => {
+    const last = draft()?.order;
+    return last?.kind === order.kind && (order.kind !== 'Attack' || (last as typeof order).target === order.target);
+  };
   function formation(value: Formation) {
     if (game?.commands) game.commands.formation = value;
     publish();
   }
   function issue(order: Instruction) {
     if (!game?.commands) return;
+    setDraft(undefined);
     const accepted = game.commands.issue(order);
     if (accepted || !game.commands.members.length) arm(undefined);
     publish();
@@ -318,10 +428,11 @@ export function createBattleControls(
   function start(keepInventory = false) {
     setFlight(undefined);
     setAdvancing(false);
-    const local = field?.();
+    const local = field();
+    const shared = local instanceof AdmiralOrbit;
     arm(undefined);
-    const previous = keepInventory || local instanceof AdmiralOrbit ? game?.deck : undefined;
-    game = new VesselBattle(wing(), local, !!local);
+    const previous = keepInventory || shared ? game?.deck : undefined;
+    game = new VesselBattle(wing(), local, shared);
     if (previous && game.deck) game.deck.restore(previous);
     const kit = magazine?.kit();
     if (kit) {
@@ -342,13 +453,18 @@ export function createBattleControls(
     run(!game.orbit && !matchMedia('(prefers-reduced-motion: reduce)').matches);
     publish();
   }
+  // Every raid is a different one, and comes in the way that was asked for.
+  function engage(battle: VesselBattle) {
+    if (!battle.fighting && !battle.result) battle.scenario = cast?.();
+    battle.engage(opening(), 1 + Math.floor(Math.random() * 1e6));
+    heard = undefined;
+  }
+  const [opening, setOpening] = createSignal<RaidStart>('Inbound');
   function join(combat: boolean, escort?: string) {
     if (!game || (game.deck && !game.operating && (!game.result || !combat))) start(true);
     if (game?.deck) {
-      if (combat) {
-        if (!game.fighting && !game.result) game.scenario = cast?.();
-        game.engage();
-      } else game.assemble();
+      if (combat) engage(game);
+      else game.assemble();
       const tracked = game.units.find((u) => u.deck && u.name === escort);
       if (tracked) {
         selected = tracked.id;
@@ -365,6 +481,8 @@ export function createBattleControls(
   type Saved = Omit<Suspended, 'game'> & { state: ReturnType<VesselBattle['checkpoint']> };
   const links = new Map<string, Suspended>();
   const unloaded = new Map<string, Saved>();
+  // An older fight was put away rather than resumed. Said once.
+  let retired = false;
   const encode = (entry: Suspended): Saved => ({
     state: entry.game.checkpoint(),
     selected: entry.selected,
@@ -395,12 +513,18 @@ export function createBattleControls(
     for (const pair of raw) {
       if (!Array.isArray(pair) || pair.length !== 2) continue;
       const [id, entry] = pair as [string, Saved];
-      if (typeof id !== 'string' || entry?.state?.version !== 1 || !admiralRates.includes(entry.speed)) continue;
+      if (typeof id !== 'string' || !entry?.state) continue;
+      if (!admiralRates.includes(entry.speed)) entry.speed = 1;
       if (id !== 'home') {
         unloaded.set(id, entry);
         continue;
       }
-      const orbit = field?.();
+      // A fight from before battles had their true distances cannot go on.
+      if ((entry.state.version as number) !== 2) {
+        retired = true;
+        continue;
+      }
+      const orbit = field();
       if (!(orbit instanceof AdmiralOrbit)) continue;
       try {
         const restored = new VesselBattle(wing(), orbit, true);
@@ -416,6 +540,7 @@ export function createBattleControls(
         publish();
       } catch {
         // The voyage may already have advanced in another view.
+        retired = true;
       }
     }
   }
@@ -423,7 +548,7 @@ export function createBattleControls(
     return { game, selected, running: playing(), enabled: enabled(), speed: speed(), launch: launch() };
   }
   let local: ReturnType<typeof parkLocal> | undefined;
-  function takeCommand(mission: InterceptCommand, field: BattleField) {
+  function takeCommand(mission: InterceptCommand, field: OrbitField) {
     if (local) return;
     local = parkLocal();
     setAdvancing(false);
@@ -431,14 +556,28 @@ export function createBattleControls(
     const saved = links.get(id);
     const disk = unloaded.get(id);
     game = saved?.game ?? new VesselBattle(wing(), field, false, mission);
-    if (saved) game.reinforce(mission);
-    else if (disk) {
+    // The voyage has gone on while nobody was at this link. So has the fight.
+    const catchUp = (battle: VesselBattle) => {
+      const behind = field.elapsed - battle.space.elapsed;
+      if (behind > longestAway) throw new Error('Away too long');
+      if (behind > 1) battle.advance(behind);
+    };
+    if (saved) {
+      try {
+        catchUp(game);
+        game.reinforce(mission);
+      } catch {
+        game = new VesselBattle(wing(), field, false, mission);
+        game.message = 'Contact lost while you were away · The intercept starts again';
+      }
+    } else if (disk) {
       unloaded.delete(id);
       try {
         game.resume(disk.state);
+        catchUp(game);
       } catch {
         game = new VesselBattle(wing(), field, false, mission);
-        game.message = 'Invalid save · Rejoined formation';
+        game.message = 'Older battle closed · The intercept starts again from where the ships are';
       }
     }
     const previous = saved ?? disk;
@@ -527,38 +666,72 @@ export function createBattleControls(
     if (game?.deck?.active.length && !globalThis.confirm('Restart the exercise and reset all deployed craft?')) return;
     damage?.refit?.();
     start();
-    if (game) game.scenario = cast?.();
-    game?.engage();
+    if (game?.deck) engage(game);
     publish();
     frame(!!game?.commands);
   }
   function order(action: Order) {
     if (action === 'Wing' && game?.deck && held('eagles')) return;
     brief();
-    const unit = game?.order(action);
+    const unit = game?.order(action, action === 'Wing' || action === 'Evade' ? 1 : salvoSize);
     // A launcher her circuits have lost says so on the battle bar.
     if (!unit) return publish();
     if (unit !== game?.flag) setLaunch(unit.id);
     publish();
   }
-  function panel(mode: 'contacts' | 'target') {
+  function panel(mode: 'contacts' | 'target' | 'events') {
     setFilter('All');
     open(drawer() === mode ? undefined : mode);
   }
+  // Seconds before each kind of event at which a run to it stops.
+  const lead = (event: { kind: string }) => (event.kind === 'impact' ? 12 : 5);
+  const abrupt = new Set(['contact', 'solution', 'lost', 'hit', 'leave']);
+  function coming(from: VesselBattle) {
+    return from.outlook.events.find((e) => e.time - lead(e) > from.now + 0.2 || (!advancing() && e.kind === 'impact'));
+  }
+  // An impact is watched in slow motion, and the clock comes down to it in
+  // steps, so that the last seconds are never skipped.
+  function allowed(due: { time: number; kind: string } | undefined, now: number) {
+    if (due?.kind !== 'impact') return speed();
+    const left = due.time - now;
+    const rate = left < 1.5 ? 0.25 : left < 40 ? 1 : left < 300 ? 10 : 60;
+    return Math.min(speed(), rate);
+  }
   function tick(now: number, seconds: number, canReframe: boolean): BattleLayer | undefined {
     if (!game || (!enabled() && !(game.deck && game.operating))) return;
+    const began = game.now;
     if (running()) {
       brief();
-      if (advancing() && game.closing) {
-        // Step to the first firing solution without skipping through it.
-        game.advance(Math.min(6, seconds * 24), true);
-        if (!game.closing || game.result) {
+      const due = coming(game);
+      const now = game.now;
+      if (advancing()) {
+        const wanted = Math.min(1, seconds) * longestRate;
+        const left = due ? due.time - lead(due) - now : Infinity;
+        const stopped = game.advance(Math.max(0, Math.min(wanted, left)), true);
+        if (stopped || left <= wanted || (game.result && !game.operating)) {
           setAdvancing(false);
           run(false);
+          setNotice(stopped ? '' : 'In ' + clock(due!.time - game.now) + ' · ' + due!.text);
           publish();
         }
-      } else game.advance(seconds * speed());
+      } else {
+        const rate = careful() ? allowed(due, now) : speed();
+        const why = rate < speed() ? rate + '× · ' + due!.text : '';
+        if (why !== notice() && (why || notice().includes('× · '))) setNotice(why);
+        game.advance(seconds * rate);
+        // A new contact or a salvo ends a fast run even when nobody asked it to.
+        const last = game.log.at(-1);
+        const id = last && last.time + last.text;
+        if (careful() && id !== heard && last && speed() > 10 && abrupt.has(last.kind)) {
+          setSpeed(10);
+          setNotice('10× · ' + last.text);
+        }
+        heard = id;
+      }
     }
+    // A patrol or a fight at home goes on beside the one at this link.
+    const home = local?.game;
+    if (home?.deck && home.operating && game.now > began) home.advance(game.now - began);
     let contact = game.get(selected);
     // Stay with a lost hull for as long as its wreck takes to break up, by
     // the viewer's clock: the battle's own may have stopped with it.
@@ -582,7 +755,7 @@ export function createBattleControls(
       open(undefined);
       publish();
     } else if (running() && now - published > 70) {
-      setData(readings(game, selected));
+      setData(read(game));
       published = now;
     }
     if (!enabled()) return;
@@ -597,8 +770,12 @@ export function createBattleControls(
               get armed() {
                 return armed();
               },
+              get draft() {
+                return draft()?.rows.flatMap(({ id, course }) => (course ? [{ id, course }] : []));
+              },
               select,
               issue,
+              ask,
             }
           : undefined,
     };
@@ -609,7 +786,30 @@ export function createBattleControls(
     leaveCommand,
     directAttack,
     advancing,
-    closeRange,
+    nextEvent,
+    careful,
+    setCareful,
+    notice,
+    draft,
+    quote,
+    ask,
+    asked,
+    pace,
+    posture,
+    salvo,
+    setSalvo(value: number) {
+      salvoSize = value;
+      setSalvo(value);
+      publish();
+    },
+    opening,
+    setOpening,
+    /** True once, when a saved fight was too old to go on with. */
+    wasRetired() {
+      const told = retired;
+      retired = false;
+      return told;
+    },
     remote: () => data()?.intercept,
     checkpoint,
     restore,
@@ -650,6 +850,8 @@ export function createBattleControls(
     issue,
     flight,
     dismissFlight,
+    /** Why a flight cannot take an order, if it cannot. */
+    refusal: (ids: number[], order: Instruction) => game?.commands.quote(order, ids).blocked ?? '',
     assignFlight(ids: number[], order?: Instruction) {
       if (!game?.commands || !ids.length) return;
       game.commands.select(ids);
@@ -738,7 +940,7 @@ export function BattleContacts(props: {
       .map((c) => c.id);
 
   return (
-    <Show when={actions().drawer()}>
+    <Show when={actions().drawer() && actions().drawer() !== 'events'}>
       <aside class="vb-drawer" aria-label={actions().drawer() === 'target' ? 'Select target' : 'Battle contacts'}>
         <header>
           <strong>{actions().drawer() === 'target' ? 'Choose target' : 'Follow contact'}</strong>
@@ -805,7 +1007,7 @@ export function BattleContacts(props: {
                     </span>
                     <span>
                       {battleDistance(c().range)}
-                      <small>{c().hp ? c().hp + '% hull' : 'In flight'}</small>
+                      <small>{!c().hp ? 'In flight' : c().resolved ? c().hp + '% hull' : 'Hull not made out'}</small>
                     </span>
                   </button>
                 )}
@@ -871,6 +1073,74 @@ export function TrackMenu(props: {
 
 type Controls = ReturnType<typeof createBattleControls>;
 
+/** What is about to happen over what has, both nearest first. */
+function BattleTimeline(props: { controls: Controls }) {
+  const actions = () => props.controls;
+  const hud = () => actions().hud();
+  return (
+    <aside class="vb-drawer vb-timeline" aria-label="Battle timeline">
+      <header>
+        <strong>Timeline</strong>
+        <button aria-label="Close timeline" onClick={() => actions().open(undefined)}>
+          <Glyph name="close" />
+        </button>
+      </header>
+      <label>
+        <input
+          type="checkbox"
+          checked={actions().careful()}
+          onChange={(e) => actions().setCareful(e.currentTarget.checked)}
+        />
+        Slow down for impacts and new contacts
+      </label>
+      <h3>Ahead</h3>
+      <ol aria-label="Ahead">
+        <For each={hud().events} keyed={false} fallback={<li>Nothing foreseen in the next 4 hours</li>}>
+          {(event) => (
+            <li data-danger={!!event().danger}>
+              <time>{clock(event().time - hud().time)}</time> {event().text}
+            </li>
+          )}
+        </For>
+      </ol>
+      <h3>So far</h3>
+      <ol aria-label="So far">
+        <For each={[...hud().log].reverse()} keyed={false}>
+          {(event) => (
+            <li data-kind={event().kind}>
+              <time>{clock(event().time)}</time> {event().text}
+            </li>
+          )}
+        </For>
+      </ol>
+    </aside>
+  );
+}
+
+/** Runs on to the next thing that is due, and says what that is. */
+export function NextEvent(props: { controls: Controls }) {
+  const actions = () => props.controls;
+  const hud = () => actions().hud();
+  return (
+    <button
+      class="vb-ahead"
+      aria-label={actions().advancing() ? 'Stop at this moment' : 'Run to next event'}
+      aria-pressed={actions().advancing() ? 'true' : 'false'}
+      title={
+        hud().events[0]
+          ? hud().events[0].text + ' in ' + clock(hud().events[0].time - hud().time)
+          : 'Run on until something happens'
+      }
+      disabled={!!hud().result && !hud().operating}
+      onClick={() => actions().nextEvent()}
+    >
+      <Glyph name="forward" size={14} />
+      <span>{actions().advancing() ? 'Running' : 'Next event'}</span>
+      <Show when={hud().events[0]}>{(event) => <time>{clock(event().time - hud().time)}</time>}</Show>
+    </button>
+  );
+}
+
 export function BattleClock(props: { controls: Controls }) {
   const actions = () => props.controls;
   const hud = () => actions().hud();
@@ -888,17 +1158,11 @@ export function BattleClock(props: { controls: Controls }) {
       <time>{clock(hud().time)}</time>
       <select
         aria-label="Battle speed"
-        value={actions().advancing() ? 24 : actions().speed()}
-        onChange={(e) => {
-          actions().setSpeed(Number(e.currentTarget.value));
-        }}
+        title={actions().careful() ? 'Slows by itself for impacts and new contacts' : undefined}
+        value={actions().speed()}
+        onChange={(e) => actions().setSpeed(Number(e.currentTarget.value))}
       >
-        <Show when={actions().advancing()}>
-          <option value={24}>24×</option>
-        </Show>
-        <For each={hud().shared ? admiralRates : [0.25, 1, 2, 4, 12]}>
-          {(rate) => <option value={rate}>{rate}×</option>}
-        </For>
+        <For each={admiralRates}>{(rate) => <option value={rate}>{rate}×</option>}</For>
       </select>
     </div>
   );
@@ -960,6 +1224,25 @@ export function BattleFollow(props: { controls: Controls }) {
   );
 }
 
+/** How the next raid is to come in. It takes a restart to see it. */
+export function NextRaid(props: { controls: Controls }) {
+  return (
+    <Show when={!props.controls.remote() && props.controls.hud().shared}>
+      <label class="vb-start">
+        <small>Next raid</small>
+        <select
+          aria-label="How the next raid comes in"
+          title={raidStarts.find((r) => r.start === props.controls.opening())?.note}
+          value={props.controls.opening()}
+          onChange={(e) => props.controls.setOpening(e.currentTarget.value as RaidStart)}
+        >
+          <For each={raidStarts}>{(raid) => <option value={raid.start}>{raid.start}</option>}</For>
+        </select>
+      </label>
+    </Show>
+  );
+}
+
 export function VesselBattlePanel(props: {
   controls: ReturnType<typeof createBattleControls>;
   tactical: boolean;
@@ -1012,7 +1295,11 @@ export function VesselBattlePanel(props: {
                   <Show when={props.encounter}>
                     <small>{props.encounter}</small>
                   </Show>
-                  {hud().raiders} raider{hud().raiders === 1 ? '' : 's'}
+                  {hud().raiders
+                    ? hud().raiders + (hud().raiders === 1 ? ' raider' : ' raiders')
+                    : hud().result
+                      ? 'No raiders left'
+                      : 'None found'}
                 </>
               }
             >
@@ -1059,6 +1346,9 @@ export function VesselBattlePanel(props: {
           <Glyph name={props.compact ? 'radar' : 'panel'} size={16} />
           <span>Contacts</span> <b>{hud().contacts.length}</b>
         </button>
+        <Show when={!props.compact}>
+          <NextRaid controls={actions()} />
+        </Show>
         <Show when={!mission()}>
           <button
             class="vb-reset"
@@ -1078,38 +1368,28 @@ export function VesselBattlePanel(props: {
         <Show when={props.circular && !hud().result}>
           <nav class="bc-switch" aria-label="Battle projection">
             <button onClick={() => props.circular?.()} aria-label="Circular battle view">
-              <Glyph name="radar" size={15} /> Circular
+              <Glyph name="radar" size={15} /> <span>Circular</span>
             </button>
             <Show when={props.switchGrid}>
               <button onClick={() => props.switchGrid?.()}>{props.onGrid ? 'Fleet' : 'Grid'}</button>
             </Show>
           </nav>
         </Show>
-        <span aria-live="off">
-          <Show
-            when={hud().closing}
-            fallback={
-              <>
-                {mission() ? 'Time' : 'Hold'} {clock(Math.ceil(Math.max(0, battleLimit - hud().elapsed)))}
-              </>
-            }
-          >
-            {hud().masked ? 'Occluded' : hud().source === 'Radar' ? 'Radar lock' : 'Outside radar'}
-          </Show>
-        </span>
         <div>
-          <Show
-            when={hud().closing}
-            fallback={
-              <>
-                <Show when={mission()}>{(link) => <b>{link().world} · </b>}</Show>
-                {hud().message}
-              </>
-            }
-          >
-            <b>{hud().fleet?.field.name} · Approach</b> · Radar {battleDistance(hud().radar)}
+          <Show when={actions().draft()?.said ?? actions().notice()} fallback={<>{hud().message}</>}>
+            <b>{actions().draft()?.said ?? actions().notice()}</b>
           </Show>
         </div>
+        <NextEvent controls={actions()} />
+        <button
+          class="vb-ahead"
+          aria-label="Battle timeline"
+          aria-expanded={actions().drawer() === 'events' ? 'true' : 'false'}
+          onClick={() => actions().panel('events')}
+        >
+          <Glyph name="panel" size={14} />
+          <span>Timeline</span>
+        </button>
       </div>
       <div class="vb-desk">
         <div class="vb-info" data-home={hud().focus.flagship && !props.panning}>
@@ -1140,11 +1420,15 @@ export function VesselBattlePanel(props: {
             </span>
             <span>
               <small>Δv left</small>
-              {Math.round(hud().focus.dv)} m/s
+              {hud().focus.dv === undefined
+                ? 'Unknown'
+                : hud().focus.dv! >= 10_000
+                  ? (hud().focus.dv! / 1000).toFixed(1) + ' km/s'
+                  : Math.round(hud().focus.dv!) + ' m/s'}
             </span>
             <span
               class="vb-heat"
-              title={hud().focus.source + ' track · a plume this hot is seen from ' + battleDistance(hud().focus.seen)}
+              title={hud().focus.source + (hud().focus.seen ? ' · her heat shows out to ' + battleDistance(hud().focus.seen) : '')}
             >
               <small>Heat · {hud().focus.source}</small>
               <i>
@@ -1188,18 +1472,6 @@ export function VesselBattlePanel(props: {
             )}
           </Show>
         </div>
-        <Show when={hud().closing && !hud().result}>
-          <button
-            class="vb-approach"
-            aria-label={actions().advancing() ? 'Pause approach' : 'Close range at 24×'}
-            onClick={() => actions().closeRange()}
-            title="Advance at 24× and pause at weapons range"
-            aria-pressed={actions().advancing() ? 'true' : 'false'}
-          >
-            <Glyph name={actions().advancing() ? 'clockwise' : 'forward'} size={15} />
-            <span>{actions().advancing() ? 'Pause approach' : 'Close range'}</span> <b>24×</b>
-          </button>
-        </Show>
         <div class="vb-command">
           <button
             class="vb-target"
@@ -1211,11 +1483,21 @@ export function VesselBattlePanel(props: {
             <Glyph name="focus" size={19} />
             <span class="vb-lock">
               <small>{hud().flagship} target</small>
-              {hud().target?.name ?? 'None'} <em>{hud().target?.hp ?? 0}%</em>
+              {hud().target?.name ?? (hud().unseen ? 'Nothing found' : 'None')}{' '}
+              <Show when={hud().target?.resolved}>
+                <em>{hud().target!.hp}%</em>
+              </Show>
             </span>
-            <span>{battleDistance(hud().target?.range ?? 0)}</span>
+            <Show when={hud().target}>
+              {(target) => (
+                <span title={hud().source + ' · ' + (target().stage ?? 'No track') + ' · placed to ' + battleDistance(target().error)}>
+                  {battleDistance(target().range)}
+                  <small>{hud().masked ? 'Behind ' + (hud().fleet?.field.name ?? 'a world') : (target().stage ?? hud().source)}</small>
+                </span>
+              )}
+            </Show>
             <Show when={props.compact}>
-              <i style={{ width: (hud().target?.hp ?? 0) + '%' }} />
+              <i style={{ width: (hud().target?.resolved ? hud().target!.hp : 0) + '%' }} />
             </Show>
             <Glyph name="down" size={15} />
           </button>
@@ -1230,11 +1512,22 @@ export function VesselBattlePanel(props: {
               <Glyph name="forward" size={18} />
             </button>
           </Show>
+          <label class="vb-salvo">
+            <small>Salvo</small>
+            <select
+              aria-label="Rounds in a salvo"
+              value={actions().salvo()}
+              onChange={(e) => actions().setSalvo(Number(e.currentTarget.value))}
+            >
+              <For each={salvos}>{(count) => <option value={count}>{count}</option>}</For>
+            </select>
+          </label>
           <For each={orders}>
             {(item) => {
               const remaining = () => Math.max(0, hud().ready[item.action] - hud().time);
               const left = () => hud().ammo[item.action];
               const hold = () => hud().blocked[item.action];
+              const quote = () => (item.action in hud().quotes ? hud().quotes[item.action as Shell] : undefined);
               // The carrier sends her fighters a squadron at a time, and counts the squadrons left.
               const name = () => (item.action === 'Wing' && hud().squadrons ? 'Squadron' : item.name);
               return (
@@ -1245,14 +1538,29 @@ export function VesselBattlePanel(props: {
                       class="vb-order"
                       data-action={item.action}
                       data-reloading={remaining() > 0}
-                      aria-label={item.action === 'Evade' ? 'Evade' : 'Launch ' + name().toLowerCase()}
+                      aria-label={
+                        item.action === 'Evade'
+                          ? hud().evading
+                            ? 'Stop evading'
+                            : 'Evade'
+                          : 'Launch ' + name().toLowerCase() + (hold() ? ' · ' + hold() : '')
+                      }
+                      aria-pressed={item.action === 'Evade' ? (hud().evading ? 'true' : 'false') : undefined}
                       title={
-                        hold()
-                          ? 'Requires radar lock within ' +
-                            battleDistance(weaponRange[item.action as keyof typeof weaponRange])
-                          : item.action === 'Wing' && hud().squadrons
-                            ? 'Launch the next ready squadron'
-                            : undefined
+                        hold() ??
+                        (quote()
+                          ? 'Arrives in ' +
+                            clock(quote()!.seconds) +
+                            ' · about ' +
+                            Math.round(quote()!.count * quote()!.chance) +
+                            ' of ' +
+                            quote()!.count +
+                            ' get through'
+                          : item.action === 'Evade'
+                            ? 'Short burns across the line, never the same way twice'
+                            : hud().squadrons
+                              ? 'Launch the next ready squadron'
+                              : undefined)
                       }
                       data-out-of-range={!!hold()}
                       disabled={!!hold() || !left() || !!hud().result || remaining() > 0}
@@ -1260,7 +1568,19 @@ export function VesselBattlePanel(props: {
                     >
                       <Glyph name={item.icon} size={16} />
                       <span>{name()}</span>
-                      <b>{hold() ?? (remaining() > 0 ? remaining().toFixed(1) + 's' : left())}</b>
+                      <b>
+                        {item.action === 'Evade'
+                          ? hud().evading
+                            ? 'On'
+                            : 'Off'
+                          : remaining() > 0
+                            ? remaining().toFixed(1) + 's'
+                            : left()}
+                      </b>
+                      <small>
+                        {hold()?.split(' · ')[0] ??
+                          (quote() ? clock(quote()!.seconds) + ' · ' + Math.round(100 * quote()!.chance) + '%' : '')}
+                      </small>
                     </button>
                   }
                 >
@@ -1300,6 +1620,9 @@ export function VesselBattlePanel(props: {
           </Show>
         </div>
       </div>
+      <Show when={actions().drawer() === 'events'}>
+        <BattleTimeline controls={props.controls} />
+      </Show>
       <BattleContacts controls={props.controls} admiral={props.admiral} compact={props.compact} />
       <Show when={hud().result}>
         <section class="vb-result" role="status">
@@ -1319,6 +1642,7 @@ export function VesselBattlePanel(props: {
           <Show when={hud().deployed}>
             <p>Recovering {hud().deployed} · Hide battle to follow landings</p>
           </Show>
+          <NextRaid controls={actions()} />
           <div>
             <Show when={!mission()}>
               <button onClick={() => actions().restart()}>Restart battle</button>

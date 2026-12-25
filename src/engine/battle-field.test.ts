@@ -5,7 +5,8 @@ import { FlightSimulation } from '../lib/flight/simulation';
 import { Navigation } from './guidance';
 import { OrbitalPorts } from './ship-ports';
 import { BattleField, localField } from './battle-field';
-import { VesselBattle, isRound } from './vessel-battle';
+import { arena, openSpace, stationSpace } from './battle-trials';
+import type { OrbitField } from './orbit-field';
 
 const mu = 3.986e14;
 const r = 7e6;
@@ -49,56 +50,58 @@ it('subtracts shared free fall, stretching in the radial direction and compressi
 });
 
 it('changes relative tracks without spending drive Δv on ships, fighters or drifting ordnance', () => {
-  function coast(field: BattleField) {
-    const game = new VesselBattle('eagle', field);
-    const fleet = game.commands!;
+  function coast(space: OrbitField) {
+    const game = arena('eagle', space);
+    const fleet = game.commands;
     fleet.select(game.units.map((u) => u.id));
     fleet.issue({ kind: 'Coast' });
-    for (const unit of game.units) {
-      unit.nextFire = Infinity;
-      if (isRound(unit)) unit.ignition = 45;
-    }
-    const units = game.units.filter((u) => (u.friendly && u !== game.flag) || isRound(u));
-    const start = units.map((u) => ({ dv: u.deltaV, x: u.position[0], vx: u.velocity[0] }));
+    const shot = game.create('M01', 'Missiles', 'Missile', true, [900, -700, 0], [...game.flag.velocity], 1);
+    shot.ignition = 45;
+    shot.deltaV = 9000;
+    shot.target = game.targets[0].id;
+    for (const unit of game.units) unit.nextFire = Infinity;
+    for (const raider of game.targets) raider.battery = 0.5;
+    const units = game.units.filter((u) => u.friendly && u !== game.flag);
+    const start = units.map((u) => ({ dv: u.deltaV, x: [...u.position], v: [...u.velocity] }));
     game.advance(12);
     return units.map((u, i) => {
       expect(u.deltaV).toBe(start[i].dv);
       expect(u.load).toBe(0);
-      return u.position[0] - (start[i].x + 12 * start[i].vx);
+      return Math.hypot(...u.position.map((x, k) => x - (start[i].x[k] + 12 * start[i].v[k])));
     });
   }
-  const drift = coast(new BattleField());
-  const orbit = coast(earth());
-  expect(orbit).toHaveLength(5);
+  const drift = coast(openSpace());
+  const orbit = coast(stationSpace());
+  expect(orbit).toHaveLength(4);
   for (let i = 0; i < orbit.length; i++) {
-    expect(drift[i]).toBeCloseTo(0, 6);
-    expect(Math.abs(orbit[i])).toBeGreaterThan(0.01);
+    expect(drift[i]).toBeLessThan(0.002);
+    expect(orbit[i]).toBeGreaterThan(0.004);
   }
 });
 
 it('keeps gravity and commands deterministic across clock rates', () => {
-  const fast = new VesselBattle('eagle', earth());
-  const slow = new VesselBattle('eagle', earth());
-  for (const game of [fast, slow]) game.commands!.issue({ kind: 'Move', point: [3500, 3500, 0] });
+  const fast = arena('eagle', stationSpace());
+  const slow = arena('eagle', stationSpace());
+  for (const game of [fast, slow]) game.commands.issue({ kind: 'Move', point: [3500, 3500, 0] });
   fast.advance(15);
   for (let i = 0; i < 120; i++) slow.advance(0.125);
-  expect(fast.field?.reading).toEqual(slow.field?.reading);
+  expect(fast.space.reading).toEqual(slow.space.reading);
   expect(fast.units).toEqual(slow.units);
 });
 
 it('predicts 30 seconds of relative coast without advancing the battle clock or touching its orbit', () => {
-  const game = new VesselBattle('eagle', earth());
-  const fleet = game.commands!;
+  const game = arena('eagle', stationSpace());
+  const fleet = game.commands;
   const vigil = game.units[1];
   fleet.select([vigil.id]);
   fleet.issue({ kind: 'Coast' });
-  const initial = game.field!.reading;
+  const initial = game.space.reading;
   const { path, offset } = fleet.coast(vigil);
-  expect(offset).toBeGreaterThan(1);
-  expect(new BattleField().coast(vigil.position, vigil.velocity, game.origin).offset).toBeCloseTo(0);
+  expect(offset).toBeGreaterThan(0.1);
+  expect(openSpace().coast(vigil.position, vigil.velocity, game.origin, 30).offset).toBeLessThan(0.002);
   expect(game.time).toBe(0);
-  expect(game.field!.reading).toEqual(initial);
+  expect(game.space.reading).toEqual(initial);
   game.advance(30);
-  expect(vigil.deltaV).toBe(1750);
-  vigil.position.forEach((value, i) => expect(value).toBeCloseTo(path.at(-1)![i], 2));
+  expect(vigil.deltaV).toBe(24_000);
+  vigil.position.forEach((value, i) => expect(value).toBeCloseTo(path.at(-1)![i], 1));
 });

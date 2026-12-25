@@ -1,22 +1,24 @@
 import { expect, it } from 'vitest';
 import type { Vec3 } from '../lib/astro/kepler';
 import { gravity } from './aurora/flight-physics';
+import { QUIET_RANGE, silentRange } from '../lib/flight/ranges';
 import { BattleField } from './battle-field';
 import {
   BattleTracks,
   Forecasts,
   closestApproach,
   driveReach,
-  emission,
   forecastAt,
   forecastHorizon,
   forecastLabel,
   forecastMarks,
-  heatReach,
+  heard,
   recentSamples,
+  shows,
   type Emitter,
 } from './battle-tracks';
-import { VesselBattle, battleStep, ratedG } from './vessel-battle';
+import { arena } from './battle-trials';
+import { battleStep, ratedG } from './vessel-battle';
 
 const emitter = (id: number, kind: Emitter['kind'], friendly: boolean, position: Vec3, change: Partial<Emitter> = {}) =>
   ({
@@ -82,53 +84,97 @@ it('keeps a round cold until its motor lights', () => {
 });
 
 it('sees a burning motor much farther than a coasting one, and a hull farther than both', () => {
-  expect(heatReach('Missile', 36, 1)).toBeGreaterThan(10 * heatReach('Missile', 36, 0));
-  expect(heatReach('Missile', 36, 0)).toBeLessThan(2500);
-  expect(heatReach('Fighter', 30, 1)).toBeGreaterThan(30000);
-  expect(heatReach('Ship', 700, 0)).toBeGreaterThan(heatReach('Fighter', 30, 1));
-  expect(emission('Ship', 1400, 0)).toBeCloseTo(4 * emission('Ship', 700, 0));
+  const reach = (kind: Emitter['kind'], warmth: number, posture?: Emitter['posture'], load = 0) =>
+    shows({ kind, length: kind === 'Ship' ? 700 : 30, load, posture }, warmth) / 1000;
+  expect(reach('Missile', 1)).toBeGreaterThan(10 * reach('Missile', 0));
+  expect(reach('Fighter', 0)).toBeLessThan(reach('Fighter', 1));
+  // A cold ship under way, the same ship with her radiators shut, and one
+  // with her drive lit.
+  expect(reach('Ship', 0)).toBeCloseTo(QUIET_RANGE, -2);
+  expect(reach('Ship', 0, 'silent')).toBeCloseTo(silentRange(700), -2);
+  expect(reach('Ship', 1, 'link', 0.95)).toBeGreaterThan(900_000);
+  expect(heard('radar')).toBe(90e6);
+  expect(heard('silent')).toBe(0);
 });
 
 it('names the sensor that holds each track and coasts a lost one from its last fix', () => {
   const tracks = new BattleTracks();
+  tracks.hidden = true;
+  let wall = false;
+  tracks.sight = { masked: () => wall };
   const flag = emitter(1, 'Ship', true, [0, 0, 0]);
-  const raider = emitter(2, 'Ship', false, [60000, 0, 0]);
-  const missile = emitter(3, 'Missile', false, [20000, 0, 0], { velocity: [-900, 0, 0], load: 40 });
-  const units = [flag, raider, missile];
-  const rated = () => 40;
-  const run = (seconds: number) => {
-    for (let t = 0; t < seconds - 1e-9; t += battleStep) {
-      for (const u of units) u.position = u.position.map((n, i) => n + u.velocity[i] * battleStep) as Vec3;
-      tracks.observe(units, battleStep, rated);
+  const raider = emitter(2, 'Ship', false, [70e6, 0, 0], { velocity: [-3000, 800, 0], deltaV: 24_000 });
+  const units = [flag, raider];
+  const run = (seconds: number, step = 10) => {
+    for (let t = 0; t < seconds; t += step) {
+      for (const u of units) u.position = u.position.map((n, i) => n + u.velocity[i] * step) as Vec3;
+      for (const ghost of tracks.ghosts) ghost.position = ghost.position.map((n, i) => n + ghost.velocity[i] * step) as Vec3;
+      tracks.observe(units, step, () => 0.95);
     }
   };
-  run(1);
+  run(10);
   expect(tracks.of(flag)!.source).toBe('Link');
-  expect(tracks.of(raider)!.source).toBe('Radar');
-  // Burning beyond radar: the plume alone gives the track.
-  expect(tracks.of(missile)!.source).toBe('Heat');
-  expect(tracks.estimate(missile)).toMatchObject({ lost: false, spread: 0 });
-  // Motor off. The plume fades and the plot coasts the contact.
-  missile.load = 0;
-  run(6);
-  expect(tracks.of(missile)!.source).toBe('Lost');
-  const fix = { ...tracks.of(missile)!.fix };
-  run(2);
-  const held = tracks.estimate(missile);
+  // Cold, and far beyond any radar: her radiators give a direction and no more.
+  expect(tracks.of(raider)!.source).toBe('Heat');
+  expect(tracks.stage(raider, 70e6)).toBe('Bearing');
+  expect(tracks.solves(raider, 'missile')).toBe(false);
+  const first = tracks.of(raider)!.error;
+  // Watching the direction change gives the range.
+  run(1800);
+  expect(tracks.of(raider)!.error).toBeLessThan(first / 10);
+  expect(tracks.stage(raider, 65e6)).toBe('Track');
+  expect(tracks.solves(raider, 'missile')).toBe(true);
+  // Something comes between. The plot coasts her on.
+  wall = true;
+  run(10);
+  expect(tracks.of(raider)!.source).toBe('Lost');
+  const start = tracks.estimate(raider);
+  run(600);
+  const held = tracks.estimate(raider);
   expect(held.lost).toBe(true);
-  expect(held.age).toBeCloseTo(tracks.time - fix.time, 6);
-  expect(held.position[0]).toBeCloseTo(fix.position[0] - 900 * held.age, 3);
-  // A coasting contact is exactly where dead reckoning puts it.
-  expect(held.position[0]).toBeCloseTo(missile.position[0], 3);
-  expect(held.spread).toBeCloseTo(missile.length + driveReach(held.age, 40, 2000), 6);
-  const earlier = held.spread;
-  run(2);
-  expect(tracks.estimate(missile).spread).toBeGreaterThan(earlier);
-  // Inside radar range the track is firm again, wherever the motor is.
-  run(6);
-  expect(missile.position[0]).toBeLessThan(5500);
-  expect(tracks.of(missile)!.source).toBe('Radar');
-  expect(tracks.estimate(missile).position).toBe(missile.position);
+  expect(held.age).toBeCloseTo(600, 6);
+  // She did not burn, so she is close to where dead reckoning puts her.
+  expect(Math.hypot(...held.position.map((x, i) => x - raider.position[i]))).toBeLessThan(2e6);
+  expect(held.spread).toBeGreaterThan(start.spread + driveReach(600, 0.95, 24_000) * 0.9);
+  expect(tracks.solves(raider, 'missile')).toBe(false);
+  wall = false;
+  run(10);
+  expect(tracks.of(raider)!.source).toBe('Heat');
+  // Near enough for the radar, once somebody switches it on.
+  raider.position = [25e6, 0, 0];
+  run(10);
+  expect(tracks.of(raider)!.source).toBe('Heat');
+  flag.posture = 'radar';
+  run(10);
+  expect(tracks.of(raider)!.source).toBe('Radar');
+  expect(tracks.of(raider)!.error).toBeLessThan(3000);
+  expect(tracks.stage(raider, 25e6)).toBe('Solution');
+});
+
+it('finds each side by the same rules, and gives away whoever sends', () => {
+  const tracks = new BattleTracks();
+  tracks.hidden = true;
+  const flag = emitter(1, 'Ship', true, [0, 0, 0], { posture: 'silent' });
+  const raider = emitter(2, 'Ship', false, [60e6, 0, 0], { posture: 'silent' });
+  const look = () => tracks.observe([flag, raider], 60, () => 0.95);
+  const found = () => [tracks.held(raider), tracks.held(flag)];
+  look();
+  expect(found()).toEqual([false, false]);
+  flag.posture = 'radar';
+  look();
+  // Heard three times as far away as it finds anything.
+  expect(found()).toEqual([false, true]);
+  expect(tracks.heldBy(flag)!.source).toBe('Signals');
+  flag.posture = 'silent';
+  raider.load = 0.95;
+  look();
+  expect(found()).toEqual([true, false]);
+  raider.load = 0;
+  // The radiators stay warm for a while after the drive is out.
+  look();
+  expect(found()).toEqual([true, false]);
+  for (let i = 0; i < 400; i++) look();
+  expect(found()).toEqual([false, false]);
 });
 
 it('records recent and long histories with the heat at each sample and forgets dead contacts', () => {
@@ -142,9 +188,9 @@ it('records recent and long histories with the heat at each sample and forgets d
   const track = tracks.of(ship)!;
   expect(track.recent).toHaveLength(recentSamples);
   expect(track.recentHeat).toHaveLength(recentSamples);
-  expect(track.wake).toHaveLength(31);
+  expect(track.wake).toHaveLength(30);
   expect(track.wakeHeat.at(-1)).toBeGreaterThan(0.99);
-  expect(track.wakeHeat[1]).toBeLessThan(0.1);
+  expect(track.wakeHeat[0]).toBeLessThan(0.1);
   expect(track.wake.at(-1)![0] - track.wake.at(-2)![0]).toBeCloseTo(100, 6);
   expect(tracks.of(other)).toBeUndefined();
 });
@@ -221,10 +267,16 @@ it('forecasts a straight coast in open space and a tidal curve near a planet', (
 });
 
 it('follows every contact of a live engagement from its first tick', () => {
-  const game = new VesselBattle('eagle', new BattleField());
+  // Raiders whose batteries are too badly hurt to shoot at a round.
+  const quiet = () => {
+    const game = arena();
+    for (const raider of game.targets) raider.battery = 0.5;
+    return game;
+  };
+  const game = quiet();
   for (const unit of game.units) expect(game.tracks.of(unit)).toBeDefined();
   const fired = game.order('Missiles')!;
-  game.advance(6);
+  game.advance(0.9);
   expect(game.tracks.time).toBeCloseTo(game.time, 6);
   expect(game.tracks.of(fired)!.heat).toBeGreaterThan(0.2);
   for (const unit of game.units) {
@@ -233,27 +285,47 @@ it('follows every contact of a live engagement from its first tick', () => {
     expect(track.heat).toBeGreaterThanOrEqual(0);
     expect(track.heat).toBeLessThanOrEqual(1.25);
     if (unit.friendly) expect(track.source).toBe('Link');
-    else expect(['Radar', 'Heat', 'Lost']).toContain(track.source);
-    if (unit.kind === 'Ship' && !unit.friendly) expect(track.source).toBe('Radar');
+    else expect(track.source).toBe('Radar');
     expect(track.recent.at(-1)!.every(Number.isFinite)).toBe(true);
   }
   // The exact simulation is unchanged by the plot built on top of it.
-  const plain = new VesselBattle('eagle', new BattleField());
+  const plain = quiet();
   plain.order('Missiles');
-  plain.advance(6);
+  plain.advance(0.9);
   expect(plain.units.map((u) => u.position)).toEqual(game.units.map((u) => u.position));
 });
 
 it('holds a contact on radar farther out once the sensor array is refitted', () => {
   const held = (reach: number) => {
     const tracks = new BattleTracks();
+    tracks.hidden = true;
     tracks.reach = reach;
-    const flag = emitter(1, 'Ship', true, [0, 0, 0]);
-    // Just past a ship's radar reach on a fighter.
-    const fighter = emitter(2, 'Fighter', false, [9900, 0, 0]);
-    for (let i = 0; i < 4; i++) tracks.observe([flag, fighter], battleStep, () => 6);
-    return tracks.of(fighter)!.source;
+    const flag = emitter(1, 'Ship', true, [0, 0, 0], { posture: 'radar' });
+    // Just past what the radar she sailed with finds of a frigate.
+    const raider = emitter(2, 'Ship', false, [31e6, 0, 0], { posture: 'silent' });
+    tracks.observe([flag, raider], 1, () => 0.95);
+    return tracks.of(raider)!.source;
   };
-  expect(held(1)).not.toBe('Radar');
+  expect(held(1)).toBe('Unseen');
   expect(held(1.15)).toBe('Radar');
+});
+
+it('places a contact at once from two directions, where one ship has to wait for hers to change', () => {
+  const placed = (apart?: number) => {
+    const tracks = new BattleTracks();
+    tracks.hidden = true;
+    const units = [
+      emitter(1, 'Ship', true, [0, 0, 0]),
+      emitter(2, 'Ship', false, [70e6, 0, 0], { velocity: [-3000, 800, 0], deltaV: 24_000 }),
+    ];
+    if (apart) units.push(emitter(3, 'Ship', true, [0, apart, 0]));
+    tracks.observe(units, 10, () => 0.95);
+    return tracks.of(units[1])!;
+  };
+  expect(placed().source).toBe('Heat');
+  const alone = placed().error;
+  const [near, far] = [placed(1e6).error, placed(2e7).error];
+  expect(far).toBeLessThan(alone / 20);
+  // The wider apart they are, the better the two lines cross.
+  expect(far).toBeLessThan(near);
 });

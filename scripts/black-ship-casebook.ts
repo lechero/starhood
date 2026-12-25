@@ -6,21 +6,22 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { battles } from '../src/data/black-ship/battles';
 import { sides } from '../src/data/black-ship/org';
 import { sideOf } from '../src/data/black-ship/text';
+import { armamentText } from '../src/engine/armament';
 import { blackShip, blackShipSize, type BlackShipHull } from '../src/engine/black-ship-fleet';
 import { hangarNeed, hangars, wings } from '../src/engine/black-ship/hangars';
 import { blackShipShip, builtHulls } from '../src/engine/black-ship/hulls';
-import { armamentText } from '../src/engine/library-hulls';
-import { factText, levelIn, type Fact } from '../src/lib/encyclopedia/page';
+import { factText, levels, settingOf, type Fact, type Level } from '../src/lib/encyclopedia/page';
 
 const row = (cells: readonly (string | number)[]) => `| ${cells.join(' | ')} |`;
 const table = (head: readonly string[], rows: readonly (readonly (string | number)[])[]) =>
   [row(head), row(head.map(() => '---')), ...rows.map(row)].join('\n');
 const metres = (value: number) => `${value.toLocaleString('en')} m`;
 const covered = (book = 0) => (book ? `Spoiler, ${book === 1 ? 'the end of Book one' : 'a later book'}: ` : '');
+const mark = (level: Level) => (level === 'wiki' && settingOf('black-ship').wiki?.mark) || levels[level].name;
 const factRow = (fact: Fact) => [
   covered(fact.spoils) + fact.label,
   factText(fact),
-  [levelIn('black-ship', fact.level).name, fact.at].filter(Boolean).join(', '),
+  [mark(fact.level), fact.at].filter(Boolean).join(', '),
 ];
 const nameOf = (hull: BlackShipHull) => {
   const { name, spoiler } = blackShipSize(hull);

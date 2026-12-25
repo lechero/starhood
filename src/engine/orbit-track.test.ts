@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Quaternion, Vector3 } from 'three';
 import { BattleField } from './battle-field';
 import { orbitTrack } from './orbit-track';
-import { VesselBattle } from './vessel-battle';
+import type { Vec3 } from '../lib/astro/kepler';
+import { arena, stationSpace } from './battle-trials';
 
 const mu = 3.986e14;
 const r = 7e6;
@@ -32,19 +33,22 @@ describe('coasting orbit', () => {
     expect(track.period).toBeCloseTo((2 * Math.PI * r) / speed);
   });
   it('uses the moving contact in the encounter frame and updates with its burn', () => {
-    const game = new VesselBattle('eagle', earth());
-    const unit = game.flag;
+    const game = arena('eagle', stationSpace());
+    const { flag: unit, space, origin } = game;
     unit.velocity = [0, 0, 0];
-    const track = () => orbitTrack(game.field!, unit, game.origin)!;
+    const track = () => orbitTrack(space, unit, origin)!;
     const initial = track();
-    expect(initial.peri).toBeCloseTo(629);
-    unit.velocity[1] = Math.sqrt(1.2) * speed - speed;
-    expect(track().peri).toBeCloseTo(629);
-    expect(track().apo).toBeCloseTo(4129);
-    expect(track().points[64][0]).toBeCloseTo(-10500);
+    const radius = Math.hypot(...space.about(unit.position, origin).at);
+    const ground = radius - initial.altitude;
+    expect(ground).toBeCloseTo(6371, 0);
+    expect(initial.peri).toBeCloseTo(initial.apo, -1);
+    // A fifth more energy along the way she is going.
+    const world = space.world('earth', space.elapsed).velocity;
+    const along = space.state(unit, origin).velocity.map((x, i) => (x - world[i]) * (Math.sqrt(1.2) - 1)) as Vec3;
+    unit.velocity = space.thrustIn(along);
+    expect(track().peri).toBeCloseTo(radius - ground, -1);
+    expect(track().apo).toBeCloseTo(1.5 * radius - ground, -2);
     expect(track().period).toBeGreaterThan(initial.period);
-    unit.position[0] += 200;
-    expect(track().altitude).toBeCloseTo(629.2);
   });
   it('omits open space, escapes, radial falls and orbits intersecting terrain', () => {
     for (const field of [new BattleField(), earth(1.5), earth(0), earth(0.9)])

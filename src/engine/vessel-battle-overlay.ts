@@ -2,7 +2,8 @@ import { Vector3, type PerspectiveCamera, type Object3D } from 'three';
 import { labelSlots } from './label-slots';
 import type { MapHit } from './ship-rendezvous';
 import type { Vec3 } from '../lib/astro/kepler';
-import { defenseRange, isRound, weaponRange, type Unit } from './vessel-battle';
+import { facing, isRound, km, type Unit } from './vessel-battle';
+import { FIGHTER_RANGE, GUN_RANGE, PD_RANGE, weaponReach } from '../lib/flight/ranges';
 import type { FleetPlot } from './fleet-plot';
 import type { BattleLayer } from './vessel-battle-view';
 import { callSigns } from './aurora/squadrons';
@@ -28,6 +29,8 @@ export interface PlotView {
   overview: number;
   compact?: boolean;
   symbols?: boolean;
+  // The picture is of the whole fleet and not of the followed ship.
+  fleet?: boolean;
   flagshipPixels?: number;
   // Clear of the surrounding controls, in the same coordinates as the view.
   // Contacts beyond it are pointed to from its edge.
@@ -76,7 +79,6 @@ function heatInk(level: number, friendly: boolean) {
   return 'rgb(' + a.map((n, i) => Math.round(n + (b[i] - n) * f)).join(',') + ')';
 }
 const heatLevel = (heat: number) => Math.round(Math.min(1, Math.max(0, heat)) * levels);
-const kilometres = (m: number) => (m >= 10000 ? Math.round(m / 1000) : +(m / 1000).toFixed(1)) + ' km';
 
 // One projection for meshes and instrument ink: metres in the frame of
 // `root`, through the world camera, to scope pixels from its top-left.
@@ -91,12 +93,19 @@ export function sceneProjector(
   const scale = root.getWorldScale(new Vector3()).x;
   const point = new Vector3();
   const project = (position: Vec3): Projected => {
-    point.fromArray(position).applyMatrix4(root.matrixWorld).project(camera);
+    // The meshes end at the far plane. The ink does not: a raider is on the
+    // plot tens of thousands of km away.
+    point.fromArray(position).applyMatrix4(root.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+    const behind = point.z >= 0;
+    point.applyMatrix4(camera.projectionMatrix);
+    // Behind the eye the projection is mirrored through the centre. Turned
+    // back, it says which way to look.
+    const flip = behind ? -1 : 1;
     return {
-      x: ((1 + point.x) * base.width) / 2 + base.left - box.left,
-      y: ((1 - point.y) * base.height) / 2 + base.top - box.top,
-      visible: point.z > -1 && point.z < 1,
-      behind: point.z >= 1,
+      x: ((1 + flip * point.x) * base.width) / 2 + base.left - box.left,
+      y: ((1 - flip * point.y) * base.height) / 2 + base.top - box.top,
+      visible: !behind && point.z > -1,
+      behind,
     };
   };
   const focal = (base.height * camera.projectionMatrix.elements[5]) / 2;
@@ -104,6 +113,21 @@ export function sceneProjector(
     (m * focal * scale) /
     Math.max(scale, camera.position.distanceTo(point.fromArray(p).applyMatrix4(root.matrixWorld)));
   return { box, w: scope.clientWidth, h: scope.clientHeight, project, size };
+}
+
+/** The part of the scene no panel covers. Panels are measured from its centre. */
+export function clearWindow(panels: readonly { x: number; y: number; w: number; h: number }[], w: number, h: number): Box {
+  const box = { left: 0, top: 0, right: w, bottom: h };
+  for (const p of panels) {
+    if (p.h > h / 2) {
+      if (p.x < -w / 4) box.left = Math.max(box.left, w / 2 + p.x + p.w / 2);
+      if (p.x > w / 4) box.right = Math.min(box.right, w / 2 + p.x - p.w / 2);
+    } else if (Math.abs(p.x) < w / 3) {
+      if (p.y < -h / 4) box.top = Math.max(box.top, h / 2 + p.y + p.h / 2);
+      if (p.y > h / 4) box.bottom = Math.min(box.bottom, h / 2 + p.y - p.h / 2);
+    }
+  }
+  return box;
 }
 
 // Project the data from the same world camera as the meshes. Marker centres
@@ -209,8 +233,9 @@ export function drawSpectator(
       const p = project(u.position);
       return p.visible && p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h;
     };
-    const plates = squadronPlates(game.units, game.units.filter(inView), watched);
-    for (const u of game.units) {
+    const seen = game.contacts;
+    const plates = squadronPlates(seen, seen.filter(inView), watched);
+    for (const u of seen) {
       if (isRound(u) || plates.marks.has(u.id) || (u === watched && size(u.position, u.length) > 18)) continue;
       const p = project(u.position);
       if (!p.visible || p.x < 0 || p.x > w || p.y < 0 || p.y > h) continue;
@@ -241,6 +266,14 @@ export function drawSpectator(
   ctx.restore();
   return hits;
 }
+
+/** What reaches how far, in metres, by the names every chart uses. */
+export const weaponRings = [
+  [1000 * weaponReach.mac, 'RAILGUN', '#ffad70'],
+  [1000 * PD_RANGE, 'PD', '#84fadb'],
+  [1000 * GUN_RANGE, 'PD GUNS', '#66dfff'],
+  [1000 * FIGHTER_RANGE, 'FIGHTER GUNS', '#ffe29b'],
+] as const;
 
 // A square grid in the keel plane and labelled range rings around the
 // flagship. Both pick a round spacing for the current scale, from a hull
@@ -320,7 +353,7 @@ export function drawRanges(
       const p = project([centre[0] + r * Math.SQRT1_2, centre[1] + r * Math.SQRT1_2, centre[2]]);
       if (p.visible) {
         ctx.fillStyle = 'rgba(178,226,248,.78)';
-        ctx.fillText(kilometres(r), p.x + 5, p.y - 6);
+        ctx.fillText(km(r), p.x + 5, p.y - 6);
       }
     }
   }
@@ -332,16 +365,11 @@ export function drawRanges(
 // through the same camera as the hulls, including oblique and chase views.
 function drawEnvelopes(ctx: CanvasRenderingContext2D, view: PlotView, game: BattleLayer['game']) {
   const { w, h, size, project } = view;
+  const safe = view.safe ?? { left: 0, top: 0, right: w, bottom: h };
   const ship = game.shooters[0] ?? game.flag;
   const p = ship.position;
   const center = project(p);
-  const primary = game.field?.primaryFor(p, game.origin);
-  const rings = [
-    [game.tracks.shipRange, 'RADAR', '#66dfff'],
-    [weaponRange.Missiles, 'MSL', '#ffad70'],
-    [weaponRange.Torpedoes, 'TORP', '#ffe29b'],
-    [defenseRange, 'PD', '#84fadb'],
-  ] as const;
+  const primary = game.space.primaryFor(p, game.origin);
   const opacity = ctx.globalAlpha;
   ctx.save();
   ctx.beginPath();
@@ -351,15 +379,17 @@ function drawEnvelopes(ctx: CanvasRenderingContext2D, view: PlotView, game: Batt
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
   const labels: BattleHit[] = [];
-  const hulls = game.units.filter((u) => u.kind === 'Ship').map((u) => project(u.position));
-  for (const [radius, name, color] of rings) {
+  const hulls = game.contacts
+    .filter((u) => u.kind === 'Ship')
+    .map((u) => project((u.friendly ? u : game.tracks.estimate(u)).position));
+  for (const [radius, name, color] of weaponRings) {
     const pixels = size(p, radius);
     if (pixels < 9 || pixels > 3 * Math.hypot(w, h)) continue;
     const point = (angle: number) => project([p[0] + radius * Math.cos(angle), p[1] + radius * Math.sin(angle), p[2]]);
     ctx.strokeStyle = color;
     ctx.globalAlpha = opacity * 0.62;
     ctx.lineWidth = 1;
-    ctx.setLineDash(name === 'RADAR' ? [10, 5] : name === 'TORP' ? [2, 4] : [5, 3]);
+    ctx.setLineDash(name === 'PD GUNS' ? [10, 5] : name === 'FIGHTER GUNS' ? [2, 4] : [5, 3]);
     ctx.beginPath();
     let pen = false;
     for (let i = 0; i <= 144; i++) {
@@ -370,16 +400,18 @@ function drawEnvelopes(ctx: CanvasRenderingContext2D, view: PlotView, game: Batt
     }
     ctx.stroke();
     if (pixels < 52 || h < 180) continue;
-    // Leave the inbound side for the opposing fleet and orders.
-    const label = name + ' ' + +(radius / 1000).toFixed(2) + ' km';
+    // Leave the inbound side for the opposing fleet and orders, and keep
+    // clear of the panels.
+    const label = name + ' ' + km(radius);
     const width = ctx.measureText(label).width + 10;
-    for (const angle of [2.28, 3.92, 3.14, 1.76, 4.52, 1.23, 5.14]) {
+    for (const angle of [2.28, 3.92, 3.14, 1.76, 4.52, 1.23, 5.14, 0.5, 5.78]) {
       const q = point(angle);
       if (
         !q.visible ||
-        q.x < width / 2 + 5 ||
-        q.x > w - width / 2 - 5 ||
-        q.y < 16 ||
+        q.x < safe.left + width / 2 + 5 ||
+        q.x > safe.right - width / 2 - 5 ||
+        q.y < safe.top + 16 ||
+        q.y > safe.bottom - 24 ||
         q.y > h - (w > 950 ? 92 : 24) ||
         hulls.some((b) => b.visible && Math.abs(b.x - q.x) < width / 2 + 25 && Math.abs(b.y - q.y) < 32) ||
         labels.some((b) => Math.abs(b.x + b.w / 2 - q.x) < (width + b.w) / 2 && Math.abs(b.y + b.h / 2 - q.y) < 20)
@@ -434,7 +466,8 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
   };
   // The plot shows what the sensors hold. A resolved hull is seen directly.
   const plot = new Map<Unit, ReturnType<typeof game.tracks.estimate>>();
-  for (const u of game.units) {
+  const contacts = game.contacts;
+  for (const u of contacts) {
     const held = game.tracks.estimate(u);
     plot.set(
       u,
@@ -455,8 +488,8 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     ctx.clip();
   }
   if (overview > 0)
-    drawRanges(ctx, game.staged ? { ...view, compact: true } : view, [0, 0, 0], game.flag.position, overview);
-  const rangeLabels = !compact && game.staged && ink.ranges ? drawEnvelopes(ctx, view, game) : [];
+    drawRanges(ctx, game.fleet ? { ...view, compact: true } : view, [0, 0, 0], game.flag.position, overview);
+  const rangeLabels = !compact && game.fleet && ink.ranges ? drawEnvelopes(ctx, view, game) : [];
   ctx.lineJoin = 'round';
 
   // Everything a drive could do before the horizon, around the coast.
@@ -469,10 +502,10 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     }
     return path;
   };
-  if (ink.possible && !game.closing) {
+  if (ink.possible) {
     const lock = game.get(game.lock);
     for (const u of new Set([focus, lock])) {
-      if (!u || isRound(u) || !game.units.includes(u)) continue;
+      if (!u || isRound(u) || !contacts.includes(u)) continue;
       const rated = game.tracks.of(u)?.rated ?? 0;
       const state = at(u);
       const pixelsPerMetre = size(state.position, 1);
@@ -547,7 +580,7 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
   }
 
   const metresPerPixel = 1 / Math.max(1e-9, size(game.flag.position, 1));
-  for (const u of game.units) {
+  for (const u of contacts) {
     const color = u.friendly ? cyan : red;
     const pixels = size(u.position, u.length);
     const shot = isRound(u);
@@ -695,7 +728,7 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
   if (ink.heat) {
     // The plume as an infrared sensor sees it: larger and whiter with thrust.
     ctx.globalCompositeOperation = 'lighter';
-    for (const u of game.units) {
+    for (const u of contacts) {
       const heat = Math.min(1.25, game.tracks.of(u)?.heat ?? 0);
       const state = at(u);
       if (heat < 0.04 || state.lost) continue;
@@ -704,7 +737,7 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
       // The plume leaves the stern. A capital holds its heading, small
       // craft point where they fly.
       const speed = Math.hypot(...state.velocity) || 1;
-      const aft = u.kind === 'Ship' ? [u.friendly ? -0.5 : 0.5, 0, 0] : state.velocity.map((v) => (-0.5 * v) / speed);
+      const aft = u.kind === 'Ship' ? facing(u).map((x) => -0.5 * x) : state.velocity.map((v) => (-0.5 * v) / speed);
       const p = project(state.position.map((n, i) => n + aft[i] * u.length) as Vec3);
       if (!p.visible) continue;
       const r =
@@ -721,11 +754,11 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     ctx.globalCompositeOperation = 'source-over';
   }
   const priority = (u: Unit) => (u === focus ? 0 : u.id === game.lock ? 1 : u.kind === 'Ship' ? 2 : isRound(u) ? 3 : 4);
-  const ordered = [...game.units].sort((a, b) => priority(a) - priority(b));
+  const ordered = [...contacts].sort((a, b) => priority(a) - priority(b));
   const labels: BattleHit[] = [];
   const place = (compact ? insetSlots : battleSlots)(ctx);
   const centers: BattleHit[] = [];
-  const beyond: { unit: Unit; x: number; y: number }[] = [];
+  const beyond: { unit: Unit; x: number; y: number; behind?: boolean }[] = [];
   const top = 6,
     bottom = h - 6;
   const safe = view.safe ?? { left: 0, top: 0, right: w, bottom: h };
@@ -733,8 +766,7 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     const state = at(unit);
     const { x, y, visible, behind } = project(state.position);
     if (!visible || x < 6 || x > w - 6 || y < top - 12 || y > bottom + 14) {
-      // Behind the eye the projection is mirrored through the centre.
-      if (visible || behind) beyond.push({ unit, x: behind ? w - x : x, y: behind ? h - y : y });
+      if (visible || behind) beyond.push({ unit, x, y, behind });
       continue;
     }
     // A visible flagship mesh already shows the heading. Keep the focus
@@ -761,8 +793,8 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
     ctx.lineWidth = 1.5;
     ctx.shadowColor = '#030812';
     ctx.shadowBlur = 4;
-    if (view.symbols || compact || (!unit.rack && pixels < 24)) {
-      if (state.lost && (!game.staged || locked || active)) {
+    if (view.symbols || compact || (!unit.deployment && pixels < 24)) {
+      if (state.lost && (!game.fleet || locked || active)) {
         // Somewhere inside this ring, if its drive has been lit unseen.
         const spread = Math.max(r + 5, Math.min(0.4 * Math.min(w, h), state.spread * size(state.position, 1)));
         ctx.setLineDash([3, 4]);
@@ -823,7 +855,7 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   const plates = squadronPlates(
-    game.units,
+    game.contacts,
     centers.map((box) => game.get(box.id)!),
     focus,
   );
@@ -906,17 +938,22 @@ export function drawContacts(ctx: CanvasRenderingContext2D, { game, focus }: Bat
       halfH = (safe.bottom - safe.top) / 2 - 18;
     const placed: BattleHit[] = [];
     ctx.font = '600 10px ui-monospace, monospace';
-    for (const { unit, x, y } of beyond) {
+    // Ranges are from the ship in the middle of the picture. On the grid, or
+    // with that ship out of the picture herself, they are from the flagship.
+    const from = view.fleet || beyond.some((b) => b.unit === focus) ? game.flag : focus;
+    for (const { unit, x, y, behind } of beyond) {
       const threat = isRound(unit) && !unit.friendly && game.get(unit.target)?.kind === 'Ship';
       if (!(unit.kind === 'Ship' || unit === focus || unit.id === game.lock || threat)) continue;
       const dx = x - cx,
         dy = y - cy;
       const reach = Math.max(Math.abs(dx) / Math.max(1, halfW), Math.abs(dy) / Math.max(1, halfH));
-      if (reach <= 1 || halfW < 40 || halfH < 40) continue;
+      // Right behind the eye there is no way to point.
+      if (reach <= (behind ? 0.01 : 1) || halfW < 40 || halfH < 40) continue;
       const ex = cx + dx / reach,
         ey = cy + dy / reach;
       const color = unit.id === game.lock ? gold : unit.friendly ? cyan : red;
-      const text = unit.name + ' ' + kilometres(Math.hypot(...unit.position.map((n, i) => n - focus.position[i])));
+      const away = Math.hypot(...at(unit).position.map((n, i) => n - at(from).position[i]));
+      const text = unit === from ? unit.name : unit.name + ' ' + km(away);
       const width = Math.ceil(ctx.measureText(text).width) + 10;
       const angle = Math.atan2(dy, dx);
       // Step the name inwards by its own extent, clear of the arrowhead.
