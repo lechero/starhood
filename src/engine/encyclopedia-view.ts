@@ -21,6 +21,9 @@ import { cycle } from './outposts/catalog';
 import type { Entry, Specimen } from './encyclopedia';
 import type { InteriorFrame } from './aurora/interior/view';
 import type { Body } from '../lib/astro/types';
+import { displayDesign, registry, type Class } from '../lib/flight/registry';
+import { shipModel } from '../lib/flight/ship-model';
+import { hullGeometry, hullMaterial } from './hull-material';
 
 export type Inspection = {
   entry: Entry;
@@ -56,10 +59,7 @@ function specimen(model: Specimen) {
               : roundGeometry(model).rotateY(Math.PI / 2);
     root.add(new Mesh(geometry, skin));
   }
-  const bounds = new Box3().setFromObject(root, true);
-  const size = bounds.getSize(new Vector3());
-  root.scale.setScalar(2 / Math.max(size.x, size.y, size.z));
-  root.position.copy(bounds.getCenter(new Vector3())).multiplyScalar(-root.scale.x);
+  centre(root);
   return {
     root,
     dispose() {
@@ -68,10 +68,27 @@ function specimen(model: Specimen) {
     },
   };
 }
+// Every specimen is drawn the same size, about its own middle.
+function centre(root: Group) {
+  const bounds = new Box3().setFromObject(root, true);
+  const size = bounds.getSize(new Vector3());
+  root.scale.setScalar(2 / Math.max(size.x, size.y, size.z));
+  root.position.copy(bounds.getCenter(new Vector3())).multiplyScalar(-root.scale.x);
+}
+// A registry class with its default fit and a full hold, in its operator's
+// paint: the model the registry, the charts and the flight scene draw.
+function vessel(hull: Class) {
+  const spec = registry[hull];
+  const model = shipModel(displayDesign(hull, spec.hold), spec.paint, 'display');
+  const root = new Group();
+  root.add(new Mesh(hullGeometry(model), hullMaterial()));
+  centre(root);
+  return { root, dispose: () => disposeModel(root) };
+}
 
 function objectView(
   canvas: HTMLCanvasElement,
-  source: { body: Body } | { model: Specimen },
+  source: { body: Body } | { model: Specimen } | { vessel: Class },
   read: () => Inspection,
   wake: () => void,
 ) {
@@ -87,7 +104,7 @@ function objectView(
   scene.add(sky.group);
   const world = 'body' in source && source.body.kind !== 'star' ? planet(source.body, wake) : undefined;
   const star = 'body' in source && !world ? makeSun(wake) : undefined;
-  const craft = 'model' in source ? specimen(source.model) : undefined;
+  const craft = 'model' in source ? specimen(source.model) : 'vessel' in source ? vessel(source.vessel) : undefined;
   if (craft) scene.add(craft.root);
   if (world) scene.add(world.pole);
   if (star) scene.add(star.sun);

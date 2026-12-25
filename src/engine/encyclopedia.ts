@@ -9,11 +9,13 @@ import { designs, designFor, facilitiesFor, facilityKey } from './facilities';
 import type { Port } from './ship-ports';
 import { workboats } from './mining-shift';
 import { sites, type Site } from './outposts/catalog';
+import { classes, isWarship, registry, type Class } from '../lib/flight/registry';
 
 export const categories = ['Ships', 'Small craft', 'Ordnance', 'Stations', 'Outposts', 'Worlds'] as const;
 export type Category = (typeof categories)[number];
 export type Specimen = 'aurora' | 'petrel' | keyof typeof workboats | Round;
-type Source = { capital: Capital } | { port: Port } | { site: Site } | { body: Body } | { model: Specimen };
+type Source =
+  { capital: Capital } | { port: Port } | { site: Site } | { body: Body } | { model: Specimen } | { vessel: Class };
 export type Entry = {
   id: string;
   name: string;
@@ -28,6 +30,8 @@ export type Entry = {
   source: Source;
 };
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
+// A class shares its name with other entries, so its link says what it is.
+export const classEntry = (hull: Class) => 'class-' + hull.toLowerCase().replace(/ /g, '-');
 const metres = (m: number) => m.toLocaleString('en-US') + ' m';
 const worldName = (id: string) => livingSol.bodies.find((b) => b.id === id)?.name ?? id;
 
@@ -65,6 +69,22 @@ export const encyclopedia: Entry[] = [
     aliases: c.hull === 'vigil' ? 'Talon' : c.hull === 'wayfarer' ? 'Rook' : undefined,
     source: { capital: c },
   })),
+  // The eleven classes that work Sol's lanes: the hulls of the ship registry,
+  // the charts and the fleet. Each is shown with its default fit and a full hold.
+  ...classes.map((hull): Entry => {
+    const spec = registry[hull];
+    return {
+      id: classEntry(hull),
+      name: hull,
+      category: 'Ships',
+      type: spec.role + ' · ' + spec.code,
+      origin: spec.operator,
+      description: spec.description,
+      color: spec.paint,
+      source: { vessel: hull },
+      aliases: ['class', spec.fitting, spec.assignment, isWarship(hull) ? 'warship' : 'civil'].join(' '),
+    };
+  }),
   {
     id: 'petrel',
     name: 'Petrel',

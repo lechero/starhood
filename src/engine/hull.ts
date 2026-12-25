@@ -1,4 +1,4 @@
-import { ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial } from 'three';
+import { ConeGeometry, Group, Mesh, MeshBasicMaterial } from 'three';
 import { hullGeometry, hullMaterial } from './hull-material';
 import { shipModel, hullKey, type Detail } from '../lib/flight/ship-model';
 import type { VisibleDesign as Design } from '../lib/flight/ship-model';
@@ -6,8 +6,7 @@ import type { VisibleDesign as Design } from '../lib/flight/ship-model';
 export function makeHull(design: Design, accent?: string, detail: Detail = 'flight') {
   const model = shipModel(design, accent, detail);
   const ship = new Group();
-  const skin = detail === 'display' ? hullMaterial() : new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
-  ship.add(new Mesh(hullGeometry(model), skin));
+  ship.add(new Mesh(hullGeometry(model), hullMaterial()));
   return { ship, engines: model.engines };
 }
 

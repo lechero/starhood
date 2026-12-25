@@ -1,7 +1,7 @@
 import type { Class } from './registry';
 
-// Keel stations from stern to bow. The shipyard and chase camera share
-// these half-beams so the silhouette identifies the ship in both views.
+// The plan of each class for the chart's flat markers: the half beam at a
+// few stations from stern to bow, kept simple so it reads at marker size.
 export const lines: Record<Class, [number, number][]> = {
   Hauler: [
     [10, 24],
