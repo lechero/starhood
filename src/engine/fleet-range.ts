@@ -1,17 +1,27 @@
 import { Group, type Material, type Texture } from 'three';
 import { rangeEffects } from './aurora/range-effects';
-import { arsenal, portTiming, portsFor, salvoDuration, type ArmedHull } from './fleet-arsenal';
+import { arsenal, portTiming, portsFor, salvoDuration, type ArmedHull, type Profile } from './fleet-arsenal';
 
 // Instantiate only when the inspector enters the range. A frigate, a
 // fighter and a platform arm all use +X forward in their own frame.
-export function fleetRange(hull: ArmedHull, scale: number, dot: Texture, material: Material) {
+export const fleetRange = (hull: ArmedHull, scale: number, dot: Texture, material: Material) =>
+  firingRange(arsenal[hull], portsFor(hull), scale, dot, material, hull === 'ton-emora' ? 17 : undefined);
+
+// The same range for any guns: a profile, and the ports that fire in order.
+export function firingRange(
+  profile: Profile,
+  ports: ReturnType<typeof portsFor>,
+  scale: number,
+  dot: Texture,
+  material: Material,
+  drone?: number,
+) {
   const kit = rangeEffects(dot, material);
   const root = new Group();
   root.name = 'Weapons range';
-  const profile = arsenal[hull];
   const { range, size, bolt, color } = profile;
   const tracks: { angle: number; x: number; y: number; z: number; order: number }[] = [];
-  const guns = portsFor(hull).map(({ muzzle, angle, order }, index) => {
+  const guns = ports.map(({ muzzle, angle, order }, index) => {
     const [x, y, z] = muzzle.map((v) => v * scale);
     const arm = new Group(),
       gun = new Group();
@@ -34,7 +44,7 @@ export function fleetRange(hull: ArmedHull, scale: number, dot: Texture, materia
     const arm = new Group();
     arm.rotation.z = angle;
     root.add(arm);
-    const target = kit.target(arm, hull === 'ton-emora' ? 17 : 13.6 * size);
+    const target = kit.target(arm, drone ?? 13.6 * size);
     target.root.rotation.z = -Math.PI / 2;
     return (time: number) => {
       const { travel, age, fired, count } = portTiming(profile, order, time);

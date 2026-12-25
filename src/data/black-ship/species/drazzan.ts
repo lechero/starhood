@@ -36,5 +36,5 @@ export const drazzan: PeopleText = {
   ],
   links: [{ to: techPage('jumps'), as: 'see also' }],
   // The captions spell by ear.
-  aliases: 'plant people raiders petals vines',
+  aliases: 'plant people raiding petals vines',
 };

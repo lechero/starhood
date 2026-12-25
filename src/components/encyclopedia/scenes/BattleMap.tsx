@@ -2,8 +2,8 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import { battles, type Shot, type Step, type Unit } from '~/data/black-ship/battles';
 import { blackShipSize } from '~/engine/black-ship-fleet';
 import { hulls } from '~/engine/black-ship/hulls';
-import { shapeOf } from '../outline';
-import { ShipRows, type Row } from '../ShipRows';
+import { shapeOf } from './from-above';
+import { ShipRows, type Row } from './ShipRows';
 
 const tones = { loyal: '#83e5ff', foe: '#ff9179', neutral: '#ffd799' } as const;
 const spec = (unit: Unit) => (unit.hull ? hulls[unit.hull]?.spec : undefined);
@@ -22,10 +22,10 @@ function Marker(props: { unit: Unit; index: number; step: Step }) {
     <Show when={at()}>
       {(p) => (
         <g
-          class={['ec-marker', { 'ec-lost': lost() }]}
+          class={['en-marker', { 'en-lost': lost() }]}
           style={{ transform: `translate(${p()[0]}px,${p()[1]}px)`, color: tones[props.unit.side] }}
         >
-          <g class="ec-turn" style={{ transform: `rotate(${p()[2] ?? 0}deg)` }}>
+          <g class="en-turn" style={{ transform: `rotate(${p()[2] ?? 0}deg)` }}>
             <Show when={shape()} fallback={<path d="M-13 0 0-9 13 0 0 9Z" />}>
               {(s) => (
                 <path
@@ -37,15 +37,15 @@ function Marker(props: { unit: Unit; index: number; step: Step }) {
             </Show>
           </g>
           <Show when={lost()}>
-            <path class="ec-cross" d="M-12-12 12 12M12-12-12 12" />
+            <path class="en-cross" d="M-12-12 12 12M12-12-12 12" />
           </Show>
           <g transform="translate(0 -30)">
-            <circle class="ec-badge" r="13" />
-            <text class="ec-number" text-anchor="middle" y="5">
+            <circle class="en-badge" r="13" />
+            <text class="en-number" text-anchor="middle" y="5">
               {props.index + 1}
             </text>
           </g>
-          <text class="ec-name" text-anchor="middle" y="38">
+          <text class="en-name" text-anchor="middle" y="38">
             {props.unit.label}
           </text>
         </g>
@@ -62,7 +62,7 @@ function Fire(props: { shot: Shot; step: Step }) {
   return (
     <Show when={line()}>
       {(l) => (
-        <g class="ec-fire" data-by={props.shot[2]}>
+        <g class="en-fire" data-by={props.shot[2]}>
           <path d={`M${l().from[0]} ${l().from[1]}L${l().to[0]} ${l().to[1]}`} />
           <circle cx={l().to[0]} cy={l().to[1]} r={props.shot[2] === 'mine' ? 44 : 9} />
         </g>
@@ -89,12 +89,12 @@ export function BattleMap(props: { id: string; forces: boolean; open: (id: strin
       .sort((a, b) => a.metres - b.metres),
   );
   return (
-    <div class="ec-battle">
+    <div class="en-battle">
       <svg viewBox="-20 -20 1040 600" role="img" aria-label={`Map of step ${index() + 1}. ${step().text}`}>
         <For each={step().shots ?? []}>{(shot) => <Fire shot={shot} step={step()} />}</For>
         <For each={battle().units}>{(unit, i) => <Marker unit={unit} index={i()} step={step()} />}</For>
       </svg>
-      <ol class="ec-key" aria-label="On the map">
+      <ol class="en-key" aria-label="On the map">
         <For each={battle().units}>
           {(unit, i) => (
             <li style={{ color: tones[unit.side] }} hidden={!spot(step(), unit.id)}>
@@ -103,7 +103,7 @@ export function BattleMap(props: { id: string; forces: boolean; open: (id: strin
           )}
         </For>
       </ol>
-      <div class="ec-steps">
+      <div class="en-steps">
         <button disabled={index() === 0} onClick={() => go(index() - 1)}>
           Back
         </button>
@@ -114,10 +114,10 @@ export function BattleMap(props: { id: string; forces: boolean; open: (id: strin
           Next
         </button>
       </div>
-      <p class="ec-told" role="status">
+      <p class="en-told" role="status">
         {step().text}
       </p>
-      <p class="ec-note">Order and direction, not distance. {battle().note}</p>
+      <p class="en-note">Order and direction, not distance. {battle().note}</p>
       <Show when={props.forces}>
         <h2>The ships on one scale</h2>
         <ShipRows rows={forces()} scaled open={props.open} />

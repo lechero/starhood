@@ -105,6 +105,8 @@ export function SpaceOperations(props: {
   tab: SpaceTab;
   status: ReturnType<ShipSession['snapshot']>;
   watch: Watch;
+  // Raiders are on the board against her where she is.
+  raided?: boolean;
   switchTo: (tab: SpaceTab) => void;
   pick: (id: string) => void;
   close: () => void;
@@ -178,7 +180,12 @@ export function SpaceOperations(props: {
         .bays.filter((job) => !!job)
         .sort((a, b) => a.left - b.left)[0],
   );
-  const localRisk = () => (props.watch.standing ? standings[props.watch.standing].name : zones[props.watch.zone].watch);
+  const localRisk = () =>
+    props.raided
+      ? 'Under attack'
+      : props.watch.standing
+        ? standings[props.watch.standing].name
+        : zones[props.watch.zone].watch;
   const heading = () =>
     props.tab === 'threats'
       ? 'Threat map'

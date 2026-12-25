@@ -38,6 +38,8 @@ import { INCIDENT_WORD, dateOf, incidentLine } from './news';
 import { type PortSecurity, type SecurityLevel, HIGH_DAYS, MEDIUM_DAYS } from '~/lib/world/security';
 import { marketsFor, terminalIndex, type TradeSave } from '~/lib/world/trading';
 import { price } from '~/lib/economy/traffic';
+import { EntryLink } from '~/components/ui/EntryLink';
+import { forcePages, portPage, powerPage } from '~/engine/encyclopedia-links';
 import { type SaveState, type SessionInfo, signInHref } from './career-sync';
 
 const LEVEL: Record<SecurityLevel, { label: string; bars: number }> = {
@@ -187,15 +189,32 @@ export function PortCard(props: {
           </p>
         )}
       </Show>
-      <p class="lv-role">{port().role}</p>
+      <p class="lv-role">
+        {port().role}{' '}
+        <EntryLink id={portPage(props.port)} about={port().name} class="lv-link">
+          Read about the port
+        </EntryLink>
+      </p>
       <dl class="lv-facts">
         <dt>Run by</dt>
-        <dd>{ownerName(port().owner)}</dd>
+        <dd>
+          <Show when={port().owner} fallback="Nobody">
+            {(owner) => (
+              <EntryLink id={powerPage(owner())} about={FACTIONS[owner()].name}>
+                {FACTIONS[owner()].name}
+              </EntryLink>
+            )}
+          </Show>
+        </dd>
         <Show when={port().licensedBy}>
           {(by) => (
             <>
               <dt>Licensed by</dt>
-              <dd>{FACTIONS[by()].name}</dd>
+              <dd>
+                <EntryLink id={powerPage(by())} about={FACTIONS[by()].name}>
+                  {FACTIONS[by()].name}
+                </EntryLink>
+              </dd>
             </>
           )}
         </Show>
@@ -620,7 +639,16 @@ export function PowersCard(props: {
                 <button type="button" class="lv-news-date tabular lv-link" onClick={() => props.onFocusPort(x.port)}>
                   {dateOf(x.jd)}
                 </button>
-                <span>{incidentLine(x)}</span>
+                <span>
+                  {incidentLine(x)}{' '}
+                  <Show when={x.squadron}>
+                    {(s) => (
+                      <EntryLink id={forcePages[s().force] ?? powerPage(s().faction)} about={'the ' + s().force} class="lv-link">
+                        {s().force}
+                      </EntryLink>
+                    )}
+                  </Show>
+                </span>
               </li>
             )}
           </For>
@@ -632,7 +660,11 @@ export function PowersCard(props: {
         <For each={FACTION_IDS.filter((id) => id !== 'independents')}>
           {(id) => (
             <li>
-              <span title={FACTIONS[id].wants}>{FACTIONS[id].name}</span>
+              <span title={FACTIONS[id].wants}>
+                <EntryLink id={powerPage(id)} about={FACTIONS[id].name}>
+                  {FACTIONS[id].name}
+                </EntryLink>
+              </span>
               <span>{standingTier(props.standing[id])}</span>
             </li>
           )}

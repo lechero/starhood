@@ -1,17 +1,20 @@
-import { interceptPoint, priorities, stationOrders, threatClass, type Guard, type Station } from './fighter-command';
+import { crossing, priorities, pursue, spareOf, stationDistance, stationOrders, type Guard, type Station } from './fighter-command';
 import { railState, releaseTime } from './aurora/catapult';
 import type { Vec3 } from '../lib/astro/kepler';
 import { subtract } from '../lib/flight/propagator';
 import { craftDrive, gravity } from './aurora/flight-physics';
+import { closeWork, nextEdge, standOff, thrustAt, type Course } from './battle-course';
 import { formationGoals, type GridFormation } from './grid-formation';
-import type { BattleField } from './battle-field';
+import type { OrbitField } from './orbit-field';
+import { exitCost } from './raid-command';
+import { FIGHTER_RANGE, flagshipDrive, SORTIE_RANGE } from '../lib/flight/ranges';
 import type { Unit, VesselBattle } from './vessel-battle';
 
 export const combatant = (u: Unit) => u.kind === 'Ship' || u.kind === 'Fighter' || u.kind === 'Shuttle';
 export const canCommand = (u: Unit) => u.friendly && u.hp > 0 && combatant(u);
 export const fleetProfiles = {
   shuttle: { g: craftDrive.petrels.g, speed: 120, standOff: 0 },
-  flagship: { g: 0.48, speed: 210, standOff: 6500 },
+  flagship: { g: flagshipDrive.g, speed: 210, standOff: 6500 },
   frigate: { g: 0.95, speed: 260, standOff: 4400 },
   fighter: { g: craftDrive.eagles.g, speed: 380, standOff: 850 },
 };
@@ -29,28 +32,66 @@ export interface CommandInput {
   armed?: 'Move' | 'Attack';
   select: (ids: number[], additive?: boolean) => void;
   issue: (order: Instruction) => void;
+  /** Courses that have been priced and not given yet, by the ship. */
+  draft?: { id: number; course: Course }[];
+  /** Say what an order costs before it is given, and how to give it. */
+  ask?: (order: Instruction, how: 'Click' | 'Tap again') => void;
 }
+/** Whether a click came from a finger, which cannot rest on a button to read
+ * its price first. Older browsers send plain clicks without saying. */
+export const byTouch = (event: MouseEvent) =>
+  'pointerType' in event && event.pointerType
+    ? event.pointerType === 'touch'
+    : typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
 export type Formation = 'Screen' | 'Line';
+/** Quick, whatever it costs, or gently on the Δv. */
+export type Pace = 'Easy' | 'Hard';
 export type Instruction =
   | Guard
-  | { kind: 'Move'; point: Vec3; layout?: GridFormation }
+  // A place over a world. With `beside` it is one that coasts with the
+  // flagship, as the Local grid counts it. A layout spaces the ships itself.
+  | { kind: 'Move'; point: Vec3; beside?: boolean; layout?: GridFormation }
   | { kind: 'Attack'; target: number }
-  | { kind: 'Coast' | 'Auto' };
+  | { kind: 'Coast' | 'Auto' | 'Hold' | 'Break off' | 'Form up' };
 type Plan = { lane?: number; start: number; duration: number; origin: Vec3; first: Vec3; mid: Vec3; dv: number };
-type Task =
+// A place in free fall that close work is flown against. It coasts with the
+// ships, so a formation keeps its shape on any orbit.
+type Frame = { position: Vec3; velocity: Vec3 };
+export type Task =
   | Station
-  | { kind: 'Move'; goal: Vec3; plan: Plan }
-  | { kind: 'Attack'; target: number; offset: Vec3 }
-  | { kind: 'Coast' };
+  | { kind: 'Move'; goal: Vec3; plan?: Plan; frame: Frame }
+  | { kind: 'Attack'; target: number; offset: Vec3; planned: number }
+  | { kind: 'Coast' | 'Hold' | 'Break off' | 'Form up' };
+/** What an order costs one ship, before it is given. */
+export interface OrderQuote {
+  id: number;
+  name: string;
+  /** Why she cannot do it. */
+  reason?: string;
+  seconds?: number;
+  /** m/s spent, left in the tank, needed to leave this world, and left against the goal. */
+  dv?: number;
+  left?: number;
+  exit?: number;
+  closing?: number;
+  course?: Course;
+}
+interface Drawn extends OrderQuote {
+  unit: Unit;
+  task?: Task;
+}
 
-const zero: Vec3 = [0, 0, 0];
+const rangeOf = (a: { position: Vec3 }, b: { position: Vec3 }) => Math.hypot(...subtract(a.position, b.position));
 const scale = (v: Vec3, n: number): Vec3 => [v[0] * n, v[1] * n, v[2] * n];
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
 // Two constant-acceleration legs with equal duration. Solve the midpoint
 // velocity from displacement and the current drift. The final velocity is
 // zero in the encounter frame. Both burns must fit the actual drive.
-export function planMove(u: Unit, goal: Vec3, now: number, earliest = 0): Plan {
+export function planMove(ship: Unit, goal: Vec3, now: number, earliest = 0, frame?: Frame): Plan {
+  const u = frame
+    ? { ...ship, position: subtract(ship.position, frame.position), velocity: subtract(ship.velocity, frame.velocity) }
+    : ship;
   const wait = u.age + 1e-8 < u.ignition ? u.ignition - u.age : 0;
   let first: Vec3 = [...u.velocity];
   let origin = add(u.position, scale(first, wait));
@@ -146,24 +187,37 @@ function offsets(members: Unit[], point: Vec3, formation: Formation, target?: Un
 
 // Brake into a station or match a moving target's velocity at standoff.
 // All velocity requests still go through the shared finite-impulse integrator.
-function approach(unit: Unit, goal: Vec3, drift: Vec3): Vec3 {
+function approach(unit: Unit, goal: Vec3, drift: Vec3, step = 0): Vec3 {
   const dp = subtract(goal, unit.position);
   const distance = Math.hypot(...dp);
   const { speed, g } = profile(unit);
-  const closing = Math.min(speed, Math.sqrt(1.5 * g * gravity * distance), distance * 0.8);
+  const closing = Math.min(speed, Math.sqrt(1.5 * g * gravity * distance), distance * Math.min(0.8, 0.5 / Math.max(step, 1e-9)));
   return distance < 0.05 ? drift : add(drift, scale(dp, closing / distance));
 }
 
 export const escortOffset: Vec3 = [2050, 1920, 430];
+/** Where each ship of a formation keeps from the flagship, in metres: Vigil
+ * first, then the task force. */
+export const posts: Vec3[] = [escortOffset, [-8900, -2700, 320], [-9700, 1950, -360]];
+// Farther than this from her station an escort corrects it, in metres.
+const slack = 600;
+// Seconds between two looks at a course that chases somebody.
+const replan = 900;
+// A squadron that would be under way longer than this is being wasted.
+const longestLocal = 2400;
+/** Δv the gentle pace will spend on one order, in m/s. */
+const gentle = 8000;
 
 export class FleetOrders {
   readonly selected = new Set<number>();
   readonly tasks = new Map<number, Task>();
   warning = '';
   formation: Formation = 'Screen';
+  pace: Pace = 'Easy';
+  private formed = -1e9;
   constructor(
     private game: VesselBattle,
-    private field: BattleField,
+    private field: OrbitField,
   ) {
     this.selected.add(game.flag.id);
   }
@@ -185,129 +239,424 @@ export class FleetOrders {
     }
   }
 
-  previewMove(point: Vec3, layout?: GridFormation, members = this.members) {
-    if (!members.length) return { goals: [], plans: [], error: 'Select allied units' };
-    const game = this.game;
-    const goals = layout
-      ? formationGoals(
-          members.map((u) => u.position),
-          point,
-          layout,
-        )
-      : offsets(members, point, this.formation).map((slot) => add(point, slot));
-    if (typeof goals === 'string') return { goals: [], plans: [], error: goals };
-    if (layout && members.length > 1 && layout.spacing < Math.max(...members.map((u) => u.length)))
-      return { goals: [], plans: [], error: 'Increase spacing to clear the largest hull' };
-    const plans = goals.map((goal, i) => planMove(members[i], goal, game.time));
-    if ((layout || this.formation === 'Line') && plans.length > 1) {
-      const arrival = Math.max(...plans.map((p) => p.start + p.duration));
-      members.forEach((unit, i) => {
-        plans[i] = planMove(unit, goals[i], game.time, arrival);
-      });
-    }
-    // Never start only half a formation or commit its braking reserve twice.
-    // The commander can split the group or pick a closer rally point.
-    const short = plans.findIndex((plan, i) => plan.dv > members[i].deltaV);
-    const error =
-      short < 0 ? undefined : members[short].name + ' needs ' + Math.ceil(plans[short].dv) + ' m/s Δv. Move cancelled.';
-    return { goals, plans, error };
+  /** Whether a fighter's mission leaves her free to shoot at rounds. */
+  screens(unit: Unit) {
+    const task = this.tasks.get(unit.id);
+    return !task || !('priority' in task) || task.priority === 'Any' || task.priority === 'Ordnance';
   }
 
+  // The places close work is flown against fall with the ships.
+  get frames(): Frame[] {
+    return [...this.tasks.values()].flatMap((task) => (task.kind === 'Move' ? [task.frame] : []));
+  }
+
+  /** A move on the Local grid as it would be flown: each ship's place, the
+   * way there, and what the dearest of them pays. The order that follows is
+   * drawn up by the same rules. */
+  previewMove(point: Vec3, layout?: GridFormation) {
+    const drawn = this.draw({ kind: 'Move', point, layout, beside: true });
+    const none = { goals: [], paths: [], seconds: 0, dv: 0 } as {
+      goals: Vec3[];
+      paths: Vec3[][];
+      seconds: number;
+      dv: number;
+      error?: string;
+    };
+    if (typeof drawn === 'string') return { ...none, error: drawn };
+    const bad = drawn.find((d) => d.reason);
+    if (bad) return { ...none, error: this.excuse(bad) };
+    const moves = drawn.map(({ unit, course, task }) => ({ unit, course, task: task as Extract<Task, { kind: 'Move' }> }));
+    return {
+      goals: moves.map(({ task }) => add(task.goal, task.frame.position)),
+      paths: moves.map(({ unit, course, task }) => this.way(unit, course, task)),
+      seconds: Math.max(...drawn.map((d) => d.seconds ?? 0)),
+      dv: Math.max(...drawn.map((d) => d.dv ?? 0)),
+      error: undefined,
+    };
+  }
+  // The way there against the frame the grid coasts in.
+  private way(unit: Unit, course: Course | undefined, { plan, frame }: Extract<Task, { kind: 'Move' }>): Vec3[] {
+    const { game } = this;
+    const steps = 24;
+    if (plan)
+      return Array.from({ length: steps + 1 }, (_, i) =>
+        add(frame.position, plannedPosition(plan, plan.start + (plan.duration * i) / steps)),
+      );
+    const span = course!.arrive - game.time;
+    const track = (mover: Parameters<typeof game.nav.ahead>[0]) =>
+      Array.from({ length: steps + 1 }, (_, i) => game.nav.ahead(mover, (span * i) / steps).position);
+    const still = track(frame);
+    return track({ position: unit.position, velocity: unit.velocity, course }).map((p, i) =>
+      add(frame.position, game.space.thrustIn(subtract(p, still[i]))),
+    );
+  }
+
+  /** What an order would take, ship by ship. Nothing is changed by asking. */
+  private draw(order: Instruction, members = this.members): Drawn[] | string {
+    const { game } = this;
+    if (game.result) return 'The fight is over';
+    if (order.kind === 'Attack' && !game.fighting) return 'No hostiles in range';
+    if (!members.length) return 'Select allied units';
+    if (members.some((u) => game.deck?.returning(u))) return 'Deselect returning craft before giving orders';
+    if (order.kind === 'Attack' && members.some((u) => u.kind === 'Shuttle'))
+      return 'Petrels are unarmed. Select ships or fighters to attack.';
+    const target = 'target' in order ? game.get(order.target) : undefined;
+    if (order.kind === 'Attack') {
+      if (!target?.hp || target.friendly || !game.tracks.known(target)) return 'Choose a hostile contact';
+      if (!combatant(target) && members.some((u) => u.kind !== 'Fighter')) return 'Select only fighters to intercept a round';
+      if (target.kind === 'Slug') return 'Nothing stops a slug';
+    }
+    if (order.kind === 'Patrol' || order.kind === 'Defend') {
+      if (!game.fighting || members.some((u) => u.kind !== 'Fighter')) return 'Select fighters in battle';
+      if (!target || !canCommand(target) || members.includes(target)) return 'Choose another allied unit';
+      if (!priorities.includes(order.priority)) return 'Choose a threat class';
+    }
+    const fix = target && game.tracks.estimate(target);
+    const point = order.kind === 'Move' ? order.point : fix?.position;
+    if (point && !point.every(Number.isFinite)) return 'Choose a point on the map';
+    let slots = point ? offsets(members, point, this.formation, order.kind === 'Attack' ? target : undefined) : [];
+    if (order.kind === 'Move' && order.layout) {
+      const goals = formationGoals(members.map((u) => u.position), order.point, order.layout);
+      if (typeof goals === 'string') return goals;
+      if (members.length > 1 && order.layout.spacing < Math.max(...members.map((u) => u.length)))
+        return 'Increase spacing to clear the largest hull';
+      slots = goals.map((goal) => subtract(goal, order.point));
+    }
+    const frame: Frame = { position: [...game.flag.position], velocity: [...game.flag.velocity] };
+    const drawn = members.map((unit, i): Drawn => {
+      const base = { unit, id: unit.id, name: unit.name };
+      if (order.kind === 'Move') return this.drawMove({ ...base }, add(order.point, slots[i]), frame, order.beside);
+      if (target && fix) {
+        if (order.kind === 'Attack') return this.drawAttack({ ...base }, target, fix, slots[i], i);
+        if (order.kind === 'Patrol' || order.kind === 'Defend') {
+          const off = rangeOf(unit, target) - stationDistance[order.kind];
+          if (off > fleetProfiles.fighter.speed * longestLocal)
+            return { ...base, reason: target.name + ' is too far for a fighter' };
+          return { ...base, task: { ...order, phase: (2 * Math.PI * i) / members.length } };
+        }
+      }
+      if (order.kind === 'Hold') {
+        const course = unit.kind === 'Ship' ? game.nav.hold(unit, game.thrustOf(unit)) : undefined;
+        return this.priced(base, course, { kind: 'Hold' });
+      }
+      if (order.kind === 'Break off') {
+        const threats = game.picture(unit).filter((c) => c.unit.kind === 'Ship');
+        if (!threats.length) return { ...base, reason: 'Nobody to break off from' };
+        if (unit.kind !== 'Ship') return { ...base, reason: 'Recall her instead' };
+        const spend = Math.min(this.budget(unit), gentle);
+        return this.priced(base, game.nav.flee(unit, threats, game.thrustOf(unit), spend), { kind: 'Break off' });
+      }
+      if (order.kind === 'Form up') {
+        if (unit === game.flag) return { ...base, reason: 'The others form on her' };
+        return this.drawForm(base);
+      }
+      return { ...base, task: order.kind === 'Coast' ? { kind: 'Coast' } : undefined };
+    });
+    this.together(drawn, order, target);
+    return drawn;
+  }
+  // The gentle pace keeps to a set Δv, and both keep back what it takes to
+  // leave this world.
+  private budget(unit: Unit) {
+    const free = Math.max(0, unit.deltaV - exitCost(this.game, unit));
+    return this.pace === 'Easy' ? Math.min(gentle, free) : 0.8 * free;
+  }
+  private priced(base: Drawn, course: Course | string | undefined, task: Task): Drawn {
+    if (typeof course === 'string') return { ...base, reason: course };
+    const { unit } = base;
+    return {
+      ...base,
+      task,
+      course,
+      seconds: course ? course.arrive - this.game.time : 0,
+      dv: course?.deltaV ?? 0,
+      left: unit.deltaV - (course?.deltaV ?? 0),
+      exit: unit.kind === 'Ship' ? exitCost(this.game, unit) : 0,
+      closing: course?.closing,
+    };
+  }
+  // A gentle course can be out of reach where a harder one is not. Then she
+  // takes the cheapest there is.
+  private most(unit: Unit) {
+    return unit.kind === 'Ship' ? 0.95 * unit.deltaV : this.budget(unit);
+  }
+  // A course for a ship with a long way to go: to a place over a world, or
+  // to one that coasts with the frame the order was drawn up in.
+  private far(unit: Unit, goal: Vec3, frame: Frame, beside?: boolean, arrive?: number) {
+    const { nav } = this.game;
+    const g = this.game.thrustOf(unit);
+    const budget = arrive ? unit.deltaV : this.budget(unit);
+    const most = arrive ? undefined : this.most(unit);
+    return beside
+      ? nav.meet(unit, frame, subtract(goal, frame.position), g, 'Move', { arrive, budget, most, still: true })
+      : nav.move(unit, goal, g, arrive, budget, most);
+  }
+  private drawMove(base: Drawn, goal: Vec3, frame: Frame, beside?: boolean): Drawn {
+    const { game } = this;
+    const { unit } = base;
+    const range = Math.hypot(...subtract(goal, unit.position));
+    if (unit.kind === 'Ship' && range > closeWork) {
+      const course = this.far(unit, goal, frame, beside);
+      return this.priced(base, course, { kind: 'Move', goal: subtract(goal, frame.position), frame: { ...frame } });
+    }
+    const local = subtract(goal, frame.position);
+    const plan = planMove(unit, local, game.time, 0, frame);
+    if (plan.duration > longestLocal) return { ...base, reason: 'Too far for a fighter' };
+    if (plan.dv > unit.deltaV)
+      return { ...base, reason: unit.name + ' needs ' + Math.ceil(plan.dv) + ' m/s Δv. Move cancelled.' };
+    return {
+      ...base,
+      task: { kind: 'Move', goal: local, plan, frame: { ...frame } },
+      seconds: plan.start + plan.duration - game.time,
+      dv: plan.dv,
+      left: unit.deltaV - plan.dv,
+    };
+  }
+  private drawAttack(
+    base: Drawn,
+    target: Unit,
+    fix: { position: Vec3; velocity: Vec3; spread: number },
+    slot: Vec3,
+    index: number,
+  ): Drawn {
+    const { game } = this;
+    const { unit } = base;
+    const offset = subtract(unit.position, fix.position);
+    const range = Math.max(1, Math.hypot(...offset));
+    const task: Task = { kind: 'Attack', target: target.id, offset: slot, planned: game.time };
+    if (!combatant(target)) {
+      // A round is far too fast to follow. She has to be where it goes by.
+      const { seconds, miss } = crossing(unit, fix);
+      const out = Math.hypot(...miss) - (Math.max(0, spareOf(unit)) / 3) * seconds;
+      return out > 1000 * FIGHTER_RANGE ? { ...base, reason: target.name + ' will not pass within a fighter’s reach' } : { ...base, task };
+    }
+    if (unit.kind !== 'Ship')
+      return range > 1000 * SORTIE_RANGE ? { ...base, reason: target.name + ' is beyond a fighter’s reach' } : { ...base, task };
+    // A ship does not run after a fighter. She shoots when it comes near.
+    if (target.kind !== 'Ship') return this.priced(base, undefined, task);
+    if (fix.spread > 0.2 * range) return { ...base, reason: 'Only a bearing on ' + target.name };
+    const side = Math.sign(slot[1] || 1) * Math.ceil(index / 2) * 150_000;
+    const reach = standOff + target.length;
+    const stand = add(game.nav.beside(fix, unit.position, reach), [0, side, 0]);
+    // Close by and in step already: she only has to shoot.
+    if (range < 2 * reach && Math.hypot(...subtract(fix.velocity, unit.velocity)) < 800)
+      return this.priced(base, undefined, { ...task, offset: stand });
+    const course = game.nav.meet(unit, fix, stand, game.thrustOf(unit), 'Attack', {
+      budget: this.budget(unit),
+      most: this.most(unit),
+      target: target.id,
+    });
+    return this.priced(base, course, { ...task, offset: stand });
+  }
+  private drawForm(base: Drawn): Drawn {
+    const { game } = this;
+    const { unit } = base;
+    const { flag } = game;
+    const range = Math.hypot(...subtract(flag.position, unit.position));
+    if (range < closeWork && !flag.course) return this.priced(base, undefined, { kind: 'Form up' });
+    const arrive = flag.course && flag.course.arrive > game.time + 60 ? flag.course.arrive : undefined;
+    const course = game.nav.meet(unit, flag, posts[unit.post ?? 0], game.thrustOf(unit), 'Form up', {
+      arrive,
+      budget: arrive ? 0.9 * unit.deltaV : Math.min(gentle, 0.5 * unit.deltaV),
+      most: 0.9 * unit.deltaV,
+    });
+    return this.priced(base, course, { kind: 'Form up' });
+  }
+  // Ships that go together arrive together, at the time of the slowest.
+  private together(drawn: Drawn[], order: Instruction, target?: Unit) {
+    const { game } = this;
+    const able = drawn.filter((d) => !d.reason && d.task);
+    const far = able.filter((d) => d.course);
+    if (far.length > 1 && (order.kind === 'Move' || order.kind === 'Attack')) {
+      const arrive = Math.max(...far.map((d) => d.course!.arrive));
+      for (const d of far) {
+        if (d.course!.arrive >= arrive - 1 || !d.task) continue;
+        const course =
+          d.task.kind === 'Move'
+            ? this.far(
+                d.unit,
+                add(d.task.goal, d.task.frame.position),
+                d.task.frame,
+                order.kind === 'Move' && order.beside,
+                arrive,
+              )
+            : d.task.kind === 'Attack' && target
+              ? game.nav.meet(d.unit, game.tracks.estimate(target), d.task.offset, game.thrustOf(d.unit), 'Attack', {
+                  arrive,
+                  budget: d.unit.deltaV,
+                  target: target.id,
+                })
+              : undefined;
+        if (course && typeof course !== 'string') Object.assign(d, this.priced(d, course, d.task));
+      }
+    }
+    const local = able.filter((d) => d.task!.kind === 'Move' && (d.task as { plan?: Plan }).plan);
+    if ((this.formation === 'Line' || (order.kind === 'Move' && order.layout)) && local.length > 1) {
+      const plans = local.map((d) => d.task as Extract<Task, { kind: 'Move' }>);
+      const arrival = Math.max(...plans.map(({ plan }) => plan!.start + plan!.duration));
+      local.forEach((d, i) => {
+        const { goal, frame } = plans[i];
+        plans[i].plan = planMove(d.unit, goal, game.time, arrival, frame);
+        d.dv = plans[i].plan!.dv;
+        d.seconds = arrival - game.time;
+      });
+    }
+  }
+
+  /** The price of an order, for the captain to look at before giving it, to
+   * the ships that are selected or to others. */
+  quote(order: Instruction, ids?: number[]): { rows: OrderQuote[]; blocked: string } {
+    const drawn = this.draw(order, ids ? this.game.units.filter((u) => ids.includes(u.id) && canCommand(u)) : undefined);
+    if (typeof drawn === 'string') return { rows: [], blocked: drawn };
+    const rows = drawn.map(({ unit: _unit, task: _task, ...row }) => row);
+    const bad = rows.find((r) => r.reason);
+    return { rows, blocked: bad ? this.excuse(bad) : '' };
+  }
+  private excuse = ({ name, reason }: OrderQuote) => (reason!.startsWith(name) ? reason! : name + ' · ' + reason);
+
   issue(order: Instruction) {
-    const { game, members } = this;
+    const { game } = this;
+    game.commit();
     const reject = (reason: string) => {
       this.warning = reason;
       game.message = reason;
       return false;
     };
     if (game.result) return false;
-    if (order.kind === 'Attack' && !game.fighting) return reject('No hostiles in range');
-    if (!members.length) return reject('Select allied units');
-    if (members.some((u) => game.deck?.returning(u))) return reject('Deselect returning craft before giving orders');
-    if (order.kind === 'Attack' && members.some((u) => u.kind === 'Shuttle'))
-      return reject('Petrels are unarmed. Select ships or fighters to attack.');
-    const target = 'target' in order ? game.get(order.target) : undefined;
-    if (order.kind === 'Attack') {
-      if (!target?.hp || target.friendly) return reject('Choose a hostile contact');
-      if (!combatant(target) && members.some((u) => u.kind !== 'Fighter'))
-        return reject('Select only fighters to intercept a round');
-    }
-    if (order.kind === 'Patrol' || order.kind === 'Defend') {
-      if (!game.fighting || members.some((u) => u.kind !== 'Fighter')) return reject('Select fighters in battle');
-      if (!target || !canCommand(target) || this.selected.has(target.id)) return reject('Choose another allied unit');
-      if (!priorities.includes(order.priority)) return reject('Choose a threat class');
-    }
-    const fix = target && game.tracks.estimate(target);
-    const point = order.kind === 'Move' ? order.point : fix?.position;
-    if (point && !point.every(Number.isFinite)) return reject('Choose a point on the map');
-    const slots = point && target && order.kind === 'Attack' ? offsets(members, point, this.formation, target) : [];
-    const move = order.kind === 'Move' ? this.previewMove(order.point, order.layout, members) : undefined;
-    if (move?.error) return reject(move.error);
+    const drawn = this.draw(order);
+    if (typeof drawn === 'string') return reject(drawn);
+    // Never start only half a formation or commit its braking reserve twice.
+    // The commander can split the group or pick a closer rally point.
+    const bad = drawn.find((d) => d.reason);
+    if (bad) return reject(this.excuse(bad));
     this.warning = '';
-    members.forEach((unit, i) => {
-      unit.target = order.kind === 'Attack' && !fix?.lost ? order.target : 0;
-      if (order.kind === 'Patrol' || order.kind === 'Defend') {
-        this.tasks.set(unit.id, { ...order, phase: (i * 2 * Math.PI) / members.length });
-      } else if (target) {
-        this.tasks.set(unit.id, { kind: 'Attack', target: target.id, offset: slots[i] });
-        if (unit === game.flag) game.selectTarget(target.id);
-      } else if (move) {
-        this.tasks.set(unit.id, { kind: 'Move', goal: move.goals[i], plan: move.plans[i] });
-      } else if (order.kind === 'Coast') this.tasks.set(unit.id, { kind: 'Coast' });
+    const target = 'target' in order ? game.get(order.target) : undefined;
+    const attack = order.kind === 'Attack' ? target : undefined;
+    const held = attack && game.tracks.holds(attack);
+    for (const { unit, task, course } of drawn) {
+      unit.target = held ? attack.id : 0;
+      unit.course = course;
+      if (task) this.tasks.set(unit.id, task);
       else this.tasks.delete(unit.id);
-    });
-    game.message =
-      (members.length === 1 ? members[0].name : members.length + ' units') +
-      ' · ' +
-      order.kind +
-      (target ? ' ' + target.name : '');
+      if (target && unit === game.flag) game.selectTarget(target.id);
+    }
+    if (drawn.some((d) => d.unit === game.flag)) this.formed = -1e9;
+    game.note(
+      'order',
+      drawn[0].unit,
+      (drawn.length === 1 ? drawn[0].name : drawn.length + ' units') + ' · ' + order.kind + (target ? ' ' + target.name : ''),
+    );
     return true;
+  }
+
+  /** Follow a target that manoeuvres, and keep the escort with the flag. */
+  tend() {
+    const { game } = this;
+    for (const [id, task] of this.tasks) {
+      const unit = game.get(id);
+      if (task.kind !== 'Attack' || !unit || unit.kind !== 'Ship' || game.time < task.planned + replan) continue;
+      const target = game.get(task.target);
+      if (!target || target.kind !== 'Ship' || !game.tracks.holds(target)) continue;
+      const fix = game.tracks.estimate(target);
+      const range = Math.hypot(...subtract(fix.position, unit.position));
+      if (fix.spread > 0.2 * range) continue;
+      const { course } = unit;
+      task.planned = game.time;
+      if (!course && range < 3 * standOff) continue;
+      const arrive = course && course.arrive > game.time + 120 ? course.arrive : undefined;
+      const next = game.nav.meet(unit, fix, task.offset, game.thrustOf(unit), 'Attack', {
+        arrive,
+        budget: arrive ? unit.deltaV : this.budget(unit),
+        target: target.id,
+      });
+      if (typeof next !== 'string') unit.course = next;
+    }
+    if (game.time < this.formed + replan) return;
+    this.formed = game.time;
+    for (const unit of game.units) {
+      if (!unit.friendly || unit.kind !== 'Ship' || unit === game.flag || unit.deployment || unit.course) continue;
+      const task = this.tasks.get(unit.id);
+      if (task && task.kind !== 'Form up') continue;
+      const { course } = this.drawForm({ unit, id: unit.id, name: unit.name });
+      if (course) unit.course = course;
+    }
+  }
+  /** A course has been flown to its end. */
+  arrived(unit: Unit, course: Course) {
+    const task = this.tasks.get(unit.id);
+    if (task?.kind === 'Move' && !task.plan) this.tasks.set(unit.id, { kind: 'Coast' });
+    if (task?.kind === 'Break off' || (task?.kind === 'Hold' && course.kind === 'Hold')) unit.target = 0;
   }
 
   // Aurora may accelerate after the order is issued. Update the prediction
   // until release, retaining the formation's planned arrival where feasible.
   updateLaunch(u: Unit) {
     const task = this.tasks.get(u.id);
-    if (task?.kind !== 'Move') return;
+    if (task?.kind !== 'Move' || !task.plan) return;
     const earliest = this.formation === 'Line' ? task.plan.start + task.plan.duration : 0;
-    task.plan = planMove(u, task.goal, this.game.time, earliest);
+    task.plan = planMove(u, task.goal, this.game.time, earliest, task.frame);
+  }
+
+  // A place beside the flagship, corrected only when she has drifted off it.
+  private station(u: Unit, step: number): [Vec3, number] {
+    const { flag } = this.game;
+    const goal = add(flag.position, posts[u.post ?? 0]);
+    const off = Math.hypot(...subtract(goal, u.position));
+    const slip = Math.hypot(...subtract(flag.velocity, u.velocity));
+    if (off > closeWork * 1.5 || (off < slack && slip < 1)) return [u.velocity, 0];
+    return [approach(u, goal, flag.velocity, step), profile(u).g];
   }
 
   pilot(u: Unit, step: number): [Vec3, number] | undefined {
+    const { game } = this;
     const task = this.tasks.get(u.id);
-    if (!task && this.game.patrolling && u.kind === 'Ship') {
-      if (this.game.orbit && u === this.game.flag) return [u.velocity, 0];
-      // Auto brakes the flagship to rest in the local orbital frame. The
-      // escort matches its motion, spending its own propellant to keep up.
-      const { flag } = this.game;
-      return [u === flag ? zero : approach(u, add(flag.position, escortOffset), flag.velocity), profile(u).g];
+    if (!task || task.kind === 'Form up') {
+      if (u.kind !== 'Ship' || !u.friendly || u === game.flag || u.deployment) return;
+      return this.station(u, step);
     }
-    if (!task) return;
-    if (task.kind === 'Coast') return [u.velocity, 0];
     const { g } = profile(u);
     if (task.kind === 'Attack') {
-      const enemy = this.game.get(task.target);
+      const enemy = game.get(task.target);
       if (!enemy) return;
-      // Pursue a lost fix without firing until sensors reacquire it.
-      const track = this.game.tracks.estimate(enemy);
-      u.target = track.lost ? 0 : enemy.id;
-      if (threatClass(enemy) === 'Ordnance') return [approach(u, interceptPoint(u, track), zero), g];
-      return [approach(u, add(track.position, task.offset), track.velocity), g];
+      // A ship on station coasts with her target. Fighters are sent in. After
+      // a contact that is lost they fly to where it should be and hold fire.
+      if (u.kind === 'Ship') return [u.velocity, 0];
+      const fix = game.tracks.estimate(enemy);
+      u.target = fix.lost ? 0 : enemy.id;
+      return pursue(u, fix);
     }
-    if (task.kind !== 'Move') {
-      const anchor = this.game.get(task.target);
+    if ('priority' in task) {
+      const anchor = game.get(task.target);
       if (!anchor) return;
-      const { point, drift } = stationOrders(this.game, u, anchor, task);
-      return [approach(u, point, drift), g];
+      const { point, drift, chase } = stationOrders(game, u, anchor, task);
+      if (chase) return pursue(u, chase);
+      return spareOf(u) > 0 ? [approach(u, point, drift, step), g] : [u.velocity, 0];
     }
+    if (task.kind !== 'Move' || !task.plan) return [u.velocity, 0];
+    const { frame } = task;
     const { duration, start, first, mid } = task.plan;
-    const t = (this.game.time + step - start) / duration;
-    if (t >= 1) return [approach(u, task.goal, zero), g];
-    const desired = t < 0.5 ? add(first, scale(subtract(mid, first), 2 * t)) : scale(mid, 2 * (1 - t));
+    const t = (game.time + step - start) / duration;
+    if (t >= 1) {
+      const goal = add(task.goal, frame.position);
+      const off = Math.hypot(...subtract(goal, u.position));
+      if (off < 4 && Math.hypot(...subtract(frame.velocity, u.velocity)) < 0.05) return [u.velocity, 0];
+      return [approach(u, goal, frame.velocity, step), g];
+    }
+    const desired = add(
+      frame.velocity,
+      t < 0.5 ? add(first, scale(subtract(mid, first), 2 * t)) : scale(mid, 2 * (1 - t)),
+    );
     // Throttle through the whole tick to match the plotted acceleration.
     // A short full-power pulse would front-load displacement on each leg.
     const throttle = Math.hypot(...subtract(desired, u.velocity)) / (step * gravity);
     return [desired, Math.min(g, throttle)];
+  }
+
+  /** Two-leg moves still being flown, metre by metre. */
+  get close() {
+    for (const task of this.tasks.values())
+      if (task.kind === 'Move' && task.plan && this.game.time < task.plan.start + task.plan.duration + 45) return true;
+    return false;
   }
 
   coast(u: Unit) {
@@ -319,19 +668,26 @@ export class FleetOrders {
     const roster = game.units.filter(canCommand).map((u) => {
       const task = this.tasks.get(u.id);
       const plan = task?.kind === 'Move' ? task.plan : undefined;
-      const eta = plan ? Math.max(0, plan.start + plan.duration - game.time) : undefined;
+      const { course } = u;
+      const eta = course
+        ? Math.max(0, course.arrive - game.time)
+        : plan
+          ? Math.max(0, plan.start + plan.duration - game.time)
+          : undefined;
       const returning = !!game.deck?.returning(u);
+      const burning = !!thrustAt(course, game.tick);
+      const edge = nextEdge(course, game.tick);
       const action = returning
         ? u.deck?.outbound
           ? 'Recall queued'
           : u.deck!.stage
-        : task?.kind === 'Move' && eta === 0
-          ? Math.hypot(...subtract(task.goal, u.position)) < 5
+        : task?.kind === 'Move' && plan && eta === 0
+          ? Math.hypot(...subtract(add(task.goal, task.frame.position), u.position)) < 5
             ? 'Holding'
             : 'Braking'
           : task && 'target' in task
             ? task.kind + ' ' + game.get(task.target)?.name + ('priority' in task ? ' · ' + task.priority : '')
-            : (task?.kind ?? u.deck?.stage ?? 'Auto');
+            : (task?.kind ?? course?.kind ?? u.deck?.stage ?? 'Auto');
       return {
         id: u.id,
         name: u.name,
@@ -344,14 +700,20 @@ export class FleetOrders {
         eta,
         dv: u.deltaV,
         g: profile(u).g,
-        cost: plan?.dv,
-        drift: task?.kind === 'Coast' ? this.coast(u).offset : undefined,
+        cost: course?.deltaV ?? plan?.dv,
+        // Which leg of the course she is on, and when it changes.
+        leg: course && { burning, next: Number.isFinite(edge) ? (edge - game.tick) / 60 : undefined },
+        evading: !!u.jink,
+        posture: u.posture,
+        exit: u.kind === 'Ship' ? exitCost(game, u) : undefined,
+        drift: task?.kind === 'Coast' && u.kind !== 'Ship' ? this.coast(u).offset : undefined,
       };
     });
     return {
       roster,
       warning: this.warning,
       formation: this.formation,
+      pace: this.pace,
       field: this.field.readingAt(this.members.length === 1 ? this.members[0] : game.flag, game.origin),
     };
   }
@@ -362,7 +724,10 @@ export class FleetOrders {
       const unit = this.game.get(id);
       if (!unit || ('target' in task && !this.game.get(task.target))) {
         this.tasks.delete(id);
-        if (unit) unit.target = 0;
+        if (unit) {
+          unit.target = 0;
+          unit.course = undefined;
+        }
       }
     }
   }

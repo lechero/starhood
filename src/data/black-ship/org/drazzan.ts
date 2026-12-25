@@ -2,7 +2,7 @@ import { battlePage, sidePage, type SideText } from '../text';
 
 export const drazzanSide: SideText = {
   id: 'tbs-drazzan',
-  name: 'Drazzan raiders and the Collective',
+  name: 'The Drazzan Collective',
   type: 'A state, and its outlaws',
   description: 'Raiders in ships as smooth as seeds. Their state says that it has nothing to do with them.',
   color: '#8f7a3a',
@@ -39,5 +39,5 @@ export const drazzanSide: SideText = {
     { to: sidePage('tbs-ykanti'), as: 'rival of' },
     { to: battlePage('wood-shaft'), as: 'see also' },
   ],
-  aliases: 'Collective raiders pirates plants boarding',
+  aliases: 'raiding plants boarding',
 };

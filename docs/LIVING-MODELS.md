@@ -95,8 +95,8 @@ Duii and the Iselin use too.
 
 ## Pictures
 
-The height line-up shows a picture of every people, cut out and in true
-proportion. The page also shows it while the figure is being sculpted. A test
+The height line-up shows a picture of every people of every series, cut out and
+in true proportion. The page also shows it while the figure is being sculpted. A test
 fails when a picture and its body differ in height, but it cannot see a new
 color. So take them again after a change:
 
@@ -105,7 +105,8 @@ color. So take them again after a change:
    the address of the dev server when it is not `http://localhost:3002`.
 3. Open `http://localhost:3999/?ids=all-people&cut=200` in a browser with a
    graphics card, and wait for "Done".
-4. Move `line-up.json` from that folder to `src/data/new-species/`.
+4. Move `line-up.json` from that folder to `src/data/encyclopedia/`. It holds only
+   the peoples you took, so after a few of them, copy their lines into the old file.
 
 ## Phones
 

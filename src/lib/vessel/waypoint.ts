@@ -1,5 +1,15 @@
 import type { Vec3 } from '../astro/kepler';
 import { subtract, type Propagator, type State } from '../flight/propagator';
+import { hullDrives } from '../flight/ranges';
+
+// What Vigil holds with full tanks, in m/s. A save writes it beside what she
+// has left. One from before battles at true distances does not, and counts
+// against the smaller tanks she had then: she keeps the same share of them.
+export const ESCORT_TANK = 1000 * hullDrives.vigil.deltaV;
+const FORMER_TANK = 1750;
+export function escortReserve(deltaV: number, tank = deltaV > FORMER_TANK ? ESCORT_TANK : FORMER_TANK) {
+  return tank === ESCORT_TANK ? deltaV : Math.min(1, deltaV / tank) * ESCORT_TANK;
+}
 
 // A station-keeping assignment in the host's non-rotating axes, in km.
 // The normal fleet orbit keeps running while the ship is away. Recall
@@ -16,8 +26,9 @@ export type Waypoint = {
   burn: number;
   reserve: number;
   returning: boolean;
-  // The escort's separate close-combat reserve, in m/s.
+  // What Vigil has left for a fight, in m/s, and the full tanks it is out of.
   escortDeltaV?: number;
+  escortTank?: number;
 };
 
 const norm = (v: Vec3) => Math.hypot(...v);
