@@ -1,0 +1,205 @@
+import {
+  AdditiveBlending,
+  Group,
+  Mesh,
+  Sprite,
+  SpriteMaterial,
+  type BufferGeometry,
+  type Material,
+  type Object3D,
+  type Texture,
+} from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { petrelMetres } from './aurora/airframes';
+import { explorerGeometry } from './aurora/fittings';
+import { auroraMaterial } from './aurora/mesh';
+import { registryPaint } from './aurora/paint';
+import { makePetrel } from './aurora/petrel';
+import { metresPerUnit } from './aurora/shell';
+import { makeCapital } from './capital-model';
+import { workboatMetresPerUnit } from './docking';
+import type { Specimen } from './encyclopedia-entry';
+import type { ShipSource } from './company';
+import { finishOf, type HullFinish } from './exforce/finish';
+import { loadHull } from './exforce/load';
+import { parked } from './exforce/model';
+import { finishMaterial } from './finish/finish';
+import { mountParts } from './fitting/mount';
+import { libraryHull } from './library-hulls';
+import { isJungShip } from './jung-fleet';
+import { jungCoat } from './station-view';
+import { kestrelGeometry, mammothGeometry, miteGeometry } from './mining-vessels';
+
+// Any ship of any universe, ready to stand beside another or to dock with her.
+// Every fleet builds its hulls in its own way. Here they all come out alike:
+// one mesh with her bow along +X, in units of which 400 are `metres` long.
+export type AnyShip = {
+  mesh: BufferGeometry;
+  skin: Material & Partial<Pick<HullFinish, 'follow' | 'live' | 'shade'>>;
+  metres: number;
+  /** Her shape in flight, for a small craft that folds up in a bay. */
+  flying?: () => BufferGeometry;
+  /** The guns in their mounts, in the units of the mesh. */
+  parts?: Object3D;
+  /** A light in every drive. */
+  lamps?: Object3D;
+  dispose(): void;
+};
+type Lamp = readonly [y: number, z: number, size: number, x: number, alone?: boolean];
+
+function lampsOf(places: Lamp[], color: number, dot: Texture) {
+  const glow = new SpriteMaterial({ map: dot, color, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
+    root = new Group();
+  for (const [y, z, size, x, alone] of places)
+    for (const side of y && !alone ? [1, -1] : [1]) {
+      const lamp = new Sprite(glow);
+      lamp.position.set(x, y * side, z);
+      lamp.scale.setScalar(size);
+      root.add(lamp);
+    }
+  return { root, dispose: () => glow.dispose() };
+}
+
+/** All the meshes of a small model as one. */
+function baked(root: Object3D) {
+  root.updateMatrixWorld(true);
+  const pieces: BufferGeometry[] = [];
+  root.traverse((o) => {
+    if (o instanceof Mesh && o.visible) pieces.push((o.geometry as BufferGeometry).clone().applyMatrix4(o.matrixWorld));
+  });
+  const whole = mergeGeometries(pieces);
+  for (const piece of pieces) piece.dispose();
+  return whole;
+}
+
+function ours(model: Specimen): { mesh: BufferGeometry; metres: number } | undefined {
+  if (model === 'petrel') {
+    const petrel = makePetrel(auroraMaterial());
+    petrel.rig(0, 0);
+    return { mesh: baked(petrel.root), metres: 400 * petrelMetres };
+  }
+  const mesh =
+    model === 'Cutter'
+      ? kestrelGeometry()
+      : model === 'Hauler'
+        ? mammothGeometry()
+        : model === 'Tug'
+          ? miteGeometry()
+          : undefined;
+  return mesh && { mesh, metres: 400 * workboatMetresPerUnit };
+}
+
+/**
+ * `grain` is the number of units that go to a meter in the space her finish
+ * follows, for the scale of the plating. Left out, that is her own mesh.
+ */
+export async function anyShip(source: ShipSource, dot: Texture, grain?: number): Promise<AnyShip | undefined> {
+  if ('exforce' in source) {
+    const { hull, metres } = source.exforce,
+      model = await loadHull(hull),
+      skin = finishOf(model, metres, grain),
+      lamps = lampsOf(
+        model.drives.map(([y, z, size, x = -201, alone]) => [y, z, size, x, alone]),
+        model.glow,
+        dot,
+      );
+    let out: BufferGeometry | undefined;
+    const mesh = parked(model);
+    return {
+      mesh,
+      skin,
+      metres,
+      flying: model.parked ? () => (out ??= model.geometry()) : undefined,
+      lamps: lamps.root,
+      dispose() {
+        for (const g of [mesh, out]) g?.dispose();
+        skin.dispose();
+        lamps.dispose();
+      },
+    };
+  }
+  if ('hull' in source) {
+    const hull = libraryHull(source.hull);
+    if (!hull) return undefined;
+    const { ship, spec, metres } = hull,
+      mesh = (await hull.load()).geometry(),
+      skin = finishMaterial({ metres, unit: grain, ...hull.coat }),
+      parts = mountParts(ship.frame, ship.standard, skin),
+      lamps = lampsOf(
+        spec.drives.map(([y, z, size, x = spec.lips]) => [y, z, size, x]),
+        spec.plume,
+        dot,
+      );
+    return {
+      mesh,
+      skin,
+      metres,
+      parts: parts.root,
+      lamps: lamps.root,
+      dispose() {
+        mesh.dispose();
+        parts.dispose();
+        skin.dispose();
+        lamps.dispose();
+      },
+    };
+  }
+  if ('capital' in source) {
+    let skin: Material | undefined;
+    const coat = isJungShip(source.capital.hull) ? jungCoat : {},
+      model = makeCapital(
+        source.capital,
+        dot,
+        (metres, unit) => (skin = finishMaterial({ metres, unit: grain ?? unit, ...coat })),
+      ),
+      body = model.root.children[0] as Mesh<BufferGeometry, Material> | undefined;
+    // A base of many parts is no ship to moor beside another.
+    if (!body?.isMesh || model.root.children.length !== 1) {
+      model.dispose();
+      skin?.dispose();
+      return undefined;
+    }
+    const lamps = new Group();
+    if (body.children.length) lamps.add(...body.children);
+    return {
+      mesh: body.geometry,
+      skin: body.material,
+      metres: 400 * model.metresPerModelUnit,
+      lamps,
+      dispose() {
+        // The model frees what is still aboard.
+        if (lamps.children.length) body.add(...lamps.children);
+        model.dispose();
+        skin?.dispose();
+      },
+    };
+  }
+  if (source.model === 'aurora') {
+    const paint = registryPaint(),
+      skin = auroraMaterial(paint),
+      mesh = explorerGeometry();
+    return {
+      mesh,
+      skin,
+      metres: 400 * metresPerUnit,
+      dispose() {
+        mesh.dispose();
+        skin.dispose();
+        paint.dispose();
+      },
+    };
+  }
+  const small = ours(source.model);
+  if (!small) return undefined;
+  small.mesh.computeBoundingBox();
+  const { min, max } = small.mesh.boundingBox!,
+    skin = finishMaterial({ metres: ((max.x - min.x) * small.metres) / 400, unit: grain ?? 400 / small.metres });
+  return {
+    ...small,
+    skin,
+    dispose() {
+      small.mesh.dispose();
+      skin.dispose();
+    },
+  };
+}

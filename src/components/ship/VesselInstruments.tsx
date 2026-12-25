@@ -9,7 +9,8 @@ export function VesselInstruments(props: {
   status: DeckStatus;
   contact?: {
     name: string;
-    dv: number;
+    /** Nobody knows what is in a stranger's tanks. */
+    dv?: number;
     load: number;
     track?: Pick<ReturnType<typeof vesselFlight>, 'velocity' | 'speed' | 'frame'>;
   };
@@ -29,7 +30,7 @@ export function VesselInstruments(props: {
     return {
       ...contact.track,
       bearing: track === null ? null : (Math.round((track * 180) / Math.PI) + 360) % 360,
-      tank: contact.dv / 1000,
+      tank: (contact.dv ?? 0) / 1000,
       used: 0,
       left: 0,
     };
@@ -63,14 +64,16 @@ export function VesselInstruments(props: {
         onClick={() => props.deltaV()}
         title={
           props.contact
-            ? props.contact.name + ' · ' + Math.round(props.contact.dv) + ' m/s remaining'
+            ? props.contact.name + (props.contact.dv === undefined ? ' · Δv not known' : ' · ' + Math.round(props.contact.dv) + ' m/s remaining')
             : 'Engine Δv used ' + flight().used.toFixed(2) + ' km/s · Available ' + flight().tank.toFixed(2) + ' km/s'
         }
       >
         <small>{props.contact ? props.contact.name + ' Δv' : leg() ? 'Trip Δv left' : 'Tank Δv'}</small>
         <span>
           {props.contact
-            ? Math.round(props.contact.dv)
+            ? props.contact.dv === undefined
+              ? '—'
+              : Math.round(props.contact.dv)
             : (leg() ? flight().left : flight().tank).toFixed(props.status.freeFlight ? 3 : 2)}{' '}
           <em>{props.contact ? 'm/s' : 'km/s'}</em>
         </span>

@@ -24,6 +24,7 @@ import type { CommandInput } from './fleet-orders';
 import { blasts, sparks, type Emitter } from './aurora/damage-effects';
 import type { Vec3 } from '../lib/astro/kepler';
 import {
+  facing,
   isRound,
   wreckLife,
   type BattleEffect,
@@ -40,6 +41,9 @@ export interface BattleLayer {
   focus: Unit;
   // A spectator can watch a different hull without changing fleet orders.
   spectator?: Unit;
+  // The Battle screen is closed. The chart keeps its own ink, and of the
+  // fight shows only the raiders and the rounds in the air.
+  aside?: boolean;
 }
 
 // The ship is the origin of the flight scene. Express the local free-fall
@@ -272,7 +276,7 @@ export function battleFleet(dot: Texture) {
       fighter.equip(u.model);
       fighter.root.scale.setScalar(deckScale(u.model) * metresPerUnit);
       root.add(fighter.root);
-    } else if (isRound(u)) root.add((u.model === 'Missiles' ? dart : heavy).clone());
+    } else if (isRound(u)) root.add((u.model === 'Torpedoes' ? heavy : dart).clone());
     else {
       let template = fleet.get(u.model);
       if (!template) {
@@ -372,9 +376,10 @@ export function battleFleet(dot: Texture) {
         root.add(body.root);
         bodies.set(u, body);
       }
-      body.root.visible = true;
+      // What nobody has found is not on the screen.
+      body.root.visible = game.tracks.known(u);
       if (u === game.flag) body.root.scale.setScalar(flagshipScale);
-      else if (u.rack) body.root.scale.setScalar(Math.max(1, (28 * metresPerPixel) / u.length));
+      else if (u.deployment) body.root.scale.setScalar(Math.max(1, (28 * metresPerPixel) / u.length));
       body.root.position.fromArray(u.position);
       // During ejection use the moving tube's frame. A carrier's
       // sideways momentum must not rotate a missile through its door.
@@ -382,8 +387,9 @@ export function battleFleet(dot: Texture) {
       const relative = 1 - ramp(u.age, u.ignition, u.ignition + 0.65);
       const [x, y, z] = drift ? u.velocity.map((v, i) => v - drift[i] * relative) : u.velocity;
       const capital = u.kind === 'Ship';
-      const yaw = capital ? (u.friendly ? 0 : Math.PI) : Math.atan2(y, x);
-      const pitch = capital ? 0 : -Math.atan2(z, Math.hypot(x, y));
+      const nose = capital ? facing(u) : [x, y, z];
+      const yaw = Math.atan2(nose[1], nose[0]);
+      const pitch = -Math.atan2(nose[2], Math.hypot(nose[0], nose[1]));
       body.root.rotation.set(0, pitch, yaw, 'ZYX');
       body.fighter?.rig(0, ramp(u.age, u.ignition, u.ignition + 3));
       body.drive.visible = u.age > u.ignition && u.load > 0.01;

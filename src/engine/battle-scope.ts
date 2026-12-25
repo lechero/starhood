@@ -1,31 +1,40 @@
-import { ADMIRAL_THEATER } from './admiral-zoom';
+import { BATTLE_GRID_KM } from './admiral-zoom';
 import { bearing, scopeRadius } from './battle-bearing';
-import { isRound, type VesselBattle } from './vessel-battle';
+import { isRound, km, type VesselBattle } from './vessel-battle';
+import { weaponRings } from './vessel-battle-overlay';
 
 export const degrees = (angle: number) => String(Math.round(angle) % 360).padStart(3, '0') + '°';
 export type ScopeHit = { x: number; y: number; id: number };
 
+/** Everything on the plot as one of our ships sees it. A contact nobody has
+ * found is not on it, and one that is only a smudge of heat keeps its hull to
+ * itself. */
 export function battlePicture(game: VesselBattle, id: number) {
   const subject = game.get(id);
   const center = subject?.friendly && !isRound(subject) ? subject : game.flag;
-  const tracks = game.units
+  const tracks = game.contacts
     .filter((u) => u !== center && u.hp > 0 && !(u.friendly && isRound(u)))
     .map((u) => {
       const fix = game.tracks.estimate(u);
+      const seen = bearing(center, fix);
+      const stage = u.friendly ? 'Solution' : game.tracks.stage(u, seen.range);
       return {
         id: u.id,
         name: isRound(u) ? u.kind + ' ' + u.name : u.name,
         selected: game.commands?.selected.has(u.id),
-        hull: isRound(u) || fix.lost ? undefined : Math.ceil((u.hp * 100) / u.maxHp),
+        hull: isRound(u) || stage !== 'Solution' ? undefined : Math.ceil((u.hp * 100) / u.maxHp),
         kind: u.kind,
         friendly: u.friendly,
         lost: fix.lost,
-        target: fix.lost ? undefined : game.get(u.target)?.name,
-        source: game.tracks.of(u)?.source ?? (u.friendly ? 'Link' : 'Radar'),
-        ...bearing(center, fix),
+        // Only the direction is known, and the range is a guess.
+        rough: stage === 'Bearing',
+        target: u.friendly || (isRound(u) && !fix.lost) ? game.get(u.target)?.name : undefined,
+        source: u.friendly ? 'Link' : (game.tracks.of(u)?.source ?? 'Unseen'),
+        ...seen,
       };
     });
-  const local = tracks.filter((t) => !t.friendly || t.range <= ADMIRAL_THEATER * 1000);
+  // An escort that is off on an errand does not set the scale.
+  const local = tracks.filter((t) => !t.friendly || t.range <= BATTLE_GRID_KM * 1000);
   return { center: { id: center.id, name: center.name }, tracks, radius: scopeRadius(local.map((t) => t.range)) };
 }
 
@@ -76,8 +85,8 @@ export function paintScope(
     circle(r, i === 4 ? '#64cced99' : '#63abda52');
     ctx.fillStyle = '#87acc1';
     if (i !== 4 && !compact) {
-      ctx.fillText(+(r / scale / 1000).toFixed(2) + ' km', cx + 28, cy + r - 10);
-      labels.push({ x: cx, y: cy + r - 18, w: 60, h: 16 });
+      ctx.fillText(km(r / scale), cx + 34, cy + r - 10);
+      labels.push({ x: cx, y: cy + r - 18, w: 72, h: 16 });
     }
   }
   for (let i = 0; i < 120; i++) {
@@ -91,6 +100,17 @@ export function paintScope(
     ctx.fillStyle = i % 30 === 0 ? '#abebff' : '#7397b1';
     ctx.fillText(degrees(i * 3), cx + dx * (radius + 16), cy + dy * (radius + 16));
     line(cx, cy, cx + dx * r, cy + dy * r, '#6dadcf29');
+  }
+  // The same ranges as on the chart, about the ship in the middle.
+  for (const [metres, name, color] of weaponRings) {
+    const r = metres * scale;
+    if (r < 38 || r > radius - 14) continue;
+    ctx.setLineDash([5, 3]);
+    circle(r, color + '9e');
+    ctx.setLineDash([]);
+    ctx.fillStyle = color;
+    ctx.fillText(name, cx, cy - r - 8);
+    labels.push({ x: cx - 45, y: cy - r - 16, w: 90, h: 16 });
   }
   const points = scene.tracks.map((t) => {
     const distance = Math.min(radius, t.range * scale);
@@ -137,10 +157,10 @@ export function paintScope(
     if (compact && !p.hot) continue;
     const beyond = p.range * scale > radius;
     const label =
-      (p.lost ? '~' : '') +
+      (p.lost || p.rough ? '~' : '') +
       p.name +
       (p.friendly ? '' : '  ' + degrees(p.azimuth)) +
-      (beyond ? ' · ' + Math.round(p.range / 1000) + ' km' : '');
+      (beyond ? ' · ' + km(p.range) : '');
     const width = ctx.measureText(label).width + 14;
     const dir = p.x + width + 28 < w ? 1 : -1;
     const x = Math.max(2, Math.min(w - width - 2, p.x + (dir > 0 ? 14 : -width - 14)));
@@ -161,7 +181,8 @@ export function paintScope(
   }
   for (const p of sorted.reverse()) {
     const { x, y, color } = p;
-    const tail = Math.min(5, 35 / (Math.hypot(p.vx, p.vy) * scale || 1));
+    // Where she was up to ten minutes ago.
+    const tail = Math.min(600, 35 / (Math.hypot(p.vx, p.vy) * scale || 1));
     line(x, y, x - p.vy * scale * tail, y + p.vx * scale * tail, color + 'b8');
     if (p.hot || p.selected) circle(11, color, x, y);
     ctx.fillStyle = color;

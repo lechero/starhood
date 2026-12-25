@@ -5,6 +5,7 @@ import { For, Show, createMemo, createSignal, createStore, onSettled } from 'sol
 import { Glyph, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { ZoomButton, ZoomNotice, ZoomRuler } from './ZoomNotice';
 import { AdmiralOrbit } from '~/engine/admiral-orbit';
+import { OrbitField } from '~/engine/orbit-field';
 import { localField } from '~/engine/battle-field';
 import { ADMIRAL_FORMATION, chartCloseup, type SmartFit } from '~/engine/admiral-zoom';
 import { AdmiralDock, type AdmiralBoard, type AdmiralSheet } from './AdmiralDock';
@@ -50,6 +51,7 @@ import {
 import type { Go, StoryAction, StoryView } from '~/lib/story/story';
 import { huntPicture, huntWord, type HuntCard, type HuntPicture } from '~/engine/hunt-picture';
 import type { VesselBattle } from '~/engine/vessel-battle';
+import type { BattleLayer } from '~/engine/vessel-battle-view';
 import { FACTIONS } from '~/lib/world/factions';
 import { raidReports, worldWork, type WorldWork } from '~/engine/raid-watch';
 import { threatPicture, threatShip, type ThreatPicture } from '~/engine/threat-picture';
@@ -101,7 +103,14 @@ import { BattleMap } from './BattleMap';
 import { BattleScope, FighterOrders } from './BattleCommand';
 import { AdmiralOrders } from './AdmiralOrders';
 import { AdmiralClock } from '~/engine/admiral-clock';
-import { admiralRates, BattleContacts, createBattleControls, TrackMenu, VesselBattlePanel } from './VesselBattle';
+import {
+  admiralRates,
+  BattleContacts,
+  createBattleControls,
+  NextRaid,
+  TrackMenu,
+  VesselBattlePanel,
+} from './VesselBattle';
 import { type Hub, localHub, manifest, rescued } from '~/lib/flight/ship-traffic';
 import type { ShipSession } from '~/engine/ship-session';
 import type { ShipCamera } from '~/engine/ship-solar';
@@ -187,6 +196,7 @@ import { VesselInstruments, VelocityPanel } from './VesselInstruments';
 import { VesselCommand, type DeckOrder, type VesselDeck } from './VesselCommand';
 import type { ChartAim } from '~/lib/vessel/draft';
 import { encounters, watchAt } from '~/lib/vessel/security';
+import { entryLink } from '~/engine/encyclopedia-links';
 import { authorityFor, type StationKey } from '~/engine/vessel-roster';
 import { duration, FlightTime, RateSelect } from './FlightTime';
 import { SmartTransit } from './SmartTransit';
@@ -280,7 +290,6 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   let readout!: HTMLSpanElement;
   let frame!: HTMLDivElement;
   let beacon!: HTMLButtonElement;
-  let battleTag: HTMLButtonElement | undefined;
   let mapInset: HTMLCanvasElement | undefined;
   const [panning, setPanning] = createSignal(false);
   let resetDialog!: HTMLDialogElement;
@@ -458,6 +467,14 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [labels, setLabels] = createSignal(true);
   const [distantPorts, setDistantPorts] = createSignal(false);
   const [zoomHint, setZoomHint] = createSignal<ZoomHint>();
+  // Something the captain should be told once, over whatever is on screen.
+  const [news, setNews] = createSignal('');
+  let newsFade: ReturnType<typeof setTimeout> | undefined;
+  function tell(text: string) {
+    clearTimeout(newsFade);
+    setNews(text);
+    newsFade = setTimeout(() => setNews(''), 12_000);
+  }
   const [scale, setScale] = createSignal<ZoomSelection>();
   const [wideGrid, setWideGrid] = createSignal(true);
   const localGrid = () => (navigating() && !routeLens() && !surface() ? scale()?.grid : undefined);
@@ -535,12 +552,21 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   const [trafficTime, setTrafficTime] = createSignal(Date.now());
   const [showTraffic, setShowTraffic] = createSignal(true);
   const [battleMap, setBattleMap] = createSignal(false);
+  // The space round any ship, with the same gravity the voyage flies in.
+  const orbitAt = (at: Pick<typeof current, 'state' | 'motion'>) =>
+    new OrbitField(
+      session.ship.gravity.layout.system,
+      session.ship.epoch,
+      at.state,
+      at.motion.pose,
+      session.ship.references,
+    );
   const encounter = createBattleControls(
     wake,
     (wide) => view?.frameContact(wide),
     () => plant().wing,
     () => aimAtContact(false),
-    () => (props.admiral ? new AdmiralOrbit(current, session.ship) : undefined),
+    () => (props.admiral ? new AdmiralOrbit(current, session.ship) : orbitAt(current)),
     (craft) => {
       if (!props.admiral) return;
       if (inYard() || departure() || preview()) return 'Clear the hangar and finish manoeuvres before launching.';
@@ -708,8 +734,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     if (!contact && encounter.enabled() && (encounter.sharedClock() || encounter.remote())) return encounter.hud()?.orbit;
     if (!contact && encounter.sharedClock()) {
       const game = encounter.game();
-      if (game?.field)
-        return orbitTrack(game.field, game.units.find((u) => u.deck && u.name === escort()) ?? game.flag, game.origin);
+      if (game)
+        return orbitTrack(game.space, game.units.find((u) => u.deck && u.name === escort()) ?? game.flag, game.origin);
     }
     if (!contact && escort()) {
       for (const craft of ['eagles', 'petrels'] as const) {
@@ -1018,7 +1044,18 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   // Every armed party that is no friend of hers, by how soon it could arrive.
   const [threats, setThreats] = createSignal<ThreatPicture>();
   let threatsDue = 0;
-  let boardsAt: { ground?: string; paused?: boolean } = {};
+  let boardsAt: { ground?: string; paused?: boolean; fight?: object } = {};
+  // The fight in hand, if there is one. The boards are read again when it
+  // starts, ends or comes back from a save, though the clock may be held.
+  const fight = () => {
+    const game = encounter.game();
+    return game?.fighting && !game.result ? game : undefined;
+  };
+  // The same fight while its screen is closed, for the chart to keep in view.
+  function raidAside(shown: unknown): BattleLayer | undefined {
+    const game = !shown && props.admiral ? fight() : undefined;
+    return game && !game.intercept ? { game, focus: game.flag, aside: true } : undefined;
+  }
   // What the local forces report of the raiders, the bounty on each world's
   // crews and where a contract in hand stands. Read with the threat picture.
   const [hunts, setHunts] = createSignal<HuntPicture>();
@@ -1486,7 +1523,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         huntFight.world = card?.world ?? '';
         // The contacts are the crews of the contract, by name.
         const names = card?.crews.filter((crew) => !crew.by).map((crew) => crew.name) ?? [];
-        const foes = game.units.filter((unit) => !unit.friendly && unit.kind === 'Ship');
+        const foes = game.hostiles.filter((unit) => unit.kind === 'Ship');
         foes.forEach((unit, i) => {
           if (names[i]) unit.name = names[i];
         });
@@ -1977,7 +2014,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     setFollowingShip(undefined);
     setEscort(undefined);
     setHost('');
-    encounter.takeCommand(mission, localField(mission.observer.status, session.ship.gravity));
+    encounter.takeCommand(mission, orbitAt(mission.observer.status));
     fitFleet();
     return true;
   }
@@ -1985,6 +2022,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     const previous = beforeIntercept;
     beforeIntercept = undefined;
     encounter.leaveCommand();
+    if (!encounter.sharedClock()) carrierClock.release(session);
     setBattlePane(undefined);
     setFocused(false);
     setFreeView(false);
@@ -2237,22 +2275,27 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     // The boards are read a few times a second, and at once when she arrives
     // somewhere or the clock stops: a held clock publishes nothing more.
     const ground = session.huntGround;
-    const moved = ground !== boardsAt.ground || current.paused !== boardsAt.paused;
+    const game = fight();
+    const moved = ground !== boardsAt.ground || current.paused !== boardsAt.paused || game !== boardsAt.fight;
     if (props.admiral && (moved || Date.now() >= threatsDue)) {
-      boardsAt = { ground, paused: current.paused };
+      boardsAt = { ground, paused: current.paused, fight: game };
       threatsDue = Date.now() + 400;
-      const game = encounter.game();
       const zone = encounters[watchAt(Math.hypot(...current.state.position) / AU_KM).zone];
       const reports = raidReports(current, session.fleet);
       setThreats(
         threatPicture(
           current,
-          game && game.fighting && !game.result
+          game
             ? {
                 ...zone,
                 flag: game.flag,
-                units: game.units,
+                units: game.contacts,
                 source: (unit) => game.tracks.of(unit)?.source,
+                plot: (unit) => {
+                  const { position, velocity } = game.tracks.estimate(unit);
+                  const range = Math.hypot(...position.map((x, i) => x - game.flag.position[i]));
+                  return { position, velocity, clear: game.tracks.stage(unit, range) === 'Solution' };
+                },
               }
             : undefined,
           reports,
@@ -2615,7 +2658,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     // A camera drag needs a new frame but no new ephemeris or HUD snapshot.
     const game = encounter.game();
     const shared = !!game?.deck && game.operating;
-    const before = game?.time ?? 0;
+    const before = game?.now ?? 0;
     if (game?.deck) {
       // The deck recovers on what the grid can power, and keeps fighters
       // off a Petrel stand the freight desk is using.
@@ -2644,7 +2687,8 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     // A raid out of the story is no contract's fight. Any other is, with or without the task force in it.
     if (props.admiral && game && !mission && !game.cast.startsWith('raid:')) settleHuntFight(game);
     if (props.admiral && !preview()) watchSweeps();
-    const elapsed = shared ? game!.time - before : 0;
+    // Every fight runs on the voyage's clock, wherever it is fought.
+    const elapsed = shared || mission ? game!.now - before : 0;
     const run = patrolRun();
     if (run) {
       const layer = spaceLayer();
@@ -2662,7 +2706,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       } else endPatrolRun();
     }
     if (mission) {
-      // Remote tactical seconds never spend Aurora's voyage time or fuel.
+      // Aurora and the rest of the fleet live through a distant fight too.
+      if (elapsed && !preview()) {
+        carrierClock.step(session, elapsed);
+        advanceEquipment(elapsed);
+      }
+      if (game.result) carrierClock.release(session);
       atMs = Date.now();
       if (!game.result && atMs >= fleetSave) {
         store.write(session, atMs);
@@ -2692,6 +2741,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       publish();
       if (running && current.paused) store.write(session, atMs);
     }
+    if (props.admiral && fight() !== boardsAt.fight) publish();
     const active = mode();
     const craft = watching();
     let play = exercise();
@@ -2772,6 +2822,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         operations: current === snapshot() ? spaceLayer() : layerFor(current),
         course: chart?.frame,
         battle: engagement,
+        raid: raidAside(engagement),
         localTools: gridOrders.layer(),
         orbitTrack: currentOrbit(),
         mapInset: showInset() ? mapInset : undefined,
@@ -2779,7 +2830,6 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
         observer: observer(),
         picked: gridOrders.key() || (picked() && fleetKey(picked()!.ship)),
         escort: escort(),
-        battleTag,
         tacticalInk: tacticalInk(),
         navigationInk: navigationInk(),
         inkChosen: tacticalSetting() !== undefined,
@@ -3023,6 +3073,12 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       if (ship && props.unified) return followFleet(ship, close);
       if (ship) inspect(ship);
       return;
+    }
+    if (id.startsWith('battle/') && !encounter.enabled()) {
+      // A raider seen on the chart with the Battle screen closed. It opens
+      // on the whole fight, with her as the target.
+      changeBattle(false);
+      return encounter.lock(Number(id.slice(7)));
     }
     if (id.startsWith('battle/'))
       return encounter.focus(Number(id.slice(7)), localBattle(), close ? 'close' : 'follow');
@@ -3390,7 +3446,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       store.checkpointBattles = () => encounter.checkpoint(openFleetBook().intercepts(session.ship.clock.elapsed));
       // Let the restored grid and wing settle before rebuilding flight rigs.
       queueMicrotask(() => {
-        if (!dead) encounter.restore(store.battles);
+        if (dead) return;
+        encounter.restore(store.battles);
+        if (encounter.wasRetired()) tell('A battle saved before true distances was closed · Your ships are safe');
       });
     }
     wake();
@@ -3621,6 +3679,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
     return () => {
       dead = true;
       clearTimeout(huntFade);
+      clearTimeout(newsFade);
       stopOrders();
       window.clearInterval(watch);
       document.removeEventListener('visibilitychange', visibility);
@@ -3668,7 +3727,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       status={instrumentState()!}
       live={
         focusedUnit()
-          ? { name: focusedUnit()!.name, remaining: focusedUnit()!.dv / 1000, orbit: encounter.hud().orbit }
+          ? { name: focusedUnit()!.name, remaining: (focusedUnit()!.dv ?? 0) / 1000, orbit: encounter.hud().orbit }
           : free()
             ? {
                 name: 'Aurora',
@@ -3884,7 +3943,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
       },
       { name: 'Enter bridge', glyph: 'compass', state: 'A deck', run: () => board({ level: 'bridge' }) },
       { name: 'Walk the decks', glyph: 'layers', state: 'Interior', run: () => board({ level: 'stack' }) },
-      { name: 'Encyclopedia', glyph: 'book', state: '3D models', href: '/encyclopedia?object=aurora' },
+      { name: 'Encyclopedia', glyph: 'book', state: '3D models', href: entryLink('aurora') },
     ],
     port() {
       const belt = () => beltSite(s().reference) ?? beltSite('vesta')!;
@@ -3999,6 +4058,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
   );
   const command: VesselDeck = {
     watch,
+    alarm: () => (threats()?.condition === 'contact' ? conditions.contact.word : undefined),
     passage: {
       quote(to) {
         const quote = session.quotePassage(to);
@@ -4487,6 +4547,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             <div class="ab-switches">
               {overlaySwitches()}
               {trackMenu()}
+              <NextRaid controls={encounter} />
             </div>
             <div class="ab-extras">
               <button onClick={() => closeBattleTools(encounter.refocus)}>
@@ -4513,7 +4574,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             </div>
           </section>
         </Show>
-        <Show when={topMap() || gridOrders.detail()}>
+        <Show when={topMap() || (navigating() && !localGrid()) || gridOrders.detail()}>
           <Show when={encounter.hud().fleet && !encounter.hud().result}>
             <AdmiralOrders
               controls={encounter}
@@ -4957,11 +5018,9 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             ? 'Transit view. Drag to orbit, pinch or scroll to zoom. Space toggles playback. Escape exits.'
             : 'Course in Sol. Drag to orbit, pinch or scroll to zoom, or use arrows and plus or minus. Select Aurora to follow the ship.'}
         />
-        <Show when={props.unified}>
+        <Show when={props.unified && !props.admiral && chartBattle() && !engaged()}>
           <button
             class="vb-plot"
-            ref={(el) => (battleTag = el)}
-            hidden
             aria-expanded={encounter.drawer() === 'contacts' ? 'true' : 'false'}
             title="Follow a ship, fighter, missile or torpedo"
             onClick={() => encounter.panel('contacts')}
@@ -4971,7 +5030,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
             <Glyph name="down" size={13} />
           </button>
         </Show>
-        <ZoomNotice hint={panel() || courseView() || speedView() ? undefined : zoomHint()} />
+        <ZoomNotice note={news()} hint={panel() || courseView() || speedView() ? undefined : zoomHint()} />
         <Show
           when={
             props.admiral &&
@@ -5643,6 +5702,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
               tab={spaceMap()!.tab}
               status={s()}
               watch={watch()!}
+              raided={!!threats()?.groups.some((g) => g.engaged)}
               switchTo={showMap}
               pick={selectPin}
               close={() => closeMap()}
@@ -5928,7 +5988,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                   </button>
                   <a
                     class="vf-entry"
-                    href={'/encyclopedia?object=' + contact().ship.hull}
+                    href={entryLink(contact().ship.hull)}
                     target="_blank"
                     rel="noopener"
                     title="Open encyclopedia in a new tab"
@@ -6082,7 +6142,7 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                       <Glyph name="radar" size={16} /> Weapons drill
                       <span>Simulation</span>
                     </button>
-                    <a class="vf-entry" href="/encyclopedia?object=aurora" target="_blank" rel="noopener">
+                    <a class="vf-entry" href={entryLink('aurora')} target="_blank" rel="noopener">
                       <Glyph name="book" size={16} /> Encyclopedia <span>3D models</span>
                     </a>
                     <button onClick={() => inspect(fighters.find((f) => f.hull === plant().wing))}>

@@ -6,7 +6,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { answers, everyShip, fleets, rare, type Fleet } from '../src/engine/fitting/matrix';
 import { blackShip } from '../src/engine/black-ship-fleet';
 import { blackShipShip, builtHulls } from '../src/engine/black-ship/hulls';
-import { libraryShip, type LibraryId } from '../src/engine/library-hulls';
+import { libraryShip, type LibraryId } from '../src/engine/library';
 import { components, partById } from '../src/lib/fitting/components';
 import { duel } from '../src/lib/fitting/duel';
 import { HOT, totals } from '../src/lib/fitting/hardpoints';
