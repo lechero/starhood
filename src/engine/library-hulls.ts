@@ -41,7 +41,7 @@ export type LibraryHull = {
   looks?: readonly Look[];
   /** She can go dark: her drives fade and her small guns sink into the hull. */
   hides: boolean;
-  load: () => Promise<{ geometry(): BufferGeometry }>;
+  load: () => Promise<{ geometry(): BufferGeometry; cage?(): BufferGeometry; inner?(): BufferGeometry }>;
 };
 export function libraryHull(id: string): LibraryHull | undefined {
   if (!isLibraryHull(id)) return;

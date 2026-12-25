@@ -97,6 +97,11 @@ export const burnsAt = ({ plume = 1 }: Pick<Battle, 'plume'>, g: number) => pass
 export const locksAt = (store: HeatStore, now: Heat, disturbed?: Disturbed) =>
   hiding(store, now, disturbed) > 0.5 ? LOCK_HIDDEN : Infinity;
 
+/** How a missile can be sent after her from this far: on a lock, on a set course by a crew that
+ * at least sees her, or not at all. */
+export const sentAt = (store: HeatStore, now: Heat, km: number, disturbed?: Disturbed) =>
+  km <= locksAt(store, now, disturbed) ? 'lock' : km <= seenAt(store, now, disturbed) ? 'course' : undefined;
+
 /** One of three words for the bar. Color alone would not reach everyone. */
 export const heatWord = (store: HeatStore, now: Heat) =>
   now.heat < COLD * store.room ? 'cold' : now.heat < WARM * store.room ? 'warm' : 'hot';

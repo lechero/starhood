@@ -2,7 +2,7 @@
 
 This page is written by `node --import tsx scripts/fitting-table.ts`. Do not edit it by hand.
 
-A part fits when the ship has a mount of its type that is large enough, and when she can power, cool and carry it. The script takes one part off a mount as she was built, puts the new one there and asks the fitting rules. It asks about 50 parts and 142 ships. `src/engine/black-ship/proof.test.ts` asks the same questions on every test run.
+A part fits when the ship has a mount of its type that is large enough, and when she can power, cool and carry it. The script takes one part off a mount as she was built, puts the new one there and asks the fitting rules. It asks about 52 parts and 142 ships. `src/engine/black-ship/proof.test.ts` asks the same questions on every test run.
 
 ## Parts
 
@@ -23,43 +23,45 @@ The three columns count the ships of each universe that can take the part at onc
 | Hawk pod | M | bay | 10 of 46 | 12 of 30 | 30 of 66 |  |
 | Counter missile tubes | S | bay | 10 of 46 | 15 of 30 | 40 of 66 |  |
 | Mine clip | XS | external | 27 of 46 | 18 of 30 | 43 of 66 |  |
-| Fighter shield | XS | internal | 37 of 46 | 26 of 30 | 56 of 66 |  |
+| Fighter shield | XS | internal | 37 of 46 | 26 of 30 | 55 of 66 |  |
 | Double-layer shield | L | internal | 6 of 46 | 10 of 30 | 17 of 66 |  |
 | Large double-layer shield | XL | internal | 1 of 46 | 5 of 30 | 6 of 66 |  |
-| Shield capacitor | M | internal | 33 of 46 | 22 of 30 | 32 of 66 |  |
+| Shield capacitor | M | internal | 33 of 46 | 22 of 30 | 31 of 66 |  |
 | Hangar field | S | external | 20 of 46 | 17 of 30 | 31 of 66 |  |
 | Reactive tiles | S | external | 20 of 46 | 17 of 30 | 28 of 66 |  |
 | Reactive armor | L | external | 4 of 46 | 6 of 30 | 5 of 66 |  |
-| Drazzan shell armor | L | external | 3 of 46 | 6 of 30 | 5 of 66 |  |
+| Drazzan shell armor | L | external | 3 of 46 | 6 of 30 | 4 of 66 |  |
 | Great Drazzan shell | XL | external | 0 of 46 | 0 of 30 | 1 of 66 | Two hulls have an outside mount of size XL that comes off. |
-| Fighter power cell | XS | internal | 37 of 46 | 26 of 30 | 58 of 66 |  |
-| Plasma core | L | internal | 8 of 46 | 13 of 30 | 20 of 66 |  |
+| Fighter power cell | XS | internal | 37 of 46 | 26 of 30 | 57 of 66 |  |
+| Plasma core | L | internal | 8 of 46 | 13 of 30 | 19 of 66 |  |
 | Tri-reactor plasma core | XL | internal | 5 of 46 | 5 of 30 | 12 of 66 |  |
 | Antimatter generator | XL | internal | 1 of 46 | 5 of 30 | 8 of 66 | Never leaves the ship it was built into. |
-| Heat bank | M | internal | 33 of 46 | 22 of 30 | 32 of 66 |  |
-| Large heat bank | L | internal | 13 of 46 | 13 of 30 | 18 of 66 |  |
+| Heat bank | M | internal | 33 of 46 | 22 of 30 | 31 of 66 |  |
+| Large heat bank | L | internal | 13 of 46 | 13 of 30 | 17 of 66 |  |
 | Quiet drive | L | external | 4 of 46 | 7 of 30 | 5 of 66 |  |
-| Afterburner | XS | internal | 37 of 46 | 26 of 30 | 52 of 66 |  |
-| Inertial dampers | XS | internal | 37 of 46 | 26 of 30 | 56 of 66 |  |
+| Afterburner | XS | internal | 37 of 46 | 26 of 30 | 51 of 66 |  |
+| Inertial dampers | XS | internal | 37 of 46 | 26 of 30 | 55 of 66 |  |
 | Stealth skin, light | M | external | 19 of 46 | 13 of 30 | 21 of 66 |  |
-| Stealth skin | L | external | 4 of 46 | 6 of 30 | 5 of 66 |  |
+| Stealth skin | L | external | 4 of 46 | 6 of 30 | 4 of 66 |  |
 | Stealth skin, capital | XL | external | 0 of 46 | 0 of 30 | 2 of 66 | Two hulls have an outside mount of size XL that comes off. |
 | Active scanner | M | external | 19 of 46 | 12 of 30 | 18 of 66 |  |
 | Probe rack | S | bay | 10 of 46 | 15 of 30 | 40 of 66 |  |
 | Comm scrambler | S | external or internal | 37 of 46 | 23 of 30 | 40 of 66 |  |
-| Cyberwarfare suite | M | internal | 33 of 46 | 22 of 30 | 32 of 66 |  |
-| Captain’s chair | XS | internal | 37 of 46 | 26 of 30 | 50 of 66 |  |
-| Fighter AI | XS | internal | 37 of 46 | 26 of 30 | 56 of 66 |  |
+| Cyberwarfare suite | M | internal | 33 of 46 | 22 of 30 | 31 of 66 |  |
+| Captain’s chair | XS | internal | 37 of 46 | 26 of 30 | 49 of 66 |  |
+| Fighter AI | XS | internal | 37 of 46 | 26 of 30 | 55 of 66 |  |
 | Drop pod rack | M | bay | 10 of 46 | 14 of 30 | 31 of 66 |  |
 | Boarding pod rack | L | bay | 0 of 46 | 0 of 30 | 20 of 66 | Every other universe builds her large bays into the hull. |
 | Mining drone bay | L | bay | 0 of 46 | 0 of 30 | 20 of 66 | Every other universe builds her large bays into the hull. |
-| Small fabricator | M | internal | 32 of 46 | 22 of 30 | 30 of 66 |  |
+| Small fabricator | M | internal | 32 of 46 | 22 of 30 | 29 of 66 |  |
 | Full fabricator with ore works | L | internal | 8 of 46 | 12 of 30 | 17 of 66 |  |
 | Medicare pods | S | bay | 10 of 46 | 15 of 30 | 41 of 66 |  |
 | Brig | S | bay | 10 of 46 | 15 of 30 | 41 of 66 |  |
-| Hydroponic garden | M | internal | 33 of 46 | 22 of 30 | 32 of 66 |  |
+| Hydroponic garden | M | internal | 33 of 46 | 22 of 30 | 31 of 66 |  |
 | Magnetic clamp | S | external | 20 of 46 | 17 of 30 | 31 of 66 |  |
 | Ship clamps | XL | external | 0 of 46 | 0 of 30 | 4 of 66 | For a station with an outside mount of size XL. |
+| Small ship clamps | L | external | 4 of 46 | 7 of 30 | 5 of 66 | Every other universe builds her large bays into the hull. |
+| Landing hall | XL | bay | 0 of 46 | 0 of 30 | 6 of 66 | For a station with a hall of size XL. |
 
 ## Ships as built
 
@@ -68,7 +70,7 @@ A ship as built uses about four fifths of what she offers. A ship with free moun
 | Ship | Meters | Mounts | Free | Power | Cooling | Mass |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Aquilon Mark II | 38 | 15 | 1 | 64% | 52% | 72% |
-| Hidden asteroid station | 2,400 | 11 | 6 | 18% | 43% | 62% |
+| Hidden asteroid station | 2,400 | 11 | 4 | 23% | 80% | 80% |
 | Beak | 300 | 18 | 0 | 80% | 80% | 80% |
 | Cayston corvette | 800 | 28 | 2 | 80% | 80% | 80% |
 | Civil defense fighter | 17 | 8 | 1 | 50% | 67% | 80% |
@@ -127,7 +129,7 @@ A ship as built uses about four fifths of what she offers. A ship with free moun
 | Tilgor fighter | 20 | 8 | 0 | 50% | 67% | 79% |
 | Station tug | 45 | 3 | 1 | 6% | 44% | 42% |
 | Ur Diviner ship | 1,000 | 2 | 2 | 0% | 0% | 0% |
-| Volantis orbital dock | 3,000 | 31 | 7 | 57% | 62% | 72% |
+| Volantis orbital dock | 3,000 | 31 | 6 | 80% | 80% | 80% |
 | Vulture Mark I | 22 | 15 | 2 | 75% | 67% | 79% |
 | Waste container | 40 | 0 | 0 | 0% | 0% | 0% |
 | Wood Shaft | 8,000 | 104 | 11 | 67% | 71% | 80% |

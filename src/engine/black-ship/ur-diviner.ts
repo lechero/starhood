@@ -97,10 +97,8 @@ function drawSign(b: HullBuilder) {
   );
 }
 
-export function geometry() {
-  const b = new HullBuilder(),
-    roll = random('ur-diviner');
-
+/** What turns inside the cage. The sign is on it and turns with it. */
+function ball(b: HullBuilder) {
   // The ball, and one cold line of light around it where it turns.
   const back = Array.from({ length: 23 }, (_, i) => (i * Math.PI) / 22);
   b.skin(back.map((a) => Array.from({ length: 44 }, (_, k) => hull(polar(Math.max(0.002, Math.min(Math.PI - 0.002, a)), (k * Math.PI) / 22, BALL)))), silver); // prettier-ignore
@@ -109,6 +107,28 @@ export function geometry() {
   belt(1.545, 1.597, BALL + 0.9, bark);
   belt(1.565, 1.577, BALL + 1.6, cold, 0.8);
   drawSign(b);
+}
+/** The ball by itself, for a picture in which it turns about her keel. */
+export function inner() {
+  const b = new HullBuilder();
+  ball(b);
+  return b.geometry();
+}
+
+export function geometry() {
+  const b = new HullBuilder();
+  ball(b);
+  grow(b);
+  return b.geometry();
+}
+/** What stands still when the ball turns: her cage and the six lights. */
+export function cage() {
+  const b = new HullBuilder();
+  grow(b);
+  return b.geometry();
+}
+function grow(b: HullBuilder) {
+  const roll = random('ur-diviner');
 
   // Three hoops around the axis hold the cage: around the face, the middle and the back.
   const wave = (k: number, by: number) => Math.sin((k * Math.PI) / 6) * by;
@@ -197,5 +217,4 @@ export function geometry() {
       b.patch([ring(18, -9), ring(16, 5), ring(12, 6)], bark);
       b.patch([ring(12, 5.6), ring(6, 5.6), ring(0.1, 5.6)], lamp, 1.5);
     }
-  return b.geometry();
 }

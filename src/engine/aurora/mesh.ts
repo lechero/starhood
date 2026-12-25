@@ -420,6 +420,8 @@ export function auroraMaterial(registry?: Texture, cutaway = false, scarred = fa
       gloss: { value: 0 },
       // 0 for a hull that was grown and has no plates.
       plates: { value: 1 },
+      // Seconds, for a ship with a few bad lamps. At 0 every lamp burns.
+      flicker: { value: 0 },
       ceiling: { value: 50 },
       openPanels: { value: false },
       flightSection: { value: false },
@@ -427,6 +429,7 @@ export function auroraMaterial(registry?: Texture, cutaway = false, scarred = fa
     vertexShader: `
       ${plantLights}
       attribute float glow;
+      uniform float flicker;
       varying vec3 local,paint,N,eye;
       varying float emissive;
       #include <morphtarget_pars_vertex>
@@ -445,6 +448,11 @@ export function auroraMaterial(registry?: Texture, cutaway = false, scarred = fa
         vec4 p=modelViewMatrix*place;
         local=place.xyz; eye=-p.xyz;
         paint=color; emissive=glow;
+        // One orange lamp in five, all of its points together, goes out now and then.
+        if(flicker>0.&&glow>.7&&color.r>2.5*color.b){
+          float lamp=fract(sin(dot(floor(position/9.),vec3(12.99,78.23,37.72)))*43758.55);
+          if(lamp<.2)emissive*=mix(1.,.12,step(.62,fract(sin(floor(flicker*(5.+20.*lamp))*(3.1+lamp))*917.3)));
+        }
         #ifdef USE_INSTANCING_COLOR
         // Parts wear the coat of their ship. What glows keeps its own color.
         paint*=mix(instanceColor,vec3(1.),step(.02,glow));

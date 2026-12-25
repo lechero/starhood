@@ -245,6 +245,19 @@ describe('one ship against another', () => {
     expect(wins('tbs-noir-navio', 'tbs-navy-battleship')).toBeLessThan(0.1);
   });
 
+  it('lets the Beak win by striking and leaving, and lose by staying', () => {
+    const pirate = { ship: ship('tbs-pirate-destroyer') };
+    const share = (strikes: boolean) =>
+      Array.from({ length: 40 }, (_, i) =>
+        duel([{ ship: ship('tbs-beak'), strikes }, pirate], 20_000, `strike:${i}`),
+      ).filter((d) => d.winner === 0).length / 40;
+    expect(share(false)).toBeLessThan(0.1);
+    expect(share(true)).toBeGreaterThan(0.9);
+    // A ship without a skin has nowhere to hide, so it is all the same to her.
+    const plain = (strikes: boolean) => duel([{ ship: ship('tns-tripoli'), strikes }, pirate], 20_000, 'plain');
+    expect(plain(true)).toEqual(plain(false));
+  });
+
   it('lets a corvette of the Navy beat a pirate who calls a freighter a destroyer', () => {
     expect(wins('tbs-pirate-destroyer', 'tbs-corvette-escort')).toBeLessThan(0.35);
     expect(wins('tbs-pirate-destroyer', 'tbs-corvette-heavy')).toBeLessThan(0.1);

@@ -1,4 +1,6 @@
+import type { Vec3 } from '../../lib/astro/kepler';
 import type { MountRow } from '../../lib/fitting/hardpoints';
+import type { LibraryId } from '../library-hulls';
 
 // What a hull tells about herself, beside her mesh. It is plain data, so the
 // save and the fitting rules can read it without three.js.
@@ -31,6 +33,15 @@ export type HullSpec = {
   sleeps?: true;
   /** She was grown, or cast in one piece: no plates and no seams. */
   seamless?: true;
+  /** What moves about her while somebody looks. */
+  alive?: {
+    /** Her builder has an `inner` that turns about the keel in its `cage`. */
+    turns?: true;
+    /** A few of her orange lamps are about to fail. */
+    flickers?: true;
+    /** Small craft that come and go, each from one place to another, in hull units. */
+    lanes?: { hull: LibraryId; ways: [from: Vec3, to: Vec3][] };
+  };
   /** Her mounts and what sits on them as built. */
   mounts: MountRow[];
 };

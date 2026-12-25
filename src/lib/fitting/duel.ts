@@ -2,10 +2,10 @@ import type { Vec3 } from '../astro/kepler';
 import { ENGINES } from '../flight/ranges';
 import { random } from '../world/random';
 import { battleOf, type Battle, type Gun } from './battle';
-import { aimAt, beamMeets, finds, linkAim, mindAt, strainOf } from './clash';
+import { aimAt, beamMeets, courseMeets, finds, linkAim, mindAt, strainOf } from './clash';
 import { partById, rounds, type Ammo } from './components';
 import { totals, type Loadout } from './hardpoints';
-import { cold, locksAt, shotHeat, SWEEP, warm } from './heat';
+import { cold, COLD, seenAt, sentAt, shotHeat, SWEEP, warm } from './heat';
 import type { Ship } from './locker';
 
 // Two fitted ships fight, second by second. It is small on purpose: it says
@@ -44,6 +44,10 @@ const SURGE = 3;
 const DRIVE = 0.1;
 /** Seconds after which both break off. The one with less hull left has lost. */
 export const LONGEST = 1800;
+/** Where a ship that strikes and leaves goes to cool down: outside the reach of every gun and out of sight. */
+const AWAY = 100_000;
+/** The share of her room for heat below which she comes back. */
+const RESTED = 0.05;
 /** The ranges a captain weighs, in kilometres. The first is as near as ships come. */
 const STATIONS = [5, 300, 1000, 3000, 8000, 20_000];
 
@@ -55,6 +59,8 @@ export type Fighter = {
   view?: Vec3;
   /** A friend near by who does not shoot. With a link aboard both, they aim by one map. */
   friend?: Pick<Battle, 'links'>;
+  /** She fires until her heat would show, slips away to cool and comes back. Only a ship under a skin can. */
+  strikes?: boolean;
 };
 export type Duel = {
   /** Null when both are gone, or when both break off with the same share of hull. */
@@ -114,7 +120,7 @@ const engines: Record<Ammo, number | undefined> = {
   'drone-ripper': undefined,
 };
 
-function muster({ ship, loadout = ship.standard, view = [1, 0, 0], friend }: Fighter, roll: () => number) {
+function muster({ ship, loadout = ship.standard, view = [1, 0, 0], friend, strikes }: Fighter, roll: () => number) {
   const { frame } = ship;
   const battle = battleOf(ship, loadout);
   const sum = totals(frame, loadout, partById);
@@ -139,6 +145,8 @@ function muster({ ship, loadout = ship.standard, view = [1, 0, 0], friend }: Fig
   return {
     battle,
     friend,
+    strikes: !!strikes && (battle.heat?.cloak ?? 0) > 0.5,
+    away: false,
     length: frame.length / 1000,
     whole: hull,
     hull,
@@ -173,7 +181,7 @@ function muster({ ship, loadout = ship.standard, view = [1, 0, 0], friend }: Fig
     /** Rounds in the magazines, for whichever launcher is empty first. */
     spare: battle.missiles - battle.launchers.reduce((n, l) => n + l.holds, 0),
     decoys: battle.decoys,
-    inbound: [] as { at: number; count: number; round: Ammo }[],
+    inbound: [] as { at: number; count: number; round: Ammo; meets: number }[],
   };
 }
 type Party = ReturnType<typeof muster>;
@@ -202,6 +210,15 @@ const station = (me: Party, them: Party) =>
   STATIONS.map((r) => ({ r, gain: harm(me, them, r) / (harm(them, me, r) + 0.1) })).reduce((a, b) =>
     b.gain > a.gain ? b : a,
   ).r;
+
+/** What gives her away beside her heat. A field that climbs lights up, and a sweep is heard. */
+const shown = (p: Party, now: number) => ({
+  loud: p.shield < p.battle.shield.strength,
+  sweeps: now < p.heard,
+});
+/** Whether a ship that breaks off is out of sight. */
+const gone = (p: Party, range: number, now: number) =>
+  p.away && range > seenAt(p.battle.heat!, p.warmth, shown(p, now));
 
 /** One hit. What the field cannot hold goes on into the hull. */
 function strike(
@@ -244,9 +261,17 @@ function strike(
 export function duel(fighters: readonly [Fighter, Fighter], range: number, seed: string): Duel {
   const roll = random(seed);
   const parties = [muster(fighters[0], roll), muster(fighters[1], roll)] as const;
-  const wanted = [station(parties[0], parties[1]), station(parties[1], parties[0])];
+  const places = [station(parties[0], parties[1]), station(parties[1], parties[0])];
   let now = 0;
   for (; now < LONGEST && parties.every((p) => p.hull > 0); now++) {
+    for (const me of parties)
+      if (me.strikes) {
+        const full = me.warmth.heat / me.battle.heat!.room;
+        me.away = me.away ? full > RESTED : full > COLD;
+      }
+    // Once she has slipped away nobody knows where to go or where to shoot.
+    const lost = parties.map((_, i) => gone(parties[1 - i], range, now));
+    const wanted = parties.map((p, i) => (p.away ? AWAY : lost[i] ? range : places[i]));
     const moving = parties.map((p, i) => Math.abs(range - wanted[i]) > 1);
     const shift = parties.reduce((n, p, i) => (moving[i] ? n + Math.sign(wanted[i] - range) * RUN * p.nimble : n), 0);
     // Neither runs past the place that she was making for.
@@ -269,11 +294,16 @@ export function duel(fighters: readonly [Fighter, Fighter], range: number, seed:
           me.burner = undefined;
         }
         const quick = me.nimble * (now < me.burns ? me.battle.burner!.times : 1);
-        for (const { count, round } of salvos) {
+        for (const { count, round, meets } of salvos) {
           let beams = me.battle.stops * (1 + mindAt(me.battle, me.strain).defense),
             through = 0;
           for (let n = 0; n < count; n++) {
             if (beams >= 1 && beams-- && roll() < STOP) continue;
+            // On a set course nothing turns after her, and no decoy leads it astray.
+            if (meets) {
+              if (roll() < meets) through++;
+              continue;
+            }
             if (roll() > CATCH / quick) continue;
             if (me.decoys > 0 && me.decoys--) continue;
             through++;
@@ -291,13 +321,14 @@ export function duel(fighters: readonly [Fighter, Fighter], range: number, seed:
       me.strain += strainOf(1, me.shield < me.battle.shield.strength, false);
       const { aim } = mindAt(me.battle, me.strain);
       const sure = (1 + aim + linkAim(me.battle, me.friend, them.battle, range)) * aimAt(me.battle, them.battle);
+      const quiet = me.away || lost[i];
       let shots = 0;
       const worn = them.shield <= HOLD * them.battle.shield.strength;
       const bearing = me.guns.filter(({ gun }) => range <= gun.reach && bears(gun, me.view));
       const wears = !worn && bearing.some(({ gun }) => !heavy(gun) && hits(gun, range, them) > 0.3);
       for (const mount of bearing) {
         const { gun } = mount;
-        if (now < mount.ready || (wears && heavy(gun)) || !charge || me.warmth.waits) continue;
+        if (now < mount.ready || (wears && heavy(gun)) || !charge || me.warmth.waits || quiet) continue;
         const chance = hits(gun, range, them);
         // Nobody wastes a slug on a target that will be gone.
         if (chance < 0.05) continue;
@@ -313,16 +344,19 @@ export function duel(fighters: readonly [Fighter, Fighter], range: number, seed:
         if (roll() < chance * sure) blows.push(() => strike(them, now, gun.damage, gun.shield, gun.armor, heavy(gun)));
       }
       for (const tube of me.tubes) {
-        if (now < tube.ready || !opens(tube.door, me.view) || me.warmth.waits) continue;
+        if (now < tube.ready || !opens(tube.door, me.view) || me.warmth.waits || quiet) continue;
         // A seeker needs something to hold on to. A field under fire lights up, and then it has that.
-        const { heat, shield } = them.battle;
-        const shows = { loud: them.shield < shield.strength, sweeps: now < them.heard };
-        if (heat && now >= me.holds && range > locksAt(heat, them.warmth, shows)) {
+        const { heat } = them.battle;
+        const way = heat && now >= me.holds ? sentAt(heat, them.warmth, range, shown(them, now)) : 'lock';
+        let meets = 0;
+        if (way !== 'lock') {
           // A probe looks without a sound. A sweep finds her too, and tells everybody who made it.
           if (me.probes > 0) me.probes--;
           else if (finds(me.battle, range)) me.heard = now + SWEEP;
+          // Without a lock a crew that sees her draws a line and lets go.
+          else if (way) meets = courseMeets(them.length * 1000, range);
           else continue;
-          me.holds = now + SWEEP;
+          if (!meets) me.holds = now + SWEEP;
         }
         const fresh = Math.min(me.spare, Math.max(0, tube.tubes - tube.left));
         const count = Math.min(tube.tubes, tube.left + fresh);
@@ -331,7 +365,7 @@ export function duel(fighters: readonly [Fighter, Fighter], range: number, seed:
         tube.left += fresh - count;
         tube.ready = now + tube.cycle;
         const [round] = tube.rounds;
-        them.inbound.push({ at: now + range / engines[round]!, count, round });
+        them.inbound.push({ at: now + range / engines[round]!, count, round, meets });
         shots += shotHeat(tube.part);
       }
       if (me.battle.heat) me.warmth = warm(me.battle.heat, me.warmth, 1, shots);

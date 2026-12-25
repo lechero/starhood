@@ -4,7 +4,7 @@ import type { Component } from '../../lib/fitting/components';
 import type { Mount, Size } from '../../lib/fitting/hardpoints';
 import { HullBuilder } from '../aurora/mesh';
 import { laserGun, particleGun, pulseBeam } from './parts/beams';
-import { cargoFrame, droneBay, dropBlock, fighterBay, shipDock, shuttleBay, troopBay } from './parts/bays';
+import { cargoFrame, droneBay, dropBlock, fighterBay, shipDock, shuttleBay, shuttleHall, troopBay } from './parts/bays';
 import { coilGun, kineticDefense, massDriver } from './parts/coils';
 import { coolantLoop, radiator } from './parts/cooling';
 import { buoy, disruptor, ftlDrive, preciseDrive } from './parts/drives';
@@ -196,6 +196,8 @@ const draws: Record<string, Draw> = {
   garden: (pen, part) => garden(pen, part.length),
   'clamp-s': (pen, part) => clamp(pen, part.length),
   'berth-xl': (pen, part) => shipClamps(pen, part.length),
+  'berth-l': (pen, part) => shipClamps(pen, part.length),
+  'shuttle-hall': (pen, part) => shuttleHall(pen, part.length, room(part), 40),
 };
 
 /** A plain stand-in of the right size, for a part without a model of its own. */

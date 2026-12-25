@@ -53,6 +53,8 @@ export const rare: Record<string, string> = {
   'shell-xl': 'Two hulls have an outside mount of size XL that comes off.',
   'skin-xl': 'Two hulls have an outside mount of size XL that comes off.',
   'berth-xl': 'For a station with an outside mount of size XL.',
+  'berth-l': 'Every other universe builds her large bays into the hull.',
+  'shuttle-hall': 'For a station with a hall of size XL.',
   'pod-rack': 'Every other universe builds her large bays into the hull.',
   'mining-drones': 'Every other universe builds her large bays into the hull.',
 };

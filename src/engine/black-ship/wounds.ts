@@ -13,6 +13,8 @@ export type Hurt = {
   heat: number;
   /** Her engines are dead. */
   dark?: true;
+  /** Nobody steers her any more. */
+  tumbles?: true;
   /** Her lamps and windows are out too. */
   unlit?: true;
   /** Her hull is bent. Her guns are gone with what they stood on. */
@@ -47,6 +49,7 @@ export const hurt: Partial<Record<BlackShipHull, Hurt>> = {
     ],
     heat: 1,
     dark: true,
+    tumbles: true,
   },
   // A container of methane against the outer hull. She limps away.
   'tbs-corvus': {

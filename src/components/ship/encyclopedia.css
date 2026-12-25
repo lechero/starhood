@@ -236,6 +236,8 @@ body:has(.ec) .sh-header{display:none}
   :is(.ec-scene,.ec-idea)>svg text{font-size:24px}
   .ec-rows li>*{grid-template-columns:minmax(0,1fr);gap:4px}
   .ec-reader dl>div{grid-template-columns:96px minmax(0,1fr)}
-  .ec-try>header p{display:none}
+  /* What a shot did is told here, so a phone has it on a line of its own. */
+  .ec-try>header{flex-wrap:wrap;gap:4px 16px}
+  .ec-try>header p{order:1;width:100%;font-size:13px;line-height:1.4}
   .ec-try>header h2{margin-right:auto}
 }
