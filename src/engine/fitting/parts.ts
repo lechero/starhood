@@ -192,6 +192,29 @@ export function partModel(part: Component, mount: Mount = part.mounts[0], detail
   return model;
 }
 
+export type Turning = {
+  /** The part without its barrels. */
+  still: BufferGeometry;
+  /** One set of barrels round the X axis, and where each set stands on the part. */
+  barrels: BufferGeometry;
+  at: Vec3[];
+};
+const turning = new Map<string, Turning | undefined>();
+/** A rotary gun in two pieces, so that its barrels can turn. Shared like the model. */
+export function turningModel(part: Component): Turning | undefined {
+  if (part.effect.kind !== 'gun' || part.family !== 'gun') return;
+  if (!turning.has(part.id)) {
+    const b = new HullBuilder(),
+      rotor = { b: new HullBuilder(), at: [] as Vec3[] };
+    (draws[part.id] ?? standIn)({ b, detail: 'near', near: true, steps: sides[part.size], rotor }, part, false);
+    turning.set(
+      part.id,
+      rotor.at.length ? { still: b.geometry(), barrels: rotor.b.geometry(), at: rotor.at } : undefined,
+    );
+  }
+  return turning.get(part.id);
+}
+
 /** The flat cap on a mount with nothing on it, in metres. */
 export function capModel(size: Size): BufferGeometry {
   const key = 'cap:' + size;

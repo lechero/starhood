@@ -244,7 +244,11 @@ export function libraryView(
     if (body?.morphTargetInfluences) body.morphTargetInfluences[0] = 1 - awake;
     lamps.visible = !spec.sleeps || awake > 0.5;
     if (other?.root.visible) other.light?.(camera, sun.set(0.56, -0.69, -0.66).applyQuaternion(camera.quaternion));
-    guns?.update(detail === 'Weapons' ? seconds : -1, (2 * Math.tan((camera.fov * Math.PI) / 360)) / h);
+    if (guns) {
+      const time = detail === 'Weapons' ? seconds : -1;
+      guns.update(time, (2 * Math.tan((camera.fov * Math.PI) / 360)) / h);
+      if (!reduced) parts.turn(time, guns.starts);
+    }
     renderer.render(scene, camera);
     return moving || turning || Math.abs(distance - range) > 0.02 || pivot.distanceToSquared(target) > 0.0001;
   };

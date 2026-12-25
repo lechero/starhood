@@ -312,6 +312,7 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
       sky.group.position.copy(camera.position);
       time += dt;
       if (guns) {
+        if (!reduced.matches) parts?.turn(fired, guns.starts);
         if (guns.update(fired, (1.4 * Math.tan((camera.fov * Math.PI) / 360)) / h)) fired += dt;
         else cease();
       }

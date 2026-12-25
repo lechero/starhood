@@ -49,6 +49,16 @@ function rotary(pen: Pen, x0: number, x1: number, y: number, z: number, r: numbe
     );
     return [x1, y, z];
   }
+  // Fins of the cooling sleeve, open towards the muzzle. They stand still.
+  for (const [i, x] of spread(6, x0 + l * 0.29, x0 + l * 0.58).entries())
+    hoop(pen, 'x', [x, y, z], r * 1.0, r * 0.22, l * 0.022, i % 2 ? shell : dark, { n: 12 });
+  const muzzle: Vec3 = [x1, y, z];
+  if (pen.rotor) {
+    pen.rotor.at.push([0, y, z]);
+    if (pen.rotor.at.length > 1) return muzzle;
+    pen = { ...pen, b: pen.rotor.b };
+    y = z = 0;
+  }
   tube(
     pen,
     [
@@ -72,11 +82,8 @@ function rotary(pen: Pen, x0: number, x1: number, y: number, z: number, r: numbe
       { y: y + 0.6 * r * Math.cos(a), z: z + 0.6 * r * Math.sin(a), cap: bore, n: 6, ends: 'last' },
     );
   }
-  // Fins of the cooling sleeve, open towards the muzzle.
-  for (const [i, x] of spread(6, x0 + l * 0.29, x0 + l * 0.58).entries())
-    hoop(pen, 'x', [x, y, z], r * 1.0, r * 0.22, l * 0.022, i % 2 ? shell : dark, { n: 12 });
   hoop(pen, 'x', [x1 - l * 0.12, y, z], r * 0.94, r * 0.2, l * 0.05, dark, { n: 12 });
-  return [x1, y, z];
+  return muzzle;
 }
 
 export function chainGun(pen: Pen, length: number, twin = false): Vec3[] {

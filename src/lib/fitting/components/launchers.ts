@@ -57,8 +57,8 @@ export const launchers: Component[] = [
     effect: { kind: 'launcher', tubes: 2, holds: HULLS.Frigate.rounds, cycle: 45, rounds: light },
     rating: 1.5,
     text: 'A rack of cells with sliding doors, fed from the hold.',
-    basis: stated('ch 7, 1:07:30'),
-    universe: 'new-species',
+    basis: ours,
+    universe: 'starhood',
   },
   {
     id: 'tubes-l',

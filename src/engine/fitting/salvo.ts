@@ -52,7 +52,14 @@ export type Light = {
   wave?: true;
 };
 export type Drone = { at: Vec3; hit: number };
-export type SalvoPlan = { shots: Shot[]; lights: Light[]; drones: Drone[]; seconds: number };
+export type SalvoPlan = {
+  shots: Shot[];
+  lights: Light[];
+  drones: Drone[];
+  /** When each mount opens fire, in seconds. */
+  starts: Record<string, number>;
+  seconds: number;
+};
 
 const REACH = 230,
   LANE = 30;
@@ -77,6 +84,7 @@ export function salvoPlan(body: Body, loadout: Loadout): SalvoPlan {
   const scale = unitsPerMetre(body.length);
   const shots: Shot[] = [],
     lights: Light[] = [];
+  const starts: Record<string, number> = {};
   const lanes = new Map<string, Drone>();
   // Guns that aim at the same place share a drone. The last hit breaks it.
   const mark = (at: Vec3): Drone => {
@@ -100,7 +108,7 @@ export function salvoPlan(body: Body, loadout: Loadout): SalvoPlan {
     const pattern = patternOf(part),
       long = Math.max(0.5, part.length * scale);
     const up = guns[0].facing[2] > 0.9 && part.family === 'launcher';
-    let start = place * step;
+    let start = (starts[point.id] = place * step);
     if (part.family === 'mac') {
       // The rings of light fill from the breech to the muzzle, and then she fires.
       const matrix = seat(point, scale),
@@ -179,7 +187,7 @@ export function salvoPlan(body: Body, loadout: Loadout): SalvoPlan {
       lights.push({ at: [...point.at], start: 0.8 * n, rise: 0.4, fall: 2.2, size: 330, color: 0x8f7bff, wave: true });
   }
   const seconds = Math.max(0, ...shots.map((s) => s.start + s.flight), ...lights.map((l) => l.start + l.rise + l.fall));
-  return { shots, lights, drones: [...lanes.values()], seconds };
+  return { shots, lights, drones: [...lanes.values()], starts, seconds };
 }
 
 const tint = (color: number) => [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255];
@@ -308,6 +316,7 @@ export function salvo(body: Body, loadout: Loadout, material: Material) {
   return {
     root,
     seconds: plan.seconds,
+    starts: plan.starts,
     /** Show the salvo at a time. Hidden before its start and after its end. `pixelSize` is
      * the size of a pixel one unit away, so that a thin round never falls between two. */
     update(time: number, pixelSize: number) {

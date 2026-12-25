@@ -88,7 +88,7 @@ export const macs: Component[] = [
     effect: { kind: 'gun', reach: 'macMega', damage: 420, cycle: 300, shield: 0.8, armor: 1.8, slows: 40 },
     rating: 10,
     text: 'A battleship’s main gun. A miss flies on, so the line behind the target has to be clear.',
-    basis: stated('ch 21, 3:52:28'),
+    basis: stated('ch 21, 3:52:29'),
     universe: 'new-species',
   },
   {

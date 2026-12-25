@@ -33,7 +33,7 @@ const drive = (id: string, name: string, size: Size, length: number, power: numb
   effect: { kind: 'jump', charge: 90, cools: 300 },
   rating: 0,
   text: 'Charges, jumps and then has to cool. Without cooling it goes critical in minutes.',
-  basis: stated('ch 7, 1:11:08; ch 22, 4:17:50'),
+  basis: stated('ch 7, 1:11:25; ch 22, 4:17:50'),
   universe: 'new-species',
 });
 const thrusters = (id: string, name: string, size: Size, length: number, power: number, heat: number): Component => ({
@@ -93,7 +93,7 @@ export const machinery: Component[] = [
     effect: { kind: 'jump', charge: 30, cools: 300, precise: true },
     rating: 1,
     text: 'Short, exact jumps in the middle of a fight. Humans make it, and it is expensive.',
-    basis: stated('ch 17, 2:50:48'),
+    basis: stated('ch 17, 2:50:57'),
   },
   thrusters('thrusters-s', 'Thruster set, light', 'S', 6, 2, 2),
   thrusters('thrusters-m', 'Thruster set', 'M', 20, 10, 8),
