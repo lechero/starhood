@@ -1,6 +1,6 @@
 import type { Vec3 } from '../../lib/astro/kepler';
 import { HullBuilder } from '../aurora/mesh';
-import { U, fillet, mirror, sides, sweep } from '../hull-kit';
+import { U, fillet, mirror, sides, sweep, type P2 } from '../hull-kit';
 import {
   bark,
   bayBed,
@@ -8,8 +8,10 @@ import {
   dockMouth,
   hatch,
   hullNumber,
+  knotted,
   lug,
   mainDrive,
+  moored,
   on,
   paint,
   place,
@@ -42,17 +44,7 @@ const hull = [
   [900, 70, 60, -58, 42, -34, 32, 44, 9],
   [946, 52, 54, -53, 34, -30, 30, 36, 9],
 ];
-const section = ([, half, top, bottom, keel, chine, belt, deck, round]: number[]) =>
-  fillet(
-    mirror([
-      [keel, bottom],
-      [half, chine],
-      [half, belt],
-      [deck, top],
-    ]),
-    round,
-    3,
-  );
+const section = knotted();
 export const skin = skinOf(hull, section);
 
 // A cheek of the bow, about its own middle: station, half width, top and bottom.
@@ -115,6 +107,33 @@ export const lasers = (side: number): Place[] => [
   place(884, side * 84, 49),
   place(884, side * 84, -47, KEEL),
 ];
+
+/** A far copy of her for the dock of a carrier. The place is her middle, her
+ * bow looks along it, and `k` is the size of one of her thousandths there. */
+export function berthed(b: HullBuilder, p: Place, k: number) {
+  const { plate, pale, weathered, deep, recess } = paint;
+  const part = (from: number, to: number, y: number, w: number, z: number, h: number, tint: number, cap = tint) =>
+    block(b, p, [(500 - to) * k, (500 - from) * k], [(y - w) * k, (y + w) * k], [(z - h) * k, (z + h) * k], tint, {
+      round: 0,
+      bevel: 3 * k,
+      cap,
+    });
+  // Few of her knots do at this size.
+  const some = (knots: number[][], ...at: number[]) => at.map((i) => knots.at(i)!);
+  const o = { step: 400, cap: deep };
+  moored(b, p, k, some(hull, 0, 4, -1), section, plate, o);
+  moored(b, p, k, some(bridge, 1, 3), dome, pale, o);
+  part(0, 291, 0, 40, 0, 8, recess);
+  for (const side of sides) {
+    const outline = (row: number[]) => cheekSection(row).map(([y, z]): P2 => [y + side * CHEEK, z]);
+    moored(b, p, k, some(cheek, 0, 2, -1), outline, side > 0 ? plate : pale, o);
+    // Cannons over and under the web, thruster blocks and drives.
+    part(5, 280, 0, 11, side * 26, 11, pale, weathered);
+    part(950, 1000, 0, 40, side * 33, 30, deep);
+    for (const s of [157, 886]) part(s - 50, s + 50, side * 90, 13, 0, 36, weathered);
+    part(647, 817, side * 80, 2, -4, 20, recess);
+  }
+}
 
 export function geometry() {
   const b = new HullBuilder();

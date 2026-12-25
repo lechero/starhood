@@ -2,7 +2,7 @@ import type { Vec3 } from '../../lib/astro/kepler';
 import { random } from '../../lib/world/random';
 import type { HullBuilder } from '../aurora/mesh';
 import { ringRadius } from '../fitting/shapes';
-import { U, at, ease, fillet, sides, stops, type P2 } from '../hull-kit';
+import { U, at, ease, fillet, mirror, sides, stops, sweep, type P2 } from '../hull-kit';
 
 // The shipyard of the United Systems: plates laid like bark over a dark hull,
 // and the fittings that stand between them. Lengths are in thousandths of the
@@ -106,6 +106,23 @@ function turned(b: HullBuilder, p: Place, steps: number[][], tint: number, cap =
   const [u, r] = steps.at(-1)!;
   lid(b, hoop(p, r, u, n), cap, glow);
 }
+
+/** The section of a knotted hull from its knot: station, half beam, deck and
+ * keel, then half width of the keel, height of the chine and of the belt,
+ * half width of the deck, and the radius of every corner. */
+export const knotted =
+  (k = 3) =>
+  ([, half, top, bottom, keel, chine, belt, deck, round]: number[]) =>
+    fillet(
+      mirror([
+        [keel, bottom],
+        [half, chine],
+        [half, belt],
+        [deck, top],
+      ]),
+      round,
+      k,
+    );
 
 // ── Skin ────────────────────────────────────────────────────────────────
 
@@ -374,6 +391,55 @@ export function bark(b: HullBuilder, knots: number[][], shape: (k: number[]) => 
       tint: tint(low + ((high - low) * i) / count),
     });
   }
+}
+
+/** The split bow of a carrier: slabs that end one after the other, like a log.
+ * A knot is a station, half width, top and bottom. A slab with a y of its own
+ * lies on both sides. */
+export type Splinter = { y: number; knots: number[][] };
+const split = ([, half, top, bottom]: number[]) =>
+  fillet(
+    mirror([
+      [half * 0.8, bottom],
+      [half, bottom + (top - bottom) * 0.3],
+      [half, top - (top - bottom) * 0.3],
+      [half * 0.8, top],
+    ]),
+    6,
+    2,
+  );
+export function splitBow(b: HullBuilder, slabs: Splinter[]) {
+  for (const { y, knots } of slabs)
+    for (const side of y ? sides : [1]) sweep(b, knots, split, paint.deep, { y: side * y, step: 24 });
+  for (const { y, knots } of slabs)
+    bark(b, knots, split, {
+      seed: 'end' + y,
+      y,
+      from: knots[0][0] + 1,
+      width: 20,
+      length: 62,
+      plain: true,
+      over: 0.2,
+    });
+}
+/** The end grain of a slab: a plate that faces ahead, with the lit rooms of the
+ * watch in it. The windows stand at station s, so the slab must start behind it. */
+export function endGrain(
+  b: HullBuilder,
+  s: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  rows: number,
+  n: number,
+) {
+  const p = wall(s, y, z, [1, 0, 0]);
+  block(b, p, [-w / 2 - 3, w / 2 + 3], [-h / 2 - 3, h / 2 + 3], [-3, -0.45], paint.weathered, {
+    round: 4,
+    bevel: 1.4,
+  });
+  decks(b, p, w, h, rows, n, { seed: 'grain' + s, drop: 0.45 });
 }
 
 // ── Seats for parts ─────────────────────────────────────────────────────
@@ -807,6 +873,8 @@ export type Mouth = {
   decks?: number;
   /** Door leaves drawn across the mouth. */
   shut?: boolean;
+  /** Square edges and two ribs to a leaf, for a ship with thirty docks. */
+  plain?: boolean;
   livery?: Livery;
 };
 /** Open the plating at a mouth, down to its depth. Cuts come first, as with a trench. */
@@ -814,7 +882,10 @@ export function cutMouth(b: HullBuilder, { p, w, h, depth }: Mouth) {
   b.cutRoom(p.o, p.f, p.l, p.u, w * U, h * U, depth * U);
 }
 /** The mouth itself: a frame with dock lights, a lit hall behind it and the leaves of its door. */
-export function dockMouth(b: HullBuilder, { p, w, h, depth, proud = 4, decks = 0, shut, livery = paint }: Mouth) {
+export function dockMouth(
+  b: HullBuilder,
+  { p, w, h, depth, proud = 4, decks = 0, shut, plain, livery = paint }: Mouth,
+) {
   const [x, y] = [w / 2, h / 2],
     t = Math.min(w, h) * 0.12;
   const wallTo = (a: Vec3, c: Vec3, tint: number, glow: number) => {
@@ -854,7 +925,7 @@ export function dockMouth(b: HullBuilder, { p, w, h, depth, proud = 4, decks = 0
   }
   // The frame, thicker over the mouth, with a lamp at each corner. It stands a
   // hair inside the hall, so that no two faces share a plane.
-  const frame = { round: t * 0.2, bevel: t * 0.22 },
+  const frame = { round: plain ? 0 : t * 0.2, bevel: t * 0.22 },
     lap = t * 0.06;
   for (const side of sides) {
     block(
@@ -891,12 +962,12 @@ export function dockMouth(b: HullBuilder, { p, w, h, depth, proud = 4, decks = 0
     const near = shut ? t * 0.03 : x * 0.86,
       leaf: Span = side > 0 ? [near, x] : [-x, -near];
     block(b, p, leaf, [-y, y], [-t, -t * 0.25], shut ? livery.weathered : livery.plate, {
-      round: t * 0.08,
+      round: plain ? 0 : t * 0.08,
       bevel: t * 0.08,
     });
     if (!shut) continue;
     // Ribs, and a pale bar beside the seam.
-    for (const l of [-0.6, -0.2, 0.2, 0.6])
+    for (const l of plain ? [-0.45, 0.45] : [-0.6, -0.2, 0.2, 0.6])
       block(
         b,
         shift(p, side * x * 0.54, l * y),
@@ -904,7 +975,7 @@ export function dockMouth(b: HullBuilder, { p, w, h, depth, proud = 4, decks = 0
         [-h * 0.05, h * 0.05],
         [-t * 0.4, t * 0.12],
         livery.deep,
-        { round: t * 0.12 },
+        { round: plain ? 0 : t * 0.12, bevel: t * 0.084 },
       );
     block(
       b,
@@ -1012,6 +1083,28 @@ export function windowRow(
         block(b, p, [-w / 2, w / 2], [-h / 2, h / 2], [-0.2, h * 0.14], paint.window, { round: 0, glow: 1.3 });
     }
 }
+/** A road behind glass along the flank of a carrier, 13 m wide, with lamps, a
+ * frame every 15 m and a bus or two under way. `m` is a metre on her. */
+export function roadway(b: HullBuilder, skin: Skin, m: number, s0: number, s1: number, share: number, side: number) {
+  const k = m * 2.4,
+    n = Math.round((s1 - s0) / (6 * k)),
+    pitch = (s1 - s0) / n;
+  const span = (a: number, c: number): Span => [a * k, c * k];
+  for (let i = 0; i < n; i++) {
+    const p = skin.seat(s0 + (i + 0.5) * pitch, share, 3, side),
+      f = pitch / 2 + 0.2 * k,
+      [w, u] = [1.6 * k, 0.1 * k];
+    block(b, p, [-f, f], span(-2.6, 2.6), [-6, 0], paint.recess, { round: 0 });
+    // The road bed, the lamps over it and the frame of the glass.
+    b.quad(on(p, -f, -w, u), on(p, f, -w, u), on(p, f, w, u), on(p, -f, w, u), paint.window, 0.32);
+    block(b, p, [-f, f], span(1.1, 1.5), span(0, 0.5), paint.window, { round: 0, glow: 1.4 });
+    for (const l of sides)
+      block(b, p, [-f, f], l > 0 ? span(1.7, 2.9) : span(-2.9, -1.7), [-3, 1.6 * k], paint.pale, { round: 0 });
+    block(b, p, [f - 0.7 * k, f], span(-1.8, 1.8), span(0, 1.3), paint.deep, { round: 0 });
+    if (i % 5 === 2) block(b, p, span(-1.9, 1.9), span(-1.6, -0.3), span(0, 1), paint.marking, { round: 0, glow: 0.3 });
+  }
+}
+
 /** The end of some decks: a dark panel in a thin frame with rows of lit
  * windows, one row to a deck. A window costs two triangles, so a ship of some
  * kilometers can have as many as her size asks for. */
@@ -1090,4 +1183,90 @@ export function hullNumber(b: HullBuilder, p: Place, text: string, height: numbe
       }
     }
   });
+}
+
+// ── Squared armor ───────────────────────────────────────────────────────
+
+/** One of the four faces of a squared ship: half its width, and a place on it
+ * by station, distance from its middle line and height over the plating. */
+export type BarFace = {
+  name: 'crown' | 'keel' | 'port' | 'starboard';
+  half: number;
+  at: (s: number, across: number, h?: number) => Place;
+};
+/** The faces of a bar with half beam `y` and half height `z` about a middle
+ * height. `flat` gives the half widths of the decks and of the sides. */
+export const barFaces = (y: number, z: number, [deck, side]: P2, middle = 0): BarFace[] => [
+  { name: 'crown', half: deck, at: (s, a, h = 0) => place(s, a, middle + z + h) },
+  { name: 'keel', half: deck, at: (s, a, h = 0) => place(s, a, middle - z - h, [0, 0, -1]) },
+  { name: 'port', half: side, at: (s, a, h = 0) => place(s, y + h, middle + a, [0, 1, 0]) },
+  { name: 'starboard', half: side, at: (s, a, h = 0) => place(s, -y - h, middle + a, [0, -1, 0]) },
+];
+
+/** Armor slabs laid in lanes along a face, like masonry: calm next to bark. A
+ * lane is a span from the middle line, and lies on both sides of it. Opposite
+ * faces with one seed get the same slabs. */
+export function masonry(
+  b: HullBuilder,
+  face: BarFace,
+  [s0, s1]: Span,
+  lanes: Span[],
+  o: { seed: string; length: Span; lift: Span; gap?: number; livery?: Livery; quiet?: boolean },
+) {
+  const roll = random(o.seed),
+    { plate, pale, weathered, deep } = o.livery ?? paint,
+    { gap = 0.5, quiet } = o,
+    k = quiet ? 0.45 : 1;
+  for (const [near, far] of lanes)
+    for (let s = s0; s < s1 - 0.01;) {
+      const long = o.length[0] + roll() * (o.length[1] - o.length[0]),
+        end = s1 - s < long * 1.5 ? s1 : s + long,
+        r = roll();
+      const tint = r < 0.25 * k ? pale : r < 0.42 * k ? weathered : r < 0.52 * k ? deep : plate;
+      const h = o.lift[0] + roll() * (o.lift[1] - o.lift[0]),
+        half = (end - s - gap) / 2;
+      // The middle lane is one slab wide.
+      for (const span of near ? [[near, far] as Span, [-far, -near] as Span] : [[-far, far] as Span])
+        block(b, face.at((s + end) / 2, 0), [-half, half], span, [-0.3, h], tint, { round: 0, bevel: h * 0.6 });
+      s = end;
+    }
+}
+
+/** A gun position that was never filled: the ring of the mount under a flat
+ * lid, with two straps across it and bolts round the rim. */
+export function blankedMount(b: HullBuilder, p: Place, r: number, o: { livery?: Livery } = {}) {
+  const { plate, pale, weathered, deep } = o.livery ?? paint;
+  const h = r * 0.12;
+  turned(
+    b,
+    p,
+    [
+      [-h, r * 1.16],
+      [h, r * 1.1],
+    ],
+    plate,
+    deep,
+  );
+  turned(
+    b,
+    p,
+    [
+      [h, r * 0.96],
+      [h * 1.7, r * 0.9],
+    ],
+    weathered,
+    weathered,
+  );
+  const w = r * 0.13;
+  for (const l of sides)
+    block(b, shift(p, 0, l * r * 0.4), [-r * 0.98, r * 0.98], [-w, w], [h * 0.8, h * 2.3], pale, {
+      round: 0,
+      bevel: h * 0.4,
+    });
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) * Math.PI) / 4;
+    block(b, shift(p, r * 1.03 * Math.cos(a), r * 1.03 * Math.sin(a), h), [-w, w], [-w, w], [-0.1, h * 0.7], pale, {
+      round: 0,
+    });
+  }
 }

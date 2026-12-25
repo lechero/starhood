@@ -11,6 +11,7 @@ import {
   gunTrench,
   hatch,
   hullNumber,
+  knotted,
   lug,
   mainDrive,
   moored,
@@ -56,17 +57,7 @@ const hull = [
   [866, 83, 56, -63, 46, -38, -6, 42, 11],
   [900, 80, 52, -60, 44, -36, 0, 40, 14],
 ];
-const section = ([, half, top, bottom, keel, chine, belt, deck, round]: number[]) =>
-  fillet(
-    mirror([
-      [keel, bottom],
-      [half, chine],
-      [half, belt],
-      [deck, top],
-    ]),
-    round,
-    4,
-  );
+const section = knotted(4);
 export const skin = skinOf(hull, section);
 
 // The stem between the muzzles: station, half width, top and bottom.

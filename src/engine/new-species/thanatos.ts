@@ -8,21 +8,26 @@ import {
   cutMouth,
   decks,
   dockMouth,
+  endGrain,
   gallery,
   hatch,
   hullNumber,
+  knotted,
   mainDrive,
   metre,
   on,
   paint,
   place,
+  roadway,
   shift,
   skinOf,
+  splitBow,
   thruster,
   turretPad,
   wall,
   type Mouth,
   type Place,
+  type Splinter,
 } from './us-kit';
 import { berthed } from './valor';
 
@@ -54,26 +59,16 @@ const hull = [
   [912, 80, 64, -64, 38, -24, 20, 38, 22],
   [944, 60, 48, -50, 28, -18, 14, 28, 16],
 ];
-const section = ([, half, top, bottom, keel, chine, belt, deck, round]: number[]) =>
-  fillet(
-    mirror([
-      [keel, bottom],
-      [half, chine],
-      [half, belt],
-      [deck, top],
-    ]),
-    round,
-    3,
-  );
+const section = knotted();
 export const skin = skinOf(hull, section);
 
 // Her end is split like a log: one slab above and two below, none of them of
 // one length. Station, half width, top and bottom.
-const splinters = [
+const splinters: Splinter[] = [
   {
     y: 0,
     knots: [
-      [0, 30, 38, 10],
+      [1, 30, 38, 10],
       [12, 34, 46, 6],
       [70, 40, 62, 4],
       [150, 44, 82, 20],
@@ -98,18 +93,6 @@ const splinters = [
     ],
   },
 ];
-const splinter = ([, half, top, bottom]: number[]) =>
-  fillet(
-    mirror([
-      [half * 0.8, bottom],
-      [half, bottom + (top - bottom) * 0.3],
-      [half, top - (top - bottom) * 0.3],
-      [half * 0.8, top],
-    ]),
-    6,
-    2,
-  );
-
 // The bridge lies in a low burl on her crown: station, half width and roof.
 const bridge = [
   [430, 20, 82],
@@ -255,26 +238,9 @@ export function geometry() {
   }
 
   // The split end, with four braking jets between the slabs.
-  for (const { y, knots } of splinters)
-    for (const side of y ? sides : [1]) sweep(b, knots, splinter, paint.deep, { y: side * y, step: 24 });
-  for (const { y, knots } of splinters)
-    bark(b, knots, splinter, {
-      seed: 'end' + y,
-      y,
-      from: knots[0][0] + 1,
-      width: 20,
-      length: 62,
-      plain: true,
-      over: 0.2,
-    });
-  // Their end grain: watch rooms above, sensor slots below.
-  const grain = (s: number, y: number, z: number, w: number, h: number, rows: number) => {
-    const p = wall(s, y, z, [1, 0, 0]);
-    block(b, p, [-w / 2 - 3, w / 2 + 3], [-h / 2 - 3, h / 2 + 3], [-3, 0], paint.weathered, { round: 4, bevel: 1.4 });
-    decks(b, p, w, h, rows, Math.round(w / 1.6), { seed: 'grain' + s, drop: 0 });
-  };
-  grain(0, 0, 24, 42, 14, 7);
-  for (const side of sides) grain(12, side * 30, -25, 22, 12, 5);
+  splitBow(b, splinters);
+  endGrain(b, 0, 0, 24, 42, 14, 7, 26);
+  for (const side of sides) endGrain(b, 12, side * 30, -25, 22, 12, 5, 14);
   for (const side of sides) thruster(b, wall(33, side * 17, -1, [1, 0, 0]), 22, 9, 4, { jets: 2, n: 10 });
 
   // Thrusters on every side. She stops like a small ship.
@@ -319,7 +285,7 @@ export function geometry() {
     for (const [s, share] of shelves) gallery(b, shelf(s, share, side), 4, PITCH, 7, { drop: 12 });
     for (const [s, share, w, rows, n] of lit)
       decks(b, skin.seat(s, share, 3, side), w, rows * 1.5, rows, n, { seed: 'lit' + s, drop: 6 });
-    for (const [s0, s1, share] of roads) road(b, s0, s1, share, side);
+    for (const [s0, s1, share] of roads) roadway(b, skin, M, s0, s1, share, side);
     // Airlocks for the envoys' shuttles.
     for (const s of [290, 730]) hatch(b, skin.flank(s, 4, 6, side), 2.6);
   }
@@ -353,22 +319,4 @@ function fighter(b: HullBuilder, o: Vec3, side: number) {
   const p: Place = { o, f: [0, side, 0], l: [-side, 0, 0], u: [0, 0, 1] };
   block(b, p, [-3.3, 3.3], [-0.7, 0.7], [0, 1.5], paint.pale, { round: 0, bevel: 0.4 });
   b.quad(on(p, 1, 0, 0.7), on(p, -3, 3, 0.7), on(p, -3, -3, 0.7), on(p, 1, 0, 0.7), paint.weathered);
-}
-
-// A road behind glass that follows the flank, with lamps along it, a frame
-// every 15 m and a bus or two under way.
-function road(b: HullBuilder, s0: number, s1: number, share: number, side: number) {
-  const n = Math.round((s1 - s0) / 6),
-    pitch = (s1 - s0) / n;
-  for (let i = 0; i < n; i++) {
-    const p = skin.seat(s0 + (i + 0.5) * pitch, share, 3, side),
-      f = pitch / 2 + 0.2;
-    block(b, p, [-f, f], [-2.6, 2.6], [-6, 0], paint.recess, { round: 0 });
-    // The road bed, the lamps over it and the frame of the glass.
-    b.quad(on(p, -f, -1.6, 0.1), on(p, f, -1.6, 0.1), on(p, f, 1.6, 0.1), on(p, -f, 1.6, 0.1), paint.window, 0.32);
-    block(b, p, [-f, f], [1.1, 1.5], [0, 0.5], paint.window, { round: 0, glow: 1.4 });
-    for (const l of sides) block(b, p, [-f, f], l > 0 ? [1.7, 2.9] : [-2.9, -1.7], [-3, 1.6], paint.pale, { round: 0 });
-    block(b, p, [f - 0.7, f], [-1.8, 1.8], [0, 1.3], paint.deep, { round: 0 });
-    if (i % 5 === 2) block(b, p, [-1.9, 1.9], [-1.6, -0.3], [0, 1], paint.marking, { round: 0, glow: 0.3 });
-  }
 }

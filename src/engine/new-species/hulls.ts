@@ -10,8 +10,12 @@ import { spec as disruptorBuoy } from './disruptor-buoy.data';
 import { spec as dropShuttle } from './drop-shuttle.data';
 import { spec as envoyShuttle } from './envoy-shuttle.data';
 import { spec as et21 } from './et-21.data';
+import { spec as gontCruiser } from './gont-cruiser.data';
+import { spec as hssAurora } from './hss-aurora.data';
+import { spec as leviathan } from './leviathan.data';
 import { spec as liberty } from './liberty.data';
 import { spec as lowelana } from './lowelana.data';
+import { spec as macPlatform } from './mac-platform.data';
 import { spec as ninel } from './ninel.data';
 import { spec as omniBattleship } from './omni-battleship.data';
 import { spec as omniCarrier } from './omni-carrier.data';
@@ -24,6 +28,7 @@ import { spec as republicDestroyer } from './republic-destroyer.data';
 import { spec as scout } from './scout.data';
 import type { HullSpec } from './spec';
 import { spec as thanatos } from './thanatos.data';
+import { spec as tripoli } from './tripoli.data';
 import { spec as urona } from './urona-3.data';
 import { spec as valor } from './valor.data';
 
@@ -35,11 +40,14 @@ export const hulls: Partial<Record<NewSpeciesHull, Built>> = {
   'tns-armstrong': { spec: armstrong, load: () => import('./armstrong') },
   'tns-liberty': { spec: liberty, load: () => import('./liberty') },
   'tns-thanatos': { spec: thanatos, load: () => import('./thanatos') },
+  'tns-leviathan': { spec: leviathan, load: () => import('./leviathan') },
+  'tns-tripoli': { spec: tripoli, load: () => import('./tripoli') },
   'tns-et-21': { spec: et21, load: () => import('./et-21') },
   'tns-drop-shuttle': { spec: dropShuttle, load: () => import('./drop-shuttle') },
   'tns-envoy-shuttle': { spec: envoyShuttle, load: () => import('./envoy-shuttle') },
   'tns-bus': { spec: bus, load: () => import('./bus') },
   'tns-disruptor-buoy': { spec: disruptorBuoy, load: () => import('./disruptor-buoy') },
+  'tns-mac-platform': { spec: macPlatform, load: () => import('./mac-platform') },
   'tns-lowelana': { spec: lowelana, load: () => import('./lowelana') },
   'tns-ninel': { spec: ninel, load: () => import('./ninel') },
   'tns-republic-destroyer': { spec: republicDestroyer, load: () => import('./republic-destroyer') },
@@ -53,6 +61,8 @@ export const hulls: Partial<Record<NewSpeciesHull, Built>> = {
   'tns-omni-destroyer': { spec: omniDestroyer, load: () => import('./omni-destroyer') },
   'tns-omni-frigate': { spec: omniFrigate, load: () => import('./omni-frigate') },
   'tns-omni-transport': { spec: omniTransport, load: () => import('./omni-transport') },
+  'tns-gont-cruiser': { spec: gontCruiser, load: () => import('./gont-cruiser') },
+  'tns-hss-aurora': { spec: hssAurora, load: () => import('./hss-aurora') },
 };
 export const builtHulls = Object.keys(hulls) as NewSpeciesHull[];
 
