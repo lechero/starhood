@@ -1,5 +1,5 @@
 import type { Named, Universe } from '~/data/encyclopedia/page';
-import { covered, universes, type Reading } from '../lib/encyclopedia/page';
+import { covered, universes, type Reading } from '../lib/encyclopedia/universes';
 import { encyclopedia, type Category, type Entry } from './encyclopedia';
 
 // Words without case, accents or punctuation: "Ta’Akar" and "ta akar" meet.
@@ -10,6 +10,13 @@ const plain = (text: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[’'`]/g, '')
     .replace(/[^a-z0-9.]+/g, ' ')
+    // Many people type the British spelling, and the pages have the American one.
+    .replace(/(arm|col|fav|harb|hon|lab|neighb|rum)our/g, '$1or')
+    .replace(/(organ|civil|recogn)is/g, '$1iz')
+    .replace(/defence/g, 'defense')
+    .replace(/metre/g, 'meter')
+    .replace(/centre/g, 'center')
+    .replace(/\bgrey/g, 'gray')
     .trim();
 const words = (text: string) => plain(text).split(' ').filter(Boolean);
 

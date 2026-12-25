@@ -13,7 +13,7 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Role', value: 'Dropship and troop carrier', tier: 'wiki' },
       { label: 'Built by', value: 'Jeraptha', tier: 'wiki' },
-      { label: 'Guns', value: 'Masers and point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Masers and point defense', tier: 'wiki' },
       { label: 'Protection', value: 'Shields and stealth', tier: 'wiki' },
       { label: 'Wings on our model', value: '4, folding', tier: 'ours' },
       { label: 'Lift engines on our model', value: 4, tier: 'ours' },
@@ -57,7 +57,7 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Role', value: 'Dropship and troop carrier', tier: 'wiki' },
       { label: 'Built by', value: 'Jeraptha', tier: 'wiki' },
-      { label: 'Guns', value: 'Masers and point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Masers and point defense', tier: 'wiki' },
       { label: 'Protection', value: 'Shields and stealth', tier: 'wiki' },
       { label: 'Legs on our model', value: 6, tier: 'ours' },
       { label: 'Engines on our model', value: 4, tier: 'ours' },
@@ -101,7 +101,7 @@ export const ships: Record<string, Article> = {
       { label: 'Built by', value: 'Jeraptha', tier: 'wiki' },
       { label: 'Ships carried', value: 27, tier: 'wiki' },
       { label: 'Compared with a Thuranin carrier', value: 'Almost twice as many ships, and larger ones', tier: 'wiki' },
-      { label: 'Guns', value: 'Railguns, masers and point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Railguns, masers and point defense', tier: 'wiki' },
       { label: 'Small craft', value: 'Dropships', tier: 'wiki' },
       { label: 'Segments on our model', value: 9, tier: 'ours' },
     ],
@@ -124,7 +124,7 @@ export const ships: Record<string, Article> = {
         tier: 'ours',
         text: [
           'Nobody has drawn one, so the shape is ours. The number is not: 27 places are known, and nine segments with three legs each make exactly 27. That gave us a giant millipede. Every leg ends in a saddle with a docking clamp, and small lamps on her back number the segments from one to nine.',
-          'The legs of one side reach up and down by turns, so that large ships do not touch, and the smallest ships ride under the keel. In the docked view each ship lies in her saddle at true size. Her own length is our guess: at 5,000 metres all 27 fit, and there is still room to steer one out between the others.',
+          'The legs of one side reach up and down by turns, so that large ships do not touch, and the smallest ships ride under the keel. In the docked view each ship lies in her saddle at true size. Her own length is our guess: at 5,000 meters all 27 fit, and there is still room to steer one out between the others.',
         ],
       },
     ],
@@ -156,7 +156,7 @@ export const ships: Record<string, Article> = {
       { label: 'Owners', value: 'Vencerientu Gumbano and Ammarie Viso', tier: 'wiki' },
       { label: 'Reactors', value: '1 of 5, and it leaks', tier: 'wiki' },
       { label: 'Docking places', value: '3 of 14, for containers only', tier: 'wiki' },
-      { label: 'Guns', value: '1 maser cannon and some turrets', tier: 'wiki' },
+      { label: 'Weapons', value: '1 maser cannon and some turrets', tier: 'wiki' },
       { label: 'Best feature', value: 'Excellent sensors', tier: 'wiki' },
     ],
     sections: [
@@ -182,8 +182,8 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'There is no picture, but there is a list of what she has lost, and we built from that. Eleven of her legs end in cut cables. Four reactor bays are empty, and the fifth glows in a colour that no reactor should. Some of the hull plates come from three other ships. One eye is boarded up, somebody has hung coloured lamps, and only the sensor dish is clean.',
-          'The three legs that still work each hold a steel container 200 metres long. Choose “As she was built” to see all fourteen places filled with ships. Her length is our guess.',
+          'There is no picture, but there is a list of what she has lost, and we built from that. Eleven of her legs end in cut cables. Four reactor bays are empty, and the fifth glows in a color that no reactor should. Some of the hull plates come from three other ships. One eye is boarded up, somebody has hung colored lamps, and only the sensor dish is clean.',
+          'The three legs that still work each hold a steel container 200 meters long. Choose “As she was built” to see all fourteen places filled with ships. Her length is our guess.',
         ],
       },
     ],
@@ -202,7 +202,7 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Troop transport', tier: 'wiki' },
       { label: 'Built by', value: 'Jeraptha', tier: 'wiki' },
-      { label: 'Guns', value: 'Masers and point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Masers and point defense', tier: 'wiki' },
       { label: 'Small craft', value: 'Dropships', tier: 'wiki' },
       { label: 'Dragonflies on our model', value: 4, tier: 'ours' },
       { label: 'Drives on our model', value: 3, tier: 'ours' },
@@ -226,7 +226,7 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'She is a ladybird, because a ship full of passengers ought to look friendly. The colours are swapped, black with red spots, as on some real ladybirds. Each spot is a gallery of windows. The two pale patches behind the head are borrowed from the real animal too.',
+          'She is a ladybird, because a ship full of passengers ought to look friendly. The colors are swapped, black with red spots, as on some real ladybirds. Each spot is a gallery of windows. The two pale patches behind the head are borrowed from the real animal too.',
           'Her wing cases open wide. Below them are three decks of quarters and two hangars with four Dragonflies on their landing circles, all at true size. Nobody has described the class, so all of this and the length is ours.',
         ],
       },
@@ -250,9 +250,9 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Stealth frigate', tier: 'wiki' },
       { label: 'Built by', value: 'Jeraptha', tier: 'wiki' },
-      { label: 'Guns', value: 'Masers and point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Masers and point defense', tier: 'wiki' },
       { label: 'Small craft', value: 'Dropships', tier: 'wiki' },
-      { label: 'Guns on our model', value: '2 masers under shutters', tier: 'ours' },
+      { label: 'Weapons on our model', value: '2 masers under shutters', tier: 'ours' },
       { label: 'Drives on our model', value: 'Hidden behind slats', tier: 'ours' },
     ],
     sections: [
@@ -306,9 +306,9 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Stealth cruiser', tier: 'wiki' },
       { label: 'Built by', value: 'Jeraptha', tier: 'wiki' },
-      { label: 'Guns', value: 'Ship-killer missiles, railguns, masers and point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Ship-killer missiles, railguns, masers and point defense', tier: 'wiki' },
       { label: 'Small craft', value: 'Dropships', tier: 'wiki' },
-      { label: 'Guns on our model', value: '2 railguns, 2 masers', tier: 'ours' },
+      { label: 'Weapons on our model', value: '2 railguns, 2 masers', tier: 'ours' },
       { label: 'Sensor pits on our model', value: 4, tier: 'ours' },
       { label: 'Drives on our model', value: '2, behind one slot', tier: 'ours' },
     ],
@@ -366,9 +366,9 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Stealth battleship', tier: 'wiki' },
       { label: 'Built by', value: 'Jeraptha', tier: 'wiki' },
-      { label: 'Guns', value: 'Ship-killer missiles, railguns, masers and point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Ship-killer missiles, railguns, masers and point defense', tier: 'wiki' },
       { label: 'Small craft', value: 'Dropships', tier: 'wiki' },
-      { label: 'Main guns on our model', value: '8, under 6 shutters', tier: 'ours' },
+      { label: 'Weapons on our model', value: 'Main guns: 8, under 6 shutters', tier: 'ours' },
       { label: 'Drives on our model', value: '4, behind one slot', tier: 'ours' },
     ],
     sections: [
@@ -389,7 +389,7 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'The rule was that nothing may stick out. She is one long, low back with a single hard edge all the way round. The eight main guns lie inside the hull under six shutters, the longest of them 190 metres. We raised the three on the port side. The other looks show her shut, and with everything raised.',
+          'The rule was that nothing may stick out. She is one long, low back with a single hard edge all the way round. The eight main guns lie inside the hull under six shutters, the longest of them 190 meters. We raised the three on the port side. The other looks show her shut, and with everything raised.',
           'Four drives breathe through one wide slot in the stern, behind slats. We made her shorter than the fast battleship of the ordinary fleet, because less ship is easier to hide. That length is our guess, and the shape is ours too.',
         ],
       },

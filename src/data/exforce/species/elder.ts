@@ -47,7 +47,7 @@ export const species: SpeciesRecord = {
         title: 'The body on the moon',
         book: 7,
         text: [
-          'For a long time nobody knew what they looked like. Then the Pirates found a wrecked Elder dropship on a nameless moon with one of them inside. Two and a half metres, near enough. Heavy muscle. A bony crest with spikes that sweep back, long claws, and a muzzle like a dog’s with far too many teeth. Something about it suggested what the Kristang see in the mirror on a good day.',
+          'For a long time nobody knew what they looked like. Then the Pirates found a wrecked Elder dropship on a nameless moon with one of them inside. Two and a half meters, near enough. Heavy muscle. A bony crest with spikes that sweep back, long claws, and a muzzle like a dog’s with far too many teeth. Something about it suggested what the Kristang see in the mirror on a good day.',
           'They could change their bodies to suit a place or a mood, so one corpse is not proof of what the rest were like.',
         ],
       },
@@ -56,7 +56,7 @@ export const species: SpeciesRecord = {
         book: 12,
         text: [
           'They gave up their bodies for a higher state. Before they went they grew afraid of something beyond the galaxy that might reach them even there. So they put a shield round the Milky Way and turned the wormholes into its power lines.',
-          'That left the question of us. Any later people might meddle with the shield. One party, Security, wanted every rising civilisation wiped out before it could. The other, Balance, was horrified, and wanted to leave somebody behind to explain. They fought a civil war over it. Security won.',
+          'That left the question of us. Any later people might meddle with the shield. One party, Security, wanted every rising civilization wiped out before it could. The other, Balance, was horrified, and wanted to leave somebody behind to explain. They fought a civil war over it. Security won.',
           'So the machines were given their orders. For tens of millions of years nobody else in this galaxy was allowed to grow up. The Elders were gentle and wise, and they arranged this.',
         ],
       },

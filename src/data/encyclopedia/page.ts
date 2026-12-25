@@ -1,9 +1,9 @@
 // What one page of the encyclopedia says, as plain data. Nothing in here may
 // import a model, a screen or three.js: the whole index loads with the page.
 
-import { settingOf, type Universe } from '../../lib/encyclopedia/page';
+import { settingOf, type Universe } from '../../lib/encyclopedia/universes';
 
-export { universes, type Universe } from '../../lib/encyclopedia/page';
+export { universes, type Universe } from '../../lib/encyclopedia/universes';
 
 // How sure we are of a line, from the surest down. The Aurora pages in
 // src/engine/aurora/canon.ts have most of these steps too.
@@ -12,8 +12,8 @@ export const tiers = {
   stated: { mark: 'Stated', note: 'The story itself says so.' },
   author: { mark: 'Author', note: 'From the author’s own posts.' },
   wiki: { mark: 'Fan wiki', note: 'From the fan wiki. We have not checked it against the books.' },
-  worked: { mark: 'Worked out', note: 'The story compares things, and we worked this out from that.' },
-  measured: { mark: 'Estimate', note: 'Measured or worked out by us from what is known.' },
+  worked: { mark: 'Worked out', note: 'We worked this out from what the source compares or shows.' },
+  measured: { mark: 'Estimate', note: 'Measured or estimated by us from what is known.' },
   ours: { mark: 'Ours', note: 'Made up for Starhood. The source does not say.' },
 } as const;
 export type Tier = keyof typeof tiers;
@@ -25,12 +25,20 @@ export const tierIn = (universe: Universe, tier: Tier): { mark: string; note: st
 // `book`, the line is covered until the reader has read that far. `at` is where
 // the source says it: a chapter and a time.
 export type Fact = { label: string; value: string | number; unit?: string; tier?: Tier; at?: string; book?: number };
+export const factText = ({ value, unit }: Pick<Fact, 'value' | 'unit'>) =>
+  (typeof value === 'number' ? value.toLocaleString('en-US') : value) + (unit ? ' ' + unit : '');
 
 // A heading and its paragraphs. A paragraph is plain text.
 export type Section = { title: string; text: string[]; tier?: Tier; book?: number };
 
 // A ship, a unit or a person by name on the page of its class or its people.
 export type Named = { name: string; also?: string[]; note?: string; book?: number; id?: string };
+
+// A list of names under a heading: ships of a class, squadrons of a navy.
+export type Names = { title: string; list: Named[]; tier?: Tier; book?: number };
+/** Those of one class. Every universe calls them this. */
+export const classmates = (list: Named[], tier?: Tier): Names[] =>
+  list.length ? [{ title: 'Ships of this class', list, tier }] : [];
 
 // Links are written once, on the page they are most at home on. The page at
 // the other end shows the same link in its own words: see `reverse`.
@@ -55,6 +63,7 @@ export const reverse = {
   'rival of': 'rival of',
   'enemy of': 'enemy of',
   'sister of': 'sister of',
+  'start with': 'a way into',
   'see also': 'see also',
 } as const;
 export type Relation = keyof typeof reverse;
@@ -72,10 +81,22 @@ export type Article = {
   aliases?: string[];
   facts?: Fact[];
   sections?: Section[];
-  // A list of names under a heading: ships of a class, squadrons of a navy.
-  named?: { title: string; list: Named[]; book?: number };
+  named?: Names;
   links?: Link[];
   sources?: Source[];
+};
+
+/** How tall a people stands, how sure that is and where the source says it. */
+export type Height = { metres: number; tier: Tier; at?: string };
+
+// The words about a ship whose name, class and sizes stand in a table, and
+// whose guns are read from her mounts.
+export type ShipArticle<People extends string> = Omit<Article, 'summary' | 'book'> & {
+  /** What she is and did, then how she is built. */
+  sections: Section[];
+  crew?: People[];
+  /** How sure the crew line of the table is. */
+  aboard?: { tier: Tier; at?: string };
 };
 
 const wiki = 'https://expeditionary-force-by-craig-alanson.fandom.com/wiki/';

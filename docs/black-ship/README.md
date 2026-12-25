@@ -2,7 +2,7 @@
 
 A fan study of *The Black Ship, Book one* by [u/EkhidnaWritez](https://www.reddit.com/user/EkhidnaWritez/), read aloud by [SciFi Stories](https://www.youtube.com/watch?v=YWEGUfIptxI): 25 chapters, 11 hours 33 minutes. The story, its names and its world belong to the author. The models, drawings, words and rules here are ours.
 
-**The author has not been asked yet. Until there is a yes, players never see any of this.** It shows in development only. The switch is `waiting: true` on the `black-ship` row in [`src/lib/encyclopedia/page.ts`](../../src/lib/encyclopedia/page.ts). It covers the encyclopedia pages, and it also keeps the new parts out of shops and recipes.
+**The author has not been asked yet. Until there is a yes, players never see any of this.** It shows in development only. The switch is `waiting: true` on the `black-ship` row in [`src/lib/encyclopedia/universes.ts`](../../src/lib/encyclopedia/universes.ts). It covers the encyclopedia pages, and it also keeps the new parts out of shops and recipes.
 
 ## What is where
 
@@ -42,7 +42,7 @@ node --import tsx scripts/fitting-table.ts
 1. **A printed size beats a drawing.** Several official sheets are not drawn in the shape of their own numbers. The number sets the box, and the drawing sets the look inside it.
 2. **Own words, own shapes.** No sentence of the story, no caption file, no picture, texture or outline from the wiki. A link is enough.
 3. **Every fact says how sure it is:** stated, wiki, measured, worked out, or ours.
-4. **Spoilers stay covered.** `spoils` is the number of the book that something gives away. `spoils: 1` hides how Book one ends, 2 and 3 hide what those two books tell, and 4 hides what only the wiki tells about later ones. A ship says it in the size table, as `spoiler`.
+4. **Spoilers stay covered.** `book` is the number of the book that something gives away. `book: 1` hides how Book one ends, 2 and 3 hide what those two books tell, and 4 hides what only the wiki tells about later ones. A ship says it in the size table, as `spoiler`.
 5. **Nobody knows who built the black ships.** No page guesses.
 
 ## How it was read

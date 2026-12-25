@@ -52,7 +52,7 @@ export const species: SpeciesRecord = {
       {
         title: 'How they fight',
         text: [
-          'With better tools than the Kristang and less armour. The rifle fires a maser beam or a railgun dart. The suit is a second skin that changes colour, hides body heat, shows the soldier the battle and can turn mirror-bright to throw a beam back. It will not lift a tank. Their warships jump further than Kristang ones, but they too need a star carrier to cross between stars.',
+          'With better tools than the Kristang and less armor. The rifle fires a maser beam or a railgun dart. The suit is a second skin that changes color, hides body heat, shows the soldier the battle and can turn mirror-bright to throw a beam back. It will not lift a tank. Their warships jump further than Kristang ones, but they too need a star carrier to cross between stars.',
         ],
       },
       {
@@ -72,7 +72,7 @@ export const species: SpeciesRecord = {
       {
         title: 'What we do not know',
         text: [
-          'Their height in figures, how long they live, and the name of their home world. The two metres on our chart are ours.',
+          'Their height in figures, how long they live, and the name of their home world. The two meters on our chart are ours.',
         ],
       },
     ],

@@ -1,5 +1,5 @@
-import type { Fact, Level, Link, Section } from '../../lib/encyclopedia/page';
 import type { BlackShipFleet } from '../../engine/black-ship-fleet';
+import type { Article, Fact, Height, Section, ShipArticle } from '../encyclopedia/page';
 
 // The shapes of the texts about The Black Ship. Chapter and time go with a
 // fact, in our own words and never as a quote.
@@ -36,50 +36,30 @@ export const sideOf: Record<BlackShipFleet, SideId> = {
   others: 'tbs-others',
 };
 
-export type PeopleText = {
+export type PeopleText = Article & {
   id: PeopleId;
   name: string;
   type: string;
-  description: string;
   color: string;
-  /** Standing height in meters. */
-  height: { meters: number; level: Level; at?: string };
+  height: Height;
   side: SideId;
   sections: Section[];
   facts: Fact[];
-  links?: Link[];
-  aliases?: string;
 };
-export type SideText = {
+export type SideText = Article & {
   id: SideId;
   name: string;
   type: string;
-  description: string;
   color: string;
   sections: Section[];
   facts: Fact[];
-  links?: Link[];
-  aliases?: string;
 };
-/** Name, class and sizes of a ship come from the size table, and her guns from her mounts. */
-export type ShipText = {
-  /** What she is and did, then how she is built. */
-  sections: Section[];
-  crew?: PeopleId[];
-  aboard?: { level: Level; at?: string };
-  facts?: Fact[];
-  links?: Link[];
-  aliases?: string;
-};
+export type ShipText = ShipArticle<PeopleId>;
 /** A page about an idea, a battle or a place. Its picture is drawn by the scene of the same id. */
-export type TopicText = {
+export type TopicText = Article & {
   id: string;
   name: string;
   type: string;
-  description: string;
   color: string;
   sections: Section[];
-  facts?: Fact[];
-  links?: Link[];
-  aliases?: string;
 };

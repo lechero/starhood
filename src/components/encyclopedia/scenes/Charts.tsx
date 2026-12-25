@@ -2,7 +2,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import { houses, sideNames, type House } from '~/data/black-ship/houses';
 import { places } from '~/data/black-ship/places';
 import { entryOf } from '~/engine/encyclopedia';
-import { covered, type Reading } from '~/lib/encyclopedia/page';
+import { covered, type Reading } from '~/lib/encyclopedia/universes';
 import { figures } from '../figures';
 
 /** Who stands with whom: two sides, and the ones who wait between them. */
@@ -16,7 +16,7 @@ export function Houses(props: { reading: Reading; open: (id: string) => void }) 
           <section data-side={side} aria-label={sideNames[side]}>
             <h2>{sideNames[side]}</h2>
             <ul>
-              <For each={houses.filter((h) => h.side === side && !covered(h.spoils, 'black-ship', props.reading))}>
+              <For each={houses.filter((h) => h.side === side && !covered(h.book, 'black-ship', props.reading))}>
                 {(h) => (
                   <li data-tie={h.tie}>
                     <button aria-pressed={chosen() === h ? 'true' : 'false'} onClick={() => choose(h)}>

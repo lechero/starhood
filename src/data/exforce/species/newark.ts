@@ -62,7 +62,7 @@ export const species: SpeciesRecord = {
       {
         title: 'What we do not know',
         text: [
-          'Their name for themselves. Newark is only what the soldiers called it. Skin, hair, colour and voice are lost too, so the figure keeps to the bones and the shield. Its height is ours. The books say only shorter than a human.',
+          'Their name for themselves. Newark is only what the soldiers called it. Skin, hair, color and voice are lost too, so the figure keeps to the bones and the shield. Its height is ours. The books say only shorter than a human.',
         ],
       },
     ],

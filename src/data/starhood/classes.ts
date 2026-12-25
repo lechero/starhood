@@ -62,7 +62,7 @@ export const classArticles: Record<Class, Article> = {
       {
         title: 'To fly',
         text: [
-          'In open space she is a brick. She was built for the last hundred metres, where she can creep up to a tumbling rock, match it and hold on. Then the work starts, and the whole hull rings with it for weeks. Crews say that the silence afterwards is what wakes them.',
+          'In open space she is a brick. She was built for the last hundred meters, where she can creep up to a tumbling rock, match it and hold on. Then the work starts, and the whole hull rings with it for weeks. Crews say that the silence afterwards is what wakes them.',
         ],
       },
       {
@@ -113,7 +113,7 @@ export const classArticles: Record<Class, Article> = {
       {
         title: 'To fly',
         text: [
-          'She can turn round inside her own shadow, and in a crowded harbour nothing touches her. Out in the lanes she is short of legs and shorter of comfort. The bunks fold, and so must you. New crews are sick for a week and then cannot fly anything else without complaining.',
+          'She can turn round inside her own shadow, and in a crowded harbor nothing touches her. Out in the lanes she is short of legs and shorter of comfort. The bunks fold, and so must you. New crews are sick for a week and then cannot fly anything else without complaining.',
         ],
       },
       {
@@ -164,7 +164,7 @@ export const classArticles: Record<Class, Article> = {
       {
         title: 'To fly',
         text: [
-          'Heavy, steady and slow to be surprised. The crew live deep inside, behind armour, and may go a week without seeing a window. You do not dodge in a cruiser. You pick the place where the trouble is coming from, put her there and leave her there while the small ships get away behind you.',
+          'Heavy, steady and slow to be surprised. The crew live deep inside, behind armor, and may go a week without seeing a window. You do not dodge in a cruiser. You pick the place where the trouble is coming from, put her there and leave her there while the small ships get away behind you.',
         ],
       },
       {

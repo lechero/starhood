@@ -6,6 +6,15 @@ import type { FactionId } from '../lib/world/factions';
 export const entryLink = (id: string, name?: string) =>
   '/encyclopedia?object=' + encodeURIComponent(id).replaceAll('%2F', '/') + (name ? '&at=' + encodeURIComponent(name) : '');
 
+// Pages that have another address now. A link from before still finds them.
+const moved: Record<string, string> = {
+  'guide/tns-start': 'about/new-species',
+  'guide/tns-credits': 'about/new-species',
+  'guide/tbs-start': 'about/black-ship',
+  'guide/tbs-credits': 'about/black-ship',
+};
+export const movedTo = (id: string) => (Object.hasOwn(moved, id) ? moved[id] : id);
+
 export const powerPage = (id: FactionId) => `org/${id}` as const;
 export const portPage = (id: string) => 'port/' + id;
 export const classPage = (c: Class) => 'class-' + c.toLowerCase().replaceAll(' ', '-');

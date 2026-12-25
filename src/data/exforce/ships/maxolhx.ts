@@ -4,7 +4,7 @@ import { exforcePicture, exforceWiki, type Article } from '../../encyclopedia/pa
 // became of them, and next to nothing of how they look. So every shape here is
 // ours, and "Our model" says so on each page.
 const callahan = 'R.P. Callahan';
-const guns = { label: 'Guns', value: 'Ship-killer missiles, railguns, masers, particle cannons', tier: 'wiki' as const };
+const guns = { label: 'Weapons', value: 'Ship-killer missiles, railguns, masers, particle cannons', tier: 'wiki' as const };
 const brain = { label: 'Control', value: 'Maxolhx ship AI', tier: 'wiki' as const };
 const panthers = { label: 'Small craft', value: 'Panther dropships', tier: 'wiki' as const };
 const builtBy = { label: 'Built by', value: 'Maxolhx', tier: 'wiki' as const };
@@ -17,8 +17,8 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Patrol cruiser', tier: 'wiki' },
       builtBy,
-      { label: 'Guns', value: 'Masers and particle cannons', tier: 'wiki' },
-      { label: 'Protection', value: 'Heavy armour and shields for her size', tier: 'wiki' },
+      { label: 'Weapons', value: 'Masers and particle cannons', tier: 'wiki' },
+      { label: 'Protection', value: 'Heavy armor and shields for her size', tier: 'wiki' },
       { label: 'Range', value: 'Long flights without a star carrier', tier: 'wiki' },
       panthers,
       brain,
@@ -27,7 +27,7 @@ export const ships: Record<string, Article> = {
       {
         title: 'What she does',
         text: [
-          'Most warships in this galaxy ride a star carrier for the long jumps. A patrol cruiser does not need the lift. She goes out alone, looks for targets, and calls for help when she finds one. Her guns are light, but her armour and shields let her live long enough to make the call.',
+          'Most warships in this galaxy ride a star carrier for the long jumps. A patrol cruiser does not need the lift. She goes out alone, looks for targets, and calls for help when she finds one. Her guns are light, but her armor and shields let her live long enough to make the call.',
         ],
       },
       {
@@ -46,7 +46,7 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'Only the weapons, the armour and the long range come from the wiki. The body is ours: a stalking cat with a lowered head, one gun drum on each shoulder, a thin waist and two quiet drives. She has a hangar in her belly. Her length is our estimate.',
+          'Only the weapons, the armor and the long range come from the wiki. The body is ours: a stalking cat with a lowered head, one gun drum on each shoulder, a thin waist and two quiet drives. She has a hangar in her belly. Her length is our estimate.',
         ],
       },
     ],
@@ -179,7 +179,7 @@ export const ships: Record<string, Article> = {
       { label: 'Class', value: 'Extinction-class battlecruiser', tier: 'wiki' },
       builtBy,
       { label: 'Last one built', value: 'About 400 years ago', tier: 'wiki' },
-      { label: 'Guns', value: 'Railguns and masers', tier: 'ours' },
+      { label: 'Weapons on our model', value: 'Railguns and masers', tier: 'ours' },
       { label: 'Main engines', value: 6, tier: 'ours' },
     ],
     sections: [
@@ -198,7 +198,7 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'Her age is known and her shape is not. We made her old and proud: a deep chest, brass on every edge, a mane of armour behind the head and a carved shield at the bow. Five railguns lie across each flank like claw marks. Tall ribs stand over six drives. The guns, the engines and the length are ours too.',
+          'Her age is known and her shape is not. We made her old and proud: a deep chest, brass on every edge, a mane of armor behind the head and a carved shield at the bow. Five railguns lie across each flank like claw marks. Tall ribs stand over six drives. The guns, the engines and the length are ours too.',
         ],
       },
     ],

@@ -4,7 +4,7 @@ import type { SpeciesRecord } from '~/data/exforce/species';
 import { encyclopedia, type Entry } from '~/engine/encyclopedia';
 import { species } from '~/engine/encyclopedia-exforce';
 import { isSculpted } from '~/engine/life/bodies';
-import { settingOf, universeIds } from '~/lib/encyclopedia/page';
+import { settingOf, universeIds } from '~/lib/encyclopedia/universes';
 import { EmblemMark, Silhouette } from './EntryIcon';
 import { LineUp, standers } from './LineUp';
 import { BrowseContext } from './navigation';
@@ -142,7 +142,7 @@ function Sizes() {
             max={spans.length - 1}
             step="1"
             value={step()}
-            aria-valuetext={widest() + ' metres'}
+            aria-valuetext={widest() + ' meters'}
             onInput={(e) => setStep(e.currentTarget.valueAsNumber)}
           />
         </label>

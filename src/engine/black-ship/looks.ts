@@ -33,7 +33,7 @@ export const looks: Partial<Record<BlackShipHull, readonly Look[]>> = {
     },
     {
       label: 'Cockpit pod',
-      text: 'The cockpit is a pod of its own. It is thrown clear of a lost fighter and keeps the pilot alive. Three metres long, in a shape of our own.',
+      text: 'The cockpit is a pod of its own. It is thrown clear of a lost fighter and keeps the pilot alive. Three meters long, in a shape of our own.',
       load: async () => (await import('./raptor')).pod(),
       bare: true,
       pose: [0, 0, 0, 0.75, 1.1, 620],

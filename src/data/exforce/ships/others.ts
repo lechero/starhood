@@ -4,7 +4,7 @@ import { exforceWiki, type Article } from '../../encyclopedia/page';
 // that humanity drew for itself. The wiki has no picture of any of them that
 // we trust, so every shape here is ours and "Our model" says so.
 const imperial = [
-  { label: 'Guns', value: 'Ship-killer missiles, railguns, masers, point defence', tier: 'wiki' as const },
+  { label: 'Weapons', value: 'Ship-killer missiles, railguns, masers, point defense', tier: 'wiki' as const },
   { label: 'Control', value: 'Standard Bosphuraq ship AI', tier: 'wiki' as const },
   { label: 'Small craft', value: 'Dropships', tier: 'wiki' as const },
 ];
@@ -68,7 +68,7 @@ export const ships: Record<string, Article> = {
       {
         title: 'What she is for',
         text: [
-          'A battlecruiser trades some armour for speed. She has the guns to hurt anything, and she can leave when something bigger comes. Like most warships of her day she rides to battle on a star carrier, together with the cruisers and destroyers she leads.',
+          'A battlecruiser trades some armor for speed. She has the guns to hurt anything, and she can leave when something bigger comes. Like most warships of her day she rides to battle on a star carrier, together with the cruisers and destroyers she leads.',
         ],
       },
       {
@@ -119,7 +119,7 @@ export const ships: Record<string, Article> = {
         tier: 'ours',
         text: [
           'Nobody has described her, so we asked what a people like birds would build, and drew a roost. A hooked head full of lit decks looks out over a keel like a long branch. Warships settle on perches along it, feet first. There are four stations. Each has two great perches, wide enough for a battlecruiser with her wings open, and two slim ones above and below.',
-          'That makes sixteen bays, which is seven more than the one fleet we know of. Each is a lit deck with a control cabin, gangways and hoses, and a clamp that closes with four talons. Between the stations hang fuel tanks shaped like eggs. Over the seven drives stand thirteen long feathers. They glow along the spine because they are her radiators, and the tallest rises some 730 metres above the keel.',
+          'That makes sixteen bays, which is seven more than the one fleet we know of. Each is a lit deck with a control cabin, gangways and hoses, and a clamp that closes with four talons. Between the stations hang fuel tanks shaped like eggs. Over the seven drives stand thirteen long feathers. They glow along the spine because they are her radiators, and the tallest rises some 730 meters above the keel.',
           'Her length follows from the size of the ships that have to fit. “The roost” fills her perches. Heavy cruisers stand in for the light ones, and Wurgalan destroyers for the Bosphuraq kind, because we have not drawn those classes. Choose “Docking” to bring in a ship of your own choice.',
         ],
       },
@@ -138,7 +138,7 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Destroyer', tier: 'wiki' },
       { label: 'Built by', value: 'Wurgalan', tier: 'wiki' },
-      { label: 'Guns', value: 'Masers and point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Masers and point defense', tier: 'wiki' },
       { label: 'Small craft', value: 'None', tier: 'wiki' },
       { label: 'Drive arms', value: 7, tier: 'ours' },
       { label: 'Control', value: 'A Ruhar ship AI, on the stolen ones', tier: 'wiki', book: 9.5 },
@@ -157,7 +157,7 @@ export const ships: Record<string, Article> = {
         tier: 'ours',
         text: [
           'Nobody has described these ships, so we started from the people who built them. The body is a drop with seven drive arms behind it, and she flies like an octopus that swims backwards. One arm is longer than the rest. A single feeler with a sensor reaches out over the bow. Things come in sevens: teeth, ports and ribs.',
-          'The second paint scheme shows one under Kristang colours, with green plates bolted over the holes and a red engine that was never meant to fit. Her length is our guess.',
+          'The second paint scheme shows one under Kristang colors, with green plates bolted over the holes and a red engine that was never meant to fit. Her length is our guess.',
         ],
       },
     ],
@@ -183,7 +183,7 @@ export const ships: Record<string, Article> = {
       { label: 'Built by', value: 'Humanity, we assume. The wiki does not say', tier: 'ours' },
       { label: 'Fleet', value: 'United Nations Navy, 3rd Fleet', tier: 'wiki' },
       { label: 'Ships named', value: 14, tier: 'wiki' },
-      { label: 'Guns', value: 'Three twin railgun turrets', tier: 'ours' },
+      { label: 'Weapons on our model', value: 'Three twin railgun turrets', tier: 'ours' },
       { label: 'Missile cells', value: 130, tier: 'ours' },
       { label: 'Engines', value: 4, tier: 'ours' },
     ],
@@ -205,7 +205,7 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'The class, the fleet and the names are all that is known. The hull, the guns, the paint, the length and the number 301 are ours. Three twin turrets stand on the centre line, with blocks of missile hatches between them and the tower. Four engines sit in a square stern. The wiki does not say in which book the class appears, so the spoiler mark is an estimate.',
+          'The class, the fleet and the names are all that is known. The hull, the guns, the paint, the length and the number 301 are ours. Three twin turrets stand on the center line, with blocks of missile hatches between them and the tower. Four engines sit in a square stern. The wiki does not say in which book the class appears, so the spoiler mark is an estimate.',
         ],
       },
     ],

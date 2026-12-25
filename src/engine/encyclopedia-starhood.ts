@@ -1,4 +1,4 @@
-import type { Fact, Link } from '~/data/encyclopedia/page';
+import { classmates, type Fact, type Link } from '~/data/encyclopedia/page';
 import type { Organisation } from '~/data/encyclopedia/organisation';
 import { classArticles } from '~/data/starhood/classes';
 import { forces } from '~/data/starhood/forces';
@@ -15,7 +15,7 @@ import { FACTION_COLOR, SQUADRONS, type Squadron } from '../lib/world/forces';
 import { PORT_IDS, PORTS, type PortId } from '../lib/world/ports';
 import { NAVIES, NAVY } from '../lib/world/service';
 import { livingSol } from '../lib/world/system';
-import { entry, fromArticle, hex, metres, type Entry } from './encyclopedia-entry';
+import { entry, fromArticle, hex, sized, type Entry } from './encyclopedia-entry';
 import { classPage, forcePages, powerPage } from './encyclopedia-links';
 import { organisationEntry } from './encyclopedia-exforce';
 import { designs, designFor, facilitiesFor, facilityKey } from './facilities';
@@ -135,18 +135,9 @@ const classEntries = classes.map((c): Entry => {
       { label: 'Fitted with', value: spec.fitting },
       { label: 'Usual work', value: spec.assignment },
     ],
-    named: known.length
-      ? [
-          {
-            title: 'Ships by name',
-            list: known.map((ship) => ({
-              name: ship.name,
-              note: ship.squadron.name,
-              id: forcePage(ship.squadron),
-            })),
-          },
-        ]
-      : [],
+    named: classmates(
+      known.map((ship) => ({ name: ship.name, note: ship.squadron.name, id: forcePage(ship.squadron) })),
+    ),
     links: [
       { to: operator, as: 'operated by' },
       ...others.map((to): Link => ({ to, as: 'operated by' })),
@@ -257,7 +248,7 @@ const boats = (Object.keys(workboats) as (keyof typeof workboats)[]).map((id) =>
     universe: 'starhood',
     description: boat.description,
     color: '#ffbf7a',
-    size: metres(boat.metres),
+    ...sized({ label: 'Length', value: boat.metres, unit: 'm' }),
     metres: boat.metres,
     facts: [{ label: 'Length', value: boat.metres, unit: 'm' }],
     links: [{ to: powerPage('halden'), as: 'operated by' }],
@@ -271,7 +262,7 @@ function worldFacts(body: Body): Fact[] {
   const year = body.orbit && 360 / body.orbit.n;
   const moons = bodies.filter((b) => b.parentId === body.id && b.kind === 'moon').length;
   return [
-    { label: 'Diameter', value: round(body.radiusKm * 2, 5), unit: 'km' },
+    { label: 'Diameter', value: round(body.radiusKm * 2, 6), unit: 'km' },
     ...(body.massKg ? [{ label: 'Mass', value: scientific(body.massKg), unit: 'kg' }] : []),
     ...(hours
       ? [hours < 72 ? { label: 'Turns in', value: round(hours), unit: 'hours' } : { label: 'Turns in', value: round(hours / 24), unit: 'days' }]
@@ -289,42 +280,19 @@ const worlds = bodies.map((body) =>
     id: body.id,
     name: body.name,
     category: 'Worlds',
-    type: body.kind.replace('-', ' '),
+    type: body.kind[0].toUpperCase() + body.kind.slice(1).replace('-', ' '),
     origin: worldName(body.parentId ?? 'sun'),
     universe: 'starhood',
     description:
       body.note ??
       (body.parentId ? `Orbits ${body.parentId === 'sun' ? 'the Sun' : body.parentId === 'moon' ? 'the Moon' : worldName(body.parentId)}.` : 'The central star of the Solar System.'),
-    size: (body.radiusKm * 2).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' km',
-    sizeLabel: 'Diameter',
+    ...sized(worldFacts(body)[0]),
     color: body.color,
     facts: worldFacts(body),
     links: body.parentId && body.parentId !== 'sun' ? [{ to: body.parentId, as: 'part of' }] : [],
     source: { body },
   }),
 );
-
-const about = entry({
-  id: 'about/starhood',
-  name: 'Starhood’s own Sol',
-  category: 'Overviews',
-  type: 'Our universe',
-  origin: 'Starhood',
-  universe: 'starhood',
-  color: '#8be4ff',
-  description:
-    'The Solar System with real orbits and an invented crowd in it: two governments, four companies that matter, four raider crews, and a great many people with one ship and a loan.',
-  sections: [
-    {
-      title: 'What is real',
-      text: [
-        'The worlds are real. Their sizes, orbits and days come from published measurements. The powers, ports, stations and ships are made up for this game, and none of them stands for a real company or country.',
-        'What a page says about friends and rivals is how things stand on the first day. In a career it moves.',
-      ],
-    },
-  ],
-  source: { body: bodies.find((b) => b.id === 'earth')! },
-});
 
 export const starhoodEntries: Entry[] = [
   ...classEntries,
@@ -335,5 +303,4 @@ export const starhoodEntries: Entry[] = [
   ...worlds,
   ...powerEntries,
   ...forceEntries,
-  about,
 ];

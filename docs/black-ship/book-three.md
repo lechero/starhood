@@ -1,6 +1,6 @@
 # The Black Ship: what Book three gives us
 
-**Spoilers. This whole file gives away Book three, and the end of the two books before it.** No line is marked on its own, because every line is one. Nothing from here goes on an encyclopedia page without a cover (`spoils: 3`). A plain size may stand in the open.
+**Spoilers. This whole file gives away Book three, and the end of the two books before it.** No line is marked on its own, because every line is one. Nothing from here goes on an encyclopedia page without a cover (`book: 3`). A plain size may stand in the open.
 
 The story is *The Black Ship* by [u/EkhidnaWritez](https://www.reddit.com/user/EkhidnaWritez/), chapters 51 to 59, read aloud by [SciFi Stories](https://www.youtube.com/playlist?list=PLkBGMBYRr0mFZxigTYVNAA9MtfSH4o8Ox). The words here are ours.
 

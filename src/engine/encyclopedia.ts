@@ -1,18 +1,30 @@
 import { reverse, type Relation } from '~/data/encyclopedia/page';
-import { bookEntries } from './encyclopedia-books';
+import { components } from '../lib/fitting/components';
+import { aboutPage, isOpen, universeIds } from '../lib/encyclopedia/universes';
+import { blackShipEntries } from './encyclopedia-black-ship';
 import { exforceEntries } from './encyclopedia-exforce';
 import { categories, entry, type Entry } from './encyclopedia-entry';
 import { frontiersEntries } from './encyclopedia-frontiers';
+import { introductionPage } from './encyclopedia-introduction';
+import { newSpeciesEntries } from './encyclopedia-new-species';
 import { starhoodEntries } from './encyclopedia-starhood';
-import { isOpen, settingOf } from '../lib/encyclopedia/page';
+import { partPages } from './part-pages';
 
 export { categories, type Category, type Chart, type Entry, type Specimen } from './encyclopedia-entry';
 
 // Everything the encyclopedia holds, from every universe. Each page is brought
 // into one shape by the file of its universe. This one puts them together and
 // finds the links between them. A universe that waits for its author is left out.
-const books = [...exforceEntries, ...bookEntries].filter((e) => isOpen(e.universe));
-const peopled = books.filter((e) => e.height);
+const pages = [
+  ...frontiersEntries,
+  ...exforceEntries,
+  ...newSpeciesEntries,
+  ...blackShipEntries,
+  ...partPages(components),
+  ...starhoodEntries,
+].filter((e) => isOpen(e.universe));
+const introductions = universeIds.map((universe) => introductionPage(universe, pages));
+const peopled = universeIds.filter((universe) => pages.some((e) => e.height && e.universe === universe));
 const charts: Entry[] = [
   entry({
     id: 'chart/patrons',
@@ -25,7 +37,7 @@ const charts: Entry[] = [
     description:
       'Two old species lead the galaxy, and everybody else is somebody’s client. Pick a species to open its page.',
     aliases: 'coalition clients hierarchy tiers rindhalu maxolhx',
-    links: [{ to: 'about/exforce', as: 'see also' }],
+    links: [{ to: aboutPage('exforce'), as: 'see also' }],
     source: { chart: 'patrons' },
   }),
   entry({
@@ -39,7 +51,7 @@ const charts: Entry[] = [
     description:
       'Every people with a body, of every series, on one floor and to one scale. A solid line marks a height that the books or their readers give, and a dashed one our own estimate.',
     aliases: 'species size tall short compare people peoples',
-    links: [...new Set(peopled.map((e) => settingOf(e.universe).page))].map((to) => ({ to, as: 'see also' as const })),
+    links: peopled.map((universe) => ({ to: aboutPage(universe), as: 'see also' as const })),
     source: { chart: 'heights' },
   }),
   entry({
@@ -58,9 +70,8 @@ const charts: Entry[] = [
 
 const order = new Map(categories.map((c, i) => [c, i]));
 export const encyclopedia: Entry[] = [
-  ...frontiersEntries,
-  ...books,
-  ...starhoodEntries,
+  ...pages,
+  ...introductions,
   ...charts,
 ].sort((a, b) => order.get(a.category)! - order.get(b.category)!);
 /** Those with a page. A universe that waits for its author can leave a kind empty. */

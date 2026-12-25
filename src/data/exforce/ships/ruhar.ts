@@ -17,7 +17,7 @@ export const ships: Record<string, Article> = {
       { label: 'Built by', value: 'Ruhar', tier: 'wiki' },
       { label: 'Jump range', value: 'Longer than that of a Kristang ship', tier: 'wiki' },
       between,
-      { label: 'Guns on our model', value: '2 flush turrets with twin masers', tier: 'ours' },
+      { label: 'Weapons on our model', value: '2 flush turrets with twin masers', tier: 'ours' },
       { label: 'Drives on our model', value: 1, tier: 'ours' },
     ],
     sections: [
@@ -67,11 +67,11 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Destroyer', tier: 'wiki' },
       { label: 'Built by', value: 'Ruhar', tier: 'wiki' },
-      { label: 'Guns', value: 'Maser cannons', tier: 'wiki' },
+      { label: 'Weapons', value: 'Maser cannons', tier: 'wiki' },
       { label: 'Craft carried', value: 'Dodo dropships and Vulture gunships', tier: 'wiki' },
       { label: 'Control', value: 'Standard Ruhar control AI', tier: 'wiki' },
       between,
-      { label: 'Guns on our model', value: '6 masers, three a side', tier: 'ours' },
+      { label: 'Weapons on our model', value: '6 masers, three a side', tier: 'ours' },
     ],
     sections: [
       {
@@ -128,7 +128,7 @@ export const ships: Record<string, Article> = {
       { label: 'Built by', value: 'Ruhar', tier: 'wiki' },
       { label: 'Number of guns', value: 'About that of a Kristang destroyer', tier: 'wiki' },
       between,
-      { label: 'Guns on our model', value: '8 turrets in round covers', tier: 'ours' },
+      { label: 'Weapons on our model', value: '8 turrets in round covers', tier: 'ours' },
       { label: 'Drives on our model', value: 3, tier: 'ours' },
     ],
     sections: [
@@ -176,8 +176,8 @@ export const ships: Record<string, Article> = {
       { label: 'Class', value: 'Heavy cruiser', tier: 'wiki' },
       { label: 'Built by', value: 'Ruhar', tier: 'wiki' },
       between,
-      { label: 'Listed guns', value: 'None', tier: 'wiki' },
-      { label: 'Guns on our model', value: '2 railguns, 4 twin turrets, 20 missile silos', tier: 'ours' },
+      { label: 'Weapons', value: 'None listed', tier: 'wiki' },
+      { label: 'Weapons on our model', value: '2 railguns, 4 twin turrets, 20 missile silos', tier: 'ours' },
       { label: 'Drives on our model', value: '2 large, 1 small', tier: 'ours' },
     ],
     sections: [
@@ -220,7 +220,7 @@ export const ships: Record<string, Article> = {
       { label: 'Built by', value: 'Ruhar', tier: 'wiki' },
       { label: 'Ships known by name', value: 5, tier: 'measured' },
       between,
-      { label: 'Guns on our model', value: '2 railguns, 2 heavy masers, 6 turrets', tier: 'ours' },
+      { label: 'Weapons on our model', value: '2 railguns, 2 heavy masers, 6 turrets', tier: 'ours' },
       { label: 'Drives on our model', value: 5, tier: 'ours' },
     ],
     sections: [
@@ -273,7 +273,7 @@ export const ships: Record<string, Article> = {
       { label: 'Built by', value: 'Ruhar', tier: 'wiki' },
       { label: 'Ships known by name', value: 1, tier: 'measured' },
       between,
-      { label: 'Guns on our model', value: '8 twin turrets, all round the hull', tier: 'ours' },
+      { label: 'Weapons on our model', value: '8 twin turrets, all round the hull', tier: 'ours' },
       { label: 'Drives on our model', value: 6, tier: 'ours' },
     ],
     sections: [
@@ -311,7 +311,7 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Assault carrier', tier: 'wiki' },
       { label: 'Built by', value: 'Ruhar', tier: 'wiki' },
-      { label: 'Guns', value: 'Masers and point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Masers and point defense', tier: 'wiki' },
       { label: 'Craft carried', value: 'Dodos, Whales and Vultures', tier: 'wiki' },
       { label: 'Control', value: 'Standard Ruhar control AI', tier: 'wiki' },
       between,
@@ -366,7 +366,7 @@ export const ships: Record<string, Article> = {
       { label: 'Role', value: 'Dropship', tier: 'wiki' },
       { label: 'Built by', value: 'Ruhar', tier: 'wiki' },
       { label: 'Size', value: 'About that of a Boeing 777', tier: 'wiki' },
-      { label: 'Guns', value: 'Point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Point defense', tier: 'wiki' },
       { label: 'Special gear', value: 'Shields and stealth', tier: 'wiki' },
       { label: 'Drives on our model', value: '2 in the wing roots, 2 at the tail', tier: 'ours' },
     ],
@@ -388,7 +388,7 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'The books give the size, and we took our 64 metres from the airliner. We have no picture we trust. So we drew what the nickname promises: a round body, stubby wings, and a face you could be fond of. The ramp comes down under the tail. Shut, it hides in the belly.',
+          'The books give the size, and we took our 64 meters from the airliner. We have no picture we trust. So we drew what the nickname promises: a round body, stubby wings, and a face you could be fond of. The ramp comes down under the tail. Shut, it hides in the belly.',
         ],
       },
     ],
@@ -411,7 +411,7 @@ export const ships: Record<string, Article> = {
       { label: 'Role', value: 'Heavy lander for troops and cargo', tier: 'wiki' },
       { label: 'Built by', value: 'Ruhar', tier: 'wiki' },
       { label: 'Passengers', value: 600, unit: 'at most', tier: 'wiki' },
-      { label: 'Guns', value: 'Point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Point defense', tier: 'wiki' },
       { label: 'Special gear', value: 'Shields, belly jets to hover on', tier: 'wiki' },
       { label: 'Seats that fit our model', value: '616, on two decks of 22 rows by 14', tier: 'measured' },
       { label: 'Lift jets on our model', value: 8, tier: 'ours' },
@@ -453,7 +453,7 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Role', value: 'Gunship that can carry troops', tier: 'wiki' },
       { label: 'Built by', value: 'Ruhar', tier: 'wiki' },
-      { label: 'Guns', value: 'Missiles, masers, point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Missiles, masers, point defense', tier: 'wiki' },
       { label: 'Special gear', value: 'Shields and stealth', tier: 'wiki' },
       { label: 'Crew on our model', value: 2, tier: 'ours' },
       { label: 'Seats in our cabin', value: 8, tier: 'ours' },
@@ -477,7 +477,7 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'We trust no picture of it, so the shape is ours. The body is a slim orca, down to the pale patch behind the eye. The wings sweep forward and hold four boxes of missiles. A twin maser under the chin can turn all the way round. Look at the landed view to see the engines tilted and the cabin open. The 32 metres are our choice.',
+          'We trust no picture of it, so the shape is ours. The body is a slim orca, down to the pale patch behind the eye. The wings sweep forward and hold four boxes of missiles. A twin maser under the chin can turn all the way round. Look at the landed view to see the engines tilted and the cabin open. The 32 meters are our choice.',
         ],
       },
     ],

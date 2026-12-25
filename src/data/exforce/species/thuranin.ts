@@ -66,7 +66,7 @@ export const species: SpeciesRecord = {
         title: 'The farmers',
         book: 5,
         text: [
-          'On Gingerbread, a planet nobody can leave, live Thuranin without a single implant. Their ancestors were stranded there centuries ago. They plough, plant and harvest, because nothing native to the planet will feed them. They were not friendly to visitors.',
+          'On Gingerbread, a planet nobody can leave, live Thuranin without a single implant. Their ancestors were stranded there centuries ago. They plow, plant and harvest, because nothing native to the planet will feed them. They were not friendly to visitors.',
         ],
       },
       {

@@ -32,7 +32,7 @@ export const battles: readonly Battle[] = [
     id: 'royal-favor',
     name: 'Escape of the Royal Favor',
     type: 'Chapter 1',
-    description:
+    summary:
       'A yacht, a garbage hauler and a box of methane against the first black ship that anybody lives to describe.',
     color: '#e8d59a',
     units: [
@@ -70,29 +70,29 @@ export const battles: readonly Battle[] = [
     ],
     note: 'The book gives no distances here. Who is where follows the order of events, and the positions are ours.',
     sections: [
-      { title: 'What decided it', text: 'Nobody aboard a warship looks twice at a garbage hauler.' },
+      { title: 'What decided it', text: ['Nobody aboard a warship looks twice at a garbage hauler.'] },
       {
         title: 'Losses',
-        text: 'One container of biowaste. The black ship limps home with a breached outer hull.',
+        text: ['One container of biowaste. The black ship limps home with a breached outer hull.'],
       },
     ],
     facts: [
-      { label: 'On one side', value: '1 yacht and 1 hauler', level: 'official', at: 'ch 1, 0:52' },
-      { label: 'On the other', value: '1 black ship as large as a corvette', level: 'official', at: 'ch 1, 2:24' },
-      { label: 'Where', value: 'The Lingering Systems', level: 'official', at: 'ch 3, 32:01' },
+      { label: 'On one side', value: '1 yacht and 1 hauler', tier: 'stated', at: 'ch 1, 0:52' },
+      { label: 'On the other', value: '1 black ship as large as a corvette', tier: 'stated', at: 'ch 1, 2:24' },
+      { label: 'Where', value: 'The Lingering Systems', tier: 'stated', at: 'ch 3, 32:01' },
     ],
     links: [
       { to: 'tbs-compost-hauler', as: 'see also' },
       { to: 'tbs-royal-favor', as: 'see also' },
       { to: placePage('lingering'), as: 'based at' },
     ],
-    aliases: 'yacht chase container methane Clara Redford',
+    aliases: ['yacht chase container methane Clara Redford'],
   },
   {
     id: 'gint-trax',
     name: 'Battle of Gint Trax',
     type: 'Chapter 8',
-    description:
+    summary:
       'A third of the prince’s fleet is lost to ships that nobody saw, while everybody looked at an old battlecruiser.',
     color: '#ff9f7a',
     units: [
@@ -168,17 +168,21 @@ export const battles: readonly Battle[] = [
     sections: [
       {
         title: 'What decided it',
-        text: 'Two battles happened at once, and the loyal fleet only knew of one. Against the Cayston ships numbers were enough. Against the black ones, nobody had been told that they had to look with their own eyes.',
+        text: [
+          'Two battles happened at once, and the loyal fleet only knew of one. Against the Cayston ships numbers were enough. Against the black ones, nobody had been told that they had to look with their own eyes.',
+        ],
       },
       {
         title: 'Losses',
-        text: 'The prince loses a third of his ships: Pride of Axol, Raging Absolution and Justice Herald, a destroyer, and more that will not fly again. House Cayston loses nearly everything. Its Baron never expected to win. He expected to be watched.',
+        text: [
+          'The prince loses a third of his ships: Pride of Axol, Raging Absolution and Justice Herald, a destroyer, and more that will not fly again. House Cayston loses nearly everything. Its Baron never expected to win. He expected to be watched.',
+        ],
       },
     ],
     facts: [
-      { label: 'For the Prince', value: '21 ships and about 24 squadrons', level: 'official', at: 'ch 8, 2:08:57' },
-      { label: 'For the Duke', value: '12 Cayston ships and 11 black ships', level: 'worked', at: 'ch 8, 2:29:42' },
-      { label: 'Forty Hawks', value: '17 shot down, 13 hits', level: 'official', at: 'ch 8, 2:17:00' },
+      { label: 'For the Prince', value: '21 ships and about 24 squadrons', tier: 'stated', at: 'ch 8, 2:08:57' },
+      { label: 'For the Duke', value: '12 Cayston ships and 11 black ships', tier: 'worked', at: 'ch 8, 2:29:42' },
+      { label: 'Forty Hawks', value: '17 shot down, 13 hits', tier: 'stated', at: 'ch 8, 2:17:00' },
     ],
     links: [
       { to: placePage('gint-trax'), as: 'based at' },
@@ -186,13 +190,13 @@ export const battles: readonly Battle[] = [
       { to: sidePage('tbs-cayston'), as: 'see also' },
       { to: 'part/hawk-pod', as: 'see also' },
     ],
-    aliases: 'first battle fleet bait decoy Leno Cayston',
+    aliases: ['first battle fleet bait decoy Leno Cayston'],
   },
   {
     id: 'ambush',
     name: 'The ambush',
     type: 'Chapters 8 and 9',
-    description:
+    summary:
       'Thirteen fighters lie in the dark with their engines off, and a cruiser of three kilometers flies into their mines.',
     color: '#ffb35c',
     units: [
@@ -230,30 +234,34 @@ export const battles: readonly Battle[] = [
     sections: [
       {
         title: 'What decided it',
-        text: 'Patience. A ship that hides from every scan trusts that nobody waits for her, and a fighter with its engine off hides just as well.',
+        text: [
+          'Patience. A ship that hides from every scan trusts that nobody waits for her, and a fighter with its engine off hides just as well.',
+        ],
       },
       {
         title: 'Losses',
-        text: 'One cruiser with everybody aboard. When the pilots are back in their hangar, another pilot calls Wyatt a murderer. The nobles of the Principality think that an ambush is a dirty trick.',
+        text: [
+          'One cruiser with everybody aboard. When the pilots are back in their hangar, another pilot calls Wyatt a murderer. The nobles of the Principality think that an ambush is a dirty trick.',
+        ],
       },
     ],
     facts: [
-      { label: 'On one side', value: '13 Raptors, 8 mines, 26 Hawks', level: 'official', at: 'ch 9, 2:41:37' },
-      { label: 'On the other', value: '1 cruiser, 3 km long', level: 'official', at: 'ch 9, 2:38:24' },
-      { label: 'Hawks that came through', value: '16 of 26, and 2 missed', level: 'official', at: 'ch 9, 2:42:26' },
+      { label: 'On one side', value: '13 Raptors, 8 mines, 26 Hawks', tier: 'stated', at: 'ch 9, 2:41:37' },
+      { label: 'On the other', value: '1 cruiser, 3 km long', tier: 'stated', at: 'ch 9, 2:38:24' },
+      { label: 'Hawks that came through', value: '16 of 26, and 2 missed', tier: 'stated', at: 'ch 9, 2:42:26' },
     ],
     links: [
       { to: techPage('mines'), as: 'see also' },
       { to: 'part/mine-clip', as: 'see also' },
       { to: placePage('gint-trax'), as: 'based at' },
     ],
-    aliases: 'minefield dark patience Wyatt',
+    aliases: ['minefield dark patience Wyatt'],
   },
   {
     id: 'asteroid',
     name: 'Raid on the hidden station',
     type: 'Chapter 12',
-    description:
+    summary:
       'One shuttle and about twenty Royal Marines against three hundred defenders, and a prize that nobody had expected.',
     color: '#c9a27a',
     units: [
@@ -291,30 +299,34 @@ export const battles: readonly Battle[] = [
     sections: [
       {
         title: 'What decided it',
-        text: 'Surprise, and the quality of the Royal Marines. The station believed that nobody knew of it, so it had no fighters, no patrols and no lifeboats.',
+        text: [
+          'Surprise, and the quality of the Royal Marines. The station believed that nobody knew of it, so it had no fighters, no patrols and no lifeboats.',
+        ],
       },
       {
         title: 'Losses',
-        text: 'The attackers lose one shuttle. The defenders lose nearly everybody. The book does not look away from that, and Wyatt does not enjoy the victory.',
+        text: [
+          'The attackers lose one shuttle. The defenders lose nearly everybody. The book does not look away from that, and Wyatt does not enjoy the victory.',
+        ],
       },
     ],
     facts: [
-      { label: 'On one side', value: '1 shuttle, about 20 Royal Marines', level: 'worked', at: 'ch 12, 4:34:54' },
-      { label: 'On the other', value: 'About 300 defenders', level: 'official', at: 'ch 12, 4:42:58' },
-      { label: 'Engines off for', value: 10, unit: 'minutes', level: 'official', at: 'ch 12, 4:34:54' },
+      { label: 'On one side', value: '1 shuttle, about 20 Royal Marines', tier: 'worked', at: 'ch 12, 4:34:54' },
+      { label: 'On the other', value: 'About 300 defenders', tier: 'stated', at: 'ch 12, 4:42:58' },
+      { label: 'Engines off for', value: 10, unit: 'minutes', tier: 'stated', at: 'ch 12, 4:34:54' },
     ],
     links: [
       { to: 'tbs-asteroid-station', as: 'based at' },
       { to: 'tbs-noir-navio', as: 'see also' },
       { to: 'part/drop-rack', as: 'see also' },
     ],
-    aliases: 'hot drop boarding Cynthia station capture',
+    aliases: ['hot drop boarding Cynthia station capture'],
   },
   {
     id: 'wood-shaft',
     name: 'Defense of Wood Shaft',
     type: 'Chapters 15 to 18',
-    description: 'One ship against five, and a town of wrecks against five thousand raiders.',
+    summary: 'One ship against five, and a town of wrecks against five thousand raiders.',
     color: '#8f9cff',
     units: [
       { id: 'station', label: 'Wood Shaft', side: 'neutral', hull: 'tbs-wood-shaft', count: 1 },
@@ -422,28 +434,32 @@ export const battles: readonly Battle[] = [
     sections: [
       {
         title: 'What decided it',
-        text: 'Noir Navio keeps the ships busy and scares them. The people of the station hold the corridors long enough. The fleet ends it. None of the three would have been enough alone.',
+        text: [
+          'Noir Navio keeps the ships busy and scares them. The people of the station hold the corridors long enough. The fleet ends it. None of the three would have been enough alone.',
+        ],
       },
       {
         title: 'Losses',
-        text: 'More than a thousand people of the station and four Royal Marines die. The raiders lose a cruiser, a destroyer that is captured later, hundreds of fighters and everybody who went aboard. Wyatt’s Raptor is scrap, and he needs three days in a healing tank.',
+        text: [
+          'More than a thousand people of the station and four Royal Marines die. The raiders lose a cruiser, a destroyer that is captured later, hundreds of fighters and everybody who went aboard. Wyatt’s Raptor is scrap, and he needs three days in a healing tank.',
+        ],
       },
     ],
     facts: [
       {
         label: 'In space',
         value: '1 destroyer against 2 cruisers and 3 destroyers',
-        level: 'official',
+        tier: 'stated',
         at: 'ch 14, 5:23:53',
       },
-      { label: 'On the station', value: '3,000 to 5,000 raiders', level: 'official', at: 'ch 16, 6:38:46' },
+      { label: 'On the station', value: '3,000 to 5,000 raiders', tier: 'stated', at: 'ch 16, 6:38:46' },
       {
         label: 'Wyatt alone',
         value: '30 fighters: 23 by a mine, 3 by missiles, 4 by guns',
-        level: 'official',
+        tier: 'stated',
         at: 'ch 16, 6:33:12',
       },
-      { label: 'Dead on the station', value: 'Over 1,000', level: 'official', at: 'ch 16, 6:40:23' },
+      { label: 'Dead on the station', value: 'Over 1,000', tier: 'stated', at: 'ch 16, 6:40:23' },
     ],
     links: [
       { to: 'tbs-wood-shaft', as: 'based at' },
@@ -452,6 +468,6 @@ export const battles: readonly Battle[] = [
       { to: 'part/pulse-beam', as: 'see also' },
       { to: sidePage('tbs-drazzan'), as: 'see also' },
     ],
-    aliases: 'raid Drazzan boarding siege Uriel ace',
+    aliases: ['raid Drazzan boarding siege Uriel ace'],
   },
 ];

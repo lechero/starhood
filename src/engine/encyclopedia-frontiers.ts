@@ -1,4 +1,4 @@
-import type { Fact, Link, Named, Source, Tier } from '~/data/encyclopedia/page';
+import { classmates, type Fact, type Link, type Named, type Source, type Tier } from '~/data/encyclopedia/page';
 import { organisations } from '~/data/frontiers/organisations';
 import { livingSol } from '../lib/world/system';
 import { drawn, sources as sheets, spec } from './aurora/canon';
@@ -7,7 +7,7 @@ import { rounds } from './aurora/ordnance-flight';
 import { canonFleet, inferredLength } from './canon-fleet';
 import { jungFighter, seiiki } from './canon-craft';
 import { capitals, craft, fleetRuns, isCanon, isCraft, isHostile, plies, squadrons, type Capital } from './capital-table';
-import { entry, hex, metres, type Entry } from './encyclopedia-entry';
+import { entry, hex, sized, type Entry } from './encyclopedia-entry';
 import { frontiersPage } from './encyclopedia-links';
 import { organisationEntry } from './encyclopedia-exforce';
 import { isJungShip } from './jung-fleet';
@@ -19,7 +19,7 @@ const world = (id: string) => livingSol.bodies.find((b) => b.id === id)?.name ??
 
 const official = (title: string, url: string): Source => ({ title, url, tier: 'official' });
 function lengthOf(c: Capital): Tier {
-  if (isCanon(c.hull)) return inferredLength(c.hull) ? 'ours' : 'measured';
+  if (isCanon(c.hull)) return inferredLength(c.hull) ? 'worked' : 'measured';
   return 'ours';
 }
 function sheetOf(c: Capital): Source[] {
@@ -51,12 +51,11 @@ const sisters = (hull: string): Named[] =>
     }));
 
 const fleet = [...capitals, ...craft].map((c): Entry => {
-  const tier = lengthOf(c);
-  const names = sisters(c.hull);
-  const label = c.hull === 'karuzara' ? 'Model span' : c.hull === 'ton-emora' ? 'Diameter' : 'Length';
+  const label = c.hull === 'karuzara' ? 'Span' : c.hull === 'ton-emora' ? 'Diameter' : 'Length';
+  const length: Fact = { label, value: c.span, unit: 'm', tier: lengthOf(c) };
   const page = frontiersPage(c.faction);
   const facts: Fact[] = [
-    { label, value: c.span, unit: 'm', tier },
+    length,
     ...(c.orbit ? [{ label: 'In this game', value: 'In orbit of ' + world(c.id), tier: 'ours' as const }] : []),
   ];
   const links: Link[] = page ? [{ to: page, as: 'operated by' }] : [];
@@ -71,17 +70,16 @@ const fleet = [...capitals, ...craft].map((c): Entry => {
     universe: c.hull === 'vigil' || c.hull === 'wayfarer' ? 'starhood' : 'frontiers',
     description: c.role,
     color: hex(c.color),
-    size: metres(c.span),
-    sizeLabel: inferredLength(c.hull) ? 'Inferred length' : label,
+    ...sized(length),
     metres: c.span,
     aliases: c.hull === 'vigil' ? 'Talon' : c.hull === 'wayfarer' ? 'Rook' : undefined,
     facts,
-    named: names.length ? [{ title: 'Sisters', list: names }] : [],
+    named: classmates(sisters(c.hull)),
     sections:
       isJungShip(c.hull) || (isHostile(c.hull) && c.hull !== 'jung')
         ? [
             {
-              title: 'Our design',
+              title: 'Our model',
               tier: 'ours',
               text: [
                 'The books name some classes of the Jung fleet and show almost none of them. The shape, the length and every gun on this model are Starhood’s own.',
@@ -105,7 +103,7 @@ const aurora = entry({
   color: '#83e8ff',
   description:
     'Aurora carries two closed fighter bays, a shuttle apron in her waist and six torpedo tubes. Her 1,477 m hull is the reference for fleet scale comparisons.',
-  size: metres(spec.length),
+  ...sized({ label: 'Length', value: spec.length, unit: 'm', tier: 'official' }),
   metres: spec.length,
   aliases: 'flagship carrier',
   facts: [
@@ -142,7 +140,7 @@ const petrel = entry({
   origin: 'Aurora',
   universe: 'starhood',
   color: '#76dfff',
-  size: metres(lengthM.petrel),
+  ...sized({ label: 'Length', value: lengthM.petrel, unit: 'm', tier: 'ours' }),
   metres: lengthM.petrel,
   description:
     'A cargo shuttle with a rear loading ramp and two swivelling engine pods. The pods tilt for the short lift off Aurora’s apron.',
@@ -165,8 +163,7 @@ const ordnance = (['Missiles', 'Torpedoes'] as const).map((kind) => {
     origin: 'Aurora',
     universe: 'frontiers',
     color: missile ? '#ff9679' : '#ffce87',
-    size: metres(round.length),
-    sizeLabel: 'Model length',
+    ...sized({ label: 'Length', value: round.length, unit: 'm', tier: 'ours' }),
     metres: round.length,
     description: `${missile ? 'Leaves one of three dorsal launchers' : 'Clears a forward or aft tube'} at ${round.eject} m/s before ignition. The model spans ${round.span} m including fins and bands.`,
     aliases: kind,
@@ -182,35 +179,10 @@ const ordnance = (['Missiles', 'Torpedoes'] as const).map((kind) => {
   });
 });
 
-const about = entry({
-  id: 'about/frontiers',
-  name: 'The Frontiers Saga',
-  category: 'Overviews',
-  type: 'Book universe',
-  origin: 'Ryk Brown',
-  universe: 'frontiers',
-  color: '#ffb27a',
-  description:
-    'A series of science fiction novels by Ryk Brown about the UES Aurora, the first ship from Earth that can jump between stars, and what she finds when she does.',
-  sections: [
-    {
-      title: 'Fan work',
-      text: [
-        'The books, their ships and their people belong to Ryk Brown. These pages and models are made by fans and are not made, checked or approved by him.',
-        'He publishes drawings of Aurora and of some other ships. We measured them and built our own models from the numbers, and each page links to the drawing it used. Where there is no drawing, the design is Starhood’s own and the page says so.',
-      ],
-    },
-  ],
-  links: [{ to: 'chart/sizes', as: 'see also' }],
-  sources: [{ title: 'The Frontiers Saga website', url: 'https://frontierssaga.com/', tier: 'author' }],
-  source: { model: 'aurora' },
-});
-
 export const frontiersEntries: Entry[] = [
   aurora,
   ...fleet,
   petrel,
   ...ordnance,
   ...organisations.map((o) => organisationEntry(o)),
-  about,
 ];

@@ -123,7 +123,7 @@ export const exforceFleet: ExforceShip[] = [
 
   elder('elder-starship', 'Elder starship', 'AI-carrying starship', 1600),
   { ...elder('elder-sentinel', 'Sentinel', 'War machine', 6000), sizeLabel: 'Width' },
-  { ...elder('elder-guardian', 'Guardian', 'Defence machine', 60), sizeLabel: 'Width' },
+  { ...elder('elder-guardian', 'Guardian', 'Defense machine', 60), sizeLabel: 'Width' },
 
   craft('kristang', 'dragon', 'Dragon', 'Dropship', 40),
   craft('kristang', 'jawkuar', 'Jawkuar', 'Assault dropship', 34),

@@ -1,5 +1,6 @@
 import type { Emblem } from '~/data/encyclopedia/emblem';
-import type { Article, Fact, Link, Named, Section, Source, Tier, Universe } from '~/data/encyclopedia/page';
+import { factText } from '~/data/encyclopedia/page';
+import type { Article, Fact, Height, Link, Names, Section, Source, Tier, Universe } from '~/data/encyclopedia/page';
 import type { SpeciesRecord } from '~/data/exforce/species';
 import type { SpeciesId } from '~/data/new-species/text';
 import type { Body } from '../lib/astro/types';
@@ -11,6 +12,7 @@ import type { workboats } from './mining-shift';
 import type { LibraryId } from './library';
 import type { Site } from './outposts/catalog';
 import type { Port } from './ship-ports';
+import { settingOf } from '../lib/encyclopedia/universes';
 
 // The shape every page of the encyclopedia is brought into, whatever table it
 // comes from. Nothing here loads a model or three.js.
@@ -23,7 +25,7 @@ export const categories = [
   'Outposts',
   'Ports',
   'Worlds',
-  'Organisations',
+  'Organizations',
   'Species',
   'Technology',
   'Battles',
@@ -50,7 +52,7 @@ export type Picture =
   | { skippy: true }
   | { emblem: Emblem }
   | { chart: Chart }
-  // A ship, a part of the catalog and a people from the books that src/engine/encyclopedia-books.ts reads.
+  // A ship, a part of the catalog and a people from the books that src/engine/library.ts knows.
   | { hull: LibraryId }
   | { part: string }
   | { figure: SpeciesId }
@@ -58,8 +60,6 @@ export type Picture =
   | { scene: Drawing; topic: string }
   | { text: true };
 
-export type Height = { metres: number; tier: Tier };
-export type Names = { title: string; list: Named[]; book?: number };
 export type Entry = {
   id: string;
   name: string;
@@ -69,8 +69,10 @@ export type Entry = {
   universe: Universe;
   description: string;
   color: string;
+  // What stands under the name: see `sized`.
   size?: string;
   sizeLabel?: string;
+  sizeTier?: Tier;
   // Length in metres, for the order by size and the size chart.
   metres?: number;
   // How tall a people stands, for the line-up.
@@ -88,7 +90,8 @@ export type Entry = {
 };
 
 export const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
-export const metres = (m: number) => m.toLocaleString('en-US') + ' m';
+/** The measure under the name of a page. It is one of her facts, so the two can never disagree. */
+export const sized = (fact: Fact) => ({ size: factText(fact), sizeLabel: fact.label, sizeTier: fact.tier });
 
 type Bare = Omit<Entry, 'facts' | 'sections' | 'named' | 'links' | 'sources'> &
   Partial<Pick<Entry, 'facts' | 'sections' | 'named' | 'links' | 'sources'>>;
@@ -111,3 +114,9 @@ export function fromArticle(article: Article, e: Omit<Bare, 'description'>): Ent
     sources: [...(e.sources ?? []), ...(article.sources ?? [])],
   };
 }
+
+/** Where a series is found. A page that is all our own work has no source to name. */
+export const credits = (universe: Universe, facts: readonly Fact[] = []): Source[] =>
+  facts.some((f) => f.tier !== 'ours')
+    ? (settingOf(universe).credit?.links ?? []).map(({ label, url, tier = 'stated' }) => ({ title: label, url, tier }))
+    : [];

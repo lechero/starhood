@@ -2,11 +2,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { addressOf, placeOf, type Place } from '../components/encyclopedia/navigation';
-import { reverse } from '../data/encyclopedia/page';
+import { factText, reverse, tierIn } from '../data/encyclopedia/page';
 import { silhouettes } from '../data/encyclopedia/silhouettes';
 import { factions } from '../data/new-species/org';
 import { species as storyPeoples } from '../data/new-species/species';
-import { covered, everything, finished, parseReading, settingOf, universeIds } from '../lib/encyclopedia/page';
+import { aboutPage, covered, everything, finished, parseReading, settingOf, universeIds } from '../lib/encyclopedia/universes';
 import { components } from '../lib/fitting/components';
 import { classes, registry } from '../lib/flight/registry';
 import { shipSite } from '../lib/flight/ship-belt';
@@ -46,7 +46,7 @@ describe('the pages', () => {
   it('cover everything the game and the books have', () => {
     const wanted = [
       'aurora', 'petrel', 'missile', 'torpedo',
-      ...universeIds.map((id) => settingOf(id).page),
+      ...universeIds.map(aboutPage),
       ...[...capitals, ...craft].map((c) => c.hull),
       ...Object.values(workboats).map((b) => b.name.toLowerCase()),
       ...livingSol.bodies.map((b) => b.id),
@@ -147,12 +147,64 @@ describe('the pages', () => {
     }
   });
 
-  it('say so where a length is inferred', () => {
-    expect(entryOf('ev-01')).toMatchObject({ name: 'Aurora EV-01', size: '490 m', sizeLabel: 'Inferred length' });
-    expect(entryOf('battleship')!.sizeLabel).toBe('Inferred length');
-    expect(entryOf('defender')!.sizeLabel).toBe('Length');
-    expect(entryOf('tns-valor')!.sizeLabel).toBe('Inferred length');
+  it('say what the size under a name is, and how sure we are of it', () => {
+    expect(entryOf('ev-01')).toMatchObject({ name: 'Aurora EV-01', size: '490 m', sizeLabel: 'Length', sizeTier: 'worked' });
+    const sureness = (id: string) => entryOf(id)!.sizeTier;
+    expect(['aurora', 'defender', 'battleship', 'jung', 'dutchman-1'].map(sureness)).toEqual(
+      ['official', 'measured', 'worked', 'ours', 'ours'],
+    );
+    expect(sureness('tns-valor')).toBe('worked');
     expect(entryOf('tns-prime')!.sizeLabel).toBe('Diameter');
+    // It is a fact of the page too, in the same words.
+    for (const e of encyclopedia)
+      if (e.size)
+        expect(e.facts.map((f) => [f.label, factText(f), f.tier]), e.id).toContainEqual([e.sizeLabel, e.size, e.sizeTier]);
+  });
+
+  // A reader who goes from one series to another finds the same thing under the same words.
+  it('use the same words in every universe', () => {
+    const labels = new Set(encyclopedia.flatMap((e) => e.facts.map((f) => f.label)));
+    for (const other of ['Guns', 'Guns on our model', 'Guns in the books', 'Average height', 'Sister ships', 'Known ships'])
+      expect(labels.has(other), other).toBe(false);
+    for (const e of encyclopedia) expect(e.type, e.id).toMatch(/^[^a-z]/);
+    const titles = new Set(encyclopedia.flatMap((e) => [...e.sections, ...e.named].map((s) => s.title)));
+    for (const other of ['How she is built', 'How it is built', 'Our design', 'Sisters', 'Ships by name'])
+      expect(titles.has(other), other).toBe(false);
+    for (const e of encyclopedia)
+      for (const f of e.facts) if (f.label === 'Weapons on our model') expect(f.tier, e.id).toBe('ours');
+  });
+
+  it('use American spelling, and find a page under the British one', () => {
+    const british = /\b(defence|armour|colour|favour|honour|rumour|labour|harbour|neighbour|centre|grey|organis|civilis|recognis|(kilo)?metres?\b)/i;
+    for (const e of encyclopedia)
+      for (const text of [e.type, e.description, ...e.facts.flatMap((f) => [f.label, factText(f)]), ...e.sections.flatMap((s) => [s.title, ...s.text])])
+        expect(text, e.id).not.toMatch(british);
+    const first = (query: string) => searchEntries(query).slice(0, 5).map((e) => e.id);
+    expect(first('shackleton harbour')).toContain('port/shackleton');
+    expect(first('point defence')).toEqual(first('point defense'));
+    expect(first('point defence')).not.toEqual([]);
+    expect(placeOf('?kind=Organisations').kind).toBe('Organizations');
+  });
+
+  it('introduce every universe under the same headings', () => {
+    const headings = ['What it is about', 'Where to begin', 'Whose it is', 'What is ours', 'How sure we are', 'Reading without spoilers'];
+    for (const universe of universeIds) {
+      const page = entryOf(aboutPage(universe))!;
+      const { credit, books } = settingOf(universe);
+      const skipped = [...(credit ? [] : ['Whose it is', 'How sure we are']), ...(books ? [] : ['Reading without spoilers'])];
+      expect(page.sections.map((s) => s.title), universe).toEqual(headings.filter((h) => !skipped.includes(h)));
+      // A new reader may open every page that it sends them to.
+      const first = related(page).find((group) => group.as === 'start with')!.ties.map((tie) => tie.entry);
+      expect(first.length, universe).toBeGreaterThan(4);
+      expect(first.filter((e) => e.universe !== universe || covered(e.book, universe, {})), universe).toEqual([]);
+      if (!credit) continue;
+      expect(page.sections.find((s) => s.title === 'Whose it is')!.text.join(' '), universe).toContain(credit.author);
+      expect(page.sources.length, universe).toBeGreaterThan(1);
+      const sure = page.sections.find((s) => s.title === 'How sure we are')!.text[0];
+      for (const e of encyclopedia.filter((e) => e.universe === universe))
+        for (const { tier } of [...e.facts, ...e.sections, ...e.named, ...e.sources])
+          if (tier) expect(sure, e.id).toContain(tierIn(universe, tier).mark + ':');
+    }
   });
 });
 
@@ -168,6 +220,8 @@ describe('links from the game', () => {
   it('keep their old addresses', () => {
     expect(entryLink('avendahl')).toBe('/encyclopedia?object=avendahl');
     expect(placeOf('?object=avendahl').object).toBe('avendahl');
+    for (const id of ['guide/tns-start', 'guide/tns-credits', 'guide/tbs-start', 'guide/tbs-credits'])
+      expect(entryOf(placeOf('?object=' + id).object!)?.type, id).toBe('Book universe');
     expect(entryLink('class-carrier', 'EAS Concord')).toBe('/encyclopedia?object=class-carrier&at=EAS%20Concord');
   });
 
@@ -235,7 +289,7 @@ describe('search', () => {
     expect(ids('aurora')).toContain('tns-hss-aurora');
     expect(ids('uleena')).toContain('species/tns-urakari');
     expect(ids('gaunt')).toContain('species/tns-gont');
-    expect(ids('omni', 'Organisations')).toContain('org/tns-omni-union');
+    expect(ids('omni', 'Organizations')).toContain('org/tns-omni-union');
     expect(find('carrier', { universe: 'new-species' }).map((f) => f.entry.id)).toEqual(
       expect.arrayContaining(['tns-thanatos', 'tns-leviathan', 'tns-omni-carrier', 'tns-hss-aurora']),
     );

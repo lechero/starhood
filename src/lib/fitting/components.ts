@@ -1,4 +1,4 @@
-import { isOpen } from '../encyclopedia/page';
+import { isOpen } from '../encyclopedia/universes';
 import { bays, blackBays } from './components/bays';
 import { blackElectronics, electronics, upgrades, type Upgrade } from './components/electronics';
 import { blackGuns, fleetGuns, guns } from './components/guns';

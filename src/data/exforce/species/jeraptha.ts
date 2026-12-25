@@ -44,15 +44,15 @@ export const species: SpeciesRecord = {
         title: 'Watch the antennas',
         text: [
           'The face will not help you. A Jeraptha smile looks like a spider having lunch. All the feeling is in the two antennas. They greet, bow, doubt, panic and slap each other in triumph. They are strong enough to hold things, and one has been seen to push a set of orders out of sight into a pocket.',
-          'On four legs they are neighbours. On two they are looming, and they know it. They also run on two.',
+          'On four legs they are neighbors. On two they are looming, and they know it. They also run on two.',
         ],
       },
       {
         title: 'The house always wins',
         text: [
           'Betting is a branch of government. Every wager is written down, and buoys carry the slips home from the far end of space. Nobody will save you from your debts. A captain who cannot pay out his crew’s winnings soon has no crew.',
-          'It is also how they think. Their spies learn what a rumour is worth by seeing who will put money on it. An honest bet is the most serious thing a Jeraptha can say.',
-          'Pomp bores them. Rudeness, belching and itching powder are recognised tools of diplomacy.',
+          'It is also how they think. Their spies learn what a rumor is worth by seeing who will put money on it. An honest bet is the most serious thing a Jeraptha can say.',
+          'Pomp bores them. Rudeness, belching and itching powder are recognized tools of diplomacy.',
         ],
       },
       {
@@ -78,7 +78,7 @@ export const species: SpeciesRecord = {
       {
         title: 'What we do not know',
         text: [
-          'What colour they are, how long they live, and how they came to be this way. We can offer seven to two that it began with a dare.',
+          'What color they are, how long they live, and how they came to be this way. We can offer seven to two that it began with a dare.',
         ],
       },
     ],

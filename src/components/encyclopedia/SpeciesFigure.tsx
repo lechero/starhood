@@ -23,13 +23,13 @@ export function SpeciesFigure(props: { id: SpeciesId }) {
           </p>
         }
       >
-        <svg viewBox="-90 -112 210 122" role="img" aria-label={who().name + ', about ' + meters(who().height!.meters)}>
+        <svg viewBox="-90 -112 210 122" role="img" aria-label={who().name + ', about ' + meters(who().height!.metres)}>
           <path class="en-floor" d="M-90 0H120" />
           <For each={shown()}>
             {(s, i) => (
               <g
                 class={i() ? 'en-other' : undefined}
-                transform={`translate(${i() ? 72 : -14} 0) scale(${s.height!.meters / Math.max(...shown().map((o) => o.height!.meters))})`}
+                transform={`translate(${i() ? 72 : -14} 0) scale(${s.height!.metres / Math.max(...shown().map((o) => o.height!.metres))})`}
               >
                 <path class={figures[s.id]!.guess && 'en-guess'} d={figures[s.id]!.path} />
               </g>

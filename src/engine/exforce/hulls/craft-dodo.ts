@@ -271,7 +271,7 @@ export const model: ShipModel = {
     { label: 'Window band', pose: [150, 0, 4, 0.95, 1.15, 200] },
     { label: 'Tail drives', pose: [-110, 0, 20, -2.2, 1.1, 250] },
   ],
-  guns: { name: 'Point defence', bolt: 'pulse', color: bolt },
+  guns: { name: 'Point defense', bolt: 'pulse', color: bolt },
   states: [
     { id: 'flight', label: 'In flight' },
     {

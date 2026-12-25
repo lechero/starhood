@@ -4,7 +4,7 @@ import { silhouettes } from '~/data/encyclopedia/silhouettes';
 import sizes from '~/data/encyclopedia/line-up.json';
 import { mates, shipOf, ships, usualMate } from '~/engine/company';
 import { encyclopedia, entryOf, related } from '~/engine/encyclopedia';
-import { serials, universeIds } from '~/lib/encyclopedia/page';
+import { serials, universeIds } from '~/lib/encyclopedia/universes';
 import { fleetOf } from './FleetList';
 import { standers } from './LineUp';
 import { fileOf, standing } from './pictures';
@@ -44,7 +44,7 @@ describe('the line-up of heights', () => {
 
 describe('the fleet of a page', () => {
   it('has every ship that a power flies, in each series that has powers', () => {
-    const powers = encyclopedia.filter((e) => e.category === 'Organisations');
+    const powers = encyclopedia.filter((e) => e.category === 'Organizations');
     for (const power of powers) {
       const flies = related(power).find((group) => group.as === 'operates')?.ties.map((tie) => tie.entry) ?? [];
       const fleet = fleetOf(power);
@@ -78,7 +78,7 @@ describe('ships side by side', () => {
 
 it('gives every organisation a sign', () => {
   for (const { id, category, emblem } of encyclopedia) {
-    if (category !== 'Organisations') continue;
+    if (category !== 'Organizations') continue;
     expect(emblem?.length, id).toBeGreaterThan(0);
   }
 });

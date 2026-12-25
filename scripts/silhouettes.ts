@@ -277,7 +277,7 @@ function cut(path: string, metres: number) {
 }
 for (const { id, height } of peoples) {
   const figure = figures[id];
-  if (figure && height) await add('species/' + id, () => holding(cut(figure.path, height.meters)), front, height.meters);
+  if (figure && height) await add('species/' + id, () => holding(cut(figure.path, height.metres)), front, height.metres);
 }
 
 const rows = Object.entries(out)

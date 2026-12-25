@@ -11,14 +11,14 @@ export const portArticles: Record<string, Article> = {
       {
         title: 'What it is like',
         text: [
-          'Loud, bright and always somebody’s morning. The upper ring has the Assembly and the good windows. The lower ring has the yards, the bars and the people who know things. Between them are nine kilometres of corridor and one working tram. The navy keeps the best piers. Liners leave from the side with the carpet.',
+          'Loud, bright and always somebody’s morning. The upper ring has the Assembly and the good windows. The lower ring has the yards, the bars and the people who know things. Between them are nine kilometers of corridor and one working tram. The navy keeps the best piers. Liners leave from the side with the carpet.',
           'Newcomers look at Earth for an hour. After that they look at the departure board, like everybody else.',
         ],
       },
       {
         title: 'Not to be confused with',
         text: [
-          'The numbered Meridian stations and Meridian Gateway share the same sky. They are neighbours with owners of their own. If your ticket says Meridian, you are in the wrong queue.',
+          'The numbered Meridian stations and Meridian Gateway share the same sky. They are neighbors with owners of their own. If your ticket says Meridian, you are in the wrong queue.',
         ],
       },
     ],
@@ -28,7 +28,7 @@ export const portArticles: Record<string, Article> = {
     ],
   },
   shackleton: {
-    summary: 'The Moon’s harbour, where the fuel is made in the dark and the ships are made in the light. Most new captains start here.',
+    summary: 'The Moon’s harbor, where the fuel is made in the dark and the ships are made in the light. Most new captains start here.',
     sections: [
       {
         title: 'What it is like',
@@ -71,7 +71,7 @@ export const portArticles: Record<string, Article> = {
       {
         title: 'What it is like',
         text: [
-          'Fifty kilometres up, the air of Venus is warm and about as thick as Earth’s, and ordinary air will float in it like a cork. So the town is its own balloon. People live inside the gasbag, among gardens, in a yellow light that never quite goes out. You can stand on the balcony in a mask and an acid coat. Nobody stands there long.',
+          'Fifty kilometers up, the air of Venus is warm and about as thick as Earth’s, and ordinary air will float in it like a cork. So the town is its own balloon. People live inside the gasbag, among gardens, in a yellow light that never quite goes out. You can stand on the balcony in a mask and an acid coat. Nobody stands there long.',
           'Everything is decided by vote, including lunch. Envoys from quarrelling powers meet here, and are given a turn at the washing-up.',
         ],
       },

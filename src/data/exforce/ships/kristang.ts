@@ -11,11 +11,11 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Frigate', tier: 'wiki' },
       { label: 'Built by', value: 'Kristang', tier: 'wiki' },
-      { label: 'Guns', value: 'Railguns, masers, point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Railguns, masers, point defense', tier: 'wiki' },
       { label: 'Craft carried', value: 'Dragon dropships', tier: 'wiki' },
       { label: 'Bridge', value: 'Buried in the middle of the ship', tier: 'wiki' },
       { label: 'Between stars', value: 'Only on the back of a star carrier', tier: 'wiki' },
-      { label: 'Guns on our model', value: '2 railguns, 6 masers', tier: 'ours' },
+      { label: 'Weapons on our model', value: '2 railguns, 6 masers', tier: 'ours' },
       { label: 'Drives on our model', value: '2 large, 4 small', tier: 'ours' },
     ],
     sections: [
@@ -85,9 +85,9 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Frigate, Glory class', tier: 'wiki' },
       { label: 'Built by', value: 'Kristang', tier: 'wiki' },
-      { label: 'Guns', value: 'Masers, point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Masers, point defense', tier: 'wiki' },
       { label: 'Craft carried', value: 'Dragon dropships', tier: 'wiki' },
-      { label: 'Guns on our model', value: '7 masers in one bundle', tier: 'ours' },
+      { label: 'Weapons on our model', value: '7 masers in one bundle', tier: 'ours' },
       { label: 'Lift engines on our model', value: 3, tier: 'ours' },
       { label: 'Drives on our model', value: '1 large, 2 small', tier: 'ours' },
     ],
@@ -146,7 +146,7 @@ export const ships: Record<string, Article> = {
       { label: 'Fire power', value: 'About that of a Ruhar light cruiser', tier: 'wiki' },
       { label: 'Older type', value: 'Morta class', tier: 'wiki' },
       { label: 'Ships known by name', value: 7, tier: 'measured' },
-      { label: 'Guns on our model', value: '3 railguns, 4 masers', tier: 'ours' },
+      { label: 'Weapons on our model', value: '3 railguns, 4 masers', tier: 'ours' },
       { label: 'Missile tubes on our model', value: 12, tier: 'ours' },
       { label: 'Drives on our model', value: '2 large, 3 small', tier: 'ours' },
     ],
@@ -168,7 +168,7 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'Two fan pictures show a ribbed back, a bow like a claw made of guns, pods on the sides and two big square engines. From that we built a ship with too much of everything except armour. Three long railguns reach ahead of the hull. Behind the head the ribs stand bare, and you can see the feed lines glow between them.',
+          'Two fan pictures show a ribbed back, a bow like a claw made of guns, pods on the sides and two big square engines. From that we built a ship with too much of everything except armor. Three long railguns reach ahead of the hull. Behind the head the ribs stand bare, and you can see the feed lines glow between them.',
         ],
       },
     ],
@@ -218,15 +218,15 @@ export const ships: Record<string, Article> = {
   },
 
   'kristang-transport': {
-    summary: 'An armoured barn full of warriors. One of these was enough to hold down a planet.',
+    summary: 'An armored barn full of warriors. One of these was enough to hold down a planet.',
     aliases: ['Yu Qishan', 'Dagger', 'Unity', 'Troopship', 'Khost Flacronda'],
     facts: [
       { label: 'Class', value: 'Troop transport', tier: 'wiki' },
       { label: 'Built by', value: 'Kristang', tier: 'wiki' },
-      { label: 'Guns', value: 'Masers, point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Masers, point defense', tier: 'wiki' },
       { label: 'Craft carried', value: 'Dragon and STOC dropships', tier: 'wiki' },
       { label: 'Dropship doors on our model', value: 8, tier: 'ours' },
-      { label: 'Guns on our model', value: '2 twin maser turrets', tier: 'ours' },
+      { label: 'Weapons on our model', value: '2 twin maser turrets', tier: 'ours' },
       { label: 'Drives on our model', value: '2 large, 2 small', tier: 'ours' },
     ],
     sections: [
@@ -253,7 +253,7 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'Fan pictures give a blunt slab with green slits for windows, stub wings and two round engines. We added thick ribs, and four doors a side between them, some open on the lit hangar behind. Each door takes a 40 metre Dragon with a little paint to spare.',
+          'Fan pictures give a blunt slab with green slits for windows, stub wings and two round engines. We added thick ribs, and four doors a side between them, some open on the lit hangar behind. Each door takes a 40 meter Dragon with a little paint to spare.',
         ],
       },
     ],
@@ -288,8 +288,8 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Light cruiser', tier: 'wiki' },
       { label: 'Built by', value: 'Kristang', tier: 'wiki' },
-      { label: 'Guns in the books', value: 'Not listed', tier: 'wiki' },
-      { label: 'Guns on our model', value: '1 twin turret, 2 masers', tier: 'ours' },
+      { label: 'Weapons', value: 'Not listed', tier: 'wiki' },
+      { label: 'Weapons on our model', value: '1 twin turret, 2 masers', tier: 'ours' },
       { label: 'Missile doors on our model', value: 18, tier: 'ours' },
       { label: 'Drives on our model', value: '2 large, 3 small', tier: 'ours' },
     ],
@@ -309,7 +309,7 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'The hump, the turret, the boxy pair of engines and the three round thrusters below come from two fan pictures. We placed them. The armour climbs to a shoulder a third of the way back and the turret sits on it, looking over the bow. Two rows of missile doors follow the curve of the back. A few stand ajar, because a Kristang captain would leave them that way to make a point.',
+          'The hump, the turret, the boxy pair of engines and the three round thrusters below come from two fan pictures. We placed them. The armor climbs to a shoulder a third of the way back and the turret sits on it, looking over the bow. Two rows of missile doors follow the curve of the back. A few stand ajar, because a Kristang captain would leave them that way to make a point.',
         ],
       },
     ],
@@ -343,9 +343,9 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Heavy cruiser', tier: 'wiki' },
       { label: 'Built by', value: 'Kristang', tier: 'wiki' },
-      { label: 'Guns', value: 'Ship-killer missiles, railguns, masers, point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Ship-killer missiles, railguns, masers, point defense', tier: 'wiki' },
       { label: 'Craft carried', value: 'Dragon, Jawkuar and STOC dropships', tier: 'wiki' },
-      { label: 'Guns on our model', value: '6 railguns, 2 twin maser turrets', tier: 'ours' },
+      { label: 'Weapons on our model', value: '6 railguns, 2 twin maser turrets', tier: 'ours' },
       { label: 'Ship-killer doors on our model', value: 8, tier: 'ours' },
       { label: 'Drives on our model', value: '4 large, 2 small', tier: 'ours' },
     ],
@@ -393,9 +393,9 @@ export const ships: Record<string, Article> = {
     facts: [
       { label: 'Class', value: 'Battlecruiser', tier: 'wiki' },
       { label: 'Built by', value: 'Kristang', tier: 'wiki' },
-      { label: 'Guns', value: 'Ship-killer missiles, railguns, masers, point defence', tier: 'wiki' },
+      { label: 'Weapons', value: 'Ship-killer missiles, railguns, masers, point defense', tier: 'wiki' },
       { label: 'Craft carried', value: 'Dragon, Jawkuar and STOC dropships', tier: 'wiki' },
-      { label: 'Guns on our model', value: '2 heavy railguns, 3 masers, 2 twin turrets', tier: 'ours' },
+      { label: 'Weapons on our model', value: '2 heavy railguns, 3 masers, 2 twin turrets', tier: 'ours' },
       { label: 'Drives on our model', value: '4 large, 2 small', tier: 'ours' },
     ],
     sections: [
@@ -409,7 +409,7 @@ export const ships: Record<string, Article> = {
         title: 'The end of the Victorious',
         book: 3,
         text: [
-          'She led the task force sent to take Pradassis. A maser cannon hidden under the ground picked her as its first target. The beam did not have to move. She flew through it at three kilometres a second and sawed herself nearly in half. The second pulse found her reactor.',
+          'She led the task force sent to take Pradassis. A maser cannon hidden under the ground picked her as its first target. The beam did not have to move. She flew through it at three kilometers a second and sawed herself nearly in half. The second pulse found her reactor.',
         ],
       },
       {
@@ -450,8 +450,8 @@ export const ships: Record<string, Article> = {
       { label: 'Class', value: 'Battleship', tier: 'wiki' },
       { label: 'Built by', value: 'Kristang', tier: 'wiki' },
       { label: 'Ships known by name', value: 'None', tier: 'wiki' },
-      { label: 'Guns in the books', value: 'Not listed', tier: 'wiki' },
-      { label: 'Main guns on our model', value: '3 triple and 2 twin turrets', tier: 'ours' },
+      { label: 'Weapons', value: 'Not listed', tier: 'wiki' },
+      { label: 'Weapons on our model', value: 'Main guns: 3 triple and 2 twin turrets', tier: 'ours' },
       { label: 'Docking collars on our model', value: 1, tier: 'ours' },
       { label: 'Drives on our model', value: 6, tier: 'ours' },
     ],
@@ -466,7 +466,7 @@ export const ships: Record<string, Article> = {
         title: 'Our model',
         tier: 'ours',
         text: [
-          'A single fan picture shows a hull in two parts with a narrow waist. The rest is our own. The forward block is armour and guns, with three turrets climbing its back and two hanging below. The after block hides six drives behind plates three layers deep. Between them, one docking collar hangs on a trunk under the waist.',
+          'A single fan picture shows a hull in two parts with a narrow waist. The rest is our own. The forward block is armor and guns, with three turrets climbing its back and two hanging below. The after block hides six drives behind plates three layers deep. Between them, one docking collar hangs on a trunk under the waist.',
           'Take a close look at the bow. The things bolted to it came off other ships: a Ruhar hull plate, a Jeraptha wing case, a ring from something Thuranin. The clans are supposed to be on the same side as the Thuranin. Nobody aboard will explain it.',
         ],
       },
@@ -489,9 +489,9 @@ export const ships: Record<string, Article> = {
       { label: 'Role', value: 'Dropship', tier: 'wiki' },
       { label: 'Built by', value: 'Kristang', tier: 'wiki' },
       { label: 'Size', value: 'About a Boeing 737', tier: 'wiki' },
-      { label: 'Guns', value: 'Point defence cannons', tier: 'wiki' },
+      { label: 'Weapons', value: 'Point defense cannons', tier: 'wiki' },
       { label: 'Protection', value: 'Shields and a stealth field', tier: 'wiki' },
-      { label: 'Guns on our model', value: '2 chin masers', tier: 'ours' },
+      { label: 'Weapons on our model', value: '2 chin masers', tier: 'ours' },
       { label: 'Engines on our model', value: '2 that tilt, 2 small', tier: 'ours' },
     ],
     sections: [
@@ -534,15 +534,15 @@ export const ships: Record<string, Article> = {
   },
 
   jawkuar: {
-    summary: 'What the Kristang send when they know someone is waiting: half dropship, half gunship, all armour.',
+    summary: 'What the Kristang send when they know someone is waiting: half dropship, half gunship, all armor.',
     aliases: ['Jawkuar dropship', 'Kristang gunship'],
     facts: [
-      { label: 'Role', value: 'Armoured dropship and gunship', tier: 'wiki' },
+      { label: 'Role', value: 'Armored dropship and gunship', tier: 'wiki' },
       { label: 'Built by', value: 'Kristang', tier: 'wiki' },
-      { label: 'Guns', value: 'Masers, point defence', tier: 'wiki' },
-      { label: 'Protection', value: 'Heavy armour, shields and a stealth field', tier: 'wiki' },
+      { label: 'Weapons', value: 'Masers, point defense', tier: 'wiki' },
+      { label: 'Protection', value: 'Heavy armor, shields and a stealth field', tier: 'wiki' },
       { label: 'Used for', value: 'Tactical assault', tier: 'wiki' },
-      { label: 'Guns on our model', value: '1 nose cannon, 2 masers', tier: 'ours' },
+      { label: 'Weapons on our model', value: '1 nose cannon, 2 masers', tier: 'ours' },
       { label: 'Missiles on our model', value: '12, in two racks', tier: 'ours' },
       { label: 'Engines on our model', value: '4 large, 4 small', tier: 'ours' },
     ],

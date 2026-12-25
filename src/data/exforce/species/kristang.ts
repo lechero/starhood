@@ -27,27 +27,27 @@ export const species: SpeciesRecord = {
       { label: 'Hands', value: 'Three fingers and a thumb', tier: 'wiki' },
       { label: 'Men to women', value: 'About 1 to 10, by design', tier: 'wiki' },
       { label: 'Government', value: 'Clans, ruled by the warrior caste', tier: 'wiki' },
-      { label: 'Known for', value: 'Powered armour, honour, breaking their word', tier: 'wiki' },
+      { label: 'Known for', value: 'Powered armor, honor, breaking their word', tier: 'wiki' },
       { label: 'First book', value: 'Columbus Day', tier: 'wiki' },
     ],
     sections: [
       {
         title: 'Two bodies',
         text: [
-          'The men are huge: broad, fast and over two metres tall. The women are small and frail. Nature did not do this. The warrior caste rewrote the genes of its own people. It gave sons strength, and took size, strength and sharpness of mind from daughters. It also changed the odds of birth, so that there are about ten women for each man.',
+          'The men are huge: broad, fast and over two meters tall. The women are small and frail. Nature did not do this. The warrior caste rewrote the genes of its own people. It gave sons strength, and took size, strength and sharpness of mind from daughters. It also changed the odds of birth, so that there are about ten women for each man.',
           'Long ago the clans were led by women. The Kristang who remember that, and kept their old genes, are called the Verd-kris.',
         ],
       },
       {
         title: 'Clans first',
         text: [
-          'Ask who rules the Kristang and you will be told the name of a clan. A clan spends as much effort on its neighbours as on the enemy. Black Trees, Fire Dragon and Spike Tail are the great ones. Anyone who is not a warrior belongs to the civilian caste, which does the work and has no say.',
+          'Ask who rules the Kristang and you will be told the name of a clan. A clan spends as much effort on its neighbors as on the enemy. Black Trees, Fire Dragon and Spike Tail are the great ones. Anyone who is not a warrior belongs to the civilian caste, which does the work and has no say.',
         ],
       },
       {
         title: 'How they fight',
         text: [
-          'Up close if they can. Their armour grips walls, seals its own holes and carries whatever weapon is bolted to it. Their rifles take no orders from a network, because a network can be hacked. Their destroyers carry the guns of a Ruhar light cruiser, but their jump drives only manage short hops. To reach another star they must pay the Thuranin for a ride.',
+          'Up close if they can. Their armor grips walls, seals its own holes and carries whatever weapon is bolted to it. Their rifles take no orders from a network, because a network can be hacked. Their destroyers carry the guns of a Ruhar light cruiser, but their jump drives only manage short hops. To reach another star they must pay the Thuranin for a ride.',
           'A commander who loses is expected to die for it. So commanders take few risks, and nobody lives to learn from a mistake.',
         ],
       },
