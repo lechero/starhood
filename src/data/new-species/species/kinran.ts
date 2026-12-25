@@ -11,7 +11,7 @@ export const kinran: SpeciesText = {
   sections: [
     {
       title: 'Body and way of life',
-      text: 'The Kinran are insect-like, with compound eyes, mandibles and ten limbs that can all walk and hold. They have no eyelids, and surprise shows in the voice and in a twitch of the limbs. Newcomers are often startled by the way they move. They are gentle, sensitive and polite.',
+      text: 'The Kinran are insect-like, with compound eyes, mandibles and ten limbs that can all walk and hold. Their eyes go all round the head, so they need not turn to look at anyone. They have no eyelids, and surprise shows in the voice and in a twitch of the limbs. Newcomers are often startled by the way they move. They are gentle, sensitive and polite.',
     },
     {
       title: 'Their place in the story',
@@ -30,7 +30,12 @@ export const kinran: SpeciesText = {
       at: 'ch 13, 2:00:23; ch 14, 2:12:07',
     },
     { label: 'Diet', value: 'Plants', level: 'official', at: 'ch 13, 2:00:23' },
-    { label: 'Eyes', value: 'Compound, without eyelids', level: 'official', at: 'ch 13, 2:00:23; ch 15, 2:25:19' },
+    {
+      label: 'Eyes',
+      value: 'Compound, all round the head, without eyelids',
+      level: 'official',
+      at: 'ch 13, 2:00:23; ch 15, 2:25:19; book 2, ch 12, 2:12:46',
+    },
     { label: 'Named in the story', value: 'Toi, lead engineer of RSV Ninel', level: 'official', at: 'ch 28, 5:44:20' },
   ],
   links: [{ to: speciesPage('junor'), as: 'see also' }],
