@@ -28,8 +28,6 @@ const universe = 'black-ship' as const,
   story = 'The Black Ship';
 const levelOf: Record<Basis, Level> = { stated: 'official', inferred: 'worked', ours: 'ours' };
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
-/** Ships of the later books. */
-const later = { spoils: 2, secret: true } as const;
 
 function shipPage(hull: BlackShipHull): Entry {
   const size = blackShipSize(hull),
@@ -66,7 +64,7 @@ function shipPage(hull: BlackShipHull): Entry {
       ...(text?.crew ?? []).map((id) => ({ to: peoplePage(id), as: 'crewed by' as const })),
       ...(text?.links ?? []),
     ],
-    ...(size.spoiler ? later : {}),
+    ...(size.spoiler ? { spoils: size.spoiler, secret: true as const } : {}),
     source: { hull },
   };
 }

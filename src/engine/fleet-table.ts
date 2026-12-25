@@ -23,6 +23,7 @@ export type SizeRow<Fleet extends string> = {
   evidence: readonly string[];
   sisters?: string[];
   crew?: string;
-  /** Tells how a book ends, or comes from a later one. It stays covered until the reader opens it. */
-  spoiler?: true;
+  /** The number of the book that she gives away, because she tells how it ends or is first seen in it.
+   * She stays covered until the reader has finished that book. */
+  spoiler?: number;
 };

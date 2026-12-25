@@ -27,6 +27,11 @@ export const cayston: SideText = {
       title: 'How we drew them',
       text: 'They get the shapes of the Royal Navy with a hard life behind them. Edges are square, plates come from three different years, one light in four is dark and one engine never matches the others. The faded rust red is our own idea.',
     },
+    {
+      title: 'In Book three',
+      text: 'Most of its ships turn out to be patrol ships in the shape of warships, because the Marquis wanted many and paid for few. His son Andrew was one of the best soldiers of the Principality. Clara hunts his relatives to draw him out. He understands that, and sets out his own flagship as bait.',
+      spoils: 3,
+    },
   ],
   facts: [
     { label: 'Commander', value: 'Baron Leno Cayston at Gint Trax', level: 'official', at: 'ch 10, 3:05:49' },

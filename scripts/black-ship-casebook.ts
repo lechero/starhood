@@ -10,21 +10,27 @@ import { blackShip, blackShipSize, type BlackShipHull } from '../src/engine/blac
 import { hangarNeed, hangars, wings } from '../src/engine/black-ship/hangars';
 import { blackShipShip, builtHulls } from '../src/engine/black-ship/hulls';
 import { armamentText } from '../src/engine/library-hulls';
-import { factText, levelIn, type Fact } from '../src/lib/encyclopedia/page';
+import { factText, levelIn, settingOf, type Fact } from '../src/lib/encyclopedia/page';
 
 const row = (cells: readonly (string | number)[]) => `| ${cells.join(' | ')} |`;
 const table = (head: readonly string[], rows: readonly (readonly (string | number)[])[]) =>
   [row(head), row(head.map(() => '---')), ...rows.map(row)].join('\n');
 const metres = (value: number) => `${value.toLocaleString('en')} m`;
-const covered = (book = 0) => (book ? `Spoiler, ${book === 1 ? 'the end of Book one' : 'a later book'}: ` : '');
+const books = settingOf('black-ship').books ?? [];
+/** A heading, with the book that the text under it gives away. */
+const covered = (title: string, book = 0) => {
+  if (!book) return title;
+  const from = book === 1 ? 'the end of Book one' : books[book - 1];
+  return title.endsWith(from) ? `Spoiler. ${title}` : `Spoiler, ${from}: ${title}`;
+};
 const factRow = (fact: Fact) => [
-  covered(fact.spoils) + fact.label,
+  covered(fact.label, fact.spoils),
   factText(fact),
   [levelIn('black-ship', fact.level).name, fact.at].filter(Boolean).join(', '),
 ];
 const nameOf = (hull: BlackShipHull) => {
   const { name, spoiler } = blackShipSize(hull);
-  return name + (spoiler ? ' (later book)' : '');
+  return name + (spoiler ? ` (${books[spoiler - 1]})` : '');
 };
 const head = (title: string, more: string) =>
   `# ${title}\n\nWritten by \`node --import tsx scripts/black-ship-casebook.ts\` from \`src/data/black-ship\` and the size table. Change it there, never here.\n\nFacts come from *The Black Ship, Book one* by [u/EkhidnaWritez](https://www.reddit.com/user/EkhidnaWritez/), read by SciFi Stories. The words, the drawings and the models are ours. A time such as ch 8, 2:17:00 is a place in the audio.\n\n${more}`;
@@ -40,7 +46,7 @@ const fleetDoc = [
       .sort((a, b) => blackShip[a].metres - blackShip[b].metres);
     return [
       `## ${side.name}\n\n${side.description}`,
-      ...side.sections.map((s) => `**${covered(s.spoils)}${s.title}** ${s.text}`),
+      ...side.sections.map((s) => `**${covered(s.title, s.spoils)}** ${s.text}`),
       ...(side.facts.length ? [table(['Fact', 'Value', 'How we know'], side.facts.map(factRow))] : []),
       ...(ships.length
         ? [
@@ -85,7 +91,7 @@ const battleDoc = [
         ]),
       ),
       battle.steps.map((step, i) => `${i + 1}. ${step.text}`).join('\n'),
-      ...battle.sections.map((s) => `**${covered(s.spoils)}${s.title}** ${s.text}`),
+      ...battle.sections.map((s) => `**${covered(s.title, s.spoils)}** ${s.text}`),
       ...(battle.facts?.length ? [table(['Fact', 'Value', 'How we know'], battle.facts.map(factRow))] : []),
       `*${battle.note}*`,
     ].join('\n\n'),

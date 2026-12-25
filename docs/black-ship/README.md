@@ -9,7 +9,8 @@ A fan study of *The Black Ship, Book one* by [u/EkhidnaWritez](https://www.reddi
 | File | What it answers | How it is made |
 | --- | --- | --- |
 | [evidence.csv](evidence.csv) | How do you know? One fact in a row, with chapter and time | By hand |
-| [book-two.md](book-two.md), [evidence-book-two.csv](evidence-book-two.csv) | What do later chapters add? **All spoilers** | By hand |
+| [book-two.md](book-two.md), [evidence-book-two.csv](evidence-book-two.csv) | What does Book two add? **All spoilers** | By hand |
+| [book-three.md](book-three.md), [evidence-book-three.csv](evidence-book-three.csv) | What does Book three add? **All spoilers** | By hand |
 | [scale.md](scale.md), [line-up.svg](line-up.svg) | How large is every ship, and why? | From the size table |
 | [species.md](species.md) | How large are a seat, a door and a deck for each people? | By hand |
 | [fleets.md](fleets.md) | Who are the sides, which ships do they have, and do their fighters fit inside? | From the page data |
@@ -41,11 +42,11 @@ node --import tsx scripts/fitting-table.ts
 1. **A printed size beats a drawing.** Several official sheets are not drawn in the shape of their own numbers. The number sets the box, and the drawing sets the look inside it.
 2. **Own words, own shapes.** No sentence of the story, no caption file, no picture, texture or outline from the wiki. A link is enough.
 3. **Every fact says how sure it is:** stated, wiki, measured, worked out, or ours.
-4. **Spoilers stay covered.** `spoils: 1` hides how Book one ends, and `spoils: 2` hides what belongs to later books.
+4. **Spoilers stay covered.** `spoils` is the number of the book that something gives away. `spoils: 1` hides how Book one ends, 2 and 3 hide what those two books tell, and 4 hides what only the wiki tells about later ones. A ship says it in the size table, as `spoiler`.
 5. **Nobody knows who built the black ships.** No page guesses.
 
 ## How it was read
 
-All 25 chapters of automatic captions were read from start to end by four readers, and a script checked that every time exists. Book two, chapters 26 to 50, was read in the same way, from about 36 hours of video.
+All 25 chapters of automatic captions were read from start to end by four readers, and a script checked that every time exists. Book two, chapters 26 to 50, was read in the same way, from about 36 hours of video, and Book three, chapters 51 to 59, from almost 19. Book four starts at chapter 60, and nobody has read it yet.
 
 **Nobody has compared the numbers with the written chapters yet.** That needs a person in a normal browser, because Reddit refuses automatic readers. The wiki refuses them too, since the day of the first reading.

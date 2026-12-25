@@ -27,6 +27,11 @@ export const blackShips: Partial<Record<BlackShipHull, ShipText>> = {
         text: 'At Hastrung she meets a whole Drazzan raiding fleet by herself. Her beam goes through one cruiser. A torpedo that mining drones pull out of its tube and guard on the way ends the swarm of fighters. It costs her a deck, one of her upper lasers and 67 people, and it takes a captured corvette to mend her.',
         spoils: 2,
       },
+      {
+        title: 'In Book three',
+        text: 'Clara hunts the officers of House Cayston one after the other, so that their leader will come out. At Ralza the ship wipes out an empty outpost with one shot and cripples the ships in the docks without destroying one. At Fanhurst she comes up from below a pirate fleet and cuts a freighter of 2 km in two.\n\nShe has limits, and her officers know them. They will not take her against a whole fleet, and they prefer rail guns to plasma, because plasma makes her warm.',
+        spoils: 3,
+      },
     ],
     crew: ['tbs-human', 'tbs-ykanti'],
     aboard: { level: 'official', at: 'ch 15, 6:03:55' },
@@ -57,6 +62,11 @@ export const blackShips: Partial<Record<BlackShipHull, ShipText>> = {
         title: 'How she is built',
         text: 'A slim dagger, widest near the stern, with plates that lie over each other like feathers. One tall fin stands on her back. The two violet engines sit close together. That looks fast, and it is her weak spot.',
       },
+      {
+        title: 'In Book three',
+        text: 'Three of them let themselves be followed and lead Noir Navio into a trap. By then it is known why there is no smaller black ship. Below the size of a Beak the skin does not work as it should.',
+        spoils: 3,
+      },
     ],
     facts: [
       { label: 'In the book', value: 200, unit: 'm', level: 'official', at: 'ch 8, 2:26:35' },
@@ -83,6 +93,11 @@ export const blackShips: Partial<Record<BlackShipHull, ShipText>> = {
         title: 'In Book two',
         text: 'Five of them guard the envoys of the Duke. Three are captured. One is taken apart to mend Noir Navio, because both use the same plates, plugs and modules. The other two join Clara under new names: Reaper’s Eye, a scout, and Reaper’s Blade, who waits in the dark for a wounded enemy.',
         spoils: 2,
+      },
+      {
+        title: 'In Book three',
+        text: 'Reaper’s Eye flies ahead and counts an enemy fleet without being seen. She fills foreign sensors with ships that do not exist, and once she hides a minefield from the people who laid it. Reaper’s Blade brings the troops, and at Fanhurst she destroys twenty pirate ships.',
+        spoils: 3,
       },
     ],
     facts: [
@@ -169,11 +184,22 @@ export const blackShips: Partial<Record<BlackShipHull, ShipText>> = {
       },
       {
         title: 'How she is built',
-        text: 'A broad stepped nose with a square mouth, heavy collars, six swept fins and three round engines in a row. Her armor is made of tiles that one can see. The official drawing is more than twice as wide and high as the numbers printed beside it. We kept to the numbers and folded the fins in.',
+        text: 'A broad stepped nose with a square mouth, heavy collars, and three round engines in a row. Her armor is made of tiles that one can see. Two great fins lie along the stern like those of a whale, with four small ones above and below. The official drawing is more than twice as wide and high as the numbers printed beside it. The book measures her again and finds the numbers, so we kept to them.',
+      },
+      {
+        title: 'In Book three',
+        text: 'Resurgence of Magnificence lies at a civilian station as bait, with five small black ships beside her. The crew of Reaper’s Eye measures her: almost 4 km long and 1 km at her widest. They see raised levels along her sides, a swelling amidships, a few spikes and two great fins at the stern, and no gun at all. Every weapon lies under the skin. Our model shows them, so that you can find them.\n\nMissiles with mines on a line turn off her shields. Boarders come through her hull and take the bridge, but by then the bridge no longer matters. They have to leave, and she stays with her captain.',
+        spoils: 3,
       },
     ],
     facts: [
       { label: 'Crew', value: '3,000 to 4,000', level: 'wiki' },
+      {
+        label: 'In the book',
+        value: 'Almost 4 km long, 1 km wide, 500 m high near the stern',
+        level: 'official',
+        at: 'ch 58, video 134, 13:51',
+      },
       { label: 'On the drawing', value: '0.57 of her length wide, not 0.25', level: 'measured' },
     ],
     links: [{ to: techPage('shields'), as: 'see also' }],
@@ -188,6 +214,11 @@ export const blackShips: Partial<Record<BlackShipHull, ShipText>> = {
       {
         title: 'How she is built',
         text: 'The odd one out in her family. Hardly a curve anywhere: blocks, terraces and trenches like a fortress, a tower with masts, and seven round engines in one frame. We gave her a great deal of fine detail, because a smooth hull of this size looks like a toy.',
+      },
+      {
+        title: 'In Book three',
+        text: 'The Duke plans his war aboard her, at a long table with the map hanging over it in light. The book calls her a battleship and tells nothing else about her.',
+        spoils: 3,
       },
     ],
     facts: [{ label: 'Hangars', value: '480 fighters and 60 bombers', level: 'wiki' }],
@@ -204,6 +235,11 @@ export const blackShips: Partial<Record<BlackShipHull, ShipText>> = {
         title: 'How it is built',
         text: 'A thick dart with a ring of teeth and a short engine. The teeth bite, a charge clears the plate, and the front falls open. Everything about the shape is ours.',
       },
+      {
+        title: 'In Book three',
+        text: 'Fighters first strip a patch of the enemy’s hull of its guns. Then the pods go straight through the plates. They are large and gray, says the book, and the Royal Marines leave them first.',
+        spoils: 3,
+      },
     ],
     facts: [{ label: 'Aboard Noir Navio', value: 16, level: 'official', at: 'ch 15, 5:29:30' }],
     links: [{ to: 'tbs-noir-navio', as: 'based at' }],
@@ -219,6 +255,11 @@ export const blackShips: Partial<Record<BlackShipHull, ShipText>> = {
         title: 'How it is built',
         text: 'A blunt cone behind a heat shield, scorched even when it is new, with legs that fold out near the ground. It falls most of the way and brakes at the end.',
       },
+      {
+        title: 'In Book three',
+        text: 'They fall on Rankov behind a barrage from orbit. One marine rides with four others: seats with a harness, cameras on the outside, a shield against the heat, and engines that brake in the last seconds. After the landing the doors are blown off.',
+        spoils: 3,
+      },
     ],
     facts: [{ label: 'Aboard Noir Navio', value: 20, level: 'official', at: 'ch 15, 5:29:30' }],
     links: [{ to: 'tbs-noir-navio', as: 'based at' }],
@@ -228,18 +269,28 @@ export const blackShips: Partial<Record<BlackShipHull, ShipText>> = {
     sections: [
       {
         title: 'In the story',
-        text: 'Two tanks named after an insect ride in the hold of Noir Navio. The book gives the name and leaves the rest to us.',
+        text: 'Two tanks named after an insect ride in the hold of Noir Navio. Book one gives the name and nothing more.',
       },
       {
         title: 'How she is built',
-        text: 'Six legs instead of wheels, a low back with one turret, and two folded arms in front that earn her the name. She has to fit under a D22 shuttle, which sets her size.',
+        text: 'Book three describes her from bow to stern, and we built what it says. Four broad treads carry her when the lifting engines rest. The turret holds one long cannon with three sides, a pulse laser on each cheek, a small gun against missiles on the roof and a pod with eight missiles behind it. A pair of coil guns turns on each shoulder. She is deep purple, with the shield of House Astor on both sides.',
       },
+      {
+        title: 'In Book three',
+        text: 'Shuttles drop Indomitable Fire and Glorious Assault from two meters up, one tank to a shuttle. One shell opens a pirate tank. Later some pirates on hover bikes come close behind a field that hides them and climb on top of a Mantis. She loses her rear treads, her crew lives, and a shuttle takes her home.',
+        spoils: 3,
+      },
+    ],
+    aboard: { level: 'official', at: 'ch 54, video 119, 15:51' },
+    facts: [
+      { label: 'Weight', value: 150, unit: 'tons', level: 'official', at: 'ch 54, video 119, 13:33' },
+      { label: 'Aboard Noir Navio', value: 2, level: 'official', at: 'ch 15, 5:29:30' },
     ],
     links: [
       { to: 'tbs-noir-navio', as: 'based at' },
       { to: 'tbs-d22', as: 'see also' },
     ],
-    aliases: 'tank vehicle legs',
+    aliases: 'tank vehicle treads Indomitable Fire Glorious Assault',
   },
   'tbs-mining-drone': {
     sections: [

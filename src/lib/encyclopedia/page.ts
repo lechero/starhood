@@ -71,7 +71,7 @@ export const universes = {
       ],
       page: 'guide/tbs-credits',
     },
-    books: ['Book one', 'the later books'],
+    books: ['Book one', 'Book two', 'Book three', 'the later books'],
     finished: 0,
     waiting: true,
     wiki: { name: 'Wiki', text: 'The writers’ own wiki says so.' },

@@ -238,6 +238,11 @@ export const navyShips: Partial<Record<BlackShipHull, ShipText>> = {
         text: 'Jincho studies the wreck of a famous ace’s fighter and builds a better Raptor: broader wings, a third coil gun, shields half again as strong and an afterburner that lasts twice as long. Perhaps this is how the Mark II begins. The book does not say so.',
         spoils: 2,
       },
+      {
+        title: 'In Book three',
+        text: 'Five pilots get a prototype: black, without a mark, with short wings that fold in and a broad stern for a stronger reactor. A tiny rail gun turns in a turret and shoots once in ten seconds. One hit kills another Raptor through her shield, and in one volley five shots bring down five of them. The gun is in our catalog. The fighter is not built yet.',
+        spoils: 3,
+      },
     ],
     crew: ['tbs-human'],
     facts: [
@@ -247,6 +252,7 @@ export const navyShips: Partial<Record<BlackShipHull, ShipText>> = {
       { label: 'First seen', value: 'Chapter 6, in a trial', level: 'official' },
     ],
     links: [
+      { to: 'part/rail-micro-xs', as: 'see also' },
       { to: battlePage('ambush'), as: 'see also' },
       { to: techPage('implants'), as: 'see also' },
       { to: techPage('mines'), as: 'see also' },
@@ -393,6 +399,11 @@ export const navyShips: Partial<Record<BlackShipHull, ShipText>> = {
       {
         title: 'How she is built',
         text: 'The standard station of the Principality: a spindle, a thick ring and plain gray boxes. Half of the windows are dark, and one arm was never finished. A rack with waste containers hangs at the lower end, beside a parking place for one small yellow ship.',
+      },
+      {
+        title: 'In Book three',
+        text: 'Wyatt comes back. One ship with a hole in her side and a handful of tired pilots hold the frontier against pirates. The air smells of coolant, and nobody has sent help for a long time. Clara leaves them a whole wing of Raptors. The name still rests on what we hear in the reading, so it may be another station.',
+        spoils: 3,
       },
     ],
     crew: ['tbs-human'],

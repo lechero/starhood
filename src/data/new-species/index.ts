@@ -74,7 +74,7 @@ function shipPage(hull: NewSpeciesHull): Entry {
       ...(text?.crew ?? []).map((id) => ({ to: speciesPage(id), as: 'crewed by' as const })),
       ...(text?.links ?? []),
     ],
-    ...(size.spoiler ? { spoils: 1, secret: true as const } : {}),
+    ...(size.spoiler ? { spoils: size.spoiler, secret: true as const } : {}),
     source: { hull },
   };
 }

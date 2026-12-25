@@ -26,7 +26,7 @@ function shipsOf(side: Faction | SideId, reading: Reading): { rows: Row[]; cover
   const guests = blackShipHulls
     .map((hull) => ({ hull, ...blackShipSize(hull) }))
     .filter((ship) => sideOf[ship.fleet] === side);
-  const open = guests.filter((ship) => !ship.spoiler || !covered(2, 'black-ship', reading));
+  const open = guests.filter((ship) => !covered(ship.spoiler, 'black-ship', reading));
   return {
     rows: [
       ...theirs,

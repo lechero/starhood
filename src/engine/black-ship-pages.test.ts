@@ -74,7 +74,11 @@ it('keeps later books and the turns of this one covered', () => {
   expect(covered(shadow.spoils, shadow.universe, {})).toBe(true);
   expect(titleOf(shadow, {})).toBe('A late discovery');
   expect(searchEntries('regent class')).toEqual([]);
-  expect(searchEntries('regent class', { reading: { 'black-ship': 2 } }).length).toBeGreaterThan(0);
+  const found = (books: number) => searchEntries('regent class', { reading: { 'black-ship': books } }).length > 0;
+  expect([1, 2, 3].map(found)).toEqual([false, false, true]);
+  // Each ship opens with the book that shows her, and the wiki's own ones with the last.
+  const last = settingOf('black-ship').books!.length;
+  expect(['shadow', 'mauler', 'regent', 'revenant'].map((name) => entryById('tbs-' + name)!.spoils)).toEqual([2, 3, 3, last]); // prettier-ignore
   const secret = blackShipHulls.filter((hull) => blackShipSize(hull).spoiler);
   expect(secret.length).toBeGreaterThan(4);
   for (const entry of pages) {

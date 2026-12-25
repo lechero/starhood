@@ -42,7 +42,7 @@ The royal house of the Principality, and the ships that stayed loyal to it after
 | Seagull Mark I | Patrol fighter | 15 m | 2 × Coil gun, 2 × Missile pylon |
 | Compost hauler | Hauler | 18 m | Coil gun |
 | Raptor Mark I | Fighter | 20 m | 2 × Coil gun, 4 × Missile pylon, Mine clip |
-| Raptor Mark II (later book) | Fighter | 20 m | 2 × Coil gun, 6 × Missile pylon, Mine clip |
+| Raptor Mark II (the later books) | Fighter | 20 m | 2 × Coil gun, 6 × Missile pylon, Mine clip |
 | Vulture Mark I | Defense fighter | 22 m | 4 × Coil gun, 4 × Missile pylon |
 | Transport shuttle D22 | Troop shuttle | 28 m | None |
 | Aquilon Mark II | Bomber | 38 m | 2 × Missile box, 3 × Coil gun, 4 × Missile pylon |
@@ -74,7 +74,9 @@ The Duke of Camrim and the houses that followed him against the crown.
 
 **Names to know** Two men are called Cornelius, and readers mix them up. One is the Duke. The other is Cornelius Tigan, Admiral of the Third Fleet, whose older brother Hadrien is a marquis. The Duke has a son, Gabriel, who quarrels with him, and a daughter, Veronica, who does not.
 
-**Spoiler, a later book: His own flagship** Rightful Honor is a black battleship of 7,600 meters, the only one of her class.
+**Spoiler, Book three: His own flagship** Rightful Honor is a black battleship of 7,600 meters, the only one of her class.
+
+**Spoiler. In Book three** The Duke works toward one large blow that he calls Operation Hammerblow. He leaves House Cayston to its enemies for the sake of it.
 
 | Fact | Value | How we know |
 | --- | --- | --- |
@@ -98,6 +100,8 @@ The smallest and poorest fleet of the Principality, flown by a house that wants 
 **Names to know** Baron Leno Cayston commands Rightful Path. Samuel Cayston is the first captain of the black destroyer. Thomas Cayston commands the lonely station where Wyatt works, and he does not answer when the yacht calls for help.
 
 **How we drew them** They get the shapes of the Royal Navy with a hard life behind them. Edges are square, plates come from three different years, one light in four is dark and one engine never matches the others. The faded rust red is our own idea.
+
+**Spoiler. In Book three** Most of its ships turn out to be patrol ships in the shape of warships, because the Marquis wanted many and paid for few. His son Andrew was one of the best soldiers of the Principality. Clara hunts his relatives to draw him out. He understands that, and sets out his own flagship as bait.
 
 | Fact | Value | How we know |
 | --- | --- | --- |
@@ -125,7 +129,11 @@ Warships that no radar holds and no shipyard admits to. Nobody knows who built t
 
 **How to see one** By eye, close to the engine plume. By the trails of its missiles, which lead back to where they started. By its heat after a long fight, and by the radiation from a wound. Its jump can never be hidden.
 
-**Spoiler, a later book: Seen in later books** Four more classes exist: Shadow, Revenant, Mauler and Regent.
+**Spoiler. In Book two** A fifth class turns up: Shadow, a light destroyer for guests whom nobody is supposed to see.
+
+**Spoiler. In Book three** Two more classes: Mauler, a battlecruiser, and the battleship of the Duke. Each class is drawn for one task, and none is a larger copy of another. Clara takes the trouble to capture one only if she is as large as a Shadow. Even the Duke’s best spy cannot find out who sent them.
+
+**Spoiler. In the later books** One class is left that we know from the wiki alone: Revenant.
 
 | Fact | Value | How we know |
 | --- | --- | --- |
@@ -139,16 +147,16 @@ Warships that no radar holds and no shipyard admits to. Nobody knows who built t
 | Sensor probe | Probe | 4 m | None |
 | Mining drone | Drone | 6 m | None |
 | Orbital drop pod | Landing pod | 7 m | None |
-| Mantis | Tank | 10 m | Coil gun |
 | Hot drop pod | Boarding pod | 12 m | None |
+| Mantis | Tank | 12 m | Three-sided cannon, 4 × Coil gun, 2 × Fighter pulse gun, Small point defense, Short-range missile pod |
 | Beak | Stealth frigate | 300 m | 2 × Rail turret, Light laser turret, 2 × Hawk pod, 2 × Point-defense laser, 6 × Kinetic point defense |
 | Corvus | Stealth corvette | 800 m | 4 × Hawk pod, 12 × Kinetic point defense, 10 × Point-defense laser |
-| Shadow (later book) | Light destroyer | 1,200 m | Heavy rail battery, 3 × Rail turret, 4 × Light laser turret, 4 × Hawk pod, 2 × Plasma battery, 12 × Point-defense laser, 16 × Kinetic point defense |
+| Shadow (Book two) | Light destroyer | 1,200 m | Heavy rail battery, 3 × Rail turret, 4 × Light laser turret, 4 × Hawk pod, 2 × Plasma battery, 12 × Point-defense laser, 16 × Kinetic point defense |
 | Noir Navio | Assault destroyer, Reckoning class | 1,832 m | Pulse beam cannon, 4 × Heavy rail battery, 4 × Heavy laser turret, 8 × Plasma battery, 2 × Torpedo tubes, 8 × Hawk pod, 28 × Kinetic point defense, 22 × Point-defense laser |
-| Revenant (later book) | Heavy destroyer | 2,050 m | 8 × Heavy rail battery, 6 × Rail turret, 6 × Heavy laser turret, 4 × Light laser turret, 8 × Plasma battery, 10 × Hawk pod, 2 × Torpedo tubes, 28 × Point-defense laser, 40 × Kinetic point defense |
+| Revenant (the later books) | Heavy destroyer | 2,050 m | 8 × Heavy rail battery, 6 × Rail turret, 6 × Heavy laser turret, 4 × Light laser turret, 8 × Plasma battery, 10 × Hawk pod, 2 × Torpedo tubes, 28 × Point-defense laser, 40 × Kinetic point defense |
 | Impaler | Stealth cruiser | 3,100 m | 6 × Heavy rail battery, 3 × Particle beam turret, 2 × Heavy laser turret, 4 × Rail turret, 8 × Light laser turret, 12 × Hawk pod, 2 × Torpedo tubes, 56 × Kinetic point defense, 38 × Point-defense laser |
-| Mauler (later book) | Battlecruiser | 3,960 m | 10 × Heavy rail battery, 8 × Heavy laser turret, 6 × Particle beam turret, 10 × Plasma battery, 12 × Hawk pod, 3 × Torpedo tubes, 44 × Point-defense laser, 76 × Kinetic point defense |
-| Rightful Honor (later book) | Battleship, Regent class | 7,600 m | 2 × Pulse beam turret, 8 × Particle beam turret, 12 × Heavy laser turret, 16 × Heavy rail battery, 22 × Plasma battery, 26 × Hawk pod, 4 × Torpedo tubes, 70 × Point-defense laser, 112 × Kinetic point defense |
+| Mauler (Book three) | Battlecruiser | 3,960 m | 10 × Heavy rail battery, 8 × Heavy laser turret, 6 × Particle beam turret, 10 × Plasma battery, 12 × Hawk pod, 3 × Torpedo tubes, 44 × Point-defense laser, 76 × Kinetic point defense |
+| Rightful Honor (Book three) | Battleship, Regent class | 7,600 m | 2 × Pulse beam turret, 8 × Particle beam turret, 12 × Heavy laser turret, 16 × Heavy rail battery, 22 × Plasma battery, 26 × Hawk pod, 4 × Torpedo tubes, 70 × Point-defense laser, 112 × Kinetic point defense |
 
 ## The Astorian Principality
 
@@ -252,7 +260,7 @@ Few ships, all of them excellent, with poems for names.
 | Needle | Fighter | 22 m | 2 × Fighter pulse gun, 4 × Missile pylon |
 | Ykanti frigate | Frigate | 280 m | Plasma turret, 2 × Light laser turret, 2 × Missile cells, 8 × Point-defense laser |
 | Ykanti freighter | Freighter | 350 m | 2 × Point-defense laser |
-| Longstride into Perfection (later book) | Dreadnought | 7,000 m | Bow particle beam, 12 × Particle beam turret, 16 × Heavy laser turret, 24 × Missile cells, 140 × Point-defense laser |
+| Longstride into Perfection (the later books) | Dreadnought | 7,000 m | Bow particle beam, 12 × Particle beam turret, 16 × Heavy laser turret, 24 × Missile cells, 140 × Point-defense laser |
 
 ## Pirates
 
@@ -266,6 +274,8 @@ Civil ships, stolen or bought, with every gun welded on that could be found.
 
 **How we drew them** We take a plain civil hull, remove some of its plates and add others of the wrong color, with pipes, tanks and cages round the guns. The words on the hulls are our own jokes.
 
+**Spoiler. In Book three** Raven Tomb, a very old man who hates nobles, leads 120 ships against a rich world of House Cayston. Tribes, clans and gangs fly for him, and they do not trust each other. It takes three of their ships to match two of the Principality. The whole raid is noise. What he wants is the data in a vault under a city, and he gets it.
+
 | Fact | Value | How we know |
 | --- | --- | --- |
 | Ships | Mostly rebuilt civil craft | Wiki |
@@ -277,8 +287,8 @@ Civil ships, stolen or bought, with every gun welded on that could be found.
 | Pirate fighter | Fighter | 18 m | 2 × Coil gun, 4 × Missile pylon |
 | Pirate gunship | Gunship | 90 m | Chain gun, Coil gun turret, 3 × 50 mm autocannon, 2 × Missile box |
 | Pirate light freighter | Light freighter | 260 m | 4 × Chain gun, Missile box |
-| Pirate heavy freighter | Heavy freighter | 560 m | 2 × Light rail turret, Light laser turret, Missile cells, 10 × Kinetic point defense |
 | Pirate destroyer | Converted freighter | 620 m | 2 × Light rail turret, 2 × 50 mm autocannon, 2 × Light laser turret, 3 × Missile cells, 8 × Kinetic point defense |
+| Pirate heavy freighter | Heavy freighter | 2,000 m | 3 × Heavy rail battery, 2 × Heavy laser turret, 8 × Rail turret, 7 × Missile cells, 10 × Kinetic point defense |
 
 ## Powers beyond the Principality
 
@@ -294,7 +304,7 @@ The other states of this universe, with the little that is known of each.
 
 **Imperium, Qin Xiu Commonality and Pax Humanitas** Little more than names. Pax Humanitas is a union of 27 human nations.
 
-**Spoiler, a later book: Somebody from the later books** The Ur Diviners. Masked people in robes, with powers of the mind. One sign stands on everything they own.
+**Spoiler, Book three: Somebody from the later books** The Ur Diviners. They come without anybody noticing, ask politely to be let in, and want to speak with one person only. Their speaker wears a long robe and a round mask that leaves the mouth free. The wiki adds powers of the mind, and one sign that stands on everything they own.
 
 | Fact | Value | How we know |
 | --- | --- | --- |
@@ -306,7 +316,7 @@ The other states of this universe, with the little that is known of each.
 | Ship | Class | Length | Weapons on our model |
 | --- | --- | --- | --- |
 | Tilgor fighter | Fighter | 20 m | 2 × Fighter pulse gun, 2 × Missile pylon |
-| Ur Diviner ship (later book) | Unknown | 1,000 m | None |
+| Ur Diviner ship (the later books) | Unknown | 1,000 m | None |
 
 ## Wings and hangars
 
@@ -318,7 +328,7 @@ Five fighters are a squadron and 20 are a wedge, says the book. 80 are a wing an
 | Noir Navio | 100 × Raptor Mark I | 43,560 m² | 2 × 220 × 100 m |
 | Impaler | 160 × Raptor Mark I, 16 × Aquilon Mark II, 12 × Mauler Mark IV | 119,680 m² | 4 × 350 × 100 m |
 | Exalted Virtue | 120 × Raptor Mark I, 1 × Royal Favor, 1 × Compost hauler | 60,180 m² | 3 × 265 × 100 m |
-| Rightful Honor (later book) | 480 × Raptor Mark I | 209,088 m² | 4 × 350 × 150 m |
+| Rightful Honor (Book three) | 480 × Raptor Mark I | 209,088 m² | 4 × 350 × 150 m |
 | Drazzan raiding destroyer | 75 × Drazzan fighter | 38,250 m² | 2 × 260 × 110 m |
 | Drazzan raiding cruiser | 250 × Drazzan fighter | 127,500 m² | 4 × 320 × 180 m |
-| Longstride into Perfection (later book) | 300 × Needle | 115,200 m² | 4 × 340 × 160 m |
+| Longstride into Perfection (the later books) | 300 × Needle | 115,200 m² | 4 × 340 × 160 m |

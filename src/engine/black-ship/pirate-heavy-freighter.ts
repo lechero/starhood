@@ -1,14 +1,18 @@
 import type { Vec3 } from '../../lib/astro/kepler';
+import { pick, random } from '../../lib/world/random';
 import { rod, spread } from '../fitting/shapes';
 import { sides } from '../hull-kit';
 import { yard } from '../new-species/craft-kit';
 import {
-  bent, box, burner, cage, clad, CROWN, eye, face, festoon, level, mast, paint, panes, plated, plumbing, PORT, scatter, scrawl, seat, slab, STARBOARD, tank, warned, type Row,
+  bent, box, burner, clad, CROWN, eye, face, festoon, level, mast, paint, panes, plated, plumbing, PORT, scatter, scrawl, seat, slab, STARBOARD, tank, warned, type Row,
 } from './pirate-kit'; // prettier-ignore
 
-// The pirate heavy freighter, 560 m, in metres: a mountain at the stern and a
-// long flat hold before it, with a ramp for raiders at the bow and boilers
-// along both sides. A whole gang lives in her.
+// The pirate heavy freighter, 2 km: a mountain at the stern and a long flat
+// hold before it, with a ramp for raiders at the bow and boilers along both
+// sides. A whole gang lives in her. Her lines are drawn on a plan 560 long,
+// and one step of the plan is 3.6 m. What has a size of its own, such as a
+// plate, a window or a turret, is given in true metres times `M`.
+const M = 560 / 2000;
 const hold: Row[] = [
   [38, 0, 56, -2, -56, 9, 9],
   [58, 0, 64, 5, -60, 10, 11],
@@ -40,8 +44,15 @@ export function geometry(honest = false) {
     { x, pen } = y,
     hull = box(y, hold),
     stern = box(y, base);
-  plated(y, hull, { seed: 'heavy freighter', size: [48, 29], thick: 1.3, tints, ends: false, ...whole });
-  plated(y, stern, { seed: 'heavy freighter stern', size: [36, 26], thick: 1.3, tints, holes: 0.08, ...whole });
+  plated(y, hull, { seed: 'heavy freighter', size: [62 * M, 38 * M], thick: 1.6 * M, tints, ends: false, ...whole });
+  plated(y, stern, {
+    seed: 'heavy freighter stern',
+    size: [52 * M, 36 * M],
+    thick: 1.6 * M,
+    tints,
+    holes: 0.08,
+    ...whole,
+  });
 
   // ── The mouth and the ramp ──
   const mouth = level(y, 38, 0, -29);
@@ -49,7 +60,7 @@ export function geometry(honest = false) {
   y.m.quad(wall.at(0, 0), wall.at(1, 0), wall.at(1, 1), wall.at(0, 1), paint.hollow);
   for (const side of sides) {
     // The cheeks beside the mouth, its posts, and the chains that hold the ramp.
-    clad(y, face([[x(38), side * 34, -54], [x(38), side * 56, -50]], [[x(38), side * 34, -4], [x(38), side * 56, -10]], [x(60), 0, -29]), { seed: `cheek ${side}`, size: [12, 12], thick: 1.2, tints }); // prettier-ignore
+    clad(y, face([[x(38), side * 34, -54], [x(38), side * 56, -50]], [[x(38), side * 34, -4], [x(38), side * 56, -10]], [x(60), 0, -29]), { seed: `cheek ${side}`, size: [24 * M, 24 * M], thick: 1.5 * M, tints }); // prettier-ignore
     slab(y, level(y, 38, side * 33, -54), [-1, 4], [-2, 2], [0, 49], paint.warning);
     bent(
       y,
@@ -78,7 +89,7 @@ export function geometry(honest = false) {
     ],
     [x(20), 0, -70],
   );
-  clad(y, ramp, { seed: 'ramp', size: [16, 9], thick: 0.9, tints: [paint.ash, paint.steel, paint.tar], holes: 0, mended: 0.3 }); // prettier-ignore
+  clad(y, ramp, { seed: 'ramp', size: [30 * M, 18 * M], thick: 1.4 * M, tints: [paint.ash, paint.steel, paint.tar], holes: 0, mended: 0.3 }); // prettier-ignore
   y.m.quad([x(38), 31, -55.4], [x(38), -31, -55.4], [x(2), -31, -60], [x(2), 31, -60], paint.oil);
   slab(y, level(y, 0, 0, -60.4), [0, 5], [-32, 32], [0, 2.6], paint.warning);
   for (const side of sides) slab(y, (a, b, c) => ramp.at(0.5, 0.5, 0).map((v, i) => v + [-a, side * 31 + b, c + a * -0.1667][i]) as Vec3, [-18, 18], [-1, 1], [-1.6, 2.2], paint.rust); // prettier-ignore
@@ -86,19 +97,19 @@ export function geometry(honest = false) {
   // ── The mountain ──
   const levels = storeys.map((rows) => box(y, rows, 0.1));
   for (const [i, form] of levels.entries()) {
-    plated(y, form, { seed: `heavy freighter ${i}`, size: [26 - 5 * i, 18 - 4 * i], thick: 1.1 - 0.15 * i, tints, holes: 0.08 }); // prettier-ignore
+    plated(y, form, { seed: `heavy freighter ${i}`, size: [(40 - 7 * i) * M, (27 - 5 * i) * M], thick: 1.5 * M, tints, holes: 0.08 }); // prettier-ignore
     const [from, to] = [form.rows[1][0], form.rows[2][0]];
-    for (const side of [PORT, STARBOARD]) panes(y, form, side, [from, to], [0.2, 0.5, 0.8], { seed: `mountain ${i} ${side}`, pitch: 5, size: [2, 1.5], lit: 0.3, lift: 1.6, tint: paint.lamp }); // prettier-ignore
-    panes(y, form, CROWN, [form.rows[0][0], from], [0.2, 0.35, 0.5, 0.65, 0.8], { seed: `front ${i}`, pitch: 4, size: [1.2, 3], lit: 0.5, lift: 1.7, tint: paint.lamp }); // prettier-ignore
+    for (const side of [PORT, STARBOARD]) panes(y, form, side, [from, to], spread(6 - i, 0.14, 0.88), { seed: `mountain ${i} ${side}`, pitch: 6.4 * M, size: [2.6 * M, 1.7 * M], lit: 0.2, lift: 2.4 * M, tint: paint.lamp }); // prettier-ignore
+    panes(y, form, CROWN, [form.rows[0][0], from], spread(12 - 3 * i, 0.12, 0.88), { seed: `front ${i}`, pitch: 7 * M, size: [1.7 * M, 3 * M], lit: 0.4, lift: 2.4 * M, tint: paint.lamp }); // prettier-ignore
   }
   for (const side of [PORT, STARBOARD]) {
-    panes(y, stern, side, [340, 494], [0.3, 0.62, 0.86], { seed: `stern ${side}`, pitch: 6, size: [2.2, 1.5], lit: 0.22, lift: 1.9, tint: paint.lamp }); // prettier-ignore
-    panes(y, hull, side, [64, 306], [0.82], {
+    panes(y, stern, side, [340, 494], spread(9, 0.12, 0.9), { seed: `stern ${side}`, pitch: 7 * M, size: [2.6 * M, 1.7 * M], lit: 0.13, lift: 2.4 * M, tint: paint.lamp }); // prettier-ignore
+    panes(y, hull, side, [64, 306], [0.7, 0.78, 0.86], {
       seed: `hold ${side}`,
-      pitch: 6,
-      size: [2.2, 1.4],
-      lit: 0.4,
-      lift: 1.9,
+      pitch: 7 * M,
+      size: [2.6 * M, 1.7 * M],
+      lit: 0.2,
+      lift: 2.4 * M,
       tint: paint.lamp,
     });
   }
@@ -143,49 +154,79 @@ export function geometry(honest = false) {
 
   // ── Seats for the guns ──
   if (!honest) {
-    for (const [s, v, z, way] of heavy) {
-      const p = level(y, s, v, z);
-      seat(y, p, 7, 3.4);
-      if (way) cage(y, p, 15, 9, way);
-    }
-    for (const [s, v, z] of light) seat(y, level(y, s, v, z), 2.8, 2.6);
+    for (const [s, v, z, way] of heavy) seat(y, level(y, s, v, z, way), 21 * M, 3.4);
+    for (const [s, v, z] of rails) seat(y, level(y, s, v, z), 8 * M, 1.6);
+    for (const [s, v, z] of light) seat(y, level(y, s, v, z), 3.4 * M, 2.6);
   }
   for (const [s, v] of lugs) seat(y, level(y, s, v, -60, -1), 6.6, 2);
 
   // ── What was welded on ──
-  plumbing(y, hull, { seed: 'heavy pipes', count: 7, span: [60, 310], on: [1, 3, 5, 7], r: 1.2, lift: 1.7 });
-  plumbing(y, stern, { seed: 'heavy stern pipes', count: 7, span: [320, 500], on: [PORT, 1, 3, STARBOARD], r: 1.2, lift: 1.7 }); // prettier-ignore
+  plumbing(y, hull, { seed: 'heavy pipes', count: 16, span: [60, 310], on: [1, 3, 5, 7], r: 1.9 * M, lift: 2.6 * M });
+  plumbing(y, stern, { seed: 'heavy stern pipes', count: 16, span: [320, 500], on: [PORT, 1, 3, STARBOARD], r: 1.9 * M, lift: 2.6 * M }); // prettier-ignore
   if (!honest) {
-    const word = (s: number, side: number) => side === PORT && s > 372 && s < 470;
-    scatter(y, stern, { seed: 'heavy junk', count: 50, span: [320, 500], size: [2, 5], on: [PORT, 1, 3, STARBOARD, 5, 7], tints, lift: 1.5, clear: (s, side) => !word(s, side) }); // prettier-ignore
-    scatter(y, levels[0], { seed: 'heavy storey', count: 24, span: [340, 470], size: [1.6, 4], on: [PORT, 1, 3, STARBOARD], tints, lift: 1.2 }); // prettier-ignore
-    scatter(y, levels[1], { seed: 'heavy second', count: 20, span: [360, 444], size: [1.4, 3], on: [PORT, 1, CROWN, 3, STARBOARD], tints, lift: 1 }); // prettier-ignore
-    scatter(y, hull, { seed: 'heavy keel', count: 16, span: [64, 300], size: [2, 4.6], on: [5, 7], tints, lift: 1.5 });
+    // The words stay free, and so does the ground that the after guns sweep.
+    const word = (s: number, side: number) => (side === PORT || side === STARBOARD ? s > 372 && s < 470 : s > 440);
+    scatter(y, stern, { seed: 'heavy junk', count: 120, span: [320, 500], size: [2.6 * M, 11 * M], on: [PORT, 1, 3, STARBOARD, 5, 7], tints, lift: 1.6 * M, clear: (s, side) => !word(s, side) }); // prettier-ignore
+    scatter(y, levels[0], { seed: 'heavy storey', count: 48, span: [340, 470], size: [2.4 * M, 8 * M], on: [PORT, 1, 3, STARBOARD], tints, lift: 1.5 * M, clear: (s) => s < 440 }); // prettier-ignore
+    scatter(y, levels[1], { seed: 'heavy second', count: 44, span: [360, 444], size: [2 * M, 7 * M], on: [PORT, 1, CROWN, 3, STARBOARD], tints, lift: 1.5 * M }); // prettier-ignore
+    scatter(y, hull, {
+      seed: 'heavy keel',
+      count: 50,
+      span: [64, 300],
+      size: [2.6 * M, 10 * M],
+      on: [1, 3, 5, 7],
+      tints,
+      lift: 1.6 * M,
+    });
   }
   // Lamps on cables over the deck, orange as everything here.
   for (const side of sides) {
     for (const s of [62, 146, 230]) mast(y, [x(s), side * 48, 5], [x(s), side * 49, 31], 0.7, { bars: 1, lamp: paint.lamp, seed: `deck ${s}` }); // prettier-ignore
-    festoon(y, [x(62), side * 49, 30], [x(146), side * 49, 30], 1.1, 5);
-    festoon(y, [x(146), side * 49, 30], [x(230), side * 49, 30], 1.1, 5);
-    festoon(y, [x(230), side * 49, 30], [x(336), side * 50, 46], 1.1, 6);
+    festoon(y, [x(62), side * 49, 30], [x(146), side * 49, 30], 2 * M, 12);
+    festoon(y, [x(146), side * 49, 30], [x(230), side * 49, 30], 2 * M, 12);
+    festoon(y, [x(230), side * 49, 30], [x(336), side * 50, 46], 2 * M, 12);
   }
-  festoon(y, [x(396), 5, 136], [x(478), 20, 62], 1, 9, { sag: 0.08 });
-  for (const v of spread(6, 0.12, 0.88)) eye(y, stern.on(326, CROWN, v), 1.6, paint.lamp);
+  festoon(y, [x(396), 5, 136], [x(478), 20, 62], 2 * M, 18, { sag: 0.08 });
+  for (const v of spread(14, 0.08, 0.92)) eye(y, stern.on(326, CROWN, v), 2.6 * M, paint.lamp);
 
   // ── Words ──
   if (!honest) {
-    scrawl(y, 'GROMB', stern.on(420, PORT, 0.5), 21, { way: -1, lift: 2.2 });
-    scrawl(y, 'BLORP', levels[1].on(400, STARBOARD, 0.5), 12, { lift: 1.8 });
+    scrawl(y, 'GROMB', stern.on(420, PORT, 0.5), 21, { way: -1, lift: 3 * M });
+    scrawl(y, 'BLORP', levels[1].on(400, STARBOARD, 0.5), 12, { lift: 3 * M });
+    // Hundreds of marks: everybody who ever lived in her has left one.
+    const roll = random('heavy marks');
+    for (let i = 0; i < 180; i++) {
+      const side = pick(roll, [PORT, STARBOARD]),
+        form = pick(roll, [stern, stern, hull, levels[0], levels[1]]),
+        [from, to] = [form.rows[1][0] + 4, form.rows.at(-2)![0] - 4],
+        s = from + (to - from) * roll(),
+        v = 0.12 + 0.76 * roll(),
+        high = (6 + 22 * roll() ** 3) * M;
+      // The two great words stay free, and nothing can be read behind the boilers.
+      if (form === stern && side === PORT && Math.abs(s - 420) < 54 && Math.abs(v - 0.5) < 0.2) continue;
+      if (form === levels[1] && side === STARBOARD && Math.abs(v - 0.5) < 0.3) continue;
+      if (form === hull && v < 0.62) continue;
+      scrawl(y, pick(roll, words), form.on(s, side, v), high, { way: side === PORT ? -1 : 1, lift: 3 * M, tint: pick(roll, marks) }); // prettier-ignore
+    }
   }
   return y.done();
 }
-/** Where the large turrets stand: station, y, height of the skin, and which way the cage looks. */
+const words = ['ZOG', 'RUBB', 'SLAG', 'NARF', 'WUPS', 'GOB', 'MORG', 'PLONZ', 'LUMP', 'GRAB', 'ZAP', 'FUNGO'] as const;
+const marks = [paint.chalk, paint.chalk, paint.warning, paint.lamp, paint.rust] as const;
+/** Where the heaviest turrets stand: station, y, height of the skin, and whether they look up or down. */
 const heavy = [
-  [344, 57, 42.5, 0],
-  [344, -52, 42.5, 0],
-  [484, 0, 43, 0],
+  [344, 57, 42.5, 1],
+  [344, -52, 42.5, 1],
+  [484, 0, 43, 1],
+  [92, 0, -60, -1],
+  [372, 0, -60, -1],
 ];
-/** The small ones: station, y and height of the skin. */
+/** The rail guns along the edge of the deck. */
+const rails = [90, 118, 206, 262].flatMap((s) => [
+  [s, 51, 5],
+  [s, -51, 5],
+]);
+/** Point defense: station, y and height of the skin. */
 const light = [
   [66, 50, 5],
   [66, -50, 5],
@@ -195,7 +236,7 @@ const light = [
   [304, -42, 5],
   [358, 6, 76],
   [462, 40, 45],
-  [462, -40, 45],
+  [482, -42, 41.6],
   [410, 4, 124],
 ];
 /** Lugs under the stern. */

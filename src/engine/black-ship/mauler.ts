@@ -1,18 +1,23 @@
 import { sides } from '../hull-kit';
-import { edge, ember, feathers, frame, hood, lay, lozenge, marks, mast, night, plate, pointOf, rim, seats, shells, slate, slot, spot, tier, tiles, turbine, vane, violet, yard, type Form, type Yard } from './black-kit'; // prettier-ignore
+import { edge, ember, feathers, frame, hood, lay, lozenge, marks, mast, night, plate, pointOf, rim, seats, shells, slate, slot, spine, spot, tier, tiles, turbine, vane, violet, yard, type Form, type Yard } from './black-kit'; // prettier-ignore
 import { spec } from './mauler.data';
 
 // Mauler, the battlecruiser that wants to be seen: a square mouth in a stepped
-// nose, collars around a long body, tiles of reactive armor all over her, six
-// fins and three round drives. Metres from the bow, and one hull unit is 9.9
+// nose, collars around a long body, tiles of reactive armor all over her and
+// three round drives. That is her class sheet. Book three saw her from close
+// by, and what it adds is here too: raised levels along both sides, a swelling
+// amidships that they cut into steps, two great fins like those of a sea
+// animal, and only a few spikes. Metres from the bow, and one hull unit is 9.9
 // of them.
 const METRES = 3960;
 
-/** How far each fin stands out from the hull, in metres. Her class sheet
- * prints a beam of 1,000 m and draws one of 2,260 m. The printed number wins,
- * so the fins are short and lie close. If the drawing turns out to be right,
- * 870 here gives her the beam of the drawing, and no other line changes. */
-const FINS = 240;
+/** How far the two great fins stand out from the hull, in metres. Her class
+ * sheet prints a beam of 1,000 m and draws one of 2,260 m. The book measures 1
+ * km at her widest, so the printed number is right, and the fins lie close.
+ * The four small ones of the sheet stand steep and make
+ * her 500 m high. */
+const FINS = 244,
+  SMALL = 150;
 
 /** Station, half the keel and its height, half the beam, the groove, half the deck and its height. */
 const body = shells(34, [
@@ -25,6 +30,17 @@ const body = shells(34, [
   [3420, 168, -138, 244, 0, 182, 138],
   [3560, 160, -126, 232, 0, 172, 126],
 ]);
+/** The raised levels along her sides: each one is shorter than the last and stands farther out. */
+const level = (rows: [s: number, half: number][], high: number) =>
+  shells(
+    10,
+    rows.map(([s, half]) => [s, half - 7, -high, half, 0, half - 7, high]),
+  );
+const levels = [
+  level([[980, 205], [1160, 244], [2100, 286], [2820, 288], [3160, 240]], 46), // prettier-ignore
+  level([[1330, 236], [1470, 274], [2100, 312], [2560, 312], [2800, 270]], 34), // prettier-ignore
+  level([[1640, 272], [1760, 306], [2080, 332], [2330, 332], [2520, 292]], 20), // prettier-ignore
+];
 /** The nose, between the mouth and the first collar. */
 const nose = shells(26, [
   [210, 104, -96, 158, 0, 112, 96],
@@ -78,13 +94,12 @@ const house = [
   ]),
 ];
 
-/** A swept fin that leaves the hull in one direction. Its rows are shares of
- * its reach, so that `FINS` alone decides how far it stands out. */
+/** One of the four small fins, swept back in one direction. Its rows are shares of its reach. */
 const swept = (y: number, z: number, angle: number, from: number, thick: number) => {
-  const [dy, dz] = [Math.cos(angle), Math.sin(angle)],
+  const [dy, dz] = [Math.cos(angle) * SMALL, Math.sin(angle) * SMALL],
     row = (s: number, inner: number, outer: number, k: number) =>
-      [s, y + dy * FINS * inner, z + dz * FINS * inner, y + dy * FINS * outer, z + dz * FINS * outer, thick * k]; // prettier-ignore
-  const long = METRES - from;
+      [s, y + dy * inner, z + dz * inner, y + dy * outer, z + dz * outer, thick * k]; // prettier-ignore
+  const long = METRES - 60 - from;
   return vane([
     row(from, 0, 0.05, 0.3),
     row(from + long * 0.2, 0, 0.3, 0.8),
@@ -92,11 +107,29 @@ const swept = (y: number, z: number, angle: number, from: number, thick: number)
     row(from + long * 0.66, 0, 0.9, 1),
     row(from + long * 0.78, 0.04, 1, 0.9),
     row(from + long * 0.9, 0.5, 1, 0.6),
-    row(METRES, 0.94, 0.985, 0.16),
+    row(from + long, 0.94, 0.985, 0.16),
   ]);
 };
-/** Two out, two up and two down. */
-const fins = [swept(262, 0, 0, 2700, 62), swept(168, 118, 0.52, 2860, 52), swept(160, -118, -0.55, 2900, 52)];
+/** A great fin: round in front, hollow behind, and bent down toward its tip like the fluke of a whale. */
+const fluke = () => {
+  const root = 252,
+    row = (s: number, inner: number, outer: number, thick: number) =>
+      [s, root + FINS * inner, -58 * inner ** 2, root + FINS * outer, -58 * outer ** 2, thick]; // prettier-ignore
+  return vane([
+    row(2700, 0, 0.1, 20),
+    row(2790, 0, 0.34, 48),
+    row(2920, 0, 0.56, 70),
+    row(3100, 0, 0.76, 78),
+    row(3320, 0, 0.91, 74),
+    row(3520, 0, 0.98, 60),
+    row(3680, 0.14, 1, 46),
+    row(3810, 0.44, 1, 32),
+    row(3900, 0.7, 0.99, 20),
+    row(METRES, 0.93, 0.965, 6),
+  ]);
+};
+/** One pair out, one up and one down. */
+const fins = [fluke(), swept(168, 118, 0.95, 3080, 40), swept(160, -118, -0.98, 3100, 40)];
 
 /** The square mouth and what lies in it. */
 function mouth(h: Yard) {
@@ -134,6 +167,14 @@ export function geometry() {
   lay(h, stern, { step: 80, tint: paint });
   for (const ring of collars) lay(h, ring, { step: 200, tint: slate });
   for (const step of house) lay(h, step, { step: 120 });
+  for (const [i, step] of levels.entries()) {
+    lay(h, step, { step: 60, tint: (face) => (face === 1 || face === 5 ? slate : night) });
+    // The rim of every level catches the light, so that one can count them.
+    for (const corner of [2, 5]) edge(h, step, corner, [step.knots[0][0], step.knots.at(-1)![0]], 7 - i, 60);
+  }
+  // A few spikes, far apart. Noir Navio is covered with them.
+  spine(h, [[3060, 210, 100], [3300, 262, 176], [3520, 290, 206]], 24); // prettier-ignore
+  spine(h, [[3180, 214, -100], [3400, 262, -160], [3600, 286, -184]], 20); // prettier-ignore
   for (const form of fins) lay(h, form, { step: 60, tint: (face) => (face === 1 || face === 2 ? slate : night) });
 
   // Tiles of reactive armor, wide enough to count from far away.
@@ -147,10 +188,10 @@ export function geometry() {
     tiles(h, body, [0, 1, 5, 6], { seed: `mauler-body-${i}`, from, to, long: 84, wide: 54, lift: 6, skip: housed });
   tiles(h, stern, [0, 1, 5, 6], { seed: 'mauler-stern', from: 3548, to: 3786, long: 60, wide: 60, lift: 5 });
   for (const [i, form] of fins.entries()) {
-    const from = form.knots[2][0] - 120;
-    tiles(h, form, [0, 1, 2, 3], { seed: `mauler-fin-${i}`, from, to: METRES - 120, long: 78, wide: 52, lift: 5 });
-    edge(h, form, 2, [form.knots[0][0] + 30, METRES - 4], 11, 60);
-    edge(h, form, 5, [form.knots[4][0], METRES - 4], 9, 60);
+    const [from, to] = [form.knots[2][0] - (i ? 120 : 20), form.knots.at(-1)![0]];
+    tiles(h, form, [0, 1, 2, 3], { seed: `mauler-fin-${i}`, from, to: to - 120, long: 78, wide: 52, lift: 5 });
+    edge(h, form, 2, [form.knots[0][0] + 30, to - 4], i ? 8 : 12, 60);
+    edge(h, form, 5, [form.knots[i ? 4 : 6][0], to - 4], i ? 7 : 10, 60);
   }
   for (const [i, step] of house.entries())
     feathers(h, step, [0], { seed: `mauler-house-${i}`, from: step.knots[1][0], to: step.knots[2][0], long: 130, wide: 40, lift: 4 }); // prettier-ignore

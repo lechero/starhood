@@ -26,7 +26,12 @@ export const draymor: SideText = {
     {
       title: 'His own flagship',
       text: 'Rightful Honor is a black battleship of 7,600 meters, the only one of her class.',
-      spoils: 2,
+      spoils: 3,
+    },
+    {
+      title: 'In Book three',
+      text: 'The Duke works toward one large blow that he calls Operation Hammerblow. He leaves House Cayston to its enemies for the sake of it.',
+      spoils: 3,
     },
   ],
   facts: [

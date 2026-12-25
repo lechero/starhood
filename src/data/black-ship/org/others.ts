@@ -26,8 +26,8 @@ export const others: SideText = {
     },
     {
       title: 'Somebody from the later books',
-      text: 'The Ur Diviners. Masked people in robes, with powers of the mind. One sign stands on everything they own.',
-      spoils: 2,
+      text: 'The Ur Diviners. They come without anybody noticing, ask politely to be let in, and want to speak with one person only. Their speaker wears a long robe and a round mask that leaves the mouth free. The wiki adds powers of the mind, and one sign that stands on everything they own.',
+      spoils: 3,
     },
   ],
   facts: [

@@ -129,7 +129,7 @@ export const newSpecies = {
     why: 'The book says only that armor, reactors and shield generators make her so large. Twice a battleship is our choice.',
     at: 'ch 35, 7:34:18',
     evidence: ['nidhogg-15'],
-    spoiler: true,
+    spoiler: 1,
   },
   'tns-et-21': {
     name: 'ET-21',
@@ -428,7 +428,7 @@ export const newSpecies = {
     at: 'ch 35, 7:36:19; ch 39, 8:52:01',
     evidence: ['prime-6'],
     crew: 'One Prime',
-    spoiler: true,
+    spoiler: 1,
   },
 } as const satisfies Record<string, Size>;
 

@@ -11,16 +11,16 @@ Written by `node --import tsx scripts/black-ship-scale.ts` from `src/engine/blac
 | Sensor probe | 4 m | 1.5 m | 1.5 m | 0.2 | **Ours.** It rides on the rail that a fighter uses for a missile. |
 | Mining drone | 6 m | 4 m | 3 m | 0.3 | **Ours.** It holds a laser arm and a small tank, and 200 of them have to fit aboard. |
 | Orbital drop pod | 7 m | 4 m | 4 m | 0.3 | **Ours.** Five troopers stand behind a heat shield. |
-| Mantis | 10 m | 4.5 m | 3.5 m | 0.5 | **Ours.** She has to fit under the D22 shuttle. |
 | Hot drop pod | 12 m | 5 m | 5 m | 0.6 | **Ours.** A squad of ten and a cutting ring have to fit inside. |
+| Mantis | 12 m | 6 m | 4 m | 0.6 | **Stated.** Book three gives all three, and 150 tons. We measure the hull. Her cannon ends just over the bow, so the length is right with the barrel and without it. |
 | Beak | 300 m | 85 m | 62 m | 15.0 | **Stated.** The class sheet gives all three. The book says 200 m, between a patrol gunship and a frigate. The sheet is newer, so it wins. |
 | Corvus | 800 m | 330 m | 160 m | 40.0 | **Stated.** The class sheet gives 600 to 800 m, and says that most are large. |
-| Shadow (later book) | 1,200 m | 480 m | 172 m | 60.0 | **Stated.** The class sheet gives all three. She is not in Book one. |
+| Shadow (Book two) | 1,200 m | 480 m | 172 m | 60.0 | **Stated.** The class sheet gives all three. She is not in Book one. |
 | Noir Navio | 1,832 m | 1,016 m | 442 m | 91.6 | **Stated.** The class sheet gives all three. The book rounds the length to 1,800 m. The bow is only 200 m wide and high. |
-| Revenant (later book) | 2,050 m | 1,150 m | 548 m | 102.5 | **Stated.** The class sheet gives all three. The front is only 230 m wide and 200 m high. |
+| Revenant (the later books) | 2,050 m | 1,150 m | 548 m | 102.5 | **Stated.** The class sheet gives all three. The front is only 230 m wide and 200 m high. |
 | Impaler | 3,100 m | 1,250 m | 536 m | 155.0 | **Stated.** The class sheet gives 3,100 m and the book 3 km. That the cruiser of the battle is of this class is our reading. |
-| Mauler (later book) | 3,960 m | 1,000 m | 500 m | 198.0 | **Stated.** The class sheet gives all three. Its drawing is twice as wide and high as its own numbers, and the numbers win here. |
-| Rightful Honor (later book) | 7,600 m | 1,860 m | 1,240 m | 380.0 | **Stated.** The class sheet gives all three. |
+| Mauler (Book three) | 3,960 m | 1,000 m | 500 m | 198.0 | **Stated.** The class sheet gives all three, and Book three measures the same ship again. The drawing on the sheet is twice as wide and high as its own numbers, so the numbers win. |
+| Rightful Honor (Book three) | 7,600 m | 1,860 m | 1,240 m | 380.0 | **Stated.** The class sheet gives all three. |
 
 ## House Astor
 
@@ -38,7 +38,7 @@ Written by `node --import tsx scripts/black-ship-scale.ts` from `src/engine/blac
 | Seagull Mark I | 15 m | 14.8 m | 2.7 m | 0.8 | **Ours.** The smallest fighter of the Navy, so shorter than a Raptor. Span and height follow the sheet. |
 | Compost hauler | 18 m | 10 m | 7 m | 0.9 | **Worked out.** A cockpit with oversized engines, smaller than the D22 shuttle. |
 | Raptor Mark I | 20 m | 17.8 m | 4.1 m | 1.0 | **Stated.** The book gives the length. Span and height are measured on the official sheet. |
-| Raptor Mark II (later book) | 20 m | 16.6 m | 3.2 m | 1.0 | **Ours.** She has to use the same hangars as the first Raptor. Span and height follow the sheet. |
+| Raptor Mark II (the later books) | 20 m | 16.6 m | 3.2 m | 1.0 | **Ours.** She has to use the same hangars as the first Raptor. Span and height follow the sheet. |
 | Vulture Mark I | 22 m | 18.9 m | 4.4 m | 1.1 | **Ours.** Bulkier than the other fighters. Span and height follow the sheet. |
 | Aquilon Mark II | 38 m | 29.6 m | 10.9 m | 1.9 | **Ours.** She has to hold torpedoes and still fit a hangar made for Raptors. Span and height follow the sheet. |
 | Waste container | 40 m | 12 m | 12 m | 2.0 | **Worked out.** It holds the methane that breaches a black corvette, so it is much larger than the hauler behind it. |
@@ -82,7 +82,7 @@ Written by `node --import tsx scripts/black-ship-scale.ts` from `src/engine/blac
 | Needle | 22 m | 14 m | 4.1 m | 1.1 | **Ours.** The counterpart of the Raptor, and a quarter of her length is the needle. Span and height follow the sheet. |
 | Ykanti frigate | 280 m | 95 m | 55 m | 14.0 | **Ours.** Inside the range of human frigates, 180 to 320 m. |
 | Ykanti freighter | 350 m | 110 m | 90 m | 17.5 | **Ours.** Larger than the frigates that guard her. |
-| Longstride into Perfection (later book) | 7,000 m | 3,360 m | 1,700 m | 350.0 | **Ours.** A dreadnought stands above a battleship, and those end at 6,500 m. Beam and height follow the sheet. |
+| Longstride into Perfection (the later books) | 7,000 m | 3,360 m | 1,700 m | 350.0 | **Ours.** A dreadnought stands above a battleship, and those end at 6,500 m. Beam and height follow the sheet. |
 
 ## Pirates
 
@@ -91,8 +91,8 @@ Written by `node --import tsx scripts/black-ship-scale.ts` from `src/engine/blac
 | Pirate fighter | 18 m | 11.2 m | 4.8 m | 0.9 | **Ours.** Made from civil craft, so near the civil fighter of 17 m. Span and height follow the sheet. |
 | Pirate gunship | 90 m | 34 m | 22 m | 4.5 | **Ours.** A rebuilt civil ship, weaker than a patrol gunship of 120 m. Beam and height follow the sheet. |
 | Pirate light freighter | 260 m | 88 m | 75 m | 13.0 | **Ours.** A little smaller than the school freighter. Beam and height follow the sheet. |
-| Pirate heavy freighter | 560 m | 200 m | 205 m | 28.0 | **Ours.** The largest ship a civilian may own, and still smaller than a true destroyer. Beam and height follow the sheet. |
 | Pirate destroyer | 620 m | 250 m | 140 m | 31.0 | **Ours.** She began as a civil ship, and real destroyers begin at 900 m. Beam and height follow the sheet. |
+| Pirate heavy freighter | 2,000 m | 714 m | 732 m | 100.0 | **Stated.** Book three says close to 2 km, and gives one of them, the Carver of Entrails, exactly 2 km. Beam and height follow the sheet. |
 
 ## Wood Shaft
 
@@ -118,4 +118,4 @@ Written by `node --import tsx scripts/black-ship-scale.ts` from `src/engine/blac
 | Ship | Length | Beam | Height | In Raptors | How we know |
 | --- | ---: | ---: | ---: | ---: | --- |
 | Tilgor fighter | 20 m | 16.4 m | 3.9 m | 1.0 | **Ours.** We gave her the length of the Raptor. Span and height follow the sheet. |
-| Ur Diviner ship (later book) | 1,000 m | 970 m | 1,000 m | 50.0 | **Ours.** Nothing in the picture gives a scale. She stands upright, so her length here is her height from tip to tip. |
+| Ur Diviner ship (the later books) | 1,000 m | 970 m | 1,000 m | 50.0 | **Ours.** Nothing in the picture gives a scale. She stands upright, so her length here is her height from tip to tip. |

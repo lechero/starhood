@@ -23,7 +23,21 @@ export const blackShips: SideText = {
       title: 'How to see one',
       text: 'By eye, close to the engine plume. By the trails of its missiles, which lead back to where they started. By its heat after a long fight, and by the radiation from a wound. Its jump can never be hidden.',
     },
-    { title: 'Seen in later books', text: 'Four more classes exist: Shadow, Revenant, Mauler and Regent.', spoils: 2 },
+    {
+      title: 'In Book two',
+      text: 'A fifth class turns up: Shadow, a light destroyer for guests whom nobody is supposed to see.',
+      spoils: 2,
+    },
+    {
+      title: 'In Book three',
+      text: 'Two more classes: Mauler, a battlecruiser, and the battleship of the Duke. Each class is drawn for one task, and none is a larger copy of another. Clara takes the trouble to capture one only if she is as large as a Shadow. Even the Duke’s best spy cannot find out who sent them.',
+      spoils: 3,
+    },
+    {
+      title: 'In the later books',
+      text: 'One class is left that we know from the wiki alone: Revenant.',
+      spoils: 4,
+    },
   ],
   facts: [
     { label: 'Classes in Book one', value: 'Beak, Corvus, Reckoning and Impaler', level: 'wiki' },
