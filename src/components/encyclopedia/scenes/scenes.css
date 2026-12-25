@@ -8,7 +8,8 @@
 :is(.en-scene, .en-idea, .en-battle) > svg text { fill: #b4cadf; font: 500 15px var(--font-sans); }
 
 /* Buttons. */
-:is(.en-scene, .en-idea, .en-people) .en-views { width: fit-content; }
+/* On a phone the bar of the stage slides sideways. These rows wrap, so nothing runs off the screen. */
+:is(.en-scene, .en-idea, .en-people) .en-views { flex-wrap: wrap; width: fit-content; }
 .en-scene > .en-views:first-child { margin-bottom: 14px; }
 :is(.en-scene, .en-idea, .en-battle, .en-people) :is(.en-views, .en-steps) button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: #d9e8f7; font-size: 13px; font-weight: 550; }
 .en-battle .en-steps button, .en-houses p button { min-height: 36px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 8px; background: #061424e0; color: #d9e8f7; font-size: 13px; font-weight: 550; }
@@ -28,7 +29,8 @@
 .en-rows li > div svg { fill: #5d7488; }
 
 /* A people that changes while you look. */
-.en-people { display: grid; justify-items: center; gap: 14px; }
+.en-people { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 14px; }
+.en-people .en-views { justify-content: center; }
 .en-people > svg { width: min(100%, 620px); height: auto; max-height: 48dvh; fill: var(--accent); }
 .en-people .en-floor { stroke: var(--edge); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .en-people .en-other { fill: #5d7488; }
