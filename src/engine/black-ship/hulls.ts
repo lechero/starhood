@@ -31,6 +31,7 @@ import { spec as impaler } from './impaler.data';
 import { spec as jammerPost } from './jammer-post.data';
 import { spec as lifePod } from './life-pod.data';
 import { spec as lightDestroyer } from './light-destroyer.data';
+import { spec as longstride } from './longstride.data';
 import { spec as mantis } from './mantis.data';
 import { spec as mauler } from './mauler.data';
 import { spec as maulerIv } from './mauler-iv.data';
@@ -39,10 +40,16 @@ import { spec as navyBattleship } from './navy-battleship.data';
 import { spec as navyCruiser } from './navy-cruiser.data';
 import { spec as navyDestroyer } from './navy-destroyer.data';
 import { spec as navyFrigate } from './navy-frigate.data';
+import { spec as needle } from './needle.data';
 import { spec as noirNavio } from './noir-navio.data';
 import { spec as orbitalPod } from './orbital-pod.data';
 import { spec as passengerShuttle } from './passenger-shuttle.data';
 import { spec as patrolGunship } from './patrol-gunship.data';
+import { spec as pirateDestroyer } from './pirate-destroyer.data';
+import { spec as pirateFighter } from './pirate-fighter.data';
+import { spec as pirateGunship } from './pirate-gunship.data';
+import { spec as pirateHeavyFreighter } from './pirate-heavy-freighter.data';
+import { spec as pirateLightFreighter } from './pirate-light-freighter.data';
 import { spec as probe } from './probe.data';
 import { spec as raptor } from './raptor.data';
 import { spec as raptor2 } from './raptor-2.data';
@@ -57,6 +64,8 @@ import { spec as tug } from './tug.data';
 import { spec as urDiviner } from './ur-diviner.data';
 import { spec as vulture } from './vulture.data';
 import { spec as wasteContainer } from './waste-container.data';
+import { spec as ykantiFreighter } from './ykanti-freighter.data';
+import { spec as ykantiFrigate } from './ykanti-frigate.data';
 
 // The hulls of The Black Ship that are built. The data of a ship is small and
 // loads with the page. Her shape loads when somebody looks at her.
@@ -89,6 +98,7 @@ export const hulls: Partial<Record<BlackShipHull, Built>> = {
   'tbs-jammer-post': { spec: jammerPost, load: () => import('./jammer-post') },
   'tbs-life-pod': { spec: lifePod, load: () => import('./life-pod') },
   'tbs-light-destroyer': { spec: lightDestroyer, load: () => import('./light-destroyer') },
+  'tbs-longstride': { spec: longstride, load: () => import('./longstride') },
   'tbs-mantis': { spec: mantis, load: () => import('./mantis') },
   'tbs-mauler': { spec: mauler, load: () => import('./mauler') },
   'tbs-mauler-iv': { spec: maulerIv, load: () => import('./mauler-iv') },
@@ -97,10 +107,16 @@ export const hulls: Partial<Record<BlackShipHull, Built>> = {
   'tbs-navy-cruiser': { spec: navyCruiser, load: () => import('./navy-cruiser') },
   'tbs-navy-destroyer': { spec: navyDestroyer, load: () => import('./navy-destroyer') },
   'tbs-navy-frigate': { spec: navyFrigate, load: () => import('./navy-frigate') },
+  'tbs-needle': { spec: needle, load: () => import('./needle') },
   'tbs-noir-navio': { spec: noirNavio, load: () => import('./noir-navio') },
   'tbs-orbital-pod': { spec: orbitalPod, load: () => import('./orbital-pod') },
   'tbs-passenger-shuttle': { spec: passengerShuttle, load: () => import('./passenger-shuttle') },
   'tbs-patrol-gunship': { spec: patrolGunship, load: () => import('./patrol-gunship') },
+  'tbs-pirate-destroyer': { spec: pirateDestroyer, load: () => import('./pirate-destroyer') },
+  'tbs-pirate-fighter': { spec: pirateFighter, load: () => import('./pirate-fighter') },
+  'tbs-pirate-gunship': { spec: pirateGunship, load: () => import('./pirate-gunship') },
+  'tbs-pirate-heavy-freighter': { spec: pirateHeavyFreighter, load: () => import('./pirate-heavy-freighter') },
+  'tbs-pirate-light-freighter': { spec: pirateLightFreighter, load: () => import('./pirate-light-freighter') },
   'tbs-probe': { spec: probe, load: () => import('./probe') },
   'tbs-raptor': { spec: raptor, load: () => import('./raptor') },
   'tbs-raptor-2': { spec: raptor2, load: () => import('./raptor-2') },
@@ -115,6 +131,8 @@ export const hulls: Partial<Record<BlackShipHull, Built>> = {
   'tbs-ur-diviner': { spec: urDiviner, load: () => import('./ur-diviner') },
   'tbs-vulture': { spec: vulture, load: () => import('./vulture') },
   'tbs-waste-container': { spec: wasteContainer, load: () => import('./waste-container') },
+  'tbs-ykanti-freighter': { spec: ykantiFreighter, load: () => import('./ykanti-freighter') },
+  'tbs-ykanti-frigate': { spec: ykantiFrigate, load: () => import('./ykanti-frigate') },
 };
 export const builtHulls = Object.keys(hulls) as BlackShipHull[];
 
