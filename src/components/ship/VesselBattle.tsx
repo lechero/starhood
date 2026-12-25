@@ -11,8 +11,11 @@ import {
   battleSubject,
   isRound,
   rangeTo,
+  wreckLife,
+  type FlagArmor,
   type Order,
   type Unit,
+  type Wreck,
 } from '~/engine/vessel-battle';
 import { AdmiralOrbit } from '~/engine/admiral-orbit';
 import { engagementId, type Intercept } from '~/lib/vessel/orders';
@@ -56,7 +59,8 @@ const trackKinds: { key: keyof TrackLayers; name: string; note: string }[] = [
 
 // Publish immutable readings at instrument speed. The 3D view uses every tick.
 function readings(game: VesselBattle, selection: number) {
-  const focus = game.get(selection) ?? game.flag;
+  // A hull that has just been lost is still watched while it comes apart.
+  const focus = game.get(selection) ?? game.wrecks.find((w) => w.unit.id === selection)?.unit ?? game.flag;
   const target = game.get(game.lock);
   const shooters = game.shooters;
   const ammo = { ...game.ammo };
@@ -155,6 +159,17 @@ function readings(game: VesselBattle, selection: number) {
   };
 }
 
+// Aurora's own damage model. Every hit on her is resolved against the grid
+// she has at that instant, and her circuits set what the battle lets her do.
+export interface BattleDamage {
+  armor: FlagArmor;
+  status: () => { hull: number; missiles: boolean; tubes: boolean; pointDefense: boolean; thrust: number };
+  // A new fight opens: the least plating she can sail with.
+  muster?: () => void;
+  // The exercise is reset: the ship as she left the yard.
+  refit?: () => void;
+}
+
 // The bridge owns the only frame loop. The camera can follow a contact
 // or look elsewhere without changing the simulation clock.
 export function createBattleControls(
@@ -170,11 +185,21 @@ export function createBattleControls(
     kit: () => { Missiles: number; Torpedoes: number; reach: number };
     spend: (round: 'Missiles' | 'Torpedoes') => void;
   },
+  damage?: BattleDamage,
 ) {
   let game: VesselBattle | undefined;
+  // Tell the battle what her circuits allow and how much hull she has left.
+  // A deployed ship fights under her own flag, and Aurora's state is not hers.
+  function brief() {
+    if (!game || !damage || game.intercept) return;
+    const { hull, ...ready } = damage.status();
+    Object.assign(game.readiness, ready);
+    game.setHull(hull);
+  }
   const [armed, arm] = createSignal<'Move' | 'Attack'>();
   let selected = 0,
     published = 0;
+  const wreckSeen = new WeakMap<Wreck, number>();
   const [enabled, enable] = createSignal(false);
   const [data, setData] = createSignal<ReturnType<typeof readings>>();
   const hud = () => data()!;
@@ -282,6 +307,11 @@ export function createBattleControls(
       game.tracks.reach = kit.reach;
       game.onFire = magazine!.spend;
     }
+    if (damage) {
+      damage.muster?.();
+      game.armor = damage.armor;
+      brief();
+    }
     selected = game.flag.id;
     setLaunch(undefined);
     setSpectator(undefined);
@@ -351,7 +381,10 @@ export function createBattleControls(
         const restored = new VesselBattle(wing(), orbit, true);
         restored.resume(entry.state);
         restored.onFire = magazine?.spend;
+        // Her hull is still her own: hits go on landing on the grid.
+        if (damage) restored.armor = damage.armor;
         game = restored;
+        brief();
         selected = game.get(entry.selected)?.id ?? game.flag.id;
         setSpeed(entry.speed);
         run(false);
@@ -466,6 +499,7 @@ export function createBattleControls(
   function restart() {
     if (game?.intercept) return;
     if (game?.deck?.active.length && !globalThis.confirm('Restart the exercise and reset all deployed craft?')) return;
+    damage?.refit?.();
     start();
     game?.engage();
     publish();
@@ -473,8 +507,10 @@ export function createBattleControls(
   }
   function order(action: Order) {
     if (action === 'Wing' && game?.deck && held('eagles')) return;
+    brief();
     const unit = game?.order(action);
-    if (!unit) return;
+    // A launcher her circuits have lost says so on the battle bar.
+    if (!unit) return publish();
     if (unit !== game?.flag) setLaunch(unit.id);
     publish();
   }
@@ -485,6 +521,7 @@ export function createBattleControls(
   function tick(now: number, seconds: number, canReframe: boolean): BattleLayer | undefined {
     if (!game || (!enabled() && !(game.deck && game.operating))) return;
     if (running()) {
+      brief();
       if (advancing() && game.closing) {
         // Step to the first firing solution without skipping through it.
         game.advance(Math.min(6, seconds * 24), true);
@@ -496,6 +533,16 @@ export function createBattleControls(
       } else game.advance(seconds * speed());
     }
     let contact = game.get(selected);
+    // Stay with a lost hull for as long as its wreck takes to break up, by
+    // the viewer's clock: the battle's own may have stopped with it.
+    const wreck = contact ? undefined : game.wrecks.find((w) => w.unit.id === selected);
+    if (wreck && now - (wreckSeen.get(wreck) ?? now) < wreckLife(wreck.unit) * 1000) {
+      if (!wreckSeen.has(wreck)) {
+        wreckSeen.set(wreck, now);
+        publish();
+      }
+      contact = wreck.unit;
+    }
     if (!contact) {
       contact = game.get(game.flag.id) ?? game.units[0] ?? game.flag;
       selected = contact.id;
@@ -561,6 +608,8 @@ export function createBattleControls(
       return !current?.fighting;
     },
     inBattle: () => (enabled() && !data()?.patrolling) || (!!data()?.shared && !!data()?.fighting),
+    // An exercise held on its own clock: her damage control holds with it.
+    held: () => enabled() && !sharedClock() && !!game && !game.intercept && !game.result && !playing(),
     game: () => game,
     watch,
     watched,
@@ -878,6 +927,8 @@ export function VesselBattlePanel(props: {
   chart?: boolean;
   // What this call to battle stations is, by where it was sounded.
   encounter?: string;
+  // Her fires and open hull, and the plot that fights them.
+  damage?: { casualties: number; open: boolean; toggle: () => void };
   close: () => void;
 }) {
   const actions = () => props.controls;
@@ -924,6 +975,30 @@ export function VesselBattlePanel(props: {
             </Show>
           </span>
         </div>
+        <Show when={props.damage}>
+          {(damage) => (
+            <button
+              class="vb-damage"
+              aria-label="Damage control"
+              aria-expanded={damage().open ? 'true' : 'false'}
+              data-alert={damage().casualties > 0}
+              title={
+                damage().casualties
+                  ? damage().casualties +
+                    (damage().casualties === 1 ? ' casualty' : ' casualties') +
+                    ' · Damage control'
+                  : 'Damage control'
+              }
+              onClick={() => damage().toggle()}
+            >
+              <Glyph name="flame" size={16} />
+              <span>Damage</span>
+              <Show when={damage().casualties}>
+                <b>{damage().casualties}</b>
+              </Show>
+            </button>
+          )}
+        </Show>
         <button
           class="vb-list"
           aria-label={props.compact ? 'Battle contacts' : undefined}

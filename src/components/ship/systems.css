@@ -100,6 +100,11 @@
 .as-bank span:first-child {min-width:65px;text-align:left}
 .as-bank b,.as-bank em {font:11px var(--font-mono)}
 .as-bank em {min-width:88px;text-align:right;color:var(--quiet)}
+.as-console .as-party {text-transform:none}
+.as-party i {flex:1;min-width:0;font-style:normal;text-align:left;color:var(--quiet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.as-party[data-state="Fighting fire"] i {color:#ff9a6c}
+.as-party[data-state="Sealing breach"] i {color:#9fd4ff}
+.as-party:is([data-state=Repairing],[data-state=Moving]) i {color:var(--gold)}
 .as-log p {font-size:12px;margin:6px 0}
 .as-log p:first-of-type {color:#e9f4ff}
 @media (max-height:740px) {

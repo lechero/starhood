@@ -179,7 +179,7 @@ it('restores equipment independently of previews and still opens pre-grid saves'
   const session = first.open(() => {}, 1000);
   session.systems.health.r1 = 17;
   session.systems.port = 73;
-  session.systems.repair = 'r1';
+  session.systems.teams[0].job = { system: 'r1' };
   session.seek(0.4);
   first.write(session, 2000);
   expect(store().open(() => {}, 3000).systems).toEqual(session.systems);
