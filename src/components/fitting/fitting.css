@@ -48,6 +48,7 @@
 #fb .fb-parts {padding:14px}
 #fb .fb-head {display:flex;justify-content:space-between;align-items:start;gap:10px;margin-bottom:10px}
 #fb .fb-parts h4 {font-size:18px;font-weight:580;letter-spacing:-.015em}
+#fb .fb-parts h4:focus-visible {outline-offset:4px;border-radius:2px}
 #fb .fb-parts>p {color:var(--quiet);font-size:13.5px}
 #fb .fb-on {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;color:var(--quiet);font-size:13.5px}
 #fb .fb-on b {color:#ebf6ff;font-weight:580}
@@ -115,4 +116,8 @@
   #fb[data-open] .fb-parts-open {display:none}
   #fb .fb-close {display:inline-flex;width:44px;padding:0}
   #fb .fb-head {position:sticky;top:-14px;margin:-14px -14px 8px;padding:14px;background:#0a1a2a;z-index:1}
+}
+@media (max-width:480px) {
+  /* Fire and the zoom take the whole row. */
+  #fb .fb-parts-open {bottom:62px;max-width:calc(100% - 24px)}
 }

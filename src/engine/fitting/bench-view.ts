@@ -40,15 +40,19 @@ const marks = () =>
     transparent: true,
     depthTest: false,
     depthWrite: false,
-    uniforms: { ratio: { value: 1 }, pulse: { value: 0 } },
+    uniforms: { ratio: { value: 1 }, pulse: { value: 0 }, gap: { value: 0 }, tall: { value: 1 } },
     vertexShader: `
       attribute float state;
       varying float kind;
       uniform float ratio;
+      uniform float gap;
+      uniform float tall;
       void main(){
         kind=state;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        gl_PointSize=ratio*(state>2.5?54.:state>1.5?30.:state<.5?20.:13.);
+        // Dots of filled mounts never cover the ship: half the way to the next one at most.
+        float room=.5*gap*projectionMatrix[1][1]*.5*tall/gl_Position.w;
+        gl_PointSize=state>2.5?54.*ratio:state>1.5?30.*ratio:state<.5?20.*ratio:clamp(room,2.*ratio,13.*ratio);
       }`,
     fragmentShader: `
       varying float kind;
@@ -67,6 +71,12 @@ const marks = () =>
         #include <colorspace_fragment>
       }`,
   });
+
+/** How far a mount usually is from the next one. */
+function spacing(points: readonly Vector3[]): number {
+  const near = points.map((a) => Math.min(...points.map((b) => (a === b ? Infinity : a.distanceTo(b)))));
+  return Math.min(400, near.sort((a, b) => a - b)[near.length >> 1] ?? 400);
+}
 
 export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => void, wake: () => void) {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -203,6 +213,7 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
       if (dead || turn !== loading) return !!mesh;
       clearShip();
       ship = next;
+      markSkin.uniforms.gap.value = spacing(next.frame.hardpoints.filter(drawn).map((p) => new Vector3(...p.at)));
       if (mesh) {
         hull = new Mesh(mesh, skin);
         scene.add(hull);
@@ -306,6 +317,7 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
       }
       if (markers) markers.visible = !guns;
       markSkin.uniforms.ratio.value = ratio;
+      markSkin.uniforms.tall.value = canvas.height;
       markSkin.uniforms.pulse.value = reduced.matches ? 1 : 0.5 + 0.5 * Math.sin(time * 2.4);
       renderer.render(scene, camera);
       // Free mounts breathe, so the picture runs while there is one.

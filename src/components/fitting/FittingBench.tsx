@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, flush, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import type { BenchView } from '~/engine/fitting/bench-view';
 import {
@@ -9,6 +9,7 @@ import {
   offers,
   onMounts,
   putOn,
+  type Line,
   type MountGroup,
   type Offer,
 } from '~/lib/fitting/bench';
@@ -28,6 +29,8 @@ export type BenchDesk = {
   store?: Record<string, number>;
   /** Software and drawings that are known. Everything, when parts are free. */
   known?: readonly string[];
+  /** Lines of the host's own under the before and after. */
+  more?: (to: Loadout) => Line[];
   /** Hours, fee and why it cannot be done. */
   quote?: (to: Loadout) => { issue: string; hours: number; fee: number };
   fit?: (to: Loadout) => boolean;
@@ -76,6 +79,7 @@ export function FittingBench(props: { desk: BenchDesk }) {
   let sheet!: HTMLElement;
   let bench!: HTMLDivElement;
   let stage!: HTMLElement;
+  let heading!: HTMLElement;
   let view: BenchView | undefined;
   let frame = 0,
     last = 0,
@@ -104,7 +108,7 @@ export function FittingBench(props: { desk: BenchDesk }) {
   const shown = createMemo(() => list().filter((o) => !kind() || o.part.family === kind()));
   const good = () => shown().filter((o) => !o.issue);
   const bad = () => shown().filter((o) => o.issue);
-  const lines = createMemo(() => compare(ship(), now(), draft()));
+  const lines = createMemo(() => [...compare(ship(), now(), draft()), ...(props.desk.more?.(draft()) ?? [])]);
   const changed = createMemo(
     () => differing(ship(), now(), draft()).length + +(softwareOf(now()) !== softwareOf(draft())),
   );
@@ -114,15 +118,26 @@ export function FittingBench(props: { desk: BenchDesk }) {
   const software = () => upgrades.filter((u) => !props.desk.known || props.desk.known.includes(u.id));
 
   const say = (text: string) => props.desk.say?.(text);
+  // The button that was pressed is often gone or closed afterward. The Tab key
+  // then goes on from the name of the mount, not from the top of the page.
+  const settle = () => {
+    const had = bench.contains(document.activeElement);
+    flush();
+    const on = document.activeElement;
+    if (had && (!bench.contains(on) || on!.matches(':disabled'))) heading.focus({ preventScroll: true });
+  };
   const change = (to: Loadout) => {
     setSteps((s) => [...s, draft()].slice(-40));
     setDraft(to);
+    settle();
   };
   const undo = () => {
     const s = steps();
     if (!s.length) return;
     setDraft(s[s.length - 1]);
     setSteps(s.slice(0, -1));
+    say('Change undone.');
+    settle();
   };
   const place = ({ part, most, have }: Offer) => {
     const count = Math.min(most, have, ids().length);
@@ -145,6 +160,17 @@ export function FittingBench(props: { desk: BenchDesk }) {
   const pick = (mount: string) => {
     const found = groups().find((g) => g.ids.includes(mount));
     if (found) choose(found.id, found.ids.length > 1 && found.id === groupId() ? mount : undefined);
+  };
+  // The mounts are one stop for the Tab key. The arrows go through them, so the
+  // parts are never a hundred stops away.
+  const walk = (e: KeyboardEvent & { currentTarget: HTMLUListElement }) => {
+    const rows = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('li > button')];
+    const at = rows.indexOf(e.target as HTMLButtonElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[e.key];
+    if (at < 0 || to === undefined) return;
+    e.preventDefault();
+    rows[to]?.focus();
+    rows[to]?.click();
   };
   const toggle = (id: string) => {
     const has = draft().upgrades?.includes(id);
@@ -199,7 +225,7 @@ export function FittingBench(props: { desk: BenchDesk }) {
 
   return (
     <div id="fb" ref={(el) => (bench = el)} data-open={open()}>
-      <section class="fb-mounts" aria-label="Mounts">
+      <section class="fb-mounts" aria-label="Mounts. The arrow keys choose one.">
         <Show when={props.desk.ships.length > 1}>
           <label class="fb-ship">
             <span>Ship</span>
@@ -208,11 +234,12 @@ export function FittingBench(props: { desk: BenchDesk }) {
             </select>
           </label>
         </Show>
-        <ul>
+        <ul onKeyDown={walk}>
           <For each={groups()}>
             {(g) => (
               <li>
                 <button
+                  tabindex={g.id === group().id ? 0 : -1}
                   aria-pressed={g.id === group().id ? 'true' : 'false'}
                   data-free={g.ids.every((id) => !draft().fit[id])}
                   data-changed={g.ids.some((id) => draft().fit[id] !== now().fit[id])}
@@ -321,7 +348,7 @@ export function FittingBench(props: { desk: BenchDesk }) {
             <span class="fb-note">
               Size {group().size} · {mountNames[group().mount].toLowerCase()}
             </span>
-            <h4>
+            <h4 tabindex={-1} ref={(el) => (heading = el)}>
               {single() ? ship().frame.hardpoints.find((p) => p.id === single())?.name : group().name}
               <Show when={!single() && group().ids.length > 1}> · {group().ids.length}</Show>
             </h4>
@@ -404,6 +431,7 @@ export function FittingBench(props: { desk: BenchDesk }) {
                               onClick={() => {
                                 const { name } = offer().part;
                                 if (way().order(part())) say(name + ' ' + way().done);
+                                settle();
                               }}
                             >
                               {way().label(part())}
@@ -494,6 +522,7 @@ export function FittingBench(props: { desk: BenchDesk }) {
                 onClick={() => {
                   const { hours } = quote() ?? { hours: 0 };
                   if (props.desk.fit!(draft())) say(ship().frame.name + ' is in hand for ' + hours + ' h.');
+                  settle();
                 }}
               >
                 Fit
