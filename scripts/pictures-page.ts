@@ -248,6 +248,9 @@ export async function take(asked: URLSearchParams) {
     const x = across ? (i % across) * wide : 0,
       y = across ? Math.floor(i / across) * high : 0;
     draw();
+    // Fur is a little see-through, and would show the picture before this one.
+    pen.fillStyle = '#05080d';
+    pen.fillRect(x, y, wide, high);
     pen.drawImage(canvas, x, y, wide, high);
     if (small)
       await send(
