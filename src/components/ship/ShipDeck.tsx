@@ -4862,11 +4862,17 @@ export function ShipDeck(props: { unified?: boolean; admiral?: boolean }) {
                         <span>
                           <small>Contracts</small>
                           <b>
-                            {bounties().lead
-                              ? bounties().lead!.name + ' · ' + huntWord(bounties().lead!)
-                              : bounties().onOffer
-                                ? bounties().onOffer + ' on offer'
-                                : 'Lanes quiet'}
+                            <Show
+                              when={bounties().lead}
+                              fallback={bounties().onOffer ? bounties().onOffer + ' on offer' : 'Lanes quiet'}
+                            >
+                              {(lead) => (
+                                <>
+                                  <span class="cb-place">{lead().name + ' · '}</span>
+                                  {huntWord(lead())}
+                                </>
+                              )}
+                            </Show>
                           </b>
                         </span>
                         <Show when={bounties().lead ?? bounties().cards.find((card) => card.state === 'offer')}>
