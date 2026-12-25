@@ -9,6 +9,7 @@
 //   ?ids=all-ships&w=480&h=300&sheet=5             one sheet, five across
 //   ?ids=all-people&cut=200                       cut out, 200 pixels to the meter
 //   ?ids=all-people&cut=400&turn=3.5              the same from behind, to look at
+//   ?ids=index&w=720&h=480&small=180              the small pictures of the list
 //   &shot=1 picks the first close look, &detail=Scale the scale view, and
 //   &pose=0,0,0,0.6,1,200 looks at a place from an azimuth, polar and distance.
 import { createServer } from 'node:http';

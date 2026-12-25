@@ -5,6 +5,7 @@ import { Glyph, SearchIcon, PauseIcon, PlayIcon } from '~/components/ui/icons';
 import { FleetChart } from '~/components/encyclopedia/FleetChart';
 import { Reader } from '~/components/encyclopedia/Reader';
 import { standing } from '~/components/encyclopedia/pictures';
+import { Thumb } from '~/components/encyclopedia/Thumb';
 import { HeightLineup, SpeciesFigure } from '~/components/encyclopedia/SpeciesFigure';
 import { encyclopedia, entryById, hidden, searchEntries, titleOf } from '~/engine/encyclopedia';
 import { armamentText, libraryHull, yardstick, yardstickNames } from '~/engine/library-hulls';
@@ -591,6 +592,9 @@ export default function Encyclopedia() {
                 >
                   <i>
                     <Glyph name={icons[item.kind]} size={18} />
+                    <Show when={!hidden(item, reading())}>
+                      <Thumb entry={item} />
+                    </Show>
                   </i>
                   <span>
                     {titleOf(item, reading())}

@@ -2,6 +2,7 @@ import { PerspectiveCamera, Vector3, type WebGLRenderer } from 'three';
 import type { InteriorFrame } from './aurora/interior/view';
 import { modelNear, OrbitInput } from './camera';
 import type { Detail } from './capitals';
+import { handheld } from './finish/daylight';
 import { bodies, type BodyId } from './life/bodies';
 import type { Living, Order } from './life/bake.worker';
 import type { Body, Layer } from './life/body';
@@ -13,7 +14,7 @@ import { studio } from './life/studio';
 
 type Made = { body: Body; living: Living };
 /** A phone gets a coarser net and fewer layers of fur. */
-const light = matchMedia('(pointer: coarse)').matches,
+const light = handheld(),
   rough = light ? 1.35 : 1,
   shells = light ? 12 : 26;
 // Sculpting takes a second or so, so the last few stay ready.

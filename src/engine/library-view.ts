@@ -2,6 +2,7 @@ import {
   AdditiveBlending,
   BackSide,
   Group,
+  InstancedMesh,
   Mesh,
   PerspectiveCamera,
   Scene,
@@ -12,6 +13,7 @@ import {
   Vector3,
   type BufferGeometry,
   type Object3D,
+  type WebGLRenderer,
 } from 'three';
 import { jdFromUnixMs } from '../lib/astro/time';
 import { livingSol } from '../lib/world/system';
@@ -32,6 +34,10 @@ import { disposeModel } from './outposts/parts';
 import { shipOrbit } from './ship-transit';
 import { planet } from './ship-worlds';
 import { createSky } from './sky';
+import { clutter } from './finish/clutter';
+import { daylight, handheld } from './finish/daylight';
+import { finishMaterial } from './finish/finish';
+import { hollows } from './finish/hollows';
 import { makeGlowTexture } from './textures';
 
 const EARTH = livingSol.bodies.find((b) => b.id === 'earth')!;
@@ -111,6 +117,7 @@ const thinAir = () =>
 // close, fired on the range and set beside something we know.
 export function libraryView(
   canvas: HTMLCanvasElement,
+  renderer: WebGLRenderer,
   hull: LibraryHull,
   read: () => { detail: Detail; shot: number; spin: boolean; seconds: number; close: boolean; awake: number },
   /** Tells the page how long her salvo runs, in seconds. */
@@ -128,7 +135,8 @@ export function libraryView(
     sky = createSky(dot, Math.min(window.devicePixelRatio, 2));
   sky.setOpacity(0.93);
   scene.add(sky.group);
-  const skin = auroraMaterial(),
+  const skin = finishMaterial({ metres, ...hull.coat }),
+    light = daylight(renderer, scene),
     root = new Group();
   scene.add(root);
   const parts = mountParts(ship.frame, ship.standard, skin);
@@ -139,6 +147,7 @@ export function libraryView(
     color: spec.plume,
     blending: AdditiveBlending,
     depthWrite: false,
+    toneMapped: false,
   });
   const lamps = new Group();
   for (const [y, z, r, x = spec.lips] of spec.drives)
@@ -153,12 +162,22 @@ export function libraryView(
   if (air) root.add(air);
 
   let body: Mesh<BufferGeometry> | undefined,
+    extras: Group | undefined,
     dead = false;
   void hull.load().then((built) => {
     if (dead) return;
     body = new Mesh(built.geometry(), skin);
     body.name = hull.name;
     root.add(body);
+    const map = hollows(root, skin);
+    skin.shade(map);
+    if (hull.coat?.clutter && metres > 40) {
+      extras = clutter(body.geometry, map, metres, hull.coat.clutter, skin, handheld() ? 700 : undefined);
+      root.add(extras);
+    }
+    root.traverse((o) => {
+      if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
+    });
     wake();
   });
 
@@ -182,10 +201,11 @@ export function libraryView(
       return [first.at[0], first.at[1], first.at[2], 0.78, 1.12, Math.min(whole, Math.max(6, long * 7))];
     }
     const near = spec.views[shot - 1];
-    return near ? orbitOf(near.pose) : [0, 0, 0, 0.62, 0.98, 1.36 * whole];
+    return near ? orbitOf(near.pose) : [0, 0, 0, 0.62, 1.02, 1.2 * whole];
   }
 
-  const pivot = new Vector3(),
+  const middle = new Vector3(),
+    pivot = new Vector3(),
     target = new Vector3(),
     sun = new Vector3();
   let held = '',
@@ -196,7 +216,7 @@ export function libraryView(
     angle = 0;
     wake();
   };
-  const render: InteriorFrame = (renderer, dt, reduced) => {
+  const render: InteriorFrame = (_renderer, dt, reduced) => {
     const { detail, shot, spin, seconds, close, awake } = read();
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return false;
@@ -242,6 +262,8 @@ export function libraryView(
     camera.position.set(0, 0, far).applyQuaternion(camera.quaternion).add(pivot);
     camera.updateMatrixWorld();
     sky.group.position.copy(camera.position);
+    // Keeps the stars behind the near plane, however far back the camera stands.
+    sky.group.scale.setScalar(Math.max(1, far / 700));
     if (body?.morphTargetInfluences) body.morphTargetInfluences[0] = 1 - awake;
     lamps.visible = !spec.sleeps || awake > 0.5;
     if (other?.root.visible) other.light?.(camera, sun.set(0.56, -0.69, -0.66).applyQuaternion(camera.quaternion));
@@ -250,7 +272,7 @@ export function libraryView(
       guns.update(time, (2 * Math.tan((camera.fov * Math.PI) / 360)) / h);
       if (!reduced) parts.turn(time, guns.starts);
     }
-    renderer.render(scene, camera);
+    light.render(camera, middle, 0.52 * whole);
     return moving || turning || Math.abs(distance - range) > 0.02 || pivot.distanceToSquared(target) > 0.0001;
   };
   return {
@@ -263,11 +285,18 @@ export function libraryView(
       parts.dispose();
       other?.dispose();
       body?.geometry.dispose();
+      extras?.traverse((o) => {
+        if (o instanceof InstancedMesh) {
+          o.geometry.dispose();
+          o.dispose();
+        }
+      });
       if (air) {
         air.geometry.dispose();
         air.material.dispose();
       }
       skin.dispose();
+      light.dispose();
       glow.dispose();
       input.dispose();
       sky.dispose();
