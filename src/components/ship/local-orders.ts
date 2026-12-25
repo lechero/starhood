@@ -3,6 +3,7 @@ import type { createBattleControls } from './VesselBattle';
 import type { GridReading } from '~/engine/admiral-local';
 import { battleGridFit, type LocalTools } from '~/engine/local-plot';
 import type { GridFormation, GridShape } from '~/engine/grid-formation';
+import { BATTLE_GRID_KM } from '~/engine/admiral-zoom';
 import { canCommand } from '~/engine/fleet-orders';
 import {
   planLocalGroup,
@@ -186,7 +187,7 @@ export function createLocalOrders(
     setOverview((v) => !v);
   }
   function zoom(factor: number) {
-    setRange(Math.max(0.25, Math.min(2000, range() * factor)));
+    setRange(Math.max(0.25, Math.min(BATTLE_GRID_KM, range() * factor)));
     wake();
   }
   function fit() {
@@ -253,18 +254,19 @@ export function createLocalOrders(
     const cell = draft();
     if (!cell || !ready()) return;
     if (detail()) {
-      const hud = battle.hud(),
-        game = battle.game();
+      // The quote is for now, and is asked again as the fight goes on.
+      battle.hud();
+      const game = battle.game();
       if (!game?.commands || cell.host !== 'battle') return;
       if (selected().some((u) => u.returning)) return { error: 'Deselect returning craft' };
       const movement = game.commands.previewMove(metres(destination(cell)), layout());
-      const { plans, error } = movement;
-      if (error) return { error };
-      if (movement.goals.some((goal) => Math.hypot(...goal.map((x, i) => x / 1000 - cell.origin[i])) > 2000 + 1e-6))
+      if (movement.error) return { error: movement.error };
+      if (movement.goals.some((goal) => Math.hypot(...goal.map((x, i) => x / 1000 - cell.origin[i])) > BATTLE_GRID_KM + 1e-6))
         return { error: 'Formation extends beyond the battle grid' };
-      const seconds = Math.max(...plans.map((p) => p.start + p.duration)) - hud.time;
-      const dv = Math.max(...plans.map((p) => p.dv));
-      return { movement, text: eta(seconds) + ' · ' + Math.ceil(dv) + ' m/s Δv' + (plans.length > 1 ? ' max' : '') };
+      return {
+        movement,
+        text: eta(movement.seconds) + ' · ' + Math.ceil(movement.dv) + ' m/s Δv' + (movement.goals.length > 1 ? ' max' : ''),
+      };
     }
     const reason = hold(keys());
     if (reason) return { error: reason };
@@ -280,7 +282,7 @@ export function createLocalOrders(
     const cell = draft();
     if (!cell || !quote()?.text || !ready()) return;
     if (detail()) {
-      battle.issue({ kind: 'Move', point: metres(destination(cell)), layout: layout() });
+      battle.issue({ kind: 'Move', point: metres(destination(cell)), layout: layout(), beside: true });
       const warning = battle.game()?.commands?.warning;
       if (warning) {
         setNote(warning);

@@ -13,7 +13,7 @@ export const views = {
 };
 export type View = (typeof views)['top'];
 
-function png(width: number, height: number, rgb: Uint8Array) {
+export function png(width: number, height: number, rgb: Uint8Array) {
   const rows = Buffer.alloc((width * 3 + 1) * height);
   for (let y = 0; y < height; y++) rows.set(rgb.subarray(y * width * 3, (y + 1) * width * 3), y * (width * 3 + 1) + 1);
   const chunk = (type: string, data: Buffer) => {
@@ -38,12 +38,21 @@ function png(width: number, height: number, rgb: Uint8Array) {
 
 // Lines are drawn in red over the model. Scale is in pixels to the unit
 // before the picture is halved, and the margin is in units.
-export function draw(
+export function draw(hull: BufferGeometry, view: View, lines: number[][][] = [], scale = 20, margin = 6) {
+  const { width, height, rgb } = paint(hull, view, lines, scale, margin);
+  return png(width, height, rgb);
+}
+
+// The same picture as raw pixels, to be put on a sheet with others. Shine adds
+// the sun's reflection and a blue bounce from below, as the hull shader does.
+export function paint(
   hull: BufferGeometry,
   { right, up, toward }: View,
   lines: number[][][] = [],
   scale = 20,
   margin = 6,
+  shine = 0,
+  ground = 0.004,
 ) {
   const { position, normal, color, glow } = hull.attributes,
     index = hull.index!.array;
@@ -56,14 +65,20 @@ export function draw(
     height = 2 * Math.ceil(((top - floor + 2 * margin) * scale) / 2);
   const px = (p: Vector3) => [(p.dot(right) - left + margin) * scale, (top + margin - p.dot(up)) * scale, p.dot(toward)];
   const depth = new Float32Array(width * height).fill(-Infinity),
-    image = new Float32Array(width * height * 3).fill(0.004);
+    image = new Float32Array(width * height * 3).fill(ground);
   const sun = toward.clone().multiplyScalar(0.72).addScaledVector(up, 0.56).addScaledVector(right, 0.4).normalize();
   // Lit vertex colors, with the glow of lamps and glass added on top.
   const lit = Array.from({ length: position.count }, (_, i) => {
     const n = new Vector3().fromBufferAttribute(normal, i);
     if (n.dot(toward) < 0) n.negate();
     const light = 0.2 + 0.95 * Math.max(0, n.dot(sun)) + Math.max(0, glow.getX(i));
-    return [color.getX(i) * light, color.getY(i) * light, color.getZ(i) * light];
+    const tone = [color.getX(i) * light, color.getY(i) * light, color.getZ(i) * light];
+    if (!shine) return tone;
+    const facing = n.dot(toward),
+      mirror = Math.max(0, 2 * facing * n.dot(sun) - toward.dot(sun)),
+      edge = (1 - Math.min(1, facing)) ** 3;
+    const spark = shine * (0.28 * mirror ** 12 + 0.5 * mirror ** 60);
+    return [tone[0] + spark + 0.1 * shine * edge, tone[1] + 0.92 * spark + 0.17 * shine * edge, tone[2] + 0.8 * spark + 0.28 * shine * edge];
   });
   for (let t = 0; t < index.length; t += 3) {
     const [a, b, c] = [0, 1, 2].map((k) => px(points[index[t + k]]));
@@ -104,5 +119,5 @@ export function draw(
         const v = (at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1)) / 4;
         out[(y * (width / 2) + x) * 3 + k] = Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055));
       }
-  return png(width / 2, height / 2, out);
+  return { width: width / 2, height: height / 2, rgb: out };
 }

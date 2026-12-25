@@ -1,7 +1,7 @@
-// What a page of the encyclopedia can say beside its picture, and the rules
-// for it: which universe it belongs to, how sure each fact is, which pages it
-// leads to, and what stays covered until a reader asks. Plain data only, so
-// that lists and tests need no 3D code.
+// The universes of the encyclopedia, how far a reader has come in the books of
+// each, and the shape in which the pages of a book universe are written: see
+// src/engine/encyclopedia-books.ts for how they get into the list. Plain data
+// only, so that lists and tests need no 3D code.
 
 /** What a page is about, and the heading it is listed under. */
 export const kinds = {
@@ -21,42 +21,95 @@ export const kindIds = Object.keys(kinds) as Kind[];
 
 // ── Universes ───────────────────────────────────────────────────────────
 
-export type Credit = { author: string; about: string; links: { label: string; url: string }[]; page?: string };
+export type Credit = { author: string; about: string; links: { label: string; url: string }[] };
 type Setting = {
   name: string;
+  short: string;
+  color: number;
+  /** The page about this universe and about whose it is. */
+  page: string;
   /** A borrowed universe names its author on every page. */
   credit?: Credit;
-  /** The books in order. */
-  books?: readonly string[];
+  /** The books in order. A story between two books has a number between theirs. */
+  books?: readonly (readonly [number: number, title: string])[];
   /** How many of them we take a new reader to have finished. */
   finished?: number;
   /** Shown only while we work on it. It opens when its author has said yes. */
   waiting?: true;
 };
 export const universes = {
-  starhood: { name: 'Starhood' },
+  starhood: { name: 'Starhood', short: 'Starhood', color: 0x8be4ff, page: 'about/starhood' },
   frontiers: {
-    name: 'Frontiers Saga',
+    name: 'The Frontiers Saga',
+    short: 'Frontiers',
+    color: 0xffb27a,
+    page: 'about/frontiers',
     credit: {
       author: 'Ryk Brown',
       about: 'A fan work. The models are our own, measured from his published sheets where there are any.',
       links: [{ label: 'The Frontiers Saga', url: 'https://frontierssaga.com/' }],
     },
   },
+  exforce: {
+    name: 'Expeditionary Force',
+    short: 'ExForce',
+    color: 0xb9f27c,
+    page: 'about/exforce',
+    credit: {
+      author: 'Craig Alanson',
+      about: 'A fan work. The models, figures and emblems are our own designs.',
+      links: [{ label: 'Craig Alanson’s website', url: 'https://www.craigalanson.com/' }],
+    },
+    books: [
+      [1, 'Columbus Day'],
+      [2, 'SpecOps'],
+      [3, 'Paradise'],
+      [3.5, 'Trouble on Paradise'],
+      [4, 'Black Ops'],
+      [5, 'Zero Hour'],
+      [6, 'Mavericks'],
+      [7, 'Renegades'],
+      [7.5, 'Homefront'],
+      [8, 'Armageddon'],
+      [8.5, 'Deathtrap'],
+      [9, 'Valkyrie'],
+      [9.5, 'Freefall'],
+      [10, 'Critical Mass'],
+      [11, 'Brushfire'],
+      [12, 'Breakaway'],
+      [13, 'Fallout'],
+      [14, 'Match Game'],
+      [15, 'Failure Mode'],
+      [16, 'Aftermath'],
+      [17, 'Task Force Hammer'],
+      [18, 'Gateway'],
+      [19, 'Ground State'],
+      [20, 'Last Ride'],
+    ],
+    finished: 1,
+  },
   'new-species': {
     name: 'The New Species',
+    short: 'New Species',
+    color: 0xd9a8ff,
+    page: 'guide/tns-credits',
     credit: {
       author: 'u/itsdirector',
       about: 'A fan work. The models, figures and emblems are our own designs.',
       links: [{ label: 'The story, read by SciFi Stories', url: 'https://www.youtube.com/watch?v=yj2UNaKKjQw' }],
-      page: 'guide/tns-credits',
     },
-    books: ['The New Species', 'The New Threat'],
+    books: [
+      [1, 'The New Species'],
+      [2, 'The New Threat'],
+    ],
     // The ending of book one is what most of this universe gives away.
     finished: 0,
   },
   'black-ship': {
     name: 'The Black Ship',
+    short: 'Black Ship',
+    color: 0xff9ba3,
+    page: 'guide/tbs-credits',
     credit: {
       author: 'u/EkhidnaWritez',
       about: 'A fan work, and not official. The models are our own, built to the sizes the author has published.',
@@ -65,13 +118,14 @@ export const universes = {
         { label: 'The author on Ko-fi', url: 'https://ko-fi.com/ekhidnawritez' },
         { label: 'The writers’ own wiki, CC BY-SA', url: 'https://tbsu.fandom.com' },
       ],
-      page: 'guide/tbs-credits',
     },
-    books: ['Book one', 'Later books'],
+    books: [
+      [1, 'Book one'],
+      [2, 'The later books'],
+    ],
     finished: 0,
     waiting: true,
   },
-  real: { name: 'Real' },
 } as const satisfies Record<string, Setting>;
 export type Universe = keyof typeof universes;
 export const settingOf = (universe: Universe): Setting => universes[universe];
@@ -79,6 +133,8 @@ export const settingOf = (universe: Universe): Setting => universes[universe];
 export const isOpen = (universe: Universe, working: boolean = !!import.meta.env?.DEV) =>
   working || !settingOf(universe).waiting;
 export const universeIds = (Object.keys(universes) as Universe[]).filter((id) => isOpen(id));
+/** The universes that have something to give away. */
+export const serials = universeIds.filter((id) => settingOf(id).books);
 
 // ── Facts ───────────────────────────────────────────────────────────────
 
@@ -111,64 +167,45 @@ export type Section = { title: string; text: string; spoils?: number };
 
 // ── Links ───────────────────────────────────────────────────────────────
 
-/** What one page is to another: the heading on its own page, and on the other one. */
-export const relations = {
-  serves: ['Faction', 'Fleet'],
-  'member of': ['Faction', 'Species'],
-  'crewed by': ['Crew', 'Ships they crew'],
-  carries: ['Carries', 'Carried by'],
-  'standard on': ['Standard on', 'Weapons and parts'],
-  'sister of': ['Sister ships', 'Sister ships'],
-  'built by': ['Built by', 'Builds'],
-  'based at': ['Based at', 'Based here'],
-  'ally of': ['Friends', 'Friends'],
-  'rival of': ['Rivals', 'Rivals'],
-  'see also': ['See also', 'See also'],
-} as const;
-export type Relation = keyof typeof relations;
+/** What one page is to another. Each link is written on one of its two pages. */
+export type Relation =
+  | 'serves'
+  | 'member of'
+  | 'crewed by'
+  | 'carries'
+  | 'standard on'
+  | 'sister of'
+  | 'built by'
+  | 'based at'
+  | 'ally of'
+  | 'rival of'
+  | 'see also';
 export type Link = { to: string; as: Relation };
-
-type Linked = { id: string; links?: readonly Link[] };
-/** Every link is written once. This gives both ends of each, by page and by heading. */
-export function linkIndex(pages: readonly Linked[]): Map<string, Map<string, string[]>> {
-  const index = new Map<string, Map<string, string[]>>();
-  const add = (from: string, heading: string, to: string) => {
-    let headings = index.get(from);
-    if (!headings) index.set(from, (headings = new Map()));
-    const list = headings.get(heading);
-    if (!list) headings.set(heading, [to]);
-    else if (!list.includes(to)) list.push(to);
-  };
-  for (const { id, links } of pages)
-    for (const { to, as } of links ?? []) {
-      add(id, relations[as][0], to);
-      add(to, relations[as][1], id);
-    }
-  return index;
-}
 
 // ── Spoilers ────────────────────────────────────────────────────────────
 
-/** Books finished, by universe, as the reader told us. */
+/** The last book the reader has finished, by universe, as the reader told us. */
 export type Reading = Partial<Record<Universe, number>>;
+/** For a reader who wants to see it all. */
+export const everything = 99;
 export const finished = (universe: Universe, reading: Reading) =>
   reading[universe] ?? settingOf(universe).finished ?? 0;
-/** `spoils` is the number of the book that something gives away. It stays
+/** `book` is the number of the book that something gives away. It stays
  * covered until the reader has finished that book. */
-export const covered = (spoils: number | undefined, universe: Universe, reading: Reading) =>
-  spoils !== undefined && spoils > finished(universe, reading);
+export const covered = (book: number | undefined, universe: Universe, reading: Reading) =>
+  book !== undefined && book > finished(universe, reading);
 export const parseReading = (text: string | null): Reading => {
   try {
     const saved: unknown = JSON.parse(text ?? '{}');
     if (!saved || typeof saved !== 'object') return {};
     return Object.fromEntries(
       Object.entries(saved).filter(
-        ([id, books]) => universeIds.includes(id as Universe) && Number.isInteger(books) && books >= 0,
+        ([id, book]) =>
+          serials.includes(id as Universe) &&
+          (book === 0 || book === everything || settingOf(id as Universe).books!.some(([n]) => n === book)),
       ),
     );
   } catch {
     return {};
   }
 };
-/** The name of a page that would be a spoiler by itself. */
-export const lateDiscovery = 'A late discovery';
