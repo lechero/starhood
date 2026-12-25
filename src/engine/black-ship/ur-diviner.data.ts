@@ -29,6 +29,7 @@ export const spec: HullSpec = {
     [261, 234, -263],
     [192, 192, -192],
   ],
+  alive: { turns: true },
   views: [
     { label: 'Sign on her face', pose: [122, 0, 0, 0.35, 1.35, 190] },
     { label: 'Cage and spike', pose: [0, 0, 130, 0.8, 1.1, 210] },

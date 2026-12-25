@@ -12,6 +12,7 @@ import {
   Quaternion,
   ShaderMaterial,
   Vector3,
+  type BufferGeometry,
   type Material,
 } from 'three';
 import type { Vec3 } from '../../lib/astro/kepler';
@@ -53,6 +54,19 @@ export type Light = {
   wave?: true;
 };
 export type Drone = { at: Vec3; hit: number };
+/** A ship on the range in place of a drone: her model, how much larger she is drawn than the one who
+ * fires, the way she looks in the plane, and the way she goes between two moments. */
+export type Prey = {
+  hull: string;
+  scale: number;
+  heading: number;
+  from: Vec3;
+  to: Vec3;
+  sets: number;
+  arrives: number;
+  /** When she is gone. Most of them live. */
+  gone?: number;
+};
 export type SalvoPlan = {
   shots: Shot[];
   lights: Light[];
@@ -60,6 +74,9 @@ export type SalvoPlan = {
   /** When each mount opens fire, in seconds. */
   starts: Record<string, number>;
   seconds: number;
+  prey?: Prey[];
+  /** When a great gun shakes the ship that fires it. */
+  jolts?: number[];
 };
 
 const REACH = 230,
@@ -101,16 +118,18 @@ const patternOf = (part: Component) =>
 /** Seconds that light gathers at the mouth of a gun that must charge. */
 const GATHERS = 1.4;
 
-const along = (p: Vec3, d: Vec3, n: number): Vec3 => [p[0] + d[0] * n, p[1] + d[1] * n, p[2] + d[2] * n];
-const middle = (a: Vec3, b: Vec3): Vec3 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+export const along = (p: Vec3, d: Vec3, n: number): Vec3 => [p[0] + d[0] * n, p[1] + d[1] * n, p[2] + d[2] * n];
+export const middle = (a: Vec3, b: Vec3): Vec3 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
 /** How a cell's missile turns after it has left its door: the way the bow points. */
-const downrange = (facing: Vec3): Vec3 => (Math.abs(facing[2]) > 0.7 || facing[0] > -0.5 ? [1, 0, 0] : [-1, 0, 0]);
+export const downrange = (facing: Vec3): Vec3 =>
+  Math.abs(facing[2]) > 0.7 || facing[0] > -0.5 ? [1, 0, 0] : [-1, 0, 0];
 
 export function salvoPlan(body: Body, loadout: Loadout): SalvoPlan {
   const scale = unitsPerMetre(body.length);
   const shots: Shot[] = [],
     lights: Light[] = [];
-  const starts: Record<string, number> = {};
+  const starts: Record<string, number> = {},
+    jolts: number[] = [];
   const lanes = new Map<string, Drone>();
   // Guns that aim at the same place share a drone. The last hit breaks it.
   const mark = (at: Vec3): Drone => {
@@ -169,6 +188,7 @@ export function salvoPlan(body: Body, loadout: Loadout): SalvoPlan {
             color: 0x7fc4ff,
           });
       start += GATHERS;
+      jolts.push(start);
     }
     guns.forEach(({ at, facing }, i) => {
       const way = up ? downrange(facing) : facing;
@@ -231,7 +251,15 @@ export function salvoPlan(body: Body, loadout: Loadout): SalvoPlan {
       lights.push({ at: [...point.at], start: 0.8 * n, rise: 0.4, fall: 2.2, size: 330, color: 0x8f7bff, wave: true });
   }
   const seconds = Math.max(0, ...shots.map((s) => s.start + s.flight), ...lights.map((l) => l.start + l.rise + l.fall));
-  return { shots, lights, drones: [...lanes.values()], starts, seconds };
+  return { shots, lights, drones: [...lanes.values()], starts, seconds, ...(jolts.length ? { jolts } : {}) };
+}
+
+/** How far a jolt pushes the camera, as a share of her length: one hard knock that rings out. */
+export function shake(jolts: readonly number[] | undefined, time: number): number {
+  return (jolts ?? []).reduce((sum, at) => {
+    const t = time - at;
+    return t < 0 || t > 1.2 ? sum : sum + 0.012 * Math.exp(-4.5 * t) * Math.sin(38 * t);
+  }, 0);
 }
 
 const tint = (color: number) => [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255];
@@ -334,9 +362,14 @@ function flashes(lights: readonly Light[], clock: { value: number }, pixel: { va
   return new Mesh(mesh, skin);
 }
 
-/** The picture of a salvo. The material is the hull's, and stays the caller's. */
-export function salvo(body: Body, loadout: Loadout, material: Material) {
-  const plan = salvoPlan(body, loadout);
+/** The picture of a salvo. The material is the hull's, and stays the caller's. So do the models of prey. */
+export function salvo(
+  body: Body,
+  loadout: Loadout,
+  material: Material,
+  plan = salvoPlan(body, loadout),
+  models: ReadonlyMap<string, BufferGeometry> = new Map(),
+) {
   const root = new Group();
   root.name = 'Salvo';
   root.visible = false;
@@ -352,9 +385,21 @@ export function salvo(body: Body, loadout: Loadout, material: Material) {
     targets = new InstancedMesh(shape, material, Math.max(1, plan.drones.length));
   targets.frustumCulled = false;
   root.add(targets);
+  const prey = (plan.prey ?? []).flatMap((ship) => {
+    const model = models.get(ship.hull);
+    if (!model) return [];
+    const mesh = new Mesh(model, material);
+    mesh.rotation.z = ship.heading;
+    mesh.scale.setScalar(ship.scale);
+    root.add(mesh);
+    return [{ ship, mesh }];
+  });
   // A bow gun fires ahead and a planet fires all round. The middle lies between her and what she shoots at.
   const field = new Box3(new Vector3(-200, 0, 0), new Vector3(200, 0, 0));
   for (const drone of plan.drones) field.expandByPoint(new Vector3(...drone.at));
+  for (const { from, to, scale } of plan.prey ?? [])
+    for (const [x, y, z] of [from, to])
+      for (const side of [-1, 1]) field.expandByPoint(new Vector3(x + 60 * scale * side, y + 200 * scale * side, z));
   const place = new Matrix4(),
     spin = new Quaternion(),
     size = new Vector3(),
@@ -366,6 +411,9 @@ export function salvo(body: Body, loadout: Loadout, material: Material) {
     starts: plan.starts,
     /** The place a camera looks at to see her and all her targets. */
     middle: field.getCenter(new Vector3()),
+    /** From one end of the range to the other. */
+    span: field.getSize(new Vector3()).length(),
+    jolts: plan.jolts,
     /** Show the salvo at a time. Hidden before its start and after its end. `pixelSize` is
      * the size of a pixel one unit away, so that a thin round never falls between two. */
     update(time: number, pixelSize: number) {
@@ -379,6 +427,12 @@ export function salvo(body: Body, loadout: Loadout, material: Material) {
         place.compose(at.set(...drone.at), spin.setFromAxisAngle(crown, time * 0.8 + i), size.setScalar(9 * there));
         targets.setMatrixAt(i, place);
       });
+      for (const { ship, mesh } of prey) {
+        const way = Math.min(1, Math.max(0, (time - ship.sets) / (ship.arrives - ship.sets)));
+        // She gathers way and loses it again, as anything so heavy does.
+        mesh.position.lerpVectors(at.set(...ship.from), size.set(...ship.to), way * way * (3 - 2 * way));
+        mesh.visible = time < (ship.gone ?? Infinity);
+      }
       targets.count = plan.drones.length;
       targets.instanceMatrix.needsUpdate = true;
       return true;

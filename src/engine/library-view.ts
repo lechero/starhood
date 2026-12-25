@@ -25,6 +25,7 @@ import type { InteriorFrame } from './aurora/interior/view';
 import { auroraMaterial, maxWounds } from './aurora/mesh';
 import { registryPaint } from './aurora/paint';
 import { makePetrel } from './aurora/petrel';
+import { alive } from './black-ship/alive';
 import { burning } from './black-ship/fire';
 import { places, type Company } from './black-ship/company';
 import type { Wound } from './black-ship/wounds';
@@ -256,8 +257,8 @@ export function libraryView(
   const paint = plain?.uniforms;
   if (paint && spec.seamless) paint.plates.value = 0;
   // A black guest in a dock needs the same shine.
-  if (paint && (hides || company.some(({ guests }) => guests.some((row) => libraryHull(row.hull)?.hides))))
-    paint.gloss.value = 0.36;
+  const dark = (row: Company['guests'][number]) => !!libraryHull(row.hull)?.hides;
+  if (paint && (hides || company.some(({ guests }) => guests.some(dark)))) paint.gloss.value = 0.36;
   const parts = mountParts(ship.frame, ship.standard, skin);
   let sunk = 0;
   root.add(parts.root);
@@ -286,10 +287,17 @@ export function libraryView(
     /** For a wreck without power. */
     lights: ReturnType<typeof lightsOf> | undefined,
     lit = true,
+    /** What moves about her, and how long her wreck has been tumbling. */
+    life: ReturnType<typeof alive> | undefined,
+    tumbling = 0,
     dead = false;
   void hull.load().then((built) => {
     if (dead) return;
-    body = new Mesh(built.geometry(), skin);
+    body = new Mesh((built.cage ?? built.geometry)(), skin);
+    if (plain && spec.alive) {
+      life = alive(spec, metres, built.inner?.(), plain, wake);
+      root.add(life.root);
+    }
     body.name = hull.name;
     root.add(body);
     root.visible = true;
@@ -451,10 +459,20 @@ export function libraryView(
     parts.root.visible = !bare;
     lamps.visible = !down && !bare && !(shape && look?.dark) && (!spec.sleeps || awake > 0.5);
     glow.opacity = 1 - quiet;
+    // Her skin hums. A wreck is silent, and so is a host whose guests have none.
+    const hums = hides && detail === 'Hull' && !hurt && !shape && (together?.group.guests ?? []).every(dark);
     if (paint) {
       paint.quiet.value = quiet;
+      paint.veil.value = hums ? 1 : 0;
+      if (hums && !reduced) paint.hum.value += dt;
       paint.wounded.value = hurt;
     }
+    const lives = !!life && detail === 'Hull' && !reduced,
+      tumbles = !!damage?.tumbles && hurt && detail === 'Hull' && !shot && !reduced;
+    if (lives) life!.update(dt);
+    if (life) life.root.visible = !shape;
+    tumbling = tumbles ? tumbling + dt : 0;
+    root.rotation.set(0.07 * tumbling, 0.045 * tumbling, 0);
     if (lights && lit === hurt) lights((lit = !hurt));
     if (plain && look?.burns && !fire) {
       fire = burning(plain, dot);
@@ -485,6 +503,9 @@ export function libraryView(
     return (
       moving ||
       turning ||
+      lives ||
+      tumbles ||
+      (hums && !reduced) ||
       (look?.burns && !reduced) ||
       Math.abs(distance - range) > 0.02 ||
       pivot.distanceToSquared(target) > 0.0001
@@ -499,6 +520,7 @@ export function libraryView(
       guns?.dispose();
       parts.dispose();
       fire?.dispose();
+      life?.dispose();
       for (const made of friends.values()) made.dispose();
       for (const mesh of shapes.values()) mesh?.geometry.dispose();
       other?.dispose();

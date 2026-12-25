@@ -84,22 +84,11 @@ function docks(y: Yard) {
   }
 }
 
-/** The hall and the shuttles in it: twenty on each side of a lane that stays free. */
+/** The hall. The shuttles in it are a part on its floor. */
 function landing(y: Yard, bay: Hall) {
-  const { p } = bay,
-    floor = spot(on(p, -HALL.h / 2, 0, 0), [1, 0, 0], p.u);
+  const { p } = bay;
   hall(y, bay, station, { rim: 11 });
   stripes(y, 300, 7, (a, b) => on(shift(p, -HALL.h / 2 - 10, -150, 6.4), b, a, 0));
-  for (const side of sides) {
-    slab(y, floor, [-HALL.deep + 8, -8], [side * 74 - 1.6, side * 74 + 1.6], [0, 0.8], civil.yellow, { glow: 0.5 });
-    for (let i = 0; i < 20; i++) {
-      const at = shift(floor, -40 - 34 * Math.floor(i / 2), side * (94 + 34 * (i % 2))),
-        tint = [0xd9dcd8, 0x5b7fa6, 0xb9bebc][(i * 5 + (side > 0 ? 1 : 0)) % 3];
-      slab(y, at, [-12, 9], [-5, 5], [-0.5, 7], tint, { cut: 2.4 });
-      slab(y, at, [-11, -2], [-11, 11], [2, 3.6], 0x8d9499);
-      slab(y, at, [5, 9.8], [-3.4, 3.4], [3.6, 6], civil.glass, { glow: 0.3 });
-    }
-  }
 }
 
 export function geometry() {

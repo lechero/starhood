@@ -831,6 +831,7 @@ export function settleFit(s: Industry, shipOf: (id: string) => Ship | undefined)
   };
 }
 /** Swap the locker for another, after a purchase or a change of names. */
+export const logged = (s: Industry, text: string): Industry => ({ ...s, log: note(s, s.at, text) });
 export const withLocker = (s: Industry, locker: Locker): Industry => (locker === s.locker ? s : { ...s, locker });
 
 /** Move her own rigs' ore from the cargo hold into the bunkers. */

@@ -85,7 +85,7 @@ function factsOf(part: Component): Fact[] {
         : part.from === 'wreck'
           ? 'Only out of a wreck'
           : part.from === 'drawing'
-            ? 'No yard sells it. Find the drawing, then have it made'
+            ? 'No yard sells it. The drawing turns up in the hold of a raider, with the pay for an order of material, or as a present from a world you fly for'
             : forSale(part.id)
               ? 'Any shipyard, for ' + priceOf(part.id).toLocaleString('en-US') + ' cr, or your own fabricators'
               : 'No yard sells it',

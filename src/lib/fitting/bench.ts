@@ -130,6 +130,8 @@ export type Line = {
   better?: boolean;
   /** Share of the limit that is used, where there is one. */
   used?: number;
+  /** Fields one behind the other. Each has a bar of its own. */
+  layers?: number;
 };
 const round = (n: number) => (Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10) / 10);
 const text = (n: number) => round(n).toLocaleString('en-US');
@@ -191,13 +193,16 @@ export function compare(ship: Ship, before: Loadout, after: Loadout): Line[] {
     ),
     line('guns', 'Firepower', [a.guns, b.guns], (n) => text(n) + ' a minute', ['stronger', 'weaker']),
     line('missiles', 'Missiles', [a.battle.missiles, b.battle.missiles], text, ['more', 'fewer']),
-    line(
-      'shield',
-      'Shield',
-      [a.battle.shield.strength, b.battle.shield.strength],
-      (n, x) => text(n) + (x.battle.shield.layers ? ` in ${x.battle.shield.layers} layers` : ''),
-      ['stronger', 'weaker'],
-    ),
+    {
+      ...line(
+        'shield',
+        'Shield',
+        [a.battle.shield.strength, b.battle.shield.strength],
+        (n, x) => text(n) + (x.battle.shield.layers ? ` in ${x.battle.shield.layers} layers` : ''),
+        ['stronger', 'weaker'],
+      ),
+      ...(b.battle.shield.layers ? { layers: b.battle.shield.layers } : {}),
+    },
     line('armor', 'Armor', [a.battle.cut * 100, b.battle.cut * 100], (n) => text(n) + '% stopped', [
       'points stronger',
       'points weaker',

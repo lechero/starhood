@@ -103,6 +103,9 @@ const held = new Set(['disruptor', 'disruptor-buoy']);
 /** What yards deal in, finished or as drawings. */
 export const forSale = (id: string) => id in partRecipes && !held.has(id) && !partById(id)!.from;
 
+/** Drawings that no yard sells and that can still be found. */
+export const rareDrawings = () => Object.keys(partRecipes).filter((id) => partById(id)!.from === 'drawing');
+
 /** Credits a yard asks for a finished part. */
 export function priceOf(id: string): number {
   const part = partById(id)!;

@@ -54,6 +54,7 @@ import {
   type Request,
 } from '../lib/flight/ship-dispatch';
 import { buildPart, buyShare, loadStock, sellShare, type Books } from '../lib/flight/ship-estate';
+import { settleFinds } from '../lib/flight/ship-finds';
 import { alignHauls, dropHaul, sendHaul, settleHauls, worldOf, type HaulOrder } from '../lib/flight/ship-hauls';
 import { beginSweep, dropHunt, leaveHunts, loseFix, signHunt, subdue } from '../lib/flight/ship-hunts';
 import type { StationPart } from '../lib/flight/ship-holdings';
@@ -420,6 +421,7 @@ export class ShipSession {
     const settled = settleHauls(before, now);
     const exchange = rollMarkets(settled.exchange, now);
     this.fleet = exchange === settled.exchange ? settled : { ...settled, exchange };
+    this.industry = settleFinds(before, settled, this.industry);
     return this.fleet !== before;
   }
 
@@ -583,6 +585,7 @@ export class ShipSession {
     this.settleHunts();
     const next = change(this.fleet, this.ship.clock.elapsed);
     if (next === this.fleet) return false;
+    this.industry = settleFinds(this.fleet, next, this.industry);
     this.fleet = next;
     quietRaiders(next.hunts.quiet);
     return true;

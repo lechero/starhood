@@ -74,7 +74,10 @@ import { spec as ykantiFrigate } from './ykanti-frigate.data';
 
 // The hulls of The Black Ship that are built. The data of a ship is small and
 // loads with the page. Her shape loads when somebody looks at her.
-type Built = { spec: HullSpec; load: () => Promise<{ geometry(): BufferGeometry }> };
+type Built = {
+  spec: HullSpec;
+  load: () => Promise<{ geometry(): BufferGeometry; cage?(): BufferGeometry; inner?(): BufferGeometry }>;
+};
 const asBuilt: Partial<Record<BlackShipHull, Built>> = {
   'tbs-aquilon': { spec: aquilon, load: () => import('./aquilon') },
   'tbs-asteroid-station': { spec: asteroidStation, load: () => import('./asteroid-station') },

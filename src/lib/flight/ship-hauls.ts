@@ -63,6 +63,8 @@ export const materialBids: Record<Material, number> = { ice: 2, basalt: 3, hydra
 export type HaulOffer = { id: string; terms: HaulTerms };
 export const worldOf = (id: string) => id.split('/')[0];
 const lineOf = (id: string) => Number(id.split('/')[1]);
+/** A line that wants material out of Aurora's bunkers. */
+export const isOrder = (id: string) => lineOf(id) >= haulLines - orderLines;
 const period = (line: number, turn: number) => Math.floor((turn + line) / standing);
 /** What stands on one line of a world's board. The same flight and shift
  * always post the same job, so looking again never rolls a better one. */

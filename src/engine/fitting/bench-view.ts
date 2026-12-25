@@ -9,7 +9,9 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { battleOf } from '../../lib/fitting/battle';
 import type { Loadout } from '../../lib/fitting/hardpoints';
+import type { DrillId } from '../../lib/fitting/drills';
 import type { Ship } from '../../lib/fitting/locker';
 import { auroraMaterial } from '../aurora/mesh';
 import { modelNear, OrbitInput } from '../camera';
@@ -18,15 +20,25 @@ import { shipOrbit } from '../ship-transit';
 import { createSky } from '../sky';
 import { makeGlowTexture } from '../textures';
 import { drawn, mountParts, unitsPerMetre } from './mount';
-import { salvo } from './salvo';
+import { drill } from './drills';
+import { salvo, shake } from './salvo';
 
 // The ship on the fitting screen: her hull, the parts of the loadout on it, and
 // a mark on every mount that can be chosen. The page draws the lists.
 const NEAR_PIXELS = 24;
+/** How far the camera goes back, in lengths of the ship. A drill with cruisers on it needs more. */
+const FARTHEST = 2.2;
 const FREE = 0,
   FILLED = 1,
   CHOSEN = 2,
   WORN = 3;
+
+/** How much of her the stealth skin covers, and if a yard laid it over paint of another color. */
+export function veilOf(ship: Pick<Ship, 'frame' | 'standard'>, loadout: Loadout) {
+  const covers = (worn: Loadout) => battleOf(ship, worn).heat?.cloak ?? 0,
+    veil = covers(loadout);
+  return { veil, dyed: covers(ship.standard) ? 0 : veil };
+}
 
 async function meshOf(hull: string): Promise<BufferGeometry | undefined> {
   const guest = libraryHull(hull);
@@ -84,19 +96,26 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
   const input = new OrbitInput(canvas, wake);
   input.minPolar = 0;
   input.minDistance = 0.02;
-  input.maxDistance = 2.2;
+  input.maxDistance = FARTHEST;
   const scene = new Scene(),
     camera = new PerspectiveCamera(36, 1, 0.1, 20_000);
   const dot = makeGlowTexture(0.06),
     sky = createSky(dot, Math.min(window.devicePixelRatio, 2));
   sky.setOpacity(0.7);
   scene.add(sky.group);
-  const skin = auroraMaterial();
+  const skin = auroraMaterial(),
+    /** For what she shoots, and what she shoots at: a skin on her is not on them. */
+    loose = auroraMaterial();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const markSkin = marks();
   let hull: Mesh | undefined, parts: ReturnType<typeof mountParts> | undefined, markers: Points | undefined;
   let guns: ReturnType<typeof salvo> | undefined,
-    fired = -1;
+    fired = -1,
+    /** What the player hears when a drill is over, and the order it came from. */
+    after: (() => void) | undefined,
+    order = 0;
+  /** Models of what she shoots at, kept until the bench closes. */
+  const models = new Map<string, BufferGeometry>();
   let ship: Ship | undefined,
     worn: Loadout = { fit: {} },
     points: { id: string; at: Vector3 }[] = [];
@@ -113,6 +132,9 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
     guns?.dispose();
     guns = undefined;
     fired = -1;
+    after = undefined;
+    order++;
+    input.maxDistance = FARTHEST;
   };
   const strip = () => {
     cease();
@@ -139,6 +161,9 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
     strip();
     worn = loadout;
     parts = mountParts(ship.frame, loadout, skin);
+    const { veil, dyed } = veilOf(ship, loadout);
+    skin.uniforms.veil.value = veil;
+    skin.uniforms.dyed.value = dyed;
     scene.add(parts.root);
     const free = ship.frame.hardpoints.filter((p) => drawn(p) || chosen.includes(p.id));
     points = free.map((p) => ({ id: p.id, at: new Vector3(...p.at) }));
@@ -267,17 +292,40 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
       input.zoomTo(1);
       wake();
     },
-    /** One salvo of everything on her. False when she has nothing to fire. */
-    fire() {
+    /** One salvo of everything on her, or a drill. False when she has nothing to fire. A drill tells how it ended. */
+    async fire(id: DrillId = 'all', tell?: (text: string) => void) {
       if (!ship) return false;
       cease();
-      guns = salvo(ship.frame, worn, skin);
+      const mine = order,
+        { frame } = ship;
+      const run = id === 'all' ? undefined : drill(id, frame, worn);
+      for (const { hull } of run?.plan.prey ?? []) {
+        if (models.has(hull)) continue;
+        const model = await meshOf(hull);
+        if (model) models.set(hull, model);
+      }
+      // Something else was ordered while her target was on its way.
+      if (dead || mine !== order) return true;
+      guns = salvo(frame, worn, loose, run?.plan, models);
       if (!guns.seconds) {
         cease();
         return false;
       }
       scene.add(guns.root);
       fired = 0;
+      if (run) {
+        after = () => tell?.(run.said);
+        turning = false;
+        // From behind her shoulder, with her targets ahead.
+        const deep = guns.span / size;
+        input.maxDistance = Math.max(FARTHEST, 1.2 * deep);
+        target.copy(guns.middle);
+        toward(new Vector3(-0.62, -0.66, 0.42));
+        if (reduced.matches) input.setDistance(0.92 * deep);
+        else input.zoomTo(0.92 * deep);
+        wake();
+        return true;
+      }
       // Seen whole, she needs room for the range ahead of her. Up close the player
       // is looking at one gun, and the camera stays there.
       if (input.distance > 0.6) {
@@ -308,13 +356,26 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
       camera.updateProjectionMatrix();
       shipOrbit(input.azimuth, input.polar, camera.quaternion);
       camera.position.set(0, 0, distance).applyQuaternion(camera.quaternion).add(pivot);
+      if (guns && !reduced.matches) camera.position.z += size * shake(guns.jolts, fired);
       camera.updateMatrixWorld();
       sky.group.position.copy(camera.position);
+      // The stars stay behind a drill that is much larger than she is.
+      sky.group.scale.setScalar(Math.max(1, distance / (2 * size)));
       time += dt;
+      // Her skin hums while the picture runs. In a still picture it is only black.
+      const hums = skin.uniforms.veil.value > 0 && !reduced.matches;
+      if (hums) skin.uniforms.hum.value += dt;
       if (guns) {
         if (!reduced.matches) parts?.turn(fired, guns.starts);
         if (guns.update(fired, (1.4 * Math.tan((camera.fov * Math.PI) / 360)) / h)) fired += dt;
-        else cease();
+        else {
+          const done = after;
+          cease();
+          if (done) {
+            this.home();
+            done();
+          }
+        }
       }
       if (markers) markers.visible = !guns;
       markSkin.uniforms.ratio.value = ratio;
@@ -323,7 +384,7 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
       renderer.render(scene, camera);
       // Free mounts breathe, so the picture runs while there is one.
       const breathing = !reduced.matches && !!markers;
-      return moving || turning || gap > 0.01 || breathing || !!guns;
+      return moving || turning || gap > 0.01 || breathing || hums || !!guns;
     },
     /** Draw calls of the last picture, for the check on a ship with hundreds of mounts. */
     calls: () => renderer.info.render.calls,
@@ -332,10 +393,12 @@ export function benchView(canvas: HTMLCanvasElement, pick: (mount: string) => vo
       abort.abort();
       resize.disconnect();
       clearShip();
+      for (const model of models.values()) model.dispose();
       input.dispose();
       sky.dispose();
       dot.dispose();
       skin.dispose();
+      loose.dispose();
       markSkin.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

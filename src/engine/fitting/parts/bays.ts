@@ -188,6 +188,33 @@ export function shuttleBay(pen: Pen, l: number, room: Room) {
     );
 }
 
+/** Shuttles by tens on both sides of the lane they come in by. The hall about it belongs to the station. */
+export function shuttleHall(pen: Pen, l: number, [long, wide]: Room, count: number) {
+  const z = 0.004 * l,
+    rows = count / 4;
+  block(pen, [-l / 2, l / 2], [-wide / 2, wide / 2], [-z, z], shell, { cap: dark, cut: 0 });
+  for (const side of [-1, 1]) {
+    pen.b.box(0, side * 0.26 * wide, z, long, 1.6, 0.4, warning, 0.5);
+    for (const [column, v] of [0.32, 0.435].entries()) {
+      if (!pen.near) {
+        // From afar a row is one low strip.
+        const y = side * v * wide;
+        block(pen, [-0.47 * long, 0.47 * long], [y - 5, y + 5], [z, z + 5], column ? plate : shell, { cut: 0 });
+        continue;
+      }
+      for (const [i, x] of spread(rows, -0.45 * long, 0.45 * long).entries()) {
+        const y = side * v * wide,
+          tint = [shell, steel, plate][(5 * i + column + +(side > 0)) % 3];
+        block(pen, [x - 12, x + 9], [y - 5, y + 5], [z + 0.6, z + 7], tint, { cut: 1.6 });
+        pen.b.box(x - 6.5, y, z + 2.8, 9, 22, 1.4, dark);
+        pen.b.box(x + 9.2, y, z + 5, 0.8, 6.6, 2.2, lamp, 0.35);
+        // The lines each one parks between.
+        for (const edge of [-15, 15]) pen.b.box(x + edge, y, z, 0.5, 26, 0.3, lamp, 0.5);
+      }
+    }
+  }
+}
+
 export function troopBay(pen: Pen, l: number, room: Room) {
   const top = 0.12 * l,
     [x, y] = hall(pen, l, room, top),

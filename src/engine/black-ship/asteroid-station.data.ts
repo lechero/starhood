@@ -29,13 +29,14 @@ export const spec: HullSpec = {
   mounts: [
     // They hold Noir Navio by the keel. The hull has more claws along the cut.
     { id: 'berth', name: 'Ship clamps', size: 'XL', mount: 'external', at: [7.5, 45, -43.67], part: 'berth-xl' },
-    // The catalog has no ship clamps of size L, so both stand empty.
     {
       id: 'berth-small',
       name: 'Small berth',
       size: 'L',
       mount: 'external',
       at: [-157.33, 41.67, 15.5],
+      facing: [0, 1, 0],
+      part: 'berth-l',
       group: 'Small berths',
       count: 2,
       step: [0, 0, -46.667],

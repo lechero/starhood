@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { frameFor } from '../../engine/fitting/fleet-frames';
+import { blackShipShip } from '../../engine/black-ship/hulls';
 import { newSpeciesShip } from '../../engine/new-species/hulls';
 import { addedStrength, battleOf, firepower } from './battle';
 import { clearIssue, compare, figuresOf, groupsOf, offers, onMounts, putOn } from './bench';
@@ -109,6 +110,15 @@ describe('what the fitting screen shows', () => {
       expect(figuresOf(partById(id)!)[0], id).toMatch(/[a-z]/);
     expect(figuresOf(partById('shield-twin-l')!)[0]).toBe('shield 300 in 2 layers');
     expect(figuresOf(partById('plating')!)).toEqual(['stops 20% of a hit']);
+  });
+
+  it('counts the layers of a double field, one bar for each', () => {
+    const shield = (id: 'tbs-noir-navio' | 'tbs-aquilon') => {
+      const ship = blackShipShip(id)!;
+      return compare(ship, ship.standard, ship.standard).find((l) => l.id === 'shield');
+    };
+    expect(shield('tbs-noir-navio')).toMatchObject({ after: '300 in 2 layers', layers: 2 });
+    expect(shield('tbs-aquilon')?.layers).toBeUndefined();
   });
 
   it('does not clear a mount the ship depends on', () => {

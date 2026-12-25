@@ -13,16 +13,18 @@ import {
   mend,
   mindAt,
   screen,
+  shareOut,
   strainOf,
   strike,
   through,
   unready,
+  wakes,
   whole,
   type Hit,
 } from './clash';
 import { partById, rounds } from './components';
 import { frameOf, type MountRow } from './hardpoints';
-import { cold, coldFor, heatWord, HULL_ROOM, locksAt, seenAt, shotHeat, warm } from './heat';
+import { cold, coldFor, heatWord, HULL_ROOM, locksAt, seenAt, sentAt, shotHeat, warm } from './heat';
 
 // A plain ship with room for one of everything, so that a rule is tested
 // before the hull that made us write it.
@@ -170,6 +172,29 @@ describe('the pulse beam', () => {
     expect(beamMeets(3000, 30_000, undefined, true)).toBeLessThan(0.5);
     expect(beamMeets(3000, partReach.pulseBeam + 1)).toBe(0);
     expect([courseMeets(3000, 20_000), courseMeets(15, 20_000) < 0.05]).toEqual([1, true]);
+  });
+});
+
+describe('four ways to fire a Hawk', () => {
+  it('sends it on a set course at a ship that is seen and gives no lock', () => {
+    const { heat } = fight(3100, { skin: 'skin-xl' });
+    const ways = (km: number) => sentAt(heat!, cold, km);
+    expect([1500, 3000, 5000].map(ways)).toEqual(['lock', 'course', undefined]);
+    // Her field lights up under fire, and every seeker has her again.
+    expect(sentAt(heat!, cold, 5000, { loud: true })).toBe('lock');
+  });
+
+  it('shares a volley out, and nobody gets two before all have one', () => {
+    expect(shareOut(40, 12)).toEqual([4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3]);
+    expect(shareOut(5, 8)).toEqual([1, 1, 1, 1, 1, 0, 0, 0]);
+  });
+
+  it('gives the turrets one shot at a Hawk that wakes beside her', () => {
+    expect([wakes(500), wakes(501)]).toEqual([true, false]);
+    const guarded = ship(700, { one: 'pd-kinetic', two: 'pdl', three: 'counter-tubes' });
+    const stops = (beside: boolean) => screen(guarded.frame, guarded.standard, [0, 0, 1], beside);
+    expect(stops(true)).toBeLessThan(stops(false) / 2);
+    expect(stops(true)).toBeGreaterThan(0);
   });
 });
 

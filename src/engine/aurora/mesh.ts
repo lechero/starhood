@@ -432,10 +432,17 @@ export function auroraMaterial(registry?: Texture, cutaway = false, scarred = fa
       ...severUniforms(),
       // From 0 to 1, how far a ship that hides has gone dark.
       quiet: { value: 0 },
+      // How much of her wears a stealth skin, from 0 to 1, and the clock of its hum in seconds.
+      veil: { value: 0 },
+      hum: { value: 0 },
+      // 1 for a hull that a yard gave such a skin. A ship born black keeps her own paint.
+      dyed: { value: 0 },
       // Dark paint takes no shine. A black hull that hides gets some, or nobody sees her.
       gloss: { value: 0 },
       // 0 for a hull that was grown and has no plates.
       plates: { value: 1 },
+      // Seconds, for a ship with a few bad lamps. At 0 every lamp burns.
+      flicker: { value: 0 },
       ceiling: { value: 50 },
       openPanels: { value: false },
       flightSection: { value: false },
@@ -443,6 +450,7 @@ export function auroraMaterial(registry?: Texture, cutaway = false, scarred = fa
     vertexShader: `
       ${plantLights}
       attribute float glow;
+      uniform float flicker;
       varying vec3 local,paint,N,eye;
       varying float emissive;
       #include <morphtarget_pars_vertex>
@@ -461,6 +469,11 @@ export function auroraMaterial(registry?: Texture, cutaway = false, scarred = fa
         vec4 p=modelViewMatrix*place;
         local=place.xyz; eye=-p.xyz;
         paint=color; emissive=glow;
+        // One orange lamp in five, all of its points together, goes out now and then.
+        if(flicker>0.&&glow>.7&&color.r>2.5*color.b){
+          float lamp=fract(sin(dot(floor(position/9.),vec3(12.99,78.23,37.72)))*43758.55);
+          if(lamp<.2)emissive*=mix(1.,.12,step(.62,fract(sin(floor(flicker*(5.+20.*lamp))*(3.1+lamp))*917.3)));
+        }
         #ifdef USE_INSTANCING_COLOR
         // Parts wear the coat of their ship. What glows keeps its own color.
         paint*=mix(instanceColor,vec3(1.),step(.02,glow));
@@ -475,7 +488,7 @@ export function auroraMaterial(registry?: Texture, cutaway = false, scarred = fa
       varying vec3 local,paint,N,eye;
       varying float emissive;
       uniform sampler2D registry;
-      uniform float quiet;
+      uniform float quiet,veil,hum,dyed;
       uniform float gloss;
       uniform float plates;
       #ifdef SHOW_REGISTRY
@@ -577,13 +590,29 @@ export function auroraMaterial(registry?: Texture, cutaway = false, scarred = fa
         base=mix(paint,number.rgb,number.a*on);
         #endif
         float metal=smoothstep(.03,.32,paint.r+paint.g);
+        // The skin is near black, whatever the plates below it wear. Lamps shine through.
+        if(dyed>0.&&emissive<.02){
+          base*=mix(1.,min(1.,.045/max(.001,dot(base,vec3(.3,.59,.11)))),dyed);
+          metal*=1.-.65*dyed;
+        }
         vec3 rgb=base*light*panel;
         rgb+=(stone?.05:mix(.035,1.,max(metal,gloss)))*(vec3(1.,.88,.7)*(.30*pow(spec,12.)+.65*pow(spec,84.))
           +vec3(.07,.38,.82)*pow(blue,10.)+vec3(.24,.47,.77)*edge);
         // Grazing reflection on blue glass.
         float glass=step(.24,paint.b)*step(paint.r*2.7,paint.b)*step(emissive,.6);
         rgb+=glass*(vec3(.11,.47,.74)*edge+vec3(.04,.18,.32)*pow(sky,5.));
-        rgb=rgb*(1.-.72*quiet)+paint*max(0.,emissive)*(1.-quiet);
+        rgb=rgb*(1.-(.72+.16*veil)*quiet)+paint*max(0.,emissive)*(1.-quiet);
+        if(veil>0.){
+          // Lit, a thin violet line walks her from bow to stern and rests before it comes again.
+          // At second 0 it stands ahead of the bow, so a still picture has none.
+          float gone=290.-mod(hum*38.,640.)-local.x;
+          float thin=max(.55,1.5*fwidth(local.x));
+          float walk=exp(-gone*gone/(thin*thin))+.16*exp(gone/16.)*step(gone,0.);
+          rgb+=veil*(1.-quiet)*vec3(.46,.33,1.)*walk*(.55+.45*id);
+          // Hidden, she is a hole in the stars with a rim that shimmers.
+          float ripple=.5+.5*sin(local.x*.055+local.z*.09-hum*1.1)*sin(local.x*.021+hum*.47);
+          rgb+=veil*quiet*vec3(.4,.4,1.)*pow(edge,1.6)*(.12+1.1*ripple*ripple);
+        }
         #ifdef SHOW_REGISTRY
         // Burn a ragged contact patch into the existing plating. Hot
         // fracture lines follow the actual panel seams as they cool.

@@ -106,8 +106,9 @@ const PD_AIM = 0.85,
   TURNS = 0.35,
   FLARES = 0.15;
 
-/** Rounds a ship can stop out of one volley from this side, all her passes counted. */
-export function screen(frame: Frame, loadout: Loadout, from: Vec3): number {
+/** Rounds a ship can stop out of one volley from this side, all her passes counted.
+ * What wakes beside her is on her before a battery can fire twice. */
+export function screen(frame: Frame, loadout: Loadout, from: Vec3, beside = false): number {
   const far = Math.hypot(...from) || 1;
   return frame.hardpoints.reduce((sum, point) => {
     const effect = partById(loadout.fit[point.id] ?? '')?.effect;
@@ -119,7 +120,7 @@ export function screen(frame: Frame, loadout: Loadout, from: Vec3): number {
     const bears =
       effect.reach === 'counterMissile' ||
       (dot(up) > -0.1 && Math.acos(Math.min(1, Math.max(-1, dot(facing)))) <= (arc * Math.PI) / 180);
-    return bears ? sum + effect.stops * passes(partReach[effect.reach]) : sum;
+    return bears ? sum + effect.stops * (beside ? 1 : passes(partReach[effect.reach])) : sum;
   }, 0);
 }
 export type Volley = { rounds: number; stops: number; metres: number; flares?: boolean; defense?: number };
@@ -141,6 +142,13 @@ export function through(roll: () => number, { rounds, stops, metres, flares, def
   }
   return hits;
 }
+
+/** One target each: how many rounds of a volley go to each of them, and none gets two before all have one. */
+export const shareOut = (rounds: number, targets: number) =>
+  Array.from({ length: targets }, (_, i) => Math.floor(rounds / targets) + +(i < rounds % targets));
+/** Whether a round that floats asleep wakes for a ship this far off. It hears no farther than a mine does,
+ * and until then it is as cold as one: `minesWaiting` counts it too. */
+export const wakes = (km: number) => km <= partReach.mine;
 
 // ── The one who leads her ───────────────────────────────────────────────
 

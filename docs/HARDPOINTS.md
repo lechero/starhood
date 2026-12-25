@@ -111,6 +111,37 @@ What a part does outside a gun duel is in three small places. `aboard.ts` has th
 - A duel knows a linked friend only when it is told of one. The battles in `docs/black-ship/battles.md` are one ship against one, so links do not count there.
 - As built, Noir Navio carries 98 parts. By the rules of this page they are worth 733,450 credits, or 56 tonnes of material and 2,812 hours in a fabricator. Six kinds of them no yard sells.
 
+### Drills on the range
+
+The fitting screen has a list beside the ship, *On the range*. What it offers follows from her parts: `drills.ts` in `src/lib/fitting` says which, and `drills.ts` in `src/engine/fitting` plans the shots from the same rules a duel uses. The words above the picture say the true distances and counts. The picture is squeezed so that the eye can hold it.
+
+| Drill | Needs | What it shows |
+| --- | --- | --- |
+| Pulse beam, at two cruisers | A gun that charges | The near one saw it charge and rises. The far one had no warning. |
+| Hawks, one target each | A Hawk launcher | `shareOut` spreads the volley over twelve fighters. |
+| Hawks, on a set course | A Hawk launcher | A ship seen and not locked: the Hawks fly a drawn line and `courseMeets` says how many meet her. |
+| Hawks that sleep and wake | A Hawk launcher | They wait cold until a ship is within `partReach.mine`. Each battery fires only once: `screen(…, beside)`. |
+
+### Two more ways to fight a duel
+
+- **On a set course.** `sentAt` in `heat.ts` says whether a ship can lock on, only see, or do neither. A salvo without a lock flies on a set course. Decoys do not pull it away, and it does not follow.
+- **Strike and leave.** `strikes: true` on a fighter with a skin: she fires until her heat gives her away, goes out of reach, cools down and comes back. It turns some lost fights of the Beak and the Corvus round, and against most others it is no better than staying. No battle of the book uses it.
+- **The look of a stealth skin.** `veilOf` in `bench-view.ts` says how much of a hull it covers. She turns near black, and a violet line walks her from bow to stern. Hidden, only her rim shimmers. A ship that was born black keeps her own paint, and with reduced motion the line does not come.
+
+### Drawings that no yard sells
+
+`src/lib/flight/ship-finds.ts` has three places where one can turn up. **They are a proposal: the figures and the places are for Miguel to agree on.**
+
+| Place | How often |
+| --- | --- |
+| The hold of a raider | With every second bounty |
+| The pay for an order of material | With every sixth order |
+| A present from a world she flies for | After every twenty jobs for that world |
+
+- They go by counts that the save has kept all along, so a reload finds the same drawing and old saves need no change.
+- A captain who knows all of them finds no more. While The Black Ship is closed to visitors nothing is found at all.
+- Shell of the Drazzan still has no place in the game where it can be found.
+
 ## Balance
 
 Fits of equal cost on the same hull, fought against each other with `src/lib/fitting/duel.ts`. Run on 2026-12-25 with `node --import tsx scripts/balance.ts`. It draws 384 fits for each hull, lets the weaker half drop out until 24 are left, and has each pair of those fight 200 times. The best eight are shown.

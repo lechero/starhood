@@ -23,6 +23,7 @@ export const spec: HullSpec = {
     [128, 66, -102],
     [114, -31, -86],
   ],
+  alive: { flickers: true },
   views: [
     { label: 'Ramp', pose: [150, 0, -20, 0.5, 1.1, 190] },
     { label: 'Boilers', pose: [40, 40, -10, 1.0, 0.95, 230] },

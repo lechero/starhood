@@ -392,7 +392,9 @@ label.en-play { padding-left: 14px; }
 }
 @media (max-width: 480px) {
   .en-article .en-fleet li a { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .en-try > header p { display: none; }
+  /* What a shot did is told here, so a phone has it on a line of its own. */
+  .en-try > header { flex-wrap: wrap; gap: 4px 16px; }
+  .en-try > header p { order: 1; width: 100%; font-size: 13px; line-height: 1.4; }
   .en-try > header h2 { margin-right: auto; }
 }
 @media (max-height: 520px) and (min-width: 831px) {

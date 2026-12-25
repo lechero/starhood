@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, flush, onSettled } from 'solid-js';
+import { For, Repeat, Show, createEffect, createMemo, createSignal, flush, onSettled } from 'solid-js';
 import { Glyph } from '~/components/ui/icons';
 import type { BenchView } from '~/engine/fitting/bench-view';
 import {
@@ -13,6 +13,7 @@ import {
   type MountGroup,
   type Offer,
 } from '~/lib/fitting/bench';
+import { drillsFor, type DrillId } from '~/lib/fitting/drills';
 import { families, familyNames, upgradeIssue, upgrades, type Family } from '~/lib/fitting/components';
 import type { Loadout, Mount } from '~/lib/fitting/hardpoints';
 import { changesTo, differing, loadoutOf, type Changes, type Kept, type Ship } from '~/lib/fitting/locker';
@@ -99,6 +100,10 @@ export function FittingBench(props: { desk: BenchDesk }) {
   const [ready, setReady] = createSignal<'loading' | 'ready' | 'no model' | 'failed'>('loading');
   const [open, setOpen] = createSignal(false);
   const [name, setName] = createSignal('');
+  const drills = createMemo(() => drillsFor(draft()));
+  const [asked, setDrill] = createSignal<DrillId>('all');
+  // The part that a drill is about may be off her by now.
+  const drill = (): DrillId => (drills().some((d) => d.id === asked()) ? asked() : 'all');
 
   const group = createMemo((): MountGroup => groups().find((g) => g.id === groupId()) ?? groups()[0]);
   const ids = createMemo(() => (single() ? [single()!] : group().ids));
@@ -187,6 +192,11 @@ export function FittingBench(props: { desk: BenchDesk }) {
     change(next.length ? { fit: draft().fit, upgrades: next } : { fit: draft().fit });
   };
 
+  async function fire() {
+    const id = drill();
+    say('Range clear. Firing.');
+    if (!(await view?.fire(id, say))) say('Nothing on her mounts fires.');
+  }
   function wake() {
     if (!frame && view && !dead) frame = requestAnimationFrame(draw);
   }
@@ -335,12 +345,20 @@ export function FittingBench(props: { desk: BenchDesk }) {
           </span>
           <strong>{ship().frame.name}</strong>
         </div>
+        <Show when={drills().length > 1}>
+          <label class="fb-drill">
+            <span>On the range</span>
+            <select value={drill()} onChange={(e) => setDrill(e.currentTarget.value as DrillId)}>
+              <For each={drills()}>{(d) => <option value={d.id}>{d.name}</option>}</For>
+            </select>
+          </label>
+        </Show>
         <div class="fb-camera">
           <button
             class="fb-fire"
             disabled={ready() !== 'ready'}
-            title="Fire everything on her once, on the range"
-            onClick={() => say(view?.fire() ? 'Range clear. Firing.' : 'Nothing on her mounts fires.')}
+            title="Fire once, on the range"
+            onClick={() => void fire()}
           >
             Fire
           </button>
@@ -518,6 +536,11 @@ export function FittingBench(props: { desk: BenchDesk }) {
                 </dd>
                 <Show when={line().used !== undefined}>
                   <i class="fb-bar" style={{ '--used': Math.min(1, line().used!) }} />
+                </Show>
+                <Show when={line().layers}>
+                  <span class="fb-layers">
+                    <Repeat count={line().layers!}>{() => <i class="fb-bar" style={{ '--used': 1 }} />}</Repeat>
+                  </span>
                 </Show>
               </div>
             )}

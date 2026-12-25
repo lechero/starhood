@@ -8,6 +8,38 @@ export const spec: HullSpec = {
   plume: 0x58b7ff,
   lips: -200,
   drives: [],
+  // Shuttles from the ground, into the bay through her field and out again, and one that goes round her ring.
+  alive: {
+    lanes: {
+      hull: 'tbs-passenger-shuttle',
+      ways: [
+        [
+          [-300, 330, -70],
+          [-176, 44, 2],
+        ],
+        [
+          [-172, 44, 6],
+          [-120, 330, 40],
+        ],
+        [
+          [-280, 360, 30],
+          [-180, 44, -4],
+        ],
+        [
+          [-184, -44, 2],
+          [-260, -330, -60],
+        ],
+        [
+          [-130, -340, -40],
+          [-172, -44, -3],
+        ],
+        [
+          [190, 300, 110],
+          [-190, 210, 150],
+        ],
+      ],
+    },
+  },
   views: [
     { label: 'Landing bay', pose: [-170, 62, 0, 1.45, 1.35, 120] },
     { label: 'Freighter docks', pose: [-48, 130, 50, 1.1, 0.8, 150] },
@@ -27,7 +59,6 @@ export const spec: HullSpec = {
     [31, 31, -31],
   ],
   mounts: [
-    // The catalog has no hall for shuttles of this size, so the mount on the floor waits for one.
     {
       id: 'bay',
       name: 'Landing bay for 40 shuttles',
@@ -36,6 +67,7 @@ export const spec: HullSpec = {
       at: [-176.67, 18.67, 0],
       up: [1, 0, 0],
       facing: [0, 1, 0],
+      part: 'shuttle-hall',
     },
     {
       id: 'field',

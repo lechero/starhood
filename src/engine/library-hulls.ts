@@ -30,7 +30,7 @@ export type LibraryHull = {
   hides: boolean;
   /** How her fleet keeps her plating. Without one she wears the light material of the chart. */
   coat?: Coat;
-  load: () => Promise<{ geometry(): BufferGeometry }>;
+  load: () => Promise<{ geometry(): BufferGeometry; cage?(): BufferGeometry; inner?(): BufferGeometry }>;
 };
 const coats: Record<Stock, Coat> = {
   'united-systems': { lamps: 0.3, lampColor: [0.82, 0.92, 1], open: 0.55, worn: 0.5, clutter: clutters.navy },
