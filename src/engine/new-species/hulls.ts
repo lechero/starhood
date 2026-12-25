@@ -6,6 +6,13 @@ import { newSpecies, type NewSpeciesHull } from '../new-species-fleet';
 import { spec as corvette } from './corvette.data';
 import { spec as lowelana } from './lowelana.data';
 import { spec as ninel } from './ninel.data';
+import { spec as omniBattleship } from './omni-battleship.data';
+import { spec as omniCarrier } from './omni-carrier.data';
+import { spec as omniCruiser } from './omni-cruiser.data';
+import { spec as omniDestroyer } from './omni-destroyer.data';
+import { spec as omniDisruptor } from './omni-disruptor.data';
+import { spec as omniFrigate } from './omni-frigate.data';
+import { spec as omniTransport } from './omni-transport.data';
 import { spec as republicDestroyer } from './republic-destroyer.data';
 import { spec as scout } from './scout.data';
 import type { HullSpec } from './spec';
@@ -21,6 +28,13 @@ export const hulls: Partial<Record<NewSpeciesHull, Built>> = {
   'tns-corvette': { spec: corvette, load: () => import('./corvette') },
   'tns-scout': { spec: scout, load: () => import('./scout') },
   'tns-urona-3': { spec: urona, load: () => import('./urona-3') },
+  'tns-omni-battleship': { spec: omniBattleship, load: () => import('./omni-battleship') },
+  'tns-omni-cruiser': { spec: omniCruiser, load: () => import('./omni-cruiser') },
+  'tns-omni-carrier': { spec: omniCarrier, load: () => import('./omni-carrier') },
+  'tns-omni-disruptor': { spec: omniDisruptor, load: () => import('./omni-disruptor') },
+  'tns-omni-destroyer': { spec: omniDestroyer, load: () => import('./omni-destroyer') },
+  'tns-omni-frigate': { spec: omniFrigate, load: () => import('./omni-frigate') },
+  'tns-omni-transport': { spec: omniTransport, load: () => import('./omni-transport') },
 };
 export const builtHulls = Object.keys(hulls) as NewSpeciesHull[];
 
