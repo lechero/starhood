@@ -19,19 +19,17 @@ import { outpostView } from './outposts/view';
 import { disposeModel } from './outposts/parts';
 import { cycle } from './outposts/catalog';
 import type { Entry, Specimen } from './encyclopedia-entry';
-import { armamentText } from './armament';
 import { emblemView } from './emblem-view';
 import { figureOffer, loading, nothing, type Offer, type StageView } from './exhibit';
 import { exforceFigureView } from './exforce-figure-view';
-import { exforceView } from './exforce-view';
 import { arsenal, isArmed, portsFor } from './fleet-arsenal';
 import { skippyView } from './skippy-view';
 import { partById } from '../lib/fitting/components';
 import { partModel } from './fitting/parts';
-import { libraryHull, yardstick, yardstickNames } from './library-hulls';
-import { chosen, looksOf } from './library-looks';
-import { libraryView } from './library-view';
 import { shipOf, usualMate } from './company';
+import { shipStage } from './ship-stage';
+import { fromExforce } from './ship-stage/from-exforce';
+import { fromLibrary } from './ship-stage/from-library';
 import { entryOf } from './encyclopedia';
 import { pairView } from './pair-view';
 import { figureView, sculpted } from './figure-view';
@@ -270,7 +268,7 @@ export function encyclopediaView(
   let time = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const angles = ['Angled', 'Top down', 'Side'];
-  // Only ships of the books have a docking view, and they have a stage of their own.
+  // Only the stage for ships has a docking view.
   const look = () => {
     const { detail, ...rest } = read();
     return { ...rest, detail: detail === 'Docking' ? ('Hull' as const) : detail };
@@ -299,7 +297,9 @@ export function encyclopediaView(
         (shots) => tell({ ...nothing, shots }),
         wake,
       );
-    if ('exforce' in source) return exforceView(canvas, renderer, source.exforce, read, tell, wake);
+    if ('exforce' in source)
+      return shipStage(canvas, renderer, () => fromExforce(source.exforce), read, tell, wake);
+    if ('hull' in source) return shipStage(canvas, renderer, () => fromLibrary(source.hull), read, tell, wake);
     if ('species' in source)
       return exforceFigureView(canvas, source.species.id, source.species.color, read, tell, wake);
     if ('emblem' in source) {
@@ -307,31 +307,6 @@ export function encyclopediaView(
       return emblemView(canvas, source.emblem, parseInt(color.slice(1), 16), read, wake);
     }
     if ('skippy' in source) return skippyView(canvas, read, tell, wake);
-    if ('hull' in source) {
-      const hull = libraryHull(source.hull)!,
-        weapon = armamentText(hull.ship);
-      const can: Offer = {
-        ...nothing,
-        shots: ['Whole ship', ...hull.spec.views.map((v) => v.label)],
-        views: [
-          { detail: 'Hull', label: 'Hull' },
-          ...(weapon ? [{ detail: 'Weapons' as const, label: 'Weapons' }] : []),
-          { detail: 'Scale', label: 'Scale' },
-        ],
-        weapon,
-        scale: yardstickNames[yardstick(hull.metres)] + ' shown alongside at the same scale.',
-        sleeps: !!hull.spec.sleeps,
-        hides: hull.hides,
-        looks: looksOf(hull),
-      };
-      tell(loading);
-      hull.load().then(() => tell(can), fail);
-      const state = () => {
-        const now = look();
-        return { ...now, ...chosen(now.detail === 'Hull' ? now.look : '') };
-      };
-      return libraryView(canvas, renderer, hull, state, (seconds) => tell(Object.assign(can, { seconds })), wake);
-    }
     if ('figure' in source) {
       const id: BodyId = `tns-${source.figure}`;
       tell(loading);

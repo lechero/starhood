@@ -39,15 +39,17 @@ export type AnyShip = {
   metres: number;
   /** Her shape in flight, for a small craft that folds up in a bay. */
   flying?: () => BufferGeometry;
-  /** The guns in their mounts, in the units of the mesh. */
-  parts?: Object3D;
+  /** A set of her guns in their mounts, in the units of the mesh. Each ship of a row takes one of her own. */
+  guns?: () => Object3D;
   /** A light in every drive. */
   lamps?: Object3D;
+  /** For one that can go dark: how far she is, from 0 to 1, and the clock of her skin in seconds. */
+  hide?: (quiet: number, hum: number) => void;
   dispose(): void;
 };
-type Lamp = readonly [y: number, z: number, size: number, x: number, alone?: boolean];
+export type Lamp = readonly [y: number, z: number, size: number, x: number, alone?: boolean];
 
-function lampsOf(places: Lamp[], color: number, dot: Texture) {
+export function lampsOf(places: readonly Lamp[], color: number, dot: Texture) {
   const glow = new SpriteMaterial({ map: dot, color, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
     root = new Group();
   for (const [y, z, size, x, alone] of places)
@@ -57,7 +59,14 @@ function lampsOf(places: Lamp[], color: number, dot: Texture) {
       lamp.scale.setScalar(size);
       root.add(lamp);
     }
-  return { root, dispose: () => glow.dispose() };
+  return {
+    root,
+    /** 1 is all their light and 0 is none. */
+    dim(light: number) {
+      glow.opacity = light;
+    },
+    dispose: () => glow.dispose(),
+  };
 }
 
 /** All the meshes of a small model as one. */
@@ -121,10 +130,10 @@ export async function anyShip(source: ShipSource, dot: Texture, grain?: number):
   if ('hull' in source) {
     const hull = libraryHull(source.hull);
     if (!hull) return undefined;
-    const { ship, spec, metres } = hull,
+    const { ship, spec, metres, hides } = hull,
       mesh = (await hull.load()).geometry(),
-      skin = finishMaterial({ metres, unit: grain, ...hull.coat }),
-      parts = mountParts(ship.frame, ship.standard, skin),
+      skin = finishMaterial({ metres, unit: grain, ...hull.coat, hides }),
+      sets: ReturnType<typeof mountParts>[] = [],
       lamps = lampsOf(
         spec.drives.map(([y, z, size, x = spec.lips]) => [y, z, size, x]),
         spec.plume,
@@ -134,11 +143,24 @@ export async function anyShip(source: ShipSource, dot: Texture, grain?: number):
       mesh,
       skin,
       metres,
-      parts: parts.root,
+      guns() {
+        const parts = mountParts(ship.frame, ship.standard, skin);
+        sets.push(parts);
+        return parts.root;
+      },
       lamps: lamps.root,
+      hide: hides
+        ? (quiet, hum) => {
+            skin.uniforms.quiet.value = quiet;
+            skin.uniforms.veil.value = 1;
+            skin.uniforms.hum.value = hum;
+            lamps.dim(1 - quiet);
+            for (const parts of sets) parts.sink(quiet);
+          }
+        : undefined,
       dispose() {
         mesh.dispose();
-        parts.dispose();
+        for (const parts of sets) parts.dispose();
         skin.dispose();
         lamps.dispose();
       },

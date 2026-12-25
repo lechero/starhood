@@ -120,7 +120,7 @@ The height on the page, the height chart and the figure all come from `height` i
 
 Limits: 14,000 triangles for small craft, 45,000 for ships under 300 m, 60,000 for other ships and 150,000 for the giants and Valkyrie. The Jeraptha carrier alone may use 210,000, for she has 27 legs. A special view may use half as many again.
 
-`states` are the extra looks of a ship: a ramp down, ships docked, wings folded. The button for her normal look comes by itself. Set `still` to give that button a better name. Ships in bays go in `docked`, see below. `cargo` is for a ship that lies somewhere without a bay.
+`close` has the two close views of her page. `states` are the extra looks of a ship: a ramp down, ships docked, wings folded. The button for her normal look comes by itself. Set `still` to give that button a better name. Ships in bays go in `docked`, see below. `cargo` is for a ship that lies somewhere without a bay.
 
 ## Docking
 

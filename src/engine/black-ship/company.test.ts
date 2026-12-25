@@ -2,8 +2,8 @@ import { Box3, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Vector3, type Buffe
 import { expect, it } from 'vitest';
 import { blackShip, type BlackShipHull } from '../black-ship-fleet';
 import { maxWounds } from '../aurora/mesh';
-import { plating } from '../library-view';
 import { rayTree } from '../ray-tree';
+import { plating } from '../ship-stage/damage';
 import { company, places, type Company, type Guest } from './company';
 import { wings } from './hangars';
 import { hulls } from './hulls';

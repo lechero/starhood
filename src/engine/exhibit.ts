@@ -8,8 +8,10 @@ export type OtherLook = {
   label: string;
   /** What it shows, for the line under the picture. */
   text?: string;
-  /** It has a camera stand of its own, so the close looks go back to the first. */
+  /** It has a camera stand of its own, so picking it leaves the close look. */
   posed?: boolean;
+  /** The close looks show nothing of it, so picking one of those leaves it. */
+  apart?: boolean;
 };
 
 // What the picture on an encyclopedia page can do, told to the page by the

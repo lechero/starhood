@@ -114,7 +114,7 @@ export const parked = (model: ShipModel) =>
 
 // The bays that show in a state, and who is in them. What stands in a hangar
 // stays there through every state that has no bays of its own.
-export const aboard = (model: ShipModel, state?: State) => ({
+export const aboard = (model: Pick<ShipModel, 'bays' | 'docked'>, state?: Pick<State, 'bays' | 'docked'>) => ({
   bays: state?.bays ?? model.bays ?? [],
   docked: { ...(state?.bays ? {} : model.docked), ...state?.docked },
 });

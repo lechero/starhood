@@ -21,6 +21,10 @@ const skin = finishMaterial({ metres: 160 }); // a hull of 400 modeling units
 const boat = finishMaterial({ metres: 42, unit: 0.29 }); // 0.29 modeling units to a meter
 ```
 
+The seams are cut to a true depth too. `relief` makes them deeper. The ships of Expeditionary Force have it at 100, so that every edge catches as much light as the finish allows and the plates of a dark hull show from afar.
+
+The depth is right only when a unit of the hull is a unit of the picture. Do not scale the root of a ship down, or every seam gets deeper by as much.
+
 ## A coat for a fleet
 
 `src/engine/library-hulls.ts` holds one coat for each fleet of The New Species:

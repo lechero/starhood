@@ -33,6 +33,8 @@ export type Finish = {
   machine?: boolean;
   /** A shell that was grown. It has no plates and no seam. */
   grown?: boolean;
+  /** How deep the seams and housings are cut: 1 is their true depth. */
+  relief?: number;
   /** How much of a shine lies on the paint, 0 to 1. Black paint needs one, or nobody sees the ship. */
   gloss?: number;
   /** What stands on the plating. */
@@ -54,6 +56,7 @@ export function finishMaterial({
   machine = false,
   grown = false,
   gloss = 0,
+  relief = 1,
   scarred = false,
   hides = false,
   flickers = false,
@@ -240,7 +243,7 @@ export function finishMaterial({
           vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
           vec3 r1=cross(sy,normal),r2=cross(normal,sx); float det=dot(sx,r1);
           vec3 rise=face.z>.62?vec3(slope,0.):face.y>.5?vec3(slope.x,0.,slope.y):vec3(0.,slope);
-          vec3 grad=sign(det)*((dFdx(bump)+dot(rise,dFdx(vPlace)))*r1+(dFdy(bump)+dot(rise,dFdy(vPlace)))*r2);
+          vec3 grad=${relief === 1 ? '' : glsl(relief) + '*'}sign(det)*((dFdx(bump)+dot(rise,dFdx(vPlace)))*r1+(dFdy(bump)+dot(rise,dFdy(vPlace)))*r2);
           float most=.9*abs(det)/max(length(grad),1e-9);
           normal=normalize(abs(det)*normal-grad*min(1.,most));
           // Relief smaller than a pixel makes a face dull, not sparkling.
@@ -274,7 +277,7 @@ export function finishMaterial({
       .replace('#include <opaque_fragment>', `${hides ? hidden : ''}\n#include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () =>
-    ['finish', metres, unit, lamps, lampColor, open, worn, plated, machine, grown, scarred, hides, flickers].join();
+    ['finish', metres, unit, lamps, lampColor, open, worn, plated, machine, grown, relief, scarred, hides, flickers].join();
   const free = material.dispose.bind(material);
   return Object.assign(material, {
     /** What a battle, a stealth skin or a bad lamp does to her. */
